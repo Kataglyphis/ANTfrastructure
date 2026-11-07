@@ -2,7 +2,7 @@
 metadata_dir = "/srv/garage/meta"
 data_dir = "/srv/garage/data"
 db_engine = "lmdb"
-metadata_auto_snapshot_interval = "6h"
+# No metadata_auto_snapshot_interval: the cache can be rebuilt, and the snapshots took 5.7 GB of a shared disk.
 replication_factor = 1
 # sccache objects are already zstd-compressed and content-addressed
 compression_level = "none"

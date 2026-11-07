@@ -1,9 +1,12 @@
 [Unit]
-Description=Evict oldest sccache objects from Garage to stay under size cap
+Description=Evict least recently used sccache objects from Garage to stay under size cap
 
 [Service]
 Type=oneshot
-Environment=CAP_GB=60 MIN_FREE_GB=25 FLOOR_GB=10
+Environment=CAP_GB=60 MIN_FREE_GB=25 FLOOR_GB=10 ALERT_EVERY_H=6
+# Optional, mode 600: ALERT_URL is a secret when it is an ntfy topic.
+EnvironmentFile=-/etc/sccache-evict.env
+StateDirectory=sccache-evict
 User=root
 Nice=10
 IOSchedulingClass=idle

@@ -92,6 +92,7 @@ Two neighbours, so you land on the right page:
 - [A cross-built Rust tool links the build host's libbz2](#a-cross-built-rust-tool-links-the-build-hosts-libbz2)
 - [HailoRT's configure is slow while the cache looks healthy](#hailorts-configure-is-slow-while-the-cache-looks-healthy)
 - [`sccache-evict.service` fails with `sort: write failed: 'standard output': Broken pipe`](#sccache-evictservice-fails-with-sort-write-failed-standard-output-broken-pipe)
+- [`sccache-evict` warns `no reads recorded from Garage's request log`](#sccache-evict-warns-no-reads-recorded-from-garages-request-log)
 - [`Using ccache: /usr/bin/ccache` in a build that should use sccache](#using-ccache-usrbinccache-in-a-build-that-should-use-sccache)
 - [Cerbero: `Checksum for … spandsp-0.0.6.tar.gz is 'eed29aa6…'`](#cerbero-checksum-for--spandsp-006targz-is-eed29aa6)
 - [Cerbero: a fetch hangs for hours on a stalled mirror](#cerbero-a-fetch-hangs-for-hours-on-a-stalled-mirror)
@@ -1774,6 +1775,19 @@ until the bucket first needed evicting.
 ([size cap](../linux/sccache-s3/README.md#4-the-size-cap)); the next run works off the backlog. `test-sccache-evict.sh`
 holds this. A run of 230,000 objects took 21 minutes, and `df` falls only after Garage's GC has followed the bucket
 size, so check `garage stats` before reading a flat `df` as a failed run.
+
+### `sccache-evict` warns `no reads recorded from Garage's request log`
+
+**Symptom.** An eviction logs `0 read records` and the `warning` line, or `Garage's request log is
+unreadable`. The retention window in the log is short, and the heavy stages miss after every eviction.
+
+**Cause.** The eviction went by upload date, so the most used objects went first. Either Garage logs below
+`info` (`RUST_LOG` in `garage.service`), its lines reach the journal under another unit than `garage.service`,
+or `journalctl` failed.
+
+**Fix.** `journalctl -u garage -n 20 | grep 'GET /sccache/'` during a build must print lines. Restore
+`RUST_LOG=garage=info`; the next run reads from its cursor
+([size cap](../linux/sccache-s3/README.md#4-the-size-cap)). `test-sccache-evict.sh` holds the parsing.
 
 ### `Using ccache: /usr/bin/ccache` in a build that should use sccache
 
