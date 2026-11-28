@@ -68778,7 +68778,7 @@
  {
   "id": "docs-site.ort-web-loader-check-detect-needs-worker",
   "target": "linux/scripts/ort-web-loader-check.js",
-  "find": "if ((opts.build || opts.image) && !opts.worker) throw",
+  "find": "if ((opts.build || opts.image || opts.camera) && !opts.worker) throw",
   "replace": "if (false) throw",
   "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
   "why": "a build or an image goes to an app's worker, which only --worker names"
@@ -68786,8 +68786,8 @@
  {
   "id": "docs-site.ort-web-loader-check-threshold-default",
   "target": "linux/scripts/ort-web-loader-check.js",
-  "find": "build: '', image: '', threshold: 0.25 },",
-  "replace": "build: '', image: '', threshold: 0.4 },",
+  "find": "build: '', image: '', camera: '', threshold: 0.25 },",
+  "replace": "build: '', image: '', camera: '', threshold: 0.4 },",
   "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
   "why": "the comparator keeps detections down to 0.25, so a higher default drops boxes it would match"
  },
@@ -69094,5 +69094,45 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-compiler-cache.sh",
   "why": "a build's root-owned /tmp/sccache.log shipped in :latest-rocm, and uid 1001's sccache server could not open it (CON187)"
+ },
+ {
+  "id": "docs-site.ort-web-loader-camera-flags",
+  "target": "linux/scripts/ort-web-loader-check.js",
+  "find": "    browser = await launch(chrome, [...spec.flags, ...cameraFlags(opts.camera)], onEvent);\n",
+  "replace": "    browser = await launch(chrome, [...spec.flags], onEvent);\n",
+  "test": "bash linux/scripts/tests/test-ort-web-loader-chrome.sh",
+  "why": "without the fake-camera flags Chrome has no camera, and the run proves nothing about frames"
+ },
+ {
+  "id": "docs-site.ort-web-loader-camera-threshold",
+  "target": "linux/scripts/ort-web-loader-check.js",
+  "find": "...(op.startsWith('detect') ? { threshold: o.threshold } : {})",
+  "replace": "...(op === 'detect' ? { threshold: o.threshold } : {})",
+  "test": "bash linux/scripts/tests/test-ort-web-loader-chrome.sh",
+  "why": "a camera frame is detected at the asked threshold, as a still image is"
+ },
+ {
+  "id": "docs-site.ort-web-loader-camera-not-both",
+  "target": "linux/scripts/ort-web-loader-check.js",
+  "find": "  if (opts.image && opts.camera) throw new Error('--image or --camera, not both: one detect step per run');\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "one run sends one detect step; with both, one of them would silently go unchecked"
+ },
+ {
+  "id": "docs-site.ort-web-loader-camera-needs-worker",
+  "target": "linux/scripts/ort-web-loader-check.js",
+  "find": "if ((opts.build || opts.image || opts.camera) && !opts.worker)",
+  "replace": "if ((opts.build || opts.image) && !opts.worker)",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "only the app's worker has a detectFrame step; the loader alone would ignore the camera"
+ },
+ {
+  "id": "docs-site.ort-web-loader-camera-frame-sent",
+  "target": "linux/scripts/ort-web-loader-check.js",
+  "find": "          worker.postMessage({ request: request(3, 'detectFrame'), frame }, [frame]);\n",
+  "replace": "          worker.postMessage({ request: request(3, 'detectFrame') });\n",
+  "test": "bash linux/scripts/tests/test-ort-web-loader-chrome.sh",
+  "why": "the worker detects in the frame it is sent, so the frame has to reach it"
  }
 ]

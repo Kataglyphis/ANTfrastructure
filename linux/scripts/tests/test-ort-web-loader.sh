@@ -238,6 +238,11 @@ const checks = {
     assert.equal(check.parseArgs([...base, '--worker', 'w.mjs']).threshold, 0.25, 'the comparator keeps detections at 0.25 or more');
     assert.throws(() => check.parseArgs([...base, '--image', 'i.jpg']), /give --worker/);
     assert.throws(() => check.parseArgs([...base, '--build', 'cpu']), /give --worker/);
+    assert.throws(() => check.parseArgs([...base, '--camera', 'c.y4m']), /give --worker/);
+    assert.throws(() => check.parseArgs([...base, '--worker', 'w.mjs', '--image', 'i.jpg', '--camera', 'c.y4m']), /not both/);
+    assert.equal(check.parseArgs([...base, '--worker', 'w.mjs', '--camera', 'c.y4m']).camera, 'c.y4m');
+    assert.deepEqual(check.cameraFlags(''), [], 'no camera, no camera flags');
+    assert.match(check.cameraFlags('c.y4m').join(' '), /--use-fake-device-for-media-stream .*--use-file-for-fake-video-capture=\/.*c\.y4m$/);
     assert.throws(() => check.parseArgs([...base, '--worker', 'w.mjs', '--threshold', '2']), /--threshold is between 0 and 1/);
     assert.deepEqual(Object.keys(check.CASES), ['jspi', 'asyncify', 'no-adapter', 'no-webgpu', 'insecure', 'not-isolated']);
   },

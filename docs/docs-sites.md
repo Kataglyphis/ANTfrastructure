@@ -664,7 +664,7 @@ The provenance is plain JSON:
 
 ```bash
 node linux/scripts/ort-web-loader-check.js --site <app dir> --case <case> --out <report.json> \
-  [--in page|worker | --worker <app-relative worker> [--build NAME] [--image FILE --threshold T]] [--fake-ort] \
+  [--in page|worker | --worker <app-relative worker> [--build NAME] [--image FILE | --camera FILE] [--threshold T]] [--fake-ort] \
   [--model FILE --input-dims 1,3,640,640 --runs N]
 ```
 
@@ -684,6 +684,9 @@ node linux/scripts/ort-web-loader-check.js --site <app dir> --case <case> --out 
   "message"}}`. OmniAccelerANT's `web/inference/inference_worker.mjs` speaks it. `--build NAME` puts `"build"` into
   each request. `--image FILE` then sends `{"id": 3, "op": "detect", "threshold"}` as `{request, image}`, the
   file's bytes transferred as an `ArrayBuffer`; `--threshold` defaults to 0.25, the comparator's lowest score.
+  `--camera FILE` makes FILE (`.y4m` or `.mjpeg`) Chrome's only camera. The page opens it with `getUserMedia`,
+  grabs one frame of the playing video as an `ImageBitmap`, and sends `{"id": 3, "op": "detectFrame"}` as
+  `{request, frame}`, the frame transferred. That is the path a webcam page takes.
 - `--fake-ort` serves a stand-in `ort/`: each build's files with their real hashes, each bundle a fake ORT
   module. It proves the choice and the checks without ORT, also on arm64, where the image has no bundles.
 

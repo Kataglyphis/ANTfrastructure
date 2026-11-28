@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — the ORT Web loader check detects in a camera frame
+
+- `ort-web-loader-check.js --camera FILE` plays FILE as Chrome's fake camera. The page grabs one frame of the
+  video as an `ImageBitmap` and transfers it to the app's worker as a `detectFrame` step, as a webcam page does.
+  The Chrome suite proves it with a one-frame `.y4m`; 5 `docs-site.ort-web-loader-camera-*` recipes.
+
 ## 2026-11-28 — the image pins the dartdoc guide renderer's parser (CON101 step 1)
 
 - `/opt/venv` had markdown-it-py only as myst-parser's dependency from OrchestrANT's `docs` extra,

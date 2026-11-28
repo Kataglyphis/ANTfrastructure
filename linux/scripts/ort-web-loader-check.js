@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ort-web-loader-check.js --site DIR --case NAME [--in page|worker | --worker REL [--build NAME] [--image FILE --threshold T]] [--fake-ort] [--loader FILE] [--model FILE --input-dims 1,3,640,640 --runs N] --out FILE: the ORT Web loader in headless Chrome under one browser condition. See docs/docs-sites.md#loading-ort-web-in-an-app
+// ort-web-loader-check.js --site DIR --case NAME [--in page|worker | --worker REL [--build NAME] [--image FILE | --camera FILE] [--threshold T]] [--fake-ort] [--loader FILE] [--model FILE --input-dims 1,3,640,640 --runs N] --out FILE: the ORT Web loader in headless Chrome under one browser condition. See docs/docs-sites.md#loading-ort-web-in-an-app
 'use strict';
 
 const crypto = require('node:crypto');
@@ -22,7 +22,7 @@ const CASES = Object.freeze({
   'not-isolated': { flags: WEBGPU_FLAGS, isolated: false, hide: [] },
 });
 const OPTIONS = { '--site': 'site', '--case': 'case', '--in': 'in', '--worker': 'worker', '--loader': 'loader', '--model': 'model',
-  '--input-dims': 'inputDims', '--runs': 'runs', '--out': 'out', '--timeout-ms': 'timeoutMs', '--build': 'build', '--image': 'image',
+  '--input-dims': 'inputDims', '--runs': 'runs', '--out': 'out', '--timeout-ms': 'timeoutMs', '--build': 'build', '--image': 'image', '--camera': 'camera',
   '--threshold': 'threshold' };
 const SWITCHES = { '--fake-ort': 'fakeOrt' };
 // build: its wasm and loader stem, its bundle and the provider its fake session places nodes on.
@@ -36,12 +36,13 @@ function fail(message, code = 2) {
 
 function parseArgs(argv) {
   const opts = readOptions(argv, { defaults: { in: 'page', worker: '', fakeOrt: false, loader: LOADER, model: '', inputDims: '1,3,640,640',
-    runs: 1, timeoutMs: 900000, build: '', image: '', threshold: 0.25 }, options: OPTIONS, switches: SWITCHES,
+    runs: 1, timeoutMs: 900000, build: '', image: '', camera: '', threshold: 0.25 }, options: OPTIONS, switches: SWITCHES,
     numbers: ['runs', 'timeoutMs', 'threshold'], required: ['site', 'case', 'out'] });
   if (!CASES[opts.case]) throw new Error(`--case is one of ${Object.keys(CASES).join(', ')}, not ${opts.case}`);
   if (!['page', 'worker'].includes(opts.in)) throw new Error(`--in is page or worker, not ${opts.in}`);
   if (opts.worker && (opts.model || opts.in !== 'page')) throw new Error('--worker runs the app\'s own worker: no --model or --in with it');
-  if ((opts.build || opts.image) && !opts.worker) throw new Error('--build and --image speak to the app\'s worker: give --worker');
+  if ((opts.build || opts.image || opts.camera) && !opts.worker) throw new Error('--build, --image and --camera speak to the app\'s worker: give --worker');
+  if (opts.image && opts.camera) throw new Error('--image or --camera, not both: one detect step per run');
   if (!(opts.threshold >= 0 && opts.threshold <= 1)) throw new Error(`--threshold is between 0 and 1, not ${opts.threshold}`);
   if (!Number.isInteger(opts.runs) || opts.runs < 0) throw new Error('--runs takes 0 (a session only) or more');
   if (!Number.isInteger(opts.timeoutMs) || opts.timeoutMs < 1) throw new Error('--timeout-ms takes a positive integer');
@@ -103,7 +104,7 @@ function appWorker(o) {
   return new Promise((resolve) => {
     const worker = new Worker(o.worker, { type: 'module' });
     const steps = {};
-    const request = (id, op) => JSON.stringify({ id, op, ...(o.build ? { build: o.build } : {}), ...(op === 'detect' ? { threshold: o.threshold } : {}) });
+    const request = (id, op) => JSON.stringify({ id, op, ...(o.build ? { build: o.build } : {}), ...(op.startsWith('detect') ? { threshold: o.threshold } : {}) });
     const ask = (id, op) => worker.postMessage(request(id, op));
     const done = (reply) => resolve({ steps, provenance: reply.provenance || steps.plan.provenance, error: reply.ok ? null : reply.error, runs: [], scope: 'worker' });
     worker.onmessage = async (m) => {
@@ -111,7 +112,18 @@ function appWorker(o) {
       if (reply.id === 1) { steps.plan = reply; ask(2, 'load'); return; }
       if (reply.id === 2) {
         steps.load = reply;
-        if (!o.image || !reply.ok) { done(reply); return; }
+        if (!(o.image || o.camera) || !reply.ok) { done(reply); return; }
+        if (o.camera) {
+          // As the camera view does: the playing video's frame as an ImageBitmap, transferred.
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
+          await video.play();
+          while (video.videoWidth === 0) await new Promise((r) => setTimeout(r, 50));
+          const frame = await createImageBitmap(video);
+          stream.getTracks().forEach((track) => track.stop());
+          worker.postMessage({ request: request(3, 'detectFrame'), frame }, [frame]);
+          return;
+        }
         // The image file goes over as its bytes, transferred, beside the JSON request.
         const image = await (await fetch(o.image)).arrayBuffer();
         worker.postMessage({ request: request(3, 'detect'), image }, [image]);
@@ -123,6 +135,11 @@ function appWorker(o) {
     worker.onerror = (e) => resolve({ steps, error: { name: 'WorkerError', code: null, message: e.message || 'the worker failed to start' } });
     ask(1, 'plan');
   });
+}
+
+// Chrome plays FILE (.y4m or .mjpeg) as its only camera, granted without a prompt.
+function cameraFlags(file) {
+  return file ? ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${path.resolve(file)}`] : [];
 }
 
 const WORKER = `const runLoader = ${runLoader};\nonmessage = async (m) => postMessage(await runLoader(m.data));\n`;
@@ -177,7 +194,7 @@ function serve(opts) {
 async function main() {
   let opts;
   try { opts = parseArgs(process.argv.slice(2)); } catch (error) { fail(error.message); }
-  for (const file of [opts.site, opts.loader, ...[opts.model, opts.image].filter(Boolean)]) if (!fs.existsSync(file)) fail(`${file} does not exist`);
+  for (const file of [opts.site, opts.loader, ...[opts.model, opts.image, opts.camera].filter(Boolean)]) if (!fs.existsSync(file)) fail(`${file} does not exist`);
   const chrome = findChrome();
   if (!chrome) fail('no Chrome (CHROME_EXECUTABLE, chrome, chromium): the family image carries Chrome for Testing');
   const spec = CASES[opts.case];
@@ -188,7 +205,7 @@ async function main() {
   const onEvent = (m) => { if (m.method === 'Runtime.consoleAPICalled') logs.push(consoleLine(m.params)); };
   const args = { loader: `${origin}/ort-web-loader.mjs`, base: `${origin}/site/`, model: opts.model ? `${origin}/model.onnx` : '',
     dims: opts.dims, runs: opts.runs, hide: spec.hide, worker: '', build: opts.build, threshold: opts.threshold,
-    image: opts.image ? `${origin}/image` : '' };
+    image: opts.image ? `${origin}/image` : '', camera: Boolean(opts.camera) };
   if (opts.worker) {
     const own = `${origin}/site/${opts.worker}`;
     args.worker = spec.hide.length ? `${origin}/hide.mjs?hide=${spec.hide.join(',')}&worker=${encodeURIComponent(own)}` : own;
@@ -196,7 +213,7 @@ async function main() {
   let browser;
   let answer;
   try {
-    browser = await launch(chrome, [...spec.flags], onEvent);
+    browser = await launch(chrome, [...spec.flags, ...cameraFlags(opts.camera)], onEvent);
     await browser.send('Page.navigate', { url: `${origin}/` });
     for (let i = 0; i < 300 && !browser.loaded.length; i++) await sleep(100);
     const run = opts.worker ? appWorker : opts.in === 'worker' ? inWorker : runLoader;
@@ -207,7 +224,7 @@ async function main() {
   } finally {
     try { if (browser) await browser.close(); } finally { server.close(); }
   }
-  const report = { case: opts.case, in: opts.worker ? `worker ${opts.worker}` : opts.in, fake_ort: opts.fakeOrt, chrome: browser.product, flags: [...spec.flags], origin, ...answer, logs };
+  const report = { case: opts.case, in: opts.worker ? `worker ${opts.worker}` : opts.in, fake_ort: opts.fakeOrt, chrome: browser.product, flags: [...spec.flags, ...cameraFlags(opts.camera)], origin, ...answer, logs };
   fs.writeFileSync(opts.out, `${JSON.stringify(report, null, 1)}\n`);
   const p = answer.provenance || {};
   process.stdout.write(`ort-web-loader-check: ${opts.case} in the ${opts.worker ? 'app worker' : opts.in}: ${p.build || 'no build'} (${p.reason || 'no reason'})`
@@ -215,4 +232,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => fail(e.stack || String(e)));
-else module.exports = { CASES, parseArgs, route, serve, runLoader, fakeOrt };
+else module.exports = { CASES, parseArgs, route, serve, runLoader, fakeOrt, cameraFlags };
