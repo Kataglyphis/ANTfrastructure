@@ -27,6 +27,8 @@ native_end=native.index('\nfi',native_start)+3
 Path(sys.argv[2]).write_text('genai_cross() {\n'+cross+'\n}\ngenai_stage() {\n'+text[a:b]+'\n}\nnative_strip() {\n'+native[native_start:native_end]+'\n}\n')
 PY
 source "$work/genai.sh"
+# test-ort-run-path.sh proves the run-path fix; here it only has to run on the staged lib dir.
+genai_fix_run_paths() { printf '%s\n' "$1" >> "$work/genai-fixed"; }
 export CROSS_TARGET_TRIPLET GENAI_CROSS_BUILD GENAI_CONFIG STRIP MEDIA_STRIP GENAI_SRC_DIR
 CROSS_TARGET_PROCESSOR='target processor'; CC='/compiler path/cc'; CXX='/compiler path/cxx'
 CROSS_TARGET_TRIPLET=fixture-linux-gnu; CROSS_RUST_TARGET=fixture-rust; HOST_PYTHON='/host python'
@@ -76,6 +78,7 @@ for policy in runtime genai; do
     GENAI_SRC_DIR="$source_dir"; GENAI_CONFIG=Release; GENAI_OUTPUT_DIR="$output"
     mkdir -p "$source_dir/build/Linux"; mv "$source_dir/Release" "$source_dir/build/Linux/Release"
     genai_stage
+    t_assert_eq "$output/lib" "$(cat "$work/genai-fixed")"
     names=$'foreign.so\nlibonnxruntime-genai.so.2\nlibonnxruntime_providers_cpu.so'
   fi
   actual="$(printf '%s\n' "$output/lib/"* | sed "s|$output/lib/||" | LC_ALL=C sort)"

@@ -2284,8 +2284,7 @@ DSV_WIRED=1 DS_ROOT="${root}" DS_TRT_PREFIX="${trt}" bash /opt/scripts/framework
 }
 
 main() {
-  local image_tag="${1:-}"
-  local target_arch="${2:-}"
+  local image_tag="${1:-}" target_arch="${2:-}"
 
   if [ -z "${image_tag}" ]; then
     echo "Usage: $0 <image-tag> [target-arch]" >&2
@@ -2316,6 +2315,7 @@ main() {
     check_webgpu_factories "${image_tag}" "${target_arch}"
     check_ml_version_pins "${image_tag}" "${target_arch}"
     check_genai_binding "${image_tag}" "${target_arch}"
+    check_ort_run_paths "${image_tag}" "${target_arch}"
     check_iree_native "${image_tag}" "${target_arch}"
     check_ffmpeg "${image_tag}" "${target_arch}"
     check_flutter "${image_tag}" "${target_arch}"

@@ -14,6 +14,65 @@ genai_copy_headers() {
   info "Copied GenAI headers to $2/include/"
 }
 
+# <file>: its RUNPATH or RPATH as readelf prints it, empty when it has none.
+genai_read_run_path() {
+  local dynamic
+  dynamic="$(LC_ALL=C readelf -dW "$1" 2>/dev/null)" || return 1
+  sed -n 's/^.*(\(RUNPATH\|RPATH\)).*: \[\(.*\)\]$/\2/p' <<< "${dynamic}"
+}
+
+# <run path>: CMake before 4.5 strips the cross toolchain's CMAKE_SYSROOT=/ off each build-tree entry, and every CMake pads it with ':'.
+genai_absolute_run_path() {
+  local entry out="" rest="$1:"
+  while [ -n "${rest}" ]; do
+    entry="${rest%%:*}" rest="${rest#*:}"
+    case "${entry}" in
+      "") continue ;;
+      /* | '$ORIGIN' | '$ORIGIN/'* | '${ORIGIN}' | '${ORIGIN}/'*) ;;
+      *) entry="/${entry}" ;;
+    esac
+    out="${out:+${out}:}${entry}"
+  done
+  printf '%s\n' "${out}"
+}
+
+# <dir>: the build-tree copies keep CMake's run path, so ld.so would search the working directory for their dependencies.
+genai_fix_run_paths() {
+  local so have want got
+  while IFS= read -r so; do
+    have="$(genai_read_run_path "${so}")" || err "readelf cannot read ${so}"
+    want="$(genai_absolute_run_path "${have}")"
+    [ "${want}" != "${have}" ] || continue
+    if [ -n "${want}" ]; then
+      patchelf --set-rpath "${want}" "${so}" || err "patchelf cannot set the run path of ${so}"
+    else
+      patchelf --remove-rpath "${so}" || err "patchelf cannot remove the run path of ${so}"
+    fi
+    got="$(genai_read_run_path "${so}")" || err "readelf cannot read ${so} after patchelf"
+    [ "${got}" = "${want}" ] || err "${so}: run path reads '${got}' after patchelf, not '${want}'"
+    info "GenAI run path of ${so##*/}: '${have}' -> '${got}'"
+  done < <(find "$1" -maxdepth 1 -type f -name 'libonnxruntime-genai*.so*' | sort)
+}
+
+# <wheel dir>: each GenAI wheel embeds the same build-tree libraries, and a cross wheel gets no auditwheel repair.
+genai_fix_wheel_run_paths() {
+  local whl tmp pkg
+  local -a packed
+  for whl in "$1"/onnxruntime_genai*.whl; do
+    [ -f "${whl}" ] || continue
+    tmp="$(mktemp -d)"
+    wheel_archive_run unpack "${whl}" "${tmp}/unpacked" "${HOST_PYTHON}" || err "cannot unpack ${whl}"
+    pkg="$(find "${tmp}/unpacked" -mindepth 2 -maxdepth 2 -type d -name onnxruntime_genai | head -1)"
+    [ -n "${pkg}" ] || err "${whl} has no onnxruntime_genai package"
+    genai_fix_run_paths "${pkg}"
+    wheel_archive_run pack "${pkg%/*}" "${tmp}" "${HOST_PYTHON}" || err "cannot repack ${whl}"
+    packed=("${tmp}"/*.whl)
+    [ "${#packed[@]}" -eq 1 ] && [ -f "${packed[0]}" ] || err "repacking ${whl} did not make exactly one wheel"
+    mv -f "${packed[0]}" "${whl}" || err "cannot replace ${whl}"
+    rm -rf "${tmp}"
+  done
+}
+
 parse_common_args "$@"
 detect_jobs
 
@@ -254,6 +313,7 @@ if [ "${GENAI_CROSS_BUILD}" = "true" ]; then
 elif [ -z "$(ls -A "${GENAI_OUTPUT_DIR}/wheels" 2>/dev/null || true)" ]; then
   maybe_build_source_wheel "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}" "${HOST_PYTHON}" "GenAI"
 fi
+genai_fix_wheel_run_paths "${GENAI_OUTPUT_DIR}/wheels"
 
 genai_copy_headers "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}"
 
@@ -261,6 +321,7 @@ GENAI_LIB_DIR="${GENAI_SRC_DIR}/build/Linux/${GENAI_CONFIG}"
 if [[ -d "${GENAI_LIB_DIR}" ]]; then
   apply_shared_library_action "${GENAI_LIB_DIR}" 1 2 \
     'libonnxruntime-genai*.so*' '*.so' cp -t "${GENAI_OUTPUT_DIR}/lib/"
+  genai_fix_run_paths "${GENAI_OUTPUT_DIR}/lib"
 fi
 
 symlink_output_libraries_into_usr_local "${GENAI_OUTPUT_DIR}"

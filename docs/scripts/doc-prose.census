@@ -172,9 +172,9 @@ docs/mistral-vibe-glm-setup.md | avg-sentence | 12.9
 docs/mistral-vibe-glm-setup.md | long-share | 2.6
 docs/mistral-vibe-glm-setup.md | ids-per-k | 4.0
 docs/mistral-vibe-glm-setup.md | bold-per-k | 17.0
-docs/onnxruntime-single-source.md | avg-sentence | 17.1
+docs/onnxruntime-single-source.md | avg-sentence | 17.0
 docs/onnxruntime-single-source.md | long-share | 8.4
-docs/onnxruntime-single-source.md | ids-per-k | 4.3
+docs/onnxruntime-single-source.md | ids-per-k | 4.2
 docs/onnxruntime-single-source.md | bold-per-k | 7.2
 docs/overview.md | avg-sentence | 15.8
 docs/overview.md | long-share | 8.0

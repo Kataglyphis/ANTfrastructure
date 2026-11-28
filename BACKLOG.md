@@ -1873,6 +1873,13 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       error). Find where `60-build-genai.sh` or GenAI's CMake builds that value, make it absolute without an empty
       entry, and have the runtime smoke refuse a relative or empty run path on any shipped ORT library. Re-keys the
       media image.
+      **In source since 2026-11-28:** `60-build-genai.sh` makes the run path absolute in GenAI's lib dir and inside
+      its wheel, which embeds the same build-tree file (`genai_fix_run_paths`, `genai_fix_wheel_run_paths`). The
+      runtime smoke's `check_ort_run_paths` refuses a relative or empty entry on every library under
+      `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages. On `abb3030d` (arm64) it fails four
+      entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only `$ORIGIN` or nothing.
+      Left: the next chain's `:latest` passes it on all three arches. `:latest-nvidia` and `:latest-rocm` were not
+      probed, so a CUDA or ROCm library with such an entry would first show in their runtime smoke.
 - [ ] **CON306 — receipts for the CPU and JSEP web builds** [M, ★★]. `ort-webgpu-wasm.json` proves only the
       two WebGPU flavors, so `stage-ort-web.py` hashes the CPU and JSEP bytes itself and writes `"receipt": null`.
       Record each core pass's product, loader and configured flags at build time, in a receipt the cache seal

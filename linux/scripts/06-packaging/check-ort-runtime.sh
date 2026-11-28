@@ -60,6 +60,67 @@ check_genai_binding() {
     echo ""
 }
 
+# Globs the probe expands inside the image, so the host never matches them against its own files.
+_ORT_RUN_PATH_ROOTS=('/usr/local/lib/onnxruntime-*' '/opt/venv/lib/python3*/site-packages/onnxruntime*')
+
+# The in-image program: a RUNPATH-ENTRY row per run path of each library under its root arguments, then how many it read.
+ort_run_path_probe() {
+  cat <<'SH'
+command -v readelf >/dev/null 2>&1 || { echo "RUNPATH-PROBE NO-READELF"; exit 0; }
+shopt -s nullglob
+n=0
+for root in "$@"; do
+  for dir in ${root}; do
+    while IFS= read -r -d '' lib; do
+      dyn="$(LC_ALL=C readelf -dW "${lib}" 2>/dev/null)" || continue
+      n=$((n + 1))
+      sed -n 's/^.*(\(RUNPATH\|RPATH\)).*: \[\(.*\)\]$/\1\t\2/p' <<< "${dyn}" \
+        | while IFS= read -r row; do printf 'RUNPATH-ENTRY\t%s\t%s\n' "${lib}" "${row}"; done
+    done < <(find "${dir}" -type f \( -name '*.so' -o -name '*.so.*' \) -print0 2>/dev/null)
+  done
+done
+echo "RUNPATH-PROBE DONE ${n}"
+SH
+}
+
+# <file> <RUNPATH|RPATH> <value>: one line per entry that ld.so resolves against the working directory.
+ort_run_path_findings() {
+  local entry
+  local -a entries=()
+  case ":$3:" in *::*) printf '%s: %s [%s] has an empty entry\n' "$1" "$2" "$3" ;; esac
+  IFS=: read -r -a entries <<< "$3"
+  for entry in "${entries[@]}"; do
+    case "${entry}" in
+      "" | /* | '$ORIGIN' | '$ORIGIN/'* | '${ORIGIN}' | '${ORIGIN}/'*) ;;
+      *) printf '%s: %s entry %s is relative\n' "$1" "$2" "${entry}" ;;
+    esac
+  done
+}
+
+# A relative or empty run path entry makes ld.so search the working directory, so only absolute or $ORIGIN ones may ship.
+check_ort_run_paths() {
+  # shellcheck disable=SC2034  # _rt_run reads image_tag and target_arch by dynamic scope.
+  local image_tag="$1" target_arch="$2" out tag lib kind value finding libs bad=0
+  echo "--- Functional: ORT and GenAI run paths are absolute (${target_arch}) ---"
+  out="$(_rt_run bash -lc "$(ort_run_path_probe)" ort-run-path "${_ORT_RUN_PATH_ROOTS[@]}" 2>&1)" || true
+  libs="$(sed -n 's/^RUNPATH-PROBE DONE \([0-9][0-9]*\)$/\1/p' <<< "${out}")"
+  while IFS=$'\t' read -r tag lib kind value; do
+    [ "${tag}" = RUNPATH-ENTRY ] || continue
+    while IFS= read -r finding; do
+      fail "ORT run path (${target_arch}): ${finding}"
+      bad=$((bad + 1))
+    done < <(ort_run_path_findings "${lib}" "${kind}" "${value}")
+  done <<< "${out}"
+  if [ -z "${libs}" ]; then
+    fail "ORT run-path probe printed no RUNPATH-PROBE DONE line (${target_arch}): ${out:0:400}"
+  elif [ "${libs}" -eq 0 ]; then
+    fail "ORT run-path probe read no library under ${_ORT_RUN_PATH_ROOTS[*]} (${target_arch})"
+  elif [ "${bad}" -eq 0 ]; then
+    pass "ORT run paths: ${libs} shipped ORT and GenAI libraries name only absolute or \$ORIGIN directories (${target_arch})"
+  fi
+  echo ""
+}
+
 check_webgpu_factory_phase() {
   # shellcheck disable=SC2034  # _rt_run reads image_tag and target_arch by dynamic scope.
   local image_tag="$1" target_arch="$2" phase="$3" output status expected sentinels

@@ -848,6 +848,8 @@ Rules for the ORT build, its plugin execution providers and its WebGPU and WASM 
 - ORT and GenAI provenance checks share hashing and chain-byte membership. Keep their distinct archive and exemption policies.
 - QNN plugin configure retries use the shared retry helper, retain every attempt in `build.log` and return the last raw configure failure after exhaustion. Keep compilation outside that retry. Fixtures prove transport and verdicts, not network recovery or hardware inference.
 - The GenAI smoke catches only known binding and native failures. Unexpected exceptions stay fatal and cannot produce a green sentinel.
+- GenAI's libraries carry only absolute run path entries, in its lib dir and inside its wheel. CMake before 4.5 strips the cross toolchain's `CMAKE_SYSROOT=/` off each build-tree entry, and every CMake pads the list with empty ones. `60-build-genai.sh` undoes both, sets the result with `patchelf`, reads it back and repacks the wheel.
+- The runtime smoke refuses a relative or empty run path entry on every shipped ORT and GenAI library. Only absolute and `$ORIGIN` entries pass.
 - The venv census reports known input errors as findings. Unexpected implementation errors keep their traceback and cannot pass.
 - Linux app bundles exclude PyPI ORT providers before exporting the lock and pass the chain wheel to the first requirements install. A later replacement cannot rescue a failed resolver.
 - Python's opt-in host GPU runtime path must record exact provider imports, reject bundled SDK libraries and preserve external loader paths. Provider availability does not prove GPU execution.

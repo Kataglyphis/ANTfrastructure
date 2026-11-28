@@ -68670,5 +68670,181 @@
   "replace": "build: '', image: '', threshold: 0.4 },",
   "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
   "why": "the comparator keeps detections down to 0.25, so a higher default drops boxes it would match"
+ },
+ {
+  "id": "probe.ort-run-path-empty-entry",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  case \":$3:\" in *::*) printf '%s: %s [%s] has an empty entry\\n' \"$1\" \"$2\" \"$3\" ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a run path with an empty entry must fail the runtime smoke"
+ },
+ {
+  "id": "probe.ort-run-path-relative-entry",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "      *) printf '%s: %s entry %s is relative\\n' \"$1\" \"$2\" \"${entry}\" ;;",
+  "replace": "      *) ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a relative run path entry must fail the runtime smoke"
+ },
+ {
+  "id": "probe.ort-run-path-origin-whole",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "      \"\" | /* | '$ORIGIN' | '$ORIGIN/'* | '${ORIGIN}' | '${ORIGIN}/'*) ;;",
+  "replace": "      \"\" | /* | '$ORIGIN'* | '${ORIGIN}'*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "$ORIGIN counts only as a whole first component, not as a prefix of another word"
+ },
+ {
+  "id": "probe.ort-run-path-rpath-read",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "      sed -n 's/^.*(\\(RUNPATH\\|RPATH\\)).*: \\[\\(.*\\)\\]$/\\1\\t\\2/p' <<< \"${dyn}\" \\",
+  "replace": "      sed -n 's/^.*(\\(RUNPATH\\)).*: \\[\\(.*\\)\\]$/\\1\\t\\2/p' <<< \"${dyn}\" \\",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a legacy DT_RPATH must be read as well as DT_RUNPATH"
+ },
+ {
+  "id": "probe.ort-run-path-done-required",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  if [ -z \"${libs}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a probe that never printed its DONE line must fail, not pass on no rows"
+ },
+ {
+  "id": "probe.ort-run-path-zero-libraries",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  elif [ \"${libs}\" -eq 0 ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a probe that read no ORT library proves nothing and must fail"
+ },
+ {
+  "id": "probe.ort-run-path-roots",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "_ORT_RUN_PATH_ROOTS=('/usr/local/lib/onnxruntime-*' '/opt/venv/lib/python3*/site-packages/onnxruntime*')",
+  "replace": "_ORT_RUN_PATH_ROOTS=('/usr/local/lib/onnxruntime-genai')",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the check covers every ORT prefix and the venv's ORT packages, not GenAI alone"
+ },
+ {
+  "id": "probe.ort-run-path-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_ort_run_paths \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the runtime smoke must run the run-path check"
+ },
+ {
+  "id": "ort-chain.genai-run-path-slash",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "      *) entry=\"/${entry}\" ;;",
+  "replace": "      *) ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the slash CMake strips off with CMAKE_SYSROOT=/ must come back"
+ },
+ {
+  "id": "ort-chain.genai-run-path-empty",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "      \"\") continue ;;",
+  "replace": "      \"\") ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "CMake's padding entries must not reach the shipped run path"
+ },
+ {
+  "id": "ort-chain.genai-run-path-origin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "      /* | '$ORIGIN' | '$ORIGIN/'* | '${ORIGIN}' | '${ORIGIN}/'*) ;;",
+  "replace": "      /*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "an $ORIGIN entry is already anchored and must not gain a slash"
+ },
+ {
+  "id": "ort-chain.genai-run-path-unchanged",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    [ \"${want}\" != \"${have}\" ] || continue",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a clean run path, or none, must not be rewritten"
+ },
+ {
+  "id": "ort-chain.genai-run-path-patchelf",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "      patchelf --set-rpath \"${want}\" \"${so}\" || err \"patchelf cannot set the run path of ${so}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the producer must write the absolute run path into each library"
+ },
+ {
+  "id": "ort-chain.genai-run-path-remove",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    if [ -n \"${want}\" ]; then",
+  "replace": "    if true; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a run path of only empty entries is removed, never written back empty"
+ },
+ {
+  "id": "ort-chain.genai-run-path-readback",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    [ \"${got}\" = \"${want}\" ] || err \"${so}: run path reads '${got}' after patchelf, not '${want}'\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the run path is proven by reading it back, not by patchelf's exit status"
+ },
+ {
+  "id": "ort-chain.genai-run-path-called",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "  genai_fix_run_paths \"${GENAI_OUTPUT_DIR}/lib\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the build must fix the copied libraries' run path"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-fixed",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    genai_fix_run_paths \"${pkg}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the library a GenAI wheel embeds must be fixed too"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-package",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    [ -n \"${pkg}\" ] || err \"${whl} has no onnxruntime_genai package\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a GenAI wheel without its package must stop the build"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-one",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    [ \"${#packed[@]}\" -eq 1 ] && [ -f \"${packed[0]}\" ] || err \"repacking ${whl} did not make exactly one wheel\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a repack must make exactly one wheel to replace the original with"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-replaced",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    mv -f \"${packed[0]}\" \"${whl}\" || err \"cannot replace ${whl}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the repacked wheel must replace the original"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-called",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "genai_fix_wheel_run_paths \"${GENAI_OUTPUT_DIR}/wheels\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the build must fix the collected wheels"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-pack-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    wheel_archive_run pack \"${pkg%/*}\" \"${tmp}\" \"${HOST_PYTHON}\" || err \"cannot repack ${whl}\"",
+  "replace": "    wheel_archive_run pack \"${pkg%/*}\" \"${tmp}/packed\" \"${HOST_PYTHON}\" || err \"cannot repack ${whl}\"",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "wheel pack writes only into a directory that already exists"
  }
 ]

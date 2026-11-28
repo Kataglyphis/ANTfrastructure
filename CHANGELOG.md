@@ -19,6 +19,26 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — GenAI's shipped libraries carry an absolute run path (CON307)
+
+- `:latest` `abb3030d` (arm64) ships `libonnxruntime-genai.so` with `RUNPATH usr/local/lib/onnxruntime-cpu/lib:`,
+  so ld.so searches the working directory for its dependencies. The cross toolchain passes `CMAKE_SYSROOT=/`, and
+  the pinned CMake 4.4.5 strips that prefix off each build-tree run path entry (fixed upstream in 4.5.0 by
+  CMake commit `b6d3e9ba18`). Every CMake also pads a build-tree run path with `:` for `cmake --install` to rewrite.
+  `60-build-genai.sh` copies the build-tree file, and the GenAI wheel embeds the same file, so both reach the image
+  twice: in `/usr/local/lib/onnxruntime-genai/lib` and in the venv.
+- `60-build-genai.sh` `genai_fix_run_paths` restores the slash and drops the empty entries of each
+  `libonnxruntime-genai*.so*`, sets the result with `patchelf` and reads it back with `readelf`. A clean run path, or
+  none, stays untouched. `genai_fix_wheel_run_paths` does the same inside every GenAI wheel and repacks it through
+  `wheel_archive_run`, since a cross wheel gets no auditwheel repair. This re-keys the media image.
+- The runtime smoke's `check_ort_run_paths` (`check-ort-runtime.sh`) fails on a relative or empty `RUNPATH` or `RPATH`
+  entry of any library under `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages. On the local
+  `:latest` it fails four entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only
+  `$ORIGIN` or nothing. Run from a directory holding copies of `libm.so.6` and `libc.so.6`, `ldd` loads those copies
+  for the shipped library and the system ones for the fixed copy.
+- Suite: `test-ort-run-path.sh` (compiled fixtures, real `readelf`, a `patchelf` stub that relinks the fixture);
+  twenty-two `probe.*` and `ort-chain.*` recipes. `test-onnx-cross-staging.sh` records that the stage calls the fix.
+
 ## 2026-11-28 — the gitleaks gate reads only the files a commit could take
 
 - `run-lint-gates.sh` on a hub worktree failed `gitleaks` on two `generic-api-key` hits in an ignored
