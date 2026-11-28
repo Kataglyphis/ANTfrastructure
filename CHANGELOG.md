@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — `run-in-ci-image.sh`: a real run over its memory cap exits 137
+
+- `test-run-in-ci-image-limits.sh` runs the CI image for real where the engine reports the memory and swap limits and holds
+  a local copy: python3 writes 256 MB under `--memory 64m`, the engine kills the container and the runner returns
+  137 inside a 300 s timeout; the same write under `--memory 1g` exits 0, so the kill is the cap's. Without an
+  engine (inside the CI image) or a local copy (a fresh CI runner) the case prints SKIP. Run on the rootless arm64
+  dev host, where it kills and passes; in the CI image it skips.
+- A fake-engine case holds that the runner exits with the engine's status. The recipe `host.run-image-exit-status`
+  flattens it to 1 and turns the suite red: a caller could not tell a kill at the cap from a failed build.
+- CON285 leaves the backlog; `--memory` with an equal `--memory-swap` came on 2026-11-25.
+
 ## 2026-11-28 — GenAI's shipped libraries carry an absolute run path (CON307)
 
 - `:latest` `abb3030d` (arm64) ships `libonnxruntime-genai.so` with `RUNPATH usr/local/lib/onnxruntime-cpu/lib:`,

@@ -1443,6 +1443,7 @@ and `RUN_IN_CI_IMAGE_CPUS` from the environment do. The swap limit equals the me
 is killed instead of swapping the VM full
 ([`rancher-desktop-linux-containers.md` § Sizing the VM](rancher-desktop-linux-containers.md#sizing-the-vm-for-container-builds)).
 A malformed value is refused before any engine call. The stderr line names the caps.
+The runner exits with the engine's status, so a run killed at its cap exits 137.
 
 **How old the image is.** Every run prints one line on stderr before the command starts:
 `run-in-ci-image.sh: image <ref>, local copy created <date>`, or `no local copy; the engine pulls it`.
@@ -1452,6 +1453,10 @@ the command's stdout stays the command's.
 Not covered: bind mounts beyond the checkout and the hub scripts, devices (`--device`), GPU flags and
 a network other than the default. Tests: `proof_workflow_tests.py` with an engine that records its
 arguments, and one real run of each path on the rootless arm64 dev host; recipes `host.run-image-*`.
+`test-run-in-ci-image-limits.sh` holds the caps over a fake engine. Where an engine reports the memory and swap limits
+and holds a local copy of the CI image, it also writes 256 MB under `--memory 64m` for real. That run must exit
+137, and the same write under `1g` must pass. When either is missing, as inside the CI image (no engine) or on a fresh CI runner (no local
+copy), the case prints SKIP.
 
 CI workflow steps keep using the `run-in-linux-container` composite action; this
 is for everything that is not a workflow step.

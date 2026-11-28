@@ -38209,6 +38209,14 @@
   "why": "A malformed size reached the engine as an error after the image check; it is refused first."
  },
  {
+  "id": "host.run-image-exit-status",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec \"${ENGINE}\" \"${ARGS[@]}\"",
+  "replace": "MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \"${ENGINE}\" \"${ARGS[@]}\" || exit 1",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-limits.sh",
+  "why": "A container killed at its memory cap exits 137; a runner that flattens it to 1 hides the cap behind an ordinary failure."
+ },
+ {
   "id": "quality-report.perf-engine-security-option",
   "target": "linux/scripts/tests/quality_report_perf_tests.py",
   "find": "    --name|--platform|--security-opt) shift 2 ;;",

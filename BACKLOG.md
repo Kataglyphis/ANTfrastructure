@@ -2918,11 +2918,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       CodeLinaro transports respectively; maintained private mirrors and independent final-source CI remain open.
       Done when the mirrors exist and the builds read them.
 
-- [ ] **CON285 — `run-in-ci-image.sh` takes a memory limit** [S, ★★]. An 8 GB WSL host (BB's dev host since
-      2026-11-19) died three times on GCC module builds; a hard cgroup limit kills only the container
-      (`nerdctl run --memory 4g --memory-swap 4g`, enforced by rootless nerdctl, checked 2026-11-20), but the runner
-      passes no such option, so BB's coordinator called nerdctl by hand. Add `--memory <size>` (with an equal
-      `--memory-swap`) and a test that a run over the limit exits 137 while the host keeps running.
 
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
