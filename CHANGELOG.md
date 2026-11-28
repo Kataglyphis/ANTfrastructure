@@ -19,6 +19,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — the gitleaks gate reads only the files a commit could take
+
+- `run-lint-gates.sh` on a hub worktree failed `gitleaks` on two `generic-api-key` hits in an ignored
+  `quality/.venv` (CON286): it scanned each top-level directory whole, ignored files included, so a dev host was
+  red where CI's fresh checkout was green. The full gate now copies `git ls-files -co --exclude-standard`, minus
+  the vendored subtrees, to a temporary tree and scans that, as the staged checks already did with the index.
+  Both share `_lint_gates_secret_export` and one driver; deleted files, gitlinks and nested repositories are not
+  copied, and a tree with nothing left to scan still fails.
+- `test-lint-gates.sh` plants a token in an ignored file (not reported), in an untracked file that is not ignored
+  and in an unstaged edit (both reported), and in a nested repository beside a deleted tracked file (not reported,
+  the scan still runs). The stub scanner moved to `gate-tree.sh` for both suites. Five new recipes
+  (`lint-gates.tree-secrets-*`); the two vendored-subtree recipes point at the shared entry helper.
+
 ## 2026-11-28 — an app loads the ORT Web build its browser can run, and says why
 
 - `shared/web/javascript/ort-web-loader.mjs` reads `ort/manifest.json` and picks JSPI when `WebAssembly.Suspending`

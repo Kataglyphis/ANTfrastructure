@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/gate-tree.sh"
 t_private_tmpdir
 SCRIPTS="${TESTS_DIR}/.."
 GATE="${SCRIPTS}/run-lint-gates.sh"
@@ -87,13 +88,68 @@ t_assert_contains "$(cat "${_pyargs}")" "${_shellonly}/scripts/a.sh"
 t_assert_eq "" "$(grep '\.py$' "${_pyargs}" || true)"
 
 t_case "the secret scope keeps the consumer's own file inside the vendored dir"
-_scope="$(_lint_gates_secret_scope | sort)"
+_export="$(mktemp -d "${_work}/export.XXXXXX")"
+_lint_gates_tree_export "${_export}"
+_scope="$(printf '%s\n' "${_LINT_GATES_SECRET_SCOPE[@]}")"
 t_assert_contains "${_scope}" "third_party/CMakeLists.txt" \
   "dropping the whole prefix excluded the consumer's own file with the vendored tree"
 t_assert_contains "${_scope}" "scripts"
 t_assert_contains "${_scope}" "README.md"
 t_assert_eq "" "$(printf '%s\n' "${_scope}" | grep -x 'third_party' || true)" \
   "the vendored directory itself must never be handed to gitleaks"
+t_assert_eq 0 "$(t_rc test ! -e "${_export}/tree/third_party/Vendored")" "the vendored subtree is not even copied"
+
+# Short of a real token's length, so the hub's own secret scan does not read this suite as a leak.
+_PLANTED="token = ghp_fixture"
+_secrets_stub="$(mktemp -d "${_work}/secrets.XXXXXX")"
+gate_stub_secrets "${_secrets_stub}/lint-secrets.sh"
+# <root>: the full secret gate over that tree, gitleaks a stand-in; output in _out, status in _rc.
+_tree_secrets() {
+  _lint_gates_parse_args "$1"
+  _out="$(_LINT_GATES_DIR="${_secrets_stub}" _lint_gates_secrets 2>&1)"
+  _rc=$?
+}
+
+t_case "CON286: an ignored file with a planted token is not reported, an untracked one that is not ignored is"
+_leaky="$(_consumer)"
+mkdir -p "${_leaky}/quality/.venv/lib" "${_leaky}/drafts"
+printf 'x\n' > "${_leaky}/quality/pyproject.toml"
+printf 'quality/.venv/\n' > "${_leaky}/.gitignore"
+git -C "${_leaky}" add quality/pyproject.toml .gitignore >/dev/null 2>&1
+printf '%s\n' "${_PLANTED}" > "${_leaky}/quality/.venv/lib/coreBundle.js"
+_tree_secrets "${_leaky}"
+t_assert_eq 0 "${_rc}" "a local virtualenv inside a tracked directory failed the gate on a dev host and passed in CI: ${_out}"
+t_assert_contains "${_out}" "  quality" "the directory around the ignored file is still scanned"
+printf '%s\n' "${_PLANTED}" > "${_leaky}/drafts/key.txt"
+_tree_secrets "${_leaky}"
+t_assert_eq 1 "${_rc}" "git add -A commits a file that is not ignored: ${_out}"
+t_assert_contains "${_out}" "key.txt:github-pat"
+t_assert_eq "" "$(printf '%s\n' "${_out}" | grep coreBundle || true)" "the ignored file stays unread beside a finding"
+
+t_case "CON286: an unstaged edit is graded as the working tree holds it"
+rm "${_leaky}/drafts/key.txt"
+printf '%s\n' "${_PLANTED}" >> "${_leaky}/README.md"
+_tree_secrets "${_leaky}"
+t_assert_eq 1 "${_rc}" "the push ships what the working tree is committed as: ${_out}"
+t_assert_contains "${_out}" "README.md:github-pat"
+git -C "${_leaky}" checkout -q -- README.md
+
+t_case "CON286: a deleted file and a nested repository are no content, and the scan still runs"
+rm "${_leaky}/scripts/a.sh"
+git init -q "${_leaky}/drafts/clone"
+printf '%s\n' "${_PLANTED}" > "${_leaky}/drafts/clone/leak.txt"
+_tree_secrets "${_leaky}"
+t_assert_eq 0 "${_rc}" "a tracked file the working tree lacks has no bytes, and a nested repository is not this commit's: ${_out}"
+t_assert_contains "${_out}" "  scripts"
+
+t_case "CON286: a tree with no file outside its vendored subtree refuses to report green"
+_vendored_only="$(mktemp -d "${_work}/vendored.XXXXXX")"
+mkdir -p "${_vendored_only}/third_party/Vendored"
+printf 'x\n' > "${_vendored_only}/third_party/Vendored/x.txt"
+_track_lint_fixture "${_vendored_only}" >/dev/null
+_tree_secrets "${_vendored_only}"
+t_assert_eq 1 "${_rc}" "the staged gate passes over nothing, the tree gate must not: ${_out}"
+t_assert_contains "${_out}" "refusing to report green over nothing"
 
 t_case "an empty shell list FAILS instead of falling back to ANTfrastructure's own tree"
 _empty="$(mktemp -d "${_work}/empty.XXXXXX")"

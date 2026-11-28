@@ -328,32 +328,52 @@ _lint_gates_ratchet() {
   return "${rc}"
 }
 
-# Gitleaks skips vendored subtrees, which their own repositories grade, but keeps the files directly inside them.
-_lint_gates_secret_scope() {
-  local entry skip
-  {
-    while IFS= read -r -d '' entry; do
-      printf '%s
-' "${entry%%/*}"
-    done < <(git -C "${_LINT_GATES_ROOT}" ls-files -z)
-    for skip in "${_LINT_GATES_EXCLUDE[@]}"; do
-      while IFS= read -r -d '' entry; do
-        # Depth 2 exactly: a file the consumer owns inside a vendored directory.
-        case "${entry}" in */*/*) ;; */*) printf '%s
-' "${entry}" ;; esac
-      done < <(git -C "${_LINT_GATES_ROOT}" ls-files -z -- "${skip}/*")
-    done
-  } | sort -u | while IFS= read -r entry; do
-    # A depth-2 survivor is the consumer's own file inside a vendored directory.
-    if _lint_gates_excluded "${entry}"; then
-      [ -f "${_LINT_GATES_ROOT}/${entry}" ] || continue
-    else
-      for skip in "${_LINT_GATES_EXCLUDE[@]}"; do
-        [ "${entry}" = "${skip}" ] && continue 2
-      done
-    fi
-    printf '%s\n' "${entry}"
-  done
+# <path>: publishes the entry its scan runs under; 1 for a vendored subtree, which its own repository grades, but not for a file directly inside it.
+_LINT_GATES_SECRET_ENTRY=""
+_lint_gates_secret_entry() {
+  _LINT_GATES_SECRET_ENTRY="${1%%/*}"
+  _lint_gates_excluded "$1" || return 0
+  _LINT_GATES_SECRET_ENTRY="$1"
+  case "$1" in */*/*) return 1 ;; esac
+  return 0
+}
+
+# <work> <copier>: the paths of <work>/listed a scan reads, written under <work>/tree by the copier, and their scan entries, published.
+_LINT_GATES_SECRET_SCOPE=()
+_lint_gates_secret_export() {
+  local work="$1" copier="$2" path entry
+  local -a paths=() entries=()
+  _LINT_GATES_SECRET_SCOPE=()
+  while IFS= read -r -d '' path; do
+    _lint_gates_secret_entry "${path}" || continue
+    paths+=("${path}")
+    entries+=("${_LINT_GATES_SECRET_ENTRY}")
+  done < "${work}/listed"
+  [ "${#paths[@]}" -gt 0 ] || return 0
+  mkdir -p "${work}/tree" || return 1
+  printf '%s\0' "${paths[@]}" | "${copier}" "${work}/tree" || return 1
+  while IFS= read -r entry; do
+    # A link holds a path, and a gitlink inside a vendored directory holds a commit: neither is content.
+    [ ! -L "${work}/tree/${entry}" ] || continue
+    if _lint_gates_excluded "${entry}" && [ ! -f "${work}/tree/${entry}" ]; then continue; fi
+    _LINT_GATES_SECRET_SCOPE+=("${entry}")
+  done < <(printf '%s\n' "${entries[@]}" | sort -u)
+}
+
+# <dest>: the working-tree bytes of the NUL-separated paths on stdin.
+_lint_gates_tree_copy() {
+  tar -c -f - -C "${_LINT_GATES_ROOT}" --null -T - | tar -x -f - -C "$1"
+}
+
+# <work>: the files a commit could take from the working tree, tracked or untracked and not ignored, exported; a failed git call or copy returns 1.
+_lint_gates_tree_export() {
+  local work="$1" path
+  git -C "${_LINT_GATES_ROOT}" ls-files -z -co --exclude-standard > "${work}/files" || return 1
+  while IFS= read -r -d '' path; do
+    # A deleted file, a gitlink and a nested repository are no file to copy.
+    if [ -f "${_LINT_GATES_ROOT}/${path}" ]; then printf '%s\0' "${path}"; fi
+  done < "${work}/files" > "${work}/listed"
+  _lint_gates_secret_export "${work}" _lint_gates_tree_copy
 }
 
 # The consumer's own .gitleaks.toml wins: its allowlist carries its justifications.
@@ -425,19 +445,39 @@ _lint_gates_secret_selftest() {
   return "${rc}"
 }
 
-_lint_gates_secrets() {
-  local scope=() config
-  _lint_gates_secret_selftest || return 1
-  mapfile -t scope < <(_lint_gates_secret_scope)
-  if [ "${#scope[@]}" -eq 0 ]; then
-    printf 'no tracked first-party paths - the list driving this gate is empty;\n' >&2
+# <exporter> <what> <pass|refuse>: the exported files scanned under a temporary tree; the last word is the verdict when none is left to scan.
+_lint_gates_secret_copy_scan() {
+  local exporter="$1" what="$2" empty="$3" work config rc=0
+  work="$(mktemp -d)" || return 1
+  if ! "${exporter}" "${work}"; then
+    rm -rf "${work}"
+    printf 'could not read the %s of %s\n' "${what}" "${_LINT_GATES_ROOT}" >&2
+    return 1
+  fi
+  if [ "${#_LINT_GATES_SECRET_SCOPE[@]}" -eq 0 ]; then
+    rm -rf "${work}"
+    if [ "${empty}" = pass ]; then
+      printf 'no %s outside a vendored subtree - nothing to scan in this commit.\n' "${what}"
+      return 0
+    fi
+    printf 'no %s outside a vendored subtree - the list driving this gate is empty;\n' "${what}" >&2
     printf 'refusing to report green over nothing.\n' >&2
     return 1
   fi
+  printf 'secret-scan scope, %s (%d path(s)):\n' "${what}" "${#_LINT_GATES_SECRET_SCOPE[@]}"
+  printf '  %s\n' "${_LINT_GATES_SECRET_SCOPE[@]}"
   config="$(_lint_gates_secret_config)"
-  printf 'secret-scan scope (%d path(s)):\n' "${#scope[@]}"
-  printf '  %s\n' "${scope[@]}"
-  _lint_gates_secret_scan_all "${config}" "${scope[@]}"
+  _lint_gates_secret_selftest || rc=1
+  if [ "${rc}" -eq 0 ]; then
+    _LINT_GATES_ROOT="${work}/tree" _lint_gates_secret_scan_all "${config}" "${_LINT_GATES_SECRET_SCOPE[@]}" || rc=1
+  fi
+  rm -rf "${work}"
+  return "${rc}"
+}
+
+# A copy, not the scope directories: an ignored virtualenv inside a tracked directory failed the dev host and passed CI.
+_lint_gates_secrets() {
+  _lint_gates_secret_copy_scan _lint_gates_tree_export "working-tree files" refuse
 }
 
 # <config> <path>...: one invocation per path, since lint-secrets.sh grades its FIRST argument only; a scan that wrote no status fails.
@@ -470,59 +510,20 @@ _lint_gates_large_files() {
   _lint_gates_hub_python --root "${_LINT_GATES_ROOT}"
 }
 
-# <staged path>: the entry its scan runs under, as _lint_gates_secret_scope picks them; nothing for a vendored subtree.
-_lint_gates_staged_entry() {
-  if ! _lint_gates_excluded "$1"; then
-    printf '%s\n' "${1%%/*}"
-    return 0
-  fi
-  case "$1" in */*/*) ;; *) printf '%s\n' "$1" ;; esac
+# <dest>: the staged blobs of the NUL-separated paths on stdin.
+_lint_gates_staged_copy() {
+  git -C "${_LINT_GATES_ROOT}" checkout-index -z --stdin --prefix="$1/"
 }
 
-# <work>: the staged blobs under <work>/tree and their scan entries, published; a failed git call returns 1.
-_LINT_GATES_STAGED_SCOPE=()
+# <work>: the staged blobs of added, copied, modified, renamed and type-changed paths, exported; a failed git call returns 1.
 _lint_gates_staged_export() {
-  local work="$1" path entry
-  local -a paths=()
-  _LINT_GATES_STAGED_SCOPE=()
-  git -C "${_LINT_GATES_ROOT}" diff --cached --name-only --diff-filter=ACMRT -z > "${work}/staged" || return 1
-  while IFS= read -r -d '' path; do
-    [ -z "$(_lint_gates_staged_entry "${path}")" ] || paths+=("${path}")
-  done < "${work}/staged"
-  [ "${#paths[@]}" -gt 0 ] || return 0
-  printf '%s\0' "${paths[@]}" \
-    | git -C "${_LINT_GATES_ROOT}" checkout-index -z --stdin --prefix="${work}/tree/" || return 1
-  while IFS= read -r entry; do
-    # A link holds a path, and a gitlink inside a vendored directory holds a commit: neither is content.
-    [ ! -L "${work}/tree/${entry}" ] || continue
-    if _lint_gates_excluded "${entry}" && [ ! -f "${work}/tree/${entry}" ]; then continue; fi
-    _LINT_GATES_STAGED_SCOPE+=("${entry}")
-  done < <(for path in "${paths[@]}"; do _lint_gates_staged_entry "${path}"; done | sort -u)
+  git -C "${_LINT_GATES_ROOT}" diff --cached --name-only --diff-filter=ACMRT -z > "$1/listed" || return 1
+  _lint_gates_secret_export "$1" _lint_gates_staged_copy
 }
 
 # The staged blobs through the tree scan's own driver: the working tree may hold edits this commit does not carry.
 _lint_gates_staged_secrets() {
-  local work config rc=0
-  work="$(mktemp -d)" || return 1
-  if ! _lint_gates_staged_export "${work}"; then
-    rm -rf "${work}"
-    printf 'could not read the staged files of %s\n' "${_LINT_GATES_ROOT}" >&2
-    return 1
-  fi
-  if [ "${#_LINT_GATES_STAGED_SCOPE[@]}" -eq 0 ]; then
-    rm -rf "${work}"
-    printf 'no staged first-party file - nothing to scan in this commit.\n'
-    return 0
-  fi
-  printf 'staged secret-scan scope (%d path(s)):\n' "${#_LINT_GATES_STAGED_SCOPE[@]}"
-  printf '  %s\n' "${_LINT_GATES_STAGED_SCOPE[@]}"
-  config="$(_lint_gates_secret_config)"
-  _lint_gates_secret_selftest || rc=1
-  if [ "${rc}" -eq 0 ]; then
-    _LINT_GATES_ROOT="${work}/tree" _lint_gates_secret_scan_all "${config}" "${_LINT_GATES_STAGED_SCOPE[@]}" || rc=1
-  fi
-  rm -rf "${work}"
-  return "${rc}"
+  _lint_gates_secret_copy_scan _lint_gates_staged_export "staged files" pass
 }
 
 # One line and never a verdict: without a hook these gates run only when someone remembers them.

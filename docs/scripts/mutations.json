@@ -7739,8 +7739,8 @@
  {
   "id": "lint-gates.consumer-file-inside-vendored-kept",
   "target": "linux/scripts/run-lint-gates.sh",
-  "find": "        case \"${entry}\" in */*/*) ;; */*) printf '%s\n' \"${entry}\" ;; esac",
-  "replace": "        case \"${entry}\" in *) ;; esac",
+  "find": "  case \"$1\" in */*/*) return 1 ;; esac",
+  "replace": "  return 1",
   "test": "bash linux/scripts/tests/test-lint-gates.sh",
   "why": "the tracked plain files directly inside an excluded directory are the consumer's own (a third_party/CMakeLists.txt); dropping the whole prefix drops them from the secret scan with the vendored tree"
  },
@@ -38435,10 +38435,50 @@
  {
   "id": "lint-gates.staged-vendored-subtree-skipped",
   "target": "linux/scripts/run-lint-gates.sh",
-  "find": "  case \"$1\" in */*/*) ;; *) printf '%s\\n' \"$1\" ;; esac",
-  "replace": "  printf '%s\\n' \"$1\"",
+  "find": "  case \"$1\" in */*/*) return 1 ;; esac",
+  "replace": "  case \"$1\" in */*/*) return 0 ;; esac",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit",
   "why": "a vendored subtree is graded by its own repository; scanning it here stops commits over another project's fixtures"
+ },
+ {
+  "id": "lint-gates.tree-secrets-skip-ignored",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "ls-files -z -co --exclude-standard",
+  "replace": "ls-files -z -co",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "CON286: an ignored virtualenv inside a tracked directory is no file a commit takes, and reading it failed the gate on a dev host while CI's fresh checkout passed"
+ },
+ {
+  "id": "lint-gates.tree-secrets-read-untracked",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "ls-files -z -co --exclude-standard",
+  "replace": "ls-files -z -c --exclude-standard",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "CON286: an untracked file that is not ignored is what git add -A commits next, so the push must read it"
+ },
+ {
+  "id": "lint-gates.tree-secrets-read-the-copy",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "_LINT_GATES_ROOT=\"${work}/tree\" _lint_gates_secret_scan_all",
+  "replace": "_lint_gates_secret_scan_all",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "CON286: the scope directories in the working tree hold the ignored files the copy leaves out, so scanning them brings the dev-host failure back"
+ },
+ {
+  "id": "lint-gates.tree-secrets-files-only",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "    if [ -f \"${_LINT_GATES_ROOT}/${path}\" ]; then printf '%s\\0' \"${path}\"; fi",
+  "replace": "    printf '%s\\0' \"${path}\"",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "CON286: a tracked file deleted from the working tree stops the copy, and a nested repository's directory would be copied whole"
+ },
+ {
+  "id": "lint-gates.tree-secrets-empty-refuses",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "    if [ \"${empty}\" = pass ]; then",
+  "replace": "    if true; then",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "a tree gate with nothing left to scan reported green over nothing; only the staged gate may pass a commit with no file to scan"
  },
  {
   "id": "lint-gates.index-file-must-exist",

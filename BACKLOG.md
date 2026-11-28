@@ -2917,12 +2917,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       passes no such option, so BB's coordinator called nerdctl by hand. Add `--memory <size>` (with an equal
       `--memory-swap`) and a test that a run over the limit exits 137 while the host keeps running.
 
-- [ ] **CON286 — the gitleaks gate scans git-ignored files** [S, ★]. `run-lint-gates.sh` on a hub worktree failed
-      `gitleaks` on two `generic-api-key` hits in `quality/.venv/.../playwright/.../coreBundle.js` (2026-11-20), an
-      ignored virtualenv left by a local `quality` run; CI's fresh checkout has none, so the gate is green there
-      and red on the dev host. Scan the tracked and untracked-but-not-ignored files (`git ls-files -co
-      --exclude-standard`) instead of the scope directories.
-
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
       Left separately, before a release: the installer's licence wording for the end-user terms.

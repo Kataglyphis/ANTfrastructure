@@ -59,7 +59,10 @@ t_case "a bad job count stops the gate"
 LINT_GATES_SECRET_JOBS=many _scan "" one
 t_assert_eq 2 "$?" "not a positive integer"
 
-t_case "the gate takes this path"
-t_assert_contains "$(declare -f _lint_gates_secrets)" '_lint_gates_secret_scan_all "${config}" "${scope[@]}"'
+t_case "the tree and the staged gate both take this path"
+t_assert_contains "$(declare -f _lint_gates_secret_copy_scan)" \
+  '_LINT_GATES_ROOT="${work}/tree" _lint_gates_secret_scan_all "${config}" "${_LINT_GATES_SECRET_SCOPE[@]}"'
+t_assert_contains "$(declare -f _lint_gates_secrets)" '_lint_gates_secret_copy_scan _lint_gates_tree_export'
+t_assert_contains "$(declare -f _lint_gates_staged_secrets)" '_lint_gates_secret_copy_scan _lint_gates_staged_export'
 
 t_summary

@@ -1378,7 +1378,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8568 entries** over **1030 distinct test commands**; both digits are
+manifest holds **8573 entries** over **1030 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -3365,7 +3365,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1145 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1146 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
@@ -4575,9 +4575,13 @@ what `--verbose` is for), the value is REDACTED so the CI log does not become th
 leak, and the scan is scoped to the path it was handed. No case scans the whole
 repo: that run is the preflight slug's own job and would cost this suite minutes.
 
-`run-lint-gates.sh` scans a consumer's top-level entries side by side (`LINT_GATES_SECRET_JOBS`,
+`run-lint-gates.sh` first copies the files a commit could take to a temporary tree: tracked, or
+untracked and not ignored. It never reads an ignored file, so the `out/`, `logs/` and
+`quality/.venv/` entries of `.gitleaks.toml` serve the preflight slug alone.
+It scans the copy's top-level entries side by side (`LINT_GATES_SECRET_JOBS`,
 default one per CPU; `1` is in turn), reports them whole in scope order, and fails an entry that
-wrote no status. `tests/test-lint-gates-secret-jobs.sh` holds that with a stub scanner.
+wrote no status. `tests/test-lint-gates-secret-jobs.sh` holds that with a stub scanner, and
+`tests/test-lint-gates.sh` holds the file set.
 
 ### Curated SBOM (`sbom`)
 

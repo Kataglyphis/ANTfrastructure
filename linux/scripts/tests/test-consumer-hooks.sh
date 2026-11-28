@@ -37,22 +37,6 @@ _stub_sh() {
   printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${0##*/}" >> "${HOOK_TEST_ARGV}"\n' > "$1"
 }
 
-# <path>: gitleaks' stand-in, reporting a file that holds the canary's prefix the way the self-test reads a finding.
-_stub_secrets() {
-  cat > "$1" <<'STUB'
-#!/usr/bin/env bash
-printf 'lint-secrets.sh %s\n' "$1" >> "${HOOK_TEST_ARGV}"
-if [ -f "$1" ]; then dir="$(dirname "$1")"; src="$(basename "$1")"; else dir="$1"; src=.; fi
-cd "${dir}" || exit 2
-hits="$(grep -rl -e 'ghp_' "${src}" 2>/dev/null | sed 's|^\./||' || true)"
-if [ -n "${hits}" ]; then
-  printf '%s\n' "${hits}" | sed 's/$/:github-pat:1/'
-  exit 1
-fi
-echo "secret scan: clean"
-STUB
-}
-
 # <dir>: the real hooks, aggregator and offline gates, their modes kept; a gate that needs a downloaded linter is a stub.
 _hub_copy() {
   local d="$1" rel
@@ -65,7 +49,7 @@ _hub_copy() {
   printf '#!/usr/bin/env bash\nif [ "${1-}" = --list-files ]; then echo "lint-shell.sh --list-files" >> "${HOOK_TEST_ARGV}"; shift; for f in "$@"; do case "$f" in *.sh) echo "$f" ;; esac; done; exit 0; fi\nprintf "%%s\\n" "${0##*/}" >> "${HOOK_TEST_ARGV}"\n' \
     > "${d}/linux/scripts/lint-shell.sh"
   _stub_sh "${d}/shared/config/sync-shared-config.sh"
-  _stub_secrets "${d}/linux/scripts/lint-secrets.sh"
+  gate_stub_secrets "${d}/linux/scripts/lint-secrets.sh"
   for rel in docs/scripts/sync_versions.py docs/scripts/verify_doc_dupes.py linux/scripts/verify_readme_length.py \
     linux/scripts/verify_doc_prose.py \
     linux/scripts/verify_pattern_limits.py \

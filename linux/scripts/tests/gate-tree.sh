@@ -91,6 +91,22 @@ sys.exit(int(os.environ["HOOK_TEST_STALE_RC" if "--stale-check" in sys.argv
 STUB
 }
 
+# gate_stub_secrets <path>: gitleaks' stand-in, reporting a file that holds the canary's prefix the way the self-test reads a finding.
+gate_stub_secrets() {
+  cat > "$1" <<'STUB'
+#!/usr/bin/env bash
+printf 'lint-secrets.sh %s\n' "$1" >> "${HOOK_TEST_ARGV:-/dev/null}"
+if [ -f "$1" ]; then dir="$(dirname "$1")"; src="$(basename "$1")"; else dir="$1"; src=.; fi
+cd "${dir}" || exit 2
+hits="$(grep -rl -e 'ghp_' "${src}" 2>/dev/null | sed 's|^\./||' || true)"
+if [ -n "${hits}" ]; then
+  printf '%s\n' "${hits}" | sed 's/$/:github-pat:1/'
+  exit 1
+fi
+echo "secret scan: clean"
+STUB
+}
+
 gate_tree_freeze() {
   local allow_file="$1"
   shift

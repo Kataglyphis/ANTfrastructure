@@ -224,7 +224,7 @@ docs/sbom.md | avg-sentence | 21.7
 docs/sbom.md | long-share | 21.1
 docs/sbom.md | ids-per-k | 6.5
 docs/sbom.md | bold-per-k | 22.7
-docs/shared-script-libraries.md | avg-sentence | 16.5
+docs/shared-script-libraries.md | avg-sentence | 16.4
 docs/shared-script-libraries.md | long-share | 7.4
 docs/shared-script-libraries.md | ids-per-k | 1.8
 docs/shared-script-libraries.md | bold-per-k | 2.8

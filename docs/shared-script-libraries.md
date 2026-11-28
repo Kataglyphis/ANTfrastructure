@@ -1525,6 +1525,16 @@ started" and proves the scan root was honoured.
 from every scope while KEEPING the tracked plain files directly inside it: those
 are the consumer's own, and dropping the whole prefix excluded them silently.
 
+The secret scan reads the files a commit could take. That is `git ls-files -co
+--exclude-standard`: the tracked files, and untracked files no ignore rule covers.
+Their working-tree bytes go to a temporary tree, without the vendored subtrees. The
+scan runs over that tree's top-level entries. It uses the staged checks' driver.
+An ignored file is never read, such as a local `quality/.venv`. So a dev host and a
+fresh CI checkout agree. Deleted files, symbolic links, gitlinks and nested
+repositories are not scanned. A tree with no file to scan fails the gate.
+The copy goes under `TMPDIR`, since `mktemp -d` makes it. Where `/tmp` is RAM, large
+tracked assets fill memory. Point `TMPDIR` at a disk there.
+
 The pin *preconditions* the copies carried ("does the pinned `lint-secrets.sh`
 understand a scan root yet?") are gone by construction: this script ships in the
 same commit as the gates it calls.
