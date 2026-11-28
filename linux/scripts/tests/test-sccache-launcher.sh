@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+t_private_tmpdir
 LAUNCH="${TESTS_DIR}/../01-core/sccache-launcher.sh"
 
 _SLC_DIR="${TMPDIR:-/tmp}/scl-test.$$"
