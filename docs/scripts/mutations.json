@@ -18660,38 +18660,6 @@
   "why": "a lock the engine disagrees with must stop the build, not ship fonts nobody requests"
  },
  {
-  "id": "fallback-fonts.transition-strict",
-  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
-  "find": "    if check_against_engine(older, requested):",
-  "replace": "    if False:",
-  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
-  "why": "the older Flutter's rows serve only an engine that requests exactly them; a partial match is an empty box again"
- },
- {
-  "id": "fallback-fonts.transition-rows-placed",
-  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
-  "find": "    return older, [], f\" (Flutter {version}'s transition rows)\"",
-  "replace": "    return rows, [], f\" (Flutter {version}'s transition rows)\"",
-  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
-  "why": "an engine of the older Flutter must get that generation's files, not the new lock's that it never requests"
- },
- {
-  "id": "fallback-fonts.transition-only-on-mismatch",
-  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
-  "find": "    if not problems or found is None:",
-  "replace": "    if found is None:",
-  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
-  "why": "an engine the lock already matches must take the lock's own rows, whatever the transition line names"
- },
- {
-  "id": "fallback-fonts.transition-beside-the-lock",
-  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
-  "find": "    if Path(name).name != name:",
-  "replace": "    if False:",
-  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
-  "why": "the transition line may name only a lock beside it, so the hub's lock decides which rows a site gets"
- },
- {
   "id": "web-artefacts.apache-icons",
   "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
   "find": "    if (root / \"web/.htaccess\").is_file():",
@@ -18734,42 +18702,34 @@
  {
   "id": "web-smoke.fallback-fonts-served",
   "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
-  "find": "      [ \"$status\" = 200 ] || lock_fails+=\"FAIL: ${font#/} returned HTTP $status\"$'\\n'",
-  "replace": "      :",
+  "find": "    [ \"$status\" = 200 ] || FONT_FAILS+=\"FAIL: ${font#/} returned HTTP $status\"$'\\n'",
+  "replace": "    :",
   "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
   "why": "a build without its fonts 404s every emoji the engine falls back for"
  },
  {
-  "id": "web-smoke.fallback-fonts-transition-set",
+  "id": "web-smoke.fallback-fonts-whole-set",
   "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
-  "find": "  for lock_name in $(cut -f1 <<< \"$FONT_SETS\" | uniq); do",
-  "replace": "  for lock_name in $(cut -f1 <<< \"$FONT_SETS\" | head -n 1); do",
-  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
-  "why": "a build on the older Flutter places its transition lock's fonts, which the site must be allowed to serve instead"
- },
- {
-  "id": "web-smoke.fallback-fonts-no-mix",
-  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
-  "find": "    lock_fails=\"\" lock_count=0",
-  "replace": "    lock_count=0",
-  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
-  "why": "each lock's set is judged alone, so a mix of two generations never passes"
- },
- {
-  "id": "web-smoke.fallback-fonts-one-whole-set",
-  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
-  "find": "    if [ -z \"$lock_fails\" ]; then",
-  "replace": "    if [ \"$lock_count\" -gt 0 ]; then",
+  "find": "  if [ -n \"$FONT_FAILS\" ]; then",
+  "replace": "  if false; then",
   "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
   "why": "a partial set is an empty box for every emoji its missing chunks hold"
  },
  {
-  "id": "fallback-fonts.generations-transition",
+  "id": "web-smoke.fallback-fonts-names-each",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": " || FONT_FAILS+=\"FAIL:",
+  "replace": " || FONT_FAILS=\"FAIL:",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "the log names every font the site lacks, so one deploy fixes them all"
+ },
+ {
+  "id": "fallback-fonts.generations-paths",
   "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
-  "find": "        locks.append(found[1])",
-  "replace": "        pass",
+  "find": "url.removeprefix(GSTATIC)}",
+  "replace": "url}",
   "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
-  "why": "the smoke test learns the older Flutter's set only from here, or it fails every build on that image"
+  "why": "the smoke test asks the site for <base><family>/<version>/<file>, so a full gstatic URL there 404s every font"
  },
  {
   "id": "docs-site.sidebars-browsers-side-by-side",

@@ -132,30 +132,26 @@ if [ "$CHECK_FALLBACK_FONTS" = "1" ]; then
       exit 1
       ;;
   esac
-  # fetch-fallback-fonts.py places every row of one lock, its own or its transition lock's, so the site must serve one whole set.
-  FONT_SETS="$(python3 -I "${FLUTTER_SCRIPTS}/fetch-fallback-fonts.py" --lock "$FALLBACK_FONTS_LOCK" --print-generations)" || exit 1
-  FONT_SERVED="" FONT_FAILS=""
-  for lock_name in $(cut -f1 <<< "$FONT_SETS" | uniq); do
-    lock_fails="" lock_count=0
-    while IFS=$'\t' read -r row_lock rel; do
-      [ "$row_lock" = "$lock_name" ] || continue
-      font="${FONT_BASE%/}/${rel}"
-      status="$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/${font#/}" || true)"
-      [ "$status" = 200 ] || lock_fails+="FAIL: ${font#/} returned HTTP $status"$'\n'
-      lock_count=$((lock_count + 1))
-    done <<< "$FONT_SETS"
-    if [ -z "$lock_fails" ]; then
-      FONT_SERVED="all ${lock_count} locked fallback fonts of ${lock_name} served under ${FONT_BASE}"
-      break
-    fi
-    FONT_FAILS+="$lock_fails"
-  done
-  if [ -z "$FONT_SERVED" ]; then
-    printf '%s' "$FONT_FAILS"
-    echo "FAIL: the site serves no lock's whole set of fallback fonts"
+  # fetch-fallback-fonts.py places every row of the lock, so the site must serve the whole set; each missing font is named.
+  FONT_SET="$(python3 -I "${FLUTTER_SCRIPTS}/fetch-fallback-fonts.py" --lock "$FALLBACK_FONTS_LOCK" --print-generations)" || exit 1
+  # An empty here-string still runs the loop once, so a lock without rows would test the bare base.
+  if [ -z "$FONT_SET" ]; then
+    echo "FAIL: ${FALLBACK_FONTS_LOCK##*/} lists no fallback fonts"
     exit 1
   fi
-  echo "PASS: $FONT_SERVED"
+  FONT_FAILS="" FONT_COUNT=0
+  while IFS=$'\t' read -r _lock rel; do
+    font="${FONT_BASE%/}/${rel}"
+    status="$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/${font#/}" || true)"
+    [ "$status" = 200 ] || FONT_FAILS+="FAIL: ${font#/} returned HTTP $status"$'\n'
+    FONT_COUNT=$((FONT_COUNT + 1))
+  done <<< "$FONT_SET"
+  if [ -n "$FONT_FAILS" ]; then
+    printf '%s' "$FONT_FAILS"
+    echo "FAIL: the site lacks locked fallback fonts of ${FALLBACK_FONTS_LOCK##*/}"
+    exit 1
+  fi
+  echo "PASS: all ${FONT_COUNT} locked fallback fonts of ${FALLBACK_FONTS_LOCK##*/} served under ${FONT_BASE}"
 fi
 
 if [ "$CHECK_LOADING_SHELL" = "1" ]; then

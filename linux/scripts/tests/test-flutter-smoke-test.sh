@@ -102,31 +102,41 @@ _assert_smoke_outcome() {
   t_assert_contains "$output" "$message"
 }
 
-# A fixture lock whose transition line names old.lock beside it, as fetch-fallback-fonts.py reads it.
-mkdir -p "${work}/locks/sub"
+# A two-row fixture lock, as fetch-fallback-fonts.py reads it, under a base of its own.
 _row() { printf '%064d  %s  https://fonts.gstatic.com/s/%s\n' 0 "${1##*/}" "$1"; }
-{ printf '# transition: Flutter 1.0, rows in old.lock\n'; _row emoji/v2/a.woff2; _row emoji/v2/b.woff2; } > "${work}/locks/new.lock"
-{ _row emoji/v1/a.woff2; _row emoji/v1/b.woff2; } > "${work}/locks/old.lock"
-grep -v '^# transition:' "${work}/locks/new.lock" > "${work}/locks/plain.lock"
-sed 's#rows in old.lock#rows in ../old.lock#' "${work}/locks/new.lock" > "${work}/locks/sub/new.lock"
-_serve_only() { rm -rf "${work}/site/tr"; for font in "$@"; do mkdir -p "${work}/site/tr/${font%/*}" && : > "${work}/site/tr/${font}"; done; }
-_bootstrap '_flutter.loader.load({config: {fontFallbackBaseUrl: "tr/"}});'
+{ printf '# sha256 file url\n'; _row emoji/v2/a.woff2; _row emoji/v2/b.woff2; } > "${work}/fixture.lock"
+_serve_only() { rm -rf "${work}/site/fx"; mkdir -p "${work}/site/fx"; for font in "$@"; do mkdir -p "${work}/site/fx/${font%/*}" && : > "${work}/site/fx/${font}"; done; }
+_bootstrap '_flutter.loader.load({config: {fontFallbackBaseUrl: "fx/"}});'
 
-t_case "a site that serves the transition lock's whole set passes, naming that lock"
-_serve_only emoji/v1/a.woff2 emoji/v1/b.woff2
-t_assert_contains "$(FALLBACK_FONTS_LOCK="${work}/locks/new.lock" CHECK_FALLBACK_FONTS=1 t_out _smoke)" "PASS: all 2 locked fallback fonts of old.lock served under tr/"
+t_case "FALLBACK_FONTS_LOCK names the lock: a site without its fonts fails, naming each missing one"
+_serve_only
+FALLBACK_FONTS_LOCK="${work}/fixture.lock" CHECK_FALLBACK_FONTS=1 _assert_smoke_outcome 1 "FAIL: the site lacks locked fallback fonts of fixture.lock"
+missing="$(FALLBACK_FONTS_LOCK="${work}/fixture.lock" CHECK_FALLBACK_FONTS=1 t_out _smoke)"
+t_assert_contains "${missing}" "FAIL: fx/emoji/v2/a.woff2 returned HTTP 404"
+t_assert_contains "${missing}" "FAIL: fx/emoji/v2/b.woff2 returned HTTP 404"
+
+t_case "a site that serves part of the lock's set fails, and the whole set passes"
+_serve_only emoji/v2/a.woff2
+FALLBACK_FONTS_LOCK="${work}/fixture.lock" CHECK_FALLBACK_FONTS=1 _assert_smoke_outcome 1 "FAIL: fx/emoji/v2/b.woff2 returned HTTP 404"
 _serve_only emoji/v2/a.woff2 emoji/v2/b.woff2
-t_assert_contains "$(FALLBACK_FONTS_LOCK="${work}/locks/new.lock" CHECK_FALLBACK_FONTS=1 t_out _smoke)" "PASS: all 2 locked fallback fonts of new.lock served under tr/"
+FALLBACK_FONTS_LOCK="${work}/fixture.lock" CHECK_FALLBACK_FONTS=1 _assert_smoke_outcome 0 "PASS: all 2 locked fallback fonts of fixture.lock served under fx/"
 
-t_case "a mix of both locks' fonts fails, and so does the older set without a transition line"
-_serve_only emoji/v2/a.woff2 emoji/v1/b.woff2
-FALLBACK_FONTS_LOCK="${work}/locks/new.lock" CHECK_FALLBACK_FONTS=1 _assert_smoke_outcome 1 "FAIL: the site serves no lock's whole set of fallback fonts"
-t_assert_contains "$(FALLBACK_FONTS_LOCK="${work}/locks/new.lock" CHECK_FALLBACK_FONTS=1 t_out _smoke)" "FAIL: tr/emoji/v2/b.woff2 returned HTTP 404"
-_serve_only emoji/v1/a.woff2 emoji/v1/b.woff2
-FALLBACK_FONTS_LOCK="${work}/locks/plain.lock" CHECK_FALLBACK_FONTS=1 _assert_smoke_outcome 1 "FAIL: tr/emoji/v2/a.woff2 returned HTTP 404"
+# _assert_lock_refused <lock> <message> <must-not regex>: the check exits 1 on that lock, saying that and nothing else.
+_assert_lock_refused() {
+  local lock="$1" out="${work}/refused.out"
+  t_assert_rc 1 env FALLBACK_FONTS_LOCK="${lock}" CHECK_FALLBACK_FONTS=1 PATH="${work}/bin:${PATH}" SITE="${work}/site" bash "${SMOKE}" http://site
+  FALLBACK_FONTS_LOCK="${lock}" CHECK_FALLBACK_FONTS=1 t_out _smoke > "${out}" || true
+  t_assert_grep "${out}" "$2"
+  t_assert_no_grep "${out}" "$3"
+}
 
-t_case "a transition line naming a lock elsewhere fails"
-FALLBACK_FONTS_LOCK="${work}/locks/sub/new.lock" CHECK_FALLBACK_FONTS=1 _assert_smoke_outcome 1 "the transition lock '../old.lock' is no file beside it"
+t_case "a lock the fetcher cannot read fails the check before any font is requested"
+_assert_lock_refused "${work}/none.lock" "No such file or directory: '${work}/none.lock'" "returned HTTP|site lacks|lists no fallback fonts"
+
+t_case "a lock without rows fails instead of testing the bare font base"
+_serve_only emoji/v2/a.woff2
+printf '# sha256 file url\n' > "${work}/empty.lock"
+_assert_lock_refused "${work}/empty.lock" "FAIL: empty.lock lists no fallback fonts" "PASS: all|returned HTTP"
 
 t_case "JavaScript sizes remain strictly above their distinct thresholds"
 for spec in 'main.dart.js:10000:too small or missing (10000 bytes)' 'flutter_bootstrap.js:100:missing'; do

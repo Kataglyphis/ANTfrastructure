@@ -673,11 +673,10 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       jotrockenmitlocken 80f5716 sets `forceSingleThreadedSkwasm: true` (its first develop deploy checked both dev
       domains with no `flaky:` line); the hub pins Flutter 3.50.1 in source. Left: the next chain, the Flutter
       consumers green on 3.50.1, then the workaround out again and 50 consecutive clean runs on the main domain.
-      After the 3.50.1 image publishes, drop the transition rows and rule: the `# transition:` line in
-      `fallback-fonts.lock`, `fallback-fonts-flutter-3.47.9.lock`, `generation`'s fallback in
-      `fetch-fallback-fonts.py`, its two test cases and the four `fallback-fonts.transition-*` recipes, and
-      the transition lock in `--print-generations` with its smoke-test cases and the
-      `fallback-fonts.generations-transition` and `web-smoke.fallback-fonts-transition-set` recipes.
+      **Transition rows dropped 2026-11-28:** the published `:latest` (`abb3030d…`) runs Flutter 3.50.1, so
+      `fallback-fonts.lock` lost its `# transition:` line and `fallback-fonts-flutter-3.47.9.lock` is gone.
+      `fetch-fallback-fonts.py` takes the lock's own rows only, `--print-generations` prints that one set, and
+      the smoke test needs it whole; the transition cases and recipes went with the code.
       **3.50.1 exports an unwinder (2026-11-27):** its engine exports 31 of LLVM libunwind's symbols (3.47.9 none),
       so a Linux runner that loads it ahead of libgcc_s aborts at its first C++ exception or Rust panic
       (develop-red #408 x64, #411 arm64; fixed in OmniAccelerANT 0393907c and d53bf654). The hub's

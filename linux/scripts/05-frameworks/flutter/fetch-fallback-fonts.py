@@ -21,8 +21,6 @@ GSTATIC = "https://fonts.gstatic.com/s/"
 ENGINE_DATA = Path("engine/src/flutter/lib/web_ui/lib/src/engine/font_fallback_data.dart")
 # The image's SDK stage fills this directory once, read-only; a build reads it before any download.
 STORE_ENV = "KATAGLYPHIS_FONT_STORE"
-# While the published image still runs the Flutter before the lock's, the lock names that engine's rows in a lock beside it.
-TRANSITION = re.compile(r"^# transition: Flutter (\S+), rows in (\S+)$", re.MULTILINE)
 
 
 def _fetcher() -> ModuleType:
@@ -66,40 +64,11 @@ def check_against_engine(rows: Sequence[tuple[str, str, str]], requested: list[s
     return problems
 
 
-def transition(lock: ModuleType, path: Path) -> tuple[str, Path] | None:
-    """The older Flutter and the lock beside this one that its transition line names, if it has one."""
-    found = TRANSITION.search(path.read_text(encoding="utf-8"))
-    if found is None:
-        return None
-    version, name = found[1], found[2]
-    if Path(name).name != name:
-        raise lock.FetchError(f"{path}: the transition lock {name!r} is no file beside it")
-    return version, path.parent / name
-
-
-def generation(lock: ModuleType, path: Path, requested: list[str]) -> tuple[list[tuple[str, str, str]], list[str], str]:
-    """The lock's rows, else all of the older Flutter's its transition line names; with the problems and a note naming that Flutter."""
-    rows = lock.read_lock(path)
-    problems = check_against_engine(rows, requested)
-    found = transition(lock, path)
-    if not problems or found is None:
-        return rows, problems, ""
-    version, older_lock = found
-    older = lock.read_lock(older_lock)
-    if check_against_engine(older, requested):
-        return rows, [*problems, f"nor is this Flutter {version}'s engine, whose rows {older_lock.name} holds"], ""
-    return older, [], f" (Flutter {version}'s transition rows)"
-
-
 def print_generations(path: Path) -> int:
-    """<lock file>TAB<family>/<version>/<file> for the lock's rows, then for its transition lock's: the sets a build may place."""
+    """<lock file>TAB<family>/<version>/<file> for each of the lock's rows: the set a build places."""
     lock = _fetcher()
     try:
-        locks = [path]
-        found = transition(lock, path)
-        if found is not None:
-            locks.append(found[1])
-        lines = [f"{each.name}\t{url.removeprefix(GSTATIC)}\n" for each in locks for _sha, _name, url in lock.read_lock(each)]
+        lines = [f"{path.name}\t{url.removeprefix(GSTATIC)}\n" for _sha, _name, url in lock.read_lock(path)]
     except (OSError, lock.FetchError) as exc:
         sys.stderr.write(f"{exc}\n")
         return 2
@@ -183,9 +152,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--store", type=Path, help=f"read-only copy the image's SDK stage filled; default: ${STORE_ENV}")
     parser.add_argument("--check", action="store_true", help="only compare the lock with the engine's list; fetch nothing")
     parser.add_argument("--print-lock", nargs="+", metavar="FAMILY", help="print lock lines for every chunk of these families and exit")
-    parser.add_argument("--print-generations", action="store_true", help="print each font path of the lock, then of its transition lock, after that lock's name; needs no engine")
+    parser.add_argument("--print-generations", action="store_true", help="print each font path of the lock after the lock's name; needs no engine")
     args = parser.parse_args(argv)
-    # The smoke test reads the sets a build may place from here, so the transition rule stays in this file alone.
+    # The smoke test reads the set a build places from here, so the shell never parses the lock itself.
     if args.print_generations:
         return print_generations(args.lock)
     data = engine_data(args.engine_data)
@@ -199,10 +168,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--dest is required")
     lock = _fetcher()
     try:
-        rows, problems, note = generation(lock, args.lock, requested)
+        rows = lock.read_lock(args.lock)
     except (OSError, lock.FetchError) as exc:
         sys.stderr.write(f"{exc}\n")
         return 2
+    problems = check_against_engine(rows, requested)
     for problem in problems:
         sys.stderr.write(f"FAIL: {problem}\n")
     if problems or args.check:
@@ -214,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"{exc}\n")
         return 1
     families = {url[len(GSTATIC):].split("/")[0] for _sha, _name, url in rows}
-    sys.stdout.write(f"{len(rows)} fallback fonts of {len(families)} families in {args.dest}{note}\n")
+    sys.stdout.write(f"{len(rows)} fallback fonts of {len(families)} families in {args.dest}\n")
     return 0
 
 

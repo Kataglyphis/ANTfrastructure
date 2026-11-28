@@ -19,6 +19,22 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — The fallback fonts lose their Flutter 3.47.9 transition rows (CON150)
+
+- The published `:latest` (`abb3030d…`) runs Flutter 3.50.1, so the image switch is over.
+  `fallback-fonts.lock` loses its `# transition:` line and `fallback-fonts-flutter-3.47.9.lock` is deleted.
+  `fetch-fallback-fonts.py` grades and places the lock's own rows only, so a 3.47.9 engine fails the check again.
+- `--print-generations` prints the lock's set alone. `flutter_integration_smoke_test.sh` needs all of it on the
+  site and names each font the site lacks.
+- `Dockerfile.sdk` copies both changed files, so the next chain re-keys the SDK stage's `fallback-fonts` step.
+- `linux/webserver/README.md` § Fallback fonts from the site drops the transition bullet and says that a web build
+  on an image older than the lock fails the check until the new image is published.
+- `test-fetch-fallback-fonts.sh` loses its two transition cases. `test-flutter-smoke-test.sh` trades its three for
+  three on one fixture lock. Seven recipes went with their code, and `web-smoke.fallback-fonts-one-whole-set` became
+  `web-smoke.fallback-fonts-whole-set`. `web-smoke.fallback-fonts-served` is re-pointed;
+  `web-smoke.fallback-fonts-names-each` and `fallback-fonts.generations-paths` are new. All 14 recipes on the two
+  files are proven.
+
 ## 2026-11-28 — the sccache launcher honours SCCACHE_DISABLE=1 and opens a log it can write (CON187)
 
 - `sccache-launcher.sh` runs the compiler itself when `SCCACHE_DISABLE=1`: no sccache server, no retry, no

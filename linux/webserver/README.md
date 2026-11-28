@@ -75,14 +75,14 @@ uv run --project quality --locked --python 3.14 python \
 ## Fallback fonts from the site
 
 `--no-web-resources-cdn` serves the engine from the site, but not the fonts it falls back to for a
-glyph the app's fonts lack (emoji, symbols, CJK): the engine fetches those from
-`fonts.gstatic.com/s/<family>/<version>/<file>.woff2`, a CSP that names no Google host blocks the
+glyph the app's fonts lack (emoji, symbols, CJK). The engine fetches those from
+`fonts.gstatic.com/s/<family>/<version>/<file>.woff2`. A CSP that names no Google host blocks the
 fetch, and the glyph draws as an empty box.
 
 - **The site serves them instead.** The app's `web/flutter_bootstrap.js` passes
-  `config: {fontFallbackBaseUrl: "fallback-fonts/"}` to `_flutter.loader.load`, and the build gets
-  `linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py --dest build/web/fallback-fonts`,
-  which places each file of `fallback-fonts.lock` at `<family>/<version>/<file>`, checked by
+  `config: {fontFallbackBaseUrl: "fallback-fonts/"}` to `_flutter.loader.load`. The build runs
+  `linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py --dest build/web/fallback-fonts`.
+  It places each file of `fallback-fonts.lock` at `<family>/<version>/<file>`, checked by
   SHA-256 through `lib/fetch-data-lock.py` and its cache (`KATAGLYPHIS_FONT_CACHE`).
 - **The family image holds them already** (CON147): the SDK stage fills `/opt/flutter-fallback-fonts`
   once and makes it read-only, and `KATAGLYPHIS_FONT_STORE` names it. The fetcher copies from there
@@ -91,13 +91,12 @@ fetch, and the glyph draws as an empty box.
   every Noto Color Emoji v39 and Noto Sans Symbols 2 v25 chunk. The engine loads a chunk when a
   glyph needs it.
 - **A Flutter bump can move the paths.** The fetcher reads the engine's
-  `font_fallback_data.dart` in the image's SDK and fails on a locked file the engine no longer
-  requests, or a chunk of a locked family the lock lacks. Re-pin with
-  `fetch-fallback-fonts.py --print-lock <family>...`.
-- During an image switch, a `# transition:` line in the lock names the old engine's lock. That
-  engine gets only those rows. A partial match still fails. Both go once the new image is out.
-  The smoke test reads both sets from `fetch-fallback-fonts.py --print-generations`. It needs one
-  of them whole on the site. A mix fails.
+  `font_fallback_data.dart` in the image's SDK. It fails on a locked file the engine no longer
+  requests, and on a chunk of a locked family the lock lacks. Re-pin with
+  `fetch-fallback-fonts.py --print-lock <family>...`. So a web build on an image whose Flutter is
+  older than the lock's fails this check until the new image is published.
+- The smoke test reads the lock's set from `fetch-fallback-fonts.py --print-generations` and needs
+  all of it on the site. It names each font the site lacks, so one deploy can fix them all.
 - **A family the lock lacks** now 404s on the site instead of being blocked: the live-site check
   ([`docs/ftp-deploys.md`](../../docs/ftp-deploys.md#the-live-site-check)) names its URL.
 - The fonts are OFL-1.1; the app lists them on its licences page.
