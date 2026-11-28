@@ -151,6 +151,17 @@ _manifest "$(_put t.onnx original)" > "${w}/wrong.json"
 printf 'tampered' > "${M}/models/$(_sha original)/t.onnx"
 _manifest "{\"file\": \"gone.onnx\", \"path\": \"models/$(_sha gone)/gone.onnx\", \"sha256\": \"$(_sha gone)\", \"size\": 4}" > "${w}/missing.json"
 _manifest '{"file": "m.onnx", "path": "models/m.onnx", "sha256": "x", "size": 1}' > "${w}/odd.json"
+# A GenAI directory as the mirror unpacks it: each file below models/<the archive's sha256>/<directory>/.
+A="$(_sha archive)"
+_putg() {
+  mkdir -p "${M}/models/${A}/chat-web"
+  printf '%s' "$2" > "${M}/models/${A}/chat-web/$1"
+  printf '{"file": "%s", "path": "models/%s/chat-web/%s", "sha256": "%s", "size": %d}' "$1" "${A}" "$1" "$(_sha "$2")" "${#2}"
+}
+_genai() { printf '{"name": "chat", "kind": "genai", "file": "chat-web.tar.xz", "directory": "chat-web", "sha256": "%s", "size": 7, "files": [%s], "licenses": [%s]}' "$1" "$2" "$(_put chat.LICENSE chat-license)"; }
+_manifest "$(_genai "${A}" "$(_putg genai_config.json '{}'), $(_putg model.onnx.data weights)")" > "${w}/genai.json"
+_manifest "$(_genai "$(_sha other)" "$(_putg model.onnx graph)")" > "${w}/genai-odd.json"
+_manifest "$(_genai "${A}" '')" > "${w}/genai-empty.json"
 # _verdict <args...>: one run of _check, its output in out and its exit code in rc, so each case starts Chrome once.
 _verdict() { out="$(_check "$@" 2>&1)"; rc=$?; }
 
@@ -158,6 +169,20 @@ t_case "--models passes when every model and license text answers with its manif
 _verdict "${ISO}/models/" --models "${w}/ok.json"
 t_assert_eq 0 "${rc}"
 t_assert_contains "${out}" "ok   3 model files of ${w}/ok.json, 0 not their manifest's bytes"
+
+t_case "--models checks each file of a GenAI directory below its archive's hash, and its license text"
+_verdict "${ISO}/models/" --models "${w}/genai.json"
+t_assert_eq 0 "${rc}"
+t_assert_contains "${out}" "ok   3 model files of ${w}/genai.json, 0 not their manifest's bytes"
+printf 'swapped' > "${M}/models/${A}/chat-web/model.onnx.data"
+_verdict "${ISO}/models/" --models "${w}/genai.json"
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "models/${A}/chat-web/model.onnx.data: 7 bytes, sha256 $(_sha swapped); want 7 bytes, sha256 $(_sha weights)"
+
+t_case "a GenAI file outside its archive's models/<sha256>/<directory>/, or a GenAI entry without files, is a usage error"
+for odd in genai-odd genai-empty; do
+  t_assert_eq 2 "$(t_rc node "${CHECK}" "${ISO}/models/" --models "${w}/${odd}.json")" "${odd}"
+done
 
 t_case "--models fails a model whose served bytes differ, naming what came and what the manifest wants"
 _verdict "${ISO}/models/" --models "${w}/wrong.json"

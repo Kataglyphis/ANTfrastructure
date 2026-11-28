@@ -67010,10 +67010,10 @@
  {
   "id": "live-site.models-manifest-shape",
   "target": "linux/scripts/check-live-site.js",
-  "find": "!/^models\\/[0-9a-f]{64}\\/[^/]+$/.test(f?.path) || f.path.split('/')[1] !== f.sha256 || ",
+  "find": "!/^models\\/[0-9a-f]{64}\\/([^/]+\\/)?[^/]+$/.test(f?.path) || !f.path.startsWith(f.prefix) || f.path.slice(f.prefix.length).includes('/')\n    || !/^[0-9a-f]{64}$/.test(f.sha256) || ",
   "replace": "",
   "test": "bash linux/scripts/tests/test-check-live-site.sh",
-  "why": "a manifest entry outside models/<its sha256>/ is not what the mirror writes, and its check would prove nothing"
+  "why": "a manifest entry outside models/<its sha256>/, or a GenAI file outside its archive's, is not what the mirror writes, and its check would prove nothing"
  },
  {
   "id": "docs-site.stage-isolated-app",
@@ -67266,7 +67266,7 @@
  {
   "id": "docs-site.app-models-texts-shipped",
   "target": "linux/scripts/lib/mirror-app-models.py",
-  "find": "    return [model, *texts]\n",
+  "find": "    return [model, *license_texts(lock, model, Path(model).stem, rows)]\n",
   "replace": "    return [model]\n",
   "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
   "why": "the site ships each model's LICENSE and NOTICE beside it, or it distributes the model without its terms"
@@ -67306,8 +67306,8 @@
  {
   "id": "docs-site.app-models-release-named",
   "target": "linux/scripts/lib/mirror-app-models.py",
-  "find": "\"release\": {\"repository\": release[1], \"tag\": release[2]} if release else None",
-  "replace": "\"release\": None",
+  "find": "return {\"repository\": release[1], \"tag\": release[2]} if release else None",
+  "replace": "return None",
   "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
   "why": "the provenance panel shows the model's ModelANT release from the manifest"
  },
@@ -67334,6 +67334,86 @@
   "replace": "    finally:\n        pass\n",
   "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
   "why": "a refused mirror leaves the app as the build wrote it; a stray work directory would be published"
+ },
+ {
+  "id": "live-site.models-genai-files",
+  "target": "linux/scripts/check-live-site.js",
+  "find": "m?.kind === 'genai' ?",
+  "replace": "false ?",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "why": "a GenAI entry names no URL of its own; its directory's files are what the browser fetches and the check must hash"
+ },
+ {
+  "id": "live-site.models-genai-prefix",
+  "target": "linux/scripts/check-live-site.js",
+  "find": " || !f.path.startsWith(f.prefix)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "why": "a GenAI file must sit below its archive's models/<sha256>/<directory>/, the immutable path the mirror writes"
+ },
+ {
+  "id": "live-site.models-genai-empty",
+  "target": "linux/scripts/check-live-site.js",
+  "find": "m.files?.length ? m.files : [null]",
+  "replace": "m.files || []",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "why": "a GenAI entry without files would pass with nothing checked"
+ },
+ {
+  "id": "docs-site.app-models-genai-unpacked",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    FETCHER[\"extract\"](cached, sha, target)\n",
+  "replace": "    target.mkdir()\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the browser fetches the GenAI directory's files one by one, so the archive must be unpacked"
+ },
+ {
+  "id": "docs-site.app-models-genai-stamp-dropped",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    (target / FETCHER[\"STAMP\"]).unlink()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the fetcher's stamp is no model file and must not be published or listed"
+ },
+ {
+  "id": "docs-site.app-models-genai-flat",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "p.is_symlink() or not p.is_file() or ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "a subdirectory or link in the archive is refused by name, since the worker fetches plain files by their name"
+ },
+ {
+  "id": "docs-site.app-models-genai-config-required",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    if not any(p.name == \"genai_config.json\" for p in files):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "an archive without genai_config.json is no model the generation loop can read"
+ },
+ {
+  "id": "docs-site.app-models-genai-texts",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "for text in license_texts(lock, archive, name, rows)]",
+  "replace": "for text in []]",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "a GenAI model ships with the LICENSE and NOTICE of its release, as every model does"
+ },
+ {
+  "id": "docs-site.app-models-genai-file-hash",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "\"sha256\": FETCHER[\"sha256_of\"](p)",
+  "replace": "\"sha256\": sha",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the worker checks each file by its own SHA-256, so the manifest must hold that and not the archive's"
+ },
+ {
+  "id": "docs-site.app-models-option-order",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "dest=\"models\", metavar=(\"LOCK\", \"ARCHIVE\", \"NAME\")",
+  "replace": "dest=\"genai\", metavar=(\"LOCK\", \"ARCHIVE\", \"NAME\")",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "--model and --genai share one list, so the manifest holds the models in the order given"
  },
  {
   "id": "docs-site.live-models",

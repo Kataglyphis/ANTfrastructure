@@ -427,8 +427,8 @@ the data locks. The site's build command runs the mirror in the family image, af
 anything that lists the app's files, such as a license inventory:
 
 ```bash
-python3 -I linux/scripts/lib/mirror-app-models.py --out <site>/<app> --model <lock> <file> [--model <lock> <file>]... \
-  [--root DIR] [--cache DIR]
+python3 -I linux/scripts/lib/mirror-app-models.py --out <site>/<app> [--model <lock> <file>]... \
+  [--genai <lock> <archive> <name>]... [--root DIR] [--cache DIR]
 ```
 
 Each lock is a data lock of `sha256 file url` rows ([the hub's fetcher](data-repositories.md#the-hubs-fetcher)).
@@ -440,12 +440,17 @@ checks every file by its SHA-256 and keeps a cache. The mirror then writes `mode
 - Every file lands at `models/<its sha256>/<file>`, each license text under its own hash. The isolated-app
   `.htaccess` marks only such a path immutable, so new bytes get a new URL.
 - `models/manifest.json` keeps its name, so the app revalidates it.
+- `--genai` takes a GenAI model directory archive and the model's name. The lock must hold `<name>.LICENSE` and
+  `<name>.NOTICE`, as ModelANT releases them. The mirror checks the archive by its SHA-256. The fetcher's own
+  extraction unpacks it. Each file lands at `models/<archive sha256>/<directory>/<file>`. So the graph and
+  `model.onnx.data` stay side by side. The archive is not published.
 
 It exits 1 and leaves the app as the build wrote it when:
 
 1. A file is not in its lock, or its bytes differ from the lock's SHA-256.
 2. The lock has no `<name>.LICENSE` or no `<name>.NOTICE` for the model. ModelANT releases both with every model.
-3. The model is an archive. The browser fetches single files.
+3. A `--model` is an archive: the browser fetches single files. A `--genai` is no archive, unpacks to a
+   subdirectory, a link or no `genai_config.json`.
 4. `<app>/models` exists or the app's directory does not.
 5. A model is named twice, or a lock lies outside `--root`. The default root is the working directory, where
    `build-docs.yml` runs the build command: the repository root.
@@ -482,11 +487,13 @@ It exits 1 and leaves the app as the build wrote it when:
 | Field | Meaning |
 |---|---|
 | `schema_version` | `1`; a reader refuses any other |
-| `models` | One entry per model, in the order of the `--model` options |
-| `name` | The file name without its last suffix; the license texts are `<name>.LICENSE` and `<name>.NOTICE` |
+| `models` | One entry per model, in the order of the `--model` and `--genai` options |
+| `name` | The file name without its last suffix, or the `--genai` name; the license texts are `<name>.LICENSE` and `<name>.NOTICE` |
+| `kind` | `file` for a `--model`, `genai` for a `--genai` |
 | `file` | The file name in the lock |
-| `path` | The URL relative to the app's directory: `new URL(path, <app base>)` |
-| `sha256`, `size` | The file's bytes, as the lock pins them |
+| `path` | `file` only: the URL relative to the app's directory, `new URL(path, <app base>)` |
+| `sha256`, `size` | The file's or the archive's bytes, as the lock pins them |
+| `directory`, `files` | `genai` only: the directory the archive unpacks to, and each of its files with `file`, `path`, `sha256` and `size` |
 | `lock` | The row the file came from: the lock's path in the repository, its line and its URL |
 | `release` | The GitHub release the URL names, or `null` for any other URL |
 | `licenses` | The model's license texts, each with `file`, `path`, `sha256`, `size` and `lock` |

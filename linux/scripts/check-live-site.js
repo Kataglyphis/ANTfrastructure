@@ -174,7 +174,12 @@ async function checkFiles(opts) {
   return { count: files.length, bad: bad.sort() };
 }
 
-// models/manifest.json as mirror-app-models.py writes it: every model and license text at models/<its sha256>/.
+// One served file and the models/<sha256>/ prefix the mirror puts it under: its own hash, or its GenAI archive's and directory.
+function served(f, prefix) {
+  return { ...f, prefix: prefix ?? `models/${f?.sha256}/` };
+}
+
+// models/manifest.json as mirror-app-models.py writes it: every model and license text at models/<its sha256>/, a GenAI directory's files below its archive's.
 function modelFiles(file) {
   let manifest = null;
   try {
@@ -182,8 +187,11 @@ function modelFiles(file) {
   } catch (e) {
     fail(`${file}: ${e.message}`);
   }
-  const files = (manifest?.models || []).flatMap((m) => [m, ...(m?.licenses || [])]);
-  const odd = files.find((f) => !/^models\/[0-9a-f]{64}\/[^/]+$/.test(f?.path) || f.path.split('/')[1] !== f.sha256 || !Number.isInteger(f.size));
+  const files = (manifest?.models || []).flatMap((m) => [
+    ...(m?.kind === 'genai' ? (m.files?.length ? m.files : [null]).map((f) => served(f, `models/${m.sha256}/${m.directory}/`)) : [served(m)]),
+    ...(m?.licenses || []).map((f) => served(f))]);
+  const odd = files.find((f) => !/^models\/[0-9a-f]{64}\/([^/]+\/)?[^/]+$/.test(f?.path) || !f.path.startsWith(f.prefix) || f.path.slice(f.prefix.length).includes('/')
+    || !/^[0-9a-f]{64}$/.test(f.sha256) || !Number.isInteger(f.size));
   if (manifest?.schema_version !== 1 || !files.length || odd) fail(`${file} is no model manifest of schema 1${odd ? `: ${JSON.stringify(odd)}` : ''}`);
   return files;
 }

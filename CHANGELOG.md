@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — the app model mirror unpacks a GenAI model directory file by file (browser port step 11)
+
+- `mirror-app-models.py --genai LOCK ARCHIVE NAME` checks a GenAI directory archive by its SHA-256, unpacks it with
+  the fetcher's extraction and places each file at `models/<archive sha256>/<directory>/<file>`, with
+  `NAME.LICENSE` and `NAME.NOTICE` from the lock. It refuses a subdirectory, a link or a missing
+  `genai_config.json`. The manifest stays at schema 1: each entry gains `kind` (`file` or `genai`), a `genai` entry
+  lists its `files` and has no `path`.
+- `check-live-site.js --models` hashes each file of a GenAI entry below its archive's path. 10 new recipes.
+
 ## 2026-11-28 — the riscv64 GCC links without LIBRARY_PATH
 
 - `swap-native-gcc.sh` links the relocated GCC's `<prefix>/lib` runtime into `lib/gcc/<triplet>/<version>`. riscv's
