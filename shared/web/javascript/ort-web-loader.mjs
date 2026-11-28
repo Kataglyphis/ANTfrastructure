@@ -1,4 +1,4 @@
-// ort-web-loader.mjs: picks the staged ORT Web build this browser can run and loads that build's files only. See docs/docs-sites.md#loading-ort-web-in-an-app
+// ort-web-loader.mjs: picks the staged ORT Web build this browser can run and loads that build's files only. See the hub's docs-sites.md § Loading ORT Web in an app
 
 export const SCHEMA_VERSION = 1;
 // The order of preference, as stage-ort-web.py stages them; JSEP never ships (it cannot run DEIM).
