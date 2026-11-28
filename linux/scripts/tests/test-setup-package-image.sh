@@ -219,11 +219,13 @@ t_assert_eq "openjdk-21-jdk-headless" \
   "the pin lives in versions.env, next to the android keys"
 
 t_case "CON239: amd64 asks for mingw by name, and no other arch carries it"
+# _sdp_run [skip-available]: the argument is apt lacking every optional package, so only by-name ones survive.
 _sdp_run() {
+  local skip_available="${1-}"
   (
     apt_package_exists() { return 1; }
     append_optional_available_packages() { :; }
-    append_available_packages() { local -n _aap="$1"; shift; _aap+=("$@"); }
+    append_available_packages() { [ -z "${skip_available}" ] || return 0; local -n _aap="$1"; shift; _aap+=("$@"); }
     gtk4_dev_packages() { :; }
     dpkg() { printf '%s\n' "${FAKE_ARCH}"; }
     eval "${_sdp}"
@@ -238,6 +240,12 @@ for _a in arm64 riscv64; do
   t_assert_eq "0" "$(FAKE_ARCH="${_a}" _sdp_run | grep -c -e '^intel-' || true)" "${_a}: ports' apt-cache shows intel-media-va-driver, apt has no candidate"
 done
 t_assert_contains "$(FAKE_ARCH=amd64 _sdp_run)" "intel-media-va-driver" "amd64 keeps Intel's GPU user space"
+
+t_case "every arch asks for GNU time by name, so /usr/bin/time -v can report peak RSS"
+for _a in amd64 arm64 riscv64; do
+  t_assert_eq "1" "$(FAKE_ARCH="${_a}" _sdp_run skip-available | grep -cx time || true)" \
+    "${_a}: a best-effort append would ship an image without it, and uid 1001 cannot apt-get it"
+done
 
 t_case "JAVA_HOME is anchored to a symlink, so a JDK bump does not silently break the ENV"
 t_needs "real symlinks (ln -s copies under Git Bash)" t_posix_symlinks

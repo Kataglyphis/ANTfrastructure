@@ -4170,8 +4170,8 @@
  {
   "id": "probe.jdk-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row ships an Android SDK with no JDK again: Gradle stops the whole lane and the gate says nothing"
  },
@@ -4210,16 +4210,16 @@
  {
   "id": "probe.appimagetool-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row lets an unreadable appimagetool ship again and the gate says nothing"
  },
  {
   "id": "probe.flatpak-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row from the list is how a contract stops being asserted without anything looking broken: the gate still passes, and the seven missing runtimes cost every consumer run ~1.9 GB again"
  },
@@ -6682,8 +6682,8 @@
  {
   "id": "probe.ort-crate-env-row",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev\"",
-  "replace": " web-lane-tools chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev\"",
+  "find": " web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time\"",
+  "replace": " web-lane-tools chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "G3 on the shipped Linux image: the row is the assertion"
  },
@@ -6754,8 +6754,8 @@
  {
   "id": "probe.ort-crate-env-probe-spliced",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "  _consumer_ort_env_probe; _consumer_test_runtimes_probe; printf '%s\\n' 'echo CCPROBE_DONE'",
-  "replace": "  _consumer_test_runtimes_probe; printf '%s\\n' 'echo CCPROBE_DONE'",
+  "find": "  _consumer_ort_env_probe; _consumer_test_runtimes_probe; _consumer_gnu_time_probe; printf '%s\\n' 'echo CCPROBE_DONE'",
+  "replace": "  _consumer_test_runtimes_probe; _consumer_gnu_time_probe; printf '%s\\n' 'echo CCPROBE_DONE'",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the facts must reach the probe the image runs"
  },
@@ -12478,8 +12478,8 @@
  {
   "id": "packaging.gtk4-contract-row-listed",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " uv-cache-seed gtk4-dev\"",
-  "replace": " uv-cache-seed\"",
+  "find": " uv-cache-seed gtk4-dev gnu-time\"",
+  "replace": " uv-cache-seed gnu-time\"",
   "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
   "why": "the shipped-image smoke would never check GTK 4 as uid 1001 (CON129)"
  },
@@ -12490,6 +12490,94 @@
   "replace": "    *) printf 'OK %s %s' \"${row}\" \"${have#OK: }\" ;;",
   "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
   "why": "the gate's ERROR line would read as a passing contract row (CON129)"
+ },
+ {
+  "id": "packaging.gnu-time-by-name",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    _sdp_out+=(time)",
+  "replace": "    append_available_packages _sdp_out time",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a best-effort append ships an image without /usr/bin/time when apt lacks it, and uid 1001 cannot install it later"
+ },
+ {
+  "id": "packaging.gnu-time-every-arch",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    _sdp_out+=(time)",
+  "replace": "    [ \"$(dpkg --print-architecture)\" != amd64 ] || _sdp_out+=(time)",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the arm64 and riscv64 lanes measure peak RSS in their own images too"
+ },
+ {
+  "id": "probe.gnu-time-row-listed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " gtk4-dev gnu-time\"",
+  "replace": " gtk4-dev\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without the row the shipped-image smoke never runs /usr/bin/time -v as the image user"
+ },
+ {
+  "id": "probe.gnu-time-row-dispatched",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "        gnu-time)      line=\"$(_consumer_gnu_time_verdict \"${row}\" \"${probe}\")\" ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without its arm the row falls to the directory verdict and never reads its fact"
+ },
+ {
+  "id": "probe.gnu-time-probe-spliced",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_consumer_test_runtimes_probe; _consumer_gnu_time_probe; printf",
+  "replace": "_consumer_test_runtimes_probe; printf",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the fact must reach the probe the image runs, or every run is NOFACT"
+ },
+ {
+  "id": "probe.gnu-time-probe-stderr",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "_gt=\"$(/usr/bin/time -v true 2>&1)\"",
+  "replace": "_gt=\"$(/usr/bin/time -v true)\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "GNU time writes its report to stderr, so without the redirect a working binary reads as absent"
+ },
+ {
+  "id": "probe.gnu-time-probe-verbose",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "/usr/bin/time -v true 2>&1",
+  "replace": "/usr/bin/time true 2>&1",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "only -v prints the peak RSS line a lane reads"
+ },
+ {
+  "id": "probe.gnu-time-absent-is-fact",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "\"${_gt_peak:-$(printf '%s\\n' \"${_gt}\" | head -1)}\"",
+  "replace": "\"${_gt_peak}\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a missing binary must arrive as a fact with the shell's error, not as an empty line"
+ },
+ {
+  "id": "probe.gnu-time-zero-peak-bad",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  *': '[1-9]*) printf 'FACT gnu-time yes\\n' ;;",
+  "replace": "  *': '[0-9]*) printf 'FACT gnu-time yes\\n' ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a zero peak RSS is no measurement, so it must not hold the row"
+ },
+ {
+  "id": "probe.gnu-time-absent-bad",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  _consumer_require_fact \"$2\" \"$1\" gnu-time \"/usr/bin/time -v true gave no peak RSS above zero: ${peak}\" || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "today's :latest has no /usr/bin/time, and the row must say so"
+ },
+ {
+  "id": "probe.gnu-time-absent-answers-no",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  *) printf 'FACT gnu-time no\\n' ;;",
+  "replace": "  *) : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an image without the binary must answer no, or the row reads NOFACT instead of naming the gap"
  },
  {
   "id": "packaging.pwsh-asset-arch",

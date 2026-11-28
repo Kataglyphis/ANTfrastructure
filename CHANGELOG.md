@@ -271,6 +271,23 @@
   append fails all three, appending without the newline the second, not forwarding the switch the
   third. BeschleunigerBallett's `Invoke-SyncValidation.ps1 -GpuAssisted` is the first caller.
 
+## 2026-11-28 — GNU time in the Linux image, held by a contract row (CON282)
+
+- `/usr/bin/time` was missing on every arch, so BeschleunigerBallett's peak-RSS measurement needed a Python
+  `getrusage(RUSAGE_CHILDREN)` wrapper. `select_dev_packages` now asks for Ubuntu's `time` package by name on every
+  arch, so apt fails the package stage if it is missing.
+- Contract row `gnu-time`: the shipped-image smoke runs `/usr/bin/time -v true` as uid 1001. The probe answers `yes`
+  only for a nonzero `Maximum resident set size (kbytes)`, and `FACT gnu-time-peak` carries that line or the shell's
+  error, so a missing binary is a `BAD` row, never a `NOFACT`. The verdict reuses `_consumer_require_fact`.
+  Run as `check_consumer_contract` in local `:latest` `abb3030d` (arm64), the row is red:
+  `gave no peak RSS above zero: bash: line 138: /usr/bin/time: No such file or directory`. The same throwaway
+  container after `apt-get install time` (1.9-0.4) reads
+  `OK gnu-time /usr/bin/time -v reports Maximum resident set size (kbytes): 544`.
+- 11 recipes (`packaging.gnu-time-*`, `probe.gnu-time-*`) bite. The five that find the row list and
+  `probe.ort-crate-env-probe-spliced` follow the edited lines and still bite. Lands with the next chain; no image was
+  built here. Docs:
+  [`consumer-image-contract.md` § GNU time measures peak RSS](docs/consumer-image-contract.md#gnu-time-measures-peak-rss).
+
 ## 2026-11-28 — the warning census reads MSVC cl's warning C4xxx (CON295 done)
 
 - `verify_warning_census.py` reads cl's `path(line): warning C4244: text`, and `path(line,col):` under

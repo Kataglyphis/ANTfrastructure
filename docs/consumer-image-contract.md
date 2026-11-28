@@ -561,10 +561,9 @@ so `FileCheck` is the pinned one too. `clangd` and `lldb` come from scoop's offi
 
 ## What the image stages so a run does not
 
-Seven of the contract rows are not about permissions at all. They ask whether a
-thing is *present*, because the alternative is that every consumer run fetches or
-rebuilds it. Measured in one consumer's build on 2026-09-05, before the fix (the
-`cargo-qa-tools` and `free-threaded-python` rows since 2026-10-06, the last two since 2026-10-09):
+These contract rows are not about permissions at all. They ask whether a
+thing is *present*. Without it, every consumer run fetches or rebuilds it, or cannot
+get it at all as uid 1001. Each row names what a consumer's build hit before its fix:
 
 | Row | Absent means |
 | --- | --- |
@@ -575,6 +574,7 @@ rebuilds it. Measured in one consumer's build on 2026-09-05, before the fix (the
 | `free-threaded-python` | every `3.14t` leg has uv download a free-threaded CPython first, its patch version unpinned |
 | `lint-tools` | `shellcheck` and `hadolint` are not on `PATH`, so OrchestrANT's coding bench grades every bash and Dockerfile answer with `[shellcheck SKIPPED: not on PATH]` |
 | `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job |
+| `gnu-time` | `/usr/bin/time` is missing, so a lane that measures peak RSS wraps its command in a Python `getrusage(RUSAGE_CHILDREN)` script ([why](#gnu-time-measures-peak-rss)) |
 
 The first three share one verdict function; `cargo-qa-tools` and `free-threaded-python`
 have their own, because they compare versions (and `free-threaded-python` also where the
@@ -728,6 +728,24 @@ does not report its pin.
 
 The `lint-tools` contract row compares what the three binaries report with the pins, on
 every arch; on riscv64 it requires that neither hadolint nor gitleaks reports at all.
+
+### GNU time measures peak RSS
+
+To measure how much memory a build step needs, run it under GNU time and read one line:
+
+```bash
+/usr/bin/time -v -o build.time cmake --build build -j2
+grep 'Maximum resident set size' build.time
+```
+
+Without `-o` the report goes to stderr, mixed into the command's own. Bash's `time` keyword
+prints only wall and CPU times, which is why the path matters. The package stage installs
+Ubuntu's `time` package by name on every arch, so apt fails the stage when the package is
+missing: uid 1001 cannot install it later.
+
+The `gnu-time` contract row runs `/usr/bin/time -v true` as the image user. It holds only for a
+nonzero peak, because a zero is no measurement. Without the binary the row fails with the shell's
+own error, so a missing tool never reads as a missing fact. No arch is exempt.
 
 ### The riscv64 uv cache seed
 

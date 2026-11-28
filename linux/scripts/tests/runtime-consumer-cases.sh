@@ -70,7 +70,8 @@ $(_extract _consumer_contract_verdicts)"
 # The probe exactly as check_consumer_contract sends it: the main body and both fragments it calls.
 _CC_PROBE_FNS="$(_extract _consumer_contract_probe)
 $(_extract _consumer_ort_env_probe)
-$(_extract _consumer_test_runtimes_probe)"
+$(_extract _consumer_test_runtimes_probe)
+$(_extract _consumer_gnu_time_probe)"
 
 _CC_HOST_TOOL_BIN="${_FN_CACHE}/host tool bin"
 _CC_HOST_TOOL_MARK="${_FN_CACHE}/host-tool-executed"
@@ -304,6 +305,7 @@ for _f in "ENV ort-lib-location ${_CC_TMP}/ort" "FACT ort-lib-real $(readlink -e
   t_assert_contains "${_CC_RAW}" "${_f}" "the ort-crate-env row reads it"
 done
 t_assert_eq 1 "$(printf '%s\n' "${_CC_RAW}" | grep -cx -e 'ENV cargo-net-offline ' || true)" "set-but-empty is set: ort-sys reads it"
+t_assert_contains "${_CC_RAW}" "FACT gnu-time " "the gnu-time row reads it"
 
 t_case "host tools cannot enter a consumer probe fixture"
 _CC_HOST_RAW="$(PATH="${_CC_HOST_TOOL_BIN}:${PATH}" _cc_host_probe "" 2>&1)"
@@ -405,7 +407,8 @@ $(_extract _consumer_chrome_verdict)
 $(_extract _consumer_emulator_verdict)
 $(_extract _consumer_cargo_qa_verdict)
 $(_extract _consumer_versioned_contract_verdict)
-$(_extract _consumer_free_threaded_verdict)"
+$(_extract _consumer_free_threaded_verdict)
+$(_extract _consumer_gnu_time_verdict)"
 # _cc_tr <probe> <arch> <row>
 _cc_tr() {
   CC_PROBE="$1" CHROME_FOR_TESTING_VERSION=154.0.8037.92 ANDROID_EMULATOR_VERSION=37.2.12 ANDROID_EMULATOR_API=35 \
@@ -555,6 +558,47 @@ t_assert_contains "$(CHROME_EXECUTABLE='' ANDROID_HOME="${_TR_TMP}/none" \
   $'FACT chrome no' "an empty CHROME_EXECUTABLE is riscv64's shape"
 rm -rf "${_TR_TMP}"
 
+# GNU-shaped -v reports on stderr, so the probe's own text runs without the host's /usr/bin/time.
+_GT_PROBE="$(_extract _consumer_gnu_time_probe)"
+_GT_TMP="$(mktemp -d)"
+for _peak in 1536 0; do
+  printf '%s\n' '#!/bin/sh' '[ "$1" = -v ] || { echo "usage: time [-v] command" >&2; exit 2; }' 'shift; "$@"; rc=$?' \
+    "printf '\\tCommand being timed: \"%s\"\\n\\tMaximum resident set size (kbytes): ${_peak}\\n\\tExit status: %s\\n' \"\$*\" \"\${rc}\" >&2" \
+    'exit "${rc}"' > "${_GT_TMP}/time-${_peak}"
+  chmod +x "${_GT_TMP}/time-${_peak}"
+done
+_gt_probe() { bash -c "${_GT_PROBE//\/usr\/bin\/time/$1}"$'\n''_consumer_gnu_time_probe | bash' 2>&1; }
+
+t_case "the gnu-time probe reads the peak RSS line GNU time's -v report writes to stderr"
+t_assert_contains "${_GT_PROBE}" '_gt="$(/usr/bin/time -v true 2>&1)"' "the probe times /usr/bin/time itself, the path a lane calls"
+t_assert_eq $'FACT gnu-time yes\nFACT gnu-time-peak Maximum resident set size (kbytes): 1536' "$(_gt_probe "${_GT_TMP}/time-1536")"
+
+t_case "a zero peak is no measurement, so the probe answers no (mutation)"
+t_assert_eq $'FACT gnu-time no\nFACT gnu-time-peak Maximum resident set size (kbytes): 0' "$(_gt_probe "${_GT_TMP}/time-0")"
+
+t_case "a missing /usr/bin/time is still a fact, carrying the shell's own error"
+_GT_ABSENT="$(_gt_probe "${_GT_TMP}/absent")"
+t_assert_contains "${_GT_ABSENT}" "FACT gnu-time no" "the probe reports the absence"
+t_assert_contains "${_GT_ABSENT}" "FACT gnu-time-peak " "and the line it got instead"
+t_assert_contains "${_GT_ABSENT}" "${_GT_TMP}/absent: No such file or directory" "which is the shell's error"
+rm -rf "${_GT_TMP}"
+
+t_case "a nonzero peak RSS holds the gnu-time row on every arch, with no exemption"
+for _a in amd64 arm64 riscv64; do
+  t_assert_contains "$(_cc_tr $'FACT gnu-time yes\nFACT gnu-time-peak Maximum resident set size (kbytes): 1536' "${_a}" gnu-time)" \
+    "OK gnu-time /usr/bin/time -v reports Maximum resident set size (kbytes): 1536" "${_a}"
+done
+t_assert_contains " ${_CONSUMER_CONTRACT_ROWS} " " gnu-time " "the shipped-image smoke asserts the row"
+
+t_case "today's :latest, a zero peak or no fact fails the gnu-time row (mutation)"
+# The facts the probe printed in :latest abb3030d before the package stage installed time.
+t_assert_contains "$(_cc_tr $'FACT gnu-time no\nFACT gnu-time-peak bash: line 138: /usr/bin/time: No such file or directory' arm64 gnu-time)" \
+  "BAD gnu-time /usr/bin/time -v true gave no peak RSS above zero: bash: line 138: /usr/bin/time: No such file or directory"
+t_assert_contains "$(_cc_tr $'FACT gnu-time no\nFACT gnu-time-peak Maximum resident set size (kbytes): 0' amd64 gnu-time)" \
+  "BAD gnu-time /usr/bin/time -v true gave no peak RSS above zero: Maximum resident set size (kbytes): 0"
+t_assert_contains "$(_cc_tr 'FACT other yes' riscv64 gnu-time)" "NOFACT gnu-time no FACT gnu-time line"
+t_assert_contains "$(bash -c 'source "$1"; _consumer_contract_symptom gnu-time' _ "${SMOKE%/*}/runtime-consumer-contract.sh")" \
+  "getrusage(RUSAGE_CHILDREN)" "a red row names the workaround a lane falls back to"
 
 t_case "unknown and empty symptom rows retain the fallback diagnostic"
 for _row in unknown ""; do

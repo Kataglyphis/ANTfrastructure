@@ -44,6 +44,7 @@ _consumer_contract_symptom() {
     [lint-tools]='OrchestrANT'"'"'s coding bench reports "[shellcheck SKIPPED: not on PATH]" and "[hadolint SKIPPED: not on PATH]" on every row, so no bash or Dockerfile answer is linted, and an offline secret scan downloads gitleaks and fails'
     [uv-cache-seed]='the riscv64 Python lane'"'"'s uv sync of the test extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job'
     [gtk4-dev]='OxidANT'"'"'s GTK GUI stops in a gtk4-rs -sys build script ("The system library `graphene-gobject-1.0` required by crate `graphene-sys` was not found" on amd64, `gtk4` elsewhere), and uid 1001 cannot apt-get the dev package'
+    [gnu-time]='a peak-RSS measurement stops at "/usr/bin/time: No such file or directory" and needs a Python getrusage(RUSAGE_CHILDREN) wrapper instead, as BeschleunigerBallett'"'"'s module-build measurement did'
   )
   printf '%s' "${symptoms[${1:-_unknown}]:-no symptom recorded for this row}"
 }
@@ -366,6 +367,27 @@ _consumer_gtk4_verdict() {
   esac
 }
 
+# GNU time reports on stderr; a zero peak or a missing binary is "no" with what it printed, never a missing fact.
+_consumer_gnu_time_probe() {
+  cat <<'PROBE'
+_gt="$(/usr/bin/time -v true 2>&1)"
+_gt_peak="$(printf '%s\n' "${_gt}" | grep -o 'Maximum resident set size (kbytes): [0-9]*' | head -1)"
+case "${_gt_peak}" in
+  *': '[1-9]*) printf 'FACT gnu-time yes\n' ;;
+  *) printf 'FACT gnu-time no\n' ;;
+esac
+printf 'FACT gnu-time-peak %s\n' "${_gt_peak:-$(printf '%s\n' "${_gt}" | head -1)}"
+PROBE
+}
+
+# The probe judged the peak in the image; the row reads its answer: docs/consumer-image-contract.md#gnu-time-measures-peak-rss
+_consumer_gnu_time_verdict() {
+  local peak
+  peak="$(_consumer_contract_fact "$2" FACT gnu-time-peak)"
+  _consumer_require_fact "$2" "$1" gnu-time "/usr/bin/time -v true gave no peak RSS above zero: ${peak}" || return 0
+  printf 'OK %s /usr/bin/time -v reports %s' "$1" "${peak}"
+}
+
 # Pure verdicts from probe text, so every failure path is testable. docs/consumer-image-contract.md#how-the-gate-proves-it
 
 
@@ -377,6 +399,7 @@ _consumer_contract_row_verdict() {
         appimagetool)  line="$(_consumer_tool_verdict "${row}" "${probe}")" ;;
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
+        gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;
         flatpak-runtimes|appimage-runtime|web-lane-tools)

@@ -2354,6 +2354,11 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON282 — GNU `time` in the Linux image** [S, ★]. `/usr/bin/time` is missing on every arch, so a peak-RSS
       measurement inside the image needs a Python `getrusage(RUSAGE_CHILDREN)` wrapper (BB's I13 measurement,
       2026-11-19). Done when `/usr/bin/time -v true` prints `Maximum resident set size` in `:latest`.
+      **In source 2026-11-28, unproved in an image.** `select_dev_packages` asks for `time` by name on every arch,
+      and contract row `gnu-time` runs `/usr/bin/time -v true` as uid 1001
+      ([§ GNU time measures peak RSS](docs/consumer-image-contract.md#gnu-time-measures-peak-rss)). The row is red in
+      local `:latest` `abb3030d` and green in the same container once `time` is installed (CHANGELOG 2026-11-28).
+      Left: the next chain, whose runtime smoke must print `OK gnu-time` on amd64, arm64 and riscv64.
 
 - [ ] **CON287 — a slangc newer than the Vulkan SDK's** [S, ★]. Found 2026-11-20 from OxidANT's BACKLOG
       ("Texture streaming past the mip tail"): the image's slangc is the Vulkan SDK's (1.4.363.0 = Slang
