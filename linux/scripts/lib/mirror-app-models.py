@@ -82,7 +82,7 @@ def unpacked_files(directory: Path, archive: str) -> list[Path]:
     """The GenAI directory's files, refused unless flat, link-free and holding genai_config.json."""
     odd = [p.name for p in directory.iterdir() if p.is_symlink() or not p.is_file() or not GENAI_FILE.fullmatch(p.name)]
     if odd:
-        raise MirrorError(f"{archive} holds {sorted(odd)[0]} in {directory.name}/: the browser fetches plain files by their name only")
+        raise MirrorError(f"{archive} holds {min(odd)} in {directory.name}/: the browser fetches plain files by their name only")
     files = sorted(directory.iterdir())
     if not any(p.name == "genai_config.json" for p in files):
         raise MirrorError(f"{archive} unpacks to no GenAI model directory: {directory.name}/ has no genai_config.json")
