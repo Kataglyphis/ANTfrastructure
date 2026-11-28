@@ -505,6 +505,9 @@ stage targets fail. Copy failures retain their raw status; staging is not atomic
 The destination parent must already exist inside `ROOT`; stale destinations refuse. The helper
 copies the image's complete original license tree, preserving transitive texts, and requires its
 original plugin LICENSE before writing. Allocation and copy errors retain their raw statuses.
+`stage_plugin_ep_notices PLUGIN_ROOT DIR` stages any plugin root's texts as `DIR/licenses` and
+`DIR/provenance.txt`, the two paths these helpers take
+([third-party-licenses.md](third-party-licenses.md#a-plugin-eps-own-texts)).
 
 Run `ort_package_verify_amdgpu ROOT LIB_DIR PLUGIN_LICENSE_DIR` on every extracted finished
 format. It refuses an escaping or different module, the legacy in-tree provider, missing or

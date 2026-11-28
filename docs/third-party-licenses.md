@@ -424,6 +424,34 @@ original `provenance.txt` separately from the complete license tree; linked or c
 files and paths outside the package refuse. Original source metadata does not establish
 linkage, licence completeness or GPU inference.
 
+### A plugin EP's own texts
+
+No wheel carries a plugin EP, so its notices come from its image root. Each root sits under
+`/usr/local/lib` (`onnxruntime-ep-amdgpu`, `onnxruntime-ep-qnn`, `onnxruntime-ep-tensorrt`) and holds the
+module in `lib/`. Beside it, `licenses/` holds the texts of the plugin and of everything its build linked.
+`provenance.txt` names the source it was built from. The media stage refuses a root without the last two.
+`ort-runtime-bundle.sh` copies both into a package and proves the copy:
+
+```bash
+source third_party/ANTfrastructure/linux/scripts/06-packaging/ort-runtime-bundle.sh
+stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$bundle/licenses/onnxruntime-ep-amdgpu"
+verify_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$extracted/opt/app/licenses/onnxruntime-ep-amdgpu"
+```
+
+- The stage writes `DIR/licenses/` and `DIR/provenance.txt`, the root's own layout, and then runs
+  the verify. Name `DIR` after the root, as above.
+- It refuses before writing when the root has no licence text or a link under `licenses/`. A missing,
+  empty or linked `provenance.txt` refuses too. It never reuses an existing `DIR`. A failed `mkdir` or
+  copy keeps its own status.
+- The verify takes a staged bundle or an extracted package. `DIR` holds those two entries and nothing
+  else, with no link. Every text is the root's byte for byte.
+- `ort_amdgpu_ep_root` is `ORT_AMDGPU_EP_ROOT`, or the image's prefix when that is unset or empty.
+
+A finished AMD package is checked with `ort_package_verify_amdgpu ROOT LIB_DIR DIR/licenses
+DIR/provenance.txt`. It reads the same layout and adds the module and containment checks above.
+`python-app-bundle.sh` stages these texts for a ROCm bundle. Neither helper proves what the module
+links; the texts are what its build recorded.
+
 <!-- generated:deps-table:start -->
 
 ## Linux Images (`ghcr.io/kataglyphis/kataglyphis_beschleuniger`)
@@ -464,6 +492,7 @@ linkage, licence completeness or GPU inference.
 | Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends) | 2.51.1.261002 | [softwarecenter.qualcomm.com](https://softwarecenter.qualcomm.com/) | Qualcomm AI Runtime Community License (object-code distribution as part of a product only) |
 | ONNX Runtime plugin EP for Qualcomm QNN (libonnxruntime_providers_qnn.so, /usr/local/lib/onnxruntime-ep-qnn; arm64) | 2.7.0 | [github.com/onnxruntime/onnxruntime-qnn](https://github.com/onnxruntime/onnxruntime-qnn) | MIT; its ThirdPartyNotices.txt ships in /usr/local/lib/onnxruntime-ep-qnn/licenses |
 | ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes) | 6403f3cefe22c78313df90eca6b01fde54afa1ed | [github.com/onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-tensorrt/licenses |
+| ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |
 | OpenCV | 5.0.0 | [opencv.org](https://opencv.org/) | Apache 2.0 |
 | GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ |
 | GStreamer Rust plugins (gst-plugins-rs) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0 |

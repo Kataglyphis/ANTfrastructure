@@ -44,6 +44,8 @@ t_assert_contains "$(cat "$SCRIPT")" 'cp -L "${plugin_module}" "$(ort_python_pro
   'the image module is copied into capi, where the self-test and the package proof read it'
 t_assert_contains "$(cat "$SCRIPT")" 'err "the rocm image carries no plugin MIGraphX EP at ${plugin_module}"' 'a rocm image without the module fails the bundle'
 t_assert_contains "$(cat "$SCRIPT")" '  ort_stage_plugin_core "${site_packages}/onnxruntime/capi" || err ' 'the chain core the module links travels beside it'
+t_assert_contains "$(cat "$SCRIPT")" '  stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "${BUNDLE}/licenses/onnxruntime-ep-amdgpu" || err ' \
+  "the image root's licence texts and provenance travel with the module"
 t_assert_contains "$(cat "$SCRIPT")" '  closure_args+=(--library-path "${ort_library_path}")' 'the closure takes capi as the launchers state it'
 t_assert_contains "$(cat "$SCRIPT")" 'if [ -n "${ort_library_path}" ]; then loader_args+=(--library-path "${ort_library_path}"); fi' \
   'every launcher hands the loader capi'

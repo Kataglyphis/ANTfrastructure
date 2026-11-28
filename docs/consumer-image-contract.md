@@ -1235,10 +1235,12 @@ refuses that case loudly and supports every op MIGraphX parses. The rocm image's
 unregistered plugin; register its module and select a matching device. The reported available list
 may also include a plugin after registration, so it is not a proof of session activation. A Python app bundle built from the image carries the module
 beside the chain ORT as `onnxruntime/capi/libmigraphx-ep.so`, and its self-test reports it under
-`registered_plugin_eps` ([python-app-bundles.md](python-app-bundles.md#linux-gpu-bundles)): resolve
-`ORT_AMDGPU_EP_ROOT` first, then that path. A native package that carries the module beside the chain
-core leaves it unpatched and states its launcher's library path to the bundle census
-([Prove your bundle ships the image's ONNX Runtime](#prove-your-bundle-ships-the-images-onnx-runtime)).
+`registered_plugin_eps` ([python-app-bundles.md](python-app-bundles.md#linux-gpu-bundles)). A native package that
+carries the module beside the chain core leaves it unpatched and states its launcher's library path to the bundle
+census ([Prove your bundle ships the image's ONNX Runtime](#prove-your-bundle-ships-the-images-onnx-runtime)).
+Either package resolves the module in the order under [Which module a package loads](#which-module-a-package-loads),
+and carries the root's licence texts and provenance beside it (`stage_plugin_ep_notices`,
+[third-party-licenses.md](third-party-licenses.md#a-plugin-eps-own-texts)).
 Why and how it is built:
 [linux-accelerator-images.md](linux-accelerator-images.md#amds-plugin-migraphx-ep); the move per consumer is
 BACKLOG CON231 step 2.
@@ -1333,6 +1335,26 @@ coordinates its own calls only; it does not coordinate external unregistration.
 Fake-binding and shared-copy tests prove these policies, not native ABI compatibility,
 a working driver, operator placement or packaged inference. The consumer integrations
 and hardware profile criteria above remain required.
+
+### Which module a package loads
+
+The three shared helpers resolve the module in one order. A native package that registers the
+plugin with code of its own keeps the same order:
+
+1. `ORT_AMDGPU_EP_ROOT` set and not empty: `${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so` and nothing
+   else. A relative root, a root that is no directory and a missing module are errors. None of them
+   falls back to the packaged copy.
+2. Unset or empty: `libmigraphx-ep.so` beside the ORT core the process uses. For a native package
+   that is the directory of the library behind its `OrtApi` (the native helper reads it from an address in
+   that table). For a Python bundle it is `onnxruntime/capi` of the imported binding.
+3. Neither: no MIGraphX registration, and sessions run on the CPU as before. A dangling link in
+   step 2 is an error, not an absent module.
+
+`:latest-rocm` sets the variable, and every other variant sets it empty. So a package started inside
+the rocm image loads the image's module, not its own. This is the trap `ORT_DYLIB_PATH` sets for the
+core, and the fix is the same: start a package check in that image with `ORT_AMDGPU_EP_ROOT=` (empty
+reads as unset). A resolver that takes the packaged copy when the root holds no module turns a broken
+root into a silent switch of module; use the order above instead.
 
 ### Historical OxidANT workspace replay
 

@@ -3,7 +3,8 @@
 
 # The plugin MIGraphX EP's module name and where the rocm image keeps it: docs/consumer-image-contract.md#amds-plugin-migraphx-ep
 ORT_AMDGPU_EP_MODULE=libmigraphx-ep.so
-ort_amdgpu_ep_dir() { printf '%s/lib' "${ORT_AMDGPU_EP_ROOT:-/usr/local/lib/onnxruntime-ep-amdgpu}"; }
+ort_amdgpu_ep_root() { printf '%s' "${ORT_AMDGPU_EP_ROOT:-/usr/local/lib/onnxruntime-ep-amdgpu}"; }
+ort_amdgpu_ep_dir() { printf '%s/lib' "$(ort_amdgpu_ep_root)"; }
 # The module's DT_NEEDED core; a Python bundle carries the chain's under this name beside it: docs/python-app-bundles.md#linux-gpu-bundles
 ORT_PLUGIN_CORE=libonnxruntime.so.1
 ort_chain_core_file() { printf '%s/lib/%s' "${ONNXRUNTIME_OUTPUT_DIR:-/usr/local/lib/onnxruntime-cpu}" "${ORT_PLUGIN_CORE}"; }
@@ -116,6 +117,61 @@ _ort_regular_plugin_file() {
   return 1
 }
 
+# <path> <why>: a stage never writes over an entry, a dangling link included, since that would replace bytes another step proved.
+_ort_refuse_existing() {
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    printf 'refusing to replace %s, %s\n' "$1" "$2" >&2
+    return 1
+  fi
+}
+
+# <reason> <dir> <find test...>: the first entry the test finds is refused by name, so the log says which file.
+_ort_notice_none() {
+  local ort_hit
+  ort_hit="$(find "$2" "${@:3}" -print -quit)" || return 1
+  [ -n "${ort_hit}" ] || return 0
+  printf '%s: %s\n' "$1" "${ort_hit}" >&2
+  return 1
+}
+
+# <plugin root>: a link under licenses/ would leave a package pointing into the image, so only directories and regular files count.
+_ort_plugin_ep_notice_sources() {
+  local ort_texts="$1/licenses" ort_provenance="$1/provenance.txt" ort_text
+  if [ ! -d "${ort_texts}" ]; then printf 'no plugin licence texts directory: %s\n' "${ort_texts}" >&2; return 1; fi
+  _ort_notice_none 'a plugin licence text is a link or special file' "${ort_texts}" ! -type f ! -type d || return 1
+  ort_text="$(find "${ort_texts}" -type f -print -quit)" || return 1
+  if [ -z "${ort_text}" ]; then printf 'no plugin licence text in %s\n' "${ort_texts}" >&2; return 1; fi
+  if [ -f "${ort_provenance}" ] && [ -s "${ort_provenance}" ] && [ ! -L "${ort_provenance}" ]; then return 0; fi
+  printf 'missing, empty or linked plugin provenance: %s\n' "${ort_provenance}" >&2
+  return 1
+}
+
+# <plugin root> <notice dir>: the root's own layout, so a finished package's DIR/licenses and DIR/provenance.txt are what ort_package_verify_amdgpu takes: docs/third-party-licenses.md#a-plugin-eps-own-texts
+stage_plugin_ep_notices() {
+  local ort_root="${1:?plugin root required}" ort_notices="${2:?notice directory required}"
+  _ort_plugin_ep_notice_sources "${ort_root}" || return 1
+  _ort_refuse_existing "${ort_notices}" 'which would mix older texts into the notices' || return 1
+  mkdir -p -- "${ort_notices}" || return
+  cp -a -- "${ort_root}/licenses" "${ort_notices}/licenses" || return
+  cp -a -- "${ort_root}/provenance.txt" "${ort_notices}/provenance.txt" || return
+  verify_plugin_ep_notices "${ort_root}" "${ort_notices}"
+}
+
+# <plugin root> <notice dir>: entry for entry and byte for byte, with nothing beside the two, since a stale or extra text would name a build the package does not carry.
+verify_plugin_ep_notices() {
+  local ort_root="${1:?plugin root required}" ort_notices="${2:?notice directory required}"
+  if [ ! -d "${ort_notices}" ] || [ -L "${ort_notices}" ] || [ ! -d "${ort_notices}/licenses" ] || [ -L "${ort_notices}/licenses" ]; then
+    printf 'missing or linked plugin notice directory: %s\n' "${ort_notices}" >&2; return 1
+  fi
+  _ort_plugin_ep_notice_sources "${ort_root}" || return 1
+  _ort_regular_plugin_file "${ort_notices}/provenance.txt" 'plugin provenance' || return 1
+  _ort_notice_none 'unexpected entry beside the plugin notices' "${ort_notices}" -mindepth 1 -maxdepth 1 ! -name licenses ! -name provenance.txt || return 1
+  cmp -s -- "${ort_root}/provenance.txt" "${ort_notices}/provenance.txt" || { printf "%s/provenance.txt is not the plugin root's\n" "${ort_notices}" >&2; return 1; }
+  diff --no-dereference -qr -- "${ort_root}/licenses" "${ort_notices}/licenses" >&2 && return 0
+  printf "%s/licenses is not the plugin root's\n" "${ort_notices}" >&2
+  return 1
+}
+
 # <file>: a bundled plugin MIGraphX EP is a regular file, byte for byte the image's module, whose media stage already read both plugin entry points (no wheel carries it).
 ort_assert_plugin_module() {
   local ort_image; ort_image="$(ort_amdgpu_ep_dir)/${ORT_AMDGPU_EP_MODULE}"
@@ -140,7 +196,7 @@ ort_assert_plugin_core() {
 # <capi>: the chain core under the module's DT_NEEDED name; never over a file the wheel ships there.
 ort_stage_plugin_core() {
   local ort_dest="${1:?capi directory required}/${ORT_PLUGIN_CORE}"
-  if [ -e "${ort_dest}" ] || [ -L "${ort_dest}" ]; then printf 'refusing to replace %s, which the wheel ships\n' "${ort_dest}" >&2; return 1; fi
+  _ort_refuse_existing "${ort_dest}" 'which the wheel ships' || return 1
   cp -L "$(ort_chain_core_file)" "${ort_dest}" || return 1
   ort_assert_plugin_core "${ort_dest}"
 }

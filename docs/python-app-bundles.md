@@ -174,7 +174,10 @@ the loader's library path on both glibc paths (`bundle-loader.sh --library-path`
 closure and G6 take the same path (`elf-closure.sh --library-path`,
 `check-ort-provenance.sh --library-path`). The DEB dependency scan reads it from the interpreter's
 launcher. The finished-package check (`verify-python-gpu-package.py`) proves the copy against the
-chain core. It leaves the copy out of the wheel proof.
+chain core. It leaves the copy out of the wheel proof. The builder also copies the plugin root's licence
+texts and provenance to `licenses/onnxruntime-ep-amdgpu/`
+([`stage_plugin_ep_notices`](third-party-licenses.md#a-plugin-eps-own-texts)). The finished-package check
+does not read them yet.
 
 The process then holds two ORT cores: the binding's static one and this copy. That is safe only while
 the module uses nothing but the `OrtApi` it is handed. The module AMD's source builds at

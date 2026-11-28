@@ -158,6 +158,13 @@
               "spdx": "MIT"
             },
             {
+              "name": "ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant)",
+              "var": "ORT_AMDGPU_EP_COMMIT",
+              "url": "https://github.com/onnxruntime/onnxruntime-ep-amdgpu",
+              "license": "MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses",
+              "spdx": "MIT"
+            },
+            {
               "name": "OpenCV",
               "var": "OPENCV_VERSION",
               "url": "https://opencv.org/",

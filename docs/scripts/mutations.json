@@ -68442,8 +68442,8 @@
  {
   "id": "packaging.plugin-core-never-replaces-wheel",
   "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
-  "find": "  if [ -e \"${ort_dest}\" ] || [ -L \"${ort_dest}\" ]; then printf ",
-  "replace": "  if false; then printf ",
+  "find": "  _ort_refuse_existing \"${ort_dest}\" 'which the wheel ships' || return 1\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
   "why": "a wheel that ships its own libonnxruntime.so.1 keeps it; overwriting it would break the wheel proof"
  },
@@ -69302,5 +69302,229 @@
   "replace": "          worker.postMessage({ request: request(3, 'detectFrame') });\n",
   "test": "bash linux/scripts/tests/test-ort-web-loader-chrome.sh",
   "why": "the worker detects in the frame it is sent, so the frame has to reach it"
+ },
+ {
+  "id": "packaging.plugin-notices-amdgpu-root-default",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "ort_amdgpu_ep_root() { printf '%s' \"${ORT_AMDGPU_EP_ROOT:-/usr/local/lib/onnxruntime-ep-amdgpu}\"; }",
+  "replace": "ort_amdgpu_ep_root() { printf '%s' \"${ORT_AMDGPU_EP_ROOT-/usr/local/lib/onnxruntime-ep-amdgpu}\"; }",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "an empty ORT_AMDGPU_EP_ROOT, as every image but rocm sets it, still names the image's plugin prefix"
+ },
+ {
+  "id": "packaging.plugin-notices-source-texts-dir",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ ! -d \"${ort_texts}\" ]; then printf 'no plugin licence texts directory",
+  "replace": "  if false; then printf 'no plugin licence texts directory",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a plugin root without a licenses/ directory must say so, not fail on find's own error"
+ },
+ {
+  "id": "packaging.plugin-notices-source-no-link",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  _ort_notice_none 'a plugin licence text is a link or special file' \"${ort_texts}\" ! -type f ! -type d || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a linked licence text would travel as a link into the image, not as the text"
+ },
+ {
+  "id": "packaging.plugin-notices-refusal-names-hit",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  [ -n \"${ort_hit}\" ] || return 0\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "the finder refuses on a hit; returning early on one lets every link and extra entry through"
+ },
+ {
+  "id": "packaging.plugin-notices-refusal-status",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  printf '%s: %s\\n' \"$1\" \"${ort_hit}\" >&2\n  return 1\n",
+  "replace": "  printf '%s: %s\\n' \"$1\" \"${ort_hit}\" >&2\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a named refusal that returns 0 would print the fault and still pass"
+ },
+ {
+  "id": "packaging.plugin-notices-refusal-find-fails",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  ort_hit=\"$(find \"$2\" \"${@:3}\" -print -quit)\" || return 1\n",
+  "replace": "  ort_hit=\"$(find \"$2\" \"${@:3}\" -print -quit)\" || return 0\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a find that cannot read the tree proves nothing about it"
+ },
+ {
+  "id": "packaging.plugin-notices-source-has-text",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ -z \"${ort_text}\" ]; then printf 'no plugin licence text in",
+  "replace": "  if false; then printf 'no plugin licence text in",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "an empty licenses/ tree is no notice, and the package would ship the module without one"
+ },
+ {
+  "id": "packaging.plugin-notices-source-provenance-empty",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ -f \"${ort_provenance}\" ] && [ -s \"${ort_provenance}\" ] && [ ! -L \"${ort_provenance}\" ]; then return 0; fi",
+  "replace": "  if [ -f \"${ort_provenance}\" ] && [ ! -L \"${ort_provenance}\" ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "an empty provenance.txt names no build of the module"
+ },
+ {
+  "id": "packaging.plugin-notices-source-provenance-link",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ -f \"${ort_provenance}\" ] && [ -s \"${ort_provenance}\" ] && [ ! -L \"${ort_provenance}\" ]; then return 0; fi",
+  "replace": "  if [ -f \"${ort_provenance}\" ] && [ -s \"${ort_provenance}\" ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a linked provenance.txt is refused before the notice directory is written"
+ },
+ {
+  "id": "packaging.plugin-notices-source-provenance-file",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ -f \"${ort_provenance}\" ] && [ -s \"${ort_provenance}\" ] && [ ! -L \"${ort_provenance}\" ]; then return 0; fi",
+  "replace": "  if [ -s \"${ort_provenance}\" ] && [ ! -L \"${ort_provenance}\" ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a directory named provenance.txt is no provenance text"
+ },
+ {
+  "id": "packaging.plugin-notices-stage-checks-source",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  _ort_plugin_ep_notice_sources \"${ort_root}\" || return 1\n  _ort_refuse_existing \"${ort_notices}\"",
+  "replace": "  _ort_refuse_existing \"${ort_notices}\"",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a root without its texts must refuse before the stage writes anything"
+ },
+ {
+  "id": "packaging.plugin-notices-stage-refuses-existing",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  _ort_refuse_existing \"${ort_notices}\" 'which would mix older texts into the notices' || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "an existing directory would mix older texts into the plugin's notices"
+ },
+ {
+  "id": "packaging.plugin-refuse-existing-entry",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ -e \"$1\" ] || [ -L \"$1\" ]; then\n",
+  "replace": "  if [ -L \"$1\" ]; then\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "an existing file or directory is never written over, the wheel's core and an old notice tree alike"
+ },
+ {
+  "id": "packaging.plugin-refuse-existing-link",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ -e \"$1\" ] || [ -L \"$1\" ]; then\n",
+  "replace": "  if [ -e \"$1\" ]; then\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a dangling link at the destination is refused by name, not followed by mkdir or cp"
+ },
+ {
+  "id": "packaging.plugin-refuse-existing-status",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "    printf 'refusing to replace %s, %s\\n' \"$1\" \"$2\" >&2\n    return 1\n",
+  "replace": "    printf 'refusing to replace %s, %s\\n' \"$1\" \"$2\" >&2\n    return 0\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a refusal that returns 0 prints the fault and still lets the copy run"
+ },
+ {
+  "id": "packaging.plugin-notices-mkdir-status",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  mkdir -p -- \"${ort_notices}\" || return\n",
+  "replace": "  mkdir -p -- \"${ort_notices}\"\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a failed mkdir keeps its own status under a conditional caller"
+ },
+ {
+  "id": "packaging.plugin-notices-texts-copy-status",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  cp -a -- \"${ort_root}/licenses\" \"${ort_notices}/licenses\" || return\n",
+  "replace": "  cp -a -- \"${ort_root}/licenses\" \"${ort_notices}/licenses\"\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a failed copy of the licence texts keeps its own status"
+ },
+ {
+  "id": "packaging.plugin-notices-provenance-copy-status",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  cp -a -- \"${ort_root}/provenance.txt\" \"${ort_notices}/provenance.txt\" || return\n",
+  "replace": "  cp -a -- \"${ort_root}/provenance.txt\" \"${ort_notices}/provenance.txt\"\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a failed copy of provenance.txt keeps its own status"
+ },
+ {
+  "id": "packaging.plugin-notices-stage-proves",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  verify_plugin_ep_notices \"${ort_root}\" \"${ort_notices}\"\n}\n",
+  "replace": "  :\n}\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "the stage proves what it copied, so a silent copy cannot pass"
+ },
+ {
+  "id": "packaging.plugin-notices-verify-checks-source",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  fi\n  _ort_plugin_ep_notice_sources \"${ort_root}\" || return 1\n",
+  "replace": "  fi\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a package is proved against a root that still has its texts"
+ },
+ {
+  "id": "packaging.plugin-notices-dest-not-linked",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ ! -d \"${ort_notices}\" ] || [ -L \"${ort_notices}\" ] || [ ! -d \"${ort_notices}/licenses\" ] || [ -L \"${ort_notices}/licenses\" ]; then",
+  "replace": "  if [ ! -d \"${ort_notices}\" ] || [ ! -d \"${ort_notices}/licenses\" ] || [ -L \"${ort_notices}/licenses\" ]; then",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a linked notice directory is not in the package"
+ },
+ {
+  "id": "packaging.plugin-notices-texts-dir-not-linked",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  if [ ! -d \"${ort_notices}\" ] || [ -L \"${ort_notices}\" ] || [ ! -d \"${ort_notices}/licenses\" ] || [ -L \"${ort_notices}/licenses\" ]; then",
+  "replace": "  if [ ! -d \"${ort_notices}\" ] || [ -L \"${ort_notices}\" ] || [ ! -d \"${ort_notices}/licenses\" ]; then",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a linked licenses/ is refused by name, not by diff's view of a link operand"
+ },
+ {
+  "id": "packaging.plugin-notices-provenance-regular",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  _ort_regular_plugin_file \"${ort_notices}/provenance.txt\" 'plugin provenance' || return 1\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a packaged provenance.txt that links to the image's passes cmp but is not in the package"
+ },
+ {
+  "id": "packaging.plugin-notices-no-extra-entry",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  _ort_notice_none 'unexpected entry beside the plugin notices' \"${ort_notices}\" -mindepth 1 -maxdepth 1 ! -name licenses ! -name provenance.txt || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "an extra entry beside the two would ship texts of something the root does not hold"
+ },
+ {
+  "id": "packaging.plugin-notices-provenance-bytes",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  cmp -s -- \"${ort_root}/provenance.txt\" \"${ort_notices}/provenance.txt\" || {",
+  "replace": "  true || {",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a changed provenance.txt names another build of the module"
+ },
+ {
+  "id": "packaging.plugin-notices-texts-exact",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  diff --no-dereference -qr -- \"${ort_root}/licenses\" \"${ort_notices}/licenses\" >&2 && return 0\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a changed or missing licence text is not the module's notice"
+ },
+ {
+  "id": "packaging.plugin-notices-texts-not-links",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  diff --no-dereference -qr -- \"${ort_root}/licenses\" \"${ort_notices}/licenses\" >&2 && return 0\n",
+  "replace": "  diff -qr -- \"${ort_root}/licenses\" \"${ort_notices}/licenses\" >&2 && return 0\n",
+  "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
+  "why": "a packaged text that links to an identical file passes a following diff but is not in the package"
+ },
+ {
+  "id": "packaging.python-bundle-plugin-notices",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  stage_plugin_ep_notices \"$(ort_amdgpu_ep_root)\" \"${BUNDLE}/licenses/onnxruntime-ep-amdgpu\" || err \"could not stage the plugin MIGraphX EP's licence texts and provenance\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "a ROCm Python bundle ships the plugin module, so it ships the module's licence texts and provenance"
  }
 ]

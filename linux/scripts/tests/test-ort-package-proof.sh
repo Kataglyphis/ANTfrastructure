@@ -189,6 +189,13 @@ t_case 'allocation and copying failures retain their raw statuses under a condit
 t_assert_eq 43 "$(stage_fault mkdir)"
 t_assert_eq 44 "$(stage_fault cp)"
 t_assert_ok plugin_tree
+t_case 'the shared plugin notice stage writes the layout the AMD package proof reads'
+printf 'original plugin provenance\n' > "$work/image/provenance.txt"
+notices="$root/licenses/onnxruntime-ep-amdgpu"
+t_assert_ok stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$notices"
+t_assert_ok plugin_verify "$notices/licenses" "$notices/provenance.txt"
+printf changed > "$notices/licenses/onnxruntime-ep-amdgpu/LICENSES/MIT.txt"
+t_assert_fails plugin_verify "$notices/licenses" "$notices/provenance.txt"
 
 t_case 'changed, missing and linked packaged provenance refuses'
 assert_plugin_text_faults plugin_provenance_tree plugin_provenance_proof changed missing linked

@@ -246,13 +246,15 @@ HOST_GPU_SONAMES=()
 closure_args=()
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
 source "${SCRIPT_DIR}/ort-runtime-bundle.sh"
-# The plugin MIGraphX EP travels beside the chain ORT's capi; the app registers it from there when ORT_AMDGPU_EP_ROOT is unset: docs/python-app-bundles.md#linux-gpu-bundles
+# The plugin MIGraphX EP travels beside the chain ORT's capi; the app registers it from there when ORT_AMDGPU_EP_ROOT is unset or empty: docs/consumer-image-contract.md#which-module-a-package-loads
 ort_library_path=""
 if [ "${image_provider}" = MIGraphX ]; then
   plugin_module="$(ort_amdgpu_ep_dir)/${ORT_AMDGPU_EP_MODULE}"
   [ -f "${plugin_module}" ] || err "the rocm image carries no plugin MIGraphX EP at ${plugin_module}"
   cp -L "${plugin_module}" "$(ort_python_provider_file "${site_packages}/onnxruntime/capi" migraphx)"
   ort_stage_plugin_core "${site_packages}/onnxruntime/capi" || err "could not stage the chain ORT core the plugin MIGraphX EP links"
+  # No wheel carries the plugin, so its licence texts and provenance come from the image's root.
+  stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "${BUNDLE}/licenses/onnxruntime-ep-amdgpu" || err "could not stage the plugin MIGraphX EP's licence texts and provenance"
   # The module is never patched, so its core resolves through the launchers' library path, which the closure and G6 take too.
   ort_library_path="${site_packages#"${BUNDLE}"/}/onnxruntime/capi"
   closure_args+=(--library-path "${ort_library_path}")

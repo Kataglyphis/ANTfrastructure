@@ -392,6 +392,23 @@
 - Suite `test-ort-web-parity.sh`; the `docs-site.ort-web-parity-*`, `docs-site.ort-web-harness-*` and new
   `packaging.ort-profile-*` mutations.
 
+## 2026-11-28 — a plugin EP's licence texts and provenance travel through one hub step; the module's load order is written (CON256 b, c)
+
+- `ort-runtime-bundle.sh` gains `stage_plugin_ep_notices PLUGIN_ROOT DIR` and `verify_plugin_ep_notices`, generalised
+  from OxidANT's AMD stand-in to any plugin root. The stage copies the root's `licenses/` and `provenance.txt` to
+  `DIR/licenses` and `DIR/provenance.txt` and proves them. It refuses a root without a text, with a link under
+  `licenses/` or with a missing, empty or linked provenance, and never reuses `DIR`. The verify wants exactly those
+  two entries, no link and every byte the root's. `ort_amdgpu_ep_root` names the AMD root.
+- The layout is the one `ort_package_verify_amdgpu ROOT LIB_DIR DIR/licenses DIR/provenance.txt` reads;
+  `test-ort-package-proof.sh` stages with the new helper and proves with that one.
+- `python-app-bundle.sh` stages the AMD texts of a ROCm bundle to `licenses/onnxruntime-ep-amdgpu/`.
+- `docs/third-party-licenses.md` lists the Linux plugin MIGraphX EP and owns the helper's page section; the contract
+  writes the order in which a package resolves `libmigraphx-ep.so` and the `ORT_AMDGPU_EP_ROOT=` package check.
+- `ort_stage_plugin_core` and the new stage share one refusal of an existing target (`_ort_refuse_existing`), so
+  `packaging.plugin-core-never-replaces-wheel` now cuts that call.
+- Twenty-eight new `packaging.*` recipes. Proved on the real `/usr/local/lib/onnxruntime-ep-qnn` of the local `:latest`.
+  Not run in a rocm image; `verify-python-gpu-package.py` does not read the Python bundle's texts yet.
+
 ## 2026-11-27 — a ROCm Python bundle carries the chain core its plugin MIGraphX EP links (develop-red #276)
 
 - OrchestrANT's `gpu-lin / inventory (amd, x64, latest-rocm)` (runs 43409294907, 45983749575) stopped in the
