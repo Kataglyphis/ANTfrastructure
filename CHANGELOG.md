@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — the Windows BuildKit store's ceilings drop to 450 and 500 GB (owner decision)
+
+- `windows/buildkitd.toml`: tier 1 `maxUsedSpace` 650→450 GB, tier 2 700→500 GB; the reserve stays 150 GB.
+  C: had 30–40 GB free with the store at 698 GB (497 GB of BuildKit cache, all shared layers), so the delegated
+  maintenance could free nothing. The next full Windows chain evicts old spine layers and runs longer.
+  `docs/windows-host-setup.md` § C3 names the new buildctl readings; deploy with `Set-BuildkitdGcpolicy.ps1`.
+
 ## 2026-11-28 — the riscv64 GCC links without LIBRARY_PATH
 
 - `swap-native-gcc.sh` links the relocated GCC's `<prefix>/lib` runtime into `lib/gcc/<triplet>/<version>`. riscv's

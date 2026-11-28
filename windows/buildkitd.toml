@@ -22,8 +22,8 @@
     keepDuration  = "720h"
     # Above the fresh chain spine, sized against free space; a reserve below the VS layer evicts it between runs.
     reservedSpace = "150GB"
-    # Above the store's working set, or GC evicts the oldest spine layers on every run.
-    maxUsedSpace  = "650GB"
+    # Below a full working set (~500 GB) by owner choice, for C: room: a full Windows chain evicts old spine layers.
+    maxUsedSpace  = "450GB"
     # A trigger, not a floor: it leaves GC about one heavy layer of runway.
     minFreeSpace  = "60GB"
 
@@ -32,5 +32,5 @@
     all = true
     reservedSpace = "150GB"  # keep in step with tier 1 (see its note)
     # Stays above tier 1's ceiling.
-    maxUsedSpace  = "700GB"
+    maxUsedSpace  = "500GB"
     minFreeSpace  = "25GB"
