@@ -1338,7 +1338,7 @@ and hardware profile criteria above remain required.
 
 ### Which module a package loads
 
-The three shared helpers resolve the module in one order. A native package that registers the
+The three shared helpers look for the module in one order. A native package that registers the
 plugin with code of its own keeps the same order:
 
 1. `ORT_AMDGPU_EP_ROOT` set and not empty: `${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so` and nothing
@@ -1347,13 +1347,14 @@ plugin with code of its own keeps the same order:
 2. Unset or empty: `libmigraphx-ep.so` beside the ORT core the process uses. For a native package
    that is the directory of the library behind its `OrtApi` (the native helper reads it from an address in
    that table). For a Python bundle it is `onnxruntime/capi` of the imported binding.
-3. Neither: no MIGraphX registration, and sessions run on the CPU as before. A dangling link in
-   step 2 is an error, not an absent module.
+3. Neither: no module. The Python resolver returns `None`; the C++ registry returns `false` and the
+   Rust one an `Err`, both with "MIGraphX plugin is unavailable". Running on the CPU then is the
+   caller's choice. A dangling link in step 2 is an error, not an absent module.
 
 `:latest-rocm` sets the variable, and every other variant sets it empty. So a package started inside
 the rocm image loads the image's module, not its own. This is the trap `ORT_DYLIB_PATH` sets for the
 core, and the fix is the same: start a package check in that image with `ORT_AMDGPU_EP_ROOT=` (empty
-reads as unset). A resolver that takes the packaged copy when the root holds no module turns a broken
+reads as unset). The hub's Python bundle self-test does so for every call. A resolver that takes the packaged copy when the root holds no module turns a broken
 root into a silent switch of module; use the order above instead.
 
 ### Historical OxidANT workspace replay

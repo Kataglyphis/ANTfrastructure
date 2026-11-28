@@ -402,11 +402,15 @@
 - The layout is the one `ort_package_verify_amdgpu ROOT LIB_DIR DIR/licenses DIR/provenance.txt` reads;
   `test-ort-package-proof.sh` stages with the new helper and proves with that one.
 - `python-app-bundle.sh` stages the AMD texts of a ROCm bundle to `licenses/onnxruntime-ep-amdgpu/`.
+- `python-app-selftest.py` starts every bundle and package self-test with `ORT_AMDGPU_EP_ROOT=`, so in the rocm
+  image the check registers the packaged module, not the image's.
+- A native AMD package stages its plugin texts with `ort_package_stage_amdgpu_licenses`, which adds the module and
+  containment checks; `stage_plugin_ep_notices` serves the Python bundle and the other plugin roots.
 - `docs/third-party-licenses.md` lists the Linux plugin MIGraphX EP and owns the helper's page section; the contract
   writes the order in which a package resolves `libmigraphx-ep.so` and the `ORT_AMDGPU_EP_ROOT=` package check.
 - `ort_stage_plugin_core` and the new stage share one refusal of an existing target (`_ort_refuse_existing`), so
   `packaging.plugin-core-never-replaces-wheel` now cuts that call.
-- Twenty-eight new `packaging.*` recipes. Proved on the real `/usr/local/lib/onnxruntime-ep-qnn` of the local `:latest`.
+- Twenty-nine new `packaging.*` recipes. Proved on the real `/usr/local/lib/onnxruntime-ep-qnn` of the local `:latest`.
   Not run in a rocm image; `verify-python-gpu-package.py` does not read the Python bundle's texts yet.
 
 ## 2026-11-27 — a ROCm Python bundle carries the chain core its plugin MIGraphX EP links (develop-red #276)

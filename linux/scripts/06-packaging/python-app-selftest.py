@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 
@@ -44,7 +45,8 @@ def main() -> int:
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("no self-test command")
-    run = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False)
+    # The rocm image sets the root, which would make the app register the image's module, not the packaged one.
+    run = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False, env={**os.environ, "ORT_AMDGPU_EP_ROOT": ""})
     sys.stderr.write(run.stdout)
     if run.returncode != 0:
         sys.exit(f"self-test '{' '.join(command)}' exited {run.returncode}")

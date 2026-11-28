@@ -37897,6 +37897,14 @@
   "why": "inside the ROCm image the variable names the image's module, so the self-test would prove that one instead"
  },
  {
+  "id": "packaging.selftest-plugin-root-cleared",
+  "target": "linux/scripts/06-packaging/python-app-selftest.py",
+  "find": ", env={**os.environ, \"ORT_AMDGPU_EP_ROOT\": \"\"})\n",
+  "replace": ")\n",
+  "test": "bash linux/scripts/tests/test-python-app-selftest.sh",
+  "why": "the rocm image sets ORT_AMDGPU_EP_ROOT, so an inherited value makes every package check register the image's module"
+ },
+ {
   "id": "packaging.provider-requirement-flag",
   "target": "linux/scripts/06-packaging/python-app-cli.sh",
   "find": "  case \"$1\" in MIGraphX) printf -- '--require-registered-plugin' ;; *) printf -- '--require-available-provider' ;; esac\n",

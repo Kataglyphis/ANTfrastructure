@@ -153,7 +153,8 @@ report's `plugin_ep_errors["MIGraphX"]` then stands in for the registration. It 
 reason and name a module under the bundle. That proves the bundled module loads, resolves its
 imports and reaches HIP. Any other reason fails, and so does the image's copy. The self-test runs
 with `ORT_AMDGPU_EP_ROOT` unset. Inside the ROCm image that variable names the image's module, and
-the app would register that one instead.
+the app would register that one instead. `python-app-selftest.py` itself also starts the app with
+`ORT_AMDGPU_EP_ROOT=` ([which module](consumer-image-contract.md#which-module-a-package-loads)).
 
 `PYTHON_APP_REQUIRE_PROVIDER` (`CUDAExecutionProvider` or `MIGraphX`) can require the
 EP explicitly and must agree with the image variant. The bundle manifest records the

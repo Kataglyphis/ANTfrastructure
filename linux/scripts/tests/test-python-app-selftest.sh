@@ -71,4 +71,8 @@ t_assert_fails _nodev nodev-image --root "${W}" --deviceless-plugin-error "${NOD
 t_assert_fails _nodev nodev-symbol --root "${W}" --deviceless-plugin-error "${NODEV}"
 t_assert_fails _nodev nodev --deviceless-plugin-error "${NODEV}"
 
+t_case "the app starts with ORT_AMDGPU_EP_ROOT empty, so in the rocm image it registers the packaged module"
+printf 'import json, os\nprint(json.dumps({"ok": True, "plugin_root": os.environ.get("ORT_AMDGPU_EP_ROOT", "unset")}, indent=2))\n' > "${_work}/env.py"
+t_assert_contains "$(ORT_AMDGPU_EP_ROOT=/usr/local/lib/onnxruntime-ep-amdgpu python3 "${SELFTEST}" -- python3 "${W}/env.py" 2>/dev/null)" '"plugin_root": ""'
+
 t_summary

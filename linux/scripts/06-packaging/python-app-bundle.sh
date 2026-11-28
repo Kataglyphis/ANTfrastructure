@@ -246,7 +246,7 @@ HOST_GPU_SONAMES=()
 closure_args=()
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
 source "${SCRIPT_DIR}/ort-runtime-bundle.sh"
-# The plugin MIGraphX EP travels beside the chain ORT's capi; the app registers it from there when ORT_AMDGPU_EP_ROOT is unset or empty: docs/consumer-image-contract.md#which-module-a-package-loads
+# The plugin MIGraphX EP travels beside the chain ORT's capi; the app registers it from there when ORT_AMDGPU_EP_ROOT is empty, as the self-test sets it: docs/consumer-image-contract.md#which-module-a-package-loads
 ort_library_path=""
 if [ "${image_provider}" = MIGraphX ]; then
   plugin_module="$(ort_amdgpu_ep_dir)/${ORT_AMDGPU_EP_MODULE}"

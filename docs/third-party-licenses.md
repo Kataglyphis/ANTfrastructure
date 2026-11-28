@@ -447,9 +447,9 @@ verify_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$extracted/opt/app/licenses/on
   else, with no link. Every text is the root's byte for byte.
 - `ort_amdgpu_ep_root` is `ORT_AMDGPU_EP_ROOT`, or the image's prefix when that is unset or empty.
 
-A finished AMD package is checked with `ort_package_verify_amdgpu ROOT LIB_DIR DIR/licenses
-DIR/provenance.txt`. It reads the same layout and adds the module and containment checks above.
-`python-app-bundle.sh` stages these texts for a ROCm bundle. Neither helper proves what the module
+A native AMD package uses the AMD pair above instead. It reads the same layout and adds the module
+and containment checks. [linux-build-basics.md](linux-build-basics.md#onnx-runtime-providers-and-host-sdk-paths)
+says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. Neither helper proves what the module
 links; the texts are what its build recorded.
 
 <!-- generated:deps-table:start -->
