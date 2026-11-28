@@ -36,9 +36,10 @@ genai_absolute_run_path() {
   printf '%s\n' "${out}"
 }
 
-# <dir>: the build-tree copies keep CMake's run path, so ld.so would search the working directory for their dependencies.
+# <dir>: build-tree copies keep CMake's run path, so ld.so would search the working directory; GENAI_RUN_PATHS_FIXED counts the patched ones.
 genai_fix_run_paths() {
   local so have want got
+  GENAI_RUN_PATHS_FIXED=0
   while IFS= read -r so; do
     have="$(genai_read_run_path "${so}")" || err "readelf cannot read ${so}"
     want="$(genai_absolute_run_path "${have}")"
@@ -51,6 +52,7 @@ genai_fix_run_paths() {
     got="$(genai_read_run_path "${so}")" || err "readelf cannot read ${so} after patchelf"
     [ "${got}" = "${want}" ] || err "${so}: run path reads '${got}' after patchelf, not '${want}'"
     info "GenAI run path of ${so##*/}: '${have}' -> '${got}'"
+    GENAI_RUN_PATHS_FIXED=$((GENAI_RUN_PATHS_FIXED + 1))
   done < <(find "$1" -maxdepth 1 -type f -name 'libonnxruntime-genai*.so*' | sort)
 }
 
@@ -65,6 +67,11 @@ genai_fix_wheel_run_paths() {
     pkg="$(find "${tmp}/unpacked" -mindepth 2 -maxdepth 2 -type d -name onnxruntime_genai | head -1)"
     [ -n "${pkg}" ] || err "${whl} has no onnxruntime_genai package"
     genai_fix_run_paths "${pkg}"
+    # A wheel whose run paths are already clean keeps its bytes, RECORD and zip timestamps.
+    if [ "${GENAI_RUN_PATHS_FIXED}" -eq 0 ]; then
+      rm -rf "${tmp}"
+      continue
+    fi
     wheel_archive_run pack "${pkg%/*}" "${tmp}" "${HOST_PYTHON}" || err "cannot repack ${whl}"
     packed=("${tmp}"/*.whl)
     [ "${#packed[@]}" -eq 1 ] && [ -f "${packed[0]}" ] || err "repacking ${whl} did not make exactly one wheel"

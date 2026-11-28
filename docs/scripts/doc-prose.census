@@ -175,7 +175,7 @@ docs/mistral-vibe-glm-setup.md | bold-per-k | 17.0
 docs/onnxruntime-single-source.md | avg-sentence | 17.0
 docs/onnxruntime-single-source.md | long-share | 8.4
 docs/onnxruntime-single-source.md | ids-per-k | 4.2
-docs/onnxruntime-single-source.md | bold-per-k | 7.2
+docs/onnxruntime-single-source.md | bold-per-k | 7.1
 docs/overview.md | avg-sentence | 15.8
 docs/overview.md | long-share | 8.0
 docs/overview.md | ids-per-k | 9.1

@@ -68698,8 +68698,8 @@
  {
   "id": "probe.ort-run-path-rpath-read",
   "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
-  "find": "      sed -n 's/^.*(\\(RUNPATH\\|RPATH\\)).*: \\[\\(.*\\)\\]$/\\1\\t\\2/p' <<< \"${dyn}\" \\",
-  "replace": "      sed -n 's/^.*(\\(RUNPATH\\)).*: \\[\\(.*\\)\\]$/\\1\\t\\2/p' <<< \"${dyn}\" \\",
+  "find": "  /\\((RUNPATH|RPATH)\\).*: \\[.*\\]$/ {",
+  "replace": "  /\\((RUNPATH)\\).*: \\[.*\\]$/ {",
   "test": "bash linux/scripts/tests/test-ort-run-path.sh",
   "why": "a legacy DT_RPATH must be read as well as DT_RUNPATH"
  },
@@ -68846,5 +68846,45 @@
   "replace": "    wheel_archive_run pack \"${pkg%/*}\" \"${tmp}/packed\" \"${HOST_PYTHON}\" || err \"cannot repack ${whl}\"",
   "test": "bash linux/scripts/tests/test-ort-run-path.sh",
   "why": "wheel pack writes only into a directory that already exists"
+ },
+ {
+  "id": "probe.ort-run-path-file-header",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  /^File: / { lib = substr($0, 7); n++; next }",
+  "replace": "  /^File: / { next }",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a batched readelf names each library in its File: header, and the probe must count and attribute by it"
+ },
+ {
+  "id": "probe.ort-run-path-single-library",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  NR == 1 && total == 1 { lib = one; n = 1 }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "readelf prints no File: header for a lone library, so the probe must name and count it itself"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-clean-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    if [ \"${GENAI_RUN_PATHS_FIXED}\" -eq 0 ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a GenAI wheel with clean run paths must keep its bytes instead of being repacked"
+ },
+ {
+  "id": "ort-chain.genai-run-path-count",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    GENAI_RUN_PATHS_FIXED=$((GENAI_RUN_PATHS_FIXED + 1))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a patched library must mark its wheel for repacking, or the fix never reaches the wheel"
+ },
+ {
+  "id": "ort-chain.genai-run-path-count-reset",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "  GENAI_RUN_PATHS_FIXED=0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "each call must count from zero, or a clean wheel inherits an earlier wheel's patches"
  }
 ]

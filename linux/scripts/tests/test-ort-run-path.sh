@@ -47,6 +47,8 @@ echo \"FAILURES=\${FAILURES}\"" 2>&1
 }
 
 _findings() { bash -c "source '${SANDBOX}/check-ort-runtime.sh'; ort_run_path_findings \"\$@\"" _ "$@"; }
+# <roots...>: the in-image probe program, run on this host.
+_probe() { bash -c "source '${SANDBOX}/check-ort-runtime.sh'; bash -c \"\$(ort_run_path_probe)\" ort-run-path \"\$@\"" _ "$@" 2>&1; }
 
 t_case "findings: the shipped GenAI run path has a relative and an empty entry"
 _out="$(_findings lib.so RUNPATH "${BROKEN}")"
@@ -70,12 +72,17 @@ BROKEN_TREE="$(_tree broken "${BROKEN}")"
 FIXED_TREE="$(_tree fixed "${FIXED}")"
 
 t_case "probe: real readelf rows for RUNPATH and RPATH, only ELF files counted, links skipped"
-_out="$(bash -c "source '${SANDBOX}/check-ort-runtime.sh'; bash -c \"\$(ort_run_path_probe)\" ort-run-path \"\$@\"" _ \
-  "${BROKEN_TREE}/usr/local/lib/onnxruntime-*" "${BROKEN_TREE}/opt/venv/lib/python3*/site-packages/onnxruntime*" 2>&1)"
+_out="$(_probe "${BROKEN_TREE}/usr/local/lib/onnxruntime-*" "${BROKEN_TREE}/opt/venv/lib/python3*/site-packages/onnxruntime*")"
 t_assert_contains "${_out}" "$(printf 'RUNPATH-ENTRY\t%s\tRUNPATH\t%s' \
   "${BROKEN_TREE}/usr/local/lib/onnxruntime-genai/lib/libonnxruntime-genai.so" "${BROKEN}")"
 t_assert_contains "${_out}" "$(printf '\tRPATH\t$ORIGIN')"
 t_assert_contains "${_out}" "RUNPATH-PROBE DONE 3"
+
+t_case "probe: one library alone, which readelf prints without a File: header, keeps its name and count"
+_out="$(_probe "${BROKEN_TREE}/usr/local/lib/onnxruntime-genai")"
+t_assert_contains "${_out}" "$(printf 'RUNPATH-ENTRY\t%s\tRUNPATH\t%s' \
+  "${BROKEN_TREE}/usr/local/lib/onnxruntime-genai/lib/libonnxruntime-genai.so" "${BROKEN}")"
+t_assert_contains "${_out}" "RUNPATH-PROBE DONE 1"
 
 t_case "check: the fixed tree passes, and the line says how many libraries it read"
 _out="$(_check "${FIXED_TREE}")"
@@ -214,6 +221,14 @@ mkdir -p "${WORK}/repacked" && tar -C "${WORK}/repacked" -xf "${WHL}"
 t_assert_eq "${FIXED}" "$(genai_read_run_path "${WORK}/repacked/onnxruntime_genai/libonnxruntime-genai.so")"
 t_assert_eq '$ORIGIN' "$(genai_read_run_path "${WORK}/repacked/onnxruntime_genai/onnxruntime_genai.cpython-315-aarch64-linux-gnu.so")"
 t_assert_eq 1 "$(find "${WHEELS}" -type f | wc -l | tr -d ' ')"
+
+t_case "producer: a GenAI wheel whose run paths are already clean is not repacked"
+_lib "${WORK}/wheel-libs/libonnxruntime-genai.so" "${FIXED}"
+_out="$(_fix_wheels)"
+t_assert_eq "" "${_out}"
+t_assert_eq "unpack ${WHL}" "$(cat "${WORK}/wheel.log")"
+t_assert_eq original "$(cat "${WHL}")"
+_lib "${WORK}/wheel-libs/libonnxruntime-genai.so" "${BROKEN}"
 
 t_case "producer: a wheel without the package, a failed repack or a repack without a wheel stops the build"
 t_assert_contains "$(_fix_wheels no-package)" "ERR:${WHL} has no onnxruntime_genai package"

@@ -68,18 +68,23 @@ ort_run_path_probe() {
   cat <<'SH'
 command -v readelf >/dev/null 2>&1 || { echo "RUNPATH-PROBE NO-READELF"; exit 0; }
 shopt -s nullglob
-n=0
+libs=()
 for root in "$@"; do
   for dir in ${root}; do
-    while IFS= read -r -d '' lib; do
-      dyn="$(LC_ALL=C readelf -dW "${lib}" 2>/dev/null)" || continue
-      n=$((n + 1))
-      sed -n 's/^.*(\(RUNPATH\|RPATH\)).*: \[\(.*\)\]$/\1\t\2/p' <<< "${dyn}" \
-        | while IFS= read -r row; do printf 'RUNPATH-ENTRY\t%s\t%s\n' "${lib}" "${row}"; done
-    done < <(find "${dir}" -type f \( -name '*.so' -o -name '*.so.*' \) -print0 2>/dev/null)
+    while IFS= read -r -d '' lib; do libs+=("${lib}"); done < <(find "${dir}" -type f \( -name '*.so' -o -name '*.so.*' \) -print0 2>/dev/null)
   done
 done
-echo "RUNPATH-PROBE DONE ${n}"
+[ "${#libs[@]}" -gt 0 ] || { echo "RUNPATH-PROBE DONE 0"; exit 0; }
+# One readelf for every library, not one per file (minutes under qemu); it heads each readable ELF with "File:" only when given several.
+LC_ALL=C readelf -dW "${libs[@]}" 2>/dev/null | awk -v one="${libs[0]}" -v total="${#libs[@]}" '
+  NR == 1 && total == 1 { lib = one; n = 1 }
+  /^File: / { lib = substr($0, 7); n++; next }
+  /\((RUNPATH|RPATH)\).*: \[.*\]$/ {
+    tag = ($0 ~ /\(RUNPATH\)/) ? "RUNPATH" : "RPATH"
+    value = $0; sub(/^.*: \[/, "", value); sub(/\]$/, "", value)
+    printf "RUNPATH-ENTRY\t%s\t%s\t%s\n", lib, tag, value
+  }
+  END { printf "RUNPATH-PROBE DONE %d\n", n }'
 SH
 }
 
