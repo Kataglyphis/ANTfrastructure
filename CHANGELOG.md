@@ -28,6 +28,15 @@
   lists its `files` and has no `path`.
 - `check-live-site.js --models` hashes each file of a GenAI entry below its archive's path. 10 new recipes.
 
+## 2026-11-28 — the Windows BuildKit store is capped at 300 GB (owner decision)
+
+- `windows/buildkitd.toml`: tier 2 `maxUsedSpace` 700→300 GB, tier 1 650→250 GB; the reserve stays 150 GB.
+  Tier 2 is the only tier that prunes regardless of age (tier 1 takes only what is unused for 30 days), so a first
+  step to 450/500 GB freed nothing: GC weighs BuildKit's 497 GB, not the 644 GB of snapshots on disk.
+  C: had 30–40 GB free with the store at 698 GB (497 GB of BuildKit cache, all shared layers), so the delegated
+  maintenance could free nothing. The next full Windows chain evicts old spine layers and runs longer.
+  `docs/windows-host-setup.md` § C3 names the new buildctl readings; deploy with `Set-BuildkitdGcpolicy.ps1`.
+
 ## 2026-11-28 — the riscv64 GCC links without LIBRARY_PATH
 
 - `swap-native-gcc.sh` links the relocated GCC's `<prefix>/lib` runtime into `lib/gcc/<triplet>/<version>`. riscv's

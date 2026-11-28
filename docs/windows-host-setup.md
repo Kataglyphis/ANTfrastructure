@@ -693,8 +693,8 @@ Full story: [`windows-build-lanes.md`](windows-build-lanes.md#store-gc)
 #   * the keys are `reservedSpace`/`maxUsedSpace` in the toml but
 #     `Reserved space:`/`Maximum used space:` in the output -- a grep for the
 #     toml spelling matches only the tier-0 `Filters:` line.
-# Expected (2026-08-26): rules 1 and 2 both at Reserved space 161.06GB, Maximum
-# used space 697.93GB and 751.62GB. What FAILURE looks like: the computed
+# Expected: rules 1 and 2 both at Reserved space 161.06GB, Maximum
+# used space 268.44GB and 322.12GB. What FAILURE looks like: the computed
 # defaults, maxUsedSpace ~100GB / minFreeSpace ~187GB, i.e. no policy loaded.
 ```
 
