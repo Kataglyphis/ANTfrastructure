@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-29 — a one-off Windows image and cache reclaim outside the delegated maintenance (owner exception)
+
+- C: had 44 GB free and the delegated maintenance could free nothing: the 458 GB of BuildKit records were shared by
+  17 protected local images. With the owner's approval, 15 tags were removed by hand (the ROCm chain, the pulled
+  `:winamd64`, `:winamd64-nvidia` and `:winamd64-rocm` copies, the two osversion probes and both arm64 acceptance
+  images); `bk-windows-base` and `bk-windows-sdk` stayed. `buildctl prune --keep-storage 307200` with cache mounts
+  and local sources filtered out then freed 92.6 GB of records; C: went from 43.8 to 196.5 GB free.
+- The next ROCm chain and the `:winarm64` device test rebuild or pull their images again. The rule stands: reclaim
+  Windows storage through the delegated maintenance; this was a single owner-approved exception.
+
 ## 2026-11-28 — the Windows BuildKit store is capped at 300 GB (owner decision)
 
 - `windows/buildkitd.toml`: tier 2 `maxUsedSpace` 700→300 GB, tier 1 650→250 GB; the reserve stays 150 GB.
