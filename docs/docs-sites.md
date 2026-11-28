@@ -769,10 +769,11 @@ The suites:
 - `linux/scripts/tests/test-ort-web-generate.sh` runs the loop and the replay in node against a fake decoder.
 - `test-genai-contract-fixture.sh` covers `linux/scripts/lib/genai-contract-fixture.py` against a stand-in GenAI,
   and the released-model gate.
-- `test-ort-web-generate-chrome.sh` stages the image's ORT Web and runs the native check,
+- `ort-web-generate-chrome-check.sh` stages the image's ORT Web and runs the native check,
   `tiny-genai-model.py --check`. Then it decodes the [tiny model](language-ai.md#the-test-model)'s fixture on the
   CPU build, in a worker and in the page. Each case answers as the fixture says. Only a schema object differs: it
-  answers `json_schema_unsupported`.
+  answers `json_schema_unsupported`. It needs the image, so it is no `test-*.sh`: `run-tests.sh` would run it
+  on the bare preflight runner. `ort-web-generate-ci.sh` runs it in the parity workflow.
 - The `docs-site.ort-web-generate-*`, `docs-site.ort-web-llm-gate-*` and `docs-site.genai-contract-fixture-*`
   mutations prove them.
 

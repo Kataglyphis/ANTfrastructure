@@ -39,7 +39,7 @@
   ending at an end token, the budget or a cancel. It refuses by the text contract's error names; a JSON schema
   object answers `json_schema_unsupported`, since no guidance runs in the browser.
 - `ort-web-loader-check.js --generate DIR` replays the tiny model's fixture in Chrome through the loader.
-  `test-ort-web-generate.sh` (node, fake decoder) and `test-ort-web-generate-chrome.sh` (the CPU build, in a
+  `test-ort-web-generate.sh` (node, fake decoder) and `ort-web-generate-chrome-check.sh` (the CPU build, in a
   worker and in the page, beside the native GenAI check); 12 `docs-site.ort-web-generate-*` recipes. On a Pi 5
   with the npm package's JS of ORT 1.31.1, the CPU build decodes `abc` to ids 100 to 103, as GenAI does.
 - `docs/language-ai.md`: the local-engine and web rows name the browser's own loop.

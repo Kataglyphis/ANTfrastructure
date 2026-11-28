@@ -26,7 +26,7 @@ on:
       - linux/scripts/lib/ort-web-generate.lock
       - linux/scripts/lib/ort-web-llm-gate.sh
       - linux/scripts/lib/genai-contract-fixture.py
-      - linux/scripts/tests/test-ort-web-generate-chrome.sh
+      - linux/scripts/tests/ort-web-generate-chrome-check.sh
       - .github/workflows/ort-web-parity.yml
   # The image rebuilds ORT Web, and new bytes need their own report.
   schedule:

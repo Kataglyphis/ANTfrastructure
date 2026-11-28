@@ -11,4 +11,4 @@ python3 -I "${root}/linux/scripts/lib/fetch-data-lock.py" --lock "${root}/linux/
   --dest "${work}/data" --cache "${work}/cache" --only deim_dfine_n_coco.contract.tar.gz
 tar -xzf "${work}/data/deim_dfine_n_coco.contract.tar.gz" -C "${work}/data" contracts/text-generation-v1.json
 ORT_WEB_LLM_DIR="${work}/models/smollm2_135m_instruct-cpu" ORT_WEB_LLM_CONTRACT="${work}/data/contracts/text-generation-v1.json" CI="${CI:-true}" \
-  bash "${root}/linux/scripts/tests/test-ort-web-generate-chrome.sh"
+  bash "${root}/linux/scripts/tests/ort-web-generate-chrome-check.sh"

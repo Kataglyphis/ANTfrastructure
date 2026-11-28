@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Whether test-ort-web-generate-chrome.sh decodes a released language model in Chrome: amd64 CI only. docs/docs-sites.md#generating-text-with-ort-web
+# shellcheck source=log-bootstrap.sh
+source "${BASH_SOURCE[0]%/*}/log-bootstrap.sh" || return
+# Whether ort-web-generate-chrome-check.sh decodes a released language model in Chrome: amd64 CI only. docs/docs-sites.md#generating-text-with-ort-web
 
 # ort_web_llm_gate <arch> <model dir or ''> <ci or ''>: prints run, skip: <why> or fail: <why>.
 ort_web_llm_gate() {

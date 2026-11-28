@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# genai-contract-fixture.py against a stand-in onnxruntime_genai, and the released-model gate of test-ort-web-generate-chrome.sh. See docs/docs-sites.md#generating-text-with-ort-web
+# genai-contract-fixture.py against a stand-in onnxruntime_genai, and the released-model gate of ort-web-generate-chrome-check.sh. See docs/docs-sites.md#generating-text-with-ort-web
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
