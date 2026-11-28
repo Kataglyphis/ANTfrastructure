@@ -545,6 +545,46 @@ rm -rf "${_STV}/stubs/tvm" "${_STV}/libLLVM.so.99" "${_STV}/private.so" "${_STV}
 t_case "the runtime-image assert-only smoke runs the TVM codegen check on the shipped venv"
 t_assert_contains "$(sed -n '/^  if \[ "${STV_ASSERT_ONLY:-0}" = "1" \]; then/,/^  fi/p' "${TESTS_DIR}/../06-packaging/smoke-torch-venv.sh")" "    assert_tvm_codegen"
 
+# setuptools and wheel: a venv whose only site-packages is BB_SITE, as the image's setuptools lays them out.
+_BB="${_STV}/backends"
+mkdir -p "${_BB}/venv/bin" "${_BB}/vendored/setuptools/_vendor/wheel" "${_BB}/nowheel/setuptools" "${_BB}/bare/wheel"
+cat > "${_BB}/venv/bin/python" <<'EOF'
+#!/bin/sh
+exec env PYTHONPATH="${BB_SITE}" python3 -S "$@"
+EOF
+chmod +x "${_BB}/venv/bin/python"
+# setuptools appends its _vendor to sys.path, so the image's `import wheel` works only after `import setuptools`.
+printf '%s\n' 'import os, sys' '__version__ = "84.2.1"' \
+  'sys.path.append(os.path.join(os.path.dirname(__file__), "_vendor"))' > "${_BB}/vendored/setuptools/__init__.py"
+printf '__version__ = "0.46.3"\n' > "${_BB}/vendored/setuptools/_vendor/wheel/__init__.py"
+printf '__version__ = "84.2.1"\n' > "${_BB}/nowheel/setuptools/__init__.py"
+printf '__version__ = "0.46.3"\n' > "${_BB}/bare/wheel/__init__.py"
+_backends() {
+  env -i PATH="${PATH}" HOME="${HOME}" VENV="${_BB}/venv" BB_SITE="${_BB}/$1" \
+    bash -c "source '${_STV}/stv.sh' >/dev/null 2>&1; assert_build_backends 2>&1; echo FAILURES=\${FAILURES}"
+}
+
+t_case "the build-backend assert passes the image's layout, where wheel is setuptools' vendored copy"
+_bb_out="$(_backends vendored)"
+t_assert_contains "${_bb_out}" "PASS setuptools and wheel import OK (84.2.1 0.46.3)"
+t_assert_contains "${_bb_out}" "FAILURES=0"
+
+t_case "a venv without setuptools, or a setuptools without wheel, fails the build-backend assert"
+_bb_out="$(_backends bare)"
+t_assert_contains "${_bb_out}" "FAIL setuptools and wheel import FAILED: ModuleNotFoundError: No module named 'setuptools'"
+t_assert_contains "${_bb_out}" "FAILURES=1"
+_bb_out="$(_backends nowheel)"
+t_assert_contains "${_bb_out}" "FAIL setuptools and wheel import FAILED: ModuleNotFoundError: No module named 'wheel'"
+t_assert_contains "${_bb_out}" "FAILURES=1"
+
+t_case "the runtime image's assert-only smoke and the full smoke both run the build-backend assert"
+for _bb_mode in STV_ASSERT_ONLY=1 STV_ASSERT_ONLY=0; do
+  _bb_out="$(env -i PATH="${PATH}" HOME="${HOME}" VENV="${_BB}/venv" BB_SITE="${_BB}/bare" STV_COMPUTE=0 \
+    VERSIONS_ENV="${_STV}/versions.env" APP_UV_LOCK="${_STV}/no-such.lock" "${_bb_mode}" \
+    bash "${TESTS_DIR}/../06-packaging/smoke-torch-venv.sh" 2>&1)"
+  t_assert_contains "${_bb_out}" "FAIL setuptools and wheel import FAILED" "${_bb_mode}"
+done
+
 # D3: smoke-common's gate helpers must (A) fail when they should and (B) stay the only copy
 
 _SMOKE_DIR="${TESTS_DIR}/../06-packaging"

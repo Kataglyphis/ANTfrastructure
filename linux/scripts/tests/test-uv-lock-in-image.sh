@@ -14,9 +14,10 @@ printf '%s\n' '#!/usr/bin/env bash' '[ -n "${HAS_SETUPTOOLS:-}" ]' > "${_work}/v
 chmod +x "${_work}/bin/uv" "${_work}/venv/bin/python"
 CALLS="${_work}/calls"
 
+# LOCK_VENV, not VENV: the family image exports VENV=/opt/venv, which would point every case at the real venv.
 _lock() {
   : > "${CALLS}"
-  (cd "${_work}/project" && PATH="${_work}/bin:${PATH}" CALLS="${CALLS}" UV_LOCK_IMAGE_VENV="${VENV:-${_work}/venv}" \
+  (cd "${_work}/project" && PATH="${_work}/bin:${PATH}" CALLS="${CALLS}" UV_LOCK_IMAGE_VENV="${LOCK_VENV:-${_work}/venv}" \
     bash "${SCRIPT}" "$@") > "${_work}/out" 2>&1
 }
 
@@ -32,7 +33,7 @@ HAS_SETUPTOOLS=1 _lock
 t_assert_eq "uv lock | env=${_work}/venv venv=${_work}/venv" "$(cat "${CALLS}")"
 
 t_case "no image venv, no project, or a read-only venv without setuptools refuse before uv runs"
-VENV="${_work}/missing" _lock; _rc=$?
+LOCK_VENV="${_work}/missing" _lock; _rc=$?
 t_assert_eq "2" "${_rc}"
 t_assert_contains "$(cat "${_work}/out")" "run it in the family Linux image"
 mv "${_work}/project/pyproject.toml" "${_work}/pyproject.toml"

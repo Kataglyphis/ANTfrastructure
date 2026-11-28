@@ -278,6 +278,28 @@
   clears its library cache entries when that root differs from its unset internal marker. It now exports
   `CUDA_TOOLKIT_ROOT` instead. `test-opencv-cuda-cache.sh` runs a real FindCUDA configure against a fake toolkit;
   the recipe `probe.opencv-cuda-cache-root-cli` puts the CLI root back and turns it red.
+
+## 2026-11-28 — the image's venv answers `import setuptools, wheel`, and the venv smoke now holds it (CON276)
+
+- CON276 asked for setuptools and wheel in `/opt/venv`, so `uv-lock-in-image.sh` never has to install them as
+  root. The published `:latest` `abb3030d…` already answers its probe. setuptools 84.2.1 arrives through torch's
+  `setuptools>=77.0.3` edge (the uv sync on amd64 and arm64, the backfill on riscv64). `wheel` 0.46.3 is the copy
+  setuptools vendors in `setuptools/_vendor`, which `import setuptools` appends to `sys.path`; no arch installs a
+  `wheel` distribution of its own, so `import wheel` alone still fails. The item is done and leaves the backlog.
+- Evidence: local `:latest` on a Pi 5 (arm64) imports both from `/opt/venv/bin/python` as root and as `kataglyphis`,
+  wheel from `setuptools/_vendor/wheel/__init__.py`. The registry layer of the torch-venv RUN holds
+  `setuptools-84.2.1.dist-info` and `setuptools/_vendor/wheel-0.46.3.dist-info` for amd64, arm64 and riscv64 of
+  `:latest` and for amd64 and arm64 of `:latest-nvidia` `d2df9e17…`; `:latest-rocm` `4de019ad…` holds the same
+  setuptools 84.2.1 beside `torch-2.14.1+rocm7.14`.
+- `smoke-torch-venv.sh` `assert_build_backends` runs that probe, setuptools first, in the full smoke and in the
+  runtime gate's assert-only run, so an image that loses either fails before it is published.
+  `test-smoke-arch-parity.sh` grades the vendored layout, a venv without setuptools, a setuptools without wheel, and
+  both call sites; five new recipes go red. `uv-lock-in-image.sh` no longer claims the image ships neither.
+  docs/dependency-updates.md § A consumer's uv lock in the image.
+- `test-uv-lock-in-image.sh` names its venv override `LOCK_VENV`. The image exports `VENV=/opt/venv`, which pointed
+  every case at the real venv, so 6 of its 11 assertions failed inside the image. Its read-only case still needs a
+  non-root user: root may write a `chmod a-w` directory.
+
 ## 2026-11-28 — run-pester-suite runs Pester 5 and 6, so a consumer can leave 3.4.0
 
 - AccelerANTgine's BACKLOG asks its 14 suites to move from Pester 3.4's `Should Be` to the dialect of the image's

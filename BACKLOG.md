@@ -2343,11 +2343,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       on an odd address with `-fsanitize=alignment` in the x86-64 image, read `mmintrin.h`'s `__m64_u`, and report
       it to GCC if the typedef is right; any consumer with SSE intrinsics and UBSan meets the same report.
 
-- [ ] **CON276 — setuptools and wheel in the Linux image's `/opt/venv`** [S, ★]. CON272's command,
-      `uv-lock-in-image.sh`, installs `setuptools<82` and `wheel` into `/opt/venv` when they are missing, which a
-      throwaway container's root may; a non-root run refuses. Shipping them in `Dockerfile.torch` makes that step a
-      no-op. Done when an image built from it answers `import setuptools, wheel` from `/opt/venv/bin/python`.
-
 - [ ] **CON281 — GCC 16.2 segfaults on a module unit's `std::span<const unsigned int>` members** [S, ★★]. Found
       2026-11-19 by BeschleunigerBallett's x64 and arm64 GCC jobs (runs 44628923878, 44634321158): an internal
       compiler error at the end of `GltfLoader.cpp`'s first mem-initializer list; clang builds the tree. Bisected

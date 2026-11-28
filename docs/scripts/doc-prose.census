@@ -77,7 +77,7 @@ docs/consumer-inventory.md | long-share | 2.7
 docs/consumer-inventory.md | ids-per-k | 0.0
 docs/consumer-inventory.md | bold-per-k | 7.7
 docs/cross-build-verification.md | avg-sentence | 21.3
-docs/cross-build-verification.md | long-share | 18.5
+docs/cross-build-verification.md | long-share | 18.4
 docs/cross-build-verification.md | ids-per-k | 2.9
 docs/cross-build-verification.md | bold-per-k | 7.8
 docs/data-repositories.md | avg-sentence | 18.9
@@ -85,7 +85,7 @@ docs/data-repositories.md | long-share | 10.5
 docs/data-repositories.md | ids-per-k | 7.4
 docs/data-repositories.md | bold-per-k | 13.9
 docs/dependency-updates.md | avg-sentence | 20.6
-docs/dependency-updates.md | long-share | 18.9
+docs/dependency-updates.md | long-share | 18.8
 docs/dependency-updates.md | ids-per-k | 3.7
 docs/dependency-updates.md | bold-per-k | 13.0
 docs/docs-sites.md | avg-sentence | 16.0

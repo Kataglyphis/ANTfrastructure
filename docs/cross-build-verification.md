@@ -1311,6 +1311,10 @@ asserts the torch/vision build VARIANT (+cpu/+cu130/+rocm7.1) matches
 PYTORCH_EXTRA and that OpenCV's major matches OPENCV_VERSION, and runs the
 cv2 media backends for real (SMOKE-DEPTH a).
 TVM codegen skips only when the module import is absent; unexpected initialization errors fail the smoke.
+The full smoke and the runtime gate's assert-only run both import setuptools, then wheel
+(`assert_build_backends`), as `uv-lock-in-image.sh` probes them. The image's wheel is the copy
+setuptools vendors, so the order matters. A venv without them fails, because a consumer's lock in it
+would need write access to add them.
 
 ### smoke-media: the mandatory-plugin gate and its build-sandbox deferrals
 

@@ -16,7 +16,7 @@ refuse() {
 }
 [ -x "${venv}/bin/python" ] || refuse "no ${venv}/bin/python; run it in the family Linux image"
 [ -f pyproject.toml ] || refuse "no pyproject.toml in $(pwd)"
-# A source built without isolation imports setuptools and wheel from the image's venv, which ships neither yet.
+# A source built without isolation imports setuptools and wheel from the venv; the image ships both, an older image or another UV_LOCK_IMAGE_VENV may not.
 if ! "${venv}/bin/python" -c 'import setuptools, wheel' 2>/dev/null; then
   [ -w "${venv}" ] || refuse "${venv} lacks setuptools or wheel and is not writable; run the container as root"
   # The bound the lock of 2026-11-14 ran with.

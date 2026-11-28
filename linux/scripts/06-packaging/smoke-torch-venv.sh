@@ -41,6 +41,11 @@ try_import() {
   return 1
 }
 
+# uv-lock-in-image.sh's probe in its order: the image's wheel is setuptools' vendored copy, and a non-root lock cannot add either.
+assert_build_backends() {
+  try_import "setuptools, wheel" "setuptools and wheel" "setuptools.__version__, wheel.__version__" 1 || true
+}
+
 # A versions.env pin without quotes, comment or leading v; empty when the file or key is absent.
 _stv_vpin() {
   local file="$1" key="$2"
@@ -304,11 +309,12 @@ main() {
   fi
   pass "venv python present: $("${PY}" --version 2>&1)"
 
-  # The runtime-image gate does its own imports and delegates only the version asserts here.
+  # The runtime-image gate does its own ML imports and delegates these asserts here.
   if [ "${STV_ASSERT_ONLY:-0}" = "1" ]; then
     assert_pinned_versions
     assert_app_venv_parity
     assert_tvm_codegen
+    assert_build_backends
     smoke_summary
     return 0
   fi
@@ -329,6 +335,7 @@ main() {
     IFS='|' read -r mod pretty ver <<<"${spec}"
     try_import "${mod}" "${pretty}" "${ver}" 0 || true
   done
+  assert_build_backends
 
   _stv_compute_battery
 

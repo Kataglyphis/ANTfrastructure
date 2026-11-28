@@ -1071,9 +1071,13 @@ bash third_party/ANTfrastructure/linux/scripts/02-toolchain/python/uv-lock-in-im
   --no-build-isolation-package torchvision
 ```
 
-It installs `setuptools<82` and `wheel` into the image's `/opt/venv` when they are missing (a
-throwaway container's root may), then runs `uv lock` with that venv as the project environment, so
-the named packages build against the image's own torch. Arguments after `--` reach `uv lock`.
+It runs `uv lock` with the image's `/opt/venv` as the project environment, so the named packages
+build against the image's own torch. That venv already holds the two build tools they import.
+setuptools comes with torch. `wheel` is the copy setuptools vendors, so `import setuptools, wheel`
+succeeds, and the script runs as any user. A venv without them gets `setuptools<82` and `wheel`
+first, which needs write access, such as a throwaway container's root. The runtime-image smoke fails
+an image that loses either (`assert_build_backends` in `smoke-torch-venv.sh`). Arguments after `--`
+reach `uv lock`.
 Proven 2026-11-15 on a Pi 5: OrchestrANT with `tomli-w` added locked in 849 s, and the lock moved by
 that package alone. Keep a volume as `UV_CACHE_DIR`: the PyTorch checkout fills about 11 GB.
 `test-uv-lock-in-image.sh` covers the refusals and the order. CON272.

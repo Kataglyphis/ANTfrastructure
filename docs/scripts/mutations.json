@@ -66880,6 +66880,46 @@
   "why": "the runtime-image gate runs only the assert-only smoke, so the TVM check must run there to reach the shipped venv"
  },
  {
+  "id": "smoke.build-backends-assert-only",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    assert_tvm_codegen\n    assert_build_backends\n    smoke_summary\n",
+  "replace": "    assert_tvm_codegen\n    smoke_summary\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "the runtime-image gate runs only the assert-only smoke, so without the call there the image can lose setuptools or wheel unseen"
+ },
+ {
+  "id": "smoke.build-backends-full",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "  done\n  assert_build_backends\n",
+  "replace": "  done\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a standalone run of the venv smoke must check what uv-lock-in-image.sh imports, like the runtime gate"
+ },
+ {
+  "id": "smoke.build-backends-probe-imports-wheel",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "try_import \"setuptools, wheel\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 1 || true\n",
+  "replace": "try_import \"setuptools\" \"setuptools and wheel\" \"setuptools.__version__\" 1 || true\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a setuptools that stops vendoring wheel leaves uv-lock-in-image.sh to install it, which a non-root run cannot"
+ },
+ {
+  "id": "smoke.build-backends-probe-setuptools-first",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "try_import \"setuptools, wheel\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 1 || true\n",
+  "replace": "try_import \"wheel, setuptools\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 1 || true\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "the image's wheel is setuptools' vendored copy, importable only after setuptools, as uv-lock-in-image.sh probes it"
+ },
+ {
+  "id": "smoke.build-backends-probe-required",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "try_import \"setuptools, wheel\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 1 || true\n",
+  "replace": "try_import \"setuptools, wheel\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 0 || true\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a missing setuptools or wheel must fail the gate, not print a SKIP that holds nothing"
+ },
+ {
   "id": "lib.ort-plugin-rust-reuse-skips-registration",
   "target": "shared/rust/ort_plugin_eps.rs",
   "find": "        {\n            return Ok(());\n        }\n        self.binding.register_library",
