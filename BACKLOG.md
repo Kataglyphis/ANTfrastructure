@@ -2409,6 +2409,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 
       The seed covers the lock at `APP_REF`; a lock that moved since rebuilds what moved, once per leg.
 
+      The riscv64 lane is red for another reason: in `:latest` every C link fails with `cannot find
+      -lgcc_s_asneeded` and `-latomic_asneeded` (OrchestrANT 31fcdd0, `fix_cmake_link`). GCC 16.2 asks for those
+      linker scripts and the image has none. The fix is in the image, and only a rebuild proves it.
+
 - [b] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's riscv64 lane** [L, ★]. CON48's
       riscv64 consumer lanes (OxidANT, AccelerANTgine, BeschleunigerBallett) cross-build on
       amd64 and test under QEMU since 2026-10-01. OmniAccelerANT has none, because no image
