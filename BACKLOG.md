@@ -2685,37 +2685,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       moves to `linux/scripts/06-packaging` with the binaries as arguments; `Hardening.cmake`'s Linux branch adds PIE
       and `-z relro -z now` (BeschleunigerBallett passes none: "Hardening Linker Flags:" is empty in job
       135983570303); a PE twin for a repo's own binaries sits beside `Read-PeLayout`.
-- [ ] **CON295 — analyzers that run, and warnings that count** [M, ★; owner D10, D11]. (a) Done 2026-11-23: the
-      image's IWYU is built on an older clang and reads no unit that declares or imports a module, so the owner chose
-      a report on the plain units: `code_quality_find_iwyu_files` and `code_quality_run_iwyu` (hub 486827f8), red only
-      for a unit it could not read, and `myproject_ENABLE_IWYU` is OFF. AccelerANTgine's static lane runs it (0126297:
-      7 units read, none refused, 6 with suggestions), and BeschleunigerBallett's (f0ebbcab). (b)
-      Done 2026-11-21 in BeschleunigerBallett (9dedc393): cppcheck's default is OFF, as the image has no binary and a
-      skipped check misleads (D10). (c) Warnings in three steps (D11). Step 1 in source 2026-11-23:
-      BeschleunigerBallett adds spdlog and nlohmann_json as SYSTEM subdirectories (a9333e7e), against the 124 and 12
-      header warnings of GCC job 135983570345; proven in GCC job 137728645203: 0 spdlog and 0 nlohmann warnings, 339
-      warning lines down to 203. Step 2 in the hub 2026-11-23, as the owner chose that day: `verify_warning_census.py`
-      holds each lane's own warnings at a committed count per flag, red on growth and on an unlowered drop;
-      AccelerANTgine's x64 lanes run it (dc50d879, f15f62b2: GCC 16 and clang 48 own warnings, held exactly in CI).
-      Step 3, as the owner chose 2026-11-23 (fix first, then errors): AccelerANTgine fixed its own warnings (b96099a4,
-      the census at 1 per lane, a doxygen note on a fuzz test) and builds its library, CLI and demo with -Werror, /WX
-      under clang-cl (23d91739, f93294de, 4eac5a56; every lane green, x64, arm64, riscv64, Windows x64 and arm64):
-      CMake compiles an imported module's BMI with the importer's flags, so GCC's two TU-local warnings in nlohmann's
-      module and clang's -Wnullability-extension in Abseil stay warnings, and Abseil is SYSTEM outside clang-cl, which
-      misparses its function_ref.h so. BeschleunigerBallett followed 2026-11-26 (eacea92d, bd012d72): its own warnings
-      fixed (36 GCC, 11-13 clang, clang-cl's getenv), `COMPILE_WARNING_AS_ERROR` on its two product targets, and a
-      census lane per Linux build and arch, every one at zero. The hub's follow-ups closed 2026-11-26 (989e5d49): the
-      census reads clang-cl's `file(line,col):` and a verbose ninja's clang-cl lines, strips colour codes and
-      normalises `.` and `..`; `Invoke-CmakeConfigureAndBuild -BuildOutputLog` hands a Windows lane one build's log;
-      `cmake/README.md` names `COMPILE_WARNING_AS_ERROR` on a project's own targets as the family's way. On
-      BeschleunigerBallett's Windows x64 logs the census reads the 11 own warnings counted by hand and 0 after the
-      fixes. BeschleunigerBallett then built its suites and fuzz targets with the project's warnings as errors and
-      gave both Windows lanes a census (35ce4e64, 63f4987d, aa81ce5f; green on Linux x64, arm64 and riscv64 with
-      clang 22, Windows x64 and arm64). Left: MSVC `cl`'s `warning C4xxx:` is not read, as no lane builds with it.
-      (d) Done
-      2026-11-21: the pattern-limits doc holds the row for exception-free filesystem calls, which AccelerANTgine and
-      BeschleunigerBallett bind; the first version read `current_path(ec)` as throwing and missed the iterator
-      declaration, corrected the same day.
 - [b] **CON296 — a bridge import helper for the first consumer bridge** [S-M; owner D4]. `kataglyphis_import_bridge_crate`
       beside `kataglyphis_configure_corrosion_target`: imports LOCKED, uses an unwinding profile outside Debug and
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject

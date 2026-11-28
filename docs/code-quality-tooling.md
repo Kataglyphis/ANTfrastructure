@@ -1378,7 +1378,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8636 entries** over **1032 distinct test commands**; both digits are
+manifest holds **8641 entries** over **1032 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -4436,17 +4436,20 @@ A Windows lane hands it one build's output, which `Invoke-CmakeConfigureAndBuild
 (`WindowsCMake.Common`) writes beside the combined build log, failed build or not. BeschleunigerBallett's
 `Build-Windows.ps1 -WarningCensus` runs it per clang-cl configuration (lanes `windows-x64-clangcl-debug` ...).
 
-It holds a lane's compiler warnings at a committed count per flag, the step between SYSTEM includes and warnings
-as errors. It reads GCC and clang `path:line:col: warning: ... [-Wflag]` lines and clang-cl's
-`path(line,col): warning: ... [-Wflag]`, from a ninja log or a verbose one, after stripping the colour codes a
-clang on a terminal prints. It counts each `path:line:flag` once, since a header's warning repeats in every unit
-that includes it, after normalising `.` and `..` in the path. Only the repository's own code counts. A
-container's `/workspace/` prefix, a GitHub runner's checkout prefix and the family's Windows container mounts
-(`C:/ws/`, `C:/ws-mnt/`) are stripped first. Then `third_party/`, `_deps/`, `external/` and `vendor/` paths are
-foreign, and so is any path still absolute, such as a header under `/usr/`, `/opt/` or `C:/Program Files/`. A
-warning with no flag (GCC's "X redefined") counts under `-W(unnamed)`. A clang-tidy or analyzer finding names its
-check instead of a `-W` flag, so it does not count. MSVC's own `cl` (`warning C4xxx:`) is not read: no lane
-builds with it.
+It holds a lane's compiler warnings at a committed count per flag, the step between SYSTEM includes and warnings as
+errors. It reads GCC and clang `path:line:col: warning: ... [-Wflag]` lines, clang-cl's
+`path(line,col): warning: ... [-Wflag]` and MSVC cl's `path(line): warning C4244: ...`. It reads them from a ninja
+log or a verbose one, after stripping the colour codes a clang on a terminal prints. It counts each `path:line:flag`
+once, since a header's warning repeats in every unit that includes it, after normalising `.` and `..` in the path.
+Only the repository's own code counts. A container's `/workspace/` prefix, a GitHub runner's checkout prefix and the
+family's Windows container mounts (`C:/ws/`, `C:/ws-mnt/`) are stripped first. Then `third_party/`, `_deps/`,
+`external/` and `vendor/` paths are foreign, and so is any path still absolute, such as a header under `/usr/`,
+`/opt/` or `C:/Program Files/`. The Windows SDK's `C:/Program Files (x86)/` is foreign too, as its `(x86)` is not
+read as a line number. A warning with no flag (GCC's "X redefined") counts under `-W(unnamed)`. A cl warning has no
+`-W` flag either, so it counts under its code, such as `C4244`; the compiler's codes are `C4xxx` and `C5xxx`. A
+clang-tidy or analyzer finding names its check instead, so it does not count: a `[modernize-...]` tag, or
+`/analyze`'s `C6xxx` and `C26xxx` codes. Notes and errors never count, not even cl's `error C4996` under `/sdl`. No
+lane builds with cl yet, so its form is proven on a fixture log only.
 
 The census file holds `<lane> | <flag> | <count>` rows, one lane per CI job that compiles. A flag above its row
 fails the lane. So does a flag below its row until the row is lowered in the same commit, so a fixed warning

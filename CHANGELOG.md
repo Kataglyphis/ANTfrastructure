@@ -271,6 +271,18 @@
   append fails all three, appending without the newline the second, not forwarding the switch the
   third. BeschleunigerBallett's `Invoke-SyncValidation.ps1 -GpuAssisted` is the first caller.
 
+## 2026-11-28 — the warning census reads MSVC cl's warning C4xxx (CON295 done)
+
+- `verify_warning_census.py` reads cl's `path(line): warning C4244: text`, and `path(line,col):` under
+  `/diagnostics:column`. A cl warning counts under its code, `C4244`, where clang names a `-W` flag. Only the
+  compiler's C4xxx and C5xxx codes count: `/analyze`'s C6xxx and C26xxx are checks like clang-tidy's, and a note or
+  an error (`error C4996` under `/sdl`) never counts. A verbose ninja's `cl.exe ... -c` line is a compile line.
+  A drive path may hold `(x86)`, so a Windows SDK header under `C:\Program Files (x86)\` is foreign for cl and
+  clang-cl alike; before, its tail `Kits\10\...` read as the repository's own. File format and lane semantics
+  are unchanged.
+- One suite case over a cl fixture log; five new mutations, three refreshed. No lane builds with cl yet. CON295 is
+  done and leaves the backlog.
+
 ## 2026-11-28 — OpenCV's CUDA configure keeps its libcuda stub
 
 - The nvidia chain `20261127-154917-57ee53f3` failed amd64 Media at OpenCV: `CUDA_CUDA_LIBRARY` NOTFOUND for

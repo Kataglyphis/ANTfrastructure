@@ -70,6 +70,30 @@ t_assert_contains "${out}" "2 own warning(s) over 2 flag(s), 1 compile line(s)"
 t_assert_eq "win | -Wmacro-redefined | 1
 win | -Wmissing-field-initializers | 1" "$(cat "${w}/win.census")" "the Windows rows name the repository-relative headers once"
 
+# One cl build's own log (no CI timestamps): a header twice, MSVC STL and Windows SDK headers, /analyze, a note, errors.
+cat > "${w}/cl.log" <<'LOG'
+[1/2] C:\PROGRA~1\MICROS~1\2022\BUILDT~1\VC\Tools\MSVC\1444~1.352\bin\Hostx64\x64\cl.exe /nologo /TP /W4 /sdl /FoEngine\main.cpp.obj -c C:\ws\Engine\main.cpp
+C:\ws\Engine\render\Shader.h(10): warning C4100: 'x': unreferenced formal parameter
+C:\ws\Engine\core\..\render\Shader.h(10): warning C4100: 'x': unreferenced formal parameter
+C:\ws\Engine\main.cpp(12,20): warning C4244: 'argument': conversion from 'double' to 'float', possible loss of data
+C:\ws\Engine\main.cpp(12): note: see declaration of 'scale'
+C:\ws\Engine\main.cpp(40): warning C5045: Compiler will insert Spectre mitigation for memory load if /Qspectre switch specified
+C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\include\xutility(4537): warning C4244: '=': conversion from 'int' to 'char', possible loss of data
+C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\um\winnt.h(2559): warning C4005: 'NOMINMAX': macro redefinition
+C:\ws\Engine\main.cpp(30): warning C6011: Dereferencing NULL pointer 'p'.
+C:\ws\Engine\main.cpp(31): warning C26495: Variable 'Shader::count' is uninitialized. Always initialize a member variable (type.6).
+C:\ws\Engine\main.cpp(50): error C4996: 'getenv': This function or variable may be unsafe.
+C:\ws\Engine\main.cpp(51): error C2065: 'y': undeclared identifier
+cl : command line warning D9025 : overriding '/W3' with '/W4'
+LOG
+
+t_case "MSVC cl: a warning C4xxx or C5xxx counts under its code; /analyze checks, notes and errors do not"
+out="$("${_PY}" "${GATE}" --lane msvc --census "${w}/msvc.census" --write "${w}/cl.log" 2>&1)"
+t_assert_contains "${out}" "3 own warning(s) over 3 flag(s), 1 compile line(s)"
+t_assert_eq "msvc | C4100 | 1
+msvc | C4244 | 1
+msvc | C5045 | 1" "$(cat "${w}/msvc.census")" "one row per cl code, the header's warning once, the STL's and the SDK's not at all"
+
 t_case "clang's colour codes do not hide a warning, and a GNU path through ../ is normalised"
 {
   printf '[1/1] Building CXX object Src/CMakeFiles/a.dir/a.cpp.o\n'

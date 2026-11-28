@@ -17,14 +17,20 @@ from pathlib import Path
 _TAIL = r" warning: (?P<text>.*?)\s*(?:\[(?P<tag>[^\]]+)\])?\s*$"
 # GCC and clang: path:line:col: warning: text [-Wflag], after any CI timestamp or ninja prefix.
 WARNING = re.compile(r"(?P<path>(?:[A-Za-z]:)?[^\s:][^:\s]*):(?P<line>\d+):(?:\d+:)?" + _TAIL)
-# clang-cl: path(line,col): warning: text [-Wflag]; a drive-letter path may hold spaces (C:\Program Files\...).
-WARNING_CL = re.compile(r"(?P<path>[A-Za-z]:[\\/][^:(]*?|[^\s:(][^\s:(]*)\((?P<line>\d+)(?:,\d+)?\) ?:" + _TAIL)
+# cl and clang-cl: path(line,col): or path(line):; a drive path may hold spaces and an (x86), as the Windows SDK's does.
+_PAREN = r"(?P<path>[A-Za-z]:[\\/](?:[^:(]|\((?!\d))*?|[^\s:(][^\s:(]*)\((?P<line>\d+)(?:,\d+)?\) ?:"
+# clang-cl: path(line,col): warning: text [-Wflag].
+WARNING_CL = re.compile(_PAREN + _TAIL)
+# MSVC cl: path(line): warning C4244: text; cl names a warning by its code, where clang names its -W flag.
+WARNING_MSVC = re.compile(_PAREN + r" warning (?P<tag>C\d{4,5}):")
+# The compiler's own flags: -W, and cl's C4xxx and C5xxx; /analyze's C6xxx and C26xxx are checks, like clang-tidy's.
+COMPILER_FLAG = re.compile(r"-W|C[45]\d{3}$")
 # Clang colours its diagnostics when it runs on a terminal, which splits a warning line with escape codes.
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # A compile command or its ninja/make progress line: proof the log compiled something.
 COMPILED = re.compile(
     r"Building (?:C|CXX) object|\[\d+/\d+\] Building|(?:^|\s)(?:c\+\+|g\+\+|clang\+\+|gcc|clang)\S* .*-c "
-    r"|[\s\\/]clang-cl(?:\.exe)? .*\s[-/]c(?:\s|$)"
+    r"|[\s\\/](?:clang-)?cl(?:\.exe)? .*\s[-/]c(?:\s|$)"
 )
 # Code this repository does not own: vendored trees, fetched dependencies, the toolchain's headers.
 FOREIGN = re.compile(r"(^|/)(third_party|_deps|external|vendor)/|^/(usr|opt)/")
@@ -60,10 +66,10 @@ def count_warnings(logs: list[Path]) -> tuple[dict[str, int], int]:
         for raw in log.read_text(encoding="utf-8", errors="replace").splitlines():
             line = ANSI.sub("", raw)
             compiled += bool(COMPILED.search(line))
-            match = WARNING.search(line) or WARNING_CL.search(line)
+            match = WARNING.search(line) or WARNING_CL.search(line) or WARNING_MSVC.search(line)
             tag = match.group("tag") if match else None
-            # A clang-tidy or analyzer finding names its check, not a -W flag; it is not the compiler's warning.
-            path = own_path(match.group("path")) if match and (tag is None or tag.startswith("-W")) else None
+            # A clang-tidy or analyzer finding names its check, not a compiler flag; it is not the compiler's warning.
+            path = own_path(match.group("path")) if match and (tag is None or COMPILER_FLAG.match(tag)) else None
             if match and path:
                 seen.add((path, match.group("line"), tag or UNNAMED))
     counts: dict[str, int] = {}
