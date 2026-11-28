@@ -35,6 +35,28 @@ _governor_acquire() {
 }
 _governor_acquire
 
+# Disabled caching starts no server and retries nothing; the slot stays held. docs/build-cache-tiers.md#disabled-caching-and-the-error-log
+if [ "${SCCACHE_DISABLE:-0}" = 1 ]; then
+  exec "$@"
+fi
+
+# Opens it as sccache's server does; `command` keeps a refused open from ending dash.
+_log_writable() {
+  command : 2>/dev/null >>"$1"
+}
+
+# A log the server cannot open stops it from starting, so take a per-user one, else none.
+_error_log_resolve() {
+  _log_writable "${SCCACHE_ERROR_LOG:-}" && return 0
+  _log_user="${TMPDIR:-/tmp}/sccache-$(id -u).log"
+  if _log_writable "${_log_user}"; then
+    export SCCACHE_ERROR_LOG="${_log_user}"
+    return 0
+  fi
+  unset SCCACHE_ERROR_LOG
+}
+_error_log_resolve
+
 _err="$(mktemp /tmp/sccache-launcher.XXXXXX 2>/dev/null)" || _err=""
 
 if [ -z "${_err}" ]; then

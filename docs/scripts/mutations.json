@@ -68894,5 +68894,93 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-ort-run-path.sh",
   "why": "each call must count from zero, or a clean wheel inherits an earlier wheel's patches"
+ },
+ {
+  "id": "sccache.disabled-cache-runs-the-compiler-alone",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ \"${SCCACHE_DISABLE:-0}\" = 1 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "SCCACHE_DISABLE=1 must start no sccache server and retry nothing; the 2026-10-30 uid 1001 build retried a dead server twice (CON187)"
+ },
+ {
+  "id": "sccache.disabled-cache-only-on-1",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ \"${SCCACHE_DISABLE:-0}\" = 1 ]; then",
+  "replace": "if [ -n \"${SCCACHE_DISABLE:-}\" ]; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "SCCACHE_DISABLE=0 names a cache that stays on; any non-empty value must not switch it off"
+ },
+ {
+  "id": "sccache.disabled-cache-keeps-the-slot",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ \"${SCCACHE_DISABLE:-0}\" = 1 ]; then\n  exec \"$@\"\nfi",
+  "replace": "if [ \"${SCCACHE_DISABLE:-0}\" = 1 ]; then\n  exec \"$@\" 9>&-\nfi",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a direct compile needs the same memory as a cached one, so it must keep the governor slot"
+ },
+ {
+  "id": "sccache.unwritable-log-falls-back",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  _log_writable \"${SCCACHE_ERROR_LOG:-}\" && return 0",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a log the server cannot open (the image's root-owned /tmp/sccache.log at uid 1001) stops every server start and costs the cache (CON187)"
+ },
+ {
+  "id": "sccache.writable-log-is-kept",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  _log_writable \"${SCCACHE_ERROR_LOG:-}\" && return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a writable log must stay where it is: the build tooling reads the server's /tmp/sccache.log"
+ },
+ {
+  "id": "sccache.log-check-survives-dash",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  command : 2>/dev/null >>\"$1\"",
+  "replace": "  : 2>/dev/null >>\"$1\"",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "dash ends the whole launcher on a refused redirection of a special builtin, so the compile would fail instead of falling back"
+ },
+ {
+  "id": "sccache.fallback-log-is-per-user",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  _log_user=\"${TMPDIR:-/tmp}/sccache-$(id -u).log\"",
+  "replace": "  _log_user=\"${TMPDIR:-/tmp}/sccache.log\"",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a shared fallback name is the same trap one uid later: the first uid to create it owns it"
+ },
+ {
+  "id": "sccache.no-writable-log-runs-without-one",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  unset SCCACHE_ERROR_LOG\n}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "with no writable log anywhere sccache must start without one, not fail and lose the cache"
+ },
+ {
+  "id": "sccache.drain-reads-the-fallback-log",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "    log=\"${user}\"\n  fi\n  printf '%s\\n' \"${log}\"",
+  "replace": "    :\n  fi\n  printf '%s\\n' \"${log}\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "after the launcher fell back the server writes the per-user log, and a drain blind to it re-uploads no failed S3 write (CON187)"
+ },
+ {
+  "id": "sccache.drain-keeps-a-writable-log",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  if [ -z \"${log}\" ] || { ! { [ -f \"${log}\" ] && [ -w \"${log}\" ]; } && [ -f \"${user}\" ]; }; then",
+  "replace": "  if [ -f \"${user}\" ]; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a writable named log is where the launcher left the server, so a stray per-user file must not replace it"
+ },
+ {
+  "id": "packaging.runtime-image-drops-sccache-log",
+  "target": "linux/Dockerfile.torch",
+  "find": "    rm -f /tmp/sccache.log; \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a build's root-owned /tmp/sccache.log shipped in :latest-rocm, and uid 1001's sccache server could not open it (CON187)"
  }
 ]

@@ -163,6 +163,16 @@ t_assert_eq "$(_pkg_env_dirs "${_cache_knobs[@]}")" "${_base_knobs}"
 t_case "MUTATION: the shipped cache dirs must not sit in the consumer's /workspace"
 t_assert_eq "$(_pkg_env_dirs CCACHE_DIR SCCACHE_DIR | grep -c -e '/workspace' || true)" "0"
 
+# A root build's log at the shipped path stops uid 1001's server (CON187). See docs/build-cache-tiers.md#disabled-caching-and-the-error-log
+TORCH_DF="${TESTS_DIR}/../../Dockerfile.torch"
+t_case "the runtime image hands uid 1001 no root-owned SCCACHE_ERROR_LOG"
+_handover="$(sed -n '/^LABEL kataglyphis.step=runtime-user$/,/^LABEL /p' "${TORCH_DF}")"
+t_assert_contains "${_handover}" "rm -f $(_pkg_env_dirs SCCACHE_ERROR_LOG);" "the step before USER removes the log the ENV names"
+_after_rm="$(sed -n '/^LABEL kataglyphis.step=runtime-user$/,$p' "${TORCH_DF}" | sed '1,/rm -f .*sccache/d')"
+t_assert_eq "0" "$(grep -ci 'sccache' <<<"${_after_rm}" || true)" \
+  "no later line may run sccache or its launcher, or a new root-owned log ships again"
+t_assert_eq "USER kataglyphis" "$(grep '^USER ' <<<"${_after_rm}")" "one switch after it, straight to the runtime user"
+
 # YB: ninja hands the caller's environment to every client. See docs/build-cache-tiers.md#the-server-address-must-be-exported-where-the-compiles-run
 _expected_uds="/tmp/sccache-$(id -u).sock"
 

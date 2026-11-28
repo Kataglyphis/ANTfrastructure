@@ -1027,6 +1027,14 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       scans to pass, but is not a fresh image or application build proof.
 
 - [ ] **CON187 — make the Linux GPU image's sccache log writable and honor disabled caching** [S, ★★].
+      Done 2026-11-28 in the source: `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1`, and
+      a log it cannot open becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`, else none
+      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)). `Dockerfile.torch`
+      removes `/tmp/sccache.log` before `USER kataglyphis`. Both modes passed as uid 1001 in the arm64 CI image with
+      its real sccache and a root-owned log. **Left for the next chain:** run `:latest-rocm` and the other GPU
+      digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
+      cache, and that a `SCCACHE_DISABLE=1` build starts no server. The drain reads the per-user log, but the
+      local-proof capture tools still read only `/tmp/sccache.log`.
       On 2026-10-30, the cached `:latest-rocm` digest
       `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
       running as uid 1001 exported `SCCACHE_ERROR_LOG=/tmp/sccache.log`, but that file was

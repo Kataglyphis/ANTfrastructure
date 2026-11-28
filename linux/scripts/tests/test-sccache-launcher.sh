@@ -12,7 +12,13 @@ trap 'rm -rf "${_SLC_DIR}"' EXIT
 # Fake sccache (behavior per $SCC_MODE) + a recording fake compiler.
 cat > "${_SLC_DIR}/sccache" <<'EOF'
 #!/bin/sh
+printf '%s\n' "${SCCACHE_ERROR_LOG-UNSET}" >> "${_SLC_DIR}/sccache.calls"
 case "${SCC_MODE:-ok}" in
+  logcheck) if [ -n "${SCCACHE_ERROR_LOG+set}" ] && ! ( : >> "${SCCACHE_ERROR_LOG}" ) 2>/dev/null; then
+              echo "sccache: error: Server startup failed: Cannot open/write log file '${SCCACHE_ERROR_LOG}'" >&2
+              exit 2
+            fi
+            echo "compiled ok" >&2; exit 0 ;;
   enoent) echo "sccache: encountered fatal error" >&2
           echo "sccache: caused by: No such file or directory (os error 2)" >&2
           exit 1 ;;
@@ -43,6 +49,8 @@ EOF
 cat > "${_SLC_DIR}/compiler" <<'EOF'
 #!/bin/sh
 echo "COMPILER-RAN" >> "${_SLC_DIR}/compiler.calls"
+[ ! -e "/proc/$$/fd/9" ] || echo held >> "${_SLC_DIR}/compiler.slot"
+[ ! -f "${_SLC_DIR}/compiler.rc" ] || exit "$(cat "${_SLC_DIR}/compiler.rc")"
 exit 0
 EOF
 chmod +x "${_SLC_DIR}/sccache" "${_SLC_DIR}/compiler"
@@ -149,5 +157,82 @@ env 'CARGO_BIN_EXE_burn-demos=/t/burn-demos' PATH="${_SLC_DIR}/envbin:${PATH}" \
   "${LAUNCH}" "${_SLC_DIR}/compiler" -c foo.c >/dev/null 2>&1
 t_assert_contains "$(cat "${_SLC_DIR}/sccache.env" 2>/dev/null)" "CARGO_BIN_EXE_burn-demos=/t/burn-demos" \
   "an integration test of a hyphenated binary loses its path when the launcher drops the variable"
+
+# <env...>: one launch under ${LAUNCH_SH} (dash by default) with a fresh record and no inherited fd 9; prints the rc. docs/build-cache-tiers.md#disabled-caching-and-the-error-log
+LAUNCH_SH='sh'
+_launch_env() {
+  rm -f "${_SLC_DIR}/compiler.calls" "${_SLC_DIR}/compiler.slot" "${_SLC_DIR}/sccache.calls"
+  KATAGLYPHIS_COMPILE_GOVERNOR=off env "$@" PATH="${_SLC_DIR}:${PATH}" \
+    "${LAUNCH_SH}" "${LAUNCH}" "${_SLC_DIR}/compiler" -c foo.c >/dev/null 2>"${_SLC_DIR}/stderr.txt" 9>&-
+  printf '%d' "$?"
+}
+_calls() {
+  if [ -f "${_SLC_DIR}/$1" ]; then wc -l < "${_SLC_DIR}/$1" | tr -d ' '; fi
+}
+_seen_log() { tail -n 1 "${_SLC_DIR}/sccache.calls" 2>/dev/null; }
+
+t_case "SCCACHE_DISABLE=1 runs the compiler alone: sccache is never started, nothing is retried (CON187)"
+t_assert_eq "0" "$(_launch_env SCCACHE_DISABLE=1 SCC_MODE=enoent)"
+t_assert_eq "" "$(_calls sccache.calls)" "no sccache call at all, so no server start and no retry"
+t_assert_eq "1" "$(_calls compiler.calls)" "the compiler ran exactly once"
+t_assert_eq "" "$(cat "${_SLC_DIR}/stderr.txt")" "a disabled cache says nothing about sccache"
+
+t_case "SCCACHE_DISABLE=1 hands back the compiler's own failure, without a second run"
+printf '3\n' > "${_SLC_DIR}/compiler.rc"
+t_assert_eq "3" "$(_launch_env SCCACHE_DISABLE=1)"
+rm -f "${_SLC_DIR}/compiler.rc"
+t_assert_eq "1" "$(_calls compiler.calls)"
+
+t_case "SCCACHE_DISABLE=1 still holds a compile slot: the governor guards memory, not the cache"
+t_assert_eq "0" "$(_launch_env SCCACHE_DISABLE=1 KATAGLYPHIS_COMPILE_GOVERNOR=on KATAGLYPHIS_COMPILE_GOVERNOR_DIR="${_SLC_DIR}/slots")"
+t_assert_eq "held" "$(cat "${_SLC_DIR}/compiler.slot" 2>/dev/null)" "the direct compile inherits the slot fd"
+
+t_case "SCCACHE_DISABLE=0 keeps the cache"
+t_assert_eq "0" "$(_launch_env SCCACHE_DISABLE=0 SCC_MODE=ok)"
+t_assert_eq "1" "$(_calls sccache.calls)"
+t_assert_eq "" "$(_calls compiler.calls)" "the compile went through sccache"
+
+_uid_log="${_SLC_DIR}/tmp/sccache-$(id -u).log"
+mkdir -p "${_SLC_DIR}/tmp" "${_SLC_DIR}/log-is-a-dir"
+
+t_case "a log the server cannot open falls back to a per-user log, silently, and keeps the cache (CON187)"
+t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/tmp" SCCACHE_ERROR_LOG="${_SLC_DIR}/log-is-a-dir" SCC_MODE=logcheck)"
+t_assert_eq "${_uid_log}" "$(_seen_log)" "sccache must get a log it can open"
+t_assert_eq "1" "$(_calls sccache.calls)" "one compile, no retry"
+t_assert_eq "" "$(_calls compiler.calls)" "no bypass, so the cache entry is kept"
+t_assert_fails grep -q 'sccache-launcher:' "${_SLC_DIR}/stderr.txt"
+
+t_case "a read-only log, the shipped root-owned one at uid 1001: falls back unless this uid may still write it (root)"
+: > "${_SLC_DIR}/readonly.log"
+chmod 0444 "${_SLC_DIR}/readonly.log"
+_want="${_uid_log}"
+if ( : >> "${_SLC_DIR}/readonly.log" ) 2>/dev/null; then _want="${_SLC_DIR}/readonly.log"; fi
+t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/tmp" SCCACHE_ERROR_LOG="${_SLC_DIR}/readonly.log" SCC_MODE=logcheck)"
+t_assert_eq "${_want}" "$(_seen_log)"
+t_assert_eq "" "$(_calls compiler.calls)"
+
+t_case "a writable SCCACHE_ERROR_LOG is used as it is"
+t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/tmp" SCCACHE_ERROR_LOG="${_SLC_DIR}/kept.log" SCC_MODE=logcheck)"
+t_assert_eq "${_SLC_DIR}/kept.log" "$(_seen_log)" "the image's /tmp/sccache.log stays where the build tooling reads it"
+
+t_case "no SCCACHE_ERROR_LOG at all defaults to the per-user log"
+t_assert_eq "0" "$(_launch_env -u SCCACHE_ERROR_LOG TMPDIR="${_SLC_DIR}/tmp" SCC_MODE=logcheck)"
+t_assert_eq "${_uid_log}" "$(_seen_log)"
+
+# Production runs it through the bash shebang (CMAKE_*_COMPILER_LAUNCHER), so both new paths also run under bash.
+t_case "under bash, its production shell, SCCACHE_DISABLE=1 and the log fallback behave the same"
+LAUNCH_SH=bash
+t_assert_eq "0" "$(_launch_env SCCACHE_DISABLE=1 SCC_MODE=enoent)"
+t_assert_eq "" "$(_calls sccache.calls)" "no sccache call under bash either"
+t_assert_eq "1" "$(_calls compiler.calls)"
+t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/tmp" SCCACHE_ERROR_LOG="${_SLC_DIR}/log-is-a-dir" SCC_MODE=logcheck)"
+t_assert_eq "${_uid_log}" "$(_seen_log)" "bash takes the per-user log too"
+t_assert_eq "" "$(_calls compiler.calls)"
+LAUNCH_SH='sh'
+
+t_case "no writable log anywhere: sccache runs without one instead of failing"
+t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/no-such-dir" SCCACHE_ERROR_LOG="${_SLC_DIR}/log-is-a-dir" SCC_MODE=logcheck)"
+t_assert_eq "UNSET" "$(_seen_log)"
+t_assert_eq "" "$(_calls compiler.calls)"
 
 t_summary

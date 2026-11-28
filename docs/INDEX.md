@@ -158,6 +158,7 @@ Wiring a new project: [Start here](#start-here).
 | Looking for | Read |
 |---|---|
 | **What is cached where**, and which tier a miss came from | [`build-cache-tiers.md`](build-cache-tiers.md) |
+| **Turning sccache off** with `SCCACHE_DISABLE=1`, and the per-user log a uid gets when it cannot open `SCCACHE_ERROR_LOG` | [`build-cache-tiers.md` § Disabled caching and the error log](build-cache-tiers.md#disabled-caching-and-the-error-log) |
 | **A Linux package that runs outside the image** — `kataglyphis_install_linux_closure`, the ELF closure walker `elf-closure.sh`, an `$ORIGIN` RUNPATH per ELF, the glibc launcher, GStreamer from the package alone, and the `clean-host-package-check` action on `ubuntu-26.04` | [`linux-build-basics.md`](linux-build-basics.md#linux-packages-that-run-outside-the-image) |
 | **A Python app as a relocatable folder** — the input to its zip/MSI/MSIX/tar.gz/deb/AppImage packages: `packaging/app.json`, both builders, the import walk + G6 + self-test gates, and why Windows ships the image's OpenCV instead of PyPI's | [`python-app-bundles.md`](python-app-bundles.md) |
 | Python CI: the shared lanes, and the three `uv` traps (`--all-extras` vs declared conflicts, `UV_PYTHON` beating the venv, a synced venv's ONNX Runtime reconciled onto the chain wheels), and GIL vs free-threaded legs in one container | [`python-ci.md`](python-ci.md) |

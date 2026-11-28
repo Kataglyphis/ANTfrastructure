@@ -1548,6 +1548,43 @@ beside it in the hub (`linux/scripts/01-core/sccache-launcher.sh`), which runs
 sccache from `PATH`. ccache and Windows keep their bare binary, and
 `test-cmake-cache-launcher.sh` pins all three.
 
+### Disabled caching and the error log
+
+Set `SCCACHE_DISABLE=1` to turn the cache off for every compile the launcher wraps.
+The launcher then runs the compiler itself. It starts no sccache server, retries
+nothing and writes no line of its own. The compile still takes a
+[governor slot](build-parallelism-memory-tuning.md#the-compile-governor), because it
+needs as much memory as a cached one. Any other value, `0` included, keeps the cache
+on. sccache itself does not read this variable.
+
+Before its first sccache call, the launcher opens `SCCACHE_ERROR_LOG` for appending,
+as sccache's server does:
+
+1. A log it can open stays as it is. Root builds keep `/tmp/sccache.log`, which the
+   drain and the capture tools read.
+2. An unset log, or one it cannot open, becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`.
+3. If that file cannot be opened either, the launcher unsets the variable, and sccache
+   runs without a log.
+
+The fallback prints nothing, and the cache keeps working. sccache's own error is
+`Server startup failed: Cannot open/write log file`. It now shows only when a command
+outside the launcher starts the server with a log that uid cannot open, such as a
+bare `sccache --start-server`.
+
+The drain (`sccache-s3-level.sh drain`) finds the log by the same rule. If this uid
+cannot write the named log and `${TMPDIR:-/tmp}/sccache-<uid>.log` exists, it reads
+that file. It reports why a write failed from there and re-uploads the failed writes
+it names. The local-proof capture tools `capture-compiler-cache-log.py` and
+`capture-live-sccache-log.py` read only `/tmp/sccache.log`. That fits the root builds
+they watch, but they capture nothing from a uid that fell back.
+
+The runtime image removes `/tmp/sccache.log` in its last root step, before
+`USER kataglyphis`. Its build steps run sccache as root, and a root-owned log with
+mode 0644 stops the first server that uid 1001 starts. `test-sccache-launcher.sh`
+covers both modes and every log case. Its read-only log case depends on the uid, so
+run the suite as uid 1001 as well as root. `test-compiler-cache.sh` checks the
+Dockerfile step.
+
 ### What was measured about the ENOENT class
 
 From the 2026-09-01 run, 3062 bypasses:
@@ -1811,7 +1848,9 @@ base's `CCACHE_MAXSIZE=30G`, `SCCACHE_CACHE_SIZE=30G`, `SCCACHE_IDLE_TIMEOUT=0` 
 `SCCACHE_ERROR_LOG=/tmp/sccache.log`. Until then the published `:latest` (v0.0.28)
 carried only the two dirs, so every consumer's sccache ran with its 10 GiB default.
 `test-compiler-cache.sh` asserts the four equal base's. `SCCACHE_CONF` stays out on
-purpose: it changes nothing while `SCCACHE_DIR` is set (see below).
+purpose: it changes nothing while `SCCACHE_DIR` is set (see below). A uid that cannot
+open the shipped log gets a per-user one from the launcher, as
+[Disabled caching and the error log](#disabled-caching-and-the-error-log) says.
 
 **What the shipped image already provides.** `/var/cache/ccache` and
 `/var/cache/sccache` are `drwxrwxrwt` (`Dockerfile.base`, 1777 since `64203c3d`)

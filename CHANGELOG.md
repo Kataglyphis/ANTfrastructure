@@ -19,6 +19,23 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — the sccache launcher honours SCCACHE_DISABLE=1 and opens a log it can write (CON187)
+
+- `sccache-launcher.sh` runs the compiler itself when `SCCACHE_DISABLE=1`: no sccache server, no retry, no
+  launcher line. The compile keeps its governor slot. On 2026-10-30 an AccelerANTgine build with that setting
+  still retried a dead server twice before it compiled directly.
+- Before its first sccache call the launcher opens `SCCACHE_ERROR_LOG` the way sccache's server does. A log
+  it cannot open becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`, and with no writable file the variable is unset.
+  The cached `:latest-rocm` shipped a root-owned `/tmp/sccache.log` (0644), so uid 1001's server never
+  started and every compile lost the cache.
+- `Dockerfile.torch` removes `/tmp/sccache.log` in its runtime-user step, the last root step before
+  `USER kataglyphis`; `test-compiler-cache.sh` checks that no later line runs sccache.
+- The drain in `sccache-s3-level.sh` reads the per-user log when this uid cannot write the named one, so it
+  still names why S3 writes failed and re-uploads them after the launcher fell back.
+- `test-sccache-launcher.sh` gains cases for both modes and every log case, run as root and as uid 1001,
+  with nine mutation recipes. The GPU image digests and the other arches are checked on the next chain
+  (BACKLOG CON187).
+
 ## 2026-11-28 — `run-in-ci-image.sh`: a real run over its memory cap exits 137
 
 - `test-run-in-ci-image-limits.sh` runs the CI image for real where the engine reports the memory and swap limits and holds

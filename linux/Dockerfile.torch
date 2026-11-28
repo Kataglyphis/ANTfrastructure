@@ -203,11 +203,12 @@ RUN --mount=type=secret,id=asset_mirror,required=false \
     TARGETARCH="${TARGETARCH}" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
 
-# WORKDIR is created root-owned, so chown it; drop the sudo shim and the real setuid sudo, pure attack surface at uid 1001.
+# WORKDIR is created root-owned, so chown it; drop the sudo shim and setuid sudo (attack surface at uid 1001) and the builds' root-owned sccache log uid 1001 cannot open.
 LABEL kataglyphis.step=runtime-user
 RUN id -u kataglyphis >/dev/null 2>&1 || useradd -m -l -u ${RUNTIME_UID} -s /bin/bash kataglyphis; \
     [ "$(id -u kataglyphis)" = "${RUNTIME_UID}" ] || { echo "ERROR: kataglyphis is uid $(id -u kataglyphis), not RUNTIME_UID=${RUNTIME_UID}; Dockerfile.package chown'd /opt/flutter to the wrong owner" >&2; exit 1; }; \
     mkdir -p ${WORKDIR} && chown -R kataglyphis:kataglyphis ${WORKDIR}; \
+    rm -f /tmp/sccache.log; \
     rm -f /usr/local/bin/sudo /usr/bin/sudo /usr/bin/sudoedit /usr/local/bin/sudoedit; \
     find / -xdev -perm -4000 -name 'sudo*' -type f -delete 2>/dev/null || true
 

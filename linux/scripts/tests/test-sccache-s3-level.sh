@@ -102,7 +102,7 @@ _drain() {
   printf '#!/usr/bin/env bash\nprintf "0\\n"\n' > "${WORK}/bin/date"
   chmod +x "${WORK}/bin/date"
   python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "${WORK}/s.sock" 2>/dev/null || true
-  PATH="${WORK}/bin:${PATH}" SCCACHE_SERVER_UDS="${WORK}/s.sock" bash "${LIB}" drain "${2:-}" 2>&1
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_SERVER_UDS="${WORK}/s.sock" bash "${LIB}" drain "${2:-}" 2>&1
 }
 level() { printf '{"name":"%s","writes":%d,"write_failures":%d}' "$1" "$2" "$3"; }
 
@@ -127,6 +127,14 @@ t_assert_contains "$(SCCACHE_ERROR_LOG="${WORK}/none.log" _drain "{\"stats\":{\"
 nothing about levels or S3"
 t_assert_eq 0 "$(SCCACHE_ERROR_LOG="${WORK}/sccache.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 2 0)]}}" | grep -c 'failed writes')" \
   "a clean drain reads no log"
+t_case "the drain reads the per-user log the launcher fell back to when the named one is not writable (CON187)"
+mkdir -p "${WORK}/tmp" "${WORK}/log-is-a-dir"
+printf 'WARN level L1 (s3): PutObject failed: per-user\n' > "${WORK}/tmp/sccache-$(id -u).log"
+_fail2="{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 1 1)]}}"
+t_assert_contains "$(SCCACHE_ERROR_LOG="${WORK}/log-is-a-dir" _drain "${_fail2}")" "PutObject failed: per-user" "a log the server could not open"
+t_assert_contains "$(unset SCCACHE_ERROR_LOG; _drain "${_fail2}")" "PutObject failed: per-user" "no named log at all"
+t_assert_contains "$(SCCACHE_ERROR_LOG="${WORK}/sccache.log" _drain "${_fail2}")" "PutObject failed: SlowDown" "a writable named log stays the one read"
+rm -f "${WORK}/tmp/sccache-$(id -u).log"
 t_case "a failed S3 write is re-put from the disk level (sccache does not retry; 3 of 232 GStreamer objects stayed local on 2026-10-29)"
 _key="a33$(printf '%061d' 8)"
 mkdir -p "${WORK}/disk/a/3" "${WORK}/disk/preprocessor/b/4/b" "${WORK}/s3"
