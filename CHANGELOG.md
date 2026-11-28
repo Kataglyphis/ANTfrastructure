@@ -19,6 +19,31 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — sampling, stops and SmolLM2 in amd64 CI for the ORT Web generation loop (browser port step 11)
+
+- `ort-web-generate.mjs` exports `generate`: temperature, `top_k` and `top_p` with a seeded mulberry32 draw (one
+  seed, the same ids), `stop_token_ids`, and stop strings once a `decode` is given; `sampling_unsupported` is gone.
+  On WebGPU `sessionOptions` keeps the cache on the GPU and each replaced past is disposed; `run_ms` reports the
+  time in `session.run`.
+- `ort-web-loader-check.js --generate` passes `model.onnx.data` as external data and takes `--threads`.
+- SmolLM2's `text-generation-v1` decodes in Chrome in amd64 CI only (`ort-web-generate-ci.sh` in
+  `ort-web-parity.yml`), gated by `lib/ort-web-llm-gate.sh`; `lib/genai-contract-fixture.py` writes its fixture
+  and judges the answer (exact ids, or `must_contain`). Suite `test-genai-contract-fixture.sh`; 18 new recipes.
+- Measured on a Pi 5: SmolLM2 on the CPU build decodes the contract's exact ids at about 2 tokens/s; 95 % of the
+  time is `MatMulNBits`, which the wasm build runs without a 4-bit kernel. More threads do not help there.
+
+## 2026-11-28 — greedy text generation on ORT Web (OmniAccelerANT browser port, step 11, first slice)
+
+- `shared/web/javascript/ort-web-generate.mjs` (shared asset `web-ort-generate-mjs`) runs a GenAI model directory's
+  decoder on ORT Web: the prompt in one run, then one token per run with the `present.*` cache fed back, greedy,
+  ending at an end token, the budget or a cancel. It refuses by the text contract's error names; a JSON schema
+  object answers `json_schema_unsupported`, since no guidance runs in the browser.
+- `ort-web-loader-check.js --generate DIR` replays the tiny model's fixture in Chrome through the loader.
+  `test-ort-web-generate.sh` (node, fake decoder) and `test-ort-web-generate-chrome.sh` (the CPU build, in a
+  worker and in the page, beside the native GenAI check); 12 `docs-site.ort-web-generate-*` recipes. On a Pi 5
+  with the npm package's JS of ORT 1.31.1, the CPU build decodes `abc` to ids 100 to 103, as GenAI does.
+- `docs/language-ai.md`: the local-engine and web rows name the browser's own loop.
+
 ## 2026-11-28 — the ORT Web loader check detects in a camera frame
 
 - `ort-web-loader-check.js --camera FILE` plays FILE as Chrome's fake camera. The page grabs one frame of the

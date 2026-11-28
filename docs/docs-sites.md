@@ -714,3 +714,101 @@ Suite `linux/scripts/tests/test-ort-web-loader.sh` covers the choice, the probe,
 reading, the plan, the load with each build's own files, every refusal and the session placements in node against
 fakes, and the check's arguments, stand-in and server. The `docs-site.ort-web-loader-*` mutations prove it.
 `test-ort-web-loader-chrome.sh` runs each case in Chrome, in the page and in a worker, against `--fake-ort`.
+
+## Generating text with ORT Web
+
+GenAI has no web build. So the browser runs the decoder of a GenAI model directory on ORT Web, with
+`shared/web/javascript/ort-web-generate.mjs`. Its shared asset is `web-ort-generate-mjs`. It runs in the worker
+that loaded ORT:
+
+```js
+import { decoderSpec, generate, sessionOptions } from '../javascript/ort-web-generate.mjs';
+
+const spec = decoderSpec(genaiConfig);  // genai_config.json: tensor names, cache shape, context, end tokens
+const session = await createSession(loaded, modelBytes, { options: sessionOptions(spec, loaded.provenance.provider) });
+const result = await generate({ ort: loaded.ort, session, spec, promptIds, options: { max_new_tokens: 8 },
+  onToken: (id) => postMessage({ token: id }), decode, signal });
+```
+
+- The prompt goes in one run. Then each run adds one token.
+- Each run's `present.*` outputs are the next run's `past_key_values.*`, the same tensors. The first past is empty.
+- On WebGPU, `sessionOptions` keeps the `present.*` outputs on the GPU (`preferredOutputLocation: 'gpu-buffer'`).
+  Each replaced past is disposed. On the CPU build ORT's outputs stay where ORT puts them.
+- The attention mask spans the past and the new tokens. `position_ids` go in only where the decoder has them.
+- Temperature 0, the default, is greedy: the highest logit wins, and a tie keeps the lowest id, as GenAI's top-1
+  does. It ignores `top_p`, `top_k` and `seed`.
+- Above 0, it samples. The logits are divided by the temperature. `top_k` keeps the k highest (default 50, 0
+  keeps all). `top_p` keeps the fewest of them whose probability reaches it (default 1). Then a seeded draw picks
+  one. The PRNG is mulberry32, so one seed gives the same ids in every browser. Without a seed it draws one.
+- An end token from `eos_token_id` or an id in `stop_token_ids` is kept and ends the answer with `stop`.
+- A stop string needs `decode`, the tokenizer's ids-to-text. After each token the text is decoded. At a stop
+  string the answer ends with `stop`, and `text` ends before it. The budget ends it with `length`, an aborted
+  `signal` with `cancelled`.
+- The result holds `ids`, `text` (null without `decode`), `finish_reason`, the token counts,
+  `time_to_first_token_ms`, `decode_tokens_per_s` and `run_ms`, the time inside `session.run`.
+- It takes token ids. The tokenizer and the chat template live elsewhere.
+
+It refuses before any run. The `TextGenerationError`'s `code` is the error name of the
+[text contract](language-ai.md#the-text-contract):
+
+| `code` | When |
+|---|---|
+| `invalid_options` | no prompt ids; a budget that is no positive integer; a negative or not finite temperature; a `top_p` outside (0, 1]; a `top_k` that is no integer of 0 or more; a seed outside 0 to 2^31 - 1, as GenAI reads it; an empty stop string or one with a NUL byte; a stop id that is no token id; a schema that is no JSON object |
+| `json_schema_unsupported` | a schema that is a JSON object: no grammar engine runs in the browser |
+| `stop_unsupported` | a stop string without `decode`: it could never match |
+| `context_length_exceeded` | the prompt and the budget exceed `context_length` |
+| `invalid_model` | the config lacks the layers, head size, context length or an end token |
+
+`ort-web-loader-check.js --generate DIR` replays DIR's `fixture.json` in Chrome, through the loader. It runs each
+case whose messages are the fixture's prompt, with the fixture's `prompt_ids`. Other cases are skipped, since their
+ids need the tokenizer. Weights in `model.onnx.data` beside the graph go to ORT as external data. `--threads N`
+asks the loader for N threads. It takes no `--model`, `--worker` or `--fake-ort`.
+
+The suites:
+
+- `linux/scripts/tests/test-ort-web-generate.sh` runs the loop and the replay in node against a fake decoder.
+- `test-genai-contract-fixture.sh` covers `linux/scripts/lib/genai-contract-fixture.py` against a stand-in GenAI,
+  and the released-model gate.
+- `test-ort-web-generate-chrome.sh` stages the image's ORT Web and runs the native check,
+  `tiny-genai-model.py --check`. Then it decodes the [tiny model](language-ai.md#the-test-model)'s fixture on the
+  CPU build, in a worker and in the page. Each case answers as the fixture says. Only a schema object differs: it
+  answers `json_schema_unsupported`.
+- The `docs-site.ort-web-generate-*`, `docs-site.ort-web-llm-gate-*` and `docs-site.genai-contract-fixture-*`
+  mutations prove them.
+
+The arm64 image has no `ort.*.mjs` bundles. There `ORT_WEB_JS_DIR` may name the npm package's JS of the same ORT
+version. Such a run proves the wasm and the loop, not the shipped bundles. Without it the Chrome suite skips there.
+
+**SmolLM2 runs in amd64 CI only.** `linux/scripts/lib/ort-web-llm-gate.sh` decides it:
+
+| Host | `ORT_WEB_LLM_DIR` | Gate |
+|---|---|---|
+| not x86_64 (the Pi, arm64) | any | skip: the tiny model only |
+| x86_64 | none, `CI` set | fail |
+| x86_64 | none, no `CI` | skip |
+| x86_64 | no `genai_config.json` in it | fail |
+| x86_64 | a model directory | run |
+
+`linux/scripts/ort-web-generate-ci.sh` fetches SmolLM2-135M-Instruct by `linux/scripts/lib/ort-web-generate.lock`,
+and ModelANT's contracts archive by the parity lock. Workflow `ort-web-parity.yml` runs it after the parity step.
+`genai-contract-fixture.py --out` writes the fixture of `text-generation-v1` for the model. The prompt ids are
+what GenAI's tokenizer and chat template give, with the generation prompt. `--report` judges the browser's answer:
+the exact ids, or other ids whose decoded text holds `must_contain`.
+
+Measured on a Pi 5 in the arm64 image, Chrome 157, ORT 1.31.1 with the npm package's JS, SmolLM2 with the
+42-token `capital-of-france` prompt and 8 new tokens. Every run gave the contract's exact ids:
+
+| Build | Threads | First token | Decode | Time in `session.run` |
+|---|---|---|---|---|
+| CPU | 2 | 1.1 s | 2.2 tokens/s | 4.2 s of 4.3 s |
+| CPU | 1 | 1.7 s | 1.7 tokens/s | 5.8 s |
+| CPU | 4 | 1.4 s | 1.4 tokens/s | 6.3 s |
+| JSPI on SwiftShader | 2 | 58 s | 0.12 tokens/s | 117 s |
+
+- Almost all the time is inside `session.run`. The JS around it (tensors, the cache hand-over, the argmax over
+  49 152 logits) takes milliseconds.
+- ORT's profile puts 95 % of the CPU time in `MatMulNBits`: per decode step about 108 ms for `lm_head` and 2.5 to
+  3 ms for each MLP projection of the 30 layers. The wasm build has no 4-bit GEMM kernel, so each call
+  dequantizes its weights first.
+- More threads do not help on the Pi's 4 cores, which the page shares with Chrome itself.
+- SwiftShader is a CPU emulation of a GPU. Its numbers say nothing about a real GPU.

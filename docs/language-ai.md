@@ -13,11 +13,11 @@ the text API, the model packages and the order of work. Owner goal of 2026-10-30
 
 | Question | Decision (owner, 2026-10-30) |
 |---|---|
-| Local engine | ONNX Runtime GenAI from the chain, nothing else. llama.cpp stays reachable through Ollama over HTTP; LiteRT-LM is not an engine here. |
+| Local engine | ONNX Runtime GenAI from the chain, nothing else, outside the browser. GenAI has no web build, so the browser runs the GenAI model directory's decoder on the hub's ORT Web with a generation loop of its own (owner, 2026-11-24): [`ort-web-generate.mjs`](docs-sites.md#generating-text-with-ort-web). llama.cpp stays reachable through Ollama over HTTP; LiteRT-LM is not an engine here. |
 | Weights | One model package per ModelANT release (`.deb`, `.msi`). App installers carry no language-model weights. |
 | Licences | Gemma and Llama are allowed, with their obligations ([§ Licences](#licences)). |
 | Chat widgets | ANThology, so every Flutter app of the family can use them. |
-| Android and web | Endpoint only until the chain builds GenAI for Android; the web stays on the endpoint. An assumption the owner has not confirmed yet. |
+| Android and web | Android: endpoint only until the chain builds GenAI for Android. Web: the endpoint, and local on ORT Web's CPU build in the app's worker (owner, 2026-11-24). Greedy or seeded sampling; a JSON schema is refused visibly (`json_schema_unsupported`). |
 | Speech output | Decided in milestone 5: the usable German voices need espeak-ng, which is GPL-3.0. |
 
 ## What the images carry

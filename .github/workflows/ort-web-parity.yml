@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 
-# DEIM on the two-cats photo in each ORT Web build of the amd64 image, headless Chrome on SwiftShader, against the native CPU run. See docs/docs-sites.md#detector-parity-of-the-ort-web-builds
+# DEIM on the two-cats photo in each ORT Web build of the amd64 image, headless Chrome on SwiftShader, against the native CPU run; then SmolLM2 generating text-generation-v1 on the CPU build. See docs/docs-sites.md#detector-parity-of-the-ort-web-builds
 
 name: Docs · ORT Web detector parity
 
@@ -19,6 +19,14 @@ on:
       - linux/scripts/ort-web-parity-ci.sh
       - linux/scripts/lib/stage-ort-web.py
       - linux/scripts/lib/ort-web-parity.lock
+      - shared/web/javascript/ort-web-loader.mjs
+      - shared/web/javascript/ort-web-generate.mjs
+      - linux/scripts/ort-web-loader-check.js
+      - linux/scripts/ort-web-generate-ci.sh
+      - linux/scripts/lib/ort-web-generate.lock
+      - linux/scripts/lib/ort-web-llm-gate.sh
+      - linux/scripts/lib/genai-contract-fixture.py
+      - linux/scripts/tests/test-ort-web-generate-chrome.sh
       - .github/workflows/ort-web-parity.yml
   # The image rebuilds ORT Web, and new bytes need their own report.
   schedule:
@@ -55,6 +63,13 @@ jobs:
         uses: ./.github/actions/run-in-linux-container
         with:
           script: bash linux/scripts/ort-web-parity-ci.sh ort-web-parity ${{ inputs.jsep && '--jsep' || '' }}
+
+      # SmolLM2 decodes in Chrome on amd64 only: the Pi and arm64 run the tiny model (docs-sites.md § Generating text with ORT Web).
+      - name: Decode ModelANT's text-generation-v1 on the CPU build
+        if: always()
+        uses: ./.github/actions/run-in-linux-container
+        with:
+          script: bash linux/scripts/ort-web-generate-ci.sh
 
       - name: Summarise the reports
         if: always()

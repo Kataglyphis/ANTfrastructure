@@ -317,6 +317,10 @@ OPENCV_ALLOW_NO_PNG
 # 1 restores the hard fail on a failed onnxruntime-web/WASM build
 # (03-media/build/onnxruntime/build/*, default 0 = best-effort).
 ORT_WEB_REQUIRED
+# test-ort-web-generate-chrome.sh: where the image's ORT Web builds sit (default /usr/local/lib/onnxruntime-web).
+ORT_WEB_SOURCE
+# test-ort-web-generate-chrome.sh: the npm package's ort.*.mjs for an image without bundles (arm64); such a run decides nothing.
+ORT_WEB_JS_DIR
 # true skips the apt packaging prerequisites
 # (02-toolchain/packaging-deps.sh, default false).
 # 1 makes probe-sccache.sh exit non-zero when any compiler probe failed

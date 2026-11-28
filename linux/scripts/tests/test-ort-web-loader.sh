@@ -244,6 +244,11 @@ const checks = {
     assert.deepEqual(check.cameraFlags(''), [], 'no camera, no camera flags');
     assert.match(check.cameraFlags('c.y4m').join(' '), /--use-fake-device-for-media-stream .*--use-file-for-fake-video-capture=\/.*c\.y4m$/);
     assert.throws(() => check.parseArgs([...base, '--worker', 'w.mjs', '--threshold', '2']), /--threshold is between 0 and 1/);
+    assert.equal(check.parseArgs([...base, '--threads', '4']).threads, 4);
+    assert.throws(() => check.parseArgs([...base, '--threads', '-1']), /--threads takes/);
+    for (const extra of [['--model', 'm.onnx'], ['--worker', 'w.mjs'], ['--fake-ort']]) {
+      assert.throws(() => check.parseArgs([...base, '--generate', 'g', ...extra]), /--generate runs the real ORT/, extra.join(' '));
+    }
     assert.deepEqual(Object.keys(check.CASES), ['jspi', 'asyncify', 'no-adapter', 'no-webgpu', 'insecure', 'not-isolated']);
   },
   async fake() {
@@ -270,6 +275,11 @@ const checks = {
     assert.equal(check.route(direct, '/ort-web-loader.mjs').file, direct.loader);
     assert.match(check.route(direct, '/').body, /ORT Web loader check/);
     for (const p of ['/model.onnx', '/image', '/elsewhere']) assert.equal(check.route(direct, p), null, p);
+    const gen = check.parseArgs(['--site', `${dir}/site`, '--case', 'jspi', '--out', 'x', '--generate', `${dir}/site/inference`]);
+    assert.equal(check.route(gen, '/genai/w.mjs').file, `${dir}/site/inference/w.mjs`);
+    assert.equal(check.route(gen, '/genai/../../secret'), null, 'nothing outside the model directory');
+    assert.match(check.route(gen, '/ort-web-generate.mjs').file, /ort-web-generate\.mjs$/);
+    assert.equal(check.route(direct, '/ort-web-generate.mjs'), null, 'no generator without --generate');
     for (const [name, isolated] of [['jspi', true], ['not-isolated', false]]) {
       const opts = { ...check.parseArgs(['--site', `${dir}/site`, '--case', name, '--out', 'x', '--fake-ort']), fake: check.fakeOrt() };
       assert.equal(check.route(opts, '/site/ort/manifest.json').type, 'application/json', `${name} the fake manifest`);
