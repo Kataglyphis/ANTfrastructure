@@ -790,8 +790,9 @@ version. Such a run proves the wasm and the loop, not the shipped bundles. Witho
 | x86_64 | no `genai_config.json` in it | fail |
 | x86_64 | a model directory | run |
 
-`linux/scripts/ort-web-generate-ci.sh` fetches SmolLM2-135M-Instruct by `linux/scripts/lib/ort-web-generate.lock`,
-and ModelANT's contracts archive by the parity lock. Workflow `ort-web-parity.yml` runs it after the parity step.
+`linux/scripts/ort-web-generate-ci.sh` fetches ModelANT's `smollm2_135m_instruct_web-v1` by
+`linux/scripts/lib/ort-web-generate.lock`: the int8 web export and the contract of that release. An older
+contract has no case for the web model. Workflow `ort-web-parity.yml` runs it after the parity step.
 `genai-contract-fixture.py --out` writes the fixture of `text-generation-v1` for the model. The prompt ids are
 what GenAI's tokenizer and chat template give, with the generation prompt. `--report` judges the browser's answer:
 the exact ids, or other ids whose decoded text holds `must_contain`.
@@ -805,6 +806,9 @@ Measured on a Pi 5 in the arm64 image, Chrome 157, ORT 1.31.1 with the npm packa
 | CPU | 1 | 1.7 s | 1.7 tokens/s | 5.8 s |
 | CPU | 4 | 1.4 s | 1.4 tokens/s | 6.3 s |
 | JSPI on SwiftShader | 2 | 58 s | 0.12 tokens/s | 117 s |
+
+That was the int4 export. The int8 web export (`MatMulInteger`, tied embedding) decodes 12.2 tokens/s on the CPU
+build at 2 threads on the same Pi, with the contract's exact ids.
 
 - Almost all the time is inside `session.run`. The JS around it (tensors, the cache hand-over, the argmax over
   49 152 logits) takes milliseconds.

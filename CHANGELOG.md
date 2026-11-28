@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — the ORT Web generation CI decodes ModelANT's int8 web export of SmolLM2
+
+- `lib/ort-web-generate.lock` pins ModelANT's `smollm2_135m_instruct_web-v1` (`MatMulInteger`, tied embedding,
+  89 MB) and that release's contract; the checksums are the release's `SHA256SUMS`. `ort-web-generate-ci.sh` reads
+  `text-generation-v1` from it, since an older contract has no case for the web model.
+- Measured on a Pi 5: the int8 export decodes 12.2 tokens/s on the CPU build at 2 threads, against 2.2 for int4.
+
 ## 2026-11-28 — sampling, stops and SmolLM2 in amd64 CI for the ORT Web generation loop (browser port step 11)
 
 - `ort-web-generate.mjs` exports `generate`: temperature, `top_k` and `top_p` with a seeded mulberry32 draw (one
