@@ -11268,6 +11268,62 @@
   "why": "the RUN must turn LSan off: it needs ptrace, which a container may not allow"
  },
  {
+  "id": "native-gcc-san.libsubdir-wiring",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "    _link_runtime_into_libsubdir \"${triplet}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "the relocated riscv64 GCC must get the links, or a link without LIBRARY_PATH misses -lgcc_s_asneeded"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-target",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "ln -s \"../../../${f##*/}\"",
+  "replace": "ln -s \"../../${f##*/}\"",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "libsubdir is three levels under lib/, so a shorter link dangles"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-skip-la",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "case \"${f}\" in *.la|*.py) continue ;; esac",
+  "replace": "case \"${f}\" in *.py) continue ;; esac",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "libsubdir gets only what the driver and ld read, and a libtool archive is neither"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-files-only",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "[ -f \"${f}\" ] || continue",
+  "replace": "[ -e \"${f}\" ] || continue",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "lib/gcc itself must not get a link inside its own subtree"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-keep",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "[ -e \"${libsubdir}/${f##*/}\" ] || ln -s",
+  "replace": "ln -sf",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "libsubdir's own files must not be replaced by links into lib/"
+ },
+ {
+  "id": "native-gcc-san.battery-bare-c",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "{ env -u LIBRARY_PATH \"$cc\"",
+  "replace": "{ \"$cc\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the image's LIBRARY_PATH hid riscv64's missing -lgcc_s_asneeded from every other C case"
+ },
+ {
+  "id": "native-gcc-san.battery-bare-cxx",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "{ env -u LIBRARY_PATH \"$cxx\"",
+  "replace": "{ \"$cxx\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a C++ link without LIBRARY_PATH must be proven too"
+ },
+ {
   "id": "native-gcc-ma.flag",
   "target": "linux/scripts/02-toolchain/build-gcc.sh",
   "find": "if _gcc_is_canadian_native; then printf '%s' --enable-multiarch; fi",

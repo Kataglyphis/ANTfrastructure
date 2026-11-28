@@ -65,6 +65,19 @@ _link_multiarch_dirs() {
   fi
 }
 
+# riscv's STARTFILE_PREFIX_SPEC drops <prefix>/lib from the driver's search, so without LIBRARY_PATH -lgcc_s_asneeded fails; libsubdir is always searched.
+_link_runtime_into_libsubdir() {
+  local prefix="${SWAP_GCC_PREFIX:-/opt/gcc-${GCC_VERSION}}" triplet="$1" libsubdir f
+  libsubdir="${prefix}/lib/gcc/${triplet}/${GCC_VERSION}"
+  [ -d "${libsubdir}" ] || return 0
+  for f in "${prefix}"/lib/*; do
+    # libtool archives and gdb scripts are no link input; -f skips lib/gcc itself.
+    case "${f}" in *.la|*.py) continue ;; esac
+    [ -f "${f}" ] || continue
+    [ -e "${libsubdir}/${f##*/}" ] || ln -s "../../../${f##*/}" "${libsubdir}/${f##*/}"
+  done
+}
+
 # Values expand when the profile is sourced, so existing consumer flags survive.
 _write_native_gcc_profile_d() {
   local triplet="$1"
@@ -181,6 +194,7 @@ main() {
   triplet="$(arch_deb_multiarch_triplet_for "${TARGET_ARCH}")"
   if [ -n "${triplet}" ]; then
     _link_multiarch_dirs "${triplet}"
+    _link_runtime_into_libsubdir "${triplet}"
     _link_target_binutils "${triplet}"
     _write_native_gcc_profile_d "${triplet}"
     _wrap_native_gcc_drivers "${triplet}"

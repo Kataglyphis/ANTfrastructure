@@ -1586,6 +1586,31 @@ makes of the flag; only a chain run shows that.
 **Cost.** The same re-key as libsanitizer: the compiler stage down, on every arch. The
 two ship together in the next Linux `:latest` (`BACKLOG.md` CON11).
 
+### The riscv64 GCC links without LIBRARY_PATH
+
+In the riscv64 image, a C link with `LIBRARY_PATH` unset fails with
+`cannot find -lgcc_s_asneeded` and `cannot find -latomic_asneeded`. OrchestrANT's agent
+benchmark hands its checks an allow-listed environment, so its CMake task failed there
+(run 46169799489). The image's own environment sets `LIBRARY_PATH`, so every other check passed.
+
+The cause: GCC 16 links `-lgcc_s_asneeded` and `-latomic_asneeded` by default. Both are
+small linker scripts that `install-target-libgcc` and `install-target-libatomic` put
+beside `libgcc_s.so` in the runtime directory. On riscv64 that is `<prefix>/lib`, and
+`riscv/linux.h` defines `STARTFILE_PREFIX_SPEC`. The driver then searches that spec's
+system directories instead of `<prefix>/lib`. amd64 and arm64 keep their runtime in
+`<prefix>/lib64`, which the driver finds relative to itself.
+
+The fix: `swap-native-gcc.sh` links each file of `<prefix>/lib` except libtool archives and gdb
+scripts into `lib/gcc/<triplet>/<version>`, which the driver always searches
+(`_link_runtime_into_libsubdir`). On arm64 that list is empty, and amd64 keeps its host
+GCC and never reaches the step.
+
+The gate: the runtime image's compiler battery links C with `-latomic` and C++ with
+`LIBRARY_PATH` unset, on every arch. `test-swap-native-gcc-libsubdir.sh` and
+`test-native-gcc-sanitizers.sh` cover the links and the battery, and the
+`native-gcc-san.libsubdir-*` and `native-gcc-san.battery-bare-*` mutations prove each can
+fail. Only a riscv64 chain build shows the driver finding the links.
+
 ### Runtime stage context and ancestry annotations
 
 Append the image target for a runtime build to the nameref array.

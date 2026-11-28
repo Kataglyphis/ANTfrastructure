@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — the riscv64 GCC links without LIBRARY_PATH
+
+- `swap-native-gcc.sh` links the relocated GCC's `<prefix>/lib` runtime into `lib/gcc/<triplet>/<version>`. riscv's
+  `STARTFILE_PREFIX_SPEC` keeps `<prefix>/lib` off the driver's search, so with `LIBRARY_PATH` unset every C link
+  failed on GCC 16's `-lgcc_s_asneeded` and `-latomic_asneeded` (OrchestrANT run 46169799489).
+- The runtime image's compiler battery links C (`-latomic`) and C++ with `LIBRARY_PATH` unset, on every arch.
+  `test-swap-native-gcc-libsubdir.sh` is new; 7 `native-gcc-san.libsubdir-*` and `native-gcc-san.battery-bare-*`
+  recipes. See `docs/cross-build-verification.md#the-riscv64-gcc-links-without-library_path`.
+
 ## 2026-11-28 — the ORT Web generation CI decodes ModelANT's int8 web export of SmolLM2
 
 - `lib/ort-web-generate.lock` pins ModelANT's `smollm2_135m_instruct_web-v1` (`MatMulInteger`, tied embedding,
