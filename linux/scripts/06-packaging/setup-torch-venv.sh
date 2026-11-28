@@ -341,6 +341,27 @@ verify_torch_import_or_fail() {
   exit 1
 }
 
+# After the extras, so the guide renderer's pin wins over the markdown-it-py myst-parser pulled in. docs/shared-script-libraries.md#the-parser-in-the-image
+install_dartdoc_guide_parser() {
+  cross_skip "dartdoc guide parser" && return 0
+  uv pip install --python "${VENV}/bin/python" --require-hashes \
+    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt
+  dartdoc_guide_parser_requirers_met
+}
+
+# uv pip install only warns when the pin breaks a requirer such as myst-parser, so that fails the RUN here.
+dartdoc_guide_parser_requirers_met() {
+  local out rc=0 broken
+  out="$(uv pip check --python "${VENV}/bin/python" 2>&1)" || rc=$?
+  broken="$(printf '%s\n' "${out}" | grep -wE 'markdown-it-py|mdurl' || true)"
+  if [ "${rc}" -le 1 ] && [ -z "${broken}" ]; then
+    return 0
+  fi
+  printf '%s\n' "${broken:-${out}}" | sed 's/^/  /' >&2
+  echo "ERROR: ${VENV} holds a package whose markdown-it-py or mdurl requirement dartdoc-guides.requirements.txt breaks (uv pip check exit ${rc})" >&2
+  exit 1
+}
+
 cleanup_wheelhouse() {
   : "${KEEP_WHEELHOUSE:=0}"
   # Nothing after venv assembly reads /opt/wheels; KEEP_WHEELHOUSE=1 keeps it for debugging.
@@ -421,6 +442,8 @@ main() {
   _stv_mark setup_torch_deps
   setup_torch_app
   _stv_mark setup_torch_app
+  install_dartdoc_guide_parser
+  _stv_mark install_dartdoc_guide_parser
   stage_chain_ort_wheels
   _stv_mark stage_chain_ort_wheels
   bytecompile_venv

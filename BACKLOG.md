@@ -530,6 +530,10 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       `:latest` has markdown-it-py 4.2.0 in `/opt/venv`, but only as myst-parser's dependency from
       OrchestrANT's `docs` extra, so no pin holds it at the renderer's version (read 2026-10-19).
       1. Pin it in the image from that one requirements file, and assert the version in the smoke.
+         In source 2026-11-28: `setup-torch-venv.sh install_dartdoc_guide_parser` installs it into
+         `/opt/venv` with `--require-hashes` after the app's extras, fails the `RUN` when that
+         breaks a requirer such as myst-parser, and the runtime smoke's `DARTDOC-PARSER` row
+         asserts the pin. Left: the next chain's `:latest` passes that row.
       2. Done: jotrockenmitlocken (a591954) and ANThology (c3615ca) run `dartdoc_build_main` with
          their `docs/` guides; their `build-docs.yml` runs 39382562942 and 39382416312 (2026-10-20)
          took `/opt/venv`'s markdown-it-py 4.2.0 and uploaded `guide-*.html` (two and one).

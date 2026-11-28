@@ -682,6 +682,13 @@ Linux client on first start, and that client stops at `libsecret-1.so.0: cannot 
 object file`, which the image does not carry (CON105). The web view (`flet-web`) has no such
 dependency. A client built in the image on `FLUTTER_VERSION` is CON102.
 
+### The dartdoc guide renderer's parser
+
+`/opt/venv` holds markdown-it-py at the version `dartdoc-guides.requirements.txt` pins. A docs
+build that renders its guides with `dartdoc-build.sh` therefore downloads nothing. The runtime
+smoke's `DARTDOC-PARSER` row checks the version:
+[`shared-script-libraries.md` § The parser in the image](shared-script-libraries.md#the-parser-in-the-image).
+
 ### PowerShell
 
 The package stage puts `pwsh` at `PWSH_VERSION` on `PATH` (`/usr/local/bin/pwsh`, the tree in

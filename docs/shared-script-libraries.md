@@ -1136,8 +1136,8 @@ recording executables; it does not substitute for that real documentation build.
 
 1. `DARTDOC_BUILD_PYTHON`, when the caller sets it;
 2. `python3`, when it imports `markdown_it` at exactly the version
-   `dartdoc-guides.requirements.txt` pins. `:latest`'s `/opt/venv/bin/python3`
-   carries 4.2.0;
+   `dartdoc-guides.requirements.txt` pins. In the image that is
+   `/opt/venv/bin/python3` (see [The parser in the image](#the-parser-in-the-image));
 3. otherwise, with `CI=true` or inside the image (`/opt/venv` exists), it fails:
    `python3 (...) lacks markdown-it-py 4.2.0; CI and the image never download it`;
 4. on a workstation without the image, a uv venv at `DARTDOC_BUILD_VENV_DIR` with
@@ -1152,6 +1152,31 @@ transaction. A copied `dartdoc-build.sh` must carry `quality/dartdoc/` and the
 shared `python_uv.sh` companions. Suite: `tests/test-dartdoc-python.sh` checks
 the image policy, workstation selection, override and install failure; it does
 not download from a package index.
+
+#### The parser in the image
+
+The image holds the parser at the renderer's pin, not at whatever version
+myst-parser pulls in with OrchestrANT's `docs` extra:
+
+1. `Dockerfile.torch` copies `dartdoc-guides.requirements.txt` to
+   `/opt/scripts/packaging/` before the torch venv `RUN`.
+2. `setup-torch-venv.sh install_dartdoc_guide_parser` installs that file into
+   `/opt/venv` with `uv pip install --require-hashes`. It runs after the app's
+   extras are installed, which would replace an earlier install, and before the
+   venv is byte-compiled. A pure cross artifact has no venv and skips it.
+   `uv pip install` only warns when the pin breaks a package that requires
+   markdown-it-py, such as myst-parser, which the hub's Sphinx build loads from
+   `/opt/venv`. So `dartdoc_guide_parser_requirers_met` then fails the `RUN` when
+   `uv pip check` names markdown-it-py or mdurl, or cannot run at all.
+3. The runtime smoke's `DARTDOC-PARSER` row (`check-python-runtime.sh`) reads the
+   pin with `_dartdoc_build_parser_pin` from the hub's own file. It fails unless
+   `/opt/venv/bin/python3` prints exactly that `markdown_it` version.
+
+A bump of the requirements file therefore re-keys the torch venv layer, and the
+next image's smoke checks the new pin. `tests/test-dartdoc-python.sh` checks the
+install command, its place in `setup-torch-venv.sh` `main` and the `COPY`. It
+feeds the requirer check recorded and real `uv pip check` reports, and the smoke
+a recorded probe. The image itself is checked by the smoke only.
 
 ## The rustdoc theme sheet
 

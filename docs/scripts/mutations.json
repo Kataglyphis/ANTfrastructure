@@ -15436,6 +15436,158 @@
   "why": "without a pin every markdown_it version would be compared against an empty string"
  },
  {
+  "id": "lib.dartdoc-python-image-by-hash",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  uv pip install --python \"${VENV}/bin/python\" --require-hashes \\\n",
+  "replace": "  uv pip install --python \"${VENV}/bin/python\" \\\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "without hash checking the image takes whatever an index serves as markdown-it-py 4.2.0, not the files the lock reviewed"
+ },
+ {
+  "id": "lib.dartdoc-python-image-from-requirements",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "--require-hashes \\\n    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
+  "replace": "--require-hashes \\\n    markdown-it-py\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "an install not read from the requirements file drifts from the pin the renderer and the smoke read"
+ },
+ {
+  "id": "lib.dartdoc-python-image-fails-loud",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
+  "replace": "    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt || true\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a failed install would ship the image with myst-parser's markdown-it-py, and only the smoke would notice"
+ },
+ {
+  "id": "lib.dartdoc-python-image-cross-skips",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  cross_skip \"dartdoc guide parser\" && return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a pure cross artifact has no /opt/venv, so the install would fail its build"
+ },
+ {
+  "id": "lib.dartdoc-python-image-installed",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  install_dartdoc_guide_parser\n  _stv_mark install_dartdoc_guide_parser\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "without the call the image keeps whichever markdown-it-py myst-parser resolved"
+ },
+ {
+  "id": "lib.dartdoc-python-image-after-extras",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  setup_torch_app\n  _stv_mark setup_torch_app\n  install_dartdoc_guide_parser\n",
+  "replace": "  install_dartdoc_guide_parser\n  setup_torch_app\n  _stv_mark setup_torch_app\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the app's uv sync runs after an earlier install and replaces the pinned parser with its own"
+ },
+ {
+  "id": "lib.dartdoc-python-image-copies-requirements",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY linux/scripts/lib/dartdoc-guides.requirements.txt /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the torch RUN reads the pin from the copied file; without it the install fails the image build"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-checked",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  dartdoc_guide_parser_requirers_met\n}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "uv pip install only warns when the pin breaks myst-parser, so the image would build green and ship a broken Sphinx extension"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-markdown-it",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "grep -wE 'markdown-it-py|mdurl'",
+  "replace": "grep -wE 'mdurl'",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a requirer that rejects the pinned markdown-it-py, as myst-parser does above 4.x, would pass the check"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-mdurl",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "grep -wE 'markdown-it-py|mdurl'",
+  "replace": "grep -wE 'markdown-it-py'",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the requirements file pins mdurl too, and a requirer it breaks would pass the check"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-unrelated-pass",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "if [ \"${rc}\" -le 1 ] && [ -z \"${broken}\" ]; then",
+  "replace": "if [ \"${rc}\" -eq 0 ] && [ -z \"${broken}\" ]; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "an incompatibility that names neither pinned package is not the pin's doing and must not fail the image build"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-uv-error",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "if [ \"${rc}\" -le 1 ] && [ -z \"${broken}\" ]; then",
+  "replace": "if [ -z \"${broken}\" ]; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a uv pip check that could not run reports no requirer, which is no proof that none is broken"
+ },
+ {
+  "id": "lib.dartdoc-python-image-before-bytecompile",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  install_dartdoc_guide_parser\n  _stv_mark install_dartdoc_guide_parser\n  stage_chain_ort_wheels\n  _stv_mark stage_chain_ort_wheels\n  bytecompile_venv\n  _stv_mark bytecompile_venv\n",
+  "replace": "  stage_chain_ort_wheels\n  _stv_mark stage_chain_ort_wheels\n  bytecompile_venv\n  _stv_mark bytecompile_venv\n  install_dartdoc_guide_parser\n  _stv_mark install_dartdoc_guide_parser\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "an install after the byte-compile ships the pinned parser without .pyc, and uid 1001 re-parses it on every start"
+ },
+ {
+  "id": "lib.dartdoc-python-image-copy-before-run",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY linux/scripts/lib/dartdoc-guides.requirements.txt /opt/scripts/packaging/dartdoc-guides.requirements.txt\nCOPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts/packaging/package-image-wiring.sh\nCOPY --chmod=755 linux/scripts/01-core/wheelhouse-manifest.sh /opt/scripts/core/wheelhouse-manifest.sh\nCOPY --chmod=755 linux/scripts/01-core/native-gcc-system-paths.sh /opt/scripts/core/native-gcc-system-paths.sh\n\n# The only channel for media's optional wheels; libtvm*.so does not follow: docs/linux-cross-builds.md#tvm-cross-wheels-what-must-not-be-simplified-away\nLABEL kataglyphis.step=torch-venv\nRUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=bind,from=wheels-source,source=/opt/wheels,target=/opt/wheels,rw \\\n    set -euo pipefail; \\\n    echo \"[torch-run] start epoch=$(date -u +%s) arch=${TARGETARCH}\"; \\\n    export UV_LOCK_TIMEOUT=14400 UV_HTTP_TIMEOUT=1200 PIP_DEFAULT_TIMEOUT=1200; \\\n    rm -rf /root/.cache/uv/git-v0/locks/ 2>/dev/null || true; \\\n    bash /opt/scripts/packaging/setup-torch-venv.sh\n",
+  "replace": "COPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts/packaging/package-image-wiring.sh\nCOPY --chmod=755 linux/scripts/01-core/wheelhouse-manifest.sh /opt/scripts/core/wheelhouse-manifest.sh\nCOPY --chmod=755 linux/scripts/01-core/native-gcc-system-paths.sh /opt/scripts/core/native-gcc-system-paths.sh\n\n# The only channel for media's optional wheels; libtvm*.so does not follow: docs/linux-cross-builds.md#tvm-cross-wheels-what-must-not-be-simplified-away\nLABEL kataglyphis.step=torch-venv\nRUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=bind,from=wheels-source,source=/opt/wheels,target=/opt/wheels,rw \\\n    set -euo pipefail; \\\n    echo \"[torch-run] start epoch=$(date -u +%s) arch=${TARGETARCH}\"; \\\n    export UV_LOCK_TIMEOUT=14400 UV_HTTP_TIMEOUT=1200 PIP_DEFAULT_TIMEOUT=1200; \\\n    rm -rf /root/.cache/uv/git-v0/locks/ 2>/dev/null || true; \\\n    bash /opt/scripts/packaging/setup-torch-venv.sh\nCOPY linux/scripts/lib/dartdoc-guides.requirements.txt /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a COPY below the torch RUN arrives after setup-torch-venv.sh read the file, so the install fails the image build"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-in-main",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "  check_dartdoc_guide_parser \"$1\" \"$2\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "an image without the pinned parser would publish, and the first docs build in it would fail"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-version-checked",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "*$'\\n'\"markdown_it ${pin}\"$'\\n'*",
+  "replace": "*$'\\n'\"markdown_it \"*",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "any markdown_it that imports is not the version the renderer is written against"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-exact-version",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "*$'\\n'\"markdown_it ${pin}\"$'\\n'*",
+  "replace": "*$'\\n'\"markdown_it ${pin}\"*",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "4.2.0.post1 starts with the pin and is still another release"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-pin-required",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "  if [ -z \"${pin}\" ]; then\n    fail \"DARTDOC-PARSER: no markdown-it-py pin",
+  "replace": "  if false; then\n    fail \"DARTDOC-PARSER: no markdown-it-py pin",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a smoke that cannot read the pin must say so instead of reporting a version mismatch"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-hub-pin",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "_PYRT_DARTDOC_LIB=\"${_PYRT_HERE}/../lib\"",
+  "replace": "_PYRT_DARTDOC_LIB=\"${_PYRT_HERE}/lib\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the smoke must read the pin from the hub's own requirements file, the one dartdoc-build.sh reads"
+ },
+ {
   "id": "doc-dupes.badges-are-not-prose",
   "target": "docs/scripts/verify_doc_dupes.py",
   "find": "        if fence or line.startswith((\"|\", \"#\", \"<!--\", \"-->\", \"[![\", \"![\")):",

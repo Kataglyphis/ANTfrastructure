@@ -295,7 +295,7 @@ t_assert_eq "${_host}" "${_in}" "the in-RUN line and the host's [wheels] line ag
 t_assert_contains "${_in}" "files=2 bytes=3 sha256=" "and count what is there"
 _MAIN="$(t_fn_src "${STV}" main)" || exit 1
 t_assert_contains "${_MAIN}" $'  _stv_mark start\n  _stv_wheelhouse_line\n  setup_torch_venv\n' "the wheelhouse is described before anything prunes it"
-for _step in setup_torch_venv seed_opencv5_bindings setup_torch_deps setup_torch_app stage_chain_ort_wheels bytecompile_venv cleanup_wheelhouse; do
+for _step in setup_torch_venv seed_opencv5_bindings setup_torch_deps setup_torch_app install_dartdoc_guide_parser stage_chain_ort_wheels bytecompile_venv cleanup_wheelhouse; do
   t_assert_contains "${_MAIN}" $'  '"${_step}"$'\n  _stv_mark '"${_step}" "${_step} is timed"
 done
 rm -rf "${_WH}"

@@ -19,6 +19,29 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-28 — the image pins the dartdoc guide renderer's parser (CON101 step 1)
+
+- `/opt/venv` had markdown-it-py only as myst-parser's dependency from OrchestrANT's `docs` extra,
+  so no pin held it at the renderer's version. `setup-torch-venv.sh install_dartdoc_guide_parser`
+  now installs `dartdoc-guides.requirements.txt` with `uv pip install --require-hashes`. It runs
+  after the app's extras are installed and before the venv is byte-compiled. `Dockerfile.torch`
+  copies the file in before the torch venv `RUN`.
+- `uv pip install` only warns when it replaces the markdown-it-py that myst-parser 5.1.0
+  (`~=4.2`) or mdit-py-plugins 0.6.1 (`<5.0.0`) require. A renovate refresh of
+  `quality/dartdoc/uv.lock` to 5.x would therefore ship a broken myst-parser, which the hub's
+  Sphinx build loads from `/opt/venv`. `dartdoc_guide_parser_requirers_met` now fails the `RUN`
+  when `uv pip check` names markdown-it-py or mdurl, or cannot run.
+- The runtime smoke's new `DARTDOC-PARSER` row (`check-python-runtime.sh`) reads the pin with
+  `_dartdoc_build_parser_pin` from the hub's file. It fails unless `/opt/venv/bin/python3` imports
+  exactly that `markdown_it` version.
+  The smoke's `main` now runs it beside the bytecode and relocation checks through
+  `check_python_runtime`, so the frozen `smoke-runtime-image.sh` shrinks by a line.
+- `test-dartdoc-python.sh` covers the install command, the requirer check against recorded and
+  real `uv pip check` reports, its order, the `COPY` and the smoke's verdicts. 19 new
+  `lib.dartdoc-python-image-*` and `lib.dartdoc-python-smoke-*` recipes prove it bites.
+  Against the local `:latest` `abb3030d…` on arm64 the row passes for 4.2.0 and fails for a 9.9.9
+  pin. The proof in an image built with the install is the next chain's smoke.
+
 ## 2026-11-28 — The fallback fonts lose their Flutter 3.47.9 transition rows (CON150)
 
 - The published `:latest` (`abb3030d…`) runs Flutter 3.50.1, so the image switch is over.
