@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-29 — Semaphore updates itself, its history is backed up, and a failure is told until it is seen
+
+- `update.yml` has the host recreate the services that run it (`managed_compose_deferred_services`, Semaphore) through
+  a `systemd-run --user` timer, 90 s later: the pinned image Renovate bumped is live after the next weekly update.
+- `backup-secrets.yml` snapshots the hub's `backup_sqlite_snapshots` with SQLite's own backup before the bundle, so
+  Semaphore's run history reaches the NAS whole. `test-backup-playbook.sh` restores one from a bundle.
+- `packages/semaphore_alert.yaml` sends a failure's push again every 30 minutes for a day, until it is swiped away on
+  the phone or the task is green: the minimal companion app gets a push only while connected.
+
 ## 2026-11-29 — Semaphore UI runs the fleet's playbooks; Home Assistant no longer shows their status
 
 - `linux/homeassistant/compose.yaml` gains the `semaphore` service (`semaphoreui/semaphore:v2.20.24`, SQLite, host
