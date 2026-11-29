@@ -1100,7 +1100,7 @@ function to have one. Ruff's `ANN002`, `ANN003`, `ANN204`, `ANN205` and `ANN206`
 now fail on missing variadic parameter and method return annotations across every
 tracked Python file. The 20 existing variadic findings, 22 `ANN204` findings and
 four `ANN205` findings were fixed; `ANN206` was already clean. All 303 existing
-private return findings were fixed, so `ANN202` now fails across all 154 tracked
+private return findings were fixed, so `ANN202` now fails across all 153 tracked
 Python files. Parameter and public return findings were fixed in the Renovate CMake
 parser, locator and planner, the gateway renderer and its tests, gateway fixture, client, operations, routing and shaping tests with their fake lane and harness, apt update selection, guarded link, image acceptance and header discovery tests, the version bump driver and Flutter browser smoke, the two docs duplication
 scanners, the develop-red watcher, manifest annotation, layer audit, code-size, large-file,
@@ -1378,7 +1378,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8727 entries** over **1035 distinct test commands**; both digits are
+manifest holds **8733 entries** over **1035 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.

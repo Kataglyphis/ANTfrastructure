@@ -10,8 +10,12 @@ ansible_user: <user>
 # can also be set on a remote Pi:
 # managed_compose_projects:   # nerdctl compose pull + force-recreate
 #   - linux/homeassistant/compose.yaml
+# managed_compose_services: [homeassistant, glances]   # all but Semaphore, which runs the update
+# (the control node itself is ansible_host: 127.0.0.1: Semaphore is a container on it)
 # manage_ansible_venv: true   # pip install --upgrade ansible (runs late)
 # report_nerdctl_upstream: true  # report-only toolchain drift check
+# stock_tasmota_devices: [<address>]   # update-tasmota.yml and report-tasmota.yml
+# bitshake_device_url: http://<address>   # update-bitshake.yml
 #
 # The weekly backup to the NAS (playbooks/backup.yml, README "Backups to the NAS"):
 # on the hub (pi-1):

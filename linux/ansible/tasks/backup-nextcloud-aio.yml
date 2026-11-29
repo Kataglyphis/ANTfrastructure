@@ -3,7 +3,7 @@
 - name: "Nextcloud AIO on {{ backup_source }}"
   vars:
     nc_vars: "{{ hostvars[backup_source] }}"
-    nc_local: "{{ nc_vars.ansible_connection | default('ssh') == 'local' }}"
+    nc_local: "{{ backup_source == inventory_hostname or nc_vars.ansible_connection | default('ssh') == 'local' }}"
     nc_user: "{{ nc_vars.ansible_user | default(lookup('env', 'USER')) }}"
     nc_become: "{{ not nc_local and nc_user != 'root' }}"
     nc_repo: "{{ nc_vars.backup_nextcloud_aio_repo }}"

@@ -1,23 +1,25 @@
 # Home Assistant — nerdctl compose
 
-Home Assistant Container (no supervisor) plus glances. The hand-written config
-is versioned here; the live database, backups and secrets are not.
+Home Assistant Container (no supervisor) plus glances and Semaphore UI, which runs the fleet's
+Ansible playbooks. The hand-written config is versioned here; the live database, backups and
+secrets are not.
 
 ## Quick Start
 
 ```bash
+cp linux/homeassistant/semaphore.env.example linux/homeassistant/semaphore.env   # then fill in both secrets
 nerdctl compose -f linux/homeassistant/compose.yaml up -d
 ```
 
 Home Assistant uses host networking — UI at `http://<host>:8123`, glances at
-port 61206.
+port 61206, Semaphore at port 3000.
 
 ## Tracked vs Live State
 
 Tracked: `compose.yaml`, `configuration.yaml`, `automations.yaml`,
-`scripts.yaml`, `scenes.yaml`, `blueprints/`, and `secrets.yaml.example`.
+`scripts.yaml`, `scenes.yaml`, `blueprints/`, `secrets.yaml.example` and `semaphore.env.example`.
 
-Gitignored (see `.gitignore`): `secrets.yaml`, `.storage/` (auth tokens),
+Gitignored (see `.gitignore`): `secrets.yaml`, `semaphore.env`, `.storage/` (auth tokens),
 `.ssh/`, `.cloud/`, the recorder DB, logs, `backups/`, and `core`.
 
 ## Secrets
@@ -158,24 +160,24 @@ Each cam's own settings are in `/etc/omni-accelerant/observant.toml` on its host
 
 `peers` lists every other cam as `http://<host>:8080`.
 
-## The Ansible page
+## Semaphore UI
 
-**Ansible** in the sidebar (since 2026-10-16) shows the weekly fleet update
-(`../ansible/README.md`, *The run status in Home Assistant*): the last run's result, when it ended,
-how long it took and when the next one is due; a table of every host with its PLAY RECAP counts;
-the notes the playbook printed; its 10 slowest steps; the last 10 runs; and the end of the log.
+The `semaphore` service runs the weekly fleet update and the weekly backup to the NAS and keeps
+their logs: [`../ansible/README.md` § Semaphore UI](../ansible/README.md#semaphore-ui). Until
+2026-11-29 Home Assistant showed them itself, on an **Ansible** page fed by two status files; the
+page and its sensors are gone. What stays is the phone notification, now for every failed task:
+Semaphore posts each finished task to the webhook `semaphore_webhook_id` (`secrets.yaml`), and
+`config/packages/semaphore_alert.yaml` pushes a failed one and clears it on the next green run.
+The phone also hears of a missed week: the backup to the NAS and the fleet's update each have a
+watchdog. It turns on after 8 days without a green run.
 
-| File | What |
-| --- | --- |
-| `config/packages/ansible_update.yaml` | `sensor.ansible_update`: a `command_line` sensor that reads `/config/ansible/status.json` every 5 min; its state is `ok` or `failed`, everything else is an attribute. `binary_sensor.ansible_update_needs_a_look`: on after a failed run, before the first one, or when none ran for 8 days |
-| `config/packages/ansible_backup.yaml` | `sensor.ansible_backup`, the same for the weekly backup to the NAS, from `/config/ansible/backup-status.json`, `binary_sensor.ansible_backup_needs_a_look`, and the two automations that push it to the phone and clear the notice ([Backups to the NAS](../ansible/README.md#backups-to-the-nas)) |
-| `config/dashboards/ansible.yaml` | the page itself, a YAML dashboard registered under `lovelace: dashboards: ansible-update` in `configuration.yaml`; its **Backup** view shows what the last backup copied, its runs and its log |
-| `config/ansible/status.json`, `backup-status.json` | the data, written by `linux/ansible/scripts/run-update.sh` after each run; gitignored, since it names hosts |
-
-`configuration.yaml` loads every file in `config/packages/` (`homeassistant: packages:
-!include_dir_named packages`), so a feature like this one is one file, not edits all over
-`configuration.yaml`. `binary_sensor.ansible_update_needs_a_look` is there to be used in an
-automation, such as a phone notification; none is set up for the update. The backup has one.
+- Its image tag is pinned in `compose.yaml`: bump it there, then
+  `nerdctl compose -f linux/homeassistant/compose.yaml up -d --force-recreate semaphore`.
+- Its database and config are the volumes `homeassistant_semaphore-data` and
+  `homeassistant_semaphore-config`. `semaphore.env` holds the admin login and the key that encrypts
+  the database's Key Store.
+- `configuration.yaml` loads every file in `config/packages/` (`homeassistant: packages:
+  !include_dir_named packages`), so a feature is one file, not edits all over `configuration.yaml`.
 
 ## Backups
 

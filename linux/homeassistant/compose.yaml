@@ -21,3 +21,27 @@ services:
     volumes:
       - ./config:/config
       - /etc/localtime:/etc/localtime:ro
+
+  # Semaphore UI runs the fleet's playbooks (../ansible/README.md); its login and its key are in the gitignored semaphore.env.
+  semaphore:
+    container_name: semaphore
+    image: semaphoreui/semaphore:v2.20.24
+    restart: unless-stopped
+    # Host network: the control node is one of the fleet's hosts, reached over SSH at 127.0.0.1.
+    network_mode: host
+    # Root in a rootless container is the host's own user, so it reads the deploy key in ../ansible/.ssh.
+    user: "0:0"
+    env_file: semaphore.env
+    environment:
+      TZ: Europe/Berlin
+      SEMAPHORE_DB_DIALECT: sqlite
+      SEMAPHORE_SCHEDULE_TIMEZONE: Europe/Berlin
+    volumes:
+      - semaphore-data:/var/lib/semaphore
+      - semaphore-config:/etc/semaphore
+      # Mounted at its host path: the playbooks hand their own paths to tasks that run on the host.
+      - ${HOME:?}/ANTfrastructure/linux/ansible:${HOME:?}/ANTfrastructure/linux/ansible
+
+volumes:
+  semaphore-data:
+  semaphore-config:

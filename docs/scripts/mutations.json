@@ -29841,14 +29841,6 @@
   "why": "The Jetson webcam's threaded frame transport and HTTP entry points must keep fatal parameter and public-return annotations."
  },
  {
-  "id": "python-types.ansible-status-annotation-scope",
-  "target": "linux/scripts/lint-python-types.sh",
-  "find": "  'linux/ansible/scripts/ansible_run_status.py' \\",
-  "replace": "  'linux/ansible/scripts/subject.py' \\",
-  "test": "bash linux/scripts/tests/test-python-types.sh",
-  "why": "The Ansible status report must keep fatal parameter and public-return annotations."
- },
- {
   "id": "python-types.windows-scope",
   "target": "linux/scripts/lint-python-types.sh",
   "find": "'windows/scripts/certificates/*.py'",
@@ -31105,12 +31097,68 @@
   "why": "a failed bundle must leave no partial file on the NAS"
  },
  {
-  "id": "ansible-run-status.backup-notes",
-  "target": "linux/ansible/scripts/ansible_run_status.py",
-  "find": "|BACKUP: [^\\\"\\\\]*",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-ansible-run-status.sh",
-  "why": "the backup's notes are what Home Assistant's Backup view shows"
+  "id": "semaphore-setup.one-task-at-a-time",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "{name: $n, max_parallel_tasks: 1, alert: true}",
+  "replace": "{name: $n, max_parallel_tasks: 0, alert: true}",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "a backup must not copy from a host the update is rebooting"
+ },
+ {
+  "id": "semaphore-setup.update-in-place",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "  if [ -z \"${id}\" ]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "a second run must not leave two schedules that both start the update"
+ },
+ {
+  "id": "semaphore-setup.password-on-stdin",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "--data-binary @-)",
+  "replace": "--data-binary \"${body}\")",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "the admin password must not show in the host's process list"
+ },
+ {
+  "id": "semaphore-setup.update-schedule",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "'Update the fleet|playbooks/update.yml|30 4 * * 0'",
+  "replace": "'Update the fleet|playbooks/update.yml|'",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "the weekly update has no systemd timer any more, only this schedule"
+ },
+ {
+  "id": "semaphore-setup.backup-schedule",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "'Back up to the NAS|playbooks/backup.yml|0 7 * * 6'",
+  "replace": "'Back up to the NAS|playbooks/backup.yml|'",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "the weekly backup has no systemd timer any more, only this schedule"
+ },
+ {
+  "id": "semaphore-setup.alerts-on",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "max_parallel_tasks: 1, alert: true}",
+  "replace": "max_parallel_tasks: 1, alert: false}",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "a failed backup must reach the phone; three failed Saturdays once went unseen"
+ },
+ {
+  "id": "semaphore-setup.windows-schedule",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "'Update Windows|playbooks/update-windows.yml|50 3 * * 0'",
+  "replace": "'Update Windows|playbooks/update-windows.yml|'",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "the fleet's update no longer starts the Windows lane itself"
+ },
+ {
+  "id": "semaphore-setup.backup-name-watched",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "'Back up to the NAS|playbooks/backup.yml|",
+  "replace": "'Backup to the NAS|playbooks/backup.yml|",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "a renamed backup template would never reset its overdue watchdog, which would then nag over green backups"
  },
  {
   "id": "lib.stop-chain-removes-its-pidfile",

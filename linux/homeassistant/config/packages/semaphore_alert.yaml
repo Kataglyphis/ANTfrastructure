@@ -1,0 +1,155 @@
+# Semaphore posts every finished task here in Slack's format (SEMAPHORE_SLACK_URL in ../../semaphore.env); a failed one goes to the phone, and so does a backup or update that stopped running.
+automation:
+  - id: semaphore_task_alert
+    alias: Semaphore task failed (phone)
+    # Parallel: one failed task's later tries must not hold back the next task's notice.
+    mode: parallel
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret semaphore_webhook_id
+        allowed_methods: [POST]
+        local_only: true
+    variables:
+      task: "{{ (trigger.json.attachments | default([{}]))[0] }}"
+      title: "{{ task.title | default('Task') | replace('Task: ', '') }}"
+      # One notice per template, so a green run clears its own red one.
+      tag: "semaphore-{{ title | slugify }}"
+      # The weekly tasks whose last green run the watchdogs below count from, by their Semaphore names.
+      watched:
+        Back up to the NAS: input_datetime.semaphore_backup_last_ok
+        Update the fleet: input_datetime.semaphore_update_last_ok
+    actions:
+      - choose:
+          - conditions: "{{ task.color | default('') == 'danger' }}"
+            sequence:
+              - action: persistent_notification.create
+                data:
+                  notification_id: "{{ tag }}"
+                  title: "Semaphore: {{ title }} failed"
+                  message: "{{ task.text | default('') }}. The log is in Semaphore, port 3000 on this host."
+              # The minimal companion app gets pushes only while connected, so a later try reaches it.
+              - repeat:
+                  count: 3
+                  sequence:
+                    - action: notify.mobile_app_le2123
+                      continue_on_error: true
+                      data:
+                        title: "❌ Semaphore: {{ title }} failed"
+                        message: "{{ task.text | default('') }}"
+                        data:
+                          tag: "{{ tag }}"
+                          alert_once: true
+                    - delay: "00:10:00"
+          - conditions: "{{ task.color | default('') == 'good' and title in watched }}"
+            sequence:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: "{{ watched[title] }}"
+                data:
+                  timestamp: "{{ now().timestamp() }}"
+              - action: persistent_notification.dismiss
+                data:
+                  notification_id: "{{ tag }}"
+              - action: notify.mobile_app_le2123
+                continue_on_error: true
+                data:
+                  message: clear_notification
+                  data:
+                    tag: "{{ tag }}"
+        default:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: "{{ tag }}"
+          - action: notify.mobile_app_le2123
+            continue_on_error: true
+            data:
+              message: clear_notification
+              data:
+                tag: "{{ tag }}"
+
+  - id: semaphore_task_overdue
+    alias: A weekly Semaphore task is overdue (phone)
+    mode: parallel
+    triggers:
+      # The wait skips the minutes after a restart.
+      - trigger: state
+        entity_id: &overdue
+          - binary_sensor.semaphore_backup_overdue
+          - binary_sensor.semaphore_update_overdue
+        to: "on"
+        for: "00:15:00"
+      # Every morning again, until the task is green.
+      - trigger: time
+        at: "09:00:00"
+    actions:
+      - repeat:
+          for_each: *overdue
+          sequence:
+            - if: "{{ is_state(repeat.item, 'on') }}"
+              then:
+                - variables:
+                    what: "{{ state_attr(repeat.item, 'friendly_name') }}"
+                    text: >-
+                      No green run since {{ state_attr(repeat.item, 'last_ok') }}.
+                      A run that never starts sends no failure: look at Semaphore, port 3000 on this host.
+                - action: persistent_notification.create
+                  data:
+                    notification_id: "{{ repeat.item | slugify }}"
+                    title: "{{ what }}"
+                    message: "{{ text }}"
+                - action: notify.mobile_app_le2123
+                  continue_on_error: true
+                  data:
+                    title: "❌ {{ what }}"
+                    message: "{{ text }}"
+                    data:
+                      tag: "{{ repeat.item | slugify }}"
+
+  - id: semaphore_task_on_time_again
+    alias: A weekly Semaphore task is on time again (clear the notice)
+    mode: parallel
+    triggers:
+      - trigger: state
+        entity_id: *overdue
+        from: "on"
+        to: "off"
+    actions:
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: "{{ trigger.entity_id | slugify }}"
+      - action: notify.mobile_app_le2123
+        continue_on_error: true
+        data:
+          message: clear_notification
+          data:
+            tag: "{{ trigger.entity_id | slugify }}"
+
+input_datetime:
+  semaphore_backup_last_ok:
+    name: Backup to the NAS, last green run
+    has_date: true
+    has_time: true
+    icon: mdi:backup-restore
+  semaphore_update_last_ok:
+    name: Fleet update, last green run
+    has_date: true
+    has_time: true
+    icon: mdi:update
+
+# Both tasks run weekly, so 8 days without a green run means one was missed or keeps failing.
+template:
+  - binary_sensor:
+      - name: The NAS backup is overdue
+        unique_id: semaphore_backup_overdue
+        default_entity_id: binary_sensor.semaphore_backup_overdue
+        device_class: problem
+        state: "{{ (now() - (states('input_datetime.semaphore_backup_last_ok') | as_datetime | as_local)).days >= 8 }}"
+        attributes:
+          last_ok: "{{ states('input_datetime.semaphore_backup_last_ok')[:16] }}"
+      - name: The fleet update is overdue
+        unique_id: semaphore_update_overdue
+        default_entity_id: binary_sensor.semaphore_update_overdue
+        device_class: problem
+        state: "{{ (now() - (states('input_datetime.semaphore_update_last_ok') | as_datetime | as_local)).days >= 8 }}"
+        attributes:
+          last_ok: "{{ states('input_datetime.semaphore_update_last_ok')[:16] }}"
