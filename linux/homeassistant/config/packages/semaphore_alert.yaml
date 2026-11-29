@@ -1,4 +1,4 @@
-# Semaphore posts every finished task here in Slack's format (SEMAPHORE_SLACK_URL in ../../semaphore.env); a failed one goes to the phone.
+# Semaphore posts every finished task here in Slack's format (SEMAPHORE_SLACK_URL in ../../semaphore.env); a failed one goes to the phone, and so does a backup that stopped running.
 automation:
   - id: semaphore_task_alert
     alias: Semaphore task failed (phone)
@@ -36,6 +36,23 @@ automation:
                           tag: "{{ tag }}"
                           alert_once: true
                     - delay: "00:10:00"
+          # The watchdog below counts from the backup's last green run.
+          - conditions: "{{ task.color | default('') == 'good' and title == 'Back up to the NAS' }}"
+            sequence:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.semaphore_backup_last_ok
+                data:
+                  timestamp: "{{ now().timestamp() }}"
+              - action: persistent_notification.dismiss
+                data:
+                  notification_id: "{{ tag }}"
+              - action: notify.mobile_app_le2123
+                continue_on_error: true
+                data:
+                  message: clear_notification
+                  data:
+                    tag: "{{ tag }}"
         default:
           - action: persistent_notification.dismiss
             data:
@@ -46,3 +63,70 @@ automation:
               message: clear_notification
               data:
                 tag: "{{ tag }}"
+
+  - id: semaphore_backup_overdue
+    alias: Backup to the NAS is overdue (phone)
+    triggers:
+      # The wait skips the minutes after a restart.
+      - trigger: state
+        entity_id: binary_sensor.semaphore_backup_overdue
+        to: "on"
+        for: "00:15:00"
+      # Every morning again, until a backup is green.
+      - trigger: time
+        at: "09:00:00"
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.semaphore_backup_overdue
+        state: "on"
+    actions:
+      - variables:
+          text: >-
+            No green backup since {{ states('input_datetime.semaphore_backup_last_ok')[:16] }}.
+            A run that never starts sends no failure: look at Semaphore, port 3000 on this host.
+      - action: persistent_notification.create
+        data:
+          notification_id: semaphore-backup-overdue
+          title: The NAS backup is overdue
+          message: "{{ text }}"
+      - action: notify.mobile_app_le2123
+        continue_on_error: true
+        data:
+          title: ❌ The NAS backup is overdue
+          message: "{{ text }}"
+          data:
+            tag: semaphore-backup-overdue
+
+  - id: semaphore_backup_on_time_again
+    alias: Backup to the NAS is on time again (clear the notice)
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.semaphore_backup_overdue
+        from: "on"
+        to: "off"
+    actions:
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: semaphore-backup-overdue
+      - action: notify.mobile_app_le2123
+        continue_on_error: true
+        data:
+          message: clear_notification
+          data:
+            tag: semaphore-backup-overdue
+
+input_datetime:
+  semaphore_backup_last_ok:
+    name: Backup to the NAS, last green run
+    has_date: true
+    has_time: true
+    icon: mdi:backup-restore
+
+template:
+  - binary_sensor:
+      - name: Semaphore backup overdue
+        unique_id: semaphore_backup_overdue
+        device_class: problem
+        # The backup runs weekly, so 8 days without a green one means a run was missed or keeps failing.
+        state: >-
+          {{ (now() - (states('input_datetime.semaphore_backup_last_ok') | as_datetime | as_local)).days >= 8 }}

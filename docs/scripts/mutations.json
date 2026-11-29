@@ -31153,6 +31153,14 @@
   "why": "the fleet's update no longer starts the Windows lane itself"
  },
  {
+  "id": "semaphore-setup.backup-name-watched",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "'Back up to the NAS|playbooks/backup.yml|",
+  "replace": "'Backup to the NAS|playbooks/backup.yml|",
+  "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
+  "why": "a renamed backup template would never reset the overdue watchdog, which would then nag over green backups"
+ },
+ {
   "id": "lib.stop-chain-removes-its-pidfile",
   "target": "linux/scripts/stop-cross-chain.sh",
   "find": "_stop_remove_pidfile_if() {",

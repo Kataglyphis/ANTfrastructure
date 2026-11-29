@@ -27,7 +27,7 @@
   Key Store key are in the gitignored `semaphore.env` (`semaphore.env.example`).
 - `linux/ansible/scripts/semaphore-setup.sh` creates the project **Fleet** over the API, and updates it in place when
   run again: the repository, the inventory, one template per playbook, the update on Sunday 04:30 and the backup on
-  Saturday 07:00, one task at a time. `test-semaphore-setup.sh` and seven `mutations.json` entries cover it.
+  Saturday 07:00, one task at a time. `test-semaphore-setup.sh` and eight `mutations.json` entries cover it.
 - pi-1 is reached over SSH at `127.0.0.1` instead of `ansible_connection: local`, which would be the container.
   `update.yml` tells the control node by its `control` group, names the host's venv without a controller-side
   `lookup`, and recreates only `managed_compose_services`, so it does not end its own run. `backup.yml` asks the hub
@@ -35,7 +35,9 @@
 - The Tasmota, bitShake and Windows lanes are Semaphore tasks of their own, Sundays 03:30, 03:40 and 03:50, no longer
   steps inside `update.yml`; `update_tasmota`, `update_bitshake` and `manage_windows_updates` are gone.
 - Every failed task reaches the phone: Semaphore posts each finished task to a Home Assistant webhook, and
-  `packages/semaphore_alert.yaml` pushes a failed one and clears it on that template's next green run.
+  `packages/semaphore_alert.yaml` pushes a failed one and clears it on that template's next green run. It also
+  tells the phone, every morning, when the backup to the NAS had no green run for 8 days: a run that never starts
+  sends no failure.
 - Removed: Home Assistant's **Ansible** page, `packages/ansible_update.yaml` and `packages/ansible_backup.yaml`,
   `run-update.sh`, `ansible_run_status.py`, its suite and its two
   `mutations.json` entries, the four systemd units and `playbooks/schedule.yml`.

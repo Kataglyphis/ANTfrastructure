@@ -142,7 +142,7 @@ and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env
 
 `scripts/semaphore-setup.sh` creates all of it over Semaphore's API and, run again, updates it in
 place: change a schedule or add a playbook in its `templates` list, never only in the UI.
-`linux/scripts/tests/test-semaphore-setup.sh` runs it against a fake API; seven `mutations.json`
+`linux/scripts/tests/test-semaphore-setup.sh` runs it against a fake API; eight `mutations.json`
 entries prove its checks can fail. Not covered: the real API, and a run.
 
 **How the container reaches the fleet.**
@@ -165,8 +165,14 @@ entries prove its checks can fail. Not covered: the real API, and a run.
 webhook (`SEMAPHORE_SLACK_ALERT` and `SEMAPHORE_SLACK_URL` in `semaphore.env`, Slack's format,
 and *Allow alerts* on the project). `packages/semaphore_alert.yaml` in the Home Assistant
 configuration turns a failed one into a push and a persistent notification, tried three times
-10 minutes apart, and clears them when that template's next run is green. Not noticed: a run that
-never started, such as a schedule missed while the Pi was off or Semaphore being down.
+10 minutes apart, and clears them when that template's next run is green.
+
+**A backup that stopped running reaches the phone too.** A run that never starts sends no
+failure. The Pi was off at 07:00, Semaphore is down, or the schedule is gone. So each green *Back
+up to the NAS* sets `input_datetime.semaphore_backup_last_ok`. After 8 days without one,
+`binary_sensor.semaphore_backup_overdue` turns on. The phone is then told every morning at 09:00,
+until a backup is green. The package finds the task by its name. `test-semaphore-setup.sh` fails
+when the template is renamed. The other schedules have no such watchdog.
 
 **Nothing of it is published.** The logs name hosts and print what the hosts answered; they are in
 Semaphore's database, the `semaphore-data` volume.
