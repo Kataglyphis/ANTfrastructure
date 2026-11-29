@@ -166,6 +166,17 @@
       ansible.builtin.command: /usr/sbin/shutdown -r +2
       when: update_needs_reboot and inventory_hostname in groups['control']
 
+    # Semaphore runs this play, so a timer of the host recreates it on the pulled image once the run is over.
+    - name: Recreate the services that run this update, after it has ended
+      ansible.builtin.command:
+        argv: "{{ ['systemd-run', '--user', '--collect', '--on-active=90', '--unit=compose-recreate-' + (item | hash('sha1'))[:8],
+          '--working-directory=' + playbook_dir + '/../../..', '--setenv=PATH=/usr/local/sbin:/usr/sbin:/sbin:' + ansible_env.PATH,
+          'nerdctl', 'compose', '-f', item, 'up', '-d', '--force-recreate'] + managed_compose_deferred_services }}"
+      become: false
+      loop: "{{ managed_compose_projects | default([]) }}"
+      when: managed_compose_deferred_services | default([]) | length > 0
+      changed_when: true
+
 - name: Report the hosts that were not updated
   hosts: fleet
   gather_facts: false

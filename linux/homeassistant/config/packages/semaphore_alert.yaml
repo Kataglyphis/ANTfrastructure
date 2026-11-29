@@ -27,9 +27,18 @@ automation:
                   notification_id: "{{ tag }}"
                   title: "Semaphore: {{ title }} failed"
                   message: "{{ task.text | default('') }}. The log is in Semaphore, port 3000 on this host."
-              # The minimal companion app gets pushes only while connected, so a later try reaches it.
+              - variables:
+                  open: "{{ states('input_text.semaphore_failed').split() }}"
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.semaphore_failed
+                data:
+                  value: "{{ (open + [tag]) | unique | join(' ') }}"
+              # A second failure of the same task leaves the tries to the first one's loop.
+              - condition: "{{ tag not in open }}"
+              # The minimal companion app gets pushes only while connected, so it is tried for a day, or until it is swiped away or the task is green.
               - repeat:
-                  count: 3
+                  while: "{{ tag in states('input_text.semaphore_failed').split() and repeat.index <= 48 }}"
                   sequence:
                     - action: notify.mobile_app_le2123
                       continue_on_error: true
@@ -39,7 +48,7 @@ automation:
                         data:
                           tag: "{{ tag }}"
                           alert_once: true
-                    - delay: "00:10:00"
+                    - delay: "00:30:00"
           - conditions: "{{ task.color | default('') == 'good' and title in watched }}"
             sequence:
               - action: input_datetime.set_datetime
@@ -47,16 +56,14 @@ automation:
                   entity_id: "{{ watched[title] }}"
                 data:
                   timestamp: "{{ now().timestamp() }}"
-              - action: persistent_notification.dismiss
-                data:
-                  notification_id: "{{ tag }}"
-              - action: notify.mobile_app_le2123
-                continue_on_error: true
-                data:
-                  message: clear_notification
-                  data:
-                    tag: "{{ tag }}"
-        default:
+      # Whatever is not red ends that task's tries and clears its notice.
+      - if: "{{ task.color | default('') != 'danger' }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.semaphore_failed
+            data:
+              value: "{{ states('input_text.semaphore_failed').split() | reject('eq', tag) | join(' ') }}"
           - action: persistent_notification.dismiss
             data:
               notification_id: "{{ tag }}"
@@ -66,6 +73,31 @@ automation:
               message: clear_notification
               data:
                 tag: "{{ tag }}"
+
+  - id: semaphore_failed_seen
+    alias: A Semaphore failure swiped away on the phone was seen (end its tries)
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_cleared
+    conditions: "{{ (trigger.event.data.tag | default('')).startswith('semaphore-') }}"
+    actions:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.semaphore_failed
+        data:
+          value: "{{ states('input_text.semaphore_failed').split() | reject('eq', trigger.event.data.tag) | join(' ') }}"
+
+  - id: semaphore_failed_reset
+    alias: Semaphore's open failures start empty (a restart ends their tries)
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.semaphore_failed
+        data:
+          value: ""
 
   - id: semaphore_task_overdue
     alias: A weekly Semaphore task is overdue (phone)
@@ -123,6 +155,12 @@ automation:
           message: clear_notification
           data:
             tag: "{{ trigger.entity_id | slugify }}"
+
+input_text:
+  # The tags of the failed tasks whose notice is still being tried, space-separated.
+  semaphore_failed:
+    name: Semaphore, failed tasks being told
+    max: 255
 
 input_datetime:
   semaphore_backup_last_ok:

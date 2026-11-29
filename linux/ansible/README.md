@@ -97,6 +97,7 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 | --- | --- |
 | `managed_compose_projects` | `nerdctl compose pull` + `up -d --force-recreate` per file — updates the HA/glances containers (force-recreate is REQUIRED under nerdctl; the stack bounces weekly) |
 | `managed_compose_services` | the services that are recreated, `[homeassistant, glances]` on pi-1; empty recreates all of them, Semaphore too, which ends the run |
+| `managed_compose_deferred_services` | the services that run the update, `[semaphore]` on pi-1: a timer of the host (`systemd-run --user`) recreates them 90 s after the play has scheduled it, when the run is over |
 | `report_nerdctl_upstream` | report-only: installed nerdctl vs latest GitHub release. The upgrade itself stays deliberate — `NERDCTL_INSTALL_CONFIRM=1 linux/host-config/install-nerdctl-full.sh` (it stops both containerd lanes and bounces every container) |
 | `update_garage` | the Garage S3 store, a binary outside apt (`tasks/update-garage.yml`): the newest stable release of the installed major version, from Garage's release list and download server. Before the swap a metadata snapshot; after it Garage must report itself healthy, on the new version, with its S3 port open, or the previous binary goes back and the run goes on. A new major is only reported (`GARAGE: v… is out`), since Garage needs its own migration between majors. Garage publishes no checksums, so the check is that the download reports the version it was fetched as. Paths and port: `garage_binary`, `garage_config_file`, `garage_systemd_unit`, `garage_s3_api_port` |
 | `manage_ansible_venv` | `pip install -U ansible` into the host's `~/venvs/ansible` (`ansible_venv_dir` moves it), runs LAST so a broken release cannot take down the lanes that use it |
@@ -158,13 +159,16 @@ entries prove its checks can fail. Not covered: the real API, and a run.
   ```
   and `ansible_host: 127.0.0.1` with `ansible_user` in `host_vars/pi-1.yml`.
 - The image's Ansible is the full community package and is updated with the image. The tag is
-  pinned in the compose file, and the weekly update does not recreate Semaphore.
+  pinned in the compose file, and Renovate proposes each new one. The weekly update pulls what the
+  live checkout pins. The host then recreates Semaphore after the run
+  (`managed_compose_deferred_services`). So a merged bump is live after the next Sunday.
 
 **A failed task reaches the phone.** Semaphore posts every finished task to a Home Assistant
 webhook (`SEMAPHORE_SLACK_ALERT` and `SEMAPHORE_SLACK_URL` in `semaphore.env`, Slack's format,
 and *Allow alerts* on the project). `packages/semaphore_alert.yaml` in the Home Assistant
-configuration turns a failed one into a push and a persistent notification, tried three times
-10 minutes apart, and clears them when that template's next run is green.
+configuration turns a failed one into a push and a persistent notification. The minimal companion
+app gets a push only while it is connected. So the push is sent again every 30 minutes for a
+day, until it is swiped away on the phone or that template's next run is green.
 
 **A backup or update that stopped running reaches the phone too.** A run that never starts sends
 no failure. The Pi was off at that hour, Semaphore is down, or the schedule is gone. So each green
@@ -174,7 +178,9 @@ every morning at 09:00, until that task is green. The package finds both tasks b
 `test-semaphore-setup.sh` fails when one is renamed. The three small lanes have no such watchdog.
 
 **Nothing of it is published.** The logs name hosts and print what the hosts answered; they are in
-Semaphore's database, the `semaphore-data` volume.
+Semaphore's database, the `semaphore-data` volume. The weekly backup takes it along. SQLite's own
+backup writes a snapshot (`backup_sqlite_snapshots`). The snapshot is one of pi-1's
+`backup_secret_paths`. So it reaches the NAS inside the age bundle.
 
 **A host that is off does not stop the run** (2026-10-16). Under `serial: 1` every host is its own
 batch, and Ansible ends a play when a whole batch fails (`playbook_executor.py`): one camera
@@ -322,7 +328,8 @@ CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_del
 30 s apart), `backup_age_recipients`, `backup_homeassistant` and
 `backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_aio_repo` and
 `backup_nextcloud_aio_archives_list`, `backup_max_age_hours`, `backup_homeassistant_keep`,
-`backup_secrets_keep`. The template is `host_vars/pi-2.yml.example`.
+`backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
+that is snapshotted before the bundle). The template is `host_vars/pi-2.yml.example`.
 
 ### Restoring
 

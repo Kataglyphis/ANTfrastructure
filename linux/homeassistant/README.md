@@ -171,10 +171,11 @@ Semaphore posts each finished task to the webhook `semaphore_webhook_id` (`secre
 The phone also hears of a missed week: the backup to the NAS and the fleet's update each have a
 watchdog. It turns on after 8 days without a green run.
 
-- Its image tag is pinned in `compose.yaml`: bump it there, then
+- Its image tag is pinned in `compose.yaml`. The weekly update recreates it on the pinned image
+  after its run; by hand:
   `nerdctl compose -f linux/homeassistant/compose.yaml up -d --force-recreate semaphore`.
 - Its database and config are the volumes `homeassistant_semaphore-data` and
-  `homeassistant_semaphore-config`. `semaphore.env` holds the admin login and the key that encrypts
+  `homeassistant_semaphore-config`. The weekly backup carries a snapshot of the database to the NAS. `semaphore.env` holds the admin login and the key that encrypts
   the database's Key Store.
 - `configuration.yaml` loads every file in `config/packages/` (`homeassistant: packages:
   !include_dir_named packages`), so a feature is one file, not edits all over `configuration.yaml`.
