@@ -167,8 +167,9 @@ their logs: [`../ansible/README.md` § Semaphore UI](../ansible/README.md#semaph
 2026-11-29 Home Assistant showed them itself, on an **Ansible** page fed by two status files; the
 page and its sensors are gone. What stays is the phone notification, now for every failed task:
 Semaphore posts each finished task to the webhook `semaphore_webhook_id` (`secrets.yaml`), and
-`config/packages/semaphore_alert.yaml` pushes a failed one and clears it on the next green run. It
-also tells the phone when the backup to the NAS had no green run for 8 days.
+`config/packages/semaphore_alert.yaml` pushes a failed one and clears it on the next green run.
+The phone also hears of a missed week: the backup to the NAS and the fleet's update each have a
+watchdog. It turns on after 8 days without a green run.
 
 - Its image tag is pinned in `compose.yaml`: bump it there, then
   `nerdctl compose -f linux/homeassistant/compose.yaml up -d --force-recreate semaphore`.

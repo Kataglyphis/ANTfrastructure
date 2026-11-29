@@ -14,7 +14,6 @@ and SSH config for this machine's fleet live here.
 | `pi-1` | Raspberry Pi 5 (control node, Home Assistant, Semaphore) | SSH to `127.0.0.1` |
 | `pi-2` | Raspberry Pi 3, Debian 13 | SSH |
 | `catcam-2` | Raspberry Pi 5 (cat cam), Debian 13 | SSH |
-| `pi-3` | Raspberry Pi 4, Debian 13 | SSH |
 | `srv-1` | Ubuntu 26.04 server, reached over WireGuard | SSH (as root) |
 | `sbc-1` | SpacemiT K3 (riscv-class SBC), Ubuntu 26.04 | SSH |
 | `win-1` | Windows 11 ARM Pro | SSH + PowerShell (`ansible.windows`) |
@@ -167,12 +166,12 @@ and *Allow alerts* on the project). `packages/semaphore_alert.yaml` in the Home 
 configuration turns a failed one into a push and a persistent notification, tried three times
 10 minutes apart, and clears them when that template's next run is green.
 
-**A backup that stopped running reaches the phone too.** A run that never starts sends no
-failure. The Pi was off at 07:00, Semaphore is down, or the schedule is gone. So each green *Back
-up to the NAS* sets `input_datetime.semaphore_backup_last_ok`. After 8 days without one,
-`binary_sensor.semaphore_backup_overdue` turns on. The phone is then told every morning at 09:00,
-until a backup is green. The package finds the task by its name. `test-semaphore-setup.sh` fails
-when the template is renamed. The other schedules have no such watchdog.
+**A backup or update that stopped running reaches the phone too.** A run that never starts sends
+no failure. The Pi was off at that hour, Semaphore is down, or the schedule is gone. So each green
+*Back up to the NAS* and each green *Update the fleet* sets its `input_datetime.semaphore_*_last_ok`.
+After 8 days without one, its `binary_sensor.semaphore_*_overdue` turns on. The phone is then told
+every morning at 09:00, until that task is green. The package finds both tasks by their names.
+`test-semaphore-setup.sh` fails when one is renamed. The three small lanes have no such watchdog.
 
 **Nothing of it is published.** The logs name hosts and print what the hosts answered; they are in
 Semaphore's database, the `semaphore-data` volume.

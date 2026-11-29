@@ -80,6 +80,9 @@
     - name: Update the container stacks
       when: managed_compose_projects | default([]) | length > 0
       become: false
+      # An SSH session without a login shell has no sbin in PATH, and nerdctl needs iptables from there.
+      environment:
+        PATH: "/usr/local/sbin:/usr/sbin:/sbin:{{ ansible_env.PATH }}"
       block:
         - name: Pull new images
           ansible.builtin.command:

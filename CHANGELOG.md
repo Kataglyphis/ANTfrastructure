@@ -36,8 +36,11 @@
   steps inside `update.yml`; `update_tasmota`, `update_bitshake` and `manage_windows_updates` are gone.
 - Every failed task reaches the phone: Semaphore posts each finished task to a Home Assistant webhook, and
   `packages/semaphore_alert.yaml` pushes a failed one and clears it on that template's next green run. It also
-  tells the phone, every morning, when the backup to the NAS had no green run for 8 days: a run that never starts
-  sends no failure.
+  tells the phone, every morning, when the backup to the NAS or the fleet's update had no green run for 8 days: a
+  run that never starts sends no failure.
+- `pi-3` left the fleet: the owner retired the host.
+- `update.yml` gives its container step a `PATH` with the sbin directories. The first run through Semaphore failed
+  there: an SSH session without a login shell has none, and `nerdctl` found no `iptables`.
 - Removed: Home Assistant's **Ansible** page, `packages/ansible_update.yaml` and `packages/ansible_backup.yaml`,
   `run-update.sh`, `ansible_run_status.py`, its suite and its two
   `mutations.json` entries, the four systemd units and `playbooks/schedule.yml`.

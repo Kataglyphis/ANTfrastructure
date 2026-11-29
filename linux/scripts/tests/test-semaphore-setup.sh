@@ -78,9 +78,12 @@ t_assert_eq "playbooks/update-bitshake.yml" "$(_playbook_of "$(_scheduled '40 3 
 t_assert_eq "playbooks/update-windows.yml" "$(_playbook_of "$(_scheduled '50 3 * * 0')")"
 t_assert_eq "5" "$(rows project_1_schedules 'length')"
 
-t_case "the backup keeps the name Home Assistant's overdue watchdog counts green runs by"
-_watched="$(sed -n "s/.*title == '\\(.*\\)' }}\"\$/\\1/p" "${ANSIBLE_DIR}/../homeassistant/config/packages/semaphore_alert.yaml")"
-t_assert_eq "playbooks/backup.yml" "$(rows project_1_templates "$(printf '.[] | select(.name == "%s") | .playbook' "${_watched}")")"
+t_case "the backup and the update keep the names Home Assistant's overdue watchdogs count green runs by"
+_package="${ANSIBLE_DIR}/../homeassistant/config/packages/semaphore_alert.yaml"
+_watched_playbooks="$(sed -n 's/^ *\(.*\): input_datetime\.semaphore_[a-z]*_last_ok$/\1/p' "${_package}" | while IFS= read -r _name; do
+  rows project_1_templates "$(printf '.[] | select(.name == "%s") | .playbook' "${_name}")"
+done | sort | tr '\n' ' ')"
+t_assert_eq "playbooks/backup.yml playbooks/update.yml " "${_watched_playbooks}"
 
 t_case "the password reaches curl on stdin, never as an argument"
 t_assert_fails grep -q -e S3CRET-PW "${_work}/api/argv.log"

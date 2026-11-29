@@ -320,9 +320,9 @@ linux/hailo-sdk/README.md | avg-sentence | 18.1
 linux/hailo-sdk/README.md | long-share | 0.0
 linux/hailo-sdk/README.md | ids-per-k | 0.0
 linux/hailo-sdk/README.md | bold-per-k | 4.0
-linux/homeassistant/README.md | avg-sentence | 21.3
-linux/homeassistant/README.md | long-share | 17.0
-linux/homeassistant/README.md | ids-per-k | 9.8
+linux/homeassistant/README.md | avg-sentence | 21.1
+linux/homeassistant/README.md | long-share | 16.7
+linux/homeassistant/README.md | ids-per-k | 9.6
 linux/homeassistant/README.md | bold-per-k | 4.4
 linux/jetson-webcam/README.md | avg-sentence | 20.3
 linux/jetson-webcam/README.md | long-share | 20.0
