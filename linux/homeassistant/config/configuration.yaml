@@ -32,7 +32,7 @@ logger:
     aiodhcpwatcher: critical
 
 homeassistant:
-  # One file per feature in packages/ (packages/ansible_update.yaml: the weekly Ansible run).
+  # One file per feature in packages/ (packages/catcam_performance.yaml: the cat cams' model time).
   packages: !include_dir_named packages
   customize:
     # Tasmota counters arrive without the metadata the Energy dashboard needs.
@@ -310,12 +310,6 @@ counter:
 
 lovelace:
   dashboards:
-    ansible-update:
-      mode: yaml
-      title: Ansible
-      icon: mdi:ansible
-      show_in_sidebar: true
-      filename: dashboards/ansible.yaml
     katze-cam:
       mode: yaml
       title: Katze

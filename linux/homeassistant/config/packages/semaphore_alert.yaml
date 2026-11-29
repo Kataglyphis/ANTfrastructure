@@ -1,0 +1,48 @@
+# Semaphore posts every finished task here in Slack's format (SEMAPHORE_SLACK_URL in ../../semaphore.env); a failed one goes to the phone.
+automation:
+  - id: semaphore_task_alert
+    alias: Semaphore task failed (phone)
+    # Parallel: one failed task's later tries must not hold back the next task's notice.
+    mode: parallel
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret semaphore_webhook_id
+        allowed_methods: [POST]
+        local_only: true
+    variables:
+      task: "{{ (trigger.json.attachments | default([{}]))[0] }}"
+      title: "{{ task.title | default('Task') | replace('Task: ', '') }}"
+      # One notice per template, so a green run clears its own red one.
+      tag: "semaphore-{{ title | slugify }}"
+    actions:
+      - choose:
+          - conditions: "{{ task.color | default('') == 'danger' }}"
+            sequence:
+              - action: persistent_notification.create
+                data:
+                  notification_id: "{{ tag }}"
+                  title: "Semaphore: {{ title }} failed"
+                  message: "{{ task.text | default('') }}. The log is in Semaphore, port 3000 on this host."
+              # The minimal companion app gets pushes only while connected, so a later try reaches it.
+              - repeat:
+                  count: 3
+                  sequence:
+                    - action: notify.mobile_app_le2123
+                      continue_on_error: true
+                      data:
+                        title: "❌ Semaphore: {{ title }} failed"
+                        message: "{{ task.text | default('') }}"
+                        data:
+                          tag: "{{ tag }}"
+                          alert_once: true
+                    - delay: "00:10:00"
+        default:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: "{{ tag }}"
+          - action: notify.mobile_app_le2123
+            continue_on_error: true
+            data:
+              message: clear_notification
+              data:
+                tag: "{{ tag }}"

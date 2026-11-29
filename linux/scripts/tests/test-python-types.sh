@@ -42,9 +42,9 @@ _set_sibling_client() {
 }
 
 _assert_clean_quality() {
-  t_assert_contains "$1" "ty quality gate: clean (160 files)"
+  t_assert_contains "$1" "ty quality gate: clean (159 files)"
   t_assert_contains "$1" "ty Windows gate: clean (1 files)"
-  t_assert_contains "$1" "Linux Python report: clean (160 files)"
+  t_assert_contains "$1" "Linux Python report: clean (159 files)"
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
@@ -91,7 +91,6 @@ _set_answer "${ROOT}/linux/scripts/tests/media-pin-advisory-tests.py" 42
 _set_answer "${ROOT}/linux/scripts/tests/directory_visitor_tests.py" 42
 _set_answer "${ROOT}/linux/scripts/tests/verified_installer_tests.py" 42
 _set_answer "${ROOT}/linux/scripts/tests/toolchain_download_loader_tests.py" 42
-_set_answer "${ROOT}/linux/ansible/scripts/ansible_run_status.py" 42
 printf 'import cv2\nimport torch\nimport torchvision\ndef answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/jetson-webcam/app.py"
 _set_answer "${ROOT}/linux/scripts/tests/smoke-query-contract-tests.py" 42
 _set_answer "${ROOT}/linux/scripts/tests/clang_job_policy_tests.py" 42
@@ -235,9 +234,9 @@ t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-private-returns-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-parameters-returns-gate.txt"
-  t_assert_contains "${out}" "Ruff signature annotation gate: clean (167 files)"
-  t_assert_contains "${out}" "Ruff private return gate: clean (167 files)"
-  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (154 files)"
+  t_assert_contains "${out}" "Ruff signature annotation gate: clean (166 files)"
+  t_assert_contains "${out}" "Ruff private return gate: clean (166 files)"
+  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (153 files)"
 
 for sibling in "${sibling_clients[@]}"; do
   _set_answer "${ROOT}/${sibling%%:*}" 42
@@ -479,7 +478,6 @@ parameter_targets=(
   linux/scripts/tests/clang_job_policy_tests.py \
   linux/scripts/tests/smoke-query-contract-tests.py \
   linux/jetson-webcam/app.py \
-  linux/ansible/scripts/ansible_run_status.py \
   linux/scripts/develop_red.py linux/scripts/layer-audit.py \
   linux/scripts/renovate_audit.py linux/scripts/renovate_cmake.py linux/scripts/renovate_locator.py linux/scripts/renovate_pep_git.py linux/scripts/renovate_planner.py linux/scripts/renovate_uv_exports.py \
   linux/scripts/verify_large_files.py linux/scripts/verify_masked_assignments.py \

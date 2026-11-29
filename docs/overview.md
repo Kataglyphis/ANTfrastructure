@@ -328,8 +328,8 @@ Moved from the README on 2026-10-19.
 Besides the build images and the shared CI surface, this repository carries the owner's
 **personal operations stacks**: Home Assistant under
 [`linux/homeassistant/`](../linux/homeassistant/README.md), Nextcloud AIO under
-[`linux/nextcloud-aio/`](../linux/nextcloud-aio/README.md), and the Ansible install on the host
-(pip in a venv, per the official docs) under [`linux/ansible/`](../linux/ansible/README.md). They
+[`linux/nextcloud-aio/`](../linux/nextcloud-aio/README.md), and the Ansible playbooks,
+which Semaphore UI runs, under [`linux/ansible/`](../linux/ansible/README.md). They
 are not build infrastructure, and not here by accident: one owner, one host, one place for the
 compose files, the `.env.example` contracts and the runbooks that go with them. Anything in this
 repository that claims it is build infrastructure *only* is wrong; the declared topic includes

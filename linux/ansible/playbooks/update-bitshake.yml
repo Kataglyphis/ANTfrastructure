@@ -1,5 +1,5 @@
 ---
-# Deliberate, never scheduled: a failed flash takes the energy data offline (README § bitShake).
+# A failed flash takes the energy data offline (README § bitShake), so it flashes only when the manifest differs.
 - name: Update the bitShake SmartMeterReader (firmware + SMR app)
   hosts: pi-1
   gather_facts: false

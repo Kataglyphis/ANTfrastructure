@@ -19,6 +19,9 @@
   hosts: fleet:&update_reachable
   become: true
   serial: 1
+  vars:
+    # The host's venv for runs by hand: lookup('env', 'HOME') would name the Semaphore container's home.
+    update_venv: "{{ ansible_venv_dir | default('/home/' + ansible_user | default('') + '/venvs/ansible') }}"
   tasks:
     - name: Refresh the apt cache
       ansible.builtin.apt:
@@ -88,9 +91,9 @@
           changed_when: true
 
         - name: Recreate the containers on the new images
-          # force-recreate is REQUIRED under nerdctl: it keeps a running container on its old image.
+          # force-recreate: nerdctl keeps a running container on its old image; the service list spares Semaphore, which runs this.
           ansible.builtin.command:
-            cmd: nerdctl compose -f "{{ item }}" up -d --force-recreate
+            cmd: nerdctl compose -f "{{ item }}" up -d --force-recreate {{ managed_compose_services | default([]) | join(' ') }}
             chdir: "{{ playbook_dir }}/../../.."
           loop: "{{ managed_compose_projects }}"
           register: update_compose_up
@@ -141,49 +144,9 @@
              else '— current' }}
       when: report_nerdctl_upstream | default(false)
 
-    - name: Update the stock Tasmota plugs (separate playbook, same lane)
-      ansible.builtin.command:
-        cmd: "{{ lookup('env', 'HOME') }}/venvs/ansible/bin/ansible-playbook playbooks/update-tasmota.yml"
-        chdir: "{{ playbook_dir }}/.."
-      when: update_tasmota | default(false)
-      register: tasmota_update_run
-      changed_when: false
-
-    - name: Tasmota update lane failed — surface it (the run stays green for the Pis)
-      ansible.builtin.debug:
-        msg: "{{ tasmota_update_run.stdout_lines[-6:] | default([]) }}"
-      when: update_tasmota | default(false) and tasmota_update_run.rc | default(0) != 0
-
-    - name: Update the bitShake SmartMeterReader (only if the manifest differs)
-      ansible.builtin.command:
-        cmd: "{{ lookup('env', 'HOME') }}/venvs/ansible/bin/ansible-playbook playbooks/update-bitshake.yml"
-        chdir: "{{ playbook_dir }}/.."
-      when: update_bitshake | default(false)
-      register: bitshake_update_run
-      changed_when: false
-
-    - name: bitShake update lane failed — surface it (the run stays green for the Pis)
-      ansible.builtin.debug:
-        msg: "{{ bitshake_update_run.stdout_lines[-6:] | default([]) }}"
-      when: update_bitshake | default(false) and bitshake_update_run.rc | default(0) != 0
-
-    - name: Update the Windows hosts (separate playbook, same lane)
-      ansible.builtin.command:
-        cmd: "{{ lookup('env', 'HOME') }}/venvs/ansible/bin/ansible-playbook playbooks/update-windows.yml"
-        chdir: "{{ playbook_dir }}/.."
-      when: manage_windows_updates | default(false)
-      register: windows_update_run
-      changed_when: false
-
-    - name: Windows update lane failed — surface it (the run stays green for the Pis)
-      ansible.builtin.debug:
-        msg: "{{ windows_update_run.stdout_lines[-8:] }}"
-      when: manage_windows_updates | default(false) and windows_update_run.rc != 0
-
-    - name: Upgrade the ansible venv itself (last — a broken release must not kill the installing run)
-      # lookup runs CONTROLLER-side: facts were gathered under become, so their HOME is /root.
+    - name: Upgrade the host's ansible venv, kept for runs by hand
       ansible.builtin.pip:
-        executable: "{{ lookup('env', 'HOME') }}/venvs/ansible/bin/pip"
+        executable: "{{ update_venv }}/bin/pip"
         name: ansible
         state: latest
       become: false
@@ -194,11 +157,11 @@
     - name: Reboot now and wait (remote hosts only)
       ansible.builtin.reboot:
         reboot_timeout: 600
-      when: update_needs_reboot and ansible_connection != 'local'
+      when: update_needs_reboot and inventory_hostname not in groups['control']
 
     - name: Schedule a delayed reboot (control node; inline would kill the run)
       ansible.builtin.command: /usr/sbin/shutdown -r +2
-      when: update_needs_reboot and ansible_connection == 'local'
+      when: update_needs_reboot and inventory_hostname in groups['control']
 
 - name: Report the hosts that were not updated
   hosts: fleet

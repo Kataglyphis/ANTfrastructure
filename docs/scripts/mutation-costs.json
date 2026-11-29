@@ -99,10 +99,6 @@
   "baseline": 0.78,
   "per_entry": 0.83
  },
- "bash linux/scripts/tests/test-ansible-run-status.sh": {
-  "baseline": 14.56,
-  "per_entry": 15.7
- },
  "bash linux/scripts/tests/test-app-packaging-api.sh": {
   "baseline": 1.8,
   "per_entry": 1.19
@@ -2578,6 +2574,10 @@
  "bash linux/scripts/tests/test-select-disk-cleanup.sh": {
   "baseline": 0.2,
   "per_entry": 0.2
+ },
+ "bash linux/scripts/tests/test-semaphore-setup.sh": {
+  "baseline": 2.62,
+  "per_entry": 2.45
  },
  "bash linux/scripts/tests/test-setup-package-image.sh": {
   "baseline": 4.49,
