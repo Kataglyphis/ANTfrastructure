@@ -1473,7 +1473,10 @@ The runner exits with the engine's status, so a run killed at its cap exits 137.
 **How old the image is.** Every run prints one line on stderr before the command starts:
 `run-in-ci-image.sh: image <ref>, local copy created <date>`, or `no local copy; the engine pulls it`.
 A month-old local `:latest` without GTK 4 once looked like broken code. The line is on stderr, so
-the command's stdout stays the command's.
+the command's stdout stays the command's. A local copy older than `RUN_IN_CI_IMAGE_MAX_AGE_DAYS` (default 7) is pulled
+again for the run's platform before the run, since a three-week-old copy once graded a branch with another toolchain
+than CI's. `0` keeps any local copy; a failed pull warns and runs the old copy, so an offline host still builds.
+`test-run-in-ci-image-age.sh` holds both over a fake engine.
 
 Not covered: bind mounts beyond the checkout and the hub scripts, devices (`--device`), GPU flags and
 a network other than the default. Tests: `proof_workflow_tests.py` with an engine that records its

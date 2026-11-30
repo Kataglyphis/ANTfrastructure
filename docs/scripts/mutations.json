@@ -38529,6 +38529,22 @@
   "why": "A container killed at its memory cap exits 137; a runner that flattens it to 1 hides the cap behind an ordinary failure."
  },
  {
+  "id": "host.run-image-stale-copy-pulled",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"${AGE_DAYS}\" ] && [ \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\" -gt 0 ] && [ \"${AGE_DAYS}\" -gt \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "A three-week-old local :latest graded a branch with another toolchain than CI's; a copy over the limit is pulled."
+ },
+ {
+  "id": "host.run-image-failed-pull-runs-old-copy",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  if \"${ENGINE}\" pull \"${ON_PLATFORM[@]}\" \"${IMAGE}\" >&2; then",
+  "replace": "  \"${ENGINE}\" pull \"${ON_PLATFORM[@]}\" \"${IMAGE}\" >&2 || die \"could not pull ${IMAGE}\"; if true; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "An offline host must still build on its old copy; a failed refresh warns instead of stopping the run."
+ },
+ {
   "id": "quality-report.perf-engine-security-option",
   "target": "linux/scripts/tests/quality_report_perf_tests.py",
   "find": "    --name|--platform|--security-opt) shift 2 ;;",

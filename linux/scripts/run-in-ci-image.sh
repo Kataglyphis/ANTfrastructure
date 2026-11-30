@@ -19,6 +19,8 @@ USER_SPEC=""
 # Owned at the reader, not in lint-env-knobs.allow: empty means no cap, the default an operator overrides.
 : "${RUN_IN_CI_IMAGE_MEMORY:=}"
 : "${RUN_IN_CI_IMAGE_CPUS:=}"
+# A local copy older than this many days is pulled again before the run; 0 keeps any local copy.
+: "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS:=7}"
 # A cap turns a runaway build into one killed container instead of a host that swaps until it freezes.
 MEMORY="${RUN_IN_CI_IMAGE_MEMORY:-}"
 CPUS="${RUN_IN_CI_IMAGE_CPUS:-}"
@@ -65,6 +67,8 @@ done
 [ -z "${MEMORY}" ] || [[ "${MEMORY}" =~ ^[1-9][0-9]*[kmgKMG]?$ ]] || die "--memory needs a size like 12g, got \"${MEMORY}\""
 [ -z "${CPUS}" ] || [[ "${CPUS}" =~ ^[0-9]+(\.[0-9]+)?$ && ! "${CPUS}" =~ ^0+(\.0+)?$ ]] \
   || die "--cpus needs a positive number like 6 or 2.5, got \"${CPUS}\""
+[[ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" =~ ^[0-9]+$ ]] \
+  || die "RUN_IN_CI_IMAGE_MAX_AGE_DAYS needs whole days like 7, got \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\""
 
 if [ -z "${ENGINE}" ]; then
   if command -v nerdctl >/dev/null 2>&1; then ENGINE=nerdctl; else ENGINE=docker; fi
@@ -86,16 +90,36 @@ if [ -z "${USER_SPEC}" ] && [ "$(uname -s)" = Linux ] \
   [[ " ${ENVS[*]%%=*} " == *" TAR_OPTIONS "* ]] || ENVS+=(TAR_OPTIONS=--no-same-owner)
 fi
 
+ON_PLATFORM=()
+[ -z "${PLATFORM}" ] || ON_PLATFORM=(--platform "${PLATFORM}")
+
+# image_age_days <created>: whole days since an engine's Created stamp; nothing when date cannot read it.
+image_age_days() {
+  local created_at
+  created_at="$(date -d "$1" +%s 2>/dev/null)" || return 0
+  echo $(( ($(date +%s) - created_at) / 86400 ))
+}
+
 # A month-old local copy reads as broken code, so every run says how old the image is.
 CREATED="$(engine_says image inspect --format '{{.Created}}' "${IMAGE}")"
+AGE_DAYS=""
+[ -z "${CREATED}" ] || AGE_DAYS="$(image_age_days "${CREATED}")"
+# A three-week-old local :latest once graded a branch with another toolchain than CI's, so a stale copy is pulled.
+if [ -n "${AGE_DAYS}" ] && [ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" -gt 0 ] && [ "${AGE_DAYS}" -gt "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" ]; then
+  printf 'run-in-ci-image.sh: the local copy of %s is %s days old (over %s); pulling the current one\n' \
+    "${IMAGE}" "${AGE_DAYS}" "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" >&2
+  if "${ENGINE}" pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2; then
+    CREATED="$(engine_says image inspect --format '{{.Created}}' "${IMAGE}")"
+  else
+    printf 'run-in-ci-image.sh: WARNING: could not pull %s; running the %s-day-old local copy\n' "${IMAGE}" "${AGE_DAYS}" >&2
+  fi
+fi
 if [ -n "${CREATED}" ]; then AGE="local copy created ${CREATED}"; else AGE="no local copy; the engine pulls it"; fi
 LIMITS=""
 [ -z "${MEMORY}" ] || LIMITS+=", memory ${MEMORY}"
 [ -z "${CPUS}" ] || LIMITS+=", ${CPUS} cpus"
 printf 'run-in-ci-image.sh: image %s, %s%s\n' "${IMAGE}" "${AGE}" "${LIMITS}" >&2
 
-ON_PLATFORM=()
-[ -z "${PLATFORM}" ] || ON_PLATFORM=(--platform "${PLATFORM}")
 COMMON=("${ON_PLATFORM[@]}")
 if [ "${ENGINE##*/}" = nerdctl ]; then COMMON+=(--security-opt apparmor=unconfined); fi
 

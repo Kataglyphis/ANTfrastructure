@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-30 — run-in-ci-image.sh pulls a local copy older than a week
+
+- `run-in-ci-image.sh` printed the local copy's age on every run but never refreshed it, so a three-week-old
+  `:latest` built and tested BeschleunigerBallett's branches with another toolchain and Mesa than CI's. A copy older
+  than `RUN_IN_CI_IMAGE_MAX_AGE_DAYS` (default 7) is now pulled for the run's platform first; `0` keeps any copy, and
+  a failed pull warns and runs the old one. `test-run-in-ci-image-age.sh` holds it over a fake engine (13 assertions);
+  recipes `host.run-image-stale-copy-pulled` and `host.run-image-failed-pull-runs-old-copy` turn it red.
+
 ## 2026-11-29 — Semaphore updates itself, its history is backed up, and a failure is told until it is seen
 
 - `update.yml` has the host recreate the services that run it (`managed_compose_deferred_services`, Semaphore) through

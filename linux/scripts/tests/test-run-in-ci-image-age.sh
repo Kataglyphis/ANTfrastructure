@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# run-in-ci-image.sh pulls a local copy older than RUN_IN_CI_IMAGE_MAX_AGE_DAYS, over a fake engine. See docs/shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image
+set -u
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${TESTS_DIR}/test-harness.sh"
+RUNNER="${TESTS_DIR}/../run-in-ci-image.sh"
+
+w="$(mktemp -d)"
+trap 'rm -rf "${w}"' EXIT
+mkdir -p "${w}/bin" "${w}/repo"
+# The fake nerdctl reports FAKE_CREATED as the image's Created stamp, records pulls and runs, and fails a pull on FAKE_PULL_RC.
+cat > "${w}/bin/nerdctl" <<EOF
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "image inspect") [[ "\$*" == *Created* ]] && printf '%s\n' "\${FAKE_CREATED:-}"; exit 0 ;;
+esac
+case "\$1" in
+  pull) printf '%s\n' "\$*" >> "${w}/pull.args"; exit "\${FAKE_PULL_RC:-0}" ;;
+  run) printf '%s\n' "\$*" > "${w}/run.args"; exit 0 ;;
+esac
+exit 0
+EOF
+chmod +x "${w}/bin/nerdctl"
+
+# _run [NAME=VALUE...]: one runner call over the fake engine, its stderr in ${w}/err.
+_run() {
+  rm -f "${w}/run.args" "${w}/pull.args"
+  env -u RUN_IN_CI_IMAGE_MAX_AGE_DAYS "$@" bash "${RUNNER}" "${w}/repo" \
+    --engine "${w}/bin/nerdctl" --image example/ci:latest --platform linux/arm64 -- true 2>"${w}/err"
+}
+_days_ago() { date -u -d "$1 days ago" +%Y-%m-%dT%H:%M:%SZ; }
+
+t_case "a copy older than the default week is pulled for its platform before the run"
+_run FAKE_CREATED="$(_days_ago 21)"
+t_assert_grep "${w}/pull.args" '^pull --platform linux/arm64 example/ci:latest$'
+t_assert_grep "${w}/err" 'is 21 days old \(over 7\); pulling the current one'
+t_assert_eq 0 "$(t_rc test -e "${w}/run.args")" "the run follows the pull"
+
+t_case "a copy within the limit is not pulled"
+_run FAKE_CREATED="$(_days_ago 3)"
+t_assert_eq 1 "$(t_rc test -e "${w}/pull.args")" "no pull for a three-day-old copy"
+t_assert_eq 0 "$(t_rc test -e "${w}/run.args")" "the run goes ahead"
+
+t_case "the environment sets the limit, and 0 keeps any local copy"
+_run FAKE_CREATED="$(_days_ago 3)" RUN_IN_CI_IMAGE_MAX_AGE_DAYS=2
+t_assert_grep "${w}/err" 'is 3 days old \(over 2\)'
+_run FAKE_CREATED="$(_days_ago 400)" RUN_IN_CI_IMAGE_MAX_AGE_DAYS=0
+t_assert_eq 1 "$(t_rc test -e "${w}/pull.args")" "no pull with the limit at 0"
+
+t_case "a failed pull warns and runs the old copy, so an offline host still builds"
+_run FAKE_CREATED="$(_days_ago 30)" FAKE_PULL_RC=1
+t_assert_grep "${w}/err" 'WARNING: could not pull example/ci:latest; running the 30-day-old local copy'
+t_assert_eq 0 "$(t_rc test -e "${w}/run.args")" "the run goes ahead on the old copy"
+
+t_case "a stamp date cannot read, or no local copy, pulls nothing here"
+_run FAKE_CREATED="not a date"
+t_assert_eq 1 "$(t_rc test -e "${w}/pull.args")" "no pull for an unreadable stamp"
+_run FAKE_CREATED=""
+t_assert_eq 1 "$(t_rc test -e "${w}/pull.args")" "no age check without a local copy"
+
+t_case "a malformed limit is refused before any engine call"
+_run FAKE_CREATED="$(_days_ago 30)" RUN_IN_CI_IMAGE_MAX_AGE_DAYS=week
+t_assert_eq 2 "$?" "a non-numeric limit exits 2"
+t_assert_eq 1 "$(t_rc test -e "${w}/run.args")" "no run after a refused limit"
+
+t_summary
