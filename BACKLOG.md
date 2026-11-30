@@ -3219,3 +3219,12 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `develop` (`175067e`) and stops every push there, though all 13 lint gates pass. Done when the hook runs the
       Linux suites through `run-in-ci-image.sh` (or names the missing tool and skips with that reason off Linux), and
       a push from the Windows host passes on a clean `develop`.
+- [ ] **CON324 — `run-in-ci-image.sh` mounts an empty `/workspace` on the Windows x64 dev host** [S, ★★★]. Found
+      2026-11-30 with OrchestrANT: from Git Bash the script's `pwd` gives `/c/GitHub/...` and `MSYS_NO_PATHCONV=1`
+      hands that untranslated to nerdctl; from Ubuntu WSL it gives `/mnt/c/...`, which
+      [the Rancher page](docs/rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive) says binds an
+      empty directory, and Linux nerdctl refuses a `C:\...` source. Only Rancher's Windows `nerdctl.exe` with a Windows
+      path mounts the tree, and `nerdctl` on PATH is Stevedore's, whose store lacks the Linux images. The image itself
+      pulls only from `wsl -d rancher-desktop` (`credsStore: wincred` fails outside an interactive logon). Done when
+      the recipe from Git Bash finds Rancher's engine, passes `cygpath -w` for a Windows engine, fails on an empty
+      `/workspace`, and OrchestrANT's `ci_tests.sh` runs through it on this host.
