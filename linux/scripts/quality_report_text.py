@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 """Allow-row, suppression, doc-length, drift and declared tree metrics for quality-report.
-Suppressions are found by literal marker text, so a marker spelled another way is not counted;
-see docs/code-quality-tooling.md#quality-report"""
+Suppressions are found by literal marker text outside string literals, so a marker spelled another
+way is not counted; see docs/code-quality-tooling.md#quality-report"""
 
 from __future__ import annotations
 
@@ -13,8 +13,10 @@ import os
 import re
 import subprocess
 import sys
+import tokenize
 from fnmatch import fnmatch
 
+import lang_units
 from quality_allow import iter_rows
 from quality_report_model import (
     CODE,
@@ -30,6 +32,7 @@ from quality_report_model import (
     tracked,
 )
 from quality_report_tree import Context, load_json, run, table, total
+from verify_code_size import code_lines
 
 # The goal's nothing-loosened markers, split in two so this table is not itself a suppression site.
 MARKERS = (
@@ -54,6 +57,12 @@ MARKERS = (
         ("rust_ignore", "#[ig", "nore]"),
     )),
 )
+# Attributes suppress only as code, so a commented-out one is not counted.
+CODE_FORM = {"rust_allow", "rust_ignore"}
+# JSON has no comments: a marker there is a string value, data and never a suppression.
+DATA = (".json",)
+SHELL = (".sh", ".bash")
+SHEBANG = re.compile(r"^#!.*\b(?:ba)?sh\b")
 PROSE = (".md", ".rst", ".adoc")
 # Vendored trees follow their upstream, so the scanners' third_party exclusion applies here too.
 VENDORED = "third_party/"
@@ -68,24 +77,46 @@ def text_lines(root: str, rel: str) -> list[str] | None:
     return data.decode("utf-8", errors="replace").splitlines()
 
 
+def views(rel: str, lines: list[str]) -> tuple[list[str], list[str]]:
+    """(lines without string literals, lines without literals or comments); a language not read here as written."""
+    ext = os.path.splitext(rel)[1]
+    text = "\n".join(lines)
+    if ext in lang_units.LANGUAGES:
+        lang = lang_units.LANGUAGES[ext]
+        return lang_units.strings_masked(text, lang), lang_units.mask(text, lang).split("\n")
+    if ext in (".py", ".pyi"):
+        try:
+            kept = lang_units.strings_masked(text, "python")
+        except (SyntaxError, ValueError, tokenize.TokenError):
+            kept = lines
+        return kept, kept
+    if ext in SHELL or (lines and SHEBANG.match(lines[0])):
+        kept = code_lines(lines, keep_comments=True)
+        return kept, kept
+    return lines, lines
+
+
 def suppressions(ctx: Context) -> list[Metric]:
     """One set metric per marker over tracked non-prose files, keyed without line numbers."""
     found: dict[str, list[tuple[str, int, str]]] = {slug: [] for slug, _rx in MARKERS}
     patterns = [(slug, re.compile(rx)) for slug, rx in MARKERS]
     for rel in tracked(ctx.root):
-        if rel.endswith(PROSE) or rel.startswith(VENDORED):
+        if rel.endswith(PROSE + DATA) or rel.startswith(VENDORED):
             continue
         lines = text_lines(ctx.root, rel)
-        for number, line in enumerate(lines or [], 1):
-            for slug, rx in patterns:
-                if rx.search(line):
-                    found[slug].append((rel, number, normalise(line)))
+        if not lines:
+            continue
+        kept, code = views(rel, lines)
+        for slug, rx in patterns:
+            for number, shown in enumerate(code if slug in CODE_FORM else kept, 1):
+                if rx.search(shown):
+                    found[slug].append((rel, number, normalise(lines[number - 1])))
     metrics = []
     for slug, rx in MARKERS:
         rows = found[slug]
         members = keyed([(f"{rel}|{slug}", text) for rel, _n, text in rows])
         metrics.append(Metric(f"suppressions.{slug}", len(rows), "sites", LOWER, CODE,
-                              f"git ls-files | grep -E '{rx}' (prose and third_party excluded)",
+                              f"git ls-files | grep -E '{rx}' (prose, JSON, third_party and string literals excluded)",
                               members=members, items=by_file_weight(rows)))
     return metrics
 

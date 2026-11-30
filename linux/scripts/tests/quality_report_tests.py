@@ -202,6 +202,28 @@ class Checkouts(unittest.TestCase):
                           metrics["tests_skipped.unit"]["value"]), (1, 1))
         self.assertIn("- out/junit.xml:4 a.two", (root / "logs/code-quality/queue.md").read_text())
 
+    def test_only_code_and_comments_count_as_suppressions(self) -> None:
+        allow, noqa, lint, ignore = "#[al" + "low(", "# no" + "qa", "NO" + "LINT", "// " + "ignore:"
+        files = {
+            "src/lib.rs": (f'const RAW: &str = r#"{allow}unsafe_code)]"#;\n'
+                           f'const PLAIN: &str = "{allow}unsafe_code)]";\n'
+                           f"// {allow}x)]\n/* {allow}y)] */\n{allow}dead_code)]\nfn unused() {{}}\n"),
+            "tools/a.py": f'x = "{noqa}"\ny = """\n{noqa}\n"""\nz = 1  {noqa}: E501\n',
+            "tools/s.sh": f"#!/usr/bin/env bash\necho '{MARKER}'\n{MARKER}\nx=1\n",
+            "fixtures/m.json": f'{{"text": "{allow}unsafe_code)]"}}\n',
+            "lib/a.dart": f"final s = '{ignore} x';\n{ignore} unused_local\nvar t = 1;\n",
+            "src/a.cc": f'const char* s = "{lint}";\nint x = 1;  // {lint}\n',
+        }
+        root = repo(self.tmp, "c", files)
+        rc, out = run(root, self.hub)
+        self.assertEqual(rc, 0, out)
+        metrics = self.measured(root)
+        counts = {slug: metrics[f"suppressions.{slug}"]["value"]
+                  for slug in ("rust_allow", "no_qa", "shellcheck_disable", "dart_ignore", "no_lint")}
+        self.assertEqual(counts, dict.fromkeys(counts, 1))
+        self.assertIn("dead_code", " ".join(metrics["suppressions.rust_allow"]["members"]))
+        self.assertIn("E501", " ".join(metrics["suppressions.no_qa"]["members"]))
+
     def test_agents_drift_is_measured_with_its_rows(self) -> None:
         files = {"AGENTS.md": "# AGENTS.md\n", "l.txt": "", "d/p.md": "# page\n",
                  "quality-report.toml": '[docs]\nbuild_list = "l.txt"\nsource = "d"\n'}

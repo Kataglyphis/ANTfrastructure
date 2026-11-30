@@ -138,6 +138,14 @@ class BraceLanguages(unittest.TestCase):
             self.assertEqual(len(text), len(masked))
             self.assertEqual(text.count("\n"), masked.count("\n"))
 
+    def test_strings_masked_keeps_comments(self) -> None:
+        rust = 'let r = r#"in raw"#; // kept\n/* block kept */ let s = "in plain";\n'
+        lines = lang_units.strings_masked(rust, "rust")
+        self.assertEqual(3, len(lines))
+        self.assertEqual(["let r =", "; // kept", "/* block kept */ let s =", ";"],
+                         [part.strip() for line in lines[:2] for part in line.split("  ") if part.strip()])
+        self.assertEqual(['x = ""' + " " * 6 + "# kept", ""],lang_units.strings_masked('x = "gone"  # kept\n', "python"))
+
 
 class TestBodies(unittest.TestCase):
     def test_only_a_dart_test_files_main_is_a_test_body(self) -> None:

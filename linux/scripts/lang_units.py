@@ -150,6 +150,8 @@ def _dart_raw_end(text: str, m: re.Match[str]) -> int:
     return newline if 0 <= newline < end else end
 
 
+# Opener groups that start a comment or a preprocessor line rather than a literal.
+COMMENTS = {"line", "block", "nested", "directive"}
 _ENDS: dict[str, Callable[[str, re.Match[str]], int]] = {
     "line": _line_end,
     "block": lambda t, m: _block_end(t, m, False),
@@ -171,13 +173,14 @@ def literal_end(text: str, m: re.Match[str]) -> int:
     return _ENDS[str(m.lastgroup)](text, m)
 
 
-def mask(text: str, lang: str) -> str:
+def mask(text: str, lang: str, keep_comments: bool = False) -> str:
     """Comments and literals blanked to spaces with newlines kept, so braces and line numbers stay code-true."""
     opener, out, pos = OPENERS[lang], [], 0
     while (m := opener.search(text, pos)) is not None:
         end = max(literal_end(text, m), m.end())
         out.append(text[pos:m.start()])
-        out.append(_NOT_BLANK.sub(" ", text[m.start():end]))
+        span = text[m.start():end]
+        out.append(span if keep_comments and m.lastgroup in COMMENTS else _NOT_BLANK.sub(" ", span))
         pos = end
     out.append(text[pos:])
     return "".join(out)
@@ -329,7 +332,14 @@ def _blank_span(lines: list[list[str]], start: tuple[int, int], end: tuple[int, 
     first[start[1]:start[1] + len(stub)] = list(stub)
 
 
-def _python_masked(text: str) -> list[str]:
+def strings_masked(text: str, lang: str) -> list[str]:
+    """Source lines with every string literal blanked and comments kept; `lang` is a LANGUAGES value or "python"."""
+    if lang == "python":
+        return _python_masked(text, keep_comments=True)
+    return mask(text, lang, keep_comments=True).split("\n")
+
+
+def _python_masked(text: str, keep_comments: bool = False) -> list[str]:
     """Source lines with comments dropped and every string, f-strings included, reduced to `""`."""
     lines = [list(line) for line in text.split("\n")]
     open_ends = {getattr(tokenize, n) for n in ("FSTRING_START", "TSTRING_START") if hasattr(tokenize, n)}
@@ -337,7 +347,8 @@ def _python_masked(text: str) -> list[str]:
     starts: list[tuple[int, int]] = []
     for tok in tokenize.generate_tokens(io.StringIO(text).readline):
         if tok.type == tokenize.COMMENT:
-            _blank_span(lines, tok.start, tok.end, "")
+            if not keep_comments:
+                _blank_span(lines, tok.start, tok.end, "")
         elif tok.type == tokenize.STRING and not starts:
             _blank_span(lines, tok.start, tok.end, '""')
         elif tok.type in open_ends:

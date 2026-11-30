@@ -122,19 +122,21 @@ def _code_char(line: str, i: int, stack: list[str], out: list[str], docs: list[s
     return i + 1
 
 
-def strip_line(line: str, stack: list[str]) -> tuple[str, list[str]]:
+def strip_line(line: str, stack: list[str], comments: list[str] | None = None) -> tuple[str, list[str]]:
     """(code, heredoc_terminators) for one line; `stack` carries quote and $( ) context across lines."""
     out, docs, i = [], [], 0
     while 0 <= i < len(line):
         if stack and stack[-1] in ("sq", "dq"):
             i = _skip_quoted(line, i, stack, out)
         else:
-            i = _code_char(line, i, stack, out, docs)
+            start, i = i, _code_char(line, i, stack, out, docs)
+            if i < 0 and comments is not None:
+                comments.append(line[start:])
     return "".join(out), docs
 
 
-def code_lines(lines: Iterable[str]) -> list[str]:
-    """One line out per line in, with comments, quoted text and heredoc bodies blanked."""
+def code_lines(lines: Iterable[str], keep_comments: bool = False) -> list[str]:
+    """One line out per line in, with comments (unless kept), quoted text and heredoc bodies blanked."""
     stack, pending, out = [], [], []
     for line in lines:
         if pending:
@@ -142,9 +144,10 @@ def code_lines(lines: Iterable[str]) -> list[str]:
             if line.strip() == pending[0]:
                 pending.pop(0)
             continue
-        code, docs = strip_line(line, stack)
+        comments: list[str] = []
+        code, docs = strip_line(line, stack, comments)
         pending.extend(docs)
-        out.append(code)
+        out.append(code + "".join(comments) if keep_comments else code)
     return out
 
 

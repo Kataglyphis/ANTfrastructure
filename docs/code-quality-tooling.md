@@ -2877,7 +2877,7 @@ graded, `report` is not), `source` command, `status` and, for a set, sorted `mem
 | `functions_over_complexity_15` | `verify_code_complexity.py --json`, `totals.over_cc` |
 | `powershell_complexity_findings` | `Invoke-CodeComplexity.ps1 -JsonPath` over every tracked `.ps1`/`.psm1` |
 | `allow_rows.<file>`, `allow_budget_total` | rows per tracked `*.allow`; budgets summed from `quality_allow.iter_rows` where every row has a count |
-| `suppressions.<marker>` | one set per marker in `quality_report_text.MARKERS`, over tracked files outside prose and `third_party/` |
+| `suppressions.<marker>` | one set per marker in `quality_report_text.MARKERS`, over tracked files outside prose, JSON and `third_party/`; string literals in Rust, Python, shell, Dart and C/C++ do not count, nor a Rust attribute (`rust_allow`, `rust_ignore`) in a comment |
 | `agents_md_lines`, `readme_lines` (report) | line counts |
 | `agents_drift_findings` | [`verify_agents_drift.py`](#agents-drift-agents-drift) `--root . --json PATH` (`totals.findings`); not collected until the pinned hub carries that script |
 
@@ -2933,7 +2933,8 @@ job fails on exit 2, or on exit 0 or 1 without the matching verdict line; a regr
 reported, not enforced. Lane artifacts of the same push are often still running, so their
 metrics are commonly not collected there.
 
-Blind spots: suppressions are literal marker text, so another spelling is not counted;
+Blind spots: suppressions are literal marker text, so another spelling is not counted, and other
+languages (PowerShell, YAML, TOML) are read with their strings;
 `summary.md` is not graded; a metric absent from the baseline is not graded; nothing attributes
 a change to a commit. `--perf-host [--update-baseline]` instead runs the repo's declared
 latencies in the CI image against a per-CPU baseline:

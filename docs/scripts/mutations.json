@@ -1458,8 +1458,8 @@
  {
   "id": "code-complexity.quote-state-per-line",
   "target": "linux/scripts/verify_code_size.py",
-  "find": "        code, docs = strip_line(line, stack)",
-  "replace": "        code, docs = strip_line(line, [])",
+  "find": "        code, docs = strip_line(line, stack, comments)",
+  "replace": "        code, docs = strip_line(line, [], comments)",
   "test": "bash linux/scripts/tests/test-code-complexity.sh",
   "why": "a multi-line awk program is one string, not shell"
  },
@@ -70102,5 +70102,69 @@
   "replace": "false",
   "test": "bash linux/scripts/tests/test-await-green-runs.sh",
   "why": "over 350 minutes the job's 360-minute limit kills the gate with no run named"
+ },
+ {
+  "id": "quality-report.suppression-in-string-counted",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        return lang_units.strings_masked(text, lang), lang_units.mask(text, lang).split(\"\\n\")",
+  "replace": "        return lines, lines",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a marker in a Rust, Dart or C++ string literal is data, not a suppression"
+ },
+ {
+  "id": "quality-report.rust-attribute-in-comment-counted",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "enumerate(code if slug in CODE_FORM else kept, 1)",
+  "replace": "enumerate(kept, 1)",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a commented-out Rust attribute suppresses nothing"
+ },
+ {
+  "id": "quality-report.json-string-counted",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        if rel.endswith(PROSE + DATA) or rel.startswith(VENDORED):",
+  "replace": "        if rel.endswith(PROSE) or rel.startswith(VENDORED):",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a JSON string value is data, not a suppression"
+ },
+ {
+  "id": "quality-report.python-string-counted",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "            kept = lang_units.strings_masked(text, \"python\")",
+  "replace": "            kept = lines",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a marker in a Python string or docstring is data, not a suppression"
+ },
+ {
+  "id": "quality-report.shell-comment-dropped",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        kept = code_lines(lines, keep_comments=True)",
+  "replace": "        kept = code_lines(lines)",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a shellcheck directive is a comment and must still count"
+ },
+ {
+  "id": "quality-report.shell-comment-not-collected",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "                comments.append(line[start:])",
+  "replace": "                comments.append(\"\")",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "the kept shell view must carry the comment text"
+ },
+ {
+  "id": "scanner-extras.strings-masked-drops-comments",
+  "target": "linux/scripts/lang_units.py",
+  "find": "        out.append(span if keep_comments and m.lastgroup in COMMENTS else _NOT_BLANK.sub(\" \", span))",
+  "replace": "        out.append(_NOT_BLANK.sub(\" \", span))",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a NOLINT or ignore comment must survive the string mask"
+ },
+ {
+  "id": "scanner-extras.python-strings-masked-drops-comments",
+  "target": "linux/scripts/lang_units.py",
+  "find": "            if not keep_comments:\n                _blank_span(lines, tok.start, tok.end, \"\")",
+  "replace": "            if True:\n                _blank_span(lines, tok.start, tok.end, \"\")",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a Python noqa comment must survive the string mask"
  }
 ]
