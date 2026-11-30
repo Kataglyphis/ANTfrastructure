@@ -67202,16 +67202,16 @@
  {
   "id": "lib.ort-plugin-rust-reuse-opt-in",
   "target": "shared/rust/ort_plugin_eps.rs",
-  "find": "        self.append(options, plugin, index, bundled, advertised, values, false)\n",
-  "replace": "        self.append(options, plugin, index, bundled, advertised, values, true)\n",
+  "find": "        self.append(options, &request, false)\n",
+  "replace": "        self.append(options, &request, true)\n",
   "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
   "why": "the ordinary append owns its registration; reuse of an external one is an explicit opt-in"
  },
  {
   "id": "lib.ort-plugin-rust-reuse-selected",
   "target": "shared/rust/ort_plugin_eps.rs",
-  "find": "        self.append(options, plugin, index, bundled, advertised, values, true)\n",
-  "replace": "        self.append(options, plugin, index, bundled, advertised, values, false)\n",
+  "find": "        self.append(options, &request, true)\n",
+  "replace": "        self.append(options, &request, false)\n",
   "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
   "why": "the reusing append must not register over a device another library already listed"
  },
