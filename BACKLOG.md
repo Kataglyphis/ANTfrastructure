@@ -3162,11 +3162,19 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything
       in the image). Done when `:latest` builds all three firmware trees offline and a smoke gate builds one.
-- [ ] **CON310 — stage the chain GenAI beside a consumer's ORT (TP-W2.1)** [M, ★★★]. No app package ships GenAI.
+- [ ] **CON332 — GPU GenAI beside a GPU consumer's ORT: CUDA GenAI for NVIDIA, D3D12Core for DirectML** [M, ★★].
+      Split from CON310 (done 2026-11-30): `Copy-ChainGenAiBeside` stages the CPU chain GenAI only. An NVIDIA package
+      needs the image's CUDA GenAI build, and GenAI's DirectML path loads `D3D12Core.dll` from its own directory
+      (`Build-OnnxGenaiFromSource.ps1` copies it into the GenAI install). Done when the GPU candidates of
+      OmniAccelerANT stage them and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU.
+- [x] **CON310 — stage the chain GenAI beside a consumer's ORT (TP-W2.1)** [M, ★★★]. **Done 2026-11-30:** OmniAccelerANT
+      decoded the tiny model with the installed `.deb`, AppImage and tarball on a bare Ubuntu 26.04 (run 46477723196)
+      and with the installed MSI and MSIX on x64 and arm64 (run 46487520327). The GPU parts moved to CON332.
+      No app package shipped GenAI.
       Windows: `Get-OrtPayloadFinding` already admits GenAI under `ONNX_GENAI_ROOT`
       (`windows/scripts/modules/WindowsOrtPayload.Common.psm1`), but `Copy-ChainOrtBeside` removes every ORT-family
       DLL at its destination, so a GenAI staged first vanishes. `Copy-ChainGenAiBeside` (2026-11-30) runs after it;
-      llguidance is linked into the DLL. Open: CUDA GenAI for NVIDIA, D3D12Core for DirectML. Linux needs no hub
+      llguidance is linked into the DLL. Linux needs no hub
       stager: the app's CMake bundles `libonnxruntime-genai.so` beside ORT, and OxidANT preloads the chain ORT so
       GenAI's absolute run path (CON307) is not used. Done when an OmniAccelerANT package decodes the tiny model on
       a host without the image.
