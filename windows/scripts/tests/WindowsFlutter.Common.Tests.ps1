@@ -104,8 +104,8 @@ Describe 'Flutter artifact sync lifecycle' {
             Assert-True (Test-Path -LiteralPath $rust -PathType Container)
             Assert-Equal 2 $state.Calls.Count
             Assert-Equal 0 $state.Warnings.Count
-            Assert-Equal ('source build|' + $build + '|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.obj|*.tlog|*.lastbuildstate|*.idb|*.ilk|*.pdb|.ninja*|CMakeCache.txt|/XD|*.dir|CMakeFiles|x64_x64-ClangCL*|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:nul') ($state.Calls[0] -join '|')
-            Assert-Equal ('source rust|' + $rust + '|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.rlib|*.rmeta|*.d|*.o|/XD|.fingerprint|build|deps|incremental|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:nul') ($state.Calls[1] -join '|')
+            Assert-Equal ('source build|' + $build + '|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.obj|*.tlog|*.lastbuildstate|*.idb|*.ilk|*.pdb|.ninja*|CMakeCache.txt|/XD|*.dir|CMakeFiles|x64_x64-ClangCL*|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:' + (Join-Path ([IO.Path]::GetTempPath()) "robocopy-sync-build-$PID.log")) ($state.Calls[0] -join '|')
+            Assert-Equal ('source rust|' + $rust + '|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.rlib|*.rmeta|*.d|*.o|/XD|.fingerprint|build|deps|incremental|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:' + (Join-Path ([IO.Path]::GetTempPath()) "robocopy-sync-Rust-$PID.log")) ($state.Calls[1] -join '|')
         }
     }
 

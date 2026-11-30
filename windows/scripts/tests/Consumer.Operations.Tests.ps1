@@ -200,9 +200,13 @@ Describe 'Shared consumer operation policies' {
         Invoke-WithFunctionModule @module -Body {
                 param($state)
                 Invoke-InTestDir { param($dir)
+                    $log = Join-Path ([IO.Path]::GetTempPath()) "robocopy-sync-Rust-$PID.log"
+                    Set-Content -LiteralPath $log -Value @('   New Dir  3  C:\src\', '2026/11/30 12:29:00 ERROR 3 (0x00000003) Accessing Destination Directory C:\ws\target\', 'The system cannot find the path specified.')
                     $failure = @(Sync-MutFlutterArtifactTree -Context ([pscustomobject]@{}) -Source source -Destination $dir -Kind Rust -ExcludeFiles @('*.rlib') -ExcludeDirectories @('deps'))
                     Assert-Match '^robocopy sync-back of Rust artifacts.*exit code 16' "$failure"
-                    Assert-Equal "source|$dir|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.rlib|/XD|deps|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:nul" ($state.Calls[0] -join '|')
+                    Assert-Match 'incomplete\. robocopy: 2026/11/30 12:29:00 ERROR 3 \(0x00000003\) Accessing Destination Directory' "$failure" 'a failure names robocopy''s own ERROR line'
+                    Assert-True (-not (Test-Path -LiteralPath $log)) 'the copy''s log is removed'
+                    Assert-Equal "source|$dir|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.rlib|/XD|deps|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:$log" ($state.Calls[0] -join '|')
                     Assert-Equal 1 $failure.Count
                     Assert-Equal 0 $state.Warnings.Count
                     Assert-Equal 0 $global:LASTEXITCODE

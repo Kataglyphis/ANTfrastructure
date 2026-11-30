@@ -159,14 +159,22 @@ function Sync-FlutterArtifactTree {
     )
 
     Write-BuildLog -Context $Context -Message "Syncing fast local $Kind artifacts ($Source) back to host ($Destination)..."
+    # A log of the copy alone, so a failure names robocopy's own ERROR lines instead of only its exit code.
+    $log = Join-Path ([IO.Path]::GetTempPath()) "robocopy-sync-$Kind-$PID.log"
     $copyArgs = @('/XF') +
         $ExcludeFiles + @('/XD') + $ExcludeDirectories +
-        @('/NFL', '/NDL', '/NJH', '/NJS', '/nc', '/ns', '/np', '/LOG:nul')
+        @('/NFL', '/NDL', '/NJH', '/NJS', '/nc', '/ns', '/np', "/LOG:$log")
     $copyExit = Invoke-BuildArtifactCopy -Source $Source -Destination $Destination -Arguments $copyArgs
     # Robocopy's success codes 1-7 must not trip the caller's exit-code gate.
     $global:LASTEXITCODE = 0
+    $errors = @()
+    if (Test-Path -LiteralPath $log) {
+        if ($copyExit -ge 8) { $errors = @(Get-Content -LiteralPath $log | Where-Object { $_ -match '\bERROR\b' } | Select-Object -First 3) }
+        Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+    }
     if ($copyExit -ge 8) {
-        "robocopy sync-back of $Kind artifacts to '$Destination' failed (exit code $copyExit); the host copy is incomplete."
+        $detail = if ($errors.Count) { ' robocopy: ' + (($errors | ForEach-Object { $_.Trim() }) -join ' | ') } else { '' }
+        "robocopy sync-back of $Kind artifacts to '$Destination' failed (exit code $copyExit); the host copy is incomplete.$detail"
     }
 }
 
