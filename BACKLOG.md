@@ -3252,10 +3252,3 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       CPython headers or `libpython` for PyO3's cross build (`PYO3_CROSS_LIB_DIR`) to `aarch64-linux-android`.
       Re-derive against the current `:latest` first. Done when `:latest` builds OrchestrANT's APK with the module
       offline and the emulator smoke detects both cats in `two_cats.png` on tract.
-- [ ] **CON323 — the pre-push suites run in `:latest`, not on a Windows host's Git Bash** [S, ★★★]. Found 2026-11-30:
-      OrchestrANT's `scripts/linux/pre-push-checks.sh` (through the shared `git-hooks` template) runs
-      `scripts/linux/tests/test-package-licenses.sh` on the host, which builds a DEB and an AppImage with `dpkg-deb`
-      and `mksquashfs`. Git Bash on the Windows dev host has neither, so the suite fails four assertions on a clean
-      `develop` (`175067e`) and stops every push there, though all 13 lint gates pass. Done when the hook runs the
-      Linux suites through `run-in-ci-image.sh` (or names the missing tool and skips with that reason off Linux), and
-      a push from the Windows host passes on a clean `develop`.
