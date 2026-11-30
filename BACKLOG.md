@@ -3126,3 +3126,52 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       camera, then fire `catcam_model_time_rise` once with a test value (Developer tools, set a day median).
       Done when `linux/homeassistant/README.md` lists the sensors under "The cat cams", the live instance has
       kept a week of `model_ms` for each camera, and the alert has fired once on a test value.
+
+## Open — OmniAccelerANT target parity (owner plan 2026-11-30)
+
+The hub's and ModelANT's share of OmniAccelerANT's target-parity plan; the IDs in brackets are that plan's, and the
+app's rows are in its `BACKLOG.md` § *Open — target parity*. Owner decisions that bind here: the agent loop is Rust
+in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#milestone-0-groundwork-in-the-hub-and-modelant));
+no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
+
+- [ ] **CON308 — tool calls in the family text contract (TP-W6.1)** [M, ★★★]. `shared/contracts/openai-*.json`
+      hold only a `tool_calls` finish reason kept raw (`openai-chat-answers.json`): no `tools`, `tool_choice`, call
+      content, `tool_call_id` or streamed tool-call deltas. The `tool` role is already in the contract ([language-ai.md](docs/language-ai.md#the-text-contract)). Add those cases, and a
+      tiny-model fixture case that emits a call. Reuse OrchestrANT's `benchmarks/bench_tools.py` cases and
+      `geniex_toolcall_shim.py` (Qwen template → OpenAI `tool_calls`). Done when OxidANT, OrchestrANT and
+      OmniAccelerANT's endpoint reader can replay the cases and a reader that drops a call fails one.
+- [ ] **CON309 — espup and ESP-IDF in `:latest`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
+      `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
+      ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything
+      in the image). Done when `:latest` builds all three firmware trees offline and a smoke gate builds one.
+- [ ] **CON310 — stage the chain GenAI beside a consumer's ORT (TP-W2.1)** [M, ★★★]. No app package ships GenAI.
+      Windows: `Get-OrtPayloadFinding` already admits GenAI under `ONNX_GENAI_ROOT`
+      (`windows/scripts/modules/WindowsOrtPayload.Common.psm1`), but `Copy-ChainOrtBeside` removes every ORT-family
+      DLL at its destination, so a GenAI staged first vanishes: add a GenAI stager that runs after it (llguidance,
+      CUDA GenAI for NVIDIA, D3D12Core for DirectML). Linux: a `bundle/lib` stager with GenAI's run path fixed
+      (CON307). Done when an OmniAccelerANT package decodes the tiny model on a host without the image.
+- [ ] **CON311 — the live check runs inference on a published app (TP-W0.3)** [S, ★★★]. `check-live-site.js`
+      checks boot, files, model bytes and isolation headers only, so nothing proves detection or text on the live
+      `/app/`. Add a mode that detects two cats in `two_cats.jpg` and decodes the tiny model (`defg`) in the
+      published app's worker. Done when the docs job's live check fails on a published app whose worker cannot load
+      ORT Web.
+- [ ] **CON312 — Firefox and WebKit for Playwright in `:latest` (TP-W8.2)** [M, ★★]. After CON137 (the Python
+      package without its browser download): Playwright's Firefox and WebKit builds, pinned and in the image, so the
+      app's browser suites run in all three engines. Done when the image smoke opens a page in each.
+- [b] **CON313 — the libhailort packaging contract (TP-W7.3)** [M, ★]. Which libhailort files a consumer ships with
+      which licence texts; the host's `hailo_pci` DKMS and video group; the flatpak device argument; the Windows
+      driver (never run on a device, [hailo-support.md](docs/hailo-support.md)). x64 ships it opt-in and unverified
+      (owner). Blocked on OxidANT's Hailo backend (its TP-W7.2). Done when a shared check refuses a package without
+      the texts or with a host-only library.
+- [ ] **CON314 — productize the `:winamd64-rocm` MIGraphX plugin EP (TP-W11.3)** [M, ★]. Settles CON256 (e): the
+      owner wants Windows consumers on `migraphx-ep.dll` beside DirectML. Give it a contract (name, root variable,
+      licence texts), a stage gate and a parity receipt on the RX 9070 XT under Windows. Done when the published
+      `:winamd64-rocm` carries it under that contract.
+- [b] **CON315 — the detector as a HEF for Hailo-10H, in ModelANT (TP-W7.1)** [L, ★]. ModelANT, which has no
+      backlog of its own. Compile DEIM-D-FINE-N with Hailo's Dataflow Compiler, int8 calibration, a contract against
+      the fp32 model; whether DEIM compiles is unknown. Blocked on the owner accepting the Dataflow Compiler's EULA.
+      Done when a ModelANT release carries the HEF and its contract passes on a Pi 5 AI HAT+ 2.
+- [ ] **CON316 — a token mask in `ort-web-generate.mjs` (TP-W6.7)** [M, ★★]. The browser loop refuses a JSON schema
+      (`json_schema_unsupported`); take a per-step allowed-token mask from OxidANT's llguidance in
+      `kataglyphis_text_web` and apply it before sampling. Done when the tiny model's schema case decodes its one
+      legal answer in Chrome.

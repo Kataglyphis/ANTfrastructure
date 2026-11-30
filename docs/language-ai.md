@@ -17,7 +17,7 @@ the text API, the model packages and the order of work. Owner goal of 2026-10-30
 | Weights | One model package per ModelANT release (`.deb`, `.msi`). App installers carry no language-model weights. |
 | Licences | Gemma and Llama are allowed, with their obligations ([§ Licences](#licences)). |
 | Chat widgets | ANThology, so every Flutter app of the family can use them. |
-| Android and web | Android: endpoint only until the chain builds GenAI for Android. Web: the endpoint, and local on ORT Web's CPU build in the app's worker (owner, 2026-11-24). Greedy or seeded sampling; a JSON schema is refused visibly (`json_schema_unsupported`). |
+| Android and web | Android: endpoint only until the chain builds GenAI for Android. Web: the endpoint, and local on ORT Web in the app's worker (owner, 2026-11-24): WebGPU when a real adapter answers, the CPU build otherwise. Greedy or seeded sampling; a JSON schema is refused visibly (`json_schema_unsupported`). |
 | Speech output | Decided in milestone 5: the usable German voices need espeak-ng, which is GPL-3.0. |
 
 ## What the images carry
@@ -135,7 +135,7 @@ app that ships the model carry them out.
 | Use | Model | Licence |
 |---|---|---|
 | tests | SmolLM2-135M-Instruct | Apache-2.0 |
-| chat | Qwen3-1.7B, Qwen3-0.6B for small devices | Apache-2.0 |
+| chat | Qwen3-0.6B, the default on every target (LAI-M4); Qwen3-1.7B for larger devices | Apache-2.0 |
 | comparison in the lab | Llama 3.2 1B and 3B Instruct, Gemma 3 1B and 4B | Llama, Gemma |
 | quality on a GPU | Phi-4-mini-instruct | MIT |
 | embeddings | multilingual-e5-small, then bge-m3 | MIT |
@@ -202,14 +202,14 @@ Every item is open until its row says otherwise. Each repository's backlog names
 | LAI-M1 | ModelANT's licence rule, README and model guide follow [§ Licences](#licences). Done 2026-10-30 (`scripts/license_policy.py`); its release notes still state Apache-2.0 for every model. | ModelANT |
 | LAI-M2 | The `text-generation-v1` contract and its release check. Done 2026-10-30. | ModelANT |
 | LAI-M3 | GenAI export and package scripts. Done 2026-10-30 (`scripts/export_genai.py`): a reproducible `.tar.xz` and a `.deb`; no `.msi` yet. | ModelANT |
-| LAI-M4 | The first release, SmolLM2-135M-Instruct for CPU; then the default chat model. `smollm2_135m_instruct-v1` published 2026-10-30; the default chat model is open. | ModelANT |
+| LAI-M4 | The first release, SmolLM2-135M-Instruct for CPU; then the default chat model. `smollm2_135m_instruct-v1` published 2026-10-30. The default chat model is Qwen3-0.6B (owner, 2026-11-30): exported for `cpu`, `cuda`, `dml` and the web, with a `text-generation-v1` case that emits a tool call, and rows in the consumers' `llm.lock`; open. | ModelANT |
 
 ### Milestone 1: text in every repository
 
 | ID | Work | Repo |
 |---|---|---|
 | LAI-A1 | `kataglyphis.text_generation` over `ort_genai.h`, beside the detector; the execution provider comes from the config. Done 2026-10-30: GenAI is loaded at run time, and the provider is an argument of `initialize`. | AccelerANTgine |
-| LAI-A2 | C API with opaque handles and a token callback. An ABI change for OmniAccelerANT's plugin. Done 2026-10-30 (`kataglyphis_c_api.h`); the plugin does not call it yet. | AccelerANTgine |
+| LAI-A2 | C API with opaque handles and a token callback. Done 2026-10-30 (`kataglyphis_c_api.h`). OmniAccelerANT's plugin no longer links AccelerANTgine (its owner decision D1, 2026-11-21), so no app calls it. | AccelerANTgine |
 | LAI-A3 | nanobind class with a lock, CLI `chat`, a `[text_generation]` config section. Done 2026-10-30 without the config section, which nothing would read yet. | AccelerANTgine |
 | LAI-O1 | A text crate over `ort_genai_c.h`, loaded dynamically and verified like ORT; the endpoint through `ureq`. Done 2026-10-30 (`crates/text`): a GenAI that does not embed the chain's build tree is refused. | OxidANT |
 | LAI-O2 | CLI `chat` and `embed`. Done 2026-10-30: `chat` on both backends, `embed` on an endpoint. | OxidANT |
