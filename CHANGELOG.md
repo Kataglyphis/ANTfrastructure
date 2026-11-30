@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-30 — `run-in-ci-image.sh` finds Rancher's WSL distro on a Windows host (CON324)
+
+- From Git Bash or another WSL distro, without `--engine`, the helper runs Linux images through
+  `wsl.exe -d rancher-desktop -e nerdctl` and mounts the checkout as `/mnt/<drive>/...`. Until now it took the
+  first `nerdctl` on PATH, Stevedore's, whose store holds no Linux images, and from Ubuntu WSL a `/mnt/c` path bound
+  an empty `/workspace` without an error. `RUN_IN_CI_IMAGE_WSL_DISTRO` names the distro, `--engine` skips the
+  detection, and a checkout off the Windows drives is refused by name.
+- The container now stops with exit 2 on an empty `/workspace`. On the Windows dev host OrchestrANT's checkout
+  mounts, and `tests/test-run-in-ci-image-wsl.sh` holds the detection over fakes (12 assertions); the limits test's
+  real runs mount a checkout with one file.
+
 ## 2026-11-30 — `stage-ort-web.py --js-dir` takes the `ort.*.mjs` bundles from another directory
 
 - `--js-dir DIR` stages every build's bundles from `DIR`, such as the npm package's JS on arm64, so a consumer no

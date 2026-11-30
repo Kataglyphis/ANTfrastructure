@@ -21,6 +21,8 @@ USER_SPEC=""
 : "${RUN_IN_CI_IMAGE_CPUS:=}"
 # A local copy older than this many days is pulled again before the run; 0 keeps any local copy.
 : "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS:=7}"
+# Owned at the reader, not in lint-env-knobs.allow: the WSL distro whose nerdctl runs Linux images for a Windows host.
+: "${RUN_IN_CI_IMAGE_WSL_DISTRO:=rancher-desktop}"
 # A cap turns a runaway build into one killed container instead of a host that swaps until it freezes.
 MEMORY="${RUN_IN_CI_IMAGE_MEMORY:-}"
 CPUS="${RUN_IN_CI_IMAGE_CPUS:-}"
@@ -70,17 +72,54 @@ done
 [[ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" =~ ^[0-9]+$ ]] \
   || die "RUN_IN_CI_IMAGE_MAX_AGE_DAYS needs whole days like 7, got \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\""
 
+# host_kind: windows (Git Bash, MSYS, Cygwin), wsl (a WSL distro) or linux; uname -s, then /proc/version for WSL.
+host_kind() {
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) echo windows ;;
+    Linux) if grep -qi microsoft /proc/version 2>/dev/null; then echo wsl; else echo linux; fi ;;
+    *) echo other ;;
+  esac
+}
+
+# rancher_path <path>: the path Rancher's distro sees for a host path, /mnt/<drive>/...; empty when it sees none.
+rancher_path() {
+  local path="$1"
+  if [ "${HOST_KIND}" = windows ]; then path="$(cygpath -m "${path}")"; fi
+  case "${path}" in
+    [A-Za-z]:/*) local drive="${path%%:*}"; printf '/mnt/%s%s\n' "${drive,,}" "${path#?:}" ;;
+    /mnt/[a-z]/*) printf '%s\n' "${path}" ;;
+  esac
+}
+
+HOST_KIND="$(host_kind)"
+ENGINE_CMD=()
+# Linux images on a Windows host run in Rancher's distro: Windows nerdctl/docker hold none, another distro's /mnt binds empty.
+if [ -z "${ENGINE}" ] && [ "${HOST_KIND}" != linux ] && [ "${WSL_DISTRO_NAME:-}" != "${RUN_IN_CI_IMAGE_WSL_DISTRO}" ] \
+  && command -v wsl.exe >/dev/null 2>&1 \
+  && MSYS_NO_PATHCONV=1 wsl.exe -d "${RUN_IN_CI_IMAGE_WSL_DISTRO}" -e nerdctl version >/dev/null 2>&1; then
+  ENGINE=nerdctl
+  # -e, not --: through the distro's shell, a $( ) in the command would expand there, outside the container.
+  ENGINE_CMD=(wsl.exe -d "${RUN_IN_CI_IMAGE_WSL_DISTRO}" -e nerdctl)
+  WSL_ROOT="$(rancher_path "${REPO_ROOT}")"
+  [ -n "${WSL_ROOT}" ] || die "${REPO_ROOT} is not on a Windows drive, so ${RUN_IN_CI_IMAGE_WSL_DISTRO} cannot mount it; move the checkout to C: or pass --engine"
+  REPO_ROOT="${WSL_ROOT}"
+fi
 if [ -z "${ENGINE}" ]; then
   if command -v nerdctl >/dev/null 2>&1; then ENGINE=nerdctl; else ENGINE=docker; fi
 fi
-command -v "${ENGINE}" >/dev/null 2>&1 || die "${ENGINE} is not on PATH"
+if [ "${#ENGINE_CMD[@]}" -eq 0 ]; then
+  command -v "${ENGINE}" >/dev/null 2>&1 || die "${ENGINE} is not on PATH"
+  ENGINE_CMD=("${ENGINE}")
+fi
+# engine <args...>: the chosen engine, with MSYS's path rewriting off so -v and -w paths arrive as written.
+engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "${ENGINE_CMD[@]}" "$@"; }
 
 if [ -z "${IMAGE}" ]; then
   IMAGE="$(bash "${_SCRIPT_DIR}/ci-image-ref.sh")" || die "could not resolve the CI image reference"
 fi
 
 # engine_says <args...>: the first line of an engine query; empty when the engine cannot answer.
-engine_says() { "${ENGINE}" "$@" 2>/dev/null | head -n 1 || true; }
+engine_says() { engine "$@" 2>/dev/null | head -n 1 || true; }
 
 # A rootless engine on Linux maps the host user to the container's root; any other user cannot write the checkout.
 if [ -z "${USER_SPEC}" ] && [ "$(uname -s)" = Linux ] \
@@ -108,7 +147,7 @@ AGE_DAYS=""
 if [ -n "${AGE_DAYS}" ] && [ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" -gt 0 ] && [ "${AGE_DAYS}" -gt "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" ]; then
   printf 'run-in-ci-image.sh: the local copy of %s is %s days old (over %s); pulling the current one\n' \
     "${IMAGE}" "${AGE_DAYS}" "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" >&2
-  if "${ENGINE}" pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2; then
+  if engine pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2; then
     CREATED="$(engine_says image inspect --format '{{.Created}}' "${IMAGE}")"
   else
     printf 'run-in-ci-image.sh: WARNING: could not pull %s; running the %s-day-old local copy\n' "${IMAGE}" "${AGE_DAYS}" >&2
@@ -127,14 +166,14 @@ if [ "${ENGINE##*/}" = nerdctl ]; then COMMON+=(--security-opt apparmor=unconfin
 hand_volumes_to() {
   local volume
   for volume in "${VOLUMES[@]}"; do
-    "${ENGINE}" run --rm "${COMMON[@]}" --user 0:0 --mount "type=volume,source=${volume%%:*},target=${volume#*:}" \
+    engine run --rm "${COMMON[@]}" --user 0:0 --mount "type=volume,source=${volume%%:*},target=${volume#*:}" \
       "${IMAGE}" chown "$1" "${volume#*:}" >&2 || die "could not hand volume ${volume%%:*} to user $1"
   done
 }
 RUN_USER="${USER_SPEC}"
 if [ "${#VOLUMES[@]}" -gt 0 ] && [ -z "${RUN_USER}" ]; then
   # The image's own user is known only from a local copy.
-  [ -n "${CREATED}" ] || "${ENGINE}" pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2 || die "could not pull ${IMAGE}"
+  [ -n "${CREATED}" ] || engine pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2 || die "could not pull ${IMAGE}"
   RUN_USER="$(engine_says image inspect --format '{{.Config.User}}' "${IMAGE}")"
 fi
 case "${RUN_USER}" in
@@ -155,9 +194,14 @@ for volume in "${VOLUMES[@]}"; do ARGS+=(--mount "type=volume,source=${volume%%:
 for pair in "${ENVS[@]}"; do ARGS+=(-e "${pair}"); done
 ARGS+=(-v "${REPO_ROOT}:/workspace" -w "${WORKDIR}")
 if [ "${MOUNT_HUB}" -eq 1 ]; then
-  ARGS+=(-v "$(cd "${_SCRIPT_DIR}/../.." && pwd):/opt/kataglyphis-scripts:ro")
+  HUB_ROOT="$(cd "${_SCRIPT_DIR}/../.." && pwd)"
+  [ "${ENGINE_CMD[0]}" != wsl.exe ] || HUB_ROOT="$(rancher_path "${HUB_ROOT}")"
+  ARGS+=(-v "${HUB_ROOT}:/opt/kataglyphis-scripts:ro")
 fi
-ARGS+=("${IMAGE}" bash -lc "git config --global --add safe.directory /workspace >/dev/null 2>&1 || true; $(printf '%q ' "${CMD[@]}")")
+# An engine that cannot see the checkout binds an empty directory without an error; stop there instead of testing nothing.
+# shellcheck disable=SC2016 # it expands in the container's bash, not here.
+EMPTY_CHECK='[ -n "$(ls -A /workspace 2>/dev/null)" ] || { echo "run-in-ci-image.sh: /workspace is empty in the container: the engine mounted no checkout" >&2; exit 2; }'
+ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; git config --global --add safe.directory /workspace >/dev/null 2>&1 || true; $(printf '%q ' "${CMD[@]}")")
 
-# From Git Bash, MSYS would rewrite every -v/-w path into a Windows one.
-MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${ENGINE}" "${ARGS[@]}"
+exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${ENGINE_CMD[@]}" "$@"; }
+exec_engine "${ARGS[@]}"

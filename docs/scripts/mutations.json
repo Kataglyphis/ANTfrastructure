@@ -38515,8 +38515,8 @@
  {
   "id": "host.run-image-pull-before-image-user",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "[ -n \"${CREATED}\" ] || \"${ENGINE}\" pull",
-  "replace": "true || \"${ENGINE}\" pull",
+  "find": "[ -n \"${CREATED}\" ] || engine pull",
+  "replace": "true || engine pull",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "Only a local copy names the image's user; without one the helper pulls before it asks."
  },
@@ -38539,8 +38539,8 @@
  {
   "id": "host.run-image-exit-status",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec \"${ENGINE}\" \"${ARGS[@]}\"",
-  "replace": "MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \"${ENGINE}\" \"${ARGS[@]}\" || exit 1",
+  "find": "exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec \"${ENGINE_CMD[@]}\" \"$@\"; }",
+  "replace": "exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \"${ENGINE_CMD[@]}\" \"$@\" || exit 1; }",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-limits.sh",
   "why": "A container killed at its memory cap exits 137; a runner that flattens it to 1 hides the cap behind an ordinary failure."
  },
@@ -38555,10 +38555,34 @@
  {
   "id": "host.run-image-failed-pull-runs-old-copy",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "  if \"${ENGINE}\" pull \"${ON_PLATFORM[@]}\" \"${IMAGE}\" >&2; then",
-  "replace": "  \"${ENGINE}\" pull \"${ON_PLATFORM[@]}\" \"${IMAGE}\" >&2 || die \"could not pull ${IMAGE}\"; if true; then",
+  "find": "  if engine pull \"${ON_PLATFORM[@]}\" \"${IMAGE}\" >&2; then",
+  "replace": "  engine pull \"${ON_PLATFORM[@]}\" \"${IMAGE}\" >&2 || die \"could not pull ${IMAGE}\"; if true; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
   "why": "An offline host must still build on its old copy; a failed refresh warns instead of stopping the run."
+ },
+ {
+  "id": "host.run-image-wsl-rancher-engine",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  ENGINE_CMD=(wsl.exe -d \"${RUN_IN_CI_IMAGE_WSL_DISTRO}\" -e nerdctl)",
+  "replace": "  ENGINE_CMD=(nerdctl)",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "On a Windows host the nerdctl on PATH holds no Linux images; they run in Rancher's WSL distro."
+ },
+ {
+  "id": "host.run-image-wsl-drive-lowercase",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "\"${drive,,}\" \"${path#?:}\"",
+  "replace": "\"${drive}\" \"${path#?:}\"",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "WSL mounts drive C: at /mnt/c; /mnt/C binds an empty directory."
+ },
+ {
+  "id": "host.run-image-empty-workspace",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "bash -lc \"${EMPTY_CHECK}; git config",
+  "replace": "bash -lc \"git config",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "An engine that cannot see the checkout binds an empty /workspace without an error, and the run tests nothing."
  },
  {
   "id": "quality-report.perf-engine-security-option",

@@ -10,6 +10,8 @@ _real_name="ci-limits-$$"
 # A timed-out engine client can leave its container running, so the trap removes it by name.
 trap '[ -z "${_engine:-}" ] || "${_engine}" rm -f "${_real_name}-64m" "${_real_name}-1g" >/dev/null 2>&1; rm -rf "${w}"' EXIT
 mkdir -p "${w}/bin" "${w}/repo"
+# The runner refuses an empty /workspace, so the real runs mount a checkout with one file.
+: > "${w}/repo/.keep"
 # The fake nerdctl answers every query with nothing, records the run's arguments and exits FAKE_RUN_RC.
 cat > "${w}/bin/nerdctl" <<EOF
 #!/usr/bin/env bash
