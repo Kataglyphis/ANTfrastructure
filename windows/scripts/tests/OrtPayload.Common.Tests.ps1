@@ -42,6 +42,14 @@ function Get-PayloadRefusal {
     return ''
 }
 
+# A chain GenAI install beside the case's chain ORT: its DLL imports onnxruntime.dll and carries no ORT of its own.
+function New-GenAiInstall {
+    param([Parameter(Mandatory)][object]$Case)
+    $root = Join-Path (Split-Path $Case.Chain -Parent) 'genai'
+    New-OrtTestPe -Path "$root\lib\onnxruntime-genai.dll" -Import @('onnxruntime.dll') -Text @('genai')
+    return $root
+}
+
 function Get-SortedLeaf {
     param([string[]]$Path)
     $names = [string[]]@($Path | ForEach-Object { Split-Path $_ -Leaf })
@@ -98,8 +106,7 @@ Describe 'WindowsOrtPayload.Common: staging' {
 
     It 'stages the chain GenAI beside a staged ORT, and the payload proves with it' {
         Invoke-PayloadCase -Unstaged { param($c)
-            $genAi = Join-Path (Split-Path $c.Chain -Parent) 'genai'
-            New-OrtTestPe -Path "$genAi\lib\onnxruntime-genai.dll" -Import @('onnxruntime.dll') -Text @('genai')
+            $genAi = New-GenAiInstall -Case $c
             Assert-Throws { Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release } -MessagePattern 'stage the chain ORT first'
             Assert-Throws { Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot '' -Destination $c.Release } -MessagePattern 'names no chain GenAI install'
             $null = Copy-ChainOrtBeside -OnnxRoot $c.Chain -Destination $c.Release
@@ -153,8 +160,7 @@ Describe 'WindowsOrtPayload.Common: proof' {
 
     It 'counts the chain GenAI install as the chain: its DLL is STRAY only without ONNX_GENAI_ROOT' {
         Invoke-PayloadCase { param($c)
-            $genAi = Join-Path (Split-Path $c.Chain -Parent) 'genai'
-            New-OrtTestPe -Path "$genAi\lib\onnxruntime-genai.dll" -Import @('onnxruntime.dll') -Text @('genai')
+            $genAi = New-GenAiInstall -Case $c
             Copy-Item -LiteralPath "$genAi\lib\onnxruntime-genai.dll" -Destination $c.Release
             Assert-Match 'STRAY .*onnxruntime-genai' (Get-PayloadRefusal $c)
             Invoke-WithEnv @{ ONNX_GENAI_ROOT = $genAi } { Assert-Equal '' (Get-PayloadRefusal $c) 'the chain GenAI ships' }

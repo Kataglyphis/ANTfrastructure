@@ -4,7 +4,8 @@ set -euo pipefail
 
 : "${REPO:?}" "${HEAD_SHA:?}" "${RUN_ID:?}" "${BRANCH:?}" "${TIMEOUT_MINUTES:?}"
 poll_seconds="${POLL_SECONDS:-60}"
-max_api_failures="${MAX_API_FAILURES:-3}"
+# Three failed API reads in a row end the wait: a longer outage leaves the docs unpublished, never published red.
+max_api_failures=3
 
 # A fraction breaks the arithmetic, and over 350 the job's 360-minute limit kills it unnamed.
 if ! [[ "${TIMEOUT_MINUTES}" =~ ^[0-9]+$ ]] || [ "${TIMEOUT_MINUTES}" -lt 1 ] || [ "${TIMEOUT_MINUTES}" -gt 350 ]; then

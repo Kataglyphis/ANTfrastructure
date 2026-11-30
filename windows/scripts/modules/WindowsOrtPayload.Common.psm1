@@ -110,20 +110,13 @@ function Copy-ChainGenAiBeside {
         Call it after Copy-ChainOrtBeside, which clears every ORT-family DLL, GenAI's included.
         llguidance is linked into the DLL, so it is the one file. Get-OnnxChainLayout refuses a GenAI root with its own ORT or a NuGet one.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
-    [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][AllowEmptyString()][string]$OnnxRoot,
-        [Parameter(Mandatory)][AllowEmptyString()][string]$OnnxGenAiRoot,
-        [Parameter(Mandatory)][string]$Destination
-    )
+    param([Parameter(Mandatory)][string]$Destination, [string]$OnnxRoot = $env:ONNX_ROOT, [string]$OnnxGenAiRoot = $env:ONNX_GENAI_ROOT)
 
     if ([string]::IsNullOrWhiteSpace($OnnxGenAiRoot)) { throw 'Copy-ChainGenAiBeside: ONNX_GENAI_ROOT names no chain GenAI install' }
     $layout = Get-OnnxChainLayout -OnnxRoot $OnnxRoot -OnnxGenAiRoot $OnnxGenAiRoot
     if (-not (Test-Path -LiteralPath (Join-Path $Destination 'onnxruntime.dll') -PathType Leaf)) {
         throw "Copy-ChainGenAiBeside: $Destination has no onnxruntime.dll; stage the chain ORT first"
     }
-    if (-not $PSCmdlet.ShouldProcess($Destination, 'stage the chain ONNX Runtime GenAI')) { return }
     Copy-Item -LiteralPath $layout.GenAiDllPath -Destination $Destination -Force
     return (Join-Path $Destination 'onnxruntime-genai.dll')
 }
