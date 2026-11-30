@@ -3190,3 +3190,25 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       outage needs nothing. If it persists, fetch by the pinned commit from a fallback that has it, for ORT too
       (`linux/scripts/03-media/build/onnxruntime/build/lib/common.sh`, `Build-OnnxGenaiFromSource.ps1`). Done when
       both fetches name a reachable source that holds the pinned commit.
+- [ ] **CON319 — XNNPACK and DNNL in the Windows chain ORT** [M, ★★]. Found 2026-11-30 in a local `:winamd64`
+      (created 2026-10-17; re-check the current tag first): OxidANT's `kataglyphis_py_bridge` offers OmniAccelerANT's
+      device names `xnnpack` and `dnnl` on Windows, and ORT 1.31 there answers "XnnpackExecutionProvider is absent from
+      the loaded ONNX Runtime" (DNNL alike), while `cpu`, `auto` and `tract` find both cats. OrchestrANT's
+      `tests/unit/detector/test_oxidant_two_cats.py` skips the two devices for it. Done when both register in
+      `:winamd64` and those cases run there instead of skipping.
+- [ ] **CON320 — `Invoke-RepoContainerBuild.ps1` warns about a stale local image** [S, ★★]. Found 2026-11-30: the
+      dev host's `:winamd64` (2026-10-17) carries GenAI v0.17 without llguidance, while consumers' locks pin 0.19, so
+      OrchestrANT's `test_every_fixture_case_answers_as_the_hub_says` fails `json_schema_unsupported` locally only.
+      Nothing said the image was older than `versions.env`. Done when the runner compares the image's
+      `ONNX_GENAI_VERSION`/`ONNX_VERSION`/`PYTHON_VERSION` with the pinned `versions.env` and prints one line naming
+      the gap and `docker pull`.
+- [ ] **CON321 — a Python extension for Android in `:latest`: OrchestrANT's APK (owner 2026-11-30)** [L, ★★★].
+      OrchestrANT takes OmniAccelerANT's devices through OxidANT's `kataglyphis_py_bridge` (PyO3 module
+      `orchestrant._oxidant`, OrchestrANT `native/`); on Android that is tract only, as OmniAccelerANT's. The image has
+      Flutter, the SDK and NDK 30 (`versions.env`), but no Flet build toolchain (`flet build apk`) and no Android
+      CPython headers or `libpython` for PyO3's cross build (`PYO3_CROSS_LIB_DIR`) to `aarch64-linux-android`.
+      Re-derive against the current `:latest` first. Done when `:latest` builds OrchestrANT's APK with the module
+      offline and the emulator smoke detects both cats in `two_cats.png` on tract.
+- [ ] **CON322 — the reused Windows build container prints "A subdirectory or file C:\ws already exists."** [S, ★].
+      Seen 2026-11-30 after every `Invoke-RepoContainerBuild.ps1` run on a reused container (OxidANT, OrchestrANT);
+      the build itself passes. Done when the reuse path creates `C:\ws` only when it is missing, so the line is gone.
