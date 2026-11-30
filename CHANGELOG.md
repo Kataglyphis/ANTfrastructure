@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-30 — Copy-ChainGenAiBeside stages the chain GenAI beside a staged ORT
+
+- `WindowsOrtPayload.Common` exports `Copy-ChainGenAiBeside`, which copies the chain's
+  `onnxruntime-genai.dll` after `Copy-ChainOrtBeside` and refuses a destination without the chain ORT
+  or a GenAI root that carries its own ORT (CON310, Windows half).
+
 ## 2026-11-30 — build-docs.yml can publish only after the commit's other runs are green
 
 - `build-docs.yml`'s publish ran beside the lanes, so OmniAccelerANT's docs run 46205011951 published 3c15b291

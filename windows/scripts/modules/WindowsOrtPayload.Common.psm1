@@ -102,6 +102,32 @@ function Copy-ChainOrtBeside {
         })
 }
 
+function Copy-ChainGenAiBeside {
+    <#
+    .SYNOPSIS
+        Copies the chain GenAI DLL beside an already staged chain ORT; returns the copy.
+    .DESCRIPTION
+        Call it after Copy-ChainOrtBeside, which clears every ORT-family DLL, GenAI's included.
+        llguidance is linked into the DLL, so it is the one file. Get-OnnxChainLayout refuses a GenAI root with its own ORT or a NuGet one.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string]$OnnxRoot,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$OnnxGenAiRoot,
+        [Parameter(Mandatory)][string]$Destination
+    )
+
+    if ([string]::IsNullOrWhiteSpace($OnnxGenAiRoot)) { throw 'Copy-ChainGenAiBeside: ONNX_GENAI_ROOT names no chain GenAI install' }
+    $layout = Get-OnnxChainLayout -OnnxRoot $OnnxRoot -OnnxGenAiRoot $OnnxGenAiRoot
+    if (-not (Test-Path -LiteralPath (Join-Path $Destination 'onnxruntime.dll') -PathType Leaf)) {
+        throw "Copy-ChainGenAiBeside: $Destination has no onnxruntime.dll; stage the chain ORT first"
+    }
+    if (-not $PSCmdlet.ShouldProcess($Destination, 'stage the chain ONNX Runtime GenAI')) { return }
+    Copy-Item -LiteralPath $layout.GenAiDllPath -Destination $Destination -Force
+    return (Join-Path $Destination 'onnxruntime-genai.dll')
+}
+
 function Get-OrtPayloadFinding {
     <#
     .SYNOPSIS
@@ -244,5 +270,5 @@ function New-OrtProvenPayload {
     }
 }
 
-Export-ModuleMember -Function Test-OrtFamilyName, Get-OrtFamilyFile, Get-ChainOrtRuntimeFile, Copy-ChainOrtBeside, Get-OrtPayloadFinding,
+Export-ModuleMember -Function Test-OrtFamilyName, Get-OrtFamilyFile, Get-ChainOrtRuntimeFile, Copy-ChainOrtBeside, Copy-ChainGenAiBeside, Get-OrtPayloadFinding,
     Assert-ChainOrtTree, Test-ExeLoadsOrt, Test-PayloadLoadsOrt, New-OrtProvenPayload

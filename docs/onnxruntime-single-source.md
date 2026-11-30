@@ -546,6 +546,11 @@ it under their own names until 2026-09-25.
   without copying unrelated SDK DLLs. An invalid name or missing provider fails
   before changing the destination. This stages the provider only; the CUDA
   runtime and GPU execution still need a separate host proof.
+- `Copy-ChainGenAiBeside -OnnxRoot <root> -OnnxGenAiRoot <genai> -Destination <dir>`
+  copies the chain's `onnxruntime-genai.dll` there; llguidance is linked into it. It runs
+  after `Copy-ChainOrtBeside`, which removes GenAI as an ORT-family DLL, and refuses a
+  destination without `onnxruntime.dll`. `Get-OrtPayloadFinding` admits the copy when
+  `ONNX_GENAI_ROOT` names the same install.
 - `Copy-OrtWheelLicenses -ProviderDll <paths>` additionally checks each selected
   provider's exact bytes in the same uniquely matched wheel as the core before copying
   notices. A missing, duplicate, empty or different provider fails the match. This is

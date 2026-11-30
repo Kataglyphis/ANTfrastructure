@@ -96,6 +96,22 @@ Describe 'WindowsOrtPayload.Common: staging' {
         }
     }
 
+    It 'stages the chain GenAI beside a staged ORT, and the payload proves with it' {
+        Invoke-PayloadCase -Unstaged { param($c)
+            $genAi = Join-Path (Split-Path $c.Chain -Parent) 'genai'
+            New-OrtTestPe -Path "$genAi\lib\onnxruntime-genai.dll" -Import @('onnxruntime.dll') -Text @('genai')
+            Assert-Throws { Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release } -MessagePattern 'stage the chain ORT first'
+            Assert-Throws { Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot '' -Destination $c.Release } -MessagePattern 'names no chain GenAI install'
+            $null = Copy-ChainOrtBeside -OnnxRoot $c.Chain -Destination $c.Release
+            $copied = Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release
+            Assert-Equal "$($c.Release)\onnxruntime-genai.dll" $copied
+            Assert-Equal (Get-FileHash -LiteralPath "$genAi\lib\onnxruntime-genai.dll").Hash (Get-FileHash -LiteralPath $copied).Hash
+            Invoke-WithEnv @{ ONNX_GENAI_ROOT = $genAi } { Assert-Equal '' (Get-PayloadRefusal $c) 'the staged GenAI proves' }
+            New-OrtTestPe -Path "$genAi\lib\onnxruntime.dll" -Text @($script:ChainSrc)
+            Assert-Throws { Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release } -MessagePattern 'carries its own ONNX Runtime'
+        }
+    }
+
     It 'refuses to stage from no chain install' {
         Invoke-InTestDir { param($dir)
             Assert-Throws { Copy-ChainOrtBeside -OnnxRoot '' -Destination "$dir\out" } -MessagePattern 'ONNX_ROOT is not set'

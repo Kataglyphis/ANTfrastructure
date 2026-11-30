@@ -3147,9 +3147,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **CON310 — stage the chain GenAI beside a consumer's ORT (TP-W2.1)** [M, ★★★]. No app package ships GenAI.
       Windows: `Get-OrtPayloadFinding` already admits GenAI under `ONNX_GENAI_ROOT`
       (`windows/scripts/modules/WindowsOrtPayload.Common.psm1`), but `Copy-ChainOrtBeside` removes every ORT-family
-      DLL at its destination, so a GenAI staged first vanishes: add a GenAI stager that runs after it (llguidance,
-      CUDA GenAI for NVIDIA, D3D12Core for DirectML). Linux: a `bundle/lib` stager with GenAI's run path fixed
-      (CON307). Done when an OmniAccelerANT package decodes the tiny model on a host without the image.
+      DLL at its destination, so a GenAI staged first vanishes. `Copy-ChainGenAiBeside` (2026-11-30) runs after it;
+      llguidance is linked into the DLL. Open: CUDA GenAI for NVIDIA, D3D12Core for DirectML. Linux needs no hub
+      stager: the app's CMake bundles `libonnxruntime-genai.so` beside ORT, and OxidANT preloads the chain ORT so
+      GenAI's absolute run path (CON307) is not used. Done when an OmniAccelerANT package decodes the tiny model on
+      a host without the image.
 - [ ] **CON311 — the live check runs inference on a published app (TP-W0.3)** [S, ★★★]. `check-live-site.js`
       checks boot, files, model bytes and isolation headers only, so nothing proves detection or text on the live
       `/app/`. Add a mode that detects two cats in `two_cats.jpg` and decodes the tiny model (`defg`) in the
