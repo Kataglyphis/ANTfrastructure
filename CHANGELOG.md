@@ -26,7 +26,7 @@
   so the body counted as an inner block and the next functions were swallowed: AccelerANTgine's
   `plugin_library_path` read 228 lines, not 36. Its `functions_over_80_lines_extra_languages` drops from 11 to 4
   once its hub pin moves; the first fleet-health run after that is the new baseline
-  ([fleet-health.md § Baselines](docs/fleet-health.md#baselines)). Newly visible functions: CON324, CON325.
+  ([fleet-health.md § Baselines](docs/fleet-health.md#baselines)). Newly visible functions: CON326, CON325.
 
 ## 2026-11-30 — GenAI beside a bundled ORT is no ORT wheel library
 

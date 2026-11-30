@@ -3126,7 +3126,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       camera, then fire `catcam_model_time_rise` once with a test value (Developer tools, set a day median).
       Done when `linux/homeassistant/README.md` lists the sensors under "The cat cams", the live instance has
       kept a week of `model_ms` for each camera, and the alert has fired once on a test value.
-- [ ] **CON324 — AccelerANTgine: split `bind_onnx`, which the C++ initialiser fix revealed** [S, ★★]. The fixed
+- [ ] **CON326 — AccelerANTgine: split `bind_onnx`, which the C++ initialiser fix revealed** [S, ★★]. The fixed
       `lang_units.py` (2026-11-30, owner: fix the scanner, re-baseline once) stops taking `::` in a trailing return
       type for a member initialiser list. At develop 9339520b it reads AccelerANTgine's oversized C/C++ functions
       as 4, not 11; seven of the old eleven were swallowed neighbours (`plugin_library_path` read 228 lines, is
