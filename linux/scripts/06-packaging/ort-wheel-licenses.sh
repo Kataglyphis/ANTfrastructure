@@ -7,6 +7,8 @@ stage_ort_wheel_licenses() {
   local -a libraries=()
   for library in "$bundle"/lib/libonnxruntime*.so*; do
     [ -f "$library" ] || continue
+    # GenAI's and extensions' own libraries share the prefix but ship in no ORT wheel.
+    case "${library##*/}" in libonnxruntime-genai.so* | libonnxruntime[-_]extensions.so*) continue ;; esac
     libraries+=(--library "$library")
   done
   if [ "${#libraries[@]}" -eq 0 ]; then

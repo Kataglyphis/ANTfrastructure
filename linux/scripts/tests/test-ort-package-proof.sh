@@ -45,6 +45,13 @@ t_assert_eq 8 "${#collected[@]}"
 t_assert_contains "${collected[*]}" "--library $lib/libonnxruntime_providers_cuda.so"
 t_assert_ok notices
 
+t_case 'GenAI and extensions share the prefix but are not collected as ORT'
+printf genai > "$lib/libonnxruntime-genai.so"
+printf extensions > "$lib/libonnxruntime_extensions.so"
+t_assert_ok collect --reject-invalid
+t_assert_eq 8 "${#collected[@]}"
+rm "$lib/libonnxruntime-genai.so" "$lib/libonnxruntime_extensions.so"
+
 t_case 'a dangling entry is skipped by default and refused when asked'
 ln -s absent "$lib/libonnxruntime.so.9"
 t_assert_ok collect

@@ -57,6 +57,8 @@ ort_package_collect_libraries() {
   shift 3
   _ort_package_check_required "$lib" "$allow_links" "$@" || return 1
   for file in "$lib"/libonnxruntime*.so*; do
+    # GenAI's and extensions' own libraries share the prefix but ship in no ORT wheel.
+    case "${file##*/}" in libonnxruntime-genai.so* | libonnxruntime[-_]extensions.so*) continue ;; esac
     if [ ! -f "$file" ]; then
       [ "$skip_invalid" = 1 ] && continue
       printf 'Invalid ORT library: %s\n' "$file" >&2

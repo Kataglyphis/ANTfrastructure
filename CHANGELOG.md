@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-30 — GenAI beside a bundled ORT is no ORT wheel library
+
+- `stage_ort_wheel_licenses` and `ort_package_collect_libraries` skip `libonnxruntime-genai.so*` and the extensions
+  library: both share the `libonnxruntime*` prefix but ship in no ORT wheel, so a bundle with GenAI failed with
+  `not a native ONNX Runtime library` (OmniAccelerANT run 46472790534).
+
 ## 2026-11-30 — Copy-ChainGenAiBeside stages the chain GenAI beside a staged ORT
 
 - `WindowsOrtPayload.Common` exports `Copy-ChainGenAiBeside`, which copies the chain's
