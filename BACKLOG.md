@@ -801,9 +801,12 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       Snapdragon device access separately. See [the current GenieX setup](docs/geniex-local-ai-setup.md).
 ## Open — Linux image (all arches)
 
-- [ ] **CON238 — two test tools the images lack: cargo-mutants and pytest-timeout** [S, ★★]. Found by the audit
-      **Linux half published 2026-11-27:** the runtime smoke of `:latest` `abb3030d…` reports
-      `cargo-mutants=27.1.0` at its pin on amd64. Left: item 2, a `:winarm64` publish with pytest-timeout.
+- [x] **CON238 — two test tools the images lack: cargo-mutants and pytest-timeout** [S, ★★]. Found by the audit
+      **Done 2026-11-30:** OxidANT's `rust-mutants.yml` ran every group with `:latest`'s cargo-mutants (run
+      46508210070, green), and `:winarm64` promoted from 946c1637 on 2026-11-24 carries pytest-timeout (its device
+      gate, job 138467707538, no longer prints `not in this store yet`), so OrchestrANT 175067e dropped its
+      `importorskip`. **Linux half published 2026-11-27:** the runtime smoke of `:latest` `abb3030d…` reports
+      `cargo-mutants=27.1.0` at its pin on amd64.
       of 2026-11-12. Source work at any time; both ship with the next planned chain. Next in line (owner, 2026-11-16):
       OxidANT's weekly `rust-mutants.yml` (`scripts/linux/run-mutants.sh`) warns and runs nothing until `:latest`
       carries the tool.
