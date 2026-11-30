@@ -16198,8 +16198,8 @@
  {
   "id": "docs-site.publish-push-only",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))",
-  "replace": "      && (github.event_name != 'schedule')",
+  "find": "      && needs.await-green.outputs.superseded != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))",
+  "replace": "      && needs.await-green.outputs.superseded != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name != 'schedule')",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a pull request, or an unasked dispatch, must never reach a live site"
  },
