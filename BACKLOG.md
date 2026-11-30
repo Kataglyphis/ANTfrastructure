@@ -3192,6 +3192,25 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       (`json_schema_unsupported`); take a per-step allowed-token mask from OxidANT's llguidance in
       `kataglyphis_text_web` and apply it before sampling. Done when the tiny model's schema case decodes its one
       legal answer in Chrome.
+- [ ] **CON327 — the chain GenAI install carries its own licence texts** [S, ★★★]. Found 2026-11-30 (TP-W2.1):
+      `/usr/local/lib/onnxruntime-genai` in `:latest` and the `:winamd64` GenAI root hold no LICENSE, no
+      ThirdPartyNotices.txt and no llguidance licence. The chain wheel has none either. OmniAccelerANT therefore took them
+      from forks at the pinned commit d01b2441 while `microsoft/onnxruntime-genai` answered 404, and its inventory still
+      lacks the Rust crates llguidance links in (owner: generate them from llguidance's pinned Cargo.lock). Install the
+      texts from the source tree GenAI is built from, plus the llguidance crate texts, as the ORT wheel licences are.
+      Done when both images' GenAI roots carry them and a consumer stages them by hash instead of keeping copies.
+- [ ] **CON328 — the Linux GenAI install drops the unused `libllguidance.so`** [S, ★]. `:latest` still installs
+      `lib/libllguidance.so` beside `libonnxruntime-genai.so`, though GenAI links llguidance statically (no NEEDED
+      entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). Done when
+      the Linux install has no `libllguidance*` and the image smoke checks that.
+- [ ] **CON329 — `:latest`'s riscv64 cross GCC 16 assembles with binutils that reject its `-march`** [M, ★★].
+      Found 2026-11-30: in `:latest` (revision 8634dbd6) `riscv64-linux-gnu-gcc a.c` fails with
+      `Fatal error: invalid -march= option: 'rv64imafdcv_zicond_..._zvl64b'`. GCC 16.2.0 under
+      `/opt/gcc-16.2.0` drives the distro `/usr/bin/riscv64-linux-gnu-as`, which is older than the extensions GCC 16
+      enables by default. Its `libgcc_s_asneeded.so`/`libatomic_asneeded.so` linker scripts sit in
+      `/opt/gcc-16.2.0/riscv64-linux-gnu/lib`. Clang is the lanes' riscv64 compiler, so this hits only direct GCC
+      cross users. Done when a plain C and C++ cross compile with the image's riscv64 GCC links, and the toolchain
+      smoke covers it.
 - [ ] **CON318 — publish a `:latest` with 08fd3314b (riscv64 GCC without LIBRARY_PATH)** [S, ★★]. The published
       `:latest` was built 2026-11-26 (revision 8634dbd6), before the fix of 2026-11-28, so OrchestrANT's riscv64
       on-request job still fails `fix_cmake_link` with `cannot find -lgcc_s_asneeded` (run 46169799489, hub issue
