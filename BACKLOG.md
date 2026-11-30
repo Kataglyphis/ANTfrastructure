@@ -3177,6 +3177,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       (`json_schema_unsupported`); take a per-step allowed-token mask from OxidANT's llguidance in
       `kataglyphis_text_web` and apply it before sampling. Done when the tiny model's schema case decodes its one
       legal answer in Chrome.
+- [ ] **CON318 — publish a `:latest` with 08fd3314b (riscv64 GCC without LIBRARY_PATH)** [S, ★★]. The published
+      `:latest` was built 2026-11-26 (revision 8634dbd6), before the fix of 2026-11-28, so OrchestrANT's riscv64
+      on-request job still fails `fix_cmake_link` with `cannot find -lgcc_s_asneeded` (run 46169799489, hub issue
+      #276). The owner chose the next planned image build over an extra one (2026-11-30). Done when a `:latest` with
+      08fd3314b is published and OrchestrANT's riscv64 job is green, which closes #276.
 - [ ] **CON317 — the ORT and GenAI source fetch when `github.com/microsoft` answers 404** [S, ★★★]. On 2026-11-30
       `git ls-remote` and the API answered "Repository not found" for `microsoft/onnxruntime` and
       `microsoft/onnxruntime-genai` (`microsoft/llguidance` and `microsoft/vscode` answered). GenAI's fallback
