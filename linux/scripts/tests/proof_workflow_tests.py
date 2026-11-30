@@ -499,7 +499,8 @@ class RunnerTests(capture_checks.WorkerTranscriptChecks, ft_checks.FreeThreadedB
             ],
             capture_output=True,
             check=False,
-            env={**os.environ, **environment},
+            # The fixed stamps are months old; the refresh of a stale copy has its own suite (test-run-in-ci-image-age.sh).
+            env={**os.environ, "RUN_IN_CI_IMAGE_MAX_AGE_DAYS": "0", **environment},
         )
         lines = (
             self.trace.read_text().splitlines()[before:] if self.trace.exists() else []
