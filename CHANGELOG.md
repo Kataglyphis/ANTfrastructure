@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-30 — `stage-ort-web.py --js-dir` takes the `ort.*.mjs` bundles from another directory
+
+- `--js-dir DIR` stages every build's bundles from `DIR`, such as the npm package's JS on arm64, so a consumer no
+  longer copies the image's ORT Web output beside it. `ort-web-generate-chrome-check.sh` passes `ORT_WEB_JS_DIR`
+  that way; OmniAccelerANT's `test-web-text-generation.sh` follows once its hub pin moves.
+
 ## 2026-11-30 — the C++ function reader no longer takes `::` for a member initialiser
 
 - `lang_units.py` reads a member initialiser list only from a single `:` after the parameter list. A `::` in a

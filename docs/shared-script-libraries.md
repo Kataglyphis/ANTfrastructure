@@ -1237,7 +1237,7 @@ with a web manifest. The manifest and the refusals:
 
 ### `lib/stage-ort-web.py`
 
-`python3 -I stage-ort-web.py --out DIR [--source DIR] [--jsep] [--no-js-bundles] [--site-packages DIR]`: the
+`python3 -I stage-ort-web.py --out DIR [--source DIR] [--jsep] [--no-js-bundles | --js-dir DIR] [--site-packages DIR]`: the
 image's ORT Web builds under `DIR/ort/<version>-<build hash>/`, checked against the image's receipt, with
 ORT's license texts and a manifest. Builds, files and refusals:
 [`docs-sites.md` § *Staging ORT Web for an app*](docs-sites.md#staging-ort-web-for-an-app).

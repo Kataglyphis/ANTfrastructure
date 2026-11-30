@@ -207,6 +207,19 @@ t_assert_ok stage --no-js-bundles
 t_assert_eq "False" "$(mf "m['js_bundles']")"
 t_assert_eq "" "$(mf "' '.join(f['file'] for b in m['builds'] for f in b['files'] if f['role'] == 'bundle')")"
 
+t_case "--js-dir takes every build's bundles from that directory alone, as the arm64 image needs the npm JS"
+case_tree js-dir
+mkdir "${t}/npm"
+for bundle in ort.jspi.min.mjs ort.webgpu.min.mjs ort.wasm.min.mjs ort.wasm.min.mjs.map; do printf 'npm %s' "${bundle}" > "${t}/npm/${bundle}"; done
+rm "${t}/web/"ort.*mjs*
+t_assert_ok stage --js-dir "${t}/npm"
+t_assert_eq "ort.jspi.min.mjs ort.webgpu.min.mjs ort.wasm.min.mjs" "$(mf "' '.join(f['file'] for b in m['builds'] for f in b['files'] if f['role'] == 'bundle')")"
+t_assert_eq "npm ort.wasm.min.mjs" "$(cat "${t}/out/$(mf "m['builds'][2]['path']")ort.wasm.min.mjs")"
+rm -rf "${t}/out" "${t}/npm/ort.webgpu.min.mjs"
+t_assert_fails stage --js-dir "${t}/npm"
+t_assert_contains "$(log)" "no ort.webgpu*.mjs bundle in ${t}/npm"
+t_assert_fails stage --js-dir "${t}/npm" --no-js-bundles
+
 t_case "new bytes in one build get that build a new path; the others keep theirs"
 case_tree rehash
 t_assert_ok stage

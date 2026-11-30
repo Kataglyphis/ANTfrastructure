@@ -141,7 +141,8 @@ def ort_licenses(source: Path, site_packages: Path | None, version: str) -> tupl
     return wheel_licenses(site_packages, version)
 
 
-def stage_build(source: Path, build: str, receipt: dict[str, Any], licenses: dict[str, Path], js: bool) -> dict[str, Any]:
+def stage_build(source: Path, build: str, receipt: dict[str, Any], licenses: dict[str, Path],
+                js: Path | None) -> dict[str, Any]:
     """One build's files, hashes and receipt, checked but not yet copied."""
     _, stem, prefix = BUILDS[build]
     wasm, loader = f"{stem}.wasm", f"{stem}.mjs"
@@ -152,11 +153,11 @@ def stage_build(source: Path, build: str, receipt: dict[str, Any], licenses: dic
         if stream.read(8) != WASM_MAGIC:
             raise StageError(f"{wasm} is not a WebAssembly v1 module")
     proof, named = check_flavor(source, receipt, build)
-    js_files = bundles(source, prefix) if js else []
+    js_files = bundles(js, prefix) if js else []
     if js and not js_files:
-        raise StageError(f"build {build}: no {prefix}*.mjs bundle beside its wasm (built on amd64 only; --no-js-bundles on arm64)")
+        raise StageError(f"build {build}: no {prefix}*.mjs bundle in {js} (built on amd64 only; --js-dir or --no-js-bundles on arm64)")
     roles = {wasm: ("wasm", source / wasm), loader: ("loader", source / loader)}
-    roles.update({name: ("bundle", source / name) for name in js_files})
+    roles.update({name: ("bundle", js / name) for name in js_files if js})
     roles.update({name: ("license", path) for name, path in licenses.items()})
     roles[PROBE_LICENSE] = ("license", source / PROBE_LICENSE)
     if any(name.endswith(".bak") for name in roles):
@@ -200,7 +201,8 @@ def stage(args: argparse.Namespace) -> dict[str, Any]:
     if not (source / PROBE_LICENSE).is_file():
         raise StageError(f"{source / PROBE_LICENSE} is missing")
     builds = [*DEFAULT_BUILDS, *(("jsep",) if args.jsep else ())]
-    staged = [stage_build(source, build, receipt, licenses, not args.no_js_bundles) for build in builds]
+    js = None if args.no_js_bundles else args.js_dir or source
+    staged = [stage_build(source, build, receipt, licenses, js) for build in builds]
     manifest: dict[str, Any] = {
         "schema_version": 1,
         "ort": {"version": version, "ref": receipt["source"]["ref"], "revision": receipt["source"]["revision"],
@@ -221,9 +223,14 @@ def arguments(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--jsep", action="store_true", help="also stage the JSEP build, after CPU")
     parser.add_argument("--no-js-bundles", action="store_true",
                         help="stage wasm and loader without the ort.*.mjs bundles, which only amd64 builds")
+    parser.add_argument("--js-dir", type=Path,
+                        help="take the ort.*.mjs bundles from DIR, such as the npm package's JS of the same ORT version")
     parser.add_argument("--site-packages", type=Path,
                         help="where the onnxruntime wheel is, when ORT's license texts are not beside the web output")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.js_dir and args.no_js_bundles:
+        parser.error("--js-dir and --no-js-bundles exclude each other")
+    return args
 
 
 def main(argv: list[str]) -> int:

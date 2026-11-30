@@ -16,20 +16,17 @@ w="$(t_mktemp -d)"
 t_skip_unless_chrome
 t_skip_unless "ORT Web's CPU build in ${SOURCE}" test -f "${SOURCE}/ort-wasm-simd-threaded.wasm"
 # The image builds the ort.*.mjs bundles on amd64 only; elsewhere ORT_WEB_JS_DIR may name the npm package's JS of the same version.
-src="${SOURCE}"
+js=()
 if ! compgen -G "${SOURCE}/ort.wasm*.mjs" > /dev/null; then
   # Only the amd64 image must carry the bundles, so elsewhere their absence is no failure.
   if [ -z "${ORT_WEB_JS_DIR:-}" ] && [ "$(uname -m)" != x86_64 ]; then echo "SKIP: no ort.*.mjs bundles on $(uname -m) and no ORT_WEB_JS_DIR"; exit 0; fi
   t_skip_unless "ort.*.mjs bundles in ${SOURCE} or ORT_WEB_JS_DIR" test -n "${ORT_WEB_JS_DIR:-}"
-  src="$(t_mktemp -d)"
-  # The stager refuses links, so the build files are copied beside the npm JS.
-  cp "${SOURCE}"/* "${src}/"
-  cp "${ORT_WEB_JS_DIR}"/ort.{jspi,webgpu,wasm}*.mjs "${src}/"
+  js=(--js-dir "${ORT_WEB_JS_DIR}")
 fi
 
 t_case "the tiny model and ORT Web are staged"
 t_assert_eq 0 "$(t_rc python3 -I "${TINY}" --out "${w}/tiny")"
-out="$(python3 -I "${STAGE}" --source "${src}" --out "${w}/site" 2>&1)"
+out="$(python3 -I "${STAGE}" --source "${SOURCE}" ${js[@]+"${js[@]}"} --out "${w}/site" 2>&1)"
 t_assert_eq 0 "$?" "${out}"
 
 t_case "the native GenAI decodes the fixture the browser is held to"

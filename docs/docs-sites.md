@@ -392,7 +392,7 @@ An app that runs ONNX Runtime in the browser ships the image's own ORT Web build
 family image, in an amd64 job, before the link gate:
 
 ```bash
-python3 -I linux/scripts/lib/stage-ort-web.py --out <site>/app [--jsep] [--no-js-bundles]
+python3 -I linux/scripts/lib/stage-ort-web.py --out <site>/app [--jsep] [--no-js-bundles | --js-dir DIR]
 ```
 
 It reads `/usr/local/lib/onnxruntime-web` (`--source` changes it) and writes `ort/` below `--out`:
@@ -418,7 +418,8 @@ It reads `/usr/local/lib/onnxruntime-web` (`--source` changes it) and writes `or
 **It refuses rather than ships fewer builds or other bytes.** Exit 1, and no `ort/` is written, when:
 
 1. A requested build's `.wasm` or loader is missing, or its bundle is (pass `--no-js-bundles` where no
-   bundle can exist: the image builds them on amd64 only).
+   bundle can exist: the image builds them on amd64 only). `--js-dir DIR` takes every bundle from `DIR`
+   instead, such as the npm package's JS of the same ORT version on arm64.
 2. A JSPI or Asyncify build has no flavor in `ort-webgpu-wasm.json`, or its bytes, its probe license or its
    runtime receipt differ from the receipt, or that runtime receipt records a failed probe.
 3. ORT's license texts are neither beside the web output nor in an installed wheel of the receipt's ORT
@@ -798,7 +799,7 @@ The suites:
   mutations prove them.
 
 The arm64 image has no `ort.*.mjs` bundles. There `ORT_WEB_JS_DIR` may name the npm package's JS of the same ORT
-version. Such a run proves the wasm and the loop, not the shipped bundles. Without it the Chrome suite skips there.
+version, which the suite hands the stager as `--js-dir`. Such a run proves the wasm and the loop, not the shipped bundles. Without it the Chrome suite skips there.
 
 **SmolLM2 runs in amd64 CI only.** `linux/scripts/lib/ort-web-llm-gate.sh` decides it:
 
