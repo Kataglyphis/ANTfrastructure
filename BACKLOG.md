@@ -3253,3 +3253,16 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `develop` (`175067e`) and stops every push there, though all 13 lint gates pass. Done when the hook runs the
       Linux suites through `run-in-ci-image.sh` (or names the missing tool and skips with that reason off Linux), and
       a push from the Windows host passes on a clean `develop`.
+- [ ] **CON330 — `run-in-ci-image.sh` trusts the checkout's submodules too** [S, ★★★]. Found 2026-11-30 on the
+      Windows x64 dev host: a checkout on a Windows drive appears root-owned in the container, which runs as uid 1001,
+      and the helper registers only `/workspace` as a `safe.directory`. git then calls `third_party/ANTfrastructure`
+      "not a git checkout", so OrchestrANT's ratchets gate fails before it measures anything. With
+      `GIT_CONFIG_*` setting `safe.directory=*` all 13 of its lint gates pass. Done when the helper trusts every
+      directory under `/workspace` (or `*` in its throwaway container), and a recipe run from that host passes the
+      ratchets without the variables.
+- [ ] **CON331 — `run-in-ci-image.sh` runs a linked worktree** [S, ★★]. Found 2026-11-30: a `git worktree`'s `.git`
+      file names its gitdir by the host path (`gitdir: C:/GitHub/OrchestrANT/.git/worktrees/...`), which the container
+      cannot open, so every `git ls-files` gate reports "/workspace is not a git checkout". The workaround was a
+      separate clone with its submodules repacked off their Windows-path alternates. Done when the helper mounts the
+      common gitdir at the path the `.git` file names (or refuses a worktree by name), and a worktree's lint gates
+      run.
