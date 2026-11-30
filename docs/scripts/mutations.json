@@ -69966,5 +69966,101 @@
   "replace": "    cases = list(contract.get(\"cases\", []))",
   "test": "bash linux/scripts/tests/test-genai-contract-fixture.sh",
   "why": "a case for another model has other ids"
+ },
+ {
+  "id": "docs-site.await-green-cancelled-is-red",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "success|skipped|neutral)",
+  "replace": "success|skipped|neutral|cancelled)",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a cancelled lane proves nothing, so its commit's site must not publish"
+ },
+ {
+  "id": "docs-site.await-green-excludes-own-run",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "[ \"${id}\" = \"${RUN_ID}\" ]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "the docs run waiting on itself never ends"
+ },
+ {
+  "id": "docs-site.await-green-waits-for-running",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"${status}\" != completed ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a lane still running has no verdict yet"
+ },
+ {
+  "id": "docs-site.await-green-timeout",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"$(date +%s)\" -ge \"${deadline}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a hung lane must fail the gate, not hold the job to its six-hour limit"
+ },
+ {
+  "id": "docs-site.await-green-push-runs-only",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "&event=push",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a workflow_run follow-up of the same commit is not one of its lanes"
+ },
+ {
+  "id": "docs-site.await-green-api-failure-cap",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"${api_failures}\" -ge \"${max_api_failures}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "an unreadable run list must fail loudly, not wait out the timeout"
+ },
+ {
+  "id": "docs-site.await-green-reads-tip",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "verdict; check_tip; exit;",
+  "replace": "verdict; exit;",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a green commit publishes only while it is still its branch's tip"
+ },
+ {
+  "id": "docs-site.await-green-superseded",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"${tip}\" != \"${HEAD_SHA}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "an older commit that finishes last would put its older site back live"
+ },
+ {
+  "id": "docs-site.await-green-tip-read-cap",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"${failures}\" -ge \"${max_api_failures}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "an unreadable branch tip must fail loudly, not retry forever"
+ },
+ {
+  "id": "docs-site.await-green-timeout-whole",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "! [[ \"${TIMEOUT_MINUTES}\" =~ ^[0-9]+$ ]]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a fractional timeout breaks the arithmetic with an opaque bash error"
+ },
+ {
+  "id": "docs-site.await-green-timeout-floor",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "[ \"${TIMEOUT_MINUTES}\" -lt 1 ]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a zero timeout gives the lanes no time at all"
+ },
+ {
+  "id": "docs-site.await-green-timeout-ceiling",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "[ \"${TIMEOUT_MINUTES}\" -gt 350 ]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "over 350 minutes the job's 360-minute limit kills the gate with no run named"
  }
 ]

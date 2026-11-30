@@ -30,7 +30,7 @@ jobs:
       FTP_PASSWORD: ${{ secrets.PW }}
 ```
 
-Two jobs (2026-10-19):
+The jobs:
 
 - **`site`** builds the site in the family image (`command` or `builder`) and clicks its
   [sidebar toggles](#the-sidebar-toggle-check), or takes the
@@ -43,6 +43,17 @@ Two jobs (2026-10-19):
   pull request. Its concurrency group is `docs-publish-<site-name>`, one per repository
   and site, with `cancel-in-progress: false`: a newer run waits, an upload is never cut
   off. It holds the only FTP secrets; the build never sees them.
+- **`await-green`** runs between `site` and `publish` when `await-green: true`. The lanes
+  run beside the docs workflow, so without it a red commit still goes live. Its script,
+  `linux/scripts/await-green-runs.sh`, always comes from the hub's `develop`; only the hub
+  itself (`hub-path: '.'`) runs its own commit's copy. The script polls the Actions API once
+  a minute. It waits for every other run that a `push` started at `github.sha`. It passes
+  when each one ends `success`, `skipped` or `neutral`. Any other conclusion fails it and
+  names the run. So does the timeout, and so do three failed reads in a row. A run re-run
+  green later does not publish; the next push does. When the branch has moved on, the job
+  passes but marks the commit superseded. Then `publish` skips, and the newer tip's run
+  publishes. It reads the runs with `contents: read`. That works on a public repository
+  only. Suite: `test-await-green-runs.sh`.
 
 There is no `continue-on-error` anywhere: a red link gate or a failed upload is a red job,
 and the site keeps its last good deploy.
@@ -72,6 +83,8 @@ commit changes only docs. The hub's own caller is `.github/workflows/docs.yml`.
 | `live-url` | `''` | The published site's `https://` address. With `isolated-apps`, a `live-check` job after the publish runs `check-live-site.js --isolated` on each app at `<live-url>/<app>/`, against the files and models it published. A red job means the live app is broken now |
 | `publish` | `true` | `false` builds and checks only, and needs no secrets |
 | `publish-on-dispatch` | `false` | Also publish a `workflow_dispatch` run on `develop` or `main` |
+| `await-green` | `false` | Publish only once the commit's other push runs are green. See `await-green` above |
+| `await-green-timeout-minutes` | `180` | How long `await-green` waits before it fails. A whole number from 1 to 350; its job stops at 360 |
 | `publish-timeout-minutes` | `30` | The publish job's limit. An upload it cuts off saves no sync state, so a file too large to finish in time is retried from scratch on every run: BeschleunigerBallett's 61 MB demo scene at about 74 kB/s never landed under 30 |
 | `server-dir` | `''` | Remote directory; empty is the FTP login directory, every family site's docroot |
 | `submodules` | `recursive` | `actions/checkout` submodules. Pass a value as an expression (`${{ 'true' }}`): actionlint reads a bare `'true'` as a bool |

@@ -79,6 +79,16 @@ on:
         description: Also publish a workflow_dispatch run on develop or main.
         type: boolean
         default: false
+      await-green:
+        description: >-
+          Publish only after every other push-started run of the same commit completed green
+          (success, skipped or neutral). Reads the runs with contents: read, so public repositories only.
+        type: boolean
+        default: false
+      await-green-timeout-minutes:
+        description: How long await-green waits for those runs before it fails; a whole number from 1 to 350.
+        type: number
+        default: 180
       publish-timeout-minutes:
         description: >-
           The publish job's limit. A site whose new files take longer at the server's rate never
@@ -105,7 +115,7 @@ on:
         description: >-
           An ANTfrastructure checkout inside the repository to take the drivers, the stager and the
           link gate from. Empty checks the hub out at develop, the ref this workflow is called at.
-          The hub itself passes '.'.
+          The hub itself passes '.'. await-green takes its script from the hub's develop for every other value.
         type: string
         default: ''
       runner:
@@ -217,12 +227,53 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The lanes run beside this workflow, so without this gate a red commit's site still goes live.
+  await-green:
+    name: Wait for the commit's other runs
+    needs: site
+    if: >-
+      inputs.await-green
+      && inputs.publish
+      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))
+    runs-on: ${{ inputs.runner }}
+    # The script's own timeout is the limit; this only stops a hung runner.
+    timeout-minutes: 360
+    outputs:
+      superseded: ${{ steps.wait.outputs.superseded }}
+    steps:
+      # The hub itself ('.') grades its own commit's script; every other caller takes develop's.
+      - name: Get the waiting script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.hub-path == '.' && github.repository || 'Kataglyphis/ANTfrastructure' }}
+          ref: ${{ inputs.hub-path == '.' && github.sha || 'develop' }}
+          path: await-green-tools
+          sparse-checkout: linux/scripts/await-green-runs.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Wait until every other run of this commit is green
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          BRANCH: ${{ github.ref_name }}
+          TIMEOUT_MINUTES: ${{ inputs.await-green-timeout-minutes }}
+        run: bash await-green-tools/linux/scripts/await-green-runs.sh
+
   publish:
     name: Publish the site
-    needs: site
-    # Never a pull request; a dispatch only when asked; develop and main only, whose sites are the published ones.
+    needs: [site, await-green]
+    # No pull request, a dispatch only when asked, develop and main only; await-green skipped only when unasked, never superseded.
     if: >-
-      inputs.publish
+      !cancelled()
+      && needs.site.result == 'success'
+      && (needs.await-green.result == 'success' || (!inputs.await-green && needs.await-green.result == 'skipped'))
+      && needs.await-green.outputs.superseded != 'true'
+      && inputs.publish
       && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
       && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))
     runs-on: ${{ inputs.runner }}

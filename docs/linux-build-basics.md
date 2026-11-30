@@ -330,8 +330,8 @@ library the installed files need goes to `lib/<PRIVATE_DIR>`, found through `$OR
   from patching wheel-matched `libonnxruntime*.so*` files after the install-time provenance check.
   Verify the finished AppImage against the wheel as well as the staged tree.
 - Never `lib/` itself: `ldconfig` would serve a bundled `libstdc++` to every program.
-- Only the top-level project's call counts: AccelerANTgine, embedded in OmniAccelerANT's plugin by
-  `add_subdirectory`, would otherwise rewrite the Flutter bundle, chain ORT included.
+- Only the top-level project's call counts: a project embedded by `add_subdirectory` (AccelerANTgine
+  in OmniAccelerANT's plugin, until it left) would otherwise rewrite the consumer's bundle, chain ORT included.
 
 **Every bundled ELF needs its own `$ORIGIN` RUNPATH, because RUNPATH is not transitive.** It serves
 the direct dependencies of the file that carries it, nothing else: a plugin the executable

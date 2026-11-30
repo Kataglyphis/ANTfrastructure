@@ -27,11 +27,13 @@ The three stage tags live in a separate, private package,
 
 ## NVIDIA GPU Build (Linux)
 
-> **Tag: `:latest-nvidia`** (a manifest; today one per-arch wrapper,
+> **Tag: `:latest-nvidia`** (a manifest over the per-arch wrappers
 > `:latest-nvidia-amd64` and `:latest-nvidia-arm64`; an amd64 host cross-builds the arm64 one by default),
 > per [`AGENTS.md` § Image and tag naming](../AGENTS.md#image-and-tag-naming-published-tags).
-> **Published for amd64.** The 2026-10-11 index (`sha256:810f36b3…`) ran on a GPU on 2026-10-12
-> ([§ The GPU run on the published image](#the-gpu-run-on-the-published-image-2026-10-12)).
+> **Published for amd64 and arm64** (the index read 2026-11-30 lists both). The 2026-10-11 amd64 index
+> (`sha256:810f36b3…`) ran on a GPU on 2026-10-12
+> ([§ The GPU run on the published image](#the-gpu-run-on-the-published-image-2026-10-12)); the arm64
+> child comes from the [cross-sbsa route](#cross-from-the-amd64-host-sbsa-phases-c-and-d-the-gpu-stage-and-the-media-consumers).
 > The old single-arch `:nvidia` (a 2026-04-22 build on the Ubuntu 24.04 base) and its stage
 > tags were deleted from the registry on 2026-09-22.
 
@@ -555,9 +557,8 @@ USB-camera object detection at 30 fps with 13 ms GPU inference.
 - Nothing from this lane is published. A `--no-push` build on a Jetson tags
   `latest-nvidia-hostarm64-arm64` locally (an image built before the variant
   naming is `latest-cross-hostarm64-arm64`). It does not become
-  `:latest-nvidia-arm64`: the published arm64 entry is to come from a cross-sbsa
-  lane on the amd64 host, which does not exist yet (`BACKLOG.md` CON31: no arm64
-  route).
+  `:latest-nvidia-arm64`: the published arm64 entry comes from the cross-sbsa
+  route on the amd64 host (below).
 
 ### Cross from the amd64 host (SBSA), phases C and D: the gpu stage and the media consumers
 

@@ -121,7 +121,7 @@ def hub_pin(co: Checkout) -> str | None:
     return gitlink(co, HUB_GITLINK)
 
 
-# OmniAccelerANT builds on both through gitlinks; another repo that adds one gets the row too.
+# OmniAccelerANT records an OxidANT gitlink; another repo that adds a sibling gitlink gets the row too.
 SIBLINGS = ("OxidANT", "AccelerANTgine")
 
 

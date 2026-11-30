@@ -344,7 +344,7 @@ the QNN EP are handled.
 | Family | Branch | Latest release | Notes |
 | --- | --- | --- | --- |
 | Hailo-8, Hailo-8R, Hailo-8L | `hailo8` | v4.24.0 | **DROPPED 2026-09-20.** These devices need this branch (HailoRT 4.24.x), a different source tree and pin set; restore it only by re-adding a second pin set |
-| Hailo-10 | `master` | **v5.4.0** (`f5195903`) | **the supported family**; 10H is PCIe |
+| Hailo-10 | `master` | **v5.4.0** (`f5195903`) | **the supported family**; 10H is PCIe. The pin is v5.5.0 |
 | Hailo-15 | `master` | v5.4.0 | an SoC with its own apps repo — **out of scope** |
 
 A single pin cannot serve both lines: the branch is part of the pin (the
@@ -378,7 +378,7 @@ class this repo refuses everywhere else.
 
 ### TAPPAS pairing
 
-TAPPAS v5.4.0 pairs with HailoRT **v5.4.0 for Hailo-10H** (the Hailo-8 line
+TAPPAS pairs with HailoRT of the same version **for Hailo-10H**, both pinned at v5.5.0 (the Hailo-8 line
 went with that family's drop). It is LGPL-2.1-or-later and targets Ubuntu x86
 24.04/22.04, Ubuntu aarch64 20.04 (manual install), Raspberry Pi OS and Yocto —
 no Windows, no riscv64. Its README's **1.16 | 1.18 | 1.20** is the *tested*
@@ -420,8 +420,8 @@ The standard runtime builds the payload itself; there is no Hailo variant tag
 
 ### Pins (`versions.env`, single source)
 
-`HAILORT_VERSION`, `HAILORT_COMMIT` (for v5.4.0 the value is both the tag and
-the commit — a lightweight tag), `HAILORT_SOURCE_SHA256`, and the externals:
+`HAILORT_VERSION`, `HAILORT_COMMIT` (the tag's commit: v5.5.0 is a lightweight
+tag), `HAILORT_SOURCE_SHA256`, and the externals:
 `HAILO_PROTOBUF_VERSION`/`_SHA256`, plus `TAPPAS_VERSION`/`_SHA256` and
 `HAILO_LIBZMQ_VERSION`/`_SHA256` (TAPPAS's zmq elements). master has no
 `grpc.cmake` (the hailo8 branch did), so there are no gRPC keys; TAPPAS's own
