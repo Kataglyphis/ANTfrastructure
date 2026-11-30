@@ -158,6 +158,23 @@ function Install-GenaiClangStlPatch {
 
 }
 
+# Consumers ship GenAI and its static llguidance, so the install carries their original texts (CON327).
+function Install-GenaiLicense {
+    param([string]$SourceDir, [string]$BuildDir, [string]$InstallDir)
+    $dest = Join-Path $InstallDir 'licenses\onnxruntime-genai'
+    $null = New-Item -ItemType Directory -Force -Path $dest
+    foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') {
+        $text = Join-Path $SourceDir $name
+        if (-not (Test-Path -LiteralPath $text -PathType Leaf) -or (Get-Item -LiteralPath $text).Length -eq 0) { throw "GenAI source has no $name at $SourceDir" }
+        Copy-Item -LiteralPath $text -Destination $dest -Force
+    }
+    $guidance = @(Get-ChildItem -LiteralPath $BuildDir -Recurse -Depth 6 -File -Filter 'LICENSE' -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match '(?i)llguidance' } | Sort-Object FullName | Select-Object -First 1)
+    if ($guidance) { Copy-Item -LiteralPath $guidance[0].FullName -Destination (Join-Path $dest 'llguidance-LICENSE') -Force }
+    else { Write-Warning "no llguidance LICENSE under ${BuildDir}: this GenAI was built without guidance" }
+    Write-Host "GenAI licence texts in ${dest}: $((Get-ChildItem -LiteralPath $dest).Name -join ', ')"
+}
+
 function Install-GenaiBuiltArtifacts {
     param([string]$SourceDir, [string]$BuildDir, [string]$InstallDir)
 
@@ -173,6 +190,7 @@ function Install-GenaiBuiltArtifacts {
     }
     # The top-level copy catches Corrosion's outputs too: 38 MB nothing imports, since GenAI links the static library.
     Get-ChildItem -LiteralPath (Join-Path $InstallDir 'lib') -Filter 'llguidance*' -File | Remove-Item -Force
+    Install-GenaiLicense -SourceDir $SourceDir -BuildDir $BuildDir -InstallDir $InstallDir
     # Optional layout variant: absence is normal, but a FAILED copy must not be silent.
     $altOutDir = Join-Path $SourceDir 'build\Windows-ClangCL\Windows\Release'
     if (Test-Path $altOutDir) {

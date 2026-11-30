@@ -3201,11 +3201,15 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       from forks at the pinned commit d01b2441 while `microsoft/onnxruntime-genai` answered 404, and its inventory still
       lacks the Rust crates llguidance links in (owner: generate them from llguidance's pinned Cargo.lock). Install the
       texts from the source tree GenAI is built from, plus the llguidance crate texts, as the ORT wheel licences are.
+      In source since 2026-11-30: `genai_install_licenses` (Linux) and `Install-GenaiLicense` (Windows) install GenAI's
+      LICENSE, ThirdPartyNotices.txt and llguidance's LICENSE under `licenses/onnxruntime-genai`, and the Linux artifact
+      gate requires the first two. Left: a chain that publishes them, the llguidance crate texts, the consumer switch.
       Done when both images' GenAI roots carry them and a consumer stages them by hash instead of keeping copies.
 - [ ] **CON328 — the Linux GenAI install drops the unused `libllguidance.so`** [S, ★]. `:latest` still installs
       `lib/libllguidance.so` beside `libonnxruntime-genai.so`, though GenAI links llguidance statically (no NEEDED
-      entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). Done when
-      the Linux install has no `libllguidance*` and the image smoke checks that.
+      entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). In source
+      since 2026-11-30: `60-build-genai.sh` removes it and the GenAI artifact gate fails on one. Left: a chain that
+      publishes it. Done when the Linux install has no `libllguidance*` and the image smoke checks that.
 - [ ] **CON329 — `:latest`'s riscv64 cross GCC 16 assembles with binutils that reject its `-march`** [M, ★★].
       Found 2026-11-30: in `:latest` (revision 8634dbd6) `riscv64-linux-gnu-gcc a.c` fails with
       `Fatal error: invalid -march= option: 'rv64imafdcv_zicond_..._zvl64b'`. GCC 16.2.0 under

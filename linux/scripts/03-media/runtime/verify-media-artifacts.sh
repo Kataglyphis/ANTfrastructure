@@ -211,6 +211,12 @@ case "${STAGE}" in
       "${PREFIX}/lib:libonnxruntime_genai*.so*" || true
     verify_file_exists "${PREFIX}/include/ort_genai.h" "GenAI C++ header" || true
     verify_file_exists "${PREFIX}/include/ort_genai_c.h" "GenAI C header" || true
+    verify_file_exists "${PREFIX}/licenses/onnxruntime-genai/LICENSE" "GenAI LICENSE" || true
+    verify_file_exists "${PREFIX}/licenses/onnxruntime-genai/ThirdPartyNotices.txt" "GenAI ThirdPartyNotices" || true
+    # Linked statically, so a shared copy is dead weight (CON328).
+    if compgen -G "${PREFIX}/lib/libllguidance*" > /dev/null; then
+      fail_check "GenAI install ships an unused llguidance shared library: $(ls "${PREFIX}/lib/"libllguidance*)"
+    fi
     ;;
 
   onnxruntime-gpu)

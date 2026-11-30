@@ -14,6 +14,23 @@ genai_copy_headers() {
   info "Copied GenAI headers to $2/include/"
 }
 
+# <src_dir> <out_dir>: consumers ship GenAI and its static llguidance, so the install carries their original texts (CON327).
+genai_install_licenses() {
+  local dest="$2/licenses/onnxruntime-genai" name guidance
+  mkdir -p "${dest}" || err "cannot create ${dest}"
+  for name in LICENSE ThirdPartyNotices.txt; do
+    [ -s "$1/${name}" ] || err "GenAI source has no ${name} at $1"
+    cp "$1/${name}" "${dest}/" || err "cannot copy GenAI ${name} to ${dest}"
+  done
+  guidance="$(find "$1/build" -path '*llguidance*' -maxdepth 6 -type f -name LICENSE 2>/dev/null | sort | head -1)"
+  if [ -n "${guidance}" ]; then
+    cp "${guidance}" "${dest}/llguidance-LICENSE" || err "cannot copy ${guidance} to ${dest}"
+  else
+    warn "no llguidance LICENSE under $1/build: this GenAI was built without --use_guidance"
+  fi
+  info "GenAI licence texts in ${dest}: $(ls "${dest}" | tr '\n' ' ')"
+}
+
 # <file>: its RUNPATH or RPATH as readelf prints it, empty when it has none.
 genai_read_run_path() {
   local dynamic
@@ -328,8 +345,11 @@ GENAI_LIB_DIR="${GENAI_SRC_DIR}/build/Linux/${GENAI_CONFIG}"
 if [[ -d "${GENAI_LIB_DIR}" ]]; then
   apply_shared_library_action "${GENAI_LIB_DIR}" 1 2 \
     'libonnxruntime-genai*.so*' '*.so' cp -t "${GENAI_OUTPUT_DIR}/lib/"
+  # GenAI links llguidance statically, so its shared library is 38 MB nothing loads (CON328).
+  rm -f "${GENAI_OUTPUT_DIR}/lib/"libllguidance*
   genai_fix_run_paths "${GENAI_OUTPUT_DIR}/lib"
 fi
+genai_install_licenses "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}"
 
 symlink_output_libraries_into_usr_local "${GENAI_OUTPUT_DIR}"
 

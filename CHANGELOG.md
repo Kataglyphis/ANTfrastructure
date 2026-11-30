@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-30 — the GenAI install carries its licence texts and no unused llguidance library (CON327, CON328)
+
+- Linux `60-build-genai.sh` and Windows `Build-OnnxGenaiFromSource.ps1` install GenAI's LICENSE and
+  ThirdPartyNotices.txt and llguidance's LICENSE under `licenses/onnxruntime-genai`; a source without its LICENSE
+  stops the build. The Linux install drops `libllguidance.so`, which GenAI links statically.
+- The GenAI artifact gate requires both texts and fails on an llguidance shared library, so the image published
+  2026-11-26 fails it until the next chain rebuilds GenAI.
+
 ## 2026-11-30 — `run-in-ci-image.sh` finds Rancher's WSL distro on a Windows host (CON324)
 
 - From Git Bash or another WSL distro, without `--engine`, the helper runs Linux images through

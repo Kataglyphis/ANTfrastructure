@@ -9,6 +9,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 
 GENAI_ITEMS=(lib/libonnxruntime-genai.so include/ort_genai.h include/ort_genai_c.h
+  licenses/onnxruntime-genai/LICENSE licenses/onnxruntime-genai/ThirdPartyNotices.txt
   wheels/onnxruntime_genai-0.17.0-cp315-cp315-linux_x86_64.whl)
 
 # <dir> "<omitted item | item=empty>..." <item>...: writes each item unless the specs omit or empty it
@@ -27,7 +28,7 @@ _fill() {
 _genai_tree() {
   local prefix
   prefix="$(mktemp -d -p "${WORK}")" || return 1
-  mkdir -p "${prefix}/lib" "${prefix}/include" "${prefix}/wheels" || return 1
+  mkdir -p "${prefix}/lib" "${prefix}/include" "${prefix}/wheels" "${prefix}/licenses/onnxruntime-genai" || return 1
   _fill "${prefix}" "$*" "${GENAI_ITEMS[@]}"
   printf '%s\n' "${prefix}"
 }
@@ -69,10 +70,22 @@ t_case "verifier: every missing piece is counted once"
 tree="$(_genai_tree lib/libonnxruntime-genai.so include/ort_genai.h include/ort_genai_c.h)" || exit 1
 _expect_verify "${tree}" 1 '=== 3 artifact verification failure(s)'
 
+t_case "verifier: a missing GenAI LICENSE fails"
+tree="$(_genai_tree licenses/onnxruntime-genai/LICENSE)" || exit 1
+_expect_verify "${tree}" 1 "FAIL [onnxruntime-genai]: GenAI LICENSE not found: ${tree}/licenses/onnxruntime-genai/LICENSE"
+
+t_case "verifier: an unused llguidance shared library fails"
+tree="$(_genai_tree)" || exit 1
+printf 'elf' > "${tree}/lib/libllguidance.so"
+_expect_verify "${tree}" 1 'FAIL [onnxruntime-genai]: GenAI install ships an unused llguidance shared library'
+
 copy_src="$(t_fn_src "${PRODUCER}" genai_copy_headers)" || exit 1
 eval "${copy_src}"
+licenses_src="$(t_fn_src "${PRODUCER}" genai_install_licenses)" || exit 1
+eval "${licenses_src}"
 err() { printf 'ERR:%s\n' "$*"; exit 1; }
 info() { printf 'INFO:%s\n' "$*"; }
+warn() { printf 'WARN:%s\n' "$*"; }
 
 # [header to omit | header=empty]...: sets SRC to a fresh GenAI checkout and OUT to an install tree
 _genai_src() {
@@ -108,5 +121,21 @@ t_case "producer: a failed copy stops the build"
 _genai_src || exit 1
 OUT="$(mktemp -d -p "${WORK}")" || exit 1
 _expect_copy 1 "ERR:cannot copy GenAI header ort_genai.h to ${OUT}/include"
+
+t_case "producer: GenAI's texts and the static llguidance's LICENSE are installed byte for byte"
+SRC="$(mktemp -d -p "${WORK}")" && OUT="$(mktemp -d -p "${WORK}")" || exit 1
+printf 'MIT genai\n' > "${SRC}/LICENSE"; printf 'notices\n' > "${SRC}/ThirdPartyNotices.txt"
+mkdir -p "${SRC}/build/Linux/Release/_deps/llguidance-src" && printf 'MIT llguidance\n' > "${SRC}/build/Linux/Release/_deps/llguidance-src/LICENSE"
+( genai_install_licenses "${SRC}" "${OUT}" ) > "${WORK}/output" 2>&1
+t_assert_eq "$(cat "${SRC}/LICENSE")" "$(cat "${OUT}/licenses/onnxruntime-genai/LICENSE" 2>/dev/null)" "LICENSE copied"
+t_assert_eq "$(cat "${SRC}/ThirdPartyNotices.txt")" "$(cat "${OUT}/licenses/onnxruntime-genai/ThirdPartyNotices.txt" 2>/dev/null)" "notices copied"
+t_assert_eq 'MIT llguidance' "$(cat "${OUT}/licenses/onnxruntime-genai/llguidance-LICENSE" 2>/dev/null)" "llguidance LICENSE copied"
+
+t_case "producer: a GenAI source without its LICENSE stops the build"
+SRC="$(mktemp -d -p "${WORK}")" && OUT="$(mktemp -d -p "${WORK}")" || exit 1
+printf 'notices\n' > "${SRC}/ThirdPartyNotices.txt"
+status=0; ( genai_install_licenses "${SRC}" "${OUT}" ) > "${WORK}/output" 2>&1 || status=$?
+t_assert_eq 1 "${status}"
+t_assert_contains "$(cat "${WORK}/output")" "ERR:GenAI source has no LICENSE at ${SRC}"
 
 t_summary
