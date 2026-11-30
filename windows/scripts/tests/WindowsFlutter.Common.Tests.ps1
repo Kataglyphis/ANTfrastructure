@@ -43,11 +43,14 @@ function Invoke-FlutterFullSyncCase {
         Invoke-InTestDir { param($dir)
             $build = Join-Path $dir 'host build'
             $rust = Join-Path $dir 'host rust'
+            # The relative source names stay in robocopy's arguments; the Rust one must exist to be copied.
+            New-Item -ItemType Directory -Path (Join-Path $dir 'source rust') | Out-Null
+            Push-Location -LiteralPath $dir
             $failure = try {
                 Sync-MutFastLocalArtifactsToHost -Context ([pscustomobject]@{}) -BuildRoot 'source build' `
                     -OriginalBuildRoot $build -CargoTargetDir 'source rust' -HostRustTargetDir $rust
                 ''
-            } catch { $_.Exception.Message }
+            } catch { $_.Exception.Message } finally { Pop-Location }
             & $Verify $state $build $rust $failure
         }
     } -Find $Find -Replace $Replace
@@ -123,6 +126,21 @@ Describe 'Flutter artifact sync lifecycle' {
         }
     }
 
+    It 'skips the Rust copy, without failing, when the fast Rust tree never appeared' {
+        Invoke-FlutterSyncFixture @(0) {
+            param($state)
+            Invoke-InTestDir { param($dir)
+                $failure = try {
+                    Sync-MutFastLocalArtifactsToHost -Context ([pscustomobject]@{}) -BuildRoot 'build' -OriginalBuildRoot (Join-Path $dir 'out') `
+                        -CargoTargetDir (Join-Path $dir 'no rust target') -HostRustTargetDir (Join-Path $dir 'host rust')
+                    ''
+                } catch { $_.Exception.Message }
+                Assert-Equal '' $failure
+                Assert-Equal 1 $state.Calls.Count
+                Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'host rust')))
+            }
+        }
+    }
     It 'does not sync Rust unless both Rust paths are supplied' {
         Invoke-FlutterSyncFixture @(0, 0, 0) {
             param($state)

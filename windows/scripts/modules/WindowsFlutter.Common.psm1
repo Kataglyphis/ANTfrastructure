@@ -201,7 +201,10 @@ function Sync-FastLocalArtifactsToHost {
     $failures = @(Sync-FlutterArtifactTree -Context $Context -Source $BuildRoot -Destination $OriginalBuildRoot -Kind 'build' `
         -ExcludeFiles @('*.obj', '*.tlog', '*.lastbuildstate', '*.idb', '*.ilk', '*.pdb', '.ninja*', 'CMakeCache.txt') `
         -ExcludeDirectories @('*.dir', 'CMakeFiles', 'x64_x64-ClangCL*'))
-    if (-not [string]::IsNullOrEmpty($CargoTargetDir) -and -not [string]::IsNullOrEmpty($HostRustTargetDir)) {
+    # Cargokit may build into its own target directory, so a fast Rust tree that never appeared has nothing to deliver.
+    if (-not [string]::IsNullOrEmpty($CargoTargetDir) -and -not (Test-Path -LiteralPath $CargoTargetDir -PathType Container)) {
+        Write-BuildLog -Context $Context -Message "No fast local Rust artifacts at $CargoTargetDir; nothing to sync back."
+    } elseif (-not [string]::IsNullOrEmpty($CargoTargetDir) -and -not [string]::IsNullOrEmpty($HostRustTargetDir)) {
         $failures += @(Sync-FlutterArtifactTree -Context $Context -Source $CargoTargetDir -Destination $HostRustTargetDir -Kind 'Rust' `
             -ExcludeFiles @('*.rlib', '*.rmeta', '*.d', '*.o') `
             -ExcludeDirectories @('.fingerprint', 'build', 'deps', 'incremental'))
