@@ -923,7 +923,8 @@ function Invoke-ContainerBuild {
     $container = $containerInfo.Name
 
     try {
-        & $DockerExe exec $container cmd /c "mkdir $WorkspacePath" | Out-Null
+        # A reused container keeps its workspace; a bare mkdir would print "already exists" on every run.
+        & $DockerExe exec $container cmd /c "if not exist $WorkspacePath mkdir $WorkspacePath" | Out-Null
         $null = Initialize-ContainerPwsh -DockerExe $DockerExe -Container $container
         Write-Host 'Streaming sources into the container...'
         if ($reusedContainer) {

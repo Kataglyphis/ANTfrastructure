@@ -19,6 +19,20 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-30 — four container fixes from OrchestrANT's Windows-host runs (CON320, CON322, CON330, CON331)
+
+- `run-in-ci-image.sh` trusts every directory as a git `safe.directory` (CON330): on the Windows dev host the checkout
+  is root-owned to uid 1001, and OrchestrANT's ratchets called its hub submodule "not a git checkout". With it all 13
+  of OrchestrANT's lint gates pass there.
+- `run-in-ci-image.sh` refuses a linked `git worktree` by name before any engine call (CON331): its `.git` names the
+  gitdir by a host path the container cannot open. A submodule's relative gitdir still runs.
+- `Invoke-RepoContainerBuild.ps1` warns when the local image's `PYTHON_VERSION`, `ONNX_VERSION` or `ONNX_GENAI_VERSION`
+  differs from `versions.env`, naming both values and `docker pull` (CON320, `Get-CiImageVersionGap`). The dev host's
+  `:winamd64` of 2026-10-17 now says Python 3.15.0, ORT v1.31.0 and GenAI v0.17.0 against 3.15.2, v1.31.1 and v0.19.0.
+- A reused Windows build container no longer prints "A subdirectory or file C:\ws already exists." (CON322).
+- Checked in the images: the three run-in-ci-image suites (41 assertions) and six mutation recipes in `:latest`; the
+  CiRef, Reuse and Output Pester suites (46 tests) in `:winamd64`.
+
 ## 2026-11-30 — the GenAI install carries its licence texts and no unused llguidance library (CON327, CON328)
 
 - Linux `60-build-genai.sh` and Windows `Build-OnnxGenaiFromSource.ps1` install GenAI's LICENSE and

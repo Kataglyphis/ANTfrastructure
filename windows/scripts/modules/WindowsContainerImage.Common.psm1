@@ -182,6 +182,41 @@ function Get-CiImageReference {
     return ('{0}:{1}' -f $versions['IMAGE_REGISTRY_PREFIX'], $versions[$tagKey])
 }
 
+<#
+.SYNOPSIS
+    The toolchain pins a local image's environment does not match, as 'NAME image=X pinned=Y' lines.
+.DESCRIPTION
+    A local tag can predate versions.env by weeks (a 2026-10-17 :winamd64 ran GenAI v0.17 against a lock of 0.19),
+    and nothing said so. Compares the image's PYTHON_VERSION, ONNX_VERSION and ONNX_GENAI_VERSION with the pins.
+.PARAMETER ImageEnv
+    The image's environment as NAME=VALUE lines (`docker image inspect --format '{{range .Config.Env}}...'`).
+.PARAMETER VersionsEnvPath
+    Override the versions.env location. For tests; leave unset in production.
+#>
+function Get-CiImageVersionGap {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$ImageEnv,
+        [string]$VersionsEnvPath = ''
+    )
+    if ([string]::IsNullOrWhiteSpace($VersionsEnvPath)) {
+        $VersionsEnvPath = Join-Path ([System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))) 'linux/scripts/01-core/versions.env'
+    }
+    $pins = ConvertFrom-VersionsEnv -Path $VersionsEnvPath
+    $image = @{}
+    foreach ($line in $ImageEnv) {
+        $at = $line.IndexOf('=')
+        if ($at -gt 0) { $image[$line.Substring(0, $at)] = $line.Substring($at + 1) }
+    }
+    # The Windows image's names for what versions.env pins under the Linux names.
+    $pairs = [ordered]@{ PYTHON_VERSION = 'PYTHON_VERSION'; ONNX_VERSION = 'ONNXRUNTIME_VERSION'; ONNX_GENAI_VERSION = 'ONNXRUNTIME_GENAI_VERSION' }
+    foreach ($name in $pairs.Keys) {
+        $pin = $pairs[$name]
+        if ($image.ContainsKey($name) -and $pins.Contains($pin) -and $image[$name] -ne $pins[$pin]) {
+            '{0} image={1} pinned={2}' -f $name, $image[$name], $pins[$pin]
+        }
+    }
+}
+
 $script:OpenClIcdRegistrySubKey = 'SOFTWARE\Khronos\OpenCL\Vendors'
 
 function Open-OpenClVendorsKey {
@@ -452,6 +487,7 @@ Export-ModuleMember -Function @(
     'Register-OpenClIcd',
     'Get-OpenClIcdRegistryEntry',
     'Get-CiImageReference',
+    'Get-CiImageVersionGap',
     'Expand-VulkanRuntimeComponents',
     'Get-LavapipeWindowsUrl',
     'Get-VulkanRuntimeComponentsUrl',

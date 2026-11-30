@@ -35,6 +35,10 @@ CMD=()
 
 [ "$#" -ge 1 ] || die "the repo root is required (got no arguments)"
 REPO_ROOT="$(cd "$1" 2>/dev/null && pwd)" || die "repo root not found: $1"
+# A linked worktree's .git names its gitdir by a host path the container cannot open, so every git gate would fail.
+if [ -f "${REPO_ROOT}/.git" ] && grep -q '^gitdir: .*/worktrees/' "${REPO_ROOT}/.git"; then
+  die "${REPO_ROOT} is a linked git worktree, whose gitdir the container cannot reach; run from a clone"
+fi
 shift
 
 declare -A CI_IMAGE_VALUE_OPTIONS=(
@@ -201,7 +205,8 @@ fi
 # An engine that cannot see the checkout binds an empty directory without an error; stop there instead of testing nothing.
 # shellcheck disable=SC2016 # it expands in the container's bash, not here.
 EMPTY_CHECK='[ -n "$(ls -A /workspace 2>/dev/null)" ] || { echo "run-in-ci-image.sh: /workspace is empty in the container: the engine mounted no checkout" >&2; exit 2; }'
-ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; git config --global --add safe.directory /workspace >/dev/null 2>&1 || true; $(printf '%q ' "${CMD[@]}")")
+# Every directory: a Windows-drive mount is root-owned to uid 1001, submodules too; the config dies with the container.
+ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; git config --global --add safe.directory '*' >/dev/null 2>&1 || true; $(printf '%q ' "${CMD[@]}")")
 
 exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${ENGINE_CMD[@]}" "$@"; }
 exec_engine "${ARGS[@]}"

@@ -3237,12 +3237,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       the loaded ONNX Runtime" (DNNL alike), while `cpu`, `auto` and `tract` find both cats. OrchestrANT's
       `tests/unit/detector/test_oxidant_two_cats.py` skips the two devices for it. Done when both register in
       `:winamd64` and those cases run there instead of skipping.
-- [ ] **CON320 — `Invoke-RepoContainerBuild.ps1` warns about a stale local image** [S, ★★]. Found 2026-11-30: the
-      dev host's `:winamd64` (2026-10-17) carries GenAI v0.17 without llguidance, while consumers' locks pin 0.19, so
-      OrchestrANT's `test_every_fixture_case_answers_as_the_hub_says` fails `json_schema_unsupported` locally only.
-      Nothing said the image was older than `versions.env`. Done when the runner compares the image's
-      `ONNX_GENAI_VERSION`/`ONNX_VERSION`/`PYTHON_VERSION` with the pinned `versions.env` and prints one line naming
-      the gap and `docker pull`.
 - [ ] **CON321 — a Python extension for Android in `:latest`: OrchestrANT's APK (owner 2026-11-30)** [L, ★★★].
       OrchestrANT takes OmniAccelerANT's devices through OxidANT's `kataglyphis_py_bridge` (PyO3 module
       `orchestrant._oxidant`, OrchestrANT `native/`); on Android that is tract only, as OmniAccelerANT's. The image has
@@ -3250,9 +3244,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       CPython headers or `libpython` for PyO3's cross build (`PYO3_CROSS_LIB_DIR`) to `aarch64-linux-android`.
       Re-derive against the current `:latest` first. Done when `:latest` builds OrchestrANT's APK with the module
       offline and the emulator smoke detects both cats in `two_cats.png` on tract.
-- [ ] **CON322 — the reused Windows build container prints "A subdirectory or file C:\ws already exists."** [S, ★].
-      Seen 2026-11-30 after every `Invoke-RepoContainerBuild.ps1` run on a reused container (OxidANT, OrchestrANT);
-      the build itself passes. Done when the reuse path creates `C:\ws` only when it is missing, so the line is gone.
 - [ ] **CON323 — the pre-push suites run in `:latest`, not on a Windows host's Git Bash** [S, ★★★]. Found 2026-11-30:
       OrchestrANT's `scripts/linux/pre-push-checks.sh` (through the shared `git-hooks` template) runs
       `scripts/linux/tests/test-package-licenses.sh` on the host, which builds a DEB and an AppImage with `dpkg-deb`
@@ -3260,16 +3251,3 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `develop` (`175067e`) and stops every push there, though all 13 lint gates pass. Done when the hook runs the
       Linux suites through `run-in-ci-image.sh` (or names the missing tool and skips with that reason off Linux), and
       a push from the Windows host passes on a clean `develop`.
-- [ ] **CON330 — `run-in-ci-image.sh` trusts the checkout's submodules too** [S, ★★★]. Found 2026-11-30 on the
-      Windows x64 dev host: a checkout on a Windows drive appears root-owned in the container, which runs as uid 1001,
-      and the helper registers only `/workspace` as a `safe.directory`. git then calls `third_party/ANTfrastructure`
-      "not a git checkout", so OrchestrANT's ratchets gate fails before it measures anything. With
-      `GIT_CONFIG_*` setting `safe.directory=*` all 13 of its lint gates pass. Done when the helper trusts every
-      directory under `/workspace` (or `*` in its throwaway container), and a recipe run from that host passes the
-      ratchets without the variables.
-- [ ] **CON331 — `run-in-ci-image.sh` runs a linked worktree** [S, ★★]. Found 2026-11-30: a `git worktree`'s `.git`
-      file names its gitdir by the host path (`gitdir: C:/GitHub/OrchestrANT/.git/worktrees/...`), which the container
-      cannot open, so every `git ls-files` gate reports "/workspace is not a git checkout". The workaround was a
-      separate clone with its submodules repacked off their Windows-path alternates. Done when the helper mounts the
-      common gitdir at the path the `.git` file names (or refuses a worktree by name), and a worktree's lint gates
-      run.

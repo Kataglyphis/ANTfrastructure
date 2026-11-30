@@ -1448,6 +1448,10 @@ refused by name, `RUN_IN_CI_IMAGE_WSL_DISTRO` names another distro, and `--engin
 the engine, the command stops with exit 2 when `/workspace` is empty in the container, instead of testing
 nothing. Pull the image from that distro too (`wsl -d rancher-desktop -- nerdctl pull …`): its logins live
 there, while a Windows `credsStore: wincred` fails outside an interactive logon.
+Every directory is a git `safe.directory` in the container (`'*'`, in its throwaway global config): a Windows-drive
+checkout is root-owned to uid 1001, its submodules too, and trusting only `/workspace` made every gate that reads a
+submodule call it "not a git checkout". A linked `git worktree` is refused by name before any engine call, since its
+`.git` names the gitdir by a host path the container cannot open; run from a clone.
 `tests/test-run-in-ci-image-wsl.sh` covers the detection over fakes.
 
 **A cache that outlives the run.** `--volume NAME:/PATH` (repeatable) mounts a named volume, which the

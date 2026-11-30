@@ -82,4 +82,19 @@ _run FAKE_UNAME=MINGW64_NT-10.0 FAKE_RANCHER=1 FAKE_WIN_ROOT=C:/GitHub/Repo
 t_assert_grep "${w}/wsl.args" 'ls -A /workspace'
 t_assert_grep "${w}/wsl.args" 'the engine mounted no checkout'
 
+t_case "every directory is a git safe.directory, so a root-owned submodule stays a checkout"
+_run FAKE_UNAME=MINGW64_NT-10.0 FAKE_RANCHER=1 FAKE_WIN_ROOT=C:/GitHub/Repo
+t_assert_grep "${w}/wsl.args" "safe.directory '\*'"
+
+t_case "a linked worktree is refused by name before any engine call"
+printf 'gitdir: C:/GitHub/Repo/.git/worktrees/side\n' > "${w}/repo/.git"
+_run FAKE_UNAME=MINGW64_NT-10.0 FAKE_RANCHER=1 FAKE_WIN_ROOT=C:/GitHub/Repo
+t_assert_eq 2 "$?" "a worktree exits 2"
+t_assert_grep "${w}/err" 'is a linked git worktree'
+t_assert_eq 1 "$(t_rc test -e "${w}/wsl.args")" "no engine call for a worktree"
+printf 'gitdir: ../.git/modules/sub\n' > "${w}/repo/.git"
+_run FAKE_UNAME=MINGW64_NT-10.0 FAKE_RANCHER=1 FAKE_WIN_ROOT=C:/GitHub/Repo
+t_assert_eq 0 "$?" "a submodule checkout's relative gitdir still runs"
+rm -f "${w}/repo/.git"
+
 t_summary

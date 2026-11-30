@@ -38585,6 +38585,22 @@
   "why": "An engine that cannot see the checkout binds an empty /workspace without an error, and the run tests nothing."
  },
  {
+  "id": "host.run-image-trusts-submodules",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "git config --global --add safe.directory '*'",
+  "replace": "git config --global --add safe.directory /workspace",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "A Windows-drive checkout is root-owned to uid 1001, submodules too; trusting only /workspace fails every gate reading a submodule."
+ },
+ {
+  "id": "host.run-image-refuses-worktree",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -f \"${REPO_ROOT}/.git\" ] && grep -q '^gitdir: .*/worktrees/' \"${REPO_ROOT}/.git\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "A worktree's gitdir is a host path the container cannot open; without the refusal every git gate fails as not a checkout."
+ },
+ {
   "id": "quality-report.perf-engine-security-option",
   "target": "linux/scripts/tests/quality_report_perf_tests.py",
   "find": "    --name|--platform|--security-opt) shift 2 ;;",
