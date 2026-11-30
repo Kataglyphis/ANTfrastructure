@@ -3177,3 +3177,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       (`json_schema_unsupported`); take a per-step allowed-token mask from OxidANT's llguidance in
       `kataglyphis_text_web` and apply it before sampling. Done when the tiny model's schema case decodes its one
       legal answer in Chrome.
+- [ ] **CON317 — the ORT and GenAI source fetch when `github.com/microsoft` answers 404** [S, ★★★]. On 2026-11-30
+      `git ls-remote` and the API answered "Repository not found" for `microsoft/onnxruntime` and
+      `microsoft/onnxruntime-genai` (`microsoft/llguidance` and `microsoft/vscode` answered). GenAI's fallback
+      `CodeLinaro/onnxruntime-genai` has no tag past v0.9.1, so a rebuild cannot fetch `ONNXRUNTIME_GENAI_VERSION`
+      v0.19.0; the forks `Liquid4All` and `amd-mingw` carry its release commit d01b2441. Re-check first: a transient
+      outage needs nothing. If it persists, fetch by the pinned commit from a fallback that has it, for ORT too
+      (`linux/scripts/03-media/build/onnxruntime/build/lib/common.sh`, `Build-OnnxGenaiFromSource.ps1`). Done when
+      both fetches name a reachable source that holds the pinned commit.
