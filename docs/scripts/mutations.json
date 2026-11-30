@@ -34817,6 +34817,22 @@
   "why": "a brace member initialiser must not be taken for the constructor body"
  },
  {
+  "id": "scanner-extras.cpp-init-double-colon",
+  "target": "linux/scripts/lang_units.py",
+  "find": "INIT_TAIL = re.compile(r\"(?<!:):(?!:)(?:[^;:]|::)*[\\w>]\\s*$\")",
+  "replace": "INIT_TAIL = re.compile(r\":[^;]*[\\w>]\\s*$\")",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "the `::` of a trailing return type must not read as a member initialiser list"
+ },
+ {
+  "id": "scanner-extras.cpp-init-after-params",
+  "target": "linux/scripts/lang_units.py",
+  "find": "INIT_TAIL.search(header, found[2] + 1)",
+  "replace": "INIT_TAIL.search(header)",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "an access label's colon before the parameter list starts no member initialiser"
+ },
+ {
   "id": "scanner-extras.cpp-raw-string",
   "target": "linux/scripts/lang_units.py",
   "find": "    \"craw\": lambda t, m: _raw_end(t, m.end(), \")\" + m.group(\"delim\") + '\"'),",

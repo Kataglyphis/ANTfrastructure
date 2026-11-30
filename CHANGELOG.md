@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-11-30 — the C++ function reader no longer takes `::` for a member initialiser
+
+- `lang_units.py` reads a member initialiser list only from a single `:` after the parameter list. A `::` in a
+  trailing return type (`-> std::optional<std::filesystem::path>`) or an access label's colon used to open one,
+  so the body counted as an inner block and the next functions were swallowed: AccelerANTgine's
+  `plugin_library_path` read 228 lines, not 36. Its `functions_over_80_lines_extra_languages` drops from 11 to 4
+  once its hub pin moves; the first fleet-health run after that is the new baseline
+  ([fleet-health.md § Baselines](docs/fleet-health.md#baselines)). Newly visible functions: CON324, CON325.
+
 ## 2026-11-30 — GenAI beside a bundled ORT is no ORT wheel library
 
 - `stage_ort_wheel_licenses` and `ort_package_collect_libraries` skip `libonnxruntime-genai.so*` and the extensions

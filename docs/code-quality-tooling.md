@@ -2836,7 +2836,9 @@ imported only with the flag. It blanks comments and literals, newlines kept: nes
 `/* */` in Rust and Dart, raw strings in Rust (`r#"…"#`) and C++ (`R"d(…)d"`), Dart `${…}`
 interpolation, char literals, Rust lifetimes and C++ digit separators. It then walks braces.
 A function body is counted, not descended. A namespace, class, `impl` or `mod` body is
-descended. Blind spots:
+descended. A C++ member initialiser list is a single `:` after the parameter list, so a `::` in a
+trailing return type and an access label's colon start none (before 2026-11-30 both did, and the
+reader swallowed the functions after them). Blind spots:
 
 - macros and preprocessor-split headers (`#if` around a signature);
 - K&R C parameter lists;

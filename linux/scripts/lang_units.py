@@ -46,7 +46,8 @@ NAME_BEFORE = re.compile(r"(operator\s*(?:\(\s*\)|[^\s(\w]+)|~?[A-Za-z_$][\w$]*"
 TRAIL = re.compile(r"(?:\s|const\b|volatile\b|mutable\b|override\b|final\b|try\b"
                    r"|noexcept\b(?:\s*\([^()]*\))?|throw\s*\([^()]*\)|&&?|\[\[[^\]]*\]\]"
                    r"|->[^;{}]*|requires\b[^;{}]*|async\*?|sync\*|:.*)*", re.DOTALL)
-INIT_TAIL = re.compile(r":[^;]*[\w>]\s*$")
+# A single colon starts the list; `::` in a trailing return type or argument does not.
+INIT_TAIL = re.compile(r"(?<!:):(?!:)(?:[^;:]|::)*[\w>]\s*$")
 NOT_NAMES = {"if", "for", "while", "switch", "catch", "return", "sizeof", "alignof", "alignas",
              "decltype", "noexcept", "requires", "throw", "static_assert", "typeof", "defined",
              "__attribute__", "__declspec", "assert"}
@@ -210,6 +211,12 @@ def _depth0(text: str) -> str:
 
 def c_like_name(header: str) -> tuple[str, int] | None:
     """(name, offset) when `header` is a C, C++ or Dart function signature, else None."""
+    found = _signature(header)
+    return found[:2] if found else None
+
+
+def _signature(header: str) -> tuple[str, int, int] | None:
+    """(name, offset, parameter list's closing paren) of a C, C++ or Dart signature, else None."""
     for start, end in _paren_groups(header):
         named = NAME_BEFORE.search(header, 0, start)
         if named is None or re.split(r"::|\.", named.group(1))[-1].strip() in NOT_NAMES:
@@ -218,7 +225,7 @@ def c_like_name(header: str) -> tuple[str, int] | None:
             continue
         if "=" in _depth0(header[:named.start()]):
             return None
-        return " ".join(named.group(1).split()), named.start(1)
+        return " ".join(named.group(1).split()), named.start(1), end
     return None
 
 
@@ -234,7 +241,9 @@ def _dart_name(header: str) -> tuple[str, int] | None:
 
 def _c_member_init(header: str) -> bool:
     """A `{` after `Foo() : member` initialises the member; the body comes later."""
-    return INIT_TAIL.search(header) is not None and c_like_name(header) is not None
+    found = _signature(header)
+    # Only after the parameter list: an access label's colon before it starts no initialiser.
+    return found is not None and INIT_TAIL.search(header, found[2] + 1) is not None
 
 
 NAMERS: dict[str, Callable[[str], tuple[str, int] | None]] = {

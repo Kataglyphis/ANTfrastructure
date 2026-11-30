@@ -74,6 +74,26 @@ extern "C" int c_api(void) {
 }
 auto lam = [](int x) { return x; };
 """
+CPP_COLONS = """inline auto path(const std::filesystem::path& dir) -> std::optional<std::filesystem::path>
+{
+  return dir;
+}
+struct Baz : Base {
+ public:
+  int size() const {
+    return 1;
+  }
+  Baz(std::string s) : name_(std::move(s)), id_{ns::next()} {
+    run();
+  }
+  auto kind() -> ns::Kind {
+    return ns::Kind::a;
+  }
+};
+int after(int x) {
+  return x;
+}
+"""
 PYTHON = '''import os
 
 
@@ -107,6 +127,10 @@ class BraceLanguages(unittest.TestCase):
     def test_cpp(self) -> None:
         self.assertEqual([("add", 5, 7), ("Foo", 14, 3), ("~Foo", 17, 1), ("operator==", 18, 1),
                           ("c_api", 22, 4)], lang_units.functions(CPP, "c-cpp"))
+
+    def test_cpp_colons(self) -> None:
+        self.assertEqual([("path", 1, 4), ("size", 7, 3), ("Baz", 10, 3), ("kind", 13, 3),
+                          ("after", 17, 3)], lang_units.functions(CPP_COLONS, "c-cpp"))
 
     def test_mask_keeps_lines(self) -> None:
         for text, lang in ((RUST, "rust"), (DART, "dart"), (CPP, "c-cpp")):

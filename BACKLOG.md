@@ -3126,6 +3126,21 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       camera, then fire `catcam_model_time_rise` once with a test value (Developer tools, set a day median).
       Done when `linux/homeassistant/README.md` lists the sensors under "The cat cams", the live instance has
       kept a week of `model_ms` for each camera, and the alert has fired once on a test value.
+- [ ] **CON324 — AccelerANTgine: split `bind_onnx`, which the C++ initialiser fix revealed** [S, ★★]. The fixed
+      `lang_units.py` (2026-11-30, owner: fix the scanner, re-baseline once) stops taking `::` in a trailing return
+      type for a member initialiser list. At develop 9339520b it reads AccelerANTgine's oversized C/C++ functions
+      as 4, not 11; seven of the old eleven were swallowed neighbours (`plugin_library_path` read 228 lines, is
+      36). Newly visible: `Bindings/python/kataglyphis_bindings.cpp:158 bind_onnx` (171 lines). Still over 80:
+      `bind_yolo` (152), `bind_text` (90), `Test/commit/webrtc_streamer_test.cpp:99 TEST` (101). Work in
+      AccelerANTgine, after its hub gitlink reaches the fix. Done when its `quality-report.sh` lists no
+      `bind_onnx` over 80 lines.
+- [ ] **CON325 — BeschleunigerBallett: two functions the C++ initialiser fix revealed** [S, ★]. The same scanner
+      fix keeps BB's oversized C/C++ count at 86 (develop c54318fa) but moves two rows:
+      `ASManager::getBlasHandles` (read 126, is 8) and `ASManager::tlasInstances` (read 106, is 25) were swallowing
+      `Src/GraphicsEngineVulkan/renderer/accelerationStructures/ASManager.cpp:177 ASManager::compactBLAS` (117
+      lines) and `Src/GraphicsEngineVulkan/vulkan_base/PipelineBuilder.cpp:109 PipelineBuilder::buildState` (87).
+      Work in BB, after its hub gitlink reaches the fix. Done when neither is over 80 lines. OxidANT, OrchestrANT,
+      OmniAccelerANT and ANThology read the same count before and after the fix and need no row.
 
 ## Open — OmniAccelerANT target parity (owner plan 2026-11-30)
 
