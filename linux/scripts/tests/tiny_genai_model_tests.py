@@ -87,7 +87,7 @@ class TinyGenaiModel(unittest.TestCase):
         self.assertEqual({"prompt": "abc", "prompt_ids": [97, 98, 99], "continuation": "defg",
                           "continuation_ids": [100, 101, 102, 103], "max_length": 7, "eos_token_id": 256,
                           "schema_case": {"schema": {"enum": [7]}, "answer": "7"}},
-                         {k: v for k, v in self.oracle.items() if k != "cases"})
+                         {k: v for k, v in self.oracle.items() if k not in {"cases", "tool_cases"}})
 
     def test_the_cases_name_one_outcome_each_in_the_contracts_terms(self) -> None:
         cases = self.oracle["cases"]
@@ -99,6 +99,21 @@ class TinyGenaiModel(unittest.TestCase):
                          (self.oracle["continuation"], self.oracle["continuation_ids"], "length"))
         for case in cases:
             self.assertTrue(("error" in case["expect"]) != ("text" in case["expect"]), case["name"])
+
+    def test_the_tool_cases_force_a_call_the_model_never_predicts(self) -> None:
+        cases = {c["name"]: c for c in self.oracle["tool_cases"]}
+        self.assertEqual(len(cases), len(self.oracle["tool_cases"]), "names are unique")
+        forced = [c for c in cases.values() if c["expect"].get("tool_calls")]
+        self.assertEqual(2, len(forced))
+        for case in forced:
+            call = case["expect"]["tool_calls"][0]
+            (tool,) = case["tools"]
+            self.assertEqual(call["name"], tool["function"]["name"])
+            self.assertEqual(call["arguments"], {"n": tool["function"]["parameters"]["properties"]["n"]["enum"][0]})
+            self.assertNotIn("7", self.oracle["continuation"], "only a live mask may produce the call")
+        auto = cases["auto leaves the model its text"]["expect"]
+        self.assertEqual((auto["text"], auto["tool_calls"]), (self.oracle["continuation"], []))
+        self.assertEqual({"invalid_options"}, {c["expect"]["error"] for c in cases.values() if "error" in c["expect"]})
 
     def test_the_refusals_before_genai_hold_what_they_name(self) -> None:
         by_name = {c["name"]: c for c in self.oracle["cases"]}

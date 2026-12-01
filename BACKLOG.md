@@ -3152,12 +3152,10 @@ app's rows are in its `BACKLOG.md` § *Open — target parity*. Owner decisions 
 in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#milestone-0-groundwork-in-the-hub-and-modelant));
 no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
 
-- [ ] **CON308 — tool calls in the family text contract (TP-W6.1)** [M, ★★★]. `shared/contracts/openai-*.json`
-      hold only a `tool_calls` finish reason kept raw (`openai-chat-answers.json`): no `tools`, `tool_choice`, call
-      content, `tool_call_id` or streamed tool-call deltas. The `tool` role is already in the contract ([language-ai.md](docs/language-ai.md#the-text-contract)). Add those cases, and a
-      tiny-model fixture case that emits a call. Reuse OrchestrANT's `benchmarks/bench_tools.py` cases and
-      `geniex_toolcall_shim.py` (Qwen template → OpenAI `tool_calls`). Done when OxidANT, OrchestrANT and
-      OmniAccelerANT's endpoint reader can replay the cases and a reader that drops a call fails one.
+- [ ] **CON308 — tool calls in the family text contract (TP-W6.1)** [S, ★★★]. The cases are in
+      `shared/contracts/openai-tool-calls.json` and the tiny model's `tool_cases` (2026-12-01;
+      `test-openai-stream-lines.sh` fails readers that drop, merge or reorder a call). Left: OrchestrANT's and
+      OmniAccelerANT's endpoint readers replay the file; OxidANT's replay is TP-W6.2.
 - [ ] **CON309 — espup and ESP-IDF in `:latest`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything
