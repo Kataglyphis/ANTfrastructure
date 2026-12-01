@@ -171,10 +171,25 @@ A failed task already reaches the phone through Semaphore's own alert.
 
 ## Dashboards
 
-The server playbook downloads two dashboards from grafana.com at a pinned revision. They are *Node Exporter Full*
+**Fleet overview** ([`grafana/dashboards/fleet-overview.json`](grafana/dashboards/fleet-overview.json)) is kept in this
+repository and is the page to open first. It shows the hosts and services up, the alerts firing, the internet and the
+backups at a glance. Below come each host's CPU, memory, temperatures, disks, swap and throttling, the WAN traffic
+against the line's speed, and the power Home Assistant measures. A change to the JSON goes live with the next server
+run. Grafana does not save edits made in its UI to a provisioned dashboard: save them as a copy, or change the JSON.
+
+The server playbook also downloads two dashboards from grafana.com at a pinned revision. They are *Node Exporter Full*
 (1860) and *Windows Server Status Dashboard* (16523). It gives them the one datasource there is. windows_exporter 0.30
 renamed two metrics the Windows dashboard reads, and the playbook rewrites those. A few of its panels still read
 metrics that windows_exporter no longer has (the CPU's frequency in MHz, virtual memory, processes), so those stay empty.
+
+## Home Assistant
+
+[`prometheus_export.yaml`](../homeassistant/config/packages/prometheus_export.yaml) has Home Assistant serve its power
+and energy sensors at `/api/prometheus`: the Tasmota and TP-Link plugs, the bitShake reader, the solar inverter, and
+the grid's import and export. Phones and every other sensor stay out. The endpoint needs a long-lived token. Make one
+in Home Assistant under your profile, *Security*, *Long-lived access tokens*. Put it into the gitignored
+`../homeassistant/prometheus-token` on pi-1, and the next server run hands it to Prometheus. Until then the
+`homeassistant` job is down and the energy panel stays empty.
 
 ## Backup
 

@@ -19,3 +19,5 @@ config/ip_bans.yaml
 semaphore.env
 # Grafana's admin password, written once by ../ansible/playbooks/monitoring-server.yml.
 grafana-admin-password
+# The long-lived token Prometheus reads Home Assistant's energy sensors with (../monitoring/README.md#home-assistant).
+prometheus-token

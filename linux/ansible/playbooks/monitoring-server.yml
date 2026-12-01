@@ -79,6 +79,21 @@
         mode: "0600"
       no_log: true
 
+    - name: Is there a token for Home Assistant's metrics?
+      ansible.builtin.stat:
+        path: "{{ server_repo }}/linux/homeassistant/prometheus-token"
+      register: server_ha_token
+
+    # The owner makes it in Home Assistant; until then a placeholder keeps the config valid and the job stays down.
+    - name: Hand Prometheus the token for Home Assistant's metrics
+      ansible.builtin.copy:
+        src: "{{ (server_repo + '/linux/homeassistant/prometheus-token') if server_ha_token.stat.exists else omit }}"
+        content: "{{ omit if server_ha_token.stat.exists else 'no-token-yet' }}"
+        remote_src: "{{ server_ha_token.stat.exists }}"
+        dest: "{{ server_generated }}/secrets/homeassistant-token"
+        mode: "0600"
+      no_log: true
+
     # force: false: written once, the first start of Grafana makes the admin login with it.
     - name: Give Grafana an admin password, once
       ansible.builtin.copy:
@@ -110,6 +125,23 @@
       loop: "{{ server_dashboard_downloads.results }}"
       loop_control:
         label: "{{ item.item.file }}"
+
+    # Found on the host: Semaphore's container mounts linux/ansible only, so a lookup there would find none.
+    - name: Find the dashboards kept in the repository
+      ansible.builtin.find:
+        paths: "{{ server_repo }}/linux/monitoring/grafana/dashboards"
+        patterns: "*.json"
+      register: server_repo_dashboards
+
+    - name: Provision them
+      ansible.builtin.copy:
+        src: "{{ item.path }}"
+        dest: "{{ server_generated }}/dashboards/{{ item.path | basename }}"
+        remote_src: true
+        mode: "0600"
+      loop: "{{ server_repo_dashboards.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
 
     - name: Open Grafana, Prometheus and Alertmanager to the trusted networks
       community.general.ufw:

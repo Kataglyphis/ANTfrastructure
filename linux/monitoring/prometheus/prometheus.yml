@@ -53,3 +53,12 @@ scrape_configs:
       password_file: /etc/prometheus/secrets/semaphore-metrics-password
     static_configs:
       - targets: ["127.0.0.1:3000"]
+  # Home Assistant's energy sensors (packages/prometheus_export.yaml), read with a long-lived token the owner made.
+  - job_name: homeassistant
+    metrics_path: /api/prometheus
+    scrape_interval: 60s
+    authorization:
+      credentials_file: /etc/prometheus/secrets/homeassistant-token
+    static_configs:
+      - targets: ["127.0.0.1:8123"]
+
