@@ -1,0 +1,219 @@
+---
+# The exporters Prometheus reads, each open to the monitoring host only (../../monitoring/README.md); a host that does not answer waits for the next night.
+- name: Find the hosts that answer
+  hosts: linux:windows
+  gather_facts: false
+  tasks:
+    - name: Reach each host
+      ansible.builtin.ping:
+      ignore_unreachable: true
+      register: agents_reach
+      when: inventory_hostname not in groups['windows']
+
+    - name: Reach each Windows host
+      ansible.windows.win_ping:
+      ignore_unreachable: true
+      register: agents_win_reach
+      when: inventory_hostname in groups['windows']
+
+    - name: Group the hosts that answered
+      ansible.builtin.group_by:
+        key: agents_reachable
+      changed_when: false
+      when: not ((agents_reach.unreachable | default(false)) or (agents_win_reach.unreachable | default(false)))
+
+- name: Linux hosts run node_exporter in a container on 9100
+  hosts: linux:&agents_reachable
+  become: true
+  # One host at a time: a firewall mistake costs one host its SSH, not the fleet.
+  serial: 1
+  vars:
+    agents_compose_dir: /etc/node-exporter
+    agents_compose_source: "{{ playbook_dir }}/../files/node-exporter/compose.yaml"
+    agents_image: "{{ (lookup('ansible.builtin.file', agents_compose_source) | from_yaml).services['node-exporter'].image }}"
+  environment:
+    # An SSH session without a login shell has no sbin in PATH, and nerdctl needs iptables from there.
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  tasks:
+    - name: Is ufw installed and on?
+      ansible.builtin.command: ufw status
+      register: agents_ufw
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # A host without a firewall gets one that keeps everything it serves open to the trusted networks, as before; only 9100 is narrower.
+    - name: Give a host without a firewall ufw, open to the trusted networks as before
+      when: "agents_ufw.rc != 0 or 'Status: active' not in agents_ufw.stdout"
+      block:
+        - name: Install ufw
+          ansible.builtin.apt:
+            name: ufw
+            state: present
+            update_cache: true
+            cache_valid_time: 3600
+
+        # A dry run does not install ufw, so on a host without it there is nothing to ask yet.
+        - name: Open it as the host is open today, then switch it on
+          when: not (ansible_check_mode and agents_ufw.rc != 0)
+          block:
+            - name: Allow SSH from anywhere first, as it is today
+              community.general.ufw:
+                rule: allow
+                port: "22"
+                proto: tcp
+
+            - name: Allow everything from the trusted networks, as it is today
+              community.general.ufw:
+                rule: allow
+                from_ip: "{{ item }}"
+              loop: "{{ monitoring_trusted_networks }}"
+
+            # Containers keep their forwarding: ufw's own default would drop it.
+            - name: Keep routed traffic as it was
+              community.general.ufw:
+                direction: routed
+                default: allow
+
+            - name: Deny the rest inbound, and switch ufw on
+              community.general.ufw:
+                state: enabled
+                direction: incoming
+                default: deny
+
+    # Inserted on top, so they come before a broad allow from the trusted networks.
+    - name: Let the monitoring host reach node_exporter
+      community.general.ufw:
+        rule: allow
+        port: "{{ node_exporter_port | string }}"
+        proto: tcp
+        from_ip: "{{ monitoring_host_ip }}"
+        insert: 1
+        comment: node_exporter, monitoring host only
+      # A dry run does not install ufw, so on a host without it there is nothing to ask yet.
+      when: not (ansible_check_mode and agents_ufw.rc != 0)
+
+    - name: Close node_exporter to everyone else
+      community.general.ufw:
+        rule: deny
+        port: "{{ node_exporter_port | string }}"
+        proto: tcp
+        insert: 2
+        comment: node_exporter, monitoring host only
+      # A dry run does not install ufw, so on a host without it there is nothing to ask yet.
+      when: not (ansible_check_mode and agents_ufw.rc != 0)
+
+    # Docker where it runs (srv-1), else rootful nerdctl; a host with neither gets nerdctl-full.
+    - name: Which container runtime does the host have?
+      ansible.builtin.shell: |
+        if systemctl is-active --quiet docker && command -v docker >/dev/null; then echo docker
+        elif command -v nerdctl >/dev/null && systemctl is-active --quiet containerd; then echo nerdctl
+        else echo none; fi
+      register: agents_runtime
+      changed_when: false
+      check_mode: false
+
+    - name: Install nerdctl-full
+      ansible.builtin.include_tasks: ../tasks/install-nerdctl-full.yml
+      when: agents_runtime.stdout == 'none'
+
+    - name: The compose file's directory exists
+      ansible.builtin.file:
+        path: "{{ agents_compose_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Put the compose file in place
+      ansible.builtin.copy:
+        src: "{{ agents_compose_source }}"
+        dest: "{{ agents_compose_dir }}/compose.yaml"
+        mode: "0644"
+      register: agents_compose_file
+
+    - name: Which image does the running container have?
+      ansible.builtin.command:
+        argv: ["{{ agents_cli }}", inspect, --format, "{{ '{{' }}.Config.Image{{ '}}' }}", node-exporter]
+      vars:
+        agents_cli: "{{ 'docker' if agents_runtime.stdout == 'docker' else 'nerdctl' }}"
+      register: agents_running_image
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # Recreated only on a new compose file or a new pin: nerdctl does not notice either by itself.
+    - name: Start node_exporter on the pinned image
+      ansible.builtin.command:
+        cmd: "{{ agents_cli }} compose -f {{ agents_compose_dir }}/compose.yaml up -d --force-recreate"
+      vars:
+        agents_cli: "{{ 'docker' if agents_runtime.stdout == 'docker' else 'nerdctl' }}"
+      when: agents_compose_file.changed or agents_running_image.rc != 0 or
+            (agents_running_image.stdout | trim | regex_replace('^docker\.io/', '')) != agents_image
+
+    - name: node_exporter answers
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ node_exporter_port }}/metrics"
+      register: agents_metrics
+      until: agents_metrics.status == 200
+      retries: 15
+      delay: 2
+      # A dry run started nothing.
+      when: not ansible_check_mode
+
+- name: Windows hosts serve windows_exporter on 9182
+  hosts: windows:&agents_reachable
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Which CPU does Windows run on?
+      ansible.windows.win_shell: $env:PROCESSOR_ARCHITECTURE
+      register: agents_win_arch
+      changed_when: false
+      check_mode: false
+
+    - name: Download the windows_exporter installer
+      ansible.windows.win_get_url:
+        url: "https://github.com/prometheus-community/windows_exporter/releases/download/v{{ windows_exporter_version }}/{{ agents_msi }}"
+        dest: "C:\\Windows\\Temp\\{{ agents_msi }}"
+      vars:
+        agents_msi: "windows_exporter-{{ windows_exporter_version }}-{{ 'arm64' if 'ARM' in agents_win_arch.stdout else 'amd64' }}.msi"
+
+    # No ADDLOCAL=FirewallException, which opens the port to all; REMOVE=FirewallException left out every feature on a first install (win-1, 2026-12-01).
+    - name: Install windows_exporter as a service
+      ansible.windows.win_package:
+        path: "C:\\Windows\\Temp\\windows_exporter-{{ windows_exporter_version }}-{{ 'arm64' if 'ARM' in agents_win_arch.stdout else 'amd64' }}.msi"
+        arguments: >-
+          LISTEN_PORT={{ windows_exporter_port }}
+          {{ ('ENABLED_COLLECTORS=' + windows_exporter_collectors) if windows_exporter_collectors is defined else '' }}
+        state: present
+      register: agents_win_install
+
+    - name: Let the monitoring host reach windows_exporter
+      community.windows.win_firewall_rule:
+        name: windows_exporter (monitoring host only)
+        localport: "{{ windows_exporter_port }}"
+        protocol: tcp
+        direction: in
+        action: allow
+        remoteip: "{{ monitoring_host_ip }}"
+        profiles: [domain, private, public]
+        state: present
+        enabled: true
+
+    - name: No other rule opens windows_exporter's port
+      ansible.windows.win_shell: |
+        $port = '{{ windows_exporter_port }}'
+        $open = Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow |
+          Where-Object { $_.DisplayName -ne 'windows_exporter (monitoring host only)' } |
+          Where-Object { ($_ | Get-NetFirewallPortFilter).LocalPort -contains $port }
+        $open | Disable-NetFirewallRule
+        ($open | ForEach-Object DisplayName) -join "`n"
+      register: agents_win_extra_rules
+      changed_when: agents_win_extra_rules.stdout | trim | length > 0
+
+    - name: The service runs
+      ansible.windows.win_service:
+        name: windows_exporter
+        start_mode: auto
+        state: started
+      # A dry run that would install it has no service to ask yet.
+      when: not (ansible_check_mode and agents_win_install.changed)
