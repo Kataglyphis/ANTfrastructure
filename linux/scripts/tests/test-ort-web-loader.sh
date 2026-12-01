@@ -14,9 +14,11 @@ cat > "${w}/loader.test.mjs" <<'EOF'
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const [loaderPath, checkPath, dir, scenario] = process.argv.slice(2);
-const L = await import(loaderPath);
+const L = await import(pathToFileURL(loaderPath).href);
 const check = createRequire(import.meta.url)(checkPath);
 const { assertServes } = createRequire(checkPath)('./tests/serve-assert.js');
 const base = ['--site', dir, '--case', 'jspi', '--out', 'x.json'];
@@ -242,7 +244,7 @@ const checks = {
     assert.throws(() => check.parseArgs([...base, '--worker', 'w.mjs', '--image', 'i.jpg', '--camera', 'c.y4m']), /not both/);
     assert.equal(check.parseArgs([...base, '--worker', 'w.mjs', '--camera', 'c.y4m']).camera, 'c.y4m');
     assert.deepEqual(check.cameraFlags(''), [], 'no camera, no camera flags');
-    assert.match(check.cameraFlags('c.y4m').join(' '), /--use-fake-device-for-media-stream .*--use-file-for-fake-video-capture=\/.*c\.y4m$/);
+    assert.match(check.cameraFlags('c.y4m').join(' '), /--use-fake-device-for-media-stream .*--use-file-for-fake-video-capture=(\/|[A-Za-z]:\\).*c\.y4m$/, 'an absolute path, POSIX or Windows');
     assert.throws(() => check.parseArgs([...base, '--worker', 'w.mjs', '--threshold', '2']), /--threshold is between 0 and 1/);
     assert.equal(check.parseArgs([...base, '--threads', '4']).threads, 4);
     assert.throws(() => check.parseArgs([...base, '--threads', '-1']), /--threads takes/);
@@ -271,12 +273,12 @@ const checks = {
     const direct = check.parseArgs(['--site', `${dir}/site`, '--case', 'jspi', '--out', 'x']);
     // fetch() folds %2e%2e before it sends, so only a direct call reaches the guard with a real ..
     for (const p of ['/site/../secret', '/site/inference/../../secret']) assert.equal(check.route(direct, p), null, p);
-    assert.equal(check.route(direct, '/site/inference/w.mjs').file, `${dir}/site/inference/w.mjs`);
+    assert.equal(resolve(check.route(direct, '/site/inference/w.mjs').file), resolve(`${dir}/site/inference/w.mjs`));
     assert.equal(check.route(direct, '/ort-web-loader.mjs').file, direct.loader);
     assert.match(check.route(direct, '/').body, /ORT Web loader check/);
     for (const p of ['/model.onnx', '/image', '/elsewhere']) assert.equal(check.route(direct, p), null, p);
     const gen = check.parseArgs(['--site', `${dir}/site`, '--case', 'jspi', '--out', 'x', '--generate', `${dir}/site/inference`]);
-    assert.equal(check.route(gen, '/genai/w.mjs').file, `${dir}/site/inference/w.mjs`);
+    assert.equal(resolve(check.route(gen, '/genai/w.mjs').file), resolve(`${dir}/site/inference/w.mjs`));
     assert.equal(check.route(gen, '/genai/../../secret'), null, 'nothing outside the model directory');
     assert.match(check.route(gen, '/ort-web-generate.mjs').file, /ort-web-generate\.mjs$/);
     assert.equal(check.route(direct, '/ort-web-generate.mjs'), null, 'no generator without --generate');
