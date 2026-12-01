@@ -3273,3 +3273,12 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `:winamd64` and `:winarm64` and name it in `versions.env`, so a consumer sets
       `FETCHCONTENT_SOURCE_DIR_GOOGLETEST` or `find_package(GTest CONFIG)`. Done when the plugin gtest configures
       offline in all three images.
+- [ ] **CON336 — sccache serves a C++-module consumer's stale object after an imported module's layout changes** [M, ★★★].
+      Found 2026-12-01 on BeschleunigerBallett `ci/claude-uploads-v2` (130a51e0): after a build of its v1, a
+      `Build-Windows-Container.ps1 -FreshContainer` build had 25 C/C++ cache misses and crashed every engine start
+      with an ASan heap-buffer-overflow in `UploadQueue::UploadQueue`. `UploadQueue.ixx` had grown, but
+      `VulkanRenderer.cpp`, which imports it, had not changed. sccache keyed its object on the source and the
+      command line, not on the imported BMI the `.modmap` names, so it returned v1's object with the old `sizeof`.
+      Configuring with `-DCOMPILER_CACHE=` and rebuilding fixed it. The stale entry is on the shared WebDAV level.
+      Done when a TU that imports a changed module misses the cache (e.g. `Cache.cmake` skips the launcher for
+      module scanning or importing TUs, or sccache hashes the BMIs) and the v1→v2 rebuild passes ASan.
