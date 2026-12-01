@@ -169,6 +169,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-oneDNN-libdnnl.so.3-beside-the-DNNL-EP-amd64-4ec318c8",
+      "name": "oneDNN (libdnnl.so.3 beside the DNNL EP; amd64)",
+      "versionInfo": "ONNX Runtime cmake/deps.txt",
+      "downloadLocation": "https://github.com/uxlfoundation/oneDNN",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-llguidance-static-in-GenAI-180c1c37",
       "name": "llguidance (static in GenAI)",
       "versionInfo": "ONNX Runtime GenAI deps.txt 94fa3912",
@@ -1510,7 +1523,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-oneDNN-dnnl.dll-for-the-DNNL-EP-beside-onnxrun-244552ea",
       "name": "oneDNN (dnnl.dll for the DNNL EP, beside onnxruntime.dll and in the wheel's capi; amd64)",
-      "versionInfo": "the tag ONNX Runtime's cmake/external/dnnl.cmake clones; the commit is in %ONNX_ROOT%\\provenance\\onednn.json",
+      "versionInfo": "v3.0.1",
       "downloadLocation": "https://github.com/uxlfoundation/oneDNN",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2460,6 +2473,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ONNX-Runtime-53539972"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-oneDNN-libdnnl.so.3-beside-the-DNNL-EP-amd64-4ec318c8"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

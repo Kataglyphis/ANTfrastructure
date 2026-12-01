@@ -19,6 +19,20 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — the Windows DNNL EP's oneDNN is pinned, and `Copy-ChainOrtBeside` stages it without `-All` (CON319)
+
+- ORT clones oneDNN by tag with no checksum. `versions.env` now pins the tag ORT v1.31.1's `cmake/external/dnnl.cmake`
+  names, `ORT_DNNL_WINDOWS_VERSION=v3.0.1`, and its commit, `ORT_DNNL_WINDOWS_COMMIT=51f9bd79…`. Both were read at
+  `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` via the ROCm and Intel mirrors, as microsoft/onnxruntime answered "Not Found".
+  The driver forwards both to the ORT stage.
+- `Build-OnnxFromSource.ps1` refuses an empty or malformed pin and a `DNNL_TAG` other than the pin before the build.
+  `Install-OrtDnnlRuntime` refuses a clone at another commit or tag before it stages `dnnl.dll`. `deps.json`'s
+  Windows oneDNN row now reads the pin.
+- `Copy-ChainOrtBeside` adds the DNNL provider, `dnnl.dll` and `licenses\onednn` whenever the chain has the provider,
+  `-All` or not, and refuses a chain missing `dnnl.dll` or either text before copying anything.
+- `SourceBuild.OrtCpuEp.Tests.ps1` and `OrtPayload.Common.Tests.ps1` cover it; 12 new mutation recipes bite.
+  The SBOM regeneration also picks up CON191's Linux oneDNN row, which was missing. No image is built yet.
+
 ## 2026-12-01 — the DNNL EP ships the `libdnnl.so.3` it links (CON191, awaiting the image build)
 
 - The provider's only RUNPATH beside `$ORIGIN` was ORT's build tree, so `:latest` had no `libdnnl.so.3` and an

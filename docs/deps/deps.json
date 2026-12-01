@@ -1126,7 +1126,7 @@
             },
             {
               "name": "oneDNN (dnnl.dll for the DNNL EP, beside onnxruntime.dll and in the wheel's capi; amd64)",
-              "version_fixed": "the tag ONNX Runtime's cmake/external/dnnl.cmake clones; the commit is in %ONNX_ROOT%\\provenance\\onednn.json",
+              "var": "ORT_DNNL_WINDOWS_VERSION",
               "url": "https://github.com/uxlfoundation/oneDNN",
               "license": "Apache 2.0; its LICENSE and THIRD-PARTY-PROGRAMS (Xbyak and others) ship in %ONNX_ROOT%\\licenses\\onednn and the wheel's ThirdPartyNotices.txt",
               "spdx": "Apache-2.0 AND BSD-3-Clause"

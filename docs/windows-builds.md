@@ -768,7 +768,9 @@ DirectML is **ON** as of backlog #113 ([`windows-cross-builds.md`](windows-cross
   ([windows-cross-builds.md](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
 - **XNNPACK and DNNL EPs, amd64 only** (`USE_XNNPACK`, `USE_DNNL`), as the Linux chain builds them; the arm64
   bundle keeps neither. `Get-OrtCpuEpConfigureFinding` fails the build when CMakeCache drops either switch.
-  XNNPACK links into `onnxruntime.dll`. ORT's ExternalProject clones oneDNN under `build\dnnl`, and
+  XNNPACK links into `onnxruntime.dll`. ORT's ExternalProject clones oneDNN by tag, with no checksum, under
+  `build\dnnl`. `ORT_DNNL_WINDOWS_VERSION` and `ORT_DNNL_WINDOWS_COMMIT` pin that tag and its commit: the build
+  refuses a `dnnl.cmake` naming another tag before configure, and a clone at another commit after it.
   `cmake --install` skips its `dnnl.dll`, so `Install-OrtDnnlRuntime` stages it beside
   `onnxruntime_providers_dnnl.dll` with oneDNN's `LICENSE` and `THIRD-PARTY-PROGRAMS` under
   `licenses\onednn`, writes `provenance\onednn.json` (clone commit and origin), and appends both texts to the

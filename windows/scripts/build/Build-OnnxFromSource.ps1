@@ -777,6 +777,25 @@ function Get-OrtCpuEpConfigureFinding {
 
 function Get-OrtDnnlNoticeTitle { return 'oneDNN (onnxruntime/capi/dnnl.dll)' }
 
+# Shape-checked before the build: ORT clones oneDNN by tag with no checksum, so versions.env holds the tag and its commit.
+function Get-OrtDnnlPin {
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Source)
+    $tag = "$($Source['ORT_DNNL_WINDOWS_VERSION'])".Trim()
+    if ($tag -cnotmatch '^v\d+\.\d+(\.\d+)?$') { throw "ORT_DNNL_WINDOWS_VERSION is '$tag' (want vX.Y[.Z]): DNNL_TAG in ORT's cmake/external/dnnl.cmake at ONNXRUNTIME_WINDOWS_SOURCE_COMMIT" }
+    $commit = "$($Source['ORT_DNNL_WINDOWS_COMMIT'])".Trim()
+    if ($commit -cnotmatch '^[0-9a-f]{40}$') { throw "ORT_DNNL_WINDOWS_COMMIT is '$commit' (want a full lowercase commit): git ls-remote https://github.com/uxlfoundation/oneDNN refs/tags/$tag" }
+    return [pscustomobject]@{ Version = $tag; Commit = $commit }
+}
+
+# ORT's dnnl.cmake must clone the pinned tag, refused before the build rather than after it.
+function Assert-OrtDnnlTag {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$DnnlCmakeText, [Parameter(Mandatory)]$Pin)
+    $tags = @([regex]::Matches($DnnlCmakeText, '(?m)^\s*set\(DNNL_TAG\s+([^\s)]+)\s*\)') | ForEach-Object { $_.Groups[1].Value })
+    if ($tags.Count -ne 1 -or $tags[0] -cne $Pin.Version) {
+        throw "DNNL EP: ORT's cmake/external/dnnl.cmake sets DNNL_TAG '$($tags -join "', '")', versions.env pins ORT_DNNL_WINDOWS_VERSION=$($Pin.Version): re-derive both oneDNN pins"
+    }
+}
+
 # ORT's ExternalProject clones oneDNN under build\dnnl; its checkout is the one tree there with LICENSE, THIRD-PARTY-PROGRAMS and .git.
 function Get-OrtDnnlSource {
     param([Parameter(Mandatory)][string]$DnnlRoot)
@@ -795,7 +814,7 @@ function Get-OrtDnnlSource {
 
 # cmake --install skips the ExternalProject's dnnl.dll, which onnxruntime_providers_dnnl.dll imports from its own directory.
 function Install-OrtDnnlRuntime {
-    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$OrtInstallDir)
+    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$OrtInstallDir, [Parameter(Mandatory)]$Pin)
     $bin = Join-Path $OrtInstallDir 'bin'
     $provider = Join-Path $bin 'onnxruntime_providers_dnnl.dll'
     if (-not (Test-Path -LiteralPath $provider -PathType Leaf)) { throw "DNNL EP: $provider was not installed beside onnxruntime.dll" }
@@ -803,6 +822,9 @@ function Install-OrtDnnlRuntime {
     $dll = @(Get-ChildItem -LiteralPath (Join-Path $dnnlRoot 'install') -Filter 'dnnl.dll' -File -Recurse -ErrorAction SilentlyContinue)
     if ($dll.Count -ne 1) { throw "DNNL EP: expected one dnnl.dll under $dnnlRoot\install, found $($dll.Count)" }
     $source = Get-OrtDnnlSource -DnnlRoot $dnnlRoot
+    if ($source.Revision -cne $Pin.Commit -or $source.Version -cne $Pin.Version) {
+        throw "DNNL EP: ORT built oneDNN $($source.Version) at $($source.Revision), but versions.env pins ORT_DNNL_WINDOWS_VERSION=$($Pin.Version) at ORT_DNNL_WINDOWS_COMMIT=$($Pin.Commit)"
+    }
     Copy-Item -LiteralPath $dll[0].FullName -Destination $bin -Force
     $notices = Copy-NativeNotice -Root $OrtInstallDir -NoticeDir 'licenses' -Name 'onednn' -File @($source.Notices.FullName)
     $identity = @{ Name = 'oneDNN'; Version = $source.Version; Revision = $source.Revision; Url = $source.Url }
@@ -848,7 +870,12 @@ function Get-OrtAdditionalBuildPlan {
     Write-Host "ONNX: ThinLTO $(if ($cudaUsable) { 'OFF (CUDA lane)' } else { 'ON' })"
     $cpuEpArgs = @(Get-OrtCpuEpArgs -Arch $onnxTargetArch)
     Write-Host "ONNX: CPU EPs XNNPACK + DNNL $(if ($cpuEpArgs.Count) { 'ON' } else { "OFF ($onnxTargetArch)" })"
-    return @{ KleidiSrc = $kleidiSrc; KleidiArgs = $kleidiArgs; LtoArgs = $ltoArgs; CpuEpArgs = $cpuEpArgs }
+    $dnnlPin = $null
+    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') {
+        $dnnlPin = Get-OrtDnnlPin -Source ([Environment]::GetEnvironmentVariables())
+        Assert-OrtDnnlTag -DnnlCmakeText ([System.IO.File]::ReadAllText((Join-Path $SourceDir 'cmake\external\dnnl.cmake'))) -Pin $dnnlPin
+    }
+    return @{ KleidiSrc = $kleidiSrc; KleidiArgs = $kleidiArgs; LtoArgs = $ltoArgs; CpuEpArgs = $cpuEpArgs; DnnlPin = $dnnlPin }
 }
 
 function Initialize-OrtWebGpuSetup {
@@ -911,7 +938,7 @@ function Assert-OrtCudaPluginEp {
 }
 
 function Install-OrtRuntimeSidecars {
-    param([string]$SourceDir, [string]$ortInstallDir, $webgpuPlan, $webgpu, [string]$buildDir, [string[]]$cpuEpArgs = @())
+    param([string]$SourceDir, [string]$ortInstallDir, $webgpuPlan, $webgpu, [string]$buildDir, [string[]]$cpuEpArgs = @(), $dnnlPin = $null)
     # cmake --install skips DirectML.dll (0xC0000135); the filter picks the target's redist dir of the per-platform nuget.
     $ortDmlArchDir = "$(Get-WindowsTargetArch)" -replace '^amd64$', 'x64'
     Copy-SidecarDll -SidecarName 'DirectML.dll' -SearchDir $SourceDir `
@@ -920,7 +947,7 @@ function Install-OrtRuntimeSidecars {
         -Reason 'the DirectML EP may fail to load at runtime (0xC0000135)'
     Install-OrtDirectMlProvenance -SearchDir $SourceDir -OrtInstallDir $ortInstallDir -ArchDir $ortDmlArchDir
     Move-OrtProviderBesideCore -OrtInstallDir $ortInstallDir
-    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime -BuildDir $buildDir -OrtInstallDir $ortInstallDir }
+    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime -BuildDir $buildDir -OrtInstallDir $ortInstallDir -Pin $dnnlPin }
 
     $webgpuDllSha = if ($webgpuPlan.WebGpu) { Install-OrtWebGpuRuntime -DxcDir $webgpu.DxcDir -OrtInstallDir $ortInstallDir } else { @{} }
     if ($webgpuPlan.WebGpu) { Add-OrtWebGpuWheelNotice -BuildDir $buildDir -DxcDir $webgpu.DxcDir -DxcVersion $webgpu.Pin.DXC_VERSION }
@@ -1024,6 +1051,7 @@ $kleidiSrc = $ortExtras.KleidiSrc
 $kleidiArgs = $ortExtras.KleidiArgs
 $ltoArgs = $ortExtras.LtoArgs
 $cpuEpArgs = $ortExtras.CpuEpArgs
+$dnnlPin = $ortExtras.DnnlPin
 
 $cmakeArgs = @(
     '-Donnxruntime_BUILD_SHARED_LIB=ON', '-Donnxruntime_BUILD_UNIT_TESTS=OFF', '-Donnxruntime_BUILD_BENCHMARKS=OFF'
@@ -1064,7 +1092,7 @@ Invoke-NinjaBuildWithRetry -BuildDir $buildDir -RetryJobs 2 -MemGBPerJob 2 -Inst
 # Hit-rate evidence on stderr, which the 2 MiB step-log clip never truncates.
 Write-SccacheStatsToStderr -Advanced -RequireRemote
 
-$webgpuDllSha = Install-OrtRuntimeSidecars -SourceDir $SourceDir -ortInstallDir $ortInstallDir -webgpuPlan $webgpuPlan -webgpu $webgpu -buildDir $buildDir -cpuEpArgs $cpuEpArgs
+$webgpuDllSha = Install-OrtRuntimeSidecars -SourceDir $SourceDir -ortInstallDir $ortInstallDir -webgpuPlan $webgpuPlan -webgpu $webgpu -buildDir $buildDir -cpuEpArgs $cpuEpArgs -dnnlPin $dnnlPin
 if ($cudaUsable) { Assert-OrtCudaPluginEp -OrtInstallDir $ortInstallDir }
 
 Invoke-OrtPythonWheelsAndMarker -onnxCross $onnxCross -tpy $tpy -py $py -buildDir $buildDir -SourceDir $SourceDir -webgpuPlan $webgpuPlan -webgpu $webgpu -webgpuDllSha $webgpuDllSha -ftPlan $ftPlan -cmakeArgs $cmakeArgs -pythonArgs $pythonArgs -cmakeSrc $cmakeSrc -ortInstallDir $ortInstallDir -WebGpuWorkDir $WebGpuWorkDir -cpuEpArgs $cpuEpArgs

@@ -71194,7 +71194,7 @@
  {
   "id": "lib.ort-dnnl-stage-call",
   "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
-  "find": "    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime -BuildDir $buildDir -OrtInstallDir $ortInstallDir }\n",
+  "find": "    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime -BuildDir $buildDir -OrtInstallDir $ortInstallDir -Pin $dnnlPin }\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
   "why": "onnxruntime_providers_dnnl.dll would ship without the dnnl.dll it imports"
@@ -71262,5 +71262,101 @@
   "replace": "registered = int('$Provider' in ort.get_available_providers())",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
   "why": "a listed provider whose DLL fails to load would read as registered"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-commit",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($source.Revision -cne $Pin.Commit -or $source.Version -cne $Pin.Version) {",
+  "replace": "if ($source.Version -cne $Pin.Version) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "ORT would ship a oneDNN cloned at a commit versions.env never pinned"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-tag",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($source.Revision -cne $Pin.Commit -or $source.Version -cne $Pin.Version) {",
+  "replace": "if ($source.Revision -cne $Pin.Commit) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the provenance would record a tag versions.env does not pin"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-commit-shape",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($commit -cnotmatch '^[0-9a-f]{40}$') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "an empty or placeholder commit would reach the hour-long build and fail only after it"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-tag-shape",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($tag -cnotmatch '^v\\d+\\.\\d+(\\.\\d+)?$') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a stage solved without the tag would build before refusing"
+ },
+ {
+  "id": "lib.ort-dnnl-cmake-tag",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($tags.Count -ne 1 -or $tags[0] -cne $Pin.Version) {",
+  "replace": "if ($tags.Count -ne 1) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "an ORT bump that moves DNNL_TAG would build an unpinned oneDNN first"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-plan",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') {\n        $dnnlPin = Get-OrtDnnlPin",
+  "replace": "    if ($false) {\n        $dnnlPin = Get-OrtDnnlPin",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the pin would never be read, so the staging check would get none"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-forward",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "        # The oneDNN the amd64 DNNL EP clones, checked in the ORT RUN.\n        'ORT_DNNL_WINDOWS_VERSION', 'ORT_DNNL_WINDOWS_COMMIT',\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the driver would build the ORT stage without the oneDNN pin"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-stage-env",
+  "target": "windows/Dockerfile.media-builder",
+  "find": "    ORT_DNNL_WINDOWS_VERSION=\"${ORT_DNNL_WINDOWS_VERSION}\" `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the ORT RUN would never see the oneDNN tag the driver forwards"
+ },
+ {
+  "id": "lib.ort-payload-dnnl-stage",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "if ($dnnl) { $source[$script:DnnlProvider] = $dnnl.Provider; $source['dnnl.dll'] = $dnnl.Dll }",
+  "replace": "if ($false) { $source[$script:DnnlProvider] = $dnnl.Provider; $source['dnnl.dll'] = $dnnl.Dll }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "why": "a default staging would leave the DNNL EP behind"
+ },
+ {
+  "id": "lib.ort-payload-dnnl-dll-required",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "if (-not $dll) { throw \"$($Layout.Root) has $script:DnnlProvider",
+  "replace": "if ($false) { throw \"$($Layout.Root) has $script:DnnlProvider",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "why": "a provider without dnnl.dll would stage and fail to load"
+ },
+ {
+  "id": "lib.ort-payload-dnnl-notice-required",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "if ($absent) { throw \"$($Layout.Root) has dnnl.dll",
+  "replace": "if ($false) { throw \"$($Layout.Root) has dnnl.dll",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "why": "dnnl.dll would ship without oneDNN's licence"
+ },
+ {
+  "id": "lib.ort-payload-dnnl-notice-copy",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "    if ($dnnl) {\n        $licenses = Join-Path $Destination 'licenses\\onednn'",
+  "replace": "    if ($false) {\n        $licenses = Join-Path $Destination 'licenses\\onednn'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "why": "the staged dnnl.dll would ship without its texts"
  }
 ]
