@@ -24,7 +24,11 @@ err() { _trace ERR "$*"; exit 1; }
 retry() { _trace RETRY "$1" "$2" "$3"; shift 3; "$@"; }
 sleep() { _trace SLEEP "$@"; }
 genai_extensions_src_dir() { printf '%s/.pinned-deps/onnxruntime-extensions\n' "$GENAI_SRC_DIR"; }
-_fixture_deps() { mkdir -p "$1/cmake"; printf 'onnxruntime_extensions;https://fixture/ext.git;%s\n' "${DEPS_EXT_COMMIT}" > "$1/cmake/deps.txt"; }
+genai_llguidance_src_dir() { printf '%s/.pinned-deps/llguidance\n' "$GENAI_SRC_DIR"; }
+_fixture_deps() {
+  mkdir -p "$1/cmake"
+  printf 'onnxruntime_extensions;https://fixture/ext.git;%s\nllguidance;https://fixture/llg.git;%s\n' "${DEPS_EXT_COMMIT}" "${HEAD_LLG}" > "$1/cmake/deps.txt"
+}
 git() {
   _trace GIT "$@"
   local dir="$PWD"
@@ -40,6 +44,7 @@ git() {
       case "$dir" in
         "$ORT_SRC_DIR") printf '%s\n' "${HEAD_ORT}" ;;
         "$GENAI_SRC_DIR") printf '%s\n' "${HEAD_GENAI}" ;;
+        */llguidance) printf '%s\n' "${HEAD_LLG}" ;;
         *) printf '%s\n' "${HEAD_EXT}" ;;
       esac ;;
     submodule)
@@ -69,7 +74,7 @@ cases = [
     ("ort-moved-tag", {"head_ort": "f" * 40}),
     ("extensions-deps-mismatch", {"deps_ext": "e" * 40}),
 ]
-PINS = {"ort": "a" * 40, "genai": "b" * 40, "ext": "c" * 40}
+PINS = {"ort": "a" * 40, "genai": "b" * 40, "ext": "c" * 40, "llg": "d" * 40}
 
 
 class FetchReceipts(unittest.TestCase):
@@ -103,6 +108,7 @@ class FetchReceipts(unittest.TestCase):
             f"onnxruntime|v1.23.4|{PINS['ort']}|{fallback.strip()}\n"
             f"onnxruntime-genai|v0.8.9|{PINS['genai']}|\n"
             f"onnxruntime-extensions|-|{PINS['ext']}|\n"
+            f"llguidance|-|{PINS['llg']}|\n"
         )
         guard_bin = base / "guard-bin"
         guard_bin.mkdir()
@@ -113,7 +119,9 @@ class FetchReceipts(unittest.TestCase):
         if config.get("existing"):
             paths["ort"].mkdir()
             (paths["genai"] / "cmake").mkdir(parents=True)
-            (paths["genai"] / "cmake/deps.txt").write_text(f"onnxruntime_extensions;https://fixture/ext.git;{PINS['ext']}\n")
+            (paths["genai"] / "cmake/deps.txt").write_text(
+                f"onnxruntime_extensions;https://fixture/ext.git;{PINS['ext']}\nllguidance;https://fixture/llg.git;{PINS['llg']}\n"
+            )
         if config.get("requirements"):
             paths["ort"].mkdir(exist_ok=True)
             (paths["ort"] / "requirements.txt").write_text("fixture\n")
@@ -131,6 +139,7 @@ class FetchReceipts(unittest.TestCase):
             HEAD_ORT=str(config.get("head_ort", PINS["ort"])),
             HEAD_GENAI=PINS["genai"],
             HEAD_EXT=PINS["ext"],
+            HEAD_LLG=PINS["llg"],
             DEPS_EXT_COMMIT=str(config.get("deps_ext", PINS["ext"])),
             FAIL_FALLBACK=str(paths["ort"]) if config.get("fallback_fails") else "",
         )
