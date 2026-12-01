@@ -1,0 +1,17 @@
+---
+# yamllint as ansible-lint runs it here: its own defaults, with the hub's 180-character lines and comments a single space after code.
+extends: default
+rules:
+  line-length:
+    max: 180
+  # ansible-lint's own requirement.
+  braces:
+    max-spaces-inside: 1
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  truthy:
+    allowed-values: ["true", "false"]
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true

@@ -1,0 +1,10 @@
+[Unit]
+Description=Write the throttling and reboot metrics every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=1min
+Unit=fleet-textfile@fast.service
+
+[Install]
+WantedBy=timers.target

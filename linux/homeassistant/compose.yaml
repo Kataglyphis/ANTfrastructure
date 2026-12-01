@@ -36,6 +36,8 @@ services:
       TZ: Europe/Berlin
       SEMAPHORE_DB_DIALECT: sqlite
       SEMAPHORE_SCHEDULE_TIMEZONE: Europe/Berlin
+      # /api/metrics for Prometheus (../monitoring/README.md#semaphore): run counts and durations per template.
+      SEMAPHORE_METRICS_ENABLED: "true"
     volumes:
       - semaphore-data:/var/lib/semaphore
       - semaphore-config:/etc/semaphore
@@ -65,6 +67,7 @@ services:
       - prometheus-data:/prometheus
       - ../monitoring/prometheus:/etc/prometheus/config:ro
       - ../monitoring/generated/targets:/etc/prometheus/targets:ro
+      - ../monitoring/generated/secrets:/etc/prometheus/secrets:ro
 
   alertmanager:
     container_name: alertmanager
@@ -85,6 +88,21 @@ services:
       - alertmanager-data:/alertmanager
       - ../monitoring/alertmanager:/etc/alertmanager/config:ro
       - ../monitoring/generated/alertmanager:/etc/alertmanager/generated:ro
+
+  # Checks the services the fleet serves (../monitoring/README.md#services).
+  blackbox:
+    container_name: blackbox
+    image: prom/blackbox-exporter:v0.29.1
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 64m
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+      - --web.listen-address=127.0.0.1:9115
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - ../monitoring/blackbox:/etc/blackbox:ro
 
   grafana:
     container_name: grafana

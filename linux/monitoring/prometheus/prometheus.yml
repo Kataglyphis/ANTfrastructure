@@ -25,3 +25,26 @@ scrape_configs:
   - job_name: windows
     file_sd_configs:
       - files: ["/etc/prometheus/targets/windows.json"]
+  # The services, checked by the blackbox exporter; the target files hold each probe's module and instance name.
+  - job_name: probe
+    metrics_path: /probe
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/probes.json"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [module]
+        target_label: __param_module
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+  - job_name: blackbox
+    static_configs:
+      - targets: ["127.0.0.1:9115"]
+  # Semaphore's /api/metrics, behind the login in ../homeassistant/semaphore.env that the server playbook hands over as a file.
+  - job_name: semaphore
+    metrics_path: /api/metrics
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus/secrets/semaphore-metrics-password
+    static_configs:
+      - targets: ["127.0.0.1:3000"]
