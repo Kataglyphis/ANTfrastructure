@@ -173,15 +173,21 @@ def _cell_word(cell: dict) -> str:
 
 
 def _open_lines(doc: dict) -> list[str]:
-    names = {t["id"]: t["name"] for t in doc["target"]}
-    lines = []
-    for target in names:
-        row = doc.get("cells", {}).get(target, {})
-        parts = [f"{f['id']} {_cell_word(row.get(f['id'], {}))} ({', '.join(_as_list(row[f['id']].get('gap')))})"
-                 for f in doc["feature"] if status(row.get(f["id"], {})) in ("gap", "partial")]
-        if parts:
-            lines.append(f"- **{names[target]}**: {'; '.join(parts)}")
-    return lines
+    """Per backlog row, the features it closes and where; `every target` when it is all of them."""
+    by_row: dict[str, dict[str, list[str]]] = {}
+    for feature in doc["feature"]:
+        for target in doc["target"]:
+            for row in _as_list(doc.get("cells", {}).get(target["id"], {}).get(feature["id"], {}).get("gap")):
+                by_row.setdefault(row, {}).setdefault(feature["id"], []).append(target["name"])
+    total = len(doc["target"])
+    return [f"- **{row}**: " + "; ".join(
+        f"{fid} on {'every target' if len(where) == total else ', '.join(where)}" for fid, where in features.items())
+        for row, features in sorted(by_row.items(), key=lambda kv: _natural(kv[0]))]
+
+
+def _natural(text: str) -> list[tuple[int, str]]:
+    """TP-W2.1 before TP-W11.1."""
+    return [(int(part), "") if part.isdigit() else (-1, part) for part in re.split(r"(\d+)", text)]
 
 
 def _na_lines(doc: dict) -> list[str]:
@@ -208,7 +214,7 @@ def render(doc: dict, manifest: str) -> str:
            "`no` a row closes it, `n/a` approved as not applicable.", ""]
     opened, na = _open_lines(doc), _na_lines(doc)
     if opened:
-        out += ["Open cells and the rows that close them:", "", *opened, ""]
+        out += ["The rows that close the `part` and `no` cells:", "", *opened, ""]
     if na:
         out += ["Not applicable, with the approval:", "", *na, ""]
     return "\n".join([*out, END])
