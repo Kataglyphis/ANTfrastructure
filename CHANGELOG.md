@@ -25,6 +25,7 @@
   failed about 2 s after the data-root move, while other jobs with the same `daemon.json` started. The action
   now waits for `dockerd` to exit after the stop and tries the start three times, printing the service's
   Application events after each failure.
+
 ## 2026-12-01 — the browser's generation loop applies a grammar's token mask (CON316)
 
 - `ort-web-generate.mjs`: `generate({ guide })` compiles `json_schema` to a constraint and masks each draw. A schema
