@@ -4,6 +4,7 @@
 """The badge rule: a root README.md badges every workflow under .github/workflows, and names no other.
 
 Usage: verify_readme_badges.py [--root DIR]; on only once <root>/readme-badges.allow exists.
+A block between the readme-badges markers must be what readme_badge_table.py writes.
 docs/code-quality-tooling.md#readme-badges-readme-badges
 """
 from __future__ import annotations
@@ -27,6 +28,7 @@ FILE = r"([^/\s()\[\]<>\"'?#]+)"
 BADGE = re.compile(rf"actions/workflows/{FILE}/badge\.svg"
                    rf"|img\.shields\.io/github/actions/workflow/status/[^/\s]+/[^/\s]+/{FILE}(?![^?#)\s\]\"'<>])")
 RULE = "https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/repository-family.md#the-readme-rule"
+MARKER = "<!-- readme-badges:start -->"
 
 
 def workflows(root: Path) -> list[str]:
@@ -67,11 +69,25 @@ def load_allow(path: Path) -> tuple[list[str], list[str]]:
     return names, problems
 
 
+def block_problems(root: Path) -> list[str]:
+    """A generated badge block must be what readme_badge_table.py writes now."""
+    import readme_badge_table  # here, not at the top: that module imports this one
+    try:
+        stale = readme_badge_table.drift(root)
+    except readme_badge_table.TableError as exc:
+        return [f"the badge block between the readme-badges markers cannot be generated: {exc}"]
+    if not stale:
+        return []
+    return [(f"{README}'s badge block differs from what readme_badge_table.py writes; "
+             f"run readme_badge_table.py --root {root} --write")]
+
+
 def grade(root: Path) -> list[str]:
     readme = root / README
     if not readme.is_file():
         return [f"no README.md at {root}; it carries the workflow badges (the README rule: {RULE})"]
-    badged = {a or b for a, b in BADGE.findall(readme.read_text(encoding="utf-8", errors="replace"))}
+    text = readme.read_text(encoding="utf-8", errors="replace")
+    badged = {a or b for a, b in BADGE.findall(text)}
     files = workflows(root)
     exempt, problems = load_allow(root / ALLOW)
     folder = root / ".github" / "workflows"
@@ -88,6 +104,8 @@ def grade(root: Path) -> list[str]:
             problems.append(f"{ALLOW} lists {name}, which {README} badges now; delete the row")
         elif name in automatic:
             problems.append(f"{ALLOW} lists {name}, which only `on: {CALL}` exempts already; delete the row")
+    if MARKER in text:
+        problems += block_problems(root)
     return problems
 
 

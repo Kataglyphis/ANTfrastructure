@@ -41,6 +41,10 @@ merges `analyzer.exclude` as a union, so a consumer adds its own excludes withou
 copying. It therefore has no row in `shared-assets.manifest`. OmniAccelerANT and
 jotrockenmitlocken include it; its header says why.
 
+`readme-community.json` is read in place too. It is the Community row of every README badge table
+that `linux/scripts/readme_badge_table.py` writes
+([`code-quality-tooling.md` § README badge table](../../docs/code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
+
 Passing explicit paths (`clang-format --style=file:<path>`, `clang-tidy
 --config-file=<path>`) fixes the *scripted* invocations, but not editors —
 VS Code, clangd and every IDE format-on-save look for `.clang-format` in the

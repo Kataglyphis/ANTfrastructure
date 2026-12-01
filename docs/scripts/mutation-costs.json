@@ -2243,6 +2243,38 @@
   "baseline": 2.38,
   "per_entry": 2.52
  },
+ "bash linux/scripts/tests/test-readme-badge-table.sh -k check": {
+  "baseline": 0.59,
+  "per_entry": 0.6
+ },
+ "bash linux/scripts/tests/test-readme-badge-table.sh -k extra": {
+  "baseline": 0.24,
+  "per_entry": 0.31
+ },
+ "bash linux/scripts/tests/test-readme-badge-table.sh -k gate": {
+  "baseline": 0.48,
+  "per_entry": 0.46
+ },
+ "bash linux/scripts/tests/test-readme-badge-table.sh -k group": {
+  "baseline": 0.75,
+  "per_entry": 0.79
+ },
+ "bash linux/scripts/tests/test-readme-badge-table.sh -k label": {
+  "baseline": 0.44,
+  "per_entry": 0.44
+ },
+ "bash linux/scripts/tests/test-readme-badge-table.sh -k markers": {
+  "baseline": 0.41,
+  "per_entry": 0.52
+ },
+ "bash linux/scripts/tests/test-readme-badge-table.sh -k order": {
+  "baseline": 0.15,
+  "per_entry": 0.16
+ },
+ "bash linux/scripts/tests/test-readme-badge-table.sh -k override": {
+  "baseline": 0.55,
+  "per_entry": 0.57
+ },
  "bash linux/scripts/tests/test-readme-badges.sh -k allow": {
   "baseline": 0.49,
   "per_entry": 0.49

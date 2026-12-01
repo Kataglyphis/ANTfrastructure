@@ -28,6 +28,21 @@
   skips and the site stays as it was. Three failed job reads in a row fail it. The tip and job reads share one
   retry helper. Default empty, so no caller changes. `test-await-green-runs.sh` (71 assertions) and
   `test-docs-site.sh` hold it; five new mutation recipes bite, and three older ones follow the script.
+## 2026-12-01 — `readme_badge_table.py` writes a README's badge block as a grouped table
+
+- `linux/scripts/readme_badge_table.py --root DIR [--write | --check]` writes the badge table between
+  `<!-- readme-badges:start -->` and `<!-- readme-badges:end -->`: one row per group (Build, Release, Quality,
+  Security, Tools, Community), a shields.io status badge per workflow. One rule table places a workflow by its
+  name, then its file name, and orders each group; the label is the name without its build-and-test suffix.
+  A release pushed only on `main` reports `main`. `--check` exits 1 on drift, and no markers exit 2.
+- `.github/readme-badges.json` may override a workflow's label, group and branch, and list `extra` badges for
+  GitHub's dynamic workflows. The Community row (top language, YouTube, X, PayPal) is family-wide, in
+  `shared/config/readme-community.json`.
+- The `readme-badges` gate holds a marked block to `--check` once `readme-badges.allow` exists. The README
+  template carries the markers. `test-readme-badge-table.sh` covers it, and 24
+  `lint-gates.readme-badges-table-*` recipes bite
+  ([`code-quality-tooling.md` § README badge table](docs/code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
+
 ## 2026-12-01 — `readme-badges`: a README badges every workflow, and names no other
 
 - `verify_readme_badges.py` fails a `.github/workflows/*.yml|yaml` file without a badge in the root `README.md`, and

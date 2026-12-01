@@ -1363,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8799 entries** over **1046 distinct test commands**; both digits are
+manifest holds **8823 entries** over **1054 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -2147,12 +2147,76 @@ adds the file. An empty file turns it on with no exemption. The hub has no such 
 is off here and not a preflight slug.
 
 Not covered: the badge's order, its label, its branch query, and whether the owner and repository
-in the URL are this repository's.
+in the URL are this repository's, unless the README holds a generated block
+([README badge table](#readme-badge-table-readme_badge_tablepy)).
 
 `tests/test-readme-badges.sh` drives fixture repos; `-k <section>` picks one group. The
 `lint-gates.readme-badges-*` mutations prove both directions, both URL forms, the dynamic-workflow
 paths, the three `on:` forms, the opt-in, the four stale-row checks and the `run-lint-gates.sh`
 wiring.
+
+## README badge table (`readme_badge_table.py`)
+
+`linux/scripts/readme_badge_table.py` writes a README's badge block. It is a centred table, one row per
+group, and every family README carries one:
+
+```bash
+python3 third_party/ANTfrastructure/linux/scripts/readme_badge_table.py --root . --write
+```
+
+- `--write` replaces the lines between `<!-- readme-badges:start -->` and `<!-- readme-badges:end -->`
+  in `README.md`. Without both markers, in that order, it exits 2 and says where they go.
+- `--check` exits 1 and prints the diff when the block differs from what `--write` writes.
+- With neither, it prints the block.
+
+The groups are Build, Release, Quality, Security, Tools and Community, in that order; an empty one has
+no row. A workflow badge links the workflow page and shows shields.io's status with
+`branch`, `label` and `style=flat-square`. `workflow_call`-only workflows and the rows of
+`readme-badges.allow` get none.
+
+The group: `RULES` in the script is one ordered table of patterns. The first match wins, tried on the
+workflow's `name:` and then on its file name, and anything unmatched is Tools:
+
+| Words | Group |
+| --- | --- |
+| on request, release | Release |
+| security, audit, codeql, dependency, renovate | Security |
+| lint, pins, code quality, mutation, static, format, powershell, quality | Quality |
+| Linux x64, Linux arm64, Linux, Windows x64, Windows arm64, Windows, macOS, build, test, lane | Build |
+
+A group lists its badges in the table's order, then by file name, so Linux x64 precedes Linux arm64.
+
+The label is the name without a `· build + test` suffix (`Linux x64`). After a platform head it is the
+rest (`Linux x64 · mutation gates` is `Mutation gates`), otherwise the head (`Release · every lane` is
+`Release`). A workflow without a name takes its file name.
+
+The branch is `--branch`, the override file's `branch`, `origin/HEAD`, then `develop`. A CI clone
+has no `origin/HEAD`, so a repository whose default is not `develop` sets `branch` in the override
+file. A workflow whose `push` names only `main`, and that has no pull-request trigger, reports `main`.
+The repository is `--repo`, the override file's `repo`, the `origin` URL, then `GITHUB_REPOSITORY`.
+
+The override file `.github/readme-badges.json` is optional:
+
+```json
+{
+ "workflows": {"python-static.yml": {"label": "Python static", "group": "Quality", "branch": "main"}},
+ "extra": [{"path": "github-code-scanning/codeql", "label": "CodeQL"}],
+ "community": false
+}
+```
+
+`extra` badges GitHub's dynamic workflows, which have no file; they carry no `branch` unless one is
+given. An override for a workflow without a badge, an unknown key, or the group Community exits 2.
+
+The Community row is the family's: `shared/config/readme-community.json` holds the top-language
+badge of `{owner}/{repo}` and the YouTube, X and PayPal links. `"community": false` drops it.
+
+The `readme-badges` gate grades the block: when `readme-badges.allow` exists and the README holds the
+start marker, a block that differs from `--check`'s, or that cannot be generated, fails.
+
+`tests/test-readme-badge-table.sh` drives fixture repos; `-k <section>` picks one group. The
+`lint-gates.readme-badges-table-*` mutations prove the grouping, the labels, the branch rules, the
+overrides, the extras, the order, `--check`, the markers and the gate.
 
 ## Pattern limits (`pattern-limits`)
 
