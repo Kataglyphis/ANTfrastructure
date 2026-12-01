@@ -64,6 +64,8 @@ export function checkRequest(spec, promptIds, options = {}, { decode = null } = 
   if (!Array.isArray(stops) || stops.some((s) => typeof s !== 'string' || !s.length || s.includes('\u0000'))) throw invalid('a stop string is empty, not a string or holds a NUL byte');
   const stopIds = options.stop_token_ids ?? [];
   if (!Array.isArray(stopIds) || !stopIds.every((id) => Number.isInteger(id) && id >= 0)) throw invalid('stop_token_ids holds something other than token ids');
+  const maxMillis = options.max_millis;
+  if (maxMillis !== undefined && maxMillis !== null && !(finite(maxMillis) && maxMillis >= 0)) throw invalid(`max_millis is ${maxMillis}, not a finite number of 0 or more`);
   if (options.json_schema !== undefined && options.json_schema !== null) {
     let schema;
     try { schema = JSON.parse(options.json_schema); } catch { throw invalid('json_schema is not JSON'); }
@@ -157,8 +159,11 @@ export async function generate({ ort, session, spec, promptIds, options = {}, on
   let text = null;
   let firstTokenMs = null;
   let finish = 'length';
+  const deadline = options.max_millis ?? Infinity;
   while (ids.length < options.max_new_tokens) {
     if (signal && signal.aborted) { finish = 'cancelled'; break; }
+    // An agent's time budget, as GenAI ends it: after the current token, with length.
+    if (now() - started >= deadline) break;
     const feeds = { [spec.inputIds]: int64(ort, step, [1, step.length]), [spec.attentionMask]: int64(ort, new Array(total + step.length).fill(1), [1, total + step.length]) };
     if (wantsPositions) feeds[spec.positionIds] = int64(ort, step.map((_, i) => total + i), [1, step.length]);
     pastNames.forEach((name, i) => { feeds[name] = past[i]; });

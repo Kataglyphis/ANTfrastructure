@@ -26,6 +26,12 @@
   the targets are written from the Ansible inventory, and an alert and its end reach the phone through Home Assistant.
   Semaphore deploys both sides every night. See `linux/monitoring/README.md`.
 
+## 2026-12-01 — the browser's generation takes an agent's time budget
+
+- `ort-web-generate.mjs` reads `max_millis`: past it the answer ends after the current token with `length`, as
+  GenAI and OxidANT's endpoint end it, so OxidANT's agent loop ends a browser generation on time (OmniAccelerANT
+  TP-W6.3 follow-up). A negative or non-finite value is `invalid_options`; `test-ort-web-generate.sh` covers both.
+
 ## 2026-12-01 — tool calls in the text contract (CON308)
 
 - `shared/contracts/openai-tool-calls.json`: request, whole-answer, stream and chat-template cases for tool calls,

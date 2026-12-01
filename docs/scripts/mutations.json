@@ -70360,6 +70360,22 @@
   "why": "a cancel ends the loop with finish cancelled"
  },
  {
+  "id": "docs-site.ort-web-generate-deadline",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (now() - started >= deadline) break;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "max_millis ends the loop with finish length"
+ },
+ {
+  "id": "docs-site.ort-web-generate-max-millis-range",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "!(finite(maxMillis) && maxMillis >= 0)",
+  "replace": "!(maxMillis >= -1)",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a negative or NaN max_millis is refused"
+ },
+ {
   "id": "docs-site.ort-web-generate-positions-continue",
   "target": "shared/web/javascript/ort-web-generate.mjs",
   "find": "step.map((_, i) => total + i)",
