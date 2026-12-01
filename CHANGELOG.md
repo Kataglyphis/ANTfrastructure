@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — the DNNL EP ships the `libdnnl.so.3` it links (CON191, awaiting the image build)
+
+- The provider's only RUNPATH beside `$ORIGIN` was ORT's build tree, so `:latest` had no `libdnnl.so.3` and an
+  explicit DNNL session fell back to the CPU. `lib/dnnl-runtime.sh` copies it from `dnnl/install` into
+  `onnxruntime-cpu/lib/` and repacks each DNNL wheel, GIL and free-threaded, with it in `capi/`. oneDNN's
+  `LICENSE` and `THIRD-PARTY-PROGRAMS` go to `licenses/oneDNN` in both, and a missing text refuses the build.
+- `python-app-bundle.sh` no longer allows `libdnnl.so.3` to stay unresolved, and `deps.json` lists oneDNN.
+- `test-onnx-dnnl-runtime.sh` covers it over a fake build tree; six new `ort-chain.dnnl-*` recipes bite.
+
 ## 2026-12-01 — `set-docker-data-root` retries a failed Docker start
 
 - On some `windows-2025-vs2026` runners (OmniAccelerANT runs 46746568284 and the one before it) `Start-Service docker`

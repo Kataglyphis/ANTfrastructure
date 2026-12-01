@@ -42,6 +42,7 @@ its own license terms.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | ONNX Runtime | v1.31.1 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT |
+| oneDNN (libdnnl.so.3 beside the DNNL EP; amd64) | ONNX Runtime cmake/deps.txt | [github.com/uxlfoundation/oneDNN](https://github.com/uxlfoundation/oneDNN) | Apache 2.0; LICENSE and THIRD-PARTY-PROGRAMS ship in /usr/local/lib/onnxruntime-cpu/licenses/oneDNN and in the wheel's onnxruntime/licenses/oneDNN |
 | llguidance (static in GenAI) | ONNX Runtime GenAI deps.txt 94fa3912 | [github.com/microsoft/llguidance](https://github.com/microsoft/llguidance) | MIT |
 | ONNX Runtime GenAI | v0.19.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT |
 | LiteRT (TensorFlow Lite) | v2.3.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |

@@ -116,6 +116,13 @@
               "spdx": "MIT"
             },
             {
+              "name": "oneDNN (libdnnl.so.3 beside the DNNL EP; amd64)",
+              "version_fixed": "ONNX Runtime cmake/deps.txt",
+              "url": "https://github.com/uxlfoundation/oneDNN",
+              "license": "Apache 2.0; LICENSE and THIRD-PARTY-PROGRAMS ship in /usr/local/lib/onnxruntime-cpu/licenses/oneDNN and in the wheel's onnxruntime/licenses/oneDNN",
+              "spdx": "Apache-2.0"
+            },
+            {
               "name": "llguidance (static in GenAI)",
               "version_fixed": "ONNX Runtime GenAI deps.txt 94fa3912",
               "url": "https://github.com/microsoft/llguidance",

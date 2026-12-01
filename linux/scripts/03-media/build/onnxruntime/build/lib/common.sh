@@ -19,6 +19,8 @@ fi
 
 # The CUDA cross target's helpers (cross-cuda.sh), opt-in: 30-build-native-nvidia.sh and 60-build-genai.sh read them under cross_build_is_active.
 source_module cross-cuda.sh
+# shellcheck source=dnnl-runtime.sh
+source "${_ONNX_LIB_DIR}/dnnl-runtime.sh"
 
 # A broken 01-core bootstrap must fail here, not later as a confusing "command not found".
 for _req_fn in info warn err arch_oci cross_build_enabled host_python_bin host_python_major_minor resolve_qnn_sdk stage_qnn_runtime apply_shared_library_action cmake_assert_configured_entries; do
@@ -476,6 +478,7 @@ finalize_onnx_native_output() {
 
   verify_onnxruntime_core_header "${output_dir}" "${src_dir}" "${build_dir}"
   copy_onnx_libraries_to_output "${build_dir}" "${build_config}" "${output_dir}"
+  stage_onnx_dnnl_runtime "${build_dir}" "${build_config}" "${output_dir}" || return $?
   stage_onnx_native_licenses "${src_dir}" "${output_dir}" || return $?
   ensure_onnxruntime_symlink "${output_dir}"
   symlink_output_libraries_into_usr_local "${output_dir}"
@@ -508,6 +511,7 @@ onnx_build_free_threaded_wheel() {
   if [ -n "${FT_TARGET_PLATFORM_TAG:-}" ]; then
     retag_directory_wheels "${build_dir}/${config}/dist" "*-cp3*t" "${FT_TARGET_PLATFORM_TAG}" "${ftpy}"
   fi
+  add_onnx_dnnl_runtime_to_wheels "${build_dir}/${config}/dist" "${build_dir}" "${config}" "${ftpy}" || err "ONNX Runtime: the free-threaded DNNL wheel lacks its libdnnl.so.3 (see above)"
   ft_twin_store_built "${build_dir}/${config}/dist" "${output_dir}/wheels-free-threaded" || err "ONNX Runtime: no proved free-threaded twin (see above)"
   record_onnx_webgpu_build_products "${build_dir}/${config}" "${output_dir}" free-threaded "$4" \
     || err "ONNX Runtime: the free-threaded WebGPU build proof failed"

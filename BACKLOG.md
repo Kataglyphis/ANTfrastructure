@@ -1016,6 +1016,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       redistributable license and a row in `docs/third-party-licenses.md`. Done when a bundle on a clean host runs an
       explicit DNNL session with its operators on that provider, which is also the AI-fleet goal's open DNNL proof on
       amd64. Listing the provider proves nothing; arm64 does not build it.
+      Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`); the next `:latest` build has to show the proof above.
 
 - [ ] **CON194 — eliminate build-directory TCL RPATHs from Python runtimes used in GPU images** [M, ★★].
       On 2026-10-30, retained OrchestrANT GPU x64 bundles built with cached NVIDIA index
