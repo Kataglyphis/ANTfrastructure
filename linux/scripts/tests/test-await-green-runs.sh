@@ -8,12 +8,14 @@ declare _work
 t_fixture_workspace_init _work || exit 1
 AWAIT="${TESTS_DIR}/../await-green-runs.sh"
 mkdir -p "${_work}/bin"
-# A commits read answers tip (exit tip.rc); poll n answers poll.<n> (the last one repeats), exit poll.<n>.rc.
+# A commits read answers tip (exit tip.rc), a jobs read of run <id> jobs.<id> (exit jobs.rc); poll n answers poll.<n> (the last one repeats), exit poll.<n>.rc.
 cat > "${_work}/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${GH_LOG}"
 case "$*" in
   *"/commits/"*) cat "${FIX}/tip" 2>/dev/null; exit "$(cat "${FIX}/tip.rc" 2>/dev/null || echo 0)" ;;
+  *"/jobs?"*) id="$*"; id="${id#*actions/runs/}"; id="${id%%/jobs*}"
+    cat "${FIX}/jobs.${id}" 2>/dev/null; exit "$(cat "${FIX}/jobs.rc" 2>/dev/null || echo 0)" ;;
 esac
 n=$(( $(cat "${FIX}/count" 2>/dev/null || echo 0) + 1 ))
 printf '%s' "${n}" > "${FIX}/count"
@@ -36,7 +38,7 @@ _await() {
   : > "${_work}/log"
   : > "${_work}/output"
   out="$(PATH="${EXTRA_PATH:-}${_work}/bin:${PATH}" GH_LOG="${_work}/log" FIX="${_work}" REPO=o/r HEAD_SHA=abc \
-    RUN_ID=1 BRANCH=develop GITHUB_OUTPUT="${_work}/output" TIMEOUT_MINUTES="${TIMEOUT:-5}" POLL_SECONDS=0 \
+    RUN_ID=1 BRANCH=develop REQUIRE_JOBS="${JOBS:-}" GITHUB_OUTPUT="${_work}/output" TIMEOUT_MINUTES="${TIMEOUT:-5}" POLL_SECONDS=0 \
     timeout 30 bash "${AWAIT}" 2>&1)"
   rc=$?
 }
@@ -52,7 +54,7 @@ _plant() {
   done
 }
 _reset() {
-  rm -f "${_work}"/poll.* "${_work}/count" "${_work}"/tip* "${_work}/clock.count"
+  rm -f "${_work}"/poll.* "${_work}/count" "${_work}"/tip* "${_work}/clock.count" "${_work}"/jobs.*
   printf 'abc\n' > "${_work}/tip"
 }
 _polls() { cat "${_work}/count"; }
@@ -66,6 +68,53 @@ t_assert_contains "${out}" "every other push run of abc passed (3)"
 t_assert_contains "$(cat "${_work}/log")" "--paginate repos/o/r/actions/runs?head_sha=abc&event=push&per_page=100"
 t_assert_contains "$(cat "${_work}/log")" "api repos/o/r/commits/develop --jq .sha"
 t_assert_eq "superseded=false" "$(cat "${_work}/output")"
+t_assert_eq 0 "$(grep -c -F /jobs "${_work}/log")" "no required job, no jobs read"
+
+t_case "a required job green in a successful run publishes; skipped and neutral runs are not read"
+_reset
+_plant 1 "2|completed|success|On request" "3|completed|skipped|arm64" "4|completed|neutral|audit"
+printf 'request\nweb / Flutter web build\n' > "${_work}/jobs.2"
+JOBS=$'web / Flutter web build\n' _await
+t_assert_eq "0" "${rc}"
+t_assert_eq $'withheld=false\nsuperseded=false' "$(cat "${_work}/output")"
+t_assert_contains "$(cat "${_work}/log")" "--paginate repos/o/r/actions/runs/2/jobs?per_page=100"
+t_assert_eq 1 "$(grep -c -F /jobs "${_work}/log")" "only the successful run's jobs are read"
+
+t_case "a required job that did not run withholds the publish: exit 0, withheld=true, only the missing job named"
+_reset
+_plant 1 "2|completed|success|On request" "3|completed|success|Linux x64"
+printf 'request\n' > "${_work}/jobs.2"
+printf 'build\nweb / Flutter web build (x)\n' > "${_work}/jobs.3"
+JOBS=$'web / Flutter web build\nrequest' _await
+t_assert_eq "0" "${rc}"
+t_assert_contains "$(cat "${_work}/output")" "withheld=true"
+t_assert_contains "${out}" "::notice title=await-green: withheld::no successful job named web / Flutter web build at abc"
+t_assert_eq 0 "$(printf '%s\n' "${out}" | grep -c 'named.*request')" "a found job is not named"
+
+t_case "a red commit with a required job fails before its jobs are read"
+_reset
+_plant 1 "2|completed|failure|On request"
+JOBS="web / Flutter web build" _await
+t_assert_eq "1" "${rc}"
+t_assert_eq 0 "$(grep -c -F /jobs "${_work}/log")"
+
+t_case "a successful run with no successful job is read once and withholds, not retried as unreadable"
+_reset
+_plant 1 "2|completed|success|On request"
+JOBS="web / Flutter web build" _await
+t_assert_eq "0" "${rc}"
+t_assert_eq 1 "$(grep -c -F /jobs "${_work}/log")"
+t_assert_contains "$(cat "${_work}/output")" "withheld=true"
+
+t_case "unreadable jobs are retried, and three failed reads fail closed with the run named"
+_reset
+printf '1' > "${_work}/jobs.rc"
+_plant 1 "2|completed|success|On request"
+JOBS="web / Flutter web build" _await
+t_assert_contains "${out}" "::error title=await-green: jobs unreadable::3 reads of the jobs of run 2 failed in a row"
+t_assert_eq "3" "$(grep -c -F /jobs "${_work}/log")"
+t_assert_eq "1" "${rc}"
+t_assert_eq "" "$(cat "${_work}/output")"
 
 t_case "a newer branch tip supersedes a green commit: exit 0, superseded=true, the tip named"
 _reset

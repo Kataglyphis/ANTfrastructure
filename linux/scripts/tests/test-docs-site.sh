@@ -197,6 +197,13 @@ t_assert_contains "${publish}" "uses: Kataglyphis/ANTfrastructure/.github/action
 t_assert_eq 0 "$(grep -c 'continue-on-error' "${WORKFLOW}")" "a publish that may fail is a site that stops updating unseen"
 t_assert_contains "$(_job site)" "include-hidden-files: true"
 
+t_case "build-docs.yml: await-green-jobs reaches the script, and a withheld commit does not publish"
+# shellcheck disable=SC2016
+t_assert_contains "$(_job await-green)" 'REQUIRE_JOBS: ${{ inputs.await-green-jobs }}'
+# shellcheck disable=SC2016
+t_assert_contains "$(_job await-green)" 'withheld: ${{ steps.wait.outputs.withheld }}'
+t_assert_contains "${publish}" "&& needs.await-green.outputs.withheld != 'true'"
+
 t_case "build-docs.yml: the guides reach plan and the build container as an environment name"
 t_assert_contains "$(_job site)" 'DOCS_GUIDES: ${{ inputs.guides }}'
 t_assert_contains "$(_job site)" "extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES "

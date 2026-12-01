@@ -89,6 +89,13 @@ on:
         description: How long await-green waits for those runs before it fails; a whole number from 1 to 350.
         type: number
         default: 180
+      await-green-jobs:
+        description: >-
+          With await-green, job names, one per line, that must have succeeded in one of those runs
+          (a called workflow's job is '<caller job> / <its name>'). Without each, the publish is
+          withheld and the site stays as it was; for a lane that runs only on request.
+        type: string
+        default: ''
       publish-timeout-minutes:
         description: >-
           The publish job's limit. A site whose new files take longer at the server's rate never
@@ -241,6 +248,7 @@ jobs:
     timeout-minutes: 360
     outputs:
       superseded: ${{ steps.wait.outputs.superseded }}
+      withheld: ${{ steps.wait.outputs.withheld }}
     steps:
       # The hub itself ('.') grades its own commit's script; every other caller takes develop's.
       - name: Get the waiting script
@@ -262,17 +270,19 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           BRANCH: ${{ github.ref_name }}
           TIMEOUT_MINUTES: ${{ inputs.await-green-timeout-minutes }}
+          REQUIRE_JOBS: ${{ inputs.await-green-jobs }}
         run: bash await-green-tools/linux/scripts/await-green-runs.sh
 
   publish:
     name: Publish the site
     needs: [site, await-green]
-    # No pull request, a dispatch only when asked, develop and main only; await-green skipped only when unasked, never superseded.
+    # No pull request, a dispatch only when asked, develop and main only; await-green skipped only when unasked, never superseded or withheld.
     if: >-
       !cancelled()
       && needs.site.result == 'success'
       && (needs.await-green.result == 'success' || (!inputs.await-green && needs.await-green.result == 'skipped'))
       && needs.await-green.outputs.superseded != 'true'
+      && needs.await-green.outputs.withheld != 'true'
       && inputs.publish
       && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
       && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))

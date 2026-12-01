@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — build-docs.yml can withhold a publish until named jobs passed
+
+- `await-green` saw only the runs a push started, so OmniAccelerANT's `/app/` went live on commits whose on-request
+  web lane, the only one with the browser inference suites, never ran (TP-W0.3). The new input `await-green-jobs`
+  names jobs (`web / Flutter web build`) that must have succeeded in one of the commit's successful push runs.
+  `await-green-runs.sh` reads their jobs (`REQUIRE_JOBS`); without one it passes with `withheld=true`, `publish`
+  skips and the site stays as it was. Three failed job reads in a row fail it. The tip and job reads share one
+  retry helper. Default empty, so no caller changes. `test-await-green-runs.sh` (71 assertions) and
+  `test-docs-site.sh` hold it; five new mutation recipes bite, and three older ones follow the script.
+
 ## 2026-12-01 — the ORT census follows a dlopen user's RUNPATH, and #451's gates are green again
 
 - `ort_census_probe.py` resolves an ORT user with no `DT_NEEDED` to the one versioned core in its own RUNPATH

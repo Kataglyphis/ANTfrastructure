@@ -16198,8 +16198,8 @@
  {
   "id": "docs-site.publish-push-only",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      && needs.await-green.outputs.superseded != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))",
-  "replace": "      && needs.await-green.outputs.superseded != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name != 'schedule')",
+  "find": "      && needs.await-green.outputs.superseded != 'true'\n      && needs.await-green.outputs.withheld != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))",
+  "replace": "      && needs.await-green.outputs.superseded != 'true'\n      && needs.await-green.outputs.withheld != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name != 'schedule')",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a pull request, or an unasked dispatch, must never reach a live site"
  },
@@ -70106,8 +70106,8 @@
  {
   "id": "docs-site.await-green-cancelled-is-red",
   "target": "linux/scripts/await-green-runs.sh",
-  "find": "success|skipped|neutral)",
-  "replace": "success|skipped|neutral|cancelled)",
+  "find": "      skipped|neutral) green",
+  "replace": "      skipped|neutral|cancelled) green",
   "test": "bash linux/scripts/tests/test-await-green-runs.sh",
   "why": "a cancelled lane proves nothing, so its commit's site must not publish"
  },
@@ -70154,8 +70154,8 @@
  {
   "id": "docs-site.await-green-reads-tip",
   "target": "linux/scripts/await-green-runs.sh",
-  "find": "verdict; check_tip; exit;",
-  "replace": "verdict; exit;",
+  "find": "verdict; check_jobs; check_tip; exit;",
+  "replace": "verdict; check_jobs; exit;",
   "test": "bash linux/scripts/tests/test-await-green-runs.sh",
   "why": "a green commit publishes only while it is still its branch's tip"
  },
@@ -70173,7 +70173,7 @@
   "find": "if [ \"${failures}\" -ge \"${max_api_failures}\" ]; then",
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-await-green-runs.sh",
-  "why": "an unreadable branch tip must fail loudly, not retry forever"
+  "why": "an unreadable branch tip or job list must fail loudly, not retry forever"
  },
  {
   "id": "docs-site.await-green-timeout-whole",
@@ -70198,6 +70198,46 @@
   "replace": "false",
   "test": "bash linux/scripts/tests/test-await-green-runs.sh",
   "why": "over 350 minutes the job's 360-minute limit kills the gate with no run named"
+ },
+ {
+  "id": "docs-site.await-green-jobs-required",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if ! grep -qxF -- \"${job}\" <<<\"${done_jobs}\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a lane run only on request leaves no red run when it did not run, so its absence must withhold the publish"
+ },
+ {
+  "id": "docs-site.await-green-jobs-of-passed-runs-only",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "      skipped|neutral) green=$(( green + 1 )) ;;",
+  "replace": "      skipped|neutral) green=$(( green + 1 )); passed+=(\"${id}\") ;;",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a skipped run's jobs prove nothing"
+ },
+ {
+  "id": "docs-site.await-green-jobs-may-be-empty",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "allow_empty=1 api_read jobs",
+  "replace": "api_read jobs",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a successful run whose jobs were all skipped answers nothing, which withholds rather than fails"
+ },
+ {
+  "id": "docs-site.await-green-checks-jobs",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "verdict; check_jobs; check_tip; exit;",
+  "replace": "verdict; check_tip; exit;",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "await-green-jobs that are never read publish a commit whose on-request lane did not run"
+ },
+ {
+  "id": "docs-site.publish-not-withheld",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      && needs.await-green.outputs.withheld != 'true'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a commit whose required lane did not run must leave the live site as it was"
  },
  {
   "id": "quality-report.suppression-in-string-counted",

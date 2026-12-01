@@ -53,7 +53,10 @@ The jobs:
   green later does not publish; the next push does. When the branch has moved on, the job
   passes but marks the commit superseded. Then `publish` skips, and the newer tip's run
   publishes. It reads the runs with `contents: read`. That works on a public repository
-  only. Suite: `test-await-green-runs.sh`.
+  only. A lane run only on request has no run when nobody asks for it.
+  `await-green-jobs` names jobs that must pass in one of those runs. A called workflow's
+  job is `<caller job> / <job name>`. Without one, the job passes with `withheld=true`.
+  Then `publish` skips and the site stays as it was. Suite: `test-await-green-runs.sh`.
 
 There is no `continue-on-error` anywhere: a red link gate or a failed upload is a red job,
 and the site keeps its last good deploy.
@@ -85,6 +88,7 @@ commit changes only docs. The hub's own caller is `.github/workflows/docs.yml`.
 | `publish-on-dispatch` | `false` | Also publish a `workflow_dispatch` run on `develop` or `main` |
 | `await-green` | `false` | Publish only once the commit's other push runs are green. See `await-green` above |
 | `await-green-timeout-minutes` | `180` | How long `await-green` waits before it fails. A whole number from 1 to 350; its job stops at 360 |
+| `await-green-jobs` | `''` | With `await-green`: job names, one per line, that must pass. Without one, nothing publishes |
 | `publish-timeout-minutes` | `30` | The publish job's limit. An upload it cuts off saves no sync state, so a file too large to finish in time is retried from scratch on every run: BeschleunigerBallett's 61 MB demo scene at about 74 kB/s never landed under 30 |
 | `server-dir` | `''` | Remote directory; empty is the FTP login directory, every family site's docroot |
 | `submodules` | `recursive` | `actions/checkout` submodules. Pass a value as an expression (`${{ 'true' }}`): actionlint reads a bare `'true'` as a bool |
