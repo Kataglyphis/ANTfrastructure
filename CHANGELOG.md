@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — the browser's generation takes an agent's time budget
+
+- `ort-web-generate.mjs` reads `max_millis`: past it the answer ends after the current token with `length`, as
+  GenAI and OxidANT's endpoint end it, so OxidANT's agent loop ends a browser generation on time (OmniAccelerANT
+  TP-W6.3 follow-up). A negative or non-finite value is `invalid_options`; `test-ort-web-generate.sh` covers both.
+
 ## 2026-12-01 — tool calls in the text contract (CON308)
 
 - `shared/contracts/openai-tool-calls.json`: request, whole-answer, stream and chat-template cases for tool calls,

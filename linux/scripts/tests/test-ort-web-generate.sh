@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The ORT Web generation loop in node against a fake decoder: the config reading, every refusal, the KV cache fed back, greedy and seeded sampling, stop ids and strings, the GPU-held cache, cancel, and the loader check's fixture replay. See docs/docs-sites.md#generating-text-with-ort-web
+# The ORT Web generation loop in node against a fake decoder: the config reading, every refusal, the KV cache fed back, greedy and seeded sampling, stop ids and strings, the GPU-held cache, cancel, the time budget, and the loader check's fixture replay. See docs/docs-sites.md#generating-text-with-ort-web
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -89,6 +89,17 @@ const cases = {
     const control = new AbortController();
     const r = await G.generate({ ort, session: session(), spec, promptIds: [97], options: { max_new_tokens: 5 }, signal: control.signal, onToken: () => control.abort() });
     assert.deepEqual([r.ids, r.finish_reason], [[98], 'cancelled']);
+  },
+  async deadline() {
+    // A clock that moves 10 ms a read; the third token's check reads 80 ms since the start.
+    let t = 0;
+    const now = () => (t += 10);
+    const r = await G.generate({ ort, session: session(), spec, promptIds: [97], options: { max_new_tokens: 20, max_millis: 60 }, now });
+    assert.deepEqual([r.ids, r.finish_reason], [[98, 99], 'length'], 'the time budget ends the answer as length');
+    const free = await G.generate({ ort, session: session(), spec, promptIds: [97], options: { max_new_tokens: 3 }, now });
+    assert.equal(free.ids.length, 3, 'no max_millis, no time limit');
+    await refuses('invalid_options', { max_new_tokens: 1, max_millis: -1 });
+    await refuses('invalid_options', { max_new_tokens: 1, max_millis: NaN });
   },
   async refusals() {
     await refuses('invalid_options', { max_new_tokens: 0 });
@@ -187,7 +198,7 @@ for (const name of names.split(' ')) {
 }
 EOF
 
-names="spec greedy positions eos tie cancel refusals sampling stops gpu replay"
+names="spec greedy positions eos tie cancel deadline refusals sampling stops gpu replay"
 out="$(node "${w}/generate.test.mjs" "${GENERATOR}" "${CHECK}" "${w}/tiny" "${names}" 2>&1)"
 for name in ${names}; do
   t_case "the greedy loop in node: ${name}"

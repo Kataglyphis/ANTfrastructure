@@ -768,7 +768,7 @@ const result = await generate({ ort: loaded.ort, session, spec, promptIds, optio
 - An end token from `eos_token_id` or an id in `stop_token_ids` is kept and ends the answer with `stop`.
 - A stop string needs `decode`, the tokenizer's ids-to-text. After each token the text is decoded. At a stop
   string the answer ends with `stop`, and `text` ends before it. The budget ends it with `length`, an aborted
-  `signal` with `cancelled`.
+  `signal` with `cancelled`. `max_millis`, an agent's time left, ends it with `length` after the current token.
 - The result holds `ids`, `text` (null without `decode`), `finish_reason`, the token counts,
   `time_to_first_token_ms`, `decode_tokens_per_s` and `run_ms`, the time inside `session.run`.
 - It takes token ids. The tokenizer and the chat template live elsewhere.
