@@ -2170,10 +2170,34 @@
  {
   "id": "python-lint.gate-tier-neutered",
   "target": "linux/scripts/lint-python.sh",
-  "find": "if ! \"${RUFF[@]}\" check --quiet --select \"${selector}\" \"${PY_FILES[@]}\" > \"${_RUFF_OUT}\" 2>&1; then",
+  "find": "if ! _ruff_check --quiet --select \"${selector}\"; then",
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
   "why": "the shared gate tier must still reject an undefined name on every invocation"
+ },
+ {
+  "id": "python-lint.ruff-last-batch-dropped",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "for ((i = 0; i < ${#PY_FILES[@]}; i += 64)); do",
+  "replace": "for ((i = 0; i + 64 < ${#PY_FILES[@]}; i += 64)); do",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the files past the last full batch must still reach Ruff"
+ },
+ {
+  "id": "python-lint.ruff-batch-verdict-overwritten",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "\"${RUFF[@]}\" check \"$@\" \"${PY_FILES[@]:i:64}\" >> \"${_RUFF_OUT}\" 2>&1 || rc=1",
+  "replace": "\"${RUFF[@]}\" check \"$@\" \"${PY_FILES[@]:i:64}\" >> \"${_RUFF_OUT}\" 2>&1 && rc=0 || rc=1",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "a clean later batch must not clear an earlier batch's finding"
+ },
+ {
+  "id": "python-lint.ruff-unbatched",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "\"${PY_FILES[@]:i:64}\"",
+  "replace": "\"${PY_FILES[@]:i}\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "one Ruff call with every tracked file exceeds Git Bash's argument limit on Windows"
  },
  {
   "id": "python-lint.tier-boundary",

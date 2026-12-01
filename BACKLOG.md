@@ -3257,14 +3257,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       CPython headers or `libpython` for PyO3's cross build (`PYO3_CROSS_LIB_DIR`) to `aarch64-linux-android`.
       Re-derive against the current `:latest` first. Done when `:latest` builds OrchestrANT's APK with the module
       offline and the emulator smoke detects both cats in `two_cats.png` on tract.
-- [ ] **CON334 — ruff gets every Python file on one command line, past Git Bash's limit on Windows** [S, ★★★].
-      Found 2026-12-01: a push from the Windows dev host stops at the ruff gate with `uvx: Argument list too
-      long`. Ruff runs from the consumer push hook (`shared/linux/templates/git-hooks/pre-push`, through
-      `run-lint-gates.sh`), and `lint-python.sh` hands it all 652 `PY_FILES` in one call (`_lint_python_check`,
-      `_lint_python_default_rules`). The hub's own pre-push (`linux/host-config/git-hooks/pre-push`) runs no
-      ruff and already reruns host-red mutation ids in the image (`kataglyphis.imageRunner`). In `:latest` the
-      same 11 lint gates pass (0222a0f0). Done when `lint-python.sh` batches the ruff file list and a push from
-      that host passes its hook.
 - [ ] **CON335 — googletest in every image, so a consumer's gtest configure downloads nothing** [M, ★★★].
       Found 2026-12-01: OmniAccelerANT's plugin gtest fetches `googletest-1.18.0.tar.gz` from GitHub's release
       assets at CMake configure (`packages/kataglyphis_native_inference/{linux,windows}/CMakeLists.txt`,
@@ -3282,3 +3274,10 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Configuring with `-DCOMPILER_CACHE=` and rebuilding fixed it. The stale entry is on the shared WebDAV level.
       Done when a TU that imports a changed module misses the cache (e.g. `Cache.cmake` skips the launcher for
       module scanning or importing TUs, or sccache hashes the BMIs) and the v1→v2 rebuild passes ASan.
+- [ ] **CON338 — `test-lint-scope-init.sh` fails on the Windows dev host, so every hub commit there needs `--no-verify`** [S, ★★].
+      Found 2026-12-01: `test_original_driver_receipts` (`linux/scripts/tests/lint_scope_init_tests.py`) fails under
+      Git Bash on unchanged develop (ef3c07372). Every receipt comes back rc=1 with `lint-scope: line 3:
+      /lint-scope-init.sh`, so the driver's `${_core}` is empty there. In `:latest` it passes, and
+      `python-lint.scope-init-entry` bites. The pre-commit mutation sample reports it as a vacuous bite and stops
+      the commit. Windows Python finds Git's `usr/bin/bash.EXE`. Done when the suite passes on that host, or the
+      hook reruns host-red ids through `kataglyphis.imageRunner` as pre-push does.

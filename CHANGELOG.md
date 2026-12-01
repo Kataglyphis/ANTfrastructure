@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — `lint-python.sh` gives Ruff its files 64 at a time (CON334)
+
+- One Ruff call with every tracked Python file passed Git Bash's argument limit on Windows, and the push hook
+  stopped with `uvx: Argument list too long` (reproduced with 700 files under a `--root`). `_ruff_check` now
+  runs each pass in batches of 64 into one output file, and any failing batch fails the pass.
+- `test-python-lint-gate.sh` checks the bound and a finding in the first and the last batch over 130 files
+  with a logging `ruff` on PATH. Three new mutation recipes bite, and `python-lint.gate-tier-neutered` follows
+  the script.
+
 ## 2026-12-01 — the fleet's alerts fit the fleet; the services are checked; Ansible has CI
 
 - Alerts for a throttled or under-powered Pi, heat (a sensor over 150 °C is ignored), pi-1 under 1.5 GB available,
