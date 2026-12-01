@@ -2193,12 +2193,17 @@ recipe proves its check in under a second.
 
 ### Parity manifest (`parity`)
 
-A consumer that declares `[parity] manifest` and `matrix` in `quality-report.toml` keeps one TOML file of
-`[[target]]` rows (`id`, `name`, `accelerator`), `[[feature]]` rows (`id`, `title`) and a `[cells.<target>]` table
-with one cell per feature. A cell is `{ test = ... }` (a tracked path, or `path::text` the file must contain; a string
-or a list), `{ test = ..., gap = ... }` (a test proves part, the row closes the rest), `{ gap = ... }` or
-`{ na = "why", approved = "<who> <YYYY-MM-DD>" }`. A gap names an ID that `BACKLOG.md` names outside a ticked
-(`- [x]`) line, so deleting a done row fails every cell that still waits on it.
+A consumer declares `[parity] manifest` and `matrix` in `quality-report.toml`. The manifest is one TOML file.
+It has `[[target]]` rows (`id`, `name`, `accelerator`) and `[[feature]]` rows (`id`, `title`).
+A `[cells.<target>]` table holds one cell per feature. A cell takes one of four forms:
+
+- `{ test = ... }`: a tracked path, or `path::text` the file must contain; a string or a list.
+- `{ test = ..., gap = ... }`: the test proves part, and the row closes the rest.
+- `{ gap = ... }`: nothing proves it yet.
+- `{ na = "why", approved = "<who> <YYYY-MM-DD>" }`.
+
+A gap names an ID that `BACKLOG.md` keeps open, outside a ticked (`- [x]`) line. Deleting a done row
+therefore fails every cell that still waits on it.
 
 | check | fails on |
 | --- | --- |

@@ -64,6 +64,7 @@ mutation-family:pre-commit
 mutation-family:preflight-slugs
 mutation-family:package
 mutation-family:packaging
+mutation-family:parity
 mutation-family:probe
 mutation-family:python
 mutation-family:python-ci
