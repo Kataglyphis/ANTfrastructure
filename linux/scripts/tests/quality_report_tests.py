@@ -224,7 +224,7 @@ class Checkouts(unittest.TestCase):
         rust, noqa = (metrics[f"suppressions.{slug}"]["members"] for slug in ("rust_allow", "no_qa"))
         self.assertIsInstance(rust, list)
         self.assertIsInstance(noqa, list)
-        assert isinstance(rust, list) and isinstance(noqa, list)  # noqa: S101 -- narrows the type for ty
+        assert isinstance(rust, list) and isinstance(noqa, list)
         self.assertIn("dead_code", " ".join(map(str, rust)))
         self.assertIn("E501", " ".join(map(str, noqa)))
 
