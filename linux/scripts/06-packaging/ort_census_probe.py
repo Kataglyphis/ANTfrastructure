@@ -58,6 +58,12 @@ def emit(*fields: object) -> None:
 VERSIONED_CORE = re.compile(r"libonnxruntime\.so\.\d+(?:\.\d+)*")
 
 
+def expand_origin(dirs: list[str], importer: str) -> list[str]:
+    """RUNPATH entries with $ORIGIN as the importer's own directory, as ld.so reads them."""
+    origin = posixpath.dirname(importer)
+    return [d.replace("${ORIGIN}", origin).replace("$ORIGIN", origin) for d in dirs]
+
+
 def host(root: str, path: str) -> str:
     return path if root == "/" else os.path.join(root, *[p for p in path.split("/") if p])
 
@@ -471,12 +477,8 @@ class Census:
 
     def ld_lookup(self, importer: str, dyn: DynamicInfo, name: str) -> str | None:
         """ld.so's order: DT_RPATH (only without DT_RUNPATH), LD_LIBRARY_PATH, DT_RUNPATH, cache, defaults."""
-        origin = posixpath.dirname(importer)
-
-        def expand(dirs: list[str]) -> list[str]:
-            return [d.replace("${ORIGIN}", origin).replace("$ORIGIN", origin) for d in dirs]
-        runpath = expand(dyn.get("runpath", []))
-        rpath = [] if runpath else expand(dyn.get("rpath", []))
+        runpath = expand_origin(dyn.get("runpath", []), importer)
+        rpath = [] if runpath else expand_origin(dyn.get("rpath", []), importer)
         for d in rpath + self.ldpath + runpath + self.search:
             hit = resolve(self.root, posixpath.join(d, name)) if d.startswith("/") else None
             if hit:
@@ -488,9 +490,7 @@ class Census:
 
     def versioned_on_runpath(self, importer: str, dyn: DynamicInfo) -> str | None:
         """A dlopen user's one versioned core library (libonnxruntime.so.1.31.1) in its own RUNPATH, which it loads by path."""
-        origin = posixpath.dirname(importer)
-        for d in dyn.get("runpath", []) or dyn.get("rpath", []):
-            d = d.replace("${ORIGIN}", origin).replace("$ORIGIN", origin)
+        for d in expand_origin(dyn.get("runpath", []) or dyn.get("rpath", []), importer):
             if not d.startswith("/") or not os.path.isdir(host(self.root, d)):
                 continue
             found = sorted(n for n in os.listdir(host(self.root, d)) if VERSIONED_CORE.fullmatch(n))
