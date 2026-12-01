@@ -23,7 +23,10 @@ hard-coded in any of them. The contract is always the same:
 
 None of them set `-e`/`-u`/`-o pipefail`: sourcing must not change the caller's
 shell options, and wrappers are expected to run under `set -euo pipefail`
-themselves. Anything the wrapper does not provide is discovered from the
+themselves. Neither do the `01-core/` modules loaded through `source_module` (`logging.sh`,
+`common.sh`, `build-helpers.sh`, `platform.sh`, `verify.sh`, `downloads.sh`, …), with two
+exceptions documented at file scope: `01-core/python_uv.sh` (a consumer inherits strict mode from
+it) and the test suites, which run `set -u` without `-e` because the harness decides the exit code. Anything the wrapper does not provide is discovered from the
 environment — logging from `01-core/logging.sh` (or minimal fallbacks), job
 computation from `01-core/parallelism.sh`, tool presence and the Vulkan
 environment from the caller's own `has_tool`/`require_tools`/`source_vulkan_env`
@@ -495,7 +498,7 @@ shared/agentic-loop/     cross-platform data: prompts/*.md — the single source
 
 ## Module loading order, as AGENTS.md carried it
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), and edited since only to keep it current. The RULES stayed there; this is the reference behind them.
+The rules stay in `AGENTS.md`; this is the reference behind them.
 
 `artifact-common.sh` sources 01-core modules in dependency order:
 1. `common.sh` 2. `tag-naming.sh` 3. `stage-defs.sh` 4. `digest-pinning.sh` 5. `chain-verify.sh` 6. `ancestry.sh` 7. `build-helpers.sh` 8. `cross-stage-build.sh` 9. `context-management.sh` 10. `version-forwarding.sh` 11. `cli-parsers.sh` 12. `runtime-push.sh` 13. `runtime-build-fns.sh` 14. `compiler-resolution.sh` 15. `parallel-loop.sh` 16. `path-helpers.sh`. `abseil-headers.sh` is
@@ -584,16 +587,9 @@ its own re-source guard; only `cmake-build.sh` and `wasm-opt.sh` keep a
 `_*_CORE_DIR` of their own, because they reach into `01-core` for
 `parallelism.sh`, `load-versions-env.sh` and `downloads.sh` as well.
 
-It is a separate file, and not an idiom pasted into each library, because nine
-hand-kept copies **had already drifted twice, and both drifts were defects**
-(complexity audit F-A): `app-runner.sh` carried no re-source guard and never
-attempted the real `01-core/logging.sh`, so standalone consumers silently got
-the minimal fallbacks — no `log`, no `die`, different formatting — forever;
-`rust-toolchain.sh` had no guard either and defined no `err`, so an `err` call
-would have inherited whatever the caller happened to have, or exploded. No
-duplication gate could catch that: at nine owners every shingle of the block
-lands in `verify_code_dupes`' `suppressed as idiom at >6 owners` bucket
-(`MAX_OWNERS = 6`), which is why the copies were free to rot.
+One file, not a pasted idiom: nine hand-kept copies drifted twice into defects (no re-source
+guard, no `err`), and at more than `MAX_OWNERS` (6) owners `verify_code_dupes` treats the block as
+idiom and cannot catch that.
 
 Sourcing a sibling to get logging is not the bootstrap paradox it looks like.
 The block it replaced already sourced a file — `../01-core/logging.sh`, one
@@ -1416,21 +1412,10 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . -- bash scri
 [--mount-hub-scripts] [--name N] [--user U[:G]] [--keep] [--volume NAME:/PATH]... [--env NAME=VALUE]...
 [--privileged] [--memory SIZE] [--cpus N] -- <command...>`.
 
-Every consumer README, every "reproducing CI locally" section and half the agent
-prompts carried the same hand-typed `docker run`, and they had all drifted: a
-different tag, a forgotten `MSYS_NO_PATHCONV`, a mount at a different path, no
-`safe.directory`. This is that line once. The image comes from
-`ci-image-ref.sh`, the root is mounted at `/workspace` and registered as a git
-safe.directory before the command runs (without it every `git ls-files` inside
-fails as "dubious ownership", which breaks a format gate long before anything
-builds), and the engine defaults to `nerdctl` when present, else `docker` — the
-local box runs Rancher Desktop and CI runs docker, and neither should have to
-say so. `--image REF` selects an explicit image for replay; use an immutable digest when
-recording proof. Manual nerdctl runs include `--security-opt apparmor=unconfined`, matching the
-host's container policy. Command arguments retain their boundaries through the container shell. Copied runners carry
-`lib/cli-value-options.sh` with its logging companions; value options use that shared parser.
-The perf-report fake engine also consumes the security-option pair before the image, retaining
-its argument mapping and uid assertions; it still executes no real container.
+It replaces the hand-typed `docker run` that had drifted across consumer READMEs. The image comes
+from `ci-image-ref.sh`. The checkout is mounted at `/workspace`, and every directory is a git
+`safe.directory`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
+`--security-opt apparmor=unconfined`. `--image REF` replays an explicit image; record proof with a digest.
 
 `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` are exported by the script rather
 than documented for the reader: from Git Bash, MSYS rewrites anything that looks
@@ -1440,8 +1425,8 @@ being rediscovered.
 
 **On a Windows host the Linux images run in Rancher's WSL distro.** From Git Bash or another WSL distro,
 without `--engine`, the helper asks `wsl.exe -d rancher-desktop -e nerdctl version`. When that answers, every
-engine call goes through it. The checkout is then mounted as `/mnt/<drive>/...`. The `nerdctl` and `docker` on a
-Windows PATH hold no Linux images. Another distro's `/mnt/c/...` binds an empty directory
+engine call goes through it. The checkout is then mounted as `/mnt/<drive>/...`. Stevedore's `docker.exe` and
+`nerdctl` on the Windows PATH drive the Windows engine and hold no Linux images. Another distro's `/mnt/c/...` binds an empty directory
 ([why](rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive)). The helper uses `-e`, not `--`:
 through the distro's shell, a `$( )` in the command would expand there.
 
@@ -1745,7 +1730,7 @@ Windows' walk the same set, 2026-10-19). Any OTHER tree-walking gate a consumer 
 a licence sweep, a secret scan over sources — has to exclude it in that gate's own list.
 
 Three things it does not do, and must not gain: a `safe.directory` for the SDK
-(`setup-package-image.sh:556` registers `/opt/flutter` at `--system` level, so a
+(`setup-package-image.sh` registers `/opt/flutter` at `--system` level, so a
 `--global` copy is a no-op that reads like a requirement), sourcing `~/.bashrc`
 to find flutter (`Dockerfile.package`'s `ENV PATH` already carries it, and a stock
 non-interactive `.bashrc` returns early with a meaningless status while hiding a

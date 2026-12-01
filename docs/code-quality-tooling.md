@@ -841,8 +841,8 @@ The consumer aggregator now passes its tracked first-party `.py` and `.sh` files
 same lint entry point. Before this, its explicit `.py` arguments disabled heredoc
 extraction, and a shell-only consumer skipped Ruff entirely. An extractor failure or
 unreadable selected script fails the lint gate; a valid scan with no embedded Python
-passes. The hub sweep feeds extraction in bounded batches so Git Bash does not exceed
-Windows' child-command length. The extractor cannot identify Python assembled
+passes. Only the heredoc extraction is batched to stay under Windows' command-line limit;
+ruff still gets every file on one command line (CON334). The extractor cannot identify Python assembled
 dynamically at runtime.
 
 The fatal Ruff tier also selects B012 (a `return`, `break` or `continue` in `finally` can
@@ -1096,27 +1096,12 @@ files, requiring each gate to fail. Mutation cases remove the verdict, path sele
 dynamic report failures and the theme search path; the suite must catch each.
 
 Ty uses declared and inferred types. It does **not** add annotations or require every
-function to have one. Ruff's `ANN002`, `ANN003`, `ANN204`, `ANN205` and `ANN206`
-now fail on missing variadic parameter and method return annotations across every
-tracked Python file. The 20 existing variadic findings, 22 `ANN204` findings and
-four `ANN205` findings were fixed; `ANN206` was already clean. All 303 existing
-private return findings were fixed, so `ANN202` now fails across all 153 tracked
-Python files. Parameter and public return findings were fixed in the Renovate CMake
-parser, locator and planner, the gateway renderer and its tests, gateway fixture, client, operations, routing and shaping tests with their fake lane and harness, apt update selection, guarded link, image acceptance and header discovery tests, the version bump driver and Flutter browser smoke, the two docs duplication
-scanners, the develop-red watcher, manifest annotation, layer audit, code-size, large-file,
-masked-assignment and trailing-conditional verifiers, the lint-scope and callback tests, ONNX receipt and gateway routing tests, workflow query, Flutter font fetcher and web artifact checker, Renovate audit, consumer inventory, package-name verifier, three docs bump tools, and
-nine small docs, host, image, wheel and test files, plus the mutation verifier,
-gate registry, image acceptance driver, image-env verifier, complexity and
-dead-function verifiers, ORT census probe, venv version probe, GStreamer metadata
-helper, ORT venv census, QNN query tests, chain ORT fixtures, sudo policy, raw pin reader, cross-active registration, compiler candidate, media-file set, smoke query contract, Clang job policy, binfmt probe, Meson dispatch, host Cargo preparation, target Cargo pipeline and host Python pin tests, Flutter performance reporter, media-pin advisory, directory-visitor, verified-installer, toolchain download-loader and fleet dependency tests, workflow conventions verifier, site-link verifier, shared quality allow and gate scope helpers, comment-size and ShellCheck ratchet verifiers, the Dart documentation renderer, free-threaded sysconfig tool, SHA-256 data-lock fetcher, Ansible status report, Jetson webcam app, validator probe, runtime child-stop, wheel tag resolution, runtime SDK help, triplet query, advertised-key verifier, CLI help exit, image-reference CLI, native smoke dispatch, nerdctl service receipts, binfmt probe controls, native GCC environment tests, Dockerfile ENV ordering verifier, image-consumer bootstrap tests, NPM Python transport tests, Python provider context tests, serving stack tests, LLM network guard, libcamera report tests, consumer quality wiring tests, embedded Python extractor, Corrosion toolchain tests, sudo policy closure tests, wheel archive transport tests, WebDAV download tests, Meson bound provider tests, Flutter trace summary, wheelhouse manifest, chain sibling PID and log-dir consumer tests, gateway log-tail tests, the WebDAV downloader, and the Renovate PEP git resolver. The focused files include the compiler image subject and OCI modules; `lint-python-types.sh` owns the exact ANN001/ANN201 set.
-All eight Ruff annotation rules in this scan are fatal across every tracked Python file.
+function to have one. Ruff's eight annotation rules (ANN001-003, ANN201, ANN202, ANN204-206) fail on
+every tracked Python file; `lint-python-types.sh` owns the exact set.
 The focused suite injects unannotated signatures, and selector, scope and verdict mutations
 prove the gates can fail. The annotation and ty scans preserve their own diagnostics and
 exit status so a finding cannot be hidden by another check.
-The workflow convention verifier, consumer inventory, Renovate planner and
-image-env verifier now have zero Ruff UP031 findings after changing their
-diagnostics to equivalent f-strings. Their focused fixtures check the emitted
-verdicts; the inventory's tabular progress output keeps the original column widths.
+UP031 is clean; its fixtures check the emitted verdicts.
 
 ## Dockerfile lint: hadolint rule selection (`dockerfile-lint`)
 
@@ -1378,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8764 entries** over **1039 distinct test commands**; both digits are
+manifest holds **8769 entries** over **1041 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -1854,18 +1839,9 @@ the rule landed (2026-09-03).
 Like pre-commit, it first clears the `GIT_DIR` family git exports to hooks; the
 gate's fixtures otherwise act on this repository ([failure-modes.md](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
 
-The commit hook samples; CI runs every entry. Between the two there was nothing,
-so an entry that ROTTED — its target renamed, its `find` string reworded by a
-refactor that had nothing to do with it — stayed invisible for as long as nobody
-touched it. That is the failure this repo keeps hitting, and it is not the
-expensive half of a bite: whether an edit still APPLIES costs one read of the
-target, while whether the suite can fail costs a full suite run.
-
-`--stale-check` splits the two. It runs `applicable()` — the same precondition
-`apply_and_run()` uses, one owner, so the two can never disagree — over every
-selected entry and runs no test at all. Measured 2026-09-05 on this tree: **378
-entries in 0.06 s**, against minutes for the same entries proven for real. It
-reports a missing target, a symlink target, a `find` string that matches zero
+The commit hook samples and CI runs everything. The push hook catches recipes that stopped
+applying: `--stale-check` runs `applicable()` over every entry and runs no test, so it costs one
+read per target instead of a suite run. It reports a missing target, a symlink target, a `find` string that matches zero
 times or more than once, and a no-op `replace`.
 
 What it does NOT do is ask whether a test can fail, and the suite pins that: a
@@ -3368,7 +3344,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1151 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1154 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
@@ -3379,7 +3355,7 @@ false-positive machine; a gate on the filtered set would be inert.
 is keyed on `(file, name)` rather than on the file's reachability: a candidate
 whose name a **second file also defines**. That is exactly the surface where the
 gate's live/dead verdict comes from a name it does not own — the same-name masking
-under "The limitation: same-name masking" — and it reports **461** rows today where the reachability
+under "The limitation: same-name masking" — and it reports **463** rows today where the reachability
 tier reports 0. The header also carries the slice of that list the unlinked-definer
 arm can decide: the arm reaches **0** of them today, and the arm, not the census, is
 what fails it. `--census` prints all four counts, lists both sets, and always exits 0.
@@ -3817,16 +3793,8 @@ nothing reads describes nothing. For the same reason the
 failing. That line was technically true in exactly that state, which is what
 made it worth removing.
 
-**A comment is not a reader.** The scan used to `grep -o` straight out of the
-raw file, so prose *about* a knob kept its row alive. Two rows were being held
-up by nothing but explanation — `OPTIONAL` by a sentence in
-`01-core/guard-helpers.sh` describing what vendored files do, and
-`UBUNTU_PORTS_MIRROR_URL` by the `01-core/cross-env.sh` note recording that the
-fallback had been **deleted**. The row survived precisely because someone wrote
-down that the reader was gone. The pipeline now greps whole lines, drops
-full-line comments, strips trailing ` # …`, and only then extracts knob names;
-both rows are deleted, and a third comment-only mention (`EXTRA_CMAKE_FLAGS` in
-the LiteRT build) no longer counts as consumption.
+**A comment is not a reader.** The scan drops full-line and trailing comments before
+extracting knob names, so prose about a knob does not keep its row alive.
 
 Three properties of that filter, stated so nobody rediscovers them:
 
@@ -3842,7 +3810,7 @@ Three properties of that filter, stated so nobody rediscovers them:
   is about the *default-carrying* operator surface: `${VAR:-x}` is a knob with a
   documented fallback, a bare `$VAR` is an internal variable.
 
-**A comment is not an OWNER either (2026-09-04).** The fix above was applied to
+**A comment is not an OWNER either.** The fix above was applied to
 the consumed side only; the owner scan still `grep -o`'d the raw file, so one
 `# FOO=1` written anywhere under `linux/scripts` made `FOO` owned and silenced
 the unowned check for it. That is the worse half of the bug — the consumed side

@@ -376,10 +376,15 @@ the consumer inventory first; consumers call those trees more than this repo doe
 
 ## Shell safety conventions (five bug classes, all found live 2026-08-08)
 
-Write and review bash against the five bug classes, each of which broke a real build:
-no `trap … RETURN` in a function, `|| true` on a pipeline whose empty result is legitimate,
-comma lists split with `IFS=',' read -r -a`, vendor scripts sourced with nounset suspended, and
-no function that ends in a bare `[ cond ] && action`. When you measure a run, use `grep -e`,
+Write and review bash against five bug classes, each of which broke a real build:
+
+- no `trap … RETURN` in a function;
+- `|| true` on a pipeline whose empty result is legitimate;
+- comma lists split with `IFS=',' read -r -a`;
+- vendor scripts sourced with nounset suspended;
+- no function that ends in a bare `[ cond ] && action`.
+
+When you measure a run, use `grep -e`,
 sort both `comm` inputs with `LC_ALL=C`, and never count warnings in a BuildKit log. Each class
 and trap, with its fix:
 [`shared-script-libraries.md` § Shell safety conventions](docs/shared-script-libraries.md#shell-safety-conventions).
@@ -622,15 +627,9 @@ and [`cross-build-verification.md`](docs/cross-build-verification.md#per-arch-ve
 
 ## Development Rules
 
-- Every script starts with `#!/usr/bin/env bash`. `set -euo pipefail` is for entry points
-  only: a sourced file must not change its caller's shell options. The libraries under
-  `linux/scripts/lib/` set no shell options at all
-  ([`docs/shared-script-libraries.md`](docs/shared-script-libraries.md)), and neither do the
-  `01-core/` framework modules loaded through `source_module` (`logging.sh`, `common.sh`,
-  `build-helpers.sh`, `platform.sh`, `verify.sh`, `downloads.sh`, …). Two deliberate exceptions,
-  each documented at its own file scope: `01-core/python_uv.sh` (a consumer inherits strict mode
-  from it) and the test suites, which run `set -u` without `-e` because the harness accumulates
-  failed assertions and decides the exit code itself. Use `run()` from `build-helpers.sh`.
+- Every script starts with `#!/usr/bin/env bash`; only entry points add `set -euo pipefail`.
+  A sourced file must not change its caller's shell options, so it sets none (exceptions:
+  `python_uv.sh`, test suites with `set -u`; [why](docs/shared-script-libraries.md)). Use `run()` from `build-helpers.sh`.
 - Source `artifact-common.sh` for shared utilities. Use
   `parse_shared_orchestrator_args()`/`parse_shared_runtime_args()`.
 - Call `cross_stage_init_pins()` before the build loop.

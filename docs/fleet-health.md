@@ -150,7 +150,7 @@ Run it as a named unit: `systemd-run --user --wait --collect --unit=perf-<repo> 
 Both modes refuse a dirty checkout (tracked or untracked), a 1-minute load above 2, and an
 existing `${TMPDIR:-/tmp}/kata-cross-chain.pid`. A refusal starts no container and exits 2.
 
-**Declaration**, in `quality-report.toml`:
+Declare it in `quality-report.toml`:
 
 ```toml
 [perf]
@@ -171,12 +171,11 @@ last stdout line of a run is one JSON object holding every declared key as a pos
 provider the image cannot load. A nonzero exit, other output or a run over 600 s makes the run
 incomplete.
 
-ORT's default thread count ignores the affinity mask. For a GenAI model on 8 pinned CPUs it dropped
-SmolLM2-135M from 314 to 92 tokens/s (measured 2026-11-02) and made first-token times vary by more than
-10 %, so a repo's setup copies its model with `linux/scripts/lib/genai-model-threads.py --threads text`,
-the rule the family ships ([onnxruntime-single-source.md § The text thread
-rule](onnxruntime-single-source.md#the-text-thread-rule)): half the ORT pool, 1 to 4, which is 4 on those 8
-CPUs and 2 on a Pi 5, where a fixed 7 oversubscribed four cores (CON218). A detector session's tail shows the same effect when its threads fill the set.
+ORT's default thread count ignores the affinity mask. On 8 pinned CPUs that made SmolLM2-135M more
+than 3x slower, and its first-token times varied by more than 10 %, the smallest regression below. Setup
+therefore copies the model with `genai-model-threads.py --threads text` ([text thread
+rule](onnxruntime-single-source.md#the-text-thread-rule)): half the ORT pool, 1 to 4, which is 3 on
+those 8 CPUs and 1 on a Pi 5 (CON218). A detector session's tail shows the same effect when its threads fill the set.
 
 **Grading.** A metric is `perf.<command>.<key>`, and its figure is the median of the 20 runs. The
 spread is the median absolute deviation over the median. With the baseline's spread, a metric

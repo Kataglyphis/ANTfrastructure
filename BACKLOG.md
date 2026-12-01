@@ -3258,9 +3258,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       CPython headers or `libpython` for PyO3's cross build (`PYO3_CROSS_LIB_DIR`) to `aarch64-linux-android`.
       Re-derive against the current `:latest` first. Done when `:latest` builds OrchestrANT's APK with the module
       offline and the emulator smoke detects both cats in `two_cats.png` on tract.
-- [ ] **CON334 — the hub's own pre-push gates run in `:latest`, not on a Windows host's Git Bash** [S, ★★★]. Found
-      2026-12-01: pushing the hub from the Windows dev host stops at the ruff gate with `uvx: Argument list too long`,
-      since `lint-python.sh` hands ruff all 652 Python files on one command line, past Windows's limit. In `:latest`
-      the same 11 lint gates pass (0222a0f0). OrchestrANT's hook reruns its suites through `run-in-ci-image.sh` from
-      Git Bash (its 2bbc242); the hub's hook does not. Done when the hub's pre-push reruns itself in the image from
-      Git Bash, or the python gate batches its file list, and a hub push from that host passes its hook.
+- [ ] **CON334 — ruff gets every Python file on one command line, past Git Bash's limit on Windows** [S, ★★★].
+      Found 2026-12-01: a push from the Windows dev host stops at the ruff gate with `uvx: Argument list too
+      long`. Ruff runs from the consumer push hook (`shared/linux/templates/git-hooks/pre-push`, through
+      `run-lint-gates.sh`), and `lint-python.sh` hands it all 652 `PY_FILES` in one call (`_lint_python_check`,
+      `_lint_python_default_rules`). The hub's own pre-push (`linux/host-config/git-hooks/pre-push`) runs no
+      ruff and already reruns host-red mutation ids in the image (`kataglyphis.imageRunner`). In `:latest` the
+      same 11 lint gates pass (0222a0f0). Done when `lint-python.sh` batches the ruff file list and a push from
+      that host passes its hook.
