@@ -15404,6 +15404,142 @@
   "why": "the hub grades its own README against its census; a missing one is an error"
  },
  {
+  "id": "lint-gates.readme-badges-missing-badge-fails",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "        if name not in badged and name not in exempt and name not in automatic:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k rule",
+  "why": "a workflow without a badge must fail; that half is the gate"
+ },
+ {
+  "id": "lint-gates.readme-badges-stale-badge-fails",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "for name in sorted(badged - set(files))]",
+  "replace": "for name in []]",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k rule",
+  "why": "a badge naming a deleted workflow shows a dead status forever; the rule is two-way"
+ },
+ {
+  "id": "lint-gates.readme-badges-badge-needs-svg",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "actions/workflows/{FILE}/badge\\.svg\"",
+  "replace": "actions/workflows/{FILE}\"",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k rule",
+  "why": "a link to the workflow page is no badge; without badge.svg any such link would count"
+ },
+ {
+  "id": "lint-gates.readme-badges-shields-form-counts",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "\n                   rf\"|img\\.shields\\.io/github/actions/workflow/status/[^/\\s]+/[^/\\s]+/{FILE}(?![^?#)\\s\\]\\\"'<>])\")",
+  "replace": "\n                   rf\"|(x)(y)\")",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k rule",
+  "why": "a shields.io status badge with a short label is a badge too; without it a README of shields badges fails"
+ },
+ {
+  "id": "lint-gates.readme-badges-name-ends-the-path",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "{FILE}(?![^?#)\\s\\]\\\"'<>])\")",
+  "replace": "{FILE}\")",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k rule",
+  "why": "GitHub's dynamic workflows (CodeQL, the dependency graph) badge a path, not a file; read as one, every README that shows them fails"
+ },
+ {
+  "id": "lint-gates.readme-badges-missing-readme-fails",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "    if not readme.is_file():\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k rule",
+  "why": "a missing README carries no badges; without the check the gate crashes instead of naming the rule"
+ },
+ {
+  "id": "lint-gates.readme-badges-call-only-exempt",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "    return triggers(path) == [CALL]",
+  "replace": "    return False",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k call",
+  "why": "a reusable workflow never runs on its own, so it needs no badge"
+ },
+ {
+  "id": "lint-gates.readme-badges-call-beside-other-needs-badge",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "    return triggers(path) == [CALL]",
+  "replace": "    return CALL in (triggers(path) or [])",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k call",
+  "why": "workflow_call beside push still runs on its own and needs its badge"
+ },
+ {
+  "id": "lint-gates.readme-badges-mapping-form-read",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "        return list(on)",
+  "replace": "        return []",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k call",
+  "why": "the block mapping is the common form of on:; reading none of it exempts nothing"
+ },
+ {
+  "id": "lint-gates.readme-badges-list-form-read",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "        return [item for item in on if isinstance(item, str)]",
+  "replace": "        return []",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k call",
+  "why": "on: [workflow_call] is the flow-list form and must be read"
+ },
+ {
+  "id": "lint-gates.readme-badges-opt-in",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "    if not (root / ALLOW).is_file():",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k allow",
+  "why": "without readme-badges.allow the gate is off, so no family repo turns red before it opts in"
+ },
+ {
+  "id": "lint-gates.readme-badges-allow-badged-stale",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "        elif name in badged:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k allow",
+  "why": "an exemption whose workflow is badged now is stale; the freeze is two-way"
+ },
+ {
+  "id": "lint-gates.readme-badges-allow-gone-stale",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "        if name not in files:\n            problems.append(f\"{ALLOW} lists",
+  "replace": "        if False:\n            problems.append(f\"{ALLOW} lists",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k allow",
+  "why": "an exemption for a deleted workflow is stale; the freeze is two-way"
+ },
+ {
+  "id": "lint-gates.readme-badges-allow-call-only-stale",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "        elif name in automatic:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k allow",
+  "why": "a row for a workflow_call-only workflow exempts nothing the trigger did not"
+ },
+ {
+  "id": "lint-gates.readme-badges-allow-repeat-refused",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "            problems.append(f\"{ALLOW}:{num}: {name} is listed twice\")",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k allow",
+  "why": "a repeated row hides a typo in its twin"
+ },
+ {
+  "id": "lint-gates.readme-badges-consumer-half-grades",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "  _lint_gates_hub linux/scripts/verify_readme_badges.py || return 1",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k wiring",
+  "why": "the consumer half must run the gate and return its verdict, or lint-gates.yml passes every README"
+ },
+ {
+  "id": "lint-gates.readme-badges-consumer-half-registered",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "  run_gate \"README badges\" _lint_gates_readme_badges\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-readme-badges.sh -k wiring",
+  "why": "a gate function nothing registers never runs in a consumer lane"
+ },
+ {
   "id": "lint-gates.pattern-limits-limit-enforced",
   "target": "linux/scripts/verify_pattern_limits.py",
   "find": "    if len(hits) <= limit:",

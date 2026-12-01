@@ -1363,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8782 entries** over **1042 distinct test commands**; both digits are
+manifest holds **8799 entries** over **1046 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -2114,6 +2114,44 @@ of its sections.
 `tests/test-readme-length.sh` drives fixture repos and a fixture hub; `-k <section>` picks one
 group. The `readme-length.*` mutations prove the three limits, the exempt lines, the ratchet in
 both directions, `--write` and `--seed`, the missing file and census, and the `run-lint-gates.sh`
+wiring.
+
+## README badges (`readme-badges`)
+
+The README rule puts the CI lanes' badges at the top of a root README
+([`repository-family.md` § The README rule](repository-family.md#the-readme-rule)).
+`linux/scripts/verify_readme_badges.py` holds the badges to the workflows, both ways:
+
+- A file under `.github/workflows/` (`*.yml` or `*.yaml`) without a badge in `README.md` fails.
+- A badge naming a workflow file that does not exist fails.
+
+A badge is a link or image whose URL holds `actions/workflows/<file>/badge.svg`, GitHub's own, or
+`img.shields.io/github/actions/workflow/status/<owner>/<repo>/<file>`, with or without a query.
+The file name must end the path, so a badge of GitHub's dynamic workflows
+(`github-code-scanning/codeql`, `dependency-graph/auto-submission`) names no file and is neither
+required nor stale. A link to the workflow page alone is no badge.
+
+Exempt:
+
+- A workflow whose only trigger is `workflow_call`. It never runs on its own, so its badge would
+  only say "no status". The gate reads the top-level `on:` as a mapping, a flow list or a scalar,
+  with the stdlib YAML subset of `verify_workflow_conventions.py`. A workflow it cannot read needs
+  its badge.
+- A name in `<root>/readme-badges.allow`: one workflow file name a line, `#` starts a comment. The
+  file is two-way. A row fails when its workflow has a badge now, when its file is gone, when
+  `on: workflow_call` exempts it already, or when it repeats.
+
+Where it runs: in every consumer through `run-lint-gates.sh`, beside README length. It is opt-in:
+without `readme-badges.allow` it prints one line and passes, so no repository turns red before it
+adds the file. An empty file turns it on with no exemption. The hub has no such file, so the gate
+is off here and not a preflight slug.
+
+Not covered: the badge's order, its label, its branch query, and whether the owner and repository
+in the URL are this repository's.
+
+`tests/test-readme-badges.sh` drives fixture repos; `-k <section>` picks one group. The
+`lint-gates.readme-badges-*` mutations prove both directions, both URL forms, the dynamic-workflow
+paths, the three `on:` forms, the opt-in, the four stale-row checks and the `run-lint-gates.sh`
 wiring.
 
 ## Pattern limits (`pattern-limits`)

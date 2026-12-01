@@ -834,8 +834,8 @@ and gets all of it:
    [`../shared/config/README.md`](../shared/config/README.md).
 2. **The lint aggregator.** `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh .`
    runs shellcheck, actionlint + CI image refs, gitleaks (with a self-test), ruff, the manifest
-   drift check, the consumer pin-forwarding check, the README length and the stale-recipe check of
-   item 7, the linters from pinned and SHA-verified binaries:
+   drift check, the consumer pin-forwarding check, the README length and badges, and the stale-recipe
+   check of item 7, the linters from pinned and SHA-verified binaries:
    [`shared-script-libraries.md`](shared-script-libraries.md) § run-lint-gates.sh.
    Keep a ~5-line `scripts/linux/run-lint-gates.sh` wrapper so the dev-box command and the CI step
    are the same string, and call the reusable lane from CI:

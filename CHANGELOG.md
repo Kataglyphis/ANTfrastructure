@@ -28,6 +28,18 @@
   skips and the site stays as it was. Three failed job reads in a row fail it. The tip and job reads share one
   retry helper. Default empty, so no caller changes. `test-await-green-runs.sh` (71 assertions) and
   `test-docs-site.sh` hold it; five new mutation recipes bite, and three older ones follow the script.
+## 2026-12-01 — `readme-badges`: a README badges every workflow, and names no other
+
+- `verify_readme_badges.py` fails a `.github/workflows/*.yml|yaml` file without a badge in the root `README.md`, and
+  a badge naming a workflow file that does not exist. GitHub's `actions/workflows/<file>/badge.svg` and shields.io's
+  `github/actions/workflow/status/<owner>/<repo>/<file>` both count; a dynamic workflow's path
+  (`github-code-scanning/codeql`) names no file. A `workflow_call`-only workflow is exempt; `on:`
+  is read as a mapping, a flow list or a scalar with `verify_workflow_conventions.py`'s stdlib parser.
+- Opt-in through `<root>/readme-badges.allow`, one exempt file name a line; without it the gate prints one line and
+  passes. The file is two-way: a row whose workflow is badged, gone, call-only or repeated fails.
+- `run-lint-gates.sh` runs it beside README length, 12 always-on gates now. `test-readme-badges.sh` covers both
+  directions and every exemption, 17 `lint-gates.readme-badges-*` recipes prove it, and `test-consumer-hooks.sh`
+  counts the new gate ([`code-quality-tooling.md` § README badges](docs/code-quality-tooling.md#readme-badges-readme-badges)).
 
 ## 2026-12-01 — the ORT census follows a dlopen user's RUNPATH, and #451's gates are green again
 

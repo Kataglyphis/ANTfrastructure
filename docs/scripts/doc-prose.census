@@ -65,9 +65,9 @@ docs/ci-build-triggers.md | long-share | 7.4
 docs/ci-build-triggers.md | ids-per-k | 5.0
 docs/ci-build-triggers.md | bold-per-k | 3.0
 docs/code-quality-tooling.md | avg-sentence | 21.0
-docs/code-quality-tooling.md | long-share | 18.4
+docs/code-quality-tooling.md | long-share | 18.3
 docs/code-quality-tooling.md | ids-per-k | 2.9
-docs/code-quality-tooling.md | bold-per-k | 6.3
+docs/code-quality-tooling.md | bold-per-k | 6.2
 docs/consumer-image-contract.md | avg-sentence | 19.6
 docs/consumer-image-contract.md | long-share | 14.9
 docs/consumer-image-contract.md | ids-per-k | 6.1
@@ -201,9 +201,9 @@ docs/rancher-desktop-linux-containers.md | long-share | 10.7
 docs/rancher-desktop-linux-containers.md | ids-per-k | 4.5
 docs/rancher-desktop-linux-containers.md | bold-per-k | 6.2
 docs/repository-family.md | avg-sentence | 15.2
-docs/repository-family.md | long-share | 1.9
+docs/repository-family.md | long-share | 1.8
 docs/repository-family.md | ids-per-k | 0.6
-docs/repository-family.md | bold-per-k | 15.8
+docs/repository-family.md | bold-per-k | 15.6
 docs/riscv64-cross-test-lanes.md | avg-sentence | 18.9
 docs/riscv64-cross-test-lanes.md | long-share | 13.9
 docs/riscv64-cross-test-lanes.md | ids-per-k | 5.8

@@ -2243,6 +2243,22 @@
   "baseline": 2.38,
   "per_entry": 2.52
  },
+ "bash linux/scripts/tests/test-readme-badges.sh -k allow": {
+  "baseline": 0.49,
+  "per_entry": 0.49
+ },
+ "bash linux/scripts/tests/test-readme-badges.sh -k call": {
+  "baseline": 0.48,
+  "per_entry": 0.48
+ },
+ "bash linux/scripts/tests/test-readme-badges.sh -k rule": {
+  "baseline": 0.62,
+  "per_entry": 0.66
+ },
+ "bash linux/scripts/tests/test-readme-badges.sh -k wiring": {
+  "baseline": 0.16,
+  "per_entry": 0.1
+ },
  "bash linux/scripts/tests/test-readme-length.sh -k consumer": {
   "baseline": 0.7,
   "per_entry": 0.73

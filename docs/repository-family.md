@@ -51,6 +51,8 @@ read on; everything else has a page of its own. In this order:
 1. **Header:** the repository's own ant logo (`images/logo.svg`, from DocumANTation's
    `scripts/make_repo_logos.py`), the name, and the tagline in one line.
 2. **Badges:** the CI lanes first; dependency, social and donate badges after them, in the same block.
+   Every workflow but a `workflow_call`-only one has its badge, which the opt-in `readme-badges` gate
+   checks ([`code-quality-tooling.md` § README badges](code-quality-tooling.md#readme-badges-readme-badges)).
 3. **One paragraph:** what it does and for whom.
 4. **Highlights:** at most six bullets of one line each.
 5. **Quick start:** clone, then the one command that builds or runs it. A screen at most.
