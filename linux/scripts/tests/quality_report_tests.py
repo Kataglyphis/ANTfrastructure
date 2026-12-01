@@ -118,6 +118,10 @@ class Grading(unittest.TestCase):
 class Checkouts(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="quality-report-"))
+        # uv drops its lock files in TMPDIR, which the suite runner reports as leftovers.
+        (self.tmp / "tmp").mkdir()
+        self.addCleanup(os.environ.__setitem__, "TMPDIR", os.environ.get("TMPDIR", tempfile.gettempdir()))
+        os.environ["TMPDIR"] = str(self.tmp / "tmp")
         self.hub = repo(self.tmp, "hub", {"tools/hub.sh": "hub_only() {\n  echo hub\n}\n"})
 
     def tearDown(self) -> None:
