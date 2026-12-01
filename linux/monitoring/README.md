@@ -11,11 +11,13 @@ monitored the next morning.
 | Prometheus | pi-1 (`monitoring` group), a container beside Home Assistant | 9090 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 | Alertmanager | pi-1 | 9093 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 | Grafana | pi-1 | 3001 (3000 is Semaphore's) | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| blackbox_exporter | pi-1, for the [services](#services) | 9115, localhost only | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 
 Open `http://<pi-1>:3001` for Grafana as `admin`. The first password is in the gitignored
 `../homeassistant/grafana-admin-password`. The server playbook writes that file once, and Grafana's first start makes the
-login from it. Change the password in Grafana; after that the file no longer holds it, and Grafana never reads it again. Prometheus is `http://<pi-1>:9090` and Alertmanager
-`http://<pi-1>:9093`. All three are open to the trusted networks only.
+login from it. Change the password in Grafana; after that the file no longer holds it, and Grafana never reads it
+again. Prometheus is `http://<pi-1>:9090` and Alertmanager `http://<pi-1>:9093`. All three are open to the trusted
+networks only.
 
 ## The exporters
 
@@ -28,8 +30,18 @@ alert. A host with neither Docker nor nerdctl gets nerdctl-full in `/usr/local`,
 stay with [`install-nerdctl-full.sh`](../host-config/install-nerdctl-full.sh). The container has no memory cap. The
 Raspberry Pi firmware turns the memory cgroup off by default, and runc then refuses to start a capped container.
 
+**What node_exporter cannot read itself.** [`fleet-textfile.sh`](../ansible/files/node-exporter/fleet-textfile.sh)
+writes it for the textfile collector, from two timers. Every minute it writes the Pi's throttling from `vcgencmd
+get_throttled`: under-voltage, a capped clock, throttling and the soft temperature limit, each now and since boot. It
+also writes since when `/var/run/reboot-required` has asked for a reboot. Every hour it writes how many packages apt
+would upgrade. Debian on the Pis writes no reboot marker; `update.yml` decides those reboots from the kernel itself.
+
+**The journal on disk.** A host with `journal_persistent_max_use` in its host_vars keeps its journal in
+`/var/log/journal`, capped at that size (pi-1: 500M). Raspberry Pi OS keeps it in RAM, so after a watchdog reboot
+`journalctl -b -1` used to be empty.
+
 **Windows.** windows_exporter comes from the release's MSI, arm64 or amd64 as the host is. A new
-`windows_exporter_version` upgrades it in place. The MSI's own firewall rule would open the port to every machine, so
+`windows_exporter_version` upgrades it in place, and the installers of earlier versions are deleted. The MSI's own firewall rule would open the port to every machine, so
 the playbook makes one for the monitoring host and disables any other inbound rule on that port. A host that runs IIS
 or MSSQL gets more collectors through `windows_exporter_collectors` in its host_vars, for example `[defaults],iis`.
 
@@ -45,22 +57,24 @@ found three: nginx on pi-1, multipathd and apport's crash upload on sbc-1 (the f
 
 ## The server
 
-The three containers are services in [`../homeassistant/compose.yaml`](../homeassistant/compose.yaml) on the host
+The four containers are services in [`../homeassistant/compose.yaml`](../homeassistant/compose.yaml) on the host
 network, each with a memory cap. Their configuration is this directory, mounted read-only:
 
 | Path | What |
 | --- | --- |
 | `prometheus/prometheus.yml` | scrape every 30 s, the target files, the rules, Alertmanager; 30 days of data |
-| `prometheus/rules/hosts.yml` | the alerts |
+| `prometheus/rules/` | the alerts: `hosts.yml` (down, disk, memory, CPU, units), `health.yml`, `services.yml`, `monitoring.yml` |
+| `prometheus/tests/rules_test.yml` | the alerts' unit tests ([Tests](#tests)) |
+| `blackbox/blackbox.yml` | how the services are checked |
 | `alertmanager/alertmanager.yml` | one route to Home Assistant, a resolved message, a firing alert sent again every 4 hours |
 | `grafana/provisioning/` | Prometheus as the datasource, and the folder *Fleet* with the dashboards |
-| `generated/` (gitignored) | what the server playbook writes: the targets, the webhook's URL, the dashboards |
+| `generated/` (gitignored) | what the server playbook writes: the targets and probes, the webhook's URL, Semaphore's metrics password, the dashboards |
 
 **The targets come from the inventory.** The playbook writes one entry per host into `generated/targets/node.json`
 and `windows.json`. The address is the one Ansible reaches the host at, and the `instance` label is the inventory
 name. Prometheus rereads the files when they change. The playbook then waits until every inventory host is a target.
 
-The weekly update pulls and recreates the three containers with Home Assistant (`managed_compose_services` in pi-1's
+The weekly update pulls and recreates the containers with Home Assistant (`managed_compose_services` in pi-1's
 host_vars).
 
 ## Alerts
@@ -73,6 +87,24 @@ host_vars).
 | `CpuHigh` | CPU is over 90 % busy | 15 min |
 | `SystemdUnitFailed` | a systemd unit is failed | 5 min |
 | `WindowsServiceNotRunning` | `sshd` on Windows is not running; Ansible reaches Windows only through it | 5 min |
+| `PiUnderVoltage` | a Pi runs on too little power | 5 min |
+| `PiThrottled` | a Pi caps or throttles its CPU, mostly from heat | 15 min |
+| `TemperatureHigh` | a sensor reads over 80 °C; over 150 °C is a broken sensor (sbc-1 has one) and is ignored | 15 min |
+| `ControlNodeMemoryLow` | pi-1 has under 1.5 GB available, the line in `~/AGENTS.md` | 3 min |
+| `SwapThrashing` | over 200 pages a second move through swap | 10 min |
+| `OomKill` | the kernel ended a process for want of memory | at once |
+| `HostRebooted` | a host rebooted outside the Sunday update (02:00–06:00 UTC) | at once |
+| `DiskFillsUp` | a filesystem under half free is full in under three days at its 6-hour rate | 1 h |
+| `FilesystemReadOnly` | a filesystem went read-only | 5 min |
+| `RebootPendingLong` | a host has asked for a reboot for over 8 days | at once |
+| `ServiceDown` | a [probed service](#services) does not answer | 5 min |
+| `CertificateExpiresSoon` | a probed certificate expires in under 36 hours | 1 h |
+| `AlertDeliveryFailing` | Alertmanager cannot deliver; since it delivers this one the same way, look in Grafana | 15 min |
+| `AlertRulesFailing`, `MonitoringConfigNotLoaded` | a rule cannot be evaluated, or a new config did not load | 5 min |
+| `SemaphoreTaskHangs` | a Semaphore task has run over 3 hours and blocks the project's one slot | 3 h |
+
+A short-lived Let's Encrypt certificate lasts under 7 days, and Caddy renews it at about 2.2 days left. So 36 hours
+means its renewal failed, and a 90-day certificate is still reported a day and a half ahead.
 
 Alertmanager posts each alert to a Home Assistant webhook. The webhook's id is `alertmanager_webhook_id` in
 Home Assistant's `secrets.yaml`, and the server playbook reads it from there. The package
@@ -81,6 +113,29 @@ a persistent notification, and its end into a push that replaces it. A repeat ev
 
 To silence an alert, for example during work on a host, open Alertmanager at `http://<pi-1>:9093`, choose *New
 Silence* and match on `instance`.
+
+## Services
+
+The blackbox exporter checks what the hosts serve, from pi-1: web pages over HTTP or HTTPS, and ports over TCP. The
+list is `monitoring_probes` in the monitoring host's gitignored host_vars, since it names home addresses. Each probe
+has a `name` (its `instance` label), a `target` (a URL, or `host:port`) and a `module`:
+
+| Module | Checks |
+| --- | --- |
+| `http_2xx` (default) | the page answers 2xx after redirects; an HTTPS certificate must be valid |
+| `http_self_signed` | the same, the certificate's chain unchecked; its expiry still counts (the webserver) |
+| `tcp_connect` | the port accepts a connection (the NAS share, Garage, MQTT) |
+
+On 2026-12-01 these are Home Assistant, Semaphore, Grafana, the webserver, the three cat cams, the three Tasmota plugs,
+the bitShake reader, Nextcloud, the NAS share, Garage and MQTT. A new probe is a line in the list; the next night's
+server run picks it up.
+
+## Semaphore
+
+Semaphore serves `/api/metrics` behind a login of its own, `SEMAPHORE_METRICS_USERNAME` and
+`SEMAPHORE_METRICS_PASSWORD` in the gitignored `../homeassistant/semaphore.env`. The server playbook hands the password
+to Prometheus as a file. Semaphore 2.20 reports little there: the tasks running, which `SemaphoreTaskHangs` reads.
+A failed task already reaches the phone through Semaphore's own alert.
 
 ## Dashboards
 
@@ -107,7 +162,15 @@ Add it to the inventory as in [the fleet's README](../ansible/README.md#the-flee
 night *Deploy the exporters* (02:17) sets it up and *Deploy the monitoring server* (02:47) adds it to Prometheus.
 Or start the two templates in Semaphore by hand, in that order.
 
+## Tests
+
+Each case in `prometheus/tests/rules_test.yml` feeds made-up series to the alerts and names the ones it expects. The
+cases cover windows_exporter 0.32's names, the broken sensor, pi-1's memory line, the Sunday reboot window and the
+short-lived certificates. On pi-1:
+`nerdctl exec prometheus promtool test rules /etc/prometheus/config/tests/rules_test.yml`. CI runs them too
+([Checks](../ansible/README.md#checks)).
+
 ## Not covered
 
 Logs, traces, application metrics, and TLS or basic auth on the exporters; the firewall is their only protection.
-ansible-lint has not run on the playbooks: the CI image does not carry it.
+Everything runs on pi-1, so pi-1 itself going down raises no alert. An external dead man's switch would close that gap.

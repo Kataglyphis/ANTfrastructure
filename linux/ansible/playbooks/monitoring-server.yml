@@ -8,7 +8,7 @@
     server_repo: "{{ playbook_dir }}/../../.."
     server_generated: "{{ server_repo }}/linux/monitoring/generated"
     server_compose: linux/homeassistant/compose.yaml
-    server_services: [prometheus, alertmanager, grafana]
+    server_services: [prometheus, alertmanager, grafana, blackbox]
     # Pinned grafana.com revisions; see ../../monitoring/README.md#dashboards.
     server_dashboards:
       - {file: node-exporter-full.json, id: 1860, revision: 46}
@@ -22,7 +22,7 @@
         path: "{{ server_generated }}/{{ item }}"
         state: directory
         mode: "0700"
-      loop: [targets, alertmanager, dashboards]
+      loop: [targets, alertmanager, dashboards, secrets]
 
     # One entry per host at the address Ansible reaches it at (127.0.0.1 for this host), named by its inventory name.
     - name: Write the scrape targets from the inventory
@@ -39,6 +39,16 @@
       loop_control:
         label: "{{ item.job }}: {{ item.hosts | join(', ') }}"
 
+    # Each probe: name (the instance label), target (a URL, or host:port for tcp_connect) and module (default http_2xx).
+    - name: Write the service probes from monitoring_probes
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/targets/probes.json"
+        content: |
+          [{% for p in monitoring_probes | default([]) %}
+            {"targets": ["{{ p.target }}"], "labels": {"instance": "{{ p.name }}", "module": "{{ p.module | default('http_2xx') }}"}}{{ '' if loop.last else ',' }}
+          {% endfor %}]
+        mode: "0600"
+
     - name: Read Home Assistant's secrets for the alert webhook
       ansible.builtin.slurp:
         src: "{{ server_repo }}/linux/homeassistant/config/secrets.yaml"
@@ -53,6 +63,19 @@
       vars:
         server_webhook_id: "{{ (server_ha_secrets.content | b64decode | from_yaml).alertmanager_webhook_id | default('') }}"
       failed_when: server_webhook_id | length == 0
+      no_log: true
+
+    - name: Read Semaphore's settings for its metrics login
+      ansible.builtin.slurp:
+        src: "{{ server_repo }}/linux/homeassistant/semaphore.env"
+      register: server_semaphore_env
+      no_log: true
+
+    - name: Hand Prometheus the password of Semaphore's metrics
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/secrets/semaphore-metrics-password"
+        content: "{{ server_semaphore_env.content | b64decode | regex_search('(?m)^SEMAPHORE_METRICS_PASSWORD=(.*)$', '\\1') | first }}"
+        mode: "0600"
       no_log: true
 
     # force: false: written once, the first start of Grafana makes the admin login with it.

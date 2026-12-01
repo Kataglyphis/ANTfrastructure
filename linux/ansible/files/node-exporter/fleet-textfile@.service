@@ -1,0 +1,8 @@
+# Runs fleet-textfile.sh in the mode the instance names (fast, apt); the timers of the same names start it.
+[Unit]
+Description=Write the fleet's textfile metrics (%i)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/fleet-textfile.sh %i
+Nice=10

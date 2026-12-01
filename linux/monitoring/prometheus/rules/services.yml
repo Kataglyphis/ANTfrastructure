@@ -1,0 +1,18 @@
+# The services a host serves, checked by the blackbox exporter (../../README.md#services).
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: probe_success == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} does not answer"
+
+      # Let's Encrypt's short-lived certificates last under 7 days and Caddy renews them at about 2.2 days left; under 36 hours means renewal failed.
+      - alert: CertificateExpiresSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 36 * 3600
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "The certificate of {{ $labels.instance }} expires in {{ $value | humanizeDuration }}"

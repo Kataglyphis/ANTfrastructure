@@ -90,6 +90,7 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 | `playbooks/monitoring-agents.yml` | nightly: node_exporter as a container on every Linux host and windows_exporter on Windows, each open to pi-1 only ([monitoring](../monitoring/README.md)) |
 | `playbooks/monitoring-server.yml` | nightly, after the exporters: Prometheus, Alertmanager and Grafana beside Home Assistant, the targets written from this inventory |
 | `playbooks/bootstrap-fleet.yml` | one-time per new host: passwordless sudo for the ansible user |
+| `playbooks/find-reachable.yml` | imported first by `update.yml` and `monitoring-agents.yml`: the hosts that answer go into a group, so one that is off never ends a serial play |
 | `playbooks/ping.yml` | lane proof — reach every inventorized host |
 
 **Beyond apt** — per host, set in gitignored `host_vars/<host>.yml`
@@ -102,6 +103,8 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 | `managed_compose_deferred_services` | the services that run the update, `[semaphore]` on pi-1: a timer of the host (`systemd-run --user`) recreates them 90 s after the play has scheduled it, when the run is over |
 | `report_nerdctl_upstream` | report-only: installed nerdctl vs latest GitHub release. The upgrade itself stays deliberate — `NERDCTL_INSTALL_CONFIRM=1 linux/host-config/install-nerdctl-full.sh` (it stops both containerd lanes and bounces every container) |
 | `update_garage` | the Garage S3 store, a binary outside apt (`tasks/update-garage.yml`): the newest stable release of the installed major version, from Garage's release list and download server. Before the swap a metadata snapshot; after it Garage must report itself healthy, on the new version, with its S3 port open, or the previous binary goes back and the run goes on. A new major is only reported (`GARAGE: v… is out`), since Garage needs its own migration between majors. Garage publishes no checksums, so the check is that the download reports the version it was fetched as. Paths and port: `garage_binary`, `garage_config_file`, `garage_systemd_unit`, `garage_s3_api_port` |
+| `journal_persistent_max_use` | keeps the host's journal in `/var/log/journal`, capped at this size (pi-1: `500M`); Raspberry Pi OS keeps it in RAM ([monitoring](../monitoring/README.md#the-exporters)) |
+| `monitoring_probes` | on the monitoring host: the services the blackbox exporter checks ([monitoring](../monitoring/README.md#services)) |
 | `disabled_units` | units the host must not run, stopped and masked every night by `monitoring-agents.yml` (`tasks/disabled-units.yml`). On pi-1 `nginx.service`: the webserver container holds port 80. On sbc-1 multipathd (no `dm_multipath` in its kernel) and apport's automatic upload (whoopsie is off) |
 | `manage_ansible_venv` | `pip install -U ansible` into the host's `~/venvs/ansible` (`ansible_venv_dir` moves it), runs LAST so a broken release cannot take down the lanes that use it |
 
@@ -362,6 +365,21 @@ unencrypted archive.
 
 Not covered by any test: the CIFS mount and the QTS snapshots, which live on the NAS, and a
 restore. Restore one archive of each kind by hand once a quarter.
+
+## Checks
+
+[`.github/workflows/ansible.yml`](../../.github/workflows/ansible.yml) runs on each change here or in
+`../monitoring`: `--syntax-check` of every playbook, ansible-lint with [`.ansible-lint`](.ansible-lint) and
+[`.yamllint`](.yamllint), and the alert rules' tests. The gitignored host_vars are absent there; the playbooks parse
+without them. By hand on pi-1, ansible-lint runs in a throwaway container, so nothing is installed on the host:
+
+```bash
+pi-heavy nerdctl run --rm -v "$PWD:/w:ro" -w /w docker.io/library/python:3.13-slim \
+  sh -c 'pip install -q ansible==14.4.0 ansible-lint==26.11.1 && ansible-lint playbooks tasks'
+```
+
+The config skips two rules of house style (task names that lead with a template, and lower-case ones). It only warns on
+the `curl` calls to the Tasmota plugs and the bitShake reader, the venv's `state: latest`, and one Jinja spacing.
 
 ## Layout
 

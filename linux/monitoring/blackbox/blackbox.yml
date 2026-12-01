@@ -1,0 +1,22 @@
+# How the blackbox exporter checks the services (../README.md#services); the targets come from monitoring_probes in the monitoring host's host_vars.
+modules:
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: true
+  # The webserver's own certificate is not from a public CA; up and expiry are checked, the chain is not.
+  http_self_signed:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: true
+      tls_config:
+        insecure_skip_verify: true
+  tcp_connect:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      preferred_ip_protocol: ip4

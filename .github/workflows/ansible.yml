@@ -1,0 +1,79 @@
+# The fleet's Ansible and its monitoring: syntax, ansible-lint, the alert rules' unit tests. See linux/ansible/README.md#checks
+name: Ansible and monitoring
+
+on:
+  pull_request:
+    paths:
+      - 'linux/ansible/**'
+      - 'linux/monitoring/**'
+      - '.github/workflows/ansible.yml'
+  push:
+    branches: [develop]
+    paths:
+      - 'linux/ansible/**'
+      - 'linux/monitoring/**'
+      - '.github/workflows/ansible.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ansible-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Syntax, ansible-lint, alert rule tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      # The community package of the host venv's major release, and the linter the README names.
+      ANSIBLE_VERSION: '14.4.0'
+      ANSIBLE_LINT_VERSION: '26.11.1'
+      # The image the compose file pins, so the tests run the promtool that serves the rules.
+      PROMETHEUS_IMAGE: 'prom/prometheus:v3.16.0'
+      ALERTMANAGER_IMAGE: 'prom/alertmanager:v0.35.1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.0.0
+        with:
+          python-version: '3.13'
+
+      - name: Install Ansible and ansible-lint
+        run: python3 -m pip install "ansible==${ANSIBLE_VERSION}" "ansible-lint==${ANSIBLE_LINT_VERSION}"
+
+      # The gitignored host_vars are absent here; every playbook parses without them.
+      - name: Syntax of every playbook
+        working-directory: linux/ansible
+        run: |
+          set -euo pipefail
+          for playbook in playbooks/*.yml; do
+            ansible-playbook --syntax-check "${playbook}"
+          done
+
+      - name: ansible-lint
+        working-directory: linux/ansible
+        run: ansible-lint playbooks tasks
+
+      - name: The alert rules and their unit tests
+        run: |
+          set -euo pipefail
+          docker run --rm -v "${PWD}/linux/monitoring/prometheus:/p:ro" -w /p --entrypoint promtool "${PROMETHEUS_IMAGE}" \
+            check rules rules/hosts.yml rules/health.yml rules/monitoring.yml rules/services.yml
+          docker run --rm -v "${PWD}/linux/monitoring/prometheus:/p:ro" -w /p --entrypoint promtool "${PROMETHEUS_IMAGE}" \
+            test rules tests/rules_test.yml
+
+      # The webhook's URL is a gitignored file the server playbook writes; a placeholder stands in for it.
+      - name: Alertmanager's config
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/am && echo 'http://127.0.0.1:8123/api/webhook/placeholder' > /tmp/am/webhook-url
+          docker run --rm -v "${PWD}/linux/monitoring/alertmanager:/etc/alertmanager/config:ro" -v /tmp/am:/etc/alertmanager/generated:ro \
+            --entrypoint amtool "${ALERTMANAGER_IMAGE}" check-config /etc/alertmanager/config/alertmanager.yml

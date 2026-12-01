@@ -1,0 +1,45 @@
+---
+# The journal on disk, capped at journal_persistent_max_use, so a watchdog reboot's cause survives; 50- sorts after 40-rpi-volatile-storage.conf.
+- name: The journal's directory exists
+  ansible.builtin.file:
+    path: /var/log/journal
+    state: directory
+    owner: root
+    group: systemd-journal
+    mode: "2755"
+
+- name: The drop-in directory of journald exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Is the journal on disk already?
+  ansible.builtin.find:
+    paths: /var/log/journal
+    file_type: directory
+  register: journal_on_disk
+
+- name: Keep the journal on disk, capped
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/50-persistent.conf
+    content: |
+      # Written by linux/ansible/tasks/persistent-journal.yml.
+      [Journal]
+      Storage=persistent
+      SystemMaxUse={{ journal_persistent_max_use }}
+    mode: "0644"
+  register: journal_dropin
+
+# Not a handler: this file is included, and the flush below must follow the restart at once.
+- name: Restart journald on the new setting  # noqa: no-handler
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+  when: journal_dropin.changed
+
+# After a restart journald writes to /run until told otherwise, as systemd-journal-flush.service tells it at boot.
+- name: Move the journal to disk now
+  ansible.builtin.command: journalctl --flush
+  when: journal_dropin.changed or journal_on_disk.matched | default(1) == 0
+  changed_when: true

@@ -1,0 +1,23 @@
+---
+# Imported first by playbooks over many hosts: those of reachable_hosts that answer join reachable_group, so one that is off never ends a serial play.
+- name: Find the hosts that answer
+  hosts: "{{ reachable_hosts | default('all') }}"
+  gather_facts: false
+  tasks:
+    - name: Reach each Linux host
+      ansible.builtin.ping:
+      ignore_unreachable: true
+      register: reachable_ping
+      when: inventory_hostname not in groups['windows']
+
+    - name: Reach each Windows host
+      ansible.windows.win_ping:
+      ignore_unreachable: true
+      register: reachable_win_ping
+      when: inventory_hostname in groups['windows']
+
+    - name: Group the hosts that answered
+      ansible.builtin.group_by:
+        key: "{{ reachable_group | default('reachable') }}"
+      changed_when: false
+      when: not ((reachable_ping.unreachable | default(false)) or (reachable_win_ping.unreachable | default(false)))

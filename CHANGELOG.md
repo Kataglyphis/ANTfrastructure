@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — the fleet's alerts fit the fleet; the services are checked; Ansible has CI
+
+- Alerts for a throttled or under-powered Pi, heat (a sensor over 150 °C is ignored), pi-1 under 1.5 GB available,
+  swap thrashing, OOM kills, a reboot outside the Sunday update, a disk that fills in under three days, a read-only
+  filesystem, a reboot pending for over 8 days, and the monitoring itself. `fleet-textfile.sh` writes the Pi's
+  throttling, the reboot marker and pending upgrades for node_exporter's textfile collector.
+- A blackbox exporter on pi-1 checks Home Assistant, Semaphore, Grafana, the webserver, the cat cams, the Tasmota plugs,
+  the bitShake reader, Nextcloud, the NAS share, Garage and MQTT, and the certificates' expiry.
+- `.github/workflows/ansible.yml`: `--syntax-check`, ansible-lint and the alert rules' unit tests on each change.
+  `find-reachable.yml` replaces the two copies of the reachability play.
+- pi-1 keeps its journal on disk; old windows_exporter installers are deleted; Semaphore's metrics are scraped.
+
 ## 2026-12-01 — the fleet is monitored: Prometheus, Alertmanager and Grafana on pi-1
 
 - Every Linux host serves node_exporter from a container and win-1 serves windows_exporter, each open to pi-1 only;

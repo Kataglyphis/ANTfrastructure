@@ -18,3 +18,4 @@
   ansible.builtin.command:
     argv: "{{ ['systemctl', 'reset-failed', '--'] + (disabled_units_failed.stdout_lines | map('split') | map('first') | list) }}"
   when: disabled_units_failed.stdout_lines | length > 0
+  changed_when: true

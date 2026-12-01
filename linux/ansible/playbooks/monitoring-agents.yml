@@ -1,26 +1,10 @@
 ---
 # The exporters Prometheus reads, each open to the monitoring host only (../../monitoring/README.md); a host that does not answer waits for the next night.
 - name: Find the hosts that answer
-  hosts: linux:windows
-  gather_facts: false
-  tasks:
-    - name: Reach each host
-      ansible.builtin.ping:
-      ignore_unreachable: true
-      register: agents_reach
-      when: inventory_hostname not in groups['windows']
-
-    - name: Reach each Windows host
-      ansible.windows.win_ping:
-      ignore_unreachable: true
-      register: agents_win_reach
-      when: inventory_hostname in groups['windows']
-
-    - name: Group the hosts that answered
-      ansible.builtin.group_by:
-        key: agents_reachable
-      changed_when: false
-      when: not ((agents_reach.unreachable | default(false)) or (agents_win_reach.unreachable | default(false)))
+  ansible.builtin.import_playbook: find-reachable.yml
+  vars:
+    reachable_hosts: linux:windows
+    reachable_group: agents_reachable
 
 - name: Linux hosts run node_exporter in a container on 9100
   hosts: linux:&agents_reachable
@@ -29,7 +13,8 @@
   serial: 1
   vars:
     agents_compose_dir: /etc/node-exporter
-    agents_compose_source: "{{ playbook_dir }}/../files/node-exporter/compose.yaml"
+    agents_files: "{{ playbook_dir }}/../files/node-exporter"
+    agents_compose_source: "{{ agents_files }}/compose.yaml"
     agents_image: "{{ (lookup('ansible.builtin.file', agents_compose_source) | from_yaml).services['node-exporter'].image }}"
   environment:
     # An SSH session without a login shell has no sbin in PATH, and nerdctl needs iptables from there.
@@ -103,6 +88,10 @@
       # A dry run does not install ufw, so on a host without it there is nothing to ask yet.
       when: not (ansible_check_mode and agents_ufw.rc != 0)
 
+    - name: Keep the journal on disk
+      ansible.builtin.include_tasks: ../tasks/persistent-journal.yml
+      when: journal_persistent_max_use is defined
+
     - name: Units the host must not run
       ansible.builtin.include_tasks: ../tasks/disabled-units.yml
       when: disabled_units | default([]) | length > 0
@@ -120,6 +109,34 @@
     - name: Install nerdctl-full
       ansible.builtin.include_tasks: ../tasks/install-nerdctl-full.yml
       when: agents_runtime.stdout == 'none'
+
+    - name: The textfile collector's directory exists
+      ansible.builtin.file:
+        path: /var/lib/node_exporter/textfile
+        state: directory
+        mode: "0755"
+
+    - name: Put fleet-textfile.sh in place
+      ansible.builtin.copy:
+        src: "{{ agents_files }}/fleet-textfile.sh"
+        dest: /usr/local/libexec/fleet-textfile.sh
+        mode: "0755"
+
+    - name: Put its service and timers in place
+      ansible.builtin.copy:
+        src: "{{ agents_files }}/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop: [fleet-textfile@.service, fleet-textfile-fast.timer, fleet-textfile-apt.timer]
+      register: agents_textfile_units
+
+    - name: Start the timers now and at boot
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+        daemon_reload: "{{ agents_textfile_units.changed }}"
+      loop: [fleet-textfile-fast.timer, fleet-textfile-apt.timer]
 
     - name: The compose file's directory exists
       ansible.builtin.file:
@@ -152,6 +169,7 @@
         agents_cli: "{{ 'docker' if agents_runtime.stdout == 'docker' else 'nerdctl' }}"
       when: agents_compose_file.changed or agents_running_image.rc != 0 or
             (agents_running_image.stdout | trim | regex_replace('^docker\.io/', '')) != agents_image ~ ' true'
+      changed_when: true
 
     - name: node_exporter answers
       ansible.builtin.uri:
@@ -190,6 +208,15 @@
           {{ ('ENABLED_COLLECTORS=' + windows_exporter_collectors) if windows_exporter_collectors is defined else '' }}
         state: present
       register: agents_win_install
+
+    - name: Remove the installers of earlier versions
+      ansible.windows.win_shell: |
+        $keep = 'windows_exporter-{{ windows_exporter_version }}-'
+        $old = Get-ChildItem C:\Windows\Temp -Filter 'windows_exporter-*.msi' | Where-Object { -not $_.Name.StartsWith($keep) }
+        $old | Remove-Item -Force
+        ($old | ForEach-Object Name) -join "`n"
+      register: agents_win_old_msi
+      changed_when: agents_win_old_msi.stdout | trim | length > 0
 
     - name: Let the monitoring host reach windows_exporter
       community.windows.win_firewall_rule:

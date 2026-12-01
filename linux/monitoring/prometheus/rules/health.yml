@@ -1,0 +1,80 @@
+# What goes wrong on this fleet before a host is down: heat, memory, swap, disks, reboots (../../README.md#alerts).
+groups:
+  - name: health
+    rules:
+      # fleet-textfile.sh reads vcgencmd every minute; the Pi slows down or runs short of power.
+      - alert: PiUnderVoltage
+        expr: fleet_rpi_undervoltage_now == 1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} runs on too little power"
+
+      - alert: PiThrottled
+        expr: fleet_rpi_freq_capped_now == 1 or fleet_rpi_throttled_now == 1 or fleet_rpi_soft_temp_limit_now == 1
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} slows its CPU down, mostly from heat"
+
+      # Over 150 °C is a sensor that reports nonsense (sbc-1's i2c_6_6_004c), not heat.
+      - alert: TemperatureHigh
+        expr: max by (instance) (node_hwmon_temp_celsius < 150 or node_thermal_zone_temp < 150) > 80
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} is at {{ $value | printf \"%.0f\" }} °C"
+
+      # The control node's own rule (~/AGENTS.md): under 1.5 GB available, find what holds the memory before the watchdog reboots it.
+      - alert: ControlNodeMemoryLow
+        expr: node_memory_MemAvailable_bytes{instance="pi-1"} < 1.5e9
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: "pi-1 has only {{ $value | humanize1024 }}B available"
+
+      # Pages moved to and from swap each second: a few is normal, this many is thrashing.
+      - alert: SwapThrashing
+        expr: rate(node_vmstat_pswpin[5m]) + rate(node_vmstat_pswpout[5m]) > 200
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} moves {{ $value | printf \"%.0f\" }} pages a second through swap"
+
+      - alert: OomKill
+        expr: increase(node_vmstat_oom_kill[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The kernel ended a process for want of memory on {{ $labels.instance }}"
+
+      # Sunday 02:00-06:00 UTC is the update's window, which reboots on purpose (in summer and in winter time).
+      - alert: HostRebooted
+        expr: |
+          (changes(node_boot_time_seconds[30m]) > 0 or changes(windows_system_boot_time_timestamp[30m]) > 0)
+          unless on() (day_of_week() == 0 and hour() >= 2 and hour() < 6)
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} rebooted outside the Sunday update"
+
+      - alert: DiskFillsUp
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|devtmpfs|overlay|squashfs|ramfs|vfat|fuse.*"}[6h], 3 * 86400) < 0
+          and node_filesystem_avail_bytes / node_filesystem_size_bytes < 0.5
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} is full in under three days at this rate"
+
+      - alert: FilesystemReadOnly
+        expr: node_filesystem_readonly{fstype!~"tmpfs|devtmpfs|overlay|squashfs|ramfs|iso9660|fuse.*"} == 1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} went read-only"
+
+      # The Sunday update reboots when a host asks; a week later still asking means it did not.
+      - alert: RebootPendingLong
+        expr: fleet_reboot_required_since_seconds > 0 and time() - fleet_reboot_required_since_seconds > 8 * 86400
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} has waited over 8 days for a reboot"
