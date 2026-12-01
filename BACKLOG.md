@@ -3211,8 +3211,7 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `[55,256] stop`, both forced calls `pick {"n":7}` (`text-web-chrome.sh`).
 - [ ] **CON337 — `verify_doc_prose.py --write` and `test-doc-numbers.sh --update` write CRLF on Windows** [S, ★].
       Found 2026-12-02: run from Git Bash, both rewrite their file with CRLF (`docs/scripts/doc-prose.census` went in
-      as `i/crlf`, 820 changed lines, until the commit was redone). Write with `newline='
-'`. Done when a Git Bash run
+      as `i/crlf`, 820 changed lines, until the commit was redone). Write with LF line endings. Done when a Git Bash run
       leaves `git ls-files --eol` at `i/lf w/lf` for both files.
 - [ ] **CON327 — the chain GenAI install carries its own licence texts** [S, ★★★]. Found 2026-11-30 (TP-W2.1):
       `/usr/local/lib/onnxruntime-genai` in `:latest` and the `:winamd64` GenAI root hold no LICENSE, no
