@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — `set-docker-data-root` retries a failed Docker start
+
+- On some `windows-2025-vs2026` runners (OmniAccelerANT runs 46746568284 and the one before it) `Start-Service docker`
+  failed about 2 s after the data-root move, while other jobs with the same `daemon.json` started. The action
+  now waits for `dockerd` to exit after the stop and tries the start three times, printing the service's
+  Application events after each failure.
 ## 2026-12-01 — the browser's generation loop applies a grammar's token mask (CON316)
 
 - `ort-web-generate.mjs`: `generate({ guide })` compiles `json_schema` to a constraint and masks each draw. A schema
