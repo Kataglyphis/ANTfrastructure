@@ -1545,6 +1545,7 @@ shellcheck, actionlint (+ the CI image-ref check), gitleaks, ruff (error tier),
 the shared-config drift check, the consumer pin-forwarding check, the
 [README length](code-quality-tooling.md#readme-length-readme-length), the
 [README badges](code-quality-tooling.md#readme-badges-readme-badges), the
+[consumer lanes](code-quality-tooling.md#consumer-lanes-consumer-lanes), the
 [doc prose](code-quality-tooling.md#doc-prose-doc-prose), the [pattern limits](code-quality-tooling.md#pattern-limits-pattern-limits) and mutation
 staleness, in one command, every gate running even after one fails. Three consumers had grown their own copy
 — two of them as `run:` blocks inside a workflow, so the gate blocking their
@@ -1587,6 +1588,10 @@ once. Words and width only report until the consumer seeds `<consumer-root>/read
 
 README badges runs `verify_readme_badges.py --root <consumer-root>`. It is off until the consumer
 adds `<consumer-root>/readme-badges.allow`.
+
+Consumer lanes runs `verify_consumer_lanes.py --root <consumer-root>`. It is on without any file:
+a quality lane the tree needs and no workflow calls on push and pull request fails, with the caller
+to add.
 
 Doc prose runs `verify_doc_prose.py --root <consumer-root>`. It only reports until the consumer
 seeds `<consumer-root>/doc-prose.census`; from then on a page's prose may only get better.

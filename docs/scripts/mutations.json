@@ -70742,5 +70742,229 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1",
   "why": "A refused lock must stop the Windows build."
+ },
+ {
+  "id": "consumer-lanes.lint-gates-always",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "need = {\"lint-gates\": \"every repository\", \"code-quality-report\": \"every repository\"}",
+  "replace": "need = {\"code-quality-report\": \"every repository\"}",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "every repository runs the lint gates; a tree with no lint-gates call must fail"
+ },
+ {
+  "id": "consumer-lanes.code-quality-report-always",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "need = {\"lint-gates\": \"every repository\", \"code-quality-report\": \"every repository\"}",
+  "replace": "need = {\"lint-gates\": \"every repository\"}",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "every repository measures its code; a tree with no code-quality-report call must fail"
+ },
+ {
+  "id": "consumer-lanes.gitmodules-needs-pins",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if \".gitmodules\" in tracked:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "a submodule nobody checks can sit on a commit no fresh clone restores"
+ },
+ {
+  "id": "consumer-lanes.lockfile-needs-audit",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if locks:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "a lockfile nobody audits takes a new HIGH advisory unseen"
+ },
+ {
+  "id": "consumer-lanes.lockfiles-from-the-audit",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "names & set(lockfile_names())",
+  "replace": "names & {\"uv.lock\"}",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "the condition must follow every lockfile security-audit.sh scans, not one"
+ },
+ {
+  "id": "consumer-lanes.python-needs-static",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if any(rel.endswith(\".py\") for rel in tracked):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "tracked Python without the Ruff and ty lane is a gap"
+ },
+ {
+  "id": "consumer-lanes.powershell-needs-quality",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if ps:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "tracked PowerShell without PSScriptAnalyzer is a gap"
+ },
+ {
+  "id": "consumer-lanes.psm1-counts",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "ps = [rel for rel in tracked if rel.endswith((\".ps1\", \".psm1\"))]",
+  "replace": "ps = [rel for rel in tracked if rel.endswith(\".ps1\")]",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "a module-only PowerShell tree needs the lane as much as a script tree"
+ },
+ {
+  "id": "consumer-lanes.manifest-needs-mutations",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if manifests:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "recipes no lane runs prove nothing"
+ },
+ {
+  "id": "consumer-lanes.hub-only-paths-are-hub-only",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "and not (hub and rel.startswith(HUB_ONLY_MANIFESTS))",
+  "replace": "and not rel.startswith(HUB_ONLY_MANIFESTS)",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "a consumer's docs/scripts recipes still need its mutation lane"
+ },
+ {
+  "id": "consumer-lanes.hub-manifests-run-in-preflight",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "and not (hub and rel.startswith(HUB_ONLY_MANIFESTS))",
+  "replace": "and True",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k hub",
+  "why": "the hub's own recipe lists run in the mutations slug, so they need no lane"
+ },
+ {
+  "id": "consumer-lanes.manifest-in-snippet",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "return [common + [f\"manifest: {rel}\"] for rel in mutation_manifests(tracked, hub)]",
+  "replace": "return [common]",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "the printed caller must name the manifest, or it fails the lane it adds"
+ },
+ {
+  "id": "consumer-lanes.hub-checkout-only-without-submodule",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "common = [\"hub-checkout: true\"] if hub_checkout and lane != \"security-audit\" else []",
+  "replace": "common = [\"hub-checkout: true\"] if lane != \"security-audit\" else []",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k call",
+  "why": "a second hub checkout beside the submodule grades another hub than the pinned one"
+ },
+ {
+  "id": "consumer-lanes.snippet-printed",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "            snippets.append(snippet(lane, tracked, hub, hub_checkout))\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k rule",
+  "why": "the rollout must not go red without the caller to add"
+ },
+ {
+  "id": "consumer-lanes.disabled-job-is-no-call",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "(isinstance(cond, str) and cond.strip() in OFF)",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k call",
+  "why": "a job behind if: false never runs, so it calls nothing"
+ },
+ {
+  "id": "consumer-lanes.unreadable-caller-fails",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "                problems.append(f\"{rel}: cannot read a workflow that calls a lane ({exc})\")\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k call",
+  "why": "a lane call the parser cannot read is no proof the lane runs"
+ },
+ {
+  "id": "consumer-lanes.needs-push-and-pull-request",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "good = sorted(name for name, got in found[lane].items() if set(EVENTS) <= got)",
+  "replace": "good = sorted(name for name, got in found[lane].items() if got & set(EVENTS))",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "a lane on push alone leaves every pull request ungated"
+ },
+ {
+  "id": "consumer-lanes.local-calls-inherit-events",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "if kind == \"local\" and target in eff and not eff[name] <= eff[target]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "a reusable workflow of the repo's own runs on its callers' events"
+ },
+ {
+  "id": "consumer-lanes.allow-exempts",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "        if good or lane in allow:\n",
+  "replace": "        if good:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
+  "why": "a lane with a reasoned row is exempt"
+ },
+ {
+  "id": "consumer-lanes.allow-called-now-stale",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "        elif any(set(EVENTS) <= got for got in found[lane].values()):\n",
+  "replace": "        elif False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
+  "why": "a row whose lane is called now would hide that lane's removal later"
+ },
+ {
+  "id": "consumer-lanes.allow-not-required-stale",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "        if lane not in need:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
+  "why": "a row for a lane the tree no longer needs is dead weight that hides a future gap"
+ },
+ {
+  "id": "consumer-lanes.allow-needs-reason",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "        elif not reason:\n",
+  "replace": "        elif False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
+  "why": "an exemption without a reason cannot be reviewed"
+ },
+ {
+  "id": "consumer-lanes.allow-repeat-refused",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "        elif lane in rows:\n",
+  "replace": "        elif False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
+  "why": "a repeated row hides a typo in its twin"
+ },
+ {
+  "id": "consumer-lanes.allow-unknown-lane",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "        if lane not in LANES:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
+  "why": "a misspelt lane exempts nothing and must say so"
+ },
+ {
+  "id": "consumer-lanes.hub-own-file-calls",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "                if f\"{lane}.{ext}\" in eff:\n",
+  "replace": "                if False:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k hub",
+  "why": "in the hub a lane runs from its own file, on its own events or a local caller's"
+ },
+ {
+  "id": "consumer-lanes.local-lane-file-only-in-hub",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if hub:\n        for lane in LANES:\n",
+  "replace": "    if True:\n        for lane in LANES:\n",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k hub",
+  "why": "a consumer file that shares a lane's name is not the hub's lane"
+ },
+ {
+  "id": "consumer-lanes.consumer-half-grades",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "  _lint_gates_hub linux/scripts/verify_consumer_lanes.py || return 1",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k wiring",
+  "why": "the consumer half must run the gate and return its verdict"
+ },
+ {
+  "id": "consumer-lanes.consumer-half-registered",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "  run_gate \"consumer lanes\" _lint_gates_consumer_lanes\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k wiring",
+  "why": "a gate function nothing registers never runs in a consumer lane"
  }
 ]

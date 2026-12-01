@@ -1363,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8832 entries** over **1055 distinct test commands**; both digits are
+manifest holds **8860 entries** over **1061 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -2223,6 +2223,54 @@ start marker, a block that differs from `--check`'s, or that cannot be generated
 `tests/test-readme-badge-table.sh` drives fixture repos; `-k <section>` picks one group. The
 `lint-gates.readme-badges-table-*` mutations prove the grouping, the labels, the branch rules, the
 overrides, the extras, the order, `--check`, the markers and the gate.
+
+## Consumer lanes (`consumer-lanes`)
+
+Every family repository calls the hub's quality lanes its tree needs; the lint gate cannot tell a
+repository with no lane from one whose lane passed. `linux/scripts/verify_consumer_lanes.py --root DIR`
+grades the tracked tree (`third_party/` left out) against this table:
+
+| Lane | Required when |
+| --- | --- |
+| `lint-gates` | always |
+| `submodule-pins` | `.gitmodules` is tracked |
+| `code-quality-report` | always |
+| `security-audit` | a lockfile `security-audit.sh` scans is tracked: its `LOCKFILE_NAMES`, today `uv.lock`, `Cargo.lock`, `pubspec.lock` and `package-lock.json`, at any depth |
+| `python-static` | a `*.py` is tracked |
+| `powershell-quality` | a `*.ps1` or `*.psm1` is tracked |
+| `mutation-gates` | a `*mutations*.json` is tracked; in the hub, outside `docs/scripts/` and `linux/scripts/tests/`, whose lists the `mutations` slug runs |
+
+A lane is called when a tracked `.github/workflows/*.yml` has an enabled job (no `if: false`) with
+`uses: Kataglyphis/ANTfrastructure/.github/workflows/<lane>.yml@<ref>`, and that workflow runs on
+both `push` and `pull_request`. A workflow called through `uses: ./.github/workflows/<file>` runs on
+its callers' events too, at any depth. Every caller in the family, BeschleunigerBallett's
+`mutation-gates.yml` and `security-audit.yml` included, runs on both; `workflow_dispatch` and
+`schedule` may come on top. A lane called only by hand or only on push fails, named with the events
+it has. A workflow the stdlib YAML subset cannot read fails when its text calls a lane.
+
+In the hub, a lane is called when its own workflow file runs on push and pull request, or a push and
+pull-request workflow calls it as `./.github/workflows/<lane>.yml`.
+
+`<root>/consumer-lanes.allow` exempts a lane: one `<lane> | <reason>` a line, `#` starts a comment
+line. It is two-way: a row fails when a workflow calls its lane on push and pull request now, when
+the tree does not require its lane, when it has no reason, when it names no lane, or when it repeats.
+Without the file the gate is on: unlike `readme-badges`, the point is no gap in any repository. The
+hub's file names what runs instead of four lanes (preflight slugs, the Windows lane's PowerShell lint).
+
+A missing lane prints the caller workflow to add, shaped like BeschleunigerBallett's: `push` and
+`pull_request` on `main` and `develop`, `workflow_dispatch`, `contents: read`, one job per lane, one
+`mutation-gates` job per manifest, `lint-path` set to the folder that holds the PowerShell, and
+`hub-checkout: true` when `.gitmodules` has no `third_party/ANTfrastructure`.
+
+Where it runs: in every consumer through `run-lint-gates.sh`, after README badges, and here as a
+preflight slug.
+
+Not covered: branch and path filters on the triggers, a lane's inputs (the ratchet arguments are
+`verify_consumer_quality_wiring.py`'s), and whether the lane passes.
+
+`tests/test-consumer-lanes.sh` drives fixture repos and a fixture hub; `-k <section>` picks one
+group. The `consumer-lanes.*` mutations prove each condition, the printed caller, the trigger rule, local calls, the
+allow file both ways, the hub mode and the `run-lint-gates.sh` wiring.
 
 ## Pattern limits (`pattern-limits`)
 

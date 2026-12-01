@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — consumer lanes: a repository without a quality lane it needs fails
+
+- `verify_consumer_lanes.py` fails a family repository whose tree needs one of `lint-gates`, `submodule-pins`,
+  `code-quality-report`, `security-audit`, `python-static`, `powershell-quality` or `mutation-gates` and has no
+  workflow that calls it on both push and pull request, and prints the caller to add. It is on without any file;
+  `consumer-lanes.allow` holds `<lane> | <reason>` rows, two-way. It runs in `run-lint-gates.sh` after README
+  badges and as the `consumer-lanes` preflight slug
+  ([`code-quality-tooling.md` § Consumer lanes](docs/code-quality-tooling.md#consumer-lanes-consumer-lanes)).
+- At the develop tips: DocumANTation, ModelANT and WebDavClient lack `security-audit` (`uv.lock`),
+  jotrockenmitlocken lacks it (`pubspec.lock`) and calls `lint-gates` on push only. BeschleunigerBallett passes.
+
 ## 2026-12-01 — doc-dupes reads the README badge block as markup
 
 - `verify_doc_dupes.py` skips everything between the `readme-badges` markers, as it skips badge lines: the

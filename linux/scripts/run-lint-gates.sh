@@ -194,6 +194,13 @@ _lint_gates_readme_badges() {
   ${_LINT_GATES_PY} "${_LINT_GATES_HUB_FILE}" --root "${_LINT_GATES_ROOT}"
 }
 
+# On without any file: a repository calls every quality lane its tree needs. See docs/code-quality-tooling.md#consumer-lanes-consumer-lanes
+_lint_gates_consumer_lanes() {
+  _lint_gates_hub linux/scripts/verify_consumer_lanes.py || return 1
+  _lint_gates_interpreter || return 1
+  ${_LINT_GATES_PY} "${_LINT_GATES_HUB_FILE}" --root "${_LINT_GATES_ROOT}"
+}
+
 # <mode...>: no shell script with CR in it, the working tree's bytes or with --staged the commit's.
 _lint_gates_shell_eol() {
   _lint_gates_hub linux/scripts/verify-shell-eol.sh || return 1
@@ -590,6 +597,7 @@ _lint_gates_main() {
   run_gate "consumer pins" _lint_gates_consumer_pins
   run_gate "README length" _lint_gates_readme
   run_gate "README badges" _lint_gates_readme_badges
+  run_gate "consumer lanes" _lint_gates_consumer_lanes
   run_gate "doc prose" _lint_gates_doc_prose
   run_gate "pattern limits" _lint_gates_pattern_limits
   run_gate "mutation staleness" _lint_gates_mutation_staleness
