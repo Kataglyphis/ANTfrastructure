@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — the browser's generation loop applies a grammar's token mask (CON316)
+
+- `ort-web-generate.mjs`: `generate({ guide })` compiles `json_schema` to a constraint and masks each draw. A schema
+  without a guide stays `json_schema_unsupported`; one the guide refuses, or a mask with no token, is
+  `generation_failed`.
+- `ort-web-loader-check.js --chat FILE` replays the fixture and its tool cases through a consumer's chat layer.
+  `lib/ort-web-fixture-verdict.js` grades the report, and the Chrome check decodes the schema case through a stand-in guide.
+
 ## 2026-12-01 — `lint-python.sh` gives Ruff its files 64 at a time (CON334)
 
 - One Ruff call with every tracked Python file passed Git Bash's argument limit on Windows, and the push hook

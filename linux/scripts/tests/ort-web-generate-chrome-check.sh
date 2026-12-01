@@ -4,6 +4,7 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 CHECK="${TESTS_DIR}/../ort-web-loader-check.js"
+VERDICT="${TESTS_DIR}/../lib/ort-web-fixture-verdict.js"
 TINY="${TESTS_DIR}/../lib/tiny-genai-model.py"
 STAGE="${TESTS_DIR}/../lib/stage-ort-web.py"
 CONTRACT_FIXTURE="${TESTS_DIR}/../lib/genai-contract-fixture.py"
@@ -41,30 +42,17 @@ for where in worker page; do
   t_assert_eq 0 "$?" "${out}"
   t_assert_contains "${out}" "in the ${where}: cpu (no-adapter)"
   t_assert_contains "${out}" "generate greedy to the budget: [100,101,102,103] length"
-  # Each replayed case answers as the fixture says, except that a valid schema is refused: no guidance runs in the browser.
-  verdict="$(node -e '
-    const fs = require("fs");
-    const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-    const fixture = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-    if (r.error) { console.log(`refused: ${r.error.message}`); process.exit(); }
-    const bad = [];
-    let replayed = 0;
-    for (const c of fixture.cases) {
-      const g = r.generation.find((x) => x.name === c.name);
-      if (!g) { bad.push(`${c.name}: no answer`); continue; }
-      if (g.skipped) continue;
-      replayed += 1;
-      const schema = c.options.json_schema;
-      const object = schema !== undefined && (() => { try { const v = JSON.parse(schema); return v !== null && typeof v === "object" && !Array.isArray(v); } catch { return false; } })();
-      const want = object ? { error: "json_schema_unsupported" } : c.expect.error ? { error: c.expect.error } : { ids: c.expect.ids, finish: c.expect.finish };
-      const got = g.error ? { error: g.error } : { ids: g.ids, finish: g.finish_reason };
-      if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`${c.name}: ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
-    }
-    const s = r.provenance.session || {};
-    console.log(bad.length ? bad.join("; ") : `${replayed} cases agree, ${s.on_provider} of ${s.nodes} nodes on the CPU, verified ${r.provenance.verified}`);
-  ' "${w}/${where}.json" "${w}/tiny/fixture.json" 2>&1)"
-  t_assert_eq "9 cases agree, 5 of 5 nodes on the CPU, verified true" "${verdict}"
+  # Each replayed case answers as the fixture says, except that a valid schema is refused: no guide was given.
+  verdict="$(node "${VERDICT}" "${w}/${where}.json" "${w}/tiny/fixture.json" 2>&1)"
+  t_assert_eq "9 cases agree, 3 skipped, 5 of 5 nodes on the CPU, verified true" "${verdict}"
 done
+
+# ort-web-enum-chat.mjs stands in for OxidANT's llguidance guide, so the mask's path through generate() runs in Chrome.
+t_case "in Chrome, a chat module's guide holds the schema case to its one legal answer through the mask"
+out="$(node "${CHECK}" --site "${w}/site" --case no-adapter --in worker --generate "${w}/tiny" --chat "${TESTS_DIR}/ort-web-enum-chat.mjs" --out "${w}/chat.json" 2>&1)"
+t_assert_eq 0 "$?" "${out}"
+t_assert_contains "${out}" "generate a schema whose one answer the model never predicts: [55,256] stop"
+t_assert_eq "9 cases agree, 7 skipped, 5 of 5 nodes on the CPU, verified true" "$(node "${VERDICT}" "${w}/chat.json" "${w}/tiny/fixture.json" 2>&1)"
 
 gate="$(ort_web_llm_gate "$(uname -m)" "${ORT_WEB_LLM_DIR:-}" "${CI:-}")"
 t_case "the released model's gate: ${gate}"

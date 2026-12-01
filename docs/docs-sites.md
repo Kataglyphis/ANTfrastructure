@@ -772,6 +772,9 @@ const result = await generate({ ort: loaded.ort, session, spec, promptIds, optio
 - The result holds `ids`, `text` (null without `decode`), `finish_reason`, the token counts,
   `time_to_first_token_ms`, `decode_tokens_per_s` and `run_ms`, the time inside `session.run`.
 - It takes token ids. The tokenizer and the chat template live elsewhere.
+- A `guide` holds the answer to a schema. It compiles the schema to a constraint. Before each draw the
+  constraint's mask names the allowed ids, one bit per id as llguidance lays them out, and every other logit drops
+  out. Then the constraint takes the drawn id. OxidANT's text_web crate gives the llguidance guide GenAI uses.
 
 It refuses before any run. The `TextGenerationError`'s `code` is the error name of the
 [text contract](language-ai.md#the-text-contract):
@@ -779,7 +782,8 @@ It refuses before any run. The `TextGenerationError`'s `code` is the error name 
 | `code` | When |
 |---|---|
 | `invalid_options` | no prompt ids; a budget that is no positive integer; a negative or not finite temperature; a `top_p` outside (0, 1]; a `top_k` that is no integer of 0 or more; a seed outside 0 to 2^31 - 1, as GenAI reads it; an empty stop string or one with a NUL byte; a stop id that is no token id; a schema that is no JSON object |
-| `json_schema_unsupported` | a schema that is a JSON object: no grammar engine runs in the browser |
+| `json_schema_unsupported` | a schema that is a JSON object, and no `guide` |
+| `generation_failed` | the guide refused the schema, or its mask allows no token |
 | `stop_unsupported` | a stop string without `decode`: it could never match |
 | `context_length_exceeded` | the prompt and the budget exceed `context_length` |
 | `invalid_model` | the config lacks the layers, head size, context length or an end token |
@@ -789,6 +793,11 @@ case whose messages are the fixture's prompt, with the fixture's `prompt_ids`. O
 ids need the tokenizer. Weights in `model.onnx.data` beside the graph go to ORT as external data. `--threads N`
 asks the loader for N threads. It takes no `--model`, `--worker` or `--fake-ort`.
 
+`--chat FILE` replays through a consumer's chat layer: a module whose `load()` gives a `generate()` over messages,
+tools and options, with its own tokenizer, template and guide. Then every case runs, and the tool cases too.
+`lib/ort-web-fixture-verdict.js` grades the report in one line. With a chat module a schema decodes, and each tool
+case's calls must match by name and by their arguments as JSON values.
+
 The suites:
 
 - `linux/scripts/tests/test-ort-web-generate.sh` runs the loop and the replay in node against a fake decoder.
@@ -797,7 +806,8 @@ The suites:
 - `ort-web-generate-chrome-check.sh` stages the image's ORT Web and runs the native check,
   `tiny-genai-model.py --check`. Then it decodes the [tiny model](language-ai.md#the-test-model)'s fixture on the
   CPU build, in a worker and in the page. Each case answers as the fixture says. Only a schema object differs: it
-  answers `json_schema_unsupported`. It needs the image, so it is no `test-*.sh`: `run-tests.sh` would run it
+  answers `json_schema_unsupported`. Then a stand-in chat module, whose guide knows only a one-value enum, decodes
+  the schema case to its one answer through the mask. It needs the image, so it is no `test-*.sh`: `run-tests.sh` would run it
   on the bare preflight runner. `ort-web-generate-ci.sh` runs it in the parity workflow.
 - The `docs-site.ort-web-generate-*`, `docs-site.ort-web-llm-gate-*` and `docs-site.genai-contract-fixture-*`
   mutations prove them.

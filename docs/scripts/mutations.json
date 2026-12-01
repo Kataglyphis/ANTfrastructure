@@ -69754,8 +69754,8 @@
  {
   "id": "docs-site.ort-web-loader-check-threshold-default",
   "target": "linux/scripts/ort-web-loader-check.js",
-  "find": "build: '', image: '', camera: '', threshold: 0.25, generate: '', threads: 0 },",
-  "replace": "build: '', image: '', camera: '', threshold: 0.4, generate: '', threads: 0 },",
+  "find": "build: '', image: '', camera: '', threshold: 0.25, generate: '', threads: 0, chat: '' },",
+  "replace": "build: '', image: '', camera: '', threshold: 0.4, generate: '', threads: 0, chat: '' },",
   "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
   "why": "the comparator keeps detections down to 0.25, so a higher default drops boxes it would match"
  },
@@ -70352,6 +70352,70 @@
   "why": "a tie keeps the lowest id, as GenAI's top-1 does"
  },
  {
+  "id": "docs-site.ort-web-generate-mask-applied",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "sampleToken(constraint ? maskRow(row, constraint.mask()) : row, sampling, draw)",
+  "replace": "sampleToken(row, sampling, draw)",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "without the mask the model's own pick wins, and the schema's one answer never comes"
+ },
+ {
+  "id": "docs-site.ort-web-generate-mask-commits",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (constraint) constraint.commit(next);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "the grammar must see each drawn id, or its next mask is for the wrong prefix"
+ },
+ {
+  "id": "docs-site.ort-web-generate-mask-empty-fails",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  if (!allowed) throw new TextGenerationError('generation_failed', 'the grammar allows no token of the vocabulary');\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a mask with no token would draw a -Infinity id instead of failing by name"
+ },
+ {
+  "id": "docs-site.ort-web-generate-guide-refusal-named",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  try { return guide(schema); } catch (error) { throw new TextGenerationError('generation_failed', `the grammar compiler refused the schema: ${(error && error.message) || error}`); }",
+  "replace": "  return guide(schema);",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a schema the compiler refuses is generation_failed, the contract's name, as GenAI reports it"
+ },
+ {
+  "id": "docs-site.ort-web-generate-constraint-freed",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (constraint && typeof constraint.free === 'function') constraint.free();\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a wasm constraint holds wasm memory until freed, also when the run fails"
+ },
+ {
+  "id": "docs-site.ort-web-loader-check-chat-tool-cases",
+  "target": "linux/scripts/ort-web-loader-check.js",
+  "find": "for (const c of chat ? [...fixture.cases, ...(fixture.tool_cases || [])] : fixture.cases)",
+  "replace": "for (const c of fixture.cases)",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a chat module brings the tools, so its replay must run the tool cases too"
+ },
+ {
+  "id": "docs-site.ort-web-fixture-verdict-arguments-as-values",
+  "target": "linux/scripts/lib/ort-web-fixture-verdict.js",
+  "find": "arguments: typeof t.arguments === 'string' ? JSON.parse(t.arguments) : t.arguments",
+  "replace": "arguments: t.arguments",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a call's arguments compare as JSON values, so a reader's spacing is no failure"
+ },
+ {
+  "id": "docs-site.ort-web-fixture-verdict-unguided-schema",
+  "target": "linux/scripts/lib/ort-web-fixture-verdict.js",
+  "find": "if (!guided && isSchemaObject(c.options.json_schema))",
+  "replace": "if (isSchemaObject(c.options.json_schema))",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "with a chat module's guide the schema case must decode its answer, not count a refusal"
+ },
+ {
   "id": "docs-site.ort-web-generate-context-edge",
   "target": "shared/web/javascript/ort-web-generate.mjs",
   "find": "  if (promptIds.length + budget > spec.context) {",
@@ -70362,7 +70426,7 @@
  {
   "id": "docs-site.ort-web-generate-schema-refused",
   "target": "shared/web/javascript/ort-web-generate.mjs",
-  "find": "    throw new TextGenerationError('json_schema_unsupported',",
+  "find": "    if (typeof guide !== 'function') throw new TextGenerationError('json_schema_unsupported',",
   "replace": "    if (false) throw new TextGenerationError('json_schema_unsupported',",
   "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
   "why": "a valid schema is refused by name, never silently ignored"
@@ -70426,8 +70490,8 @@
  {
   "id": "docs-site.ort-web-generate-check-oracle-only",
   "target": "linux/scripts/ort-web-loader-check.js",
-  "find": "    if (JSON.stringify(c.messages) !== oracle) {",
-  "replace": "    if (JSON.stringify(c.messages) === oracle) {",
+  "find": "    if (!chat && JSON.stringify(c.messages) !== oracle) {",
+  "replace": "    if (!chat && JSON.stringify(c.messages) === oracle) {",
   "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
   "why": "only the oracle prompt's cases have known ids; skipping them proves nothing"
  },

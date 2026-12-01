@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# The ORT Web generation loop in node against a fake decoder: the config reading, every refusal, the KV cache fed back, greedy and seeded sampling, stop ids and strings, the GPU-held cache, cancel, the time budget, and the loader check's fixture replay. See docs/docs-sites.md#generating-text-with-ort-web
+# The ORT Web generation loop in node against a fake decoder: the config reading, every refusal, the KV cache fed back, greedy and seeded sampling, stop ids and strings, the GPU-held cache, cancel, the time budget, a guide's token mask, and the loader check's fixture replay and its verdict. See docs/docs-sites.md#generating-text-with-ort-web
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 GENERATOR="${TESTS_DIR}/../../../shared/web/javascript/ort-web-generate.mjs"
 TINY="${TESTS_DIR}/../lib/tiny-genai-model.py"
 CHECK="${TESTS_DIR}/../ort-web-loader-check.js"
+VERDICT="${TESTS_DIR}/../lib/ort-web-fixture-verdict.js"
 t_private_tmpdir
 w="$(t_mktemp -d)"
 
@@ -18,8 +19,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-const [genPath, checkPath, tiny, names] = process.argv.slice(2);
-const G = await import(genPath);
+const [genPath, checkPath, verdictPath, enumChat, tiny, names] = process.argv.slice(2);
+const G = await import(pathToFileURL(genPath).href);
 const config = JSON.parse(readFileSync(`${tiny}/genai_config.json`, 'utf8'));
 const fixture = JSON.parse(readFileSync(`${tiny}/fixture.json`, 'utf8'));
 const spec = G.decoderSpec(config);
@@ -42,9 +43,9 @@ function session({ vocab = 257, eos = 256, withPositions = false, spread = false
       return { logits: new Tensor('float32', logits, [1, ids.length, vocab]), 'present.0.key': grow(f['past_key_values.0.key']), 'present.0.value': grow(f['past_key_values.0.value']) };
     } };
 }
-const refuses = async (code, options, ids = fixture.prompt_ids) => {
+const refuses = async (code, options, ids = fixture.prompt_ids, extra = {}) => {
   const s = session();
-  await assert.rejects(G.generate({ ort, session: s, spec, promptIds: ids, options }), (e) => e.code === code, `${JSON.stringify(options)} is ${code}`);
+  await assert.rejects(G.generate({ ort, session: s, spec, promptIds: ids, options, ...extra }), (e) => e.code === code, `${JSON.stringify(options)} is ${code}`);
   assert.equal(s.feeds.length, 0, 'a refusal runs nothing');
 };
 
@@ -172,6 +173,43 @@ const cases = {
     assert.deepEqual(freed, [3, 3, 4, 4, 5, 5], 'each GPU-held past is freed once its successor exists, the last one at the end');
     assert.ok(r.run_ms >= 0, 'the time in session.run is reported');
   },
+  async guided() {
+    const EOS = 256;
+    const seen = { commits: [], frees: 0 };
+    const { enumGuide } = await import(pathToFileURL(enumChat).href);
+    const guide = (schema) => enumGuide(schema, seen);
+    const options = { max_new_tokens: 8, json_schema: '{"enum":[7]}' };
+    const r = await G.generate({ ort, session: session(), spec, promptIds: fixture.prompt_ids, options, guide });
+    assert.deepEqual([r.ids, r.finish_reason], [[55, EOS], 'stop'], 'the mask holds the answer to the schema, against the successor rule');
+    assert.deepEqual(seen, { commits: [55, EOS], frees: 1 }, 'each drawn id is committed, and the constraint freed once');
+    const odd = () => ({ mask: () => Uint32Array.from({ length: 9 }, () => 0xaaaaaaaa), commit() {} });
+    const sampled = await G.generate({ ort, session: session({ spread: true }), spec, promptIds: [97], options: { max_new_tokens: 6, temperature: 1, top_k: 0, seed: 5, json_schema: '{}' }, guide: odd });
+    assert.ok(sampled.ids.every((id) => id % 2 === 1), `sampling draws only what the mask allows: ${sampled.ids}`);
+    const none = () => ({ mask: () => new Uint32Array(9), commit() {}, free() { seen.frees += 1; } });
+    await assert.rejects(G.generate({ ort, session: session(), spec, promptIds: [97], options, guide: none }), (e) => e.code === 'generation_failed', 'a mask that allows nothing fails');
+    assert.equal(seen.frees, 2, 'a failed run frees its constraint too');
+    await refuses('generation_failed', options, [97], { guide: () => { throw new Error('bad ref'); } });
+    await refuses('invalid_options', { max_new_tokens: 1, json_schema: '[]' }, [97], { guide });
+    const plain = await G.generate({ ort, session: session(), spec, promptIds: [97], options: { max_new_tokens: 2 }, guide: () => assert.fail('no schema, no guide call') });
+    assert.deepEqual(plain.ids, [98, 99]);
+    assert.deepEqual(Array.from(G.maskRow(Float32Array.of(1, 2, 3), Uint32Array.of(0b101))), [1, -Infinity, 3]);
+  },
+  async verdict() {
+    const { verdict } = createRequire(import.meta.url)(verdictPath);
+    const provenance = { verified: true, session: { on_provider: 5, nodes: 5 } };
+    const answers = Object.fromEntries(fixture.cases.map((c) => [c.name, c.expect.error ? { error: c.expect.error } : { ids: c.expect.ids, text: c.expect.text, finish_reason: c.expect.finish }]));
+    const report = (chat, extra = {}) => ({ chat, provenance, generation: [...fixture.cases, ...fixture.tool_cases].map((c) => ({ name: c.name, ...answers[c.name], ...extra[c.name] })) });
+    const schema = 'a schema whose one answer the model never predicts';
+    const refused = Object.fromEntries([schema, 'a schema object the grammar compiler refuses'].map((n) => [n, { error: 'json_schema_unsupported' }]));
+    assert.match(verdict(report('', refused), fixture), /^12 cases agree, 5 of 5/, 'without a chat module a schema object is refused');
+    assert.match(verdict(report('', {}), fixture), /^a schema whose.*want \{"error":"json_schema_unsupported"\}/);
+    const tools = Object.fromEntries(fixture.tool_cases.map((c) => [c.name, c.expect.error ? { error: c.expect.error }
+      : { text: c.expect.text, finish_reason: c.expect.finish, tool_calls: c.expect.tool_calls.map((t, i) => ({ id: `call_${i + 1}`, name: t.name, arguments: JSON.stringify(t.arguments, null, 1) })) }]));
+    assert.match(verdict(report('chat.mjs', tools), fixture), /^16 cases agree, 5 of 5/, 'with one, the schema decodes and the tool cases count, arguments as JSON values');
+    const named = 'the named function';
+    assert.match(verdict(report('chat.mjs', { ...tools, [named]: { ...tools[named], tool_calls: [] } }), fixture), /^the named function: .*"tool_calls":\[\]/, 'a dropped call fails');
+    assert.match(verdict(report('chat.mjs', { ...tools, [named]: { skipped: 'x' } }), fixture), /^15 cases agree, 1 skipped/);
+  },
   async replay() {
     const { replayFixture, externalData } = createRequire(import.meta.url)(checkPath);
     assert.equal(externalData(tiny), '', 'the tiny graph holds its weights');
@@ -190,6 +228,11 @@ const cases = {
     assert.equal(by['a schema whose one answer the model never predicts'].error, 'json_schema_unsupported');
     for (const name of ['no messages', 'a role outside the four', 'a NUL byte in a message']) assert.match(by[name].skipped, /tokenizer/, name);
     assert.equal(replies.filter((r) => r.skipped).length, 3, 'only cases with other messages are skipped');
+    const chat = `data:text/javascript,${encodeURIComponent('export async function load() { return { async generate({ messages, tools }) { return { via: "chat", tools: Boolean(tools), n: messages.length }; } }; }')}`;
+    const viaChat = await replayFixture(loader, { ort, provenance: { provider: 'wasm' } }, { generate: 'genai/', generator: pathToFileURL(genPath).href, chat });
+    assert.equal(viaChat.length, fixture.cases.length + fixture.tool_cases.length, 'a chat module replays the tool cases too');
+    assert.ok(viaChat.every((r) => r.via === 'chat'), 'every case goes through the chat layer, none skipped');
+    assert.equal(viaChat.filter((r) => r.tools).length, fixture.tool_cases.length, 'each tool case brings its tools');
   },
 };
 // Every case runs in one node, so one failure does not hide the next.
@@ -198,8 +241,8 @@ for (const name of names.split(' ')) {
 }
 EOF
 
-names="spec greedy positions eos tie cancel deadline refusals sampling stops gpu replay"
-out="$(node "${w}/generate.test.mjs" "${GENERATOR}" "${CHECK}" "${w}/tiny" "${names}" 2>&1)"
+names="spec greedy positions eos tie cancel deadline refusals sampling stops gpu guided verdict replay"
+out="$(node "${w}/generate.test.mjs" "${GENERATOR}" "${CHECK}" "${VERDICT}" "${TESTS_DIR}/ort-web-enum-chat.mjs" "${w}/tiny" "${names}" 2>&1)"
 for name in ${names}; do
   t_case "the greedy loop in node: ${name}"
   t_assert_contains "${out}" "ok ${name}"

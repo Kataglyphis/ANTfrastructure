@@ -3207,7 +3207,9 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **CON316 — a token mask in `ort-web-generate.mjs` (TP-W6.7)** [M, ★★]. The browser loop refuses a JSON schema
       (`json_schema_unsupported`); take a per-step allowed-token mask from OxidANT's llguidance in
       `kataglyphis_text_web` and apply it before sampling. Done when the tiny model's schema case decodes its one
-      legal answer in Chrome.
+      legal answer in Chrome. In source since 2026-12-01: `generate({ guide })` masks each draw,
+      `ort-web-loader-check.js --chat` replays the fixture and its tool cases through a consumer's chat layer, and a
+      stand-in guide decodes the schema case in Chrome. Left: OxidANT's llguidance guide through `--chat`.
 - [ ] **CON327 — the chain GenAI install carries its own licence texts** [S, ★★★]. Found 2026-11-30 (TP-W2.1):
       `/usr/local/lib/onnxruntime-genai` in `:latest` and the `:winamd64` GenAI root hold no LICENSE, no
       ThirdPartyNotices.txt and no llguidance licence. The chain wheel has none either. OmniAccelerANT therefore took them

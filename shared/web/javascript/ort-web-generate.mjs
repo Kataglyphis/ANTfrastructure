@@ -1,4 +1,4 @@
-// ort-web-generate.mjs: text generation over a GenAI model directory's decoder on ORT Web, with its KV cache, greedy or seeded sampling. See the hub's docs-sites.md § Generating text with ORT Web
+// ort-web-generate.mjs: text generation over a GenAI model directory's decoder on ORT Web, with its KV cache, greedy or seeded sampling and an optional grammar's token mask. See the hub's docs-sites.md § Generating text with ORT Web
 
 /** A refusal: `code` is the text contract's error name (language-ai.md § The text contract). */
 export class TextGenerationError extends Error {
@@ -51,7 +51,7 @@ const SEED_MAX = 2 ** 31 - 1;
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 
 /** The contract's checks before any run: the budget, the sampling options, the seed, a schema, stops, the context. */
-export function checkRequest(spec, promptIds, options = {}, { decode = null } = {}) {
+export function checkRequest(spec, promptIds, options = {}, { decode = null, guide = null } = {}) {
   const budget = options.max_new_tokens;
   if (!Array.isArray(promptIds) || !promptIds.length || !promptIds.every((id) => Number.isInteger(id) && id >= 0)) throw invalid('the prompt has no token ids');
   if (!Number.isInteger(budget) || budget < 1) throw invalid(`max_new_tokens is ${budget}, not a positive integer`);
@@ -70,8 +70,8 @@ export function checkRequest(spec, promptIds, options = {}, { decode = null } = 
     let schema;
     try { schema = JSON.parse(options.json_schema); } catch { throw invalid('json_schema is not JSON'); }
     if (!isObject(schema)) throw invalid('json_schema is not a JSON object');
-    // No guidance runs in the browser, so a valid schema is refused by name instead of being ignored.
-    throw new TextGenerationError('json_schema_unsupported', 'the browser has no grammar engine: a JSON schema cannot be enforced here');
+    // Without a grammar engine a valid schema is refused by name instead of being ignored.
+    if (typeof guide !== 'function') throw new TextGenerationError('json_schema_unsupported', 'no guide was given: a JSON schema cannot be enforced without a grammar engine');
   }
   // A stop string is text, so without the tokenizer's decode it could never match and must not be dropped silently.
   if (stops.length && typeof decode !== 'function') throw new TextGenerationError('stop_unsupported', 'stop strings need a decode callback (the tokenizer)');
@@ -94,6 +94,24 @@ export function seededRandom(seed) {
 function lastRow(logits) {
   const vocab = logits.dims[logits.dims.length - 1];
   return logits.data.subarray(logits.data.length - vocab);
+}
+
+/** The row with every token the mask's bits leave out at -Infinity; bit `id & 31` of word `id >> 5` allows `id`, as llguidance lays it out. */
+export function maskRow(row, mask) {
+  const out = Float32Array.from(row);
+  let allowed = 0;
+  for (let id = 0; id < out.length; id++) {
+    if ((mask[id >>> 5] >>> (id & 31)) & 1) allowed += 1;
+    else out[id] = -Infinity;
+  }
+  if (!allowed) throw new TextGenerationError('generation_failed', 'the grammar allows no token of the vocabulary');
+  return out;
+}
+
+/** The guide's constraint for a schema; one the grammar compiler refuses is generation_failed, as GenAI reports it. */
+function constraintFor(guide, schema) {
+  if (schema === undefined || schema === null) return null;
+  try { return guide(schema); } catch (error) { throw new TextGenerationError('generation_failed', `the grammar compiler refused the schema: ${(error && error.message) || error}`); }
 }
 
 function argmax(row) {
@@ -138,10 +156,21 @@ function earliestStop(text, stops) {
   return at.length ? Math.min(...at) : -1;
 }
 
-/** The prompt in one run, then one token per run, each run's present cache fed back as the next past; greedy at temperature 0, else seeded sampling. */
+/** The prompt in one run, then one token per run, each run's present cache fed back as the next past; greedy at temperature 0, else seeded sampling.
+ * `guide(schemaJson)` compiles a schema to a constraint whose `mask()` gives the allowed ids before each draw and whose `commit(id)` takes the drawn one. */
 export async function generate({ ort, session, spec, promptIds, options = {}, onToken = () => {}, decode = null, signal = null,
-  now = () => performance.now(), random = null }) {
-  checkRequest(spec, promptIds, options, { decode });
+  now = () => performance.now(), random = null, guide = null }) {
+  checkRequest(spec, promptIds, options, { decode, guide });
+  const constraint = constraintFor(guide, options.json_schema);
+  try {
+    return await decodeLoop({ ort, session, spec, promptIds, options, onToken, decode, signal, now, random, constraint });
+  } finally {
+    // A wasm-bindgen constraint holds wasm memory until it is freed.
+    if (constraint && typeof constraint.free === 'function') constraint.free();
+  }
+}
+
+async function decodeLoop({ ort, session, spec, promptIds, options, onToken, decode, signal, now, random, constraint }) {
   const sampling = { ...DEFAULTS, ...Object.fromEntries(['temperature', 'top_p', 'top_k'].filter((k) => options[k] !== undefined).map((k) => [k, options[k]])) };
   const draw = random ?? seededRandom(options.seed ?? Math.floor(Math.random() * SEED_MAX));
   const stopIds = new Set([...spec.eos, ...(options.stop_token_ids ?? [])]);
@@ -174,7 +203,9 @@ export async function generate({ ort, session, spec, promptIds, options = {}, on
     // A GPU-held past is freed once its successor exists; a CPU one is left to the garbage collector.
     for (const old of past) if (old.location === 'gpu-buffer' && typeof old.dispose === 'function') old.dispose();
     past = presentNames.map((name) => out[name]);
-    const next = sampleToken(lastRow(out[spec.logits]), sampling, draw);
+    const row = lastRow(out[spec.logits]);
+    const next = sampleToken(constraint ? maskRow(row, constraint.mask()) : row, sampling, draw);
+    if (constraint) constraint.commit(next);
     ids.push(next);
     if (firstTokenMs === null) firstTokenMs = now() - started;
     onToken(next);
