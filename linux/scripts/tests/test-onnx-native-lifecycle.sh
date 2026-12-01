@@ -60,6 +60,8 @@ maybe_build_source_wheel() { printf 'fallback <%s> <%s> <%s> <%s>\n' "$@" >> "${
 # The pin gate has its own suite, test-cmake-compiler-cache-pin.sh.
 cmake_assert_compiler_cache_pin() { return 0; }
 assert_onnx_webgpu_static_plugin() { printf 'webgpu <%s>\n' "$1" >> "${WORK}/calls"; return "${NATIVE_WEBGPU_GATE_RC:-0}"; }
+# CON191's DNNL wheel step; test-onnx-dnnl-runtime.sh tests it and its call here.
+add_onnx_dnnl_runtime_to_wheels() { return 0; }
 # shellcheck source=/dev/null
 source "${WORK}/${backend}.sh"
 RUNNER
