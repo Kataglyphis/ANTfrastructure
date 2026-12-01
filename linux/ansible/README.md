@@ -135,7 +135,7 @@ is not caught up; start it from the UI.
 
 ## Semaphore UI
 
-`http://<pi-1>:3000`, the `semaphore` service in
+`https://<pi-1>:3443` through Caddy ([monitoring § Access](../monitoring/README.md#access)); the `semaphore` service in
 [`../homeassistant/compose.yaml`](../homeassistant/compose.yaml). The login is `SEMAPHORE_ADMIN`
 and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env`.
 

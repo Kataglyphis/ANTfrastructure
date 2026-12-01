@@ -8,17 +8,35 @@ monitored the next morning.
 | --- | --- | --- | --- |
 | node_exporter | every Linux host (`linux` group), a container `prom/node-exporter` | 9100 | [`monitoring-agents.yml`](../ansible/playbooks/monitoring-agents.yml) |
 | windows_exporter | every Windows host (`windows` group), a service from the MSI | 9182 | [`monitoring-agents.yml`](../ansible/playbooks/monitoring-agents.yml) |
-| Prometheus | pi-1 (`monitoring` group), a container beside Home Assistant | 9090 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
-| Alertmanager | pi-1 | 9093 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
-| Grafana | pi-1 | 3001 (3000 is Semaphore's) | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| Prometheus | pi-1 (`monitoring` group), a container beside Home Assistant | 9090 on localhost, HTTPS 9443 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| Alertmanager | pi-1 | 9093 on localhost, HTTPS 9444 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| Grafana | pi-1 | 3001 on localhost, HTTPS 3444 ([Access](#access)) | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| Caddy | pi-1, HTTPS in front of the four pages | 3443, 3444, 9443, 9444 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 | smartctl_exporter | each host with `smart_device` in its `main.yml` (pi-1's SSD), a privileged container | 9633 | [`monitoring-agents.yml`](../ansible/playbooks/monitoring-agents.yml) |
 | blackbox_exporter | pi-1, for the [services](#services) | 9115, localhost only | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 
-Open `http://<pi-1>:3001` for Grafana as `admin`. The first password is in the gitignored
-`../homeassistant/grafana-admin-password`. The server playbook writes that file once, and Grafana's first start makes the
-login from it. Change the password in Grafana; after that the file no longer holds it, and Grafana never reads it
-again. Prometheus is `http://<pi-1>:9090` and Alertmanager `http://<pi-1>:9093`. All three are open to the trusted
-networks only.
+## Access
+
+Every page is HTTPS through Caddy ([`caddy/Caddyfile`](caddy/Caddyfile)), a container beside the others. Each service
+itself listens on `127.0.0.1` only, so the plain ports no longer answer from the network.
+
+| Page | Address | Login |
+| --- | --- | --- |
+| Semaphore | `https://<pi-1>:3443` | Semaphore's own |
+| Grafana | `https://<pi-1>:3444` | Grafana's own, `admin` |
+| Prometheus | `https://<pi-1>:9443` | `admin` and the password in the gitignored `../homeassistant/monitoring-web-password` |
+| Alertmanager | `https://<pi-1>:9444` | the same |
+
+The four ports are open to `monitoring_trusted_networks` only. The certificates come from Caddy's own CA, which lives
+in the `caddy-data` volume: nothing is asked of Let's Encrypt, and nothing leaves the home network. A browser warns once
+per device. To end the warning, install Caddy's root on the device; it is
+`.../volumes/default/homeassistant_caddy-data/_data/caddy/pki/authorities/local/root.crt` in nerdctl's data on pi-1.
+The server playbook writes the password once and hashes it with Caddy, on stdin. A new password in the file makes the
+next run hash it again. The phone's alert messages name these ports.
+
+Grafana's first password is in the gitignored `../homeassistant/grafana-admin-password`. The server playbook writes that
+file once, and Grafana's first start makes the login from it. Change the password in Grafana; after that the file no
+longer holds it, and Grafana never reads it again.
 
 ## The exporters
 
@@ -142,7 +160,7 @@ of `host: internet` (`internet-dns`, `internet-https`). A held-back alert still 
 time; if it still fires at 07:00 it is sent then. A critical alert (a host or service down, power, memory on pi-1, a
 read-only disk) is sent at any hour.
 
-To silence an alert, for example during work on a host, open Alertmanager at `http://<pi-1>:9093`, choose *New
+To silence an alert, for example during work on a host, open Alertmanager at `https://<pi-1>:9444`, choose *New
 Silence* and match on `instance`.
 
 ## Services
@@ -219,5 +237,7 @@ short-lived certificates. On pi-1:
 
 ## Not covered
 
-Logs, traces, application metrics, and TLS or basic auth on the exporters; the firewall is their only protection.
+Logs, traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
+Semaphore's own login is still read from `semaphore.env` through compose's `env_file`, whose values nerdctl writes
+into the command line it logs.
 Everything runs on pi-1, so pi-1 itself going down raises no alert. An external dead man's switch would close that gap.

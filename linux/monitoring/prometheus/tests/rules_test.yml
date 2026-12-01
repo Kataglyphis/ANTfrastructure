@@ -120,6 +120,9 @@ tests:
         values: '259200x90'
       - series: 'probe_ssl_earliest_cert_expiry{job="probe", instance="webserver", module="http_self_signed"}'
         values: '108000x90'
+      # Caddy's 12-hour certificate behind Semaphore: renewed by itself, never reported.
+      - series: 'probe_ssl_earliest_cert_expiry{job="probe", instance="semaphore", module="https_local_ca"}'
+        values: '43200x90'
     alert_rule_test:
       - eval_time: 70m
         alertname: CertificateExpiresSoon

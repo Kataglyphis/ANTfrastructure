@@ -26,7 +26,7 @@ automation:
                 data:
                   notification_id: "{{ tag }}"
                   title: "Semaphore: {{ title }} failed"
-                  message: "{{ task.text | default('') }}. The log is in Semaphore, port 3000 on this host."
+                  message: "{{ task.text | default('') }}. The log is in Semaphore, https port 3443 on this host."
               - variables:
                   open: "{{ states('input_text.semaphore_failed').split() }}"
               - action: input_text.set_value
@@ -123,7 +123,7 @@ automation:
                     what: "{{ state_attr(repeat.item, 'friendly_name') }}"
                     text: >-
                       No green run since {{ state_attr(repeat.item, 'last_ok') }}.
-                      A run that never starts sends no failure: look at Semaphore, port 3000 on this host.
+                      A run that never starts sends no failure: look at Semaphore, https port 3443 on this host.
                 - action: persistent_notification.create
                   data:
                     notification_id: "{{ repeat.item | slugify }}"

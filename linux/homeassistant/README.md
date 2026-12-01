@@ -12,7 +12,7 @@ nerdctl compose -f linux/homeassistant/compose.yaml up -d
 ```
 
 Home Assistant uses host networking — UI at `http://<host>:8123`, glances at
-port 61206, Semaphore at port 3000.
+port 61206, Semaphore at `https://<host>:3443` (through Caddy, [monitoring § Access](../monitoring/README.md#access)).
 
 ## Tracked vs Live State
 

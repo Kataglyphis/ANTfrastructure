@@ -21,3 +21,5 @@ semaphore.env
 grafana-admin-password
 # The long-lived token Prometheus reads Home Assistant's energy sensors with (../monitoring/README.md#home-assistant).
 prometheus-token
+# The password of the monitoring's HTTPS pages (Prometheus, Alertmanager), written once by ../ansible/playbooks/monitoring-server.yml.
+monitoring-web-password

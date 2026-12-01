@@ -38,6 +38,8 @@ services:
       SEMAPHORE_SCHEDULE_TIMEZONE: Europe/Berlin
       # /api/metrics for Prometheus (../monitoring/README.md#semaphore): run counts and durations per template.
       SEMAPHORE_METRICS_ENABLED: "true"
+      # Reached through Caddy's HTTPS on 3443 (caddy below); the plain port answers this host only.
+      SEMAPHORE_INTERFACE: 127.0.0.1
     volumes:
       - semaphore-data:/var/lib/semaphore
       - semaphore-config:/etc/semaphore
@@ -58,7 +60,8 @@ services:
       - --config.file=/etc/prometheus/config/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=30d
-      - --web.listen-address=:9090
+      # Caddy's HTTPS on 9443 is the way in from the network (caddy below).
+      - --web.listen-address=127.0.0.1:9090
       # The server playbook reloads the config with a POST to /-/reload.
       - --web.enable-lifecycle
     environment:
@@ -79,7 +82,7 @@ services:
     command:
       - --config.file=/etc/alertmanager/config/alertmanager.yml
       - --storage.path=/alertmanager
-      - --web.listen-address=:9093
+      - --web.listen-address=127.0.0.1:9093
       # One instance: no cluster port.
       - --cluster.listen-address=
     environment:
@@ -118,6 +121,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-admin-password
       # 3000 is Semaphore's.
       GF_SERVER_HTTP_PORT: "3001"
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
       GF_SECURITY_ADMIN_USER: admin
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -129,9 +133,29 @@ services:
       - ../monitoring/generated/dashboards:/var/lib/grafana-dashboards:ro
       - ./grafana-admin-password:/run/secrets/grafana-admin-password:ro
 
+  # HTTPS for Semaphore, Grafana, Prometheus and Alertmanager (../monitoring/README.md#access).
+  caddy:
+    container_name: caddy
+    image: caddy:2.11.9
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 128m
+    command: [caddy, run, --config, /etc/caddy/config/Caddyfile, --adapter, caddyfile]
+    # CADDY_HOST, the address the certificates are made for; written by the server run, not a secret.
+    env_file: ../monitoring/generated/caddy/caddy.env
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - ../monitoring/caddy:/etc/caddy/config:ro
+      - ../monitoring/generated/caddy:/etc/caddy/generated:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   semaphore-data:
   semaphore-config:
   prometheus-data:
   alertmanager-data:
   grafana-data:
+  caddy-data:
+  caddy-config:

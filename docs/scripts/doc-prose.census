@@ -322,7 +322,7 @@ linux/hailo-sdk/README.md | ids-per-k | 0.0
 linux/hailo-sdk/README.md | bold-per-k | 4.0
 linux/homeassistant/README.md | avg-sentence | 20.8
 linux/homeassistant/README.md | long-share | 16.1
-linux/homeassistant/README.md | ids-per-k | 9.5
+linux/homeassistant/README.md | ids-per-k | 9.4
 linux/homeassistant/README.md | bold-per-k | 4.3
 linux/jetson-webcam/README.md | avg-sentence | 20.3
 linux/jetson-webcam/README.md | long-share | 20.0

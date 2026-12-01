@@ -11,7 +11,8 @@ groups:
 
       # Let's Encrypt's short-lived certificates last under 7 days and Caddy renews them at about 2.2 days left; under 36 hours means renewal failed.
       - alert: CertificateExpiresSoon
-        expr: probe_ssl_earliest_cert_expiry - time() < 36 * 3600
+        # Caddy's own CA issues 12-hour certificates and renews them by itself; those are not counted.
+        expr: probe_ssl_earliest_cert_expiry{module!="https_local_ca"} - time() < 36 * 3600
         for: 1h
         labels: {severity: warning}
         annotations:

@@ -59,6 +59,7 @@ scrape_configs:
     scrape_interval: 60s
     authorization:
       credentials_file: /etc/prometheus/secrets/homeassistant-token
-    static_configs:
-      - targets: ["127.0.0.1:8123"]
+    # A target only once the token exists: Home Assistant bans an address after a few failed logins, 127.0.0.1 too.
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/homeassistant.json"]
 
