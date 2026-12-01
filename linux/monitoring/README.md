@@ -89,6 +89,12 @@ The server playbook downloads two dashboards from grafana.com at a pinned revisi
 renamed two metrics the Windows dashboard reads, and the playbook rewrites those. A few of its panels still read
 metrics that windows_exporter no longer has (the CPU's frequency in MHz, virtual memory, processes), so those stay empty.
 
+## Backup
+
+The weekly *Back up to the NAS* takes a snapshot of Grafana's database, with its users, its password and what was
+changed in its UI, into pi-1's encrypted bundle (`backup_sqlite_snapshots` in pi-1's host_vars). The dashboards and all
+configuration are in this repository. Prometheus' 30 days of data are not backed up.
+
 ## Versions
 
 The images are pinned in the compose files, and Renovate proposes each new one. `windows_exporter_version` and

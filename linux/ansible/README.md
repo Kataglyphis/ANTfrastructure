@@ -332,7 +332,7 @@ CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_del
 `backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_aio_repo` and
 `backup_nextcloud_aio_archives_list`, `backup_max_age_hours`, `backup_homeassistant_keep`,
 `backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
-that is snapshotted before the bundle). The template is `host_vars/pi-2.yml.example`.
+that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/pi-2.yml.example`.
 
 ### Restoring
 
