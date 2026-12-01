@@ -25,6 +25,8 @@ END = "<!-- parity-matrix:end -->"
 CELL_KEYS = frozenset({"test", "gap", "na", "approved"})
 APPROVED = re.compile(r"^\S.*\b\d{4}-\d{2}-\d{2}\b")
 WORD = {"test": "yes", "partial": "part", "gap": "no", "na": "n/a"}
+LEGEND = ("`yes` a test proves it, `part` a test proves part and a row closes the rest, "
+          "`no` a row closes it, `n/a` approved as not applicable.")
 
 
 class Problem(NamedTuple):
@@ -210,8 +212,7 @@ def render(doc: dict, manifest: str) -> str:
             + " | ".join(_cell_word(doc.get("cells", {}).get(t["id"], {}).get(f["id"], {})) for t in targets) + " |"
             for f in doc["feature"]]
     out = [BEGIN, f"<!-- Rendered from {manifest} by the hub's parity_manifest.py --write; edit the manifest. -->",
-           "", head, rule, *rows, "", "`yes` a test proves it, `part` a test proves part and a row closes the rest, "
-           "`no` a row closes it, `n/a` approved as not applicable.", ""]
+           "", head, rule, *rows, "", LEGEND, ""]
     opened, na = _open_lines(doc), _na_lines(doc)
     if opened:
         out += ["The rows that close the `part` and `no` cells:", "", *opened, ""]
