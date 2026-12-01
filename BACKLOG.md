@@ -3154,8 +3154,9 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 - [ ] **CON308 — tool calls in the family text contract (TP-W6.1)** [S, ★★★]. The cases are in
       `shared/contracts/openai-tool-calls.json` and the tiny model's `tool_cases` (2026-12-01;
-      `test-openai-stream-lines.sh` fails readers that drop, merge or reorder a call). Left: OrchestrANT's and
-      OmniAccelerANT's endpoint readers replay the file; OxidANT's replay is TP-W6.2.
+      `test-openai-stream-lines.sh` fails readers that drop, merge or reorder a call). OrchestrANT replays it
+      (`e6e1e38`, `test_tool_calls_contract.py`, `test_geniex_toolcall_shim.py`). Left: OmniAccelerANT's endpoint
+      reader replays the file; OxidANT's replay is TP-W6.2.
 - [ ] **CON309 — espup and ESP-IDF in `:latest`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything
