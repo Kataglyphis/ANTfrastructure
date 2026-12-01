@@ -198,6 +198,9 @@ case_tree no-probe
 rm "${t}/web/ort-webgpu-factory-probe.LICENSE"
 t_assert_fails stage
 
+# bundles: the JS bundle files every staged build lists, in manifest order.
+bundles() { mf "' '.join(f['file'] for b in m['builds'] for f in b['files'] if f['role'] == 'bundle')"; }
+
 t_case "a build without its JS bundle is refused unless --no-js-bundles says so, and the manifest records it"
 case_tree no-bundles
 rm "${t}/web/"ort.wasm*.mjs
@@ -205,7 +208,7 @@ t_assert_fails stage
 t_assert_contains "$(log)" "no ort.wasm*.mjs bundle"
 t_assert_ok stage --no-js-bundles
 t_assert_eq "False" "$(mf "m['js_bundles']")"
-t_assert_eq "" "$(mf "' '.join(f['file'] for b in m['builds'] for f in b['files'] if f['role'] == 'bundle')")"
+t_assert_eq "" "$(bundles)"
 
 t_case "--js-dir takes every build's bundles from that directory alone, as the arm64 image needs the npm JS"
 case_tree js-dir
@@ -213,7 +216,7 @@ mkdir "${t}/npm"
 for bundle in ort.jspi.min.mjs ort.webgpu.min.mjs ort.wasm.min.mjs ort.wasm.min.mjs.map; do printf 'npm %s' "${bundle}" > "${t}/npm/${bundle}"; done
 rm "${t}/web/"ort.*mjs*
 t_assert_ok stage --js-dir "${t}/npm"
-t_assert_eq "ort.jspi.min.mjs ort.webgpu.min.mjs ort.wasm.min.mjs" "$(mf "' '.join(f['file'] for b in m['builds'] for f in b['files'] if f['role'] == 'bundle')")"
+t_assert_eq "ort.jspi.min.mjs ort.webgpu.min.mjs ort.wasm.min.mjs" "$(bundles)"
 t_assert_eq "npm ort.wasm.min.mjs" "$(cat "${t}/out/$(mf "m['builds'][2]['path']")ort.wasm.min.mjs")"
 rm -rf "${t}/out" "${t}/npm/ort.webgpu.min.mjs"
 t_assert_fails stage --js-dir "${t}/npm"

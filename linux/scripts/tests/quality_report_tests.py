@@ -221,8 +221,12 @@ class Checkouts(unittest.TestCase):
         counts = {slug: metrics[f"suppressions.{slug}"]["value"]
                   for slug in ("rust_allow", "no_qa", "shellcheck_disable", "dart_ignore", "no_lint")}
         self.assertEqual(counts, dict.fromkeys(counts, 1))
-        self.assertIn("dead_code", " ".join(metrics["suppressions.rust_allow"]["members"]))
-        self.assertIn("E501", " ".join(metrics["suppressions.no_qa"]["members"]))
+        rust, noqa = (metrics[f"suppressions.{slug}"]["members"] for slug in ("rust_allow", "no_qa"))
+        self.assertIsInstance(rust, list)
+        self.assertIsInstance(noqa, list)
+        assert isinstance(rust, list) and isinstance(noqa, list)  # noqa: S101 -- narrows the type for ty
+        self.assertIn("dead_code", " ".join(map(str, rust)))
+        self.assertIn("E501", " ".join(map(str, noqa)))
 
     def test_agents_drift_is_measured_with_its_rows(self) -> None:
         files = {"AGENTS.md": "# AGENTS.md\n", "l.txt": "", "d/p.md": "# page\n",

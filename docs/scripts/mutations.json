@@ -70176,7 +70176,7 @@
   "why": "a shellcheck directive is a comment and must still count"
  },
  {
-  "id": "quality-report.shell-comment-not-collected",
+  "id": "code-size.shell-comment-not-collected",
   "target": "linux/scripts/verify_code_size.py",
   "find": "                comments.append(line[start:])",
   "replace": "                comments.append(\"\")",
