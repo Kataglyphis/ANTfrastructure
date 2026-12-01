@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — the ORT census's RUNPATH core is the full-version one
+
+- `ort_census_probe.py` takes only `libonnxruntime.so.X.Y.Z` as a dlopen user's RUNPATH core. The amd bundle's
+  `capi` holds the plugin MIGraphX EP's core `libonnxruntime.so.1` beside the wheel's, so OrchestrANT's
+  `gpu-amd-linux-x64` package failed G6 as UNRESOLVED on `b2f7a2e`. One mutation recipe holds the rule.
+
 ## 2026-12-01 — consumer lanes: a repository without a quality lane it needs fails
 
 - `verify_consumer_lanes.py` fails a family repository whose tree needs one of `lint-gates`, `submodule-pins`,

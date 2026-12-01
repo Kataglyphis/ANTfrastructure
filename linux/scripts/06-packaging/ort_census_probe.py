@@ -54,8 +54,8 @@ def emit(*fields: object) -> None:
     print("\t".join("-" if f in (None, "") else str(f) for f in fields))
 
 
-# A wheel names its core by the full version, beside its provider libraries.
-VERSIONED_CORE = re.compile(r"libonnxruntime\.so\.\d+(?:\.\d+)*")
+# A wheel names its core by the full version; the amd bundle's plugin core .so.1 beside it is no second one.
+VERSIONED_CORE = re.compile(r"libonnxruntime\.so\.\d+\.\d+\.\d+")
 
 
 def expand_origin(dirs: list[str], importer: str) -> list[str]:

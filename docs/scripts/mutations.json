@@ -33081,6 +33081,14 @@
   "why": "two versioned cores in one RUNPATH name no one file, so the census cannot say which the importer opens"
  },
  {
+  "id": "ort-census.dlopen-runpath-full-version",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "VERSIONED_CORE = re.compile(r\"libonnxruntime\\.so\\.\\d+\\.\\d+\\.\\d+\")",
+  "replace": "VERSIONED_CORE = re.compile(r\"libonnxruntime\\.so\\.\\d+(?:\\.\\d+)*\")",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the amd bundle's plugin core libonnxruntime.so.1 sits beside the wheel's full-version core and is not a second one a dlopen user opens"
+ },
+ {
   "id": "package.ort-wheel-existing-text",
   "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
   "find": " or target.read_bytes() != content",
