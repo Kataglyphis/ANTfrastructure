@@ -3205,12 +3205,15 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       backlog of its own. Compile DEIM-D-FINE-N with Hailo's Dataflow Compiler, int8 calibration, a contract against
       the fp32 model; whether DEIM compiles is unknown. Blocked on the owner accepting the Dataflow Compiler's EULA.
       Done when a ModelANT release carries the HEF and its contract passes on a Pi 5 AI HAT+ 2.
-- [ ] **CON316 — a token mask in `ort-web-generate.mjs` (TP-W6.7)** [M, ★★]. The browser loop refuses a JSON schema
-      (`json_schema_unsupported`); take a per-step allowed-token mask from OxidANT's llguidance in
-      `kataglyphis_text_web` and apply it before sampling. Done when the tiny model's schema case decodes its one
-      legal answer in Chrome. In source since 2026-12-01: `generate({ guide })` masks each draw,
-      `ort-web-loader-check.js --chat` replays the fixture and its tool cases through a consumer's chat layer, and a
-      stand-in guide decodes the schema case in Chrome. Left: OxidANT's llguidance guide through `--chat`.
+- [x] **CON316 — a token mask in `ort-web-generate.mjs` (TP-W6.7)** [M, ★★]. Done 2026-12-02: `generate({ guide })`
+      masks each draw (34c344de5), and OxidANT d86529c6's llguidance guide (`kataglyphis_text_web`) replays the tiny
+      model through `ort-web-loader-check.js --chat` in the image's Chrome: 16 of 16 cases agree, the schema case
+      `[55,256] stop`, both forced calls `pick {"n":7}` (`text-web-chrome.sh`).
+- [ ] **CON337 — `verify_doc_prose.py --write` and `test-doc-numbers.sh --update` write CRLF on Windows** [S, ★].
+      Found 2026-12-02: run from Git Bash, both rewrite their file with CRLF (`docs/scripts/doc-prose.census` went in
+      as `i/crlf`, 820 changed lines, until the commit was redone). Write with `newline='
+'`. Done when a Git Bash run
+      leaves `git ls-files --eol` at `i/lf w/lf` for both files.
 - [ ] **CON327 — the chain GenAI install carries its own licence texts** [S, ★★★]. Found 2026-11-30 (TP-W2.1):
       `/usr/local/lib/onnxruntime-genai` in `:latest` and the `:winamd64` GenAI root hold no LICENSE, no
       ThirdPartyNotices.txt and no llguidance licence. The chain wheel has none either. OmniAccelerANT therefore took them
