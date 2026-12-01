@@ -25,6 +25,9 @@ inhibit_rules:
   - source_matchers: ['alertname="HostDown"']
     target_matchers: ['alertname!="HostDown"']
     equal: [host]
+  # Without the internet, the outside probes fail too.
+  - source_matchers: ['alertname="InternetDown"']
+    target_matchers: ['alertname="ServiceDown"', 'host="internet"']
   - source_matchers: ['alertname="ControlNodeMemoryLow"']
     target_matchers: ['alertname="ServiceDown"']
     equal: [host]

@@ -36,6 +36,9 @@ writes it for the textfile collector, from two timers. Every minute it writes th
 get_throttled`: under-voltage, a capped clock, throttling and the soft temperature limit, each now and since boot. It
 also writes since when `/var/run/reboot-required` has asked for a reboot. Every hour it writes how many packages apt
 would upgrade. Debian on the Pis writes no reboot marker; `update.yml` decides those reboots from the kernel itself.
+On a host with `fritzbox_address` in its private.yml (pi-1), it also asks the router every minute over UPnP, which
+needs no login. It writes whether the link and the connection are up, the connection's uptime, the line's synced
+speed and the bytes through the WAN.
 
 **The disks' health.** A host with `smart_device` in its tracked `host_vars/<host>/main.yml` runs the SMART exporter
 from [`../ansible/files/smartctl-exporter/compose.yaml`](../ansible/files/smartctl-exporter/compose.yaml). It reads that
@@ -111,6 +114,9 @@ host_vars).
 | `DiskWornOut` | an SSD's wear value is within 20 of its vendor's threshold | at once |
 | `DiskHot` | a disk is over 60 °C | 30 min |
 | `ServiceDown` | a [probed service](#services) does not answer | 5 min |
+| `InternetDown` | the router reports the link or the connection down | 3 min |
+| `RouterUnreachable` | the router does not answer its UPnP status | 5 min |
+| `InternetReconnected` | the connection came up again (the line may do so once a night by itself) | at once |
 | `CertificateExpiresSoon` | a probed certificate expires in under 36 hours | 1 h |
 | `AlertDeliveryFailing` | Alertmanager cannot deliver; since it delivers this one the same way, look in Grafana | 15 min |
 | `AlertRulesFailing`, `MonitoringConfigNotLoaded` | a rule cannot be evaluated, or a new config did not load | 5 min |
@@ -127,7 +133,8 @@ a persistent notification, and its end into a push that replaces it. A repeat ev
 **One outage, one alert.** Every target carries a `host` label: the inventory name for an exporter, and for a probe
 the host that serves it (`host` in `monitoring_probes`; a device without one is its own host). While `HostDown` fires
 for a host, Alertmanager holds back every other alert with the same `host`. While `ControlNodeMemoryLow` fires, it holds
-back pi-1's `ServiceDown` alerts, which a starved pi-1 causes. A held-back alert still shows at port 9093.
+back pi-1's `ServiceDown` alerts, which a starved pi-1 causes. While `InternetDown` fires, it holds back the probes
+of `host: internet` (`internet-dns`, `internet-https`). A held-back alert still shows at port 9093.
 
 **Warnings wait for the morning.** An alert with `severity: warning` is not sent between 22:00 and 07:00 Berlin
 time; if it still fires at 07:00 it is sent then. A critical alert (a host or service down, power, memory on pi-1, a
@@ -147,6 +154,7 @@ has a `name` (its `instance` label), a `target` (a URL, or `host:port`), a `modu
 | `http_2xx` (default) | the page answers 2xx after redirects; an HTTPS certificate must be valid |
 | `http_self_signed` | the same, the certificate's chain unchecked; its expiry still counts (the webserver) |
 | `tcp_connect` | the port accepts a connection (the NAS share, Garage, MQTT) |
+| `dns_external` | a resolver outside the home network answers a name (`internet-dns`) |
 
 On 2026-12-01 these are Home Assistant, Semaphore, Grafana, the webserver, the three cat cams, the three Tasmota plugs,
 the bitShake reader, Nextcloud, the NAS share, Garage and MQTT. A new probe is a line in the list; the next night's

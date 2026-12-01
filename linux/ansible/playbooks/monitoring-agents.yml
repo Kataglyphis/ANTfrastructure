@@ -138,8 +138,15 @@
         src: "{{ agents_files }}/{{ item }}"
         dest: "/etc/systemd/system/{{ item }}"
         mode: "0644"
-      loop: [fleet-textfile@.service, fleet-textfile-fast.timer, fleet-textfile-apt.timer]
+      loop: [fleet-textfile@.service, fleet-textfile-fast.timer, fleet-textfile-apt.timer, fleet-textfile-fritzbox.timer]
       register: agents_textfile_units
+
+    - name: Tell fleet-textfile.sh the router's address
+      ansible.builtin.copy:
+        dest: /etc/default/fleet-textfile
+        content: "FRITZBOX_ADDRESS={{ fritzbox_address }}\n"
+        mode: "0644"
+      when: fritzbox_address is defined
 
     - name: Start the timers now and at boot
       ansible.builtin.systemd_service:
@@ -147,7 +154,7 @@
         enabled: true
         state: started
         daemon_reload: "{{ agents_textfile_units.changed }}"
-      loop: [fleet-textfile-fast.timer, fleet-textfile-apt.timer]
+      loop: "{{ ['fleet-textfile-fast.timer', 'fleet-textfile-apt.timer'] + (['fleet-textfile-fritzbox.timer'] if fritzbox_address is defined else []) }}"
 
     - name: Run node_exporter
       ansible.builtin.include_tasks: ../tasks/compose-service.yml

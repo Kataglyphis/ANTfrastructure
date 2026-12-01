@@ -16,3 +16,26 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "The certificate of {{ $labels.instance }} expires in {{ $value | humanizeDuration }}"
+
+      # The router's own view (fleet-textfile.sh fritzbox on pi-1) and the probes host: internet agree; one outage, one alert.
+      - alert: InternetDown
+        expr: fleet_fritzbox_connected == 0 or fleet_fritzbox_link_up == 0
+        for: 3m
+        labels: {severity: critical, host: internet}
+        annotations:
+          summary: "The internet connection is down (the router reports it)"
+
+      - alert: RouterUnreachable
+        expr: fleet_fritzbox_up == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "The router does not answer its UPnP status"
+
+      # The connection's uptime starts again: a reconnect, which the line may also do once a night by itself.
+      - alert: InternetReconnected
+        expr: resets(fleet_fritzbox_connection_uptime_seconds[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The internet connection came up again just now"
+

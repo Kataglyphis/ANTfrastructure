@@ -148,11 +148,11 @@
       changed_when: false
       check_mode: false
 
-    - name: Reload Prometheus and Alertmanager on their current config
+    - name: Reload Prometheus, Alertmanager and the blackbox exporter on their current config
       ansible.builtin.uri:
         url: "http://127.0.0.1:{{ item }}/-/reload"
         method: POST
-      loop: ["9090", "9093"]
+      loop: ["9090", "9093", "9115"]
       changed_when: false
 
     # File discovery rereads the target files within a few seconds; a scrape every 30 s.

@@ -146,3 +146,17 @@ tests:
           - exp_labels: {severity: warning, job: smart, instance: pi-1, device: sda, attribute_name: Reallocated_Sector_Ct, attribute_value_type: raw}
             exp_annotations: {summary: "The disk sda of pi-1 moved sectors away from bad ones today"}
 
+  - name: the router reporting the connection down is InternetDown after 3 minutes
+    interval: 1m
+    input_series:
+      - series: 'fleet_fritzbox_connected{job="node", instance="pi-1", host="pi-1"}'
+        values: '1 0x6'
+      - series: 'fleet_fritzbox_link_up{job="node", instance="pi-1", host="pi-1"}'
+        values: '1x6'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: InternetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, host: internet, job: node, instance: pi-1}
+            exp_annotations: {summary: "The internet connection is down (the router reports it)"}
+

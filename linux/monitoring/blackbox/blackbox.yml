@@ -15,6 +15,15 @@ modules:
       follow_redirects: true
       tls_config:
         insecure_skip_verify: true
+  # Whether the internet answers names: a resolver outside the home network.
+  dns_external:
+    prober: dns
+    timeout: 5s
+    dns:
+      preferred_ip_protocol: ip4
+      query_name: example.org
+      query_type: A
+      valid_rcodes: [NOERROR]
   tcp_connect:
     prober: tcp
     timeout: 5s
