@@ -240,8 +240,8 @@ if [ "${#GST_PLUGINS[@]}" -gt 0 ]; then
 fi
 
 info "== ELF closure"
-# G6 needs the chain ORT byte-identical, so it is protected and preloaded; oneDNN is absent image-wide, unloaded unless asked for.
-ALLOWED_UNRESOLVED=(libdnnl.so.3)
+# G6 needs the chain ORT byte-identical, so it is protected and preloaded; the DNNL wheel carries its libdnnl.so.3 (CON191).
+ALLOWED_UNRESOLVED=()
 HOST_GPU_SONAMES=()
 closure_args=()
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"

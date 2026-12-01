@@ -10,8 +10,8 @@ $script:OrtBuildScript = 'windows\scripts\build\Build-OnnxFromSource.ps1'
 $script:OrtWebGpuBuildFunction = @('Get-OrtWebGpuPlan', 'Get-OrtWebGpuPin', 'Get-OrtDepsRow', 'Assert-OrtDependencyArchiveSha1', 'Get-OrtDawnDepsEntry', 'Get-OrtDawnPatchName',
     'Get-OrtDawnRequiredDep', 'Get-OrtDawnDepsProbeSource', 'Invoke-OrtDawnDepsProbe', 'ConvertTo-OrtDawnDepPin', 'Save-OrtDawnDep', 'Expand-OrtZipMember',
     'Expand-OrtWebGpuDxc', 'Expand-OrtDawnArchive', 'Invoke-DawnPrebuiltDxcPatch', 'Resolve-GnuPatchExe', 'Initialize-OrtWebGpuInput',
-    'Get-OrtWebGpuCmakeArgs', 'Get-OrtWebGpuConfigureFinding', 'Install-OrtWebGpuRuntime', 'Get-OrtWebGpuWheelFinding',
-    'Get-OrtDxcNoticeTitle', 'Add-OrtWebGpuWheelNotice', 'Get-OrtWebGpuWheelReport', 'Get-OrtWebGpuFeatureMarker')
+    'Get-OrtWebGpuCmakeArgs', 'Get-OrtCacheValueFinding', 'Get-OrtWebGpuConfigureFinding', 'Install-OrtWebGpuRuntime', 'Get-OrtWebGpuWheelFinding',
+    'Get-OrtDxcNoticeTitle', 'Add-OrtWheelNotice', 'Add-OrtWebGpuWheelNotice', 'Get-OrtWebGpuWheelReport', 'Get-OrtWebGpuFeatureMarker')
 # ORT v1.31.1 cmake/deps.txt, verbatim: the row Get-OrtDawnDepsEntry grades.
 $script:OrtDawnRow = 'dawn;https://github.com/google/dawn/archive/refs/tags/v20260916.214021.zip;514e914f23a0787213c89eed879f74b5e275690d'
 # Dawn v20260916.214021 third_party/CMakeLists.txt, the block Invoke-DawnPrebuiltDxcPatch rewrites (verbatim).
@@ -353,7 +353,7 @@ Describe 'Build-OnnxFromSource WebGPU: cmake args, configure/install/wheel gates
             Assert-Throws { Add-OrtWebGpuWheelNotice -BuildDir $build -DxcDir $dxc -DxcVersion 'v1' } 'no notices file' -MessagePattern 'POST_BUILD copy moved'
             [System.IO.File]::WriteAllText($notices, 'x')
             Get-ChildItem -LiteralPath (Join-Path $dxc 'licenses') | Remove-Item
-            Assert-Throws { Add-OrtWebGpuWheelNotice -BuildDir $build -DxcDir $dxc -DxcVersion 'v1' } 'no licence texts' -MessagePattern 'no DXC licence texts'
+            Assert-Throws { Add-OrtWebGpuWheelNotice -BuildDir $build -DxcDir $dxc -DxcVersion 'v1' } 'no licence texts' -MessagePattern 'no licence texts to append for DirectXShaderCompiler'
         }
     }
 

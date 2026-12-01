@@ -766,6 +766,15 @@ DirectML is **ON** as of backlog #113 ([`windows-cross-builds.md`](windows-cross
 - **The CUDA plugin EP** when the NVIDIA layer is the parent (`onnxruntime_BUILD_CUDA_EP_AS_PLUGIN`
   at `CUDA_VERSION`); TensorRT is its own plugin stage
   ([windows-cross-builds.md](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
+- **XNNPACK and DNNL EPs, amd64 only** (`USE_XNNPACK`, `USE_DNNL`), as the Linux chain builds them; the arm64
+  bundle keeps neither. `Get-OrtCpuEpConfigureFinding` fails the build when CMakeCache drops either switch.
+  XNNPACK links into `onnxruntime.dll`. ORT's ExternalProject clones oneDNN under `build\dnnl`, and
+  `cmake --install` skips its `dnnl.dll`, so `Install-OrtDnnlRuntime` stages it beside
+  `onnxruntime_providers_dnnl.dll` with oneDNN's `LICENSE` and `THIRD-PARTY-PROGRAMS` under
+  `licenses\onednn`, writes `provenance\onednn.json` (clone commit and origin), and appends both texts to the
+  wheel's `ThirdPartyNotices.txt`. `Get-OrtDnnlWheelFinding` requires the wheel's `capi\dnnl.dll` to be those
+  bytes. The smoke opens a session on each EP and requires it in `get_providers()`, since a listed provider
+  whose DLL fails to load is not registered.
 - Patches build.ninja for the MSVC-only `/experimental:external`. Runs under VsDevCmd for MASM
   (`.asm` files).
 - **AVX-512/AMX: per-TU only.** Global flags stay OFF: they crashed protoc AND ort's own DLL init at

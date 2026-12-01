@@ -19,15 +19,27 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-01 — the fleet's monitoring: fewer, truer alerts, disks, internet, backups read back, drift, HTTPS
+## 2026-12-01 — the DNNL EP ships the `libdnnl.so.3` it links (CON191, awaiting the image build)
 
-- One outage, one alert: targets carry a `host` label, a host that is down holds back its other alerts, and warnings
-  wait until 07:00. A host's behaviour is tracked in `host_vars/<host>/main.yml`, its secrets in a gitignored
-  `private.yml`.
-- pi-1's SSD reports SMART; the FRITZ!Box's WAN and two outside probes watch the internet; each backup reads its
-  copies on the NAS back; *Check for drift* fails when a dry run would change a host.
-- A fleet overview dashboard lives in the repository; Home Assistant's energy sensors are ready for Prometheus once a
-  token is there. Semaphore, Grafana, Prometheus and Alertmanager are HTTPS through Caddy on 3443, 3444, 9443, 9444.
+- The provider's only RUNPATH beside `$ORIGIN` was ORT's build tree, so `:latest` had no `libdnnl.so.3` and an
+  explicit DNNL session fell back to the CPU. `lib/dnnl-runtime.sh` copies it from `dnnl/install` into
+  `onnxruntime-cpu/lib/` and repacks each DNNL wheel, GIL and free-threaded, with it in `capi/`. oneDNN's
+  `LICENSE` and `THIRD-PARTY-PROGRAMS` go to `licenses/oneDNN` in both, and a missing text refuses the build.
+- `python-app-bundle.sh` no longer allows `libdnnl.so.3` to stay unresolved, and `deps.json` lists oneDNN.
+- `test-onnx-dnnl-runtime.sh` covers it over a fake build tree; six new `ort-chain.dnnl-*` recipes bite.
+
+## 2026-12-01 — the Windows chain ORT builds the XNNPACK and DNNL EPs on amd64 (CON319)
+
+- `Build-OnnxFromSource.ps1` configured neither, so `:winamd64`'s ORT 1.31 answered "XnnpackExecutionProvider is absent"
+  (DNNL alike) to OxidANT's `kataglyphis_py_bridge`. amd64 now adds `onnxruntime_USE_XNNPACK=ON` and
+  `onnxruntime_USE_DNNL=ON`, as the Linux chain does; arm64 is unchanged. A configure gate fails on either switch
+  left OFF in CMakeCache.
+- `dnnl.dll` is staged beside `onnxruntime_providers_dnnl.dll` with oneDNN's `LICENSE` and `THIRD-PARTY-PROGRAMS`,
+  a `provenance\onednn.json` manifest and a notice in the wheel's `ThirdPartyNotices.txt`. A wheel gate requires
+  the provider, those `dnnl.dll` bytes and the notice in `capi`. `deps.json` gains XNNPACK and oneDNN rows.
+- `Test-Container.ps1` opens a session on each EP and requires it in `get_providers()`.
+  `SourceBuild.OrtCpuEp.Tests.ps1` covers the args, both gates and the staging, and 14 new mutation recipes bite.
+  Nothing is image-built yet: the next `:winamd64` chain is the proof, and CON319 stays open until it passes.
 
 ## 2026-12-01 — `set-docker-data-root` retries a failed Docker start
 
@@ -52,6 +64,16 @@
 - `test-python-lint-gate.sh` checks the bound and a finding in the first and the last batch over 130 files
   with a logging `ruff` on PATH. Three new mutation recipes bite, and `python-lint.gate-tier-neutered` follows
   the script.
+
+## 2026-12-01 — the fleet's monitoring: fewer, truer alerts, disks, internet, backups read back, drift, HTTPS
+
+- One outage, one alert: targets carry a `host` label, a host that is down holds back its other alerts, and warnings
+  wait until 07:00. A host's behaviour is tracked in `host_vars/<host>/main.yml`, its secrets in a gitignored
+  `private.yml`.
+- pi-1's SSD reports SMART; the FRITZ!Box's WAN and two outside probes watch the internet; each backup reads its
+  copies on the NAS back; *Check for drift* fails when a dry run would change a host.
+- A fleet overview dashboard lives in the repository; Home Assistant's energy sensors are ready for Prometheus once a
+  token is there. Semaphore, Grafana, Prometheus and Alertmanager are HTTPS through Caddy on 3443, 3444, 9443, 9444.
 
 ## 2026-12-01 — the fleet's alerts fit the fleet; the services are checked; Ansible has CI
 

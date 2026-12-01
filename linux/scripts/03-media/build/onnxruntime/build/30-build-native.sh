@@ -100,6 +100,7 @@ _ort_build_attempt() {
 run_onnx_native_build "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" 'ONNX Runtime build failed' \
   retry 3 10 "ONNX Runtime CPU build" _ort_build_attempt
 
+add_onnx_dnnl_runtime_to_wheels "${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}/dist" "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" "${HOST_PYTHON}" || err "ONNX Runtime: the DNNL wheel lacks its libdnnl.so.3 (see above)"
 collect_onnx_native_wheels "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_OUTPUT_DIR}" "${HOST_PYTHON}" 'ONNX Runtime wheel' 'ONNX Runtime'
 
 copy_onnx_headers_to_output "${NATIVE_CPU_OUTPUT_DIR}" "${ORT_SRC_DIR}" "${NATIVE_CPU_BUILD_DIR}"

@@ -4,7 +4,7 @@
 # The WebGPU static plugin's configure line and gate; host-portable, so its recipes prove on Linux pwsh, unlike Rocm.OrtWebGpu.Tests.ps1.
 
 Describe 'Build-OnnxFromSource WebGPU static plugin: configure line and gate' {
-    . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-OnnxFromSource.ps1' -FunctionName 'Get-OrtWebGpuCmakeArgs', 'Get-OrtWebGpuConfigureFinding')
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-OnnxFromSource.ps1' -FunctionName 'Get-OrtWebGpuCmakeArgs', 'Get-OrtCacheValueFinding', 'Get-OrtWebGpuConfigureFinding')
 
     It 'off the spike the configure line gains nothing; on it, the static plugin and the Dawn switches with forward slashes (mutation)' {
         Assert-Equal 0 @(Get-OrtWebGpuCmakeArgs -Plan ([pscustomobject]@{ OnLane = $true; WebGpu = $false })).Count 'rocm, spike off'

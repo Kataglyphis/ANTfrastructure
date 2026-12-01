@@ -71102,5 +71102,165 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k wiring",
   "why": "a gate function nothing registers never runs in a consumer lane"
+ },
+ {
+  "id": "ort-chain.dnnl-staged-without-its-provider",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "[ -e \"$3/lib/libonnxruntime_providers_dnnl.so\" ] || return 0",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "an output tree with the DNNL EP must get the libdnnl.so.3 it links"
+ },
+ {
+  "id": "ort-chain.dnnl-texts-dropped",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "install -m 0644 \"${texts}/LICENSE\" \"${texts}/THIRD-PARTY-PROGRAMS\" \"$3/\" || return $?",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "libdnnl.so.3 must never ship without oneDNN's LICENSE and THIRD-PARTY-PROGRAMS"
+ },
+ {
+  "id": "ort-chain.dnnl-link-copied",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "cp -L \"${lib}\" \"$2/libdnnl.so.3\"",
+  "replace": "cp -P \"${lib}\" \"$2/libdnnl.so.3\"",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the shipped libdnnl.so.3 is the library, not the build tree's link to it"
+ },
+ {
+  "id": "ort-chain.dnnl-wheel-never-repacked",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "sys.exit(0 if \"onnxruntime/capi/libonnxruntime_providers_dnnl.so\" in names",
+  "replace": "sys.exit(1 if \"onnxruntime/capi/libonnxruntime_providers_dnnl.so\" in names",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "a DNNL wheel without libdnnl.so.3 must be repacked with it"
+ },
+ {
+  "id": "ort-chain.dnnl-install-tail-unwired",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  stage_onnx_dnnl_runtime \"${build_dir}\" \"${build_config}\" \"${output_dir}\" || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the native install tail must stage libdnnl.so.3 beside the provider"
+ },
+ {
+  "id": "ort-chain.dnnl-gil-wheel-unwired",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh",
+  "find": "add_onnx_dnnl_runtime_to_wheels \"${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}/dist\"",
+  "replace": "true \"${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}/dist\"",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the GIL DNNL wheel must carry libdnnl.so.3 before it is collected"
+ },
+ {
+  "id": "lib.ort-cpu-ep-dnnl-flag",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "return @('-Donnxruntime_USE_XNNPACK=ON', '-Donnxruntime_USE_DNNL=ON')",
+  "replace": "return @('-Donnxruntime_USE_XNNPACK=ON')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "winamd64 would ship ORT without the DNNL EP again"
+ },
+ {
+  "id": "lib.ort-cpu-ep-amd64-only",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($Arch -ne 'amd64') { return @() }",
+  "replace": "if ($false) { return @() }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the arm64 bundle would configure oneDNN and XNNPACK, neither proven there"
+ },
+ {
+  "id": "lib.ort-cpu-ep-configure-line",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": ") + $gpuArgs + $kleidiArgs + $ltoArgs + $cpuEpArgs",
+  "replace": ") + $gpuArgs + $kleidiArgs + $ltoArgs",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the EP args would be computed and never reach configure"
+ },
+ {
+  "id": "lib.ort-cpu-ep-configure-gate",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($cpuEpCfg.Count -gt 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "ORT dropping an EP at configure would surface only in the smoke, hours later"
+ },
+ {
+  "id": "lib.ort-cpu-ep-cache-value",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($got -ne $Want[$k]) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a CMakeCache switch left OFF would pass the CPU EP and WebGPU gates"
+ },
+ {
+  "id": "lib.ort-dnnl-stage-call",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime -BuildDir $buildDir -OrtInstallDir $ortInstallDir }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "onnxruntime_providers_dnnl.dll would ship without the dnnl.dll it imports"
+ },
+ {
+  "id": "lib.ort-dnnl-provider-required",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if (-not (Test-Path -LiteralPath $provider -PathType Leaf)) { throw \"DNNL EP:",
+  "replace": "if ($false) { throw \"DNNL EP:",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a build without the provider DLL would stage oneDNN for nothing"
+ },
+ {
+  "id": "lib.ort-dnnl-one-dll",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($dll.Count -ne 1) { throw \"DNNL EP: expected one dnnl.dll",
+  "replace": "if ($dll.Count -lt 1) { throw \"DNNL EP: expected one dnnl.dll",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "two dnnl.dll builds would ship whichever the walk met first"
+ },
+ {
+  "id": "lib.ort-dnnl-https-origin",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($url -notmatch '^https://') {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the provenance manifest would record an origin a reader cannot fetch"
+ },
+ {
+  "id": "lib.ort-dnnl-wheel-hash",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "elseif ((Get-WheelEntryHash -Entry $dll) -ne (Get-FileHash -LiteralPath $DnnlDll -Algorithm SHA256).Hash) {",
+  "replace": "elseif ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the wheel could pack a dnnl.dll other than the one the image ships"
+ },
+ {
+  "id": "lib.ort-dnnl-wheel-notice",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if (-not $text.Contains((Get-OrtDnnlNoticeTitle))) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a wheel copied out of the image would carry oneDNN without its licence"
+ },
+ {
+  "id": "lib.ort-dnnl-wheel-gate-throws",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($dnnlFindings.Count -gt 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the wheel findings would be computed and ignored"
+ },
+ {
+  "id": "smoke.ort-cpu-ep-both",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "foreach ($provider in 'XnnpackExecutionProvider', 'DnnlExecutionProvider')",
+  "replace": "foreach ($provider in 'XnnpackExecutionProvider')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the image smoke would stop proving the DNNL EP loads"
+ },
+ {
+  "id": "smoke.ort-cpu-ep-session",
+  "target": "windows/scripts/modules/WindowsOrtDmlCheck.Common.psm1",
+  "find": "registered = int('$Provider' in session.get_providers())",
+  "replace": "registered = int('$Provider' in ort.get_available_providers())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a listed provider whose DLL fails to load would read as registered"
  }
 ]

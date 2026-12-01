@@ -1495,6 +1495,32 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Windows-Image-XNNPACK-pthreadpool-FP16-FXdiv-static-in-onnxr-426e939a",
+      "name": "XNNPACK + pthreadpool + FP16 + FXdiv (static in onnxruntime.dll for its XNNPACK EP; amd64)",
+      "versionInfo": "pinned by ONNX Runtime's cmake/deps.txt",
+      "downloadLocation": "https://github.com/google/XNNPACK",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause AND BSD-2-Clause AND MIT",
+      "licenseConcluded": "BSD-3-Clause AND BSD-2-Clause AND MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-oneDNN-dnnl.dll-for-the-DNNL-EP-beside-onnxrun-244552ea",
+      "name": "oneDNN (dnnl.dll for the DNNL EP, beside onnxruntime.dll and in the wheel's capi; amd64)",
+      "versionInfo": "the tag ONNX Runtime's cmake/external/dnnl.cmake clones; the commit is in %ONNX_ROOT%\\provenance\\onednn.json",
+      "downloadLocation": "https://github.com/uxlfoundation/oneDNN",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 AND BSD-3-Clause",
+      "licenseConcluded": "Apache-2.0 AND BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Windows-Image-llguidance-static-in-GenAI-3e9b4c4a",
       "name": "llguidance (static in GenAI)",
       "versionInfo": "ONNX Runtime GenAI deps.txt 94fa3912",
@@ -2944,6 +2970,16 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-ONNX-Runtime-bf008cdb"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-XNNPACK-pthreadpool-FP16-FXdiv-static-in-onnxr-426e939a"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-oneDNN-dnnl.dll-for-the-DNNL-EP-beside-onnxrun-244552ea"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
