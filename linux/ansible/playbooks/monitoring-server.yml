@@ -8,6 +8,10 @@
     server_repo: "{{ playbook_dir }}/../../.."
     server_generated: "{{ server_repo }}/linux/monitoring/generated"
     server_compose: linux/homeassistant/compose.yaml
+    # The hosts with smart_device in their host_vars run the SMART exporter.
+    server_smart_hosts: >-
+      {{ groups['linux'] | map('extract', hostvars) | selectattr('smart_device', 'defined')
+         | map(attribute='inventory_hostname') | list }}
     server_services: [prometheus, alertmanager, grafana, blackbox, caddy]
     # Pinned grafana.com revisions; see ../../monitoring/README.md#dashboards.
     server_dashboards:
@@ -36,7 +40,7 @@
       loop:
         - {job: node, hosts: "{{ groups['linux'] }}", port: "{{ node_exporter_port }}"}
         - {job: windows, hosts: "{{ groups['windows'] }}", port: "{{ windows_exporter_port }}"}
-        - {job: smart, hosts: "{{ groups['linux'] | select('in', hostvars | dict2items | selectattr('value.smart_device', 'defined') | map(attribute='key')) | list }}", port: 9633}
+        - {job: smart, hosts: "{{ server_smart_hosts }}", port: 9633}
       loop_control:
         label: "{{ item.job }}: {{ item.hosts | join(', ') }}"
 
@@ -46,7 +50,8 @@
         dest: "{{ server_generated }}/targets/probes.json"
         content: |
           [{% for p in monitoring_probes | default([]) %}
-            {"targets": ["{{ p.target }}"], "labels": {"instance": "{{ p.name }}", "module": "{{ p.module | default('http_2xx') }}", "host": "{{ p.host | default(p.name) }}"}}{{ '' if loop.last else ',' }}
+            {"targets": ["{{ p.target }}"],
+             "labels": {"instance": "{{ p.name }}", "module": "{{ p.module | default('http_2xx') }}", "host": "{{ p.host | default(p.name) }}"}}{{ '' if loop.last else ',' }}
           {% endfor %}]
         mode: "0600"
 
@@ -84,13 +89,14 @@
         path: "{{ server_repo }}/linux/homeassistant/prometheus-token"
       register: server_ha_token
 
+    # Without the token a placeholder keeps the config valid; the job then has no target, so nothing logs in with it.
     - name: Hand Prometheus the token for Home Assistant's metrics
       ansible.builtin.copy:
-        src: "{{ server_repo }}/linux/homeassistant/prometheus-token"
-        remote_src: true
+        src: "{{ (server_repo + '/linux/homeassistant/prometheus-token') if server_ha_token.stat.exists else omit }}"
+        content: "{{ omit if server_ha_token.stat.exists else 'no-token-yet' }}"
+        remote_src: "{{ server_ha_token.stat.exists }}"
         dest: "{{ server_generated }}/secrets/homeassistant-token"
         mode: "0600"
-      when: server_ha_token.stat.exists
       no_log: true
 
     # Without the token there is no target: Home Assistant would ban 127.0.0.1 for the failed logins, and with it the alert webhooks.

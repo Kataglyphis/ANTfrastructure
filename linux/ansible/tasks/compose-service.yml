@@ -1,5 +1,5 @@
 ---
-# One container from a compose file in files/ under the host's Docker or rootful nerdctl (compose_cli), on its pinned image; it is recreated only on a new file, a new pin or a stop.
+# One container from a compose file in files/ under Docker or rootful nerdctl (compose_cli), on its pinned image; recreated on a new file, pin or stop.
 - name: "{{ compose_service }}: the compose directory exists"
   ansible.builtin.file:
     path: "/etc/{{ compose_service }}"
