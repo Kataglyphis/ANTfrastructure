@@ -205,9 +205,16 @@ metrics that windows_exporter no longer has (the CPU's frequency in MHz, virtual
 [`prometheus_export.yaml`](../homeassistant/config/packages/prometheus_export.yaml) has Home Assistant serve its power
 and energy sensors at `/api/prometheus`: the Tasmota and TP-Link plugs, the bitShake reader, the solar inverter, and
 the grid's import and export. Phones and every other sensor stay out. The endpoint needs a long-lived token. Make one
-in Home Assistant under your profile, *Security*, *Long-lived access tokens*. Put it into the gitignored
-`../homeassistant/prometheus-token` on pi-1, and the next server run hands it to Prometheus. Until then the
-`homeassistant` job is down and the energy panel stays empty.
+in Home Assistant under your profile, *Security*, *Long-lived access tokens*. Then, on pi-1:
+
+```bash
+ ~/ANTfrastructure/linux/monitoring/set-homeassistant-token.sh '<token>'   # the leading space keeps it out of the history
+```
+
+[`set-homeassistant-token.sh`](set-homeassistant-token.sh) asks Home Assistant once whether it accepts the token, and
+stores nothing if it does not: a few refused logins get an address banned, 127.0.0.1 too. It writes the gitignored
+`../homeassistant/prometheus-token`, runs the server playbook, and waits until Prometheus reads the sensors. Until then
+the `homeassistant` job has no target and the energy panel stays empty.
 
 ## Backup
 
