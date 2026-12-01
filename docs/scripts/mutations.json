@@ -15286,16 +15286,16 @@
  {
   "id": "readme-length.badge-exempt",
   "target": "linux/scripts/verify_readme_length.py",
-  "find": "        if BADGE_LINE.match(line) or LINK_LINE.match(line):",
-  "replace": "        if LINK_LINE.match(line):",
+  "find": "        if number in inside or BADGE_LINE.match(line) or LINK_LINE.match(line):",
+  "replace": "        if number in inside or LINK_LINE.match(line):",
   "test": "bash linux/scripts/tests/test-readme-length.sh -k width",
   "why": "a badge line is exempt from the words and the width"
  },
  {
   "id": "readme-length.link-line-exempt",
   "target": "linux/scripts/verify_readme_length.py",
-  "find": "        if BADGE_LINE.match(line) or LINK_LINE.match(line):",
-  "replace": "        if BADGE_LINE.match(line):",
+  "find": "        if number in inside or BADGE_LINE.match(line) or LINK_LINE.match(line):",
+  "replace": "        if number in inside or BADGE_LINE.match(line):",
   "test": "bash linux/scripts/tests/test-readme-length.sh -k width",
   "why": "a line that is only a link is exempt from the words and the width"
  },
@@ -15402,6 +15402,30 @@
   "replace": "        if False:\n            raise CensusError(f\"{census_path} is missing",
   "test": "bash linux/scripts/tests/test-readme-length.sh -k hub",
   "why": "the hub grades its own README against its census; a missing one is an error"
+ },
+ {
+  "id": "readme-length.badge-block-exempt",
+  "target": "linux/scripts/verify_readme_length.py",
+  "find": "        if number in inside or BADGE_LINE",
+  "replace": "        if BADGE_LINE",
+  "test": "bash linux/scripts/tests/test-readme-length.sh -k block",
+  "why": "the generated badge block counts neither words nor width"
+ },
+ {
+  "id": "readme-length.badge-block-one-line",
+  "target": "linux/scripts/verify_readme_length.py",
+  "find": "    count = folded(count_lines(readme), text)",
+  "replace": "    count = count_lines(readme)",
+  "test": "bash linux/scripts/tests/test-readme-length.sh -k block",
+  "why": "the badge block, markers included, is one line toward the limit"
+ },
+ {
+  "id": "readme-length.badge-block-needs-end",
+  "target": "linux/scripts/verify_readme_length.py",
+  "find": "    return found\n",
+  "replace": "    return found + ([range(start, len(lines) + 1)] if start else [])\n",
+  "test": "bash linux/scripts/tests/test-readme-length.sh -k block",
+  "why": "an unterminated start marker exempts nothing"
  },
  {
   "id": "lint-gates.readme-badges-missing-badge-fails",
@@ -15542,16 +15566,16 @@
  {
   "id": "lint-gates.readme-badges-table-name-before-file",
   "target": "linux/scripts/readme_badge_table.py",
-  "find": "Badge(*placed(entry, name, Path(file).stem)",
-  "replace": "Badge(*placed(entry, Path(file).stem, name)",
+  "find": "group_of(entry, name, Path(file).stem)",
+  "replace": "group_of(entry, Path(file).stem, name)",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
   "why": "the workflow's name decides its group; the file name only when the name says nothing"
  },
  {
   "id": "lint-gates.readme-badges-table-file-fallback",
   "target": "linux/scripts/readme_badge_table.py",
-  "find": "Badge(*placed(entry, name, Path(file).stem)",
-  "replace": "Badge(*placed(entry, name)",
+  "find": "group_of(entry, name, Path(file).stem)",
+  "replace": "group_of(entry, name, \"\")",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
   "why": "a workflow without a telling name is still placed by its file name"
  },
@@ -15590,8 +15614,8 @@
  {
   "id": "lint-gates.readme-badges-table-build-tail-dropped",
   "target": "linux/scripts/readme_badge_table.py",
-  "find": "    if not sep or not tail or BUILD_TAIL.match(tail):",
-  "replace": "    if not sep or not tail:",
+  "find": "    if not sep or not tail or BUILD_TAIL.match(tail) or group == \"Build\":",
+  "replace": "    if not sep or not tail or group == \"Build\":",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
   "why": "a build-and-test lane is labelled by its platform"
  },
@@ -15614,16 +15638,16 @@
  {
   "id": "lint-gates.readme-badges-table-label-override",
   "target": "linux/scripts/readme_badge_table.py",
-  "find": "        label = entry.get(\"label\") or default_label(name, file)",
-  "replace": "        label = default_label(name, file)",
+  "find": "        label = entry.get(\"label\") or default_label(name, file, group)",
+  "replace": "        label = default_label(name, file, group)",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k override",
   "why": "the override file's label replaces the default"
  },
  {
   "id": "lint-gates.readme-badges-table-group-override",
   "target": "linux/scripts/readme_badge_table.py",
-  "find": "    wanted = entry.get(\"group\") or group",
-  "replace": "    wanted = group",
+  "find": "    return entry.get(\"group\") or first_rule(name, file=file)[0]",
+  "replace": "    return first_rule(name, file=file)[0]",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k override",
   "why": "the override file's group moves the badge"
  },
@@ -15730,6 +15754,46 @@
   "replace": "        return []",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k gate",
   "why": "a block the generator cannot write fails the gate instead of passing"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-build-keeps-platform",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": " or group == \"Build\":\n",
+  "replace": ":\n",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
+  "why": "a Build lane is labelled by its platform, whatever its name says after it"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-override-ranks-by-rule",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    return rank if group == found else first_rule(label, name)[1]",
+  "replace": "    return rank if group == found else len(RULES)",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k order",
+  "why": "a workflow moved by an override sorts with the badges its label or name resembles"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-override-ranks-by-label",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "first_rule(label, name)[1]",
+  "replace": "first_rule(name)[1]",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k order",
+  "why": "the label ranks a moved workflow first, so Linux x64 moved into Build sorts with the Linux lanes"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-release-at-head",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    (r\"^release\\b\", \"Release\"),",
+  "replace": "    (r\"\\brelease\\b\", \"Release\"),",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a name that mentions a release past its head is no release workflow"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-release-in-file",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "([(file, FILE_RULES)] if file else [])",
+  "replace": "([(file, {})] if file else [])",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a file name says release anywhere, build-release.yml included"
  },
  {
   "id": "lint-gates.pattern-limits-limit-enforced",

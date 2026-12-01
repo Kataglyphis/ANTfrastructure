@@ -32,8 +32,8 @@ END = "<!-- readme-badges:end -->"
 GROUPS = ("Build", "Release", "Quality", "Security", "Tools", "Community")
 # First match wins, on the workflow's name, then its file name; a group keeps this order, then the file name.
 RULES: tuple[tuple[str, str], ...] = (
-    (r"\bon request\b", "Release"),
-    (r"\brelease\b", "Release"),
+    (r"^on request\b", "Release"),
+    (r"^release\b", "Release"),
     (r"\bsecurity\b|\baudit\b", "Security"),
     (r"\bcodeql\b", "Security"),
     (r"\bdependenc", "Security"),
@@ -55,6 +55,8 @@ RULES: tuple[tuple[str, str], ...] = (
     (r"\bmacos\b", "Build"),
     (r"\bbuild\b|\btests?\b|\blanes?\b", "Build"),
 )
+# A name says Release only at its head ("Fuzz · before a release" is no release); a file name anywhere.
+FILE_RULES = {0: r"\bon request\b", 1: r"\brelease\b"}
 OTHER = "Tools"
 PLATFORM = re.compile(r"(?i)^(linux|windows|macos|android|ios|web|ci)\b")
 BUILD_TAIL = re.compile(r"(?i)^(cross )?(build|tests?)( (\+|and) tests?)?$")
@@ -75,23 +77,23 @@ class Badge:
     html: str
 
 
-def classify(*texts: str) -> tuple[str, int]:
-    """(group, rule index) of the first rule a text matches; texts are tried in turn."""
-    for text in texts:
+def first_rule(*texts: str, file: str = "") -> tuple[str, int]:
+    """(group, rule index) of the first rule a text matches; texts are tried in turn, the file name last."""
+    for text, patterns in [(t, {}) for t in texts] + ([(file, FILE_RULES)] if file else []):
         low = re.sub(r"[-_]", " ", text.lower())
         for index, (pattern, group) in enumerate(RULES):
-            if re.search(pattern, low):
+            if re.search(patterns.get(index, pattern), low):
                 return group, index
     return OTHER, len(RULES)
 
 
-def default_label(name: str, file: str) -> str:
-    """The name without a build-and-test suffix, or without its platform when the rest says more."""
+def default_label(name: str, file: str, group: str) -> str:
+    """The name without a build-and-test suffix; past a platform head, the rest, except in Build."""
     if not name:
         stem = re.sub(r"[-_]+", " ", Path(file).stem)
         return stem[:1].upper() + stem[1:]
     head, sep, tail = (part.strip() for part in name.partition(" · "))
-    if not sep or not tail or BUILD_TAIL.match(tail):
+    if not sep or not tail or BUILD_TAIL.match(tail) or group == "Build":
         return head
     return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head
 
@@ -158,10 +160,14 @@ def checked(entry: object, where: str, keys: set[str]) -> dict:
     return entry
 
 
-def placed(entry: dict, *texts: str) -> tuple[str, int]:
-    group, rank = classify(*texts)
-    wanted = entry.get("group") or group
-    return wanted, rank if wanted == group else len(RULES)
+def group_of(entry: dict, name: str, file: str) -> str:
+    return entry.get("group") or first_rule(name, file=file)[0]
+
+
+def rank_of(entry: dict, group: str, name: str, file: str, label: str) -> int:
+    """The rule that placed it; a group override ranks by the first rule its label or name matches, of any group."""
+    found, rank = first_rule(name, file=file)
+    return rank if group == found else first_rule(label, name)[1]
 
 
 def workflow_badges(root: Path, slug: str, branch: str, config: dict) -> list[Badge]:
@@ -180,9 +186,11 @@ def workflow_badges(root: Path, slug: str, branch: str, config: dict) -> list[Ba
             doc = {}
         name = str(value(doc, "name") or "")
         entry = checked(overrides.get(file, {}), f"workflows.{file}", ENTRY_KEYS)
-        label = entry.get("label") or default_label(name, file)
+        group = group_of(entry, name, Path(file).stem)
+        label = entry.get("label") or default_label(name, file, group)
         ref = entry.get("branch") or ("main" if main_only(doc) else branch)
-        badges.append(Badge(*placed(entry, name, Path(file).stem), file, status(slug, file, label, ref)))
+        rank = rank_of(entry, group, name, Path(file).stem, label)
+        badges.append(Badge(group, rank, file, status(slug, file, label, ref)))
     return badges
 
 
@@ -194,7 +202,9 @@ def extra_badges(slug: str, config: dict) -> list[Badge]:
         path, label = entry.get("path"), entry.get("label")
         if not path or not label:
             raise TableError(f"{OVERRIDES}: extra[{num}] needs a path and a label")
-        badges.append(Badge(*placed(entry, label, path), path, status(slug, path, label, entry.get("branch"))))
+        group = group_of(entry, label, path)
+        badges.append(Badge(group, rank_of(entry, group, label, path, label), path,
+                            status(slug, path, label, entry.get("branch"))))
     return badges
 
 

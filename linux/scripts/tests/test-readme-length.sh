@@ -104,6 +104,39 @@ _section_width() {
   t_assert_contains "$(_grade "${d}" 2>&1)" "words is 704, over the 700"
 }
 
+# _block <rows>: a badge block of that many wide, wordy table rows between the markers.
+_block() {
+  local row
+  row="<tr><td>$(_wide 200) word word word</td></tr>"
+  echo '<!-- readme-badges:start -->'
+  seq "$1" | while read -r _; do echo "${row}"; done
+  echo '<!-- readme-badges:end -->'
+}
+
+_section_block() {
+  local d
+  d="$(_repo 0)"
+  : > "${d}/readme-length.census"
+  t_case "the badge block, markers included, is one line and counts neither words nor width"
+  { seq -f 'line %g' 1 99; _block 30; } > "${d}/README.md"
+  t_assert_rc 0 _grade "${d}"
+  t_assert_contains "$(_grade "${d}")" "README.md is 100 lines, 198 words, 0 line(s) over 160 characters"
+  echo 'one more' >> "${d}/README.md"
+  t_assert_contains "$(_grade "${d}" 2>&1)" "README.md is 101 lines"
+  t_assert_rc 1 _grade "${d}"
+
+  t_case "the same rows outside the markers count, line by line"
+  { seq -f 'line %g' 1 70; _block 30 | grep -v 'readme-badges:'; } > "${d}/README.md"
+  t_assert_contains "$(_grade "${d}" 2>&1)" "long-lines is 30, over the 0"
+  t_assert_rc 1 _grade "${d}"
+
+  t_case "an unterminated start marker exempts nothing"
+  { seq -f 'line %g' 1 70; _block 30 | grep -v 'readme-badges:end'; } > "${d}/README.md"
+  t_assert_contains "$(_grade "${d}" 2>&1)" "README.md is 101 lines"
+  t_assert_contains "$(_grade "${d}" 2>&1)" "long-lines is 30, over the 0"
+  t_assert_rc 1 _grade "${d}"
+}
+
 _section_ratchet() {
   local d
   t_case "a seed writes a row for each figure over its limit, and the README passes"
@@ -206,6 +239,6 @@ _section_wiring() {
   t_assert_contains "$(cat "${SCRIPTS}/run-lint-gates.sh")" 'run_gate "README length" _lint_gates_readme'
 }
 
-t_sections _section_lines _section_words _section_width _section_ratchet _section_consumer _section_hub \
+t_sections _section_lines _section_words _section_width _section_block _section_ratchet _section_consumer _section_hub \
   _section_wiring -- "$@"
 t_summary

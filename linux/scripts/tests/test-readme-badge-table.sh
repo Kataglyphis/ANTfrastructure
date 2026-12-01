@@ -86,10 +86,22 @@ _section_group() {
   t_assert_rc 0 _lacks "$(_gen "${d}")" manual.yml
   rm "${d}/readme-badges.allow"
   t_assert_contains "$(_row "${d}" Tools)" "/manual.yml" "without its allow row the workflow is badged"
+
+  t_case "a name says Release only at its head; a file name says it anywhere"
+  d="$(_repo)"
+  _wf "${d}" fuzz.yml "Fuzz · before a release"
+  _wf "${d}" build-release.yml ""
+  _wf "${d}" on-request.yml ""
+  _wf "${d}" release-notes.yml "Release notes"
+  t_assert_rc 0 _lacks "$(_row "${d}" Release)" "/fuzz.yml"
+  t_assert_contains "$(_row "${d}" Tools)" "/fuzz.yml" "a release mentioned past the head is no release"
+  t_assert_contains "$(_row "${d}" Release)" "/build-release.yml"
+  t_assert_contains "$(_row "${d}" Release)" "/on-request.yml"
+  t_assert_contains "$(_row "${d}" Release)" "/release-notes.yml"
 }
 
 _section_label() {
-  local d
+  local d out
   t_case "a build-and-test suffix goes, the platform stays"
   d="$(_repo)"
   _wf "${d}" linux-x64.yml "Linux x64 · build + test"
@@ -105,6 +117,20 @@ _section_label() {
   t_assert_contains "$(_row "${d}" Quality)" 'alt="Mutation gates"'
   t_assert_contains "$(_row "${d}" Release)" 'alt="On request"'
   t_assert_contains "$(_row "${d}" Tools)" 'alt="Disk retry"'
+
+  t_case "in Build a platform head is the label; elsewhere the rest is"
+  d="$(_repo)"
+  _json "${d}" '{"workflows": {"lane.yml": {"group": "Build"}, "ci.yml": {"group": "Tools"}}}'
+  _wf "${d}" wheels.yml "Windows arm64 · test + wheels"
+  _wf "${d}" lane.yml "Linux x64 · lint + tests"
+  _wf "${d}" ci.yml "Linux x64 · build + test"
+  out="$(_gen "${d}")"
+  t_assert_contains "${out}" 'alt="Windows arm64" src="https://img.shields.io/github/actions/workflow/status/o/r/wheels.yml'
+  t_assert_contains "${out}" 'alt="Linux x64" src="https://img.shields.io/github/actions/workflow/status/o/r/lane.yml'
+  t_assert_rc 0 _lacks "${out}" 'alt="Test + wheels"'
+  t_assert_contains "${out}" 'alt="Linux x64" src="https://img.shields.io/github/actions/workflow/status/o/r/ci.yml'
+  echo '{}' > "${d}/.github/readme-badges.json"
+  t_assert_contains "$(_gen "${d}")" 'alt="Lint + tests"'
 
   t_case "a workflow pushed only on main reports main; one with pull requests too, the default branch"
   d="$(_repo)"
@@ -178,6 +204,27 @@ _section_order() {
   t_assert_rc 0 _order "${out}" '<b>Build</b>' '<b>Security</b>' '<b>Tools</b>' '<b>Community</b>'
   t_assert_rc 1 _order "${out}" windows-x64.yml linux-x64.yml
   t_assert_eq "${out}" "$(_gen "${d}")" "a second run writes the same block"
+
+  t_case "a group override ranks by the first rule its label or name matches, of any group"
+  d="$(_repo)"
+  _wf "${d}" arm.yml "Linux arm64 · build + test"
+  _wf "${d}" win.yml "Windows x64 · build + test"
+  _wf "${d}" zz.yml "Linux x64 · lint + tests"
+  _wf "${d}" a.yml "Chore a"
+  _wf "${d}" z-lint.yml "Lint gates"
+  _json "${d}" '{"workflows": {"zz.yml": {"group": "Build"}, "z-lint.yml": {"group": "Tools"}}}'
+  out="$(_gen "${d}")"
+  t_assert_rc 0 _order "${out}" zz.yml arm.yml win.yml
+  t_assert_rc 0 _order "${out}" z-lint.yml /a.yml
+  _json "${d}" '{"workflows": {"zz.yml": {"group": "Build", "label": "Nightly"}, "z-lint.yml": {"group": "Tools"}}}'
+  # the label matches no rule, so the name ranks it
+  t_assert_rc 0 _order "$(_gen "${d}")" zz.yml arm.yml
+  # matching nothing, it goes last
+  _wf "${d}" zz.yml "Nightly"
+  t_assert_rc 0 _order "$(_gen "${d}")" win.yml zz.yml
+  # the label ranks before the name
+  _json "${d}" '{"workflows": {"zz.yml": {"group": "Build", "label": "Linux x64"}, "z-lint.yml": {"group": "Tools"}}}'
+  t_assert_rc 0 _order "$(_gen "${d}")" zz.yml arm.yml win.yml
 }
 
 _section_check() {

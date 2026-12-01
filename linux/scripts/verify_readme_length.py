@@ -36,6 +36,8 @@ LINK = r"\[[^\]]*\]\([^)]*\)"
 BADGE_LINE = re.compile(rf"^\s*(?:(?:\[{IMAGE}\]\([^)]*\)|{IMAGE})\s*)+$")
 LINK_LINE = re.compile(rf"^\s*(?:[-*+]\s+)?(?:{LINK}|<https?://[^>\s]+>|https?://\S+|\[[^\]]+\]:\s+\S+)\s*$")
 WORD = re.compile(r"[^\W_]")
+# The generated badge block, markers included, is one line toward the limit and counts neither words nor width.
+BLOCK = ("<!-- readme-badges:start -->", "<!-- readme-badges:end -->")
 
 Values: TypeAlias = dict[str, int]
 
@@ -46,13 +48,32 @@ def count_lines(path: Path) -> int:
     return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
 
 
+def blocks(lines: list[str]) -> list[range]:
+    """Each badge block, from its start marker to the next end marker, as line numbers; an unterminated one is none."""
+    found: list[range] = []
+    start = None
+    for number, line in enumerate(lines, 1):
+        if line.strip() == BLOCK[0] and start is None:
+            start = number
+        elif line.strip() == BLOCK[1] and start is not None:
+            found.append(range(start, number + 1))
+            start = None
+    return found
+
+
+def folded(count: int, text: str) -> int:
+    """The line count with each badge block as one line."""
+    return count - sum(len(block) - 1 for block in blocks(text.split("\n")))
+
+
 def measure(text: str) -> tuple[Values, list[tuple[int, int]]]:
     """Words, and the lines over WIDTH as (number, characters); exempt lines count for neither."""
     words = 0
     wide: list[tuple[int, int]] = []
-    for number, raw in enumerate(text.split("\n"), 1):
-        line = raw.rstrip("\r")
-        if BADGE_LINE.match(line) or LINK_LINE.match(line):
+    lines = [raw.rstrip("\r") for raw in text.split("\n")]
+    inside = {number for block in blocks(lines) for number in block}
+    for number, line in enumerate(lines, 1):
+        if number in inside or BADGE_LINE.match(line) or LINK_LINE.match(line):
             continue
         words += sum(1 for token in line.split() if WORD.search(token))
         if len(line) > WIDTH:
@@ -99,9 +120,10 @@ def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> i
     if not readme.is_file():
         sys.stderr.write(f"FAIL: no README.md at {root}; every repository has one (the README rule: {RULE})\n")
         return 1
-    count = count_lines(readme)
-    values, wide = measure(readme.read_text(encoding="utf-8", errors="replace"))
-    over = f"{README} is {count} lines, over the {LIMIT} the README rule allows, badges included"
+    text = readme.read_text(encoding="utf-8", errors="replace")
+    count = folded(count_lines(readme), text)
+    values, wide = measure(text)
+    over = f"{README} is {count} lines, over the {LIMIT} the README rule allows, badges included (the badge block is one)"
     problems = [] if count <= LIMIT else [over]
     if args.seed:
         seed(census_path, values)

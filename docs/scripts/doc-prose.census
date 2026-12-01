@@ -203,7 +203,7 @@ docs/rancher-desktop-linux-containers.md | bold-per-k | 6.2
 docs/repository-family.md | avg-sentence | 15.2
 docs/repository-family.md | long-share | 1.8
 docs/repository-family.md | ids-per-k | 0.6
-docs/repository-family.md | bold-per-k | 15.5
+docs/repository-family.md | bold-per-k | 15.4
 docs/riscv64-cross-test-lanes.md | avg-sentence | 18.9
 docs/riscv64-cross-test-lanes.md | long-share | 13.9
 docs/riscv64-cross-test-lanes.md | ids-per-k | 5.8

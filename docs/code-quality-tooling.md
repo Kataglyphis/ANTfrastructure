@@ -1363,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8823 entries** over **1054 distinct test commands**; both digits are
+manifest holds **8831 entries** over **1055 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -2094,6 +2094,9 @@ Fix a finding by moving a procedure, table or piece of history to `docs/` and li
 - Lines: newline characters, plus an unterminated last line, as an editor numbers them.
 - Exempt lines: a line of badges, and a line that is one link (alone, in a list item, as an
   autolink, a bare URL or a link definition). They count neither words nor width.
+- The badge block: the generated block from `<!-- readme-badges:start -->` to the next
+  `<!-- readme-badges:end -->`, markers included, counts as one line and neither words nor width. A
+  start marker without an end below it exempts nothing.
 - The census: a README over a limit has a row for that figure, in the format of the `doc-prose`
   census. A row may only fall. A figure without a row meets its limit. A row at its limit, or a
   row of another page, fails until `--write` deletes it.
@@ -2158,7 +2161,7 @@ wiring.
 ## README badge table (`readme_badge_table.py`)
 
 `linux/scripts/readme_badge_table.py` writes a README's badge block. It is a centred table, one row per
-group, and every family README carries one:
+group, and every family README carries one. The README length gate counts the block as one line:
 
 ```bash
 python3 third_party/ANTfrastructure/linux/scripts/readme_badge_table.py --root . --write
@@ -2179,14 +2182,17 @@ workflow's `name:` and then on its file name, and anything unmatched is Tools:
 
 | Words | Group |
 | --- | --- |
-| on request, release | Release |
+| on request, release: at the head of the name, anywhere in the file name | Release |
 | security, audit, codeql, dependency, renovate | Security |
 | lint, pins, code quality, mutation, static, format, powershell, quality | Quality |
 | Linux x64, Linux arm64, Linux, Windows x64, Windows arm64, Windows, macOS, build, test, lane | Build |
 
 A group lists its badges in the table's order, then by file name, so Linux x64 precedes Linux arm64.
+A workflow whose group an override sets ranks by the first rule its label, then its name, matches,
+of any group, so `Linux x64` moved into Build sorts with the Linux lanes. Matching none, it goes last.
 
-The label is the name without a `· build + test` suffix (`Linux x64`). After a platform head it is the
+The label is the name without a `· build + test` suffix (`Linux x64`). In Build a platform head is the
+label (`Windows arm64 · test + wheels` is `Windows arm64`). Elsewhere, after a platform head it is the
 rest (`Linux x64 · mutation gates` is `Mutation gates`), otherwise the head (`Release · every lane` is
 `Release`). A workflow without a name takes its file name.
 

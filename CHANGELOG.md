@@ -28,6 +28,17 @@
   skips and the site stays as it was. Three failed job reads in a row fail it. The tip and job reads share one
   retry helper. Default empty, so no caller changes. `test-await-green-runs.sh` (71 assertions) and
   `test-docs-site.sh` hold it; five new mutation recipes bite, and three older ones follow the script.
+## 2026-12-01 — the badge block is one README line; Build labels keep their platform
+
+- `verify_readme_length.py` counts the generated block between the `readme-badges` markers as one line and
+  exempts it from words and width; an unterminated start marker exempts nothing. The block replaces what was
+  one badge row, and the README rule counts badges toward the lines only.
+- `readme_badge_table.py`: a Build workflow named `<platform> · …` is labelled by the platform
+  (`Windows arm64 · test + wheels` is `Windows arm64`). A workflow moved by a group override ranks by the
+  first rule its label or name matches instead of last. A name says Release only at its head, so
+  `Fuzz · before a release` is no release; a file name still says it anywhere. Eight new mutation recipes
+  bite ([`code-quality-tooling.md` § README badge table](docs/code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
+
 ## 2026-12-01 — `readme_badge_table.py` writes a README's badge block as a grouped table
 
 - `linux/scripts/readme_badge_table.py --root DIR [--write | --check]` writes the badge table between
