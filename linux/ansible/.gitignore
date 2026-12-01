@@ -2,4 +2,6 @@
 vault.key
 .ansible-retry/
 *.retry
+# A host's addresses, users, paths and secrets; its behaviour is in the tracked host_vars/<host>/main.yml.
+inventory/host_vars/*/private.yml
 inventory/host_vars/*.yml

@@ -93,8 +93,9 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 | `playbooks/find-reachable.yml` | imported first by `update.yml` and `monitoring-agents.yml`: the hosts that answer go into a group, so one that is off never ends a serial play |
 | `playbooks/ping.yml` | lane proof — reach every inventorized host |
 
-**Beyond apt** — per host, set in gitignored `host_vars/<host>.yml`
-(template: `host_vars/pi-2.yml.example`):
+**Beyond apt** — per host, set in the tracked `host_vars/<host>/main.yml`. Addresses, users, paths and secrets
+are in the gitignored `host_vars/<host>/private.yml` beside it (template: `host_vars/private.yml.example`). Ansible
+reads both; once a host has its directory, a plain `host_vars/<host>.yml` is no longer read.
 
 | Flag | Effect |
 | --- | --- |
@@ -114,7 +115,7 @@ this way; any apt-based Linux works, not only Pis):
 ```bash
 cd linux/ansible
 # 1. inventory: add the host key, values in gitignored host_vars:
-cp inventory/host_vars/pi-2.yml.example inventory/host_vars/<name>.yml  # fill in
+mkdir inventory/host_vars/<name> && cp inventory/host_vars/private.yml.example inventory/host_vars/<name>/private.yml  # fill in
 # 2. hand out the key:
 ssh-copy-id -i .ssh/id_ed25519.pub <user>@<address>
 ssh-keyscan -t ed25519 <address> >> .ssh/known_hosts
@@ -163,7 +164,7 @@ entries prove its checks can fail. Not covered: the real API, and a run.
   printf 'from="127.0.0.1,::1" %s\n' "$(cat linux/ansible/.ssh/id_ed25519.pub)" >> ~/.ssh/authorized_keys
   printf '127.0.0.1 %s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" >> linux/ansible/.ssh/known_hosts
   ```
-  and `ansible_host: 127.0.0.1` with `ansible_user` in `host_vars/pi-1.yml`.
+  and `ansible_host: 127.0.0.1` with `ansible_user` in `host_vars/pi-1/private.yml`.
 - The image's Ansible is the full community package and is updated with the image. The tag is
   pinned in the compose file, and Renovate proposes each new one. The weekly update pulls what the
   live checkout pins. The host then recreates Semaphore after the run
@@ -319,7 +320,7 @@ was taken over. That user cannot delete a snapshot.
    wrong password fails earlier, with `error(13)`. Put the share into `backup_nas_share`.
 3. **The age key**: `age-keygen` with no `-o` prints the key and writes no file, so pi-1 is fine.
    Copy all three lines into the password manager and put the `age1...` public key into
-   `backup_age_recipients` in `host_vars/pi-1.yml`. The `AGE-SECRET-KEY-...` line goes nowhere
+   `backup_age_recipients` in `host_vars/pi-1/private.yml`. The `AGE-SECRET-KEY-...` line goes nowhere
    else: that one key opens every bundle, and the bundles hold the Borg passphrase and the Home
    Assistant backup key.
 4. **Home Assistant encrypts its own backups**: Settings → System → Backups → Backup settings →
@@ -335,7 +336,7 @@ CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_del
 `backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_aio_repo` and
 `backup_nextcloud_aio_archives_list`, `backup_max_age_hours`, `backup_homeassistant_keep`,
 `backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
-that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/pi-2.yml.example`.
+that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/private.yml.example`.
 
 ### Restoring
 

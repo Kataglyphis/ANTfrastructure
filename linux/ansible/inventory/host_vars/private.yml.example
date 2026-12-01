@@ -1,6 +1,6 @@
 ---
-# Template for inventory/host_vars/<host>.yml — the REAL file is gitignored
-# (network topology and per-host decisions stay off the remote).
+# Template for inventory/host_vars/<host>/private.yml, which is gitignored: addresses, users, paths and secrets.
+# A host's behaviour flags (which compose services, disabled_units, ...) go in the tracked <host>/main.yml beside it.
 #
 # Remote host (address + login):
 ansible_host: <address>

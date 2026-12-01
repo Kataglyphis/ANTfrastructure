@@ -1,0 +1,17 @@
+---
+# pi-1: the control node (Home Assistant, Semaphore, the monitoring). Addresses, users and paths are in the gitignored private.yml beside this file.
+
+# What the weekly update does beyond apt.
+managed_compose_projects:
+  - linux/homeassistant/compose.yaml
+# All but Semaphore: recreating it would end the run it is in.
+managed_compose_services: [homeassistant, glances, prometheus, alertmanager, grafana, blackbox]
+# Semaphore is recreated by a timer of the host, 90 s after the update has ended.
+managed_compose_deferred_services: [semaphore]
+manage_ansible_venv: true
+report_nerdctl_upstream: true
+backup_homeassistant: true
+# Units this host must not run (tasks/disabled-units.yml): nginx lost port 80 to the webserver container on every boot; only the Debian default site was enabled.
+disabled_units: [nginx.service]
+# The journal on disk (tasks/persistent-journal.yml): it was in RAM only, so a watchdog reboot left no trace.
+journal_persistent_max_use: 500M
