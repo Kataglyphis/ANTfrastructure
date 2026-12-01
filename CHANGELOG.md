@@ -26,6 +26,14 @@
   the targets are written from the Ansible inventory, and an alert and its end reach the phone through Home Assistant.
   Semaphore deploys both sides every night. See `linux/monitoring/README.md`.
 
+## 2026-12-01 — tool calls in the text contract (CON308)
+
+- `shared/contracts/openai-tool-calls.json`: request, whole-answer, stream and chat-template cases for tool calls,
+  taken from OrchestrANT's `bench_tools.py` and `geniex_toolcall_shim.py`. `test-openai-stream-lines.sh` replays them
+  through a reference reader and fails when a reader that drops, merges or reorders a call passes.
+- `tiny-genai-model.py` writes `tool_cases` into `fixture.json`: a required and a named call only a mask produces,
+  `auto` that keeps the model's text, and a choice naming a missing function.
+
 ## 2026-12-01 — the ORT census's RUNPATH core is the full-version one
 
 - `ort_census_probe.py` takes only `libonnxruntime.so.X.Y.Z` as a dlopen user's RUNPATH core. The amd bundle's

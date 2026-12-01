@@ -62,6 +62,12 @@ same rules. OxidANT's `endpoint.rs`, OrchestrANT's `answers.py` and OmniAccelerA
 every stream case; the D8 cases (2026-11-22) fail a binding until its reader follows them at its next pin, and a
 binding with a non-streamed path replays the answers file there too.
 
+[`openai-tool-calls.json`](../shared/contracts/openai-tool-calls.json) holds what a binding sends with
+tools and what it reads back. A tool's `acts` flag is the family's consent bit and is not sent. A reader keeps each
+call's id, name and raw arguments, joins stream deltas by index and fails a call without a name. Its template cases
+map a local model's text to its calls. `test-openai-stream-lines.sh` replays the file through a reference reader, and
+readers that drop, merge or reorder a call fail it. The tiny model's `tool_cases` force a call it never predicts.
+
 **The think split.** [`shared/contracts/think-split.json`](../shared/contracts/think-split.json) maps a reply's
 text pieces to five outputs (owner decision D5, 2026-11-21): `shown`, what a reader gives out while the pieces
 stream; `answer`, the visible answer by OxidANT's per-block rule (text outside `<think>` blocks, the white space

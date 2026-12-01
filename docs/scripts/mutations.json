@@ -22038,10 +22038,26 @@
  {
   "id": "lib.tiny-genai-schema-case",
   "target": "linux/scripts/lib/tiny-genai-model.py",
-  "find": "              \"eos_token_id\": EOS_ID, \"schema_case\": SCHEMA_CASE, \"cases\": cases()}",
-  "replace": "              \"eos_token_id\": EOS_ID, \"cases\": cases()}",
+  "find": "              \"eos_token_id\": EOS_ID, \"schema_case\": SCHEMA_CASE, \"cases\": cases(),\n",
+  "replace": "              \"eos_token_id\": EOS_ID, \"cases\": cases(),\n",
   "test": "bash linux/scripts/tests/test-tiny-genai-model.sh",
   "why": "the schema case is typed once, in fixture.json; without it the image smoke and five consumer tests retype it"
+ },
+ {
+  "id": "lib.tiny-genai-tool-cases",
+  "target": "linux/scripts/lib/tiny-genai-model.py",
+  "find": "              \"tool_cases\": tool_cases()}",
+  "replace": "              }",
+  "test": "bash linux/scripts/tests/test-tiny-genai-model.sh",
+  "why": "the forced call is typed once, in fixture.json; OxidANT's GenAI replays it (TP-W6.2)"
+ },
+ {
+  "id": "lib.tiny-genai-tool-auto-forces",
+  "target": "linux/scripts/lib/tiny-genai-model.py",
+  "find": "         \"expect\": {\"text\": CONTINUATION, \"tool_calls\": [], \"finish\": \"length\"}},",
+  "replace": "         \"expect\": {\"text\": \"\", \"tool_calls\": [{\"name\": \"pick\", \"arguments\": {\"n\": 7}}], \"finish\": \"tool_calls\"}},",
+  "test": "bash linux/scripts/tests/test-tiny-genai-model.sh",
+  "why": "auto leaves the model its text: a backend that forces every call would pass a fixture that asked for one"
  },
  {
   "id": "lib.tiny-genai-cases-error-kinds",
@@ -42007,6 +42023,14 @@
   "replace": "    printf 'dev-doctor: %d stale item(s); nothing was changed\\n' \"${DOCTOR_FINDINGS}\"\n    exit 0\n",
   "test": "bash linux/scripts/tests/test-dev-doctor.sh",
   "why": "a doctor that lists findings and exits 0 reads as clean to any caller"
+ },
+ {
+  "id": "lib.openai-tool-calls-dropped",
+  "target": "shared/contracts/openai-tool-calls.json",
+  "find": "\"usage\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"read_file\", \"arguments\": \"{\\\"path\\\":\\\"README.md\\\"}\"}, {\"id\": \"call_2\"",
+  "replace": "\"usage\": null, \"tool_calls\": [{\"id\": \"call_2\"",
+  "test": "bash linux/scripts/tests/test-openai-stream-lines.sh",
+  "why": "an expectation that dropped a parallel call is one only a reader dropping calls passes"
  },
  {
   "id": "lib.openai-stream-lines-shape",

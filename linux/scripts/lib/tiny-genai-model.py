@@ -60,6 +60,30 @@ def cases() -> list[dict[str, object]]:
         {"name": "a NUL byte in a stop string", "messages": user,
          "options": {"max_new_tokens": 1, "stop": ["\u0000"]}, "expect": {"error": "invalid_options"}},
     ]
+# The one call the tiny model can make: only a tool-call mask produces it (CON308, openai-tool-calls.json).
+PICK = {"type": "function", "function": {"name": "pick", "description": "Pick a number.", "parameters": {
+    "type": "object", "properties": {"n": {"enum": [7]}}, "required": ["n"], "additionalProperties": False}}}
+
+
+def tool_cases() -> list[dict[str, object]]:
+    """(messages, tools, options) with the calls a binding reads back; a backend that forces under auto fails one."""
+    user = [{"role": "user", "content": PROMPT}]
+    return [
+        {"name": "a required call", "messages": user, "tools": [PICK],
+         "options": {"max_new_tokens": 48, "tool_choice": "required"},
+         "expect": {"text": "", "tool_calls": [{"name": "pick", "arguments": {"n": 7}}], "finish": "tool_calls"}},
+        {"name": "the named function", "messages": user, "tools": [PICK],
+         "options": {"max_new_tokens": 48, "tool_choice": {"type": "function", "function": {"name": "pick"}}},
+         "expect": {"text": "", "tool_calls": [{"name": "pick", "arguments": {"n": 7}}], "finish": "tool_calls"}},
+        {"name": "auto leaves the model its text", "messages": user, "tools": [PICK],
+         "options": {"max_new_tokens": len(CONTINUATION), "tool_choice": "auto"},
+         "expect": {"text": CONTINUATION, "tool_calls": [], "finish": "length"}},
+        {"name": "a choice naming a function the tools lack", "messages": user, "tools": [PICK],
+         "options": {"max_new_tokens": 8, "tool_choice": {"type": "function", "function": {"name": "rm"}}},
+         "expect": {"error": "invalid_options"}},
+    ]
+
+
 CHAT_TEMPLATE = "{% for message in messages %}{{ message['content'] }}{% endfor %}"
 
 
@@ -222,7 +246,8 @@ def write(out: Path, hidden_states: bool = False) -> dict[str, object]:
     tok, tok_config = tokenizer()
     oracle = {"prompt": PROMPT, "prompt_ids": prompt_ids, "continuation": CONTINUATION,
               "continuation_ids": expected_ids, "max_length": len(prompt_ids) + len(expected_ids),
-              "eos_token_id": EOS_ID, "schema_case": SCHEMA_CASE, "cases": cases()}
+              "eos_token_id": EOS_ID, "schema_case": SCHEMA_CASE, "cases": cases(),
+              "tool_cases": tool_cases()}
     if hidden_states:
         oracle["embedding"] = unit_mean([hidden_row(byte) for byte in PROMPT.encode()])
     files = {"genai_config.json": genai_config(CONTEXT, hidden_states), "tokenizer.json": tok,

@@ -140,10 +140,10 @@ docs/iree-two-stage-build.md | avg-sentence | 20.9
 docs/iree-two-stage-build.md | long-share | 25.0
 docs/iree-two-stage-build.md | ids-per-k | 4.8
 docs/iree-two-stage-build.md | bold-per-k | 2.4
-docs/language-ai.md | avg-sentence | 20.9
-docs/language-ai.md | long-share | 16.7
-docs/language-ai.md | ids-per-k | 12.6
-docs/language-ai.md | bold-per-k | 7.3
+docs/language-ai.md | avg-sentence | 20.4
+docs/language-ai.md | long-share | 15.4
+docs/language-ai.md | ids-per-k | 11.9
+docs/language-ai.md | bold-per-k | 6.9
 docs/linux-accelerator-images.md | avg-sentence | 17.6
 docs/linux-accelerator-images.md | long-share | 8.5
 docs/linux-accelerator-images.md | ids-per-k | 5.0
