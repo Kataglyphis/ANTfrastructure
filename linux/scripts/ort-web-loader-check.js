@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ort-web-loader-check.js --site DIR --case NAME [--in page|worker | --worker REL [--build NAME] [--image FILE | --camera FILE] [--threshold T]] [--fake-ort] [--loader FILE] [--model FILE --input-dims 1,3,640,640 --runs N | --generate DIR [--threads N]] --out FILE: the ORT Web loader in headless Chrome under one browser condition. See docs/docs-sites.md#loading-ort-web-in-an-app
+// ort-web-loader-check.js --site DIR --case NAME [--in page|worker | --worker REL [--build NAME] [--image FILE | --camera FILE] [--threshold T]] [--fake-ort] [--loader FILE] [--model FILE --input-dims 1,3,640,640 --runs N | --generate DIR [--threads N] [--chat FILE]] --out FILE: the ORT Web loader in headless Chrome under one browser condition. See docs/docs-sites.md#loading-ort-web-in-an-app
 'use strict';
 
 const crypto = require('node:crypto');
@@ -24,7 +24,7 @@ const CASES = Object.freeze({
 });
 const OPTIONS = { '--site': 'site', '--case': 'case', '--in': 'in', '--worker': 'worker', '--loader': 'loader', '--model': 'model',
   '--input-dims': 'inputDims', '--runs': 'runs', '--out': 'out', '--timeout-ms': 'timeoutMs', '--build': 'build', '--image': 'image', '--camera': 'camera',
-  '--threshold': 'threshold', '--generate': 'generate', '--threads': 'threads' };
+  '--threshold': 'threshold', '--generate': 'generate', '--threads': 'threads', '--chat': 'chat' };
 const SWITCHES = { '--fake-ort': 'fakeOrt' };
 // build: its wasm and loader stem, its bundle and the provider its fake session places nodes on.
 const FAKE_BUILDS = { jspi: ['ort-wasm-simd-threaded.jspi', 'ort.jspi', 'WebGpuExecutionProvider'],
@@ -37,13 +37,14 @@ function fail(message, code = 2) {
 
 function parseArgs(argv) {
   const opts = readOptions(argv, { defaults: { in: 'page', worker: '', fakeOrt: false, loader: LOADER, model: '', inputDims: '1,3,640,640',
-    runs: 1, timeoutMs: 900000, build: '', image: '', camera: '', threshold: 0.25, generate: '', threads: 0 }, options: OPTIONS, switches: SWITCHES,
+    runs: 1, timeoutMs: 900000, build: '', image: '', camera: '', threshold: 0.25, generate: '', threads: 0, chat: '' }, options: OPTIONS, switches: SWITCHES,
     numbers: ['runs', 'timeoutMs', 'threshold', 'threads'], required: ['site', 'case', 'out'] });
   if (!CASES[opts.case]) throw new Error(`--case is one of ${Object.keys(CASES).join(', ')}, not ${opts.case}`);
   if (!['page', 'worker'].includes(opts.in)) throw new Error(`--in is page or worker, not ${opts.in}`);
   if (opts.worker && (opts.model || opts.in !== 'page')) throw new Error('--worker runs the app\'s own worker: no --model or --in with it');
   if ((opts.build || opts.image || opts.camera) && !opts.worker) throw new Error('--build, --image and --camera speak to the app\'s worker: give --worker');
   if (opts.generate && (opts.model || opts.worker || opts.fakeOrt)) throw new Error('--generate runs the real ORT on its own model: no --model, --worker or --fake-ort with it');
+  if (opts.chat && !opts.generate) throw new Error('--chat replays a --generate model directory: give --generate');
   if (!Number.isInteger(opts.threads) || opts.threads < 0) throw new Error('--threads takes a positive integer (0 leaves ORT\'s default)');
   if (opts.image && opts.camera) throw new Error('--image or --camera, not both: one detect step per run');
   if (!(opts.threshold >= 0 && opts.threshold <= 1)) throw new Error(`--threshold is between 0 and 1, not ${opts.threshold}`);
@@ -91,7 +92,7 @@ function externalData(dir) {
   return fs.existsSync(path.join(dir, data)) ? data : '';
 }
 
-// Runs where the loader runs: a model directory's fixture cases through the generation loop, each with its ids or its refusal.
+// Runs where the loader runs: a model directory's fixture cases, and with a chat module (docs-sites.md) its tool cases, each with its answer or its refusal.
 async function replayFixture(loader, loaded, o) {
   const gen = await import(o.generator);
   const json = async (file) => (await fetch(o.generate + file)).json();
@@ -102,14 +103,17 @@ async function replayFixture(loader, loaded, o) {
   const external = o.externalData ? { externalData: [{ path: o.externalData, data: o.generate + o.externalData }] } : {};
   const session = await loader.createSession(loaded, model, { options: { ...gen.sessionOptions(spec, loaded.provenance.provider), ...external } });
   const oracle = JSON.stringify([{ role: 'user', content: fixture.prompt }]);
+  const chat = o.chat ? await (await import(o.chat)).load({ base: o.generate, gen, ort: loaded.ort, session, spec }) : null;
   const replies = [];
-  for (const c of fixture.cases) {
+  for (const c of chat ? [...fixture.cases, ...(fixture.tool_cases || [])] : fixture.cases) {
     // Without the tokenizer only the oracle's own prompt has known ids.
-    if (JSON.stringify(c.messages) !== oracle) { replies.push({ name: c.name, skipped: 'its messages need the tokenizer' }); continue; }
+    if (!chat && JSON.stringify(c.messages) !== oracle) { replies.push({ name: c.name, skipped: 'its messages need the tokenizer' }); continue; }
     // JSON holds no NaN, so the fixture spells it as a string (language-ai.md § The test model).
     const options = { ...c.options, ...(c.options.temperature === 'NaN' ? { temperature: NaN } : {}) };
     try {
-      replies.push({ name: c.name, ...await gen.generate({ ort: loaded.ort, session, spec, promptIds: fixture.prompt_ids, options }) });
+      const reply = chat ? await chat.generate({ messages: c.messages, tools: c.tools, options })
+        : await gen.generate({ ort: loaded.ort, session, spec, promptIds: fixture.prompt_ids, options });
+      replies.push({ name: c.name, ...reply });
     } catch (error) {
       replies.push({ name: c.name, error: (error && error.code) || String(error && error.name), message: String((error && error.message) || error) });
     }
@@ -211,6 +215,7 @@ function route(opts, pathname) {
   if (pathname === '/ort-web-loader.mjs') return { file: opts.loader };
   if (pathname === '/model.onnx' && opts.model) return { file: opts.model };
   if (pathname === '/ort-web-generate.mjs' && opts.generate) return { file: GENERATOR };
+  if (pathname === '/chat.mjs' && opts.chat) return { file: opts.chat };
   if (pathname.startsWith('/genai/') && opts.generate) {
     const file = within(opts.generate, pathname.slice('/genai/'.length));
     return file ? { file } : null;
@@ -237,7 +242,7 @@ function serve(opts) {
 async function main() {
   let opts;
   try { opts = parseArgs(process.argv.slice(2)); } catch (error) { fail(error.message); }
-  for (const file of [opts.site, opts.loader, ...[opts.model, opts.image, opts.camera, opts.generate].filter(Boolean)]) if (!fs.existsSync(file)) fail(`${file} does not exist`);
+  for (const file of [opts.site, opts.loader, ...[opts.model, opts.image, opts.camera, opts.generate, opts.chat].filter(Boolean)]) if (!fs.existsSync(file)) fail(`${file} does not exist`);
   const chrome = findChrome();
   if (!chrome) fail('no Chrome (CHROME_EXECUTABLE, chrome, chromium): the family image carries Chrome for Testing');
   const spec = CASES[opts.case];
@@ -249,7 +254,8 @@ async function main() {
   const args = { loader: `${origin}/ort-web-loader.mjs`, base: `${origin}/site/`, model: opts.model ? `${origin}/model.onnx` : '',
     dims: opts.dims, runs: opts.runs, hide: spec.hide, worker: '', build: opts.build, threshold: opts.threshold,
     image: opts.image ? `${origin}/image` : '', camera: Boolean(opts.camera),
-    generate: opts.generate ? `${origin}/genai/` : '', generator: `${origin}/ort-web-generate.mjs`, externalData: opts.generate ? externalData(opts.generate) : '', threads: opts.threads };
+    generate: opts.generate ? `${origin}/genai/` : '', generator: `${origin}/ort-web-generate.mjs`, externalData: opts.generate ? externalData(opts.generate) : '', threads: opts.threads,
+    chat: opts.chat ? `${origin}/chat.mjs` : '' };
   if (opts.worker) {
     const own = `${origin}/site/${opts.worker}`;
     args.worker = spec.hide.length ? `${origin}/hide.mjs?hide=${spec.hide.join(',')}&worker=${encodeURIComponent(own)}` : own;
@@ -269,13 +275,13 @@ async function main() {
   } finally {
     try { if (browser) await browser.close(); } finally { server.close(); }
   }
-  const report = { case: opts.case, in: opts.worker ? `worker ${opts.worker}` : opts.in, fake_ort: opts.fakeOrt, chrome: browser.product, flags: [...spec.flags, ...cameraFlags(opts.camera)], origin, ...answer, logs };
+  const report = { case: opts.case, in: opts.worker ? `worker ${opts.worker}` : opts.in, fake_ort: opts.fakeOrt, chat: opts.chat ? path.basename(opts.chat) : '', chrome: browser.product, flags: [...spec.flags, ...cameraFlags(opts.camera)], origin, ...answer, logs };
   fs.writeFileSync(opts.out, `${JSON.stringify(report, null, 1)}\n`);
   const p = answer.provenance || {};
   process.stdout.write(`ort-web-loader-check: ${opts.case} in the ${opts.worker ? 'app worker' : opts.in}: ${p.build || 'no build'} (${p.reason || 'no reason'})`
     + `${answer.error ? `, refused: ${answer.error.code || answer.error.name}: ${answer.error.message}` : ''}\n`);
   for (const g of answer.generation || []) {
-    process.stdout.write(`ort-web-loader-check: generate ${g.name}: ${g.skipped ? `skipped, ${g.skipped}` : g.error ? `refused ${g.error}` : `${JSON.stringify(g.ids)} ${g.finish_reason}, ${Math.round(g.run_ms)} ms in ${g.completion_tokens} runs`}\n`);
+    process.stdout.write(`ort-web-loader-check: generate ${g.name}: ${g.skipped ? `skipped, ${g.skipped}` : g.error ? `refused ${g.error}` : `${JSON.stringify(g.ids)} ${g.finish_reason}${g.tool_calls && g.tool_calls.length ? ` calling ${g.tool_calls.map((t) => t.name).join(', ')}` : ''}, ${Math.round(g.run_ms)} ms in ${g.completion_tokens} runs`}\n`);
   }
 }
 

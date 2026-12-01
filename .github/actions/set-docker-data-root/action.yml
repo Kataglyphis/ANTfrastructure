@@ -105,6 +105,8 @@ runs:
           Stop-Service -Name $svc -Force
           (Get-Service -Name $svc).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(120))
         }
+        # A Stopped service can leave dockerd exiting, whose pid file then fails the next start.
+        Get-Process -Name dockerd -ErrorAction SilentlyContinue | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue
 
         New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
 
@@ -126,8 +128,18 @@ runs:
         ($cfg | ConvertTo-Json -Depth 10) | Set-Content -Path $cfgPath -Encoding ascii
         Write-Host "Wrote $cfgPath :"; Get-Content $cfgPath | Write-Host
 
-        Write-Host "Starting service '$svc'..."
-        Start-Service -Name $svc
+        # Some windows-2025-vs2026 runners (2026-12-01) fail the first start with this same config; retry, then show why.
+        for ($attempt = 1; ; $attempt++) {
+          Write-Host "Starting service '$svc' (attempt $attempt)..."
+          try { Start-Service -Name $svc -ErrorAction Stop; break }
+          catch {
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = $svc } -MaxEvents 10 -ErrorAction SilentlyContinue |
+              ForEach-Object { Write-Host ("  [{0}] {1}" -f $_.TimeCreated, $_.Message) }
+            if ($attempt -ge 3) { throw }
+            Get-Process -Name dockerd -ErrorAction SilentlyContinue | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds (5 * $attempt)
+          }
+        }
 
         # A Running service is not yet a daemon accepting commands.
         $deadline = (Get-Date).AddSeconds($timeout)

@@ -29,6 +29,30 @@
 - A fleet overview dashboard lives in the repository; Home Assistant's energy sensors are ready for Prometheus once a
   token is there. Semaphore, Grafana, Prometheus and Alertmanager are HTTPS through Caddy on 3443, 3444, 9443, 9444.
 
+## 2026-12-01 — `set-docker-data-root` retries a failed Docker start
+
+- On some `windows-2025-vs2026` runners (OmniAccelerANT runs 46746568284 and the one before it) `Start-Service docker`
+  failed about 2 s after the data-root move, while other jobs with the same `daemon.json` started. The action
+  now waits for `dockerd` to exit after the stop and tries the start three times, printing the service's
+  Application events after each failure.
+
+## 2026-12-01 — the browser's generation loop applies a grammar's token mask (CON316)
+
+- `ort-web-generate.mjs`: `generate({ guide })` compiles `json_schema` to a constraint and masks each draw. A schema
+  without a guide stays `json_schema_unsupported`; one the guide refuses, or a mask with no token, is
+  `generation_failed`.
+- `ort-web-loader-check.js --chat FILE` replays the fixture and its tool cases through a consumer's chat layer.
+  `lib/ort-web-fixture-verdict.js` grades the report, and the Chrome check decodes the schema case through a stand-in guide.
+
+## 2026-12-01 — `lint-python.sh` gives Ruff its files 64 at a time (CON334)
+
+- One Ruff call with every tracked Python file passed Git Bash's argument limit on Windows, and the push hook
+  stopped with `uvx: Argument list too long` (reproduced with 700 files under a `--root`). `_ruff_check` now
+  runs each pass in batches of 64 into one output file, and any failing batch fails the pass.
+- `test-python-lint-gate.sh` checks the bound and a finding in the first and the last batch over 130 files
+  with a logging `ruff` on PATH. Three new mutation recipes bite, and `python-lint.gate-tier-neutered` follows
+  the script.
+
 ## 2026-12-01 — the fleet's alerts fit the fleet; the services are checked; Ansible has CI
 
 - Alerts for a throttled or under-powered Pi, heat (a sensor over 150 °C is ignored), pi-1 under 1.5 GB available,

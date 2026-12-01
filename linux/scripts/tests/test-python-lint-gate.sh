@@ -180,6 +180,41 @@ t_case "a full extractor batch failure stops before later batches run"
 _batch_failure 1
 rm -rf "${_batch_d}" "${_batch_log}"
 
+# A logging ruff on PATH counts each call's files; the gate prefers a PATH ruff over uvx.
+_rb_bin="$(mktemp -d)"
+_rb_real="$(command -v ruff || true)"
+{ printf '#!/usr/bin/env bash\n'
+  printf 'printf "%%s\n" "$#" >> "${RUFF_BATCH_LOG}"\n'
+  if [ -n "${_rb_real}" ]; then printf 'exec "%s" "$@"\n' "${_rb_real}"
+  else printf 'exec uvx "ruff@%s" "$@"\n' "${PIN}"; fi
+} > "${_rb_bin}/ruff"
+chmod +x "${_rb_bin}/ruff"
+_rb_log="$(mktemp)"
+
+# _rb_run <bad file numbers...> -> the gate's output plus `rc=<n>` over 130 files, the named ones undefined.
+_rb_run() {
+  local d n
+  d="$(_mkroot)"
+  for n in $(seq -w 1 130); do printf 'print("ok")\n' > "${d}/docs/scripts/f${n}.py"; done
+  for n in "$@"; do printf 'print(nope_ruff_%s)\n' "${n}" > "${d}/docs/scripts/f${n}.py"; done
+  : > "${_rb_log}"
+  PATH="${_rb_bin}:${PATH}" RUFF_BATCH_LOG="${_rb_log}" _run "${d}"
+}
+
+t_case "Ruff gets a large tree in bounded batches, past Git Bash's argument limit"
+_rb_out="$(_rb_run)"
+t_assert_contains "${_rb_out}" "rc=0" "a clean 130-file tree passes"
+t_assert_eq "68" "$(sort -nr "${_rb_log}" | head -1)" "each call gets at most 64 files plus the check and selector arguments"
+t_case "a finding in the last Ruff batch still fails the gate"
+_rb_out="$(_rb_run 130)"
+t_assert_contains "${_rb_out}" "nope_ruff_130"
+t_assert_contains "${_rb_out}" "rc=1"
+t_case "a finding in an earlier Ruff batch is not cleared by a clean later one"
+_rb_out="$(_rb_run 001)"
+t_assert_contains "${_rb_out}" "nope_ruff_001"
+t_assert_contains "${_rb_out}" "rc=1"
+rm -rf "${_rb_bin}" "${_rb_log}"
+
 t_case "an advisory-only finding is reported but does not fail"
 _out="$(_lint 'import os')"
 t_assert_contains "${_out}" "gate pass (E9,F63,F7,F82,B012,B023): clean" "F401 is outside the gate tier"
