@@ -131,14 +131,11 @@ and record are named in the goal's final report. Later runs compare with the pre
 successful run, so a regression is reported once, in the week it appeared; compare with an
 older record by passing its JSON with `--compare`.
 
-**A scanner change re-baselines.** A repo is measured with its pinned hub, so a scanner fix moves its
-metric in the first weekly run after its `third_party/ANTfrastructure` gitlink reaches the fix; that
-run's grade is a measurement change, not the code's, and the run after it compares with it through
-`previous-run`. The workflow has no input to name a baseline; to grade against a chosen record, run
-`fleet-health.py --clone --compare <record.json>` locally with that run's `fleet-health-json`
-(`gh run download <id> -n fleet-health-json`). The C++ initialiser fix of 2026-11-30 (`lang_units.py`)
-is one: at develop tips that day it moved AccelerANTgine's `functions_over_80_lines_extra_languages`
-from 11 to 4 and left OxidANT, OrchestrANT and OmniAccelerANT unchanged.
+A scanner change re-baselines. Each repo is measured with its pinned hub. A scanner fix therefore moves a
+metric in the first weekly run after the repo's hub gitlink reaches it. That run's grade measures the scanner,
+not the code, and the next run compares with it. The workflow cannot name a baseline. To grade against a chosen
+record, download that run's JSON artifact and pass it to the local `--compare` run. The C++ initialiser fix in
+`lang_units.py` was such a change. It moved one AccelerANTgine count from 11 to 4 and left the other repos unchanged.
 
 ## perf-host
 

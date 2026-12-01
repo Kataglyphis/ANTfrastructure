@@ -184,6 +184,24 @@ t_assert_contains "${_out}" "FOREIGN      /lib/libvendored.so -- built under C:\
 t_assert_contains "${_out}" "FOREIGN      /onnxruntime-1.27.0-cp314-cp314-manylinux_2_28_x86_64.whl!onnxruntime/capi/libonnxruntime.so.1" "a wheel member"
 t_assert_eq 2 "$(t_rc bash "${CENSUS}")" "no directory = usage error"
 
+t_case "a dlopen user's RUNPATH resolves the one versioned core a wheel ships, which must still be the chain's"
+# OrchestrANT's orchestrant._oxidant: no DT_NEEDED, a RUNPATH to the chain wheel's capi, the core under its full version.
+_py="${_work}/py-bundle/site-packages"
+_elf "${_py}/orchestrant/_oxidant.so" "" '$ORIGIN/../onnxruntime/capi' OrtGetApiBase
+mkdir -p "${_py}/onnxruntime/capi"
+cp "${_ref}/lib/libonnxruntime.so.1" "${_py}/onnxruntime/capi/libonnxruntime.so.1.31.1"
+t_assert_eq 0 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle")" "the chain core beside it passes"
+_elf "${_py}/orchestrant/_nopath.so" "" "" OrtGetApiBase
+_out="$(bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle" 2>&1)"
+t_assert_contains "${_out}" "UNRESOLVED   /site-packages/orchestrant/_nopath.so -- no libonnxruntime.so on its ld.so search path" "no RUNPATH stays unresolved"
+rm "${_py}/orchestrant/_nopath.so"
+cp "${_ref}/lib/libonnxruntime.so.1" "${_py}/onnxruntime/capi/libonnxruntime.so.1.30.0"
+t_assert_eq 1 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle")" "two versioned cores name no one file"
+rm "${_py}/onnxruntime/capi/libonnxruntime.so.1.30.0"
+_elf "${_py}/onnxruntime/capi/libonnxruntime.so.1.31.1" "" "" "${WINML_SRC}"
+_out="$(bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle" 2>&1)"
+t_assert_contains "${_out}" "UNRESOLVED   /site-packages/orchestrant/_oxidant.so -- libonnxruntime.so resolves to /site-packages/onnxruntime/capi/libonnxruntime.so.1.31.1, which is not the chain ORT" "a foreign core stays fatal"
+
 t_case "the fingerprint is a whole NUL-terminated ORT source path; a directory literal is not one"
 # The roots roots_in reads off each buffer ('.' = relative), ';'-separated.
 _roots() {

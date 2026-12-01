@@ -418,8 +418,8 @@ It reads `/usr/local/lib/onnxruntime-web` (`--source` changes it) and writes `or
 **It refuses rather than ships fewer builds or other bytes.** Exit 1, and no `ort/` is written, when:
 
 1. A requested build's `.wasm` or loader is missing, or its bundle is (pass `--no-js-bundles` where no
-   bundle can exist: the image builds them on amd64 only). `--js-dir DIR` takes every bundle from `DIR`
-   instead, such as the npm package's JS of the same ORT version on arm64.
+   bundle can exist: the image builds them on amd64 only). `--js-dir DIR` takes every bundle from `DIR`.
+   On arm64 that is the npm package's JS of the same ORT version.
 2. A JSPI or Asyncify build has no flavor in `ort-webgpu-wasm.json`, or its bytes, its probe license or its
    runtime receipt differ from the receipt, or that runtime receipt records a failed probe.
 3. ORT's license texts are neither beside the web output nor in an installed wheel of the receipt's ORT
@@ -799,7 +799,7 @@ The suites:
   mutations prove them.
 
 The arm64 image has no `ort.*.mjs` bundles. There `ORT_WEB_JS_DIR` may name the npm package's JS of the same ORT
-version, which the suite hands the stager as `--js-dir`. Such a run proves the wasm and the loop, not the shipped bundles. Without it the Chrome suite skips there.
+version. The suite hands it to the stager as `--js-dir`. Such a run proves the wasm and the loop, not the shipped bundles. Without it the Chrome suite skips there.
 
 **SmolLM2 runs in amd64 CI only.** `linux/scripts/lib/ort-web-llm-gate.sh` decides it:
 

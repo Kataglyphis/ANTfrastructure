@@ -32665,6 +32665,22 @@
   "why": "A corrupt wheel ELF must not be silently treated as an unrelated architecture."
  },
  {
+  "id": "ort-census.dlopen-runpath-core",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "                    hit = self.versioned_on_runpath(importer, dyn)",
+  "replace": "                    hit = None",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a dlopen user with no DT_NEEDED loads its RUNPATH's versioned chain core by path; ld.so's name search never finds it"
+ },
+ {
+  "id": "ort-census.dlopen-runpath-one-core",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "            if len(found) == 1:",
+  "replace": "            if found:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "two versioned cores in one RUNPATH name no one file, so the census cannot say which the importer opens"
+ },
+ {
   "id": "package.ort-wheel-existing-text",
   "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
   "find": " or target.read_bytes() != content",

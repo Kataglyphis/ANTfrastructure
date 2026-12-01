@@ -1438,21 +1438,23 @@ like a POSIX path into a Windows one, destroys every `-v`/`-w` argument, and
 fails with "expected an absolute path". A note nobody reads is how that keeps
 being rediscovered.
 
-**On a Windows host the Linux images run in Rancher's WSL distro.** From Git Bash (or another WSL
-distro), with no `--engine`, the helper asks `wsl.exe -d rancher-desktop -e nerdctl version`; when that
-answers, every engine call goes through it and the checkout is mounted as `/mnt/<drive>/...`. The
-`nerdctl` and `docker` on a Windows PATH hold no Linux images, and another distro's `/mnt/c/...` binds an
-empty directory ([why](rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive)). It is `-e`, not
-`--`: through the distro's shell a `$( )` in the command would expand there. A checkout off the Windows drives is
-refused by name, `RUN_IN_CI_IMAGE_WSL_DISTRO` names another distro, and `--engine` skips the detection. Whatever
-the engine, the command stops with exit 2 when `/workspace` is empty in the container, instead of testing
-nothing. Pull the image from that distro too (`wsl -d rancher-desktop -- nerdctl pull …`): its logins live
-there, while a Windows `credsStore: wincred` fails outside an interactive logon.
-Every directory is a git `safe.directory` in the container (`'*'`, in its throwaway global config): a Windows-drive
-checkout is root-owned to uid 1001, its submodules too, and trusting only `/workspace` made every gate that reads a
-submodule call it "not a git checkout". A linked `git worktree` is refused by name before any engine call, since its
-`.git` names the gitdir by a host path the container cannot open; run from a clone.
-`tests/test-run-in-ci-image-wsl.sh` covers the detection over fakes.
+**On a Windows host the Linux images run in Rancher's WSL distro.** From Git Bash or another WSL distro,
+without `--engine`, the helper asks `wsl.exe -d rancher-desktop -e nerdctl version`. When that answers, every
+engine call goes through it. The checkout is then mounted as `/mnt/<drive>/...`. The `nerdctl` and `docker` on a
+Windows PATH hold no Linux images. Another distro's `/mnt/c/...` binds an empty directory
+([why](rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive)). The helper uses `-e`, not `--`:
+through the distro's shell, a `$( )` in the command would expand there.
+
+A checkout off the Windows drives is refused by name. `RUN_IN_CI_IMAGE_WSL_DISTRO` names another distro, and
+`--engine` skips the detection. With any engine, an empty `/workspace` stops the command with exit 2. Pull the
+image from that distro too (`wsl -d rancher-desktop -- nerdctl pull …`). Its logins live there; a Windows
+`credsStore: wincred` fails outside an interactive logon.
+
+Every directory is a git `safe.directory` in the container (`'*'`, in its throwaway global config). A
+Windows-drive checkout is root-owned to uid 1001, and so are its submodules. Trusting only `/workspace` made
+every gate that reads a submodule call it "not a git checkout". A linked `git worktree` is refused by name
+before any engine call. Its `.git` names the gitdir by a host path the container cannot open, so run from a
+clone. `tests/test-run-in-ci-image-wsl.sh` covers the detection over fakes.
 
 **A cache that outlives the run.** `--volume NAME:/PATH` (repeatable) mounts a named volume, which the
 engine creates on first use, and `--env NAME=VALUE` (repeatable) points a tool at it:

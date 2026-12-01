@@ -54,6 +54,10 @@ def emit(*fields: object) -> None:
     print("\t".join("-" if f in (None, "") else str(f) for f in fields))
 
 
+# A wheel names its core by the full version, beside its provider libraries.
+VERSIONED_CORE = re.compile(r"libonnxruntime\.so\.\d+(?:\.\d+)*")
+
+
 def host(root: str, path: str) -> str:
     return path if root == "/" else os.path.join(root, *[p for p in path.split("/") if p])
 
@@ -482,10 +486,25 @@ class Census:
                 return posixpath.join(d, name)
         return None
 
+    def versioned_on_runpath(self, importer: str, dyn: DynamicInfo) -> str | None:
+        """A dlopen user's one versioned core library (libonnxruntime.so.1.31.1) in its own RUNPATH, which it loads by path."""
+        origin = posixpath.dirname(importer)
+        for d in dyn.get("runpath", []) or dyn.get("rpath", []):
+            d = d.replace("${ORIGIN}", origin).replace("$ORIGIN", origin)
+            if not d.startswith("/") or not os.path.isdir(host(self.root, d)):
+                continue
+            found = sorted(n for n in os.listdir(host(self.root, d)) if VERSIONED_CORE.fullmatch(n))
+            if len(found) == 1:
+                return resolve(self.root, posixpath.join(posixpath.normpath(d), found[0]))
+        return None
+
     def resolutions(self) -> None:
         for importer, abi, needed, dyn in self.uses:
             for name in needed or (["libonnxruntime.so"] if "OrtGetApiBase" in abi else []):
                 hit = self.ld_lookup(importer, dyn, name)
+                # No DT_NEEDED: ld.so never names the file, so the RUNPATH's one versioned core is what it opens.
+                if hit is None and not needed:
+                    hit = self.versioned_on_runpath(importer, dyn)
                 emit("RES", importer, name, hit, self.sha(hit) if hit and resolve(self.root, hit) else None)
 
 

@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — the ORT census follows a dlopen user's RUNPATH, and #451's gates are green again
+
+- `ort_census_probe.py` resolves an ORT user with no `DT_NEEDED` to the one versioned core in its own RUNPATH
+  (`libonnxruntime.so.1.31.1`), whose bytes must still be the chain's. OrchestrANT's `orchestrant._oxidant` loads
+  ORT by path (ort's `load-dynamic`) from the chain wheel's `capi`, which ships no plain `libonnxruntime.so`. Its
+  bundle failed the census on `1ad76e9` as UNRESOLVED. Two cores in one RUNPATH, no RUNPATH and a foreign core still
+  fail; two mutation recipes hold the rule.
+- #451 at `e6d0d349`: `test-run-in-ci-image-wsl.sh` shares one host setup instead of copying the limits suite's
+  argument loop. `FAKE_UNAME` is written as the sibling suites write their fakes, and `WSL_DISTRO_NAME`, which WSL
+  sets, has an allow row. The new prose in `shared-script-libraries.md`, `fleet-health.md` and `docs-sites.md` is
+  rewritten in shorter sentences, and their census rows are lowered.
+
 ## 2026-11-30 — four container fixes from OrchestrANT's Windows-host runs (CON320, CON322, CON330, CON331)
 
 - `run-in-ci-image.sh` trusts every directory as a git `safe.directory` (CON330): on the Windows dev host the checkout

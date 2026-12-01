@@ -135,6 +135,8 @@ VERSION_CODENAME
 VULKAN_ENV_STRICT
 VULKAN_KEEP_SDK_LIBS
 WASM_OPT_CACHE_DIR
+# Set by WSL itself in every distro, like HOME; run-in-ci-image.sh reads it to tell Rancher's own distro apart.
+WSL_DISTRO_NAME
 WORKSPACE
 # Age threshold (hours, default 24) for _runtime_sweep_orphaned_contexts in
 # 01-core/context-management.sh. Stage-context trees are only reclaimed once
