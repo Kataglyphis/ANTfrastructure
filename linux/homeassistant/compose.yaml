@@ -42,6 +42,78 @@ services:
       # Mounted at its host path: the playbooks hand their own paths to tasks that run on the host.
       - ${HOME:?}/ANTfrastructure/linux/ansible:${HOME:?}/ANTfrastructure/linux/ansible
 
+  # The fleet's metrics (../monitoring/README.md): their config is ../monitoring, written there by ../ansible/playbooks/monitoring-server.yml.
+  prometheus:
+    container_name: prometheus
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    # Host network: it scrapes the fleet's exporters and itself at 127.0.0.1, as Grafana and Alertmanager reach it.
+    network_mode: host
+    # Root in a rootless container is the host's own user, so it reads the gitignored generated files.
+    user: "0:0"
+    mem_limit: 512m
+    command:
+      - --config.file=/etc/prometheus/config/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.listen-address=:9090
+      # The server playbook reloads the config with a POST to /-/reload.
+      - --web.enable-lifecycle
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - prometheus-data:/prometheus
+      - ../monitoring/prometheus:/etc/prometheus/config:ro
+      - ../monitoring/generated/targets:/etc/prometheus/targets:ro
+
+  alertmanager:
+    container_name: alertmanager
+    image: prom/alertmanager:v0.35.1
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    mem_limit: 128m
+    command:
+      - --config.file=/etc/alertmanager/config/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+      # One instance: no cluster port.
+      - --cluster.listen-address=
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - alertmanager-data:/alertmanager
+      - ../monitoring/alertmanager:/etc/alertmanager/config:ro
+      - ../monitoring/generated/alertmanager:/etc/alertmanager/generated:ro
+
+  grafana:
+    container_name: grafana
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    # Grafana 13 settles near 380 MB with the two dashboards (pi-1, 2026-12-01).
+    mem_limit: 768m
+    environment:
+      TZ: Europe/Berlin
+      # A file, not an env_file: nerdctl prints an env_file's values on the command line it logs.
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-admin-password
+      # 3000 is Semaphore's.
+      GF_SERVER_HTTP_PORT: "3001"
+      GF_SECURITY_ADMIN_USER: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/generated/dashboards:/var/lib/grafana-dashboards:ro
+      - ./grafana-admin-password:/run/secrets/grafana-admin-password:ro
+
 volumes:
   semaphore-data:
   semaphore-config:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:

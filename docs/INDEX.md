@@ -78,6 +78,7 @@ The two halves of one topic often split:
 | **Bazel's action cache** on the host's dufs (the LiteRT builds), and ORT's nvcc keeping sccache but for its PTX-only targets | [`windows-build-resources.md` § Bazel's cache](windows-build-resources.md#bazels-cache), [§ Persistent compile cache (sccache)](windows-build-resources.md#persistent-compile-cache-sccache) |
 | **The shared bucket's server**: Garage on a VPS behind the FritzBox's WireGuard, firewall, size cap, rebuild runbook | [`linux/sccache-s3/README.md`](../linux/sccache-s3/README.md) |
 | **The home fleet's weekly update**: Ansible on pi-1 run by Semaphore UI, the inventory's obfuscated names, the schedule, a host that is off, Garage, and each run's log | [`linux/ansible/README.md`](../linux/ansible/README.md) |
+| **Monitoring the fleet**: node_exporter and windows_exporter on every host, Prometheus, Alertmanager and Grafana on pi-1, alerts to the phone, adding a host | [`linux/monitoring/README.md`](../linux/monitoring/README.md) |
 | **Home Assistant on pi-1**: tracked vs live config, secrets, one file per feature in `packages/`, the Ansible page, the energy meter | [`linux/homeassistant/README.md`](../linux/homeassistant/README.md) |
 | **Why the home-lab stacks live in the hub** (Home Assistant, Nextcloud AIO, Ansible) | [`overview.md` § Home-lab stacks](overview.md#home-lab-stacks-deliberately-here) |
 | **The home network's addresses**: placeholders in docs and examples, the real values in the gitignored `site.local.env` | [`site.local.env.example`](../site.local.env.example) |

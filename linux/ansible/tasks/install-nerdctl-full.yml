@@ -1,0 +1,30 @@
+---
+# nerdctl-full in /usr/local with rootful containerd, as pi-2 has it; upgrades stay with ../../host-config/install-nerdctl-full.sh.
+- name: Download nerdctl-full and its checksums
+  ansible.builtin.get_url:
+    url: "https://github.com/containerd/nerdctl/releases/download/v{{ nerdctl_full_version }}/nerdctl-full-{{ nerdctl_full_version }}-linux-{{ nerdctl_arch }}.tar.gz"
+    dest: "/tmp/nerdctl-full-{{ nerdctl_full_version }}-linux-{{ nerdctl_arch }}.tar.gz"
+    checksum: "sha256:https://github.com/containerd/nerdctl/releases/download/v{{ nerdctl_full_version }}/SHA256SUMS"
+    mode: "0644"
+  vars:
+    nerdctl_arch: "{{ {'aarch64': 'arm64', 'x86_64': 'amd64'}[ansible_facts['architecture']] }}"
+  register: nerdctl_download
+
+- name: Unpack it into /usr/local
+  ansible.builtin.unarchive:
+    src: "{{ nerdctl_download.dest }}"
+    dest: /usr/local
+    remote_src: true
+
+# containerd only: the host builds nothing, so buildkit stays off.
+- name: Start containerd now and at boot
+  ansible.builtin.systemd_service:
+    name: containerd
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Remove the download
+  ansible.builtin.file:
+    path: "{{ nerdctl_download.dest }}"
+    state: absent

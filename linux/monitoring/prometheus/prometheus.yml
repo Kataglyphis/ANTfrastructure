@@ -1,0 +1,27 @@
+# Prometheus on the monitoring host; see ../README.md. The targets are written from the Ansible inventory, never by hand.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/config/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["127.0.0.1:9093"]
+  # One entry per inventory host, its instance label the host's inventory name; Prometheus rereads the files when they change.
+  - job_name: node
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/node.json"]
+  - job_name: windows
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/windows.json"]

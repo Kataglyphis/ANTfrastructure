@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — the fleet is monitored: Prometheus, Alertmanager and Grafana on pi-1
+
+- Every Linux host serves node_exporter from a container and win-1 serves windows_exporter, each open to pi-1 only;
+  pi-2 and catcam-2 got ufw, catcam-2 also nerdctl-full. Prometheus, Alertmanager and Grafana run beside Home Assistant,
+  the targets are written from the Ansible inventory, and an alert and its end reach the phone through Home Assistant.
+  Semaphore deploys both sides every night. See `linux/monitoring/README.md`.
+
 ## 2026-12-01 — the browser's generation takes an agent's time budget
 
 - `ort-web-generate.mjs` reads `max_millis`: past it the answer ends after the current token with `length`, as
