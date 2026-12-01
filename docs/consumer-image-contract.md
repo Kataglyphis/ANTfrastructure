@@ -1079,6 +1079,7 @@ Windows images carry manifests that tie shipped DLLs to their source and origina
 | --- | --- | --- |
 | `C:\runtime\share\native-provenance\gstreamer.json` | `C:\runtime` | Every DLL meson installed for GStreamer, OpenSSL, and the gst-plugins-rs contract plugins |
 | `%ONNX_ROOT%\provenance\directml.json` | `%ONNX_ROOT%` | `bin\DirectML.dll`, compared with the pinned nuget |
+| `%ONNX_ROOT%\provenance\onednn.json` | `%ONNX_ROOT%` | `bin\dnnl.dll` for the DNNL EP (amd64), with the oneDNN clone's commit and origin |
 | `C:\runtime\cuda-runtime\provenance.json` | `C:\runtime\cuda-runtime` | The flattened CUDA and cuDNN DLLs, on nvidia images |
 | `%FFMPEG_ROOT%\provenance\ffmpeg.json` | `%FFMPEG_ROOT%` | FFmpeg's DLLs and tools, with the GPL texts and the source offer below |
 

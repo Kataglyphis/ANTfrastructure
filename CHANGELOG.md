@@ -28,6 +28,19 @@
 - `python-app-bundle.sh` no longer allows `libdnnl.so.3` to stay unresolved, and `deps.json` lists oneDNN.
 - `test-onnx-dnnl-runtime.sh` covers it over a fake build tree; six new `ort-chain.dnnl-*` recipes bite.
 
+## 2026-12-01 — the Windows chain ORT builds the XNNPACK and DNNL EPs on amd64 (CON319)
+
+- `Build-OnnxFromSource.ps1` configured neither, so `:winamd64`'s ORT 1.31 answered "XnnpackExecutionProvider is absent"
+  (DNNL alike) to OxidANT's `kataglyphis_py_bridge`. amd64 now adds `onnxruntime_USE_XNNPACK=ON` and
+  `onnxruntime_USE_DNNL=ON`, as the Linux chain does; arm64 is unchanged. A configure gate fails on either switch
+  left OFF in CMakeCache.
+- `dnnl.dll` is staged beside `onnxruntime_providers_dnnl.dll` with oneDNN's `LICENSE` and `THIRD-PARTY-PROGRAMS`,
+  a `provenance\onednn.json` manifest and a notice in the wheel's `ThirdPartyNotices.txt`. A wheel gate requires
+  the provider, those `dnnl.dll` bytes and the notice in `capi`. `deps.json` gains XNNPACK and oneDNN rows.
+- `Test-Container.ps1` opens a session on each EP and requires it in `get_providers()`.
+  `SourceBuild.OrtCpuEp.Tests.ps1` covers the args, both gates and the staging, and 14 new mutation recipes bite.
+  Nothing is image-built yet: the next `:winamd64` chain is the proof, and CON319 stays open until it passes.
+
 ## 2026-12-01 — `set-docker-data-root` retries a failed Docker start
 
 - On some `windows-2025-vs2026` runners (OmniAccelerANT runs 46746568284 and the one before it) `Start-Service docker`

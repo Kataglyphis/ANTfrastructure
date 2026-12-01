@@ -1623,6 +1623,17 @@ function Assert-PythonWheelStore {
     } -FailMessage "sysconfig.get_platform() is not $pyPlatformName (shim missing -- pip resolves 32-bit wheels)"
 }
 
+# Build-OnnxFromSource.ps1 builds XNNPACK and oneDNN on amd64 only; a session must load each, not just list it.
+function Assert-OrtCpuEpSession {
+    if ((Get-WindowsTargetArch) -ne 'amd64') { return }
+    foreach ($provider in 'XnnpackExecutionProvider', 'DnnlExecutionProvider') {
+        Assert-PythonSnippet -Name "python onnxruntime session registers $provider and matches the CPU" `
+            -Code (Get-OrtEpSessionProbeSource -Provider $provider) `
+            -ExpectMatch @("ep-session $provider registered=1 matches=1") `
+            -FailMessage "$provider did not register on a session (its provider DLL or dnnl.dll is missing from capi), or its MatMul differs from the CPU"
+    }
+}
+
 function Invoke-SmokePythonSnippetSet {
     param([ValidateSet('Dml', 'Base', 'Extended')][string]$Group)
     switch ($Group) {
@@ -1638,6 +1649,7 @@ function Invoke-SmokePythonSnippetSet {
     } else {
         Assert-Test -Name 'DirectML MatMul(matrix, 1-D vector) matches the CPU' -Condition { $dmlMatMul.Status -eq 'Pass' }.GetNewClosure() -FailMessage $dmlMatMul.Detail
     }
+    Assert-OrtCpuEpSession
         }
         'Base' {
     Assert-PythonSnippet -Name "python onnxruntime-genai imports" `

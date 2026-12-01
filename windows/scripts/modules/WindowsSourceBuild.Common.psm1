@@ -3090,8 +3090,9 @@ Export-ModuleMember -Function @(
     'Get-FreeThreadedWheelImportFinding',
     'Save-FreeThreadedWheel',
     'Get-FreeThreadedStoreFinding',
-    # Re-exported from WindowsPythonWheel.Common for the build scripts' same-build check, and the pin.
+    # Re-exported from WindowsPythonWheel.Common for the build scripts' same-build and wheel-member checks, and the pin.
     'Get-WheelMemberDifference',
+    'Get-WheelEntryHash',
     'Get-PinnedPythonVersion',
     'Test-PythonImport',
     'Remove-SourceBuildTree',
