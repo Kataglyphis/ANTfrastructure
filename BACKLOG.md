@@ -3260,6 +3260,22 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       CPython headers or `libpython` for PyO3's cross build (`PYO3_CROSS_LIB_DIR`) to `aarch64-linux-android`.
       Re-derive against the current `:latest` first. Done when `:latest` builds OrchestrANT's APK with the module
       offline and the emulator smoke detects both cats in `two_cats.png` on tract.
+      Re-derived 2026-12-01 on a local `:latest` (created 2026-11-26): `/opt/venv` has `flet`, `flet-desktop` and
+      `flet-web` 1.0.5 but no `flet-cli` (`flet build` tries to pip-install it and fails on the read-only venv);
+      Flutter 3.50.1, JDK 21, NDK 30, rustup target `aarch64-linux-android` only; the emulator image is
+      `google_apis;x86_64`. Flet 1.0.5's `flet build` needs, each fetched at build time unless pre-seeded: Flutter
+      major.minor 3.44 (`.fvmrc` 3.44.8; Flet 1.1.x wants 3.47, none wants 3.50), exactly JDK 17, the
+      `flet-build-template.zip` of its release, and serious_python 5.0.0's python-build release 20260921 (CPython
+      3.14.7, the default; 3.12–3.14 only, so not the image's 3.15): `python-android-dart-3.14.7-<abi>.tar.gz`
+      (arm64-v8a sha256 `a60e8905a4844c7f3329178daabb54fa1966bc6ab3d81b318266fa6bf83e43d9`, 11 MB, carries
+      `libpython3.14.so` and no headers) plus dart-bridge 1.10.0's `libdart_bridge-android-<abi>-py3.14.so`, cached
+      under `FLET_CACHE_DIR`. PyO3 needs no headers: a `PYO3_CONFIG_FILE` naming that `libpython3.14.so` links the
+      module; `python-android-mobile-forge-3.14.7.tar.gz` (277 MB) is only needed for a sysconfigdata cross build.
+      The x86_64 emulator needs the module for `x86_64-linux-android` too. Owner decisions 2026-12-01: the newest
+      Flet, built with the image's own Flutter 3.50 (no second Flutter SDK) and the pinned JDK 21 (no JDK 17), so
+      Flet's version checks have to accept or be pointed at those; the APK carries arm64-v8a and x86_64 (second
+      Rust target, CPython tarball and module build); Gradle and pub are warmed by one `flet build apk` of a stub
+      app at image build time.
 - [ ] **CON335 — googletest in every image, so a consumer's gtest configure downloads nothing** [M, ★★★].
       Found 2026-12-01: OmniAccelerANT's plugin gtest fetches `googletest-1.18.0.tar.gz` from GitHub's release
       assets at CMake configure (`packages/kataglyphis_native_inference/{linux,windows}/CMakeLists.txt`,
