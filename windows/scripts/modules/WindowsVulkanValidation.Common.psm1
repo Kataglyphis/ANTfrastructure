@@ -13,6 +13,44 @@ function Get-VulkanLayerSettingsDefaultPath {
     return (Join-Path $PSScriptRoot 'vk_layer_settings.default.txt')
 }
 
+# A pinned SDK version breaks on the next install, so the newest SDK holding the layer wins unless the caller names one.
+function Resolve-VulkanSdkBin {
+    param(
+        # Taken as given, layer or not: the caller may stage the layer elsewhere.
+        [string]$VulkanSdkBin,
+        # Injectable so tests can fake an install tree.
+        [string]$SdkRoot = 'C:\VulkanSDK'
+    )
+
+    $layerFile = 'VkLayer_khronos_validation.json'
+    if ($VulkanSdkBin) {
+        if (-not (Test-Path -LiteralPath $VulkanSdkBin -PathType Container)) {
+            throw "Vulkan SDK Bin directory not found at '$VulkanSdkBin'. Pass -VulkanSdkBin pointing at an installed SDK."
+        }
+        return (Resolve-Path -LiteralPath $VulkanSdkBin).Path
+    }
+
+    if ($env:VULKAN_SDK) {
+        $envBin = Join-Path $env:VULKAN_SDK 'Bin'
+        if (Test-Path -LiteralPath (Join-Path $envBin $layerFile)) { return (Resolve-Path -LiteralPath $envBin).Path }
+    }
+
+    if (Test-Path -LiteralPath $SdkRoot -PathType Container) {
+        # [version], not a string sort: 1.4.99.0 must lose to 1.4.100.0.
+        $versioned = foreach ($dir in Get-ChildItem -LiteralPath $SdkRoot -Directory) {
+            $version = $null
+            if ([version]::TryParse($dir.Name, [ref]$version)) { [pscustomobject]@{ Version = $version; Bin = (Join-Path $dir.FullName 'Bin') } }
+        }
+        $newest = @($versioned | Sort-Object Version -Descending |
+                Where-Object { Test-Path -LiteralPath (Join-Path $_.Bin $layerFile) }) | Select-Object -First 1
+        if ($newest) { return $newest.Bin }
+    }
+
+    $envText = if ($env:VULKAN_SDK) { "'$(Join-Path $env:VULKAN_SDK 'Bin')'" } else { 'unset' }
+    throw ("No Vulkan SDK with $layerFile found: looked in `$env:VULKAN_SDK\Bin ($envText) and " +
+        "'$SdkRoot\<version>\Bin'. Install the SDK (winget install KhronosGroup.VulkanSDK) or pass -VulkanSdkBin.")
+}
+
 # Opt-in: instrumenting every pipeline roughly doubles a run.
 function Get-VulkanGpuAvLayerSetting {
     return @(
@@ -287,6 +325,6 @@ function Invoke-VulkanValidationTimedProcess {
     }
 }
 
-Export-ModuleMember -Function Get-VulkanLayerSettingsDefaultPath, Get-VulkanGpuAvLayerSetting, Copy-VulkanLayerSettings,
+Export-ModuleMember -Function Resolve-VulkanSdkBin, Get-VulkanLayerSettingsDefaultPath, Get-VulkanGpuAvLayerSetting, Copy-VulkanLayerSettings,
     Restore-VulkanLayerSettings, Get-VulkanValidationHazard, Write-VulkanValidationReport,
     Test-VulkanValidationLog, Invoke-VulkanValidationRun

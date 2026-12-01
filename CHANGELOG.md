@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — `Resolve-VulkanSdkBin`: sync validation finds the newest Vulkan SDK
+
+- `WindowsVulkanValidation.Common` gains `Resolve-VulkanSdkBin`: an explicit `-VulkanSdkBin`, else
+  `$env:VULKAN_SDK\Bin` holding `VkLayer_khronos_validation.json`, else the highest `[version]` under
+  `-SdkRoot` (`C:\VulkanSDK`) holding it, else an error naming both places. BeschleunigerBallett's
+  `Invoke-SyncValidation.ps1` pinned `1.4.350.0`, and a host with 1.4.357.0 had to pass the path by hand.
+- Seven Pester cases over a fake SDK tree, which also holds `1.4.99.0` beside `1.4.100.0`, a newer
+  version without the layer and a non-version name. Coverage 182/208 (87.5 %, floor 80 %). A string
+  sort fails two, skipping `VULKAN_SDK` one, dropping the layer check three.
+
 ## 2026-12-01 — the fleet is monitored: Prometheus, Alertmanager and Grafana on pi-1
 
 - Every Linux host serves node_exporter from a container and win-1 serves windows_exporter, each open to pi-1 only;
