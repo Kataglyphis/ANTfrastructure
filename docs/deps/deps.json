@@ -655,6 +655,34 @@
               "url": "https://flutter.dev/",
               "license": "BSD 3-Clause",
               "spdx": "BSD-3-Clause"
+            },
+            {
+              "name": "flet-cli (`flet-build`, amd64)",
+              "var": "FLET_BUILD_VERSION",
+              "url": "https://github.com/flet-dev/flet",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
+              "name": "Flet's CPython for Android (amd64 image)",
+              "var": "FLET_PYTHON_VERSION",
+              "url": "https://github.com/flet-dev/python-build",
+              "license": "PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0",
+              "spdx": "PSF-2.0 AND MIT AND Apache-2.0"
+            },
+            {
+              "name": "dart-bridge for Android (amd64 image)",
+              "var": "FLET_DART_BRIDGE_VERSION",
+              "url": "https://github.com/flet-dev/dart-bridge",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
+              "name": "python-build-standalone CPython (flet-build's host Python, amd64)",
+              "var": "FLET_HOST_PYTHON_BUILD_DATE",
+              "url": "https://github.com/astral-sh/python-build-standalone",
+              "license": "PSF License (CPython)",
+              "spdx": "PSF-2.0"
             }
           ]
         },

@@ -923,6 +923,58 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f",
+      "name": "flet-cli (`flet-build`, amd64)",
+      "versionInfo": "1.1.4",
+      "downloadLocation": "https://github.com/flet-dev/flet",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab",
+      "name": "Flet's CPython for Android (amd64 image)",
+      "versionInfo": "3.14.10",
+      "downloadLocation": "https://github.com/flet-dev/python-build",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "PSF-2.0 AND MIT AND Apache-2.0",
+      "licenseConcluded": "PSF-2.0 AND MIT AND Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2",
+      "name": "dart-bridge for Android (amd64 image)",
+      "versionInfo": "1.11.0",
+      "downloadLocation": "https://github.com/flet-dev/dart-bridge",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5",
+      "name": "python-build-standalone CPython (flet-build's host Python, amd64)",
+      "versionInfo": "20261026",
+      "downloadLocation": "https://github.com/astral-sh/python-build-standalone",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "PSF-2.0",
+      "licenseConcluded": "PSF-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-Chrome-for-Testing-amd64-arm64-cbacc559",
       "name": "Chrome for Testing (amd64, arm64)",
       "versionInfo": "157.0.8103.38",
@@ -2763,6 +2815,26 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flutter-SDK-36007425"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

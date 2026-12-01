@@ -19,6 +19,23 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — `:latest` builds a Flet APK offline on its own Flutter and JDK 21 (CON321, awaiting the image build)
+
+- A probe in the local `:latest` (2026-11-26) built a stub app with flet-cli 1.1.4 on Flutter 3.50.1, JDK 21
+  and NDK 30 for arm64-v8a and x86_64. A second build in a `--network none` container, from the warm caches,
+  built the same APK. A PyO3 0.30 cdylib linked against Flet's `libpython3.14.so` for both Android targets.
+- It took five changes. The shim names the image's Flutter, JDK major and SDK packages. The template takes
+  AGP 9.3.1, KGP 2.4.20 and Gradle 9.5.0 from Flutter's `gradle_utils.dart`, since Flutter 3.50 needs AGP
+  9.1.1 or newer. Every subproject is pinned to the image's NDK, build-tools, compileSdk and CMake. Seeded
+  serious_python downloads are skipped. `flutter pub get --offline` runs before serious_python, and pip
+  gets a wheelhouse.
+- `06-packaging/install-flet-build.sh` does this in the package stage, before the emulator. It seeds
+  `FLET_CACHE_DIR` with hash-pinned downloads (`FLET_*` in `versions.env`) and installs flet-cli from a
+  hash-locked file. It stages `libpython` and a `pyo3-config.txt` per ABI under `/opt/android/python`,
+  adds `x86_64-linux-android` and warms Gradle and pub with one stub `flet build apk`. The image ENV
+  names `FLET_CACHE_DIR`, `GRADLE_USER_HOME=/opt/gradle` and `PUB_CACHE=/opt/pub-cache`.
+- `test-flet-build.sh` covers it over fixtures and a fake curl, and 14 new `flet-build.*` recipes bite.
+
 ## 2026-12-02 — the Windows DNNL EP's oneDNN is pinned, and `Copy-ChainOrtBeside` stages it without `-All` (CON319)
 
 - ORT clones oneDNN by tag with no checksum. `versions.env` now pins the tag ORT v1.31.1's `cmake/external/dnnl.cmake`

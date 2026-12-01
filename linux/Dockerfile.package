@@ -406,6 +406,23 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
         bash /opt/scripts/05-frameworks/deepstream.sh assert-absent; \
     fi
 
+# Every arch, so no ENV names a missing tree; uid 1001 writes all three. docs/consumer-image-contract.md#flet-builds-android-apks-offline
+ENV FLET_CACHE_DIR=/opt/flet/cache \
+    GRADLE_USER_HOME=/opt/gradle \
+    PUB_CACHE=/opt/pub-cache
+LABEL kataglyphis.step=flet-build
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-build.sh,target=/tmp/fb/install-flet-build.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-toolchain.py,target=/tmp/fb/flet-build-toolchain.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-shim.py,target=/tmp/fb/flet-build-shim.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build.requirements.txt,target=/tmp/fb/flet-build.requirements.txt,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-android-wheels.requirements.txt,target=/tmp/fb/flet-build-android-wheels.requirements.txt,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    --mount=type=tmpfs,target=/tmp/fb-work \
+    set -euo pipefail; \
+    TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
+      bash /tmp/fb/install-flet-build.sh
+
 # Last, emulator first: a Chrome bump then re-runs one small layer. docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm
 LABEL kataglyphis.step=android-emulator
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-android-emulator.sh,target=/tmp/tr/install-android-emulator.sh,ro \

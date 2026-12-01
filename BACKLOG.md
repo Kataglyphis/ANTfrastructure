@@ -3278,6 +3278,18 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Flet's version checks have to accept or be pointed at those; the APK carries arm64-v8a and x86_64 (second
       Rust target, CPython tarball and module build); Gradle and pub are warmed by one `flet build apk` of a stub
       app at image build time.
+      Implemented 2026-12-02, awaiting the image build: `06-packaging/install-flet-build.sh` (package stage, amd64)
+      puts flet-cli 1.1.4 behind `flet-build`, seeds `FLET_CACHE_DIR`, warms `/opt/gradle` and `/opt/pub-cache`,
+      stages `/opt/android/python/<abi>/{lib/libpython3.14.so,pyo3-config.txt}` and adds `x86_64-linux-android`
+      (`docs/consumer-image-contract.md#flet-builds-android-apks-offline`). Proven in the local `:latest` by hand:
+      a stub APK for both ABIs on Flutter 3.50.1 and JDK 21, then again under `--network none`, and a PyO3 0.30
+      cdylib linked to `libpython3.14.so` for both targets. Left: (1) a real image build, watching the
+      `flet-build` step's time and the layer size (the probe's Gradle home was 5.7 GB before pruning);
+      (2) OrchestrANT's own `flet` pins move to 1.1.4 with the hub's `FLET_VERSION` (tool-pins.env, still 1.0.5),
+      since its Python side and the template's Flutter client must be one release; (3) OrchestrANT's Android
+      Python dependencies, which the wheelhouse does not cover, so a fully offline build needs them seeded or
+      vendored; (4) a contract row or smoke that runs `flet-build` in the shipped image; (5) the emulator smoke
+      with both cats on tract.
 - [ ] **CON335 — googletest in every image, so a consumer's gtest configure downloads nothing** [M, ★★★].
       Found 2026-12-01: OmniAccelerANT's plugin gtest fetches `googletest-1.18.0.tar.gz` from GitHub's release
       assets at CMake configure (`packages/kataglyphis_native_inference/{linux,windows}/CMakeLists.txt`,
