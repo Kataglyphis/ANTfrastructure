@@ -3264,3 +3264,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       ruff and already reruns host-red mutation ids in the image (`kataglyphis.imageRunner`). In `:latest` the
       same 11 lint gates pass (0222a0f0). Done when `lint-python.sh` batches the ruff file list and a push from
       that host passes its hook.
+- [ ] **CON335 — googletest in every image, so a consumer's gtest configure downloads nothing** [M, ★★★].
+      Found 2026-12-01: OmniAccelerANT's plugin gtest fetches `googletest-1.18.0.tar.gz` from GitHub's release
+      assets at CMake configure (`packages/kataglyphis_native_inference/{linux,windows}/CMakeLists.txt`,
+      `FetchContent`), and three Windows jobs failed on it with HTTP 618 (runs 46646311873, 46644310368,
+      46659120018). Put the pinned googletest source (or a built GTest config package) into `:latest`,
+      `:winamd64` and `:winarm64` and name it in `versions.env`, so a consumer sets
+      `FETCHCONTENT_SOURCE_DIR_GOOGLETEST` or `find_package(GTest CONFIG)`. Done when the plugin gtest configures
+      offline in all three images.
