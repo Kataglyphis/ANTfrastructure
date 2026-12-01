@@ -125,6 +125,23 @@
           loop_control:
             loop_var: backup_source
 
+        # What the next restore starts from, read back without a key (scripts/backup_verify.py); Prometheus alerts on it.
+        - name: Read the copies on the NAS back
+          ansible.builtin.command:
+            argv: "{{ ['python3', backup_ansible_dir + '/scripts/backup_verify.py', '--target', backup_target,
+              '--recipients', backup_age_recipients | default([]) | length | string,
+              '--secrets', backup_secret_hosts | join(','), '--nextcloud', backup_nextcloud_hosts | join(',')]
+              + (['--homeassistant'] if backup_homeassistant | default(false) | bool else []) }}"
+          register: backup_verify
+          changed_when: false
+
+        - name: Hand what was read back to node_exporter
+          ansible.builtin.copy:
+            content: "{{ backup_verify.stdout }}\n"
+            dest: "{{ backup_verify_textfile | default('/var/lib/node_exporter/textfile/fleet-backup.prom') }}"
+            mode: "0644"
+          become: "{{ backup_verify_textfile is not defined }}"
+
       always:
         - name: Unmount the NAS share
           ansible.posix.mount:

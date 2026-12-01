@@ -7,7 +7,7 @@ url="${SEMAPHORE_URL:-http://127.0.0.1:3000}"
 env_file="${SEMAPHORE_ENV_FILE:-${here}/../homeassistant/semaphore.env}"
 project_name="${SEMAPHORE_PROJECT:-Fleet}"
 
-# name|playbook|cron in SEMAPHORE_SCHEDULE_TIMEZONE (empty: run by hand only)[|ansible-playbook arguments, split at spaces]
+# name|playbook|cron in SEMAPHORE_SCHEDULE_TIMEZONE (empty: by hand only)[|arguments, split at spaces[|app, default ansible]]
 templates=(
   'Ping the fleet|playbooks/ping.yml|'
   # Before the fleet's update: that one may reboot the control node two minutes after it ends.
@@ -21,6 +21,8 @@ templates=(
   'Deploy the exporters|playbooks/monitoring-agents.yml|17 2 * * *'
   'Deploy the monitoring server|playbooks/monitoring-server.yml|47 2 * * *'
   'Deploy the exporters (dry run)|playbooks/monitoring-agents.yml||--check --diff'
+  # Before the backup: a dry run that would change something means a host drifted from the repository.
+  'Check for drift|scripts/drift_check.py|0 6 * * 6|playbooks/monitoring-agents.yml playbooks/monitoring-server.yml|python'
 )
 
 [ -r "${env_file}" ] || { echo "semaphore-setup.sh: cannot read ${env_file} (copy semaphore.env.example first)" >&2; exit 2; }
@@ -71,10 +73,10 @@ environment="$(ensure "${base}/environment" "${base}/environment" name "$(obj '{
   env: ({ANSIBLE_CALLBACKS_ENABLED: "ansible.posix.profile_tasks", PROFILE_TASKS_TASK_OUTPUT_LIMIT: "10"} | tojson)}')")"
 
 for entry in "${templates[@]}"; do
-  IFS='|' read -r name playbook cron arguments <<<"${entry}"
+  IFS='|' read -r name playbook cron arguments app <<<"${entry}"
   template="$(ensure "${base}/templates" "${base}/templates" name "$(obj --arg n "${name}" --arg p "${playbook}" \
-    --argjson i "${inventory}" --argjson r "${repository}" --argjson e "${environment}" --arg a "${arguments:-}" \
-    '{project_id: $project_id, name: $n, playbook: $p, app: "ansible", type: "",
+    --argjson i "${inventory}" --argjson r "${repository}" --argjson e "${environment}" --arg a "${arguments:-}" --arg app "${app:-ansible}" \
+    '{project_id: $project_id, name: $n, playbook: $p, app: $app, type: "",
       arguments: ($a | split(" ") | map(select(. != "")) | tojson),
       inventory_id: $i, repository_id: $r, environment_id: $e}')")"
   if [ -n "${cron}" ]; then

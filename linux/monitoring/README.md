@@ -118,6 +118,8 @@ host_vars).
 | `RouterUnreachable` | the router does not answer its UPnP status | 5 min |
 | `InternetReconnected` | the connection came up again (the line may do so once a night by itself) | at once |
 | `CertificateExpiresSoon` | a probed certificate expires in under 36 hours | 1 h |
+| `BackupCopyBroken` | the newest copy of a source on the NAS did not read back whole ([fleet README](../ansible/README.md#reading-the-copies-back)) | at once |
+| `BackupCopyStale` | the newest copy of a source on the NAS is over 8 days old | at once |
 | `AlertDeliveryFailing` | Alertmanager cannot deliver; since it delivers this one the same way, look in Grafana | 15 min |
 | `AlertRulesFailing`, `MonitoringConfigNotLoaded` | a rule cannot be evaluated, or a new config did not load | 5 min |
 | `SemaphoreTaskHangs` | a Semaphore task has run over 3 hours and blocks the project's one slot | 3 h |

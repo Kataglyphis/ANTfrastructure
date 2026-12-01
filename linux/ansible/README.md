@@ -127,7 +127,8 @@ ssh-keyscan -t ed25519 <address> >> .ssh/known_hosts
 
 **The schedule** is Semaphore's, in Europe/Berlin: on **Sundays** the Tasmota plugs at 03:30, the
 bitShake reader at 03:40, Windows at 03:50 and *Update the fleet* at **04:30**; *Back up to the
-NAS* on **Saturdays 07:00**. Each night *Deploy the exporters* runs at 02:17. *Deploy the monitoring server* follows at 02:47. The three small lanes were steps inside `update.yml` until 2026-11-29;
+NAS* on **Saturdays 07:00**. Each night *Deploy the exporters* runs at 02:17. *Deploy the monitoring server* follows at 02:47. *Check for drift*
+runs on Saturdays at 06:00, before the backup. The three small lanes were steps inside `update.yml` until 2026-11-29;
 as tasks of their own each has its log and its red or green, and they run first because the
 fleet's update may reboot pi-1 two minutes after it ends. A run that was due while the Pi was off
 is not caught up; start it from the UI.
@@ -145,7 +146,7 @@ and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env
 | Inventory `fleet` | `inventory/hosts.yml` |
 | Variable group `fleet` | turns on `ansible.posix.profile_tasks`, which ends each log with its 10 slowest tasks |
 | Task templates | one per playbook, all but `bootstrap-fleet.yml`, which asks for a password. The dry run passes `--check --diff`. |
-| Schedules | the seven above |
+| Schedules | the eight above |
 
 `scripts/semaphore-setup.sh` creates all of it over Semaphore's API and, run again, updates it in
 place: change a schedule or add a playbook in its `templates` list, never only in the UI.
@@ -338,6 +339,19 @@ CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_del
 `backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
 that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/private.yml.example`.
 
+### Reading the copies back
+
+At the end of each run, with the share still mounted, [`scripts/backup_verify.py`](scripts/backup_verify.py) reads the
+newest copy of each source back:
+
+- the age bundle's header names every key of `backup_age_recipients`, and a payload follows it;
+- Home Assistant's archive opens, and its `backup.json` has a name and a date;
+- the Borg mirror has its `config` and an index.
+
+It needs no key. So it proves a copy whole and current, not that it decrypts; the key stays in the password manager.
+node_exporter's textfile collector takes the result. Prometheus raises `BackupCopyBroken` and `BackupCopyStale` on it
+([monitoring](../monitoring/README.md#alerts)).
+
 ### Restoring
 
 - **Nextcloud**: copy `nextcloud/srv-1/borg` (from the share or a snapshot) to the new host,
@@ -378,6 +392,11 @@ without them. By hand on pi-1, ansible-lint runs in a throwaway container, so no
 pi-heavy nerdctl run --rm -v "$PWD:/w:ro" -w /w docker.io/library/python:3.13-slim \
   sh -c 'pip install -q ansible==14.4.0 ansible-lint==26.11.1 && ansible-lint playbooks tasks'
 ```
+
+**Drift.** [`scripts/drift_check.py`](scripts/drift_check.py) runs the two monitoring playbooks with `--check` and
+Ansible's JSON callback. It fails when a task would change something. Semaphore runs it as *Check for drift*. A host
+changed by hand, or a run that did not finish, then reaches the phone like any failed task. `update.yml` is left out:
+its dry run always has packages to install.
 
 The config skips two rules of house style (task names that lead with a template, and lower-case ones). It only warns on
 the `curl` calls to the Tasmota plugs and the bitShake reader, the venv's `state: latest`, and one Jinja spacing.

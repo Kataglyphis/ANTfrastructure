@@ -160,3 +160,23 @@ tests:
           - exp_labels: {severity: critical, host: internet, job: node, instance: pi-1}
             exp_annotations: {summary: "The internet connection is down (the router reports it)"}
 
+  - name: a copy that read back broken is critical, one 9 days old is stale
+    interval: 1h
+    input_series:
+      - series: 'fleet_backup_verified{job="node", instance="pi-1", host="pi-1", source="secrets-srv-1"}'
+        values: '0x2'
+      # Written at 0 s; evaluated at 9 days.
+      - series: 'fleet_backup_newest_timestamp_seconds{job="node", instance="pi-1", host="pi-1", source="homeassistant"}'
+        values: '0x240'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: BackupCopyBroken
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node, instance: pi-1, host: pi-1, source: secrets-srv-1}
+            exp_annotations: {summary: "The newest copy of secrets-srv-1 on the NAS did not read back whole"}
+      - eval_time: 216h
+        alertname: BackupCopyStale
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node, instance: pi-1, host: pi-1, source: homeassistant}
+            exp_annotations: {summary: "The newest copy of homeassistant on the NAS is 9d 0h 0m 0s old"}
+
