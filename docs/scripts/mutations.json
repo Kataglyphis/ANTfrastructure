@@ -35961,6 +35961,70 @@
   "why": "a binary that does not exist cannot be owed a name"
  },
  {
+  "id": "parity.cell-per-feature",
+  "target": "linux/scripts/parity_manifest.py",
+  "find": "            if feature not in row:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "every target owes a cell for every feature"
+ },
+ {
+  "id": "parity.test-tracked",
+  "target": "linux/scripts/parity_manifest.py",
+  "find": "    if path not in tracked:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "a test that is no tracked file proves nothing"
+ },
+ {
+  "id": "parity.test-text",
+  "target": "linux/scripts/parity_manifest.py",
+  "find": "    if text and text not in _read(root, path):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "a named test must be in its file"
+ },
+ {
+  "id": "parity.gap-open",
+  "target": "linux/scripts/parity_manifest.py",
+  "find": "        if row not in open_ids:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "a gap must wait on an open row"
+ },
+ {
+  "id": "parity.ticked-closed",
+  "target": "linux/scripts/parity_manifest.py",
+  "find": "        if not line.lstrip().startswith(\"- [x]\"):",
+  "replace": "        if True:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "a ticked row is closed"
+ },
+ {
+  "id": "parity.na-approved",
+  "target": "linux/scripts/parity_manifest.py",
+  "find": "        if set(cell) != {\"na\", \"approved\"} or not APPROVED.match(str(cell[\"approved\"])):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "an n/a needs a dated approval"
+ },
+ {
+  "id": "parity.matrix-compared",
+  "target": "linux/scripts/parity_manifest.py",
+  "find": "    elif have != want:",
+  "replace": "    elif False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "a page cell the manifest contradicts must fail"
+ },
+ {
+  "id": "agents-drift.parity-wired",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    findings += check_parity(root)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "the drift gate runs the parity checks"
+ },
+ {
   "id": "gate-fixture.harness-section-unknown-pick",
   "target": "linux/scripts/tests/test-harness.sh",
   "find": "if ! _t_listed \"_section_${name}\" \"${names[@]}\"; then",

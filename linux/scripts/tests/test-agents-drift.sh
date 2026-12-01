@@ -192,12 +192,121 @@ _group_hub() {
 t_case "over the hub only the duplicate-line check runs, and the hub's AGENTS.md has none"
 t_assert_eq 0 "$(t_rc "${PY}" "${GATE}")" "the hub reports 0 findings; its AGENTS.md has no numbered sections"
 d="${_work}/hub"; mkdir -p "${d}/linux/scripts" "${d}/shared/templates" "${d}/docs"
-cp "${GATE}" "${SCRIPTS}/gate_scope.py" "${d}/linux/scripts/"
+cp "${GATE}" "${SCRIPTS}/gate_scope.py" "${SCRIPTS}/parity_manifest.py" "${d}/linux/scripts/"
 cp "${HUB_ROOT}/shared/templates/AGENTS.md.template" "${d}/shared/templates/"; cp "${HUB_ROOT}/docs/language-ai.md" "${d}/docs/"
 printf '# rulebook\n' > "${d}/AGENTS.md"; git -C "${d}" init -q; git -C "${d}" add -A
 t_assert_eq 0 "$(t_rc "${PY}" "${d}/linux/scripts/verify_agents_drift.py" --root "${d}")" "a hub without numbered headings passes"
 printf '%s\n%s\n' "${long}" "${long}" >> "${d}/AGENTS.md"
 t_assert_eq 1 "$(t_rc "${PY}" "${d}/linux/scripts/verify_agents_drift.py" --root "${d}")" "a hub with a repeated line fails"
+}
+
+PARITY="${SCRIPTS}/parity_manifest.py"
+# _parity: the clean consumer with a two-target manifest whose page is its rendering.
+_parity() {
+  local d; d="$(_copy)"
+  printf '\n[parity]\nmanifest = "parity.toml"\nmatrix = "guide/matrix.md"\n' >> "${d}/quality-report.toml"
+  printf 'guide/matrix.md|matrix|Matrix\n' >> "${d}/docs.list"
+  printf -- '- [ ] **R-1: open row**\n- [x] **R-2: done row**\n' >> "${d}/BACKLOG.md"
+  printf 'void check_frame(void);\n' > "${d}/Src/mod/frame_test.c"
+  cat > "${d}/parity.toml" <<'TOML'
+schema_version = 1
+
+[[target]]
+id = "lin"
+name = "Linux"
+accelerator = "CPU"
+
+[[target]]
+id = "web"
+name = "Web"
+accelerator = "WASM"
+
+[[feature]]
+id = "C1"
+title = "Source"
+
+[[feature]]
+id = "C2"
+title = "Events"
+
+[cells.lin]
+C1 = { test = "Src/mod/frame_test.c::check_frame" }
+C2 = { na = "the board's alone", approved = "owner 2026-11-30" }
+
+[cells.web]
+C1 = { test = "Src/mod/frame_test.c", gap = "R-1" }
+C2 = { gap = ["R-1"] }
+TOML
+  printf '# Matrix\n\n<!-- parity-matrix:begin -->\n<!-- parity-matrix:end -->\n\nAfter.\n' > "${d}/guide/matrix.md"
+  _add "${d}"
+  "${PY}" "${PARITY}" --root "${d}" --write >/dev/null
+  printf '%s' "${d}"
+}
+
+_group_parity() {
+t_case "a parity manifest whose page is its rendering is green; a consumer without [parity] owes none"
+d="$(_parity)"
+t_assert_eq 0 "$(t_rc _grade "${d}")" "the rendered fixture"
+t_assert_eq 0 "$(t_rc "${PY}" "${PARITY}" --root "${d}")" "and the standalone check"
+t_assert_contains "$(cat "${d}/guide/matrix.md")" "| C1 Source | yes | part |" "the matrix row"
+t_assert_contains "$(cat "${d}/guide/matrix.md")" "After." "the text after the block stays"
+t_assert_eq 0 "$(t_rc "${PY}" "${PARITY}" --root "${_clean}")" "no [parity] table"
+t_case "a feature without a cell, or a cell without a test, n/a or gap, fails"
+d="$(_parity)"; sed -i '/^C2 = { gap/d' "${d}/parity.toml"
+_red "${d}" parity-cell "web C2 has no test, n/a or gap"
+d="$(_parity)"; sed -i 's/^C2 = { gap = \["R-1"\] }/C2 = { }/' "${d}/parity.toml"
+_red "${d}" parity-cell "web C2 must be a table of"
+d="$(_parity)"; sed -i 's/^C2 = { gap = \["R-1"\] }/C2 = { note = "x" }/' "${d}/parity.toml"
+_red "${d}" parity-cell "web C2 must be a table of"
+t_case "a test must be a tracked file holding the named text"
+d="$(_parity)"; sed -i 's#Src/mod/frame_test.c::check_frame#Src/mod/gone.c#' "${d}/parity.toml"
+_red "${d}" parity-test "lin C1: test Src/mod/gone.c is not a tracked file"
+d="$(_parity)"; sed -i 's#::check_frame#::check_other#' "${d}/parity.toml"
+_red "${d}" parity-test "lin C1: test Src/mod/frame_test.c does not contain 'check_other'"
+t_case "an n/a needs a dated approval and nothing else"
+d="$(_parity)"; sed -i 's/approved = "owner 2026-11-30"/approved = "owner"/' "${d}/parity.toml"
+_red "${d}" parity-cell "lin C2 n/a needs only"
+d="$(_parity)"; sed -i 's/approved = "owner 2026-11-30"/approved = "owner 2026-11-30", test = "Src\/mod\/frame_test.c"/' "${d}/parity.toml"
+_red "${d}" parity-cell "lin C2 n/a needs only"
+d="$(_parity)"; sed -i 's/gap = \["R-1"\]/gap = "R-1", approved = "owner 2026-11-30"/' "${d}/parity.toml"
+_red "${d}" parity-cell "web C2 approves nothing"
+t_case "a gap must name a row the backlog keeps open"
+d="$(_parity)"; sed -i 's/gap = \["R-1"\]/gap = ["R-2"]/' "${d}/parity.toml"
+_red "${d}" parity-gap "web C2: gap R-2 is no open row"
+d="$(_parity)"; sed -i 's/gap = \["R-1"\]/gap = ["R-9"]/' "${d}/parity.toml"
+_red "${d}" parity-gap "web C2: gap R-9 is no open row"
+t_case "the schema: version, rows, duplicates and undeclared names"
+d="$(_parity)"; sed -i 's/^schema_version = 1/schema_version = 2/' "${d}/parity.toml"
+_red "${d}" parity-schema "schema_version must be 1"
+d="$(_parity)"; sed -i 's/^accelerator = "WASM"//' "${d}/parity.toml"
+_red "${d}" parity-schema "a [[target]] row lacks accelerator"
+d="$(_parity)"; sed -i 's/^id = "web"/id = "lin"/' "${d}/parity.toml"
+_red "${d}" parity-schema "[[target]] lin is declared twice"
+d="$(_parity)"; printf '\n[cells.mac]\nC1 = { gap = "R-1" }\n' >> "${d}/parity.toml"
+_red "${d}" parity-schema "[cells.mac] names no declared target"
+d="$(_parity)"; sed -i 's/^C2 = { gap = \["R-1"\] }/&\nC9 = { gap = "R-1" }/' "${d}/parity.toml"
+_red "${d}" parity-schema "[cells.web] names undeclared feature C9"
+t_case "a matrix cell the manifest contradicts fails, naming the cell; --write mends it"
+d="$(_parity)"; sed -i 's/^| C1 Source | yes | part |/| C1 Source | yes | yes |/' "${d}/guide/matrix.md"
+_red "${d}" parity-matrix "C1 Source, Web (WASM): the page says 'yes', the manifest 'part'"
+"${PY}" "${PARITY}" --root "${d}" --write >/dev/null
+t_assert_eq 0 "$(t_rc _grade "${d}")" "the rewritten page"
+d="$(_parity)"; sed -i 's/^C2 = { gap = \["R-1"\] }/C2 = { test = "Src\/mod\/frame_test.c" }/' "${d}/parity.toml"
+_red "${d}" parity-matrix "C2 Events, Web (WASM): the page says 'no', the manifest 'yes'"
+d="$(_parity)"; sed -i '/parity-matrix:begin/d' "${d}/guide/matrix.md"
+_red "${d}" parity-matrix "no <!-- parity-matrix:begin -->"
+t_assert_eq 2 "$(t_rc "${PY}" "${PARITY}" --root "${d}" --write)" "--write needs the block"
+d="$(_parity)"; rm "${d}/guide/matrix.md"; sed -i '/^guide\/matrix.md/d' "${d}/docs.list"; _add "${d}"
+_red "${d}" parity-matrix "the support matrix page does not exist"
+t_case "a broken declaration is unusable, never a pass"
+d="$(_parity)"; printf '[parity]\nmanifest = "parity.toml"\n' >> "${d}/quality-report.toml"
+t_assert_eq 2 "$(t_rc _grade "${d}")" "a duplicated [parity] table is malformed TOML"
+d="$(_parity)"; sed -i 's/^matrix = .*//' "${d}/quality-report.toml"
+t_assert_eq 2 "$(t_rc _grade "${d}")" "[parity] without matrix"
+d="$(_parity)"; git -C "${d}" rm -q --cached parity.toml
+t_assert_eq 2 "$(t_rc _grade "${d}")" "an untracked manifest"
+d="$(_parity)"; printf '[[target\n' >> "${d}/parity.toml"
+t_assert_eq 2 "$(t_rc _grade "${d}")" "a malformed manifest"
 }
 
 _group_lintgates() {
@@ -233,6 +342,7 @@ if _want docs; then _group_docs; fi
 if _want backlog; then _group_backlog; fi
 if _want json; then _group_json; fi
 if _want hub; then _group_hub; fi
+if _want parity; then _group_parity; fi
 if _want lintgates; then _group_lintgates; fi
 
 t_summary

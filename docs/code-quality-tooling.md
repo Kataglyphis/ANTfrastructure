@@ -2177,6 +2177,7 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
 | `duplicate-line` | a line over 40 characters repeated verbatim |
 | `docs-page` | a `.md` or `.rst` page under `[docs] source`, outside `_`-prefixed directories, that `[docs] build_list` does not list by path or toctree entry |
 | `backlog-lai` | an open `LAI-` ID of the pinned hub's [`language-ai.md`](language-ai.md) missing from `BACKLOG.md`, for the repo its letter maps to (A AccelerANTgine, O OxidANT, P OrchestrANT, F OmniAccelerANT, from the `origin` remote's name) |
+| `parity-*` | a consumer's parity manifest or support matrix page that breaks [the parity rules](#parity-manifest-parity) |
 
 - **Where it runs.** In the four AI consumers through `run-lint-gates.sh --agents-drift` and
   `lint-gates.yml`'s `agents-drift: true`, off for every other caller. Here as the preflight slug
@@ -2189,6 +2190,27 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
 Fix a finding by naming the thing where the check looks, or by deleting what no longer exists;
 there is no allowlist. `tests/test-agents-drift.sh` takes group names so each `agents-drift.*`
 recipe proves its check in under a second.
+
+### Parity manifest (`parity`)
+
+A consumer that declares `[parity] manifest` and `matrix` in `quality-report.toml` keeps one TOML file of
+`[[target]]` rows (`id`, `name`, `accelerator`), `[[feature]]` rows (`id`, `title`) and a `[cells.<target>]` table
+with one cell per feature. A cell is `{ test = ... }` (a tracked path, or `path::text` the file must contain; a string
+or a list), `{ test = ..., gap = ... }` (a test proves part, the row closes the rest), `{ gap = ... }` or
+`{ na = "why", approved = "<who> <YYYY-MM-DD>" }`. A gap names an ID that `BACKLOG.md` names outside a ticked
+(`- [x]`) line, so deleting a done row fails every cell that still waits on it.
+
+| check | fails on |
+| --- | --- |
+| `parity-schema` | `schema_version` not 1, a row without its fields, a duplicated ID, a cell table for an undeclared target or feature |
+| `parity-cell` | a target without a cell for a feature, an empty or unknown-keyed cell, an n/a without a dated approval, an approval on anything but an n/a |
+| `parity-test` | a test path that is not tracked, or a file without its `::text` |
+| `parity-gap` | a gap ID the backlog does not keep open |
+| `parity-matrix` | a page without the `<!-- parity-matrix:begin -->` ... `<!-- parity-matrix:end -->` block, or a block that is not the manifest's rendering; each contradicted cell is named |
+
+`python3 linux/scripts/parity_manifest.py --root <consumer> --write` renders the block: features as rows, targets
+with their accelerator as columns, `yes`/`part`/`no`/`n/a`, then the open cells with their rows and the n/a cells
+with their approvals. Without `--write` it runs the same checks alone. `tests/test-agents-drift.sh parity` proves them.
 
 ## Consumer pages against the hub (`doc-dupes --against-hub`)
 
