@@ -130,9 +130,9 @@
         mode: "0644"
       register: agents_compose_file
 
-    - name: Which image does the running container have?
+    - name: Which image does the container have, and does it run?
       ansible.builtin.command:
-        argv: ["{{ agents_cli }}", inspect, --format, "{{ '{{' }}.Config.Image{{ '}}' }}", node-exporter]
+        argv: ["{{ agents_cli }}", inspect, --format, "{{ '{{' }}.Config.Image{{ '}}' }} {{ '{{' }}.State.Running{{ '}}' }}", node-exporter]
       vars:
         agents_cli: "{{ 'docker' if agents_runtime.stdout == 'docker' else 'nerdctl' }}"
       register: agents_running_image
@@ -140,14 +140,14 @@
       failed_when: false
       check_mode: false
 
-    # Recreated only on a new compose file or a new pin: nerdctl does not notice either by itself.
+    # Recreated only on a new compose file, a new pin or a stopped container: nerdctl does not notice the first two by itself.
     - name: Start node_exporter on the pinned image
       ansible.builtin.command:
         cmd: "{{ agents_cli }} compose -f {{ agents_compose_dir }}/compose.yaml up -d --force-recreate"
       vars:
         agents_cli: "{{ 'docker' if agents_runtime.stdout == 'docker' else 'nerdctl' }}"
       when: agents_compose_file.changed or agents_running_image.rc != 0 or
-            (agents_running_image.stdout | trim | regex_replace('^docker\.io/', '')) != agents_image
+            (agents_running_image.stdout | trim | regex_replace('^docker\.io/', '')) != agents_image ~ ' true'
 
     - name: node_exporter answers
       ansible.builtin.uri:

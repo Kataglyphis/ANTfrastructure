@@ -1,0 +1,15 @@
+# Alertmanager sends every alert, and its end, to a Home Assistant webhook (../README.md#alerts).
+route:
+  receiver: home-assistant
+  group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
+  # The phone app gets a push only while connected, so a firing alert is sent again.
+  repeat_interval: 4h
+
+receivers:
+  - name: home-assistant
+    webhook_configs:
+      # The URL carries the webhook's id, so it is a gitignored file the server playbook writes.
+      - url_file: /etc/alertmanager/generated/webhook-url
+        send_resolved: true

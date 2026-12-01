@@ -87,6 +87,8 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 | `playbooks/update-windows.yml` | weekly, win-1: Windows Update over OpenSSH via PSWindowsUpdate (`-AcceptAll -IgnoreReboot`), reboot inline only when pending |
 | `playbooks/update-bitshake.yml` | weekly, the bitShake SmartMeterReader firmware + SMR app (HTTP-driven): a version gate (flashes only when the manifest differs), a magic-byte check and a post-flash health gate, since a failed flash kills the energy data. Procedure + traps: [HA README § bitShake](../homeassistant/README.md#the-bitshake-smartmeterreader-firmware-updates) |
 | `playbooks/backup.yml` | weekly: copies the Nextcloud AIO Borg repo, Home Assistant's newest backup and each host's secrets to the NAS ([Backups to the NAS](#backups-to-the-nas)) |
+| `playbooks/monitoring-agents.yml` | nightly: node_exporter as a container on every Linux host and windows_exporter on Windows, each open to pi-1 only ([monitoring](../monitoring/README.md)) |
+| `playbooks/monitoring-server.yml` | nightly, after the exporters: Prometheus, Alertmanager and Grafana beside Home Assistant, the targets written from this inventory |
 | `playbooks/bootstrap-fleet.yml` | one-time per new host: passwordless sudo for the ansible user |
 | `playbooks/ping.yml` | lane proof — reach every inventorized host |
 
@@ -120,7 +122,7 @@ ssh-keyscan -t ed25519 <address> >> .ssh/known_hosts
 
 **The schedule** is Semaphore's, in Europe/Berlin: on **Sundays** the Tasmota plugs at 03:30, the
 bitShake reader at 03:40, Windows at 03:50 and *Update the fleet* at **04:30**; *Back up to the
-NAS* on **Saturdays 07:00**. The three small lanes were steps inside `update.yml` until 2026-11-29;
+NAS* on **Saturdays 07:00**. Each night *Deploy the exporters* runs at 02:17. *Deploy the monitoring server* follows at 02:47. The three small lanes were steps inside `update.yml` until 2026-11-29;
 as tasks of their own each has its log and its red or green, and they run first because the
 fleet's update may reboot pi-1 two minutes after it ends. A run that was due while the Pi was off
 is not caught up; start it from the UI.
@@ -137,8 +139,8 @@ and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env
 | Repository `linux/ansible` | this directory as a local path, used in place: a run sees the checkout as it is, gitignored `host_vars` and `.ssh/` included |
 | Inventory `fleet` | `inventory/hosts.yml` |
 | Variable group `fleet` | turns on `ansible.posix.profile_tasks`, which ends each log with its 10 slowest tasks |
-| Task templates | one per playbook, all but `bootstrap-fleet.yml`, which asks for a password |
-| Schedules | the five above |
+| Task templates | one per playbook, all but `bootstrap-fleet.yml`, which asks for a password. The dry run passes `--check --diff`. |
+| Schedules | the seven above |
 
 `scripts/semaphore-setup.sh` creates all of it over Semaphore's API and, run again, updates it in
 place: change a schedule or add a playbook in its `templates` list, never only in the UI.
@@ -368,7 +370,9 @@ restore. Restore one archive of each kind by hand once a quarter.
 | `ssh_config` | Deploy key + known_hosts for remote hosts |
 | `inventory/hosts.yml` | The fleet |
 | `playbooks/` | What to run |
-| `tasks/` | Task files the playbooks include (Garage, the backup's sources) |
+| `inventory/group_vars/` | the monitoring's ports and pinned versions |
+| `files/` | files the playbooks copy to the hosts (node_exporter's compose file) |
+| `tasks/` | Task files the playbooks include (Garage, the backup's sources, nerdctl-full for a host without a runtime) |
 | `scripts/` | Semaphore's project setup, the backup's helpers and the host setup scripts |
 | `tests/` | `test-backup-playbook.sh`, run by hand |
 

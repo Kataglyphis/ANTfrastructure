@@ -1,0 +1,154 @@
+---
+# Prometheus, Alertmanager and Grafana beside Home Assistant (../../monitoring/README.md); nightly after monitoring-agents.yml, whose exporters it lists.
+- name: Monitoring server
+  hosts: monitoring
+  gather_facts: false
+  become: false
+  vars:
+    server_repo: "{{ playbook_dir }}/../../.."
+    server_generated: "{{ server_repo }}/linux/monitoring/generated"
+    server_compose: linux/homeassistant/compose.yaml
+    server_services: [prometheus, alertmanager, grafana]
+    # Pinned grafana.com revisions; see ../../monitoring/README.md#dashboards.
+    server_dashboards:
+      - {file: node-exporter-full.json, id: 1860, revision: 46}
+      - {file: windows-exporter.json, id: 16523, revision: 5}
+  environment:
+    # An SSH session without a login shell has no sbin in PATH, and nerdctl needs iptables from there.
+    PATH: "/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin"
+  tasks:
+    - name: The generated directories exist
+      ansible.builtin.file:
+        path: "{{ server_generated }}/{{ item }}"
+        state: directory
+        mode: "0700"
+      loop: [targets, alertmanager, dashboards]
+
+    # One entry per host at the address Ansible reaches it at (127.0.0.1 for this host), named by its inventory name.
+    - name: Write the scrape targets from the inventory
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/targets/{{ item.job }}.json"
+        content: |
+          [{% for h in item.hosts %}
+            {"targets": ["{{ hostvars[h].ansible_host | default(h) }}:{{ item.port }}"], "labels": {"instance": "{{ h }}"}}{{ '' if loop.last else ',' }}
+          {% endfor %}]
+        mode: "0600"
+      loop:
+        - {job: node, hosts: "{{ groups['linux'] }}", port: "{{ node_exporter_port }}"}
+        - {job: windows, hosts: "{{ groups['windows'] }}", port: "{{ windows_exporter_port }}"}
+      loop_control:
+        label: "{{ item.job }}: {{ item.hosts | join(', ') }}"
+
+    - name: Read Home Assistant's secrets for the alert webhook
+      ansible.builtin.slurp:
+        src: "{{ server_repo }}/linux/homeassistant/config/secrets.yaml"
+      register: server_ha_secrets
+      no_log: true
+
+    - name: Point Alertmanager at the webhook
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/alertmanager/webhook-url"
+        content: "http://127.0.0.1:8123/api/webhook/{{ server_webhook_id }}"
+        mode: "0600"
+      vars:
+        server_webhook_id: "{{ (server_ha_secrets.content | b64decode | from_yaml).alertmanager_webhook_id | default('') }}"
+      failed_when: server_webhook_id | length == 0
+      no_log: true
+
+    # force: false: written once, the first start of Grafana makes the admin login with it.
+    - name: Give Grafana an admin password, once
+      ansible.builtin.copy:
+        dest: "{{ server_repo }}/linux/homeassistant/grafana-admin-password"
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}"
+        mode: "0600"
+        force: false
+      no_log: true
+
+    - name: Download the dashboards at their pinned revision
+      ansible.builtin.uri:
+        url: "https://grafana.com/api/dashboards/{{ item.id }}/revisions/{{ item.revision }}/download"
+        return_content: true
+      register: server_dashboard_downloads
+      loop: "{{ server_dashboards }}"
+      loop_control:
+        label: "{{ item.file }}"
+      check_mode: false
+
+    # Given the one datasource there is, and two metrics windows_exporter 0.30 renamed (checked against win-1, 2026-12-01).
+    - name: Provision the dashboards
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/dashboards/{{ item.item.file }}"
+        content: >-
+          {{ item.content | regex_replace('\\$\\{DS_[A-Za-z0-9_]+\\}', 'prometheus')
+             | regex_replace('\\bwindows_cpu_time_total\\b', 'windows_cpu_time_seconds_total')
+             | regex_replace('\\bwindows_os_physical_memory_free_bytes\\b', 'windows_memory_physical_free_bytes') }}
+        mode: "0600"
+      loop: "{{ server_dashboard_downloads.results }}"
+      loop_control:
+        label: "{{ item.item.file }}"
+
+    - name: Open Grafana, Prometheus and Alertmanager to the trusted networks
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.0 }}"
+        proto: tcp
+        from_ip: "{{ item.1 }}"
+        comment: "{{ 'Grafana' if item.0 == '3001' else 'Prometheus' if item.0 == '9090' else 'Alertmanager' }}, trusted networks only"
+      loop: "{{ ['3001', '9090', '9093'] | product(monitoring_trusted_networks) | list }}"
+      become: true
+
+    - name: Start the containers (a changed compose file recreates them)
+      ansible.builtin.command:
+        cmd: nerdctl compose -f {{ server_compose }} up -d {{ server_services | join(' ') }}
+        chdir: "{{ server_repo }}"
+      changed_when: false
+
+    - name: Prometheus answers
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/-/ready
+      register: server_prom_ready
+      until: server_prom_ready.status == 200
+      retries: 20
+      delay: 3
+      check_mode: false
+
+    - name: The config and the alert rules are valid
+      ansible.builtin.command:
+        cmd: nerdctl exec prometheus promtool check config /etc/prometheus/config/prometheus.yml
+      changed_when: false
+      check_mode: false
+
+    - name: Alertmanager's config is valid
+      ansible.builtin.command:
+        cmd: nerdctl exec alertmanager amtool check-config /etc/alertmanager/config/alertmanager.yml
+      changed_when: false
+      check_mode: false
+
+    - name: Reload Prometheus and Alertmanager on their current config
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ item }}/-/reload"
+        method: POST
+      loop: ["9090", "9093"]
+      changed_when: false
+
+    # File discovery rereads the target files within a few seconds; a scrape every 30 s.
+    - name: Prometheus scrapes every inventory host
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/api/v1/targets?state=active
+        return_content: true
+      register: server_targets
+      vars:
+        server_found: "{{ server_targets.json.data.activeTargets | selectattr('labels.job', 'in', ['node', 'windows']) | map(attribute='labels.instance') | list }}"
+      until: (groups['linux'] + groups['windows']) | difference(server_found) | length == 0
+      retries: 10
+      delay: 6
+      check_mode: false
+
+    - name: Grafana answers
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3001/api/health
+      register: server_grafana
+      until: server_grafana.status == 200
+      retries: 20
+      delay: 3
+      check_mode: false

@@ -76,7 +76,15 @@ t_case "the device and Windows lanes run before the fleet's update, which may re
 t_assert_eq "playbooks/update-tasmota.yml" "$(_playbook_of "$(_scheduled '30 3 * * 0')")"
 t_assert_eq "playbooks/update-bitshake.yml" "$(_playbook_of "$(_scheduled '40 3 * * 0')")"
 t_assert_eq "playbooks/update-windows.yml" "$(_playbook_of "$(_scheduled '50 3 * * 0')")"
-t_assert_eq "5" "$(rows project_1_schedules 'length')"
+
+t_case "the exporters deploy nightly, and the monitoring server after them, since it writes the targets they serve"
+t_assert_eq "playbooks/monitoring-agents.yml" "$(_playbook_of "$(_scheduled '17 2 * * *')")"
+t_assert_eq "playbooks/monitoring-server.yml" "$(_playbook_of "$(_scheduled '47 2 * * *')")"
+t_assert_eq "7" "$(rows project_1_schedules 'length')"
+
+t_case "only the dry run passes ansible-playbook arguments, each its own list item"
+t_assert_eq '["--check","--diff"]' "$(rows project_1_templates '.[] | select(.name == "Deploy the exporters (dry run)") | .arguments')"
+t_assert_eq "[]" "$(rows project_1_templates '[.[] | select(.name != "Deploy the exporters (dry run)") | .arguments] | unique | .[]')"
 
 t_case "the backup and the update keep the names Home Assistant's overdue watchdogs count green runs by"
 _package="${ANSIBLE_DIR}/../homeassistant/config/packages/semaphore_alert.yaml"

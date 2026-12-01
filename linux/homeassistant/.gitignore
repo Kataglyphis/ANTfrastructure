@@ -17,3 +17,5 @@ config/.HA_VERSION
 config/ip_bans.yaml
 # Semaphore UI's admin login and the key that encrypts its Key Store.
 semaphore.env
+# Grafana's admin password, written once by ../ansible/playbooks/monitoring-server.yml.
+grafana-admin-password

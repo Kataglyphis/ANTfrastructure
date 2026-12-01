@@ -1,0 +1,9 @@
+# The dashboards the server playbook downloads from grafana.com (../../README.md#dashboards).
+apiVersion: 1
+providers:
+  - name: fleet
+    folder: Fleet
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana-dashboards
