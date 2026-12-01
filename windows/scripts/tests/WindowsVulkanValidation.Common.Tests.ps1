@@ -50,6 +50,63 @@ Describe 'WindowsVulkanValidation.Common' {
     Remove-TestDir -Path $script:root
   }
 
+  Context 'Resolve-VulkanSdkBin' {
+    BeforeAll {
+      $layer = 'VkLayer_khronos_validation.json'
+      # 1.4.99.0 sorts above 1.4.100.0 as a string; 1.4.400.0 is the newest but holds no layer.
+      $script:sdkRoot = New-TestDir -Prefix 'vksdk-' -Files @{
+        "1.4.99.0\Bin\$layer" = '{}'; "1.4.100.0\Bin\$layer" = '{}'; '1.4.400.0\Bin\vulkaninfo.exe' = ''
+        "9.9.9.9-beta\Bin\$layer" = '{}'; "env-sdk\Bin\$layer" = '{}'; 'env-no-layer\Bin\vulkaninfo.exe' = ''
+      }
+
+      function Resolve-FakeSdk {
+        param($EnvSdk, [string]$Explicit, [string]$Root = $script:sdkRoot)
+        Invoke-WithEnv @{ VULKAN_SDK = $EnvSdk } { Resolve-VulkanSdkBin -VulkanSdkBin $Explicit -SdkRoot $Root }.GetNewClosure()
+      }
+    }
+
+    AfterAll {
+      Remove-TestDir -Path $script:sdkRoot
+    }
+
+    It 'takes an explicit -VulkanSdkBin over the environment and the root, layer or not' {
+      $explicit = Join-Path $script:sdkRoot '1.4.400.0\Bin'
+      Resolve-FakeSdk -EnvSdk (Join-Path $script:sdkRoot 'env-sdk') -Explicit $explicit | Should -Be $explicit
+    }
+
+    It 'throws on an explicit -VulkanSdkBin that does not exist' {
+      $missing = Join-Path $script:sdkRoot 'missing\Bin'
+      { Resolve-FakeSdk -Explicit $missing } | Should -Throw "*not found at '$missing'*"
+    }
+
+    It 'takes VULKAN_SDK\Bin when it holds the layer' {
+      Resolve-FakeSdk -EnvSdk (Join-Path $script:sdkRoot 'env-sdk') | Should -Be (Join-Path $script:sdkRoot 'env-sdk\Bin')
+    }
+
+    It 'falls past a VULKAN_SDK without the layer to the root' {
+      Resolve-FakeSdk -EnvSdk (Join-Path $script:sdkRoot 'env-no-layer') | Should -Be (Join-Path $script:sdkRoot '1.4.100.0\Bin')
+    }
+
+    It 'picks the highest [version] holding the layer, not the highest string or a non-version name' {
+      Resolve-FakeSdk | Should -Be (Join-Path $script:sdkRoot '1.4.100.0\Bin')
+    }
+
+    It 'throws naming the environment and the root when no SDK holds the layer' {
+      $empty = New-TestDir -Prefix 'vksdk-empty-' -Files @{ '1.4.357.0\Bin\vulkaninfo.exe' = '' }
+      try {
+        $thrown = $null
+        try { Resolve-FakeSdk -Root $empty } catch { $thrown = $_.Exception.Message }
+        $thrown | Should -Match 'VkLayer_khronos_validation\.json'
+        $thrown | Should -Match ([regex]::Escape('$env:VULKAN_SDK\Bin (unset)'))
+        $thrown | Should -Match ([regex]::Escape("'$empty\<version>\Bin'"))
+      } finally { Remove-TestDir -Path $empty }
+    }
+
+    It 'throws when the root does not exist' {
+      { Resolve-FakeSdk -Root (Join-Path $script:sdkRoot 'no-root') } | Should -Throw '*No Vulkan SDK*'
+    }
+  }
+
   Context 'Get-VulkanValidationHazard' {
     It 'returns the SYNC-HAZARD lines of a hazardous log' {
       $hazards = @(Get-VulkanValidationHazard -LogPath $script:hazardLog)
