@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-01 — doc-dupes reads the README badge block as markup
+
+- `verify_doc_dupes.py` skips everything between the `readme-badges` markers, as it skips badge lines: the
+  generated table is the same markup in every family README, so `--against-hub` failed each consumer that
+  adopted it (BeschleunigerBallett: 333 shared shingles with the hub README).
+
 ## 2026-12-01 — build-docs.yml can withhold a publish until named jobs passed
 
 - `await-green` saw only the runs a push started, so OmniAccelerANT's `/app/` went live on commits whose on-request

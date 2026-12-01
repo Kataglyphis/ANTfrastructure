@@ -1363,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8831 entries** over **1055 distinct test commands**; both digits are
+manifest holds **8832 entries** over **1055 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -2332,7 +2332,8 @@ pages against every tracked page of the hub the script ships in, records exclude
 mode's rule: a consumer paragraph and a hub paragraph sharing more than 12 eight-word shingles is a
 copy, and a shingle held by more than five paragraphs is vocabulary. Only consumer ↔ hub pairs
 count; pairs inside either tree are the plain mode's. In both modes a badge or image line is
-markup, not prose, so the badge row every family README opens with matches nothing.
+markup, not prose, so the badge row every family README opens with matches nothing; so is
+everything between the `readme-badges` markers, the table `readme_badge_table.py` writes.
 
 - **Where it runs.** In every consumer, through `run-lint-gates.sh --ratchets`. Never in the hub,
   which is the reference: `--against-hub` without a consumer `--root` exits 2.
@@ -2350,7 +2351,7 @@ markup, not prose, so the badge row every family README opens with matches nothi
 `tests/test-doc-dupes.sh` drives the mode against a fixture hub, and the aggregator's call; the
 `doc-dupes.hub-*` mutations prove the off switch and its git-free short cut, the failure once seeded, the consumer-side budget,
 the stale row, the cross-side rule, the refused hub root and the wiring, and
-`doc-dupes.badges-are-not-prose` the markup rule.
+`doc-dupes.badges-are-not-prose` and `doc-dupes.badge-block-not-prose` the markup rule.
 
 ## Doc prose (`doc-prose`)
 

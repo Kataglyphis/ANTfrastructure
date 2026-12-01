@@ -5424,6 +5424,14 @@
   "why": "a page restating itself is not docs duplication; pairing same-file paragraphs makes every long page a finding"
  },
  {
+  "id": "doc-dupes.badge-block-not-prose",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        if fence or block or line",
+  "replace": "        if fence or line",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "the generated badge block is markup, never a copied passage"
+ },
+ {
   "id": "doc-dupes.word-floor",
   "target": "docs/scripts/verify_doc_dupes.py",
   "find": "            if len(words) < MIN_WORDS:",

@@ -86,6 +86,28 @@ _page beta "${_BADGES}"
 t_assert_eq "0" "$(_rc)" "a badge row shared by two pages is not a copied passage"
 t_assert_contains "$(_report)" "scanned 0 paragraphs in 2 files"
 
+t_case "the generated badge block is markup: two READMEs share its table rows"
+_reset
+_ROW='<tr><td align="right"><b>Build</b></td><td><a href="https://github.com/Kataglyphis/Example/actions/workflows/linux-x64.yml"><img alt="Linux x64" src="https://img.shields.io/github/actions/workflow/status/Kataglyphis/Example/linux-x64.yml?branch=develop"></a> the same row of markup in every family readme</td></tr>'
+_page alpha "<!-- readme-badges:start -->
+<table align=\"center\">
+${_ROW}
+</table>
+<!-- readme-badges:end -->"
+_page beta "<!-- readme-badges:start -->
+<table align=\"center\">
+${_ROW}
+</table>
+<!-- readme-badges:end -->"
+t_assert_eq "0" "$(_rc)" "rows between the markers are never indexed"
+_page alpha "<table align=\"center\">
+${_ROW}
+</table>"
+_page beta "<table align=\"center\">
+${_ROW}
+</table>"
+t_assert_eq "1" "$(_rc)" "control: the same rows without the markers are a copied passage"
+
 t_case "--report names every allowed pair and what was scanned"
 _reset
 _page alpha "${_PARA}"
