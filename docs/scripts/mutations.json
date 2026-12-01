@@ -16134,8 +16134,8 @@
  {
   "id": "doc-dupes.badges-are-not-prose",
   "target": "docs/scripts/verify_doc_dupes.py",
-  "find": "        if fence or line.startswith((\"|\", \"#\", \"<!--\", \"-->\", \"[![\", \"![\")):",
-  "replace": "        if fence or line.startswith((\"|\", \"#\", \"<!--\", \"-->\")):",
+  "find": "        if fence or block or line.startswith((\"|\", \"#\", \"<!--\", \"-->\", \"[![\", \"![\")):",
+  "replace": "        if fence or block or line.startswith((\"|\", \"#\", \"<!--\", \"-->\")):",
   "test": "bash linux/scripts/tests/test-doc-dupes.sh",
   "why": "every family README opens with a badge row of the same URL shape; read as prose it makes every consumer restate the hub's README"
  },
