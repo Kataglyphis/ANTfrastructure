@@ -12,9 +12,9 @@ monitored the next morning.
 | Alertmanager | pi-1 | 9093 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 | Grafana | pi-1 | 3001 (3000 is Semaphore's) | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 
-Open `http://<pi-1>:3001` for Grafana. The user is `admin`, and the password is in the gitignored
-`../homeassistant/grafana-admin-password`. The server playbook writes that file once. Grafana's first start makes the
-login from it, and a change of password later happens in Grafana. Prometheus is `http://<pi-1>:9090` and Alertmanager
+Open `http://<pi-1>:3001` for Grafana as `admin`. The first password is in the gitignored
+`../homeassistant/grafana-admin-password`. The server playbook writes that file once, and Grafana's first start makes the
+login from it. Change the password in Grafana; after that the file no longer holds it, and Grafana never reads it again. Prometheus is `http://<pi-1>:9090` and Alertmanager
 `http://<pi-1>:9093`. All three are open to the trusted networks only.
 
 ## The exporters
