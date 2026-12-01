@@ -36,6 +36,7 @@
       loop:
         - {job: node, hosts: "{{ groups['linux'] }}", port: "{{ node_exporter_port }}"}
         - {job: windows, hosts: "{{ groups['windows'] }}", port: "{{ windows_exporter_port }}"}
+        - {job: smart, hosts: "{{ groups['linux'] | select('in', hostvars | dict2items | selectattr('value.smart_device', 'defined') | map(attribute='key')) | list }}", port: 9633}
       loop_control:
         label: "{{ item.job }}: {{ item.hosts | join(', ') }}"
 

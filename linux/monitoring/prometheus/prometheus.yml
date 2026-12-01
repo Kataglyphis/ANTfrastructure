@@ -25,6 +25,11 @@ scrape_configs:
   - job_name: windows
     file_sd_configs:
       - files: ["/etc/prometheus/targets/windows.json"]
+  # The SMART exporter on each host with smart_device in its host_vars; it polls the disk every 5 minutes.
+  - job_name: smart
+    scrape_interval: 60s
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/smart.json"]
   # The services, checked by the blackbox exporter; the target files hold each probe's module and instance name.
   - job_name: probe
     metrics_path: /probe

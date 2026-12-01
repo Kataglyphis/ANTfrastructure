@@ -11,6 +11,7 @@ monitored the next morning.
 | Prometheus | pi-1 (`monitoring` group), a container beside Home Assistant | 9090 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 | Alertmanager | pi-1 | 9093 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 | Grafana | pi-1 | 3001 (3000 is Semaphore's) | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| smartctl_exporter | each host with `smart_device` in its `main.yml` (pi-1's SSD), a privileged container | 9633 | [`monitoring-agents.yml`](../ansible/playbooks/monitoring-agents.yml) |
 | blackbox_exporter | pi-1, for the [services](#services) | 9115, localhost only | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 
 Open `http://<pi-1>:3001` for Grafana as `admin`. The first password is in the gitignored
@@ -35,6 +36,14 @@ writes it for the textfile collector, from two timers. Every minute it writes th
 get_throttled`: under-voltage, a capped clock, throttling and the soft temperature limit, each now and since boot. It
 also writes since when `/var/run/reboot-required` has asked for a reboot. Every hour it writes how many packages apt
 would upgrade. Debian on the Pis writes no reboot marker; `update.yml` decides those reboots from the kernel itself.
+
+**The disks' health.** A host with `smart_device` in its tracked `host_vars/<host>/main.yml` runs the SMART exporter
+from [`../ansible/files/smartctl-exporter/compose.yaml`](../ansible/files/smartctl-exporter/compose.yaml). It reads that
+one device every 5 minutes; a USB bridge needs its type after a semicolon (pi-1: `/dev/sda;sat`). pi-1's bridge
+reports the SSD asleep when it is not, so the exporter skips its power-mode check. The image is built for amd64 and
+arm64 only, so sbc-1 (riscv64) has none. srv-1 is a virtual machine and the other Pis run from SD cards, and none of
+them report SMART. Both exporters start through [`tasks/compose-service.yml`](../ansible/tasks/compose-service.yml),
+which recreates a container only on a new file, a new pin or a stop.
 
 **The journal on disk.** A host with `journal_persistent_max_use` in its host_vars keeps its journal in
 `/var/log/journal`, capped at that size (pi-1: 500M). Raspberry Pi OS keeps it in RAM, so after a watchdog reboot
@@ -97,6 +106,10 @@ host_vars).
 | `DiskFillsUp` | a filesystem under half free is full in under three days at its 6-hour rate | 1 h |
 | `FilesystemReadOnly` | a filesystem went read-only | 5 min |
 | `RebootPendingLong` | a host has asked for a reboot for over 8 days | at once |
+| `DiskSmartFailing` | a disk's own SMART verdict is failed | 10 min |
+| `DiskSectorsReallocated` | a disk moved sectors away from bad ones within a day | at once |
+| `DiskWornOut` | an SSD's wear value is within 20 of its vendor's threshold | at once |
+| `DiskHot` | a disk is over 60 °C | 30 min |
 | `ServiceDown` | a [probed service](#services) does not answer | 5 min |
 | `CertificateExpiresSoon` | a probed certificate expires in under 36 hours | 1 h |
 | `AlertDeliveryFailing` | Alertmanager cannot deliver; since it delivers this one the same way, look in Grafana | 15 min |

@@ -1,0 +1,16 @@
+# The SMART exporter on a host with smart_device in its host_vars (../../playbooks/monitoring-agents.yml); the device comes from the .env beside it.
+services:
+  smartctl-exporter:
+    image: quay.io/prometheuscommunity/smartctl-exporter:v0.15.0
+    container_name: smartctl-exporter
+    restart: unless-stopped
+    network_mode: host
+    # smartctl speaks to the disk directly, which takes root and the device; a USB bridge needs its type after the semicolon (/dev/sda;sat).
+    privileged: true
+    user: "0:0"
+    command:
+      - --web.listen-address=:9633
+      - --smartctl.interval=300s
+      # pi-1's USB-SATA bridge reports the SSD asleep when it is not, and the default check then skips it (2026-12-01).
+      - --smartctl.powermode-check=never
+      - --smartctl.device=${SMART_DEVICE}
