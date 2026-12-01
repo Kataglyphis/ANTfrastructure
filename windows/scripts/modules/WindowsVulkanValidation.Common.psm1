@@ -15,6 +15,7 @@ function Get-VulkanLayerSettingsDefaultPath {
 
 # A pinned SDK version breaks on the next install, so the newest SDK holding the layer wins unless the caller names one.
 function Resolve-VulkanSdkBin {
+    [CmdletBinding()]
     param(
         # Taken as given, layer or not: the caller may stage the layer elsewhere.
         [string]$VulkanSdkBin,
@@ -27,12 +28,18 @@ function Resolve-VulkanSdkBin {
         if (-not (Test-Path -LiteralPath $VulkanSdkBin -PathType Container)) {
             throw "Vulkan SDK Bin directory not found at '$VulkanSdkBin'. Pass -VulkanSdkBin pointing at an installed SDK."
         }
-        return (Resolve-Path -LiteralPath $VulkanSdkBin).Path
+        $bin = (Resolve-Path -LiteralPath $VulkanSdkBin).Path
+        Write-Host "Vulkan SDK: $bin (from -VulkanSdkBin)"
+        return $bin
     }
 
     if ($env:VULKAN_SDK) {
         $envBin = Join-Path $env:VULKAN_SDK 'Bin'
-        if (Test-Path -LiteralPath (Join-Path $envBin $layerFile)) { return (Resolve-Path -LiteralPath $envBin).Path }
+        if (Test-Path -LiteralPath (Join-Path $envBin $layerFile)) {
+            $bin = (Resolve-Path -LiteralPath $envBin).Path
+            Write-Host "Vulkan SDK: $bin (from `$env:VULKAN_SDK)"
+            return $bin
+        }
     }
 
     if (Test-Path -LiteralPath $SdkRoot -PathType Container) {
@@ -43,7 +50,10 @@ function Resolve-VulkanSdkBin {
         }
         $newest = @($versioned | Sort-Object Version -Descending |
                 Where-Object { Test-Path -LiteralPath (Join-Path $_.Bin $layerFile) }) | Select-Object -First 1
-        if ($newest) { return $newest.Bin }
+        if ($newest) {
+            Write-Host "Vulkan SDK: $($newest.Bin) (newest under '$SdkRoot')"
+            return $newest.Bin
+        }
     }
 
     $envText = if ($env:VULKAN_SDK) { "'$(Join-Path $env:VULKAN_SDK 'Bin')'" } else { 'unset' }

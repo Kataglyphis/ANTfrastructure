@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — `Resolve-VulkanSdkBin` names the SDK it took
+
+- Every pick now prints `Vulkan SDK: <Bin> (<why>)`: from `-VulkanSdkBin`, from `$env:VULKAN_SDK`, or the newest under
+  `C:\VulkanSDK`. A GPU-host run could not tell which install it used. A Pester case checks the line and that the
+  output stays the path alone.
+
 ## 2026-12-02 — Flet 1.1.4: the hub's `FLET_VERSION` and `:winarm64`'s Flet wheels follow `flet build` (CON321)
 
 - `FLET_VERSION` and the `PYTEST_WINDOWS_ARM64_FLET*` wheels move from 1.0.5 to 1.1.4, the release `flet-build` builds

@@ -102,6 +102,15 @@ Describe 'WindowsVulkanValidation.Common' {
       } finally { Remove-TestDir -Path $empty }
     }
 
+    It 'logs which SDK it took and why, on the information stream only' {
+      $root = $script:sdkRoot
+      $out = @(Invoke-WithEnv @{ VULKAN_SDK = $null } { Resolve-VulkanSdkBin -SdkRoot $root 6>&1 }.GetNewClosure())
+      $bin = Join-Path $root '1.4.100.0\Bin'
+      @($out | Where-Object { $_ -is [string] }) | Should -Be @($bin)
+      $info = @($out | Where-Object { $_ -is [System.Management.Automation.InformationRecord] })
+      ($info | Out-String) | Should -Match ([regex]::Escape("Vulkan SDK: $bin (newest under '$root')"))
+    }
+
     It 'throws when the root does not exist' {
       { Resolve-FakeSdk -Root (Join-Path $script:sdkRoot 'no-root') } | Should -Throw '*No Vulkan SDK*'
     }
