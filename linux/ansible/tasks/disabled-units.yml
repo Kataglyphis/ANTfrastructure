@@ -1,0 +1,20 @@
+---
+# The units a host must not run (host_vars disabled_units): stopped, masked (a static unit cannot be disabled, a socket starts again), failed state cleared.
+- name: Stop and mask the units this host must not run
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    masked: true
+  loop: "{{ disabled_units }}"
+
+- name: Which of them are still marked failed?
+  ansible.builtin.command:
+    argv: "{{ ['systemctl', 'list-units', '--failed', '--plain', '--no-legend', '--'] + disabled_units }}"
+  register: disabled_units_failed
+  changed_when: false
+  check_mode: false
+
+- name: Clear their failed state
+  ansible.builtin.command:
+    argv: "{{ ['systemctl', 'reset-failed', '--'] + (disabled_units_failed.stdout_lines | map('split') | map('first') | list) }}"
+  when: disabled_units_failed.stdout_lines | length > 0

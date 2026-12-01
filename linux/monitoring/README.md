@@ -39,6 +39,10 @@ open to `monitoring_trusted_networks`, as it was before, and routed traffic stay
 network. The monitoring host's address and the trusted networks are `monitoring_address` and
 `monitoring_trusted_networks` in its gitignored host_vars.
 
+**Units a host must not run.** `disabled_units` in a host's host_vars lists them, and the nightly run stops and masks
+them and clears their failed state, so `SystemdUnitFailed` names only real failures. The first alerts on 2026-12-01
+found three: nginx on pi-1, multipathd and apport's crash upload on sbc-1 (the fleet's README says why).
+
 ## The server
 
 The three containers are services in [`../homeassistant/compose.yaml`](../homeassistant/compose.yaml) on the host

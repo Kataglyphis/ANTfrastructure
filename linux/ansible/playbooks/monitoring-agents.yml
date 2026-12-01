@@ -103,6 +103,10 @@
       # A dry run does not install ufw, so on a host without it there is nothing to ask yet.
       when: not (ansible_check_mode and agents_ufw.rc != 0)
 
+    - name: Units the host must not run
+      ansible.builtin.include_tasks: ../tasks/disabled-units.yml
+      when: disabled_units | default([]) | length > 0
+
     # Docker where it runs (srv-1), else rootful nerdctl; a host with neither gets nerdctl-full.
     - name: Which container runtime does the host have?
       ansible.builtin.shell: |
