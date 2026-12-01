@@ -30,7 +30,7 @@
         dest: "{{ server_generated }}/targets/{{ item.job }}.json"
         content: |
           [{% for h in item.hosts %}
-            {"targets": ["{{ hostvars[h].ansible_host | default(h) }}:{{ item.port }}"], "labels": {"instance": "{{ h }}"}}{{ '' if loop.last else ',' }}
+            {"targets": ["{{ hostvars[h].ansible_host | default(h) }}:{{ item.port }}"], "labels": {"instance": "{{ h }}", "host": "{{ h }}"}}{{ '' if loop.last else ',' }}
           {% endfor %}]
         mode: "0600"
       loop:
@@ -39,13 +39,13 @@
       loop_control:
         label: "{{ item.job }}: {{ item.hosts | join(', ') }}"
 
-    # Each probe: name (the instance label), target (a URL, or host:port for tcp_connect) and module (default http_2xx).
+    # Each probe: name (instance), target (a URL or host:port), module (default http_2xx), host (the one serving it, for inhibition).
     - name: Write the service probes from monitoring_probes
       ansible.builtin.copy:
         dest: "{{ server_generated }}/targets/probes.json"
         content: |
           [{% for p in monitoring_probes | default([]) %}
-            {"targets": ["{{ p.target }}"], "labels": {"instance": "{{ p.name }}", "module": "{{ p.module | default('http_2xx') }}"}}{{ '' if loop.last else ',' }}
+            {"targets": ["{{ p.target }}"], "labels": {"instance": "{{ p.name }}", "module": "{{ p.module | default('http_2xx') }}", "host": "{{ p.host | default(p.name) }}"}}{{ '' if loop.last else ',' }}
           {% endfor %}]
         mode: "0600"
 

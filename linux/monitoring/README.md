@@ -111,6 +111,15 @@ Home Assistant's `secrets.yaml`, and the server playbook reads it from there. Th
 [`prometheus_alert.yaml`](../homeassistant/config/packages/prometheus_alert.yaml) turns a firing alert into a push and
 a persistent notification, and its end into a push that replaces it. A repeat every 4 hours does not ring again.
 
+**One outage, one alert.** Every target carries a `host` label: the inventory name for an exporter, and for a probe
+the host that serves it (`host` in `monitoring_probes`; a device without one is its own host). While `HostDown` fires
+for a host, Alertmanager holds back every other alert with the same `host`. While `ControlNodeMemoryLow` fires, it holds
+back pi-1's `ServiceDown` alerts, which a starved pi-1 causes. A held-back alert still shows at port 9093.
+
+**Warnings wait for the morning.** An alert with `severity: warning` is not sent between 22:00 and 07:00 Berlin
+time; if it still fires at 07:00 it is sent then. A critical alert (a host or service down, power, memory on pi-1, a
+read-only disk) is sent at any hour.
+
 To silence an alert, for example during work on a host, open Alertmanager at `http://<pi-1>:9093`, choose *New
 Silence* and match on `instance`.
 
@@ -118,7 +127,7 @@ Silence* and match on `instance`.
 
 The blackbox exporter checks what the hosts serve, from pi-1: web pages over HTTP or HTTPS, and ports over TCP. The
 list is `monitoring_probes` in the monitoring host's gitignored host_vars, since it names home addresses. Each probe
-has a `name` (its `instance` label), a `target` (a URL, or `host:port`) and a `module`:
+has a `name` (its `instance` label), a `target` (a URL, or `host:port`), a `module`, and the `host` that serves it:
 
 | Module | Checks |
 | --- | --- |
