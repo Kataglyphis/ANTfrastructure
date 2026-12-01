@@ -19,22 +19,57 @@ if (-not (Get-Module -Name ([IO.Path]::GetFileNameWithoutExtension($modulePath))
 # G2's gate: modules\ in the repo, a per-file mount under ortmods\ in the container (never the shared closure).
 Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name 'WindowsOrtProvenance.Build.psm1') -DisableNameChecking
 
-function Get-GenaiExtensionsCommit {
-    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$DepsLine)
-    $rows = @($DepsLine | Where-Object { $_ -match '^onnxruntime_extensions;' })
-    if ($rows.Count -ne 1) { throw 'GenAI extensions must have exactly one dependency row.' }
-    if ($rows[0] -cnotmatch '^onnxruntime_extensions;https://github\.com/microsoft/onnxruntime-extensions\.git;(?<Commit>[0-9a-f]{40})$') {
-        throw 'GenAI extensions must retain the upstream repository and a full lowercase commit.'
+function Get-GenaiDepsCommit {
+    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$DepsLine, [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$RepoUrl, [Parameter(Mandatory)][string]$Label)
+    $rows = @($DepsLine | Where-Object { $_.StartsWith("$Name;", [StringComparison]::Ordinal) })
+    if ($rows.Count -ne 1) { throw "GenAI $Label must have exactly one dependency row." }
+    if ($rows[0] -cnotmatch "^$([regex]::Escape("$Name;$RepoUrl;"))(?<Commit>[0-9a-f]{40})$") {
+        throw "GenAI $Label must retain the upstream repository and a full lowercase commit."
     }
     return $Matches['Commit']
 }
 
+# GenAI's FetchContent would clone a deps.txt row itself; this copy is checked out at that row's exact commit.
+function Copy-GenaiPinnedDep {
+    param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Leaf,
+        [Parameter(Mandatory)][string]$RepoUrl, [Parameter(Mandatory)][string]$FallbackRepoUrl, [Parameter(Mandatory)][string]$Label)
+    $commit = Get-GenaiDepsCommit -DepsLine @(Get-Content -LiteralPath (Join-Path $SourceDir 'cmake/deps.txt')) -Name $Name -RepoUrl $RepoUrl -Label $Label
+    $dir = Join-Path $SourceDir $Leaf
+    $null = Invoke-PinnedSourceClone -SourceDir $dir -RepoUrl $RepoUrl -FallbackRepoUrl $FallbackRepoUrl -Ref $commit -ExpectedCommit $commit -MaxAttempts 3 -InitialDelaySeconds 10
+    return $dir
+}
+
+# The repo's shared/upstream/llguidance, or its flat mount beside this script in the container.
+function Get-GenaiLlguidanceUpstreamDir {
+    param([Parameter(Mandatory)][string]$AssetRoot, [Parameter(Mandatory)][string]$ScriptRoot)
+    $mounted = Join-Path $AssetRoot 'llguidance'
+    if (Test-Path -LiteralPath (Join-Path $mounted 'security-pins.txt') -PathType Leaf) { return $mounted }
+    return (Join-Path $ScriptRoot '..\..\..\shared\upstream\llguidance')
+}
+
+# llguidance's lock pins crates with advisories, so GenAI builds the pinned copy with the hub's bumps (CON333).
+function Get-GenaiLlguidanceCmakeArgs {
+    param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$UpstreamDir, [Parameter(Mandatory)][string]$PythonExe)
+    $llguidance = Copy-GenaiPinnedDep -SourceDir $SourceDir -Name llguidance -Leaf 'llguidance-source' -RepoUrl 'https://github.com/microsoft/llguidance.git' `
+        -FallbackRepoUrl 'https://github.com/guidance-ai/llguidance.git' -Label llguidance
+    Invoke-SourcePatch -PatchFile (Join-Path $UpstreamDir 'patches\0001-cargo-lock-security-bumps.patch') -SourceDir $llguidance -IgnoreWhitespace `
+        -Description 'llguidance Cargo.lock: the hub security pins'
+    Assert-GenaiLlguidanceLock -LlguidanceDir $llguidance -UpstreamDir $UpstreamDir -PythonExe $PythonExe
+    return "-DFETCHCONTENT_SOURCE_DIR_LLGUIDANCE:PATH=$($llguidance.Replace('\', '/'))"
+}
+
+# Before and after the build, so a lock cargo rewrote cannot ship a refused version.
+function Assert-GenaiLlguidanceLock {
+    param([Parameter(Mandatory)][string]$LlguidanceDir, [Parameter(Mandatory)][string]$UpstreamDir, [Parameter(Mandatory)][string]$PythonExe)
+    & $PythonExe -I (Join-Path $UpstreamDir 'check-cargo-lock.py') --lock (Join-Path $LlguidanceDir 'Cargo.lock') --pins (Join-Path $UpstreamDir 'security-pins.txt') | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "GenAI llguidance: $LlguidanceDir locks a crate its security pin refuses (exit $LASTEXITCODE)" }
+}
+
 function Get-GenaiExtensionsCmakeArgs {
     param([Parameter(Mandatory)][string]$SourceDir)
-    $commit = Get-GenaiExtensionsCommit -DepsLine @(Get-Content -LiteralPath (Join-Path $SourceDir 'cmake/deps.txt'))
-    $extensions = Join-Path $SourceDir 'extensions-source'
-    $null = Invoke-PinnedSourceClone -SourceDir $extensions -RepoUrl 'https://github.com/microsoft/onnxruntime-extensions.git' `
-        -FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-extensions.git' -Ref $commit -ExpectedCommit $commit -MaxAttempts 3 -InitialDelaySeconds 10
+    $extensions = Copy-GenaiPinnedDep -SourceDir $SourceDir -Name onnxruntime_extensions -Leaf 'extensions-source' `
+        -RepoUrl 'https://github.com/microsoft/onnxruntime-extensions.git' -FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-extensions.git' -Label extensions
     return "-DFETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS:PATH=$($extensions.Replace('\', '/'))"
 }
 
@@ -161,14 +196,14 @@ function Install-GenaiClangStlPatch {
 # Consumers ship GenAI and its static llguidance, so the install carries their original texts (CON327).
 function Install-GenaiLicense {
     param([string]$SourceDir, [string]$BuildDir, [string]$InstallDir)
-    $dest = Join-Path $InstallDir 'licenses\onnxruntime-genai'
-    $null = New-Item -ItemType Directory -Force -Path $dest
+    $dest = [IO.Directory]::CreateDirectory((Join-Path $InstallDir 'licenses\onnxruntime-genai')).FullName
     foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') {
         $text = Join-Path $SourceDir $name
-        if (-not (Test-Path -LiteralPath $text -PathType Leaf) -or (Get-Item -LiteralPath $text).Length -eq 0) { throw "GenAI source has no $name at $SourceDir" }
+        if (-not [IO.File]::Exists($text) -or ([IO.FileInfo]$text).Length -eq 0) { throw "GenAI source has no $name at $SourceDir" }
         Copy-Item -LiteralPath $text -Destination $dest -Force
     }
-    $guidance = @(Get-ChildItem -LiteralPath $BuildDir -Recurse -Depth 6 -File -Filter 'LICENSE' -ErrorAction SilentlyContinue |
+    # The pinned llguidance copy is GenAI's FetchContent source since CON333; the build tree holds it when FetchContent cloned it.
+    $guidance = @(Get-ChildItem -LiteralPath (Join-Path $SourceDir 'llguidance-source'), $BuildDir -Recurse -Depth 6 -File -Filter 'LICENSE' -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -match '(?i)llguidance' } | Sort-Object FullName | Select-Object -First 1)
     if ($guidance) { Copy-Item -LiteralPath $guidance[0].FullName -Destination (Join-Path $dest 'llguidance-LICENSE') -Force }
     else { Write-Warning "no llguidance LICENSE under ${BuildDir}: this GenAI was built without guidance" }
@@ -190,7 +225,6 @@ function Install-GenaiBuiltArtifacts {
     }
     # The top-level copy catches Corrosion's outputs too: 38 MB nothing imports, since GenAI links the static library.
     Get-ChildItem -LiteralPath (Join-Path $InstallDir 'lib') -Filter 'llguidance*' -File | Remove-Item -Force
-    Install-GenaiLicense -SourceDir $SourceDir -BuildDir $BuildDir -InstallDir $InstallDir
     # Optional layout variant: absence is normal, but a FAILED copy must not be silent.
     $altOutDir = Join-Path $SourceDir 'build\Windows-ClangCL\Windows\Release'
     if (Test-Path $altOutDir) {
@@ -209,7 +243,8 @@ function Install-GenaiBuiltArtifacts {
         throw ("genai install floor: expected headers plus onnxruntime-genai*.dll/.lib under $InstallDir " +
             "(headers=$($genaiHdrs.Count), dll=$($genaiDlls.Count), lib=$($genaiLibs.Count)) -- the copy staged an incomplete payload.")
     }
-
+    # After the floor: an empty build fails as an empty build, not as a missing licence.
+    Install-GenaiLicense -SourceDir $SourceDir -BuildDir $BuildDir -InstallDir $InstallDir
 }
 
 function Invoke-GenaiWheelStage {
@@ -456,6 +491,8 @@ $null = New-Item -ItemType Directory -Force -Path $genaiOrtBlock
 $genaiOrtArgs = @(Get-GenaiOrtCmakeArgs -OrtHome $genaiOrtHome -FetchBlockDir $genaiOrtBlock)
 $cmakeExtraGenAi += $genaiOrtArgs
 $cmakeExtraGenAi += Get-GenaiExtensionsCmakeArgs -SourceDir $SourceDir
+$genaiLlguidanceUpstream = Get-GenaiLlguidanceUpstreamDir -AssetRoot $scriptAssetRoot -ScriptRoot $PSScriptRoot
+$cmakeExtraGenAi += Get-GenaiLlguidanceCmakeArgs -SourceDir $SourceDir -UpstreamDir $genaiLlguidanceUpstream -PythonExe $py.Exe
 Write-Host "GenAI ONNX Runtime: the chain's at $genaiOrtRoot through $genaiOrtHome; ortlib/onnxruntime FetchContent blocked at $genaiOrtBlock"
 $genaiCfgLog = Get-PersistentBuildLogPath -FallbackDir $genaiBuildDir -Name 'onnx-genai-configure.log'
 Invoke-CmakeConfigure -SourceDir $SourceDir -BuildDir $genaiBuildDir -ExtraArgs $cmakeExtraGenAi -InstallPrefix $genaiInstallDir 2>&1 |
@@ -488,6 +525,7 @@ Write-SccacheStatsToStderr -Advanced -RequireRemote
 Install-GenaiBuiltArtifacts -SourceDir $SourceDir -BuildDir $genaiBuildDir -InstallDir $genaiInstallDir
 
 Assert-GenaiGuidance -BuildDir $genaiBuildDir -GenaiDll (Join-Path $genaiInstallDir 'lib/onnxruntime-genai.dll') -TargetArch $genaiTargetArch
+Assert-GenaiLlguidanceLock -LlguidanceDir (Join-Path $SourceDir 'llguidance-source') -UpstreamDir $genaiLlguidanceUpstream -PythonExe $py.Exe
 
 # genai loads D3D12Core.dll from its own dir; an unpinned -Recurse finds arm64's first and breaks DML on x64.
 $d3d12ArchDir = (Get-WindowsRuntimeIdentifier) -replace '^win-', ''

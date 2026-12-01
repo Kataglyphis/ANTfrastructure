@@ -177,6 +177,7 @@ parse_common_args() {
 }
 
 genai_extensions_src_dir() { printf '%s/.pinned-deps/onnxruntime-extensions\n' "${GENAI_SRC_DIR}"; }
+genai_llguidance_src_dir() { printf '%s/.pinned-deps/llguidance\n' "${GENAI_SRC_DIR}"; }
 
 validate_build_type() {
   local v="$1"

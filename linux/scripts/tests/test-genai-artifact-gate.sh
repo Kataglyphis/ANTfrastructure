@@ -122,18 +122,23 @@ _genai_src || exit 1
 OUT="$(mktemp -d -p "${WORK}")" || exit 1
 _expect_copy 1 "ERR:cannot copy GenAI header ort_genai.h to ${OUT}/include"
 
+# [text to omit]...: SRC is a GenAI checkout with its texts and a FetchContent llguidance, OUT an empty install.
+_licence_src() {
+  _genai_src || return 1
+  mkdir -p "${SRC}/build/Linux/Release/_deps/llguidance-src" || return 1
+  printf 'MIT llguidance\n' > "${SRC}/build/Linux/Release/_deps/llguidance-src/LICENSE"
+  _fill "${SRC}" "$*" LICENSE ThirdPartyNotices.txt
+}
+
 t_case "producer: GenAI's texts and the static llguidance's LICENSE are installed byte for byte"
-SRC="$(mktemp -d -p "${WORK}")" && OUT="$(mktemp -d -p "${WORK}")" || exit 1
-printf 'MIT genai\n' > "${SRC}/LICENSE"; printf 'notices\n' > "${SRC}/ThirdPartyNotices.txt"
-mkdir -p "${SRC}/build/Linux/Release/_deps/llguidance-src" && printf 'MIT llguidance\n' > "${SRC}/build/Linux/Release/_deps/llguidance-src/LICENSE"
+_licence_src || exit 1
 ( genai_install_licenses "${SRC}" "${OUT}" ) > "${WORK}/output" 2>&1
 t_assert_eq "$(cat "${SRC}/LICENSE")" "$(cat "${OUT}/licenses/onnxruntime-genai/LICENSE" 2>/dev/null)" "LICENSE copied"
 t_assert_eq "$(cat "${SRC}/ThirdPartyNotices.txt")" "$(cat "${OUT}/licenses/onnxruntime-genai/ThirdPartyNotices.txt" 2>/dev/null)" "notices copied"
 t_assert_eq 'MIT llguidance' "$(cat "${OUT}/licenses/onnxruntime-genai/llguidance-LICENSE" 2>/dev/null)" "llguidance LICENSE copied"
 
 t_case "producer: a GenAI source without its LICENSE stops the build"
-SRC="$(mktemp -d -p "${WORK}")" && OUT="$(mktemp -d -p "${WORK}")" || exit 1
-printf 'notices\n' > "${SRC}/ThirdPartyNotices.txt"
+_licence_src LICENSE || exit 1
 status=0; ( genai_install_licenses "${SRC}" "${OUT}" ) > "${WORK}/output" 2>&1 || status=$?
 t_assert_eq 1 "${status}"
 t_assert_contains "$(cat "${WORK}/output")" "ERR:GenAI source has no LICENSE at ${SRC}"

@@ -31,6 +31,15 @@
   sets, has an allow row. The new prose in `shared-script-libraries.md`, `fleet-health.md` and `docs-sites.md` is
   rewritten in shorter sentences, and their census rows are lowered.
 
+## 2026-12-01 — GenAI builds llguidance with its two advisories fixed (CON333)
+
+- Both lanes clone llguidance at GenAI's `cmake/deps.txt` commit (pinned in `source-pins.txt`), apply
+  `shared/upstream/llguidance/patches/0001-cargo-lock-security-bumps.patch` (anyhow 1.0.103 for RUSTSEC-2026-0190,
+  crossbeam-epoch 0.9.20 for RUSTSEC-2026-0204, `cargo update --precise`, checksums in the lock) and hand it to GenAI
+  as `FETCHCONTENT_SOURCE_DIR_LLGUIDANCE`. `check-cargo-lock.py` reads `security-pins.txt` and fails the build before
+  configure and after the install if the lock holds another version. Tests: `test-llguidance-cargo-lock.sh` and the
+  GenAI guidance and licence Pester suites; five mutation recipes.
+
 ## 2026-11-30 — four container fixes from OrchestrANT's Windows-host runs (CON320, CON322, CON330, CON331)
 
 - `run-in-ci-image.sh` trusts every directory as a git `safe.directory` (CON330): on the Windows dev host the checkout

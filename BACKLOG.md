@@ -3167,6 +3167,12 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       needs the image's CUDA GenAI build, and GenAI's DirectML path loads `D3D12Core.dll` from its own directory
       (`Build-OnnxGenaiFromSource.ps1` copies it into the GenAI install). Done when the GPU candidates of
       OmniAccelerANT stage them and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU.
+- [ ] **CON333 — the shipped GenAI's llguidance carries anyhow 1.0.98 and crossbeam-epoch 0.9.18 until the next image
+      build** [S, ★★★]. llguidance 94fa3912's `Cargo.lock` pins RUSTSEC-2026-0190 (anyhow, fixed in 1.0.103) and
+      RUSTSEC-2026-0204 (crossbeam-epoch, fixed in 0.9.20), and both link into `libonnxruntime-genai.so` and
+      `onnxruntime-genai.dll`. Both lanes now build the pinned llguidance as GenAI's FetchContent source with
+      `shared/upstream/llguidance/patches/0001`, and `check-cargo-lock.py` refuses another version before and after
+      the build. Done when `:latest`, `:winamd64` and `:winarm64` are published from a build that ran the check.
 - [x] **CON310 — stage the chain GenAI beside a consumer's ORT (TP-W2.1)** [M, ★★★]. **Done 2026-11-30:** OmniAccelerANT
       decoded the tiny model with the installed `.deb`, AppImage and tarball on a bare Ubuntu 26.04 (run 46477723196)
       and with the installed MSI and MSIX on x64 and arm64 (run 46487520327). The GPU parts moved to CON332.

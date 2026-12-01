@@ -1,0 +1,3 @@
+# crate|fixed version|advisory: patches/0001 sets these in llguidance's Cargo.lock; check-cargo-lock.py refuses any other version.
+anyhow|1.0.103|RUSTSEC-2026-0190
+crossbeam-epoch|0.9.20|RUSTSEC-2026-0204

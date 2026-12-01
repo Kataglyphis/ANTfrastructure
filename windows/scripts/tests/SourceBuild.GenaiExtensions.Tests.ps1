@@ -6,9 +6,10 @@ Import-TestRepoModule -Name WindowsScripts.Shared, WindowsSourceBuild.Common
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'WindowsOrt.SourceFixture.psm1') -ErrorAction Stop
 $script:ExtensionsScript = 'windows/scripts/build/Build-OnnxGenaiFromSource.ps1'
-. (Get-ScriptFunctionDefinition -ScriptPath $script:ExtensionsScript -FunctionName Get-GenaiExtensionsCommit, Get-GenaiExtensionsCmakeArgs)
+. (Get-ScriptFunctionDefinition -ScriptPath $script:ExtensionsScript -FunctionName Get-GenaiDepsCommit, Copy-GenaiPinnedDep, Get-GenaiExtensionsCmakeArgs)
 $script:ExtensionsUrl = 'https://github.com/microsoft/onnxruntime-extensions.git'
 $script:ExtensionsPin = 'e2e119c08b4379d038bcb5c75d9111328a9b86c1'
+function script:Get-GenaiExtensionsCommit { param([string[]]$DepsLine) Get-GenaiDepsCommit -DepsLine $DepsLine -Name onnxruntime_extensions -RepoUrl $script:ExtensionsUrl -Label extensions }
 
 Describe 'GenAI extensions source identity' {
     It 'reads the exact upstream commit independently of unrelated dependency rows' {

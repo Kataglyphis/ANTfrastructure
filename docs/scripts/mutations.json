@@ -70198,5 +70198,45 @@
   "replace": "            if True:\n                _blank_span(lines, tok.start, tok.end, \"\")",
   "test": "bash linux/scripts/tests/test-lang-units.sh",
   "why": "a Python noqa comment must survive the string mask"
+ },
+ {
+  "id": "lib.llguidance-lock-other-version",
+  "target": "shared/upstream/llguidance/check-cargo-lock.py",
+  "find": "for other in (v for v in locked if v != version):",
+  "replace": "for other in (v for v in locked if False):",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "A pinned crate at its vulnerable version must fail the lock check (CON333)."
+ },
+ {
+  "id": "lib.llguidance-lock-missing-crate",
+  "target": "shared/upstream/llguidance/check-cargo-lock.py",
+  "find": "        if not locked:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "A pin that names no locked crate must fail, so a renamed crate cannot pass silently."
+ },
+ {
+  "id": "lib.llguidance-lock-patch-bump",
+  "target": "shared/upstream/llguidance/patches/0001-cargo-lock-security-bumps.patch",
+  "find": "+version = \"1.0.103\"",
+  "replace": "+version = \"1.0.98\"",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "The patched lock must carry the fixed anyhow."
+ },
+ {
+  "id": "lib.llguidance-lock-apply-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "|| err \"cannot apply llguidance's lock bumps to $1\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "A lock the patch does not fit must stop the Linux build."
+ },
+ {
+  "id": "lib.llguidance-lock-windows-throw",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"GenAI llguidance: $LlguidanceDir locks a crate its security pin refuses (exit $LASTEXITCODE)\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1",
+  "why": "A refused lock must stop the Windows build."
  }
 ]

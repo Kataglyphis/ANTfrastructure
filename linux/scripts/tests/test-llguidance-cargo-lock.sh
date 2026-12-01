@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# llguidance's lock bumps (CON333): the patch, the pin check and both lanes' wiring on fixtures; no build, container or network runs.
+set -u
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${TESTS_DIR}/test-harness.sh"
+ROOT="$(cd "${_T_SCRIPTS}/../.." && pwd)"
+UPSTREAM="${1:-${ROOT}/shared/upstream/llguidance}"
+PRODUCER="${2:-${TESTS_DIR}/../03-media/build/onnxruntime/build/60-build-genai.sh}"
+PATCH="${UPSTREAM}/patches/0001-cargo-lock-security-bumps.patch"
+CHECK="${UPSTREAM}/check-cargo-lock.py"
+PINS="${UPSTREAM}/security-pins.txt"
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+
+# <dir>: a git repo whose Cargo.lock is the patch's pre-image, the lines upstream's lock holds around both bumps.
+_upstream_lock() {
+  mkdir -p "$1" && git -C "$1" init -q || return 1
+  { printf 'version = 4\n\n'; sed -n '/^@@/,$p' "${PATCH}" | grep -v '^@@' | grep -v '^+' | sed 's/^[ -]//'; } > "$1/Cargo.lock"
+  git -C "$1" add Cargo.lock || return 1
+  git -C "$1" -c user.name=t -c user.email=t@t commit -qm fixture
+}
+
+# <file> <name> <version>...: a lock with one package row per name/version pair
+_lock() {
+  local file="$1"; shift
+  printf 'version = 4\n' > "${file}"
+  while [ "$#" -gt 1 ]; do printf '\n[[package]]\nname = "%s"\nversion = "%s"\n' "$1" "$2" >> "${file}"; shift 2; done
+}
+
+_check() { python3 -I "${CHECK}" --lock "$1" --pins "${2:-${PINS}}"; }
+
+t_case "pins: exactly the two advisories' fixed versions"
+t_assert_eq 'anyhow|1.0.103|RUSTSEC-2026-0190 crossbeam-epoch|0.9.20|RUSTSEC-2026-0204' "$(grep -v '^#' "${PINS}" | tr '\n' ' ' | sed 's/ $//')"
+
+t_case "patch: applied to upstream's lines, the lock passes the check"
+_upstream_lock "${WORK}/up" || exit 1
+t_assert_fails _check "${WORK}/up/Cargo.lock"
+t_assert_ok git -C "${WORK}/up" apply "${PATCH}"
+t_assert_ok _check "${WORK}/up/Cargo.lock"
+t_assert_eq '4 4' "$(git -C "${WORK}/up" diff --numstat | awk '{print $1, $2}')" "a version and a checksum line per crate, nothing else"
+
+t_case "check: a pinned crate at its vulnerable version fails and names the advisory"
+_lock "${WORK}/old.lock" anyhow 1.0.98 crossbeam-epoch 0.9.20 serde 1.0.219
+t_assert_fails _check "${WORK}/old.lock"
+t_assert_contains "$(_check "${WORK}/old.lock" 2>&1)" 'locks anyhow 1.0.98, not 1.0.103 (RUSTSEC-2026-0190)'
+
+t_case "check: a second, older copy beside the fixed one fails"
+_lock "${WORK}/two.lock" anyhow 1.0.103 crossbeam-epoch 0.9.20 crossbeam-epoch 0.9.18
+t_assert_contains "$(_check "${WORK}/two.lock" 2>&1)" 'locks crossbeam-epoch 0.9.18, not 0.9.20 (RUSTSEC-2026-0204)'
+
+t_case "check: a pin that names no locked crate fails, so a renamed crate cannot pass silently"
+_lock "${WORK}/none.lock" anyhow 1.0.103
+t_assert_contains "$(_check "${WORK}/none.lock" 2>&1)" 'has no crossbeam-epoch'
+
+t_case "check: an empty or malformed pin file fails"
+printf '# nothing\n' > "${WORK}/empty.txt"
+_lock "${WORK}/ok.lock" anyhow 1.0.103 crossbeam-epoch 0.9.20
+t_assert_ok _check "${WORK}/ok.lock"
+t_assert_fails _check "${WORK}/ok.lock" "${WORK}/empty.txt"
+printf 'anyhow|1.0.103\n' > "${WORK}/short.txt"
+t_assert_fails _check "${WORK}/ok.lock" "${WORK}/short.txt"
+
+t_case "producer: the lock is patched and checked, and a lock the patch does not fit stops the build"
+eval "$(t_fn_src "${PRODUCER}" genai_patch_llguidance_lock)" || exit 1
+eval "$(t_fn_src "${PRODUCER}" genai_check_llguidance_lock)" || exit 1
+err() { printf 'ERR:%s\n' "$*"; exit 1; }
+_producer() {
+  bash -c "$(declare -f err genai_patch_llguidance_lock genai_check_llguidance_lock)
+GENAI_APPLY_PATCH='${ROOT}/linux/scripts/01-core/apply-patch.sh' HOST_PYTHON=python3
+genai_patch_llguidance_lock '$1' '${UPSTREAM}'"
+}
+_upstream_lock "${WORK}/prod" || exit 1
+t_assert_ok _producer "${WORK}/prod"
+t_assert_ok _producer "${WORK}/prod"
+mkdir -p "${WORK}/stale" && git -C "${WORK}/stale" init -q && _lock "${WORK}/stale/Cargo.lock" anyhow 1.0.97
+t_assert_fails _producer "${WORK}/stale"
+t_assert_contains "$(_producer "${WORK}/stale" 2>&1)" "ERR:cannot apply llguidance's lock bumps to ${WORK}/stale"
+
+t_case "producer: the install's llguidance LICENSE comes from the pinned source GenAI builds"
+eval "$(t_fn_src "${PRODUCER}" genai_install_licenses)" || exit 1
+info() { :; }; warn() { printf 'WARN:%s\n' "$*"; }
+mkdir -p "${WORK}/gsrc/.pinned-deps/llguidance/parser" "${WORK}/gsrc/build" "${WORK}/gout"
+printf 'MIT genai\n' > "${WORK}/gsrc/LICENSE"; printf 'notices\n' > "${WORK}/gsrc/ThirdPartyNotices.txt"
+printf 'MIT pinned llguidance\n' > "${WORK}/gsrc/.pinned-deps/llguidance/LICENSE"
+cp "${WORK}/gsrc/.pinned-deps/llguidance/LICENSE" "${WORK}/gsrc/.pinned-deps/llguidance/parser/LICENSE"
+( genai_install_licenses "${WORK}/gsrc" "${WORK}/gout" ) > "${WORK}/lic.out" 2>&1
+t_assert_eq 'MIT pinned llguidance' "$(cat "${WORK}/gout/licenses/onnxruntime-genai/llguidance-LICENSE" 2>/dev/null)"
+
+t_case "Linux wiring: fetch, patch before the build, the FetchContent override, the check after, and the mount"
+ORT="${TESTS_DIR}/../03-media/build/onnxruntime/build"
+t_assert_grep "${ORT}/lib/source-pins.txt" '^llguidance\|-\|94fa39128ef184ffeda33845f6d333f332a34b4d\|'
+t_assert_grep "${ORT}/20-fetch.sh" 'llguidance - "\$\{_genai_llguidance_url\}" "\$\(genai_llguidance_src_dir\)"$'
+t_assert_grep "${PRODUCER}" '^  genai_patch_llguidance_lock "\$\{_genai_llguidance_src\}" '
+t_assert_grep "${PRODUCER}" 'FETCHCONTENT_SOURCE_DIR_LLGUIDANCE=\$\{_genai_llguidance_src\}'
+t_assert_grep "${PRODUCER}" '^\[ -z "\$\{_genai_llguidance_src\}" \] \|\| genai_check_llguidance_lock '
+patch_line="$(grep -n '^  genai_patch_llguidance_lock ' "${PRODUCER}" | cut -d: -f1)"
+build_line="$(grep -n 'build.py \\$' "${PRODUCER}" | head -1 | cut -d: -f1)"
+check_line="$(grep -n '|| genai_check_llguidance_lock ' "${PRODUCER}" | cut -d: -f1)"
+t_assert_eq ok "$([ "${patch_line:-0}" -lt "${build_line:-0}" ] && [ "${build_line:-0}" -lt "${check_line:-0}" ] && echo ok)" "patch < build < check"
+t_assert_grep "${ROOT}/linux/Dockerfile.media" 'source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,readonly'
+
+t_case "Windows wiring: the source override and the check after the build"
+WIN="${ROOT}/windows/scripts/build/Build-OnnxGenaiFromSource.ps1"
+t_assert_grep "${WIN}" '^\$cmakeExtraGenAi \+= Get-GenaiLlguidanceCmakeArgs -SourceDir \$SourceDir '
+t_assert_grep "${WIN}" '^Assert-GenaiLlguidanceLock -LlguidanceDir '
+t_assert_grep "${ROOT}/windows/Dockerfile.media-builder" 'source=shared/upstream/llguidance,target=C:\\bkmnt\\llguidance,readonly'
+
+t_summary

@@ -86,7 +86,7 @@ build onnxruntime-genai: phony onnxruntime-genai.dll
 }
 
 Describe 'GenAI artifact staging' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:GenaiOrtScript -FunctionName 'Install-GenaiBuiltArtifacts')
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:GenaiOrtScript -FunctionName 'Install-GenaiBuiltArtifacts', 'Install-GenaiLicense')
 
     It 'fails after an empty build tree instead of shipping an empty install' {
         Invoke-InTestDir { param($dir)

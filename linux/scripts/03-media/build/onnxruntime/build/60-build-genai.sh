@@ -14,6 +14,19 @@ genai_copy_headers() {
   info "Copied GenAI headers to $2/include/"
 }
 
+# <llguidance src> <upstream dir>: llguidance's lock pins crates with advisories; the hub's bumps go in before Corrosion builds (CON333).
+genai_patch_llguidance_lock() {
+  bash "${GENAI_APPLY_PATCH:-/opt/scripts/core/apply-patch.sh}" "$2/patches/0001-cargo-lock-security-bumps.patch" "$1" \
+    "llguidance Cargo.lock: the security pins of $2/security-pins.txt" || err "cannot apply llguidance's lock bumps to $1"
+  genai_check_llguidance_lock "$1" "$2"
+}
+
+# <llguidance src> <upstream dir>: after the build too, so a lock cargo rewrote cannot ship a refused version.
+genai_check_llguidance_lock() {
+  "${HOST_PYTHON:-python3}" -I "$2/check-cargo-lock.py" --lock "$1/Cargo.lock" --pins "$2/security-pins.txt" \
+    || err "llguidance at $1 locks a crate its security pin refuses"
+}
+
 # <src_dir> <out_dir>: consumers ship GenAI and its static llguidance, so the install carries their original texts (CON327).
 genai_install_licenses() {
   local dest="$2/licenses/onnxruntime-genai" name guidance
@@ -22,7 +35,8 @@ genai_install_licenses() {
     [ -s "$1/${name}" ] || err "GenAI source has no ${name} at $1"
     cp "$1/${name}" "${dest}/" || err "cannot copy GenAI ${name} to ${dest}"
   done
-  guidance="$(find "$1/build" -path '*llguidance*' -maxdepth 6 -type f -name LICENSE 2>/dev/null | sort | head -1)"
+  # The pinned llguidance copy is GenAI's FetchContent source since CON333; build/ holds it when FetchContent cloned it.
+  guidance="$(find "$1/.pinned-deps/llguidance" "$1/build" -maxdepth 6 -path '*llguidance*' -type f -name LICENSE 2>/dev/null | sort | head -1)"
   if [ -n "${guidance}" ]; then
     cp "${guidance}" "${dest}/llguidance-LICENSE" || err "cannot copy ${guidance} to ${dest}"
   else
@@ -234,6 +248,13 @@ GENAI_BASE_ARGS=(
 _genai_extensions_src="$(genai_extensions_src_dir)"
 [ -d "${_genai_extensions_src}/.git" ] || err "verified onnxruntime-extensions source missing at ${_genai_extensions_src}; run 20-fetch.sh first"
 GENAI_BASE_ARGS+=(--cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS=${_genai_extensions_src}")
+_genai_llguidance_src="" _genai_llguidance_upstream=/opt/scripts/upstream/llguidance
+if [ "${#GENAI_GUIDANCE_ARGS[@]}" -gt 0 ]; then
+  _genai_llguidance_src="$(genai_llguidance_src_dir)"
+  [ -d "${_genai_llguidance_src}/.git" ] || err "verified llguidance source missing at ${_genai_llguidance_src}; run 20-fetch.sh first"
+  genai_patch_llguidance_lock "${_genai_llguidance_src}" "${_genai_llguidance_upstream}"
+  GENAI_BASE_ARGS+=(--cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_LLGUIDANCE=${_genai_llguidance_src}")
+fi
 
 append_onnx_lld_build_args GENAI_BASE_ARGS
 append_onnx_ccache_build_args GENAI_BASE_ARGS
@@ -308,6 +329,8 @@ else
     "${GENAI_BASE_ARGS[@]}" \
     --ort_home "${ORT_HOME}" 2>&1 | tee -a "${GENAI_BUILD_LOG}"
 fi
+
+[ -z "${_genai_llguidance_src}" ] || genai_check_llguidance_lock "${_genai_llguidance_src}" "${_genai_llguidance_upstream}"
 
 collect_wheels_from_tree "${GENAI_SRC_DIR}/build" "${GENAI_OUTPUT_DIR}" "GenAI wheel"
 

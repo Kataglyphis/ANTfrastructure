@@ -41,6 +41,10 @@ if [[ "${BUILD_GENAI}" == "true" ]]; then
   _genai_extensions_url="$(ort_source_dep_url "${GENAI_SRC_DIR}/cmake/deps.txt" onnxruntime_extensions onnxruntime-extensions)" \
     || err "GenAI deps.txt disagrees with the onnxruntime-extensions pin"
   _fetch_clone_if_missing "ONNX Runtime Extensions" onnxruntime-extensions - "${_genai_extensions_url}" "$(genai_extensions_src_dir)"
+  # 60-build-genai.sh patches this copy's Cargo.lock with the hub's security bumps before Corrosion builds it.
+  _genai_llguidance_url="$(ort_source_dep_url "${GENAI_SRC_DIR}/cmake/deps.txt" llguidance llguidance)" \
+    || err "GenAI deps.txt disagrees with the llguidance pin"
+  _fetch_clone_if_missing "llguidance" llguidance - "${_genai_llguidance_url}" "$(genai_llguidance_src_dir)"
   cd "${ORT_SRC_DIR}"
 fi
 
