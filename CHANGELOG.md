@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — the GenAI install carries llguidance's crate texts (CON327)
+
+- Both lanes' GenAI install now stages `licenses/onnxruntime-genai/llguidance-crates/`, the original texts of the
+  47 crates (48 on Windows) llguidance links in. `stage-cargo-licenses.py` reads llguidance's pinned lock after
+  `cargo fetch --locked`, with the new `shared/upstream/llguidance/crate-license-policy.json`, which reviews
+  unicode-ident's `AND` expression. The Linux artifact gate requires its `manifest.json` beside `llguidance-LICENSE`.
+  Proved in the CI image against llguidance 94fa3912 for x86_64, aarch64 and riscv64 Linux and both Windows targets.
+- Tests: `test-llguidance-cargo-lock.sh`, `test-genai-artifact-gate.sh` and `SourceBuild.GenaiLicense.Tests.ps1`;
+  5 `lib.genai-*` mutations.
+  [third-party-licenses.md § GenAI's own texts](docs/third-party-licenses.md#genais-own-texts).
+
 ## 2026-12-02 — the Windows dev host proves its host-red samples in the image (CON338)
 
 - Three suites fail unmutated on the Windows dev host only: `test-lint-scope-init.sh`, `test-python-relocate.sh` and

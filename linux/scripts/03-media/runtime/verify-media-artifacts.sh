@@ -213,6 +213,10 @@ case "${STAGE}" in
     verify_file_exists "${PREFIX}/include/ort_genai_c.h" "GenAI C header" || true
     verify_file_exists "${PREFIX}/licenses/onnxruntime-genai/LICENSE" "GenAI LICENSE" || true
     verify_file_exists "${PREFIX}/licenses/onnxruntime-genai/ThirdPartyNotices.txt" "GenAI ThirdPartyNotices" || true
+    # A static llguidance links its crates in, so their texts come with it (CON327).
+    if [ -e "${PREFIX}/licenses/onnxruntime-genai/llguidance-LICENSE" ]; then
+      verify_file_exists "${PREFIX}/licenses/onnxruntime-genai/llguidance-crates/manifest.json" "llguidance crate licence manifest" || true
+    fi
     # Linked statically, so a shared copy is dead weight (CON328).
     if compgen -G "${PREFIX}/lib/libllguidance*" > /dev/null; then
       fail_check "GenAI install ships an unused llguidance shared library: $(ls "${PREFIX}/lib/"libllguidance*)"

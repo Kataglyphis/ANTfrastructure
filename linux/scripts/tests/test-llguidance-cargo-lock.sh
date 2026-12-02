@@ -86,6 +86,47 @@ cp "${WORK}/gsrc/.pinned-deps/llguidance/LICENSE" "${WORK}/gsrc/.pinned-deps/llg
 ( genai_install_licenses "${WORK}/gsrc" "${WORK}/gout" ) > "${WORK}/lic.out" 2>&1
 t_assert_eq 'MIT pinned llguidance' "$(cat "${WORK}/gout/licenses/onnxruntime-genai/llguidance-LICENSE" 2>/dev/null)"
 
+t_case "producer: llguidance's crate texts come from the hub's stager, the pinned source and the upstream policy"
+eval "$(t_fn_src "${PRODUCER}" genai_install_llguidance_crate_licenses)" || exit 1
+printf 'import pathlib, sys
+a = sys.argv[1:]
+out = pathlib.Path(a[a.index("--output-dir") + 1])
+out.mkdir(parents=True)
+(out / "manifest.json").write_text(" ".join(a))
+sys.exit(3 if "fail" in a[1] else 0)
+' > "${WORK}/stager.py"
+printf '#!/bin/sh
+echo "$* ${CARGO_HOME}" > fetched; [ "$2" = --locked ] && [ "$(basename "$PWD")" != nofetch ]
+' > "${WORK}/cargo" && chmod +x "${WORK}/cargo"
+mkdir -p "${WORK}/gout/licenses/onnxruntime-genai/llguidance-crates/stale" "${WORK}/llg" "${WORK}/fail" "${WORK}/nofetch"
+_crates() { ( GENAI_CARGO="${WORK}/cargo" GENAI_CARGO_LICENSE_STAGER="${WORK}/stager.py" HOST_PYTHON=python3 genai_install_llguidance_crate_licenses "$1" "${WORK}/gout" "${UPSTREAM}" riscv64gc-unknown-linux-gnu ) > "${WORK}/crates.out" 2>&1; }
+t_assert_ok _crates "${WORK}/llg"
+crates="${WORK}/gout/licenses/onnxruntime-genai/llguidance-crates"
+args="$(cat "${crates}/manifest.json" 2>/dev/null)"
+t_assert_contains "${args}" "/llg --root-package llguidance --target riscv64gc-unknown-linux-gnu --policy "
+t_assert_contains "${args}" "shared/upstream/llguidance/crate-license-policy.json --output-dir "
+t_assert_contains "${args}" "gout/licenses/onnxruntime-genai/llguidance-crates"
+t_assert_eq no "$([ -e "${crates}/stale" ] && echo yes || echo no)" "a previous run's tree is cleared, so the stager never refuses an existing output"
+fetched="$(cat "${WORK}/llg/fetched" 2>/dev/null)"
+t_assert_eq 'fetch --locked' "${fetched% *}" "every locked crate is fetched first"
+t_assert_contains "${fetched##* }" "genai-crate-licenses." "into a scratch CARGO_HOME"
+t_assert_eq no "$([ -e "${fetched##* }" ] && echo yes || echo no)" "the scratch CARGO_HOME is removed"
+t_assert_fails _crates "${WORK}/nofetch"
+t_assert_contains "$(cat "${WORK}/crates.out")" "ERR:cargo cannot fetch llguidance's locked crates into "
+t_assert_fails _crates "${WORK}/fail"
+t_assert_contains "$(cat "${WORK}/crates.out")" "ERR:cannot stage the licence texts of llguidance's crates from ${WORK}/fail"
+
+t_case "producer: the crate texts follow Corrosion's cargo target"
+eval "$(t_fn_src "${PRODUCER}" genai_rust_target)" || exit 1
+t_assert_eq aarch64-unknown-linux-gnu "$(GENAI_CROSS_BUILD=true CROSS_RUST_TARGET=aarch64-unknown-linux-gnu genai_rust_target)"
+t_assert_fails bash -c "$(declare -f err genai_rust_target); GENAI_CROSS_BUILD=true CROSS_RUST_TARGET= genai_rust_target"
+rustc() { printf 'rustc 1.0
+host: x86_64-unknown-linux-gnu
+'; }
+t_assert_eq x86_64-unknown-linux-gnu "$(GENAI_CROSS_BUILD=false CROSS_RUST_TARGET=aarch64-unknown-linux-gnu genai_rust_target)"
+unset -f rustc
+t_assert_grep "${PRODUCER}" '^  genai_install_llguidance_crate_licenses "\$\{_genai_llguidance_src\}" "\$\{GENAI_OUTPUT_DIR\}" '
+
 t_case "Linux wiring: fetch, patch before the build, the FetchContent override, the check after, and the mount"
 ORT="${TESTS_DIR}/../03-media/build/onnxruntime/build"
 t_assert_grep "${ORT}/lib/source-pins.txt" '^llguidance\|-\|94fa39128ef184ffeda33845f6d333f332a34b4d\|'
@@ -98,11 +139,18 @@ build_line="$(grep -n 'build.py \\$' "${PRODUCER}" | head -1 | cut -d: -f1)"
 check_line="$(grep -n '|| genai_check_llguidance_lock ' "${PRODUCER}" | cut -d: -f1)"
 t_assert_eq ok "$([ "${patch_line:-0}" -lt "${build_line:-0}" ] && [ "${build_line:-0}" -lt "${check_line:-0}" ] && echo ok)" "patch < build < check"
 t_assert_grep "${ROOT}/linux/Dockerfile.media" 'source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,readonly'
+for f in stage-cargo-licenses.py cargo_license_tree.py; do
+  t_assert_grep "${ROOT}/linux/Dockerfile.media" "source=linux/scripts/06-packaging/${f},target=/opt/scripts/06-packaging/${f},readonly"
+done
 
 t_case "Windows wiring: the source override and the check after the build"
 WIN="${ROOT}/windows/scripts/build/Build-OnnxGenaiFromSource.ps1"
 t_assert_grep "${WIN}" '^\$cmakeExtraGenAi \+= Get-GenaiLlguidanceCmakeArgs -SourceDir \$SourceDir '
 t_assert_grep "${WIN}" '^Assert-GenaiLlguidanceLock -LlguidanceDir '
+t_assert_grep "${WIN}" '^Install-GenaiLlguidanceCrateLicense -LlguidanceDir '
+for f in stage-cargo-licenses.py cargo_license_tree.py; do
+  t_assert_grep "${ROOT}/windows/Dockerfile.media-builder" "source=linux/scripts/06-packaging/${f},target=C:\\\\bkmnt\\\\cargo-licenses\\\\${f},readonly"
+done
 t_assert_grep "${ROOT}/windows/Dockerfile.media-builder" 'source=shared/upstream/llguidance,target=C:\\bkmnt\\llguidance,readonly'
 
 t_summary

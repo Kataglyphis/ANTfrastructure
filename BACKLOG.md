@@ -3145,8 +3145,10 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       texts from the source tree GenAI is built from, plus the llguidance crate texts, as the ORT wheel licences are.
       In source since 2026-11-30: `genai_install_licenses` (Linux) and `Install-GenaiLicense` (Windows) install GenAI's
       LICENSE, ThirdPartyNotices.txt and llguidance's LICENSE under `licenses/onnxruntime-genai`, and the Linux artifact
-      gate requires the first two. Left: a chain that publishes them, the llguidance crate texts, the consumer switch.
-      Done when both images' GenAI roots carry them and a consumer stages them by hash instead of keeping copies.
+      gate requires the first two. Since 2026-12-02 both lanes also stage the llguidance crate texts into
+      `llguidance-crates/` with a `manifest.json` of hashes, which the Linux gate requires. Left: a chain that
+      publishes them, the consumer switch. Done when both images' GenAI roots carry them and a consumer stages them
+      by hash instead of keeping copies.
 - [ ] **CON328 — the Linux GenAI install drops the unused `libllguidance.so`** [S, ★]. `:latest` still installs
       `lib/libllguidance.so` beside `libonnxruntime-genai.so`, though GenAI links llguidance statically (no NEEDED
       entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). In source

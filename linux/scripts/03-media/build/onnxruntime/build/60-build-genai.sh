@@ -45,6 +45,30 @@ genai_install_licenses() {
   info "GenAI licence texts in ${dest}: $(ls "${dest}" | tr '\n' ' ')"
 }
 
+# Corrosion's cargo target: the cross lane's, else rustc's host.
+genai_rust_target() {
+  if [ "${GENAI_CROSS_BUILD:-false}" = true ]; then
+    [ -n "${CROSS_RUST_TARGET:-}" ] || err "cross GenAI build without CROSS_RUST_TARGET"
+    printf '%s\n' "${CROSS_RUST_TARGET}"
+  else
+    rustc -vV | sed -n 's/^host: //p'
+  fi
+}
+
+# <llguidance src> <out_dir> <upstream dir> <rust target>: the crates llguidance links in ship their own texts too (CON327).
+genai_install_llguidance_crate_licenses() {
+  local dest="$2/licenses/onnxruntime-genai/llguidance-crates" home
+  rm -rf "${dest}" || err "cannot clear ${dest}"
+  # A scratch CARGO_HOME, so the whole lock's crates never land in the image's /usr/local/cargo layer.
+  home="$(mktemp -d "${TMPDIR:-/tmp}/genai-crate-licenses.XXXXXX")" || err "cannot create a scratch CARGO_HOME"
+  # The build downloads only what it compiles; cargo metadata reads every locked crate, the host's too.
+  (cd "$1" && CARGO_HOME="${home}" "${GENAI_CARGO:-cargo}" fetch --locked) || err "cargo cannot fetch llguidance's locked crates into ${home}"
+  CARGO_HOME="${home}" "${HOST_PYTHON:-python3}" "${GENAI_CARGO_LICENSE_STAGER:-/opt/scripts/06-packaging/stage-cargo-licenses.py}" \
+    --workspace "$1" --root-package llguidance --target "$4" --policy "$3/crate-license-policy.json" --output-dir "${dest}" \
+    || err "cannot stage the licence texts of llguidance's crates from $1 into ${dest}"
+  rm -rf "${home}"
+}
+
 # <file>: its RUNPATH or RPATH as readelf prints it, empty when it has none.
 genai_read_run_path() {
   local dynamic
@@ -373,6 +397,10 @@ if [[ -d "${GENAI_LIB_DIR}" ]]; then
   genai_fix_run_paths "${GENAI_OUTPUT_DIR}/lib"
 fi
 genai_install_licenses "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}"
+if [ -n "${_genai_llguidance_src:-}" ]; then
+  _genai_crate_target="$(genai_rust_target)" && [ -n "${_genai_crate_target}" ] || err "cannot name the cargo target llguidance was built for"
+  genai_install_llguidance_crate_licenses "${_genai_llguidance_src}" "${GENAI_OUTPUT_DIR}" "${_genai_llguidance_upstream}" "${_genai_crate_target}"
+fi
 
 symlink_output_libraries_into_usr_local "${GENAI_OUTPUT_DIR}"
 

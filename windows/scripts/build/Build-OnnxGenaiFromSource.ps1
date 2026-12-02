@@ -66,6 +66,28 @@ function Assert-GenaiLlguidanceLock {
     if ($LASTEXITCODE -ne 0) { throw "GenAI llguidance: $LlguidanceDir locks a crate its security pin refuses (exit $LASTEXITCODE)" }
 }
 
+# The hub's Cargo licence stager, or its flat mount beside this script in the container.
+function Get-GenaiCargoLicenseStager {
+    param([Parameter(Mandatory)][string]$AssetRoot, [Parameter(Mandatory)][string]$ScriptRoot)
+    $mounted = Join-Path $AssetRoot (Join-Path 'cargo-licenses' 'stage-cargo-licenses.py')
+    if (Test-Path -LiteralPath $mounted -PathType Leaf) { return $mounted }
+    return (Join-Path $ScriptRoot '..\..\..\linux\scripts\06-packaging\stage-cargo-licenses.py')
+}
+
+# The crates llguidance links in ship their own texts too, staged from the lock and registry the build used (CON327).
+function Install-GenaiLlguidanceCrateLicense {
+    param([Parameter(Mandatory)][string]$LlguidanceDir, [Parameter(Mandatory)][string]$UpstreamDir, [Parameter(Mandatory)][string]$InstallDir,
+        [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$PythonExe, [Parameter(Mandatory)][string]$Stager)
+    $dest = Join-Path $InstallDir (Join-Path 'licenses' (Join-Path 'onnxruntime-genai' 'llguidance-crates'))
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    # The build downloads only what it compiles; cargo metadata reads every locked crate, the host's too.
+    & cargo fetch --locked --manifest-path (Join-Path $LlguidanceDir 'Cargo.toml') | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "GenAI llguidance: cargo cannot fetch its locked crates (exit $LASTEXITCODE)" }
+    & $PythonExe $Stager --workspace $LlguidanceDir --root-package llguidance --target $Target `
+        --policy (Join-Path $UpstreamDir 'crate-license-policy.json') --output-dir $dest | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "GenAI llguidance: cannot stage its crates' licence texts into $dest (exit $LASTEXITCODE)" }
+}
+
 function Get-GenaiExtensionsCmakeArgs {
     param([Parameter(Mandatory)][string]$SourceDir)
     $extensions = Copy-GenaiPinnedDep -SourceDir $SourceDir -Name onnxruntime_extensions -Leaf 'extensions-source' `
@@ -526,6 +548,8 @@ Install-GenaiBuiltArtifacts -SourceDir $SourceDir -BuildDir $genaiBuildDir -Inst
 
 Assert-GenaiGuidance -BuildDir $genaiBuildDir -GenaiDll (Join-Path $genaiInstallDir 'lib/onnxruntime-genai.dll') -TargetArch $genaiTargetArch
 Assert-GenaiLlguidanceLock -LlguidanceDir (Join-Path $SourceDir 'llguidance-source') -UpstreamDir $genaiLlguidanceUpstream -PythonExe $py.Exe
+Install-GenaiLlguidanceCrateLicense -LlguidanceDir (Join-Path $SourceDir 'llguidance-source') -UpstreamDir $genaiLlguidanceUpstream -InstallDir $genaiInstallDir `
+    -Target (Get-RustTargetTriple -Arch $genaiTargetArch) -PythonExe $py.Exe -Stager (Get-GenaiCargoLicenseStager -AssetRoot $scriptAssetRoot -ScriptRoot $PSScriptRoot)
 
 # genai loads D3D12Core.dll from its own dir; an unpinned -Recurse finds arm64's first and breaks DML on x64.
 $d3d12ArchDir = (Get-WindowsRuntimeIdentifier) -replace '^win-', ''

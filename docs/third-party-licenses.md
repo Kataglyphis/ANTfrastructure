@@ -452,6 +452,24 @@ and containment checks. [linux-build-basics.md](linux-build-basics.md#onnx-runti
 says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. Neither helper proves what the module
 links; the texts are what its build recorded.
 
+### GenAI's own texts
+
+The GenAI root (`/usr/local/lib/onnxruntime-genai` in `:latest`, and the `:winamd64` GenAI install) carries
+`licenses/onnxruntime-genai/`: GenAI's `LICENSE` and `ThirdPartyNotices.txt` from the source it was
+built from, `llguidance-LICENSE` from the pinned llguidance, and `llguidance-crates/`, the texts of the Rust crates
+llguidance links in. Both lanes stage `llguidance-crates/` with `stage-cargo-licenses.py` (above) over llguidance's
+patched, pinned `Cargo.lock`, for the cargo target the build used. The policy is
+`shared/upstream/llguidance/crate-license-policy.json`; it reviews the one `AND` expression (`unicode-ident`).
+`llguidance-crates/manifest.json` names each crate, its version, its source and the hash of every text. A consumer
+copies that directory with the GenAI library and can check each text against the manifest.
+
+- The stager runs `cargo fetch --locked` first: the build downloads only what it compiles, and `cargo metadata`
+  reads every locked crate. Linux fetches into a scratch `CARGO_HOME`, so the image layer gets no registry.
+- A crate without a licence text, or with an `AND` expression the policy does not review, stops the GenAI stage.
+  The Linux artifact gate fails a root that has `llguidance-LICENSE` but no `llguidance-crates/manifest.json`.
+- The graph is the conservative target-filtered normal graph, so it may list a crate the link drops. It is not
+  proof of linkage, and a lock bump that adds an `AND` crate needs a policy entry.
+
 <!-- generated:deps-table:start -->
 
 ## Linux Images (`ghcr.io/kataglyphis/kataglyphis_beschleuniger`)

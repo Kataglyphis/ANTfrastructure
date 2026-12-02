@@ -71622,5 +71622,45 @@
   "replace": "    t_assert_contains \"${out}\" \"ok ${name}\"\n",
   "test": "bash linux/scripts/tests/test-harness-guards.sh",
   "why": "a failed case passes when a longer case name starting with it printed ok (stream beside streamed)"
+ },
+ {
+  "id": "lib.genai-artifact-llguidance-crate-licences",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "verify_file_exists \"${PREFIX}/licenses/onnxruntime-genai/llguidance-crates/manifest.json\" \"llguidance crate licence manifest\" || true",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-genai-artifact-gate.sh",
+  "why": "a GenAI root with a static llguidance but none of its crates' texts ships, and a consumer copies an incomplete notice set (CON327)"
+ },
+ {
+  "id": "lib.genai-llguidance-crates-fetch",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "(cd \"$1\" && CARGO_HOME=\"${home}\" \"${GENAI_CARGO:-cargo}\" fetch --locked)",
+  "replace": "(cd \"$1\" && CARGO_HOME=\"${home}\" true)",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "the build downloads only what it compiles, so without the fetch cargo metadata --offline fails on the crates it skipped"
+ },
+ {
+  "id": "lib.genai-llguidance-crates-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    || err \"cannot stage the licence texts of llguidance's crates from $1 into ${dest}\"",
+  "replace": "    || true",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "a crate without a licence text or with an unreviewed AND expression must stop the GenAI stage, not ship a partial inventory"
+ },
+ {
+  "id": "lib.genai-win-llguidance-crates-fatal",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"GenAI llguidance: cannot stage its crates' licence texts into $dest (exit $LASTEXITCODE)\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiLicense.Tests.ps1",
+  "why": "the Windows GenAI root would ship without its llguidance crate texts while the stage stays green"
+ },
+ {
+  "id": "lib.genai-win-llguidance-crates-policy",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "--policy (Join-Path $UpstreamDir 'crate-license-policy.json')",
+  "replace": "--policy (Join-Path $UpstreamDir 'security-pins.txt')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiLicense.Tests.ps1",
+  "why": "unicode-ident's AND expression is reviewed only in the upstream crate-license-policy.json"
  }
 ]

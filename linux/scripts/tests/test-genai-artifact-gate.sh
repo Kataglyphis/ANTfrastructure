@@ -74,6 +74,15 @@ t_case "verifier: a missing GenAI LICENSE fails"
 tree="$(_genai_tree licenses/onnxruntime-genai/LICENSE)" || exit 1
 _expect_verify "${tree}" 1 "FAIL [onnxruntime-genai]: GenAI LICENSE not found: ${tree}/licenses/onnxruntime-genai/LICENSE"
 
+t_case "verifier: a static llguidance without its crates' licence manifest fails"
+tree="$(_genai_tree)" || exit 1
+printf 'MIT
+' > "${tree}/licenses/onnxruntime-genai/llguidance-LICENSE"
+_expect_verify "${tree}" 1 "FAIL [onnxruntime-genai]: llguidance crate licence manifest not found: ${tree}/licenses/onnxruntime-genai/llguidance-crates/manifest.json"
+mkdir -p "${tree}/licenses/onnxruntime-genai/llguidance-crates" && printf '{}
+' > "${tree}/licenses/onnxruntime-genai/llguidance-crates/manifest.json"
+_expect_verify "${tree}" 0
+
 t_case "verifier: an unused llguidance shared library fails"
 tree="$(_genai_tree)" || exit 1
 printf 'elf' > "${tree}/lib/libllguidance.so"
