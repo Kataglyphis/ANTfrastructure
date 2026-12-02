@@ -354,6 +354,10 @@ It needs no key. So it proves a copy whole and current, not that it decrypts; th
 node_exporter's textfile collector takes the result. Prometheus raises `BackupCopyBroken` and `BackupCopyStale` on it
 ([monitoring](../monitoring/README.md#alerts)).
 
+NAS copies retry. The three rsync steps (the Nextcloud mirror, its check, the Home Assistant archive) make three
+attempts in all. A minute lies between them: `backup_rsync_retries` and `backup_rsync_retry_delay`. A short NAS
+hiccup, such as EAGAIN on the CIFS mount, then no longer ends the run.
+
 ### Restoring
 
 - **Nextcloud**: copy `nextcloud/srv-1/borg` (from the share or a snapshot) to the new host,
