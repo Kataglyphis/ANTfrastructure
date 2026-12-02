@@ -171,6 +171,20 @@ def spec_sccache(cur: str) -> SpecResult:
     return v, extras
 
 
+def spec_garage(cur: str) -> SpecResult:
+    """Garage's newest stable release on the Forgejo API; the binary's digest moves with it (Garage publishes no checksum file)."""
+    rels = bv.http_json("https://git.deuxfleurs.fr/api/v1/repos/Deuxfleurs/garage/releases?limit=50")
+    stable = [r["tag_name"] for r in rels
+              if not r.get("prerelease") and not r.get("draft") and re.fullmatch(r"v\d+\.\d+\.\d+", r["tag_name"])]
+    v = max(stable, key=lambda t: tuple(int(p) for p in t[1:].split("."))).removeprefix("v")
+    extras: dict[str, str] = {}
+    if v != cur and bv.WRITE_MODE:
+        extras["GARAGE_LINUX_X86_64_SHA256"] = bv.sha256_of_url(
+            f"https://garagehq.deuxfleurs.fr/_releases/v{v}/x86_64-unknown-linux-musl/garage"
+        )
+    return v, extras
+
+
 def spec_node(cur: str) -> SpecResult:
     v = bv._same_major_node(cur)
     extras = bv.node_pins(v, ("NODE_AMD64_SHA256", "NODE_ARM64_SHA256")) if v != cur and bv.WRITE_MODE else {}
