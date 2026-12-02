@@ -278,8 +278,8 @@ dangerous one:
 - **mozilla/sccache#2876** (clang-cl's module flags, in v0.19.0) caches interface
   units with their BMI and hashes every BMI an importer imports, so an interface
   edit misses exactly its importers. Ballett's warm clean-tree rebuild fell from
-  409.7 s to 187.1 s. Both images ship the hub's build, which carries it
-  (`0.19.0+965c019.pr2809`, [`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)),
+  409.7 s to 187.1 s. Both images ship mozilla's 0.20.1, which carries it
+  (mozilla/sccache#2809),
   and `-RequireModuleSafeSccache` keeps an older sccache out of a module build
   ([`build-cache-tiers.md`](build-cache-tiers.md)). With an older one, empty
   `SCCACHE_DIR` after an interface change, or configure through

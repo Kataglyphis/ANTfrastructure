@@ -1113,22 +1113,21 @@ The targets whose recommendation needs more than a table cell.
 quote-collapse, mozilla/sccache#2811, which 0.18.0 ships. The Windows chain has wrapped ORT's
 nvcc since 2026-08-18 and passed the three canaries: 569 of 569 CUDA files hit, the provider
 linked from hits, and the smoke gate passed (2026-10-16). What kept Linux off was the abort on a
-PTX-only gencode (mozilla/sccache#2862), which the hub's sccache build fixes
-([`shared/upstream/sccache/README.md`](../shared/upstream/sccache/README.md)). The canary for
+PTX-only gencode (mozilla/sccache#2862), which sccache 0.20.x fixes (#2809). The canary for
 it compiles an arch- and define-guarded kernel bare, cold and warm through sccache. It requires
 identical host symbols, SASS and PTX, and correct results on a GPU, and it passed. The bar still
 stands for every new sccache: that canary, then a real `onnxruntime_providers_cuda` link from hits.
 
 **Joined CUDA standard options are required by the pinned parser.** ORT v1.31.1
 emits `SHELL:--std c++20` for its main CUDA target and shared object libraries.
-sccache `0.19.0+965c019.pr2809` treats the separated value as another input, so even
+sccache `0.19.0+965c019.pr2809` (the pin before 0.20.1) treats the separated value as another input, so even
 a forced repeat bypasses caching with `multiple input files`. Linux's
 `003-cuda-standard-sccache.patch` changes both to `SHELL:-std=c++20` through the
 canonical patch driver. A postcondition requires exactly both joined branches
 and no remaining long form before configuration; a newer source layout must be
 reviewed rather than partially accepted. Git and tarball fixtures compare raw
 bytes with binary expected output and an isolated Git newline policy, so Windows
-text defaults cannot alter the control; they cover repeatability on both hosts.
+text defaults cannot alter the control; they cover repeatability on both hosts. The 0.20.1 parser is not re-measured here: keep the patch until a canary on 0.20.1 passes.
 The Windows lane normalizes the same source through its existing patch API.
 
 **Non-x86 Torch wrapper setup bypasses compiler wrappers.**

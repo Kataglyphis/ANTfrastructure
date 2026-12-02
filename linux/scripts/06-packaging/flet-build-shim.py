@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import flet.version  # ty: ignore[import-not-found]
+import flet.version
 from flet_cli.commands import build_base  # ty: ignore[import-not-found]
 from flet_cli.utils import android_sdk, jdk  # ty: ignore[import-not-found]
 

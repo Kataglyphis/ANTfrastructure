@@ -2030,7 +2030,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-sccache-Windows-lane-16ab13cf",
       "name": "sccache (Windows lane)",
-      "versionInfo": "0.19.0-965c019-pr2809",
+      "versionInfo": "0.20.1",
       "downloadLocation": "https://github.com/mozilla/sccache",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2355,7 +2355,7 @@
     {
       "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cfea6bb1",
       "name": "Ruff",
-      "versionInfo": "0.17.3",
+      "versionInfo": "0.17.6",
       "downloadLocation": "https://github.com/astral-sh/ruff",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

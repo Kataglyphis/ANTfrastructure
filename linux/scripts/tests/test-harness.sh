@@ -37,6 +37,9 @@ t_mktemp() {
   printf '%s\n' "${path}"
 }
 
+# t_count_lines <file> [missing-text]: the file's line count, or missing-text (empty by default) when it is absent.
+t_count_lines() { if [ -f "$1" ]; then wc -l < "$1" | tr -d ' '; else printf '%s\n' "${2:-}"; fi; }
+
 # Keep allocation-failure fixtures from touching paths outside their disposable roots.
 t_failed_temp_allocation() {
   case "$1" in
