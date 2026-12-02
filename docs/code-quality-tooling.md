@@ -1863,7 +1863,9 @@ the first red:
 4. **The mutation gate with `--push-range <remote>...<local> --delegate-chrome`**, one
    range per pushed ref. If its only failures are baselines already red on this host and
    the clone sets `kataglyphis.imageRunner`, the hook proves those ids again through that
-   command, and that run decides (`linux/scripts/lib/hook-host-red.sh`).
+   command, and that run decides (`linux/scripts/lib/hook-host-red.sh`). The pre-commit sample does the same.
+   On the Windows dev host, where a few suites expect POSIX paths or a Linux interpreter (CON338), a clone sets
+   `git config kataglyphis.imageRunner "bash linux/scripts/run-in-ci-image.sh . -- bash -c"`.
 
 A new ref counts from `origin/develop`, or `origin/main` where no develop exists.
 A deleted ref proves nothing. `PREPUSH_MUTATION_JOBS` caps the gate's own default, one

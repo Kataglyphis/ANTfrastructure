@@ -3230,14 +3230,3 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Configuring with `-DCOMPILER_CACHE=` and rebuilding fixed it. The stale entry is on the shared WebDAV level.
       Done when a TU that imports a changed module misses the cache (e.g. `Cache.cmake` skips the launcher for
       module scanning or importing TUs, or sccache hashes the BMIs) and the v1→v2 rebuild passes ASan.
-- [ ] **CON338 — `test-lint-scope-init.sh` fails on the Windows dev host, so every hub commit there needs `--no-verify`** [S, ★★].
-      Found 2026-12-01: `test_original_driver_receipts` (`linux/scripts/tests/lint_scope_init_tests.py`) fails under
-      Git Bash on unchanged develop (ef3c07372). Every receipt comes back rc=1 with `lint-scope: line 3:
-      /lint-scope-init.sh`, so the driver's `${_core}` is empty there. In `:latest` it passes, and
-      `python-lint.scope-init-entry` bites. The pre-commit mutation sample reports it as a vacuous bite and stops
-      the commit. Windows Python finds Git's `usr/bin/bash.EXE`. Done when the suite passes on that host, or the
-      hook reruns host-red ids through `kataglyphis.imageRunner` as pre-push does.
-      `test-python-relocate.sh` is a second one (2026-12-02): `python-relocate.py` runs a Linux interpreter and
-      Windows answers `WinError 193`, so `python.bundle.image-runtime-default` reads as a vacuous bite on that host.
-      `test-doc-prose.sh` is a third: Windows Python prints the temp root as a `C:` path where the case expects
-      `/tmp/…`, so `doc-prose.consumer-off-until-seeded` reads as a vacuous bite there.

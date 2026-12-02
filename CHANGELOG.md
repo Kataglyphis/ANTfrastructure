@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — the Windows dev host proves its host-red samples in the image (CON338)
+
+- Three suites fail unmutated on the Windows dev host only: `test-lint-scope-init.sh`, `test-python-relocate.sh` and
+  `test-doc-prose.sh`. The hooks already rerun such ids through `kataglyphis.imageRunner`; the clone lacked the
+  setting. `docs/code-quality-tooling.md` names the runner for that host. Checked there: a staged
+  `python-app-bundle.sh` reports `python.bundle.image-runtime-default` as host-red, proves it in `:latest` and
+  commits without `--no-verify`.
+
 ## 2026-12-02 — the doc generators write LF on Windows too (CON337)
 
 - `verify_doc_prose.py --write`, `test-doc-numbers.sh --update`, `verify_gate_registry.py --write` and
