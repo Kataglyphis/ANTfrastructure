@@ -245,6 +245,4 @@ short-lived certificates. On pi-1:
 ## Not covered
 
 Logs, traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
-Semaphore's own login is still read from `semaphore.env` through compose's `env_file`, whose values nerdctl writes
-into the command line it logs.
 Everything runs on pi-1, so pi-1 itself going down raises no alert. An external dead man's switch would close that gap.
