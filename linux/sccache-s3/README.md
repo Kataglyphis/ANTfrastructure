@@ -11,7 +11,7 @@ mount. This bucket is level 1, shared by all of them, so one host's compiles are
 | Host | Ubuntu 26.04 VPS, 4 cores, 7.7 GiB RAM; the disk is shared with Nextcloud and its Borg backups (91 GB free after the setup) |
 | Network | WireGuard split tunnel into the FritzBox: the VPS is `<s3-server-lan-ip>` (and `<ula-prefix>::216`) in the home LAN and routes only the home LAN through it, ~20 ms RTT |
 | Endpoint | The FritzBox's MyFritz name. `wg-reresolve-dns@wg0.timer` resolves it again every 30 s while the handshake is stale |
-| Store | Garage v2.5.0 as the system user `garage`, one node in zone `vps`, data and LMDB metadata in `/srv/garage`, no metadata snapshots (off), compression off, `MemoryMax=1G` |
+| Store | Garage v2.6.0 as the system user `garage`, one node in zone `vps`, data and LMDB metadata in `/srv/garage`, no metadata snapshots (off), compression off, `MemoryMax=1G` |
 | S3 | `http://<s3-server-lan-ip>:3900`, region `garage`; RPC on `127.0.0.1:3901`, admin API on `127.0.0.1:3903` |
 | Bucket | `sccache`, no key prefix, path-style addressing; 754,214 objects (48.9 GiB) after the seed |
 | Keys | `sccache-client` (read and write on `sccache` only, for the clients) in `/root/sccache-s3-key.txt`; `sccache-evict` (the size cap's own) in `/etc/garage/evict-key.txt`; both 600 |
@@ -83,10 +83,8 @@ retries every 30 s with no start limit.
 ## 2. Garage
 
 ```bash
-# Garage publishes no checksum file for this binary; this digest matched two downloads.
-curl -fL -o /tmp/garage https://garagehq.deuxfleurs.fr/_releases/v2.5.0/x86_64-unknown-linux-musl/garage
-echo "2ff667286217cd73ebcb1c03af993822365000441dfe31a80cb64c5189a9dea8  /tmp/garage" | sha256sum -c
-sudo install -m 755 /tmp/garage /usr/local/bin/garage
+# From a checkout of this repo (the pin is linux/scripts/01-core/tool-pins.env); "restart pending" is expected on a new host.
+sudo GARAGE_INSTALL_CONFIRM=1 linux/host-config/install-garage.sh
 
 sudo useradd --system --home /srv/garage --shell /usr/sbin/nologin garage
 sudo mkdir -p /srv/garage/meta /srv/garage/data
@@ -135,6 +133,25 @@ garage key delete --yes sccache-client                # the old key stops workin
 
 Then, on each Windows client, run `Set-SccacheS3Level.ps1` with the new key id. Copy the
 command first and the secret last, so the clipboard holds the secret at the prompt.
+
+### Updating Garage
+
+The pin is `GARAGE_VERSION` and `GARAGE_LINUX_X86_64_SHA256` in `linux/scripts/01-core/tool-pins.env`.
+Garage publishes no checksum file, so the digest is the release binary's own. `bump_versions.py` reads
+the newest stable release from the Forgejo API and moves both pins together:
+
+```bash
+python3 docs/scripts/bump_versions.py --check                        # report only (the default)
+python3 docs/scripts/bump_versions.py --write --only GARAGE_VERSION  # moves the pin
+sudo GARAGE_INSTALL_CONFIRM=1 linux/host-config/install-garage.sh --restart  # from a checkout that holds the pin
+```
+
+- Without `GARAGE_INSTALL_CONFIRM=1` the installer prints its plan and changes nothing.
+- It refuses a download whose digest differs from the pin, before anything is installed.
+- It keeps the previous binary in `/var/backups/garage`. `--rollback` restores the newest one.
+- The restart waits while a connection is open on port 3900 or `sccache-evict.service` runs. An idle
+  keep-alive connection also waits, so the restart can come late. It never cuts a client.
+- Without `--restart` the run leaves the restart pending and says so.
 
 ## 3. Firewall
 

@@ -120,6 +120,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_chrome_for_testing,
     spec_cmake,
     spec_flutter,
+    spec_garage,
     spec_git,
     spec_gstreamer,
     spec_hadolint,
@@ -139,10 +140,10 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_qnn_sdk,
     spec_renovate_node,
     spec_rust,
+    spec_sccache,
     spec_shellcheck,
     spec_tvm_commit,
     spec_ubuntu_digest,
-    spec_sccache,
     spec_uv,
     spec_vulkan,
     spec_windows_digest,
@@ -274,6 +275,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("NUGET_VERSION", spec_nuget, "windows toolchain run (cheap)"),
     ("UV_VERSION", spec_uv, "linux base uv layer + tail"),
     ("SCCACHE_LINUX_VERSION", spec_sccache, "every linux image (sccache is in base) + windows base; C/C++ cache entries miss once"),
+    ("GARAGE_VERSION", spec_garage, "host only: garage.service, which linux/host-config/install-garage.sh moves; no image reads it"),
     ("NODE_VERSION", spec_node, "linux base node layer + tail (same-major only)"),
     ("CMAKE_VERSION", spec_cmake, "linux base + windows scoop layer"),
     ("OLLAMA_VERSION", spec_ollama, "llm-stack image only"),
@@ -364,6 +366,8 @@ REPORT: list[tuple[str, Spec]] = [
 MANUAL = [
     # The hub's sccache build, no longer installed (shared/upstream/sccache); the download base moves by hand.
     "SCCACHE_SOURCE_REPO", "SCCACHE_SOURCE_REV", "SCCACHE_BUILD_ID", "SCCACHE_DOWNLOAD_BASE",
+    # Garage's release host; the installer checks each download against the pinned digest.
+    "GARAGE_DOWNLOAD_BASE",
     # Slaved to LiteRT's vendored protobuf (bump:hold and recipe in versions.env); no feed of its own.
     "LITERT_TFLITE_PROTOC_VERSION",
     # No reliable programmatic source, platform choices, or deliberate pins.

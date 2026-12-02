@@ -19,6 +19,23 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — Garage's version and digest are pinned; an installer moves the host binary
+
+- `tool-pins.env` pins `GARAGE_VERSION=2.6.0` and the binary's SHA256. The keys are `# noforward`: host only, no image
+  reads them. The host already ran v2.6.0 with that digest; the sccache README still said v2.5.0, now corrected.
+- `spec_garage` (`docs/scripts/bump_tools.py`) reads the newest stable Forgejo release. `bump_versions.py --write
+  --only GARAGE_VERSION` moves the version and its digest. The digest is hashed from the release's own binary, and
+  only on a write.
+- `linux/host-config/install-garage.sh` is a dry run unless `GARAGE_INSTALL_CONFIRM=1`. It refuses a digest mismatch,
+  keeps the previous binary, restarts `garage.service` only when no connection is open on :3900 and
+  `sccache-evict.service` is idle, and `--rollback` restores the kept binary.
+- Tests: `test-bump-garage.sh`, `test-install-garage.sh` (a fake release, stubbed `systemctl`, `ss` and `install`).
+  Mutations: `sccache.garage-install-digest-gate`, `sccache.garage-restart-idle-gate`, `sccache.garage-stage-failure-loud`
+  (the declared `sccache` family; no gate owns the installer file).
+- The sccache suites share one line counter, `t_count_lines` in `test-harness.sh`. That clears the duplicate the code
+  duplication gate reported.
+- Not run here: a restart of the live `garage.service`, and an install on the live host.
+
 ## 2026-12-02 — sccache is mozilla's v0.20.1; Renovate reports it, one command applies it
 
 - Both lanes install mozilla's release: `SCCACHE_LINUX_VERSION` and `SCCACHE_WINDOWS_VERSION` are 0.20.1, riscv64
