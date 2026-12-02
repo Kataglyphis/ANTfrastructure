@@ -3313,3 +3313,5 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `python-lint.scope-init-entry` bites. The pre-commit mutation sample reports it as a vacuous bite and stops
       the commit. Windows Python finds Git's `usr/bin/bash.EXE`. Done when the suite passes on that host, or the
       hook reruns host-red ids through `kataglyphis.imageRunner` as pre-push does.
+      `test-python-relocate.sh` is a second one (2026-12-02): `python-relocate.py` runs a Linux interpreter and
+      Windows answers `WinError 193`, so `python.bundle.image-runtime-default` reads as a vacuous bite on that host.

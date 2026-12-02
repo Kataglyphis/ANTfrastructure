@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — `python-app-bundle.sh` waits for an image whose DNNL wheel carries `libdnnl.so.3` (CON191)
+
+- Dropping the `libdnnl.so.3` allowance outright failed OrchestrANT's linux/x64 bundle on today's `:latest`, which was
+  built before CON191. The allowance now applies only when the venv's `capi/` has the DNNL EP but no `libdnnl.so.3`;
+  an image built with `lib/dnnl-runtime.sh` bundles it and leaves nothing unresolved.
+
 ## 2026-12-02 — the preflight is green again after CON191, CON319 and CON321
 
 - `flet-build-shim.py`'s four `flet`/`flet_cli` imports exist only in the image, so ty skips them

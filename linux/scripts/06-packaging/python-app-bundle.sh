@@ -245,6 +245,10 @@ ALLOWED_UNRESOLVED=()
 HOST_GPU_SONAMES=()
 closure_args=()
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+# An image built before CON191 has a DNNL EP without libdnnl.so.3; it stays unloaded unless asked for.
+if [ -e "${site_packages}/onnxruntime/capi/libonnxruntime_providers_dnnl.so" ] && [ ! -e "${site_packages}/onnxruntime/capi/libdnnl.so.3" ]; then
+  ALLOWED_UNRESOLVED+=(libdnnl.so.3)
+fi
 source "${SCRIPT_DIR}/ort-runtime-bundle.sh"
 # The plugin MIGraphX EP travels beside the chain ORT's capi; the app registers it from there when ORT_AMDGPU_EP_ROOT is empty, as the self-test sets it: docs/consumer-image-contract.md#which-module-a-package-loads
 ort_library_path=""
