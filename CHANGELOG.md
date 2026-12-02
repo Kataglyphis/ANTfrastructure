@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — the IREE stage suite sandboxes its host cache; ty keeps flet's import ignore
+
+- `test-iree-wheelhouse-stages.sh` gives each run an empty host-stage cache under its sandbox. A stale entry under
+  `/var/cache/iree-host` made it red, and the fake Python counted the cache key's `--version` call as packaging.
+- `flet-build-shim.py` keeps `ty: ignore[import-not-found]` on `flet.version`. The python types gate runs in the
+  quality environment, which has no flet, so ty failed on that import once the ignore was gone.
+
 ## 2026-12-02 — Renovate applies Gradle build scripts and setup-dotnet's version; CON341 skips loudly on Git Bash
 
 - `renovate_locator.py` has a `gradle` finder: a plugin `id("x") version "v"` and a `"g:a:v"` coordinate, Groovy and
