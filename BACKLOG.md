@@ -3318,3 +3318,5 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       hook reruns host-red ids through `kataglyphis.imageRunner` as pre-push does.
       `test-python-relocate.sh` is a second one (2026-12-02): `python-relocate.py` runs a Linux interpreter and
       Windows answers `WinError 193`, so `python.bundle.image-runtime-default` reads as a vacuous bite on that host.
+      `test-doc-prose.sh` is a third: Windows Python prints the temp root as a `C:` path where the case expects
+      `/tmp/…`, so `doc-prose.consumer-off-until-seeded` reads as a vacuous bite there.
