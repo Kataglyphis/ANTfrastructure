@@ -1,15 +1,4 @@
 services:
-  glances:
-    image: nicolargo/glances:ubuntu-latest-full
-    container_name: glances
-    restart: always
-    pid: host
-    ports:
-      - "61206-61209:61206-61209"
-    environment:
-      TZ: Europe/Berlin
-      GLANCES_OPT: "-w"
-
   homeassistant:
     container_name: homeassistant
     image: ghcr.io/home-assistant/home-assistant:stable

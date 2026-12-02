@@ -45,14 +45,6 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  glances:
-    image: nicolargo/glances:4.5.8-full
-    ports:
-      # Loopback only: Glances exposes full host telemetry unauthenticated.
-      - "127.0.0.1:61208:61208"
-    command: glances -w
-    restart: unless-stopped
-
 volumes:
   ollama-models:
   open-webui-data:

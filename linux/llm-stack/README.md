@@ -67,7 +67,6 @@ rest spill to CPU/RAM and crater throughput. Size `num_ctx` to the VRAM free
 |---------|------|-----|---------|
 | Ollama | 11434 | http://localhost:11434/v1 | OpenAI-compatible API |
 | Open WebUI | 3000 | http://localhost:3000 | Chat UI for debugging |
-| Glances | 61208 | http://localhost:61208 | System monitoring dashboard |
 | Gateway (APISIX) | 9080 | http://127.0.0.1:9080/v1 | Keyed front door to the GenieX lanes (§ Gateway) |
 | Gateway status / metrics | 7085 / 9091 | `/status/ready`, `/apisix/prometheus/metrics` | Liveness and per-lane metrics |
 
