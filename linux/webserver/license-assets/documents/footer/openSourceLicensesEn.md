@@ -149,7 +149,7 @@ its own license terms.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
-| NumPy | 2.5.4 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
+| NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
 
 ### LLM Stack (`llm-stack/Dockerfile`)
 

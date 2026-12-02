@@ -1042,7 +1042,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-NumPy-b40d0b64",
       "name": "NumPy",
-      "versionInfo": "2.5.4",
+      "versionInfo": "2.5.5",
       "downloadLocation": "https://numpy.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
