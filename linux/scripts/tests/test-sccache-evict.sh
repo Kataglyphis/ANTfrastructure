@@ -72,7 +72,7 @@ _evict() {
 }
 _reset() { rm -rf "${WORK}/state" "${WORK}/listed" "${WORK}/ran" "${WORK}/logged" "${WORK}/alerts" "${WORK}/journal"; }
 _absent() { [ -e "$1" ] && echo present || echo absent; }
-_lines() { if [ -f "$1" ]; then wc -l < "$1" | tr -d ' '; else echo missing; fi; }
+_lines() { t_lines "$1" missing; }
 
 t_case "a bucket over the cap is cut to 90 %, oldest first, with far more listed than deleted"
 _reset

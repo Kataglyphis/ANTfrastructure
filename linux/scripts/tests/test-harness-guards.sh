@@ -117,6 +117,14 @@ t_assert_contains "$(_harness "${_two} t_sections _section_a _section_b -- x a")
 t_assert_contains "$(_harness "${_two} t_sections _section_a _section_b -- -k")" "assertion(s) FAILED"
 
 t_case "t_node_cases passes a case only on its own ok line, never on a longer name's"
+# A stub stands in for node, which some hosts lack; the real check below then skips silently.
+_stub="$(t_mktemp -d)"
+cat > "${_stub}/node" <<'STUB'
+#!/usr/bin/env bash
+printf 'FAIL stream: stub\nok streamed\n'
+STUB
+chmod +x "${_stub}/node"
+t_assert_contains "$(export PATH="${_stub}:${PATH}"; _harness "t_node_cases cases 'stream streamed' 'unused.mjs'")" "1/2 assertion(s) FAILED"
 if command -v node >/dev/null 2>&1; then
   _js="$(t_mktemp -d)/cases.mjs"
   printf '%s\n' 'export default { async stream() { throw new Error("x"); }, async streamed() {} };' > "${_js}"
