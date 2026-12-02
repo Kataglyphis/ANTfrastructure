@@ -183,3 +183,12 @@ tests:
           - exp_labels: {severity: warning, job: node, instance: pi-1, host: pi-1, source: homeassistant}
             exp_annotations: {summary: "The newest copy of homeassistant on the NAS is 9d 0h 0m 0s old"}
 
+  - name: the Watchdog fires from the first evaluation, with nothing fed to it
+    interval: 1m
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels: {severity: none}
+            exp_annotations: {summary: "The monitoring evaluates its rules and hands alerts to Alertmanager"}
+

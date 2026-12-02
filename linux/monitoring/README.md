@@ -138,6 +138,7 @@ host_vars).
 | `CertificateExpiresSoon` | a probed certificate expires in under 36 hours | 1 h |
 | `BackupCopyBroken` | the newest copy of a source on the NAS did not read back whole ([fleet README](../ansible/README.md#reading-the-copies-back)) | at once |
 | `BackupCopyStale` | the newest copy of a source on the NAS is over 8 days old | at once |
+| `Watchdog` | always; [srv-1](#watchdog) looks for it, the phone never gets it | always |
 | `AlertDeliveryFailing` | Alertmanager cannot deliver; since it delivers this one the same way, look in Grafana | 15 min |
 | `AlertRulesFailing`, `MonitoringConfigNotLoaded` | a rule cannot be evaluated, or a new config did not load | 5 min |
 | `SemaphoreTaskHangs` | a Semaphore task has run over 3 hours and blocks the project's one slot | 3 h |
@@ -242,9 +243,24 @@ short-lived certificates. On pi-1:
 `nerdctl exec prometheus promtool test rules /etc/prometheus/config/tests/rules_test.yml`. CI runs them too
 ([Checks](../ansible/README.md#checks)).
 
+## Watchdog
+
+Everything above runs on pi-1, so a pi-1 that hangs could raise no alert about itself. srv-1 watches it:
+[`fleet-watchdog.sh`](../ansible/files/fleet-watchdog/fleet-watchdog.sh) runs every 5 minutes from a timer. It asks
+Alertmanager, behind Caddy with the web login, for the `Watchdog` alert. That alert always fires (`rules/monitoring.yml`)
+and goes to no receiver, so it never reaches the phone. Found, it proves Prometheus evaluates the rules and Alertmanager
+holds them. The script also asks Home Assistant, which carries the phone's push.
+
+After three misses in a row, about 15 minutes, it sends one Nextcloud notification with `occ notification:generate`. The
+Nextcloud app pushes it to the phone, also away from home; no account outside the house is needed. When both answer
+again it says so once. The host is the one with `fleet_watchdog: true` in its `main.yml`; the Nextcloud user is
+`fleet_watchdog_nextcloud_user` in its `private.yml`. pi-1 watches srv-1 the other way, through `HostDown`.
+
+A power cut or an internet outage at home silences both hosts at once; only a watcher outside the house would see it.
+
 ## Not covered
 
 Logs, traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
 Semaphore's own login is still read from `semaphore.env` through compose's `env_file`, whose values nerdctl writes
 into the command line it logs.
-Everything runs on pi-1, so pi-1 itself going down raises no alert. An external dead man's switch would close that gap.
+A power cut or internet outage at home silences pi-1 and its [watchdog](#watchdog) together.

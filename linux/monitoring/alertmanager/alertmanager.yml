@@ -7,6 +7,9 @@ route:
   # The phone app gets a push only while connected, so a firing alert is sent again.
   repeat_interval: 4h
   routes:
+    # The Watchdog is for fleet-watchdog.sh to find, never for the phone.
+    - matchers: ['alertname="Watchdog"']
+      receiver: nowhere
     # A warning waits for the morning; a critical alert does not.
     - matchers: ['severity="warning"']
       receiver: home-assistant
@@ -33,6 +36,7 @@ inhibit_rules:
     equal: [host]
 
 receivers:
+  - name: nowhere
   - name: home-assistant
     webhook_configs:
       # The URL carries the webhook's id, so it is a gitignored file the server playbook writes.
