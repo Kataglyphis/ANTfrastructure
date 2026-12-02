@@ -4,5 +4,7 @@ Description=Write the fleet's textfile metrics (%i)
 
 [Service]
 Type=oneshot
+# FRITZBOX_ADDRESS for the fritzbox mode, from fritzbox_address in the host's private.yml.
+EnvironmentFile=-/etc/default/fleet-textfile
 ExecStart=/usr/local/libexec/fleet-textfile.sh %i
 Nice=10

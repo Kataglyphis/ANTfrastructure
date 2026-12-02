@@ -120,9 +120,66 @@ tests:
         values: '259200x90'
       - series: 'probe_ssl_earliest_cert_expiry{job="probe", instance="webserver", module="http_self_signed"}'
         values: '108000x90'
+      # Caddy's 12-hour certificate behind Semaphore: renewed by itself, never reported.
+      - series: 'probe_ssl_earliest_cert_expiry{job="probe", instance="semaphore", module="https_local_ca"}'
+        values: '43200x90'
     alert_rule_test:
       - eval_time: 70m
         alertname: CertificateExpiresSoon
         exp_alerts:
           - exp_labels: {severity: warning, job: probe, instance: webserver, module: http_self_signed}
             exp_annotations: {summary: "The certificate of webserver expires in 1d 4h 50m 0s"}
+
+  - name: a disk that fails SMART is critical, a sector moved today is a warning
+    interval: 1m
+    input_series:
+      - series: 'smartctl_device_smart_status{job="smart", instance="pi-1", device="sda"}'
+        values: '0x20'
+      - series: 'smartctl_device_attribute{job="smart", instance="pi-1", device="sda", attribute_name="Reallocated_Sector_Ct", attribute_value_type="raw"}'
+        values: '0 0 0 2x10'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: DiskSmartFailing
+        exp_alerts:
+          - exp_labels: {severity: critical, job: smart, instance: pi-1, device: sda}
+            exp_annotations: {summary: "The disk sda of pi-1 reports SMART failure: back it up now"}
+      - eval_time: 10m
+        alertname: DiskSectorsReallocated
+        exp_alerts:
+          - exp_labels: {severity: warning, job: smart, instance: pi-1, device: sda, attribute_name: Reallocated_Sector_Ct, attribute_value_type: raw}
+            exp_annotations: {summary: "The disk sda of pi-1 moved sectors away from bad ones today"}
+
+  - name: the router reporting the connection down is InternetDown after 3 minutes
+    interval: 1m
+    input_series:
+      - series: 'fleet_fritzbox_connected{job="node", instance="pi-1", host="pi-1"}'
+        values: '1 0x6'
+      - series: 'fleet_fritzbox_link_up{job="node", instance="pi-1", host="pi-1"}'
+        values: '1x6'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: InternetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, host: internet, job: node, instance: pi-1}
+            exp_annotations: {summary: "The internet connection is down (the router reports it)"}
+
+  - name: a copy that read back broken is critical, one 9 days old is stale
+    interval: 1h
+    input_series:
+      - series: 'fleet_backup_verified{job="node", instance="pi-1", host="pi-1", source="secrets-srv-1"}'
+        values: '0x2'
+      # Written at 0 s; evaluated at 9 days.
+      - series: 'fleet_backup_newest_timestamp_seconds{job="node", instance="pi-1", host="pi-1", source="homeassistant"}'
+        values: '0x240'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: BackupCopyBroken
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node, instance: pi-1, host: pi-1, source: secrets-srv-1}
+            exp_annotations: {summary: "The newest copy of secrets-srv-1 on the NAS did not read back whole"}
+      - eval_time: 216h
+        alertname: BackupCopyStale
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node, instance: pi-1, host: pi-1, source: homeassistant}
+            exp_annotations: {summary: "The newest copy of homeassistant on the NAS is 9d 0h 0m 0s old"}
+

@@ -127,6 +127,16 @@
   with a logging `ruff` on PATH. Three new mutation recipes bite, and `python-lint.gate-tier-neutered` follows
   the script.
 
+## 2026-12-01 — the fleet's monitoring: fewer, truer alerts, disks, internet, backups read back, drift, HTTPS
+
+- One outage, one alert: targets carry a `host` label, a host that is down holds back its other alerts, and warnings
+  wait until 07:00. A host's behaviour is tracked in `host_vars/<host>/main.yml`, its secrets in a gitignored
+  `private.yml`.
+- pi-1's SSD reports SMART; the FRITZ!Box's WAN and two outside probes watch the internet; each backup reads its
+  copies on the NAS back; *Check for drift* fails when a dry run would change a host.
+- A fleet overview dashboard lives in the repository; Home Assistant's energy sensors are ready for Prometheus once a
+  token is there. Semaphore, Grafana, Prometheus and Alertmanager are HTTPS through Caddy on 3443, 3444, 9443, 9444.
+
 ## 2026-12-01 — the fleet's alerts fit the fleet; the services are checked; Ansible has CI
 
 - Alerts for a throttled or under-powered Pi, heat (a sensor over 150 °C is ignored), pi-1 under 1.5 GB available,

@@ -1,0 +1,27 @@
+# HTTPS in front of the web pages on pi-1 (../README.md#access); each service itself listens on 127.0.0.1 only.
+{
+	# Certificates from Caddy's own CA, whose root is in the caddy-data volume: no ACME, nothing leaves the home network.
+	local_certs
+	skip_install_trust
+	admin off
+	auto_https disable_redirects
+}
+
+https://{$CADDY_HOST}:3443 {
+	reverse_proxy 127.0.0.1:3000
+}
+
+https://{$CADDY_HOST}:3444 {
+	reverse_proxy 127.0.0.1:3001
+}
+
+# Prometheus and Alertmanager have no login of their own; the snippet is the gitignored bcrypt line the server run writes.
+https://{$CADDY_HOST}:9443 {
+	import /etc/caddy/generated/basic-auth.caddy
+	reverse_proxy 127.0.0.1:9090
+}
+
+https://{$CADDY_HOST}:9444 {
+	import /etc/caddy/generated/basic-auth.caddy
+	reverse_proxy 127.0.0.1:9093
+}

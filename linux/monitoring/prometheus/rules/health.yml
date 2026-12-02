@@ -78,3 +78,48 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "{{ $labels.instance }} has waited over 8 days for a reboot"
+
+      # The SMART exporter (smart_device in a host's host_vars): the disk's own verdict, and what wears it out.
+      - alert: DiskSmartFailing
+        expr: smartctl_device_smart_status == 0
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "The disk {{ $labels.device }} of {{ $labels.instance }} reports SMART failure: back it up now"
+
+      - alert: DiskSectorsReallocated
+        expr: increase(smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Reallocated_Event_Count", attribute_value_type="raw"}[1d]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The disk {{ $labels.device }} of {{ $labels.instance }} moved sectors away from bad ones today"
+
+      # The normalized value starts at 100 and the vendor's threshold is where it gives up; 20 above it is time to buy one.
+      - alert: DiskWornOut
+        expr: |
+          smartctl_device_attribute{attribute_name="Wear_Leveling_Count", attribute_value_type="value"}
+          < on(instance, device) smartctl_device_attribute{attribute_name="Wear_Leveling_Count", attribute_value_type="thresh"} + 20
+        labels: {severity: warning}
+        annotations:
+          summary: "The SSD {{ $labels.device }} of {{ $labels.instance }} is close to the end of its writes"
+
+      - alert: DiskHot
+        expr: smartctl_device_temperature{temperature_type="current"} > 60
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "The disk {{ $labels.device }} of {{ $labels.instance }} is at {{ $value }} °C"
+
+      # What the weekly backup read back from the NAS (scripts/backup_verify.py on pi-1).
+      - alert: BackupCopyBroken
+        expr: fleet_backup_verified == 0
+        labels: {severity: critical}
+        annotations:
+          summary: "The newest copy of {{ $labels.source }} on the NAS did not read back whole"
+
+      # Saturday's backup plus a day: a copy older than 8 days means at least one run did not reach it.
+      - alert: BackupCopyStale
+        expr: time() - fleet_backup_newest_timestamp_seconds > 8 * 86400
+        labels: {severity: warning}
+        annotations:
+          summary: "The newest copy of {{ $labels.source }} on the NAS is {{ $value | humanizeDuration }} old"
+

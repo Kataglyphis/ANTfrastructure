@@ -1,0 +1,37 @@
+---
+# One container from a compose file in files/ under Docker or rootful nerdctl (compose_cli), on its pinned image; recreated on a new file, pin or stop.
+- name: "{{ compose_service }}: the compose directory exists"
+  ansible.builtin.file:
+    path: "/etc/{{ compose_service }}"
+    state: directory
+    mode: "0755"
+
+- name: "{{ compose_service }}: put the compose file and its .env in place"
+  ansible.builtin.copy:
+    src: "{{ item.src | default(omit) }}"
+    content: "{{ item.content | default(omit) }}"
+    dest: "/etc/{{ compose_service }}/{{ item.dest }}"
+    mode: "0644"
+  loop: "{{ [{'src': compose_source, 'dest': 'compose.yaml'}] + ([{'content': compose_env, 'dest': '.env'}] if compose_env is defined else []) }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  register: compose_files
+
+- name: "{{ compose_service }}: which image does the container have, and does it run?"
+  ansible.builtin.command:
+    argv: ["{{ compose_cli }}", inspect, --format, "{{ '{{' }}.Config.Image{{ '}}' }} {{ '{{' }}.State.Running{{ '}}' }}", "{{ compose_service }}"]
+  register: compose_running
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# nerdctl notices neither a new file nor a new pin by itself, so both recreate it, as a stopped container does.
+- name: "{{ compose_service }}: start it on the pinned image"
+  ansible.builtin.command:
+    cmd: "{{ compose_cli }} compose -f /etc/{{ compose_service }}/compose.yaml up -d --force-recreate"
+    chdir: "/etc/{{ compose_service }}"
+  vars:
+    compose_image: "{{ (lookup('ansible.builtin.file', compose_source) | from_yaml).services[compose_service].image }}"
+  when: compose_files.changed or compose_running.rc != 0 or
+        (compose_running.stdout | trim | regex_replace('^(docker\.io|quay\.io)/', '')) != (compose_image | regex_replace('^(docker\.io|quay\.io)/', '')) ~ ' true'
+  changed_when: true

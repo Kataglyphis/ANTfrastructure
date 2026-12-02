@@ -8,16 +8,35 @@ monitored the next morning.
 | --- | --- | --- | --- |
 | node_exporter | every Linux host (`linux` group), a container `prom/node-exporter` | 9100 | [`monitoring-agents.yml`](../ansible/playbooks/monitoring-agents.yml) |
 | windows_exporter | every Windows host (`windows` group), a service from the MSI | 9182 | [`monitoring-agents.yml`](../ansible/playbooks/monitoring-agents.yml) |
-| Prometheus | pi-1 (`monitoring` group), a container beside Home Assistant | 9090 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
-| Alertmanager | pi-1 | 9093 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
-| Grafana | pi-1 | 3001 (3000 is Semaphore's) | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| Prometheus | pi-1 (`monitoring` group), a container beside Home Assistant | 9090 on localhost, HTTPS 9443 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| Alertmanager | pi-1 | 9093 on localhost, HTTPS 9444 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| Grafana | pi-1 | 3001 on localhost, HTTPS 3444 ([Access](#access)) | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| Caddy | pi-1, HTTPS in front of the four pages | 3443, 3444, 9443, 9444 | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
+| smartctl_exporter | each host with `smart_device` in its `main.yml` (pi-1's SSD), a privileged container | 9633 | [`monitoring-agents.yml`](../ansible/playbooks/monitoring-agents.yml) |
 | blackbox_exporter | pi-1, for the [services](#services) | 9115, localhost only | [`monitoring-server.yml`](../ansible/playbooks/monitoring-server.yml) |
 
-Open `http://<pi-1>:3001` for Grafana as `admin`. The first password is in the gitignored
-`../homeassistant/grafana-admin-password`. The server playbook writes that file once, and Grafana's first start makes the
-login from it. Change the password in Grafana; after that the file no longer holds it, and Grafana never reads it
-again. Prometheus is `http://<pi-1>:9090` and Alertmanager `http://<pi-1>:9093`. All three are open to the trusted
-networks only.
+## Access
+
+Every page is HTTPS through Caddy ([`caddy/Caddyfile`](caddy/Caddyfile)), a container beside the others. Each service
+itself listens on `127.0.0.1` only, so the plain ports no longer answer from the network.
+
+| Page | Address | Login |
+| --- | --- | --- |
+| Semaphore | `https://<pi-1>:3443` | Semaphore's own |
+| Grafana | `https://<pi-1>:3444` | Grafana's own, `admin` |
+| Prometheus | `https://<pi-1>:9443` | `admin` and the password in the gitignored `../homeassistant/monitoring-web-password` |
+| Alertmanager | `https://<pi-1>:9444` | the same |
+
+The four ports are open to `monitoring_trusted_networks` only. The certificates come from Caddy's own CA, which lives
+in the `caddy-data` volume: nothing is asked of Let's Encrypt, and nothing leaves the home network. A browser warns once
+per device. To end the warning, install Caddy's root on the device; it is
+`.../volumes/default/homeassistant_caddy-data/_data/caddy/pki/authorities/local/root.crt` in nerdctl's data on pi-1.
+The server playbook writes the password once and hashes it with Caddy, on stdin. A new password in the file makes the
+next run hash it again. The phone's alert messages name these ports.
+
+Grafana's first password is in the gitignored `../homeassistant/grafana-admin-password`. The server playbook writes that
+file once, and Grafana's first start makes the login from it. Change the password in Grafana; after that the file no
+longer holds it, and Grafana never reads it again.
 
 ## The exporters
 
@@ -35,6 +54,17 @@ writes it for the textfile collector, from two timers. Every minute it writes th
 get_throttled`: under-voltage, a capped clock, throttling and the soft temperature limit, each now and since boot. It
 also writes since when `/var/run/reboot-required` has asked for a reboot. Every hour it writes how many packages apt
 would upgrade. Debian on the Pis writes no reboot marker; `update.yml` decides those reboots from the kernel itself.
+On a host with `fritzbox_address` in its private.yml (pi-1), it also asks the router every minute over UPnP, which
+needs no login. It writes whether the link and the connection are up, the connection's uptime, the line's synced
+speed and the bytes through the WAN.
+
+**The disks' health.** A host with `smart_device` in its tracked `host_vars/<host>/main.yml` runs the SMART exporter
+from [`../ansible/files/smartctl-exporter/compose.yaml`](../ansible/files/smartctl-exporter/compose.yaml). It reads that
+one device every 5 minutes; a USB bridge needs its type after a semicolon (pi-1: `/dev/sda;sat`). pi-1's bridge
+reports the SSD asleep when it is not, so the exporter skips its power-mode check. The image is built for amd64 and
+arm64 only, so sbc-1 (riscv64) has none. srv-1 is a virtual machine and the other Pis run from SD cards, and none of
+them report SMART. Both exporters start through [`tasks/compose-service.yml`](../ansible/tasks/compose-service.yml),
+which recreates a container only on a new file, a new pin or a stop.
 
 **The journal on disk.** A host with `journal_persistent_max_use` in its host_vars keeps its journal in
 `/var/log/journal`, capped at that size (pi-1: 500M). Raspberry Pi OS keeps it in RAM, so after a watchdog reboot
@@ -97,8 +127,17 @@ host_vars).
 | `DiskFillsUp` | a filesystem under half free is full in under three days at its 6-hour rate | 1 h |
 | `FilesystemReadOnly` | a filesystem went read-only | 5 min |
 | `RebootPendingLong` | a host has asked for a reboot for over 8 days | at once |
+| `DiskSmartFailing` | a disk's own SMART verdict is failed | 10 min |
+| `DiskSectorsReallocated` | a disk moved sectors away from bad ones within a day | at once |
+| `DiskWornOut` | an SSD's wear value is within 20 of its vendor's threshold | at once |
+| `DiskHot` | a disk is over 60 °C | 30 min |
 | `ServiceDown` | a [probed service](#services) does not answer | 5 min |
+| `InternetDown` | the router reports the link or the connection down | 3 min |
+| `RouterUnreachable` | the router does not answer its UPnP status | 5 min |
+| `InternetReconnected` | the connection came up again (the line may do so once a night by itself) | at once |
 | `CertificateExpiresSoon` | a probed certificate expires in under 36 hours | 1 h |
+| `BackupCopyBroken` | the newest copy of a source on the NAS did not read back whole ([fleet README](../ansible/README.md#reading-the-copies-back)) | at once |
+| `BackupCopyStale` | the newest copy of a source on the NAS is over 8 days old | at once |
 | `AlertDeliveryFailing` | Alertmanager cannot deliver; since it delivers this one the same way, look in Grafana | 15 min |
 | `AlertRulesFailing`, `MonitoringConfigNotLoaded` | a rule cannot be evaluated, or a new config did not load | 5 min |
 | `SemaphoreTaskHangs` | a Semaphore task has run over 3 hours and blocks the project's one slot | 3 h |
@@ -111,20 +150,31 @@ Home Assistant's `secrets.yaml`, and the server playbook reads it from there. Th
 [`prometheus_alert.yaml`](../homeassistant/config/packages/prometheus_alert.yaml) turns a firing alert into a push and
 a persistent notification, and its end into a push that replaces it. A repeat every 4 hours does not ring again.
 
-To silence an alert, for example during work on a host, open Alertmanager at `http://<pi-1>:9093`, choose *New
+**One outage, one alert.** Every target carries a `host` label: the inventory name for an exporter, and for a probe
+the host that serves it (`host` in `monitoring_probes`; a device without one is its own host). While `HostDown` fires
+for a host, Alertmanager holds back every other alert with the same `host`. While `ControlNodeMemoryLow` fires, it holds
+back pi-1's `ServiceDown` alerts, which a starved pi-1 causes. While `InternetDown` fires, it holds back the probes
+of `host: internet` (`internet-dns`, `internet-https`). A held-back alert still shows at port 9093.
+
+**Warnings wait for the morning.** An alert with `severity: warning` is not sent between 22:00 and 07:00 Berlin
+time; if it still fires at 07:00 it is sent then. A critical alert (a host or service down, power, memory on pi-1, a
+read-only disk) is sent at any hour.
+
+To silence an alert, for example during work on a host, open Alertmanager at `https://<pi-1>:9444`, choose *New
 Silence* and match on `instance`.
 
 ## Services
 
 The blackbox exporter checks what the hosts serve, from pi-1: web pages over HTTP or HTTPS, and ports over TCP. The
 list is `monitoring_probes` in the monitoring host's gitignored host_vars, since it names home addresses. Each probe
-has a `name` (its `instance` label), a `target` (a URL, or `host:port`) and a `module`:
+has a `name` (its `instance` label), a `target` (a URL, or `host:port`), a `module`, and the `host` that serves it:
 
 | Module | Checks |
 | --- | --- |
 | `http_2xx` (default) | the page answers 2xx after redirects; an HTTPS certificate must be valid |
 | `http_self_signed` | the same, the certificate's chain unchecked; its expiry still counts (the webserver) |
 | `tcp_connect` | the port accepts a connection (the NAS share, Garage, MQTT) |
+| `dns_external` | a resolver outside the home network answers a name (`internet-dns`) |
 
 On 2026-12-01 these are Home Assistant, Semaphore, Grafana, the webserver, the three cat cams, the three Tasmota plugs,
 the bitShake reader, Nextcloud, the NAS share, Garage and MQTT. A new probe is a line in the list; the next night's
@@ -139,10 +189,32 @@ A failed task already reaches the phone through Semaphore's own alert.
 
 ## Dashboards
 
-The server playbook downloads two dashboards from grafana.com at a pinned revision. They are *Node Exporter Full*
+**Fleet overview** ([`grafana/dashboards/fleet-overview.json`](grafana/dashboards/fleet-overview.json)) is kept in this
+repository and is the page to open first. It shows the hosts and services up, the alerts firing, the internet and the
+backups at a glance. Below come each host's CPU, memory, temperatures, disks, swap and throttling, the WAN traffic
+against the line's speed, and the power Home Assistant measures. A change to the JSON goes live with the next server
+run. Grafana does not save edits made in its UI to a provisioned dashboard: save them as a copy, or change the JSON.
+
+The server playbook also downloads two dashboards from grafana.com at a pinned revision. They are *Node Exporter Full*
 (1860) and *Windows Server Status Dashboard* (16523). It gives them the one datasource there is. windows_exporter 0.30
 renamed two metrics the Windows dashboard reads, and the playbook rewrites those. A few of its panels still read
 metrics that windows_exporter no longer has (the CPU's frequency in MHz, virtual memory, processes), so those stay empty.
+
+## Home Assistant
+
+[`prometheus_export.yaml`](../homeassistant/config/packages/prometheus_export.yaml) has Home Assistant serve its power
+and energy sensors at `/api/prometheus`: the Tasmota and TP-Link plugs, the bitShake reader, the solar inverter, and
+the grid's import and export. Phones and every other sensor stay out. The endpoint needs a long-lived token. Make one
+in Home Assistant under your profile, *Security*, *Long-lived access tokens*. Then, on pi-1:
+
+```bash
+ ~/ANTfrastructure/linux/monitoring/set-homeassistant-token.sh '<token>'   # the leading space keeps it out of the history
+```
+
+[`set-homeassistant-token.sh`](set-homeassistant-token.sh) asks Home Assistant once whether it accepts the token, and
+stores nothing if it does not: a few refused logins get an address banned, 127.0.0.1 too. It writes the gitignored
+`../homeassistant/prometheus-token`, runs the server playbook, and waits until Prometheus reads the sensors. Until then
+the `homeassistant` job has no target and the energy panel stays empty.
 
 ## Backup
 
@@ -172,5 +244,7 @@ short-lived certificates. On pi-1:
 
 ## Not covered
 
-Logs, traces, application metrics, and TLS or basic auth on the exporters; the firewall is their only protection.
+Logs, traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
+Semaphore's own login is still read from `semaphore.env` through compose's `env_file`, whose values nerdctl writes
+into the command line it logs.
 Everything runs on pi-1, so pi-1 itself going down raises no alert. An external dead man's switch would close that gap.

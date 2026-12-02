@@ -24,7 +24,7 @@ automation:
                   data:
                     notification_id: "{{ tag }}"
                     title: "Fleet: {{ repeat.item.labels.alertname }}"
-                    message: "{{ summary }}. Details in Grafana and Alertmanager, ports 3001 and 9093 on this host."
+                    message: "{{ summary }}. Details in Grafana and Alertmanager, https ports 3444 and 9444 on this host."
               else:
                 - action: persistent_notification.dismiss
                   data:

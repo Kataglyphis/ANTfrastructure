@@ -93,8 +93,9 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 | `playbooks/find-reachable.yml` | imported first by `update.yml` and `monitoring-agents.yml`: the hosts that answer go into a group, so one that is off never ends a serial play |
 | `playbooks/ping.yml` | lane proof — reach every inventorized host |
 
-**Beyond apt** — per host, set in gitignored `host_vars/<host>.yml`
-(template: `host_vars/pi-2.yml.example`):
+**Beyond apt** — per host, set in the tracked `host_vars/<host>/main.yml`. Addresses, users, paths and secrets
+are in the gitignored `host_vars/<host>/private.yml` beside it (template: `host_vars/private.yml.example`). Ansible
+reads both; once a host has its directory, a plain `host_vars/<host>.yml` is no longer read.
 
 | Flag | Effect |
 | --- | --- |
@@ -114,7 +115,7 @@ this way; any apt-based Linux works, not only Pis):
 ```bash
 cd linux/ansible
 # 1. inventory: add the host key, values in gitignored host_vars:
-cp inventory/host_vars/pi-2.yml.example inventory/host_vars/<name>.yml  # fill in
+mkdir inventory/host_vars/<name> && cp inventory/host_vars/private.yml.example inventory/host_vars/<name>/private.yml  # fill in
 # 2. hand out the key:
 ssh-copy-id -i .ssh/id_ed25519.pub <user>@<address>
 ssh-keyscan -t ed25519 <address> >> .ssh/known_hosts
@@ -126,14 +127,15 @@ ssh-keyscan -t ed25519 <address> >> .ssh/known_hosts
 
 **The schedule** is Semaphore's, in Europe/Berlin: on **Sundays** the Tasmota plugs at 03:30, the
 bitShake reader at 03:40, Windows at 03:50 and *Update the fleet* at **04:30**; *Back up to the
-NAS* on **Saturdays 07:00**. Each night *Deploy the exporters* runs at 02:17. *Deploy the monitoring server* follows at 02:47. The three small lanes were steps inside `update.yml` until 2026-11-29;
+NAS* on **Saturdays 07:00**. Each night *Deploy the exporters* runs at 02:17. *Deploy the monitoring server* follows at 02:47. *Check for drift*
+runs on Saturdays at 06:00, before the backup. The three small lanes were steps inside `update.yml` until 2026-11-29;
 as tasks of their own each has its log and its red or green, and they run first because the
 fleet's update may reboot pi-1 two minutes after it ends. A run that was due while the Pi was off
 is not caught up; start it from the UI.
 
 ## Semaphore UI
 
-`http://<pi-1>:3000`, the `semaphore` service in
+`https://<pi-1>:3443` through Caddy ([monitoring § Access](../monitoring/README.md#access)); the `semaphore` service in
 [`../homeassistant/compose.yaml`](../homeassistant/compose.yaml). The login is `SEMAPHORE_ADMIN`
 and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env`.
 
@@ -144,7 +146,7 @@ and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env
 | Inventory `fleet` | `inventory/hosts.yml` |
 | Variable group `fleet` | turns on `ansible.posix.profile_tasks`, which ends each log with its 10 slowest tasks |
 | Task templates | one per playbook, all but `bootstrap-fleet.yml`, which asks for a password. The dry run passes `--check --diff`. |
-| Schedules | the seven above |
+| Schedules | the eight above |
 
 `scripts/semaphore-setup.sh` creates all of it over Semaphore's API and, run again, updates it in
 place: change a schedule or add a playbook in its `templates` list, never only in the UI.
@@ -163,7 +165,7 @@ entries prove its checks can fail. Not covered: the real API, and a run.
   printf 'from="127.0.0.1,::1" %s\n' "$(cat linux/ansible/.ssh/id_ed25519.pub)" >> ~/.ssh/authorized_keys
   printf '127.0.0.1 %s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" >> linux/ansible/.ssh/known_hosts
   ```
-  and `ansible_host: 127.0.0.1` with `ansible_user` in `host_vars/pi-1.yml`.
+  and `ansible_host: 127.0.0.1` with `ansible_user` in `host_vars/pi-1/private.yml`.
 - The image's Ansible is the full community package and is updated with the image. The tag is
   pinned in the compose file, and Renovate proposes each new one. The weekly update pulls what the
   live checkout pins. The host then recreates Semaphore after the run
@@ -319,7 +321,7 @@ was taken over. That user cannot delete a snapshot.
    wrong password fails earlier, with `error(13)`. Put the share into `backup_nas_share`.
 3. **The age key**: `age-keygen` with no `-o` prints the key and writes no file, so pi-1 is fine.
    Copy all three lines into the password manager and put the `age1...` public key into
-   `backup_age_recipients` in `host_vars/pi-1.yml`. The `AGE-SECRET-KEY-...` line goes nowhere
+   `backup_age_recipients` in `host_vars/pi-1/private.yml`. The `AGE-SECRET-KEY-...` line goes nowhere
    else: that one key opens every bundle, and the bundles hold the Borg passphrase and the Home
    Assistant backup key.
 4. **Home Assistant encrypts its own backups**: Settings → System → Backups → Backup settings →
@@ -335,7 +337,20 @@ CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_del
 `backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_aio_repo` and
 `backup_nextcloud_aio_archives_list`, `backup_max_age_hours`, `backup_homeassistant_keep`,
 `backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
-that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/pi-2.yml.example`.
+that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/private.yml.example`.
+
+### Reading the copies back
+
+At the end of each run, with the share still mounted, [`scripts/backup_verify.py`](scripts/backup_verify.py) reads the
+newest copy of each source back:
+
+- the age bundle's header names every key of `backup_age_recipients`, and a payload follows it;
+- Home Assistant's archive opens, and its `backup.json` has a name and a date;
+- the Borg mirror has its `config` and an index.
+
+It needs no key. So it proves a copy whole and current, not that it decrypts; the key stays in the password manager.
+node_exporter's textfile collector takes the result. Prometheus raises `BackupCopyBroken` and `BackupCopyStale` on it
+([monitoring](../monitoring/README.md#alerts)).
 
 ### Restoring
 
@@ -377,6 +392,11 @@ without them. By hand on pi-1, ansible-lint runs in a throwaway container, so no
 pi-heavy nerdctl run --rm -v "$PWD:/w:ro" -w /w docker.io/library/python:3.13-slim \
   sh -c 'pip install -q ansible==14.4.0 ansible-lint==26.11.1 && ansible-lint playbooks tasks'
 ```
+
+**Drift.** [`scripts/drift_check.py`](scripts/drift_check.py) runs the two monitoring playbooks with `--check` and
+Ansible's JSON callback. It fails when a task would change something. Semaphore runs it as *Check for drift*. A host
+changed by hand, or a run that did not finish, then reaches the phone like any failed task. `update.yml` is left out:
+its dry run always has packages to install.
 
 The config skips two rules of house style (task names that lead with a template, and lower-case ones). It only warns on
 the `curl` calls to the Tasmota plugs and the bitShake reader, the venv's `state: latest`, and one Jinja spacing.

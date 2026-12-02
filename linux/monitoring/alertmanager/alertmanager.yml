@@ -6,6 +6,31 @@ route:
   group_interval: 5m
   # The phone app gets a push only while connected, so a firing alert is sent again.
   repeat_interval: 4h
+  routes:
+    # A warning waits for the morning; a critical alert does not.
+    - matchers: ['severity="warning"']
+      receiver: home-assistant
+      mute_time_intervals: [night]
+
+time_intervals:
+  - name: night
+    time_intervals:
+      - times:
+          - {start_time: "22:00", end_time: "24:00"}
+          - {start_time: "00:00", end_time: "07:00"}
+        location: Europe/Berlin
+
+# One outage, one alert: what a host that is down or starved also breaks is not reported on its own.
+inhibit_rules:
+  - source_matchers: ['alertname="HostDown"']
+    target_matchers: ['alertname!="HostDown"']
+    equal: [host]
+  # Without the internet, the outside probes fail too.
+  - source_matchers: ['alertname="InternetDown"']
+    target_matchers: ['alertname="ServiceDown"', 'host="internet"']
+  - source_matchers: ['alertname="ControlNodeMemoryLow"']
+    target_matchers: ['alertname="ServiceDown"']
+    equal: [host]
 
 receivers:
   - name: home-assistant

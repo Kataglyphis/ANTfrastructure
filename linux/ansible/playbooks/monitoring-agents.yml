@@ -12,10 +12,8 @@
   # One host at a time: a firewall mistake costs one host its SSH, not the fleet.
   serial: 1
   vars:
-    agents_compose_dir: /etc/node-exporter
     agents_files: "{{ playbook_dir }}/../files/node-exporter"
-    agents_compose_source: "{{ agents_files }}/compose.yaml"
-    agents_image: "{{ (lookup('ansible.builtin.file', agents_compose_source) | from_yaml).services['node-exporter'].image }}"
+    compose_cli: "{{ 'docker' if agents_runtime.stdout == 'docker' else 'nerdctl' }}"
   environment:
     # An SSH session without a login shell has no sbin in PATH, and nerdctl needs iptables from there.
     PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -96,6 +94,19 @@
       ansible.builtin.include_tasks: ../tasks/disabled-units.yml
       when: disabled_units | default([]) | length > 0
 
+    - name: Let the monitoring host reach the SMART exporter, and no one else
+      community.general.ufw:
+        rule: "{{ item.rule }}"
+        port: "9633"
+        proto: tcp
+        from_ip: "{{ item.from }}"
+        insert: "{{ item.at }}"
+        comment: smartctl_exporter, monitoring host only
+      loop:
+        - {rule: allow, from: "{{ monitoring_host_ip }}", at: 1}
+        - {rule: deny, from: any, at: 2}
+      when: smart_device is defined and not (ansible_check_mode and agents_ufw.rc != 0)
+
     # Docker where it runs (srv-1), else rootful nerdctl; a host with neither gets nerdctl-full.
     - name: Which container runtime does the host have?
       ansible.builtin.shell: |
@@ -127,8 +138,15 @@
         src: "{{ agents_files }}/{{ item }}"
         dest: "/etc/systemd/system/{{ item }}"
         mode: "0644"
-      loop: [fleet-textfile@.service, fleet-textfile-fast.timer, fleet-textfile-apt.timer]
+      loop: [fleet-textfile@.service, fleet-textfile-fast.timer, fleet-textfile-apt.timer, fleet-textfile-fritzbox.timer]
       register: agents_textfile_units
+
+    - name: Tell fleet-textfile.sh the router's address
+      ansible.builtin.copy:
+        dest: /etc/default/fleet-textfile
+        content: "FRITZBOX_ADDRESS={{ fritzbox_address }}\n"
+        mode: "0644"
+      when: fritzbox_address is defined
 
     - name: Start the timers now and at boot
       ansible.builtin.systemd_service:
@@ -136,40 +154,21 @@
         enabled: true
         state: started
         daemon_reload: "{{ agents_textfile_units.changed }}"
-      loop: [fleet-textfile-fast.timer, fleet-textfile-apt.timer]
+      loop: "{{ ['fleet-textfile-fast.timer', 'fleet-textfile-apt.timer'] + (['fleet-textfile-fritzbox.timer'] if fritzbox_address is defined else []) }}"
 
-    - name: The compose file's directory exists
-      ansible.builtin.file:
-        path: "{{ agents_compose_dir }}"
-        state: directory
-        mode: "0755"
-
-    - name: Put the compose file in place
-      ansible.builtin.copy:
-        src: "{{ agents_compose_source }}"
-        dest: "{{ agents_compose_dir }}/compose.yaml"
-        mode: "0644"
-      register: agents_compose_file
-
-    - name: Which image does the container have, and does it run?
-      ansible.builtin.command:
-        argv: ["{{ agents_cli }}", inspect, --format, "{{ '{{' }}.Config.Image{{ '}}' }} {{ '{{' }}.State.Running{{ '}}' }}", node-exporter]
+    - name: Run node_exporter
+      ansible.builtin.include_tasks: ../tasks/compose-service.yml
       vars:
-        agents_cli: "{{ 'docker' if agents_runtime.stdout == 'docker' else 'nerdctl' }}"
-      register: agents_running_image
-      changed_when: false
-      failed_when: false
-      check_mode: false
+        compose_service: node-exporter
+        compose_source: "{{ agents_files }}/compose.yaml"
 
-    # Recreated only on a new compose file, a new pin or a stopped container: nerdctl does not notice the first two by itself.
-    - name: Start node_exporter on the pinned image
-      ansible.builtin.command:
-        cmd: "{{ agents_cli }} compose -f {{ agents_compose_dir }}/compose.yaml up -d --force-recreate"
+    - name: Run the SMART exporter for the host's disk
+      ansible.builtin.include_tasks: ../tasks/compose-service.yml
+      when: smart_device is defined
       vars:
-        agents_cli: "{{ 'docker' if agents_runtime.stdout == 'docker' else 'nerdctl' }}"
-      when: agents_compose_file.changed or agents_running_image.rc != 0 or
-            (agents_running_image.stdout | trim | regex_replace('^docker\.io/', '')) != agents_image ~ ' true'
-      changed_when: true
+        compose_service: smartctl-exporter
+        compose_source: "{{ playbook_dir }}/../files/smartctl-exporter/compose.yaml"
+        compose_env: "SMART_DEVICE={{ smart_device }}\n"
 
     - name: node_exporter answers
       ansible.builtin.uri:

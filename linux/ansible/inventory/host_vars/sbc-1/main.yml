@@ -1,0 +1,5 @@
+---
+# sbc-1: the SpacemiT K3. Its address and user are in the gitignored private.yml beside this file.
+
+# Units this host must not run (tasks/disabled-units.yml): the SpacemiT kernel has no dm_multipath and the host one local disk; automatic crash upload is on, whoopsie is off.
+disabled_units: [multipathd.socket, multipathd.service, apport-autoreport.path, apport-autoreport.timer, apport-autoreport.service]

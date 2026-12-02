@@ -80,11 +80,15 @@ t_assert_eq "playbooks/update-windows.yml" "$(_playbook_of "$(_scheduled '50 3 *
 t_case "the exporters deploy nightly, and the monitoring server after them, since it writes the targets they serve"
 t_assert_eq "playbooks/monitoring-agents.yml" "$(_playbook_of "$(_scheduled '17 2 * * *')")"
 t_assert_eq "playbooks/monitoring-server.yml" "$(_playbook_of "$(_scheduled '47 2 * * *')")"
-t_assert_eq "7" "$(rows project_1_schedules 'length')"
+t_assert_eq "8" "$(rows project_1_schedules 'length')"
+
+t_case "the drift check runs Saturday 06:00 as a Python script, before the backup at 07:00"
+t_assert_eq "scripts/drift_check.py python" "$(_playbook_of "$(_scheduled '0 6 * * 6')") $(rows project_1_templates '.[] | select(.name == "Check for drift") | .app')"
+t_assert_ok test -x "${ANSIBLE_DIR}/scripts/drift_check.py"
 
 t_case "only the dry run passes ansible-playbook arguments, each its own list item"
 t_assert_eq '["--check","--diff"]' "$(rows project_1_templates '.[] | select(.name == "Deploy the exporters (dry run)") | .arguments')"
-t_assert_eq "[]" "$(rows project_1_templates '[.[] | select(.name != "Deploy the exporters (dry run)") | .arguments] | unique | .[]')"
+t_assert_eq "[]" "$(rows project_1_templates '[.[] | select(.name != "Deploy the exporters (dry run)" and .name != "Check for drift") | .arguments] | unique | .[]')"
 
 t_case "the backup and the update keep the names Home Assistant's overdue watchdogs count green runs by"
 _package="${ANSIBLE_DIR}/../homeassistant/config/packages/semaphore_alert.yaml"

@@ -8,7 +8,11 @@
     server_repo: "{{ playbook_dir }}/../../.."
     server_generated: "{{ server_repo }}/linux/monitoring/generated"
     server_compose: linux/homeassistant/compose.yaml
-    server_services: [prometheus, alertmanager, grafana, blackbox]
+    # The hosts with smart_device in their host_vars run the SMART exporter.
+    server_smart_hosts: >-
+      {{ groups['linux'] | map('extract', hostvars) | selectattr('smart_device', 'defined')
+         | map(attribute='inventory_hostname') | list }}
+    server_services: [prometheus, alertmanager, grafana, blackbox, caddy]
     # Pinned grafana.com revisions; see ../../monitoring/README.md#dashboards.
     server_dashboards:
       - {file: node-exporter-full.json, id: 1860, revision: 46}
@@ -22,7 +26,7 @@
         path: "{{ server_generated }}/{{ item }}"
         state: directory
         mode: "0700"
-      loop: [targets, alertmanager, dashboards, secrets]
+      loop: [targets, alertmanager, dashboards, secrets, caddy]
 
     # One entry per host at the address Ansible reaches it at (127.0.0.1 for this host), named by its inventory name.
     - name: Write the scrape targets from the inventory
@@ -30,22 +34,24 @@
         dest: "{{ server_generated }}/targets/{{ item.job }}.json"
         content: |
           [{% for h in item.hosts %}
-            {"targets": ["{{ hostvars[h].ansible_host | default(h) }}:{{ item.port }}"], "labels": {"instance": "{{ h }}"}}{{ '' if loop.last else ',' }}
+            {"targets": ["{{ hostvars[h].ansible_host | default(h) }}:{{ item.port }}"], "labels": {"instance": "{{ h }}", "host": "{{ h }}"}}{{ '' if loop.last else ',' }}
           {% endfor %}]
         mode: "0600"
       loop:
         - {job: node, hosts: "{{ groups['linux'] }}", port: "{{ node_exporter_port }}"}
         - {job: windows, hosts: "{{ groups['windows'] }}", port: "{{ windows_exporter_port }}"}
+        - {job: smart, hosts: "{{ server_smart_hosts }}", port: 9633}
       loop_control:
         label: "{{ item.job }}: {{ item.hosts | join(', ') }}"
 
-    # Each probe: name (the instance label), target (a URL, or host:port for tcp_connect) and module (default http_2xx).
+    # Each probe: name (instance), target (a URL or host:port), module (default http_2xx), host (the one serving it, for inhibition).
     - name: Write the service probes from monitoring_probes
       ansible.builtin.copy:
         dest: "{{ server_generated }}/targets/probes.json"
         content: |
           [{% for p in monitoring_probes | default([]) %}
-            {"targets": ["{{ p.target }}"], "labels": {"instance": "{{ p.name }}", "module": "{{ p.module | default('http_2xx') }}"}}{{ '' if loop.last else ',' }}
+            {"targets": ["{{ p.target }}"],
+             "labels": {"instance": "{{ p.name }}", "module": "{{ p.module | default('http_2xx') }}", "host": "{{ p.host | default(p.name) }}"}}{{ '' if loop.last else ',' }}
           {% endfor %}]
         mode: "0600"
 
@@ -77,6 +83,28 @@
         content: "{{ server_semaphore_env.content | b64decode | regex_search('(?m)^SEMAPHORE_METRICS_PASSWORD=(.*)$', '\\1') | first }}"
         mode: "0600"
       no_log: true
+
+    - name: Is there a token for Home Assistant's metrics?
+      ansible.builtin.stat:
+        path: "{{ server_repo }}/linux/homeassistant/prometheus-token"
+      register: server_ha_token
+
+    # Without the token a placeholder keeps the config valid; the job then has no target, so nothing logs in with it.
+    - name: Hand Prometheus the token for Home Assistant's metrics
+      ansible.builtin.copy:
+        src: "{{ (server_repo + '/linux/homeassistant/prometheus-token') if server_ha_token.stat.exists else omit }}"
+        content: "{{ omit if server_ha_token.stat.exists else 'no-token-yet' }}"
+        remote_src: "{{ server_ha_token.stat.exists }}"
+        dest: "{{ server_generated }}/secrets/homeassistant-token"
+        mode: "0600"
+      no_log: true
+
+    # Without the token there is no target: Home Assistant would ban 127.0.0.1 for the failed logins, and with it the alert webhooks.
+    - name: Scrape Home Assistant only with its token
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/targets/homeassistant.json"
+        content: "{{ ([{'targets': ['127.0.0.1:8123']}] if server_ha_token.stat.exists else []) | to_json }}\n"
+        mode: "0600"
 
     # force: false: written once, the first start of Grafana makes the admin login with it.
     - name: Give Grafana an admin password, once
@@ -110,15 +138,79 @@
       loop_control:
         label: "{{ item.item.file }}"
 
-    - name: Open Grafana, Prometheus and Alertmanager to the trusted networks
-      community.general.ufw:
-        rule: allow
-        port: "{{ item.0 }}"
-        proto: tcp
-        from_ip: "{{ item.1 }}"
-        comment: "{{ 'Grafana' if item.0 == '3001' else 'Prometheus' if item.0 == '9090' else 'Alertmanager' }}, trusted networks only"
-      loop: "{{ ['3001', '9090', '9093'] | product(monitoring_trusted_networks) | list }}"
-      become: true
+    # Found on the host: Semaphore's container mounts linux/ansible only, so a lookup there would find none.
+    - name: Find the dashboards kept in the repository
+      ansible.builtin.find:
+        paths: "{{ server_repo }}/linux/monitoring/grafana/dashboards"
+        patterns: "*.json"
+      register: server_repo_dashboards
+
+    - name: Provision them
+      ansible.builtin.copy:
+        src: "{{ item.path }}"
+        dest: "{{ server_generated }}/dashboards/{{ item.path | basename }}"
+        remote_src: true
+        mode: "0600"
+      loop: "{{ server_repo_dashboards.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    - name: Tell Caddy the address its certificates are for
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/caddy/caddy.env"
+        content: "CADDY_HOST={{ monitoring_address }}\n"
+        mode: "0600"
+
+    # Written once; Prometheus and Alertmanager ask for it behind Caddy, as admin.
+    - name: Give the monitoring's web pages a password, once
+      ansible.builtin.copy:
+        dest: "{{ server_repo }}/linux/homeassistant/monitoring-web-password"
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}\n"
+        mode: "0600"
+        force: false
+      no_log: true
+
+    - name: Has the password changed since Caddy's login line was made?
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ server_repo }}/linux/homeassistant/monitoring-web-password"
+        - "{{ server_generated }}/caddy/basic-auth.caddy"
+      register: server_web_auth
+
+    - name: Is a new login line due?
+      ansible.builtin.set_fact:
+        server_web_renew: "{{ not server_web_auth.results[1].stat.exists or server_web_auth.results[0].stat.mtime > server_web_auth.results[1].stat.mtime }}"
+
+    - name: Read the compose file for Caddy's image
+      ansible.builtin.slurp:
+        src: "{{ server_repo }}/{{ server_compose }}"
+      register: server_compose_file
+
+    - name: Read the password
+      ansible.builtin.slurp:
+        src: "{{ server_repo }}/linux/homeassistant/monitoring-web-password"
+      register: server_web_password
+      when: server_web_renew
+      no_log: true
+
+    # Hashed by Caddy itself with the password on stdin, so it never shows in a process list.
+    - name: Hash it for Caddy's login line
+      ansible.builtin.command:
+        argv: [nerdctl, run, --rm, -i, "{{ (server_compose_file.content | b64decode | from_yaml).services.caddy.image }}", caddy, hash-password]
+        stdin: "{{ server_web_password.content | b64decode | trim }}"
+      when: server_web_renew
+      register: server_web_hash
+      changed_when: false
+      no_log: true
+
+    - name: Write Caddy's login line
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/caddy/basic-auth.caddy"
+        content: "basic_auth {\n\tadmin {{ server_web_hash.stdout_lines | last }}\n}\n"
+        mode: "0600"
+      when: server_web_renew
+      no_log: true
 
     - name: Start the containers (a changed compose file recreates them)
       ansible.builtin.command:
@@ -147,11 +239,11 @@
       changed_when: false
       check_mode: false
 
-    - name: Reload Prometheus and Alertmanager on their current config
+    - name: Reload Prometheus, Alertmanager and the blackbox exporter on their current config
       ansible.builtin.uri:
         url: "http://127.0.0.1:{{ item }}/-/reload"
         method: POST
-      loop: ["9090", "9093"]
+      loop: ["9090", "9093", "9115"]
       changed_when: false
 
     # File discovery rereads the target files within a few seconds; a scrape every 30 s.
@@ -175,3 +267,40 @@
       retries: 20
       delay: 3
       check_mode: false
+
+    - name: Each page answers through Caddy's HTTPS
+      ansible.builtin.uri:
+        url: "https://{{ monitoring_address }}:{{ item.port }}{{ item.path }}"
+        validate_certs: false
+        status_code: [200, 401]
+      loop:
+        - {port: 3443, path: /api/ping}
+        - {port: 3444, path: /api/health}
+        - {port: 9443, path: /-/ready}
+        - {port: 9444, path: /-/ready}
+      register: server_https
+      until: server_https.status in [200, 401]
+      retries: 10
+      delay: 3
+      check_mode: false
+
+    # Open only once the HTTPS ports answer, so a broken Caddy never leaves the pages unreachable and the old ports shut.
+    - name: Open Caddy's ports to the trusted networks
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.0 }}"
+        proto: tcp
+        from_ip: "{{ item.1 }}"
+        comment: "{{ {'3443': 'Semaphore', '3444': 'Grafana', '9443': 'Prometheus', '9444': 'Alertmanager'}[item.0] }} over HTTPS, trusted networks only"
+      loop: "{{ ['3443', '3444', '9443', '9444'] | product(monitoring_trusted_networks) | list }}"
+      become: true
+
+    - name: Close the plain ports the services had before Caddy
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.0 }}"
+        proto: tcp
+        from_ip: "{{ item.1 }}"
+        delete: true
+      loop: "{{ ['3000', '3001', '9090', '9093'] | product(monitoring_trusted_networks + monitoring_retired_networks | default([])) | list }}"
+      become: true

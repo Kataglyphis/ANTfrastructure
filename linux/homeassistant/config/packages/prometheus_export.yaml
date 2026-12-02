@@ -1,0 +1,14 @@
+# Home Assistant's power and energy sensors for Prometheus (../../../monitoring/README.md#home-assistant); phones and the rest stay out.
+prometheus:
+  namespace: hass
+  filter:
+    include_entity_globs:
+      - sensor.bitshake_*_power
+      - sensor.tasmota_energy_power*
+      - sensor.tasmota_energy_total*
+      - sensor.*_current_consumption
+      - sensor.*_total_consumption
+      - sensor.hannemann_total_output_power
+      - sensor.hannemann_total_lifetime_energy_output
+      - sensor.netzbezug
+      - sensor.netzeinspeisung
