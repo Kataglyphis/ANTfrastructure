@@ -104,6 +104,26 @@ Describe 'WindowsOrtPayload.Common: staging' {
         }
     }
 
+    It 'stages the DNNL provider with its dnnl.dll and oneDNN''s texts without -All, and refuses a partial DNNL EP first (mutation)' {
+        Invoke-PayloadCase -Unstaged { param($c)
+            $bin = Join-Path $c.Chain 'bin'
+            $stage = { param([switch]$All) @(Copy-ChainOrtBeside -OnnxRoot $c.Chain -Destination $c.Release -All:$All) }
+            New-OrtTestPe -Path (Join-Path $bin 'onnxruntime_providers_dnnl.dll') -Text @('dnnl provider')
+            Assert-Throws { & $stage } 'no dnnl.dll' -MessagePattern 'no dnnl\.dll'
+            New-OrtTestPe -Path (Join-Path $bin 'dnnl.dll') -Text @('onednn')
+            Write-TestFileTree -Root $c.Chain -Files @{ 'licenses/onednn/LICENSE' = 'Apache License 2.0' }
+            Assert-Throws { & $stage } 'one text' -MessagePattern 'THIRD-PARTY-PROGRAMS: oneDNN would ship without its licence'
+            Assert-False (Test-Path -LiteralPath (Join-Path $c.Release 'onnxruntime.dll')) 'a refusal changes no destination'
+            Write-TestFileTree -Root $c.Chain -Files @{ 'licenses/onednn/THIRD-PARTY-PROGRAMS' = 'Xbyak' }
+            $want = 'DirectML.dll,LICENSE,THIRD-PARTY-PROGRAMS,dnnl.dll,onnxruntime.dll,onnxruntime_providers_dnnl.dll,onnxruntime_providers_shared.dll'
+            Assert-Equal $want (Get-SortedLeaf (& $stage)) 'the default set plus the DNNL EP'
+            Assert-Equal (Get-FileHash -LiteralPath (Join-Path $bin 'dnnl.dll')).Hash (Get-FileHash -LiteralPath (Join-Path $c.Release 'dnnl.dll')).Hash 'the chain''s dnnl.dll'
+            Assert-Equal 'Xbyak' ([IO.File]::ReadAllText((Join-Path $c.Release 'licenses\onednn\THIRD-PARTY-PROGRAMS'))) 'the texts beside it'
+            Assert-Equal '' (Get-PayloadRefusal $c) 'G6 passes the DNNL EP beside the core'
+            Assert-True ((& $stage -All) -contains (Join-Path $c.Release 'licenses\onednn\LICENSE')) '-All ships the texts too'
+        }
+    }
+
     It 'stages the chain GenAI beside a staged ORT, and the payload proves with it' {
         Invoke-PayloadCase -Unstaged { param($c)
             $genAi = New-GenAiInstall -Case $c

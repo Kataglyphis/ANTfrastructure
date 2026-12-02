@@ -27,6 +27,8 @@ $script:WbtTrtEpPins = @{
 $script:WbtSourcePins = @{
     ONNXRUNTIME_WINDOWS_SOURCE_COMMIT = 'ort-commit-52'
     ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT = 'genai-commit-53'
+    ORT_DNNL_WINDOWS_VERSION = 'dnnl-tag-54'
+    ORT_DNNL_WINDOWS_COMMIT = 'dnnl-commit-55'
 }
 
 function New-WbtFakeMediaVersionTable {
@@ -165,6 +167,7 @@ Describe 'Get-MediaMergeVersionArg' {
         # Compile-only core inputs the merge Dockerfile declares no ARG for:
         Assert-False ($merge.Contains('ONNXRUNTIME_WINDOWS_SOURCE_COMMIT')) 'the source commit is a compile-only input'
         Assert-False ($merge.Contains('ORT_QNN_EP_CORE_COMMIT')) 'the QNN header commit is a compile-only input'
+        Assert-False ($merge.Contains('ORT_DNNL_WINDOWS_COMMIT')) 'the oneDNN pin is a compile-only input'
         Assert-False ($merge.Contains('NV_CODEC_HEADERS_REF')) 'NV_CODEC_HEADERS_REF is excluded from the merge env'
         Assert-False ($merge.Contains('CUDA_ARCHITECTURES')) 'CUDA_ARCHITECTURES is excluded from the merge env'
         Assert-False ($merge.Contains('AMF_HEADERS_VERSION')) 'AMF_HEADERS_VERSION is excluded from the merge env'

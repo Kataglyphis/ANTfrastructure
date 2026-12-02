@@ -7,7 +7,7 @@ Import-TestRepoModule -Name 'WindowsSourceBuild.Common', 'WindowsNativeProvenanc
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsOrtDmlCheck.Common.psm1') -Force -DisableNameChecking
 $script:OrtScript = 'windows\scripts\build\Build-OnnxFromSource.ps1'
 $script:CpuEpFunction = @('Get-OrtCacheValueFinding', 'Get-OrtCpuEpArgs', 'Get-OrtCpuEpConfigureFinding', 'Get-OrtDnnlNoticeTitle', 'Get-OrtDnnlSource',
-    'Add-OrtWheelNotice', 'Install-OrtDnnlRuntime', 'Get-OrtDnnlWheelFinding')
+    'Get-OrtDnnlPin', 'Assert-OrtDnnlTag', 'Add-OrtWheelNotice', 'Install-OrtDnnlRuntime', 'Get-OrtDnnlWheelFinding')
 
 # A oneDNN checkout as ORT's ExternalProject leaves it: a git clone with an https origin under build\dnnl, and dnnl.dll in its install.
 function New-OrtDnnlTestBuild {
@@ -24,7 +24,9 @@ function New-OrtDnnlTestBuild {
     $null = & git -C $src -c user.email=t@example.invalid -c user.name=t commit -q -m init 2>&1
     $null = & git -C $src tag v3.0.1 2>&1
     $null = & git -C $src remote add origin https://github.com/uxlfoundation/oneDNN.git 2>&1
-    return [pscustomobject]@{ Build = $build; Src = $src; Ort = (Join-Path $Dir 'ort') }
+    # Pin is what this checkout satisfies: its tag and its HEAD.
+    $pin = [pscustomobject]@{ Version = 'v3.0.1'; Commit = "$(& git -C $src rev-parse HEAD)".Trim() }
+    return [pscustomobject]@{ Build = $build; Src = $src; Ort = (Join-Path $Dir 'ort'); Pin = $pin }
 }
 
 Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
@@ -46,7 +48,7 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
     It 'stages dnnl.dll beside onnxruntime.dll with oneDNN''s texts, a provenance manifest and the wheel notice, once' {
         Invoke-InTestDir { param($dir)
             $t = New-OrtDnnlTestBuild -Dir $dir
-            Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort | Out-Null
+            Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $t.Pin | Out-Null
             Assert-Equal 'dnnl bytes' ([IO.File]::ReadAllText((Join-Path $t.Ort 'bin\dnnl.dll'))) 'the install''s dnnl.dll'
             Assert-Equal 'Xbyak BSD-3-Clause' ([IO.File]::ReadAllText((Join-Path $t.Ort 'licenses\onednn\THIRD-PARTY-PROGRAMS'))) 'the checkout''s texts, not the install copy'
             Assert-NativeProvenanceManifest -Path (Join-Path $t.Ort 'provenance\onednn.json') -Root $t.Ort -RequiredFile 'bin\dnnl.dll'
@@ -58,7 +60,7 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
             $once = [IO.File]::ReadAllText($notices)
             Assert-Match ([regex]::Escape("$(Get-OrtDnnlNoticeTitle) v3.0.1")) $once 'the title and version'
             Assert-Match '(?s)--- LICENSE ---.*Apache License 2\.0.*--- THIRD-PARTY-PROGRAMS ---.*Xbyak' $once 'both texts'
-            Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort | Out-Null
+            Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $t.Pin | Out-Null
             Assert-Equal $once ([IO.File]::ReadAllText($notices)) 'a second run appends nothing'
         }
     }
@@ -67,12 +69,12 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
         Invoke-InTestDir { param($dir)
             $t = New-OrtDnnlTestBuild -Dir $dir
             Remove-Item -LiteralPath (Join-Path $t.Ort 'bin\onnxruntime_providers_dnnl.dll')
-            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort } 'no provider' -MessagePattern 'onnxruntime_providers_dnnl\.dll was not installed'
+            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $t.Pin } 'no provider' -MessagePattern 'onnxruntime_providers_dnnl\.dll was not installed'
             [IO.File]::WriteAllText((Join-Path $t.Ort 'bin\onnxruntime_providers_dnnl.dll'), 'provider')
             Write-TestFileTree -Root $t.Build -Files @{ 'dnnl/install/lib/dnnl.dll' = 'second' }
-            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort } 'two dnnl.dll' -MessagePattern 'expected one dnnl\.dll .* found 2'
+            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $t.Pin } 'two dnnl.dll' -MessagePattern 'expected one dnnl\.dll .* found 2'
             Remove-Item -LiteralPath (Join-Path $t.Build 'dnnl\install') -Recurse
-            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort } 'no dnnl.dll' -MessagePattern 'found 0'
+            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $t.Pin } 'no dnnl.dll' -MessagePattern 'found 0'
             Remove-Item -LiteralPath (Join-Path $t.Src '.git') -Recurse -Force
             Assert-Throws { Get-OrtDnnlSource -DnnlRoot (Join-Path $t.Build 'dnnl') } 'no clone' -MessagePattern 'expected one oneDNN checkout .* found 0'
         }
@@ -84,6 +86,33 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
             $null = & git -C $t.Src remote set-url origin 'git@github.com:uxlfoundation/oneDNN.git' 2>&1
             Assert-Throws { Get-OrtDnnlSource -DnnlRoot (Join-Path $t.Build 'dnnl') } 'ssh origin' -MessagePattern 'not an https URL'
         }
+    }
+
+    It 'refuses a built oneDNN at another commit or tag than versions.env pins, before staging anything (mutation)' {
+        Invoke-InTestDir { param($dir)
+            $t = New-OrtDnnlTestBuild -Dir $dir
+            $other = [pscustomobject]@{ Version = $t.Pin.Version; Commit = '51f9bd790743e313bdecc767d8e6c5cc729e07ab' }
+            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $other } 'other commit' -MessagePattern 'pins ORT_DNNL_WINDOWS_VERSION=v3\.0\.1 at ORT_DNNL_WINDOWS_COMMIT=51f9bd79'
+            Assert-False (Test-Path -LiteralPath (Join-Path $t.Ort 'bin\dnnl.dll')) 'nothing staged'
+            $retag = [pscustomobject]@{ Version = 'v3.0.2'; Commit = $t.Pin.Commit }
+            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $retag } 'other tag' -MessagePattern 'ORT built oneDNN v3\.0\.1'
+        }
+    }
+
+    It 'the oneDNN pin is shape-checked, and an empty or placeholder value names where to read it (mutation)' {
+        $ok = @{ ORT_DNNL_WINDOWS_VERSION = 'v3.0.1'; ORT_DNNL_WINDOWS_COMMIT = '51f9bd790743e313bdecc767d8e6c5cc729e07ab' }
+        $pin = Get-OrtDnnlPin -Source $ok
+        Assert-Equal 'v3.0.1|51f9bd790743e313bdecc767d8e6c5cc729e07ab' "$($pin.Version)|$($pin.Commit)" 'both read'
+        Assert-Throws { Get-OrtDnnlPin -Source @{ ORT_DNNL_WINDOWS_COMMIT = $ok.ORT_DNNL_WINDOWS_COMMIT } } 'no tag' -MessagePattern "ORT_DNNL_WINDOWS_VERSION is '' .*DNNL_TAG in ORT's cmake/external/dnnl\.cmake"
+        Assert-Throws { Get-OrtDnnlPin -Source @{ ORT_DNNL_WINDOWS_VERSION = 'v3.0.1'; ORT_DNNL_WINDOWS_COMMIT = 'TODO' } } 'placeholder' -MessagePattern 'git ls-remote https://github\.com/uxlfoundation/oneDNN refs/tags/v3\.0\.1'
+        Assert-Throws { Get-OrtDnnlPin -Source @{ ORT_DNNL_WINDOWS_VERSION = 'v3.0.1'; ORT_DNNL_WINDOWS_COMMIT = $ok.ORT_DNNL_WINDOWS_COMMIT.ToUpper() } } 'upper case' -MessagePattern 'full lowercase commit'
+    }
+
+    It 'ORT''s dnnl.cmake must clone the pinned tag (mutation)' {
+        $pin = [pscustomobject]@{ Version = 'v3.0.1'; Commit = '51f9bd790743e313bdecc767d8e6c5cc729e07ab' }
+        Assert-OrtDnnlTag -DnnlCmakeText "set(DNNL_URL https://github.com/oneapi-src/onednn.git)`r`n# If DNNL_TAG is updated, check MKLML_VERSION`r`nset(DNNL_TAG v3.0.1)`r`n" -Pin $pin
+        Assert-Throws { Assert-OrtDnnlTag -DnnlCmakeText "set(DNNL_TAG v3.7)`n" -Pin $pin } 'moved' -MessagePattern "sets DNNL_TAG 'v3\.7', versions\.env pins ORT_DNNL_WINDOWS_VERSION=v3\.0\.1"
+        Assert-Throws { Assert-OrtDnnlTag -DnnlCmakeText "set(DNNL_URL x)`n" -Pin $pin } 'gone' -MessagePattern "sets DNNL_TAG ''"
     }
 
     It 'the wheel gate wants the provider, the staged dnnl.dll byte for byte and oneDNN''s notice (mutation)' {
@@ -114,10 +143,20 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
             '$cpuEpArgs = @(Get-OrtCpuEpArgs -Arch $onnxTargetArch)',
             '-kleidiSrc $kleidiSrc -webgpuPlan $webgpuPlan -cpuEpArgs $cpuEpArgs',
             'if ($cpuEpCfg.Count -gt 0) { throw',
-            "    Move-OrtProviderBesideCore -OrtInstallDir `$ortInstallDir`n    if (`$cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime",
-            '-webgpuPlan $webgpuPlan -webgpu $webgpu -buildDir $buildDir -cpuEpArgs $cpuEpArgs',
+            "    Move-OrtProviderBesideCore -OrtInstallDir `$ortInstallDir`n    if (`$cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime -BuildDir `$buildDir -OrtInstallDir `$ortInstallDir -Pin `$dnnlPin }",
+            "    if (`$cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') {`n        `$dnnlPin = Get-OrtDnnlPin -Source ([Environment]::GetEnvironmentVariables())`n        Assert-OrtDnnlTag -DnnlCmakeText",
+            '$dnnlPin = $ortExtras.DnnlPin',
+            '-webgpuPlan $webgpuPlan -webgpu $webgpu -buildDir $buildDir -cpuEpArgs $cpuEpArgs -dnnlPin $dnnlPin',
             '-ortInstallDir $ortInstallDir -WebGpuWorkDir $WebGpuWorkDir -cpuEpArgs $cpuEpArgs',
             'if ($dnnlFindings.Count -gt 0) { throw')
+    }
+
+    It 'wiring: the driver forwards the oneDNN pin and the ORT stage mirrors it into the RUN''s env (mutation)' {
+        Assert-TestScriptContains -ScriptPath 'windows\scripts\modules\WindowsBuildDriver.Common.psm1' -ReasonPrefix 'Get-MediaCoreVersionArg forwards' -Literal @(
+            "        # The oneDNN the amd64 DNNL EP clones, checked in the ORT RUN.`n        'ORT_DNNL_WINDOWS_VERSION', 'ORT_DNNL_WINDOWS_COMMIT',")
+        Assert-TestScriptContains -ScriptPath 'windows\Dockerfile.media-builder' -ReasonPrefix 'the ORT RUN carries' -Literal @(
+            'ARG ORT_DNNL_WINDOWS_VERSION', 'ARG ORT_DNNL_WINDOWS_COMMIT',
+            'ORT_DNNL_WINDOWS_VERSION="${ORT_DNNL_WINDOWS_VERSION}"', 'ORT_DNNL_WINDOWS_COMMIT="${ORT_DNNL_WINDOWS_COMMIT}"')
     }
 }
 

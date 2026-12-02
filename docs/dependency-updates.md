@@ -1413,11 +1413,16 @@ invalidate `windows/scripts/patches/llvm/*.patch`, which are written against
 23.1.0's `AArch64InstrInfo.cpp` (they still apply to 23.1.5);
 `Invoke-SourcePatch` stops loudly on one that no longer applies.
 
-ONNX Runtime bump note (2026-09-23, 2026-10-13): four things follow `ONNXRUNTIME_VERSION`.
+ONNX Runtime bump note (2026-09-23, 2026-10-13): five things follow `ONNXRUNTIME_VERSION`.
 - `ORT_WEBGPU_WINDOWS_DAWN_VERSION` and its SHA256 (`bump:hold`) are the Dawn tag
   ORT's own `cmake/deps.txt` names. Re-derive both from that `dawn` row; the rocm
   onnx stage refuses a deps.txt that names another tag, so a forgotten pair fails
   loudly, never silently.
+- `ORT_DNNL_WINDOWS_VERSION` and `ORT_DNNL_WINDOWS_COMMIT` (`bump:hold`) are the oneDNN
+  tag ORT's `cmake/external/dnnl.cmake` clones (`DNNL_TAG`) and that tag's commit
+  (`git ls-remote https://github.com/uxlfoundation/oneDNN refs/tags/<tag>`). The amd64
+  onnx stage refuses a `DNNL_TAG` other than the pin before it builds, and a built
+  checkout at another commit before it stages `dnnl.dll`.
 - `Build-OpencvFromSource.ps1` and `Build-GstreamerFromSource.ps1` carry ORT
   defaults next to `Build-OnnxFromSource.ps1`'s. `sync_versions.py --write` moves
   all three, and `SourceBuild.PinParity` flags one left behind.

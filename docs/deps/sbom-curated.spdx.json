@@ -169,6 +169,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-oneDNN-libdnnl.so.3-beside-the-DNNL-EP-amd64-4ec318c8",
+      "name": "oneDNN (libdnnl.so.3 beside the DNNL EP; amd64)",
+      "versionInfo": "ONNX Runtime cmake/deps.txt",
+      "downloadLocation": "https://github.com/uxlfoundation/oneDNN",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-llguidance-static-in-GenAI-180c1c37",
       "name": "llguidance (static in GenAI)",
       "versionInfo": "ONNX Runtime GenAI deps.txt 94fa3912",
@@ -910,6 +923,58 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f",
+      "name": "flet-cli (`flet-build`, amd64)",
+      "versionInfo": "1.1.4",
+      "downloadLocation": "https://github.com/flet-dev/flet",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab",
+      "name": "Flet's CPython for Android (amd64 image)",
+      "versionInfo": "3.14.10",
+      "downloadLocation": "https://github.com/flet-dev/python-build",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "PSF-2.0 AND MIT AND Apache-2.0",
+      "licenseConcluded": "PSF-2.0 AND MIT AND Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2",
+      "name": "dart-bridge for Android (amd64 image)",
+      "versionInfo": "1.11.0",
+      "downloadLocation": "https://github.com/flet-dev/dart-bridge",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5",
+      "name": "python-build-standalone CPython (flet-build's host Python, amd64)",
+      "versionInfo": "20261026",
+      "downloadLocation": "https://github.com/astral-sh/python-build-standalone",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "PSF-2.0",
+      "licenseConcluded": "PSF-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-Chrome-for-Testing-amd64-arm64-cbacc559",
       "name": "Chrome for Testing (amd64, arm64)",
       "versionInfo": "157.0.8103.38",
@@ -1510,7 +1575,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-oneDNN-dnnl.dll-for-the-DNNL-EP-beside-onnxrun-244552ea",
       "name": "oneDNN (dnnl.dll for the DNNL EP, beside onnxruntime.dll and in the wheel's capi; amd64)",
-      "versionInfo": "the tag ONNX Runtime's cmake/external/dnnl.cmake clones; the commit is in %ONNX_ROOT%\\provenance\\onednn.json",
+      "versionInfo": "v3.0.1",
       "downloadLocation": "https://github.com/uxlfoundation/oneDNN",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2464,6 +2529,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-oneDNN-libdnnl.so.3-beside-the-DNNL-EP-amd64-4ec318c8"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-llguidance-static-in-GenAI-180c1c37"
     },
     {
@@ -2745,6 +2815,26 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flutter-SDK-36007425"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
