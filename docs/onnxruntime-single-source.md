@@ -540,6 +540,8 @@ it under their own names until 2026-09-25.
   ORT-family DLL at the top of the directory with the chain install's: the core,
   the provider bridge and `DirectML.dll`. `-All` copies every DLL of the chain's
   `lib\` and `bin\` instead, EP sidecars included (QNN's backends, WebGPU's DXC).
+  The DNNL provider ships whenever the chain has it, `-All` or not. Its `dnnl.dll`
+  comes too. So do oneDNN's two texts, in `licenses\onednn`. A gap fails first.
   The install is `Get-OnnxChainLayout`'s, so an unset `ONNX_ROOT`, a NuGet tree
   and another arch's `onnxruntime.dll` all throw before anything is copied.
   `-RequiredProvider onnxruntime_providers_cuda.dll` adds that chain provider

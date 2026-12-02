@@ -19,6 +19,37 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — `:latest` builds a Flet APK offline on its own Flutter and JDK 21 (CON321, awaiting the image build)
+
+- A probe in the local `:latest` (2026-11-26) built a stub app with flet-cli 1.1.4 on Flutter 3.50.1, JDK 21
+  and NDK 30 for arm64-v8a and x86_64. A second build in a `--network none` container, from the warm caches,
+  built the same APK. A PyO3 0.30 cdylib linked against Flet's `libpython3.14.so` for both Android targets.
+- It took five changes. The shim names the image's Flutter, JDK major and SDK packages. The template takes
+  AGP 9.3.1, KGP 2.4.20 and Gradle 9.5.0 from Flutter's `gradle_utils.dart`, since Flutter 3.50 needs AGP
+  9.1.1 or newer. Every subproject is pinned to the image's NDK, build-tools, compileSdk and CMake. Seeded
+  serious_python downloads are skipped. `flutter pub get --offline` runs before serious_python, and pip
+  gets a wheelhouse.
+- `06-packaging/install-flet-build.sh` does this in the package stage, before the emulator. It seeds
+  `FLET_CACHE_DIR` with hash-pinned downloads (`FLET_*` in `versions.env`) and installs flet-cli from a
+  hash-locked file. It stages `libpython` and a `pyo3-config.txt` per ABI under `/opt/android/python`,
+  adds `x86_64-linux-android` and warms Gradle and pub with one stub `flet build apk`. The image ENV
+  names `FLET_CACHE_DIR`, `GRADLE_USER_HOME=/opt/gradle` and `PUB_CACHE=/opt/pub-cache`.
+- `test-flet-build.sh` covers it over fixtures and a fake curl, and 14 new `flet-build.*` recipes bite.
+
+## 2026-12-02 — the Windows DNNL EP's oneDNN is pinned, and `Copy-ChainOrtBeside` stages it without `-All` (CON319)
+
+- ORT clones oneDNN by tag with no checksum. `versions.env` now pins the tag ORT v1.31.1's `cmake/external/dnnl.cmake`
+  names, `ORT_DNNL_WINDOWS_VERSION=v3.0.1`, and its commit, `ORT_DNNL_WINDOWS_COMMIT=51f9bd79…`. Both were read at
+  `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` via the ROCm and Intel mirrors, as microsoft/onnxruntime answered "Not Found".
+  The driver forwards both to the ORT stage.
+- `Build-OnnxFromSource.ps1` refuses an empty or malformed pin and a `DNNL_TAG` other than the pin before the build.
+  `Install-OrtDnnlRuntime` refuses a clone at another commit or tag before it stages `dnnl.dll`. `deps.json`'s
+  Windows oneDNN row now reads the pin.
+- `Copy-ChainOrtBeside` adds the DNNL provider, `dnnl.dll` and `licenses\onednn` whenever the chain has the provider,
+  `-All` or not, and refuses a chain missing `dnnl.dll` or either text before copying anything.
+- `SourceBuild.OrtCpuEp.Tests.ps1` and `OrtPayload.Common.Tests.ps1` cover it; 12 new mutation recipes bite.
+  The SBOM regeneration also picks up CON191's Linux oneDNN row, which was missing. No image is built yet.
+
 ## 2026-12-01 — the DNNL EP ships the `libdnnl.so.3` it links (CON191, awaiting the image build)
 
 - The provider's only RUNPATH beside `$ORIGIN` was ORT's build tree, so `:latest` had no `libdnnl.so.3` and an

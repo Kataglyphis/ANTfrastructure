@@ -395,6 +395,7 @@ _oft_run() {
     retag_directory_wheels() { echo "RETAG $*" >> "${OFT_LOG}"; }
     assert_onnx_webgpu_static_plugin() { printf "WEBGPU-GATE <%s>\n" "$1" >> "${OFT_LOG}"; return "${OFT_GATE_RC:-0}"; }
     record_onnx_webgpu_build_products() { printf "BUILD-PROOF <%s> <%s> <%s> <%s>\n" "$@" >> "${OFT_LOG}"; return "${OFT_PROOF_RC:-0}"; }
+    add_onnx_dnnl_runtime_to_wheels() { printf "DNNL <%s>\n" "$1" >> "${OFT_LOG}"; }
     eval "${FN}"
     _ONNX_LIB_DIR="${ROOT}/a/b/c/lib" ORT_SRC_DIR="${ROOT}/ort"
     b="$1" o="$2"; shift 2; GIL_ARGS=("$@")
@@ -417,6 +418,7 @@ for _fl in nv wg; do
   t_assert_contains "${_out}" "ENV ${_ftpy} ${_ftpy} ${_ftpy} ${_ftpy%/python}"
   t_assert_contains "${_out}" "START onnxruntime ${_oft}/tmp/onnxruntime-ft-venv"
   t_assert_contains "${_out}" "STORE ${_b}/Release/dist /out/gpu/wheels-free-threaded"
+  t_assert_contains "${_out}" "DNNL <${_b}/Release/dist>"
   t_assert_contains "${_out}" "BUILD-PROOF <${_b}/Release> </out/gpu> <free-threaded> <GIL_ARGS>"
   t_assert_fails test -e "${_ftpy%/bin/python}"
   unset -n _ga
