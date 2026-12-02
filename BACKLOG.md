@@ -3130,6 +3130,17 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       camera, then fire `catcam_model_time_rise` once with a test value (Developer tools, set a day median).
       Done when `linux/homeassistant/README.md` lists the sensors under "The cat cams", the live instance has
       kept a week of `model_ms` for each camera, and the alert has fired once on a test value.
+- [ ] **CON340 — a real restore of the NAS backups, once a quarter; the first by 2027-03-01** [S, ★★★]. The weekly
+      backup reads its copies back (`linux/ansible/scripts/backup_verify.py`), but without the age key, which is
+      in the password manager and never on pi-1. So nothing proves a bundle decrypts or a copy restores. By hand,
+      on a machine other than pi-1, by 2027-03-01 and then by each 1 June, 1 September and 1 December:
+      mount the NAS share and decrypt the newest `secrets/pi-1/*.tar.gz.age` with the key
+      (`age -d -i backup-key.txt ... | tar -tzf -` lists it). Open the Semaphore and Grafana SQLite snapshots in it
+      (`pragma integrity_check`). Open the newest Home Assistant `.tar` and check its `backup.json` has the expected
+      date; an onboarding test instance restoring it is the full proof. List the Borg mirror with
+      `borg list` and the passphrase from the bundle's `configuration.json`.
+      Done when each of the four restored or listed, the date is noted here, and the next date is set.
+      Steps in `linux/ansible/README.md#restoring`.
 - [ ] **CON326 — AccelerANTgine: split `bind_onnx`, which the C++ initialiser fix revealed** [S, ★★]. The fixed
       `lang_units.py` (2026-11-30, owner: fix the scanner, re-baseline once) stops taking `::` in a trailing return
       type for a member initialiser list. At develop 9339520b it reads AccelerANTgine's oversized C/C++ functions
