@@ -57,7 +57,7 @@ treats it as a reboot trigger. The boot-time `rpi-eeprom-update.service`
 also exists as a backstop, but nothing else guarantees a reboot ever
 happens — that is this playbook's job.
 
-**Containers** (`managed_compose_projects`): the HA/glances images are
+**Containers** (`managed_compose_projects`): the HA and monitoring images are
 pulled and the stack recreated weekly. The two tasks report `changed` on
 EVERY run: `--force-recreate` is required under nerdctl (it keeps a running
 container on its old image after a pull), and it bounces the stack by
@@ -99,8 +99,8 @@ reads both; once a host has its directory, a plain `host_vars/<host>.yml` is no 
 
 | Flag | Effect |
 | --- | --- |
-| `managed_compose_projects` | `nerdctl compose pull` + `up -d --force-recreate` per file — updates the HA/glances containers (force-recreate is REQUIRED under nerdctl; the stack bounces weekly) |
-| `managed_compose_services` | the services that are recreated, `[homeassistant, glances]` on pi-1; empty recreates all of them, Semaphore too, which ends the run |
+| `managed_compose_projects` | `nerdctl compose pull` + `up -d --force-recreate` per file — updates the HA and monitoring containers (force-recreate is REQUIRED under nerdctl; the stack bounces weekly) |
+| `managed_compose_services` | the services that are recreated, `[homeassistant, prometheus, alertmanager, grafana, blackbox, caddy]` on pi-1; empty recreates all of them, Semaphore too, which ends the run |
 | `managed_compose_deferred_services` | the services that run the update, `[semaphore]` on pi-1: a timer of the host (`systemd-run --user`) recreates them 90 s after the play has scheduled it, when the run is over |
 | `report_nerdctl_upstream` | report-only: installed nerdctl vs latest GitHub release. The upgrade itself stays deliberate — `NERDCTL_INSTALL_CONFIRM=1 linux/host-config/install-nerdctl-full.sh` (it stops both containerd lanes and bounces every container) |
 | `update_garage` | the Garage S3 store, a binary outside apt (`tasks/update-garage.yml`): the newest stable release of the installed major version, from Garage's release list and download server. Before the swap a metadata snapshot; after it Garage must report itself healthy, on the new version, with its S3 port open, or the previous binary goes back and the run goes on. A new major is only reported (`GARAGE: v… is out`), since Garage needs its own migration between majors. Garage publishes no checksums, so the check is that the download reports the version it was fetched as. Paths and port: `garage_binary`, `garage_config_file`, `garage_systemd_unit`, `garage_s3_api_port` |

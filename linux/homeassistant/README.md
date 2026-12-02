@@ -1,6 +1,6 @@
 # Home Assistant — nerdctl compose
 
-Home Assistant Container (no supervisor) plus glances and Semaphore UI, which runs the fleet's
+Home Assistant Container (no supervisor) plus Semaphore UI and the fleet's monitoring, which runs the fleet's
 Ansible playbooks. The hand-written config is versioned here; the live database, backups and
 secrets are not.
 
@@ -11,8 +11,7 @@ cp linux/homeassistant/semaphore.env.example linux/homeassistant/semaphore.env  
 nerdctl compose -f linux/homeassistant/compose.yaml up -d
 ```
 
-Home Assistant uses host networking — UI at `http://<host>:8123`, glances at
-port 61206, Semaphore at `https://<host>:3443` (through Caddy, [monitoring § Access](../monitoring/README.md#access)).
+Home Assistant uses host networking — UI at `http://<host>:8123`, Semaphore at `https://<host>:3443` (through Caddy, [monitoring § Access](../monitoring/README.md#access)).
 
 ## Tracked vs Live State
 
