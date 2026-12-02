@@ -901,6 +901,6 @@ splits lines across reads, then the body, every refusal, cancel, the time budget
 `docs-site.endpoint-generate-*` mutations prove it. Its `template` cases are a local reader's: the server parses its
 own model's calls.
 
-OxidANT's `agentRun` (`text-web-agent.mjs`) hands `gen.generate` the WebAgent's `prompt_ids`, which an endpoint
-cannot read. The `generate` move must also carry the turn's messages and tools as OpenAI JSON, and the WebAgent must
-take the endpoint's `text` and `tool_calls` as the turn's reply instead of token ids.
+OxidANT's `agentRun` (`text-web-agent.mjs`) takes an `endpointGen` as its `gen`: `WebAgent.advanceMessages` hands
+it the turn's messages and tools, and `replied` takes its reply (OxidANT 1feed7c0). OmniAccelerANT's worker runs
+its Agent tab on it while no browser model is loaded.
