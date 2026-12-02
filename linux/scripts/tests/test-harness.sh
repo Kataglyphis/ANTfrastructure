@@ -37,6 +37,9 @@ t_mktemp() {
   printf '%s\n' "${path}"
 }
 
+# t_count_lines <file> [missing-text]: the file's line count, or missing-text (empty by default) when it is absent.
+t_count_lines() { if [ -f "$1" ]; then wc -l < "$1" | tr -d ' '; else printf '%s\n' "${2:-}"; fi; }
+
 # Keep allocation-failure fixtures from touching paths outside their disposable roots.
 t_failed_temp_allocation() {
   case "$1" in
@@ -346,8 +349,6 @@ t_rc()  { "$@" >/dev/null 2>&1; echo $?; }
 t_wait_file() { local _i; for _i in $(seq 1 "${2:-100}"); do [ -s "$1" ] && return 0; sleep 0.1; done; return 1; }
 # t_pid_state <pid> — "alive" or "dead", for asserting that a test left no process behind
 t_pid_state() { if kill -0 "${1:-0}" 2>/dev/null; then echo alive; else echo dead; fi; }
-# t_lines <file> [missing] — the line count of <file>, or <missing> (default: nothing) when the file does not exist
-t_lines() { if [ -f "$1" ]; then wc -l < "$1" | tr -d ' '; else printf '%s' "${2:-}"; fi; }
 
 # Reap fixture children so a suite cannot leave a server or worker running.
 t_stop_children() {

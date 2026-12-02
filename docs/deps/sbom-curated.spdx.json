@@ -2355,7 +2355,7 @@
     {
       "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cfea6bb1",
       "name": "Ruff",
-      "versionInfo": "0.17.3",
+      "versionInfo": "0.17.6",
       "downloadLocation": "https://github.com/astral-sh/ruff",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

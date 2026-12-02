@@ -167,7 +167,7 @@ _launch_env() {
     "${LAUNCH_SH}" "${LAUNCH}" "${_SLC_DIR}/compiler" -c foo.c >/dev/null 2>"${_SLC_DIR}/stderr.txt" 9>&-
   printf '%d' "$?"
 }
-_calls() { t_lines "${_SLC_DIR}/$1"; }
+_calls() { t_count_lines "${_SLC_DIR}/$1"; }
 _seen_log() { tail -n 1 "${_SLC_DIR}/sccache.calls" 2>/dev/null; }
 
 t_case "SCCACHE_DISABLE=1 runs the compiler alone: sccache is never started, nothing is retried (CON187)"

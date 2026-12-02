@@ -38281,6 +38281,30 @@
   "why": "below 0.20 the ptxas pass aborts a PTX-only gencode under sccache (Missing cubin file output)"
  },
  {
+  "id": "sccache.garage-install-digest-gate",
+  "target": "linux/host-config/install-garage.sh",
+  "find": "[ \"${got}\" = \"${want}\" ] || err",
+  "replace": "true || err",
+  "test": "bash linux/scripts/tests/test-install-garage.sh",
+  "why": "a Garage binary whose digest differs from the pin would install and run as the S3 store behind the sccache level"
+ },
+ {
+  "id": "sccache.garage-restart-idle-gate",
+  "target": "linux/host-config/install-garage.sh",
+  "find": "if why=\"$(_busy_reason)\"; then",
+  "replace": "if why=\"\"; then",
+  "test": "bash linux/scripts/tests/test-install-garage.sh",
+  "why": "restarting garage.service under a connected S3 client cuts the sccache uploads it is serving"
+ },
+ {
+  "id": "sccache.garage-stage-failure-loud",
+  "target": "linux/host-config/install-garage.sh",
+  "find": "install -m 755 \"$1\" \"${BIN}.new\" || err",
+  "replace": "install -m 755 \"$1\" \"${BIN}.new\" || true",
+  "test": "bash linux/scripts/tests/test-install-garage.sh",
+  "why": "a failed stage that goes unreported would print success over an install that never happened"
+ },
+ {
   "id": "msvc-notice.gate-requires-notice",
   "target": "windows/scripts/modules/WindowsMsvcRuntimeNotice.Common.psm1",
   "find": "    if ($notices.Count -ne 1) { throw",
