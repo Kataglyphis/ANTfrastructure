@@ -44,7 +44,7 @@ def read(root, rel):
 
 
 def write(root, rel, text):
-    with open(os.path.join(root, rel), "w", encoding="utf-8") as fh:
+    with open(os.path.join(root, rel), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
 
 

@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — the doc generators write LF on Windows too (CON337)
+
+- `verify_doc_prose.py --write`, `test-doc-numbers.sh --update`, `verify_gate_registry.py --write` and
+  `sync_versions.py --write` open their files with an LF `newline`, so a Git Bash run no longer rewrites
+  `doc-prose.census`, the docs or the gate registry with CRLF. Checked on the Windows dev host: a census and a
+  registry set to CRLF come back `i/lf w/lf`.
+
 ## 2026-12-02 — `endpoint-generate.mjs`: the browser's generate over an OpenAI-compatible endpoint (CON339)
 
 - `shared/web/javascript/endpoint-generate.mjs` (shared asset `web-endpoint-generate-mjs`) posts messages and tools to

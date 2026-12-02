@@ -323,7 +323,7 @@ def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> i
     if args.seed:
         if census_path.exists():
             raise CensusError(f"{census_path} exists; --seed writes a first census only, --write lowers this one")
-        census_path.write_text(render({(p, m): v for p, values in measured.items() for m, v in values.items()}), encoding="utf-8")
+        census_path.write_text(render({(p, m): v for p, values in measured.items() for m, v in values.items()}), encoding="utf-8", newline="\n")
         print(f"doc-prose: seeded {census_path} with {len(measured)} page(s)")
     if not census_path.exists():
         if hub:
@@ -336,7 +336,7 @@ def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> i
     census = load_census(census_path)
     if args.write:
         census = lowered(census, measured)
-        census_path.write_text(render(census), encoding="utf-8")
+        census_path.write_text(render(census), encoding="utf-8", newline="\n")
     if args.report:
         report(measured, census)
     problems = grade(measured, census, hub)

@@ -223,7 +223,7 @@ def update_marked_block(file_path: Path, replacement: str) -> bool:
     updated = pattern.sub(lambda _m: replacement, original, count=1)
     if updated == original:
         return False
-    file_path.write_text(updated, encoding="utf-8")
+    file_path.write_text(updated, encoding="utf-8", newline="\n")
     return True
 
 
@@ -258,7 +258,7 @@ def update_inline_markers(file_path: Path, versions: dict[str, str]) -> bool:
     updated = resolve_all_inline_markers(original, versions)
     if updated == original:
         return False
-    file_path.write_text(updated, encoding="utf-8")
+    file_path.write_text(updated, encoding="utf-8", newline="\n")
     return True
 
 
@@ -373,7 +373,7 @@ def update_deps_table(file_path: Path, replacement: str) -> bool:
     updated = pattern.sub(lambda _m: replacement, original, count=1)
     if updated == original:
         return False
-    file_path.write_text(updated, encoding="utf-8")
+    file_path.write_text(updated, encoding="utf-8", newline="\n")
     return True
 
 

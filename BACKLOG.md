@@ -3216,10 +3216,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       OpenAI contract files against a fake fetch, 18 `docs-site.endpoint-generate-*` mutations bite. Left in the
       consumers: OxidANT's WebAgent hands `agentRun` the turn's messages and tools and takes the endpoint's
       `text` and `tool_calls` as its reply; OmniAccelerANT's worker takes the asset.
-- [ ] **CON337 — `verify_doc_prose.py --write` and `test-doc-numbers.sh --update` write CRLF on Windows** [S, ★].
-      Found 2026-12-02: run from Git Bash, both rewrite their file with CRLF (`docs/scripts/doc-prose.census` went in
-      as `i/crlf`, 820 changed lines, until the commit was redone). Write with LF line endings. Done when a Git Bash run
-      leaves `git ls-files --eol` at `i/lf w/lf` for both files.
 - [ ] **CON327 — the chain GenAI install carries its own licence texts** [S, ★★★]. Found 2026-11-30 (TP-W2.1):
       `/usr/local/lib/onnxruntime-genai` in `:latest` and the `:winamd64` GenAI root hold no LICENSE, no
       ThirdPartyNotices.txt and no llguidance licence. The chain wheel has none either. OmniAccelerANT therefore took them

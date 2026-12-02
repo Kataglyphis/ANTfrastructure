@@ -407,7 +407,7 @@ def main() -> int:
     reg_rel = _rel(REGISTRY)
     print("=== gate registry gate ===")
     if args.write:
-        with open(REGISTRY, "w", encoding="utf-8") as fh:
+        with open(REGISTRY, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
         print(f"  wrote {reg_rel} ({len(table)} slugs)")
     unproven = {r["slug"] for r in table if r["proof"] == UNPROVEN}
