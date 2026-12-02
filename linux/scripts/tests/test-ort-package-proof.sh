@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+t_skip_unless "real symlinks (Git Bash without winsymlinks copies them)" t_posix_symlinks
 source "${_T_SCRIPTS}/06-packaging/ort-package-proof.sh"
 source "${_T_SCRIPTS}/06-packaging/ort-runtime-bundle.sh"
 work="$(realpath -e "$(mktemp -d)")"
@@ -234,6 +235,7 @@ if plugin_stage "$root/licenses/missing" 2>/dev/null; then t_assert_eq refused p
 t_assert_fails test -e "$root/licenses/missing"
 
 t_case 'packaged programs must be executable regular files inside their extraction root'
+t_needs "chmod's mode bits (Git Bash decides -x from the file's content)" t_posix_modes
 printf program > "$root/program"
 chmod +x "$root/program"
 t_assert_ok ort_package_require_program "$root" "$root/program"
