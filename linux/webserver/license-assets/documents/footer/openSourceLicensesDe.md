@@ -347,7 +347,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| Ruff | 0.17.3 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
+| Ruff | 0.17.6 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 0.0.97 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
