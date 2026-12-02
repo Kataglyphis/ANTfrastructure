@@ -223,7 +223,10 @@ the `homeassistant` job has no target and the energy panel stays empty.
 
 The weekly *Back up to the NAS* takes a snapshot of Grafana's database, with its users, its password and what was
 changed in its UI, into pi-1's encrypted bundle (`backup_sqlite_snapshots` in pi-1's host_vars). The dashboards and all
-configuration are in this repository. Prometheus' 30 days of data are not backed up.
+configuration are in this repository. The weekly run also copies Prometheus' and Loki's volumes (about 150 MB, 30 days)
+into the same encrypted bundle: both stores stop for that copy, which takes about a minute on Saturdays at 07:00, and
+start again even when the copy fails ([`tasks/backup-monitoring.yml`](../ansible/tasks/backup-monitoring.yml)).
+A restore is by hand: unpack the two tars into the volumes' directories while the stores are stopped.
 
 ## Versions
 

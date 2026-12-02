@@ -26,6 +26,10 @@
         backup_stamp: "{{ now().strftime('%Y%m%d-%H%M%S') }}"
         backup_failures: []
 
+    - name: The monitoring's data is copied while its stores are stopped
+      ansible.builtin.include_tasks: ../tasks/backup-monitoring.yml
+      when: backup_monitoring_data | default(false) | bool
+
     - name: Copy every source, with the share mounted only while the run needs it
       block:
         - name: Mount the NAS share
@@ -124,6 +128,16 @@
           loop: "{{ backup_secret_hosts }}"
           loop_control:
             loop_var: backup_source
+
+        # The copies are in the bundle now; the staging tars go, so the next run writes them fresh.
+        - name: The monitoring's staging copies go once bundled
+          ansible.builtin.file:
+            path: "{{ backup_monitoring_stage }}/{{ item.name }}.tar"
+            state: absent
+          loop: "{{ backup_monitoring_volumes | default([]) }}"
+          loop_control:
+            label: "{{ item.name }}"
+          when: backup_monitoring_data | default(false) | bool
 
         # What the next restore starts from, read back without a key (scripts/backup_verify.py); Prometheus alerts on it.
         - name: Read the copies on the NAS back

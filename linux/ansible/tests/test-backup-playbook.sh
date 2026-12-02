@@ -42,6 +42,14 @@ PY
 ha_archive old.tar 30 true
 ha_archive new.tar 3 true
 
+# The monitoring's stores: a fake nerdctl that writes its calls down, and a volume with one known file in it.
+mkdir -p "${_work}/prom-volume" "${_work}/stage"
+printf 'PROM-SAMPLES-1\n' > "${_work}/prom-volume/block-1"
+cat > "${_work}/fake-nerdctl" <<FAKE
+#!/usr/bin/env bash
+echo "\$*" >> "${_work}/nerdctl.log"
+FAKE
+chmod +x "${_work}/fake-nerdctl"
 cat > "${_work}/hosts.yml" <<EOF
 all:
   hosts:
@@ -52,7 +60,12 @@ all:
       backup_homeassistant: true
       backup_homeassistant_dir: ${ha}
       backup_homeassistant_keep: 1
-      backup_secret_paths: [${secret}/wg0.conf, ${secret}/history.snapshot]
+      backup_secret_paths: [${secret}/wg0.conf, ${secret}/history.snapshot, ${_work}/stage/prometheus.tar]
+      backup_monitoring_data: true
+      backup_monitoring_compose: ${_work}/compose.yaml
+      backup_monitoring_stage: ${_work}/stage
+      backup_monitoring_volumes: [{name: prometheus, volume: ${_work}/prom-volume}]
+      backup_nerdctl: ${_work}/fake-nerdctl
       backup_sqlite_snapshots: [{src: ${secret}/history.sqlite, dest: ${secret}/history.snapshot}]
     aio:
       ansible_connection: local
@@ -148,6 +161,21 @@ t_assert_fails run -i "${_work}/gone.yml"
 t_assert_eq "newer.tar" "$(ls "${nas}/homeassistant")"
 t_assert_contains "$(cat "${_work}/run.log")" "BACKUP: nextcloud gone: unreachable"
 t_assert_contains "$(cat "${_work}/run.log")" "1 source(s) failed: nextcloud gone"
+
+t_case "the monitoring's stores stop, their volume is copied into the bundle, and they start again"
+rm -f "${_work}/nerdctl.log"
+t_assert_ok run
+t_assert_eq "compose -f ${_work}/compose.yaml stop prometheus loki" "$(sed -n 1p "${_work}/nerdctl.log")"
+t_assert_eq "compose -f ${_work}/compose.yaml start prometheus loki" "$(sed -n 2p "${_work}/nerdctl.log")"
+bundle="$(ls -t "${nas}"/secrets/hub/*.age | head -1)"
+t_assert_eq "PROM-SAMPLES-1" "$(age -d -i "${_work}/key.txt" "${bundle}" | tar -xOzf - --wildcards '*/stage/prometheus.tar' | tar -xOf - --wildcards '*block-1')" "the volume's file is in the bundle"
+t_assert_fails test -e "${_work}/stage/prometheus.tar"
+
+t_case "a copy that fails still starts the stores again, and the run fails"
+rm -f "${_work}/nerdctl.log"
+t_assert_fails run -e "backup_monitoring_volumes=[{name: prometheus, volume: ${_work}/no-such-volume}]"
+t_assert_eq "compose -f ${_work}/compose.yaml stop prometheus loki" "$(sed -n 1p "${_work}/nerdctl.log")"
+t_assert_eq "compose -f ${_work}/compose.yaml start prometheus loki" "$(sed -n 2p "${_work}/nerdctl.log")"
 
 t_case "an unencrypted Home Assistant archive stays on the Pi"
 ha_archive plain.tar 0 false
