@@ -1,9 +1,9 @@
 ---
 # Metrics of the fleet (../../../../monitoring/README.md); node_exporter's version is its image tag in ../../../files/node-exporter/compose.yaml.
 node_exporter_port: 9100
-windows_exporter_version: 0.32.1  # pinned by hand: ../../../../monitoring/README.md#versions
+windows_exporter_version: "{{ lookup('ansible.builtin.ini', 'WINDOWS_EXPORTER_VERSION type=properties file=' ~ inventory_dir ~ '/../../scripts/01-core/tool-pins.env') }}"
 windows_exporter_port: 9182
-nerdctl_full_version: 2.3.5  # for a Linux host without Docker or nerdctl: the release pi-2 and sbc-1 run
+nerdctl_full_version: "{{ lookup('ansible.builtin.ini', 'NERDCTL_FULL_VERSION type=properties file=' ~ inventory_dir ~ '/../../scripts/01-core/tool-pins.env') }}"
 # The address the exporters let in, and the networks a newly firewalled host keeps open to; from the gitignored host_vars/<monitoring host>.yml.
 monitoring_host_ip: "{{ hostvars[groups['monitoring'][0]]['monitoring_address'] }}"
 monitoring_trusted_networks: "{{ hostvars[groups['monitoring'][0]]['monitoring_trusted_networks'] }}"
