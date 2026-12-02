@@ -6,7 +6,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "1m",
   "time": {
     "from": "now-24h",
@@ -1098,6 +1098,47 @@
     "list": []
   },
   "annotations": {
-    "list": []
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "name": "Reboots",
+        "expr": "changes(node_boot_time_seconds[2m]) > 0 or changes(windows_system_boot_time_timestamp[2m]) > 0",
+        "step": "60s",
+        "titleFormat": "{{instance}} rebooted",
+        "tagKeys": "instance",
+        "textFormat": ""
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "enable": true,
+        "iconColor": "orange",
+        "name": "Semaphore runs",
+        "expr": "semaphore_tasks_running > 0 unless (semaphore_tasks_running offset 1m) > 0",
+        "step": "60s",
+        "titleFormat": "A Semaphore task started",
+        "tagKeys": "",
+        "textFormat": "updates, backups, deploys: the log is in Semaphore"
+      }
+    ]
   }
 }

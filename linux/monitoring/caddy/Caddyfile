@@ -25,3 +25,9 @@ https://{$CADDY_HOST}:9444 {
 	import /etc/caddy/generated/basic-auth.caddy
 	reverse_proxy 127.0.0.1:9093
 }
+
+# Loki, where each host's Alloy pushes its journal; the same login.
+https://{$CADDY_HOST}:3445 {
+	import /etc/caddy/generated/basic-auth.caddy
+	reverse_proxy 127.0.0.1:3100
+}

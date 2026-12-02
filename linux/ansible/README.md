@@ -137,7 +137,9 @@ is not caught up; start it from the UI.
 
 `https://<pi-1>:3443` through Caddy ([monitoring § Access](../monitoring/README.md#access)); the `semaphore` service in
 [`../homeassistant/compose.yaml`](../homeassistant/compose.yaml). The login is `SEMAPHORE_ADMIN`
-and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env`.
+and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env`. The container reads that file
+itself, mounted at `/run/secrets/semaphore.env`. With compose's `env_file`, nerdctl would log every value. The weekly
+update's log would then carry them.
 
 | In Semaphore | What |
 | --- | --- |

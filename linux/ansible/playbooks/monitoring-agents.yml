@@ -166,6 +166,87 @@
         compose_service: node-exporter
         compose_source: "{{ agents_files }}/compose.yaml"
 
+    # Alloy is built for amd64 and arm64 (sbc-1 is riscv64) and takes about 200 MB, so logs_to_loki: false spares a small host.
+    - name: Send the journal to Loki
+      when: logs_to_loki | default(ansible_facts['architecture'] in ['x86_64', 'aarch64'])
+      block:
+        - name: Read the monitoring's login from the monitoring host
+          ansible.builtin.slurp:
+            src: "{{ playbook_dir }}/../../homeassistant/monitoring-web-password"
+          delegate_to: "{{ groups['monitoring'][0] }}"
+          become: false
+          register: agents_loki_password
+          no_log: true
+
+        # /etc/alloy as tasks/compose-service.yml makes it; the login inside it is 0600.
+        - name: Alloy's directories exist
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: directory
+            mode: "{{ item.mode }}"
+          loop:
+            - {path: /etc/alloy, mode: "0755"}
+            - {path: /var/lib/alloy, mode: "0700"}
+          loop_control:
+            label: "{{ item.path }}"
+
+        # Both are mounted, whichever the host keeps; an existing one keeps its owner and mode.
+        - name: Both journal directories exist
+          ansible.builtin.shell: |
+            made=""
+            for d in /var/log/journal /run/log/journal; do [ -d "$d" ] || { mkdir -p "$d"; made="$made $d"; }; done
+            echo "${made}"
+          register: agents_journal_dirs
+          changed_when: agents_journal_dirs.stdout | trim | length > 0
+
+        - name: Put Alloy's config and the login in place
+          ansible.builtin.copy:
+            src: "{{ item.src | default(omit) }}"
+            content: "{{ item.content | default(omit) }}"
+            dest: "/etc/alloy/{{ item.dest }}"
+            mode: "0600"
+          loop:
+            - {src: "{{ agents_alloy_files }}/config.alloy", dest: config.alloy}
+            - {content: "{{ agents_loki_password.content | b64decode | trim }}", dest: loki-password}
+          loop_control:
+            label: "{{ item.dest }}"
+          vars:
+            agents_alloy_files: "{{ playbook_dir }}/../files/alloy"
+          register: agents_alloy_config
+          no_log: true
+
+        - name: Run Alloy
+          ansible.builtin.include_tasks: ../tasks/compose-service.yml
+          vars:
+            compose_service: alloy
+            compose_source: "{{ playbook_dir }}/../files/alloy/compose.yaml"
+            compose_env: "FLEET_HOST={{ inventory_hostname }}\nLOKI_URL=https://{{ monitoring_host_ip }}:3445/loki/api/v1/push\n"
+
+        # Alloy reads its config at start: a new one or a new login restarts it.
+        - name: Restart Alloy on a new config or login
+          ansible.builtin.command: "{{ compose_cli }} restart alloy"
+          when: agents_alloy_config.changed and not ansible_check_mode
+          changed_when: true
+
+    - name: Is Alloy here, where logs_to_loki is off?
+      ansible.builtin.stat:
+        path: /etc/alloy/compose.yaml
+      register: agents_alloy_left
+      when: not (logs_to_loki | default(true))
+
+    - name: Remove Alloy where logs_to_loki is off
+      when: not (logs_to_loki | default(true)) and agents_alloy_left.stat.exists | default(false) and not ansible_check_mode
+      block:
+        - name: Stop and remove its container
+          ansible.builtin.command: "{{ compose_cli }} compose -f /etc/alloy/compose.yaml down"
+          changed_when: true
+
+        - name: Remove its config and its state
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: [/etc/alloy, /var/lib/alloy]
+
     - name: Run the SMART exporter for the host's disk
       ansible.builtin.include_tasks: ../tasks/compose-service.yml
       when: smart_device is defined

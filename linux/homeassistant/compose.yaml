@@ -20,7 +20,8 @@ services:
     network_mode: host
     # Root in a rootless container is the host's own user, so it reads the deploy key in ../ansible/.ssh.
     user: "0:0"
-    env_file: semaphore.env
+    # semaphore.env is read inside the container: an env_file's values show in the command line nerdctl logs.
+    command: [/bin/sh, -c, "set -a && . /run/secrets/semaphore.env && set +a && exec /usr/local/bin/server-wrapper"]
     environment:
       TZ: Europe/Berlin
       SEMAPHORE_DB_DIALECT: sqlite
@@ -32,6 +33,7 @@ services:
     volumes:
       - semaphore-data:/var/lib/semaphore
       - semaphore-config:/etc/semaphore
+      - ./semaphore.env:/run/secrets/semaphore.env:ro
       # Mounted at its host path: the playbooks hand their own paths to tasks that run on the host.
       - ${HOME:?}/ANTfrastructure/linux/ansible:${HOME:?}/ANTfrastructure/linux/ansible
 
@@ -122,6 +124,21 @@ services:
       - ../monitoring/generated/dashboards:/var/lib/grafana-dashboards:ro
       - ./grafana-admin-password:/run/secrets/grafana-admin-password:ro
 
+  # The fleet's logs (../monitoring/README.md#logs); the hosts' Alloy pushes through Caddy on 3445.
+  loki:
+    container_name: loki
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    mem_limit: 512m
+    command: [-config.file=/etc/loki/config/loki.yml]
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - loki-data:/loki
+      - ../monitoring/loki:/etc/loki/config:ro
+
   # HTTPS for Semaphore, Grafana, Prometheus and Alertmanager (../monitoring/README.md#access).
   caddy:
     container_name: caddy
@@ -147,4 +164,5 @@ volumes:
   alertmanager-data:
   grafana-data:
   caddy-data:
+  loki-data:
   caddy-config:
