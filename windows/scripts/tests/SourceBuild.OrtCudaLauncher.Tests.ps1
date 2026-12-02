@@ -2,7 +2,7 @@
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 
-# Every ORT CUDA target keeps sccache because the pinned release carries the PTX-only fix (mozilla/sccache#2862, #2809).
+# Every ORT CUDA target keeps sccache because the pinned release carries the PTX-only fix (mozilla/sccache#2809, bug report #2862).
 
 Describe 'Build-OnnxFromSource: every CUDA target keeps the sccache launcher' {
 
