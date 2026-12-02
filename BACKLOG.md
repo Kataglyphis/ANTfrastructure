@@ -3285,8 +3285,7 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       a stub APK for both ABIs on Flutter 3.50.1 and JDK 21, then again under `--network none`, and a PyO3 0.30
       cdylib linked to `libpython3.14.so` for both targets. Left: (1) a real image build, watching the
       `flet-build` step's time and the layer size (the probe's Gradle home was 5.7 GB before pruning);
-      (2) OrchestrANT's own `flet` pins move to 1.1.4 with the hub's `FLET_VERSION` (tool-pins.env, still 1.0.5),
-      since its Python side and the template's Flutter client must be one release; (3) OrchestrANT's Android
+      (2) done 2026-12-02: OrchestrANT's `flet` pins and the hub's `FLET_VERSION` are 1.1.4; (3) OrchestrANT's Android
       Python dependencies, which the wheelhouse does not cover, so a fully offline build needs them seeded or
       vendored; (4) a contract row or smoke that runs `flet-build` in the shipped image; (5) the emulator smoke
       with both cats on tract.

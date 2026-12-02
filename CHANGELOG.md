@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — Flet 1.1.4: the hub's `FLET_VERSION` and `:winarm64`'s Flet wheels follow `flet build` (CON321)
+
+- `FLET_VERSION` and the `PYTEST_WINDOWS_ARM64_FLET*` wheels move from 1.0.5 to 1.1.4, the release `flet-build` builds
+  APKs with, so an app's Python side and its Flutter client are one release. `flet-desktop` 1.1.4 adds `rich`, which
+  the store already pins. OrchestrANT moves its three `flet` pins in the same step.
+
 ## 2026-12-02 — `:latest` builds a Flet APK offline on its own Flutter and JDK 21 (CON321, awaiting the image build)
 
 - A probe in the local `:latest` (2026-11-26) built a stub app with flet-cli 1.1.4 on Flutter 3.50.1, JDK 21
