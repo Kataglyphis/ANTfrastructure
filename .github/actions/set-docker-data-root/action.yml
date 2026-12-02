@@ -95,6 +95,23 @@ runs:
                  "Pick another drive, or lower required-free-gb if you know the image is smaller.")
         }
 
+        # windowsfilter refuses ReFS, which some windows-2025-vs2026 runners give D: (2026-12-02): stage an NTFS VHDX there.
+        if ($vol.FileSystemType -eq 'ReFS') {
+          $used = @(Get-Volume | Where-Object DriveLetter | ForEach-Object { [string]$_.DriveLetter })
+          $letter = [string](@('R','S','T','U','V','W','X','Y') | Where-Object { $_ -notin $used } | Select-Object -First 1)
+          if (-not $letter) { throw "${drive}: is ReFS and no drive letter is free for an NTFS VHDX." }
+          $vhdx = "${drive}:\docker-ntfs.vhdx"
+          $maxMb = [int64](($vol.SizeRemaining / 1MB) - 10240)
+          $dp = Join-Path $env:RUNNER_TEMP 'docker-vhdx.txt'
+          @("create vdisk file=`"$vhdx`" maximum=$maxMb type=expandable", "select vdisk file=`"$vhdx`"", 'attach vdisk',
+            'create partition primary', 'format fs=ntfs quick label=docker', "assign letter=$letter") | Set-Content -LiteralPath $dp -Encoding ascii
+          diskpart /s $dp | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "diskpart could not stage an NTFS VHDX on ${drive}: (exit $LASTEXITCODE)." }
+          $dataRoot = "${letter}:" + $dataRoot.Substring(2)
+          $drive = $letter
+          Write-Host "${vhdx} holds the data-root as NTFS ${letter}: ($maxMb MB, expandable); data-root is now $dataRoot."
+        }
+
         # Stop first: moving the data-root under a running daemon corrupts its view of existing layers.
         $service = Get-Service -Name $svc -ErrorAction SilentlyContinue
         if (-not $service) {
@@ -128,17 +145,12 @@ runs:
         ($cfg | ConvertTo-Json -Depth 10) | Set-Content -Path $cfgPath -Encoding ascii
         Write-Host "Wrote $cfgPath :"; Get-Content $cfgPath | Write-Host
 
-        # Some windows-2025-vs2026 runners (2026-12-01) fail the first start with this same config; retry, then show why.
-        for ($attempt = 1; ; $attempt++) {
-          Write-Host "Starting service '$svc' (attempt $attempt)..."
-          try { Start-Service -Name $svc -ErrorAction Stop; break }
-          catch {
-            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = $svc } -MaxEvents 10 -ErrorAction SilentlyContinue |
-              ForEach-Object { Write-Host ("  [{0}] {1}" -f $_.TimeCreated, $_.Message) }
-            if ($attempt -ge 3) { throw }
-            Get-Process -Name dockerd -ErrorAction SilentlyContinue | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
-            Start-Sleep -Seconds (5 * $attempt)
-          }
+        Write-Host "Starting service '$svc'..."
+        try { Start-Service -Name $svc -ErrorAction Stop }
+        catch {
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = $svc } -MaxEvents 10 -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host ("  [{0}] {1}" -f $_.TimeCreated, $_.Message) }
+          throw
         }
 
         # A Running service is not yet a daemon accepting commands.

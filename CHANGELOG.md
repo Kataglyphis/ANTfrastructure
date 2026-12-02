@@ -84,12 +84,13 @@
   `SourceBuild.OrtCpuEp.Tests.ps1` covers the args, both gates and the staging, and 14 new mutation recipes bite.
   Nothing is image-built yet: the next `:winamd64` chain is the proof, and CON319 stays open until it passes.
 
-## 2026-12-01 — `set-docker-data-root` retries a failed Docker start
+## 2026-12-02 — `set-docker-data-root` stages an NTFS VHDX on a ReFS drive
 
-- On some `windows-2025-vs2026` runners (OmniAccelerANT runs 46746568284 and the one before it) `Start-Service docker`
-  failed about 2 s after the data-root move, while other jobs with the same `daemon.json` started. The action
-  now waits for `dockerd` to exit after the stop and tries the start three times, printing the service's
-  Application events after each failure.
+- Some `windows-2025-vs2026` runners now format D: as ReFS, and Docker's `windowsfilter` refuses it ("ReFS volumes
+  are not supported"), so the daemon never started after the data-root move (OmniAccelerANT runs 46746568284,
+  46804851025). On ReFS the action creates an expandable NTFS VHDX on that drive, mounts it under a free letter
+  and points the data-root there. A failed start prints the service's Application events; the retry of 549d0cb00
+  is gone, since it could not help.
 
 ## 2026-12-01 — the browser's generation loop applies a grammar's token mask (CON316)
 
