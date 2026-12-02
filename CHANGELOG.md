@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — a failed llguidance crate-licence stage leaves no scratch `CARGO_HOME` behind (CON327)
+
+- `genai_install_llguidance_crate_licenses` refused through `err` before it removed its `genai-crate-licenses.*`
+  scratch `CARGO_HOME`, so `test-llguidance-cargo-lock.sh`'s two refusal cases left both in `TMPDIR` and the
+  preflight's leftover check failed the suite. The scratch directory now goes first; `lib.genai-llguidance-crates-fatal`
+  follows the line.
+
 ## 2026-12-02 — `SourceBuild.GenaiOrt.Tests.ps1` loads the modules it calls; CON327's three red gates
 
 - Run on its own (`Invoke-HarnessSuite.ps1 -Only`), 11 of its 27 cases failed with `Copy-BuildArtifact` and
@@ -174,6 +181,12 @@
 - `test-python-lint-gate.sh` checks the bound and a finding in the first and the last batch over 130 files
   with a logging `ruff` on PATH. Three new mutation recipes bite, and `python-lint.gate-tier-neutered` follows
   the script.
+
+## 2026-12-02 — srv-1 watches pi-1, and tells the owner through Nextcloud
+
+- An always-firing `Watchdog` alert goes to no receiver; `fleet-watchdog.sh` on srv-1 asks Alertmanager for it and
+  Home Assistant for an answer every 5 minutes. Three misses send one Nextcloud notification, the recovery another; no
+  account outside the house is needed. See `linux/monitoring/README.md#watchdog`.
 
 ## 2026-12-01 — the fleet's monitoring: fewer, truer alerts, disks, internet, backups read back, drift, HTTPS
 
