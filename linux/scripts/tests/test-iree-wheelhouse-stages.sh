@@ -91,9 +91,8 @@ exit 0
 EOS
 cat > "${TMP}/bin/fakepython" <<'EOS'
 #!/usr/bin/env bash
-# only ever called as: -m pip wheel <project> -w <dist> --no-deps ...
-# Recorded: packaging is the only caller, so an empty log proves it never ran.
-[ -n "${STUB_PY_LOG:-}" ] && printf '%s\n' "$*" >> "${STUB_PY_LOG}"
+# Records pip wheel calls only: the host-stage cache key also runs --version, which is not packaging.
+if [ -n "${STUB_PY_LOG:-}" ] && [[ " $* " == *" wheel "* ]]; then printf '%s\n' "$*" >> "${STUB_PY_LOG}"; fi
 proj=""; dist=""; prev=""
 for a in "$@"; do
   case "${prev}" in wheel) proj="${a}" ;; -w) dist="${a}" ;; esac
@@ -162,6 +161,8 @@ _run() {
   APP_WHEELHOUSE_FT_DIR="${TMP}/ft-wheels"
   rm -rf "${APP_WHEELHOUSE_BUILD_ROOT}" "${APP_WHEELHOUSE_DIR}" "${APP_WHEELHOUSE_FT_DIR}"
   mkdir -p "${APP_WHEELHOUSE_BUILD_ROOT}" "${APP_WHEELHOUSE_DIR}"
+  # An earlier run's host-stage entry would be restored and skip the configure asserted here.
+  IREE_HOST_CACHE_DIR="${TMP}/host-cache"; rm -rf "${IREE_HOST_CACHE_DIR}"
   STUB_CMAKE_LOG="${TMP}/cmake.log"; : > "${STUB_CMAKE_LOG}"
   STUB_PY_LOG="${TMP}/py.log"; : > "${STUB_PY_LOG}"
   STUB_HOST_INSTALL="${APP_WHEELHOUSE_BUILD_ROOT}/iree-build-host/install"
