@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from yaml.nodes import MappingNode
 
 import renovate_cmake
+import renovate_gradle
 import renovate_locator
 
 # start/end: the version's half-open span in leaf; why: "" or the reason a readable declaration may not move.
@@ -29,6 +30,7 @@ Leaves = dict[DeclPath, tuple[str, object]]
 FORMATS = {
     "github-actions": "yaml",
     "gradle-wrapper": "gradle-wrapper",
+    "gradle": "gradle",
     "pub": "yaml",
     "pre-commit": "yaml",
     "pep621": "toml",
@@ -265,6 +267,7 @@ PARSERS = {
     "gradle-wrapper": parse_gradle_wrapper,
     "env": _parse_env,
     "cmake": renovate_cmake.parse,
+    "gradle": renovate_gradle.parse,
 }
 
 
@@ -386,9 +389,22 @@ def _uses(path: DeclPath, node: dict[object, object], want: str) -> Decl | None:
     return Decl(path + ("uses",), text, len(repo) + 1, len(text))
 
 
+def _setup_input(path: DeclPath, node: dict[object, object], dep: str) -> Decl | None:
+    """The Decl for a step's setup-action input that declares dep, as a string scalar."""
+    if dep not in renovate_locator.SETUP_INPUTS or len(path) < 3:
+        return None
+    action, key = renovate_locator.SETUP_INPUTS[dep]
+    uses = node.get("uses")
+    value = _mapping(node.get("with")).get(key)
+    if not isinstance(uses, str) or uses.rpartition("@")[0].casefold() != action:
+        return None
+    return _whole(path + ("with", key), value) if isinstance(value, str) else None
+
+
 def decl_actions(struct: object, dep: str) -> list[Decl]:
     want = dep.casefold()
-    found = (_uses(path, node, want) for path, node in _step_nodes(struct))
+    found = [_uses(path, node, want) for path, node in _step_nodes(struct)]
+    found += [_setup_input(path, node, dep) for path, node in _step_nodes(struct)]
     return [decl for decl in found if decl is not None]
 
 
@@ -543,6 +559,12 @@ def decl_gradle_wrapper(struct: object, dep: str) -> list[Decl]:
     return [Decl(("distributionUrl",), value, start, start + len(match.group("version")))]
 
 
+def decl_gradle(struct: object, dep: str) -> list[Decl]:
+    """Every plugin version or coordinate naming dep, found in the build script's token stream."""
+    tokens = cast(list[renovate_gradle.GradleToken], struct)
+    return [Decl(*found) for found in renovate_gradle.declarations(tokens, dep)]
+
+
 def decl_cmake(struct: object, dep: str) -> list[Decl]:
     """Every declaration of dep the preset's CMake forms read, found in CMake's token stream."""
     cmake_tokens = cast(dict[str, renovate_cmake.CmakeToken], struct)
@@ -552,6 +574,7 @@ def decl_cmake(struct: object, dep: str) -> list[Decl]:
 DECLARERS = {
     "github-actions": decl_actions,
     "gradle-wrapper": decl_gradle_wrapper,
+    "gradle": decl_gradle,
     "pub": decl_pub,
     "pre-commit": decl_precommit,
     "pep621": decl_pep621,

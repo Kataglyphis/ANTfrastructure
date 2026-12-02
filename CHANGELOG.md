@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — Renovate applies Gradle build scripts and setup-dotnet's version; CON341 skips loudly on Git Bash
+
+- `renovate_locator.py` has a `gradle` finder: a plugin `id("x") version "v"` and a `"g:a:v"` coordinate, Groovy and
+  Kotlin DSL; a variable or template refuses. `github-actions` also places `dotnet-sdk` in an `actions/setup-dotnet`
+  step's `dotnet-version`. The audit reads both independently (`renovate_gradle.py` tokenizes the script). Before
+  this, OmniAccelerANT's 7 Gradle declarations and 3 `dotnet-version` inputs were refused as having no locator.
+- CON341: `test-ort-package-proof.sh` skips (exit 77) without real symlinks, and its mode-bit case is waived where
+  `chmod` sets no bits (Git Bash decides `-x` from content), so a Git Bash pre-push no longer fails it unmutated.
+
 ## 2026-12-02 — Garage's version and digest are pinned; an installer moves the host binary
 
 - `tool-pins.env` pins `GARAGE_VERSION=2.6.0` and the binary's SHA256. The keys are `# noforward`: host only, no image

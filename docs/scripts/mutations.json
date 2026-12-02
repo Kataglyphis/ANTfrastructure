@@ -13214,10 +13214,114 @@
  {
   "id": "renovate-cmake.locator-reads-cmake",
   "target": "linux/scripts/renovate_locator.py",
-  "find": "        return CMAKE\n    return manager",
-  "replace": "        return manager\n    return manager",
+  "find": "        return CMAKE\n    if manager == \"gradle\"",
+  "replace": "        return manager\n    if manager == \"gradle\"",
   "test": "bash linux/scripts/tests/test-renovate-cmake.sh",
   "why": "the regex manager over a CMake file must be read as CMake; dispatched by manager name alone it goes to the versions.env reader, which finds no KEY= line and refuses every CMake update"
+ },
+ {
+  "id": "renovate.gradle-plugin-id-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            if match.group(\"id\") == dep:",
+  "replace": "            if match.group(\"id\"):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "every plugin line becomes a site of every plugin id, so a sibling plugin at the same version makes the reported one ambiguous"
+ },
+ {
+  "id": "renovate.gradle-coordinate-name-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            if f\"{match.group('group')}:{match.group('name')}\" == dep:",
+  "replace": "            if match.group('group') in dep:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a coordinate anchored on its group alone also claims mockito-inline beside mockito-core"
+ },
+ {
+  "id": "renovate.gradle-comments-declare-nothing",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            out[i:end] = [c if c == \"\\n\" else \" \" for c in text[i:end]]",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a commented-out plugin line at the old version becomes a second site, and the real one is refused as ambiguous"
+ },
+ {
+  "id": "renovate.gradle-template-has-no-value",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if group == \"expr\" or \"$\" in value or not value:",
+  "replace": "    if group == \"expr\":",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a `$mockito` template reads as a version, so the refusal no longer says the form is unreadable"
+ },
+ {
+  "id": "renovate.gradle-variable-has-no-value",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if group == \"expr\" or \"$\" in value or not value:",
+  "replace": "    if \"$\" in value or not value:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "`version kotlinVersion` reads as the version kotlinVersion instead of a form this locator cannot read"
+ },
+ {
+  "id": "renovate.gradle-catalog-refused-by-name",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if manager == \"gradle\" and not _GRADLE_SCRIPT.search(path):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a version catalog goes to the build-script reader and is refused for a missing declaration, not by name"
+ },
+ {
+  "id": "renovate.actions-setup-dotnet-input",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    return out + _setup_inputs(nodes, dep)",
+  "replace": "    return out",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "dotnet-sdk's dotnet-version input is no site, so every setup-dotnet update is refused"
+ },
+ {
+  "id": "renovate.actions-setup-dotnet-action-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "        if uses is None or uses.value.rpartition(\"@\")[0].casefold() != action:",
+  "replace": "        if uses is None:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a dotnet-version input of any action counts, so a second step makes the setup-dotnet one ambiguous"
+ },
+ {
+  "id": "renovate.gradle-audit-plugin-anchors",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "    if not (_is(tokens, i, \"word\", \"id\") and _is(tokens, j, \"str\", dep)):",
+  "replace": "    if not (_is(tokens, i, \"word\", \"id\") and _is(tokens, j, \"str\")):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit counts every plugin as the reported one, so a sibling at the same version refuses a correct edit"
+ },
+ {
+  "id": "renovate.gradle-audit-coordinate-anchors",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "        if coord and f\"{coord.group(1)}:{coord.group(2)}\" == dep and _argument(tokens, i):",
+  "replace": "        if coord and coord.group(1) in dep:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit claims mockito-inline as mockito-core and refuses the correct single edit"
+ },
+ {
+  "id": "renovate.gradle-audit-line-comments",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "    if text.startswith(\"//\", i):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a line comment's tokens become declarations, so the commented-out plugin is counted and the edit is refused"
+ },
+ {
+  "id": "renovate.actions-audit-setup-dotnet-input",
+  "target": "linux/scripts/renovate_audit.py",
+  "find": "    found += [_setup_input(path, node, dep) for path, node in _step_nodes(struct)]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit reads no dotnet-sdk declaration and refuses every setup-dotnet edit the locator places"
+ },
+ {
+  "id": "renovate.actions-audit-setup-dotnet-action",
+  "target": "linux/scripts/renovate_audit.py",
+  "find": "    if not isinstance(uses, str) or uses.rpartition(\"@\")[0].casefold() != action:",
+  "replace": "    if not isinstance(uses, str):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit counts setup-node's dotnet-version input too and refuses the correct edit"
  },
  {
   "id": "renovate-cmake.url-hash-refused",
@@ -30307,8 +30411,8 @@
  {
   "id": "python-types.renovate-audit-scope",
   "target": "linux/scripts/lint-python-types.sh",
-  "find": "'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' \\",
-  "replace": "'linux/scripts/no-renovate-audit.py' 'linux/scripts/renovate_cmake.py' \\",
+  "find": "'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \\",
+  "replace": "'linux/scripts/no-renovate-audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \\",
   "test": "bash linux/scripts/tests/test-python-types.sh",
   "why": "Renovate's YAML audit must remain in the strict type scope."
  },

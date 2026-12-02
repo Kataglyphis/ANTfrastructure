@@ -191,10 +191,11 @@ def _named(node: YamlNode, name: str) -> bool:
 
 # github-actions
 def find_actions(lines: Sequence[str], dep: str, _dep_type: str) -> list[Site]:
-    """The ref of every step or job `uses:` naming this action, split at the last `@`."""
+    """The ref of every step or job `uses:` naming this action, split at the last `@`, or a setup action's version input."""
     out = []
     want = dep.casefold()
-    for node in yaml_nodes(lines):
+    nodes = yaml_nodes(lines)
+    for node in nodes:
         site = node["at"].get("uses")
         if site is None or not (node["name"] == "-" or _named(node, "jobs")):
             continue
@@ -205,6 +206,28 @@ def find_actions(lines: Sequence[str], dep: str, _dep_type: str) -> list[Site]:
         if folded != want and not folded.startswith(want + "/"):
             continue
         out.append(_site(site.line, site.start + len(repo) + 1, ref))
+    return out + _setup_inputs(nodes, dep)
+
+
+# Renovate's depName for a version a setup action takes as an input, and that (action, input).
+SETUP_INPUTS = {"dotnet-sdk": ("actions/setup-dotnet", "dotnet-version")}
+
+
+def _setup_inputs(nodes: Sequence[YamlNode], dep: str) -> list[Site]:
+    """The `with:` input of each step running the setup action that declares this dep; a block scalar has no value."""
+    if dep not in SETUP_INPUTS:
+        return []
+    action, key = SETUP_INPUTS[dep]
+    out = []
+    for node in nodes:
+        step = node["parent"]
+        site = node["at"].get(key)
+        if node["name"] != "with" or site is None or step is None or step["name"] != "-":
+            continue
+        uses = step["at"].get("uses")
+        if uses is None or uses.value.rpartition("@")[0].casefold() != action:
+            continue
+        out.append(Site(site.line, site.start, site.end, "") if _BLOCK.match(site.value) else site)
     return out
 
 
@@ -265,6 +288,61 @@ def find_gradle_wrapper(lines: Sequence[str], dep: str, _dep_type: str) -> list[
             continue
         start = found.start("url") + url.start("version")
         out.append(_site(num, start, url.group("version")))
+    return out
+
+
+# gradle: build scripts only, Groovy and Kotlin DSL alike; a version catalog or properties file has no locator.
+GRADLE_OTHER = "gradle:not-a-build-script"
+_GRADLE_SCRIPT = re.compile(r"\.gradle(?:\.kts)?$")
+_GRADLE_PLUGIN = re.compile(
+    r"""\bid\s*\(?\s*(["'])(?P<id>[^"'\\]+)\1\s*\)?\s*\bversion\b\s*\(?\s*"""
+    r"""(?:(["'])(?P<version>[^"'\\]*)\3|(?P<expr>[^\s()]+))""")
+_GRADLE_COORD = re.compile(
+    r"""\b[A-Za-z_]\w*\s*\(?\s*(["'])(?P<group>[\w.-]+):(?P<name>[\w.-]+):"""
+    r"""(?P<version>[^"':@\\]*)(?::[\w.-]+)?(?:@[\w.-]+)?\1""")
+
+
+def _gradle_code(lines: Sequence[str]) -> list[str]:
+    """The lines with comments and triple-quoted text blanked, columns kept, so neither declares anything."""
+    text = "\n".join(lines)
+    out = list(text)
+    i = 0
+    while i < len(text):
+        if text.startswith(("//", "/*", '"""', "'''"), i):
+            close = "\n" if text[i + 1] == "/" else "*/" if text[i + 1] == "*" else text[i:i + 3]
+            end = text.find(close, i + 2)
+            end = len(text) if end < 0 else end + (0 if close == "\n" else len(close))
+            out[i:end] = [c if c == "\n" else " " for c in text[i:end]]
+            i = end
+        elif text[i] in "\"'":
+            end = i + 1
+            while end < len(text) and text[end] not in (text[i], "\n"):
+                end += 2 if text[end] == "\\" else 1
+            i = end + 1
+        else:
+            i += 1
+    return "".join(out).split("\n")
+
+
+def _gradle_value(num: int, match: re.Match[str]) -> Site:
+    """The literal version, or a valueless Site for a variable or a template, which this locator cannot read."""
+    group = "version" if match.group("version") is not None else "expr"
+    value = match.group(group)
+    if group == "expr" or "$" in value or not value:
+        return Site(num, match.start(group), match.end(group), "")
+    return _site(num, match.start(group), value)
+
+
+def find_gradle(lines: Sequence[str], dep: str, _dep_type: str) -> list[Site]:
+    """A plugin's `id("<dep>") version "v"`, or a `"group:name:v"` coordinate argument whose group:name is the dep."""
+    out = []
+    for num, line in enumerate(_gradle_code(lines)):
+        for match in _GRADLE_PLUGIN.finditer(line):
+            if match.group("id") == dep:
+                out.append(_gradle_value(num, match))
+        for match in _GRADLE_COORD.finditer(line):
+            if f"{match.group('group')}:{match.group('name')}" == dep:
+                out.append(_gradle_value(num, match))
     return out
 
 
@@ -562,9 +640,11 @@ _CMAKE_PATTERNS: list[re.Pattern[str]] = []
 
 
 def syntax(manager: str, path: str) -> str:
-    """The syntax a report row's file is written in: the regex manager over a CMake file reads CMake."""
+    """The syntax a report row's file is written in: regex over CMake reads CMake; gradle outside a build script has none."""
     if manager in ("regex", "custom.regex") and _CMAKE_FILE.search(path.replace("\\", "/")):
         return CMAKE
+    if manager == "gradle" and not _GRADLE_SCRIPT.search(path):
+        return GRADLE_OTHER
     return manager
 
 
@@ -609,6 +689,7 @@ def find_cmake(lines: Sequence[str], dep: str, _dep_type: str) -> list[Site]:
 FINDERS: dict[str, Callable[[Sequence[str], str, str], list[Site]]] = {
     "github-actions": find_actions,
     "gradle-wrapper": find_gradle_wrapper,
+    "gradle": find_gradle,
     "pub": find_pub,
     "pip_requirements": find_requirements,
     "pip-compile": find_requirements,

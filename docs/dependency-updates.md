@@ -280,7 +280,8 @@ it is only ever confirmed on a line that was already located.**
 
 | Manager | What counts as a declaration | Where the value is |
 |---|---|---|
-| `github-actions` | a `uses:` key of a **step** (a sequence item) or of a **job** (`jobs.<id>.uses`), whose value splits at the **last** `@` into `<dep>` or `<dep>/<path>` | the ref after that `@` |
+| `github-actions` | a `uses:` key of a **step** (a sequence item) or of a **job** (`jobs.<id>.uses`), whose value splits at the **last** `@` into `<dep>` or `<dep>/<path>`; for `dotnet-sdk`, the `dotnet-version` input of an `actions/setup-dotnet` step | the ref after that `@`; the input's scalar, quoted or not |
+| `gradle` | in a `*.gradle` / `*.gradle.kts` script, Groovy or Kotlin DSL: a plugin `id("<dep>") version "v"` (or `id '<dep>' version 'v'`), or a quoted `"group:name:v"` call argument whose `group:name` is the dep | the literal version; comments and triple-quoted text declare nothing |
 | `gradle-wrapper` | one `distributionUrl=` property naming a versioned Gradle `all` or `bin` zip over HTTPS | only the version between `gradle-` and `-all.zip` / `-bin.zip`; mirror URL and query stay intact |
 | `pub` | a key whose whole key **is** the dep, in a top-level `dependencies` / `dev_dependencies` / `dependency_overrides` mapping | the scalar after the colon |
 | `pip_requirements` / `pip-compile` | a PEP 508 line whose name **normalises** to the dep (PEP 503: `-`, `_`, `.` and case all fold) | the specifier, up to any `;` marker |
@@ -296,6 +297,12 @@ The Gradle wrapper reader refuses duplicate or malformed properties and a
 `gradle-wrapper.properties`. The three wrapper files currently tracked by the
 consumer family have no wrapper JAR or `gradlew` script to synchronize; adding
 either companion requires extending this update path and its tests first.
+
+The `gradle` reader refuses a version held in a variable or a `$` template (the site has no
+value), and any other file the gradle manager reports, such as a version catalog, by name
+(`gradle:not-a-build-script`). Its audit tokenizes the script
+([`renovate_gradle.py`](../linux/scripts/renovate_gradle.py)) instead of reusing the
+locator's line patterns.
 
 The three "what counts" columns that read oddly are the ones that were wrong.
 A `uses:` is not a step's just because the line spells `uses:` — a `with:` input
@@ -2631,6 +2638,7 @@ match, a mixed `versions.env` + CMake report, and a wrong-line plan put back.
 | Which line declares a dependency | [`linux/scripts/renovate_locator.py`](../linux/scripts/renovate_locator.py) |
 | What the file MEANS, before and after the edit | [`linux/scripts/renovate_audit.py`](../linux/scripts/renovate_audit.py) |
 | CMake read by its own grammar, for that audit | [`linux/scripts/renovate_cmake.py`](../linux/scripts/renovate_cmake.py) |
+| Gradle build scripts read as tokens, for that audit | [`linux/scripts/renovate_gradle.py`](../linux/scripts/renovate_gradle.py) |
 | How every renovate script says things: a fatal, a line, a refusal listing | [`linux/scripts/renovate-say.sh`](../linux/scripts/renovate-say.sh) |
 | The consumer wrapper, copied and edited | [`shared/linux/templates/renovate-local.sh`](../shared/linux/templates/renovate-local.sh) |
 | The world the suites run in | [`linux/scripts/tests/renovate-fixtures.sh`](../linux/scripts/tests/renovate-fixtures.sh) |
