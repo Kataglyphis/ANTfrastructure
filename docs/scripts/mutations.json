@@ -71642,7 +71642,7 @@
  {
   "id": "lib.genai-llguidance-crates-fatal",
   "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
-  "find": "    || err \"cannot stage the licence texts of llguidance's crates from $1 into ${dest}\"",
+  "find": "    || failed=\"cannot stage the licence texts of llguidance's crates from $1 into ${dest}\"",
   "replace": "    || true",
   "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
   "why": "a crate without a licence text or with an unreviewed AND expression must stop the GenAI stage, not ship a partial inventory"

@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — a failed llguidance crate-licence stage leaves no scratch `CARGO_HOME` behind (CON327)
+
+- `genai_install_llguidance_crate_licenses` refused through `err` before it removed its `genai-crate-licenses.*`
+  scratch `CARGO_HOME`, so `test-llguidance-cargo-lock.sh`'s two refusal cases left both in `TMPDIR` and the
+  preflight's leftover check failed the suite. The scratch directory now goes first; `lib.genai-llguidance-crates-fatal`
+  follows the line.
+
 ## 2026-12-02 — `SourceBuild.GenaiOrt.Tests.ps1` loads the modules it calls; CON327's three red gates
 
 - Run on its own (`Invoke-HarnessSuite.ps1 -Only`), 11 of its 27 cases failed with `Copy-BuildArtifact` and
