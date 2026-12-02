@@ -120,7 +120,8 @@ def test_an_npu_overflow_goes_to_the_gpu_exactly_once(gateway: Gateway, stream: 
     if stream:
         assert reply.headers["content-type"].startswith("text/event-stream")
         assert reply.sse()[-1] == "[DONE]"
-    (line,) = gateway.log.lines()
+    # A request logged by the test before this one can land in this window.
+    (line,) = gateway.log.lines(predicate=lambda entry: entry.get("rerouted") == "overflow")
     assert (line["lane"], line["rerouted"], line["status"]) == ("gpu", "overflow", 200)
 
 
