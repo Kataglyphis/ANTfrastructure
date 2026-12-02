@@ -28,6 +28,12 @@
 - CON341: `test-ort-package-proof.sh` skips (exit 77) without real symlinks, and its mode-bit case is waived where
   `chmod` sets no bits (Git Bash decides `-x` from content), so a Git Bash pre-push no longer fails it unmutated.
 
+## 2026-12-02 — sqlite3.wasm is the 3.9.2 build
+
+- `SQLITE3_WASM_VERSION=3.9.2` and its `SQLITE3_WASM_SHA256` (the release asset's, `e7451780…`), with the consumers'
+  `sqlite3` Dart package moving to 3.9.2 in the same round; `check-web-artefacts.py` fails a consumer whose lock stays at 3.8.0.
+- Tests: `test-check-web-artefacts.sh`; `setup-sqlite3-wasm.sh` fetched and verified the asset in the image.
+
 ## 2026-12-02 — Garage's version and digest are pinned; an installer moves the host binary
 
 - `tool-pins.env` pins `GARAGE_VERSION=2.6.0` and the binary's SHA256. The keys are `# noforward`: host only, no image
