@@ -99,6 +99,7 @@ services:
       TZ: Europe/Berlin
     volumes:
       - ../monitoring/blackbox:/etc/blackbox:ro
+      - ../monitoring/generated/trust:/etc/caddy-trust:ro
 
   grafana:
     container_name: grafana

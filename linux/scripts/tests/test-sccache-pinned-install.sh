@@ -37,4 +37,22 @@ t_case "no pinned SHA or no asset for the arch: nothing is downloaded"
 t_assert_contains "$(_url riscv64 SCCACHE_LINUX_VERSION=0.18.0)" "WARN no SHA256 pinned for sccache/riscv64gc-unknown-linux-musl"
 t_assert_contains "$(_url s390x "${PINS[@]}")" "LOG No pinned sccache asset for s390x"
 
+# The host is a literal so a revert to the hub's base fails here; the version is read, so a bump needs no edit.
+PIN_FILE="${VERSIONS_ENV:-${TESTS_DIR}/../01-core/versions.env}"
+shipped() { sed -n "s/^$1=//p" "${PIN_FILE}" | head -n 1; }
+VER="$(shipped SCCACHE_LINUX_VERSION)"
+SHIPPED=(SCCACHE_LINUX_VERSION="${VER}" SCCACHE_DOWNLOAD_BASE="$(shipped SCCACHE_DOWNLOAD_BASE)"
+  SCCACHE_LINUX_X86_64_SHA256="$(shipped SCCACHE_LINUX_X86_64_SHA256)"
+  SCCACHE_LINUX_AARCH64_SHA256="$(shipped SCCACHE_LINUX_AARCH64_SHA256)"
+  SCCACHE_LINUX_RISCV64_SHA256="$(shipped SCCACHE_LINUX_RISCV64_SHA256)")
+
+t_case "the shipped pins install mozilla's release asset for each arch, at its pinned digest"
+t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v${VER}/sccache-v${VER}-x86_64-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_X86_64_SHA256)" \
+  "$(_url x86_64 "${SHIPPED[@]}")"
+t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v${VER}/sccache-v${VER}-aarch64-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_AARCH64_SHA256)" \
+  "$(_url aarch64 "${SHIPPED[@]}")"
+t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v${VER}/sccache-v${VER}-riscv64gc-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_RISCV64_SHA256)" \
+  "$(_url riscv64 "${SHIPPED[@]}")"
+t_assert_eq "3" "$(for k in SCCACHE_LINUX_X86_64_SHA256 SCCACHE_LINUX_AARCH64_SHA256 SCCACHE_LINUX_RISCV64_SHA256; do shipped "$k"; done | grep -cE '^[0-9a-f]{64}$')"
+
 t_summary

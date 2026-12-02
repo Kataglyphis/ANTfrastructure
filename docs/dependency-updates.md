@@ -5,9 +5,12 @@ SPDX-License-Identifier: MIT
 
 # Dependency updates — Renovate, run locally
 
-**The rule, owner directive 2026-09-09:** dependency upgrades across every repo
-in the family are driven by **Renovate run as a local CLI**, through
-`linux/scripts/renovate-local.sh`. Not by hand, and not by waiting for a bot.
+**The rule, owner directive 2026-12-02:** dependency upgrades across every repo in the family
+come from two places. **The Renovate GitHub App** opens pull requests on Renovate's default schedule
+(before 4am on monday) and merges none of them. **Renovate run as a local CLI**, through
+`linux/scripts/renovate-local.sh`, reports weekly as a read-only run and applies by hand only what
+the owner chooses. A pin the App has already proposed is merged through its PR, never re-applied
+locally, or the two collide. Dependabot stays off.
 
 **The one exception, a red security advisory** (owner, 2026-10-20): when `cargo audit`, `cargo deny` or
 another advisory gate fails on a published advisory (RUSTSEC-…), fix it at once with the narrowest
@@ -175,9 +178,9 @@ agent must not rediscover the hard way:
   file it wrote back and exits non-zero. There is no switch to tolerate a stale
   lock.
 
-The Renovate GitHub App is installed nowhere in this family and will not be (owner
-decision, 2026-09-09), so this CLI is the permanent mechanism rather than a stopgap
-— and the only reader of every `renovate.json` here. Full rationale:
+The Renovate GitHub App runs on the family's repositories since 2026-12-02 (owner decision) and
+opens the scheduled PRs. This CLI stays the weekly report and the only way to apply locally, and
+it is the reader of every `renovate.json` here alongside the App. Full rationale:
 [docs/dependency-updates.md](dependency-updates.md).
 
 ## Before you change the script
@@ -210,16 +213,15 @@ anything. Since 2026-10-01 it also carries the CMake managers
 `environment: flutter:` floor with npm versioning, which every Flutter consumer
 needs.
 
-None of it runs on GitHub. **The Renovate GitHub App is installed on none of
-these repositories, and it is not going to be** — owner decision, 2026-09-09:
-"die renovate github app wird nicht installiert. benutze immer renovate cli".
+The Renovate GitHub App runs on these repositories since 2026-12-02 (owner decision) and
+opens the scheduled PRs, weekly, merging none of them. The directive of 2026-09-09 that kept it
+out was "die renovate github app wird nicht installiert. benutze immer renovate cli"; that
+decision is superseded.
 
-The configs are not wrong, and they are not idle either: all eight validate,
-plain and under `--strict`, and the local CLI reads exactly these files — the
-preset, the git-submodules manager and the grouping rules all take effect
-through it. What the family gives up is the scheduled PR and the dependency
-dashboard. What it keeps is the same answer on demand, from a tool that needs no
-permissions on the account and leaves no bot commits in the history.
+The configs are not wrong, and they are not idle either: all eight validate, plain and under
+`--strict`, and the local CLI reads exactly these files. The preset, the git-submodules manager
+and the grouping rules take effect through both tools. A pin the App has already proposed is
+merged through its PR, never applied again by hand.
 
 There is also nothing else watching. **No gate in this repository checks gitlink
 freshness** — no `verify_*.py` looks at it. That is how two nested ANTfrastructure
@@ -278,7 +280,8 @@ it is only ever confirmed on a line that was already located.**
 
 | Manager | What counts as a declaration | Where the value is |
 |---|---|---|
-| `github-actions` | a `uses:` key of a **step** (a sequence item) or of a **job** (`jobs.<id>.uses`), whose value splits at the **last** `@` into `<dep>` or `<dep>/<path>` | the ref after that `@` |
+| `github-actions` | a `uses:` key of a **step** (a sequence item) or of a **job** (`jobs.<id>.uses`), whose value splits at the **last** `@` into `<dep>` or `<dep>/<path>`; for `dotnet-sdk`, the `dotnet-version` input of an `actions/setup-dotnet` step | the ref after that `@`; the input's scalar, quoted or not |
+| `gradle` | in a `*.gradle` / `*.gradle.kts` script, Groovy or Kotlin DSL: a plugin `id("<dep>") version "v"` (or `id '<dep>' version 'v'`), or a quoted `"group:name:v"` call argument whose `group:name` is the dep | the literal version; comments and triple-quoted text declare nothing |
 | `gradle-wrapper` | one `distributionUrl=` property naming a versioned Gradle `all` or `bin` zip over HTTPS | only the version between `gradle-` and `-all.zip` / `-bin.zip`; mirror URL and query stay intact |
 | `pub` | a key whose whole key **is** the dep, in a top-level `dependencies` / `dev_dependencies` / `dependency_overrides` mapping | the scalar after the colon |
 | `pip_requirements` / `pip-compile` | a PEP 508 line whose name **normalises** to the dep (PEP 503: `-`, `_`, `.` and case all fold) | the specifier, up to any `;` marker |
@@ -294,6 +297,12 @@ The Gradle wrapper reader refuses duplicate or malformed properties and a
 `gradle-wrapper.properties`. The three wrapper files currently tracked by the
 consumer family have no wrapper JAR or `gradlew` script to synchronize; adding
 either companion requires extending this update path and its tests first.
+
+The `gradle` reader refuses a version held in a variable or a `$` template (the site has no
+value), and any other file the gradle manager reports, such as a version catalog, by name
+(`gradle:not-a-build-script`). Its audit tokenizes the script
+([`renovate_gradle.py`](../linux/scripts/renovate_gradle.py)) instead of reusing the
+locator's line patterns.
 
 The three "what counts" columns that read oddly are the ones that were wrong.
 A `uses:` is not a step's just because the line spells `uses:` — a `with:` input
@@ -2629,6 +2638,7 @@ match, a mixed `versions.env` + CMake report, and a wrong-line plan put back.
 | Which line declares a dependency | [`linux/scripts/renovate_locator.py`](../linux/scripts/renovate_locator.py) |
 | What the file MEANS, before and after the edit | [`linux/scripts/renovate_audit.py`](../linux/scripts/renovate_audit.py) |
 | CMake read by its own grammar, for that audit | [`linux/scripts/renovate_cmake.py`](../linux/scripts/renovate_cmake.py) |
+| Gradle build scripts read as tokens, for that audit | [`linux/scripts/renovate_gradle.py`](../linux/scripts/renovate_gradle.py) |
 | How every renovate script says things: a fatal, a line, a refusal listing | [`linux/scripts/renovate-say.sh`](../linux/scripts/renovate-say.sh) |
 | The consumer wrapper, copied and edited | [`shared/linux/templates/renovate-local.sh`](../shared/linux/templates/renovate-local.sh) |
 | The world the suites run in | [`linux/scripts/tests/renovate-fixtures.sh`](../linux/scripts/tests/renovate-fixtures.sh) |

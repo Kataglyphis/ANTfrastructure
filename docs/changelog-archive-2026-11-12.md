@@ -895,6 +895,22 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   [single-source rule](onnxruntime-single-source.md#a-plugin-ep-built-from-an-ort-fork-is-a-chain-root)).
   Proof in the image follows with the next default chain; Windows arm64 follows in the Windows lane.
 
+## 2026-11-07 — the sccache bucket evicts the least recently used objects
+
+- `sccache-s3-evict` went by `LastModified`, which a hit never changes, so the most used objects (LLVM, GCC,
+  ONNX Runtime, CUDA kernels) left about every five days and were recompiled. Each run now records reads from
+  Garage's request log (`GET`/`HEAD /sccache/<key>`, journal cursor, `/var/lib/sccache-evict/reads`), and an
+  eviction ages an object by its newest read or upload. It logs the retention window
+  (`kept every object used since …`) and warns when no read was recorded
+  ([failure-modes.md](failure-modes.md#sccache-evict-warns-no-reads-recorded-from-garages-request-log)).
+- Under `MIN_FREE_GB` the script warns in the journal and POSTs to the optional `ALERT_URL`
+  (`/etc/sccache-evict.env`), at most every `ALERT_EVERY_H` hours.
+- `garage.toml.example` drops the metadata snapshots (5.7 GB); the README's install step names Garage v2.5.0
+  with a checked digest, as the live server runs. All three are live since 19:52 UTC
+  ([README § 6](../linux/sccache-s3/README.md#6-bringing-the-live-server-to-this-repo-state)).
+- `test-sccache-evict.sh` covers each, and six `lib.sccache-evict-*` recipes prove the cases bite. It also rewrites
+  `/var/lib/sccache-evict`: one run on the server, before that rewrite, consumed the live journal cursor.
+
 ## 2026-11-07 — the TensorRT EP smoke check passes a complete runtime
 
 - The first nvidia chain with TensorRT staged failed its smoke gate on

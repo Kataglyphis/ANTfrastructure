@@ -3244,8 +3244,8 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Found 2026-12-01 on BeschleunigerBallett `ci/claude-uploads-v2` (130a51e0): after a build of its v1, a
       `Build-Windows-Container.ps1 -FreshContainer` build had 25 C/C++ cache misses and crashed every engine start
       with an ASan heap-buffer-overflow in `UploadQueue::UploadQueue`. `UploadQueue.ixx` had grown, but
-      `VulkanRenderer.cpp`, which imports it, had not changed. sccache keyed its object on the source and the
-      command line, not on the imported BMI the `.modmap` names, so it returned v1's object with the old `sizeof`.
-      Configuring with `-DCOMPILER_CACHE=` and rebuilding fixed it. The stale entry is on the shared WebDAV level.
-      Done when a TU that imports a changed module misses the cache (e.g. `Cache.cmake` skips the launcher for
-      module scanning or importing TUs, or sccache hashes the BMIs) and the v1→v2 rebuild passes ASan.
+      `VulkanRenderer.cpp`, which imports it, had not changed; sccache returned v1's object. Configuring with
+      `-DCOMPILER_CACHE=` and rebuilding fixed it. Hub part done 2026-12-02: `sccache_module_buster` and
+      `Get-ModuleInterfaceBuster` (`docs/build-cache-tiers.md` § Module interfaces and the cache key). Left: each
+      consumer's build driver exports `SCCACHE_C_CUSTOM_CACHE_BUSTER` from it (BeschleunigerBallett, OxidANT,
+      OmniAccelerANT), and the v1 to v2 rebuild with the buster passes ASan. The stale entry is on the shared WebDAV level.

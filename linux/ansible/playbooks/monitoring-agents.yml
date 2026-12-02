@@ -178,6 +178,13 @@
           register: agents_loki_password
           no_log: true
 
+        - name: Read Caddy's root certificate from the monitoring host
+          ansible.builtin.slurp:
+            src: "{{ playbook_dir }}/../../monitoring/generated/trust/caddy-root.crt"
+          delegate_to: "{{ groups['monitoring'][0] }}"
+          become: false
+          register: agents_loki_root
+
         # /etc/alloy as tasks/compose-service.yml makes it; the login inside it is 0600.
         - name: Alloy's directories exist
           ansible.builtin.file:
@@ -208,6 +215,7 @@
           loop:
             - {src: "{{ agents_alloy_files }}/config.alloy", dest: config.alloy}
             - {content: "{{ agents_loki_password.content | b64decode | trim }}", dest: loki-password}
+            - {content: "{{ agents_loki_root.content | b64decode }}", dest: caddy-root.crt}
           loop_control:
             label: "{{ item.dest }}"
           vars:

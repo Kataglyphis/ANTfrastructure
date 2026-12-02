@@ -155,6 +155,36 @@ def _same_major_node(cur: str) -> str:
     return next(e["version"].lstrip("v") for e in idx if e["version"].lstrip("v").split(".")[0] == major)
 
 
+def spec_sccache(cur: str) -> SpecResult:
+    """mozilla/sccache's newest stable release; each installed asset's sha256 is GitHub's digest, moved with the tag."""
+    v = bv.gh_latest("mozilla/sccache", pattern=r"^v\d+\.\d+\.\d+$").removeprefix("v")
+    extras: dict[str, str] = {}
+    if v != cur and bv.WRITE_MODE:
+        for key, asset in (
+            ("SCCACHE_LINUX_X86_64_SHA256", "x86_64-unknown-linux-musl.tar.gz"),
+            ("SCCACHE_LINUX_AARCH64_SHA256", "aarch64-unknown-linux-musl.tar.gz"),
+            ("SCCACHE_LINUX_RISCV64_SHA256", "riscv64gc-unknown-linux-musl.tar.gz"),
+            ("SCCACHE_WINDOWS_ZIP_SHA256", "x86_64-pc-windows-msvc.zip"),
+        ):
+            extras[key] = bv.gh_asset_digest("mozilla/sccache", f"v{v}", f"sccache-v{v}-{asset}")
+        extras["SCCACHE_WINDOWS_VERSION"] = v
+    return v, extras
+
+
+def spec_garage(cur: str) -> SpecResult:
+    """Garage's newest stable release on the Forgejo API; the binary's digest moves with it (Garage publishes no checksum file)."""
+    rels = bv.http_json("https://git.deuxfleurs.fr/api/v1/repos/Deuxfleurs/garage/releases?limit=50")
+    stable = [r["tag_name"] for r in rels
+              if not r.get("prerelease") and not r.get("draft") and re.fullmatch(r"v\d+\.\d+\.\d+", r["tag_name"])]
+    v = max(stable, key=lambda t: tuple(int(p) for p in t[1:].split("."))).removeprefix("v")
+    extras: dict[str, str] = {}
+    if v != cur and bv.WRITE_MODE:
+        extras["GARAGE_LINUX_X86_64_SHA256"] = bv.sha256_of_url(
+            f"https://garagehq.deuxfleurs.fr/_releases/v{v}/x86_64-unknown-linux-musl/garage"
+        )
+    return v, extras
+
+
 def spec_node(cur: str) -> SpecResult:
     v = bv._same_major_node(cur)
     extras = bv.node_pins(v, ("NODE_AMD64_SHA256", "NODE_ARM64_SHA256")) if v != cur and bv.WRITE_MODE else {}

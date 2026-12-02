@@ -42,9 +42,9 @@ _set_sibling_client() {
 }
 
 _assert_clean_quality() {
-  t_assert_contains "$1" "ty quality gate: clean (159 files)"
+  t_assert_contains "$1" "ty quality gate: clean (160 files)"
   t_assert_contains "$1" "ty Windows gate: clean (1 files)"
-  t_assert_contains "$1" "Linux Python report: clean (159 files)"
+  t_assert_contains "$1" "Linux Python report: clean (160 files)"
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
@@ -151,6 +151,7 @@ printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scr
 printf 'def _plan() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_planner.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/renovate_uv_exports.py"
 printf 'def _plan() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_cmake.py"
+printf 'def _plan() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_gradle.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/llm-stack/gateway/render_apisix.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/llm-stack/tests/test_gateway_render.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/verify_code_dupes.py"
@@ -234,9 +235,9 @@ t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-private-returns-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-parameters-returns-gate.txt"
-  t_assert_contains "${out}" "Ruff signature annotation gate: clean (166 files)"
-  t_assert_contains "${out}" "Ruff private return gate: clean (166 files)"
-  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (153 files)"
+  t_assert_contains "${out}" "Ruff signature annotation gate: clean (167 files)"
+  t_assert_contains "${out}" "Ruff private return gate: clean (167 files)"
+  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (154 files)"
 
 for sibling in "${sibling_clients[@]}"; do
   _set_answer "${ROOT}/${sibling%%:*}" 42
@@ -479,7 +480,7 @@ parameter_targets=(
   linux/scripts/tests/smoke-query-contract-tests.py \
   linux/jetson-webcam/app.py \
   linux/scripts/develop_red.py linux/scripts/layer-audit.py \
-  linux/scripts/renovate_audit.py linux/scripts/renovate_cmake.py linux/scripts/renovate_locator.py linux/scripts/renovate_pep_git.py linux/scripts/renovate_planner.py linux/scripts/renovate_uv_exports.py \
+  linux/scripts/renovate_audit.py linux/scripts/renovate_cmake.py linux/scripts/renovate_gradle.py linux/scripts/renovate_locator.py linux/scripts/renovate_pep_git.py linux/scripts/renovate_planner.py linux/scripts/renovate_uv_exports.py \
   linux/scripts/verify_large_files.py linux/scripts/verify_masked_assignments.py \
   linux/scripts/verify_consumer_inventory.py linux/scripts/verify_package_names.py \
   linux/llm-stack/gateway/render_apisix.py linux/llm-stack/tests/test_gateway_render.py \

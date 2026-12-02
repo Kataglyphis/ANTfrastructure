@@ -13214,10 +13214,114 @@
  {
   "id": "renovate-cmake.locator-reads-cmake",
   "target": "linux/scripts/renovate_locator.py",
-  "find": "        return CMAKE\n    return manager",
-  "replace": "        return manager\n    return manager",
+  "find": "        return CMAKE\n    if manager == \"gradle\"",
+  "replace": "        return manager\n    if manager == \"gradle\"",
   "test": "bash linux/scripts/tests/test-renovate-cmake.sh",
   "why": "the regex manager over a CMake file must be read as CMake; dispatched by manager name alone it goes to the versions.env reader, which finds no KEY= line and refuses every CMake update"
+ },
+ {
+  "id": "renovate.gradle-plugin-id-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            if match.group(\"id\") == dep:",
+  "replace": "            if match.group(\"id\"):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "every plugin line becomes a site of every plugin id, so a sibling plugin at the same version makes the reported one ambiguous"
+ },
+ {
+  "id": "renovate.gradle-coordinate-name-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            if f\"{match.group('group')}:{match.group('name')}\" == dep:",
+  "replace": "            if match.group('group') in dep:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a coordinate anchored on its group alone also claims mockito-inline beside mockito-core"
+ },
+ {
+  "id": "renovate.gradle-comments-declare-nothing",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            out[i:end] = [c if c == \"\\n\" else \" \" for c in text[i:end]]",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a commented-out plugin line at the old version becomes a second site, and the real one is refused as ambiguous"
+ },
+ {
+  "id": "renovate.gradle-template-has-no-value",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if group == \"expr\" or \"$\" in value or not value:",
+  "replace": "    if group == \"expr\":",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a `$mockito` template reads as a version, so the refusal no longer says the form is unreadable"
+ },
+ {
+  "id": "renovate.gradle-variable-has-no-value",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if group == \"expr\" or \"$\" in value or not value:",
+  "replace": "    if \"$\" in value or not value:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "`version kotlinVersion` reads as the version kotlinVersion instead of a form this locator cannot read"
+ },
+ {
+  "id": "renovate.gradle-catalog-refused-by-name",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if manager == \"gradle\" and not _GRADLE_SCRIPT.search(path):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a version catalog goes to the build-script reader and is refused for a missing declaration, not by name"
+ },
+ {
+  "id": "renovate.actions-setup-dotnet-input",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    return out + _setup_inputs(nodes, dep)",
+  "replace": "    return out",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "dotnet-sdk's dotnet-version input is no site, so every setup-dotnet update is refused"
+ },
+ {
+  "id": "renovate.actions-setup-dotnet-action-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "        if uses is None or uses.value.rpartition(\"@\")[0].casefold() != action:",
+  "replace": "        if uses is None:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a dotnet-version input of any action counts, so a second step makes the setup-dotnet one ambiguous"
+ },
+ {
+  "id": "renovate.gradle-audit-plugin-anchors",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "    if not (_is(tokens, i, \"word\", \"id\") and _is(tokens, j, \"str\", dep)):",
+  "replace": "    if not (_is(tokens, i, \"word\", \"id\") and _is(tokens, j, \"str\")):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit counts every plugin as the reported one, so a sibling at the same version refuses a correct edit"
+ },
+ {
+  "id": "renovate.gradle-audit-coordinate-anchors",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "        if coord and f\"{coord.group(1)}:{coord.group(2)}\" == dep and _argument(tokens, i):",
+  "replace": "        if coord and coord.group(1) in dep:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit claims mockito-inline as mockito-core and refuses the correct single edit"
+ },
+ {
+  "id": "renovate.gradle-audit-line-comments",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "    if text.startswith(\"//\", i):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a line comment's tokens become declarations, so the commented-out plugin is counted and the edit is refused"
+ },
+ {
+  "id": "renovate.actions-audit-setup-dotnet-input",
+  "target": "linux/scripts/renovate_audit.py",
+  "find": "    found += [_setup_input(path, node, dep) for path, node in _step_nodes(struct)]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit reads no dotnet-sdk declaration and refuses every setup-dotnet edit the locator places"
+ },
+ {
+  "id": "renovate.actions-audit-setup-dotnet-action",
+  "target": "linux/scripts/renovate_audit.py",
+  "find": "    if not isinstance(uses, str) or uses.rpartition(\"@\")[0].casefold() != action:",
+  "replace": "    if not isinstance(uses, str):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit counts setup-node's dotnet-version input too and refuses the correct edit"
  },
  {
   "id": "renovate-cmake.url-hash-refused",
@@ -30307,8 +30411,8 @@
  {
   "id": "python-types.renovate-audit-scope",
   "target": "linux/scripts/lint-python-types.sh",
-  "find": "'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' \\",
-  "replace": "'linux/scripts/no-renovate-audit.py' 'linux/scripts/renovate_cmake.py' \\",
+  "find": "'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \\",
+  "replace": "'linux/scripts/no-renovate-audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \\",
   "test": "bash linux/scripts/tests/test-python-types.sh",
   "why": "Renovate's YAML audit must remain in the strict type scope."
  },
@@ -38211,8 +38315,8 @@
  {
   "id": "lib.sccache-evict-reads-whole-list",
   "target": "linux/sccache-s3/sccache-s3-evict",
-  "find": "'free > 0 { print \"rm",
-  "replace": "'{ if (free <= 0) exit; print \"rm",
+  "find": "  free > 0 { print \"rm",
+  "replace": "  { if (free <= 0) exit; print \"rm",
   "test": "bash linux/scripts/tests/test-sccache-evict.sh",
   "why": "an awk that leaves early kills sort with SIGPIPE, pipefail ends the script before any delete, and the bucket grows past its cap on a disk shared with Nextcloud"
  },
@@ -38274,11 +38378,35 @@
  },
  {
   "id": "sccache.ptx-only-pass-runs-uncached",
-  "target": "shared/upstream/sccache/patches/0001-ptxas-ptx-verify-noncacheable.patch",
-  "find": "+                    Cacheable::No\n",
-  "replace": "+                    Cacheable::Yes\n",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_WINDOWS_VERSION=0.20.1\n",
+  "replace": "SCCACHE_WINDOWS_VERSION=0.19.0\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtCudaLauncher.Tests.ps1 -ResultFile logs/code-quality/ort-cuda-launcher-mutation.json",
-  "why": "without the fix a PTX-only gencode aborts nvcc under sccache with Missing cubin file output"
+  "why": "below 0.20 the ptxas pass aborts a PTX-only gencode under sccache (Missing cubin file output)"
+ },
+ {
+  "id": "sccache.garage-install-digest-gate",
+  "target": "linux/host-config/install-garage.sh",
+  "find": "[ \"${got}\" = \"${want}\" ] || err",
+  "replace": "true || err",
+  "test": "bash linux/scripts/tests/test-install-garage.sh",
+  "why": "a Garage binary whose digest differs from the pin would install and run as the S3 store behind the sccache level"
+ },
+ {
+  "id": "sccache.garage-restart-idle-gate",
+  "target": "linux/host-config/install-garage.sh",
+  "find": "if why=\"$(_busy_reason)\"; then",
+  "replace": "if why=\"\"; then",
+  "test": "bash linux/scripts/tests/test-install-garage.sh",
+  "why": "restarting garage.service under a connected S3 client cuts the sccache uploads it is serving"
+ },
+ {
+  "id": "sccache.garage-stage-failure-loud",
+  "target": "linux/host-config/install-garage.sh",
+  "find": "install -m 755 \"$1\" \"${BIN}.new\" || err",
+  "replace": "install -m 755 \"$1\" \"${BIN}.new\" || true",
+  "test": "bash linux/scripts/tests/test-install-garage.sh",
+  "why": "a failed stage that goes unreported would print success over an install that never happened"
  },
  {
   "id": "msvc-notice.gate-requires-notice",
@@ -71662,5 +71790,69 @@
   "replace": "--policy (Join-Path $UpstreamDir 'security-pins.txt')",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiLicense.Tests.ps1",
   "why": "unicode-ident's AND expression is reviewed only in the upstream crate-license-policy.json"
+ },
+ {
+  "id": "lib.sccache-buster-ignores-contents",
+  "target": "linux/scripts/01-core/sccache-module-buster.sh",
+  "find": "xargs -0 -r sha256sum \\",
+  "replace": "xargs -0 -r sh -c 'printf \"%s  %s\\n\" 0 \"$1\"' _ \\",
+  "test": "bash linux/scripts/tests/test-sccache-module-buster.sh",
+  "why": "an edited module interface must change the cache key, or an importer can take an object built against the old BMI"
+ },
+ {
+  "id": "lib.sccache-buster-counts-build-dirs",
+  "target": "linux/scripts/01-core/sccache-module-buster.sh",
+  "find": "-name 'build*' \\)",
+  "replace": "-name 'nobuild*' \\)",
+  "test": "bash linux/scripts/tests/test-sccache-module-buster.sh",
+  "why": "a build tree's generated interfaces must not change the key of the source tree that builds them"
+ },
+ {
+  "id": "lib.sccache-buster-ps-counts-build-dirs",
+  "target": "windows/scripts/modules/WindowsModuleCacheKey.Common.psm1",
+  "find": "$_ -like 'build*'",
+  "replace": "$_ -like 'nobuild*'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only ModuleCacheKey.Tests.ps1",
+  "why": "the Windows key must skip build directories as the Linux key does"
+ },
+ {
+  "id": "lib.sccache-evict-read-refreshes-age",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "if (r[$3] > t) { t = r[$3]; s = \"r\" }",
+  "replace": "if (0) { t = r[$3]; s = \"r\" }",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "a hit never changes LastModified, so without the read the most used objects go first once they are old"
+ },
+ {
+  "id": "lib.sccache-evict-journal-shows-ansi",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "-o short-iso -a -q",
+  "replace": "-o short-iso -q",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "journalctl prints Garage's coloured lines as blob data, no read is ever recorded and eviction silently falls back to upload order"
+ },
+ {
+  "id": "lib.sccache-evict-empty-reads-by-filename",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "FILENAME == ARGV[1] {",
+  "replace": "NR == FNR {",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "with no reads recorded the listing is taken for the reads, nothing is aged and the bucket is never cut"
+ },
+ {
+  "id": "lib.sccache-evict-keeps-survivor-reads",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "  $4 == \"r\" { print $1, $3 > kept }",
+  "replace": "  0 { print $1, $3 > kept }",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "each eviction forgets every read, so an object read before it goes next time by its upload date"
+ },
+ {
+  "id": "lib.sccache-evict-alert-rate-limit",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "-ge $(( ${ALERT_EVERY_H:-6} * 3600 ))",
+  "replace": "-ge 0",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "a disk under MIN_FREE_GB would send an alert every 10 minutes until it is ignored"
  }
 ]

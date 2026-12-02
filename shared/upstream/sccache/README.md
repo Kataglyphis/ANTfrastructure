@@ -1,17 +1,15 @@
 # The hub's sccache build
 
-Both lanes install sccache from the hub's release `sccache-v<SCCACHE_BUILD_ID>`, not from
-mozilla's. Two bugs that cost cache hits are fixed upstream. v0.19.0 (2026-10-24) is exactly
-`SCCACHE_SOURCE_REV` and carries #2876; no release carries #2809 yet (checked 2026-11-06):
+Nothing installs this build now. Both lanes used to, because no mozilla release carried both
+fixes below. v0.20.1 carries both, so `versions.env` pins mozilla's release again:
 
 | Bug | Effect here | Fix |
 |---|---|---|
 | mozilla/sccache#2862: a PTX-only gencode (`code=compute_90`) fails with `Missing "cubin" file output` | ORT's `-virtual` targets, and every CUDA compile on a Blackwell arch list, had to run nvcc bare | mozilla/sccache#2809, merged 2026-11-02, in [`patches/`](patches/) |
 | clang-cl C++20 named modules: an importer's cache key ignored the interfaces it imports, so sccache served stale objects | no Windows lane could keep its cache across CI runs | mozilla/sccache#2876, merged 2026-10-17 into `main` |
 
-`versions.env` pins the source: `SCCACHE_SOURCE_REV` (upstream `main` at #2876's merge) and
-`SCCACHE_BUILD_ID`, which names the asset and the release. `sccache --version` prints
-`0.19.0+965c019.pr2809`, so a log says which build ran.
+`SCCACHE_SOURCE_REV` (upstream `main` at #2876's merge) and `SCCACHE_BUILD_ID` named this build's
+source and release. Its `sccache --version` printed `0.19.0+965c019.pr2809`.
 
 ## Building
 
@@ -45,9 +43,9 @@ therefore only change their download base and version.
 them PTX; the 2 ptxas verification passes ran uncached, as the patch intends. ORT's
 `onnxruntime_providers_cuda_llm` therefore keeps the launcher since then.
 
-## Moving back to mozilla's releases
+## What stays here
 
-Once a release ships both #2876 and the #2862 fix, set `SCCACHE_LINUX_VERSION`,
-`SCCACHE_WINDOWS_VERSION` and their SHA-256 sums to it, `SCCACHE_DOWNLOAD_BASE` to
-`https://github.com/mozilla/sccache/releases/download/v`, and delete this directory with
-the workflow. riscv64 then falls back to the distro package again, unless upstream ships one.
+- `build-sccache.sh` and `sccache-release.yml`: the hub build, still buildable, installed by nothing.
+- `patches/`: #2809 as a patch, redundant with 0.20.x.
+
+Delete them when the consumer inventory names neither (AGENTS.md § Contributing reusable work here).

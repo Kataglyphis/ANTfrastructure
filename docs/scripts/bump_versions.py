@@ -120,6 +120,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_chrome_for_testing,
     spec_cmake,
     spec_flutter,
+    spec_garage,
     spec_git,
     spec_gstreamer,
     spec_hadolint,
@@ -139,6 +140,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_qnn_sdk,
     spec_renovate_node,
     spec_rust,
+    spec_sccache,
     spec_shellcheck,
     spec_tvm_commit,
     spec_ubuntu_digest,
@@ -272,6 +274,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("GIT_VERSION", spec_git, "windows base scoop layer"),
     ("NUGET_VERSION", spec_nuget, "windows toolchain run (cheap)"),
     ("UV_VERSION", spec_uv, "linux base uv layer + tail"),
+    ("SCCACHE_LINUX_VERSION", spec_sccache, "every linux image (sccache is in base) + windows base; C/C++ cache entries miss once"),
+    ("GARAGE_VERSION", spec_garage, "host only: garage.service, which linux/host-config/install-garage.sh moves; no image reads it"),
     ("NODE_VERSION", spec_node, "linux base node layer + tail (same-major only)"),
     ("CMAKE_VERSION", spec_cmake, "linux base + windows scoop layer"),
     ("OLLAMA_VERSION", spec_ollama, "llm-stack image only"),
@@ -360,9 +364,10 @@ REPORT: list[tuple[str, Spec]] = [
 
 
 MANUAL = [
-    # The hub's own sccache build: a bump is a new rev, a sccache-release.yml run and its sums (shared/upstream/sccache).
-    "SCCACHE_LINUX_VERSION", "SCCACHE_LINUX_X86_64_SHA256", "SCCACHE_LINUX_AARCH64_SHA256", "SCCACHE_LINUX_RISCV64_SHA256",
+    # The hub's sccache build, no longer installed (shared/upstream/sccache); the download base moves by hand.
     "SCCACHE_SOURCE_REPO", "SCCACHE_SOURCE_REV", "SCCACHE_BUILD_ID", "SCCACHE_DOWNLOAD_BASE",
+    # Garage's release host; the installer checks each download against the pinned digest.
+    "GARAGE_DOWNLOAD_BASE",
     # Slaved to LiteRT's vendored protobuf (bump:hold and recipe in versions.env); no feed of its own.
     "LITERT_TFLITE_PROTOC_VERSION",
     # No reliable programmatic source, platform choices, or deliberate pins.
@@ -393,9 +398,7 @@ MANUAL = [
     "ANDROID_EMULATOR_VERSION", "ANDROID_EMULATOR_BUILD", "ANDROID_EMULATOR_API", "ANDROID_EMULATOR_SYSIMG_REVISION",
     # Windows-lane pins: bumped via the Windows backlog, not this tool
     "LLVM_WINDOWS_VERSION", "NASM_WINDOWS_VERSION",
-    "NINJA_WINDOWS_VERSION", "SCCACHE_WINDOWS_VERSION",
-    # SCCACHE_WINDOWS_VERSION's zip checksum, refreshed by hand.
-    "SCCACHE_WINDOWS_ZIP_SHA256",
+    "NINJA_WINDOWS_VERSION",
     # The PYTORCH_VERSION/TORCHVISION_VERSION tags' commits, moved by hand with them.
     "TORCH_ROCM_WINDOWS_PYTORCH_COMMIT", "TORCH_ROCM_WINDOWS_TORCHVISION_COMMIT",
     # No feed or published hashes: re-measured by hand with ROCM_WINDOWS_RELEASE.

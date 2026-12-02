@@ -174,6 +174,7 @@ has a `name` (its `instance` label), a `target` (a URL, or `host:port`), a `modu
 | --- | --- |
 | `http_2xx` (default) | the page answers 2xx after redirects; an HTTPS certificate must be valid |
 | `http_self_signed` | the same, the certificate's chain unchecked; its expiry still counts (the webserver) |
+| `https_local_ca` | the Caddy pages: the chain is checked against Caddy's root (`generated/trust/`, written by the server run); 200 or 401 where a login is asked |
 | `tcp_connect` | the port accepts a connection (the NAS share, Garage, MQTT) |
 | `dns_external` | a resolver outside the home network answers a name (`internet-dns`) |
 
@@ -223,7 +224,10 @@ the `homeassistant` job has no target and the energy panel stays empty.
 
 The weekly *Back up to the NAS* takes a snapshot of Grafana's database, with its users, its password and what was
 changed in its UI, into pi-1's encrypted bundle (`backup_sqlite_snapshots` in pi-1's host_vars). The dashboards and all
-configuration are in this repository. Prometheus' 30 days of data are not backed up.
+configuration are in this repository. The weekly run also copies Prometheus' and Loki's volumes (about 150 MB, 30 days)
+into the same encrypted bundle: both stores stop for that copy, which takes about a minute on Saturdays at 07:00, and
+start again even when the copy fails ([`tasks/backup-monitoring.yml`](../ansible/tasks/backup-monitoring.yml)).
+A restore is by hand: unpack the two tars into the volumes' directories while the stores are stopped.
 
 ## Versions
 
@@ -234,6 +238,20 @@ node_exporter's image is pinned in its compose file, the other containers in the
 Add it to the inventory as in [the fleet's README](../ansible/README.md#the-fleet-and-keeping-it-up-to-date). The next
 night *Deploy the exporters* (02:17) sets it up and *Deploy the monitoring server* (02:47) adds it to Prometheus.
 Or start the two templates in Semaphore by hand, in that order.
+
+## Logs
+
+Loki on pi-1 keeps the systemd journal of each host for 30 days ([`loki/loki.yml`](loki/loki.yml)). It runs beside
+Prometheus and is reached through Caddy on port 3445, with the monitoring login. Grafana reads it through the Loki
+datasource (Explore, then Loki). The labels are `host`, `unit` and `level`, for example `{job="journal", host="srv-1"}`.
+
+Each host with `logs_to_loki` (by default amd64 and arm64) runs Alloy from [`files/alloy/`](../ansible/files/alloy/).
+Alloy reads `/var/log/journal` and `/run/log/journal` and pushes them to Loki. It checks Caddy's certificate against
+Caddy's own root, copied to `/etc/alloy/caddy-root.crt` by the agents run, so the login never goes to an unverified server.
+
+**Not in Loki:** the output of containers. Their logs are written as JSON files by the container engine, not to the
+journal, so Home Assistant's, Semaphore's, Caddy's and Prometheus' logs stay in their own places. sbc-1 has no Alloy
+image (riscv64), and pi-2 runs without it on purpose: Alloy took about 200 MB of its 1 GB.
 
 ## Tests
 
@@ -260,5 +278,5 @@ A power cut or an internet outage at home silences both hosts at once; only a wa
 
 ## Not covered
 
-Logs, traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
+Traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
 A power cut or internet outage at home silences pi-1 and its [watchdog](#watchdog) together.

@@ -15,5 +15,7 @@ backup_homeassistant: true
 disabled_units: [nginx.service]
 # The journal on disk (tasks/persistent-journal.yml): it was in RAM only, so a watchdog reboot left no trace.
 journal_persistent_max_use: 500M
+# The weekly backup copies Prometheus' and Loki's volumes while they are stopped (tasks/backup-monitoring.yml).
+backup_monitoring_data: true
 # The SSD pi-1 boots from, behind a USB-SATA bridge (tasks/compose-service.yml runs the SMART exporter for it).
 smart_device: "/dev/sda;sat"

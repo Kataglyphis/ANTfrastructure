@@ -367,11 +367,9 @@ there; the tiers, the numbers and the two incidents are here.
      `-BuildArg SCCACHE_MULTILEVEL_CHAIN=disk,webdav`, and only after
      re-verifying against a newer buildkit.
      **`SCCACHE_DIR` alone does nothing** without the chain variable.
-   - **sccache is the pinned hub build `0.19.0+965c019.pr2809`, installed into
-     `CARGO_BIN` from the checksum-verified zip.** `SCCACHE_SOURCE_REV` and the
-     shared patch series select its source; the Windows stage does not compile
-     sccache itself. History and the CUDA canary bar: § Persistent compile cache
-     (sccache).
+   - **sccache is mozilla's release `0.20.1`, installed into `CARGO_BIN` from the
+     checksum-verified zip.** The Windows stage does not compile sccache itself.
+     History and the CUDA canary bar: § Persistent compile cache (sccache).
    - **`CMAKE_CUDA_COMPILER_LAUNCHER` is ON BY DEFAULT since 2026-08-18.** Never
      flip that default off silently, and never export the launcher onto a new
      sccache without all THREE canaries — the miscompile it once caused is
@@ -471,14 +469,12 @@ before success cleanup. This direct RUN has no media-chain epilogue. The
 counters remain unknown. Regression and mutation wiring checks do not replace
 a new producer receipt or establish Hailo device execution. CON229 stays open.
 
-**The pin is the hub build `0.19.0+965c019.pr2809`.** Its source is
-`SCCACHE_SOURCE_REV=965c01943a40c9df96264474bbe28ba98f2e1487` plus the shared
-patch series. `Install-RustToolchain.ps1` downloads the hub asset
-`sccache-v0.19.0-965c019-pr2809-x86_64-pc-windows-msvc.zip`, verifies
+The pin is mozilla's release `0.20.1`. `Install-RustToolchain.ps1` downloads
+`sccache-v0.20.1-x86_64-pc-windows-msvc.zip` from the release, verifies
 `SCCACHE_WINDOWS_ZIP_SHA256`, and installs `sccache.exe` into `CARGO_BIN` ahead of
 the scoop shims. The Windows image installs that binary rather than building it.
-The [shared source-build record](../shared/upstream/sccache/README.md) owns the
-patches, canary evidence and conditions for returning to upstream release assets.
+The [shared source-build record](../shared/upstream/sccache/README.md) keeps the hub
+build's patches and canary evidence.
 
 **Source-bound measurement, 2026-11-22:** the private
 `79e41b6b814c5bab0e1e225bc3c754c2d804f8a3` canonical CUDA repeat completed
@@ -509,7 +505,7 @@ still missing. Full stage/source receipts are indexed in
 `logs/g2-stage-coverage-current.md` and `logs/g5-results.md`.
 
 The primary upstream check on 2026-11-22 still reports issue 2862 open and
-v0.19.0 as the latest stable release; the pin remains `0.19.0+965c019.pr2809`.
+v0.19.0 as the latest stable release. The pin is now 0.20.1, which carries the fix.
 These observations qualify their exact source and measured paths only. They
 do not qualify the integration successor, other lanes, hosted CI, AMD/ARM64
 hardware or registry promotion. The earlier d9 table retains its own source.
@@ -679,7 +675,7 @@ The completed ROCm MIGraphX RUN8 reports 509 C++ hits, 17 misses and no cache or
 compile errors. GStreamer RUN27 reports 4,894 C++ hits, 16 misses, 103 cache errors
 and 32 compilation failures; repeated displays are not summed. Their original
 causes remain unclassified. An isolated real Linux GCC probe with the Linux binary
-of the same pinned `0.19.0+965c019.pr2809` build shows that a missing-header preprocessing failure
+of the then-pinned hub build `0.19.0+965c019.pr2809` shows that a missing-header preprocessing failure
 increments Cache errors, while an undeclared identifier after preprocessing
 increments Compilation failures. Valid cold/warm controls still miss/hit correctly.
 This explains the counter categories, not the Windows requests: do not classify
@@ -755,7 +751,7 @@ after a decision history worth keeping:
 - **ORT's PTX-only targets keep the launcher too, since 2026-11-06 (CON229).** Before, from
   2026-09-26, they went bare: sccache 0.18.0 aborts an nvcc compile whose output for one arch is
   PTX only (`Missing "cubin" file output`, mozilla/sccache#2862). The first chain with `120` died
-  at [2323/2383] on `fpA_intB_gemm`. The hub's sccache carries the fix (mozilla/sccache#2809,
+  at [2323/2383] on `fpA_intB_gemm`. sccache 0.20.1 carries the fix (mozilla/sccache#2809; the hub build carried it first,
   [`shared/upstream/sccache/README.md`](../shared/upstream/sccache/README.md), proven on Windows
   2026-11-06), so `Get-OrtPtxLauncherExemptArg` and `sccache-ptx-exempt.cmake` are gone;
   `SourceBuild.OrtCudaLauncher.Tests.ps1` refuses their return. The history:

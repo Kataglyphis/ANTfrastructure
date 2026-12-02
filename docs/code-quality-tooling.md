@@ -1363,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8947 entries** over **1067 distinct test commands**; both digits are
+manifest holds **8971 entries** over **1071 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -1444,7 +1444,7 @@ behaviour; `--in-place` is always serial.
 
 `--workspace-root /mutation-work` opts into fixed `worker-0`, `worker-1`, … paths
 inside a fresh private root. Use the same container-private absolute path in separate
-containers: the pinned [sccache Rust implementation](https://github.com/mozilla/sccache/blob/965c01943a40c9df96264474bbe28ba98f2e1487/src/compiler/rust.rs#L1753-L1794)
+containers: the earlier pinned [sccache Rust implementation](https://github.com/mozilla/sccache/blob/965c01943a40c9df96264474bbe28ba98f2e1487/src/compiler/rust.rs#L1753-L1794)
 hashes Cargo environment values and the compile directory, so random mirror paths
 prevent reuse even for unchanged dependency sources. The option still copies and
 restores each mutant separately, shares the existing baselines and retains worker,
@@ -3530,7 +3530,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1157 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1159 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by

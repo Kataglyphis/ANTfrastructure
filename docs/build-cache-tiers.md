@@ -1113,22 +1113,21 @@ The targets whose recommendation needs more than a table cell.
 quote-collapse, mozilla/sccache#2811, which 0.18.0 ships. The Windows chain has wrapped ORT's
 nvcc since 2026-08-18 and passed the three canaries: 569 of 569 CUDA files hit, the provider
 linked from hits, and the smoke gate passed (2026-10-16). What kept Linux off was the abort on a
-PTX-only gencode (mozilla/sccache#2862), which the hub's sccache build fixes
-([`shared/upstream/sccache/README.md`](../shared/upstream/sccache/README.md)). The canary for
+PTX-only gencode (mozilla/sccache#2862), which sccache 0.20.x fixes (#2809). The canary for
 it compiles an arch- and define-guarded kernel bare, cold and warm through sccache. It requires
 identical host symbols, SASS and PTX, and correct results on a GPU, and it passed. The bar still
 stands for every new sccache: that canary, then a real `onnxruntime_providers_cuda` link from hits.
 
 **Joined CUDA standard options are required by the pinned parser.** ORT v1.31.1
 emits `SHELL:--std c++20` for its main CUDA target and shared object libraries.
-sccache `0.19.0+965c019.pr2809` treats the separated value as another input, so even
+sccache `0.19.0+965c019.pr2809` (the pin before 0.20.1) treats the separated value as another input, so even
 a forced repeat bypasses caching with `multiple input files`. Linux's
 `003-cuda-standard-sccache.patch` changes both to `SHELL:-std=c++20` through the
 canonical patch driver. A postcondition requires exactly both joined branches
 and no remaining long form before configuration; a newer source layout must be
 reviewed rather than partially accepted. Git and tarball fixtures compare raw
 bytes with binary expected output and an isolated Git newline policy, so Windows
-text defaults cannot alter the control; they cover repeatability on both hosts.
+text defaults cannot alter the control; they cover repeatability on both hosts. The 0.20.1 parser is not re-measured here: keep the patch until a canary on 0.20.1 passes.
 The Windows lane normalizes the same source through its existing patch API.
 
 **Non-x86 Torch wrapper setup bypasses compiler wrappers.**
@@ -1242,6 +1241,39 @@ limits (§ 5.4); launcher selection alone does not prove cache hits. Read actual
 per-language hit, noncacheable and error counters before claiming a useful cache.
 
 ---
+
+## Module interfaces and the cache key (CON336)
+
+sccache keys a compile on its arguments and its source. A C++ importer's object also depends on the binary module
+interface (BMI) it reads, and the key does not include that BMI. After a `*.ixx` interface changes, an importer whose
+own source did not change can come back from the cache, built against the old interface. On 2026-12-01 a
+BeschleunigerBallett v1 to v2 build did exactly that: the engine crashed in `UploadQueue::UploadQueue` under ASan.
+
+The fix is a key suffix. `sccache_module_buster <source-root>` (`linux/scripts/01-core/sccache-module-buster.sh`) and
+`Get-ModuleInterfaceBuster -SourceRoot` (`windows/scripts/modules/WindowsModuleCacheKey.Common.psm1`) hash the paths
+and contents of the root's `*.ixx` files, skipping `.git` and `build*` directories. A build driver exports the result
+as `SCCACHE_C_CUSTOM_CACHE_BUSTER` before `cmake --build`. sccache mixes that value into every C and C++ key, so an
+interface edit makes the next compile a miss.
+
+Consumers adopt it in their own build drivers:
+
+```bash
+source "${HUB}/linux/scripts/01-core/sccache-module-buster.sh"
+export SCCACHE_C_CUSTOM_CACHE_BUSTER="$(sccache_module_buster "${SRC}")"
+```
+
+```powershell
+Import-Module (Join-Path $hub 'windows\scripts\modules\WindowsModuleCacheKey.Common.psm1') -DisableNameChecking
+$env:SCCACHE_C_CUSTOM_CACHE_BUSTER = Get-ModuleInterfaceBuster -SourceRoot $src
+```
+
+Cost: the buster is per tree, so after an interface edit every compile in the next build misses, importers or not.
+
+Proven: the rules (contents, not modification times; `*.ixx` only; `build*` and `.git` skipped) in
+`test-sccache-module-buster.sh` and `ModuleCacheKey.Tests.ps1`. In the CI image's sccache 0.19.0, an identical compile
+with the same buster is a hit and a changed buster is a miss. Not proven: the BeschleunigerBallett v1 to v2 rebuild
+with the buster set. A small CMake module project on Linux clang with sccache did not reproduce the stale object, so the
+incident is specific to the Windows clang-cl path. The buster does not depend on that difference.
 
 ## Caching discipline
 

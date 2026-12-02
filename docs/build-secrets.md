@@ -89,7 +89,7 @@ It never exists as a file, on either side of the build:
 | The build call | `--secret id=sccache_s3_secret,env=KATAGLYPHIS_SCCACHE_S3_SECRET_ACCESS_KEY`: buildctl reads the variable and sends the value, never the command line. |
 | The RUN | `--mount=type=secret,id=sccache_s3_secret,env=AWS_SECRET_ACCESS_KEY`: set for that RUN only, with nothing left in the layer (probed 2026-10-15). |
 | The image | Nothing. The publish gate fails an image environment carrying `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` or `AWS_SESSION_TOKEN`. |
-| The server | `/root/sccache-s3-key.txt` and `/etc/sccache-evict.env`, both mode 600. |
+| The server | `/root/sccache-s3-key.txt` (the client key), `/etc/garage/evict-key.txt` (the eviction's key) and the optional `/etc/sccache-evict.env` (its `ALERT_URL`), all mode 600. |
 | The repositories | Placeholders only: `REPLACE_ME`, `GKEXAMPLE0000`, `GK0123456789abcdef01234567`. |
 
 On Windows, prefer the `env=` form over a file target. A file target works too,

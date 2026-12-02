@@ -46,7 +46,7 @@ ARG LLVM_WINDOWS_VERSION=23.1.5
 ARG NINJA_WINDOWS_VERSION=1.13.2
 ARG NASM_WINDOWS_VERSION=3.02
 # Pinned for a feature gate (below v0.16.0 the multilevel chain is silently ignored); see docs/windows-build-resources.md § Persistent compile cache (sccache).
-ARG SCCACHE_WINDOWS_VERSION=0.19.0-965c019-pr2809
+ARG SCCACHE_WINDOWS_VERSION=0.20.1
 # Defaults mirror versions.env; the drivers pass the live values.
 ARG GIT_VERSION=2.56.0
 ARG GIT_WINDOWS_INSTALLER_SHA256=bfe94e7b419b16eee9fecbd1253a98e3d4f49ba8f029630549052278ffe286a6
@@ -92,8 +92,8 @@ ENV PATH=$PWSH_PATH;$CMAKE_BIN;$CARGO_BIN;$FLUTTER_BIN;$LLVM_USER_BIN;$WIX;$VULK
 ARG RUST_VERSION=1.99.1
 ARG FLUTTER_RUST_BRIDGE_VERSION=2.13.0
 ARG CXXBRIDGE_CMD_VERSION=1.0.205
-ARG SCCACHE_WINDOWS_ZIP_SHA256=ebab4de5788eba363f35ccadce61c9070aa99831adc0a6367804b80f48b6b493
-ARG SCCACHE_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v
+ARG SCCACHE_WINDOWS_ZIP_SHA256=ca500a01139e9af8d5f5a5e69b6a0dd941ed79ed3399a91cc35bba484fe732fa
+ARG SCCACHE_DOWNLOAD_BASE=https://github.com/mozilla/sccache/releases/download/v
 COPY windows\scripts\host\Install-RustToolchain.ps1 C:\temp\scripts\
 RUN & 'C:\temp\scripts\Install-RustToolchain.ps1'
 
