@@ -231,9 +231,7 @@ A restore is by hand: unpack the two tars into the volumes' directories while th
 
 ## Versions
 
-The images are pinned in the compose files, and Renovate proposes each new one. `windows_exporter_version` and
-`nerdctl_full_version` in [`group_vars/all/monitoring.yml`](../ansible/inventory/group_vars/all/monitoring.yml) and the
-dashboards' revisions are pinned by hand.
+node_exporter's image is pinned in its compose file, the other containers in theirs, and Renovate proposes new ones. windows_exporter and nerdctl-full are host tools: their pins are `WINDOWS_EXPORTER_VERSION` and `NERDCTL_FULL_VERSION` in [`tool-pins.env`](../scripts/01-core/tool-pins.env), which Renovate reads. Ansible reads them through Semaphore's mount of that file. The dashboards' revisions are pinned by hand.
 
 ## Adding a host
 
