@@ -1243,6 +1243,39 @@ per-language hit, noncacheable and error counters before claiming a useful cache
 
 ---
 
+## Module interfaces and the cache key (CON336)
+
+sccache keys a compile on its arguments and its source. A C++ importer's object also depends on the binary module
+interface (BMI) it reads, and the key does not include that BMI. After a `*.ixx` interface changes, an importer whose
+own source did not change can come back from the cache, built against the old interface. On 2026-12-01 a
+BeschleunigerBallett v1 to v2 build did exactly that: the engine crashed in `UploadQueue::UploadQueue` under ASan.
+
+The fix is a key suffix. `sccache_module_buster <source-root>` (`linux/scripts/01-core/sccache-module-buster.sh`) and
+`Get-ModuleInterfaceBuster -SourceRoot` (`windows/scripts/modules/WindowsModuleCacheKey.Common.psm1`) hash the paths
+and contents of the root's `*.ixx` files, skipping `.git` and `build*` directories. A build driver exports the result
+as `SCCACHE_C_CUSTOM_CACHE_BUSTER` before `cmake --build`. sccache mixes that value into every C and C++ key, so an
+interface edit makes the next compile a miss.
+
+Consumers adopt it in their own build drivers:
+
+```bash
+source "${HUB}/linux/scripts/01-core/sccache-module-buster.sh"
+export SCCACHE_C_CUSTOM_CACHE_BUSTER="$(sccache_module_buster "${SRC}")"
+```
+
+```powershell
+Import-Module (Join-Path $hub 'windows\scripts\modules\WindowsModuleCacheKey.Common.psm1') -DisableNameChecking
+$env:SCCACHE_C_CUSTOM_CACHE_BUSTER = Get-ModuleInterfaceBuster -SourceRoot $src
+```
+
+Cost: the buster is per tree, so after an interface edit every compile in the next build misses, importers or not.
+
+Proven: the rules (contents, not modification times; `*.ixx` only; `build*` and `.git` skipped) in
+`test-sccache-module-buster.sh` and `ModuleCacheKey.Tests.ps1`. In the CI image's sccache 0.19.0, an identical compile
+with the same buster is a hit and a changed buster is a miss. Not proven: the BeschleunigerBallett v1 to v2 rebuild
+with the buster set. A small CMake module project on Linux clang with sccache did not reproduce the stale object, so the
+incident is specific to the Windows clang-cl path. The buster does not depend on that difference.
+
 ## Caching discipline
 
 Map: [`linux-build-basics.md` § Caching Layers](linux-build-basics.md#caching-layers-what-is-cached-where).

@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — a module-interface buster for sccache's cache key (CON336)
+
+- `linux/scripts/01-core/sccache-module-buster.sh` (`sccache_module_buster`) and
+  `windows/scripts/modules/WindowsModuleCacheKey.Common.psm1` (`Get-ModuleInterfaceBuster`) hash the `*.ixx` files
+  under a source root, skipping `.git` and `build*`. A build driver exports the result as
+  `SCCACHE_C_CUSTOM_CACHE_BUSTER`, so an interface edit makes the next compile a miss instead of a stale hit.
+- Proven: `test-sccache-module-buster.sh` (9 assertions, sccache hit and miss in the CI image) and
+  `ModuleCacheKey.Tests.ps1` (6 cases); three recipes bite. Not proven: the BeschleunigerBallett v1 to v2 rebuild with
+  the buster set, and no consumer sets it yet. `docs/build-cache-tiers.md` has the adoption lines.
+
 ## 2026-12-02 — `backup_verify.py` passes ty again
 
 - `tarfile.extractfile` returns `None` for a member that is no regular file, and ty refused `json.load` on that

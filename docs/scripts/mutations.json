@@ -71662,5 +71662,29 @@
   "replace": "--policy (Join-Path $UpstreamDir 'security-pins.txt')",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiLicense.Tests.ps1",
   "why": "unicode-ident's AND expression is reviewed only in the upstream crate-license-policy.json"
+ },
+ {
+  "id": "lib.sccache-buster-ignores-contents",
+  "target": "linux/scripts/01-core/sccache-module-buster.sh",
+  "find": "xargs -0 -r sha256sum \\",
+  "replace": "xargs -0 -r sh -c 'printf \"%s  %s\\n\" 0 \"$1\"' _ \\",
+  "test": "bash linux/scripts/tests/test-sccache-module-buster.sh",
+  "why": "an edited module interface must change the cache key, or an importer can take an object built against the old BMI"
+ },
+ {
+  "id": "lib.sccache-buster-counts-build-dirs",
+  "target": "linux/scripts/01-core/sccache-module-buster.sh",
+  "find": "-name 'build*' \\)",
+  "replace": "-name 'nobuild*' \\)",
+  "test": "bash linux/scripts/tests/test-sccache-module-buster.sh",
+  "why": "a build tree's generated interfaces must not change the key of the source tree that builds them"
+ },
+ {
+  "id": "lib.sccache-buster-ps-counts-build-dirs",
+  "target": "windows/scripts/modules/WindowsModuleCacheKey.Common.psm1",
+  "find": "$_ -like 'build*'",
+  "replace": "$_ -like 'nobuild*'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only ModuleCacheKey.Tests.ps1",
+  "why": "the Windows key must skip build directories as the Linux key does"
  }
 ]
