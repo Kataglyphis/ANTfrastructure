@@ -72,7 +72,7 @@ function Get-ChainDnnlSource {
     if (-not $provider) { return $null }
     $dll = & $pick 'dnnl.dll'
     if (-not $dll) { throw "$($Layout.Root) has $script:DnnlProvider but no dnnl.dll, which the DNNL EP cannot load without" }
-    $notice = @('LICENSE', 'THIRD-PARTY-PROGRAMS' | ForEach-Object { Join-Path $Layout.Root "licenses\onednn\$_" })
+    $notice = @('LICENSE', 'THIRD-PARTY-PROGRAMS' | ForEach-Object { Join-Path $Layout.Root licenses onednn $_ })
     $absent = $notice.Where({ -not [IO.File]::Exists($_) })
     if ($absent) { throw "$($Layout.Root) has dnnl.dll but not $($absent -join ', '): oneDNN would ship without its licence" }
     return [pscustomobject]@{ Provider = $provider; Dll = $dll; Notice = $notice }
@@ -122,7 +122,7 @@ function Copy-ChainOrtBeside {
             Join-Path $Destination $name
         })
     if ($dnnl) {
-        $licenses = Join-Path $Destination 'licenses\onednn'
+        $licenses = Join-Path $Destination licenses onednn
         $null = New-Item -ItemType Directory -Force -Path $licenses
         $copies += @(foreach ($text in $dnnl.Notice) { Copy-Item -LiteralPath $text -Destination $licenses -Force; Join-Path $licenses (Split-Path -Leaf $text) })
     }

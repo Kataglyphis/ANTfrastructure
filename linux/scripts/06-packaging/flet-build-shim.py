@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import flet.version
-from flet_cli.commands import build_base
-from flet_cli.utils import android_sdk, jdk
+import flet.version  # ty: ignore[import-not-found]
+from flet_cli.commands import build_base  # ty: ignore[import-not-found]
+from flet_cli.utils import android_sdk, jdk  # ty: ignore[import-not-found]
 
 
 def apply(config: dict[str, str]) -> None:
@@ -45,7 +45,7 @@ def main() -> None:
     with open(config_path, encoding="utf-8") as f:
         apply(json.load(f))
     build_base.BaseBuildCommand.run = offline_first_run
-    from flet_cli.cli import main as flet_main
+    from flet_cli.cli import main as flet_main  # ty: ignore[import-not-found]
 
     sys.argv[0] = "flet"
     flet_main()

@@ -71332,7 +71332,7 @@
   "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
   "find": "if ($dnnl) { $source[$script:DnnlProvider] = $dnnl.Provider; $source['dnnl.dll'] = $dnnl.Dll }",
   "replace": "if ($false) { $source[$script:DnnlProvider] = $dnnl.Provider; $source['dnnl.dll'] = $dnnl.Dll }",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Dnnl.Tests.ps1",
   "why": "a default staging would leave the DNNL EP behind"
  },
  {
@@ -71340,7 +71340,7 @@
   "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
   "find": "if (-not $dll) { throw \"$($Layout.Root) has $script:DnnlProvider",
   "replace": "if ($false) { throw \"$($Layout.Root) has $script:DnnlProvider",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Dnnl.Tests.ps1",
   "why": "a provider without dnnl.dll would stage and fail to load"
  },
  {
@@ -71348,15 +71348,15 @@
   "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
   "find": "if ($absent) { throw \"$($Layout.Root) has dnnl.dll",
   "replace": "if ($false) { throw \"$($Layout.Root) has dnnl.dll",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Dnnl.Tests.ps1",
   "why": "dnnl.dll would ship without oneDNN's licence"
  },
  {
   "id": "lib.ort-payload-dnnl-notice-copy",
   "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
-  "find": "    if ($dnnl) {\n        $licenses = Join-Path $Destination 'licenses\\onednn'",
-  "replace": "    if ($false) {\n        $licenses = Join-Path $Destination 'licenses\\onednn'",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "find": "    if ($dnnl) {\n        $licenses = Join-Path $Destination licenses onednn",
+  "replace": "    if ($false) {\n        $licenses = Join-Path $Destination licenses onednn",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Dnnl.Tests.ps1",
   "why": "the staged dnnl.dll would ship without its texts"
  },
  {

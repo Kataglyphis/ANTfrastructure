@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — the preflight is green again after CON191, CON319 and CON321
+
+- `flet-build-shim.py`'s four `flet`/`flet_cli` imports exist only in the image, so ty skips them
+  (`ty: ignore[import-not-found]`).
+- The thirteen `FLET_*` pins that follow `FLET_BUILD_VERSION` carry `bump:hold`, and the four version keys among
+  them are `FOLLOWS` rows in `bump_coverage.py`, so both bump audits pass on the real pin files.
+- `gpu_source_profile.py` reviews the CON321 `Dockerfile.package` in its runtime profile; the earlier backend profile
+  keeps its bytes.
+- The DNNL staging case moves to `OrtPayload.Dnnl.Tests.ps1` with portable paths, and the module joins
+  `licenses`/`onednn` as two segments, so the Linux mutation shards grade the four `lib.ort-payload-dnnl-*`
+  recipes. `OrtPayload.Common.Tests.ps1` stays a Windows suite no recipe runs.
+
 ## 2026-12-02 — `Resolve-VulkanSdkBin` names the SDK it took
 
 - Every pick now prints `Vulkan SDK: <Bin> (<why>)`: from `-VulkanSdkBin`, from `$env:VULKAN_SDK`, or the newest under
