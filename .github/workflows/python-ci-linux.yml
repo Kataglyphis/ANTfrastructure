@@ -8,6 +8,13 @@ permissions:
 on:
   workflow_call:
     inputs:
+      artifact-retention-days:
+        description: >-
+          Days to keep this lane's package and report artifacts. 0, the
+          default, keeps them 30 days on main, 14 on develop and 5 on any other ref.
+        required: false
+        type: number
+        default: 0
       package-name:
         description: >-
           Importable package/module directory, e.g. orchestrant. NOT the
@@ -49,6 +56,14 @@ on:
         required: false
         type: string
         default: '0'
+      coverage-extra:
+        description: >-
+          Comma-separated DIR=MIN pairs: each source tree beside the package (a
+          benchmarks/ directory) is measured with its own report and floor, and the
+          package's floor reads the package alone. Empty measures the package only.
+        required: false
+        type: string
+        default: ''
       free-threaded-extras:
         description: >-
           Comma-separated extras a free-threaded leg (X.Yt) syncs instead of
@@ -301,7 +316,7 @@ jobs:
           [ -f packaging/app.json ] || { echo '::error::host GPU packaging requires packaging/app.json'; exit 1; }
           grep -Fxq '# PYTHON_APP_PYTHON_RUNTIME_API=1' third_party/ANTfrastructure/linux/scripts/02-toolchain/python/ci_packaging.sh || { echo '::error::pinned hub lacks explicit app Python runtime selection'; exit 1; }
           grep -Fxq '# PYTHON_APP_HOST_GPU_RUNTIME_API=1' "$root/python-app-bundle.sh" || { echo '::error::pinned hub lacks the host GPU bundle API'; exit 1; }
-          grep -Fxq '# PYTHON_APP_OPTIONAL_TENSORRT_HOST_RUNTIME_API=1' "$root/python-app-bundle.sh" || { echo '::error::pinned hub lacks optional TensorRT host-runtime handling'; exit 1; }
+          grep -Fxq '# PYTHON_APP_PLUGIN_EP_API=1' "$root/python-app-bundle.sh" || { echo '::error::pinned hub lacks the plugin EP bundle API'; exit 1; }
           grep -Fxq '# ORT_PYTHON_GPU_HOST_IMPORTS_API=1' "$root/ort-runtime-bundle.sh" || { echo '::error::pinned hub lacks wheel-proven GPU host imports'; exit 1; }
           grep -Fxq '# ELF_NEEDED_API=1' "$root/elf-needed.sh" || { echo '::error::pinned hub lacks complete ELF dynamic-section verification'; exit 1; }
           grep -Fxq '# PYTHON_APP_GPU_PACKAGE_API=1' "$root/python-app-package.sh" || { echo '::error::pinned hub lacks the GPU package API'; exit 1; }
@@ -350,6 +365,7 @@ jobs:
             --platform ${{ matrix.platform }}
             -e PYTEST_PATHS=${{ inputs.test-paths }}
             -e PYTHON_COVERAGE_MIN=${{ inputs.coverage-min }}
+            -e PYTHON_COVERAGE_EXTRA=${{ inputs.coverage-extra }}
             -e FREE_THREADED_SYNC_EXTRAS=${{ inputs.free-threaded-extras }}
             -e SYNC_EXTRAS=${{ inputs.test-extras }}
             ${{ matrix.arch == 'riscv64' && inputs.package-emulated && '-e UV_CACHE_DIR=/workspace/.uv-cache' || '' }}
@@ -365,6 +381,7 @@ jobs:
           overwrite: ${{ inputs.host-gpu-runtime && !inputs.gpu-attempt-artifacts }}
           path: logs/test-results/
           if-no-files-found: error
+          retention-days: ${{ inputs.artifact-retention-days || (github.ref == 'refs/heads/main' && 30) || (github.ref == 'refs/heads/develop' && 14) || 5 }}
 
       # After a red test too: the site carries the test report, and a red test must not leave it stale.
       - name: Build Docs
@@ -404,7 +421,7 @@ jobs:
             -e PYTHON_FREE_THREADED_WHEEL=${{ inputs.free-threaded-wheel }}
             -e PYTHON_APP_PYTHON_RUNTIME=${{ inputs.app-python-runtime }}
             ${{ inputs.host-gpu-runtime && '-e PYTHON_APP_HOST_GPU_RUNTIME=true' || '' }}
-            ${{ inputs.host-gpu-runtime && format('-e PYTHON_APP_REQUIRE_PROVIDER={0}', inputs.gpu-artifact-label == 'nvidia' && 'CUDAExecutionProvider' || 'MIGraphXExecutionProvider') || '' }}
+            ${{ inputs.host-gpu-runtime && format('-e PYTHON_APP_REQUIRE_PROVIDER={0}', inputs.gpu-artifact-label == 'nvidia' && 'CUDAExecutionProvider' || 'MIGraphX') || '' }}
           script: >-
             bash -lc "bash scripts/linux/ci_packaging.sh
             '${{ inputs.packaging-python-version }}'"
@@ -474,6 +491,7 @@ jobs:
           overwrite: ${{ inputs.host-gpu-runtime && !inputs.gpu-attempt-artifacts }}
           path: ${{ github.workspace }}/dist/
           if-no-files-found: error
+          retention-days: ${{ inputs.artifact-retention-days || (github.ref == 'refs/heads/main' && 30) || (github.ref == 'refs/heads/develop' && 14) || 5 }}
 
   # The x64 row's docs, staged, link-checked and published by the family's one docs lane; a red test does not hold them back.
   docs:

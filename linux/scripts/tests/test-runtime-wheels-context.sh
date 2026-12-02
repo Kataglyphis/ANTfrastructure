@@ -10,7 +10,7 @@ CTX="${TESTS_DIR}/../01-core/context-management.sh"
 
 _FNS="$(rw_fns "${RBF}" append_wrapper_build_args runtime_wheels_image_ref _append_wheels_image_args runtime_gpu_backend_pair)" || exit 1
 _FNS+=$'\n'"$(rw_fns "${CTX}" runtime_use_local_artifact_context _with_throwaway_container _export_cid_wheels runtime_wheels_context_dir)" || exit 1
-_STUBS='runtime_android_pin() { :; }
+_STUBS='runtime_android_pin() { printf "%s" "${RW_TEST_ANDROID_PIN:-}"; }
 cross_build_host_infix() { printf hostarm64; }
 cross_android_tag() { printf "repo:cross-android-hostarm64-%s" "$1"; }
 runtime_stage_context_dir() { printf "%s/%s-%s" "${WORK}" "$1" "$2"; }'$'\n'"${RW_OPTIONAL_ARG_STUB}"
@@ -24,13 +24,15 @@ _args() {  # prints one arg per line; exit 7 = append_wrapper_build_args failed
   PATH="${_BIN}:${PATH}" bash -c "set -uo pipefail"$'\n'"${_STUBS}"$'\n'"${_FNS}"$'\n''a=(); append_wrapper_build_args a arm64 parent || exit 7; printf "%s\n" "${a[@]}"' 2>&1
 }
 
+export RW_TEST_ANDROID_PIN=''
 export WORK NLOG
 WORK="$(mktemp -d)"; NLOG="${WORK}/nerdctl.log"
 
 t_case "a local artifact context hands the wheelhouse over as a directory"
 _out="$(ARTIFACT_CONTEXT_ROOT=/any _args)"
-t_assert_contains "${_out}" "WHEELS_IMAGE=repo:cross-android-hostarm64-arm64" "the wheels image is named"
-t_assert_contains "${_out}" $'--build-context\nrepo:cross-android-hostarm64-arm64='"${WORK}/wheels-arm64" \
+t_assert_contains "${_out}" "WHEELS_IMAGE=runtime_wheels" "the wheelhouse is addressed by its named context"
+t_assert_contains "$(cat "${NLOG}")" "create repo:cross-android-hostarm64-arm64" "the original image supplies the exported bytes"
+t_assert_contains "${_out}" $'--build-context\nruntime_wheels='"${WORK}/wheels-arm64" \
   "and resolved from a local directory"
 t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -F 'oci-layout://')" \
   "never as a second oci-layout context (nerdctl gives them all one store id)"
@@ -41,8 +43,18 @@ t_assert_eq yes "$([ -f "${WORK}/wheels-arm64/opt/wheels-free-threaded/x-1-cp314
 t_assert_eq "" "$(compgen -G "${WORK}/wheels-arm64/usr")" "and nothing else of the 30 GB rootfs"
 t_assert_contains "$(cat "${NLOG}")" "rm -f cid42" "the helper container is removed"
 
+t_case "a canonical digest pin supplies bytes without becoming a context name"
+_pin="docker.io/ant-local/webgpu-fixture@sha256:$(printf 'a%.0s' {1..64})"
+: > "${NLOG}"
+_out="$(RW_TEST_ANDROID_PIN="${_pin}" ARTIFACT_CONTEXT_ROOT=/any _args)"
+t_assert_contains "${_out}" "WHEELS_IMAGE=runtime_wheels" "the Dockerfile FROM selects the stable alias"
+t_assert_contains "${_out}" $'--build-context\nruntime_wheels='"${WORK}/wheels-arm64" "the alias resolves to the exported directory"
+t_assert_contains "$(cat "${NLOG}")" "create ${_pin}" "the actual immutable pin still supplies the wheelhouse"
+t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -F "${_pin}=")" "a digest reference never becomes the BuildKit context key"
+
 t_case "a registry run is unchanged, and a failed copy stops the wrapper"
 _out="$(_args)"
+t_assert_contains "${_out}" "WHEELS_IMAGE=repo:cross-android-hostarm64-arm64" "the registry source keeps its original image selector"
 t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -x -- '--build-context')" \
   "no local context → BuildKit resolves the tag as before"
 : > "${NLOG}"
@@ -57,7 +69,8 @@ t_assert_contains "${_out}" "ONNX_PACKAGE=onnxruntime-gpu" \
 t_assert_contains "${_out}" "PYTORCH_EXTRA=pytorch-cu130" \
   "the CPU torch default failed the torch.version.cuda gate"
 _out="$(ENABLE_AMD=true _args)"
-t_assert_contains "${_out}" "ONNX_PACKAGE=onnxruntime-migraphx" "a rocm wrapper gets the MIGraphX ORT"
+t_assert_contains "${_out}" "ONNX_PACKAGE=onnxruntime" "a rocm wrapper gets the CPU ORT; its MIGraphX EP is the plugin"
+t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -F 'onnxruntime-migraphx')" "the in-tree MIGraphX flavour is gone"
 t_assert_contains "${_out}" "PYTORCH_EXTRA=pytorch-rocm10" "and the app's ROCm torch extra"
 _out="$(ENABLE_NVIDIA=true PYTORCH_EXTRA=pytorch-custom ONNX_PACKAGE=onnxruntime _args)"
 t_assert_contains "${_out}" "PYTORCH_EXTRA=pytorch-custom" "a pinned torch extra is kept"
@@ -85,7 +98,7 @@ _WH="$(mktemp -d)"
 _prune() {
   rm -f "${_WH}"/*.whl
   for w in onnxruntime_dnnl-1.30.0-cp314-cp314-linux_x86_64.whl onnxruntime-1.30.0-cp314-cp314-linux_x86_64.whl \
-           onnxruntime_gpu-1.30.0-cp314-cp314-linux_x86_64.whl onnxruntime_migraphx-1.30.0-cp314-cp314-linux_x86_64.whl \
+           onnxruntime_gpu-1.30.0-cp314-cp314-linux_x86_64.whl \
            onnxruntime_webgpu-1.30.0-cp314-cp314-linux_x86_64.whl onnxruntime_genai-0.15.2-cp314-cp314-linux_x86_64.whl; do
     : > "${_WH}/${w}"; done
   ONNX_PACKAGE="$1" bash -c "${_PRUNE_SRC//\/opt\/wheels/${_WH}}"$'\nprune_conflicting_onnx_wheels'
@@ -93,7 +106,8 @@ _prune() {
 }
 t_assert_eq "onnxruntime_genai onnxruntime_gpu " "$(_prune onnxruntime-gpu)" \
   "the amd64 dnnl/CPU wheels went in beside the CUDA one (two dists, one onnxruntime/ dir)"
-t_assert_eq "onnxruntime_genai onnxruntime_migraphx " "$(_prune onnxruntime-migraphx)"
+t_assert_eq "onnxruntime onnxruntime_dnnl onnxruntime_genai onnxruntime_webgpu " "$(_prune onnxruntime)" "the CPU package (every rocm wrapper) drops only the CUDA wheel and GPU genai"
+t_assert_contains "$(ONNX_PACKAGE=onnxruntime-migraphx bash -c "${_PRUNE_SRC//\/opt\/wheels/${_WH}}"$'\nprune_conflicting_onnx_wheels' 2>&1)" "Unsupported ONNX package: onnxruntime-migraphx" "the retired flavour is refused"
 rm -rf "${_WH}"
 
 rm -rf "${WORK}" "${_BIN}" "${_ROOTFS}"

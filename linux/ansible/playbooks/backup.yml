@@ -59,21 +59,44 @@
                 state: directory
                 mode: "0755"
 
+            # Asked on the hub: a lookup would answer for the Semaphore container.
+            - name: Name the user ansible logs in as
+              ansible.builtin.command: id -u
+              become: false
+              register: backup_uid
+              changed_when: false
+
+            - name: Name that user's group
+              ansible.builtin.command: id -g
+              become: false
+              register: backup_gid
+              changed_when: false
+
             - name: Mount it without touching fstab, owned by the user ansible runs as
               ansible.posix.mount:
                 src: "{{ backup_nas_share }}"
                 path: "{{ backup_target }}"
                 fstype: cifs
                 # A deferred close lets the NAS stamp each file with its close time, over the time rsync set.
-                opts: "credentials={{ backup_credentials }},uid={{ lookup('pipe', 'id -u') }},gid={{ lookup('pipe', 'id -g') }},\
+                opts: "credentials={{ backup_credentials }},uid={{ backup_uid.stdout }},gid={{ backup_gid.stdout }},\
                   file_mode=0600,dir_mode=0700,closetimeo=0{{ (',' + backup_nas_mount_opts) if backup_nas_mount_opts is defined else '' }}"
                 state: ephemeral
+              register: backup_mount
+              # A NAS that is waking its disks closes the first connection.
+              retries: "{{ backup_nas_mount_retries | default(5) }}"
+              delay: "{{ backup_nas_mount_delay | default(30) }}"
+              until: backup_mount is succeeded
 
             - name: The target is the NAS share, never the Pi's own disk
               ansible.builtin.command: findmnt --noheadings --output FSTYPE --mountpoint {{ backup_target }}
               register: backup_fstype
               changed_when: false
               failed_when: backup_fstype.rc != 0 or backup_fstype.stdout | trim != 'cifs'
+
+          rescue:
+            - name: Name the step that kept the share from mounting
+              ansible.builtin.fail:
+                msg: "BACKUP: FAILED the NAS share at: {{ ansible_failed_task.name }}; nothing was copied"
 
         - name: Find the target directory
           ansible.builtin.stat:
@@ -101,6 +124,23 @@
           loop: "{{ backup_secret_hosts }}"
           loop_control:
             loop_var: backup_source
+
+        # What the next restore starts from, read back without a key (scripts/backup_verify.py); Prometheus alerts on it.
+        - name: Read the copies on the NAS back
+          ansible.builtin.command:
+            argv: "{{ ['python3', backup_ansible_dir + '/scripts/backup_verify.py', '--target', backup_target,
+              '--recipients', backup_age_recipients | default([]) | length | string,
+              '--secrets', backup_secret_hosts | join(','), '--nextcloud', backup_nextcloud_hosts | join(',')]
+              + (['--homeassistant'] if backup_homeassistant | default(false) | bool else []) }}"
+          register: backup_verify
+          changed_when: false
+
+        - name: Hand what was read back to node_exporter
+          ansible.builtin.copy:
+            content: "{{ backup_verify.stdout }}\n"
+            dest: "{{ backup_verify_textfile | default('/var/lib/node_exporter/textfile/fleet-backup.prom') }}"
+            mode: "0644"
+          become: "{{ backup_verify_textfile is not defined }}"
 
       always:
         - name: Unmount the NAS share

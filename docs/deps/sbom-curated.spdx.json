@@ -169,6 +169,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-oneDNN-libdnnl.so.3-beside-the-DNNL-EP-amd64-4ec318c8",
+      "name": "oneDNN (libdnnl.so.3 beside the DNNL EP; amd64)",
+      "versionInfo": "ONNX Runtime cmake/deps.txt",
+      "downloadLocation": "https://github.com/uxlfoundation/oneDNN",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-llguidance-static-in-GenAI-180c1c37",
       "name": "llguidance (static in GenAI)",
       "versionInfo": "ONNX Runtime GenAI deps.txt 94fa3912",
@@ -208,8 +221,8 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Linux-Images-Qualcomm-AI-Runtime-QAIRT-Community-SDK-arm64-O-2315e032",
-      "name": "Qualcomm AI Runtime (QAIRT) Community SDK (arm64: ORT QNN EP backends)",
+      "SPDXID": "SPDXRef-Package-Linux-Images-Qualcomm-AI-Runtime-QAIRT-Community-SDK-arm64-t-fbe93356",
+      "name": "Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends)",
       "versionInfo": "2.51.1.261002",
       "downloadLocation": "https://softwarecenter.qualcomm.com/",
       "filesAnalyzed": false,
@@ -219,6 +232,45 @@
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
       "licenseComments": "Obligations: eula-review"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-Qualcomm-QNN-libonnx-5958d67f",
+      "name": "ONNX Runtime plugin EP for Qualcomm QNN (libonnxruntime_providers_qnn.so, /usr/local/lib/onnxruntime-ep-qnn; arm64)",
+      "versionInfo": "2.7.0",
+      "downloadLocation": "https://github.com/onnxruntime/onnxruntime-qnn",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-NVIDIA-TensorRT-libo-5c1b8101",
+      "name": "ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes)",
+      "versionInfo": "6403f3cefe22c78313df90eca6b01fde54afa1ed",
+      "downloadLocation": "https://github.com/onnxruntime/onnxruntime-ep-tensorrt",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-AMD-GPUs-libmigraphx-9a80df8b",
+      "name": "ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant)",
+      "versionInfo": "58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc",
+      "downloadLocation": "https://github.com/onnxruntime/onnxruntime-ep-amdgpu",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-OpenCV-e51e1f63",
@@ -640,7 +692,33 @@
       "SPDXID": "SPDXRef-Package-Linux-Images-MIGraphX-34c80120",
       "name": "MIGraphX",
       "versionInfo": "2.18.0",
-      "downloadLocation": "https://github.com/ROCm/AMDMIGraphX",
+      "downloadLocation": "https://github.com/ROCm/AMDMIGraphX.git",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional GPU — AMD (Dockerfile.amd)",
+      "licenseComments": "Obligations: keep-notice, include-text | Patched in this repository: linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch, linux/scripts/patches/migraphx/002-select-pinned-python.patch | MODIFIED before redistribution: The prepared Linux source build preserves negative zero-padding semantics and selects the pinned interpreter, paired Python config and extension ABI."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-pybind11-MIGraphX-source-build-Python-headers-2bb02aaf",
+      "name": "pybind11 (MIGraphX source-build Python headers)",
+      "versionInfo": "3.1.0",
+      "downloadLocation": "https://github.com/pybind/pybind11",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional GPU — AMD (Dockerfile.amd)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-rocm-cmake-MIGraphX-source-build-tools-7b072080",
+      "name": "rocm-cmake (MIGraphX source-build tools)",
+      "versionInfo": "0.14.0",
+      "downloadLocation": "https://github.com/ROCm/rocm-cmake",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
       "licenseDeclared": "MIT",
@@ -648,6 +726,71 @@
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Optional GPU — AMD (Dockerfile.amd)",
       "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Composable-Kernel-host-code-generator-MIGraphX--b67af378",
+      "name": "Composable Kernel host code generator (MIGraphX source dependency)",
+      "versionInfo": "1.0.0",
+      "downloadLocation": "https://github.com/ROCm/composable_kernel.git",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional GPU — AMD (Dockerfile.amd)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-msgpack-c-MIGraphX-source-headers-b69c9fea",
+      "name": "msgpack-c (MIGraphX source headers)",
+      "versionInfo": "3.3.0",
+      "downloadLocation": "https://github.com/msgpack/msgpack-c",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSL-1.0",
+      "licenseConcluded": "BSL-1.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional GPU — AMD (Dockerfile.amd)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-abseil-cpp-MIGraphX-source-parser-dependency-cc237b6a",
+      "name": "abseil-cpp (MIGraphX source parser dependency)",
+      "versionInfo": "20250512.0",
+      "downloadLocation": "https://github.com/abseil/abseil-cpp",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional GPU — AMD (Dockerfile.amd)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Protocol-Buffers-utf8-range-MIGraphX-source-par-ee409945",
+      "name": "Protocol Buffers + utf8_range (MIGraphX source parsers)",
+      "versionInfo": "30.0",
+      "downloadLocation": "https://github.com/protocolbuffers/protobuf",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause AND MIT",
+      "licenseConcluded": "BSD-3-Clause AND MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional GPU — AMD (Dockerfile.amd)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-rocmlirTriton-prepared-source-binary-closure-re-fa58106c",
+      "name": "rocmlirTriton (prepared source; binary closure review remains open)",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "https://github.com/ROCm/rocmlirTriton.git",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 WITH LLVM-exception AND MIT AND NCSA",
+      "licenseConcluded": "Apache-2.0 WITH LLVM-exception AND MIT AND NCSA",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional GPU — AMD (Dockerfile.amd)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-HailoRT-libhailort-hailortcli-6efa8649",
@@ -769,12 +912,64 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flutter-SDK-36007425",
       "name": "Flutter SDK",
-      "versionInfo": "3.47.9",
+      "versionInfo": "3.50.1",
       "downloadLocation": "https://flutter.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
       "licenseDeclared": "BSD-3-Clause",
       "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f",
+      "name": "flet-cli (`flet-build`, amd64)",
+      "versionInfo": "1.1.4",
+      "downloadLocation": "https://github.com/flet-dev/flet",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab",
+      "name": "Flet's CPython for Android (amd64 image)",
+      "versionInfo": "3.14.10",
+      "downloadLocation": "https://github.com/flet-dev/python-build",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "PSF-2.0 AND MIT AND Apache-2.0",
+      "licenseConcluded": "PSF-2.0 AND MIT AND Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2",
+      "name": "dart-bridge for Android (amd64 image)",
+      "versionInfo": "1.11.0",
+      "downloadLocation": "https://github.com/flet-dev/dart-bridge",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5",
+      "name": "python-build-standalone CPython (flet-build's host Python, amd64)",
+      "versionInfo": "20261026",
+      "downloadLocation": "https://github.com/astral-sh/python-build-standalone",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "PSF-2.0",
+      "licenseConcluded": "PSF-2.0",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
       "licenseComments": "Obligations: keep-notice, include-text"
@@ -840,6 +1035,19 @@
       "supplier": "NOASSERTION",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-NumPy-b40d0b64",
+      "name": "NumPy",
+      "versionInfo": "2.5.4",
+      "downloadLocation": "https://numpy.org/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
       "licenseComments": "Obligations: keep-notice, include-text"
@@ -1094,7 +1302,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Flutter-SDK-0ac793ed",
       "name": "Flutter SDK",
-      "versionInfo": "3.47.9",
+      "versionInfo": "3.50.1",
       "downloadLocation": "https://flutter.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1144,6 +1352,71 @@
       "licenseComments": "Obligations: eula-review"
     },
     {
+      "SPDXID": "SPDXRef-Package-Windows-Image-ONNX-Runtime-plugin-EP-for-NVIDIA-TensorRT-onn-3b84cebe",
+      "name": "ONNX Runtime plugin EP for NVIDIA TensorRT (onnxruntime_ep_tensorrt.dll, C:\\runtime\\lib\\onnxruntime-ep-tensorrt; nvidia variant, amd64)",
+      "versionInfo": "6403f3cefe22c78313df90eca6b01fde54afa1ed",
+      "downloadLocation": "https://github.com/onnxruntime/onnxruntime-ep-tensorrt",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / GPU Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-Protocol-Buffers-utf8-range-static-in-onnxrunt-bce3a917",
+      "name": "Protocol Buffers + utf8_range (static, in onnxruntime_ep_tensorrt.dll)",
+      "versionInfo": "21.12",
+      "downloadLocation": "https://github.com/protocolbuffers/protobuf",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause AND MIT",
+      "licenseConcluded": "BSD-3-Clause AND MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / GPU Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-ONNX-static-in-onnxruntime-ep-tensorrt.dll-36a1b825",
+      "name": "ONNX (static, in onnxruntime_ep_tensorrt.dll)",
+      "versionInfo": "e709452ef2bbc1d113faf678c24e6d3467696e83",
+      "downloadLocation": "https://github.com/onnx/onnx",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / GPU Layer",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-Microsoft-GSL-header-only-in-onnxruntime-ep-te-2277b292",
+      "name": "Microsoft GSL (header-only, in onnxruntime_ep_tensorrt.dll)",
+      "versionInfo": "4.0.0",
+      "downloadLocation": "https://github.com/microsoft/GSL",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / GPU Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-FlatBuffers-static-in-onnxruntime-ep-tensorrt.-4a3409c5",
+      "name": "FlatBuffers (static, in onnxruntime_ep_tensorrt.dll)",
+      "versionInfo": "23.5.26",
+      "downloadLocation": "https://github.com/google/flatbuffers",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / GPU Layer",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Windows-Image-AMD-ROCm-for-Windows-TheRock-tarball-C-TheRock-f2cf0040",
       "name": "AMD ROCm for Windows (TheRock tarball, C:\\TheRock\\build; rocm variant only)",
       "versionInfo": "10.1.0",
@@ -1172,7 +1445,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Mesa-lavapipe-the-CPU-Vulkan-ICD-lvp-icd.x86-6-b4888d1b",
       "name": "Mesa lavapipe (the CPU Vulkan ICD: lvp_icd.x86_64/aarch64.json + vulkan_lvp.dll in C:\\runtime\\lavapipe; mmozeiko/build-mesa, SHA256-pinned)",
-      "versionInfo": "26.2.6",
+      "versionInfo": "26.3.0",
       "downloadLocation": "https://github.com/mmozeiko/build-mesa",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1285,6 +1558,32 @@
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Windows Image / Media Layer",
       "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-XNNPACK-pthreadpool-FP16-FXdiv-static-in-onnxr-426e939a",
+      "name": "XNNPACK + pthreadpool + FP16 + FXdiv (static in onnxruntime.dll for its XNNPACK EP; amd64)",
+      "versionInfo": "pinned by ONNX Runtime's cmake/deps.txt",
+      "downloadLocation": "https://github.com/google/XNNPACK",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause AND BSD-2-Clause AND MIT",
+      "licenseConcluded": "BSD-3-Clause AND BSD-2-Clause AND MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-oneDNN-dnnl.dll-for-the-DNNL-EP-beside-onnxrun-244552ea",
+      "name": "oneDNN (dnnl.dll for the DNNL EP, beside onnxruntime.dll and in the wheel's capi; amd64)",
+      "versionInfo": "v3.0.1",
+      "downloadLocation": "https://github.com/uxlfoundation/oneDNN",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 AND BSD-3-Clause",
+      "licenseConcluded": "Apache-2.0 AND BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llguidance-static-in-GenAI-3e9b4c4a",
@@ -1714,6 +2013,19 @@
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Windows Image / Build Tooling (build-time only)",
       "licenseComments": "Obligations: keep-notice, include-text, offer-source | Corresponding source required. Upstream: https://scoop.sh/"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-NSIS-C-nsis-the-final-stage-s-pinned-makensis--dc990994",
+      "name": "NSIS (C:\\nsis: the final stage's pinned makensis, first on PATH; a setup built with it carries the stub of its compressor)",
+      "versionInfo": "3.13",
+      "downloadLocation": "https://sourceforge.net/projects/nsis/files/NSIS%203/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Zlib AND bzip2-1.0.6 AND CPL-1.0",
+      "licenseConcluded": "Zlib AND bzip2-1.0.6 AND CPL-1.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Build Tooling (build-time only)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, offer-source | Corresponding source required. Upstream: https://sourceforge.net/projects/nsis/files/NSIS%203/ at 3.13"
     },
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-sccache-Windows-lane-16ab13cf",
@@ -2217,6 +2529,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-oneDNN-libdnnl.so.3-beside-the-DNNL-EP-amd64-4ec318c8"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-llguidance-static-in-GenAI-180c1c37"
     },
     {
@@ -2232,7 +2549,22 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Qualcomm-AI-Runtime-QAIRT-Community-SDK-arm64-O-2315e032"
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Qualcomm-AI-Runtime-QAIRT-Community-SDK-arm64-t-fbe93356"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-Qualcomm-QNN-libonnx-5958d67f"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-NVIDIA-TensorRT-libo-5c1b8101"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-AMD-GPUs-libmigraphx-9a80df8b"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -2402,6 +2734,41 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-pybind11-MIGraphX-source-build-Python-headers-2bb02aaf"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-rocm-cmake-MIGraphX-source-build-tools-7b072080"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Composable-Kernel-host-code-generator-MIGraphX--b67af378"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-msgpack-c-MIGraphX-source-headers-b69c9fea"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-abseil-cpp-MIGraphX-source-parser-dependency-cc237b6a"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Protocol-Buffers-utf8-range-MIGraphX-source-par-ee409945"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-rocmlirTriton-prepared-source-binary-closure-re-fa58106c"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-HailoRT-libhailort-hailortcli-6efa8649"
     },
     {
@@ -2452,6 +2819,26 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Chrome-for-Testing-amd64-arm64-cbacc559"
     },
     {
@@ -2473,6 +2860,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-OrchestrANT-945e3a1a"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-NumPy-b40d0b64"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -2592,6 +2984,31 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-ONNX-Runtime-plugin-EP-for-NVIDIA-TensorRT-onn-3b84cebe"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Protocol-Buffers-utf8-range-static-in-onnxrunt-bce3a917"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-ONNX-static-in-onnxruntime-ep-tensorrt.dll-36a1b825"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Microsoft-GSL-header-only-in-onnxruntime-ep-te-2277b292"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-FlatBuffers-static-in-onnxruntime-ep-tensorrt.-4a3409c5"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-AMD-ROCm-for-Windows-TheRock-tarball-C-TheRock-f2cf0040"
     },
     {
@@ -2643,6 +3060,16 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-ONNX-Runtime-bf008cdb"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-XNNPACK-pthreadpool-FP16-FXdiv-static-in-onnxr-426e939a"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-oneDNN-dnnl.dll-for-the-DNNL-EP-beside-onnxrun-244552ea"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -2808,6 +3235,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-Git-LLVM-ninja-NAS-0ab2edca"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-NSIS-C-nsis-the-final-stage-s-pinned-makensis--dc990994"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

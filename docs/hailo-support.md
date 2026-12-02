@@ -74,6 +74,14 @@ today is the device runtime every Windows consumer needs.
 | Smoke section 24 + the `HAILO_ROOT`/`HAILO_BIN` pointers | `windows/scripts/build/Test-Container.ps1` |
 | Payload layout | `C:\runtime\hailo\{bin,lib,include}` (`libhailort.dll`, `hailopp.dll`, `hailortcli.exe`) |
 
+The direct Windows stage owns its compiler-cache lifecycle: the shared session
+starts before CMake, including nested protobuf compiles; advanced counters go to
+stderr after Ninja, then the shared epilogue drains uploads and stops the server
+before success cleanup. It does not rely on `Build-MediaCoreAll.ps1` to close a
+stage that bypasses that driver. Statistics remain best-effort; unavailable
+counters are unknown, and the wiring fixture does not establish cache hits or
+device execution. See [cache evidence](windows-build-resources.md#persistent-compile-cache-sccache).
+
 Same shape as the Linux lane, with two Windows-specific facts:
 
 - **Offline externals, pinned 1:1.** Upstream's `prepare_externals` clones ten
@@ -133,6 +141,12 @@ fast or the fixed path; the other value is the build as it was before.
 | --- | --- | --- |
 | `HAILO_NESTED_CACHE` | `carry`: the protobuf build that HailoRT runs inside its own configure uses the compiler cache | `off`: that build runs uncached, as before |
 | `HAILO_PYHAILORT_IPO` | `off`: upstream's forced LTO is patched out, so pyhailort is a real module | `upstream`: upstream's CMake as shipped, which under lld links an empty module, as before |
+
+The Hailo build has two switches; keep both. `HAILO_NESTED_CACHE=carry` fails a `carry` build the
+cache did not reach. Under `HAILO_PYHAILORT_IPO=off` pyhailort is checked on the wheel and on
+`/opt/venv`, where a failed install or a missing wheel is fatal too. `upstream` is the old empty
+module, and warns. Never soften either check under its default. Keep the code in
+`03-media/build/hailo/`, outside `01-core`, so a change there re-keys only the wrapper's Hailo RUN.
 
 **How to pick.** Keep the defaults. For one run on the old path, export the switch
 in front of `build-cross-chain.sh`, `build-runtime-manifest.sh` or
@@ -330,7 +344,7 @@ the QNN EP are handled.
 | Family | Branch | Latest release | Notes |
 | --- | --- | --- | --- |
 | Hailo-8, Hailo-8R, Hailo-8L | `hailo8` | v4.24.0 | **DROPPED 2026-09-20.** These devices need this branch (HailoRT 4.24.x), a different source tree and pin set; restore it only by re-adding a second pin set |
-| Hailo-10 | `master` | **v5.4.0** (`f5195903`) | **the supported family**; 10H is PCIe |
+| Hailo-10 | `master` | **v5.4.0** (`f5195903`) | **the supported family**; 10H is PCIe. The pin is v5.5.0 |
 | Hailo-15 | `master` | v5.4.0 | an SoC with its own apps repo — **out of scope** |
 
 A single pin cannot serve both lines: the branch is part of the pin (the
@@ -364,7 +378,7 @@ class this repo refuses everywhere else.
 
 ### TAPPAS pairing
 
-TAPPAS v5.4.0 pairs with HailoRT **v5.4.0 for Hailo-10H** (the Hailo-8 line
+TAPPAS pairs with HailoRT of the same version **for Hailo-10H**, both pinned at v5.5.0 (the Hailo-8 line
 went with that family's drop). It is LGPL-2.1-or-later and targets Ubuntu x86
 24.04/22.04, Ubuntu aarch64 20.04 (manual install), Raspberry Pi OS and Yocto —
 no Windows, no riscv64. Its README's **1.16 | 1.18 | 1.20** is the *tested*
@@ -406,8 +420,8 @@ The standard runtime builds the payload itself; there is no Hailo variant tag
 
 ### Pins (`versions.env`, single source)
 
-`HAILORT_VERSION`, `HAILORT_COMMIT` (for v5.4.0 the value is both the tag and
-the commit — a lightweight tag), `HAILORT_SOURCE_SHA256`, and the externals:
+`HAILORT_VERSION`, `HAILORT_COMMIT` (the tag's commit: v5.5.0 is a lightweight
+tag), `HAILORT_SOURCE_SHA256`, and the externals:
 `HAILO_PROTOBUF_VERSION`/`_SHA256`, plus `TAPPAS_VERSION`/`_SHA256` and
 `HAILO_LIBZMQ_VERSION`/`_SHA256` (TAPPAS's zmq elements). master has no
 `grpc.cmake` (the hailo8 branch did), so there are no gRPC keys; TAPPAS's own

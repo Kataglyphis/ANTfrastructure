@@ -22,7 +22,7 @@ _rust() {
     rust_target_triple_for_arch() {
       case "$1" in amd64) echo x86_64-unknown-linux-gnu;; arm64) echo aarch64-unknown-linux-gnu;;
                    riscv64) echo riscv64gc-unknown-linux-gnu;; *) return 1;; esac; }
-    bash() { printf "installer=%s cargo_c=%s mode=%s\n" "$*" "${RUST_INSTALL_CARGO_C:-unset}" "${BUILD_MODE:-unset}"; }
+    bash() { printf "installer=%s cargo_c=%s mode=%s curl=%s\n" "$*" "${RUST_INSTALL_CARGO_C:-unset}" "${BUILD_MODE:-unset}" "${RUSTUP_USE_CURL:-unset}"; }
     '"${_fn_src}"'
     ensure_native_rust_toolchain
     printf "left=%s\n" "$(ls "${RUSTUP_HOME}/toolchains" 2>/dev/null | tr "\n" " ")"
@@ -36,6 +36,7 @@ _out="$(_rust arm64 1.98.0-x86_64-unknown-linux-gnu nightly-2026-06-28-x86_64-un
 t_assert_contains "${_out}" "is not aarch64-unknown-linux-gnu" "the mismatch must be named"
 t_assert_contains "${_out}" "installer=/opt/scripts/toolchain/install-rust.sh cargo_c=0 mode=native" \
   "the toolchain stage's installer, without the QEMU-hostile cargo-c compile"
+t_assert_contains "${_out}" "curl=1" "rustup downloads through curl: its default TLS backend aborts under qemu-user"
 t_assert_contains "${_out}" "left=" "both trees are wiped before the install"
 t_assert_eq "left=" "$(printf '%s\n' "${_out}" | grep '^left=')" "no x86_64 dir survives"
 
@@ -217,6 +218,35 @@ t_assert_eq "openjdk-21-jdk-headless" \
   "$(grep -oP '(?<=^JDK_PACKAGE=).*' "${TESTS_DIR}/../01-core/versions.env")" \
   "the pin lives in versions.env, next to the android keys"
 
+t_case "CON239: amd64 asks for mingw by name, and no other arch carries it"
+# _sdp_run [skip-available]: the argument is apt lacking every optional package, so only by-name ones survive.
+_sdp_run() {
+  local skip_available="${1-}"
+  (
+    apt_package_exists() { return 1; }
+    append_optional_available_packages() { :; }
+    append_available_packages() { [ -z "${skip_available}" ] || return 0; local -n _aap="$1"; shift; _aap+=("$@"); }
+    gtk4_dev_packages() { :; }
+    dpkg() { printf '%s\n' "${FAKE_ARCH}"; }
+    eval "${_sdp}"
+    local -a picked=()
+    LLVM_RELEASE=23.1.5 JDK_PACKAGE=openjdk-21-jdk-headless select_dev_packages picked 3.15 16
+    printf '%s\n' "${picked[@]}"
+  )
+}
+t_assert_contains "$(FAKE_ARCH=amd64 _sdp_run)" "gcc-mingw-w64-x86-64"
+for _a in arm64 riscv64; do
+  t_assert_eq "0" "$(FAKE_ARCH="${_a}" _sdp_run | grep -c mingw || true)" "${_a} carries no mingw"
+  t_assert_eq "0" "$(FAKE_ARCH="${_a}" _sdp_run | grep -c -e '^intel-' || true)" "${_a}: ports' apt-cache shows intel-media-va-driver, apt has no candidate"
+done
+t_assert_contains "$(FAKE_ARCH=amd64 _sdp_run)" "intel-media-va-driver" "amd64 keeps Intel's GPU user space"
+
+t_case "every arch asks for GNU time by name, so /usr/bin/time -v can report peak RSS"
+for _a in amd64 arm64 riscv64; do
+  t_assert_eq "1" "$(FAKE_ARCH="${_a}" _sdp_run skip-available | grep -cx time || true)" \
+    "${_a}: a best-effort append would ship an image without it, and uid 1001 cannot apt-get it"
+done
+
 t_case "JAVA_HOME is anchored to a symlink, so a JDK bump does not silently break the ENV"
 t_needs "real symlinks (ln -s copies under Git Bash)" t_posix_symlinks
 _anchor="$(t_fn_src "${SUBJECT}" anchor_java_home)"
@@ -285,6 +315,7 @@ download_verified_file() {
     *cargo-audit*) _b=cargo-audit; mkdir -p "${_d}/pkg/inner" ;;
     *cargo-deny*)  _b=cargo-deny; mkdir -p "${_d}/pkg/inner" ;;
     *tarpaulin*)   _b=cargo-tarpaulin; mkdir -p "${_d}/pkg" ;;
+    *cargo-mutants*) _b=cargo-mutants; mkdir -p "${_d}/pkg" ;;
     *)             _b=flutter_rust_bridge_codegen; mkdir -p "${_d}/pkg" ;;
   esac
   _p="$(find "${_d}/pkg" -type d | tail -1)"
@@ -442,6 +473,8 @@ CARGO_DENY_LINUX_X86_64_SHA256=d1
 CARGO_DENY_LINUX_AARCH64_SHA256=d2
 CARGO_TARPAULIN_LINUX_X86_64_SHA256=t1
 CARGO_TARPAULIN_LINUX_AARCH64_SHA256=t2
+CARGO_MUTANTS_VERSION=27.1.0
+CARGO_MUTANTS_LINUX_X86_64_SHA256=m1
 VE
   (
     set -uo pipefail
@@ -453,7 +486,7 @@ VE
     for kv in "$@"; do export "${kv?}"; done
     install_cargo_qa_tools
     printf 'EXIT %s\n' "$?"
-    for kv in cargo-audit cargo-deny cargo-tarpaulin; do [ -x "${CARGO_HOME}/bin/${kv}" ] && printf 'LANDED %s\n' "${kv}"; done
+    for kv in cargo-audit cargo-deny cargo-tarpaulin cargo-mutants; do [ -x "${CARGO_HOME}/bin/${kv}" ] && printf 'LANDED %s\n' "${kv}"; done
   ) 2>&1
   rm -rf "${home}"
 }
@@ -466,12 +499,18 @@ t_assert_contains "${_out}" "DL https://github.com/xd009642/tarpaulin/releases/d
 for _b in cargo-audit cargo-deny cargo-tarpaulin; do t_assert_contains "${_out}" "LANDED ${_b}"; done
 t_assert_contains "${_out}" "EXIT 0"
 
+t_case "CON238: x86_64 adds cargo-mutants from its pinned glibc release binary"
+t_assert_contains "${_out}" "DL https://github.com/sourcefrog/cargo-mutants/releases/download/v27.1.0/cargo-mutants-x86_64-unknown-linux-gnu.tar.gz m1"
+t_assert_contains "${_out}" "LANDED cargo-mutants"
+
 t_case "CON65: aarch64 reads its own pins, and cargo-audit's aarch64 build is the glibc one"
 _out="$( FAKE_MACHINE=aarch64 _qa_run )"
 t_assert_contains "${_out}" "cargo-audit-aarch64-unknown-linux-gnu-v0.22.2.tgz a2" "upstream publishes no aarch64 musl cargo-audit"
 t_assert_contains "${_out}" "cargo-deny-0.20.2-aarch64-unknown-linux-musl.tar.gz d2"
 t_assert_contains "${_out}" "cargo-tarpaulin-aarch64-unknown-linux-musl.tar.gz t2"
 t_assert_contains "${_out}" "EXIT 0"
+t_assert_contains "${_out}" "NOTE: no upstream cargo-mutants binary for aarch64; not shipping it"
+t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c 'LANDED cargo-mutants' || true)" "aarch64 ships no cargo-mutants"
 
 t_case "CON65: riscv64 has no upstream binary and ships none, without a QEMU source build"
 _out="$( FAKE_MACHINE=riscv64 _qa_run )"

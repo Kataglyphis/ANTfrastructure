@@ -23,6 +23,7 @@ set -uo pipefail
 printf 'FTS ENV %s\n' "${PYTHON_WHEELS_FREE_THREADED:-<unset>}"
 store=/opt/wheels-free-threaded
 helper=/opt/scripts/toolchain/python/free-threaded-wheel.py
+source /opt/scripts/03-media/free-threaded-wheels.sh || exit $?
 [ -d "${store}" ] || { echo "FTS NOSTORE"; echo "FTS DONE"; exit 0; }
 if [ -f "${store}/free-threaded-store.txt" ]; then sed 's/^/FTS RECORD /' "${store}/free-threaded-store.txt"; else echo "FTS NORECORD"; fi
 ls -1 /opt/venv/lib/python3*/site-packages 2>/dev/null | sed -n 's/^\(.*\)-[^-]*\.dist-info$/FTS GIL \1/p'
@@ -32,6 +33,9 @@ if compgen -G "${store}/*.whl" >/dev/null; then
   uv venv --quiet --python "/usr/local/bin/python${PYTHON_MAJOR_MINOR}t" "${work}/venv" >/dev/null 2>&1 \
     && uv pip install --quiet --offline --no-deps --python "${work}/venv/bin/python" "${store}"/*.whl >/dev/null 2>&1 \
     || echo "FTS NOINSTALL the store does not install into a python${PYTHON_MAJOR_MINOR}t venv"
+  "${work}/venv/bin/python" -I /opt/scripts/packaging/free-threaded-probe-deps.py install \
+    --numpy-version "${FT_PROBE_NUMPY_VERSION:?missing NumPy source pin}" --arch "${FT_PROBE_ARCH:?missing probe architecture}" \
+    || echo "FTS NOINSTALL the pinned offline probe dependencies do not install"
 fi
 for w in "${store}"/*.whl; do
   [ -f "${w}" ] || continue
@@ -41,6 +45,15 @@ for w in "${store}"/*.whl; do
     printf 'FTS PROVED %s %s\n' "${n%%-*}" "$(printf '%s' "${out}" | tr '\n' ' ')"
   else
     printf 'FTS UNPROVED %s %s\n' "${n%%-*}" "$(printf '%s' "${out}" | tr '\n' ' ')"
+  fi
+  if [ "$(ft_wheel_row "${n%%-*}" | cut -d'|' -f1)" = onnxruntime ]; then
+    # stdout alone is the proof: ORT's early warnings (Unknown CPU vendor under qemu-riscv64) would head the row.
+    if out="$(cd / && "${work}/venv/bin/python" -I /opt/scripts/03-media/final/ort_webgpu_runtime.py \
+      --phase free-threaded --source-ref "${WEBGPU_EXPECT_REF:?missing ORT source pin}" 2>"${work}/webgpu.err")"; then
+      printf 'FTS WEBGPU %s %s\n' "${n%%-*}" "$(printf '%s' "${out}" | tr '\n' ' ')"
+    else
+      printf 'FTS WEBGPU-FAIL %s %s\n' "${n%%-*}" "$({ printf '%s\n' "${out}"; cat "${work}/webgpu.err"; } | tr '\n' ' ')"
+    fi
   fi
 done
 rm -rf "${work}"
@@ -102,6 +115,7 @@ _ft_store_verdict_native() {
     case "${w}" in *-cp3[0-9]*-cp3[0-9]*t-*.whl) ;; *) echo "BAD ${w} is not a cp3XY-cp3XYt wheel" ;; esac
     _ft_store_wants "${probe}" "${w%%-*}" || echo "BAD ${w} is no twin the table allows here (verdict $(ft_wheel_verdict "${w%%-*}"))"
     fam_have+="$(ft_wheel_row "${w%%-*}" | cut -d'|' -f1)"$'\n'
+    _ft_store_webgpu_verdict "${probe}" "${w%%-*}"
     if printf '%s\n' "${probe}" | grep -q -e "^FTS PROVED ${w%%-*} "; then
       echo "OK ${w}: $(printf '%s\n' "${probe}" | sed -n "s/^FTS PROVED ${w%%-*} //p" | head -n 1)"
     else
@@ -117,12 +131,26 @@ _ft_store_verdict_native() {
   fi
 }
 
+# ORT's generic module import proof does not prove its statically registered factory.
+_ft_store_webgpu_verdict() {
+  local probe="$1" distribution="$2" rows
+  [ "$(ft_wheel_row "${distribution}" | cut -d'|' -f1)" = onnxruntime ] || return 0
+  rows="$(printf '%s\n' "${probe}" | grep -F -e "FTS WEBGPU ${distribution} " || true)"
+  if [[ "${rows}" == "FTS WEBGPU ${distribution} WEBGPU-FACTORY OK: "* ]] && [[ "${rows}" != *$'\n'* ]]; then
+    echo "OK ${distribution}: free-threaded WebGPU factory and negative control proved"
+  else
+    echo "BAD ${distribution}: no unique successful free-threaded WebGPU factory proof"
+  fi
+}
+
 # <image> <arch>: runs the probe in the shipped image and turns each verdict line into pass or fail.
 check_free_threaded_wheels() {
   # shellcheck disable=SC2034  # _rt_run reads image_tag by dynamic scope
   local image_tag="$1" target_arch="$2" probe
   echo "--- Free-threaded wheels: the free-threaded store on the free-threaded python (${target_arch}) ---"
-  probe="$(_rt_run bash -lc "$(ft_store_probe_script)" 2>/dev/null)" || true
+  probe="$(_rt_run -e "WEBGPU_EXPECT_REF=$(_rt_versions_env_pin ONNXRUNTIME_VERSION)" \
+    -e "FT_PROBE_NUMPY_VERSION=$(_rt_versions_env_pin PY_NUMPY_VERSION)" -e "FT_PROBE_ARCH=${target_arch}" \
+    bash -lc "$(ft_store_probe_script)" 2>/dev/null)" || true
   smoke_verdict_lines FT-STORE "${target_arch}" < <(ft_store_verdict "${probe}")
   echo ""
 }

@@ -497,6 +497,11 @@ Assert-FileExists -Path 'C:\WiX\wix.exe' -Description 'WiX toolset'
 Assert-Test -Name 'WiX firewall extension' -Condition {
     (& 'C:\WiX\wix.exe' extension list --global 2>&1 | Out-String) -match 'WixToolset\.Firewall\.wixext'
 } -FailMessage 'WixToolset.Firewall.wixext is not installed globally (windows/Dockerfile installs it)'
+$nsisExpected = Get-ExpectedVersion 'NSIS_VERSION' ''
+$makensis = Get-Command makensis.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+Assert-Test -Name "makensis on PATH is the pinned NSIS $nsisExpected" -Condition {
+    $makensis -and $makensis.Source -ieq 'C:\nsis\Bin\makensis.exe' -and "$(& $makensis.Source /VERSION)".Trim() -ceq "v$nsisExpected"
+} -FailMessage "makensis resolves to $(if ($makensis) { $makensis.Source } else { 'nothing' }), not windows/Dockerfile's C:\nsis\Bin at NSIS_VERSION '$nsisExpected'"
 foreach ($tool in 'sccache', 'cppcheck', '7z', 'uv', 'nano') {
     Assert-CommandExists $tool
 }
@@ -553,7 +558,9 @@ Assert-Test -Name 'lavapipe ICD + driver + loader staged (C:\runtime\lavapipe)' 
     (Test-Path (Join-Path $lavapipeDir 'vulkan_lvp.dll')) -and
     (Test-Path (Join-Path $lavapipeDir 'vulkan-1.dll'))
 } -FailMessage "the lavapipe ICD, driver and loader must all be staged in $lavapipeDir (Install-Lavapipe.ps1)"
-Assert-EnvVarSet -Name 'LP_NATIVE_VECTOR_WIDTH'
+Assert-Test -Name 'LP_NATIVE_VECTOR_WIDTH stays unset (lavapipe 26.3 runs the native width)' -Condition {
+    [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable('LP_NATIVE_VECTOR_WIDTH'))
+} -FailMessage 'LP_NATIVE_VECTOR_WIDTH must stay unset: Mesa 26.3 deleted the 8-lane BVH sort, and 256 bits split every llvmpipe vector on arm64'
 
 if ($smokeCross) {
     # The aarch64 payload cannot execute on the x64 host; its PE machine is the provable half here.
@@ -577,14 +584,9 @@ function Invoke-CudnnSmoke {
     $cudnnRoot = [Environment]::GetEnvironmentVariable('CUDNN_ROOT')
     Assert-DirectoryExists -Path $cudnnRoot -Description "CUDNN_ROOT directory"
 
-    # Recursive, as cuDNN may use subdirs; @() keeps .Count on a single result.
-    $cudnnHeaders = @(Get-ChildItem -Path $cudnnRoot -Filter 'cudnn*.h' -Recurse -ErrorAction SilentlyContinue)
-    $cudnnLibs = @(Get-ChildItem -Path $cudnnRoot -Filter 'cudnn*.lib' -Recurse -ErrorAction SilentlyContinue)
-    $cudnnDlls = @(Get-ChildItem -Path $cudnnRoot -Filter 'cudnn*.dll' -Recurse -ErrorAction SilentlyContinue)
-
-    Assert-Test -Name "cuDNN headers (cudnn*.h)" -Condition { $cudnnHeaders.Count -gt 0 } -FailMessage "No cuDNN headers found"
-    Assert-Test -Name "cuDNN libs (cudnn*.lib)" -Condition { $cudnnLibs.Count -gt 0 } -FailMessage "No cuDNN libs found"
-    Assert-Test -Name "cuDNN DLLs (cudnn*.dll)" -Condition { $cudnnDlls.Count -gt 0 } -FailMessage "No cuDNN DLLs found"
+    # Recursive, as cuDNN may use subdirs.
+    $cudnnKinds = [ordered]@{ headers = 'cudnn*.h'; libs = 'cudnn*.lib'; DLLs = 'cudnn*.dll' }
+    foreach ($kind in $cudnnKinds.Keys) { Assert-ArtifactPresent -Root $cudnnRoot -Filter $cudnnKinds[$kind] -Description "cuDNN $kind ($($cudnnKinds[$kind]))" }
 
     # PTX only, as there is no GPU here; -ccbin names the MSVC host compiler, which is not on PATH.
     $nvccCcbin = if ($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir 'bin\Hostx64\x64' } else { $null }
@@ -595,9 +597,9 @@ function Invoke-CudnnSmoke {
     }.GetNewClosure() -FailMessage 'nvcc could not compile a trivial kernel to PTX (host_config/nv-target/cl.exe integration?)'
 
     # A host-only cuDNN call needs no GPU; on cross the run half becomes a PE-machine assert, as in §14.
-    $cudnnHdr = $cudnnHeaders | Where-Object { $_.Name -eq 'cudnn.h' } | Select-Object -First 1
-    $cudnnMainLib = $cudnnLibs | Where-Object { $_.Name -eq 'cudnn.lib' } | Select-Object -First 1
-    $cudnnMainDll = $cudnnDlls | Where-Object { $_.Name -like 'cudnn64_*.dll' } | Select-Object -First 1
+    $cudnnHdr = Find-FirstTreeFile -Root $cudnnRoot -Filter 'cudnn.h' -ScanErrorAction Stop
+    $cudnnMainLib = Find-FirstTreeFile -Root $cudnnRoot -Filter 'cudnn.lib' -ScanErrorAction Stop
+    $cudnnMainDll = Find-FirstTreeFile -Root $cudnnRoot -Filter 'cudnn64_*.dll' -ScanErrorAction Stop
     if ($cudnnHdr -and $cudnnMainLib -and $cudnnMainDll -and $env:CUDA_ROOT) {
         $cudnnProbe = @{
             WorkName    = 'cudnn'
@@ -617,7 +619,7 @@ int main() { std::printf("cudnn %zu\n", (size_t)cudnnGetVersion()); return 0; }
             Assert-NativeLinkRun @cudnnProbe -Name 'cuDNN links + host API works (cudnnGetVersion)' -ExpectMatch 'cudnn' -FailMessage 'cuDNN did not compile/link/run (cudnnGetVersion) -- header/lib/DLL mismatch or missing dependent DLL'
         }
     } else {
-        Skip-Test 'cuDNN link+run (cudnn.h/.lib/cudnn64_*.dll not all found)'
+        throw 'cuDNN link+run requires cudnn.h, cudnn.lib, cudnn64_*.dll and CUDA_ROOT.'
     }
 }
 
@@ -699,21 +701,55 @@ function Get-RequiredSmokeDll {
     return Find-SmokeArtifact -Root $Root -Filter $Filter
 }
 
-function Assert-OrtTensorRtProviderSmoke {
+function Get-OrtPluginRegistrationProbeSource {
+    # The paths are baked in: Assert-NativeLinkRun passes the probe no arguments.
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Plugin)
+    $rows = @(foreach ($name in $Plugin.Keys) { '        {{"{0}", L"{1}"}},' -f $name, ($Plugin[$name] -replace '\\', '\\') }) -join "`n"
+    return @'
+#include <onnxruntime_c_api.h>
+#include <cstdio>
+int main() {
+    const OrtApi* api = OrtGetApiBase()->GetApi(ORT_API_VERSION);
+    OrtEnv* env = nullptr;
+    if (!api || api->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "plugin-probe", &env) != nullptr) return 2;
+    struct Plugin { const char* name; const ORTCHAR_T* path; };
+    const Plugin plugins[] = {
+@ROWS@
+    };
+    for (const Plugin& p : plugins) {
+        if (OrtStatus* s = api->RegisterExecutionProviderLibrary(env, p.name, p.path)) {
+            std::printf("register %s failed: %s\n", p.name, api->GetErrorMessage(s));
+            api->ReleaseStatus(s);
+            return 3;
+        }
+    }
+    std::printf("plugins registered=%zu\n", sizeof(plugins) / sizeof(plugins[0]));
+    api->ReleaseEnv(env);
+    return 0;
+}
+'@.Replace('@ROWS@', $rows)
+}
+
+function Assert-OrtNvidiaPluginSmoke {
     param([string]$OnnxRoot, [hashtable]$OnnxLink, [string]$OnnxEpProbeSource)
-            if ($script:tensorRtStaged) {
-                # The runtime subset must hold what the EP imports and LoadLibrary()s, or the EP fails only at session creation.
-                $trtEp = Get-RequiredSmokeDll -Root $onnxRoot -Filter 'onnxruntime_providers_tensorrt.dll' -Description 'ONNX TensorRT provider DLL (onnxruntime_providers_tensorrt.dll)'
-                $trtGap = @(if ($trtEp) { Get-TensorRtEpGap -EpImports @(Get-PeImportNames -Path $trtEp.FullName -IncludeDelayLoad) -BinDir (Join-Path $env:TENSORRT_ROOT 'current\bin') } else { 'onnxruntime_providers_tensorrt.dll' })
-                Assert-Test -Name 'ORT TensorRT EP finds every TensorRT DLL it loads in TENSORRT_ROOT\current\bin' -Finding $trtGap -FailMessage "missing from the shipped TensorRT runtime: $($trtGap -join ', ')"
-                # The real gate: enumerate compiled-in EPs and require CUDA + TensorRT to be present.
-                Assert-NativeLinkRun @onnxLink -Name 'ONNX Runtime CUDA + TensorRT EPs available (GetAvailableProviders)' -WorkName 'onnx-eps' -Source $onnxEpProbeSource -ExpectMatch 'cuda=1 trt=1' -FailMessage 'ONNX Runtime does not expose CUDAExecutionProvider + TensorrtExecutionProvider (GPU EPs missing -- build fell back to CPU?)'
-            } else {
-                # Zip-less, the normal state: the EP must be absent, while CUDA stays required.
-                $trtDllCount = @(Get-ChildItem -Path $onnxRoot -Filter 'onnxruntime_providers_tensorrt.dll' -Recurse -ErrorAction SilentlyContinue).Count
-                Assert-Test -Name 'ONNX TensorRT provider DLL absent (zip-less GPU lane -- no EULA zip staged)' -Condition { $trtDllCount -eq 0 }.GetNewClosure() -FailMessage "onnxruntime_providers_tensorrt.dll found under $onnxRoot although no TensorRT tree is staged -- the ORT build and the staged state disagree"
-                Assert-NativeLinkRun @onnxLink -Name 'ONNX Runtime CUDA EP available, TensorRT EP absent (GetAvailableProviders, zip-less lane)' -WorkName 'onnx-eps' -Source $onnxEpProbeSource -ExpectMatch 'cuda=1 trt=0' -FailMessage 'ONNX Runtime does not expose CUDAExecutionProvider on a zip-less GPU lane (an absent TensorRT EP is expected here) -- build fell back to CPU?'
-            }
+    # Both plugins replace in-tree EPs; the runtime subset must hold what the TensorRT plugin delay-loads, or it fails at session creation.
+    $finding = @(Get-OrtNvidiaPluginFinding -OrtRoot $OnnxRoot -TensorRtEpRoot $env:ORT_TENSORRT_EP_ROOT `
+            -TensorRtBinDir $(if ($env:TENSORRT_ROOT) { Join-Path $env:TENSORRT_ROOT 'current\bin' } else { '' }) -TensorRtStaged $script:tensorRtStaged)
+    Assert-Test -Name 'NVIDIA plugin EPs: CUDA plugin beside the core, TensorRT plugin under ORT_TENSORRT_EP_ROOT, no in-tree TensorRT EP' `
+        -Finding $finding -FailMessage ($finding -join '; ')
+    # USE_CUDA still lists CUDA in GetAvailableProviders, so only the build info tells the plugin build from a provider-bridge one.
+    Assert-NativeLinkRun @onnxLink -Name 'ONNX Runtime is a CUDA plugin-EP build without an in-tree TensorRT EP (build info, GetAvailableProviders)' -WorkName 'onnx-eps' -Source $onnxEpProbeSource -ExpectMatch 'trt=0 dml=\d cudaplugin=1' -FailMessage 'ONNX Runtime lacks cuda-plugin-ep=1 in its build info or still compiles in TensorrtExecutionProvider'
+    $plugins = [ordered]@{ CUDAExecutionProvider = (Join-Path $OnnxRoot 'bin\onnxruntime_providers_cuda.dll') }
+    if ($script:tensorRtStaged) { $plugins['TensorRTPluginExecutionProvider'] = Join-Path "$env:ORT_TENSORRT_EP_ROOT" 'onnxruntime_ep_tensorrt.dll' }
+    $driver = [IntPtr]::Zero
+    # Both factories call cudaGetDeviceCount first, which fails hard without the NVIDIA driver.
+    if ([System.Runtime.InteropServices.NativeLibrary]::TryLoad('nvcuda.dll', [ref]$driver)) {
+        [System.Runtime.InteropServices.NativeLibrary]::Free($driver)
+        Assert-NativeLinkRun @onnxLink -Name "ONNX Runtime registers the NVIDIA plugin EPs ($($plugins.Keys -join ', '))" -WorkName 'onnx-plugin-register' `
+            -Source (Get-OrtPluginRegistrationProbeSource -Plugin $plugins) -ExpectMatch "plugins registered=$($plugins.Count)" -FailMessage 'RegisterExecutionProviderLibrary refused an NVIDIA plugin EP'
+    } else {
+        Skip-Test "ONNX Runtime registers the NVIDIA plugin EPs (no nvcuda.dll: this host has no NVIDIA driver, and both factories need one)"
+    }
 }
 
 function Assert-OrtDmlProviderSmoke {
@@ -749,17 +785,21 @@ int main() {
         if (std::strcmp(providers[i], "DmlExecutionProvider") == 0) dml = 1;
     }
     api->ReleaseAvailableProviders(providers, n);
-    std::printf("providers cuda=%d trt=%d dml=%d\n", cuda, trt, dml);
+    const int cudaplugin = std::strstr(api->GetBuildInfoString(), "cuda-plugin-ep=1") != nullptr;
+    std::printf("providers cuda=%d trt=%d dml=%d cudaplugin=%d\n", cuda, trt, dml, cudaplugin);
     return 0;
 }
 '@
 
-        # GetAvailableProviders catches a silent CPU fallback without requiring a GPU device.
+        # The file contract and the build info catch a silent CPU fallback without requiring a GPU device.
         if ($script:gpuNvidia) {
-            $null = Get-RequiredSmokeDll -Root $onnxRoot -Filter 'onnxruntime_providers_cuda.dll' -Description 'ONNX CUDA provider DLL (onnxruntime_providers_cuda.dll)'
-            Assert-OrtTensorRtProviderSmoke -OnnxRoot $onnxRoot -OnnxLink $onnxLink -OnnxEpProbeSource $onnxEpProbeSource
+            Assert-OrtNvidiaPluginSmoke -OnnxRoot $onnxRoot -OnnxLink $onnxLink -OnnxEpProbeSource $onnxEpProbeSource
         }
         Assert-OrtDmlProviderSmoke -OnnxRoot $OnnxRoot -OnnxLink $OnnxLink -OnnxEpProbeSource $onnxEpProbeSource
+        # Qualcomm's plugin EP replaces the in-tree QNN EP; it loads by RegisterExecutionProviderLibrary, so the file contract is the check.
+        $qnnFinding = @(Get-OrtQnnPluginFinding -EpRoot $env:ORT_QNN_EP_ROOT -OrtRoot $OnnxRoot)
+        Assert-Test -Name 'QNN plugin EP under ORT_QNN_EP_ROOT (exports, QAIRT backends, no in-tree QNN EP)' `
+            -Finding $qnnFinding -FailMessage ($qnnFinding -join '; ')
 }
 
 $script:SmokeNativeSectionNames = @{
@@ -1028,6 +1068,10 @@ function Invoke-SmokeNativeProvenance {
         Assert-Test -Name 'every DLL the GStreamer plugins import has provenance' -Finding @(Get-NativeClosureGap -ManifestPath $manifest -Directory 'C:\runtime\bin' -Importer $plugins -GetImport { param($path) Get-PeImportNames -Path $path -IncludeDelayLoad }) `
             -FailMessage 'a plugin imports a DLL from C:\runtime\bin that the manifest does not list; a consumer notice gate would reject it'
     }
+    Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsSourceOffer.Build.psm1') -Force -DisableNameChecking
+    $ffmpegDlls = @(Get-ChildItem -LiteralPath (Join-Path $env:FFMPEG_ROOT 'bin') -Filter 'avcodec-*.dll' -File -ErrorAction SilentlyContinue | ForEach-Object { "bin\$($_.Name)" })
+    Assert-Test -Name 'FFmpeg carries its GPL texts and its exact sources' -Finding @(Get-NativeSourceOfferFinding -Root $env:FFMPEG_ROOT -Owner 'ffmpeg' -RequiredFile $ffmpegDlls) `
+        -FailMessage 'an FFmpeg binary, licence text or offered source archive is missing or changed; a package could not ship FFmpeg under its GPL'
     $onnxRoot = $env:ONNX_ROOT
     Assert-Test -Name 'DirectML.dll matches its nuget provenance and license' -Finding @(Get-NativeProvenanceFinding -Path (Join-Path $onnxRoot 'provenance\directml.json') -Root $onnxRoot -RequiredFile 'bin\DirectML.dll') `
         -FailMessage 'DirectML.dll, its license texts or its manifest changed after the ORT stage'
@@ -1579,6 +1623,17 @@ function Assert-PythonWheelStore {
     } -FailMessage "sysconfig.get_platform() is not $pyPlatformName (shim missing -- pip resolves 32-bit wheels)"
 }
 
+# Build-OnnxFromSource.ps1 builds XNNPACK and oneDNN on amd64 only; a session must load each, not just list it.
+function Assert-OrtCpuEpSession {
+    if ((Get-WindowsTargetArch) -ne 'amd64') { return }
+    foreach ($provider in 'XnnpackExecutionProvider', 'DnnlExecutionProvider') {
+        Assert-PythonSnippet -Name "python onnxruntime session registers $provider and matches the CPU" `
+            -Code (Get-OrtEpSessionProbeSource -Provider $provider) `
+            -ExpectMatch @("ep-session $provider registered=1 matches=1") `
+            -FailMessage "$provider did not register on a session (its provider DLL or dnnl.dll is missing from capi), or its MatMul differs from the CPU"
+    }
+}
+
 function Invoke-SmokePythonSnippetSet {
     param([ValidateSet('Dml', 'Base', 'Extended')][string]$Group)
     switch ($Group) {
@@ -1594,6 +1649,7 @@ function Invoke-SmokePythonSnippetSet {
     } else {
         Assert-Test -Name 'DirectML MatMul(matrix, 1-D vector) matches the CPU' -Condition { $dmlMatMul.Status -eq 'Pass' }.GetNewClosure() -FailMessage $dmlMatMul.Detail
     }
+    Assert-OrtCpuEpSession
         }
         'Base' {
     Assert-PythonSnippet -Name "python onnxruntime-genai imports" `
@@ -1648,13 +1704,11 @@ function Invoke-PythonRuntimeSmoke {
     Invoke-SmokePythonSnippetSet -Group Dml
 
     if ($script:gpuNvidia) {
-        # Follows the staged state: a zip-less lane passes with the CUDA EP alone.
-        $pyEpExpect = if ($script:tensorRtStaged) { @('CUDAExecutionProvider', 'TensorrtExecutionProvider') } else { @('CUDAExecutionProvider') }
-        $pyEpName = if ($script:tensorRtStaged) { 'python onnxruntime exposes CUDA + TensorRT EPs (GPU lane)' } else { 'python onnxruntime exposes CUDA EP (GPU lane, zip-less: TensorRT EP absent by design)' }
-        Assert-PythonSnippet -Name $pyEpName `
-            -Code "import onnxruntime; print(onnxruntime.get_available_providers())" `
-            -ExpectMatch $pyEpExpect `
-            -FailMessage "base-interpreter onnxruntime lacks the expected GPU EP(s) (TensorRT staged: $($script:tensorRtStaged))"
+        # onnxruntime registers the bundled CUDA plugin at import only when its build info and capi\ DLL agree.
+        Assert-PythonSnippet -Name 'python onnxruntime bundles the CUDA plugin EP it registers at import (GPU lane)' `
+            -Code "import os, onnxruntime as o; d = os.path.join(os.path.dirname(o.__file__), 'capi', 'onnxruntime_providers_cuda.dll'); print('cuda-plugin', 'cuda-plugin-ep=1' in o.get_build_info(), os.path.isfile(d), 'TensorrtExecutionProvider' in o.get_available_providers())" `
+            -ExpectMatch @('cuda-plugin True True False') `
+            -FailMessage 'the onnxruntime wheel is not a CUDA plugin-EP build, lacks capi\onnxruntime_providers_cuda.dll, or still compiles in the TensorRT EP'
     }
 
     Invoke-SmokePythonSnippetSet -Group Base

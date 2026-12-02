@@ -34,6 +34,22 @@ caller retains its protected-slug and next-runtime threshold logic. The lifecycl
 `test-storage-sdk-refactors.sh` exercise refusals and fallback ordering without pruning a real
 build cache.
 
+The free-threaded NumPy probe-dependency RUN keeps both compiler cache mounts,
+the S3 secret, a narrow mount of `sccache-s3-level.sh` and a closing canonical
+drain. Its RISC-V builder retains guarded parent-shell cache environment setup,
+compiler statistics and failure-time draining. Native wheel paths do not need a
+compiler server. Source fixtures check this wiring; actual cache reuse still
+requires measured compiler statistics.
+
+## Fixture host isolation
+
+`test-chain-lifecycle.sh` disables `CROSS_BUILDKIT_PRUNE` and `CROSS_IMAGE_PRUNE`
+before exercising low-disk refusals. Its explicit fallback doubles still prove
+recovery order and refusals. A separate isolation suite runs it with both inherited
+permissions enabled and sentinel engine executables, and rejects attempted pruning
+or service maintenance. Removing either fixture override must fail that suite.
+This proves fixture isolation, not real daemon behavior or the amount of space reclaimed.
+
 ## 1. The tiers
 
 | # | Tier | Wired at | Covers | Stored in | Destroyed by |
@@ -51,6 +67,65 @@ Two properties are worth internalising because they are counter-intuitive:
   guard, its trims and the preflight hint.
 - **T0/T1 are in the same store**, so the one command that wipes layers also
   wipes the compiler caches. That is why Standing rule 3 exists.
+
+### Selected script contexts
+
+The host stages the SDK and AMD selected-file plans into a named `hub-scripts`
+context under the full SHA256 of its semantic receipt and a fixed `files` leaf.
+The host passes `HUB_SCRIPTS_KEY` with that key; SDK COPY and AMD read-only
+mounts select the exact path. An empty key selects no bundle. Selected-byte
+changes therefore change the transported path even when sizes and normalized
+mtimes stay equal. `probe-script-context-cache.py --source CLEAN_HUB --base-context OCI_DIR
+--base-digest sha256:INDEX --output NEW_OUTPUT --engine nerdctl` measures their
+actual BuildKit transport on amd64. It uses an existing local OCI base, exports
+one small receipt-bound artifact through a final scratch stage and retains every
+build command and plain step log. It creates no image tag and clears no cache.
+A pinned OCI input is copied into a fresh native layout with exactly one
+linux/amd64 manifest; its config platform, referenced sizes/hashes and copied
+bytes must pass before the new index is written. Original blobs remain unchanged.
+This native wrapper is required by [nerdctl 2.4.1's context selector](https://github.com/containerd/nerdctl/blob/v2.4.1/pkg/cmd/builder/build.go#L610),
+which scans direct manifest descriptors.
+
+Both the SDK FROM-alias/COPY and AMD read-only mount must pass three solves with
+one fresh nonce: an executed cold consumer, a cached consumer after changing an
+actual unselected source in a disposable mirror, and an executed consumer after
+changing a selected source with an equal-length edit. Raw child statuses are
+saved before semantic assertions. Staged receipts and exported artifact bytes must
+agree independently with those decisions. Echoed command text cannot satisfy an
+execution marker. Original inputs and the clean source revision must stay unchanged.
+An existing output directory refuses before any solve.
+
+The fixture suite uses a fake engine to exercise refusals, including nonzero
+status with convincing output, false cache reports and changed source/base
+identities. Those fixtures prove no real cache reuse. A successful real probe
+measures selected-context transport only: it supplies no compiler-cache
+statistics, full compiler-stage reuse, vendor build, binary licence, GPU or
+final-image acceptance.
+
+**Historical flat-context measurement, 2026-11-13: FAILED.** The SDK cold solve executes and
+the unrelated-source solve reuses its consumer step. A selected-source change
+then executes but reads the prior receipt hash. The two staged receipts have
+different SHA256 values, equal 5081-byte sizes and zero mtimes. The strict probe
+rejects this stale delivery; its AMD half has not run. The observation and raw
+logs are preserved under
+`logs/test-results/webgpu-registration-20261110/script-context-cache-20261113/actual-2`.
+Transfer metadata reuse remains an inference, not a proved cause. The full-SHA
+namespace correction and equal-length source control are now implemented;
+the corrected six-solve replay passes on clean local source `2006ae77`.
+
+**Corrected namespace measurement, 2026-11-13: PASSED for script transport.**
+Both SDK COPY and AMD read-only mounts execute cold, reuse the consumer after an
+unselected-source change, and execute with the exact new bytes after an
+equal-length selected-source change. Staged receipts retain equal sizes and zero
+mtimes in each profile; exported artifact bytes bind each expected receipt.
+All six raw child statuses are zero. The loaded successful unit was recorded
+before stopping, followed by an independent engine inventory. Evidence is
+preserved under
+`logs/test-results/webgpu-registration-20261110/script-context-namespaces-20261113/actual-1`
+and its sibling `actual-proof.json`. Original source and OCI inputs remain
+unchanged. The earlier flat-context failure stays failed. This establishes
+selected-script delivery and reuse only; compiler-cache statistics, the ordinary
+compiler/SDK/backend rebuild and finished image/GPU acceptance remain open.
 
 ### 1.1 The cerbero state cachemount (CERB-CACHE)
 
@@ -850,8 +925,23 @@ only after a detour through the config file:
   that proved it, the guard fired 1451 times with ZERO build aborts.
 
   ccache stays installed and mounted as the deeper fallback, and
-  `probe-sccache.sh` exists — it asserts, per compiler SHAPE this chain feeds a
-  launcher, that the compile survives AND that cache activity was recorded.
+  `probe-sccache.sh` checks each compiler shape and reports whether cache activity
+  was recorded. Its sampler sums only aggregate integer executed-request,
+  hit and write counters, including the older singular write label. Rates,
+  timings, error counts and per-language subtotals are excluded: those fields
+  can fall while real activity increases. Fixtures prove that the old sampler
+  fails and the corrected sampler retains raw stats failures; they prove no
+  actual compilation. A real cache probe still requires its compiler output,
+  measured counters and actual container/image identity. Uncached advisories
+  require review even when the diagnostic exits zero.
+
+  The corrected normal-base replay on 2026-11-13 passes four bootstrap gcc/g++
+  calls with two hits, two misses and no uncached label. Its actual container
+  matches the checked base manifest; terminal, cleanup and independent inventory
+  receipts are under
+  `logs/test-results/webgpu-registration-20261110/normal-toolchain-renewal-20261113/base-cache-probe-3`.
+  This proves that bootstrap replay only, not source-built compilers, shared
+  BuildKit cache mounts, S3 or a finished image.
 - **True again, and on purpose:** "sccache's C/C++ path always preprocesses".
   The base image *does* bake `use_preprocessor_cache_mode = true` plus
   `file_stat_matches` / `use_ctime_for_stat` into `/etc/sccache/config.toml`
@@ -887,13 +977,45 @@ it for any process where the variable was never set at all
 deaths at 99 % were the *wrong server* answering, and the launcher is the
 second belt that turns a remaining sccache hiccup into lost hits instead of a
 lost build. To go back to uncached Rust, export
-`RUSTC_WRAPPER=""`; that is what `Dockerfile.toolchain:66` and
-`Dockerfile.package:262` do, and it holds for every stage that never calls
-`setup_sccache`. Where `setup_sccache` *does* run it overwrites the empty value
+`RUSTC_WRAPPER=""`; that is what `Dockerfile.toolchain` and
+`Dockerfile.package` do, and it holds for every stage that never calls
+`setup_sccache`. The amd64 OxidANT acceptance in run
+`20261110-013045-b0a6f8cb` inherited that empty wrapper and compiled directly
+through Cargo; an installed cache directory alone does not enable consumer caching.
+The same run's ARM C++ consumer selected `/usr/bin/ccache` with the pinned GCC;
+consumer compiler selection does not establish SDK/media sccache use end to end.
+Its selected environment and process sample are retained in
+`logs/test-results/plugin-proof-nvidia-runtime-9f4e6bd2/consumer-cache-scope-observation.json`.
+Where `setup_sccache` *does* run it overwrites the empty value
 (`compiler-cache.sh:199`), so the off switch on that lane is `USE_SCCACHE=0` —
 which also drops C/C++ back to ccache (`compiler-cache.sh:136-148`). nvcc and hipcc
 stay untouched (§ 5.4), and the Windows lane records that released sccache
 breaks the build around them.
+
+The one-line `sccache-stats|` record is a counter summary, not error attribution.
+The 13 November ordinary GNU RUN retained 186 `cache_errors` and zero failed S3
+writes. The configured default `SCCACHE_ERROR_LOG=/tmp/sccache.log` points into
+that RUN's tmpfs mount. Whether the original run created a log is unrecorded;
+a file written there would not enter the committed layer. The later compiler
+image contains no such file. The successful build, upload drain and later
+cached solves cannot identify those 186 causes.
+
+The versioned read-only cache reader has Media profiles for native ORT CPU,
+GPU/plugin, Wasm, OpenCV and the app wheelhouse. The same host tools can
+retain four stable IREE target CMake/Ninja inputs from the actual Media wheelhouse
+process, selected explicitly and bound to its live unit, start identity and tree. Preserve the selected process start
+identity and final-drain lifetime; a wrong phase or child command refuses.
+Worker/profile hashes bind each seal, and a timeout stays partial. See
+[the host retention workflow](local-proof-workflows.md#live-cache-log-retention).
+This transport does not classify errors, prove flavor compilation or replace
+actual per-language/stage hit measurements.
+
+At the next naturally executed source/media RUN, retain raw phase counters and
+error evidence before its temporary filesystem disappears. Preserve noncacheable
+calls, failed compiles, cache errors and failed uploads separately. Keep unknown
+causes unknown; forcing the expensive cached compiler RUN to execute again would
+measure a different run. Complete-stage CUDA, non-x86 Torch and consumer Rust
+cache proofs below remain required.
 
 ### 5.2 Does the current setup double-cache or fight ccache? No — verified
 
@@ -971,9 +1093,9 @@ are outside this change's scope):
 | target | gate | state | recommendation |
 |---|---|---|---|
 | **rustc** (gst-plugins-rs, the monorepo's Rust) | none any more — `ENABLE_SCCACHE_RUST=1` only reaches `media_common_init` (§ 5.3 item 1) | **ON by default since 2026-08-27**, through the guarded launcher (`compiler-cache.sh:172-210`, `build-gstreamer-monorepo.sh:649-659`) | [details](#rustc-gst-plugins-rs-the-monorepos-rust) |
-| **nvcc** | `ENABLE_SCCACHE_CUDA` (`build-opencv.sh`, `30-build-native-nvidia.sh`) | **ON by default since 2026-10-17**, on the hub's sccache build | [details](#nvcc--hipcc) |
+| **nvcc** | `ENABLE_SCCACHE_CUDA` (`build-opencv.sh`, `30-build-native-nvidia.sh`) | **ON by default since 2026-10-17**; ORT interception proved, OpenCV classic FindCUDA bypass described below | [details](#nvcc--hipcc) |
 | **hipcc** | `ENABLE_SCCACHE_HIP` (`30-build-native-amd.sh`) | **ON by default since 2026-10-17** | [details](#nvcc--hipcc) |
-| **C/C++** | — | sccache via the guarded launcher, always on; ccache is the automatic fallback | leave it — this is the owner-directed default since 2026-08-26 (§ 5.1), and both launcher resolvers already pick sccache first (§ 5.2). |
+| **C/C++** | — | shared media resolver prefers sccache, then ccache; non-x86 Torch wrapper exception below | leave the owner-directed default since 2026-08-26 (§ 5.1); both launcher resolvers pick sccache first (§ 5.2). |
 | **cross-machine tier** (`SCCACHE_MULTILEVEL_CHAIN`, webdav L2) | — | Windows lane only | [details](#cross-machine-tier-sccache_multilevel_chain-webdav-l2) |
 
 ### Per-target detail
@@ -996,6 +1118,98 @@ PTX-only gencode (mozilla/sccache#2862), which the hub's sccache build fixes
 it compiles an arch- and define-guarded kernel bare, cold and warm through sccache. It requires
 identical host symbols, SASS and PTX, and correct results on a GPU, and it passed. The bar still
 stands for every new sccache: that canary, then a real `onnxruntime_providers_cuda` link from hits.
+
+**Joined CUDA standard options are required by the pinned parser.** ORT v1.31.1
+emits `SHELL:--std c++20` for its main CUDA target and shared object libraries.
+sccache `0.19.0+965c019.pr2809` treats the separated value as another input, so even
+a forced repeat bypasses caching with `multiple input files`. Linux's
+`003-cuda-standard-sccache.patch` changes both to `SHELL:-std=c++20` through the
+canonical patch driver. A postcondition requires exactly both joined branches
+and no remaining long form before configuration; a newer source layout must be
+reviewed rather than partially accepted. Git and tarball fixtures compare raw
+bytes with binary expected output and an isolated Git newline policy, so Windows
+text defaults cannot alter the control; they cover repeatability on both hosts.
+The Windows lane normalizes the same source through its existing patch API.
+
+**Non-x86 Torch wrapper setup bypasses compiler wrappers.**
+`setup-torch-venv.sh` calls `configure_foreign_arch_compiler_env` when the
+container's `uname -m` differs from `x86_64`. It selects `/opt/gcc-<pin>/bin/gcc`
+and `g++` directly and unsets `CC_LD`, `CXX_LD`, `RUSTC_WRAPPER` and
+`SCCACHE_RECACHE` before the native header probes and Torch app assembly.
+The ARM64 wrapper in run `20261110-013045-b0a6f8cb` printed this bypass and
+installed Torch wheels; this observation establishes no large uncached compile.
+Its historical rationale is unverified. Review the opt-out during subsequent
+cache work while retaining the selected target compiler and header preflight.
+The source blob and phase-scoped log markers are retained in
+`logs/test-results/plugin-proof-nvidia-runtime-9f4e6bd2/wrapper-cache-scope-observation.json`.
+
+**OpenCV classic FindCUDA bypass: observed 2026-11-09, repaired in source 2026-11-10.**
+The build sets `CMAKE_CUDA_COMPILER_LAUNCHER`, but its generated FindCUDA rules
+execute `/usr/local/cuda/bin/nvcc` directly. A live `nvcc → cmake → sh → ninja`
+ancestry confirms that route; the stage reported 1,720 C/C++ hits, two C/C++ misses
+and three C/C++ cache errors, with no CUDA category. These findings are separate
+from the proved ORT CUDA interception. Preserve the architecture list and target
+host compiler when wiring the legacy nvcc entry, then prove that actual route with
+a cold/repeat build; setting the modern launcher alone is insufficient. The saved
+rule, process sample and counters are under
+`logs/test-results/plugin-proof-nvidia-arm64-media-2/` as `opencv-findcuda-*`.
+
+The selected resolver result now reaches the versioned `opencv-cuda-cache.sh`
+executable as well as the modern launcher. It exports `CUDA_NVCC_EXECUTABLE` and
+`CUDA_TOOLKIT_ROOT`. Never pass `-DCUDA_TOOLKIT_ROOT_DIR`. On a first configure the
+[pinned FindCUDA](https://github.com/Kitware/CMake/blob/v4.4.5/Modules/FindCUDA.cmake)
+sees a new root and clears its cached libraries, the libcuda stub too. With no
+driver, `cudacodec` then fails to generate. Do not preload the internal root
+marker either: it would keep stale SDK libraries. The configure verdict checks
+both the resulting cache and every generated CUDA object rule, refusing an empty
+rule tree. Its fixtures cover wiring and failures, without proving cache hits.
+
+Repeat the bounded real probe inside the NVIDIA compiler image:
+
+```bash
+bash linux/scripts/02-toolchain/probe-opencv-cuda-cache.sh /new-proof-output
+```
+
+It requires the OpenCV companion, `03-media/core`, `01-core` and the adjacent
+`probes/opencv-cuda-cache` fixture. Set the normal cross-build environment for an
+SBSA replay. It preserves inputs, generated rules, selected compilers, cold and
+forced-repeat JSON counters and server cleanup; its private cache never touches
+the chain's shared mounts. With the pinned NVIDIA SDK and AArch64 host compiler,
+the 2026-11-10 replay recorded twelve cold misses followed by twelve hits: CUDA
+and device code one each, PTX and CUBIN five each, with no repeat misses, errors
+or forced recaches. Both phases retain exactly one noncacheable `-M` dependency
+scan and one internal outer-driver execution; another reason or count fails.
+Raw proof is under `logs/test-results/webgpu-registration-20261110/opencv-cache-replay-output-6/`.
+The probe measures a single legacy FindCUDA kernel. On the next full NVIDIA Media
+rebuild, capture the outer OpenCV RUN and its final cache drain with the
+[`opencv` phase](local-proof-workflows.md#live-cache-log-retention). Retain the
+generated object rules, CUDA and host compiler selection, and raw stage counters.
+The full-stage measurement, remote cache reuse, non-x86 Torch and consumer Rust
+cache wiring remain open.
+
+**CUDA cache counters describe subcommands.** The pinned implementation leaves the
+outer nvcc driver uncached and expands its dry run on every invocation so host-only
+changes participate in the cache keys. The inner host compilation is cached and
+deliberately reported as `CUDA/nvcc`; see the [driver policy](https://github.com/mozilla/sccache/blob/965c01943a40c9df96264474bbe28ba98f2e1487/src/compiler/nvcc.rs#L483)
+and [host-step accounting](https://github.com/mozilla/sccache/blob/965c01943a40c9df96264474bbe28ba98f2e1487/src/compiler/nvcc.rs#L869).
+`Non-cacheable compilations` therefore includes intentional outer-driver executions.
+Read that counter separately from `Non-cacheable calls`, which records refusals such
+as the old `multiple input files` parser failure. The local PTX-only backport also
+runs ptxas verification passes without an output file directly. Retain each counter;
+a positive internal count alone does not identify a lost CUDA cache entry.
+
+Measured 2026-11-09 against the pinned NVIDIA SDK, target AArch64 compiler and all
+five production architectures, with a private cache/server: the old option's cold
+and forced-repeat builds each report one noncacheable call and no cache hits.
+After the actual source patch, the cold build writes 12 entries; the forced repeat
+hits CUDA (1), device code (1), PTX (5) and CUBIN (5), with zero misses, cache errors
+or forced recaches. One internal compilation remains noncacheable. Raw inputs,
+commands and JSON counters are retained under
+`logs/test-results/plugin-proof-nvidia-arm64-media-1/cuda-standard-cache/`.
+This proves one kernel's local-cache behavior; the full CUDA-core rebuild, its
+remote tier and GPU inference remain unproved. The separate complete TensorRT
+rehearsal records 329 hits, zero misses/errors and one uncached internal step
+against the target CPU core; see [plugin scope](linux-accelerator-images.md#the-plugin-tensorrt-ep).
 
 **hipcc is on too, under its own switch (`ENABLE_SCCACHE_HIP`).** sccache treats HIP as a
 clang compile, and `clang -x hip -E` emits every device pass beside the host pass, so a header
@@ -1023,11 +1237,103 @@ No — but the *gates* still lie about who is on. The honest summary is: C/C++
 runs through the guarded sccache launcher everywhere, with ccache as the
 automatic fallback for a server that will not answer; Rust runs through that
 same guarded launcher since 2026-08-27, which `ENABLE_SCCACHE_RUST=0` does not
-stop (§ 5.3 item 1); only the GPU compilers are uncached, and that is a
-correctness verdict, not an oversight. Any change to that should be a
-measurement, not a default flip.
+stop (§ 5.3 item 1). CUDA and HIP have their own enabled switches and measured
+limits (§ 5.4); launcher selection alone does not prove cache hits. Read actual
+per-language hit, noncacheable and error counters before claiming a useful cache.
 
 ---
+
+## Module interfaces and the cache key (CON336)
+
+sccache keys a compile on its arguments and its source. A C++ importer's object also depends on the binary module
+interface (BMI) it reads, and the key does not include that BMI. After a `*.ixx` interface changes, an importer whose
+own source did not change can come back from the cache, built against the old interface. On 2026-12-01 a
+BeschleunigerBallett v1 to v2 build did exactly that: the engine crashed in `UploadQueue::UploadQueue` under ASan.
+
+The fix is a key suffix. `sccache_module_buster <source-root>` (`linux/scripts/01-core/sccache-module-buster.sh`) and
+`Get-ModuleInterfaceBuster -SourceRoot` (`windows/scripts/modules/WindowsModuleCacheKey.Common.psm1`) hash the paths
+and contents of the root's `*.ixx` files, skipping `.git` and `build*` directories. A build driver exports the result
+as `SCCACHE_C_CUSTOM_CACHE_BUSTER` before `cmake --build`. sccache mixes that value into every C and C++ key, so an
+interface edit makes the next compile a miss.
+
+Consumers adopt it in their own build drivers:
+
+```bash
+source "${HUB}/linux/scripts/01-core/sccache-module-buster.sh"
+export SCCACHE_C_CUSTOM_CACHE_BUSTER="$(sccache_module_buster "${SRC}")"
+```
+
+```powershell
+Import-Module (Join-Path $hub 'windows\scripts\modules\WindowsModuleCacheKey.Common.psm1') -DisableNameChecking
+$env:SCCACHE_C_CUSTOM_CACHE_BUSTER = Get-ModuleInterfaceBuster -SourceRoot $src
+```
+
+Cost: the buster is per tree, so after an interface edit every compile in the next build misses, importers or not.
+
+Proven: the rules (contents, not modification times; `*.ixx` only; `build*` and `.git` skipped) in
+`test-sccache-module-buster.sh` and `ModuleCacheKey.Tests.ps1`. In the CI image's sccache 0.19.0, an identical compile
+with the same buster is a hit and a changed buster is a miss. Not proven: the BeschleunigerBallett v1 to v2 rebuild
+with the buster set. A small CMake module project on Linux clang with sccache did not reproduce the stale object, so the
+incident is specific to the Windows clang-cl path. The buster does not depend on that difference.
+
+## Caching discipline
+
+Map: [`linux-build-basics.md` § Caching Layers](linux-build-basics.md#caching-layers-what-is-cached-where).
+Toggles: `USE_CCACHE`, `USE_SCCACHE`, `USE_LLD` accept `0/false/no/off`;
+`ENABLE_SCCACHE_RUST`/`ENABLE_SCCACHE_CUDA` are strict `0/1`.
+
+The Windows lane's compile cache has two levels: each host's WebDAV, then an S3
+bucket all hosts share, whose key travels only as BuildKit secrets
+([`windows-build-resources.md` § Two cache levels](windows-build-resources.md#two-cache-levels);
+the server: [`linux/sccache-s3/README.md`](../linux/sccache-s3/README.md)).
+
+The rules:
+
+1. Freeze the closure. A touched file inside it re-keys the compiler image, and everything
+   downstream of that image recompiles. `Dockerfile.base` mounts named files rather than
+   directories, so most edits are free; but a file a base RUN newly needs (what it execs, not only
+   what it sources) has to join those lists. Batch such edits into one commit at a planned
+   rebuild boundary. Lists, costs and the one layer that still mounts whole directories:
+   [§ 1](#1-the-tiers).
+2. `~/.config/buildkit/buildkitd.toml` pins the GC budget (`gckeepstorage`) so the multi-hour
+   layers survive between runs. Do not delete it; restart buildkitd only between runs
+   (`systemctl --user restart buildkit`), never while a build solves.
+   The chain's disk guard does this itself once when a stopped run's records block its prune and
+   no `buildctl` runs ([A stopped chain leaves records in use](#a-stopped-chain-leaves-records-in-use)).
+3. One resolver decides which compiler cache runs: `compiler_cache_launcher()` in
+   `01-core/common.sh`, at runtime, per call. Hence:
+   - Never spell a cache tool's name at a call site: a literal in the shared
+     `cmake-cache-linker.sh` decides for every consumer at once.
+   - Send a new call site through the resolver; never copy the decision. Copies shipped inert
+     twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
+   - Keep both mounts on every heavy RUN: the fallback has to land somewhere.
+   - Degrade, never disable: prefer `01-core/sccache-launcher.sh`, accept bare `sccache`, and
+     treat "uncached" as a bug. `RUSTC_WRAPPER=""` is the one documented opt-out.
+   - A build that runs its own compiles under `env -i` is out of the resolver's reach. HailoRT's
+     nested protobuf build is the known case: `hailo-build-lib.sh` carries the cache into it, and
+     a gate fails a build the cache did not reach.
+   - A CMake build passes `append_cmake_compiler_cache_pin`'s defines and is gated by
+     `cmake_assert_compiler_cache_pin`: pthreadpool and XNNPACK force `CCACHE_BINARY` into the
+     launchers, which beats the environment and a `-D` launcher alike
+     ([A subproject that forces its own launcher](#a-subproject-that-forces-its-own-launcher)).
+   - Every RUN that compiles carries both cache mounts; its closing drain prints
+     `sccache-stats|`, the number to read before calling a step cached.
+   - The launcher's compile governor caps host-wide compiles by `flock` slots in the sccache mount.
+     Keep its fd 9 off every child, and keep it on while `PAR_INTRA_STEP_BUDGET` is 2: it holds the peaks
+     ([`build-parallelism-memory-tuning.md`](build-parallelism-memory-tuning.md#the-compile-governor)).
+   - `--ccache` is a flag name, not a tool choice. Before a multi-hour run rides on a change here,
+     `bash linux/scripts/02-toolchain/probe-sccache.sh` inside the compiler image answers in seconds
+     whether a cache was actually consulted, which a successful compile does not
+     ([§ 5](#5-scc1--the-ccachesccache-hybrid)).
+4. Never edit a running orchestrator's main script. bash reads it incrementally by byte
+   offset, so an edit can corrupt the in-flight process. Sourced libraries are safe to edit for
+   future runs, but see rule 1.
+5. Rules 1-4 are about the Linux chain. Windows caches on other mechanisms: where a layer sits
+   relative to the Visual Studio install, how narrowly a module mount is scoped, and a GC floor
+   that silently evicts the expensive layers when set too low. A Dockerfile edit there must keep
+   the first two (a Pester suite refuses a whole-directory module mount). Check a cache miss that
+   looks like a bad key against that floor first. Tiers, figures and the two incidents:
+   [`windows-build-resources.md` § The Windows cache, tier by tier](windows-build-resources.md#the-windows-cache-tier-by-tier).
 
 ## The rules as AGENTS.md carried them, with their reasons
 
@@ -1249,6 +1555,18 @@ A real compiler error must pass through untouched (the compiler is never
 re-run), and a clean compile passes through. `test-sccache-launcher.sh` pins
 every case.
 
+Native preflight fixture compiles also resolve this guarded launcher through
+`common.sh`; a bare `sccache cc` or `sccache c++` bypasses the policy even when
+the daemon starts. Their captured C/C++ commands retain cache statistics and raw
+compiler status. The temporary-file cache failure has separate routing controls
+in `test-isolated-helper-cache.sh`; those controls do not measure cache hits.
+Required environment setup retains an explicit raw-status guard before launcher
+resolution. `test-compiler-cache-launcher.sh` checks that policy with canonical
+scan roots and a planted bare call, so a literal `tests/..` prefix cannot make
+its production-path scan pass without observations. Its fake subshell-loss
+control injects then clears inherited socket/port values only in its own child;
+the real parent cache address and statistics remain available.
+
 **The launcher is a bash script (2026-10-21).** dash drops every variable whose
 name is not a shell identifier before it runs a child, so under `#!/bin/sh` cargo's
 `CARGO_BIN_EXE_burn-demos` never reached rustc and a hyphenated binary's
@@ -1262,6 +1580,43 @@ Off Windows, with `COMPILER_CACHE=sccache`, it now sets the guarded launcher
 beside it in the hub (`linux/scripts/01-core/sccache-launcher.sh`), which runs
 sccache from `PATH`. ccache and Windows keep their bare binary, and
 `test-cmake-cache-launcher.sh` pins all three.
+
+### Disabled caching and the error log
+
+Set `SCCACHE_DISABLE=1` to turn the cache off for every compile the launcher wraps.
+The launcher then runs the compiler itself. It starts no sccache server, retries
+nothing and writes no line of its own. The compile still takes a
+[governor slot](build-parallelism-memory-tuning.md#the-compile-governor), because it
+needs as much memory as a cached one. Any other value, `0` included, keeps the cache
+on. sccache itself does not read this variable.
+
+Before its first sccache call, the launcher opens `SCCACHE_ERROR_LOG` for appending,
+as sccache's server does:
+
+1. A log it can open stays as it is. Root builds keep `/tmp/sccache.log`, which the
+   drain and the capture tools read.
+2. An unset log, or one it cannot open, becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`.
+3. If that file cannot be opened either, the launcher unsets the variable, and sccache
+   runs without a log.
+
+The fallback prints nothing, and the cache keeps working. sccache's own error is
+`Server startup failed: Cannot open/write log file`. It now shows only when a command
+outside the launcher starts the server with a log that uid cannot open, such as a
+bare `sccache --start-server`.
+
+The drain (`sccache-s3-level.sh drain`) finds the log by the same rule. If this uid
+cannot write the named log and `${TMPDIR:-/tmp}/sccache-<uid>.log` exists, it reads
+that file. It reports why a write failed from there and re-uploads the failed writes
+it names. The local-proof capture tools `capture-compiler-cache-log.py` and
+`capture-live-sccache-log.py` read only `/tmp/sccache.log`. That fits the root builds
+they watch, but they capture nothing from a uid that fell back.
+
+The runtime image removes `/tmp/sccache.log` in its last root step, before
+`USER kataglyphis`. Its build steps run sccache as root, and a root-owned log with
+mode 0644 stops the first server that uid 1001 starts. `test-sccache-launcher.sh`
+covers both modes and every log case. Its read-only log case depends on the uid, so
+run the suite as uid 1001 as well as root. `test-compiler-cache.sh` checks the
+Dockerfile step.
 
 ### What was measured about the ENOENT class
 
@@ -1456,6 +1811,14 @@ the configure and fails the build when either launcher differs. ONNX Runtime's
 `PATH`: without `CCACHE_BINARY` the gate fails, with it the gate passes. The suite does not
 compile, so it does not prove that sccache serves the objects; the drain's totals do.
 
+`cmake_assert_configured_entries <build-dir> <first|bool> <name=value>...` is the
+shared reader behind that pin and the WebGPU mode gate. Current callers supply
+nonempty launcher paths or ON/OFF expectations. `first` keeps the launcher's
+existing first-match/type policy; `bool` requires BOOL entries, accepts CRLF and
+rejects duplicate values. Quoted argument boundaries and caller configuration
+used by shell tool wrappers survive dispatch. These are configure checks, not
+compiler-cache hit measurements or runtime registration proof.
+
 **The Vulkan SDK had a second gap.** The `sdk-dependencies` RUN of `Dockerfile.sdk` had no cache
 mount at all, and `vulkan.sh` gave its cmake runs no launcher, so `sdk-arm64` and `sdk-riscv64`
 compiled 7768 objects in 79 minutes each, every chain. The RUN now carries both cache mounts,
@@ -1518,7 +1881,9 @@ base's `CCACHE_MAXSIZE=30G`, `SCCACHE_CACHE_SIZE=30G`, `SCCACHE_IDLE_TIMEOUT=0` 
 `SCCACHE_ERROR_LOG=/tmp/sccache.log`. Until then the published `:latest` (v0.0.28)
 carried only the two dirs, so every consumer's sccache ran with its 10 GiB default.
 `test-compiler-cache.sh` asserts the four equal base's. `SCCACHE_CONF` stays out on
-purpose: it changes nothing while `SCCACHE_DIR` is set (see below).
+purpose: it changes nothing while `SCCACHE_DIR` is set (see below). A uid that cannot
+open the shipped log gets a per-user one from the launcher, as
+[Disabled caching and the error log](#disabled-caching-and-the-error-log) says.
 
 **What the shipped image already provides.** `/var/cache/ccache` and
 `/var/cache/sccache` are `drwxrwxrwt` (`Dockerfile.base`, 1777 since `64203c3d`)
@@ -1804,3 +2169,16 @@ gcc, 60 one-function C files; a local Garage v2.4.1 first, then the real bucket)
 Adding the mount and the drain changed the RUN instructions, so the first chain after
 2026-10-17 re-keys every sccache stage once, from the GCC build on. Those stages compile warm
 from their disk cache mounts. Tests: `linux/scripts/tests/test-sccache-s3-level.sh`.
+
+## Cache probe invariants
+
+Rules for the compiler-cache launchers, probes and fixtures. Each item is one rule.
+
+- Fake sccache server startup tests clear inherited cache-chain settings in their child environments. Retain the explicit inherited-setting regression and original fallback assertions.
+- Cache launcher sites initialize their parent environment directly before resolution. Required callers propagate raw failure with an explicit guard and legacy callers retain their advisory fallback. Cache-policy scans canonicalize their root before excluding tests and prove a planted bare call is visible through tests/.. inputs. Isolated C/C++ fixture compilers require the canonical cache owner and both launcher APIs, keep optimized/ASAN flags and capture raw compiler/cache status. A cache infrastructure failure cannot bypass the guarded launcher.
+- Cache diagnostic fixtures isolate automatic socket/port defaults in their child and prove explicit caller addresses survive. Never unset the real capture environment.
+- Compiler-cache activity probes count only aggregate integer counters. Rates, timings, error rows and language subtotals must not manufacture or erase activity. Preserve raw stats failures and keep diagnostic evidence separate from full compiler/image acceptance.
+- Standalone HailoRT starts its shared cache session before configure, prints stderr counters after compilation and drains before success cleanup. Wiring tests do not prove hits.
+- Torchvision ROCm wires only its build-venv host CXX through the reviewed PyTorch patch and an explicit launcher path. Keep CC/CXX as real compilers for ABI probes, leave the HIP compiler separate, and mount the patch only in the torchvision RUN.
+- Retained cache-log exports never use `--no-cache`, including read-only mounts: BuildKit can reset their cache associations before the copy. Consume a per-run ARG nonce instead. The standalone OpenCV GStreamer plugin reports its own sccache counters and completes the server before deleting its source. Do not start a truncating session over the preceding GStreamer log.
+- OpenCV's classic FindCUDA uses `opencv-cuda-cache.sh` through its executable and environment APIs. Keep the companion and reject a configured cache or generated CUDA object rule that bypasses it. Name the toolkit root through `CUDA_TOOLKIT_ROOT`, never `-DCUDA_TOOLKIT_ROOT_DIR`, and preserve the libcuda stub, the target host compiler and the architecture list.

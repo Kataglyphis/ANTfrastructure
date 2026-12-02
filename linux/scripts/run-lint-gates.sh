@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# run-lint-gates.sh - shellcheck, actionlint, gitleaks, ruff, shared config, pins, README length (+ratchets) over ONE consumer tree.
+# run-lint-gates.sh - shellcheck, actionlint, gitleaks, ruff, shared config, pins, README length and badges, doc prose, pattern limits, shell line endings, mutation staleness (+ratchets) over ONE consumer tree.
 
-#   run-lint-gates.sh <consumer-root> [--exclude <top-level-dir>]... [--ratchets] [--code-dupes|--code-dupes-report] [--allow-empty-shell] [--agents-drift]
+#   run-lint-gates.sh <consumer-root> [--exclude <top-level-dir>]... [--ratchets] [--code-dupes|--code-dupes-report] [--allow-empty-shell] [--agents-drift] [--staged [--index <file>]]
 
 # The root is mandatory: derived from BASH_SOURCE inside a submodule, it would grade ANTfrastructure instead.
 
 # --exclude (default third_party) still keeps the tracked plain files directly inside the excluded directory.
 
 # --ratchets reads freeze files at <consumer-root>/<gate>.allow; seed them from the first run.
+
+# --staged runs only the checks of what the index holds, for a commit hook. See docs/shared-script-libraries.md#the-staged-checks---staged
 set -uo pipefail
 
 _LINT_GATES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,6 +26,8 @@ _LINT_GATES_CODE_DUPES=0
 _LINT_GATES_CODE_DUPES_REPORT=0
 _LINT_GATES_ALLOW_EMPTY_SHELL=0
 _LINT_GATES_AGENTS_DRIFT=0
+_LINT_GATES_STAGED=0
+_LINT_GATES_INDEX=""
 _LINT_GATES_PY=""
 
 _lint_gates_die() { printf 'run-lint-gates.sh: %s\n' "$*" >&2; exit 2; }
@@ -35,6 +39,19 @@ _lint_gates_hub() {
   printf '%s is missing from the hub half (looked at %s).\n' "$1" "${_LINT_GATES_HUB_FILE}" >&2
   printf 'It ships in this repo, so this is a broken checkout and not a gate to skip.\n' >&2
   return 1
+}
+
+# <flag>: sets the switch a flag without a value names; 1 when it names none.
+_lint_gates_switch() {
+  case "$1" in
+    --ratchets) _LINT_GATES_RATCHETS=1 ;;
+    --code-dupes) _LINT_GATES_CODE_DUPES=1 ;;
+    --code-dupes-report) _LINT_GATES_CODE_DUPES_REPORT=1 ;;
+    --allow-empty-shell) _LINT_GATES_ALLOW_EMPTY_SHELL=1 ;;
+    --agents-drift) _LINT_GATES_AGENTS_DRIFT=1 ;;
+    --staged) _LINT_GATES_STAGED=1 ;;
+    *) return 1 ;;
+  esac
 }
 
 _lint_gates_parse_args() {
@@ -49,27 +66,16 @@ _lint_gates_parse_args() {
         _LINT_GATES_EXCLUDE+=("${2%/}")
         shift 2
         ;;
-      --ratchets)
-        _LINT_GATES_RATCHETS=1
+      --index)
+        [ "$#" -ge 2 ] || _lint_gates_die "--index needs the index file of the commit"
+        _LINT_GATES_INDEX="$2"
+        shift 2
+        ;;
+      *)
+        _lint_gates_switch "$1" \
+          || _lint_gates_die "unknown argument '$1' (expected --exclude <dir>, --ratchets, --code-dupes, --code-dupes-report, --allow-empty-shell, --agents-drift, --staged or --index <file>)"
         shift
         ;;
-      --code-dupes)
-        _LINT_GATES_CODE_DUPES=1
-        shift
-        ;;
-      --code-dupes-report)
-        _LINT_GATES_CODE_DUPES_REPORT=1
-        shift
-        ;;
-      --allow-empty-shell)
-        _LINT_GATES_ALLOW_EMPTY_SHELL=1
-        shift
-        ;;
-      --agents-drift)
-        _LINT_GATES_AGENTS_DRIFT=1
-        shift
-        ;;
-      *) _lint_gates_die "unknown argument '$1' (expected --exclude <dir>, --ratchets, --code-dupes, --code-dupes-report, --allow-empty-shell or --agents-drift)" ;;
     esac
   done
   [ "${#_LINT_GATES_EXCLUDE[@]}" -gt 0 ] || _LINT_GATES_EXCLUDE=(third_party)
@@ -181,6 +187,59 @@ _lint_gates_readme() {
   ${_LINT_GATES_PY} "${_LINT_GATES_HUB_FILE}" --root "${_LINT_GATES_ROOT}"
 }
 
+# Off until <root>/readme-badges.allow exists. See docs/code-quality-tooling.md#readme-badges-readme-badges
+_lint_gates_readme_badges() {
+  _lint_gates_hub linux/scripts/verify_readme_badges.py || return 1
+  _lint_gates_interpreter || return 1
+  ${_LINT_GATES_PY} "${_LINT_GATES_HUB_FILE}" --root "${_LINT_GATES_ROOT}"
+}
+
+# On without any file: a repository calls every quality lane its tree needs. See docs/code-quality-tooling.md#consumer-lanes-consumer-lanes
+_lint_gates_consumer_lanes() {
+  _lint_gates_hub linux/scripts/verify_consumer_lanes.py || return 1
+  _lint_gates_interpreter || return 1
+  ${_LINT_GATES_PY} "${_LINT_GATES_HUB_FILE}" --root "${_LINT_GATES_ROOT}"
+}
+
+# <mode...>: no shell script with CR in it, the working tree's bytes or with --staged the commit's.
+_lint_gates_shell_eol() {
+  _lint_gates_hub linux/scripts/verify-shell-eol.sh || return 1
+  bash "${_LINT_GATES_HUB_FILE}" "${_LINT_GATES_ROOT}" "$@"
+}
+
+# Report-only until <root>/doc-prose.census exists. See docs/code-quality-tooling.md#doc-prose-doc-prose
+_lint_gates_doc_prose() {
+  _lint_gates_hub linux/scripts/verify_doc_prose.py || return 1
+  _lint_gates_interpreter || return 1
+  _lint_gates_hub_python --root "${_LINT_GATES_ROOT}"
+}
+
+# A quality-report.toml pattern row with `max` binds here; without one this prints a line and passes.
+_lint_gates_pattern_limits() {
+  _lint_gates_hub linux/scripts/verify_pattern_limits.py || return 1
+  _lint_gates_interpreter || return 1
+  _lint_gates_hub_python --root "${_LINT_GATES_ROOT}"
+}
+
+# A recipe whose find text a refactor moved fails before the push, not in the mutation lane after it.
+_lint_gates_mutation_staleness() {
+  local manifest out rc=0
+  _lint_gates_scope "mutation staleness" ':(glob)scripts/linux/tests/*mutations*.json' allow-empty || rc=$?
+  [ "${rc}" -ne 2 ] || return 0
+  [ "${rc}" -eq 0 ] || return "${rc}"
+  _lint_gates_hub docs/scripts/verify_mutations.py || return 1
+  _lint_gates_interpreter || return 1
+  for manifest in "${_LINT_GATES_SCOPE[@]}"; do
+    if out="$(_lint_gates_hub_python --manifest "${_LINT_GATES_ROOT}/${manifest}" --root "${_LINT_GATES_ROOT}" --stale-check 2>&1)"; then
+      printf '%s: %s\n' "${manifest}" "$(printf '%s\n' "${out}" | sed '1d; s/^ *//' | paste -sd' ' -)"
+    else
+      printf '== verify_mutations.py --stale-check --manifest %s ==\n%s\n' "${manifest}" "${out}" >&2
+      rc=1
+    fi
+  done
+  return "${rc}"
+}
+
 # _LINT_GATES_PY is expanded unquoted: it may be a command line such as `uv run --no-project python`.
 _lint_gates_interpreter() {
   preflight_python_require run-lint-gates.sh || return 1
@@ -283,32 +342,52 @@ _lint_gates_ratchet() {
   return "${rc}"
 }
 
-# Gitleaks skips vendored subtrees, which their own repositories grade, but keeps the files directly inside them.
-_lint_gates_secret_scope() {
-  local entry skip
-  {
-    while IFS= read -r -d '' entry; do
-      printf '%s
-' "${entry%%/*}"
-    done < <(git -C "${_LINT_GATES_ROOT}" ls-files -z)
-    for skip in "${_LINT_GATES_EXCLUDE[@]}"; do
-      while IFS= read -r -d '' entry; do
-        # Depth 2 exactly: a file the consumer owns inside a vendored directory.
-        case "${entry}" in */*/*) ;; */*) printf '%s
-' "${entry}" ;; esac
-      done < <(git -C "${_LINT_GATES_ROOT}" ls-files -z -- "${skip}/*")
-    done
-  } | sort -u | while IFS= read -r entry; do
-    # A depth-2 survivor is the consumer's own file inside a vendored directory.
-    if _lint_gates_excluded "${entry}"; then
-      [ -f "${_LINT_GATES_ROOT}/${entry}" ] || continue
-    else
-      for skip in "${_LINT_GATES_EXCLUDE[@]}"; do
-        [ "${entry}" = "${skip}" ] && continue 2
-      done
-    fi
-    printf '%s\n' "${entry}"
-  done
+# <path>: publishes the entry its scan runs under; 1 for a vendored subtree, which its own repository grades, but not for a file directly inside it.
+_LINT_GATES_SECRET_ENTRY=""
+_lint_gates_secret_entry() {
+  _LINT_GATES_SECRET_ENTRY="${1%%/*}"
+  _lint_gates_excluded "$1" || return 0
+  _LINT_GATES_SECRET_ENTRY="$1"
+  case "$1" in */*/*) return 1 ;; esac
+  return 0
+}
+
+# <work> <copier>: the paths of <work>/listed a scan reads, written under <work>/tree by the copier, and their scan entries, published.
+_LINT_GATES_SECRET_SCOPE=()
+_lint_gates_secret_export() {
+  local work="$1" copier="$2" path entry
+  local -a paths=() entries=()
+  _LINT_GATES_SECRET_SCOPE=()
+  while IFS= read -r -d '' path; do
+    _lint_gates_secret_entry "${path}" || continue
+    paths+=("${path}")
+    entries+=("${_LINT_GATES_SECRET_ENTRY}")
+  done < "${work}/listed"
+  [ "${#paths[@]}" -gt 0 ] || return 0
+  mkdir -p "${work}/tree" || return 1
+  printf '%s\0' "${paths[@]}" | "${copier}" "${work}/tree" || return 1
+  while IFS= read -r entry; do
+    # A link holds a path, and a gitlink inside a vendored directory holds a commit: neither is content.
+    [ ! -L "${work}/tree/${entry}" ] || continue
+    if _lint_gates_excluded "${entry}" && [ ! -f "${work}/tree/${entry}" ]; then continue; fi
+    _LINT_GATES_SECRET_SCOPE+=("${entry}")
+  done < <(printf '%s\n' "${entries[@]}" | sort -u)
+}
+
+# <dest>: the working-tree bytes of the NUL-separated paths on stdin.
+_lint_gates_tree_copy() {
+  tar -c -f - -C "${_LINT_GATES_ROOT}" --null -T - | tar -x -f - -C "$1"
+}
+
+# <work>: the files a commit could take from the working tree, tracked or untracked and not ignored, exported; a failed git call or copy returns 1.
+_lint_gates_tree_export() {
+  local work="$1" path
+  git -C "${_LINT_GATES_ROOT}" ls-files -z -co --exclude-standard > "${work}/files" || return 1
+  while IFS= read -r -d '' path; do
+    # A deleted file, a gitlink and a nested repository are no file to copy.
+    if [ -f "${_LINT_GATES_ROOT}/${path}" ]; then printf '%s\0' "${path}"; fi
+  done < "${work}/files" > "${work}/listed"
+  _lint_gates_secret_export "${work}" _lint_gates_tree_copy
 }
 
 # The consumer's own .gitleaks.toml wins: its allowlist carries its justifications.
@@ -380,19 +459,39 @@ _lint_gates_secret_selftest() {
   return "${rc}"
 }
 
-_lint_gates_secrets() {
-  local scope=() config
-  _lint_gates_secret_selftest || return 1
-  mapfile -t scope < <(_lint_gates_secret_scope)
-  if [ "${#scope[@]}" -eq 0 ]; then
-    printf 'no tracked first-party paths - the list driving this gate is empty;\n' >&2
+# <exporter> <what> <pass|refuse>: the exported files scanned under a temporary tree; the last word is the verdict when none is left to scan.
+_lint_gates_secret_copy_scan() {
+  local exporter="$1" what="$2" empty="$3" work config rc=0
+  work="$(mktemp -d)" || return 1
+  if ! "${exporter}" "${work}"; then
+    rm -rf "${work}"
+    printf 'could not read the %s of %s\n' "${what}" "${_LINT_GATES_ROOT}" >&2
+    return 1
+  fi
+  if [ "${#_LINT_GATES_SECRET_SCOPE[@]}" -eq 0 ]; then
+    rm -rf "${work}"
+    if [ "${empty}" = pass ]; then
+      printf 'no %s outside a vendored subtree - nothing to scan in this commit.\n' "${what}"
+      return 0
+    fi
+    printf 'no %s outside a vendored subtree - the list driving this gate is empty;\n' "${what}" >&2
     printf 'refusing to report green over nothing.\n' >&2
     return 1
   fi
+  printf 'secret-scan scope, %s (%d path(s)):\n' "${what}" "${#_LINT_GATES_SECRET_SCOPE[@]}"
+  printf '  %s\n' "${_LINT_GATES_SECRET_SCOPE[@]}"
   config="$(_lint_gates_secret_config)"
-  printf 'secret-scan scope (%d path(s)):\n' "${#scope[@]}"
-  printf '  %s\n' "${scope[@]}"
-  _lint_gates_secret_scan_all "${config}" "${scope[@]}"
+  _lint_gates_secret_selftest || rc=1
+  if [ "${rc}" -eq 0 ]; then
+    _LINT_GATES_ROOT="${work}/tree" _lint_gates_secret_scan_all "${config}" "${_LINT_GATES_SECRET_SCOPE[@]}" || rc=1
+  fi
+  rm -rf "${work}"
+  return "${rc}"
+}
+
+# A copy, not the scope directories: an ignored virtualenv inside a tracked directory failed the dev host and passed CI.
+_lint_gates_secrets() {
+  _lint_gates_secret_copy_scan _lint_gates_tree_export "working-tree files" refuse
 }
 
 # <config> <path>...: one invocation per path, since lint-secrets.sh grades its FIRST argument only; a scan that wrote no status fails.
@@ -417,18 +516,91 @@ _lint_gates_secret_scan_all() {
   return "${rc}"
 }
 
+# The freeze is <root>/large-files.allow, and the sizes come from the index, so a staged file is graded before its commit.
+_lint_gates_large_files() {
+  _lint_gates_hub linux/scripts/verify_large_files.py || return 1
+  _lint_gates_interpreter || return 1
+  printf '== verify_large_files.py --root %s ==\n' "${_LINT_GATES_ROOT}"
+  _lint_gates_hub_python --root "${_LINT_GATES_ROOT}"
+}
+
+# <dest>: the staged blobs of the NUL-separated paths on stdin.
+_lint_gates_staged_copy() {
+  git -C "${_LINT_GATES_ROOT}" checkout-index -z --stdin --prefix="$1/"
+}
+
+# <work>: the staged blobs of added, copied, modified, renamed and type-changed paths, exported; a failed git call returns 1.
+_lint_gates_staged_export() {
+  git -C "${_LINT_GATES_ROOT}" diff --cached --name-only --diff-filter=ACMRT -z > "$1/listed" || return 1
+  _lint_gates_secret_export "$1" _lint_gates_staged_copy
+}
+
+# The staged blobs through the tree scan's own driver: the working tree may hold edits this commit does not carry.
+_lint_gates_staged_secrets() {
+  _lint_gates_secret_copy_scan _lint_gates_staged_export "staged files" pass
+}
+
+# One line and never a verdict: without a hook these gates run only when someone remembers them.
+_lint_gates_hook_notice() {
+  local hub line set_to
+  [ -z "${CI:-}" ] || return 0
+  git -C "${_LINT_GATES_ROOT}" rev-parse --git-dir >/dev/null 2>&1 || return 0
+  set_to="$(git -C "${_LINT_GATES_ROOT}" config --get core.hooksPath 2>/dev/null)"
+  hub="$(cd "${_LINT_GATES_DIR}/../.." && pwd)"
+  line="git config core.hooksPath ${hub}/shared/linux/templates/git-hooks"
+  # The hub's own pair is the other one, and make hooks sets it.
+  [ "${hub}" != "${_LINT_GATES_ROOT}" ] || line="make hooks"
+  if [ -z "${set_to}" ]; then
+    printf 'run-lint-gates.sh: WARNING: core.hooksPath is unset in %s, so no git hook runs these gates; set it once: %s\n' \
+      "${_LINT_GATES_ROOT}" "${line}" >&2
+  elif [ "${set_to}" = "${hub#"${_LINT_GATES_ROOT}/"}/shared/linux/templates/git-hooks" ]; then
+    # Relative to each worktree: one without the hub submodule finds no hooks directory, and git says nothing.
+    printf 'run-lint-gates.sh: WARNING: core.hooksPath is relative in %s, so a linked worktree without the hub runs no hook; set it absolute: %s\n' \
+      "${_LINT_GATES_ROOT}" "${line}" >&2
+  fi
+}
+
+# The commit hook's half; --index is this commit's index, which `git commit -a` keeps in a lock file.
+_lint_gates_staged_main() {
+  if [ -n "${_LINT_GATES_INDEX}" ]; then
+    # A missing file would read as an empty index, and an empty index as nothing to check.
+    [ -f "${_LINT_GATES_INDEX}" ] || _lint_gates_die "--index: no such file: ${_LINT_GATES_INDEX}"
+    export GIT_INDEX_FILE="${_LINT_GATES_INDEX}"
+  fi
+  printf 'staged checks over %s (excluding: %s)\n' "${_LINT_GATES_ROOT}" "${_LINT_GATES_EXCLUDE[*]}"
+  gate_reset "STAGED CHECKS"
+  if [ "${_LINT_GATES_RATCHETS}" -eq 1 ]; then
+    run_gate "large files" _lint_gates_large_files
+  fi
+  run_gate "gitleaks (staged files)" _lint_gates_staged_secrets
+  run_gate "shell line endings (staged)" _lint_gates_shell_eol --staged
+  _lint_gates_hook_notice
+  assert_gates
+}
+
 _lint_gates_main() {
   _lint_gates_parse_args "$@"
   cd "${_LINT_GATES_ROOT}" || _lint_gates_die "cannot enter ${_LINT_GATES_ROOT}"
+  if [ "${_LINT_GATES_STAGED}" -eq 1 ]; then
+    _lint_gates_staged_main
+    return
+  fi
+  [ -z "${_LINT_GATES_INDEX}" ] || _lint_gates_die "--index belongs to --staged; the full gates read the working tree"
   printf 'lint gates over %s (excluding: %s)\n' "${_LINT_GATES_ROOT}" "${_LINT_GATES_EXCLUDE[*]}"
   gate_reset "LINT GATES"
   run_gate "shellcheck" _lint_gates_shell
+  run_gate "shell line endings" _lint_gates_shell_eol
   run_gate "actionlint + CI image refs" _lint_gates_workflows
   run_gate "gitleaks" _lint_gates_secrets
   run_gate "ruff" _lint_gates_python
   run_gate "shared-config drift" _lint_gates_shared_config
   run_gate "consumer pins" _lint_gates_consumer_pins
   run_gate "README length" _lint_gates_readme
+  run_gate "README badges" _lint_gates_readme_badges
+  run_gate "consumer lanes" _lint_gates_consumer_lanes
+  run_gate "doc prose" _lint_gates_doc_prose
+  run_gate "pattern limits" _lint_gates_pattern_limits
+  run_gate "mutation staleness" _lint_gates_mutation_staleness
   if [ "${_LINT_GATES_RATCHETS}" -eq 1 ]; then
     run_gate "ratchets" _lint_gates_ratchet
   fi
@@ -440,6 +612,7 @@ _lint_gates_main() {
   elif [ "${_LINT_GATES_CODE_DUPES_REPORT}" -eq 1 ]; then
     run_gate "code duplication report" _lint_gates_code_dupes report
   fi
+  _lint_gates_hook_notice
   assert_gates
 }
 

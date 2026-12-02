@@ -118,6 +118,9 @@ Both run in the family image, from a built app wheel (`--wheel-dir`, default `di
 6. **Native closure.**
    - Windows: the VC++ runtime goes beside `python.exe`, with its notice under
      `licenses/msvc-runtime/` ([`third-party-licenses.md` § The MSVC runtime notice](third-party-licenses.md#the-msvc-runtime-notice)).
+   - Windows: the image's GPL FFmpeg in `cv2\bin` brings its texts under `licenses/{ffmpeg,x264,x265,dav1d}/`.
+     Its source offer goes to `licenses/ffmpeg-source/`. Every package is checked for both
+     ([`consumer-image-contract.md` § The FFmpeg source offer](consumer-image-contract.md#the-ffmpeg-source-offer)).
    - Linux: `python-app-closure.sh` copies every missing shared library into `runtime/lib` and
      gives each user an `$ORIGIN` RUNPATH.
    - Linux: `bundle-loader.sh --beside` puts the image's loader and glibc in front of the
@@ -135,15 +138,55 @@ Both run in the family image, from a built app wheel (`--wheel-dir`, default `di
 
 ### Linux GPU bundles
 
-A Linux NVIDIA or ROCm image requires its respective CUDA or MIGraphX execution provider in
-the self-test's `available_providers` report, including the packaged launchers. This permits a
-build without GPU hardware; it does not prove GPU inference. `PYTHON_APP_REQUIRE_PROVIDER`
-can require a provider explicitly and must agree with the image variant. The bundle manifest
-records the requirement, and a package from that bundle cannot use `--no-test` to bypass it.
+A Linux NVIDIA image requires `CUDAExecutionProvider` in the self-test's `available_providers`
+report (the CUDA plugin EP keeps its place in ORT's compile-time list and the GPU wheel registers it
+on import). A ROCm image requires the plugin MIGraphX EP, `MIGraphX`, in the report's
+`registered_plugin_eps`: ORT's available list never names a plugin, so the self-test registers
+`onnxruntime/capi/libmigraphx-ep.so` (the builder copies the image's module there, byte for byte
+`${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so`) and reports what it registered. Both hold for the
+packaged launchers too. Neither proves GPU inference.
+
+**A host without the GPU.** AMD's module asks HIP for its devices while it registers. Where
+`/dev/kfd` is missing, it fails with `HIP failure 100: no ROCm-capable device is detected`. Only
+there does `python_app_selftest` (`python-app-cli.sh`) pass `--deviceless-plugin-error`. The
+report's `plugin_ep_errors["MIGraphX"]` then stands in for the registration. It must carry that
+reason and name a module under the bundle. That proves the bundled module loads, resolves its
+imports and reaches HIP. Any other reason fails, and so does the image's copy. The self-test runs
+with `ORT_AMDGPU_EP_ROOT` unset. Inside the ROCm image that variable names the image's module, and
+the app would register that one instead. `python-app-selftest.py` itself also starts the app with
+`ORT_AMDGPU_EP_ROOT=` ([which module](consumer-image-contract.md#which-module-a-package-loads)).
+
+`PYTHON_APP_REQUIRE_PROVIDER` (`CUDAExecutionProvider` or `MIGraphX`) can require the
+EP explicitly and must agree with the image variant. The bundle manifest records the
+requirement, and a package from that bundle cannot use `--no-test` to bypass it.
 On a host with a compatible GPU, set `PYTHON_APP_REQUIRE_ACTIVE_PROVIDER=true` while running the
 packager to require the provider in the actual inference session. A CPU fallback then fails, but
 session activation alone does not prove that any operator ran on the GPU. Profile an inference
 with a GPU-supported operator and confirm its placement before releasing the package.
+
+**The plugin's own core travels beside it.** AMD's module names `libonnxruntime.so.1` in
+`DT_NEEDED`. The wheel holds its core under the full version (`libonnxruntime.so.1.<minor>.<patch>`), and the
+module must stay the image's bytes, so no RUNPATH can be added to it. The builder therefore copies the
+chain's `${ONNXRUNTIME_OUTPUT_DIR:-/usr/local/lib/onnxruntime-cpu}/lib/libonnxruntime.so.1` byte for
+byte to `onnxruntime/capi/libonnxruntime.so.1` (`ort_stage_plugin_core`). It is the same build,
+stripped, so it is no second ORT source. The builder compares the copy's sha256 with the chain's, and it
+refuses to overwrite a file the wheel already ships under that name. Every launcher puts `capi` on
+the loader's library path on both glibc paths (`bundle-loader.sh --library-path`), and the
+closure and G6 take the same path (`elf-closure.sh --library-path`,
+`check-ort-provenance.sh --library-path`). The DEB dependency scan reads it from the interpreter's
+launcher. The finished-package check (`verify-python-gpu-package.py`) proves the copy against the
+chain core. It leaves the copy out of the wheel proof. The builder also copies the plugin root's licence
+texts and provenance to `licenses/onnxruntime-ep-amdgpu/`
+([`stage_plugin_ep_notices`](third-party-licenses.md#a-plugin-eps-own-texts)). The finished-package check
+does not read them yet.
+
+The process then holds two ORT cores: the binding's static one and this copy. That is safe only while
+the module uses nothing but the `OrtApi` it is handed. The module AMD's source builds at
+`ORT_AMDGPU_EP_COMMIT` imports no symbol of `libonnxruntime.so.1`, not even `OrtGetApiBase`. Its
+undefined dynamic symbols are glibc, libstdc++, libgcc, HIP and the MIGraphX C API. This was
+checked with `readelf --dyn-syms` on the modules of two `:latest-rocm` builds. Recheck it when
+the pin moves: compare the module's `UND` symbols (`readelf --dyn-syms -W`) with the core's
+exports.
 
 By default the ELF walker resolves transitive dependencies from the image and refuses
 external absolute `NEEDED` paths. This static closure does not prove that dynamically loaded GPU
@@ -152,16 +195,14 @@ assets and notices and run the package on a clean host with the compatible vendo
 before distributing it. The build container's GPU SDK or its available-provider list alone is not evidence of GPU inference or a portable package.
 The default CPU bundle path is unchanged.
 
-`PYTHON_APP_HOST_GPU_RUNTIME=true` instead leaves the selected CUDA or MIGraphX provider's
-vendor libraries to the host. The option requires a GPU provider and a matching SDK tree in
-the build image. The builder matches the core, shared bridge and selected provider to one
-unstripped wheel, reads the provider's direct imports, refuses unknown imports, records their
-exact vendor SONAMEs in `bundle.json` and `REQUIRES-GPU-RUNTIME.txt`, and rejects accidentally
-bundled SDK libraries. If a CUDA wheel also contains the TensorRT provider, its bytes must match
-that same wheel; its additional direct imports are recorded separately as optional TensorRT
-host requirements, not as CUDA requirements. The selected CUDA and optional TensorRT providers
-remain in the package, while their vendor SDK libraries stay on the host. A library listed as an
-additional TensorRT import can still be needed dynamically by another provider. It preserves nonempty `LD_LIBRARY_PATH` entries
+`PYTHON_APP_HOST_GPU_RUNTIME=true` instead leaves the selected GPU EP's vendor libraries to the
+host. The option requires a GPU EP and a matching SDK tree in the build image. The builder matches
+the core (and, for CUDA, the shared bridge and the CUDA plugin EP) to one unstripped wheel, proves
+the MIGraphX plugin module against the image's copy, reads the EP's direct imports, refuses unknown
+imports (the MIGraphX plugin's `libonnxruntime.so.1` is the chain core beside it, not a host import),
+records the exact vendor SONAMEs in `bundle.json` and `REQUIRES-GPU-RUNTIME.txt`, and rejects
+accidentally bundled SDK libraries. The TensorRT EP is no longer a venv provider: it is the image's
+plugin module under `ORT_TENSORRT_EP_ROOT`, which a bundle does not carry. It preserves nonempty `LD_LIBRARY_PATH` entries
 through either bundled-loader path. The installed host needs a compatible GPU driver and
 CUDA/cuDNN or ROCm/MIGraphX runtime, including dynamically loaded assets; the package does
 not install that runtime. CUDA and MIGraphX package filenames carry `-gpu-nvidia` and
@@ -330,7 +371,7 @@ GL drivers keep theirs.
 so `sys.executable` is the launcher and `sys.prefix` stays `runtime/`; a `subprocess` of
 `sys.executable`, and `multiprocessing`'s `spawn` and `forkserver` children, all start through
 it again. A launcher on the scripts alone would have let every child fall back to the host's
-glibc. Measured on himbeere2 (Debian 13, glibc 2.41) with OrchestrANT 0.0.32's arm64 packages
+glibc. Measured on a Raspberry Pi 5 (Debian 13, glibc 2.41) with OrchestrANT 0.0.32's arm64 packages
 built this way in `:latest` (2026-10-18): the tarball's and the AppImage's
 `yolo-monitor --self-test` passed, ONNX Runtime 1.30, OpenCV 5.0 and numpy imported, `spawn` and
 `forkserver` children imported ORT through the bundled loader, and `apt-get install --simulate`
@@ -525,3 +566,40 @@ Measured in `:winarm64` on 2026-10-01 for OrchestrANT 0.0.29:
   older one; 26.08, the image's runtime since 2026-10-07, ships glibc 2.44 (`ldd --version` in
   it), so that blocker is gone. No flatpak of a bundle has been built yet.
 - **Size.** OrchestrANT's core dependencies pull in Cython and matplotlib at runtime.
+
+## Packaging and licence invariants
+
+Rules for the app bundles, DEBs, AppImages and the licence texts they ship. Each item is one rule.
+
+- Wheel unpack/pack transport keeps Python argument boundaries and raw status. Packaging execution keeps best-effort and sudo failure policies separate.
+- Native and Python app DEBs use gzip compression and root-owned payloads. Retain both properties when changing their builders.
+- Immutable Linux helpers use the shared byte-preserving launcher and AppImage patcher. Retain exact private-payload protection, final staged hashes, safe unique paths and raw worker statuses. Finished consumer packages still require their own binary proofs.
+- Linux TAR selection uses the shared bundle resolver and propagates its failure. Keep explicit staged trees, default Flutter paths and the separate Android APK source policy.
+- Python DEB discovery rejects a host library with multiple reported package owners. Retain that refusal without assuming it proves architecture or loader selection.
+- Shared bundle DEBs must store payload entries as uid 0 and gid 0 even when built by an unprivileged container user.
+- Python app bundle copies carry `lib/app-packaging-license.sh` and `lib/log-bootstrap.sh`. Validate the declared project license before resetting the bundle and stage its original text.
+- Linux desktop packaging rejects missing or structurally invalid PNG icons. Preserve exact icon bytes and test the packaged result.
+- Flutter apps with an Android manifest validate its mipmap launcher reference and every standard-density PNG. The source check does not prove image identity or inspect an APK.
+- The native ONNX finalizer stages the checked-out LICENSE and ThirdPartyNotices before deleting its source. Consumers must carry those files with the corresponding native output.
+- Cargo license collection retains original files and source provenance. Absent or unreviewed sources fail rather than fabricating notices, and the dependency graph is not proof of linkage.
+- Its `--forbid-package` and `--max-runtime-packages` gates fail before staging. The budget counts the live normal-edge tree, never the metadata graph, and both stay off by default.
+- Linux directory, TAR and DEB byte checks reject ambiguous or nonregular selected members and failed dpkg transport. Native AppImage file readers share extraction and select the exact text or binary verifier. Copied archive-check suites carry `package_binary_empty_tests.py`. Copies retain `appimage-verification.sh`, `01-core/platform.sh` and both Python verifiers.
+- Linux ORT license staging compares every selected native ELF with one wheel, directly or after target-compatible stripping. Copied `stage-ort-wheel-licenses.py` carries `ort_census_probe.py`, and the shell companion carries both package verifiers.
+- Explicit native original-byte staging validates every selected library and notice before writing. Replace only unchanged regular files inside the bundle and retain per-file failure/cleanup verdicts.
+- GPU AppImages must retain the wheel's unstripped ORT bytes and verify the finished artifact, including both notices. A staged-tree match alone is insufficient.
+- Their opt-in shared patchelf wrapper also preserves libmigraphx-ep.so exactly. Its image-byte proof must survive package generation.
+- Finished-package ORT trees use `06-packaging/ort-package-proof.sh` for library and notice checks. Keep failures explicit under conditional callers.
+- Optional AMD provenance paths stay outside the exact license tree and bind the original image text. Preserve old callers, refusal before overwrite and raw copy failures.
+- Its AMD plugin staging/proof APIs also require `ort-runtime-bundle.sh`. Preserve image-identical module bytes, full original license trees and in-tree-provider refusal.
+- Linux GPU app bundles require the image's provider in the self-test's available list and a relocatable ELF scan. Packaging retains that requirement, and a separate GPU-host test must require the active provider before distribution.
+- Python DEB dependency discovery must prove isolated launcher and sitecustomize startup before omitting preloaded site-package libraries. Executable `.pth` lines invalidate that proof.
+- GPU DEB library-path and Python preload assumptions require generated wrappers for detected runnable ELFs. The BACKLOG item on versioned DEB host-library dependencies records the remaining limits of these assumptions.
+- Python DEB ELF dynamic entries, strings and version-needs records must match the loader's file-backed segments, including split segments. Reject ambiguous mappings and section-only mutations.
+- Python DEB discovery must not treat a bundled dependency as resolved when its ELF class, byte order or machine differs from its importer. Host scope and ABI-version limits remain open in the BACKLOG item on versioned DEB host-library dependencies.
+- Python DEB discovery rejects an unproven earlier external search path before a bundled candidate. Legacy RPATH precedes GPU launcher library paths, while RUNPATH follows them.
+- Python DEB version-node minimums come from the host package's symbols file. A missing node or malformed line fails, and unversioned symbols remain open in the BACKLOG item on versioned DEB host-library dependencies.
+- Python DEBs without bundled glibc require libc6 >= 2.36 for DT_RELR or its GLIBC_ABI_DT_RELR marker. Reject unrecognized GLIBC_ABI markers rather than understate the host requirement.
+- Bundle packagers share scoped facts, bundle copying, desktop/icon staging and artifact verdicts. Invoke renderers unconditionally so Bash errexit remains active.
+- Bundles with executable helpers set APP_PACKAGING_BINARY_NAME to their actual application. A declared missing, linked or nonexecutable entry refuses instead of selecting another file.
+- Staging directories share literal-root setup. Failed reset or allocation aborts before payload copy and proof.
+- Consumer staging suites use the shared stage-directory fixture for AST wiring, stale-byte cleanup and failed allocation. Pass their own reset command and callback.

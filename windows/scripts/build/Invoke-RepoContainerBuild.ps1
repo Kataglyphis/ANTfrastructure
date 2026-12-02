@@ -78,6 +78,13 @@ if (-not $Image) { $Image = Get-CiImageReference -Windows }
 $docker = Resolve-DockerExe -Override $DockerExe
 Write-Host "Using docker: $docker"
 Write-Host "Image: $Image"
+# A local copy off the pins builds with another toolchain than CI's; say which, and how to refresh it.
+$imageEnv = @(& $docker image inspect $Image --format '{{range .Config.Env}}{{println .}}{{end}}' 2>$null | Where-Object { $_ })
+if ($LASTEXITCODE -eq 0) {
+    foreach ($gap in @(Get-CiImageVersionGap -ImageEnv $imageEnv)) {
+        Write-Warning "the local $Image does not match versions.env ($gap); docker pull $Image"
+    }
+}
 
 # C:\ws, not the image-baked C:\workspace: mounting over an image directory fails at CreateComputeSystem on host/image OS-build skew.
 $workspacePath = 'C:\ws'

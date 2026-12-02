@@ -12,6 +12,7 @@ GATE="${SCRIPTS}/verify_mutations.py"
 
 # _plan_py <code>: run Python with the planner importable and a 40-entry manifest over 9 commands as `entries`.
 _plan_py() {
+  local code="$1"; shift
   (cd "${SCRIPTS}" && "${PY}" -c '
 import json, sys
 from mutation_shards import Cost, plan, describe, default_cost, read_cost_lines, table
@@ -20,7 +21,7 @@ entries = []
 for c, w in enumerate(weights):
     entries += [dict(id=f"e.{c}.{i}", test=f"bash t{c}.sh") for i in range(w)]
 costs = {f"bash t{c}.sh": Cost(2.0 + c, 1.5) for c in range(8)}
-'"$1")
+'"${code}" "$@")
 }
 
 t_case "for any N the plan partitions the selection: every entry once, none dropped"
@@ -75,7 +76,7 @@ printf '%s\n' \
   '[1/4]   cost    wall=9.00s baseline=1.00s entries=4 test=bash t0.sh' \
   '[1/4]   bites   e.0.1  why' > "${_work}/gate.log"
 t_assert_eq "{'bash t0.sh': {'baseline': 2.0, 'per_entry': 2.0}, 'bash t1.sh --flag': {'baseline': 1.0, 'per_entry': 2.0}}" \
-  "$(_plan_py "print(table(read_cost_lines(open('${_work}/gate.log')), ['bash t0.sh', 'bash t1.sh --flag', 'bash gone.sh']))")" \
+  "$(_plan_py "print(table(read_cost_lines(open(sys.argv[1])), ['bash t0.sh', 'bash t1.sh --flag', 'bash gone.sh']))" "${_work}/gate.log")" \
   "the median of each command's observations, per entry net of its baseline, only for commands the manifest runs"
 printf '[{"id":"a","target":"x","find":"a","replace":"b","test":"bash t0.sh","why":"w"}]\n' > "${_work}/m.json"
 t_assert_ok "${PY}" "${SCRIPTS}/mutation_shards.py" --from-log "${_work}/gate.log" --manifest "${_work}/m.json" --write "${_work}/costs.json"
@@ -98,10 +99,11 @@ _bitten() { printf '%s\n' "$1" | sed -n 's/^\(\[[0-9]*\/[0-9]*\] \)\{0,1\}  bite
 
 t_case "the gate's planned shards prove every entry exactly once, and each command's baseline once"
 _gate_fixture 12
+_cost_table_path="$(_plan_py 'print(sys.argv[1])' "${_work}/costs.json" | tr -d '\r')"
 _ids=""
 for _k in 0 1 2; do
   _out="$("${PY}" "${GATE}" --manifest "${_work}/m.json" --root "${_work}" --jobs 2 --shard "${_k}/3" --shard-costs "${_work}/costs.json" 2>&1)"
-  t_assert_contains "${_out}" "shard plan: ${_k}/3 from ${_work}/costs.json: 3 test command(s), 0 without a recorded cost" "each job names its plan"
+  t_assert_contains "${_out}" "shard plan: ${_k}/3 from ${_cost_table_path}: 3 test command(s), 0 without a recorded cost" "each job names its plan"
   _ids+="$(_bitten "${_out}")"$'\n'
 done
 t_assert_eq "$(seq 1 12 | sed 's/^/probe./' | LC_ALL=C sort)" "$(printf '%s' "${_ids}" | sed '/^$/d' | LC_ALL=C sort)" \
@@ -110,5 +112,15 @@ t_assert_eq "1 1 1" "$(for i in 0 1 2; do grep -c run "${_work}/runs${i}" | awk 
   "a command whole on one shard runs one baseline per round, plus one run per entry"
 t_assert_eq "4" "$("${PY}" "${GATE}" --manifest "${_work}/m.json" --root "${_work}" --stale-check --shard 1/3 | sed -n 's/.*(shard 1\/3: \([0-9]*\) entr(ies)).*/\1/p')" \
   "without a table the slice is still entries[K::N]"
+
+t_case "each parallel mirror hands its tests its own MUTATION_MIRROR, so a build cache can be one per mirror"
+_gate_fixture 12
+for _i in 0 1 2; do
+  printf 'printf "%%s\\n" "${MUTATION_MIRROR:-}" >> %q\nfor f in ./s*.sh; do grep -q "GUARD=on" "$f" || exit 1; done\n' \
+    "${_work}/mirrors" > "${_work}/t${_i}.sh"
+done
+"${PY}" "${GATE}" --manifest "${_work}/m.json" --root "${_work}" --jobs 2 > /dev/null 2>&1
+t_assert_eq "0" "$(grep -c '^$' "${_work}/mirrors")" "no test runs without the variable"
+t_assert_eq "2" "$(LC_ALL=C sort -u "${_work}/mirrors" | wc -l | tr -d ' ')" "two jobs, two mirrors, two names"
 
 t_summary

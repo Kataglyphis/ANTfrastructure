@@ -268,21 +268,22 @@ in `:winamd64`. This section used to say sccache "caches nothing" here and is
 "harmless to leave wired up". The first claim was wrong. The second was the
 dangerous one:
 
-- **The released sccache (0.18.0, the image's) with clang-cl** caches the
-  importers and every non-module unit (Ballett, debug + release, warm: 1170 of
-  1474 requests hit, 470 MB stored). It refuses the interface units, because it
-  reads `-x c++-module` as a second input ("multiple input files"). And it
-  hashes an importer **without** the BMIs it imports: after an interface edit a
-  warm cache hands back the old object. Reproduced on both projects (Ballett's
-  test ran the old constant, AccelerANTgine's exe printed the old version). In
-  a reused container whose cache stays warm across edits, empty `SCCACHE_DIR`
-  after an interface change, or configure through
-  `Invoke-CmakeConfigureAndBuild -DisableSccache`, which since
-  2026-09-29 also overrides a preset's `COMPILER_CACHE`.
-- **With mozilla/sccache#2876** (clang-cl's module flags), interface units
-  cache with their BMI and importers hash every BMI they import, so an
-  interface edit misses exactly its importers. Ballett's warm clean-tree
-  rebuild fell from 409.7 s to 187.1 s. Not in the image until that PR ships.
+- **sccache 0.18.0 and older with clang-cl** cache the importers and every
+  non-module unit (Ballett, debug + release, warm: 1170 of 1474 requests hit,
+  470 MB stored). They refuse the interface units, because they read
+  `-x c++-module` as a second input ("multiple input files"). And they hash an
+  importer **without** the BMIs it imports: after an interface edit a warm cache
+  hands back the old object. Reproduced on both projects (Ballett's test ran the
+  old constant, AccelerANTgine's exe printed the old version).
+- **mozilla/sccache#2876** (clang-cl's module flags, in v0.19.0) caches interface
+  units with their BMI and hashes every BMI an importer imports, so an interface
+  edit misses exactly its importers. Ballett's warm clean-tree rebuild fell from
+  409.7 s to 187.1 s. Both images ship the hub's build, which carries it
+  (`0.19.0+965c019.pr2809`, [`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)),
+  and `-RequireModuleSafeSccache` keeps an older sccache out of a module build
+  ([`build-cache-tiers.md`](build-cache-tiers.md)). With an older one, empty
+  `SCCACHE_DIR` after an interface change, or configure through
+  `Invoke-CmakeConfigureAndBuild -DisableSccache`.
 - **On Linux**, clang's CMake module maps already cache correctly with the
   released sccache ([`build-cache-tiers.md` § Keeping the compiler cache across CI runs](build-cache-tiers.md#keeping-the-compiler-cache-across-ci-runs)).
   GCC's `-fmodules-ts` units are cached by neither sccache nor ccache.
@@ -467,9 +468,16 @@ background, runs the cleanup and the checkout beside it and waits for the pull l
 
 The image has grown since. Run 41715667182 (2026-11-03, `:latest` `7d4d4129`) on the 145 GB
 `ubuntu-26.04` and `ubuntu-26.04-arm` runners: the fast cleanup left 53.8 and 93.3 GB free after the
-pull, the full one 74.5 and 99.1 GB. x64 takes about 72 GB for the image, so a runner that starts
-below `fast-floor-gb` (default 90) free takes the full cleanup; the floor is a checked estimate and
-says nothing about what a job's own build trees need.
+pull, the full one 74.5 and 99.1 GB. x64 then took about 72 GB of disk for the image. Its amd64
+layers held 13.0 GB compressed, as gzip, and 36.6 GB unpacked, half of that.
+
+The first x86-64-v3 `:latest`, with Flutter 3.50, holds 12.5 GB compressed and 38.4 GB unpacked
+on amd64: 11.7 and 35.8 in the binary G that `df -BG` prints. The first figure sums the layer sizes
+in the registry manifest. The second counts each layer's tar stream after zstd. Under the fast
+cleanup it left OxidANT's and OmniAccelerANT's Linux build jobs out of disk. So a runner that starts
+below `fast-floor-gb` (default 100, was 90) free takes the full cleanup. The floor is a checked
+estimate and says nothing about what a job's own build trees need. The action's last step prints
+`df -BG /` after the pull, the figure the next floor is sized from.
 
 `ubuntu-26.04` also hands out a 72 GB root. Run 41731774668 drew one with 19 GB free at the start:
 the full cleanup ran and the pull finished, but a job then ran out of disk writing its venv. No

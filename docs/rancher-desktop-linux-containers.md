@@ -27,6 +27,10 @@ is running. It provisions two WSL distros, `rancher-desktop` and
 
 ## Use `nerdctl`, not `docker`
 
+Check the image contract rather than assuming a host tool is in the image (`jq` and `python3` are
+in the current Linux image). A GPU container on a Jetson needs three extra flags under rootless
+nerdctl: [`linux-host-setup.md` § B2b](linux-host-setup.md#b2b-a-gpu-container-on-a-jetson-with-rootless-nerdctl).
+
 Rancher Desktop defaults its container engine to **containerd**, and the CLI for
 containerd is `nerdctl`. This is the single most common thing to get wrong here,
 because `docker.exe` also ships in the same directory and *appears* to work
@@ -51,8 +55,8 @@ real isolation, and images pulled into one namespace are invisible from another
 From PowerShell, `Resolve-NerdctlExe` (`WindowsContainerBuild.Reuse`) finds this binary:
 `-Override`, `NERDCTL_EXE`, `PATH`, then Rancher Desktop's copy. It skips
 `Stevedore\bin\nerdctl.exe`, which drives the Windows containerd. `Invoke-InLinuxContainerBuild`
-(`WindowsBuildSweep.Common`) runs a bash command there with the repo bound at `/workspace`,
-creates and chowns `-NamedVolumes` with the image it runs, and passes `-Privileged`, `-Device`,
+(`WindowsBuildSweep.Common`) runs a bash command there with the repo bound at `/workspace`.
+It creates and chowns `-NamedVolumes` with the image it runs, and passes `-Privileged`, `-Device`,
 `-Env` and `-ExtraMount` through.
 
 If you would rather use the `docker` CLI, switch Rancher Desktop's container
@@ -146,9 +150,9 @@ wsl -d rancher-desktop -u root -e sh -c 'pid=$(ps -eo pid,comm | awk "\$2==\"con
 Transient — gone when the VM restarts, and it touches a distro this page
 otherwise says to leave alone. Redo it per boot, or keep the repo on `C:`.
 
-**2. Pass the Windows path, never the WSL path.** nerdctl translates
-`D:\path` itself and resolves the result in containerd's namespace. Handing it
-the already-translated `/mnt/d/path` bypasses that translation and binds an
+**2. Give Rancher's Windows `nerdctl.exe` the Windows path, never the WSL path.**
+It translates `D:\path` itself and resolves the result in containerd's namespace.
+Handing it the already-translated `/mnt/d/path` bypasses that translation and binds an
 empty directory instead — which containerd helpfully *creates* for you, so the
 path then exists and stays empty:
 
@@ -163,39 +167,13 @@ It is measuring containerd's raw namespace, not the path Rancher actually takes,
 and it will send you after the wrong cause. Probe with a Windows path against a
 directory you know has contents (`-v "C:\ProgramData:/probe"`), then compare.
 
+Inside the distro the rule flips: `wsl -d rancher-desktop -e nerdctl`, which
+`run-in-ci-image.sh` uses, takes `/mnt/<drive>/...`.
+
 This also qualifies the Dev Drive caution above: `D:` here **is** ReFS, and once
 both points are satisfied the bind mount lists the tree normally. Before blaming
 ReFS for an empty mount, rule out the namespace and the path form — they present
 identically and are far more likely.
-
-## The orientation AGENTS.md carried
-
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading and the relative links. The RULES stayed there; this is the reference behind them.
-
-**Rancher Desktop is the preferred Linux-container runtime on this host**, and
-the way to reproduce a Linux CI failure locally instead of guessing through
-pipeline round trips. It does not replace the Windows lane — Windows containers
-still go through Stevedore's `docker.exe`. Full details:
-[`docs/rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md).
-
-```pwsh
-$nerdctl = "C:\Program Files\Rancher Desktop\resources\resources\win32\bin\nerdctl.exe"
-& $nerdctl --namespace default run --rm alpine:3.20 uname -a   # expect ...WSL2... x86_64 Linux
-```
-
-- **Use `nerdctl`, not `docker`.** Rancher defaults to the **containerd** engine,
-  and `docker.exe` ships in the same directory while talking to a different
-  engine entirely — `docker info` on this host reports `OSType=windows`, because
-  the default context is the Windows lane. Both CLIs are present; only one is
-  talking to Linux. (Switching Rancher's engine to `dockerd (moby)` flips this —
-  pick one and stay with it.)
-- Pass `--namespace default` explicitly. containerd namespaces are real
-  isolation, so an image pulled into another namespace is genuinely "not found".
-- **Linux builds use `ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest`,
-  in CI *and* locally.** It publishes amd64/arm64/riscv64.
-  `python-ci-linux.yml` sets `CONTAINER_IMAGE` to `:latest`; if a local run
-  uses a different tag, reproducing
-  a CI failure proves nothing. The tag is not digest-pinned, so it still floats.
 
 ## When to reach for this
 
@@ -521,6 +499,49 @@ appendWindowsPath=false
 
 Windows executables remain callable by full path; they just stop winning `PATH`
 lookups. Restart the distro (`wsl --shutdown`) for it to take effect.
+
+### Sizing the VM for container builds
+
+All WSL2 distros run in one VM. The editor's remote server, its language
+servers and every build container share its `memory=` cap. A build that reaches
+the cap makes the VM swap. A swapping VM freezes the Windows host with it.
+
+Size the VM in `%UserProfile%\.wslconfig`, then run `wsl --shutdown`:
+
+```ini
+[wsl2]
+# Host RAM minus what Windows keeps: 20GB on a 32 GB host, 16GB if models run on Windows too.
+memory=20GB
+# One core fewer than the host has, so the desktop stays responsive.
+processors=7
+# A buffer for peaks, not working memory.
+swap=8GB
+
+[experimental]
+autoMemoryReclaim=gradual
+sparseVhd=true
+```
+
+Inside the distro, four guards stop one build from taking the host down.
+
+- earlyoom kills the largest build process before the VM swaps:
+
+  ```bash
+  sudo apt-get install -y earlyoom
+  echo "EARLYOOM_ARGS=\"-m 8 -s 20 --prefer '(cc1plus|clang|rustc|ld|lld|cargo|chrome)' --avoid '(node|code|claude|systemd|init)'\"" \
+    | sudo tee /etc/default/earlyoom
+  sudo systemctl enable --now earlyoom
+  ```
+
+- Cap each container. The CI-image driver takes `--memory` and `--cpus`. It also reads `RUN_IN_CI_IMAGE_MEMORY`
+  and `RUN_IN_CI_IMAGE_CPUS` ([flags](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)). Keep the cap below
+  what `free -g` reports as available with the editor open. A container at its cap is killed alone.
+- Run one heavy job at a time. Two parallel builds double the peak; serialise them with `flock` on one lock file.
+- Keep the editor lean. Every extension's language server runs in the same VM; an idle Java pack held about 2.8 GB.
+  Give rust-analyzer its own target directory (`"rust-analyzer.cargo.targetDir": true`) and two threads
+  (`"rust-analyzer.numThreads": 2`).
+
+A headless browser on a software GPU takes every core and grows until the cap. Leave that run to CI.
 
 ### The virtual disk only grows
 

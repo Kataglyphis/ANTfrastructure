@@ -55,6 +55,7 @@ CTEST_EXCLUDE_DEFAULT
 CTEST_RUN_DEFAULT_BUILD_DIR
 CTEST_RUN_DEFAULT_BUILD_TYPE
 CTEST_RUN_DEFAULT_EXCLUDE
+CTEST_RUN_DEFAULT_TIMEOUT
 CTEST_RUN_USAGE_INTRO
 DARTDOC_BUILD_DOC_ROOT
 DARTDOC_BUILD_FOOTER_TITLE
@@ -84,8 +85,13 @@ DOCS_BUILD_UV_INSTALL_REQUIREMENTS_SCRIPT
 DOCS_BUILD_UV_VENV_CREATE_SCRIPT
 DOCS_BUILD_VENV_DIR
 EXECUTOR_ONLY
+# gates.sh's annotations (CON293): GitHub sets GITHUB_ACTIONS and GITHUB_STEP_SUMMARY on its runners, and the
+# run-in-linux-container action passes GATES_GITHUB_ANNOTATIONS into the container.
+GATES_GITHUB_ANNOTATIONS
+GITHUB_ACTIONS
 GITHUB_ENV
 GITHUB_OUTPUT
+GITHUB_STEP_SUMMARY
 IREE_ROOT_ANDROID
 LITERT_ANDROID_CONFIGURE_RETRIES
 LITERT_ROOT_ANDROID
@@ -129,6 +135,8 @@ VERSION_CODENAME
 VULKAN_ENV_STRICT
 VULKAN_KEEP_SDK_LIBS
 WASM_OPT_CACHE_DIR
+# Set by WSL itself in every distro, like HOME; run-in-ci-image.sh reads it to tell Rancher's own distro apart.
+WSL_DISTRO_NAME
 WORKSPACE
 # Age threshold (hours, default 24) for _runtime_sweep_orphaned_contexts in
 # 01-core/context-management.sh. Stage-context trees are only reclaimed once
@@ -311,6 +319,10 @@ OPENCV_ALLOW_NO_PNG
 # 1 restores the hard fail on a failed onnxruntime-web/WASM build
 # (03-media/build/onnxruntime/build/*, default 0 = best-effort).
 ORT_WEB_REQUIRED
+# ort-web-generate-chrome-check.sh: where the image's ORT Web builds sit (default /usr/local/lib/onnxruntime-web).
+ORT_WEB_SOURCE
+# ort-web-generate-chrome-check.sh: the npm package's ort.*.mjs for an image without bundles (arm64); such a run decides nothing.
+ORT_WEB_JS_DIR
 # true skips the apt packaging prerequisites
 # (02-toolchain/packaging-deps.sh, default false).
 # 1 makes probe-sccache.sh exit non-zero when any compiler probe failed
@@ -444,3 +456,5 @@ HOST_PAYLOAD_ARCHES
 SCCACHE_S3_DRAIN_TIMEOUT
 # build-cross-chain.sh runtime stage: push the per-arch children, skip the index (a new arch's first run against a published :latest-<variant>); an operator switch.
 CROSS_RUNTIME_SKIP_MANIFEST
+# verify_mutations.py sets it for every recipe test: the mirror's name, so a recipe's build cache can be one per mirror.
+MUTATION_MIRROR

@@ -88,6 +88,12 @@ t_assert_contains "$(grep -F 'Run Python tests|' "${EXTRA}")" \
   '-e PYTHON_COVERAGE_MIN=${{ inputs.coverage-min }}' \
   "a declared input with no test-step forwarding cannot raise the coverage floor"
 
+t_case "the extra coverage trees reach each test leg and default to none"
+t_assert_eq "string|false|" "$(_input_meta coverage-extra)"
+t_assert_contains "$(grep -F 'Run Python tests|' "${EXTRA}")" \
+  '-e PYTHON_COVERAGE_EXTRA=${{ inputs.coverage-extra }}' \
+  "a declared input with no test-step forwarding measures no extra tree"
+
 t_case "host GPU runtime is an explicit packaging-only opt-in"
 t_assert_eq "boolean|false|false" "$(_input_meta host-gpu-runtime)"
 t_assert_eq "string|false|" "$(_input_meta gpu-artifact-label)"
@@ -179,7 +185,7 @@ cp "${ROOT}/linux/scripts/06-packaging/verify-python-gpu-package.py" "${_pin_dir
 sed -i '/^# PYTHON_APP_GPU_FINISHED_BINARY_API=1$/d' "${_pin_dir}/python-app-package.sh"
 t_assert_fails bash -c 'cd "$1" && bash "$2"' _ "${_work}/pin" "${GPU_PIN}"
 cp "${ROOT}/linux/scripts/06-packaging/python-app-package.sh" "${_pin_dir}/"
-sed -i '/^# PYTHON_APP_OPTIONAL_TENSORRT_HOST_RUNTIME_API=1$/d' "${_pin_dir}/python-app-bundle.sh"
+sed -i '/^# PYTHON_APP_PLUGIN_EP_API=1$/d' "${_pin_dir}/python-app-bundle.sh"
 t_assert_fails bash -c 'cd "$1" && bash "$2"' _ "${_work}/pin" "${GPU_PIN}"
 cp "${ROOT}/linux/scripts/06-packaging/python-app-bundle.sh" "${_pin_dir}/"
 sed -i '/^# ORT_PYTHON_GPU_HOST_IMPORTS_API=1$/d' "${_pin_dir}/ort-runtime-bundle.sh"

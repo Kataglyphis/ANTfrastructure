@@ -5,6 +5,205 @@ SPDX-License-Identifier: MIT
 
 # Common failure modes — symptom lookup
 
+## OpenCV CUDA configure: `CUDA_CUDA_LIBRARY (ADVANCED)` linked by `opencv_cudacodec` is NOTFOUND
+
+`CMake Generate step failed` in the nvidia Media OpenCV step, with `CUDA_CUDA_LIBRARY` NOTFOUND even though the
+argument list carries `-DCUDA_CUDA_LIBRARY=…/stubs/libcuda.so`, means the classic FindCUDA dropped the stub. A
+`-DCUDA_TOOLKIT_ROOT_DIR` on a first configure differs from FindCUDA's unset internal marker, so it clears its library
+cache entries, and the build has no driver `libcuda` to find instead. Name the root through the `CUDA_TOOLKIT_ROOT`
+environment variable, as `opencv-cuda-cache.sh` does
+([OpenCV classic FindCUDA](build-cache-tiers.md#nvcc--hipcc)).
+
+## A download by artifact ID right after its upload finds the run's other artifacts
+
+`Unable to download artifact(s): None of the provided artifact IDs were found`, after `Found N artifact(s)`, in the
+`actions/download-artifact` step that follows the `upload-artifact` which produced the ID, means the run's artifact
+listing had not caught up with the finalized upload. A ~320 MB AccelerANTgine GPU archive missed it in two of three
+runs, so a job rerun helps only sometimes. Wait before such a download in the same job (AccelerANTgine's
+`linux-gpu-candidate.yml` waits 90 s), or download in a later job; the check after it must still fail on a missing
+archive, so never add `continue-on-error`.
+
+## ONNX Runtime clone asks for a GitHub username
+
+`fatal: could not read Username for 'https://github.com': No such device or address` while
+cloning ONNX Runtime, GenAI or onnxruntime-extensions means GitHub answers 404 for the
+repository; an anonymous clone of a missing repository asks for credentials. Since about
+2026-11-17 Microsoft's three repositories are offline. Do not add credentials or retry. The
+Media and Android fetch now verify the pinned commit and fall back to fork networks
+([source pins](onnxruntime-single-source.md#source-pins-and-fork-fallback)); `[ort-source]`
+lines name the source that served each commit. A refusal naming a stale pin means a version
+bump needs a new commit in `source-pins.txt`.
+
+## Consumer pattern limits flag the native plugin header's status helper
+
+The conservative `throwing_filesystem_calls` consumer scan can flag the file-status overload
+of `std::filesystem::is_symlink(entry)` in an exact imported native header. The queried
+`entry` is already a `file_status`; the canonical fallback compares its type directly and
+retains the distinction between absent optional modules and dangling bundle links. Update
+the exact Hub pin and mirror together, preserving the consumer's zero budget and scan scope.
+The native policy and broken-link controls check resolution; no GPU or package proof follows.
+
+## Workflow lint identifies an independent source copy as editor
+
+**Symptom.** Full preflight rejects repository `editor` as undeclared in
+`.github/consumers.json`, while the original checkout has the expected repository name.
+
+**Cause.** A local independent clone replaces its origin with the source checkout's
+filesystem path. Copying that Git metadata into isolated preflight makes workflow
+selection use the directory basename instead of the original repository identity.
+
+**Fix.** Prepare a fresh copy with `preserve-consumer-sources.py`, which retains
+configured origin URLs and their order after cloning from local objects. Inspect
+the copied origin before replaying workflow checks. Existing copies keep their
+recorded metadata; original receipts remain unchanged. Origin metadata does not
+authenticate the source or establish workflow acceptance. See
+[working consumer sources](local-proof-workflows.md#working-consumer-sources).
+
+## Torch stage: `verify_ort_profile.py is missing ... check out the hub submodule before building`
+
+**Symptom.** `uv sync` of the app fails in `Dockerfile.torch` with that message from OrchestrANT's
+`setup.py` (2026-11-24, Windows amd64).
+
+**Cause.** Since OrchestrANT `3abd84e` (hub CON288/CON289) its build copies hub modules from
+`third_party/ANTfrastructure`; the torch stage cloned the app without submodules.
+
+**Fix.** `New-TorchAppCheckout` runs `submodule update --init --depth 1 third_party/ANTfrastructure`
+after the checkout, without `--recursive`; `TorchApp.Checkout.Tests.ps1` holds it. The Linux
+lane's `fetch_app_tree` (`assemble-torch-app.sh`) clones the same way.
+
+## Windows media merge: `a merge would leave a mixed install; pin one version`
+
+**Symptom.** `Dockerfile.media-merge-builder:built` fails in seconds with `packaging is 26.3 in
+...\media-core but 26.4 in ...\media-tvm` (2026-11-24), although `PY_PACKAGING_VERSION` pins 26.3.
+
+**Cause.** The branches were built hours apart. TVM's branch installed `scikit-build-core` and
+`setuptools-scm` before it had `packaging`, so pip resolved their dependency to the newest release,
+which came out between the two builds. On arm64 the cross path installs `wheel`, which also
+pulls `packaging`. The merge gate is right to refuse.
+
+**Fix.** Name the dependency in the same `Install-CpythonPipPin` call, so its pin applies.
+`Build.PipPins.Tests.ps1` fails a call that installs one of these tools or `wheel` without `packaging`; extend its
+`$toolDeps` map when another build tool pulls an unpinned dependency.
+
+## Local Docker-loaded GPU image does not resolve by repository@digest
+
+**Symptom.** The 2026-11-14 GPU4 image is loaded and visible under its local tag,
+but `nerdctl run` or `image inspect` on its reported repository@manifest fails
+resolution. Inspection of its config ID as an image selector also fails.
+
+**Cause.** The installed local engine resolves this Docker-loaded image by its
+immutable manifest ID. A reported RepoDigest does not establish a registered
+digest-qualified local image name, and the inspected config ID is another digest.
+
+**Fix.** Query the local tag, validate its unique manifest and config, then
+independently inspect the manifest ID and require both identities to match before
+passing that ID to the bounded native GPU export. Keep failures fatal. The real
+read-only selector replay on GPU4 passes and its command fixtures refuse wrong
+cardinality/config/manifest and failed lookups. Native export bytes, SDK ancestry
+and disk admission remain separate; Media retains repository@digest together with
+its native context. Selector resolution proves neither a completed export nor
+runtime loading, full licences or hardware inference. See [the versioned handoff](local-proof-workflows.md#native-gpu-to-media-handoff).
+
+## MIGraphX core cannot find ROCm SQLite
+
+**Symptom.** Ordinary GPU4 completes and loads its local image, but a real cold
+`ctypes.CDLL` of its source core fails with `librocm_sysdeps_sqlite3.so` missing.
+
+**Cause.** The core's actual ELF NEEDED entry names the vendor soname. Its file
+exists under `/opt/rocm/core-10.1/lib/rocm_sysdeps/lib`, while the shared publisher
+only discovers HIP/MIGraphX directories. The loader cache lists distro SQLite
+under a different soname; the source backend needs the recorded vendor library.
+
+**Fix.** Discover the exact SQLite soname through the shared publisher, preserve
+source-first ordering and ASAN exclusion, publish the complete configuration and
+run `ldconfig`. The normal producer must then load all seven installed source
+entry libraries, checking containment and recorded hashes before success.
+The new gate fails on the unchanged image and passes in a disposable corrected
+publisher replay, including two independent cold source-library mappings.
+Keep the original failure, maps, statuses and checked container absence. This
+replay does not accept the original image. Exact repaired source `8c4e13b0` now
+passes its complete 6,246-mutation/42-group preflight with sealed cleanup and
+independent absence; an ordinary rebuild, full licences and final consumers
+remain required. The next build still needs fresh unchanged 180-GiB admission. See [the gate's scope](linux-accelerator-images.md#source-backend-entry-library-loads).
+
+## MIGraphX install refused: Repeated normalized install path
+
+The ordinary ROCm GPU3 run on 2026-11-14 completed all rocMLIR and MIGraphX
+backend build targets, installed them, then failed `stage-backend-install.py`
+with `MIGraphX install refused: Repeated normalized install path`. CMake can
+record one exact installed filename more than once; that is not a second payload.
+Coalesce exact manifest rows while retaining normalized-alias, complete-tree,
+nonempty-file, contained-symlink, native-ELF and original-notice checks.
+
+This installation also puts private core/frontend/target libraries under
+`lib/migraphx/lib`, beside public libraries in `lib`. Require every selected
+library exactly once across those two directories and retain both directories
+before distro paths in the GPU/runtime environment and shared `000-rocm.conf`.
+The fixtures cover those layouts and failure controls, not actual loader ABI,
+complete binary licence closure or GPU inference. A fresh ordinary GPU build and
+the subsequent Media/runtime and finished-consumer proofs remain required.
+
+## Compiler planner refuses a fourth OCI transport delta
+
+The default compiler-plan profile accepts only the original three LLVM changes.
+A source tree that also carries the reviewed OCI seeding transport therefore
+refuses that legacy input boundary. Use the explicit [native-AMDGPU planning
+profile](local-proof-workflows.md#native-amdgpu-compiler-planning), which checks
+the fixed transport ancestor and records all four deltas. Keep the original
+input reference and failed attempt; a refreshed control hash alone cannot
+turn that additional change into an unchanged input or establish a cache hit.
+
+## Early HIP compilation succeeds but ELF inspection fails
+
+The device-only driver can emit a `__CLANG_OFFLOAD_BUNDLE__` container even when
+compilation returns zero. The required probe requests `--no-gpu-bundle-output`
+and rejects non-ELF bytes with an explicit diagnostic before preserving a
+passed object. Keep the failed build and original compiler streams. A
+header-free output-format control is not a normal ROCm compatibility proof.
+The [reviewed alternate GPU source](local-proof-workflows.md#ordinary-sdk-and-gpu-stage-launch)
+can apply only this exact probe repair while retaining a qualified SDK; it
+requires a new complete source proof and never changes a running producer.
+
+## Linux HIP rejects amdgpu-internalize-symbols
+
+When the own source Clang reports `Unknown command line argument
+'-amdgpu-internalize-symbols'` at the first MIGraphX HIP object, inspect its
+`llvm-config --targets-built`. The ordinary build on 2026-11-14 had only the
+three CPU backends. Native LLVM must include AMDGPU; preserve the own pinned
+compiler and rebuild/qualify the compiler, SDK and GPU stages. The required
+[early HIP check](linux-accelerator-images.md#early-hip-device-compiler-check)
+now compiles a device object before the expensive source dependencies. Backend
+metadata and successful rocMLIR/CMake checks do not prove actual HIP codegen or
+GPU inference. Keep raw failed-build and cache evidence.
+
+## Live configure snapshot refuses changing inputs
+
+Use the actual normal GPU invocation, matching live build-image or outer RUN PID and its private relative build directory. Missing, linked, oversized or changed inputs, a reused output or a changed process start fail before a passed observation. Preserve partial evidence and choose a fresh output for a later attempt. The producer is never repaired or paused by this reader. See [live configure snapshots](local-proof-workflows.md#live-configure-snapshots).
+
+## Unchanged compiler inputs still rebuild after changing the local cache namespace
+
+A new image repository or `BUILDKIT_CACHE_DIR` selects a different stage-cache path. Byte-identical GNU mounts establish only equal input boundaries; without the old index in that path the normal driver emits no local `--cache-from`. Preserve a completed producer's cache with [the versioned transfer helper](local-proof-workflows.md#local-buildkit-cache-transfer), select the actual driver path and retain a dry run proving that import before starting the next build. Hard-link only immutable blobs and copy mutable metadata separately. Do not edit a live plan or cache export, restart a running producer for hits, or report source equality as an observed cache hit.
+
+## Cache diagnostic fixture inherits the capture socket
+
+The compiler-cache report fixture can fail under the normal command capturer because
+`SCCACHE_SERVER_UDS` already points at that command's private socket. The production helper
+correctly honors the caller, while the fixture expects an automatically selected default.
+Clear socket and port only in the fixture's automatic-address child, with deliberately
+inherited values as a control. A separate explicit-socket case must retain the chosen
+address in the diagnostic. Keep the real parent capture socket and its statistics intact.
+Pass controlled values as arguments and export them directly inside the fixture child.
+Temporary assignments before a function call can expose the outer binding again when unset.
+The fixture and mutation prove this isolation; they do not start a real cache server.
+
+## Live compiler-cache reader rejects a changed log inode
+
+The bounded reader refuses a missing, linked, oversized or replaced `sccache.log`. Keep that failure and inspect the original producer; do not create or replace its log to obtain a receipt. A normal MIGraphX RUN uses the explicit MIGraphX reader profile and actual build-image PID, rather than a compiler label. A partial timeout cannot prove complete retention. See [live cache log retention](local-proof-workflows.md#live-cache-log-retention).
+
+## Ordinary GPU launch refuses its SDK parent
+
+`Actual SDK OCI required`, `SDK qualification identity differs` or `Compiler descriptors or diffIDs differ` comes from the versioned normal GPU admission driver. Supply the stopped native SDK OCI receipt and its original SDK invocation, with the same clean, fully checked source. The driver rehashes both layouts and revalidates the independent SDK qualification and local engine identity before the ordinary AMD Dockerfile starts. A compiler-only receipt, changed alias, metadata-only match or component probe cannot satisfy this boundary. See [ordinary stage launch](local-proof-workflows.md#ordinary-sdk-and-gpu-stage-launch).
+
 **Start from the error message.** Every entry below is keyed by what you
 actually see, then names the cause and the fix. All of them were hit live in
 this repo; the dates are when.
@@ -21,6 +220,308 @@ Two neighbours, so you land on the right page:
 > [`windows-builds.md`](windows-builds.md) and its sibling pages. This page is
 > the triage index: enough to recognise the failure and act, with a link when
 > the full history matters.
+
+## Stevedore delegation reports no such image or an unknown task instance
+
+The first v2 host setup registered its two SYSTEM tasks but its post-install
+inventory failed on reconstructed display-table names. Containerd retained raw
+digest-qualified names that nerdctl's repository/tag columns could not reproduce.
+Read JSON `Name` and manifest `ID`, inspect each distinct immutable manifest and
+preserve its returned configuration separately. Never skip the failed rows or
+substitute the unrelated Docker namespace; native diagnostics remain failures.
+
+The first normal-user preview then stopped with `The original scheduled-task
+instance is unknown.` before querying the store. The hidden worker's
+`GetInstances(0)` enumeration returned zero. Resolve the SYSTEM worker through
+`GetRunningTasks(1)` with exact task path, unique instance and a nonempty GUID;
+do not pass that flag to `GetInstances`. Require scheduler Ready state for
+completion and refuse queued/running/unknown state before overlap or revocation.
+Both failures preceded any v2 removal. Install the reviewed correction and retain
+a fresh real preview/Apply receipt; unit tests do not prove protected deployment.
+See [setup, operation and updates](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts).
+
+## Stevedore preview reports Container status is unknown for a created container
+
+The real never-started disposable control returned an empty `State.Status`,
+false activity flags, zero PID/exit status and empty error/timestamps. nerdctl's
+[Docker compatibility conversion](https://github.com/containerd/nerdctl/blob/v2.4.2/pkg/inspecttypes/dockercompat/dockercompat.go)
+leaves that state empty without a native process. Its
+[inspector](https://github.com/containerd/nerdctl/blob/v2.4.2/pkg/containerinspector/containerinspector.go)
+also emits a warning for a failed task lookup other than not-found, so a quiet
+successful query is required. Normalize only the complete typed empty state for
+selection; preserve the raw inspection and reject incomplete, active, nonempty
+unknown or diagnostic-bearing replies. The canonical per-removal check uses the
+same parser and refuses stderr even at native exit zero. Real preview/Apply,
+preservation and free-space evidence remain separate from fixture tests.
+
+## Windows GenAI clone reports repository not found after three attempts
+
+The full NVIDIA run at `bd6bb3b2` exported ONNX, FFmpeg, OpenCV and Hailo,
+then failed the `microsoft/onnxruntime-genai` clone before configuration.
+Do not substitute a binary package or silently update GenAI. The Windows
+builder retains the original release commit and checks its `VERSION_INFO`;
+only a failed primary clone permits the exact commit from CodeLinaro.
+See [the source transport contract](windows-builds.md#genai-source-recovery-without-a-version-change).
+Transport recovery does not establish final-source producer or GPU acceptance.
+
+## cuDNN link/run skips despite installed SDK files
+
+The NVIDIA smoke at `adea396e` printed three unset-variable errors for
+`$cudnnHeaders`, `$cudnnLibs` and `$cudnnDlls`, then skipped the host API
+control while reporting 318 passed/0 failed/3 skipped. The broad artifact
+checks passed, but their helper returns assertions, not file lists. Resolve
+the exact main files directly with `Find-FirstTreeFile` and fail on missing
+inputs. `cudnnGetVersion` needs no GPU, so absent container GPU access does
+not justify this skip. See [the smoke contract](windows-builds.md#smoke-testing).
+
+## Doc-link mutation baselines fail when host TMPDIR sits under repository logs
+
+The fixtures that deliberately contain no Git metadata still let Git discover a
+parent checkout. With host TMPDIR under this repository's ignored logs, the
+2026-11-13 normal hook reported stale pointer rows and a mismatched scan floor;
+the isolated image source proof passed. This is a real invalid fixture baseline,
+not a mutation bite.
+
+Run host test jobs with a fresh on-disk TMPDIR outside all Git checkouts, such as
+a task-specific directory under ~/.cache. The identical staged patch and normal
+hooks then pass all affected mutations. Retain the earlier failure; do not skip
+the test, narrow the gate or change global Git configuration.
+
+## probe-sccache reports NOCACHE despite recorded cache hits and misses
+
+The older activity sampler added every row containing cache hits or writes,
+including hit percentages, timing averages, error counts and per-language
+subtotals. A falling hit percentage could outweigh a successful cacheable miss
+and report no activity. The isolated 2026-11-13 base probe retained four actual
+compiles, two hits and two misses alongside that contradictory advisory.
+
+Count only aggregate integer executed-request, hit and write rows. Independent
+fixtures preserve the original failure and reject percentages, fractional
+values, timings, subtotals and errors as activity. Retain raw stats failures.
+The fixture is not a real compiler-cache or image acceptance receipt; repeat the
+actual probe and check its container against the expected image.
+
+## A retained Linux image inspects successfully, but the parser unit says image not available
+
+The retained ROCm image in the 2026-11-12 parser build was inspectable through
+its local tag, RepoDigest and config ID. The RepoDigest and prefixed config-ID
+spellings nevertheless failed at `nerdctl run --pull never` before a container
+started; both failed units and successful cleanup receipts are retained.
+
+The existing local tag started the same image. Inspect that tag first, record
+its expected manifest/config identity, then compare the actual container's
+`Image` field with the expected manifest. The successful parser runs passed
+that comparison. This local reference-resolution observation does not permit
+accepting an unrelated image or treating a running component as final image
+acceptance.
+
+## Media finalization requires a WebGPU receipt for a skipped GPU build
+
+**Symptom.** The default-amd64 media solve reaches `finalize-media.sh`, then reports
+`onnxruntime-gpu/ort-webgpu-build.json` missing while checking an empty wheel manifest.
+
+**Cause.** The optional GPU build was skipped, but its pre-created wheel directories
+still produced empty GIL/FT census files. Delivery treated those placeholders as
+evidence of a built prefix. Seen 2026-11-11; the first solve remains failed.
+
+**Fix.** The shared delivery API recognizes only directories and empty top-level
+census files as an unbuilt prefix, without creating a receipt. Payloads, unknown
+files, nested census files, existing receipts and symlinks still require valid proof.
+The actual check/follow fixture covers both interpreter stores and refuses damaged
+built prefixes. [WebGPU delivery](linux-accelerator-images.md#native-webgpu-static-plugin)
+describes the boundary; a successful fixture is not final-image acceptance.
+
+## A native child returns ECHILD while running under Dart
+
+**Symptom.** A Rust child runner succeeds alone but loses the native child's exit status when
+called through Dart FFI. On 2026-11-11, the actual Dart3.13.7/Rust1.99.1 Linux probe lost all
+64 statuses; its required-success invocation exited1. A separate failure-control invocation
+reproduced the same64 ECHILD errors. In the final matrix the idle-reaper control retained all64
+statuses, while the active reaper again lost all64. None exercised HIP or a finished app.
+
+**Cause.** Dart's Linux process handler calls process-wide `wait`, so an active Dart process
+reaper can collect children created by native libraries too. See the
+[upstream handler](https://github.com/dart-lang/sdk/blob/main/runtime/bin/process_linux.cc).
+Waiting for one PID in Rust does not reserve that status against another thread's wait.
+
+**Action.** Keep the generic `shared/rust/bounded_process.rs` limited to callers that own
+child reaping. The prepared `isolated_helper.rs` instead carries `isolated_helper.c` and `.h`:
+a control-only supervisor reaps the fresh executable worker and sends its raw status through
+a private pipe. It accepts an externally reaped supervisor only after the complete validated
+worker packet and EOF; the parent never signals a supervisor's numeric PID. Both parent-death
+guards, descriptor isolation, exec errno and timeout kill/reap remain required. HIP still starts
+only after worker `execve` and retains normal process teardown. Kernel-blocked waits still need
+an owning unit bound. Native fake-HIP fixtures now run the canonical executable through this
+transport with ASan/LSan: eight cleanup/error/argument paths preserve their expected exits,
+and the intentional17-byte leak must emit its real report and exit86 after normal teardown.
+A separate compiled early-exit86 fixture is refused despite matching raw statuses. The local
+default seccomp profile passes this real probe; no generic isolation opt-out is required.
+These are fake ABI cases,
+not a real driver or GPU. Cargo wiring and finished-package/hardware acceptance remain open.
+
+Repeat with `bash linux/scripts/probe-rust-child-under-dart.sh NEW_OUTPUT`. Default mode now
+checks the prepared transport and requires observed external supervisor reaping with all64
+successful workers, plus raw exit/signal/timeout/exec-error controls. `--expect-status-loss`
+selects the original runner and records its failure only; `--idle-reaper` isolates the active
+Dart child. The later native-worker matrix retains64 statuses with34 observed external reaps,
+while the original control loses64. All raw status/timeout/exec and fake-HIP controls run
+before the Dart child is stopped; their30-second probe bound is below its60-second natural
+lifetime. An earlier probe ran the raw controls after Dart cleanup, so its active-reaper
+coverage applied only to the64 ownership calls. Preserve that scope correction with its proof. Run inside a bounded owned-container unit with independent
+cleanup; none of these source fixtures establishes GPU, package or installed-bridge acceptance.
+
+**Concurrent supervisor startup.** Initial `_Fork` supervisors left some workers waiting on
+libc futexes until timeout in the16-caller test. Eager symbol binding did not fix it. Ordinary
+`fork` for the initial supervisor restores the required libc state and passes the same test;
+only its single-threaded control process uses `_Fork` for the immediate worker exec. The
+[glibc process contract](https://sourceware.org/glibc/manual/latest/html_node/Creating-a-Process.html)
+explains the different state repair. The observed waits are consistent with inherited abort-lock
+readers before `sigaction(SIGABRT)`, as suggested by glibc's
+[signal wrapper](https://github.com/bminor/glibc/blob/master/signal/sigaction.c) and
+[abort lock](https://github.com/bminor/glibc/blob/master/stdlib/abort.c); the fixture does not
+identify a libc build-specific source line. Preserve the failed sources and process snapshots.
+
+## systemd expands a Bash array before starting a detector
+
+**Symptom.** A user unit exits127 with `env: '': No such file or directory`; its journal reports
+`Invalid environment variable name evaluates to an empty string: DETECTOR_EVIDENCE_CLEAN[@]`.
+
+**Cause.** systemd expands variables in command arguments before `bash -c` sees the quoted array.
+The detector never starts, even though the host shell passed the intended arguments.
+
+**Fix.** Pass `systemd-run --expand-environment=no` for literal shell expressions. Keep the
+failed unit and log; use a new unit and output directory for the corrected attempt. Seen 2026-11-11;
+the corrected native CPU detector completed both runs and its per-run operator profile passed.
+
+## A timed-out container starter leaves the detector running
+
+**Symptom.** The native DEIM GPU user unit reached its 900-second RuntimeMax, reported `Result=timeout`
+and `MainPID=0`, but its exact container and detector process continued. Neither detections nor a
+complete profile had been written. Seen 2026-11-11; this failed source probe proves no GPU parity.
+
+**Cause.** The engine placed its payload outside the nerdctl starter's systemd unit. Terminating
+the starter therefore did not terminate the container, even though the unit was terminal.
+
+**Recovery.** Verify the saved CID against the owned container, stop that exact container, then
+check exited/PID0 and disappearance of the recorded host processes. Preserve the stopped failed
+container, cache, unit and logs for analysis. Do not restart based only on an observation timeout.
+Before another long probe, install `cleanup-owned-containers.py` as the unit's independent
+`ExecStopPost` hook, using the invocation's fresh label/token and CID file. It shares ownership
+checks with `run-isolated-preflight.py`, verifies absence or stopped/PID0 and can retain a failed
+filesystem. A unit bound alone is insufficient; real GPU inference still requires separate proof.
+See [preserved tools](code-quality-tooling.md#preserved-local-proof-workflows).
+
+## ARM64 onnxinference crashes after requesting an unavailable ORT API
+
+Device run42521429496 at d63c982d reported API31 requested, ORT1.17.1/API17 loaded
+and exit0xC0000005; the same frames without onnxinference passed. The exported ZIP
+had no chain `onnxruntime.dll` beside `gst-launch-1.0.exe`. Windows searches the
+system directory before PATH ([loader order](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order)),
+so a PATH-only bundle can select the client's Windows ML copy. Export now uses
+the shared chain-staging helper to put the core, bridge and DirectML beside the
+executables in the ZIP, without changing the source image. Existing paths refuse
+duplicate archive members. See [device verification](windows-cross-builds.md#verification).
+ZIP/PE fixtures prove transport; the real device run must still prove execution.
+The later cb2b8db6 device run42525202720 passes onnxinference; its sole remaining
+failure is the older published IREE twin. Use the digest acceptance input in
+`windows-arm64.yml` to grade a newly built image before changing the public tag.
+
+## ARM64 CTest discovery ends with `LeakSanitizer has encountered a fatal error`
+
+The 2026-11-10 NVIDIA ARM consumer attempt finished its C++ build, then
+`commitTestSuite --gtest_list_tests` listed tests and exited 1 under qemu-user.
+CTest returned 8 before executing tests; its 300-second discovery timeout did not
+expire. The failed receipt and log are retained under
+`logs/image-acceptance/20261110-013045-b0a6f8cb-arm64/`.
+LSan needs ptrace, which this emulation route cannot provide; see the
+[sanitizer scope](cross-build-verification.md#the-native-gcc-ships-libsanitizer) and
+[upstream report](https://github.com/google/sanitizers/issues/1413).
+Run the unchanged consumer plan on a compatible ARM execution host.
+Disabling leak detection changes coverage and cannot establish the original acceptance.
+The image compiler battery's explicit emulation skip does not excuse a failed consumer.
+
+## TensorRT protobuf compiler-option scope is not verified
+
+The full NVIDIA run at `6737933a` completed ONNX CUDA compilation, both wheels
+and QNN staging, then stopped before TensorRT configuration. The scope gate
+correctly found unprotected protobuf warning arguments. The old `[^)]*` block
+matcher ended at the closing parenthesis in the `/wd4334` comment, leaving later
+options outside the rewrite. Simplified fixtures had missed that input shape.
+
+The repair consumes complete line comments before matching a command's closing
+parenthesis, preserves their text and ignores commented command examples. It
+validates all four blocks and every argument before the shared patch API writes
+the file; rejected input remains unchanged. Fixtures cover LF/CRLF, later flags,
+mixed arguments and comments. Twelve affected mutations bite, and the actual
+SHA-pinned protobuf 21.12 input plus a native RC/C++ control pass. These controls
+do not prove the complete TensorRT plugin, the CUDA repeat or GPU inference.
+See [the plugin lane](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps).
+
+## ARM64 TensorRT nvcc rejects `--target=aarch64-linux-gnu`
+
+Linux run `20261109-102131-e69f48d7` selected target CXX but published CUDAHOSTCXX
+from native g++ first. CMake 4.4.5 prefers that environment setting over the later
+host-compiler define. Call target setup before `cuda_cross_load`, and stop on
+setup failure. Real compiler controls reproduce the old failure and fixed
+AArch64 output; the [plugin build](linux-accelerator-images.md#the-plugin-tensorrt-ep)
+still needs its full image and consumer proofs.
+
+## MIGraphX sessions fail ASan with `new-delete-type-mismatch`
+
+**Symptom.** Session destruction reports `ReleaseNodeComputeInfos` deleting a 40-byte allocation
+as the 32-byte `OrtNodeComputeInfo` C base. A normal, unsanitized inference can appear successful.
+
+**Cause.** The pinned plugin allocates two derived node types and deletes their nonvirtual C
+base. A private virtual owner fixes typed destruction, but its C base moves: callbacks must
+adjust that base pointer before entering the upstream reinterpret-cast macros.
+
+**Fix.** Rebuild the plugin with `001-node-compute-info-lifetime.patch`; keep all six adjusting
+callback casts and ASan's allocation/type checks. The source patch suite includes the original
+failure as a mandatory control. Existing modules and accepted image receipts do not acquire
+this fix from a source edit; verify the newly built module and later media/consumer artifacts.
+See [node ownership](linux-accelerator-images.md#node-compute-info-ownership).
+
+## MIGraphX factory teardown leaks its kernel registry
+
+**Symptom.** The rebuilt node cleanup passes, but a real ASan probe still reports 1470 bytes
+in 15 allocations associated with the registry and its two copy kernels.
+
+**Cause.** The pinned factory retains a raw `OrtKernelRegistry*` after successful creation,
+without releasing its ownership when the factory dies.
+
+**Fix.** Apply `002-kernel-registry-lifetime.patch` after the node patch. Keep the owned registry
+after the data-transfer member and protect creation with the same mutex on every caller.
+The compiled source fixture requires an original LeakSanitizer failure, clean fixed teardown,
+a successful retry after a failed creation and one registry for concurrent callers. Real
+module/consumer execution must pass separately, with leak detection enabled.
+See [registry ownership](linux-accelerator-images.md#kernel-registry-ownership).
+
+## CUDA sccache repeats report `multiple input files`
+
+ORT's separated `SHELL:--std c++20` reaches the pinned parser as another input.
+Keep both source branches joined through `003-cuda-standard-sccache.patch` and
+retain the source-drift postcondition. A private real replay proves the old
+refusal and 12 corrected subcompilation hits; one internal step stays uncached.
+See [cache measurements and limits](build-cache-tiers.md#nvcc--hipcc).
+
+## A cross-built plugin passes closure despite `ldd: not a dynamic executable`
+
+The old helper only searched stdout for `not found`, discarding ldd's failed
+status and stderr. A native ldd cannot grade the ARM64 TensorRT module.
+Retain inspector failures and use the target loader under bounded QEMU with
+the explicit chain and SDK search paths. This lists dependencies without
+initializing the plugin; see [the closure scope](linux-accelerator-images.md#the-plugin-tensorrt-ep).
+
+## TensorRT plugin reports throws with exceptions disabled
+
+The full Windows NVIDIA run at `93019e36` compiled protobuf's resources, then
+clang-cl rejected the TensorRT plugin's C++ sources with `cannot use 'throw'
+with exceptions disabled`. Its actual compile command had no `/EHsc`.
+`Get-OrtPluginEpCmakeArgs` replaced `CMAKE_CXX_FLAGS` with warning options and
+dropped the platform exception default. Keep `/EHsc` in the shared C++ policy
+so the ORT C++ API retains its throwing semantics. Argument fixtures cover the
+forwarded policy; a complete plugin build and GPU execution need separate proof.
+See [the plugin lane](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps).
 
 ## Contents
 
@@ -49,6 +550,7 @@ Two neighbours, so you land on the right page:
 - [`zconf.h: No such file or directory` in civetweb under the SBSA DeepStream build](#zconfh-no-such-file-or-directory-in-civetweb-under-the-sbsa-deepstream-build)
 - [A renamed or dropped distro package kills a stage hours in](#a-renamed-or-dropped-distro-package-kills-a-stage-hours-in)
 - [apt: `libc6:i386` install is unsatisfiable after an archive/ports drift](#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift)
+- [Windows CPython zlib-ng loses AVX-512 features](#windows-cpython-zlib-ng-loses-avx-512-features)
 - [A from-source CPython silently drops an extension module](#a-from-source-cpython-silently-drops-an-extension-module)
 - [The delete guard denies its own legitimate work](#the-delete-guard-denies-its-own-legitimate-work)
 - [OpenCV: `std::complex` breaks on a shadowed `complex.h`](#opencv-stdcomplex-breaks-on-a-shadowed-complexh)
@@ -64,14 +566,19 @@ Two neighbours, so you land on the right page:
 - [apt `gpgv` exits 111 after a `COPY --link` into `/tmp`](#apt-gpgv-exits-111-after-a-copy---link-into-tmp)
 - [nvcc rejects the image's GCC 16](#nvcc-rejects-the-images-gcc-16)
 - [A CUDA compile is `Killed` though average memory looked fine](#a-cuda-compile-is-killed-though-average-memory-looked-fine)
+- [GCC 16.2 segfaults in a module unit's constructor over a `std::span` member](#gcc-162-segfaults-in-a-module-units-constructor-over-a-stdspan-member)
+- [Every ASan GPU test leaks under `setup_loader_term_phys_devs` on a new runner image](#every-asan-gpu-test-leaks-under-setup_loader_term_phys_devs-on-a-new-runner-image)
 - [An exception through std::call_once segfaults in libunwind](#an-exception-through-stdcall_once-segfaults-in-libunwind)
+- [A Flutter 3.50 Linux app aborts at its first C++ exception](#a-flutter-350-linux-app-aborts-at-its-first-c-exception)
 - [A Linux AMD package returns fewer, drifting detections on MIGraphX](#a-linux-amd-package-returns-fewer-drifting-detections-on-migraphx)
 - [lavapipe segfaults building an acceleration structure on arm64](#lavapipe-segfaults-building-an-acceleration-structure-on-arm64)
+- [llvmpipe segfaults at one vector width on a shader cache another width wrote](#llvmpipe-segfaults-at-one-vector-width-on-a-shader-cache-another-width-wrote)
 - [Headless Chrome prints nothing under qemu-user](#headless-chrome-prints-nothing-under-qemu-user)
 - [Chrome stops with `No usable sandbox!`](#chrome-stops-with-no-usable-sandbox)
 - [An arm64 app dies in `ndk_translation` on an API 30 emulator](#an-arm64-app-dies-in-ndk_translation-on-an-api-30-emulator)
 - [The Vulkan variables name an arch-specific SDK dir](#vulkan-env-names-an-arch-specific-sdk-dir)
 - [A lane's `ARCH` arrives as `x86_64`](#a-lanes-arch-arrives-as-x86_64)
+- [A command dies with `Illegal instruction` on amd64](#a-command-dies-with-illegal-instruction-on-amd64)
 - [The core registry blacklists `libgstvalidatessim.so`](#the-core-registry-blacklists-libgstvalidatessimso)
 - [GStreamer scan reports UNKNOWN after Broken pipe](#gstreamer-scan-reports-unknown-after-broken-pipe)
 - [DeepStream: `nvstreammux` stops the pipeline with `reason error (-5)` and no message](#deepstream-nvstreammux-stops-the-pipeline-with-reason-error--5-and-no-message)
@@ -84,12 +591,16 @@ Two neighbours, so you land on the right page:
 - [The torch stage fails with `ORT-CENSUS FAIL`](#the-torch-stage-fails-with-ort-census-fail)
 - [The torch stage fails with `CHAIN-WHEEL FAIL`](#the-torch-stage-fails-with-chain-wheel-fail)
 - [A build or smoke stops on an ONNX Runtime that is not the chain's](#a-build-or-smoke-stops-on-an-onnx-runtime-that-is-not-the-chains)
+- [The compiler stage selects distro Clang after building the pinned release](#the-compiler-stage-selects-distro-clang-after-building-the-pinned-release)
+- [Source Clang works but the default LLVM soname still selects the distro](#source-clang-works-but-the-default-llvm-soname-still-selects-the-distro)
+- [Native LLVM utilities remain on the distro after Clang selection is fixed](#native-llvm-utilities-remain-on-the-distro-after-clang-selection-is-fixed)
 - [The wrapper smoke fails `clang --version` after a partial rebuild](#the-wrapper-smoke-fails-clang---version-after-a-partial-rebuild)
 - [`fatal error: sanitizer/common_interface_defs.h: No such file or directory` on arm64/riscv64](#fatal-error-sanitizercommon_interface_defsh-no-such-file-or-directory-on-arm64riscv64)
 - [A Jetson GPU container sees no GPU](#a-jetson-gpu-container-sees-no-gpu)
 - [A USB camera delivers half its frame rate](#a-usb-camera-delivers-half-its-frame-rate)
 - [A push leaves the repo bare: `core.bare and core.worktree do not make sense`](#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)
 - [A cross-built Rust tool links the build host's libbz2](#a-cross-built-rust-tool-links-the-build-hosts-libbz2)
+- [Native Rust/Dart fixture compilation fails inside sccache](#native-rustdart-fixture-compilation-fails-inside-sccache)
 - [HailoRT's configure is slow while the cache looks healthy](#hailorts-configure-is-slow-while-the-cache-looks-healthy)
 - [`sccache-evict.service` fails with `sort: write failed: 'standard output': Broken pipe`](#sccache-evictservice-fails-with-sort-write-failed-standard-output-broken-pipe)
 - [`sccache-evict` warns `no reads recorded from Garage's request log`](#sccache-evict-warns-no-reads-recorded-from-garages-request-log)
@@ -172,6 +683,8 @@ Two neighbours, so you land on the right page:
 - [`static_assert failed: 'unexpected size'` from `std::find` under clang-cl](#static_assert-failed-unexpected-size-from-stdfind-under-clang-cl)
 - [A Windows test exits `0xC0000005` with no gtest line and no dump](#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump)
 - [A smoke check fails and names no finding](#a-smoke-check-fails-and-names-no-finding)
+- [`the GIL was re-enabled, first by iree._runtime_libs._runtime` on an ARM64 device](#the-gil-was-re-enabled-first-by-iree_runtime_libs_runtime-on-an-arm64-device)
+- [`onnxinference` exits `0xC0000005` on an ARM64 device](#onnxinference-exits-0xc0000005-on-an-arm64-device)
 
 
 ---
@@ -204,7 +717,67 @@ the store · Stevedore and the docker service · build content and toolchain.
 
 ---
 
+## Compiler planner rejects llvm-gnu-unique
+
+An older planner reports an invalid profile choice or expects the earlier
+expensive-input report shape. Use the versioned GNU_UNIQUE planner and its
+complete companion closure. It reads compiler6's preserved comparison and
+refuses a different source or any extra input; changing the old reference or
+falling back to an earlier profile cannot admit the new repair.
+See [the exact compiler profile](local-proof-workflows.md#gnu_unique-compiler-planning).
+
 ## Linux and cross-lane
+
+### Segfault in `llvm::AArch64::resolveCPUAlias` during `import tvm`
+
+**Symptom.** The ROCm runtime smoke `app wheel smoke FAILED`; `python -m orchestrant.smoke`
+exits 139 after `rocSHMEM Could not open libnuma`, with `tvm::TargetTag::AddTag` →
+`llvm::AArch64::resolveCPUAlias` → `__strlen_evex` on the stack. It fails in about two of three
+runs, so one green runtime proves nothing.
+
+**Cause.** Torch-ROCm loads `_rocm_sdk_core/lib/llvm/lib/libLLVM.so.23.0git` process-wide.
+`LD_DEBUG=bindings` showed 117 references inside our `libLLVM.so.23.1`, which TVM linked,
+bound to that copy; TVM then read ROCm's CPU tables.
+
+**Fix.** TVM links a private static LLVM
+([`linux-cross-builds.md`](linux-cross-builds.md#tvm-links-a-private-static-llvm)).
+
+### Container preflight reports groups surviving KILL with only zombies
+
+**Symptom.** `ordered job process -<pgid> did not disappear after KILL`, while the group's
+remaining members have state `Z` and PPID1. The complete source check cannot pass cleanup.
+
+**Cause.** The container starts a timeout wrapper as PID1 without an orphan reaper. Killed
+grandchildren become adopted zombies; signals cannot remove them, so `kill -0` still sees the
+group. In the observed local run, 1,482 adopted zombies kept 250 failed-cleanup groups visible.
+
+**Fix.** Preserve raw logs and process evidence, stop only the owned unit, and verify its
+container is absent. Replay the complete frozen source using the engine's `--init`; nerdctl
+needs host `tini` on PATH. Keep the named-unit deadline, ownership label, CID and cleanup hook.
+Do not weaken group-disappearance checks or count partial results as complete acceptance.
+The transport regression checks the init argument; it does not prove the engine's actual reaper.
+
+### Isolated preflight cannot write its report bind
+
+**Symptom.** The nonroot worker cannot write `/evidence`; `os.access` at its actual UID returns
+false, and only the root-written prerequisite file appears. Partial stdout is insufficient evidence.
+
+**Cause.** A reconstructed engine invocation omitted the canonical runner's temporary report
+permission. Rootless container UID1000 differs from the host bind owner, even with matching names.
+
+**Fix.** Preserve the failed attempt, then invoke `run-isolated-preflight.py` directly. Its report
+bind is writable before launch and restored to0755 after cleanup. The explicit-image and retained
+SDK-cache options keep reuse inside this path. The engine fixture rejects a non-writable report
+bind; it does not model every host ACL or replace checking the real worker's write access.
+
+### PowerShell mutation baseline aborts with a truncated assembly identity
+
+A previously green, unmodified suite may exit 134 at PowerShell startup with
+`System.IO.FileLoadException`, while the same direct command passes. Parallel Unix processes can
+share a corrupt .NET startup profile; see [the evidence, scope and permanent cache guard](code-quality-tooling.md#preserved-local-proof-workflows).
+Preserve the failed output and profile if present. Use the versioned mutation runner's per-command
+XDG cache isolation and repeat the complete proof from a new committed snapshot. A direct replay
+or targeted pass does not convert the failed full run into a pass.
 
 ### Interrupted test run leaves a child alive
 
@@ -252,7 +825,7 @@ until its 90- or 300-second limit.
 
 **Cause.** Disk full from cached images/artifacts
 
-**Fix.** In order: (1) `linux/host-config/prune-safe.sh` (spares compile caches), (2) `nerdctl rmi` of specific already-pushed tags, (3) `nerdctl system prune -a -f` ONLY with no chain running — it deletes ALL non-container-referenced images INCLUDING tagged cross-stage locals (bit us mid-run 2026-08-18; registry-pinned handoffs survived via re-pull)
+**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and preserve compiler/source cachemounts and required images. During a live build retain at least 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. If safe cleanup is insufficient, retain the failed run and measured resource gap. The ordinary ROCm runtime now requires at least 300 GiB before output or alias allocation because Runtime7 exhausted disk on FINAL import after its required serial smoke passed. The parent plan can require more; this never relaxes the shared minimum. Runtime smoke/wrapper overlap can multiply context storage: the explicit [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the same required smoke first without disabling gates.
 
 ### `No space left on device` in a Windows RUN while the host has space
 
@@ -737,6 +1310,22 @@ because the helper's name appears in a comment.
 **Retry after a drift.** Nothing in the image needs rebuilding. Wait for the
 mirror to catch up and re-run the stage (`--from-stage android`, ancestry
 checked) — the failed run left no partial tags (0/7 cache stages exported).
+
+### Windows CPython zlib-ng loses AVX-512 features
+
+**Symptom.** ClangCL reports that zlib-ng intrinsics require `avx512f`, `avx512bw`
+or `avx512vl` while compiling CPython in the toolchain stage. The enclosing
+`patched-llvm` stage name does not mean LLVM itself failed.
+
+**Cause.** A global `-march=x86-64-v3` takes precedence over the upstream project's
+per-file `/arch:AVX512`. Reordering those two switches cannot fix that precedence.
+
+**Fix.** The checked-in CPython props apply the floor immediately before `ClCompile`
+using each item's ISA metadata: v3 normally, v4 for existing AVX512 items, with
+inherited VNNI/VPCLMUL options. Retain the x64/ClangCL guards; do not remove optimized
+files or raise the global baseline. See [Windows x64 ISA floors](amd64-x86-64-v3-baseline.md#windows-x64).
+The portable XML-wiring suite and native compiler probe have separate coverage;
+full CPython and lane acceptance still require their actual build results.
 
 ### A from-source CPython silently drops an extension module
 
@@ -1231,6 +1820,42 @@ cannot reopen the 2026-08-27 path, where the guess pulled a distro
 
 **Fix.** `CUDA_MB_PER_CICC` (default 3500) sizes the GPU job count against the peak. Raise it before adding swap.
 
+### GCC 16.2 segfaults in a module unit's constructor over a `std::span` member
+
+**Symptom.** `internal compiler error: Segmentation fault` at the end of a constructor's mem-initializer list
+in a C++23 module implementation unit, on x64 and arm64 alike, while clang builds the same tree.
+BeschleunigerBallett runs 44628923878 and 44634321158 stopped in `GltfLoader.cpp`'s first constructor.
+
+**Cause.** The exported class held two `std::span<const unsigned int>` data members, and the unit imported
+modules whose functions take that span type too. Bisected in the image with the one object under a 4 GB
+cgroup: vector members compiled, a `std::span<const Vertex>` member compiled, and the two
+`std::span<const unsigned int>` members alone brought the crash back. Smaller module graphs of the same shape
+compiled, so it is not reduced to a standalone case.
+
+**Fix.** Hold such a view as a pointer and a count and build the `std::span` in the getter (BeschleunigerBallett
+f7e9c7fc). To bisect on a small host, build one object with `ninja -j1 <object>` in a container started with
+`--memory 4g --memory-swap 4g`, so an overrun kills the container only; a `ulimit -v` cap is no signal, since a
+module unit that includes `vulkan.hpp` parses at about 3.3 GB.
+
+### Every ASan GPU test leaks under `setup_loader_term_phys_devs` on a new runner image
+
+**Symptom.** LeakSanitizer fails every Vulkan test of an ASan build on llvmpipe in the Linux image: one direct
+leak in a `pthread_once` frame of an `<unknown module>`, under the loader's `setup_loader_term_phys_devs` and
+`terminator_EnumeratePhysicalDevices`, plus indirect leaks from that module's threads. BeschleunigerBallett's x64
+clang job hit it on GitHub's `ubuntu-26.04` runner image 20261116.202.1 (runs 44753690114, 44761639606), with the
+container image of the green run before on 20261111.196.1.
+
+**Cause.** On that runner one of the image's other ICDs finds a DRM node (Mesa's PowerVR ICD stops warning that
+it found none), allocates while the loader enumerates devices and keeps it, with its threads' memory, to exit;
+the loader has unloaded it by then, so LSan names no module and a module suppression cannot match.
+
+**Fix.** Load lavapipe only in the llvmpipe run: `VK_LOADER_DRIVERS_SELECT='*lvp*'` unless the caller names an ICD
+(BeschleunigerBallett 712ed01d, its `run-ctest.sh --virtual-display`; run 44784592908 passed 899 of 899 on that
+runner with no leak). A suppression of the loader frame (`leak:setup_loader_term_phys_devs`, ef6503a3) removes
+only the direct block: the threads' blocks it holds are still reported as indirect leaks (run 44770349057).
+The hub's `ctest-run.sh` and `cargo_test.sh` now set that default where no GPU device node exists (CON284,
+[`ctest-run.sh`](shared-script-libraries.md#ctest-runsh--run-a-cmake-projects-test-suite-in-a-container)).
+
 ### A Linux AMD package returns fewer, drifting detections on MIGraphX
 
 **Symptom.** `compare_detector_parity.py` fails with `detection counts differ`; the MIGraphX run's top score is
@@ -1246,6 +1871,22 @@ gets because the EP leaves `GridSample` on the CPU.
 (CON225), in the rocm image since its 2026-11-05 media build and proven on 2026-11-07: every Linux AMD package
 built on that image passes `compare_detector_parity.py` on the RX 9070 XT. Before blaming the provider, put `/opt/rocm/core-10.1/lib` and `extras-10/lib`
 on the loader path: a missing `libmigraphx_c.so.3` fails at provider load, not with wrong numbers.
+
+### A chain passes every gate and then stops at `image-acceptance: commit the hub tooling before creating an acceptance receipt`
+
+**Symptom.** The runtime lane's smoke reports `0 failure(s)`, the candidate index is pushed, and the run ends
+with that one line and `runtime stage failed`; the public tag does not move. Seen 2026-11-08 on a rocm chain
+that had run three hours.
+
+**Cause.** The acceptance receipt records the clean hub SHA the image was accepted with, so
+`image-acceptance.py` refuses a dirty working tree. Any edit in the checkout while the chain runs, in the
+chain's closure or not, dirties the tree it will read hours later. The build stages do not care; the receipt
+does.
+
+**Fix.** Commit or stash before the lane reaches acceptance, then promote the pushed candidate without
+rebuilding: `build-runtime-manifest.sh --manifest-only --push` with the run's image and arches reuses the
+wrappers and runs acceptance again ([image-acceptance.md](image-acceptance.md)). Work on the hub in a second
+checkout or worktree while a chain runs here.
 
 ### A media artifact is built and verified, and the merged image does not carry it
 
@@ -1263,6 +1904,21 @@ for its own tree.
 **Fix.** Every new branch output gets its COPY in the merge stage and a placeholder on every chain, pinned by
 a suite and a mutation recipe (`onnx-ep-amdgpu.merge-copy-present`). Prove a new path on the PINNED media
 image (`nerdctl run … ls <path>`), not on the branch's log.
+
+### An AppImage starts a bundled helper instead of the application
+
+**Symptom.** The payload files pass verification, but AppRun exits before the
+application produces its profile. The DEB payload runs directly while its
+installed `/usr/bin` wrapper may have the same wrong target.
+
+**Cause.** Automatic bundle discovery selects the first executable alphabetically;
+a native helper can precede the application. The actual Rust package launched
+`kataglyphis-rust-hip-probe` rather than `oxidant`.
+
+**Fix.** Set `APP_PACKAGING_BINARY_NAME` to the application before invoking the
+shared packagers, then rebuild and verify the finished launchers. The explicit
+selection must exist as a regular executable; a typo must fail. Direct payload
+execution does not prove the installed DEB wrapper or AppRun target.
 
 ### An AppImage GPU profile times out while the DEB passes
 
@@ -1317,6 +1973,72 @@ hazard back. The runtime smoke's `check_no_libunwind_closure` fails any shipped 
 or `/usr/local` that needs it, and `tests/test-no-libunwind.sh` pins both flags and that verdict.
 `libunwind-dev` stays installed (several `install-deps.sh` and the runtime image ship it), so
 the flags are the guard: do not set them back to `auto` to "get better backtraces".
+A Flutter 3.50 runner has the same class, with the engine as the second unwinder:
+[A Flutter 3.50 Linux app aborts at its first C++ exception](#a-flutter-350-linux-app-aborts-at-its-first-c-exception).
+
+### A Flutter app on ROCm aborts with filesystem_error
+
+**Symptom.** A Linux Flutter bundle started with an AMD GPU device prints
+`terminate called after throwing an instance of 'std::filesystem::__cxx11::filesystem_error'`,
+then `terminate called recursively`, and aborts. The backtrace runs `migraphx_target_create`
+→ `dlopen(libmigraphx_gpu)` → `libhipblaslt`'s `__hipRegisterFatBinary` → `kpack_load_code_object`
+(`librocm_kpack`) → `__cxa_throw` → `_Unwind_RaiseException` in **`libflutter_linux_gtk.so`**.
+The same model on the same card passes in a binary without Flutter.
+
+**Cause.** The same class as the entry above: two unwinders in one process. The Flutter engine
+exports its own `_Unwind_*`, and as the program's direct dependency it precedes `libgcc_s.so.1`
+in the lookup scope. Its unwinder finds no handler for the exception ROCm throws and catches
+internally, so `__cxa_throw` calls `std::terminate`. A preloaded `libgcc_s.so.1` moves the
+lookup to GCC's unwinder, and the same bundle then runs MIGraphX and matches the CPU detections.
+
+**Fix.** `bundle-loader.sh --gcc-unwinder` makes the launcher preload the bundle's own
+`libgcc_s.so.1`: through `LD_PRELOAD` on the host glibc path, which keeps a caller's entries
+behind it, and through the bundled loader's `--preload` otherwise, so host children inherit
+nothing. A bundle without a regular `libgcc_s.so.1` refuses the option, and a launcher built
+under the other policy must be restaged. The closure suite proves the lookup owner on both
+paths with a stand-in library; it does not reproduce ROCm or prove inference. The engine's
+exports break every C++ exception in a 3.50 runner, not only ROCm's:
+[the entry below](#a-flutter-350-linux-app-aborts-at-its-first-c-exception) fixes the order at link time.
+
+### A Flutter 3.50 Linux app aborts at its first C++ exception
+
+**Symptom.** A Linux Flutter app dies with SIGABRT at its first C++ exception, even one the
+throwing library catches itself. stderr shows `terminate called after throwing an instance of`,
+then `terminate called recursively`. The core's stack runs `__cxa_throw` (libstdc++) →
+`_Unwind_RaiseException` (`libflutter_linux_gtk.so`) → `__gxx_personality_v0` →
+`__cxa_call_terminate` → `abort`. An integration test then reports `did not complete` for that
+test and every later one, with nothing in its log. Seen first in OmniAccelerANT, when GenAI refused
+a missing model directory with an exception it catches itself. A Rust panic in an FFI library dies
+the same way.
+
+**Cause.** Two unwinders in one process. Flutter 3.50's engine links LLVM libunwind statically
+and exports 31 of its symbols: ten `_Unwind_*` functions, four `__unw_*` and the `unw_*` API.
+`_Unwind_GetIPInfo` and `_Unwind_Backtrace` are not among them. Flutter 3.47.9 exports none. The
+runner lists `libflutter_linux_gtk.so` first among its libraries, so the global lookup binds
+libstdc++'s `_Unwind_RaiseException` to the engine. libstdc++'s personality routine then reads the
+instruction pointer through `_Unwind_GetIPInfo`, which only libgcc_s defines, from a context the
+engine's unwinder built. It finds no handler and terminates. Rust's personality calls
+`_Unwind_GetIPInfo` too.
+
+Measured with ten lines of C++ that throw and catch a `std::runtime_error`, linked with
+`--no-as-needed` against the real 3.50.1 engine (release and debug, Ubuntu GCC 15.2). It aborts
+with rc 134 when `libflutter_linux_gtk.so` comes first in NEEDED, and catches when
+`libgcc_s.so.1` comes first. Against 3.47.9's engine both orders catch.
+
+**Fix.** Link `libgcc_s` ahead of the engine. In the runner's `linux/CMakeLists.txt`, include the
+hub's `KataglyphisFlutterUnwinder` module and call `kataglyphis_flutter_unwinder_first(${BINARY_NAME})`
+before `target_link_libraries(${BINARY_NAME} PRIVATE flutter)`. It adds `gcc_s` inside
+`--push-state,--no-as-needed`, so `libgcc_s.so.1` leads the NEEDED list. A call after `flutter`
+fails the configure. Then run `05-frameworks/flutter/check-flutter-unwinder-order.sh` on the built
+runner: it fails when anything defines `_Unwind_RaiseException` ahead of libgcc_s in `ldd`'s load
+order. Both are described with [the Flutter gates](code-quality-tooling.md#the-flutter-linux-unwinder-order).
+With the module, the same ten lines catch against the real 3.50.1 engine. OmniAccelerANT carried
+the fix first.
+
+Upstream hides the symbols on master (flutter/flutter#196451, which closed #196402), but neither
+3.50.1 nor the 3.51 beta carries it. [The cherry-pick request](../linux/upstream/flutter-unwinder-cherry-pick/ISSUE.md)
+is prepared, not posted. The [`libunwind.so.8` entry](#an-exception-through-stdcall_once-segfaults-in-libunwind)
+is the same class with another culprit.
 
 ### lavapipe segfaults building an acceleration structure on arm64
 
@@ -1335,6 +2057,22 @@ writes through garbage addresses. Measured 2026-10-01 with `vulkaninfo` in the p
 runtime smoke's `check_lavapipe_subgroup` fails an image whose variable or lavapipe subgroup is
 anything else. Retire both once the image's Mesa carries upstream ebcfbe60 (2026-08-22), which
 deletes that sort.
+
+### llvmpipe segfaults at one vector width on a shader cache another width wrote
+
+**Symptom.** A Vulkan process on lavapipe with `LP_NATIVE_VECTOR_WIDTH=128` dies with SIGSEGV
+(exit 139) right after it creates its device. It does so only after a process at another width ran
+under the same `HOME`, such as one at the image's 256. Alone, or first, it runs clean. Each crash
+leaves a core file of several hundred MB in its working directory. Seen on arm64 in
+BeschleunigerBallett: OxidANT's `headless_render` at 128 after a C++ golden at 256, in one container.
+
+**Cause.** Mesa's on-disk shader cache does not key llvmpipe's entries on the vector width (Mesa 26.0
+with LLVM 21.1.8 in the Linux image). The cache lives in `MESA_SHADER_CACHE_DIR`, else in
+`~/.cache/mesa_shader_cache`. The 128-bit process therefore loads code built for 256-bit vectors.
+
+**Fix.** Give a process that overrides the width a cache of its own (`MESA_SHADER_CACHE_DIR=<dir>`)
+or none (`MESA_SHADER_CACHE_DISABLE=true`). Either ended the crash. BeschleunigerBallett's
+`compare-renderer-pixels.sh` turns the cache off for its 128-bit run.
 
 ### `tree-arch: /usr/local/lib/onnxruntime-cpu ships 107 EM164 object(s)` on arm64
 
@@ -1440,6 +2178,19 @@ is `ARCH="$(uname -m)"`. An `ARCH` already in the environment stays exported wit
 **Fix.** `vulkan_env_source_script` and the entrypoint put the caller's `ARCH` back after
 sourcing, or unset it when the caller had none (CON133, 2026-10-21; lands with the next image).
 
+### A command dies with `Illegal instruction` on amd64
+
+**Symptom.** A binary from the amd64 image, or from a package built in it, ends with
+`Illegal instruction` (SIGILL, exit 132) on one machine and runs on another. Through the entrypoint
+the message is `this image is built for x86-64-v3 (AVX2, FMA, BMI2) and this CPU does not provide it`.
+
+**Cause.** The image is compiled for `x86-64-v3` (CON264). The CPU lacks AVX2, FMA or BMI2: Intel
+before Haswell, AMD before Excavator, older Celeron, Pentium and Atom parts, or an emulator without
+AVX2.
+
+**Fix.** None in the image: run it on a newer CPU. `ld.so --help` lists the levels a CPU supports.
+[`amd64-x86-64-v3-baseline.md`](amd64-x86-64-v3-baseline.md) (lands with the first chain after the switch).
+
 ### The core registry blacklists `libgstvalidatessim.so`
 
 **Symptom.** `gst-inspect-1.0 -b` lists `libgstvalidatessim.so`, and
@@ -1505,13 +2256,26 @@ its own plugin directory.
 **Fix.** The plugin link `deepstream.sh stage-runtime` makes:
 [`linux-accelerator-images.md` § NVDEC through the distro libv4l2](linux-accelerator-images.md#nvdec-through-the-distro-libv4l2).
 
+### nerdctl build reports `OCI layout cannot have empty digest`
+
+**Symptom.** A local named-context solve stops before its first RUN with this error.
+
+**Cause.** The exported Ubuntu layout can point at a multi-platform index.
+[nerdctl 2.4.1](https://github.com/containerd/nerdctl/blob/v2.4.1/pkg/cmd/builder/build.go#L610)
+scans only direct image-manifest descriptors and selects none from that wrapper.
+
+**Fix.** The selected-context cache probe derives a new single-amd64 layout from
+the pinned input, verifies its config platform and all referenced/copied bytes,
+and preserves the original. The failed first probe remains failed. This proves
+neither compiler reuse nor image/GPU acceptance.
+
 ### A no-push wrapper build cannot find its own android image
 
 **Symptom.** In `Dockerfile.torch`'s `wheels-source` stage: `cross-android-...: not found`; with an OCI context added, `unable to get info about digest ... content sha256:...: not found`; extracting with `nerdctl cp`, `cannot use cp with stopped containers in rootless mode`.
 
 **Cause.** The android tag exists only in containerd's store, which BuildKit's OCI worker cannot see. nerdctl maps every `oci-layout://` context onto one store id (`parent-image-key`), so a second one beside `runtime_package` makes one of them unresolvable. Rootless nerdctl refuses `cp` from a stopped container.
 
-**Fix.** `runtime_wheels_context_dir` extracts `/opt/wheels` with `nerdctl export | tar` into a directory context. Never pass two `oci-layout://` contexts to one nerdctl build. Since 2026-09-24 `RUNTIME_WHEELS_SOURCE=export` is the other way: its own export build reads the android OCI layout (the only `oci-layout://` context of that build), after proving it is the same image ([both deliveries](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+**Fix.** `runtime_wheels_context_dir` extracts `/opt/wheels` with `nerdctl export | tar` into a directory context. The context keeps the stage name `runtime_wheels`; a digest-pinned image reference as its key reaches the registry resolver and fails with `<repo>@sha256:...: not found`. Never pass two `oci-layout://` contexts to one nerdctl build. Since 2026-09-24 `RUNTIME_WHEELS_SOURCE=export` is the other way: its own export build reads the android OCI layout (the only `oci-layout://` context of that build), after proving it is the same image ([both deliveries](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
 
 ### The torch RUN idles for minutes before `uv venv`
 
@@ -1590,6 +2354,146 @@ Known filesystem, ZIP and metadata errors become `ORT-CENSUS FAIL` findings. Une
 
 **Fix.** Remove the source, never loosen the gate: restore the pre-set, `ORT_HOME` or fetch block the consumer lost; drop the package that drags a distro ORT in; replace a stray copy with a link to the chain file. For STAMP, rebuild that consumer's stage. Which gate sits where, and what each message means: [`onnxruntime-single-source.md` § Failure messages](onnxruntime-single-source.md#failure-messages).
 
+### The AMD GPU environment shadows the qualified source LLVM
+
+**Symptom.** The SDK selects the pinned native tools, but the following GPU
+stage PATH puts `/usr/lib/llvm-23/bin` before them.
+
+**Cause.** The AMD environment prepended both the distro LLVM directory and
+ROCm tools to its inherited PATH after source-backend construction.
+
+**Fix.** Keep source MIGraphX first, preserve the complete inherited PATH and
+append ROCm tools. Do not replace the selected native compiler with an apt
+driver. Executable-resolution fixtures cover this order; actual GPU image and
+consumer acceptance remain separate. See [the normal AMD entry](linux-accelerator-images.md#migraphx-source-backend-preparation).
+
+### The compiler stage selects distro Clang after building the pinned release
+
+**Symptom.** The installed-defaults probe reports Ubuntu Clang 23.1.6 when the
+producer pin is 23.1.5, even though the source build completed.
+
+**Cause.** The old alternatives helper searched major-only distro paths and missed
+the unified source install at `/opt/llvm-target-amd64`. Its smoke checked only
+the major/minor channel, hiding the wrong patch release.
+
+**Fix.** Pass the explicit native source prefix to the alternatives helper and
+rebuild the compiler stage with the full-version smoke. Preserve the failed image;
+do not admit it as an SDK parent. The late selection fix reuses the expensive source
+layers. See [compiler selection and probe limits](cross-build-verification.md#native-compiler-selection).
+
+### SDK verification loses Clang after successful LLVM materialization
+
+**Symptom.** The real SDK NEEDED walk and Vulkan installation pass, then verification
+fails `Required tool is missing: clang`. The qualified parent compiler was correct.
+
+**Cause.** Materialization copied the native LLVM tree to `/opt/llvm-target` and
+deleted its architecture prefix, which PATH, alternatives and the native loader
+configuration still referenced. A correct generic tree alone cannot satisfy them.
+
+**Fix.** Restore the selected architecture name as an alias after materialization
+and retain the distinct native host tree when selecting a foreign target. Keep
+the parent qualification and failed SDK receipts separate; retry the normal SDK
+with the repaired script and unchanged verification. See [prefix ownership and
+fixture limits](artifact-copy-completeness.md#sdk-materialization-preserves-build-host-and-target-paths).
+
+### SDK Cross-Clang wrapper cannot load the source LLVM symbols
+
+**Symptom.** Materialization and Vulkan setup complete, then SDK verification fails
+`/usr/bin/clang-23: undefined symbol: LLVMInitializeAArch64TargetInfo, version LLVM_23.1`.
+
+**Cause.** The wrapper selector preferred the major-suffixed apt driver even though
+the native source prefix existed. The intentional source-first loader cache then
+supplied the source LLVM DSO to that distro binary. The old native build carried
+only its host backend, while cross wrappers also need the configured CPU targets.
+
+**Fix.** Select the native source compiler before considering a bootstrap fallback,
+refuse incomplete source prefixes, build its configured cross backends and publish
+wrappers after those builds complete. Require
+the normal compiler's exact wrapper pins and target object/link/QEMU smokes before
+SDK retry. Preserve the original native-tool and loader receipts at their stated
+scope. The source loader priority stays in place; see [Clang cross wrappers](linux-cross-builds.md#clang-cross-wrappers).
+
+### Cross-Clang objects pass but the final compiler link smoke fails
+
+**Symptom.** Both foreign Clang drivers report the exact source pin and emit target
+objects, but the required dynamic link fails. Older common smokes discarded its stderr.
+
+**Cause.** The foreign wrapper used `/usr/<triplet>` as the sysroot even though source
+GNU uses `/`. Debian's libc/libm linker scripts contain absolute target paths; the extra
+sysroot makes the linker search for them beneath the target tree again. Actual same-image
+baseline failures and GNU-root C/C++ dynamic/static/QEMU controls established this cause.
+
+**Fix.** Use `/` in the normal wrappers and retain the foreign staged-tree existence guard.
+Preserve the failed normal producer, candidate absence and original log.
+The common smoke now retains actual linker stderr and the raw failure status. Use the
+[versioned diagnostic prefix and linker controls](local-proof-workflows.md#failed-compiler-linker-diagnostics)
+to compare the baked wrapper with GNU's reported sysroot on the same image bytes.
+A successful object or diagnostic override cannot qualify the normal wrapper. Establish
+the actual linker error before changing source, then rebuild with the required smoke intact.
+
+If that rebuilt image passes its baked link smoke but the external image probe fails with
+`Wrapper does not bind the source driver and target contract`, inspect the retained wrapper
+scripts and probe's expected roots. An old host probe may still require `/usr/<triplet>`.
+Update the versioned probe and independent refusal fixtures to require `/`, preserve the failed
+invocation and rerun against the same immutable image with fresh output and actual input hashes.
+A successful old fixture does not qualify the image; no compiler rebuild follows from a stale
+host expectation alone.
+
+### A local native OCI handoff duplicates its verified parent layers
+
+**Cause.** Saving a child image into another OCI directory writes its compressed ancestor
+layers again. Repeating a large native parent can consume the fixed build reserve even when
+compiler caches and tagged images must be preserved.
+
+**Fix.** Use the versioned SDK handoff's
+[verified parent layer sharing](local-proof-workflows.md#verified-parent-layer-reuse).
+It hashes the parent again, links only immutable layer files into a fresh context and extracts
+new child metadata with `tar --skip-old-files`. The sealer checks both transport statuses,
+worker hashes, unchanged post-link identities and the complete native blob/ancestry contract.
+A different filesystem, symlink, changed source metadata or failed transport must fail; keep
+the original evidence and use a fresh destination after fixing the cause. The normal disk
+admission and cleanup identity protections remain required.
+
+### A completed SDK fails a compiler-profile qualification on LLVM prefixes
+
+**Cause.** SDK materialization moves the selected native tree to `/opt/llvm-target` and
+preserves `llvm-target-amd64` as an alias. The native probe reports resolved paths. The
+full compiler profile describes a different component with three target-native trees.
+
+**Fix.** Use the explicit SDK invocation profile in the
+[versioned qualifier and native OCI handoff](local-proof-workflows.md#sdk-component-qualification).
+Keep the original compiler plan and successful producer intact. Require actual native tools,
+exact pins, both shell modes, two wrapper scripts, C/C++ execution, loader selection and all
+compiler ancestor layers. A parent-container replay or a renamed compiler plan does not
+qualify the built SDK; retain any failed invocation before using fresh output.
+
+### Source Clang works but the default LLVM soname still selects the distro
+
+**Symptom.** `ldd` of the explicit source Clang uses its own LLVM through RUNPATH,
+but `ldconfig -p` lists the distro copy first for the same soname.
+
+**Cause.** Executable selection and per-binary RUNPATH did not publish the source
+library directory to the default loader cache.
+
+**Fix.** Use the shared loader publisher for the late `000-llvm-native.conf` and
+run the native schema-2 cache-priority gate. Keep the runtime package's existing
+`000-llvm-target.conf` publication and its required companion. Cache selection
+is separate from actual SDK linking and runtime acceptance.
+
+### Native LLVM utilities remain on the distro after Clang selection is fixed
+
+**Symptom.** Clang reports the source pin, but `llvm-config --version` reports
+Ubuntu's newer patch and most native utility paths still resolve under `/usr`.
+
+**Cause.** Four compiler alternatives were changed without adding the complete
+native source bin tree to the final compiler image PATH.
+
+**Fix.** Put that tree behind the pinned Python and GNU bins after Python setup,
+and retain the baked native tool-selection probe. This reuses the expensive source
+RUNs and preserves ordinary GNU aliases. The failed wider SDK admission remains
+separate from the passing six-compiler check; see
+[selection scope](cross-build-verification.md#native-compiler-selection).
+
 ### The wrapper smoke fails `clang --version` after a partial rebuild
 
 **Symptom.** `COMPILER FAIL [clang-version]: clang --version: 23.1.0 (expected 23.1.1)` when only the later stages were rebuilt.
@@ -1664,7 +2568,8 @@ stack in the excerpt. CI is green on the same commit.
 single edit to a docs-site script selects such a recipe.
 
 **Fix.** The pre-push hook hands these recipes to CI with `--delegate-chrome` and prints
-the count. Run them here only through the image; see
+the count; it does the same for a `pwsh` recipe on a host without `pwsh`. Run them here only
+through the image; see
 [the pre-push hook](code-quality-tooling.md#the-pre-push-hook).
 
 ### A cross-built Rust tool links the build host's libbz2
@@ -1687,6 +2592,28 @@ key, and their gate refuses any `NEEDED` outside libc's own family, so a regress
 fails the build instead of shipping. `WEB_LANE_TOOLS_SOURCE=legacy` is exempt on
 purpose: it is the old build verbatim, pkg-config probe and all.
 docs/consumer-image-contract.md#building-the-web-lane-tools-from-source
+
+### Native Rust/Dart fixture compilation fails inside sccache
+
+**Symptom.** `test-ort-plugin-rust.sh` fails its real Dart/HIP probe compiles with
+`sccache: error: failed to execute compile` and `Compiler not supported: "failed
+to write temporary file"`. The Rust policy/module tests may already have passed.
+
+**Cause.** The shared fixture compiler invoked bare sccache, bypassing the
+canonical launcher's cache-internal retry and direct-compiler fallback. This
+routing defect is reproduced independently; the underlying daemon temporary-file
+failure does not by itself establish a stale TMPDIR or any other server cause.
+
+**Fix.** Import the canonical cache owner, require its launcher APIs, initialize
+the parent-shell address and resolve the guarded launcher in
+`isolated-helper-compile.sh`. Keep optimized C and ASAN C++ flags, raw compiler
+errors and captured command/cache statuses. Guard the required environment call
+explicitly before resolution; the launcher-policy suite checks that boundary too.
+A policy scanner must canonicalize its root before excluding test paths, with a
+planted bare-call control proving the scan observes production inputs.
+Run the cache-routing controls plus
+the original clock and Rust/Dart suites; a fake cache failure proves routing,
+not daemon health, cache performance or application inference.
 
 ### HailoRT's configure is slow while the cache looks healthy
 
@@ -1898,7 +2825,7 @@ The hub's `crlf-guard` gate fails a tracked shell script whose working-tree byte
 
 **The 141 s half is named.** Inside the container, SCM logs `7022 The LSM service hung on starting` exactly 140.07 s after `RpcSs` comes up, and every other service starts within the same second afterwards. `LSM` (Local Session Manager) then sits in `START_PENDING` **forever** — a scan of all 121 services in a live container finds it as the *only* one not in RUNNING or STOPPED — and it reports `NOT_STOPPABLE, IGNORES_SHUTDOWN`. Under `--isolation=hyperv` the same image has LSM `RUNNING`. **But disabling LSM does not help:** an image committed with `LSM Start=4` (verify with `sc qc LSM`, not just `reg query` — a quoted key path passed through PowerShell to `reg.exe` silently creates a key named `LSM"`) published its output and then still sat in teardown for **>13 min** before that run was cut short by an unrelated force-remove — so the bound is ">13 min", not a completed 2841 s, but it is already 100× the 7.7 s baseline. LSM is a co-symptom, and it is not worth chasing economically: **2700 of the 2841 s are the timeout, so the teardown is the only lever that matters** — removing the whole 141 s boot stall would save 5 %.
 
-**Fix.** UNRESOLVED as of 2026-09-01 — but do not spend the day re-falsifying what is already falsified: Defender RTP (reproduces with RTP off), the Defender platform (unchanged on disk since 2026-08-05), CNI/HNS (ADD succeeds, IP+gateway match the host nat adapter; `--network none` stalls identically), disk space (515 GB free), disk health (`disk` event 51 fires only on *successful* teardowns), the RDNA4 dGPU (cleanly disabled, Code 22), the shim patch (SHA256 matches), the buildkitd GC policy (active — buildkitd reads `C:\ProgramData\buildkitd\buildkitd.toml` by default, so a missing `--config` in the service ImagePath is a non-issue), and any new KB or driver (nothing was installed that day). Post-mitigation falsifications (2026-09-01): a Defender engine/SIU change (engine constant `1.1.26070.7` across good and bad periods; SIU updates landed just as frequently during the good window, the fast 03:53 build ran right after one), and **in-container Windows Update** (a layer with `wuauserv`+`UsoSvc` `Start=4` — reg output confirmed applied — still burns the full teardown cap on the next RUN); disabling `LSM` was falsified above. **The 141 s boot hang is NAMED (2026-09-02, wait-stack captured).** LSM's service-start thread in the silo's `svchost -k DcomLaunch -p` sits in:
+**Fix.** The root cause was never found, and the defect has not come back (Status above). If it does, do not spend the day re-falsifying what is already falsified: Defender RTP (reproduces with RTP off), the Defender platform (unchanged on disk since 2026-08-05), CNI/HNS (ADD succeeds, IP+gateway match the host nat adapter; `--network none` stalls identically), disk space (515 GB free), disk health (`disk` event 51 fires only on *successful* teardowns), the RDNA4 dGPU (cleanly disabled, Code 22), the shim patch (SHA256 matches), the buildkitd GC policy (active — buildkitd reads `C:\ProgramData\buildkitd\buildkitd.toml` by default, so a missing `--config` in the service ImagePath is a non-issue), and any new KB or driver (nothing was installed that day). Post-mitigation falsifications (2026-09-01): a Defender engine/SIU change (engine constant `1.1.26070.7` across good and bad periods; SIU updates landed just as frequently during the good window, the fast 03:53 build ran right after one), and **in-container Windows Update** (a layer with `wuauserv`+`UsoSvc` `Start=4` — reg output confirmed applied — still burns the full teardown cap on the next RUN); disabling `LSM` was falsified above. **The 141 s boot hang is NAMED (2026-09-02, wait-stack captured).** LSM's service-start thread in the silo's `svchost -k DcomLaunch -p` sits in:
 
 ```
 ntdll!NtWaitForSingleObject                                  <- never signalled
@@ -1919,7 +2846,7 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 **Cause.** Windows Defender scanning new layer files + containerd snapshot contention
 
-**Fix.** Exclude the container stores from Windows Defender: `windows\scripts\host\Sync-DefenderExclusions.ps1` (elevated) applies the full set, `C:\ProgramData\containerd` and `C:\ProgramData\nerdctl` among them.
+**Fix.** Rule out the two other `0x20` entries first: an enabled RDNA4 GPU ([on an AMD Radeon host](#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)) and `--isolation process` on a `docker build` ([on commit](#activatelayer-0x20-file-used-by-another-process-on-commit)). Then exclude the container stores from Windows Defender: `windows\scripts\host\Sync-DefenderExclusions.ps1` (elevated) applies the full set, `C:\ProgramData\containerd` and `C:\ProgramData\nerdctl` among them.
 
 ### `ActivateLayer 0x20 "file used by another process"` on commit
 
@@ -1963,6 +2890,13 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 ### `exporting layers` prints nothing for 20+ minutes
 
+If a failed import names `Files/temp/qnn-sdk-extract/.../lib-safe/aarch64-android`
+and reports disk-full, inspect the source-chain SDK scrub before repeating it.
+The extraction is separate from the container profile's `%TEMP%`; unused
+platform files must be removed in the creating RUN after runtime staging.
+See [the QNN scratch policy](windows-build-resources.md#extracted-qnn-sdk-scratch).
+Do not delete `hcs*` directories or snapshot-store files by hand.
+
 **Symptom.** BK lane: `exporting layers` (or the following `unpacking to …`) prints NOTHING for 20+ minutes after a heavy amd64 layer (the LiteRT-LM Bazel output is the measured case) — or the merge fan-in `COPY --from=media-core C:\runtime C:\runtime` sits silent for 10–15 minutes on a step that took 5 s the run before — and every daemon — buildkitd, containerd, vmcompute, wcifs — sits at 0.00 s CPU, no shim/container process is left, and `buildctl debug workers` still answers in <1 s
 
 **Cause.** **Not a hang — a slow, mostly kernel-side layer export/unpack.** Measured 2026-08-24/25: `exporting layers 1216.3s done` after 20 idle-looking minutes, then `unpacking … 1277.0s done`, and the stage went `OK` at 58:08 (17 min of actual build); arm64 run 12 (2026-08-25): the fan-in COPY finished `DONE 847.4s` after 14 idle-looking minutes (run 11: 5.1 s), no eventlog entry, nothing written under the buildkitd root
@@ -2001,9 +2935,57 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 **Fix.** The merge binds `media-core-view` and `media-tvm-view`, two stages that add `RUN cmd /c exit 0` on top of each branch image (`Dockerfile.media-merge-builder`). The `COPY --from=` steps keep reading the images themselves, which works. The view layer never reaches the image, since only the merged files are kept.
 
+The same symptom was observed for a seven-file `C:\bkmods` COPY closure on
+2026-11-17: `WindowsSourceBuild.Common.psm1` was listed but not loadable before
+Hailo and ONNX compilation, including after a successful cache-only cleanup.
+A forced-fresh diagnostic COPY briefly restored reads but replaced two mutable
+cache generations; it was not a durable fix. Use the [module source-view
+invariant](windows-build-invariants.md#copied-module-stages-need-a-readable-view):
+each shared, TVM-private, merge and ROCm module COPY stage ends with its own
+empty `RUN`. Keep the final COPY before that view, keep compiler-cache mounts
+and image tags intact, and validate actual reads separately from a directory
+listing or a cached probe. Do not infer a kernel cause from the cleanup timing.
+
+On 2026-11-19 LiteRT reproduced this failure despite an already-cached COPY
+and final empty RUN. The actual toolchain control could read and import the
+same seven modules through individual host-file mounts, also after inheriting
+the first consumer layer. Both LiteRT build RUNs now use that narrow file
+closure. Keep the other module views and compiler caches; neither a listing
+nor these read/import probes establish full product or architecture acceptance.
+
+The later `2c40a98d` CUDA repeat stopped at the same required-module import
+before ONNX compilation. Its independent control could open none of the seven
+cached-directory modules and opened, hashed and imported the identical seven
+through direct file mounts. The media-core consumers now use that narrow
+delivery too; TVM adds only its private module. No compiler-cache reset,
+forced no-cache build or daemon restart is the repair. New-source full
+qualification, builds and typed CUDA hits remain separate requirements.
+
 ---
 
 ## Windows: container networking
+
+### Windows ONNX source returns HTTP 404 while other public repositories work
+
+An inaccessible repository is not evidence of broken container DNS or a deleted
+project. Check the exact URL and retain the failure. The Windows core pairs its
+release with a full original commit; its bounded fallback checks the same commit,
+version and recursive submodules from the maintained mirror before any patch.
+See [pinned source recovery](windows-builds.md#pinned-windows-onnx-runtime-sources).
+QNN separately needs its older header release; its verified local archive retains
+CMake population and all original patches, with a SHA256 transport check.
+See [the QNN header transport](windows-cross-builds.md#the-qnn-plugin-ep).
+
+### QNN source patches fail with `different line endings` after a local Git archive
+
+Windows Git can apply host `core.autocrlf` while exporting a source ZIP. That
+changes LF source bytes and prevents the fork's original patches from applying.
+The QNN archive command fixes `core.autocrlf=false` and `core.eol=lf` for that
+invocation while retaining repository export attributes. Its regression uses
+an enabled host conversion and a later HEAD to check the requested commit's
+exact header bytes. A separate real CMake probe applies all six original patches
+and reverses them to the canonical export; it proves no plugin compilation.
+
 
 ### `Could not resolve host: github.com` seconds into the first downloading RUN
 
@@ -2115,7 +3097,21 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 **Cause.** wincred credential helper fails because dockerd runs as SYSTEM without interactive session
 
-**Fix.** OK to ignore for public images (MCR, GitHub). Use `nerdctl pull` instead for images that need auth, or set `"credsStore":""` in docker config.
+**Fix.** Treat the helper failure as a failed registry setup even for a public image.
+The containerd 2.4.2 transfer client logs a credential error and continues without
+answering the pending authentication request ([source](https://github.com/containerd/containerd/blob/v2.4.2/core/transfer/registry/registry.go#L253-L256)).
+The 2026-11-20 rootless Linux preflight stopped making progress before creating a
+container; the same pinned Ubuntu image pulled in 17 seconds with a private empty
+Docker configuration. This supports the credential-stream diagnosis; it does not
+prove every registry stall has that cause.
+
+For a pinned **public** base, use a per-run `DOCKER_CONFIG` containing
+`{"auths":{}}`, and select the native Linux nerdctl rather than a Windows/Rancher
+wrapper inherited through PATH. Keep the user's credential and context files
+unchanged. Start a new client after the failed preparatory pull has ended; verify
+its exact PID/command and that no build/container started before cancelling it.
+Active builds and exports remain protected. Private registries still require their
+normal authenticated configuration. See the [local proof workflow](code-quality-tooling.md#preserved-local-proof-workflows).
 
 ### `failed to extract layer ... failed to find link target` pulling servercore
 
@@ -2502,6 +3498,29 @@ it keeps elevated-only ICD registration. `Lavapipe.HostVisibility.Tests.ps1` che
 host import AST and probes the shared export in a cold PowerShell process; removing
 the direct import makes its mutation check fail.
 
+### A Windows portable bundle fails because `Bundle` is missing
+
+**Symptom.** Packaging finishes its licence checks, then the build fails with
+`The property 'Bundle' cannot be found on this object`.
+
+**Cause.** A successful `New-PortableBundle` package checker wrote its proof line to
+the success stream. PowerShell returned that string together with the bundle object.
+
+**Fix.** Route the package-check callback through `Out-Host`, as the CMake runner
+already does. Keep checker failures fatal. `CrossBundle.PackageCheck.Tests.ps1` rejects
+output contamination and swallowed failures; separate licence suites check package bytes.
+
+### A bundle mutation baseline fails before applying its edit
+
+**Symptom.** Linux preflight reports an unmutated baseline failure from Windows
+path assertions or a fake `cmake.cmd` install.
+
+**Cause.** The callback mutation selected the whole Windows-specific bundle suite.
+
+**Fix.** Use the cold, host-portable `CrossBundle.PackageCheck.Tests.ps1` with the
+shared install fixture. Both output and rejection mutants must fail there on Linux
+and Windows. Keep the native batch cases in full Windows discovery.
+
 ### A consumer's CMake says clang-cl "is not able to compile a simple test program"
 
 **Symptom.** A consumer's Windows CI lane, building inside `:winamd64`, stops at CMake's compiler
@@ -2641,6 +3660,18 @@ riscv64-only opencv-freetype warning, and after a green rebuild
 that warning's "expected on riscv64" status is STALE (parity
 follow-up for the orchestrator).
 
+### GenAI extensions clone fails while the root source is available
+
+The 82c0d0b5 NVIDIA run on 2026-11-19 passed ONNX, FFmpeg, OpenCV and
+Hailo, then CMake failed to clone `microsoft/onnxruntime-extensions` with
+terminal prompts disabled. Host GitHub reads returned 404 too. Recovering
+the GenAI root alone does not recover this nested FetchContent dependency.
+The builder now fetches the exact extensions commit from upstream deps.txt,
+tries the original repository first and uses the same commit in CodeLinaro
+only after clone failure. Its explicit FetchContent source keeps the normal
+extensions build. Wrong or ambiguous pins and failed recursive fetches fail.
+See [the source contract](windows-builds.md#genai-source-recovery-without-a-version-change).
+
 ### A half-fetched dependency that every retry inherits
 
 `ONNX Runtime CPU build failed after 3 attempts` on media-riscv64, 2026-09-02,
@@ -2738,6 +3769,14 @@ yet in a VC Tools release the image ships.
 which is not trivially comparable. Drop the workaround once the image's VC Tools carry the
 fix.
 
+### Native crash fixture: NMake does not support platform x64
+
+`CrashDump.Native.Tests.ps1` uses `-A x64` for its real MSVC fixture. If CMake
+selects NMake on a host without Visual Studio, configuration fails before the
+fixture is compiled. Check the installed compiler and selected CMake generator;
+run the full suite in the [required host environment](windows-builds.md#prerequisites).
+Retain the failed local result until the real fixture passes there or in CI.
+
 ### A Windows test exits `0xC0000005` with no gtest line and no dump
 
 **Symptom.** A GoogleTest executable on a Windows runner ends with exit code `-1073741819`
@@ -2756,7 +3795,8 @@ the test step. The crashing process then prints the exception, the faulting thre
 as `module+0xRVA` and the path of its minidump on stderr, and still exits with the original
 code. Upload the dump with the executable's PDB; `llvm-symbolizer --obj=<exe> 0x<base+RVA>`
 names a frame in that executable. On arm64 lavapipe, suspect `LP_NATIVE_VECTOR_WIDTH=256` first: a
-frame with no module is llvmpipe's JIT code (`BACKLOG.md` CON44).
+frame with no module is llvmpipe's JIT code (`BACKLOG.md` CON44). The Windows lavapipe (26.3.0 on)
+no longer sets it; the Linux image still does while its Mesa predates 26.3.
 
 ### A regex patch inserts the same header after every include
 
@@ -2797,6 +3837,158 @@ PowerShell's empty result; bound to `Assert-Test -Finding`, that becomes `$null`
 `Assert-Test` treats a `$null` finding list as empty, and a finding list built from `if`/`else` is wrapped in
 `@()` around the whole statement. `Smoke.FindingVerdict.Tests.ps1` and `lib.smoke-finding-empty-if-result` hold it.
 
+### `the GIL was re-enabled, first by iree._runtime_libs._runtime` on an ARM64 device
+
+The ARM64 bundle's free-threaded step loads every `cp3XYt` twin with the GIL off. IREE's cross twin
+configured nanobind without free-threading. CMake 4.4.5's FindPython queries no interpreter on the cross
+lane and sets `Python_SOABI` empty, which also hides a `-DPython_SOABI` cache value, so nanobind's
+`NB_ABI` had no trailing `t`. The twin now passes `SKBUILD_SOABI`, which nanobind reads first, and fails
+its configure without a `nanobind-static-*-ft` library
+([windows-builds.md](windows-builds.md#the-free-threaded-wheels) has the measurements).
+
+### `Failed building wheel for iree-base-runtime`: `gcc: fatal error: no input files` on a Linux cross twin
+
+The arm64 or riscv64 app wheelhouse links `_runtime.cpython-315t-<triple>.so` with no inputs, after the CMake
+install copied `_runtime.cpython-315-<triple>.so`. It is the same CMake 4.4.5 cause as the ARM64 entry above: nanobind
+kept the GIL pass's cached `NB_SUFFIX`. `_iree_free_threaded_rebuild` drops it, passes `SKBUILD_SOABI` and fails its
+rebuild when `build.ninja` builds no `nanobind-static-*-ft` library.
+
+### `qemu: uncaught target signal 6 (Aborted)` in rustup on the arm64 package stage
+
+The package stage reinstalls Rust natively for arm64 and riscv64 under qemu-user. rustup 1.29 aborts during a
+download, in `rustup-init` or in `rustup component add rustfmt`, and three retries can all abort. Its default TLS
+backend does it: in the arm64 wrapper, the rustls backend aborted 3 of 6 component installs and the curl backend
+none of 18. `ensure_native_rust_toolchain` runs the installer with `RUSTUP_USE_CURL=1`. rustup warns that the curl
+backend is deprecated; it still works in 1.29.3.
+
+### `no unique successful free-threaded WebGPU factory proof (riscv64)` on a proved factory
+
+The riscv64 runtime smoke passes the native and GIL WebGPU factories, then fails the free-threaded one. Under
+qemu-riscv64, ORT writes `Unknown CPU vendor` to stderr before the proof. The probe captured stderr with stdout, so
+the warning headed the `FTS WEBGPU` row, and the check wants the row to start with `WEBGPU-FACTORY OK:`. The probe
+now reads the proof from stdout alone and shows stderr only when the proof fails.
+
+### `content digest sha256:…: not found` when the runtime lane pushes a wrapper
+
+The wrapper built and passed its smoke, and the push fails in 2 s right after `nerdctl image convert --zstd --oci`.
+nerdctl 2.4's in-place convert, with the source tag as the target, loses the source manifest when no other image
+holds its content. The wrapper is built from an OCI layout, so nothing does, and the tag is left on a missing blob.
+`_runtime_zstd_convert` converts to `<tag>-zstd`, tags that back and removes it. Rebuild the wrapper; the broken
+local tag cannot be pushed.
+
+### `torch owns no compiled module, so its wheel is no binary build` on the riscv64 torch twin
+
+The media stage's store check then says the twin is missing, and the twin pass logs `torch wheel lacks torch/_C*.so`.
+scikit-build-core sets `Python_FIND_ABI=ANY;ANY;ANY;ON` for a `3.Xt` interpreter. CMake 4.4.5's cross FindPython
+fails with any set `FIND_ABI`. torch then reports `missing components: Development.Module NumPy` and turns
+`BUILD_PYTHON` off, so the wheel has no `_C`. The twin unsets both `FIND_ABI` values and fails without
+`BUILD_PYTHON:BOOL=ON` in the CMake cache.
+
+### riscv64 OpenCV: `jpeglib.h: fatal error: jconfig.h: No such file or directory` in `3rdparty/libtiff`
+
+OpenCV reports `Could NOT find TIFF` and builds its bundled libtiff, which reads the host's `jpeglib.h`. The
+cause is the best-effort riscv64 deps install: after a libtiff security update, apt 3's solver printed
+`libtiff-dev:riscv64 : Depends: libtiff6:riscv64 (= …) but it is not going to be installed`. Named together
+with `libtiff6`, which also moves the amd64 copy in step, it resolves, and so does `--solver internal`.
+`opencv/install-deps.sh` names `libtiff6` for riscv64.
+
+### `onnxinference` exits `0xC0000005` on an ARM64 device
+
+`Program "gst-launch-1.0.exe" ended with non-zero exit code: -1073741819`, 0.1 s into the bundle
+gate's onnxinference step, while the DirectML MatMul step runs the same chain ORT from Python. A
+native exit used to throw before the gate kept the output. `Assert-GstOnnxInferenceRun` now
+keeps it and, on a failure, reruns the frames without `onnxinference`, the full pipeline with
+`ORC_CODE=backup` and with `GST_DEBUG=onnx*:6`, so the next device run names the failing
+element. The cause is open until that run.
+### QNN configure loses a completed CUDA build to a transient protoc download
+
+**Symptom.** NVIDIA ARM64 media run `20261109-002505-d3b3c0b7` completed the preceding CUDA
+compilation, then QNN `--update` failed downloading `protoc-21.12-linux-x86_64.zip` with GitHub
+HTTP 504. The QAIRT zip had passed its SHA256 check. The shared GPU RUN failed, so this produced
+no final ARM64 media image, runtime wrapper or acceptance receipt.
+
+**Fix.** `qnnep_configure` uses the existing retry helper for three attempts with ten-second delays.
+It preserves every attempt in the tee log and returns the last raw configure status after exhaustion;
+headers and compilation remain unreachable on failure. The compile command runs once. The fork's
+dependency hashes remain authoritative; an unrelated host `protoc` cannot replace its pinned version.
+`test-qnn-plugin-ep.sh` and eight mutations prove the command boundaries, logs, limits and failures.
+These fixtures execute fake tools, with no CMake, download, image rebuild or device inference.
+The canonical failed-build cache salvage runs before a new chain; its completion does not repair
+the failed RUN. See [the QNN build](qnn-linux.md#the-plugin-ep) for its fresh-worktree requirement.
+
+### The wrapper requires an in-tree GPU provider after the plugin move
+
+**Symptom.** `ONNX Runtime does NOT have MIGraphXExecutionProvider!` in the Torch wrapper after the
+ROCm media and Android stages pass, or a TensorRT availability assertion names `TensorrtExecutionProvider`.
+Seen in ROCm run `20261108-161535-562db2ce`; the concurrent package smoke passed, but no new wrapper existed.
+
+**Cause.** `verify_project_environment` still checked the removed in-tree providers. The AMD venv now uses
+the CPU ORT wheel and a separate plugin. Registering that plugin is not a GPU-less replacement: its factory
+calls `hipGetDeviceCount` and fails with HIP error 100 when the build container has no GPU.
+
+**Fix.** `verify_ort_plugin_library` loads the selected plugin with `ctypes.CDLL` and requires
+`CreateEpFactories` and `ReleaseEpFactory`; the Torch HIP/CUDA checks remain. The fixture suite
+`test-app-venv-plugin-eps.sh` rejects missing or invalid modules, missing exports and invalid roots, and
+exercises both selected call sites with no in-tree provider. This proves loading and exports, not
+registration or inference. After the active chain finishes, rerun ROCm from `runtime`; manifest-only
+promotion cannot repair a run that produced no new wrapper.
+
+### A plugin module with both exports fails its export check
+
+**Symptom.** `ERROR: …/libonnxruntime_ep_tensorrt.so does not export CreateEpFactories` (and
+`ReleaseEpFactory`) from `plugin_ep_exports_ok` or the verify stage, while `readelf --dyn-syms`
+on the same file lists both. The MIGraphX and QNN plugins pass the same check.
+
+**Cause.** `readelf … | grep -qE ' CreateEpFactories…$'` under `set -o pipefail`. `grep -q` exits at
+its first match; `readelf` is still writing the rest of ~4000 dynamic symbols into a closed pipe,
+dies of SIGPIPE (141), and `pipefail` makes the pipeline fail. The small plugins have a few hundred
+symbols, so `readelf` finishes before `grep` closes the pipe and the trap never fires (shell safety
+class 2, the `printf | grep -q` form).
+
+**Fix.** `plugin_ep_module_has_export` (`plugin-ep-exports.sh`, the one probe the plugin builds and the verify stage share) reads the whole table:
+`grep -E … >/dev/null`, never `grep -q`. The suites hold it with a `readelf` stand-in that names the
+first export early and then writes 200 000 lines; the recipes `onnx-ep-amdgpu.exports-grep-reads-whole-table`
+and `onnx-ep-tensorrt.verify-exports-grep-reads-whole-table` prove the stand-in bites.
+
+### A ROCm Python bundle stops on `capi/libmigraphx-ep.so: libonnxruntime.so.1`
+
+**Symptom.** The `== ELF closure` step of `python-app-bundle.sh` in `:latest-rocm` ends with
+`ERROR: 1 library reference(s) resolve neither inside the bundle nor to the system allowlist:`
+and `runtime/lib/python3.15/site-packages/onnxruntime/capi/libmigraphx-ep.so: libonnxruntime.so.1`.
+Or G6 reports `UNRESOLVED … libmigraphx-ep.so -- no libonnxruntime.so.1 on its ld.so search path`.
+
+**Cause.** AMD's plugin names `libonnxruntime.so.1` in `DT_NEEDED`, but the wheel's core sits in
+`capi` under its full version. The module is `--protect`ed (byte for byte the image's), so the
+closure may not patch an `$ORIGIN` RUNPATH into it, and its own RUNPATH names image paths, which are
+dead on the target. Nothing in the bundle answered the name.
+
+**Fix.** The builder copies the chain's CPU core to `capi/libonnxruntime.so.1`, checks its sha256, and
+states `capi` as the launchers' library path to the closure, `bundle-loader.sh` and G6
+([python-app-bundles.md](python-app-bundles.md#linux-gpu-bundles)). Never patch the module, never
+`--allow-unresolved` the core, never exempt the census finding. A hub pin older than that fix
+keeps failing here; bump it.
+
+### TVM imports but pip reports apache-tvm-ffi 0.1.dev1 below its requirement
+
+A tagless vendored checkout can make setuptools-scm label the pinned release as
+a development version. On Windows, use the shared FFI source-version selector
+and the distribution-specific SCM override for both the GIL install and twin
+build. Do not substitute a PyPI binary or merely suppress the warning. Require
+the installed/archive metadata gate as well as the existing imports.
+[Details and proof limits](windows-build-resources.md#tvm-ffi-wheel-versions-in-tagless-checkouts).
+
+### GCC warns in a SYSTEM header anyway: `-Wstringop-overflow` at the LTO link
+
+**Symptom.** A third-party library added as SYSTEM still shows warnings from its headers, but only in an LTO
+build: BeschleunigerBallett's profiling job logged 8 `spdlog/fmt/bundled/format.h:1209: -Wstringop-overflow=`
+after spdlog became a SYSTEM subdirectory, while its GCC test job logged none (2026-11-23).
+
+**Cause.** SYSTEM silences the front end's diagnostics. `-Wstringop-overflow` and its kin come from GCC's middle
+end, which at an LTO link runs again over the inlined code with no memory of which header it came from.
+
+**Fix.** Build that library with `INTERPROCEDURAL_OPTIMIZATION OFF` (BeschleunigerBallett does for spdlog), or
+count those warnings as the library's in a warning ratchet; do not drop SYSTEM.
+
 ## The docs lock check asks for setuptools
 
 **Symptom.** `docs/uv.lock is missing or stale`, right after `Failed to build sphinx-kataglyphis-theme`,
@@ -2809,3 +4001,56 @@ find out, and an isolated build offline has no setuptools to download. `check_do
 
 **Fix.** `uv lock --project docs` and commit the one-line change with the gitlink that caused it. Do not add
 `--no-build-isolation` or lower the theme's bound: the check would still read the lock as stale.
+
+### Consumer-hook empty-directory cases inherit a parent repository
+
+`test-consumer-hooks.sh` can fail its three final "not a git checkout" assertions
+when TMPDIR belongs to a real checkout. Git walks from the empty fixture to that
+ancestor and runs the gates instead of refusing the missing repository.
+
+The suite now initializes an owned parent repository and exports a discovery
+ceiling using Git's canonical root spelling. Child consumer repositories remain
+discoverable; empty-directory cases stop before their parent. A valid mutation
+removes the export and must break those existing assertions on both platforms.
+The image-runner fixture uses that same native spelling before its path crosses
+Git's configuration boundary; Windows must still match the complete diagnostic.
+These tests grade hook wiring with stubbed downloaded linters, not the linters
+themselves or a complete preflight result.
+
+### QNN query receipts differ between filesystems
+
+`test-qnn-runtime-query.sh` can fail its original 120-case receipt comparison
+while the other QNN assertions pass. In the 2026-11-20 rootless preflight,
+40 cases selected `target/lib` instead of the recorded `target/deep` after an
+injected query failure. Both contained matching files, and the fixture inherited
+the filesystem's unsorted enumeration before the production fallback took its
+first match.
+
+The fixture captures the real `find` output in a private per-process file and
+sorts that output under `LC_ALL=C`, preserving the tool's raw status before the
+configured fault is returned. Its argument trace and all original receipt bytes
+remain checked. The suite also forces reverse tool output; a valid mutation
+that removes the fixture sort must break those same receipts. These synthetic
+checks cover query, transport and status policies. Real SDK staging, provider
+loading and device inference require their own evidence.
+
+### QNN Community test fails with a spaced PATH
+
+The last `test-qnn-community-zip.sh` case reports empty output, no `rc=0` and zero fake downloads,
+while the same unchanged suite passes with a Linux-only PATH. Its old `_run` word-split a string
+of environment assignments; a PATH entry such as `Program Files` became another `env` argument
+before Bash could run the resolver. The fixture now supplies per-call bindings as individually
+quoted environment values and tests both plain and spaced PATH/cache/extract directories.
+All original selection cases remain covered; three valid unquoting mutations reject the broken
+transport on the deliberately spaced case. Fake download/extraction tests do not grade real SDK
+downloads, installation or inference. A diagnostic clean-PATH pass does not replace a failed full
+preflight result.
+
+
+### IREE AVX512 ukernel says it was compiled without avx512f
+
+**Symptom.** `conv_nchwc_x86_64_avx512_base.c` fails on `_mm512_loadu_ps`, `_mm512_fmadd_ps` or `_mm512_storeu_ps`. Its command contains both `/clang:-march=x86-64-v3` and `/arch:AVX512`.
+
+**Cause.** clang-cl forwards the explicit baseline `-march` after interpreting its MSVC-style architecture option. Moving the arguments does not restore the missing AVX512 features.
+
+**Fix.** `Set-IreeX86KernelCmakeFlags` adds the five explicit clang-cl AVX512-base feature flags to upstream's dispatched target options before configuration. GNU/MSVC options and all other targets remain unchanged. Missing, changed or partially patched input fails; repeated patching is byte-identical. Keep the baseline and the kernels enabled. The small compiler reproduction does not prove the shipped Windows compiler, complete IREE, runtime dispatch or GPU execution; those still need their actual builds and acceptance checks.

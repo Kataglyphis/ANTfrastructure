@@ -32,7 +32,7 @@ logger:
     aiodhcpwatcher: critical
 
 homeassistant:
-  # One file per feature in packages/ (packages/ansible_update.yaml: the weekly Ansible run).
+  # One file per feature in packages/ (packages/catcam_performance.yaml: the cat cams' model time).
   packages: !include_dir_named packages
   customize:
     # Tasmota counters arrive without the metadata the Energy dashboard needs.
@@ -128,6 +128,28 @@ rest:
         icon: mdi:camera-off
         # The cat cam's own words when its camera delivers no picture, "ok" while it does.
         value_template: "{{ value_json.problem or 'ok' }}"
+      # Its /healthz stats; state_class makes the recorder keep long-term statistics (CON253).
+      - name: Cat cam Modellzeit
+        unique_id: catcam_model_ms
+        unit_of_measurement: ms
+        state_class: measurement
+        icon: mdi:timer-outline
+        availability: "{{ value_json.stats.model_ms is number }}"
+        value_template: "{{ value_json.stats.model_ms | round(1) }}"
+      - name: Cat cam Bildrate
+        unique_id: catcam_capture_fps
+        unit_of_measurement: fps
+        state_class: measurement
+        icon: mdi:camera-timer
+        availability: "{{ value_json.stats.capture_fps is number }}"
+        value_template: "{{ value_json.stats.capture_fps | round(1) }}"
+      - name: Cat cam CPU
+        unique_id: catcam_cpu_percent
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:cpu-64-bit
+        availability: "{{ value_json.stats.cpu_percent is number }}"
+        value_template: "{{ value_json.stats.cpu_percent | round(1) }}"
     binary_sensor:
       - name: Katze im Bild
         unique_id: catcam_cat_in_view
@@ -137,7 +159,7 @@ rest:
         unique_id: catcam_online
         device_class: connectivity
         value_template: "{{ value_json.ok }}"
-  # The second cat cam, at the feeding trough (tabblscatcam); its address stays in secrets.yaml.
+  # The second cat cam, at the feeding trough (catcam-2); its address stays in secrets.yaml.
   - resource: !secret catcam_futtertrog_healthz_url
     scan_interval: 30
     timeout: 10
@@ -172,6 +194,28 @@ rest:
         icon: mdi:camera-off
         # The cat cam's own words when its camera delivers no picture, "ok" while it does.
         value_template: "{{ value_json.problem or 'ok' }}"
+      # Its /healthz stats; state_class makes the recorder keep long-term statistics (CON253).
+      - name: Cat cam Futtertrog Modellzeit
+        unique_id: catcam_futtertrog_model_ms
+        unit_of_measurement: ms
+        state_class: measurement
+        icon: mdi:timer-outline
+        availability: "{{ value_json.stats.model_ms is number }}"
+        value_template: "{{ value_json.stats.model_ms | round(1) }}"
+      - name: Cat cam Futtertrog Bildrate
+        unique_id: catcam_futtertrog_capture_fps
+        unit_of_measurement: fps
+        state_class: measurement
+        icon: mdi:camera-timer
+        availability: "{{ value_json.stats.capture_fps is number }}"
+        value_template: "{{ value_json.stats.capture_fps | round(1) }}"
+      - name: Cat cam Futtertrog CPU
+        unique_id: catcam_futtertrog_cpu_percent
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:cpu-64-bit
+        availability: "{{ value_json.stats.cpu_percent is number }}"
+        value_template: "{{ value_json.stats.cpu_percent | round(1) }}"
     binary_sensor:
       - name: Katze am Futtertrog
         unique_id: catcam_futtertrog_cat_in_view
@@ -181,7 +225,7 @@ rest:
         unique_id: catcam_futtertrog_online
         device_class: connectivity
         value_template: "{{ value_json.ok }}"
-  # The third cat cam, in the living room (mintberrycrunch, riscv64); its address stays in secrets.yaml.
+  # The third cat cam, in the living room (sbc-1, riscv64); its address stays in secrets.yaml.
   - resource: !secret catcam_mintberry_healthz_url
     scan_interval: 30
     timeout: 10
@@ -214,6 +258,28 @@ rest:
         icon: mdi:camera-off
         # The cat cam's own words when its camera delivers no picture, "ok" while it does.
         value_template: "{{ value_json.problem or 'ok' }}"
+      # Its /healthz stats; state_class makes the recorder keep long-term statistics (CON253).
+      - name: Cat cam Wohnzimmer Modellzeit
+        unique_id: catcam_mintberry_model_ms
+        unit_of_measurement: ms
+        state_class: measurement
+        icon: mdi:timer-outline
+        availability: "{{ value_json.stats.model_ms is number }}"
+        value_template: "{{ value_json.stats.model_ms | round(1) }}"
+      - name: Cat cam Wohnzimmer Bildrate
+        unique_id: catcam_mintberry_capture_fps
+        unit_of_measurement: fps
+        state_class: measurement
+        icon: mdi:camera-timer
+        availability: "{{ value_json.stats.capture_fps is number }}"
+        value_template: "{{ value_json.stats.capture_fps | round(1) }}"
+      - name: Cat cam Wohnzimmer CPU
+        unique_id: catcam_mintberry_cpu_percent
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:cpu-64-bit
+        availability: "{{ value_json.stats.cpu_percent is number }}"
+        value_template: "{{ value_json.stats.cpu_percent | round(1) }}"
     binary_sensor:
       - name: Katze im Wohnzimmer
         unique_id: catcam_mintberry_cat_in_view
@@ -244,12 +310,6 @@ counter:
 
 lovelace:
   dashboards:
-    ansible-update:
-      mode: yaml
-      title: Ansible
-      icon: mdi:ansible
-      show_in_sidebar: true
-      filename: dashboards/ansible.yaml
     katze-cam:
       mode: yaml
       title: Katze

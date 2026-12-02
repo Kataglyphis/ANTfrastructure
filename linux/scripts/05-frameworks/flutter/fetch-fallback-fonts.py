@@ -64,6 +64,18 @@ def check_against_engine(rows: Sequence[tuple[str, str, str]], requested: list[s
     return problems
 
 
+def print_generations(path: Path) -> int:
+    """<lock file>TAB<family>/<version>/<file> for each of the lock's rows: the set a build places."""
+    lock = _fetcher()
+    try:
+        lines = [f"{path.name}\t{url.removeprefix(GSTATIC)}\n" for _sha, _name, url in lock.read_lock(path)]
+    except (OSError, lock.FetchError) as exc:
+        sys.stderr.write(f"{exc}\n")
+        return 2
+    sys.stdout.write("".join(lines))
+    return 0
+
+
 def print_lock(families: list[str], requested: list[str]) -> int:
     """Lock lines for every chunk of these families, hashed from a fresh download."""
     wanted = [rel for rel in requested if rel.split("/")[0] in families]
@@ -92,6 +104,11 @@ def default_cache() -> Path:
     if os.getenv("KATAGLYPHIS_FONT_CACHE"):
         return Path(os.environ["KATAGLYPHIS_FONT_CACHE"])
     return Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "kataglyphis-fonts"
+
+
+def default_store(given: Path | None) -> Path | None:
+    """--store, else $KATAGLYPHIS_FONT_STORE, else none."""
+    return given or (Path(os.environ[STORE_ENV]) if os.getenv(STORE_ENV) else None)
 
 
 def place(
@@ -135,7 +152,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--store", type=Path, help=f"read-only copy the image's SDK stage filled; default: ${STORE_ENV}")
     parser.add_argument("--check", action="store_true", help="only compare the lock with the engine's list; fetch nothing")
     parser.add_argument("--print-lock", nargs="+", metavar="FAMILY", help="print lock lines for every chunk of these families and exit")
+    parser.add_argument("--print-generations", action="store_true", help="print each font path of the lock after the lock's name; needs no engine")
     args = parser.parse_args(argv)
+    # The smoke test reads the set a build places from here, so the shell never parses the lock itself.
+    if args.print_generations:
+        return print_generations(args.lock)
     data = engine_data(args.engine_data)
     if data is None:
         sys.stderr.write(f"no engine font list at {args.engine_data or '<Flutter SDK>/' + ENGINE_DATA.as_posix()}: pass --engine-data\n")
@@ -156,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"FAIL: {problem}\n")
     if problems or args.check:
         return 1 if problems else 0
-    store = args.store or (Path(os.environ[STORE_ENV]) if os.getenv(STORE_ENV) else None)
+    store = default_store(args.store)
     try:
         place(lock, rows, args.dest, args.cache or default_cache(), store)
     except lock.FetchError as exc:

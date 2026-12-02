@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
-# The shipped interpreters' runtime checks: venv bytecode and the bundle builder's relocated CPython.
+# The shipped interpreters' runtime checks: venv bytecode, the bundle builder's relocated CPython and the guide renderer's parser.
 
 # Sourced by smoke-runtime-image.sh; sets no shell options.
 _PYRT_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_PYRT_DARTDOC_LIB="${_PYRT_HERE}/../lib"
+
+# The smoke's one entry here, so a further interpreter check does not grow the frozen smoke-runtime-image.sh.
+check_python_runtime() {
+  check_venv_bytecode "$1" "$2"
+  check_relocatable_python "$1" "$2"
+  check_dartdoc_guide_parser "$1" "$2"
+}
 
 # uid 1001 cannot write __pycache__ into root-owned /opt/venv, so an uncompiled venv re-parses every start.
 check_venv_bytecode() {
@@ -40,6 +48,26 @@ check_relocatable_python() {
     pass "RELOCATABLE-PY: a moved copy of /usr/local's CPython runs on ${target_arch}"
   else
     fail "RELOCATABLE-PY: the image's CPython does not stage or run once moved on ${target_arch}; python-app-bundle.sh would fail"
+  fi
+  echo ""
+}
+
+# Inside the image dartdoc-build.sh fails rather than download, so /opt/venv must hold the pin it reads. docs/shared-script-libraries.md#the-parser-in-the-image
+check_dartdoc_guide_parser() {
+  local image_tag="$1" target_arch="$2" pin out=""
+  echo "--- Functional: /opt/venv carries the dartdoc guide renderer's parser (DARTDOC-PARSER) ---"
+  pin="$(bash -c 'source "$1" && _dartdoc_build_parser_pin "$2"' _ \
+    "${_PYRT_DARTDOC_LIB}/dartdoc-build.sh" "${_PYRT_DARTDOC_LIB}/dartdoc-guides.requirements.txt" 2>/dev/null)" || pin=""
+  if [ -n "${pin}" ]; then
+    out="$(_rt_run /opt/venv/bin/python3 -I -c 'import markdown_it; print("markdown_it", markdown_it.__version__)' 2>&1)" || true
+    printf '%s\n' "${out}" | sed 's/^/  /'
+  fi
+  if [ -z "${pin}" ]; then
+    fail "DARTDOC-PARSER: no markdown-it-py pin read from ${_PYRT_DARTDOC_LIB}/dartdoc-guides.requirements.txt, so the image goes unchecked"
+  elif [[ $'\n'"${out}"$'\n' == *$'\n'"markdown_it ${pin}"$'\n'* ]]; then
+    pass "DARTDOC-PARSER: /opt/venv/bin/python3 imports markdown-it-py ${pin} on ${target_arch}"
+  else
+    fail "DARTDOC-PARSER: /opt/venv/bin/python3 in ${image_tag} does not import markdown-it-py ${pin} on ${target_arch}; a docs build in the image fails before rendering a guide"
   fi
   echo ""
 }

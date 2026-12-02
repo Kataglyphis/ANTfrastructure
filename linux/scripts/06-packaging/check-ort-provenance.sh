@@ -5,9 +5,9 @@
 
 _ORT_CENSUS_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Where the Linux chain builds ORT (onnxruntime/build/lib/common.sh ORT_SRC_DIR, the android clone).
+# Where the Linux chain builds ORT: ORT_SRC_DIR, the android clone, and the plugin QNN EP's fork source and ort_core under 36-build-qnn-plugin-ep.sh's QNNEP_WORK_DIR.
 ort_census_chain_roots() {
-  printf '%s\n' /opt/onnxruntime /opt/onnxruntime-android
+  printf '%s\n' /opt/onnxruntime /opt/onnxruntime-android /tmp/onnxruntime-ep-qnn/seeds/onnxruntime-qnn /tmp/onnxruntime-ep-qnn/build/Release/_deps/ort_core-src
 }
 
 # The image components allowed to use ORT: name|file globs|G2 stamp. Anything else is UNREGISTERED.
@@ -16,11 +16,13 @@ ort_census_contract() {
     'opencv|libopencv_dnn.so*,libopencv_gapi.so*,cv2*.so|/opt/opencv5/ort-provenance/opencv.json' \
     'gstreamer|libgstonnx.so*|/opt/gstreamer/ort-provenance/gstreamer.json' \
     'ffmpeg|libavfilter.so*|/opt/ffmpeg/ort-provenance/ffmpeg.json' \
-    'genai|libonnxruntime-genai.so*,onnxruntime_genai*.so|/usr/local/lib/onnxruntime-genai/ort-provenance/genai.json'
+    'genai|libonnxruntime-genai.so*,onnxruntime_genai*.so|/usr/local/lib/onnxruntime-genai/ort-provenance/genai.json' \
+    'amdgpu-ep|libmigraphx-ep.so|/usr/local/lib/onnxruntime-ep-amdgpu/ort-provenance/amdgpu-ep.json' \
+    'tensorrt-ep|libonnxruntime_ep_tensorrt.so|/usr/local/lib/onnxruntime-ep-tensorrt/ort-provenance/tensorrt-ep.json'
 }
 
-# The chain ORT of a Linux image: its prefixes and the wheel manifest collect-artifacts.sh writes.
-_ORT_CENSUS_REFS="/usr/local/lib/onnxruntime-cpu /usr/local/lib/onnxruntime-gpu /usr/local/lib/onnxruntime-web /opt/android/onnxruntime"
+# The chain ORT of a Linux image, onnxruntime-ep-qnn included (the chain's build of Qualcomm's ORT fork, a root, not a consumer): docs/onnxruntime-single-source.md#a-plugin-ep-built-from-an-ort-fork-is-a-chain-root
+_ORT_CENSUS_REFS="/usr/local/lib/onnxruntime-cpu /usr/local/lib/onnxruntime-gpu /usr/local/lib/onnxruntime-web /opt/android/onnxruntime /usr/local/lib/onnxruntime-ep-qnn"
 _ORT_CENSUS_MANIFESTS="/usr/local/lib/onnxruntime-cpu/ort-provenance.sha256 /usr/local/lib/onnxruntime-gpu/ort-provenance.sha256 /usr/local/lib/onnxruntime-cpu/ort-provenance-free-threaded.sha256 /usr/local/lib/onnxruntime-gpu/ort-provenance-free-threaded.sha256"
 _ORT_CENSUS_CORES="/usr/local/lib/onnxruntime-cpu/lib/libonnxruntime.so.1 /usr/local/lib/onnxruntime-gpu/lib/libonnxruntime.so.1"
 # Reviewed image exceptions, '<arch>:<path>:<reason>' (check_ort_census); one that stops matching fails.
@@ -226,11 +228,49 @@ _ort_host_arch() {
 }
 
 _ort_census_usage() {
-  sed -n 's/^# \(Usage: .*\)$/\1/p; s/^# \(Defaults .*\)$/\1/p' "${BASH_SOURCE[0]}"
+  printf '%s\n' \
+    'Usage: check-ort-provenance.sh [--reference DIR]... [--manifest FILE]... [--exempt ARCH:PATH:WHY]... [--library-path DIR[:DIR...]] BUNDLE' \
+    '       check-ort-provenance.sh --image [--exempt ARCH:PATH:WHY]...' \
+    'Defaults: the reference is the chain ORT of the image this runs in; --library-path names bundle-relative directories.'
+}
+
+# A bundle launcher's library path in the probe's terms: paths below --root, never host paths. See docs/cross-build-verification.md#e-ort-single-source
+_ort_census_library_path() {  # <bundle> <DIR[:DIR...]> : /DIR[:/DIR...], or 2 with the reason
+  local base rest="$2:" entry inside out=""
+  base="$(CDPATH='' cd -- "$1" && pwd -P)" || { echo "check-ort-provenance: cannot enter the bundle $1" >&2; return 2; }
+  case ":${rest}" in
+    *::* | *$'\n'*) echo "check-ort-provenance: --library-path needs DIR[:DIR...] with no empty entry, not '$2'" >&2; return 2 ;;
+  esac
+  while [ -n "${rest}" ]; do
+    entry="${rest%%:*}"
+    rest="${rest#*:}"
+    case "/${entry}/" in
+      //*) echo "check-ort-provenance: --library-path entry '${entry}' is absolute; name it relative to the bundle root" >&2; return 2 ;;
+      */../*) echo "check-ort-provenance: --library-path entry '${entry}' leaves the bundle" >&2; return 2 ;;
+    esac
+    inside="$(CDPATH='' cd -- "$1/${entry}" 2>/dev/null && pwd -P)" || inside=""
+    # The physical directory: a link out of the bundle is a path the package does not carry.
+    case "${inside}/" in
+      "${base}"/*) inside="${inside#"${base}"}" ;;
+      *) echo "check-ort-provenance: --library-path entry '${entry}' is no directory inside $1" >&2; return 2 ;;
+    esac
+    out+=":${inside:-/}"
+  done
+  printf '%s\n' "${out#:}"
+}
+
+# <array name> <bundle> [DIR[:DIR...]]: the closure walker and bundle-loader.sh read a launcher path as the census does.
+ort_bundle_library_dirs() {
+  local -n _ort_dirs="$1"
+  local _ort_path
+  _ort_dirs=()
+  [ -n "${3:-}" ] || return 0
+  _ort_path="$(_ort_census_library_path "$2" "$3")" || return 2
+  IFS=':' read -r -a _ort_dirs <<< "${_ort_path}"
 }
 
 # The probe arguments for one bundle (G6): its root, and by default the chain ORT of the image this runs in.
-_ort_census_tree_args() {  # <root> <refs, one per line> <manifests, one per line>
+_ort_census_tree_args() {  # <root> <refs, one per line> <manifests, one per line> [library path, as _ort_census_library_path prints it]
   local d refs="$2" manifests="$3"
   if [ -z "${refs}" ]; then
     for d in ${_ORT_CENSUS_REFS}; do [ ! -d "${d}/lib" ] || refs+="${d}/lib"$'\n'; done
@@ -242,13 +282,14 @@ _ort_census_tree_args() {  # <root> <refs, one per line> <manifests, one per lin
     [ -z "${d}" ] || printf '%s\n' --ref-manifest "$(_ort_host_dir "$(dirname "${d}")")/$(basename "${d}")"
   done <<< "${manifests}"
   while IFS= read -r d; do printf '%s\n' --chain-root "${d}"; done < <(ort_census_chain_roots)
+  if [ -n "${4:-}" ]; then printf '%s\n' --ld-library-path "$4"; fi
 }
 
-_ort_census_run() {  # <label> <stamps armed> <probe args, one per line> <exemption>...
+_ort_census_run() {  # <label> <stamps armed> <probe args, one per line> <loader args, one per line> <exemption>...
   local label="$1" armed="$2" probe py verb path detail bad=0
   local -a args=()
-  mapfile -t args <<< "$3"
-  shift 3
+  mapfile -t args <<< "$3${4:+$'\n'}$4"
+  shift 4
   py="$(command -v python3 || command -v python)"
   probe="$(MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "${py}" "$(_ort_host_dir "${_ORT_CENSUS_HERE}")/ort_census_probe.py" \
     "${args[@]}")" || true
@@ -261,15 +302,28 @@ _ort_census_run() {  # <label> <stamps armed> <probe args, one per line> <exempt
   echo "ORT census PASS: every ONNX Runtime binary in ${label} is the chain build"
 }
 
+# G6 over one bundle; a stated launcher library path is taken on trust, the launcher itself is not read.
+_ort_census_bundle() {  # <root> <refs> <manifests> <library path stated 0|1> <library path> <exemption>...
+  local root="$1" refs="$2" manifests="$3" libset="$4" libpath="$5" loader_args="$6" label="$1" probe_path=""
+  shift 6
+  if [ "${libset}" = 1 ]; then
+    probe_path="$(_ort_census_library_path "${root}" "${libpath}")" || return 2
+    label+=" (library path ${libpath})"
+  fi
+  _ort_census_run "${label}" 0 "$(_ort_census_tree_args "${root}" "${refs}" "${manifests}" "${probe_path}")" "${loader_args}" "$@"
+}
+
 # G6 over one bundle; --image runs G1 over the system this runs in (what check_ort_census does in-image).
 ort_census_main() {
-  local root="" image=0 refs="" manifests=""
+  local root="" image=0 refs="" manifests="" libpath="" libset=0 loader_args=""
   local -a exempt=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --image) image=1; shift ;;
+      --ld-library-path) loader_args=$'--ld-library-path\n'"${2?--ld-library-path needs a bundle-relative loader path}"; shift 2 ;;
       --reference) refs+="${2:?--reference needs a directory}"$'\n'; shift 2 ;;
       --manifest) manifests+="${2:?--manifest needs a file}"$'\n'; shift 2 ;;
+      --library-path) libpath="${2-}"; libset=1; shift "$(($# > 1 ? 2 : 1))" ;;
       --exempt) exempt+=("${2:?--exempt needs ARCH:PATH:WHY}"); shift 2 ;;
       -h | --help) _ort_census_usage; return 0 ;;
       -*) echo "check-ort-provenance: unknown option $1" >&2; return 2 ;;
@@ -277,10 +331,14 @@ ort_census_main() {
     esac
   done
   if [ "${image}" = 1 ]; then
-    _ort_census_run / "$(ort_census_stamps_armed)" "$(ort_census_image_args)" \
+    if [ "${libset}" = 1 ]; then
+      echo "check-ort-provenance: --library-path describes a bundle's launcher; --image reads the system's own LD_LIBRARY_PATH" >&2
+      return 2
+    fi
+    _ort_census_run / "$(ort_census_stamps_armed)" "$(ort_census_image_args)" "${loader_args}" \
       ${_ORT_CENSUS_IMAGE_EXEMPT[@]+"${_ORT_CENSUS_IMAGE_EXEMPT[@]}"} ${exempt[@]+"${exempt[@]}"}
   elif [ -n "${root}" ] && [ -d "${root}" ]; then
-    _ort_census_run "${root}" 0 "$(_ort_census_tree_args "${root}" "${refs}" "${manifests}")" ${exempt[@]+"${exempt[@]}"}
+    _ort_census_bundle "${root}" "${refs}" "${manifests}" "${libset}" "${libpath}" "${loader_args}" ${exempt[@]+"${exempt[@]}"}
   else
     _ort_census_usage >&2
     return 2

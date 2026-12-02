@@ -5,10 +5,10 @@
 import argparse
 import base64
 import hashlib
+import importlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Protocol, TypedDict
 
 
@@ -56,6 +57,8 @@ class CheckArgs(EngineArgs, Protocol):
     workspace: str
     receipt: str
     replay: str | None
+    keep_build_outputs: bool
+    local_runtime_invocation: str | None
 
 
 class PromoteArgs(Protocol):
@@ -150,6 +153,10 @@ def validate_consumer(row: ConsumerSpec) -> None:
         raise ValueError("consumer ref must identify a branch")
 
 
+def supported_platform(platform: object) -> bool:
+    return isinstance(platform, str) and re.fullmatch(r"linux/(amd64|arm64|riscv64)", platform) is not None
+
+
 def read_plan(path: str | os.PathLike[str]) -> AcceptancePlan:
     plan = json.loads(Path(path).read_text(encoding="utf-8"))
     consumers = plan.get("consumers", [])
@@ -158,7 +165,7 @@ def read_plan(path: str | os.PathLike[str]) -> AcceptancePlan:
         raise ValueError("acceptance plan must contain unique, nonempty consumers")
     for row in consumers:
         validate_consumer(row)
-    if not re.fullmatch(r"linux/(amd64|arm64|riscv64)", plan.get("platform", "")):
+    if not supported_platform(plan.get("platform", "")):
         raise ValueError("acceptance platform must be a supported Linux architecture")
     if not 1 <= plan.get("timeout_seconds", 0) <= 7200:
         raise ValueError("acceptance timeout must be between 1 and 7200 seconds")
@@ -242,10 +249,20 @@ def validate_consumer_result(result: dict[str, Any], spec: ConsumerSpec) -> None
         raise ValueError("consumer evidence is missing")
 
 
-def validate_receipt(receipt: dict[str, Any], image: str, plan_path: str | os.PathLike[str]) -> dict[str, Any]:
+def validate_receipt(receipt: dict[str, Any], image: str, plan_path: str | os.PathLike[str], *, allow_local: bool = False) -> dict[str, Any]:
     plan = read_plan(plan_path)
-    image_parts(image)
-    if receipt.get("schema_version") != 1 or receipt.get("image") != image:
+    if allow_local:
+        if receipt.get('image_transport') != 'local':
+            raise ValueError('Local receipt transport is missing')
+        local_module().complete_plan(plan, read_plan(DEFAULT_PLAN))
+        local_module().validate_receipt(receipt, image, plan['platform'])
+    else:
+        if any(key.startswith('local_') for key in receipt):
+            raise ValueError('Local subject evidence cannot authorize registry promotion')
+        if receipt.get('image_transport', 'registry') != 'registry':
+            raise ValueError('Local acceptance cannot authorize registry promotion')
+        image_parts(image)
+    if receipt.get("schema_version") != (2 if allow_local else 1) or receipt.get("image") != image:
         raise ValueError("receipt belongs to another image or schema")
     if receipt.get("plan_sha256") != fingerprint(plan_path) or receipt.get("status") != "passed":
         raise ValueError("acceptance did not pass this exact plan")
@@ -259,28 +276,51 @@ def validate_receipt(receipt: dict[str, Any], image: str, plan_path: str | os.Pa
     return receipt
 
 
+def remove_container(args: EngineArgs, name: str, log: Path) -> None:
+    """Check engine-reported absence; this does not independently prove host-process reaping."""
+    removed = subprocess.run([args.engine, "rm", "--force", name], capture_output=True,
+                             text=True, timeout=60, check=False)
+    probe = subprocess.run([args.engine, "ps", "--all", "--filter", f"name={name}",
+                            "--format", "{{.Names}}"], capture_output=True, text=True, timeout=60, check=False)
+    evidence = {"container": name, "remove_exit_status": removed.returncode,
+                "probe_exit_status": probe.returncode}
+    with log.open("a", encoding="utf-8") as stream:
+        stream.write("\nacceptance cleanup: " + json.dumps(evidence, sort_keys=True) + "\n")
+        stream.write((removed.stdout or "") + (removed.stderr or ""))
+        stream.write((probe.stdout or "") + (probe.stderr or ""))
+    probe.check_returncode()
+    if name in (probe.stdout or "").splitlines():
+        raise ValueError(f"container {name} remains after removal exit {removed.returncode}")
+
+
 def restore_ownership(args: EngineArgs, platform: str, checkout: Path, owner: str, name: str, log: Path) -> None:
     command = [args.engine, "run", "--rm", "--pull", "never", "--name", name,
                "--platform", platform, "--user", "0:0", "-v", f"{checkout}:/workspace",
                "--entrypoint", "chown", args.image, "-hR", "--", owner, "/workspace"]
     try:
         with log.open("ab") as stream:
-            subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, timeout=120, check=True)
+            result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, timeout=120, check=False)
+            stream.write(f"\nacceptance ownership exit: {result.returncode}\n".encode())
+            result.check_returncode()
     finally:
-        subprocess.run([args.engine, "rm", "--force", name], capture_output=True, timeout=60, check=False)
+        remove_container(args, name, log)
 
 
 def cleanup_consumer(args: EngineArgs, platform: str, checkout: Path, owner: str | None,
                      name: str, log: Path, row: dict[str, Any]) -> None:
     try:
-        subprocess.run([args.engine, "rm", "--force", name], capture_output=True, timeout=60, check=False)
-    except (OSError, subprocess.SubprocessError) as error:
+        remove_container(args, name, log)
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
         row["container_cleanup_error"] = str(error)
     if owner is not None:
         try:
             restore_ownership(args, platform, checkout, owner, name + "-owner", log)
-        except (OSError, subprocess.SubprocessError) as error:
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
             row["ownership_error"] = str(error)
+
+
+class ConsumerFailed(ValueError):
+    """The consumer command itself exited nonzero; nothing else about the run is in doubt."""
 
 
 def run_consumer(args: EngineArgs, plan: AcceptancePlan, work: Path, index: int, spec: ConsumerSpec,
@@ -324,50 +364,121 @@ def run_consumer(args: EngineArgs, plan: AcceptancePlan, work: Path, index: int,
     if expected and row["resolved_locks"] != expected["resolved_locks"]:
         raise ValueError(f"{spec['name']}: dependency resolution changed during replay")
     if row["exit_code"] != 0:
-        raise ValueError(f"{spec['name']}: consumer smoke failed; see {log}")
+        raise ConsumerFailed(f"{spec['name']}: consumer smoke failed; see {log}")
     changes = git(checkout, "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=none")
     if changes:
         row["source_changes"] = changes
         raise ValueError(f"{spec['name']}: consumer modified tracked acceptance sources")
 
 
-def prune_consumer_checkouts(plan: AcceptancePlan, work: Path) -> None:
-    """A passed receipt keeps the logs; the checkouts (28 GB a run on 2026-10-29) are re-cloned by any replay."""
-    for spec in plan["consumers"]:
-        shutil.rmtree(work / spec["name"], ignore_errors=True)
+def run_consumer_once_more(args: EngineArgs, plan: AcceptancePlan, work: Path, index: int, spec: ConsumerSpec,
+                           row: dict[str, Any], expected: dict[str, Any] | None, rootless: bool) -> None:
+    """A failed command runs once more without its build outputs, so a network blip upstream cannot fail the image; both attempts stay in the receipt."""
+    try:
+        run_consumer(args, plan, work, index, spec, row, expected, rootless)
+        return
+    except ConsumerFailed:
+        first = work / (spec["name"] + ".attempt-1.log")
+        (work / (spec["name"] + ".log")).replace(first)
+        attempt = {key: row[key] for key in ("exit_code", "seconds") if key in row}
+        attempt.update(log=str(first), log_sha256=fingerprint(first))
+        discard_build_outputs(work / spec["name"])
+        row.clear()
+        row.update(name=spec["name"], command=spec["command"], exit_code=None, first_attempt=attempt)
+    run_consumer(args, plan, work, index, spec, row, expected, rootless)
+
+
+def discard_build_outputs(checkout: Path) -> None:
+    """Untracked files only: the versioned sources and Git stores stay, as the acceptance invariants require."""
+    git(checkout, "clean", "-ffdxq")
+    git(checkout, "submodule", "foreach", "--quiet", "--recursive", "git clean -ffdxq")
+
+
+def discard_passed_build_outputs(work: Path, spec: ConsumerSpec, row: dict[str, Any]) -> None:
+    """A passed consumer's build output is tens of GB (OxidANT's target/ alone 49 GB)."""
+    try:
+        discard_build_outputs(work / spec["name"])
+    except (OSError, subprocess.SubprocessError) as error:
+        row["build_output_cleanup_error"] = str(error)
+
+
+def local_module() -> ModuleType:
+    directory = Path(__file__).resolve().parent
+    sys.path.insert(0, str(directory))
+    module = importlib.import_module('image_acceptance_local')
+    if module.__file__ is None or Path(module.__file__).resolve() != directory / 'image_acceptance_local.py':
+        raise ValueError('Local acceptance companion belongs to another checkout')
+    return module
+
+
+def acceptance_transport(args: CheckArgs, plan: AcceptancePlan) -> bool:
+    local = bool(getattr(args, 'local_runtime_invocation', None))
+    if local:
+        local_module().validate_reference(args.image)
+        local_module().complete_plan(plan, read_plan(DEFAULT_PLAN))
+        if any(path.exists() or path.is_symlink() for path in [Path(args.workspace), Path(args.receipt)]):
+            raise ValueError('Local acceptance requires a fresh workspace and receipt')
+    else:
+        image_parts(args.image)
+    return local
+
+
+def prepare_acceptance_image(args: CheckArgs, plan: AcceptancePlan, work: Path, receipt: dict[str, Any],
+                             previous: dict[str, Any] | None, local: bool) -> None:
+    if local:
+        receipt['local_subject'] = local_module().prepare(args.engine, args.image, plan['platform'],
+                                                        args.local_runtime_invocation, work)
+        receipt['local_alias_receipt'] = str(work / 'local-image-alias.json')
+        receipt['local_alias_sha256'] = fingerprint(work / 'local-image-alias.json')
+        if previous and previous['local_subject'] != receipt['local_subject']:
+            raise ValueError('Local replay producer or image identity changed')
+    else:
+        started = time.monotonic()
+        subprocess.run([args.engine, 'pull', '--platform', plan['platform'], args.image], check=True, timeout=1800)
+        receipt['pull_seconds'] = round(time.monotonic() - started, 3)
+
+
+def finish_acceptance_image(args: CheckArgs, plan: AcceptancePlan, receipt: dict[str, Any], local: bool) -> None:
+    if local:
+        receipt['local_subject_after'] = local_module().recheck(args.engine, args.image, plan['platform'],
+                                                              args.local_runtime_invocation, receipt['local_subject'])
 
 
 def check(args: CheckArgs) -> None:
-    image_parts(args.image)
     plan = read_plan(args.plan)
+    local = acceptance_transport(args, plan)
     work = Path(args.workspace).resolve()
     work.mkdir(parents=True, exist_ok=True)
     if git(ROOT, "status", "--porcelain"):
         raise ValueError("commit the hub tooling before creating an acceptance receipt")
-    receipt = {"schema_version": 1, "image": args.image, "plan_sha256": fingerprint(args.plan),
+    receipt = {"schema_version": 2 if local else 1, "image": args.image, "plan_sha256": fingerprint(args.plan),
                "hub_revision": git(ROOT, "rev-parse", "HEAD"), "platform": plan["platform"],
                "status": "failed", "consumers": []}
+    if local:
+        receipt['image_transport'] = 'local'
     previous = None
     if args.replay:
         previous = json.loads(Path(args.replay).read_text(encoding="utf-8"))
-        validate_receipt(previous, args.image, args.plan)
+        validate_receipt(previous, args.image, args.plan, allow_local=local)
         if previous["hub_revision"] != receipt["hub_revision"]:
             raise ValueError("replay must use the hub revision recorded by the receipt")
     receipt["started_at"] = datetime.now(UTC).isoformat()
     try:
-        pull_started = time.monotonic()
-        subprocess.run([args.engine, "pull", "--platform", plan["platform"], args.image], check=True, timeout=1800)
-        receipt["pull_seconds"] = round(time.monotonic() - pull_started, 3)
+        prepare_acceptance_image(args, plan, work, receipt, previous, local)
         engine_info = subprocess.run([args.engine, "info"], text=True, capture_output=True, check=True, timeout=60).stdout
         rootless = sys.platform.startswith("linux") and "rootless" in engine_info
         for index, spec in enumerate(plan["consumers"]):
             row = {"name": spec["name"], "command": spec["command"], "exit_code": None}
             receipt["consumers"].append(row)
             expected = previous["consumers"][index] if previous else None
-            run_consumer(args, plan, work, index, spec, row, expected, rootless)
+            run_consumer_once_more(args, plan, work, index, spec, row, expected, rootless)
+            if not getattr(args, "keep_build_outputs", False):
+                discard_passed_build_outputs(work, spec, row)
+        finish_acceptance_image(args, plan, receipt, local)
         receipt["status"] = "passed"
-        prune_consumer_checkouts(plan, work)
-    except (ValueError, OSError, subprocess.SubprocessError) as exc:
+        validate_receipt(receipt, args.image, args.plan, allow_local=local)
+    except (AssertionError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        receipt["status"] = "failed"
         receipt["error"] = str(exc)
     output = Path(args.receipt)
     receipt["finished_at"] = datetime.now(UTC).isoformat()
@@ -375,7 +486,20 @@ def check(args: CheckArgs) -> None:
     output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     if receipt["status"] != "passed":
         raise ValueError(receipt["error"])
-    validate_receipt(receipt, args.image, args.plan)
+    validate_receipt(receipt, args.image, args.plan, allow_local=local)
+
+
+
+def materialize_plan(source: str, output: str, platform: str) -> None:
+    """Keep the full consumer contract and preserve each platform plan as a no-replace run artifact."""
+    plan = read_plan(source)
+    if not supported_platform(platform):
+        raise ValueError("unsupported consumer platform")
+    plan["platform"] = platform
+    destination = Path(output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with destination.open("x", encoding="utf-8") as stream:
+        stream.write(json.dumps(plan, indent=2) + "\n")
 
 
 def manifest_descriptor(entry: object) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -449,6 +573,10 @@ def promote(args: PromoteArgs) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
+    plan = commands.add_parser("plan", help="preserve the complete consumer plan for another platform")
+    plan.add_argument("--plan", default=str(DEFAULT_PLAN))
+    plan.add_argument("--platform", required=True)
+    plan.add_argument("--output", required=True)
     resolve = commands.add_parser("resolve")
     resolve.add_argument("image")
     test = commands.add_parser("check")
@@ -457,13 +585,17 @@ def main() -> None:
     test.add_argument("--workspace", required=True)
     test.add_argument("--receipt", required=True)
     test.add_argument("--engine", default=os.environ.get("NERDCTL_BIN", "nerdctl"))
+    test.add_argument("--keep-build-outputs", action="store_true", help="keep each passed consumer's build outputs; a failed one keeps them anyway")
     test.add_argument("--replay", help="recheck the image, source SHAs and dependency locks in a passed receipt")
+    test.add_argument("--local-runtime-invocation", help="bind an unpublished FINAL wrapper to its successful runtime; local receipts cannot promote")
     publish = commands.add_parser("promote")
     publish.add_argument("--receipt", required=True)
     publish.add_argument("--plan", default=str(DEFAULT_PLAN))
     publish.add_argument("--target", required=True)
     args = parser.parse_args()
-    if args.action == "resolve":
+    if args.action == "plan":
+        materialize_plan(args.plan, args.output, args.platform)
+    elif args.action == "resolve":
         repository, tag = image_parts(args.image, pinned=False)
         digest = Registry(repository).manifest(tag)[2]
         print(f"ghcr.io/{repository}@{digest}")

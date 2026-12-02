@@ -19,6 +19,8 @@ verify_onnxruntime_core_header() { printf 'header <%s> <%s> <%s>\n' "$@" >> "$ca
 copy_onnx_libraries_to_output() { printf 'library <%s> <%s> <%s>\n' "$@" >> "$calls"; }
 ensure_onnxruntime_symlink() { printf 'symlink <%s>\n' "$1" >> "$calls"; }
 symlink_output_libraries_into_usr_local() { printf 'publish <%s>\n' "$1" >> "$calls"; }
+# CON191's DNNL staging; test-onnx-dnnl-runtime.sh tests it, here only its call.
+stage_onnx_dnnl_runtime() { printf 'dnnl <%s>\n' "$3" >> "$calls"; }
 
 for variant in cpu amd nvidia; do
   t_case "$variant preserves both source files byte-for-byte"
@@ -29,6 +31,7 @@ for variant in cpu amd nvidia; do
   t_assert_ok cmp "${source_dir}/ThirdPartyNotices.txt" "${output}/licenses/ThirdPartyNotices.txt"
   t_assert_contains "$(cat "$calls")" "symlink <${output}>"
   t_assert_contains "$(cat "$calls")" "publish <${output}>"
+  t_assert_contains "$(cat "$calls")" "dnnl <${output}>"
 done
 
 t_case 'rebuilding replaces stale notices with the current checkout text'
@@ -38,11 +41,9 @@ t_assert_eq 0 "$(t_rc stage_onnx_native_licenses "$source_dir" "${work}/cpu outp
 t_assert_ok cmp "${source_dir}/LICENSE" "${work}/cpu output/licenses/LICENSE"
 t_assert_ok cmp "${source_dir}/ThirdPartyNotices.txt" "${work}/cpu output/licenses/ThirdPartyNotices.txt"
 
-t_case 'the actual CPU and both GPU entries send their own output and checked-out source to the shared finalizer'
+t_case 'the actual CPU and GPU entries send their own output and checked-out source to the shared finalizer'
 t_assert_contains "$(cat "${ORT}/30-build-native.sh")" 'finalize_onnx_native_output "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" "${NATIVE_CPU_OUTPUT_DIR}" "${ORT_SRC_DIR}"'
-for script in 30-build-native-amd.sh 30-build-native-nvidia.sh; do
-  t_assert_contains "$(cat "${ORT}/${script}")" 'finalize_onnx_native_output "${NATIVE_GPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" "${NATIVE_GPU_OUTPUT_DIR}" "${ORT_SRC_DIR}"'
-done
+t_assert_contains "$(cat "${ORT}/30-build-native-nvidia.sh")" 'finalize_onnx_native_output "${NATIVE_GPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" "${NATIVE_GPU_OUTPUT_DIR}" "${ORT_SRC_DIR}"'
 
 for file in LICENSE ThirdPartyNotices.txt; do
   t_case "a missing or empty ${file} fails before publishing symlinks"

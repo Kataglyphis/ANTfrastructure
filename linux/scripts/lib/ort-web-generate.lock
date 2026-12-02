@@ -1,0 +1,4 @@
+# SmolLM2-135M-Instruct's int8 web export for ort-web-generate-ci.sh, and the contract that release ships.
+# sha256                                                          file                                         url
+ea4d8b6816a7326d4f2147fc1f89edec2f548de9ddbfd41e21ff1534e87cc81a  smollm2_135m_instruct-web.tar.xz             https://github.com/Kataglyphis/ModelANT/releases/download/smollm2_135m_instruct_web-v1/smollm2_135m_instruct-web.tar.xz
+63a2f4622caa84e9cf2798649c4fbee16ec912fb928a79b22c4cac3874546d72  smollm2_135m_instruct_web.contract.tar.gz  https://github.com/Kataglyphis/ModelANT/releases/download/smollm2_135m_instruct_web-v1/smollm2_135m_instruct_web.contract.tar.gz

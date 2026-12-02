@@ -46,7 +46,8 @@ NAME_BEFORE = re.compile(r"(operator\s*(?:\(\s*\)|[^\s(\w]+)|~?[A-Za-z_$][\w$]*"
 TRAIL = re.compile(r"(?:\s|const\b|volatile\b|mutable\b|override\b|final\b|try\b"
                    r"|noexcept\b(?:\s*\([^()]*\))?|throw\s*\([^()]*\)|&&?|\[\[[^\]]*\]\]"
                    r"|->[^;{}]*|requires\b[^;{}]*|async\*?|sync\*|:.*)*", re.DOTALL)
-INIT_TAIL = re.compile(r":[^;]*[\w>]\s*$")
+# A single colon starts the list; `::` in a trailing return type or argument does not.
+INIT_TAIL = re.compile(r"(?<!:):(?!:)(?:[^;:]|::)*[\w>]\s*$")
 NOT_NAMES = {"if", "for", "while", "switch", "catch", "return", "sizeof", "alignof", "alignas",
              "decltype", "noexcept", "requires", "throw", "static_assert", "typeof", "defined",
              "__attribute__", "__declspec", "assert"}
@@ -149,6 +150,8 @@ def _dart_raw_end(text: str, m: re.Match[str]) -> int:
     return newline if 0 <= newline < end else end
 
 
+# Opener groups that start a comment or a preprocessor line rather than a literal.
+COMMENTS = {"line", "block", "nested", "directive"}
 _ENDS: dict[str, Callable[[str, re.Match[str]], int]] = {
     "line": _line_end,
     "block": lambda t, m: _block_end(t, m, False),
@@ -170,13 +173,14 @@ def literal_end(text: str, m: re.Match[str]) -> int:
     return _ENDS[str(m.lastgroup)](text, m)
 
 
-def mask(text: str, lang: str) -> str:
+def mask(text: str, lang: str, keep_comments: bool = False) -> str:
     """Comments and literals blanked to spaces with newlines kept, so braces and line numbers stay code-true."""
     opener, out, pos = OPENERS[lang], [], 0
     while (m := opener.search(text, pos)) is not None:
         end = max(literal_end(text, m), m.end())
         out.append(text[pos:m.start()])
-        out.append(_NOT_BLANK.sub(" ", text[m.start():end]))
+        span = text[m.start():end]
+        out.append(span if keep_comments and m.lastgroup in COMMENTS else _NOT_BLANK.sub(" ", span))
         pos = end
     out.append(text[pos:])
     return "".join(out)
@@ -210,6 +214,12 @@ def _depth0(text: str) -> str:
 
 def c_like_name(header: str) -> tuple[str, int] | None:
     """(name, offset) when `header` is a C, C++ or Dart function signature, else None."""
+    found = _signature(header)
+    return found[:2] if found else None
+
+
+def _signature(header: str) -> tuple[str, int, int] | None:
+    """(name, offset, parameter list's closing paren) of a C, C++ or Dart signature, else None."""
     for start, end in _paren_groups(header):
         named = NAME_BEFORE.search(header, 0, start)
         if named is None or re.split(r"::|\.", named.group(1))[-1].strip() in NOT_NAMES:
@@ -218,7 +228,7 @@ def c_like_name(header: str) -> tuple[str, int] | None:
             continue
         if "=" in _depth0(header[:named.start()]):
             return None
-        return " ".join(named.group(1).split()), named.start(1)
+        return " ".join(named.group(1).split()), named.start(1), end
     return None
 
 
@@ -234,7 +244,9 @@ def _dart_name(header: str) -> tuple[str, int] | None:
 
 def _c_member_init(header: str) -> bool:
     """A `{` after `Foo() : member` initialises the member; the body comes later."""
-    return INIT_TAIL.search(header) is not None and c_like_name(header) is not None
+    found = _signature(header)
+    # Only after the parameter list: an access label's colon before it starts no initialiser.
+    return found is not None and INIT_TAIL.search(header, found[2] + 1) is not None
 
 
 NAMERS: dict[str, Callable[[str], tuple[str, int] | None]] = {
@@ -302,6 +314,11 @@ def functions(text: str, lang: str) -> list[tuple[str, int, int]]:
     return out
 
 
+def is_test_body(rel: str, lang: str, name: str) -> bool:
+    """A Dart test file's main(): its length is the number of tests, not product code."""
+    return lang == "dart" and name == "main" and rel.endswith("_test.dart")
+
+
 def _blank_span(lines: list[list[str]], start: tuple[int, int], end: tuple[int, int],
                 stub: str) -> None:
     """Blank a token span in place, leaving `stub` at its start so a string still reads as one."""
@@ -315,7 +332,14 @@ def _blank_span(lines: list[list[str]], start: tuple[int, int], end: tuple[int, 
     first[start[1]:start[1] + len(stub)] = list(stub)
 
 
-def _python_masked(text: str) -> list[str]:
+def strings_masked(text: str, lang: str) -> list[str]:
+    """Source lines with every string literal blanked and comments kept; `lang` is a LANGUAGES value or "python"."""
+    if lang == "python":
+        return _python_masked(text, keep_comments=True)
+    return mask(text, lang, keep_comments=True).split("\n")
+
+
+def _python_masked(text: str, keep_comments: bool = False) -> list[str]:
     """Source lines with comments dropped and every string, f-strings included, reduced to `""`."""
     lines = [list(line) for line in text.split("\n")]
     open_ends = {getattr(tokenize, n) for n in ("FSTRING_START", "TSTRING_START") if hasattr(tokenize, n)}
@@ -323,7 +347,8 @@ def _python_masked(text: str) -> list[str]:
     starts: list[tuple[int, int]] = []
     for tok in tokenize.generate_tokens(io.StringIO(text).readline):
         if tok.type == tokenize.COMMENT:
-            _blank_span(lines, tok.start, tok.end, "")
+            if not keep_comments:
+                _blank_span(lines, tok.start, tok.end, "")
         elif tok.type == tokenize.STRING and not starts:
             _blank_span(lines, tok.start, tok.end, '""')
         elif tok.type in open_ends:

@@ -179,6 +179,94 @@ function Invoke-GitClone {
     }
 }
 
+function Get-GitPinnedFetchResult {
+    param([string]$RepoUrl, [string]$SourceDir, [string]$Commit, [switch]$Recursive)
+    $steps = @(
+        @{ Arguments = @('init', $SourceDir) }
+        @{ Arguments = @('-C', $SourceDir, 'remote', 'add', 'origin', $RepoUrl) }
+        @{ Arguments = @('-C', $SourceDir, 'fetch', '--depth=1', '--no-tags', 'origin', $Commit) }
+        @{ Arguments = @('-C', $SourceDir, 'checkout', '--detach', $Commit) }
+    )
+    if ($Recursive) { $steps += @{ Arguments = @('-C', $SourceDir, 'submodule', 'update', '--init', '--recursive', '--depth', '1') } }
+    $output = [Collections.Generic.List[object]]::new()
+    $code = 1
+    foreach ($step in $steps) {
+        $arguments = $step.Arguments
+        $savedPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $lines = @(& git -c fetch.fsckObjects=true @arguments 2>&1)
+            $code = $LASTEXITCODE
+        } finally { $ErrorActionPreference = $savedPreference }
+        foreach ($line in $lines) { $output.Add($line) }
+        if ($code -ne 0) { break }
+    }
+    return [pscustomobject]@{ ExitCode = $code; Output = $output.ToArray() }
+}
+
+function Assert-GitCommitPin {
+    param([AllowEmptyString()][string]$ExpectedCommit)
+    if ($ExpectedCommit -cnotmatch '^[0-9a-f]{40}$') { throw 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT must be a full lowercase Git commit.' }
+}
+
+function Assert-GitSourceCommit {
+    param([string]$SourceDir, [string]$ExpectedCommit)
+    $actual = @(& git -C $SourceDir rev-parse --verify HEAD 2>&1)
+    if ($LASTEXITCODE -ne 0 -or $actual.Count -ne 1 -or $actual[0] -cne $ExpectedCommit) { throw "ONNX source commit mismatch: expected $ExpectedCommit, got $($actual -join ' ')." }
+}
+
+function Invoke-PinnedSourceClone {
+    param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$RepoUrl,
+        [Parameter(Mandatory)][string]$FallbackRepoUrl, [Parameter(Mandatory)][string]$Ref,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$ExpectedCommit,
+        [Parameter(Mandatory)][int]$MaxAttempts, [Parameter(Mandatory)][int]$InitialDelaySeconds)
+    Assert-GitCommitPin -ExpectedCommit $ExpectedCommit
+    try {
+        $null = Invoke-GitClone -RepoUrl $RepoUrl -Tag $Ref -SourceDir $SourceDir -Recursive `
+            -MaxAttempts $MaxAttempts -InitialDelaySeconds $InitialDelaySeconds
+    } catch {
+        Write-Warning "Primary ONNX clone failed; fetching the pinned commit from $FallbackRepoUrl. Original failure: $($_.Exception.Message)"
+        Reset-SourceBuildDirectory -Path $SourceDir
+        $fallback = Get-GitPinnedFetchResult -RepoUrl $FallbackRepoUrl -SourceDir $SourceDir -Commit $ExpectedCommit -Recursive
+        if ($fallback.ExitCode -ne 0) {
+            throw "Pinned ONNX fallback failed (exit $($fallback.ExitCode)): $(($fallback.Output | Select-Object -Last 10) -join [Environment]::NewLine)"
+        }
+    }
+    Assert-GitSourceCommit -SourceDir $SourceDir -ExpectedCommit $ExpectedCommit
+    return $true
+}
+
+function Assert-OrtSourcePin {
+    param([string]$Version, [AllowEmptyString()][string]$ExpectedCommit)
+    Assert-GitCommitPin -ExpectedCommit $ExpectedCommit
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'ONNX source version must be a release version.' }
+}
+
+function Assert-OrtSourceIdentity {
+    param([string]$SourceDir, [string]$Version, [string]$ExpectedCommit,
+        [ValidateSet('VERSION_NUMBER', 'VERSION_INFO')][string]$VersionFile = 'VERSION_NUMBER')
+    Assert-GitSourceCommit -SourceDir $SourceDir -ExpectedCommit $ExpectedCommit
+    $actualVersion = (Get-Content -LiteralPath (Join-Path $SourceDir $VersionFile) -Raw -ErrorAction Stop).Trim()
+    if ($actualVersion -cne $Version) { throw "ONNX source version mismatch: expected $Version, got $actualVersion." }
+}
+
+function Invoke-OrtSourceClone {
+    param(
+        [Parameter(Mandatory)][string]$SourceDir,
+        [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$ExpectedCommit,
+        [string]$RepoUrl = 'https://github.com/microsoft/onnxruntime.git',
+        [string]$FallbackRepoUrl = 'https://github.com/ROCm/onnxruntime.git',
+        [ValidateSet('VERSION_NUMBER', 'VERSION_INFO')][string]$VersionFile = 'VERSION_NUMBER',
+        [int]$MaxAttempts = 3, [int]$InitialDelaySeconds = 10
+    )
+    Assert-OrtSourcePin -Version $Version -ExpectedCommit $ExpectedCommit
+    $null = Invoke-PinnedSourceClone -SourceDir $SourceDir -RepoUrl $RepoUrl -FallbackRepoUrl $FallbackRepoUrl `
+        -Ref "v$Version" -ExpectedCommit $ExpectedCommit -MaxAttempts $MaxAttempts -InitialDelaySeconds $InitialDelaySeconds
+    Assert-OrtSourceIdentity -SourceDir $SourceDir -Version $Version -ExpectedCommit $ExpectedCommit -VersionFile $VersionFile
+    return $true
+}
+
 function Get-CMakeRocmIsolationArgs {
     # TheRock's bin is on PATH on the rocm lane, so CMake would take its flatbuffers/zlib for non-HIP builds.
     if ($env:GPU_TYPE -ne 'rocm') { return @() }
@@ -251,6 +339,15 @@ function Get-SourceCmakeTargetArgs {
     return $cmakeArgs
 }
 
+function Get-SourceCmakeIsaArgs {
+    # The ISA floor as _FLAGS_INIT, for clang-cl only (`/clang:` is its spelling); a caller's own CMAKE_<LANG>_FLAGS replaces it.
+    param([string]$TargetArch, [string]$CCompiler = 'clang-cl', [string]$CxxCompiler = 'clang-cl')
+    $flags = Get-WindowsTargetSimdFlags -Arch $TargetArch
+    if ([string]::IsNullOrWhiteSpace($flags)) { return @() }
+    if ((Split-Path -Leaf $CCompiler) -notmatch '^clang-cl(\.exe)?$' -or (Split-Path -Leaf $CxxCompiler) -notmatch '^clang-cl(\.exe)?$') { return @() }
+    return @("-DCMAKE_C_FLAGS_INIT=$flags", "-DCMAKE_CXX_FLAGS_INIT=$flags")
+}
+
 function Invoke-CmakeConfigure {
     param(
         [Parameter(Mandatory)]
@@ -287,6 +384,7 @@ function Invoke-CmakeConfigure {
         -CxxCompiler $CxxCompiler -Linker $Linker -Archiver $Archiver)
     $cmakeArgs += @(Get-SourceCmakeLauncherArgs)
     $cmakeArgs += @(Get-SourceCmakeTargetArgs -TargetArch $TargetArch -AllowRocmPrefix:$AllowRocmPrefix)
+    $cmakeArgs += @(Get-SourceCmakeIsaArgs -TargetArch $TargetArch -CCompiler $CCompiler -CxxCompiler $CxxCompiler)
     if ($ExtraArgs.Count -gt 0) { $cmakeArgs += $ExtraArgs }
 
     Write-Host "CMake configure: $($cmakeArgs -join ' ')"
@@ -305,6 +403,16 @@ function Invoke-CmakeConfigure {
     }
     Assert-CmakeArgsConsumed -BuildDir $BuildDir -PassedArgs $ExtraArgs
     return $true
+}
+
+function Invoke-CmakeConfigureLogged {
+    # The configure teed into a log on the persistent mount, which outlives a failed solve; returns the log's path.
+    param([Parameter(Mandatory)][string]$LogName, [Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$BuildDir,
+        [Parameter(Mandatory)][string]$InstallPrefix, [string]$BuildType = 'Release', [string[]]$ExtraArgs = @())
+    $log = Get-PersistentBuildLogPath -Name $LogName -FallbackDir (Split-Path -Parent $BuildDir)
+    Invoke-CmakeConfigure -SourceDir $SourceDir -BuildDir $BuildDir -InstallPrefix $InstallPrefix -BuildType $BuildType -ExtraArgs $ExtraArgs 2>&1 |
+        Tee-Object -FilePath $log | Out-Host
+    return $log
 }
 
 function Assert-CmakeArgsConsumed {
@@ -1314,9 +1422,8 @@ function Resolve-QnnSdk {
         }
     }
     return @{
-        Home      = $home_
-        LibDir    = $libDir
-        CmakeArgs = @('-Donnxruntime_USE_QNN=ON', "-Donnxruntime_QNN_HOME=$($home_ -replace '\\', '/')")
+        Home   = $home_
+        LibDir = $libDir
     }
 }
 
@@ -2043,6 +2150,54 @@ function Invoke-NinjaBuildWithRetry {
     Invoke-NinjaInstall -Install:$Install -BuildDir $BuildDir -InstallConfig $InstallConfig
 }
 
+function Get-SevenZipSkippedLink {
+    # An exit 2 made only of 7-Zip's in-tree link refusals; any other error fails the extraction.
+    param(
+        # 7-Zip prints blank lines.
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Output,
+        [Parameter(Mandatory)][int]$ExitCode,
+        [Parameter(Mandatory)][string]$Archive
+    )
+    if ($ExitCode -eq 0) { return }
+    $errors = @($Output -match '^ERROR: ')
+    $links = @($errors -match '^ERROR: Dangerous link path was ignored : ' | ForEach-Object { ($_ -split ' : ')[1] })
+    if ($ExitCode -ne 2 -or $errors.Count -eq 0 -or $links.Count -ne $errors.Count) {
+        $why = if ($errors.Count) { $errors } else { $Output | Select-Object -Last 5 }
+        throw "7z extraction of '$Archive' failed (exit $ExitCode): $($why -join '; ')"
+    }
+    return $links
+}
+
+function Get-OrtPluginEpCmakeArgs {
+    # The ORT C++ API throws, so retain exceptions while aligning warning policy with the chain.
+    param([Parameter(Mandatory)][string]$Python)
+    $cxx = (@('/EHsc', '/WX-', '/clang:-Wno-invalid-specialization', '/clang:-Wno-unused-value', (Get-WarningNoiseSuppressionFlags)) | Where-Object { $_ }) -join ' '
+    $py = $Python -replace '\\', '/'
+    return @("-DCMAKE_CXX_FLAGS:STRING=$cxx", '-DCMAKE_COMPILE_WARNING_AS_ERROR=OFF', '-DCMAKE_POLICY_VERSION_MINIMUM:STRING=3.5',
+        "-DPython_EXECUTABLE:FILEPATH=$py", "-DPython3_EXECUTABLE:FILEPATH=$py")
+}
+
+function Get-OrtChainPrefixFile {
+    # A plugin EP stage runs after ORT in the same RUN, so a missing chain file means that stage did not run.
+    param([Parameter(Mandatory)][string]$OrtPrefix, [Parameter(Mandatory)][string]$Name)
+    $hit = @('bin', 'lib' | ForEach-Object { Join-Path $OrtPrefix "$_\$Name" } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+    if ($hit.Count -eq 0) { throw "the chain ORT at $OrtPrefix holds no $Name (Build-OnnxFromSource.ps1 runs first)" }
+    return $hit[0]
+}
+
+function Save-VerifiedSourceArchive {
+    # A pin (Name, Version, Url, Sha256) downloaded, checked and extracted; returns the source root.
+    param([Parameter(Mandatory)]$Pin, [Parameter(Mandatory)][string]$Archive, [Parameter(Mandatory)][string]$Destination, [scriptblock]$SkippedLinkResolver)
+    # Invoke-DownloadWithRetry reads an empty hash as no check.
+    if ("$($Pin.Sha256)" -notmatch '^[0-9A-Fa-f]{64}$') { throw "$($Pin.Name) $($Pin.Version) has no 64-hex SHA256: refusing to fetch it unverified" }
+    Invoke-DownloadWithRetry -Url $Pin.Url -DestinationPath $Archive -Description "$($Pin.Name) $($Pin.Version)" -ExpectedSha256 $Pin.Sha256
+    $extract = @{ Archive = $Archive; Destination = $Destination; RemoveIntermediateTar = $true }
+    if ($SkippedLinkResolver) { $extract['SkippedLinkResolver'] = $SkippedLinkResolver }
+    $root = Expand-SourceTarball @extract
+    Remove-Item -LiteralPath $Archive -Force
+    return $root
+}
+
 function Expand-SourceTarball {
     param(
         [Parameter(Mandatory)][string]$Archive,
@@ -2656,9 +2811,22 @@ function Import-BuildHandoff {
 }
 
 function Clear-BuildScratch {
-    # Best-effort: build scratch in the container profile is dead weight in an exported image.
+    # Unused SDK platforms can exhaust the Windows layer importer.
     [CmdletBinding()]
     param()
+    if (-not [string]::IsNullOrWhiteSpace($env:TEMP_DIR)) {
+        if (-not [IO.Path]::IsPathFullyQualified($env:TEMP_DIR)) { throw 'TEMP_DIR must be absolute before scrubbing QNN SDK extraction.' }
+        $qnnExtract = Join-Path $env:TEMP_DIR 'qnn-sdk-extract'
+        if (Test-Path -LiteralPath $qnnExtract) {
+            foreach ($scratchPath in @($env:TEMP_DIR, $qnnExtract)) {
+                if ((Get-Item -LiteralPath $scratchPath -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    throw "QNN SDK scratch must not be a reparse point: $scratchPath"
+                }
+            }
+            Remove-Item -LiteralPath $qnnExtract -Recurse -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $qnnExtract) { throw "QNN SDK extraction remains after cleanup: $qnnExtract" }
+        }
+    }
     $targets = @(
         ($env:TEMP + '\*'),
         'C:\Windows\Temp\*',
@@ -2799,8 +2967,14 @@ Export-ModuleMember -Function @(
     'Disable-ContainerWindowsUpdate',
     'Invoke-ShieldedNative',
     'Invoke-GitClone',
+    'Invoke-OrtSourceClone',
+    'Invoke-PinnedSourceClone',
+    'Assert-OrtSourcePin',
+    'Assert-OrtSourceIdentity',
     'Reset-SourceBuildDirectory',
     'Invoke-CmakeConfigure',
+    'Get-SourceCmakeIsaArgs',
+    'Invoke-CmakeConfigureLogged',
     'Get-SourceBuildSccache',
     'Get-CMakeRocmIsolationArgs',
     'Assert-CmakeArgsConsumed',
@@ -2871,6 +3045,10 @@ Export-ModuleMember -Function @(
     'Add-SourceRegexGuard',
     'Edit-SourceRegexText',
     'Invoke-NinjaBuildWithRetry',
+    'Get-SevenZipSkippedLink',
+    'Save-VerifiedSourceArchive',
+    'Get-OrtChainPrefixFile',
+    'Get-OrtPluginEpCmakeArgs',
     'Expand-SourceTarball',
     'Initialize-ExtractedGitRepo',
     'Import-CanonicalVersions',
@@ -2912,8 +3090,9 @@ Export-ModuleMember -Function @(
     'Get-FreeThreadedWheelImportFinding',
     'Save-FreeThreadedWheel',
     'Get-FreeThreadedStoreFinding',
-    # Re-exported from WindowsPythonWheel.Common for the build scripts' same-build check, and the pin.
+    # Re-exported from WindowsPythonWheel.Common for the build scripts' same-build and wheel-member checks, and the pin.
     'Get-WheelMemberDifference',
+    'Get-WheelEntryHash',
     'Get-PinnedPythonVersion',
     'Test-PythonImport',
     'Remove-SourceBuildTree',
@@ -2963,6 +3142,7 @@ Export-ModuleMember -Function @(
     'Get-LibMachineArg',
     'Get-WindowsTargetSimdFlags',
     'Get-WindowsTargetKernelSimdFlags',
+    'Get-WindowsTargetRustFlags',
     'Get-MlasKernelTuPattern',
     'Get-MlasKernelTuMinimum',
     'Get-CMakeCrossArgs',

@@ -95,6 +95,23 @@ runs:
                  "Pick another drive, or lower required-free-gb if you know the image is smaller.")
         }
 
+        # windowsfilter refuses ReFS, which some windows-2025-vs2026 runners give D: (2026-12-02): stage an NTFS VHDX there.
+        if ($vol.FileSystemType -eq 'ReFS') {
+          $used = @(Get-Volume | Where-Object DriveLetter | ForEach-Object { [string]$_.DriveLetter })
+          $letter = [string](@('R','S','T','U','V','W','X','Y') | Where-Object { $_ -notin $used } | Select-Object -First 1)
+          if (-not $letter) { throw "${drive}: is ReFS and no drive letter is free for an NTFS VHDX." }
+          $vhdx = "${drive}:\docker-ntfs.vhdx"
+          $maxMb = [int64](($vol.SizeRemaining / 1MB) - 10240)
+          $dp = Join-Path $env:RUNNER_TEMP 'docker-vhdx.txt'
+          @("create vdisk file=`"$vhdx`" maximum=$maxMb type=expandable", "select vdisk file=`"$vhdx`"", 'attach vdisk',
+            'create partition primary', 'format fs=ntfs quick label=docker', "assign letter=$letter") | Set-Content -LiteralPath $dp -Encoding ascii
+          diskpart /s $dp | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "diskpart could not stage an NTFS VHDX on ${drive}: (exit $LASTEXITCODE)." }
+          $dataRoot = "${letter}:" + $dataRoot.Substring(2)
+          $drive = $letter
+          Write-Host "${vhdx} holds the data-root as NTFS ${letter}: ($maxMb MB, expandable); data-root is now $dataRoot."
+        }
+
         # Stop first: moving the data-root under a running daemon corrupts its view of existing layers.
         $service = Get-Service -Name $svc -ErrorAction SilentlyContinue
         if (-not $service) {
@@ -105,6 +122,8 @@ runs:
           Stop-Service -Name $svc -Force
           (Get-Service -Name $svc).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(120))
         }
+        # A Stopped service can leave dockerd exiting, whose pid file then fails the next start.
+        Get-Process -Name dockerd -ErrorAction SilentlyContinue | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue
 
         New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
 
@@ -127,7 +146,12 @@ runs:
         Write-Host "Wrote $cfgPath :"; Get-Content $cfgPath | Write-Host
 
         Write-Host "Starting service '$svc'..."
-        Start-Service -Name $svc
+        try { Start-Service -Name $svc -ErrorAction Stop }
+        catch {
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = $svc } -MaxEvents 10 -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host ("  [{0}] {1}" -f $_.TimeCreated, $_.Message) }
+          throw
+        }
 
         # A Running service is not yet a daemon accepting commands.
         $deadline = (Get-Date).AddSeconds($timeout)

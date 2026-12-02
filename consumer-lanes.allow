@@ -1,0 +1,5 @@
+# consumer-lanes: `<lane> | <reason>` for a lane the hub runs another way; see docs/code-quality-tooling.md#consumer-lanes-consumer-lanes
+lint-gates | the hub's lint gates are preflight.sh slugs, which linux-x64.yml runs on every push and pull request
+code-quality-report | preflight.sh holds the same measurements as ratchets (code-size, code-complexity, code-dupes, comment-size) on every push and pull request
+python-static | preflight.sh runs the locked Ruff and ty (python-lint, python-types) on every push and pull request
+powershell-quality | windows-x64.yml runs the parse gate, PSScriptAnalyzer and complexity -Strict over windows/ on push and pull request

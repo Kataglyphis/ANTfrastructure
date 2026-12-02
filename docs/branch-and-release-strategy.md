@@ -19,6 +19,10 @@ today: [`ci-build-triggers.md`](ci-build-triggers.md).
 5. **Every push to `main` makes a release, if every lane is green.** `release.yml`
    runs all lanes once more on that commit and publishes `v<version>` only if all pass.
 
+Every lane workflow has `workflow_dispatch`, and the hub's Linux x64 and Windows x64 quality
+workflows expose manual dispatch. Every push to `main` runs every lane again and releases
+`v<version>` only when all are green.
+
 ## Asking for a lane in a commit message
 
 Write `[ci <word>]` anywhere in the message. A lane's name is its workflow file name
@@ -179,6 +183,13 @@ name) and `{machine}` (`x86_64`, `aarch64`, `riscv64`). An options file holds it
 quoted one fails, since it would match nothing. `tests/test-collect-release-assets.sh` runs the
 script over each consumer's uploads with that consumer's options, the `<repo>.options` blocks there.
 
+A Windows package step writes a copyleft binary's exact sources to `packages/source-offer/` (the
+[FFmpeg source offer](consumer-image-contract.md#the-ffmpeg-source-offer)). Every lane uploads the same
+files, so a byte-identical copy there is collected once. A different one of the same name still fails.
+Each `<owner>-sources.json` collected from there must find every file it names in the release, with
+its recorded SHA-256 (`check-source-offer.py`); otherwise the release stops. Outside `source-offer/`
+the one-name rule is unchanged.
+
 ## Supplementing a release
 
 `shared/python/attach_release_assets.py` attaches a flat set of already-verified files to an existing published release. Pass `--repo`, `--tag`, the full expected `--revision` commit and `--assets` directory; authenticate `gh` with `contents: write`. The helper resolves annotated tags, requires the tag to name that exact commit, reads all existing asset pages and fails on a name collision. It never uses `--clobber`. `--check-only` checks the release and tag before expensive work; repeat `--expected-name` to check prospective names then too. `--dry-run` lists files without contacting GitHub or proving that a release exists. The caller must bind and verify every asset before calling it. A failed upload can leave a subset attached, and a retry then stops on those existing names rather than replacing them.
@@ -312,3 +323,9 @@ A calling job looks the same in both:
 - **The release workflow does not move `main` itself.** `GITHUB_TOKEN` cannot be given
   the `workflows` permission, and GitHub refuses its pushes that bring in changes under
   `.github/workflows/`, which nearly every release has.
+
+## Release invariants
+
+Rules for publishing release assets. Each item is one rule.
+
+- Supplement an existing release only with `shared/python/attach_release_assets.py`: verify the tag's commit, reject name collisions and keep the original assets.

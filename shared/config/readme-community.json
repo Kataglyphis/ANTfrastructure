@@ -1,0 +1,24 @@
+{
+ "badges": [
+  {
+   "label": "Top language",
+   "href": "https://github.com/{owner}/{repo}",
+   "src": "https://img.shields.io/github/languages/top/{owner}/{repo}?style=flat-square"
+  },
+  {
+   "label": "YouTube",
+   "href": "https://www.youtube.com/channel/UC3LZiH4sZzzaVBCUV8knYeg",
+   "src": "https://img.shields.io/badge/YouTube-Kataglyphis-FF0000?logo=youtube&logoColor=white&style=flat-square"
+  },
+  {
+   "label": "X",
+   "href": "https://twitter.com/Cataglyphis_",
+   "src": "https://img.shields.io/badge/X-@Cataglyphis__-000000?logo=x&logoColor=white&style=flat-square"
+  },
+  {
+   "label": "Donate",
+   "href": "https://www.paypal.com/donate/?hosted_button_id=BX9AVVES2P9LN",
+   "src": "https://img.shields.io/badge/Donate-PayPal-00457C?logo=paypal&logoColor=white&style=flat-square"
+  }
+ ]
+}

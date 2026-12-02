@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Fail when a consumer's AGENTS.md, docs build list or BACKLOG.md no longer names what its tree holds.
+"""Fail when a consumer's AGENTS.md, docs build list, BACKLOG.md or parity manifest no longer matches its tree.
 
 It does not check prose accuracy: a stale sentence that still names the right file passes, and a CMake
 target built from a variable no literal set() or project() defines is not counted.
@@ -22,6 +22,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_scope
+import parity_manifest
 
 HUB = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AGENTS = "AGENTS.md"
@@ -308,6 +309,12 @@ def check_backlog(root: str, hub: str) -> Iterator[Finding]:
             yield Finding("backlog-lai", BACKLOG, 1, f"open {lai} of the hub's {LANGUAGE_AI} is missing")
 
 
+def check_parity(root: str) -> Iterator[Finding]:
+    """A parity manifest cell without a test, an approved n/a or an open row, and a matrix page that differs."""
+    for problem in parity_manifest.grade(root, frozenset(_all_tracked(root))):
+        yield Finding(*problem)
+
+
 def grade(root: str, hub: str, duplicates_only: bool) -> list[Finding]:
     """Every finding; the hub's AGENTS.md is a rulebook, so only the duplicate check applies to it."""
     if not os.path.isfile(os.path.join(root, AGENTS)):
@@ -321,6 +328,7 @@ def grade(root: str, hub: str, duplicates_only: bool) -> list[Finding]:
     findings += check_headings(agents, hub)
     findings += check_docs(root)
     findings += check_backlog(root, hub)
+    findings += check_parity(root)
     return findings
 
 

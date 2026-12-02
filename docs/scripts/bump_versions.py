@@ -58,6 +58,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     deepstream_pins,
     deepstream_trt_pins,
     gitleaks_pins,
+    gstreamer_git_wrap,
     gstreamer_wrap_pin,
     hailo_protobuf_version,
     lavapipe_pins,
@@ -66,12 +67,14 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     rocm_windows_tarball_url,
     spec_cargo_audit,
     spec_cargo_deny,
+    spec_cargo_mutants,
     spec_cargo_tarpaulin,
     spec_cuda,
     spec_cudnn,
     spec_dav1d,
     spec_deepstream,
     spec_deepstream_trt,
+    spec_ffmpeg_tag_commit,
     spec_flutter_rust_bridge,
     spec_gitleaks,
     spec_hailo_cppzmq,
@@ -79,6 +82,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_hailo_protobuf,
     spec_hailort,
     spec_lavapipe,
+    spec_libvpx_meson_commit,
     spec_llama_cpp_hip,
     spec_mold,
     spec_ort_webgpu_dxc,
@@ -102,6 +106,8 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     litecore_version_from_litert,
     litert_lm_gpu_pins,
     node_pins,
+    nsis_version_from_tag,
+    nsis_zip_sha256,
     protoc_from_protobuf_cmake,
     qairt_version_from_litert,
     spec_abseil,
@@ -119,11 +125,14 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_hadolint,
     spec_litecore,
     spec_litert_lm,
+    spec_llvm_commit,
     spec_node,
+    spec_nsis,
     spec_nuget,
     spec_ollama,
     spec_osv_scanner,
     spec_pandoc,
+    spec_pester,
     spec_psscriptanalyzer,
     spec_pwsh,
     spec_python,
@@ -131,6 +140,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_renovate_node,
     spec_rust,
     spec_shellcheck,
+    spec_tvm_commit,
     spec_ubuntu_digest,
     spec_uv,
     spec_vulkan,
@@ -258,6 +268,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     # Keys whose bump also moves a paired *_SHA256, which a Renovate datasource cannot compute.
     ("PWSH_VERSION", spec_pwsh, "windows base (full — pwsh is layer 1) + linux package pwsh layer"),
     ("PSSCRIPTANALYZER_VERSION", spec_psscriptanalyzer, "linux package pwsh layer"),
+    ("PESTER_VERSION", spec_pester, "linux package pwsh layer"),
     ("GIT_VERSION", spec_git, "windows base scoop layer"),
     ("NUGET_VERSION", spec_nuget, "windows toolchain run (cheap)"),
     ("UV_VERSION", spec_uv, "linux base uv layer + tail"),
@@ -277,15 +288,22 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("CARGO_AUDIT_VERSION", spec_cargo_audit, "linux package image cargo QA layer"),
     ("CARGO_DENY_VERSION", spec_cargo_deny, "linux package image cargo QA layer"),
     ("CARGO_TARPAULIN_VERSION", spec_cargo_tarpaulin, "linux package image cargo QA layer"),
+    ("CARGO_MUTANTS_VERSION", spec_cargo_mutants, "linux package image cargo QA layer (amd64)"),
     ("WASM_PACK_VERSION", spec_wasm_pack, "linux package image web-lane layer"),
     ("LAVAPIPE_VERSION", spec_lavapipe, "windows lavapipe ICD (amd64 + arm64)"),
     ("FLUTTER_VERSION", spec_flutter, "linux sdk flutter layer"),
+    # Commits of tags Renovate moves: the sweep runs after Renovate in the same call.
+    ("LLVM_COMMIT", spec_llvm_commit, "linux toolchain LLVM source build (with LLVM_RELEASE)"),
+    ("TVM_COMMIT", spec_tvm_commit, "linux sdk + windows TVM source builds (with TVM_REF)"),
+    ("LIBVPX_MESON_COMMIT", spec_libvpx_meson_commit, "windows GStreamer media branch (with GSTREAMER_VERSION)"),
+    ("FFMPEG_TAG_COMMIT", spec_ffmpeg_tag_commit, "linux media + windows media-core FFmpeg source builds (with FFMPEG_VERSION)"),
     ("ANDROID_NDK_VERSION", spec_android_ndk, "linux android stage (every android library)"),
     ("LITECORE_VERSION", spec_litecore, "linux android litert stage"),
     ("QNN_SDK_VERSION", spec_qnn_sdk, "linux media arm64 (onnxruntime, genai, tvm, app wheelhouse)"),
     ("WIX_VERSION", spec_wix, "windows base scoop layer"),
     ("WIX_UI_EXT_VERSION", spec_wix_ui, "windows base scoop layer"),
     ("WIX_FIREWALL_EXT_VERSION", spec_wix_firewall, "windows final stage"),
+    ("NSIS_VERSION", spec_nsis, "windows final stage"),
     ("PYTHON_VERSION", spec_python, "linux+windows toolchain CPython builds (same-minor only)"),
     ("VULKAN_VERSION", spec_vulkan, "linux base/sdk + windows scoop layer + windows rocm sdk loader"),
     ("GSTREAMER_VERSION", spec_gstreamer, "linux media gstreamer stage (+ android universal)"),
@@ -349,6 +367,9 @@ MANUAL = [
     "LITERT_TFLITE_PROTOC_VERSION",
     # No reliable programmatic source, platform choices, or deliberate pins.
     "TENSORRT_VERSION", "TENSORRT_LINUX_CUDA", "MIGRAPHX_VERSION",
+    # Source package/API versions are re-derived with MIGraphX requirements, not bumped independently.
+    "MIGRAPHX_ROCM_CMAKE_VERSION", "MIGRAPHX_CK_HOST_VERSION",
+    "MIGRAPHX_ROCMLIR_VERSION", "MIGRAPHX_ROCMLIR_DIALECT_API_VERSION",
     # Windows rocm lane: slaved to MIGRAPHX_WINDOWS_COMMIT's requirements.txt, re-derived with it.
     "MIGRAPHX_WINDOWS_ABSEIL_VERSION", "MIGRAPHX_WINDOWS_PROTOBUF_VERSION",
     "MIGRAPHX_WINDOWS_MSGPACK_VERSION", "MIGRAPHX_WINDOWS_SQLITE_VERSION", "MIGRAPHX_WINDOWS_SQLITE_YEAR",
@@ -412,7 +433,7 @@ def wheel_url_keys(env: dict[str, str]) -> set[str]:
 def derived_keys() -> dict[str, str]:
     """Version keys a spec writes as extras of its owning key, read from the tables those specs walk."""
     out = {ver: "CUDA_VERSION" for ver, _, _ in _CUDA_WINDOWS_ARM64_COMPONENTS}
-    out.update({ver: "DEEPSTREAM_VERSION" for ver, _, _ in _DEEPSTREAM_OSS_DEPS})
+    out.update({key: "DEEPSTREAM_VERSION" for ver, commit, _ in _DEEPSTREAM_OSS_DEPS for key in (ver, commit)})
     return out
 
 
@@ -420,8 +441,6 @@ def derived_keys() -> dict[str, str]:
 SHA_PAIR_EXEMPT = {
     # Slaved to TENSORRT_VERSION; the Windows lane downloads the zip and the hash is re-measured from it.
     "TENSORRT_ZIP_SHA256",
-    # Slaved to LIBVPX_MESON_COMMIT, which moves with GSTREAMER_VERSION's vpx.wrap; re-measured from the archive.
-    "LIBVPX_MESON_SHA256",
     # Slaved to the DirectML nuget ORT's packages.config names; a mismatch is the signal to re-read its licence.
     "DIRECTML_NUPKG_SHA256",
     # Always-latest bootstrap installers: the hash is re-reviewed by hand on each deliberate update.
@@ -440,6 +459,11 @@ SHA_PAIR_EXEMPT = {
     "ORT_AMDGPU_EP_JSON_SHA256", "ORT_AMDGPU_EP_ZLIB_SHA256", "ORT_AMDGPU_EP_PROTOBUF_SHA256",
     "ORT_AMDGPU_EP_ABSEIL_SHA256", "ORT_AMDGPU_EP_ONNX_SHA256", "ORT_AMDGPU_EP_FLATBUFFERS_SHA256",
     "ORT_AMDGPU_EP_RANGE_V3_SHA256",
+    # Slaved to the MANUAL ORT_QNN_EP_VERSION (the fork's tag tarball), re-measured by hand.
+    "ORT_QNN_EP_SOURCE_SHA256",
+    # Slaved to ORT_TENSORRT_EP_COMMIT (the plugin's commit tarball and its CMakeLists GIT_TAGs), re-measured by hand.
+    "ORT_TENSORRT_EP_SOURCE_SHA256", "ORT_TENSORRT_EP_PROTOBUF_SHA256", "ORT_TENSORRT_EP_ONNX_SHA256",
+    "ORT_TENSORRT_EP_GSL_SHA256", "ORT_TENSORRT_EP_FLATBUFFERS_SHA256",
     # Slaved to the Renovate-moved PY_PSUTIL_VERSION; Build-TargetSdistWheel.ps1 stops the arm64 merge until it moves too.
     "PY_PSUTIL_SDIST_SHA256",
 }
@@ -527,6 +551,14 @@ def _parse_args() -> argparse.Namespace:
         "--audit-unclassified", action="store_true",
         help="Offline: fail when a pin-file key is in no tier, derivation, wheel group, "
              "renovate annotation or the non-version filter (the --check self-audit, as a gate).")
+    ap.add_argument(
+        "--audit-coverage", action="store_true",
+        help="Offline: print who updates each pin (one renovate-local.sh run, --write-all, or a hand edit), the "
+             "hand-moved pins whose owner one run moves, and pins outside the pin files; fail on a pin with no "
+             "class or a stale FOLLOWS/STANDALONE row (bump_coverage.py).")
+    ap.add_argument("--coverage-json", default="", help="with --audit-coverage: also write the per-key table here")
+    ap.add_argument("--coverage-brief", action="store_true",
+                    help="with --audit-coverage: counts, drift and outside pins only, as renovate-local.sh prints them")
     return ap.parse_args()
 
 
@@ -630,18 +662,10 @@ def _print_manual(env: dict[str, str]) -> None:
 
 
 def unclassified_keys(env: dict[str, str]) -> list[str]:
-    """Keys in no tier, derivation, wheel group, renovate annotation or the non-version filter."""
-    covered = ({k for k, _, _ in SAFE} | {k for k, _ in REPORT} | set(MANUAL) | renovate_owned()
-               | set(derived_keys()) | wheel_url_keys(env))
-    nonversion = re.compile(
-        r"(SHA256|^ORT_|_ENABLE_|^USE_|^FAST_UBUNTU|^IMAGE_REGISTRY_PREFIX$"
-        r"|^CROSS_DEFAULT_ARCHES$|^VENV_PATH$|_OUTPUT_DIR$|^GSTREAMER_PREFIX$"
-        r"|_COMMIT$|_ASSET$|^CUDA_ARCHITECTURES$|^WINDOWS_TARGET_ARCH(ES)?$"
-        r"|^CI_IMAGE_|^ANDROID_TARGET_ABI$|^GENAI_ALLOW_RISCV64$|^FT_TORCH_TWIN$|^JDK_PACKAGE$"
-        r"|^ROCM_WINDOWS_GFX_FAMILY$"  # a GPU target set, like CUDA_ARCHITECTURES
-        r"|^APP_REF$)"  # a tracked branch, resolved to a commit per run
-    )
-    return sorted(k for k in env if k not in covered and not nonversion.search(k))
+    """Keys bump_coverage.classify places in no class: no updater, owner pin or non-version match."""
+    import bump_coverage  # it imports this module, so only at call time
+
+    return sorted(k for k, (cls, _) in bump_coverage.classify(env).items() if cls == "UNCLASSIFIED")
 
 
 def _print_unclassified(env: dict[str, str]) -> None:
@@ -704,6 +728,10 @@ def main() -> int:
         return audit_sha_pairs()
     if args.audit_unclassified:
         return audit_unclassified()
+    if args.audit_coverage:
+        import bump_coverage  # it imports this module, so only at call time
+
+        return bump_coverage.audit_coverage(args.coverage_json, args.coverage_brief)
     if args.write_all:
         args.write = True
     global WRITE_MODE

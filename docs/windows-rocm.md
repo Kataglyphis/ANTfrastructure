@@ -6,11 +6,13 @@
 turn on ROCm and AMD-GPU features. Every one of them is gated on
 `(Get-GpuEnvironment).HasRocm`: the cpu and nvidia lanes keep their flags and outputs.
 
-**Nothing on this page has been seen executing on a GPU.** Windows containers get
-DirectX only, and on this host GPU passthrough is additionally blocked by the
-26100/26200 build skew ([windows-build-resources.md](windows-build-resources.md)). Every
-image check below is GPU-less: presence, linkage, listings, compile-only. GPU proof
-belongs on the bare host.
+**Nothing on this page has been seen executing on a GPU.** Microsoft supports
+DirectX acceleration only on supported Windows container bases; Server Core and
+Nano Server are excluded. Matching host/image builds alone do not establish GPU
+support. The earlier 26100/26200 experiment is historical, not a current host probe
+([windows-build-resources.md](windows-build-resources.md)). Every image check below
+is GPU-less: presence, linkage, listings, compile-only. HIP execution and the GPU
+checks described here still need the bare host.
 
 ## What the rocm lane enables
 
@@ -65,9 +67,9 @@ same configure/build flags as before.
 - `bk-windows-torch-rocm`
 - `bk-winamd64-rocm`
 
-A rocm run therefore never overwrites a default image. The cpu and nvidia tags have not moved;
-nvidia still shares the default names. A golden table in `Driver.Variant.Tests.ps1` locks both
-lanes on amd64 and arm64.
+ROCm and NVIDIA use separate `-rocm` and `-nvidia` tags; the CPU lane retains the
+default names. A golden table in `Driver.Variant.Tests.ps1` locks the mappings and
+supported architecture combinations. ROCm remains amd64-only.
 
 The old `bk-windows-rocm` tag is orphaned: remove it by hand (admin `nerdctl --namespace
 buildkit rmi`). Rocm runs from before this change wrote CPU-identical toolchain and media under
@@ -310,8 +312,8 @@ the missing registration.
 **Licences.** See [Redistribution](#redistribution) below.
 
 **Not proven by anything here:** that HIP code runs. Windows containers get DirectX/DirectML
-only, so a GPU check needs the bare host (Windows 11 25H2, with the RX 9070 XT re-enabled
-outside any build window):
+only on supported container bases, so the HIP checks below need a native Windows
+boot with the RX 9070 XT enabled after the live Linux build window:
 - `hipInfo`;
 - the family's `-tests` tarball;
 - a torch matmul compared against the CPU. This one is required, because upstream TheRock#8379
@@ -351,7 +353,7 @@ the clash back, it fails with the same 20 errors, and the overlay comes back fro
 ## ONNX Runtime WebGPU EP (rocm lane, spike)
 
 The rocm lane's chain ORT (built from source by `Build-OnnxFromSource.ps1`) is built **with
-ORT's in-tree WebGPU execution provider**, over Dawn's D3D12 backend. It replaced the PyPI
+ORT's WebGPU execution provider as a static plugin**, over Dawn's D3D12 backend. It replaced the PyPI
 `onnxruntime-ep-webgpu` 0.4.0 plugin the app venv carried for part of 2026-09-23: that
 plugin was ORT code built by Microsoft, which the ORT single-source rule forbids
 ([`onnxruntime-single-source.md`](onnxruntime-single-source.md)).
@@ -364,12 +366,14 @@ plugin was ORT code built by Microsoft, which the ORT single-source rule forbids
 - `ORT_WEBGPU=1` anywhere but the native rocm lane is a build error.
 - `ORT_ENABLE_WEBGPU` is the unrelated Linux knob; the Windows spike does not read it.
 
-**Why in-tree (`onnxruntime_USE_WEBGPU=ON`) and not the plugin build.**
-- The in-tree EP registers inside `onnxruntime.dll`, so `get_available_providers()` lists
-  `WebGpuExecutionProvider` in every interpreter and GenAI sees it with no extra call.
-- The plugin build (`onnxruntime_USE_EP_API_ADAPTERS`) makes a separate provider DLL that
-  each consumer must register with `register_execution_provider_library`, and GenAI
-  would not see it without its own registration. The in-tree build needs none of that.
+**Why the static plugin (`onnxruntime_WEBGPU_STATIC_PLUGIN=ON`) and not the separate plugin DLL.**
+- Since 2026-11-08 the EP is the plugin code (`onnxruntime_USE_EP_API_ADAPTERS=ON`), the
+  plugin EP system's form, linked into `onnxruntime.dll` (new in ORT 1.31.0). ORT registers it
+  at environment creation, so `get_available_providers()` lists `WebGpuExecutionProvider` in
+  every interpreter and GenAI sees it with no extra call, as with the in-tree EP before it.
+- The separate plugin DLL (`--use_webgpu shared_lib`) would need a
+  `register_execution_provider_library` call in each consumer and in GenAI. The configure gate
+  (`Get-OrtWebGpuConfigureFinding`) fails a build without both switches.
 - ORT's `onnxruntime_CUSTOM_DAWN_SRC_PATH` takes a pinned, pre-patched Dawn tree and turns
   Dawn's own dependency fetch off.
 
@@ -518,7 +522,7 @@ The cpu and nvidia lanes are configured exactly as before.
 - **Runtime comes from the host driver.** `amfrt64.dll` belongs to the AMD Adrenalin driver and is never shipped. FFmpeg's Windows `dlopen` searches only the exe directory and System32 (`compat/w32dlfcn.h:134-138`), so PATH does not help.
 - **Inside a container: UNVERIFIED.**
   - Microsoft supports only DirectX in Windows containers and lists Server Core images as not supported for GPU acceleration.
-  - On this host, container GPU passthrough is blocked by the 26100 image vs 26200 host build skew (docs/windows-build-resources.md).
+  - The earlier 26100/26200 experiment exposed no hardware adapter; matching builds would not make this Server Core base supported ([windows-build-resources.md](windows-build-resources.md)).
   - The only community recipe copies the AMF DLLs from `HostDriverStore` into System32, and reports no encode test.
   - Verify on the bare host with the exported `C:\runtime\ffmpeg` instead: `ffmpeg -f lavfi -i testsrc2 -c:v hevc_amf -f null -`.
 - **Driver floors:** 10-bit encode needs AMF runtime 1.4.32 or newer (driver 23.30); the decoder's bit-depth detection expects 1.4.36. Per-codec coverage on RX 9070 XT (gfx1201) is UNVERIFIED.
@@ -610,7 +614,7 @@ OpenCL builds against OpenCV's bundled `3rdparty/include/opencl/1.2` headers wit
 - **HIP for `cv::cuda`/`cudev` and HIP-in-UMat.** Only unmerged upstream PRs exist, validated on Linux only: opencv#29285/#29527 with contrib #4147/#4178, and opencv#29372.
 - **MIGraphX dnn backend** (opencv#29726). It is `NOT UNIX`-guarded, and no Windows MIGraphX exists.
 - **RPP HAL** (opencv#29505). Closed unmerged.
-- **GPU inside the container.** Microsoft supports only DirectX in Windows containers, and on this host the 26100/26200 build skew blocks GPU passthrough. Measure the OpenCL T-API on the bare host or on a 26100 host. See [windows-build-resources.md](windows-build-resources.md).
+- **GPU inside the container.** Microsoft supports DirectX acceleration on supported bases and excludes Server Core and Nano Server. The historical 26100/26200 experiment does not prove current GPU access. Measure the OpenCL T-API on the bare host; see [windows-build-resources.md](windows-build-resources.md).
 
 Upstream references, all at the 5.0.0 tag: `cmake/OpenCVDetectOpenCL.cmake`, `modules/core/src/opencl/runtime/opencl_core.cpp`, `CMakeLists.txt:333-344`, and TheRock's `win-tarball-list` (`bin/OpenCL.dll`, `bin/amdocl64.dll`; no `clAmd*`).
 
@@ -707,7 +711,7 @@ On cpu and nvidia, the Bazel command stays `build //runtime/engine:litert_lm_mai
 - `--help` lists `--backend`.
 
 **Limits.**
-- **No GPU run has been proven.** GPU in a Windows container needs process isolation plus `--device class/5B45201D-F2F2-4F3B-85BB-30FF1F953599`. That passthrough is blocked on this host by the build skew (`docs/windows-build-resources.md`). Microsoft also lists Server Core base images as unsupported for GPU acceleration.
+- **No GPU run has been proven.** Microsoft requires a supported base, process isolation and the DirectX device class; Server Core and Nano Server are excluded. Those flags and matching build numbers do not prove this image can use a GPU ([windows-build-resources.md](windows-build-resources.md)).
 - On the bare host, any D3D12 driver (AMD, NVIDIA or Intel) should work; upstream supports that path.
 - It is unverified whether Dawn accepts the WARP adapter a container can see.
 - Upstream `--backend` defaults to `gpu`. On the cpu and nvidia images, pass `--backend=cpu`.
@@ -824,6 +828,22 @@ It never calls `torch.cuda`, and `torch.cuda.is_available()` is False in the con
 
 Tests: `windows/scripts/tests/Torch.Rocm.Tests.ps1` and, for the source build's pure parts, `Torch.RocmSourceBuild.Tests.ps1`.
 
+### Torchvision host compiler cache
+
+The torchvision build venv applies the required `pytorch/001-torchvision-host-sccache.patch`
+before publishing its environment. `TORCHVISION_CXX_COMPILER_LAUNCHER` supplies one
+explicit sccache executable to the pinned Ninja host-CXX rule; compiler ABI probes
+still receive the original CC/CXX paths. HIP compilation, link rules and the shipped
+Torch wheel are unchanged. Missing sccache retains the existing uncached route;
+present sccache requires a clean or already-applied patch, so upstream drift fails.
+The patch is mounted only in the torchvision RUN to preserve the torch layer's key.
+
+The torchvision entry declares its own canonical `$scriptAssetRoot` before
+dot-sourcing the Torch builder. Its patch lookup follows the same checkout and
+flat-mount resolver contract. The unchanged native Windows parity suite checks
+the declaration's presence and source form; it does not run a wheel build or
+prove compiler-cache hits.
+
 ## llama.cpp HIP and Vulkan (`Dockerfile.rocm-llama`, rocm lane only)
 
 The stage installs two builds of the same llama.cpp tag, each in its own directory: the HIP
@@ -875,7 +895,7 @@ Measured 2026-10-07 at b11472 in a `:winamd64` container with TheRock 10.1.0 ins
 - `llama-cli --list-devices` exits 0 in 0.2 s with `ggml_cuda_init: failed to initialize ROCm: no ROCm-capable device is detected` and `Available devices: (none)`.
 
 **Limits.**
-- **Nothing proves a kernel runs.** Microsoft accelerates only DirectX inside Windows containers, and GPU passthrough on this host is blocked by the 26100/26200 build skew (see [windows-build-resources.md](windows-build-resources.md)).
+- **Nothing proves a kernel runs.** Microsoft documents DirectX acceleration on supported Windows container bases and excludes Server Core and Nano Server. HIP execution needs the bare host; the earlier 26100/26200 experiment is historical ([windows-build-resources.md](windows-build-resources.md)).
 - **RDNA4 only.** `ggml-hip.dll` carries device code for gfx1200 and gfx1201 alone, the GPUs the gfx120X-all tarball's rocBLAS/hipBLASLt serve. Any other AMD GPU (for example a gfx1036 iGPU) takes the Vulkan build.
 - **On a bare host the driver's runtime wins.** With no bundled copy, the loader takes Adrenalin's System32 `amdhip64_7.dll` before TheRock's on PATH (llama.cpp#26929). The image has no System32 copy. Whether a given driver's runtime serves TheRock 10.1's hipBLAS is unproven.
 - **Driver floor unknown.** The minimum Adrenalin driver for TheRock 10.1.0's HIP 7.16 runtime is not known.
@@ -924,6 +944,74 @@ It never calls `ggml_backend_init`, because that creates a VkInstance. `--list-d
 
 ## MIGraphX and the ORT plugin EP (rocm lane, spike)
 
+### Private 737 producer and AMD device scope
+
+The 2026-11-15 private `737eb44f` producer passes its documented three-request
+sequence with retained raw exits 1/1/0 and all 18 required labels. It verifies
+2,496 physical source blobs before/after and all descriptor/diffID ancestry:
+Media47 -> MIGraphX49 -> Llama51 -> Torch56 -> Final62. Final manifest is
+`3bc9fc481a5f8295345c8026f286c767916aa7caa6ce8b00b0a08baad81bb6ca`.
+Its smoke summary is exactly 286 passed, zero failed, two skipped. The additional
+HIP-load skip is outside that summary because ServerCore lacks OPENGL32.dll.
+Neither count accepts physical AMD inference.
+
+Four private exports completed successfully: full runtime, positive native probe,
+own ORT wheel and negative Pad/MaxPool native probe. Their provenance reconciles
+12,132 source files, 12,134 exported payload files and 12,135 checked files including
+the runtime manifest. The own wheel's ORT/DirectML DLL hashes match the chain.
+Both programs pass local CPU controls, five sequential runs in one session each.
+A prepared replay verifies every runtime file before/after and also passes its
+local CPU mode. These ignored local preparation files are not an installed tool
+or a portable feature supplied by a clean clone.
+
+The RX 9070 XT machine is still booted into Linux. Actual Windows HIP loading,
+MIGraphX positive/negative inference and DirectML remain open; no reboot is implied.
+The future GPU check must preserve default MIGraphX passes, disable CPU fallback,
+prove provider operators in each run and retain raw failures and native provenance.
+The local CPU checks, vendor enumeration and compiled kernels cannot replace it.
+ARM device22, current digest-specific promotion and final-source hosted CI remain
+separate. [Issue249](https://github.com/Kataglyphis/ANTfrastructure/issues/249#issuecomment-6886786046)
+and `logs/g5-results.md` bind the dated private receipts.
+
+The same run measures zero sccache requests for torchvision despite 23 captured
+direct clang-cl commands. The pinned PyTorch `_wrap_compiler` explicitly declines
+automatic wrappers on Windows and HIP; isolated execution of its helpers confirms
+that an inline `CXX="sccache clang-cl"` prefix is quoted as one executable. A separate narrow build correction now selects only host CXX through the
+reviewed `pytorch/001-torchvision-host-sccache.patch` in the disposable build venv.
+One real SDK C++ compile/repeat in the737 image proves one miss then one hit,
+with unchanged object bytes and no cache/compiler errors. That small diagnostic
+does not qualify a complete torchvision wheel or replace the retained737 gap. Keep the zero-request
+gap and PyTorch's unclassified cache errors visible; do not treat them as hits.
+
+**Open correctness evidence, 2026-11-12.** The pinned MIGraphX commit
+`95672916ed289d4be9d230a9be732e1bbad97e8c` has a reported explicit-zero
+Pad/MaxPool error on Linux: input `[[-1,-2],[-3,-4]]`, one zero row/column added
+at the bottom/right, then 2x2 MaxPool with stride 1 must produce `[[-1,0],[0,0]]`.
+Keep the padded tensor as a second graph output. The
+[Linux reproduction](https://github.com/Kataglyphis/ANTfrastructure/issues/249#issuecomment-6821149263)
+finds the default result wrong and the disabled `eliminate_pad` pass diagnostic
+correct. That pass override is not a shipping fix. Windows CPU and NVIDIA
+controls prove the shared graph/oracle, not Windows MIGraphX behavior. The
+Windows source builder now requires the reviewed correction described below;
+coordinated source publication, corrected-image builds and the actual Windows AMD
+test remain open.
+At that same upstream pin, the real reference-only C++ unit now rejects the
+original and guard-reverted implementations and passes all seven cases with the
+proposed correction; an overbroad refusal fails the LP-norm positive control.
+This supplies source-level red/green evidence, separate from Windows compilation
+and GPU execution. The coordinated shipping correction is still open.
+
+The frozen `5bd443ea` producer now completes through documented continuations:
+the original full run stops before TVM at 30.3 GiB against the normal 40 GiB
+floor; the media-through-final run completes Torch and stops before Final; the
+Final-only run passes. Their original raw results remain 1/1/0. Final manifest
+`fa4bc369a67ea33182e33b42c00e243f71a2c3faf372754fbe14494fcaf5b309`
+has 286 passed smoke assertions, two retained skips and a separate HIP-load skip.
+The ordinary ROCm checks compile a gfx1201 kernel and pass, but neither compilation
+nor GPU-less plugin loading proves AMD inference. The independent producer audit
+binds 21 digest handoffs and the raw parent/final image layers; corrected-source
+and Windows AMD/ARM device acceptance remain separate.
+
 `-Variant rocm` builds `windows/Dockerfile.rocm-migraphx` (target `built`) on the merged rocm media, before the llama stage. `-NoRocmSpikes` skips it. cpu and nvidia never solve it, and no other Dockerfile or media build-arg map carries its pins.
 
 What it produces:
@@ -941,10 +1029,76 @@ How it is built (`Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps
 - **Targets are explicit.** `GPU_TARGETS` comes from `ROCM_WINDOWS_GFX_FAMILY` (`gfx120X-all` = `gfx1200;gfx1201`), never from a host probe.
 - **Configuration no upstream CI builds.** rocMLIR is not in the TheRock tarball, so `MIGRAPHX_ENABLE_MLIR=OFF`. That costs the rocMLIR fusions (performance, not correctness). Also used: `BUILD_DEV=OFF` (hiprtc JIT), composable_kernel off, CMake 4.4.3, TheRock 10.1. Upstream's only Windows CI is build-only: gfx942, `BUILD_DEV=On`, ROCm 7.13.
 - **CRT.** MIGraphX and its deps are `/MD`. The EP is `/MT`, as upstream forces it; it talks to ORT and MIGraphX only through C APIs.
-- **Supply chain.** Every archive is SHA256-pinned in `versions.env` (`MIGRAPHX_WINDOWS_*`, `ORT_AMDGPU_EP_*`). The EP declares 8 FetchContent URLs (11 with DirectML) with no `URL_HASH`. Each one is pre-seeded through `FETCHCONTENT_SOURCE_DIR_*` from a verified archive, and so is the abseil that protobuf v34.1 fetches. The build refuses when the pinned commit declares a URL no pin rebuilds byte-for-byte, and `FETCHCONTENT_FULLY_DISCONNECTED` with CMP0170 turns any other fetch into a configure error. rocm-cmake is the one dependency with no archive pin. MIGraphX `rocm-10.0` calls `rocm_add_version_resource` (rocm-cmake 33541cd51f), and TheRock's rocm-cmake predates it by four commits: `Unknown CMake command`, 2026-09-25. So phase 2 reads the commit that MIGraphX's own `requirements.txt` pins, from the SHA256-pinned MIGraphX tree (`Get-MigraphxRocmCmakeCommit`, 40-hex only). It fetches exactly that commit with git, which verifies every object against the id (`Save-GitCommitSource`), and installs it into the deps prefix, which precedes TheRock on `CMAKE_PREFIX_PATH`. A MIGraphX bump carries its own rocm-cmake, with nothing to re-derive in `versions.env`. nlohmann_json stays TheRock's, through a two-file package shim in the deps prefix (`Write-NlohmannJsonConfigShim`). TheRock's copy was installed by an MSVC-style build, so its exported target lists `<prefix>/nlohmann_json.natvis` as an interface source, and TheRock's dist does not ship that file (`Cannot find source file`, 2026-09-25). The shim includes TheRock's config and clears that property. Until 2026-10-11 HIP sources compiled with a two-header overlay ([§ HIP compiles against MSVC 14.51](#hip-compiles-against-msvc-1451)), at first passed by MIGraphX's own `-isystem` (`Write-HipMsvcCmathOverlay`). Under clang, MSVC 14.51's `<cmath>` defines `isgreater`, `isgreaterequal`, `isless`, `islessequal`, `islessgreater` and `isunordered` as `constexpr` builtin wrappers, which HIP makes `__host__ __device__`. clang's `__clang_cuda_math_forward_declares.h` and `__clang_hip_cmath.h` then cannot declare their `__device__` versions (114 errors, 2026-09-25). Each overlay header renamed those six names around an `#include_next` of the untouched original, so device code used MSVC's versions; TheRock 10.1 needs none of it. `-Xclang -fno-cuda-host-device-constexpr` fixes these errors but breaks device code, because `std::integral_constant`'s conversion becomes host-only. A VS 2022 toolset was declined in favour of the image's own toolchain. MIGraphX builds unpatched since 2.18.0: the pin carries upstream 5a80dc91ba. At `rocm-10.0` an MLIR-off build left `is_module_fusible`, `adjust_param_shapes`, `dump_mlir_to_file` and `dump_mlir_to_mxr` undefined, and `migraphx_gpu.dll` failed to link (2026-09-25); `patches\migraphx\001-mlir-off-stubs.patch` backported the fix until 2026-10-07. Every pinned archive is extracted by `Expand-PinnedArchive`, which skips the symlinks that 7-Zip 25+ refuses as dangerous: any link whose target climbs with `..`, even one that stays inside the tree. The flatbuffers seed carries nine (Java test dirs, `ts/package.json`), and no CMake file reads them. Any other 7-Zip error still fails the stage (2026-09-25). It also deletes the intermediate `.tar` of a `.tar.gz`. The EP's own source leaves `onnxruntime-ep-amdgpu.tar`, which is an ONNX Runtime archive by G2's name rule, so the EP's verify phase refused it.
+- **Plugin lifetime.** The pinned `58afd43b` SDK deletes a nonvirtual `OrtNodeComputeInfo` base and retains a borrowed kernel-registry pointer. Windows consumes the same two patches owned by `linux/scripts/03-media/build/onnxruntime/build/patches/`: typed virtual node cleanup with all six C-base callback adjustments, then an owned registry serialized by a mutex and destroyed before data transfer. `Invoke-OrtAmdgpuEpSourcePatch` requires both before dependency setup/configure; missing or stale patches fail. The EP RUN mounts each file separately and passes `-PatchDir C:\bkmnt\ort-amdgpu-patches`; direct repository invocation defaults to the canonical Linux patch directory. These mounts do not re-key the earlier MIGraphX compilation. Native Windows Clang 23.1.5 controls reproduce the original ASan type mismatch and registry ownership failure, then pass 11 node and 41 registry checks with the unchanged patches ([recorded evidence](https://github.com/Kataglyphis/ANTfrastructure/issues/249#issuecomment-6793737641)). Those source-extracted C ABI/fake-registry controls do not prove the full SDK, production module or GPU inference. The final image and hardware acceptance remain required.
+- **Supply chain.** Every archive is SHA256-pinned in `versions.env` (`MIGRAPHX_WINDOWS_*`, `ORT_AMDGPU_EP_*`). The EP declares 8 FetchContent URLs (11 with DirectML) with no `URL_HASH`. Each one is pre-seeded through `FETCHCONTENT_SOURCE_DIR_*` from a verified archive, and so is the abseil that protobuf v34.1 fetches. The build refuses when the pinned commit declares a URL no pin rebuilds byte-for-byte, and `FETCHCONTENT_FULLY_DISCONNECTED` with CMP0170 turns any other fetch into a configure error. rocm-cmake is the one dependency with no archive pin. MIGraphX `rocm-10.0` calls `rocm_add_version_resource` (rocm-cmake 33541cd51f), and TheRock's rocm-cmake predates it by four commits: `Unknown CMake command`, 2026-09-25. So phase 2 reads the commit that MIGraphX's own `requirements.txt` pins, from the SHA256-pinned MIGraphX tree (`Get-MigraphxRocmCmakeCommit`, 40-hex only). It fetches exactly that commit with git, which verifies every object against the id (`Save-GitCommitSource`), and installs it into the deps prefix, which precedes TheRock on `CMAKE_PREFIX_PATH`. A MIGraphX bump carries its own rocm-cmake, with nothing to re-derive in `versions.env`. nlohmann_json stays TheRock's, through a two-file package shim in the deps prefix (`Write-NlohmannJsonConfigShim`). TheRock's copy was installed by an MSVC-style build, so its exported target lists `<prefix>/nlohmann_json.natvis` as an interface source, and TheRock's dist does not ship that file (`Cannot find source file`, 2026-09-25). The shim includes TheRock's config and clears that property. Until 2026-10-11 HIP sources compiled with a two-header overlay ([§ HIP compiles against MSVC 14.51](#hip-compiles-against-msvc-1451)), at first passed by MIGraphX's own `-isystem` (`Write-HipMsvcCmathOverlay`). Under clang, MSVC 14.51's `<cmath>` defines `isgreater`, `isgreaterequal`, `isless`, `islessequal`, `islessgreater` and `isunordered` as `constexpr` builtin wrappers, which HIP makes `__host__ __device__`. clang's `__clang_cuda_math_forward_declares.h` and `__clang_hip_cmath.h` then cannot declare their `__device__` versions (114 errors, 2026-09-25). Each overlay header renamed those six names around an `#include_next` of the untouched original, so device code used MSVC's versions; TheRock 10.1 needs none of it. `-Xclang -fno-cuda-host-device-constexpr` fixes these errors but breaks device code, because `std::integral_constant`'s conversion becomes host-only. A VS 2022 toolset was declined in favour of the image's own toolchain. MIGraphX 2.18.0 needs no MLIR-off stub patch: the pin carries upstream 5a80dc91ba. The separate zero-pad correction below remains required. At `rocm-10.0` an MLIR-off build left `is_module_fusible`, `adjust_param_shapes`, `dump_mlir_to_file` and `dump_mlir_to_mxr` undefined, and `migraphx_gpu.dll` failed to link (2026-09-25); `patches\migraphx\001-mlir-off-stubs.patch` backported the fix until 2026-10-07. Every pinned archive is extracted by `Expand-PinnedArchive`, which skips the symlinks that 7-Zip 25+ refuses as dangerous: any link whose target climbs with `..`, even one that stays inside the tree. The flatbuffers seed carries nine (Java test dirs, `ts/package.json`), and no CMake file reads them. Any other 7-Zip error still fails the stage (2026-09-25). It also deletes the intermediate `.tar` of a `.tar.gz`. The EP's own source leaves `onnxruntime-ep-amdgpu.tar`, which is an ONNX Runtime archive by G2's name rule, so the EP's verify phase refused it.
 - **Isolation.** The deps configure with the rocm-lane `CMAKE_IGNORE_PREFIX_PATH`. MIGraphX and the EP pass `-AllowRocmPrefix`, because they need hip, MIOpen, rocBLAS, hipBLASLt and hiprtc from TheRock.
 - **Chain ORT only.** The EP build ends in the ORT build gate (`Assert-ChainOrtOnly -Consumer amdgpu-ep`, phase 5), which reads its configure log, `CMakeCache.txt` and `build.ninja` and writes the stamp the image census requires ([`onnxruntime-single-source.md`](onnxruntime-single-source.md)).
 - **Measured 2026-10-07, 2.18.0 on TheRock 10.1.0**, in a `:winamd64` container with the tarball installed by `Install-Rocm.ps1`: the build ran in 58 min (host deps 128.5 s, configure 76 s, build and install 3260 s), and `migraphx_gpu.dll` linked unpatched with MLIR off. `src/targets/gpu/prefuse_ops.cpp`, a host-only file unchanged since `rocm-10.0`, took about 50 min of that on one core at `-O3` with AMD clang 24.0.0git, so it is the stage's critical path. At `-O0` it still ran past 11 min, so the cost is in the front end, not the optimizer. The EP then built against it in 7 min 19 s, and `rocm-checks\MIGraphX.ps1` found nothing: `migraphx-ep.dll` loads GPU-less and exports `CreateEpFactories`.
+
+The private runtime transport of this ordinary image is now complete. The
+original local-directory client disappeared across a host reboot without a final
+exit receipt; its partial output is retained. A new request used the same three
+hash-verified context files and immutable image, exported a tar in 76.8 seconds with
+raw exit 0, then verified all 12,134 payload files and 12,132 source records on the host.
+The archive contains 12,135 regular files including its metadata, and has SHA256
+`c33960be1b9dc55c293ae86bb879195f57eb902c3775f1e88b76549cf667ad72`.
+Twelve invalid-evidence and seven unsafe-path controls fail as intended. This
+proves complete selected bytes; native loading and execution require separate
+evidence. Detailed receipts remain in `logs/g5-results.md`.
+
+The private host probe then compiled against this image's actual ORT API 31 and
+HIP headers, using the SDK's typed properties and R0600 export alias. Its AMD64
+PE, six source hashes and three header hashes match; all 16 invalid-evidence
+controls reject. It loaded the exported chain ORT 1.31.1 core and completed five
+sequential CPU runs against independent negative-input Pad/MaxPool expectations.
+The separate profile validator confirms CPU operators in every run. Five bad
+models and three invalid policy/provider settings refuse. The AMD invocation
+fails during plugin registration with HIP 100, no ROCm-capable device detected.
+That refusal supplies no AMD inference or physical adapter-binding proof. Neither
+the host CPU control nor the SDK compilation proves a corrected MIGraphX binary.
+
+### Explicit zero padding before MaxPool
+
+The pinned `95672916ed289d4be9d230a9be732e1bbad97e8c` optimization
+`eliminate_pad` can fold explicit zero padding into MaxPool's implicit padding.
+For a negative input window, the explicit zero can win the maximum; removing it
+changes the result. Keep explicit pads before both average and max pooling while
+retaining the existing LP-norm fold. Convolution handling stays unchanged.
+
+`Build-MigraphxFromSource.ps1 -PadPoolingPatchFile` applies
+[`0001-preserve-zero-pad-maxpool.patch`](../shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch)
+with `Invoke-RequiredSourcePatch` after reading the pinned tree's version and
+before dependency configuration. Missing files, drift or a failed apply stop the
+build; a reverse check accepts an already-applied patch. Direct repository calls
+default to that same file. `Dockerfile.rocm-migraphx` mounts only this patch in
+the MIGraphX build RUN and forwards its exact mounted path. Patch edits therefore
+invalidate that compile without invalidating the toolchain or coupling the
+separate EP RUN's source pins to it. The upstream archive checksum stays intact.
+
+The auto-discovered `Rocm.MigraphxPadPooling.Tests.ps1` extracts immutable source
+specimens and their original MIT license from a hash-bound ZIP, applies the real
+patch twice, checks both resulting source files and exercises required failures.
+Its AST and Dockerfile checks cover argument forwarding, call order and the narrow
+mount. Mutation recipes remove those protections and change the max/LP conditions
+and upstream test assertions. These fixtures do not compile Windows native code
+or execute a GPU.
+
+When `MIGRAPHX_WINDOWS_COMMIT` changes, regenerate the ZIP from that official
+commit's original two source files and `LICENSE`, update its JSON hashes and
+re-diff the patch. The fixture refuses a source-pin mismatch until that review.
+
+The shared call and Dockerfile fixture modules also serve the existing module-root,
+Python-default and EP-lifetime suites. Their parameter-default and build-mount
+assertions preserve caller-specific values and filename-wide mount exclusivity.
+
+The real upstream C++ target `test_eliminate_pad_test` was independently built
+against that exact source pin: all seven corrected cases passed, the original
+guard failed the new negative-input case, and a refusal for every pooling mode
+failed the LP-norm control. The restored candidate passed all seven again.
+That reference-target proof establishes the optimization behavior; the corrected
+Windows image and real AMD device inference still require their own acceptance.
+Linux's packaged MIGraphX also needs a separately coordinated source-build path.
+See the [upstream patch register](upstream-windows-patches.md#migraphx-explicit-zero-padding-before-maxpool).
 
 Smoke (`windows/scripts/build/rocm-checks/MIGraphX.ps1`, GPU-less) checks:
 

@@ -1,0 +1,40 @@
+# How the blackbox exporter checks the services (../README.md#services); the targets come from monitoring_probes in the monitoring host's host_vars.
+modules:
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: true
+  # The webserver's own certificate is not from a public CA; up and expiry are checked, the chain is not.
+  http_self_signed:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: true
+      tls_config:
+        insecure_skip_verify: true
+  # Whether the internet answers names: a resolver outside the home network.
+  dns_external:
+    prober: dns
+    timeout: 5s
+    dns:
+      preferred_ip_protocol: ip4
+      query_name: example.org
+      query_type: A
+      valid_rcodes: [NOERROR]
+  # The pages behind Caddy (../caddy/Caddyfile): its own CA's 12-hour certificates, and 401 where a login is asked.
+  https_local_ca:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200, 401]
+      tls_config:
+        insecure_skip_verify: true
+  tcp_connect:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      preferred_ip_protocol: ip4

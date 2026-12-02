@@ -1,0 +1,6 @@
+---
+# srv-1: the Ubuntu server (Nextcloud AIO, Garage). Its address, user and backup paths are in the gitignored private.yml beside this file.
+
+update_garage: true
+# Watches pi-1 and its alerts, and tells the owner through Nextcloud when they are gone (tasks/fleet-watchdog.yml).
+fleet_watchdog: true

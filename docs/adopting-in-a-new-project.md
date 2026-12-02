@@ -25,8 +25,9 @@ git submodule update --init --recursive
 ```
 
 Everything below assumes that path. Consumers pin a commit like any other submodule; bump the pin
-and the consuming change in the same commit, and push ANTfrastructure `develop` **before** the
-consumer, because CI resolves composite actions at `@develop` (§ 6 says why not `@main`).
+and the consuming change in the same commit. Push ANTfrastructure `develop` **before** the
+consumer and wait until its CI is green, because CI resolves composite actions at `@develop`
+(§ 6 says why not `@main`).
 
 ### Submodule URLs are https, never `git@`
 
@@ -320,9 +321,17 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . -- \
        --build-dir /tmp/build
 ```
 
-It mounts the checkout and nothing else, and has no option for a second mount (2026-09-25): a
-cargo cache that outlives the run (below) needs a plain `nerdctl run`/`docker run` with the image
-from `ci-image-ref.sh` and a named volume.
+A cache that outlives the run goes on a named volume, with the variable that points the tool at it:
+
+```bash
+bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . \
+  --volume myrepo-cargo:/var/cache/cargo -- \
+  bash scripts/linux/cmake-configure-build.sh --preset <preset> \
+       --build-dir /tmp/build --cargo-cache-dir /var/cache/cargo
+```
+
+`--env NAME=VALUE` and `--privileged` are passed on the same way, and under a rootless engine on
+Linux the helper runs as root by itself.
 
 Three constraints:
 
@@ -332,9 +341,10 @@ Three constraints:
   `CARGO_HOME` and `CARGO_TARGET_DIR`). The image's own `CARGO_HOME` is writable
   ([`consumer-image-contract.md`](consumer-image-contract.md), promise 2), but it lives in the
   container and dies with it.
-- **Never assume a tool is present because it is on your dev box.** `jq` is *not* in the Linux
-  image; `python3` is. A hard `jq` dependency silently broke shader precompilation and left CI
-  with no artifacts.
+- **Never assume a tool is present because it is on your dev box.** Check
+  [`consumer-image-contract.md`](consumer-image-contract.md) first. `jq` and `python3` are in the
+  current Linux image, but older images lacked `jq`: a hard `jq` dependency once broke shader
+  precompilation there and left CI with no artifacts.
 
 Prefer `linux/scripts/01-core/` helpers (logging, retry, downloads with SHA verification,
 uv/python env, parallelism) over new implementations.
@@ -404,10 +414,10 @@ tags were deleted on 2026-09-29, so an action at `@main` fails at `docker pull`.
 applies to the reusable workflows below, and a consumer workflow change that depends on a hub
 change needs the hub push first (§ 0).
 
-All fifteen, with every input and output, are listed once in
-[`.github/actions/README.md`](../.github/actions/README.md); this page keeps no second copy. They
-replace hand-rolled `docker run` blocks (twenty-plus copies across two workflows in the reference
-consumer) and include `deploy-over-ftp`, the family's one FTP publish policy
+Each action's `action.yml` declares its inputs and outputs, and
+[`.github/actions/README.md`](../.github/actions/README.md) describes most of them; this page keeps
+no second copy. They replace hand-rolled `docker run` blocks (twenty-plus copies across two
+workflows in the reference consumer) and include `deploy-over-ftp`, the family's one FTP publish policy
 ([`ftp-deploys.md`](ftp-deploys.md)).
 
 **One ordering rule is about your workflow, not an action, so it lives here:** on a Windows runner,
@@ -417,8 +427,9 @@ pull). It moves docker's data root to the big `D:` drive: the ~54 GB image does 
 `hcsshim::ImportLayer 0x70` (measured; see
 [windows-build-resources.md](windows-build-resources.md)).
 
-Five lanes are reusable workflows, each called with
-`uses: Kataglyphis/ANTfrastructure/.github/workflows/<name>.yml@develop`:
+The lanes below are reusable workflows, each called with
+`uses: Kataglyphis/ANTfrastructure/.github/workflows/<name>.yml@develop`. There are more:
+`grep -l workflow_call .github/workflows/*.yml` lists every one, and § 9 names the gate lanes.
 
 - `lint-gates.yml`: the consumer lint gates (§ 9).
 - `submodule-pins.yml`: the pin suite (§ 9).
@@ -514,6 +525,54 @@ driven by the `WindowsMsix.Common`, `WindowsMsix.Signing` and `WindowsWebDav.Com
   `LicenseRtf`, `ProductName` and `Manufacturer` as preprocessor variables. With `-PayloadFiles`
   it also writes a fragment for `<ComponentGroupRef Id='PayloadFiles'/>`, one component per file.
   OxidANT is the first caller; a CMake repo builds its MSI through CPack's WiX generator instead.
+- **An NSIS setup** goes through `Invoke-NsisPackage` (`WindowsNsis.Common`), see
+  [NSIS setups](#nsis-setups). A CMake repo stays on CPack's NSIS generator.
+
+### NSIS setups
+
+`Invoke-NsisPackage` builds `<stem>-setup.exe` from the hub's `windows/scripts/nsis/setup.nsi`
+and `kataglyphis-common.nsh`. The consumer passes one `-Setup` table: `ProductName`,
+`Publisher`, `Version`, `Arch` (`x64` or `arm64`), `PayloadDir`, `MainExe`, `LicenseFile`, a
+stable `UninstallKey`, `OtherArchSetup`, `OutFile` and `WorkDir`. `MsiUpgradeCode`, `IconFile`
+and `ShortcutArguments` are optional. A missing, malformed or unknown key fails before makensis
+runs, so a misspelt optional key cannot drop the MSI guard.
+
+- Only the pinned makensis. `Resolve-MakensisExe` takes `-MakensisPath`, then `NSISDIR`,
+  then `PATH`, and fails unless `makensis /VERSION` equals `v$NSIS_VERSION`. GitHub runners
+  carry their own NSIS, so a host build installs the pin with `Install-Nsis.ps1` first.
+- A short build root. makensis 3.13 is not long-path aware. `Assert-NsisPayloadPath`
+  fails when a payload path reaches 260 characters and names it.
+- Per machine, zlib. The setup asks for admin, installs under `$PROGRAMFILES64` and puts
+  the shortcut in the all-users Start menu (`SetShellVarContext all` in both init functions).
+  The LZMA stub carries CPL-1.0 code, so the template compresses with zlib.
+- One uninstall key, no version. An upgrade finds the old install under the key, runs its
+  uninstaller in place and installs into the same folder.
+- Refusals exit 2. The x64 setup stops on ARM64 and names the arm64 setup; the arm64 one
+  stops off ARM64. With `MsiUpgradeCode`, a present MSI of the same product stops it too. A
+  silent run shows no dialog and exits 2.
+- The uninstaller removes only what it installed. `New-NsisFileList` writes one `Delete`
+  per payload file and one `RMDir` per folder, deepest first; nothing deletes recursively.
+- `ShortcutArguments` starts the main exe with arguments (OxidANT's `gui`).
+- `SignPfx` signs the setup and its uninstaller. makensis runs `Invoke-NsisSign.ps1` through
+  `!finalize` and `!uninstfinalize`, and a nonzero exit stops the build. The password comes
+  from `MSIX_PFX_PASSWORD` or `MSIX_CERT_PASSWORD` in the environment, never from the command
+  line, and the build log shows it as `<redacted>`. After the build, `Assert-AuthenticodeSigner`
+  checks that the written setup carries the certificate's signature; a test certificate's
+  untrusted root passes, a foreign signer or a broken hash does not.
+
+`Invoke-AuthenticodeSign` (`WindowsMsix.Signing`) is the signtool step for any format. Without
+`-Require`, a missing signtool or `.pfx` warns and skips; with it, both stop the build.
+`-Verify Trusted` runs `signtool verify /pa`, which needs a trusted root; `-Verify Signer`
+compares the signer's thumbprint, for test certificates.
+
+The package gates read a finished setup like any other format. Pass the `.exe` and paths
+relative to `$INSTDIR` (`bin/app.exe`). 7-Zip must be on `PATH`. This covers the licence,
+binary, MSVC notice and ORT gates:
+[`third-party-licenses.md` § Checking delivered package licences](third-party-licenses.md#checking-delivered-package-licences).
+
+`Nsis.Common.Tests.ps1` checks argv, the file list, the signer check and the template's source
+with fakes. `Nsis.PackageGates.Tests.ps1` checks the gates over a fake 7-Zip listing. Neither
+runs makensis, signtool or a setup.
 
 The consumer stages what a package carries, with two hub helpers. A product's DLL closure comes
 from `Copy-PeImportClosure` (`WindowsCrossBundle.Common`,
@@ -532,10 +591,9 @@ install the client at `WEBDAVCLIENT_REF` from `versions.env`.
 
 ## 8. Calling conventions (what every consumer looks like)
 
-Eight repos consume this one (`.github/consumers.json`). The shapes below are what they converged
-on, so a new consumer that follows them reads like every other. Recorded 2026-08-11 after measuring
-the seven consumers of that day (WebDavClient joined the list later); until then the convention
-was folklore and had drifted.
+`.github/consumers.json` lists every repo that consumes this one. The shapes below are what the
+first seven consumers converged on, so a new consumer that follows them reads like every other.
+Until they were measured, the convention was folklore and had drifted.
 
 **Windows entry point**: `<scripts>/windows/Build-Windows.ps1`, PascalCase `Verb-Noun` like every
 other PowerShell file. It must:
@@ -571,7 +629,7 @@ Long flags are `--kebab-case value`. A wrapper around one of the `lib/*.sh` driv
 lines: source the library, set the project's defaults, call its `*_main`.
 `BeschleunigerBallett/scripts/linux/run-ctest.sh` is the canonical example.
 
-**Shell safety**: the five bug classes in this repo's `AGENTS.md` (§ *Shell safety conventions*)
+**Shell safety**: the five bug classes in [`shared-script-libraries.md` § Shell safety conventions](shared-script-libraries.md#shell-safety-conventions)
 apply to consumer scripts too. Each one falsified or killed a real build here; they are not style
 preferences.
 
@@ -628,12 +686,13 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | One `Build.Configurations` row of a `Build-Windows.config.psd1`, its `BuildDirEnv` / `PresetEnv` overrides applied | `Get-BuildConfigurationRow` | same file | a `Get-BuildConfiguration` per build script |
 | Build logging and steps | `New-BuildContext`, `Invoke-BuildStep`, `Invoke-BuildExternal`, `Write-BuildLog*` | [`WindowsBuild.Common.psm1`](../windows/scripts/modules/WindowsBuild.Common.psm1) | ad-hoc `Write-Host` wrappers |
 | `cmake --build` argument order, target, configuration and parallel flags | `Get-CmakeBuildArgs` | [`WindowsCMake.Common.psm1`](../windows/scripts/modules/WindowsCMake.Common.psm1) | another local package-build argument array |
+| What NSIS or WiX said when a `--target package` step failed (the tail of each `_CPack_Packages` log) | `Write-CPackGeneratorLog` | same file | a package step that ends at CPack's "Problem running NSIS command" |
 | `CI_COMPILER_CACHE` into container-local directories and back, and whether this sccache may keep a clang-cl module build's cache | `Restore-CiCompilerCache`, `Save-CiCompilerCache`, `Test-SccacheModuleSafe` | same file, [`build-cache-tiers.md`](build-cache-tiers.md) | a robocopy `/MOVE` pair in the build script |
 | A Python repo's Windows CI build: pytest legs, gating static analysis, packaging | `Invoke-PythonCiBuild.ps1` and a `scripts\windows\python-ci.psd1` | [`python-ci.md` § The Windows build driver](python-ci.md#the-windows-build-driver) | a `Build-Windows.ps1` with its own `Write-Log*`, `Invoke-Step` and uv shims |
 | Tool guards, workspace paths, a hub pin from `versions.env` | `Assert-Command`, `Resolve-WorkspacePath`, `Get-ANTfrastructurePin` | [`WindowsScripts.Shared.psm1`](../windows/scripts/modules/WindowsScripts.Shared.psm1) | a second implementation, or a `versions.env` regex |
 | Logging inside a container | `Start-ContainerLog`, `Write-ContainerLog`, `Invoke-ContainerLoggedCommand` | [`WindowsContainerLog.Common.psm1`](../windows/scripts/modules/WindowsContainerLog.Common.psm1) | a `Say`/`Run-Logged` pair per script |
 | CI version stamping (bash) | `version_util.sh --github-env`, `--resolve-ci`, `--normalize` | [`version_util.sh`](../linux/scripts/02-toolchain/rust/version_util.sh) | re-reading `VERSION.txt` or `Cargo.toml` yourself |
-| In-container cargo steps | `cargo_debug.sh`, `cargo_release.sh`, `cargo_test.sh`, `cargo_coverage.sh`, `cargo_fmt_clippy.sh` (`CARGO_CLIPPY_ARGS`), … | [`02-toolchain/rust/`](https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/02-toolchain/rust) | inline cargo invocations |
+| In-container cargo steps | `cargo_debug.sh`, `cargo_release.sh`, `cargo_test.sh` (writes `logs/test-results/cargo-test.txt` and its JUnit `cargo-test.xml`; `CARGO_TEST_RESULTS_DIR` moves them, empty writes neither), `cargo_coverage.sh`, `cargo_fmt_clippy.sh` (`CARGO_CLIPPY_ARGS`), … | [`02-toolchain/rust/`](https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/02-toolchain/rust) | inline cargo invocations |
 | Publishing a GitHub release: `v<version>` from `pubspec.yaml`, `Cargo.toml` or `VERSION.txt`, the CHANGELOG section as notes, a `SHA256SUMS` | `publish-github-release.sh --check` / `--assets` | [`publish-github-release.sh`](../linux/scripts/06-packaging/publish-github-release.sh) | a per-repo release script |
 | A `release.yml`'s version check and release job | `release-publish.yml`, `stage: check` and `stage: publish` | [`release-publish.yml`](../.github/workflows/release-publish.yml) | copying another repo's two jobs |
 | The lanes' uploads as one flat directory of release files | `collect-release-assets.sh` with `--include`, `--rename`, `--zip`, `--expect`, … | [`collect-release-assets.sh`](../linux/scripts/06-packaging/collect-release-assets.sh) | a per-repo `collect-release-assets.sh` |
@@ -694,33 +753,91 @@ Small decisions that were folklore until 2026-09-15, one line each.
   `<Platform> <Arch> · <what>`: § 6,
   [Workflow file names and display names](#workflow-file-names-and-display-names).
 
-### The pre-commit hook, by reference
+### The git hooks, by reference
 
-A consumer gets the whole lint aggregator on every commit with one config line and no copied file:
+One config line per clone, run from its top level, and no copied file:
 
 ```bash
-git config core.hooksPath third_party/ANTfrastructure/shared/linux/templates/git-hooks
+git config core.hooksPath "$PWD/third_party/ANTfrastructure/shared/linux/templates/git-hooks"
 ```
 
-That directory holds a single `pre-commit` that `cd`s to the toplevel and runs
-`run-lint-gates.sh` over it, and nothing hub-specific. It is **not** a `shared-assets.manifest`
-row: a copied hook is a fork nobody re-syncs, and a stale hook is invisible because it keeps
-passing. The hub's own versioned hooks under `linux/host-config/git-hooks/` are a different pair:
-they `cd` into the hub layout, gate this repository's internals, and stay hub-only.
+The path is absolute (owner decision 2026-11-19, CON269): a relative one resolves inside each
+working tree, so a linked worktree whose hub submodule is not checked out finds no hooks
+directory, and git commits without a word. With the absolute path the main clone's hooks run
+there too, and the repo's bootstrap checks out the submodule or stops with its
+`git submodule update` hint. A clone that moves sets the line again.
+
+That directory holds a `pre-commit` and a `pre-push`. Each calls the repo's own
+`scripts/linux/run-lint-gates.sh` when the repo has one, so the flags that wrapper passes
+(`--ratchets`, `--agents-drift`, `--exclude`) apply, and the bare
+`run-lint-gates.sh <root>` only when it has none. The wrapper must pass its arguments on (`"$@"`).
+
+| Hook | Runs | Measured 2026-11-12 and 2026-11-13 on a Raspberry Pi 5 |
+|---|---|---|
+| `pre-commit` | `<wrapper> --staged --index <the index of this commit>`: the large-file check (only when the wrapper passes `--ratchets`) and the secret scan over the staged blobs ([the staged checks](shared-script-libraries.md#the-staged-checks---staged)) | 2.4 to 3.0 s, one staged file in a clone of OxidANT; 5 to 16 s in a clone of OrchestrANT with all four cores busy |
+| `pre-push` | `<wrapper>`, the full gates, then `scripts/linux/pre-push-checks.sh` when the repo has that file | 127 to 188 s in the clone of OxidANT and 47 to 84 s in the one of OrchestrANT, beside other builds |
+
+The commit hook leaves every whole-tree gate to the push, mutation staleness included. Both check
+shell line endings: the commit hook the staged bytes, the push hook the working tree.
+The push hook reads the working tree, not the pushed commits, and prints how many paths are
+uncommitted. It checks nothing when the push updates no ref or only deletes refs. A run by hand
+without a terminal (`git hook run pre-push`) hands it no ref either: run the wrapper to check by hand.
+
+**The extension point.** `scripts/linux/pre-push-checks.sh` is the one place for what a repo
+checks before a push beyond lint, for example the script suites its CI lint lane runs. The contract:
+
+- The hook runs `bash scripts/linux/pre-push-checks.sh`, without arguments, from the top level of
+  the repository, after the lint gates passed. Failed gates stop the push before it runs.
+- Exit code 0 lets the push continue. Any other exit code stops the push, and the hook prints it.
+- Standard input is `/dev/null`. `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and `GIT_PREFIX` are
+  unset, so a `git` call in a test fixture acts on the fixture and not on the repository.
+- It reads the working tree, as the gates do. The hook sets no time limit.
+- The file needs no executable bit. CI does not call it: let the CI step it mirrors call the same file.
+- **A host without a tool the image has** (CON277): when the run fails and its output says
+  `prerequisite missing:` (the harness's `t_skip_unless` on Linux), and the clone sets
+  `git config kataglyphis.imageRunner "<command> --"`, the hook runs `bash scripts/linux/pre-push-checks.sh`
+  once more through that command, and that run decides. A real failure, or a clone without the setting,
+  stops the push as before. On a Raspberry Pi dev host with no node, the runner is its CI-image wrapper,
+  for example `pi-ci --` (not `pi-heavy`, whose lock the push already holds).
+
+**Bypass.** `git commit --no-verify` and `git push --no-verify` skip the hook. Run
+`scripts/linux/run-lint-gates.sh` by hand before the push then.
+
+**A clone without the config line** gets one line from every local run of the gates:
+`run-lint-gates.sh: WARNING: core.hooksPath is unset in <root>, …`, and a clone that still has the
+relative line gets `… core.hooksPath is relative in <root> …` with the absolute line to set. CI
+(`CI` set) gets none, and neither does a clone whose `core.hooksPath` names any other directory.
+
+A repo that keeps its own hooks directory calls these from its own hooks, a `pre-commit` before
+it unsets `GIT_INDEX_FILE`:
+`exec bash third_party/ANTfrastructure/shared/linux/templates/git-hooks/pre-push "$@"`.
+`pre-commit install` (the pre-commit framework) refuses to run while `core.hooksPath` is set, so a
+clone has that framework's hooks or these, not both.
+
+Both files are tracked executable. Git skips a hook that is not, and says only
+`hint: The '…/pre-commit' hook was ignored because it's not set as executable.`
+
+The hooks are **not** a `shared-assets.manifest` row: a copied hook is a fork nobody re-syncs, and
+a stale hook is invisible because it keeps passing. The hub's own versioned hooks under
+`linux/host-config/git-hooks/` are a different pair: they `cd` into the hub layout, gate this
+repository's internals, and stay hub-only.
 
 ## 9. Quality gates
 
 Every gate the hub runs over itself has a consumer-facing half; a consumer wires the items below
-and gets all of it:
+and gets all of it. The lanes below are required. The
+[consumer lanes](code-quality-tooling.md#consumer-lanes-consumer-lanes) gate fails a repository
+that does not call one its tree needs:
 
 1. **The shared-asset manifest.** `.antfrastructure-shared.manifest` at the consumer root declares
    which hub-owned files the repo holds a copy of (configs, the two bootstrap templates);
-   `sync-shared-config.sh --repo-root . --check` is the drift gate, `--write` refreshes. The
-   registry of asset ids and the rules are in
+   `bash third_party/ANTfrastructure/shared/config/sync-shared-config.sh --repo-root . --check` is
+   the drift gate, `--write` refreshes. The registry of asset ids and the rules are in
    [`../shared/config/README.md`](../shared/config/README.md).
 2. **The lint aggregator.** `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh .`
    runs shellcheck, actionlint + CI image refs, gitleaks (with a self-test), ruff, the manifest
-   drift check and the consumer pin-forwarding check, all from pinned and SHA-verified binaries:
+   drift check, the consumer pin-forwarding check, the README length and badges, and the stale-recipe
+   check of item 7, the linters from pinned and SHA-verified binaries:
    [`shared-script-libraries.md`](shared-script-libraries.md) § run-lint-gates.sh.
    Keep a ~5-line `scripts/linux/run-lint-gates.sh` wrapper so the dev-box command and the CI step
    are the same string, and call the reusable lane from CI:
@@ -747,7 +864,8 @@ and gets all of it:
    starts a comment). Run it with `run-pester-suite`, `path:` set to that suite under
    `third_party/ANTfrastructure/`, on a Windows runner checked out with `submodules: true`. A
    wildcard pathspec ending in `/` (`**/__pycache__/`, `build*/`) matches no file in git, so the
-   suite refuses it: write `**/__pycache__/*`.
+   suite refuses it: write `**/__pycache__/*`. A pathspec git rejects, such as `../build/`, fails the
+   suite too, since it would make git check none of the others.
    The action also runs consumer Pester suites and fails if none of their tests pass, including
    when every test is skipped. The separate PowerShell quality workflow does not run them.
 4. **Python repos** get the whole CI surface from the reusable
@@ -770,16 +888,22 @@ and gets all of it:
    empty shards fail rather than passing without a test. Recipe targets must be
    normalized relative paths within the caller root. Setup runs once in each
    disposable test copy, so a script such as `uv sync` can create that copy's `.venv`.
+   `in-image: true` runs the recipes inside the family CI image instead of on the bare runner,
+   with the pinned Python and the chain-built wheels a recipe on that Python needs.
+   The lint aggregator fails on a stale recipe in every tracked
+   `scripts/linux/tests/*mutations*.json`; a manifest kept elsewhere is checked by its mutation
+   lane only.
 8. **PowerShell-only consumers** call `powershell-quality.yml@develop`; it runs
    PSScriptAnalyzer and complexity over `lint-path` rooted at the caller and uploads JSON. `strict: true`
    makes complexity findings fatal when the consumer has removed its debt.
 
-Still hub-only: the hub's own git hooks; consumers get the hook of § 8
-([The pre-commit hook, by reference](#the-pre-commit-hook-by-reference)).
+Still hub-only: the hub's own git hooks; consumers get the pair of § 8
+([The git hooks, by reference](#the-git-hooks-by-reference)).
 
 ## Checklist
 
 - [ ] Submodule added; `Resolve-BuildModule.ps1` copied
+- [ ] The repo listed in the hub's [`.github/consumers.json`](../.github/consumers.json) (a hub commit), so the [consumer inventory](consumer-inventory.md) sees what it uses
 - [ ] Entry points named and shaped as in § 8
 - [ ] Windows build script built on `WindowsContainerBuild.Reuse`, ending in a delivery check (where the consumer has a Windows lane)
 - [ ] Linux build uses a container-native build dir and a cargo cache volume
@@ -789,7 +913,7 @@ Still hub-only: the hub's own git hooks; consumers get the hook of § 8
 - [ ] `code-quality-report.yml` wired; `/logs/` ignored; `python-static.yml` and `python-refactor.yml` wired when Python is tracked
 - [ ] PowerShell quality and mutation workflows wired when those languages and recipes are present
 - [ ] `submodule-pins.yml` lane called (any repo with a submodule; `hub-checkout: true` if the hub is separate)
-- [ ] `core.hooksPath` pointed at `third_party/ANTfrastructure/shared/linux/templates/git-hooks` (§ 8)
+- [ ] `core.hooksPath` pointed at the absolute path of `third_party/ANTfrastructure/shared/linux/templates/git-hooks` (§ 8)
 - [ ] `BACKLOG.md` + loop config + thin runners in place, prompts left upstream
 - [ ] Role prompts are overlays only; `.opencode/agents/` gitignored, never hand-edited
 - [ ] Workflows call the composite actions, FTP publishes through `deploy-over-ftp`

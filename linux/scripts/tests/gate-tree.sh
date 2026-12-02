@@ -80,8 +80,30 @@ import sys
 
 with open(os.environ["HOOK_TEST_ARGV"], "a", encoding="utf-8", newline="\n") as fh:
     fh.write(" ".join(sys.argv[1:]) + "\n")
+if "--delegate-chrome" in sys.argv and os.environ.get("HOOK_TEST_DELEGATED_RC"):
+    if os.environ.get("HOOK_TEST_DELEGATED_SAY"):
+        print(os.environ["HOOK_TEST_DELEGATED_SAY"])
+    sys.exit(int(os.environ["HOOK_TEST_DELEGATED_RC"]))
+if os.environ.get("HOOK_TEST_GATE_SAY"):
+    print(os.environ["HOOK_TEST_GATE_SAY"])
 sys.exit(int(os.environ["HOOK_TEST_STALE_RC" if "--stale-check" in sys.argv
                         else "HOOK_TEST_GATE_RC"]))
+STUB
+}
+
+# gate_stub_secrets <path>: gitleaks' stand-in, reporting a file that holds the canary's prefix the way the self-test reads a finding.
+gate_stub_secrets() {
+  cat > "$1" <<'STUB'
+#!/usr/bin/env bash
+printf 'lint-secrets.sh %s\n' "$1" >> "${HOOK_TEST_ARGV:-/dev/null}"
+if [ -f "$1" ]; then dir="$(dirname "$1")"; src="$(basename "$1")"; else dir="$1"; src=.; fi
+cd "${dir}" || exit 2
+hits="$(grep -rl -e 'ghp_' "${src}" 2>/dev/null | sed 's|^\./||' || true)"
+if [ -n "${hits}" ]; then
+  printf '%s\n' "${hits}" | sed 's/$/:github-pat:1/'
+  exit 1
+fi
+echo "secret scan: clean"
 STUB
 }
 

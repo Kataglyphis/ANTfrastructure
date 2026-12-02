@@ -17,7 +17,10 @@ recipient="$(age-keygen -y "${_work}/key.txt")"
 repo_config() { printf '[repository]\nversion = 1\nid = %s\n' "$1" > "${repo}/config"; }
 repo_config "$(printf 'a%.0s' $(seq 64))"
 head -c 4096 /dev/urandom > "${repo}/data/0/1"
+# Borg rewrites its index on every commit; the read-back dates the mirror by it.
+echo "INDEX" > "${repo}/index.1"
 echo "SECRET-WG-KEY" > "${secret}/wg0.conf"
+python3 -c 'import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); c.execute("pragma journal_mode=wal"); c.execute("create table task(log)"); c.execute("insert into task values (\"RUN-7-LOG\")"); c.commit()' "${secret}/history.sqlite"
 # archive_list <hours ago>: AIO's list, its last line dated in UTC.
 archive_list() { echo "20261026_040135-nextcloud-aio,$(date -u -d "-$1 hours" '+%Y-%m-%d %H:%M:%S')" > "${_work}/aio/list"; }
 archive_list 2
@@ -49,14 +52,15 @@ all:
       backup_homeassistant: true
       backup_homeassistant_dir: ${ha}
       backup_homeassistant_keep: 1
-      backup_secret_paths: [${secret}/wg0.conf]
+      backup_secret_paths: [${secret}/wg0.conf, ${secret}/history.snapshot]
+      backup_sqlite_snapshots: [{src: ${secret}/history.sqlite, dest: ${secret}/history.snapshot}]
     aio:
       ansible_connection: local
       backup_nextcloud_aio_repo: ${repo}
       backup_nextcloud_aio_archives_list: ${_work}/aio/list
 EOF
 run() {
-  (cd "${ANSIBLE_DIR}" && "${PLAYBOOK_BIN}" -i "${_work}/hosts.yml" -e backup_hub=hub playbooks/backup.yml "$@") > "${_work}/run.log" 2>&1
+  (cd "${ANSIBLE_DIR}" && "${PLAYBOOK_BIN}" -i "${_work}/hosts.yml" -e backup_hub=hub -e "backup_verify_textfile=${_work}/backup.prom" playbooks/backup.yml "$@") > "${_work}/run.log" 2>&1
 }
 copy="${nas}/nextcloud/aio/borg"
 
@@ -66,9 +70,24 @@ t_assert_ok cmp "${repo}/data/0/1" "${copy}/data/0/1"
 t_assert_fails test -e "${repo}/aio-lockfile"
 t_assert_eq "new.tar" "$(ls "${nas}/homeassistant")"
 bundle="$(ls "${nas}"/secrets/hub/*.age)"
-t_assert_eq "SECRET-WG-KEY" "$(age -d -i "${_work}/key.txt" "${bundle}" | tar -xzOf -)"
+t_assert_eq "SECRET-WG-KEY" "$(age -d -i "${_work}/key.txt" "${bundle}" | tar -xzOf - --wildcards '*/wg0.conf')"
+# The snapshot in the bundle opens as a database of its own, without the live one's -wal beside it.
+mkdir -p "${_work}/restored" && age -d -i "${_work}/key.txt" "${bundle}" | tar -xzf - -C "${_work}/restored" --wildcards '*/history.snapshot'
+t_assert_eq "RUN-7-LOG" "$(python3 -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("select log from task").fetchone()[0])' "$(find "${_work}/restored" -name history.snapshot)")"
 t_assert_fails grep -q -e SECRET-WG-KEY "${bundle}"
 t_assert_contains "$(cat "${_work}/run.log")" "BACKUP: nextcloud aio: newest archive 20261026_040135-nextcloud-aio"
+
+t_case "the copies are read back from the NAS: each whole, each dated"
+prom="$(cat "${_work}/backup.prom")"
+t_assert_contains "${prom}" 'fleet_backup_verified{source="secrets-hub"} 1'
+t_assert_contains "${prom}" 'fleet_backup_verified{source="nextcloud-aio"} 1'
+t_assert_contains "${prom}" 'fleet_backup_verified{source="homeassistant"} 1'
+t_assert_fails grep -q -e 'fleet_backup_newest_timestamp_seconds{source="[a-z-]*"} 0$' "${_work}/backup.prom"
+
+t_case "a bundle whose header names too few keys, or no bundle at all, reads back as broken"
+verify() { python3 "${ANSIBLE_DIR}/scripts/backup_verify.py" --target "${nas}" "$@"; }
+t_assert_contains "$(verify --recipients 2 --secrets hub)" 'fleet_backup_verified{source="secrets-hub"} 0'
+t_assert_contains "$(verify --secrets nobody)" 'fleet_backup_verified{source="secrets-nobody"} 0'
 
 t_case "the mirror follows deletions, and the NAS keeps only the newest Home Assistant copies"
 rm "${repo}/data/0/1"

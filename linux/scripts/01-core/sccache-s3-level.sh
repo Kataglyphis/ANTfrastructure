@@ -120,9 +120,20 @@ print("sccache-stats| %d requests, %d hits, %d misses, %d errors, %d not cacheab
 ' >&2 || true
 }
 
+# The launcher hands a uid that cannot write the named log a per-user one, so read where that server wrote. docs/build-cache-tiers.md#disabled-caching-and-the-error-log
+_sccache_error_log() {
+  local log="${SCCACHE_ERROR_LOG:-}" user
+  user="${TMPDIR:-/tmp}/sccache-$(id -u).log"
+  if [ -z "${log}" ] || { ! { [ -f "${log}" ] && [ -w "${log}" ]; } && [ -f "${user}" ]; }; then
+    log="${user}"
+  fi
+  printf '%s\n' "${log}"
+}
+
 # The server log's last level or S3 lines, since the drain's tally only counts failed writes.
 _sccache_s3_failure_reason() {
-  local log="${SCCACHE_ERROR_LOG:-/tmp/sccache.log}" lines
+  local log lines
+  log="$(_sccache_error_log)"
   lines="$(grep -iE -e 's3|level|upload|write' "${log}" 2>/dev/null | tail -n 5 || true)"
   printf 'sccache-drain| failed writes; %s says:\n%s\n' "${log}" "${lines:-nothing about levels or S3}" >&2
 }
@@ -203,7 +214,8 @@ sccache_s3_store() {
 
 # A failed S3 write leaves the object on the disk level only (sccache does not retry); re-put each one the server log names, so every miss reaches the shared level.
 _sccache_s3_reupload_failed() {
-  local log="${SCCACHE_ERROR_LOG:-/tmp/sccache.log}" disk="${SCCACHE_DIR:-/var/cache/sccache}" path key file n=0 ok=0
+  local log disk="${SCCACHE_DIR:-/var/cache/sccache}" path key file n=0 ok=0
+  log="$(_sccache_error_log)"
   local -a env=()
   sccache_s3_env env
   [ "${#env[@]}" -gt 0 ] || { _sccache_s3_log "sccache: no S3 level in this RUN, so nothing to re-upload"; return 0; }

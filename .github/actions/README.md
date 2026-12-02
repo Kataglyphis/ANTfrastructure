@@ -25,7 +25,11 @@ re-runs one that carries exactly that title, through the one-job endpoint; each 
 completion handles the next refused job, up to `max-attempts` (default 4). Any other failure stays
 failed and is never re-run. `workflow_run` needs a file per repository and its lane names, because a
 hub token has no write access elsewhere: copy
-[`retry-disk-refusal.yml`](../workflows/retry-disk-refusal.yml) and name your lanes. Its token needs
+[`retry-disk-refusal.yml`](../workflows/retry-disk-refusal.yml) and name your lanes. The names are GitHub filter
+patterns, not literal text: escape `+ ? * [ ] ! \` with a backslash, single-quoted in YAML (`'Linux x64 · build \+
+test'`). An unescaped `+` repeats the character before it, so the filter never matched and the retry never ran; a
+`[` that opens no a-z, A-Z or 0-9 range is invalid and starts a phantom run on every completed workflow. The
+workflow lint's `run-filter` check fails both. Its token needs
 `actions: write` and `checks: read`. Limits: a job that `needs` a refused job and ran anyway re-runs
 with it, and a step that prints that exact annotation itself would count as a refusal. A new runner
 may be small again; past `max-attempts` the run stays red with a warning.
@@ -205,14 +209,18 @@ The `submodules` modes match `actions/checkout`: `true` updates direct entries,
 `recursive` updates nested entries as well, and `false` leaves them uninitialized.
 
 ### `run-pester-suite`
-Installs a PINNED Pester and runs a suite, printing Describe/Name plus the
-assertion's `FailureMessage` and `StackTrace` for every failure - the test name
-alone costs a round trip to learn what was compared. Pinning matters because
-Pester 3.x and 5.x are different dialects: a 3.4 suite (`Should Be 0`) does not
-parse under the Pester 5 on the runner. A run whose `TotalCount` is 0 FAILS:
-a path that matches no suite (missing, renamed, or never checked out) would
-otherwise exit 0 with `FailedCount` 0 - green having run nothing. Inputs:
-`path` (required), `version`.
+Installs a PINNED Pester and runs a suite through `Invoke-PesterSuite.ps1`, printing
+each failed test's path, message and stack: the test name alone costs a round trip
+to learn what was compared. Pinning matters because Pester 3.x and 5.x are different
+dialects: a 3.4 suite (`Should Be 0`) does not parse under Pester 5 or 6. Below 5.0.0
+it calls `Invoke-Pester -PassThru -Quiet`; from 5.0.0 on it runs a Pester
+configuration with `Run.Exit` off, and a file that fails discovery or its top-level
+`BeforeAll` fails the step with that error. A run whose `TotalCount` is 0 FAILS: a
+path that matches no suite (missing, renamed, or never checked out) would otherwise
+exit 0 with `FailedCount` 0, green having run nothing. So does a run in which no test
+passed. Inputs: `path` (required), `version` (default `3.4.0`); both reach the script
+through the environment. Cases: `windows/scripts/tests/Ci.PesterActionExit.Tests.ps1`
+(stubbed) and `Ci.PesterAction.Tests.ps1` (genuine Pester).
 
 
 ### `requested-lanes`
@@ -322,11 +330,13 @@ parallel layer downloads; a number is merged into `daemon.json` and the daemon r
 the pull, a measurement since 2026-10-17). Outputs: `pull-seconds`, `cleanup-seconds`.
 
 `pull-first` (default `'true'`) logs in and starts the pull in the background
-before the cleanup and the checkout, and waits for it as the last step. The pull
+before the cleanup and the checkout, and waits for it after them. The pull
 is mostly a serial unpack, so the cleanup no longer sits in front of it.
 `free-disk-space` defaults to `fast`, the quick part of the cleanup (.NET,
 Haskell, swap); `'true'` is the full set for a lane that needs the extra ~20 GB.
-A runner with less than `fast-floor-gb` (default 90) free before the pull gets the full set.
+A runner with less than `fast-floor-gb` (default 100) free before the pull gets the full set.
+The first x86-64-v3 amd64 `:latest` measured 12.5 GB compressed and 38.4 GB unpacked.
+The last step prints `df -BG /`, the free disk after the pull, and never fails the job.
 Together they took the x64 prologue from 444 to 311 s and the arm64 one from 323
 to 229 s, measured beside the Windows prologue in the page
 `prepare-windows-container-host` links above.

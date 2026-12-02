@@ -281,6 +281,13 @@ records it there), in the stage's own environment, with no gate, no cache, no
 provenance line, and a failed `cargo install` only WARNs. It ignores
 `WEB_LANE_TOOLS_CACHE` and never reads the cross artifact.
 
+riscv64's web-lane tools have two build paths; keep both. By default android cross-builds
+`wasm-pack` and `flutter_rust_bridge_codegen`, and the package stage installs them after a
+fail-loud gate. `WEB_LANE_TOOLS_SOURCE=native` (plus `WEB_LANE_TOOLS_CACHE=refresh` for a fresh
+compile) is the gated in-stage native build, and `legacy` is the old build verbatim. Never remove
+either, never let `legacy` drift from the old command, and never soften the gate on a binary that
+claims to be good.
+
 amd64 and arm64 are untouched: they install upstream's sha-pinned musl binary
 first and reach this code only if that download fails.
 
@@ -421,6 +428,14 @@ lane runs on the next `:latest`.
 | The Android SDK on arm64 and riscv64 (CON96) | `/opt/android-sdk`, `/opt/android` and the builder's x86_64 rustup ship in both, 3.41 GB of layers no arm64 or riscv64 host can run; `ANDROID_HOME` points at x86_64 tools | both trees empty, with `/opt/android/.android-payload-off`; `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android roots empty, nothing Android on `PATH`. Build Android from the amd64 image, as before. `HOST_PAYLOAD_ARCHES=amd64,arm64,riscv64` builds the old shape ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)) |
 | `VULKAN_SDK` and the variables `setup-env.sh` derives from it, after the entrypoint (CON48) | `/opt/vulkan/<version>/<arch>`; a riscv64 lane under QEMU in the amd64 image overrides `VULKAN_SDK` and `VK_ADD_LAYER_PATH` (`riscv64_cross_env`) | `/opt/vulkan/active` on every arch; the boot smoke fails an arch dir ([why](failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir)) |
 
+## amd64 needs an x86-64-v3 CPU
+
+From the first image built after the CON264 switch, the amd64 image and **every package built in
+it** need a CPU with AVX2, FMA and BMI2: Intel Haswell (2013), AMD Excavator (2015), or newer. The
+entrypoint refuses an older CPU with the cause; a run that replaces the entrypoint dies with
+`Illegal instruction`. clang and Rust keep their generic defaults, so a consumer that wants the
+level from them passes it: [`amd64-x86-64-v3-baseline.md`](amd64-x86-64-v3-baseline.md#not-covered).
+
 ## The Android SDK roots are advertised
 
 `Dockerfile.android` advertises where each Android payload lives; `Dockerfile.package`
@@ -546,10 +561,9 @@ so `FileCheck` is the pinned one too. `clangd` and `lldb` come from scoop's offi
 
 ## What the image stages so a run does not
 
-Seven of the contract rows are not about permissions at all. They ask whether a
-thing is *present*, because the alternative is that every consumer run fetches or
-rebuilds it. Measured in one consumer's build on 2026-09-05, before the fix (the
-`cargo-qa-tools` and `free-threaded-python` rows since 2026-10-06, the last two since 2026-10-09):
+These contract rows are not about permissions at all. They ask whether a
+thing is *present*. Without it, every consumer run fetches or rebuilds it, or cannot
+get it at all as uid 1001. Each row names what a consumer's build hit before its fix:
 
 | Row | Absent means |
 | --- | --- |
@@ -560,6 +574,7 @@ rebuilds it. Measured in one consumer's build on 2026-09-05, before the fix (the
 | `free-threaded-python` | every `3.14t` leg has uv download a free-threaded CPython first, its patch version unpinned |
 | `lint-tools` | `shellcheck` and `hadolint` are not on `PATH`, so OrchestrANT's coding bench grades every bash and Dockerfile answer with `[shellcheck SKIPPED: not on PATH]` |
 | `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job |
+| `gnu-time` | `/usr/bin/time` is missing, so a lane that measures peak RSS wraps its command in a Python `getrusage(RUSAGE_CHILDREN)` script ([why](#gnu-time-measures-peak-rss)) |
 
 The first three share one verdict function; `cargo-qa-tools` and `free-threaded-python`
 have their own, because they compare versions (and `free-threaded-python` also where the
@@ -636,7 +651,13 @@ no source fallback, which would cost hundreds of crates per tool under QEMU.
 
 - The pins are read from `versions.env` inside the stage, not forwarded as
   build-args, so they are not advertised ENV. The `cargo-qa-tools` contract row
-  compares what each binary reports with the pins instead.
+  compares what each binary reports with the pins instead, asking `cargo <tool> --version`:
+  `cargo-mutants` rejects a direct `--version`.
+- **cargo-mutants on amd64 only (CON238).** The package stage adds `cargo-mutants` at
+  `CARGO_MUTANTS_VERSION`, upstream's x86_64 glibc binary verified against
+  `CARGO_MUTANTS_LINUX_X86_64_SHA256`; upstream publishes no aarch64 Linux build, so arm64
+  ships none and its row must report `cargo-mutants=` empty. OxidANT's weekly
+  `rust-mutants.yml` runs it on amd64.
 - **riscv64 ships none of them.** None publishes a riscv64 binary, and no riscv64
   lane runs them: those lanes cross-build on the amd64 image. The row is exempt
   there and fails as `STALE` if one ever appears.
@@ -661,21 +682,31 @@ Linux client on first start, and that client stops at `libsecret-1.so.0: cannot 
 object file`, which the image does not carry (CON105). The web view (`flet-web`) has no such
 dependency. A client built in the image on `FLUTTER_VERSION` is CON102.
 
+### The dartdoc guide renderer's parser
+
+`/opt/venv` holds markdown-it-py at the version `dartdoc-guides.requirements.txt` pins. A docs
+build that renders its guides with `dartdoc-build.sh` therefore downloads nothing. The runtime
+smoke's `DARTDOC-PARSER` row checks the version:
+[`shared-script-libraries.md` § The parser in the image](shared-script-libraries.md#the-parser-in-the-image).
+
 ### PowerShell
 
 The package stage puts `pwsh` at `PWSH_VERSION` on `PATH` (`/usr/local/bin/pwsh`, the tree in
 `/opt/microsoft/powershell/7`) on amd64 and arm64, with PSScriptAnalyzer at
-`PSSCRIPTANALYZER_VERSION` in its `$PSHOME/Modules`, which every user's module path reads (CON131).
-Both come from their GitHub releases through `download_verified_file`, against
-`PWSH_LINUX_{X64,ARM64}_SHA256` and `PSSCRIPTANALYZER_NUPKG_SHA256`; `install_pwsh` fails the
-stage when `pwsh` does not report its pin or does not list the module at its pin. The consumer is
+`PSSCRIPTANALYZER_VERSION` and Pester at `PESTER_VERSION` in its `$PSHOME/Modules`, which every
+user's module path reads (CON131, CON273). `pwsh` and PSScriptAnalyzer come from their GitHub
+releases, Pester from the PowerShell Gallery, each through `download_verified_file` against
+`PWSH_LINUX_{X64,ARM64}_SHA256`, `PSSCRIPTANALYZER_NUPKG_SHA256` and `PESTER_NUPKG_SHA256`;
+`install_pwsh` fails the stage when `pwsh` does not report its pin or does not list a module at
+its pin. Pester is the floor `windows-x64.yml` ensures, so a Pester-style suite, which
+`Invoke-Tests.ps1` skips without it, also runs in the image (`run-in-ci-image.sh`). The consumer is
 OrchestrANT's benchmark lab: 41 of its tests drive pwsh, and outside a container only the bare
 runner had one. **riscv64 has neither**: PowerShell publishes no riscv64 build, and those tests
 skip there ([image-decisions.md](image-decisions.md#deliberate--not-gaps)).
 
 ### shellcheck and hadolint
 
-The torch stage puts both on `PATH` in `/usr/local/bin` (CON83): shellcheck on every arch,
+The torch stage puts them on `PATH` in `/usr/local/bin` (CON83): shellcheck on every arch,
 hadolint on amd64 and arm64, at the
 `SHELLCHECK_VERSION` and `HADOLINT_VERSION` pins in `tool-pins.env`, the same pins the
 hub's lint gates bootstrap. `install-lint-tools.sh` takes each release binary through
@@ -688,11 +719,33 @@ does not report its pin.
   A source build under QEMU took about two hours of every riscv64 wrapper, and CI lints
   Dockerfiles on amd64 anyway. `install-lint-tools.sh` prints
   `NOTE: hadolint publishes no riscv64 binary; none is installed` there.
+- **gitleaks** (owner decision 2026-11-20, CON222): the secret scan's `GITLEAKS_VERSION` on amd64 and arm64, so
+  `lint-secrets.sh` finds it on `PATH` and the gate runs without network. The install fails unless the binary reports
+  the pin and finds a GitHub-shaped token it plants at run time. gitleaks publishes no riscv64 build, so the riscv64
+  image ships none and its secret scan still bootstraps online.
 - The pins live in `tool-pins.env`, not `versions.env`: only the torch stage reads them,
   so a lint-tool bump rebuilds the torch stage, never the compiler.
 
-The `lint-tools` contract row compares what both binaries report with the pins, on
-every arch; on riscv64 it requires that no hadolint reports at all.
+The `lint-tools` contract row compares what the three binaries report with the pins, on
+every arch; on riscv64 it requires that neither hadolint nor gitleaks reports at all.
+
+### GNU time measures peak RSS
+
+To measure how much memory a build step needs, run it under GNU time and read one line:
+
+```bash
+/usr/bin/time -v -o build.time cmake --build build -j2
+grep 'Maximum resident set size' build.time
+```
+
+Without `-o` the report goes to stderr, mixed into the command's own. Bash's `time` keyword
+prints only wall and CPU times, which is why the path matters. The package stage installs
+Ubuntu's `time` package by name on every arch, so apt fails the stage when the package is
+missing: uid 1001 cannot install it later.
+
+The `gnu-time` contract row runs `/usr/bin/time -v true` as the image user. It holds only for a
+nonzero peak, because a zero is no measurement. Without the binary the row fails with the shell's
+own error, so a missing tool never reads as a missing fact. No arch is exempt.
 
 ### The riscv64 uv cache seed
 
@@ -701,6 +754,12 @@ psutil or pyyaml, and no cp314t one either. OrchestrANT's riscv64 lane therefore
 every run's `uv sync --extra test`: 108 min of a 6 h job, numpy alone 107 min
 (2026-10-07). The image ships the result instead (CON83), for the GIL and the
 free-threaded leg (CON110).
+
+The rule: riscv64's Python lane gets a uv cache seed, not a wheel store. A locked `uv sync` takes a
+built sdist from the cache only, so never turn it into a `--find-links` store, and never prove it
+with `--no-build`, which refuses every sdist, cached or not. The torch stage also installs
+shellcheck at its `tool-pins.env` pin on every arch, and hadolint on amd64 and arm64 only; riscv64
+ships no hadolint.
 
 - **The contract is a uv cache, not a wheel store.** `PYTHON_UV_CACHE_SEED`
   (`/opt/uv-cache-seed`) is a uv cache directory holding only the wheels uv built from
@@ -817,6 +876,15 @@ Every wheel the media stage builds for a package whose own code declares free-th
 support also ships as a proved free-threaded (`cp3XYt`) twin, in a store of its own: `/opt/wheels-free-threaded`
 (owner request 2026-10-07; no version in the name since 2026-10-12, so a Python upgrade renames nothing). That holds for the cross-built arches too, arm64 and riscv64, since
 2026-10-09 in source (CON75, CON79 1b). The GIL wheels are built exactly as before.
+
+The rules for the twins:
+
+- `03-media/free-threaded-twins.txt` decides, row by row against a `versions.env` pin, so a bump
+  re-reads the evidence. It is the one table both lanes read (`ft_wheel_table`, Windows'
+  `Get-FreeThreadedTwinTable`), so never copy a row into either reader.
+- A wheel the table does not classify fails a native media build.
+- Never install a twin into a GIL venv, and keep the library and its table mounted per file,
+  outside `01-core` and `runtime/`.
 
 - **Which packages.** One table decides, `linux/scripts/03-media/free-threaded-twins.txt`, and
   both lanes read that file: `ft_wheel_table` here, `Get-FreeThreadedTwinTable` on Windows, so
@@ -958,14 +1026,44 @@ support also ships as a proved free-threaded (`cp3XYt`) twin, in a store of its 
     `local-task` from 8 threads.
   - `iree-compile` and `iree-run-module` ran from the twins.
 
+### Offline free-threaded probe dependencies
+
+The normal ORT factory import initializes NumPy. Its generic compiled-module declaration probe
+does not execute that full import. The prepared runtime layer therefore stages NumPy separately
+in `/opt/ft-probe-deps`; it does not change `/opt/wheels-free-threaded` or its exact family set.
+`build-free-threaded-probe-deps.sh` reads `PY_NUMPY_VERSION` and the Python pin. Its companion
+`free-threaded-probe-deps.py` requires the matching `free-threaded-probe-deps.json` lock and a
+running target FT interpreter with the GIL off. Copy all three files together.
+
+AMD64 and ARM64 retain their exact official wheels. RISC-V retains the verified original sdist
+and builds its wheel on the target interpreter, including under QEMU. uv leaves its sdist tree in its
+output directory. So it builds beside the pool, and only the wheel moves in. The dedicated per-arch
+BuildKit cache retains the wheel and receipt; every reuse rechecks input/output hashes and runs
+a normal NumPy import in a fresh offline venv with the GIL checked before and after. Source builds
+use the shared compiler-cache launcher, report its statistics to stderr and drain the shared S3
+layer. No cache-size or GC policy changes are part of this layer.
+
+The receipt binds the upstream URL/hash, NumPy version, Python FT tag, architecture and exact
+wheel hash. Validation also checks wheel metadata, the original license, ELF class/byte order
+and machine, and refuses extra files or symlinks. ELF headers do not prove a complete loader
+closure, and the receipt trusts the image builder for the source-to-wheel relation. The wheel
+retains its complete bundled notices; the curated NumPy entry does not enumerate its transitive
+native library licenses.
+
+`FT-STORE` installs only that checked wheel into its disposable venv with `--offline --no-index
+--no-deps`, before the existing module and full ORT factory controls. A failed dependency install
+emits `FTS NOINSTALL` and fails the verdict. Source-level fixtures prove refusal and dispatch;
+they do not establish RISC-V execution, the final image matrix, GPU availability or inference.
+
 ## The Windows image ships lavapipe
 
 The Windows amd64 image and the arm64 bundle carry Mesa's lavapipe — a CPU Vulkan
 device, the only software one that also runs the ray-tracing goldens — with the
 target arch's Khronos loader and `vulkaninfo.exe`, all SHA256-pinned, in
-`C:\runtime\lavapipe` (CON50). The image sets `LP_NATIVE_VECTOR_WIDTH=256`,
-because Mesa 26.2's BVH sort needs 8-lane subgroups and arm64's native 128 bits
-give 4. The amd64 image registers the ICD in HKLM at build time — a container
+`C:\runtime\lavapipe` (CON50). Since lavapipe 26.3.0 neither the image nor the
+host installer sets `LP_NATIVE_VECTOR_WIDTH`: Mesa 26.3 deleted the BVH sort that
+needed 8-lane subgroups (`ebcfbe60`), so each arch runs its native width, 128 bits
+on arm64, and the smoke gate fails an image that sets it. The amd64 image registers the ICD in HKLM at build time — a container
 process is elevated, and the loader ignores `VK_DRIVER_FILES` there. The arm64
 bundle cannot register it while it is packed, so the device needs the one-time
 HKLM registration the bundle README names; `Test-Arm64Bundle.ps1` runs
@@ -981,7 +1079,9 @@ Windows images carry manifests that tie shipped DLLs to their source and origina
 | --- | --- | --- |
 | `C:\runtime\share\native-provenance\gstreamer.json` | `C:\runtime` | Every DLL meson installed for GStreamer, OpenSSL, and the gst-plugins-rs contract plugins |
 | `%ONNX_ROOT%\provenance\directml.json` | `%ONNX_ROOT%` | `bin\DirectML.dll`, compared with the pinned nuget |
+| `%ONNX_ROOT%\provenance\onednn.json` | `%ONNX_ROOT%` | `bin\dnnl.dll` for the DNNL EP (amd64), with the oneDNN clone's commit and origin |
 | `C:\runtime\cuda-runtime\provenance.json` | `C:\runtime\cuda-runtime` | The flattened CUDA and cuDNN DLLs, on nvidia images |
+| `%FFMPEG_ROOT%\provenance\ffmpeg.json` | `%FFMPEG_ROOT%` | FFmpeg's DLLs and tools, with the GPL texts and the source offer below |
 
 Each entry has `file`, `sha256`, `source` (`name`, `version`, `url`, and a hash or revision when known) and `notices`
 (`path`, `sha256`). Paths are relative to the root. Check one with `Assert-NativeProvenanceManifest` from
@@ -1004,9 +1104,106 @@ GStreamer inference pipelines use `onnxinference`, `tfliteinference` and the ten
 tensor, with `type`, `dims` and `dir` matching the model. GStreamer's `modelinfo-helper` in gst-devtools writes one.
 Windows images before this fix failed every session with a garbled path, whatever the model.
 
+### The FFmpeg source offer
+
+The Windows FFmpeg is GPLv3: it is configured with `--enable-gpl --enable-version3` and links x264 and x265 (and the
+BSD dav1d) statically. Its build ships what a package needs to carry it (owner decision):
+
+- `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d}\`: the licence texts from the top of each exact source tree.
+- `%FFMPEG_ROOT%\share\sources\ffmpeg\`: the exact archive each was built from, `build\` with the two build
+  scripts and the FFmpeg patches, `sources.json` (name, version, revision, URL, file, SHA-256) and
+  `SOURCE-OFFER.txt`, the same list for a reader.
+- `ffmpeg.json`: every `bin` DLL and tool, with all of the above as its notices.
+
+x264 is a clone, so its archive is `git archive` of the pinned commit. `Publish-NativeSourceOffer`
+(`WindowsSourceOffer.Build.psm1`) writes it; `Get-NativeSourceOfferFinding` checks it, and the smoke gate runs that
+check. The prebuilt BtbN fallback (`FFMPEG_ALLOW_PREBUILT=1`) writes no offer, so the gate refuses that image.
+FFmpeg's archive is pinned on both lanes. Each hashes the tag's GitHub archive by its decompressed stream against
+`FFMPEG_SHA256`, because GitHub may re-gzip the same tar. Linux's git fallback must land on `FFMPEG_TAG_COMMIT`.
+Renovate moves the tag and `spec_ffmpeg_tag_commit` the other two
+([what one call moves](dependency-updates.md#what-one-call-does-not-move)).
+Whether GPL parts may sit beside the MSVC runtime is still open.
+
+A package that carries the DLLs carries the texts and the offer, and its release the archives.
+`Copy-NativeSourceOffer` (`WindowsSourceOffer.Common.psm1`) copies, for each owner DLL a bundle holds, every notice of
+its manifest entry. Licence texts keep `licenses\<component>\`; the two offer files go to `licenses\<owner>-source\`.
+`Assert-PackageSourceOffer` then compares each one in the finished ZIP, MSIX or MSI with the image's bytes. An image
+that predates the offer has no manifest: both print a warning and pass, so a consumer is not red before the rebuild.
+The smoke gate makes every newer image carry the manifest, so the warning cannot hide a lost offer.
+`Export-NativeSourceArchive` then copies the archives, build scripts and patches to the package folder's
+`source-offer/`, each checked against its SHA-256. The release attaches them
+([collecting the release files](branch-and-release-strategy.md#collecting-the-release-files)).
+
+## The CUDA plugin EP
+
+`:latest-nvidia`'s CUDA EP is ORT 1.31's plugin build of the same code
+([linux-accelerator-images.md](linux-accelerator-images.md#the-cuda-plugin-ep)): the module keeps its
+name, `/usr/local/lib/onnxruntime-gpu/lib/libonnxruntime_providers_cuda.so`, and the
+`onnxruntime-gpu` wheel in `/opt/venv` registers it on import, so Python's
+`providers=["CUDAExecutionProvider"]` is unchanged. A C++ or Rust consumer registers that path under
+the name `CUDAExecutionProvider` once per process before it creates a session
+(`Ort::Env::RegisterExecutionProviderLibrary`; in Rust `Environment::register_ep_library`, `ort` 2.0.0-rc.15);
+the legacy `OrtSessionOptionsAppendExecutionProvider_CUDA` bridge is gone with `GetProvider`.
+
+## NVIDIA's plugin TensorRT EP
+
+`:latest-nvidia` ships NVIDIA's standalone TensorRT plugin EP
+([linux-accelerator-images.md](linux-accelerator-images.md#the-plugin-tensorrt-ep)) and names it:
+
+| Variable | Linux (`linux/Dockerfile.package`, nvidia variant with `ENABLE_TENSORRT`) |
+|---|---|
+| `ORT_TENSORRT_EP_ROOT` | `/usr/local/lib/onnxruntime-ep-tensorrt`; empty in every other image |
+
+The library is `${ORT_TENSORRT_EP_ROOT}/lib/libonnxruntime_ep_tensorrt.so`. Register it under the
+name `TensorRTPluginExecutionProvider`, select the device it reports, and pass plain provider
+options; the calls are the ones under [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep) with this
+name and root. The in-tree `TensorrtExecutionProvider` left the GPU prefix and the wheel on
+2026-11-08; under TensorRT ≥ 11.4 the FP16/INT8/BF16 options are ignored. The Python app bundles
+do not carry it: it is an image-root module a consumer registers by path.
+
+## ONNX Runtime loader evidence
+
+`shared/python/verify_ort_loader_trace.py` checks glibc `LD_DEBUG=libs` output from
+the actual package launch. Its profile mode preserves the profile bytes in a private
+temporary file, requires the canonical `verify_ort_profile.py` provider verdict and
+two complete sequential runs by default, then selects exactly `TRACE_PREFIX.PID`.
+Every selected ORT or plugin init record in that trace must carry the profile's
+process ID and belong to the caller's expected package directory, including duplicates.
+An internal HIP probe can fork before loading its runtime and write unrelated library
+records under its child PID into that same trace. Those records do not supply required
+ORT/plugin evidence. A selected core or plugin under a foreign or malformed PID still
+fails, even when a correct parent record also exists.
+
+```sh
+python3 -I shared/python/verify_ort_loader_trace.py \
+  --trace-prefix evidence/loader --runtime-root /absolute/bundle/lib \
+  --profile evidence/migraphx-profile.json --device migraphx-plugin \
+  --plugin libmigraphx-ep.so
+```
+
+For AppImages, supply the extraction parent as `--runtime-root` and the relative
+payload directory, such as `--appimage-subdir usr/lib/oxidant/lib`. The extraction
+directory must be `appimage_extracted_` followed by exactly 32 lowercase hex digits.
+Canonical CLI roots, malformed trace paths, missing libraries and linked trace files fail.
+Parent segments in a traced path, such as `/usr/bin/../lib/accelerantgine/libonnxruntime.so.1`,
+require explicit `--resolve-root /usr/lib/accelerantgine` while those files still exist.
+The normalized lexical parent must match the expected package directory, and the original
+path must resolve strictly to a file inside that real root. A symlink before `..` can change
+the actual destination, so lexical normalization alone is insufficient. Without live resolution,
+parent segments remain refused. Repeated separators, dot components and backslashes stay invalid;
+receipts retain each original trace path rather than replacing the evidence with a normalized copy.
+
+Copy `verify_ort_profile.py` beside the new CLI when using profile mode. The Python
+API `verify_loader_traces` also accepts a caller-owned directory regex for archived
+evidence layouts. Calls without a profile aggregate traces and make no inference
+claim. Even a profile-bound success proves paths and process association: it does
+not authenticate the traces, compare library bytes, establish a single ORT session,
+prove a clean host or close the source/licence inventory. Preserve finished-package
+byte proofs and the original profile/trace evidence separately.
+
 ## AMD's plugin MIGraphX EP
 
-`:latest-rocm` ships AMD's plugin MIGraphX execution provider beside the built-in one and names it:
+`:latest-rocm` ships AMD's plugin MIGraphX execution provider, its only MIGraphX EP since 2026-11-08, and names it:
 
 | Variable | Linux (`linux/Dockerfile.package`, rocm variant only) |
 |---|---|
@@ -1019,14 +1216,181 @@ device it reports; the EP's name is the registration name you choose:
   `so.add_provider_for_devices([d for d in ort.get_ep_devices() if d.ep_name == "MIGraphX"], {})`.
 - C++: `Ort::Env::RegisterExecutionProviderLibrary("MIGraphX", path)`, then
   `SessionOptions::AppendExecutionProvider_V2` with the matching `OrtEpDevice`.
-- Rust (`ort` 2.0.0-rc.13): `Environment::register_execution_provider_library`.
+- Rust (`ort` 2.0.0-rc.15): the one `Environment` that `ort::init_from(dylib)?.build()?` returns, kept alive by the
+  consumer (`ort` holds only a weak reference) and passed to every `Session::builder(&env)`:
+  `env.register_ep_library("MIGraphX", path)`, then the device
+  from `Environment::devices()` whose `ep()` is `"MIGraphX"`, appended with `SessionBuilder::with_devices` (its
+  option keys need the `MIGraphX.` prefix; a key without it is dropped) or the raw
+  `SessionOptionsAppendExecutionProvider_V2`. The crate has no `register_execution_provider_library`.
 
-Prefer it over `MIGraphXExecutionProvider` where the variable is set: the built-in provider is unmaintained
-upstream and binds a strided partition output onto ORT's dense buffer on MIGraphX ≤ 2.18
+Read in the plugin's source at `ORT_AMDGPU_EP_COMMIT`, not run on a card: it takes exactly one device, the card is
+chosen by the option `device_id`, and an option it does not list (`migraphx_mem_limit` among them) fails the
+session. A profile of such a session names its nodes `MIGraphX`, which `verify_ort_profile.py --device migraphx`
+requires.
+
+`MIGraphXExecutionProvider` no longer exists in the image: the built-in provider was unmaintained
+upstream and bound a strided partition output onto ORT's dense buffer on MIGraphX ≤ 2.18
 ([failure-modes](failure-modes.md#a-linux-amd-package-returns-fewer-drifting-detections-on-migraphx)); the plugin
-refuses that case loudly and supports every op MIGraphX parses. Why and how it is built:
+refuses that case loudly and supports every op MIGraphX parses. The rocm image's ORT is the CPU build
+(`onnxruntime`, not `onnxruntime-migraphx`). Do not use `get_available_providers()` to discover an
+unregistered plugin; register its module and select a matching device. The reported available list
+may also include a plugin after registration, so it is not a proof of session activation. A Python app bundle built from the image carries the module
+beside the chain ORT as `onnxruntime/capi/libmigraphx-ep.so`, and its self-test reports it under
+`registered_plugin_eps` ([python-app-bundles.md](python-app-bundles.md#linux-gpu-bundles)). A native package that
+carries the module beside the chain core leaves it unpatched and states its launcher's library path to the bundle
+census ([Prove your bundle ships the image's ONNX Runtime](#prove-your-bundle-ships-the-images-onnx-runtime)).
+Either package resolves the module in the order under [Which module a package loads](#which-module-a-package-loads),
+and carries the root's licence texts and provenance beside it (`stage_plugin_ep_notices`,
+[third-party-licenses.md](third-party-licenses.md#a-plugin-eps-own-texts)).
+Why and how it is built:
 [linux-accelerator-images.md](linux-accelerator-images.md#amds-plugin-migraphx-ep); the move per consumer is
-BACKLOG CON231.
+BACKLOG CON231 step 2.
+
+The shared Python owner is `shared/python/ort_plugin_eps.py`, declared as the exact
+`ort-plugin-registration-python` asset. Give its consumer-manifest row a path inside
+the installed application package, then import that copy. The runtime-binding protocol
+keeps its library argument positional-only and marks the unused declaration with an
+underscore prefix, so strict dead-code checks can grade the shared copy without an exception.
+`register_plugin_library` uses the supplied ORT binding, not an implicit import; only a successful native call
+enters its locked per-binding cache. A missing advertised root or module is fatal,
+while an absent advertisement and absent bundled module leave CPU use untouched.
+`registered_plugin_names` reports those successful calls. `select_plugin_device`
+registers first and selects the requested matching device from fresh `get_ep_devices()`
+results; pass that device to `SessionOptions.add_provider_for_devices`. Both take `reuse_existing=True`, as
+the native helper does. A device another library already listed is then used without
+registering again. It is never reported as this helper's registration. Omit the
+`providers` argument of `InferenceSession` (or pass `None`): a nonempty constructor
+provider list overrides providers already attached through session options. The
+[Python session implementation](https://github.com/microsoft/onnxruntime/blob/main/onnxruntime/python/onnxruntime_inference_collection.py)
+warns about this precedence. MIGraphX registration itself queries HIP devices, so a
+GPU-less CPU path must not claim successful registration merely from module presence.
+
+The native owner is `shared/native/ort_plugin_eps.hpp`, the exact
+`ort-plugin-registration-native` asset. Include the owning runtime's C API header and
+instantiate `PluginRegistry<OrtApi>` with that API table and its `OrtEnv`. Every caller
+of the same environment shares one registry; retain both API and environment for its
+whole lifetime. Keep session ownership alive until before that environment is released.
+It returns failure text and consumes failed statuses instead of entering aborting
+`ORT_NO_EXCEPTIONS` C++ wrappers. Without an advertised root it resolves the loaded
+core from an address in that supplied API, then finds a bundled module beside it;
+callers may supply an explicit absolute bundle directory. An advertised image root
+still wins. Missing optional modules and dangling bundle links remain distinct; fallback
+compares the queried file-status enum, allowing exact mirrors under conservative consumer
+filesystem guards. Registration and V2 attachment
+are separate from session creation and real operator placement. The compiled fake API
+suite proves policy, and a real-header object checks signatures; neither proves a new
+runtime image, packaged inference or Windows loading.
+
+An append that must coexist with another library's registration can pass `true` as
+the final `reuse_existing` argument to `append_provider`. The default append and
+explicit `register_library` still require native registration. The opt-in validates
+the module and any registry-owned name/path binding first, then attaches the selected
+matching device already offered by the same environment without registering twice.
+Enumeration and append failures remain fatal. Such devices do not enter
+`registered_libraries()`: reuse neither authenticates the external factory's module
+nor proves inference, and it does not coordinate external unregistration.
+
+`test-ort-plugin-native-mutation-controls.sh` compiles and links every external-device
+mutation before requiring a policy assertion or a lower independent check count.
+Compiler warnings, link failures, crashes and malformed reports cannot satisfy that
+control. Its own negative controls reject those outcomes and an unchanged passing
+fixture. The ordinary native suite stays separate so a failing compiler cannot mask
+a registration-policy test; both suites share the fixture compiler and result parser.
+Object compilation and linking are separate, allowing the supplied compiler cache
+to store compilation results. These fake API fixtures do not prove ORT ABI or GPU use.
+
+The Rust policy owner is `shared/rust/ort_plugin_eps.rs`, the exact
+`ort-plugin-registration-rust` asset. Its adapter receives the owning environment, returns
+explicit enumeration failures and attaches the selected matching device with plain options.
+The pinned crate's `Environment::devices()` discards `GetEpDevices` errors, so an adapter must
+use its typed C API when preserving that error. `register_ep_library` returns a weak handle;
+dropping that handle does not unregister the library. Keep one locked registration cache per
+environment and never replace a successfully registered name with another canonical path.
+`append_provider_reusing_external` attaches a device another library of the process already
+registered, as the native helper's `reuse_existing` does. It never records that registration as
+its own and keeps an enumeration failure an error; ordinary `append_provider` always registers.
+The prepared OxidANT adapter holds a weak environment reference and resolves its bundled module
+beside the actual loaded C API owner. Its fake-adapter tests prove policy/concurrency only;
+actual crate compilation, runtime teardown and finished-package inference remain separate checks.
+
+`shared/rust/loaded_module.rs` resolves a symbol's owning loaded file on Linux and Windows. Linux preserves filename bytes and spaces, prefers the kernel mapping link and refuses ambiguous escaped newlines in its text fallback. This locates a path; it neither authenticates mapped bytes nor retains a module lifetime. The Dart fixture loads the library relatively, changes cwd, and independently rejects an expected path naming a different existing module.
+
+The exact shared asset rows cover this lookup, Rust worker binding and test companion, C source/header and HIP executable source/header. Consumers declare their own destinations; package transport still needs the corresponding target-native built worker.
+
+The prepared Linux worker transport is `shared/rust/isolated_helper.rs` with
+`shared/native/isolated_helper.c` and `.h`. The control-only supervisor owns the fresh
+executable's `waitpid`; the parent validates its complete private packet and EOF before
+accepting a status collected by another runtime. Keep descriptor closure, parent-death
+guards, raw exec failures and timeout kill/reap. The worker runs application work only after
+`execve` and exits normally, including runtime teardown. The actual Dart VM fixture covers
+external reaping and12 isolated-worker cases. Nine native executable/fake-HIP checks now
+preserve cleanup/error exits and a17-byte LSan failure through the actual worker wait; the
+controls run before Dart child cleanup. The required real report rejects a compiled early
+exit86 without sanitizer teardown; matching status alone cannot pass. The actual probe also
+passes under the local engine default seccomp profile. These shared fixture results do not establish Cargo wiring, a real HIP driver,
+installed-bridge, package or hardware acceptance. Details and the original negative control:
+[child ownership](failure-modes.md#a-native-child-returns-echild-while-running-under-dart).
+
+Repeated registration never silently changes the path behind a name. The helper
+coordinates its own calls only; it does not coordinate external unregistration.
+Fake-binding and shared-copy tests prove these policies, not native ABI compatibility,
+a working driver, operator placement or packaged inference. The consumer integrations
+and hardware profile criteria above remain required.
+
+### Which module a package loads
+
+The three shared helpers look for the module in one order. A native package that registers the
+plugin with code of its own keeps the same order:
+
+1. `ORT_AMDGPU_EP_ROOT` set and not empty: `${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so` and nothing
+   else. A relative root, a root that is no directory and a missing module are errors. None of them
+   falls back to the packaged copy.
+2. Unset or empty: `libmigraphx-ep.so` beside the ORT core the process uses. For a native package
+   that is the directory of the library behind its `OrtApi` (the native helper reads it from an address in
+   that table). For a Python bundle it is `onnxruntime/capi` of the imported binding.
+3. Neither: no module. The Python resolver returns `None`; the C++ registry returns `false` and the
+   Rust one an `Err`, both with "MIGraphX plugin is unavailable". Running on the CPU then is the
+   caller's choice. A dangling link in step 2 is an error, not an absent module.
+
+`:latest-rocm` sets the variable, and every other variant sets it empty. So a package started inside
+the rocm image loads the image's module, not its own. This is the trap `ORT_DYLIB_PATH` sets for the
+core, and the fix is the same: start a package check in that image with `ORT_AMDGPU_EP_ROOT=` (empty
+reads as unset). The hub's Python bundle self-test does so for every call. A resolver that takes the packaged copy when the root holds no module turns a broken
+root into a silent switch of module; use the order above instead.
+
+### Historical OxidANT workspace replay
+
+The preserved 11 November 2026 canonical prepared-workspace run passes 912 tests
+in 64 summaries without failed, ignored or filtered cases. It includes required
+CPU models, GenAI, GTK, GStreamer, software Vulkan and post-test
+ORT/tract/XNNPACK photograph parity, with the normal image entrypoint. Its raw
+log SHA256, cleanup and independent container-absence receipts are rechecked.
+
+The newer 955-file prepared package snapshot matches the recorded 953-file
+inventory's declared Rust, Cargo, native and shader hashes; 17 documentation,
+script and test paths differ. Seven files in the historic source root no longer
+match that inventory. Preserve the evidence and do not treat the historic root
+as an unchanged current checkout. Recorded Hub-pin integration, fresh-image
+execution and actual finished GPU packages still require their own receipts.
+
+## Qualcomm's plugin QNN EP
+
+`:latest` on arm64 ships Qualcomm's plugin QNN execution provider, built from its pinned ORT fork
+([qnn-linux.md](qnn-linux.md#the-plugin-ep)); the ORT CPU library carries no in-tree QNN EP since
+2026-11-08.
+
+| Variable | Linux (`linux/Dockerfile.package`, arm64 only) |
+|---|---|
+| `ORT_QNN_EP_ROOT` | `/usr/local/lib/onnxruntime-ep-qnn`; empty on amd64 and riscv64 |
+
+The library is `${ORT_QNN_EP_ROOT}/lib/libonnxruntime_providers_qnn.so`, with the QAIRT backends
+(`libQnnHtp.so`, `libQnnGpu.so`, the HTP skels) beside it. Register it under the name
+`QNNExecutionProvider`, select the device it reports, and pass plain provider options
+(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend); run options carry the `qnn.`
+prefix (`qnn.perf_mode`). The Python, C++ and Rust calls are the ones under
+[AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name and root. Windows arm64 ships
+the same plugin as `onnxruntime_providers_qnn.dll` under its own `ORT_QNN_EP_ROOT`. The move per
+consumer is BACKLOG CON232; nothing in the fleet has run QNN on a Linux device yet.
 
 ## The ort crate links the chain ONNX Runtime
 
@@ -1042,10 +1406,10 @@ pyke's prebuilt one (G3 of the
 | `ORT_SKIP_DOWNLOAD` | `1` | `1` |
 | `ORT_DYLIB_PATH` | `$ONNX_ROOT\bin\onnxruntime.dll` | `${ONNXRUNTIME_OUTPUT_DIR}/lib/libonnxruntime.so` |
 
-Why these four, read from `ort-sys` 2.0.0-rc.13 (the checksum OxidANT's
-`Cargo.lock` pins) and `ort` 2.0.0-rc.13:
-- `build/main.rs:47-68` reads `ORT_LIB_PATH`, then `ORT_LIB_LOCATION`, before the
-  download branch. With `ORT_PREFER_DYNAMIC_LINK` set to `1` or `true` the build
+Why these four, read from `ort-sys` 2.0.0-rc.15 (the checksum OxidANT's
+`Cargo.lock` pins since 2026-11-20; rc.13 read the same) and `ort` 2.0.0-rc.15:
+- `build/main.rs:47-67` reads `ORT_LIB_PATH`, then `ORT_LIB_LOCATION`, before the
+  download branch (an enabled `pkg-config` feature is tried before both; no consumer enables it). With `ORT_PREFER_DYNAMIC_LINK` set to `1` or `true` the build
   script emits `rustc-link-lib=onnxruntime` from that directory; without it,
   ort-sys tries a static link the chain does not ship.
 - The first SET one of `CARGO_NET_OFFLINE`, `ORT_SKIP_DOWNLOAD` and `ORT_OFFLINE`
@@ -1054,15 +1418,16 @@ Why these four, read from `ort-sys` 2.0.0-rc.13 (the checksum OxidANT's
   `ORT_LIB_PATH` still outranks `ORT_LIB_LOCATION`.
 - `ort`'s load-dynamic opens `ORT_DYLIB_PATH`, otherwise a bare file name, which on
   Windows reaches `System32\onnxruntime.dll` (Windows ML 1.17) before PATH.
-- `ort`'s default features include `download-binaries`.
+- `ort`'s default features include `download-binaries` (and, in rc.15, `copy-dylibs` and `api-31`).
 
 **What it means for a consumer.**
 - An `ort-sys` build in the image links the chain import library, so a shipped
   bundle must carry the chain DLL or `.so` beside the app.
 - Keep `ORT_LIB_PATH` unset and never export a falsy `CARGO_NET_OFFLINE`.
 - On the Linux GPU variants the variables name the CPU chain build, which is what
-  `ld.so` resolves. A GPU consumer points both at `onnxruntime-gpu/lib`, which is
-  chain-built too. On `:winarm64` they name the aarch64 chain ORT.
+  `ld.so` resolves. An NVIDIA consumer points both at `onnxruntime-gpu/lib`, which is
+  chain-built too; rocm has no such tree, its MIGraphX EP is the plugin under
+  `ORT_AMDGPU_EP_ROOT` over the CPU core. On `:winarm64` they name the aarch64 chain ORT.
 - `ORT_DYLIB_PATH` is baked in, so inside the image a program that honours it loads
   the image's copy, not one staged beside its exe. A bundle smoke run inside the
   image should unset it to exercise the staged copy.
@@ -1111,8 +1476,32 @@ the exe that loads it, then System32 (assumed to hold Windows ML's
 searches its own directory first. So ship `onnxruntime.dll` beside the exe, not
 beside a plugin. A bundle fails as STALE with an older chain DLL, FOREIGN with a
 NuGet, PyPI or pyke ORT (statically linked ones included), and UNRESOLVED when an
-importer has no app-local chain copy or a Linux `.so` has no `$ORIGIN` RUNPATH to
-one.
+importer has no app-local chain copy or a Linux `.so` has neither an `$ORIGIN`
+RUNPATH to one nor a stated launcher library path that holds one.
+
+**A Linux module you must not patch.** A package that carries AMD's plugin keeps
+`libmigraphx-ep.so` byte for byte the image's (`ort_assert_plugin_module`), so its closure
+`--protect`s the module, the module gets no `$ORIGIN` RUNPATH (its own names image paths only), and
+the census alone calls its `libonnxruntime.so.1` import UNRESOLVED. Never patch the module and never exempt the finding.
+Where the package's launcher puts the chain core's directory on the loader's library path
+(`LD_LIBRARY_PATH`, or the bundled loader's `--library-path`), state that path, relative to the
+bundle and in the launcher's order, after the step that writes the launcher:
+
+`bash third_party/ANTfrastructure/linux/scripts/06-packaging/check-ort-provenance.sh --library-path lib/glibc:lib <bundle>`
+
+What the import then lands on must still be the chain ORT. The census trusts the path and does
+not read the launcher, so the directory that holds the core has to reach the loader on every way
+the launcher starts the program. `bundle-loader.sh` hands the loader `<lib>/glibc:<lib>` only
+when it starts the program through the bundled loader; on a host whose glibc is new enough it
+starts the program with no library path, unless `--external-library-path` or the consumer's own
+launcher line exports `LD_LIBRARY_PATH` with `<lib>` first. Without one, the module loads there
+only because the process already holds `libonnxruntime.so.1` (`ld.so` matches a loaded SONAME),
+which the census does not model and only a load of the module on such a host shows.
+`bundle-loader.sh --library-path DIR[:DIR...]` writes stated directories into both paths, and the
+closure walker takes the same option. A Python app bundle's builder uses all three for its `capi`,
+where the chain core sits beside the module
+([python-app-bundles.md](python-app-bundles.md#linux-gpu-bundles)). What the option refuses and how
+the probe resolves it: [`cross-build-verification.md` § E](cross-build-verification.md#e-ort-single-source).
 
 ## GenAI's library and headers
 
@@ -1215,6 +1604,11 @@ arch). It installs the zip's `deb.deps` under their Ubuntu 26.04 names (only
 the pin, and renders a JavaScript page headless. The runtime smoke's `chrome` row
 repeats the last two as uid 1001.
 
+The image's Chrome starts through `/usr/local/bin/chrome`; its emulator is amd64-only.
+`CHROME_EXECUTABLE` names that wrapper, which adds `--no-sandbox --no-zygote`: never point it at
+the binary, and never ship a setuid sandbox helper. Keep the emulator's system image at an API
+whose ARM translator runs arm64 apps (35; 30 SIGILLs).
+
 ### Why the wrapper passes `--no-sandbox` and `--no-zygote`
 
 `/usr/local/bin/chrome` is
@@ -1289,6 +1683,58 @@ docker run --device /dev/kvm --group-add "$(stat -c %g /dev/kvm)" \
 - **What the image cannot prove.** The build host has no KVM, so the runtime smoke never
   boots it. Its `android-emulator` row checks the parts as uid 1001: the emulator runs,
   both versions equal the pins, and `android-avd.sh` is on `PATH`.
+
+## Flet builds Android APKs offline
+
+The amd64 image builds a Flet app's APK for arm64-v8a and x86_64 with its own Flutter, JDK 21 and
+SDK, and downloads nothing for the toolchain (CON321). `06-packaging/install-flet-build.sh` sets
+it up in the package stage:
+
+| what | where | pin |
+| --- | --- | --- |
+| `flet-build`, flet-cli in its own venv | `/usr/local/bin`, `/opt/flet/venv` | `FLET_BUILD_VERSION`, `flet-build.requirements.txt` |
+| the patched build template, Flet's CPython and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
+| flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt` |
+| warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
+| `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |
+
+```bash
+flet-build build apk --yes --arch arm64-v8a x86_64
+# A PyO3 module for each ABI, linked against the APK's libpython:
+PYO3_CONFIG_FILE=/opt/android/python/arm64-v8a/pyo3-config.txt \
+CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ls -d "$ANDROID_HOME"/ndk/*)/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" \
+  cargo build --release --target aarch64-linux-android
+```
+
+Flet's own checks name another toolchain, so `flet-build` runs flet-cli through
+`flet-build-shim.py`, which changes four things:
+
+- Flutter: Flet wants the Flutter minor it was released with (1.1.x wants 3.47) and
+  otherwise installs that SDK. The shim gives it the image's version.
+- JDK: Flet accepts JDK 17 only and otherwise downloads Temurin 17. The shim gives it the
+  major of `$JAVA_HOME`.
+- SDK packages: Flet runs `sdkmanager` for API 35 and build-tools 34, which the read-only SDK
+  refuses. The shim names `ANDROID_COMPILE_SDK` and `ANDROID_BUILD_TOOLS`.
+- Offline: `dart run serious_python:main` resolves packages online even when the pub cache
+  is warm. The shim runs `flutter pub get --offline` first, and gives pip `/opt/flet/wheels`
+  through `PIP_FIND_LINKS`.
+
+The template is patched once, at image build, in the cache, since flet-cli never revalidates a
+cached template:
+
+- AGP, KGP and Gradle come from `/opt/flutter`'s `gradle_utils.dart`, the versions
+  `flutter create` writes. Flet 1.1.4 ships AGP 8.13.2, and Flutter 3.50's Gradle plugin needs
+  AGP 9.1.1 or newer. Skipping the check is no fix: the plugin then fails on an AGP 9 API.
+- Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
+  OmniAccelerANT's root build does. Plugins ask for `flutter.ndkVersion`, an NDK the image
+  lacks, and AGP then tries to install it.
+- serious_python's downloads are skipped when their file exists. Otherwise their ETag check
+  needs the network even with the seeded tarball there. Its Gradle unpacks every ABI in Flet's
+  manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.
+
+The app's own Python dependencies still come from PyPI and `pypi.flet.dev` unless a lane
+provides them. The wheelhouse only covers `flet` itself. Gradle and pub caches are writable by
+uid 1001. A build that needs a new Maven or pub package fetches it.
 
 ## DeepStream in `:latest-nvidia`
 

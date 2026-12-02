@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# docs-site.sh plan|build|check|stage: the steps of build-docs.yml, one place to test them. See docs/docs-sites.md#the-reusable-workflow
+# docs-site.sh plan|build|check|stage|live: the steps of build-docs.yml, one place to test them. See docs/docs-sites.md#the-reusable-workflow
 set -euo pipefail
 
 DOCS_SITE_HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -121,16 +121,25 @@ docs_site_build() {
   docs_site_check "$1"
 }
 
-# stage <site> [--allow FILE] [--no-htaccess]: the hub's .htaccess and 404 page in, then the link gate over the result.
+# _docs_site_isolated_app <site> <dir>: the isolated-app .htaccess into a web app's directory below the site's root.
+_docs_site_isolated_app() {
+  _docs_site_relative "isolated app" "$2"
+  [ -f "$1/$2/index.html" ] || die "no isolated app" "'$2' has no index.html in the site: the app's build wrote nothing there."
+  [ ! -e "$1/$2/.htaccess" ] || die "the app ships a .htaccess" "the hub owns an isolated app's .htaccess; '$2' brought its own."
+  cp "${DOCS_SITE_HUB}/linux/webserver/templates/flutter-web-isolated.htaccess" "$1/$2/.htaccess"
+}
+
+# stage <site> [--allow FILE] [--no-htaccess] [--isolated-app DIR]...: the hub's .htaccess files and 404 page in, then the link gate over the result.
 docs_site_stage() {
-  local site="${1:?usage: docs-site.sh stage <site dir> [--allow FILE] [--no-htaccess]}" htaccess=1 templates
-  local -a gate=()
+  local site="${1:?usage: docs-site.sh stage <site dir> [--allow FILE] [--no-htaccess] [--isolated-app DIR]...}" htaccess=1 templates app
+  local -a gate=() apps=()
   shift
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --allow) gate+=(--allow "${2:?--allow needs a file}"); shift 2 ;;
       --no-htaccess) htaccess=0; shift ;;
-      *) die "bad argument" "stage takes --allow FILE and --no-htaccess, got '$1'." ;;
+      --isolated-app) apps+=("${2:?--isolated-app needs a directory}"); shift 2 ;;
+      *) die "bad argument" "stage takes --allow FILE, --no-htaccess and --isolated-app DIR, got '$1'." ;;
     esac
   done
   [ -d "${site}" ] || die "no site" "'${site}' is not a directory: the build wrote its site somewhere else, or nothing."
@@ -140,6 +149,7 @@ docs_site_stage() {
     cp "${templates}/docs-site.htaccess" "${site}/.htaccess"
     [ -e "${site}/404.html" ] || cp "${templates}/docs-site-404.html" "${site}/404.html"
   fi
+  for app in ${apps[@]+"${apps[@]}"}; do _docs_site_isolated_app "${site}" "${app%/}"; done
   "${PYTHON:-python3}" "${DOCS_SITE_HUB}/linux/scripts/verify_site_links.py" "${site}" ${gate[@]+"${gate[@]}"}
 }
 
@@ -161,10 +171,38 @@ docs_site_check() {
   node "${DOCS_SITE_HUB}/linux/scripts/check-docs-sidebars.js" "${site}"
 }
 
+# live <site>: after the publish, check-live-site.js --isolated on each DOCS_ISOLATED_APPS app at DOCS_LIVE_URL, against the files and models published.
+docs_site_live() {
+  # Owned at the reader, not in lint-env-knobs.allow: empty is refused below, as build-docs.yml's inputs left unset.
+  : "${DOCS_LIVE_URL:=}"
+  : "${DOCS_ISOLATED_APPS:=}"
+  local site="${1:?usage: docs-site.sh live <site dir>}" base="${DOCS_LIVE_URL:-}" app failed=0
+  local -a apps=() models=()
+  case "${base}" in
+    https://*) ;;
+    *) die "bad live-url" "live-url is the published site's https:// address, got '${base}'." ;;
+  esac
+  read -ra apps <<<"${DOCS_ISOLATED_APPS:-}"
+  [ "${#apps[@]}" -gt 0 ] || die "no isolated app" "the live check runs on the isolated-apps; none is named."
+  [ -d "${site}" ] || die "no site" "'${site}' is not a directory: the checked site was not downloaded."
+  command -v node >/dev/null 2>&1 || die "no node" "the live check runs on node, which the family image carries."
+  for app in "${apps[@]}"; do
+    app="${app%/}"
+    _docs_site_relative "isolated app" "${app}"
+    models=()
+    # The published tree is the truth: a manifest in it means the server must answer each model with its bytes.
+    [ ! -f "${site}/${app}/models/manifest.json" ] || models=(--models "${site}/${app}/models/manifest.json")
+    # Every app is checked even after a red one, so one run names every broken app.
+    node "${DOCS_SITE_HUB}/linux/scripts/check-live-site.js" "${base%/}/${app}/" ${models[@]+"${models[@]}"} --files "${site}/${app}" --isolated || failed=1
+  done
+  return "${failed}"
+}
+
 case "${1:-}" in
   plan) docs_site_plan ;;
   build) shift; docs_site_build "$@" ;;
   check) shift; docs_site_check "$@" ;;
   stage) shift; docs_site_stage "$@" ;;
-  *) die "usage" "docs-site.sh plan | build [<site dir>] | check <site dir> [--if-chrome] | stage <site dir> [--allow FILE] [--no-htaccess]" ;;
+  live) shift; docs_site_live "$@" ;;
+  *) die "usage" "docs-site.sh plan | build [<site dir>] | check <site dir> [--if-chrome] | stage <site dir> [--allow FILE] [--no-htaccess] [--isolated-app DIR]... | live <site dir>" ;;
 esac

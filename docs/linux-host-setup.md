@@ -195,6 +195,11 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
 
 ## Phase B — Container runtime host config
 
+Linux host config is code. `linux/host-config/` carries the canonical rootless-BuildKit
+`buildkitd.toml` and the systemd drop-in. `apply-host-config.sh` installs and
+`verify-host-config.sh` warn-diffs live vs repo. Reconcile drift through the repo, never by editing
+`~/.config` alone: a live-only toml edit silently regressed once.
+
 ### B1. Docker without sudo
 
 ```bash
@@ -591,6 +596,8 @@ no network. Check this before debugging a mirror or a DNS resolver.
 
 ### B7. Reclaiming disk without losing the compile caches
 
+The versioned [authorized cleanup controller](local-proof-workflows.md#authorized-cleanup) preserves runtime snapshots, exact image/cachemount identities and independent post-cleanup checks. It retains the supplied standing authorization, skips when the reserve already passes and creates no recurring schedule. For an already live ordinary runtime, the [bounded storage guardian](local-proof-workflows.md#bounded-runtime-storage-observation) checks pressure between one-second waits and calls that same worker without agent intervention; it keeps the 100-GB live-build minimum and cannot grant build acceptance.
+
 Moved here from `AGENTS.md` on 2026-09-15: the rule lives there, the
 measurements live here.
 
@@ -621,6 +628,15 @@ BuildKit's. `PRUNE_DUP_CACHEMOUNTS=1` removes the surplus records, and refuses
 while any build holds a record. Through wave 4:
 **12 invocations, ~1 TB reclaimed, 0 cachemount losses.**
 
+Standing owner authorization dated 2026-11-13 lets agents run this canonical
+script when a build fails its disk-reserve check, without asking again. Measure
+first and skip cleanup when the reserve already passes. Use
+`PRUNE_KEEP_GB=120 PRUNE_DUP_CACHEMOUNTS=0` by default; the documented mid-run
+minimum below remains available. Preserve and compare cachemount IDs and required
+local image identities before and after, then rerun the original disk guard.
+This authorization does not cover surplus-cachemount removal, arbitrary file or
+image deletion, or a recurring timer.
+
 **Mid-run, use `PRUNE_KEEP_GB>=100`.** Smaller budgets evict the in-flight
 lanes' fresh layers and buy recompile churn; the kata-buildcache media slugs,
 rewritten every round, are the better lever when the store runs lean.
@@ -639,6 +655,34 @@ rewritten every round, are the better lever when the store runs lean.
 not-container-referenced, so it deletes TAGGED cross-stage locals too — on
 2026-08-18 the `cross-media-*` tags vanished mid-run and only the
 registry-digest-pinned handoffs survived, via a re-pull that cost ~25 minutes.
+
+The owner also authorizes autonomous local container-space cleanup (2026-11-14).
+For image removal, select explicit obsolete **published** tags and wait until no
+build/container is running and every BuildKit record type reports no in-use records.
+Read each exact `repository@sha256:...` manifest from the registry and match its
+config digest to the current local image before using the documented `nerdctl rmi`
+command without force. Preserve the current compiler/SDK/GPU parents, E30 and valid
+receipts, all compiler/source cachemounts, checkouts and outputs. A registry lookup
+proves current availability, not future registry retention; save the exact references.
+Do not delete registry versions or volumes as part of this local cleanup.
+
+Use the Git-tracked `nerdctl-full-state.py` and `watch-build-units.py` tools for
+before/after inventory and the bounded named cleanup unit. Store selected tag/digest
+inputs and original manifest readbacks under ignored `logs/host-maintenance/`; an
+input record is not a generated executable cleanup script. Verify identical
+cachemount IDs, no unexpected removed images and unchanged remaining image identities,
+then recheck the ordinary byte reserve before any producer starts. The regular-layer
+cleanup above retains its separate mid-run budget policy.
+
+Actual cleanup `owner-container-cleanup-20261114-1` removed four old published local
+SDK/NVIDIA-Android copies, freed 121,229,893,632 bytes and retained all 12 cachemounts
+and all 46 other image records. The checked reserve rose above 180 GiB and the
+prepared GPU5 launched from its exact qualified source and original SDK. This is
+local resource recovery, not image, binary-licence or finished-consumer acceptance.
+
+Actual cleanup `owner-container-cleanup-20261115-1` verified the immutable remote manifests and matching local configs for the obsolete published default ARM64 and RISC-V Android copies, then removed only those two tags without force while all engine record types and outer build units were idle. Free space rose from 189,957,455,872 to 222,812,606,464 bytes: 32,855,150,592 bytes reclaimed. All 42 cachemount IDs and their 121,139,314,688 bytes, plus all 48 unselected image identities, were preserved. The cleanup unit completed with status 0 and was stopped; its receipt is under `logs/host-maintenance/owner-container-cleanup-20261115-1/`. The unchanged 180-GiB reserve passed afterward; fresh admission remains required before another build.
+
+Runtime5's automatic guardian performed six keep-100 worker invocations. Its third cleanup reclaimed 63,756,185,600 bytes before the later failure and package import completed; both concurrent smoke and wrapper then exhausted disk while materializing native contexts. After all engine record types, containers and outer builds became idle, `runtime5-terminal-idle-reclaim-20261115-1` reclaimed another 93,190,426,624 bytes (128,614,940,672 to 221,805,367,296), preserved all 42 cachemount IDs/121,139,314,688 bytes and all 48 image identities, and was sealed/stopped. These are resource receipts, not FINAL acceptance. The existing [serial smoke option](local-proof-workflows.md#ordinary-local-runtime) retains the same test before the wrapper; fresh source qualification and resource admission remain required for another attempt.
 
 ### B8. ghcr registry hygiene
 
@@ -670,6 +714,20 @@ everything younger than `KEEP_DAYS`. The sanity gate checks digests, not tag
 names: every tag's live digest must be readable and in the keep-set. Two tags
 on one image are fine. The tag-count gate it replaced refused one on 2026-09-27,
 during the `:latest-cross` rename.
+
+`ghcr-cleanup.yml` prunes two packages each Sunday: the public one and the private
+`kataglyphis_beschleuniger-stages`. The stage package holds one tag per nvidia stage, so its
+`MIN_TAGS` guard is 3 instead of 10. That guard only refuses an inventory that lists almost no
+tags, which an API change could produce. Preview a package by hand with `GHCR_PKG` set and no
+`GHCR_PRUNE_CONFIRM`.
+
+Every pushing manifest run adds a `candidate-*` tag, and a tag keeps its image forever.
+`python3 linux/host-config/ghcr-candidate-tags.py` lists the versions that carry only candidate tags
+and are older than 30 days (`--min-age-days`). It deletes nothing. For each one it names the tracked
+files that mention the tag or digest, since a receipt that names it can no longer be replayed. The
+owner approves the list; then `ghcr-delete-tags.sh` with the printed tags removes exactly those, and
+the weekly prune drops the freed children after 14 days. A promoted candidate also carries its public
+tag, so it never appears on the list.
 
 Runs: 604 versions deleted on 2026-08-24; then on 2026-08-27, 23 untagged plus
 47 tags with 0 failures — **81 → 34 tags, 204 → 134 versions** — with
@@ -715,8 +773,8 @@ A build host runs for days, and an orphaned process runs with it. On 2026-10-21 
 had a test fixture spinning at 100 % for 2.8 days and 24 headless Chromes holding 22 GB,
 all left behind by interrupted test runs. What stops new ones is in the repo: `run-tests.sh`
 and the mutation gate kill each test's process group when it ends, times out or the run is
-interrupted, and agents start background jobs as systemd units (`AGENTS.md` § *Background
-jobs and test processes*). Ghost-watch is the safety net for what still slips through.
+interrupted, and agents start background jobs as systemd units
+([B11](#b11-background-jobs-and-test-processes)). Ghost-watch is the safety net for what still slips through.
 Non-root:
 
 ```bash
@@ -736,6 +794,35 @@ linux/host-config/ghost-watch.sh --uninstall
   `~/.config/kataglyphis/ghost-watch.allow`, one extended regex per line.
 - **A find fails the timer's unit**, so `systemctl --user --failed` shows it too, and
   `journalctl --user -u ghost-watch` holds the listing.
+
+### B11. Background jobs and test processes
+
+This host once carried a test fixture spinning at 100 % for 2.8 days and 24 headless
+Chromes holding 22 GB, plus a watcher an agent had detached and another agent had to find in its
+transcript. Each was a child that outlived whatever started it. So:
+
+1. An agent starts a background job as a named user unit, never `setsid nohup … &`. Use `systemd-run
+   --user --unit=<name> -p RuntimeMaxSec=<bound> bash <script>`. Then `systemctl --user list-units
+   '<prefix>*'` shows what runs, `systemctl --user stop <name>` ends it with every child, and
+   nothing outlives its bound. A job meant to outlive the session (a chain, a watcher) says so in
+   its handoff, by unit name.
+2. A test fixture ends on its own. A spin or a sleep has a bound (`while [ "${SECONDS}" -lt 60 ]`,
+   `sleep 60`). A fixture that only a kill can end outlives every interrupted run.
+   `run-tests.sh` gives each suite its own `TMPDIR` and fails one that leaves an entry there. Use
+   `t_mktemp`, or `t_private_tmpdir` when the code under test makes the trees.
+3. Tests run as process groups that are killed whole. `lib-ordered-jobs.sh` starts every job of
+   `run-tests.sh` and `preflight.sh` as its own process group and kills it when the job ends, after
+   `OJ_TIMEOUT` (`RUN_TESTS_SUITE_TIMEOUT`, 900 s per suite) and, through `oj_reap` in the runner's
+   EXIT trap, when the run is interrupted.
+   The mutation gate ends each test's session after it, and
+   every live one when it is itself killed, SIGTERM first so a runner inside can reap its own. A new
+   runner that starts tests uses one of the two (`test-run-tests-reaping.sh`, the reaping cases of
+   `test-mutation-gate.sh`).
+4. A wait loop waits on a PID or a file, with a timeout. `until ! pgrep -f <pattern>` matches
+   its own `bash -c` and never ends; `pkill -f <pattern>` can kill the shell that runs it.
+
+`linux/host-config/ghost-watch.sh` is the net under all four
+([B10](#b10-ghost-watch)).
 
 ## Phase C — Performance mode
 

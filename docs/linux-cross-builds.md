@@ -2,7 +2,7 @@
 
 > **See also:** [`docs/linux-build-basics.md`](linux-build-basics.md) for build fundamentals, caching, and troubleshooting. [`AGENTS.md`](../AGENTS.md) for agent guardrails and the full repo map.
 
-> Build-time download speed: the cross-compiler/SDK builds fetch the LLVM source with `git` inside a `RUN` step. On this host that is fast because rootless BuildKit runs with `--oci-worker-net=host` (host networking for `RUN` steps). Registry mirrors do not help that `git fetch`; the host-net setting does. The drop-in is `linux/host-config/buildkit.service-override.conf`, installed by `linux/host-config/apply-host-config.sh` (AGENTS.md § Validation: Linux host config is code); `docs/project-info.md` explains it. For repeated LLVM rebuilds, prefer caching the source on the host over re-fetching.
+> Build-time download speed: the cross-compiler/SDK builds fetch the LLVM source with `git` inside a `RUN` step. On this host that is fast because rootless BuildKit runs with `--oci-worker-net=host` (host networking for `RUN` steps). Registry mirrors do not help that `git fetch`; the host-net setting does. The drop-in is `linux/host-config/buildkit.service-override.conf`, installed by `linux/host-config/apply-host-config.sh` ([`linux-host-setup.md` § Phase B](linux-host-setup.md#phase-b--container-runtime-host-config): Linux host config is code); `docs/project-info.md` explains it. For repeated LLVM rebuilds, prefer caching the source on the host over re-fetching.
 
 <a id="build-logging"></a>
 
@@ -150,6 +150,8 @@ The runtime helpers share initialization logic via
 `init_runtime_flow_defaults()`. Both `build-runtime-artifacts.sh` and
 `build-runtime-manifest.sh` reach it by sourcing `lib-orchestrator.sh`, which
 loads it inside `runtime_flow_preamble()`.
+
+For the reviewed local ROCm amd64 sequence, the [native Media-to-Android host profile](local-proof-workflows.md#native-media-to-android-handoff) binds a completed Media producer to its own native GPU ancestry before normal Android. The [native Android export](local-proof-workflows.md#native-android-export) then binds that completed Android image to all Media ancestors before runtime. The [ordinary local runtime profile](local-proof-workflows.md#ordinary-local-runtime) consumes that verified Android output with an exact app commit, fresh base/package/wrapper names and owned container cleanup. An explicitly reviewed runtime-source repair needs its own complete source proof while preserving the original Android/native parent bindings. These explicit handoffs preserve the no-push resume refusal below; actual runtime and digest-specific FINAL consumer receipts remain required.
 
 Standalone single-stage rebuild commands:
 [§ The command reference AGENTS.md used to carry](#the-command-reference-agentsmd-used-to-carry).
@@ -643,6 +645,48 @@ This helper uses `linux/Dockerfile.sdk` with `BUILD_MODE=cross` and the amd64-ho
 
 `linux/Dockerfile.sdk` also forwards the checked-in `LLVM_RELEASE` pin into the `target-clang` step, so rebuilding an SDK artifact from an older `cross-compiler-amd64` base still refreshes `/opt/llvm-target` to the repository pin instead of inheriting a stale base-image environment value.
 
+## Push and publish rules
+
+- A red `develop` is fixed before anything else lands on it. Before every push in
+  any family repository, `gh issue list -R Kataglyphis/ANTfrastructure -l develop-red`: an open
+  issue names the repository, workflow and jobs that are red, with their runs. `develop-red.yml`
+  opens it within half an hour of the red run and closes it when the jobs pass again
+  ([`github-cli-pipeline-monitoring.md` § A red develop opens an issue](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)).
+- `build-runtime-artifacts.sh --push` pushes only the final per-arch wrapper images.
+- `build-runtime-manifest.sh --push` pushes wrappers + the final manifest.
+- `--push-all` only when explicitly requested (it publishes the `base`/`package` intermediates).
+- Final cross release: `ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest`. The old
+  `:latest-cross` name is retired and its registry tags were deleted.
+- Before rebuilding expensive foreign-arch wrappers, inspect the remote tags with
+  `nerdctl manifest inspect`; if the wrappers exist remotely, recreate the manifest directly
+  instead of rebuilding.
+- The manifest lane refuses to shrink an already-published index.
+  `_manifest_completeness_gate` in `build-runtime-manifest.sh` compares the arch count of the live
+  tag with the arches this run carries and stops. The older coherence gate only asks whether the
+  arches agree on a generation, so a single-arch run assembled a coherent one-arch index and
+  published it. That is how `:latest` (then `:latest-cross`) was found reduced to riscv64 alone.
+  Recover by re-running the runtime lane for the missing arches. `--force` and
+  `RUNTIME_MANIFEST_COMPLETENESS=0` only bypass the early shell check: final promotion
+  still preserves the published runtime platforms. A partial-arch run completes the
+  published index only from children whose build key matches this run's, each gated and listed by
+  digest ([A failed arch re-runs alone](#a-failed-arch-re-runs-alone));
+  `RUNTIME_REUSE_CHILDREN=0` requires every arch in the run, and a different platform set gets its
+  own tag.
+- A published image's environment names nothing outside the container, on both
+  lanes. A build-host setting (the sccache endpoint, a LAN mirror, a proxy) reaches a RUN as an
+  ARG and never lands in an ENV: `:winamd64` shipped the owner's LAN WebDAV and broke every
+  consumer's sccache. Three gates hold it, none with a skip switch:
+  - the static pass in `lint-dockerfiles.sh`;
+  - Windows' `Dockerfile.publish-gate`. It is solved on every parent a run inherits but did not
+    build, on the fresh toolchain, and on the final image before any export or push.
+    `-SkipSmokeGate` skips none of them.
+  - `build-runtime-manifest.sh`'s image-env gate. It runs first in `create_manifest` on every
+    path, `--manifest-only` included.
+
+  Cross such a fix by restarting a chain, never by resuming one: a driver started before it has
+  no gate, and a parent built before it still carries the leak. Why, and what the gates cannot see:
+  [`windows-build-resources.md` § What the published image carries](windows-build-resources.md#what-the-published-image-carries).
+
 ## Cross packaging to multi-arch manifest
 
 ### Overview
@@ -897,6 +941,11 @@ the rootfs export) waits for it, and a red gate fails the arch. A failed wrapper
 the gate before it returns. `[runtime-timing] arch=<a> step=smoke-wait secs=<n>` shows how long the
 wrapper waited for it. `RUNTIME_SMOKE_OVERLAP=0` runs the gate first, as before.
 
+The `wrapper-smoke` target in `Dockerfile.package` is a mandatory gate in `runtime_build_chain()`.
+It builds after the package stage, reusing cached package layers, beside the wrapper build.
+`WRAPPER_SMOKE_GATE=0` skips it. `test-runtime-smoke-gate.sh` pins that it runs,
+`test-runtime-smoke-overlap.sh` that it gates.
+
 Both wrapper entry points delegate to `_runtime_wrapper_then_ship`, which owns the build,
 failure reaping and smoke verdict before invoking either ship callback. The image callback
 queues the push; the rootfs callback exports first and then queues it. Keeping this sequence
@@ -938,6 +987,12 @@ while the wrapper builds.
 | `image` | The delivery every image was built with before 2026-09-24, unchanged. The torch RUN bind-mounts `/opt/wheels` from the android image (stage `wheels-source`). A pushing run hands BuildKit the digest-pinned ref. Under `ARTIFACT_CONTEXT_ROOT` (a `--no-push` chain) `runtime_wheels_context_dir` extracts the directory from containerd with `nerdctl export \| tar`. When the android tag is published, that ref is the registry's digest: a `--no-push` chain threads no pin, so `runtime_android_pin` falls back to the registry. The extraction then reads the PUBLISHED android (nerdctl pulls it when it is not local), and the venv gets its wheels while the package copies from this run's layout. That predates the knob, and neither mode changes it. |
 | `export` | Before each arch's base and package builds, BuildKit builds only `Dockerfile.torch`'s `wheels-export` stage with `--output type=local`. That copies `/opt/wheels` and the free-threaded twins in `/opt/wheels-free-threaded` out of the same image into `<RUNTIME_CONTEXT_ROOT>/runtime-flow.wheels.*/<arch>`, and a sha256 manifest of both is written beside it. The wrapper build re-checks the manifest, then mounts the directory (`WHEELS_IMAGE=runtime_wheels`, `--build-context runtime_wheels=<dir>`). The directory is removed after the wrapper. |
 
+The wrapper's `/opt/wheels` has two deliveries; keep both. Never add a fallback between them, and
+keep their logic in `linux/scripts/lib-runtime-wheels.sh`, outside every image closure, so a change
+there re-keys nothing. `export` refuses a `--no-push` chain whose android tag is published (every
+one on the amd64 cross host). Never "fix" that by re-exporting the layout, since changing the ref
+it reads is the owner's call.
+
 **How to pick one.**
 
 - Keep the default unless you are measuring or have measured. Every published image
@@ -961,8 +1016,9 @@ while the wrapper builds.
 
 - **The same image.** The export resolves its ref with `runtime_wheels_image_ref`,
   the function image mode uses. It passes the same `WHEELS_IMAGE`, or none when the
-  ref is empty, so both fall back to the Dockerfile default. It uses the wrapper
-  build's `--platform` and pull policy.
+  ref is empty, so both fall back to the Dockerfile default. It retains the
+  wrapper build's pull policy. An explicit local OCI artifact uses its
+  build-host platform for the export. The wrapper uses the target platform.
 - **Under `ARTIFACT_CONTEXT_ROOT`** (a `--no-push` chain) the export reads the
   android OCI layout the package build reads, but only when the layout's one manifest
   digest equals the digest the ref has in containerd (`nerdctl image inspect
@@ -1123,7 +1179,7 @@ build ran 2026-09-03 against a real v2.49.0.260730 staged on arm64 — see
 
 Because `versions.env` sits in the media build's cache-key closure, toggle
 flips re-run the affected media compiles — batch them with planned pin bumps
-(AGENTS.md § Caching discipline, rule 1). After a toggle flip, force
+([§ Caching discipline](build-cache-tiers.md#caching-discipline), rule 1). After a toggle flip, force
 a fresh runtime wrapper build with **`RUNTIME_NO_CACHE=1`** (scoped to the
 runtime package + wrapper; lighter than whole-chain `NO_CACHE=1`) so the shipped
 image actually reflects the new media. The shipped **bytes** are now checked
@@ -1181,11 +1237,9 @@ commit `4d0ac168` rather than back to empty, for the branch reason above.
 
 `import tvm` needs both wheels: its first statement imports `tvm_ffi`, and the app
 venv installs the tvm family `--no-deps`, so a lone `apache-tvm` wheel ships an
-unimportable package. `USE_LLVM=ON` works cross only because `tvm.sh` rewrites
-FindLLVM's fallback to link the imported `libLLVM` dylib from `/opt/llvm-cross/<triplet>`
-instead of executing a foreign llvm-config, and that soname resolves at runtime
-through `/etc/ld.so.conf.d/000-llvm-target.conf`; dropping either half breaks the
-configure or the import. `apache-tvm-ffi` builds its Cython core `WITH_SOABI`, so
+unimportable package. `USE_LLVM=ON` works cross without a foreign llvm-config:
+`tvm.sh` reads the target's CMake package in `/opt/llvm-cross/<triplet>`. Its old
+fallback to the `libLLVM` dylib now only reaches the private-LLVM gate below. `apache-tvm-ffi` builds its Cython core `WITH_SOABI`, so
 it has the IREE/LiteRT host-SOABI problem, and `tvm-python.sh` withdraws staged
 wheels that do not carry the target suffix.
 
@@ -1195,6 +1249,31 @@ mount, but the native `libtvm*.so` that `Dockerfile.media` copies to
 copies an explicit allowlist with no libtvm entry. If the wheel turns out not to
 bundle its own runtime, fix that allowlist; a COPY glob in `Dockerfile.torch`
 would fail every build while the file is absent.
+
+### TVM links a private static LLVM
+
+`libtvm_compiler.so` links our LLVM's static archives. Upstream TVM hides them with
+`HIDE_PRIVATE_SYMBOLS` and `-Wl,--exclude-libs,ALL`.
+
+With the shared `libLLVM.so.23.1`, Torch-ROCm's own LLVM took over 117 of its data
+references. Torch loads that copy (`_rocm_sdk_core`) process-wide. `import tvm` then
+crashed in about two of three ROCm app smokes
+([failure mode](failure-modes.md#segfault-in-llvmaarch64resolvecpualias-during-import-tvm)).
+
+An installed LLVM package maps the `all` component to nothing. TVM therefore fell
+back to the dylib. `tvm.sh` now does four things:
+
+- FindLLVM takes the static targets from `LLVM_AVAILABLE_LIBS`, never `LLVM`, `LTO`
+  or `Remarks`. The llvm-config path gets `--link-static`.
+- A version script keeps every `llvm::` symbol of `libtvm_compiler` local. TVM's own
+  objects instantiate inline LLVM members, which `--exclude-libs` does not reach.
+- The build fails when the library needs a `libLLVM` or exports an `llvm::` symbol.
+- The runtime-image smoke fails a shipped `libtvm_compiler.so` that needs a `libLLVM`.
+  It runs in the assert-only mode the runtime gate uses. Torch-ROCm's own mapped copy
+  is expected there and does not fail it.
+
+The gates read ELF metadata. They do not prove that no other
+library shares symbols with TVM. `libtvm_compiler.so` grows by its LLVM archives.
 
 ### Operational env knobs (not versions.env)
 
@@ -1247,7 +1326,24 @@ same way.
 selected host clang with `--target=<triplet>`, `--sysroot` and
 `--gcc-toolchain=<gcc_prefix>` already baked in, where `gcc_prefix` is
 `gcc_toolchain_prefix()` (`/opt/gcc-$GCC_VERSION`) or `/usr` when that directory
-is missing. These wrappers are the only path in the build where clang IS the
+is missing. Every wrapper uses the filesystem root `/`, matching the source cross GNU
+configuration: Debian target linker scripts already contain absolute `/usr/<triplet>`
+paths. Foreign targets additionally require that staged target tree before writing wrappers;
+using the tree itself as the sysroot roots those linker-script paths a second time. Wrappers are published after the unified source builds complete, so their
+baked driver paths cannot retain the earlier apt bootstrap. Selection first checks `/opt/llvm-target-<build-host>/bin`: a present
+source prefix must contain the requested executable, and dangling or incomplete
+trees fail. Only an absent source install permits the original versioned then
+unversioned bootstrap search. This prevents the distro driver from loading an
+incompatible source LLVM DSO through the intentional source-first loader cache.
+
+The native LLVM build includes its host backend and every configured cross CPU
+backend in one deduplicated CMake list. Foreign target-native builds keep only
+their own backend. The ordinary toolchain smoke checks both wrapper drivers at
+every requested target against the full successful `LLVM_RELEASE`, then reuses
+the target object, link and QEMU probes. The native architecture wrapper runs
+explicitly before the separate foreign-target loop; checking bare host Clang
+does not check the architecture wrapper's baked driver path. The common compiler probe compiles C
+input through each driver; it does not prove the complete C++ language or ABI. Failed links retain their stderr and raw status; invalid allocation and failed cleanup cannot pass. The [bounded linker diagnostic workflow](local-proof-workflows.md#failed-compiler-linker-diagnostics) preserves failed-image evidence separately from normal acceptance. These wrappers are the only path in the build where clang IS the
 compiler; nothing in the tree sets a bare `CC=clang`. They live in the build-stage
 images (the compiler stage installs them); `Dockerfile.package` does not copy
 them, so the runtime image has none, and a consumer compiling with clang in
@@ -1356,6 +1452,83 @@ images, so it can never be a preflight gate (preflight's `artifact-parity`
 slug is the UNRELATED `verify-artifact-copy-parity.sh`). Use it when a cross
 image misbehaves where the native one doesn't — it localizes the divergence
 in minutes.
+
+## Rules for the Linux lane
+
+`AGENTS.md` § Linux Build Rules states each rule in one line. This section gives the detail
+for the rules that have no page of their own.
+
+Build tools and lanes:
+
+- Use `nerdctl` first on this host. `buildctl` and `ctr` commonly fail with permission errors.
+- Keep both the QEMU/binfmt multi-platform lane and the cross-build lane working.
+- `build-cross-compiler.sh` builds one `linux/amd64` compiler image with cross toolchains for all
+  arches, not a multi-arch compiler manifest.
+
+Running a chain:
+
+- Never `pkill` the orchestrator. `bash linux/scripts/stop-cross-chain.sh` finds the run by its
+  pidfile and reaps the orphaned nerdctl/buildctl subtree; a `pkill` orphans the children and
+  leaves the build solving.
+- Chains run strictly one at a time: the pidfile is claimed atomically at start, and a live one
+  makes a second chain refuse.
+
+Compilers:
+
+- Never remove LLVM/Clang features to make foreign-arch builds pass.
+- Foreign-arch runtime images must keep the source-built clang at `LLVM_RELEASE`, not the Ubuntu
+  distro clang.
+- Source-built GCC (`GCC_VERSION`) at `/opt/gcc-${GCC_VERSION}` is the default `cc`/`c++` on all
+  arches. On `arm64`/`riscv64` it is cross-compiled (Canadian cross) and swapped in at the Android
+  stage via `Dockerfile.android`.
+
+Supply chain:
+
+- Every network fetch is verified. `download_verified_file` is the default, `download_file` needs
+  a reason, and the sha256 sits in `versions.env`.
+- Python build executors are anything that runs code at build time or rewrites shipped binaries.
+  They are pinned through the `PY_*_VERSION` family and bumped together, deliberately, with a real
+  build. Never let an install site float back to `-U pkg`.
+- Never `curl | sh`. Clone at a tag with `--depth 1 --branch`, and hard-fail on a missing tag
+  rather than fall back to a branch.
+- Pinned downloads ask the Garage asset mirror first. The pinned sha256 stays the only gate, and
+  every Linux RUN that reads a hub script mounts the `asset_mirror` secret
+  ([§ The asset mirror](#the-asset-mirror)).
+
+The package stage:
+
+- Keep the optional runtime payloads and LLVM normalization in `Dockerfile.package`. Never drop
+  `/usr/local/lib/onnxruntime-*`, LiteRT/TensorFlow headers, pkg-config files, or the
+  `/usr/local/llvm-target` handling.
+- The runtime VENV-SET probe may skip only when `packaging` or the app distribution is absent. A
+  crashed probe or malformed installed requirement emits `VENV ERROR` and fails the gate.
+
+Distro packages and include paths:
+
+- A miss reported by `install_target_packages` is not automatically an outage. It prints the same
+  line whether or not the caller guarded it, so read the call site before escalating. Guarded is
+  information; unguarded means the stage is genuinely short a library.
+- Our source-built prefixes must win the include path. A later stage that installs a distro `-dev`
+  package puts its headers on the same search path. A distro FFmpeg once displaced ours and killed
+  a videoio build with an undeclared symbol.
+- Put `-I${PREFIX}/include` ahead of the multiarch `-idirafter`/`-isystem` entries rather than
+  trust the generator's ordering.
+- The same class bites package names across an Ubuntu release. It failed on one arch while passing
+  on another in the same run: a green arch is no evidence for the others.
+
+riscv64:
+
+- riscv64 cross probes must read only target pkg-config metadata. Keep the native
+  `PKG_CONFIG_PATH` out of `riscv64_cross_env`, and let the GStreamer smoke consume its exported
+  target settings. A host `.pc` can turn into an invalid sysroot-prefixed x86_64 link path
+  ([riscv64-cross-test-lanes.md](riscv64-cross-test-lanes.md)).
+- Feature parity has exactly two documented exemptions, both riscv64: `cmake` (Kitware publishes
+  no riscv64 archive) and `iree_base_compiler` (the IREE compiler cannot be cross-built).
+- `_parity_exempt` in `06-packaging/smoke-runtime-image.sh` is the source of truth. Record a new
+  exception there, never in prose; the gate fails an exemption that no longer applies.
+- The ORT flavour split and arm64-only QNN are deliberate, not gaps.
+- riscv64 self-builds `onnxruntime-genai` (GEN1); never re-add an arch guard.
+  `GENAI_ALLOW_RISCV64=false` backs it out ([gen1-riscv64-genai.md](gen1-riscv64-genai.md)).
 
 ## Five Critical Fixes To Maintain
 
@@ -1829,6 +2002,31 @@ bash linux/scripts/build-cross-stage.sh --stage sdk --arch arm64 --push --log-di
 ```
 
 ### A variant chain starts at `gpu` — and inherits the shared `sdk`
+
+`CROSS_VARIANT=nvidia` / `rocm` (or `ENABLE_NVIDIA=true` / `ENABLE_AMD=true`, which imply it) is an
+environment knob, because `stage-defs.sh` builds the stage graph when it is sourced. A variant
+chain:
+
+- inserts the `gpu` stage, and suffixes every tag from there on with `-<variant>`
+  (`tag-naming.sh` `cross_variant_infix`);
+- pushes nvidia's stages to the private `<repo>-stages` package (`cross_stage_repo`);
+- starts at `gpu` and refuses the shared stages;
+- keeps its own `chain-status-<variant>.json` and `logs/build-logs/<variant>/`;
+- refuses what it cannot build (`stage-defs.sh` `cross_variant_refusal`, shared with
+  `build-cross-stage.sh`): rocm off amd64; any target that is not the build platform's arch, except
+  nvidia arm64; and a pushing run off `CROSS_BUILD_PLATFORM=linux/amd64` (the shared
+  `:cross-sdk-<arch>` is the amd64 lane's). CUDA/ROCm install for the build platform, so a cross
+  target would ship its GPU libraries.
+
+An nvidia chain on amd64 cross-builds arm64 (SBSA) by default: bare, it builds `amd64,arm64`;
+`CROSS_NVIDIA_SBSA=0` opts out. The runtime helpers refuse a default output tag under a variant.
+
+Stages 1-5 run on `linux/amd64`, or natively on an arm64 host with
+`CROSS_BUILD_PLATFORM=linux/arm64` (run end to end on a Jetson AGX Orin,
+[`linux-accelerator-images.md`](linux-accelerator-images.md#nvidia-on-arm64-sbsa-one-image-for-servers-and-jetson)).
+Stage 6 (runtime) runs on the target platform per architecture (QEMU/binfmt for foreign arches),
+delegating to `build-runtime-manifest.sh`. Each stage's registry digest is pinned and fed to the
+next as `--build-arg BASE_IMAGE=<repo>@sha256:<digest>`, against stale cache reuse.
 
 `CROSS_VARIANT=<variant>` refuses `--from-stage` before `gpu`: `base`, `compiler`
 and `sdk` are shared by every variant, so a variant run resumes at the first

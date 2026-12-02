@@ -79,6 +79,10 @@ cp "${w}/e.0.woff2" "${w}/partial/emoji/v1/"
 t_assert_ok env KATAGLYPHIS_FONT_STORE="${w}/partial" "${PY}" -I "${FONTS}" --engine-data "${w}/engine.dart" --lock "${w}/fonts.lock" --cache "${w}/cache" --dest "${w}/mixed"
 t_assert_eq 3 "$(find "${w}/mixed" -type f | wc -l | tr -d ' ')"
 
+t_case "--print-generations lists the lock's font paths, each after the lock's name, with no engine"
+t_assert_eq "$(printf 'fonts.lock\temoji/v1/e.0.woff2\nfonts.lock\temoji/v1/e.1.woff2\nfonts.lock\tsym/v2/s.woff2')" "$("${PY}" -I "${FONTS}" --engine-data "${w}/none.dart" --lock "${w}/fonts.lock" --print-generations)"
+t_assert_rc 2 "${PY}" -I "${FONTS}" --lock "${w}/none.lock" --print-generations
+
 # In the family image the hub's own lock is graded against the SDK the lanes build with.
 ENGINE_LIST=/opt/flutter/engine/src/flutter/lib/web_ui/lib/src/engine/font_fallback_data.dart
 if [ -f "${ENGINE_LIST}" ]; then

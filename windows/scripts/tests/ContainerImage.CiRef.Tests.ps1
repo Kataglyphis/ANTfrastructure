@@ -24,6 +24,23 @@ Describe 'Get-CiImageReference' {
     }
 }
 
+Describe 'Get-CiImageVersionGap' {
+    It 'names each pin the image environment misses, under the image name and the pinned value' {
+        Invoke-InTestDir { param($dir)
+            $envFile = Join-Path $dir 'versions.env'
+            Set-Content -LiteralPath $envFile -Value "PYTHON_VERSION=3.15.2`nONNXRUNTIME_VERSION=v1.31.1`nONNXRUNTIME_GENAI_VERSION=v0.19.0"
+            $stale = @('PATH=C:\x', 'PYTHON_VERSION=3.15.0', 'ONNX_VERSION=v1.31.1', 'ONNX_GENAI_VERSION=v0.17.0', 'EMPTY')
+            $gaps = @(Get-CiImageVersionGap -ImageEnv $stale -VersionsEnvPath $envFile)
+            Assert-Equal 'PYTHON_VERSION image=3.15.0 pinned=3.15.2|ONNX_GENAI_VERSION image=v0.17.0 pinned=v0.19.0' ($gaps -join '|') 'the two gaps, in pin order; the matching ORT is no gap'
+            $current = @('PYTHON_VERSION=3.15.2', 'ONNX_VERSION=v1.31.1', 'ONNX_GENAI_VERSION=v0.19.0')
+            Assert-Equal 0 @(Get-CiImageVersionGap -ImageEnv $current -VersionsEnvPath $envFile).Count 'an image on the pins has none'
+            Assert-Equal 0 @(Get-CiImageVersionGap -ImageEnv @('PATH=C:\x') -VersionsEnvPath $envFile).Count 'a name the image lacks is no gap'
+            # docker's println leaves empty lines between and after the entries.
+            Assert-Equal 1 @(Get-CiImageVersionGap -ImageEnv @('', 'PYTHON_VERSION=3.15.0', '') -VersionsEnvPath $envFile).Count 'empty lines are skipped'
+        }
+    }
+}
+
 Describe 'Container smoke canonical image helpers' {
     $smokeAst = Get-TestScriptAst -ScriptPath 'windows/scripts/build/Test-Container.ps1'
     $imports = @($smokeAst.FindAll({ param($node)

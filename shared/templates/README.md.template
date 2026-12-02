@@ -8,7 +8,8 @@
   <h4>What PROJECT is, in one line.</h4>
 </div>
 
-[![Linux x64](https://github.com/Kataglyphis/PROJECT/actions/workflows/linux-x64.yml/badge.svg)](https://github.com/Kataglyphis/PROJECT/actions/workflows/linux-x64.yml)
+<!-- readme-badges:start -->
+<!-- readme-badges:end -->
 
 [**Docs site**](https://PROJECT.jonasheinle.de)
 

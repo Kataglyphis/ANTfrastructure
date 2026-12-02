@@ -202,7 +202,8 @@ The one-time cost is a single base rebuild for the VS ARM64 component + the Vulk
 **Batch them**, and see the sequencing warning below.
 
 **An ARG does not cross a `FROM` boundary**, so every stage whose `FROM` is a `${...}` image
-reference and that RUNs a build script redeclares `ARG WINDOWS_TARGET_ARCH`; without it the stage
+reference and that RUNs a build script redeclares `ARG WINDOWS_TARGET_ARCH`; this also
+applies to empty module-view `RUN`s. Without it the stage
 silently builds amd64 on top of an arm64 parent. The arch is never a `versions.env` key either:
 `Import-Versions.ps1` would overwrite the build-arg in inherited stages.
 `TargetArch.Common.Tests.ps1` gates both.
@@ -267,7 +268,8 @@ floor raised 4→8. The floor rule this hardens: **a floor only earns its keep i
 broken state would trip it** — the old pattern's 5 matches now fail an 8-floor loudly. Verified:
 11 TUs tagged, all five previously failing TUs compiled, full media-core green on both lanes.
 
-Note the asymmetry in the baseline flags: amd64 enables a broad SSE/AVX2 set globally, arm64
+Note the asymmetry in the baseline flags: amd64 enables `x86-64-v3` globally
+([`amd64-x86-64-v3-baseline.md` § Windows x64](amd64-x86-64-v3-baseline.md#windows-x64)), arm64
 enables **nothing** globally. AArch64 already mandates NEON, and its optional features
 (dotprod/i8mm/SVE) fault on hardware that lacks them — the same class of failure as AVX-512.
 Optional AArch64 features belong only on dispatched kernels.
@@ -330,7 +332,153 @@ cannot look green. The first device run (2026-10-03, Snapdragon X, the published
 that day) passed all eleven steps; the lavapipe step (2026-10-04, CON50) made it twelve — the bundle
 executes, not just loads. The hub's own `windows-arm64.yml` runs the gate daily and on a push to
 its files: a `windows-2025` job packs the published image's `C:\runtime` with
-`Export-Arm64Bundle.ps1`, and a `windows-11-arm` job extracts and runs it. Consumer lanes hosted it
+`Export-Arm64Bundle.ps1`, and a `windows-11-arm` job extracts and runs it. The export carries
+`WindowsScripts.Shared.psm1` beside the GStreamer module, which imports it for the ONNX probes.
+`Build.ExportArm64Bundle.Tests.ps1` checks the native ZIP and copied module bytes. The
+host-portable `Build.ExportArm64Modules.Tests.ps1` runs the parsed production copy loop and
+imports its exported module in a fresh PowerShell process for Linux mutation CI. ZIP checks remain in the
+Windows bundle suite. These prove module transport, not execution of the ARM64 payload.
+
+**Actual local export, 2026-11-12.** Source `5bd443ea`'s accepted private ARM
+image `cada63a7de6578861efb37aac9eee8faf5dade814bbe3dc36881b994280fef1e`
+ran the unchanged canonical exporter successfully. Its 1,886,754,260-byte ZIP is
+SHA256 `e66ed26a7c16fc84decf61eccef02f36ec40a4ae9dcfe3af57c55617c1f4b540`,
+with 14,621 unique case-insensitive Windows paths. The original chain core,
+provider bridge and DirectML DLL each match the added `bin/` copy exactly;
+source chain bytes and original placement remain preserved. All six exported
+module imports succeed in separate fresh PowerShell processes. Canonical static
+PE checks identify those three DLLs, Python and gst-launch as ARM64; the core
+exports `OrtGetApiBase`. Five ZIP controls and three semantic mutants prove the
+new path/byte auditor's refusals. This selected transport check does not CRC-scan
+every member, load an ARM DLL, execute onnxinference, bind a trusted CI attempt
+or permit tag promotion. The actual device22 gate is still required. Operator
+receipt: `arm64-cada63a7-real-export-evidence-20261112.json` under the dated
+Windows-goal results; the local export is not an `image-receipt.json`.
+
+The export also stages the chain core, provider bridge and DirectML DLL beside the
+executables in the ZIP's `bin/`. Windows searches System32 before PATH, so registering
+`ONNX_ROOT/bin` in `BUNDLE-ENV` alone lets the device's older Windows ML ORT win.
+Run [42521429496](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/42521429496)
+at `d63c982d` failed with API31 requested but ORT1.17.1/API17 loaded, followed by
+`0xC0000005`; its frame-only control passed. The export uses `Copy-ChainOrtBeside`
+in a temporary overlay and gives bsdtar that overlay as additional inputs, preserving
+the source image and its G1 placement rules. An existing destination path refuses
+before archive creation, avoiding duplicate-member precedence. Native ZIP tests check
+the exact DLL bytes; portable staging tests and two mutations cover both target
+machines, missing/wrong-machine cores and duplicate paths. None proves inference;
+the ARM64 device gate must still pass against the exported result.
+Run [42525202720](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/42525202720)
+at `cb2b8db6` subsequently passed the ONNX frame probe and21/22 total steps; only
+the older published IREE free-threaded twin still re-enabled the GIL.
+
+### Accept an ARM64 image before moving its tag
+
+Keep the public tag unchanged while preparing the candidate. BuildKit supports
+an unnamed registry export with `push=true,push-by-digest=true`
+([upstream exporter contract](https://github.com/moby/buildkit#imageregistry));
+export only the already graded ARM64 candidate and retain its exact manifest/config
+digests and clean source proof. This is the ARM64 publication's acceptance stage,
+not approval for other image variants or public tags.
+
+`linux/scripts/local-proof/windows-arm64-acceptance.py` runs all three steps. Upload the
+graded local image by digest; the tool checks the driver log for a passed arm64 smoke and
+publish gate, re-exports the image with a pure `FROM` and refuses any digest change:
+
+```powershell
+python linux/scripts/local-proof/windows-arm64-acceptance.py publish-candidate --source <image-commit> `
+  --worktree <build-worktree> --driver-log <console.log> --final-log <bk-...-final.log>
+```
+
+Run the device workflow against that immutable image:
+
+```powershell
+gh workflow run windows-arm64.yml --ref develop -f candidate-digest=sha256:<64-lowercase-hex-digits>
+```
+
+Then check the run and, with `--apply`, move the tag. Without `--apply` it only writes the receipt:
+
+```powershell
+python linux/scripts/local-proof/windows-arm64-acceptance.py promote --run-id <run> --image-source <image-commit> `
+  --gate-source <run-commit> --candidate sha256:<digest> --candidate-receipt <receipt.json> --require-ci-run <id> --apply
+```
+
+A manual candidate run keeps its bundle artifact 14 days, and promotion checks that artifact, so
+promote inside that window. The gate source may be a later `develop` commit than the image source. The tool accepts it only
+when no path between the two lies in the Windows build closure. That closure is `windows/`, the two
+pin files the driver reads on the host (`versions.env`, `tool-pins.env`), `.dockerignore`, and every
+context path a Windows Dockerfile copies or bind-mounts, read from both commits. A whole-context or
+variable mount makes every change count. The same rule applies to every required CI run and to the
+`develop` tip at promotion. A changed closure path means a rebuild. `linux/scripts/tests/windows_arm64_acceptance_tests.py` covers the
+refusals without a registry, GitHub or device.
+
+Omitting the input retains `Get-CiImageReference -Windows -TargetArch arm64`.
+Invalid digests fail before the pull; both the host preparation and container export
+receive the same resolved reference. A manual run uses its run ID for concurrency,
+so another candidate cannot cancel a default acceptance run before validation.
+
+The export's `image-receipt.json` records the actual pulled immutable digest,
+config digest, image revision, ZIP SHA256 and gate source/run/attempt. The image
+platform remains `windows/amd64` carrying an ARM64 bundle. The device checks the
+receipt's image, source, run, attempt and ZIP bytes before the existing gate, with
+its22-step default floor unchanged. Export carries
+`WindowsArm64Acceptance.Common.psm1` beside the gate. The always-uploaded
+`winarm64-device-acceptance` artifact contains `device-acceptance.json`, including
+the export identity, ARM64 device architecture, raw exit status and passed verdict.
+A failure remains a failed CI step; receipt-write failure is fatal too.
+
+Before moving `:winarm64`, verify the receipt's trusted producer run and successful
+device job, the artifact's immutable ID/upload digest, its exact candidate image
+and ZIP hashes, and the image's source revision. Promote those exact manifest
+bytes while preserving the target's platform. This workflow records acceptance;
+it does not promote the tag. A receipt does not authenticate itself, and static
+or synthetic fixture checks do not replace the real device run. The device gate
+does not prove GPU execution when it reports no adapter; separate GPU proofs remain
+required. Fourteen mutations exercise input/metadata/CI/ZIP refusal, raw failures,
+passed verdicts, action image parity, the real callback and exported module.
+
+**Accepted publication, 2026-11-09:** candidate run
+[42579941215](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/42579941215)
+at `7c575e34baf4c06843982f813c313d1b1e4713b1` passed all 22 device steps, including
+real ONNX frames and the cp315t IREE wheel with GIL disabled. Receipt artifact
+`13658265211` has upload digest
+`sha256:e1e8254ab43a12ccfe2483f66e757bcb0a78bfad0f617ec02009cf0e78f5c03f`.
+After that acceptance and all five successful same-source quality runs, the
+approved `:winarm64` tag was promoted to the exact candidate manifest:
+`sha256:9ee61e2f49b5e59624d4ed4a4de3ec86c985f9f71567d175b5e320d85bbac137`.
+Its config is
+`sha256:c855b4b4946862b31555b732099fcfdda11dea445d1ad07a41a14ef18d549485`;
+Windows/amd64/OS10.0.26100.33674 stayed unchanged. This proves the accepted ARM64
+bundle at that source; it adds no GPU execution proof. The subsequent default
+public-tag [run 42583681115](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/42583681115)
+also passed 22/22 at the same source, resolving the tag to that exact manifest and
+config. Its verified receipt artifact is `13659636973`, upload digest
+`sha256:bf5221b75606f5d71c69d35210a25af3f0a37bc7a13bf0a19452d71377b01d1e`.
+
+The later scheduled [run 43154553839](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/43154553839)
+at gate source `d66d3909` again resolves that same public manifest/config and
+passes 22/22 on native Windows ARM64, including real `onnxinference` frames.
+Receipt artifact 13916167851 has upload digest
+`sha256:18b3988789108410704bfdc64007fdee70e634d41d187736760c640cf56dd244`;
+its actual archive hash and CI/image bindings were checked, with 12 invalid-evidence
+controls. The reported bundle hash is
+`02e92b3c5937b1294e766d1e9999aa86fc284fed4070bf26499f9aa650048336`.
+This replay downloaded the small receipt only and trusted the workflow's bundle
+hash check. DirectML logs NoAdapter, so its conditional PASS does not prove the
+shape check or GPU inference. The newer private `5bd443ea` image and final
+integrated source still need their own device receipt and approved promotion.
+
+
+**Accepted publication at 946c1637:** the image built at `946c1637` passed its smoke gate
+(152 passed, 17 cross-lane skips) and candidate run
+[45397953361](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/45397953361), 22 of 22 device
+steps, at gate source `e57fc83d`. That source changed no Windows closure path. `windows-arm64-acceptance.py
+promote --apply` then moved `:winarm64` to manifest
+`sha256:f0a860faba4629ff51897ffacef8de1905928902011c062459102991b6260a75`, config
+`sha256:aabbc1531259e1e4ad80e449bc7053c7f64b96f6b2d051645017d9f2109cf601`. It required green Linux x64,
+Windows x64, Docs and Security runs on closure-neutral commits. The platform stayed windows/amd64 at
+OS 10.0.26100.33674. This adds no GPU execution proof.
+
+Consumer lanes hosted it
 from 2026-10-03 to 2026-10-11, until a WebRTC defect turned BeschleunigerBallett's renderer lane red
 and skipped its GPU suites over a component the renderer never uses.
 
@@ -400,7 +548,8 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      (`/S /D=<dir>`), emulated. Every `.exe` and `.dll` it laid down must be ARM64 (ARM64EC and
      ARM64X count). Then `installed-run-command` runs in the install directory, if set
      (AccelerANTgine: `./bin/AccelerANTgine.exe`), and the uninstaller runs in place (`_?=`).
-     It must leave no DLL behind. A product without a setup `.exe` says so and passes.
+     It must leave no file behind but `Uninstall.exe`, which `_?=` keeps; the error lists each one.
+     A product without a setup `.exe` says so and passes.
 6. With a `test-artifact-dir` and a `test-command` (CON43, 2026-10-01), the build also stages
    test binaries. They get the same arch gate as the product, because Windows on Arm runs x64
    code transparently and an amd64 test would pass there by emulation. They are uploaded as
@@ -426,7 +575,15 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      When the runner's event log has a Windows Error Reporting record for that binary, the
      faulting module, offset and exception code come with it, read from the record's data,
      not its localized message. OxidANT's arm64 WARP crash (run 36889467167) left only
-     `running 39 tests` before this.
+     `running 39 tests` before this. A crash looks again each second for up to
+     `-CrashEventWaitSeconds` (15), in case the record comes late. OxidANT's arm64 fail-fast
+     abort (`0xC0000409`) gets none at all: run 44804439631 waited the full 15 s and found no
+     event 1000, while an access violation is named at once (run 44739816593). A gtest entry may
+     carry `allowed_skips`, the exact list of tests it may skip (owner decision D2, CON292): a
+     skip not on it, and a listed test that passed, failed or did not run, each count as a
+     failure and are named, so a test that never runs on Windows cannot hide in the skip count.
+     An empty list refuses every skip; the field on a `cargo`, `pytest` or `exitcode` entry is an
+     error.
    - **A local run grades the same line.** `Invoke-StagedTests.ps1 -AssertVerdict` throws after
      printing it when a test failed or none passed; `Assert-StagedTestVerdict -Lines`
      (`WindowsTesting.Common`) reads it out of captured output with the same two rules and
@@ -494,10 +651,29 @@ checked 2026-10-19), so all three look in the same order:
 
 **A CMake product's portable bundle** comes from `New-PortableBundle` (`WindowsCrossBundle.Common`):
 `cmake --install` of the build dir into `dist\windows-<arch>\bundle`, the closure of its `bin`
-added in that order, and the build dir's `.msi`, `.zip` and the NSIS `.exe` named like one of them
-copied to `packages`. With `-RequireCompleteInstall` a DLL the closure has to add throws, because
+added in that order, and the build dir's `.msi`, `.zip`, NSIS setups and an `.exe` named like one of
+them copied to `packages`. An NSIS setup is found by its first header at a 512-byte boundary
+(`Test-NsisSetup`), so a test `.exe` is never shipped and a setup of any name is. With `-RequireCompleteInstall` a DLL the closure has to add throws, because
 the installers pack the install tree and would all lack it; AccelerANTgine wants that, and
 BeschleunigerBallett does not set it yet. `-Runner` takes the build's logged cmake call.
+
+`New-PortableBundle -ForbidBuildTimeFiles` refuses an install tree that ships headers, CMake or pkg-config packages or import and static libraries (`Assert-InstallTreeLayout`, with `-AllowBuildTimeFile` for an SDK's own); a bundle once carried 52 gtest and gmock files (CON299). `linux/scripts/06-packaging/check-install-tree.sh <root> [--allow <path>]` applies the same rule to a Linux package tree.
+
+`-PackageCheck` validates every finished MSI, ZIP and NSIS setup before it is copied. Both callbacks
+write their success output to the host log; the function returns exactly one object with
+`Bundle`, `Packages`, `Added` and `Installers`. Checker exceptions still fail the bundle.
+`CrossBundle.PackageCheck.Tests.ps1` checks chatty callbacks and rejected packages through
+a cold harness on Linux and Windows. It shares the install fixture with the Windows-only
+`CrossBundle.Common.Tests.ps1`, whose CMake/batch cases remain in full Windows discovery.
+The package licence suites validate real archive contents separately.
+
+When a package generator fails, `Write-CPackGeneratorLog` in `WindowsCMake.Common`
+collects each `*.log` below `_CPack_Packages`, in path order, and sends its heading
+and selected tail through the existing `Write-BuildLogMessages` logger. Missing and
+empty generator directories have distinct diagnostics. The portable
+`CMake.CPackDiagnostics.Tests.ps1` harness checks the exported entry, selection, order and
+tails without Pester; it runs no NSIS, WiX or native compiler. Other CMake Pester cases
+remain in the complete Windows run.
 
 **x64 packages carry the same closure** (owner decision 2026-09-25). A clean x64 PC lacks the
 media stack and may lack the VC++ runtime too. A CMake consumer whose packages come from CPack
@@ -522,7 +698,10 @@ the VC++ redist directory. `WindowsCrossBundle.Common` keeps its public command 
 export for existing consumers.
 
 The hub's `cmake/` reads `CMAKE_SYSTEM_PROCESSOR` too. `Hardening.cmake` links `/CETCOMPAT`
-on x64 only, because an ARM64 link refuses it (`test-cmake-windows-arch.sh`).
+on x64 only, because an ARM64 link refuses it (`test-cmake-windows-arch.sh`). Every MSVC link
+gets `/DYNAMICBASE` and `/guard:cf`: the compiler's `/guard:cf` only emits the checks, and
+without the linker's the image carries no CFG bit, which is how BeschleunigerBallett's Windows
+binaries shipped until CON290 (none of the 13 lld-link lines of its job 136406090876 had it).
 `CPackCommon.cmake` stamps the MSI `arm64` when the package name says `aarch64`. It also
 installs the VC++ runtime without `vcruntime140_1.dll`: the arm64 redist folder carries that
 file as ARM64EC, an x64-machine PE that only x64 and ARM64EC code imports, and the arch gate
@@ -837,7 +1016,7 @@ lane's replacement for `Install-StagedPythonWheel`/`Test-PythonImport`, which st
 
 The wheel store also carries the pinned cpXY pytest stack a consumer runs its suite with on the
 device. That is pytest 9.1.1, pytest-cov 7.1.0, pytest-benchmark 5.2.3, pytest-html 4.2.0,
-pytest-md 0.2.0, pytest-md-report 0.8.0 and requests 2.34.2, with their dependency closure:
+pytest-md 0.2.0, pytest-md-report 0.8.0, pytest-timeout 2.4.0 (CON238) and requests 2.34.2, with their dependency closure:
 the versions OrchestrANT's lock runs on x64. Before, OrchestrANT's `Stage-Arm64Tests.ps1`
 fetched them from PyPI at cross-build time, unpinned.
 
@@ -1016,8 +1195,8 @@ The QNN SDK gives a build-time flag to **ONE framework** (corrected 2026-08-31, 
 
 | Framework | CMake flag | What it enables |
 |---|---|---|
-| **ONNX Runtime** | `onnxruntime_USE_QNN=ON` | ORT QNN execution provider — NPU inference for ONNX models |
-| **ONNX Runtime GenAI** | (inherits from ORT) | QNN runtime DLLs staged beside GenAI install |
+| **ONNX Runtime** | *(none since 2026-11-08)* | The in-tree `onnxruntime_USE_QNN` EP is gone; Qualcomm's plugin EP replaces it (§ The QNN plugin EP) |
+| **ONNX Runtime GenAI** | *(none)* | Nothing: it inherited the in-tree EP, and the QAIRT DLLs beside it went with that |
 | **LiteRT** | *(none — see #154)* | Nothing. `TFLITE_ENABLE_QNN` was invented; the real switch is `LITERT_ENABLE_QUALCOMM` in the `litert/` tree, which this lane does not configure |
 | **TVM** | *(none — see #154)* | Nothing. TVM has no QNN option at all; its `qnn` is the Quantized-Neural-Network dialect, and its Snapdragon path is the separate Hexagon SDK |
 | **IREE** | *(none — see #154)* | Nothing. IREE has never had a Qualcomm backend |
@@ -1038,6 +1217,111 @@ because the contract has three consumers (build gate, smoke test, healthcheck) a
 *them disagreeing is the documented 2026-07-11 regression* that shipped an image without plugins.
 With no entry carrying an arch key any more, the filter is provably a no-op on both lanes: every
 entry comes back in the same order.
+
+### The QNN plugin EP
+
+Owner decision 2026-11-08 (BACKLOG CON232): the QNN EP is Qualcomm's plugin EP on both lanes,
+built from its pinned ORT fork `onnxruntime/onnxruntime-qnn` at `ORT_QNN_EP_VERSION`, whose
+tag tarball is checked against `ORT_QNN_EP_SOURCE_SHA256`. `Build-OrtQnnEpFromSource.ps1`
+runs as the `QNN plugin EP` stage of the ORT RUN, right after the chain ORT is installed, on
+amd64 and arm64 alike (the Community zip carries both QAIRT Windows targets). No QAIRT zip,
+no plugin, with one notice, as before.
+
+- `-Donnxruntime_ORT_HOME` makes the fork build no ORT core of its own. Its `ort-home` holds
+  the chain's `onnxruntime.dll/.lib` and `onnxruntime_providers_shared.dll/.lib` under the
+  names its prebuilt step copies, and `Get-OrtQnnEpForeignCore` fails any core in the build
+  tree whose bytes are not the chain's.
+- The plugin compiles against the ORT headers the fork was developed for: after configure,
+  `Copy-OrtQnnEpHeader` lays the fork's `_deps\ort_core-src` public headers flat into
+  `ort-home\include`. It loads into the chain's ORT through the plugin ABI. Leave the fork's
+  `ort_core` pin alone: Qualcomm validated the plugin against it.
+  `ORT_QNN_EP_CORE_COMMIT` binds that separate release to its full original Git
+  commit. The archive command fixes host autocrlf/eol settings for canonical
+  export bytes and retains repository attributes. The shared source clone verifies its version and recursively pinned
+  submodules. `git archive` packages only committed bytes; the builder replaces
+  exactly one original `ort_core` URL/hash with this local ZIP and its computed
+  SHA256. The matching CMake URL_HASH declaration changes to SHA256; its
+  six patch commands remain unchanged. Its path retains `refs/tags/v<version>.zip` for the fork's version parser.
+  CMake still extracts the archive and applies all six original patches in their
+  original order. No `FETCHCONTENT_SOURCE_DIR_ORT_CORE` override bypasses them.
+  Missing archives, drifted/duplicate dependency entries and failed archive
+  commands refuse. This proves transport only, not plugin compilation or NPU use.
+  The original 1.29.0 commit mapping is recorded in the historical
+  [Apache OpenNLP update](https://github.com/apache/opennlp/pull/1216).
+- The fork inherits ORT's MSVC-only `/experimental:external` and its warnings-as-errors; clang-cl reports the switch as
+  unused and `-WX` makes that fatal. The ORT build's own fix runs on the fork's `build.ninja` too
+  (`Update-NinjaFile -OrtMsvcOnlyFlags`), found by the first arm64 chain of 2026-11-08.
+- The fork's POST_BUILD copies the DLL into its own wheel tree (`onnxruntime_qnn\`), so the build
+  tree holds two. `Get-OrtQnnEpBuiltDll` stages the link output at the build root; a recursive
+  search stopped the second arm64 chain of 2026-11-08 on "found 2".
+- Staging recreates the plugin directory after `Reset-SourceBuildDirectory`, which removes it: a
+  copy to a missing directory writes the DLL as a file under its name, and the next step then
+  fails on `...\onnxruntime-ep-qnn\bin` (the third arm64 chain). The TensorRT stage does the same.
+- The stage ships `C:\runtime\lib\onnxruntime-ep-qnn`: the DLL, the QAIRT backends and
+  `hexagon-v*` skels beside it, `licenses\onnxruntime-qnn\` and `licenses\qairt\`, and a
+  `provenance\onnxruntime-qnn.json` manifest. `ORT_QNN_EP_ROOT` names the directory; a
+  consumer registers `onnxruntime_providers_qnn.dll` with `RegisterExecutionProviderLibrary`
+  under the name `QNNExecutionProvider`.
+- The ORT census counts `C:\temp\ort-qnn-ep-src` (the fork and its `ort_core`) as a chain
+  root and the plugin directory as a chain reference
+  ([why](onnxruntime-single-source.md#a-plugin-ep-built-from-an-ort-fork-is-a-chain-root)).
+- The smoke gate checks the file contract (`Get-OrtQnnPluginFinding`): the plugin exports
+  `CreateEpFactories` and `ReleaseEpFactory`, a `Qnn*.dll` sits beside it, and the chain
+  ORT carries no in-tree `onnxruntime_providers_qnn.dll`. As with DirectML, a green build
+  proves the right bytes ship, never NPU execution.
+
+### The CUDA and TensorRT plugin EPs
+
+Owner decision 2026-11-08 (BACKLOG CON233): the nvidia lane builds no in-tree CUDA or TensorRT EP.
+
+- **CUDA** is ORT's own plugin build, `-Donnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON` beside
+  `USE_CUDA`. The DLL keeps the name `onnxruntime_providers_cuda.dll` beside `onnxruntime.dll` and
+  exports only `CreateEpFactories` and `ReleaseEpFactory`; `Assert-OrtCudaPluginEp` fails a build
+  that still exports the provider bridge's `GetProvider`. The plugin CMake keys its force-includes
+  on `CXX_COMPILER_ID`, which is `Clang` under clang-cl, so clang-cl got GCC's `-include` and
+  would read the header as a second input; patch 008 tests the frontend variant instead. The
+  in-tree CUDA CMake is no longer configured, so its PCH patch 002 is gone.
+  The two CUDA C++20 options use `SHELL:-std=c++20`: the pinned sccache parser
+  treats the separated value in `SHELL:--std c++20` as another input. The repair
+  validates both complete tokens before configuration and preserves warning
+  and architecture arguments. A local replay proves this parser boundary; the
+  full plugin repeat and GPU execution remain separate checks.
+- **Consumers register it.** The Python wheel registers its bundled copy at import
+  (`cuda-plugin-ep=1` in `get_build_info()`); GenAI 0.19 takes a registered
+  `CUDAExecutionProvider` before its provider-bridge path; C and C++ call
+  `RegisterExecutionProviderLibrary`. `GetAvailableProviders` still lists `CUDAExecutionProvider`,
+  because `USE_CUDA` stays defined for the core, so it proves nothing about the plugin.
+- **TensorRT** is `onnxruntime/onnxruntime-ep-tensorrt` at `ORT_TENSORRT_EP_COMMIT`, built by
+  `Build-OrtTensorRtEpFromSource.ps1` as the `TensorRT plugin EP` stage of the ORT RUN, amd64
+  only (NVIDIA ships no Windows arm64 TensorRT). `ORT_HOME` is a shim of the chain's flat headers
+  and `onnxruntime.lib`, `TENSORRT_HOME` the SDK mount, the major the SDK's `nvinfer_<major>.lib`.
+  Its four FetchContent dependencies are SHA256-pinned seeds (`ORT_TENSORRT_EP_*`): the build
+  refuses a declaration that is not a seed of the same repository and tag, and
+  `FETCHCONTENT_FULLY_DISCONNECTED` with CMP0170 makes any other download fatal. 7-Zip leaves
+  flatbuffers' in-tree doc and Java-test links unextracted (`Get-SevenZipSkippedLink`).
+  Before configuration, the pinned protobuf seed's compiler options are scoped to
+  C/C++, preserving `/bigobj`, UTF-8 and warning flags while keeping them out of
+  `rc.exe` and its `cmcldeps` preprocessor. The required patch verifies all four
+  option blocks and rejects remaining arguments in already-scoped blocks. Parentheses
+  and example commands inside line comments remain text; comments are preserved and
+  the complete result is checked before writing. Missing or changed inputs fail
+  without modifying the original bytes. Definitions and the
+  original MSVC-only resource rule remain unchanged. Shared plugin C++ flags
+  also retain `/EHsc`, required by the throwing ORT C++ API when the warning
+  policy replaces CMake's platform flag defaults. The actual pinned protobuf input
+  passes LF/CRLF and idempotence checks. A small native CMake/clang-cl/rc.exe control
+  reproduces RC1106 before repair and builds an x64 DLL afterward; it does not
+  establish the complete TensorRT plugin or GPU execution.
+- The stage ships `C:\runtime\lib\onnxruntime-ep-tensorrt` (`ORT_TENSORRT_EP_ROOT`): the DLL,
+  `licenses\` with the plugin's and each statically linked seed's texts, and
+  `provenance\onnxruntime-ep-tensorrt.json`. No TensorRT DLL is copied beside it: the plugin's
+  loader falls back to the normal search order, which finds `TENSORRT_ROOT\current\bin` on PATH.
+  It is a G2 consumer, `tensorrt-ep`.
+- **What the smoke proves without an NVIDIA GPU**: the file contract
+  (`Get-OrtNvidiaPluginFinding`: the plugin ABI only, every TensorRT DLL the plugin delay-loads in
+  the runtime set, no in-tree TensorRT EP) and `cuda-plugin-ep=1` in the build info. Both
+  factories call `cudaGetDeviceCount` first, so the registration probe runs only where
+  `nvcuda.dll` loads and is a visible skip elsewhere. No check here proves a kernel runs.
 
 ### Verification cannot mean "run it"
 
@@ -1391,7 +1675,7 @@ Components with no arm64 story, and what stands in their place.
 - **The payload**: `Install-Cuda.ps1 -TargetArch arm64` installs the x64 toolkit as before (headers + nvcc, the host tools) and stages the arm64 redist components (`cuda_cudart`, `libcublas`, `libcufft`, `libcurand`, `libnvjitlink`) into the same root as `lib\arm64` / `bin\arm64`; cuDNN comes from `cudnn-windows-arm64-<pin>_cuda13.4-archive.zip`. All SHA-pinned in `versions.env` from `redistrib_13.4.2.json` / `redistrib_9.26.0.json`. `Dockerfile.nvidia` takes `WINDOWS_TARGET_ARCH` and appends `bin\arm64` AFTER the x64 dirs (cudart64_13.dll exists under both arches). Since 2026-10-03 the payload also carries `cuda_nvrtc` and `cuda_cupti` (13.4.92, SHA-pinned) for consumers that compile kernels at run time or profile; `cuda_nvtx`'s windows-arm64 archive is header-only, so there is nothing to stage for it.
 - **The build**: `Get-NvccCudaCmakeArgs` drives `Hostx64\arm64\cl.exe` + `--use-local-env` on the cross lane, and `Get-CudnnLibraryDir` picks `lib\arm64`. `Build-OnnxFromSource.ps1` enables `USE_CUDA` on cross only when `Test-CudaWindowsArm64Payload` finds `lib\arm64\cudart.lib` + `cudadevrt.lib` — a positive payload signal, never a host GPU probe. Result (2026-09-20, `bk-20260920-031232`): `onnxruntime_providers_cuda.dll` **0xAA64** in the `win_arm64` wheel, 2065-object ORT build, arch gate 1011/0.
 - **Phase 2 landed the same day: OpenCV, GenAI and TVM build their CUDA paths for arm64 too.** OpenCV's CUDA modules link NPP/cusolver/cusparse, so the arm64 payload gained `libnpp`, `libcusolver` and `libcusparse`; its one x86 intrinsic (`_mm_popcnt_u64` in cudafilters' `wavelet_matrix_2d.cuh`) is patched to a software popcount (`patches/opencv_contrib/002-arm64-cudafilters-popcount.patch`, probe-proven in `out/probe-arm64-popcount`). GenAI produces `onnxruntime-genai-cuda.dll` **0xAA64**. TVM's legacy `FindCUDA` hardcodes `lib\x64` on WIN32, so the cross branch names `CUDA_CUDART_LIBRARY`/`CUDA_CUBLAS_LIBRARY`/`CUDA_CUDA_LIBRARY` (`lib\arm64`), `CUDA_HOST_COMPILER` (the Hostx64\arm64 cl) and `CUDA_NVCC_FLAGS=--use-local-env`. Result (2026-09-20, `bk-20260920-203631`): smoke **120/0/15**, arch gate **1047/0**, OpenCV's `opencv_cuda*500.dll` installed under `lib\opencv5\arm64\vc18\bin`.
-- **Still OFF**: classic TensorRT (x64-only; TensorRT-RTX is the arm64 successor and is not wired). DirectML stays ON beside CUDA, as on amd64.
+- **Still OFF**: TensorRT (x64-only; the TensorRT plugin stage exits on this lane, and TensorRT-RTX, the arm64 successor, is not wired). DirectML stays ON beside CUDA, as on amd64. Since 2026-11-08 the CUDA EP is the plugin build on this lane too ([§ The CUDA and TensorRT plugin EPs](#the-cuda-and-tensorrt-plugin-eps)).
 - **The smoke** runs its host-toolchain §7 on this lane (nvcc is x64) with the cuDNN run-probe replaced by a link + PE-machine assert (`Assert-NativeLinkRun -CrossLinkOnly`), because the arm64 DLL cannot execute here. The payload sections still skip in-suite; the payload's presence and arch are gated by the merge-stage wheel/arch checks and the whole-image arch gate instead.
 - **What no gate here proves**: that the arm64 CUDA EP *runs*. That needs an RTX Spark / N1x-class device.
 

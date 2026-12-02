@@ -11,6 +11,9 @@
 # Bypass:  git commit --no-verify   — then run `make preflight` before pushing.
 set -euo pipefail
 
+# `git commit -a` and `git commit <path>` build this commit's index in a lock file the plain index does not show yet.
+_index="${GIT_INDEX_FILE:-}"
+
 # Git exports GIT_DIR (and may export GIT_WORK_TREE/GIT_INDEX_FILE/GIT_PREFIX) to
 # hooks. Test fixtures that shell out to git then operate on the superproject
 # instead of their own temp repo -- measured 2026-09-12: every renovate mutation
@@ -28,6 +31,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 _hook_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../../scripts/01-core/python-probe.sh
 . "${_hook_dir}/../../scripts/01-core/python-probe.sh"
+# shellcheck source=../../scripts/lib/hook-host-red.sh
+. "${_hook_dir}/../../scripts/lib/hook-host-red.sh"
 preflight_python_require pre-commit || exit 1
 # Expanded UNQUOTED at every call site: the value may be a command line
 # ("uv run --no-project python"), which is the hint the probe's failure gives.
@@ -80,6 +85,20 @@ fi
 _root="$(git rev-parse --show-toplevel)"
 cd "${_root}"
 
+# For this one call: an exported index would reach every git call a gate or a fixture makes.
+_staged_paths() {
+  if [ -n "${_index}" ]; then
+    GIT_INDEX_FILE="${_index}" git diff --cached --name-only --diff-filter=ACM
+  else
+    git diff --cached --name-only --diff-filter=ACM
+  fi
+}
+# A list that cannot be read must stop the commit: an empty one skips every staged check below.
+_staged_any="$(_staged_paths)" || {
+  echo "pre-commit: FAILED — cannot read this commit's staged files" >&2
+  exit 1
+}
+
 # Whole-tree gates that are cheap. Measured 2026-09-04: 18 slugs, 6.4s combined.
 # doc-links is here, not in the docs-only block: code carries docs/ pointers too.
 # The warning ratchet slug is NOT here: its whole-tree run is 22s, so the hook
@@ -88,7 +107,7 @@ cd "${_root}"
 _FAST_SLUGS="crlf-guard,stdout-returns,copy-coverage,patch-integrity,code-dupes,\
 arg-consistency,masked-decls,comment-size,code-size,code-complexity,dead-functions,large-files,\
 artifact-parity,advert-keys,stage-graph,env-knobs,trailing-conditional,knob-order,\
-doc-links,gate-registry,readme-length"
+doc-links,doc-prose,gate-registry,readme-length"
 
 echo "pre-commit: fast preflight gates…"
 PREFLIGHT_ONLY="${_FAST_SLUGS}" bash linux/scripts/preflight.sh || {
@@ -99,7 +118,7 @@ PREFLIGHT_ONLY="${_FAST_SLUGS}" bash linux/scripts/preflight.sh || {
 # Lint only what is being committed: the whole tree costs 105s in shellcheck, a
 # handful of files costs nothing. (Do not start this comment with the tool's
 # name -- shellcheck parses such a line as a directive and errors out.)
-_staged_sh="$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.sh$' || true)"
+_staged_sh="$(printf '%s\n' "${_staged_any}" | grep -E '\.sh$' || true)"
 if [ -n "${_staged_sh}" ]; then
   echo "pre-commit: shellcheck on staged shell files…"
   _sc_bin="$(bash linux/scripts/lint-shell.sh --print-bin)" || {
@@ -119,7 +138,7 @@ if [ -n "${_staged_sh}" ]; then
 fi
 
 # Doc duplication only when docs move — sub-second.
-_staged_md="$(git diff --cached --name-only --diff-filter=ACM | grep -E '^docs/.*\.md$' || true)"
+_staged_md="$(printf '%s\n' "${_staged_any}" | grep -E '^docs/.*\.md$' || true)"
 if [ -n "${_staged_md}" ]; then
   echo "pre-commit: doc duplication gate…"
   # shellcheck disable=SC2086
@@ -129,7 +148,7 @@ fi
 # Derived doc numbers only when one of their inputs is staged. Most gate commits
 # append to the manifest, and its quoted total once went stale while this hook
 # said OK (CI run 36022089345). The digits are rewritten by --update, never typed.
-_staged_dn="$(git diff --cached --name-only --diff-filter=ACM \
+_staged_dn="$(printf '%s\n' "${_staged_any}" \
   | grep -E '^(docs/scripts/mutations\.json|linux/host-config/git-hooks/pre-commit|docs/code-quality-tooling\.md|docs/cross-build-verification\.md|AGENTS\.md)$' || true)"
 if [ -n "${_staged_dn}" ]; then
   echo "pre-commit: derived doc numbers…"
@@ -145,7 +164,6 @@ fi
 # commit). Newest entries first, capped, and it PRINTS the sample size -- green
 # here never means full coverage. It answers the one question reading a test
 # cannot: can it fail? docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
-_staged_any="$(git diff --cached --name-only --diff-filter=ACM || true)"
 if [ -n "${_staged_any}" ]; then
   _staged_list="$(mktemp)"
   printf '%s\n' "${_staged_any}" > "${_staged_list}"
@@ -159,11 +177,48 @@ if [ -n "${_staged_any}" ]; then
   done < <(printf '%s\n' "${_plan}" | tail -n +2)
   if [ "${#_only[@]}" -gt 0 ]; then
     _mutation_notice "${_run:-0}" "${_matched:-0}"
+    _mlog="$(mktemp)"
+    set +e
     # shellcheck disable=SC2086
-    ${_PY} docs/scripts/verify_mutations.py "${_only[@]}" || {
+    ${_PY} docs/scripts/verify_mutations.py "${_only[@]}" 2>&1 | tee "${_mlog}"
+    _mrc="${PIPESTATUS[0]}"
+    set -e
+    # A host without the pwsh or bash a mutant must parse with proves the sample in the image (CON279), as pre-push does (CON277).
+    _runner="$(git config --get kataglyphis.imageRunner || true)"
+    if [ "${_mrc}" -ne 0 ] && [ -n "${_runner}" ] && grep -q "is not on PATH, so" "${_mlog}"; then
+      _again=("${_only[@]}")
+      _ps="$(sed -n 's/^FAIL: pwsh is not on PATH, so [0-9]* selected test(s) cannot run here: //p' "${_mlog}" | tr -d '\r,')"
+      _mrc=0
+      if [ -n "${_ps}" ]; then
+        # Only the tests that start pwsh go to the image; the rest stay on the host they were written for.
+        echo "pre-commit: ${_ps} need pwsh; the rest here, those in the image through '${_runner}'"
+        _again=()
+        for _id in ${_ps}; do _again+=(--only "${_id}"); done
+        ${_PY} docs/scripts/verify_mutations.py "${_only[@]}" --delegate-chrome </dev/null > "${_mlog}" 2>&1 || _mrc=$?
+        cat "${_mlog}"
+        _vac="$(host_red_ids "${_mlog}" pre-commit)"
+        if [ "${_mrc}" -ne 0 ] && [ -n "${_vac}" ]; then
+          _mrc=0
+          for _id in ${_vac}; do _again+=(--only "${_id}"); done
+        fi
+      else
+        echo "pre-commit: this host lacks a parser the sample needs; the sample again in the image through '${_runner}'"
+      fi
+      # The image has its say either way; a survivor on the host still stops the commit.
+      # shellcheck disable=SC2086 # the runner is a command line of its own, split on purpose
+      ${_runner} "python3 docs/scripts/verify_mutations.py ${_again[*]}" </dev/null || _mrc=$?
+    elif [ "${_mrc}" -ne 0 ] && [ -n "${_runner}" ] && _vac="$(host_red_ids "${_mlog}" pre-commit)" && [ -n "${_vac}" ]; then
+      _again=()
+      for _id in ${_vac}; do _again+=(--only "${_id}"); done
+      _mrc=0
+      # shellcheck disable=SC2086 # the runner is a command line of its own, split on purpose
+      ${_runner} "python3 docs/scripts/verify_mutations.py ${_again[*]}" </dev/null || _mrc=$?
+    fi
+    rm -f "${_mlog}"
+    if [ "${_mrc}" -ne 0 ]; then
       echo "pre-commit: a recorded mutation SURVIVED -- a test here cannot fail" >&2
       exit 1
-    }
+    fi
   fi
 fi
 

@@ -35,6 +35,26 @@ function Clear-IreeBuildMount {
     if (Test-Path -LiteralPath $script:IreeBuildMount -PathType Container) { Reset-SourceBuildDirectory -Path $script:IreeBuildMount }
 }
 
+# clang-cl's forwarded baseline -march overrides /arch; only the dispatched AVX512 kernels get explicit feature flags.
+function Set-IreeX86KernelCmakeFlags {
+    param([Parameter(Mandatory)][string]$SourceDir)
+    $path = Join-Path $SourceDir 'runtime/src/iree/builtins/ukernel/arch/x86_64/CMakeLists.txt'
+    $header = '(?m)^(iree_select_compiler_opts\(IREE_UK_COPTS_X86_64_AVX512_BASE\r?\n)'
+    $features = @('f', 'vl', 'cd', 'bw', 'dq')
+    $flags = @($features | ForEach-Object { '    "/clang:-mavx512{0}"' -f $_ })
+    $block = "  CLANG_CL`n" + ($flags -join "`n") + "`n"
+    $tail = '  CLANG_OR_GCC\r?\n' +
+        (($features | ForEach-Object { '    "-mavx512' + $_ + '"\r?\n' }) -join '') +
+        '  MSVC_OR_CLANG_CL\r?\n    "/arch:AVX512"\r?\n\)'
+    $ready = $header + '  CLANG_CL\r?\n' +
+        (($flags | ForEach-Object { [regex]::Escape($_) + '\r?\n' }) -join '') + $tail
+    if (-not (Invoke-InlineRegexPatch -Path $path -Pattern ($header + '(?=' + $tail + ')') `
+                -Replacement ('${1}' + $block) -SkipIfMatch $ready -Require -Quiet `
+                -Description 'IREE dispatched AVX512 base: explicit clang-cl feature flags')) {
+        throw 'IREE AVX512 base options layout changed; explicit clang-cl kernel flags were not applied.'
+    }
+}
+
 # rocm lane only: HIP HAL driver + rocm compiler target. @() on cpu/nvidia/cross keeps their configure unchanged.
 function Get-IreeRocmCmakeArgs {
     param([Parameter(Mandatory)][hashtable]$GpuEnv, [bool]$Cross)
@@ -99,7 +119,9 @@ function Edit-IreeCleanEggInfo {
 
 # The configure args for the cp3XYt twins: the GIL pass's, Python pointed at the free-threaded venv, and no abi3, which X.Yt cannot load.
 function Get-IreeFreeThreadedCmakeArgs {
-    param([Parameter(Mandatory)][string[]]$CmakeExtra, [Parameter(Mandatory)][hashtable]$Python, [Parameter(Mandatory)][string]$NumPyIncludeDir)
+    param([Parameter(Mandatory)][string[]]$CmakeExtra, [Parameter(Mandatory)][hashtable]$Python, [Parameter(Mandatory)][string]$NumPyIncludeDir,
+        # The cross lane's: CMake 4.4.5's FindPython empties Python_SOABI there, and nanobind reads SKBUILD_SOABI before it.
+        [string]$Soabi = '')
     # Upstream turns abi3 on unless SOABI starts cpython-NNt, which Windows' cpXYt-win_amd64 never does (CMakeLists.txt:782-791).
     $abi3Off = @('-DIREE_ENABLE_PYTHON_STABLE_ABI=OFF', '-DMLIR_ENABLE_PYTHON_STABLE_ABI=OFF')
     # FindPython's search can miss a staged python3t.lib on the cross lane, so a present library is named outright; see docs/windows-builds.md.
@@ -108,7 +130,25 @@ function Get-IreeFreeThreadedCmakeArgs {
     # nanobind caches the GIL pass's .cpXY-win_amd64.pyd suffix, which X.Yt never imports; -U makes it ask the venv again.
     return @($CmakeExtra | Where-Object { $_ -notmatch '^-DPython3?_(EXECUTABLE|INCLUDE_DIR|LIBRARY|NumPy_INCLUDE_DIR)=' }) +
         @(Get-PythonCMakeHintArgs -Python $Python -Prefix @('Python3', 'Python') -ForwardSlash -NumPyIncludeDir $NumPyIncludeDir) +
-        $stableAbi + $abi3Off + @('-UNB_SUFFIX', '-UNB_SUFFIX_S')
+        $stableAbi + $abi3Off + @('-UNB_SUFFIX', '-UNB_SUFFIX_S') + @(if ($Soabi) { "-DSKBUILD_SOABI=$Soabi" })
+}
+
+# The cp3XYt-<tag> SOABI of the target's free-threaded CPython, from its import library's name.
+function Get-IreeTwinSoabi {
+    param([Parameter(Mandatory)][string]$Lib, [Parameter(Mandatory)][string]$WheelTag)
+    # Split by hand: on Linux pwsh, where the twin's tests run, a backslash is no separator.
+    $leaf = ($Lib -split '[\\/]')[-1]
+    if ($leaf -notmatch '^python(\d{3,})t\.lib$') { throw "the free-threaded import library $Lib is not a python3XYt.lib, so the twin's SOABI is unknown" }
+    return "cp$($Matches[1])t-$WheelTag"
+}
+
+# NB_FREE_THREADED=0 builds nanobind without nb_ft.cpp and a module without Py_mod_gil, so the GIL comes back at import.
+function Assert-IreeTwinFreeThreadedNanobind {
+    param([Parameter(Mandatory)][string]$BuildDir)
+    # The library name, not nb_ft.cpp: the GIL pass's abi3 library compiles that file too.
+    if (-not (Select-String -LiteralPath (Join-Path $BuildDir 'build.ninja') -Pattern 'nanobind-static(-[a-z0-9]+)*-ft[\\/.]' -Quiet)) {
+        throw 'IREE twin: build.ninja builds no nanobind-static-*-ft library, so nanobind configured without free-threading and the module re-enables the GIL'
+    }
 }
 
 function Add-IreeNinjaTuFlag {
@@ -157,12 +197,14 @@ function Invoke-IreeFreeThreadedTwin {
     )
     $ftPy = New-FreeThreadedBuildPython -GilPython $GilPython -VenvDir $VenvDir -Package pip, wheel, setuptools, numpy
     $numpyInc = (Invoke-ShieldedNative -Label 'numpy include probe (free-threaded)' -CommandLine """$($ftPy.Exe)"" -c ""import numpy; print(numpy.get_include())""" | Select-Object -Last 1)
-    $ftArgs = Get-IreeFreeThreadedCmakeArgs -CmakeExtra $CmakeExtra -Python $ftPy -NumPyIncludeDir $numpyInc
+    $soabi = if ($Cross) { Get-IreeTwinSoabi -Lib $ftPy.Lib -WheelTag (Get-WindowsTargetArchInfo -Arch (Get-WindowsTargetArch)).PythonWheelTag } else { '' }
+    $ftArgs = Get-IreeFreeThreadedCmakeArgs -CmakeExtra $CmakeExtra -Python $ftPy -NumPyIncludeDir $numpyInc -Soabi $soabi
     Invoke-CmakeConfigure -SourceDir $SourceDir -BuildDir $BuildDir -InstallPrefix $InstallDir -ExtraArgs $ftArgs | Out-Null
     if ($Cross) {
         Update-IreeCrossNinjaFile -BuildDir $BuildDir
         Add-IreeTwinFreeThreadedDefine -BuildDir $BuildDir
     }
+    Assert-IreeTwinFreeThreadedNanobind -BuildDir $BuildDir
     [void](Assert-NinjaFreeThreadedDefine -BuildDir $BuildDir -Label 'IREE')
     # The GIL pass's abi3 modules (bare _runtime.pyd) are no output now; left in place, the twin would pack them (measured 2026-10-07).
     [void](Invoke-ShieldedNative -Label 'ninja -t cleandead (GIL-only outputs)' -CommandLine "ninja -C ""$BuildDir"" -t cleandead")
@@ -252,7 +294,7 @@ function Get-IreePythonBuildPlan {
             $pythonBindings = 'ON'
             Install-CpythonPip -Python $BuildPython
             Initialize-PythonPlatformTag | Out-Null   # EXT_SUFFIX -> target tag for the .pyd name
-            Install-CpythonPipPin -Python $BuildPython -Name wheel, setuptools, numpy
+            Install-CpythonPipPin -Python $BuildPython -Name wheel, packaging, setuptools, numpy
             $ireeNumpyInc = (Invoke-ShieldedNative -Label 'numpy include probe' -CommandLine """$($BuildPython.Exe)"" -c ""import numpy; print(numpy.get_include())""" | Select-Object -Last 1)
             if (-not $ireeNumpyInc -or -not (Test-Path (Join-Path $ireeNumpyInc 'numpy\arrayobject.h'))) {
                 throw "IREE: numpy include dir not usable ('$ireeNumpyInc') -- numpy must be importable by the build interpreter $($BuildPython.Exe) before configure"
@@ -271,7 +313,7 @@ function Get-IreePythonBuildPlan {
         $pythonBindings = 'ON'
         Install-CpythonPip -Python $BuildPython
         # numpy: required by the runtime bindings at import; nanobind is vendored.
-        Install-CpythonPipPin -Python $BuildPython -Name wheel, setuptools, numpy
+        Install-CpythonPipPin -Python $BuildPython -Name wheel, packaging, setuptools, numpy
     }
     return [pscustomobject]@{ Bindings = $pythonBindings; TargetPython = $ireeTargetPy; NumpyInclude = $ireeNumpyInc }
 }
@@ -454,6 +496,7 @@ if (-not (Test-Path (Join-Path $SourceDir 'third_party\llvm-project\llvm\CMakeLi
 }
 
 $ireeMasm = Install-IreeSourcePatches -SourceDir $SourceDir
+Set-IreeX86KernelCmakeFlags -SourceDir $SourceDir
 
 # Also copies pyconfig.h into Include\, where FindPython looks; in-tree CPython keeps it in PC\.
 $py = Initialize-ToolchainPythonEnvironment

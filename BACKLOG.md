@@ -1,5 +1,23 @@
 # Backlog — image gaps
 
+**Complete preflight receipt arguments, 2026-11-22:** source `753e7a05b1dd2becbaefe9111fc160f1288f48cb` completed all 42 canonical groups, 657 suites/33,474 assertions and all 7,720 strict mutation cases with command/capture/cleanup zero. Its original outer sealer returned 2 because the final reader ignored joined `--property=ExecStopPost=...`; preserve that failed assembly and its complete unchanged source logs. The canonical reader now accepts equivalent argument forms and rejects mixed duplicates. Four positive forms, eight refusal cases and six parse-valid mutations pass locally. This tooling change requires a new final-source complete qualification; four Windows producers, hardware, CI and ARM64 digest acceptance remain open. CON228 stays OPEN/DRAFT.
+
+**Isolated preflight transcript, 2026-11-22:** f715 finished its source command and immediate cleanup with raw zero, but its retained attach log lacks the final two outer group verdicts and footer; post-processing failed and the later unit cleanup also failed. All 7,714 mutation cases are byte-verified only, without a complete source seal. Mounted worker logging now preserves both streams before cleanup. Its shared regressions, all eight new/updated semantic mutations and canonical Python lint/type/annotation checks pass; a new exact-source full qualification remains required. Four final Windows lanes, hardware, CI and ARM64 acceptance remain open; CON228 stays OPEN/DRAFT.
+
+**Windows exact-source evidence, 2026-11-22:** private source `79e41b6b814c5bab0e1e225bc3c754c2d804f8a3` has a complete local NVIDIA producer (original raw outcomes `[1,1,1,0]`) and a separate successful canonical CUDA repeat with 605 typed NVCC hits. Exact-image CPU/CUDA/TensorRT MatMul, original plus strict DirectML and default-optimization negative Pad/MaxPool receipts cover their named cases. Both CPU attempts remain raw 1; TVM/IREE succeeded before the second stopped before Media-Merge. The latest fixed-policy non-admin cleanup preserved 22 exact image identities and six compiler caches, freed about 66 GiB and left 95.6 GiB, below the unchanged 100-GiB full-build target. Earlier deployment-pending notes below retain their dates. The integration successor needs its own complete qualification and four-lane/device/hosted-CI/ARM64-digest acceptance; old receipts do not transfer. CON228 remains OPEN/DRAFT. Evidence is indexed in `logs/g5-results.md` and `logs/g2-stage-coverage-current.md`.
+
+**Windows delegated storage, 2026-11-21:** the corrected e416 installation resolves raw image identities and hidden task GUIDs. Its real normal-user preview safely refuses nerdctl's empty process state for the never-started disposable control. The shared parser now validates the complete typed task-absent representation, and canonical removal queries refuse stderr. Corrected protected deployment, normal-user preview/Apply, preservation and actual capacity evidence remain required. Earlier full native e416 qualification stays dated to that source; complete final-source G1-G5 remains open and CON228 stays OPEN/DRAFT.
+
+**Windows shared media module delivery, 2026-11-19:** the complete `2c40a98d` NVIDIA producer and its independent physical CPU/CUDA/TensorRT/DirectML checks passed. Its later admitted CUDA cache repeat ended before compilation because the cached module view was unreadable; no typed hits are claimed. Actual cached/direct controls isolate the same seven module bytes. Media-core and TVM now use the same narrow per-file delivery already used by LiteRT, with TVM's private leaf retained. The successor still needs complete quality, four whole producers, typed repeat, actual devices, hosted CI and approved ARM64 acceptance/promotion; older exact-source results do not transfer. CON228 remains OPEN/DRAFT.
+
+**Windows LiteRT module delivery, 2026-11-19:** complete source67 local qualification passed, but its full NVIDIA run failed before LiteRT compilation: the cached seven-module COPY plus view was present yet unreadable. Actual current-toolchain controls reproduce the failure and prove direct per-file reads/imports in consecutive consumers. Both LiteRT RUNs retain that same narrow closure. A successor needs full source qualification and all four producers; IREE execution, typed CUDA repeat, GPU/device/hosted-CI and ARM64 digest acceptance remain open. CON228 stays OPEN/DRAFT.
+
+**Windows IREE ISA dispatch, 2026-11-19:** the complete 24908390 NVIDIA attempt exported eleven phases through LiteRT, then IREE's AVX512 convolution kernel failed with the global x86-64-v3 floor plus `/arch:AVX512`. A clang-cl control reproduces the precedence in both argument orders. The source patch adds only the matching explicit clang-cl feature flags to the dispatched base target. Full new-source qualification, four full producers, typed CUDA repeat, device/hosted-CI/publication acceptance remain open; CON228 stays OPEN/DRAFT.
+
+**Windows GenAI extensions transport, 2026-11-19:** the full 82c0d0b5 NVIDIA run completed nine phases through Hailo before CMake's extensions clone failed. The exact upstream extensions commit loads through CodeLinaro with a successful object check. Its explicit FetchContent source is being qualified; final-source full builds, typed CUDA repeat, hosted CI and device/publication acceptance remain open. Earlier 82 local QA remains dated to that commit; CON228 stays OPEN/DRAFT.
+
+**Windows CPack mutation targets, 2026-11-18:** the dfbe full native run exposed four recipes targeting a Pester suite, which Linux mutation shards do not install. The cases move to the portable harness with a real export check; all other CMake Pester cases remain. The strict no-Pester registry guard is unchanged. Complete final-source qualification and G1-G5 acceptance remain required; CON228 stays OPEN/DRAFT.
+
 Every known gap in the images this hub publishes (`:latest`, `:winamd64`, the
 `:winarm64` bundle) that a consumer lane hits or works around. The refactoring
 registers stay in [`docs/refactoring-backlog.md`](docs/refactoring-backlog.md).
@@ -16,9 +34,25 @@ it is not a fresh assertion about a mutable tag or either GPU variant.
 Earlier Windows and GPU measurements remain dated evidence in their individual entries.
 Decisions and checked closures live in [`docs/image-decisions.md`](docs/image-decisions.md).
 **Re-derive before acting; source completion, image publication and device execution are separate.**
+
+**Windows GenAI source transport, 2026-11-18:** the full bd6 NVIDIA producer exported ONNX, FFmpeg, OpenCV and Hailo, then failed the original GenAI clone. A real CodeLinaro fetch verifies the original 0.19.0 commit/tree; the shared recovery path still requires complete final-source quality, producer, CUDA-repeat and hardware/CI acceptance. CON228 remains OPEN/DRAFT.
+
+**Windows ONNX source transport, 2026-11-18:** a primary-repository 404 prompted an identity-pinned fallback to the original 1.31.1 commit in the AMD-maintained fork. QNN header transport separately retains its original 1.29.0 commit and all six CMake patches. Sparse patch-drift CI shares the original source identity checks and fallback; its actual network result remains a separate requirement. Source transport checks do not complete the outstanding final-source producer, CUDA-repeat, hosted-CI or ARM64-device/publication requirements. CON228 remains OPEN/DRAFT.
+**Digests read 2026-11-27:** `:latest` is `abb3030d…` (amd64, arm64, riscv64; hub `98529b3e`, acceptance
+`20261127-084353-102a8abf`) and `:latest-rocm` `4de019ad…` (amd64; hub `872f7994`, acceptance of candidate
+`20261127-094807-0fe4e295` repeated after a full disk). Both passed all six consumers, and every layer is `tar+zstd`.
 **Digests read 2026-11-02:** `:latest-nvidia` is `70bc45db…`, `:latest-rocm` `05518138…` (created 2026-10-28),
 `:winamd64-nvidia` `b472f91b…` and `:winamd64-rocm` `774af209…`. Entries that cite the older Linux `a5d68fbe…` or
 `0e9dec34…` were not read again on the current digests.
+**Digests read 2026-12-02** (registry and image labels): `:latest` is still `abb3030d…` (revision `8634dbd6`,
+created 2026-11-26). `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, created 2026-11-28). `:winamd64`
+`74d35f13…`, `:winamd64-nvidia` `ae107fbf…` and `:winamd64-rocm` `0e1d2f85…` were created 2026-11-25 and
+`:winarm64` `f0a860fa…` on 2026-11-24, from revisions `58d00ec70` and `946c1637e`. Both hold the Windows source of
+2026-11-04 that CON180 to CON185, CON201 and CON220 name; nobody has read those entries' checks on these digests.
+**Added 2026-11-12:** CON234 to CON256, from the audit of OxidANT, AccelerANTgine, OrchestrANT and OmniAccelerANT,
+from that day's red consumer checks and from the consumers' first step onto the plugin MIGraphX EP. Each claim about hub code was read at hub `d66d3909`; what the audit's
+second pass did not re-check says `(not double-checked)`.
+CON243 and CON244 were built that day; what they left open is CON269, and CON270 was found on the way.
 
 ## Protocol
 
@@ -30,7 +64,170 @@ The agentic loop's format (`docs/windows-agentic-loop.md`):
 
 Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
 
+## Windows host maintenance portability
+
+- [ ] Accept the repaired real-host v2 inventory and hidden-task lookup. The
+  original setup installed both tasks but failed the post-install image-name
+  query; its normal-user preview refused an unknown hidden instance before any
+  inventory or removal. Preserve both failures, install the reviewed correction
+  and require a fresh preview/Apply GUID, raw scheduler/worker exits, identity
+  preservation and measured capacity. Synthetic controls do not prove deployment.
+
+- [ ] Replay whole qualification with the isolated worker's pinned FT runtime.
+  The `cc284e79` script command returned zero but its real free-threaded extension
+  case printed a missing-interpreter skip. Preserve that limitation; prerequisite
+  fixtures do not replace the completed native and Windows successor results.
+
+- [ ] Accept the complete successor qualification after the QNN fixture ordering
+  correction. The `121e2b86` rootless script gate failed its unchanged 120-case
+  receipt comparison on directory enumeration; its successful Windows quality
+  proof remains scoped to that commit and platform. Preserve the original
+  failure and require a new whole native result; targeted fixture checks do
+  not replace it. See [the diagnosed discrepancy](docs/failure-modes.md#qnn-query-receipts-differ-between-filesystems).
+  Integrating newer develop changes requires complete native and Windows
+  qualification of the resulting commit, including the isolated consumer-hook
+  fixtures; no predecessor result transfers to that merged source.
+
+- [ ] Accept the versioned delegation on the current host: actual UAC setup,
+  ordinary-user preview and Apply, scheduler/ACL readback, retained identities
+  and measured free bytes. The earlier local pilot does not prove v2 acceptance.
+- [ ] Preserve an independent fresh-machine acceptance: real administrator
+  setup, non-admin invocation, ACL/task readback, idle refusal, interrupted
+  setup recovery, before/after identities and actual capacity. Cover an empty
+  initial store and different mount counts. Existing-host success and synthetic
+  task/daemon tests do not prove these facts for another machine.
+
+## Windows resume after completed media branches
+
+- [ ] Verify the explicit `media-merge` boundary in a complete source-bound
+  producer and retain its full ancestry and smoke receipts. At `859eb3b4`, the
+  third CPU request completed all seven media exports, including TVM/IREE, then
+  stopped before merge at 30.7 GiB against its unchanged 45-GiB floor. Replaying
+  the whole fan-out would consume the recovered space again. Source now offers
+  a separate merge selection with all reused-parent, cache and ROCm closure
+  gates. The bounded case helpers passed full Windows qualification at
+  `da7255e9` (353 suites/3,101 tests). Distinct parent-gate phase labels now
+  preserve all three receipts and the final gate separately; the real old
+  collision and a live rollback mutation are covered. Parent probes retain
+  ordinary publication headroom, with real and mutated policy checks. Full qualification
+  of this correction remains required. Functional fixtures and live mutants
+  do not complete producer,
+  hardware, hosted CI or publication acceptance. Preserve all earlier raw1
+  outcomes and keep CON228 open.
+
+## Windows copied-module bind mounts
+
+- [ ] Verify the module source-view correction in complete Windows lanes and
+  after normal regular-cache maintenance. At private `b10ebe57`, four CPU
+  requests ended raw `[1,1,1,1]`: two storage stops before merge and two
+  required-module import failures before compilation. The latter recurred
+  with 99.4 GiB free after cleanup had preserved 22 tags and all six current
+  cache IDs. Source now gives all five copied module stages their own final
+  view layer. Structural/mutation checks and isolated reads do not complete
+  producer, hardware, hosted CI or publication acceptance. Keep CON228 open
+  and retain the historical source-specific evidence. See the [diagnosis](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none).
+
 ## Next image build — GPU consumer findings
+
+**Windows patch drift, 2026-11-16:** the complete local gate at private `3e83d0cc`
+failed on the unmapped torchvision host-cache adapter. The correction maps its
+`torch/utils/cpp_extension.py` target to PyTorch and the existing `PYTORCH_VERSION`
+pin. The full upstream check, catalogue/pin accounting tests and three executable
+mutations pass locally. Full corrected-source qualification, hosted CI and the
+remaining product/device acceptance are still required; earlier image receipts
+retain their original source. See the [patch catalogue](windows/scripts/patches/README.md).
+
+**Private Windows qualification, 2026-11-16:** exact `20509448` passed all 42
+gates and all 4,893 mutations, with 2,503 source blobs and modes verified. Its
+full native Windows run records 3,085/3,087: the MSVC crash fixture could not
+configure on this host, and torchvision lacked its own resolver declaration.
+The entry now declares that resolver; the unchanged parity suite passes 6/6
+and detects its deletion between positive controls. Complete corrected-source
+qualification, hosted CI, new-source products and device acceptance remain open.
+Original failures and source-bound receipts remain in `logs/g5-results.md`.
+
+**Private Windows qualification, 2026-11-15, source `737eb44f`:** all four
+software producers are audited. ROCm retains raw exits 1/1/0, all 18 labels,
+2,496 source blobs before/after and the complete Media-to-Final layer ancestry.
+Its Final manifest is
+`3bc9fc481a5f8295345c8026f286c767916aa7caa6ce8b00b0a08baad81bb6ca`.
+The 286/0/2 smoke summary and additional raw HIP-load skip remain distinct.
+Four private AMD exports pass provenance checks; both native programs pass five
+local CPU runs in one session each. The prepared portable replay also passes its
+CPU mode with all 12,134 runtime files checked before/after. The AMD machine is
+still under Linux; Windows AMD loading and inference remain unproved. ARM device22,
+current publication, final-source integration and required hosted CI remain open.
+Torchvision's measured zero-request compiler-cache gap also stays open; upstream's
+pinned wrapper helper disables automatic wrapping for Windows/HIP. No cache fix
+or new current-source CUDA repeat is implied. See the
+[current producer/device scope](docs/windows-rocm.md#private-737-producer-and-amd-device-scope)
+and [coordination report](https://github.com/Kataglyphis/ANTfrastructure/issues/249#issuecomment-6886786046).
+
+**Qualification finding, 2026-11-14:** native preflight at private `2383a9fb`
+was stopped after lifecycle mutation fixtures reached the real Linux BuildKit
+prune client. The isolated correction disables both host prune permissions and
+adds sentinel-engine coverage. Full qualification of the corrected commit remains
+required; the separate Windows CUDA repeat retains its own unchanged source.
+
+**Windows evidence, 2026-11-14, private source `d9f129af`:** the NVIDIA producer
+passes its audited three-request chain (raw 1/1/0) and 319 smoke assertions with
+two retained skips. Fresh image-bound CPU/CUDA/TensorRT MatMul and negative
+Pad/MaxPool checks each pass five numerical/profile runs; canonical DirectML
+and five strict NVIDIA-adapter runs separately reconcile the two smoke skips.
+See [Issue249](https://github.com/Kataglyphis/ANTfrastructure/issues/249#issuecomment-6884427022)
+and `logs/g5-results.md`. The separate complete d9 CUDA repeat now has actual
+compiler hits, five verified exports and raw exit zero; its primary audit is
+`955e332773ba261b220f1432082c820ca48576f48e30bea9c4a590e424073a88`.
+The [resource page](docs/windows-build-resources.md#completed-d9-cuda-repeat-and-stage-coverage)
+binds its stage coverage and limits. Other final-source lanes, device acceptance,
+hosted CI and current ARM promotion remain separate requirements.
+Local native Windows lint and strict complexity pass; the full suite retains
+its failed result, including missing host MSVC for the real crash fixture.
+The corrected general cleanup fixture still needs complete final-source CI.
+
+**Windows evidence, 2026-11-12, frozen source `5bd443ea`:** the private CPU
+producer passes 289 smoke assertions (two retained skips); ARM64 cross passes
+152 (17 retained skips). NVIDIA passes 319 (two container hardware skips with
+separate image-bound host evidence) through an audited normal full run plus
+its documented Torch/final continuation; the disk-stopped parent's raw exit
+remains 1. Its forced ONNX repeat records 6,304 typed compiler-cache hits,
+zero misses/errors and 605 retained non-cacheable compilations. These are
+compiler executions, distinct from reused image layers and cumulative counters.
+ROCm now completes the audited three-part producer: raw exits 1/1/0 retain the
+two ordinary disk stops; Final passes 286 assertions with two retained skips.
+Its manifest is `fa4bc369a67ea33182e33b42c00e243f71a2c3faf372754fbe14494fcaf5b309`.
+The additional HIP-load skip is outside that summary. The default ROCm spikes
+compile a gfx1201 kernel and pass their checks; physical AMD inference is unproved.
+The negative Pad/MaxPool CPU/NVIDIA controls and actual ARM ZIP transport pass,
+while the reviewed Windows MIGraphX correction is integrated only in the local
+source candidate. The ordinary ROCm runtime now has complete host hash verification;
+its SDK-bound native probe passes five independently profiled CPU runs and rejects
+five corrupt models plus three invalid settings. Its AMD invocation refuses with
+HIP 100 on this host. Final-source CI/builds, Windows AMD inference, the newer private
+ARM device22 and its digest-specific candidate/promotion remain open. No image tag moved.
+See the dated receipts and scope in `logs/g5-results.md` and
+[Issue249](https://github.com/Kataglyphis/ANTfrastructure/issues/249#issuecomment-6841287819).
+
+**Windows evidence, 2026-11-11:** source `a4d31ea5` produced the private final
+NVIDIA manifest `d66fe94e923422d2cf52da458f26f01276eb010c03e1368677e31a84174d87ef`.
+All normal stages and publish gates passed: 319 smoke assertions, zero failures,
+and two hardware skips subsequently reconciled by fresh image-bound host checks.
+CPU, CUDA, TensorRT-plugin and DirectML each passed five numerical/profile runs;
+strict GPU checks disabled CPU fallback and retained before/after native provenance.
+All five source workflows and the full local preflight passed at this commit,
+including every one of 4,703 mutations, with no skips or delegation.
+No NVIDIA image was published. Other producer, device and publication receipts
+remain separately recorded in `logs/g5-results.md`.
+
+The older forced ONNX repeat at `536f92e5` recorded 6,304 typed cache hits, zero
+misses and zero cache errors; its enclosing QNN RUN failed on the upstream SDK403.
+The exact private SDK is now SHA256-verified and its canonical download-cache
+fast path passes. Those partial counters do not prove a complete coupled repeat.
+The Windows AMD EP requires the shared SDK lifetime corrections, with native
+original-fails/fixed-passes controls
+([mechanism and limits](docs/windows-rocm.md#migraphx-and-the-ort-plugin-ep-rocm-lane-spike)).
+CON228 stays open and its text draft. Dated stage/cache and remaining acceptance
+evidence lives in `logs/g5-results.md`.
 
 The application-build investigation is tracked in the items below. Recheck the cited
 image digests before implementing fixes and retain CPU-only support. The requested GPU
@@ -50,10 +247,182 @@ ROCm and Windows ARM GPU images are outside the requested matrix.
   the CPU baseline that GPU consumers must continue to support.
 - **CUDA architectures:** CON217 adds Turing, so RTX 20xx cards can run the NVIDIA packages.
 - **Results on a GPU:** CON220 covers wrong DirectML output that the provider checks do not see.
-- **GenAI threads:** CON218 covers the default thread count on pinned CPUs.
+- **GenAI threads:** CON218 (the default thread count on pinned CPUs) is done since 2026-11-19.
 - **riscv64 ORT:** CON219 covers the 4-bit `MatMulNBits` crash on RVV.
 - **Image readiness and capacity:** CON90 and CON174 track the ROCm Python rollout and
   measured disk requirements for GPU consumer builds.
+
+## Next image build — Intel hardware and x86 CPU findings
+
+Owner request 2026-11-10: the images shall run on the owner's Intel device (integrated GPU, Arc
+discrete GPU, Core Ultra NPU), on Linux and on Windows, for ONNX Runtime inference, video decode
+and encode, OpenCV on the GPU and PyTorch on the GPU. Everything below was read on `:latest` amd64
+`a106e548…` (created 2026-11-06, hub `5d23fe5a`) on the build host, a Ryzen 9 9950X with an RX 9070 XT.
+**That was the host's stale local copy:** the registry's `:latest` was already `ede5c3e0…` (2026-11-08,
+hub `118c5425`). No Intel-area source changed between the two revisions; nothing was read again on
+the newer index, so re-run the probes on it first.
+**Nothing here has run on Intel hardware.** Package sizes are `apt-get install --assume-no` on that
+image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read that day.
+
+- **Where it ships:** the variant rule of 2026-09-22 puts CON258 to CON260 into `:latest` on amd64, as
+  QNN is arm64-only: about 0.4 GB of packages plus OpenVINO. Only the XPU torch (CON261) replaces a
+  default component and is multi-GB. `:amd64-intel` does not fit the tag grammar; the names are
+  `:latest-intel` and `:winamd64-intel`.
+- **Already open, and larger on every x86 CPU:** CON191 (`libdnnl.so.3`,
+  still absent on `a106e548…`). An explicit WebGPU session on that image also falls back to the CPU
+  provider (`DawnProcTable must be provided`); CON233's WebGPU work owns that.
+- **The scratch probes** sit untracked in `logs/reports/intel-amd-cpu-20261110/` on the build host.
+- **Owner decisions 2026-11-12:** Intel support ships in `:latest` amd64 (CON258 to CON260); the free VA
+  driver; FFmpeg with `--enable-libvpl`; CON261 postponed indefinitely; CON263 is to be fixed; CON264 is
+  raised to `x86-64-v3`. The owner's Intel machine is a CPU with integrated GPU and NPU, no Arc card:
+  "the owner's device" below proves the iGPU and the NPU, and an Arc card stays unproven.
+
+- [ ] **CON257 — an Intel host baseline, and the probe as a preserved proof** [S, ★★]. The scratch
+      probe reports the device nodes, the Vulkan devices, one VA-API encode per render node, the element
+      counts of GStreamer's `va` and `qsv`, OpenCV's OpenCL state and the provider an explicit ORT session
+      really uses, from a hand-encoded model that needs no `onnx` module. On the AMD host: both render
+      nodes encode, `va` has 13 elements, `qsv` none, OpenCL is absent, WebGPU and DNNL fall back to the
+      CPU provider. Run it first, unchanged, on the owner's Intel device; then move it beside the preserved
+      proof workflows with fixtures for its pass and fail verdicts. A rootless engine needs `0666` render
+      nodes; the NPU needs `--device /dev/accel`. Done when an Intel baseline is recorded here and the
+      probe is tracked and tested.
+- [ ] **CON258 — Intel video in `:latest` amd64: the VA driver and the QSV runtime** [S, ★★★]. The image
+      has FFmpeg with `--enable-vaapi`, `libgstva.so`, `libgstqsv.so` and `libvpl2`, but its VA drivers are
+      `radeonsi`, `r600`, `nouveau`, `d3d12` and `virtio_gpu` only, and no QSV runtime sits under the
+      dispatcher. Ubuntu 26.04 carries `intel-media-va-driver-non-free` and `libmfx-gen1.2` (both 26.1.2):
+      10.5 MB to fetch, 51.5 MB installed with `libigdgmm12`. Package stage only, amd64 only. Owner 2026-11-12:
+      the free `intel-media-va-driver` (universe, 16.6 MB installed against 40.7 MB), not the multiverse
+      build. In the tree since 2026-11-12, so in the published `:latest` `abb3030d…` (revision `8634dbd6`), not
+      read there: `setup-package-image.sh` installs it and
+      `libmfx-gen1.2`, which depends on no VA driver, and the smoke's `check_intel_gpu_userspace` fails an
+      amd64 image without their files or without FFmpeg's `h264_qsv` encoder. `build-ffmpeg.sh` passes
+      `--enable-libvpl` on amd64 behind FFmpeg 9.0.2's own check (`vpl >= 2.6`; `libvpl-dev` 2.16.0 is in
+      the index), which needs the media stage rebuilt. Open: what the free build cannot encode, read
+      from `vainfo` on the device. Done when, on an Intel GPU, the VA-API encode
+      passes and `qsv` registers elements, and a smoke fails an amd64 image without the driver.
+- [ ] **CON259 — an OpenCL and Level Zero runtime for Intel GPUs in `:latest` amd64** [S, ★★]. OpenCV is
+      built with OpenCL and `ocl-icd-libopencl1` is installed, but `/etc/OpenCL/vendors` does not exist:
+      `cv2.ocl.haveOpenCL()` is False on the AMD host too. `intel-opencl-icd` 26.05.37020.3,
+      `libze-intel-gpu1` and `libze1` 1.28.2 are 73.8 MB to fetch and 322 MB installed, with `libigc2`
+      and `libigdfcl2`. CON260's GPU device and CON261 need Level Zero. Whether the rocm and nvidia
+      variants ship an OpenCL driver was not checked. With CON261 postponed, check whether
+      `libze-intel-gpu1` still has a consumer; the NPU needs only the `libze1` loader. In the tree since
+      2026-11-12, so in `:latest` `abb3030d…`, not read there: `intel-opencl-icd` alone, under the same gate; `libze1` waits for CON260 and
+      `libze-intel-gpu1` for CON261. Simulated with `libze1`, the free set of CON258 and this entry is
+      76.6 MB to fetch and 299 MB installed. Done when a T-API operation runs on the Intel GPU
+      on the owner's device and the measured image-size delta is recorded.
+- [ ] **CON260 — OpenVINO, its ORT provider as a chain-built plugin, and the NPU driver** [L, ★★★].
+      `OPENVINO_VERSION=2026.4.1` is pinned and Renovate-tracked, yet nothing fetches OpenVINO:
+      `ffmpeg_probe_libopenvino` always skips, the image's FFmpeg has no `--enable-libopenvino`, and the
+      probe had a fallback literal `2026.2.1` (gone 2026-11-20: it takes the passed pin or the synthetic
+      `.pc`'s default). Read 2026-11-10:
+      1. ORT v1.31.1's tree carries the provider's `OrtEpFactory` (`core/providers/openvino/ov_factory.cc`);
+         nobody built it here.
+      2. Intel's `onnxruntime-ep-openvino` 1.8.1 is binary-only (52.6 MB Linux, 75.8 MB Windows) and
+         bundles OpenVINO and TBB, which the chain-only rule excludes; `ort-provenance.sh` refuses
+         `libonnxruntime_providers_openvino.so` as a binary the chain does not build.
+      3. The `openvino` 2026.4.1 wheels stop at cp314 (59.1 MB), so Python 3.15 needs a source build.
+      4. `intel/linux-npu-driver` v1.38.0 has an `ubuntu2604` tarball (55 MB); Ubuntu 26.04 has no
+         package, and the driver follows the host's kernel and firmware.
+
+      Build OpenVINO at the pin and the provider as a plugin over the chain's CPU prefix, with QNN's
+      export, census and verify contracts; add the NPU user-space driver; then wire FFmpeg's
+      backend at the pin (owner 2026-11-12). amd64 only. Done when `verify_ort_profile.py` shows operators on the
+      OpenVINO provider on the owner's Intel GPU and NPU, and a device-less check reports registration only.
+- [b] **CON261 — PyTorch on Intel GPUs: a torch-only `-intel` tag** [M, ★★]. **Postponed indefinitely**
+      (owner 2026-11-12): the approach below is approved, and it is built only if he gets an Intel GPU. `torch` 2.14.1+xpu for cp315 is 861 MB on Linux and 768 MB on Windows,
+      against 196 MB and 126 MB for `+cpu`, plus 21 Intel runtime wheels of 1,022 MB (`mkl` 224,
+      `intel-opencl-rt` 204, `intel-sycl-rt` 134, `impi-rt` 129); cp315t wheels exist too. It replaces the
+      CPU torch, so it is the one piece the variant rule sends to its own tag. Nothing built in media
+      depends on it: the proposal is a variant that differs only in the torch stage
+      (`PYTORCH_EXTRA=pytorch-xpu`) and reuses the default android image, one runtime-lane build instead
+      of a `gpu → media → android` chain. Today `CROSS_VARIANT` always inserts the `gpu` stage and Windows'
+      `-Variant` re-tags every stage after base. It also needs a `pytorch-xpu` extra in OrchestrANT, its
+      row in `venv-version-probe.py`, and CON259. Done when `torch.xpu` runs a model on the owner's device
+      from `:latest-intel` and `:winamd64-intel`, and the default tags keep the CPU torch.
+- [ ] **CON262 — Intel on the Windows lane** [M, ★★]. A Windows container gets no GPU, so this is
+      app-package work, read from source only:
+      1. The DXGI selector's contract names AMD `0x1002` and NVIDIA `0x10de`; Intel is `0x8086`.
+      2. `Build-FfmpegFromSource.ps1` configures AMF on rocm and NVENC/NVDEC on nvidia, no QSV. What FFmpeg
+         detects for D3D11VA and D3D12VA was not read.
+      3. The OpenVINO provider for GPU and NPU belongs in the app bundles as a chain-built plugin (CON260).
+      4. The XPU torch is CON261.
+
+      Done when a packaged app runs DirectML on the Intel GPU and OpenVINO on the NPU on the owner's
+      Windows device, with real provider profiles.
+- [ ] **CON263 — torch's MKL does not use AVX-512 on AMD CPUs** [M, ★]. Measured 2026-11-10 on eight
+      pinned cores of the 9950X, a 4096² multiply, best of seven: numpy on OpenBLAS 0.3.34 (`SkylakeX`
+      kernels) 1,465 GFLOPS in float32 and 873 in float64; torch 2.14.1+cpu on MKL 2024.2 946 and 497, so
+      65 % and 57 %; ORT's CPU provider 1,889 in float32. `MKL_VERBOSE` names the generic
+      `Intel(R) Architecture processors` path. Matmul and `Linear` on the CPU pay it; convolutions run
+      oneDNN 3.12 at `avx512_core`, and nothing through ORT is affected. A load of about 1.3 ran beside
+      the benchmark, and Windows was not measured. Options: AMD's `zentorch` 2.14.1.0 matches this torch
+      but has cp310 to cp314 wheels only; a source-built torch on OpenBLAS costs hours of chain, as on
+      riscv64. Owner 2026-11-12: fix it with a source-built torch. That needs
+      its own plan: riscv64's build switches oneDNN and OpenMP off and cannot be copied, OpenBLAS must be
+      its OpenMP build, and consumers' locks must take the chain wheel. No cold build time is measured
+      on this host. Done when the benchmark is repeated on a chain-built torch and convolutions do not
+      regress.
+- [ ] **CON264 — the amd64 baseline is `x86-64-v3`: prepared, not built** [S, ★]. Owner 2026-11-12: raise
+      it, tune `generic`, and build nothing until he says go. In the tree: the GCC default on the native,
+      cross and Canadian paths, OpenCV's `CPU_BASELINE=AVX2` with its configure check, the smoke's
+      `check_amd64_isa`, the entrypoint's CPU check, the critical-fix pin and their mutation recipes
+      (`docs/amd64-x86-64-v3-baseline.md`). Before the switch the hot libraries already dispatched at run
+      time and took AVX-512 on the 9950X; only code without dispatch was SSE2. Open:
+      1. The "before" numbers on the published `:latest`, on an idle host.
+      2. A fresh chain from the compiler stage on the owner's go. Expect the compile caches of all three
+         arches to miss once: the host GCC builds the cross compilers too.
+      3. The "after" numbers, both recorded in `docs/image-decisions.md`.
+      4. Not covered: clang's default, Rust, and Windows (CON265).
+
+      **2026-11-27:** item 2 is done. The runtime smoke of `:latest` `abb3030d…` and `:latest-rocm` `4de019ad…`
+      passes `x86-64-v3: 4 baseline fact(s) agree`. Left: items 1 and 3. The "before" image is no longer
+      `:latest`, only `7d4d4129…` by digest.
+      Done when `check_amd64_isa` passes on a published amd64 image and both measurements are recorded.
+      **Owner 2026-11-17:** not yet. First the "before" numbers on the published `:latest` on an idle host; the chain waits for his go after them.
+      **Owner 2026-11-20:** he takes them with each consumer's `quality-report.sh --perf-host --update-baseline` on a fresh
+      clone, the `:latest` digest noted; the "after" run is the compare mode on the same commits once the chain published.
+
+- [ ] **CON265 — Windows x64: the source builds that get no CPU flag** [M, ★]. Read 2026-11-12, source only:
+      the amd64 `SimdFlags` of `WindowsTargetArch.Common.psm1` (AVX2, FMA, SSE4.2) reach ONNX Runtime,
+      OpenCV and LiteRT only; the scripts give FFmpeg, GStreamer, LLVM, CPython, IREE, TVM and the Rust
+      crates no CPU flag, and the list lacks BMI, LZCNT and MOVBE. `TargetArch.Common.Tests.ps1` pins the
+      string byte for byte, and ORT's ninja patch strips `/arch:`, so a raise is spelled
+      `/clang:-march=x86-64-v3`. Done when the owner decides whether Windows follows CON264, and a raise
+      is measured.
+      **Owner decision 2026-11-17:** Windows follows CON264 (`/clang:-march=x86-64-v3` for every source build), prepared in source and built with CON264's chain only on his go.
+      **In source 2026-11-17:** `SimdFlags` amd64 is `/clang:-march=x86-64-v3`, `RustFlags` `-C target-cpu=x86-64-v3`;
+      `Invoke-CmakeConfigure` passes it as `_FLAGS_INIT` to every clang-cl configure, and ORT, OpenCV, GenAI, TVM,
+      LLVM, GStreamer, gst-plugins-rs, FFmpeg and its codecs, CPython, LiteRT and LiteRT-LM name
+      it ([`amd64-x86-64-v3-baseline.md` § Windows x64](docs/amd64-x86-64-v3-baseline.md#windows-x64)). Not
+      covered: the ROCm lane (PyTorch, llama.cpp HIP, MIGraphX) and OxidANT's MSIX cargo build. Left: build and
+      measure with CON264's chain on the owner's go.
+      **2026-11-18 compatibility fix:** the first NVIDIA attempt failed in CPython zlib-ng because
+      global v3 suppressed per-file AVX512. Late per-item v3/v4 selection preserves dispatch;
+      native MSBuild/ClangCL controls reproduce the old failure and compile all four corrected cases.
+      Full producer acceptance and CPU measurements remain open.
+      **Owner 2026-11-18:** he records the "before" numbers on the 5950X at the next lab session, with the new lab
+      baselines, and then gives the go.
+
+- [ ] **CON266 — language models on the Intel GPU and NPU** [M, ★★]. Owner request 2026-11-12. Nothing was
+      read for it: after CON260, choose between OpenVINO GenAI and ONNX Runtime GenAI over the OpenVINO
+      provider, and size the models against the device's memory. Done when one model answers from the
+      iGPU and from the NPU on the owner's device, with provider evidence.
+- [ ] **CON267 — Intel DL Streamer** [M, ★]. Owner request 2026-11-12: Intel's counterpart to the nvidia
+      variant's DeepStream, GStreamer elements over OpenVINO. Nothing was read for it, and it needs
+      CON260 first. Done when its size, licence and build route are recorded and a pipeline runs on the
+      iGPU.
+- [ ] **CON268 — an Intel host: setup page, acceptance by hand, the Vulkan driver** [S, ★★]. Found
+      2026-11-12:
+      1. `docs/linux-host-setup.md` has no Intel section: kernel driver, GPU and NPU firmware on the
+         host, `--device` flags and render-node permissions.
+      2. No Intel machine runs in CI, so CON257 to CON260 are accepted by hand on the owner's device, as
+         on the Jetson; each page has to say so.
+      3. Intel's Vulkan driver is in the image: the local `:latest` lists `intel_icd.json` and
+         `intel_hasvk_icd.json` from `mesa-vulkan-drivers` (read 2026-11-12). That a WebGPU session
+         reaches it on Intel hardware is not shown.
+
+      Done when the page has the section and the probe of CON257 reports an Intel Vulkan device.
 
 ## Open — getting fixes to consumers
 
@@ -167,6 +536,10 @@ ROCm and Windows ARM GPU images are outside the requested matrix.
       `:latest` has markdown-it-py 4.2.0 in `/opt/venv`, but only as myst-parser's dependency from
       OrchestrANT's `docs` extra, so no pin holds it at the renderer's version (read 2026-10-19).
       1. Pin it in the image from that one requirements file, and assert the version in the smoke.
+         In source 2026-11-28: `setup-torch-venv.sh install_dartdoc_guide_parser` installs it into
+         `/opt/venv` with `--require-hashes` after the app's extras, fails the `RUN` when that
+         breaks a requirer such as myst-parser, and the runtime smoke's `DARTDOC-PARSER` row
+         asserts the pin. Left: the next chain's `:latest` passes that row.
       2. Done: jotrockenmitlocken (a591954) and ANThology (c3615ca) run `dartdoc_build_main` with
          their `docs/` guides; their `build-docs.yml` runs 39382562942 and 39382416312 (2026-10-20)
          took `/opt/venv`'s markdown-it-py 4.2.0 and uploaded `guide-*.html` (two and one).
@@ -178,7 +551,7 @@ ROCm and Windows ARM GPU images are outside the requested matrix.
       `clean-host-package-check` action on `ubuntu-26.04`; linux-build-basics.md § Linux packages
       that run outside the image): the packages start on the image's base and newer. The image's
       loader and glibc travel with `LOADER` since 2026-10-17: AccelerANTgine's `.deb`, tarball and
-      AppImage start on himbeere2's Debian 13, and so does OmniAccelerANT's app through
+      AppImage start on the Pi's Debian 13, and so does OmniAccelerANT's app through
       `bundle-loader.sh --beside` (a window drawn on Debian 13, its flatpak started by the lane),
       OrchestrANT's Python app packages, whose interpreter carries the launcher (2026-10-18,
       their clean hosts start them), and BeschleunigerBallett's 1.5.2 tarball, through its bundled
@@ -186,9 +559,14 @@ ROCm and Windows ARM GPU images are outside the requested matrix.
       `dc8ba245`, 2026-10-18). Left: AccelerANTgine's `kataglyphis_inference` wheels, the
       same closure through auditwheel.
 
-      Done when those wheels install and import on himbeere2's Debian 13 and in the clean-host job.
+      Done when those wheels install and import on the Pi's Debian 13 and in the clean-host job.
 
 - [ ] **CON79 — the cp314t chain twins reach the published images, and phase 2** [L, ★★]. Linux native
+      **riscv64 torch twin, 2026-11-27:** proved in the published `:latest` `abb3030d…`: the cp315t torch wheel loads
+      its `_C` with the GIL off under qemu-riscv64, and FT-STORE passed on all three arches. It had shipped without
+      `_C` since the CMake 4.4.5 bump, because scikit-build-core's `Python_FIND_ABI` made the cross FindPython miss
+      Development.Module (`097ceb94`). The free-threaded WebGPU factory proof passes on arm64 and riscv64 since
+      `98529b3e`, which keeps ORT's qemu stderr warning out of the proof row.
       **arm64 twin, 2026-11-05:** chain `20261105-024512` failed `Assert-NinjaFreeThreadedDefine`, because ORT's CMake only prints that it enables free-threading and a cross configure got no define.
       `007-pybind-free-threaded-define.patch` sets it on the pybind target, unproved until an arm64 chain builds it.
       **Item 3 read 2026-11-04, unchanged:** the twin plan skips `twin:<KNOB>`, `FT_TORCH_TWIN` is not on Windows, and the twin must share the torch RUN, so its mount re-keys the compile.
@@ -273,18 +651,15 @@ ROCm and Windows ARM GPU images are outside the requested matrix.
       proved** (CHANGELOG 2026-10-12). Hub c5466f58's rocm chain built every stage without it: MIGraphX with the
       EP, `ggml-hip` (gfx1201 and gfx1200), and torch 2.14.1+rocm10.1.0 with HIP 7.16.26385. Smoke: 265 passed,
       0 failed, 1 skipped, and all eleven rocm-checks passed (`kernel compiled for gfx1201`). Only the GPU
-      runs below are left on Windows.
+      runs below are left on Windows for that historical source generation.
+      The subsequent [zero-pad MaxPool source correction](docs/windows-rocm.md#explicit-zero-padding-before-maxpool)
+      has a real seven-case upstream C++ proof and local Windows patch/wiring tests.
+      A corrected Windows producer and AMD inference are still pending; the Linux
+      packaged dependency needs a coordinated source-build correction too.
       **Both, on a real GPU (RX 9070 XT, gfx1201):** a MIGraphX EP session, torch HIP, and a small model on
       ggml-hip against its CPU result. With no bundled runtime a bare Windows host's loader takes Adrenalin's
       System32 `amdhip64_7.dll` before TheRock's (llama.cpp#26929): prove it serves TheRock 10.1's hipBLAS, or
       re-bundle TheRock's three runtime DLLs and the byte-identity check that went with them.
-
-- [ ] **CON148 — jotrockenmitlocken's live-site check on its two dev domains** [S, ★★]. Found
-      2026-10-21: `web.yml` runs `scripts/check-live-site.py` after main's upload only, because the
-      dev domains are secret and no secret holds their URL (`DEV_USERNAME`, `DEV_WASM_USERNAME` are
-      FTP logins). Owner first: add `DEV_WASM_SITE_URL` and `DEV_SITE_URL`. Then one step after each
-      dev upload, passing the URL by name (`-e DEV_WASM_SITE_URL`); the WASM check must run before
-      the CanvasKit build replaces `build/web`. Done when a develop push shows both checks green.
 
 - [ ] **CON150 — the uncaught `postMessage` TypeError on jonasheinle.de's landingPage and error404** [S, ★★].
       Found 2026-10-21, when jotrockenmitlocken 1.4.1 went to main: the live check saw one
@@ -300,6 +675,39 @@ ROCm and Windows ARM GPU images are outside the requested matrix.
       navigation and cookie notice, so reproduce by loading `/#/landingPage` 50 times at 1280x800
       with the console captured. Done when the cause is named and fixed in its own repo, and the
       retry logs no `flaky:` line on 50 consecutive runs.
+      **Cause named 2026-11-20:** a skwasm web worker throws it (`Log.entryAdded` source `worker`,
+      `canvaskit/skwasm.js:33`, the `S` send `C[l].postMessage` with no worker `l` in that context); the site is
+      cross-origin isolated (COOP/COEP in jotrockenmitlocken's `web/.htaccess`), so skwasm runs multi-threaded, and
+      Flutter 3.50.1 fixes that path (flutter/flutter#196127, merged 2026-11-18). Reproduced 8 times in 13 cold
+      loads on the Pi with the live check's own settings. Owner decision: workaround first, then the upgrade.
+      jotrockenmitlocken 80f5716 set `forceSingleThreadedSkwasm: true`; its CHANGELOG of 2026-11-28 drops it again
+      on the image's Flutter 3.50.1. Left: 50 consecutive clean runs on the main domain.
+      **Transition rows dropped 2026-11-28:** the published `:latest` (`abb3030d…`) runs Flutter 3.50.1, so
+      `fallback-fonts.lock` lost its `# transition:` line and `fallback-fonts-flutter-3.47.9.lock` is gone.
+      `fetch-fallback-fonts.py` takes the lock's own rows only, `--print-generations` prints that one set, and
+      the smoke test needs it whole; the transition cases and recipes went with the code.
+      **3.50.1 exports an unwinder (2026-11-27):** its engine exports 31 of LLVM libunwind's symbols (3.47.9 none),
+      so a Linux runner that loads it ahead of libgcc_s aborts at its first C++ exception or Rust panic
+      (develop-red #408 x64, #411 arm64; fixed in OmniAccelerANT 0393907c and d53bf654). The hub's
+      `cmake/KataglyphisFlutterUnwinder.cmake` and `05-frameworks/flutter/check-flutter-unwinder-order.sh` set and
+      gate the order ([the failure](docs/failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
+      Upstream fixed it on master only (flutter/flutter#196451); the cherry-pick request in
+      `linux/upstream/flutter-unwinder-cherry-pick/` is prepared, not posted.
+      jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
+      of it builds the Linux app, so the gate is not wired there. OmniAccelerANT's `lane-native-linux.sh` runs the
+      hub's gate. Keep both until a stable release exports no `_Unwind_*`; libgcc_s first stays harmless after that.
+
+- [ ] **CON236 — the Windows publish dispatches the consumers' lanes too** [S, ★★]. Owner decision 2026-11-13:
+      after each publish every consumer's lanes run once on the new image. `build-runtime-manifest.sh`
+      calls `dispatch-consumer-lanes.sh --tag <tag>` after a promotion; since 2026-11-14
+      `windows/Build-Buildkit.ps1 -PushRef` calls it too after its final push, through
+      `Invoke-BkConsumerDispatch` and Git Bash (owner decision that day: the existing script, not a
+      PowerShell copy); a failure warns and the push stands
+      ([`image-acceptance.md` § After a publish …](docs/image-acceptance.md#after-a-publish-the-consumers-lanes-run-on-it)).
+      `BuildKit.ConsumerDispatch.Tests.ps1` is a harness suite since 2026-11-15, so the Linux shards run
+      it, and the recipes `buildkit.push-tag-takes-the-repository` and `buildkit.dispatch-without-tag-runs`
+      guard it (CON273 done). Left: done when a Windows publish shows one run per consumer lane on the new
+      digest, which needs that host's `gh` login and `python3` on Git Bash's `PATH`.
 
 ## Open — Flet clients for OrchestrANT's UIs
 
@@ -323,13 +731,6 @@ owner carries the breakage that costs.
          on `windows-11-arm` (Flutter cannot cross-build it, flutter/flutter#62597; OmniAccelerANT's
          `windows-arm64.yml` does the same), and the web client once. riscv64 waits on CON70.
       3. Never run yet: any Windows build (the dev host has no Visual Studio) and any arm64 build.
-- [ ] **CON103 — `FLET_VERSION` in `versions.env`, one pin for Python and client** [S, ★★]. The
-      Python SDK and the client speak one release's protocol, so a bump moves together:
-      OrchestrANT's `frontend` extra (`flet[desktop]==1.0.5`, `flet-web==1.0.5`), its
-      `benchmarks.yml` viewer job (`flet==1.0.5`, held to `uv.lock` by OrchestrANT's
-      `test_viewer_job.py`) and CON102's client tag. Add the consumer-pins rows and one Renovate
-      group (pep621 and the `versions.env` regex). OrchestrANT's 550f0ff moved to 1.0.5 and dropped
-      `fastapi<0.145`; flet-dev/flet#6984 is closed.
 - [b] **CON104 — the app bundles ship the Flet client** [M, ★★]. Blocked on CON102.
       OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
       to OpenCV's window there (OrchestrANT `AGENTS.md` § 4). With CON102:
@@ -382,16 +783,24 @@ Owner goal 2026-10-30: text, LLM and speech apps in the four code repositories o
 GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs/language-ai.md).
 
 - [ ] **LAI-H2 — GenAI builds with llguidance on Windows** [M, ★★]. `Build-OnnxGenaiFromSource.ps1`
-      **In source 2026-11-04.** A local build of GenAI 0.19.0 passed the stage gate and the smoke, and the arm64 parser crate builds with cargo. The nvidia chain of 2026-11-05
-      printed `GenAI llguidance gate OK` at the media-core stage. Left: a chain's `:winamd64` smoke printing `genai-guidance-schema-ok 7`; arm64's full link and a device run.
-      passes `-DUSE_GUIDANCE=OFF`, so `json_schema` works on Linux only. Needs Rust in the
-      media-core builder and a Windows chain to prove; done when the smoke gate runs a
-      schema-constrained `generate()` on `:winamd64`.
+      passes `-DUSE_GUIDANCE=ON` since 2026-11-04. A local build of GenAI 0.19.0 passed the stage gate and the smoke, and the arm64 parser crate builds with cargo. The nvidia chain of 2026-11-05
+      printed `GenAI llguidance gate OK` at the media-core stage. The `:winamd64` of 2026-11-25 (revision `58d00ec70`)
+      was published through a smoke whose Base group expects `genai-guidance-schema-ok 7`. Left: arm64's full link and a device run.
+      **Consumer evidence 2026-11-12:** the published `:winamd64` answers a schema run. OxidANT 254b7ea and AccelerANTgine 2fb3ab7 turned their Windows schema tests from a refusal to an answer; the page's stale lines are CON237's.
 - [ ] **LAI-H6 — GenAI for Android** [L, ★★]. Milestone 1 is done, so nothing blocks it
       ([`docs/language-ai.md` § Roadmap](docs/language-ai.md#roadmap)). ORT is built for Android
       (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`); GenAI is not. Left: build
       GenAI against that ORT in the android stage. Proving it needs a chain.
 
+- [ ] **CON301 — ship GenieX in the ANTfrastructure ARM64 runtime images** [L, ★★]. Owner request
+      2026-11-22. Install the [Qualcomm GenieX CLI](https://github.com/qualcomm/GenieX) in the existing
+      Linux and Windows ARM64 image builds. Pin one release and the SHA256 of each platform's
+      artifact, and record its licence and shipped notices. Start `geniex serve` from the self-built
+      Linux ARM64 image in the [existing Compose stack](linux/llm-stack/docker-compose.gateway.yml)
+      and route APISIX to it. Done when both finished images pass an ARM64 CLI smoke, the Compose
+      endpoint returns a real model response, and any claimed NPU path is verified on supported
+      hardware. Test the Windows image under its Windows container engine and record its
+      Snapdragon device access separately. See [the current GenieX setup](docs/geniex-local-ai-setup.md).
 ## Open — Linux image (all arches)
 
 - [b] **CON224 — run the GPU packages on the cards no hosted runner has** [M, ★★★]. Owner decision: the
@@ -421,8 +830,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
 
 - [ ] **CON217 — build CUDA compute capability 7.5, so RTX 20xx cards run the NVIDIA packages** [M, ★★].
       Owner decision 2026-11-02, **in source 2026-11-07**: `75` (Turing: T4, RTX 20xx) joins `CUDA_ARCHITECTURES`,
-      now `75;86;87;89;120`, in every place AGENTS.md's "To add or remove one" names; the next nvidia chain builds
-      it (one more cubin per CUDA source file in ONNX Runtime and OpenCV: record its time and size). Found 2026-11-02 on an RTX 2080 (driver 595.58.03) with OxidANT's Linux x64
+      now `75;86;87;89;120`, in every place AGENTS.md's "To add or remove one" names. `:latest-nvidia` `d5d72bea…`
+      (revision `b224ed00`, 2026-11-28) is built with it; its build time and size are not recorded here. Found 2026-11-02 on an RTX 2080 (driver 595.58.03) with OxidANT's Linux x64
       NVIDIA package (run 41415056257): the package runs on the CPU, and CUDA stops with
       `cudaErrorNoKernelImageForDevice`, so that card gets a named failure or, on `auto`, the CPU
       ([§ A card without a CUDA kernel](docs/linux-accelerator-images.md#a-card-without-a-cuda-kernel)).
@@ -449,12 +858,6 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       try a newer DirectML, and report it upstream. Done when an image check fails on this shape on
       that card, or a shipped DirectML passes it.
 
-- [ ] **CON218 — GenAI's default thread count ignores the CPU affinity mask** [S, ★★].
-      Found 2026-11-02 by `--perf-host` on an AMD Ryzen 9 5950X pinned to 8 CPUs: the shipped SmolLM2-135M
-      config gave about 92 tok/s and 143 ms to first token, with TTFT spread above 8 %. A copy fixed to 7
-      threads (`lib/genai-model-threads.py`) gave about 314 tok/s and 20 ms, and the perf baselines use that
-      copy, so their text figures are not the shipped default. Done when a shipped config respects the
-      mask, or the consumers set a bounded thread count, and a measurement quotes the unmodified model.
 - [ ] **CON219 — ORT reads a null scale pointer in 4-bit `MatMulNBits` on riscv64 RVV** [M, ★★★].
       Found 2026-11-02 with OxidANT's SmolLM2-135M contract test under QEMU, image index `7d4d4129`: a fault in
       `libonnxruntime.so.1.31.0` at `0x150150c` on `flw fa5, 0x0(s10)`, `s10=0x1f80`. In ORT v1.31.0's
@@ -511,28 +914,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       minutes because the three cold media stages finished together; the 2 h gain of 2026-10-27 needs unequal
       stages, and the per-lane disk guard has not run under pressure yet. **Owner decision 2026-11-07: stays
       opt-in** until a pipeline run has reclaimed under real disk pressure; then decide again.
+      **Owner decision 2026-11-17:** it becomes the default after one more full chain shows the disk guards hold; until then it stays opt-in.
+
 - [ ] **CON171 — a stopped chain leaves BuildKit records in use** [S, ★]. In source (CHANGELOG 2026-11-03,
       `_disk_guard_release_stale_records`), tested with stubs only. Done when the next chain resumed after a stop
       logs `left by a stopped chain: restarting buildkitd` and reclaims without a hand restart.
-- [ ] **CON153 — the pinned release assets come from the Garage mirror** [S, ★★★]. Owner decision
-      2026-10-26: Garage S3. In source ([`linux-cross-builds.md` § The asset mirror](docs/linux-cross-builds.md#the-asset-mirror),
-      runbook in [`linux/sccache-s3/README.md`](linux/sccache-s3/README.md)): every `download_verified_file`
-      asks `<mirror>/<sha256>/<name>` first and falls back upstream, through the `asset_mirror` BuildKit
-      secret. The bucket, both keys and this host's env files exist since 2026-10-26 (`--check` passes); a
-      new chain host runs `set-asset-mirror.sh --from <ssh-target> --url <bucket-url>`. Filled on 2026-10-27 from that chain's
-      misses: 32 of 33 assets. Done when the next chain logs
-      `asset-mirror| hit` for the pinned assets. **Not proved on 2026-11-06/07** (default, rocm and nvidia
-      reruns): `~/.config/kataglyphis/asset-mirror.env` is absent on the build host (`set-asset-mirror.sh --check`
-      says so), `append_asset_mirror_secret` therefore mounted no secret, and no stage log of the round carries an
-      `asset-mirror|` line; `host_secret_file_ready` is silent on a missing file. The owner installed the keys on
-      2026-11-07 (`set-asset-mirror.sh --check`: both keys work). Proved from the host the same day:
-      `download_mirror_fetch` served `shellcheck-v0.11.0.linux.x86_64.tar.xz` from the bucket with the pinned sha256,
-      and the next chain's build commands carry `--secret id=asset_mirror` (media logs of run 20261107-124836). The
-      bucket holds the 33 objects of the 2026-10-27 fill plus the three `sccache-v0.19.0-965c019-pr2809` Linux
-      tarballs mirrored by hand (the 0.18.0 objects stay until deleted by hand). Still to see: `asset-mirror| hit`
-      inside a RUN, which needs a cold download; every stage of this round hit its download cache. A one-line
-      `[INFO] asset mirror: none` at chain start would make the next absence visible.
-
 - [ ] **CON129 — finish GTK 4 validation on foreign arches and GPU variants** [M, ★★★].
       The mandatory `gui_unix` feature is enabled in OxidANT. On the recorded `3c558d88` index,
       its x64 run `39865676735` passed 728 normal and 728 instrumented tests with real Xvfb/GTK;
@@ -608,6 +994,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       redistributable license and a row in `docs/third-party-licenses.md`. Done when a bundle on a clean host runs an
       explicit DNNL session with its operators on that provider, which is also the AI-fleet goal's open DNNL proof on
       amd64. Listing the provider proves nothing; arm64 does not build it.
+      Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`); the next `:latest` build has to show the proof above.
 
 - [ ] **CON194 — eliminate build-directory TCL RPATHs from Python runtimes used in GPU images** [M, ★★].
       On 2026-10-30, retained OrchestrANT GPU x64 bundles built with cached NVIDIA index
@@ -625,6 +1012,14 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       scans to pass, but is not a fresh image or application build proof.
 
 - [ ] **CON187 — make the Linux GPU image's sccache log writable and honor disabled caching** [S, ★★].
+      Done 2026-11-28 in the source: `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1`, and
+      a log it cannot open becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`, else none
+      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)). `Dockerfile.torch`
+      removes `/tmp/sccache.log` before `USER kataglyphis`. Both modes passed as uid 1001 in the arm64 CI image with
+      its real sccache and a root-owned log. **Left for the next chain:** run `:latest-rocm` and the other GPU
+      digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
+      cache, and that a `SCCACHE_DISABLE=1` build starts no server. The drain reads the per-user log, but the
+      local-proof capture tools still read only `/tmp/sccache.log`.
       On 2026-10-30, the cached `:latest-rocm` digest
       `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
       running as uid 1001 exported `SCCACHE_ERROR_LOG=/tmp/sccache.log`, but that file was
@@ -816,6 +1211,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       lanes. Proved in a throwaway `:winamd64` with simplified meson flags: `gstvpx.dll` builds, and `vp8enc` and `vp9enc` round trips exit 0.
       On arm64 only the four `-march` forms were compiled, with a no-flag control failing. Left: a chain's smoke on both lanes, a full arm64
       libvpx build, and AccelerANTgine's capability check on that image.
+      **2026-11-12:** a published `:winamd64` carries `gstvpx.dll`; OmniAccelerANT's Windows x64 package picked it up (run 43214335515; the image's digest was not read). VP8 through `webrtcsink` does not decode there: CON241.
       On 2026-10-30 the cached `:winamd64-nvidia` digest
       `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777` had
       no `gstvpx.dll`, and its own `gst-inspect-1.0 vp8enc` reported no such element.
@@ -831,7 +1227,6 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       Check the current NVIDIA and AMD Windows image digests and CPU images independently;
       the cached digest does not establish the contents of today's mutable tags. A local
       AccelerANTgine package using this image cannot pass its required VP8 capability check.
-
 
 - [ ] **CON184 - provide provenance and license texts for Windows GStreamer runtime dependencies** [M].
       **In source 2026-11-04, unproved in an image.** `WindowsNativeProvenance.Common.psm1` writes
@@ -866,13 +1261,26 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       rejected all seven DLLs, so it produced no installer; see
       `_implementation/accelerant-win-prospective3-20261031-build.log`.
 
-
 - [ ] **CON185 - provide Windows GStreamer tensor inference elements** [M].
       **Mostly a consumer fix (checked 2026-11-04).** `tensor_transform` and `tensor_decoder` are NNStreamer's, and no `onnxruntime` element
       registers in `:winamd64`. The image has `onnxinference`, `tfliteinference` and `tensordecodebin`. But `onnxinference` failed every Windows session,
       reading the model path as UTF-16, behind a smoke that only checked registration; `003-onnxinference-wide-model-path.patch` fixes that and both gates now
       run real frames through a tiny model. AccelerANTgine's branch `con185-gst-inference` moves to `onnxinference`, unbuilt. Left: a chain, a `<model>.modelinfo`
       for each of its models, and its own test on a real model. Output values are not checked.
+      ARM64 device run42521429496 at d63c982d still crashed: gstonnx requested API31,
+      but loaded ORT1.17.1/API17. The export now stages the chain DLLs beside its
+      executables; native ZIP hashes and portable PE/mutation checks cover transport.
+      The later cb2b8db6 device run42525202720 passes onnxinference;21/22 steps pass,
+      with only the older published IREE twin failing. The digest acceptance workflow
+      graded the new image before tag promotion: run 42579941215 at `7c575e34` passed 22/22,
+      including real ONNX frames and the cp315t IREE twin. The approved `:winarm64`
+      publication now uses digest `9ee61e2f...ac137`; the complete identity and acceptance
+      receipt are recorded in [windows-cross-builds.md](docs/windows-cross-builds.md).
+      Native public replay 43154553839 on 2026-11-12 again passes 22/22 and real ONNX
+      frames, with the same digest/config. Its workflow source is `d66d3909`, while
+      the image stays `7c575e34`. DirectML reports NoAdapter, so its conditional
+      check supplies no GPU proof. Newer private/final-source ARM acceptance,
+      consumer model outputs and actual GPU execution remain separate open work.
       Cached `:winamd64-nvidia` image digest
       `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777` reports no
       `tensor_transform`, `onnxruntime`, or `tensor_decoder` via `gst-inspect-1.0`.
@@ -1005,14 +1413,490 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       move does not wait for a newer ROCm. **Step 1 (in source 2026-11-07):** the media stage builds it, the
       wrapper ships `/usr/local/lib/onnxruntime-ep-amdgpu/lib/libmigraphx-ep.so` and sets `ORT_AMDGPU_EP_ROOT`,
       the gates check it ([accelerator page](docs/linux-accelerator-images.md#amds-plugin-migraphx-ep),
-      [contract](docs/consumer-image-contract.md#amds-plugin-migraphx-ep)); the next rocm chain proves it in the
-      image. **Step 2:** each consumer registers the plugin where `ORT_AMDGPU_EP_ROOT` is set, in this order:
-      OrchestrANT (Python, `register_execution_provider_library`), AccelerANTgine (C++,
-      `Env::RegisterExecutionProviderLibrary`), OxidANT (Rust, `ort` rc.13 `register_execution_provider_library`),
-      OmniAccelerANT (Dart over the native bridge); each change passes CON224 item 1's parity run with the plugin's
-      operators in the profile. **Step 3:** drop `--use_migraphx` from the ORT build and retire
-      `003-migraphx-gridsample.patch` and `004-migraphx-refuse-nonstandard-output.patch`. Done when the four AMD
-      packages pass parity on the plugin and the built-in provider is gone from the image.
+      [contract](docs/consumer-image-contract.md#amds-plugin-migraphx-ep)). **Proved in the published image
+      2026-11-08:** `:latest-rocm` = wrapper `sha256:796e6abed4d3…` (sixth proof chain, run 20261107-214614, hub
+      3f70ce2e) carries `libmigraphx-ep.so` with both exports, the chain-only stamp and the correct source sha256;
+      runtime smoke 0 failures, acceptance receipt passed for all six consumers, promoted by the manifest-only
+      replay after the chain's own acceptance had refused a dirty hub tree
+      ([failure-modes](docs/failure-modes.md#a-chain-passes-every-gate-and-then-stops-at-image-acceptance-commit-the-hub-tooling-before-creating-an-acceptance-receipt)).
+      The six gaps the proof chains found are each held by a suite case and a recipe. **On the card 2026-11-08:** the
+      module extracted from that wrapper ran the DEIM detector on the RX 9070 XT through the plugin with `max|cpu-gpu| = 0`
+      on the whole output tensor and detector parity PASS (five detections, identical boxes, scores and classes). **Windows needs no image step:** `:winamd64-rocm` has built `migraphx-ep.dll` into `C:\runtime\lib\onnxruntime-ep-amdgpu`
+      (`ORT_AMDGPU_EP_ROOT`, same `ORT_AMDGPU_EP_COMMIT`) since 2026-10-07 ([windows-rocm.md](docs/windows-rocm.md#migraphx-and-the-ort-plugin-ep-rocm-lane-spike)),
+      and its ORT never carried the built-in MIGraphX EP, so step 3 is Linux-only; what Windows lacks is the on-card
+      proof (the smoke is GPU-less) and the consumer registration below, which reads the same variable on both
+      lanes. **Step 2:** each consumer registers the plugin where `ORT_AMDGPU_EP_ROOT` is set, in this order
+      (owner, 2026-11-12: OxidANT first): OxidANT (Rust, `ort` rc.13 `Environment::register_ep_library`),
+      AccelerANTgine (C++, `Env::RegisterExecutionProviderLibrary`), OrchestrANT (Python,
+      `register_execution_provider_library`), OmniAccelerANT (Dart over the native bridge), all under the name
+      `MIGraphX` (owner, 2026-11-12), which `verify_ort_profile.py --device migraphx` requires since that day; in
+      work in the consumers since then, and what that day left open on the hub side is CON256; each change passes CON224 item 1's parity run with the plugin's
+      operators in the profile. **Linux step 2 progress 2026-11-10:** shared Python/native helpers are in source.
+      The standalone SDK rebuild with [node and registry ownership fixes](docs/linux-accelerator-images.md#node-compute-info-ownership)
+      passes G2 and ASan/LSan on CPU plus two real plugin GPU tiny-model sessions. Full consumer builds,
+      finished packages and their detector parity/operator profiles remain open; this is not image promotion.
+
+      **Isolated-worker clock follow-up 2026-11-20:** the shared C supervisor preserves clock errors
+      before launch and during supervision, including `EIO` when failure leaves errno zero. Five real
+      clock/timeout cases pass under GCC 16.2 `-O3 -Werror`; all seven new guard mutations are caught.
+      Consumer mirror updates, complete source qualification and helper-bearing finished packages remain open.
+      The shared release driver also prepares separate optional workspace and CLI JSON streams, retaining
+      both original builds and alias boundaries. Strict helper staging, the actual new release and consumer
+      integration remain open; protocol fixtures are not a finished-package or Root-FFI proof.
+
+
+**Step 2 landed on every consumer's develop 2026-11-25** (owner: hub helper first, ask before each consumer
+      commit). The hub helpers gained `reuse_existing` (Rust d65f00cb, Python fbf3f6d0). OxidANT 02f7c97 and
+      AccelerANTgine 783eff5 pass detector parity on an RX 9070 XT; OrchestrANT ca227f1 (+ ruff fix bd78587)
+      runs MIGraphX operators and matches the CPU tensors within 9.3e-4, detector parity still open (CON224).
+      OmniAccelerANT 74e3fde registers through OxidANT 02f7c97 and needed hub 35f6c889/ccc834c4
+      (`bundle-loader.sh --gcc-unwinder`): Flutter's exported `_Unwind_*` ended ROCm's internal
+      `filesystem_error` in `std::terminate`. A release bundle then passed `profile-gpu-candidate.sh` on the card.
+      Still open: Omni's packaged TAR/DEB/AppImage on the card (local packaging lacked libwayland inventory rows).
+      Omni's docs job no longer waits on Flutter: `:latest` runs 3.50.1 since 2026-11-27.
+
+**Native packaging source follow-up 2026-11-11:** AccelerANTgine's prepared CPack source selects the CPU core
+      and separate image plugin, preserves its full license tree and requires the shared plugin-safe AppImage
+      patcher. The actual install/proof blocks pass fixture and mutation checks. The prepared finished-package
+      verifier now checks the plugin, full license tree and executable HIP companions in all three formats;
+      source fixtures do not establish an actual DEB/TAR/AppImage or packaged detector proof.
+      Prepared native profile checks now require the shared `migraphx-plugin` choice and actual `MIGraphX`
+      operators in both complete runs; old helper refusal precedes evidence/extraction. A real source CPU
+      DEIM repeat passed, but the GPU attempt timed out with empty results. Its surviving container was
+      stopped and retained. Shared owned-container cleanup now passes real killed-starter controls for
+      removal and retained/PID0 state, plus raw success/failure checks; actual packaged GPU parity remains open.
+      **Rust source follow-up:** the exact shared Rust policy and prepared OxidANT V2 adapter replace the
+      legacy provider/options. The pinned crate sources match both Cargo.lock checksums. Fake policy
+      tests and an API24 typecheck of the actual adapter/provider modules pass; this is not the
+      complete locked consumer graph. The actual locked inference crate now builds, compiles its test
+      targets, passes Clippy with warnings denied and executes all 65 CPU tests without ignored or
+      filtered cases. The prepared Linux Cargo integration now replaces the in-process HIP child with
+      the shared C/Rust transport and an OUT_DIR-built native executable. A separate exact-source run
+      executes79 library and6 build-output cases;14 integration cases pass with the pinned model required,
+      including real ORT/tract CPU inference and XNNPACK. Its earlier model-free green skipped bodies
+      and is not runtime acceptance. All 14 workspace members and 3 vendored path dependencies build;
+      all-target Clippy and formatting pass. The preserved 11 November complete canonical workspace replay
+      passes 912 cases across 64 summaries, with zero failed, ignored or filtered cases. It includes
+      40 headless and 43 root ABI/compiler cases, required CPU models, GenAI, GTK, GStreamer, lavapipe
+      and post-test ORT/tract/XNNPACK photograph parity. Its raw log hash, cleanup and independent
+      container-absence proof are rechecked. The newer 955-file prepared package snapshot matches the
+      recorded 953-file inventory's declared Rust/Cargo/native/shader hashes; 17 docs/script/test paths
+      differ. Seven historic docs/test files no longer match the old inventory, so retain that root as
+      evidence and do not silently reuse it as an unchanged current source. Recorded Hub-pin integration,
+      fresh-image workspace checks, finished helper/package profiles and actual finished GPU acceptance
+      remain required. Local C/C++ cache hits are measured;
+      the existing Rust wrapper opt-out remains explicit.
+      The prepared isolated worker transport now passes12 real process cases and an actual Dart FFI
+      matrix:64 retained worker statuses despite25 external supervisor reaps; the original runner loses64.
+      These are source-only transport checks. Native HIP, Cargo/consumer wiring, package delivery and
+      mutation-registry checks remain open; no installed-bridge or finished-package proof follows.
+      Nine native executable/fake-HIP checks now prove expected cleanup/error exits and a17-byte
+      LSan negative control through the real worker wait, with all controls inside the live Dart scope.
+      This proves no real HIP/GPU. The actual default-seccomp VM probe passes, and the report-gate
+      mutation bites against a green suite. Shared pinned Dart/cache preparation is now wired to
+      both source-CI jobs and isolated bootstrap; existing PE tools already supply Rust/Cargo.
+      Fresh provisioning/hosted-CI proof is still required before claiming the complete CI closure.
+      **Rust packaging replay 2026-11-11:** prepared shared plugin/license and Cargo-helper proofs,
+      original plus loader-renamed helper protection and explicit launcher-path G6 now produce actual
+      TAR, DEB and AppImage in accepted ROCm index `4e76aa2a75e1…`. Finished verification remains red:
+      native core `0083593fe853…` matches that image's CPU wheel only after target stripping, while
+      GPU packages require the wheel's original bytes. No stripped-core exception or GPU result is
+      claimed for that initial attempt. The follow-up replay restores uniquely matched original wheel
+      bytes (`4178745408d1…`) and passes the unchanged strict checks for actual TAR, DEB and AppImage:
+      original core/notices, image-identical plugin/full license tree, exact Cargo helper and locked model.
+      The finished TAR's CPU zero-image smoke passes; this is not cats/GPU parity, clean-host installation
+      or an image-acceptance receipt. Those checks and default-tip integration remain open.
+      The complete older `eb3ca33d` source replay also remains red: 4844 of 5020 mutations bite,
+      176 unmutated baselines and 11 script suites fail; focused follow-ups do not replace a full replay.
+      **Tensor diagnosis 2026-11-12:** the prepared Rust CLI records each actual model input and
+      first output before detection postprocessing. On the RX9070XT all four CPU/MIGraphX inputs
+      are byte-identical (`1x3x640x640`, SHA256 `a7a7689f3ab4bd52ef0169387a3ac97a8d757d9bda9d252f149c490724ffacad`);
+      both providers repeat their raw output bytes, and each GPU run has a MIGraphX operator.
+      CPU/GPU output already differs before postprocessing, and the unchanged strict detector
+      comparator stays red. The reusable tensor summary validates evidence/input identity and
+      grants no numerical or provider acceptance. This diagnostic replaces only the executable
+      in a preserved package closure; internal operator cause, finished-package and full consumer
+      acceptance remain open. Direct array errors include row reordering and are not box displacement.
+      Direct native C-API replay now consumes that saved input without Rust or detector postprocessing.
+      Old and new explicit core/plugin pairs produce identical CPU outputs and identical GPU outputs
+      under the same new-package loader/library closure and host ROCm. Each pair completes two runs
+      per provider with per-run operators; class-15 score delta remains `0.06410074234008789`, above
+      the unchanged `0.05`. This does not replay an entire old image, identify an internal operator
+      or grant parity. The preserved native builder shares SDK lifetime/cache/toolchain helpers;
+      SDK-free transport tests and tiny-model controls do not replace actual finished consumers.
+      Intermediate-tensor preparation now inventories the original model and can expose one known
+      float output in a separately hashed diagnostic copy, retaining original outputs and exact node
+      and initializer bytes. Schema-double tests do not prove ONNX parsing or inference. Exposed
+      outputs can alter fusion; actual intermediate probes do not replace original-model parity,
+      and an internal operator cause remains unproved.
+      A reusable host tensor-pair driver now replaces inline CPU/GPU/profile/summary loops,
+      retaining explicit loader arguments, raw failures and per-run profiles. Protocol fixtures
+      prove transport only; they do not establish numerical or finished-consumer acceptance.
+      **Padding diagnosis:** an independent negative-input zero-Pad/MaxPool case with the Pad also
+      exposed gives correct CPU values but incorrect default MIGraphX border values; disabling only
+      eliminate_pad restores the GPU result. The same explicit diagnostic control restores the
+      original model's failing raw confidence near the CPU value, with operators in both GPU runs.
+      The narrow MaxPool guard compiles against the real SDK: the original numerical case fails,
+      and all six patched upstream tests pass. Selectively loading that compiled source on the
+      actual GPU restores the tiny result and the unchanged original model's failing raw score
+      (delta 0.00003954768180847168), with repeated bytes and per-run operators. This explicit
+      preload is a diagnosis, not the shipped backend. The normal Linux GPU producer now retains
+      the apt SDK and invokes the complete corrected source stack with selected Python/pybind11,
+      fresh narrow imports, compiler/source caches and shared source-first runtime publication.
+      A real producer rebuild, selected-byte loader proof, complete binary licence review and
+      all ordinary finished-consumer/image receipts remain open.
+      Full source-backend preparation now verifies the upstream-required rocm-cmake pin,
+      selects the source-built LLVM explicitly and keeps every GPU feature enabled.
+      An early SDK development-package check now preserves CK host/rocMLIR version requirements
+      and fails on missing selected package metadata; this is not binary ABI or inference proof.
+      Its normal producer wiring and real full backend compilation remain open.
+      A preserved Linux parser-dependency builder now plans pinned static/PIC Abseil then Protobuf,
+      with source/compiler/cache and original-notice controls. Its genuine isolated build/install and
+      byte-identical warm replay now pass; backend configuration/normal producer wiring
+      and all ordinary finished-consumer/final-image receipts remain open.
+      Actual preparation now installs the required CMake tools and msgpack exports,
+      selects source LLVM and HIP, then refuses missing Protobuf development files.
+      No full backend configuration, backend installation or image acceptance has passed.
+      **Step 3 (in source 2026-11-08, owner: "sofort komplett, inklusive Entfernen"):**
+      `30-build-native-amd.sh`, `--use_migraphx`, the `onnxruntime-migraphx` wheel and the two MIGraphX patches are
+      gone; the rocm variant has no ORT GPU build, the plugin builds over the CPU prefix, the wrapper's app venv
+      takes the CPU `onnxruntime` wheel, and the runtime smoke fails an image with `libonnxruntime_providers_migraphx.so`.
+      AMD Python bundles carry the plugin beside the chain core (`capi/libmigraphx-ep.so`, proved against the image's
+      module) and require `MIGraphX` in the self-test's `registered_plugin_eps`
+      ([python-app-bundles.md](docs/python-app-bundles.md#linux-gpu-bundles)). **Proof attempt 2026-11-08:**
+      `rebuild-sequence-36`, run `20261108-161535-562db2ce`, passed media and android, then failed the wrapper
+      at its stale in-tree `MIGraphXExecutionProvider` assertion. The app-venv probe now loads the selected plugin
+      and checks both factory exports; registration and inference are separate hardware checks. **Removal proved
+      2026-11-09:** runtime run `20261109-081137-973f29cc`, clean hub
+      `7f97f31c122241a6eea8ba62229bbbc56c00444c`, built amd64 wrapper
+      `sha256:e9fc824e6129670a06a4e81980676e4d7a1effb3013726f844cd12d5d097c55f`.
+      Its index `sha256:4e76aa2a75e104570794be965034bcc3276bb5ba78c98ab863659ed6630ca8de`
+      passed all six default consumers (`linux/amd64`), receipt
+      `logs/image-acceptance/20261109-081137-973f29cc/receipt.json`; all log hashes match and an independent
+      post-run engine query found none of its acceptance containers. The exact index is now `:latest-rocm`,
+      with its amd64 platform retained. This fresh proof supersedes the older plugin-plus-in-tree wrapper
+      for the removal; it does not prove new hardware inference. Done when the four AMD packages pass
+      parity on the plugin (step 2).
+
+**Owner follow-up, queued for after normal rebuilt-backend and finished-app parity validation:**
+Check current upstream for existing fixes, then prepare a focused ROCm/AMDMIGraphX PR for
+`001-preserve-zero-pad-maxpool.patch` with a minimal reproducer, expected/actual results and
+regression test. Prepare separate onnxruntime/onnxruntime-ep-amdgpu PRs for the node-compute-info
+and kernel-registry lifetime fixes, each with its relevant evidence. The Python-selection patch
+needs a general upstream design; project build/cache/pinning scripts stay local. Remove local
+patches only after verified upstream fixes reach the selected version. This queued work does not
+interrupt active builds, replace CON231/CON233, or change publication approvals and holds.
+
+- [ ] **CON256 — the plugin move's open points on the hub side** [M, ★★★]. Found 2026-11-12, when the consumers
+      began CON231 step 2. Read at hub d66d3909 and in AMD's source at `ORT_AMDGPU_EP_COMMIT`; nothing here was run
+      on a card or in the x64 rocm image.
+      (a) **A builder without a card.** `docs/python-app-bundles.md` (140-145) and `AGENTS.md` (line 110) say the
+      app self-test's registration "permits a build without GPU hardware"; `docs/failure-modes.md` (2867-2869),
+      `docs/linux-accelerator-images.md` (1138-1139) and `AGENTS.md` (line 111) say registration fails with HIP
+      error 100 without a device, and AMD's factory does call `hipGetDeviceCount` when ORT asks for its devices. If
+      the second holds, `--require-registered-plugin MIGraphX` cannot pass on a hosted runner and OrchestrANT's AMD
+      bundle lane is red by design. **Seen 2026-11-13, the second holds:** in `:latest-rocm` on a hosted runner a
+      packaged OxidANT registered the packaged module and got `HIP failure 100: no ROCm-capable device is detected`
+      from `mgx_factory.cc:114` (run 43345664993); the request by name was refused with that text, `auto` ran on the
+      CPU, and nothing hung or crashed. So the bundle gate needs another proof on a builder without a card (the
+      module found, loaded and refused for that reason), and the two pages must say so.
+      (b) **Which module a package loads.** The contract says `ORT_AMDGPU_EP_ROOT` first, then the bundled copy;
+      `python-app-bundle.sh` (line 249) says the bundled copy "when ORT_AMDGPU_EP_ROOT is unset". In the rocm image
+      the variable is set, so a package check there runs the image's module, not the packaged one, the trap the
+      contract already names for `ORT_DYLIB_PATH`; in every other image it is set and empty. No order is written
+      for the native packages. The consumers take a non-empty value with the file present, then the copy beside
+      the core. **Written 2026-11-28:** the contract's
+      [Which module a package loads](docs/consumer-image-contract.md#which-module-a-package-loads) gives the order
+      the three shared helpers implement: a non-empty root alone (a missing module there is an error, never a fall
+      back), else the copy beside the core in use, else no registration; a package check in the rocm image starts
+      with `ORT_AMDGPU_EP_ROOT=`. A consumer resolver that falls back on a missing file differs and aligns when it
+      moves to the shared helper. `python-app-selftest.py` starts every bundle and package self-test with
+      `ORT_AMDGPU_EP_ROOT=`, so the hub's own checks in the rocm image register the packaged copy.
+      (c) **The module's notices.** `stage_ort_runtime` copies the module alone ("the caller verifies provenance and
+      licenses"), `stage-ort-wheel-licenses.py` cannot take the plugin, and no helper copies `<root>/licenses/**`
+      and `provenance.txt` into a package; `docs/third-party-licenses.md` lists the plugin and its static
+      dependencies for Windows only. Four consumers would each write that step. **Fixed 2026-11-28:**
+      `stage_plugin_ep_notices`/`verify_plugin_ep_notices` (`ort-runtime-bundle.sh`) copy any plugin root's
+      `licenses/` and `provenance.txt` to `DIR/licenses` and `DIR/provenance.txt` and prove them byte for byte, no
+      link and nothing extra ([third-party-licenses.md](docs/third-party-licenses.md#a-plugin-eps-own-texts)). It is
+      the layout `ort_package_verify_amdgpu` reads with its provenance argument. A native AMD package stages with
+      that pair, which adds the module and containment checks; it has no consumer caller yet. `python-app-bundle.sh` stages the AMD texts to
+      `licenses/onnxruntime-ep-amdgpu/`, which `verify-python-gpu-package.py` does not read yet. The Linux module
+      has its row in `docs/third-party-licenses.md`. Proved on a fixture root and on the real QNN root of the local
+      `:latest` (`abb3030d…`); not run in a rocm image.
+      (d) **What the card run records.** The two card records of CON231 name no placement check, and a tensor
+      identical to the CPU's is also what a silent CPU fallback gives. The rerun records the profile, checked by
+      `verify_ort_profile.py --device migraphx`, beside the parity result.
+      (e) **Windows.** Whether Windows consumers register `migraphx-ep.dll` or stay on DirectML is undecided; the
+      module sits at `<root>\migraphx-ep.dll`, not under `lib\`, and `docs/windows-rocm.md` (line 938) leaves the
+      name as `<name>`.
+      (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image. The
+      published `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, 2026-11-28), whose ORT builds CUDA as the
+      plugin. Owner, 2026-11-12: the consumers move CUDA when that image is published; each has a BACKLOG entry and
+      builds its registration so that CUDA is one more row.
+      (g) **The runner.** Three consumers label the AMD runner `gpu-amd-rocm`, OrchestrANT `gpu-amd-linux-x64`, and
+      `docs/gpu-artifact-receipts.md` (245-246) says no such runner exists: the by-hand run is the acceptance
+      until one does.
+      (h) **Stale text.** `docs/linux-accelerator-images.md` 322-330 still has the runtime gate checking that ORT
+      lists `MIGraphXExecutionProvider` and `TensorrtExecutionProvider`, and its line 189 uses `${ORT_GPU_DIR}`,
+      which nothing defines; `docs/consumer-image-contract.md` 1114-1116 points every GPU consumer at
+      `onnxruntime-gpu/lib`, which rocm no longer has; `AGENTS.md` 1243-1244 says the verify stages fail an in-tree
+      MIGraphX provider, which only the runtime smoke does; CON233 names per-language registration helpers that
+      `shared/` does not hold. **Fixed 2026-11-20:** the accelerator page names `/usr/local/lib/onnxruntime-gpu` and
+      the runtime gate's real plugin-EP checks (root, module, both exports, closure), the contract sends only NVIDIA
+      consumers to `onnxruntime-gpu/lib`, `AGENTS.md` says the verify stage fails the in-tree TensorRT provider and the
+      smoke both; CON233 no longer names such helpers.
+      (j) **The Python bundle's library closure, seen 2026-11-13.** OrchestrANT's first AMD bundle on the
+      plugin-only image (run 43409294907, job *inventory (amd, x64, latest-rocm)*, hub pin ed3d170) stops in
+      `elf-closure.sh`: `runtime/lib/python3.15/site-packages/onnxruntime/capi/libmigraphx-ep.so: libonnxruntime.so.1`
+      resolves "neither inside the bundle nor to the system allowlist". `python-app-bundle.sh` (line 253) copies the
+      module beside the wheel's core, the module has no run path, and the closure does not count the core that
+      loads it as the answer to that name. It is the Python twin of the census fault under (i), and it comes
+      before (a): with it fixed the lane reaches the registration gate that cannot pass without a card. Not
+      looked at: under which file name the wheel holds its core, and whether `--allow-unresolved` or a rule for
+      a library's own loader is the right answer. **Fixed in source 2026-11-27 (develop-red #276, owner decision
+      of that day):** `ort_stage_plugin_core` copies `/usr/local/lib/onnxruntime-cpu/lib/libonnxruntime.so.1` to
+      `capi/libonnxruntime.so.1` with a sha256 check against the chain's and never over a wheel file; the
+      launchers put `capi` on both glibc paths (`bundle-loader.sh --library-path`), and the closure and G6 take
+      the same path (`elf-closure.sh --library-path`, `check-ort-provenance.sh --library-path`); the DEB scan and
+      `verify-python-gpu-package.py` know the copy. Gate first: neither `:latest-rocm` module
+      (`c69589860128…` from OxidANT run 46023889038, index `4de019ad`; `d54388c3…` from AccelerANTgine run
+      45987755762, index `4e76aa2a`) imports any of the core's three exports, `OrtGetApiBase` included, so two
+      cores in one process stay apart. The wheel's core is the CMake `TARGET_FILE`, `libonnxruntime.so.1.<v>`.
+      Not yet run in a rocm image: OrchestrANT's next AMD inventory is the proof, and then it meets (a).
+      (i) **Seen in `:latest-rocm`, 2026-11-12** (OxidANT's AMD candidate lane, the first consumer build on the
+      plugin-only image). Run 43303579930 stopped at the wheel proof (`expected one wheel matching every native
+      library; found 0`): the image strips the CPU core, so `stage-ort-wheel-licenses.py --require-unstripped`
+      holds for the NVIDIA prefix only; OxidANT 6c1e85d asks for exact bytes on NVIDIA alone. If
+      `verify-ort-appimage-payload.sh` asks for exact bytes too, an AMD AppImage fails there next (seen 2026-11-26 in
+      AccelerANTgine's AMD candidate; fixed the same day: `ort_wheel_proof_args` compares AMD after the image's strip).
+      Run 43314831939 then built and tested and stopped at the bundle census: `UNRESOLVED /lib/libmigraphx-ep.so --
+      no libonnxruntime.so.1 on its ld.so search path`. The image's module has no run path, and
+      `ort_assert_plugin_module` forbids a package to patch one in. Owner, 2026-11-12: the census takes the
+      launcher's library path; no per-consumer exemption, no image rebuild. Closed 2026-11-13 for native
+      packages: `check-ort-provenance.sh --library-path`
+      ([contract](docs/consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime)). The Python
+      half (`python-app-bundle.sh` passed no path, its module sat in `capi`, which no launcher path named, and
+      its closure stopped first) is fixed in source 2026-11-27 under the first (j). With the option the census passed on the real package
+      (`ORT census PASS ... (library path lib/glibc:lib)`, run 43345664993). That run then stopped where (i)
+      expected: `verify-ort-appimage-payload.sh` passes `--require-unstripped` for `amd` too, and the core an AMD
+      AppImage carries is the wheel's library stripped (`found 0`); the tarball and the DEB had passed without the
+      flag. Fix: exact bytes for `nvidia` only, with a stripped-core case in `test-ort-appimage-payload.sh`. That
+      suite runs its AMD leg on x86-64 alone, so the change and its recipe need an x86-64 host; the hub's push hook
+      on arm64 cannot prove them. Until then OxidANT's and AccelerANTgine's AMD AppImage checks stop there, and
+      OmniAccelerANT proves the extracted AppImage with its own check.
+      (j) **Stand-ins the consumers carry until the hub owns them.** OxidANT: `stage_amdgpu_ep_notices` and
+      `verify_amdgpu_ep_notices` in its `scripts/linux/lib/ort-runtime-bundle.sh`. AccelerANTgine: the inventory
+      text form `tree` with `verify_plugin_texts`, and `accelerantgine_keep_module_in_appimage`, because
+      `patchelf-keep-glibc.sh --keep-ort` keeps `libonnxruntime*` only and CPack's AppImage step would patch the
+      module. Both repos' BACKLOGs name them for removal. The notice pair now has a hub owner, (c): both are
+      native AMD packages, so OxidANT's maps onto `ort_package_stage_amdgpu_licenses`/`ort_package_verify_amdgpu`
+      with the provenance argument and its texts one level down (`licenses/onnxruntime-ep-amdgpu/licenses/`),
+      AccelerANTgine's `verify_plugin_texts` onto `ort_package_verify_amdgpu` with its layout unchanged.
+      (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
+      `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
+      directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is
+      not under the named paths. A package may not patch the module, so the fix belongs in the plugin build
+      (`35-build-migraphx-plugin-ep.sh`). Owner to decide; not changed here.
+      First step: (a), in the rocm image on a machine without a card: register the module from Python and write
+      the result into `docs/failure-modes.md`, then make the two pages agree and settle the gate. Done when each
+      letter is fixed or decided and one consumer's AMD package passes parity with `MIGraphX` nodes in its profile.
+
+- [ ] **CON232 — move the QNN EP to Qualcomm's plugin EP (`onnxruntime-qnn`)** [M, ★★]. Owner decision
+      2026-11-08: now, both lanes. **Linux in source 2026-11-08:** arm64 builds the fork at v2.7.0 from its pinned
+      tarball with `--ort_home` over the chain prefix, ships `/usr/local/lib/onnxruntime-ep-qnn` (module, QAIRT
+      backends, licences, provenance), sets `ORT_QNN_EP_ROOT` on arm64 only, drops the in-tree EP from the ORT CPU
+      build and GenAI, and gates it (verify stage, census root, runtime probe; [qnn-linux.md](docs/qnn-linux.md#the-plugin-ep)).
+      **Proved in the published image 2026-11-08:** `:latest` arm64 = `sha256:19b99d3f4d02…` (seventh proof chain, run
+      20261108-131033, hub 118c5425) carries `/usr/local/lib/onnxruntime-ep-qnn/lib/libonnxruntime_providers_qnn.so`
+      (4.4 MB, fork v2.7.0, QAIRT 2.51.1, 48 backend libraries) with `ORT_QNN_EP_ROOT` set and no in-tree QNN provider in
+      the CPU prefix; runtime smokes passed on all three arches, and the acceptance receipt passed for all six
+      consumers on `linux/amd64` only (the default plan). It does not prove arm64 or riscv64 consumer checks. Still done
+      only when the Windows arm64 bundle ships `onnxruntime_providers_qnn.dll` the same way
+      (Windows session, after its `:winarm64` publish), and the consumers register it through CON231 step 2's code
+      path. **Not proven on hardware** on Linux (no Qualcomm Linux device in the fleet); the Windows side has the
+      Snapdragon X for the on-card parity run.
+      **Windows in source 2026-11-08:** amd64 and arm64 build the same fork in the ORT RUN (`Build-OrtQnnEpFromSource.ps1`,
+      `-Donnxruntime_ORT_HOME` over the chain DLLs), ship `C:\runtime\lib\onnxruntime-ep-qnn` with `ORT_QNN_EP_ROOT`, drop
+      the in-tree EP from ORT and GenAI, and gate it (foreign-core and export checks, census root and reference dir,
+      smoke file contract; [windows-cross-builds.md](docs/windows-cross-builds.md#the-qnn-plugin-ep)). Proven when a
+      Windows chain builds it and `:winarm64` republishes; a Snapdragon run of a registered session is still open.
+- [ ] **CON233 — move every EP with a plugin to it, CUDA and TensorRT included** [L, ★★].
+  - The LLVM/FT source descendant `a4741df7` retains the original historical GPU-profile hashes and validates the later package fixture; targeted20/all26/normal2 pass, and its complete6573/all42 source run remains open. The separate GNU_UNIQUE compiler-planning profile checks this exact lineage, compiler6 reference fingerprints, all seven input deltas and unchanged GNU closure. New and earlier profile controls and actual mutations pass; HOST qualification, actual compiler/SDK/descendant rebuilds, all lanes/full FINAL/Rust-first finished GPU and complete licences remain required.
+  - The isolated host selector now targets runtime `2aa1a778` and its own 6,512-entry/all-default-groups source proof; an older wheel-context receipt cannot qualify the smoke-export repair. Original Android8c/native108/Media86, exact app, normal disk admission and cleanup remain required. A targeted host receipt proves no runtime/FINAL or finished GPU result. Runtime6 and Runtime7 failed on final unpack after base/package/serial smoke passed; retain both failures and E30. The successor host profile requires max(300 GiB, parent plan bytes) before allocation and records that selected requirement; qualification and sufficient fresh headroom remain necessary before another attempt. All six lanes, Rust-first finished GPU checks, other consumers and full binary licences remain open.
+  - **Runtime5, 2026-11-15:** Base 244 s/status 0 and package 938 s/status 0; concurrent smoke and wrapper both failed after 310 s with explicit ENOSPC in separate native context materialization. Six actual autonomous keep-100 receipts survive; the third recovered 63,756,185,600 bytes while the producer was live, before package completion. All actual cleanup/query verdicts and resource logs remain preserved. Terminal idle cleanup recovered 93,190,426,624 bytes with every cachemount and image held. The next host profile adds the existing full serial-smoke choice and fixes failed/PID0 guardian sealing; a bounded complete FINAL consumer launcher and persistent recipe generator have independent source controls, with exact source qualification/normal hooks still required before use. The failed old seal remains failed evidence. No Runtime6 or actual FINAL receipt yet; all six lanes, finished Rust-first four-app parity/profiles, original 0.05 tolerance and complete binary licence closure remain required.
+  - **2026-11-15:** Actual Runtime4 completed base (251 s, status 0), then package import failed (762 s, status 1) with explicit `no space left on device` extracting the GCC AArch64 `lto-dump`; the final wrapper never started. Full logs, resource samples and successful invocation-owned cleanup/independent absence are retained. Large regular-layer reclamation occurred after failure and proves no successful import. A new bounded storage guardian has synthetic lifecycle/type-scope controls and actual gate mutations; source qualification and a real later run must establish its operational result. Authorized idle cleanup of two obsolete published Android copies reclaimed 32,855,150,592 bytes with every cachemount and unselected image preserved, restoring the normal reserve. Runtime5 has not started. Fresh admission, actual FINAL six-consumer receipts for all six lanes, finished Rust-first application parity/profiles and complete binary licence closure remain open.
+  - Repair `ec3be185` passes its complete 6,507-mutation/all-42-group/623-suite source proof. Actual Runtime3 through qualified host `cab2d209` completed base (280 s, status 0), then failed package import (791 s, status 1) during layer extraction; the clipped error does not prove ENOSPC. Its wrapper never started. Producer cleanup and an independent absence query passed; terminal idle cleanup restored the normal disk reserve while retaining all 42 compiler/source cachemounts and 49 image identities. The prepared local FINAL mode retains all six canonical consumers and exact completed-producer/image bindings; its fixtures are not actual acceptance. Runtime/FINAL, the other Linux lanes, finished GPU apps and complete binary licences remain open.
+  - Runtime2 from original `8c4e13b0` completed base/package but failed because the digest-qualified wheel-context key reached the registry. The qualified runtime-source selector requires repair `ec3be185` and its own complete source proof, preserving original Android source and native ancestry separately. Both tiny real BuildKit comparisons remain unaccepted because their original-source controls hit mirror HTTP429; candidate marker copies do not close runtime/FINAL acceptance. An ordinary runtime independently grades the actual wheel delivery through all normal gates.
+  - The ordinary ROCm amd64 source `8c4e13b0` passed its complete 6,246-mutation/all-42-group source proof and completed GPU, Media and Android. Media's actual native/GIL/FT and both Asyncify+JSPI factory replays passed; its native export matches all 43 GPU ancestors. Android manifest `16166523443a…` completed and its sealed native export matches all 86 Media ancestors across 108 layers. These are component proofs, not FINAL or hardware acceptance. The first runtime launch refused an unsupported bare-manifest tag source before starting a unit; the isolated host selector follow-up retains independent immutable checks. Ordinary runtime/FINAL six-consumer acceptance, all other Linux lanes, complete binary licences and finished Rust-first/four-consumer parity and profiles remain open.
+  - The exact SQLite-loader production source `8c4e13b0` now passes all 6,246 actual mutations, all 42 default preflight groups and 617 suites/32,480 assertions. Its complete receipt is sealed/stopped with cleanup and independent container absence. Separate host tools `158daf7f` pass 122 affected mutations, 26 quality groups and 16 normal-hook controls, plus the actual read-only GPU4 selector check. The owner then authorized autonomous local container cleanup: four obsolete published SDK/NVIDIA-Android copies were removed only after exact immutable registry/config readback, freeing 121,229,893,632 bytes while retaining all 12 cachemount IDs and all 46 unselected image records. Fresh ordinary admission passes at 292,339,486,720 bytes against the unchanged 193,273,528,320-byte floor, and the single repaired ordinary GPU5 now completes from exact production `8c4e13b0` and original compiler6/SDK4, including all seven real entry-library loads. Its local manifest is `sha256:a28498addfac…`; the native OCI receipt rehashes all 43 layers and matches all 41 SDK descriptors/diffIDs with raw export/extractor statuses zero and stopped unit. The reader retains the complete outer RUN's zero-byte log; final cache counters are 5,244 hits, one miss and eleven unclassified errors. Subsequent authorized idle regular-layer cleanup frees another 58,852,618,240 bytes while preserving all 12 cachemounts and 47 image identities. The single normal ROCm Media unit is now running with both required Wasm flags after fresh 235,083,415,552-byte admission. Native/GIL/FT, both actual Wasm modes, final images and finished consumers are still unaccepted. Preserve the failed original GPU4, E30 and every existing receipt; a successful source proof or cleanup does not close the remaining build/runtime criteria. All six runtime lanes, both actual Wasm modes, full binary licences and finished-consumer parity/profiles remain open. See [current loader evidence](docs/linux-accelerator-images.md#source-backend-entry-library-loads).
+  - The preserved GPU-to-Media host tools now use the immutable local manifest ID that the actual Docker-loaded GPU image resolves, independently checking its config and manifest against the tag lookup. The real read-only GPU4 selector replay passes; no native GPU export or Media build follows from it. The repaired production source remains separate, and native blob/SDK ancestry, mandatory disk admission, original licences, both actual Wasm modes and final consumer/hardware acceptance remain required. See [local selector resolution](docs/failure-modes.md#local-docker-loaded-gpu-image-does-not-resolve-by-repositorydigest).
+  - Ordinary local GPU4 completed from `7a7b23d2` after its complete 6,231-mutation/all-42-group source proof, but its actual core load fails on an existing, unregistered `librocm_sysdeps_sqlite3.so`. The isolated repair adds that exact directory discovery and requires all seven selected entry libraries to load after publication/ldconfig. A genuine unchanged-image control fails and a disposable corrected-publisher replay passes, with independent cold core/GPU mappings matching the original install hashes. The original GPU4 image remains unchanged and unaccepted. The later qualified GPU5 rebuild and verified native export are recorded above; full licences, all six Media/runtime lanes, both actual Wasm modes and finished-consumer parity/profiles remain open. See [the loader failure](docs/failure-modes.md#migraphx-core-cannot-find-rocm-sqlite) and [gate scope](docs/linux-accelerator-images.md#source-backend-entry-library-loads).
+  - Ordinary ROCm GPU3 on 2026-11-14 passed the real offline HIP gate, all rocMLIR targets and all 736 backend build/install steps, then failed staging on repeated CMake manifest rows. The isolated repair coalesces exact rows and validates public/private library layouts, preserving file/ELF/notice gates and source-first loading. No GPU image or consumer acceptance passed; all six Media/runtime lanes, both actual Wasm modes, full binary licence closure and finished-consumer/profile proofs remain open. Terminal logs/counters and the sealed read-only reader are under `logs/test-results/webgpu-registration-20261110/hip-object-format-20261114/gpu-rebuild-1/`.
+  - Genuine isolated Linux Abseil/Protobuf builds now pass: 975 installed files, 94 static archives and original Abseil/Protobuf/utf8_range notices. The repeat has 651 compiler-cache hits, zero misses and one classified negative C++20 feature-probe cache error; every installed byte matches the first run. External target/API checks, rocMLIR/full-backend builds and ordinary image/consumer acceptance remain open.
+  - Actual parser component builds have a bounded launcher mode with two readonly original archives, the canonical disk probe and an exact 180GiB byte floor before freezing. Transport/negative controls do not prove a successful vendor build, ordinary Docker/runtime integration or finished consumer/image acceptance.
+  - One preserved source-stack entry now resolves all seven pinned archives, rechecks cache hits and orders parsers, CK/API, rocMLIR, SDK and the full backend. The real retained archive cache has seven verified hits without fetching; actual vendor builds, Dockerfile/runtime-prefix wiring and ordinary finished-consumer/final-image acceptance remain required.
+  - CK host source builder now follows the exact MIGraphX requirements pin and codegen project, with original notice and shared ROCm-CMake/cache transport; actual CK/rocmlirTriton/full-backend integration and ordinary final-image/consumer proofs remain required.
+  - The full rocMLIR package builder now compiles the genuine pinned vendor target and validates its cache plan. Cold/warm installs retain 2,272 identical files and 44 original notices; the real external host C API passes. Warm cache: 3,169 hits, one successful coverage-probe miss, seven classified negative-header errors and two negative compiler checks. Full backend, binary licence review and ordinary final acceptance remain open.
+  - The external rocMLIR CMake/C-API probe passes against both real vendor installs, requiring exact API6, selected original headers, MIGraphX dialect, migraphx-to-tosa pipeline and unchanged inputs. Its fixtures remain separate; GPU execution and normal final acceptance remain open.
+  - The repaired base source 8e79becb passes its complete Linux preflight: 593 suites, 32,093 assertions and all 5,620 actual mutation IDs, with cleanup and independent container-absence proof. Later source-image integration still needs its own validated delta and real image/consumer evidence.
+  - The complete MIGraphX stack is now called by the normal AMD GPU producer after exact selected-Python pybind11 setup. The declared host-prepared 76-file context shares its core selection with the SDK; deterministic staging and the shared GPU/runtime publisher retain cache drains and raw failures. Environments prefer the source prefix; actual BuildKit cache isolation remains to measure. Actual backend/image construction, selected-byte precedence, complete binary licence review and ordinary finished-consumer/final-image acceptance remain open.
+  - The permanent selected-context cache probe passes all six actual SDK/AMD solves on clean local2006ae77: cold execution, unselected-change cache reuse and exact new bytes after an equal-length selected edit. Full receipt-SHA/files namespaces, validated host key forwarding and exact production selectors retain deterministic zero mtimes and raw phase statuses. Source QA passes229methods/135affected actual mutants/26qualitygroups; all5782anchors apply. This proves selected-script transport only. The original flat actual-2 remains RED: its SDK cold/unselected steps passed, but selected delivery read the old5081-byte receipt; AMD was not reached. Preserve both runs. The ordinary new base now builds successfully and its exact native OCI export is checked. Its corrected actual bootstrap cache probe passes4compiles/2hits/2misses with zero uncached labels and a matched actual container manifest; the old contradictory diagnostic remains retained. Counter fixc148de3d passes229methods/7counterassertions/all5affected actual mutants/26qualitygroups and unchanged normal hooks. The compiler admission correction below now owns the current SDK prerequisite; normal backend, binary licence and finished GPU/final acceptance stay open.
+  - The ordinary compiler completed and its native OCI ancestry matches the checked base, but actual defaults exposed distro Clang23.1.6 instead of source23.1.5. Fixed source `b7fab2ed` passes297Pythonmethods/all75affectedmutations(20new)/26qualitygroups/16normal-hook samples. An actual digest-bound replay selects23.1.5 for bothClangaliases while all4GNUaliases retain16.2.0/v3/generic. The corrected normal compiler solve reuses both expensive source RUNs; fresh image qualification, SDK and full backend remain open. Its complete frozen-source preflight passes all42groups/all5844mutations and602suites/32207assertions; this predates the later native-loader correction. Preserve the failed default-selection image and receipts. Actual previous source GNU/LLVM cache hits were2873/585; GNU186cacheerrors remain unclassified despite zero failed S3 writes. The original GNU RUN configures its error-log path under disposable /tmp; whether it created a file is unproved, and the preserved compiler2 image has no log. Phase diagnostics were not retained, so their cause stays open. Preserve raw counters/error evidence before the next naturally executed media RUN exits; do not force a cached compiler rebuild to relabel old counters.
+  - The rebuilt b7 compiler passes six compiler aliases but still selects 153 of 157 native LLVM utilities elsewhere; default llvm-config reports23.1.6 instead of source23.1.5. Local source c215635d moves the complete native bin tree behind Python/GNU after the expensive builds and adds a baked host-native gate. Source304methods/47actualmutations(14new)/26qualitygroups and16normal-hook controls pass. The real original gate fails1; an explicit candidatePATH selects all157tools/config23.1.5 and preserves allGNUdefaults. This is replay, not new-image admission. All150boundfiles and Dockerfile bytes through GNU/LLVM/Rust/Python match b7; the next canonical solve still needs actual cache evidence and the unchanged180GiB admission. At that checkpoint the owner was asked to free disk; the later standing authorization permits canonical regular-layer cleanup while retaining the original admission floor. Corrected image/OCI/SDK/full-backend and finishedGPU/final acceptance remain open.
+  - Source6412e572 additionally fixes global LLVM loader precedence through the shared late native/runtime publisher. The schema2 gate reads each real ELF SONAME rather than assuming the llvm-config linker alias is a cache key. Source309methods/all102affectedmutations(20new)/all26qualitygroups and16normal-hook controls pass; the committed patch exactly matches the tested snapshot. Actual digest-bound replay over f435 first fails the gate and loads distro LLVM, then passes157native tools/sixcompiler defaults and loads the source library with its exact SHA256. This is a disposable replay, not rebuilt-image/SDK acceptance. All150expensive bound inputs remain equal to b7; actual next solve cache evidence is still required. The complete frozen6412 source preflight now passes all42defaultgroups/all5878actualmutations and603suites/32234assertions. Its successful LOADED terminal was saved before stop; raw0, canonicalcleanup0 and independent successful enginequery/ownedabsence are preserved. The later ordinary compiler and first SDK outcomes are recorded next; its complete source proof remains distinct from image and consumer acceptance. Fresh all-lane factory/final-image and finished-consumer GPU receipts remain open.
+  - The ordinary 6412 compiler now completes as local manifest `sha256:c377f2c1e55b03c610b5b4140fd30f216bb8b615bdcc465f3abcbc06449a0227`; actual default and SDK-login qualification passes all157 native tools, six compiler aliases and bare-soname source LLVM loading. Its exact native OCI rehashes all26 layers and matches the original12 base layers and diffIDs. GNU/LLVM RUNs execute: actual hits12389/11108, misses2129/5272, errors186/0 and zero failed S3 writes; GNU errors remain unclassified, and Rust/Python have no final cache-stats proof. The first ordinary amd64 SDK then fails raw1 because materialization deletes the native LLVM prefix, leaving clang unreachable. The isolated repair e7ca4436 restores selected-prefix aliases and retains foreign-target build-host tools; 67 filesystem assertions, all24affected actual mutants(8new), all26qualitygroups and16normal-hook controls pass, with exact tested/committed patch equality. Three real disposable C377-parent replays for amd64/arm64/riscv64 preserve original target/host Clang hashes and pass the native157tools/sixcompiler defaults/sourceLLVM loading in default and SDK-login shells; all three cleanup and independent-absence receipts pass. These are materializer replays, not completed SDK or target ABI acceptance. The exact e7ca complete5886 preflight now passes all42groups and604suites/32301assertions, with strict exact-ID sealing, successful loaded terminal before stop, cleanup0 and independent owned-container absence. Fresh repaired SDK/full backend, all-lane final runtime and finished-consumer acceptance remain open. Standing permission covers canonical regular-layer cleanup only; cachemounts/images and the180GiB guard remain protected.
+  - Actual SDK2 passes the repaired materializer and Vulkan install, then fails raw1/inner127 because the architecture wrapper selects `/usr/bin/clang-23`, whose LLVM symbols do not match the source loader winner. The parent compiler's native-tool/default/loader proof remains at its declared scope. Isolated repair publishes wrappers after source building, selects the existing native source prefix before the versioned bootstrap and refuses incomplete prefixes; native LLVM includes the host plus configured cross CPU backends, while foreign target-native trees remain narrow. Both Clang wrapper drivers now receive exact-version and real target object/link/QEMU smokes. The c486 fixture49assertions and24newactualmutants cover source selection, backend lists, wrapper dispatch, installation order and raw failures; a follow-up adds explicit build-host wrapper dispatch outside the foreign-target loop (fixture50assertions and one additional mutant); new-source full validation, fresh compiler/image/OCI and ordinary SDK/full-backend/finishedGPU acceptance remain open. Canonical keep95 cleanup ran only while idle and preserved75cachemount IDs/all40image identities; the100GB mid-build knob minimum and exact180GiB build floor stay unchanged.
+  - A separate AMD GPU environment follow-up retains the qualified inherited GNU/source-LLVM PATH before distro/vendor compilers while keeping source MIGraphX first and HIP tools available. The existing AMD ENV would reintroduce the distro LLVM directory after SDK qualification. Exact-expression executable fixtures and mutations cover this boundary; the3154 compiler/SDK producer stays frozen, and the GPU source still requires its own complete proof and actual image/consumer acceptance.
+  - Linux Python discovery now selects the pinned interpreter/config/headers and extension ABI rather than stopping at 3.14; the plugin resolves HIP independently of the source prefix. Original-selection refusal and a real tiny 3.15.2 binding are proved separately; full backend, production wiring and ordinary GPU/image acceptance remain open.
+  - Genuine rocmlirTriton cold/warm builds complete offline with vendored LLVM/MLIR/LLD/Triton; 44 original source texts match policy and source. Selected-target binary licence review, normal source-backend integration and final consumer/image acceptance remain open.
+  - An external CK CMake target now links and its real GetHeaders API returns the exact selected original header. Normal SDK integration, rocmlirTriton/full backend and ordinary finished-consumer/final-image evidence remain open.
+
+
+      **Owner decision 2026-11-08, superseding the triggers below:** every EP that has a plugin moves, at its newest
+      version, and the in-tree paths go. Second decision the same day ("sofort komplett, inklusive Entfernen", both
+      lanes): no consumer-first order; the removals land now and consumers lose their GPU EP until they register.
+      **Linux in source 2026-11-08:** the ORT GPU build adds `onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON` and asserts the
+      module's exports; the TensorRT EP is the plugin (`37-build-tensorrt-plugin-ep.sh`, `ORT_TENSORRT_EP_ROOT`, four
+      seeded git dependencies, G2 + census + runtime verdicts; built in the nvidia android image in 97 s); the in-tree
+      TensorRT and MIGraphX EPs are gone (CON231 step 3). The Python packaging lane drops the venv TensorRT provider
+      ([accelerator page](docs/linux-accelerator-images.md#the-cuda-plugin-ep),
+      [contract](docs/consumer-image-contract.md#nvidias-plugin-tensorrt-ep)). **Open on Linux:** the WebGPU EP as
+      `onnxruntime_WEBGPU_STATIC_PLUGIN` (re-keys every CPU ORT build, so every media stage on three arches: its own
+      chain), and detector parity on `TensorRTPluginExecutionProvider` on a card.
+      **Source preparation 2026-11-10:** native CPU/NVIDIA and their free-threaded wheels select the pinned
+      `--use_webgpu static_plugin` mode with external Dawn and require the actual configured flags. Asyncify
+      and JSPI select the same plugin ABI with Emscripten's integrated Dawn, check their configured modes
+      and use shared artifact cache epoch `-wgpu4`. These are source/fixture gates; actual builds and runtime
+      registration for native and Python linker products, all affected default/ROCm/NVIDIA media stages
+      and new acceptance are still open. Native/GIL and FT build boundaries now preserve separate
+      configured-mode/product hashes in `ort-webgpu-build.json`; canonical wheel repair adds checked delivery
+      mappings while preserving compiled code/data and dynamic symbol identity. These are source/fixture
+      proofs. A preserved Python gate now checks the imported GIL/FT extension against a completed delivery
+      and probes factory unregistration with its precise negative control; the image smoke and actual FT-store
+      interpreter invoke it. The native C API probe is now compiled per CPU/NVIDIA prefix with the core's
+      configured target compiler and shared cache helpers; its runtime phase checks each core directly,
+      rejects legacy WebGPU and retains registration/negative/cleanup controls. Fixtures use stub Python
+      bindings and a fake C ABI; actual native/Python factory registration in the image matrix and image
+      delivery remain open. A prepared reusable media replay selects collected wheels through completed
+      receipts, keeps isolated native/GIL/FT processes and retained raw logs, and refuses incomplete verdicts;
+      its synthetic controls are separate from actual image execution. The 2026-11-12 local default-amd64
+      media replay (index `b6b654b62f92`) passes native/GIL/FT factory and precise negative controls,
+      including disabled-GIL checks; other products and final consumer acceptance remain open.
+      An actual FT-store replay exposed a missing NumPy dependency and default discovery selecting an
+      unbuilt GPU tree. Runtime discovery now shares the strict delivery predicate; FT dependency
+      provisioning now has a prepared separate pinned offline NumPy pool; source-build/target execution
+      and full final-image replay remain open, with both failed controls preserved.
+      WASM source now prepares per-flavor configured/product receipts, checked shared-cache source/configuration,
+      direct-recipe and full-payload identities, and strict failure propagation through ORT_WEB_REQUIRED=1.
+      A linked-core mode now reuses the native C API controls in each actual WASM target, with a deferred
+      CMake hook, strict Node driver, source/product/loader-bound factory receipts and a fresh two-flavor
+      replay command. Cache epoch `-wgpu4` preserves the older pool. Host fake-ABI/loader fixtures prove
+      refusal and transport policies only. Source commit `031569f5` passes 280 Python methods, all 131
+      affected actual mutations (39 new), 26 normal quality groups and the unchanged normal hook's 16
+      actual samples. The clean source's full 42-group/5824-mutation preflight now passes600suites
+      and32176assertions, with successful terminal and independent cleanup sealed. Actual instrumented builds remain open. Native and WASM probe products also retain
+      the Hub's exact original MIT notice, with missing/altered/linked destinations rejected.
+      The historical ROCm amd64 Media build at `8c4e13b0` rebuilt both Wasm flavors and passes all five factory
+      phases against one ORT revision. The retained default-amd64 Media digest passes the combined offline
+      gate using the same Wasm and loader bytes. The [digest-specific evidence](docs/linux-accelerator-images.md#combined-media-factory-acceptance)
+      leaves the new six-lane build and runtime matrix and hardware acceptance open. Before that rebuild, preserve the
+      OpenCV FindCUDA cache repair: its bounded SBSA replay records twelve forced-repeat hits and no misses;
+      the complete stage, non-x86 Torch wrapper policy and consumer Rust cache wiring remain follow-ups
+      ([cache scope](docs/build-cache-tiers.md#nvcc--hipcc)).
+      Windows is this hub's Windows session. DirectML has no plugin and stays. The evidence, with links to every
+      plugin: the 2026-11-08 deep research.
+      **ORT Web for OmniAccelerANT's browser port, 2026-11-27:** `linux/scripts/lib/stage-ort-web.py` stages
+      JSPI, Asyncify and CPU (JSEP on request) under `ort/<version>-<build hash>/` with a manifest; it takes the
+      WebGPU builds' hashes from `ort-webgpu-wasm.json` and refuses a mismatch
+      ([docs-sites.md](docs/docs-sites.md#staging-ort-web-for-an-app)). In source for the next media build: the
+      collector drops the loaders' `*.mjs.bak`, and ORT's `LICENSE` and `ThirdPartyNotices.txt` go beside the
+      wasm. The CPU and JSEP receipts are CON306. The real staging with the `ort.*.mjs` bundles runs in an amd64
+      job; the Pi run had none (`--no-js-bundles`).
+      **Original handoff:** `rebuild-sequence-37` passed amd64 media/android, then exited 1 on
+      arm64 at 2026-11-09T08:04:35Z; the repaired recovery below supersedes that failed run.
+      **Linux proof 2026-11-10 (hub `9f4e6bd2`):** the complete isolated preflight and all
+      required exact-source CI passed; source and cleanup evidence is retained in
+      `logs/test-results/plugin-proof-nvidia-arm64-media-2/source-proof.json`.
+      Corrected ARM64 media/android recovery `20261109-194812-1056be49` completed both
+      stages with actual publication at 2026-11-10T01:16:07Z. Both CUDA Python modes,
+      QNN's module/export/HTP checks and the TensorRT plugin checks passed; the compiled
+      free-threaded module also loaded under QEMU with the GIL disabled.
+      Both local runtime wrappers, shipped-content gates and runtime-image smokes passed
+      in `20261110-013045-b0a6f8cb`. The accepted index, now `:latest-nvidia`, is
+      `sha256:d2df9e170fadc7f2abbc22e004b615a7f8a4f41ee9c810c4f06ad7229ecace70`;
+      its remote wrappers are amd64
+      `sha256:3b9cf1c6a211d5b6b9e317da4081e3510b963fd1fb94cd33326716b307b73268`
+      and arm64 `sha256:33b92fa2e4e1f926fbdbd09e446ed4449f51b41376daf9ad2cf815c036565af7`.
+      All six amd64 consumers passed in `logs/image-acceptance/20261110-013045-b0a6f8cb/receipt.json`;
+      log/lock hashes, checked cleanup and exact remote children were independently verified.
+      The unchanged ARM check compiled its first consumer, then failed GoogleTest discovery
+      at 05:58Z with LeakSanitizer's fatal QEMU error; no consumer tests ran. Its failed receipt
+      is `logs/image-acceptance/20261110-013045-b0a6f8cb-arm64/receipt.json`.
+      **Native ARM proof:** [run 42781812889, attempt 1](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/42781812889/job/129713397881) passed all six consumers
+      on `ubuntu-26.04-arm` using the same immutable image, producer hub and complete original plan.
+      The preserved original receipt is
+      `logs/image-acceptance/20261110-013045-b0a6f8cb-arm64-native-42781812889-1/receipt.json`
+      (SHA-256 `273d04ddb2ad00c0aeada936a969682cb85c14dcaaa002be5b520a08b6469359`). Artifact 13747964666
+      matches `sha256:065c3aee5798015d690ff29cbe69215515a585c0af45ca690484bf90dc6ecf1d`; source snapshots, log/lock hashes,
+      all twelve checked cleanup records and the final empty remote engine query were audited.
+      Actual logs prove 215 C++ tests with no skips, 875 Rust tests with none ignored/filtered,
+      all three Flutter consumers and the WebDavClient contract. Canonical promotion and
+      independent public readback at 2026-11-10T09:09:51Z preserve amd64 and arm64.
+      The failed QEMU receipt remains diagnostic evidence; [diagnosis](docs/failure-modes.md#arm64-ctest-discovery-ends-with-leaksanitizer-has-encountered-a-fatal-error).
+      No physical GPU inference is established. The earlier failures and compiler/cache
+      regression controls remain in CHANGELOG and `logs/test-results/plugin-proof-nvidia-arm64-media-1/`.
+      **Windows, owner 2026-11-08 ("Windows sofort komplett"): steps 2 and 4 landed in source together.** CUDA is the
+      plugin build, the in-tree TensorRT EP is gone, and `Build-OrtTensorRtEpFromSource.ps1` builds the TensorRT plugin
+      with SHA256-pinned seeds ([windows-cross-builds.md](docs/windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
+      **Windows evidence 2026-11-11:** the complete default NVIDIA chain at `a4d31ea5` passes all normal stages,
+      publish gates and 319 smoke assertions without image publication. Fresh checks of that exact private image
+      prove five correct runs each through CPU, CUDA and the TensorRT plugin, with matching provider profiles,
+      CPU fallback disabled for GPU checks and unchanged runtime hashes. DirectML separately passes five runs
+      on the independently checked NVIDIA adapter, with matching image-wheel/DLL provenance before and after.
+      This supersedes the failed `6737933a` TensorRT attempt; its comment-preserving repair and negative controls
+      remain in source. **Open on Windows:** consumer adoption through the step-3 helpers and each consumer's
+      own model/device acceptance. The host probe covers its numerical fixture and exported runtime, not every
+      model or supported GPU ([host and runtime limits](docs/windows-build-resources.md#gpu-acceleration-in-containers-directml-on-the-host-gpu)).
+      The precedent is complete for TensorRT RTX: NVIDIA's plugin
+      ([NVIDIA/TensorRT-RTX-EP-ABI](https://github.com/NVIDIA/TensorRT-RTX-EP-ABI), since ORT 1.23), the ORT docs
+      deprecate the built-in EP, and microsoft/onnxruntime#32276 (merged 2026-10-28) removed it from `main`; eight
+      releases from plugin to deletion. We never built TRT RTX (GenAI `USE_TRT_RTX=OFF`), so nothing to do there. The
+      classic TensorRT EP we build in-tree (`30-build-native-nvidia.sh --use_cuda --use_tensorrt`, Windows
+      `Build-OnnxFromSource.ps1 -Donnxruntime_USE_TENSORRT=ON`) is NOT deprecated as of 2026-11-08: `--use_tensorrt`
+      carries no warning in `build.py`, the 1.30/1.31 notes mention TensorRT only in fixes, and the plugin
+      ([onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt), "migrated from
+      the in-tree EP", ORT >= 1.23, TensorRT 10/11, Linux and Windows) has no release and lives in the ONNX Runtime
+      org, not NVIDIA's. CUDA stays in-tree with a parallel "CUDA Plugin EP" release from the same tree (v0.3.0 with
+      1.31). **Start when** one of: the TensorRT plugin publishes a release or moves into NVIDIA's organization;
+      `--use_tensorrt` or `--use_cuda` gets a deprecation warning or a release note deprecates the in-tree EP; the
+      CUDA plugin EP becomes the only CUDA provider shipped. **Do:** as CON231 (pinned source build with seeds, G2
+      gate, census entry, `ORT_TENSORRT_EP_ROOT`), against the image's TensorRT 11 runtime files only
+      ([TensorRT 11](docs/linux-accelerator-images.md#tensorrt-11)), on the five `CUDA_ARCHITECTURES`; prove with the
+      detector parity on `TensorrtExecutionProvider` on a card of each supported major; then drop `--use_tensorrt`
+      and, if the CUDA plugin is the only CUDA provider by then, `--use_cuda`. Consumers already register plugins
+      after CON231 step 2.
+
+- [ ] **CON307 — GenAI's run path is relative** [S, ★★]. Seen 2026-11-27 in `:latest` `abb3030d` (arm64):
+      `/usr/local/lib/onnxruntime-genai/lib/libonnxruntime-genai.so` has `RUNPATH usr/local/lib/onnxruntime-cpu/lib:`.
+      The leading slash is missing and the list ends in an empty entry, so the loader searches the working directory
+      for its dependencies. Probes showed no crash from it (`OgaCreateConfig` on a missing directory returns a clean
+      error). Find where `60-build-genai.sh` or GenAI's CMake builds that value, make it absolute without an empty
+      entry, and have the runtime smoke refuse a relative or empty run path on any shipped ORT library. Re-keys the
+      media image.
+      **In source since 2026-11-28:** `60-build-genai.sh` makes the run path absolute in GenAI's lib dir and inside
+      its wheel, which embeds the same build-tree file (`genai_fix_run_paths`, `genai_fix_wheel_run_paths`). The
+      runtime smoke's `check_ort_run_paths` refuses a relative or empty entry on every library under
+      `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages. On `abb3030d` (arm64) it fails four
+      entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only `$ORIGIN` or nothing.
+      Left: the next chain's `:latest` passes it on all three arches. `:latest-nvidia` and `:latest-rocm` were not
+      probed, so a CUDA or ROCm library with such an entry would first show in their runtime smoke.
+- [ ] **CON306 — receipts for the CPU and JSEP web builds** [M, ★★]. `ort-webgpu-wasm.json` proves only the
+      two WebGPU flavors, so `stage-ort-web.py` hashes the CPU and JSEP bytes itself and writes `"receipt": null`.
+      Record each core pass's product, loader and configured flags at build time, in a receipt the cache seal
+      binds, and let the stager take its hashes from it. Not small: `ort-webgpu-wasm-proof.py`'s schema, its
+      complete-flavor rule, the cache identity and their suites change together, and the media stage re-keys.
+      Done when the stager's manifest has a receipt for every build it stages.
 
 - [ ] **CON202 — investigate locked detector failure on WSL gfx1036 with MIGraphX** [L, ★★★].
       On 2026-10-31 the cached Linux x64 `:latest-rocm` image digest
@@ -1232,11 +2116,15 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       pipeline or GPU support.
       These observations apply to the cached x64 digests only; inspect current image tags
       and ARM independently.
+      **Consumer side, 2026-11-12:** AccelerANTgine keeps six exported `tensor_transform ! onnxruntime` pipeline
+      builders that only two tests call, and its keep-or-delete answer waits on this row and CON185. On the
+      day the elements arrive, its test that expects them missing skips, which the Linux no-skip rule fails.
 
-- [ ] **CON181 — document and harmonize Windows GPU ORT provider paths** [S, ★★]. The
+- [ ] **CON181 — document and harmonize Windows GPU ORT provider paths** [S, ★★].
       **In source 2026-11-04, unproved in an image.** The ORT stage moves every provider DLL to `bin` beside the core, the smoke fails one left
-      in `lib`, and `docs/consumer-image-contract.md` states the layout. Left: an nvidia chain and a consumer session on it.
-      published `:winamd64-nvidia` image digest `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777`
+      in `lib`, and `docs/consumer-image-contract.md` states the layout. `:winamd64-nvidia` `ae107fbf…` (2026-11-25) is
+      built from that source. Left: a consumer session on it.
+      The published `:winamd64-nvidia` image digest `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777`
       was inspected locally on 2026-10-30: `onnxruntime.dll` and its shared provider bridge
       are in `ONNX_ROOT\bin`, while `onnxruntime_providers_cuda.dll` is in `ONNX_ROOT\lib`.
       The installed ORT 1.31.0 wheel contains the CUDA provider and shared bridge, and Python reports CUDA,
@@ -1311,6 +2199,25 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       and the zstd tag in two fresh jobs, and delete the scratch package. The cost is one full re-push of every layer per arch at the build host's
       ~4.5 MB/s uplink, and every consumer re-downloading once; Docker 23+, containerd and podman
       all read zstd layers.
+      **Probe in source since 2026-11-20 (owner OK for the scratch package):** `zstd-pull-probe.yml`, dispatch only,
+      copies `:latest`'s amd64 image to `ghcr.io/kataglyphis/antfrastructure-zstd-probe` with zstd layers, times a
+      serial `docker pull` of each on a fresh runner (the prepare action's `pull-seconds`), and deletes the package with
+      `GHCR_TOKEN` even when a leg fails. The first run (44812697921) took the tag's index digest for the amd64 image
+      and stopped before the pulls; the cleanup deleted the package (HTTP 204).
+      **Measured 2026-11-20/21** (runs 44819010521, 44841105460, 44841117978; amd64 manifest `a39f8779`, 79 layers,
+      12.93 GB as published, already partly zstd from the cross stages; 11.98 GB all zstd, recompressed in 180-209 s;
+      docker 29.4.2 with containerd's overlayfs snapshotter): a fresh runner pulled gzip in 387, 515 and 235 s and
+      zstd in 290, 227 and 294 s, median 387 against 290 s (-25 %), and zstd's spread is a quarter of gzip's. Docker's
+      containerd store names an image by its manifest digest, so the two legs' ids differ; the copy's source digest
+      ties them. **Owner 2026-11-21: zstd from the next chain.** In source the same day: `runtime_push_tag` converts
+      each runtime tag's gzip layers with `nerdctl image convert --zstd --oci` before the push (`CROSS_LAYER_COMPRESSION`,
+      default `zstd`), proven in place on a scratch image here and by `test-runtime-push.sh` with two recipes.
+      **First chain, 2026-11-27:** the in-place convert lost the wrapper's manifest under nerdctl 2.4 (the scratch proof
+      had a second image holding its content), so `5f16a9ff` converts to `<tag>-zstd` and retags. `:latest`
+      `abb3030d…` and `:latest-rocm` `4de019ad…` list only `tar+zstd` layers, 86 per arch. First re-push at the
+      build host's ~4-5 MB/s: amd64 11.7 GB in 2,497 s, arm64 6.2 GB in about 1,100-1,230 s, riscv64 4.3 GB in
+      923 s, rocm amd64 26.1 GB in 7,452 s over three attempts (GHCR closed two 7-8 GB layer uploads mid-transfer).
+      Left: a probe run against the published image.
 
 - [ ] **CON90 — finish the Python 3.15 rollout and remaining measurements** [L, ★★★].
       The default-image and x64 consumer rollout is recorded under
@@ -1404,7 +2311,6 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
 
 
 
-
 - [ ] **CON162 — step labels in the published images** [S, ★★]. In source since 2026-10-26: a
       `LABEL kataglyphis.step=<name>` before each of the 104 RUNs in `linux/Dockerfile.*`, graded by
       `verify_dockerfile_step_labels.py`, and `layer-audit.py` prints each layer's step. Done when
@@ -1413,33 +2319,84 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       The 2026-10-27 amd64 child's history carries 17 `kataglyphis.step` labels (package and torch);
       left: `layer-audit.py` on `:latest` and the `CACHED` check.
 
+- [ ] **CON239 — mingw and the `x86_64-pc-windows-gnu` target in `:latest`, for a Windows type check on a push** [S, ★].
+      Blocked on the owner: `gcc-mingw-w64-x86-64` was declined on 2026-11-03, as about 600 MB in every image
+      for one lint step ([`image-decisions.md` § Deliberate — not gaps](docs/image-decisions.md#deliberate--not-gaps)).
+      New since then, from the audit of 2026-11-12: OxidANT's `scripts/linux/clippy-windows.sh` is no
+      drop-in lane step, because it installs mingw with apt and adds the target as root, and the lane
+      container runs as uid 1001. Of 43 OxidANT commits to Windows-lane paths since 2026-10-16, 24 carried
+      no Windows token and were built on Windows by a later commit, about a day later in the median. The
+      step itself is a type check on the GNU target, not proof of the MSVC lane, and costs about 5 minutes
+      a package. If the answer changes: the package and the Rust target in the package stage, a smoke line
+      for each, and one `clippy-windows` step in OxidANT with its minutes measured.
+      **Owner decision 2026-11-17: take it.** mingw (`gcc-mingw-w64-x86-64`) and the `x86_64-pc-windows-gnu` Rust target go into `:latest` amd64, and OxidANT's push type-checks that target (about 5 min a package). Update `docs/image-decisions.md` § Deliberate — not gaps in the same change.
+      **In source 2026-11-17:** `select_dev_packages` asks for `gcc-mingw-w64-x86-64` by name on amd64, and
+      `install-rust.sh` adds `x86_64-pc-windows-gnu` there; `docs/image-decisions.md` says so. The published
+      `:latest` `abb3030d…` (revision `8634dbd6`) is built from it. Left: OxidANT's push runs `clippy-windows.sh`
+      without installing (it still calls apt when mingw is missing; its uid-1001 container has no apt) and a smoke
+      row asserts both on amd64.
+
+- [ ] **CON275 — GCC 16's `_mm_loadl_epi64` fails UBSan's alignment check** [S, ★]. Found 2026-11-15 by
+      AccelerANTgine's Linux x64 GCC Debug lane (run 43707801504): UBSan reported "load of misaligned address ... for
+      type '__m64_u', which requires 8 byte alignment" at `emmintrin.h:713` inside nlohmann's `copy_plain_halves`,
+      an unaligned 8-byte load by design (`_mm_loadl_epi64` takes `__m128i_u const*`). `__m64_u` should carry
+      `__aligned__(1)`; either the image's GCC 16.2.0 headers lost it or GCC's UBSan ignores it. AccelerANTgine
+      d66ef9d builds nlohmann with `JSON_NO_SIMD` under GCC with UBSan. Next: compile a three-line `_mm_loadl_epi64`
+      on an odd address with `-fsanitize=alignment` in the x86-64 image, read `mmintrin.h`'s `__m64_u`, and report
+      it to GCC if the typedef is right; any consumer with SSE intrinsics and UBSan meets the same report.
+
+- [ ] **CON281 — GCC 16.2 segfaults on a module unit's `std::span<const unsigned int>` members** [S, ★★]. Found
+      2026-11-19 by BeschleunigerBallett's x64 and arm64 GCC jobs (runs 44628923878, 44634321158): an internal
+      compiler error at the end of `GltfLoader.cpp`'s first mem-initializer list; clang builds the tree. Bisected
+      in the image under a 4 GB cgroup (one object, `-j1`): only the two `std::span<const unsigned int>` data
+      members bring it back, and smaller module graphs of the same shape compile. BB f7e9c7fc holds them as a
+      pointer and a count; `docs/failure-modes.md` has the entry. Next: reduce it with `-freport-bug` from BB's
+      eca6b274..f7e9c7fc tree, report it to GCC, and drop the note once the image's GCC compiles the span form.
+
+- [ ] **CON282 — GNU `time` in the Linux image** [S, ★]. `/usr/bin/time` is missing on every arch, so a peak-RSS
+      measurement inside the image needs a Python `getrusage(RUSAGE_CHILDREN)` wrapper (BB's I13 measurement,
+      2026-11-19). Done when `/usr/bin/time -v true` prints `Maximum resident set size` in `:latest`.
+      **In source 2026-11-28, unproved in an image.** `select_dev_packages` asks for `time` by name on every arch,
+      and contract row `gnu-time` runs `/usr/bin/time -v true` as uid 1001
+      ([§ GNU time measures peak RSS](docs/consumer-image-contract.md#gnu-time-measures-peak-rss)). The row is red in
+      local `:latest` `abb3030d` and green in the same container once `time` is installed (CHANGELOG 2026-11-28).
+      Left: the next chain, whose runtime smoke must print `OK gnu-time` on amd64, arm64 and riscv64.
+
+- [ ] **CON287 — a slangc newer than the Vulkan SDK's** [S, ★]. Found 2026-11-20 from OxidANT's BACKLOG
+      ("Texture streaming past the mip tail"): the image's slangc is the Vulkan SDK's (1.4.363.0 = Slang
+      2026.17+25), whose WGSL target emits `Texture2D t[64]` as `array<texture_2d<f32>, 64>`, which WGSL forbids, and
+      refuses `NonUniformResourceIndex`; slangc 2026.22 (release binary, 2026-11-17) emits `binding_array<...>` and
+      indexes it, which naga 30 validates once `enable wgpu_binding_array;` heads the file. SDK 1.4.363.1 carries no
+      newer Slang. Open: a separate `SLANG_VERSION` pin with per-arch release binaries and SHA256s (Slang publishes
+      linux x86_64 and aarch64, no riscv64), and which slangc `slang-compile.sh` resolves first: today
+      `$VULKAN_SDK/bin/slangc`, then `PATH`. Done when OxidANT's bindless variant of `forward.slang` compiles in the
+      image to WGSL that naga validates.
+
 ## Open — Linux arm64 and riscv64
 
-- [ ] **CON130 — prove riscv64's pkg-config isolation on AccelerANTgine** [S, ★★].
-      `riscv64_cross_env` unsets `PKG_CONFIG_PATH` and its riscv64 twin (c40797cc), and it strips the host-triplet dirs
-      from `GST_PLUGIN_PATH` (0aef805d, `test-riscv64-cross.sh:163`), so QEMU no longer opens the amd64 plugins: OxidANT
-      run 40837860172 logged 1224 such lines, and 41268857583 logs none. That run also compiled gtk4-sys. BeschleunigerBallett
-      41156999263 passed, but its raster shard does not compile gtk4-sys. Left: AccelerANTgine's `linux-riscv64.yml` last
-      ran on 2026-10-15 (38756496664), before both fixes. A dispatched run there must resolve riscv64's `gtk4.pc`.
-
 - [ ] **CON145 — `cxxbridge` in the Linux and Windows images** [S, ★★]. Found 2026-10-21 with
-      BeschleunigerBallett 7f54642c: every BB configure runs an unpinned `cargo install cxxbridge-cmd` at build time
-      (`_myproject_find_or_install_cxxbridge`, `third_party/CMakeLists.txt:103`). `CXXBRIDGE_CMD_VERSION=1.0.205` matches
-      OxidANT's lock; the two must match. **Windows:** `:winamd64`, `:winarm64`, `:winamd64-nvidia` and `:winamd64-rocm`
-      of 2026-10-28/29 carry that ARG in their history, and `Test-Container.ps1:455` asserts the binary. Left:
-      - `:latest` (web-lane tools, three arches) and the NVIDIA and ROCm variants: no Linux script installs it. An
-        AccelerANTgine GPU package check had to compile it in its container, and an OmniAccelerANT CUDA build failed
-        installing it from an incomplete offline Cargo cache. Verify the pinned binary before publication.
-      - BB's helper refuses a missing or mismatched binary in CI.
+      BeschleunigerBallett 7f54642c, whose configure ran an unpinned `cargo install cxxbridge-cmd` at build time.
+      `CXXBRIDGE_CMD_VERSION=1.0.205` matches OxidANT's lock; the two must match. **Windows:** `:winamd64`, `:winarm64`,
+      `:winamd64-nvidia` and `:winamd64-rocm` of 2026-10-28/29 carry that ARG in their history, and
+      `Test-Container.ps1:455` asserts the binary. **BB deleted that helper on 2026-11-19:** nothing read its result, and
+      Corrosion takes a `cxxbridge` at the lock's `cxx` version or builds exactly that one. Left:
+      - `:latest` (web-lane tools, three arches) and the NVIDIA and ROCm variants: no Linux script installs it, so every
+        fresh Linux or riscv64 BB build directory compiles `cxxbridge` 1.0.205 through Corrosion. An AccelerANTgine GPU
+        package check had to compile it in its container, and an OmniAccelerANT CUDA build failed installing it from an
+        incomplete offline Cargo cache. Verify the pinned binary before publication.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`
       leg under QEMU built no dependency and passed (2529 tests in 62 min). `:latest` `7d4d4129…` (hub 8119595e) is built
-      from that source; this assumes the seed carried, and nobody read its X.Yt wheels. Left: OrchestrANT's
-      `linux-riscv64.yml:24` still asks for `pinned`. It asks for `pinned pinnedt`, and a dispatched run passes both legs
+      from that source; this assumes the seed carried, and nobody read its X.Yt wheels. OrchestrANT's
+      `linux-riscv64.yml:24` asks for `pinned pinnedt` since 2026-11-20. Left: a dispatched run passes both legs
       inside 360 min.
 
       The seed covers the lock at `APP_REF`; a lock that moved since rebuilds what moved, once per leg.
+
+      The riscv64 lane is red for another reason: in `:latest` every C link fails with `cannot find
+      -lgcc_s_asneeded` and `-latomic_asneeded` (OrchestrANT 31fcdd0, `fix_cmake_link`). GCC 16.2 asks for those
+      linker scripts and the image has none. The fix is in the image, and only a rebuild proves it.
 
 - [b] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's riscv64 lane** [L, ★]. CON48's
       riscv64 consumer lanes (OxidANT, AccelerANTgine, BeschleunigerBallett) cross-build on
@@ -1456,6 +2413,14 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `frontend` extra leaves riscv64 out until then.
 
 ## Open — Windows `:winamd64`
+
+- [ ] **CON300 — fetch the Windows ORT and GenAI sources by pinned commit** [S, ★★★]. Found 2026-11-23:
+      `github.com/microsoft/onnxruntime`, `onnxruntime-genai` and `onnxruntime-extensions` answer 404, so
+      `Build-OnnxFromSource.ps1` and `Build-OnnxGenaiFromSource.ps1` cannot clone. Linux reads
+      `03-media/build/onnxruntime/build/lib/source-pins.txt` and falls back to fork networks
+      ([source pins](docs/onnxruntime-single-source.md#source-pins-and-fork-fallback)). Done when the Windows lane
+      reads the same pins, verifies each commit and builds from a fork while upstream is down. Separately, move the
+      Linux pins into `versions.env` at the next planned full rebuild, since that re-keys the whole chain.
 
 - [ ] **CON93 — the torch venv's sdists compile with VS's `cl` and cannot link against the in-tree CPython**
       **In source 2026-11-04.** `WindowsSdistCompiler.Common.psm1` shares the shim, and a sync fails on a distribution uv built with MSVC's Rich header. Proved in a
@@ -1479,7 +2444,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       Every image carries chain ORT 1.31.0, `:latest-rocm` `05518138…` included (`ONNXRUNTIME_VERSION=v1.31.0` in its
       history; OrchestrANT run 41491524238 installed its MIGraphX wheel, census PASS). Left:
       1. A real consumer session on the right device: the GPU core and provider on an AMD GPU, not the CPU twin's version.
-      2. OxidANT moves off its exact `ort` 2.0.0-rc.13 pin (`Cargo.toml:53`) to rc.14 or newer, with its own tests.
+      2. Done 2026-11-20: OxidANT f76b7f9 pins `ort` 2.0.0-rc.15 (owner OK), its inference and observant tests green.
 
       ORT configure still builds onnx from source: v1.31.0 fails on a found ONNX package with a different protobuf.
 - [ ] **CON96 — the arm64 and riscv64 children without the x86_64 host payload** [S, ★★]. Owner request
@@ -1537,6 +2502,24 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       - Next, admin only: compare that directory's node in the top layers of the default and the nvidia
         `media-tvm` (`ctr -n buildkit`, then its reparse and attribute flags).
 
+- [ ] **CON241 — VP8 through `webrtcsink` does not decode in `:winamd64`** [M, ★★★]. Found 2026-11-12 in
+      OmniAccelerANT run 43214335515, job 131178764652 ("web / ObservANT package (windows x64)"), on an
+      image that carries `gstvpx.dll` (CON183). The packaged camera service and a `gst-launch-1.0` `webrtcsrc`
+      viewer from the same image negotiate VP8 (`encoding-name=VP8`). `rtpvp8depay` gives `video/x-vp8`
+      640x480, `vp8dec` gets its sink caps and never sets src caps, neither side logs a warning, and the
+      viewer gets no 60 frames in 90 s. With H.264 only, before the image had the plugin, the same test
+      passed nine times. The image's own checks cannot see it: the VP8 check is a plain `vp8enc ! vp8dec`
+      round trip, which passes (`windows/scripts/build/Test-Container.ps1:1136-1141`), and the WebRTC loopback
+      pins `video-caps=video/x-h264` (`Invoke-GstWebRtcLoopback`,
+      `windows/scripts/modules/WindowsGstPlugins.Common.psm1:431`). So the fault is in the realtime settings
+      `webrtcsink` gives `vp8enc`, or in key-frame requests, not in plain encode and decode. Consumer
+      workaround in work: OxidANT offers H.264 first on Windows.
+      First step: run the loopback in `:winamd64` with `video-caps=video/x-vp8`; then `vp8enc` with
+      `webrtcsink`'s own encoder settings into `vp8dec`, one setting at a time, to name the one that fails.
+      Done when the smoke gate proves VP8 with `webrtcsink`'s encoder settings and a `webrtcsrc` viewer, red
+      on today's image and green on a chain's `:winamd64`, and `SourceBuild.GstreamerWebRtc.Tests.ps1` holds
+      the VP8 call with a mutation recipe. The arm64 bundle was not checked.
+
 ## Open — the Windows arm64 bundle and unpublished variants
 
 - [ ] **CON173 — reconcile and prove the GPU image architecture matrix** [L, ★★★]. A live
@@ -1558,16 +2541,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       inference on suitable hardware; keep CPU images and tags independent.
 
 - [ ] **CON108 — the Windows arm64 device runs OrchestrANT's Flet tests** [S, ★].
-      **Pins moved 2026-11-04** to flet and flet-desktop 1.0.5 and msgpack 1.2.4, per OrchestrANT `fae0b2f`, hashes checked against its lock and PyPI. Left: a `:winarm64`
-      carrying them, `flet flet-desktop` on OrchestrANT's `Stage-Arm64Tests.ps1` install line, and a device run without the skips.
-      `Stage-Arm64Tests.ps1` stages from `:winarm64`'s `PYTHON_WHEELS`, which has no Flet, so
-      `test_view.py`, `test_flet_viewer.py` and `test_streaming.py` skip on the device. flet,
-      flet-desktop, oauthlib and repath are pure Python; msgpack 1.2.3 has a cp315 `win_arm64`
-      wheel. Add them to the store and to OrchestrANT's staging list.
-      **Store:** the closure (flet/flet-desktop 1.0.4, httpx, httpcore, h11, anyio, rich, markdown-it-py, mdurl, oauthlib,
-      repath, msgpack) as `PYTEST_WINDOWS_ARM64_*`, in `:winarm64` `2f537246…` of 2026-10-28 (hub 30365bcf). Left:
-      OrchestrANT's lock is at flet 1.0.5 while `versions.env` pins 1.0.4, so the store must follow it; OrchestrANT's staging
-      list (`Stage-Arm64Tests.ps1:44`); a device run without those skips.
+      `test_view.py`, `test_flet_viewer.py` and `test_streaming.py` skipped on the device because `:winarm64`'s
+      `PYTHON_WHEELS` had no Flet. The store carries the closure as `PYTEST_WINDOWS_ARM64_*`: `:winarm64` `f0a860fa…`
+      (revision `946c1637e`) has flet and flet-desktop 1.0.5 and msgpack 1.2.4. OrchestrANT's `Stage-Arm64Tests.ps1`
+      installs `flet flet-desktop`. **Pins moved 2026-12-02** to flet 1.1.4 (CON321), the version OrchestrANT's lock
+      holds. Left: a `:winarm64` carrying 1.1.4 and a device run without those skips.
 - [b] **CON30 — The `:winarm64` bundle** [L, ★]. Blocked on hardware and owner
       decisions.
       - The aarch64 ASan runtime ships in the bundle since 2026-10-03: VS 2026's MSVC
@@ -1586,7 +2564,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
         the first-touch deps - ships in the wheel store since 2026-10-03, SHA-
         pinned; upstream builds no cp314 wheel the bundle's own interpreter
         could use), Flutter, classic TensorRT, TAPPAS.
-      - The bundle EXECUTES on hardware since 2026-10-03 (Snapdragon X, summy-server; the
+      - The bundle EXECUTES on hardware since 2026-10-03 (Snapdragon X, win-1; the
         gate is `windows/scripts/build/Test-Arm64Bundle.ps1`, nine steps then, eighteen and floor eighteen since 2026-10-12):
         HailoRT-CLI 5.4.0, GStreamer 1.29.2 (`gst-inspect` + a videotestsrc->fakesink
         pipeline), `iree-run-module`, and the bundle's own Python 3.14.7 importing
@@ -1641,17 +2619,16 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
         prints `401` (read 2026-11-04; the public package prints `200`, a missing one `403`); `DOCKER_CONFIG="$(mktemp -d)"
         nerdctl pull ghcr.io/kataglyphis/kataglyphis_beschleuniger-stages:cross-media-nvidia-amd64` fails `denied`, while
         a logged-in `nerdctl manifest inspect` of it succeeds.
-      - **For the owner: delete the old public stage tags.** All three still resolve (read 2026-11-04; a delete is
-        restorable for 30 days):
+      - Done (owner approval 2026-11-24): the three old public stage tags are deleted. A dry run first selected
+        exactly these three versions; afterwards all three tags answer 404, and `:winarm64` and `:latest-nvidia`
+        resolve unchanged. The legacy packages `kataglyphis_beschleuniger_windows2025` and `_test` went the same day.
+        The digests, kept for a 30-day restore:
         `cross-toolchain-nvidia-amd64` `sha256:af3245773499e0287ccded76d35aefa3560d34c217635e9ae8fedc8d20c7dffd`,
         `cross-media-nvidia-amd64` `sha256:d2d11dbbb50bc5eb8cb070b7597761428c9123786cd7f42d15ebdfeb02935ce6`,
         `cross-android-nvidia-amd64` `sha256:e495e70dd62456f68f07f92ae2ef409e3ca1a869f609093295b8fa649c2b0e70`.
-        With a PAT holding `read:packages` and `delete:packages` (`GHCR_TOKEN` or `docker login`): `bash
-        linux/host-config/ghcr-delete-tags.sh cross-toolchain-nvidia-amd64 cross-media-nvidia-amd64
-        cross-android-nvidia-amd64` (dry run), then the same with `GHCR_DELETE_TAGS_CONFIRM=1`. Their untagged
-        predecessors go with the weekly `ghcr-cleanup.yml` prune once 14 days old.
-      - Open: `ghcr-cleanup.yml` prunes only the public package; on `-stages` its `MIN_TAGS=10` guard would
-        refuse three tags, so untagged stage versions stay there (private, storage free today).
+        Their untagged predecessors go with the weekly `ghcr-cleanup.yml` prune once 14 days old.
+      - Done (owner decision 2026-11-24): `ghcr-cleanup.yml` also prunes `-stages`, with `MIN_TAGS=3`. A local dry run
+        planned 30 of 36 versions for deletion and kept the 6 tagged ones.
 - [b] **CON42 — DeepStream in `:latest-nvidia`: what is left after the publish** [M, ★]. **Done:** DeepStream 9.1
       ships in every amd64 nvidia build (owner 2026-10-07, full TensorRT 10), published 2026-10-11 (`:latest-nvidia`
       index `810f36b3…`, amd64 `23e3cc9e…`). **The GPU run on the published image passed on 2026-10-12** (RTX 2080,
@@ -1677,16 +2654,301 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
         carries the tree; the owner approved staging the libraries on 2026-11-04.
       Renovate reports `DEEPSTREAM_VERSION` (github-releases, report-only); the pin stays on 9.1.0.
 
+## Open — shared C++ gates from the BeschleunigerBallett comparison
+
+The owner's decisions of 2026-11-21 on the comparison of BeschleunigerBallett's C++ setup with AccelerANTgine's and
+OmniAccelerANT's (D1 to D12, all as recommended). Pieces two or more repos call land here first; each consumer then
+moves its pin. The consumer steps are in the three repos' BACKLOGs.
+
+- [ ] **CON293 — one `::error` line per failed gate, and the named-parts pattern** [S, ★; owner D7]. **In source
+      since 2026-11-21:** `gates.sh` writes `::error title=<batch>: <gate>::` and, where `$GITHUB_STEP_SUMMARY` is
+      writable, a summary row for each failed gate (`test-gates-annotations.sh`, two recipes); the container action
+      passes `GATES_GITHUB_ANNOTATIONS=1`, because `GITHUB_ACTIONS` would also change the tools' own behaviour inside.
+      No reusable Linux C++ lane: `shared-script-libraries.md` describes BeschleunigerBallett's pattern (one step per
+      part, `if: !cancelled()` plus the part's own build outcome, uploads guarded with `hashFiles`). Left: a red
+      consumer run that shows the annotation.
+- [b] **CON296 — a bridge import helper for the first consumer bridge** [S-M; owner D4]. `kataglyphis_import_bridge_crate`
+      beside `kataglyphis_configure_corrosion_target`: imports LOCKED, uses an unwinding profile outside Debug and
+      checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
+      override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
+      `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
+
 ## Open — hub tooling and the dev host
+
+- [ ] **CON302 — NSIS setup beside MSI and MSIX** [L, ★★]. Owner decisions 2026-11-24. Today only AccelerANTgine
+      and BeschleunigerBallett ship an NSIS setup, built by CPack with whatever makensis the Windows image floats to.
+      OxidANT, OrchestrANT and OmniAccelerANT ship MSI and MSIX only, and no gate reads an NSIS setup.
+      Decided:
+      - Build in the Windows container beside WiX and makeappx. OmniAccelerANT packages its app on the host
+        runners, so it needs a pinned NSIS there as well.
+      - Test-sign now with a per-build test certificate, the setup and its uninstaller both. Use a real certificate
+        with a cloud-HSM key before shipping to end users. The PFX password stays in the environment, never in the
+        `!finalize` command line.
+      - End-user apps only: OxidANT first as the pilot, then OrchestrANT CPU, OmniAccelerANT with ObservANT, then the
+        CMake repos. No libraries (WebDavClient, ModelANT), no GPU variant until it is measured, and
+        jotrockenmitlocken only once it has a Windows lane.
+      - Defaults: an x86 stub on both architectures with an architecture check; per-machine; a setup that finds an
+        MSI install of the same product stops with a message (non-zero exit when silent); the file is
+        `<stem>-setup.exe`; a licence page (LICENSE plus the MSVC notice); CMake repos stay on CPack.
+      - Releases already publish only after every lane is green (`release.yml` needs every lane); the setup joins
+        through the collect pattern.
+      - The x64 setup refuses to run on ARM64. It stops with a message that names the arm64 setup, and a silent
+        run exits nonzero.
+      - Test-signed setups go into GitHub Releases at once; the owner chose this against the recommendation to wait
+        for the real certificate. The release collect step takes the test-signed `-setup.exe` too, and the release
+        notes say the publisher is a test certificate until the real one exists.
+      - The compressor is zlib. LZMA's stub code is CPL-1.0, so it ships only once a source-availability notice
+        exists.
+      - No PATH entry for the pilot.
+      - OxidANT's Start-menu shortcut starts `gui` in NSIS, and in MSI and MSIX as well.
+      Found 2026-11-25: the released setups AccelerANTgine v0.0.3 and BeschleunigerBallett v1.6.0 were built with
+      NSIS 3.13, so both CVEs were already fixed there. But both ship the LZMA stub (7-Zip: `Method = LZMA:23`,
+      `SubType = NSIS-3 Unicode`), CPack's default. Owner decision: switch to zlib and release again.
+      `kataglyphis_cpack_common` now sets `CPACK_NSIS_COMPRESSOR` to `zlib` (92aba7707). AccelerANTgine's setup reads
+      `Method = Deflate` since its pin moved (its run 45809448365); BeschleunigerBallett's v1.7.x setups were not
+      read.
+      Steps, in order:
+      1. Phase 0, measure in Windows CI (owner: the Windows session, after its four Windows lanes have proven their
+         final commit). The Windows lanes start only on `workflow_dispatch` or `workflow_call`, so
+         dispatch on purpose. Measure the image's makensis version, how 7-Zip lists a setup, whether makensis takes
+         the one-frame PNG `.ico`, time, RAM and size of zlib on OrchestrANT's 0.56 GB bundle (and of `/SOLID lzma`
+         for the day it has its notice), the NVIDIA
+         DirectML bundle size, and whether Start-menu shortcuts work in a Server Core container.
+         The probe is `windows-nsis-probe.yml` with `Measure-NsisSetup.ps1` (2026-11-25); it measures everything above
+         except the NVIDIA DirectML bundle size, which needs a released NVIDIA bundle and stays open.
+         First run (2026-11-25, run 45669420315): the image carries makensis v3.13 and it takes the one-frame PNG
+         `.ico`. Both compressors failed on OrchestrANT's bundle: makensis is not long-path aware and could not open
+         a `hydra\test_utils` file past 260 characters under a long temp root, so a packager must build from a
+         short root and check the bundle's longest path. Without `SetShellVarContext all` the shortcut went into the
+         user's Start menu. Rerun 45678590167 from the short root `C:\np` (longest path 205 characters) passed:
+         the 525 MB bundle packs with zlib to a 190 MB setup in 61 s at 52 MB peak RAM, which 7-Zip lists as
+         `Deflate`, not solid. `/SOLID lzma` gives 127 MB in 173 s at 135 MB (`LZMA:23`, solid). With
+         `SetShellVarContext all` a silent install in Server Core creates the all-users shortcut and the
+         uninstaller removes it. Open: the NVIDIA DirectML bundle size.
+      2. Pin makensis at 3.12 or later (owner: the Windows session, after the same proof; it changes
+         the Windows image files and `versions.env`): 3.11 fixes CVE-2025-43715, 3.12 fixes CVE-2026-42171, Scoop ships 3.13.
+         First read which NSIS built the setups AccelerANTgine and BeschleunigerBallett already released; below
+         3.12 makes this a security fix, and those setups are rebuilt and released again. The pin goes in
+         `versions.env` with a SHA256 and is installed in the final stage of `windows/Dockerfile`, so a bump
+         rebuilds one stage. Record it in the toolchain manifest, give Renovate a custom datasource (the tags are
+         `v313`, not semver), add a `bump_tools.py` spec, and list the stub's licences (zlib, bzip2, CPL-1.0 for
+         LZMA) in `deps.json` and `license_obligations.py`. Pin or record 7-Zip too: the licence reader needs it.
+         Done in the source on 2026-11-25, not yet in an image (the owner holds the Windows rebuild): `NSIS_VERSION`
+         3.13 and `NSIS_WINDOWS_ZIP_SHA256`, `Install-Nsis.ps1` in the final stage into `C:\nsis` (first on PATH,
+         `NSISDIR` set), the Test-Container check, `custom.nsis`, `spec_nsis`, the `deps.json` row with CPL-1.0 and
+         bzip2-1.0.6. Two deviations: provenance is `C:\nsis\kataglyphis-provenance.json`, because the toolchain
+         manifest is written in base; and base keeps scoop's floating `extras/nsis` until its next rebuild, since
+         removing it re-keys the whole chain. 7-Zip stays unpinned for now. At that base rebuild,
+         `Invoke-DownloadWithRetry` also takes a `-UserAgent` and `Install-Nsis.ps1` moves onto it: SourceForge serves
+         HTML to the helper's browser user agent, and both shared modules sit above base's Visual Studio layer.
+      3. The hub module `WindowsNsis.Common.psm1` with a template and `kataglyphis-common.nsh`: a stable uninstall
+         key, the upgrade, the MSI guard and the architecture check. Pester tests go through an invoker seam, and
+         `Invoke-PackagerTool` must be exported. `Resolve-MakensisExe` fails on any version but the pin, since
+         GitHub runners carry their own NSIS.
+         **In source 2026-11-26:** `WindowsNsis.Common.psm1` (`Resolve-MakensisExe`, `Assert-NsisPayloadPath`,
+         `New-NsisFileList`, `Invoke-NsisPackage`), `windows/scripts/nsis/setup.nsi` and `kataglyphis-common.nsh`,
+         `Invoke-PackagerTool` exported, `Nsis.Common.Tests.ps1` (9 cases, host-portable) and eleven `windows-lane.nsis-*`
+         recipes, plus the shared `Assert-PackagerInput` and `New-PackagerParentDirectory` in `WindowsMsix.Common`. The uninstaller deletes only the files it listed. Both architectures' setups compile with the pinned
+         makensis 3.13 on a Windows host; no setup was run, since a per-machine install changes the host.
+         Left: a silent install, upgrade, refusal and uninstall run in a Windows container, and the OxidANT pilot.
+      4. The gates' NSIS branches: package licence, binary equality, MSVC notice, ORT licences and
+         `New-PortableBundle`, which copies an `.exe` today only beside a same-stem `.msi` or `.zip`. Linux tests
+         use a fake 7z; the real one runs in the Windows lane. The device install job has no checkout, so a module
+         call there needs the module in the artifact or a sparse hub checkout; consumers on old pins keep the
+         inline block. After an uninstall only `Uninstall.exe` may remain.
+         **In source 2026-11-26:** both Python verifiers read a `-setup.exe` through `7z -tNsis` (installed paths,
+         `$` entries excluded, case duplicates refused, an exact extraction); `Get-NsisSetupFileNames` and
+         `Test-NsisSetup` in `WindowsMsiLicense.Common` feed the MSVC notice gate and both ORT censuses;
+         `New-PortableBundle` checks and ships a setup found by its header, of any name; the device job fails on
+         any file but `Uninstall.exe` after the uninstall. `test_package_nsis_setup.py`, `Nsis.PackageGates.Tests.ps1`
+         and fifteen recipes; the verifiers read the hub's real test setups on a Windows host. The device job stays
+         inline and has no test of its own; its first run on AccelerANTgine's or BeschleunigerBallett's arm64
+         lane is its proof.
+      5. `Invoke-AuthenticodeSign`: the signtool part of `Invoke-MsixSign`, format-neutral, with `-Require` so a
+         failed signature stops the build, plus a small script for makensis's `!finalize` and `!uninstfinalize`.
+         **In source 2026-11-26:** `Invoke-AuthenticodeSign` and `Assert-AuthenticodeSigner` in `WindowsMsix.Signing`
+         (`Invoke-MsixSign` delegates to it), `windows/scripts/nsis/Invoke-NsisSign.ps1` behind `!finalize` and
+         `!uninstfinalize` with `= 0`, and the `SignPfx` setup key, which also checks the signer of the written setup.
+         The password stays in `MSIX_PFX_PASSWORD`/`MSIX_CERT_PASSWORD`; signtool's `/p` is now redacted in the build
+         log, which printed it in plain text before. On a Windows host a real makensis 3.13 build test-signed and
+         timestamped setup and uninstaller, and a wrong password stopped makensis with no setup written. Left: the
+         OxidANT pilot with a per-build test certificate.
+      6. `CPackCommon.cmake`: a version-free uninstall key (old versioned entries stay once; the release notes say
+         so), `NSIS_DEFAULT ON|OFF` beside `WIX_DEFAULT`, the combined licence page, and a short file name or a path
+         length check. CPack signs through `CPACK_NSIS_EXECUTABLE_PRE_ARGUMENTS`; a hub `NSIS.template.in` is needed
+         only to change `.onInit` or the registry view.
+      6a. The CPack setups that already ship: `cmake/CPackCommon.cmake` sets `CPACK_NSIS_COMPRESSOR` to zlib since
+         2026-11-25 (above), so no LZMA stub ships at a pin that carries it.
+      7. The pilot, OxidANT: `-SkipNsis` reaches `Invoke-WindowsLane.ps1` and `Build-GpuCandidate.ps1`, the payload
+         is `$payloadFiles` plus the exe, the release pattern is `*/packages/*-setup.exe`. The Start-menu shortcut
+         runs `gui`, so the MSI and MSIX shortcuts change in the same commit; no PATH entry. Install the x64 setup on
+         the bare runner (`host-command`), because the image carries every DLL; then arm64 on the device.
+         **In OxidANT 2026-11-27 (4890c0a), its Windows round running:** `Build-Windows.ps1`'s NSIS Setup step
+         builds `kataglyphis_cli-<VERSION>-<arch>-setup.exe` into `dist/windows-<arch>/packages/`. The payload is the
+         verified portable bundle rather than `$payloadFiles`, so the setup installs what the zip ships. A per-build
+         `New-TestSigningCertificate` signs it, its random password only in `MSIX_PFX_PASSWORD`; the MSI guard reads
+         `wix/main.wxs`'s UpgradeCode; the MSI (`Arguments='gui'`) and MSIX (`uap10:Parameters="gui"`) shortcuts start
+         `gui` too. The bundle now ships `licenses/msvc-runtime/` (`Copy-MsvcRuntimeNotice`), and the licence page
+         appends its notice. The licence verifier, the ORT licence check and `Assert-PackageMsvcRuntimeNotice` grade the
+         written setup. OxidANT's `Test-NsisSetup.ps1` installs, upgrades, runs and uninstalls the x64 setup on the bare
+         runner; the hub's device job does the arm64 one through `installed-run-command`. The release collects
+         `*-setup.exe`. Left: the green Windows round; OxidANT's MSI and MSIX payloads still lack the MSVC notice; and
+         `Test-NsisSetup.ps1` and the device job's inline install are two copies of one check, which the second
+         consumer turns into one hub script.
+      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (the hub takes
+         `WindowsAppInstallers.Common` with `Manufacturer` as a parameter, a runner action installs pinned WiX and
+         NSIS, and ObservANT's hooks add a local-subnet firewall rule and an all-users Startup shortcut that the
+         uninstaller removes), then the CMake repos.
+      Open for the owner: nothing. The owner answered all five questions on 2026-11-24 (see Decided):
+      - ~~whether the x64 setup refuses to run on ARM64 or only warns~~: it refuses.
+      - ~~whether test-signed setups go into a Release~~: yes, at once, against the recommendation.
+      - ~~a PATH entry for Python apps~~: none for the pilot; a pinned EnVar plugin stays an option for later.
+      - ~~the compressor~~: zlib until the CPL-1.0 notice exists.
+      - ~~OxidANT's Start-menu argument `gui` in MSI and MSIX too~~: yes, in the same change.
+
+- [ ] **CON303 — the remaining docs phases** [L, ★★]. Owner decisions 2026-11-24, after the docs audit. The first
+      phase is in: the narrowed priority 4, `writing-docs.md`, `glossary.md`, `decisions.md` and the `doc-prose`
+      ratchet. Each later phase lowers the census rows it improves, in the same commit.
+      - Move the dates and ids out of instructions, page by page, into `docs/decisions.md`.
+      - Slim the hub `AGENTS.md` toward 6000 words. Its lines ~42-441 are one-liners appended under "Project
+        priorities"; each moves to the page that owns it, and the "Copied X carries Y" lines become data for the
+        copy-coverage gate.
+        First pass done 2026-11-26: 26,270 to 12,299 words; the one-liners moved to their owner pages
+        (`docs/INDEX.md` § Invariants by topic). Second pass done 2026-11-27: 7,321 words. The Linux Build
+        Rules, Validation, Container Architecture, Quick Reference and Build Workflow bodies keep only the
+        rule and a link, and every moved invariant table is a bullet list, one clause per sentence. Word
+        budget done 2026-11-27: 5,194 words, under the 6000 target; Caching discipline, Repo Map, Shell
+        safety, Push and Publish, Background jobs and Documentation Maintenance moved to their owner pages.
+        Next: a wording pass over the invariant lists, whose items still use the old terse terms
+        ("retain", "carry"); and the Companion files table as a data file that
+        `verify_script_copy_coverage.py` reads (a larger change).
+      - Split `code-quality-tooling.md`, `failure-modes.md`, `windows-builds.md` and `dependency-updates.md` into
+        pages under about 800 lines.
+      - Bring each consumer's `AGENTS.md` toward 3000 words, with a "Common tasks" block at the top, and seed its
+        census (`verify_doc_prose.py --root . --seed`) and its README census (`verify_readme_length.py --root .
+        --seed`).
+      - Done 2026-11-24: `readme-length` holds every root README to 700 words and 160 characters a line (owner
+        decision); badge lines and lines that are only a link are exempt. A README over them has census rows that
+        may only fall. The hub README now fits both: 98 lines, 563 words, no line over 160 characters.
+      - Let `doc-dupes` also compare passages within one page; a doubled block in `code-quality-tooling.md` went
+        unseen.
+      - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
+
+- [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
+      --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On
+      2026-11-25 one call wrote 185 of 550 keys; 115 versions move only by `--write-all` or by hand. In order:
+      1. Drift: `LLVM_COMMIT`, `TVM_COMMIT`, the ORT and GenAI Windows source commits, ORT's Dawn tag and
+         `LIBVPX_MESON_COMMIT` stay while Renovate moves their owner. Each gets a spec extra or a Renovate
+         digest hint that moves it in the same call. Done for `LLVM_COMMIT` and `TVM_COMMIT` (safe-tier specs
+         of the tag Renovate wrote) and `LIBVPX_MESON_COMMIT` (its wrap's branch head and archive SHA256, once per
+         GStreamer version). Open: the ORT and GenAI commits are held and their upstream answers 404 (CON280);
+         Dawn comes from ORT's `deps.txt` on the same upstream.
+      2. Done 2026-11-26: `source-pins.txt`'s ORT and GenAI rows take tag and commit from `versions.env`
+         through `sync_versions.py` (`source_pins.py`); `--check` fails a row that differs or is missing.
+      3. The report tier and plain MANUAL pins with a feed move to the safe tier, each with its oracle.
+      4. Owner-decided pins (majors, WiX, CUDA architectures, Windows base) get an approval option inside the
+         same call instead of a hand edit; they never move silently.
+      5. Base's floating scoop tools get pins at the next base rebuild, which re-keys the Visual Studio layer.
+
+- [ ] **CON280 — github.com/microsoft/onnxruntime answers 404** [S, ★★]. Since about 2026-11-17 22:20Z the
+      repository, its API and its release assets are gone, with `onnxruntime-genai` and other Microsoft ONNX repos;
+      third-party reports only, no statement from Microsoft or GitHub; pip and NuGet still serve the packages. Seen in
+      the Windows lane's `patch-drift` job (`Test-PatchesApplyClean.ps1`, every ORT patch `FAIL (clone)`, on e48e46a1
+      and f529753c). Every source build that clones `https://github.com/microsoft/onnxruntime(-genai).git` fails the
+      same way until it returns: the cross chain, the Windows media stages. No local checkout of v1.31.1 exists on the
+      Pi dev host.
+      **Owner decisions 2026-11-18:** (1) once the repos are back, the family keeps private mirrors of the pinned ORT
+      and GenAI tags under Kataglyphis, which source builds try first; (2) until then `Test-PatchesApplyClean.ps1`
+      reports a patch whose upstream answers 404 as `NOT CHECKED`; the incoming warning-only verdict is retained
+      here as history, but required acceptance now fails when this evidence remains missing after exact-commit
+      fallback. The original ORT and GenAI commit/version identities are verified through reviewed ROCm and
+      CodeLinaro transports respectively; maintained private mirrors and independent final-source CI remain open.
+      Done when the mirrors exist and the builds read them.
+
 
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
       Left separately, before a release: the installer's licence wording for the end-user terms.
-- [ ] **CON228 — the MSVC runtime notice's end-user paragraph is a draft** [S, ★]. The notice itself shipped
-      2026-11-06 ([`third-party-licenses.md` § The MSVC runtime notice](docs/third-party-licenses.md#the-msvc-runtime-notice));
-      the paragraph on the installers' licence page stays a draft until someone qualified has read it.
+      **Read 2026-11-26** from the latest x64 release payloads (byte scan of every `.dll`/`.exe`/`.pyd`):
+      AccelerANTgine v0.0.3, OxidANT v2.3.4, OmniAccelerANT and ObservANT v2.2.1 and BeschleunigerBallett v1.6.0 ship
+      no GPL binary. OrchestrANT v0.0.32 ships the image's FFmpeg n9.0.2 in `runtime/Lib/site-packages/cv2/bin`
+      (`avcodec-63` … `swscale-10`, `av_license()` = `GPL version 3 or later`; configured `--enable-gpl
+      --enable-version3 --enable-libx264 --enable-libx265`, x264 linked into `avcodec`) beside `msvcp140.dll` and
+      `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
+      other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
+      exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
+      **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
+      texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
+      MSVC runtime still needs someone who can judge it; until then the question stays open here.
+      **Owner decisions 2026-11-26 (how):** the texts come from the image, copied from the exact source trees into
+      `C:\runtime\licenses\{ffmpeg,x264,x265}`, and the packager carries them; a package gate refuses `avcodec-*.dll`
+      without them, armed for a consumer when its hub pin and the image both carry the change. The source offer is the
+      exact source archives attached to every release that ships the image's FFmpeg, named with their sha256 in the
+      package, not a written offer and not upstream links.
+      Steps: 1. the image ships texts and sources; 2. the Python app bundle carries them beside `cv2\bin`'s FFmpeg
+      DLLs, and a package gate refuses `avcodec-*.dll` without them; 3. `release-publish` attaches the archives.
+      **Step 1 in source 2026-11-26, not in an image (the owner holds the Windows rebuild):**
+      `Publish-NativeSourceOffer` (`WindowsSourceOffer.Build.psm1`, a leaf only the FFmpeg RUN mounts, so the ONNX RUN
+      keeps its key) writes `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d}`, `share\sources\ffmpeg\` (the exact
+      archives, x264 as `git archive` of the pinned commit, the build scripts and patches, `sources.json`,
+      `SOURCE-OFFER.txt`) and `provenance\ffmpeg.json`; the smoke gate checks it with `Get-NativeSourceOfferFinding`.
+      The BtbN fallback writes none, so the gate refuses that image. Found on the way: the FFmpeg tarball is a GitHub
+      tag archive with no pinned SHA-256 (`download_verified_file`'s rule), now recorded in the offer but still unpinned.
+      **Step 2 in source 2026-11-26:** `WindowsSourceOffer.Common.psm1` (`Copy-NativeSourceOffer`,
+      `Assert-PackageSourceOffer`); `New-PythonAppBundle.ps1` copies the offer after cv2's closure through
+      `Copy-PythonAppFfmpegOffer`, and `New-PythonAppPackage.ps1` checks the ZIP, MSI and MSIX against the image's bytes.
+      An image without the manifest warns and passes, so OrchestrANT stays green until the rebuild; the smoke gate keeps
+      a newer image from losing it. Not run: an MSI or MSIX build and a real image. Left: step 3, the release archives.
+      **Step 3 in source 2026-11-26:** `Export-NativeSourceArchive` writes the archives, build scripts, patches and
+      `ffmpeg-sources.json` to `packages/source-offer/`, which OrchestrANT's `*/packages/*` already collects. The
+      collector ships a byte-identical copy from several lanes once and proves each index complete with
+      `check-source-offer.py`; `Publish-NativeSourceOffer` refuses one name twice. No consumer change. Not run: a real
+      release.
+      **FFmpeg pin in source 2026-11-27:** `FFMPEG_SHA256` (the tag archive's stream hash) and `FFMPEG_TAG_COMMIT`
+      in `versions.env`. Linux's `fetch-ffmpeg.sh` and Windows' `Assert-FfmpegTarballStream` check the archive, and
+      Linux's git fallback must land on the commit; `spec_ffmpeg_tag_commit` moves both after Renovate. It re-keys
+      the Linux compiler image and the Windows FFmpeg stage, so it landed with a rebuild. Not run: a real FFmpeg build
+      on either lane. CON227 stays open for the legal question beside the MSVC runtime.
 - [ ] **CON229 — every Windows compile through a cache** [M, ★★★]. Owner requirement (2026-11-05: everything is cached). The hub's sccache build (0.19.0+965c019.pr2809) carries the #2862 fix, so ORT's `onnxruntime_providers_cuda_llm` no longer runs nvcc bare.
+  Later measurement, 2026-11-15: the complete `d9f129af` CUDA repeat has 6,304
+  primary hits, including 605 NVCC hits, zero misses/cache errors/compiler failures
+  and 605 unclassified non-cacheable compilations. Its five exports, all parent
+  chains, 2,492 unchanged source files and six cache identities are audited. The
+  same-source full producer supplies HailoRT 246 and GenAI 207 C/C++ hits; GenAI
+  still runs CUDA directly. These dated receipts close the required G2 repeat,
+  while the uncached paths and unexplained GStreamer counters keep CON229 open.
+  The `a7ba976b` standalone HailoRT pass exports successfully but has no aggregate
+  cache counters. Its shared session start, advanced stderr snapshot and upload
+  drain are now explicit; a new product-build measurement is still required.
+  The `0a822337` ROCm TVM/IREE RUN ends with a 9,995-hit WebDAV snapshot and zero
+  misses/cache errors; earlier 3,323 and 9,914 checkpoints are not added. Native
+  and Python CPU gates, ROCm code-object generation and both IREE GIL-disabled
+  imports pass, but the image export fails on import/disk-full retries.
+  The extracted multi-platform QNN SDK was still in that layer. Its required
+  in-layer scrub now has regression and mutation coverage. The `6235d8b4`
+  retry actually exports TVM/IREE with 9,995 cumulative C/C++ hits and zero
+  misses/cache errors/compile failures, then stops before merge at 30.8/45 GiB.
+  Its native TVM-FFI metadata is incorrectly labelled `0.1.dev1`; the scoped
+  version correction and real metadata gate need new product-build receipts.
+  The later `ee49f2dd` prefix passes all 11 images through media merge: TVM-FFI
+  metadata is `0.1.14.post0` in both installations, and TVM retains 9,995 C/C++
+  hits with zero misses/errors/failures. GStreamer reports 4,892 hits, 18 misses,
+  103 cache errors and 32 compilation failures, whose causes remain unclassified.
+  Standalone OpenCV plugin stats/stop wiring needs a new producer receipt; the
+  original full trace was lost by a diagnostic `--no-cache` export. Retained
+  log exports must consume an ARG nonce instead, including read-only mounts.
+  Final-source CI, all complete lanes and device acceptance remain open.
+  The full `93019e36` NVIDIA retry records 1,656 C/C++ hits but rejects all 605 CUDA calls on the separated `--std c++20` value. The working repair joins that option without changing C++20, warnings or architectures; a local actual-argv replay now records typed CUDA/PTX/CUBIN/device-code hits. The complete plugin and remote-cache repeat remain open.
+  The later `6737933a` ONNX pass compiles and stages the CUDA plugin, with 299 CUDA and 616 CUBIN hits, zero non-cacheable calls and zero cache/compile errors. Both cache levels report 3,733 writes without failure. Its full product run then stops at the protobuf comment defect; a normal full retry and forced CUDA repeat are still required. The [resource page](docs/windows-build-resources.md#persistent-compile-cache-sccache) separates each stage and the retained raw-counter limits.
       Done 2026-11-06: the `cuda_llm` exemption is gone (CHANGELOG). The nvidia chain of 2026-11-06 compiled ORT's CUDA RUN through sccache, MoE kernels included: 4937 compilations, 0 failures, 4330 WebDAV writes; 1663 hits (25 %) on a freshly rebuilt toolchain. `Test-CudaCache.ps1` passed on that toolchain (4 misses, then 4 hits). The warm reruns of 2026-11-07 hit: ORT's CUDA RUN 5993 hits, 0 misses (PTX, CUBIN and nvcc 100 %, 30:26 against 2:00:39 cold), OpenCV's 3355 hits, 1 miss. Still open: 289 failed S3 writes in the cold RUN.
+      Checked 2026-11-09: #2862 remains open and #2809 is merged; the pin is unchanged. The ARM64 goal at `7c575e34`
+      rebuilt GStreamer with real compiler hits; after the disk refusal and selected cleanup, the full retry
+      passed local smoke and publish gates. Native ARM64 device acceptance remains separate. The
+      [resource page](docs/windows-build-resources.md#persistent-compile-cache-sccache) records the counters and limits.
+      The source `5bd443ea` forced ONNX repeat now supplies real typed CUDA-plugin configuration hits:
+      6,304 hits, zero misses/errors/failures, with 605 non-cacheable compilations retained.
+      The audited full NVIDIA continuation reaches the final image; its disk-stopped parent
+      still has raw exit 1. These counters do not close the per-stage uncached gaps below.
       What still compiles outside sccache, from the chain logs of 2026-11-05/06 (rocm, nvidia, arm64), longest first:
 
       | Stage | Step | Uncached share | Reason | Possible fix |
@@ -1719,8 +2981,13 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       the next image and verify the secret-scan gate without network access on each
       supported image architecture. This observation does not establish that the online
       bootstrap fails or describe the current mutable registry tag.
-- [ ] **CON223 — a smaller Linux image for lanes that need no toolchain** [L, ★★]. Chain work. `:latest` takes about
-      72 GB unpacked, so a 72 GB `ubuntu-26.04` runner cannot hold it and a job: WebDavClient run 41731774668 and
+      **Owner decision 2026-11-20:** yes, offline linting is part of the contract. In source the same day:
+      `install-lint-tools.sh` installs gitleaks at the pin on amd64 and arm64 (a real arm64 run reported 8.30.1 and
+      found its planted token), the smoke's `FACT lint-tools` and the contract row carry it. The published `:latest`
+      `abb3030d…` (revision `8634dbd6`) is built from it. Left: the secret-scan gate with networking off on amd64 and
+      arm64.
+- [ ] **CON223 — a smaller Linux image for lanes that need no toolchain** [L, ★★]. Chain work. `:latest` is 38 GB unpacked
+      (12.5 GB of layers, measured 2026-11-27), and a pull takes about twice that on disk, so a 72 GB `ubuntu-26.04` runner cannot hold it and a job: WebDavClient run 41731774668 and
       OmniAccelerANT's docs run 41731757638 ran out of disk. Done when docs and pure-Python lanes pull an image that
       fits that runner with its job, gated like `:latest`.
 
@@ -1787,3 +3054,198 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       and #41123 (multi-platform) land. The Dart-only pilot is in: OmniAccelerANT
       953d6f6, `Invoke-DartChecks.ps1 -Engine wslc`, analyze 146 s against nerdctl's
       371 s, format + test 23 s against 32 s (2026-10-06).
+
+- [ ] **CON253 — Home Assistant keeps the cameras' model time, and warns when it rises** [S, ★★]. Found by the
+      audit of 2026-11-12: no performance budget covers the Pi-class boards the cameras run on, as the
+      perf-host baselines are for one desktop CPU. ObservANT's `/healthz` already reports `model_ms`,
+      `capture_fps` and `cpu_percent`, and `linux/homeassistant/config/configuration.yaml` polls each of the
+      three cameras' `/healthz` every 30 s and reads none of the three. The cameras run the installed
+      release, so this watches the field after the fact; it is no gate.
+      First step: three sensors per camera with a `state_class`, so the recorder keeps long-term statistics;
+      an alert when the daily median of `model_ms` rises by about 25 %; and `model_ms` in the 21:00 summary
+      (`catcam_evening_summary` in `automations.yaml`).
+      Later, once ObservANT's `/healthz` names its `backend` and `execution_provider`, which is OxidANT's
+      change: a sensor for each, so a silent fall back to tract shows (not double-checked).
+      **In source 2026-11-19:** three sensors per cam, the day and week medians and `catcam_model_time_rise` in
+      `packages/catcam_performance.yaml`, `model_ms` in the 21:00 summary, the README rows; Home Assistant's
+      `check_config` passes it. Deployed to the live instance on 2026-11-19 (owner's leave that day, applied as a
+      patch over its uncommitted lines; all 16 entities registered). Left: from 2026-11-26, a week of `model_ms` per
+      camera, then fire `catcam_model_time_rise` once with a test value (Developer tools, set a day median).
+      Done when `linux/homeassistant/README.md` lists the sensors under "The cat cams", the live instance has
+      kept a week of `model_ms` for each camera, and the alert has fired once on a test value.
+- [ ] **CON340 — a real restore of the NAS backups, once a quarter; the first by 2027-03-01** [S, ★★★]. The weekly
+      backup reads its copies back (`linux/ansible/scripts/backup_verify.py`), but without the age key, which is
+      in the password manager and never on pi-1. So nothing proves a bundle decrypts or a copy restores. By hand,
+      on a machine other than pi-1, by 2027-03-01 and then by each 1 June, 1 September and 1 December:
+      mount the NAS share and decrypt the newest `secrets/pi-1/*.tar.gz.age` with the key
+      (`age -d -i backup-key.txt ... | tar -tzf -` lists it). Open the Semaphore and Grafana SQLite snapshots in it
+      (`pragma integrity_check`). Open the newest Home Assistant `.tar` and check its `backup.json` has the expected
+      date; an onboarding test instance restoring it is the full proof. List the Borg mirror with
+      `borg list` and the passphrase from the bundle's `configuration.json`.
+      Done when each of the four restored or listed, the date is noted here, and the next date is set.
+      Steps in `linux/ansible/README.md#restoring`.
+- [ ] **CON326 — AccelerANTgine: split `bind_onnx`, which the C++ initialiser fix revealed** [S, ★★]. The fixed
+      `lang_units.py` (2026-11-30, owner: fix the scanner, re-baseline once) stops taking `::` in a trailing return
+      type for a member initialiser list. At develop 9339520b it reads AccelerANTgine's oversized C/C++ functions
+      as 4, not 11; seven of the old eleven were swallowed neighbours (`plugin_library_path` read 228 lines, is
+      36). Newly visible: `Bindings/python/kataglyphis_bindings.cpp:158 bind_onnx` (171 lines). Still over 80:
+      `bind_yolo` (152), `bind_text` (90), `Test/commit/webrtc_streamer_test.cpp:99 TEST` (101). Work in
+      AccelerANTgine, after its hub gitlink reaches the fix. Done when its `quality-report.sh` lists no
+      `bind_onnx` over 80 lines.
+- [ ] **CON325 — BeschleunigerBallett: two functions the C++ initialiser fix revealed** [S, ★]. The same scanner
+      fix keeps BB's oversized C/C++ count at 86 (develop c54318fa) but moves two rows:
+      `ASManager::getBlasHandles` (read 126, is 8) and `ASManager::tlasInstances` (read 106, is 25) were swallowing
+      `Src/GraphicsEngineVulkan/renderer/accelerationStructures/ASManager.cpp:177 ASManager::compactBLAS` (117
+      lines) and `Src/GraphicsEngineVulkan/vulkan_base/PipelineBuilder.cpp:109 PipelineBuilder::buildState` (87).
+      Work in BB, after its hub gitlink reaches the fix. Done when neither is over 80 lines. OxidANT, OrchestrANT,
+      OmniAccelerANT and ANThology read the same count before and after the fix and need no row.
+
+## Open — OmniAccelerANT target parity (owner plan 2026-11-30)
+
+The hub's and ModelANT's share of OmniAccelerANT's target-parity plan; the IDs in brackets are that plan's, and the
+app's rows are in its `BACKLOG.md` § *Open — target parity*. Owner decisions that bind here: the agent loop is Rust
+in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#milestone-0-groundwork-in-the-hub-and-modelant));
+no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
+
+- [ ] **CON308 — tool calls in the family text contract (TP-W6.1)** [S, ★★★]. The cases are in
+      `shared/contracts/openai-tool-calls.json` and the tiny model's `tool_cases` (2026-12-01;
+      `test-openai-stream-lines.sh` fails readers that drop, merge or reorder a call). OrchestrANT replays it
+      (`e6e1e38`, `test_tool_calls_contract.py`, `test_geniex_toolcall_shim.py`). Left: OmniAccelerANT's endpoint
+      reader replays the file; OxidANT's replay is TP-W6.2.
+- [ ] **CON309 — espup and ESP-IDF in `:latest`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
+      `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
+      ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything
+      in the image). Done when `:latest` builds all three firmware trees offline and a smoke gate builds one.
+- [ ] **CON332 — GPU GenAI beside a GPU consumer's ORT: CUDA GenAI for NVIDIA, D3D12Core for DirectML** [M, ★★].
+      Split from CON310 (done 2026-11-30): `Copy-ChainGenAiBeside` stages the CPU chain GenAI only. An NVIDIA package
+      needs the image's CUDA GenAI build, and GenAI's DirectML path loads `D3D12Core.dll` from its own directory
+      (`Build-OnnxGenaiFromSource.ps1` copies it into the GenAI install). Done when the GPU candidates of
+      OmniAccelerANT stage them and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU.
+      What each GPU package's decode runs on today (read 2026-12-02; OmniAccelerANT's receipt records it in
+      `results.json`): Linux NVIDIA ships the image's CUDA-built `libonnxruntime-genai.so` without
+      `libonnxruntime-genai-cuda.so`, which a `cuda` decode loads; Windows NVIDIA ships `onnxruntime-genai.dll`
+      without `onnxruntime-genai-cuda.dll`; Windows AMD (`dml`) lacks `D3D12Core.dll`
+      beside it; Linux AMD has no GenAI route: OxidANT's `genai::Provider` is `cpu`, `cuda` or `dml`
+      (OxidANT BACKLOG, *GenAI on MIGraphX*).
+- [ ] **CON333 — the shipped GenAI's llguidance carries anyhow 1.0.98 and crossbeam-epoch 0.9.18 until the next image
+      build** [S, ★★★]. llguidance 94fa3912's `Cargo.lock` pins RUSTSEC-2026-0190 (anyhow, fixed in 1.0.103) and
+      RUSTSEC-2026-0204 (crossbeam-epoch, fixed in 0.9.20), and both link into `libonnxruntime-genai.so` and
+      `onnxruntime-genai.dll`. Both lanes now build the pinned llguidance as GenAI's FetchContent source with
+      `shared/upstream/llguidance/patches/0001`, and `check-cargo-lock.py` refuses another version before and after
+      the build. Done when `:latest`, `:winamd64` and `:winarm64` are published from a build that ran the check.
+- [ ] **CON311 — the live check runs inference on a published app (TP-W0.3)** [S, ★★★]. `check-live-site.js`
+      checks boot, files, model bytes and isolation headers only, so nothing proves detection or text on the live
+      `/app/`. Add a mode that detects two cats in `two_cats.jpg` and decodes the tiny model (`defg`) in the
+      published app's worker. Done when the docs job's live check fails on a published app whose worker cannot load
+      ORT Web.
+- [ ] **CON312 — Firefox and WebKit for Playwright in `:latest` (TP-W8.2)** [M, ★★]. After CON137 (the Python
+      package without its browser download): Playwright's Firefox and WebKit builds, pinned and in the image, so the
+      app's browser suites run in all three engines. Done when the image smoke opens a page in each.
+- [b] **CON313 — the libhailort packaging contract (TP-W7.3)** [M, ★]. Which libhailort files a consumer ships with
+      which licence texts; the host's `hailo_pci` DKMS and video group; the flatpak device argument; the Windows
+      driver (never run on a device, [hailo-support.md](docs/hailo-support.md)). x64 ships it opt-in and unverified
+      (owner). Blocked on OxidANT's Hailo backend (its TP-W7.2). Done when a shared check refuses a package without
+      the texts or with a host-only library.
+- [ ] **CON314 — productize the `:winamd64-rocm` MIGraphX plugin EP (TP-W11.3)** [M, ★]. Settles CON256 (e): the
+      owner wants Windows consumers on `migraphx-ep.dll` beside DirectML. Give it a contract (name, root variable,
+      licence texts), a stage gate and a parity receipt on the RX 9070 XT under Windows. Done when the published
+      `:winamd64-rocm` carries it under that contract.
+- [b] **CON315 — the detector as a HEF for Hailo-10H, in ModelANT (TP-W7.1)** [L, ★]. ModelANT, which has no
+      backlog of its own. Compile DEIM-D-FINE-N with Hailo's Dataflow Compiler, int8 calibration, a contract against
+      the fp32 model; whether DEIM compiles is unknown. Blocked on the owner accepting the Dataflow Compiler's EULA.
+      Done when a ModelANT release carries the HEF and its contract passes on a Pi 5 AI HAT+ 2.
+- [ ] **CON327 — the chain GenAI install carries its own licence texts** [S, ★★★]. Found 2026-11-30 (TP-W2.1):
+      `/usr/local/lib/onnxruntime-genai` in `:latest` and the `:winamd64` GenAI root hold no LICENSE, no
+      ThirdPartyNotices.txt and no llguidance licence. The chain wheel has none either. OmniAccelerANT therefore took them
+      from forks at the pinned commit d01b2441 while `microsoft/onnxruntime-genai` answered 404, and its inventory still
+      lacks the Rust crates llguidance links in (owner: generate them from llguidance's pinned Cargo.lock). Install the
+      texts from the source tree GenAI is built from, plus the llguidance crate texts, as the ORT wheel licences are.
+      In source since 2026-11-30: `genai_install_licenses` (Linux) and `Install-GenaiLicense` (Windows) install GenAI's
+      LICENSE, ThirdPartyNotices.txt and llguidance's LICENSE under `licenses/onnxruntime-genai`, and the Linux artifact
+      gate requires the first two. Since 2026-12-02 both lanes also stage the llguidance crate texts into
+      `llguidance-crates/` with a `manifest.json` of hashes, which the Linux gate requires. Left: a chain that
+      publishes them, the consumer switch. Done when both images' GenAI roots carry them and a consumer stages them
+      by hash instead of keeping copies.
+- [ ] **CON328 — the Linux GenAI install drops the unused `libllguidance.so`** [S, ★]. `:latest` still installs
+      `lib/libllguidance.so` beside `libonnxruntime-genai.so`, though GenAI links llguidance statically (no NEEDED
+      entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). In source
+      since 2026-11-30: `60-build-genai.sh` removes it and the GenAI artifact gate fails on one. Left: a chain that
+      publishes it. Done when the Linux install has no `libllguidance*` and the image smoke checks that.
+- [ ] **CON329 — `:latest`'s riscv64 cross GCC 16 assembles with binutils that reject its `-march`** [M, ★★].
+      Found 2026-11-30: in `:latest` (revision 8634dbd6) `riscv64-linux-gnu-gcc a.c` fails with
+      `Fatal error: invalid -march= option: 'rv64imafdcv_zicond_..._zvl64b'`. GCC 16.2.0 under
+      `/opt/gcc-16.2.0` drives the distro `/usr/bin/riscv64-linux-gnu-as`, which is older than the extensions GCC 16
+      enables by default. Its `libgcc_s_asneeded.so`/`libatomic_asneeded.so` linker scripts sit in
+      `/opt/gcc-16.2.0/riscv64-linux-gnu/lib`. Clang is the lanes' riscv64 compiler, so this hits only direct GCC
+      cross users. Done when a plain C and C++ cross compile with the image's riscv64 GCC links, and the toolchain
+      smoke covers it.
+- [ ] **CON318 — publish a `:latest` with 08fd3314b (riscv64 GCC without LIBRARY_PATH)** [S, ★★]. The published
+      `:latest` was built 2026-11-26 (revision 8634dbd6), before the fix of 2026-11-28, so OrchestrANT's riscv64
+      on-request job still fails `fix_cmake_link` with `cannot find -lgcc_s_asneeded` (run 46169799489, hub issue
+      #276). The owner chose the next planned image build over an extra one (2026-11-30). Done when a `:latest` with
+      08fd3314b is published and OrchestrANT's riscv64 job is green, which closes #276.
+- [ ] **CON317 — the ORT and GenAI source fetch when `github.com/microsoft` answers 404** [S, ★★★]. On 2026-11-30
+      `git ls-remote` and the API answered "Repository not found" for `microsoft/onnxruntime` and
+      `microsoft/onnxruntime-genai` (`microsoft/llguidance` and `microsoft/vscode` answered). GenAI's fallback
+      `CodeLinaro/onnxruntime-genai` has no tag past v0.9.1, so a rebuild cannot fetch `ONNXRUNTIME_GENAI_VERSION`
+      v0.19.0; the forks `Liquid4All` and `amd-mingw` carry its release commit d01b2441. Re-check first: a transient
+      outage needs nothing. If it persists, fetch by the pinned commit from a fallback that has it, for ORT too
+      (`linux/scripts/03-media/build/onnxruntime/build/lib/common.sh`, `Build-OnnxGenaiFromSource.ps1`). Done when
+      both fetches name a reachable source that holds the pinned commit.
+- [ ] **CON319 — XNNPACK and DNNL in the Windows chain ORT** [M, ★★]. Found 2026-11-30 in a local `:winamd64`
+      (created 2026-10-17; re-check the current tag first): OxidANT's `kataglyphis_py_bridge` offers OmniAccelerANT's
+      device names `xnnpack` and `dnnl` on Windows, and ORT 1.31 there answers "XnnpackExecutionProvider is absent from
+      the loaded ONNX Runtime" (DNNL alike), while `cpu`, `auto` and `tract` find both cats. OrchestrANT's
+      `tests/unit/detector/test_oxidant_two_cats.py` skips the two devices for it. Done when both register in
+      `:winamd64` and those cases run there instead of skipping.
+- [ ] **CON321 — a Python extension for Android in `:latest`: OrchestrANT's APK (owner 2026-11-30)** [L, ★★★].
+      OrchestrANT takes OmniAccelerANT's devices through OxidANT's `kataglyphis_py_bridge` (PyO3 module
+      `orchestrant._oxidant`, OrchestrANT `native/`); on Android that is tract only, as OmniAccelerANT's. The image has
+      Flutter, the SDK and NDK 30 (`versions.env`), but no Flet build toolchain (`flet build apk`) and no Android
+      CPython headers or `libpython` for PyO3's cross build (`PYO3_CROSS_LIB_DIR`) to `aarch64-linux-android`.
+      Re-derive against the current `:latest` first. Done when `:latest` builds OrchestrANT's APK with the module
+      offline and the emulator smoke detects both cats in `two_cats.png` on tract.
+      Re-derived 2026-12-01 on a local `:latest` (created 2026-11-26): `/opt/venv` has `flet`, `flet-desktop` and
+      `flet-web` 1.0.5 but no `flet-cli` (`flet build` tries to pip-install it and fails on the read-only venv);
+      Flutter 3.50.1, JDK 21, NDK 30, rustup target `aarch64-linux-android` only; the emulator image is
+      `google_apis;x86_64`. Flet 1.0.5's `flet build` needs, each fetched at build time unless pre-seeded: Flutter
+      major.minor 3.44 (`.fvmrc` 3.44.8; Flet 1.1.x wants 3.47, none wants 3.50), exactly JDK 17, the
+      `flet-build-template.zip` of its release, and serious_python 5.0.0's python-build release 20260921 (CPython
+      3.14.7, the default; 3.12–3.14 only, so not the image's 3.15): `python-android-dart-3.14.7-<abi>.tar.gz`
+      (arm64-v8a sha256 `a60e8905a4844c7f3329178daabb54fa1966bc6ab3d81b318266fa6bf83e43d9`, 11 MB, carries
+      `libpython3.14.so` and no headers) plus dart-bridge 1.10.0's `libdart_bridge-android-<abi>-py3.14.so`, cached
+      under `FLET_CACHE_DIR`. PyO3 needs no headers: a `PYO3_CONFIG_FILE` naming that `libpython3.14.so` links the
+      module; `python-android-mobile-forge-3.14.7.tar.gz` (277 MB) is only needed for a sysconfigdata cross build.
+      The x86_64 emulator needs the module for `x86_64-linux-android` too. Owner decisions 2026-12-01: the newest
+      Flet, built with the image's own Flutter 3.50 (no second Flutter SDK) and the pinned JDK 21 (no JDK 17), so
+      Flet's version checks have to accept or be pointed at those; the APK carries arm64-v8a and x86_64 (second
+      Rust target, CPython tarball and module build); Gradle and pub are warmed by one `flet build apk` of a stub
+      app at image build time.
+      Implemented 2026-12-02, awaiting the image build: `06-packaging/install-flet-build.sh` (package stage, amd64)
+      puts flet-cli 1.1.4 behind `flet-build`, seeds `FLET_CACHE_DIR`, warms `/opt/gradle` and `/opt/pub-cache`,
+      stages `/opt/android/python/<abi>/{lib/libpython3.14.so,pyo3-config.txt}` and adds `x86_64-linux-android`
+      (`docs/consumer-image-contract.md#flet-builds-android-apks-offline`). Proven in the local `:latest` by hand:
+      a stub APK for both ABIs on Flutter 3.50.1 and JDK 21, then again under `--network none`, and a PyO3 0.30
+      cdylib linked to `libpython3.14.so` for both targets. Left: (1) a real image build, watching the
+      `flet-build` step's time and the layer size (the probe's Gradle home was 5.7 GB before pruning);
+      (2) done 2026-12-02: OrchestrANT's `flet` pins and the hub's `FLET_VERSION` are 1.1.4; (3) OrchestrANT's Android
+      Python dependencies, which the wheelhouse does not cover, so a fully offline build needs them seeded or
+      vendored; (4) a contract row or smoke that runs `flet-build` in the shipped image; (5) the emulator smoke
+      with both cats on tract.
+- [ ] **CON335 — googletest in every image, so a consumer's gtest configure downloads nothing** [M, ★★★].
+      Found 2026-12-01: OmniAccelerANT's plugin gtest fetches `googletest-1.18.0.tar.gz` from GitHub's release
+      assets at CMake configure (`packages/kataglyphis_native_inference/{linux,windows}/CMakeLists.txt`,
+      `FetchContent`), and three Windows jobs failed on it with HTTP 618 (runs 46646311873, 46644310368,
+      46659120018). Put the pinned googletest source (or a built GTest config package) into `:latest`,
+      `:winamd64` and `:winarm64` and name it in `versions.env`, so a consumer sets
+      `FETCHCONTENT_SOURCE_DIR_GOOGLETEST` or `find_package(GTest CONFIG)`. Done when the plugin gtest configures
+      offline in all three images.
+- [ ] **CON336 — sccache serves a C++-module consumer's stale object after an imported module's layout changes** [M, ★★★].
+      Found 2026-12-01 on BeschleunigerBallett `ci/claude-uploads-v2` (130a51e0): after a build of its v1, a
+      `Build-Windows-Container.ps1 -FreshContainer` build had 25 C/C++ cache misses and crashed every engine start
+      with an ASan heap-buffer-overflow in `UploadQueue::UploadQueue`. `UploadQueue.ixx` had grown, but
+      `VulkanRenderer.cpp`, which imports it, had not changed; sccache returned v1's object. Configuring with
+      `-DCOMPILER_CACHE=` and rebuilding fixed it. Hub part done 2026-12-02: `sccache_module_buster` and
+      `Get-ModuleInterfaceBuster` (`docs/build-cache-tiers.md` § Module interfaces and the cache key). Left: each
+      consumer's build driver exports `SCCACHE_C_CUSTOM_CACHE_BUSTER` from it (BeschleunigerBallett, OxidANT,
+      OmniAccelerANT), and the v1 to v2 rebuild with the buster passes ASan. The stale entry is on the shared WebDAV level.

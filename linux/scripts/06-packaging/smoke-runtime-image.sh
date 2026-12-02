@@ -9,6 +9,9 @@ source "${_SCRIPT_DIR}/check-ort-provenance.sh"
 source "${_SCRIPT_DIR}/check-free-threaded-wheels.sh"
 source "${_SCRIPT_DIR}/check-gpu-runtime.sh"
 source "${_SCRIPT_DIR}/check-python-runtime.sh"
+source "${_SCRIPT_DIR}/check-arch-isa.sh"
+source "${_SCRIPT_DIR}/check-intel-gpu-userspace.sh"
+source "${_SCRIPT_DIR}/check-ort-runtime.sh"
 
 NERDCTL_BIN="${NERDCTL_BIN:-nerdctl}"
 
@@ -284,65 +287,6 @@ check_app_wheel_smoke() {
     echo ""
 }
 
-_rt_run_python_probe() {
-  local variable="$1" tag="$2" program="$3"
-  shift 3
-  _rt_run -e "${variable}=${program}" "$@" bash -lc "$(smoke_python_probe_command "${variable}" "${tag}")"
-}
-
-# Both probes require an OK sentinel; only GenAI may be absent from an image.
-_rt_native_python_verdict() {
-  local kind="$1" out="$2" rc="$3" target_arch="$4" sentinel tag
-  local -A _rt_native_tags=([onnx]=ONNX-EP [genai]=GENAI-BIND)
-  local -A _rt_native_names=([onnx]='onnxruntime session check' [genai]='onnxruntime-genai binding check')
-  local -A _rt_native_nouns=([onnx]=provider [genai]=binding)
-  local -A _rt_native_successes=([onnx]='onnxruntime executed a real graph on-target' [genai]='onnxruntime-genai native binding exercised on-target')
-  local -A _rt_native_failures=([onnx]='onnxruntime InferenceSession FAILED on the generated Add graph' [genai]='onnxruntime-genai binding check FAILED')
-  tag="${_rt_native_tags[${kind}]}"
-  printf '%s\n' "${out}" | sed 's/^/  /'
-  sentinel="$(printf '%s\n' "${out}" | grep -Eo "${tag} (OK|FAIL|SKIP|ABSENT):.*" | head -1 || true)"
-  if [ -z "${sentinel}" ]; then
-    fail "${_rt_native_names[${kind}]} exited ${rc} but printed NO ${tag} sentinel (${target_arch}) -- the generated program did not run; an exit 0 here means python got an EMPTY stdin, not a working ${_rt_native_nouns[${kind}]}"
-  elif [ "${rc}" = 0 ]; then
-    case "${sentinel}" in
-      "${tag} OK:"*) pass "${_rt_native_successes[${kind}]} (${target_arch}) -- ${sentinel}" ;;
-      *) fail "${_rt_native_names[${kind}]} exited 0 but reported '${sentinel}' (${target_arch}) -- a non-OK verdict must never pass" ;;
-    esac
-  elif [ "${rc}" = 3 ]; then
-    case "${kind}" in
-      onnx) fail "onnxruntime/numpy not importable in the runtime image (${target_arch}) -- the HEALTHCHECK imports onnxruntime, so this is a defect: ${sentinel}" ;;
-      genai) echo "  SKIP: onnxruntime_genai not installed in this image (${target_arch}); presence is asserted by ARCH-PARITY, not here" ;;
-    esac
-  else
-    fail "${_rt_native_failures[${kind}]} (${target_arch}, rc=${rc}): ${sentinel}"
-  fi
-}
-# A pass needs the ONNX-EP OK: sentinel: an empty SMOKE_ONNX_PY makes `python -` exit 0 having run nothing.
-check_onnx_execution_provider() {
-  local image_tag="$1"
-  local target_arch="$2"
-    echo "--- Functional: onnxruntime InferenceSession (generated Add graph) ---"
-    local out rc
-    out="$(_rt_run_python_probe SMOKE_ONNX_PY ONNX-EP "$(smoke_minimal_onnx_py)" 2>&1)" \
-      && rc=0 || rc=$?
-    _rt_native_python_verdict onnx "${out}" "${rc}" "${target_arch}"
-    echo ""
-}
-
-# A pass needs the GENAI-BIND sentinel in the output, not exit 0 (docs/gen1-riscv64-genai.md).
-check_genai_binding() {
-  local image_tag="$1"
-  local target_arch="$2"
-    echo "--- Functional: onnxruntime-genai native binding (GEN1) ---"
-    local expect_version out rc tiny_py="${_SCRIPT_DIR}/../lib/tiny-genai-model.py" tiny_src=""
-    expect_version="$(_rt_versions_env_pin ONNXRUNTIME_GENAI_VERSION)"
-    if [ -s "${tiny_py}" ]; then tiny_src="$(cat "${tiny_py}")"; else fail "no tiny GenAI model generator at ${tiny_py}"; fi
-    out="$(_rt_run_python_probe SMOKE_GENAI_PY GENAI-BIND "$(smoke_genai_py)" -e "GENAI_TINY_MODEL_PY=${tiny_src}" \
-      -e "GENAI_EXPECT_VERSION=${expect_version}" -e "GENAI_EXPECT_ARCH=${target_arch}" 2>&1)" && rc=0 || rc=$?
-    _rt_native_python_verdict genai "${out}" "${rc}" "${target_arch}"
-    echo ""
-}
-
 # Asserts pinned versions, not just imports; pin owners: docs/cross-build-verification.md#in-image-smoke-tests-need-a-built-image-not-part-of-preflight
 check_ml_version_pins() {
   local image_tag="$1"
@@ -480,7 +424,7 @@ check_rust_toolchain() {
 }
 
 # Consumer contract. See docs/consumer-image-contract.md#the-contract
-_CONSUMER_CONTRACT_ROWS="ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev"
+_CONSUMER_CONTRACT_ROWS="ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time"
 
 # Staged-or-every-run-pays rows. See docs/consumer-image-contract.md#what-the-image-stages-so-a-run-does-not
 _consumer_present_verdict() {
@@ -601,15 +545,15 @@ else
   printf 'FACT web-lane-tools no\n'
 fi
 PROBE
-  _consumer_ort_env_probe; _consumer_test_runtimes_probe; printf '%s\n' 'echo CCPROBE_DONE'
+  _consumer_ort_env_probe; _consumer_test_runtimes_probe; _consumer_gnu_time_probe; printf '%s\n' 'echo CCPROBE_DONE'
 }
 
 # CON50's browser and emulator, run as the image user: docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing
 _consumer_test_runtimes_probe() {
   cat <<'PROBE'
 _qa=""
-for _t in cargo-audit cargo-deny cargo-tarpaulin; do
-  _qa="${_qa} ${_t}=$("${_t}" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+for _t in cargo-audit cargo-deny cargo-tarpaulin cargo-mutants; do
+  _qa="${_qa} ${_t}=$(cargo "${_t#cargo-}" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 done
 case "${_qa}" in
   *=[0-9]*) printf 'FACT cargo-qa-tools yes\n' ;;
@@ -657,8 +601,8 @@ if [ -x "${_emu}/emulator" ]; then
 else
   printf 'FACT android-emulator no\n'
 fi
-printf 'FACT lint-tools shellcheck=%s hadolint=%s\n' "$(shellcheck --version 2>/dev/null | sed -n 's/^version: //p')" \
-  "$(hadolint --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+printf 'FACT lint-tools shellcheck=%s hadolint=%s gitleaks=%s\n' "$(shellcheck --version 2>/dev/null | sed -n 's/^version: //p')" \
+  "$(hadolint --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" "$(gitleaks version 2>/dev/null | grep -oE '[0-9.]+' | head -1)"
 printf 'ENV uv-cache-seed %s\n' "${PYTHON_UV_CACHE_SEED:-}"
 printf 'FACT uv-cache-seed %s\n' "$(bash /opt/scripts/packaging/uv-cache-seed.sh verify "${PYTHON_UV_CACHE_SEED:-/nonexistent}" 2>&1 | tail -1)"
 printf 'FACT gtk4-dev %s\n' "$(bash -c 'source /opt/scripts/packaging/package-image-wiring.sh && verify_gtk4_dev_surface' 2>&1 | tail -1)"
@@ -1117,7 +1061,6 @@ _parity_exempt() {
 # Exactly one onnxruntime flavour per arch; $2/$3 are the image's ENABLE_NVIDIA/ENABLE_AMD.
 _parity_ort_flavor() {
   [ "${2:-false}" = "true" ] && { printf '%s' 'onnxruntime_gpu'; return 0; }
-  [ "${3:-false}" = "true" ] && { printf '%s' 'onnxruntime_migraphx'; return 0; }
   case "$1" in
     amd64)         printf '%s' 'onnxruntime_dnnl' ;;
     arm64|riscv64) printf '%s' 'onnxruntime_webgpu' ;;
@@ -1212,8 +1155,7 @@ done' 2>/dev/null)"; then
     # ORT: exactly one distribution, and the one this arch is meant to have.
     local ort_have ort_want
     ort_have="$(printf '%s\n' "${wheels}" | grep -E '^onnxruntime(_[a-z0-9]+)?$' | grep -v '^onnxruntime_genai$' | tr '\n' ' ' || true)"
-    ort_want="$(_parity_ort_flavor "${target_arch}" "$(printf '%s\n' "${probe}" | sed -n 's/^NVIDIA //p')" \
-      "$(printf '%s\n' "${probe}" | sed -n 's/^AMD //p')")"
+    ort_want="$(_parity_ort_flavor "${target_arch}" "$(printf '%s\n' "${probe}" | sed -n 's/^NVIDIA //p')")"
     case "$(printf '%s' "${ort_have}" | wc -w)" in
       1) if [ "${ort_have% }" = "${ort_want}" ]; then
            pass "ARCH-PARITY: exactly one onnxruntime distribution, ${ort_want} as the table expects (${target_arch})"
@@ -1384,6 +1326,8 @@ _shipped_truth_probe() {
   _probe_actual_versions
   _probe_venv_inventory
   _probe_elf_and_sonames
+  _probe_amd64_baseline
+  _probe_intel_gpu_userspace
 }
 
 # No exemption or SKIP arm; a deliberately unadvertised key goes in verify_advertised_keys.py's EXCUSED.
@@ -1503,25 +1447,6 @@ run_shipped_truth_probe() {
   echo ""
 }
 
-# riscv64 ISA gate: one OK|BAD|SKIP <lib> <attr> line per shipped object.
-_rvv_verdicts() {
-  local probe="$1" lib attr n=0 cc vcc=0
-  cc="$(_smoke_probe_values "${probe}" RVCC | head -1)"
-  # Demand vector only once the image's own toolchain defaults to it; before that plain objects are expected.
-  case "${cc}" in rva23*|*gcv*|*_v|*_v_*) vcc=1 ;; esac
-  while read -r lib attr; do
-    [ -n "${lib}" ] || continue
-    n=$((n + 1))
-    case "${attr}" in
-      "")        printf 'SKIP %s no ISA attribute could be read\n' "${lib}" ;;
-      *_v1p0*)   printf 'OK %s %s\n' "${lib}" "${attr}" ;;
-      *)         if [ "${vcc}" = "1" ]; then printf 'BAD %s %s\n' "${lib}" "${attr}"
-                 else printf 'OLD %s %s\n' "${lib}" "${attr}"; fi ;;
-    esac
-  done < <(_smoke_probe_values "${probe}" RVARCH)
-  [ "${n}" -gt 0 ] || printf 'NONE - -\n'
-}
-
 # Shared shipped-truth records count only explicit OK and BAD results.
 _shipped_truth_verdict_rows() {
   local pass_prefix="$1" pass_suffix="$2" parser="$3" renderer="$4" empty_failure="${5:-}"
@@ -1548,27 +1473,6 @@ _shipped_truth_verdict_gate() {
     return 0
   fi
   _shipped_truth_verdict_rows "${pass_prefix}" "${pass_suffix}" "${parser}" "${renderer}" "${empty_failure}"
-}
-
-_rvv_verdict_line() {
-  local verb lib attr
-  read -r verb lib attr <<< "$1"
-  case "${verb}" in
-    BAD)  fail "RVV: ${lib} was built WITHOUT the vector extension (${attr}) -- the image's own glibc requires it, so this object is below the platform baseline. See docs/riscv64-rva23-baseline.md" ;;
-    SKIP) echo "  ~~   ${lib}: ${attr}" ;;
-    OLD)  echo "  ~~   ${lib} predates the RVA23 switch (${attr}); the image's own gcc has no vector default either" ;;
-    NONE) fail "RVV: the probe found none of the objects it checks -- a vacuous pass, not a green image" ;;
-  esac
-}
-
-# C: riscv64 objects must carry the vector extension Ubuntu's own userland requires.
-check_riscv64_isa() {
-  local image_tag="$1" target_arch="$2"
-  [ "${target_arch}" = riscv64 ] || return 0
-  echo "--- SHIPPED-TRUTH C: riscv64 ISA of the shipped objects ---"
-  _shipped_truth_verdict_gate \
-    "riscv64 ISA gate could not run: the in-image probe never printed RTPROBE_DONE" \
-    "RVV: all " " checked object(s) carry v1p0" _rvv_verdicts _rvv_verdict_line
 }
 
 # Pure verdict function for the soname-precedence gate.
@@ -2287,26 +2191,26 @@ report(){ if [ "$2" = 0 ]; then echo "  OK  $1"; else echo "  XX  $1"; sed "s/^/
 # C: hello (compile+link+RUN, verify stdout)
 printf "#include <stdio.h>\nint main(void){puts(\"c-ok\");return 0;}\n" > "$d/c.c"
 { "$cc" -O2 "$d/c.c" -o "$d/c" 2>"$d/e" && [ "$("$d/c")" = c-ok ]; }; report "C   hello (stdout=c-ok)" $?
-# C: pthreads
 printf "#include <pthread.h>\nstatic void* w(void*a){*(int*)a=42;return 0;}\nint main(void){pthread_t t;int v=0;pthread_create(&t,0,w,&v);pthread_join(t,0);return v==42?0:1;}\n" > "$d/th.c"
 { "$cc" -O2 "$d/th.c" -o "$d/th" -pthread 2>"$d/e" && "$d/th"; }; report "C   pthreads (-pthread)" $?
-# C: libm
 printf "#include <math.h>\nint main(void){double x=sqrt(2.0)*sqrt(2.0);return (int)(x+0.5)==2?0:1;}\n" > "$d/m.c"
 { "$cc" -O2 "$d/m.c" -o "$d/m" -lm 2>"$d/e" && "$d/m"; }; report "C   libm (-lm)" $?
 # C: libatomic (64-bit atomics; riscv64 requires the runtime lib)
 printf "#include <stdio.h>\nint main(void){long long v=0;__atomic_fetch_add(&v,42,__ATOMIC_SEQ_CST);return v==42?0:1;}\n" > "$d/a.c"
 { "$cc" -O2 "$d/a.c" -o "$d/a" -latomic 2>"$d/e" && "$d/a"; }; report "C   libatomic (-latomic)" $?
+# C: a scrubbed-env harness has no LIBRARY_PATH; riscv64 then lost -lgcc_s_asneeded and -latomic_asneeded
+{ env -u LIBRARY_PATH "$cc" -O2 "$d/a.c" -o "$d/a0" -latomic 2>"$d/e" && "$d/a0"; }; report "C   link without LIBRARY_PATH (-latomic)" $?
 if [ -n "$cxx" ]; then
 # C++: hello (compile+link+RUN libstdc++, verify stdout)
 printf "#include <iostream>\nint main(){std::cout<<\"cxx-ok\"<<std::endl;return 0;}\n" > "$d/x.cpp"
 { "$cxx" -O2 "$d/x.cpp" -o "$d/x" 2>"$d/e" && [ "$("$d/x")" = cxx-ok ]; }; report "C++ hello (stdout=cxx-ok)" $?
+{ env -u LIBRARY_PATH "$cxx" -O2 "$d/x.cpp" -o "$d/x0" 2>"$d/e" && [ "$("$d/x0")" = cxx-ok ]; }; report "C++ link without LIBRARY_PATH" $?
 # C++: exceptions + STL -- regression guard for the -idirafter wrapper fix
 printf "#include <vector>\n#include <string>\n#include <stdexcept>\n#include <algorithm>\nint main(){std::vector<std::string> v{\"c\",\"a\",\"b\"};std::sort(v.begin(),v.end());std::string j;for(auto&s:v)j+=s;try{throw std::runtime_error(\"x\");}catch(const std::exception&e){j+=e.what();}return j==\"abcx\"?0:1;}\n" > "$d/e.cpp"
 { "$cxx" -O2 "$d/e.cpp" -o "$d/ex" 2>"$d/e" && "$d/ex"; }; report "C++ exceptions+STL (throw/catch/sort)" $?
 # C++: std::thread
 printf "#include <thread>\n#include <atomic>\nint main(){std::atomic<int> n{0};std::thread t([&]{n=42;});t.join();return n==42?0:1;}\n" > "$d/t.cpp"
 { "$cxx" -O2 "$d/t.cpp" -o "$d/tt" -pthread 2>"$d/e" && "$d/tt"; }; report "C++ std::thread" $?
-# C++: link-time optimization
 printf "int sq(int x){return x*x;}\nint main(){return sq(7)==49?0:1;}\n" > "$d/l.cpp"
 { "$cxx" -O2 -flto "$d/l.cpp" -o "$d/l" 2>"$d/e" && "$d/l"; }; report "C++ LTO (-flto)" $?
 # C++: the header abseil includes, libasan+libubsan NEEDED ((8>>c) is a UBSan call under C++20 too); RUN only natively
@@ -2380,8 +2284,7 @@ DSV_WIRED=1 DS_ROOT="${root}" DS_TRT_PREFIX="${trt}" bash /opt/scripts/framework
 }
 
 main() {
-  local image_tag="${1:-}"
-  local target_arch="${2:-}"
+  local image_tag="${1:-}" target_arch="${2:-}"
 
   if [ -z "${image_tag}" ]; then
     echo "Usage: $0 <image-tag> [target-arch]" >&2
@@ -2392,10 +2295,7 @@ main() {
     target_arch="$(smoke_host_arch)"
   fi
 
-  echo "=== Runtime Image Smoke Test ==="
-  echo "Image: ${image_tag}"
-  echo "Arch: ${target_arch}"
-  echo ""
+  printf '=== Runtime Image Smoke Test ===\nImage: %s\nArch: %s\n\n' "${image_tag}" "${target_arch}"
 
   check_image_availability "${image_tag}" "${target_arch}"
   check_trivial_command "${image_tag}" "${target_arch}"
@@ -2412,8 +2312,10 @@ main() {
     check_torchless_sentinel "${image_tag}" "${target_arch}"
     check_app_wheel_smoke "${image_tag}" "${target_arch}"
     check_onnx_execution_provider "${image_tag}" "${target_arch}"
+    check_webgpu_factories "${image_tag}" "${target_arch}"
     check_ml_version_pins "${image_tag}" "${target_arch}"
     check_genai_binding "${image_tag}" "${target_arch}"
+    check_ort_run_paths "${image_tag}" "${target_arch}"
     check_iree_native "${image_tag}" "${target_arch}"
     check_ffmpeg "${image_tag}" "${target_arch}"
     check_flutter "${image_tag}" "${target_arch}"
@@ -2424,13 +2326,12 @@ main() {
     check_manifest_tree_arch "${image_tag}" "${target_arch}"
     check_setuid_inventory "${image_tag}" "${target_arch}"
     check_size_observability "${image_tag}" "${target_arch}"
-    check_venv_bytecode "${image_tag}" "${target_arch}"
-    check_relocatable_python "${image_tag}" "${target_arch}"
+    check_python_runtime "${image_tag}" "${target_arch}"
     check_arch_parity "${image_tag}" "${target_arch}"
     run_shipped_truth_probe "${image_tag}" "${target_arch}"
     check_advertised_versions "${image_tag}" "${target_arch}"
     check_venv_package_set "${image_tag}" "${target_arch}"
-    check_riscv64_isa "${image_tag}" "${target_arch}"
+    check_runtime_platform_baselines "${image_tag}" "${target_arch}"
     check_soname_precedence "${image_tag}" "${target_arch}"
     check_ort_census "${image_tag}" "${target_arch}"
     check_free_threaded_wheels "${image_tag}" "${target_arch}"

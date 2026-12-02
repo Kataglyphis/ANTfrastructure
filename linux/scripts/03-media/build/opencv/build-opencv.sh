@@ -13,6 +13,10 @@ install_warn_trap
 source_module cross-cuda.sh
 # shellcheck source=opencv-ort.sh
 source "${SCRIPT_DIR}/opencv-ort.sh"
+# shellcheck source=opencv-cpu-baseline.sh
+source "${SCRIPT_DIR}/opencv-cpu-baseline.sh"
+# shellcheck source=opencv-cuda-cache.sh
+source "${SCRIPT_DIR}/opencv-cuda-cache.sh"
 # shellcheck source=../../ort-provenance.sh
 source "${SCRIPT_DIR}/../../ort-provenance.sh"
 
@@ -378,6 +382,7 @@ _opencv_cmake_core_opts() {
     if [ "$(cross_target_arch)" = "riscv64" ]; then
         _occmo_out+=("-DCPU_BASELINE=RVV" "-DWITH_HAL_RVV=ON")
     fi
+    opencv_amd64_baseline_args _occmo_out
 }
 
 _opencv_pin_available() {
@@ -532,8 +537,8 @@ _opencv_cmake_cuda_opts() {
             _cuda_launcher="$(compiler_cache_launcher 2>/dev/null || true)"
             case "${_cuda_launcher}" in
                 *sccache*)
-                    echo "sccache: wrapping nvcc via CMAKE_CUDA_COMPILER_LAUNCHER (${_cuda_launcher})"
-                    _ocmcd_out+=("-DCMAKE_CUDA_COMPILER_LAUNCHER=${_cuda_launcher}")
+                    echo "sccache: wrapping classic FindCUDA nvcc (${_cuda_launcher})"
+                    opencv_cuda_cache_args _ocmcd_out "${_cuda_launcher}" "${CUDA_HOME:-/usr/local/cuda}"
                     ;;
                 *)
                     echo "WARN: sccache unavailable for CUDA caching — building uncached"
@@ -629,8 +634,11 @@ configure_opencv() {
     echo "CMake options: ${cmake_opts[*]}"
     cmake -G Ninja "${OPENCV_SRC}" "${cmake_opts[@]}" 2>&1 | tee "${build_dir}/opencv-configure.log" \
         || die "OpenCV configure failed"
+    opencv_assert_amd64_baseline "${build_dir}/opencv-configure.log" \
+        || die "OpenCV amd64 configure did not take the AVX2 baseline"
     opencv_ort_assert_configure "${build_dir}" "${ort_compat}" "${ort_ver}" \
         || die "OpenCV configure resolved an ONNX Runtime other than the chain"
+    opencv_cuda_cache_assert "${build_dir}" || die "OpenCV CUDA compiler cache wiring is unverified"
 }
 
 # Build OpenCV

@@ -22,6 +22,8 @@ gcovr.cfg text eol=lf
 # Last so they win: every file under these trees reaches a Windows image, whatever its extension (and would override eol=lf on a .sh).
 windows/scripts/** -text
 windows/downloads/** -text
+# Both image lanes mount it, and bash reads its pins: the stored LF bytes, never CRLF.
+shared/upstream/llguidance/** -text
 
 # Extensionless bash entry points; same reason as *.sh.
 linux/host-config/git-hooks/* text eol=lf

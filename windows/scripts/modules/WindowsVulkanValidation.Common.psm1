@@ -13,13 +13,72 @@ function Get-VulkanLayerSettingsDefaultPath {
     return (Join-Path $PSScriptRoot 'vk_layer_settings.default.txt')
 }
 
+# A pinned SDK version breaks on the next install, so the newest SDK holding the layer wins unless the caller names one.
+function Resolve-VulkanSdkBin {
+    [CmdletBinding()]
+    param(
+        # Taken as given, layer or not: the caller may stage the layer elsewhere.
+        [string]$VulkanSdkBin,
+        # Injectable so tests can fake an install tree.
+        [string]$SdkRoot = 'C:\VulkanSDK'
+    )
+
+    $layerFile = 'VkLayer_khronos_validation.json'
+    if ($VulkanSdkBin) {
+        if (-not (Test-Path -LiteralPath $VulkanSdkBin -PathType Container)) {
+            throw "Vulkan SDK Bin directory not found at '$VulkanSdkBin'. Pass -VulkanSdkBin pointing at an installed SDK."
+        }
+        $bin = (Resolve-Path -LiteralPath $VulkanSdkBin).Path
+        Write-Host "Vulkan SDK: $bin (from -VulkanSdkBin)"
+        return $bin
+    }
+
+    if ($env:VULKAN_SDK) {
+        $envBin = Join-Path $env:VULKAN_SDK 'Bin'
+        if (Test-Path -LiteralPath (Join-Path $envBin $layerFile)) {
+            $bin = (Resolve-Path -LiteralPath $envBin).Path
+            Write-Host "Vulkan SDK: $bin (from `$env:VULKAN_SDK)"
+            return $bin
+        }
+    }
+
+    if (Test-Path -LiteralPath $SdkRoot -PathType Container) {
+        # [version], not a string sort: 1.4.99.0 must lose to 1.4.100.0.
+        $versioned = foreach ($dir in Get-ChildItem -LiteralPath $SdkRoot -Directory) {
+            $version = $null
+            if ([version]::TryParse($dir.Name, [ref]$version)) { [pscustomobject]@{ Version = $version; Bin = (Join-Path $dir.FullName 'Bin') } }
+        }
+        $newest = @($versioned | Sort-Object Version -Descending |
+                Where-Object { Test-Path -LiteralPath (Join-Path $_.Bin $layerFile) }) | Select-Object -First 1
+        if ($newest) {
+            Write-Host "Vulkan SDK: $($newest.Bin) (newest under '$SdkRoot')"
+            return $newest.Bin
+        }
+    }
+
+    $envText = if ($env:VULKAN_SDK) { "'$(Join-Path $env:VULKAN_SDK 'Bin')'" } else { 'unset' }
+    throw ("No Vulkan SDK with $layerFile found: looked in `$env:VULKAN_SDK\Bin ($envText) and " +
+        "'$SdkRoot\<version>\Bin'. Install the SDK (winget install KhronosGroup.VulkanSDK) or pass -VulkanSdkBin.")
+}
+
+# Opt-in: instrumenting every pipeline roughly doubles a run.
+function Get-VulkanGpuAvLayerSetting {
+    return @(
+        'khronos_validation.gpuav_enable = true'
+        # The layer then tries to prevent a crash from an invalid access, at the cost of a slower run.
+        'khronos_validation.gpuav_safe_mode = true'
+    )
+}
+
 # An existing vk_layer_settings.txt is moved aside, never destroyed; the handle goes to Restore-VulkanLayerSettings.
 function Copy-VulkanLayerSettings {
     param(
         [Parameter(Mandatory)]
         [string]$SettingsPath,
         [Parameter(Mandatory)]
-        [string]$TargetDirectory
+        [string]$TargetDirectory,
+        # Lines added to the staged copy only, never to the source file.
+        [string[]]$AppendSetting = @()
     )
 
     if (-not (Test-Path $SettingsPath)) {
@@ -37,6 +96,13 @@ function Copy-VulkanLayerSettings {
     }
 
     Copy-Item -LiteralPath (Resolve-Path $SettingsPath).Path -Destination $stagedPath -Force
+    if ($AppendSetting) {
+        $lines = $AppendSetting
+        $staged = [System.IO.File]::ReadAllText($stagedPath)
+        # Add-Content starts where the file ends: without a newline there, the first line would join the source's last.
+        if ($staged.Length -gt 0 -and -not $staged.EndsWith("`n")) { $lines = @('') + $AppendSetting }
+        Add-Content -LiteralPath $stagedPath -Value $lines
+    }
 
     return [pscustomobject]@{
         StagedPath = $stagedPath
@@ -119,7 +185,7 @@ function Test-VulkanValidationLog {
 
 function Initialize-VulkanValidationRun {
     param([string]$ExecutablePath, [string]$WorkingDirectory, [string]$LogPath,
-        [string]$LayerPath, [string]$SettingsPath)
+        [string]$LayerPath, [string]$SettingsPath, [switch]$GpuAssisted)
     if (-not (Test-Path $ExecutablePath)) {
         throw "Executable not found at '$ExecutablePath'."
     }
@@ -142,7 +208,10 @@ function Initialize-VulkanValidationRun {
     }
 
     # Next to the executable, not the CWD: the caller may run it from anywhere.
-    $staging = Copy-VulkanLayerSettings -SettingsPath $SettingsPath -TargetDirectory (Split-Path $ExecutablePath -Parent)
+    $appendSetting = @()
+    if ($GpuAssisted) { $appendSetting = @(Get-VulkanGpuAvLayerSetting) }
+    $staging = Copy-VulkanLayerSettings -SettingsPath $SettingsPath -TargetDirectory (Split-Path $ExecutablePath -Parent) `
+        -AppendSetting $appendSetting
     return [pscustomobject]@{ ExecutablePath = $ExecutablePath; Staging = $staging }
 }
 
@@ -161,11 +230,13 @@ function Invoke-VulkanValidationRun {
         # Defaults to the module's packaged minimal settings file.
         [string]$SettingsPath,
         # 0 streams live and waits forever; a positive value redirects to files and kills on overrun.
-        [int]$TimeoutSeconds = 0
+        [int]$TimeoutSeconds = 0,
+        # Adds Get-VulkanGpuAvLayerSetting to the staged settings.
+        [switch]$GpuAssisted
     )
 
     $prepared = Initialize-VulkanValidationRun -ExecutablePath $ExecutablePath -WorkingDirectory $WorkingDirectory `
-        -LogPath $LogPath -LayerPath $LayerPath -SettingsPath $SettingsPath
+        -LogPath $LogPath -LayerPath $LayerPath -SettingsPath $SettingsPath -GpuAssisted:$GpuAssisted
     $ExecutablePath = $prepared.ExecutablePath
     $staging = $prepared.Staging
 
@@ -180,7 +251,8 @@ function Invoke-VulkanValidationRun {
         Push-Location $WorkingDirectory
         try {
             $argumentText = if ($Arguments.Count -gt 0) { ' ' + ($Arguments -join ' ') } else { '' }
-            Write-Host "Running $ExecutablePath$argumentText with khronos_validation.validate_sync=true" -ForegroundColor Cyan
+            $settingText = if ($GpuAssisted) { 'validate_sync=true and gpuav_enable=true' } else { 'validate_sync=true' }
+            Write-Host "Running $ExecutablePath$argumentText with khronos_validation.$settingText" -ForegroundColor Cyan
 
             if ($TimeoutSeconds -gt 0) {
                 $exitCode = Invoke-VulkanValidationTimedProcess -ExecutablePath $ExecutablePath -Arguments $Arguments `
@@ -263,6 +335,6 @@ function Invoke-VulkanValidationTimedProcess {
     }
 }
 
-Export-ModuleMember -Function Get-VulkanLayerSettingsDefaultPath, Copy-VulkanLayerSettings,
+Export-ModuleMember -Function Resolve-VulkanSdkBin, Get-VulkanLayerSettingsDefaultPath, Get-VulkanGpuAvLayerSetting, Copy-VulkanLayerSettings,
     Restore-VulkanLayerSettings, Get-VulkanValidationHazard, Write-VulkanValidationReport,
     Test-VulkanValidationLog, Invoke-VulkanValidationRun

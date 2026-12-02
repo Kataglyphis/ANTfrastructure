@@ -2,10 +2,8 @@
 # bump_versions.py's report/write machinery, in-process with fake specs. See docs/dependency-updates.md#version-bumping-as-agentsmd-carried-it
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
-source "${TESTS_DIR}/test-workspace-fixture.sh"
-declare _WORK REPO
-t_fixture_workspace_init _WORK REPO || exit 1
+# shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
+source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1
 
 
 # The real module on the fixture with one named fake scenario; prints rc, stdout and stderr as three blocks.
@@ -86,18 +84,8 @@ _fixture() {
   printf '%s\n' "${f}"
 }
 
-# _bv_offline [args...] runs a snippet with the real module imported as bv; dependencies remain fixture-owned.
-_bv_offline() {
-  { printf 'import os, sys\nsys.path.insert(0, os.path.join(sys.argv[1], "docs/scripts"))\nimport bump_versions as bv\n'; cat; } \
-    | python3 - "${REPO}" "$@"
-}
 
 
-_bv_tags_offline() {
-  local tags="$1"
-  shift
-  { printf 'bv.ls_remote_tags = lambda repo: %s\n' "$tags"; cat; } | _bv_offline "$@"
-}
 
 t_case "digest fallbacks handle network failures but expose implementation errors"
 _out="$(_bv_offline <<'PY'
@@ -519,19 +507,6 @@ t_assert_contains "${_out}" "  COMMENTED_SHA256" "a comment is not a refresh spe
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -e '  QUOTED_SHA256' || true)" "a quoted key is"
 t_assert_contains "${_out}" "rc 1" "and the audit fails"
 
-# _audit_pins <audit> [<pin file> <line>]... -- one offline audit on a copy of the real pin files, lines appended.
-_audit_pins() {
-  local audit="$1" dir
-  dir="$(mktemp -d "${_WORK}/pins.XXXXXX")"
-  shift
-  cp "${REPO}/linux/scripts/01-core/versions.env" "${REPO}/linux/scripts/01-core/tool-pins.env" "${dir}/"
-  while (( $# >= 2 )); do printf '%s\n' "$2" >> "${dir}/$1"; shift 2; done
-  _bv_offline <<PY
-from pathlib import Path
-bv.VERSIONS_ENV = Path("${dir}/versions.env")
-print("rc", bv.${audit}())
-PY
-}
 
 t_case "--audit-sha-pairs on the REAL versions.env + tool-pins.env: rc 0, and one new unspecced SHA key turns it red"
 t_needs "a POSIX Python that can read the fixture paths" t_posix_python
@@ -581,7 +556,7 @@ t_assert_contains "${_out}" "oss v1.16 open-telemetry/opentelemetry-cpp@v1.23.0"
   "each dep's tag is the script's --branch, and its commit is that tag's in that repo"
 t_assert_contains "${_out}" "refused: install_opensource_deps.sh clones no civetweb/civetweb at a --branch" \
   "a dependency the script no longer clones is a lookup failure, never a stale pin"
-t_assert_contains "${_out}" "derived ['CUDA_VERSION', 'DEEPSTREAM_VERSION'] 13" "the derived keys come from the specs' own tables"
+t_assert_contains "${_out}" "derived ['CUDA_VERSION', 'DEEPSTREAM_VERSION'] 16" "the derived keys, DeepStream's OSS commits included, come from the specs' own tables"
 t_assert_contains "${_out}" "x264 ('165.0-meson', {'X264_MESON_COMMIT': 'https://gitlab.example/x264.git#165.0-meson'}) ('165.0-meson', {})" \
   "the branch is the wrap's revision at GSTREAMER_VERSION, and a new one re-pins its head commit"
 t_assert_contains "${_out}" "rocm ('rocm7.14', {})" \
@@ -725,5 +700,98 @@ t_assert_contains "${_out}" "raised LiteRT main's samsung vendor SDK names no" "
 t_assert_contains "${_out}" "raised LiteRT main's qairt workspace names no" "a workspace without the zip raises"
 t_assert_contains "${_out}" "raised no stable ndk;* package" "an index without a stable NDK raises instead of reporting the current pin as newest"
 t_assert_contains "${_out}" "raised QAIRT 2.51.1.261002 is not served at ${_qurl}" "a version the software center does not serve raises"
+
+t_case "spec_nsis: v<major><minor> tags become NSIS_VERSION, and the zip's SHA256 waits for SourceForge's SHA1 (offline)"
+_out="$(_bv_offline <<'PY'
+import hashlib
+zip_bytes = b"PK-nsis-3.14"
+good_sha1 = hashlib.sha1(zip_bytes).hexdigest()
+page = {"sha1": good_sha1}
+bv.ls_remote_tags = lambda repo: ["v3061", "v313", "v314", "v2051", "list", "v40"]
+bv.http_text = lambda url: '"nsis-3.14.zip" ... "sha1":"%s"' % page["sha1"] if "/3.14/" in url else ""
+fetched = []
+def http_bytes(url):
+    fetched.append(url)
+    return zip_bytes
+bv.http_bytes = http_bytes
+print("tag", bv.nsis_version_from_tag("v309"), bv.nsis_version_from_tag("v3061"), bv.nsis_version_from_tag("v40"))
+bv.WRITE_MODE = False
+print("report", bv.spec_nsis("3.13"), fetched)
+bv.WRITE_MODE = True
+print("bump", bv.spec_nsis("3.13"))
+print("url", fetched[-1])
+print("same", bv.spec_nsis("3.14"))
+page["sha1"] = "0" * 40
+try:
+    bv.spec_nsis("3.13")
+except RuntimeError as e:
+    print("raised", e)
+bv.ls_remote_tags = lambda repo: ["v3061", "list"]
+try:
+    bv.spec_nsis("3.13")
+except RuntimeError as e:
+    print("raised", e)
+PY
+)"
+_nsis_sha="$(printf 'PK-nsis-3.14' | sha256sum | cut -d' ' -f1)"
+t_assert_contains "${_out}" "tag 3.09 None None" "v309 is 3.09; four-digit and one-digit tags are not releases"
+t_assert_contains "${_out}" "report ('3.14', {}) []" "a report run downloads nothing"
+t_assert_contains "${_out}" "bump ('3.14', {'NSIS_WINDOWS_ZIP_SHA256': '${_nsis_sha}'})" "--write moves NSIS_WINDOWS_ZIP_SHA256 with the version"
+t_assert_contains "${_out}" "url https://downloads.sourceforge.net/project/nsis/NSIS%203/3.14/nsis-3.14.zip" "the zip comes from SourceForge's release folder"
+t_assert_contains "${_out}" "same ('3.14', {})" "an up-to-date pin drags no SHA"
+t_assert_contains "${_out}" "raised nsis-3.14.zip does not match SourceForge's SHA1" "a zip that differs from SourceForge's SHA1 raises instead of pinning its hash"
+t_assert_contains "${_out}" "raised nsis-dev/nsis has no v<major><minor> release tag" "no release tag raises"
+
+t_case "LLVM_COMMIT, TVM_COMMIT and FFMPEG_TAG_COMMIT follow the tags Renovate wrote earlier in the same call (offline)"
+_out="$(_bv_offline <<'PY'
+bv.read_env = lambda: {"LLVM_RELEASE": "23.2.0", "TVM_REF": "v0.28.0", "FFMPEG_VERSION": "n9.1"}
+asked = []
+def tag_commit(repo, tag):
+    asked.append((repo, tag))
+    return "c" * 40
+bv.ls_remote_tag_commit = tag_commit
+print("llvm", bv.spec_llvm_commit("a" * 40))
+print("tvm", bv.spec_tvm_commit("b" * 40))
+bv.sha256_of_gz_stream = lambda url: "stream:" + url
+print("ffmpeg report", bv.spec_ffmpeg_tag_commit("a" * 40))
+bv.WRITE_MODE = True
+print("ffmpeg bump", bv.spec_ffmpeg_tag_commit("a" * 40))
+print("ffmpeg same", bv.spec_ffmpeg_tag_commit("c" * 40))
+print("asked", asked)
+PY
+)"
+t_assert_contains "${_out}" "llvm ('$(printf 'c%.0s' {1..40})', {})" "the release's tag commit is LLVM_COMMIT"
+t_assert_contains "${_out}" "('llvm/llvm-project', 'llvmorg-23.2.0')" "read from the llvmorg tag of the current LLVM_RELEASE"
+t_assert_contains "${_out}" "('apache/tvm', 'v0.28.0')" "and TVM_COMMIT from the current TVM_REF tag"
+_c40="$(printf 'c%.0s' {1..40})"
+t_assert_contains "${_out}" "ffmpeg report ('${_c40}', {})" "a report run hashes no FFmpeg archive"
+t_assert_contains "${_out}" "ffmpeg bump ('${_c40}', {'FFMPEG_SHA256': 'stream:https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.1.tar.gz'})" "--write pins the tag archive's stream hash, the one both lanes check"
+t_assert_contains "${_out}" "ffmpeg same ('${_c40}', {})" "an unmoved FFmpeg tag drags no hash"
+t_assert_contains "${_out}" "('FFmpeg/FFmpeg', 'n9.1')" "and FFMPEG_TAG_COMMIT from the current FFMPEG_VERSION tag"
+
+t_case "LIBVPX_MESON_COMMIT moves once per GStreamer version, with its archive SHA256 (offline)"
+_out="$(_bv_offline <<'PY'
+wrap = {"url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx.git"}
+env = {"GSTREAMER_VERSION": "1.30.0", "LIBVPX_MESON_GSTREAMER_VERSION": "1.30.0"}
+bv.read_env = lambda: env
+bv.http_text = lambda url: f"[wrap-git]\nurl = {wrap['url']}\nrevision = meson-1.16\n" if "/1.30.0/subprojects/vpx.wrap" in url else ""
+bv.ls_remote_branch_commit = lambda url, branch: "d" * 40
+bv.sha256_of_url = lambda url: "sha:" + url.rsplit("/", 1)[1]
+bv.WRITE_MODE = True
+print("same", bv.spec_libvpx_meson_commit("a" * 40))
+env["LIBVPX_MESON_GSTREAMER_VERSION"] = "1.29.2"
+print("moved", bv.spec_libvpx_meson_commit("a" * 40))
+wrap["url"] = "https://gitlab.example/libvpx.git"
+try:
+    bv.spec_libvpx_meson_commit("a" * 40)
+except RuntimeError as e:
+    print("raised", e)
+PY
+)"
+_d40="$(printf 'd%.0s' {1..40})"
+t_assert_contains "${_out}" "same ('$(printf 'a%.0s' {1..40})', {})" "the same GStreamer version keeps the commit, however far the branch moved"
+t_assert_contains "${_out}" "moved ('${_d40}', {'LIBVPX_MESON_GSTREAMER_VERSION': '1.30.0', 'LIBVPX_MESON_SHA256': 'sha:libvpx-${_d40}.tar.gz'})" \
+  "a new GStreamer version takes its wrap's branch head, records the version and hashes that archive"
+t_assert_contains "${_out}" "raised GStreamer 1.30.0's vpx.wrap moved libvpx to https://gitlab.example/libvpx.git" "a wrap naming another repository refuses"
 
 t_summary

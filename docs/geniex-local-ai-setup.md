@@ -1965,8 +1965,7 @@ sudo pkill -9 -f 'clamd|freshclam'; sudo pkill -9 -f '^postgres|/postgres '
 ```
 
 Check before/after with `free -h` and `ss -tlnp` (nothing of the stopped
-services should listen). Keep containers you actually use (e.g. the llm-stack
-`glances` monitor).
+services should listen). Keep the containers you actually use.
 
 ### 3. Reality check: what the freed RAM did and did not buy
 

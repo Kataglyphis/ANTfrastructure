@@ -34,6 +34,96 @@ and Clang's depth-two, ten-library bound, file types and advisory messages. Path
 remain intact through the scanner. Its fixture suite simulates readelf output rather than
 claiming a real compiler or ELF test.
 
+## Native compiler selection
+
+The compiler stage selects `/opt/llvm-target-${TARGETARCH}` explicitly for
+`clang`, `clang++`, `llvm-ar` and `llvm-ranlib`. The alternatives helper
+checks all four executables before its first update and retains each update failure.
+There is no distro fallback. The baked smoke checks the successful first-line
+Clang token against the full `LLVM_RELEASE`, including the patch version.
+This preserves the existing GNU `cc`/`c++` selection.
+
+After Python setup, PATH puts the native source LLVM bin directory behind the
+Python and GNU bins. This late ENV change leaves the expensive GNU, LLVM, Rust
+and Python RUN inputs untouched. All executable native LLVM utilities, including
+versioned aliases, must resolve to that source tree; checking four alternatives
+alone leaves tools such as `llvm-config` on apt's newer patch release.
+The baked smoke carries the permanent probe and checks this selection on its
+actual host architecture:
+
+```bash
+python3 /opt/scripts/packaging/probe-compiler-defaults.py --llvm-version 23.1.5 --native-llvm-prefix /opt/llvm-target-amd64
+```
+
+Native schema 2 requires a nonempty, unique inventory with the core compiler,
+archiver, tablegen and linker tools. It refuses escaped source paths and checks
+the default `llvm-config`'s exact successful pin. The shared names reported by
+`llvm-config --link-shared --libnames` must be valid, unique source files.
+Each file's successful `readelf -d` report must contain one valid ELF SONAME,
+which must win the default loader cache. A linker alias such as `libLLVM-23.so`
+can differ from the actual `libLLVM.so.23.1` SONAME. The raw cache report must
+substantiate its recorded winner. Nonzero or timed-out child reports fail.
+
+Source Clang's RUNPATH can already select its own LLVM while a generic soname
+lookup still picks the distro. The compiler therefore publishes
+`/opt/llvm-target-<host>/lib` through `000-llvm-native.conf` after the expensive
+builds and before the baked gate. The shared `llvm-loader-path.sh` also retains
+the runtime package's existing `/usr/local/llvm-target/lib` publication under
+`000-llvm-target.conf`; copied payload entries carry that companion.
+Write failures stop before `ldconfig` and cache-update failures retain their
+raw status even under conditional callers.
+
+Cross-Clang architecture wrappers are a separate surface from default PATH tools.
+An actual SDK failure showed that a versioned apt driver can load the source LLVM
+DSO yet require symbols it does not export. Wrapper selection therefore prefers
+the existing native source tree and rejects partial trees; installation binds
+the wrappers only after the unified source builds finish. The native LLVM build
+includes all configured CPU target backends, and `smoke-toolchain.sh` checks both
+wrapper drivers for the full pin, target objects, linking and the existing QEMU
+execution policy. The host wrapper has an explicit call because the foreign
+target loop skips that architecture. See [the wrapper contract](linux-cross-builds.md#clang-cross-wrappers).
+
+GNU aliases use the separate amd64 mode below. Path/cache selection and version
+responses do not prove linked bytes, SDK ABI or inference.
+
+A diagnostic replay may apply the candidate PATH and loader publisher to preserved
+image bytes to test the correction. SDK admission still requires a fresh canonical
+compiler image, both probe modes without candidate PATH or loader overrides, and
+its independently checked image identity and OCI ancestry.
+
+For an amd64 image, run the reusable installed-defaults probe through the normal
+image entrypoint with explicit pins from the producer's `versions.env`:
+
+```bash
+python3 /opt/scripts/packaging/probe-compiler-defaults.py --gcc-version 16.2.0 --llvm-version 23.1.5
+```
+
+Mount the source-owned probe at that path read-only when the image does not carry it.
+It records raw bounded child output/status and resolved paths for `gcc`, `g++`,
+`cc`, `c++`, `clang` and `clang++`. Every GNU alias must report the exact
+pin, Linux amd64, default `-march=x86-64-v3`, `-mtune=generic` and all three
+`__AVX2__`/`__FMA__`/`__BMI2__` macros without forced architecture flags.
+Both Clang aliases must report the exact full pin. Nonzero or timed-out children
+cannot pass. Bind the actual container image manifest and preserve cleanup evidence
+separately; this JSON alone does not authenticate an image.
+
+The initial full compiler image built successfully but selected Ubuntu Clang
+23.1.6 for the 23.1.5 source pin. A digest-bound disposable selection replay now
+proves both Clang aliases at 23.1.5 and all four GNU aliases at 16.2.0/v3/generic.
+The corrected canonical solve reuses both expensive source RUNs. Its fresh image passes\nthe six compiler aliases, but the wider inventory finds 153 of 157 source tools\nelsewhere and a distro `llvm-config` at 23.1.6. The late PATH correction and\nnative inventory gate own that remaining SDK prerequisite. Fresh rebuilt
+image qualification and downstream SDK/backend/consumer acceptance remain open.
+
+The late correction at local `c215635d` passes 304 Python methods, all 47
+actual affected mutations and all 26 normal quality groups. A real original-red,
+candidate-green replay selects all 157 utilities with `llvm-config` 23.1.5 and
+preserves GNU defaults. This explicit PATH replay is not fresh-image admission;
+the next canonical rebuild still requires the normal disk reserve.
+
+The synthetic suites `test-llvm-alternatives.sh` and `test-compiler-defaults.sh`
+prove selection, collection and refusal, with actual mutation recipes. They do not
+prove an installed compiler, linked ELF ISA, cross SDK tools, compiler-cache coverage,
+GPU inference or finished-image/consumer acceptance.
+
 ## Failure classes (from build history)
 
 | # | Class | Representative bug(s) | Fix commit(s) | Caught early by |
@@ -237,6 +327,7 @@ deliberately reduced image, never to "get the build green":
 | ELF architecture of shipped binaries | `validate-media-runtime.sh` — runs on EVERY scan since 2026-08-08 (a clean dependency scan used to `exit 0` before it) | `MEDIA_ELF_MISMATCH_FATAL=0` downgrades to warning |
 | litert / genai / opencv-core produce real artifacts | `verify-media-artifacts.sh` | none — these verify stage-specific files now; genai mirrors its producer's legitimate cross-build skip, which since GEN1 (2026-08-31) covers only NON-arm64/riscv64 cross targets and a riscv64 lane switched off with `GENAI_ALLOW_RISCV64` |
 | `onnxruntime_genai`'s native binding really works — version == the versions.env pin, the loaded pybind `.so` is TARGET-arch ELF (read from its own `e_machine`), and native code RUNS (`og.Tensor` numpy round-trip, the capability predicates, `og.Config` rejecting a non-model path from C++) | `smoke-runtime-image.sh` `check_genai_binding` (payload: `smoke-common.sh` `smoke_genai_py`) | none — but an absent wheel is a SKIP, not a failure (presence is the ARCH-PARITY table's assertion). The fourth tier calls `generate()` on the tiny test model `check_genai_binding` hands in as `GENAI_TINY_MODEL_PY` and asserts the exact tokens; `GENAI_MODEL_DIR` arms a real model instead |
+| Every shipped ORT and GenAI library names only absolute or `$ORIGIN` directories in its `RUNPATH` or `RPATH`, under `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages | `smoke-runtime-image.sh` `check_ort_run_paths` (`check-ort-runtime.sh`) | none. A relative or empty entry makes ld.so search the working directory. The probe must read at least one library and print its `RUNPATH-PROBE DONE` line |
 | Every artifact tree in `runtime-artifacts.manifest` carries THIS image's ELF machine — `artifact-source` is the builder's image, so a tree installed on the host (rustup, Flutter) ships x86-64 into a foreign one | `smoke-runtime-image.sh` `check_manifest_tree_arch` | none. Exemptions name the TREE (`/opt/android`, `/opt/android-sdk`), never an arch, so a new host-installed tree fails by default — docs/artifact-copy-completeness.md#the-shipped-trees-must-carry-the-images-own-arch |
 | Vulkan cross-components (loader / SPIRV-Tools / glslang) — all three failing at once is an env-shaped toolchain cause | `vulkan.sh` | default is advisory (WARN); `VULKAN_CROSS_STRICT=1` is the OPT-IN promotion to fatal |
 | Vendored-wheel SOABI vs target triple — a native `.cpython-*.so` carrying a SOABI for a different arch than the target triple is a host-SOABI leak that only fails at `import` | `verify-wheels.sh` (triple derived from `TARGET_ARCH`, **not** the running interpreter) | default is advisory (WARN); `WHEEL_SOABI_STRICT=1` is the OPT-IN promotion to fatal |
@@ -250,6 +341,12 @@ deliberately reduced image, never to "get the build green":
 <a id="verify-the-shipped-bytes"></a>
 
 #### Verify the shipped BYTES, never the push
+
+Verify the shipped bytes, never the push. `:latest` (then `:latest-cross`) shipped stale five
+times with every static gate and every smoke green, because all of them checked the push, not the
+content. `verify-shipped-wrapper.sh` gates it in `build-runtime-manifest.sh`, over every arch,
+before the boot smokes and before the manifest is assembled. `WRAPPER_CONTENT_GATE=0` downgrades it
+to advisory, a decision and not a default.
 
 Backlog RTCACHE3; 2026-08-15 → 2026-08-16.
 The 2026-08-15 S2 saga shipped `:latest-cross` STALE five times
@@ -307,7 +404,7 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in one place — the `KNOWN_SLUGS` array
-(`preflight.sh:38-58`, 42 slugs), which is also the vocabulary
+(`preflight.sh:38-59`, 44 slugs), which is also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array is the authority for
 both membership and run order** — the table below groups them by kind and will
 drift if a slug is added without touching it.
@@ -327,6 +424,7 @@ drift if a slug is added without touching it.
 | `advert-keys` | `verify_advertised_keys.py` | a version-shaped `ENV`/`ARG` the runtime image advertises that the smoke neither checks nor excuses with a written reason |
 | `doc-links` | `docs/scripts/verify_doc_links.py` | broken relative links, dead anchors, `file.md § Heading` refs, missing `INDEX.md`/toctree coverage |
 | `doc-dupes` | `docs/scripts/verify_doc_dupes.py` | a passage copied into a second page; deliberate overlap is budgeted in `docs/scripts/doc-dupes.allow`, which itself fails when an entry goes stale |
+| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its row in `docs/scripts/doc-prose.census`, a row not lowered after a fall, a new page over the fixed limits, and an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
 | `sbom` | `docs/scripts/generate_sbom.py --check` | the committed curated SBOM drifting from `deps.json` + `versions.env` |
 | `env-knobs` | `lint-env-knobs.sh` | a consumed `${VAR:-}` knob with no owner; advisory unless `KNOB_GATE=1` — stale allow rows always fail |
 | `mirror-consistency` | `01-core/verify-ubuntu-mirror-consistency.sh` | class 8 — a Dockerfile missing the canonical Ubuntu mirror ARGs |
@@ -349,7 +447,8 @@ drift if a slug is added without touching it.
 | `code-complexity` | `verify_code_complexity.py` | cyclomatic complexity over 15 or nesting over 5 in the `code-size` scan set, against `code-complexity.allow` — the shell counter is heredoc-, comment- and quote-aware |
 | `dead-functions` | `verify_dead_functions.py` | a NEW shell function defined under `linux/scripts` or `linux/host-config` and named nowhere else; dispatch the scanner cannot see is frozen in `dead-functions.allow` |
 | `large-files` | `verify_large_files.py` | a NEW tracked data file over 500 KiB (binary, or a document, media, model, scene or archive format), or a frozen one that changed size; what a repo must track is frozen in `large-files.allow` |
-| `readme-length` | `verify_readme_length.py` | a root `README.md` over 100 lines, badges included (the README rule); `run-lint-gates.sh` runs the same check over every consumer |
+| `readme-length` | `verify_readme_length.py` | a root `README.md` over 100 lines, badges included, or over 700 words or 160 characters a line beyond its rows in `docs/scripts/readme-length.census` (the README rule); `run-lint-gates.sh` runs it over every consumer, words and width report-only until seeded |
+| `consumer-lanes` | `verify_consumer_lanes.py` | a quality lane the tree needs (`lint-gates`, `submodule-pins`, `code-quality-report`, `security-audit`, `python-static`, `powershell-quality`, `mutation-gates`) that no workflow calls on push and pull request, beyond the rows of `consumer-lanes.allow`; `run-lint-gates.sh` runs it over every consumer, on without any file |
 | `agents-drift` | `verify_agents_drift.py` | a line over 40 characters repeated verbatim in the hub's `AGENTS.md`; the four AI consumers run all six checks through `run-lint-gates.sh --agents-drift` |
 | `shellcheck-warnings` | `verify_shellcheck_warnings.py` | a new or grown `shellcheck -S warning` finding per (file, code), over exactly `lint-shell.sh --list-files`, against `shellcheck-warnings.allow` |
 | `mutations` | `docs/scripts/verify_mutations.py` | a test that CANNOT fail: each recorded mutant neuters one guarantee and the named test must go red |
@@ -360,10 +459,10 @@ drift if a slug is added without touching it.
 Every check with a script is runnable standalone (same command); `crlf-guard`
 and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
-whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 21 fast slugs in
-`_FAST_SLUGS` (`:88-91`), 6.4 s combined — and then three blocks scoped to the
+whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 22 fast slugs in
+`_FAST_SLUGS` (`:107-110`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:102-119`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`:121-138`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
 target is staged — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
@@ -669,8 +768,33 @@ is found by name and fingerprint only. The call sits inside the
 
 **Consumer use (G6).** Inside the image the app was built in, run
 `bash third_party/ANTfrastructure/linux/scripts/06-packaging/check-ort-provenance.sh <bundle-dir>`
-(`--reference DIR`, `--manifest FILE`, `--exempt ARCH:PATH:WHY`). Exit 0 is clean,
-1 is findings, 2 is usage; `--image` grades the system it runs on.
+(`--reference DIR`, `--manifest FILE`, `--exempt ARCH:PATH:WHY`, `--library-path DIR[:DIR...]`).
+Exit 0 is clean, 1 is findings, 2 is usage; `--image` grades the system it runs on.
+
+**`--library-path` (bundle mode only).** A bundle has no `ld.so.conf` and the census gives it no
+environment, so an import resolves through the importer's own RPATH or RUNPATH and nothing else.
+`--library-path lib/glibc:lib` adds the path the bundle's launcher hands the loader, searched
+where `ld.so` searches `LD_LIBRARY_PATH`: after DT_RPATH, before DT_RUNPATH, for every importer.
+The verdict does not move: the file found must be the chain ORT, or the importer stays
+`UNRESOLVED ... resolves to <file>, which is not the chain ORT`. The PASS and FAILED lines name
+the path.
+
+- Entries are directories relative to the bundle root. An absolute path, a `..`, an empty entry,
+  a directory the bundle lacks, an entry that is a link out of the bundle and the option beside
+  `--image` are usage errors (exit 2).
+- The probe's paths are relative to its `--root` (a finding prints `/lib/libmigraphx-ep.so`), so
+  the entries reach it as `/lib/glibc:/lib` and `host()` joins them. Joined to the host path
+  first, they would be searched below the bundle a second time and find nothing.
+- The census takes the path on the caller's word; it does not read the launcher. When a consumer
+  passes it: [`consumer-image-contract.md`](consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime).
+  `bundle-loader.sh` and `elf-closure.sh` read their `--library-path` through the same rules
+  (`ort_bundle_library_dirs`), so one value serves the launcher, the closure and the census.
+- On a stated path the search ends where `ld.so`'s would: a file of the import's name that is a
+  link out of the bundle, a link loop or a directory is the hit, unproven, and the finding names
+  it; the chain core behind it does not count. Not covered: the same name on an importer's own
+  RUNPATH or RPATH list still counts as absent there, and the next directory is searched.
+
+The earlier explicit `--ld-library-path /lib` form remains available for root-relative probe paths. The caller proves that its launcher supplies the stated search path; the census does not inspect the launcher.
 
 ### The in-image half of critical-fixes
 
@@ -714,6 +838,14 @@ first include. The cause is `06-packaging/copy-media-payloads.sh`, which copied
 and left `/usr/local/include/absl` — 384 headers, 4.6 MB, present in all three
 `cross-android-*` images — behind. It is in the copy list now; only a rebuild
 proves the bytes.
+
+### Runtime verification
+
+Runtime verification happens inside a container, or against raw symlink targets. Never use
+`readlink -f` against `out/linux-runtime/*/rootfs`: absolute symlinks resolve against the host
+root. Confirm on all arches that `clang --version` reports `LLVM_RELEASE`, that `cc -dumpmachine`
+matches the arch and that `gcc --version` reports the pinned GCC. The `cc/c++/gcc/g++` and `clang`
+symlinks must point into `/opt/gcc-*/bin` and `/usr/local/llvm-target/bin`.
 
 ### Foreign-arch execution needs QEMU binfmt — registered **without sudo**
 
@@ -903,9 +1035,20 @@ Offline is a `SKIP`, never a pass.
 
 ### Runtime image push retries
 
-`01-core/runtime-build-fns.sh` retries a runtime image push, because a ~8 GiB
+`01-core/runtime-push.sh` retries a runtime image push, because a ~8 GiB
 wrapper upload can reset mid-transfer. Only the upload repeats:
 `PUSH_MAX_ATTEMPTS` (default 4) and `PUSH_RETRY_BASE_SECS` (default 15 s).
+
+Before the first attempt, `nerdctl image convert --zstd --oci <tag> <tag>-zstd`,
+a retag and the removal of `<tag>-zstd` turn the tag's remaining gzip layers into zstd, as the cross stages push
+theirs (`CROSS_LAYER_COMPRESSION`, default `zstd`; `gzip` pushes the layers as
+built). The owner chose this on 2026-11-21 from CON99's probe: fresh runners
+pulled the zstd image in a median 290 s against 387 s. The conversion leaves
+zstd layers alone, so a restart converts to the same manifest digest and the
+already-pushed check below still holds. A failed conversion pushes nothing.
+The second tag is load-bearing: nerdctl 2.4's in-place convert loses the source
+manifest of a wrapper built from an OCI layout
+([failure-modes.md](failure-modes.md#content-digest-sha256-not-found-when-the-runtime-lane-pushes-a-wrapper)).
 
 A **permanent** failure is not retried. An unpushable `not found` — the build
 never created the tag — once burned all four attempts and buried the real cause
@@ -1169,6 +1312,10 @@ asserts the torch/vision build VARIANT (+cpu/+cu130/+rocm7.1) matches
 PYTORCH_EXTRA and that OpenCV's major matches OPENCV_VERSION, and runs the
 cv2 media backends for real (SMOKE-DEPTH a).
 TVM codegen skips only when the module import is absent; unexpected initialization errors fail the smoke.
+The full smoke and the runtime gate's assert-only run both import setuptools, then wheel
+(`assert_build_backends`), as `uv-lock-in-image.sh` probes them. The image's wheel is the copy
+setuptools vendors, so the order matters. A venv without them fails, because a consumer's lock in it
+would need write access to add them.
 
 ### smoke-media: the mandatory-plugin gate and its build-sandbox deferrals
 
@@ -1278,6 +1425,9 @@ STL sort) all compile, link, and run correctly. amd64 never reaches this
 block (host GCC, no swap).
 
 ### The native GCC ships libsanitizer
+
+The Canadian native GCC builds libsanitizer (host == target). Never trim `build-gcc.sh`'s target
+list back to libgcc/libstdc++/libatomic. The swap and the wrapper smoke fail an image without it.
 
 **Symptom.** In the arm64 or riscv64 image, a `-fsanitize=address` build stops with
 `fatal error: sanitizer/common_interface_defs.h: No such file or directory`. abseil's
@@ -1436,6 +1586,31 @@ makes of the flag; only a chain run shows that.
 
 **Cost.** The same re-key as libsanitizer: the compiler stage down, on every arch. The
 two ship together in the next Linux `:latest` (`BACKLOG.md` CON11).
+
+### The riscv64 GCC links without LIBRARY_PATH
+
+In the riscv64 image, a C link with `LIBRARY_PATH` unset fails with
+`cannot find -lgcc_s_asneeded` and `cannot find -latomic_asneeded`. OrchestrANT's agent
+benchmark hands its checks an allow-listed environment, so its CMake task failed there
+(run 46169799489). The image's own environment sets `LIBRARY_PATH`, so every other check passed.
+
+The cause: GCC 16 links `-lgcc_s_asneeded` and `-latomic_asneeded` by default. Both are
+small linker scripts that `install-target-libgcc` and `install-target-libatomic` put
+beside `libgcc_s.so` in the runtime directory. On riscv64 that is `<prefix>/lib`, and
+`riscv/linux.h` defines `STARTFILE_PREFIX_SPEC`. The driver then searches that spec's
+system directories instead of `<prefix>/lib`. amd64 and arm64 keep their runtime in
+`<prefix>/lib64`, which the driver finds relative to itself.
+
+The fix: `swap-native-gcc.sh` links each file of `<prefix>/lib` except libtool archives and gdb
+scripts into `lib/gcc/<triplet>/<version>`, which the driver always searches
+(`_link_runtime_into_libsubdir`). On arm64 that list is empty, and amd64 keeps its host
+GCC and never reaches the step.
+
+The gate: the runtime image's compiler battery links C with `-latomic` and C++ with
+`LIBRARY_PATH` unset, on every arch. `test-swap-native-gcc-libsubdir.sh` and
+`test-native-gcc-sanitizers.sh` cover the links and the battery, and the
+`native-gcc-san.libsubdir-*` and `native-gcc-san.battery-bare-*` mutations prove each can
+fail. Only a riscv64 chain build shows the driver finding the links.
 
 ### Runtime stage context and ancestry annotations
 
@@ -2087,3 +2262,29 @@ mid-chain refusal, the explicit force override and disabled-handoff refusal.
 The context case also checks the BASE_IMAGE argument before its distinct
 layout and registry verdicts. These fixtures validate argument composition
 and refusal policy; they do not export images or invoke BuildKit.
+
+The runtime smoke sources the ISA and Intel gate modules before calling the platform grouping in `linux/scripts/06-packaging/check-arch-isa.sh`; its three checks retain their order and the caller’s failure counter.
+
+## Compiler and SDK proof invariants
+
+Rules for the cross compilers, the SDK proofs and the cross CMake helpers. Each item is one rule.
+
+- SDK LLVM materialization restores the selected architecture prefix as an alias and retains the native host tree for foreign targets. Existing PATH, alternatives, loader and CMake references must keep resolving.
+- Cross-Clang wrappers bind after the source build, prefer the existing native source prefix and refuse incomplete source installs. The native LLVM build includes the host and configured cross backends. Both wrapper drivers receive exact-version and real target compiler smokes, including the build-host architecture outside the foreign-target loop.
+- Cross-Clang wrappers use the filesystem-root sysroot with Debian's absolute target linker scripts. Foreign target trees remain mandatory. Independent image probes require that same root and reject the old double-root wrappers.
+- Foreign SDK proofs keep the Linux amd64 build image, both target driver ELF checks and both target QEMU executions in each shell mode.
+- Isolated native workers preserve nonzero clock errors before launch and during supervision. Absent errno becomes EIO. Keep optimized fatal-warning compilation and actual killed/reaped child controls.
+- SDK and AMD share their core manifest and consume a host-prepared named build context under the full receipt SHA256 and files leaf. Retain the validated HUB_SCRIPTS_KEY argument and exact COPY/mount selectors so an empty key cannot select the flat root. Bundles reject missing, foreign, duplicate and recursive inputs, preserve exact selected bytes and normalize modes/timestamps. Measure actual BuildKit reuse before claiming cache isolation.
+- Selected-context cache claims require the permanent probe with actual cold, unselected-change and selected-change solves for both SDK and AMD. Retain exact step/byte/input verdicts and never count fake-engine fixtures as cache evidence.
+- Architecture and UV test suites carry their shared fixture companions. Use harness PE and wheel constructors for valid samples.
+- ROCm pin defaults come from the compiling stage. Shared module-closure checks tolerate intervening ARGs and retain portable mutation coverage.
+- Cross-verification shares target selection without merging caller fallback, skip-diagnostic or architecture-restoration policies.
+- Native and cross LLVM builds share source-cache validation and eviction in `common.sh`. Retain their distinct fetch and build-directory policies.
+- Cross and Canadian GCC share builder invocation. Both callers raise builder failures explicitly, even when installed tools already exist.
+- Android CMake consumers use `android_cmake_target_args` for NDK, ABI and API selection. Keep their project options in the caller.
+- Cross CMake source builds pass `CMAKE_POLICY_VERSION_MINIMUM` as one argument, including operator-provided values with spaces. Preserve caller option boundaries.
+- Libstdc++ repair and pinning share the foreign-target predicate. Keep raw arch comparison, probe fallback and unconditional target resolution.
+- Cross-Python path helpers share context and directory lookup. Preserve staged precedence, argument forwarding and failure short circuits.
+- Vulkan target components share launcher and accounting. Preserve required-component verdicts, WSI checks and glslang pass order.
+- TVM compiler validation and selection share GCC-name resolution. Keep override validation and wrapper argument order.
+- Compiler-rt consumers share verified extraction and library discovery. Keep base-stage advisory and source-build fatal policies distinct.

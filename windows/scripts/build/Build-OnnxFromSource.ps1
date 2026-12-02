@@ -19,6 +19,8 @@ $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScrip
 $modulePath = Join-Path $scriptAssetRoot 'modules\WindowsSourceBuild.Common.psm1'
 if (-not (Get-Module -Name ([IO.Path]::GetFileNameWithoutExtension($modulePath)))) { Import-Module $modulePath }
 Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name 'WindowsNativeProvenance.Common.psm1') -DisableNameChecking
+# Get-OrtPluginEpExportGap is not re-exported through WindowsSourceBuild.Common.
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsTargetArch.Common.psm1') -DisableNameChecking
 
 # rocm-lane WebGPU EP spike; see docs/windows-rocm.md § ONNX Runtime WebGPU EP (rocm lane, spike).
 function Get-OrtWebGpuPlan {
@@ -334,19 +336,28 @@ function Initialize-OrtWebGpuInput {
 function Get-OrtWebGpuCmakeArgs {
     param([Parameter(Mandatory)]$Plan, [string]$DawnSrc = '', [string]$DxcDir = '')
     if (-not $Plan.WebGpu) { return @() }
-    return @('-Donnxruntime_USE_WEBGPU=ON', '-Donnxruntime_ENABLE_DAWN_BACKEND_D3D12=ON', '-Donnxruntime_ENABLE_DAWN_BACKEND_VULKAN=OFF',
+    # The plugin EP linked into onnxruntime.dll: it registers itself as WebGpuExecutionProvider, so GenAI needs no registration call.
+    return @('-Donnxruntime_USE_WEBGPU=ON', '-Donnxruntime_USE_EP_API_ADAPTERS=ON', '-Donnxruntime_WEBGPU_STATIC_PLUGIN=ON',
+        '-Donnxruntime_ENABLE_DAWN_BACKEND_D3D12=ON', '-Donnxruntime_ENABLE_DAWN_BACKEND_VULKAN=OFF',
         "-Donnxruntime_CUSTOM_DAWN_SRC_PATH=$($DawnSrc -replace '\\', '/')", "-DDAWN_PREBUILT_DXC_DIR:PATH=$($DxcDir -replace '\\', '/')")
+}
+
+# One finding per CMakeCache key whose value is not the wanted one; an absent key reads <unset>.
+function Get-OrtCacheValueFinding {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$CacheText, [Parameter(Mandatory)][System.Collections.IDictionary]$Want, [Parameter(Mandatory)][string]$Label)
+    foreach ($k in $Want.Keys) {
+        $m = [regex]::Match($CacheText, "(?m)^$k(?::[A-Z]+)?=(.*?)\r?$")
+        $got = if ($m.Success) { $m.Groups[1].Value.Trim() } else { '<unset>' }
+        if ($got -ne $Want[$k]) { "${Label}: CMakeCache has $k=$got, want $($Want[$k])" }
+    }
 }
 
 # After configure: the spike's switches took, the prebuilt-DXC branch ran, and Dawn fetched nothing itself.
 function Get-OrtWebGpuConfigureFinding {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$CacheText, [Parameter(Mandatory)][AllowEmptyString()][string]$LogText)
-    $want = [ordered]@{ onnxruntime_USE_WEBGPU = 'ON'; DAWN_FETCH_DEPENDENCIES = 'OFF'; DAWN_USE_BUILT_DXC = 'ON'; DAWN_ENABLE_D3D12 = 'ON'; DAWN_ENABLE_VULKAN = 'OFF' }
-    foreach ($k in $want.Keys) {
-        $m = [regex]::Match($CacheText, "(?m)^$k(?::[A-Z]+)?=(.*?)\r?$")
-        $got = if ($m.Success) { $m.Groups[1].Value.Trim() } else { '<unset>' }
-        if ($got -ne $want[$k]) { "WebGPU EP: CMakeCache has $k=$got, want $($want[$k])" }
-    }
+    $want = [ordered]@{ onnxruntime_USE_WEBGPU = 'ON'; onnxruntime_USE_EP_API_ADAPTERS = 'ON'; onnxruntime_WEBGPU_STATIC_PLUGIN = 'ON'
+        DAWN_FETCH_DEPENDENCIES = 'OFF'; DAWN_USE_BUILT_DXC = 'ON'; DAWN_ENABLE_D3D12 = 'ON'; DAWN_ENABLE_VULKAN = 'OFF' }
+    Get-OrtCacheValueFinding -CacheText $CacheText -Want $want -Label 'WebGPU EP'
     if ($LogText -notmatch 'Dawn: prebuilt DXC from ') { 'WebGPU EP: the configure never took the prebuilt-DXC branch (Dawn would build DXC, which needs ATL)' }
     if ($LogText -match 'Running fetch_dawn_dependencies') { 'WebGPU EP: Dawn ran fetch_dawn_dependencies, a fetch this build does not pin' }
 }
@@ -385,17 +396,22 @@ function Get-OrtWebGpuWheelFinding {
 # The ThirdPartyNotices.txt entry title for DXC: ORT's own notices cover Dawn/Tint, not DXC.
 function Get-OrtDxcNoticeTitle { return 'DirectXShaderCompiler (onnxruntime/capi/dxcompiler.dll)' }
 
-# Appends DXC's licence texts to the notices file the wheel packs, so a wheel copied out keeps them. Idempotent.
+# Appends a component's licence texts to the notices file the wheel packs, so a wheel copied out keeps them. Idempotent.
+function Add-OrtWheelNotice {
+    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Url, [Parameter(Mandatory)][AllowEmptyCollection()][IO.FileInfo[]]$Text)
+    $notices = Join-Path $BuildDir 'onnxruntime\ThirdPartyNotices.txt'
+    if (-not (Test-Path -LiteralPath $notices -PathType Leaf)) { throw "${Label}: $notices missing: ORT's POST_BUILD copy moved, the wheel would ship $Title without its licence" }
+    if ([System.IO.File]::ReadAllText($notices).Contains($Title)) { return }
+    if ($Text.Count -eq 0) { throw "${Label}: no licence texts to append for $Title" }
+    $body = ($Text | Sort-Object Name | ForEach-Object { "--- $($_.Name) ---`n`n$([System.IO.File]::ReadAllText($_.FullName).TrimEnd())" }) -join "`n`n"
+    [System.IO.File]::AppendAllText($notices, "`n_____`n`n$Title $Version`n`n$Url`n`n$body`n")
+}
+
 function Add-OrtWebGpuWheelNotice {
     param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$DxcDir, [Parameter(Mandatory)][string]$DxcVersion)
-    $notices = Join-Path $BuildDir 'onnxruntime\ThirdPartyNotices.txt'
-    if (-not (Test-Path -LiteralPath $notices -PathType Leaf)) { throw "WebGPU EP: $notices missing: ORT's POST_BUILD copy moved, the wheel would ship DXC without its licence" }
-    $title = Get-OrtDxcNoticeTitle
-    if ([System.IO.File]::ReadAllText($notices).Contains($title)) { return }
-    $texts = @(Get-ChildItem -LiteralPath (Join-Path $DxcDir 'licenses') -File | Sort-Object Name)
-    if ($texts.Count -eq 0) { throw "WebGPU EP: no DXC licence texts under $DxcDir\licenses" }
-    $body = ($texts | ForEach-Object { "--- $($_.Name) ---`n`n$([System.IO.File]::ReadAllText($_.FullName).TrimEnd())" }) -join "`n`n"
-    [System.IO.File]::AppendAllText($notices, "`n_____`n`n$title $DxcVersion`n`nhttps://github.com/microsoft/DirectXShaderCompiler`n`n$body`n")
+    $texts = @(Get-ChildItem -LiteralPath (Join-Path $DxcDir 'licenses') -File -ErrorAction SilentlyContinue)
+    Add-OrtWheelNotice -BuildDir $BuildDir -Label 'WebGPU EP' -Title (Get-OrtDxcNoticeTitle) -Version $DxcVersion -Url 'https://github.com/microsoft/DirectXShaderCompiler' -Text $texts
 }
 
 # The installed wheel's own view, one JSON line on stdout: providers, the SHA256 of capi's DXC DLLs, DXC's notice.
@@ -439,11 +455,7 @@ function Get-OrtWebGpuFeatureMarker {
 function Update-OrtNinjaFile {
     param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$SourceDir, [bool]$Cross)
     # Strip MSVC-only flags from build.ninja
-    Update-NinjaFile -NinjaFile "$BuildDir\build.ninja" -StripPatterns @(
-        # [ \t]*, not \s*, which eats a line ending and merges the next ninja statement.
-        '--compiler-options /experimental:external[ \t]*',
-        '(?<=\s)/experimental:external(?=\s)',
-        '(?<=\s)-WX(?=\s)',
+    Update-NinjaFile -NinjaFile "$BuildDir\build.ninja" -OrtMsvcOnlyFlags -StripPatterns @(
         '/arch:\S+',
         '(?<!-Xcompiler\s)/bigobj',
         '--threads \d+'
@@ -565,7 +577,7 @@ function Invoke-OrtSourcePatches {
 }
 
 function Assert-OrtConfiguredFeatures {
-    param([bool]$onnxCross, [string]$ortCfgLog, [string]$buildDir, [string[]]$ltoArgs, [string[]]$kleidiArgs, $kleidiSrc, $webgpuPlan)
+    param([bool]$onnxCross, [string]$ortCfgLog, [string]$buildDir, [string[]]$ltoArgs, [string[]]$kleidiArgs, $kleidiSrc, $webgpuPlan, [string[]]$cpuEpArgs = @())
     if (-not $onnxCross) {
         # Anything but ml64 is toolchain drift worth stopping on now.
         $masmLines = @(Get-Content $ortCfgLog | Where-Object { $_ -match 'ASM_MASM|Found assembler' })
@@ -590,6 +602,10 @@ function Assert-OrtConfiguredFeatures {
         $rulesFile = Join-Path $buildDir 'CMakeFiles\rules.ninja'
         if (-not (Select-String -LiteralPath $rulesFile -Pattern 'kai-armasm.cmd' -SimpleMatch -Quiet)) { throw "KleidiAI's ASM_MARMASM rule in $rulesFile is not $($kleidiSrc.Wrapper): FETCHCONTENT_SOURCE_DIR_KLEIDIAI or the rule patch did not take -- see $ortCfgLog" }
         Write-Host 'ORT: KleidiAI in MLAS ON for the arm64 bundle (configure kept it; build.ninja carries the kleidiai target)'
+    }
+    if ($cpuEpArgs.Count -gt 0) {
+        $cpuEpCfg = @(Get-OrtCpuEpConfigureFinding -CacheText ([System.IO.File]::ReadAllText((Join-Path $buildDir 'CMakeCache.txt'))) -CpuEpArgs $cpuEpArgs)
+        if ($cpuEpCfg.Count -gt 0) { throw "CPU EP configure check:`n  $($cpuEpCfg -join "`n  ")" }
     }
     if ($webgpuPlan.WebGpu) {
         $webgpuCfg = @(Get-OrtWebGpuConfigureFinding -CacheText ([System.IO.File]::ReadAllText((Join-Path $buildDir 'CMakeCache.txt'))) -LogText ([System.IO.File]::ReadAllText($ortCfgLog)))
@@ -657,20 +673,30 @@ class ScopedHandle {
     }
 }
 
+function ConvertTo-OrtCudaStandardText {
+    # The pinned cache parser treats nvcc's separated long-standard value as another input.
+    param([Parameter(Mandatory)][string]$Text)
+    $fixed = $Text.Replace('SHELL:--std c++20', 'SHELL:-std=c++20')
+    if ([regex]::Matches($fixed, 'SHELL:-std=c\+\+20>').Count -ne 2 -or $fixed -match 'SHELL:--std\b') { throw 'ORT CUDA C++20 standard options are not verified.' }
+    return $fixed
+}
+
 function Get-OrtCudaArgs {
     param($gpuEnv, [bool]$onnxCross, [bool]$cudaUsable, [string]$SourceDir, [string]$scriptAssetRoot)
     $gpuArgs = @()
     if ($cudaUsable) {
-        Write-Host 'NVIDIA GPU detected: enabling CUDA + cuDNN'
+        Write-Host 'NVIDIA GPU detected: enabling the CUDA plugin EP + cuDNN'
+        $null = Edit-SourceFile -Path (Join-Path $SourceDir 'cmake/onnxruntime_providers_cuda_plugin.cmake') -Require -Quiet -Description 'ORT CUDA standard option' -Transform ${function:ConvertTo-OrtCudaStandardText}
         $cudaRoot = $gpuEnv.CudaRoot
         $cudnnRoot = $gpuEnv.CudnnRoot
         # Shared cuDNN import-lib finder (prefers cudnn.lib over the 9.x split sub-libs); $null when absent.
         $cudnnLib = Get-CudnnLibrary -CudnnRoot $cudnnRoot
 
-        # CUDA 13.x CCCL breaks clang-cl PCH -- disable via a reviewable .patch (inline regex fallback for context drift).
-        $null = Invoke-OrtRegexPatchWithFallback -PatchFile (Join-Path $scriptAssetRoot 'patches\onnxruntime\002-disable-cuda-pch.patch') -SourceDir $SourceDir `
-            -RelativePath 'cmake\onnxruntime_providers_cuda.cmake' -Pattern 'target_precompile_headers\([^)]+\)' `
-            -WarnMessage "onnxruntime_providers_cuda.cmake: no target_precompile_headers(...) call found to strip; the CUDA PCH may break the clang-cl build. Verify $SourceDir\cmake\onnxruntime_providers_cuda.cmake."
+        # clang-cl reports CXX_COMPILER_ID Clang, so upstream's MSVC test hands it GCC's -include, which it reads as a second input.
+        $null = Invoke-OrtRegexPatchWithFallback -PatchFile (Join-Path $scriptAssetRoot 'patches\onnxruntime\008-cuda-plugin-clangcl-force-include.patch') -SourceDir $SourceDir `
+            -RelativePath 'cmake\onnxruntime_providers_cuda_plugin.cmake' -Pattern '\$<CXX_COMPILER_ID:MSVC>' -Replacement '$$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>' `
+            -FallbackNote 'falling back to the inline frontend-variant rewrite' `
+            -WarnMessage "onnxruntime_providers_cuda_plugin.cmake: no `$<CXX_COMPILER_ID:MSVC> force-include test found; clang-cl will receive -include. Verify $SourceDir\cmake\onnxruntime_providers_cuda_plugin.cmake."
         # The CUDA includes define ERROR/VERBOSE despite -DNOGDI, which paste into a nonexistent Severity::k0.
         $null = Invoke-OrtRegexPatchWithFallback -PatchFile (Join-Path $scriptAssetRoot 'patches\onnxruntime\004-tunable-severity-macro-collision.patch') -SourceDir $SourceDir `
             -RelativePath 'onnxruntime\core\framework\tunable.h' -Pattern '(#include "core/framework/tuning_context\.h")' `
@@ -697,18 +723,8 @@ function Get-OrtCudaArgs {
                     $true
                 }
 
-        # ONNX-specific CMake flags (names like `onnxruntime_USE_CUDA` are ORT-only -- kept local, not in the generic helper).
-        $gpuArgs += '-Donnxruntime_USE_CUDA=ON'
-        # Classic TensorRT is x64-only; see docs/windows-cross-builds.md § CUDA / cuDNN / TensorRT.
-        $trtRoot = if ($onnxCross) { $null } else { $gpuEnv.TensorRtRoot }
-        if ($trtRoot) {
-            Write-Host "TensorRT detected at $trtRoot - enabling TensorRT EP"
-            $gpuArgs += '-Donnxruntime_USE_TENSORRT=ON'
-            $gpuArgs += '-Donnxruntime_USE_TENSORRT_BUILTIN_PARSER=ON'
-            $gpuArgs += "-DTENSORRT_ROOT=$trtRoot"
-        } else {
-            $gpuArgs += '-Donnxruntime_USE_TENSORRT=OFF'
-        }
+        # The plugin replaces the in-tree CUDA EP under the same DLL and EP name; TensorRT is its own plugin stage.
+        $gpuArgs += '-Donnxruntime_USE_CUDA=ON', '-Donnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON', '-Donnxruntime_USE_TENSORRT=OFF'
         # nvcc's host is MSVC cl.exe, as nvcc rejects clang-cl; /wd4067 is ORT-specific.
         $gpuArgs += Get-NvccCudaCmakeArgs -CudaRoot $cudaRoot -CudaStandard '17' -ExtraCudaFlags '-Xcompiler=/wd4067'
         $cudnnLibDir = Get-CudnnLibraryDir -CudnnRoot $cudnnRoot
@@ -744,14 +760,103 @@ function Get-OrtPythonArgs {
     return $pythonArgs
 }
 
+# XNNPACK and oneDNN, as the Linux chain builds them; amd64 only, as oneDNN is x86-tuned and XNNPACK's arm64 asm is unproven under clang-cl.
+function Get-OrtCpuEpArgs {
+    param([Parameter(Mandatory)][string]$Arch)
+    if ($Arch -ne 'amd64') { return @() }
+    return @('-Donnxruntime_USE_XNNPACK=ON', '-Donnxruntime_USE_DNNL=ON')
+}
+
+# Each onnxruntime_USE_*=ON the CPU EP args asked for must still read ON in CMakeCache.
+function Get-OrtCpuEpConfigureFinding {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$CacheText, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$CpuEpArgs)
+    $want = [ordered]@{}
+    foreach ($arg in $CpuEpArgs) { if ($arg -match '^-D(onnxruntime_USE_[A-Z]+)=ON$') { $want[$Matches[1]] = 'ON' } }
+    Get-OrtCacheValueFinding -CacheText $CacheText -Want $want -Label 'CPU EP'
+}
+
+function Get-OrtDnnlNoticeTitle { return 'oneDNN (onnxruntime/capi/dnnl.dll)' }
+
+# Shape-checked before the build: ORT clones oneDNN by tag with no checksum, so versions.env holds the tag and its commit.
+function Get-OrtDnnlPin {
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Source)
+    $tag = "$($Source['ORT_DNNL_WINDOWS_VERSION'])".Trim()
+    if ($tag -cnotmatch '^v\d+\.\d+(\.\d+)?$') { throw "ORT_DNNL_WINDOWS_VERSION is '$tag' (want vX.Y[.Z]): DNNL_TAG in ORT's cmake/external/dnnl.cmake at ONNXRUNTIME_WINDOWS_SOURCE_COMMIT" }
+    $commit = "$($Source['ORT_DNNL_WINDOWS_COMMIT'])".Trim()
+    if ($commit -cnotmatch '^[0-9a-f]{40}$') { throw "ORT_DNNL_WINDOWS_COMMIT is '$commit' (want a full lowercase commit): git ls-remote https://github.com/uxlfoundation/oneDNN refs/tags/$tag" }
+    return [pscustomobject]@{ Version = $tag; Commit = $commit }
+}
+
+# ORT's dnnl.cmake must clone the pinned tag, refused before the build rather than after it.
+function Assert-OrtDnnlTag {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$DnnlCmakeText, [Parameter(Mandatory)]$Pin)
+    $tags = @([regex]::Matches($DnnlCmakeText, '(?m)^\s*set\(DNNL_TAG\s+([^\s)]+)\s*\)') | ForEach-Object { $_.Groups[1].Value })
+    if ($tags.Count -ne 1 -or $tags[0] -cne $Pin.Version) {
+        throw "DNNL EP: ORT's cmake/external/dnnl.cmake sets DNNL_TAG '$($tags -join "', '")', versions.env pins ORT_DNNL_WINDOWS_VERSION=$($Pin.Version): re-derive both oneDNN pins"
+    }
+}
+
+# ORT's ExternalProject clones oneDNN under build\dnnl; its checkout is the one tree there with LICENSE, THIRD-PARTY-PROGRAMS and .git.
+function Get-OrtDnnlSource {
+    param([Parameter(Mandatory)][string]$DnnlRoot)
+    $trees = @(Get-ChildItem -LiteralPath $DnnlRoot -Filter 'THIRD-PARTY-PROGRAMS' -File -Recurse -Depth 5 -ErrorAction SilentlyContinue |
+            Where-Object { (Test-Path -LiteralPath (Join-Path $_.DirectoryName 'LICENSE') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $_.DirectoryName '.git')) })
+    if ($trees.Count -ne 1) { throw "DNNL EP: expected one oneDNN checkout under $DnnlRoot, found $($trees.Count)" }
+    $dir = $trees[0].DirectoryName
+    $revision = "$(& git -C $dir rev-parse HEAD)".Trim()
+    if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40}$') { throw "DNNL EP: cannot read the oneDNN commit in $dir ('$revision')" }
+    $version = "$(& git -C $dir describe --tags --always)".Trim()
+    $url = "$(& git -C $dir config --get remote.origin.url)".Trim()
+    if ($url -notmatch '^https://') { throw "DNNL EP: oneDNN's origin in $dir is '$url', not an https URL" }
+    return [pscustomobject]@{ Dir = $dir; Revision = $revision; Version = $version; Url = $url
+        Notices = @('LICENSE', 'THIRD-PARTY-PROGRAMS' | ForEach-Object { Get-Item -LiteralPath (Join-Path $dir $_) }) }
+}
+
+# cmake --install skips the ExternalProject's dnnl.dll, which onnxruntime_providers_dnnl.dll imports from its own directory.
+function Install-OrtDnnlRuntime {
+    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$OrtInstallDir, [Parameter(Mandatory)]$Pin)
+    $bin = Join-Path $OrtInstallDir 'bin'
+    $provider = Join-Path $bin 'onnxruntime_providers_dnnl.dll'
+    if (-not (Test-Path -LiteralPath $provider -PathType Leaf)) { throw "DNNL EP: $provider was not installed beside onnxruntime.dll" }
+    $dnnlRoot = Join-Path $BuildDir 'dnnl'
+    $dll = @(Get-ChildItem -LiteralPath (Join-Path $dnnlRoot 'install') -Filter 'dnnl.dll' -File -Recurse -ErrorAction SilentlyContinue)
+    if ($dll.Count -ne 1) { throw "DNNL EP: expected one dnnl.dll under $dnnlRoot\install, found $($dll.Count)" }
+    $source = Get-OrtDnnlSource -DnnlRoot $dnnlRoot
+    if ($source.Revision -cne $Pin.Commit -or $source.Version -cne $Pin.Version) {
+        throw "DNNL EP: ORT built oneDNN $($source.Version) at $($source.Revision), but versions.env pins ORT_DNNL_WINDOWS_VERSION=$($Pin.Version) at ORT_DNNL_WINDOWS_COMMIT=$($Pin.Commit)"
+    }
+    Copy-Item -LiteralPath $dll[0].FullName -Destination $bin -Force
+    $notices = Copy-NativeNotice -Root $OrtInstallDir -NoticeDir 'licenses' -Name 'onednn' -File @($source.Notices.FullName)
+    $identity = @{ Name = 'oneDNN'; Version = $source.Version; Revision = $source.Revision; Url = $source.Url }
+    Write-NativeFileProvenance -Root $OrtInstallDir -Owner 'onednn' -File 'bin\dnnl.dll' -Source $identity -Notice $notices
+    Add-OrtWheelNotice -BuildDir $BuildDir -Label 'DNNL EP' -Title (Get-OrtDnnlNoticeTitle) -Version $source.Version -Url $source.Url -Text $source.Notices
+    Write-Host "DNNL EP: staged dnnl.dll (oneDNN $($source.Version), $($source.Revision)) beside onnxruntime.dll"
+}
+
+# The GIL wheel must pack the DNNL provider, the staged dnnl.dll byte for byte, and oneDNN's notice.
+function Get-OrtDnnlWheelFinding {
+    param([Parameter(Mandatory)][string]$Wheel, [Parameter(Mandatory)][string]$DnnlDll)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $leaf = Split-Path -Leaf $Wheel
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($Wheel)
+    try {
+        $entry = @{}
+        foreach ($e in $zip.Entries) { $entry[$e.FullName] = $e }
+        if (-not $entry.Contains('onnxruntime/capi/onnxruntime_providers_dnnl.dll')) { "DNNL EP: $leaf packs no onnxruntime/capi/onnxruntime_providers_dnnl.dll" }
+        $dll = $entry['onnxruntime/capi/dnnl.dll']
+        if (-not $dll) { "DNNL EP: $leaf packs no onnxruntime/capi/dnnl.dll, so the provider cannot load" }
+        elseif ((Get-WheelEntryHash -Entry $dll) -ne (Get-FileHash -LiteralPath $DnnlDll -Algorithm SHA256).Hash) { "DNNL EP: $leaf's onnxruntime/capi/dnnl.dll is not the staged $DnnlDll" }
+        $notice = $entry['onnxruntime/ThirdPartyNotices.txt']
+        $text = ''
+        if ($notice) { $reader = [IO.StreamReader]::new($notice.Open()); try { $text = $reader.ReadToEnd() } finally { $reader.Dispose() } }
+        if (-not $text.Contains((Get-OrtDnnlNoticeTitle))) { "DNNL EP: $leaf's ThirdPartyNotices.txt lacks '$(Get-OrtDnnlNoticeTitle)'" }
+    } finally { $zip.Dispose() }
+}
+
 function Get-OrtAdditionalBuildPlan {
     param([bool]$onnxCross, [string]$SourceDir, [string]$onnxTargetArch, [bool]$cudaUsable)
-    # QNN EP: the staged zip in windows\qnn-sdk\, else the pinned Community zip Resolve-QnnSdk fetches; neither, no EP.
-    $qnnSdk = Resolve-QnnSdk -DropDir 'C:\temp\qnn-sdk' -ExpectedSha256 $env:QNN_SDK_ZIP_SHA256
-    $qnnArgs = @()
-    if ($qnnSdk) { $qnnArgs = $qnnSdk.CmakeArgs }
-    if ($qnnSdk) { Write-Host "ONNX: QNN EP ON (SDK root $($qnnSdk.Home), backends from $($qnnSdk.LibDir)) -- backlog #121" }
-    else { Write-Host 'ONNX: QNN EP off -- no zip in windows\qnn-sdk and no pinned Community zip (QNN_SDK_VERSION; see windows\qnn-sdk\README.md)' }
+    # QNN is Qualcomm's plugin EP, which Build-OrtQnnEpFromSource.ps1 builds against this ORT.
+    Write-Host 'ONNX: QNN EP not in-tree -- the QNN plugin EP stage builds it against this ORT'
     # KleidiAI in MLAS, arm64 only: only build.py enables it upstream; see the KleidiAI note in docs/windows-cross-builds.md.
     $kleidiArgs = @()
     $kleidiSrc = $null
@@ -763,7 +868,14 @@ function Get-OrtAdditionalBuildPlan {
     $ltoArgs = @()
     if (-not $cudaUsable) { $ltoArgs = @('-Donnxruntime_ENABLE_LTO=ON') + @(Get-LlvmArchiverCmakeArg) }
     Write-Host "ONNX: ThinLTO $(if ($cudaUsable) { 'OFF (CUDA lane)' } else { 'ON' })"
-    return @{ QnnSdk = $qnnSdk; QnnArgs = $qnnArgs; KleidiSrc = $kleidiSrc; KleidiArgs = $kleidiArgs; LtoArgs = $ltoArgs }
+    $cpuEpArgs = @(Get-OrtCpuEpArgs -Arch $onnxTargetArch)
+    Write-Host "ONNX: CPU EPs XNNPACK + DNNL $(if ($cpuEpArgs.Count) { 'ON' } else { "OFF ($onnxTargetArch)" })"
+    $dnnlPin = $null
+    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') {
+        $dnnlPin = Get-OrtDnnlPin -Source ([Environment]::GetEnvironmentVariables())
+        Assert-OrtDnnlTag -DnnlCmakeText ([System.IO.File]::ReadAllText((Join-Path $SourceDir 'cmake\external\dnnl.cmake'))) -Pin $dnnlPin
+    }
+    return @{ KleidiSrc = $kleidiSrc; KleidiArgs = $kleidiArgs; LtoArgs = $ltoArgs; CpuEpArgs = $cpuEpArgs; DnnlPin = $dnnlPin }
 }
 
 function Initialize-OrtWebGpuSetup {
@@ -812,12 +924,21 @@ function Install-OrtDirectMlProvenance {
     if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "$dll was not staged, so the DirectML EP cannot load" }
     Assert-FileSha256 -Path $packaged -Expected (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -Label "the DLL in $($nupkg.Name), against the staged $dll"
     $source = @{ Name = 'Microsoft.AI.DirectML'; Version = $version; Sha256 = $env:DIRECTML_NUPKG_SHA256; Url = "https://www.nuget.org/api/v2/package/Microsoft.AI.DirectML/$version" }
-    $entry = New-NativeProvenanceEntry -Root $OrtInstallDir -File 'bin\DirectML.dll' -Notice $notices -Source $source
-    Write-NativeProvenanceManifest -Path (Join-Path $OrtInstallDir 'provenance\directml.json') -Owner 'directml' -Entry @($entry) -Root $OrtInstallDir -RequiredFile 'bin\DirectML.dll'
+    Write-NativeFileProvenance -Root $OrtInstallDir -Owner 'directml' -File 'bin\DirectML.dll' -Source $source -Notice $notices
+}
+
+function Assert-OrtCudaPluginEp {
+    # The plugin keeps the legacy DLL name, so only its exports tell it from a provider-bridge build.
+    param([Parameter(Mandatory)][string]$OrtInstallDir)
+    $dll = Join-Path $OrtInstallDir 'bin\onnxruntime_providers_cuda.dll'
+    if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "CUDA plugin EP: $dll was not installed beside onnxruntime.dll" }
+    $gap = @(Get-OrtPluginEpExportGap -Path $dll -ForbidProviderBridge)
+    if ($gap.Count -gt 0) { throw "CUDA plugin EP: $($gap -join '; ')" }
+    Write-Host "CUDA plugin EP: $dll exports the plugin ABI only"
 }
 
 function Install-OrtRuntimeSidecars {
-    param([string]$SourceDir, [string]$ortInstallDir, $qnnSdk, $webgpuPlan, $webgpu, [string]$buildDir)
+    param([string]$SourceDir, [string]$ortInstallDir, $webgpuPlan, $webgpu, [string]$buildDir, [string[]]$cpuEpArgs = @(), $dnnlPin = $null)
     # cmake --install skips DirectML.dll (0xC0000135); the filter picks the target's redist dir of the per-platform nuget.
     $ortDmlArchDir = "$(Get-WindowsTargetArch)" -replace '^amd64$', 'x64'
     Copy-SidecarDll -SidecarName 'DirectML.dll' -SearchDir $SourceDir `
@@ -826,17 +947,16 @@ function Install-OrtRuntimeSidecars {
         -Reason 'the DirectML EP may fail to load at runtime (0xC0000135)'
     Install-OrtDirectMlProvenance -SearchDir $SourceDir -OrtInstallDir $ortInstallDir -ArchDir $ortDmlArchDir
     Move-OrtProviderBesideCore -OrtInstallDir $ortInstallDir
+    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime -BuildDir $buildDir -OrtInstallDir $ortInstallDir -Pin $dnnlPin }
 
-    # cmake installs the QNN provider DLL but not the SDK's backend DLLs.
-    if ($qnnSdk) { [void](Copy-QnnRuntime -Sdk $qnnSdk -OrtInstallDir $ortInstallDir) }
     $webgpuDllSha = if ($webgpuPlan.WebGpu) { Install-OrtWebGpuRuntime -DxcDir $webgpu.DxcDir -OrtInstallDir $ortInstallDir } else { @{} }
     if ($webgpuPlan.WebGpu) { Add-OrtWebGpuWheelNotice -BuildDir $buildDir -DxcDir $webgpu.DxcDir -DxcVersion $webgpu.Pin.DXC_VERSION }
     return $webgpuDllSha
 }
 
 function Invoke-OrtPythonWheelsAndMarker {
-    param([bool]$onnxCross, $tpy, $py, [string]$buildDir, [string]$SourceDir, $webgpuPlan, $webgpu, $webgpuDllSha, $ftPlan, [string[]]$cmakeArgs, [string[]]$pythonArgs, [string]$cmakeSrc, [string]$ortInstallDir, [string]$WebGpuWorkDir)
-    # Plain `onnxruntime` wheel: our CUDA+TensorRT+DML combo matches no upstream name suffix
+    param([bool]$onnxCross, $tpy, $py, [string]$buildDir, [string]$SourceDir, $webgpuPlan, $webgpu, $webgpuDllSha, $ftPlan, [string[]]$cmakeArgs, [string[]]$pythonArgs, [string]$cmakeSrc, [string]$ortInstallDir, [string]$WebGpuWorkDir, [string[]]$cpuEpArgs = @())
+    # Plain `onnxruntime` wheel: our CUDA plugin + DML combo matches no upstream name suffix
     Switch-BuildPhase '6. python wheel'
     # A variable: a condition starting with a command name parses in command mode, turning `-and -not` into arguments.
     if ($onnxCross -and -not $tpy.Available) {
@@ -848,6 +968,10 @@ function Invoke-OrtPythonWheelsAndMarker {
         $gilWheel = @(Invoke-PythonWheelBuild -Python $py -WorkingDir $buildDir `
                 -Arguments """$SourceDir\setup.py"" bdist_wheel" `
                 -ModuleName 'onnxruntime' -CrossStage)[-1]
+    }
+    if ($gilWheel -and $cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') {
+        $dnnlFindings = @(Get-OrtDnnlWheelFinding -Wheel $gilWheel -DnnlDll (Join-Path $ortInstallDir 'bin\dnnl.dll'))
+        if ($dnnlFindings.Count -gt 0) { throw "DNNL EP wheel check:`n  $($dnnlFindings -join "`n  ")" }
     }
     if ($webgpuPlan.WebGpu) {
         $wheelFindings = @(Get-OrtWebGpuWheelFinding -Report (Get-OrtWebGpuWheelReport -Python $py.Exe) -DllSha256 $webgpuDllSha)
@@ -873,7 +997,8 @@ Write-Host "=== ONNX Runtime source build (Ninja + clang-cl + GPU: $(if ($env:GP
 # EAP=Stop makes every failure terminating, so the trap stamps the open phase and rethrows.
 trap { Complete-SourceBuildFailure -Label 'onnx' -ErrorRecord $_; break }
 Switch-BuildPhase '1. clone + source patches (DML clang-cl, rc filter)'
-Invoke-GitClone -RepoUrl 'https://github.com/microsoft/onnxruntime.git' -Tag "v$OnnxVersion" -SourceDir $SourceDir -Recursive | Out-Null
+Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxVersion -ExpectedCommit $env:ONNXRUNTIME_WINDOWS_SOURCE_COMMIT | Out-Null
+Write-Host "ONNX source pin verified: version=$OnnxVersion commit=$env:ONNXRUNTIME_WINDOWS_SOURCE_COMMIT"
 
 $cmakeSrc = if (Test-Path "$SourceDir\cmake\CMakeLists.txt") { "$SourceDir\cmake" } else { $SourceDir }
 $buildDir = "$SourceDir\build"
@@ -910,7 +1035,7 @@ function Invoke-OrtRegexPatchWithFallback {
 
 # CUDA stays bare unless SCCACHE_CUDA_LAUNCHER=1, and Blackwell takes it back from the PTX-only targets; see docs/windows-build-resources.md.
 
-# GPU detection; ONNX_FORCE_CPU=1 is a dev knob that skips the hour of CUDA and TensorRT kernels.
+# GPU detection; ONNX_FORCE_CPU=1 is a dev knob that skips the hour of CUDA kernels.
 $gpuEnv = Get-GpuEnvironment -ForceCpuEnvVar 'ONNX_FORCE_CPU'
 $cudaUsable = Test-CudaTargetUsable -GpuEnvironment $gpuEnv -CrossTarget $onnxCross
 $gpuArgs = @(Get-OrtCudaArgs -gpuEnv $gpuEnv -onnxCross $onnxCross -cudaUsable $cudaUsable -SourceDir $SourceDir -scriptAssetRoot $scriptAssetRoot)
@@ -922,18 +1047,18 @@ $pythonArgs = @(Get-OrtPythonArgs -onnxCross $onnxCross -tpy $tpy)
 $dmlArg = '-Donnxruntime_USE_DML=ON'
 if ($onnxCross) { Write-Host 'ONNX: DirectML EP ON for the cross lane too (backlog #113 - the redist DOES ship bin/arm64-win/DirectML.lib; the old failure was an upper-case path, not a missing package)' }
 $ortExtras = Get-OrtAdditionalBuildPlan -onnxCross $onnxCross -SourceDir $SourceDir -onnxTargetArch $onnxTargetArch -cudaUsable $cudaUsable
-$qnnSdk = $ortExtras.QnnSdk
-$qnnArgs = $ortExtras.QnnArgs
 $kleidiSrc = $ortExtras.KleidiSrc
 $kleidiArgs = $ortExtras.KleidiArgs
 $ltoArgs = $ortExtras.LtoArgs
+$cpuEpArgs = $ortExtras.CpuEpArgs
+$dnnlPin = $ortExtras.DnnlPin
 
 $cmakeArgs = @(
     '-Donnxruntime_BUILD_SHARED_LIB=ON', '-Donnxruntime_BUILD_UNIT_TESTS=OFF', '-Donnxruntime_BUILD_BENCHMARKS=OFF'
     $dmlArg, '-Dprotobuf_MSVC_STATIC_RUNTIME=OFF'
 ) + $pythonArgs + @(
     "-DCMAKE_CXX_FLAGS:STRING=$cxxFlags"
-) + $gpuArgs + $qnnArgs + $kleidiArgs + $ltoArgs
+) + $gpuArgs + $kleidiArgs + $ltoArgs + $cpuEpArgs
 $webgpuSetup = Initialize-OrtWebGpuSetup -gpuEnv $gpuEnv -onnxCross $onnxCross -SourceDir $SourceDir -WebGpuWorkDir $WebGpuWorkDir -py $py -cmakeArgs $cmakeArgs
 $webgpuPlan = $webgpuSetup.Plan
 $webgpu = $webgpuSetup.Input
@@ -948,7 +1073,7 @@ Write-Host $ftPlan.Reason
 # -Settle when the twin will re-configure this tree, so both passes compile with the same command lines.
 Invoke-CmakeConfigure -SourceDir $cmakeSrc -BuildDir $buildDir -InstallPrefix $ortInstallDir -ExtraArgs $cmakeArgs -Settle:$ftPlan.Build 2>&1 |
     Tee-Object -FilePath $ortCfgLog
-Assert-OrtConfiguredFeatures -onnxCross $onnxCross -ortCfgLog $ortCfgLog -buildDir $buildDir -ltoArgs $ltoArgs -kleidiArgs $kleidiArgs -kleidiSrc $kleidiSrc -webgpuPlan $webgpuPlan
+Assert-OrtConfiguredFeatures -onnxCross $onnxCross -ortCfgLog $ortCfgLog -buildDir $buildDir -ltoArgs $ltoArgs -kleidiArgs $kleidiArgs -kleidiSrc $kleidiSrc -webgpuPlan $webgpuPlan -cpuEpArgs $cpuEpArgs
 
 Switch-BuildPhase '4. post-configure _deps patches + ninja-file tags'
 
@@ -967,9 +1092,10 @@ Invoke-NinjaBuildWithRetry -BuildDir $buildDir -RetryJobs 2 -MemGBPerJob 2 -Inst
 # Hit-rate evidence on stderr, which the 2 MiB step-log clip never truncates.
 Write-SccacheStatsToStderr -Advanced -RequireRemote
 
-$webgpuDllSha = Install-OrtRuntimeSidecars -SourceDir $SourceDir -ortInstallDir $ortInstallDir -qnnSdk $qnnSdk -webgpuPlan $webgpuPlan -webgpu $webgpu -buildDir $buildDir
+$webgpuDllSha = Install-OrtRuntimeSidecars -SourceDir $SourceDir -ortInstallDir $ortInstallDir -webgpuPlan $webgpuPlan -webgpu $webgpu -buildDir $buildDir -cpuEpArgs $cpuEpArgs -dnnlPin $dnnlPin
+if ($cudaUsable) { Assert-OrtCudaPluginEp -OrtInstallDir $ortInstallDir }
 
-Invoke-OrtPythonWheelsAndMarker -onnxCross $onnxCross -tpy $tpy -py $py -buildDir $buildDir -SourceDir $SourceDir -webgpuPlan $webgpuPlan -webgpu $webgpu -webgpuDllSha $webgpuDllSha -ftPlan $ftPlan -cmakeArgs $cmakeArgs -pythonArgs $pythonArgs -cmakeSrc $cmakeSrc -ortInstallDir $ortInstallDir -WebGpuWorkDir $WebGpuWorkDir
+Invoke-OrtPythonWheelsAndMarker -onnxCross $onnxCross -tpy $tpy -py $py -buildDir $buildDir -SourceDir $SourceDir -webgpuPlan $webgpuPlan -webgpu $webgpu -webgpuDllSha $webgpuDllSha -ftPlan $ftPlan -cmakeArgs $cmakeArgs -pythonArgs $pythonArgs -cmakeSrc $cmakeSrc -ortInstallDir $ortInstallDir -WebGpuWorkDir $WebGpuWorkDir -cpuEpArgs $cpuEpArgs
 
 Complete-CurrentBuildPhase
 Write-BuildPhaseSummary -Label 'onnx'

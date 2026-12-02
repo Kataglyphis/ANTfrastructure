@@ -182,7 +182,8 @@ t_assert_eq "standalone" "${_parsed}" "--python-runtime selects the runtime"
 
 t_case "the runtime smoke stages and moves the image's CPython"
 _SB="$(t_rt_sandbox)"; trap 'rm -rf "${_work}" "${_SB}"' EXIT
-t_assert_contains "$(t_fn_src "${PKG}/smoke-runtime-image.sh" main)" 'check_relocatable_python "${image_tag}" "${target_arch}"'
+t_assert_contains "$(t_fn_src "${PKG}/smoke-runtime-image.sh" main)" 'check_python_runtime "${image_tag}" "${target_arch}"'
+t_assert_contains "$(t_fn_src "${PKG}/check-python-runtime.sh" check_python_runtime)" 'check_relocatable_python "$1" "$2"'
 _smoke() { t_rt_recorded "${_SB}" "$1" check_relocatable_python img amd64; }
 t_assert_contains "$(_smoke $'OK: staged\nOK: a moved copy\nRELOCATE_DONE')" "FAILURES=0"
 t_assert_contains "$(_smoke $'FAIL: libpython is mapped from /usr/local\nRELOCATE_DONE')" "FAILURES=1"

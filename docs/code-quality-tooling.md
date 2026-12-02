@@ -16,6 +16,242 @@ suite can fail, a `preflight.sh` slug, and a section below. The table of all
 slugs with their proof status is generated, not hand-written — see
 `docs/code-quality-gates.md`.
 
+## Installer import fixture scope
+
+Copied installer import tests set their own native build mode before sourcing the
+Rust preamble. An inherited cross-image mode with no target list cannot replace
+the expected missing/empty/partial/parse diagnostics with an earlier nounset error.
+The regression repeats valid cold imports under that ambient cross state; it
+does not install Rust, fetch archives or qualify any target compiler.
+
+## Git Bash symlink prerequisites
+
+Start Git and Bash with `MSYS=winsymlinks:nativestrict` when running the Hub's
+Linux fixtures on Windows. The default copy behavior does not satisfy tests
+that inspect `readlink`, including the QNN ORT-home shim. Native symlink creation
+must actually succeed; a missing privilege is a prerequisite failure, not a
+skipped assertion. This does not make Windows a substitute for Linux-only gates.
+See [MSYS2's symlink modes](https://www.msys2.org/docs/symlinks/).
+
+Consumer-hook fixtures compare Git's canonical repository root in hook output.
+Native Git may report `C:/...` for a fixture Bash created under `/tmp/...`.
+
+## Preserved local proof workflows
+
+On Windows Git Bash, compiler-less CMake fixtures still need an installed
+generator. If the default NMake generator fails at `nmake -?` before the cases,
+select an existing Ninja with `CMAKE_GENERATOR=Ninja` for that check or commit
+only. Preserve every target/compiler identity, assertion and mutation control;
+this environment prerequisite proves neither compilation nor image acceptance.
+
+Python module suites share `linux/scripts/tests/python-proof-fixture.sh` for module
+loading and unittest execution. The wrapper requires raw success, a positive executed
+test count and an exact successful summary; a zero-exit empty or failed suite is red.
+Fixture-path environment state survives both passing and failing callbacks unchanged.
+The WASM pass/cache entry points share allocation and companion staging; cache-specific
+cases live in `onnx_web_cache_cases.sh`, and their expected flags come from the independent
+`wasm_proof_fixture.py`. Copies of those suites must carry their shared companions.
+These controls validate test transport, not the production gate's own assertions.
+
+The WebGPU runtime transport fixture supplies and asserts the FT dependency NumPy version
+and target architecture before checking every ORT interpreter branch. Both successful and
+failed factory callbacks must leave a completed transport; argument mutations prove these
+fixture assertions fail. Stub interpreters do not establish real dependency installation,
+factory registration or final image acceptance.
+The SDK dispatch fixture quotes its log redirection and checks complete child argv;
+space-containing temporary paths must leave no sibling file in the suite TMPDIR.
+The cache-launcher fixture redirects the shared helper's actual image fallback,
+so a real image launcher cannot replace its expected bare fallback. Standalone
+library checks require a source command; a ShellCheck annotation alone is refused.
+These source checks do not establish unconditional execution inside a branch.
+GPU graph fixtures clear inherited accelerator/package defaults before their explicit
+CPU and conflict cases; a poisoned-image environment replay guards that isolation.
+
+`probe-rust-child-under-dart.sh NEW_OUTPUT` compiles a Rust FFI fixture with the canonical
+native supervisor and runs it in a real Dart VM with an active child. Default mode requires
+all64 worker statuses, observed external supervisor reaping and correct raw failure, signal,
+timeout and exec-error controls. It retains compiler/VM versions, JSON results and C compiler
+cache statistics through `lib/isolated-helper-compile.sh` and `capture-sccache-command.sh`.
+The same builder compiles the canonical HIP executable and fake runtime with ASan; nine
+native-worker checks require normal teardown, including exit86 and an exact17-byte LSan
+negative control. These checks execute while the bounded Dart child is live. The wrapper also
+requires the real report: `--teardown-negative-control` uses a compiled early-exit86 fixture
+which passes raw status checks but fails without sanitizer teardown. Its report-gate mutation
+is caught against a green baseline. The local engine default seccomp profile passes this
+actual probe; generic isolated-preflight security settings stay unchanged. Earlier opted-out
+container proofs retain their own scope. The C supervisor is not sanitizer-instrumented.
+The measured cache covers local C/C++ objects, not Rust or S3.
+
+Both Linux source-CI jobs use `.github/actions/native-worker-test-tools`, which caches the
+SDK by the existing Flutter archive checksum and calls `ensure-native-worker-test-tools.sh`.
+The isolated bootstrap calls the same script. It requires working C/C++, Rust and sccache,
+then reuses `setup-flutter.sh --keep-cache` to retain and execute the pinned bundled Dart.
+The existing PE-tool step already supplies Rust/Cargo; test setup adds the cache package.
+Fresh ordinary image installs still strip the archive cache. Fixture/archive and YAML wiring
+checks do not prove a hosted CI run or the entire fresh isolated bootstrap.
+The host parity verifier uses the same `parse_cli_value_options` owner for its value flags;
+its bound `+CALLBACK` retains help alias binding, complete remaining argv, active errexit and
+unknown-option exit. Legacy status-count callbacks retain their existing contract.
+The frozen help-receipt matrix and explicit empty/spaced-value controls cover that reuse.
+`--expect-status-loss` selects the original failing runner; `--idle-reaper` omits the Dart
+child. The shared Rust suite also runs this real VM path and retains failures before fixture
+cleanup. Use a bounded owned-container unit with the cleanup hook below. These source tests
+prove no installed bridge or GPU inference; see the
+[external-reaper failure](failure-modes.md#a-native-child-returns-echild-while-running-under-dart).
+
+Compiler-tool fixtures normalize generated source/output basenames, independently of the temporary root.
+`test-compiler-tool-toggles.sh` keeps a synthetic path-with-spaces control outside `/tmp`; its mutation
+restores the old hard-coded prefix and must fail. This tests the argument recorder, not real cache hits.
+
+Regular operational drivers live under `linux/scripts/` and are versioned with their tests. The [operational toolkit](local-proof-workflows.md) also preserves full-preflight sealing, compiler/SDK qualification, cache diagnostics, checkpoints and authorized host cleanup; its inventory maps former session helpers to their canonical owners.
+The [operational memory appender](local-proof-workflows.md#operational-memory-appends) shares host transport and evidence utilities, checks controller absence and preserves exact prefix/append snapshots. Its entry, two companions and independent fixture belong to strict type and parameter/return scopes; the synthetic type fixture checks every added path. File locks and name observations do not exclude uncooperative writers or make file/proof updates crash-atomic.
+Shared Python test siblings also remain in the type checker's search roots. The independent synthetic import chain reaches that directory; removing the root must fail without suppressing unresolved fixture imports or reducing file coverage.
+Reuse these tools instead of reconstructing a scratch script on each session. Keep each run's
+inputs and evidence under ignored `logs/`; choose a new directory for a new attempt.
+
+```bash
+python3 linux/scripts/run-isolated-preflight.py --revision HEAD \
+  --output logs/test-results/preflight-001 --name ant-preflight-001 --engine nerdctl --jobs 4 --memory 12g
+```
+
+The runner preserves a complete Git clone at the selected commit in `source/`, even when the
+working tree has later edits. It uses that commit's pinned Ubuntu base and versioned
+`isolated-preflight/bootstrap.sh` and `worker.sh`, then runs every `make preflight` slug as a
+nonroot user. The engine init reaps orphaned descendants so strict process-group cleanup can
+observe disappearance; nerdctl requires `tini` on the host PATH. A timeout wrapper alone does not
+reap adopted children. This keeps the default seccomp profile and capabilities unchanged.
+Setup reuses the canonical uv, PowerShell, PE-tool and locked quality-tool installers;
+`en_US.UTF-8`, Python headers, pip and Chromium are checked prerequisites. Setup also installs
+free-threaded CPython from the same `PYTHON_VERSION` pin and passes its managed path through
+the clean worker environment. Version drift, a GIL-enabled interpreter or missing FT headers
+fails before the gates; the real extension/GIL case must run rather than print its optional skip.
+No selection or shard
+knob is inherited. `preflight.log` preserves raw output; `run.json`, `container.cid` and `reports/`
+retain source, base digest, bootstrap hash, tool versions and results. This is a local gate proof,
+not image acceptance or a hardware test. An apt repository or tool download must remain available.
+
+For a cached family image, pass `--image IMAGE` and optionally `--native-tools-cache PREFIX`.
+The latter mounts the retained SDK prefix read-only at `/opt/preflight-native-tools`; the same
+pinned installer validates reuse. This avoids reconstructing the runner and its report permissions.
+The receipt records the explicit image selection and cache path; such a replay does not establish
+fresh Ubuntu provisioning or a newly downloaded SDK. nerdctl still requires host `tini` on PATH.
+For a long unit, generate a fresh UUID hex token before launch and pass `--run-id TOKEN` so its
+independent `ExecStopPost` cleanup uses the same owner label, token and CID from the start.
+Malformed tokens refuse before allocating a run; do not reuse a prior invocation's token.
+
+The source bind is read-only and separate from writable reports. Rootless uid mapping requires a
+temporarily writable report directory; cleanup restores mode 0755 and never changes bind ownership.
+Only containers bearing this invocation's random ownership label can be removed. Worker failures
+keep their raw status; an interruption leaves an unobserved command status null and records its
+signal exit separately. Missing container evidence or failed cleanup cannot pass. For a user unit,
+wrap the same command with `systemd-run --user --unit=ant-preflight-001
+--property=RuntimeMaxSec=14400 --property=TimeoutStopSec=120`; the latter allows bounded cleanup.
+If argv contains literal shell expressions, such as a Bash array in `bash -c`, add
+`--expand-environment=no`. Host quoting preserves argv for systemd, whose own expansion
+otherwise runs before Bash; see [the observed failure](failure-modes.md#systemd-expands-a-bash-array-before-starting-a-detector).
+Container payloads may live outside the starter unit; verify their owned IDs are stopped or absent.
+A native detector survived its starter timeout; preserve the failed evidence and use an owned-container
+cleanup runner before another long probe ([recovery](failure-modes.md#a-timed-out-container-starter-leaves-the-detector-running)).
+
+`cleanup-owned-containers.py` is the independent `ExecStopPost` hook for long container units.
+Generate one fresh `uuid.uuid4().hex` token before starting, use it in a dedicated
+`org.kataglyphis.*` ownership label on `nerdctl run`, and pass that same label, token and CID file:
+
+```bash
+python3 linux/scripts/cleanup-owned-containers.py --engine nerdctl \
+  --owner-label org.kataglyphis.local-proof --run-id "$proof_run_id" \
+  --cidfile "$proof_output/container.cid" --output "$proof_output/cleanup.json"
+```
+
+Put the absolute command in the unit's `ExecStopPost=` property, without a leading `-`, and use
+`TimeoutStopSec=300`. Quote paths inside the property as systemd arguments, and retain
+`--expand-environment=no`. The hook then runs even after a killed starter. A manual call after
+handoff does not provide that guarantee. Keep the container foregrounded, without a restart policy;
+bound the payload itself as well. The hook checks full IDs, live ownership labels and any recorded
+CID before a destructive command, then verifies removal against the global container inventory.
+`--retain` stops instead of removing and requires exited/created, Running=false and PID0, preserving
+failed filesystems. Engine errors, false-success commands or late owned containers fail cleanup.
+An existing output is refused before touching containers; choose a fresh receipt for each invocation.
+Cleanup success proves stopped-or-absent only, never a successful workload. The shared owner module
+also serves isolated preflight's finally cleanup; copy `owned_containers.py` and `host_commands.py`
+beside either entry point. A final receipt and terminal unit state must both be checked.
+The local lifecycle proof covers raw workload exits0/37 and SIGKILL starter timeouts with both
+removal and stopped-container retention. It does not exercise a model, GPU or published image.
+
+For rootless nerdctl, prepare a private client directory containing `config.json`
+with `{"auths":{}}` and pass its path as `DOCKER_CONFIG` for the invocation. The
+base is public and pinned; this avoids a Windows credential helper inherited from
+the user's Docker configuration. Select the native Linux CLI and wait for the
+existing rootless daemon to become ready. Preserve the user's authentication and
+context files. A hanging preparatory pull is not a started preflight; retain its
+failure before a fresh invocation ([observed failure](failure-modes.md#error-getting-credentials---err-exit-status-1)).
+
+```bash
+python3 linux/scripts/watch-build-units.py --unit rebuild-sequence-37.service \
+  --chain-status chain-status-nvidia.json --log logs/build-logs/rebuild-sequence.log \
+  --output logs/test-results/build-watch.jsonl --timeout 7200
+```
+
+The watcher only observes existing user units. `Result=success` on a running unit is not terminal.
+Its own timeout leaves producers running. Optional `--preflight-container ant-preflight-001`
+executes the versioned `preflight-status.py`; that probe locates mutation and script-test outputs by
+content, so a changed job order does not silently select another gate. Observations do not create
+acceptance receipts. Both Python host drivers require their sibling `host_commands.py`; the watcher
+also needs `preflight-status.py`. Preserve these companions when copying a tool.
+
+Use `linux/scripts/source-ci.py` for [source CI evidence](github-cli-pipeline-monitoring.md#preserved-source-ci-evidence)
+and `linux/scripts/seal-mutation-unit.py --unit NAME.service --manifest MANIFEST --log LOG --output PROOF`
+to seal a completed local mutation run before stopping its user unit. `--selected` requires the exact
+selected manifest; the tool compares every executed ID, refuses duplicates, unloaded units and live
+processes, and preserves terminal evidence even when stopping fails. Success after stopping is written
+separately to `PROOF-stopped.json`; a terminal-only file is not a completed seal.
+
+`capture-sccache-command.sh NEW_OUTPUT -- COMMAND [ARG...]` preserves text/JSON cache counters and both
+statuses on every command exit. Text counters also go to stderr. A failed command retains its raw
+status; failed stats turn an otherwise successful command red. Both shell entry points use `lib/cli-value-options.sh` and its logging companions for help/argument validation.
+Run the cache wrapper inside the image containing sccache; it neither starts a unit nor selects a container. Do not reuse an evidence directory.
+
+For the real tiny AMD ownership regression, run inside the selected image with GPU access:
+
+```bash
+bash linux/scripts/capture-sccache-command.sh /evidence/ownership-001 -- \
+  bash linux/scripts/probe-migraphx-ownership.sh /evidence/ownership-001 \
+    /work/migraphx-001 /work/migraphx-prefix-001 /models/relu.onnx
+```
+
+The model must have one float `x` input and `y` output, shape `[1]`, implementing Relu. Use absolute
+paths and separate work/prefix/output paths for each attempt. The runner calls the production builder,
+compiles `shared/native/tests/ort_plugin_runtime_probe.cpp` through the guarded cache launcher and
+requires CPU plus two V2 GPU sessions with ASan/LSan enabled. The versioned runtime audit requires
+three distinct profiles and delegates operator/per-run validation to `shared/python/verify_ort_profile.py`;
+`--device migraphx-plugin` selects the plugin's `MIGraphX` profile name. This is a tiny session and
+ownership proof, not full media acceptance, finished packages or detector parity. Old-image and
+standalone-module evidence cannot certify a later image. Optional final CORE_DIRECTORY selects the
+image's existing cache/Python companions; the default is `/opt/scripts/core`.
+
+For a native ORT plugin load/export check, use [the permanent probe](linux-accelerator-images.md#repeat-a-native-plugin-probe).
+For another consumer platform, preserve the full contract with [the plan command](image-acceptance.md#preserve-a-platform-specific-plan).
+`test-proof-workflows.sh` uses an isolated Git fixture and a fake engine to prove source preservation,
+raw statuses, container ownership, report permissions and native-probe cleanup; it does not build
+images, load a real native module or run a GPU. The corresponding mutations must fail assertions.
+
+Unix mutation commands each receive a fresh `XDG_CACHE_HOME`, retained until their children have
+been reaped. Parallel PowerShell processes otherwise share a .NET startup profile; a corrupt profile
+can fail an unmodified baseline with exit 134 and a truncated assembly identity. This matches
+[PowerShell issue 26528](https://github.com/PowerShell/PowerShell/issues/26528) and
+[.NET runtime issue 121977](https://github.com/dotnet/runtime/issues/121977). The observed local
+profile was removed with its disposable container, so its bytes do not independently prove that
+cause. The guard leaves `HOME`, explicit caches such as `UV_CACHE_DIR`, raw exit statuses and
+Windows environment policy intact. It isolates separate commands on Unix; it does not serialize
+PowerShell children inside one command or fix the .NET implementation. `test-mutation-cache.sh`
+checks overlap, timeouts, output and cache lifetime; both cache mutations must bite. No automatic
+retry turns a failed baseline green.
+
+Shell fixtures pass environment assignments as individual quoted arguments. The QNN Community
+fixture exercises plain and spaced PATH/cache/extract values with fake archive bytes. Its three
+unquoting mutations must fail the planted spaced case even on a clean Linux PATH; these checks
+do not prove a real SDK transfer or hardware inference. See [the failure](failure-modes.md#qnn-community-test-fails-with-a-spaced-path).
+
 ## C++ formatters and linters (clang-format, clang-tidy, cmake-format)
 
 The commands, the traps and the cadence — everything that is true for any
@@ -138,7 +374,7 @@ first include.
   from `linux/scripts/lib/code-quality.sh` — a library your project's own quality
   script sources, exposing `code_quality_run_clang_format`,
   `code_quality_check_clang_format`, `code_quality_prepare_compile_db`,
-  `code_quality_run_clang_tidy` and `code_quality_run_cmake_format` as separate
+  `code_quality_run_clang_tidy`, `code_quality_run_iwyu` and `code_quality_run_cmake_format` as separate
   steps to call in whatever order it wants. It is not a command you run: it has
   no `main`. Inside this repo only the `cmake-format` preflight slug
   (`check_cmake_format` in `preflight.sh`) and
@@ -146,6 +382,18 @@ first include.
   tracked-file helpers; per
   [`shared/config/README.md`](../shared/config/README.md) the consumers of its
   C++ steps are the downstream C++ projects.
+
+### include-what-you-use, a report on the files without modules
+
+The image's `include-what-you-use` is built on an older clang than the build, so it cannot load the build's
+module files: a unit that declares or imports a module fails with "PCH file uses a newer PCH format". The
+`myproject_ENABLE_IWYU` option is OFF, as it only ever set the property on the INTERFACE target
+`myproject_options`, which reaches no compile. Instead `code_quality_find_iwyu_files <root>...` lists the units
+without a module declaration or import, and `code_quality_run_iwyu <compile-db-dir> <log> <file>...` runs
+`iwyu_tool` from `PATH` over them (`CODE_QUALITY_IWYU_ARGS`) and prints how many files have suggestions. It is a
+report: suggestions stay green, and only a unit IWYU did not grade is red (owner, CON295 (a), 2026-11-23). The
+driver's exit status cannot say which, so each requested unit must appear in the log with an include list or as
+correct; a missing driver, a driver that stopped early and a unit absent from the compile DB all fail that count.
 
 ### The failure mode to watch for
 
@@ -181,6 +429,7 @@ the caller's shell options.
 | `CODE_QUALITY_CLANG_TIDY_EXTENSIONS` | extensions fed to clang-tidy (TUs only) | `c cc cpp cxx` |
 | `CODE_QUALITY_CLANG_TIDY_ARGS` | extra clang-tidy arguments, e.g. per-project `-checks=` | empty (see axis 4) |
 | `CODE_QUALITY_CLANG_TIDY_FIX` | `true` appends `-fix` | `false` |
+| `CODE_QUALITY_IWYU_ARGS` | arguments after `--`, passed to each IWYU run | empty |
 | `CODE_QUALITY_COMPILE_DB_HINT` | sentence appended to the "missing compile_commands.json" error | — |
 | `CODE_QUALITY_CONTAINER_WORKSPACE` | container mount point remapped in a compile DB, as a whole path token: after a quote, a separator (space, `=`, `:`, `,`) or a listed joined option such as `-I`; empty disables | `/workspace` |
 | `CODE_QUALITY_GCC_TOOLCHAIN_PROBE_DIR` | directory whose absence means the container GCC is unavailable locally; empty disables the flag stripping | empty |
@@ -263,6 +512,28 @@ build step checks:
 
 It came out of OmniAccelerANT's `pinned_artefacts_test.dart`. Test: `tests/test-check-web-artefacts.sh`.
 
+#### The Flutter Linux unwinder order
+
+A Flutter 3.50 runner aborts at its first C++ exception unless `libgcc_s.so.1` loads before the
+engine ([the failure](failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
+Two pieces keep that order:
+
+- `kataglyphis_flutter_unwinder_first(<runner>)` from
+  [`cmake/KataglyphisFlutterUnwinder.cmake`](../cmake/README.md#what-is-here) links `gcc_s` with
+  `--no-as-needed` ahead of `flutter`. Call it in `linux/CMakeLists.txt` before the runner links
+  `flutter`; a later call fails the configure. It sees the runner's own link items only, not what
+  a linked library brings in.
+- `05-frameworks/flutter/check-flutter-unwinder-order.sh <executable>...` grades each executable's
+  `ldd` load order. It fails unless the first object that defines `_Unwind_RaiseException` is
+  libgcc_s. An unresolved library, a `readelf` error and a script without its ELF fail too. A `#!`
+  launcher from `bundle-loader.sh --beside` is graded by the `<name>.bin` beside it.
+
+The gate cannot see a library the app `dlopen()`s later. `ldd` cannot read a foreign-arch binary,
+so run it on the arch that built the bundle. OmniAccelerANT carried both first; jotrockenmitlocken
+is the second runner. Tests: `tests/test-cmake-flutter-unwinder.sh` builds a runner and a control
+against a stand-in engine and runs both, and `tests/test-check-flutter-unwinder-order.sh` covers
+the gate. No test downloads the real engine.
+
 #### Frontend frame timings
 
 `05-frameworks/flutter/frontend-perf-report.py <frontend.json> <history-dir>` reads an app's
@@ -302,10 +573,16 @@ earlier default-branch results. The `bench-history` action wraps it.
   later median. `fetch` reads earlier records through the Actions API (`gh api`), only unexpired
   artifacts of default-branch runs other than this one, newest first, so a weekly series survives
   `actions/cache`'s 7-day eviction. A private repository's calling job needs `actions: read`; a
-  public one reads them with `contents: read` alone (probe runs 41259780836 and 41259826301). An
-  unreadable API fails the step instead of passing on an empty history.
+  public one reads them with `contents: read` alone (probe runs 41259780836 and 41259826301).
+- **A download that fails.** `fetch` tries the download of one earlier record three times,
+  `--retry-pause` (5 s) apart. A record that still fails is left out: a
+  `Benchmark history incomplete` warning names its run and the store's answer, and the count line
+  ends in `, <n> left out`. The step goes on, so the run's own result is still compared and stored.
+  An artifact list that cannot be read exits 2 as before, and so does an earlier artifact that
+  holds no or several JSON files: neither reads as an empty history.
 - **Not covered.** Noise below a doubling, a change of runner or CPU model (put the arch in the
-  key), and whether a stored run was otherwise green.
+  key), and whether a stored run was otherwise green. When the artifact store refuses every
+  download, the run is compared with nothing and passes, with one warning per record.
 
 ```bash
 python3 linux/scripts/bench-history.py fetch --key criterion-x64 --dest earlier
@@ -314,7 +591,8 @@ python3 linux/scripts/bench-history.py report --format criterion --result target
 ```
 
 Test: `tests/test-bench-history.sh`, which replays the Actions API through a fake `gh` (two pages,
-a weekly series with expired weeks, another branch, this run). Recipes: `bench-history.*`.
+a weekly series with expired weeks, another branch, this run, a download that fails once and one
+that fails every time). Recipes: `bench-history.*`.
 
 #### `dart format`: the tracked files, in the floor's style
 
@@ -362,6 +640,57 @@ these were "fixed" during the extraction.
 | 6 | Missing `compile_commands.json` | hard error, telling the user to configure CMake first | regenerates via `ninja -C <build> -t compdb` when possible, throws only if not |
 | 7 | File enumeration | `find` with `-not -path` exclusions, `CODE_QUALITY_UNTRACKED_EXCLUDES` among them | `git ls-files` with a `Get-ChildItem` fallback, because its container receives sources by tar-pipe and has no `.git`; also excludes `_deps`, `vcpkg_installed`, `.venv`, `site-packages`, and the walk skips the same dependency and output trees as Linux (`node_modules`, `.pub-cache`, `.dart_tool`, `.gradle`, `.cxx`, `.cargo`, `flutter\ephemeral`) |
 
+## Where the gates run
+
+Four places run the gates, deliberately not the same set.
+
+| when | what runs | cost |
+| --- | --- | --- |
+| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 22 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) staged entries, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
+| every `git push` | `linux/host-config/git-hooks/pre-push` — refuses an unfetched remote tip, then doc numbers and comment size, `--stale-check` over the whole manifest, and the mutation gate over `--push-range` with Chrome suites delegated to CI and counted. `--no-verify` only with a by-hand `--changed` proof named in the report ([§ The pre-push hook](#the-pre-push-hook)) | 16 to 339 s over four replayed commits with 10 to 481 entries (measured 2026-11-04) |
+| before a rebuild, by hand | `make preflight` — all slugs | minutes (the secret scan alone is ~170 s) |
+| every push | `.github/workflows/linux-x64.yml` — `preflight.sh` with `PREFLIGHT_SKIP=mutations`, a pinned WebDAV source type gate, plus the `mutations` slug as nine `PREFLIGHT_MUTATION_SHARD=K/9` jobs that together prove every entry, planned from `docs/scripts/mutation-costs.json` | CI |
+
+Install the hooks once with `make hooks`: it sets `core.hooksPath` rather than copying into
+`.git/hooks`, so both hooks are version-controlled and arrive with a clone. `git commit
+--no-verify` bypasses the commit hook; then run `make preflight` before pushing.
+
+The hook is a subset and its mutation step a sample on purpose: a pre-commit gate that takes
+minutes teaches everyone to type `--no-verify`. A sample never reports as full coverage; it prints
+how many of how many it ran ([§ The pre-commit hook's cost budget](#the-pre-commit-hooks-cost-budget)).
+
+A recipe names the narrowest command that still bites (`-k <section>` through `t_sections`,
+`Invoke-HarnessSuite.ps1 -Only <suite>`). The unfiltered suite keeps the same cases in preflight,
+and a pick naming no section fails.
+
+The hub's mutation jobs take shard K of a cost plan (`--shard-costs`) that keeps each test command
+on one shard, so its baseline runs once per round. Refresh the table from a green run's cost lines
+([the shard plan](#the-shard-plan)). When the gate gets slow, fix the suite that got slow; never
+raise a timeout or sample in CI ([§ The mutation gate in CI, sharded](#the-mutation-gate-in-ci-sharded)).
+
+`bash linux/scripts/preflight.sh` is the single source of the no-build gate list. The inventory is
+its `KNOWN_SLUGS` array; do not enumerate it in a page. A new gate needs a `KNOWN_SLUGS` entry and a
+`run_check` line, which `test-preflight-slugs.sh` enforces. Then regenerate the registry with
+`python3 linux/scripts/verify_gate_registry.py --write`, and name its mutations `<slug>.<kebab>`.
+The commit hook runs a subset through `PREFLIGHT_ONLY` / `PREFLIGHT_SKIP`; never copy the check
+list into a new caller. Slugs, suites and shellcheck runs go side by side; `PREFLIGHT_JOBS=1`,
+`RUN_TESTS_JOBS=1` and `LINT_SHELL_JOBS=1` run them in turn
+([§ The gates run side by side](#the-gates-run-side-by-side)). On a Windows host, run
+`MSYS=winsymlinks:nativestrict PREFLIGHT_PYTHON="uv run --no-project python" bash linux/scripts/preflight.sh`.
+
+Manifest sizes, per-prefix mutation counts and the hook's own slug list are pinned by
+`linux/scripts/tests/test-doc-numbers.sh`, which reads them out of `mutations.json` and the hook
+and fails on drift ([§ Doc numbers are derived](#doc-numbers-are-derived)). Wall-clock figures
+cannot be pinned: write them with the date they were measured, or leave the digit out.
+
+The develop-red watch closes what can no longer pass, never by hand. Prove a change to it with
+`develop-red-selftest.yml`
+([A red develop opens an issue](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)).
+
+`lint-shell.sh` without `--root` scans `linux/ansible/` as well as the build and host trees, and
+`--list-files` owns the warning ratchet's scope. Keep new Ansible shell scripts in both scans. The
+scope suite proves their selection.
+
 ## This repository's own gates
 
 The sections below are the design notes per gate: why it exists (with the
@@ -399,14 +728,30 @@ registration order, so the log reads like a serial run, only sooner. One level d
 drives `run-tests.sh` (`RUN_TESTS_JOBS`, suites in name order, same totals), and `lint-shell.sh`
 runs one shellcheck per file `LINT_SHELL_JOBS` at a time and refuses a run that did not report on
 every file. `wsl-quality.sh check --jobs N` passes the same limit to both nested runners. Each
-knob set to `1` restores the serial path.
+knob set to `1` restores the serial path. The copied runner fixture clears the inherited
+`RUN_TESTS_JOBS` before applying its case arguments. Its default case supplies serial and
+invalid outer caps so either value leaking into the child fails the rendezvous assertions.
 
 The runner's leftover check (`AGENTS.md`, no ghosts) cannot see a suite that writes `/tmp` by name
 or clears `TMPDIR`. Hadolint and actionlint keep their caches in the run's outer `TMPDIR`.
 
+Host-executed consumer probes use `/usr/bin:/bin` and explicit fixture-tool directories.
+Their real probe program, fact output and verdict assertions remain in use. This keeps
+free-threaded interpreter discovery from scanning unrelated Windows PATH directories
+and prevents unrelated tools in the caller's PATH from affecting the fixture. A harmless host `cargo-audit` marker
+proves isolation; a mutation introduces that one directory and must fail. The outer
+runner retains its inherited PATH, including spaces for the QNN fixtures. These tests
+do not establish live SDK, image or GPU execution, and the 300-second mutation budget
+is unchanged.
+
 `PREFLIGHT_ONLY=script-tests bash linux/scripts/preflight.sh` runs the Bash suites locally;
 Linux x64 CI runs them on pushes and pull requests. Discovery fails when there are no suites,
 and a host that permits skips must still run at least one suite successfully.
+
+Wheelhouse failure receipts include GNU find's exact diagnostic quoting. Their child probes
+use `C.UTF-8`, matching the recorded text, and run beneath both `C` and `C.UTF-8` parent
+locales. This keeps `LC_ALL=C` runs deterministic while preserving the original stdout,
+stderr and exit-status receipts. The fixture tests do not build wheels or images.
 
 The scheduler tracks supervising workers before releasing their commands. Its
 cancellation marker also covers launches in progress; cleanup joins only recorded
@@ -496,8 +841,8 @@ The consumer aggregator now passes its tracked first-party `.py` and `.sh` files
 same lint entry point. Before this, its explicit `.py` arguments disabled heredoc
 extraction, and a shell-only consumer skipped Ruff entirely. An extractor failure or
 unreadable selected script fails the lint gate; a valid scan with no embedded Python
-passes. The hub sweep feeds extraction in bounded batches so Git Bash does not exceed
-Windows' child-command length. The extractor cannot identify Python assembled
+passes. Only the heredoc extraction is batched to stay under Windows' command-line limit;
+ruff still gets every file on one command line (CON334). The extractor cannot identify Python assembled
 dynamically at runtime.
 
 The fatal Ruff tier also selects B012 (a `return`, `break` or `continue` in `finally` can
@@ -593,6 +938,13 @@ runs under cp1252).
 
 ## Python refactor preview
 
+Preview Python refactors before accepting them. `bash linux/scripts/refactor-python.sh --check`
+reports formatter drift; `--apply -- <tracked.py>` makes pinned safe Ruff edits and saves a patch
+under ignored `logs/code-quality/`. The on-demand `python-refactor.yml` workflow uploads its patch
+with read-only repository permissions. Review the patch and run the relevant gates before
+committing it. The general agentic loop drains the whole backlog and may commit; do not use it as
+an unattended single-file refactor driver.
+
 `bash linux/scripts/refactor-python.sh --root <checkout> --check [-- <tracked.py> ...]`
 checks tracked Python files in the named Git checkout with the pinned Ruff version in
 `linux/scripts/01-core/tool-pins.env` and that checkout's Ruff configuration. Without
@@ -678,15 +1030,19 @@ files. It uses the Linux target for Linux and shared scripts and the Windows tar
 missing parameter and return annotations go to `logs/code-quality/ruff-annotations.txt`.
 The full-tree Ruff annotation scan writes
 `logs/code-quality/ruff-annotations-gate.txt`. A second full-tree ANN202 gate writes
-`logs/code-quality/ruff-private-returns-gate.txt`. The maintained 122-file scope has fatal
+`logs/code-quality/ruff-private-returns-gate.txt`. The maintained parameter/return scope has fatal
 ANN001/ANN201 checks in `logs/code-quality/ruff-parameters-returns-gate.txt`.
+Compiler image subject and OCI modules belong to both strict scopes. The shared search paths
+include media runtime, packaging, script tests, gateway end-to-end tests and local proof tools.
+The real-ty fixture imports through every sibling root and rejects type or annotation errors
+in either profile module; those source checks do not prove runtime imports or image acceptance.
 The Linux x64 workflow uploads
 these files after preflight. Any finding in the full Ruff annotation scan or the generic
 Linux/Windows ty reports fails preflight. A failed download, invalid configuration or
 checker crash also fails CI.
 
-**All 154 tracked Python files have fatal ty coverage.** The locked quality
-environment checks 146 Linux/shared files, and the Windows platform gate checks
+**All tracked Python files have fatal ty coverage.** The locked quality
+environment checks Linux/shared files, and the Windows platform gate checks
 the Windows certificate helper. Five files with dependencies absent from the
 locked environment are checked in their real workflow or build environments:
 `docs/conf.py`, the WebDAV downloader, `venv-version-probe.py`, the Jetson webcam
@@ -695,7 +1051,9 @@ remaining files whose imports resolve in the locked environment.
 `quality/pyproject.toml` and the committed `quality/uv.lock` supply pytest,
 PyYAML, markdown-it-py and Playwright to a Python 3.14 environment; the gate
 syncs it with `uv sync --project quality --locked` and passes that interpreter
-to ty. The Linux and Windows strict results have separate ignored reports.
+to ty. The Linux and Windows strict results have separate ignored reports. The local FINAL
+acceptance companion belongs to both strict ty and ANN001/ANN201 scopes; the isolated
+fixture checks type errors and missing annotations for that companion.
 Linux x64 checks `docs/conf.py` with the pinned DocumANTation submodule using
 `--docs-conf` before building and publishing the site. That mode writes
 `logs/code-quality/ty-docs-conf-gate.txt` and fails for a missing theme or a
@@ -719,33 +1077,31 @@ and probe script so the build checks the same pin without copying the checker in
 the final image. The shared loader clears an ambient `TY_VERSION`; the preflight
 driver also clears `RUFF_VERSION` before loading its pinned tools. Fixtures and
 mutations prove ambient versions cannot replace either pin.
+The cache-unavailability fixture masks only the selected command probe and refuses
+unexpected direct calls. Its grouped-tool case keeps a fake cache executable beside
+real shell utilities: removing that whole PATH directory must fail before a broken
+fixture can be mistaken for a production resolver failure.
+
+The fake native-worker SDK suite uses a harness-owned temporary directory so
+intentionally failed downloads can retain diagnostic archives without leaking into
+the outer runner. Its command statuses and the runner's leftover check stay fatal.
+
+The isolated type fixture includes the Cargo native-helper stager selected by both
+production scopes. Its wrong-return and missing-annotation controls must fail; a new
+scoped file needs a matching fixture before the fixed production census can pass.
+
 There is no allowlist or raised diagnostic threshold. `tests/test-python-types.sh` plants
 incorrect types and missing annotations in existing and newly discovered Linux and Windows
 files, requiring each gate to fail. Mutation cases remove the verdict, path selections,
 dynamic report failures and the theme search path; the suite must catch each.
 
 Ty uses declared and inferred types. It does **not** add annotations or require every
-function to have one. Ruff's `ANN002`, `ANN003`, `ANN204`, `ANN205` and `ANN206`
-now fail on missing variadic parameter and method return annotations across every
-tracked Python file. The 20 existing variadic findings, 22 `ANN204` findings and
-four `ANN205` findings were fixed; `ANN206` was already clean. All 303 existing
-private return findings were fixed, so `ANN202` now fails across all 154 tracked
-Python files. Parameter and public return findings were fixed in the Renovate CMake
-parser, locator and planner, the gateway renderer and its tests, gateway fixture, client, operations, routing and shaping tests with their fake lane and harness, apt update selection, guarded link, image acceptance and header discovery tests, the version bump driver and Flutter browser smoke, the two docs duplication
-scanners, the develop-red watcher, manifest annotation, layer audit, code-size, large-file,
-masked-assignment and trailing-conditional verifiers, the lint-scope and callback tests, ONNX receipt and gateway routing tests, workflow query, Flutter font fetcher and web artifact checker, Renovate audit, consumer inventory, package-name verifier, three docs bump tools, and
-nine small docs, host, image, wheel and test files, plus the mutation verifier,
-gate registry, image acceptance driver, image-env verifier, complexity and
-dead-function verifiers, ORT census probe, venv version probe, GStreamer metadata
-helper, ORT venv census, QNN query tests, chain ORT fixtures, sudo policy, raw pin reader, cross-active registration, compiler candidate, media-file set, smoke query contract, Clang job policy, binfmt probe, Meson dispatch, host Cargo preparation, target Cargo pipeline and host Python pin tests, Flutter performance reporter, media-pin advisory, directory-visitor, verified-installer, toolchain download-loader and fleet dependency tests, workflow conventions verifier, site-link verifier, shared quality allow and gate scope helpers, comment-size and ShellCheck ratchet verifiers, the Dart documentation renderer, free-threaded sysconfig tool, SHA-256 data-lock fetcher, Ansible status report, Jetson webcam app, validator probe, runtime child-stop, wheel tag resolution, runtime SDK help, triplet query, advertised-key verifier, CLI help exit, image-reference CLI, native smoke dispatch, nerdctl service receipts, binfmt probe controls, native GCC environment tests, Dockerfile ENV ordering verifier, image-consumer bootstrap tests, NPM Python transport tests, Python provider context tests, serving stack tests, LLM network guard, libcamera report tests, consumer quality wiring tests, embedded Python extractor, Corrosion toolchain tests, sudo policy closure tests, wheel archive transport tests, WebDAV download tests, Meson bound provider tests, Flutter trace summary, wheelhouse manifest, chain sibling PID and log-dir consumer tests, gateway log-tail tests, the WebDAV downloader, and the Renovate PEP git resolver. ANN001/ANN201 fail in those 122 files.
-All eight Ruff annotation rules in this scan are fatal across every tracked Python file.
+function to have one. Ruff's eight annotation rules (ANN001-003, ANN201, ANN202, ANN204-206) fail on
+every tracked Python file; `lint-python-types.sh` owns the exact set.
 The focused suite injects unannotated signatures, and selector, scope and verdict mutations
 prove the gates can fail. The annotation and ty scans preserve their own diagnostics and
 exit status so a finding cannot be hidden by another check.
-The workflow convention verifier, consumer inventory, Renovate planner and
-image-env verifier now have zero Ruff UP031 findings after changing their
-diagnostics to equivalent f-strings. Their focused fixtures check the emitted
-verdicts; the inventory's tabular progress output keeps the original column widths.
+UP031 is clean; its fixtures check the emitted verdicts.
 
 ## Dockerfile lint: hadolint rule selection (`dockerfile-lint`)
 
@@ -951,11 +1307,24 @@ slug `mutations`. For each recorded entry it makes a literal edit that **neuters
 one guarantee**, runs the named test, and requires the test to FAIL. A mutation
 the tests survive is reported and fails the gate.
 
+Prepare recurring require-removal data with `python3 docs/scripts/generate_require_mutations.py --root ROOT --target RELATIVE_PYTHON --test TEST_COMMAND --prefix FAMILY.PREFIX --why LIMITS --output FRESH_JSON`. It selects require expressions inside top-level functions and preserves the exact source segment; this is recipe preparation, not proof that every gate is covered or that mutations bite. Independent fixtures cover selection, parse-valid replacements, empty/syntax refusal and output preservation.
+
 Use `python3 docs/scripts/merge_mutation_recipes.py <manifest>` to preview
 adding reviewed recipes; pass `--write` to apply and `--replace <id>` for an
 intentional change to an existing recipe. It checks unique in-repo anchors before
-writing atomically. Run the mutation gate afterwards: an applicable anchor does
+writing atomically. JSON output escapes non-ASCII characters without changing any
+decoded recipe value. Deliberately corrupt strings used by encoding mutations must
+remain data: writing them literally makes source encoding checks reject the clean
+baseline before the mutation runs. The merger fixture checks semantic preservation,
+escaped Unicode and repeated writes; it does not prove that recipe tests bite.
+Run the mutation gate afterwards: an applicable anchor does
 not prove the test catches the mutation.
+
+`--root` selects both the files executed and the Git checkout used by `--changed` or
+`--push-range`. Running a Hub-installed driver against another checkout must not select
+from the Hub's own history. The external-root fixture independently stages and commits
+changes in another local repository and requires an actual bite and nonempty coverage;
+`nothing selected` is not a mutation proof. This checks scope, not the consumer's semantics.
 
 Consumers can call `.github/workflows/mutation-gates.yml@develop` with a tracked
 `manifest` path and an optional tracked `setup-script`. The shared validator
@@ -965,7 +1334,11 @@ paths outside the caller checkout and empty shards before running
 before reading or writing, including through a symlinked parent. An optional
 setup script runs once inside each disposable mirror before any baseline test;
 this makes a local `.venv` created by `uv sync` available to that mirror's tests.
-Setup failure is fatal and the caller checkout is not modified. Mutation logs are
+Setup failure is fatal and the caller checkout is not modified. With `in-image: true`
+the proving step runs inside the family CI image (`IMAGE_REGISTRY_PREFIX:CI_IMAGE_LINUX_TAG`
+from `versions.env`), mounted at the caller's own path, so a recipe gets the image's pinned
+`PYTHON_VERSION` and its chain-built wheels: PyPI has no ORT or GenAI wheel for that Python, so
+the bare runner cannot install an app extra on it. Mutation logs are
 uploaded from ignored `logs/code-quality/mutations/`. Each consumer owns its
 recipes because each recipe must break one of that consumer's guarantees.
 
@@ -990,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **4509 entries** over **606 distinct test commands**; both digits are
+manifest holds **8955 entries** over **1069 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -1069,6 +1442,35 @@ filesystem's free space holds: each shard is a full copy of the tree, which on t
 is RAM a build may need. The run says so when that cap bites. `--jobs 1` is the old serial
 behaviour; `--in-place` is always serial.
 
+`--workspace-root /mutation-work` opts into fixed `worker-0`, `worker-1`, … paths
+inside a fresh private root. Use the same container-private absolute path in separate
+containers: the pinned [sccache Rust implementation](https://github.com/mozilla/sccache/blob/965c01943a40c9df96264474bbe28ba98f2e1487/src/compiler/rust.rs#L1753-L1794)
+hashes Cargo environment values and the compile directory, so random mirror paths
+prevent reuse even for unchanged dependency sources. The option still copies and
+restores each mutant separately, shares the existing baselines and retains worker,
+timeout and disk caps. Worker assignment can still change cache hits.
+
+The root must not exist, overlap the source or use a symlinked parent. Allocation
+is exclusive; cleanup checks root identity and the literal parent, and a cleanup
+failure fails the run. Each invocation owns its root until cleanup completes.
+The option refuses `--in-place`; check-only modes allocate nothing. Default
+temporary mirrors retain their existing behavior. `test-mutation-workspaces.sh`
+checks real child commands, fixed parallel slots, refusals and cleanup failures;
+it does not prove compiler hits, concurrent-writer authentication or native Windows
+behavior. Measure real cache deltas separately after cleaning only the owned Cargo
+target. Source and compiler caches stay outside the disposable root.
+Copies of `verify_mutations.py` carry `mutation_workspace.py` beside
+`mutation_parse.py`, `mutation_push.py` and `mutation_shards.py`; workspace and
+relative-target path checks share that owner. The real consumer-hook fixtures carry
+the same closure: their local Git pushes check both successful delivery and
+stale-recipe refusal. Removing the workspace companion must fail those assertions;
+linter doubles and local remotes do not qualify downloaded tools or public pushes.
+The fixture clears both inherited Git configuration transports before setting its
+own hook paths. Parameter and counted-environment canaries prove this isolation
+when the suite itself runs from a hook.
+Copy-failure coverage also injects a transport error through the shared Python
+fixture, so rootful containers exercise the same fatal-copy verdict as other users.
+
 Symlinks carry TWO properties here, not one. `mirror_tree` copies with
 `follow_symlinks=False`, so a link stays a link: dereferencing would pull whatever
 it points at — a host binary, a device node — into a copy made once per commit,
@@ -1094,14 +1496,25 @@ nothing (the common commit) copies nothing at all.
 | *(none)* | every entry — CI, or before a release |
 | `--changed` | only entries whose target — or a file their `test` command names — is committed since `--base` (default `origin/main`), staged, or edited. The by-hand proof (the pre-push hook uses `--push-range`, CI runs every entry, sharded); the commit hook no longer uses it (see the cost budget below — those are push semantics, and a hook re-paid them once per commit). Until 2026-09-03 this took the FIRST non-empty of those three, so a staged file was never selected while unpushed commits existed: the hook let a stale mutation through and the next, unrelated commit tripped on it |
 | `--push-range <remote>...<local>` | only entries the committed range changes, plus recipes it adds or edits; repeatable. The pre-push hook's scope ([the pre-push hook](#the-pre-push-hook)) |
-| `--delegate-chrome` | count entries whose suite needs a real Chrome as CI's to prove, and print the count per suite. Refused with `--shard` |
+| `--delegate-chrome` | count entries whose suite needs a real Chrome, or pwsh with Pester on a host without them, as CI's to prove, and print the count per suite. Refused with `--shard` |
 | `--only <id>` | one entry, while writing it |
 | `--root <dir>` | which tree to copy and check. It is copied too — pointing the gate at a mirror is a second belt, not the isolation mechanism |
 | `--jobs <n>` | how many mutations to prove at once, one mirror each (default: the CPUs the process may use, capped at the entry count and at a quarter of the temp filesystem's free space). Every mutation is still applied, run and restored alone, inside its own shard's copy |
+| `--workspace-root <absolute-path>` | fresh private root with fixed per-worker paths; refuses existing paths, source overlap and symlinked parents. Cleanup failure is fatal. Use a container-private path; check-only modes allocate nothing |
 | `--shard K/N` | prove only `entries[K::N]` of the selection (`K` from 0), after `--only`/`--changed`. N runs over the same manifest prove every entry exactly once between them; a `K` outside `0..N-1` exits 2. CI's mutations jobs are the one caller, through preflight's `PREFLIGHT_MUTATION_SHARD` |
 | `--shard-costs <table>` | with `--shard`: prove shard K of the plan built from the cost table instead of `entries[K::N]` ([the shard plan](#the-shard-plan)). The hub's CI passes it through preflight's `PREFLIGHT_MUTATION_COSTS`; consumers keep the round-robin slice |
 | `--parse-check` | refuse every selected recipe whose mutant does not parse, and run no test ([mutants must parse](#mutants-must-parse)) |
 | `--in-place` | mutate `--root` itself, no copy. The pre-2026-09-03 behaviour, kept for the gate's OWN fixtures: their test commands name the subject by absolute path, so nothing would bite inside a copy. Never point it at the repo |
+
+### Mutants never run stale bytecode
+
+Python reuses a cached `.pyc` when its source has the same size and the same
+mtime second. Two same-size mutants of one module, run back to back in one
+worker, could therefore run the first mutant's code for the second. That mutant
+then survived only on fast hosts (`handoff.runtime-source-selected-checkout`, seen
+in the pre-push hook). `apply_and_run` deletes the target's `__pycache__`
+entries after it writes the mutant and after it restores the original. Other
+importers of the target are not covered; they read their own unchanged files.
 
 ### Mutants must parse
 
@@ -1124,6 +1537,17 @@ A rewritten recipe keeps the edit valid: replace a removed branch body with
 `test-mutation-parse.sh` proves each arm, and the `mutations.parse-*` recipes
 prove that suite.
 
+Mutation fixtures pass temporary paths as Python arguments so native Windows
+receives the same path used by the actual gate. Synthetic host-skip cases override
+only the gate's host-skip fact; changing `sys.platform` also changes executable
+lookup and can falsely hide bash.exe from the required mutant parser.
+
+The torchvision patch fixture loads its temporary patched module through
+`runpy.run_path` with explicit compiler and environment facts. It executes the
+real patch's launcher selection, drift refusal and reverse check. Isolated
+fixture controls cover this harness; complete source qualification and actual
+wheel/cache measurements require their own results.
+
 ### The mutation gate in CI, sharded
 
 **What happened (2026-09-23).** The `preflight` job of `linux-x64.yml` (then `ubuntu26.04.yml`) ran every
@@ -1145,14 +1569,23 @@ the timeout was not raised and CI does not sample.
 | job | runs | timeout |
 | --- | --- | --- |
 | `preflight` | `PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh` — every other slug | 45 min |
-| `mutations` × 8 (`shard: [0, 1, 2, 3, 4, 5, 6, 7]`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/8 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/8 --shard-costs …` to `verify_mutations.py` | 30 min each |
+| `mutations` × 9 (`shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/9 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/9 --shard-costs …` to `verify_mutations.py` | 30 min each |
 
-The eight jobs prove shard K of one deterministic plan, so they prove every entry
+The nine jobs prove shard K of one deterministic plan, so they prove every entry
 exactly once; suites pin that the plan partitions the manifest and that the
 matrix lists `0..N-1` for the `N` its jobs pass. Every `mutations` job repeats the
 preflight job's setup (uv, pytest, PyYAML): without them the baselines fail
 unmutated, as on 2026-09-07. Each job still shards its slice over `--jobs`
 mirrors, and each job runs the baseline of every distinct command it holds.
+
+### One build cache per mirror
+
+Each `--jobs` worker proves its entries in a mirror of its own and hands every test it runs the mirror's directory
+name as `MUTATION_MIRROR` (since 2026-11-14). A recipe that keeps a build cache outside the mirror must key it by
+that name, `CARGO_TARGET_DIR="${RUNNER_TEMP:-/tmp}/<name>-${MUTATION_MIRROR}"`: cargo names a workspace member's
+artefacts without its absolute path, so two mirrors on one target directory overwrite each other's fingerprints
+and a mutant runs the other mirror's unmutated binary. OxidANT's text recipes survived that way in CI while they
+bit with `--jobs 1`. `test-mutation-shards.sh` holds two jobs to two names; recipe `mutations.mirror-name-unset`.
 
 ### The shard plan
 
@@ -1194,6 +1627,9 @@ Without `--shard-costs` the gate keeps `entries[K::N]`, which is what consumers
 and `validate_consumer_mutations.py` use. `test-mutation-shards.sh` proves the
 partition, the grouping, the split, the balance and the interleaving.
 
+Keep each job under about 24 minutes. When one gets close, make the costliest commands cheaper first: give a
+suite `-k` sections and prove each recipe on the cheapest section that bites it.
+
 The 30-minute budget includes job setup and cleanup. On 2026-10-22,
 [shard 0](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/39793092934/job/119873728596)
 proved all 532 selected entries, printed a passed preflight summary, and was then
@@ -1205,6 +1641,17 @@ The shards install no Pester, so a recipe whose test is a Pester-style suite
 every run as a vacuous bite. Put the cases a recipe needs in a harness-style
 suite; `test-mutation-pester-targets.sh` refuses a recipe that names a
 Pester-style one.
+`CMake.CPackDiagnostics.Tests.ps1` runs the CPack export, log selection, sorted tails and
+missing-directory cases through the harness on both hosts. It lifts the canonical batch
+logger over a state fixture; the remaining CMake Pester cases keep their separate full-run coverage.
+The cleanup unit-boundary recipes use `Stevedore.StorageUnits.Tests.ps1` through
+`Invoke-HarnessSuite.ps1`; existing Pester reclaim controls remain in the full Windows run.
+Copied-module source views use the portable `BuildKit.MountStub.Tests.ps1` fixture;
+`BuildKit.ModuleClosure.Tests.ps1` retains its separate Pester closure checks.
+
+`CrossBundle.PackageCheck.Tests.ps1` proves package callback output and failure contracts
+under a cold harness on both hosts. Its install fixture is shared with the Windows-only
+CMake/batch suite; real archive validation remains in the package licence suites.
 
 A recipe's cost is one run of its command, so name the narrowest command that
 bites: `-k <section>` on a bash suite using `t_sections`
@@ -1212,9 +1659,9 @@ bites: `-k <section>` on a bash suite using `t_sections`
 on a unittest file, or
 `pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only <suite>` for a
 harness-style suite that needs only `TestHarness.psm1`. That driver skips the modules,
-Pester detection and tally of `Invoke-Tests.ps1`; a suite that needs a module fails its
-baseline rather than losing a bite. The same cases must stay in the unfiltered suite, so
-preflight and Windows CI still run them.
+Pester detection and tally of `Invoke-Tests.ps1`; a suite depending on implicit imports
+fails its baseline rather than losing a bite. Import required modules in the suite.
+The same cases must stay in unfiltered discovery, so preflight and Windows CI still run them.
 
 A failed baseline reports its first three and last three nonempty lines, capped
 at 500 characters per line. This retains the first diagnostic and final summary
@@ -1264,6 +1711,22 @@ commit of a session is the most expensive one even if it touched one file. The
 hook now selects on the STAGED files alone — the same scoping it already applies
 to `shellcheck` (`--files`) and to the doc gates. `--changed` keeps its meaning
 for a by-hand proof; the pre-push hook uses `--push-range`.
+
+**Which index.** The staged list is read once, from the index git names in
+`GIT_INDEX_FILE`. `git commit -a` and `git commit <path>` build the commit's index in a
+lock file (`index.lock`, `next-index-<pid>.lock`), and the plain index does not list
+their files yet: read from it, the staged `shellcheck`, the doc gates and the mutation
+sample saw no file and the hook said OK. The hook unsets the variable for everything it
+starts, so only that one `git diff --cached` gets the path. A list that cannot be read
+stops the commit. `tests/test-precommit-hook.sh` commits for real with `-a`, with a path
+and plain; recipes `pre-commit.commit-a-reads-its-own-index` and
+`pre-commit.unreadable-index-stops`.
+
+**A host without a parser** (CON279). A mutant is parsed before its suite runs, so a host with no `pwsh`
+(a Raspberry Pi dev host) failed every PowerShell sample with `pwsh is not on PATH, so ...`. When the gate's
+output says `is not on PATH, so` and the clone sets `git config kataglyphis.imageRunner "<command> --"`, the
+hook runs the same `--only` sample once more through that command, and that run decides; a surviving mutant
+or a clone without the setting stops the commit as before. It is the pre-push hook's CON277 rule.
 
 **Cost.** Even staged-only, the mass is lopsided: the totals above spread over a
 handful of suites, and on 2026-09-04 `test-code-complexity.sh` alone owned more
@@ -1333,7 +1796,7 @@ green.
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is
-how the next inert check gets in. The gate guards itself: 102 entries (`mutations.*`)
+how the next inert check gets in. The gate guards itself: 124 entries (`mutations.*`)
 neuter its survivor-reporting, its file restore, its baseline pass, its use of the
 copy, the opt-in-ness of `--in-place`, the cleanup of the copy, both production
 call sites, the exclude list, the single-match rule, `copy2`, both halves of
@@ -1376,18 +1839,9 @@ the rule landed (2026-09-03).
 Like pre-commit, it first clears the `GIT_DIR` family git exports to hooks; the
 gate's fixtures otherwise act on this repository ([failure-modes.md](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
 
-The commit hook samples; CI runs every entry. Between the two there was nothing,
-so an entry that ROTTED — its target renamed, its `find` string reworded by a
-refactor that had nothing to do with it — stayed invisible for as long as nobody
-touched it. That is the failure this repo keeps hitting, and it is not the
-expensive half of a bite: whether an edit still APPLIES costs one read of the
-target, while whether the suite can fail costs a full suite run.
-
-`--stale-check` splits the two. It runs `applicable()` — the same precondition
-`apply_and_run()` uses, one owner, so the two can never disagree — over every
-selected entry and runs no test at all. Measured 2026-09-05 on this tree: **378
-entries in 0.06 s**, against minutes for the same entries proven for real. It
-reports a missing target, a symlink target, a `find` string that matches zero
+The commit hook samples and CI runs everything. The push hook catches recipes that stopped
+applying: `--stale-check` runs `applicable()` over every entry and runs no test, so it costs one
+read per target instead of a suite run. It reports a missing target, a symlink target, a `find` string that matches zero
 times or more than once, and a no-op `replace`.
 
 What it does NOT do is ask whether a test can fail, and the suite pins that: a
@@ -1407,7 +1861,11 @@ the first red:
 3. **`--stale-check` over the WHOLE manifest**, the only thing in the repo, outside CI,
    that reads every entry: under a second.
 4. **The mutation gate with `--push-range <remote>...<local> --delegate-chrome`**, one
-   range per pushed ref.
+   range per pushed ref. If its only failures are baselines already red on this host and
+   the clone sets `kataglyphis.imageRunner`, the hook proves those ids again through that
+   command, and that run decides (`linux/scripts/lib/hook-host-red.sh`). The pre-commit sample does the same.
+   On the Windows dev host, where a few suites expect POSIX paths or a Linux interpreter (CON338), a clone sets
+   `git config kataglyphis.imageRunner "bash linux/scripts/run-in-ci-image.sh . -- bash -c"`.
 
 A new ref counts from `origin/develop`, or `origin/main` where no develop exists.
 A deleted ref proves nothing. `PREPUSH_MUTATION_JOBS` caps the gate's own default, one
@@ -1431,6 +1889,16 @@ Chrome goes red there. The gate refuses `--delegate-chrome --shard`, and
 `test-mutation-push.sh` fails if preflight or a CI workflow passes either push flag. To
 prove them before CI, run the gate in the image; it prints the line:
 `bash linux/scripts/run-in-ci-image.sh "$PWD" -- python3 docs/scripts/verify_mutations.py --only <id>`.
+
+**So do `pwsh` suites on a host without `pwsh`.** An arm64 dev host has none, so such a recipe
+could never bite there. With `--delegate-chrome`, an entry whose test command starts `pwsh`, or
+names a suite that demands it with `t_skip_unless "…" command -v pwsh`, goes to CI with the line
+`needs pwsh, which this host lacks` when `pwsh` is not on `PATH` (`mutation_push.host_has_pwsh`,
+asked only when such an entry is selected). It is set aside before the parse check, since parsing
+a PowerShell mutant needs `pwsh` too, so CI both parses and proves it. Pester does not matter here:
+a recipe names harness suites only, which run without it (`test-mutation-pester-targets.sh`
+refuses a Pester-style one, since the Linux shards would skip it); the Linux image carries Pester at
+`PESTER_VERSION` for running a Pester-style suite by hand.
 
 **`git push --no-verify`** bypasses all of it. It is allowed only with a by-hand proof
 named in the report: `python3 docs/scripts/verify_mutations.py --changed --base origin/develop --delegate-chrome`
@@ -1459,433 +1927,6 @@ owns most of the `3052e9ff` row, at about a minute per entry.
 `tests/test-prepush-hook.sh` drives the hook over a stub git for its flags and abort
 paths, and over the real gate for a rotted entry. `tests/test-mutation-push.sh` pushes
 for real into a local bare remote: scope, delegation, the coverage line and each refusal.
-
-## Doc numbers are derived`). A full uncapped run took 5m58s
-on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
-scales with the manifest, not a current figure.
-
-If a baseline times out, its failure reports whether the test leader was still
-running or had exited while a child kept a capture pipe open. It includes at
-most the first and last three nonblank output lines, clipped to 500 characters
-per line, so the CI log shows the last case reached without flooding the
-summary. Cleanup of a retained pipe has its own two-second limit.
-
-**On a Git Bash host a skip is a skip, not a vacuous bite** (2026-10-05). A suite that
-cannot run there exits 77 with its `SKIP` line (`t_skip_unless`,
-[`cross-build-verification.md` § *The `linux/scripts/tests` suites*](cross-build-verification.md#the-linuxscriptstests-suites)).
-The gate reports such an entry as `skip`, with that line, and does not fail it. A
-survivor is a `skip` too, never `SURVIVED`, when its suite skipped or waived any case on
-this host (a `SKIP` line from `t_needs` or an older `_posix_host`, or a waived count):
-the case that would catch it may never have run. The closing line
-then counts the skips instead of claiming every mutation was caught. On Linux, where CI
-grades, exit 77 stays a vacuous bite and nothing is ever waived.
-`test-mutation-gate.sh` proves both sides there, running the gate once as itself and
-once with `sys.platform` set to `msys`.
-
-**The gate never edits the tree it is given.** Until 2026-09-03 `apply_and_run()`
-wrote the mutated text straight into `--root` (default: this repo) and restored it
-in a `finally`. Preflight and the pre-commit hook both run it that way, and this
-repo builds *from its own working directory* — buildkit is handed `--local
-context=.`. Entries target scripts that are `COPY`'d into an
-image (`linux/scripts/01-core/*`, `03-media/*`, `06-packaging/*`), so a cross build
-running at the same time could snapshot a deliberately neutered script into a
-shipped layer; anything else reading the tree during that window saw a gate with
-its guarantee removed. Restoring afterwards does not help — the hazard is the
-window, not the end state.
-
-Every invocation now builds ONE throwaway copy of the root (`mirror_tree()`, an
-`os.walk` + `copy2` that skips every git-ignored path plus `COPY_EXCLUDES`: `.git`,
-`external`, `out`, `logs`, `archive`, `linux/webserver/dist` and
-`linux/llm-stack/ollama-binary.tar.zst`), points the whole run at it, and `rmtree`s it in a
-`finally`. Tests still run with `cwd` = that copy, so the relative commands every
-entry uses (`bash linux/scripts/tests/test-*.sh`) resolve unchanged. `--changed`
-still asks git about the REAL repo. Measured once, 2026-09-03: 0.58s for 6.4k
-files / 131MB, paid per invocation whether it runs one entry or all of them —
-under 1% of a full run that day.
-
-**One mirror per shard; the proof is still one mutation at a time.** Measured
-2026-09-04 after the integration wave, all **309** entries biting, each run alone
-on an otherwise idle 32-core host: a full serial run costs **12m14s**, one process
-per mutant. None of that can be batched — two mutations proven in one suite run
-prove neither — but they are independent, so `--jobs` shards drain one shared
-queue, each with its OWN `mirror_tree` copy, each applying, running and restoring
-inside it. Since 2026-10-21 a free shard takes the next entry, where round-robin
-dealing once queued two slow suites on one shard, and each extra shard copies its
-own mirror inside the pool instead of waiting for the others' copies. Baselines stay shared across shards (one unmutated run
-per distinct command, whichever shard reaches it first). Same 309 entries, same
-verdicts: **1m59s** at `--jobs 8`, then the default (6.2x), and **1m24s** at `--jobs 16` (8.7x).
-The test transport reaps its session when the test shell exits. A surviving child
-can hold captured stdout or stderr open after the shell is gone; waiting for pipe
-EOF first used to turn a completed test into a 300-second baseline timeout.
-Each test starts with stdin closed, so inherited terminal input cannot stall a
-fixture; `test-mutation-gate.sh` pipes a marker to the parent and proves the
-child cannot consume it. `test-mutation-pipe-reaping.sh` proves the transport
-closes captured pipes on both the baseline and its mutant; its own mutation
-removes the exit watcher. The Windows harness proof writes its JSON result under
-ignored `logs/code-quality/` inside its throwaway copy.
-Since 2026-09-24 every verdict is printed the moment its entry completes, flushed
-and tagged `[j/J]` with the shard that proved it, and a closing `FAILED: n of m
-entr(ies), in manifest order: …` line puts the failures back in manifest order. It
-used to be buffered and printed in manifest order at the end, which Python's block
-buffering of a piped stdout turned into NOTHING when CI killed the job — not even
-the header (§ [The mutation gate in CI, sharded](#the-mutation-gate-in-ci-sharded)).
-Measure one run at a time — two of these racing each other on the same host
-report numbers that mean nothing, which is how the first attempt at this
-paragraph was thrown away. The default is every CPU the process may use
-(`os.process_cpu_count()`, so `taskset` counts), capped at the number of entries, so a
-one-id run still makes one copy, and at the mirrors a quarter of the temp
-filesystem's free space holds: each shard is a full copy of the tree, which on tmpfs
-is RAM a build may need. The run says so when that cap bites. `--jobs 1` is the old serial
-behaviour; `--in-place` is always serial.
-
-Symlinks carry TWO properties here, not one. `mirror_tree` copies with
-`follow_symlinks=False`, so a link stays a link: dereferencing would pull whatever
-it points at — a host binary, a device node — into a copy made once per commit,
-and would turn a path the tests see as a link into a regular file. This repo has a
-live instance inside the copied scope: `docs/.venv/bin/python` →
-`/usr/bin/python3`, an absolute escape. Keeping such a link AS a link is not
-enough by itself — a test running inside the copy can still read and write
-through it to the host path — so since 2026-09-04 `mirror_tree` does not copy a
-link whose `realpath` falls outside the tree at all. Four symlinks exist in the
-copied scope, all under `docs/.venv`, and exactly one of them escapes. And
-precisely BECAUSE the copy holds links
-rather than contents, a write through one would land outside the copy, so
-`apply_and_run()` refuses a symlink target outright and fails with `target is a
-symlink -- a write through it escapes the copy`. The check sits before the
-existence test, because `os.path.exists` follows links and a dangling one would
-otherwise be reported as `target missing`. Restoring afterwards is not a defence:
-the outside file would hold the mutation *while the test runs*, which is exactly
-the transient-write hazard this whole rewrite was about. Selection happens first, so a `--changed` hook run that selects
-nothing (the common commit) copies nothing at all.
-
-| flag | use |
-| --- | --- |
-| *(none)* | every entry — CI, or before a release |
-| `--changed` | only entries whose target — or a file their `test` command names — is committed since `--base` (default `origin/main`), staged, or edited. The by-hand proof (the pre-push hook uses `--push-range`, CI runs every entry, sharded); the commit hook no longer uses it (see the cost budget below — those are push semantics, and a hook re-paid them once per commit). Until 2026-09-03 this took the FIRST non-empty of those three, so a staged file was never selected while unpushed commits existed: the hook let a stale mutation through and the next, unrelated commit tripped on it |
-| `--push-range <remote>...<local>` | only entries the committed range changes, plus recipes it adds or edits; repeatable. The pre-push hook's scope ([the pre-push hook](#the-pre-push-hook)) |
-| `--delegate-chrome` | count entries whose suite needs a real Chrome as CI's to prove, and print the count per suite. Refused with `--shard` |
-| `--only <id>` | one entry, while writing it |
-| `--root <dir>` | which tree to copy and check. It is copied too — pointing the gate at a mirror is a second belt, not the isolation mechanism |
-| `--jobs <n>` | how many mutations to prove at once, one mirror each (default: the CPUs the process may use, capped at the entry count and at a quarter of the temp filesystem's free space). Every mutation is still applied, run and restored alone, inside its own shard's copy |
-| `--shard K/N` | prove only `entries[K::N]` of the selection (`K` from 0), after `--only`/`--changed`. N runs over the same manifest prove every entry exactly once between them; a `K` outside `0..N-1` exits 2. CI's mutations jobs are the one caller, through preflight's `PREFLIGHT_MUTATION_SHARD` |
-| `--shard-costs <table>` | with `--shard`: prove shard K of the plan built from the cost table instead of `entries[K::N]` ([the shard plan](#the-shard-plan)). The hub's CI passes it through preflight's `PREFLIGHT_MUTATION_COSTS`; consumers keep the round-robin slice |
-| `--parse-check` | refuse every selected recipe whose mutant does not parse, and run no test ([mutants must parse](#mutants-must-parse)) |
-| `--in-place` | mutate `--root` itself, no copy. The pre-2026-09-03 behaviour, kept for the gate's OWN fixtures: their test commands name the subject by absolute path, so nothing would bite inside a copy. Never point it at the repo |
-
-### Mutants must parse
-
-A mutant that no longer parses bites for its syntax error, not for the guarantee
-it removed: any test that sources or imports the file fails. Five recipes bit
-only that way on 2026-10-31. The gate now refuses such a recipe before its test
-runs, with `FAIL: <id> -- the mutant does not parse (...)`, and
-`verify_mutations.py --parse-check` runs that check alone, without a test.
-
-The check (`docs/scripts/mutation_parse.py`) reads `*.sh` files and files with a
-`bash` or `sh` shebang through `bash -n` after stripping CR, `*.py` through
-`compile()`, and every `*.ps1`/`*.psm1` text through one `pwsh` process. It
-refuses a recipe only when the original target parses. A missing parser fails
-the run; it never skips. It does not read other languages (YAML, JSON,
-JavaScript, Dockerfiles, CMake), code embedded in another file (heredocs,
-workflow `run:` blocks), or names that parse but cannot resolve at run time.
-A rewritten recipe keeps the edit valid: replace a removed branch body with
-`true` or `pass` rather than deleting the only statement in it.
-
-`test-mutation-parse.sh` proves each arm, and the `mutations.parse-*` recipes
-prove that suite.
-
-### The mutation gate in CI, sharded
-
-**What happened (2026-09-23).** The `preflight` job of `linux-x64.yml` (then `ubuntu26.04.yml`) ran every
-slug in one job with a 45-minute timeout, and on `fd3a8e1f` it was killed inside
-the mutation gate. Nothing it had found was in the log: the report was buffered to
-the end, and Python block-buffers a piped stdout, so not even the gate's header
-arrived. Behind the timeout sat four deterministic reds, each a suite that failed
-unmutated and turned its entries into vacuous bites (CHANGELOG, 2026-09-23).
-
-**Why the gate got slow — a regression from `021d5bdd`.** fix11 ran one awk pass per
-rule, `test-critical-fixes.sh` ran the whole gate once or twice per knocked-out row,
-and 68 entries re-ran that suite: 4.4 s became 45-59 s on the runner, and that one
-suite became 43% of the gate's serial cost. It is fixed at the source
-([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass));
-the timeout was not raised and CI does not sample.
-
-**The layout since 2026-09-24.** `preflight.sh` stays the one source of the slug:
-
-| job | runs | timeout |
-| --- | --- | --- |
-| `preflight` | `PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh` — every other slug | 45 min |
-| `mutations` × 8 (`shard: [0, 1, 2, 3, 4, 5, 6, 7]`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/8 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/8 --shard-costs …` to `verify_mutations.py` | 30 min each |
-
-The eight jobs prove shard K of one deterministic plan, so they prove every entry
-exactly once; suites pin that the plan partitions the manifest and that the
-matrix lists `0..N-1` for the `N` its jobs pass. Every `mutations` job repeats the
-preflight job's setup (uv, pytest, PyYAML): without them the baselines fail
-unmutated, as on 2026-09-07. Each job still shards its slice over `--jobs`
-mirrors, and each job runs the baseline of every distinct command it holds.
-
-### The shard plan
-
-Until 2026-10-31 the jobs proved `entries[K::N]`, so a command whose entries
-spread over all eight slices paid its baseline eight times: 2,269 baseline runs
-for 469 commands, a third of the gate's work. `docs/scripts/mutation_shards.py`
-now groups each test command's entries onto one shard, so its baseline runs once
-per round. It packs the commands longest first onto the lightest shard, by the
-cost table `docs/scripts/mutation-costs.json`, and splits only a command that
-costs more than a whole shard. Inside a shard it interleaves the commands, so a
-free mirror starts another baseline instead of waiting on one command's baseline
-lock. Each job prints its plan line: how many commands it holds and how many had
-no recorded cost (they get the median).
-
-The table holds each command's baseline seconds and seconds per entry. The gate
-prints them on stderr, one `cost` line per command when its last entry ends;
-refresh the table from a green run's log:
-
-```bash
-gh run view <run-id> -R Kataglyphis/ANTfrastructure --log > logs/code-quality/mutations-run.log
-python3 docs/scripts/mutation_shards.py --from-log logs/code-quality/mutations-run.log \
-  --manifest docs/scripts/mutations.json --write docs/scripts/mutation-costs.json
-```
-
-**Measured 2026-10-31.** On round-robin slices (run 41183472080, 3,968 entries) the
-eight jobs summed 11,287 s, 2.85 s per recipe, and the slowest took 1,562 s of its
-30 minutes. Over the first six green planned runs (41189788344 to 41204714575, about
-4,040 entries) they summed 7,340-8,227 s, a median of 1.92 s per recipe, and the slowest
-job took 1,060-1,155 s; every id bit exactly once and the shards held 491 or 492
-distinct commands between them, one baseline each.
-
-A stale table still proves every entry exactly once; it only balances worse.
-Refresh it when a suite got markedly faster or slower, from runs after that change
-only: the table takes each command's median, so older runs keep the old weight. On
-2026-10-31 a table built across a speedup of `test-runtime-image-gates.sh` (25.6 s to
-14.9 s per run) planned the shards 26.6% apart; rebuilt from the four runs after it,
-they came out even.
-Without `--shard-costs` the gate keeps `entries[K::N]`, which is what consumers
-and `validate_consumer_mutations.py` use. `test-mutation-shards.sh` proves the
-partition, the grouping, the split, the balance and the interleaving.
-
-The 30-minute budget includes job setup and cleanup. On 2026-10-22,
-[shard 0](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/39793092934/job/119873728596)
-proved all 532 selected entries, printed a passed preflight summary, and was then
-canceled at the job boundary. Eight shards halve that 532-entry slice without
-sampling or raising the timeout; baseline failures still fail.
-
-The shards install no Pester, so a recipe whose test is a Pester-style suite
-(`BeforeAll`, `Context` and the other Pester-only keywords) skips there and fails
-every run as a vacuous bite. Put the cases a recipe needs in a harness-style
-suite; `test-mutation-pester-targets.sh` refuses a recipe that names a
-Pester-style one.
-
-A recipe's cost is one run of its command, so name the narrowest command that
-bites: `-k <section>` on a bash suite using `t_sections`
-([the harness](cross-build-verification.md#the-linuxscriptstests-suites)), `-k <test>`
-on a unittest file, or
-`pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only <suite>` for a
-harness-style suite that needs only `TestHarness.psm1`. That driver skips the modules,
-Pester detection and tally of `Invoke-Tests.ps1`; a suite that needs a module fails its
-baseline rather than losing a bite. The same cases must stay in the unfiltered suite, so
-preflight and Windows CI still run them.
-
-A failed baseline reports its first three and last three nonempty lines, capped
-at 500 characters per line. This retains the first diagnostic and final summary
-when a multiline browser report would otherwise hide the failure. It changes
-the diagnostic only; a failed or timed-out baseline never counts as a bite.
-
-**Locally nothing changes**: `make preflight` and `bash linux/scripts/preflight.sh`
-without the variables run every entry. To reproduce one CI job, set the same two
-variables; to time one, give it the runner's 4 CPUs as well (below).
-
-**Measured 2026-09-24** in the CI-parity container (the image as uid 1001, gawk as
-`awk`, the image's venv python off `PATH`), one run at a time. The serial cost — one
-run of each distinct test command × (entries + 1) — fell from **11469 s** on
-`fd3a8e1f` to **6633 s**, and `test-critical-fixes.sh`'s share from **6044 s** to
-**901 s**. A second session measured the new tree at 5816 s: sessions differ by up to
-17%, so compare numbers from one session only. The whole 1172-entry manifest took
-**18m39s** at `--jobs 16` on 32 cores; 1164 entries bite, and the 8 under
-`test-compiler-cache.sh` are vacuous there only because the image ships a real sccache.
-
-**Measured before the plan (2026-09-24, four slices).** A lab
-run pinned to 4 CPUs was not a runner: under `taskset`, `os.cpu_count()` still reports
-the host's 32, so `verify_mutations.py` picked `--jobs 8` where the runner's 4 vCPUs
-gave it 4. Since 2026-10-21 it reads `os.process_cpu_count()`, which honours `taskset`. An early lab slice timed that way (6m16s) is no CI figure. Run as the
-runner runs it — `taskset -c 0-3` plus `PYTHON_CPU_COUNT=4` — slice `1/4` took
-**12m09s**. For the runner, each slice's serial cost is scaled by the gate's measured
-CI time on `2943b70d` (843 entries: 1333 s on a fast runner, 1693 s on a slow one)
-over that tree's serial cost in the same session. Three sessions put a slice at
-10.0-12.4 min on a fast runner and 12.7-15.7 min on a slow one; the spread comes from
-the session, not the slice. The one entry that sits out the gate's 300-s per-entry
-timeout (`mutations.timeout-kills-tree`) is paid by whichever shard holds it. The same scaling puts `fd3a8e1f`'s whole gate, in one job,
-at 66-84 min; CI killed it at 45. The first CI run is the proof.
-
-### The pre-commit hook's cost budget
-
-The hook advertised ~11 s. Measured on this tree 2026-09-04, the batch commit
-`06e1e24e` (43 files) took it **5m26s**, and the mutation step was all of it: a
-full uncapped run of the 132 entries those files own measures **322 s**. AGENTS.md
-was wrong by a factor of thirty, and a hook that slow is the hook its own header
-warns about — it teaches `--no-verify`, which is worse than no hook.
-
-Two things were wrong, and both are fixed in the hook, not in the gate:
-
-**Scope.** `--changed` unions three sets, one of which is *everything committed
-since `origin/main`*. Those are PUSH semantics. In a pre-commit hook they mean
-every commit of a batch re-pays for all the commits before it, so the tenth
-commit of a session is the most expensive one even if it touched one file. The
-hook now selects on the STAGED files alone — the same scoping it already applies
-to `shellcheck` (`--files`) and to the doc gates. `--changed` keeps its meaning
-for a by-hand proof; the pre-push hook uses `--push-range`.
-
-**Cost.** Even staged-only, the mass is lopsided: the totals above spread over a
-handful of suites, and on 2026-09-04 `test-code-complexity.sh` alone owned more
-than a fifth of the manifest. Each entry costs one full run of its suite — 0.5 s for a cheap one,
-3.2 s for `test-code-complexity.sh` (measured 2026-09-03) — so touching one gate script can be a minute on its
-own. No selection rule makes that both complete and fast. So the hook **samples**,
-and says so:
-
-- at most `PRECOMMIT_MUTATION_CAP` entries (default **16**; `0` = uncapped),
-- **newest first** — `mutations.json` is appended to, so the newest entries are
-  the ones written in the commit being made, which are exactly the ones most
-  likely never to have bitten,
-- and when it cut, it prints `SAMPLED <n> of <m> entries … NOT full coverage`.
-  A green hook must never imply coverage it did not pay for; that rule has cost
-  this repo enough already (`## Proving a gate can go red`). `make preflight`
-  and CI still run every entry.
-
-Measured 2026-09-04 against the merged 309-entry manifest, on a 32-core host: the
-whole hook run end to end against a real staged index, with the parts timed
-separately.
-
-| step | one-file commit (`linux/scripts/preflight.sh`) | this wave's own 77-file diff |
-| --- | --- | --- |
-| 18 fast whole-tree slugs | 6.4 s | 6.4 s |
-| `shellcheck -S error` + warning ratchet, staged only | 0.3 s (1 file) | 14.1 s (45 files) |
-| doc-duplication gate, only when `docs/*.md` moves | — | 0.2 s (8 files) |
-| mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
-| **hook, end to end** | **15.0 s** | **33.0 s** |
-
-Neither column is a worst case: the sample is newest-first, NOT cost-aware, so
-what it costs depends on which suite the newest matched entries belong to, not on
-how many files are staged. A one-file commit that happens to stage a *gate* script
-can cost more than a wide one. A commit that touches no mutation target at all
-skips the step entirely.
-
-**Derived doc numbers (since 2026-09-24).** When `docs/scripts/mutations.json`,
-the hook itself or a page that quotes their numbers is staged, the hook also runs
-`test-doc-numbers.sh`. It costs 8.1 s on the Windows dev host (measured 2026-09-24)
-and nothing on a commit that stages none of those files. It is here because
-adding a mutation changes the total the owning page quotes, and the hook said OK
-over a stale one: CI's preflight and all four mutation shards went red on it
-(run 36022089345).
-
-**The cap moved 6 → 16 on 2026-09-04**, when the gate learned to shard. Same rig,
-the same newest-first sample of the 77-file diff, measured both ways: 6 entries
-cost **9.3 s** sharded against **15.5 s** serial, 16 cost **13.4 s** against
-**44.9 s**. Sixteen sharded therefore costs 4 s more wall time than six used to
-while proving 2.7× as many entries — which is the whole trade: the hook's budget
-is seconds of WALL time, and sharding is the only thing that buys coverage
-without spending more of it. End to end the same commit is **33.0 s** at 16 and
-**29.0 s** at 6.
-
-`--print-mutation-plan <cap> <manifest> <file-of-staged-paths>` prints
-`plan <run> <matched>` and the ids, without running anything; it exists before the
-hook's `git rev-parse`, so `tests/test-precommit-hook.sh` can drive the selection
-off-target and inside the mutation gate's own throwaway copy. git never passes
-arguments to a `pre-commit` hook, so it cannot fire by accident.
-
-The suite also drives the hook END TO END — a stub `git` feeds it a staged-file
-list and a stub `verify_mutations.py` records the argv it is handed — so the
-`SAMPLED` notice, the agreement between the number it states and the ids actually
-run, and the abort on a surviving mutation are each pinned by a mutation
-(`pre-commit.notice-is-printed`, `pre-commit.notice-count-is-the-run`,
-`pre-commit.uncapped-claims-no-sample`, `pre-commit.mutation-failure-aborts`).
-Before that, deleting the notice call left every suite, the registry and preflight
-green.
-
-
-Adding a fix without a mutation entry is allowed; adding a *gate* without one is
-how the next inert check gets in. The gate guards itself: 102 entries (`mutations.*`)
-neuter its survivor-reporting, its file restore, its baseline pass, its use of the
-copy, the opt-in-ness of `--in-place`, the cleanup of the copy, both production
-call sites, the exclude list, the single-match rule, `copy2`, both halves of
-the symlink contract, the streamed report and the CI shard split. The isolation proof is
-a witness file: the fixture's test command `cp`s the pointed-at subject somewhere
-else *while the mutation is applied*, and the suite asserts that snapshot still
-reads `GUARD=on` — an after-the-fact byte comparison cannot tell isolation from a
-successful restore.
-
-**Isolation is a DEFAULT, and a default is one flag from being off.** Nothing in
-the code stops `--in-place` being appended to preflight's `run_check mutations`
-line or to the hook's `verify_mutations.py "${_only[@]}"` line; every suite in the
-repo survives that edit, and the consequence is precisely the hazard above.
-`test-mutation-gate.sh` therefore reads the call sites out of
-`linux/scripts/preflight.sh`, `linux/host-config/git-hooks/pre-commit` and
-`pre-push` and asserts that each still invokes the gate — `run_check mutations`,
-the hook's single `verify_mutations.py "${_only[@]}" ||` staged-file run, and
-pre-push's `--stale-check` and `--changed` runs — and that no invocation line
-carries `--in-place`. Four entries
-(`mutations.preflight-callsite-isolated`, `mutations.hook-callsite-isolated`,
-`mutations.preflight-runs-the-gate`, `mutations.hook-runs-the-gate`) flip each call
-site and must bite. The test only READS those files; they belong to other gates.
-
-**Three properties of the copy are pinned rather than assumed.** `COPY_EXCLUDES` is
-membership, so emptying it is invisible to every functional test — the run just gets
-slower and clones `.git`. The suite plants a payload in each excluded tree, has the
-fixture's test command list what it can see from *inside* the copy, and asserts none
-of them arrived — against a whole-checkout clone per invocation, at the mirror
-cost measured above. `copy2`, not `copyfile`, carries the mode across, so a mutated `.sh`
-is still executable in the copy: the suite chmods its subject and has the test command
-require `-x`. Losing that would turn every shell test red for the wrong reason — a
-vacuous-bite storm, not a verdict. And a `find` string matching MORE than once is now
-an error (`ambiguous, name one edit`) instead of a silent first-occurrence edit that
-neuters one of several copies, leaves the guarantee half-standing, and reports a false
-`SURVIVED`; zero matches was already `stale`. Every entry matched exactly once when
-the rule landed (2026-09-03).
-
-### The pre-push hook
-
-Like pre-commit, it first clears the `GIT_DIR` family git exports to hooks; the
-gate's fixtures otherwise act on this repository ([failure-modes.md](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
-
-The commit hook samples; CI runs every entry. Between the two there was nothing,
-so an entry that ROTTED — its target renamed, its `find` string reworded by a
-refactor that had nothing to do with it — stayed invisible for as long as nobody
-touched it. That is the failure this repo keeps hitting, and it is not the
-expensive half of a bite: whether an edit still APPLIES costs one read of the
-target, while whether the suite can fail costs a full suite run.
-
-`--stale-check` splits the two. It runs `applicable()` — the same precondition
-`apply_and_run()` uses, one owner, so the two can never disagree — over every
-selected entry and runs no test at all. Measured 2026-09-05 on this tree: **378
-entries in 0.06 s**, against minutes for the same entries proven for real. It
-reports a missing target, a symlink target, a `find` string that matches zero
-times or more than once, and a no-op `replace`.
-
-What it does NOT do is ask whether a test can fail, and the suite pins that: a
-manifest whose mutation the tests SURVIVE passes `--stale-check` and fails the
-gate. A caller that ran only the cheap pass and called it coverage would be the
-exact false green the gate exists to find.
-
-`linux/host-config/git-hooks/pre-push` runs both halves, in that order:
-
-- `--stale-check` over the WHOLE manifest — the only thing in the repo, outside
-  CI, that reads every entry;
-- `--changed` for real, whose existing semantics (entries whose target or test
-  file is committed since the base, staged or edited) are push semantics. The base
-  is the tip git hands the hook for the ref being pushed, so the gate grades what the
-  remote lacks. It falls back to `origin/main` for a new remote ref, or a tip this
-  clone has not fetched. Until 2026-10-05 the base was always `origin/main`. `main`
-  deploys live and lags `develop` by hundreds of entries, so every hub push graded a
-  backlog it did not add, ran for 25 minutes and more, and ended in `--no-verify`.
-
-`PREPUSH_MUTATION_JOBS` caps the gate's own default, one job per CPU, which the
-hook uses since 2026-10-21; a fixed 4 left 28 of 32 cores idle through a 10-minute
-push. The gate already holds its mirrors to a quarter of the temp filesystem's free
-space, which matters where `/tmp` is tmpfs and a cross build may be running. `git push --no-verify` bypasses
-the hook; `make hooks` installs both.
-
-`tests/test-prepush-hook.sh` drives the hook end to end twice — once with a stub
-gate recording its argv, for the two abort paths and the flags, and once with the
-REAL gate over a planted manifest, so that a rotted entry is proven to stop a
-push rather than merely to print.
 
 ## Doc numbers are derived
 
@@ -2032,21 +2073,250 @@ verify-media-artifacts case it was meant to catch is recorded in
 
 ## README length (`readme-length`)
 
-The README rule caps a README at about 100 lines, badges included
+The README rule holds a root README to 100 lines, badges included, 700 words and 160 characters a
+line ([`repository-family.md` § The README rule](repository-family.md#the-readme-rule)).
+`linux/scripts/verify_readme_length.py` checks all three and names the rule's page. A missing
+`README.md` fails too.
+
+Fix a finding by moving a procedure, table or piece of history to `docs/` and linking it:
+
+- `lines`: over 100 lines fails at once. No census row can hold it.
+- `grew`: move the new detail to the page that owns it.
+- `fell`: lower the row in the same commit with
+  `python3 linux/scripts/verify_readme_length.py --write`. It lowers rows and deletes a row that
+  reached its limit. It never raises a row or adds one.
+- `over the … a README without a row may have`: shorten the README until it fits.
+
+| metric | what it counts | limit |
+| --- | --- | --- |
+| `words` | tokens that hold a letter or a digit | 700 |
+| `long-lines` | lines over 160 characters | 0 |
+| `overflow` | the characters past 160, summed over those lines | 0 |
+
+- Lines: newline characters, plus an unterminated last line, as an editor numbers them.
+- Exempt lines: a line of badges, and a line that is one link (alone, in a list item, as an
+  autolink, a bare URL or a link definition). They count neither words nor width.
+- The badge block: the generated block from `<!-- readme-badges:start -->` to the next
+  `<!-- readme-badges:end -->`, markers included, counts as one line and neither words nor width. A
+  start marker without an end below it exempts nothing.
+- The census: a README over a limit has a row for that figure, in the format of the `doc-prose`
+  census. A row may only fall. A figure without a row meets its limit. A row at its limit, or a
+  row of another page, fails until `--write` deletes it.
+
+Where it runs:
+
+- Here as a preflight slug in the commit hook's fast set, against
+  `docs/scripts/readme-length.census`. The hub fails without its census.
+- In every consumer through `run-lint-gates.sh`, so `lint-gates.yml` and the consumers' pre-push
+  template run it. The line limit binds at once. Words and width only report until the consumer
+  seeds `<root>/readme-length.census` with
+  `python3 third_party/ANTfrastructure/linux/scripts/verify_readme_length.py --root . --seed`. A
+  seed writes a row for each figure over its limit and refuses to overwrite a census.
+
+Not covered: any other README (`docs/`, `linux/llm-stack/`, a crate's), and the order and content
+of its sections.
+
+`tests/test-readme-length.sh` drives fixture repos and a fixture hub; `-k <section>` picks one
+group. The `readme-length.*` mutations prove the three limits, the exempt lines, the ratchet in
+both directions, `--write` and `--seed`, the missing file and census, and the `run-lint-gates.sh`
+wiring.
+
+## README badges (`readme-badges`)
+
+The README rule puts the CI lanes' badges at the top of a root README
 ([`repository-family.md` § The README rule](repository-family.md#the-readme-rule)).
-`linux/scripts/verify_readme_length.py` fails a root `README.md` over 100 lines and names the
-rule's page; a missing `README.md` fails too.
+`linux/scripts/verify_readme_badges.py` holds the badges to the workflows, both ways:
 
-- **Where it runs.** Here as a preflight slug in the commit hook's fast set; in every consumer
-  through `run-lint-gates.sh`, so `lint-gates.yml` and the consumers' pre-commit template run it.
-- **Counting.** Newline characters, plus an unterminated last line: what an editor numbers.
-- **Not covered.** Any other README (`docs/`, `linux/llm-stack/`, a crate's), and the order and
-  content of its sections.
+- A file under `.github/workflows/` (`*.yml` or `*.yaml`) without a badge in `README.md` fails.
+- A badge naming a workflow file that does not exist fails.
 
-Fix a finding by moving a procedure, table or piece of history to `docs/` and linking it; there
-is no allowlist. `tests/test-readme-length.sh` drives both halves; the `readme-length.*`
-mutations prove the limit, the unterminated last line, the missing file, and that
-`run-lint-gates.sh` registers the gate and returns its verdict.
+A badge is a link or image whose URL holds `actions/workflows/<file>/badge.svg`, GitHub's own, or
+`img.shields.io/github/actions/workflow/status/<owner>/<repo>/<file>`, with or without a query.
+The file name must end the path, so a badge of GitHub's dynamic workflows
+(`github-code-scanning/codeql`, `dependency-graph/auto-submission`) names no file and is neither
+required nor stale. A link to the workflow page alone is no badge.
+
+Exempt:
+
+- A workflow whose only trigger is `workflow_call`. It never runs on its own, so its badge would
+  only say "no status". The gate reads the top-level `on:` as a mapping, a flow list or a scalar,
+  with the stdlib YAML subset of `verify_workflow_conventions.py`. A workflow it cannot read needs
+  its badge.
+- A name in `<root>/readme-badges.allow`: one workflow file name a line, `#` starts a comment. The
+  file is two-way. A row fails when its workflow has a badge now, when its file is gone, when
+  `on: workflow_call` exempts it already, or when it repeats.
+
+Where it runs: in every consumer through `run-lint-gates.sh`, beside README length. It is opt-in:
+without `readme-badges.allow` it prints one line and passes, so no repository turns red before it
+adds the file. An empty file turns it on with no exemption. The hub has no such file, so the gate
+is off here and not a preflight slug.
+
+Not covered: the badge's order, its label, its branch query, and whether the owner and repository
+in the URL are this repository's, unless the README holds a generated block
+([README badge table](#readme-badge-table-readme_badge_tablepy)).
+
+`tests/test-readme-badges.sh` drives fixture repos; `-k <section>` picks one group. The
+`lint-gates.readme-badges-*` mutations prove both directions, both URL forms, the dynamic-workflow
+paths, the three `on:` forms, the opt-in, the four stale-row checks and the `run-lint-gates.sh`
+wiring.
+
+## README badge table (`readme_badge_table.py`)
+
+`linux/scripts/readme_badge_table.py` writes a README's badge block. It is a centred table, one row per
+group, and every family README carries one. The README length gate counts the block as one line:
+
+```bash
+python3 third_party/ANTfrastructure/linux/scripts/readme_badge_table.py --root . --write
+```
+
+- `--write` replaces the lines between `<!-- readme-badges:start -->` and `<!-- readme-badges:end -->`
+  in `README.md`. Without both markers, in that order, it exits 2 and says where they go.
+- `--check` exits 1 and prints the diff when the block differs from what `--write` writes.
+- With neither, it prints the block.
+
+The groups are Build, Release, Quality, Security, Tools and Community, in that order; an empty one has
+no row. A workflow badge links the workflow page and shows shields.io's status with
+`branch`, `label` and `style=flat-square`. `workflow_call`-only workflows and the rows of
+`readme-badges.allow` get none.
+
+The group: `RULES` in the script is one ordered table of patterns. The first match wins, tried on the
+workflow's `name:` and then on its file name, and anything unmatched is Tools:
+
+| Words | Group |
+| --- | --- |
+| on request, release: at the head of the name, anywhere in the file name | Release |
+| security, audit, codeql, dependency, renovate | Security |
+| lint, pins, code quality, mutation, static, format, powershell, quality | Quality |
+| Linux x64, Linux arm64, Linux, Windows x64, Windows arm64, Windows, macOS, build, test, lane | Build |
+
+A group lists its badges in the table's order, then by file name, so Linux x64 precedes Linux arm64.
+A workflow whose group an override sets ranks by the first rule its label, then its name, matches,
+of any group, so `Linux x64` moved into Build sorts with the Linux lanes. Matching none, it goes last.
+
+The label is the name without a `· build + test` suffix (`Linux x64`). In Build a platform head is the
+label (`Windows arm64 · test + wheels` is `Windows arm64`). Elsewhere, after a platform head it is the
+rest (`Linux x64 · mutation gates` is `Mutation gates`), otherwise the head (`Release · every lane` is
+`Release`). A workflow without a name takes its file name.
+
+The branch is `--branch`, the override file's `branch`, `origin/HEAD`, then `develop`. A CI clone
+has no `origin/HEAD`, so a repository whose default is not `develop` sets `branch` in the override
+file. A workflow whose `push` names only `main`, and that has no pull-request trigger, reports `main`.
+The repository is `--repo`, the override file's `repo`, the `origin` URL, then `GITHUB_REPOSITORY`.
+
+The override file `.github/readme-badges.json` is optional:
+
+```json
+{
+ "workflows": {"python-static.yml": {"label": "Python static", "group": "Quality", "branch": "main"}},
+ "extra": [{"path": "github-code-scanning/codeql", "label": "CodeQL"}],
+ "community": false
+}
+```
+
+`extra` badges GitHub's dynamic workflows, which have no file; they carry no `branch` unless one is
+given. An override for a workflow without a badge, an unknown key, or the group Community exits 2.
+
+The Community row is the family's: `shared/config/readme-community.json` holds the top-language
+badge of `{owner}/{repo}` and the YouTube, X and PayPal links. `"community": false` drops it.
+
+The `readme-badges` gate grades the block: when `readme-badges.allow` exists and the README holds the
+start marker, a block that differs from `--check`'s, or that cannot be generated, fails.
+
+`tests/test-readme-badge-table.sh` drives fixture repos; `-k <section>` picks one group. The
+`lint-gates.readme-badges-table-*` mutations prove the grouping, the labels, the branch rules, the
+overrides, the extras, the order, `--check`, the markers and the gate.
+
+## Consumer lanes (`consumer-lanes`)
+
+Every family repository calls the hub's quality lanes its tree needs; the lint gate cannot tell a
+repository with no lane from one whose lane passed. `linux/scripts/verify_consumer_lanes.py --root DIR`
+grades the tracked tree (`third_party/` left out) against this table:
+
+| Lane | Required when |
+| --- | --- |
+| `lint-gates` | always |
+| `submodule-pins` | `.gitmodules` is tracked |
+| `code-quality-report` | always |
+| `security-audit` | a lockfile `security-audit.sh` scans is tracked: its `LOCKFILE_NAMES`, today `uv.lock`, `Cargo.lock`, `pubspec.lock` and `package-lock.json`, at any depth |
+| `python-static` | a `*.py` is tracked |
+| `powershell-quality` | a `*.ps1` or `*.psm1` is tracked |
+| `mutation-gates` | a `*mutations*.json` is tracked; in the hub, outside `docs/scripts/` and `linux/scripts/tests/`, whose lists the `mutations` slug runs |
+
+A lane is called when a tracked `.github/workflows/*.yml` has an enabled job (no `if: false`) with
+`uses: Kataglyphis/ANTfrastructure/.github/workflows/<lane>.yml@<ref>`, and that workflow runs on
+both `push` and `pull_request`. A workflow called through `uses: ./.github/workflows/<file>` runs on
+its callers' events too, at any depth. Every caller in the family, BeschleunigerBallett's
+`mutation-gates.yml` and `security-audit.yml` included, runs on both; `workflow_dispatch` and
+`schedule` may come on top. A lane called only by hand or only on push fails, named with the events
+it has. A workflow the stdlib YAML subset cannot read fails when its text calls a lane.
+
+In the hub, a lane is called when its own workflow file runs on push and pull request, or a push and
+pull-request workflow calls it as `./.github/workflows/<lane>.yml`.
+
+`<root>/consumer-lanes.allow` exempts a lane: one `<lane> | <reason>` a line, `#` starts a comment
+line. It is two-way: a row fails when a workflow calls its lane on push and pull request now, when
+the tree does not require its lane, when it has no reason, when it names no lane, or when it repeats.
+Without the file the gate is on: unlike `readme-badges`, the point is no gap in any repository. The
+hub's file names what runs instead of four lanes (preflight slugs, the Windows lane's PowerShell lint).
+
+A missing lane prints the caller workflow to add, shaped like BeschleunigerBallett's: `push` and
+`pull_request` on `main` and `develop`, `workflow_dispatch`, `contents: read`, one job per lane, one
+`mutation-gates` job per manifest, `lint-path` set to the folder that holds the PowerShell, and
+`hub-checkout: true` when `.gitmodules` has no `third_party/ANTfrastructure`.
+
+Where it runs: in every consumer through `run-lint-gates.sh`, after README badges, and here as a
+preflight slug.
+
+Not covered: branch and path filters on the triggers, a lane's inputs (the ratchet arguments are
+`verify_consumer_quality_wiring.py`'s), and whether the lane passes.
+
+`tests/test-consumer-lanes.sh` drives fixture repos and a fixture hub; `-k <section>` picks one
+group. The `consumer-lanes.*` mutations prove each condition, the printed caller, the trigger rule, local calls, the
+allow file both ways, the hub mode and the `run-lint-gates.sh` wiring.
+
+## Pattern limits (`pattern-limits`)
+
+A `kind = "pattern"` row of `quality-report.toml` is counted and reported; with `max` it also
+binds. `linux/scripts/verify_pattern_limits.py --root <repo>` fails when such a row matches more
+often than its `max`, and prints every match as `file:line: text`. An AGENTS.md rule that is one
+pattern ("no `std::cout` in `Src/`") holds by gate this way, not by habit.
+
+```toml
+[[metric]]
+name = "direct_stdout_in_src"
+kind = "pattern"
+pattern = '\bstd::cout\b'
+include = ["Src/*"]
+max = 0
+```
+
+- **Where it runs.** In every consumer through `run-lint-gates.sh`, so `lint-gates.yml` and the
+  pre-push template run it. A repo without `quality-report.toml`, or without a row that has `max`,
+  prints one line and passes.
+- **Malformed.** A `max` that is not a whole number of zero or more (`true`, `-1`, `"0"`), a broken
+  regex or a malformed TOML fails the gate; it is never read as no limit.
+- **Not covered.** A match in an untracked file, and `kind = "ruff"` rows: Ruff's own gate binds those.
+- **A recipe: exception-free filesystem calls** (CON295). A C++ tree built without exceptions aborts in a
+  throwing `std::filesystem` overload on any OS error other than not-found (a 300-byte path component
+  gives ENAMETOOLONG even as root). The row catches the one-argument throwing overloads, the iterator
+  declaration (`recursive_directory_iterator it(root)`) and a bare `current_path()`; `current_path(ec)`, the
+  non-throwing getter, passes, and a two-argument throwing call such as `copy(from, to)` is not caught.
+  AccelerANTgine and BeschleunigerBallett bind their `Src/` with it (2026-11-21), each with a planted-tree test
+  and a recipe; BeschleunigerBallett's BuildIntegrity check for the same rule could not fire on
+  `create_directories(` or `directory_iterator(`, as both names contain "ec":
+
+  ```toml
+  [[metric]]
+  name = "throwing_filesystem_calls"
+  kind = "pattern"
+  unit = "lines"
+  pattern = '(std::filesystem|\bfs)::((exists|absolute|canonical|weakly_canonical|proximate|relative|is_directory|is_regular_file|is_empty|is_symlink|create_directory|create_directories|file_size|hard_link_count|last_write_time|remove|remove_all|read_symlink|status|symlink_status|space|(recursive_)?directory_iterator(\s+\w+)?)\([^,()]*\)|(current_path|temp_directory_path)\(\s*\))'
+  include = ["Src/*"]
+  max = 0
+  ```
+
+`tests/test-lint-gates.sh` plants a match in a fixture tree; the `lint-gates.pattern-limits-*` mutations prove
+the limit, the malformed `max`, and that `run-lint-gates.sh` registers the gate.
 
 ## AGENTS drift (`agents-drift`)
 
@@ -2065,6 +2335,7 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
 | `duplicate-line` | a line over 40 characters repeated verbatim |
 | `docs-page` | a `.md` or `.rst` page under `[docs] source`, outside `_`-prefixed directories, that `[docs] build_list` does not list by path or toctree entry |
 | `backlog-lai` | an open `LAI-` ID of the pinned hub's [`language-ai.md`](language-ai.md) missing from `BACKLOG.md`, for the repo its letter maps to (A AccelerANTgine, O OxidANT, P OrchestrANT, F OmniAccelerANT, from the `origin` remote's name) |
+| `parity-*` | a consumer's parity manifest or support matrix page that breaks [the parity rules](#parity-manifest-parity) |
 
 - **Where it runs.** In the four AI consumers through `run-lint-gates.sh --agents-drift` and
   `lint-gates.yml`'s `agents-drift: true`, off for every other caller. Here as the preflight slug
@@ -2078,6 +2349,32 @@ Fix a finding by naming the thing where the check looks, or by deleting what no 
 there is no allowlist. `tests/test-agents-drift.sh` takes group names so each `agents-drift.*`
 recipe proves its check in under a second.
 
+### Parity manifest (`parity`)
+
+A consumer declares `[parity] manifest` and `matrix` in `quality-report.toml`. The manifest is one TOML file.
+It has `[[target]]` rows (`id`, `name`, `accelerator`) and `[[feature]]` rows (`id`, `title`).
+A `[cells.<target>]` table holds one cell per feature. A cell takes one of four forms:
+
+- `{ test = ... }`: a tracked path, or `path::text` the file must contain; a string or a list.
+- `{ test = ..., gap = ... }`: the test proves part, and the row closes the rest.
+- `{ gap = ... }`: nothing proves it yet.
+- `{ na = "why", approved = "<who> <YYYY-MM-DD>" }`.
+
+A gap names an ID that `BACKLOG.md` keeps open, outside a ticked (`- [x]`) line. Deleting a done row
+therefore fails every cell that still waits on it.
+
+| check | fails on |
+| --- | --- |
+| `parity-schema` | `schema_version` not 1, a row without its fields, a duplicated ID, a cell table for an undeclared target or feature |
+| `parity-cell` | a target without a cell for a feature, an empty or unknown-keyed cell, an n/a without a dated approval, an approval on anything but an n/a |
+| `parity-test` | a test path that is not tracked, or a file without its `::text` |
+| `parity-gap` | a gap ID the backlog does not keep open |
+| `parity-matrix` | a page without the `<!-- parity-matrix:begin -->` ... `<!-- parity-matrix:end -->` block, or a block that is not the manifest's rendering; each contradicted cell is named |
+
+`python3 linux/scripts/parity_manifest.py --root <consumer> --write` renders the block: features as rows, targets
+with their accelerator as columns, `yes`/`part`/`no`/`n/a`, then the open cells with their rows and the n/a cells
+with their approvals. Without `--write` it runs the same checks alone. `tests/test-agents-drift.sh parity` proves them.
+
 ## Consumer pages against the hub (`doc-dupes --against-hub`)
 
 `docs/scripts/verify_doc_dupes.py --against-hub --root <consumer>` grades a consumer's tracked
@@ -2085,7 +2382,8 @@ pages against every tracked page of the hub the script ships in, records exclude
 mode's rule: a consumer paragraph and a hub paragraph sharing more than 12 eight-word shingles is a
 copy, and a shingle held by more than five paragraphs is vocabulary. Only consumer ↔ hub pairs
 count; pairs inside either tree are the plain mode's. In both modes a badge or image line is
-markup, not prose, so the badge row every family README opens with matches nothing.
+markup, not prose, so the badge row every family README opens with matches nothing; so is
+everything between the `readme-badges` markers, the table `readme_badge_table.py` writes.
 
 - **Where it runs.** In every consumer, through `run-lint-gates.sh --ratchets`. Never in the hub,
   which is the reference: `--against-hub` without a consumer `--root` exits 2.
@@ -2103,7 +2401,64 @@ markup, not prose, so the badge row every family README opens with matches nothi
 `tests/test-doc-dupes.sh` drives the mode against a fixture hub, and the aggregator's call; the
 `doc-dupes.hub-*` mutations prove the off switch and its git-free short cut, the failure once seeded, the consumer-side budget,
 the stale row, the cross-side rule, the refused hub root and the wiring, and
-`doc-dupes.badges-are-not-prose` the markup rule.
+`doc-dupes.badges-are-not-prose` and `doc-dupes.badge-block-not-prose` the markup rule.
+
+## Doc prose (`doc-prose`)
+
+`linux/scripts/verify_doc_prose.py` holds the prose of every tracked `.md` and `.rst` page to its
+rows in a committed census. A value may only fall. The style it measures is in
+[`writing-docs.md`](writing-docs.md).
+
+Fix a finding by its word:
+
+- `grew`: rewrite the new text. Use shorter sentences, move dates and ids to the records, and drop
+  bold.
+- `fell`: lower the row in the same commit with
+  `python3 linux/scripts/verify_doc_prose.py --write`. It lowers rows and deletes the rows of pages
+  that are gone. It never raises a row or adds one.
+- `over the … a page without census rows may have`: rewrite the page until it fits the limits.
+
+| metric | per page |
+| --- | --- |
+| `avg-sentence` | words per sentence |
+| `long-share` | percent of sentences over 30 words |
+| `ids-per-k` | ISO dates, `D<n>` and `CON<n>` ids per 1000 words |
+| `bold-per-k` | bold spans per 1000 words |
+| `words` | the root `AGENTS.md` only: all of its words |
+
+- What counts as prose: paragraphs and list items. A sentence never runs across two of them, so
+  a list item without a full stop is its own sentence, and a fragment under three words is none.
+  Code fences, inline code, tables, headings, HTML comments, link targets and generated blocks are
+  skipped. In reST, so are directives other than admonitions, literal blocks and simple tables.
+- Short pages: a page with under 100 words of prose is not graded. A page under 1000 words
+  counts as 1000 for the two rates per 1000 words.
+- Not graded: `CHANGELOG*`, `BACKLOG*` and the other backlogs, archives, `decisions.md`, licence
+  texts, `third_party/`, vendored and upstream trees, and a page whose first five lines say it is
+  generated.
+- A new page: without census rows, a page must stay within 22 words per sentence, 15 % of
+  sentences over 30 words and 2 dates or ids per 1000 words. Bold has no fixed limit. A row for a new
+  page is an exception, and only the owner grants one.
+- The `AGENTS.md` budget: its word count is a census row and may only fall. The hub's target is
+  6000 words, a consumer's 3000, and every run prints the distance. Without a row, the target is the
+  limit.
+
+Where it runs:
+
+- Here as the preflight slug `doc-prose`, in the commit hook's fast set, against
+  `docs/scripts/doc-prose.census`. The hub fails without its census.
+- In every consumer through `run-lint-gates.sh`. It only reports until the consumer seeds
+  `<root>/doc-prose.census` with
+  `python3 third_party/ANTfrastructure/linux/scripts/verify_doc_prose.py --root . --seed`, which
+  refuses to overwrite an existing census.
+- `--report` lists every page's figures, longest sentences first.
+
+Not covered: whether a sentence is true or clear, run ids and hashes, prose inside a table, and
+Markdown's indented code blocks, which count as prose.
+
+`tests/test-doc-prose.sh` drives fixture repos and a fixture hub; `-k <section>` picks one group.
+The `doc-prose.*` mutations prove the splitter, the skipped parts, the exemptions, the ratchet in
+both directions, `--write` and `--seed`, the limits at their edges, the word targets and the
+`run-lint-gates.sh` wiring.
 
 ## Code-to-docs pointers (`doc-links`)
 
@@ -2128,6 +2483,27 @@ instead of the slug. `windows/` is not scanned: it is its own lane.
 Fixtures for both failure directions live in
 `linux/scripts/tests/test-doc-links.sh`; mutation `doc-links.code-pointers`
 proves the scan is still running.
+
+### A section number with prose after it
+
+The `§` check reads what follows the sign as a heading name, up to 70 characters or the
+next `. , ; ) | " [ ]`. A sentence that goes on after a section number was therefore one
+long name that no heading has, and the gate failed it with `(no such heading)`:
+
+```text
+`AGENTS.md` § 5 re-records the golden from five or more runs.
+```
+
+Such a reference passes when the page it names has a numbered heading with that number
+(`## 5. Build, run, test`), the rule a bare `(§ 1a)` already follows on its own page. A
+number no section carries still fails, and so does a renamed heading cited by name.
+
+**Not covered.** Behind a number that still exists the words are not compared: a
+reference to section 5 by its old title passes after that section was renamed. A number
+that names a list item or an unnumbered heading still fails; write the heading's name.
+
+Fixtures in `test-doc-links.sh`; recipes `doc-links.numbered-mention-passes` and
+`doc-links.numbered-mention-number-checked`.
 
 ### The secret scan scans from inside the tree
 
@@ -2430,9 +2806,12 @@ slug below is proven now; see
 
 ### `crlf-guard`, the worked example
 
-`check_crlf_guard` is inline in `preflight.sh`: it asks `lint-shell.sh --list-files`
+`linux/scripts/verify-shell-eol.sh [<root>]` (preflight's `check_crlf_guard` calls it on
+the hub, `run-lint-gates.sh` on a consumer) asks `lint-shell.sh --list-files`
 which of the tracked files are shell scripts, reads `git ls-files --eol` over exactly
-those, and fails naming every one whose **working-tree** bytes carry CR.
+those, and fails naming every one whose **working-tree** bytes carry CR. With
+`--staged`, the consumers' commit hook, it reads the `i/` column of the staged scripts
+instead: the bytes the commit carries.
 
 **Which column decides.** `git ls-files --eol` prints `i/<eol> w/<eol> attr/<attr>`
 — the index shape and the working-tree shape. Only `w/` counts here, because
@@ -2563,6 +2942,8 @@ The Windows test runner writes a JSON summary for each parent run to
 `logs/windows-tests/summary-<timestamp>-<pid>.json`; child runs do not write durable copies.
 An explicit child `-ResultFile` creates its parent and fails on a write error, so a
 fresh mutation mirror can run the actual PowerShell baseline before testing a mutant.
+Recipes invoke that runner directly: a Unix `mkdir -p ... &&` prefix fails under
+Windows command parsing before any baseline assertion runs.
 
 ## Measurements as JSON
 
@@ -2601,7 +2982,9 @@ against the text verdict on a fixture tree.
 `--extra-languages` adds units that never change the exit status:
 
 - `verify_code_size.py` prints `REPORT-ONLY:` for each Rust (`.rs`), Dart (`.dart`) and C/C++
-  (`.c .cc .cpp .h .hpp .ixx`) function over `FUNCTION_SIZE_LIMIT`, and a total line.
+  (`.c .cc .cpp .h .hpp .ixx`) function over `FUNCTION_SIZE_LIMIT`, and a total line. A Dart
+  `main()` in a `*_test.dart` file is a `test body` and counted apart (`oversized_test_bodies`): its
+  length is the number of tests in it, not product code.
 - `verify_code_dupes.py` indexes Python files apart from the gated kinds and prints file pairs
   over the threshold. Units are outermost functions, with decorators, and blank-line chunks.
   Comments are dropped and strings reduced before shingling. A shell or PowerShell count
@@ -2615,7 +2998,9 @@ imported only with the flag. It blanks comments and literals, newlines kept: nes
 `/* */` in Rust and Dart, raw strings in Rust (`r#"…"#`) and C++ (`R"d(…)d"`), Dart `${…}`
 interpolation, char literals, Rust lifetimes and C++ digit separators. It then walks braces.
 A function body is counted, not descended. A namespace, class, `impl` or `mod` body is
-descended. Blind spots:
+descended. A C++ member initialiser list is a single `:` after the parameter list, so a `::` in a
+trailing return type and an access label's colon start none (before 2026-11-30 both did, and the
+reader swallowed the functions after them). Blind spots:
 
 - macros and preprocessor-split headers (`#if` around a signature);
 - K&R C parameter lists;
@@ -2624,6 +3009,11 @@ descended. Blind spots:
 - Python files the running interpreter cannot parse.
 
 `test-lang-units.sh` pins hand-counted fixtures for each language.
+
+**The one graded number.** The scanner's exit status never moves, but `quality-report.sh --compare`
+grades `functions_over_80_lines_extra_languages` (class `code`): a new oversized Rust, Dart or C/C++
+function, test bodies left out, reads `regressed`. The Python duplicate units, file size and
+complexity for these languages stay report-only.
 
 ## quality-report
 
@@ -2645,11 +3035,11 @@ graded, `report` is not), `source` command, `status` and, for a set, sorted `mem
 | `ruff_findings`, `ty_diagnostics` (`ty_unresolved_imports`, report) | `python-static.sh --report-only`, with ty given an empty `VIRTUAL_ENV` so host packages cannot resolve imports |
 | `duplicated_blocks` (`python_duplicate_blocks`, report) | `verify_code_dupes.py --json`, `totals.pairs` |
 | `hub_reuse_pairs` | `verify_hub_reuse.py --json` against the hub holding the script; not collected in the hub itself |
-| `functions_over_80_lines` (`…_extra_languages`, report) | `verify_code_size.py --extra-languages --json` |
+| `functions_over_80_lines` (`…_extra_languages`, graded, Dart test `main()` left out) | `verify_code_size.py --extra-languages --json` |
 | `functions_over_complexity_15` | `verify_code_complexity.py --json`, `totals.over_cc` |
 | `powershell_complexity_findings` | `Invoke-CodeComplexity.ps1 -JsonPath` over every tracked `.ps1`/`.psm1` |
 | `allow_rows.<file>`, `allow_budget_total` | rows per tracked `*.allow`; budgets summed from `quality_allow.iter_rows` where every row has a count |
-| `suppressions.<marker>` | one set per marker in `quality_report_text.MARKERS`, over tracked files outside prose and `third_party/` |
+| `suppressions.<marker>` | one set per marker in `quality_report_text.MARKERS`, over tracked files outside prose, JSON and `third_party/`; string literals in Rust, Python, shell, Dart and C/C++ do not count, nor a Rust attribute (`rust_allow`, `rust_ignore`) in a comment |
 | `agents_md_lines`, `readme_lines` (report) | line counts |
 | `agents_drift_findings` | [`verify_agents_drift.py`](#agents-drift-agents-drift) `--root . --json PATH` (`totals.findings`); not collected until the pinned hub carries that script |
 
@@ -2673,11 +3063,14 @@ lines in the file. A moved line keeps its key; a new member regresses even when 
   ([declaration](fleet-health.md#perf-host)).
 - `[[metric]]` rows: `kind = "pattern"` (a regex over tracked files under `paths`, filtered by
   `include` and `exclude` globs, set-valued) or `kind = "ruff"` (the locked Ruff over `paths`
-  with `config` overrides).
+  with `config` overrides). A pattern row with `max` is also a gate:
+  [pattern limits](#pattern-limits-pattern-limits).
 
 An artifact source is read from the checkout first. Otherwise, unless `--offline`, the GitHub CLI
 downloads the newest matching artifact of a run at the same SHA. No file, no run or no login
-gives `not-collected`, never 0 and never held.
+gives `not-collected`, never 0 and never held. A download the artifact store refuses is tried
+three times, 5 s apart (`quality_report_github.download`); one that still fails leaves the
+verdict `incomplete`, as before. An API lookup is not tried again.
 
 **Output and exit status.** Exactly one
 `quality-report: verdict=<ok|regressed|incomplete> regressed=<n> improved=<n> metrics=<n>` line,
@@ -2702,14 +3095,30 @@ job fails on exit 2, or on exit 0 or 1 without the matching verdict line; a regr
 reported, not enforced. Lane artifacts of the same push are often still running, so their
 metrics are commonly not collected there.
 
-Blind spots: suppressions are literal marker text, so another spelling is not counted;
+Blind spots: suppressions are literal marker text, so another spelling is not counted, and other
+languages (PowerShell, YAML, TOML) are read with their strings;
 `summary.md` is not graded; a metric absent from the baseline is not graded; nothing attributes
 a change to a commit. `--perf-host [--update-baseline]` instead runs the repo's declared
 latencies in the CI image against a per-CPU baseline:
 [`fleet-health.md` § perf-host](fleet-health.md#perf-host). `test-quality-report.sh` covers a rise, a fall, a direction, a set swap, a
 moved set member, a missing collector, an absent artifact, a malformed compare file and the queue.
 
+Benchmark-history fetch fixtures bind the private CLI resolver to their fake
+and invoke that script explicitly through Bash. The Python subprocess boundary
+rejects other commands, so Windows cannot silently select an installed `gh.exe`.
+This replay checks pagination, retry and report behavior, not CLI authentication
+or the live artifact service. Run the complete suite on Linux; Windows fetch
+controls do not grade Criterion's host-dependent path rendering.
+
 ## Windows Pester coverage
+
+Captured child diagnostic checks use `ConvertTo-TestDiagnosticText` from
+`TestHarness.psm1` to remove ANSI escapes and wrapped continuation gutters.
+Python CI transport and Torch refusal fixtures share it; raw exit status, the
+expected reason and the no-download assertion remain independent. The ORT
+census-path fixture clears both inherited twin-wheel overrides, with both
+deliberately populated in its control. These tests prove fixture isolation,
+not real GPU inference or a consumer environment.
 
 The shared PE-icon fixture also links actual x64 and ARM64 executables and reads
 their resources. Linux preflight and mutation runners call
@@ -2775,6 +3184,15 @@ save local JSON results in the Git-ignored `logs/code-quality/complexity/` folde
 New-Item -ItemType Directory -Force logs/code-quality/complexity | Out-Null
 pwsh -File windows/scripts/Invoke-CodeComplexity.ps1 -Strict -JsonPath logs/code-quality/complexity/windows-full.json
 ```
+
+The PowerShell gate is `pwsh -File windows/scripts/Invoke-Lint.ps1` + `pwsh -File
+windows/scripts/tests/Invoke-Tests.ps1` (CI: `.github/workflows/windows-x64.yml`). The suite
+guards classes of defect, not instances: when you fix a bug here, prefer a guard for its class.
+`Invoke-CodeComplexity.ps1 -Strict` enforces the 15/5/80 cyclomatic, nesting and function-line
+limits across every tracked Windows PowerShell file in hub CI. The reusable
+`powershell-quality.yml` job reports the consumer's `lint-path` under `-Root` and gates it when
+`strict: true` is set. Python Windows CI calls that same job through `complexity-strict`. Parse and
+scan failures are fatal. Do not add exceptions or raise limits to silence findings.
 
 `-JsonPath` remains optional for local runs; CI supplies it to the strict gate.
 For a consumer checkout, pass `-Root <consumer-root> -Path <relative-file-or-dir>`;
@@ -3112,7 +3530,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1044 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1158 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
@@ -3123,7 +3541,7 @@ false-positive machine; a gate on the filtered set would be inert.
 is keyed on `(file, name)` rather than on the file's reachability: a candidate
 whose name a **second file also defines**. That is exactly the surface where the
 gate's live/dead verdict comes from a name it does not own — the same-name masking
-under "The limitation: same-name masking" — and it reports **407** rows today where the reachability
+under "The limitation: same-name masking" — and it reports **468** rows today where the reachability
 tier reports 0. The header also carries the slice of that list the unlinked-definer
 arm can decide: the arm reaches **0** of them today, and the arm, not the census, is
 what fails it. `--census` prints all four counts, lists both sets, and always exits 0.
@@ -3211,7 +3629,7 @@ mid-line would flag every message that merely mentions a log file.
 
 **Proof (2026-09-04).** `tests/test-stdout-returns.sh`, over
 throwaway trees at the gate's own depth (it derives its root from `parents[2]`),
-plus 5 mutations (`stdout-returns.*`), every one proven to bite (the fifth,
+plus 6 mutations (`stdout-returns.*`), every one proven to bite (the fifth,
 `root-argument-is-the-tree`, arrived 2026-09-15 with `--root`). This was the
 first of the fourteen `gate-proofs.allow` slugs to be closed rather than
 re-frozen; the shape generalised to the tree-consistency checkers listed above,
@@ -3466,6 +3884,22 @@ quoted strings, comments and here-doc bodies cannot absorb later functions.
 The shingle stream still uses the original source text. The regression suite
 covers a quoted `${` opener that previously merged every later function into one unit.
 
+#### PowerShell param blocks are idiom
+
+Functions that take the same inputs declare the same parameters (owner decision).
+So a shingle that reaches into a `param(...)` block never counts toward a pair.
+That holds at script, function and script-block level, attributes, types and
+defaults included. The body after the block is compared as before.
+
+The block stays in the idiom census. Dropping it from the census would push
+common body shapes under `MAX_OWNERS`, and unrelated pairs would grow. Kept
+there, it can only lower a pair's count. The gate finds each block on the whole
+file before it cuts units, because a blank line splits a script-level block
+across loose chunks. `--explain` lists the dropped shingles as idiom.
+
+Not covered: an inline list such as `function Get-X([string]$Name)`, and the
+`[CmdletBinding()]` attribute before a block. Both still count.
+
 ### Consumer-to-hub Bash and PowerShell reuse
 
 `python3 docs/scripts/verify_hub_reuse.py --root <consumer> --hub <hub>
@@ -3545,16 +3979,8 @@ nothing reads describes nothing. For the same reason the
 failing. That line was technically true in exactly that state, which is what
 made it worth removing.
 
-**A comment is not a reader.** The scan used to `grep -o` straight out of the
-raw file, so prose *about* a knob kept its row alive. Two rows were being held
-up by nothing but explanation — `OPTIONAL` by a sentence in
-`01-core/guard-helpers.sh` describing what vendored files do, and
-`UBUNTU_PORTS_MIRROR_URL` by the `01-core/cross-env.sh` note recording that the
-fallback had been **deleted**. The row survived precisely because someone wrote
-down that the reader was gone. The pipeline now greps whole lines, drops
-full-line comments, strips trailing ` # …`, and only then extracts knob names;
-both rows are deleted, and a third comment-only mention (`EXTRA_CMAKE_FLAGS` in
-the LiteRT build) no longer counts as consumption.
+**A comment is not a reader.** The scan drops full-line and trailing comments before
+extracting knob names, so prose about a knob does not keep its row alive.
 
 Three properties of that filter, stated so nobody rediscovers them:
 
@@ -3570,7 +3996,7 @@ Three properties of that filter, stated so nobody rediscovers them:
   is about the *default-carrying* operator surface: `${VAR:-x}` is a knob with a
   documented fallback, a bare `$VAR` is an internal variable.
 
-**A comment is not an OWNER either (2026-09-04).** The fix above was applied to
+**A comment is not an OWNER either.** The fix above was applied to
 the consumed side only; the owner scan still `grep -o`'d the raw file, so one
 `# FOO=1` written anywhere under `linux/scripts` made `FOO` owned and silenced
 the unowned check for it. That is the worse half of the bug — the consumed side
@@ -3722,7 +4148,7 @@ and the gate is the authority for it, not this page.
 `linux/scripts/tests/test-env-knobs.sh` each copy their gate into
 a throwaway tree — the gates derive their root from their own path — and parse
 the measured overlap rather than hardcoding it, so the fixtures cannot rot.
-23 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
+31 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
 `docs/scripts/mutations.json` neuter one guarantee each and are proven to make
 those suites fail: the shrink and stale detections and their
 exit codes, the pre-threshold count, the stale wording, the duplicate-row exit,
@@ -4150,6 +4576,44 @@ name does not resolve it silently disables the rule and still reports clean. So
 refuses to grade when it cannot, and requires actionlint to report a planted
 SC1010 before it trusts a clean verdict.
 
+### The warning census
+
+A consumer's CI runs it after a C/C++ build. It is not a preflight slug, and the hub's lint gates do not call it.
+AccelerANTgine's `scripts/linux/ci-run-all.sh` runs it on each x64 lane against its committed
+`scripts/linux/warning-census.txt`:
+
+```bash
+python3 "$(antfrastructure_path linux/scripts/verify_warning_census.py)" --lane "${MATRIX_ARCH}-${COMPILER}" \
+  --census scripts/linux/warning-census.txt "${BUILD_DIR}/build.log"
+```
+
+`--write` rewrites that lane's rows from the logs and keeps the other lanes' rows; commit the file with the fix.
+
+A Windows lane hands it one build's output, which `Invoke-CmakeConfigureAndBuild -BuildOutputLog <file>`
+(`WindowsCMake.Common`) writes beside the combined build log, failed build or not. BeschleunigerBallett's
+`Build-Windows.ps1 -WarningCensus` runs it per clang-cl configuration (lanes `windows-x64-clangcl-debug` ...).
+
+It holds a lane's compiler warnings at a committed count per flag, the step between SYSTEM includes and warnings as
+errors. It reads GCC and clang `path:line:col: warning: ... [-Wflag]` lines, clang-cl's
+`path(line,col): warning: ... [-Wflag]` and MSVC cl's `path(line): warning C4244: ...`. It reads them from a ninja
+log or a verbose one, after stripping the colour codes a clang on a terminal prints. It counts each `path:line:flag`
+once, since a header's warning repeats in every unit that includes it, after normalising `.` and `..` in the path.
+Only the repository's own code counts. A container's `/workspace/` prefix, a GitHub runner's checkout prefix and the
+family's Windows container mounts (`C:/ws/`, `C:/ws-mnt/`) are stripped first. Then `third_party/`, `_deps/`,
+`external/` and `vendor/` paths are foreign, and so is any path still absolute, such as a header under `/usr/`,
+`/opt/` or `C:/Program Files/`. The Windows SDK's `C:/Program Files (x86)/` is foreign too, as its `(x86)` is not
+read as a line number. A warning with no flag (GCC's "X redefined") counts under `-W(unnamed)`. A cl warning has no
+`-W` flag either, so it counts under its code, such as `C4244`; the compiler's codes are `C4xxx` and `C5xxx`. A
+clang-tidy or analyzer finding names its check instead, so it does not count: a `[modernize-...]` tag, or
+`/analyze`'s `C6xxx` and `C26xxx` codes. Notes and errors never count, not even cl's `error C4996` under `/sdl`. No
+lane builds with cl yet, so its form is proven on a fixture log only.
+
+The census file holds `<lane> | <flag> | <count>` rows, one lane per CI job that compiles. A flag above its row
+fails the lane. So does a flag below its row until the row is lowered in the same commit, so a fixed warning
+cannot make room for a new one. A log with no compile line fails too: an incremental build that compiled nothing
+would read as zero. Suite `linux/scripts/tests/test-warning-census.sh`. On a BeschleunigerBallett GCC log it
+counted 37 own warnings over six flags, where the log shows 203 warning lines.
+
 ### Four fleet workflow conventions (`workflow-lint`)
 
 `linux/scripts/verify_workflow_conventions.py`, run by `lint-workflows.sh` on the
@@ -4168,6 +4632,7 @@ nobody:
 | a `permissions:` block | nowhere | included `jotrockenmitlocken`'s `web.yml` (then `dart.yml`), which consumes 14 distinct secrets and ran four FTP deploys on the repository default token until it declared `permissions: contents: read` on 2026-09-14 |
 | `if-no-files-found: error` | nowhere | includes the release-package uploads — the artifacts a tag actually ships, which is where an empty upload is worst |
 | `sha-pin`: every third-party `uses:` at a 40-hex commit SHA | the `# vX.Y.Z` comments beside the pins | a tag can be moved to code nobody reviewed; local `./` actions and `Kataglyphis/ANTfrastructure/...@develop` are exempt, and a `docker://` image needs an `@sha256:` digest |
+| `run-filter`: each `workflow_run.workflows` entry, read as GitHub's filter pattern, matches a workflow name in the tree | nowhere; the names were copied as plain text | every consumer's `retry-disk-refusal.yml` wrote `build + test`, where `+` repeats the space, so the retry never ran; armed from the start like the runner ban (2026-11-23) |
 
 The counts are deliberately not written here. They live once, as the CENSUS rows
 of `linux/scripts/workflow-conventions.allow`, where they are the gate's own
@@ -4270,9 +4735,13 @@ what `--verbose` is for), the value is REDACTED so the CI log does not become th
 leak, and the scan is scoped to the path it was handed. No case scans the whole
 repo: that run is the preflight slug's own job and would cost this suite minutes.
 
-`run-lint-gates.sh` scans a consumer's top-level entries side by side (`LINT_GATES_SECRET_JOBS`,
+`run-lint-gates.sh` first copies the files a commit could take to a temporary tree: tracked, or
+untracked and not ignored. It never reads an ignored file, so the `out/`, `logs/` and
+`quality/.venv/` entries of `.gitleaks.toml` serve the preflight slug alone.
+It scans the copy's top-level entries side by side (`LINT_GATES_SECRET_JOBS`,
 default one per CPU; `1` is in turn), reports them whole in scope order, and fails an entry that
-wrote no status. `tests/test-lint-gates-secret-jobs.sh` holds that with a stub scanner.
+wrote no status. `tests/test-lint-gates-secret-jobs.sh` holds that with a stub scanner, and
+`tests/test-lint-gates.sh` holds the file set.
 
 ### Curated SBOM (`sbom`)
 
@@ -4354,14 +4823,14 @@ run the gate where it is supposed to run.** Two of these probes had never
 executed anywhere, and no suite written against them would have said so.
 
 **`version-snapshot` got the one-fixture-per-sub-check suite its reason demanded.**
-`sync_versions.py --check` is a fan-out: `result |=` over eight sub-checks plus a
+`sync_versions.py --check` is a fan-out: `result |=` over nine sub-checks plus a
 subprocess into `generate-website-licenses.py`, whose targets span `README.md`
 markers, the deps table, doc literals, Dockerfile ARG defaults,
 `windows/scripts/**/Build-*FromSource.ps1` and — the eighth, added 2026-09-09 — a
 CONSUMER repository's own `pyproject.toml` / `.pre-commit-config.yaml`. Because
 the verdict is an OR, a suite that reddens ONE sub-check would un-freeze the slug
 while seven stayed unproven — the hollow-proof shape this list exists to prevent.
-`test-version-snapshot.sh` reddens all eight independently, plus the
+`test-version-snapshot.sh` reddens each one independently, plus the
 subprocess — the sixth only since its KNOWN GAP (below) was closed on 2026-09-17.
 
 ### Consumer pins and uv exclusions
@@ -4371,6 +4840,10 @@ The consumer pin gate parses `pyproject.toml` as TOML and inspects its string va
 dependency declaration and its contents are not pin candidates. A same-named real dependency
 or override is still checked; malformed TOML fails the gate. `test-consumer-pins-toml.sh`
 and `test-version-snapshot.sh` cover exclusions, actual pins and parser failure.
+
+**uv's own floor** is read by key, not as a string value: `[tool.uv] required-version` must be a lower bound,
+`>=X.Y.Z`, at or below `UV_VERSION` (CON249). An exact pin fails, as a newer image uv would refuse the
+project; a floor above the pin fails, as the image's uv refuses it today.
 
 **The eighth arrived unproven, and that is exactly the shape described above.**
 It shipped with nine mutations in the registry and none of them touching
@@ -4413,6 +4886,12 @@ The eighth sub-check is the one the farm cannot supply a subject for: its
 subject is a different repository, so the suite writes a two-file consumer of
 its own (a matching one that rides along in every case, and perturbed copies for
 the reds) rather than reading a sibling checkout that a CI runner does not have.
+
+**Since 2026-11-14 it also holds Flet** (BACKLOG CON103): Flet's Python SDK and its client speak
+one release's protocol, so `FLET_VERSION` in `tool-pins.env` (no early image stage reads it) is the
+pin for OrchestrANT's `"flet[desktop]==…"` and `"flet-web==…"` and its viewer job's
+`--with "flet==…"` in `benchmarks.yml`. `default.json` groups flet, flet-web and flet-desktop into one
+Renovate PR. Recipe `version-snapshot.consumer-pins-flet-extras` proves the extras form is read.
 
 **Since 2026-09-29 the eighth also holds torch, torchvision and
 onnxruntime-genai.** The image build force-installs `PYTORCH_VERSION` and
@@ -4473,7 +4952,9 @@ Four rules, each of which a copy got wrong somewhere:
 4. **A tracked path that is not on disk is reported, not skipped.** The old walk
    could only yield files that exist; the index can name files a sparse checkout
    never materialised, and `except OSError: continue` turned that into a quiet
-   partial grading.
+   partial grading. A gate that reads only blobs has no such gap: `large-files`
+   sizes and sniffs `git cat-file` output, so a file missing from disk is graded
+   as the index holds it.
 
 A gate's `--root` must default to `None`, never to its own `ROOT`. `resolve_root`
 maps `None` to the gate's own tree without asking git, while a named root must
@@ -4648,3 +5129,72 @@ restricted PATH that excludes ripgrep. Their complete assertion totals remain
 mandatory. Searches use portable grep, and negative checks require its exact
 no-match status rather than accepting every failure. Missing helper definitions,
 missing commands and malformed search inputs must make the fixtures fail.
+
+
+## Mutation namespace repairs
+
+Recipe IDs use a preflight slug or a declared descriptive family. Move a misplaced
+recipe into its existing owning family while preserving its target, edit, test and
+reason. Record a one-to-one old/new ID map with the validation evidence and retain
+every recipe. The AMD package-provenance recipes belong to `packaging`; declaring
+a second family for those same checks is unnecessary. Use the canonical mutation
+merge driver for the validated additions after removing only the mapped old IDs.
+
+## Test harness and lint invariants
+
+Rules for the test harnesses, the lint lanes and the mutation tooling. Each item is one rule.
+
+- A declared shared shell mirror may count a real command from the validated image-consumer plan as a caller. Retain the executable call and the separate shared-config drift gate.
+- The duplication scanner shares the code-size shell lexer so quoted braces and here-doc bodies do not merge function units.
+- Mutation --root controls Git change/push selection as well as execution. An empty selection is no coverage receipt.
+- Runner fixtures clear inherited RUN_TESTS_JOBS before applying explicit case values. Default scheduling controls must exercise the default.
+- Regex cardinality assertions use the shared harness counter and retain caller-selected patterns and text.
+- Wrap provisioning deletes the git wraps it extracts. A dependency reached only through a wrap's `[provide]` needs a pinned wrap-file, and its plugin belongs in the contract.
+- Synthetic ELF and gst-inspect test fixtures share their writers. Retain caller-specific `DT_STRSZ`, symbol-table and `Name` options.
+- Compiler argv fixtures normalize generated probe basenames under arbitrary temporary roots. Retain the independent path-with-spaces control.
+- `ctest-run.sh --fail-on-skipped` fails on every matching JUnit skip but never on ctest's Disabled tests. A missing or stale report fails rather than passes.
+- Its bootstrap helpers must fit the consumer's 15-path complexity limit. The copied-template fixture measures that limit and proves a complex mutant fails.
+- The same fixture runs the consumer trailing-conditional gate and must reject a planted final test.
+- Renovate planner companions belong in the strict ty and ANN001/ANN201 scopes. The isolated type fixture must detect their removal.
+- Consumer-hook fixtures retain Git's canonical root spelling and a checked discovery ceiling above their empty-directory cases. Prove isolation with an owned parent repository.
+- Shared Python runtime protocols mark unused positional-only arguments with an underscore. Copy the canonical module and retain strict consumer dead-code grading.
+- Mutation namespace repairs preserve every target, edit and test and record a one-to-one ID map. Keep the registry's existing coverage.
+- Use `docs/scripts/generate_require_mutations.py` for recurring require-removal recipe preparation. It does not replace canonical merge, parse checks or actual mutation runs.
+- Use `docs/scripts/merge_mutation_recipes.py` to preview or merge recurring mutation recipe updates. Stale anchors and unintended replacements fail before writing. Keep serialized registries ASCII-safe and decoded values exact, including deliberately corrupt negative-test strings.
+- Core disk probes share validation without merging zero-disabled and nonnegative-free-space policies.
+- Invalid temporary-allocation fixtures share the harness emitter and retain failed, empty and missing-path outcomes.
+- Test workers use the harness optional-function emitter. Keep required definitions mandatory.
+- Stream receipt suites carry `stream-receipt-fixture.sh`. Keep their expected results independent of production code.
+- Wheelhouse stderr fixtures pin child locale to C.UTF-8. Retain both parent-locale controls and original receipt bytes.
+- Named mutation-check suites carry their case-executor companion. Failed controls and invalid recipes remain failed results.
+- FT transport fixtures supply and assert both dependency pins before interpreting factory results. Keep raw probe status and each interpreter branch observable.
+- Standalone native C++ probe libraries import their own logging bootstrap. FT dependency RUNs retain guarded cache setup, the narrow drain mount and a closing drain. SDK dispatch fixtures quote redirects and assert complete argv, including paths with spaces.
+- Python CI driver tests use `t_python_ci_fixture` for isolated script trees and workspace detection. Keep tool stubs in each suite.
+- Git fixtures share checked local repository setup. Native tool failures must fail the fixture without changing global identity. Renovate bootstrap tests use the shared Git fixture and supply only their driver and wrapper layout.
+- Python CI suites carry their shared driver fixture. Preserve child status, call logs and parent environment isolation.
+- Consumer inventory includes shared shell libraries and requirements. Ambiguous consumer basenames remain mentions, not proof of a hub call or absence.
+- Cache-unavailability fixtures stub the selected tool probe without removing directories that contain shell utilities. Keep the grouped-tool regression and raw fallback verdict.
+- The strict-type fixture carries every explicitly selected native helper and proves both incorrect returns and missing annotations. Production scope counts remain enforced.
+- The hub's full Ruff scan, all-file annotations and compatible Linux/Windows type checks fail on findings. Keep the tracked-file coverage and pinned tools intact. Run dependency-specific checks in the workflow or build that provides their imports. See [Python type analysis](#python-type-analysis) for the current scopes and test requirements. Ty checks inferred types but does not require annotations.
+- `python-static.sh` adds the quality site-packages and the pinned docs theme to ty as extra search paths. Do not replace ty's own environment discovery with `--python`, which unresolves imports it found before.
+- Dependency-specific checks run in their owning workflow or image build. Keep checker tools out of shipped images. The version probe catches only expected import, metadata, lock-parse and OpenCV failures. Malformed present locks and unexpected runtime exceptions must fail.
+- Ruff B012 and B023 are fatal for tracked Python and extracted shell heredocs. The default hub preflight sweep makes the full Ruff default ruleset fatal, including F401, F841, RUF059, FURB167, ISC004, UP032 and B009. Python shebangs require executable file modes, so keep Ruff EXE001 in that sweep. Targeted and named-root lint calls keep their consumer adoption tier advisory. Preserve the selector, full-sweep and extraction mutation proofs.
+- Consumer Python lint maps tracked shell heredocs back to source lines across Windows path separators and forces UTF-8 when it prints remapped findings. Extraction failure is fatal, and a valid no-block scan is green.
+- Stable Python CI test legs require fresh JUnit and measured, covered package lines. A configured coverage floor must reach every leg.
+- Bash script discovery fails when no suite runs. The hub runner requires a pass per Pester file, and the shared Pester action requires one across its selected path. Preserve legitimate partial skips.
+- Detected consumer lint calls keep ratchets enabled and failures fatal. The weekly inventory reports missing calls as advisory. Duplication reporting is available in every reusable lint run, while `--code-dupes` / `code-dupes: true` is a separate fatal gate for consumers that have removed the measured debt. Do not freeze that debt with new allowances. The report-only size, complexity and duplication lane writes ignored artifacts and keeps broken inputs fatal.
+- A Linux job refused for disk re-runs through `retry-disk-refusal` only. It keys on the exact annotation and the one-job endpoint, so a genuine failure never re-runs.
+- Consumer mutation jobs supply a tracked, nonempty recipe manifest. An empty shard or missing setup file cannot pass as proof. Python refactor previews target the caller root and upload a patch without publishing it.
+- - Negative search assertions require the no-match status `1`. Missing-tool `127` and search-error `2` must fail the fixture.
+- Host test jobs use an on-disk TMPDIR outside every Git checkout, so non-Git fixtures cannot inherit an ancestor repository index.
+- Fixtures unrelated to ref resolution use a synthetic immutable app identity. Moving-ref resolution belongs to `test-app-ref.sh`, not a graph dry-run.
+- Chain lifecycle fixtures disable inherited BuildKit and image-store pruning. Sentinel engines prove that isolation.
+- Graph/runtime fixtures also use disposable context directories and immutable parent pins.
+- Host-executed consumer-probe fixtures use native utility paths and explicit fixture tools. Keep the outer runner PATH intact.
+- Opt-in fixed mutation workspace roots are fresh, absolute and outside the source tree. Use container-private paths. Keep exclusive allocation, per-worker isolation, identity-checked cleanup and fatal cleanup errors. Never reuse a writable host checkout as a mutation workspace.
+- Runtime dry runs start no heartbeat. A live heartbeat kills its current timer child with SIGKILL and waits for it. TERM can be lost while the timer starts, and a separate PID assignment leaves a signal window that leaks output pipes.
+- Shared Chrome cleanup is asynchronous: callers await child exit and profile cleanup. An immediate process-exit hook only kills. Cleanup failures remain fatal, and every browser finishes cleanup before one peer's failure is reported ([docs-sites.md](docs-sites.md#the-sidebar-toggle-check)). The launcher owns cleanup until it returns: endpoint/page discovery, WebSocket connection and initial DevTools failures must release the group, profile and hooks.
+- Register ownership before suite work starts. Cancellation covers pending launches and joins owned supervisors and watchdogs. Supervisors and watchdogs write to job logs, never to a caller's captured pipe. Commands append so earlier diagnostics survive. Cleanup in a signal or EXIT trap checks group disappearance without reentering Bash's `wait`. A trapped wait can hang after a watchdog timeout. Supervisors retry an interrupted command wait before recording its status, including when the child has just exited.
+- Rootless nerdctl QA for a pinned public base uses a per-run empty `DOCKER_CONFIG` and the native Linux CLI. Retain the user's authentication/context files and distinguish a failed preparatory pull from a started build ([failure](failure-modes.md#error-getting-credentials---err-exit-status-1)).
+- Unix mutation test commands get private `XDG_CACHE_HOME` directories, removed only after child reaping. Preserve caller `HOME`, raw statuses and the Windows environment policy. Mutation test children get closed stdin so caller input cannot stall a proof.
+- Git Bash fixtures need real symlinks. Denied creation remains a missing prerequisite.

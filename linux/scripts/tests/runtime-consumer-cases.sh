@@ -70,7 +70,24 @@ $(_extract _consumer_contract_verdicts)"
 # The probe exactly as check_consumer_contract sends it: the main body and both fragments it calls.
 _CC_PROBE_FNS="$(_extract _consumer_contract_probe)
 $(_extract _consumer_ort_env_probe)
-$(_extract _consumer_test_runtimes_probe)"
+$(_extract _consumer_test_runtimes_probe)
+$(_extract _consumer_gnu_time_probe)"
+
+_CC_HOST_TOOL_BIN="${_FN_CACHE}/host tool bin"
+_CC_HOST_TOOL_MARK="${_FN_CACHE}/host-tool-executed"
+mkdir -p "${_CC_HOST_TOOL_BIN}"
+t_write_exec_stub "${_CC_HOST_TOOL_BIN}/cargo-audit"
+printf 'printf touched > "%s"\nprintf "cargo-audit fixture\\n"\n' "${_CC_HOST_TOOL_MARK}" >> "${_CC_HOST_TOOL_BIN}/cargo-audit"
+t_write_exec_stub "${_CC_HOST_TOOL_BIN}/cargo"
+printf 'printf touched > "%s"\nprintf "cargo fixture\\n"\n' "${_CC_HOST_TOOL_MARK}" >> "${_CC_HOST_TOOL_BIN}/cargo"
+
+# Probe execution stays real while fixture tool discovery remains independent of the host.
+_cc_host_probe() {
+  local fixture_bin="$1" probe_path="/usr/bin:/bin"
+  shift
+  [ -z "${fixture_bin}" ] || probe_path="${fixture_bin}:${probe_path}"
+  env "$@" "PATH=${probe_path}" bash -c "${_CC_PROBE_FNS}"$'\n'"_consumer_contract_probe | bash"
+}
 
 # Verdict lines for one probe capture on one arch. $3 overrides the row table.
 _cc_verdicts() {
@@ -271,7 +288,7 @@ mkdir -p "${_CC_TMP}"/{cc,sc,ru/tmp,ca,sdk/platform-tools,ort}
 _CC_RAW="$(CCACHE_DIR="${_CC_TMP}/cc" SCCACHE_DIR="${_CC_TMP}/sc" RUSTUP_HOME="${_CC_TMP}/ru" \
   CARGO_HOME="${_CC_TMP}/ca" ANDROID_HOME="${_CC_TMP}/sdk" ANDROID_SDK_ROOT="${_CC_TMP}/sdk" \
   ORT_LIB_LOCATION="${_CC_TMP}/ort" ORT_DYLIB_PATH="${_CC_TMP}/ort/libonnxruntime.so" ORT_SKIP_DOWNLOAD=1 CARGO_NET_OFFLINE='' \
-  env -u ORT_LIB_PATH bash -c "${_CC_PROBE_FNS}"$'\n'"_consumer_contract_probe | bash" 2>&1)"
+  _cc_host_probe "" -u ORT_LIB_PATH 2>&1)"
 t_assert_contains "${_CC_RAW}" "CCPROBE_DONE" "exit status is not evidence; the sentinel is"
 t_assert_contains "${_CC_RAW}" "WHO " "the gate refuses to judge a probe that did not say who it ran as"
 for _r in ccache-dir sccache-dir rustup-tmp cargo-home dart-tool; do
@@ -288,14 +305,20 @@ for _f in "ENV ort-lib-location ${_CC_TMP}/ort" "FACT ort-lib-real $(readlink -e
   t_assert_contains "${_CC_RAW}" "${_f}" "the ort-crate-env row reads it"
 done
 t_assert_eq 1 "$(printf '%s\n' "${_CC_RAW}" | grep -cx -e 'ENV cargo-net-offline ' || true)" "set-but-empty is set: ort-sys reads it"
+t_assert_contains "${_CC_RAW}" "FACT gnu-time " "the gnu-time row reads it"
+
+t_case "host tools cannot enter a consumer probe fixture"
+_CC_HOST_RAW="$(PATH="${_CC_HOST_TOOL_BIN}:${PATH}" _cc_host_probe "" 2>&1)"
+t_assert_contains "${_CC_HOST_RAW}" "CCPROBE_DONE" "the real probe must still finish"
+t_assert_ok test ! -e "${_CC_HOST_TOOL_MARK}"
 
 t_case "the probe answers YES only where it really wrote"
 t_assert_contains "${_CC_RAW}" "WRITE ccache-dir yes" "a writable directory must read as writable"
 t_assert_eq "" "$(ls -A "${_CC_TMP}/cc")" "and the probe must leave nothing behind in it"
 : > "${_CC_TMP}/notadir"
-t_assert_contains "$(CARGO_HOME="${_CC_TMP}/notadir/x" bash -c "${_CC_PROBE_FNS}"$'\n'"_consumer_contract_probe | bash" 2>&1)" \
+t_assert_contains "$(CARGO_HOME="${_CC_TMP}/notadir/x" _cc_host_probe "" 2>&1)" \
   "WRITE cargo-home no" "a path the probe cannot create a file in must read as unwritable, for root too"
-t_assert_contains "$(CARGO_HOME="${_CC_TMP}/absent" bash -c "${_CC_PROBE_FNS}"$'\n'"_consumer_contract_probe | bash" 2>&1)" \
+t_assert_contains "$(CARGO_HOME="${_CC_TMP}/absent" _cc_host_probe "" 2>&1)" \
   "WRITE cargo-home no" "a MISSING directory is what the consumer's [ -w ] calls false; a probe that creates it reports green where they fail"
 rm -rf "${_CC_TMP}"
 
@@ -384,11 +407,12 @@ $(_extract _consumer_chrome_verdict)
 $(_extract _consumer_emulator_verdict)
 $(_extract _consumer_cargo_qa_verdict)
 $(_extract _consumer_versioned_contract_verdict)
-$(_extract _consumer_free_threaded_verdict)"
+$(_extract _consumer_free_threaded_verdict)
+$(_extract _consumer_gnu_time_verdict)"
 # _cc_tr <probe> <arch> <row>
 _cc_tr() {
   CC_PROBE="$1" CHROME_FOR_TESTING_VERSION=154.0.8037.92 ANDROID_EMULATOR_VERSION=37.2.12 ANDROID_EMULATOR_API=35 \
-    ANDROID_EMULATOR_SYSIMG_REVISION=9 CARGO_AUDIT_VERSION=0.22.2 CARGO_DENY_VERSION=0.20.2 CARGO_TARPAULIN_VERSION=0.37.2 PYTHON_VERSION=3.14.7 bash -c '
+    ANDROID_EMULATOR_SYSIMG_REVISION=9 CARGO_AUDIT_VERSION=0.22.2 CARGO_DENY_VERSION=0.20.2 CARGO_TARPAULIN_VERSION=0.37.2 CARGO_MUTANTS_VERSION=27.1.0 PYTHON_VERSION=3.14.7 bash -c '
     '"${_CC_TR_PARTS}"'
     _CONSUMER_CONTRACT_ROWS="$2"
     _consumer_contract_verdicts "$1" "${CC_PROBE}"' _ "$2" "$3" 2>&1
@@ -450,13 +474,19 @@ for _a in arm64 riscv64; do
 done
 
 _CC_QA='FACT cargo-qa-tools yes
-FACT cargo-qa-tools-versions cargo-audit=0.22.2 cargo-deny=0.20.2 cargo-tarpaulin=0.37.2'
+FACT cargo-qa-tools-versions cargo-audit=0.22.2 cargo-deny=0.20.2 cargo-tarpaulin=0.37.2 cargo-mutants='
+_CC_QA_AMD64='FACT cargo-qa-tools yes
+FACT cargo-qa-tools-versions cargo-audit=0.22.2 cargo-deny=0.20.2 cargo-tarpaulin=0.37.2 cargo-mutants=27.1.0'
 
-t_case "CON65: the three cargo QA tools at their pins hold the row on amd64 and arm64"
-for _a in amd64 arm64; do
-  t_assert_contains "$(_cc_tr "${_CC_QA}" "${_a}" cargo-qa-tools)" \
-    "OK cargo-qa-tools cargo-audit=0.22.2 cargo-deny=0.20.2 cargo-tarpaulin=0.37.2" "${_a}"
-done
+t_case "CON65/CON238: the cargo QA tools at their pins hold the row, cargo-mutants on amd64 only"
+t_assert_contains "$(_cc_tr "${_CC_QA_AMD64}" amd64 cargo-qa-tools)" \
+  "OK cargo-qa-tools cargo-audit=0.22.2 cargo-deny=0.20.2 cargo-tarpaulin=0.37.2 cargo-mutants=27.1.0"
+t_assert_contains "$(_cc_tr "${_CC_QA}" arm64 cargo-qa-tools)" \
+  "OK cargo-qa-tools cargo-audit=0.22.2 cargo-deny=0.20.2 cargo-tarpaulin=0.37.2 cargo-mutants="
+
+t_case "CON238: an amd64 image without cargo-mutants, or an arm64 one with it, is BAD"
+t_assert_contains "$(_cc_tr "${_CC_QA}" amd64 cargo-qa-tools)" "BAD cargo-qa-tools the image has"
+t_assert_contains "$(_cc_tr "${_CC_QA_AMD64}" arm64 cargo-qa-tools)" "BAD cargo-qa-tools the image has"
 
 t_case "CON65: a tool off its pin or missing is BAD, and no fact proves nothing (mutation)"
 _qa_bad() { _cc_tr "$(_cc_edit "${_CC_QA}" "$1")" arm64 cargo-qa-tools; }
@@ -501,6 +531,8 @@ mkdir -p "${_TR_TMP}/bin" "${_TR_TMP}/sdk/emulator" "${_TR_TMP}/sdk/system-image
 printf '#!/bin/sh\ncase "$*" in *--version*) echo "Google Chrome for Testing 154.0.8037.92 " ;; *--dump-dom*) echo "<body>kg-42</body>" ;; esac\n' \
   > "${_TR_TMP}/bin/chrome"
 printf '#!/bin/sh\necho "ChromeDriver 154.0.8037.92 (x)"\n' > "${_TR_TMP}/bin/chromedriver"
+# Real cargo runs `cargo-<sub> <sub> ...` from PATH; the probe must not depend on the host's cargo.
+printf '#!/bin/sh\nexec "cargo-$1" "$@"\n' > "${_TR_TMP}/bin/cargo"
 printf '#!/bin/sh\necho "cargo-audit 0.22.2"\n' > "${_TR_TMP}/bin/cargo-audit"
 printf '#!/bin/sh\necho "cargo-deny 0.20.2"\n' > "${_TR_TMP}/bin/cargo-deny"
 printf '#!/bin/sh\necho "tarpaulin 0.37.2"\n' > "${_TR_TMP}/bin/cargo-tarpaulin"
@@ -512,8 +544,8 @@ chmod +x "${_TR_TMP}"/bin/* "${_TR_TMP}/sdk/emulator/emulator"
 printf 'Pkg.Revision=37.2.12\n' > "${_TR_TMP}/sdk/emulator/source.properties"
 printf 'Pkg.Revision=9\nAndroidVersion.ApiLevel=35\nSystemImage.TagId=google_apis\nSystemImage.Abi=x86_64\n' \
   > "${_TR_TMP}/sdk/system-images/android-35/google_apis/x86_64/source.properties"
-_TR_RAW="$(PATH="${_TR_TMP}/bin:${PATH}" CHROME_EXECUTABLE="${_TR_TMP}/bin/chrome" ANDROID_HOME="${_TR_TMP}/sdk" \
-  bash -c "${_CC_PROBE_FNS}"$'\n'"_consumer_contract_probe | bash" 2>&1)"
+_TR_RAW="$(CHROME_EXECUTABLE="${_TR_TMP}/bin/chrome" ANDROID_HOME="${_TR_TMP}/sdk" \
+  _cc_host_probe "${_TR_TMP}/bin" 2>&1)"
 for _f in "FACT chrome yes" "FACT chrome-version 154.0.8037.92" "FACT chromedriver-version 154.0.8037.92" \
           "FACT chrome-headless yes" "FACT android-emulator yes" "FACT android-emulator-version 37.2.12" \
           "FACT android-emulator-runs yes" "FACT android-system-image android-35;google_apis;x86_64;r9" "FACT android-avd yes" \
@@ -522,10 +554,51 @@ for _f in "FACT chrome yes" "FACT chrome-version 154.0.8037.92" "FACT chromedriv
   t_assert_contains "${_TR_RAW}" "${_f}" "the probe reads it from the image"
 done
 t_assert_contains "$(CHROME_EXECUTABLE='' ANDROID_HOME="${_TR_TMP}/none" \
-  bash -c "${_CC_PROBE_FNS}"$'\n'"_consumer_contract_probe | bash" 2>&1)" \
+  _cc_host_probe "" 2>&1)" \
   $'FACT chrome no' "an empty CHROME_EXECUTABLE is riscv64's shape"
 rm -rf "${_TR_TMP}"
 
+# GNU-shaped -v reports on stderr, so the probe's own text runs without the host's /usr/bin/time.
+_GT_PROBE="$(_extract _consumer_gnu_time_probe)"
+_GT_TMP="$(mktemp -d)"
+for _peak in 1536 0; do
+  printf '%s\n' '#!/bin/sh' '[ "$1" = -v ] || { echo "usage: time [-v] command" >&2; exit 2; }' 'shift; "$@"; rc=$?' \
+    "printf '\\tCommand being timed: \"%s\"\\n\\tMaximum resident set size (kbytes): ${_peak}\\n\\tExit status: %s\\n' \"\$*\" \"\${rc}\" >&2" \
+    'exit "${rc}"' > "${_GT_TMP}/time-${_peak}"
+  chmod +x "${_GT_TMP}/time-${_peak}"
+done
+_gt_probe() { bash -c "${_GT_PROBE//\/usr\/bin\/time/$1}"$'\n''_consumer_gnu_time_probe | bash' 2>&1; }
+
+t_case "the gnu-time probe reads the peak RSS line GNU time's -v report writes to stderr"
+t_assert_contains "${_GT_PROBE}" '_gt="$(/usr/bin/time -v true 2>&1)"' "the probe times /usr/bin/time itself, the path a lane calls"
+t_assert_eq $'FACT gnu-time yes\nFACT gnu-time-peak Maximum resident set size (kbytes): 1536' "$(_gt_probe "${_GT_TMP}/time-1536")"
+
+t_case "a zero peak is no measurement, so the probe answers no (mutation)"
+t_assert_eq $'FACT gnu-time no\nFACT gnu-time-peak Maximum resident set size (kbytes): 0' "$(_gt_probe "${_GT_TMP}/time-0")"
+
+t_case "a missing /usr/bin/time is still a fact, carrying the shell's own error"
+_GT_ABSENT="$(_gt_probe "${_GT_TMP}/absent")"
+t_assert_contains "${_GT_ABSENT}" "FACT gnu-time no" "the probe reports the absence"
+t_assert_contains "${_GT_ABSENT}" "FACT gnu-time-peak " "and the line it got instead"
+t_assert_contains "${_GT_ABSENT}" "${_GT_TMP}/absent: No such file or directory" "which is the shell's error"
+rm -rf "${_GT_TMP}"
+
+t_case "a nonzero peak RSS holds the gnu-time row on every arch, with no exemption"
+for _a in amd64 arm64 riscv64; do
+  t_assert_contains "$(_cc_tr $'FACT gnu-time yes\nFACT gnu-time-peak Maximum resident set size (kbytes): 1536' "${_a}" gnu-time)" \
+    "OK gnu-time /usr/bin/time -v reports Maximum resident set size (kbytes): 1536" "${_a}"
+done
+t_assert_contains " ${_CONSUMER_CONTRACT_ROWS} " " gnu-time " "the shipped-image smoke asserts the row"
+
+t_case "today's :latest, a zero peak or no fact fails the gnu-time row (mutation)"
+# The facts the probe printed in :latest abb3030d before the package stage installed time.
+t_assert_contains "$(_cc_tr $'FACT gnu-time no\nFACT gnu-time-peak bash: line 138: /usr/bin/time: No such file or directory' arm64 gnu-time)" \
+  "BAD gnu-time /usr/bin/time -v true gave no peak RSS above zero: bash: line 138: /usr/bin/time: No such file or directory"
+t_assert_contains "$(_cc_tr $'FACT gnu-time no\nFACT gnu-time-peak Maximum resident set size (kbytes): 0' amd64 gnu-time)" \
+  "BAD gnu-time /usr/bin/time -v true gave no peak RSS above zero: Maximum resident set size (kbytes): 0"
+t_assert_contains "$(_cc_tr 'FACT other yes' riscv64 gnu-time)" "NOFACT gnu-time no FACT gnu-time line"
+t_assert_contains "$(bash -c 'source "$1"; _consumer_contract_symptom gnu-time' _ "${SMOKE%/*}/runtime-consumer-contract.sh")" \
+  "getrusage(RUSAGE_CHILDREN)" "a red row names the workaround a lane falls back to"
 
 t_case "unknown and empty symptom rows retain the fallback diagnostic"
 for _row in unknown ""; do

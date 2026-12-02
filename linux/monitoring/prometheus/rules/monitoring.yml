@@ -1,0 +1,38 @@
+# The monitoring watching itself (../../README.md#alerts).
+groups:
+  - name: monitoring
+    rules:
+      # Always firing: another host (fleet-watchdog.sh on srv-1) asks Alertmanager for it; gone means the chain from rules to alerts is down.
+      - alert: Watchdog
+        expr: vector(1)
+        labels: {severity: none}
+        annotations:
+          summary: "The monitoring evaluates its rules and hands alerts to Alertmanager"
+
+      - alert: AlertDeliveryFailing
+        expr: rate(alertmanager_notifications_failed_total[15m]) > 0
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: "Alertmanager cannot deliver to {{ $labels.integration }} ({{ $labels.reason }}); look in Grafana or at port 9093"
+
+      - alert: AlertRulesFailing
+        expr: increase(prometheus_rule_evaluation_failures_total[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Prometheus cannot evaluate the rules of {{ $labels.rule_group }}"
+
+      - alert: MonitoringConfigNotLoaded
+        expr: prometheus_config_last_reload_successful == 0 or alertmanager_config_last_reload_successful == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.job }} still runs its previous config: the new one did not load"
+
+      # The longest task, the weekly backup, takes about an hour; three is a task that hangs and holds the project's one slot.
+      - alert: SemaphoreTaskHangs
+        expr: semaphore_tasks_running > 0
+        for: 3h
+        labels: {severity: warning}
+        annotations:
+          summary: "A Semaphore task has been running for over 3 hours and blocks the others"

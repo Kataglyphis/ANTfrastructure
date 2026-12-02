@@ -64,6 +64,7 @@ mutation-family:pre-commit
 mutation-family:preflight-slugs
 mutation-family:package
 mutation-family:packaging
+mutation-family:parity
 mutation-family:probe
 mutation-family:python
 mutation-family:python-ci
@@ -157,6 +158,10 @@ mutation-family:riscv64-cross
 # CON50's browser and emulator installers, the AVD helper and their contract rows: package-stage and
 # runtime scripts no slug owns. Proof: test-chrome-and-emulator.sh and test-runtime-image-gates.sh.
 mutation-family:chrome-emulator
+# CON321's Flet Android build: the package-stage installer, its template patcher and the flet-build shim, which no
+# slug owns. Proof: test-flet-build.sh.
+mutation-family:flet-build
+mutation-family:buildkit
 # The host prune tool (linux/host-config/prune-safe.sh), which no slug owns. Proof: linux/scripts/tests/test-prune-safe.sh.
 mutation-family:prune-safe
 # The opt-in linker (lib/linker-select.sh) and its cmake-build.sh call site; proof: linux/scripts/tests/test-linker-select.sh.
@@ -206,8 +211,8 @@ mutation-family:runtime-smoke
 mutation-family:ghost-watch
 # The weekly NAS backup's helpers (linux/ansible/scripts), which no slug owns; proof: linux/scripts/tests/test-ansible-backup.sh.
 mutation-family:ansible-backup
-# The Ansible run status Home Assistant shows (linux/ansible/scripts/ansible_run_status.py); proof: linux/scripts/tests/test-ansible-run-status.sh.
-mutation-family:ansible-run-status
+# The Semaphore project's setup (linux/ansible/scripts/semaphore-setup.sh), which no slug owns; proof: linux/scripts/tests/test-semaphore-setup.sh.
+mutation-family:semaphore-setup
 mutation-family:scanner-extras
 mutation-family:security-audit
 mutation-family:quality-report
@@ -221,4 +226,10 @@ mutation-family:smoke
 mutation-family:msvc-notice
 # AMD's plugin MIGraphX EP build on Linux; proof: test-migraphx-plugin-ep.sh.
 mutation-family:onnx-ep-amdgpu
+mutation-family:onnx-ep-qnn
+mutation-family:onnx-ep-tensorrt
 mutation-family:cmake-msvc-notice
+mutation-family:amd64-v3
+mutation-family:intel-gpu
+mutation-family:dispatch-lanes
+mutation-family:recipe-pytest

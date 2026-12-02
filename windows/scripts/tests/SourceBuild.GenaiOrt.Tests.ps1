@@ -2,6 +2,8 @@
 # GenAI on the chain's ONNX Runtime, every lane: the ORT_HOME shim, the -D set and both gates; no real GenAI build.
 
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsOrtProvenance.Build.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsScripts.Shared.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsSourceBuild.Common.psm1') -Force -DisableNameChecking
 
 $script:GenaiOrtScript = 'windows\scripts\build\Build-OnnxGenaiFromSource.ps1'
 $script:GenaiOrtFns = @('Get-GenaiCmakeCacheMap', 'New-GenaiOrtHome', 'Get-GenaiOrtCmakeArgs', 'Get-GenaiOrtConfigureFinding',
@@ -86,7 +88,7 @@ build onnxruntime-genai: phony onnxruntime-genai.dll
 }
 
 Describe 'GenAI artifact staging' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:GenaiOrtScript -FunctionName 'Install-GenaiBuiltArtifacts')
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:GenaiOrtScript -FunctionName 'Install-GenaiBuiltArtifacts', 'Install-GenaiLicense')
 
     It 'fails after an empty build tree instead of shipping an empty install' {
         Invoke-InTestDir { param($dir)
@@ -294,7 +296,7 @@ Describe 'GenAI ORT: tree gate' {
         foreach ($rel in 'build\_deps\ortpkg\include\onnxruntime_c_api.h', 'build\x\onnxruntime.lib', 'build\bin\onnxruntime.dll', 'build\y\onnxruntime_providers_cuda.dll') {
             Invoke-InTestDir { param($dir)
                 & $healthy $dir
-                Assert-GenaiTreeFinding -Dir $dir -Sub 'src' -Files @{ $rel = 'nuget bytes' } -Pattern "$([regex]::Escape($rel)) is not the chain's" -Label $rel
+                Assert-GenaiTreeFinding -Dir $dir -Sub 'src' -Files @{ $rel = 'nuget bytes' } -Pattern "$([regex]::Escape($rel) -replace '\\\\', '[\\/]') is not the chain's" -Label $rel
             }
         }
     }

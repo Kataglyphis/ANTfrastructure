@@ -45,10 +45,11 @@ rather than an uninitialised checkout.
 | `CrashDump.cmake` | `kataglyphis_add_crash_dump(<exe>)` — on Windows with cl or clang-cl, compiles a handler into the executable that, when `KATAGLYPHIS_CRASH_DUMP_DIR` is set at run time, writes `<exe>.<pid>.dmp` there for an unhandled exception on any thread, prints the exception and the faulting thread's `module+0xRVA` frames on stderr, and chains to the previous filter so the exit code stays. A Release link also writes a PDB (`/DEBUG /OPT:REF /OPT:ICF`). Not covered: a stack overflow, a crash under ASan (its own report wins) and a process that later replaces the filter — [`failure-modes.md`](../docs/failure-modes.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump) |
 | `Doxygen.cmake` | `enable_doxygen` — configures `Doxyfile.in` from the caller's source dir |
 | `GTestDiscovery.cmake` | `kataglyphis_register_gtest_target` — the one way to register a GoogleTest binary with CTest: `gtest_discover_tests` normally, an `add_test` + explicit-`PATH` fallback where clang-cl discovery dies with `0xc0000135`, and opt-in `WORKING_DIRECTORY`. Includes `GoogleTest` itself |
-| `Hardening.cmake` | `myproject_enable_hardening`; under `MSVC` (which clang-cl sets) it leaves `/CETCOMPAT` off an ARM64 target, whose link refuses it |
+| `Hardening.cmake` | `myproject_enable_hardening`; under `MSVC` (which clang-cl sets) it leaves `/CETCOMPAT` off an ARM64 target, whose link refuses it; with GCC or Clang on Linux it turns on PIE and links with `-z relro -z now` (CON294), which `06-packaging/verify-elf-hardening.sh` checks in the package |
 | `InterproceduralOptimization.cmake` | `myproject_enable_ipo` — IPO on when `check_ipo_supported` passes |
 | `KataglyphisAppImage.cmake` | `kataglyphis_provision_appimagetool`, `kataglyphis_appimagetool_pin` — appimagetool from the immutable release tag pinned in `linux/scripts/01-core/versions.env`, checksum-verified, **fatal** on mismatch or download failure |
 | `KataglyphisFetchData.cmake` | `kataglyphis_fetch_data` — the files or scenes a data lock pins, through the hub's `fetch-data-lock.py`, at configure or in `cmake -P` — [`data-repositories.md`](../docs/data-repositories.md#the-hubs-fetcher) |
+| `KataglyphisFlutterUnwinder.cmake` | `kataglyphis_flutter_unwinder_first(<runner>)` — on Linux, links `gcc_s` with `--no-as-needed` ahead of `flutter`, so `libgcc_s.so.1` leads a Flutter runner's NEEDED list and its `_Unwind_*` win over the 3.50 engine's. Call it before the runner links `flutter`: a later call fails the configure. Windows and macOS runners are left alone. The gate for the built runner: [`code-quality-tooling.md`](../docs/code-quality-tooling.md#the-flutter-linux-unwinder-order) |
 | `KataglyphisCMakeHelpers.cmake` | `kataglyphis_collect_module_interfaces` — globs C++20 module interface units; plus `kataglyphis_set_module_scan`, `kataglyphis_join_list`, `kataglyphis_append_prefixed_files`, `kataglyphis_add_source_group` and `kataglyphis_apply_runtime_compile_definitions` |
 | `PreventInSourceBuilds.cmake` | in-source build guard |
 | `ProjectOptionsCommon.cmake` | `myproject_define_core_options` (the 14 core option names the other modules here read — `myproject_ENABLE_*` plus `myproject_WARNINGS_AS_ERRORS` — with the four contested defaults as **required** keyword arguments), `myproject_mark_core_options_advanced`, `myproject_cpp_modules_supported`, and the per-target dispatch — `myproject_create_option_targets`, `myproject_enable_profiling`, `myproject_apply_sanitizers`, `myproject_apply_unity_pch_cache`, `myproject_apply_static_analysis`, `myproject_apply_iwyu`, `myproject_apply_static_analyzer_flags`, `myproject_apply_warnings_as_errors_linker_check`, `myproject_set_output_directories`, `myproject_configure_lwyu_and_ipo`. Defines `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` so a consumer can assert it did not load a stale local shadow |
@@ -91,6 +92,18 @@ in every consumer for no behavioural gain.
   `CMAKE_MSVC_RUNTIME_LIBRARY` and any foreign build it drives (a Rust bridge's `CXXFLAGS`) must
   follow. Why there is no `/MD` UBSan runtime, and which ASan runtime links:
   [`../docs/windows-clang-cl-sanitizers.md`](../docs/windows-clang-cl-sanitizers.md).
+
+## Warnings as errors: per target
+
+- The family sets `COMPILE_WARNING_AS_ERROR` on its own targets: `-Werror`, or `/WX` under clang-cl.
+  It does not use `myproject_WARNINGS_AS_ERRORS`. That option puts `-Werror` into `myproject_warnings`' interface,
+  so it reaches every target that links it.
+- Foreign trees come first: `add_subdirectory(<dir> SYSTEM)` or `FetchContent_Declare(... SYSTEM)`. Their headers
+  then warn nowhere. Abseil stays non-SYSTEM under clang-cl, which misparses its `function_ref.h` as a system header.
+- A target gets the property once its own warnings are at zero. Until then the census holds them:
+  `linux/scripts/verify_warning_census.py`
+  ([`code-quality-tooling.md` § The warning census](../docs/code-quality-tooling.md#the-warning-census)).
+- `cmake --compile-no-warning-as-error` lifts the property for one configure.
 
 ## What does NOT belong here
 
@@ -155,6 +168,16 @@ Registers a GoogleTest executable with CTest; KATAGLYPHIS_ENABLE_GTEST_DISCOVERY
   kataglyphis_register_gtest_target(<target> [WORKING_DIRECTORY <absolute dir>] [DISCOVERY_TIMEOUT <seconds, default 300>])
 ```
 
+`cmake/KataglyphisFlutterUnwinder.cmake`, in a Flutter app's `linux/CMakeLists.txt`:
+
+```cmake
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/ANTfrastructure/cmake")
+include(KataglyphisFlutterUnwinder)
+# Puts libgcc_s.so.1 ahead of the engine in the runner's NEEDED list; fails the configure when flutter is already linked.
+kataglyphis_flutter_unwinder_first(${BINARY_NAME})
+target_link_libraries(${BINARY_NAME} PRIVATE flutter)
+```
+
 `cmake/CrashDump.cmake`:
 
 ```text
@@ -203,6 +226,16 @@ Every CPack payload includes the original `LICENSE_FILE` under `share/licenses/<
 For WiX, the default RTF is generated from the full UTF-8 licence text and preserves Unicode.
 An explicit `WIX_LICENSE_RTF` remains supported and must name an existing RTF with the correct text.
 These settings cover the project licence; bundled third-party notices still need their own staging.
+
+`kataglyphis_install_linux_closure(PRIVATE_DIR <name> TARGETS <targets> [LOADER]
+[EXTERNAL_LIBRARY_PATH] [NO_DEFAULT_SYSTEM] [PRESERVE_ORT_IN_APPIMAGE]
+[SEARCH <dirs>] [SYSTEM <globs>] [PROTECT <globs>]
+[IMMUTABLE_HELPERS <installed-relative-paths>])` stages Linux runtime dependencies.
+`IMMUTABLE_HELPERS` requires `LOADER`, validates relative paths and unique basenames, and works
+with library-only targets. It shares the byte-preserving launcher, closure protection and
+AppImage patcher; see [immutable helper layouts, refusals and proof limits](../docs/linux-build-basics.md#immutable-native-helpers).
+The exported `kataglyphis_linux_immutable_helpers` command also lets a consumer require this API
+before passing the argument to its pinned Hub. Finished-package binary proofs remain required.
 
 `kataglyphis_add_windows_icon(<target> <ico>)` adds the ICO resource to a Windows executable,
 rejects a missing or invalid ICO, and does nothing for non-Windows targets. The real PE tests

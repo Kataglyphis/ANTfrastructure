@@ -1,0 +1,65 @@
+# Prometheus on the monitoring host; see ../README.md. The targets are written from the Ansible inventory, never by hand.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/config/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["127.0.0.1:9093"]
+  # One entry per inventory host, its instance label the host's inventory name; Prometheus rereads the files when they change.
+  - job_name: node
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/node.json"]
+  - job_name: windows
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/windows.json"]
+  # The SMART exporter on each host with smart_device in its host_vars; it polls the disk every 5 minutes.
+  - job_name: smart
+    scrape_interval: 60s
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/smart.json"]
+  # The services, checked by the blackbox exporter; the target files hold each probe's module and instance name.
+  - job_name: probe
+    metrics_path: /probe
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/probes.json"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [module]
+        target_label: __param_module
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+  - job_name: blackbox
+    static_configs:
+      - targets: ["127.0.0.1:9115"]
+  # Semaphore's /api/metrics, behind the login in ../homeassistant/semaphore.env that the server playbook hands over as a file.
+  - job_name: semaphore
+    metrics_path: /api/metrics
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus/secrets/semaphore-metrics-password
+    static_configs:
+      - targets: ["127.0.0.1:3000"]
+  # Home Assistant's energy sensors (packages/prometheus_export.yaml), read with a long-lived token the owner made.
+  - job_name: homeassistant
+    metrics_path: /api/prometheus
+    scrape_interval: 60s
+    authorization:
+      credentials_file: /etc/prometheus/secrets/homeassistant-token
+    # A target only once the token exists: Home Assistant bans an address after a few failed logins, 127.0.0.1 too.
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/homeassistant.json"]
+

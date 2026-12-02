@@ -13,6 +13,7 @@ ARM64_LIBS=(asan ubsan lsan tsan hwasan)
 : "${SAN_BIN_RC:=0}"
 : "${STUB_AS_NEEDED:=0}"
 : "${STUB_NO_SAN_LIBS:=0}"
+: "${STUB_NEEDS_LIBRARY_PATH:=0}"
 
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
@@ -113,7 +114,7 @@ _san_check() {  # <prefix> <arch>
 _swap_main() {  # <target-arch> <build-arch>
   _with_rc env TARGET_ARCH="$1" BUILDARCH="$2" BUILD_MODE=cross GCC_VERSION="${GCCV}" bash -c '
     set -euo pipefail; source "$1"
-    for f in _assert_and_relocate_native_gcc _link_multiarch_dirs _link_target_binutils _write_native_gcc_profile_d \
+    for f in _assert_and_relocate_native_gcc _link_multiarch_dirs _link_runtime_into_libsubdir _link_target_binutils _write_native_gcc_profile_d \
              _wrap_native_gcc_drivers _assert_native_gcc_multiarch _smoke_native_gcc; do
       eval "${f}() { echo STEP ${f}; }"; done
     eval "$2"; main' _ "${PLATFORM}" "${_swap_fns}"
@@ -196,6 +197,9 @@ for a in "$@"; do
   esac
   prev="${a}"
 done
+if [ "${STUB_NEEDS_LIBRARY_PATH:-0}" = 1 ] && [ -z "${LIBRARY_PATH+set}" ]; then
+  echo "ld: cannot find -lgcc_s_asneeded: No such file or directory" >&2; exit 1
+fi
 if [ "${STUB_NO_SAN_HEADER:-0}" = 1 ] && grep -q '#include <sanitizer/common_interface_defs.h>' "${src}"; then
   echo "${src}:1:10: fatal error: sanitizer/common_interface_defs.h: No such file or directory" >&2; exit 1
 fi
@@ -318,5 +322,18 @@ t_assert_contains "${_out}" "  XX  ${_CL}" "the header half of the arm64 defect"
 t_assert_contains "${_out}" "FAIL native compiler battery"
 t_assert_contains "$(_battery arm64 amd64 STUB_NO_SAN_LIBS=1)" "  XX  ${_CL}" "the libasan half"
 t_assert_contains "$(_battery arm64 amd64 READELF_OUT="${_N_ASAN}")" "  XX  ${_CL}" "linked, but not against libubsan"
+
+t_case "the battery links C and C++ with LIBRARY_PATH unset, as a scrubbed-env harness does"
+_BARE_C="C   link without LIBRARY_PATH (-latomic)"
+_BARE_CXX="C++ link without LIBRARY_PATH"
+_out="$(_battery riscv64 amd64 LIBRARY_PATH=/opt/gcc/lib)"
+t_assert_contains "${_out}" "  OK  ${_BARE_C}" "a driver that finds its own runtime passes"
+t_assert_contains "${_out}" "  OK  ${_BARE_CXX}"
+_out="$(_battery riscv64 amd64 LIBRARY_PATH=/opt/gcc/lib STUB_NEEDS_LIBRARY_PATH=1)"
+t_assert_contains "${_out}" "  XX  ${_BARE_C}" "riscv64's driver found -lgcc_s_asneeded only through LIBRARY_PATH"
+t_assert_contains "${_out}" "  XX  ${_BARE_CXX}" "and the C++ link the same way"
+t_assert_contains "${_out}" "cannot find -lgcc_s_asneeded" "the XX line shows the linker's reason"
+t_assert_contains "${_out}" "  OK  C   libatomic (-latomic)" "the image's own LIBRARY_PATH hid the defect"
+t_assert_contains "${_out}" "FAIL native compiler battery"
 
 t_summary

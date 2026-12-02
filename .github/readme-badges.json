@@ -1,0 +1,24 @@
+{
+ "workflows": {
+  "actions-selftest.yml": {"label": "Actions self-test", "group": "Tools"},
+  "ci-host-speed-probe.yml": {"label": "Speed probe"},
+  "code-quality-report.yml": {"label": "Code quality"},
+  "consumer-inventory.yml": {"label": "Consumer inventory"},
+  "develop-red-selftest.yml": {"label": "Develop red self-test", "group": "Tools"},
+  "disk-refusal-selftest.yml": {"label": "Disk retry self-test", "group": "Tools"},
+  "ghcr-cleanup.yml": {"label": "GHCR cleanup"},
+  "linux-x64.yml": {"group": "Build"},
+  "ort-web-parity.yml": {"label": "ORT Web parity"},
+  "python-refactor.yml": {"label": "Refactor preview"},
+  "python-static.yml": {"label": "Python static"},
+  "renovate-entrypoint.yml": {"label": "Renovate"},
+  "retry-disk-refusal.yml": {"label": "Disk retry"},
+  "riscv64-sysroot-probe.yml": {"label": "riscv64 sysroot", "group": "Tools"},
+  "stale-docs-check.yml": {"label": "Stale docs"},
+  "submodule-pins.yml": {"label": "Submodule pins"},
+  "windows-arm-debugger-probe.yml": {"group": "Tools"},
+  "windows-image-census-probe.yml": {"label": "Image census", "group": "Tools"},
+  "windows-nsis-probe.yml": {"label": "NSIS probe", "group": "Tools"},
+  "zstd-pull-probe.yml": {"label": "zstd pull probe"}
+ }
+}

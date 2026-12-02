@@ -49,13 +49,14 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              dead-functions \
              large-files \
              readme-length \
+             consumer-lanes \
              agents-drift \
              shellcheck-warnings \
              mutations \
              gate-registry \
              shared-config \
              cmake-format \
-             doc-links doc-dupes sbom)
+             doc-links doc-dupes doc-prose sbom)
 
 _in_csv() {  # _in_csv needle csv
   local needle="$1" csv="$2" item
@@ -139,22 +140,7 @@ run_check() {
 
 # 0. Only git's w/ column counts: buildkit snapshots the worktree. See docs/code-quality-tooling.md#crlf-guard-the-worked-example
 check_crlf_guard() {
-  local offenders
-  offenders="$(git ls-files -z 2>/dev/null \
-    | xargs -0r bash linux/scripts/lint-shell.sh --list-files 2>/dev/null \
-    | tr '\n' '\0' \
-    | xargs -0r git ls-files --eol -- 2>/dev/null \
-    | awk -F'\t' '{ split($1, c, /[ \t]+/)
-        if (c[2] == "w/crlf" || c[2] == "w/mixed" || c[2] == "w/-text")
-          printf "  %s  %s\n", c[2], $2 }' \
-    || echo "__git-ls-files-FAILED__")"
-  if [ -n "${offenders}" ]; then
-    printf 'CRLF working-tree line endings detected in tracked shell script(s):\n'
-    printf '%s\n' "${offenders}"
-    printf 'Fix (re-materialize LF from the index): rm <file> && git checkout -- <file>\n'
-    return 1
-  fi
-  printf 'no w/crlf, w/mixed or w/-text shell scripts in the working tree\n'
+  bash linux/scripts/verify-shell-eol.sh .
 }
 run_check crlf-guard "working-tree CRLF guard"    check_crlf_guard
 
@@ -203,6 +189,9 @@ else
   run_check doc-dupes "docs duplication"          bash -c 'echo "docs/scripts/verify_doc_dupes.py MISSING (moved/renamed? update preflight.sh)" >&2; exit 1'
 fi
 
+# Prose rates only fall: each page against docs/scripts/doc-prose.census. See docs/code-quality-tooling.md#doc-prose-doc-prose
+run_check doc-prose "docs prose ratchet" ${PREFLIGHT_PYTHON} linux/scripts/verify_doc_prose.py
+
 # The curated SBOM covers the source-built (copyleft) components syft cannot read.
 if [ -f docs/scripts/generate_sbom.py ]; then
   run_check sbom "curated SBOM"                   ${PREFLIGHT_PYTHON} docs/scripts/generate_sbom.py --check
@@ -240,6 +229,8 @@ run_check dead-functions "dead shell functions" ${PREFLIGHT_PYTHON} linux/script
 run_check large-files "large data files" ${PREFLIGHT_PYTHON} linux/scripts/verify_large_files.py
 # A README is an overview; detail belongs in docs/. See docs/repository-family.md#the-readme-rule
 run_check readme-length "README length" ${PREFLIGHT_PYTHON} linux/scripts/verify_readme_length.py
+# Every quality lane the tree needs; the hub's allow rows name what runs instead. See docs/code-quality-tooling.md#consumer-lanes-consumer-lanes
+run_check consumer-lanes "consumer lanes" ${PREFLIGHT_PYTHON} linux/scripts/verify_consumer_lanes.py
 # Over the hub this is only the duplicate-line check. See docs/code-quality-tooling.md#agents-drift-agents-drift
 run_check agents-drift "AGENTS.md repeated lines" ${PREFLIGHT_PYTHON} linux/scripts/verify_agents_drift.py
 run_check shellcheck-warnings "shellcheck warning ratchet" ${PREFLIGHT_PYTHON} linux/scripts/verify_shellcheck_warnings.py

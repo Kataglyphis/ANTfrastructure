@@ -1,0 +1,38 @@
+// The host's systemd journal to Loki, a line's unit and level as labels; ../../../monitoring/README.md#logs.
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+}
+
+// Reads /var/log/journal and /run/log/journal, whichever the host keeps; a first start reads back 12 hours.
+loki.source.journal "system" {
+  forward_to    = [loki.write.monitoring.receiver]
+  relabel_rules = loki.relabel.journal.rules
+  max_age       = "12h"
+  labels        = {job = "journal", host = sys.env("FLEET_HOST")}
+}
+
+// Caddy on the monitoring host, its own CA's certificate and the monitoring's login.
+loki.write "monitoring" {
+  endpoint {
+    url = sys.env("LOKI_URL")
+
+    basic_auth {
+      username      = "admin"
+      password_file = "/etc/alloy/loki-password"
+    }
+
+    tls_config {
+      insecure_skip_verify = true
+    }
+  }
+}

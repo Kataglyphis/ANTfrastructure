@@ -31,7 +31,7 @@ _rig() {
   _g remote add origin "${_work}/remote.git"
   local r="${_work}/repo"
   mkdir -p "${r}/docs/scripts" "${r}/linux/scripts/tests"
-  cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_shards,mutation_push}.py "${r}/docs/scripts/"
+  cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_shards,mutation_push,mutation_workspace}.py "${r}/docs/scripts/"
   cp "${REPO}/linux/scripts/"{verify_comment_size,gate_scope,quality_allow}.py "${REPO}/linux/scripts/comment-size.allow" "${r}/linux/scripts/"
   echo 'exit 0' > "${r}/linux/scripts/tests/test-doc-numbers.sh"
   echo 'GUARD=on' > "${r}/plain.sh"
@@ -135,6 +135,41 @@ t_assert_eq "1" "${_rc}"
 t_assert_contains "${_out}" "refused before any proof"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c 'bites')"
 
+t_case "a pwsh suite goes to CI on a host without pwsh, before its mutant's parse, and runs here where pwsh is"
+_rig
+echo 'GUARD=on' > "${_work}/repo/ps.sh"
+echo '$guard = 1' > "${_work}/repo/mod.psm1"
+_manifest "$(_entry probe.ps ps.sh GUARD=on GUARD=off 'pwsh -NoProfile -File ps-test.ps1')" \
+          "$(_entry probe.psm mod.psm1 'guard = 1' 'guard = 2' 'pwsh -NoProfile -File ps-test.ps1')"
+_g add -A
+_g commit -qm pwsh
+# A PATH with python3 and nothing else is a host without pwsh, even on a runner that has one.
+mkdir -p "${_work}/nopwsh" "${_work}/bin"
+ln -sf "$(command -v python3)" "${_work}/nopwsh/python3"
+_out="$(PATH="${_work}/nopwsh" _gate --delegate-chrome --only probe.ps --only probe.psm)"
+t_assert_contains "${_out}" "delegated 2 entr(ies) to CI, needs pwsh, which this host lacks: pwsh -NoProfile -File ps-test.ps1"
+t_assert_contains "${_out}" "2 delegated to CI"
+t_assert_eq "0" "$(grep -c 'cannot be checked to parse' <<< "${_out}")" "a PowerShell mutant is parsed where it is proved"
+t_case "without --delegate-chrome, a pwsh test on a host without pwsh is named on the line the commit hook reruns in the image on"
+_out="$(PATH="${_work}/nopwsh" _gate --only probe.ps)"
+t_assert_contains "${_out}" "FAIL: pwsh is not on PATH, so 1 selected test(s) cannot run here: probe.ps" \
+  "its exit 127 would read as a vacuous bite, which the hook cannot tell from a weak test"
+t_assert_eq 1 "$(PATH="${_work}/nopwsh" t_rc _gate --only probe.ps)"
+
+# A stand-in pwsh that runs the suite: the recipe is proved here.
+printf '%s\n' '#!/usr/bin/env bash' 'grep -q GUARD=on ps.sh' > "${_work}/bin/pwsh"
+chmod +x "${_work}/bin/pwsh"
+_out="$(PATH="${_work}/bin:${PATH}" _gate --delegate-chrome --only probe.ps)"
+t_assert_contains "${_out}" "coverage: proved 1 of 1 selected; 0 delegated to CI"
+t_assert_eq "True False False True" "$(cd "${_work}/repo/docs/scripts" && python3 -c '
+import mutation_push as m
+print(*(m.needs_pwsh(c) for c in ("pwsh -File a.ps1", "bash test-pwsh.sh", "python3 x_pwsh.py", "subprocess.run([\x27pwsh\x27])")))')"
+# A suite that demands pwsh through the harness needs it too; split like the Chrome marker, so this one is not.
+printf '%s\n' 't_skip_unless "PowerShell 7" command -v'' pwsh' > "${_work}/repo/needs-pwsh.sh"
+t_assert_eq "True False" "$(cd "${_work}/repo/docs/scripts" && python3 -c '
+import mutation_push as m, sys
+print(m.needs_pwsh("bash needs-pwsh.sh", sys.argv[1]), m.needs_pwsh("bash plain-test.sh", sys.argv[1]))' "${_work}/repo")"
+
 t_case "only a run that proved every entry may call itself whole, and CI's shards cannot delegate"
 _rig
 _manifest "$(_entry probe.plain plain.sh GUARD=on GUARD=off 'bash plain-test.sh')"
@@ -156,10 +191,33 @@ _chrome_suites="$(cd "${REPO}/docs/scripts" && python3 -c '
 import json, mutation_push, sys
 root = sys.argv[1]
 cmds = {e["test"] for e in json.load(open("mutations.json"))}
-print(" ".join(sorted(c.rsplit("/", 1)[-1] for c in cmds if mutation_push.needs_chrome(c, root))))' "${REPO}")"
-t_assert_eq "test-check-live-site.sh test-docs-sidebars.sh test-webgpu-canvas-readback.sh" "${_chrome_suites}"
+print(" ".join(sorted({c.rsplit("/", 1)[-1].split()[0] for c in cmds if mutation_push.needs_chrome(c, root)})))' "${REPO}")"
+t_assert_eq "test-check-live-site.sh test-docs-sidebars.sh test-ort-web-loader-chrome.sh test-webgpu-canvas-readback.sh" "${_chrome_suites}"
 for _f in linux/scripts/preflight.sh .github/workflows/linux-x64.yml .github/workflows/mutation-gates.yml; do
   t_assert_eq "0" "$(grep -c -e '--delegate-chrome' -e '--push-range' "${REPO}/${_f}")" "${_f} proves every entry"
 done
+
+_external_gate() {
+  python3 "${REPO}/${GATE}" --root "${_work}/repo" --manifest "${_work}/repo/docs/scripts/mutations.json" "$@" 2>&1
+}
+
+t_case 'an explicit external root supplies staged change selection as well as execution'
+_rig
+printf '# external staged edit\n' >> "${_work}/repo/plain.sh"
+_g add plain.sh
+_out="$(_external_gate --changed --base HEAD)"; _rc=$?
+t_assert_eq 0 "$_rc" "$_out"
+t_assert_contains "$_out" 'bites   probe.plain'
+t_assert_contains "$_out" 'proved 1 of 1'
+
+t_case 'an explicit external root supplies push-range history as well as execution'
+_rig
+base="$(_g rev-parse HEAD)"
+printf '# external committed edit\n' >> "${_work}/repo/plain.sh"
+_g commit -qam external-scope
+_out="$(_external_gate --push-range "${base}...HEAD")"; _rc=$?
+t_assert_eq 0 "$_rc" "$_out"
+t_assert_contains "$_out" 'bites   probe.plain'
+t_assert_contains "$_out" 'proved 1 of 1'
 
 t_summary

@@ -38,8 +38,30 @@ ElfImage: TypeAlias = tuple[bool, str, list[LoadSegment], list[DynamicEntry]]
 EMPTY_FACTS: FileFacts = (None, None, None, None, None)
 
 
+def elf_target(header: bytes) -> tuple[int, int, int]:
+    """Validate the ELF identity before invoking a target-specific strip tool."""
+    if len(header) < 20 or header[:4] != b"\x7fELF" or header[4] not in (1, 2) or header[5] not in (1, 2):
+        raise ValueError("invalid ELF identity")
+    order = "little" if header[5] == 1 else "big"
+    machine = int.from_bytes(header[18:20], order)
+    if machine == 0:
+        raise ValueError("invalid ELF machine")
+    return header[4], header[5], machine
+
+
+
 def emit(*fields: object) -> None:
     print("\t".join("-" if f in (None, "") else str(f) for f in fields))
+
+
+# A wheel names its core by the full version; the amd bundle's plugin core .so.1 beside it is no second one.
+VERSIONED_CORE = re.compile(r"libonnxruntime\.so\.\d+\.\d+\.\d+")
+
+
+def expand_origin(dirs: list[str], importer: str) -> list[str]:
+    """RUNPATH entries with $ORIGIN as the importer's own directory, as ld.so reads them."""
+    origin = posixpath.dirname(importer)
+    return [d.replace("${ORIGIN}", origin).replace("$ORIGIN", origin) for d in dirs]
 
 
 def host(root: str, path: str) -> str:
@@ -321,6 +343,7 @@ class Census:
         self.skipped = 0
         self.uses: list[tuple[str, list[str], list[str], DynamicInfo]] = []
         self.ldpath: list[str] = [d for d in (args.ld_library_path or "").split(":") if d]
+        self.stated: bool = not args.image and bool(self.ldpath)
         self.search: list[str] = []
         if args.image:
             multi = [posixpath.join(d, n) for d in ("/lib", "/usr/lib") for n in self._list(d)
@@ -454,23 +477,35 @@ class Census:
 
     def ld_lookup(self, importer: str, dyn: DynamicInfo, name: str) -> str | None:
         """ld.so's order: DT_RPATH (only without DT_RUNPATH), LD_LIBRARY_PATH, DT_RUNPATH, cache, defaults."""
-        origin = posixpath.dirname(importer)
-
-        def expand(dirs: list[str]) -> list[str]:
-            return [d.replace("${ORIGIN}", origin).replace("$ORIGIN", origin) for d in dirs]
-        runpath = expand(dyn.get("runpath", []))
-        rpath = [] if runpath else expand(dyn.get("rpath", []))
+        runpath = expand_origin(dyn.get("runpath", []), importer)
+        rpath = [] if runpath else expand_origin(dyn.get("rpath", []), importer)
         for d in rpath + self.ldpath + runpath + self.search:
             hit = resolve(self.root, posixpath.join(d, name)) if d.startswith("/") else None
             if hit:
                 return hit
+            # ld.so opens what the tree only names: a link out of it, a loop or a directory ends the search, unproven.
+            if self.stated and d in self.ldpath and os.path.lexists(host(self.root, posixpath.join(d, name))):
+                return posixpath.join(d, name)
+        return None
+
+    def versioned_on_runpath(self, importer: str, dyn: DynamicInfo) -> str | None:
+        """A dlopen user's one versioned core library (libonnxruntime.so.1.31.1) in its own RUNPATH, which it loads by path."""
+        for d in expand_origin(dyn.get("runpath", []) or dyn.get("rpath", []), importer):
+            if not d.startswith("/") or not os.path.isdir(host(self.root, d)):
+                continue
+            found = sorted(n for n in os.listdir(host(self.root, d)) if VERSIONED_CORE.fullmatch(n))
+            if len(found) == 1:
+                return resolve(self.root, posixpath.join(posixpath.normpath(d), found[0]))
         return None
 
     def resolutions(self) -> None:
         for importer, abi, needed, dyn in self.uses:
             for name in needed or (["libonnxruntime.so"] if "OrtGetApiBase" in abi else []):
                 hit = self.ld_lookup(importer, dyn, name)
-                emit("RES", importer, name, hit, self.sha(hit) if hit else None)
+                # No DT_NEEDED: ld.so never names the file, so the RUNPATH's one versioned core is what it opens.
+                if hit is None and not needed:
+                    hit = self.versioned_on_runpath(importer, dyn)
+                emit("RES", importer, name, hit, self.sha(hit) if hit and resolve(self.root, hit) else None)
 
 
 def emit_reference(census: Census, args: argparse.Namespace) -> None:

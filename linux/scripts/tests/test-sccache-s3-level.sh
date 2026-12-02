@@ -75,7 +75,7 @@ t_assert_fails bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0
 _start() {
   _fake_sccache "$1" '{}'
   _secret "${FULL[@]}"
-  PATH="${WORK}/bin:${PATH}" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="${WORK}/no.sock" bash -c \
+  PATH="${WORK}/bin:${PATH}" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="${WORK}/no.sock" env -u SCCACHE_MULTILEVEL_CHAIN bash -c \
     'source "$1"; sccache_s3_endpoint_reachable() { return 0; }; sccache_start_server; echo "shell key=${AWS_ACCESS_KEY_ID:-none}"' _ "${LIB}" 2>&1
 }
 
@@ -92,7 +92,7 @@ t_assert_eq "start key=GKtest chain=disk,s3|stop|start key=none chain=none" "$(p
 
 t_case "without a socket (sccache < 0.14's TCP mode) the S3 level is never tried"
 _fake_sccache ok '{}'
-PATH="${WORK}/bin:${PATH}" SCCACHE_S3_SECRET_FILE="${WORK}/secret" bash -c 'unset SCCACHE_SERVER_UDS; source "$1"; sccache_start_server' _ "${LIB}"
+PATH="${WORK}/bin:${PATH}" SCCACHE_S3_SECRET_FILE="${WORK}/secret" env -u SCCACHE_MULTILEVEL_CHAIN bash -c 'unset SCCACHE_SERVER_UDS; source "$1"; sccache_start_server' _ "${LIB}"
 t_assert_eq "start key=none chain=none" "$(cat "${WORK}/calls")"
 
 # _drain <json> [timeout]: the drain's stderr against a fake server whose socket exists.
@@ -102,7 +102,7 @@ _drain() {
   printf '#!/usr/bin/env bash\nprintf "0\\n"\n' > "${WORK}/bin/date"
   chmod +x "${WORK}/bin/date"
   python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "${WORK}/s.sock" 2>/dev/null || true
-  PATH="${WORK}/bin:${PATH}" SCCACHE_SERVER_UDS="${WORK}/s.sock" bash "${LIB}" drain "${2:-}" 2>&1
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_SERVER_UDS="${WORK}/s.sock" bash "${LIB}" drain "${2:-}" 2>&1
 }
 level() { printf '{"name":"%s","writes":%d,"write_failures":%d}' "$1" "$2" "$3"; }
 
@@ -127,6 +127,14 @@ t_assert_contains "$(SCCACHE_ERROR_LOG="${WORK}/none.log" _drain "{\"stats\":{\"
 nothing about levels or S3"
 t_assert_eq 0 "$(SCCACHE_ERROR_LOG="${WORK}/sccache.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 2 0)]}}" | grep -c 'failed writes')" \
   "a clean drain reads no log"
+t_case "the drain reads the per-user log the launcher fell back to when the named one is not writable (CON187)"
+mkdir -p "${WORK}/tmp" "${WORK}/log-is-a-dir"
+printf 'WARN level L1 (s3): PutObject failed: per-user\n' > "${WORK}/tmp/sccache-$(id -u).log"
+_fail2="{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 1 1)]}}"
+t_assert_contains "$(SCCACHE_ERROR_LOG="${WORK}/log-is-a-dir" _drain "${_fail2}")" "PutObject failed: per-user" "a log the server could not open"
+t_assert_contains "$(unset SCCACHE_ERROR_LOG; _drain "${_fail2}")" "PutObject failed: per-user" "no named log at all"
+t_assert_contains "$(SCCACHE_ERROR_LOG="${WORK}/sccache.log" _drain "${_fail2}")" "PutObject failed: SlowDown" "a writable named log stays the one read"
+rm -f "${WORK}/tmp/sccache-$(id -u).log"
 t_case "a failed S3 write is re-put from the disk level (sccache does not retry; 3 of 232 GStreamer objects stayed local on 2026-10-29)"
 _key="a33$(printf '%061d' 8)"
 mkdir -p "${WORK}/disk/a/3" "${WORK}/disk/preprocessor/b/4/b" "${WORK}/s3"
@@ -184,20 +192,24 @@ t_assert_eq "" "$(PATH="${WORK}/bin:${PATH}" SCCACHE_SERVER_UDS="${WORK}/s.sock"
 # One pass over every Dockerfile RUN: "drain:" for a sccache RUN short of its secret, library or drain, "mounts:" for a compiling one without both caches.
 bad="$(PYTHONPATH="${TESTS_DIR}" python3 - "${LINUX_DIR}" <<'EOF'
 import glob, os, re, sys
-from dockerfile_runs import dockerfile_runs
+from pathlib import Path
+from dockerfile_runs import dockerfile_runs, dockerfile_script_map
 for f in sorted(glob.glob(os.path.join(sys.argv[1], "Dockerfile.*"))):
     for s, b in dockerfile_runs(f):
         where = "%s:%d" % (os.path.basename(f), s)
         # Dockerfile.base only initialises the caches; nothing there compiles.
         if "target=/var/cache/sccache" in b and not f.endswith("Dockerfile.base"):
             lib = "source=linux/scripts/01-core," in b or "source=linux/scripts/01-core/sccache-s3-level.sh," in b
+            if "--mount=type=bind,from=hub-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/opt/scripts,ro" in b:
+                mapping = dockerfile_script_map(Path(sys.argv[1]).resolve().parent, Path(f).name)
+                lib = mapping.get("/opt/scripts/core/sccache-s3-level.sh") == "linux/scripts/01-core/sccache-s3-level.sh"
             if not (lib and "type=secret,id=sccache_s3,required=false" in b and b.rstrip().endswith("sccache-s3-level.sh drain")):
                 print("drain:" + where)
         if re.search(r"setup-dependencies\.sh\b[^;&|]*\b(vulkan|dockerfile-gcc|dockerfile-llvm|target-clang)\b", b):
             if not ("target=/var/cache/sccache" in b and "target=/var/cache/ccache" in b):
                 print("mounts:" + where)
 EOF
-)"
+)" || { printf 'Dockerfile cache scan failed\n' >&2; exit 1; }
 
 t_case "every Dockerfile RUN on the sccache mount carries the secret, the library, and ends in the drain"
 t_assert_eq "" "$(grep '^drain:' <<<"${bad}" || true)" "RUNs missing the secret mount, the library or the closing drain"

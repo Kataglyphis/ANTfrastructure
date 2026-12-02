@@ -541,6 +541,20 @@ _gcc_native_multiarch() {
   return 0
 }
 
+# An override that empties a default drops its configure option.
+_gcc_config_opt() {
+  if [ -n "$2" ]; then CONFIG_CMD+=("$1$2"); fi
+  return 0
+}
+
+# amd64 builds for x86-64-v3 on the native and the cross path alike. docs/amd64-x86-64-v3-baseline.md
+case "${TARGET_TRIPLET:-$(gcc -dumpmachine 2>/dev/null || cc -dumpmachine 2>/dev/null || true)}" in
+  x86_64-*)
+    _gcc_config_opt "--with-arch=" "${X86_64_GCC_ARCH-x86-64-v3}"
+    _gcc_config_opt "--with-tune=" "${X86_64_GCC_TUNE-generic}"
+    ;;
+esac
+
 if [ -n "${TARGET_TRIPLET}" ]; then
   _gcc_ma="$(_gcc_native_multiarch)"
   CONFIG_CMD+=(
@@ -553,13 +567,10 @@ if [ -n "${TARGET_TRIPLET}" ]; then
   # Pin an ISA spec the bundled binutils names, or the shipped riscv64 GCC's default -march will not assemble.
   case "${TARGET_TRIPLET}" in
     riscv64-*)
-      _isa_spec="${RISCV_GCC_ISA_SPEC-20191213}"
-      [ -n "${_isa_spec}" ] && CONFIG_CMD+=("--with-isa-spec=${_isa_spec}")
+      _gcc_config_opt "--with-isa-spec=" "${RISCV_GCC_ISA_SPEC-20191213}"
       # An ISA string, not the rva23u64 profile name, which GCC's configure rejects. docs/riscv64-rva23-baseline.md
-      _rv_arch="${RISCV_GCC_ARCH-rv64gcv_zicsr_zifencei_zba_zbb_zbs_zicond}"
-      _rv_abi="${RISCV_GCC_ABI-lp64d}"
-      [ -n "${_rv_arch}" ] && CONFIG_CMD+=("--with-arch=${_rv_arch}")
-      [ -n "${_rv_abi}" ] && CONFIG_CMD+=("--with-abi=${_rv_abi}")
+      _gcc_config_opt "--with-arch=" "${RISCV_GCC_ARCH-rv64gcv_zicsr_zifencei_zba_zbb_zbs_zicond}"
+      _gcc_config_opt "--with-abi=" "${RISCV_GCC_ABI-lp64d}"
       ;;
   esac
 fi
@@ -731,6 +742,47 @@ else
   echo "Skipped system registration for this targeted install."
   echo
 fi
+
+_gcc_notice_required_file() {
+  [ -f "$1" ] && [ -s "$1" ] && [ ! -L "$1" ] || return 1
+  return 0
+}
+
+_gcc_notice_output_path() {
+  [ ! -L "$1" ] && { [ ! -e "$1" ] || test "-$2" "$1"; } || return 1
+  return 0
+}
+
+_gcc_stage_runtime_notices() {
+  local source="${BUILD_DIR}/gcc-${GCC_VERSION}" destination="${PREFIX}/share/licenses/gcc-runtime"
+  local archive="${BUILD_DIR}/${TARBALL}" notice checksum
+  _gcc_notice_required_file "${archive}" || { printf 'Missing regular GCC source archive\n' >&2; return 1; }
+  for notice in COPYING3 COPYING.RUNTIME; do
+    _gcc_notice_required_file "${source}/${notice}" \
+      || { printf 'Missing regular original GCC notice: %s\n' "${notice}" >&2; return 1; }
+    tar -xOf "${archive}" "gcc-${GCC_VERSION}/${notice}" | cmp - "${source}/${notice}" || {
+      local -a notice_status=("${PIPESTATUS[@]}")
+      return "$(( notice_status[0] != 0 ? notice_status[0] : notice_status[1] ))"
+    }
+  done
+  _gcc_notice_output_path "${destination}" d \
+    || { printf 'Invalid GCC notice destination\n' >&2; return 1; }
+  for notice in COPYING3 COPYING.RUNTIME source.sha512 source.url; do
+    _gcc_notice_output_path "${destination}/${notice}" f \
+      || { printf 'Invalid GCC notice output: %s\n' "${notice}" >&2; return 1; }
+  done
+  checksum="$(sha512sum < "${archive}")" || return $?
+  ${SUDO} install -d -m 0755 -- "${destination}" || return $?
+  for notice in COPYING3 COPYING.RUNTIME; do
+    ${SUDO} install -m 0644 -- "${source}/${notice}" "${destination}/${notice}" || return $?
+  done
+  printf '%s  %s\n' "${checksum%% *}" "${TARBALL}" | ${SUDO} tee -- "${destination}/source.sha512" >/dev/null || return $?
+  printf '%s\n' "${TARBALL_URL}" | ${SUDO} tee -- "${destination}/source.url" >/dev/null || return $?
+  return 0
+}
+
+# Preserve the selected original texts before their verified source archive is deleted.
+_gcc_stage_runtime_notices || exit "$?"
 
 # 8) Cleanup build artifacts to keep images smaller
 echo

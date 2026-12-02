@@ -3,8 +3,8 @@
   description: >-
     The OmniAccelerANT cat cams post each arrival, finished clip and departure to a
     webhook of their own (notify_url in /etc/omni-accelerant/catcam.toml): the office's
-    (Büro, on this host), the feeding trough's (Futtertrog, tabblscatcam) and the living
-    room's (Wohnzimmer, mintberrycrunch). An arrival
+    (Büro, on this host), the feeding trough's (Futtertrog, catcam-2) and the living
+    room's (Wohnzimmer, sbc-1). An arrival
     it is at least 45 % sure of is counted and goes to the phone with the frame it was
     confirmed on; its clip adds a tap to the video and its departure how long the cat
     stayed, both by updating that camera's notification. Below 0.45 were the false visits
@@ -139,6 +139,13 @@
   variables:
     count: "{{ states('counter.katzenbesuche_heute') | int(0) }}"
     times: "{{ states('input_text.katzenbesuche_zeiten') }}"
+    # The day's median model time per camera (CON253); a camera without a value is left out.
+    model: >-
+      {% set ns = namespace(parts=[]) %}
+      {% for label, stem in [('Büro', 'cat_cam'), ('Futtertrog', 'cat_cam_futtertrog'), ('Wohnzimmer', 'cat_cam_wohnzimmer')] %}
+      {% set v = states('sensor.' ~ stem ~ '_modellzeit_median_tag') %}
+      {% if is_number(v) %}{% set ns.parts = ns.parts + [label ~ ' ' ~ (v | float | round(0) | int) ~ ' ms'] %}{% endif %}
+      {% endfor %}{{ ns.parts | join(', ') }}
   actions:
     - repeat:
         count: 3
@@ -151,6 +158,7 @@
                 {% if count == 0 %}Heute keine Katze gesehen.
                 {%- elif count == 1 %}Heute 1 Katzenbesuch: {{ times }}.
                 {%- else %}Heute {{ count }} Katzenbesuche: {{ times }}.{% endif %}
+                {%- if model %} Modellzeit: {{ model }}.{% endif %}
               data:
                 tag: catcam-summary
                 alert_once: true

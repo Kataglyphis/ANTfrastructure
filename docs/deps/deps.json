@@ -116,6 +116,13 @@
               "spdx": "MIT"
             },
             {
+              "name": "oneDNN (libdnnl.so.3 beside the DNNL EP; amd64)",
+              "version_fixed": "ONNX Runtime cmake/deps.txt",
+              "url": "https://github.com/uxlfoundation/oneDNN",
+              "license": "Apache 2.0; LICENSE and THIRD-PARTY-PROGRAMS ship in /usr/local/lib/onnxruntime-cpu/licenses/oneDNN and in the wheel's onnxruntime/licenses/oneDNN",
+              "spdx": "Apache-2.0"
+            },
+            {
               "name": "llguidance (static in GenAI)",
               "version_fixed": "ONNX Runtime GenAI deps.txt 94fa3912",
               "url": "https://github.com/microsoft/llguidance",
@@ -137,11 +144,32 @@
               "spdx": "Apache-2.0"
             },
             {
-              "name": "Qualcomm AI Runtime (QAIRT) Community SDK (arm64: ORT QNN EP backends)",
+              "name": "Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends)",
               "var": "QNN_SDK_VERSION",
               "url": "https://softwarecenter.qualcomm.com/",
               "license": "Qualcomm AI Runtime Community License (object-code distribution as part of a product only)",
               "spdx": "LicenseRef-Proprietary-EULA"
+            },
+            {
+              "name": "ONNX Runtime plugin EP for Qualcomm QNN (libonnxruntime_providers_qnn.so, /usr/local/lib/onnxruntime-ep-qnn; arm64)",
+              "var": "ORT_QNN_EP_VERSION",
+              "url": "https://github.com/onnxruntime/onnxruntime-qnn",
+              "license": "MIT; its ThirdPartyNotices.txt ships in /usr/local/lib/onnxruntime-ep-qnn/licenses",
+              "spdx": "MIT"
+            },
+            {
+              "name": "ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes)",
+              "var": "ORT_TENSORRT_EP_COMMIT",
+              "url": "https://github.com/onnxruntime/onnxruntime-ep-tensorrt",
+              "license": "MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-tensorrt/licenses",
+              "spdx": "MIT"
+            },
+            {
+              "name": "ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant)",
+              "var": "ORT_AMDGPU_EP_COMMIT",
+              "url": "https://github.com/onnxruntime/onnxruntime-ep-amdgpu",
+              "license": "MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses",
+              "spdx": "MIT"
             },
             {
               "name": "OpenCV",
@@ -361,7 +389,7 @@
           ]
         },
         {
-          "title": "Optional GPU — NVIDIA",
+          "title": "Optional GPU \u2014 NVIDIA",
           "dockerfile": "Dockerfile.nvidia",
           "entries": [
             {
@@ -388,7 +416,7 @@
           ]
         },
         {
-          "title": "Optional — NVIDIA DeepStream (nvidia variant, ENABLE_DEEPSTREAM=true only)",
+          "title": "Optional \u2014 NVIDIA DeepStream (nvidia variant, ENABLE_DEEPSTREAM=true only)",
           "dockerfile": "Dockerfile.media",
           "entries": [
             {
@@ -436,7 +464,7 @@
           ]
         },
         {
-          "title": "Optional GPU — AMD",
+          "title": "Optional GPU \u2014 AMD",
           "dockerfile": "Dockerfile.amd",
           "entries": [
             {
@@ -451,12 +479,90 @@
               "var": "MIGRAPHX_VERSION",
               "url": "https://github.com/ROCm/AMDMIGraphX",
               "license": "MIT",
+              "spdx": "MIT",
+              "source": {
+                "kind": "upstream-commit",
+                "url": "https://github.com/ROCm/AMDMIGraphX.git",
+                "ref_var": "MIGRAPHX_WINDOWS_COMMIT",
+                "patches": [
+                  "linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch",
+                  "linux/scripts/patches/migraphx/002-select-pinned-python.patch"
+                ],
+                "note": "The prepared private Linux source build uses this exact source; the ordinary GPU image still uses the distro backend until production prefix wiring is validated."
+              },
+              "modified": {
+                "patches": [
+                  "linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch",
+                  "linux/scripts/patches/migraphx/002-select-pinned-python.patch"
+                ],
+                "note": "The prepared Linux source build preserves negative zero-padding semantics and selects the pinned interpreter, paired Python config and extension ABI."
+              }
+            },
+            {
+              "name": "pybind11 (MIGraphX source-build Python headers)",
+              "var": "PY_PYBIND11_VERSION",
+              "url": "https://github.com/pybind/pybind11",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
+            },
+            {
+              "name": "rocm-cmake (MIGraphX source-build tools)",
+              "var": "MIGRAPHX_ROCM_CMAKE_VERSION",
+              "url": "https://github.com/ROCm/rocm-cmake",
+              "license": "MIT",
               "spdx": "MIT"
+            },
+            {
+              "name": "Composable Kernel host code generator (MIGraphX source dependency)",
+              "var": "MIGRAPHX_CK_HOST_VERSION",
+              "url": "https://github.com/ROCm/composable_kernel",
+              "license": "MIT",
+              "spdx": "MIT",
+              "source": {
+                "kind": "upstream-commit",
+                "url": "https://github.com/ROCm/composable_kernel.git",
+                "ref_var": "MIGRAPHX_CK_COMMIT",
+                "note": "MIGraphX requirements pin the codegen subdirectory; preserve the original root LICENSE."
+              }
+            },
+            {
+              "name": "msgpack-c (MIGraphX source headers)",
+              "var": "MIGRAPHX_WINDOWS_MSGPACK_VERSION",
+              "url": "https://github.com/msgpack/msgpack-c",
+              "license": "Boost 1.0 (including bundled Boost Predef/Preprocessor)",
+              "spdx": "BSL-1.0"
+            },
+            {
+              "name": "abseil-cpp (MIGraphX source parser dependency)",
+              "var": "MIGRAPHX_WINDOWS_ABSEIL_VERSION",
+              "url": "https://github.com/abseil/abseil-cpp",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
+              "name": "Protocol Buffers + utf8_range (MIGraphX source parsers)",
+              "var": "MIGRAPHX_WINDOWS_PROTOBUF_VERSION",
+              "url": "https://github.com/protocolbuffers/protobuf",
+              "license": "BSD 3-Clause + MIT (bundled utf8_range)",
+              "spdx": "BSD-3-Clause AND MIT"
+            },
+            {
+              "name": "rocmlirTriton (prepared source; binary closure review remains open)",
+              "var": "MIGRAPHX_ROCMLIR_VERSION",
+              "url": "https://github.com/ROCm/rocmlirTriton",
+              "license": "Apache 2.0 with LLVM exception / MIT / legacy NCSA (primary texts)",
+              "spdx": "Apache-2.0 WITH LLVM-exception AND MIT AND NCSA",
+              "source": {
+                "kind": "upstream-commit",
+                "url": "https://github.com/ROCm/rocmlirTriton.git",
+                "ref_var": "MIGRAPHX_ROCMLIR_COMMIT",
+                "note": "Complete pinned source vendors LLVM/MLIR/LLD and Triton. Original source notices are preserved; selected-target per-file licence review and actual binary acceptance remain required."
+              }
             }
           ]
         },
         {
-          "title": "Optional Accelerator — Hailo",
+          "title": "Optional Accelerator \u2014 Hailo",
           "dockerfile": "Dockerfile.torch",
           "entries": [
             {
@@ -549,6 +655,34 @@
               "url": "https://flutter.dev/",
               "license": "BSD 3-Clause",
               "spdx": "BSD-3-Clause"
+            },
+            {
+              "name": "flet-cli (`flet-build`, amd64)",
+              "var": "FLET_BUILD_VERSION",
+              "url": "https://github.com/flet-dev/flet",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
+              "name": "Flet's CPython for Android (amd64 image)",
+              "var": "FLET_PYTHON_VERSION",
+              "url": "https://github.com/flet-dev/python-build",
+              "license": "PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0",
+              "spdx": "PSF-2.0 AND MIT AND Apache-2.0"
+            },
+            {
+              "name": "dart-bridge for Android (amd64 image)",
+              "var": "FLET_DART_BRIDGE_VERSION",
+              "url": "https://github.com/flet-dev/dart-bridge",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
+              "name": "python-build-standalone CPython (flet-build's host Python, amd64)",
+              "var": "FLET_HOST_PYTHON_BUILD_DATE",
+              "url": "https://github.com/astral-sh/python-build-standalone",
+              "license": "PSF License (CPython)",
+              "spdx": "PSF-2.0"
             }
           ]
         },
@@ -608,6 +742,13 @@
               "url": "https://github.com/Kataglyphis/OrchestrANT",
               "license": "MIT",
               "spdx": "MIT"
+            },
+            {
+              "name": "NumPy",
+              "var": "PY_NUMPY_VERSION",
+              "url": "https://numpy.org/",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
             }
           ]
         },
@@ -778,7 +919,7 @@
               "var": null,
               "version_fixed": "bundled with Python",
               "url": "https://github.com/python/cpython-source-deps",
-              "license": "various (Apache 2.0, MIT, PD, …)",
+              "license": "various (Apache 2.0, MIT, PD, \u2026)",
               "spdx": "LicenseRef-Distro-Bundle",
               "source": {
                 "kind": "upstream-tag",
@@ -850,6 +991,41 @@
               "url": "https://developer.nvidia.com/tensorrt",
               "license": "NVIDIA TensorRT EULA",
               "spdx": "LicenseRef-Proprietary-EULA"
+            },
+            {
+              "name": "ONNX Runtime plugin EP for NVIDIA TensorRT (onnxruntime_ep_tensorrt.dll, C:\\runtime\\lib\\onnxruntime-ep-tensorrt; nvidia variant, amd64)",
+              "var": "ORT_TENSORRT_EP_COMMIT",
+              "url": "https://github.com/onnxruntime/onnxruntime-ep-tensorrt",
+              "license": "MIT; the texts of everything linked into it ship in C:\\runtime\\lib\\onnxruntime-ep-tensorrt\\licenses",
+              "spdx": "MIT"
+            },
+            {
+              "name": "Protocol Buffers + utf8_range (static, in onnxruntime_ep_tensorrt.dll)",
+              "var": "ORT_TENSORRT_EP_PROTOBUF_VERSION",
+              "url": "https://github.com/protocolbuffers/protobuf",
+              "license": "BSD 3-Clause + MIT (the bundled utf8_range)",
+              "spdx": "BSD-3-Clause AND MIT"
+            },
+            {
+              "name": "ONNX (static, in onnxruntime_ep_tensorrt.dll)",
+              "var": "ORT_TENSORRT_EP_ONNX_COMMIT",
+              "url": "https://github.com/onnx/onnx",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
+              "name": "Microsoft GSL (header-only, in onnxruntime_ep_tensorrt.dll)",
+              "var": "ORT_TENSORRT_EP_GSL_VERSION",
+              "url": "https://github.com/microsoft/GSL",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
+              "name": "FlatBuffers (static, in onnxruntime_ep_tensorrt.dll)",
+              "var": "ORT_TENSORRT_EP_FLATBUFFERS_VERSION",
+              "url": "https://github.com/google/flatbuffers",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
             },
             {
               "name": "AMD ROCm for Windows (TheRock tarball, C:\\TheRock\\build; rocm variant only)",
@@ -928,7 +1104,7 @@
               }
             },
             {
-              "name": "GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …)",
+              "name": "GStreamer meson subprojects (glib, orc, libnice, x264, openh264, \u2026)",
               "var": null,
               "version_fixed": "per wrap files",
               "url": "https://gstreamer.freedesktop.org/",
@@ -955,7 +1131,7 @@
               }
             },
             {
-              "name": "Rust crates linked into gstrswebrtc.dll and gstrsrtp.dll (gstreamer-rs, gtk-rs-core, tokio, rustls, ring, …)",
+              "name": "Rust crates linked into gstrswebrtc.dll and gstrsrtp.dll (gstreamer-rs, gtk-rs-core, tokio, rustls, ring, \u2026)",
               "var": null,
               "version_fixed": "pinned by gst-plugins-rs's Cargo.lock at the GStreamer tag",
               "url": "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs",
@@ -968,6 +1144,20 @@
               "url": "https://github.com/microsoft/onnxruntime",
               "license": "MIT",
               "spdx": "MIT"
+            },
+            {
+              "name": "XNNPACK + pthreadpool + FP16 + FXdiv (static in onnxruntime.dll for its XNNPACK EP; amd64)",
+              "version_fixed": "pinned by ONNX Runtime's cmake/deps.txt",
+              "url": "https://github.com/google/XNNPACK",
+              "license": "BSD 3-Clause (XNNPACK) + BSD 2-Clause (pthreadpool) + MIT (FP16, FXdiv)",
+              "spdx": "BSD-3-Clause AND BSD-2-Clause AND MIT"
+            },
+            {
+              "name": "oneDNN (dnnl.dll for the DNNL EP, beside onnxruntime.dll and in the wheel's capi; amd64)",
+              "var": "ORT_DNNL_WINDOWS_VERSION",
+              "url": "https://github.com/uxlfoundation/oneDNN",
+              "license": "Apache 2.0; its LICENSE and THIRD-PARTY-PROGRAMS (Xbyak and others) ship in %ONNX_ROOT%\\licenses\\onednn and the wheel's ThirdPartyNotices.txt",
+              "spdx": "Apache-2.0 AND BSD-3-Clause"
             },
             {
               "name": "llguidance (static in GenAI)",
@@ -1258,6 +1448,19 @@
               }
             },
             {
+              "name": "NSIS (C:\\nsis: the final stage's pinned makensis, first on PATH; a setup built with it carries the stub of its compressor)",
+              "var": "NSIS_VERSION",
+              "url": "https://nsis.sourceforge.io/",
+              "license": "zlib (NSIS and its zlib stub) + bzip2 1.0.6 (the bzip2 stub) + CPL-1.0 (the LZMA stub); COPYING ships in C:\\nsis",
+              "spdx": "Zlib AND bzip2-1.0.6 AND CPL-1.0",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://sourceforge.net/projects/nsis/files/NSIS%203/",
+                "ref_var": "NSIS_VERSION",
+                "note": "Redistributed unmodified; nsis-<version>-src.tar.bz2 sits beside the zip. CPL-1.0 is why kataglyphis_cpack_common selects the zlib compressor."
+              }
+            },
+            {
               "name": "sccache (Windows lane)",
               "var": "SCCACHE_WINDOWS_VERSION",
               "url": "https://github.com/mozilla/sccache",
@@ -1273,7 +1476,7 @@
               "spdx": "MIT"
             },
             {
-              "name": "vcpkg packages (zlib, protobuf — linked into builds)",
+              "name": "vcpkg packages (zlib, protobuf \u2014 linked into builds)",
               "var": null,
               "version_fixed": "vcpkg baseline",
               "url": "https://github.com/microsoft/vcpkg",
@@ -1519,7 +1722,7 @@
               "spdx": "Apache-2.0"
             },
             {
-              "name": "Stevedore (Windows builds — bundled docker.exe)",
+              "name": "Stevedore (Windows builds \u2014 bundled docker.exe)",
               "var": null,
               "version_fixed": "host install",
               "url": "https://github.com/slonopotamus/stevedore",

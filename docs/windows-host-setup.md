@@ -52,6 +52,7 @@ Phases:
 - **C** — build-service tuning **[admin]** (debug flags, log limit, GC policy, Defender, sccache/dufs, TIME_WAIT)
 - **D** — per-boot / per-run checks
 - **E** — first build + verification
+- **F** — remote access with RustDesk **[admin]** (Chocolatey updates, direct IP access, the permanent password)
 - **R** — recovering after a Stevedore reinstall / repair **[admin]**
 
 > **Fast path for Phase A5 + C: `Install-NewHost.ps1`.** Once the interactive
@@ -420,8 +421,8 @@ git config core.longpaths true                          # deep vendored trees; h
   ([`windows-build-invariants.md`](windows-build-invariants.md#preserve-committed-line-endings-when-editing-a-copyd-psm1ps1)).
 
 Verify: `git config core.hooksPath` prints `linux/host-config/git-hooks`;
-`git status` is clean. The hook set and what each hook runs: AGENTS.md
-§ Validation.
+`git status` is clean. The hook set and what each hook runs:
+[the gate list](code-quality-tooling.md#where-the-gates-run).
 
 ### B2. PowerShell 7 (pwsh)
 
@@ -539,9 +540,14 @@ processes (default 4), since PSScriptAnalyzer's caches break across runspaces of
 Verify: all three exit 0. Preflight's `KNOWN_SLUGS` array is the single
 source of the no-build gate list (don't enumerate it in docs — enumerations
 drift; `tests/test-preflight-slugs.sh` keeps the array honest) — see
-AGENTS.md § Validation.
+[the gate list](code-quality-tooling.md#where-the-gates-run).
 
 ### B7. ripgrep, s5cmd and the Linux suites in WSL
+
+For repeatable Ubuntu WSL2 quality checks, run `bash linux/scripts/wsl-quality.sh setup`, then
+`bash linux/scripts/wsl-quality.sh check`; it installs pinned tools and writes reports below
+ignored `logs/code-quality/wsl/`. The Windows test leg uses native `pwsh.exe` through WSL interop;
+Linux PowerShell runs lint and complexity. `--jobs N` also bounds nested Bash suites and ShellCheck.
 
 ```pwsh
 winget install --id BurntSushi.ripgrep.MSVC -e --scope user   # the family's search tool (AGENTS.md)
@@ -669,6 +675,11 @@ after every repo-side toml change** — deploy is a copy, nothing syncs
 automatically (this host ran a stale copy for hours after the `[history]`
 section landed).
 
+The optional [delegated maintenance pilot](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
+is separate from daemon GC. This checklist and `Install-NewHost.ps1` do not install
+that local pilot. Follow its new-host instructions before assuming a normal user
+can reclaim space or recover idle services without another administrator command.
+
 Full story: [`windows-build-lanes.md`](windows-build-lanes.md#store-gc)
 § Store GC. Verify:
 
@@ -682,8 +693,8 @@ Full story: [`windows-build-lanes.md`](windows-build-lanes.md#store-gc)
 #   * the keys are `reservedSpace`/`maxUsedSpace` in the toml but
 #     `Reserved space:`/`Maximum used space:` in the output -- a grep for the
 #     toml spelling matches only the tier-0 `Filters:` line.
-# Expected (2026-08-26): rules 1 and 2 both at Reserved space 161.06GB, Maximum
-# used space 697.93GB and 751.62GB. What FAILURE looks like: the computed
+# Expected: rules 1 and 2 both at Reserved space 161.06GB, Maximum
+# used space 268.44GB and 322.12GB. What FAILURE looks like: the computed
 # defaults, maxUsedSpace ~100GB / minFreeSpace ~187GB, i.e. no policy loaded.
 ```
 
@@ -766,6 +777,20 @@ Verify:
 (Invoke-WebRequest http://<host-LAN-IP>:5000 -Method Head -UseBasicParsing).StatusCode   # 200
 [Environment]::GetEnvironmentVariable('SCCACHE_WEBDAV_ENDPOINT','Machine')               # set (new shells inherit)
 ```
+
+Apply the post-install fixes in `docs/windows-stevedore-and-docker.md` § Stevedore Setup Fixes
+(Defender exclusions, daemon.json cleanup, default runtime change, verification), the canonical
+source. Two host fixes keep the BK lane's RUN steps from idling. `Install-NewHost.ps1` (admin) sets
+both, `Test-HostSetup.ps1` checks both, and a from-base chain measured both:
+
+- The patched runhcs shim ([§ R1](#r1-rebuild--deploy-the-patched-shim)). Every Stevedore update
+  reverts it, and the driver's `Assert-ShimPatch` then refuses to build. With it, a RUN reaches
+  DONE 1 to 3 s after its last output line.
+- `TcpTimedWaitDelay` = 30 s ([§ C6](#c6-tcptimedwaitdelay--30-s-required-for-a-chain-without-idle-tails)):
+  a RUN that started an sccache server reaches DONE ~30 s after its last line, not ~120 s.
+
+A RUN's tail names the missing one: ~120 s after an sccache RUN is the TIME_WAIT; ~180, ~450 and
+~2841 s are the shim. `docs/failure-modes.md` § Every RUN step reports `DONE 2841.2s` decodes them.
 
 ### C6. `TcpTimedWaitDelay` = 30 s (REQUIRED for a chain without idle tails)
 
@@ -971,6 +996,140 @@ names another lane's tag stops before it builds.
 
 ---
 
+## Phase F — Remote access (RustDesk) [admin]
+
+Goal: reach this host from another machine on the LAN by its IP address, with no rendezvous or
+relay server in the connection, and keep RustDesk current with nobody touching it. The Linux
+counterpart is [`linux-host-setup.md` § Phase F](linux-host-setup.md#phase-f--remote-access-rustdesk).
+
+| Process | Started by | Its job |
+|---|---|---|
+| `rustdesk.exe --service` (service `RustDesk`) | the SCM, LocalSystem, automatic | starts `--server`, so sessions are accepted before any login |
+| `rustdesk.exe --server` | the service | captures the screen and serves the session |
+| `rustdesk.exe --tray` | the desktop logon | tray icon and settings window |
+| `rustdesk.exe --cm` | an incoming session | the connection manager; it runs only while a session is open |
+
+The service's config lives in `C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\RustDesk\config\`:
+options in `RustDesk2.toml` (`[options]`), the ID key and the encrypted permanent password in
+`RustDesk.toml`. `%APPDATA%\RustDesk\config\` is the desktop user's copy. Change options with
+`rustdesk.exe --option` or in the GUI, never in the files.
+
+**`rustdesk.exe` answers only into a pipe.** It is a GUI-subsystem binary: PowerShell waits for it
+and shows its output only when that output is piped. `rustdesk.exe --get-id` returns at once and
+prints nothing; `rustdesk.exe --get-id | Out-String` prints the ID. `--option` and `--password` also
+need an elevated shell and the installed build; otherwise they print `Installation and administrative
+privileges required!` and change nothing. The scripts below call it through
+`windows/scripts/modules/WindowsRustDesk.Common.psm1`, which pipes the call, turns that reply into an
+error and reads every option back after setting it.
+
+### F1. Install and update through Chocolatey
+
+Package sources, checked 2026-11-23:
+
+| Source | Package | Verdict |
+|---|---|---|
+| winget | none: `winget search rustdesk` finds nothing, `manifests/r/RustDesk` is gone from winget-pkgs | not usable |
+| Scoop `extras` | `rustdesk`, the portable exe | no service, so nothing accepts a session before login |
+| Chocolatey | `rustdesk.install`, the official MSI pinned by SHA256 | used here |
+
+`rustdesk.install` removes the installed MSI through its `QuietUninstallString`, then installs the new
+one with `/qn`. The config survived the 1.4.6 → 1.5.3 upgrade on this host (2026-11-23); the script
+backs it up anyway.
+
+```pwsh
+pwsh -File windows\scripts\host\Install-RustDesk.ps1                # install, or update to the newest package
+pwsh -File windows\scripts\host\Install-RustDesk.ps1 -NoUpdateTask  # without the weekly task
+```
+
+In order, it:
+
+1. refuses while a `--cm` process runs: the upgrade reinstalls the service and drops the session
+   (`-Force` overrides);
+2. copies both config directories to `%USERPROFILE%\RustDesk-Backup\<timestamp>\{service,user}`; they
+   hold the ID key and the password material, so the copy stays in the user profile;
+3. installs Chocolatey when `C:\ProgramData\chocolatey\bin\choco.exe` is missing. It downloads
+   `install.ps1`, requires a valid Authenticode signature with `O="Chocolatey Software, Inc"`, and runs
+   it under Windows PowerShell, the shell Chocolatey supports for its installer;
+4. runs `choco upgrade rustdesk.install -y`, which installs the package when it is absent. Exit 3010 is
+   success that needs a reboot;
+5. registers the task `RustDesk Update (choco)`: the same upgrade, weekly on Sunday at 04:00 as SYSTEM
+   (`-UpdateDay`, `-UpdateTime`). `StartWhenAvailable` lets a host that was off catch up at its next
+   start. A session open at that hour is dropped.
+
+Verify:
+
+```pwsh
+choco list rustdesk.install                                 # rustdesk.install 1.5.3
+Get-ScheduledTaskInfo -TaskName 'RustDesk Update (choco)'   # NextRunTime; LastTaskResult 0 after a run
+```
+
+Leave RustDesk's own updater (the `allow-auto-update` option) off, so the installed version stays
+the one Chocolatey records. To restore a backup:
+
+```pwsh
+Stop-Service RustDesk
+Copy-Item <backup>\service\* C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\RustDesk\config\ -Force
+Start-Service RustDesk
+```
+
+### F2. Direct IP access on the LAN
+
+```pwsh
+pwsh -File windows\scripts\host\Set-RustDeskDirectAccess.ps1              # on, TCP 21118
+pwsh -File windows\scripts\host\Set-RustDeskDirectAccess.ps1 -Port 21120  # moves it (direct-access-port)
+pwsh -File windows\scripts\host\Set-RustDeskDirectAccess.ps1 -Disable
+```
+
+It sets `direct-server = 'Y'` and reads it back, then waits up to 15 s for a RustDesk process to
+listen on the port. It restarts the service once if none does and fails if the
+port stays closed. On this host 1.5.3 listened on `[::]:21118` within 5 s, no restart needed
+(2026-11-23). Last, it prints the IPv4 addresses of the interfaces that have a default gateway; the
+`vEthernet` adapters of WSL and Hyper-V have none, so only the LAN address remains.
+
+On the client, type that address into the ID field (`<ip>:<port>` for a moved port) and log in with
+the permanent password (F3). The client connects to the port itself; no rendezvous or relay server
+takes part. The host still registers its ID with the public server, so connecting by ID keeps working.
+
+- **Firewall:** the MSI's inbound rule `RustDesk Service` allows `RustDesk.exe` on any port and
+  profile. No port rule is needed.
+- **From outside the LAN:** connect a VPN into the LAN first. Do not forward 21118 on the router; the
+  port would face the internet with only the password in front of it.
+- **A stable address:** give the host a DHCP reservation in the router.
+
+Verify:
+
+```pwsh
+Get-NetTCPConnection -State Listen -LocalPort 21118 | Select-Object LocalAddress, OwningProcess
+Test-NetConnection <host-ip> -Port 21118   # on the client: TcpTestSucceeded : True
+```
+
+### F3. The permanent password
+
+With `verification-method = 'use-permanent-password'` (Settings → Security) only the permanent
+password opens a session; the one-time password in the window is refused. RustDesk stores it
+encrypted and never shows it again; the GUI only says that one is set. A forgotten password cannot
+be read back, so set a new one:
+
+```pwsh
+pwsh -File windows\scripts\host\Set-RustDeskPassword.ps1   # asks twice, echoes nothing
+```
+
+It runs `rustdesk.exe --password` and accepts only the reply `Done!`; `Changing permanent password
+is disabled!` means a deployment setting locks the password. The password is a command-line argument
+while the call runs, so it is briefly visible in the process list. The script then warns if
+`verification-method` is `use-temporary-password`, which would still refuse the new password.
+
+### F4. Troubleshooting
+
+- **The client times out on the address.** If `Get-NetTCPConnection -State Listen -LocalPort 21118`
+  is empty, direct IP access is off: run F2. If the port listens and `Test-NetConnection` from the
+  client fails, the path between the two is the problem: another subnet, a guest Wi-Fi, a VPN that
+  does not route the LAN.
+- **A script stops with `Installation and administrative privileges required!`.** The shell is not
+  elevated, or `C:\Program Files\RustDesk\rustdesk.exe` is not the installed build.
+
+---
+
 ## Classic-lane fallback — there is none any more
 
 `windows\build.ps1` (docker-classic, Hyper-V run+commit) was **retired on
@@ -1140,6 +1299,50 @@ Afterwards the `.bak-<stamp>` husks are exactly what
 `windows/scripts/host/Clear-DiskSpace.ps1` is allow-listed to reclaim.
 
 ---
+
+## Host disk reclaim
+
+HOST DISK RECLAIM IS ALLOW-LISTED AND DEFAULT-DRY —
+`windows/scripts/host/Clear-DiskSpace.ps1`, and NOTHING ad hoc (2026-08-21, the worst
+incident this repo has produced: a "let's free some space" command composed on the spot walked
+into the installed programs and the user profile and took the host with it). The rules, all
+permanent:
+- The reclaim script is the only sanctioned path. It resolves candidates from an ALLOWLIST,
+  reports by default, needs `-Apply`, age-gates every live-directory rule, and aborts the WHOLE
+  run if any candidate lands on a protected root: such a candidate means the resolution logic is
+  wrong and the rest of the plan is untrustworthy too.
+- A name is not a target. A candidate containing a junction or symlink is skipped: a reparse
+  point is where a name stops predicting what a recursive delete reaches.
+- The compile caches are NOT cleanup targets. sccache/ccache/cargo/uv read as "cache" and are
+  the most expensive bytes on the disk.
+- Daemon levers before filesystem levers, always. `buildctl prune --free-storage`,
+  `docker image prune`, the store-GC sequence in
+  [`windows-build-lanes.md` § Store GC](windows-build-lanes.md). Filesystem reclaim is a
+  last resort limited to dead `*.bak-<stamp>` husks.
+- Targeted Stevedore cleanup stays explicit and preview-first. `-StevedoreOnly` accepts reviewed
+  tags with full expected IDs and an optional regular-cache prune. Keep its daemon addresses explicit,
+  refuse active use, recheck each ID, and never fall through to the broader file or Docker cleanup.
+  The idle checks are point-in-time, not a lock; stop other users and builds before applying.
+- Delegated maintenance is host-specific until provisioned and accepted there. Never treat
+  ignored handoff scripts or another machine's task manifest as a portable installer. Verify
+  protected code, local identity, fixed rights and a fresh normal-user run before claiming it
+  works; measured capacity remains a separate build admission requirement. Scope and setup:
+  [delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts).
+- Protected roots are OFF LIMITS to the agent, permanently: `C:\Program Files`,
+  `C:\Program Files (x86)`, `C:\Windows`, `C:\ProgramData` outside the container stores, any
+  user profile under `C:\Users`, `AppData`, per-user tool directories (`.vscode`, `.ssh`,
+  `scoop`, `.claude`), drive roots, and every installed-package or driver store. Not with a
+  flag, not with a force switch, not "just this once". Space that only comes back by reaching in
+  there is a reinstall, not a cleanup, and it is the user's call, run by the user.
+- Uninstalling the user's software is never the agent's move. No package manager, MSI or
+  appx removals. Suggest, never do.
+- The gate is mechanical, not advisory. `.claude/hooks/guard-destructive-deletes.ps1` runs
+  as a `PreToolUse` hook, in a Python and a PowerShell implementation so it fires on a host with
+  no `pwsh`. It DENIES (a decision no prompt can override) any command touching a protected
+  root, and it scans file CONTENT on Write/Edit too, because the 2026-08-21 vector was a script
+  written for the user to paste, not a command the agent ran.
+  `windows/scripts/tests/Guard.DestructiveDeletes.Tests.ps1` is the incident in executable form.
+  Relaxing a guard regex is a reviewed repo change with a test, never a bypass in the moment.
 
 ## Appendix — host odds and ends
 

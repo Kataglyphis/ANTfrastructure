@@ -75,25 +75,28 @@ uv run --project quality --locked --python 3.14 python \
 ## Fallback fonts from the site
 
 `--no-web-resources-cdn` serves the engine from the site, but not the fonts it falls back to for a
-glyph the app's fonts lack (emoji, symbols, CJK): the engine fetches those from
-`fonts.gstatic.com/s/<family>/<version>/<file>.woff2`, a CSP that names no Google host blocks the
+glyph the app's fonts lack (emoji, symbols, CJK). The engine fetches those from
+`fonts.gstatic.com/s/<family>/<version>/<file>.woff2`. A CSP that names no Google host blocks the
 fetch, and the glyph draws as an empty box.
 
 - **The site serves them instead.** The app's `web/flutter_bootstrap.js` passes
-  `config: {fontFallbackBaseUrl: "fallback-fonts/"}` to `_flutter.loader.load`, and the build gets
-  `linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py --dest build/web/fallback-fonts`,
-  which places each file of `fallback-fonts.lock` at `<family>/<version>/<file>`, checked by
+  `config: {fontFallbackBaseUrl: "fallback-fonts/"}` to `_flutter.loader.load`. The build runs
+  `linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py --dest build/web/fallback-fonts`.
+  It places each file of `fallback-fonts.lock` at `<family>/<version>/<file>`, checked by
   SHA-256 through `lib/fetch-data-lock.py` and its cache (`KATAGLYPHIS_FONT_CACHE`).
 - **The family image holds them already** (CON147): the SDK stage fills `/opt/flutter-fallback-fonts`
   once and makes it read-only, and `KATAGLYPHIS_FONT_STORE` names it. The fetcher copies from there
   first, so a build downloads nothing; the cache serves only a file the store lacks.
-- **The lock holds every chunk of Noto Color Emoji and Noto Sans Symbols 2**, 18 files, 2.3 MiB
-  (2026-10-21): the families jonasheinle.de's content asked for. The engine loads a chunk only
-  when a glyph needs it. All 144 families are 724 files, 20.7 MiB, most of it CJK.
+- The Flutter 3.50.1 lock holds 16 files for the two families used by jonasheinle.de. It includes
+  every Noto Color Emoji v39 and Noto Sans Symbols 2 v25 chunk. The engine loads a chunk when a
+  glyph needs it.
 - **A Flutter bump can move the paths.** The fetcher reads the engine's
-  `font_fallback_data.dart` in the image's SDK and fails on a locked file the engine no longer
-  requests, or a chunk of a locked family the lock lacks. Re-pin with
-  `fetch-fallback-fonts.py --print-lock <family>...`.
+  `font_fallback_data.dart` in the image's SDK. It fails on a locked file the engine no longer
+  requests, and on a chunk of a locked family the lock lacks. Re-pin with
+  `fetch-fallback-fonts.py --print-lock <family>...`. So a web build on an image whose Flutter is
+  older than the lock's fails this check until the new image is published.
+- The smoke test reads the lock's set from `fetch-fallback-fonts.py --print-generations` and needs
+  all of it on the site. It names each font the site lacks, so one deploy can fix them all.
 - **A family the lock lacks** now 404s on the site instead of being blocked: the live-site check
   ([`docs/ftp-deploys.md`](../../docs/ftp-deploys.md#the-live-site-check)) names its URL.
 - The fonts are OFL-1.1; the app lists them on its licences page.

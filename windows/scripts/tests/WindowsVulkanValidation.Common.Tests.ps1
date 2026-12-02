@@ -9,14 +9,15 @@ Describe 'WindowsVulkanValidation.Common' {
     Import-Module $modulePath -Force
 
     function Invoke-VulkanSettingsFixture {
-      param([Collections.IDictionary]$Files = @{}, [scriptblock]$WhileStaged, [scriptblock]$AfterRestore)
+      param([Collections.IDictionary]$Files = @{}, [scriptblock]$WhileStaged, [scriptblock]$AfterRestore,
+        [string]$SettingsPath = (Get-VulkanLayerSettingsDefaultPath), [string[]]$AppendSetting = @())
       $inspectStaged = $WhileStaged; $inspectRestored = $AfterRestore
       $copy = Get-Command Copy-VulkanLayerSettings
       $restore = Get-Command Restore-VulkanLayerSettings
-      $source = Get-VulkanLayerSettingsDefaultPath
+      $source = $SettingsPath; $append = $AppendSetting
       Invoke-InTestDir -Files $Files -Body { param($dir)
         $path = Join-Path $dir 'vk_layer_settings.txt'
-        $staging = & $copy -SettingsPath $source -TargetDirectory $dir
+        $staging = & $copy -SettingsPath $source -TargetDirectory $dir -AppendSetting $append
         try { & $inspectStaged $path $staging }
         finally { & $restore -Staging $staging }
         & $inspectRestored $path $staging
@@ -47,6 +48,72 @@ Describe 'WindowsVulkanValidation.Common' {
 
   AfterAll {
     Remove-TestDir -Path $script:root
+  }
+
+  Context 'Resolve-VulkanSdkBin' {
+    BeforeAll {
+      $layer = 'VkLayer_khronos_validation.json'
+      # 1.4.99.0 sorts above 1.4.100.0 as a string; 1.4.400.0 is the newest but holds no layer.
+      $script:sdkRoot = New-TestDir -Prefix 'vksdk-' -Files @{
+        "1.4.99.0\Bin\$layer" = '{}'; "1.4.100.0\Bin\$layer" = '{}'; '1.4.400.0\Bin\vulkaninfo.exe' = ''
+        "9.9.9.9-beta\Bin\$layer" = '{}'; "env-sdk\Bin\$layer" = '{}'; 'env-no-layer\Bin\vulkaninfo.exe' = ''
+      }
+
+      function Resolve-FakeSdk {
+        param($EnvSdk, [string]$Explicit, [string]$Root = $script:sdkRoot)
+        Invoke-WithEnv @{ VULKAN_SDK = $EnvSdk } { Resolve-VulkanSdkBin -VulkanSdkBin $Explicit -SdkRoot $Root }.GetNewClosure()
+      }
+    }
+
+    AfterAll {
+      Remove-TestDir -Path $script:sdkRoot
+    }
+
+    It 'takes an explicit -VulkanSdkBin over the environment and the root, layer or not' {
+      $explicit = Join-Path $script:sdkRoot '1.4.400.0\Bin'
+      Resolve-FakeSdk -EnvSdk (Join-Path $script:sdkRoot 'env-sdk') -Explicit $explicit | Should -Be $explicit
+    }
+
+    It 'throws on an explicit -VulkanSdkBin that does not exist' {
+      $missing = Join-Path $script:sdkRoot 'missing\Bin'
+      { Resolve-FakeSdk -Explicit $missing } | Should -Throw "*not found at '$missing'*"
+    }
+
+    It 'takes VULKAN_SDK\Bin when it holds the layer' {
+      Resolve-FakeSdk -EnvSdk (Join-Path $script:sdkRoot 'env-sdk') | Should -Be (Join-Path $script:sdkRoot 'env-sdk\Bin')
+    }
+
+    It 'falls past a VULKAN_SDK without the layer to the root' {
+      Resolve-FakeSdk -EnvSdk (Join-Path $script:sdkRoot 'env-no-layer') | Should -Be (Join-Path $script:sdkRoot '1.4.100.0\Bin')
+    }
+
+    It 'picks the highest [version] holding the layer, not the highest string or a non-version name' {
+      Resolve-FakeSdk | Should -Be (Join-Path $script:sdkRoot '1.4.100.0\Bin')
+    }
+
+    It 'throws naming the environment and the root when no SDK holds the layer' {
+      $empty = New-TestDir -Prefix 'vksdk-empty-' -Files @{ '1.4.357.0\Bin\vulkaninfo.exe' = '' }
+      try {
+        $thrown = $null
+        try { Resolve-FakeSdk -Root $empty } catch { $thrown = $_.Exception.Message }
+        $thrown | Should -Match 'VkLayer_khronos_validation\.json'
+        $thrown | Should -Match ([regex]::Escape('$env:VULKAN_SDK\Bin (unset)'))
+        $thrown | Should -Match ([regex]::Escape("'$empty\<version>\Bin'"))
+      } finally { Remove-TestDir -Path $empty }
+    }
+
+    It 'logs which SDK it took and why, on the information stream only' {
+      $root = $script:sdkRoot
+      $out = @(Invoke-WithEnv @{ VULKAN_SDK = $null } { Resolve-VulkanSdkBin -SdkRoot $root 6>&1 }.GetNewClosure())
+      $bin = Join-Path $root '1.4.100.0\Bin'
+      @($out | Where-Object { $_ -is [string] }) | Should -Be @($bin)
+      $info = @($out | Where-Object { $_ -is [System.Management.Automation.InformationRecord] })
+      ($info | Out-String) | Should -Match ([regex]::Escape("Vulkan SDK: $bin (newest under '$root')"))
+    }
+
+    It 'throws when the root does not exist' {
+      { Resolve-FakeSdk -Root (Join-Path $script:sdkRoot 'no-root') } | Should -Throw '*No Vulkan SDK*'
+    }
   }
 
   Context 'Get-VulkanValidationHazard' {
@@ -92,6 +159,8 @@ Describe 'WindowsVulkanValidation.Common' {
       $default = Get-VulkanLayerSettingsDefaultPath
       Test-Path $default | Should -Be $true
       (Get-Content $default -Raw) | Should -Match 'khronos_validation\.validate_sync\s*=\s*true'
+      (Get-Content $default -Raw) | Should -Match 'syncval_load_op_after_store_op_validation\s*=\s*true'
+      (Get-Content $default -Raw) | Should -Match 'syncval_shader_accesses_heuristic\s*=\s*true'
     }
 
     It 'stages the settings file next to the executable and removes it again' {
@@ -134,6 +203,30 @@ function Restore-VulkanLayerSettings { param($Staging); $State.Calls.Add('restor
         }
     }
 
+    It 'appends the GPU-AV settings to the staged copy, never to the source' {
+      $source = Get-VulkanLayerSettingsDefaultPath
+      $before = Get-Content -LiteralPath $source -Raw
+      Invoke-VulkanSettingsFixture -AppendSetting @(Get-VulkanGpuAvLayerSetting) -WhileStaged { param($staged)
+        $text = Get-Content -LiteralPath $staged -Raw
+        $text | Should -Match '(?m)^khronos_validation\.validate_sync\s*=\s*true\s*$'
+        $text | Should -Match '(?m)^khronos_validation\.gpuav_enable\s*=\s*true\s*$'
+        $text | Should -Match '(?m)^khronos_validation\.gpuav_safe_mode\s*=\s*true\s*$'
+      } -AfterRestore { param($staged) Test-Path -LiteralPath $staged | Should -BeFalse }
+      (Get-Content -LiteralPath $source -Raw) | Should -Be $before
+    }
+
+    It 'starts the appended settings on a line of their own when the source lacks a final newline' {
+      $source = Join-Path $script:root 'no-final-newline.txt'
+      [System.IO.File]::WriteAllText($source, 'khronos_validation.validate_sync = true')
+      Invoke-VulkanSettingsFixture -SettingsPath $source -AppendSetting @(Get-VulkanGpuAvLayerSetting) -WhileStaged { param($staged)
+        $lines = @(Get-Content -LiteralPath $staged)
+        $lines | Should -Contain 'khronos_validation.validate_sync = true'
+        $lines | Should -Contain 'khronos_validation.gpuav_enable = true'
+        $lines | Should -Contain 'khronos_validation.gpuav_safe_mode = true'
+      } -AfterRestore { }
+      [System.IO.File]::ReadAllText($source) | Should -Be 'khronos_validation.validate_sync = true'
+    }
+
     It 'ignores a null staging handle so finally blocks are safe' {
       { Restore-VulkanLayerSettings -Staging $null } | Should -Not -Throw
     }
@@ -160,6 +253,20 @@ function Restore-VulkanLayerSettings { param($Staging); $State.Calls.Add('restor
 
       Assert-VulkanChildResult -LogPath $log -ExitCode 7 -Marker 'SETTINGS_PRESENT'
       (Get-Content -LiteralPath $log -Raw) | Should -Match 'ARG=hello'
+      Test-Path -LiteralPath $settings | Should -BeFalse
+    }
+
+    It 'stages GPU-AV for the child with -GpuAssisted and only then' {
+      $settings = Join-Path $script:root 'vk_layer_settings.txt'
+      $tool = New-TestBatchTool -Directory $script:root -Name 'vulkan-gpuav-probe.cmd' -Line (
+        "findstr /c:`"gpuav_enable = true`" `"$settings`" >nul && echo GPUAV_ON || echo GPUAV_OFF")
+      $log = Join-Path $script:root 'gpuav.log'
+
+      Invoke-VulkanValidationRun -ExecutablePath $tool -WorkingDirectory $script:root -LogPath $log -GpuAssisted
+      Assert-VulkanChildResult -LogPath $log -ExitCode 0 -Marker 'GPUAV_ON'
+
+      Invoke-VulkanValidationRun -ExecutablePath $tool -WorkingDirectory $script:root -LogPath $log
+      Assert-VulkanChildResult -LogPath $log -ExitCode 0 -Marker 'GPUAV_OFF'
       Test-Path -LiteralPath $settings | Should -BeFalse
     }
 

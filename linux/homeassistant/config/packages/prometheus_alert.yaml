@@ -1,0 +1,40 @@
+# Alertmanager posts each of the fleet's metric alerts here (../../../monitoring/README.md#alerts): a firing one goes to the phone, its end replaces it.
+automation:
+  - id: prometheus_alert
+    alias: Fleet metric alert (phone)
+    mode: queued
+    max: 50
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret alertmanager_webhook_id
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - repeat:
+          for_each: "{{ trigger.json.alerts | default([]) }}"
+          sequence:
+            - variables:
+                firing: "{{ repeat.item.status == 'firing' }}"
+                # One notice per alert, so its end replaces it on the phone.
+                tag: "prometheus-{{ repeat.item.fingerprint }}"
+                summary: "{{ repeat.item.annotations.summary | default(repeat.item.labels.alertname) }}"
+            - if: "{{ firing }}"
+              then:
+                - action: persistent_notification.create
+                  data:
+                    notification_id: "{{ tag }}"
+                    title: "Fleet: {{ repeat.item.labels.alertname }}"
+                    message: "{{ summary }}. Details in Grafana and Alertmanager, https ports 3444 and 9444 on this host."
+              else:
+                - action: persistent_notification.dismiss
+                  data:
+                    notification_id: "{{ tag }}"
+            - action: notify.mobile_app_le2123
+              continue_on_error: true
+              data:
+                title: "{{ ('🔥 ' if firing else '✅ Resolved: ') ~ repeat.item.labels.alertname }}"
+                message: "{{ summary }}"
+                data:
+                  tag: "{{ tag }}"
+                  # A repeat of the same firing alert every 4 hours does not ring again.
+                  alert_once: "{{ firing }}"

@@ -43,9 +43,15 @@ function Invoke-FlutterFullSyncCase {
         Invoke-InTestDir { param($dir)
             $build = Join-Path $dir 'host build'
             $rust = Join-Path $dir 'host rust'
-            Sync-MutFastLocalArtifactsToHost -Context ([pscustomobject]@{}) -BuildRoot 'source build' `
-                -OriginalBuildRoot $build -CargoTargetDir 'source rust' -HostRustTargetDir $rust
-            & $Verify $state $build $rust
+            # The relative source names stay in robocopy's arguments; the Rust one must exist to be copied.
+            New-Item -ItemType Directory -Path (Join-Path $dir 'source rust') | Out-Null
+            Push-Location -LiteralPath $dir
+            $failure = try {
+                Sync-MutFastLocalArtifactsToHost -Context ([pscustomobject]@{}) -BuildRoot 'source build' `
+                    -OriginalBuildRoot $build -CargoTargetDir 'source rust' -HostRustTargetDir $rust
+                ''
+            } catch { $_.Exception.Message } finally { Pop-Location }
+            & $Verify $state $build $rust $failure
         }
     } -Find $Find -Replace $Replace
 }
@@ -94,28 +100,47 @@ Describe 'Flutter plugin patch policy' {
 Describe 'Flutter artifact sync lifecycle' {
     It 'keeps distinct CMake and Rust exclusions and resets successful robocopy exit codes' {
         Invoke-FlutterFullSyncCase @(1, 7) {
-            param($state, $build, $rust)
+            param($state, $build, $rust, $failure)
+            Assert-Equal '' $failure
             Assert-Equal 0 $global:LASTEXITCODE
             Assert-True (Test-Path -LiteralPath $build -PathType Container)
             Assert-True (Test-Path -LiteralPath $rust -PathType Container)
             Assert-Equal 2 $state.Calls.Count
             Assert-Equal 0 $state.Warnings.Count
-            Assert-Equal ('source build|' + $build + '|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.obj|*.tlog|*.lastbuildstate|*.idb|*.ilk|*.pdb|.ninja*|CMakeCache.txt|/XD|*.dir|CMakeFiles|x64_x64-ClangCL*|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:nul') ($state.Calls[0] -join '|')
-            Assert-Equal ('source rust|' + $rust + '|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.rlib|*.rmeta|*.d|*.o|/XD|.fingerprint|build|deps|incremental|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:nul') ($state.Calls[1] -join '|')
+            Assert-Equal ('source build|' + $build + '|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.obj|*.tlog|*.lastbuildstate|*.idb|*.ilk|*.pdb|.ninja*|CMakeCache.txt|/XD|*.dir|CMakeFiles|x64_x64-ClangCL*|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:' + (Join-Path ([IO.Path]::GetTempPath()) "robocopy-sync-build-$PID.log")) ($state.Calls[0] -join '|')
+            Assert-Equal ('source rust|' + $rust + '|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.rlib|*.rmeta|*.d|*.o|/XD|.fingerprint|build|deps|incremental|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:' + (Join-Path ([IO.Path]::GetTempPath()) "robocopy-sync-Rust-$PID.log")) ($state.Calls[1] -join '|')
         }
     }
 
-    It 'reports failures from each copy while still attempting Rust and clearing the exit code' {
+    It 'fails the delivery on a failed copy of either tree, after still attempting Rust and clearing the exit code' {
         Invoke-FlutterFullSyncCase @(8, 16) {
-            param($state)
+            param($state, $build, $rust, $failure)
+            Assert-Match "build artifacts to '.*host build' failed \(exit code 8\).*Rust artifacts.*exit code 16" $failure
             Assert-Equal 2 $state.Calls.Count
-            Assert-Equal 2 $state.Warnings.Count
-            Assert-Match 'build artifacts.*exit code 8' $state.Warnings[0]
-            Assert-Match 'Rust artifacts.*exit code 16' $state.Warnings[1]
+            Assert-Equal 0 $state.Warnings.Count
             Assert-Equal 0 $global:LASTEXITCODE
         }
+        Invoke-FlutterFullSyncCase @(0, 16) {
+            param($state, $build, $rust, $failure)
+            Assert-Match '^robocopy sync-back of Rust artifacts .*exit code 16\); the host copy is incomplete\.$' $failure
+        }
     }
 
+    It 'skips the Rust copy, without failing, when the fast Rust tree never appeared' {
+        Invoke-FlutterSyncFixture @(0) {
+            param($state)
+            Invoke-InTestDir { param($dir)
+                $failure = try {
+                    Sync-MutFastLocalArtifactsToHost -Context ([pscustomobject]@{}) -BuildRoot 'build' -OriginalBuildRoot (Join-Path $dir 'out') `
+                        -CargoTargetDir (Join-Path $dir 'no rust target') -HostRustTargetDir (Join-Path $dir 'host rust')
+                    ''
+                } catch { $_.Exception.Message }
+                Assert-Equal '' $failure
+                Assert-Equal 1 $state.Calls.Count
+                Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'host rust')))
+            }
+        }
+    }
     It 'does not sync Rust unless both Rust paths are supplied' {
         Invoke-FlutterSyncFixture @(0, 0, 0) {
             param($state)
@@ -132,13 +157,13 @@ Describe 'Flutter artifact sync lifecycle' {
 }
 
 Describe 'Flutter refactor mutation guards' {
-    It 'rejects suppressing the robocopy exit 8 warning' {
+    It 'rejects letting a partial copy (robocopy exit 8) through' {
         Assert-Throws {
-            Invoke-FlutterFullSyncCase @(8, 16) -Find '$copyExit -ge 8' -Replace '$copyExit -gt 8' -Verify {
-                param($state)
-                Assert-Equal 2 $state.Warnings.Count
+            Invoke-FlutterFullSyncCase @(8, 0) -Find '$copyExit -ge 8' -Replace '$copyExit -gt 8' -Verify {
+                param($state, $build, $rust, $failure)
+                Assert-Match 'build artifacts.*exit code 8' $failure
             }
-        } -MessagePattern 'expected \[2\] but got \[1\]'
+        } -MessagePattern 'Assert-Match: \[\] does not match'
     }
 
     It 'rejects disabling the plugin patch replacement' {

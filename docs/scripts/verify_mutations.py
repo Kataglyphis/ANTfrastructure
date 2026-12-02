@@ -10,7 +10,6 @@ import argparse
 import atexit
 import concurrent.futures
 import json
-import ntpath
 import os
 import queue
 import re
@@ -26,28 +25,19 @@ from _thread import LockType
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from types import FrameType
-from typing import Never, NotRequired, TextIO, TypedDict
+from typing import Never, TextIO
 
-from mutation_parse import Edit, MissingParser, refusals
+from mutation_parse import Edit, MissingParser, MutationEntry, refusals
 from mutation_push import (
     changed_files,
     coverage_line,
-    delegated_lines,
+    refuse_without_pwsh,
     select_push,
-    split_chrome,
+    set_aside,
     touches,
 )
 from mutation_shards import describe, load_costs, plan
-
-
-class MutationEntry(TypedDict):
-    id: str
-    target: str
-    find: str
-    replace: str
-    test: str
-    why: str
-    timeout: NotRequired[int]
+from mutation_workspace import drop_bytecode, mutation_workspaces, relative_file_path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANIFEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mutations.json")
@@ -60,6 +50,7 @@ _IGNORED_LOCK = threading.Lock()
 DEFAULT_JOBS = (getattr(os, "process_cpu_count", None) or os.cpu_count)() or 1
 # Git Bash may skip a suite (exit 77) or waive a case it cannot host; Linux, where CI runs, never may.
 HOST_MAY_SKIP = os.name == "nt" or sys.platform.startswith(("cygwin", "msys"))
+UNBUILT_RC = 3  # A test exits this to say its mutant does not build, so a bite would prove only the build break.
 _HOST_SKIP = re.compile(r"^ *(?:SKIP \[|\d+ failed assertion\(s\) waived)", re.MULTILINE)
 
 
@@ -94,15 +85,6 @@ def within(root: str, path: str) -> bool:
         return os.path.commonpath([root, os.path.realpath(path)]) == root
     except ValueError:
         return False
-
-
-def relative_file_path(path: str, label: str) -> str:
-    """Require a portable relative file name without components that could leave a mirror."""
-    if (not isinstance(path, str) or not path or "\\" in path
-            or ntpath.splitdrive(path)[0]
-            or any(part in ("", ".", "..") for part in path.split("/"))):
-        raise ValueError(f"{label} must be a normalized relative path inside the mutation root")
-    return path
 
 
 def mirror_tree(src: str, dst: str) -> str:
@@ -217,10 +199,22 @@ def _timeout_result(
 
 
 def _run_test(cmd: str, root: str, timeout: float) -> tuple[int | None, bool, str]:
-    """Run one test command, killing its whole process tree when it ends or times out; returns (returncode, timed_out, output)."""
-    proc = subprocess.Popen(cmd, shell=True, cwd=root, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, start_new_session=True)
+    """Separate XDG roots keep parallel PowerShell profiles apart; MUTATION_MIRROR lets a build cache be one per mirror."""
+    env = {**os.environ, "MUTATION_MIRROR": os.path.basename(os.path.normpath(root))}
+    if os.name == "nt":
+        return _run_test_process(cmd, root, timeout, env)
+    with tempfile.TemporaryDirectory(prefix="mutation-test-cache-") as cache:
+        env["XDG_CACHE_HOME"] = cache
+        return _run_test_process(cmd, root, timeout, env)
+
+
+def _run_test_process(
+    cmd: str, root: str, timeout: float, env: dict[str, str] | None,
+) -> tuple[int | None, bool, str]:
+    """Keep raw results and reap every test child before its private cache is removed."""
+    # errors="replace": a fuzz test prints the raw input it failed on, and one byte that is not UTF-8 crashed the run.
+    proc = subprocess.Popen(cmd, shell=True, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, env=env,
+                            stderr=subprocess.PIPE, encoding="utf-8", errors="replace", start_new_session=True)
     with _LIVE_LOCK:
         _LIVE_GROUPS.add(proc.pid)
     reap_lock = threading.Lock()
@@ -417,7 +411,7 @@ def run_stale(entries: Iterable[MutationEntry], root: str) -> int:
 
 
 def apply_and_run(entry: MutationEntry, root: str) -> tuple[bool, bool, str | None, int]:
-    """Mutate, run the test, restore. Returns (applied, test_failed, detail, host_skips)."""
+    """Mutate, run the test, restore. Returns (applied, test_failed, detail, host_skips); applied is False when no verdict is possible."""
     target = os.path.join(root, entry["target"])
     original, mutated, why = applicable(entry, root)
     if mutated is None:
@@ -429,13 +423,17 @@ def apply_and_run(entry: MutationEntry, root: str) -> tuple[bool, bool, str | No
         backup.write(original.encode("utf-8"))
     try:
         write_exact(target, mutated)
+        drop_bytecode(target)
         rc, timed_out, output = _run_test(entry["test"], root, entry.get("timeout", 300))
         if timed_out:
             return True, True, "test timed out (counts as failing)", 0
+        if rc == UNBUILT_RC:
+            return False, False, f"the mutant does not build (test exit {rc}); keep the edit compilable", 0
         return True, rc != 0, f"exit {rc}", host_skips(output)
     finally:
         shutil.copyfile(backup.name, target)
         os.unlink(backup.name)
+        drop_bytecode(target)
 
 
 def baseline_ok(
@@ -549,7 +547,7 @@ def _drain(todo: queue.Queue[MutationEntry]) -> Iterator[MutationEntry]:
 
 def run_shards(
     args: argparse.Namespace, entries: Sequence[MutationEntry], src: str, report: Report,
-    costs: Costs | None = None,
+    costs: Costs | None = None, allocate: Callable[[], str] | None = None,
 ) -> int:
     """--jobs mirrors draining one queue; each extra mirror is copied by its own shard, from src, which no shard mutates."""
     size = tree_bytes(args.root)
@@ -563,7 +561,7 @@ def run_shards(
     todo: queue.Queue[MutationEntry] = queue.Queue()
     for e in entries:
         todo.put(e)
-    extra = [tempfile.mkdtemp(prefix="mutation-gate-") for _ in range(jobs - 1)]
+    extra = [allocate() if allocate else tempfile.mkdtemp(prefix="mutation-gate-") for _ in range(jobs - 1)]
     baselines = Baselines()
 
     def shard(n: int, root: str) -> int:
@@ -578,8 +576,9 @@ def run_shards(
             done = [pool.submit(shard, n, root) for n, root in enumerate([args.root] + extra)]
             return max(f.result() for f in done)
     finally:
-        for root in extra:
-            shutil.rmtree(root, ignore_errors=True)
+        if allocate is None:
+            for root in extra:
+                shutil.rmtree(root, ignore_errors=True)
 
 
 def parse_refusals(entries: Iterable[MutationEntry], root: str) -> dict[str, str]:
@@ -655,9 +654,9 @@ def select(args: argparse.Namespace) -> list[MutationEntry]:
     """The entries this invocation proves: --only, then --changed, then --shard."""
     entries = select_only(load(args.manifest), args.only, args.manifest)
     if args.push_range:
-        entries = select_push(entries, args.push_range, ROOT, os.path.abspath(args.manifest))
+        entries = select_push(entries, args.push_range, args.root, os.path.abspath(args.manifest))
     elif args.changed:
-        touched = changed_files(ROOT, args.base)
+        touched = changed_files(args.root, args.base)
         entries = [e for e in entries if touches(e, touched)]
     return select_shard(entries, args.shard, args.shard_costs)
 
@@ -689,27 +688,25 @@ def prove_in_mirrors(args: argparse.Namespace, runnable: list[MutationEntry], re
         rc = run_entries(args, runnable, report, costs=costs)
     else:
         src = os.path.abspath(args.root)
-        workspace = tempfile.mkdtemp(prefix="mutation-gate-")
-        try:
+        with mutation_workspaces(src, getattr(args, "workspace_root", None)) as allocate:
+            workspace = allocate()
             mirror_tree(src, workspace)
             args.root = workspace
-            rc = run_shards(args, runnable, src, report, costs) if setup_mirror(
+            rc = run_shards(args, runnable, src, report, costs, allocate=allocate) if setup_mirror(
                 workspace, args.setup_script
             ) else 1
-        finally:
-            shutil.rmtree(workspace, ignore_errors=True)
     return rc
 
 
 def prove_selected(args: argparse.Namespace, entries: list[MutationEntry]) -> int:
-    """Refuse unparsable mutants, set Chrome suites aside on request, prove the rest and state the coverage."""
+    """Refuse unparsable mutants, set Chrome and pwsh suites aside on request, prove the rest and state the coverage."""
     report = Report()
-    runnable, refused_rc = refuse_unparsable(entries, args.root, report)
-    delegated: list[MutationEntry] = []
     if args.delegate_chrome:
-        runnable, delegated = split_chrome(runnable, args.root)
-        for line in delegated_lines(delegated):
-            say(line)
+        runnable, delegated, refused_rc = set_aside(entries, args.root, lambda e: refuse_unparsable(e, args.root, report), say)
+    else:
+        if refuse_without_pwsh(entries, args.root, say):
+            return 1
+        (runnable, refused_rc), delegated = refuse_unparsable(entries, args.root, report), []
     rc = max(prove_in_mirrors(args, runnable, report), refused_rc)
     report.summary(entries)
     total = len(load(args.manifest))
@@ -743,10 +740,12 @@ def parser() -> argparse.ArgumentParser:
                     help="only entries these committed ranges change, or recipes they add or edit (repeatable);"
                          " staged and edited files are not pushed, and a failed diff exits 2")
     ap.add_argument("--delegate-chrome", action="store_true",
-                    help="count entries whose suite needs a real Chrome as CI's to prove, instead of running them"
-                         " here; refused with --shard, which is CI")
+                    help="count entries whose suite needs a real Chrome, or pwsh on a host without it,"
+                         " as CI's to prove, instead of running them here; refused with --shard, which is CI")
     ap.add_argument("--in-place", action="store_true",
                     help="mutate --root itself instead of a throwaway copy (fixtures only)")
+    ap.add_argument("--workspace-root",
+                    help="fresh absolute private root for stable worker paths; refuses existing paths and source overlap")
     ap.add_argument("--setup-script",
                     help="run this relative Bash script once inside each disposable mirror")
     ap.add_argument("--jobs", type=int, default=DEFAULT_JOBS,
@@ -774,6 +773,9 @@ def main() -> int:
         return 2
     if args.in_place and args.setup_script:
         sys.stderr.write("ERROR: --setup-script requires disposable mirrors; omit --in-place\n")
+        return 2
+    if args.in_place and args.workspace_root:
+        sys.stderr.write("ERROR: --workspace-root requires disposable mirrors; omit --in-place\n")
         return 2
     if args.delegate_chrome and args.shard:
         sys.stderr.write("ERROR: --delegate-chrome with --shard: CI is what the entries are delegated to\n")

@@ -13,6 +13,8 @@ README stays an overview that links into `docs/`; what it holds and what leaves
 it is [`repository-family.md` § The README rule](../../docs/repository-family.md#the-readme-rule).
 Its logo is `images/logo.svg`: add the repository to DocumANTation's `scripts/make_repo_logos.py`,
 copy what it draws, and render `images/logo.png` (256 px) from it for the packages.
+Fill its badge block with `readme_badge_table.py --root . --write`
+([§ README badge table](../../docs/code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
 
 ## What the layout is for
 

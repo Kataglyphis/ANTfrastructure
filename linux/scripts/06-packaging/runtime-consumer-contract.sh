@@ -39,31 +39,35 @@ _consumer_contract_symptom() {
     [ort-crate-env]='an ort-sys build (OxidANT'"'"'s onnxruntime feature) statically links pyke'"'"'s ORT 1.28.0 from pyke'"'"'s CDN instead of the chain ORT, and ort load-dynamic opens whichever libonnxruntime.so the loader finds first'
     [chrome]='flutter doctor reports "Cannot find Chrome executable at google-chrome" and "flutter test --platform chrome" has no browser, so the web lane tests nothing in one'
     [android-emulator]='an Android lane has no device to install on: adb reports "no devices/emulators found" and every on-device test is skipped'
-    [cargo-qa-tools]='every OxidANT security and coverage step cargo-installs cargo-audit, cargo-deny and cargo-tarpaulin from crates.io first, minutes of compiles per run'
+    [cargo-qa-tools]='every OxidANT security and coverage step cargo-installs cargo-audit, cargo-deny and cargo-tarpaulin from crates.io first, minutes of compiles per run, and its weekly rust-mutants.yml runs nothing'
     [free-threaded-python]='every X.Yt leg has uv download a free-threaded CPython first, its patch version unpinned'
-    [lint-tools]='OrchestrANT'"'"'s coding bench reports "[shellcheck SKIPPED: not on PATH]" and "[hadolint SKIPPED: not on PATH]" on every row, so no bash or Dockerfile answer is linted'
+    [lint-tools]='OrchestrANT'"'"'s coding bench reports "[shellcheck SKIPPED: not on PATH]" and "[hadolint SKIPPED: not on PATH]" on every row, so no bash or Dockerfile answer is linted, and an offline secret scan downloads gitleaks and fails'
     [uv-cache-seed]='the riscv64 Python lane'"'"'s uv sync of the test extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job'
     [gtk4-dev]='OxidANT'"'"'s GTK GUI stops in a gtk4-rs -sys build script ("The system library `graphene-gobject-1.0` required by crate `graphene-sys` was not found" on amd64, `gtk4` elsewhere), and uid 1001 cannot apt-get the dev package'
+    [gnu-time]='a peak-RSS measurement stops at "/usr/bin/time: No such file or directory" and needs a Python getrusage(RUSAGE_CHILDREN) wrapper instead, as BeschleunigerBallett'"'"'s module-build measurement did'
   )
   printf '%s' "${symptoms[${1:-_unknown}]:-no symptom recorded for this row}"
 }
 
 _consumer_versioned_verdict() {
-  local row="$1" probe="$2" arch="$3" line _sc _hl
+  local row="$1" probe="$2" arch="$3" line _sc _hl _cm
   case "${row}" in
         chrome)        line="$(_consumer_chrome_verdict "${row}" "${probe}" "$(_rt_versions_env_pin CHROME_FOR_TESTING_VERSION)")" ;;
         android-emulator)
                        line="$(_consumer_emulator_verdict "${row}" "${probe}" "$(_rt_versions_env_pin ANDROID_EMULATOR_VERSION)" \
                                  "android-$(_rt_versions_env_pin ANDROID_EMULATOR_API);google_apis;x86_64;r$(_rt_versions_env_pin ANDROID_EMULATOR_SYSIMG_REVISION)")" ;;
         cargo-qa-tools)
+                       # cargo-mutants publishes an x86_64 binary only, so an arm64 image must report none.
+                       _cm="$(_rt_versions_env_pin CARGO_MUTANTS_VERSION)"
+                       [ "${arch}" = amd64 ] || _cm=''
                        line="$(_consumer_cargo_qa_verdict "${row}" "${probe}" \
-                                 "cargo-audit=$(_rt_versions_env_pin CARGO_AUDIT_VERSION) cargo-deny=$(_rt_versions_env_pin CARGO_DENY_VERSION) cargo-tarpaulin=$(_rt_versions_env_pin CARGO_TARPAULIN_VERSION)")" ;;
+                                 "cargo-audit=$(_rt_versions_env_pin CARGO_AUDIT_VERSION) cargo-deny=$(_rt_versions_env_pin CARGO_DENY_VERSION) cargo-tarpaulin=$(_rt_versions_env_pin CARGO_TARPAULIN_VERSION) cargo-mutants=${_cm}")" ;;
         free-threaded-python)
                        line="$(_consumer_free_threaded_verdict "${row}" "${probe}" "$(_rt_versions_env_pin PYTHON_VERSION)")" ;;
-        lint-tools)    _sc="$(_rt_tool_pin SHELLCHECK_VERSION)"; _hl="$(_rt_tool_pin HADOLINT_VERSION)"
-                       # hadolint publishes no riscv64 binary, so a riscv64 image must report none.
-                       [ "${arch}" != riscv64 ] || _hl=''
-                       line="$(_consumer_lint_tools_verdict "${row}" "${probe}" "shellcheck=${_sc#v} hadolint=${_hl#v}")" ;;
+        lint-tools)    _sc="$(_rt_tool_pin SHELLCHECK_VERSION)"; _hl="$(_rt_tool_pin HADOLINT_VERSION)"; _gl="$(_rt_tool_pin GITLEAKS_VERSION)"
+                       # hadolint and gitleaks publish no riscv64 binary, so a riscv64 image must report neither.
+                       [ "${arch}" != riscv64 ] || { _hl=''; _gl=''; }
+                       line="$(_consumer_lint_tools_verdict "${row}" "${probe}" "shellcheck=${_sc#v} hadolint=${_hl#v} gitleaks=${_gl#v}")" ;;
         uv-cache-seed) line="$(_consumer_uv_seed_verdict "${row}" "${probe}" "${arch}")" ;;
         gtk4-dev)      line="$(_consumer_gtk4_verdict "${row}" "${probe}")" ;;
   esac
@@ -260,7 +264,7 @@ _consumer_ort_env_verdict() {
   fi
 }
 
-# CON65's three tools at their pins: docs/consumer-image-contract.md#the-cargo-qa-tools
+# CON65's three tools and CON238's cargo-mutants at their pins: docs/consumer-image-contract.md#the-cargo-qa-tools
 _consumer_cargo_qa_verdict() {
   local row="$1" p="$2" pins="$3" have
   case "$(_consumer_contract_fact "${p}" FACT cargo-qa-tools)" in
@@ -363,6 +367,27 @@ _consumer_gtk4_verdict() {
   esac
 }
 
+# GNU time reports on stderr; a zero peak or a missing binary is "no" with what it printed, never a missing fact.
+_consumer_gnu_time_probe() {
+  cat <<'PROBE'
+_gt="$(/usr/bin/time -v true 2>&1)"
+_gt_peak="$(printf '%s\n' "${_gt}" | grep -o 'Maximum resident set size (kbytes): [0-9]*' | head -1)"
+case "${_gt_peak}" in
+  *': '[1-9]*) printf 'FACT gnu-time yes\n' ;;
+  *) printf 'FACT gnu-time no\n' ;;
+esac
+printf 'FACT gnu-time-peak %s\n' "${_gt_peak:-$(printf '%s\n' "${_gt}" | head -1)}"
+PROBE
+}
+
+# The probe judged the peak in the image; the row reads its answer: docs/consumer-image-contract.md#gnu-time-measures-peak-rss
+_consumer_gnu_time_verdict() {
+  local peak
+  peak="$(_consumer_contract_fact "$2" FACT gnu-time-peak)"
+  _consumer_require_fact "$2" "$1" gnu-time "/usr/bin/time -v true gave no peak RSS above zero: ${peak}" || return 0
+  printf 'OK %s /usr/bin/time -v reports %s' "$1" "${peak}"
+}
+
 # Pure verdicts from probe text, so every failure path is testable. docs/consumer-image-contract.md#how-the-gate-proves-it
 
 
@@ -374,6 +399,7 @@ _consumer_contract_row_verdict() {
         appimagetool)  line="$(_consumer_tool_verdict "${row}" "${probe}")" ;;
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
+        gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;
         flatpak-runtimes|appimage-runtime|web-lane-tools)

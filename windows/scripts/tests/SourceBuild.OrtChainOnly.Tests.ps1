@@ -12,6 +12,7 @@ Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsOrtProve
 $script:GateConsumerScript = [ordered]@{
     opencv = 'Build-OpencvFromSource.ps1'; genai = 'Build-OnnxGenaiFromSource.ps1'; ffmpeg = 'Build-FfmpegFromSource.ps1'
     gstreamer = 'Build-GstreamerFromSource.ps1'; 'amdgpu-ep' = 'Build-OrtAmdgpuEpFromSource.ps1'
+    'tensorrt-ep' = 'Build-OrtTensorRtEpFromSource.ps1'
 }
 $script:GateMount = 'source=windows/scripts/modules/WindowsOrtProvenance.Build.psm1,target=C:\bkmnt\ortmods\WindowsOrtProvenance.Build.psm1'
 
@@ -82,7 +83,7 @@ function Assert-OrtGateDockerfileMounts {
     $consumers = 0
     foreach ($df in 'windows\Dockerfile.media-builder', 'windows\Dockerfile.media-merge-builder', 'windows\Dockerfile.rocm-migraphx') {
         foreach ($line in (ConvertTo-TestDockerLogicalLine -Text (& $Read $df))) {
-            $isConsumer = $line -match 'source=windows/scripts/build/Build-(Opencv|OnnxGenai|Ffmpeg|Gstreamer|OrtAmdgpuEp)FromSource\.ps1'
+            $isConsumer = $line -match 'source=windows/scripts/build/Build-(Opencv|OnnxGenai|Ffmpeg|Gstreamer|OrtAmdgpuEp|OrtTensorRtEp)FromSource\.ps1'
             if ($line -match '^RUN\s') {
                 if ($isConsumer) { $consumers++ }
                 Assert-Equal $isConsumer $line.Contains($script:GateMount) "$df RUN: $($line.Substring(0, [Math]::Min(120, $line.Length)))"
@@ -90,7 +91,7 @@ function Assert-OrtGateDockerfileMounts {
             Assert-False ($line -match '^COPY\s.*WindowsOrtProvenance\.Build') "$df COPYs the gate into a stage"
         }
     }
-    Assert-Equal 5 $consumers 'five consumer RUNs (FFmpeg, OpenCV, GenAI, GStreamer, the rocm EP)'
+    Assert-Equal 6 $consumers 'six consumer RUNs (FFmpeg, OpenCV, GenAI, GStreamer, the rocm EP, the ORT RUN''s TensorRT EP)'
 }
 
 Describe 'ORT gate (G2): a clean consumer build' {
@@ -235,6 +236,8 @@ Describe 'ORT gate (G2): foreign ORT in the build inputs' {
             & $red $fx 'no build record names the chain ONNX Runtime'
             $fx = New-OrtGateFixture -Dir (Join-Path $dir 'b')
             & $red $fx 'the build record .*nope\.ninja is missing' @{ Record = @((Join-Path $fx.Tree 'build\CMakeCache.txt'), (Join-Path $fx.Tree 'nope.ninja')) }
+            & $red $fx 'the build record .*nope[\\/]+build\.ninja is missing' @{ Record = @(); CmakeBuildDir = (Join-Path $fx.Tree 'nope') }
+            Assert-False (Invoke-OrtGateCase -Fx $fx -Set @{ Record = @(); CmakeBuildDir = (Join-Path $fx.Tree 'build') }).Failed '-CmakeBuildDir reads the tree''s CMakeCache.txt and build.ninja'
             & $red $fx 'the build log .*nope\.log is missing' @{ Log = @(Join-Path $fx.Tree 'nope.log') }
             & $red $fx 'no build log was given, so no configure or build step was checked' @{ Log = @() }
             & $red $fx 'no tree at' @{ TreeRoot = @(Join-Path $dir 'absent'); Shim = @() }
@@ -420,20 +423,21 @@ Describe 'ORT gate (G2): wiring' {
         $call = @(Get-TestAstCommands -Ast $ast -Name 'Assert-ChainOrtOnly')[0]
         $arguments = Get-TestCommandArguments -Command $call
         Assert-Equal $Expected[0] $arguments.Log "$Consumer -Log"
-        Assert-Equal $Expected[1] $arguments.Record "$Consumer -Record"
+        Assert-Equal "$($Expected[1])" "$($arguments['Record'])" "$Consumer -Record"
+        Assert-Equal "$(@($Expected + '')[3])" "$($arguments['CmakeBuildDir'])" "$Consumer -CmakeBuildDir"
         if ($Expected[2]) { Assert-Match ('Tee-Object -FilePath ' + [regex]::Escape($Expected[2]) + '\b') $text "$Consumer tees its configure into the log G2 reads" }
     }
 
     It 'each consumer imports the module from modules\ or its per-file mount, gates before its tree is removed, unconditionally (mutation)' {
         # The first command that removes the tree (or opens the cleanup phase) must come after the gate.
         $end = @{ opencv = 'Remove-SourceBuildTree'; genai = 'Remove-SourceBuildTree'; ffmpeg = 'Remove-SourceBuildTree'
-            gstreamer = 'Switch-BuildPhase'; 'amdgpu-ep' = 'Complete-CurrentBuildPhase' }
+            gstreamer = 'Switch-BuildPhase'; 'amdgpu-ep' = 'Complete-CurrentBuildPhase'; 'tensorrt-ep' = 'Complete-CurrentBuildPhase' }
         foreach ($consumer in $script:GateConsumerScript.Keys) {
             $rel = "windows\scripts\build\$($script:GateConsumerScript[$consumer])"
             $text = & $read $rel
             $ast = ConvertTo-TestScriptAst -Text $text
-            # GenAI also resolves its Rust toolchain leaf; only the gate's import is graded.
-            $resolve = @(Get-TestAstCommands -Ast $ast -Name 'Resolve-SourceBuildLeafModule' | Where-Object { (Get-TestCommandArguments -Command $_).Name -notmatch 'WindowsRustToolchain' })
+            # GenAI, the TensorRT EP and FFmpeg resolve other leaves too (Rust toolchain, provenance, source offer); only the gate's import is graded.
+            $resolve = @(Get-TestAstCommands -Ast $ast -Name 'Resolve-SourceBuildLeafModule' | Where-Object { (Get-TestCommandArguments -Command $_).Name -notmatch 'WindowsRustToolchain|WindowsNativeProvenance|WindowsSourceOffer' })
             Assert-Equal 1 $resolve.Count "$consumer resolves the gate once"
             $resolveArguments = Get-TestCommandArguments -Command $resolve[0]
             Assert-Equal '$scriptAssetRoot' $resolveArguments.AssetRoot "$consumer uses its mounted asset root"
@@ -453,12 +457,13 @@ Describe 'ORT gate (G2): wiring' {
     It 'each call site hands G2 exactly its records and the log its configure was teed into (mutation)' {
         # A dropped record or log stays green as long as one other names the chain, so each set is pinned here.
         $want = [ordered]@{
-            opencv = @('$cfgLog', "(Join-Path `$buildDir 'CMakeCache.txt'), (Join-Path `$buildDir 'build.ninja')", '$cfgLog')
-            genai = @('$genaiCfgLog', "(Join-Path `$genaiBuildDir 'CMakeCache.txt'), (Join-Path `$genaiBuildDir 'build.ninja')", '$genaiCfgLog')
+            opencv = @('$cfgLog', '', '$cfgLog', '$buildDir')
+            genai = @('$genaiCfgLog', '', '$genaiCfgLog', '$genaiBuildDir')
             ffmpeg = @("(Join-Path `$srcDir 'ffbuild\config.log')", "(Join-Path `$srcDir 'ffbuild\config.mak')", '')
             gstreamer = @("(Join-Path `$resolvedBuildDir 'meson-logs\meson-log.txt')",
                 "(Join-Path `$resolvedBuildDir 'build.ninja'), (Join-Path `$resolvedBuildDir 'meson-info\intro-dependencies.json')", '')
-            'amdgpu-ep' = @('$epCfgLog', "(Join-Path `$buildDir 'CMakeCache.txt'), (Join-Path `$buildDir 'build.ninja')", '$epCfgLog')
+            'amdgpu-ep' = @('$epCfgLog', '', '$epCfgLog', '$buildDir')
+            'tensorrt-ep' = @('$cfgLog', '', '', '$buildDir')
         }
         foreach ($consumer in $want.Keys) {
             Assert-OrtGateConsumerRecords -Consumer $consumer -Expected $want[$consumer] -Read $read

@@ -22,8 +22,8 @@
     keepDuration  = "720h"
     # Above the fresh chain spine, sized against free space; a reserve below the VS layer evicts it between runs.
     reservedSpace = "150GB"
-    # Above the store's working set, or GC evicts the oldest spine layers on every run.
-    maxUsedSpace  = "650GB"
+    # Stays below tier 2, which sets the store's size; this tier only takes what is unused for 30 days.
+    maxUsedSpace  = "250GB"
     # A trigger, not a floor: it leaves GC about one heavy layer of runway.
     minFreeSpace  = "60GB"
 
@@ -31,6 +31,6 @@
   [[worker.containerd.gcpolicy]]
     all = true
     reservedSpace = "150GB"  # keep in step with tier 1 (see its note)
-    # Stays above tier 1's ceiling.
-    maxUsedSpace  = "700GB"
+    # The store's size, by owner choice for C: room: below a full working set (~500 GB), so a full chain evicts old spine layers.
+    maxUsedSpace  = "300GB"
     minFreeSpace  = "25GB"

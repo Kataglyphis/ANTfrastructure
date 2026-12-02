@@ -19,8 +19,8 @@ FOREIGN_SHA="$(printf 'f%.0s' {1..64})"
 _fact() { local IFS=$'\t'; printf '%s\n' "$*"; }
 # A healthy image's facts: chain roots, one prefix, its core lib, a capi copy, a registered consumer.
 _base() {
-  _fact CHAIN /opt/onnxruntime
-  _fact CHAIN /opt/onnxruntime-android
+  local _r
+  while IFS= read -r _r; do _fact CHAIN "${_r}"; done < <(ort_census_chain_roots)
   _fact ALLOW /usr/local/lib/onnxruntime-cpu
   _fact REF "${CHAIN_SHA}" /usr/local/lib/onnxruntime-cpu/lib/libonnxruntime.so.1.30.0 '/opt/onnxruntime|/opt/onnxruntime/include'
   _fact CORE "${CHAIN_SHA}" /usr/local/lib/onnxruntime-cpu/lib/libonnxruntime.so.1.30.0
@@ -156,6 +156,18 @@ t_case "G6: a bundle carrying the chain ORT beside its importer passes (main, ex
 t_assert_eq 0 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" "${_bundle}")" "clean bundle"
 t_assert_contains "$(bash "${CENSUS}" --reference "${_ref}/lib" "${_bundle}" 2>&1)" "ORT census PASS" "says so"
 
+t_case "G6 models an explicit launcher path without rewriting a plugin's ELF"
+_loader_bundle="${_work}/loader-bundle"
+_elf "${_loader_bundle}/lib/libmigraphx-ep.so" libonnxruntime.so.1 "" OrtGetApiBase
+cp "${_ref}/lib/libonnxruntime.so.1" "${_loader_bundle}/lib/"
+t_assert_eq 1 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" "${_loader_bundle}")" "default search stays strict"
+t_assert_eq 0 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" --ld-library-path /lib "${_loader_bundle}")" "explicit launcher path resolves the image core"
+_elf "${_loader_bundle}/first/libonnxruntime.so.1" "" "" "${WINML_SRC}"
+_out="$(bash "${CENSUS}" --reference "${_ref}/lib" --ld-library-path /first:/lib "${_loader_bundle}" 2>&1)"
+t_assert_contains "${_out}" "UNRESOLVED   /lib/libmigraphx-ep.so -- libonnxruntime.so.1 resolves to /first/libonnxruntime.so.1" "earlier foreign core stays fatal"
+mv "${_loader_bundle}/lib/libonnxruntime.so.1" "${_work}/saved-loader-core"
+t_assert_eq 1 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" --ld-library-path /lib "${_loader_bundle}")" "an explicit path cannot supply missing bytes"
+
 t_case "G6: a stale copy, an importer without RUNPATH, a renamed foreign ORT and a foreign wheel fail (exit 1)"
 _elf "${_work}/ref2/lib/libonnxruntime.so.1" "" "" "${CHAIN_SRC}" 'FileVersion 1.31'
 _out="$(bash "${CENSUS}" --reference "${_work}/ref2/lib" "${_bundle}" 2>&1)"
@@ -171,6 +183,28 @@ t_assert_contains "${_out}" "UNRESOLVED   /bin/libhelper.so -- no libonnxruntime
 t_assert_contains "${_out}" "FOREIGN      /lib/libvendored.so -- built under C:\\__w\\1\\s" "renamed, found by content"
 t_assert_contains "${_out}" "FOREIGN      /onnxruntime-1.27.0-cp314-cp314-manylinux_2_28_x86_64.whl!onnxruntime/capi/libonnxruntime.so.1" "a wheel member"
 t_assert_eq 2 "$(t_rc bash "${CENSUS}")" "no directory = usage error"
+
+t_case "a dlopen user's RUNPATH resolves the one versioned core a wheel ships, which must still be the chain's"
+# OrchestrANT's orchestrant._oxidant: no DT_NEEDED, a RUNPATH to the chain wheel's capi, the core under its full version.
+_py="${_work}/py-bundle/site-packages"
+_elf "${_py}/orchestrant/_oxidant.so" "" '$ORIGIN/../onnxruntime/capi' OrtGetApiBase
+mkdir -p "${_py}/onnxruntime/capi"
+cp "${_ref}/lib/libonnxruntime.so.1" "${_py}/onnxruntime/capi/libonnxruntime.so.1.31.1"
+t_assert_eq 0 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle")" "the chain core beside it passes"
+_elf "${_py}/orchestrant/_nopath.so" "" "" OrtGetApiBase
+_out="$(bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle" 2>&1)"
+t_assert_contains "${_out}" "UNRESOLVED   /site-packages/orchestrant/_nopath.so -- no libonnxruntime.so on its ld.so search path" "no RUNPATH stays unresolved"
+rm "${_py}/orchestrant/_nopath.so"
+cp "${_ref}/lib/libonnxruntime.so.1" "${_py}/onnxruntime/capi/libonnxruntime.so.1.30.0"
+t_assert_eq 1 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle")" "two versioned cores name no one file"
+rm "${_py}/onnxruntime/capi/libonnxruntime.so.1.30.0"
+# The amd bundle: the plugin MIGraphX EP's core libonnxruntime.so.1 beside the wheel's full-version core.
+cp "${_ref}/lib/libonnxruntime.so.1" "${_py}/onnxruntime/capi/libonnxruntime.so.1"
+t_assert_eq 0 "$(t_rc bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle")" "the plugin core beside the wheel's names no second one"
+rm "${_py}/onnxruntime/capi/libonnxruntime.so.1"
+_elf "${_py}/onnxruntime/capi/libonnxruntime.so.1.31.1" "" "" "${WINML_SRC}"
+_out="$(bash "${CENSUS}" --reference "${_ref}/lib" "${_work}/py-bundle" 2>&1)"
+t_assert_contains "${_out}" "UNRESOLVED   /site-packages/orchestrant/_oxidant.so -- libonnxruntime.so resolves to /site-packages/onnxruntime/capi/libonnxruntime.so.1.31.1, which is not the chain ORT" "a foreign core stays fatal"
 
 t_case "the fingerprint is a whole NUL-terminated ORT source path; a directory literal is not one"
 # The roots roots_in reads off each buffer ('.' = relative), ';'-separated.
@@ -251,6 +285,96 @@ for _style in gnu sysv; do
   t_assert_contains "${_r}" "USE	/lib/libhelper.so	*	OrtGetApiBase" "an undefined symbol is a reference (${_style})"
   t_assert_contains "${_r}" "exit 0" "resolved to the chain ORT beside it (${_style})"
 done
+
+# A native AMD package: the plugin module must stay the image's bytes, so it has no run path, and the launcher's library path finds the core.
+_pkg="${_work}/package"
+_elf "${_pkg}/lib/libmigraphx-ep.so" libonnxruntime.so.1 "" CreateEpFactories
+cp "${_ref}/lib/libonnxruntime.so.1" "${_pkg}/lib/"
+mkdir -p "${_pkg}/lib/glibc" "${_pkg}/alt"
+_module_res="UNRESOLVED   /lib/libmigraphx-ep.so -- libonnxruntime.so.1 resolves to"
+# _census <census args>...: the census's lines against the reference fixture, then "exit <status>".
+_census() {
+  local out rc
+  out="$(bash "${CENSUS}" --reference "${_ref}/lib" "$@" 2>&1)"
+  rc=$?
+  printf '%s\nexit %s\n' "${out}" "${rc}"
+}
+
+t_case "G6 --library-path: a module without a run path is UNRESOLVED alone and resolves on the launcher's library path"
+t_assert_eq "  UNRESOLVED   /lib/libmigraphx-ep.so -- no libonnxruntime.so.1 on its ld.so search path
+ORT census FAILED: 1 finding(s) in ${_pkg}
+exit 1" "$(_census "${_pkg}")" "without the option, as before"
+t_assert_eq "" "$(_ort_census_tree_args "${_pkg}" "${_ref}/lib" "" | grep -e 'ld-library-path' || true)" "no option, no library path for the probe"
+t_assert_eq "ORT census PASS: every ONNX Runtime binary in ${_pkg} (library path lib/glibc:lib) is the chain build
+exit 0" "$(_census --library-path lib/glibc:lib "${_pkg}")" "passes, and says what it assumed"
+t_assert_eq "/lib/glibc:/lib:/" "$(_ort_census_library_path "${_pkg}" "lib/glibc/:./lib:.")" "the probe gets paths below its root, never host paths"
+mapfile -t _targs < <(_ort_census_tree_args "${_pkg}" "${_ref}/lib" "" /lib/glibc:/lib)
+t_assert_contains "$(_probe "${_targs[@]}" | tr -d '\r')" "RES	/lib/libmigraphx-ep.so	libonnxruntime.so.1	/lib/libonnxruntime.so.1" "found in the bundle's own lib"
+t_assert_contains "$(bash "${CENSUS}" --help)" "[--library-path DIR[:DIR...]] BUNDLE" "the usage names it"
+
+t_case "G6 --library-path: what the import resolves to must still be the chain ORT, in the loader's order"
+_elf "${_pkg}/lib/glibc/libonnxruntime.so.1" "" "" "${WINML_SRC}"
+_r="$(_census --library-path lib/glibc:lib "${_pkg}")"
+t_assert_contains "${_r}" "${_module_res} /lib/glibc/libonnxruntime.so.1, which is not the chain ORT" "the first entry wins, and it is foreign"
+t_assert_contains "${_r}" "ORT census FAILED: 2 finding(s) in ${_pkg} (library path lib/glibc:lib)
+exit 1" "the foreign file and the import, red"
+mv "${_pkg}/lib/glibc/libonnxruntime.so.1" "${_pkg}/lib/libonnxruntime.so.1"
+t_assert_contains "$(_census --library-path lib/glibc:lib "${_pkg}")" "${_module_res} /lib/libonnxruntime.so.1, which is not the chain ORT" "a foreign core beside the module"
+mv "${_pkg}/lib/libonnxruntime.so.1" "${_pkg}/alt/libonnxruntime.so.1"
+cp "${_ref}/lib/libonnxruntime.so.1" "${_pkg}/lib/"
+_elf "${_pkg}/lib/libAccelerANTgine.so" libonnxruntime.so.1 '$ORIGIN' OrtGetApiBase
+t_assert_contains "$(_census --library-path alt:lib "${_pkg}")" "UNRESOLVED   /lib/libAccelerANTgine.so -- libonnxruntime.so.1 resolves to /alt/libonnxruntime.so.1" \
+  "a library path precedes the importer's own RUNPATH"
+rm -f "${_pkg}/alt/libonnxruntime.so.1" "${_pkg}/lib/libAccelerANTgine.so"
+
+t_case "G6 --library-path: a path outside the bundle, a missing one, an empty one and --image are usage errors (exit 2)"
+# _refused <reason> <census args>...: that reason alone, exit 2, and no census ran.
+_refused() { t_assert_eq "check-ort-provenance: --library-path $1"$'\n'"exit 2" "$(_census "${@:2}")" "refused: ${*:2}"; }
+_refused "entry 'lib/nope' is no directory inside ${_pkg}" --library-path lib/nope:lib "${_pkg}"
+_refused "entry '/lib' is absolute; name it relative to the bundle root" --library-path /lib "${_pkg}"
+_refused "entry '${_pkg}/lib' is absolute; name it relative to the bundle root" --library-path "${_pkg}/lib" "${_pkg}"
+_refused "entry '../ref/lib' leaves the bundle" --library-path ../ref/lib "${_pkg}"
+_refused "entry 'lib/../lib' leaves the bundle" --library-path lib/../lib "${_pkg}"
+_refused "needs DIR[:DIR...] with no empty entry, not ''" --library-path '' "${_pkg}"
+_refused "needs DIR[:DIR...] with no empty entry, not 'lib::lib'" --library-path lib::lib "${_pkg}"
+_refused "needs DIR[:DIR...] with no empty entry, not 'lib"$'\n'"lib'" --library-path $'lib\nlib' "${_pkg}"
+_refused "needs DIR[:DIR...] with no empty entry, not ''" "${_pkg}" --library-path
+if t_posix_symlinks; then
+  ln -s "${_ref}/lib" "${_pkg}/out"
+  _refused "entry 'out' is no directory inside ${_pkg}" --library-path out "${_pkg}"
+  rm -f "${_pkg}/out"
+else
+  echo "  note: this host cannot create symlinks; the link-out-of-the-bundle case runs where it can"
+fi
+# The loader opens what a stated directory names: such a name is the hit, and the chain core behind it proves nothing.
+mkdir "${_pkg}/lib/glibc/libonnxruntime.so.1"
+t_assert_contains "$(_census --library-path lib/glibc:lib "${_pkg}")" "${_module_res} /lib/glibc/libonnxruntime.so.1, which is not the chain ORT" \
+  "a directory of the import's name on the stated path ends the search"
+rmdir "${_pkg}/lib/glibc/libonnxruntime.so.1"
+if t_posix_symlinks; then
+  ln -s "${_ref}/lib/libonnxruntime.so.1" "${_pkg}/lib/glibc/libonnxruntime.so.1"
+  t_assert_contains "$(_census --library-path lib/glibc:lib "${_pkg}")" "${_module_res} /lib/glibc/libonnxruntime.so.1, which is not the chain ORT" \
+    "a link out of the bundle ends it too, even to the chain's own file"
+  rm -f "${_pkg}/lib/glibc/libonnxruntime.so.1"
+fi
+t_assert_contains "$(_census --library-path lib/glibc:lib "${_pkg}")" "ORT census PASS" "the clean package passes again"
+_out="$(_ort_census_run() { echo "ORT census ran: $*"; }; ort_census_main --image --library-path lib 2>&1; echo "exit $?")"
+t_assert_eq "check-ort-provenance: --library-path describes a bundle's launcher; --image reads the system's own LD_LIBRARY_PATH
+exit 2" "${_out}" "--image is refused before any scan"
+
+t_case "G6 --library-path: a Python bundle's capi holds the plugin and the chain core its launcher's library path finds"
+_capi=runtime/lib/python3.15/site-packages/onnxruntime/capi
+_pyb="${_work}/python-bundle"
+_elf "${_pyb}/${_capi}/libmigraphx-ep.so" libonnxruntime.so.1 "" CreateEpFactories
+cp "${_ref}/lib/libonnxruntime.so.1" "${_pyb}/${_capi}/libonnxruntime.so.1"
+t_assert_contains "$(_census "${_pyb}")" "UNRESOLVED   /${_capi}/libmigraphx-ep.so -- no libonnxruntime.so.1 on its ld.so search path" \
+  "what OrchestrANT's AMD inventory met, without the path"
+t_assert_contains "$(_census --library-path "${_capi}" "${_pyb}")" "ORT census PASS: every ONNX Runtime binary in ${_pyb} (library path ${_capi})" \
+  "python-app-bundle.sh states capi, which every launcher hands the loader"
+_elf "${_pyb}/${_capi}/libonnxruntime.so.1" "" "" "${WINML_SRC}"
+t_assert_contains "$(_census --library-path "${_capi}" "${_pyb}")" \
+  "UNRESOLVED   /${_capi}/libmigraphx-ep.so -- libonnxruntime.so.1 resolves to /${_capi}/libonnxruntime.so.1, which is not the chain ORT" \
+  "a core there that is not the chain's stays red"
 
 t_case "G1 image mode: ld.so.conf order and LD_LIBRARY_PATH decide which copy an importer gets"
 _img="${_work}/img"
@@ -337,13 +461,16 @@ t_assert_ok test "${_l_gpu:-99999}" -lt "${_l_mv:-0}"
 
 t_case "the manifest follows the chain wheel through repair-wheels.sh: stripped and retagged it verifies, a foreign one never"
 _rw="$(t_fn_src "${TESTS_DIR}/../03-media/runtime/repair-wheels.sh" ort_manifest_rows)" || exit 1
+# The raw census fixture isolates the WebGPU layer; test-onnx-webgpu-delivery.sh exercises its real callbacks.
+_delivery_stub="${_work}/delivery-stub"; mkdir -p "${_delivery_stub}"
+printf '%s\n' 'def prepare_delivery(*args): pass' 'def publish_deliveries(*args): pass' > "${_delivery_stub}/ort_webgpu_delivery.py"
 _fw="${_work}/follow"
 _fwh="${_fw}/opt/wheels"
 _fpfx="${_fw}/usr/local/lib/onnxruntime-cpu"
 _fman="${_fpfx}/ort-provenance.sha256"
 mkdir -p "${_fwh}" "${_fpfx}/wheels"
 # _rows <check|follow>: the extracted rewriter over the fixture wheelhouse and manifest (host paths for a Windows python).
-_rows() { bash -c "${_rw}"$'\n'"python3() { command ${PY} \"\$@\"; }; ort_manifest_rows $1 '$(_ort_host_dir "${_fwh}")' '$(_ort_host_dir "${_fpfx}")/ort-provenance.sha256'"; }
+_rows() { bash -c "${_rw}"$'\n'"python3() { command ${PY} \"\$@\"; }; _SCRIPT_DIR='${_delivery_stub}'; ort_manifest_rows $1 '$(_ort_host_dir "${_fwh}")' '$(_ort_host_dir "${_fpfx}")/ort-provenance.sha256'"; }
 # _whl <dir under the fixture> <wheel name> <member file>: a wheel whose pybind module holds that file's bytes.
 _whl() {
   (cd "${_fw}" && "${PY}" -c 'import sys, zipfile
@@ -402,10 +529,10 @@ t_assert_eq 'ort_manifest_rows check|strip_cross_wheels|ort_manifest_rows follow
 t_assert_contains "$(cat "${_rwf}")" '_ORT_MANIFESTS=(/usr/local/lib/onnxruntime-*/ort-provenance.sha256)'
 t_assert_ok bash -c 'for m in $1; do case "${m}" in /usr/local/lib/onnxruntime-*/ort-provenance.sha256 | /usr/local/lib/onnxruntime-*/ort-provenance-free-threaded.sha256) ;; *) exit 1 ;; esac; done' _ \
   "${_ORT_CENSUS_MANIFESTS}"
-_l_rep="$(grep -n -e 'runtime/repair-wheels.sh &&' "${TESTS_DIR}/../../Dockerfile.media" | cut -d: -f1 || true)"
-_l_ver="$(grep -n -e 'runtime/verify-wheels.sh &&' "${TESTS_DIR}/../../Dockerfile.media" | cut -d: -f1 || true)"
-_l_col="$(grep -n -e 'runtime/collect-artifacts.sh &&' "${TESTS_DIR}/../../Dockerfile.media" | cut -d: -f1 || true)"
-_l_ins="$(grep -n -e 'uv pip install --no-deps /opt/wheels/\*\.whl' "${TESTS_DIR}/../../Dockerfile.media" | cut -d: -f1 || true)"
+_l_rep="$(grep -n -e 'runtime/repair-wheels.sh &&' "${TESTS_DIR}/../03-media/runtime/finalize-media.sh" | cut -d: -f1 || true)"
+_l_ver="$(grep -n -e 'runtime/verify-wheels.sh &&' "${TESTS_DIR}/../03-media/runtime/finalize-media.sh" | cut -d: -f1 || true)"
+_l_col="$(grep -n -e 'runtime/collect-artifacts.sh &&' "${TESTS_DIR}/../03-media/runtime/finalize-media.sh" | cut -d: -f1 || true)"
+_l_ins="$(grep -n -e 'uv pip install --no-deps /opt/wheels/\*\.whl' "${TESTS_DIR}/../03-media/runtime/finalize-media.sh" | cut -d: -f1 || true)"
 t_assert_ok test "${_l_col:-0}" -gt 0
 t_assert_ok test "${_l_col:-0}" -lt "${_l_rep:-0}"
 t_assert_ok test "${_l_rep:-99999}" -lt "${_l_ver:-0}"
@@ -420,11 +547,17 @@ t_assert_contains "${_cc}" 'mapfile -t args < <(ort_census_image_args)' "image a
 t_assert_contains "${_cc}" 'ort_census_verdicts "${probe}" "${armed}" "${target_arch}"' "armed STAMP and arch-scoped exemptions"
 t_assert_contains "${_cc}" '*) bad=$((bad + 1)); fail "ORT census:' "every non-EXEMPT verdict fails"
 _ia="$(ort_census_image_args | tr '\n' ' ')"
-for _want in '--image' '--ref /usr/local/lib/onnxruntime-cpu' '--ref /usr/local/lib/onnxruntime-gpu' '--ref /opt/android/onnxruntime' \
+for _want in '--image' '--ref /usr/local/lib/onnxruntime-cpu' '--ref /usr/local/lib/onnxruntime-gpu' '--ref /opt/android/onnxruntime' '--ref /usr/local/lib/onnxruntime-ep-qnn' \
   '--ref-manifest /usr/local/lib/onnxruntime-cpu/ort-provenance.sha256' '--core /usr/local/lib/onnxruntime-cpu/lib/libonnxruntime.so.1' \
-  '--chain-root /opt/onnxruntime' '--contract genai|'; do
+  '--chain-root /opt/onnxruntime' '--contract genai|' '--contract amdgpu-ep|libmigraphx-ep.so|'; do
   t_assert_contains "${_ia}" "${_want}" "image args carry ${_want}"
 done
+
+t_case "the plugin QNN EP, built from the fork under its work dir, is chain bytes, not FOREIGN (the second arm64 proof chain failed here)"
+_qnn_ref="$(_v "$(_base; _fact REF "${FOREIGN_SHA}" /usr/local/lib/onnxruntime-ep-qnn/lib/libonnxruntime_providers_qnn.so '/tmp/onnxruntime-ep-qnn/seeds/onnxruntime-qnn|/tmp/onnxruntime-ep-qnn/build/Release/_deps/ort_core-src'; _done)")"
+t_assert_eq 0 "$(printf '%s\n' "${_qnn_ref}" | grep -c 'FOREIGN' || true)" "${_qnn_ref}"
+t_assert_contains "$(_v "$(_base; _fact REF "${FOREIGN_SHA}" /usr/local/lib/onnxruntime-ep-qnn/lib/libonnxruntime_providers_qnn.so '/tmp/somewhere-else/onnxruntime-qnn'; _done)")" \
+  "FOREIGN	/usr/local/lib/onnxruntime-ep-qnn/lib/libonnxruntime_providers_qnn.so	the chain reference itself was built under /tmp/somewhere-else/onnxruntime-qnn" "another work dir is not the chain"
 
 t_case "the declared chain roots are where the chain builds ORT"
 _common="$(cat "${TESTS_DIR}/../03-media/build/onnxruntime/build/lib/common.sh")"

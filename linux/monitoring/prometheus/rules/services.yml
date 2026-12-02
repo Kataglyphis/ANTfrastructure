@@ -1,0 +1,42 @@
+# The services a host serves, checked by the blackbox exporter (../../README.md#services).
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: probe_success == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} does not answer"
+
+      # Let's Encrypt's short-lived certificates last under 7 days and Caddy renews them at about 2.2 days left; under 36 hours means renewal failed.
+      - alert: CertificateExpiresSoon
+        # Caddy's own CA issues 12-hour certificates and renews them by itself; those are not counted.
+        expr: probe_ssl_earliest_cert_expiry{module!="https_local_ca"} - time() < 36 * 3600
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "The certificate of {{ $labels.instance }} expires in {{ $value | humanizeDuration }}"
+
+      # The router's own view (fleet-textfile.sh fritzbox on pi-1) and the probes host: internet agree; one outage, one alert.
+      - alert: InternetDown
+        expr: fleet_fritzbox_connected == 0 or fleet_fritzbox_link_up == 0
+        for: 3m
+        labels: {severity: critical, host: internet}
+        annotations:
+          summary: "The internet connection is down (the router reports it)"
+
+      - alert: RouterUnreachable
+        expr: fleet_fritzbox_up == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "The router does not answer its UPnP status"
+
+      # The connection's uptime starts again: a reconnect, which the line may also do once a night by itself.
+      - alert: InternetReconnected
+        expr: resets(fleet_fritzbox_connection_uptime_seconds[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The internet connection came up again just now"
+

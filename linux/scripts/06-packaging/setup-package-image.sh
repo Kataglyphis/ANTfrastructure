@@ -141,6 +141,10 @@ select_dev_packages() {
     # What consumer lanes installed per run: lavapipe, perf (26.04's linux-perf), libprofiler, jq, Xvfb; ripgrep for searches.
     append_available_packages _sdp_out mesa-vulkan-drivers linux-perf \
         libgoogle-perftools-dev jq xvfb ripgrep
+    # Intel's free GPU user space; amd64 only by arch, since ports' apt-cache shows intel-media-va-driver with no candidate.
+    if [ "$(dpkg --print-architecture)" = amd64 ]; then
+        append_available_packages _sdp_out intel-media-va-driver libmfx-gen1.2 intel-opencl-icd
+    fi
 
     # Never libgstreamer*-dev: ours is source-built, the distro one purged.
 
@@ -149,6 +153,14 @@ select_dev_packages() {
 
     # Gradle needs a JDK; by name, since a silently skipped JDK ships an Android SDK that builds nothing.
     _sdp_out+=("${JDK_PACKAGE:?JDK_PACKAGE is required (01-core/versions.env)}")
+
+    # By name on every arch: lanes read peak RSS from /usr/bin/time -v, which bash's time keyword cannot print.
+    _sdp_out+=(time)
+
+    # CON239 (owner 2026-11-17): a push type-checks OxidANT for Windows on the GNU target, whose ring needs mingw's C.
+    if [ "$(dpkg --print-architecture)" = amd64 ]; then
+        _sdp_out+=(gcc-mingw-w64-x86-64)
+    fi
 }
 
 # A JAVA_HOME that survives JDK bumps. See docs/consumer-image-contract.md § The Android lane needs a JDK
@@ -270,7 +282,8 @@ ensure_native_rust_toolchain() {
     if [ -d "${CARGO_HOME:?}" ]; then
         find "${CARGO_HOME}" -mindepth 1 -maxdepth 1 ! -name registry -exec rm -rf {} +
     fi
-    RUST_INSTALL_CARGO_C=0 BUILD_MODE=native bash /opt/scripts/toolchain/install-rust.sh
+    # rustup's default TLS download aborts under qemu-user; curl does not: docs/failure-modes.md
+    RUSTUP_USE_CURL=1 RUST_INSTALL_CARGO_C=0 BUILD_MODE=native bash /opt/scripts/toolchain/install-rust.sh
 }
 
 # Only what root owns: chown -R would copy whole trees up. See docs/artifact-copy-completeness.md § The rust toolchain must be writable by the runtime user
@@ -477,6 +490,15 @@ install_cargo_qa_tools() {
         install_web_lane_prebuilt "${name}" "${version}" \
             || { echo "ERROR: ${name} ${version} did not install from its pinned release binary" >&2; return 1; }
     done
+    # cargo-mutants publishes an x86_64 Linux binary only, and OxidANT's weekly job that runs it is amd64 (CON238).
+    if [ "$(uname -m)" != x86_64 ]; then
+        echo "NOTE: no upstream cargo-mutants binary for $(uname -m); not shipping it"
+        return 0
+    fi
+    version="$(_versions_env_value CARGO_MUTANTS_VERSION)"
+    [ -n "${version}" ] || { echo "ERROR: no cargo-mutants version in versions.env" >&2; return 1; }
+    install_web_lane_prebuilt cargo-mutants "${version}" \
+        || { echo "ERROR: cargo-mutants ${version} did not install from its pinned release binary" >&2; return 1; }
 }
 
 # The free-threaded twin of PYTHON_VERSION for the X.Yt legs (CON66). See docs/consumer-image-contract.md § The free-threaded Python
@@ -533,6 +555,10 @@ _web_lane_asset_url() {
         cargo-tarpaulin)
             printf 'https://github.com/xd009642/tarpaulin/releases/download/%s/cargo-tarpaulin-%s.tar.gz' \
                 "${version}" "${target}" ;;
+        cargo-mutants)
+            # Its one Linux build is glibc, not musl.
+            printf 'https://github.com/sourcefrog/cargo-mutants/releases/download/v%s/cargo-mutants-%s.tar.gz' \
+                "${version}" "${target/-musl/-gnu}" ;;
     esac
 }
 
@@ -551,6 +577,7 @@ _web_lane_asset_sha() {
         cargo-deny:aarch64)                  key=CARGO_DENY_LINUX_AARCH64_SHA256 ;;
         cargo-tarpaulin:x86_64)              key=CARGO_TARPAULIN_LINUX_X86_64_SHA256 ;;
         cargo-tarpaulin:aarch64)             key=CARGO_TARPAULIN_LINUX_AARCH64_SHA256 ;;
+        cargo-mutants:x86_64)                key=CARGO_MUTANTS_LINUX_X86_64_SHA256 ;;
         *) return 0 ;;
     esac
     _versions_env_value "${key}"

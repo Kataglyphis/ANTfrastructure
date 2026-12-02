@@ -22,6 +22,7 @@ Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name '
 $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $PSScriptRoot
 
 $FfmpegVersion = Get-SourceBuildVersion -Value $FfmpegVersion -EnvironmentVariables @('FFMPEG_VERSION') -DefaultValue 'n9.0.2'
+$ffmpegSha256 = Get-SourceBuildVersion -EnvironmentVariables @('FFMPEG_SHA256') -DefaultValue 'cb3432eba99ce67f4ef6381c2fdbc0483d796f9e36d16c2b0cc0b7f9a71b46e8'
 $prefix = Join-Path $InstallDir 'ffmpeg'
 $ffmpegDir = Join-Path $prefix 'bin'
 
@@ -257,21 +258,37 @@ function Install-FfmpegAmfHeader {
     return $headerDir
 }
 
+# A tag's archive by its decompressed tar stream, the hash Linux checks too: GitHub may re-gzip the same tar.
+function Assert-FfmpegTarballStream {
+    param([string]$Path, [string]$Expected, [string]$Tag)
+    if ($Expected -cnotmatch '^[0-9a-f]{64}$') { throw "FFmpeg $Tag is a pinned tag: FFMPEG_SHA256 in versions.env must name its archive's stream hash" }
+    $file = [IO.File]::OpenRead($Path)
+    $stream = [IO.Compression.GZipStream]::new($file, [IO.Compression.CompressionMode]::Decompress)
+    try { $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant() }
+    finally { $stream.Dispose(); $file.Dispose() }
+    if ($actual -cne $Expected) { throw "FFmpeg $Tag archive is not the pinned one: its stream sha256 is $actual, FFMPEG_SHA256 is $Expected" }
+    Write-Host "FFmpeg $Tag archive matches FFMPEG_SHA256 (stream $actual)"
+}
+
 function Get-FfmpegSourceTree {
-    param([string]$FfmpegVersion, [string]$SourceDir, [string]$tarballPath)
+    param([string]$FfmpegVersion, [string]$SourceDir, [string]$tarballPath, [string]$Sha256)
     Switch-BuildPhase '1. download + extract'
     Write-Host "Downloading FFmpeg $FfmpegVersion..."
+    $url = "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FfmpegVersion.tar.gz"
     if ($FfmpegVersion -in @('main', 'master', 'develop')) {
+        $url = "https://github.com/FFmpeg/FFmpeg/archive/refs/heads/$FfmpegVersion.tar.gz"
         try {
-            Invoke-DownloadWithRetry -Url "https://github.com/FFmpeg/FFmpeg/archive/refs/heads/$FfmpegVersion.tar.gz" -DestinationPath $tarballPath -Description "FFmpeg $FfmpegVersion tarball"
+            Invoke-DownloadWithRetry -Url $url -DestinationPath $tarballPath -Description "FFmpeg $FfmpegVersion tarball"
         } catch {
             # FFmpeg GitHub mirror uses 'master' as default branch; fall back if branch not found
             Write-Warning "FFmpeg branch '$FfmpegVersion' not found, trying 'master'..."
-            Invoke-DownloadWithRetry -Url 'https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz' -DestinationPath $tarballPath -Description 'FFmpeg master tarball'
+            $url = 'https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz'
+            Invoke-DownloadWithRetry -Url $url -DestinationPath $tarballPath -Description 'FFmpeg master tarball'
             $FfmpegVersion = 'master'
         }
     } else {
-        Invoke-DownloadWithRetry -Url "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FfmpegVersion.tar.gz" -DestinationPath $tarballPath -Description "FFmpeg $FfmpegVersion tarball"
+        Invoke-DownloadWithRetry -Url $url -DestinationPath $tarballPath -Description "FFmpeg $FfmpegVersion tarball"
+        Assert-FfmpegTarballStream -Path $tarballPath -Expected $Sha256 -Tag $FfmpegVersion
     }
     Write-Host "Extracting tarball..."
     $srcDir = Expand-SourceTarball -Archive $tarballPath -Destination $SourceDir
@@ -279,7 +296,7 @@ function Get-FfmpegSourceTree {
 
     # Without a repo, Invoke-SourcePatch's probe writes stderr, which PS 5.1 under EAP=Stop makes terminating.
     Initialize-ExtractedGitRepo -Path $srcDir
-    return @{ SourceDir = $srcDir; Version = $FfmpegVersion }
+    return @{ SourceDir = $srcDir; Version = $FfmpegVersion; Url = $url }
 }
 
 function Set-FfmpegVersionFiles {
@@ -487,6 +504,9 @@ function Get-FfmpegConfigurePlan {
         $ffUseLauncher = [bool]($ffSccache -and (Test-SccacheRemoteConfigured) -and $env:FFMPEG_SCCACHE -ne '0')
         Write-Host "FFmpeg toolchain: clang-cl + lld-link (overriding the msvc preset's cc/ld; make-time sccache launcher: $ffUseLauncher)"
         $confFlags += '--toolchain=msvc', "--cc=clang-cl$ffCcTargetFlag", '--ld=lld-link'
+        # The amd64 floor (CON265); empty on arm64.
+        $ffIsa = Get-WindowsTargetSimdFlags -Arch $ffTargetArch
+        if ($ffIsa) { $confFlags += "--extra-cflags=$ffIsa" }
         # Unset, makedef runs the first llvm-nm bash finds, and a DLL can end up exporting nothing.
         $ffLlvmNm = Get-FfmpegLlvmNm (Get-Command clang-cl.exe -ErrorAction Stop).Source
         $env:LLVM_NM = ConvertTo-MsysPath $ffLlvmNm
@@ -494,6 +514,8 @@ function Get-FfmpegConfigurePlan {
     } else {
         Write-Host 'FFmpeg toolchain: msvc (cl.exe + link.exe)'
         $confFlags += '--toolchain=msvc'
+        # cl.exe has no -march: /arch:AVX2 is the nearest it gets to the x86-64-v3 floor (CON265).
+        if ($ffTargetArch -eq 'amd64') { $confFlags += '--extra-cflags=/arch:AVX2' }
     }
     $confFlags += @(Get-FfmpegCrossConfigArgs -ffCross $ffCross -ffTargetArch $ffTargetArch -ffCcTargetFlag $ffCcTargetFlag)
 
@@ -784,6 +806,24 @@ function Install-FfmpegImportLibs {
     }
 }
 
+# The GPL texts and exact sources of FFmpeg and its static codecs beside the binaries; see docs/consumer-image-contract.md § The FFmpeg source offer
+function Publish-FfmpegSourceOffer {
+    param([string]$prefix, [string]$ffmpegDir, $source, [string]$tarballPath, $ffCodecs)
+    if ($env:FFMPEG_SOURCE_BUILD -eq '0') {
+        Write-Warning 'FFmpeg source offer: none for the prebuilt fallback, whose sources are not this build''s; the smoke gate refuses the image'
+        return
+    }
+    $offerModule = Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name 'WindowsSourceOffer.Build.psm1'
+    Import-Module $offerModule -DisableNameChecking
+    $ffmpeg = @{ Name = 'ffmpeg'; Version = $source.Version; Url = $source.Url
+        Archive = $tarballPath; ArchiveName = "ffmpeg-$($source.Version).tar.gz"; NoticeDir = $source.SourceDir }
+    $binaries = @(Get-ChildItem -LiteralPath $ffmpegDir -File | Where-Object Extension -in '.dll', '.exe' | ForEach-Object { "bin\$($_.Name)" })
+    $build = @((Join-Path $PSScriptRoot 'Build-FfmpegFromSource.ps1'), (Join-Path $PSScriptRoot 'Build-FfmpegCodecs.ps1')) +
+        @(Get-ChildItem -LiteralPath (Join-Path $scriptAssetRoot 'patches\ffmpeg') -File -Filter '*.patch' | ForEach-Object FullName)
+    $manifest = Publish-NativeSourceOffer -Root $prefix -Owner 'ffmpeg' -File $binaries -Component (@($ffmpeg) + @($ffCodecs.Components)) -BuildFile $build
+    Write-Host "FFmpeg source offer: $($binaries.Count) binaries, $(1 + @($ffCodecs.Components).Count) source archive(s) -> $manifest"
+}
+
 function Invoke-FfmpegPyavWheel {
     param([string]$prefix, [bool]$ffCross, [string]$SourceDir)
     # PyAV from sdist against this FFmpeg: PyPI's wheel bundles an avdevice that imports AVICAP32.dll, absent from Server Core.
@@ -804,7 +844,7 @@ function Invoke-FfmpegPyavWheel {
     Install-CpythonPip -Python $py
     Initialize-PythonPlatformTag | Out-Null
     # One Cython in both media branches: the fan-in refuses a distribution at two versions.
-    Install-CpythonPipPin -Python $py -Name cython, setuptools, wheel
+    Install-CpythonPipPin -Python $py -Name cython, setuptools, wheel, packaging
     $pyavSrcRoot = 'C:\temp\pyav-src'
     New-Item -Path $pyavSrcRoot -ItemType Directory -Force | Out-Null
     Invoke-CpythonPip -Python $py -Arguments @('download', "av==$pyavVersion", '--no-binary', ':all:', '--no-deps', '--no-build-isolation', '-d', $pyavSrcRoot)
@@ -852,7 +892,7 @@ New-Item -Path $SourceDir -ItemType Directory -Force | Out-Null
 # Phase brackets via trap, not a whole-body try/catch, so a failure names its phase.
 trap { Complete-SourceBuildFailure -Label 'ffmpeg' -ErrorRecord $_; break }
 
-$source = Get-FfmpegSourceTree -FfmpegVersion $FfmpegVersion -SourceDir $SourceDir -tarballPath $tarballPath
+$source = Get-FfmpegSourceTree -FfmpegVersion $FfmpegVersion -SourceDir $SourceDir -tarballPath $tarballPath -Sha256 $ffmpegSha256
 $srcDir = $source.SourceDir
 $FfmpegVersion = $source.Version
 
@@ -938,6 +978,8 @@ Install-FfmpegImportLibs -ffmpegDir $ffmpegDir -prefix $prefix -srcDir $srcDir -
 # G2: the tree (compat\onnx is the chain's headers), config.mak and config.log hold the chain ORT only; a pass stamps it for G1.
 Assert-ChainOrtOnly -Consumer 'ffmpeg' -OrtRoot $onnxRuntimeDir -TreeRoot $SourceDir -Shim (Join-Path $srcDir 'compat\onnx') `
     -Record (Join-Path $srcDir 'ffbuild\config.mak') -Log (Join-Path $srcDir 'ffbuild\config.log')
+
+Publish-FfmpegSourceOffer -prefix $prefix -ffmpegDir $ffmpegDir -source $source -tarballPath $tarballPath -ffCodecs $ffCodecs
 
 Remove-SourceBuildTree -Path $SourceDir
 

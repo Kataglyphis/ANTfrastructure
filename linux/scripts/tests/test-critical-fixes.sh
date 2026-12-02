@@ -43,7 +43,8 @@ F
   } | _write "${d}/linux/scripts/01-core/cross-stage-build.sh"
   install -D -m 0644 "${TESTS_DIR}/../01-core/compiler-cache.sh" "${d}/linux/scripts/01-core/compiler-cache.sh"
   install -D -m 0644 "${TESTS_DIR}/../01-core/compiler-cache-utils.sh" "${d}/linux/scripts/01-core/compiler-cache-utils.sh"
-  _write "${d}/linux/scripts/01-core/runtime-build-fns.sh" <<'F'
+  : | _write "${d}/linux/scripts/01-core/runtime-build-fns.sh"
+  _write "${d}/linux/scripts/01-core/runtime-push.sh" <<'F'
 runtime_push_tag() {
   _runtime_push_attempt "$1"
 }
@@ -64,6 +65,9 @@ F
   _write "${d}/linux/scripts/02-toolchain/build-gcc.sh" <<'F'
     riscv64-*)
       cfg+=("--with-isa-spec=${RISCV_GCC_ISA_SPEC-20191213}")
+      ;;
+    x86_64-*)
+      cfg+=("--with-arch=${X86_64_GCC_ARCH-x86-64-v3}" "--with-tune=${X86_64_GCC_TUNE-generic}")
       ;;
 if ! grep -q -- '-nostdinc++' src/c++23/Makefile.in; then
   sed -i 's|@AM_CXXFLAGS@|-std=gnu++23 -nostdinc++|' src/c++23/Makefile.in \
@@ -166,12 +170,17 @@ ENV ORT_SKIP_DOWNLOAD=1
 ENV ORT_DYLIB_PATH=${ONNXRUNTIME_OUTPUT_DIR}/lib/libonnxruntime.so
 F
   for r in build/opencv/build-opencv.sh build/ffmpeg/build-ffmpeg.sh build/gstreamer/common/build-gstreamer-stage.sh \
-           "verify-genai-ort.sh --src-dir /opt/onnxruntime-genai"; do
+           "verify-genai-ort.sh --src-dir /opt/onnxruntime-genai" "build/onnxruntime/build/35-build-migraphx-plugin-ep.sh build" \
+           "build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh build"; do
     printf 'RUN --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \\\n    bash /opt/scripts/03-media/%s\n' "${r}"
   done | _write "${d}/linux/Dockerfile.media"
   printf 'ORT_CHAIN_SOURCE_ROOTS=(/opt/onnxruntime)\nort_assert_chain_only() { :; }\n' | _write "${m}/ort-provenance.sh"
   printf '  ort_assert_chain_only genai --stamp "${out}/ort-provenance/genai.json" --tree "${src}" "${g2[@]}"\n' \
     | _write "${m}/verify-genai-ort.sh"
+  printf '  ort_assert_chain_only amdgpu-ep --stamp "${MGXEP_OUTPUT_DIR}/ort-provenance/amdgpu-ep.json" --tree "${work}" || err "gate"\n' \
+    | _write "${m}/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh"
+  printf '  ort_assert_chain_only tensorrt-ep --stamp "${TRTEP_OUTPUT_DIR}/ort-provenance/tensorrt-ep.json" --tree "${work}" || err "gate"\n' \
+    | _write "${m}/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh"
   printf '        "-DWITH_ONNXRUNTIME=ON"\n        "-DHAVE_ONNXRUNTIME=1"\n        "-DDOWNLOAD_ONNXRUNTIME=OFF"\n' \
     | _write "${m}/build/opencv/opencv-ort.sh"
   _write "${m}/build/opencv/build-opencv.sh" <<'F'
@@ -299,13 +308,16 @@ fix7 — cache shape, the always-sccache decision, base pin, non-root, apt retry
 fix7 — cache shape, the always-sccache decision, base pin, non-root, apt retry, mount scope	linux/Dockerfile.base	s|source=linux/scripts/01-core,target=|source=linux/scripts,target=|	re-introduced a whole-tree scripts bind mount
 fix7 — cache shape, the always-sccache decision, base pin, non-root, apt retry, mount scope	linux/Dockerfile.torch	1i RUN bash /opt/scripts/06-packaging/smoke-vulkan.sh	no full Vulkan SDK here
 fix8 — push retry, the transient classifier itself, and per-run stage logs	linux/scripts/01-core/cross-stage-build.sh	s|PUSH_MAX_ATTEMPTS|PUSH_ATTEMPTS|g	lost the transient push-retry
-fix8 — push retry, the transient classifier itself, and per-run stage logs	linux/scripts/01-core/runtime-build-fns.sh	s|# retry policy lives in runtime_push_tag.*|# reports the push rc|	has a bare (unretried) image push
+fix8 — push retry, the transient classifier itself, and per-run stage logs	linux/scripts/01-core/runtime-push.sh	s|# retry policy lives in runtime_push_tag.*|# reports the push rc|	has a bare (unretried) image push
 fix8 — push retry, the transient classifier itself, and per-run stage logs	linux/scripts/build-runtime-manifest.sh	s|^retry |run |	manifest push is not retried
 fix8 — push retry, the transient classifier itself, and per-run stage logs	linux/scripts/01-core/cross-stage-build.sh	s|^_cross_stage_push_error_is_transient() {|_renamed_classifier() {|	could not extract _cross_stage_push_error_is_transient
 fix8 — push retry, the transient classifier itself, and per-run stage logs	linux/scripts/01-core/cross-stage-build.sh	s|'use of closed network connection.*|'NEVER_MATCHES_ANYTHING'|	no longer flags network drops as transient
 fix8 — push retry, the transient classifier itself, and per-run stage logs	linux/scripts/01-core/cross-stage-build.sh	s|'use of closed network connection.*|'.'|	wrongly treats a build error as transient
 fix8 — push retry, the transient classifier itself, and per-run stage logs	linux/scripts/01-core/cross-stage-build.sh	s|${CROSS_RUN_ID}|run|	lost per-run log truncation
 fix9 — the riscv64 ISA-spec pin, the torch-less sentinel, both benign-noise classifiers	linux/scripts/02-toolchain/build-gcc.sh	s|--with-isa-spec=|--with-arch=|	lost the riscv64 ISA-spec pin
+fix9 — the riscv64 ISA-spec pin, the torch-less sentinel, both benign-noise classifiers	linux/scripts/02-toolchain/build-gcc.sh	s|X86_64_GCC_ARCH-x86-64-v3}|X86_64_GCC_ARCH-x86-64}|	lost the amd64 x86-64-v3 baseline
+fix9 — the riscv64 ISA-spec pin, the torch-less sentinel, both benign-noise classifiers	linux/scripts/02-toolchain/build-gcc.sh	s|X86_64_GCC_TUNE-generic}|X86_64_GCC_TUNE-znver5}|	lost the amd64 x86-64-v3 baseline
+fix9 — the riscv64 ISA-spec pin, the torch-less sentinel, both benign-noise classifiers	linux/scripts/02-toolchain/build-gcc.sh	s|^    x86_64-\*)|    i686-*)|	lost the amd64 x86-64-v3 baseline
 fix9 — the riscv64 ISA-spec pin, the torch-less sentinel, both benign-noise classifiers	linux/scripts/06-packaging/setup-torch-venv.sh	s|.torch-missing|.torch-absent|	lost the torch-less sentinel
 fix9 — the riscv64 ISA-spec pin, the torch-less sentinel, both benign-noise classifiers	linux/scripts/03-media/runtime/repair-wheels.sh	s|too-recent versioned symbols|glibc mismatch|	lost the benign-auditwheel classifier
 fix9 — the riscv64 ISA-spec pin, the torch-less sentinel, both benign-noise classifiers	linux/scripts/06-packaging/swap-native-gcc.sh	s|invalid -march=|bad march|	lost the benign -march classifier
@@ -362,6 +374,8 @@ windows/scripts/build/Build-FfmpegFromSource.ps1	$a Assert-ChainOrtOnly -Consume
 windows/scripts/build/Build-OpencvFromSource.ps1	/Get-OpencvOrtConfigureFinding -Log/d	calls Get-OpencvOrtConfigureFinding exactly once
 linux/scripts/03-media/build/opencv/build-opencv.sh	/ort_assert_chain_only/d	build-opencv.sh calls ort_assert_chain_only exactly once
 linux/scripts/03-media/verify-genai-ort.sh	/ort_assert_chain_only/d	verify-genai-ort.sh calls ort_assert_chain_only exactly once
+linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh	/ort_assert_chain_only/d	35-build-migraphx-plugin-ep.sh calls ort_assert_chain_only exactly once
+linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh	/ort_assert_chain_only/d	37-build-tensorrt-plugin-ep.sh calls ort_assert_chain_only exactly once
 linux/scripts/03-media/build/opencv/build-opencv.sh	/opencv_ort_assert_configure/d	calls opencv_ort_assert_configure exactly once
 linux/scripts/03-media/runtime/validate-media-runtime.sh	/ort_dpkg_gate/d	calls ort_dpkg_gate exactly once
 windows/Dockerfile.media-builder	/WindowsOrtProvenance/d	every consumer RUN mounts its G2 helper

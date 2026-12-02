@@ -1,0 +1,11 @@
+[Unit]
+Description=Write the pending-upgrade metric every hour
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=10min
+Unit=fleet-textfile@apt.service
+
+[Install]
+WantedBy=timers.target

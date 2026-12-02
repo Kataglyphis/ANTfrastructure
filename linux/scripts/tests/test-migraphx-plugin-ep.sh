@@ -1,17 +1,9 @@
 #!/usr/bin/env bash
 # 35-build-migraphx-plugin-ep.sh's pins, seed gate, archive handling and library verdict; no download, no compiler, no GPU.
 set -u
-TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${TESTS_DIR}/test-harness.sh"
-EP="${TESTS_DIR}/../03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh"
-ENVF="${TESTS_DIR}/../01-core/versions.env"
-_T="$(mktemp -d)"
-trap 'rm -rf "${_T}"' EXIT
-# shellcheck source=../03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh
-source "${EP}"
-# shellcheck source=../01-core/load-versions-env.sh
-source "${TESTS_DIR}/../01-core/load-versions-env.sh"
-load_versions_env "${ENVF}"
+EP_SCRIPT=35-build-migraphx-plugin-ep.sh
+# shellcheck source=linux/scripts/tests/plugin-ep-fixture.sh
+source "$(dirname "${BASH_SOURCE[0]}")/plugin-ep-fixture.sh"
 
 # src/CMakeLists.txt of onnxruntime-ep-amdgpu at 58afd43b (2026-11-02), recorded: the eleven declarations, eigen/d3dx12/boost under if(USE_DML).
 cp "${TESTS_DIR}/fixtures/onnxruntime-ep-amdgpu-CMakeLists.txt" "${_T}/CMakeLists.txt"
@@ -86,8 +78,15 @@ mkdir -p "${_T}/ort/lib" "${_T}/ort/include" && : > "${_T}/ort/include/onnxrunti
 p="$(mgxep_ort_prefix "${_T}/ort" "${_T}/ortp")"
 t_assert_contains "$(cat "${p}/lib/cmake/onnxruntime/onnxruntimeConfig.cmake")" "IMPORTED_LOCATION \"${_T}/ort/lib/libonnxruntime.so.1.31.1\""
 t_assert_eq "${_T}/ort/lib/libonnxruntime.so.1.31.1" "$(readlink -f "${p}/lib/libonnxruntime.so.1")" "the SONAME link the module NEEDs"
+t_assert_eq "${_T}/ort/lib/libonnxruntime.so.1.31.1" "$(readlink -f "${p}/lib/libonnxruntime.so")" "the unversioned name the TensorRT plugin's find_library wants"
+t_assert_eq /usr/local/lib/onnxruntime-cpu "${MGXEP_ORT_DIR}" "the rocm image's only ORT is the CPU build"
 rm -rf "${_T}/noort"; mkdir -p "${_T}/noort/lib"
 t_assert_contains "$(mgxep_ort_prefix "${_T}/noort" "${_T}/noortp" 2>&1)" "no libonnxruntime.so.N"
+
+t_case "the export check survives a module with thousands of dynamic symbols under pipefail (grep -q closed the pipe on the TensorRT plugin)"
+# A readelf stand-in that names the first entry point early and then writes far past the pipe buffer: a -q grep's early exit kills it with SIGPIPE.
+printf 'x' > "${_T}/big.so"
+t_assert_eq 0 "$(bash -c 'set -o pipefail; source "$1"; readelf() { printf "   2: 0 0 FUNC GLOBAL DEFAULT 11 CreateEpFactories\n"; seq 1 200000 | sed "s/^/   1: 0 0 FUNC GLOBAL DEFAULT 11 sym/"; printf "   3: 0 0 FUNC GLOBAL DEFAULT 11 ReleaseEpFactory@@VERS_1.0\n"; }; plugin_ep_exports_ok "$2"; echo $?' _ "${EP}" "${_T}/big.so" 2>&1 | tail -n 1)" "both exports found, no SIGPIPE"
 
 t_case "the library verdict wants both plugin exports and a resolvable closure"
 mkdir -p "${_T}/bin"; printf 'x' > "${_T}/libmigraphx-ep.so"
@@ -99,6 +98,7 @@ cat > "${_T}/bin/ldd" <<'EOF'
 #!/usr/bin/env bash
 printf '\tlibmigraphx_c.so.3 => /opt/rocm/lib/libmigraphx_c.so.3 (0x1)\n'
 [ -z "${FAKE_MISSING:-}" ] || printf '\t%s => not found\n' "${FAKE_MISSING}"
+exit "${FAKE_LDD_RC:-0}"
 EOF
 chmod +x "${_T}/bin/readelf" "${_T}/bin/ldd"
 _v() { PATH="${_T}/bin:${PATH}" FAKE_EXPORTS="$1" FAKE_MISSING="$2" mgxep_verify_library "${_T}/libmigraphx-ep.so" 2>&1; }
@@ -107,7 +107,58 @@ t_assert_eq "" "$(_v 'CreateEpFactories@@VERS_1.0 ReleaseEpFactory@@VERS_1.0 Get
 t_assert_contains "$(_v 'CreateEpFactoriesX@@VERS_1.0 ReleaseEpFactory@@VERS_1.0' '')" "does not export CreateEpFactories"
 t_assert_contains "$(_v 'CreateEpFactories' '')" "does not export ReleaseEpFactory"
 t_assert_contains "$(_v 'CreateEpFactories ReleaseEpFactory' 'libonnxruntime.so.1')" "cannot resolve: libonnxruntime.so.1"
+out="$(FAKE_LDD_RC=42 _v 'CreateEpFactories ReleaseEpFactory' '')"; rc=$?
+t_assert_eq 1 "${rc}" "a failed ldd cannot prove a resolved closure"
+t_assert_contains "${out}" 'closure inspection failed (status 42)'
 t_assert_contains "$(mgxep_verify_library "${_T}/absent.so" 2>&1)" "is missing"
+
+t_case "the real source phase applies node ownership before seeding and retains patch failures under conditionals"
+_mgx_sources_fixture() (
+  local node_tree="${_T}/node-${1:-ok}" seed_calls=0 code fixture_source
+  mkdir -p "${node_tree}/src/migraphx" "${node_tree}/work"
+  for fixture_source in mgx_ep.h mgx_ep.cc mgx_factory.h mgx_factory.cc; do
+    cp "${TESTS_DIR}/fixtures/migraphx-node-compute-info/${fixture_source}.txt" "${node_tree}/src/migraphx/${fixture_source}"
+  done
+  export MGXEP_WORK_DIR="${node_tree}/work" PLUGIN_EP_CORE="${TESTS_DIR}/../01-core"
+  plugin_ep_source() { printf '%s' "${node_tree}"; }
+  mgxep_declared_urls() { :; }
+  mgxep_seed_all() { seed_calls=$((seed_calls + 1)); }
+  mgxep_assert_seeded() { return 0; }
+  if [ "${1:-ok}" = failed-patch ]; then
+    mgxep_apply_source_patch() { return 42; }
+    if mgxep_sources; then return 99; else code=$?; fi
+    [ "${code}" -eq 42 ] && [ "${seed_calls}" -eq 0 ]
+    return
+  fi
+  mgxep_sources || return
+  [ "${seed_calls}" -eq 1 ] || return 1
+  grep -Fq 'virtual ~NodeComputeInfoBase() = default;' "${node_tree}/src/migraphx/mgx_ep.h" || return
+  grep -Fq 'delete static_cast<NodeComputeInfoBase*>(info);' "${node_tree}/src/migraphx/mgx_ep.cc" || return
+  grep -Fq 'mutable Ort::KernelRegistry kernel_registry_{nullptr};' "${node_tree}/src/migraphx/mgx_factory.h" || return
+  grep -Fq 'const std::lock_guard lock{kernel_registry_mutex_};' "${node_tree}/src/migraphx/mgx_factory.cc"
+)
+t_assert_ok _mgx_sources_fixture
+t_assert_ok _mgx_sources_fixture failed-patch
+
+t_case "patch order preserves an earlier failure even when a later patch would succeed"
+_mgx_patch_order_fixture() (
+  local fake_core="${_T}/patch-order-${1}" code expected_calls=2
+  mkdir -p "${fake_core}"
+  cat > "${fake_core}/apply-patch.sh" <<'PATCH_HELPER'
+#!/usr/bin/env bash
+printf '%s\n' "${1##*/}" >> "${PATCH_CALL_LOG:?}"
+if [[ "${1##*/}" == "${PATCH_FAIL_NAME:?}" ]]; then exit 42; fi
+PATCH_HELPER
+  export PLUGIN_EP_CORE="${fake_core}" MGXEP_SRC="${fake_core}"
+  export PATCH_CALL_LOG="${fake_core}/calls" PATCH_FAIL_NAME="$1"
+  if mgxep_apply_source_patch; then code=0; else code=$?; fi
+  [[ "${code}" == 42 ]] || return 1
+  if [[ "$1" == 001-* ]]; then expected_calls=1; fi
+  [[ "$(wc -l < "${PATCH_CALL_LOG}")" == "${expected_calls}" ]] || return 1
+  return 0
+)
+t_assert_ok _mgx_patch_order_fixture 001-node-compute-info-lifetime.patch
+t_assert_ok _mgx_patch_order_fixture 002-kernel-registry-lifetime.patch
 
 t_case "outside the rocm variant the build step only leaves the empty output tree the media merge COPYs"
 t_assert_eq "Skipping the MIGraphX plugin EP (ENABLE_AMD=false)" "$(MGXEP_OUTPUT_DIR="${_T}/placeholder" ENABLE_AMD=false mgxep_build 2>&1)"
@@ -118,5 +169,52 @@ t_case "the plugin reaches the merged media image: run unconditionally in the GP
 _df="${TESTS_DIR}/../../Dockerfile.media"
 t_assert_eq 1 "$(grep -cE '^COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-ep-amdgpu /usr/local/lib/onnxruntime-ep-amdgpu$' "${_df}")" "the merge stage copies the plugin tree"
 t_assert_eq "    bash /opt/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh build; \\" "$(grep -E '35-build-migraphx-plugin-ep.sh build' "${_df}")" "the call sits after the GPU if/fi, so every chain leaves the tree"
+
+
+_mgx_separate_prefix_fixture() (
+  local scenario="$1" root="${_T}/separate-$1" expected_sdk
+  mkdir -p "${root}/source/lib/cmake/migraphx" "${root}/sdk"
+  : > "${root}/source/lib/cmake/migraphx/migraphx-config.cmake"
+  expected_sdk="${root}/sdk"
+  case "${scenario}" in
+    core)
+      expected_sdk+="/core"
+      mkdir -p "${expected_sdk}/lib/cmake/hip" "${root}/sdk/zz-asan/lib/cmake/hip"
+      : > "${root}/sdk/zz-asan/lib/cmake/hip/hip-config.cmake"
+      : > "${expected_sdk}/lib/cmake/hip/hip-config.cmake"
+      ;;
+    direct)
+      mkdir -p "${expected_sdk}/lib/cmake/hip"
+      : > "${expected_sdk}/lib/cmake/hip/hip-config.cmake"
+      ;;
+    missing) ;;
+    *) return 98 ;;
+  esac
+  err() { printf '%s\n' "$*" >&2; return 1; }
+  info() { :; }
+  MGXEP_WORK_DIR="${root}/work" MGXEP_SRC='/plugin source' MGXEP_ORT_DIR='/chain ORT'
+  local -a MGXEP_DEFINES=("-DSELECTED_SEED=ON")
+  setup_host_python_environment() { export HOST_PYTHON_BIN='/selected Python'; }
+  mgxep_ort_prefix() { printf '%s\n' '/selected ORT'; }
+  append_cmake_cache_linker_args() { :; }
+  plugin_ep_configure_and_build() {
+    local -n selected="$2" selected_seeds="$3"
+    printf '%s\n' "${selected[@]}" "${selected_seeds[@]}" > "${root}/actual-arguments"
+  }
+  plugin_ep_built_module() { printf '%s\n' '/selected module'; }
+  MIGRAPHX_HOME="${root}/source" ROCM_HOME="${root}/sdk" MGXEP_COMMIT="${ORT_AMDGPU_EP_COMMIT}" JOBS=2 \
+    mgxep_compile || return $?
+  [[ "${scenario}" != missing ]] || return 0
+  grep -Fx -- "${MGXEP_DEFINES[0]}" "${root}/actual-arguments" || return
+  grep -Fx -- "-DCMAKE_PREFIX_PATH=${root}/source;${expected_sdk}" "${root}/actual-arguments"
+)
+
+t_case "source MIGraphX and HIP use independent prefixes, preferring the normal SDK core alias"
+t_assert_ok _mgx_separate_prefix_fixture core
+t_assert_ok _mgx_separate_prefix_fixture direct
+_mgx_prefix_error="$(_mgx_separate_prefix_fixture missing 2>&1)"; _mgx_prefix_status=$?
+t_assert_eq 1 "${_mgx_prefix_status}" "missing HIP must fail before configure"
+t_assert_contains "${_mgx_prefix_error}" "no hip-config.cmake"
+t_assert_ok test ! -e "${_T}/separate-missing/actual-arguments"
 
 t_summary

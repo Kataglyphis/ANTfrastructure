@@ -1,0 +1,21 @@
+# node_exporter on every Linux host, run by rootful nerdctl or Docker; ../../playbooks/monitoring-agents.yml copies it to /etc/node-exporter.
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: node-exporter
+    restart: unless-stopped
+    # Host network and PID namespace: it reports the host's interfaces and processes, not the container's.
+    network_mode: host
+    pid: host
+    # No memory cap: Raspberry Pi firmware turns the memory cgroup off by default, and runc then fails to start it (pi-2, 2026-12-01).
+    command:
+      - --path.rootfs=/host
+      # The port is node_exporter_port in ../../inventory/group_vars/all/monitoring.yml.
+      - --web.listen-address=:9100
+      # For the SystemdUnitFailed alert; it asks systemd over the host's D-Bus.
+      - --collector.systemd
+      # What fleet-textfile.sh writes: the Pi's throttling, a pending reboot, pending upgrades.
+      - --collector.textfile.directory=/host/var/lib/node_exporter/textfile
+    volumes:
+      - /:/host:ro,rslave
+      - /run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro

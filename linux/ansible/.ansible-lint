@@ -1,0 +1,16 @@
+---
+# ansible-lint for this directory, run by .github/workflows/ansible.yml and by hand (README.md#checks).
+offline: true
+exclude_paths:
+  - collections/
+  - .ssh/
+skip_list:
+  # House style: task names lead with their subject ("Secrets of {{ backup_source }}: ..."), some in lower case.
+  - name[template]
+  - name[casing]
+warn_list:
+  # The Tasmota plugs and the bitShake reader take raw uploads that the uri module does not send the way they need.
+  - command-instead-of-module
+  # The host's own Ansible venv is meant to follow the newest release (update.yml).
+  - package-latest
+  - jinja[spacing]

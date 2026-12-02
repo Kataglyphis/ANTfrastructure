@@ -2,11 +2,16 @@
 """Exercise the GPU proof against real ORT event shapes and misleading profiles."""
 
 import json
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+# Consumers run this file with python -I, which leaves the script's own directory off sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ort_profile_fixture import profile_node, profile_runs  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[1] / "verify_ort_profile.py"
 
@@ -33,16 +38,25 @@ class ProfileTest(unittest.TestCase):
             },
             {
                 "cat": "Node",
-                "args": {
-                    "provider": "MIGraphXExecutionProvider",
-                    "op_name": "FusedGraph",
-                },
+                "args": {"provider": "MIGraphX", "op_name": "FusedGraph"},
             },
         ]
         self.assertEqual(self.run_profile(profile, "cpu").returncode, 0)
         self.assertEqual(self.run_profile(profile, "migraphx").returncode, 0)
         self.assertNotEqual(self.run_profile(profile, "cuda").returncode, 0)
         self.assertNotEqual(self.run_profile(profile, "directml").returncode, 0)
+
+    def test_the_removed_in_tree_name_does_not_prove_the_plugin_ran(self) -> None:
+        profile = [
+            {
+                "cat": "Node",
+                "args": {
+                    "provider": "MIGraphXExecutionProvider",
+                    "op_name": "FusedGraph",
+                },
+            }
+        ]
+        self.assertNotEqual(self.run_profile(profile, "migraphx").returncode, 0)
 
     def test_registration_event_alone_does_not_prove_inference(self) -> None:
         profile = [{"cat": "Session", "args": {"provider": "CUDAExecutionProvider"}}]
@@ -51,7 +65,7 @@ class ProfileTest(unittest.TestCase):
     def test_all_supported_gpu_providers_accept_fused_computation(self) -> None:
         for device, provider in (
             ("cuda", "CUDAExecutionProvider"),
-            ("migraphx", "MIGraphXExecutionProvider"),
+            ("migraphx", "MIGraphX"),
             ("directml", "DmlExecutionProvider"),
         ):
             with self.subTest(device=device):
@@ -102,7 +116,7 @@ class ProfileTest(unittest.TestCase):
                     "op_name": "MemcpyToHost",
                 },
             },
-            {"cat": "Node", "args": {"provider": "MIGraphXExecutionProvider"}},
+            {"cat": "Node", "args": {"provider": "MIGraphX"}},
             {
                 "cat": "Node",
                 "args": {"provider": "CPUExecutionProvider", "op_name": "Conv"},
@@ -112,6 +126,22 @@ class ProfileTest(unittest.TestCase):
         self.assertNotEqual(self.run_profile(profile, "cuda").returncode, 0)
         self.assertNotEqual(self.run_profile(profile, "migraphx").returncode, 0)
 
+    def test_operator_counts_is_importable_and_counts_model_operators_only(self) -> None:
+        # OrchestrANT's bundle imports this rule instead of keeping a copy (CON289).
+        counts = runpy.run_path(str(SCRIPT))["operator_counts"]
+        events = [
+            profile_node(1, "CUDAExecutionProvider", "Conv"),
+            profile_node(2, "CUDAExecutionProvider", "MemcpyToHost"),
+            profile_node(3, "CPUExecutionProvider", "Relu"),
+            {"cat": "Node", "args": {"provider": "MIGraphX"}},
+            *profile_runs(),
+        ]
+        self.assertEqual(
+            counts(events), {"CUDAExecutionProvider": 1, "CPUExecutionProvider": 1}
+        )
+        with self.assertRaises(TypeError):
+            counts({"cat": "Node"})
+
     def test_wrong_top_level_and_empty_nodes_fail(self) -> None:
         self.assertNotEqual(self.run_profile({}, "cuda").returncode, 0)
         self.assertNotEqual(
@@ -119,32 +149,8 @@ class ProfileTest(unittest.TestCase):
         )
 
     def test_each_repeated_run_requires_a_gpu_model_operator(self) -> None:
-        runs = [
-            {
-                "name": "model_run",
-                "cat": "Session",
-                "ph": "X",
-                "pid": 1,
-                "ts": start,
-                "dur": 10,
-            }
-            for start in (10, 30)
-        ]
-
-        def node(
-            start: int,
-            provider: str = "CUDAExecutionProvider",
-            name: str = "Conv",
-            pid: int = 1,
-        ) -> dict[str, object]:
-            return {
-                "cat": "Node",
-                "ph": "X",
-                "pid": pid,
-                "ts": start,
-                "dur": 2,
-                "args": {"provider": provider, "op_name": name},
-            }
+        runs = profile_runs()
+        node = profile_node
 
         self.assertEqual(
             self.run_profile(
@@ -173,6 +179,45 @@ class ProfileTest(unittest.TestCase):
         self.assertNotEqual(
             self.run_profile([], "cuda", "--min-runs", "0").returncode, 0
         )
+
+    def test_the_web_providers_need_their_own_nodes(self) -> None:
+        cpu_only = [{"cat": "Node", "args": {"provider": "CPUExecutionProvider", "op_name": "Tile"}}]
+        for device, provider in (("webgpu", "WebGpuExecutionProvider"), ("jsep", "JsExecutionProvider")):
+            with self.subTest(device=device):
+                self.assertNotEqual(self.run_profile(cpu_only, device).returncode, 0)
+                profile = [*cpu_only, *[{"cat": "Node", "args": {"provider": provider, "op_name": "Conv"}}] * 3]
+                result = self.run_profile(profile, device)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"Provider shares: {provider} 75.0%, CPUExecutionProvider 25.0%", result.stdout)
+
+    def test_placement_lines_count_nodes_per_provider(self) -> None:
+        module = runpy.run_path(str(SCRIPT))
+        lines = [
+            "[V:onnxruntime:, session_state.cc:1578 VerifyEachNodeIsAssignedToAnEp] Node placements",
+            " Node(s) placed on [CPUExecutionProvider]. Number of nodes: 10",
+            "   Tile (/model/decoder/Tile)",
+            " Node(s) placed on [WebGpuExecutionProvider]. Number of nodes: 727",
+            7,
+        ]
+        counts = module["placement_counts"](lines)
+        self.assertEqual(dict(counts), {"CPUExecutionProvider": 10, "WebGpuExecutionProvider": 727})
+        self.assertEqual(list(module["provider_shares"](counts)), ["WebGpuExecutionProvider", "CPUExecutionProvider"])
+        self.assertEqual(module["provider_shares"](module["placement_counts"]([])), {})
+        all_cpu = module["placement_counts"](["  All nodes placed on [CPUExecutionProvider]. Number of nodes: 717"])
+        self.assertEqual(module["provider_shares"](all_cpu), {"CPUExecutionProvider": 1.0})
+        with self.assertRaises(TypeError):
+            module["placement_counts"]({"lines": []})
+
+    def test_placements_mode_reads_a_browser_log(self) -> None:
+        log = [" Node(s) placed on [CPUExecutionProvider]. Number of nodes: 1",
+               " Node(s) placed on [WebGpuExecutionProvider]. Number of nodes: 3"]
+        result = self.run_profile(log, "webgpu", "--placements")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Placed nodes: {'CPUExecutionProvider': 1, 'WebGpuExecutionProvider': 3}", result.stdout)
+        self.assertIn("WebGpuExecutionProvider 75.0%", result.stdout)
+        self.assertNotEqual(self.run_profile(log[:1], "webgpu", "--placements").returncode, 0)
+        self.assertNotEqual(self.run_profile(log, "jsep", "--placements").returncode, 0)
+        self.assertEqual(self.run_profile(log, "webgpu", "--placements", "--min-runs", "1").returncode, 2)
 
     def test_oversized_integer_timing_fails_cleanly(self) -> None:
         run = {

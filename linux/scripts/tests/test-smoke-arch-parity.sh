@@ -107,8 +107,8 @@ for _arch in amd64 arm64; do
 done
 t_assert_eq onnxruntime_webgpu "$(_rt_table "_parity_ort_flavor arm64 false")" "a CPU arm64 image is unchanged"
 t_assert_eq onnxruntime_dnnl "$(_rt_table "_parity_ort_flavor amd64")" "and so is an image that says nothing"
-t_assert_eq onnxruntime_migraphx "$(_rt_table "_parity_ort_flavor amd64 false true")" \
-  "the rocm image ships the MIGraphX build (it was held to onnxruntime_dnnl and could never pass)"
+t_assert_eq onnxruntime_dnnl "$(_rt_table "_parity_ort_flavor amd64 false")" \
+  "the rocm image ships the CPU build; its MIGraphX EP is the plugin, not an ORT flavour"
 t_assert_contains "$(t_fn_src "${RT_SMOKE}" check_arch_parity)" 'printf "AMD %s\n" "${ENABLE_AMD:-false}"' \
   "the probe reports ENABLE_AMD, which the table needs"
 t_assert_contains "$(t_fn_src "${RT_SMOKE}" check_arch_parity)" 'printf "NVIDIA %s\n" "${ENABLE_NVIDIA:-false}"' \
@@ -490,21 +490,100 @@ read -r _kd _kd_bad <<< "${_kd_counts}"
 t_assert_ok test "${_kd}" -le 2
 t_assert_eq "0" "${_kd_bad}" "a KNOWN_DRIFT arm without a review date"
 
+# [NAME=VALUE...]: the codegen smoke in a clean environment, then the failure count it recorded.
+_tvm_codegen() {
+  env -i PATH="${PATH}" HOME="${HOME}" VENV="${_STV}/venv" "$@" \
+    bash -c "source '${_STV}/stv.sh' >/dev/null 2>&1; assert_tvm_codegen 2>&1; echo FAILURES=\${FAILURES}"
+}
+
 t_case "TVM import absence is a skip, while unexpected import bugs fail"
 cat > "${_STV}/stubs/tvm.py" <<'PY'
 raise ImportError("TVM is absent")
 PY
-_tvm_out="$(env -i PATH="${PATH}" HOME="${HOME}" VENV="${_STV}/venv" \
-  bash -c "source '${_STV}/stv.sh' >/dev/null 2>&1; assert_tvm_codegen 2>&1; echo FAILURES=\${FAILURES}")"
+_tvm_out="$(_tvm_codegen)"
 t_assert_contains "${_tvm_out}" "SKIP tvm codegen: tvm not importable"
 t_assert_contains "${_tvm_out}" "FAILURES=0"
 cat > "${_STV}/stubs/tvm.py" <<'PY'
 raise AssertionError("unexpected TVM initialization bug")
 PY
-_tvm_out="$(env -i PATH="${PATH}" HOME="${HOME}" VENV="${_STV}/venv" \
-  bash -c "source '${_STV}/stv.sh' >/dev/null 2>&1; assert_tvm_codegen 2>&1; echo FAILURES=\${FAILURES}")"
+_tvm_out="$(_tvm_codegen)"
 t_assert_contains "${_tvm_out}" "AssertionError: unexpected TVM initialization bug"
 t_assert_contains "${_tvm_out}" "FAILURES=1"
+
+# shellcheck source=linux/scripts/tests/llvm-elf-fixture.sh
+source "${TESTS_DIR}/llvm-elf-fixture.sh"
+t_case "a libtvm_compiler that needs a shared libLLVM fails the codegen smoke; another mapped LLVM does not"
+rm -f "${_STV}/stubs/tvm.py"
+mkdir -p "${_STV}/stubs/tvm/lib"
+t_llvm_elf_fixture "${_STV}" || t_assert_eq 0 1 "the host compiler could not build the ELF fixture"
+cat > "${_STV}/stubs/tvm/__init__.py" <<'PY'
+import ctypes
+import os
+import types
+
+base = types.SimpleNamespace(_RUNTIME_ONLY=False)
+support = types.SimpleNamespace(libinfo=lambda: {"USE_LLVM": "ON"})
+if os.environ.get("STUB_FOREIGN_LLVM"):
+    ctypes.CDLL(os.environ["STUB_FOREIGN_LLVM"])
+
+
+def compile(func, target):
+    return func
+PY
+printf '%s\n' 'def placeholder(shape, name): return name' 'def compute(shape, fn, name): return name' \
+  'def create_prim_func(args): return args' > "${_STV}/stubs/tvm/te.py"
+cp "${_STV}/private.so" "${_STV}/stubs/tvm/lib/libtvm_compiler.so"
+_tvm_out="$(_tvm_codegen STUB_FOREIGN_LLVM="${_STV}/libLLVM.so.99")"
+t_assert_contains "${_tvm_out}" "tvm codegen: one PrimFunc compiled for llvm"
+t_assert_contains "${_tvm_out}" "FAILURES=0"
+cp "${_STV}/shared.so" "${_STV}/stubs/tvm/lib/libtvm_compiler.so"
+_tvm_out="$(_tvm_codegen)"
+t_assert_contains "${_tvm_out}" "TVM-CODEGEN FAIL: libtvm_compiler.so needs a shared libLLVM, which another LLVM can interpose"
+t_assert_contains "${_tvm_out}" "FAILURES=1"
+rm -rf "${_STV}/stubs/tvm" "${_STV}/libLLVM.so.99" "${_STV}/private.so" "${_STV}/shared.so"
+
+t_case "the runtime-image assert-only smoke runs the TVM codegen check on the shipped venv"
+t_assert_contains "$(sed -n '/^  if \[ "${STV_ASSERT_ONLY:-0}" = "1" \]; then/,/^  fi/p' "${TESTS_DIR}/../06-packaging/smoke-torch-venv.sh")" "    assert_tvm_codegen"
+
+# setuptools and wheel: a venv whose only site-packages is BB_SITE, as the image's setuptools lays them out.
+_BB="${_STV}/backends"
+mkdir -p "${_BB}/venv/bin" "${_BB}/vendored/setuptools/_vendor/wheel" "${_BB}/nowheel/setuptools" "${_BB}/bare/wheel"
+cat > "${_BB}/venv/bin/python" <<'EOF'
+#!/bin/sh
+exec env PYTHONPATH="${BB_SITE}" python3 -S "$@"
+EOF
+chmod +x "${_BB}/venv/bin/python"
+# setuptools appends its _vendor to sys.path, so the image's `import wheel` works only after `import setuptools`.
+printf '%s\n' 'import os, sys' '__version__ = "84.2.1"' \
+  'sys.path.append(os.path.join(os.path.dirname(__file__), "_vendor"))' > "${_BB}/vendored/setuptools/__init__.py"
+printf '__version__ = "0.46.3"\n' > "${_BB}/vendored/setuptools/_vendor/wheel/__init__.py"
+printf '__version__ = "84.2.1"\n' > "${_BB}/nowheel/setuptools/__init__.py"
+printf '__version__ = "0.46.3"\n' > "${_BB}/bare/wheel/__init__.py"
+_backends() {
+  env -i PATH="${PATH}" HOME="${HOME}" VENV="${_BB}/venv" BB_SITE="${_BB}/$1" \
+    bash -c "source '${_STV}/stv.sh' >/dev/null 2>&1; assert_build_backends 2>&1; echo FAILURES=\${FAILURES}"
+}
+
+t_case "the build-backend assert passes the image's layout, where wheel is setuptools' vendored copy"
+_bb_out="$(_backends vendored)"
+t_assert_contains "${_bb_out}" "PASS setuptools and wheel import OK (84.2.1 0.46.3)"
+t_assert_contains "${_bb_out}" "FAILURES=0"
+
+t_case "a venv without setuptools, or a setuptools without wheel, fails the build-backend assert"
+_bb_out="$(_backends bare)"
+t_assert_contains "${_bb_out}" "FAIL setuptools and wheel import FAILED: ModuleNotFoundError: No module named 'setuptools'"
+t_assert_contains "${_bb_out}" "FAILURES=1"
+_bb_out="$(_backends nowheel)"
+t_assert_contains "${_bb_out}" "FAIL setuptools and wheel import FAILED: ModuleNotFoundError: No module named 'wheel'"
+t_assert_contains "${_bb_out}" "FAILURES=1"
+
+t_case "the runtime image's assert-only smoke and the full smoke both run the build-backend assert"
+for _bb_mode in STV_ASSERT_ONLY=1 STV_ASSERT_ONLY=0; do
+  _bb_out="$(env -i PATH="${PATH}" HOME="${HOME}" VENV="${_BB}/venv" BB_SITE="${_BB}/bare" STV_COMPUTE=0 \
+    VERSIONS_ENV="${_STV}/versions.env" APP_UV_LOCK="${_STV}/no-such.lock" "${_bb_mode}" \
+    bash "${TESTS_DIR}/../06-packaging/smoke-torch-venv.sh" 2>&1)"
+  t_assert_contains "${_bb_out}" "FAIL setuptools and wheel import FAILED" "${_bb_mode}"
+done
 
 # D3: smoke-common's gate helpers must (A) fail when they should and (B) stay the only copy
 

@@ -49,6 +49,23 @@ t_assert_contains "${out}" "anchor  a.html#nosuch"
 t_assert_contains "${out}" "anchor  b.html#here" "a same-page anchor is checked too"
 t_assert_fails _gate "${SITE}"
 
+t_case "an intra-doc link rustdoc left as a Rust path fails, keyed by the path"
+_site rustpath
+_page b.html '<a href="super::Subscriber">s</a> <a href="crate::dispatcher#setting-the-default-subscriber">d</a>'
+_page c.html '<a href="super::Subscriber">s</a> <a href="https://docs.rs/tracing/0.1.44/tracing/index.html">r</a>'
+out="$(t_out _gate "${SITE}")"
+t_assert_contains "${out}" "unresolved  super::Subscriber   <- b.html, c.html" "one key per path, every page that carries it"
+t_assert_contains "${out}" "unresolved  crate::dispatcher#setting-the-default-subscriber"
+t_assert_eq 2 "$(t_out _gate "${SITE}" --print-keys | grep -c '^unresolved')" "the docs.rs link beside it is external, not a finding"
+t_assert_fails _gate "${SITE}"
+printf 'unresolved\tsuper::Subscriber\nunresolved\tcrate::dispatcher#setting-the-default-subscriber\n' > "${_WORK}/rustpath.allow"
+t_assert_ok _gate "${SITE}" --allow "${_WORK}/rustpath.allow"
+
+t_case "a URL scheme with one colon is not a Rust path"
+_site scheme
+_page b.html '<a href="tel:+49">t</a> <a href="urn:isbn:0451450523">u</a> <a href="std:x">s</a>'
+t_assert_ok _gate "${SITE}"
+
 t_case "an anchor matches the id as written (rustdoc's impl ids) or decoded"
 _site encoded
 _page b.html '<a href="a.html#impl-From%3CT%3E-for-X">x</a>'
@@ -77,6 +94,13 @@ t_case "<base href> moves every relative link, as in a browser"
 _site base
 _page deep/b.html '<base href="../"><a href="a.html">x</a>'
 t_assert_ok _gate "${SITE}"
+
+t_case "a root-absolute <base href> is served from the site root, as a Flutter app's --base-href is"
+_site base-absolute
+_page app/index.html '<base href="/app/"><a href="main.dart.js">x</a><a href="gone.js">y</a>'
+printf 'x' > "${SITE}/app/main.dart.js"
+t_assert_contains "$(t_out _gate "${SITE}")" "missing  app/gone.js"
+t_assert_eq 1 "$(t_out _gate "${SITE}" | grep -c 'missing  ')" "main.dart.js beside the page resolves"
 
 t_case "a fragment dartdoc injects by script is not a document: its root-relative links are not misread"
 _site fragment

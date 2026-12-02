@@ -75,6 +75,25 @@ function Assert-Match {
     if ("$Actual" -notmatch $Pattern) { throw "Assert-Match: [$Actual] does not match /$Pattern/. $Message" }
 }
 
+function Assert-MatchCount {
+    # Exact cardinality is shared; callers still choose their own pattern and text.
+    param([int]$Expected, [string]$Pattern, [string]$Actual, [string]$Message = '')
+    Assert-Equal $Expected ([regex]::Matches($Actual, $Pattern).Count) $Message
+}
+
+function Assert-FileUnchanged {
+    # Distinct local names preserve the callback's caller-visible bindings.
+    param(
+        [Parameter(Mandatory)][Alias('Path')][string]$FileUnchangedPath,
+        [Parameter(Mandatory)][Alias('Action')][scriptblock]$FileUnchangedAction,
+        [Alias('Reason')][string]$FileUnchangedReason = ''
+    )
+    $fileUnchangedBeforeHash = (Get-FileHash -LiteralPath $FileUnchangedPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    $null = & $FileUnchangedAction
+    Assert-Equal $fileUnchangedBeforeHash (Get-FileHash -LiteralPath $FileUnchangedPath -Algorithm SHA256 -ErrorAction Stop).Hash $FileUnchangedReason
+}
+Export-ModuleMember -Function Assert-FileUnchanged
+
 function Assert-TestSingleFindingCases {
     param([Parameter(Mandatory)][object[]]$Cases, [Parameter(Mandatory)][scriptblock]$Exercise, [string]$Message = 'finding')
     foreach ($case in $Cases) {
@@ -135,11 +154,11 @@ function New-TestDir {
 
 # Zeroes $LASTEXITCODE so cases that inspect native exit codes are isolated from earlier runs.
 function Invoke-InTestDir {
-    param([Parameter(Mandatory)][scriptblock]$Body, [Collections.IDictionary]$Files, [Alias('Prefix')][string]$DirectoryPrefix = 'wbt-')
+    param([Parameter(Mandatory)][scriptblock]$Body, [Collections.IDictionary]$Files, [Alias('Prefix')][string]$DirectoryPrefix = 'wbt-', [object[]]$FixtureArgumentList = @())
     $global:LASTEXITCODE = 0
     $d = New-TestDir -Prefix $DirectoryPrefix -Files $Files
     try {
-        & $Body $d
+        & $Body $d @FixtureArgumentList
     }
     finally { Remove-TestDir -Path $d }
 }
@@ -423,7 +442,7 @@ function New-OrtTestExportTable {
 # A one-section PE32+ carrying import, delay-load, string and export tables for PE-walking suites.
 function New-OrtTestPe {
     param([Parameter(Mandatory)][string]$Path, [string[]]$Import = @(), [string[]]$Text = @(), [string[]]$Export = @(), [switch]$Forward,
-        [uint16]$Machine = 0x8664, [string[]]$DelayImport = @())
+        [uint16]$Machine = 0x8664, [string[]]$DelayImport = @(), [uint16]$DllCharacteristics = 0)
     $Path = $Path -replace '\\', '/'
     $rva = 0x1000
     $descSize = 20 * ($Import.Count + 1)
@@ -455,6 +474,7 @@ function New-OrtTestPe {
     [BitConverter]::GetBytes([uint16]1).CopyTo($h, 0x46)
     [BitConverter]::GetBytes([uint16]0xF0).CopyTo($h, 0x54)
     [BitConverter]::GetBytes([uint16]0x20B).CopyTo($h, 0x58)
+    [BitConverter]::GetBytes($DllCharacteristics).CopyTo($h, 0x58 + 70)
     [BitConverter]::GetBytes([uint32]16).CopyTo($h, 0x58 + 108)
     [BitConverter]::GetBytes([uint32]$rva).CopyTo($h, 0x58 + 120)
     [BitConverter]::GetBytes([uint32]$descSize).CopyTo($h, 0x58 + 124)
@@ -566,10 +586,52 @@ function Get-TestAstCommands {
     }, $true)
 }
 
+function Get-TestAstFunction {
+    param([Parameter(Mandatory)][System.Management.Automation.Language.Ast]$Ast, [Parameter(Mandatory)][string]$Name)
+    $Ast.FindAll({ param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $Name
+    }, $true)
+}
+
+function Get-TestAstAssignment {
+    param([Parameter(Mandatory)][System.Management.Automation.Language.Ast]$Ast, [Parameter(Mandatory)][string]$Left)
+    $Ast.FindAll({ param($node)
+        $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq $Left
+    }, $true)
+}
+
+Export-ModuleMember -Function Get-TestAstFunction, Get-TestAstAssignment
+
 function Get-TestScriptCommands {
     param([string]$ScriptPath, [string]$Name)
     Get-TestAstCommands -Ast (Get-TestScriptAst -ScriptPath $ScriptPath) -Name $Name
 }
+
+function Get-TestScriptCommandMap {
+    # Original nodes retain ancestry and offsets for the caller's scope and order policies.
+    param([Parameter(Mandatory)][string]$ScriptPath, [Parameter(Mandatory)][string[]]$Name,
+        [hashtable]$TextContains = @{}, [string[]]$Order = @(), [hashtable]$UnconditionalText = @{},
+        [string]$CountReason = 'one call matching {0}')
+    $scriptAst = Get-TestScriptAst -ScriptPath $ScriptPath
+    $commandMap = @{}
+    foreach ($commandName in $Name) {
+        $selectedCommands = @(Get-TestAstCommands -Ast $scriptAst -Name $commandName)
+        if ($TextContains.ContainsKey($commandName)) {
+            $selectedCommands = @($selectedCommands | Where-Object { $_.Extent.Text.Contains($TextContains[$commandName]) })
+        }
+        Assert-Equal 1 $selectedCommands.Count ($CountReason -f $commandName)
+        $commandMap[$commandName] = $selectedCommands[0]
+    }
+    for ($mapOrderIndex = 1; $mapOrderIndex -lt $Order.Count; $mapOrderIndex++) {
+        Assert-TestAstOrder -Before $commandMap[$Order[$mapOrderIndex - 1]] -After $commandMap[$Order[$mapOrderIndex]]
+    }
+    foreach ($commandName in $UnconditionalText.Keys) {
+        Assert-TestAstCommand -Command @($commandMap[$commandName]) -Text $UnconditionalText[$commandName] -Unconditional
+    }
+    return $commandMap
+}
+
+Export-ModuleMember -Function Get-TestScriptCommandMap
 
 function Get-TestSourceCopyLoopText {
     param([Parameter(Mandatory)][string]$ScriptPath,
@@ -677,8 +739,7 @@ function Get-ScriptFunctionDefinition {
     $full = if ([IO.Path]::IsPathRooted($ScriptPath)) { $ScriptPath } else { Join-Path (Get-RepoRoot) $ScriptPath }
     $ast = Get-TestScriptAst -ScriptPath $full -ErrorLabel 'Get-ScriptFunctionDefinition'
     $bodies = foreach ($name in $FunctionName) {
-        $fn = @($ast.FindAll({ param($n)
-            $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)) | Select-Object -First 1
+        $fn = @(Get-TestAstFunction -Ast $ast -Name $name) | Select-Object -First 1
         if (-not $fn) { throw "Get-ScriptFunctionDefinition: $name not defined in $full (renamed, or moved into a module?)" }
         $fn.Extent.Text
     }
@@ -842,7 +903,7 @@ function Start-LoopbackListener {
 }
 
 Export-ModuleMember -Function Start-LoopbackListener, Describe, It, Reset-TestState, Get-TestResult, Get-RepoRoot, Get-IdentityOnnxHex, Get-ModuleImportClosure, Get-ScriptFunctionDefinition, Get-TestScriptAst, ConvertTo-TestScriptAst, Get-TestAstCommands, Get-TestCommandArguments, Get-TestScriptCommands, `
-    Import-FunctionModule, Invoke-WithFunctionModule, Assert-Equal, Assert-True, Assert-False, Assert-Null, Assert-NotNull, Assert-Match, Assert-Throws, `
+    Import-FunctionModule, Invoke-WithFunctionModule, Assert-Equal, Assert-True, Assert-False, Assert-Null, Assert-NotNull, Assert-Match, Assert-MatchCount, Assert-Throws, `
     Invoke-WithEnv, Remove-TestDir, New-TestDir, Invoke-InTestDir, New-TestPeFile, New-OrtTestExportTable, New-OrtTestPe, New-TestWheel, New-FakeToolShim
 
 function Invoke-SourceFileDiagnosticCase {
@@ -926,14 +987,21 @@ function Get-TestAstAncestor {
 
 function Assert-TestAstCommand {
     param([Parameter(Mandatory)][AllowEmptyCollection()][Management.Automation.Language.CommandAst[]]$Command,
-        [Parameter(Mandatory)][string]$Text, [string]$Assignment = '')
+        [Parameter(Mandatory)][string]$Text, [string]$Assignment = '', [switch]$Unconditional)
     Assert-Equal 1 $Command.Count "one call matching $Text"
+    if ($Unconditional) { Assert-True (Test-TestAstUnconditional -Node $Command[0]) "unconditional call matching $Text" }
     Assert-Equal $Text ($Command[0].Extent.Text -replace '\s*`\r?\n\s*', ' ') 'literal command wiring'
     if ($Assignment) {
         $parent = Get-TestAstAncestor -Node $Command[0] -Type ([Management.Automation.Language.AssignmentStatementAst]) -First
         Assert-NotNull $parent 'the call result must be assigned'
         Assert-Equal $Assignment $parent.Left.Extent.Text 'assignment destination'
     }
+}
+
+function Assert-TestAstOrder {
+    param([Parameter(Mandatory)][Management.Automation.Language.Ast]$Before,
+        [Parameter(Mandatory)][Management.Automation.Language.Ast]$After)
+    Assert-True ($Before.Extent.StartOffset -lt $After.Extent.StartOffset) "source order: $($Before.Extent.Text) before $($After.Extent.Text)"
 }
 
 function Test-TestAstUnconditional {
@@ -960,7 +1028,7 @@ function Assert-TestPathState {
 }
 
 Export-ModuleMember -Function Test-TestAstUnconditional, Get-TestRepoText, Assert-TestPathState
-Export-ModuleMember -Function Get-TestAstAncestor, Assert-TestAstCommand, ConvertTo-TestScriptParseResult
+Export-ModuleMember -Function Get-TestAstAncestor, Assert-TestAstCommand, Assert-TestAstOrder, ConvertTo-TestScriptParseResult
 
 function New-TestZipFile {
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][Collections.IDictionary]$Member,
@@ -981,3 +1049,62 @@ function New-TestZipFile {
     } finally { $archive.Dispose() }
 }
 Export-ModuleMember -Function New-TestZipFile
+
+# Global, as a suite's top-level import is: the suite and the functions it dot-sources call these modules.
+function Import-TestRepoModule {
+    param([Parameter(Mandatory)][string[]]$Name)
+    foreach ($leaf in $Name) { Import-Module ([IO.Path]::Combine((Get-RepoRoot), 'windows', 'scripts', 'modules', "$leaf.psm1")) -Force -DisableNameChecking -Global }
+}
+Export-ModuleMember -Function Import-TestRepoModule
+
+# A chain ORT prefix as Build-OnnxFromSource.ps1 installs it: flat public headers, the core and shared-provider DLLs and import libraries.
+function New-TestOrtChainPrefix {
+    param([Parameter(Mandatory)][string]$Dir)
+    $chain = Join-Path $Dir 'onnxruntime-source'
+    Write-TestFileTree -Root $chain -Files @{
+        'include/onnxruntime/onnxruntime_c_api.h' = 'c'; 'include/onnxruntime/onnxruntime_cxx_api.h' = 'cxx'
+        'bin/onnxruntime.dll' = 'chain core'; 'lib/onnxruntime.lib' = 'chain implib'
+        'bin/onnxruntime_providers_shared.dll' = 'chain shared'; 'lib/onnxruntime_providers_shared.lib' = 'chain shared implib'
+    }
+    return $chain
+}
+Export-ModuleMember -Function New-TestOrtChainPrefix
+
+# Stages over a stale directory and asserts the one-directory contract the plugin EP builders share.
+function Invoke-TestPluginStage {
+    param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][scriptblock]$Install, [string[]]$Expected = @())
+    $ep = Join-Path $Dir 'ep'
+    Write-TestFileTree -Root $ep -Files @{ 'stale.dll' = 'old' }
+    $pin = [pscustomobject]@{ Version = '1.0.0'; Sha256 = ('ab' * 32); Url = 'https://github.com/onnxruntime/plugin/archive/v1.0.0.tar.gz' }
+    $staged = & $Install $ep $pin
+    Assert-True (Test-Path -LiteralPath $ep -PathType Container) 'a directory, never a file under its name'
+    Assert-Equal 'plugin' (Get-Content -LiteralPath $staged -Raw).Trim() 'the built plugin'
+    Assert-False (Test-Path -LiteralPath (Join-Path $ep 'stale.dll')) 'the previous stage is gone'
+    foreach ($rel in $Expected) { Assert-True (Test-Path -LiteralPath (Join-Path $ep $rel) -PathType Leaf) "$rel in the stage" }
+    return $ep
+}
+Export-ModuleMember -Function Invoke-TestPluginStage
+
+
+# Child PowerShell error views add ANSI escapes and continuation gutters to diagnostic text.
+function ConvertTo-TestDiagnosticText {
+    param([AllowEmptyCollection()][object[]]$Output = @())
+    return ($Output -join "`n") -replace '\x1b\[[0-9;]*m', '' -replace '\s*\n\s*(\|\s*)*', ' '
+}
+
+Export-ModuleMember -Function ConvertTo-TestDiagnosticText
+
+function Get-TestMediaPinContext {
+    # Share the real version/branch/merge view so pin suites cannot drift onto different fixture tables.
+    param([Parameter(Mandatory)][string]$Branch)
+    foreach ($name in @('WindowsScripts.Shared.psm1', 'WindowsBuildDriver.Common.psm1')) {
+        Import-Module ([IO.Path]::Combine((Get-RepoRoot), 'windows', 'scripts', 'modules', $name)) -DisableNameChecking -ErrorAction Stop
+    }
+    $versions = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux/scripts/01-core/versions.env')
+    return [pscustomobject]@{
+        Versions = $versions
+        Branch = (Get-MediaBranchVersionArg -Branch $Branch -VersionTable $versions)
+        Merge = (Get-MediaMergeVersionArg -VersionTable $versions)
+    }
+}
+Export-ModuleMember -Function Get-TestMediaPinContext

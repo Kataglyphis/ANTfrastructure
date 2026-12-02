@@ -27,11 +27,13 @@ The three stage tags live in a separate, private package,
 
 ## NVIDIA GPU Build (Linux)
 
-> **Tag: `:latest-nvidia`** (a manifest; today one per-arch wrapper,
-> `:latest-nvidia-amd64` — arm64 joins when the cross-sbsa lane exists),
+> **Tag: `:latest-nvidia`** (a manifest over the per-arch wrappers
+> `:latest-nvidia-amd64` and `:latest-nvidia-arm64`; an amd64 host cross-builds the arm64 one by default),
 > per [`AGENTS.md` § Image and tag naming](../AGENTS.md#image-and-tag-naming-published-tags).
-> **Published for amd64.** The 2026-10-11 index (`sha256:810f36b3…`) ran on a GPU on 2026-10-12
-> ([§ The GPU run on the published image](#the-gpu-run-on-the-published-image-2026-10-12)).
+> **Published for amd64 and arm64** (the index read 2026-11-30 lists both). The 2026-10-11 amd64 index
+> (`sha256:810f36b3…`) ran on a GPU on 2026-10-12
+> ([§ The GPU run on the published image](#the-gpu-run-on-the-published-image-2026-10-12)); the arm64
+> child comes from the [cross-sbsa route](#cross-from-the-amd64-host-sbsa-phases-c-and-d-the-gpu-stage-and-the-media-consumers).
 > The old single-arch `:nvidia` (a 2026-04-22 build on the Ubuntu 24.04 base) and its stage
 > tags were deleted from the registry on 2026-09-22.
 
@@ -78,17 +80,18 @@ What the variant changes, all in `build-cross-chain.sh` / `stage-defs.sh`:
 - **Its own state:** `chain-status-nvidia.json` and `logs/build-logs/nvidia/`.
   Chains run **strictly one at a time**: a second chain refuses to start while
   the pidfile names a live one.
-- **The runtime lane budgets 180 GB** (`CROSS_RUNTIME_LANE_GB`), not 120.
+- **The runtime lane budgets 280 GB per arch** (`CROSS_RUNTIME_LANE_GB`), not 165. A rocm lane
+  filled 225 GB free and failed `failed to extract layer`. Its wrapper is about 100 GB unpacked.
+  The smoke unpacks a second copy beside it.
 - The wrappers take `onnxruntime-gpu` + `pytorch-cu130` unless you pin
   `ONNX_PACKAGE` / `PYTORCH_EXTRA`, and only that one onnxruntime flavour: the
   amd64 CPU `onnxruntime_dnnl` wheel is pruned from a GPU venv. Both flavours' `cp3XYt`
   twins stay in `/opt/wheels-free-threaded`, and an X.Yt venv takes the one its GIL store names
   ([free-threaded wheels](consumer-image-contract.md#the-free-threaded-wheels)). The manifest is
-  `:latest-nvidia` over the `:latest-nvidia-<arch>` the run built. There is no
-  route yet to add an arm64 entry: the Jetson lane's image is host-infixed and
-  local, and once the cross-sbsa lane exists it builds BOTH arches in one run —
-  after which an amd64-only run is refused by the completeness gate, as for
-  `:latest`.
+  `:latest-nvidia` over the `:latest-nvidia-<arch>` the run built. An nvidia chain
+  on amd64 builds BOTH arches in one run by default, arm64 through the SBSA cross
+  route below, so an amd64-only run (`CROSS_NVIDIA_SBSA=0`) is refused by the
+  completeness gate, as for `:latest`.
 - **The standalone runtime helpers refuse a default output tag** under a
   variant: `build-runtime-artifacts.sh` / `build-runtime-manifest.sh` read the
   variant's android, so a prefix without `-nvidia` (a plain `:latest`) is an
@@ -160,18 +163,95 @@ Windows engines.
 `Dockerfile.nvidia` puts its `lib` on `LD_LIBRARY_PATH`. The package stage copies the runtime
 files above (`copy_tensorrt_payload`).
 
-**The ORT TensorRT EP.** `30-build-native-nvidia.sh` adds `--use_tensorrt --use_full_protobuf
---tensorrt_home /usr/local/tensorrt` (ORT's built-in parser, the default). ORT v1.31.0 handles
-TensorRT 11 in its source: networks are strongly typed, and the FP16/INT8 options only log a
-warning. The EP ships in the native GPU tree and in the `onnxruntime-gpu` wheels. It links
-`libnvinfer.so.11` and `libnvonnxparser.so.11` and `dlopen()`s `libnvinfer_plugin.so.11`, all
-with local binding ([§ TensorRT 10 beside 11](#tensorrt-10-beside-11)). GenAI stays a plain CUDA
-build: its `--use_trt_rtx` is TensorRT-RTX, whose wheel requires `onnxruntime-trt-rtx`, which
-nothing here builds.
+**The ORT TensorRT EP is the plugin** ([§ The plugin TensorRT EP](#the-plugin-tensorrt-ep)). Since
+2026-11-08 the ORT GPU build passes no `--use_tensorrt`: the in-tree EP, its `--use_full_protobuf`
+and the `/usr/local/tensorrt` merge tree are gone, `verify-media-artifacts.sh onnxruntime-gpu`
+fails a `libonnxruntime_providers_tensorrt.so` in the GPU prefix, and the runtime smoke fails one
+anywhere in the image. GenAI stays a plain CUDA build: its `--use_trt_rtx` is TensorRT-RTX, whose
+wheel requires `onnxruntime-trt-rtx`, which nothing here builds.
+
+Every published image ships only TensorRT's runtime `.so`/`.dll` files, DeepStream's 10.x and the
+Windows lane's included. Headers, dev links, `trtexec` and bindings serve build stages, and the
+gates fail an image that carries one. Never install the `tensorrt*` metapackages (the 1.9 GB
+Windows builder resource), and never ask GenAI for `--use_trt_rtx` (TensorRT-RTX, not TensorRT).
 
 **Size**: +2.81 GB in the runtime image (14 files; 1.93 GB of debs), +2.82 GB in the `gpu` stage,
-which media and android inherit, plus the EP library (957 KB). DeepStream's TensorRT 10 (2.6 GB)
+which media and android inherit, plus the plugin module (6.4 MB). DeepStream's TensorRT 10 (2.6 GB)
 stays beside it.
+
+### The CUDA plugin EP
+
+Since 2026-11-08 the ORT GPU build adds `onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON` (ORT 1.31,
+[its design](https://github.com/microsoft/onnxruntime/blob/v1.31.1/docs/cuda_plugin_ep/QUICK_START.md)):
+`libonnxruntime_providers_cuda.so` keeps its name in `/usr/local/lib/onnxruntime-gpu/lib` and in
+the `onnxruntime-gpu` wheel's `capi/`, but it is a plugin EP, exporting `CreateEpFactories` and
+`ReleaseEpFactory` and no `GetProvider` bridge. ORT 1.31.1's in-tree module exports the two plugin
+entry points as well (measured in the nvidia android image), so the `GetProvider` bridge alone tells the
+two apart, and
+`30-build-native-nvidia.sh` reads them after the build (`assert_onnx_cuda_plugin_ep`), the media
+verify stage reads them again, and the runtime smoke's `gpu_cuda_plugin_verdict` fails an image
+whose module still exports `GetProvider` or whose wheel's build info lacks `cuda-plugin-ep=1`
+(the published `:latest-nvidia` of 2026-10-19 is that image). The wheel registers the plugin on
+`import onnxruntime`; `InferenceSession(..., providers=["CUDAExecutionProvider"])` then resolves
+it through the registered plugin's device, so Python code is unchanged. A C++ or Rust consumer
+registers `/usr/local/lib/onnxruntime-gpu/lib/libonnxruntime_providers_cuda.so` under the name
+`CUDAExecutionProvider` before it creates a session
+([the contract](consumer-image-contract.md#the-cuda-plugin-ep)). cuDNN stays a build-time header
+dependency; kernels that need it fail with `NOT_IMPLEMENTED` where no CUDA fallback exists.
+
+### The plugin TensorRT EP
+
+The TensorRT EP is NVIDIA's standalone plugin
+([onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt),
+`ORT_TENSORRT_EP_COMMIT`; no release or tag yet, so a commit tarball), built by
+`37-build-tensorrt-plugin-ep.sh` in the ORT GPU `RUN` and shipped at
+`/usr/local/lib/onnxruntime-ep-tensorrt/lib/libonnxruntime_ep_tensorrt.so`, named by
+`ORT_TENSORRT_EP_ROOT` on an nvidia image with `ENABLE_TENSORRT` (`ENABLE_TENSORRT=false`, the
+Jetson image, builds none and leaves the empty tree the media merge copies). It registers under
+the name `TensorRTPluginExecutionProvider`; the plugin itself needs an ORT ≥ 1.24.4 core.
+
+The script follows the MIGraphX plugin's pattern: the source archive and the four git
+dependencies its `CMakeLists.txt` declares by tag (protobuf v21.12, onnx at a commit, GSL v4.0.0,
+flatbuffers v23.5.26; the `tensorrt` rows of `plugin-ep-seeds.txt`, the one table both plugin builds
+read) come through `download_verified_file` at the `ORT_TENSORRT_EP_*` pins as
+release archives, seeded as `FETCHCONTENT_SOURCE_DIR_<NAME>` under
+`FETCHCONTENT_FULLY_DISCONNECTED`; a declaration without a seed at the same repository and tag
+fails the build (googletest is declared only under the tests option, which stays off). The plugin
+wants `ORT_HOME/include` and `ORT_HOME/lib/libonnxruntime.so` (the chain GPU prefix through the
+same shim the MIGraphX plugin uses) and `TENSORRT_HOME/include` with `libnvinfer.so.11`,
+`libnvinfer_plugin.so.11` and `libnvonnxparser.so.11` directly beside it, which the apt packages
+split, so the script links a tree. nvcc is the image's CUDA at `CUDA_ARCHITECTURES`, through the
+sccache-class launcher the resolver names (`-Donnxruntime_ep_tensorrt_OBJECT_CACHE=OFF`, so the
+project's own `find_program(sccache)` does not decide). Measured in the nvidia android image on
+2026-11-08: 97 s for configure and build, 6.4 MB. The module links `libonnxruntime.so.1`,
+`libnvinfer.so.11`, `libnvinfer_plugin.so.11`, `libnvonnxparser.so.11`, `libcudart.so.13` and
+`libz.so.1`; G2 (`ort_assert_chain_only tensorrt-ep`, both chain prefixes) stamps the tree, the
+census knows it as the consumer `tensorrt-ep`, and the runtime smoke's `gpu_tensorrt_plugin_verdict`
+wants the root, both exports, a resolved closure and TensorRT 11 from the default lib dir.
+
+On the ARM64 SBSA cross lane, select target CXX before loading the CUDA descriptor:
+CMake 4.4.5 reads CUDAHOSTCXX before its host-compiler define. Run
+`20261109-102131-e69f48d7` reached TensorRT after both CUDA wheel variants and QNN
+passed, then nvcc used native g++ and rejected `--target=aarch64-linux-gnu`.
+The regression retains failed setup status, and real before/fixed compiler controls
+reproduce the failure and compile an AArch64 object respectively.
+
+Closure inspection must itself succeed. Native ldd returned 1 with `not a dynamic
+executable` for the ARM module while the former gate passed. Native plugins now
+retain ldd failures; TensorRT's SBSA check uses `cross_target_qemu_runner`, the
+compiler's target loader and C++ runtime, explicit chain/TensorRT/CUDA/target-runtime
+paths and a 60-second timeout. The loader lists dependencies without initializing
+a factory. A full isolated TensorRT repeat against the target CPU core passed both
+exports, five original licence texts, G2 and this loader check; it recorded 317 C/C++
+and 12 CUDA subcompilation hits, no misses/errors and one uncached internal step.
+Final GPU media/runtime builds, remote cache, registration and inference remain
+separate proofs. See [CUDA option parsing](build-cache-tiers.md#nvcc--hipcc).
+
+Two traps the first in-image runs found, both now gates: the module's export check must not use
+`grep -q`, which closes the pipe at the first of its ~4000 dynamic symbols and lets `pipefail`
+fail `readelf` ([failure-modes](failure-modes.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
+G2 must read `libonnxruntime_ep_*` modules and `Microsoft.ML.OnnxRuntime.EP.*` package
+directories as consumers of ORT, not as ORT (`_ortg_component_name`).
 
 **Measured** on 2026-10-21 in a throwaway container on the published `:latest-nvidia`
 (`sha256:0e9dec34…`, built 2026-10-19), as root, without a GPU:
@@ -258,7 +338,78 @@ Unchanged: `base`, `compiler` and `sdk` (shared), every rocm stage, which hold n
   other stage stay in the local containerd store, and only `-PushRef` pushes the final image.
   `-ExportCacheRef` (`mode=max`, every stage) refuses the public package on nvidia.
 - The tags published before the move (`cross-toolchain-nvidia-amd64`, `cross-media-nvidia-amd64`,
-  `cross-android-nvidia-amd64`) stay public until the owner deletes them (`BACKLOG.md` CON136).
+  `cross-android-nvidia-amd64`) were deleted from the public package with `ghcr-delete-tags.sh`.
+
+## GPU architecture coverage
+
+One source of truth: `CUDA_ARCHITECTURES` in `versions.env`. Everything else is a fallback
+default or an assertion that must move WITH it, so a trim cannot happen by accident. Changing the
+set is an owner decision, never a speed lever for a dev iteration.
+
+Today: `75;86;87;89;120`.
+
+| CC | Architecture | Hardware |
+| --- | --- | --- |
+| 75 | Turing | T4, RTX 2060-2080 |
+| 86 | Ampere GA10x | RTX 3060-3090, A10, A40 |
+| 87 | Ampere GA10B | Jetson AGX Orin |
+| 89 | Ada Lovelace | RTX 4060-4090, L40/L40S |
+| 120 | Blackwell | GeForce RTX 5050-5090, RTX PRO Blackwell |
+
+Not built, one token each: `80` Ampere GA100 (A100, A30) · `90` Hopper (H100, H200) · `100`
+B100/B200 · `103` B300/GB300 · `110` Jetson Thor · `121` GB10/DGX Spark. 80 and 90 were
+retired; their line stays commented in `versions.env`. 75 was added
+so the RTX 20xx cards run the NVIDIA packages.
+CUDA 13 floors at 75: Maxwell, Pascal and Volta left the toolkit, so nothing below it can
+come back while `CUDA_VERSION` is 13.x.
+
+To add or remove one, edit these together (a gate fails otherwise, by design):
+
+1. `linux/scripts/01-core/versions.env` — the value.
+2. `windows/scripts/tests/Pins.CanonicalValues.Tests.ps1` — the pinned assertion.
+3. `linux/scripts/tests/test-version-forwarding.sh` — forwards the literal twice.
+4. `docs/scripts/mutations.json` — the mutation's find/replace text.
+5. The `${CUDA_ARCHITECTURES:-…}` fallbacks (ORT, OpenCV) and
+   `windows/Dockerfile.media-builder`'s ARG default + the psm1 fallback:
+   `sync_versions.py --check` grades the Dockerfile, the rest are plain copies.
+
+Four facts decide WHICH number you need; they are not interchangeable:
+
+- A cubin runs on its own major only, at an equal-or-higher minor. 86 does not reach 87; 89
+  does not reach 120. Neighbours buy nothing.
+- ONNX Runtime narrows it further. It rewrites every entry to `sm_<cc>a-real` (arch-specific,
+  `-real` = cubin only), so in the ORT artefact `120` covers 12.0 and NOT 12.1 (GB10), and `100`
+  would cover B100/B200 but not B300 (10.3). Spell out the exact hardware you own.
+- There is no PTX to fall back on. ORT embeds none and OpenCV leaves `CUDA_ARCH_PTX` empty, so
+  a missing arch is a hard failure on the session's first node (`no kernel image is available`),
+  not a slow path. That is what retiring 80 costs an A100. Consumers run one kernel first, so the
+  card is named or `auto` takes the CPU:
+  [`linux-accelerator-images.md` § A card without a CUDA kernel](#a-card-without-a-cuda-kernel).
+- No letter suffixes (`90a`, `100f`): ORT appends the `a` itself, and OpenCV's dotted-form
+  conversion mangles a suffixed entry. Digits only, ascending for readability;
+  nothing depends on the order (the trailing-`90`→`90a` rewrite is gone: it silently did nothing
+  once the list stopped ending in 90).
+
+Cost: each entry is a full cubin per CUDA source file, so five arches compile every ONNX
+Runtime and OpenCV CUDA kernel five times, the biggest lever on GPU build time.
+`CUDA_ARCHITECTURES=120` alone cuts the CUDA compile to roughly a fifth for a local iteration.
+
+ROCm has the same question, unanswered. `amdrocm-core-dev10.0` pulls all 25 gfx targets
+(~19.6 GiB) because nothing selects. Per-gfx metapackages are the largest single size win there:
+[`linux-accelerator-images.md` § ROCm](linux-accelerator-images.md).
+
+## A GPU package's host runtime
+
+A consumer's GPU package ships the chain ORT and its provider, never the vendor runtime
+(`ort_assert_no_bundled_host_runtime`): the host brings it, at the versions the image builds against.
+
+| Package | The host needs |
+| --- | --- |
+| NVIDIA (`cuda`) | driver 590.44 or newer, CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda --> and cuDNN <!-- generated:cudnn -->9.27.0.42<!-- /generated:cudnn --> runtime libraries |
+| AMD (`migraphx`) | a driver ROCm <!-- generated:rocm -->10.1<!-- /generated:rocm --> supports ([matrix](https://rocm.docs.amd.com/en/latest/compatibility/compatibility-matrix.html)), ROCm <!-- generated:rocm -->10.1<!-- /generated:rocm --> with HIP and MIGraphX <!-- generated:migraphx -->2.18.0<!-- /generated:migraphx --> |
+
+Without them the package's own device is refused with the first library the loader cannot open
+(`libcublasLt.so.13: cannot open shared object file`); `cpu` still runs.
 
 ## The GPU runtime gate
 
@@ -267,13 +418,14 @@ on every image, without a GPU:
 
 - **rocm**: `ROCM_PATH` and `HIP_PATH` are `/opt/rocm`, `/opt/rocm/bin` is on `PATH`, the
   `hipconfig` on `PATH` names `/opt/rocm`, `hipcc`'s clang is `/opt/rocm`'s, `hipcc` builds a HIP
-  program for gfx1201, and ORT lists `MIGraphXExecutionProvider`. Any other image advertises no
-  ROCm root.
+  program for gfx1201, `ORT_AMDGPU_EP_ROOT` is `/usr/local/lib/onnxruntime-ep-amdgpu`, and its
+  `lib/libmigraphx-ep.so` is shipped, exports `CreateEpFactories` and `ReleaseEpFactory` and resolves
+  every library it needs. Any other image advertises no ROCm root and no `ORT_AMDGPU_EP_ROOT`.
 - **`ENABLE_TENSORRT=true`**: `libnvinfer`, `libnvinfer_plugin` and `libnvonnxparser` of
   `TENSORRT_VERSION`'s major resolve from `/usr/lib/<triplet>`, `getInferLibVersion()` equals the
-  pin, its builder resources are in that dir, the ORT TensorRT EP is in the native tree and the
-  venv and resolves that TensorRT, and ORT lists `TensorrtExecutionProvider`. Without it, no
-  TensorRT of that major and no TensorRT EP.
+  pin, its builder resources are in that dir, and the plugin TensorRT EP
+  `${ORT_TENSORRT_EP_ROOT}/lib/libonnxruntime_ep_tensorrt.so` is shipped, exports both plugin entry points
+  and resolves that TensorRT. Without it, no TensorRT of that major and no TensorRT EP.
 - **Every image**: no TensorRT header (under `/usr/include`, `/usr/local/include`,
   `/usr/local/tensorrt` or `/opt/nvidia`), no dev link (in the default lib dir or DeepStream's
   TensorRT prefix), no `trtexec` and no `tensorrt` Python package ([§ Redistribution](#redistribution)).
@@ -418,14 +570,15 @@ USB-camera object detection at 30 fps with 13 ms GPU inference.
 - Nothing from this lane is published. A `--no-push` build on a Jetson tags
   `latest-nvidia-hostarm64-arm64` locally (an image built before the variant
   naming is `latest-cross-hostarm64-arm64`). It does not become
-  `:latest-nvidia-arm64`: the published arm64 entry is to come from a cross-sbsa
-  lane on the amd64 host, which does not exist yet (`BACKLOG.md` CON31: no arm64
-  route).
+  `:latest-nvidia-arm64`: the published arm64 entry comes from the cross-sbsa
+  route on the amd64 host (below).
 
 ### Cross from the amd64 host (SBSA), phases C and D: the gpu stage and the media consumers
 
-Since 2026-10-28 `CROSS_NVIDIA_SBSA=1` lets the nvidia chain cross-build the **arm64 gpu
-stage** on the amd64 host, from NVIDIA's `ubuntu2604/cross-linux-sbsa` packages:
+The nvidia chain cross-builds the **arm64 gpu stage** on the amd64 host, from NVIDIA's
+`ubuntu2604/cross-linux-sbsa` packages. It is the default (owner directive): `CROSS_VARIANT=nvidia`
+without `--target-arches` builds `amd64,arm64`, and `CROSS_NVIDIA_SBSA=0` turns the route off.
+The explicit forms still work:
 
 ```bash
 CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-chain.sh --target-arches arm64 --only gpu
@@ -509,6 +662,14 @@ Ubuntu 24.04 GStreamer 1.24 that NVIDIA targets.
 CROSS_VARIANT=nvidia bash linux/scripts/build-cross-chain.sh \
   --target-arches amd64 --parallel-archs --log-dir ./logs/build-logs/nvidia
 ```
+
+Rules for DeepStream:
+
+- The package stage ships its runtime `.so` files without the static archives.
+- Never put `/opt/nvidia/deepstream/deepstream-*/lib` on `ld.so.conf`: its `libnvv4l2.so` carries
+  the SONAME `libv4l2.so.0`.
+- Its TensorRT is a private 10.x beside the variant's 11.x, and no process may hold TensorRT 11 in
+  its global symbol scope while it runs `nvinfer`.
 
 ### DeepStream on arm64 (SBSA)
 
@@ -1013,10 +1174,10 @@ The ROCm variant chain inserts `Dockerfile.amd` as its `gpu` stage **after** the
 | File | Purpose |
 | --- | --- |
 | `linux/Dockerfile.amd` | Installs ROCm 10.1 + MIGraphX 2.18 from AMD TheRock repo (HIP, MIOpen, RCCL, rocBLAS, rocFFT, MIGraphX) |
-| `linux/Dockerfile.media` | Media stack: conditionally builds ORT with MIGraphX EP when `ENABLE_AMD=true` |
+| `linux/Dockerfile.media` | Media stack: builds the MIGraphX plugin against the CPU ORT prefix when `ENABLE_AMD=true` |
 | `linux/Dockerfile.android` | Conditionally builds on top of the AMD media image |
 | `linux/Dockerfile.torch` | Conditionally tags the final entrypoint image |
-| `linux/scripts/03-media/build/onnxruntime/build/30-build-native-amd.sh` | ORT build script with MIGraphX EP |
+| `linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh` | Builds AMD's plugin EP against the chain CPU ORT |
 
 **Notes:**
 - The ROCm version is pinned by `ROCM_VERSION` in `linux/scripts/01-core/versions.env`.
@@ -1027,8 +1188,7 @@ The ROCm variant chain inserts `Dockerfile.amd` as its `gpu` stage **after** the
   carries the ROCm release ([below](#the-rocm-release-is-in-every-package-name)).
   `MIGRAPHX_VERSION` moves together with `ROCM_VERSION`.
 - MIGraphX packages come from a separate repo path (`/rocm/migraphx/packages/ubuntu2604/`) on the same `stable.repo.amd.com` host. The toolchain image pins the AMD repo to provide only ROCm/MIGraphX packages via an apt pin on Origin "AMD ROCm".
-- The ONNX Runtime MIGraphX Execution Provider replaces the older ROCm EP. The build script passes `--use_migraphx --migraphx_home <MIGraphX's prefix>` (`/opt/rocm/extras-10` on 10.1, [below](#where-rocm-101-puts-migraphx)) instead of `--use_rocm`.
-- The build produces an `onnxruntime-migraphx` Python wheel (instead of `onnxruntime-rocm`), and its `cp3XYt` twin from the same tree ([free-threaded wheels](consumer-image-contract.md#the-free-threaded-wheels)).
+- AMD's [plugin MIGraphX EP](#amds-plugin-migraphx-ep) replaces the in-tree provider. The rocm variant builds no ORT GPU prefix or `onnxruntime-migraphx` wheel; it ships the chain CPU `onnxruntime` wheel and its [free-threaded twin](consumer-image-contract.md#the-free-threaded-wheels).
 - The media stage strips all external apt sources from the SDK base image and configures clean resolute-only sources to prevent cross-distro package conflicts. 01-core modules are bind-mounted into build stages so `media_common_init()` can locate cross-build helpers.
 
 **Build (orchestrated):**
@@ -1042,7 +1202,7 @@ Same variant rules as NVIDIA (starts at `gpu`, own state, one chain at a time),
 plus: **amd64 only** — any other `--target-arches` is refused. The runtime lane
 copies `/opt/rocm` into the package (`copy-media-payloads.sh`
 `copy_rocm_payload`; `publish_rocm_ld_path` writes `/etc/ld.so.conf.d/000-rocm.conf`), and the wrappers
-take `onnxruntime-migraphx` + the app's `pytorch-rocm10` extra. That extra reads
+take the CPU `onnxruntime` wheel, AMD's plugin EP and the app's `pytorch-rocm10` extra. That extra reads
 the same wheel line as the pinned `PYTORCH_ROCM_INDEX` (`rocm7.14`, the newest
 carrying torch 2.14 for cp314 — there is no rocm10 line), so
 `assemble-torch-app.sh`'s re-install of the `PYTORCH_VERSION` pair from it (with
@@ -1051,9 +1211,638 @@ deps, so `triton-rocm` moves with it) only acts if the two drift. The extra was
 `develop` since 2026-09-29
 ([`linux-cross-builds.md`](linux-cross-builds.md#the-app-the-wrapper-builds)).
 
+### MIGraphX source-prefix loader paths
+
+GPU production and the runtime copier share `publish_rocm_ld_path` and its
+ordered directory helper `media_rocm_library_paths` from
+`06-packaging/media-payloads.sh`. Existing
+`/opt/rocm/migraphx/lib` and `lib64` come first; sorted retained HIP, distro
+MIGraphX and legacy paths follow once each. A command-line `/opt/rocm` symlink
+is followed and `core-asan-*` is pruned.
+
+Directory discovery and sorting must succeed before `000-rocm.conf` is replaced.
+Their raw failures remain fatal under conditional callers; an absent ROCm tree
+removes a stale configuration. The internal optional image-root argument supports
+offline filesystem staging while configuration entries remain image-relative.
+
+Filesystem and mutation controls prove this directory/publication policy. They
+do not inspect ELF ABI, prove the actual loader's selected library, build the
+source backend, or establish a shipped final-image or GPU acceptance receipt.
+The normal producer and conditional runtime environment now select this source
+prefix in code. Actual GPU-stage construction and shipped-soname selection
+checks remain required; a generic probe accepting any /opt prefix is insufficient.
+
+### Source backend entry-library loads
+
+Ordinary ROCm GPU4 on 2026-11-14 completed the full source/backend build,
+installation and exact-row stager, but a real fresh process could not load its
+core: `librocm_sysdeps_sqlite3.so` was present under the SDK's nested sysdeps
+directory and absent from the loader configuration. Preserve the failed image
+and its evidence; successful compilation did not establish runtime loading.
+
+The shared `media_rocm_library_paths` discovery now includes that exact vendor
+soname, retains source-prefix priority and excludes the ASAN tree. After
+`publish_rocm_ld_path` and `ldconfig`, the ordinary AMD `build-image.sh` invokes
+`stage-backend-install.py verify-loads --prefix /opt/rocm/migraphx` through the
+selected host Python. This requires an absolute regular directory, contained
+selected library targets and hashes matching the installed provenance before
+actually loading all seven entry libraries. Missing dependencies remain fatal.
+The existing stager and its packaging ELF companion stay in the narrow script
+closure; the gate does not import a private fallback or modify its install receipt.
+
+The real new-gate control fails with status 2 on the unchanged GPU4 image. A
+disposable container using the corrected publisher and `ldconfig` passes all
+seven entry loads; separate cold bare-soname processes select the source core
+and GPU libraries, whose hashes match the original installation record. Inputs,
+raw statuses, process maps and independent container absence are retained under
+`logs/test-results/webgpu-registration-20261110/rocm-sqlite-loader-20261114/image-replay-1/`.
+The original image stays unchanged. This replay is not a normally rebuilt image.
+
+The exact repaired production commit `8c4e13b01fb43f8f55e5ca39aa7c0109d23504e5`
+passes all 6,246 actual registry mutations, all 42 default groups and 617 suites
+with 32,480 assertions. The complete source receipt at
+`logs/test-results/webgpu-registration-20261110/rocm-sqlite-loader-20261114/full-preflight-1/complete-preflight-proof.json`
+has SHA256 `8df2bdea4f10936a5577207c701d0df30801fa6a664d74ed74c2240cd3933db3`.
+Its raw command, cleanup and independent engine-query statuses are zero; the
+owned container is absent and test unit stopped. This does not accept a GPU image.
+Separate host selector commit `158daf7f` passes 122 affected mutations, 26 quality
+groups and 16 normal-hook controls. Its read-only original-image selector replay
+proves resolution only. The later ordinary GPU5 actually completes from exact
+production `8c4e13b0` and the original compiler/SDK, including the real seven-entry
+loader gate. Its local image is manifest
+`sha256:a28498addfacbbbfbc978f6206d2c0eb5a6cc66ed1e34151aca27e2b92575715`,
+config `sha256:a131014ad1e1e25dbd9cca13e68431db3e36336b497aa8b6ccedcdb9afc249c7`.
+The completed source RUN takes 364.0 s and retains 5,266 cache requests, 5,244 hits,
+one miss, eleven unclassified errors and six noncacheable calls; the final S3 drain
+reports one write and zero failed writes. The bounded reader retains the complete
+outer RUN's zero-byte log and is sealed/stopped. Empty retention does not classify
+the errors, and these counters do not prove other language or Media phases cached.
+
+The first real native GPU export rehashes all 43 layers, matches all 41 SDK layer
+descriptors/diffIDs and shares the original verified parent blobs. Both actual
+producer/extractor statuses are zero and the export unit is stopped. Receipt
+`logs/test-results/webgpu-registration-20261110/rocm-sqlite-loader-20261114/gpu-context-current.proof-stopped.json`
+has SHA256 `720ba079c115c9a1e3fbbc15ac4531accf1011340a89f4bddd067f00efa4bc87`.
+This proves native byte ancestry; it grants no hardware, complete binary-licence
+or finished-consumer/FINAL acceptance. The successful original compiler, SDK and
+GPU units remain loaded terminals for downstream identity checks.
+
+Owner-authorized local image cleanup first freed 121,229,893,632 bytes without
+losing any unselected image or cachemount. After GPU5 loaded, a separate canonical
+regular-layer cleanup ran only with the engine and every BuildKit record type idle,
+freed 58,852,618,240 bytes and preserved all 12 cachemounts and 47 image identities.
+The normal ROCm Media unit then started with the checked GPU digest/native context,
+`ORT_WEB_REQUIRED=1` and `ORT_WASM_WEBGPU_FLAVORS=true`, after fresh admission of
+235,083,415,552 bytes against the unchanged 193,273,528,320-byte floor.
+Its six-hour bound may outlive the session. Native/GIL/FT, both actual Wasm modes,
+all affected final runtimes and finished-consumer checks remain required.
+
+The pre-Media inventory found no reusable exact ROCm Media local cache export;
+the normal fresh export and retained compiler/source cachemounts remain selected,
+without a local layer-hit claim. Preserve actual per-phase cache statistics and
+[the complete NVIDIA OpenCV, non-x86 Torch and consumer Rust follow-ups](build-cache-tiers.md#nvcc--hipcc)
+at their corresponding real lanes. An isolated kernel or forwarding a flag cannot
+replace those measurements.
+
+The original backend's preserved actual `CMakeCache.txt` selects vendor SQLite
+3.51.3 from `/opt/rocm/core/lib/rocm_sysdeps` and nlohmann/json 3.12.0 from
+`/opt/rocm/share/cmake/nlohmann_json`. Their selected-source and notice obligations
+still need the complete linked-binary review; the existing original-notice receipt
+continues to record `complete_binary_licence_review=false`. Configuration selection
+alone does not prove which dependency bytes reached the finished binary.
+
+The baked gate checks absolute entry loads. Its tiny native DSO and child-command
+fixtures prove hash/path refusals, actual dispatch, order and fatal errors, without
+proving vendor compilation or GPU inference. Neither entry loading nor the
+diagnostic maps prove every ABI use, complete dependency bytes, full binary
+licence closure, finished-consumer parity or digest-specific FINAL acceptance.
+Those remain required after exact new-source verification and an ordinary rebuild.
+
+### MIGraphX source-backend preparation
+
+The normal `Dockerfile.amd` GPU stage retains AMD's apt SDK, then invokes
+`build/migraphx/build-image.sh NEW_WORK SOURCE_CACHE ROCM_ROOT`. This entry
+selects the host Python, installs exactly `PY_PYBIND11_VERSION` without extra
+dependencies, runs the complete source stack, publishes the shared ROCm loader
+configuration and runs `ldconfig`. Required failures stop the remaining phases.
+
+The following GPU environment keeps source MIGraphX first, then the inherited
+GNU/source-LLVM PATH, and appends ROCm tools. It does not insert the distro LLVM
+directory before the pinned source compiler. The executable-resolution fixture
+uses the actual Dockerfile expression, paths containing spaces and conflicting
+distro/vendor tool names; it does not prove driver ABI or a built GPU image.
+
+The SDK and AMD use `stage-script-closure.py` and the declarative plans under
+`linux/scripts/script-closures`. Their common plan owns 21 shared inputs once.
+The SDK core plan selects 24 files, including the compiler-cache companion
+required by common.sh. AMD selects 76 files: current core/bootstrap/download
+helpers, the media entry and architecture flags, both source patches, build and
+CMake consumer projects, original-notice policies and the packaging ELF reader.
+
+Before a solve, the host driver reads the Dockerfile's literal
+`org.kataglyphis.build-script-closure` label and creates a fresh named `hub-scripts`
+context beneath the full receipt SHA256 and a fixed `files` leaf. The validated
+`HUB_SCRIPTS_KEY` build argument selects that exact path for the SDK COPY and
+AMD read-only mount. Missing keys cannot select the flat context root. No broad
+source-tree mount enters either Dockerfile. Host staging rejects
+path escapes, symlinks, missing inputs,
+repeated destinations, reserved receipt paths and recursive/empty plans.
+Selected file bytes and the semantic receipt remain exact; modes and timestamps
+are normalized. Unselected file changes and plan comments leave the staged
+output byte-identical in the unit controls. Actual BuildKit cache reuse remains
+a required separate measurement.
+
+The SDK copies its prepared named context. The AMD compile RUN binds only its
+selected bundle read-only at /opt/scripts. Compiler caches retain their existing
+per-architecture IDs; verified source archives and uv use separate persistent
+mounts. The asset mirror and S3 credentials remain secrets.
+The closing drain prints measured statistics to stderr. A failed build also drains
+without replacing its raw status; its workspace remains until the failed layer is
+discarded. Successful workspace cleanup preserves the installed original notices
+and provenance and does not prune caches.
+
+GPU and conditional final-runtime environments put `/opt/rocm/migraphx` before
+the retained distro tree in PATH, PKG_CONFIG_PATH, CMAKE_PREFIX_PATH and
+LD_LIBRARY_PATH. PYTHONPATH selects the installed flat `lib` extension directory;
+it is not assumed to be a site-packages tree. CPU runtime environments retain
+their earlier search paths. These integration and shell controls are source
+evidence only. A normal rebuilt backend, selected-byte loader proof, complete
+binary licence review and all finished-consumer/final-image receipts remain open.
+
+The corrected backend is being prepared separately from the existing apt SDK.
+`linux/scripts/03-media/build/migraphx/prepare-source-build.sh` takes
+`NEW_WORK MIGRAPHX_ARCHIVE ROCM_CMAKE_ARCHIVE MSGPACK_ARCHIVE ROCM_ROOT`. It checks the copied
+archives against the recorded SHA256 pins, retains the upstream notices and
+applies the canonical MaxPool patch. The rocm-cmake commit must also match
+MIGraphX's own requirements file. Its MIT build tools and the already pinned Boost-licensed msgpack headers are
+installed into the new workspace; the original archives and system SDK are unchanged.
+
+The original msgpack release exports its CMake package only when its C library
+is enabled. Preparation builds that small static archive and installs the
+upstream package; MIGraphX consumes its C++ header interface. The original
+COPYING and Boost licence text remain beside the prepared headers.
+
+This preparation requires the pinned source-built LLVM through absolute paths.
+A short compiler name let CMake select a distro compiler in the first refused
+probe. All GPU, rocMLIR, composable-kernel, rocBLAS, hipBLASLt, MIOpen, HIPRTC,
+Python, ONNX and TensorFlow switches remain enabled. The configured cache and
+HIP compiler probe must confirm those selections. Compiler-cache launchers use
+the canonical resolver and retain statistics in the command log.
+
+For repeatable isolated probes, use
+`linux/scripts/launch-migraphx-configure-proof.py` with new output and explicit
+unit names, the three verified archives, the existing compiler-cache directory and
+the exact local ROCm tool image. It freezes the staged source, uses an offline
+container with the ordinary entrypoint and records a five-minute user-unit
+bound, ownership token and canonical cleanup hook. The final loaded unit state,
+cleanup and independent engine inventory still need to be checked.
+
+The latest real probe reaches the installed msgpack C++ package and then refuses
+missing Protobuf development files. Full backend configuration has not passed.
+The preserved `source-check.sh` driver runs independent archive/compiler/plan and
+launcher regressions, their mutations and ordinary source quality gates; these
+checks do not provide the missing dependency or accept a backend.
+
+For recurring source checks, use `linux/scripts/launch-migraphx-source-check.py`
+with `--template` pointing to a previously reviewed local invocation,
+`--output` to a fresh directory, `--unit` to a fresh explicit service name and
+one or more `--manifest` files. Selection resolves IDs against the new frozen
+registry, so old manifests cannot silently replay obsolete mutation anchors.
+The launcher retains the reviewed offline resources, normal image entrypoint,
+ownership cleanup and all four locked quality inputs. It refuses existing units
+and changed tool locks. Sealing the actual terminal unit and independently proving
+container absence remain separate required steps.
+
+Offline source checks need the complete locked project environment and the
+separate uvx tool cache. Reuse matching lock inputs; a project venv alone cannot
+satisfy an uncached uvx request. Offline wheels retain the exact hashes recorded
+in the [quality lock](../quality/uv.lock), with their own persistent UV_CACHE_DIR.
+The ordinary tool pins and all report scopes still apply.
+
+Before a full producer pays for parser dependencies,
+`check-source-sdk.sh NEW_WORK ROCM_ROOT` checks the selected native SDK package
+closure with the same source-built compiler and GCC context. It requires HIP,
+HSA, MIOpen, rocBLAS, hipBLAS/hipBLASLt, HIPRTC, SQLite, pybind11, CK host and
+rocMLIR. CK host and rocMLIR must meet 1.0.0; an ordinary LLVM MLIR package
+cannot satisfy rocMLIR. The new output directory preserves compiler identity,
+CMake arguments, pybind11 lookup diagnostics and raw configuration status.
+
+The script carries the shared entry/compiler companions and both CMake files
+under `sdk-closure`. Imports stay in the entry shell; work allocation retains
+caller-visible paths, refuses reuse and preserves directory failures. The existing bounded
+launcher accepts `--mode sdk` without source archives for this probe, while its default remains source
+configuration; unknown modes fail. Real CMake tests use isolated package-config
+doubles for independent required names, absent/incompatible metadata and raw
+dispatch failures. Each package lookup has function scope so vendor config
+variables cannot erase an earlier missing result. A valid CMake control proved
+the original false success before this guard. The real ROCm SDK probe resolves
+nine packages and refuses missing CK host and rocMLIR; pybind11 comes from the
+image Python 3.15 environment. This proves resolution policy, not SDK binary ABI, compiled
+bindings or GPU inference. Normal producer wiring and actual library compilation
+remain required.
+
+Backend notice staging reads pybind11 from the same selected Python that runs
+the stager. Its version must match the caller pin; exactly one regular original
+distribution notice must match the checked notice policy. The build cache's
+`pybind11_DIR` must resolve to that distribution's CMake package. Version,
+missing/ambiguous notice, path escape, symlink and foreign package failures
+precede provenance. The original text is staged at
+`share/licenses/migraphx-source-build/pybind11/LICENSE` with its version recorded.
+The retained fixture is the exact original 3.1.0 notice from the verified
+compiler image, not generated text; a pin bump requires revalidating that source.
+This is one dependency notice contract, not complete binary licence review.
+
+A genuine isolated rocmlirTriton build now compiles and installs its real fat
+archive and 2,272 installed files, preserves 44 original notice files, and
+successfully links/runs the external host C API consumer against that archive.
+The consumer checks API6, registered MIGraphX dialect and the high-level
+`migraphx-to-tosa` pipeline while retaining its input bytes. Its first measured
+cache result is 98 hits and 3,072 misses. Seven cache errors and two compiler
+failures map to explicit negative CMake feature probes; read/write errors and
+timeouts are zero. The same-source warm replay has 3,169 hits, one successful
+CMake coverage-probe miss, the same seven classified cache errors and two
+negative compiler probes. All 2,272 installed files, modes, ownership and
+symlink targets are identical; original notices and the external API pass again.
+Both bounded units are stopped with successful independent container-absence
+checks. The complete MIGraphX
+backend, normal GPU/Runtime wiring, binary licence closure and finished consumer
+and image acceptance remain required.
+
+For the source parsers, `build-source-deps.sh NEW_WORK ABSEIL_ARCHIVE PROTOBUF_ARCHIVE`
+builds the existing requirements-pinned Abseil first and Protobuf second, into
+`NEW_WORK/host-deps`. Run it only as part of a producer admitted by the normal
+resource guard. It verifies copied original archives, uses static PIC libraries
+and the same absolute source LLVM/GCC setup, and refuses an absent or replaced
+compiler-cache pin. Protobuf uses local dependencies only; FetchContent stays
+disconnected. Its own protoc is built with its runtime. Pass that private prefix
+as `MIGRAPHX_DEPS_PREFIX` when preparing the backend. The source entry owns the
+compiler, install and dependency prefix defaults and preserves explicit values;
+source checks also enforce the strict environment-knob registry.
+
+Source entries carry `cli-common.sh`, `entry-common.sh` and `source-common.sh`;
+CLI validation rejects an empty work root, publishes the first work argument and restores caller positional
+context before framework imports; native workspace/compiler setup shares the
+same caller-visible slots and raw failures. the dependency entry also carries
+`source-deps.sh`. The original Abseil and Protobuf LICENSE files and bundled
+utf8_range MIT text stay in `host-deps/share/licenses`. Later backend packaging
+must carry these original texts with the linked code. The independent command
+doubles exercise arguments, real archive extraction, original notice bytes and
+raw configure/build/install failures. They do not prove vendor compilation or
+installed package compatibility. Real Protobuf/Abseil compilation and the
+remaining Python/rocMLIR/CK development closure are still required.
+
+A configured workspace is not a built backend. Production build/install,
+dependency licence staging, runtime precedence, normal media wiring and actual
+finished-consumer/image acceptance remain required. No disabled compiler pass
+or diagnostic preload satisfies those requirements.
+
+The CK host dependency now has a separate entry point,
+`linux/scripts/03-media/build/migraphx/build-source-ck.sh
+NEW_WORK CK_ARCHIVE ROCM_CMAKE_ARCHIVE`. It selects the `codegen` subdirectory at
+the exact commit recorded in MIGraphX's requirements, with a SHA256-pinned archive,
+C++20, static/PIC output and upstream's static-library `CArrays` embedding mode.
+The attempted `LD` mode fails CMake export generation because its internal
+header archive is not in the upstream export set; retain that failed attempt.
+Each generated header translation unit uses the same compiler-cache launcher.
+The shared
+ROCm-CMake bootstrap validates its version and retains its original license.
+The dependency builder retains the CK root LICENSE with the installed host output.
+Its protocol regressions do not establish an installed SDK or GPU inference.
+
+`launch-migraphx-configure-proof.py --mode ck` accepts the CK archive as
+`--archive` and the pinned `--rocm-cmake-archive`; no msgpack input is used.
+It retains the bounded owned-container transport and raw component failure.
+This small host component is not a full ROCm kernel, rocMLIR or media rebuild.
+The requirements select `ROCm/rocmlirTriton`, whose release source vendors LLVM/MLIR
+and Triton; generic installed MLIR is insufficient. Its genuine source build and
+the full backend remain required, with all selected MIGraphX features enabled.
+
+
+The separate rocmlirTriton preparation entry is
+`linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh
+NEW_WORK ROCMLIR_ARCHIVE ROCM_CMAKE_ARCHIVE ROCM_ROOT`. Its version, exact upstream
+commit and complete archive checksum are pinned in `versions.env`. The genuine
+archive contains LLVM, MLIR, LLD and Triton; the source contract checks their
+required project files before configuring. It bootstraps the same pinned ROCm-CMake
+macros, selects the source-built native LLVM/GCC, records NUL-delimited CMake
+arguments and verifies the configured compiler-cache launchers and required flags.
+
+This entry only configures: it does not build or install the vendor libraries.
+It retains the requirements' fat `rockCompiler` library, static/PIC settings and both
+`X86;AMDGPU` LLVM targets. `TRITON_OFFLINE_BUILD=ON` and the launcher's disabled
+network prevent configure-time dependency downloads; FetchContent options are
+recorded even when this upstream configure reports them unused. Triton's upstream
+backend selection remains unchanged. An ordinary installed MLIR cannot substitute
+for the vendored compiler tree.
+
+`rocmlir-source-notices.sha256` preserves 42 named original licence files plus the
+complete original `xxhash.cpp` and `ConvertUTF.h` notice carriers. The copier verifies
+staged bytes, refuses a reused destination and never hashes the preserved original
+through a helper that can delete a bad input. All three primary texts are required.
+This source collection includes unused upstream components; it neither proves
+linkage nor completes the per-file licence review of a future binary. The curated
+entry records the primary Apache/LLVM-exception, MIT and legacy NCSA texts; further
+selected-target obligations still require review before packaging.
+
+Use `launch-migraphx-configure-proof.py --mode rocmlir --archive FILE
+--rocm-cmake-archive FILE` with the other normal launcher arguments. Both inputs
+are read-only; no msgpack archive is used. The bounded normal-entrypoint unit
+retains raw status, cache statistics, ownership restoration and owned-container
+cleanup. A successful configure and source-notice receipt is not SDK installation,
+GPU inference or final runtime/image acceptance. The source regressions cover
+missing trees, invalid paths/hashes, original-byte preservation, conditional-call
+failures, exact arguments and missing or changed configured facts.
+
+The reusable `source-proof.sh` worker owns the offline quality environment and
+bind-mount cleanup for these source checks. Both proof workers carry the shared
+`proof-cleanup.sh`; it preserves child status and treats import or ownership failures
+as failures. Its fixed container paths are the
+existing proof layout: `/workspace`, `/hub`, `/proof`, `/cache`,
+`/quality-wheels` and `/quality-cache`; callers retain the bounded unit transport.
+
+
+The full library entry is `linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh`,
+with the same four arguments as preparation. Run it only after normal resource
+admission; it is a large vendor build. It sources preparation into the same shell
+so the selected compiler, host Python and compiler-cache binding remain available.
+The memory-heavy job helper caps the caller's requested parallelism.
+
+Before building, `inspect-rocmlir-build.py` reads the selected `librockCompiler`
+target with Ninja's `compdb-targets`, `inputs` and `commands` tools. It never executes
+the recorded build commands. Every planned C/C++ object action must retain the
+selected cache launcher, source compiler and GCC toolchain. Assembly is reported
+separately and still checked for the selected compiler. Unknown compiler outputs
+cannot disappear from the census. The fat-library MRI plan must contain unique,
+nonempty static archives. Raw subtool failures remain fatal; a fresh output
+directory and unchanged CMake/Ninja inputs bind the observation.
+
+The actual preserved configuration currently plans 3,062 C++, nine C and four
+assembly actions, and merges 274 archives. These are planned actions, including
+build tools and generated-code prerequisites; they do not prove compilation,
+linkage, cache hits or which objects a final consumer will load.
+
+The builder selects the actual upstream Linux target `librockCompiler`, then
+installs from the generated `build/mlir/tools/rocmlir-lib` package directory.
+That directory's real CMake install script includes the library, public/external
+headers and package exports; it has no child install scripts. This avoids assuming
+a complete unbuilt LLVM toolchain can be installed after selecting only the
+required package. Nonempty archive/configuration/header checks and the selected
+source `llvm-ar t` must pass before the original notice policy is copied into
+`host-deps/share/licenses/rocmlir`. Before reporting success, the builder runs
+the separate external consumer below. The actual vendor build, downstream SDK/API
+execution, selected-target binary licence review, normal producer wiring and
+finished-consumer/image acceptance remain required. The lifecycle regression
+suite uses explicit command doubles and cannot replace those proofs.
+
+The external check is `linux/scripts/03-media/build/migraphx/verify-source-rocmlir.sh
+NEW_WORK ROCMLIR_PREFIX ORIGINAL_SOURCE`. Its CMake project requires the exact
+rocMLIR package and dialect API versions, the supplied imported archive and both
+installed include roots. All three selected headers must match the original source.
+It compiles a C++17 program that registers the dialects and passes, loads the
+MIGraphX dialect and inspects the printed high-level pipeline for `migraphx-to-tosa`.
+Failed state checks and stdout writes remain fatal. The installed payload and
+selected original headers must remain byte-identical across execution; original
+notice hashes are checked non-destructively before and after it.
+
+Use `launch-migraphx-configure-proof.py --mode rocmlir-consumer --deps-prefix PREFIX
+--original-source TREE` for its bounded worker. Both inputs are mounted read-only.
+The regression fixture retains hash-bound original declarations and their original
+licence texts, creates a real CMake export, then compiles and executes an explicit
+small C-API implementation double. Its refusal controls exercise the production
+probe and transport, not a built rocmlirTriton library or numerical GPU inference.
+CK and rocMLIR consumers share native compiler/cache configuration and archive
+selection without dropping their distinct API and input-identity checks.
+
+The pinned upstream Linux Python module enumerates versions only through 3.14.
+The prepared source build applies `002-select-pinned-python.patch` after the padding
+correction. It requires `PYTHON_VERSION` and `PY_PYBIND11_VERSION` exactly, uses
+`Python_EXECUTABLE` and its sysconfig-paired config tool, and checks that tool's
+prefix, extension suffix and every include root. Raw failed probes stay fatal
+even if they returned plausible output. A cache value or PATH entry cannot replace
+the selected config. Missing selected headers fail before backend compilation.
+Windows discovery retains its existing branch.
+
+The installed backend stager requires exactly one Python extension whose filename
+matches its selected runtime interpreter's extension suffix. Both actual patches
+are preserved with the installed provenance. The [upstream pybind11 licence](https://raw.githubusercontent.com/pybind/pybind11/v3.1.0/LICENSE)
+is BSD-3-Clause; the source inventory now names that header dependency explicitly.
+Complete linked-binary licence review, including staged original texts for every
+selected header-only and system dependency, remains required before distribution.
+
+Use `verify-source-python.sh NEW_WORK PATCHED_MIGRAPHX_SOURCE` to test only the
+upstream Python module functions through a real tiny binding. The bounded
+`launch-migraphx-configure-proof.py --mode python-consumer --original-source TREE`
+transport mounts that source read-only. It records the selected source/compiler,
+CMake arguments, exact interpreter/extension ABI, cold-loaded module origin and
+bytes, constant result and GIL state. This small module is not the MIGraphX backend
+and does not prove free-threaded support, GPU inference or image acceptance.
+The controlled CMake tests separately demonstrate the original 3.14 enumeration
+failing the selected-ABI assertion and the correction refusing foreign inputs.
+
+When the plugin builds against a dedicated source prefix, `MIGRAPHX_HOME` selects
+that prefix while `ROCM_HOME` selects HIP. The normal `core/lib/cmake/hip` package
+takes precedence over other trees; a missing HIP package fails before configuration.
+
+For a bounded actual parser component build, use the same
+`launch-migraphx-configure-proof.py` launcher with `--mode parsers`,
+`--archive ABSEIL_ARCHIVE` and `--protobuf-archive PROTOBUF_ARCHIVE`.
+Both archives are required regular files and reach fixed read-only mount paths.
+The worker invokes the existing pinned parser builder, whose own verified
+extraction and compiler/cache checks still apply; no generated package metadata
+or disabled feature replaces that builder.
+
+Before freezing the staged source, this mode probes the output filesystem with
+the production `disk-guard.sh` helper and checks exact available bytes independently.
+Both must meet 180GiB; unknown values and failed probes refuse. The receipt
+records the admission values. The launcher never reclaims space or downgrades
+that refusal. Parser units retain the ordinary offline entrypoint, two CPUs,
+6GiB memory, the worker's two-job cap, a one-hour start bound and the existing
+180-second stop bound. Preparation modes retain their five-minute bound.
+Canonical cleanup and independent engine absence still precede a passed result.
+A passed component build alone does not wire or accept an ordinary GPU image.
+
+The same launcher accepts `--mode rocmlir-build --archive ROCMLIR_ARCHIVE
+--rocm-cmake-archive ROCM_CMAKE_ARCHIVE` to invoke `build-source-rocmlir.sh`,
+including real compilation, installation, original notices and its required external
+C-API consumer check. Both archives are read-only; the same two independent
+180GiB admission checks run before freezing. This profile retains four CPUs,
+12GiB memory, four worker jobs, a two-hour start bound and the same stop/cleanup
+policy. `--mode rocmlir` remains preparation only with its five-minute bound.
+Transport fixtures cover exact archives, resource profiles, executed worker job
+values, early disk refusal and raw failure. A successful launcher or protocol
+double is not evidence of a successful vendor build or ordinary image acceptance.
+
+A genuine isolated Linux build of the pinned Abseil and Protobuf now completes
+configuration, compilation and installation with the selected Clang/GCC,
+static PIC output and C++17. Its supplied development prefix contains 975 files,
+including 94 static archives, protoc, exported packages and the three original
+Abseil/Protobuf/utf8_range notice texts. External target/API or protoc execution
+has not been proved by that receipt.
+
+The first measured run reports 652 compiler requests: 155 hits, 496 misses and
+one cache error. The repeat reports 651 hits, zero misses and the same one
+expected error; all 975 installed files remain byte-identical. The error is
+the explicit Abseil C++20 feature test rejecting the selected C++17 mode, bound
+to its CMake configure event and sccache log. Read/write/timeout and non-cacheable
+counts are zero. This is not a claim that every cache-error counter is zero,
+nor evidence for rocMLIR, the full backend or an ordinary finished image.
+The original archives and both successful component outputs remain preserved.
+
+For the complete dependency sequence, preserve and use
+`linux/scripts/03-media/build/migraphx/build-source-stack.sh
+NEW_WORK SOURCE_CACHE ROCM_ROOT` inside a normally admitted producer. The normal
+large-build resource guard and disk floor still apply. This command does not itself
+wire the source prefix into `Dockerfile.amd` or establish a finished image.
+
+### Early HIP device compiler check
+
+`check-hip-compiler.sh NEW_WORK ROCM_ROOT` is a required source-stack step after
+archive-plan validation and before downloads or parser/CK/rocMLIR builds. The
+pinned own source Clang/GCC pair must report AMDGPU in `llvm-config --targets-built`
+and compile the tracked `hip-compiler-probe.hip` kernel as a gfx1030 device-only
+object, using the selected ROCm headers and device libraries. The ordinary full
+backend retains its complete GPU architecture selection. A version string or
+CMake `HAS_HIP` fact alone cannot satisfy this gate.
+
+The probe uses `--no-gpu-bundle-output` so the device result is a raw AMDGPU ELF
+for inspection. Without that option, pinned Clang can successfully emit an
+offload bundle instead; successful compilation alone cannot satisfy an ELF
+verdict. Non-ELF results now produce an explicit diagnostic. This changes the
+probe's output format, not its required ROCm headers, device libraries or pin.
+Header-free compiler controls establish format only and do not prove ordinary
+HIP compatibility, backend compilation or inference. See the
+[Clang option reference](https://clang.llvm.org/docs/ClangCommandLineReference.html).
+
+rocMLIR and the full backend pass an unset `JOBS` request to the existing
+heavy-C++ policy instead of forcing two workers. That policy caps concurrency
+by available cores and remaining host/cgroup RAM with its unchanged 4096-MiB
+per-job budget. An explicit `JOBS` request still goes through the same cap;
+`PARALLEL_JOBS` does not bypass it. Measure actual commands and memory on the
+next ordinary rebuild before reporting a speedup.
+
+SDK and HIP entries share `native-check-common.sh` for their two-argument
+contract, fresh work and source compiler bindings; copied entries carry that
+companion alongside `cli-common.sh`, `entry-common.sh` and `source-common.sh`.
+
+The shared `smoke_with_compiled_object` lifecycle removes temporary compiler
+outputs on success and failure. The dedicated work directory retains compiler
+identity, exact NUL-delimited arguments, raw status, stdout/stderr, the verified
+AMDGPU ELF object and its SHA256. Allocation, compilation, inspection or cleanup
+failure cannot pass. The test fixture uses synthetic ELF and compiler doubles;
+it proves transport and refusal policy, not actual HIP compilation. A successful
+real object still does not prove all GPU targets, host/device linkage, runtime
+compatibility, inference or image acceptance.
+
+The first ordinary source build on 2026-11-14 completed genuine rocMLIR and its
+external C API, then failed at its first HIP object because native source LLVM
+contained only X86/AArch64/RISCV. Keep that failed build and its cache receipts.
+The repair adds AMDGPU to native LLVM while foreign target-native installs stay
+narrow. Installed-prefix reuse and fresh compiler/SDK qualification also require
+the selected backends; rebuild and qualify the ordinary chain before any GPU claim.
+
+Its sibling `source-archives.txt` is the seven-input contract: MIGraphX, ROCm-CMake,
+msgpack, Abseil, Protobuf, CK and rocmlirTriton. Version and checksum pins must all
+resolve before the first fetch. Protobuf and msgpack use their original release
+payloads; a GitHub source snapshot with the same version has different bytes.
+The table retains the existing checksums rather than accepting that substitute.
+Selected names, expanded URLs and hash-keyed cache paths are recorded in
+`NEW_WORK/source-archive-plan.txt`.
+
+The source cache names each archive `SHA256.tar.gz`. A regular existing file must
+pass the canonical SHA256 verifier before it is reused; symlinked files refuse.
+A bad file is discarded by that verifier and fetched through the existing
+verified mirror/upstream downloader. Download failures keep their status, and
+returned bytes must pass another hash check before a child starts.
+A genuine retained-input replay proved all seven cache hits without a fetch;
+that is source-cache evidence, not a cold URL download or compiler-cache result.
+
+The sequence builds the static parser dependencies, builds CK and runs its
+external target/original-header check, then builds rocMLIR with its required
+post-install C-API check. It supplies exactly those three new development
+prefixes to the SDK resolution check before invoking the complete backend entry.
+Existing output prefixes refuse before downloads or builds. Each required child
+runs unconditionally and its failure stops later work. The work tree, source
+plan and component evidence remain available for diagnosis.
+
+Copies carry `source-stack.sh`, `source-archives.txt`, the selected children and
+their documented shared closures. Independent regression controls use real
+hashing and explicit download/build doubles; they do not prove actual parser,
+rocMLIR or backend compilation, full linked-notice obligations, shipped loader,
+PATH/pkg-config/Python precedence, GPU parity or final runtime/image acceptance.
+
+The full backend entry is `linux/scripts/03-media/build/migraphx/build-source-backend.sh
+NEW_WORK MIGRAPHX_ARCHIVE ROCM_CMAKE_ARCHIVE MSGPACK_ARCHIVE ROCM_ROOT`.
+Run it inside a normally admitted producer after preparing all required development
+dependencies. It retains preparation in the build shell, so all ten features,
+the selected compiler/cache and host Python reach the actual full build.
+`MIGRAPHX_DEPS_PREFIX` may contain semicolon-separated absolute prefixes, including
+spaces; each selected notice component needs exactly one owner.
+The default install prefix is `/opt/rocm/migraphx`; select a fresh absolute
+`MIGRAPHX_SOURCE_PREFIX`. Existing paths, symlinks and aliases resolving to an
+existing prefix refuse before preparation. The ordinary resource admission and
+disk floor still apply to this large build.
+
+The entry uses memory-capped jobs, builds and installs the configured project,
+then rechecks its original source-input hashes. Its preserved
+`stage-backend-install.py` helper coalesces exact repeated CMake manifest rows, then requires a complete, unique normalized install inventory,
+nonempty selected headers/configuration, all selected core/frontend/target libraries,
+a Python extension, native ELF identities and the exact installed version.
+ELF identity checking uses the canonical packaging reader; it does not inspect
+complete loader structures, prove ABI compatibility or run the libraries.
+Installed paths and symlink targets must stay under the selected prefix. Different
+manifest spellings that normalize to one path still refuse. Each selected library
+must appear exactly once in `lib` or ROCm's private `lib/migraphx/lib`; a missing or
+ambiguous library refuses before notice staging. The ordinary GPU recipe invokes
+the complete source stack. The observed GPU3 run built all backend targets and
+installed them, then failed the earlier repeated-row check; no successful GPU image
+or final consumer acceptance follows from that attempt.
+
+`backend-source-notices.sha256` binds eight original dependency notice files.
+The rocMLIR component must also retain its complete existing original-notice policy.
+The backend's own original licence must match the unique primary file inside the
+hash-checked source archive. The selected texts and actual applied patch are copied
+under `share/licenses/migraphx-source-build`; only after byte checks pass is
+`build-provenance.json` written with source/archive/patch and installed-file identities.
+The receipt explicitly keeps complete binary licence review false.
+It does not cover every linked header-only or system dependency and does not
+establish complete redistribution obligations, numerical GPU execution or final
+consumer/image acceptance. Failed staging can leave partial output without a receipt.
+
+Copies of the stager need both notice policy files beside it and
+`06-packaging/ort_census_probe.py` in the shared relative script layout.
+The regression suite compiles one tiny native test library and uses explicit build
+lifecycle doubles. It cannot replace successful genuine MIGraphX staging,
+the selected-target licence review, source-prefix precedence checks or real
+finished-consumer/provider-profile acceptance.
+
+The installed CK host target is checked separately by
+`linux/scripts/03-media/build/migraphx/verify-source-ck.sh
+NEW_WORK CK_PREFIX ORIGINAL_HEADER`. The original header is
+`include/ck/utility/type.hpp` from the pinned CK archive. Its separate CMake project
+requires the exact recorded package version from the supplied prefix, links
+`composable_kernel::ck_host` and calls the real `GetHeaders` API. It checks the
+selected library path and compares every byte of that one embedded header with
+the original; this host check does not execute a GPU kernel or compare every header.
+
+Use `launch-migraphx-configure-proof.py --mode ck-consumer --deps-prefix PREFIX
+--original-header FILE` for the bounded proof. Both inputs are mounted read-only.
+The same optional `--deps-prefix` works in `--mode sdk` and precedes the image SDK
+search paths; the default SDK path list remains when no prefix is supplied.
+Fixture CMake/C++ tests reject wrong versions, missing targets, a fallback package,
+foreign selected libraries, truncated header output and swallowed child failures.
+Actual CK imported-target link and original-header evidence are separate from those
+fixtures and still do not establish normal image, backend or GPU acceptance.
+
+The native CMake entries share directory initialization and plan recording in
+`source-common.sh`. The plan prepends source, build and Ninja arguments to the caller-owned options,
+including spaces and empty values, and preserves the array binding. It then appends
+the selected compiler and cache flags, records NUL-separated arguments and retains
+raw native/cache failures without writing a partial plan. Source imports and each
+caller's configure/error-reporting order stay at their original points.
+
 ### AMD's plugin MIGraphX EP
 
-Since 2026-11-07 the rocm media stage also builds AMD's out-of-tree ONNX Runtime plugin EP
+Since 2026-11-07 the rocm media stage builds AMD's out-of-tree ONNX Runtime plugin EP
 ([onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu), `ORT_AMDGPU_EP_COMMIT`)
 and the wrapper ships it at `/usr/local/lib/onnxruntime-ep-amdgpu/lib/libmigraphx-ep.so`, named by
 `ORT_AMDGPU_EP_ROOT`. The built-in MIGraphX provider in `microsoft/onnxruntime` is unmaintained (AMD on
@@ -1068,14 +1857,79 @@ the plugin ran the DEIM detector on an RX 9070 XT in 4 ms per frame with detecto
 a declaration without a seed at the same URL, or a seed at another URL, fails the build (the Linux twin of
 `Assert-FetchContentSeeded`). ORT's install ships no CMake package, so the script writes an imported
 `onnxruntime::onnxruntime` over the chain's `libonnxruntime.so.1`; MIGraphX comes from the image's
-`lib/cmake/migraphx`. It runs inside the ORT GPU `RUN`, whose mounts already carry it: the pins come from the mounted
-`versions.env`, which re-keys that `RUN` on any pin change anyway, so a plugin bump costs an ORT GPU rebuild and
-nothing else gains from a `RUN` of its own. The module links through the compiler-cache launcher and is checked for its two exports
+`lib/cmake/migraphx`. It runs inside the media stage's `onnxruntime-gpu` `RUN`, which skips the ORT GPU build on
+rocm and builds the plugin over the CPU prefix. Its source and pins come from that `RUN`'s existing mounts.
+The module links through the compiler-cache launcher and is checked for its two exports
 (`CreateEpFactories`, `ReleaseEpFactory`) and a resolvable closure, in the media stage
 (`verify-media-artifacts.sh onnxruntime-ep-amdgpu`) and in the runtime smoke (`gpu_plugin_ep_verdict`). The
-texts of everything linked into it ship under `licenses/`. A consumer registers it as
-[the contract says](consumer-image-contract.md#amds-plugin-migraphx-ep); the built-in provider stays in the
-image until every consumer has moved.
+texts of everything linked into it ship under `licenses/`. Native GPU packages must protect
+`libmigraphx-ep.so` from closure rewriting and preserve the complete original plugin license tree.
+The shared AppImage patchelf wrapper's existing `--keep-ort` opt-in also skips this module;
+without the opt-in it still forwards the operation. `test-linux-closure-install.sh` proves
+both paths with a recording patcher, not a finished AppImage or GPU inference.
+A consumer registers it as
+[the contract says](consumer-image-contract.md#amds-plugin-migraphx-ep). Since 2026-11-08 it is the only
+MIGraphX EP: the rocm variant has no ORT GPU build any more (the in-tree `--use_migraphx` EP, its
+`onnxruntime-migraphx` wheel and the two MIGraphX patches are gone, CON231 step 3), the plugin builds over the
+CPU prefix, the wrapper's app venv takes the CPU `onnxruntime` wheel, and the runtime smoke fails an
+image that still ships `libonnxruntime_providers_migraphx.so`.
+
+The app-venv build uses `verify_ort_plugin_library` for the selected MIGraphX and TensorRT modules: the
+advertised root must be absolute, `ctypes.CDLL` must load the module and its dependencies, and both factory
+exports must resolve. AMD also requires the CPU ORT provider; the HIP/CUDA Torch checks remain required. This does not register a factory or run
+inference: MIGraphX registration itself enumerates GPUs and fails with HIP error 100 without a device.
+
+#### Node compute info ownership
+
+The pinned `58afd43b` source allocates both `NodeComputeInfo` and `EpContextNodeComputeInfo`, then
+releases them through `OrtNodeComputeInfo`, whose C ABI has no virtual destructor. A real Clang
+ASan consumer caught its 40-byte allocation being deleted as the 32-byte C base. The build now
+applies `build/patches/001-node-compute-info-lifetime.patch` through the canonical `apply-patch.sh`
+before seeding. Both derived nodes share a private polymorphic owner. Its C base may have a
+nonzero offset, so each of the six callbacks adjusts the pointer before the upstream macros
+reinterpret it. The shared macros and external C API stay unchanged.
+
+`test-ort-migraphx-nodes.sh` compiles the actual patched class and cleanup definitions from
+pinned upstream slices against a minimal C ABI fixture. ASan must reject the unpatched control
+and accept both patched node types, their callbacks and mixed/null cleanup. This is a source
+regression, not an SDK, GPU or rebuilt-image proof. Standalone real-SDK/GPU checks and the next
+media/acceptance chain must prove the delivered module; accepted older receipts retain their
+original coverage. Keep sanitizer checks enabled.
+
+#### Kernel registry ownership
+
+After the node cleanup fix, a real CPU/two-GPU ASan probe exposed a further 1470-byte leak.
+`ProviderFactory` caches the raw registry returned by `CreateKernelRegistry` without freeing it.
+`build/patches/002-kernel-registry-lifetime.patch` replaces that cache with `Ort::KernelRegistry`
+and locks lazy creation. The owned member is declared after the data transfer, so its kernel
+state remains valid while the registry is released. The factory retains its nonvirtual C ABI.
+Both ownership patches run before seeding and retain the first failed patch's raw status.
+
+`test-ort-migraphx-factory.sh` compiles the actual factory members in source order and its
+registry callback against a minimal owning SDK fixture. The original raw cache must fail
+LeakSanitizer; the fixed source checks empty registries, a failed creation followed by a retry,
+reuse, twelve concurrent callers and release order. Both source suites carry
+`ort_migraphx_patch_fixture.py` and the pinned node/factory slices. These fixtures prove local
+ownership behavior; the real module, consumer build and finished packages need their own
+sanitizer and inference results. Leak detection remains enabled.
+
+### Repeat a native plugin probe
+
+Use the versioned driver with a selected immutable image and preserve its output directory:
+
+```bash
+bash linux/scripts/run-in-ci-image.sh . --engine nerdctl --image "$image" --workdir /tmp -- \
+  bash /workspace/linux/scripts/probe-ort-plugin.sh tensorrt /workspace/logs/test-results/native-probe-001
+```
+
+The provider is `migraphx`, `tensorrt` or `qnn`; its image root variable selects the module.
+`probe-ort-plugin.sh` requires the family image's pinned Python, creates an isolated uv venv and
+extracts the actual `verify_ort_plugin_library` implementation from `assemble-torch-app.sh`.
+The extracted function, source and module hashes, raw exit status and coverage limits remain in
+its evidence directory. The extraction runs the test harness in a child shell so its EXIT trap
+cannot replace probe cleanup. The final report passes only after its temporary venv is removed.
+This proves native loading and both factory exports, not registration, inference, a rebuilt wrapper
+or consumer acceptance. Hardware and published-image checks remain separate required evidence.
 
 ### Running it on an AMD GPU
 
@@ -1181,19 +2035,12 @@ Three places followed MIGraphX out of `/opt/rocm/lib`:
   `/etc/ld.so.conf.d/rocm.conf`, beside `/opt/rocm/lib`. It finds `migraphx.hpp`
   anywhere under `/opt/rocm`, and fails unless `ldconfig -p` lists
   `libmigraphx_c`. The first 10.1 install stopped at `migraphx.hpp not found`.
-- **`30-build-native-amd.sh`** passes ORT MIGraphX's own prefix as
-  `--migraphx_home`. It is the directory above `lib/cmake/migraphx`, found under
-  `MIGRAPHX_HOME`, which stays the ROCm root for the HIP probe. ORT's
-  `find_package(migraphx REQUIRED PATHS /opt/rocm)` does not reach `extras-10`.
-  A CMake probe that copies ORT v1.30.0's lookup failed with `/opt/rocm`. With
-  `/opt/rocm/extras-10` it found MIGraphX 2.18.0 and the external-data API, and
-  linked and ran without a GPU. The script itself then built ORT v1.30.0 against
-  the install in a throwaway `:latest` container. It made an
-  `onnxruntime_migraphx-1.30.0` cp314 wheel that lists
-  `MIGraphXExecutionProvider`. With no GPU, a session loads the EP and stops at
-  `HIP failure 100: no ROCm-capable device`, then falls back to CPU.
+- **`35-build-migraphx-plugin-ep.sh`** discovers the directories above
+  `lib/cmake/migraphx` and `lib/cmake/hip` under `MIGRAPHX_HOME` and passes both
+  through `CMAKE_PREFIX_PATH`. The lookup root remains `/opt/rocm`, while the
+  MIGraphX package comes from `extras-10`; no in-tree ORT MIGraphX build remains.
 - **`publish_rocm_ld_path`** adds the same directory to the runtime image's
-  `000-rocm.conf`, because `libonnxruntime_providers_migraphx.so` needs
+  `000-rocm.conf`, because `libmigraphx-ep.so` needs
   `libmigraphx_c.so.3`.
 
 The 10.1 layout also reached the **CPU** ORT build, which never asks for ROCm.
@@ -1212,7 +2059,7 @@ took both and put `-I/opt/rocm/include` on `onnxruntime_flatbuffers`.
 - **`append_onnx_rocm_isolation_args`** gives the CPU build
   `CMAKE_IGNORE_PREFIX_PATH=${ROCM_HOME:-/opt/rocm}` when that root exists,
   the Linux twin of the Windows rocm lane's isolation argument. Its configure
-  then names `/opt/rocm` in no `flags.make`. The MIGraphX build does not call it.
+  then names `/opt/rocm` in no `flags.make`. The plugin build supplies its own ROCm prefixes.
 
 TheRock's LLVM is clang 24 now. `Dockerfile.package` borrows libFuzzer only from
 a same-major `clang/23` copy, so a rocm image no longer finds one to borrow.
@@ -1310,7 +2157,7 @@ has.
 | 5 | `/dev/kfd` access for uid 1001, documented with numeric host GIDs (or the udev rule), plus `--device /dev/kfd --device /dev/dri --group-add`, `--ipc=host`, `--shm-size` | **Done 2026-10-21** (CON31): the run line, and an entrypoint warning that names the missing `--group-add` ([§ Running it on an AMD GPU](#running-it-on-an-amd-gpu)). |
 | 6 | Do NOT add `--security-opt seccomp=unconfined` to the documented run command, and never bake `HSA_OVERRIDE_GFX_VERSION` | Both are cargo-cult carried from old ROCm guides; the first weakens every consumer's sandbox, the second silently lies about the GPU. |
 | 7 | Writable MIOpen cache/db paths | The image is designed to run `--read-only`; MIOpen writes on first use. |
-| 8 | Build-time self-check that works with NO GPU | `hipconfig`, `rocm_agent_enumerator`, `migraphx-driver`, `ldd`, and ONNX Runtime listing `MIGraphXExecutionProvider` all work GPU-less; `rocminfo`/`amd-smi` need a device. Write `amd-smi`, not `rocm-smi` (deprecated in ROCm 10.0). |
+| 8 | Build-time self-check that works with NO GPU | `hipconfig`, `rocm_agent_enumerator`, `migraphx-driver` and the plugin export/closure checks work GPU-less; `rocminfo`/`amd-smi` and inference need a device. Write `amd-smi`, not `rocm-smi` (deprecated in ROCm 10.0). |
 | 9 | Point consumers at AMD's Container Runtime Toolkit (CDI), which supports nerdctl | Cleaner than hand-rolled device flags, and it covers Ubuntu 26.04. |
 | 10 | Fix the Renovate comment on `ROCM_VERSION` | It watches a TheRock git tag, not the apt package we install. |
 
@@ -1318,6 +2165,36 @@ Checked and NOT applicable: `PYTORCH_ROCM_ARCH` (a source-build knob; we install
 prebuilt wheels) and `GPU_TARGETS`/`AMDGPU_TARGETS` (no such knob for the
 MIGraphX EP build). The kernel driver stays on the HOST — the image ships
 userspace only, and that is correct.
+
+## Intel GPU user space
+
+Every amd64 image, the `nvidia` and `rocm` variants included, installs Ubuntu's free Intel GPU user
+space in the package stage (owner decision 2026-11-12, CON258 and CON259): the VA driver
+`intel-media-va-driver`, the Quick Sync runtime `libmfx-gen1.2` and the OpenCL ICD
+`intel-opencl-icd`, about 0.3 GB installed. FFmpeg is built with `--enable-libvpl` there, for its own
+Quick Sync codecs. It is not a variant: an Intel GPU sits beside other
+vendors' cards, and a tag names one variant only. Intel's Vulkan driver already ships with
+`mesa-vulkan-drivers`.
+
+Intel's GPU user space is the free build, in every amd64 image. The package stage installs
+`intel-media-va-driver`, `libmfx-gen1.2` and `intel-opencl-icd`, never
+`intel-media-va-driver-non-free`, and never a variant for them.
+
+- **Not proven on hardware.** No image carries it yet and nothing has run on an Intel GPU. The
+  smoke's `check_intel_gpu_userspace` grades presence only: the three driver files and FFmpeg's
+  `h264_qsv` encoder. An amd64 image built before the change fails it; the drivers come back with a
+  runtime-lane re-run, the encoder needs the media stage rebuilt.
+- **amd64 only, by arch.** `select_dev_packages` asks for the three packages only when
+  `dpkg --print-architecture` is `amd64`. On arm64 and riscv64, `apt-cache show` finds
+  `intel-media-va-driver` but apt has no installation candidate, and the runtime preflight refused
+  the plan.
+- **The free driver, on purpose.** The multiverse `intel-media-va-driver-non-free` is the same
+  driver built with Intel's non-free media kernels. What the free build cannot encode on a given
+  GPU is read from `vainfo` on the device (CON257).
+- **Running it.** The container needs the render node, `--device /dev/dri`, and a rootless engine
+  needs that node accessible to its user. The host side is CON268.
+- **Not there yet.** OpenVINO, its ONNX Runtime provider and the NPU driver (CON260); PyTorch on
+  Intel GPUs (CON261, postponed).
 
 ## Hailo (in the standard image)
 
@@ -1533,3 +2410,347 @@ python3 setup.py install
 
 If the board cannot reach any host, its resolver is the usual cause — see
 [TLS handshake failures](linux-host-setup.md#b5-tls-handshake-failures-inside-containers).
+
+## Native WebGPU static plugin
+
+The Linux native CPU and NVIDIA ORT builds request
+`--use_webgpu static_plugin --use_external_dawn` from pinned ORT v1.31.1;
+the free-threaded wheel replays those arguments. Keep `ORT_ENABLE_WEBGPU` and
+`ORT_WEBGPU_ALLOW_CROSS` opt-outs. The pinned mode enables EP API adapters and
+a statically linked plugin factory, registered when ORT creates its environment;
+it does not require a separate WebGPU shared module.
+
+The configured-cache verdict requires `onnxruntime_USE_WEBGPU`,
+`onnxruntime_USE_EP_API_ADAPTERS`, `onnxruntime_WEBGPU_STATIC_PLUGIN` and
+`onnxruntime_USE_EXTERNAL_DAWN` to match the native selection after CPU, NVIDIA
+and free-threaded builds; disabled native selections require all four OFF.
+A failed build cannot be hidden by a subsequent successful verdict.
+The shared CMake reader keeps the launcher's existing first-value policy, while
+Boolean feature checks require BOOL entries and reject duplicate values. A missing
+reader export fails during ORT bootstrap before compilation.
+
+`record_onnx_webgpu_build_products` invokes the preserved
+`build/onnxruntime/build/lib/ort-webgpu-build-proof.py` after native/GIL output is
+final, before the warm tree is reconfigured for free-threading. The FT pass records
+its own extension after its configured verdict and wheel store succeed. Each
+prefix carries `ort-webgpu-build.json`: source ref/revision, per-phase configured
+flags and cache digest, plus separate SHA256 values for the native core and each
+wheel's Python extension. Missing, duplicate, linked or non-ELF products fail;
+an FT phase must match its GIL source/mode and retain its earlier product bytes.
+An explicit build without a Python wheel records the native core alone.
+
+The build records retain their **pre-repair hashes**. The canonical
+`repair-wheels.sh` check/follow transport now adds `wheel_delivery` mappings:
+precheck proves the current wheel against its source/mode record, preserves its
+allocated ELF fingerprint and arms a pending check; follow requires that exact
+manifest, wheelhouse, product and build binding before publishing final hashes.
+Repeated checked repairs retain a continuous history. The native core is checked
+again, and a native-only OFF build cannot become a Python delivery proof.
+
+A skipped optional GPU build still leaves empty GIL/FT census placeholders.
+Check/follow treats that prefix as unbuilt only when it contains directories and
+exactly empty top-level census manifests. It publishes no build or delivery receipt.
+Any native library, wheel, unknown file, nested manifest, existing receipt or symlink
+requires the normal proof; empty manifest rows do not excuse damaged or missing
+evidence for a built prefix. The default-amd64 media solve exposed this distinction
+on 2026-11-11. This exception does not prove required CPU output or final acceptance.
+
+`runtime/ort_webgpu_delivery.py` uses the canonical build-proof API and the shared
+bounded `ElfSections` parser, carried with `python_app_deb_symbols.py` in every
+mounted/copied closure. Code, data, architecture, symbol names/types/values and
+section-to-loader correspondence remain protected. Stripping removes unallocated
+metadata; patchelf may relocate typed note/hash/symbol tables and rewrite dynamic
+string offsets, so fingerprints normalize those addresses and symbol section
+indices. Only `.dynamic`, `.dynstr` and `.gnu.version_r` content is excluded.
+This does not verify loader metadata semantics, dependency lookup or inference.
+
+Missing prechecks, changed build bindings, code/data/symbol changes and section-only
+copies that conceal changed loaded data fail without publishing the new manifest.
+Atomic receipt-write failures stay fatal. The preserved `finalize-media.sh` owns
+collection, GIL repair/verify, FT repair/verify/store, installation and final smokes.
+It preserves raw phase failures, fatal native installs, advisory foreign installs
+and the smoke's OpenCV/caller Python paths; its extraction shrinks the frozen
+Dockerfile budget while retaining every narrow dependency mount.
+Real strip/patchelf fixtures exercise
+these boundaries, including GIL and FT, while the raw census fixture retains its
+separate transport scope.
+
+`runtime/ort_webgpu_runtime.py` checks the actual imported Python extension in a
+separate interpreter process. It requires exactly one owning prefix, its unchanged
+native core, the expected source ref, compatible phase flags and continuous,
+completed wheel delivery with the exact final manifest and extension bytes.
+Pending repairs, ambiguous owners and native-only receipts cannot prove Python.
+Default discovery shares the delivery gate's unbuilt-prefix predicate: only absent
+prefixes or directories containing solely empty top-level census placeholders are
+omitted. Explicit requests are retained, and payloads, damaged receipts, unknown
+files and broken links still reach the required proof and fail when invalid.
+Enabled mode first unregisters the static factory successfully; both modes then
+require ORT's precise missing-registration error as a negative control. It does
+not enumerate devices. The FT store runs the same gate using its installed FT
+venv and checks the GIL before import, after import and after the factory calls.
+The runtime smoke requires a successful child and exactly one OK sentinel.
+Existing ONNX/GenAI transports move unchanged into `check-ort-runtime.sh`, reducing
+the smoke driver's frozen size. Fixtures use stub bindings, not real ORT; actual
+image matrix remains open, including executing these probes against each actual
+native/GIL/FT product.
+
+For a media image without the final runtime venv, reuse
+`runtime/ort_webgpu_media.py`. It selects each GIL/FT wheel from its completed
+delivery receipt in `/opt/wheels` and `/opt/wheels-free-threaded`, creates a fresh
+venv per prefix and interpreter, and installs that exact wheel plus the caller's
+explicit `PY_NUMPY_VERSION` pin. NumPy permits normal package import; no substitute
+ORT is fetched and dependency resolution is disabled. The default is offline;
+`--allow-network` permits fetching the pinned NumPy wheel through the configured
+uv cache. Run inside the selected image with its normal entrypoint and a bounded
+owned-container unit, keeping the same UID for any shared cache.
+
+```bash
+python3 -I linux/scripts/03-media/runtime/ort_webgpu_media.py \
+  --prefix /usr/local/lib/onnxruntime-cpu --source-ref "$ONNXRUNTIME_VERSION" \
+  --gil-python /usr/local/bin/python3.15 --ft-python /usr/local/bin/python3.15t \
+  --numpy-version "$PY_NUMPY_VERSION" --work-dir /proof/media-factories
+```
+
+Load both version pins through `01-core/load-versions-env.sh`; the supplied
+interpreters must belong to the selected image. Repeat `--prefix` for every built
+CPU/NVIDIA prefix. The evidence directory must not exist. Every child retains its
+argv, stdout and stderr, including partial timeout output; failed phases preserve
+earlier evidence and never write the overall receipt. Native/GIL/FT factories run
+in separate processes through the canonical runtime gate. This proves factories
+and precise negative controls, not WASM, devices, inference or final-image
+consumer acceptance. Stub-child regression and mutation controls cover transport;
+an actual media replay remains separate evidence.
+
+### Six WebGPU Media command profiles
+
+`local-proof/webgpu_media_lanes.py` prepares the six CON233 Media tuples through
+the same canonical stage argument builder used by ordinary launchers. Default
+amd64, arm64 and riscv64 use an SDK parent; ROCm amd64 and NVIDIA amd64/arm64 use
+a GPU parent. Every profile retains an explicit local repository, absolute paths,
+`repository@sha256` parent, `ORT_WEB_REQUIRED=1`, both WASM modes and
+`CROSS_BUILD_PLATFORM=linux/amd64`. Only NVIDIA arm64 adds
+`CROSS_NVIDIA_SBSA=1`; its canonical stage tag stays in the private stages package.
+Canonical tag lookup clears inherited accelerator toggles. Prepared environments
+select both toggles explicitly and clear the default variant, so an AMD- or
+NVIDIA-enabled tool image cannot silently select another Media profile.
+These required WebGPU profiles explicitly enable both `ORT_ENABLE_WEBGPU` and
+`ORT_WEBGPU_ALLOW_CROSS`; ordinary build opt-outs remain available separately.
+
+The returned command and environment are preparation data. They explicitly claim
+neither verified parent ancestry nor a launch. Before executing them, the owning
+launcher must qualify the exact parent OCI/source chain, apply normal idle-host,
+storage and cache admission, and register bounded unit/container cleanup. The
+ordinary `launch-normal-media.py` selects ROCm amd64 by default. Its explicit
+NVIDIA variant follows the same-target [GPU and Media handoffs](local-proof-workflows.md#nvidia-gpu-and-media-handoffs)
+for amd64 and arm64/SBSA, including the Android OCI export that supplies runtime inputs.
+The [NVIDIA runtime and FINAL path](local-proof-workflows.md#nvidia-runtime-and-local-final)
+uses that stopped export and checks the target's CUDA and TensorRT settings.
+The [default Media launcher](local-proof-workflows.md#default-amd64-media-admission)
+qualifies the exact same-target SDK/source and compiler ancestry before shared idle-host
+admission with at least 300 GiB available; stricter caller reserves remain intact.
+The [default Media and Android handoffs](local-proof-workflows.md#default-media-and-android-handoffs)
+bind the same-target parent and cross build environment through native export.
+Actual default and NVIDIA builds and current image acceptance remain
+open. Command tests compare all six profiles with independent expectations
+and the real shell stage graph; they do not build ORT or run a GPU.
+
+### Combined media factory acceptance
+
+Use `runtime/ort_webgpu_acceptance.py` when the media proof must cover native,
+GIL, free-threaded, Asyncify and JSPI together. It shares the existing media
+parser, isolated native/Python replay and raw failure handling. Every selected
+native prefix must have completed wheel delivery and all static WebGPU flags
+enabled. The explicit expected ORT ref and full Git revision must match every
+native/Python build receipt and the complete two-flavor WASM receipt before any
+child starts. The WASM build configuration remains explicit.
+
+```bash
+python3 -I linux/scripts/03-media/runtime/ort_webgpu_acceptance.py \
+  --prefix /usr/local/lib/onnxruntime-cpu --source-ref "$ONNXRUNTIME_VERSION" \
+  --source-revision "$checked_ort_revision" \
+  --gil-python /usr/local/bin/python3.15 --ft-python /usr/local/bin/python3.15t \
+  --numpy-version "$PY_NUMPY_VERSION" --wasm-prefix /path/to/compiled-wasm \
+  --wasm-config Release --work-dir /proof/all-media-factories
+```
+
+Use the actual preserved WASM install prefix and checked upstream revision;
+neither path nor revision is inferred from a version label. Repeat `--prefix`
+for every selected CPU/NVIDIA product. The existing offline NumPy policy applies.
+After native/GIL/FT succeeds, the canonical WASM replay must freshly report exactly
+Asyncify and JSPI, with valid factory controls and unchanged compiled products.
+The entry retains WASM argv, stdout and stderr, checks the input receipts again,
+then writes its overall `receipt.json`. A failure keeps the native subreceipt and
+raw logs but cannot produce an overall receipt. Existing output is preserved.
+
+Copy this entry with `ort_webgpu_media.py` and its runtime/delivery companions,
+the canonical WASM/build proof scripts, WASM runtime helper and complete
+`webgpu-factory-probe/` tree in their repository layout. Node must support JSPI.
+Run in a bounded owned container inside each actual selected media image; a
+successful replay of one image does not cover the other five target/variant
+lanes. This proves factory registration and negative controls for the checked
+products, not adapters, browser operation, inference, licences or final consumers.
+The regression fixture uses synthetic ELF/WASM and a fake Node, so it supplies no
+actual compiled-provider or image acceptance evidence.
+
+The local default-amd64 media replay on 2026-11-12 passed all three factory
+phases, including the GIL-disabled FT checks, against image index
+`sha256:b6b654b62f92e5448c71a293327651016d0b915cdc4a2a6baec4006db5b82d4f`.
+Evidence is retained in
+`logs/test-results/webgpu-registration-20261110/media-default-amd64-20261112-2/factory-proof-4/proof.json`,
+with raw status zero, checked cleanup and independent container absence. This
+covers the CPU prefix in that media image; other target/variant products, WASM
+execution and fresh final runtime/consumer acceptance remain open.
+
+The 2026-11-14 ROCm amd64 Media build from Hub `8c4e13b0` rebuilt Asyncify and
+JSPI after rejecting the shared output cache. The completed outer BuildKit RUN
+took 1,096.6 seconds. Across all four passes, ccache recorded 1,274 hits and
+245 misses among 1,519 cacheable calls. The native, GIL, FT and both Wasm factory
+replays checked Media manifest
+`sha256:253d1f9c807a968acc79dbcefb7c7f6aac8f2f5bf40dcf0dec3096d16e12edb7`
+with ORT `6af1a932e2286d5c58166085d24c68783033edee`. The default-amd64 Media
+manifest `sha256:170d74a478e32bd30811b572ed2c46120d9bbbbc0a6a88aae6e05d3b01bac447`
+contains the same Wasm module and loader hashes. The combined gate passed all
+five factory phases offline on that digest on 2026-11-22, including the
+GIL-disabled FT check. Evidence is retained under
+`logs/test-results/webgpu-registration-20261110/orchestrant-current-helper-20261122-1/static-docs-20261122-1/`.
+The six-lane production rebuild, FINAL consumers and GPU parity remain open.
+
+The preserved C API probe is built in both native CPU/NVIDIA producers before the
+GIL receipt and FT reconfiguration. Its CMake project reads the core's configured
+compiler, toolchain and C flags; command-line compiler overrides cannot substitute
+a host compiler. The shared cache/linker resolver and configured-cache assertion
+remain in the path. Required helper exports, configure, build and installation
+failures stop the producer before receipt publication. Each prefix ships its
+own `bin/ort-webgpu-factory-probe`, using an absolute include of its own C API
+header. Compilation keeps `-Wall -Wextra -Werror`; the pinned upstream header uses
+an enum expression outside ISO-pedantic C, so the project retains GNU C extensions.
+
+The native runtime phase checks source/mode and exact core bytes, then runs that
+prefix's executable against the explicit core path in a separate process. Native
+`GetAvailableProviders` lists compiled providers without device enumeration: the
+probe rejects legacy internal WebGPU and requires the CPU baseline. It creates
+the owning environment and checks the first unregistration and exact missing-key
+control, including error code. Providers, statuses, environment and loader handle
+are released; a cleanup failure cannot print a successful verdict. Runtime also
+requires raw success, one matching mode sentinel and unchanged core/probe bytes.
+Every selected native prefix must pass. Its CMake install also preserves the Hub's
+original MIT text under `share/licenses/ort-webgpu-factory-probe/LICENSE`.
+Real executable fixtures use a deliberately
+small fake C ABI, while a separate compile uses byte-verified official headers;
+neither completes real ORT registration or the target image matrix.
+
+### WASM static-plugin artifacts
+
+The C++ WASM WebGPU Asyncify and JSPI flavors also select `static_plugin` and
+check the first three flags ON, with external Dawn OFF for Emscripten's integrated
+Dawn. They use reduced operators rather than the minimal build that pinned ORT
+forbids with static plugins. The JSEP JavaScript backend retains its own path.
+A failed configuration follows the existing optional-flavor policy or fails under
+`ORT_WEB_REQUIRED=1`. Shared completed WASM assets use cache epoch `-wgpu4`, so
+this migration cannot reuse the legacy in-tree EP binaries or the uninstrumented `-wgpu3` pool.
+The cache identity also includes `ONNXRUNTIME_WASM_BUILD_TYPE` and the enabled flavor
+set; completed Debug, Release and disabled-flavor assets cannot shadow each other. Both flavors use one shared driver
+that preserves their original argument order and JSPI-only exception behavior.
+
+`ort-webgpu-wasm-proof.py record` checks each flavor before the next pass clears
+its CMake tree. Schema 2 binds the source ref/full revision, configuration, six
+typed mode flags, cache digest and exact WASM and MJS digests. It executes
+`webgpu-factory-probe/run-wasm.mjs` with the original bytes and one thread.
+The source-owned `wasm.cmake` hook defers binding the shared C probe to the real
+`onnxruntime_webassembly` target, so it uses that target's compiler and C API.
+An existing semicolon-separated `CMAKE_PROJECT_TOP_LEVEL_INCLUDES` value is
+preserved before this hook; the two core passes retain their existing arguments.
+
+The exported `OrtWebGpuFactoryProbe(1)` rejects the legacy compiled provider,
+creates an ORT environment, unregisters its static factory once, requires the
+precise missing-library failure on the second call and releases the environment.
+Native builds retain their loader cleanup. The WASM entry flushes its C verdict
+before returning; the Node driver requires numeric zero and actual JSPI support
+for JSPI. A timeout, inner failure, missing/duplicate/wrong-mode C marker or
+changed module, loader, Node executable or recipe fails. Raw child output,
+status and timeout are written before a flavor receipt is accepted.
+
+The instrumented product also carries `ort-webgpu-factory-probe.LICENSE`, the
+Hub's original MIT notice. The probe companion must match the root `LICENSE`
+byte-for-byte; each flavor binds the staged text, and missing, altered or linked
+destinations fail. Consumers distributing these modules carry that notice with
+ORT's own original notices.
+
+The web output carries ORT's `LICENSE` and `ThirdPartyNotices.txt` from the source tree beside any wasm.
+The collector skips the `*.mjs.bak` copy each loader leaves. A site stages the output with
+[`stage-ort-web.py`](docs-sites.md#staging-ort-web-for-an-app).
+
+Each flavor's runtime JSON is itself hash-bound to the schema-2 receipt.
+Verification requires both complete flavors and the current five runtime/probe
+companions. `web-wasm-cache.sh` additionally binds the full payload and eleven direct
+recipe files, validates copied bytes and keeps internal cache markers out of the
+delivered output. Missing/altered receipts, changed recipes and old marker-only
+pools require a fresh build; nonregular trees fail before reset. These checks
+trust the builder's source-to-module relation rather than authenticating it or
+proving complete compiler/environment reproducibility.
+
+For a fresh runtime replay against a receipt-bearing product directory, run
+`python3 build/lib/ort-webgpu-wasm-proof.py replay --prefix <directory>
+--source-ref <pin> --source-revision <full-revision> --config <configuration>`
+from the ONNX build-script directory. Replay runs both flavors in separate bounded
+Node processes and emits their raw result records without rewriting products.
+This proves factory registration and its negative controls only; browser/device
+availability, inference and complete global-runtime teardown remain separate.
+
+For CON233's own chains, export `ORT_WEB_REQUIRED=1 ORT_WASM_WEBGPU_FLAVORS=true`.
+The canonical media-stage argument builder forwards both; required build, copy and
+receipt failures propagate through the outer driver. After JS staging,
+`web-wasm-cache.sh --verify-delivery` replays both enabled factory modules in
+separate Node processes, retains their raw result records and checks both
+products and receipts again. Cached builds still run these checks.
+The same mode verifies the core artifacts when flavors
+are explicitly disabled. `--verify-only` remains available for receipt and
+artifact inspection. Neither mode creates a cache or rebuilds products.
+Start the strict AMD64 lane before foreign targets so the common host-built pool
+exists; a foreign-target skip cannot seal an empty directory. The existing disk
+admission and digest-pinned parent handoff rules still apply.
+
+The prepared source at `031569f5` passes 280 Python methods, all 131 affected
+actual mutations, 26 normal quality groups and 16 unchanged normal-hook samples.
+Its full 42-group, 5,824-mutation Linux preflight passes 600 suites and 32,176
+assertions; the successful terminal, complete mutator and independent cleanup are sealed. Earlier
+failed fixtures, the surviving recipe mutation and the three quality failures
+remain preserved; the accepted source proof is
+`logs/test-results/webgpu-registration-20261110/webgpu-wasm-factory-20261113/source-proof.json`.
+These are source and fixture results for CON233. Actual build/runtime
+registration proofs, separate media rebuilds for default amd64/arm64/riscv64,
+ROCm amd64 and NVIDIA amd64/arm64, and new consumer acceptance remain open.
+The goal's WASM artifact proof must check both enabled WebGPU flavors; an optional
+flavor dropped by the generic build policy does not complete that proof.
+Existing published-image receipts do not prove this change.
+
+## AMD source-stack invariants
+
+Rules for the AMD source stack: MIGraphX, rocMLIR, CK and the ROCm paths. Each item is one rule.
+
+- The AMD GPU PATH retains the inherited GNU/source-LLVM order before ROCm compiler tools. Source MIGraphX remains first. Native LLVM alternatives select the explicit source prefix. After Python setup, its executable tree wins PATH behind GNU. Incomplete tools, foreign selections, full-version mismatches and default shared-LLVM loader-cache losses fail.
+- The normal AMD producer loads all seven recorded source entry libraries after shared ROCm path publication and ldconfig. Preserve selected-byte checks, fatal dependency failures and ASAN exclusion. Selected loads do not prove complete ABI, licence closure or inference.
+- rocMLIR library builds keep preparation bindings in the build shell, inspect every planned C/C++ cache/compiler/toolchain binding, use memory-capped jobs and install the generated package leaf. Required archive/exports/headers and original notices precede success. Plans and payload presence do not prove linkage or binary licence closure.
+- External rocMLIR consumers require exact package/API pins, the supplied archive and original headers, observable dialect/pipeline state, unchanged inputs and original notices. Host fixture proofs do not establish vendor linkage or GPU acceptance.
+- Full MIGraphX source builds retain preparation scope, fresh-prefix refusal, memory-capped jobs, raw failures and unchanged source inputs. Installed manifests, native ELF identities and original notice hashes must pass before provenance is written. Copied stagers carry both notice policies and the shared ELF census reader in its relative packaging layout.
+- Backend notice staging requires the selected Python pybind11 version, its unique original distribution notice and matching configured CMake package. Preserve the original text and provenance version before any receipt is written.
+- Linux MIGraphX Python builds require the exact selected interpreter and pybind11 pins, paired config prefix/suffix/headers and one matching installed extension ABI. Retain both source patches in provenance. Plugin builds resolve HIP from ROCM_HOME independently of the MIGraphX source prefix and prefer the normal SDK core.
+- Full MIGraphX source-stack copies carry source-stack.sh, source-archives.txt and all selected child closures. Validate every archive pin before fetching, rehash cache hits and retain every required API/SDK/build failure.
+- The normal AMD image builds the complete source stack after the retained apt SDK, pins pybind11 in the selected Python and consumes the declared selected-file bundle with both compiler caches and success/failure drains. Source MIGraphX wins GPU and shipped runtime search paths.
+- Actual MIGraphX parser and rocMLIR proof units require their original archives, the canonical disk probe and at least 180GiB in exact available bytes before freezing. Retain ordinary offline entrypoints, exact bounded resource profiles and cleanup. Parser builds keep two jobs/6GiB/one hour. RocMLIR builds keep four jobs/12GiB/two hours. The launcher performs no reclaim or floor override.
+- rocmlirTriton preparation carries `source-rocmlir.sh` and `rocmlir-source-notices.sha256`. Preserve all vendored compiler trees, fat static/PIC targets, original notice bytes and configured cache facts. Source preparation does not prove binary licence closure. Proof workers carry `proof-cleanup.sh` and retain raw status and fatal ownership failures.
+- MIGraphX CK host builds use the requirements-pinned codegen subdirectory, C++20, static/PIC output and original CK license. Generic MLIR does not replace rocmlirTriton.
+- CK host consumer probes select the exact installed package and library, compare original header bytes and retain child failures. Metadata alone does not prove linkage or GPU inference.
+- Native MIGraphX CMake plans share caller-array initialization and NUL argument recording. Copied CK verification entries carry their CMake/C++ project and existing shared companions.
+- Carry `ort_webgpu_delivery.py`, the canonical build-proof module and `python-app-deb-depends.py` with `python_app_deb_symbols.py` through media/runtime copies.
+- MIGraphX licence copying uses its existing file-gap helper. Keep empty-list behavior and missing-file failures visible.
+- Explicit zero padding contributes to MaxPool on negative inputs. Preserve that padding and a valid CPU baseline when testing compiler folds. A pass-disable or preload diagnostic is not a shipping compiler fix. Compile original and patched passes successfully before accepting a numerical regression control.
+- MIGraphX source preparation uses its requirements-pinned rocm-cmake API and absolute source-built LLVM paths. Keep all selected GPU features and reject a configuration-only receipt as image acceptance.
+- Linux MIGraphX source entries carry `cli-common.sh`, `entry-common.sh` and `source-common.sh`. The parser-dependency builder also carries `source-deps.sh`, retains the original Abseil, Protobuf and utf8_range notices and checks cache, compiler, static/PIC and offline facts before building.
+- The MIGraphX SDK check carries both `sdk-closure` CMake files and requires CK host, rocMLIR and the selected development packages. Ordinary MLIR metadata is not rocMLIR, vendor config variables cannot erase missing facts, and resolution is not ABI or inference acceptance.
+- ROCm runtime paths keep source MIGraphX public and private lib directories before retained distro paths, follow a command-line ROCm symlink and exclude ASAN. Discovery and ordering failures must precede any configuration replacement.
+- MIGraphX install manifests coalesce exact repeated CMake rows only. Retain alias, complete-tree, unique-library, native-ELF and original-notice refusals for public and private ROCm layouts.
+- GPU and runtime ROCm configuration share `publish_rocm_ld_path` from `media-payloads.sh`. Keep the required source build, publication and ldconfig calls unconditional and preserve their raw failures.
+- Base, toolchain and required-platform entry points carry `module-bootstrap.sh` in copied and mounted closures. Keep the per-file mounts narrow.
+- - The HIP smoke requests raw device ELF with `--no-gpu-bundle-output`. Copied GPU launchers carry `gpu_source_profile.py`. An explicit alternate source requires the exact reviewed HIP, backend-install or runtime-load repair and its own complete preflight while preserving the original qualified SDK identity. Tool and documentation descendants do not inherit that production proof.
+- Native source LLVM retains AMDGPU beside the configured CPU backends. Reuse checks query the installed targets. The MIGraphX stack must compile an offline HIP device object before fetching heavy dependencies. This does not prove GPU inference.

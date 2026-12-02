@@ -1,0 +1,4 @@
+---
+# win-1: Windows 11 ARM over OpenSSH. Its address and user are in the gitignored private.yml beside this file.
+
+ansible_shell_type: powershell

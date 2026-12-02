@@ -121,7 +121,7 @@ COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /usr/lo
 # docs/artifact-copy-completeness.md#the-llvm-target-prefix-fills-what-it-needs-and-nothing-else
 COPY --link --from=artifact-source /opt/llvm-target /usr/local/llvm-target
 # Tolerant per-path copies: variant payloads such as onnxruntime-gpu may be absent.
-COPY --chmod=755 linux/scripts/06-packaging/copy-media-payloads.sh linux/scripts/06-packaging/media-payloads.sh linux/scripts/lib/log-bootstrap.sh /tmp/
+COPY --chmod=755 linux/scripts/06-packaging/copy-media-payloads.sh linux/scripts/06-packaging/llvm-loader-path.sh linux/scripts/06-packaging/media-payloads.sh linux/scripts/lib/log-bootstrap.sh /tmp/
 LABEL kataglyphis.step=media-payloads
 RUN --mount=type=bind,from=artifact-source,source=/,target=/artifact-src \
     set -euo pipefail; \
@@ -129,7 +129,7 @@ RUN --mount=type=bind,from=artifact-source,source=/,target=/artifact-src \
     ENABLE_NVIDIA="${ENABLE_NVIDIA:-false}" ENABLE_AMD="${ENABLE_AMD:-false}" \
       ENABLE_ROCM_ASAN="${ENABLE_ROCM_ASAN:-false}" ENABLE_DEEPSTREAM="${ENABLE_DEEPSTREAM:-false}" \
       ENABLE_TENSORRT="${ENABLE_TENSORRT:-false}" TARGET_ARCH="${TARGET_ARCH:-${TARGETARCH}}" SRCPREFIX=/artifact-src bash /tmp/copy-media-payloads.sh; \
-    rm -f /tmp/copy-media-payloads.sh /tmp/media-payloads.sh /tmp/log-bootstrap.sh
+    rm -f /tmp/copy-media-payloads.sh /tmp/media-payloads.sh /tmp/log-bootstrap.sh /tmp/llvm-loader-path.sh
 
 FROM ${PACKAGE_BASE_STAGE} AS package
 
@@ -271,11 +271,23 @@ ENV PATH="${PATH}${ANDROID_HOME:+:${ANDROID_HOME}/cmdline-tools/latest/bin:${AND
 # The roots HIP's tools read, empty outside the rocm variant: docs/linux-accelerator-images.md#running-it-on-an-amd-gpu
 ARG ROCM_ON=${ENABLE_AMD/false/}
 ENV ROCM_PATH=${ROCM_ON:+/opt/rocm} \
-    HIP_PATH=${ROCM_ON:+/opt/rocm}
+    HIP_PATH=${ROCM_ON:+/opt/rocm} \
+    MIGRAPHX_HOME=${ROCM_ON:+/opt/rocm/migraphx}
 # AMD's plugin MIGraphX EP; a consumer registers ${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so: docs/consumer-image-contract.md#amds-plugin-migraphx-ep
 ENV ORT_AMDGPU_EP_ROOT=${ROCM_ON:+/usr/local/lib/onnxruntime-ep-amdgpu}
-# Appended, so a ROCm tool never shadows the image's own of the same name.
-ENV PATH="${PATH}${ROCM_ON:+:/opt/rocm/bin}"
+# NVIDIA's plugin TensorRT EP; a consumer registers ${ORT_TENSORRT_EP_ROOT}/lib/libonnxruntime_ep_tensorrt.so: docs/consumer-image-contract.md#nvidias-plugin-tensorrt-ep
+ARG TRT_ON=${ENABLE_TENSORRT/false/}
+ENV ORT_TENSORRT_EP_ROOT=${TRT_ON:+/usr/local/lib/onnxruntime-ep-tensorrt}
+# arm64 alone builds the plugin QNN EP; the two removals leave QNN_ON non-empty only there.
+ARG QNN_ON1=${TARGETARCH#amd64}
+ARG QNN_ON=${QNN_ON1#riscv64}
+ENV ORT_QNN_EP_ROOT=${QNN_ON:+/usr/local/lib/onnxruntime-ep-qnn}
+# The corrected source prefix precedes the retained distro SDK.
+ENV PATH="${ROCM_ON:+/opt/rocm/migraphx/bin:}${PATH}${ROCM_ON:+:/opt/rocm/bin}" \
+    PKG_CONFIG_PATH="${ROCM_ON:+/opt/rocm/migraphx/lib/pkgconfig:/opt/rocm/migraphx/lib64/pkgconfig:}${PKG_CONFIG_PATH}" \
+    PYTHONPATH="${ROCM_ON:+/opt/rocm/migraphx/lib:}${PYTHONPATH:-}" \
+    CMAKE_PREFIX_PATH="${ROCM_ON:+/opt/rocm/migraphx:}${CMAKE_PREFIX_PATH:-}" \
+    LD_LIBRARY_PATH="${ROCM_ON:+/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64:}${LD_LIBRARY_PATH:-}"
 
 # A login shell rebuilds PATH from /etc/profile; `:=` keeps a caller's CARGO_HOME, the case guard stays idempotent.
 LABEL kataglyphis.step=rust-profile
@@ -294,6 +306,8 @@ COPY linux/scripts/01-core/ /opt/scripts/core/
 COPY linux/scripts/02-toolchain/ /opt/scripts/toolchain/
 COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh /opt/scripts/
 COPY --chmod=755 linux/scripts/03-media/runtime/ /opt/scripts/03-media/final/
+COPY --chmod=755 linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py /opt/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py
+COPY --chmod=644 linux/scripts/06-packaging/python-app-deb-depends.py linux/scripts/06-packaging/python_app_deb_symbols.py /opt/scripts/06-packaging/
 # The final install-deps.sh sources media_load_arch_flags from here.
 COPY --chmod=755 linux/scripts/03-media/core/ /opt/scripts/03-media/core/
 COPY --chmod=755 linux/scripts/03-media/build/gstreamer/android/ /opt/scripts/03-media/gstreamer/android/
@@ -391,6 +405,23 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     else \
         bash /opt/scripts/05-frameworks/deepstream.sh assert-absent; \
     fi
+
+# Every arch, so no ENV names a missing tree; uid 1001 writes all three. docs/consumer-image-contract.md#flet-builds-android-apks-offline
+ENV FLET_CACHE_DIR=/opt/flet/cache \
+    GRADLE_USER_HOME=/opt/gradle \
+    PUB_CACHE=/opt/pub-cache
+LABEL kataglyphis.step=flet-build
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-build.sh,target=/tmp/fb/install-flet-build.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-toolchain.py,target=/tmp/fb/flet-build-toolchain.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-shim.py,target=/tmp/fb/flet-build-shim.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build.requirements.txt,target=/tmp/fb/flet-build.requirements.txt,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-android-wheels.requirements.txt,target=/tmp/fb/flet-build-android-wheels.requirements.txt,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    --mount=type=tmpfs,target=/tmp/fb-work \
+    set -euo pipefail; \
+    TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
+      bash /tmp/fb/install-flet-build.sh
 
 # Last, emulator first: a Chrome bump then re-runs one small layer. docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm
 LABEL kataglyphis.step=android-emulator

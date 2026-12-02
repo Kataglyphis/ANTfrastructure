@@ -1,5 +1,7 @@
 # Windows Build Image
 
+IREE's x86-64-v3 floor coexists with explicit clang-cl AVX512 flags on its dispatched kernels. The source patch runs before native and cross-host configuration; it preserves GNU/MSVC options and refuses changed input layouts. See [the ISA invariant](windows-build-invariants.md#avx-512amx-flags-never-go-in-global-cxx-flags). The 24908390 NVIDIA attempt stopped in this kernel compilation after eleven completed phases; earlier stages are not full-lane acceptance.
+
 The reference for the image itself: what is installed, how it is built, how it is verified. Lane
 mechanics, resource budgets and host fixes moved to their own pages on 2026-08-25:
 
@@ -133,7 +135,7 @@ The `.patch` inventory:
 | FFmpeg | `001-allow-msys-builds.patch` | `configure` | Replace `die` with `echo` for MSYS2 build env |
 | GStreamer | `001-ges-commit-rename.patch` | `subprojects/gst-editing-services/ges/ges-validate.c` | `#define _commit ges__commit` to dodge `-FIio.h` macro collision |
 | ONNX Runtime | `001-softmax-clangcl-keywords.patch` | `core/providers/cuda/math/softmax.cc` | Change the one real ISO-646 `or` → `\|\|` on the dispatch `if` (clang-cl in MS-compat mode treats `or` as an identifier); comments left as upstream |
-| ONNX Runtime | `002-disable-cuda-pch.patch` | `cmake/onnxruntime_providers_cuda.cmake` | Disable CUDA EP `target_precompile_headers` (CUDA 13.x CCCL broken with clang-cl) |
+| ONNX Runtime | `008-cuda-plugin-clangcl-force-include.patch` | `cmake/onnxruntime_providers_cuda_plugin.cmake` | Key the CUDA plugin's force-includes on the MSVC frontend variant, so clang-cl gets `/FI` ([windows-cross-builds.md](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)) |
 | ONNX Runtime | `003-dml-clangcl-compat.patch` | DirectML EP (5 files under `core/providers/dml/`) | [details](#003-dml-clangcl-compatpatch) |
 | ONNX Runtime | `004-tunable-severity-macro-collision.patch` | `core/framework/tunable.h` | [details](#004-tunable-severity-macro-collisionpatch) |
 | ONNX Runtime | `005-xqa-host-stub-sccache.patch` | `contrib_ops/cuda/bert/xqa/xqa_impl_gen.cuh` | [details](#005-xqa-host-stub-sccachepatch) |
@@ -284,6 +286,11 @@ distribution for Windows Containers) and is split into staged images:
   `llama` stages sit between media and torch ([`windows-rocm.md`](windows-rocm.md)).
 
 ## The Windows lane as AGENTS.md carried it
+
+All stages use Ninja + clang-cl + lld-link on containerd + BuildKit + nerdctl, each tool where its
+pipe ACL allows. Build non-admin with `windows\Build-Buildkit.ps1`, inspect `bk-*` images from an
+admin shell. A fresh machine follows [`windows-host-setup.md`](windows-host-setup.md), not a
+reconstructed sequence.
 
 Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10). The RULES stayed there; this is the
 reference behind them.
@@ -722,6 +729,17 @@ against the image's ARM64 FFmpeg. The twin pass is the time from the GIL wheel t
   `Python3_SABI_LIBRARY` and `Python_SABI_LIBRARY`. That configure then gave the bindings no
   `Py_GIL_DISABLED=1`, though the same isolated runs reported `Python_DEFINITIONS` correctly, with no
   compiler in them; `Add-IreeTwinFreeThreadedDefine` sets it per object, `Assert-NinjaFreeThreadedDefine` still gates it.
+  The same missing interpreter query left `Python_SOABI` empty, from which nanobind reads free-threading (a trailing
+  `t` in `NB_ABI`): it built its GIL library and a module without `Py_mod_gil`, and the ARM64 device gate of
+  2026-11-08 reported `the GIL was re-enabled, first by iree._runtime_libs._runtime`. The cause is CMake 4.4.5:
+  under IREE's policy range (CMP0190 unset) a cross configure queries no interpreter, and FindPython sets
+  `Python_SOABI` to an empty normal variable, which hides a `-DPython_SOABI` cache value. 4.4.4 still queried the
+  host interpreter, so an isolated 4.4.4 run looks healthy. A first fix passed `-DPython_SOABI`, and the chain of
+  2026-11-08 stopped on the gate below. The cross twin now passes `SKBUILD_SOABI=cp3XYt-<tag>`
+  (`Get-IreeTwinSoabi`, from the target's `python3XYt.lib`), which nanobind 2.9.0 reads before `Python_SOABI`.
+  A two-pass configure with 4.4.5's FindPython gives `NB_ABI=cp315t-win_arm64` that way, and an empty one with
+  the `Python_SOABI` spelling. `Assert-IreeTwinFreeThreadedNanobind` fails a twin configure without a
+  `nanobind-static-*-ft` library; the file `nb_ft.cpp` alone proves nothing, because the abi3 library compiles it too.
 - **Every member of the four twins is `0xAA64`, and every module imports `python314t.dll`.** The
   merge gates over the resulting tree: the manifest's store check passed with 4 twins for 4
   twin-verdict GIL wheels; the arch gate inspected 1275 binaries with 0 violations and 0 unresolved
@@ -745,8 +763,20 @@ DirectML is **ON** as of backlog #113 ([`windows-cross-builds.md`](windows-cross
   `003-dml-clangcl-compat.patch` (§ Source Patch Policy): DirectMLHelpers incomplete-type
   out-lining, `.##Z` token-paste, `Dispatch<size_t>`. The EOL/context-tolerant inline regex patcher
   `Invoke-OnnxDmlClangClPatch` in `Build-OnnxFromSource.ps1` remains as the drift fallback.
-- **CUDA + TensorRT EPs** when the NVIDIA layer is the parent (CUDA provider at `CUDA_VERSION`,
-  with the crt/ workaround for nvcc).
+- **The CUDA plugin EP** when the NVIDIA layer is the parent (`onnxruntime_BUILD_CUDA_EP_AS_PLUGIN`
+  at `CUDA_VERSION`); TensorRT is its own plugin stage
+  ([windows-cross-builds.md](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
+- **XNNPACK and DNNL EPs, amd64 only** (`USE_XNNPACK`, `USE_DNNL`), as the Linux chain builds them; the arm64
+  bundle keeps neither. `Get-OrtCpuEpConfigureFinding` fails the build when CMakeCache drops either switch.
+  XNNPACK links into `onnxruntime.dll`. ORT's ExternalProject clones oneDNN by tag, with no checksum, under
+  `build\dnnl`. `ORT_DNNL_WINDOWS_VERSION` and `ORT_DNNL_WINDOWS_COMMIT` pin that tag and its commit: the build
+  refuses a `dnnl.cmake` naming another tag before configure, and a clone at another commit after it.
+  `cmake --install` skips its `dnnl.dll`, so `Install-OrtDnnlRuntime` stages it beside
+  `onnxruntime_providers_dnnl.dll` with oneDNN's `LICENSE` and `THIRD-PARTY-PROGRAMS` under
+  `licenses\onednn`, writes `provenance\onednn.json` (clone commit and origin), and appends both texts to the
+  wheel's `ThirdPartyNotices.txt`. `Get-OrtDnnlWheelFinding` requires the wheel's `capi\dnnl.dll` to be those
+  bytes. The smoke opens a session on each EP and requires it in `get_providers()`, since a listed provider
+  whose DLL fails to load is not registered.
 - Patches build.ninja for the MSVC-only `/experimental:external`. Runs under VsDevCmd for MASM
   (`.asm` files).
 - **AVX-512/AMX: per-TU only.** Global flags stay OFF: they crashed protoc AND ort's own DLL init at
@@ -813,7 +843,7 @@ gone. Hash-pinning these restores is an open follow-up.
 
 #### OpenCV 5.x
 
-Global SIMD flags: AVX2, SSSE3, SSE4.1/4.2 (amd64 only; empty on arm64 by design). CUDA
+Global SIMD flags: `/clang:-march=x86-64-v3` (amd64 only; empty on arm64 by design; CON265). CUDA
 auto-detected. Custom `CMAKE_AR` path fix. ONNX Runtime: the chain's on every lane, through a
 nested-header shim with `HAVE_ONNXRUNTIME` pre-set, so there is no configure-time download, and
 G-API's ONNX DirectML EP is compiled in. `Get-OpencvOrtConfigureFinding` gates both after configure
@@ -954,6 +984,19 @@ Source build from the pinned release tag (`FFMPEG_VERSION` in `versions.env`; a 
 
 ## Prerequisites
 
+Stevedore (`winget install stevedore` or `choco install stevedore`) provides nerdctl + containerd
+for Windows Containers; reboot after installing it. Docker Desktop or Rancher Desktop work too,
+with `docker` commands. nerdctl needs the CNI nat conf (`docs/windows-build-lanes.md` § Getting it
+going, step 2) and runs from admin shells only; Stevedore's `docker.exe` stays the publish/inspect
+tool. Run with `--isolation process` for the host's full CPU count (Hyper-V isolation is capped at
+2 CPUs): § Running the Image.
+
+The full native Windows test runner also builds `CrashDump.Native.Tests.ps1`'s
+real x64 MSVC fixture. Run it with installed MSVC and a working Visual Studio
+CMake generator. A host with only Stevedore may default to NMake, reject the
+fixture's `-A x64` and lack `cl.exe`; that local run remains failed. The
+Windows x64 CI runner provides the compiler environment.
+
 **Provisioning a FRESH machine?** Follow the ordered checklist in
 [Fresh Windows Host Bring-Up](windows-host-setup.md): it sequences everything on this page
 (Stevedore install, CNI conf, debug flags, GC policy, Defender exclusions, dufs/sccache, gate
@@ -996,6 +1039,18 @@ subnet-drift trap), so containerd-side networking works too and `nerdctl` (admin
 
 ## Build Commands
 
+The Windows lane is a separate staged build, `base → [nvidia|rocm] → toolchain → media →
+[migraphx → llama] → torch → final`. The bracketed rocm stages run on `-Variant rocm` only; torch
+assembles the OrchestrANT app env, `bk-windows-torch`, and final builds FROM it.
+`windows/Build-Buildkit.ps1` drives it, through Stevedore's `buildctl` against buildkitd. The
+docker-classic driver `windows/build.ps1` is deleted: the one-driver bullet in
+[§ The Windows lane as AGENTS.md carried it](#the-windows-lane-as-agentsmd-carried-it).
+`bk-windows-sdk` is either a plain re-tag of `bk-windows-base` (CPU lane, default) or the NVIDIA
+GPU stage `Dockerfile.nvidia` (`-Gpu` switch, same as `-Variant nvidia`) for a CUDA-enabled image.
+`-Variant rocm` (amd64 only) puts `Dockerfile.rocm` in that sdk slot, under `-rocm` tags that never
+overwrite the default ones. Every media feature it enables is gated on
+`(Get-GpuEnvironment).HasRocm` ([`windows-rocm.md`](windows-rocm.md)).
+
 **Use the BuildKit/containerd lane**, the only one since the docker-classic driver
 `windows/build.ps1` went (§ The Windows lane as AGENTS.md carried it).
 `.\windows\Build-Buildkit.ps1 -Gpu` builds the Dockerfiles with **process isolation** (full host
@@ -1023,9 +1078,18 @@ and fatal missing-command versus advisory lookup failures.
 The container image module resolver has a separate three-case Pester suite and a 100%
 floor against 11/11 measured commands; its existing harness suite still checks installer
 imports and Dockerfile mounts.
-Vulkan validation has an 80% floor against 129/153 measured commands. Its Pester suite
+Vulkan validation has an 80% floor against 182/208 measured commands. Its Pester suite
 uses short local executables to verify settings staging, child exit status, environment
 restoration and redirected-file cleanup; it does not require a GPU or Vulkan SDK.
+`Invoke-VulkanValidationRun -GpuAssisted` appends `Get-VulkanGpuAvLayerSetting`
+(`gpuav_enable`, `gpuav_safe_mode`) to the staged copy only. GPU-assisted validation then
+checks every shader's buffer-device-address and descriptor access for that run. The suite
+proves the child sees it with the switch and not without. A source without a final newline
+still gets each setting on its own line.
+`Resolve-VulkanSdkBin` finds the directory a caller passes as `-LayerPath`. An explicit
+`-VulkanSdkBin` wins as given. Next comes `$env:VULKAN_SDK\Bin`, if it holds
+`VkLayer_khronos_validation.json`. Then the highest `[version]` under `-SdkRoot` (`C:\VulkanSDK`)
+whose `Bin` holds it. Otherwise it throws, naming both places. A new SDK install needs no edit.
 
 Run the driver from the repository root. It parses `linux/scripts/01-core/versions.env`, passes
 every version as `--build-arg` (the Dockerfile ARG defaults are only fallbacks), builds the stages
@@ -1125,15 +1189,15 @@ A zip staged in `windows/downloads/` still wins and saves the ~1.9 GB download o
 zip is staged and the download fails, `Set-TensorrtTree.ps1` throws on an absent root, and the
 smoke gate's §7 fails an `-ExpectGpu` image whose `TENSORRT_ROOT` is empty. The graceful skip of
 2026-08-05 existed because nothing could fetch the zip; with the download it only hid a missing
-TensorRT. The ORT build script auto-detects `$env:TENSORRT_ROOT` and enables the TensorRT EP.
+TensorRT. `Build-OrtTensorRtEpFromSource.ps1` builds the TensorRT plugin EP against the SDK mount
+([windows-cross-builds.md](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
 
-**The smoke's TensorRT assertions follow the staged state (2026-09-20).** With a tree staged they
-require the EP (`cuda=1 trt=1`, the provider DLL, the python EP); zip-less they assert its ABSENCE
-(`cuda=1 trt=0`, no provider DLL, python CUDA-EP only), keyed on `Test-TensorRtTreeStaged`, the same
-presence rule `Resolve-TensorRtRoot` applies at build time. A STAGED tree with a silently-disabled
-EP reds; under `-ExpectGpu` an empty tree reds too (2026-11-06). Before this fix the asserts were
-unconditional and turned the documented normal zip-less state into three false reds on the
-2026-09-20 `-Gpu` run.
+**The smoke's TensorRT assertions follow the staged state (2026-09-20, plugins since 2026-11-08).**
+With a tree staged they require the TensorRT plugin under `ORT_TENSORRT_EP_ROOT` and every TensorRT
+DLL it delay-loads; without one they require the plugin's absence. Either way no in-tree
+`onnxruntime_providers_tensorrt.dll` may remain. The key is `Test-TensorRtTreeStaged`, the same
+presence rule `Resolve-TensorRtRoot` applies at build time; under `-ExpectGpu` an empty tree reds
+(2026-11-06).
 
 **A PRESENT zip fails CLOSED.** `Set-TensorrtTree.ps1` (bind-mounted into the `trt-extract` stage)
 renames the extracted `TensorRT-<version>` tree to a stable **`current`** and throws if it carries
@@ -1142,9 +1206,9 @@ prefers `current` and falls back to the versioned glob for older images.
 
 **Only the runtime DLLs ship (owner, 2026-10-21).** TensorRT's SLA names "the runtime files .so
 and .dll" distributable ([`linux-accelerator-images.md` § Redistribution](linux-accelerator-images.md#redistribution)).
-`Copy-TensorrtRuntime.ps1` copies the DLLs ORT's TensorRT EP loads into `C:\tensorrt-runtime\current\bin`:
-`nvinfer_<M>.dll` and `nvonnxparser_<M>.dll` (linked, ORT v1.31.0's
-`onnxruntime_providers_tensorrt.cmake`), `nvinfer_plugin_<M>.dll` (`LoadLibrary`), and every
+`Copy-TensorrtRuntime.ps1` copies the DLLs the TensorRT EP loads into `C:\tensorrt-runtime\current\bin`:
+`nvinfer_<M>.dll`, `nvonnxparser_<M>.dll` and `nvinfer_plugin_<M>.dll` (the plugin delay-loads all
+three), and every
 `nvinfer_builder_resource*_<M>.dll` (`nvinfer` loads them for an engine build), plus the licence
 texts. For 11.4.0.106 that is 11 DLLs, 2.39 GB, the set NVIDIA's own `tensorrt_cu13_libs` win_amd64
 wheel carries. The sdk image COPYs only that; headers, `.lib` import libraries, `trtexec`, the lean,
@@ -1154,10 +1218,10 @@ dispatch and version-compatibility runtimes, samples, Python wheels and docs sta
 read by `Resolve-TensorRtSdkRoot`), so no layer the image inherits holds the SDK. The tag stays in the
 local containerd store: only `-PushRef` pushes, and an nvidia `-ExportCacheRef` in the public package
 is refused. Without the tag the
-mount is an empty dir and ORT builds no TensorRT EP, which the smoke then fails on a staged tree. The
+mount is an empty dir and the TensorRT plugin stage refuses to build. The
 smoke fails every image whose `TENSORRT_ROOT` holds anything but `current\bin\*.dll` and
-`current\licenses\` (`Get-TensorRtShipViolation`), and an EP whose TensorRT DLLs are missing there
-(`Get-TensorRtEpGap` over `Get-PeImportNames`).
+`current\licenses\` (`Get-TensorRtShipViolation`), and a plugin whose TensorRT DLLs are missing there
+(`Get-OrtNvidiaPluginFinding`, `Get-TensorRtEpGap` over its delay imports).
 
 **Why `current` exists: two silent defects, both green for their whole life (fixed 2026-08-14,
 backlog #38).** `Dockerfile.nvidia` used to build the runtime PATH as
@@ -1255,7 +1319,8 @@ stage.
 **`vpx` joined the contract on 2026-11-04 (CON183), fourteen entries.** gst-plugins-good reaches libvpx only
 through `subprojects/vpx.wrap`'s `[provide]`. Wrap provisioning deletes each git wrap it extracts, so `auto`
 skipped the plugin silently. `Install-GstVpxWrap` replaces the wrap with a hash-pinned wrap-file
-(`LIBVPX_MESON_COMMIT`, `LIBVPX_MESON_SHA256` in `tool-pins.env`; bump them with `GSTREAMER_VERSION`), and
+(`LIBVPX_MESON_COMMIT`, `LIBVPX_MESON_SHA256` in `tool-pins.env`; the bump sweep moves both when
+`GSTREAMER_VERSION` moves: [what one call does not move](dependency-updates.md#what-one-call-does-not-move)), and
 `-Dvpx:default_library=static` answers the port's refusal of a shared build off ELF and Darwin.
 `002-libvpx-clangcl-simd-flags.patch` keeps the per-file SIMD flags under clang-cl; without it SSSE3 and SSE4.1 files fail with
 `always_inline function ... requires target feature`.
@@ -1524,6 +1589,14 @@ bare-`RUN` bypass to compensate for). The gate worked, and it proved the lane co
 (`cv2.CAP_GSTREAMER`, [windows-build-lanes.md](windows-build-lanes.md)
 § The classic lane was retired).
 
+The NVIDIA cuDNN control recursively resolves `cudnn.h`, `cudnn.lib` and
+`cudnn64_*.dll` with the shared `Find-FirstTreeFile` helper. Missing main
+files, scan errors or `CUDA_ROOT` fail; auxiliary SDK files cannot excuse
+a skip. The native lane compiles, links and calls `cudnnGetVersion`, which
+needs no GPU. The cross lane links and checks the target PE machine.
+`Smoke.Cudnn.Tests.ps1` covers discovery and dispatch with fake compilation;
+the actual image smoke must still prove SDK linkage and execution.
+
 Three things about the gate are load-bearing:
 
 - **It runs through `entrypoint.cmd`, not as a bare `RUN`.** A bare RUN bypasses `ENTRYPOINT`,
@@ -1747,7 +1820,7 @@ linkable, and a refusal condition or a trap gets its own paragraph, not a table 
 - **Diagnostics and probes — `windows/scripts/diagnostics/`**: [`Measure-BuildWarnings.ps1`](#measure-buildwarningsps1) · [`Test-BuildCopy.ps1`](#test-buildcopyps1) · [`Find-LsmEventHolder.ps1`](#find-lsmeventholderps1) · [`Test-Rdna4LayerLock.ps1`](#test-rdna4layerlockps1) · [`Test-CudaCache.ps1`](#test-cudacacheps1) · [`Invoke-SccacheCudaLlmDeadlock.ps1`](#invoke-sccachecudallmdeadlockps1) · [`Test-GeniexNpuDriver.ps1`](#test-geniexnpudriverps1)
 - **Reusable modules — `windows/scripts/modules/`**: [`WindowsSourceBuild.Common.psm1`](#windowssourcebuildcommonpsm1) · [`WindowsSmokeTest.Common.psm1`](#windowssmoketestcommonpsm1) · [`WindowsGstPlugins.Common.psm1`](#windowsgstpluginscommonpsm1)
 - **Drivers and entry points**: [`Dockerfile.smoke-gate`](#dockerfilesmoke-gate) · [`Dockerfile.publish-gate`](#dockerfilepublish-gate) · [`patches/litert-lm/patch-assert.cmake`](#patcheslitert-lmpatch-assertcmake) · [`Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`](#test-sccachewriteps1--invoke-sccachewriteprobeps1--dockerfilesccache-write-probe) · [`Test-OpencvVideoBackends.ps1` + `Invoke-OpencvVideoProbe.ps1` + `Dockerfile.opencv-video-probe`](#test-opencvvideobackendsps1--invoke-opencvvideoprobeps1--dockerfileopencv-video-probe)
-- **No entry here yet** (counted 2026-09-25; the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`; `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md)).
+- **No entry here yet** (counted 2026-09-25; the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`; `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
 
 ### Chain components — `windows/scripts/build/`
 
@@ -1911,7 +1984,7 @@ and **fails closed** when neither `bin\` nor `lib\` carries runtime DLLs. Why (b
 
 #### `Copy-TensorrtRuntime.ps1`
 
-Bind-mounted into `trt-extract` after `Set-TensorrtTree.ps1`. Copies the DLLs ORT's TensorRT EP
+Bind-mounted into `trt-extract` after `Set-TensorrtTree.ps1`. Copies the DLLs the TensorRT plugin EP
 loads, and the licence texts, into `C:\tensorrt-runtime`, which the sdk image COPYs as `C:\tensorrt`;
 throws when one of the four kinds is missing.
 § TensorRT setup (GPU lane).
@@ -1964,8 +2037,9 @@ when each discovery finds only one file. A fixture removes each class in turn to
 
 Auto-detects a TensorRT zip in `windows/downloads/` and installs it.
 Acquisition checks an explicit path, the staged repo and public download directories, then
-tries the CUDA-matched NVIDIA URL followed by two older CUDA URL shapes. The retries use the
-same PK signature check; tests hold archive precedence and the successful/failing fallback paths.
+tries the NVIDIA URL for the image's CUDA line. Downloads require the PK ZIP signature, and
+the archive is checked against `TENSORRT_ZIP_SHA256`. Without a staged archive, a failed
+download is fatal; another CUDA line is not tried.
 
 #### `Publish-ShimPatch.ps1`
 
@@ -2145,9 +2219,16 @@ profile, and the host had to be rebuilt by hand).
 - `-StoreHusksOnly` selects only `C:\ProgramData\{containerd,buildkitd,Docker}.bak-*`
   directories and disables every daemon report/prune call, even with `-Apply`. It excludes TEMP,
   logs and checkout scratch. Report with this selector first; apply only after checking the list.
+- `-KeepGB` uses GiB, matching the build driver's free-space probes. BuildKit's
+  `--free-storage` uses decimal MB: the shared boundary conversion rounds up
+  `GiB * 1073741824 / 1000000`; 100 GiB becomes 107375 MB, not 102400 MB.
+  A successful prune does not prove the target was met: remeasure actual free bytes.
 - `-StevedoreOnly` selects a separate daemon-only path: provide matching `-ImageTag` and
   `-ExpectedImageId` arrays for explicit local tags and their full `sha256:` image IDs, and/or
-  select `-RegularCache` to prune unused regular BuildKit cache. Run without `-Apply` to preview;
+  select `-RegularCache` to prune unused regular BuildKit cache. Matching `-ContainerId` and
+  `-ExpectedContainerImageId` arrays select full IDs of stopped containers carrying exactly
+  `org.kataglyphis.antfrastructure.disposable=true`; removal uses neither force nor volume deletion.
+  Run without `-Apply` to preview;
   after review, repeat with `-Apply` from an elevated shell. For example:
 
   ```pwsh
@@ -2177,7 +2258,13 @@ profile, and the host had to be rebuilt by hand).
   looks live unless `-AllowDuringBuild`.
 - Parameters: `-Apply`, `-KeepGB` (buildkit free-space target, default 100), `-TempOlderThanDays`,
   `-AllowDuringBuild`, `-NoDaemonPrune`, `-StoreHusksOnly`, `-StevedoreOnly`, `-ImageTag`,
-  `-ExpectedImageId`, `-RegularCache`, `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
+  `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`, `-RegularCache`,
+  `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
+- For recurring agent operation, use the versioned `Install-StevedoreMaintenance.ps1`,
+  `Invoke-StevedoreMaintenance.ps1` and `Remove-StevedoreMaintenance.ps1` entrypoints.
+  The [delegated maintenance runbook](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
+  defines the fixed retention policy, one-time administrator setup, ordinary-user acceptance,
+  protected logs and revocation on this host or a new machine.
 - Enforced from outside the script too, by the `PreToolUse` guard in
   `.claude/hooks/guard-destructive-deletes.ps1`; behaviour pinned by
   `windows/scripts/tests/Guard.DestructiveDeletes.Tests.ps1`.
@@ -2401,10 +2488,10 @@ Written here once because three consumers each carried a 40-line copy of it in t
   So the lane needs a **Windows** runner, not one of the cheaper `ubuntu-26.04` ones the rest of the
   Linux jobs use.
 - **The suite is version-agnostic**: `shared/windows/tests/Submodule.Pins.Tests.ps1` asserts with
-  `throw` rather than `Should`, verified under both 3.4.0 and 6.1.0. The lane can move to a cheaper
-  runner the day the action's invocation survives a Core-compatible Pester. Today it does not: 5.x
-  loses the per-failure diagnostics and 6.x rejects `-Quiet` (measured 2026-09-07). The workflow's
-  `pester-version` and `runner` inputs are the switch; nothing else has to change.
+  `throw` rather than `Should`, verified under both 3.4.0 and 6.1.0. The action runs Pester 5.0.0 and
+  later through a Pester configuration, so a caller may pass `pester-version: '6.2.0'`. The lane can
+  then move to a cheaper runner; the workflow's `pester-version` and `runner` inputs are the switch,
+  and nothing else has to change.
 - **The label is `windows-2025`, pinned**, not `windows-latest`. The alias resolves to windows-2025
   today, so pinning is a no-op right now; a future repoint would swap the OS image, and with it the
   Windows PowerShell 5.1 that Pester 3.4.0 needs, under a green build with no commit to blame.
@@ -2497,14 +2584,56 @@ and remove recursion; each must fail the suite.
 
 ## Structural test AST helpers
 
+Directory fixtures forward optional callback arguments after their root without
+flattening nested objects. Git fixture commits remain silent by default;
+`Add-TestGitCommit -PassThru` returns the full committed identity for source tests.
+
+Source-wiring suites share `Get-TestScriptCommandMap` for required command
+cardinality, optional text selection, and caller-selected order and unconditional
+checks. It preserves the original AST nodes for argument binding and delegates
+scope/order assertions to `Assert-TestAstCommand` and `Assert-TestAstOrder`.
+The ONNX, Torchvision, Python bundle and shared call-assertion callers retain their distinct policies.
+
+`Uv.CensusPath.Tests.ps1` runs the same three checkout, copied-image and missing-census
+cases under Linux and Windows. Its Dockerfile destination mapping recognises either
+trailing separator after host path conversion. It shares the wheel-store tree with
+the native sync suite through `WindowsUv.ChainFixtures.psm1`; all native sync cases
+remain discovered. The inherited-twin mutation and directory-mapping mutation run
+the complete portable suite through `Invoke-HarnessSuite.ps1`. These tests inspect
+paths and stub interpreter replies; they do not prove real uv, Python or inference.
+
+`WindowsTorchRocm.RefusalFixture.psm1` shares the original refusal assertion with
+native installer cases and the portable `Torch.Rocm.Refusal.Tests.ps1` control.
+The control requires the failing status, complete normalized reason and absent
+download cache, and proves each guard separately. Its mutation runs this complete
+portable suite; all installer and batch execution cases remain in the native suite.
+Copied fixtures carry `TestHarness.psm1` and its companions with the assertion module.
+
+`WindowsHarness.CallAssertions.psm1` shares sequence comparisons, recorded argument
+projection and source call-order checks. It imports `TestHarness.psm1` unforced;
+copied suites carry both modules and the harness's existing companions.
+`Assert-TestSequence` compares the complete count and every ordered value.
+`Assert-TestRecordedArguments` preserves the selected argument boundaries and
+caller projection. `Assert-TestScriptCallOrder` requires one call per selected
+name, checks their source order and retains the selected call's exact wiring
+and optional unconditional verdict. These assertions inspect records and source;
+they do not execute the inspected script or prove a native build. Negative controls
+and mutation recipes cover lost counts, values, selected arguments, order and uniqueness.
+
 `TestHarness.psm1` owns file/snippet parsing, exact command-name queries and static
 parameter binding. `Get-TestAstCommands` includes nested scopes; callers retain
-their lane/ancestor checks. `Get-TestScriptCommands` combines file loading and a
+their lane/ancestor checks. `Get-TestAstFunction -Name` and `Get-TestAstAssignment -Left`
+select definitions by name and assignments by their left-hand text, such as `'$script:x'`,
+nested scopes included. `Get-ScriptFunctionDefinition` lifts the first such definition.
+`Get-TestScriptCommands` combines file loading and a
 command query. `Get-TestCommandArguments` returns the original argument source,
 including quotes, rather than evaluating it. `ConvertTo-TestScriptParseResult`
 returns the validated AST and lexer tokens from one parse, so comment-aware scans
 cannot inspect declarations after a parse error. The parser helpers never execute
 the inspected script.
+`Assert-TestAstCommand -Unconditional` also requires the parsed call to have no
+enclosing function, conditional or loop. `Assert-TestAstOrder -Before ... -After ...`
+compares parsed source offsets; it proves source order, not runtime execution.
 
 `Get-TestSourceCopyLoopText` selects exactly one parsed `foreach` loop by its
 variable, optional condition marker and required copy command.
@@ -2555,6 +2684,8 @@ Source-build and container-image wrappers keep their distinct version-prefix rul
 `Get-CmakeBuildArgs` exports the common `cmake --build` argv, with optional
 `-Target` before configuration and the established explicit or unlimited
 parallel form. The caller still chooses the target and handles the build verdict.
+When that package step throws, `Write-CPackGeneratorLog` puts the tail of every
+`_CPack_Packages` log into the build log, since CPack itself only names the file.
 Meson native and cross files share binary rendering. IREE and LiteRT share ordered
 per-file ARM feature selection and application while keeping different minimum
 architectures and source predicates. PE and COFF checks share machine names and layout parsing
@@ -2885,3 +3016,80 @@ probes. Those children terminate on inner errors so failed setup cannot produce
 a green exit. `Consumer.NativeExecution.Tests.ps1` keeps actual batch transport
 separate from the portable consumer suite. These checks do not establish installed
 compiler behavior or live debugger acceptance.
+
+## Pinned Windows ONNX Runtime sources
+
+Pin suites share `Get-TestMediaPinContext` for the actual version, branch and
+merge maps, retaining each caller's key and DLL checks. The source-pin ARG/ENV
+mutations run the source-archive harness with its explicit
+module closure and shared Dockerfile stage facts. They require both commit pins
+in the ONNX compile stage, forwarded by the core branch and excluded from merge. Linux mutation shards need neither Pester nor Windows CIM; the broader
+Pester parity contract remains in the full Windows suite. These checks establish
+declarations and routing, not download, compiler or hardware acceptance.
+
+The Windows core build pairs `ONNXRUNTIME_VERSION` with
+`ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` in `linux/scripts/01-core/versions.env`.
+The driver forwards both pins only through the media-core branch; the Dockerfile
+exports the commit to `Build-OnnxFromSource.ps1`. A direct stage invocation must
+provide that commit too. Updating the version requires re-deriving the full
+original release commit; an unchanged commit with a new version refuses.
+
+`Invoke-OrtSourceClone` first uses the existing three-attempt Microsoft tag clone.
+If that clone fails, it fetches the exact commit from `ROCm/onnxruntime`, checks it
+out detached and initializes the recursively pinned submodules at depth one.
+The full HEAD commit and `VERSION_NUMBER` must match before any patch or build.
+A successful primary clone with a mismatched identity refuses immediately;
+the fallback cannot override that failure. Fetch, checkout and submodule failures
+remain fatal. A mirror branch tip or a version string alone is never accepted.
+
+`Test-PatchesApplyClean.ps1` uses the same pin and identity validators with a
+sparse checkout. Its primary tag stays first; only a failed clone permits the
+same original commit from the mirror, without requiring a mirror tag. Clone
+errors and identity mismatches fail before caching or checking patches. The
+checkout retains `core.autocrlf=false`, target checks and both Git and GNU patch
+dry runs. A diagnostic `-Versions` release override also needs its matching
+`ONNXRUNTIME_SOURCE_COMMIT`. Sparse patch checks prove no recursive-submodule,
+compiler or hardware acceptance; full source builds retain their recursive path.
+Both local suites carry `WindowsOrt.SourceFixture.psm1` and its Git/harness
+companions; their shared release fixture preserves callback scope and payload paths.
+
+The 1.31.1 pin is `6af1a932e2286d5c58166085d24c68783033edee`.
+The historical [Apache OpenNLP Dependabot update](https://github.com/apache/opennlp/pull/1514)
+records the full original Microsoft release commit; the own previously accepted
+wheel reports its `6af1a93` short ID. A separate Git-object inspection verifies
+the matching tree and all three declared submodule commits from their original
+repositories. This is a recovery transport for unchanged source, not adoption of
+the fork's development branch. It proves no current upstream-ref reachability,
+compiler success, GPU inference or final-image acceptance.
+
+
+
+### GenAI source recovery without a version change
+
+The Windows GenAI builder uses the same identity-pinned clone helper, with
+`VERSION_INFO` instead of the core's `VERSION_NUMBER`. Its original Microsoft
+tag remains first. Only a failed clone permits fetching the exact
+`ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT` from `CodeLinaro/onnxruntime-genai`;
+the full commit and version must match before source patches or configuration.
+The compile-only pin belongs to the GenAI stage and never enters the merge.
+
+GenAI's extensions are also source-built: read the unique upstream
+`cmake/deps.txt` row, require its original repository and complete lowercase
+commit, then fetch that same commit recursively before CMake. The Microsoft
+clone retains its bounded retries; only clone failure permits the CodeLinaro
+fork. A mismatched successful primary checkout refuses without fallback.
+`FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS` points to that verified tree;
+no dependency is omitted and no runtime binary is substituted. Version 0.19.0
+pins `e2e119c08b4379d038bcb5c75d9111328a9b86c1`; a real shallow recursive fetch
+and Git object check passed on 2026-11-19. Disposable Git and metadata tests
+do not establish CMake compilation, a complete lane or inference acceptance.
+
+Version 0.19.0 retains original commit
+`d01b2441a72d4e3223415b9b08474c6e65fbc028`, recorded by the
+[Microsoft NuGet release](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntimeGenAI/0.19.0).
+A real shallow fetch and `git fsck --full` verified tree
+`62d4f05814fd59e95bdeb57c1cefa0446c0ab9f3` and `VERSION_INFO=0.19.0`.
+No fork branch, substitute runtime binary or newer release is selected.
+Source transport, full final-source builds, CUDA-repeat hits, hosted CI and
+physical device acceptance remain separate requirements.
+

@@ -1,0 +1,22 @@
+# Alloy on each Linux host it is built for (amd64, arm64), sending the systemd journal to Loki (../../../monitoring/README.md#logs).
+services:
+  alloy:
+    image: grafana/alloy:v1.22.0
+    container_name: alloy
+    restart: unless-stopped
+    # Its own page answers this host only; it pushes out through Caddy on the monitoring host.
+    network_mode: host
+    # The journal's files belong to root and systemd-journal.
+    user: "0:0"
+    command: [run, --server.http.listen-addr=127.0.0.1:12345, --storage.path=/var/lib/alloy/data, /etc/alloy/config.alloy]
+    environment:
+      # Go keeps freed memory unless told; pi-2 has 1 GB, and Alloy took 232 MB there without this (2026-12-02).
+      GOMEMLIMIT: 96MiB
+      FLEET_HOST: ${FLEET_HOST:?}
+      LOKI_URL: ${LOKI_URL:?}
+    volumes:
+      - /etc/alloy:/etc/alloy:ro
+      - /var/lib/alloy:/var/lib/alloy
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro

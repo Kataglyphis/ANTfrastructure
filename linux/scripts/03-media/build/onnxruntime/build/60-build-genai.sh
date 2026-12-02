@@ -14,6 +14,130 @@ genai_copy_headers() {
   info "Copied GenAI headers to $2/include/"
 }
 
+# <llguidance src> <upstream dir>: llguidance's lock pins crates with advisories; the hub's bumps go in before Corrosion builds (CON333).
+genai_patch_llguidance_lock() {
+  bash "${GENAI_APPLY_PATCH:-/opt/scripts/core/apply-patch.sh}" "$2/patches/0001-cargo-lock-security-bumps.patch" "$1" \
+    "llguidance Cargo.lock: the security pins of $2/security-pins.txt" || err "cannot apply llguidance's lock bumps to $1"
+  genai_check_llguidance_lock "$1" "$2"
+}
+
+# <llguidance src> <upstream dir>: after the build too, so a lock cargo rewrote cannot ship a refused version.
+genai_check_llguidance_lock() {
+  "${HOST_PYTHON:-python3}" -I "$2/check-cargo-lock.py" --lock "$1/Cargo.lock" --pins "$2/security-pins.txt" \
+    || err "llguidance at $1 locks a crate its security pin refuses"
+}
+
+# <src_dir> <out_dir>: consumers ship GenAI and its static llguidance, so the install carries their original texts (CON327).
+genai_install_licenses() {
+  local dest="$2/licenses/onnxruntime-genai" name guidance
+  mkdir -p "${dest}" || err "cannot create ${dest}"
+  for name in LICENSE ThirdPartyNotices.txt; do
+    [ -s "$1/${name}" ] || err "GenAI source has no ${name} at $1"
+    cp "$1/${name}" "${dest}/" || err "cannot copy GenAI ${name} to ${dest}"
+  done
+  # The pinned llguidance copy is GenAI's FetchContent source since CON333; build/ holds it when FetchContent cloned it.
+  guidance="$(find "$1/.pinned-deps/llguidance" "$1/build" -maxdepth 6 -path '*llguidance*' -type f -name LICENSE 2>/dev/null | sort | head -1)"
+  if [ -n "${guidance}" ]; then
+    cp "${guidance}" "${dest}/llguidance-LICENSE" || err "cannot copy ${guidance} to ${dest}"
+  else
+    warn "no llguidance LICENSE under $1/build: this GenAI was built without --use_guidance"
+  fi
+  info "GenAI licence texts in ${dest}: $(ls "${dest}" | tr '\n' ' ')"
+}
+
+# Corrosion's cargo target: the cross lane's, else rustc's host.
+genai_rust_target() {
+  if [ "${GENAI_CROSS_BUILD:-false}" = true ]; then
+    [ -n "${CROSS_RUST_TARGET:-}" ] || err "cross GenAI build without CROSS_RUST_TARGET"
+    printf '%s\n' "${CROSS_RUST_TARGET}"
+  else
+    rustc -vV | sed -n 's/^host: //p'
+  fi
+}
+
+# <llguidance src> <out_dir> <upstream dir> <rust target>: the crates llguidance links in ship their own texts too (CON327).
+genai_install_llguidance_crate_licenses() {
+  local dest="$2/licenses/onnxruntime-genai/llguidance-crates" home
+  rm -rf "${dest}" || err "cannot clear ${dest}"
+  # A scratch CARGO_HOME, so the whole lock's crates never land in the image's /usr/local/cargo layer.
+  home="$(mktemp -d "${TMPDIR:-/tmp}/genai-crate-licenses.XXXXXX")" || err "cannot create a scratch CARGO_HOME"
+  # The build downloads only what it compiles; cargo metadata reads every locked crate, the host's too.
+  local failed=""
+  (cd "$1" && CARGO_HOME="${home}" "${GENAI_CARGO:-cargo}" fetch --locked) || failed="cargo cannot fetch llguidance's locked crates into ${home}"
+  [ -n "${failed}" ] || CARGO_HOME="${home}" "${HOST_PYTHON:-python3}" "${GENAI_CARGO_LICENSE_STAGER:-/opt/scripts/06-packaging/stage-cargo-licenses.py}" \
+    --workspace "$1" --root-package llguidance --target "$4" --policy "$3/crate-license-policy.json" --output-dir "${dest}" \
+    || failed="cannot stage the licence texts of llguidance's crates from $1 into ${dest}"
+  # The scratch CARGO_HOME goes before a refusal, so a failed stage leaves nothing in TMPDIR.
+  rm -rf "${home}"
+  [ -z "${failed}" ] || err "${failed}"
+}
+
+# <file>: its RUNPATH or RPATH as readelf prints it, empty when it has none.
+genai_read_run_path() {
+  local dynamic
+  dynamic="$(LC_ALL=C readelf -dW "$1" 2>/dev/null)" || return 1
+  sed -n 's/^.*(\(RUNPATH\|RPATH\)).*: \[\(.*\)\]$/\2/p' <<< "${dynamic}"
+}
+
+# <run path>: CMake before 4.5 strips the cross toolchain's CMAKE_SYSROOT=/ off each build-tree entry, and every CMake pads it with ':'.
+genai_absolute_run_path() {
+  local entry out="" rest="$1:"
+  while [ -n "${rest}" ]; do
+    entry="${rest%%:*}" rest="${rest#*:}"
+    case "${entry}" in
+      "") continue ;;
+      /* | '$ORIGIN' | '$ORIGIN/'* | '${ORIGIN}' | '${ORIGIN}/'*) ;;
+      *) entry="/${entry}" ;;
+    esac
+    out="${out:+${out}:}${entry}"
+  done
+  printf '%s\n' "${out}"
+}
+
+# <dir>: build-tree copies keep CMake's run path, so ld.so would search the working directory; GENAI_RUN_PATHS_FIXED counts the patched ones.
+genai_fix_run_paths() {
+  local so have want got
+  GENAI_RUN_PATHS_FIXED=0
+  while IFS= read -r so; do
+    have="$(genai_read_run_path "${so}")" || err "readelf cannot read ${so}"
+    want="$(genai_absolute_run_path "${have}")"
+    [ "${want}" != "${have}" ] || continue
+    if [ -n "${want}" ]; then
+      patchelf --set-rpath "${want}" "${so}" || err "patchelf cannot set the run path of ${so}"
+    else
+      patchelf --remove-rpath "${so}" || err "patchelf cannot remove the run path of ${so}"
+    fi
+    got="$(genai_read_run_path "${so}")" || err "readelf cannot read ${so} after patchelf"
+    [ "${got}" = "${want}" ] || err "${so}: run path reads '${got}' after patchelf, not '${want}'"
+    info "GenAI run path of ${so##*/}: '${have}' -> '${got}'"
+    GENAI_RUN_PATHS_FIXED=$((GENAI_RUN_PATHS_FIXED + 1))
+  done < <(find "$1" -maxdepth 1 -type f -name 'libonnxruntime-genai*.so*' | sort)
+}
+
+# <wheel dir>: each GenAI wheel embeds the same build-tree libraries, and a cross wheel gets no auditwheel repair.
+genai_fix_wheel_run_paths() {
+  local whl tmp pkg
+  local -a packed
+  for whl in "$1"/onnxruntime_genai*.whl; do
+    [ -f "${whl}" ] || continue
+    tmp="$(mktemp -d)"
+    wheel_archive_run unpack "${whl}" "${tmp}/unpacked" "${HOST_PYTHON}" || err "cannot unpack ${whl}"
+    pkg="$(find "${tmp}/unpacked" -mindepth 2 -maxdepth 2 -type d -name onnxruntime_genai | head -1)"
+    [ -n "${pkg}" ] || err "${whl} has no onnxruntime_genai package"
+    genai_fix_run_paths "${pkg}"
+    # A wheel whose run paths are already clean keeps its bytes, RECORD and zip timestamps.
+    if [ "${GENAI_RUN_PATHS_FIXED}" -eq 0 ]; then
+      rm -rf "${tmp}"
+      continue
+    fi
+    wheel_archive_run pack "${pkg%/*}" "${tmp}" "${HOST_PYTHON}" || err "cannot repack ${whl}"
+    packed=("${tmp}"/*.whl)
+    [ "${#packed[@]}" -eq 1 ] && [ -f "${packed[0]}" ] || err "repacking ${whl} did not make exactly one wheel"
+    mv -f "${packed[0]}" "${whl}" || err "cannot replace ${whl}"
+    rm -rf "${tmp}"
+  done
+}
+
 parse_common_args "$@"
 detect_jobs
 
@@ -148,6 +272,16 @@ GENAI_BASE_ARGS=(
   --cmake_extra_defines
   "CMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM}"
 )
+_genai_extensions_src="$(genai_extensions_src_dir)"
+[ -d "${_genai_extensions_src}/.git" ] || err "verified onnxruntime-extensions source missing at ${_genai_extensions_src}; run 20-fetch.sh first"
+GENAI_BASE_ARGS+=(--cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS=${_genai_extensions_src}")
+_genai_llguidance_src="" _genai_llguidance_upstream=/opt/scripts/upstream/llguidance
+if [ "${#GENAI_GUIDANCE_ARGS[@]}" -gt 0 ]; then
+  _genai_llguidance_src="$(genai_llguidance_src_dir)"
+  [ -d "${_genai_llguidance_src}/.git" ] || err "verified llguidance source missing at ${_genai_llguidance_src}; run 20-fetch.sh first"
+  genai_patch_llguidance_lock "${_genai_llguidance_src}" "${_genai_llguidance_upstream}"
+  GENAI_BASE_ARGS+=(--cmake_extra_defines "FETCHCONTENT_SOURCE_DIR_LLGUIDANCE=${_genai_llguidance_src}")
+fi
 
 append_onnx_lld_build_args GENAI_BASE_ARGS
 append_onnx_ccache_build_args GENAI_BASE_ARGS
@@ -223,6 +357,8 @@ else
     --ort_home "${ORT_HOME}" 2>&1 | tee -a "${GENAI_BUILD_LOG}"
 fi
 
+[ -z "${_genai_llguidance_src}" ] || genai_check_llguidance_lock "${_genai_llguidance_src}" "${_genai_llguidance_upstream}"
+
 collect_wheels_from_tree "${GENAI_SRC_DIR}/build" "${GENAI_OUTPUT_DIR}" "GenAI wheel"
 
 if [ "${GENAI_CROSS_BUILD}" = "true" ]; then
@@ -251,6 +387,7 @@ if [ "${GENAI_CROSS_BUILD}" = "true" ]; then
 elif [ -z "$(ls -A "${GENAI_OUTPUT_DIR}/wheels" 2>/dev/null || true)" ]; then
   maybe_build_source_wheel "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}" "${HOST_PYTHON}" "GenAI"
 fi
+genai_fix_wheel_run_paths "${GENAI_OUTPUT_DIR}/wheels"
 
 genai_copy_headers "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}"
 
@@ -258,13 +395,14 @@ GENAI_LIB_DIR="${GENAI_SRC_DIR}/build/Linux/${GENAI_CONFIG}"
 if [[ -d "${GENAI_LIB_DIR}" ]]; then
   apply_shared_library_action "${GENAI_LIB_DIR}" 1 2 \
     'libonnxruntime-genai*.so*' '*.so' cp -t "${GENAI_OUTPUT_DIR}/lib/"
+  # GenAI links llguidance statically, so its shared library is 38 MB nothing loads (CON328).
+  rm -f "${GENAI_OUTPUT_DIR}/lib/"libllguidance*
+  genai_fix_run_paths "${GENAI_OUTPUT_DIR}/lib"
 fi
-
-# GenAI inherits ORT's QNN EP, so the QNN backend libs must sit beside the GenAI install too.
-_genai_qnn_home="$(resolve_qnn_sdk)"
-if [ -n "$_genai_qnn_home" ]; then
-  info "GenAI: staging QNN backend libs beside the GenAI install (backlog QNN-LINUX)"
-  stage_qnn_runtime "$_genai_qnn_home" "${GENAI_OUTPUT_DIR}"
+genai_install_licenses "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}"
+if [ -n "${_genai_llguidance_src:-}" ]; then
+  _genai_crate_target="$(genai_rust_target)" && [ -n "${_genai_crate_target}" ] || err "cannot name the cargo target llguidance was built for"
+  genai_install_llguidance_crate_licenses "${_genai_llguidance_src}" "${GENAI_OUTPUT_DIR}" "${_genai_llguidance_upstream}" "${_genai_crate_target}"
 fi
 
 symlink_output_libraries_into_usr_local "${GENAI_OUTPUT_DIR}"

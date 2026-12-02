@@ -49,6 +49,8 @@ COPY --chmod=755 linux/scripts/03-media/runtime/assemble-torch-app.sh /opt/scrip
 # The ORT census assemble-torch-app.sh runs from beside itself (every ORT dist must be a chain wheel).
 COPY --chmod=755 linux/scripts/03-media/runtime/ort-venv-census.py /opt/scripts/03-media/final/ort-venv-census.py
 COPY --chmod=755 linux/scripts/06-packaging/setup-torch-venv.sh /opt/scripts/packaging/setup-torch-venv.sh
+# The guide renderer's hashed pin; inside the image dartdoc-build.sh fails rather than download it.
+COPY linux/scripts/lib/dartdoc-guides.requirements.txt /opt/scripts/packaging/dartdoc-guides.requirements.txt
 COPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts/packaging/package-image-wiring.sh
 COPY --chmod=755 linux/scripts/01-core/wheelhouse-manifest.sh /opt/scripts/core/wheelhouse-manifest.sh
 COPY --chmod=755 linux/scripts/01-core/native-gcc-system-paths.sh /opt/scripts/core/native-gcc-system-paths.sh
@@ -114,6 +116,8 @@ ARG HAILO_PYHAILORT_IPO=off
 COPY --chmod=755 linux/scripts/01-core/ /opt/scripts/core/
 COPY --chmod=755 linux/scripts/03-media/core/ /opt/scripts/03-media/core/
 COPY --chmod=755 linux/scripts/03-media/build/hailo/ /opt/scripts/03-media/build/hailo/
+COPY --chmod=755 linux/scripts/03-media/free-threaded-wheels.sh /opt/scripts/03-media/free-threaded-wheels.sh
+COPY linux/scripts/03-media/free-threaded-twins.txt /opt/scripts/03-media/free-threaded-twins.txt
 COPY --chmod=755 linux/hailo-sdk/ /opt/scripts/hailo-sdk/
 # The caps are Dockerfile.base's: this image lost base's ENV, and a smaller cap trims the shared mount.
 LABEL kataglyphis.step=hailort
@@ -186,11 +190,27 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
     bash /opt/scripts/packaging/uv-cache-seed.sh verify /opt/uv-cache-seed
 ENV PYTHON_UV_CACHE_SEED=/opt/uv-cache-seed
 
-# WORKDIR is created root-owned, so chown it; drop the sudo shim and the real setuid sudo, pure attack surface at uid 1001.
+# Probe dependencies stay outside the exact twin-family store and never require a smoke-time fetch.
+COPY --chmod=755 linux/scripts/06-packaging/build-free-threaded-probe-deps.sh linux/scripts/06-packaging/free-threaded-probe-deps.py /opt/scripts/packaging/
+COPY linux/scripts/06-packaging/free-threaded-probe-deps.json /opt/scripts/packaging/free-threaded-probe-deps.json
+LABEL kataglyphis.step=free-threaded-probe-deps
+RUN --mount=type=secret,id=asset_mirror,required=false \
+    --mount=type=secret,id=sccache_s3,required=false \
+    --mount=type=cache,target=/var/cache/ft-probe-deps,sharing=locked,id=ft-probe-deps-${TARGETARCH} \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \
+    set -euo pipefail; \
+    TARGETARCH="${TARGETARCH}" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh; \
+    bash /opt/scripts/core/sccache-s3-level.sh drain
+
+# WORKDIR is created root-owned, so chown it; drop the sudo shim and setuid sudo (attack surface at uid 1001) and the builds' root-owned sccache log uid 1001 cannot open.
 LABEL kataglyphis.step=runtime-user
 RUN id -u kataglyphis >/dev/null 2>&1 || useradd -m -l -u ${RUNTIME_UID} -s /bin/bash kataglyphis; \
     [ "$(id -u kataglyphis)" = "${RUNTIME_UID}" ] || { echo "ERROR: kataglyphis is uid $(id -u kataglyphis), not RUNTIME_UID=${RUNTIME_UID}; Dockerfile.package chown'd /opt/flutter to the wrong owner" >&2; exit 1; }; \
     mkdir -p ${WORKDIR} && chown -R kataglyphis:kataglyphis ${WORKDIR}; \
+    rm -f /tmp/sccache.log; \
     rm -f /usr/local/bin/sudo /usr/bin/sudo /usr/bin/sudoedit /usr/local/bin/sudoedit; \
     find / -xdev -perm -4000 -name 'sudo*' -type f -delete 2>/dev/null || true
 

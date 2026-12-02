@@ -1,7 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
-# The device gate unpacks what this packs: a zip without the two markers is a bundle the device cannot run.
+# Archive and copied-byte checks do not prove ARM64 payload execution.
 
 Describe 'Export-Arm64Bundle: packs a real bundle or throws' {
     BeforeAll {
@@ -11,6 +11,9 @@ Describe 'Export-Arm64Bundle: packs a real bundle or throws' {
     $empty = Join-Path $script:work 'empty'
     $script:out = Join-Path $script:work 'out'
     Write-TestFileTree -Root $real -Files @{ 'BUNDLE-ENV.ps1' = ''; 'python/python.exe' = 'fake' }
+    foreach ($name in 'onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'DirectML.dll') {
+        New-OrtTestPe -Path (Join-Path $real "lib/onnxruntime-source/bin/$name") -Text @($name)
+    }
     [void](New-Item -ItemType Directory -Force -Path $empty)
     }
 
@@ -31,7 +34,8 @@ Describe 'Export-Arm64Bundle: packs a real bundle or throws' {
         Assert-True (Test-Path (Join-Path $script:out 'Test-Arm64Bundle.ps1')) 'the gate script travels with it'
         $helper = Join-Path (Get-RepoRoot) 'linux\scripts\02-toolchain\python\free-threaded-wheel.py'
         Assert-Equal (Get-FileHash $helper).Hash (Get-FileHash (Join-Path $script:out 'free-threaded-wheel.py')).Hash 'and the helper the gate proves the cp3XYt twins with'
-        foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsTargetArch.Common.psm1', 'WindowsPythonWheel.Common.psm1') {
+        foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsTargetArch.Common.psm1',
+            'WindowsScripts.Shared.psm1', 'WindowsArm64Acceptance.Common.psm1', 'WindowsPythonWheel.Common.psm1', 'WindowsOrtDmlCheck.Common.psm1') {
             $src = Join-Path (Get-RepoRoot) "windows\scripts\modules\$module"
             Assert-Equal (Get-FileHash $src).Hash (Get-FileHash (Join-Path $script:out $module)).Hash "and $module, which a gate step imports"
         }
@@ -42,6 +46,10 @@ Describe 'Export-Arm64Bundle: packs a real bundle or throws' {
         Expand-Archive -LiteralPath (Join-Path $script:out 'bundle.zip') -DestinationPath $dest -Force
         Assert-True (Test-Path (Join-Path $dest 'BUNDLE-ENV.ps1')) 'BUNDLE-ENV.ps1 extracts'
         Assert-True (Test-Path (Join-Path $dest 'python\python.exe')) 'python extracts'
+        foreach ($name in 'onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'DirectML.dll') {
+            Assert-Equal (Get-FileHash (Join-Path $real "lib/onnxruntime-source/bin/$name")).Hash (Get-FileHash (Join-Path $dest "bin/$name")).Hash 'the chain DLL is beside gst-launch in the finished ZIP'
+            Assert-False (Test-Path -LiteralPath (Join-Path $real "bin/$name")) 'export leaves the image tree unchanged'
+        }
     }
 
     AfterAll { Remove-TestDir -Path $script:work }

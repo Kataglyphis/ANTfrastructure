@@ -13,11 +13,11 @@ the text API, the model packages and the order of work. Owner goal of 2026-10-30
 
 | Question | Decision (owner, 2026-10-30) |
 |---|---|
-| Local engine | ONNX Runtime GenAI from the chain, nothing else. llama.cpp stays reachable through Ollama over HTTP; LiteRT-LM is not an engine here. |
+| Local engine | ONNX Runtime GenAI from the chain, nothing else, outside the browser. GenAI has no web build, so the browser runs the GenAI model directory's decoder on the hub's ORT Web with a generation loop of its own (owner, 2026-11-24): [`ort-web-generate.mjs`](docs-sites.md#generating-text-with-ort-web). llama.cpp stays reachable through Ollama over HTTP; LiteRT-LM is not an engine here. |
 | Weights | One model package per ModelANT release (`.deb`, `.msi`). App installers carry no language-model weights. |
 | Licences | Gemma and Llama are allowed, with their obligations ([§ Licences](#licences)). |
 | Chat widgets | ANThology, so every Flutter app of the family can use them. |
-| Android and web | Endpoint only until the chain builds GenAI for Android; the web stays on the endpoint. An assumption the owner has not confirmed yet. |
+| Android and web | Android: endpoint only until the chain builds GenAI for Android. Web: the endpoint, and local on ORT Web in the app's worker (owner, 2026-11-24): WebGPU when a real adapter answers, the CPU build otherwise. Greedy or seeded sampling; a JSON schema is refused visibly (`json_schema_unsupported`). |
 | Speech output | Decided in milestone 5: the usable German voices need espeak-ng, which is GPL-3.0. |
 
 ## What the images carry
@@ -25,7 +25,7 @@ the text API, the model packages and the order of work. Owner goal of 2026-10-30
 | Piece | Where | Gap |
 |---|---|---|
 | GenAI at `ONNXRUNTIME_GENAI_VERSION` | Linux `/usr/local/lib/onnxruntime-genai` on amd64, arm64 and riscv64 (CPU; CUDA in the nvidia variant); Windows `ONNX_GENAI_ROOT` (DirectML; CUDA in the nvidia variant); the `:winarm64` bundle | no Android build, no web build |
-| llguidance: JSON schema and grammars | Linux, `--use_guidance` in `60-build-genai.sh`; Windows, `-DUSE_GUIDANCE=ON` in `Build-OnnxGenaiFromSource.ps1` | Windows needs its next chain to ship it; arm64 has only the build's byte check |
+| llguidance: JSON schema and grammars | Linux, `--use_guidance` in `60-build-genai.sh`; Windows, `-DUSE_GUIDANCE=ON` in `Build-OnnxGenaiFromSource.ps1` | `:winamd64` ships it: its smoke gate (`Test-Container.ps1`) runs `genai-guidance-smoke.py`, a schema-constrained `generate()` over the [test model](#the-test-model); arm64 has only the build's byte check |
 | `ort_genai.h`, `ort_genai_c.h` | GenAI's `include/` | required by the Linux artifact check since LAI-H1 ([contract](consumer-image-contract.md#genais-library-and-headers)) |
 | Ollama, Open WebUI, the APISIX gateway | [`linux/llm-stack/`](../linux/llm-stack/README.md) | none |
 | GenieX on Snapdragon | [`geniex-local-ai-setup.md`](geniex-local-ai-setup.md) | HTTP only |
@@ -33,12 +33,52 @@ the text API, the model packages and the order of work. Owner goal of 2026-10-30
 
 ## The text contract
 
-Every binding (C++, C, Rust, Python, Dart) offers the same calls against two backends:
+Each binding offers the same calls against the backends it has:
 
 - **local:** GenAI in the process, from the chain build only, loaded the way that binding
   loads ONNX Runtime.
 - **endpoint:** an OpenAI-compatible server, by URL or by name through
   [`backends.json`](../linux/llm-stack/README.md#named-backends).
+
+| Binding | Repository | local | endpoint |
+|---|---|---|---|
+| Rust | OxidANT | `crates/text/src/genai.rs` | `crates/text/src/endpoint.rs` |
+| Python | OrchestrANT | `orchestrant/genai/engine.py` | `orchestrant/benchmark/client.py` |
+| C++, C | AccelerANTgine | `Src/text_generation.cpp` | none |
+| Dart | OmniAccelerANT | through OxidANT's bridge (`lib/src/rust/api/text.dart`) | the playground's `endpoint_chat.dart` |
+| JS, the browser | ANTfrastructure | [`ort-web-generate.mjs`](docs-sites.md#generating-text-with-ort-web) | [`endpoint-generate.mjs`](docs-sites.md#generating-text-over-an-endpoint) |
+
+**The stream lines.** [`shared/contracts/openai-stream-lines.json`](../shared/contracts/openai-stream-lines.json)
+holds OpenAI chat stream lines with what a reader makes of them: text and thinking deltas, the finish reason,
+usage and whether `[DONE]` arrived, or the error. `data:` without a space, a usage-only chunk, keep-alives, a stream
+cut before `[DONE]`, reasoning under either name, an error object, a plain-text error, an `error:` line and a chunk
+that is no JSON are its cases. Owner decision 2026-11-19: a chunk that is no JSON fails the stream, and an `error:`
+line is the server's error. Owner decision 2026-11-21 (D8, CON288): any non-null `error` fails the stream, `false`,
+`""` and `{}` among them, with the message when the error is or holds a non-empty string and with the error's JSON
+text otherwise; a chunk that is not an object fails it with its text; reading stops at `[DONE]`; the finish reason
+keeps its raw value (`content_filter`); usage counts prompt and completion alone, a whole-number float counts, and a
+negative count is missing, which leaves the usage null. Errors match as substrings.
+[`openai-chat-answers.json`](../shared/contracts/openai-chat-answers.json) holds whole, non-streamed answers under the
+same rules. OxidANT's `endpoint.rs`, OrchestrANT's `answers.py` and OmniAccelerANT's `endpoint_reply.dart` replay
+every stream case; the D8 cases (2026-11-22) fail a binding until its reader follows them at its next pin, and a
+binding with a non-streamed path replays the answers file there too.
+
+[`openai-tool-calls.json`](../shared/contracts/openai-tool-calls.json) holds what a binding sends with
+tools and what it reads back. A tool's `acts` flag is the family's consent bit and is not sent. A reader keeps each
+call's id, name and raw arguments, joins stream deltas by index and fails a call without a name. Its template cases
+map a local model's text to its calls. `test-openai-stream-lines.sh` replays the file through a reference reader, and
+readers that drop, merge or reorder a call fail it. The tiny model's `tool_cases` force a call it never predicts.
+
+**The think split.** [`shared/contracts/think-split.json`](../shared/contracts/think-split.json) maps a reply's
+text pieces to five outputs (owner decision D5, 2026-11-21): `shown`, what a reader gives out while the pieces
+stream; `answer`, the visible answer by OxidANT's per-block rule (text outside `<think>` blocks, the white space
+right after a closing tag dropped, all answer before a late `</think>` turned into thinking); `final`, the text
+after the last `</think>` that the lab grades, which stops at a `<think>` opening after it that never closes
+(owner, 2026-11-23); the thinking count; and the late closes. Text before a late close in its own piece is never
+shown, as the web shows it, while what an earlier piece showed stays shown. Its cases hold several blocks, text
+before `<think>`, an unclosed block after an answer, a block that never closed and late closes in one piece and in
+a later one; `test-think-split.sh` replays them through a reference splitter, OmniAccelerANT's in Python, so the
+file cannot ask a binding for an outcome D5 does not give.
 
 | Call | Contract |
 |---|---|
@@ -59,8 +99,10 @@ OxidANT does this; a model directory without that output answers its own error, 
 
 Each failure has its own error and is never an empty answer: model not found, invalid model
 directory, execution provider unavailable, `json_schema` unsupported on this lane, endpoint
-unreachable, endpoint HTTP status. Greedy decoding (`temperature` 0) of one model on one
-execution provider yields the same tokens on every run; the tests rely on that.
+unreachable, endpoint HTTP status, and a prompt whose tokens plus the budget exceed the context
+(`context_length_exceeded`, owner D7 of 2026-11-21), which `orchestrant-serve` answers with HTTP
+400. Greedy decoding (`temperature` 0) of one model on one execution provider yields the same tokens
+on every run; the tests rely on that.
 
 ## Models and model packages
 
@@ -100,7 +142,7 @@ app that ships the model carry them out.
 | Use | Model | Licence |
 |---|---|---|
 | tests | SmolLM2-135M-Instruct | Apache-2.0 |
-| chat | Qwen3-1.7B, Qwen3-0.6B for small devices | Apache-2.0 |
+| chat | Qwen3-0.6B, the default on every target (LAI-M4); Qwen3-1.7B for larger devices | Apache-2.0 |
 | comparison in the lab | Llama 3.2 1B and 3B Instruct, Gemma 3 1B and 4B | Llama, Gemma |
 | quality on a GPU | Phi-4-mini-instruct | MIT |
 | embeddings | multilingual-e5-small, then bge-m3 | MIT |
@@ -120,7 +162,18 @@ export, so today they reach an app through an endpoint only.
 
 - **The rule:** every byte token predicts its successor, and byte 255 predicts the end token. Greedy
   decoding of `abc` with `max_length` 7 therefore yields `defg`, token ids 100 to 103.
-- **The oracle:** `fixture.json` holds the prompt, its ids, the continuation and `max_length`.
+- **The oracle:** `fixture.json` holds the prompt, its ids, the continuation and `max_length`, and
+  `schema_case`: a JSON schema whose one legal answer the successor rule never predicts, with that
+  answer, so only a live guidance mask produces it. The image smoke reads it from there. `cases` lists
+  requests (messages and options) with their answer (`text`, maybe `ids`, `finish`) or their error kind,
+  `invalid_options` or `generation_failed` in the contract's words, each measured on the image's GenAI:
+  greedy to the budget, the schema case, two schemas that are no object, one object the grammar compiler
+  refuses, no messages and no budget. Five more are refused before GenAI runs (CON288 (c), owner D7): a role
+  outside the four, a NaN temperature, the prompt and the budget over the context
+  (`context_length_exceeded`), and a NUL byte in a message and in a stop string. JSON holds no NaN, so the
+  file writes `"temperature": "NaN"` and each binding's replay turns it into a float NaN (owner,
+  2026-11-23). AccelerANTgine (C++ and Python), OxidANT and OrchestrANT replay every case; a binding maps
+  the kind to its own error type, and passes `temperature` and `stop` where a case sets them.
   A binding test reads it instead of retyping the numbers.
 - **The cache:** one layer whose `present` outputs concatenate the past with one embedding per
   token, so GenAI exercises its KV-cache loop exactly as with a real decoder.
@@ -149,21 +202,21 @@ Every item is open until its row says otherwise. Each repository's backlog names
 | ID | Work | Repo |
 |---|---|---|
 | LAI-H1 | Require the GenAI library and both headers in the Linux artifact check; the header copy fails instead of `\|\| true`. Done 2026-10-30. | hub |
-| LAI-H2 | Build GenAI with llguidance on Windows. In source; a local build linked it, and the smoke gate runs a schema-constrained `generate()` over the [test model](#the-test-model). Needs a Windows chain to ship. | hub |
+| LAI-H2 | Build GenAI with llguidance on Windows. Done: `:winamd64` ships it, and its smoke gate runs a schema-constrained `generate()` over the [test model](#the-test-model) with the schema case from its `fixture.json`. | hub |
 | LAI-H3 | This page: the decisions, the contract, the model search order. Done 2026-10-30. | hub |
 | LAI-H4 | A fixture that writes a tiny GenAI model, its config and tokenizer, so no test loads a model file ([§ The test model](#the-test-model)). Done 2026-10-30. | hub |
 | LAI-H5 | The image smoke's GenAI tier 4 decodes the test model on every arch instead of reporting `generate()` as unproven. Done 2026-10-30; arm64 and riscv64 prove it at the next chain. | hub |
 | LAI-M1 | ModelANT's licence rule, README and model guide follow [§ Licences](#licences). Done 2026-10-30 (`scripts/license_policy.py`); its release notes still state Apache-2.0 for every model. | ModelANT |
 | LAI-M2 | The `text-generation-v1` contract and its release check. Done 2026-10-30. | ModelANT |
 | LAI-M3 | GenAI export and package scripts. Done 2026-10-30 (`scripts/export_genai.py`): a reproducible `.tar.xz` and a `.deb`; no `.msi` yet. | ModelANT |
-| LAI-M4 | The first release, SmolLM2-135M-Instruct for CPU; then the default chat model. `smollm2_135m_instruct-v1` published 2026-10-30; the default chat model is open. | ModelANT |
+| LAI-M4 | The first release, SmolLM2-135M-Instruct for CPU; then the default chat model. `smollm2_135m_instruct-v1` published 2026-10-30. The default chat model is Qwen3-0.6B (owner, 2026-11-30): exported for `cpu`, `cuda`, `dml` and the web, with a `text-generation-v1` case that emits a tool call, and rows in the consumers' `llm.lock`; open. | ModelANT |
 
 ### Milestone 1: text in every repository
 
 | ID | Work | Repo |
 |---|---|---|
 | LAI-A1 | `kataglyphis.text_generation` over `ort_genai.h`, beside the detector; the execution provider comes from the config. Done 2026-10-30: GenAI is loaded at run time, and the provider is an argument of `initialize`. | AccelerANTgine |
-| LAI-A2 | C API with opaque handles and a token callback. An ABI change for OmniAccelerANT's plugin. Done 2026-10-30 (`kataglyphis_c_api.h`); the plugin does not call it yet. | AccelerANTgine |
+| LAI-A2 | C API with opaque handles and a token callback. Done 2026-10-30 (`kataglyphis_c_api.h`). OmniAccelerANT's plugin no longer links AccelerANTgine (its owner decision D1, 2026-11-21), so no app calls it. | AccelerANTgine |
 | LAI-A3 | nanobind class with a lock, CLI `chat`, a `[text_generation]` config section. Done 2026-10-30 without the config section, which nothing would read yet. | AccelerANTgine |
 | LAI-O1 | A text crate over `ort_genai_c.h`, loaded dynamically and verified like ORT; the endpoint through `ureq`. Done 2026-10-30 (`crates/text`): a GenAI that does not embed the chain's build tree is refused. | OxidANT |
 | LAI-O2 | CLI `chat` and `embed`. Done 2026-10-30: `chat` on both backends, `embed` on an endpoint. | OxidANT |

@@ -66,20 +66,7 @@ fi
 
 # No Arm NN EP: ORT removed it and build.py rejects --use_armnn; Arm NN ships for direct use only.
 
-# The QNN EP is arm64-only and opt-in by staging an SDK zip; see linux/qnn-sdk/README.md.
-_qnn_home="$(resolve_qnn_sdk)"
-if [ -n "$_qnn_home" ]; then
-  info "QNN EP ON (SDK root ${_qnn_home})"
-  # ORT's CMake defaults QNN_ARCH_ABI to aarch64-android, which is not the Linux SDK's lib dir.
-  BUILD_ARGS+=(
-    --cmake_extra_defines
-    "onnxruntime_USE_QNN=ON"
-    "onnxruntime_QNN_HOME=${_qnn_home}"
-    "QNN_ARCH_ABI=aarch64-oe-linux-gcc11.2"
-  )
-else
-  info "QNN EP off (no SDK zip staged — opt-in, see linux/qnn-sdk/README.md)"
-fi
+# No in-tree QNN EP: Qualcomm's plugin EP is built by 36-build-qnn-plugin-ep.sh (docs/qnn-linux.md#the-plugin-ep).
 
 append_onnx_wheel_mode_args BUILD_ARGS
 
@@ -113,6 +100,7 @@ _ort_build_attempt() {
 run_onnx_native_build "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" 'ONNX Runtime build failed' \
   retry 3 10 "ONNX Runtime CPU build" _ort_build_attempt
 
+add_onnx_dnnl_runtime_to_wheels "${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}/dist" "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" "${HOST_PYTHON}" || err "ONNX Runtime: the DNNL wheel lacks its libdnnl.so.3 (see above)"
 collect_onnx_native_wheels "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_OUTPUT_DIR}" "${HOST_PYTHON}" 'ONNX Runtime wheel' 'ONNX Runtime'
 
 copy_onnx_headers_to_output "${NATIVE_CPU_OUTPUT_DIR}" "${ORT_SRC_DIR}" "${NATIVE_CPU_BUILD_DIR}"
@@ -120,10 +108,6 @@ info "Listing copied headers:"
 ls -la "${NATIVE_CPU_OUTPUT_DIR}/include/"*.h 2>/dev/null || warn "No .h files found in include directory"
 
 finalize_onnx_native_output "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" "${NATIVE_CPU_OUTPUT_DIR}" "${ORT_SRC_DIR}"
-
-if [ -n "$_qnn_home" ]; then
-  stage_qnn_runtime "$_qnn_home" "${NATIVE_CPU_OUTPUT_DIR}" 'libonnxruntime_providers_qnn.so*'
-fi
 
 # ${STRIP} is the target's strip on cross builds, since the host strip skips foreign ELFs.
 if [ "${MEDIA_STRIP:-1}" = "1" ]; then
@@ -148,6 +132,12 @@ if [ "${#libs_found[@]}" -eq 0 ]; then
 fi
 echo "ONNX Runtime native build verified:"
 ls -la "${lib_dir}"
+
+build_onnx_webgpu_factory_probe "${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}" "${NATIVE_CPU_OUTPUT_DIR}" \
+  || err "ONNX Runtime: the target-native WebGPU factory probe build failed"
+
+record_onnx_webgpu_build_products "${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}" "${NATIVE_CPU_OUTPUT_DIR}" gil BUILD_ARGS \
+  || err "ONNX Runtime: the native/GIL WebGPU build proof failed"
 
 # Last, so every GIL output above is final before the tree is reconfigured.
 onnx_build_free_threaded_wheel "${NATIVE_CPU_BUILD_DIR}" "${NATIVE_CPU_CONFIG}" "${NATIVE_CPU_OUTPUT_DIR}" BUILD_ARGS

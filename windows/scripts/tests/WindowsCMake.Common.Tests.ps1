@@ -1,6 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# Local compiler arguments and diagnostic files are fixtures; no package generator or native compiler runs here.
 
 Describe 'WindowsCMake.Common' {
   BeforeAll {

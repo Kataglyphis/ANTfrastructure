@@ -57,6 +57,18 @@ on:
           ships its own .htaccess.
         type: boolean
         default: true
+      isolated-apps:
+        description: >-
+          Web apps below the site's root, space-separated paths relative to it, that get the hub's
+          isolated-app .htaccess (COOP, COEP, camera, wasm and mjs types, no-cache).
+        type: string
+        default: ''
+      live-url:
+        description: >-
+          The published site's https:// address. With isolated-apps, a job after the publish runs
+          check-live-site.js --isolated on each app there, against the files and models it published.
+        type: string
+        default: ''
       publish:
         description: >-
           Publish on a push to develop or main. false builds and checks only, and needs no
@@ -67,6 +79,29 @@ on:
         description: Also publish a workflow_dispatch run on develop or main.
         type: boolean
         default: false
+      await-green:
+        description: >-
+          Publish only after every other push-started run of the same commit completed green
+          (success, skipped or neutral). Reads the runs with contents: read, so public repositories only.
+        type: boolean
+        default: false
+      await-green-timeout-minutes:
+        description: How long await-green waits for those runs before it fails; a whole number from 1 to 350.
+        type: number
+        default: 180
+      await-green-jobs:
+        description: >-
+          With await-green, job names, one per line, that must have succeeded in one of those runs
+          (a called workflow's job is '<caller job> / <its name>'). Without each, the publish is
+          withheld and the site stays as it was; for a lane that runs only on request.
+        type: string
+        default: ''
+      publish-timeout-minutes:
+        description: >-
+          The publish job's limit. A site whose new files take longer at the server's rate never
+          lands: a cut-off upload saves no sync state, so the next run starts over.
+        type: number
+        default: 30
       server-dir:
         description: >-
           Remote directory. Empty is the FTP account's login directory, which is every family
@@ -87,7 +122,7 @@ on:
         description: >-
           An ANTfrastructure checkout inside the repository to take the drivers, the stager and the
           link gate from. Empty checks the hub out at develop, the ref this workflow is called at.
-          The hub itself passes '.'.
+          The hub itself passes '.'. await-green takes its script from the hub's develop for every other value.
         type: string
         default: ''
       runner:
@@ -123,6 +158,7 @@ jobs:
       DOCS_HUB: ${{ inputs.hub-path || 'antfrastructure-tools' }}
       DOCS_LINK_ALLOW: ${{ inputs.link-allow }}
       DOCS_HTACCESS: ${{ inputs.htaccess }}
+      DOCS_ISOLATED_APPS: ${{ inputs.isolated-apps }}
     outputs:
       site-dir: ${{ steps.plan.outputs.site-dir }}
     steps:
@@ -184,6 +220,8 @@ jobs:
           args=()
           if [ -n "${DOCS_LINK_ALLOW}" ]; then args+=(--allow "${DOCS_LINK_ALLOW}"); fi
           if [ "${DOCS_HTACCESS}" != 'true' ]; then args+=(--no-htaccess); fi
+          read -ra apps <<< "${DOCS_ISOLATED_APPS}"
+          for app in ${apps[@]+"${apps[@]}"}; do args+=(--isolated-app "${app}"); done
           bash "${DOCS_HUB}/linux/scripts/docs-site.sh" stage "${SITE_DIR}" ${args[@]+"${args[@]}"}
 
       # Hidden files too, or the .htaccess would never reach the server.
@@ -196,16 +234,60 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
-    name: Publish the site
+  # The lanes run beside this workflow, so without this gate a red commit's site still goes live.
+  await-green:
+    name: Wait for the commit's other runs
     needs: site
-    # Never a pull request; a dispatch only when asked; develop and main only, whose sites are the published ones.
     if: >-
-      inputs.publish
+      inputs.await-green
+      && inputs.publish
       && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
       && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 30
+    # The script's own timeout is the limit; this only stops a hung runner.
+    timeout-minutes: 360
+    outputs:
+      superseded: ${{ steps.wait.outputs.superseded }}
+      withheld: ${{ steps.wait.outputs.withheld }}
+    steps:
+      # The hub itself ('.') grades its own commit's script; every other caller takes develop's.
+      - name: Get the waiting script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.hub-path == '.' && github.repository || 'Kataglyphis/ANTfrastructure' }}
+          ref: ${{ inputs.hub-path == '.' && github.sha || 'develop' }}
+          path: await-green-tools
+          sparse-checkout: linux/scripts/await-green-runs.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Wait until every other run of this commit is green
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          BRANCH: ${{ github.ref_name }}
+          TIMEOUT_MINUTES: ${{ inputs.await-green-timeout-minutes }}
+          REQUIRE_JOBS: ${{ inputs.await-green-jobs }}
+        run: bash await-green-tools/linux/scripts/await-green-runs.sh
+
+  publish:
+    name: Publish the site
+    needs: [site, await-green]
+    # No pull request, a dispatch only when asked, develop and main only; await-green skipped only when unasked, never superseded or withheld.
+    if: >-
+      !cancelled()
+      && needs.site.result == 'success'
+      && (needs.await-green.result == 'success' || (!inputs.await-green && needs.await-green.result == 'skipped'))
+      && needs.await-green.outputs.superseded != 'true'
+      && needs.await-green.outputs.withheld != 'true'
+      && inputs.publish
+      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.publish-timeout-minutes }}
     # One upload per repository and site at a time, never cancelled half-way: the library deletes what it has not uploaded yet.
     concurrency:
       group: docs-publish-${{ inputs.site-name }}
@@ -241,3 +323,47 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./site/
           server-dir: ${{ inputs.server-dir }}
+
+  # The upload cannot be undone: red here means the live app is broken now (docs/ftp-deploys.md#the-live-site-check).
+  live-check:
+    name: Check the published apps
+    needs: publish
+    if: inputs.live-url != '' && inputs.isolated-apps != ''
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    env:
+      DOCS_HUB: ${{ inputs.hub-path || 'antfrastructure-tools' }}
+      DOCS_LIVE_URL: ${{ inputs.live-url }}
+      DOCS_ISOLATED_APPS: ${{ inputs.isolated-apps }}
+    steps:
+      # The family image carries node and Chrome; the same disk cleanup as the site job before pulling it.
+      - name: Prepare CI host (checkout + pull the family Linux image)
+        uses: Kataglyphis/ANTfrastructure/.github/actions/prepare-linux-ci-host@develop
+        with:
+          fetch-depth: '1'
+          submodules: ${{ inputs.submodules }}
+          free-disk-space: 'true'
+          pull-first: 'false'
+
+      - name: Get ANTfrastructure tooling
+        if: inputs.hub-path == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kataglyphis/ANTfrastructure
+          ref: develop
+          path: antfrastructure-tools
+          submodules: 'true'
+          persist-credentials: false
+
+      - name: Take the published site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site-${{ inputs.site-name }}
+          path: .docs-live
+
+      # The runner's shell expands DOCS_HUB; the URL and the apps reach the container as -e names, and live validates them.
+      - name: Check each isolated app live
+        uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
+        with:
+          extra-args: -e DOCS_LIVE_URL -e DOCS_ISOLATED_APPS
+          script: bash "${DOCS_HUB}/linux/scripts/docs-site.sh" live .docs-live

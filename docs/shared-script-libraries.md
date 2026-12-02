@@ -5,6 +5,14 @@ SPDX-License-Identifier: MIT
 
 # Shared script libraries (`linux/scripts/lib/`)
 
+`shared/python/verify_ort_loader_trace.py` owns ORT/plugin loader parsing for Linux
+bundle and AppImage evidence. Its public `verify_loader_traces` API retains caller
+layout rules and optional live symlink resolution. Profile mode requires the sibling
+`verify_ort_profile.py` and binds the selected trace to the provider-checked process;
+see [loader evidence](consumer-image-contract.md#onnx-runtime-loader-evidence) for
+arguments, the copied closure and the limits of path/process evidence. The shared
+profile suites carry `shared/python/tests/ort_profile_fixture.py` with their tests.
+
 Sourceable, **project-agnostic** cores. Nothing about a specific project is
 hard-coded in any of them. The contract is always the same:
 
@@ -15,7 +23,10 @@ hard-coded in any of them. The contract is always the same:
 
 None of them set `-e`/`-u`/`-o pipefail`: sourcing must not change the caller's
 shell options, and wrappers are expected to run under `set -euo pipefail`
-themselves. Anything the wrapper does not provide is discovered from the
+themselves. Neither do the `01-core/` modules loaded through `source_module` (`logging.sh`,
+`common.sh`, `build-helpers.sh`, `platform.sh`, `verify.sh`, `downloads.sh`, …), with two
+exceptions documented at file scope: `01-core/python_uv.sh` (a consumer inherits strict mode from
+it) and the test suites, which run `set -u` without `-e` because the harness decides the exit code. Anything the wrapper does not provide is discovered from the
 environment — logging from `01-core/logging.sh` (or minimal fallbacks), job
 computation from `01-core/parallelism.sh`, tool presence and the Vulkan
 environment from the caller's own `has_tool`/`require_tools`/`source_vulkan_env`
@@ -139,6 +150,52 @@ explicitly. `t_capture_command` captures merged output and raw failure status fo
 assertions; it does not turn a failed command into a successful test. These fixtures
 exercise stubbed operations and do not prove live cache servers or package builds.
 
+The packaging inventory companion also owns `media_rocm_library_paths [IMAGE_ROOT]`.
+It emits image-relative directories with source MIGraphX first, one entry per
+existing directory, and excludes ASAN. Its shared `publish_rocm_ld_path` uses
+that complete list only after a successful scan and sort. The normal GPU entry
+and runtime copy entry call that same publisher. Copied consumers already carry
+`media-payloads.sh`; no private publication or path-ordering copy is needed.
+These filesystem controls do not establish actual loader selection or GPU ABI.
+
+## Selected script closures
+
+`script_closure.py` owns deterministic selected-file staging; its CLI is
+`stage-script-closure.py PROFILE`. The plans under `script-closures` map source
+files to image paths and include other plans explicitly. SDK and AMD consume
+one common core selection, while their remaining files stay profile-specific.
+The stager reads every selected source before allocating a fresh output, preserves
+its bytes and records hashes, rejects unsafe or ambiguous inputs, and normalizes
+file modes and timestamps. The receipt describes staged sources only.
+
+The cross-stage driver reads one literal Dockerfile profile label with
+`stage-script-closure.py --profile-for DOCKERFILE`. It stages fresh selected bytes
+under the run's log directory. `--context` prints only the full receipt SHA256
+and stages the bundle at `PATH/SHA256/files/`. The driver validates that key and
+passes both `--build-context hub-scripts=PATH` and
+`--build-arg HUB_SCRIPTS_KEY=SHA256`. SDK COPY and AMD read-only mounts select
+that exact namespace and leaf; a missing key cannot fall back to the flat root.
+The legacy flat staging API remains available for its existing callers.
+Dry runs validate the profile without creating a staging directory. Query,
+allocation and staging failures retain their raw status and prevent dispatch.
+Legacy Dockerfiles without this contract keep their existing argument list.
+
+The absolute script-copy gate follows the declared external context only through
+its actual COPY or read-only bind transport, including a declared FROM alias. It also models canonical internal
+producers when all selected inputs and transitive plans are mounted. Its read-only
+`--provided-scripts Dockerfile.sdk` report gives a JSON image-path/source map.
+The shared structural fixture runs that report in a fresh process, retaining
+copied-root isolation. Cold SDK import suites use the actual declared map and
+prove required-child failures; they do not establish SDK execution, binary ABI
+or BuildKit hits.
+
+`script_context_cache.py` and `probe-script-context-cache.py` reuse that stager
+and the shared evidence helpers for the [actual BuildKit transport probe](build-cache-tiers.md#selected-script-contexts).
+Both production transports, exact step markers, exported bytes and unchanged
+original inputs are required. The selected-source control changes bytes without
+changing their length; each child status is recorded before semantic assertions.
+Keep its fake-engine fixture visibly separate from real cache receipts.
+
 ## Shared synthetic test fixtures
 
 `linux/scripts/tests/synthetic-elf-fixture.sh` provides `t_write_synthetic_elf`
@@ -261,15 +318,58 @@ raw-status exit refuses a missing helper even when the parser runs conditionally
 otherwise help could repeat the argument loop or reach later work. Copied fixtures
 first prove complete help output, then exercise an older logging owner.
 
+## Shell safety conventions
+
+Five bash bug classes, all found live. Each of these killed or falsified a real build before it
+was fixed. The full stories:
+[`changelog-archive-2026-08-13.md`](changelog-archive-2026-08-13.md).
+`tests/test-ifs-safety.sh` lint-gates class 3. When writing or reviewing bash here:
+
+1. No `trap … RETURN` inside functions. The trap survives the function and fires again on the
+   caller's return, where the locals are gone (`set -u` abort after a green run). Capture rc with
+   `|| rc=$?` and clean up explicitly.
+2. Guard every pipeline whose empty result is legitimate. `grep`/`find`/`ls`/`du`/`pgrep`/
+   `dpkg -S`/`readelf` in `$(...)` under `set -euo pipefail` needs `|| true` when the code below
+   handles the empty case. `find | head -1` also dies of SIGPIPE (rc 141) on multiple matches.
+   A large captured result must not flow through `printf | grep -q` under `pipefail`.
+   An early match can close the pipe and turn a valid marker into `UNKNOWN`.
+3. Split comma lists with `IFS=',' read -r -a arr <<< "$list"`, never `${list//,/ }` or
+   `$(... tr ',' ' ')`. Under a script's `IFS=$'\n\t'` those do not split, and the loop runs once
+   with the whole list as one bogus item. Sourced 01-core functions run under the caller's IFS.
+   The two list helpers (`arch_list_to_words`, `smoke_arch_words`) emit newline-separated words,
+   so `for x in $(...)` splits under any IFS. Keep that if you touch them
+   (test-smoke-arch-parity.sh pins it).
+4. Source vendor scripts (SDK setup-env, venv activate) with nounset suspended.
+   `case $- in *u*) …; set +u;; esac` … `set -u` after. LunarG's setup-env.sh reads `$1`
+   unguarded.
+5. Never end a function with a bare `[ cond ] && action`. The false case becomes the
+   function's return value 1, and under `set -e` the healthy path kills the caller. End with
+   `|| true`, `; return 0`, or an `if`. Shell test predicates with an intentional false
+   status use explicit `return 0` and `return 1` branches so the gate can distinguish intent.
+
+Host tool traps when you measure a run. These falsify your audit, not the build. Each produced
+a wrong verdict once, and none announces itself:
+
+- `grep` on this host is ugrep. A pattern beginning `--` parses as an option and silently
+  matches nothing, so a fault-injection arm that never fires looks like a clean run. Always
+  `grep -e "$pat"`. Symptom entry:
+  [`failure-modes.md`](failure-modes.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
+- `comm` needs `LC_ALL=C sort` on both inputs. Any other collation reports a wrong set
+  difference that still looks like an answer. It turned "0 shared" into "36 shared" in one day's
+  audits, and had made a preflight assertion pass vacuously.
+- Never count warnings by grepping a BuildKit log. BuildKit echoes each RUN's command text, so
+  a warning string written inside a Dockerfile command counts as if it had fired. Match real
+  output lines only.
+
 ## The tree, as AGENTS.md drew it
 
 Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), and edited since
-only to keep it current. AGENTS.md keeps one line per top-level directory; the
+only to keep it current. [`overview.md` § Repo map](overview.md#repo-map) keeps one line per top-level directory; the
 per-file detail, the deletion history and the consumer-surface notes are here.
 
 ```
 linux/scripts/
-├── 01-core/             shared utilities (62 as of 2026-09-01 — `ls linux/scripts/01-core/*.sh | wc -l`; the literal said 48 for long enough that README repeated it, so treat any count here as indicative: versions.env, logging, platform, cross-env, cross-gcc, cross-meson, cross-apt, compiler-resolution, tag-naming, stage-defs, digest-pinning, ancestry, build-helpers, cli-parsers, …)
+├── 01-core/             shared utilities (`ls linux/scripts/01-core/*.sh | wc -l` counts them; among them versions.env, logging, platform, cross-env, cross-gcc, cross-meson, cross-apt, compiler-resolution, tag-naming, stage-defs, digest-pinning, ancestry, build-helpers, cli-parsers, …)
 ├── 02-toolchain/        GCC, LLVM, Rust, Python, CMake, Vulkan builds
 ├── 03-media/            media library build scripts
 │   ├── core/common.sh   single DRY bootstrap — sourced by every media script
@@ -398,10 +498,10 @@ shared/agentic-loop/     cross-platform data: prompts/*.md — the single source
 
 ## Module loading order, as AGENTS.md carried it
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), and edited since only to keep it current. The RULES stayed there; this is the reference behind them.
+The rules stay in `AGENTS.md`; this is the reference behind them.
 
 `artifact-common.sh` sources 01-core modules in dependency order:
-1. `common.sh` 2. `tag-naming.sh` 3. `stage-defs.sh` 4. `digest-pinning.sh` 5. `chain-verify.sh` 6. `ancestry.sh` 7. `build-helpers.sh` 8. `cross-stage-build.sh` 9. `context-management.sh` 10. `version-forwarding.sh` 11. `cli-parsers.sh` 12. `runtime-build-fns.sh` 13. `compiler-resolution.sh` 14. `parallel-loop.sh` 15. `path-helpers.sh`. `abseil-headers.sh` is
+1. `common.sh` 2. `tag-naming.sh` 3. `stage-defs.sh` 4. `digest-pinning.sh` 5. `chain-verify.sh` 6. `ancestry.sh` 7. `build-helpers.sh` 8. `cross-stage-build.sh` 9. `context-management.sh` 10. `version-forwarding.sh` 11. `cli-parsers.sh` 12. `runtime-push.sh` 13. `runtime-build-fns.sh` 14. `compiler-resolution.sh` 15. `parallel-loop.sh` 16. `path-helpers.sh`. `abseil-headers.sh` is
 deliberately NOT in this loop (backlog A3, 2026-08-12): it has no host-side
 caller, and its in-image consumers load it via `source_module`.
 
@@ -458,6 +558,11 @@ target-decomposition suite uses it for every host tool it fakes; dropping its
 
 ## The logging bootstrap
 
+The commit/push hooks' `hook-host-red.sh` imports this bootstrap like the other
+shared shell libraries. Its unchanged host-red selection policy cannot bypass a
+failed unmutated library control. Copies carry the bootstrap companion; the
+existing standalone-library suite checks real logger exports and repeat imports.
+
 The bootstrap also owns fallback registration for standalone Abseil, Torch
 wheelhouse and payload-copy scripts. A scoped `_LOG_BOOTSTRAP_REGISTRAR_ONLY=1`
 source imports only the registrar; it loads no real logger and leaves the
@@ -482,16 +587,9 @@ its own re-source guard; only `cmake-build.sh` and `wasm-opt.sh` keep a
 `_*_CORE_DIR` of their own, because they reach into `01-core` for
 `parallelism.sh`, `load-versions-env.sh` and `downloads.sh` as well.
 
-It is a separate file, and not an idiom pasted into each library, because nine
-hand-kept copies **had already drifted twice, and both drifts were defects**
-(complexity audit F-A): `app-runner.sh` carried no re-source guard and never
-attempted the real `01-core/logging.sh`, so standalone consumers silently got
-the minimal fallbacks — no `log`, no `die`, different formatting — forever;
-`rust-toolchain.sh` had no guard either and defined no `err`, so an `err` call
-would have inherited whatever the caller happened to have, or exploded. No
-duplication gate could catch that: at nine owners every shingle of the block
-lands in `verify_code_dupes`' `suppressed as idiom at >6 owners` bucket
-(`MAX_OWNERS = 6`), which is why the copies were free to rot.
+One file, not a pasted idiom: nine hand-kept copies drifted twice into defects (no re-source
+guard, no `err`), and at more than `MAX_OWNERS` (6) owners `verify_code_dupes` treats the block as
+idiom and cannot catch that.
 
 Sourcing a sibling to get logging is not the bootstrap paradox it looks like.
 The block it replaced already sourced a file — `../01-core/logging.sh`, one
@@ -570,6 +668,13 @@ for why.
 The shared native-app DEB builder uses gzip control and data archives for older
 Debian package managers, and makes payload entries root-owned.
 
+Linux TAR selects its source through `app_packaging_detect_bundle_dir`, honoring
+`APP_PACKAGING_BUNDLE_DIR` and its default Flutter path. It refuses a missing selected tree
+or failed resolution instead of falling back to raw build output. The generic TAR writer
+retains its legacy `out/` and project-root copies; Android APK TAR still selects its own
+build output. Real TAR fixture tests cover selected bytes, notices and paths with spaces,
+but do not establish native execution or complete licence coverage.
+
 Every packager in the file obeys three rules. Staging trees are container-native,
 never inside the mounted workspace: a bind-mounted host drive refuses chmod/fchmod
 for the container uid, so dpkg-deb, appimagetool and flatpak-builder fail there,
@@ -624,6 +729,21 @@ set.
 flatpak/flatpak-builder/ostree/cmake, including the two cases the exit code
 cannot see: a non-zero `flatpak-builder` whose app **is** committed still ships,
 and a zero exit with an empty repo fails.
+
+## `app-packaging-artifacts.sh` — one finished artifact per format
+
+A package check sources this file to find the artifacts it verifies. It needs only
+`log-bootstrap.sh` beside it, not the rest of `app-packaging.sh`.
+
+* `app_packaging_single_artifact DIR SUFFIX` prints the one `DIR/*SUFFIX`. None or two fail,
+  and the message names the count. A match that is a directory or a link fails too.
+* `app_packaging_linux_artifacts DIR DEB_VAR TARBALL_VAR APPIMAGE_VAR` sets the three named
+  variables to the one `.deb`, `.tar.gz` and `.AppImage`. It reports every miscounted format
+  before it fails, and then sets none of them.
+
+It expands the caller's glob and changes no shell option, so hidden files count only under
+`dotglob`. It proves that one artifact was selected, not that the package is valid.
+`tests/test-app-packaging-artifacts.sh` covers none, one and two of each format.
 
 ## `06-packaging/package_archive.sh` — one binary, four formats
 
@@ -683,6 +803,29 @@ desktop entry. Measured 2026-10-06 in `:latest`, OxidANT's release `kataglyphis_
   `flatpak run --command=oxidant` runs, with its desktop entry and 128×128 icon
   exported.
 
+## `dev-doctor.sh` — what is stale in a dev checkout
+
+```bash
+bash third_party/ANTfrastructure/linux/scripts/dev-doctor.sh "$PWD"
+```
+
+Read-only: it fetches nothing and writes nothing. One line per item, `STALE` for a finding, `ok` for a
+pass and `note` for what this host cannot answer or what no gate depends on. Exit 1 on any finding,
+2 for a root that is no git checkout. A month-old image, a uv older than the lock format and a tree
+about 100 commits behind each cost an hour of wrong debugging on 2026-11-12, and nothing said so.
+
+| Check | STALE when |
+| --- | --- |
+| origin's `develop` | its tip, read with `git ls-remote` on the public https URL, is not in the clone, or HEAD lacks commits of it |
+| submodules | one is not checked out, not at its recorded commit, or in conflict |
+| `core.hooksPath` | unset, or relative ([the git hooks](adopting-in-a-new-project.md#the-git-hooks-by-reference)) |
+| the CI image | no local copy, or one older than `DOCTOR_IMAGE_MAX_DAYS` (7) days |
+| uv | the one on PATH differs from `UV_VERSION` in `versions.env` |
+
+shellcheck, actionlint, gitleaks and ruff on PATH against `tool-pins.env` are notes: the gates fetch their
+pinned copies, and only a run by hand takes the PATH one. `DOCTOR_ENGINE` names the container engine
+(default `nerdctl`, else `docker`). `tests/test-dev-doctor.sh` covers each line on fixture clones.
+
 ## `ctest-run.sh` — run a CMake project's test suite in a container
 
 The twin of `cmake-build.sh` for the test phase, and **deliberately a separate
@@ -697,12 +840,44 @@ uses.
 | `CTEST_RUN_DEFAULT_BUILD_DIR` | build tree to `cd` into; empty means "stay here" | `build` |
 | `CTEST_RUN_DEFAULT_BUILD_TYPE` | value for `ctest -C` | `Debug` |
 | `CTEST_RUN_DEFAULT_EXCLUDE` | default `ctest -E` regex | none |
+| `CTEST_RUN_DEFAULT_TIMEOUT` | per-test `ctest --timeout` in seconds (`--timeout`, env `CTEST_TIMEOUT`); `0` sets none, and a `--timeout` after `--` replaces it. A test's own `TIMEOUT` property wins over both | `1500`, CTest's own `DART_TESTING_TIMEOUT`: a hung test ends named, not at the lane's limit |
 | `CTEST_RUN_DEFAULT_ARGS` | ctest flags when the caller does not override them | maximally loud on purpose — a container test run is only debuggable through its log |
 | `CTEST_RUN_SAFE_DIRECTORY` | git `safe.directory`; empty disables | `/workspace` |
 | `CTEST_RUN_USAGE_INTRO` | one-line description shown in `--help` | — |
 
+**`--fail-on-skipped REGEX` (env `CTEST_FAIL_ON_SKIPPED`): a skip is not a pass.** After ctest, each test whose name
+matches REGEX (an extended regular expression, matched anywhere, as `-R` does) and whose
+JUnit record says skipped is printed with ctest's reason (`SKIP_REGULAR_EXPRESSION_MATCHED`,
+`SKIP_RETURN_CODE=77`) and fails the run: status 1, or ctest's own when that already
+failed. A GoogleTest `GTEST_SKIP` under `gtest_discover_tests` is such a skip. ctest's
+Disabled tests (`Not Run (Disabled)`) never count; its other Not Run tests do, and ctest
+fails those anyway. The report is the caller's last `--output-junit`, removed before the
+run so an old one cannot stand in, or a temporary one the library appends and deletes; no
+readable report fails the run. It needs `python3`, and an invalid pattern stops before
+ctest starts.
+
+**`--fail-on-log-pattern REGEX` (env `CTEST_FAIL_ON_LOG_PATTERN`): a passing test can still
+log what must never happen** (CON291). After ctest, every line of a test's output that
+matches REGEX names that test with its count and first line, and fails the run as
+`--fail-on-skipped` does. It reads this run's `Testing/Temporary/LastTest*.log` (newer
+than a marker taken before ctest starts; `-T test` names each run's log anew), not the
+JUnit report, whose output ctest cuts to 1 KiB for a passed test; and only the section
+between `Output:` and `<end of output>`, as a test's `Command:` line holds its own echo
+text. AccelerANTgine's pattern, `[A-Za-z0-9-]+-CRITICAL \*\*`, catches GLib's and
+GStreamer's criticals; BeschleunigerBallett's SYNC-HAZARD scan fits the same option.
+
 A GPU test suite needs the loader and the layers on the same terms the build had,
 which is why the Vulkan environment is resolved here too.
+
+**Without a GPU device node, ctest gets lavapipe only** (CON284). After the Vulkan
+environment, `vulkan_env_default_cpu_driver` (`01-core/vulkan-env.sh`) exports
+`VK_LOADER_DRIVERS_SELECT='*lvp*'` when no `/dev/dri/renderD*`, `/dev/nvidia<N>` or WSL's
+`/dev/dxg` exists and a `lvp_icd*.json` sits in `/usr/share`, `/usr/local/share` or
+`/etc` `vulkan/icd.d`. Mesa's other ICDs then neither print their per-instance warnings
+(PowerVR's `Failed to enumerate drm devices`) nor leak under ASan
+([failure-modes.md](failure-modes.md#every-asan-gpu-test-leaks-under-setup_loader_term_phys_devs-on-a-new-runner-image)).
+A caller that sets `VK_LOADER_DRIVERS_SELECT`, `VK_DRIVER_FILES` or `VK_ICD_FILENAMES`
+keeps its own choice, and a host with a GPU node keeps the loader's. `cargo_test.sh` applies the same default.
 
 ## `compiler-llvm-tools.sh` — the LLVM tools of the compiler that built a tree
 
@@ -779,6 +954,26 @@ package is used.
 
 `linux/scripts/tests/test-linker-select.sh` pins it with stub drivers and a stubbed
 download.
+
+## `rust-toolchain.sh` — the wasm32 std and a locked wasm-bindgen
+
+Both helpers return 1 with a warning instead of exiting: whether wasm is required is the
+caller's call.
+
+- `ensure_wasm32_target` adds `wasm32-unknown-unknown` through rustup, or, on a distro Rust
+  without rustup, checks that the target's std is installed.
+- `ensure_wasm_bindgen <Cargo.lock>` makes PATH's `wasm-bindgen` the version the lock pins:
+  wasm-bindgen-cli refuses a module built by any other wasm-bindgen. It reads the version
+  with `wasm_bindgen_lock_version` (exact crate name, CRLF lockfiles too), installs nothing
+  when PATH already runs it, else runs `cargo install --locked wasm-bindgen-cli --version
+  <v>` and returns cargo's status when that fails. After an install it asks PATH again:
+  cargo writes to `${CARGO_HOME:-~/.cargo}/bin`, which the family image's PATH leaves out,
+  so a caller there puts that directory first. A missing lock, or one without
+  wasm-bindgen, returns 1 before cargo runs.
+
+BeschleunigerBallett's `docs-build-web.sh` and OxidANT's `webgpu-demo-browser.sh` each
+carried a copy (2026-11-16). `linux/scripts/tests/test-lib-wasm-tools.sh` pins both with
+stubbed `rustup`, `rustc`, `cargo` and `wasm-bindgen`.
 
 ## `riscv64-cross.sh` — cross-build for riscv64, test under QEMU
 
@@ -937,8 +1132,8 @@ recording executables; it does not substitute for that real documentation build.
 
 1. `DARTDOC_BUILD_PYTHON`, when the caller sets it;
 2. `python3`, when it imports `markdown_it` at exactly the version
-   `dartdoc-guides.requirements.txt` pins. `:latest`'s `/opt/venv/bin/python3`
-   carries 4.2.0;
+   `dartdoc-guides.requirements.txt` pins. In the image that is
+   `/opt/venv/bin/python3` (see [The parser in the image](#the-parser-in-the-image));
 3. otherwise, with `CI=true` or inside the image (`/opt/venv` exists), it fails:
    `python3 (...) lacks markdown-it-py 4.2.0; CI and the image never download it`;
 4. on a workstation without the image, a uv venv at `DARTDOC_BUILD_VENV_DIR` with
@@ -953,6 +1148,31 @@ transaction. A copied `dartdoc-build.sh` must carry `quality/dartdoc/` and the
 shared `python_uv.sh` companions. Suite: `tests/test-dartdoc-python.sh` checks
 the image policy, workstation selection, override and install failure; it does
 not download from a package index.
+
+#### The parser in the image
+
+The image holds the parser at the renderer's pin, not at whatever version
+myst-parser pulls in with OrchestrANT's `docs` extra:
+
+1. `Dockerfile.torch` copies `dartdoc-guides.requirements.txt` to
+   `/opt/scripts/packaging/` before the torch venv `RUN`.
+2. `setup-torch-venv.sh install_dartdoc_guide_parser` installs that file into
+   `/opt/venv` with `uv pip install --require-hashes`. It runs after the app's
+   extras are installed, which would replace an earlier install, and before the
+   venv is byte-compiled. A pure cross artifact has no venv and skips it.
+   `uv pip install` only warns when the pin breaks a package that requires
+   markdown-it-py, such as myst-parser, which the hub's Sphinx build loads from
+   `/opt/venv`. So `dartdoc_guide_parser_requirers_met` then fails the `RUN` when
+   `uv pip check` names markdown-it-py or mdurl, or cannot run at all.
+3. The runtime smoke's `DARTDOC-PARSER` row (`check-python-runtime.sh`) reads the
+   pin with `_dartdoc_build_parser_pin` from the hub's own file. It fails unless
+   `/opt/venv/bin/python3` prints exactly that `markdown_it` version.
+
+A bump of the requirements file therefore re-keys the torch venv layer, and the
+next image's smoke checks the new pin. `tests/test-dartdoc-python.sh` checks the
+install command, its place in `setup-torch-venv.sh` `main` and the `COPY`. It
+feeds the requirer check recorded and real `uv pip check` reports, and the smoke
+a recorded probe. The image itself is checked by the smoke only.
 
 ## The rustdoc theme sheet
 
@@ -1004,6 +1224,20 @@ options and names: [`branch-and-release-strategy.md` § *Collecting the release 
 or scenes a data lock pins, checked by SHA-256, through a cache; CMake reaches it through
 `kataglyphis_fetch_data`. The contract: [`data-repositories.md` § *The hub's fetcher*](data-repositories.md#the-hubs-fetcher).
 
+### `lib/mirror-app-models.py`
+
+`python3 -I mirror-app-models.py --out DIR --model LOCK FILE [--model LOCK FILE]... [--root DIR] [--cache DIR]`:
+each model with its license texts from a data lock, through `fetch-data-lock.py`, under `DIR/models/<sha256>/`,
+with a web manifest. The manifest and the refusals:
+[`docs-sites.md` § *Mirroring an app's models*](docs-sites.md#mirroring-an-apps-models).
+
+### `lib/stage-ort-web.py`
+
+`python3 -I stage-ort-web.py --out DIR [--source DIR] [--jsep] [--no-js-bundles | --js-dir DIR] [--site-packages DIR]`: the
+image's ORT Web builds under `DIR/ort/<version>-<build hash>/`, checked against the image's receipt, with
+ORT's license texts and a manifest. Builds, files and refusals:
+[`docs-sites.md` § *Staging ORT Web for an app*](docs-sites.md#staging-ort-web-for-an-app).
+
 ### `lib/tiny-genai-model.py`
 
 `python3 -I tiny-genai-model.py --out DIR [--check] [--hidden-states]`: a GenAI model of a few hundred KB whose greedy
@@ -1036,6 +1270,16 @@ loads `01-core/logging.sh` through `log-bootstrap.sh`, so `info`, `warn` and `er
 "run every gate, then fail once" idiom (the PowerShell half is
 `Invoke-BuildGate` / `Add-BuildGateSkip` / `Assert-BuildGates` in
 `WindowsBuild.Common.psm1`).
+
+On GitHub a failed gate also writes `::error title=<batch>: <gate>::<gate> failed (exit N)`
+and, where `$GITHUB_STEP_SUMMARY` is writable, a summary row, so the run's annotations name
+it (CON293). A host step has `GITHUB_ACTIONS=true`; `run-in-linux-container` passes
+`GATES_GITHUB_ANNOTATIONS=1` into its container instead, as `GITHUB_ACTIONS` would also
+change the tools' own behaviour there. A lane split into named parts (owner decision D7,
+no reusable Linux C++ lane) runs one step per part under `if: ${{ !cancelled() }}` plus
+that part's own build outcome, and guards each upload with `hashFiles`, as
+BeschleunigerBallett's `reusable-linux.yml` does: every check runs, and the red step names
+the failure.
 
 ```bash
 source "${CORE_DIR}/gates.sh"
@@ -1164,25 +1408,86 @@ the image check locally.
 bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . -- bash scripts/linux/build.sh
 ```
 
-`<repo-root> [--engine docker|nerdctl] [--platform ...] [--workdir ...]
-[--mount-hub-scripts] [--name N] [--user U[:G]] [--keep] -- <command...>`.
+`<repo-root> [--engine docker|nerdctl] [--image REF] [--platform ...] [--workdir ...]
+[--mount-hub-scripts] [--name N] [--user U[:G]] [--keep] [--volume NAME:/PATH]... [--env NAME=VALUE]...
+[--privileged] [--memory SIZE] [--cpus N] -- <command...>`.
 
-Every consumer README, every "reproducing CI locally" section and half the agent
-prompts carried the same hand-typed `docker run`, and they had all drifted: a
-different tag, a forgotten `MSYS_NO_PATHCONV`, a mount at a different path, no
-`safe.directory`. This is that line once. The image comes from
-`ci-image-ref.sh`, the root is mounted at `/workspace` and registered as a git
-safe.directory before the command runs (without it every `git ls-files` inside
-fails as "dubious ownership", which breaks a format gate long before anything
-builds), and the engine defaults to `nerdctl` when present, else `docker` — the
-local box runs Rancher Desktop and CI runs docker, and neither should have to
-say so.
+It replaces the hand-typed `docker run` that had drifted across consumer READMEs. The image comes
+from `ci-image-ref.sh`. The checkout is mounted at `/workspace`, and every directory is a git
+`safe.directory`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
+`--security-opt apparmor=unconfined`. `--image REF` replays an explicit image; record proof with a digest.
 
 `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` are exported by the script rather
 than documented for the reader: from Git Bash, MSYS rewrites anything that looks
 like a POSIX path into a Windows one, destroys every `-v`/`-w` argument, and
 fails with "expected an absolute path". A note nobody reads is how that keeps
 being rediscovered.
+
+**On a Windows host the Linux images run in Rancher's WSL distro.** From Git Bash or another WSL distro,
+without `--engine`, the helper asks `wsl.exe -d rancher-desktop -e nerdctl version`. When that answers, every
+engine call goes through it. The checkout is then mounted as `/mnt/<drive>/...`. Stevedore's `docker.exe` and
+`nerdctl` on the Windows PATH drive the Windows engine and hold no Linux images. Another distro's `/mnt/c/...` binds an empty directory
+([why](rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive)). The helper uses `-e`, not `--`:
+through the distro's shell, a `$( )` in the command would expand there.
+
+A checkout off the Windows drives is refused by name. `RUN_IN_CI_IMAGE_WSL_DISTRO` names another distro, and
+`--engine` skips the detection. With any engine, an empty `/workspace` stops the command with exit 2. Pull the
+image from that distro too (`wsl -d rancher-desktop -- nerdctl pull …`). Its logins live there; a Windows
+`credsStore: wincred` fails outside an interactive logon.
+
+Every directory is a git `safe.directory` in the container (`'*'`, in its throwaway global config). A
+Windows-drive checkout is root-owned to uid 1001, and so are its submodules. Trusting only `/workspace` made
+every gate that reads a submodule call it "not a git checkout". A linked `git worktree` is refused by name
+before any engine call. Its `.git` names the gitdir by a host path the container cannot open, so run from a
+clone. `tests/test-run-in-ci-image-wsl.sh` covers the detection over fakes.
+
+**A cache that outlives the run.** `--volume NAME:/PATH` (repeatable) mounts a named volume, which the
+engine creates on first use, and `--env NAME=VALUE` (repeatable) points a tool at it:
+
+```bash
+bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . \
+  --volume myrepo-cargo-target:/ct --env CARGO_TARGET_DIR=/ct \
+  --volume myrepo-cargo-registry:/usr/local/cargo/registry -- cargo test --locked
+```
+
+A new named volume belongs to root. When the run has another user (`--user`, or the image's own user
+when no `--user` is given), the helper first starts one short container as root that hands each
+volume's directory to that user; only the directory, not what an earlier run under another user left
+in it. Without `--user` it reads the image's user from the local copy and pulls the image first when
+there is none. A value that is not `NAME:/absolute/path`, or carries a comma or a mount option, is
+refused before any engine call, and so is an `--env` without `=`. `--privileged` is passed on as it
+is; the consumers' CI lanes run privileged, so a local run that should match them asks for it.
+
+**Under a rootless engine on Linux** the helper runs as root without being asked: when the engine's
+`info` reports `rootless` and no `--user` was given, it passes `--user 0:0` and
+`TAR_OPTIONS=--no-same-owner`
+([`linux-build-basics.md` § A lane under a rootless engine …](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root)
+has the two failures behind that). An explicit `--user` is kept, and so is a `TAR_OPTIONS` the caller
+passes with `--env`. Docker on a CI runner and Rancher Desktop on Windows are not rootless in this
+sense and keep the image's user.
+
+`--memory SIZE` (`12g`) and `--cpus N` (`6`, `2.5`) cap the container. Without them, `RUN_IN_CI_IMAGE_MEMORY`
+and `RUN_IN_CI_IMAGE_CPUS` from the environment do. The swap limit equals the memory limit, so a container at its cap
+is killed instead of swapping the VM full
+([`rancher-desktop-linux-containers.md` § Sizing the VM](rancher-desktop-linux-containers.md#sizing-the-vm-for-container-builds)).
+A malformed value is refused before any engine call. The stderr line names the caps.
+The runner exits with the engine's status, so a run killed at its cap exits 137.
+
+**How old the image is.** Every run prints one line on stderr before the command starts:
+`run-in-ci-image.sh: image <ref>, local copy created <date>`, or `no local copy; the engine pulls it`.
+A month-old local `:latest` without GTK 4 once looked like broken code. The line is on stderr, so
+the command's stdout stays the command's. A local copy older than `RUN_IN_CI_IMAGE_MAX_AGE_DAYS` (default 7) is pulled
+again for the run's platform before the run, since a three-week-old copy once graded a branch with another toolchain
+than CI's. `0` keeps any local copy; a failed pull warns and runs the old copy, so an offline host still builds.
+`test-run-in-ci-image-age.sh` holds both over a fake engine.
+
+Not covered: bind mounts beyond the checkout and the hub scripts, devices (`--device`), GPU flags and
+a network other than the default. Tests: `proof_workflow_tests.py` with an engine that records its
+arguments, and one real run of each path on the rootless arm64 dev host; recipes `host.run-image-*`.
+`test-run-in-ci-image-limits.sh` holds the caps over a fake engine. Where an engine reports the memory and swap limits
+and holds a local copy of the CI image, it also writes 256 MB under `--memory 64m` for real. That run must exit
+137, and the same write under `1g` must pass. When either is missing, as inside the CI image (no engine) or on a fresh CI runner (no local
+copy), the case prints SKIP.
 
 CI workflow steps keep using the `run-in-linux-container` composite action; this
 is for everything that is not a workflow step.
@@ -1228,7 +1533,7 @@ package and OxidANT a Rust crate, neither has a single `.py`, and refusing an em
 Python scope made both lanes exit 1 on every push for a reason nothing in either tree
 could change. A permanently red lane is a tolerated failure by construction.
 
-### `run-lint-gates.sh` — seven gates over a consumer tree, plus the opt-in ratchets
+### `run-lint-gates.sh` — the gates over a consumer tree, plus the opt-in ratchets
 
 ```bash
 bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD"
@@ -1237,9 +1542,12 @@ bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratche
 ```
 
 shellcheck, actionlint (+ the CI image-ref check), gitleaks, ruff (error tier),
-the shared-config drift check, the consumer pin-forwarding check and the
-[README length](code-quality-tooling.md#readme-length-readme-length), in one
-command, every gate running even after one fails. Three consumers had grown their own copy
+the shared-config drift check, the consumer pin-forwarding check, the
+[README length](code-quality-tooling.md#readme-length-readme-length), the
+[README badges](code-quality-tooling.md#readme-badges-readme-badges), the
+[consumer lanes](code-quality-tooling.md#consumer-lanes-consumer-lanes), the
+[doc prose](code-quality-tooling.md#doc-prose-doc-prose), the [pattern limits](code-quality-tooling.md#pattern-limits-pattern-limits) and mutation
+staleness, in one command, every gate running even after one fails. Three consumers had grown their own copy
 — two of them as `run:` blocks inside a workflow, so the gate blocking their
 deploy could not be reproduced locally at all.
 
@@ -1255,9 +1563,55 @@ started" and proves the scan root was honoured.
 from every scope while KEEPING the tracked plain files directly inside it: those
 are the consumer's own, and dropping the whole prefix excluded them silently.
 
+The secret scan reads the files a commit could take. That is `git ls-files -co
+--exclude-standard`: the tracked files, and untracked files no ignore rule covers.
+Their working-tree bytes go to a temporary tree, without the vendored subtrees. The
+scan runs over that tree's top-level entries. It uses the staged checks' driver.
+An ignored file is never read, such as a local `quality/.venv`. So a dev host and a
+fresh CI checkout agree. Deleted files, symbolic links, gitlinks and nested
+repositories are not scanned. A tree with no file to scan fails the gate.
+The copy goes under `TMPDIR`, since `mktemp -d` makes it. Where `/tmp` is RAM, large
+tracked assets fill memory. Point `TMPDIR` at a disk there.
+
 The pin *preconditions* the copies carried ("does the pinned `lint-secrets.sh`
 understand a scan root yet?") are gone by construction: this script ships in the
 same commit as the gates it calls.
+
+**Shell line endings** runs `verify-shell-eol.sh <consumer-root>`, the hub's own
+[`crlf-guard`](code-quality-tooling.md#crlf-guard-the-worked-example): no tracked shell script
+(by `lint-shell.sh --list-files`, so a hook without a suffix counts) with `w/crlf`, `w/mixed` or
+`w/-text`. The staged checks run it with `--staged`, which reads the `i/` column of the staged
+scripts: the bytes the commit carries.
+
+README length runs `verify_readme_length.py --root <consumer-root>`. Its 100-line limit binds at
+once. Words and width only report until the consumer seeds `<consumer-root>/readme-length.census`.
+
+README badges runs `verify_readme_badges.py --root <consumer-root>`. It is off until the consumer
+adds `<consumer-root>/readme-badges.allow`.
+
+Consumer lanes runs `verify_consumer_lanes.py --root <consumer-root>`. It is on without any file:
+a quality lane the tree needs and no workflow calls on push and pull request fails, with the caller
+to add.
+
+Doc prose runs `verify_doc_prose.py --root <consumer-root>`. It only reports until the consumer
+seeds `<consumer-root>/doc-prose.census`; from then on a page's prose may only get better.
+
+**Pattern limits** runs `verify_pattern_limits.py --root <consumer-root>`: a
+`quality-report.toml` row `kind = "pattern"` with `max = 0` fails on its first match and prints
+file and line. Without such a row it passes with one line.
+
+**Mutation staleness** runs `verify_mutations.py --stale-check --root <consumer-root>` over
+every tracked `scripts/linux/tests/*mutations*.json`, directly in that directory, and runs no
+recipe's test. A recipe whose `find` text is gone fails the gate with the recipe's id and its
+manifest; a manifest that still applies prints one line; a tree without one passes with
+`nothing to grade`. The reusable lint lane calls this script, so CI's lint lane has the check
+too. Not covered: an untracked manifest, one in a subdirectory or elsewhere, and whether a
+mutant is caught, which the mutation lane proves. A consumer wrapper that still runs its own
+`--stale-check` loop before this script deletes that loop: both give the same verdict.
+
+One warning line on stderr, never a verdict, when `core.hooksPath` is unset in the graded
+checkout and `CI` is not set: it names the config line of
+[the git hooks](adopting-in-a-new-project.md#the-git-hooks-by-reference).
 
 **`--agents-drift`** (opt-in) adds
 [`verify_agents_drift.py`](code-quality-tooling.md#agents-drift-agents-drift) over the consumer:
@@ -1313,6 +1667,34 @@ The Python gates run under `PREFLIGHT_PYTHON` when it is set (the same contract
 on a Windows host plain `python3` is the Microsoft Store stub, and the probe
 names the fix instead of letting a gate die inside its Python step.
 
+### The staged checks (`--staged`)
+
+```bash
+bash scripts/linux/run-lint-gates.sh --staged
+bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratchets --staged --index .git/index
+```
+
+`--staged` replaces the gates above by the two that can grade the index alone, for
+[the commit hook](adopting-in-a-new-project.md#the-git-hooks-by-reference):
+
+- **Large files**, only with `--ratchets`: `verify_large_files.py --root`, the same check
+  and the same `large-files.allow` as the ratchet step. It reads blob sizes from the index, so
+  it grades a staged file before its commit. It reads the whole index, and it refuses a
+  tracked file that is missing from the working tree.
+- **The secret scan**: the staged blobs of added, copied, modified, renamed and type-changed
+  paths are written to a temporary tree with `git checkout-index` and scanned by the same
+  driver, self-test and config as the tree scan. A secret that is staged fails although the
+  working tree no longer holds it; an unstaged one does not. A vendored subtree, a symbolic
+  link and a gitlink are not scanned. A commit that stages no file to scan passes without a scan.
+
+`--index <file>` names the index to read. The commit hook passes the one git hands it:
+`git commit -a` and `git commit <path>` build the commit's index in a lock file, and the
+plain index does not show their files yet. A file that does not exist is refused, and so is
+`--index` without `--staged`. The other flags are accepted and select nothing.
+
+Left to the full gates: every whole-tree gate, mutation staleness included. Not available in
+either mode: a line-ending check, for which the hub has only its own preflight slug.
+
 ### `05-frameworks/flutter/setup-sqlite3-wasm.sh`
 
 Fetches the pinned `sqlite3.wasm` into `<consumer-root>/web/`, SHA256-verified
@@ -1357,7 +1739,7 @@ Windows' walk the same set, 2026-10-19). Any OTHER tree-walking gate a consumer 
 a licence sweep, a secret scan over sources — has to exclude it in that gate's own list.
 
 Three things it does not do, and must not gain: a `safe.directory` for the SDK
-(`setup-package-image.sh:556` registers `/opt/flutter` at `--system` level, so a
+(`setup-package-image.sh` registers `/opt/flutter` at `--system` level, so a
 `--global` copy is a no-op that reads like a requirement), sourcing `~/.bashrc`
 to find flutter (`Dockerfile.package`'s `ENV PATH` already carries it, and a stock
 non-interactive `.bashrc` returns early with a meaningless status while hiding a
@@ -1554,6 +1936,12 @@ prefix and creates a unique directory. A suite-scoped fixture keeps its existing
 failures. `Assert-Throws -MessagePattern` checks both the exception and the
 expected diagnostic instead of copying a Boolean and catch block.
 
+`Assert-FileUnchanged -Path -Action` compares exact SHA256 file bytes around an
+operation. It uses literal paths, retains callback context and propagates
+exceptions from the operation. It neither restores modified files nor proves that their
+contents are correct; local controls cover callback execution, changed bytes
+and bracketed paths.
+
 The harness fixtures exercise directory creation, prefixes, cleanup and exception
 matching, with mutation proofs for allocation.
 
@@ -1641,6 +2029,18 @@ its first argument for behavior comparison.
 ### Shared bundle packaging lifetime
 
 The public deb, AppImage and Flatpak bundle entry points keep their arguments.
+`app-packaging-entrypoint.sh` owns executable selection and is a required companion
+of copied `app-packaging.sh`; a missing module or export fails during import.
+The selector sources `log-bootstrap.sh` itself, including when imported directly.
+Set `APP_PACKAGING_BINARY_NAME` for a bundle containing executable helpers, such
+as OxidANT with its HIP worker. It selects the application for the installed DEB
+wrapper, AppRun and Flatpak command. A nonempty value must be an ASCII portable
+basename (letters, digits, `_`, `.`, `+`, `-`), excluding `.` and `..`, and name
+a regular executable file inside the bundle. Missing, nonexecutable or linked
+selections fail without choosing a different program. Unset or empty values keep
+the existing automatic discovery policy. The entrypoint suite executes the real
+rendered AppRun and inspects the DEB wrapper using stub builders; it proves no
+compression, installation or GPU execution.
 They share a dispatcher that owns local bundle facts, the common icon name
 and the final nonempty-artifact verdict. Format callbacks retain their layout,
 commands, output names and diagnostics. A callback failure propagates before
@@ -2371,3 +2771,204 @@ The initializer is carried beside both the entrypoint and `bootstrap.sh` in
 standalone bundles and fresh per-stage copy/mount closures. It is sourced directly
 rather than invoked through a function that an older bootstrap may not provide.
 This shares the import policy without changing source scope or using `eval`.
+
+### Bound CLI callbacks
+
+`parse_cli_value_options MAP REMAINING +CALLBACK ARGS...` invokes the selected callback
+unconditionally so the caller's active Bash errexit policy survives. The callback receives the
+consumed-count variable name first, shifts that parameter, then handles the complete remaining
+argv and assigns its count through a nameref. It returns normally for handled flags; help and
+errors keep their original exit policy. Existing callback names without `+` retain their
+status-as-count interface. The host parity verifier uses the bound form; its frozen help
+receipts cover strict/conditional calls and usage aliases, with separate empty/spaced values.
+
+### Loaded module and isolated worker assets
+
+`shared/rust/loaded_module.rs` owns address-to-loaded-file lookup. Its exact shared asset accompanies the isolated Rust binding/tests, C source/header and HIP worker source/header. Declare consumer destinations in `.antfrastructure-shared.manifest`; retain the complete companion set. The [consumer contract](consumer-image-contract.md#amds-plugin-migraphx-ep) explains path and runtime evidence limits.
+
+The C supervisor uses one monotonic-clock helper before starting a worker and for
+elapsed time. Clock failure preserves the original nonzero errno and otherwise
+returns `EIO`, so it cannot report success with an unset timestamp. A failure
+during supervision still kills and reaps its worker before returning the error.
+`isolated-helper-compile.sh` compiles both the shared C object and clock fixture
+with `-O3 -Wall -Wextra -Werror` through the measured compiler cache. It imports
+the canonical `01-core/common.sh`, requires both cache launcher APIs, initializes
+the address in the compiling shell and resolves the guarded launcher before
+capturing each command. The ASAN C++ fixtures share this boundary with their
+original flags. Required import, resolver and real compiler failures retain their
+raw status; the required environment call also propagates its status explicitly
+before resolution or compilation. Clock fixture compilation still fails before linking.
+The launcher-policy suite canonicalizes scan roots before excluding tests and
+checks guarded and bare calls through a `tests/..` fixture, plus missing-root refusal.
+
+`test-isolated-helper-cache.sh` injects the hosted cache-internal temporary-file
+failure into both real C/C++ compiles. The canonical launcher retries the cache
+and then compiles directly; real compiler errors are not retried. Controls also
+check required imports/exports, parent-shell address publication and captured raw
+statuses. These fake cache controls do not establish real daemon health, hit
+performance or inference; the existing Rust/Dart and clock suites remain required.
+
+`test-isolated-helper-clock.sh` injects initial and elapsed clock failures with
+zero or nonzero errno into real supervised child runs. It checks error values,
+unchanged failed output, no worker on initial failure, actual reaping after an
+elapsed failure and ordinary timeout cleanup. These controls do not prove HIP,
+package placement, consumer integration or kernel-blocked process cleanup.
+
+### Cargo native helper transport
+
+`06-packaging/stage-cargo-native-helper.py` stages one exact OUT_DIR helper using successful Cargo JSON and the selected native artifact. Copies include `ort_census_probe.py`; the wheel-license stager imports the same ELF identity function. [The staging contract](linux-build-basics.md#cargo-native-helper-staging) states its target, no-replace and evidence limits.
+
+The existing Rust release driver optionally captures its workspace and final
+CLI calls into [separate Cargo JSON streams](linux-build-basics.md#cargo-release-metadata).
+Both paths are cleared before shared wrapper setup; ordinary releases retain
+their original full workspace, explicit CLI and raw failure behavior.
+## Hook host diagnostics
+
+`linux/scripts/lib/hook-host-red.sh` imports its sibling `log-bootstrap.sh` before
+defining the hook diagnostic helper. Standalone sourcing therefore publishes the
+canonical `info`, `warn` and `err` functions, just as it does for other libraries.
+Callers copying this helper must retain the shared bootstrap and its logging owner.
+
+The existing `test-lib-modules.sh` checks standalone loading, real logging and the
+bootstrap import. Removing that import must fail those positive checks; the dedicated
+removal mutation proves the regression. A failing unmutated suite invalidates a
+mutation result rather than proving that a mutant was caught. These source controls
+do not establish a successful hosted workflow, image or consumer build.
+
+## Companion files a copied helper needs
+
+A helper copied into an image or a consumer needs the files it sources or imports beside it. Each row names a copied helper and its companions; a missing companion must fail, never fall back.
+
+| Rule |
+|---|
+| Copied `restore-consumer-archive.py` carries `preserve-consumer-sources.py`, `host_commands.py` and `source_ci/common.py`; restore exact original shallow metadata before checkout, never synthesize new boundaries to hide missing objects. Archive restoration proves neither source authenticity nor recursive dependencies. |
+| Copied runtime environments, shell CLI libraries and Windows launcher/uv modules carry their shared companions; do not restore private fallbacks. |
+| Copied lint drivers carry `lint-scope-init.sh` and `lint-root.sh`; source initialization in the driver shell so remaining positional arguments survive. |
+| Copied compiler/SDK qualifiers and OCI handoffs carry `proof_subject.py` and `proof_commands.py`; SDK profiles bind the actual invocation, complete source and compiler parent, both native shell modes and all compiler ancestor layers. Never retarget a compiler plan to represent an SDK. |
+| Copied live configure snapshots carry their cache reader/profile, native OCI layout/seed and command companions; require a live matching process, stable before/after source and copied bytes, bounded regular files, fresh output and no source/output overlap. |
+| Copied cache log readers/replayers/sealers carry `cache_capture_profile.py`; retain actual PID/start identity, existing regular-file and live inode checks, input hashes, bounded named units and explicit partial-timeout verdicts. |
+| Copied normal SDK/GPU launchers carry `normal_stage_launch.py`; GPU admission requires the exact qualified SDK, rehashed native blobs and compiler ancestry, complete source proof, fresh local alias, idle host and unchanged disk floor. |
+| Copied native OCI handoffs also carry `native_oci_layout.py` and `native_oci_seed.py`; parent-seeded context exports require these helpers beside the core layout, a fresh destination, immutable verified layer links, independent child metadata and both raw transport statuses. Hash and ancestry checks remain mandatory after sharing. New link receipts use schema 2 with device/inode, size, mode, owner and mtime checks; later links may advance ctime. Schema 1 retains its strict ctime policy. Default Media and Android handoffs carry `default_handoff_profile.py` and the SDK/Media launch companions; require each target's own receipt scope, exact parent and baked cross environment. |
+| Copied `python_uv.sh` bundles include `verified-script-install.sh`; Rust carries the same narrow installer companion. |
+| Copied common and minimal bootstrap modules carry `sudo-policy.sh`; retain SDK delegation before importing the policy from its module owner. |
+| Copied core and dependency preambles carry `cross-active-fallback.sh`; source it at the original registration point to retain alias binding. |
+| Copied `stage-script-closure.py` carries `script_closure.py` and all selected/transitive profiles; bundle-aware copy-coverage probes require that same parser. The read-only declared-script reporter does not prove built images or ABI. |
+| Copied WASM proof modules carry the build-proof/runtime modules and webgpu-factory-probe companions; copied suites carry wasm_proof_fixture.py and its independent node fixture. |
+| Copied runtime smoke drivers carry `check-ort-runtime.sh`; the FT store runs the same Python gate in its installed FT environment. |
+| Copied `35-build-migraphx-plugin-ep.sh` and `37-build-tensorrt-plugin-ep.sh` carry `plugin-ep-exports.sh` and `plugin-ep-seeds.txt` beside them; the media verify stage reads the export probe from the mounted ORT build directory, so keep that directory mount on the GPU RUN. |
+| Copied MIGraphX build scripts carry both ownership patches and the core `apply-patch.sh` entry; a failed patch stops before the next patch or seeds. |
+| Copied `WindowsBuild.Common.psm1` and `Build-TorchApp.ps1` carry `WindowsSdistCompiler.Common.psm1` with its `WindowsTargetArch` and `WindowsScripts.Shared` siblings; its gate grades only what uv reports as built. |
+| Copied Python ORT registration helpers stay exact shared assets; cache successful registrations per owning binding and preserve explicit-root precedence, retryable failures and fresh device selection. Python plugin sessions attach devices through SessionOptions without a legacy constructor provider override. Native callers share one registry per live owning API/environment, preserve its lifetime and return raw C-API failures instead of aborting wrappers. |
+| Copied `antfrastructure.sh` carries `renovate-git-mode.sh` beside it; the hub driver imports the same canonical selector before handling a Windows-authored WSL checkout. |
+| Copied code-quality and coverage libraries carry `cli-value-options.sh`; preserve empty-argument filtering, prefixing and caller argv order. |
+| Copied `app-packaging.sh` carries `app-packaging-license.sh` and `app-packaging-entrypoint.sh`; both it and `pe-icon-tools.sh` carry `log-bootstrap.sh` in the shared lib layout. Package the original project license and validate declared texts in built artifacts. The standalone entrypoint selector also imports the canonical logging bootstrap. |
+| Copied host tensor-pair drivers carry the CLI/environment helpers, both shared Python probes and the parity reader; preserve raw child status, isolated Python, both devices and every-run profile checks. |
+| Copied `stage-cargo-licenses.py` carries `cargo_license_tree.py`; live tree selection preserves the build's target and feature flags and records both tree and metadata scopes. |
+| Copied `WindowsPythonApp.Common.psm1` carries `WindowsIcon.Common.psm1` and `WindowsMsix.Common.psm1`; unforced imports and re-exports keep their icon and license APIs visible. |
+| Copied `copy-media-payloads.sh` carries `llvm-loader-path.sh`; native compiler and package publication share its source-first conf and raw write/cache failures. |
+| Copy `compiler-cache-utils.sh` beside `common.sh`, cache modules and standalone cache probes and `media-payloads.sh` beside packaging copy/validation scripts; preserve narrow mounts. |
+| Copy `elf-strip.sh` and `image-ref-args.sh` beside `build-helpers.sh`; `digest-pinning.sh` also requires `image-ref-args.sh`. |
+| Copied GCC/Vulkan modules carry fresh `path-helpers.sh`; copied Rust version utilities carry `load-versions-env.sh` beside the existing core companions. |
+| Copied ORT provenance and GStreamer ORT checks carry `path-helpers.sh` in their relative `01-core` layout. |
+| Copies of `python_uv.sh` and `webdav-download.sh` carry `python-probe.sh`; missing companions fail rather than restoring interpreter-selection copies. |
+| Copied isolated-worker Rust bindings carry their canonical C source/header; retain descriptor closure, parent-death guards, validated worker status and normal worker exec/teardown. Initial supervisor startup uses ordinary fork for libc state repair. |
+| Copied loaded-module Rust lookup stays an exact shared asset; retain byte paths, foreign-symbol ownership and the wrong-module refusal after relative loading and cwd changes. |
+| Copied Torch setup carries `package-image-wiring.sh`, `wheelhouse-manifest.sh` and `native-gcc-system-paths.sh` before its first execution. |
+| Copied `build-app-wheelhouse.sh` carries `torch-source-pins.sh` beside it. |
+| Copied `lib-runtime-wheels.sh` carries `01-core/wheelhouse-manifest.sh`. |
+| A copied `smoke-runtime-image.sh` carries `check-arch-isa.sh` and `check-intel-gpu-userspace.sh`; a copied `build-opencv.sh` carries `opencv-cpu-baseline.sh`. |
+| Copied isolated-helper-compile.sh carries lib/log-bootstrap.sh; SDK failure fixtures own their temporary download archives through the harness. |
+| Copied package staging retirement requires the closed producer, fresh absence/mount observations, exact preview and retained archive hashes; remove only its three declared copied trees and preserve home caches, compiler targets, sources and receipts. |
+| - Compiler-plan copies carry `compiler_plan_profile.py`, `compiler_unique_profile.py`, `proof_profiles.py` and `native_oci_layout.py`; retain original profiles and record reviewed deltas without rewriting the old reference. The explicit GNU_UNIQUE profile binds its exact source, compiler6 inputs and normal matched-hook count; copied profile suites carry their shared fixture module. |
+| Copied `ci_packaging.sh` carries `ci-compiler-cache.sh`; cache-enabled copies need the full core layout. |
+| Copied host proof tools carry `host_commands.py`; the watcher also carries `preflight-status.py`, and isolated preflight carries both scripts under `isolated-preflight/`. |
+| Copied `append-operational-memory.py` carries both `operational_memory` modules, `host_commands.py` and `source_ci/common.py`; preserve controller refusals, exact prefix checks and exclusive backups. |
+| Copied `run-in-ci-image.sh` carries the shared `lib/cli-value-options.sh` and logging companions; the mutation recipe contract lives in `mutation_parse.py` beside its runner. |
+| Proof-workflow test copies carry `proof_workflow_ft_tests.py` and `proof_workflow_cleanup_tests.py`; preserve their selected script roots and the owning EngineFixture lifecycle. |
+| Copied `verify_mutations.py` carries `mutation_workspace.py` beside its parse, push and shard companions, including consumer-hook fixtures; preserve normalized target paths and source-copy defaults. Hook fixtures isolate inherited per-command Git configuration. |
+| Copied QNN configure suites carry `fixtures/qnn-build-driver.sh`; keep the worker in Bash scope. |
+| Copied MIGraphX SDK/HIP checks carry `native-check-common.sh`, retaining caller-visible argument and compiler setup. |
+
+## Shell helper invariants
+
+Rules for the shared shell helpers and the callers that use them. Each item is one rule.
+
+- Compiler smoke callbacks stay unconditional. Preserve GStreamer's separate target lookups, temporary cleanup and raw failure statuses.
+- The hooks' host-red helper imports the canonical logging bootstrap. Copied helpers retain it and the existing positive library-import controls.
+- Optional Cargo release JSON paths are paired, distinct regular outputs cleared before wrapper setup. Retain the whole workspace then explicit CLI, their original alias parse points, raw failures and one unfiltered invocation per stream.
+- Validate the host binfmt owner's source API marker before sourcing its probe mode. An older installer ignores unknown arguments and could install.
+- Invoke selected Meson providers and callbacks unconditionally. Retain availability guards, order, partial flags and raw failures.
+- Callback dispatch preserves caller-visible bindings and positional context. Generic helper locals must not hide configuration used by supplied shell wrappers.
+- Host compiler wrappers retain parent-shell publication and original local slots. Optional media pinning retains caller-bound lookup and invocation.
+- Validate cross-apt's first-line source API marker before its helper-only import. Older full imports must not overwrite provided SDK updaters.
+- Shared CLI consumers retain complete argument lists when nameref assignments can read positional parameters.
+- Bound command callbacks retain their original parse phase and source scope. Preserve caller-specific raw failure and advisory policies.
+- Ordered directory visitors retain the caller's `dir` binding, append policy and unconditional selected calls.
+- Require child cleanup APIs before starting timers or watchers. Advisory cleanup signals then reaps and retains caller PID guards, reset and command status.
+- CMake consumers use `Get-CmakeBuildArgs` for target, configuration and parallel flags. Keep its argument order and caller-specific build verdict.
+- Fixture byte-preservation checks share `Assert-FileUnchanged`. Retain caller bindings and propagate operation exceptions.
+- Fixture cleanup uses `Remove-TestDir` with literal paths. Bracketed diagnostic prefixes must leave no temporary roots.
+- Inline source patchers share the patch API. `-Quiet` transfers diagnostics to the caller without relaxing required inputs or postconditions.
+- CMake/CTest library copies include `project-env.sh`, `log-bootstrap.sh` and the Vulkan leaf. SDK hooks keep precedence over explicit setup scripts.
+- Shared mirror enumeration preserves source-file order and original shell-option behavior. Artifact and image probes retain caller failure policies.
+- Minimal toolchain bootstraps carry `elf-strip.sh` and `load-versions-env.sh`. Keep the narrow GCC/LLVM mounts.
+- New required toolchain imports validate their expected export and preserve selected-file failures. Legacy file-only imports retain their caller policy.
+- Standalone Android, GCC and Vulkan entries carry `bootstrap-import.sh` and `bootstrap.sh` beside them. Vulkan also carries `vulkan-install.sh`, and supplied download helpers retain precedence.
+- Consumer checks running inside the family Linux image use `ci_image_python_require` from `python-probe.sh`. Retain its image marker, pinned interpreter probe and caller-specific diagnostic.
+- Runtime consumer probes retain lazy required-fact checks and distinguish missing facts from failed facts.
+- Rust plugin consumers carry the exact shared policy, preserve GetEpDevices failures and retain the owning environment during V2 calls without blocking its normal teardown.
+- Native child waits under Dart must preserve external-reaper failures. An ECHILD or a successful failure-control probe never proves worker teardown or bridge acceptance.
+- Cargo native helper staging uses the exact successful Cargo JSON artifact and build-script OUT_DIR. Copy stage-cargo-native-helper.py with ort_census_probe.py and retain target checks and no-replace publication.
+- Native transport controls execute while the bounded Dart child is live. Preserve the canonical HIP worker/fake-runtime companions, normal sanitizer teardown, its real report and the expected leak-control exit.
+- Native GCC profiles carry `native-gcc-system-paths.sh`. Preserve flag expansion when the profile is sourced.
+- `verify-cross-chain.sh` help carries `runtime-build-fns.sh`. Ordinary forwarding must not load build helpers.
+- Repository refresh shares best-effort fetches. Callers retain checkout failure policy. Linux parser destination maps preserve raw values and consumed-argument counts.
+- Object smokes share compile/cleanup lifecycle while retaining caller ELF policies. Allocation or cleanup failure cannot pass.
+- Host probing preserves target/build precedence and failed/empty probe behavior. Shared runtime transports retain Python guards and caller sentinel verdicts. TVM codegen skips only a missing import. Unexpected initialization errors fail the smoke.
+- Flutter browser smokes record Playwright failures and let unexpected Python errors propagate, so an implementation bug cannot report a green run.
+- Logging prefixes share severity formatting. Preserve ANSI bytes, streams and NO_COLOR precedence.
+- Standalone fallback registration keeps caller lookup policy. Copied Abseil and payload entry points carry the logging bootstrap in its documented layout.
+- Smoke ELF inspection carries its platform owner and preserves caller parser overrides without leaking platform initialization.
+- ONNX web steps share lockfile retries and JS artifact verdicts. Keep install failures fatal and check both source and copied artifacts.
+- Agentic build, test and quality phases share execution. Preserve fatal build/test results and advisory quality results.
+- Runtime and cross orchestrators share common CLI dispatch. Preserve consumed-argument counts and help code 255.
+- Critical source-pattern checks share verdict handling. Failed probes increment the aggregate and must reach the failing summary.
+- Verified downloads must propagate fetch failures even under conditional calls. A matching stale archive does not excuse a failed fetch.
+- Temporary process environments restore absent, empty and existing values after setup or callback failure. Sanitizer overrides belong to the test child.
+- Cross-bundle DLL closure uses the architecture graph. Retain first-directory precedence, machine checks, indexed API sets and system descendants.
+- ORT directory indexing preserves caller recursion, filename and unreadable-file policies. Flutter sync preserves CMake-state exclusions and robocopy verdicts.
+- Guard empty arguments before associative-array lookups. An empty positional CMake preset retains the caller-default behavior and its positional-array entry.
+- Shell fixture environment values remain individually quoted arguments, including PATH and SDK directories with spaces. Do not word-split a string of assignments.
+- Keep QNN's frozen query receipts independent of directory enumeration while retaining raw tool status, argument boundaries and all 120 original cases.
+- A knob's `${X:=...}` default goes at the top level above its first reader. `knob-order` follows call order and has no allow file.
+- Parallel result collection must explicitly propagate a failed harvest, including when workers succeeded. Publish worker pins only after a successful, nonempty read. Conditional callers disable `errexit` throughout the helper's body.
+- Shared Git-hook diagnostics import `log-bootstrap.sh`. Standalone library checks must publish the real logging API before any mutation can count.
+
+## Key shared utilities
+
+The helper to use for each recurring job in the build scripts, instead of a local copy.
+
+| Job | Helper |
+|---|---|
+| Architecture resolution | `platform.sh` → `canonical_target_arch()`, `canonical_resolve_arch()`. The single source of truth; never ad-hoc `dpkg`/`uname -m`. |
+| Architecture list resolution | `artifact-common.sh` → `resolve_arch_list()`. Normalizes `TARGET_ARCHES` from the canonical name + aliases with fallback; use it instead of 4-level fallback chains. |
+| Dry-run guard | `build-helpers.sh` → `is_dry_run()`, `_bool_truthy()`, instead of `[ "${DRY_RUN:-0}" -eq 1 ]`. |
+| Module loading | `modules.sh` → `source_modules_framework()`, the bootstrap for sourcing 01-core. |
+| Media bootstrap | `03-media/core/common.sh` → `media_common_init <script_dir>`: the one entry that sources the 01-core module framework; every media build script sources it instead of copying a preamble block. (The old `media_build_preamble_init` alias is gone: zero callers, no definition.) |
+| Media file selection | `03-media/core/common.sh` → `_media_first_existing_file <caller-slot> <argc> <argv...> <candidates...>`; callers keep their own `source` command so dynamic bindings stay visible. |
+| CC validation | `validate-compilers.sh` → `_validate_cc_target()` (dumpmachine/ELF/cc1/link smoke). |
+| Cross-chain tags | `tag-naming.sh` → `cross_base_tag()`, `cross_compiler_tag()`, `cross_sdk_tag()`, `cross_media_tag()`, `cross_android_tag()`, `cross_stage_repo()` (nvidia's private stage package), the runtime tag functions. Never construct tags by hand. |
+| Stage graph | `stage-defs.sh` → `CROSS_STAGE_ORDER` (base→compiler→sdk→media→android→runtime), `RUNTIME_STAGE_ORDER` (base→package→wrapper). Pin init: `cross_stage_init_pins()`. Validation: `cross_stage_validate_graph()`. Cross→runtime handoff: `cross_stage_ensure_parent_available()`. |
+| Chain verification | `chain-verify.sh` → `verify_cross_chain_staleness()`, `describe_cross_chain()`. Informational: it prints digests and gates nothing. |
+| Stage ancestry (gating) | `ancestry.sh` → `ancestry_output_annotations()`, `ancestry_recorded_parent()`, `ancestry_assert_chain()`. Every pushed cross stage records the parent ref it was built FROM as the OCI manifest annotation `org.kataglyphis.parent-digest`; a run with `--from-stage` after `base` walks that chain and HARD-FAILS when a parent was re-pushed after the child that would be inherited. Read path: `manifest-annotation.py` (annotations live in the base64 `Raw` field of `manifest inspect --verbose`). Absent annotation = warn (predates the mechanism); present + mismatch = fail. Escape hatch: `--no-verify-ancestry` / `CROSS_VERIFY_ANCESTRY=0`. |
+| Cross-stage build | `cross-stage-build.sh` → `cross_stage_run()`, `cross_stage_build_and_push()`, `cross_stage_build_local()`, `cross_stage_resolve_parent_pin()`, `cross_stage_assemble_runtime_helper_args()`. |
+| Runtime flow init | `runtime-flow-common.sh` → `init_runtime_flow_defaults()` (loaded by `lib-orchestrator.sh` in `runtime_flow_preamble()`, not sourced directly). |
+| Retry logic | `logging.sh` → `retry <max> <sleep> <desc> <cmd...>`. |
+| Mirror args | `build-helpers.sh` → `append_mirror_build_args_from_env()`. |
+| Version forwarding | `version-forwarding.sh` → `append_version_build_args()` (auto-discovers from `versions.env`). |
+| CMake cache/linker | `cmake-cache-linker.sh` → `append_cmake_cache_linker_args <array_ref>`, sourced by `03-media/core/common.sh` automatically. |
+| Install deps preamble | `cross-apt.sh` → `install_deps_preamble [packages...]`. |
+| Media ENV reference | `03-media/runtime/media-env.sh` is the canonical definition of PATH/PKG_CONFIG_PATH/LD_LIBRARY_PATH/GST_PLUGIN_PATH/GI_TYPELIB_PATH; the `Dockerfile.media` and `Dockerfile.package` ENV blocks must stay in sync with it. |
+| Media artifact verification | `03-media/runtime/verify-media-artifacts.sh` checks that each media build stage produced output, called from `Dockerfile.media` RUN steps after every library build. Stages: `onnxruntime-cpu`, `onnxruntime-genai`, `onnxruntime-gpu`, `onnxruntime-ep-amdgpu`, `onnxruntime-ep-qnn`, `onnxruntime-ep-tensorrt`, `onnxruntime-pkgconfig`, `litert`, `litert-headers`, `opencv`, `opencv-core`, `ffmpeg`, `gstreamer`, `libcamera`, `armnn`, `app-wheels`, `media-inputs`, `sizes`. |
+| Runtime stage elements | the `Dockerfile.torch` final stage is canonical for the COPY of runtime scripts, WORKDIR, VOLUME, ENTRYPOINT, CMD, HEALTHCHECK, the kataglyphis user, OCI labels. |
+| Builder functions | `run_nerdctl_build()` is the canonical nerdctl build wrapper (`BUILDKIT_HOST` support); use it instead of an ad hoc `nerdctl build`. |

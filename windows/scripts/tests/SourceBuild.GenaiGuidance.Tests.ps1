@@ -6,7 +6,7 @@
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsTargetArch.Common.psm1') -Force
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsSourceBuild.Common.psm1') -Force -DisableNameChecking
 $script:GenaiScript = 'windows\scripts\build\Build-OnnxGenaiFromSource.ps1'
-. (Get-ScriptFunctionDefinition -ScriptPath $script:GenaiScript -FunctionName 'Get-GenaiCmakeCacheMap', 'Get-GenaiGuidanceCmakeArgs', 'Get-GenaiGuidanceFinding', 'Install-GenaiRustTarget')
+. (Get-ScriptFunctionDefinition -ScriptPath $script:GenaiScript -FunctionName 'Get-GenaiCmakeCacheMap', 'Get-GenaiGuidanceCmakeArgs', 'Get-GenaiGuidanceFinding', 'Install-GenaiRustTarget', 'Get-GenaiDepsCommit', 'Get-GenaiLlguidanceUpstreamDir', 'Assert-GenaiLlguidanceLock')
 
 $script:GuidanceCache = @'
 USE_GUIDANCE:BOOL=ON
@@ -167,5 +167,43 @@ class Generator:
         $run = Invoke-GuidanceSmoke -Control 'defg' -Answer '7' -Extra "raise RuntimeError('guidance is unavailable')"
         Assert-True ($run.Exit -ne 0) 'a nonzero exit'
         Assert-Match 'guidance is unavailable' $run.Output
+    }
+}
+
+Describe 'GenAI llguidance: the security bumps of its Cargo.lock (CON333)' {
+    $upstream = Join-Path (Get-RepoRoot) 'shared\upstream\llguidance'
+    $python = (Get-Command python, python3 -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    function script:Test-LlguidanceLock {
+        param([string]$Lock)
+        Invoke-InTestDir { param($root)
+            [IO.File]::WriteAllText((Join-Path $root 'Cargo.lock'), $Lock)
+            Assert-GenaiLlguidanceLock -LlguidanceDir $root -UpstreamDir $upstream -PythonExe $python 6>$null
+        }
+    }
+    It 'reads the llguidance row of deps.txt, from Microsoft only' {
+        $url = 'https://github.com/microsoft/llguidance.git'
+        $row = "llguidance;$url;94fa39128ef184ffeda33845f6d333f332a34b4d"
+        Assert-Equal '94fa39128ef184ffeda33845f6d333f332a34b4d' (Get-GenaiDepsCommit -DepsLine @('other;u;h', $row) -Name llguidance -RepoUrl $url -Label llguidance)
+        Assert-Throws { Get-GenaiDepsCommit -DepsLine @($row.Replace('microsoft', 'example')) -Name llguidance -RepoUrl $url -Label llguidance } -MessagePattern 'upstream repository'
+    }
+    It 'finds the pins beside the script in the container and in the repo otherwise' {
+        Assert-Equal (Resolve-Path $upstream).Path (Resolve-Path (Get-GenaiLlguidanceUpstreamDir -ScriptRoot (Join-Path (Get-RepoRoot) 'windows\scripts\build') -AssetRoot (Join-Path (Get-RepoRoot) 'windows\scripts'))).Path
+        Invoke-InTestDir { param($root)
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $root 'llguidance')
+            Set-Content -LiteralPath (Join-Path $root 'llguidance\security-pins.txt') -Value 'x'
+            Assert-Equal (Join-Path $root 'llguidance') (Get-GenaiLlguidanceUpstreamDir -AssetRoot $root -ScriptRoot $root)
+        }
+    }
+    It 'passes the fixed versions and throws on a vulnerable one (mutation)' {
+        $fixed = "version = 4`n[[package]]`nname = `"anyhow`"`nversion = `"1.0.103`"`n[[package]]`nname = `"crossbeam-epoch`"`nversion = `"0.9.20`"`n"
+        Test-LlguidanceLock -Lock $fixed
+        Assert-Throws { Test-LlguidanceLock -Lock $fixed.Replace('1.0.103', '1.0.98') } -MessagePattern 'security pin refuses'
+    }
+    It 'patches and checks the lock before configure, and checks it again after the install' {
+        $ast = Get-TestScriptAst -ScriptPath $script:GenaiScript
+        $at = { param($Name) @(Get-TestAstCommands -Ast $ast -Name $Name | Where-Object { Test-TestAstUnconditional -Node $_ })[0].Extent }
+        Assert-True ((& $at 'Get-GenaiLlguidanceCmakeArgs').EndOffset -lt (& $at 'Invoke-CmakeConfigure').StartOffset) 'source override before configure'
+        Assert-True ((& $at 'Install-GenaiBuiltArtifacts').EndOffset -lt (& $at 'Assert-GenaiLlguidanceLock').StartOffset) 'check after the install'
+        Assert-TestScriptContains -ScriptPath 'windows\Dockerfile.media-builder' -Literal 'source=shared/upstream/llguidance,target=C:\bkmnt\llguidance,readonly'
     }
 }

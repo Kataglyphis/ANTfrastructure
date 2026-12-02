@@ -51,6 +51,10 @@ Per repo, under `repos.<repo>.metrics`:
 | Every metric of the repo's `measurements.json` | as recorded (`code` or `report`) | the checkout's `scripts/linux/quality-report.sh --offline` |
 | Artifact metrics (`tests_passed.*`, `line_coverage.*`, `mutations_caught.*`, …) | `code` | the `code-quality-measurements` artifact of a run at the same SHA; else not collected |
 | `ci.<workflow>.success_rate`, `ci.<workflow>.median_minutes` | external | the last 20 completed develop runs of each active workflow from push, dispatch or schedule, conclusion success or failure |
+| `ci.<workflow>.rerun_rate` | external | the share of those runs with a second attempt; a rerun `github-actions[bot]` started (`retry-disk-refusal.yml`, on purpose) is left out |
+| `image_lag.lanes_without_run` | external | the lanes whose newest develop run is older than the newest version of the family image tag they pull (one `kataglyphis_beschleuniger:<tag>` the workflow names, else `:winamd64` for a Windows file name, else `:latest`); `members` names them. The package versions need `packages: read`, which `fleet-health.yml` grants; without it, not collected |
+| `sibling_pin.<repo>.lag_commits` | external | for each `third_party/OxidANT` or `third_party/AccelerANTgine` gitlink a checkout records (OmniAccelerANT's OxidANT only, since AccelerANTgine left it), the commits on that repo's develop the gitlink lacks, as `hub_pin.lag_commits` does for the hub |
+| `lane.<workflow>.commits_since_green` | external | develop commits after the head of the newest green run among them (`compare/<head>...develop`): the debt that lane has not run on, portable code included; not collected without a green run. A lane a repo runs through `on-request.yml` (`workflow_call`) records those runs under `on-request.yml`, not its own file, so its own row counts from its last direct run: OmniAccelerANT's seven on-request lanes read 1442 on 2026-11-19 |
 | `dependabot.open.<severity>` | external | open Dependabot alerts (a 100th alert makes it not collected: cursor pages are not followed) |
 | `dependabot.high_critical_ids` | advisory | the GHSA ids of the HIGH and CRITICAL ones |
 | `code_scanning.open.<severity>` | external | open code-scanning alerts by security severity, `other` when the rule has none |
@@ -62,6 +66,7 @@ Per repo, under `repos.<repo>.metrics`:
 | `security_audit.verdict`, `security_audit.findings.<severity>` | external | the newest develop `security-audit` artifact |
 | `security_audit.high_critical_ids` | advisory | the HIGH and CRITICAL advisory ids in it |
 | `bench_history.<artifact>.verdict` | external | the newest develop artifact of each `[[output]] kind = "benchmark"` row in `quality-report.toml` |
+| `bench_history.<artifact>.days_since_sample` | external | that artifact's age in days; `stale: true` above 14, so the history of an on-request lane that stopped moving shows |
 | `ai_regression.verdict` | external | the newest completed develop run of `ai-regression.yml`; not collected where there is none |
 
 Under `repos.fleet.metrics`, the shared-facts check is a `code` metric: `shared_facts.models_lock_deim`
@@ -70,6 +75,11 @@ compares the DEIM rows of each repo's tracked `models.lock`, and
 AccelerANTgine and OrchestrANT. The value is the number of distinct row sets minus one, so 0
 means they agree. When a repo is not in the run, or a file is absent, the metric is not
 collected and the reason names what exists.
+
+`shared_facts.contract_inference_v1` and `shared_facts.contract_text_generation_v1` do the same for
+ModelANT's two contracts, as each of the three repos sees them: a tracked lock row naming the file,
+else a tracked copy, else the blob at the `third_party/ModelANT` gitlink. The value is the number of
+distinct SHA-256 digests minus one, and `detail` names each repo's digest and source.
 
 ## Grades and verdict
 
@@ -121,6 +131,12 @@ and record are named in the goal's final report. Later runs compare with the pre
 successful run, so a regression is reported once, in the week it appeared; compare with an
 older record by passing its JSON with `--compare`.
 
+A scanner change re-baselines. Each repo is measured with its pinned hub. A scanner fix therefore moves a
+metric in the first weekly run after the repo's hub gitlink reaches it. That run's grade measures the scanner,
+not the code, and the next run compares with it. The workflow cannot name a baseline. To grade against a chosen
+record, download that run's JSON artifact and pass it to the local `--compare` run. The C++ initialiser fix in
+`lang_units.py` was such a change. It moved one AccelerANTgine count from 11 to 4 and left the other repos unchanged.
+
 ## perf-host
 
 ```bash
@@ -134,7 +150,7 @@ Run it as a named unit: `systemd-run --user --wait --collect --unit=perf-<repo> 
 Both modes refuse a dirty checkout (tracked or untracked), a 1-minute load above 2, and an
 existing `${TMPDIR:-/tmp}/kata-cross-chain.pid`. A refusal starts no container and exits 2.
 
-**Declaration**, in `quality-report.toml`:
+Declare it in `quality-report.toml`:
 
 ```toml
 [perf]
@@ -155,10 +171,11 @@ last stdout line of a run is one JSON object holding every declared key as a pos
 provider the image cannot load. A nonzero exit, other output or a run over 600 s makes the run
 incomplete.
 
-ORT's default thread count ignores the affinity mask. For a GenAI model on 8 pinned CPUs it dropped
-SmolLM2-135M from 314 to 92 tokens/s (measured 2026-11-02) and made first-token times vary by more than
-10 %, so a repo's setup copies its model with `linux/scripts/lib/genai-model-threads.py --threads 7`,
-which leaves one CPU free. A detector session's tail shows the same effect when its threads fill the set.
+ORT's default thread count ignores the affinity mask. On 8 pinned CPUs that made SmolLM2-135M more
+than 3x slower, and its first-token times varied by more than 10 %, the smallest regression below. Setup
+therefore copies the model with `genai-model-threads.py --threads text` ([text thread
+rule](onnxruntime-single-source.md#the-text-thread-rule)): half the ORT pool, 1 to 4, which is 3 on
+those 8 CPUs and 1 on a Pi 5 (CON218). A detector session's tail shows the same effect when its threads fill the set.
 
 **Grading.** A metric is `perf.<command>.<key>`, and its figure is the median of the 20 runs. The
 spread is the median absolute deviation over the median. With the baseline's spread, a metric

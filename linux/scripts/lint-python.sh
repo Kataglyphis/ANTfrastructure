@@ -144,9 +144,19 @@ fi
 
 echo "== python lint under ${SCAN_ROOT}: ${#PY_FILES[@]} file(s), ruff via '${RUFF[*]}' =="
 
+# Git Bash stops one command line of every tracked file (CON334), so Ruff gets them 64 at a time.
+_ruff_check() {
+  local rc=0 i
+  : > "${_RUFF_OUT}"
+  for ((i = 0; i < ${#PY_FILES[@]}; i += 64)); do
+    "${RUFF[@]}" check "$@" "${PY_FILES[@]:i:64}" >> "${_RUFF_OUT}" 2>&1 || rc=1
+  done
+  return "${rc}"
+}
+
 _lint_python_check() {
   local selector="$1" failed="$2" clean="$3"
-  if ! "${RUFF[@]}" check --quiet --select "${selector}" "${PY_FILES[@]}" > "${_RUFF_OUT}" 2>&1; then
+  if ! _ruff_check --quiet --select "${selector}"; then
     _name_sources "${_RUFF_OUT}"
     echo ""
     err "${failed} (${selector})"
@@ -167,7 +177,7 @@ if [ "${LINT_ROOT_GIVEN}" -eq 0 ] && [ "$#" -eq 0 ]; then
 fi
 
 _lint_python_default_rules() {
-  if ! "${RUFF[@]}" check "${PY_FILES[@]}" > "${_RUFF_OUT}" 2>&1; then
+  if ! _ruff_check; then
     _name_sources "${_RUFF_OUT}"
     echo ""
     err "full Ruff ruleset failed"
@@ -178,7 +188,7 @@ _lint_python_default_rules() {
 _lint_python_advisory() {
   echo ""
   echo "-- advisory pass (consumer adoption tier) --"
-  if "${RUFF[@]}" check "${PY_FILES[@]}" > "${_RUFF_OUT}" 2>&1; then
+  if _ruff_check; then
     echo "advisory pass: clean"
   else
     _name_sources "${_RUFF_OUT}"

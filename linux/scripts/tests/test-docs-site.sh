@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# docs-site.sh plan, build and stage, and the publish contract of build-docs.yml. See docs/docs-sites.md#the-reusable-workflow
+# docs-site.sh plan, build, stage and live, and the publish contract of build-docs.yml. See docs/docs-sites.md#the-reusable-workflow
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -99,12 +99,14 @@ _site() {
   printf '<!DOCTYPE html>\n<html><body><a href="index.html">i</a></body></html>\n' > "${SITE}/page.html"
 }
 _stage() { PYTHON="${PREFLIGHT_PYTHON:-python3}" bash "${SCRIPTS}/docs-site.sh" stage "$@"; }
+# _staged <template> <file>: the diff between a hub template and what stage put in the site; empty when they match.
+_staged() { diff "${SCRIPTS}/../webserver/templates/$1" "$2" 2>&1; }
 
 t_case "stage: the hub's .htaccess and 404 page go in, then the link gate passes"
 _site plain
 t_assert_ok _stage "${SITE}"
-t_assert_eq "" "$(diff "${SCRIPTS}/../webserver/templates/docs-site.htaccess" "${SITE}/.htaccess" 2>&1)"
-t_assert_eq "" "$(diff "${SCRIPTS}/../webserver/templates/docs-site-404.html" "${SITE}/404.html" 2>&1)"
+t_assert_eq "" "$(_staged docs-site.htaccess "${SITE}/.htaccess")"
+t_assert_eq "" "$(_staged docs-site-404.html "${SITE}/404.html")"
 
 t_case "stage: a site's own 404 page is kept"
 _site own404
@@ -128,6 +130,58 @@ printf 'missing\tgone.html\n' > "${_tmp}/dead.allow"
 t_assert_ok _stage "${SITE}" --allow "${_tmp}/dead.allow" --no-htaccess
 t_assert_fails _stage "${_tmp}/no-such-site"
 
+t_case "stage: an isolated app gets the isolated-app .htaccess in its own directory, the root keeps its own"
+_site isolated
+app="${SITE}/app"
+mkdir -p "${app}"
+printf '<!DOCTYPE html>\n<html><head><base href="/app/"></head><body><a href="main.dart.js">m</a></body></html>\n' > "${app}/index.html"
+printf 'x' > "${app}/main.dart.js"
+t_assert_ok _stage "${SITE}" --isolated-app app/
+t_assert_eq "" "$(_staged flutter-web-isolated.htaccess "${app}/.htaccess")" "the app's directory gets the isolated template"
+t_assert_eq "" "$(_staged docs-site.htaccess "${SITE}/.htaccess")" "the root keeps the docs site's"
+
+t_case "stage: an isolated app that is missing, ships its own .htaccess or climbs out of the site is refused"
+_site isolated-missing
+t_assert_fails _stage "${SITE}" --isolated-app app
+t_assert_contains "$(t_out _stage "${SITE}" --isolated-app app --no-htaccess)" "has no index.html"
+_site isolated-own
+mkdir -p "${SITE}/app"
+printf '<!DOCTYPE html>\n<html><body>app</body></html>\n' > "${SITE}/app/index.html"
+printf 'Header set X-Own 1\n' > "${SITE}/app/.htaccess"
+t_assert_fails _stage "${SITE}" --isolated-app app
+t_assert_eq "Header set X-Own 1" "$(cat "${SITE}/app/.htaccess")" "refused, not overwritten"
+_site isolated-climb
+t_assert_contains "$(t_out _stage "${SITE}" --isolated-app ../isolated --no-htaccess)" "must be a plain path inside the repository"
+
+# A node on PATH that prints its arguments and fails for a URL with "broken" in it, so live's calls are visible without Chrome.
+mkdir -p "${_tmp}/fake-bin" "${_tmp}/live/app" "${_tmp}/live/demo"
+printf '#!/usr/bin/env bash\necho "node $*"\ncase "$2" in *broken*) exit 1 ;; esac\n' > "${_tmp}/fake-bin/node"
+chmod +x "${_tmp}/fake-bin/node"
+_live() { (cd "${_tmp}" && env -u DOCS_LIVE_URL -u DOCS_ISOLATED_APPS PATH="${_tmp}/fake-bin:${PATH}" "$@" bash "${FAKE}/linux/scripts/docs-site.sh" live live); }
+_checked() { printf 'node %s/linux/scripts/check-live-site.js https://docs.example.org/%s/ --files live/%s --isolated' "${FAKE}" "$1" "$1"; }
+
+t_case "live: each isolated app at its published URL, against the files published, isolated"
+t_assert_eq "$(_checked app; printf '\n'; _checked demo)" "$(_live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS='app demo/')"
+t_assert_eq "$(_checked app)" "$(_live DOCS_LIVE_URL=https://docs.example.org DOCS_ISOLATED_APPS=app)" "with or without the URL's trailing slash"
+
+t_case "live: an app published with models/manifest.json is checked by its models' bytes too"
+mkdir -p "${_tmp}/live/models-app/models"
+printf '{}' > "${_tmp}/live/models-app/models/manifest.json"
+t_assert_eq "node ${FAKE}/linux/scripts/check-live-site.js https://docs.example.org/models-app/ --models live/models-app/models/manifest.json --files live/models-app --isolated" \
+  "$(_live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS=models-app)"
+
+t_case "live: a red app fails the job, and the apps after it are still checked"
+mkdir -p "${_tmp}/live/broken"
+t_assert_fails _live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS='broken app'
+t_assert_contains "$(t_out _live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS='broken app')" "$(_checked app)"
+
+t_case "live: an https URL, at least one app, every app inside the site"
+t_assert_fails _live DOCS_LIVE_URL=http://docs.example.org/ DOCS_ISOLATED_APPS=app
+t_assert_contains "$(t_out _live DOCS_ISOLATED_APPS=app)" "live-url is the published site's https:// address"
+t_assert_contains "$(t_out _live DOCS_LIVE_URL=https://docs.example.org/)" "none is named"
+t_assert_fails _live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS=../app
+t_assert_fails _live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS='app;id'
+
 # _job <name>: the lines of one job of build-docs.yml, from its key to the next job's.
 _job() { awk -v job="  $1:" '$0 == job { on = 1; next } on && /^  [a-z-]+:$/ { exit } on' "${WORKFLOW}"; }
 
@@ -143,9 +197,22 @@ t_assert_contains "${publish}" "uses: Kataglyphis/ANTfrastructure/.github/action
 t_assert_eq 0 "$(grep -c 'continue-on-error' "${WORKFLOW}")" "a publish that may fail is a site that stops updating unseen"
 t_assert_contains "$(_job site)" "include-hidden-files: true"
 
+t_case "build-docs.yml: await-green-jobs reaches the script, and a withheld commit does not publish"
+# shellcheck disable=SC2016
+t_assert_contains "$(_job await-green)" 'REQUIRE_JOBS: ${{ inputs.await-green-jobs }}'
+# shellcheck disable=SC2016
+t_assert_contains "$(_job await-green)" 'withheld: ${{ steps.wait.outputs.withheld }}'
+t_assert_contains "${publish}" "&& needs.await-green.outputs.withheld != 'true'"
+
 t_case "build-docs.yml: the guides reach plan and the build container as an environment name"
 t_assert_contains "$(_job site)" 'DOCS_GUIDES: ${{ inputs.guides }}'
 t_assert_contains "$(_job site)" "extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES "
+
+t_case "build-docs.yml: isolated-apps reaches the stager as an environment name, one --isolated-app per path"
+# shellcheck disable=SC2016
+t_assert_contains "$(_job site)" 'DOCS_ISOLATED_APPS: ${{ inputs.isolated-apps }}'
+# shellcheck disable=SC2016
+t_assert_contains "$(_job site)" 'args+=(--isolated-app "${app}")'
 
 t_case "build-docs.yml: clean hosted disks before pulling the family image"
 site="$(_job site)"
@@ -154,5 +221,16 @@ t_assert_contains "$prepare" "free-disk-space: 'true'"
 t_assert_contains "$prepare" "pull-first: 'false'"
 # shellcheck disable=SC2016
 t_assert_contains "$prepare" 'submodules: ${{ inputs.submodules }}'
+
+t_case "build-docs.yml: the live check runs after the publish, only when a live-url and isolated apps are given"
+live_job="$(_job live-check)"
+t_assert_contains "${live_job}" "    needs: publish"
+t_assert_contains "${live_job}" "if: inputs.live-url != '' && inputs.isolated-apps != ''"
+# shellcheck disable=SC2016
+t_assert_contains "${live_job}" 'name: docs-site-${{ inputs.site-name }}'
+t_assert_contains "${live_job}" "extra-args: -e DOCS_LIVE_URL -e DOCS_ISOLATED_APPS"
+# shellcheck disable=SC2016
+t_assert_contains "${live_job}" 'script: bash "${DOCS_HUB}/linux/scripts/docs-site.sh" live .docs-live'
+t_assert_contains "${live_job}" "path: .docs-live"
 
 t_summary

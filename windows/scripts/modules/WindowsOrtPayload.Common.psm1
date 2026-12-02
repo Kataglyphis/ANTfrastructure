@@ -14,6 +14,7 @@ foreach ($sibling in 'WindowsOrtProvenance.Common', 'WindowsOnnx.Common') {
 # What Copy-ChainOrtBeside stages without -All: the core, its provider bridge, DirectML's redist.
 $script:OrtRuntimeFiles = @('onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'DirectML.dll')
 $script:OrtFamily = @('onnxruntime*.dll', 'DirectML.dll')
+$script:DnnlProvider = 'onnxruntime_providers_dnnl.dll'
 
 function Test-OrtFamilyName {
     <#
@@ -60,12 +61,30 @@ function Get-ChainOrtRuntimeFile {
     return $selected
 }
 
+function Get-ChainDnnlSource {
+    <#
+    .SYNOPSIS
+        The chain's DNNL provider, the dnnl.dll it imports and oneDNN's texts; $null without the provider, a refusal when one is missing.
+    #>
+    param([Parameter(Mandatory)]$Layout)
+    $pick = { param($name) @($Layout.LibDir, $Layout.BinDir | ForEach-Object { Join-Path $_ $name } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }) | Select-Object -Last 1 }
+    $provider = & $pick $script:DnnlProvider
+    if (-not $provider) { return $null }
+    $dll = & $pick 'dnnl.dll'
+    if (-not $dll) { throw "$($Layout.Root) has $script:DnnlProvider but no dnnl.dll, which the DNNL EP cannot load without" }
+    $notice = @('LICENSE', 'THIRD-PARTY-PROGRAMS' | ForEach-Object { Join-Path $Layout.Root licenses onednn $_ })
+    $absent = $notice.Where({ -not [IO.File]::Exists($_) })
+    if ($absent) { throw "$($Layout.Root) has dnnl.dll but not $($absent -join ', '): oneDNN would ship without its licence" }
+    return [pscustomobject]@{ Provider = $provider; Dll = $dll; Notice = $notice }
+}
+
 function Copy-ChainOrtBeside {
     <#
     .SYNOPSIS
         Replaces every ORT-family DLL at the top of -Destination with the chain install's; returns the copies.
     .DESCRIPTION
         Core, provider bridge and DirectML.dll when the chain has them; -All adds every runtime DLL, EP sidecars included.
+        A chain with the DNNL provider always adds it, dnnl.dll and oneDNN's texts under licenses\onednn.
         -RequiredProvider adds named ORT provider DLLs and refuses a missing provider before changing the destination.
         Get-OnnxChainLayout validates the source; Assert-ChainOrtTree (G6) judges provenance afterwards.
     #>
@@ -93,13 +112,40 @@ function Copy-ChainOrtBeside {
     foreach ($name in $RequiredProvider) {
         if (-not $source.Contains($name)) { throw "Required ONNX Runtime provider $name is missing from $OnnxRoot" }
     }
+    $dnnl = Get-ChainDnnlSource -Layout $layout
+    if ($dnnl) { $source[$script:DnnlProvider] = $dnnl.Provider; $source['dnnl.dll'] = $dnnl.Dll }
     if (-not $PSCmdlet.ShouldProcess($Destination, 'stage the chain ONNX Runtime')) { return }
     $null = New-Item -ItemType Directory -Force -Path $Destination
     Get-OrtFamilyFile -Directory $Destination | Remove-Item -Force
-    return [string[]]@(foreach ($name in $source.Keys) {
+    $copies = @(foreach ($name in $source.Keys) {
             Copy-Item -LiteralPath $source[$name] -Destination $Destination -Force
             Join-Path $Destination $name
         })
+    if ($dnnl) {
+        $licenses = Join-Path $Destination licenses onednn
+        $null = New-Item -ItemType Directory -Force -Path $licenses
+        $copies += @(foreach ($text in $dnnl.Notice) { Copy-Item -LiteralPath $text -Destination $licenses -Force; Join-Path $licenses (Split-Path -Leaf $text) })
+    }
+    return [string[]]$copies
+}
+
+function Copy-ChainGenAiBeside {
+    <#
+    .SYNOPSIS
+        Copies the chain GenAI DLL beside an already staged chain ORT; returns the copy.
+    .DESCRIPTION
+        Call it after Copy-ChainOrtBeside, which clears every ORT-family DLL, GenAI's included.
+        llguidance is linked into the DLL, so it is the one file. Get-OnnxChainLayout refuses a GenAI root with its own ORT or a NuGet one.
+    #>
+    param([Parameter(Mandatory)][string]$Destination, [string]$OnnxRoot = $env:ONNX_ROOT, [string]$OnnxGenAiRoot = $env:ONNX_GENAI_ROOT)
+
+    if ([string]::IsNullOrWhiteSpace($OnnxGenAiRoot)) { throw 'Copy-ChainGenAiBeside: ONNX_GENAI_ROOT names no chain GenAI install' }
+    $layout = Get-OnnxChainLayout -OnnxRoot $OnnxRoot -OnnxGenAiRoot $OnnxGenAiRoot
+    if (-not (Test-Path -LiteralPath (Join-Path $Destination 'onnxruntime.dll') -PathType Leaf)) {
+        throw "Copy-ChainGenAiBeside: $Destination has no onnxruntime.dll; stage the chain ORT first"
+    }
+    Copy-Item -LiteralPath $layout.GenAiDllPath -Destination $Destination -Force
+    return (Join-Path $Destination 'onnxruntime-genai.dll')
 }
 
 function Get-OrtPayloadFinding {
@@ -244,5 +290,5 @@ function New-OrtProvenPayload {
     }
 }
 
-Export-ModuleMember -Function Test-OrtFamilyName, Get-OrtFamilyFile, Get-ChainOrtRuntimeFile, Copy-ChainOrtBeside, Get-OrtPayloadFinding,
+Export-ModuleMember -Function Test-OrtFamilyName, Get-OrtFamilyFile, Get-ChainOrtRuntimeFile, Copy-ChainOrtBeside, Copy-ChainGenAiBeside, Get-OrtPayloadFinding,
     Assert-ChainOrtTree, Test-ExeLoadsOrt, Test-PayloadLoadsOrt, New-OrtProvenPayload

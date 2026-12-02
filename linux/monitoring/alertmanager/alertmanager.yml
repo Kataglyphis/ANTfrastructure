@@ -1,0 +1,44 @@
+# Alertmanager sends every alert, and its end, to a Home Assistant webhook (../README.md#alerts).
+route:
+  receiver: home-assistant
+  group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
+  # The phone app gets a push only while connected, so a firing alert is sent again.
+  repeat_interval: 4h
+  routes:
+    # The Watchdog is for fleet-watchdog.sh to find, never for the phone.
+    - matchers: ['alertname="Watchdog"']
+      receiver: nowhere
+    # A warning waits for the morning; a critical alert does not.
+    - matchers: ['severity="warning"']
+      receiver: home-assistant
+      mute_time_intervals: [night]
+
+time_intervals:
+  - name: night
+    time_intervals:
+      - times:
+          - {start_time: "22:00", end_time: "24:00"}
+          - {start_time: "00:00", end_time: "07:00"}
+        location: Europe/Berlin
+
+# One outage, one alert: what a host that is down or starved also breaks is not reported on its own.
+inhibit_rules:
+  - source_matchers: ['alertname="HostDown"']
+    target_matchers: ['alertname!="HostDown"']
+    equal: [host]
+  # Without the internet, the outside probes fail too.
+  - source_matchers: ['alertname="InternetDown"']
+    target_matchers: ['alertname="ServiceDown"', 'host="internet"']
+  - source_matchers: ['alertname="ControlNodeMemoryLow"']
+    target_matchers: ['alertname="ServiceDown"']
+    equal: [host]
+
+receivers:
+  - name: nowhere
+  - name: home-assistant
+    webhook_configs:
+      # The URL carries the webhook's id, so it is a gitignored file the server playbook writes.
+      - url_file: /etc/alertmanager/generated/webhook-url
+        send_resolved: true

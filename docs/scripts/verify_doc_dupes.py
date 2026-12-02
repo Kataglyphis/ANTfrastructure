@@ -47,6 +47,8 @@ DEFAULT_THRESHOLD = 12
 
 WORD = re.compile(r"[a-z0-9]+")
 FENCE = "`" * 3
+BLOCK_START = "<!-- readme-badges:start -->"
+BLOCK_END = "<!-- readme-badges:end -->"
 
 HUB_ALLOW_NAME = "doc-dupes-hub.allow"
 HUB_ALLOW_FMT = "consumer page | hub page | budget | reason"
@@ -58,15 +60,20 @@ HUB_ADVICE = ("The hub owns these passages: replace the consumer's copy with a l
 
 
 def paragraphs(path: Path) -> list[str]:
-    """Prose paragraphs only: no code fences, tables, headings, HTML comments, badges or images."""
+    """Prose paragraphs only: no code fences, tables, headings, HTML comments, badges, the badge block or images."""
     out: list[str] = []
     buf: list[str] = []
     fence = False
+    block = False
     for line in path.read_text(encoding="utf-8").split("\n"):
         if line.lstrip().startswith(FENCE):
             fence = not fence
             continue
-        if fence or line.startswith(("|", "#", "<!--", "-->", "[![", "![")):
+        # readme_badge_table.py writes the same table markup into every family README.
+        if line.strip() in (BLOCK_START, BLOCK_END):
+            block = line.strip() == BLOCK_START
+            continue
+        if fence or block or line.startswith(("|", "#", "<!--", "-->", "[![", "![")):
             continue
         if not line.strip():
             if buf:

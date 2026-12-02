@@ -1,8 +1,9 @@
 #requires -Version 7.0
 # Both drivers consume these media helpers: a drifting key rebuilds hours of cached layers or starves the merge of a pin.
 
-# FFmpeg's static codec pins: media-core keys, never the merge's.
+# FFmpeg's archive and static codec pins: media-core keys, never the merge's.
 $script:WbtCodecPins = @{
+    FFMPEG_SHA256 = 'ffsha-19'
     DAV1D_VERSION = 'dav1d-20'; DAV1D_SHA256 = 'dav1dsha-21'; X264_MESON_BRANCH = 'x264b-22'
     X264_MESON_COMMIT = 'x264c-23'; X265_VERSION = 'x265-24'; X265_SHA256 = 'x265sha-25'
 }
@@ -13,6 +14,21 @@ $script:WbtBazelToolPins = @{
     LITERT_WINDOWS_SOURCE_COMMIT = 'lrtc-36'; LITERT_BAZEL_WINDOWS_VERSION = 'bzl-37'; LITERT_BAZEL_WINDOWS_AMD64_SHA256 = 'bzlsha-38'
     LITERT_WINDOWS_ACCELERATOR_WHEEL_URL = 'accurl-39'; LITERT_WINDOWS_ACCELERATOR_WHEEL_SHA256 = 'accsha-40'
     LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256 = 'webgpusha-41'
+}
+# The TensorRT plugin EP and its seeds: media-core keys built in the ORT RUN, never the merge's.
+$script:WbtTrtEpPins = @{
+    ORT_TENSORRT_EP_COMMIT = 'trtc-42'; ORT_TENSORRT_EP_SOURCE_SHA256 = 'trtsha-43'
+    ORT_TENSORRT_EP_PROTOBUF_VERSION = 'trtpb-44'; ORT_TENSORRT_EP_PROTOBUF_SHA256 = 'trtpbsha-45'
+    ORT_TENSORRT_EP_ONNX_COMMIT = 'trtonnx-46'; ORT_TENSORRT_EP_ONNX_SHA256 = 'trtonnxsha-47'
+    ORT_TENSORRT_EP_GSL_VERSION = 'trtgsl-48'; ORT_TENSORRT_EP_GSL_SHA256 = 'trtgslsha-49'
+    ORT_TENSORRT_EP_FLATBUFFERS_VERSION = 'trtfb-50'; ORT_TENSORRT_EP_FLATBUFFERS_SHA256 = 'trtfbsha-51'
+}
+
+$script:WbtSourcePins = @{
+    ONNXRUNTIME_WINDOWS_SOURCE_COMMIT = 'ort-commit-52'
+    ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT = 'genai-commit-53'
+    ORT_DNNL_WINDOWS_VERSION = 'dnnl-tag-54'
+    ORT_DNNL_WINDOWS_COMMIT = 'dnnl-commit-55'
 }
 
 function New-WbtFakeMediaVersionTable {
@@ -28,6 +44,9 @@ function New-WbtFakeMediaVersionTable {
         CUDA_ARCHITECTURES        = '89-fake'
         QNN_SDK_ZIP_SHA256        = 'qnnsha-13'
         QNN_SDK_VERSION           = 'qnnver-27'
+        ORT_QNN_EP_VERSION        = 'qnnep-28'
+        ORT_QNN_EP_SOURCE_SHA256  = 'qnnepsha-29'
+        ORT_QNN_EP_CORE_COMMIT = 'qnn-core-commit-29'
         LITERT_VERSION            = 'lrt-7'
         LITERT_LM_VERSION         = 'lm-8'
         TVM_REF                   = 'tvm-9'
@@ -48,7 +67,7 @@ function New-WbtFakeMediaVersionTable {
         # The one Cython both branches install into the host CPython (CON80).
         PY_CYTHON_VERSION                   = 'cy-26'
     }
-    return $table + $script:WbtCodecPins + $script:WbtBazelToolPins
+    return $table + $script:WbtCodecPins + $script:WbtBazelToolPins + $script:WbtTrtEpPins + $script:WbtSourcePins
 }
 
 Describe 'Get-MediaBranchVersionArg' {
@@ -70,6 +89,9 @@ Describe 'Get-MediaBranchVersionArg' {
                     PYTHON_VERSION            = 'py-12'
                     QNN_SDK_ZIP_SHA256        = 'qnnsha-13'
                     QNN_SDK_VERSION           = 'qnnver-27'
+                    ORT_QNN_EP_VERSION        = 'qnnep-28'
+                    ORT_QNN_EP_SOURCE_SHA256  = 'qnnepsha-29'
+        ORT_QNN_EP_CORE_COMMIT = 'qnn-core-commit-29'
                     AMF_HEADERS_VERSION       = 'amf-15'
                     AMF_HEADERS_SHA256        = 'amfsha-16'
                 }
@@ -100,7 +122,7 @@ Describe 'Get-MediaBranchVersionArg' {
             }
         )
         # media-core also forwards FFmpeg's codec pins, from the one table the fixture merges too.
-        $cases[0].Expected += $script:WbtCodecPins
+        $cases[0].Expected += $script:WbtCodecPins + $script:WbtTrtEpPins + $script:WbtSourcePins
         $cases[1].Expected += $script:WbtBazelToolPins
         foreach ($case in $cases) {
             $actual = Get-MediaBranchVersionArg -Branch $case.Branch -VersionTable $table
@@ -143,12 +165,15 @@ Describe 'Get-MediaMergeVersionArg' {
         ) -join ','
         Assert-Equal $expectedKeys (@($merge.Keys | Sort-Object) -join ',') 'exact merge key set'
         # Compile-only core inputs the merge Dockerfile declares no ARG for:
+        Assert-False ($merge.Contains('ONNXRUNTIME_WINDOWS_SOURCE_COMMIT')) 'the source commit is a compile-only input'
+        Assert-False ($merge.Contains('ORT_QNN_EP_CORE_COMMIT')) 'the QNN header commit is a compile-only input'
+        Assert-False ($merge.Contains('ORT_DNNL_WINDOWS_COMMIT')) 'the oneDNN pin is a compile-only input'
         Assert-False ($merge.Contains('NV_CODEC_HEADERS_REF')) 'NV_CODEC_HEADERS_REF is excluded from the merge env'
         Assert-False ($merge.Contains('CUDA_ARCHITECTURES')) 'CUDA_ARCHITECTURES is excluded from the merge env'
         Assert-False ($merge.Contains('AMF_HEADERS_VERSION')) 'AMF_HEADERS_VERSION is excluded from the merge env'
         Assert-False ($merge.Contains('AMF_HEADERS_SHA256')) 'AMF_HEADERS_SHA256 is excluded from the merge env'
         Assert-False ($merge.Contains('PY_CYTHON_VERSION')) 'PY_CYTHON_VERSION is a branch pin; the merge installs no Cython'
-        foreach ($k in $script:WbtCodecPins.Keys) {
+        foreach ($k in @($script:WbtCodecPins.Keys) + @($script:WbtTrtEpPins.Keys)) {
             Assert-False ($merge.Contains($k)) "$k is excluded from the merge env"
         }
         # No lane-shaped leakage:
@@ -195,7 +220,10 @@ Describe 'Assert-SccacheEndpoint' {
 
 Describe 'Get-MediaMemoryBudget' {
 
-    # Host RAM comes from CIM inside the function, so these cases read the same value: deterministic, not faked.
+    # Host RAM comes from CIM inside the function, so these cases read the same value; a Linux pwsh has none, so it reads a fixed 32 GB.
+    if (-not (Get-Command Get-CimInstance -ErrorAction SilentlyContinue)) {
+        function global:Get-CimInstance { param($ClassName) [pscustomobject]@{ TotalPhysicalMemory = 32GB } }
+    }
 
     It 'an explicit -RequestedGb always wins' {
         Assert-Equal 12 (Get-MediaMemoryBudget -RequestedGb 12) 'explicit request bypasses auto-detect'

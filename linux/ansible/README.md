@@ -1,22 +1,22 @@
-# Ansible on pi-1 — pip install per the official docs
+# Ansible on pi-1 — run by Semaphore UI
 
-Ansible is installed **on the host via pip in a venv**, following the
-[official installation guide](https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html).
-It is NOT containerised: the owner directive (2026-10-02) is pip on the host,
-and a container runner was evaluated and dropped. The playbooks, inventory and
-SSH config for this machine's fleet live here.
+[Semaphore UI](https://github.com/semaphoreui/semaphore) runs the playbooks on their schedule and
+keeps every run's log; it is a container beside Home Assistant and carries its own Ansible
+([Semaphore UI](#semaphore-ui)). The venv on the host, installed with pip following the
+[official installation guide](https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html),
+stays for runs by hand and for the lanes the update starts on pi-1 itself. The playbooks, inventory
+and SSH config for this machine's fleet live here.
 
 ## The fleet
 
 | Host | What it is | Connection |
 | --- | --- | --- |
-| `pi-1` | Raspberry Pi 5 (control node, Home Assistant) | local |
+| `pi-1` | Raspberry Pi 5 (control node, Home Assistant, Semaphore) | SSH to `127.0.0.1` |
 | `pi-2` | Raspberry Pi 3, Debian 13 | SSH |
-| `tabblscatcam` | Raspberry Pi 5 (cat cam), Debian 13 | SSH |
-| `pi-3` | Raspberry Pi 4, Debian 13 | SSH |
+| `catcam-2` | Raspberry Pi 5 (cat cam), Debian 13 | SSH |
 | `srv-1` | Ubuntu 26.04 server, reached over WireGuard | SSH (as root) |
-| `mintberrycrunch` | SpacemiT K3 (riscv-class SBC), Ubuntu 26.04 | SSH |
-| `summy-server` | Windows 11 ARM Pro | SSH + PowerShell (`ansible.windows`) |
+| `sbc-1` | SpacemiT K3 (riscv-class SBC), Ubuntu 26.04 | SSH |
+| `win-1` | Windows 11 ARM Pro | SSH + PowerShell (`ansible.windows`) |
 
 ## What is installed (2026-10-02)
 
@@ -57,11 +57,12 @@ treats it as a reboot trigger. The boot-time `rpi-eeprom-update.service`
 also exists as a backstop, but nothing else guarantees a reboot ever
 happens — that is this playbook's job.
 
-**Containers** (`managed_compose_projects`): the HA/glances images are
+**Containers** (`managed_compose_projects`): the HA and monitoring images are
 pulled and the stack recreated weekly. The two tasks report `changed` on
 EVERY run: `--force-recreate` is required under nerdctl (it keeps a running
 container on its old image after a pull), and it bounces the stack by
-design — a few seconds at Sunday 04:30, not a false positive.
+design — a few seconds at Sunday 04:30, not a false positive. Semaphore is
+left out (`managed_compose_services`): recreating it would end the run it is in.
 
 **Toolchain** (`report_nerdctl_upstream`): report-only, see table above.
 **Venv** (`manage_ansible_venv`): runs last.
@@ -81,35 +82,40 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 
 | Playbook | What it does |
 | --- | --- |
-| `playbooks/update.yml` | first pings every host and skips one that does not answer; then per host: apt safe-upgrade + autoremove, then (host_vars flags) container-stack update, nerdctl drift report, Tasmota device report, venv upgrade; reboot only when required |
-| `playbooks/update-tasmota.yml` | stock Tasmota plugs: REAL gated updates — the version comparison is OURS (the native `Upgrade 1` re-flashes even at the same version, probed live); flash + wait + MQTT health only when the release differs |
-| `playbooks/update-windows.yml` | summy-server: Windows Update via PSWindowsUpdate (`-AcceptAll -IgnoreReboot`), reboot inline only when pending |
-| `playbooks/update-bitshake.yml` | on-demand: the bitShake SmartMeterReader firmware + SMR app (HTTP-driven, never scheduled — a failed flash kills the energy data). Procedure + traps: [HA README § bitShake](../homeassistant/README.md#the-bitshake-smartmeterreader-firmware-updates) |
+| `playbooks/update.yml` | first pings every host and skips one that does not answer; then per host: apt safe-upgrade + autoremove, then (host_vars flags) container-stack update, nerdctl drift report, Garage, venv upgrade; reboot only when required |
+| `playbooks/update-tasmota.yml` | weekly, the stock Tasmota ESP8266 plugs (`stock_tasmota_devices`): REAL gated updates — the version comparison is OURS (the native `Upgrade 1` re-flashes even at the same version, probed live); flash + wait + MQTT health only when the release differs (a plug that lost its broker host silently stops feeding HA — the `.128` lesson) |
+| `playbooks/update-windows.yml` | weekly, win-1: Windows Update over OpenSSH via PSWindowsUpdate (`-AcceptAll -IgnoreReboot`), reboot inline only when pending |
+| `playbooks/update-bitshake.yml` | weekly, the bitShake SmartMeterReader firmware + SMR app (HTTP-driven): a version gate (flashes only when the manifest differs), a magic-byte check and a post-flash health gate, since a failed flash kills the energy data. Procedure + traps: [HA README § bitShake](../homeassistant/README.md#the-bitshake-smartmeterreader-firmware-updates) |
 | `playbooks/backup.yml` | weekly: copies the Nextcloud AIO Borg repo, Home Assistant's newest backup and each host's secrets to the NAS ([Backups to the NAS](#backups-to-the-nas)) |
+| `playbooks/monitoring-agents.yml` | nightly: node_exporter as a container on every Linux host and windows_exporter on Windows, each open to pi-1 only ([monitoring](../monitoring/README.md)) |
+| `playbooks/monitoring-server.yml` | nightly, after the exporters: Prometheus, Alertmanager and Grafana beside Home Assistant, the targets written from this inventory |
 | `playbooks/bootstrap-fleet.yml` | one-time per new host: passwordless sudo for the ansible user |
-| `playbooks/schedule.yml` | installs the weekly update and backup timers on pi-1 |
+| `playbooks/find-reachable.yml` | imported first by `update.yml` and `monitoring-agents.yml`: the hosts that answer go into a group, so one that is off never ends a serial play |
 | `playbooks/ping.yml` | lane proof — reach every inventorized host |
 
-**Beyond apt** — per host, set in gitignored `host_vars/<host>.yml`
-(template: `host_vars/pi-2.yml.example`):
+**Beyond apt** — per host, set in the tracked `host_vars/<host>/main.yml`. Addresses, users, paths and secrets
+are in the gitignored `host_vars/<host>/private.yml` beside it (template: `host_vars/private.yml.example`). Ansible
+reads both; once a host has its directory, a plain `host_vars/<host>.yml` is no longer read.
 
 | Flag | Effect |
 | --- | --- |
-| `managed_compose_projects` | `nerdctl compose pull` + `up -d --force-recreate` per file — updates the HA/glances containers (force-recreate is REQUIRED under nerdctl; the stack bounces weekly) |
+| `managed_compose_projects` | `nerdctl compose pull` + `up -d --force-recreate` per file — updates the HA and monitoring containers (force-recreate is REQUIRED under nerdctl; the stack bounces weekly) |
+| `managed_compose_services` | the services that are recreated, `[homeassistant, prometheus, alertmanager, grafana, blackbox, caddy]` on pi-1; empty recreates all of them, Semaphore too, which ends the run |
+| `managed_compose_deferred_services` | the services that run the update, `[semaphore]` on pi-1: a timer of the host (`systemd-run --user`) recreates them 90 s after the play has scheduled it, when the run is over |
 | `report_nerdctl_upstream` | report-only: installed nerdctl vs latest GitHub release. The upgrade itself stays deliberate — `NERDCTL_INSTALL_CONFIRM=1 linux/host-config/install-nerdctl-full.sh` (it stops both containerd lanes and bounces every container) |
-| `update_tasmota` | the stock Tasmota ESP8266 plugs (addresses in `stock_tasmota_devices`): flash via the official OTA channel ONLY when the release version differs, then wait for the reboot and assert MQTT health (a plug that lost its broker host silently stops feeding HA — the `.128` lesson) |
-| `update_bitshake` | the bitShake SmartMeterReader: the update-bitshake playbook with its version gate (only flashes when the manifest differs), magic-byte check and post-flash health gate |
-| `manage_windows_updates` | runs `update-windows.yml` on the `windows` group — Windows Update over OpenSSH via PSWindowsUpdate; a failing Windows run is surfaced but does not fail the Pi lane |
 | `update_garage` | the Garage S3 store, a binary outside apt (`tasks/update-garage.yml`): the newest stable release of the installed major version, from Garage's release list and download server. Before the swap a metadata snapshot; after it Garage must report itself healthy, on the new version, with its S3 port open, or the previous binary goes back and the run goes on. A new major is only reported (`GARAGE: v… is out`), since Garage needs its own migration between majors. Garage publishes no checksums, so the check is that the download reports the version it was fetched as. Paths and port: `garage_binary`, `garage_config_file`, `garage_systemd_unit`, `garage_s3_api_port` |
-| `manage_ansible_venv` | `pip install -U ansible` into `~/venvs/ansible`, runs LAST so a broken release cannot take down the run that installs it |
+| `journal_persistent_max_use` | keeps the host's journal in `/var/log/journal`, capped at this size (pi-1: `500M`); Raspberry Pi OS keeps it in RAM ([monitoring](../monitoring/README.md#the-exporters)) |
+| `monitoring_probes` | on the monitoring host: the services the blackbox exporter checks ([monitoring](../monitoring/README.md#services)) |
+| `disabled_units` | units the host must not run, stopped and masked every night by `monitoring-agents.yml` (`tasks/disabled-units.yml`). On pi-1 `nginx.service`: the webserver container holds port 80. On sbc-1 multipathd (no `dm_multipath` in its kernel) and apport's automatic upload (whoopsie is off) |
+| `manage_ansible_venv` | `pip install -U ansible` into the host's `~/venvs/ansible` (`ansible_venv_dir` moves it), runs LAST so a broken release cannot take down the lanes that use it |
 
-**Adding a new host** (the `pi-2` and `mintberrycrunch` slots were filled
+**Adding a new host** (the `pi-2` and `sbc-1` slots were filled
 this way; any apt-based Linux works, not only Pis):
 
 ```bash
 cd linux/ansible
 # 1. inventory: add the host key, values in gitignored host_vars:
-cp inventory/host_vars/pi-2.yml.example inventory/host_vars/<name>.yml  # fill in
+mkdir inventory/host_vars/<name> && cp inventory/host_vars/private.yml.example inventory/host_vars/<name>/private.yml  # fill in
 # 2. hand out the key:
 ssh-copy-id -i .ssh/id_ed25519.pub <user>@<address>
 ssh-keyscan -t ed25519 <address> >> .ssh/known_hosts
@@ -119,49 +125,72 @@ ssh-keyscan -t ed25519 <address> >> .ssh/known_hosts
 ~/venvs/ansible/bin/ansible-playbook playbooks/ping.yml
 ```
 
-**The schedule**: `systemd/ansible-update.{service,timer}` are user units on
-pi-1 (linger is enabled — the rootless containerd stack requires it).
-They fire **Sundays 04:30 Europe/Berlin + 30 min jitter**, `Persistent=true`
-so a host that was off catches up on boot. `systemd/ansible-backup.{service,timer}`
-fire **Saturdays 07:00 + 15 min jitter** the same way. `playbooks/schedule.yml` installs
-and arms all four. The service runs `scripts/run-update.sh`, which runs
-`playbooks/update.yml` and keeps what it printed (next section). To move the checkout, re-run
-`schedule.yml` after — the units hardcode `%h/ANTfrastructure/linux/ansible`.
+**The schedule** is Semaphore's, in Europe/Berlin: on **Sundays** the Tasmota plugs at 03:30, the
+bitShake reader at 03:40, Windows at 03:50 and *Update the fleet* at **04:30**; *Back up to the
+NAS* on **Saturdays 07:00**. Each night *Deploy the exporters* runs at 02:17. *Deploy the monitoring server* follows at 02:47. *Check for drift*
+runs on Saturdays at 06:00, before the backup. The three small lanes were steps inside `update.yml` until 2026-11-29;
+as tasks of their own each has its log and its red or green, and they run first because the
+fleet's update may reboot pi-1 two minutes after it ends. A run that was due while the Pi was off
+is not caught up; start it from the UI.
 
-## The run status in Home Assistant
+## Semaphore UI
 
-Since 2026-10-16 every scheduled run leaves a record, and Home Assistant shows it on an
-**Ansible** page in its sidebar (`linux/homeassistant/README.md`, *The Ansible page*).
+`https://<pi-1>:3443` through Caddy ([monitoring § Access](../monitoring/README.md#access)); the `semaphore` service in
+[`../homeassistant/compose.yaml`](../homeassistant/compose.yaml). The login is `SEMAPHORE_ADMIN`
+and `SEMAPHORE_ADMIN_PASSWORD` in the gitignored `../homeassistant/semaphore.env`. The container reads that file
+itself, mounted at `/run/secrets/semaphore.env`. With compose's `env_file`, nerdctl would log every value. The weekly
+update's log would then carry them.
 
-| Where | What |
+| In Semaphore | What |
 | --- | --- |
-| `~/.local/state/ansible-update/runs/<date>-<time>.log` on pi-1 | each run's full output, the newest 20 kept. The user journal on pi-1 is volatile, so `journalctl --user -u ansible-update.service` only reaches back to the last boot |
-| `linux/homeassistant/config/ansible/status.json` (gitignored) | the last run: result, exit code, start, end, duration, the timer's next date, every host's PLAY RECAP counts and a one-word status (`ok`, `changed`, `failed`, `unreachable`), the notes the playbook prints (`GARAGE:`, `TOOLCHAIN:`, a host that did not answer), the 10 slowest tasks with their seconds, the last 10 runs, and the log's last 60 lines |
+| Project **Fleet** | one task at a time, so a backup never copies from a host the update is rebooting |
+| Repository `linux/ansible` | this directory as a local path, used in place: a run sees the checkout as it is, gitignored `host_vars` and `.ssh/` included |
+| Inventory `fleet` | `inventory/hosts.yml` |
+| Variable group `fleet` | turns on `ansible.posix.profile_tasks`, which ends each log with its 10 slowest tasks |
+| Task templates | one per playbook, all but `bootstrap-fleet.yml`, which asks for a password. The dry run passes `--check --diff`. |
+| Schedules | the eight above |
 
-The weekly backup writes the same pair, to `~/.local/state/ansible-backup/runs/` and
-`config/ansible/backup-status.json`, and its page is the Ansible page's **Backup** view.
+`scripts/semaphore-setup.sh` creates all of it over Semaphore's API and, run again, updates it in
+place: change a schedule or add a playbook in its `templates` list, never only in the UI.
+`linux/scripts/tests/test-semaphore-setup.sh` runs it against a fake API; eight `mutations.json`
+entries prove its checks can fail. Not covered: the real API, and a run.
 
-`scripts/run-update.sh [playbook]` writes both: it runs the playbook (default
-`playbooks/update.yml`) with its output `tee`d to the journal and the log file and with
-`ansible.posix.profile_tasks` on, which ends the log with the 10 slowest tasks
-(`PROFILE_TASKS_TASK_OUTPUT_LIMIT`; the first real run took 31 min 49 s, 2026-10-16), then
-`scripts/ansible_run_status.py` reads the log and writes `status.json` beside the previous one,
-whose history it carries on. A run without a PLAY RECAP counts as failed whatever its exit code,
-because ansible stopped before it could report. To refresh the page by hand without updating
-anything, `scripts/run-update.sh playbooks/ping.yml`. Overrides, all optional:
-`ANSIBLE_UPDATE_STATE` (the log directory's parent), `ANSIBLE_UPDATE_STATUS_DIR`,
-`ANSIBLE_UPDATE_KEEP_RUNS`, and `ANSIBLE_UPDATE_STATUS_NAME` and `ANSIBLE_UPDATE_TIMER`, which
-`ansible-backup.service` sets. Runs take a lock (`~/.local/state/ansible-run.lock`) and wait for
-each other, so a backup that catches up at boot never copies from a host the update is rebooting.
-`linux/scripts/tests/test-ansible-run-status.sh` checks the status
-against sample logs: a green run with its slowest tasks, a host that did not answer with Garage and toolchain notes, a
-rescued task, a run that crashed before its recap, the backup's notes, the history's length and
-the size of the log's end.
+**How the container reaches the fleet.**
 
-**Nothing of it is published.** The status and the logs name hosts and print what the hosts
-answered, so `status.json` sits in a gitignored directory and the logs outside the repository.
-The tracked pieces (`run-update.sh`, `ansible_run_status.py`, the Home Assistant package and
-dashboard) carry no address and no secret.
+- It runs as root, which in a rootless container is the host's own user. So it reads the deploy
+  key through `ansible.cfg` and `ssh_config` like a run by hand, and Semaphore's Key Store holds no key.
+- This directory is mounted at its host path. The playbooks hand their own paths to tasks that run
+  on pi-1 (the compose file, the backup's helper scripts), and those must mean the same file there.
+- pi-1 is no `local` connection any more, because local would be the container. Semaphore uses the
+  host's network and logs in to `127.0.0.1` with the deploy key. One-time, on pi-1:
+  ```bash
+  printf 'from="127.0.0.1,::1" %s\n' "$(cat linux/ansible/.ssh/id_ed25519.pub)" >> ~/.ssh/authorized_keys
+  printf '127.0.0.1 %s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" >> linux/ansible/.ssh/known_hosts
+  ```
+  and `ansible_host: 127.0.0.1` with `ansible_user` in `host_vars/pi-1/private.yml`.
+- The image's Ansible is the full community package and is updated with the image. The tag is
+  pinned in the compose file, and Renovate proposes each new one. The weekly update pulls what the
+  live checkout pins. The host then recreates Semaphore after the run
+  (`managed_compose_deferred_services`). So a merged bump is live after the next Sunday.
+
+**A failed task reaches the phone.** Semaphore posts every finished task to a Home Assistant
+webhook (`SEMAPHORE_SLACK_ALERT` and `SEMAPHORE_SLACK_URL` in `semaphore.env`, Slack's format,
+and *Allow alerts* on the project). `packages/semaphore_alert.yaml` in the Home Assistant
+configuration turns a failed one into a push and a persistent notification. The minimal companion
+app gets a push only while it is connected. So the push is sent again every 30 minutes for a
+day, until it is swiped away on the phone or that template's next run is green.
+
+**A backup or update that stopped running reaches the phone too.** A run that never starts sends
+no failure. The Pi was off at that hour, Semaphore is down, or the schedule is gone. So each green
+*Back up to the NAS* and each green *Update the fleet* sets its `input_datetime.semaphore_*_last_ok`.
+After 8 days without one, its `binary_sensor.semaphore_*_overdue` turns on. The phone is then told
+every morning at 09:00, until that task is green. The package finds both tasks by their names.
+`test-semaphore-setup.sh` fails when one is renamed. The three small lanes have no such watchdog.
+
+**Nothing of it is published.** The logs name hosts and print what the hosts answered; they are in
+Semaphore's database, the `semaphore-data` volume. The weekly backup takes it along. SQLite's own
+backup writes a snapshot (`backup_sqlite_snapshots`). The snapshot is one of pi-1's
+`backup_secret_paths`. So it reaches the NAS inside the age bundle.
 
 **A host that is off does not stop the run** (2026-10-16). Under `serial: 1` every host is its own
 batch, and Ansible ends a play when a whole batch fails (`playbook_executor.py`): one camera
@@ -179,7 +208,7 @@ A host that answers but fails during its update still stops the run, as before.
   This host runs `v8-16k+` while `ls -1v /lib/modules | tail -1` answers
   `v8-rt+` — a naive cross-flavor comparison would report "stale" forever
   and reboot-loop the Pi every Sunday. Debian Pis have no
-  `/var/run/reboot-required` marker; Ubuntu hosts (mintberrycrunch) DO write
+  `/var/run/reboot-required` marker; Ubuntu hosts (sbc-1) DO write
   it, and it is the primary reboot signal there — Ubuntu kernel packages
   change the ABI suffix, which the flavor match alone would miss.
 
@@ -227,13 +256,43 @@ srv-1 as root for the update.
   is older than 72 h, or its NAS copy's sha256 differs.
 - **Secrets.** A path is missing, or what `age` wrote is not an age file.
 - **The target.** The NAS credentials file is not root's with mode 0600, or the target is not a
-  CIFS mount, so a failed mount never fills the Pi's own disk.
+  CIFS mount, so a failed mount never fills the Pi's own disk. The mount is retried up to 5 times,
+  30 s apart (`backup_nas_mount_retries`, `backup_nas_mount_delay`): a NAS that is waking its disks
+  answers the first SMB request late and may close the connection (`mount error(112): Host is
+  down`, seen 2026-11-14, when one try was all there was). A share that still does not mount
+  ends the run with `BACKUP: FAILED the NAS share at: <step>; nothing was copied`.
+
+**A failed run reaches the phone**, like every failed Semaphore task: [Semaphore UI](#semaphore-ui).
+Before 2026-11-17 nothing pushed a failure, and three failed Saturdays went unseen.
 
 **`aio-lockfile` is AIO's off switch.** While it exists, AIO's `backupscript.sh` skips every
 daily backup ("Not continuing because aio-lockfile exists"), as AIO's own sync recipe intends.
 The run writes `ansible-backup <stamp> <hub>` into it and removes it in an `always:`. A run that
 was killed leaves it behind; the next run takes it over, reports it and removes it. A lockfile
 without that marker belongs to someone else and stops the copy.
+
+**AIO's daily backup has its own switch, and the copy only sees it a week later.** AIO backs up
+at the time in `daily_backup_time`, a file in the mastercontainer's volume
+(`/var/lib/docker/volumes/nextcloud_aio_mastercontainer/_data/data/` on srv-1): line 1 is the
+time in UTC, an empty line 2 means automatic updates are on. Without the file AIO's `cron.sh`
+never starts a backup; *Delete backup time* in the AIO interface removes it. It was gone from
+2026-10-27 to 2026-11-17, so Nextcloud had no new archive for three weeks and every Saturday run
+failed with `the newest archive is N h old; AIO stopped backing up`. It is `02:00` now: at
+`04:00` UTC the backup ran into Sunday's update of srv-1 in winter. To check it and to put it
+back (the watcher in the mastercontainer restarts `cron.sh` within seconds):
+
+```bash
+ssh -F ssh_config root@<srv-1> 'cat /var/lib/docker/volumes/nextcloud_aio_mastercontainer/_data/data/daily_backup_time'
+ssh -F ssh_config root@<srv-1> 'docker exec -u www-data nextcloud-aio-mastercontainer \
+  sh -c "printf \"02:00\n\n\" > /mnt/docker-aio-config/data/daily_backup_time"'
+```
+
+A backup right now, by AIO's own script (Nextcloud is down while Borg runs, a few minutes):
+
+```bash
+ssh -F ssh_config root@<srv-1> 'docker exec --env DAILY_BACKUP=1 --env START_CONTAINERS=1 \
+  nextcloud-aio-mastercontainer /daily-backup.sh'
+```
 
 **The NAS copy of the repo is for restoring only.** Borg's FAQ: two repos with one id must never
 both be written, because that is data loss and AES counter reuse. Never point a running AIO at
@@ -256,7 +315,7 @@ was taken over. That user cannot delete a snapshot.
    sudo install -d -m 700 /etc/ansible-backup
    sudo install -m 600 /dev/null /etc/ansible-backup/nas.credentials
    sudoedit /etc/ansible-backup/nas.credentials   # two lines: username=..., password=...
-   sudo mount -t cifs //192.168.188.135/AutoBackups /mnt/nas-backup \
+   sudo mount -t cifs //<nas-address>/AutoBackups /mnt/nas-backup \
      -o credentials=/etc/ansible-backup/nas.credentials,uid=$(id -u),gid=$(id -g)
    touch /mnt/nas-backup/.t && rm /mnt/nas-backup/.t && sudo umount /mnt/nas-backup
    ```
@@ -264,22 +323,36 @@ was taken over. That user cannot delete a snapshot.
    wrong password fails earlier, with `error(13)`. Put the share into `backup_nas_share`.
 3. **The age key**: `age-keygen` with no `-o` prints the key and writes no file, so pi-1 is fine.
    Copy all three lines into the password manager and put the `age1...` public key into
-   `backup_age_recipients` in `host_vars/pi-1.yml`. The `AGE-SECRET-KEY-...` line goes nowhere
+   `backup_age_recipients` in `host_vars/pi-1/private.yml`. The `AGE-SECRET-KEY-...` line goes nowhere
    else: that one key opens every bundle, and the bundles hold the Borg passphrase and the Home
    Assistant backup key.
 4. **Home Assistant encrypts its own backups**: Settings → System → Backups → Backup settings →
    Locations → *This system* → encryption on, and its emergency kit (the backup key) into the
    password manager. Since 2025.2 encryption is chosen per location, and local was off. Older
    archives stay unencrypted and are never copied; Home Assistant's retention of 3 drops them.
-5. **Arm it** with `~/venvs/ansible/bin/ansible-playbook playbooks/schedule.yml`, and start the
-   first copy by hand: `systemctl --user start ansible-backup.service`. It moves the whole repo
-   over WireGuard; later runs move only new Borg segments.
+5. **Arm it** with `scripts/semaphore-setup.sh`, and start the first copy from Semaphore, *Back up
+   to the NAS*. It moves the whole repo over WireGuard; later runs move only new Borg segments.
 
 The host_vars keys: `backup_nas_share`, `backup_nas_credentials`, `backup_nas_mount_opts` (extra
-CIFS options, e.g. `seal`), `backup_age_recipients`, `backup_homeassistant` and
+CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_delay` (5 retries,
+30 s apart), `backup_age_recipients`, `backup_homeassistant` and
 `backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_aio_repo` and
 `backup_nextcloud_aio_archives_list`, `backup_max_age_hours`, `backup_homeassistant_keep`,
-`backup_secrets_keep`. The template is `host_vars/pi-2.yml.example`.
+`backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
+that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/private.yml.example`.
+
+### Reading the copies back
+
+At the end of each run, with the share still mounted, [`scripts/backup_verify.py`](scripts/backup_verify.py) reads the
+newest copy of each source back:
+
+- the age bundle's header names every key of `backup_age_recipients`, and a payload follows it;
+- Home Assistant's archive opens, and its `backup.json` has a name and a date;
+- the Borg mirror has its `config` and an index.
+
+It needs no key. So it proves a copy whole and current, not that it decrypts; the key stays in the password manager.
+node_exporter's textfile collector takes the result. Prometheus raises `BackupCopyBroken` and `BackupCopyStale` on it
+([monitoring](../monitoring/README.md#alerts)).
 
 ### Restoring
 
@@ -310,6 +383,26 @@ unencrypted archive.
 Not covered by any test: the CIFS mount and the QTS snapshots, which live on the NAS, and a
 restore. Restore one archive of each kind by hand once a quarter.
 
+## Checks
+
+[`.github/workflows/ansible.yml`](../../.github/workflows/ansible.yml) runs on each change here or in
+`../monitoring`: `--syntax-check` of every playbook, ansible-lint with [`.ansible-lint`](.ansible-lint) and
+[`.yamllint`](.yamllint), and the alert rules' tests. The gitignored host_vars are absent there; the playbooks parse
+without them. By hand on pi-1, ansible-lint runs in a throwaway container, so nothing is installed on the host:
+
+```bash
+pi-heavy nerdctl run --rm -v "$PWD:/w:ro" -w /w docker.io/library/python:3.13-slim \
+  sh -c 'pip install -q ansible==14.4.0 ansible-lint==26.11.1 && ansible-lint playbooks tasks'
+```
+
+**Drift.** [`scripts/drift_check.py`](scripts/drift_check.py) runs the two monitoring playbooks with `--check` and
+Ansible's JSON callback. It fails when a task would change something. Semaphore runs it as *Check for drift*. A host
+changed by hand, or a run that did not finish, then reaches the phone like any failed task. `update.yml` is left out:
+its dry run always has packages to install.
+
+The config skips two rules of house style (task names that lead with a template, and lower-case ones). It only warns on
+the `curl` calls to the Tasmota plugs and the bitShake reader, the venv's `state: latest`, and one Jinja spacing.
+
 ## Layout
 
 | Path | What |
@@ -318,9 +411,10 @@ restore. Restore one archive of each kind by hand once a quarter.
 | `ssh_config` | Deploy key + known_hosts for remote hosts |
 | `inventory/hosts.yml` | The fleet |
 | `playbooks/` | What to run |
-| `tasks/` | Task files the playbooks include (Garage, the backup's sources) |
-| `scripts/` | The run wrapper, its status writer and the backup's helpers |
-| `systemd/` | The update and backup timers |
+| `inventory/group_vars/` | the monitoring's ports and pinned versions |
+| `files/` | files the playbooks copy to the hosts (node_exporter's compose file) |
+| `tasks/` | Task files the playbooks include (Garage, the backup's sources, nerdctl-full for a host without a runtime) |
+| `scripts/` | Semaphore's project setup, the backup's helpers and the host setup scripts |
 | `tests/` | `test-backup-playbook.sh`, run by hand |
 
 ## Secrets for remote hosts
@@ -358,7 +452,6 @@ gitignored.
   this stack tracks. It is the engine source, not the thing to install.
 - **PyYAML here ships with the C ext** (`pyyaml 6.0.3 (with libyaml)`) — aarch64
   wheels resolved cleanly, no toolchain needed (unlike the riscv64 case).
-- The earlier container approach was dropped for this host, but the finding
-  is worth keeping: the official EE images
-  (`ghcr.io/ansible-community/community-ee-*`) are **amd64-only** — unusable
-  on an aarch64 Pi.
+- The official EE images (`ghcr.io/ansible-community/community-ee-*`) are
+  **amd64-only** — unusable on an aarch64 Pi. `semaphoreui/semaphore` is
+  published for arm64.

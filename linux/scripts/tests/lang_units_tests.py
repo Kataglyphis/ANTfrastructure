@@ -74,6 +74,26 @@ extern "C" int c_api(void) {
 }
 auto lam = [](int x) { return x; };
 """
+CPP_COLONS = """inline auto path(const std::filesystem::path& dir) -> std::optional<std::filesystem::path>
+{
+  return dir;
+}
+struct Baz : Base {
+ public:
+  int size() const {
+    return 1;
+  }
+  Baz(std::string s) : name_(std::move(s)), id_{ns::next()} {
+    run();
+  }
+  auto kind() -> ns::Kind {
+    return ns::Kind::a;
+  }
+};
+int after(int x) {
+  return x;
+}
+"""
 PYTHON = '''import os
 
 
@@ -108,11 +128,32 @@ class BraceLanguages(unittest.TestCase):
         self.assertEqual([("add", 5, 7), ("Foo", 14, 3), ("~Foo", 17, 1), ("operator==", 18, 1),
                           ("c_api", 22, 4)], lang_units.functions(CPP, "c-cpp"))
 
+    def test_cpp_colons(self) -> None:
+        self.assertEqual([("path", 1, 4), ("size", 7, 3), ("Baz", 10, 3), ("kind", 13, 3),
+                          ("after", 17, 3)], lang_units.functions(CPP_COLONS, "c-cpp"))
+
     def test_mask_keeps_lines(self) -> None:
         for text, lang in ((RUST, "rust"), (DART, "dart"), (CPP, "c-cpp")):
             masked = lang_units.mask(text, lang)
             self.assertEqual(len(text), len(masked))
             self.assertEqual(text.count("\n"), masked.count("\n"))
+
+    def test_strings_masked_keeps_comments(self) -> None:
+        rust = 'let r = r#"in raw"#; // kept\n/* block kept */ let s = "in plain";\n'
+        lines = lang_units.strings_masked(rust, "rust")
+        self.assertEqual(3, len(lines))
+        self.assertEqual(["let r =", "; // kept", "/* block kept */ let s =", ";"],
+                         [part.strip() for line in lines[:2] for part in line.split("  ") if part.strip()])
+        self.assertEqual(['x = ""' + " " * 6 + "# kept", ""],lang_units.strings_masked('x = "gone"  # kept\n', "python"))
+
+
+class TestBodies(unittest.TestCase):
+    def test_only_a_dart_test_files_main_is_a_test_body(self) -> None:
+        self.assertTrue(lang_units.is_test_body("test/widget_test.dart", "dart", "main"))
+        self.assertTrue(lang_units.is_test_body("integration_test/app_test.dart", "dart", "main"))
+        self.assertFalse(lang_units.is_test_body("lib/main.dart", "dart", "main"), "product main")
+        self.assertFalse(lang_units.is_test_body("test/widget_test.dart", "dart", "helper"))
+        self.assertFalse(lang_units.is_test_body("tests/it_test.rs", "rust", "main"))
 
 
 class PythonUnits(unittest.TestCase):

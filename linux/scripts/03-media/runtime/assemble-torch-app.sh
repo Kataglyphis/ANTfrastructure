@@ -35,10 +35,12 @@ fetch_app_tree() {
   if [[ "${APP_REF}" =~ ^[0-9a-f]{40}$ ]]; then
     git init -q "${APP_DIR}" \
       && git -C "${APP_DIR}" fetch -q --depth 1 "${_fat_url}" "${APP_REF}" \
-      && git -C "${APP_DIR}" checkout -q --detach FETCH_HEAD
+      && git -C "${APP_DIR}" checkout -q --detach FETCH_HEAD || return 1
   else
-    git clone --branch "${APP_REF}" --depth 1 "${_fat_url}" "${APP_DIR}"
+    git clone --branch "${APP_REF}" --depth 1 "${_fat_url}" "${APP_DIR}" || return 1
   fi
+  # OrchestrANT's setup.py copies hub modules from this submodule (CON289); its own submodules are not needed.
+  git -C "${APP_DIR}" submodule update --init --depth 1 third_party/ANTfrastructure
 }
 
 prepare_project_tree() {
@@ -192,19 +194,14 @@ prune_conflicting_onnx_wheels() {
   case "${ONNX_PACKAGE}" in
     onnxruntime|onnxruntime-webgpu)
       # GPU genai only: a bare *genai* glob deletes the CPU wheel build_uv_sync_args needs.
-      rm -f /opt/wheels/*_gpu-*.whl /opt/wheels/*_migraphx-*.whl \
+      rm -f /opt/wheels/*_gpu-*.whl \
             /opt/wheels/*genai_cuda-*.whl /opt/wheels/*genai_rocm-*.whl \
             /opt/wheels/*genai_directml-*.whl
       ;;
-    onnxruntime-gpu|onnxruntime-migraphx)
+    onnxruntime-gpu)
       # Every other flavour shares site-packages/onnxruntime with the GPU wheel; the last one in owns capi/.
       rm -f /opt/wheels/*webgpu*.whl /opt/wheels/onnxruntime_dnnl-*.whl \
             /opt/wheels/onnxruntime-[0-9]*.whl
-      if [ "${ONNX_PACKAGE}" = "onnxruntime-gpu" ]; then
-        rm -f /opt/wheels/onnxruntime_migraphx-*.whl
-      else
-        rm -f /opt/wheels/onnxruntime_gpu-*.whl
-      fi
       ;;
     *)
       printf 'Unsupported ONNX package: %s\n' "${ONNX_PACKAGE}" >&2
@@ -627,6 +624,26 @@ install_fallback_project_extras() {
   return 0
 }
 
+# Factory registration enumerates GPUs; native loading and exports prove neither registration nor inference.
+verify_ort_plugin_library() {
+  uv run --no-sync --active python -I - "$@" <<'PY'
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+root_variable, module = sys.argv[1:]
+root = os.environ.get(root_variable, "")
+if not root or not Path(root).is_absolute():
+    raise RuntimeError(f"{root_variable} must name an absolute plugin root")
+path = Path(root) / "lib" / module
+library = ctypes.CDLL(str(path))
+for export in ("CreateEpFactories", "ReleaseEpFactory"):
+    getattr(library, export)
+print(f"ORT-PLUGIN PASS {module}: native load and both factory exports; registration/inference not tested")
+PY
+}
+
 verify_project_environment() {
   activate_project_environment
 
@@ -645,13 +662,14 @@ verify_project_environment() {
     uv run --no-sync --active python -c "import torch; cuda_ver = torch.version.cuda; print(f'PyTorch CUDA Build Version: {cuda_ver}'); assert cuda_ver is not None, 'ERROR: PyTorch was NOT built with CUDA!'"
     uv run --no-sync --active python -c "import onnxruntime as ort; providers = ort.get_available_providers(); print(f'ONNX Runtime Available Providers: {providers}'); assert 'CUDAExecutionProvider' in providers, 'ERROR: ONNX Runtime does NOT have CUDAExecutionProvider!'"
     if [ "${ENABLE_TENSORRT:-false}" = "true" ]; then
-      uv run --no-sync --active python -c "import onnxruntime as ort; assert 'TensorrtExecutionProvider' in ort.get_available_providers(), 'ERROR: ENABLE_TENSORRT=true but ONNX Runtime has no TensorrtExecutionProvider!'"
+      verify_ort_plugin_library ORT_TENSORRT_EP_ROOT libonnxruntime_ep_tensorrt.so || return $?
     fi
   elif [ "${ENABLE_AMD:-false}" = "true" ]; then
-    # Without this a ROCm image with CPU torch and no MIGraphX EP ships green.
+    # CPU ORT plus the separate plugin replaces the removed in-tree MIGraphX provider.
     echo "Testing ROCm Support (Build checks only, not runtime)"
     uv run --no-sync --active python -c "import torch; hip = torch.version.hip; print(f'PyTorch HIP Build Version: {hip}'); assert hip is not None, 'ERROR: PyTorch was NOT built with ROCm/HIP!'"
-    uv run --no-sync --active python -c "import onnxruntime as ort; providers = ort.get_available_providers(); print(f'ONNX Runtime Available Providers: {providers}'); assert 'MIGraphXExecutionProvider' in providers, 'ERROR: ONNX Runtime does NOT have MIGraphXExecutionProvider!'"
+    uv run --no-sync --active python -c "import onnxruntime as ort; providers = ort.get_available_providers(); print(f'ONNX Runtime Available Providers: {providers}'); assert 'CPUExecutionProvider' in providers, 'ERROR: the chain CPU ONNX Runtime has no CPUExecutionProvider!'"
+    verify_ort_plugin_library ORT_AMDGPU_EP_ROOT libmigraphx-ep.so || return $?
   fi
 
   echo "Installed packages in the virtual environment:"

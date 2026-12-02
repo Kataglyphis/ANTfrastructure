@@ -282,14 +282,15 @@ _twin_args() (
   done
   eval "$(t_fn_src "${SCRIPTS}/01-core/common.sh" shell_quote_args)"
   eval "$(t_fn_src "${SCRIPTS}/01-core/cmake-cache-linker.sh" append_cmake_compiler_cache_pin)"
-  warn() { :; }; log() { :; }; resolve_cross_gcc_tool() { return 1; }; cross_target_qemu_runner() { return 1; }
+  log() { :; }; resolve_cross_gcc_tool() { return 1; }; cross_target_qemu_runner() { return 1; }
   compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { echo ccache; }
   cross_target_python_include_dir() { echo /gil/include/python3.14; }
   cross_target_python_arch_include_dir() { echo /gil/include/riscv64-linux-gnu/python3.14; }
   cross_target_python_library() { echo /gil/lib/libpython3.14.so; }
   ft_twin_start() { return 0; }; ft_target_env() { :; }
-  _torch_run_setup_py() { printf '%s\n' "${cmake_args_string}"; return 1; }
-  BUILD_PYTHON=/gil/bin/python3; APP_WHEELHOUSE_BUILD_ROOT="${_work}/awh"; src_dir="${_work}/awh/pytorch"
+  _torch_run_setup_py() { printf '%s\n' "${cmake_args_string}"; [ -n "${TWIN_CACHE:-}" ] || return 1; mkdir -p "${src_dir}/build"; printf '%s\n' "${TWIN_CACHE}" > "${src_dir}/build/CMakeCache.txt"; }
+  warn() { printf 'WARN %s\n' "$*"; }; _torch_ensure_c_extension() { :; }; retag_directory_wheels() { :; }; ft_twin_store_built() { echo STORED; }
+  BUILD_PYTHON=/gil/bin/python3; APP_WHEELHOUSE_BUILD_ROOT="${_work}/awh"; src_dir="${_work}/awh/pytorch"; wheel_platform=linux_riscv64; APP_WHEELHOUSE_FT_DIR="${_work}/awh-ft"
   FT_TARGET_INCLUDE=/ft/include/python3.14t; FT_TARGET_LIBRARY=/ft/lib/libpython3.14t.so
   # The GIL pass's string, as build_torch_wheel leaves it in the twin's dynamic scope.
   cmake_args=(); append_common_cross_cmake_args cmake_args; cmake_args+=("-DBLAS=OpenBLAS")
@@ -303,7 +304,15 @@ for _k in PYTHON_INCLUDE_DIR Python_INCLUDE_DIR Python3_INCLUDE_DIR; do
   t_assert_contains "${_out}" "-D${_k}=/ft/include/python3.14t"
 done
 t_assert_contains "${_out}" "-U _Python\\* -U Python_NumPy\\* -U Python3_NumPy\\*" "FindPython's cached GIL results are dropped"
+t_assert_contains "${_out}" "-U Python_FIND_ABI -U Python3_FIND_ABI" "scikit-build-core's free-threaded FIND_ABI is dropped, else CMake's cross FindPython finds no Development.Module"
 t_assert_contains "${_out}" "-DBLAS=OpenBLAS -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCCACHE_BINARY=ccache" "the GIL pass's other arguments are kept"
+
+t_case "torch twin: a configure that turned BUILD_PYTHON off fails the twin before it is stored"
+_out="$(TWIN_CACHE='BUILD_PYTHON:BOOL=OFF' _twin_args)"; _rc=$?
+t_assert_eq 1 "${_rc}" "torch only warns, so the gate is the CMake cache"
+t_assert_contains "${_out}" "WARN torch: the free-threaded configure turned BUILD_PYTHON off"
+t_assert_eq 0 "$(grep -c -e STORED <<<"${_out}")" "nothing is stored"
+t_assert_contains "$(TWIN_CACHE='BUILD_PYTHON:BOOL=ON' _twin_args)" "STORED" "BUILD_PYTHON on: the twin is stored"
 
 t_case "ft_twin_start: 0 with a venv for a twin, 1 for a package without one, 2 for an error"
 _start() { PATH="${_work}/bin:${PATH}" PYTHON_FT_PREFIX="${_work}/gilpy" bash -c 'source "$1"; shift; ft_twin_start "$@"' _ "${LIB}" "$@"; }
@@ -361,7 +370,7 @@ for _s in "${ORT_BUILD}"/30-build-native*.sh; do
   t_assert_contains "$(sed '/^[[:space:]]*$/d' "${_s}" | tail -n 1)" ' BUILD_ARGS' "${_s##*/}: over the very args its GIL build.sh took"
   t_assert_eq "" "$(grep -i -e 'python3*_include' "${_s}" || true)" "${_s##*/}: no Python include define the twin pass would inherit"
 done
-t_assert_eq 3 "${_ort_steps}" "the CPU build and both GPU flavours"
+t_assert_eq 2 "${_ort_steps}" "the CPU build and the CUDA GPU build (the rocm image runs the CPU ORT)"
 t_assert_contains "$(cat "${MEDIA}")" "COPY --link --from=pyav /opt/pyav/wheels-free-threaded /opt/wheels-free-threaded"
 t_assert_contains "$(cat "${MEDIA}")" "COPY --link --from=tvm /opt/tvm/wheels-free-threaded /opt/tvm-wheels-free-threaded"
 t_assert_contains "$(cat "${MEDIA}")" "COPY --link --from=app-wheelhouse /opt/app-wheels-free-threaded /opt/app-wheels-free-threaded"
@@ -384,6 +393,9 @@ _oft_run() {
     info() { :; }; err() { echo "ERR $*" >> "${OFT_LOG}"; exit 1; }
     host_python_bin() { echo /opt/python/.venv/bin/python; }
     retag_directory_wheels() { echo "RETAG $*" >> "${OFT_LOG}"; }
+    assert_onnx_webgpu_static_plugin() { printf "WEBGPU-GATE <%s>\n" "$1" >> "${OFT_LOG}"; return "${OFT_GATE_RC:-0}"; }
+    record_onnx_webgpu_build_products() { printf "BUILD-PROOF <%s> <%s> <%s> <%s>\n" "$@" >> "${OFT_LOG}"; return "${OFT_PROOF_RC:-0}"; }
+    add_onnx_dnnl_runtime_to_wheels() { printf "DNNL <%s>\n" "$1" >> "${OFT_LOG}"; }
     eval "${FN}"
     _ONNX_LIB_DIR="${ROOT}/a/b/c/lib" ORT_SRC_DIR="${ROOT}/ort"
     b="$1" o="$2"; shift 2; GIL_ARGS=("$@")
@@ -392,10 +404,10 @@ _oft_run() {
 }
 _ftpy="${_oft}/tmp/onnxruntime-ft-venv/bin/python"
 _nv=(--build_dir /ort/build_native_gpu --config Release --build_shared_lib --skip_tests --build_wheel --use_cuda --cuda_home /usr/local/cuda
-  --cudnn_home /usr --cmake_extra_defines "CMAKE_CUDA_ARCHITECTURES=75;86;87;89;120" --use_tensorrt --use_full_protobuf --tensorrt_home /tmp/tensorrt --no_telemetry)
-_mgx=(--build_dir /ort/build_native_gpu_migraphx --config Release --build_shared_lib --skip_tests --cmake_extra_defines hip_DIR=/opt/rocm/core-10.1/lib/cmake/hip
-  --cmake_extra_defines CMAKE_PREFIX_PATH=/opt/rocm/core-10.1/lib/cmake --use_migraphx --migraphx_home /opt/rocm/extras-10 --no_telemetry --build_wheel)
-for _fl in nv mgx; do
+  --cudnn_home /usr --cmake_extra_defines "CMAKE_CUDA_ARCHITECTURES=75;86;87;89;120" --cmake_extra_defines onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON --no_telemetry)
+_wg=(--build_dir /ort/build_native --config Release --build_shared_lib --skip_tests --use_webgpu static_plugin --use_external_dawn
+  --cmake_extra_defines "CMAKE_CXX_FLAGS=-Wno-error=invalid-constexpr -Wno-invalid-constexpr" --no_telemetry --build_wheel)
+for _fl in nv wg; do
   declare -n _ga="_${_fl}"
   _b="${_ga[1]}"
   _out="$(_oft_run "${_b}" /out/gpu "${_ga[@]}")"
@@ -406,17 +418,31 @@ for _fl in nv mgx; do
   t_assert_contains "${_out}" "ENV ${_ftpy} ${_ftpy} ${_ftpy} ${_ftpy%/python}"
   t_assert_contains "${_out}" "START onnxruntime ${_oft}/tmp/onnxruntime-ft-venv"
   t_assert_contains "${_out}" "STORE ${_b}/Release/dist /out/gpu/wheels-free-threaded"
+  t_assert_contains "${_out}" "DNNL <${_b}/Release/dist>"
+  t_assert_contains "${_out}" "BUILD-PROOF <${_b}/Release> </out/gpu> <free-threaded> <GIL_ARGS>"
   t_assert_fails test -e "${_ftpy%/bin/python}"
   unset -n _ga
 done
+t_case "the free-threaded pass cannot store a wheel after a failed configured-cache verdict"
+_out="$(OFT_GATE_RC=17 _oft_run /ort/build_native_gpu /out/gpu "${_nv[@]}")"
+t_assert_contains "${_out}" 'WEBGPU-GATE </ort/build_native_gpu/Release>'
+t_assert_contains "${_out}" 'ERR ONNX Runtime: the free-threaded pass over /ort/build_native_gpu failed'
+t_assert_eq "" "$(grep '^STORE\|^RETAG' <<<"${_out}" || true)"
 _out="$(OFT_RC=1 _oft_run /ort/build_native_gpu /out/gpu "${_nv[@]}")"
 t_assert_contains "${_out}" "ERR ONNX Runtime: the free-threaded pass over /ort/build_native_gpu failed"
 t_assert_eq "" "$(grep '^STORE' <<<"${_out}" || true)" "a failed pass stores nothing"
-_out="$(_oft_run /ort/build_native_gpu_migraphx /out/gpu "${_mgx[@]:0:${#_mgx[@]}-1}")"
-t_assert_eq "RC=0" "${_out}" "a MIGraphX cross build without --build_wheel has no GIL wheel to twin, and runs no pass"
+t_assert_eq "" "$(grep '^WEBGPU-GATE' <<<"${_out}" || true)" "a failed build must not be replaced by a successful cache verdict"
+_out="$(_oft_run /ort/build_native /out/gpu "${_wg[@]:0:${#_wg[@]}-1}")"
+t_assert_eq "RC=0" "${_out}" "a cross build without --build_wheel has no GIL wheel to twin, and runs no pass"
+
+t_case "the free-threaded pass cannot succeed when its bound-product proof fails"
+_out="$(OFT_PROOF_RC=19 _oft_run /ort/build_native_gpu /out/gpu "${_nv[@]}")"
+t_assert_contains "${_out}" 'BUILD-PROOF </ort/build_native_gpu/Release> </out/gpu> <free-threaded> <GIL_ARGS>'
+t_assert_contains "${_out}" 'ERR ONNX Runtime: the free-threaded WebGPU build proof failed'
+t_assert_contains "${_out}" 'RC=1'
 
 t_case "wiring: the GIL store is verified before the twins are touched, and only it is installed"
-_line() { grep -n -e "$1" "${MEDIA}" | cut -d: -f1 | head -n 1; }
+_line() { grep -n -e "$1" "${SCRIPTS}/03-media/runtime/finalize-media.sh" | cut -d: -f1 | head -n 1; }
 t_assert_ok test "$(_line 'runtime/verify-wheels.sh &&')" -lt "$(_line 'runtime/repair-wheels.sh --free-threaded &&')"
 t_assert_ok test "$(_line 'runtime/repair-wheels.sh --free-threaded &&')" -lt "$(_line 'runtime/verify-wheels.sh --free-threaded &&')"
 t_assert_ok test "$(_line 'runtime/verify-wheels.sh --free-threaded &&')" -lt "$(_line 'runtime/free-threaded-store.sh &&')"

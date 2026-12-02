@@ -37,6 +37,14 @@ t_mktemp() {
   printf '%s\n' "${path}"
 }
 
+# Keep allocation-failure fixtures from touching paths outside their disposable roots.
+t_failed_temp_allocation() {
+  case "$1" in
+    failed) return 71 ;;
+    missing) printf '%s' "$2" ;;
+  esac
+}
+
 # t_private_tmpdir: points TMPDIR at one t_mktemp tree, so the code under test and its children cannot leave anything behind.
 t_private_tmpdir() {
   TMPDIR="$(t_mktemp -d)" || return $?
@@ -349,6 +357,12 @@ t_stop_children() {
   done
 }
 
+# t_logged <file> <command...>: run it with its output in <file>, which a subshell (t_assert_rc's) cannot lose.
+t_logged() { local file="$1"; shift; "$@" > "${file}" 2>&1; }
+
+# t_json <file> <python expression over m, the parsed file>: that value, a tuple printed space-separated.
+t_json() { "${PREFLIGHT_PYTHON:-python3}" -I -c "import json, sys; m = json.load(open(sys.argv[1])); v = ($2); print(*v) if isinstance(v, tuple) else print(v)" "$1" 2>&1; }
+
 # t_assert_eq <expected> <actual> [message]
 t_assert_eq() {
   _T_RUN=$((_T_RUN + 1))
@@ -428,6 +442,17 @@ _t_assert_file_grep() {
     _t_fail "$([ "${want}" = 0 ] && echo no || echo unexpected) /${pattern}/ in ${file}:
 $(cat -- "${file}" 2>/dev/null)"
   fi
+}
+
+# t_node_cases LABEL "NAMES" SUITE ARGS...: SUITE's cases through node-cases.mjs; a case passes on its own "ok NAME" line only.
+t_node_cases() {
+  local label="$1" names="$2" out name
+  shift 2
+  out="$(node "$(dirname "${BASH_SOURCE[0]}")/node-cases.mjs" "$@" "${names}" 2>&1)"
+  for name in ${names}; do
+    t_case "${label}: ${name}"
+    t_assert_contains $'\n'"${out}"$'\n' $'\n'"ok ${name}"$'\n'
+  done
 }
 
 t_summary() {

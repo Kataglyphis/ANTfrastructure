@@ -1,0 +1,33 @@
+---
+# Template for inventory/host_vars/<host>/private.yml, which is gitignored: addresses, users, paths and secrets.
+# A host's behaviour flags (which compose services, disabled_units, ...) go in the tracked <host>/main.yml beside it.
+#
+# Remote host (address + login):
+ansible_host: <address>
+ansible_user: <user>
+#
+# Control-node flags (what the weekly update does BEYOND apt) — any of these
+# can also be set on a remote Pi:
+# managed_compose_projects:   # nerdctl compose pull + force-recreate
+#   - linux/homeassistant/compose.yaml
+# managed_compose_services: [homeassistant]   # all but Semaphore, which runs the update
+# managed_compose_deferred_services: [semaphore]       # recreated by a timer of the host, after the run
+# (the control node itself is ansible_host: 127.0.0.1: Semaphore is a container on it)
+# manage_ansible_venv: true   # pip install --upgrade ansible (runs late)
+# report_nerdctl_upstream: true  # report-only toolchain drift check
+# stock_tasmota_devices: [<address>]   # update-tasmota.yml and report-tasmota.yml
+# bitshake_device_url: http://<address>   # update-bitshake.yml
+#
+# The weekly backup to the NAS (playbooks/backup.yml, README "Backups to the NAS"):
+# on the hub (pi-1):
+# backup_nas_share: //<nas address>/Backup
+# backup_nas_credentials: /etc/ansible-backup/nas.credentials   # root:root 0600
+# backup_age_recipients: [age1...]   # public key only
+# backup_homeassistant: true
+# backup_sqlite_snapshots:           # a database in use, snapshotted before the bundle; list dest in backup_secret_paths
+#   - {src: <volume>/database.sqlite, dest: <state dir>/database.sqlite}
+# on any host, the hub included:
+# backup_secret_paths:               # absolute paths, bundled and age-encrypted
+#   - /etc/wireguard
+# on a Nextcloud AIO host:
+# backup_nextcloud_aio_repo: /root/nextcloud_aio/borg

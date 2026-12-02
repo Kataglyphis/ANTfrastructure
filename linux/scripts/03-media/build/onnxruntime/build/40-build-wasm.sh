@@ -111,8 +111,8 @@ run_optional_flavor_pass() {
   local label="$1"
   shift
   info ">>> ${label}"
-  rm -rf "${BUILD_DIR}"
-  if "$@"; then
+  rm -rf "${BUILD_DIR}" || return $?
+  if "$@" && assert_onnx_webgpu_static_plugin "${BUILD_DIR}/${WASM_CONFIG}" ON OFF; then
     return 0
   fi
   if [ "${ORT_WEB_REQUIRED:-0}" = "1" ]; then
@@ -122,15 +122,50 @@ run_optional_flavor_pass() {
   return 1
 }
 
+# Both flavors share the plugin ABI and reduced operators; only JSPI drops the common exception flag.
+run_webgpu_flavor_pass() {
+  local _wgp_label="$1" _wgp_flavor="$2" _wgp_status=0
+  local -n _wgp_base_args="$3"
+  shift 3
+  if run_optional_flavor_pass "${_wgp_label}" \
+      "${BUILD_SH}" "${_wgp_base_args[@]}" --enable_wasm_simd --enable_wasm_threads \
+      --use_webgpu static_plugin --use_webnn "$@" --target onnxruntime_webassembly \
+      --cmake_extra_defines "CMAKE_PROJECT_TOP_LEVEL_INCLUDES=${CMAKE_PROJECT_TOP_LEVEL_INCLUDES:+${CMAKE_PROJECT_TOP_LEVEL_INCLUDES};}${SCRIPT_DIR}/lib/webgpu-factory-probe/wasm.cmake" \
+      "${REDUCED_SIZE_ARGS[@]}"; then
+    collect_wasm_artifacts "ort-wasm-simd-threaded.${_wgp_flavor}.*" || return $?
+    local revision proof_status=0
+    revision="$(git -C "${ORT_SRC_DIR}" rev-parse --verify HEAD)" || return $?
+    python3 "${SCRIPT_DIR}/lib/ort-webgpu-wasm-proof.py" record --prefix "${WASM_OUTPUT_DIR}" \
+      --source-ref "${ORT_VERSION}" --source-revision "${revision}" --config "${WASM_CONFIG}" \
+      --flavor "${_wgp_flavor}" --cmake-dir "${BUILD_DIR}/${WASM_CONFIG}" || proof_status=$?
+    if [ "${proof_status}" -ne 0 ]; then
+      if [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${proof_status}"; fi
+      warn "${_wgp_label}: no valid compiled-product/factory receipt; shared cache remains unaccepted"
+    fi
+  else
+    _wgp_status=$?
+    if [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${_wgp_status}"; fi
+    warn "${_wgp_label} failed before its proof; no flavor receipt was published"
+  fi
+  return 0
+}
+
 collect_wasm_artifacts() {
   local pattern="$1"
   shift
   local names=(-name "$pattern")
   for pattern in "$@"; do names+=(-o -name "$pattern"); done
-  find "${BUILD_DIR}/${WASM_CONFIG}" -type f '(' "${names[@]}" ')' -print0 | xargs -0 cp -t "${WASM_OUTPUT_DIR}/" 2>/dev/null || true
+  local status=0
+  # The build leaves each loader's pre-rewrite copy as *.mjs.bak; it must never reach a site.
+  find "${BUILD_DIR}/${WASM_CONFIG}" -type f ! -name '*.bak' '(' "${names[@]}" ')' -print0 | xargs -0 cp -t "${WASM_OUTPUT_DIR}/" 2>/dev/null || status=$?
+  if [ "${status}" -ne 0 ] && [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${status}"; fi
+  return 0
 }
 
 mkdir -p "${WASM_OUTPUT_DIR}"
+_wasm_revision="$(git -C "${ORT_SRC_DIR}" rev-parse --verify HEAD)"
+python3 "${SCRIPT_DIR}/lib/ort-webgpu-wasm-proof.py" reset --prefix "${WASM_OUTPUT_DIR}" \
+  --source-ref "${ORT_VERSION}" --source-revision "${_wasm_revision}" --config "${WASM_CONFIG}"
 rm -rf "${BUILD_DIR}" || true
 
 info ">>> Pass 1: SIMD + Threads"
@@ -147,21 +182,15 @@ collect_wasm_artifacts "ort-wasm-simd-threaded.jsep.*" "ort-wasm-simd-threaded.w
 
 # ORT's CMake names the WebGPU outputs .asyncify/.jspi itself; the ort.webgpu*/ort.jspi* bundles load them.
 if [ "${ORT_WASM_WEBGPU_FLAVORS}" = "true" ]; then
-  if run_optional_flavor_pass "Pass 3: WebGPU (asyncify)" \
-      "${BUILD_SH}" "${COMMON_ARGS[@]}" --enable_wasm_simd --enable_wasm_threads \
-      --use_webgpu --use_webnn --target onnxruntime_webassembly \
-      "${REDUCED_SIZE_ARGS[@]}"; then
-    collect_wasm_artifacts "ort-wasm-simd-threaded.asyncify.*"
-  fi
-
-  if run_optional_flavor_pass "Pass 4: WebGPU (JSPI)" \
-      "${BUILD_SH}" "${JSPI_COMMON_ARGS[@]}" --enable_wasm_simd --enable_wasm_threads \
-      --use_webgpu --use_webnn --enable_wasm_jspi --target onnxruntime_webassembly \
-      "${REDUCED_SIZE_ARGS[@]}"; then
-    collect_wasm_artifacts "ort-wasm-simd-threaded.jspi.*"
-  fi
+  run_webgpu_flavor_pass "Pass 3: WebGPU (asyncify)" asyncify COMMON_ARGS
+  run_webgpu_flavor_pass "Pass 4: WebGPU (JSPI)" jspi JSPI_COMMON_ARGS --enable_wasm_jspi
 else
   info "Skipping WebGPU wasm flavor passes (ORT_WASM_WEBGPU_FLAVORS=${ORT_WASM_WEBGPU_FLAVORS})"
+fi
+
+# A site ships the web output without the wheel, the only other copy of ORT's license texts.
+if compgen -G "${WASM_OUTPUT_DIR}/*.wasm" >/dev/null; then
+  cp "${ORT_SRC_DIR}/LICENSE" "${ORT_SRC_DIR}/ThirdPartyNotices.txt" "${WASM_OUTPUT_DIR}/"
 fi
 
 info "WASM artifacts in ${WASM_OUTPUT_DIR}"

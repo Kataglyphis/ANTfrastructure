@@ -159,15 +159,23 @@ function Sync-FlutterArtifactTree {
     )
 
     Write-BuildLog -Context $Context -Message "Syncing fast local $Kind artifacts ($Source) back to host ($Destination)..."
+    # A log of the copy alone, so a failure names robocopy's own ERROR lines instead of only its exit code.
+    $log = Join-Path ([IO.Path]::GetTempPath()) "robocopy-sync-$Kind-$PID.log"
     $copyArgs = @('/XF') +
         $ExcludeFiles + @('/XD') + $ExcludeDirectories +
-        @('/NFL', '/NDL', '/NJH', '/NJS', '/nc', '/ns', '/np', '/LOG:nul')
+        @('/NFL', '/NDL', '/NJH', '/NJS', '/nc', '/ns', '/np', "/LOG:$log")
     $copyExit = Invoke-BuildArtifactCopy -Source $Source -Destination $Destination -Arguments $copyArgs
-    if ($copyExit -ge 8) {
-        Write-BuildLogWarning -Context $Context -Message "robocopy sync-back of $Kind artifacts to '$Destination' failed (exit code $copyExit); host copy may be incomplete."
-    }
     # Robocopy's success codes 1-7 must not trip the caller's exit-code gate.
     $global:LASTEXITCODE = 0
+    $errors = @()
+    if (Test-Path -LiteralPath $log) {
+        if ($copyExit -ge 8) { $errors = @(Get-Content -LiteralPath $log | Where-Object { $_ -match '\bERROR\b' } | Select-Object -First 3) }
+        Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+    }
+    if ($copyExit -ge 8) {
+        $detail = if ($errors.Count) { ' robocopy: ' + (($errors | ForEach-Object { $_.Trim() }) -join ' | ') } else { '' }
+        "robocopy sync-back of $Kind artifacts to '$Destination' failed (exit code $copyExit); the host copy is incomplete.$detail"
+    }
 }
 
 function Sync-FastLocalArtifactsToHost {
@@ -190,14 +198,19 @@ function Sync-FastLocalArtifactsToHost {
     )
 
     # CMake state is tied to its directory and generator, so the host receives only artifacts.
-    Sync-FlutterArtifactTree -Context $Context -Source $BuildRoot -Destination $OriginalBuildRoot -Kind 'build' `
+    $failures = @(Sync-FlutterArtifactTree -Context $Context -Source $BuildRoot -Destination $OriginalBuildRoot -Kind 'build' `
         -ExcludeFiles @('*.obj', '*.tlog', '*.lastbuildstate', '*.idb', '*.ilk', '*.pdb', '.ninja*', 'CMakeCache.txt') `
-        -ExcludeDirectories @('*.dir', 'CMakeFiles', 'x64_x64-ClangCL*')
-    if (-not [string]::IsNullOrEmpty($CargoTargetDir) -and -not [string]::IsNullOrEmpty($HostRustTargetDir)) {
-        Sync-FlutterArtifactTree -Context $Context -Source $CargoTargetDir -Destination $HostRustTargetDir -Kind 'Rust' `
+        -ExcludeDirectories @('*.dir', 'CMakeFiles', 'x64_x64-ClangCL*'))
+    # Cargokit may build into its own target directory, so a fast Rust tree that never appeared has nothing to deliver.
+    if (-not [string]::IsNullOrEmpty($CargoTargetDir) -and -not (Test-Path -LiteralPath $CargoTargetDir -PathType Container)) {
+        Write-BuildLog -Context $Context -Message "No fast local Rust artifacts at $CargoTargetDir; nothing to sync back."
+    } elseif (-not [string]::IsNullOrEmpty($CargoTargetDir) -and -not [string]::IsNullOrEmpty($HostRustTargetDir)) {
+        $failures += @(Sync-FlutterArtifactTree -Context $Context -Source $CargoTargetDir -Destination $HostRustTargetDir -Kind 'Rust' `
             -ExcludeFiles @('*.rlib', '*.rmeta', '*.d', '*.o') `
-            -ExcludeDirectories @('.fingerprint', 'build', 'deps', 'incremental')
+            -ExcludeDirectories @('.fingerprint', 'build', 'deps', 'incremental'))
     }
+    # The delivery, not a live mirror: a file left behind (bit 8) leaves the host running the previous build.
+    if ($failures.Count -gt 0) { throw ($failures -join ' ') }
 }
 
 # A pub-activated dartdoc: the SDK-bundled 9.0.4 crashes on Flutter apps (_stripDocImports), >= 9.0.9 does not.

@@ -9,7 +9,7 @@ case "${1:-}" in
     echo "Validate that a media build stage produced actual output (shared libs,"
     echo "binaries, headers) before downstream stages consume it."
     echo ""
-    echo "Stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu,"
+    echo "Stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn,"
     echo "        onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core,"
     echo "        ffmpeg, gstreamer, libcamera, app-wheels, sizes, media-inputs"
     exit 0
@@ -128,6 +128,40 @@ report_prefix_sizes() {
   echo "" >&2
 }
 
+# <module> <label>: both entry points ORT's plugin loader calls, through the probe the plugin builds share (every plugin stage runs in the RUN that mounts it).
+verify_plugin_ep_exports() {
+  local so="$1" label="$2" sym
+  # shellcheck source=../build/onnxruntime/build/plugin-ep-exports.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../build/onnxruntime/build/plugin-ep-exports.sh"
+  for sym in CreateEpFactories ReleaseEpFactory; do
+    if plugin_ep_module_has_export "${so}" "${sym}"; then pass_check "${label} exports ${sym}"
+    else fail_check "${label} does not export ${sym}"; fi
+  done
+}
+
+# <module> <label>: ORT 1.31's in-tree CUDA module exports both plugin entry points too; only its GetProvider bridge tells the legacy EP from the plugin.
+verify_no_legacy_bridge() {
+  if plugin_ep_module_has_export "$1" GetProvider; then fail_check "$2 exports the legacy GetProvider bridge: the in-tree EP, not the plugin"
+  else pass_check "$2 has no GetProvider bridge"; fi
+}
+
+# <prefix> <in-tree module glob> <plugin prefix>: an in-tree provider beside its plugin would be a second EP of the same kind.
+refuse_in_tree_provider() {
+  if find "$1/lib" -maxdepth 1 -name "$2" -print -quit 2>/dev/null | grep -q .; then
+    echo "FAIL [${STAGE}]: ${2%\**} in ${1##*/}: that EP ships as the plugin in $3"
+    exit 1
+  fi
+}
+
+# <prefix> <module> <label>: a plugin EP tree: the module, its provenance and licence texts, and the two exports the loader looks up by name.
+verify_plugin_ep_tree() {
+  local prefix="$1" so="$2" label="$3"
+  verify_shared_lib "${prefix}/lib" "${so}" "${label}"
+  verify_file_nonempty "${prefix}/provenance.txt" "${label} provenance"
+  verify_dir_not_empty "${prefix}/licenses" "${label} licence texts"
+  verify_plugin_ep_exports "${prefix}/lib/${so}" "${label}"
+}
+
 case "${STAGE}" in
   onnxruntime-cpu)
     PREFIX="${PREFIX:-/usr/local/lib/onnxruntime-cpu}"
@@ -135,23 +169,7 @@ case "${STAGE}" in
     verify_shared_lib "${PREFIX}/lib" "libonnxruntime.so*" "libonnxruntime.so"
     verify_dir_not_empty "${PREFIX}/include" "ONNX Runtime CPU include dir"
     verify_file_exists "${PREFIX}/include/onnxruntime/core/session/onnxruntime_c_api.h" "ONNX Runtime C API header"
-    # A QNN provider needs its backend libs beside it; no provider means QNN is off.
-    if find "${PREFIX}/lib" -maxdepth 1 -name 'libonnxruntime_providers_qnn.so*' -type f 2>/dev/null | grep -q .; then
-      # shellcheck source=linux/scripts/01-core/qnn-sdk.sh
-      source "${BASH_SOURCE[0]%/*}/../../01-core/qnn-sdk.sh"
-      _qnn_verifier_source_status=$?
-      [ "${_qnn_verifier_source_status}" -eq 0 ] || exit "${_qnn_verifier_source_status}"
-      unset _qnn_verifier_source_status
-      if ! declare -F qnn_has_runtime_libraries >/dev/null; then
-        printf 'ERROR: QNN verifier requires qnn_has_runtime_libraries from qnn-sdk.sh\n' >&2
-        exit 1
-      fi
-      if ! qnn_has_runtime_libraries "${PREFIX}/lib" 'libQnn*.so'; then
-        echo "FAIL [${STAGE}]: libonnxruntime_providers_qnn.so present but no libQnn*.so staged — QNN runtime missing"
-        exit 1
-      fi
-      echo "PASS [${STAGE}]: QNN EP present, backend libs staged"
-    fi
+    refuse_in_tree_provider "${PREFIX}" 'libonnxruntime_providers_qnn.so*' /usr/local/lib/onnxruntime-ep-qnn
     ;;
 
   onnxruntime-genai)
@@ -193,15 +211,28 @@ case "${STAGE}" in
       "${PREFIX}/lib:libonnxruntime_genai*.so*" || true
     verify_file_exists "${PREFIX}/include/ort_genai.h" "GenAI C++ header" || true
     verify_file_exists "${PREFIX}/include/ort_genai_c.h" "GenAI C header" || true
+    verify_file_exists "${PREFIX}/licenses/onnxruntime-genai/LICENSE" "GenAI LICENSE" || true
+    verify_file_exists "${PREFIX}/licenses/onnxruntime-genai/ThirdPartyNotices.txt" "GenAI ThirdPartyNotices" || true
+    # A static llguidance links its crates in, so their texts come with it (CON327).
+    if [ -e "${PREFIX}/licenses/onnxruntime-genai/llguidance-LICENSE" ]; then
+      verify_file_exists "${PREFIX}/licenses/onnxruntime-genai/llguidance-crates/manifest.json" "llguidance crate licence manifest" || true
+    fi
+    # Linked statically, so a shared copy is dead weight (CON328).
+    if compgen -G "${PREFIX}/lib/libllguidance*" > /dev/null; then
+      fail_check "GenAI install ships an unused llguidance shared library: $(ls "${PREFIX}/lib/"libllguidance*)"
+    fi
     ;;
 
   onnxruntime-gpu)
     PREFIX="${PREFIX:-/usr/local/lib/onnxruntime-gpu}"
-    if [ "${ENABLE_NVIDIA:-false}" != "true" ] && [ "${ENABLE_AMD:-false}" != "true" ]; then
-      echo "SKIP [${STAGE}]: GPU disabled"
+    if [ "${ENABLE_NVIDIA:-false}" != "true" ]; then
+      echo "SKIP [${STAGE}]: no ONNX Runtime GPU build (the rocm variant's GPU EP is the plugin MIGraphX EP)"
       exit 0
     fi
     verify_dir_not_empty "${PREFIX}" "ONNX Runtime GPU output dir"
+    verify_plugin_ep_exports "${PREFIX}/lib/libonnxruntime_providers_cuda.so" "CUDA plugin EP"
+    verify_no_legacy_bridge "${PREFIX}/lib/libonnxruntime_providers_cuda.so" "CUDA plugin EP"
+    refuse_in_tree_provider "${PREFIX}" 'libonnxruntime_providers_tensorrt.so*' /usr/local/lib/onnxruntime-ep-tensorrt
     ;;
 
   onnxruntime-ep-amdgpu)
@@ -210,14 +241,29 @@ case "${STAGE}" in
       echo "SKIP [${STAGE}]: AMD disabled"
       exit 0
     fi
-    verify_shared_lib "${PREFIX}/lib" 'libmigraphx-ep.so' "MIGraphX plugin EP"
-    verify_file_nonempty "${PREFIX}/provenance.txt" "plugin EP provenance"
-    verify_dir_not_empty "${PREFIX}/licenses" "plugin EP licence texts"
-    # The loader looks these two up by name; a module without them registers nothing.
-    for sym in CreateEpFactories ReleaseEpFactory; do
-      if readelf --dyn-syms -W "${PREFIX}/lib/libmigraphx-ep.so" 2>/dev/null | grep -qE " ${sym}(@@[A-Za-z0-9_.]+)?$"; then pass_check "plugin EP exports ${sym}"
-      else fail_check "plugin EP does not export ${sym}"; fi
-    done
+    verify_plugin_ep_tree "${PREFIX}" libmigraphx-ep.so "MIGraphX plugin EP"
+    ;;
+
+  onnxruntime-ep-qnn)
+    PREFIX="${PREFIX:-/usr/local/lib/onnxruntime-ep-qnn}"
+    if [ ! -f "${PREFIX}/lib/libonnxruntime_providers_qnn.so" ]; then
+      if [ "${TARGET_ARCH:-${TARGETARCH:-}}" = arm64 ]; then fail_check "arm64 builds the plugin QNN EP, but ${PREFIX}/lib/libonnxruntime_providers_qnn.so is missing"; exit 1; fi
+      echo "SKIP [${STAGE}]: no plugin QNN EP (arm64-only)"
+      exit 0
+    fi
+    verify_plugin_ep_tree "${PREFIX}" libonnxruntime_providers_qnn.so "plugin QNN EP"
+    verify_shared_lib "${PREFIX}/lib" 'libQnnHtp.so' "QAIRT HTP backend beside the plugin"
+    verify_dir_not_empty "${PREFIX}/licenses/qairt" "QAIRT licence text"
+    ;;
+
+  onnxruntime-ep-tensorrt)
+    PREFIX="${PREFIX:-/usr/local/lib/onnxruntime-ep-tensorrt}"
+    if [ "${ENABLE_NVIDIA:-false}" != "true" ] || [ "${ENABLE_TENSORRT:-true}" = "false" ]; then
+      echo "SKIP [${STAGE}]: no plugin TensorRT EP (ENABLE_NVIDIA=${ENABLE_NVIDIA:-false}, ENABLE_TENSORRT=${ENABLE_TENSORRT:-true})"
+      exit 0
+    fi
+    verify_plugin_ep_tree "${PREFIX}" libonnxruntime_ep_tensorrt.so "plugin TensorRT EP"
+    verify_dir_not_empty "${PREFIX}/licenses/protobuf" "protobuf licence text beside the plugin"
     ;;
 
   onnxruntime-pkgconfig)
@@ -361,7 +407,7 @@ case "${STAGE}" in
 
   *)
     echo "ERROR: Unknown verification stage: ${STAGE}" >&2
-    echo "Known stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core, ffmpeg, gstreamer, libcamera, app-wheels, armnn, sizes, media-inputs" >&2
+    echo "Known stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn, onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core, ffmpeg, gstreamer, libcamera, app-wheels, armnn, sizes, media-inputs" >&2
     exit 1
     ;;
 esac

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
@@ -18,6 +19,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import quality_report
 import quality_report_compare as compare
+import quality_report_github as github
 from quality_report_model import CODE, HIGHER, LOWER, Item, Metric
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
@@ -116,6 +118,10 @@ class Grading(unittest.TestCase):
 class Checkouts(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="quality-report-"))
+        # uv drops its lock files in TMPDIR, which the suite runner reports as leftovers.
+        (self.tmp / "tmp").mkdir()
+        self.addCleanup(os.environ.__setitem__, "TMPDIR", os.environ.get("TMPDIR", tempfile.gettempdir()))
+        os.environ["TMPDIR"] = str(self.tmp / "tmp")
         self.hub = repo(self.tmp, "hub", {"tools/hub.sh": "hub_only() {\n  echo hub\n}\n"})
 
     def tearDown(self) -> None:
@@ -137,6 +143,20 @@ class Checkouts(unittest.TestCase):
         self.assertIn("quality-report: verdict=regressed regressed=1", out)
         self.assertIn("REGRESSED duplicated_blocks 0 -> 1", out)
         self.assertRegex((root / "logs/code-quality/queue.md").read_text(), r"- tools/[ab]\.sh:1 ")
+
+    def test_oversized_rust_function_regresses_and_dart_test_main_does_not(self) -> None:
+        body = "".join(f"    let v{i} = {i};\n" for i in range(79))
+        test_main = "void main() {\n" + "".join(f"  test('t{i}', () {{}});\n" for i in range(85)) + "}\n"
+        root = repo(self.tmp, "c", {"src/lib.rs": "fn small() {\n}\n", "test/a_test.dart": test_main})
+        rc, out = run(root, self.hub)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.measured(root)["functions_over_80_lines_extra_languages"]["value"], 0)
+        shutil.copy(root / "logs/code-quality/measurements.json", self.tmp / "before.json")
+        (root / "src/lib.rs").write_text("fn small() {\n}\nfn big() {\n" + body + "}\n")
+        git(root, "add", "-A")
+        rc, out = run(root, self.hub, "--compare", str(self.tmp / "before.json"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("REGRESSED functions_over_80_lines_extra_languages 0 -> 1", out)
 
     def test_moved_set_member_holds(self) -> None:
         root = repo(self.tmp, "c", {"tools/s.sh": f"#!/usr/bin/env bash\n{MARKER}\nx=1\n"})
@@ -186,6 +206,32 @@ class Checkouts(unittest.TestCase):
                           metrics["tests_skipped.unit"]["value"]), (1, 1))
         self.assertIn("- out/junit.xml:4 a.two", (root / "logs/code-quality/queue.md").read_text())
 
+    def test_only_code_and_comments_count_as_suppressions(self) -> None:
+        allow, noqa, lint, ignore = "#[al" + "low(", "# no" + "qa", "NO" + "LINT", "// " + "ignore:"
+        files = {
+            "src/lib.rs": (f'const RAW: &str = r#"{allow}unsafe_code)]"#;\n'
+                           f'const PLAIN: &str = "{allow}unsafe_code)]";\n'
+                           f"// {allow}x)]\n/* {allow}y)] */\n{allow}dead_code)]\nfn unused() {{}}\n"),
+            "tools/a.py": f'x = "{noqa}"\ny = """\n{noqa}\n"""\nz = 1  {noqa}: E501\n',
+            "tools/s.sh": f"#!/usr/bin/env bash\necho '{MARKER}'\n{MARKER}\nx=1\n",
+            "fixtures/m.json": f'{{"text": "{allow}unsafe_code)]"}}\n',
+            "lib/a.dart": f"final s = '{ignore} x';\n{ignore} unused_local\nvar t = 1;\n",
+            "src/a.cc": f'const char* s = "{lint}";\nint x = 1;  // {lint}\n',
+        }
+        root = repo(self.tmp, "c", files)
+        rc, out = run(root, self.hub)
+        self.assertEqual(rc, 0, out)
+        metrics = self.measured(root)
+        counts = {slug: metrics[f"suppressions.{slug}"]["value"]
+                  for slug in ("rust_allow", "no_qa", "shellcheck_disable", "dart_ignore", "no_lint")}
+        self.assertEqual(counts, dict.fromkeys(counts, 1))
+        rust, noqa = (metrics[f"suppressions.{slug}"]["members"] for slug in ("rust_allow", "no_qa"))
+        self.assertIsInstance(rust, list)
+        self.assertIsInstance(noqa, list)
+        assert isinstance(rust, list) and isinstance(noqa, list)
+        self.assertIn("dead_code", " ".join(map(str, rust)))
+        self.assertIn("E501", " ".join(map(str, noqa)))
+
     def test_agents_drift_is_measured_with_its_rows(self) -> None:
         files = {"AGENTS.md": "# AGENTS.md\n", "l.txt": "", "d/p.md": "# page\n",
                  "quality-report.toml": '[docs]\nbuild_list = "l.txt"\nsource = "d"\n'}
@@ -200,6 +246,12 @@ class Checkouts(unittest.TestCase):
         rc, out = run(root, self.hub)
         self.assertEqual(rc, 0, out)
         self.assertIn("not-collected: agents_drift_findings (no AGENTS.md)", out)
+
+    def test_agents_drift_without_a_docs_table_is_not_collected(self) -> None:
+        root = repo(self.tmp, "c", {"AGENTS.md": "# AGENTS.md\n", "tools/a.sh": "a() {\n  :\n}\n"})
+        rc, out = run(root, self.hub)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("not-collected: agents_drift_findings (no [docs] build_list and source)", out)
 
     def test_malformed_compare_is_incomplete(self) -> None:
         root = repo(self.tmp, "c", {"tools/a.sh": "a() {\n  :\n}\n"})
@@ -219,6 +271,52 @@ class Checkouts(unittest.TestCase):
                          {"value": 0, "unit": "pairs", "better": "lower", "class": "code"})
         self.assertIn("verify_code_dupes.py", row["source"])
         self.assertIn("No nonzero", (root / "logs/code-quality/queue.md").read_text())
+
+
+class Download(unittest.TestCase):
+    """`gh run download` replaced by a fake that refuses as often as told; the pause is recorded, not slept."""
+
+    def fetch(self, refusals: int, tries: int = github.DOWNLOAD_TRIES) -> tuple[list[list[str]], list[float], Exception | None]:
+        calls: list[list[str]] = []
+        slept: list[float] = []
+
+        def gh_run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            calls.append(argv)
+            Path(argv[argv.index("-D") + 1], "measurements.json").write_text("{}")
+            refused = len(calls) <= refusals
+            return subprocess.CompletedProcess(argv, 1 if refused else 0, "", "HTTP 503: refused" if refused else "")
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                unittest.mock.patch.object(github, "_gh", lambda: "gh"), \
+                unittest.mock.patch.object(github.subprocess, "run", gh_run), \
+                unittest.mock.patch.object(github.time, "sleep", slept.append):
+            dest = os.path.join(tmp, "previous")
+            try:
+                github.download("o/r", 42, "code-quality-measurements", dest, tries=tries)
+            except github.Broken as exc:
+                self.assertFalse(os.path.exists(dest), "a refused download leaves no partial directory")
+                return calls, slept, exc
+            self.assertTrue(os.path.isfile(os.path.join(dest, "measurements.json")))
+            return calls, slept, None
+
+    def test_a_download_refused_once_is_tried_again_after_the_pause(self) -> None:
+        calls, slept, failed = self.fetch(1)
+        self.assertIsNone(failed)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(slept, [github.DOWNLOAD_PAUSE_S])
+
+    def test_a_download_refused_every_time_is_broken_after_three_tries(self) -> None:
+        calls, slept, failed = self.fetch(99)
+        self.assertEqual(len(calls), github.DOWNLOAD_TRIES)
+        self.assertEqual(github.DOWNLOAD_TRIES, 3)
+        self.assertEqual(slept, [github.DOWNLOAD_PAUSE_S] * 2, "the pause comes between tries only")
+        self.assertIn("HTTP 503: refused", str(failed))
+        self.assertIn("gh run download 42 -n code-quality-measurements", str(failed))
+
+    def test_a_caller_with_its_own_loop_asks_once(self) -> None:
+        calls, slept, failed = self.fetch(99, tries=1)
+        self.assertEqual((len(calls), slept), (1, []))
+        self.assertIsNotNone(failed)
 
 
 if __name__ == "__main__":

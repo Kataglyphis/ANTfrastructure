@@ -188,6 +188,7 @@ host user's. As root, GNU tar also restores an archive's owners, and one beyond 
 subuids fails the extraction (Flutter's `gradle-wrapper.tgz` carries uid 397546: `Cannot change
 ownership to uid 397546, gid 5000: Invalid argument`), so `TAR_OPTIONS=--no-same-owner` goes with
 the user. A Windows host (Rancher) and CI, whose runner is uid 1001 itself, need neither.
+`run-in-ci-image.sh` passes both by itself when the engine reports `rootless` and no `--user` is given.
 
 ## Optional Ubuntu Apt Mirror Workaround
 
@@ -329,8 +330,8 @@ library the installed files need goes to `lib/<PRIVATE_DIR>`, found through `$OR
   from patching wheel-matched `libonnxruntime*.so*` files after the install-time provenance check.
   Verify the finished AppImage against the wheel as well as the staged tree.
 - Never `lib/` itself: `ldconfig` would serve a bundled `libstdc++` to every program.
-- Only the top-level project's call counts: AccelerANTgine, embedded in OmniAccelerANT's plugin by
-  `add_subdirectory`, would otherwise rewrite the Flutter bundle, chain ORT included.
+- Only the top-level project's call counts: a project embedded by `add_subdirectory` (AccelerANTgine
+  in OmniAccelerANT's plugin, until it left) would otherwise rewrite the consumer's bundle, chain ORT included.
 
 **Every bundled ELF needs its own `$ORIGIN` RUNPATH, because RUNPATH is not transitive.** It serves
 the direct dependencies of the file that carries it, nothing else: a plugin the executable
@@ -361,6 +362,11 @@ for, and by default an `$ORIGIN` RUNPATH to them.
 - **`--relocatable`** counts a RUNPATH entry only inside the bundle: an image path such as
   `/opt/gstreamer/lib` resolves in the image and is dead on the target. **`--no-runpath`** copies
   and patches nothing else; **`--check`** copies nothing and fails on what a finished bundle lacks.
+- **`--library-path DIR[:DIR...]`** names bundle directories that every launcher hands the loader.
+  A library there resolves ahead of any RUNPATH, as `ld.so` searches it; a link out of the bundle
+  does not count. The entries follow the census's rules: relative, physical, inside the bundle.
+  A ROCm Python bundle states its `capi` this way, because the plugin MIGraphX EP there must stay
+  unpatched ([python-app-bundles.md](python-app-bundles.md#linux-gpu-bundles)).
 
 | Bundle | Options |
 | --- | --- |
@@ -370,6 +376,24 @@ for, and by default an `$ORIGIN` RUNPATH to them.
 Run against OmniAccelerANT's Flutter and ObservANT walkers and OxidANT's host-libcamera walker on
 bundles of `:latest`'s own libraries (2026-10-19), each call above produced the same files, byte for
 byte. Suite `tests/test-elf-closure.sh`; the `packaging.elf-closure-*` mutations prove it.
+
+### The ELF hardening gate
+
+`06-packaging/verify-elf-hardening.sh FILE[:executable|library][:fortify|no-fortify]...` reads each
+shipped ELF with `readelf` and requires PIE (an executable's type DYN with an INTERP segment), a
+`GNU_RELRO` segment, BIND_NOW, a `__stack_chk_fail` import and, unless the spec says `no-fortify`, a
+`__*_chk` import from `_FORTIFY_SOURCE`. It prints one `hardening ok:` line per file with what it
+found, one `hardening FAIL:` line per missing property, and exits 1 on any; 2 is a usage error.
+`Hardening.cmake` gives GCC and Clang on Linux the PIE and `-z relro -z now` half (CON294:
+BeschleunigerBallett had linked with neither, while AccelerANTgine had set them itself). A consumer
+extracts its packages and names the ELFs, as AccelerANTgine's `verify-package-hardening.sh` does;
+a binary that calls nothing `_FORTIFY_SOURCE` can bound, such as a small demo, takes `no-fortify`.
+`tests/test-verify-elf-hardening.sh` compiles a hardened fixture and one per missing property.
+Its PE twin is `Assert-PeHardening -Path <files> [-NoCfg <leaf names>]` in
+`windows/scripts/modules/WindowsPeHardening.Common.psm1`: it reads each file's DllCharacteristics
+and throws naming every PE without DYNAMIC_BASE, NX_COMPAT, HIGH_ENTROPY_VA (PE32+) or GUARD_CF,
+the bit BeschleunigerBallett's binaries lacked before CON290; `-NoCfg` waives CFG for a
+third-party DLL built without it. `windows/scripts/tests/PeHardening.Tests.ps1` holds it on synthetic PEs. Six refusal mutations check the required bits, header offset and fatal verdict; they do not inspect a real linked consumer binary.
 
 ### glibc travels, and a newer host glibc wins
 
@@ -396,6 +420,42 @@ outlived the `exec` as a stray child of the program, which Python's `forkserver`
 Python app bundle puts the same launcher on its interpreter
 ([`python-app-bundles.md`](python-app-bundles.md#the-images-glibc-travels)).
 
+### Immutable native helpers
+
+A helper whose compiled bytes are part of a package proof must retain those bytes during
+relocation. Call `kataglyphis_install_linux_closure(LOADER PRIVATE_DIR <name> TARGETS <targets>
+IMMUTABLE_HELPERS <installed-relative-path>...)`. A helper installed in `libexec/` or `lib/`
+belongs in this list; ordinary executable `TARGETS` are resolved under the install bindir.
+Library-only targets are supported when the call supplies immutable helpers. Embedded projects
+still leave their parent's install tree alone. Consumers can require
+`COMMAND kataglyphis_linux_immutable_helpers` before using the new argument with a pinned Hub.
+
+The shared `bundle-loader.sh --preserve-bytes BUNDLE LIB-DIR EXECUTABLE...` leaves a launcher at
+each selected path and moves its original ELF to `LIB-DIR/<basename>-bin`. `--beside` keeps the
+native file next to its launcher as `<basename>.bin`. Both loader branches use the private library
+directory without patching the helper's RUNPATH. `--external-library-path` additionally retains
+nonempty host SDK directories after that private directory. Without this opt-in, a helper's host
+loader receives only the private library directory. Arguments and worker exit statuses survive
+both branches. Legacy RPATH is refused because it takes precedence over the launcher's path.
+
+Helpers must be regular executable files inside the bundle. Library directories must also stay
+inside it. CMake requires literal relative paths without traversal and unique helper basenames;
+existing native payloads refuse replacement. Rerunning the same launcher policy is idempotent;
+changing byte-preservation policy requires freshly staged executables.
+
+CMake wraps helpers before its ordinary launcher and ELF closure steps, protects each exact
+private native path, then compares its hash with the original staged helper. The one generated
+AppImage patcher combines those basenames with optional ORT preservation. Its shared
+`patchelf-keep-glibc.sh --keep-name BASENAME` option is repeatable and checks only the final target
+argument, so a similarly named flag value cannot suppress an unrelated patch.
+
+`bash linux/scripts/tests/test-linux-immutable-helpers.sh --output-dir NEW_ABSOLUTE_DIR` retains
+the real fixture's build logs, relocated trees and TGZ/DEB outputs. The default invocation cleans
+its temporary directory. These checks prove transport and stage-to-package byte identity for the
+fixture. Consumers must separately compare their successful build artifact with every finished
+package payload, including AppImages, and exercise installed DEBs and actual AppRun. The helper
+transport authenticates no source and proves neither GPU inference nor complete licences.
+
 ### ONNX Runtime providers and host SDK paths
 
 Source `linux/scripts/06-packaging/ort-runtime-bundle.sh` and call
@@ -404,6 +464,10 @@ It stages the two chain ORT aliases and, for a GPU variant, the shared provider 
 MIGraphX provider. It checks all requested inputs before writing and copies their bytes unchanged.
 The caller must prove provenance, match all staged ORT files to their wheel, and carry its license
 texts. Staging does not test a GPU or make vendor runtime libraries available.
+An AMD package `--protect`s the staged plugin module in its closure, because its checks compare
+the module with the image's byte for byte; the closure then gives it no `$ORIGIN` RUNPATH (its own
+names image paths only), and the package's G6 call states the launcher's library path instead
+([`consumer-image-contract.md`](consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime)).
 
 `bundle-loader.sh --external-library-path` preserves nonempty `LD_LIBRARY_PATH` entries for host
 SDK libraries while putting the bundle's private library directory first. It supports either the
@@ -413,12 +477,45 @@ without the option must be restaged. Specify the vendor libraries separately as 
 an empty path element never adds the current directory to the loader search. The staging and closure
 suites exercise these behaviors, but do not establish GPU compatibility or runtime redistribution.
 
+`bundle-loader.sh --library-path DIR[:DIR...]` puts bundle directories on both glibc paths of the
+launcher: after `<lib>` in the bundled loader's `--library-path`, and in an exported
+`LD_LIBRARY_PATH` for the host-glibc `exec`, which takes no option. With `--external-library-path`
+they sit between `<lib>` and the host's entries. The entries follow the census's rules, so the path
+the closure and G6 are told is the one the launcher writes. A rerun with another path is refused.
+
+`bundle-loader.sh --gcc-unwinder` preloads the bundle's `libgcc_s.so.1` so GCC's unwinder owns
+`_Unwind_*` ahead of a Flutter engine's own; an AMD bundle needs it
+([the failure](failure-modes.md#a-flutter-app-on-rocm-aborts-with-filesystem_error)).
+
 `LOADER` turns `dpkg-shlibdeps` off (it reads the bundled glibc as the system's and pins
 `libc6 (<< 2.44)`), so `DEBIAN_DEPENDS` names what the system still brings; it also hands CPack's
 AppImage generator `patchelf-keep-glibc.sh`, because the generator patches every library without a
 RUNPATH, and a patched loader segfaults. AccelerANTgine's `.deb`, tarball and AppImage start on
-Debian 13 (himbeere2) and Ubuntu 26.04 this way. Without `LOADER` the packages need glibc 2.43:
+Debian 13 (a Raspberry Pi 5) and Ubuntu 26.04 this way. Without `LOADER` the packages need glibc 2.43:
 Ubuntu 26.04 and newer.
+
+Native AMD packages load the CPU ORT core and carry `libmigraphx-ep.so` separately. Source
+`ort-runtime-bundle.sh` before `ort-package-proof.sh`, then call
+`ort_package_stage_amdgpu_licenses ROOT LIB_DIR NEW_LICENSE_DIR` after staging the module.
+An optional fourth `NEW_PROVENANCE_FILE` also stages the image's original `provenance.txt`.
+Keep this file outside the exact license tree, with an existing parent inside `ROOT`.
+Pass the same fourth path to `ort_package_verify_amdgpu` when checking finished payloads.
+Missing, empty or linked originals, changed or linked payloads, escaping parents and existing
+stage targets fail. Copy failures retain their raw status; staging is not atomic.
+The destination parent must already exist inside `ROOT`; stale destinations refuse. The helper
+copies the image's complete original license tree, preserving transitive texts, and requires its
+original plugin LICENSE before writing. Allocation and copy errors retain their raw statuses.
+A native AMD package stages with this helper. It writes the layout of `stage_plugin_ep_notices`.
+It also checks the module and keeps every path inside `ROOT`. The other helper serves the Python
+bundle and other plugin roots
+([third-party-licenses.md](third-party-licenses.md#a-plugin-eps-own-texts)).
+
+Run `ort_package_verify_amdgpu ROOT LIB_DIR PLUGIN_LICENSE_DIR` on every extracted finished
+format. It refuses an escaping or different module, the legacy in-tree provider, missing or
+changed original texts and extra inventory entries. This supplements the CPU wheel's core/notice
+proof; it does not prove ELF architecture, runtime linkage, provider registration or GPU inference.
+Use `ort_package_require_program ROOT FILE` for required launchers and native companions;
+it checks regular executable files and containment, while callers bind their exact bytes separately.
 
 ### GStreamer loads from the package alone
 
@@ -482,9 +579,49 @@ each, is [`shared-script-libraries.md`](shared-script-libraries.md); among them:
 - `docs-build.sh` — Sphinx docs build helper (not to be confused with the
   `02-toolchain/python/ci_build_docs.sh` CI helper).
 - `rust-toolchain.sh` — Rust toolchain prerequisites that must not assume rustup
-  (`ensure_wasm32_target`).
+  (`ensure_wasm32_target`, `ensure_wasm_bindgen <Cargo.lock>`; see
+  [`shared-script-libraries.md`](shared-script-libraries.md#rust-toolchainsh--the-wasm32-std-and-a-locked-wasm-bindgen)).
 
 The last three were invisible until the 2026-08-08 orphan sweep: useful, and referenced by nothing,
 no doc included. None of `lib/` ships in the images (no Dockerfile copies it): consumers source it
 from their submodule, and in this repo `preflight.sh` and `flutter_checks.sh` source
 `lib/code-quality.sh`.
+
+### Cargo release metadata
+
+`linux/scripts/02-toolchain/rust/cargo_release.sh` retains its whole-workspace
+release build followed by the explicit `kataglyphis_cli` build. Set both
+`CARGO_RELEASE_WORKSPACE_MESSAGES` and `CARGO_RELEASE_CLI_MESSAGES` to capture
+their individual `--message-format=json-render-diagnostics` stdout. Both unset
+or empty preserves ordinary console output and the original Cargo arguments.
+The script declares `ANT_CARGO_RELEASE_JSON_API=1` on its second line; callers
+that require these outputs must check that marker before invoking an older pin.
+
+The two paths must identify different regular files or new files. Canonical
+aliases and existing hardlinks to the same file refuse; directories and FIFOs
+refuse before opening either output. Parent allocation and truncation precede
+the normal shared Cargo wrapper, so failed wrapper setup cannot leave stale
+metadata behind. Wrapper and Cargo failures retain their raw status, and a
+failed workspace build cannot start the CLI phase.
+
+Cargo calls remain at their original source-level phase boundaries. Wrapper
+aliases, caller bindings and alias changes after the workspace call still
+apply to the CLI; capture does not move both calls into an early parsed function.
+
+Each file contains one unfiltered Cargo stdout stream; stderr and the driver's
+own messages stay outside it. Cargo's compiler-message JSON stays in the stream.
+Use the workspace stream for a root
+native-library artifact and the later CLI stream for its final executable;
+their build-script OUT_DIRs can differ. Do not concatenate the streams or weaken
+the native-helper stager's single successful build requirement. Capturing logs
+does not authenticate source, a build, linkage, runtime behavior or licences.
+The caller still binds the final module/helper bytes and verifies finished
+packages. Stub protocol fixtures do not establish an actual workspace release.
+
+### Cargo native helper staging
+
+`linux/scripts/06-packaging/stage-cargo-native-helper.py` selects one helper build script by exact Cargo package ID and requires one selected native artifact in the same successful JSON-lines build. Supply `--messages`, `--package-id`, `--module`, `--name-env`, `--path-env`, `--target` and an existing canonical `--destination`. The two environment keys name the helper basename and full path; the latter must equal that build script's exact `out_dir` plus basename. `cargo pkgid --locked -p PACKAGE` supplies the package ID without copying a version.
+
+Capture the actual `cargo build --message-format=json-render-diagnostics` stdout; a failed, incomplete, repeated or test-only build cannot identify a packaged module. The selected helper must be a regular executable, and both native headers must match the requested Linux target. The script copies and hashes the exact helper, publishes without replacing an existing file, and prints its basename. It does not scan old Cargo directories. A copied script carries `ort_census_probe.py`, which owns its ELF identity and streaming hash helpers.
+
+The JSON belongs to the caller: this is no authenticated build or linkage attestation, complete ELF validation, runtime test or finished-package proof. Packaging must place the helper beside the actual loaded module, preserve its loader/runtime closure and verify the final files. The shared source suite uses synthetic ELF headers for selection and copy controls; an actual Cargo build and target execution are separate evidence.

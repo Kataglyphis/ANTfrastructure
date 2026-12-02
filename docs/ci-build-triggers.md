@@ -47,14 +47,16 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | `python-static.yml` | Python static analysis (reusable) | dispatch or `workflow_call` | uv-locked Ruff and ty over tracked Python; reports findings by default and gates them with `strict: true` |
 | `code-quality-report.yml` | Code quality measurements (reusable) | dispatch or `workflow_call` | rooted size, complexity, duplication and consumer-to-hub Bash/PowerShell reuse reports under ignored `logs/`; owned nonfork callers fail if their pinned Hub lacks the reuse scanner |
 | `windows-arm64.yml` | Windows arm64 · bundle device gate | daily, dispatch, and a push that touches the gate's files | a `windows-2025` job packs the published `:winarm64` runtime bundle, a `windows-11-arm` job runs `Test-Arm64Bundle.ps1` over it |
+| `windows-nsis-probe.yml` | Windows x64 · NSIS setup probe | dispatch | `Measure-NsisSetup.ps1` in the published `:winamd64` image over a release's x64 bundle ZIP: makensis version, zlib and solid-LZMA time, peak RAM and size, the 7-Zip listing, a PNG `.ico` and a silent Start-menu shortcut install; uploads `nsis-probe.json` and proves no shipped installer |
 | `llm-stack-serving.yml` | LLM stack · serving | push/PR that touches `linux/llm-stack/**` | the compose shape and the backend registry. The NAS census test left with the census tool for OrchestrANT on 2026-09-15 |
 | `submodule-pins.yml` | Submodule pins (reusable) | push/PR that touches `.gitmodules`, `third_party/**`, the pin suite, the Pester action or its shared module installer; also `workflow_call` | the submodule-pin invariant suite, including consumers that use a separate hub checkout |
 | `actions-selftest.yml` | Composite actions · self-test | push/PR that touches `.github/actions/**`, Mondays, and dispatch | the composite actions under `.github/actions/` exercised against themselves; dispatch adds the deep Windows lane |
 | `consumer-inventory.yml` | Consumers · inventory | Mondays, dispatch, and push/PR that touches its own inputs | clones every repo in `.github/consumers.json` and grades who still calls each hub entry point; files an issue when a reference dangles |
-| `ghcr-cleanup.yml` | GHCR · cleanup | Sundays, dispatch | `ghcr-prune-package.sh` deletes untagged versions no kept tag references; every tagged version stays, 14-day age guard |
+| `ghcr-cleanup.yml` | GHCR · cleanup | Sundays, dispatch | `ghcr-prune-package.sh` deletes untagged versions no kept tag references, in the public package and in the private `-stages` package; every tagged version stays, 14-day age guard |
 | `security-audit.yml` | Security audit | every push and PR to `main`/`develop`, Mondays, dispatch; also `workflow_call` | `security-audit.sh` over every tracked lockfile: push and PR fail on a new HIGH or CRITICAL finding, the rest report; uploads `security-audit.json` ([`vulnerability-scanning.md`](vulnerability-scanning.md#lockfile-audit-security-auditsh)) |
 | `sbom.yml` | SBOM | Mondays, dispatch | SBOM generation |
 | `stale-docs-check.yml` | Docs · stale check | Mondays, dispatch | stale doc references and broken script paths |
+| `ort-web-parity.yml` | Docs · ORT Web detector parity | push to `develop` that touches its files, Mondays, dispatch | DEIM on the two-cats photo in each ORT Web build of the amd64 image in headless Chrome, against the native CPU run; uploads `ort-web-parity` ([`docs-sites.md`](docs-sites.md#detector-parity-of-the-ort-web-builds)) |
 | `develop-red.yml` | Develop red · watch | twice an hour, dispatch | one `develop-red` issue per family workflow whose `develop` run is red, closed once it is green ([`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)) |
 | `develop-red-selftest.yml` | Develop red · self-test | dispatch | fails or passes as its `outcome` input says, to prove the watch |
 | `fleet-health.yml` | Fleet health · weekly | Mondays 09:00 UTC, dispatch | `fleet-health.py --clone --compare previous-run` over the four AI repos; uploads `fleet-health-json`, fails only on exit 2 and keeps one `fleet-health` issue while a code metric regresses ([`fleet-health.md`](fleet-health.md#the-workflow)) |
@@ -80,8 +82,9 @@ The `workflow_call` ones run when a caller runs:
 | `container-ci-windows.yml` | Container CI · Windows (reusable) | the family's Windows container lane: x64, and the arm64 cross lane with its arch gate and a run on `windows-11-arm` ([`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml)) |
 
 `container-ci-riscv64.yml` and `release-packages.yml` are `workflow_call` too, and
-`ci-host-speed-probe.yml`, `riscv64-sysroot-probe.yml`, `sccache-release.yml` and
-`windows-image-census-probe.yml` run only by hand (`workflow_dispatch`).
+`ci-host-speed-probe.yml`, `riscv64-sysroot-probe.yml`, `sccache-release.yml`,
+`windows-image-census-probe.yml`, `windows-arm-debugger-probe.yml` and `zstd-pull-probe.yml` (CON99) run only by
+hand (`workflow_dispatch`).
 
 ## A `skipped` job is still not a pass
 

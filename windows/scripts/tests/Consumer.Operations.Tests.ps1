@@ -6,26 +6,51 @@ Import-Module (Join-Path $PSScriptRoot 'WindowsTest.MutationCases.psm1') -ErrorA
 Import-Module (Join-Path $PSScriptRoot 'WindowsConsumer.ExecutionFixtures.psm1') -ErrorAction Stop
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -ErrorAction Stop
 
+# One fake build per outcome; $AfterEach stays a plain block, since a nested closure drops the outer one's $State.
+function Invoke-CmakeBuildOutcomes {
+    param($State, [hashtable]$Parameters, [scriptblock]$AfterEach)
+    foreach ($mode in @('success', 'nonzero', 'throw')) {
+        $State.Throw = $mode -eq 'throw'; $State.Code = if ($mode -eq 'nonzero') { 9 } else { 0 }
+        $invoke = { Invoke-MutCmakeBuildCommand -Context ([pscustomobject]@{}) @Parameters }.GetNewClosure()
+        if ($mode -eq 'success') { Assert-Equal 0 @(& $invoke).Count 'the build adds no result objects to its output' }
+        else { Assert-Throws $invoke -MessagePattern ('CMake build failed with exit code ' + $(if ($mode -eq 'throw') { 1 } else { 9 })) }
+        & $AfterEach $mode
+    }
+}
+
 function Assert-CmakeRuntimeEnvironment {
     param($State)
+    $outcomes = ${function:Invoke-CmakeBuildOutcomes}
     foreach ($debug in @($false, $true)) {
         Invoke-TestEnvironmentCases -Name PATH -Value @($null, '', 'parent path') -With @{ SCCACHE_MAX_JOBS = '1' } -AssertRestored -Body {
                 param($parent)
                 $State.Runtime = if ($debug) { [IO.FileInfo]::new((Join-Path ([IO.Path]::GetTempPath()) 'clang_rt.fixture.dll')) } else { $null }
                 $configuration = if ($debug) { 'Debug' } else { 'Release' }
                 $expected = if ($debug) { $State.Runtime.DirectoryName + ';' + $parent } else { $parent }
-                foreach ($mode in @('success', 'nonzero', 'throw')) {
-                    $State.Throw = $mode -eq 'throw'; $State.Code = if ($mode -eq 'nonzero') { 9 } else { 0 }
-                    $runtimeDirs = if ($debug) { @($State.Runtime.DirectoryName) } else { @() }
-                    $invoke = { Invoke-MutCmakeBuildCommand -Context ([pscustomobject]@{}) -BuildArgs @('--build', 'fixture build', '--config', $configuration, '--parallel', '2', '--verbose') -SanitizerRuntimeDirs $runtimeDirs }.GetNewClosure()
-                    if ($mode -eq 'success') { Assert-Equal 0 @(& $invoke).Count 'the build adds no result objects to its output' }
-                    else { Assert-Throws $invoke -MessagePattern ('CMake build failed with exit code ' + $(if ($mode -eq 'throw') { 1 } else { 9 })) }
+                $runtimeDirs = if ($debug) { @($State.Runtime.DirectoryName) } else { @() }
+                $build = @{ BuildArgs = @('--build', 'fixture build', '--config', $configuration, '--parallel', '2', '--verbose'); SanitizerRuntimeDirs = $runtimeDirs }
+                & $outcomes $State $build {
                     Assert-Equal $expected $State.Paths[-1] 'CMake runtime PATH preserves directory precedence'
                     Assert-Equal "--build|fixture build|--config|$configuration|--parallel|2|--verbose" ($State.Calls[-1] -join '|')
                 }
                 Assert-True (@($State.Logs | Where-Object { $_ -like 'ERROR: Build exception:*|PATH=dirty build path' }).Count -gt 0) 'exception diagnostics precede environment restoration'
         }.GetNewClosure()
     }
+}
+
+function Assert-CmakeBuildOutputLog {
+    param($State)
+    $outcomes = ${function:Invoke-CmakeBuildOutcomes}
+    Invoke-InTestDir { param($dir)
+        # Removed after each outcome, so an outcome that writes no log cannot pass on the one before.
+        $log = Join-Path $dir 'logs' 'windows' 'build.log'
+        & $outcomes $State @{ BuildArgs = @('--build', 'fixture build'); OutputLogPath = $log } {
+            param($mode)
+            Assert-True (Test-Path -LiteralPath $log) "the $mode build writes its output log"
+            Assert-Equal 'build output| ' ((Get-Content -LiteralPath $log) -join '|') "the build output log holds what the $mode build printed"
+            Remove-Item -LiteralPath $log
+        }
+    }.GetNewClosure()
 }
 
 function Assert-EnvironmentCaseExecution {
@@ -155,6 +180,9 @@ Describe 'Shared consumer operation policies' {
         @{ Name = 'scopes CMake runtime paths across success, failed exits and exceptions and detects bypassed restoration'
             Arguments = @{ ModuleArguments = (New-TestCmakeExecutionModuleArguments); Body = { param($state) Assert-CmakeRuntimeEnvironment $state }
                 Find = 'Invoke-WithProcessEnvironment -Environment @{ PATH = $runtimePath }'; Replace = 'Invoke-WithProcessEnvironment -Environment @{}'; Expected = 'operation restores the environment value|CMake runtime PATH' } }
+        @{ Name = 'writes the build output log across success, failed exits and exceptions and detects a dropped capture'
+            Arguments = @{ ModuleArguments = (New-TestCmakeExecutionModuleArguments); Body = { param($state) Assert-CmakeBuildOutputLog $state }
+                Find = 'Write-BuildCommandOutput -Context $Context -Capture $capture'; Replace = 'Write-BuildCommandOutput -Context $Context'; Expected = 'the build output log holds' } }
         @{ Name = 'runs every requested environment state, cleans failed cases and detects truncated matrices'
             Arguments = @{ ScriptPath = 'windows/scripts/tests/WindowsConsumer.ExecutionFixtures.psm1'; FunctionName = @('Invoke-TestEnvironmentCases'); Body = { Assert-EnvironmentCaseExecution }
                 Find = 'foreach ($sample in $Value)'; Replace = 'foreach ($sample in @($Value[0]))'; Expected = 'environment case iteration' } }
@@ -167,15 +195,20 @@ Describe 'Shared consumer operation policies' {
     )
     Invoke-TestMutationChecks -Check $operationChecks
 
-    It 'keeps Flutter advisory even for serious errors and preserves its different exclusion order and log option' {
+    It 'hands a Flutter serious error to its caller and preserves its different exclusion order and log option' {
         $module = New-TestArtifactCopyModuleArguments -Codes @(16)
         Invoke-WithFunctionModule @module -Body {
                 param($state)
                 Invoke-InTestDir { param($dir)
-                    Assert-Equal 0 @(Sync-MutFlutterArtifactTree -Context ([pscustomobject]@{}) -Source source -Destination $dir -Kind Rust -ExcludeFiles @('*.rlib') -ExcludeDirectories @('deps')).Count
-                    Assert-Equal "source|$dir|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.rlib|/XD|deps|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:nul" ($state.Calls[0] -join '|')
-                    Assert-Equal 1 $state.Warnings.Count
-                    Assert-Match 'Rust artifacts.*exit code 16' $state.Warnings[0]
+                    $log = Join-Path ([IO.Path]::GetTempPath()) "robocopy-sync-Rust-$PID.log"
+                    Set-Content -LiteralPath $log -Value @('   New Dir  3  C:\src\', '2026/11/30 12:29:00 ERROR 3 (0x00000003) Accessing Destination Directory C:\ws\target\', 'The system cannot find the path specified.')
+                    $failure = @(Sync-MutFlutterArtifactTree -Context ([pscustomobject]@{}) -Source source -Destination $dir -Kind Rust -ExcludeFiles @('*.rlib') -ExcludeDirectories @('deps'))
+                    Assert-Match '^robocopy sync-back of Rust artifacts.*exit code 16' "$failure"
+                    Assert-Match 'incomplete\. robocopy: 2026/11/30 12:29:00 ERROR 3 \(0x00000003\) Accessing Destination Directory' "$failure" 'a failure names robocopy''s own ERROR line'
+                    Assert-True (-not (Test-Path -LiteralPath $log)) 'the copy''s log is removed'
+                    Assert-Equal "source|$dir|/E|/MT:16|/R:1|/W:1|/FFT|/NOOFFLOAD|/XF|*.rlib|/XD|deps|/NFL|/NDL|/NJH|/NJS|/nc|/ns|/np|/LOG:$log" ($state.Calls[0] -join '|')
+                    Assert-Equal 1 $failure.Count
+                    Assert-Equal 0 $state.Warnings.Count
                     Assert-Equal 0 $global:LASTEXITCODE
                 }
             }

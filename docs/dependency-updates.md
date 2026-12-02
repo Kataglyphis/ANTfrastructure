@@ -98,6 +98,11 @@ remote default tips and missing direct checkouts initialize during apply. Its se
 warning can still name an uninitialized nested checkout: recursive initialization is a manual
 way to make that ordering graph complete, outside the direct-submodule update scope.
 
+Pin a verified hub SHA in one consumer with the shared helper. Run
+`python3 linux/scripts/pin-antfrastructure-submodule.py --repo <consumer> --branch <branch> --sha <full-sha>`
+from this checkout; it stages only the initialized hub gitlink after checking both remotes. Commit
+and push the consumer separately, after the hub commit is published and green.
+
 For an ordered rollout of one already published direct gitlink, use
 `pin-antfrastructure-submodule.py --repo <consumer> --branch <consumer-branch> --path <direct-path> --sha <remote-default-tip>`.
 The path must appear in tracked `.gitmodules` and the index as a gitlink; the child must already
@@ -1053,6 +1058,30 @@ The fixture `linux/scripts/tests/test-renovate-uv-exports.sh` proves dirty refus
 lock maintenance, multiple projects and rollback; it stubs uv and does not prove
 network resolution or a hosted Renovate bot's behavior.
 
+### A consumer's uv lock in the image
+
+A consumer whose lock holds a git source that builds against PyTorch (OrchestrANT's riscv64
+torchvision) cannot re-lock in an isolated build environment: that one wants `torch` from PyPI,
+which has no wheel for the pinned Python. Any new dependency makes `uv lock` resolve again and hits
+it, although the committed lock passes `uv lock --check`. Run the lock in the family Linux image,
+from the consumer's root:
+
+```bash
+bash third_party/ANTfrastructure/linux/scripts/02-toolchain/python/uv-lock-in-image.sh \
+  --no-build-isolation-package torchvision
+```
+
+It runs `uv lock` with the image's `/opt/venv` as the project environment, so the named packages
+build against the image's own torch. That venv already holds the two build tools they import.
+setuptools comes with torch. `wheel` is the copy setuptools vendors, so `import setuptools, wheel`
+succeeds, and the script runs as any user. A venv without them gets `setuptools<82` and `wheel`
+first, which needs write access, such as a throwaway container's root. The runtime-image smoke fails
+an image that loses either (`assert_build_backends` in `smoke-torch-venv.sh`). Arguments after `--`
+reach `uv lock`.
+Proven 2026-11-15 on a Pi 5: OrchestrANT with `tomli-w` added locked in 849 s, and the lock moved by
+that package alone. Keep a volume as `UV_CACHE_DIR`: the PyTorch checkout fills about 11 GB.
+`test-uv-lock-in-image.sh` covers the refusals and the order. CON272.
+
 ### Renovate builds it locally, and never says so
 
 Measured on 44.140.0 against DocumANTation before its lock maintenance, with
@@ -1314,13 +1343,13 @@ afterwards.
 
 ## Version bumping, as AGENTS.md carried it
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading, the relative links, the ONNX Runtime and Vulkan/llama.cpp notes added on 2026-09-23 and the 2026-09-25 corrections. The RULES stayed there; this is the reference behind them.
+Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading, the relative links, the ONNX Runtime and Vulkan/llama.cpp notes added on 2026-09-23 and later corrections. The RULES stayed there; this is the reference behind them.
 
 **Single source of truth: `linux/scripts/01-core/versions.env`.** Update it first.
 
-**Renovate detects, this script finishes (2026-09-11).** Every `# renovate:`-annotated key in versions.env is reported by Renovate's customManager (89 of 99 tracked; locally `renovate-local.sh --managers custom.regex`), and that same CLI's `--apply` writes the self-contained keys its file-scoped allowlist clears. `bump_versions.py` shrinks to the part no datasource can do: the paired `*_SHA256`/`*_COMMIT` refresh, the keys with no feed, the two registry digests, and the SLAVED PROTOC derivation. What is annotated and what is not (with reasons): [`docs/dependency-updates.md`](dependency-updates.md#what-is-still-not-annotated-and-why).
+**Renovate detects, this script finishes.** Every `# renovate:`-annotated key in `versions.env` and `tool-pins.env` is reported by Renovate's customManager (locally `renovate-local.sh --managers custom.regex`), and that same CLI's `--apply` writes the self-contained keys its file-scoped allowlist clears. `bump_versions.py` shrinks to the part no datasource can do: the paired `*_SHA256`/`*_COMMIT` refresh, the keys with no feed, the two registry digests, and the SLAVED PROTOC derivation. What is annotated and what is not (with reasons): [`docs/dependency-updates.md`](dependency-updates.md#what-is-still-not-annotated-and-why).
 
-**Automated sweep: `python3 docs/scripts/bump_versions.py`** (report), `--write` (safe tier), `--write-all` (report tier + paired checksum extras — extras MUST be applied together with the version, see the CUDA-hash incident note in the script). Three tiers: SAFE / REPORT / MANUAL, plus a self-audit for unclassified keys — a key counts as classified when it is in a tier, carries a `# renovate:` annotation, or matches the non-version filter.
+**Automated sweep: `python3 docs/scripts/bump_versions.py`** (report), `--write` (safe tier), `--write-all` (report tier + paired checksum extras — extras MUST be applied together with the version, see the CUDA-hash incident note in the script). `--only KEY[,KEY]` limits `--write` to those safe keys, for a bump of one tool. Three tiers: SAFE / REPORT / MANUAL, plus a self-audit for unclassified keys — a key counts as classified when it is in a tier, carries a `# renovate:` annotation, or matches the non-version filter.
 
 `bump_fetch.py` keeps checksum fallbacks limited to expected failures: an unavailable sums file advances to the next candidate, and an unavailable or invalid-JSON release digest response falls back to hashing the asset. Unexpected Python errors propagate; they must not look like missing metadata or start a large fallback download.
 
@@ -1340,6 +1369,14 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
 
 `test-bump-versions.sh` runs the audit against the real pin files, so preflight's `script-tests` catches a new SHA pin that has none of the four.
 
+The Linux source backend's `MIGRAPHX_ROCM_CMAKE_VERSION`,
+`MIGRAPHX_CK_HOST_VERSION`, `MIGRAPHX_ROCMLIR_VERSION` and
+`MIGRAPHX_ROCMLIR_DIALECT_API_VERSION` are MANUAL because their package/API values
+come from the selected MIGraphX requirements and source headers. Their three
+source checksums carry explicit `bump:hold` ownership beside each pin; re-derive
+each complete version/commit/hash tuple when the owning requirements move.
+They add no checksum exemption and do not establish a successful library build.
+
 **`bump:hold` marker:** a comment line containing `bump:hold <reason>` directly above a `KEY=` in versions.env blocks every `bump_versions.py` write for that key (reported as `HELD`); Renovate's `--apply` does not read the marker and is kept off a held key only by `.github/renovate.json`'s approval rule. Use it for pins that are **slaved to another project's internals**, not independent software — e.g. `PROTOC_VERSION`/`PROTOBUF_VERSION` must match LiteRT-LM's internal `protobuf.cmake` pin (auto-bumping protoc to latest shipped gencode its runtime `#error`s on, 2026-08-03). Re-derive held keys manually when their master pin moves.
 
 `common.sh` loads `versions.env` at load time through `load_versions_env` (`01-core/load-versions-env.sh`: parsed line by line and exported, never `source`d; a value already set in the environment wins), and `artifact-common.sh` gets it by sourcing `common.sh`. Per-Dockerfile ARG defaults are safety nets and should match.
@@ -1349,14 +1386,17 @@ After changing versions:
    ARGs BEFORE regenerating the snapshot — no second pass needed; `--check` to verify)
 2. (step 1 already runs `docs/scripts/generate-website-licenses.py --write`, the
    website /openSourceLicenses page; run it alone only when nothing else changed)
-3. **Refresh the matching `*_SHA256` pins in versions.env** (pwsh zip / git installer /
-   nuget / CUDA / cuDNN / ollama / binaryen / hadolint / actionlint — each key's comment
-   documents its fetch command; GitHub releases expose per-asset digests on
-   `https://api.github.com/repos/<owner>/<repo>/releases/tags/<tag>`) — then re-run
-   step 1: several of these pins are also Dockerfile ARG defaults
+3. **Refresh the matching `*_SHA256` pins** in `versions.env` (pwsh zip / git installer /
+   nuget / CUDA / cuDNN / ollama) or in `tool-pins.env` for host tools (binaryen / hadolint /
+   actionlint). Each key's comment documents its fetch command; GitHub releases expose
+   per-asset digests on `https://api.github.com/repos/<owner>/<repo>/releases/tags/<tag>`.
+   Then re-run step 1: several of these pins are also Dockerfile ARG defaults
    (`PWSH_ZIP_SHA256`, `GIT_WINDOWS_INSTALLER_SHA256` in `windows/Dockerfile.base`),
    and `--check` fails until they match.
-4. Update `docs/linux-cross-builds.md`, `docs/linux-build-basics.md`, `docs/project-info.md`, and `AGENTS.md`
+4. Leave marked version numbers in the docs alone: step 1 rewrites every inline version marker
+   under `docs/`, in `README.md` and in `AGENTS.md`. Its `--check` names a stale gcc or clang
+   literal in `linux-cross-builds.md`, `linux-build-basics.md` or `AGENTS.md`; fix that line by
+   hand, or name the key instead of the number.
 5. Verify ARG consistency: `bash linux/scripts/01-core/verify-arg-consistency.sh`
    (also enforces that every versions.env-named ARG has a safety-net default in its file)
 6. Rebuild affected stages (base→tooling, compiler→sdk, media→libs, android→SDK/NDK)
@@ -1373,11 +1413,16 @@ invalidate `windows/scripts/patches/llvm/*.patch`, which are written against
 23.1.0's `AArch64InstrInfo.cpp` (they still apply to 23.1.5);
 `Invoke-SourcePatch` stops loudly on one that no longer applies.
 
-ONNX Runtime bump note (2026-09-23, 2026-10-13): four things follow `ONNXRUNTIME_VERSION`.
+ONNX Runtime bump note (2026-09-23, 2026-10-13): five things follow `ONNXRUNTIME_VERSION`.
 - `ORT_WEBGPU_WINDOWS_DAWN_VERSION` and its SHA256 (`bump:hold`) are the Dawn tag
   ORT's own `cmake/deps.txt` names. Re-derive both from that `dawn` row; the rocm
   onnx stage refuses a deps.txt that names another tag, so a forgotten pair fails
   loudly, never silently.
+- `ORT_DNNL_WINDOWS_VERSION` and `ORT_DNNL_WINDOWS_COMMIT` (`bump:hold`) are the oneDNN
+  tag ORT's `cmake/external/dnnl.cmake` clones (`DNNL_TAG`) and that tag's commit
+  (`git ls-remote https://github.com/uxlfoundation/oneDNN refs/tags/<tag>`). The amd64
+  onnx stage refuses a `DNNL_TAG` other than the pin before it builds, and a built
+  checkout at another commit before it stages `dnnl.dll`.
 - `Build-OpencvFromSource.ps1` and `Build-GstreamerFromSource.ps1` carry ORT
   defaults next to `Build-OnnxFromSource.ps1`'s. `sync_versions.py --write` moves
   all three, and `SourceBuild.PinParity` flags one left behind.
@@ -1429,6 +1474,36 @@ each with its oracle, since neither vendor lists versions:
 Following LiteRT main means "the newest the consumer that uses it has validated", not the newest
 Samsung or Qualcomm have uploaded (Samsung served v1.2.1 while LiteRT pinned v1.2.0 on
 2026-11-05); a hand pin ahead of the oracle is reported as behind until the oracle catches up.
+
+### What one call does not move
+
+Both modes end with `bump_versions.py --audit-coverage --coverage-brief`. It places every pin-file
+key in one class:
+
+| class | who moves it |
+|---|---|
+| `renovate`, `bump`, `bump extra` | one call |
+| `report`, `report extra` | only `--write-all` |
+| `hand` | a person: MANUAL, a wheel group, a `FOLLOWS` or a `STANDALONE` row |
+| `checksum`, `not a version` | graded by other audits |
+
+A `bump extra` is a key quoted in its owner's spec. It counts only as far as that spec writes it.
+
+The brief report names two risks. **Drift** is a set `FOLLOWS` pin whose owner one call moves.
+Renovate bumps `ONNXRUNTIME_VERSION`, and ORT's Dawn tag stays. A held drift pin says so.
+A commit its owner fixes becomes a safe-tier spec. The sweep runs after Renovate in the same
+call. So `spec_llvm_commit` and `spec_tvm_commit` read the tag Renovate just wrote, and
+`LLVM_COMMIT` and `TVM_COMMIT` move with it. `spec_libvpx_meson_commit` takes the head of
+the branch the new GStreamer's `vpx.wrap` names, and hashes its archive. It runs once per
+GStreamer version: `LIBVPX_MESON_GSTREAMER_VERSION` records the last one, so a moving branch
+alone never re-keys the Windows media build. `spec_ffmpeg_tag_commit` reads the FFmpeg tag
+and moves `FFMPEG_TAG_COMMIT` with its archive's stream hash, `FFMPEG_SHA256`. The ORT and
+GenAI rows of `source-pins.txt` take their tag and commit from `versions.env` through
+`sync_versions.py`, which the same call runs. The full report also lists every version one call does not move.
+
+A key in no class fails the audit, and so does a stale `FOLLOWS` or `STANDALONE` row. The
+Renovate run then exits 2. `--audit-unclassified` uses the same classes, so a new `_COMMIT`,
+`_ASSET` or `ORT_*` pin no longer passes as a non-version.
 
 ## Pins, and why Node is one of them
 
@@ -1498,7 +1573,7 @@ dependencies without making report or dry-run modes mutate this baseline.
 at a vulnerable version (markdown-it 15.0.2 → 15.0.3, GHSA-gfr2-rv44-r23c and GHSA-vfgh-jcmw-g37q,
 2026-10-21). Drop an entry once a Renovate bump depends on the fixed version itself.
 The current tracked Renovate release pins fixed markdown-it directly, so its former override is gone.
-Renovate 44.212.0 still pins glob 13.0.6 and minimatch 10.2.6, so those two are overridden for its own dependency only
+Renovate 44.239.1 still pins glob 13.0.6 and minimatch 10.2.6 (checked 2026-11-14), so those two are overridden for its own dependency only
 (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4) and stays.
 
 Dependabot grades the committed npm lock, not the live CLI cache. A newer CLI may resolve a
@@ -1536,6 +1611,12 @@ Two guards keep it that way:
   counted, on one `skipped by design` line.
   Any NOT CHECKED row exits 1, including report mode, and `--apply` stops before
   changing a file.
+- `lockfile-only` is one of those by-design skips. Renovate's uv processor adds
+  every package that only `uv.lock` names, as `depType: uv.lock` with that reason;
+  nothing in a manifest pins it, Renovate looks one up only for a vulnerability
+  alert, and lock maintenance is what moves it. Measured 2026-11-14 with Renovate
+  44.239.1 on BeschleunigerBallett: 41 such rows made the report exit 1 and
+  `--apply` refuse all 13 of its real updates, until this skip was counted.
 - `test-renovate-annotations.sh` parses every annotated value with the scheme its
   annotation names and fails on one that does not parse, before any run.
 
@@ -1971,9 +2052,14 @@ Every consumer tracks `.github/renovate.json`, a thin wrapper at
 `scripts/linux/renovate-local.sh` or `scripts/renovate-local.sh`, and a caller of
 the shared read-only `renovate-entrypoint.yml` workflow. The hub's
 `verify_renovate_entrypoint.py <repo-root>` checks those tracked files and invokes
-the wrapper's `--help` with a hub checkout to prove delegation without running a
-dependency lookup. CI runs the same gate on push and pull request; it never
-applies dependency updates.
+the wrapper's `--help` with a hub checkout to prove delegation. Syntax and
+static delegation errors refuse the wrapper before that invocation: a wrapper
+which drops arguments could otherwise turn `--help` into a real dependency
+lookup. Valid wrappers still require the help probe. This ordering check does
+not sandbox arbitrary wrapper code or prove live datasource access. The
+regression fixture records execution with a local marker; it never bootstraps
+Renovate merely to test missing forwarding. CI runs the same gate on push and
+pull request; it never applies dependency updates.
 
 ### The fleet is found, not written down
 
@@ -2323,6 +2409,11 @@ regex manager's `currentDigest` capture:
   shared key must exist on the lagging lane) and `custom.nuget`
   (`dist.nuget.org/tools.json`, `ReleasedAndBlessed` only -- the same filter
   `bump_versions.py` applies).
+* **`custom.nsis`** reads nsis-dev/nsis's GitHub tags, keeps only the
+  `v<major><two-digit minor>` shape (`v313`) and writes it as `NSIS_VERSION`'s
+  `3.13`. `bump_versions.py spec_nsis` reads the same tags, and before it pins
+  `NSIS_WINDOWS_ZIP_SHA256` it checks the SourceForge zip against the SHA1
+  SourceForge publishes, the only digest upstream gives.
 * **`versioning=regex:...` now covers every tag shape `extractVersion` cannot
   transform** -- FFmpeg's `n9.0`, Freetype's `VER-2-14-3`,
   gobject-introspection's `GOBJECT_INTROSPECTION_1_86_0`,
@@ -2563,3 +2654,51 @@ all nine, `uv` included (`renovate-fixtures.sh`). `uv lock` was also run once fo
 real against a copy of OrchestrANT's own `pyproject.toml` and `uv.lock` (278
 packages resolved, `ruff v0.16.4 -> v0.16.5`, 42 lines of `uv.lock` rewritten);
 no suite repeats that run.
+
+## Renovate driver invariants
+
+Rules for the Renovate drivers and the update writers. Each item is one rule.
+
+- Renovate drivers require `renovate-cli.sh` and `renovate-git.sh` beside `renovate-say.sh`. The local driver also requires `renovate-node.sh`, `renovate-submodules.sh` and `renovate-uv-exports.sh`. `renovate_planner.py` carries `renovate_uv_exports.py`. Preserve dry-run, rollback and nonempty-list policies.
+- Reject invalid Renovate entrypoints before executing their help probe. Valid wrappers still require the live delegation check.
+- Exact `--submodule-path` selections filter writes only. Retain the complete direct-gitlink scan and reject unknown or repeated paths.
+- Gradle wrapper updates change only the version in one distribution URL. Duplicate properties and checksum-pinned archives refuse before writing.
+- A targeted family gitlink pin uses the shared helper. Pass `--path` for a direct `.gitmodules` entry other than `third_party/ANTfrastructure`.
+- Require the consumer's live remote branch, a clean initialized child and its remote default-branch tip. Stage only that gitlink.
+- Do not use `.gitmodules branch` as the target or copy the pin logic into consumers.
+- A live Renovate scan checks its own CLI first. Resolve npm's `renovate@latest` tag and install that exact release into the isolated user cache before scanning dependencies.
+- A failed lookup or install fails the run. Never report repository dependencies with an unchecked stale CLI.
+- Use a PATH Node only when its full version reaches the pinned minimum in the same major. Reuse cached Node only at the exact pin with working npm.
+- Report and dry-run modes do not rewrite the tracked Renovate pin or lock.
+- An owner-wide run uses GitHub's active, nonfork inventory. `linux/scripts/renovate-fleet.sh --github-owned` reports. Add `--apply` only under the rule above.
+- Require every eligible repo's own checkout and tracked Renovate config, wrapper and CI caller before any apply.
+- Forks and archives are outside this mode. The older sibling-only fleet remains available for offline work.
+- A complete Renovate result includes custom regex managers and successful lookups. The default manager set includes `custom.regex`. An explicit `--managers` remains exact except that `pep621` adds `custom.regex` when the Python manifest has tagged Torch/vision Git sources.
+- Live runs require a GitHub token, resolved by the shared driver, and any NOT CHECKED dependency makes the report or apply fail before writing.
+- Only source-proved non-version inputs are DESIGN. Failed lookups, invalid config and unreconciled tagged direct Git pins remain fatal.
+- OrchestrANT's Torch/vision Git URLs count as checked only when all seven custom regex lookups match the declarations. Apply projects only the pair accepted in the parent-committed hub gitlink, with wheel pins and a parsed, matching `uv.lock` in the same rollback unit.
+- Commit a moved hub gitlink before rerunning the pair update.
+- The riscv64 Torch wheelhouse uses the pinned source pair. Read Torch and TorchVision from `versions.env` or explicit build inputs.
+- Missing pins or a source-tag/version disagreement fail. A commit ref requires an explicit Torch package version.
+- The host `uv pip install` receives the package version without the source tag's `v`.
+- The default Renovate run covers every direct `.gitmodules` submodule (owner directive 2026-10-26).
+- Resolve each remote's current default branch, regardless of a local `branch =` override or a Renovate report row.
+- Report its exact tip. `--apply` initializes a missing checkout and checks out that commit even when it is many commits ahead.
+- Report and dry-run must not clone or alter a missing checkout.
+- A missing default branch or failed fetch must fail visibly, never look current.
+- Reject a symlink anywhere in a tracked submodule path before remote lookup, including a dangling link.
+- Never overwrite an ignored local file during checkout.
+- Before auto-initialization, snapshot the parent's complete local Git config. Rollback must restore it byte-for-byte, even when initialization fails before creating `.git`.
+- Restore gitlinks, checkouts and other writes too.
+- Under WSL, select Windows Git for a Windows CRLF checkout even after the last missing submodule initializes or selected files show no CRLF drift.
+- Do not recurse into nested external submodules, stage or commit gitlinks.
+- An explicit `--managers` selection still controls whether the `git-submodules` manager runs.
+- See [the submodule mechanism](dependency-updates.md#how-the-submodule-half-follows-default-branches).
+- A consumer wrapper can start from an uninitialized hub. Its copied bootstrap initializes only the tracked direct `third_party/ANTfrastructure` gitlink for a real `--apply`, before the hub driver exists to handle the rest.
+- Report and dry-run must not clone.
+- On fatal driver or initialization failure, deinitialize that bootstrap checkout, restore the parent's Git config byte-for-byte and remove only paths absent before the call.
+- Exit 2 retains the checkout for review. An incomplete rollback retains the config backup and fails visibly.
+- In WSL, use Windows Git for the index checks, initialization and deinitialization of a Windows CRLF checkout. Keep the Linux path for shell file backups.
+- Security refreshes update tracked locks as well as live tools. A Renovate baseline bump moves `tool-pins.env`, its npm manifest and lock together.
+- A setuptools bump moves the shared pin, verified arm64 wheel URL and SHA256, LiteRT hash lock and fallback defaults together. The torch `<82` compatibility pin remains separate until its build supports a newer release.
+- `bump_fetch.py` falls back only for expected network or invalid-JSON failures. Unexpected Python exceptions must propagate instead of becoming missing metadata or an unnecessary asset download.

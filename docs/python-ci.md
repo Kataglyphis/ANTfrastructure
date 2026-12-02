@@ -56,6 +56,34 @@ default is advisory for findings; `strict: true` gates them. Missing tool setup 
 an empty Python scope fails in either mode. Local entry point:
 `bash linux/scripts/python-static.sh --root <checkout> --path . --report-only`.
 
+## Compiler caching during packaging
+
+Python packaging cache prefixes stay command-scoped. With `PYTHON_BUILD_COMPILER_CACHE=on`, pass
+explicit single-executable `CC` and `CXX`, use the shared resolver and preserve callback bindings
+and raw failures. Never export the cache-prefixed compiler strings into package assembly.
+
+`PYTHON_BUILD_COMPILER_CACHE=on` opts the Linux packaging driver into the shared
+`ci-compiler-cache.sh` command scope. Supply `CC` and `CXX` as single compiler executables,
+with flags in the normal flag variables. The canonical resolver selects the cache launcher;
+missing compilers, missing core APIs, an unavailable launcher or a malformed mode fail.
+Required cache initialization immediately precedes launcher resolution and retains its raw failure;
+the site check also retains the existing advisory form for optional-core consumers.
+The default `off` retains the existing host invocation.
+
+Both project syncs (which may build editable extensions), native and cross wheel builds,
+and the free-threaded build receive temporary, shell-quoted compiler prefixes. Function
+callbacks keep their published venv/ORT state and exact arguments. The original compiler
+variables return before bundle/package assembly, including after a raw command failure.
+Do not pass prefixed multiword compiler names to packaging-time runtime discovery.
+
+Copied `ci_packaging.sh` needs `ci-compiler-cache.sh` beside it; that companion initializes
+the shared `ci-common.sh` context before exporting its build API. Cache-enabled copies also
+need the full sibling core layout, including `common.sh` and its declared companions.
+This transports the launchers; it does not prove a compile or a cache hit. Preserve actual
+cache statistics with `capture-sccache-command.sh` and drain the configured shared level
+before ending a real build. The fixture suite proves scope, quoting, raw failures and
+production call wiring without a native compiler, network, S3 service or real wheel build.
+
 ## Test artifact uploads
 
 The Linux and Windows reusable jobs keep `if: always()` on their uploads so failed
@@ -64,6 +92,21 @@ path set fails the job. Linux uploads `logs/test-results/`; Windows defaults to
 `dist/` and `logs/`. A Windows log can make that upload nonempty when `dist/`
 is missing, so the build driver still checks the distribution artifacts.
 The optional Windows lint-only call skips the build job and its upload.
+
+## How long the artifacts live
+
+Package and report artifacts of `python-ci-linux.yml`, `python-ci-windows.yml` and
+`container-ci-windows.yml` follow the calling ref. They stay 30 days on `main`, 14 on
+`develop` and 5 on any other branch or pull request. The `artifact-retention-days` input
+overrides that for one caller. Release jobs collect their files in the same run, so a
+release never needs an old artifact. A lane that has not run for longer than its window
+has no package to download; run it again.
+
+Hand-offs that only a later job of the same run reads keep 1 day: the arm64 Python stage,
+the `-tests` tree of the Windows cross lane and the `sccache-release.yml` binaries.
+Re-run the whole workflow after that, not one job. The hub's `winarm64-bundle` keeps
+2 days on its daily run and 14 on a manual candidate run, which must be promoted inside
+that window. `artifact_retention_tests.py` holds the policy.
 
 ## Positional arguments: empty means default
 
@@ -508,7 +551,10 @@ Cobertura XML with `verify-test-reports.py`. The gate requires at least one pass
 measured, covered lines in the named package. Missing or malformed reports, an all-skipped run,
 or zero package coverage fail the leg. Skipped cases are allowed when another test passed.
 `coverage-min` on `python-ci-linux.yml` sets a per-leg percentage floor; its default `0` still
-requires covered package lines. An experimental leg reports a failed check as a warning. Run the
+requires covered package lines. `coverage-extra` (`PYTHON_COVERAGE_EXTRA`, comma-separated `DIR=MIN`) measures each
+source tree beside the package, such as a `benchmarks/` directory, with its own report
+(`coverage-<leg>-<dir>.xml`) and floor; the package's report then leaves those trees out, so neither number hides
+the other. Keep a tree's own tests out with `[tool.coverage.run] omit` in `pyproject.toml`. An experimental leg reports a failed check as a warning. Run the
 same script in a separate CI job with `python3 verify-test-reports.py --junit <file> --coverage
 <file> --min-coverage 70`. The gate checks report integrity and a line percentage; it does not
 judge whether test assertions are useful or which package paths should count. Its fixture suite
@@ -531,6 +577,18 @@ Tests: `linux/scripts/tests/test-python-ci-defaults.sh`, mutations
 `python.ci-tests-runs-the-configured-testpaths`,
 `python.ci-tests-free-threaded-leg-syncs-its-own-extras` and
 `python.ci-tests-experimental-sync-failure-is-annotated`.
+
+## Mutation recipes on the pinned Python
+
+A consumer's mutation recipe runs one pytest selection against a mutated copy of the repository.
+`linux/scripts/02-toolchain/python/recipe-pytest.sh [--extra NAME]... [--] PYTEST_ARGS` runs it on
+`DEFAULT_PYTHON_VERSION`, the pinned `PYTHON_VERSION`, with the venv `uv_venv_create` and
+`uv_sync_project` build for the test leg (the chain's ORT in place of PyPI's, Trap 3), so a recipe never
+names a Python of its own. Each copy is new, so the venv lives under `$RECIPE_PYTEST_VENV_ROOT` (`/tmp`),
+synced once per Python, extras and `pyproject.toml`+`uv.lock`, behind a `flock` for parallel recipes;
+pytest then runs as `python -m pytest` from the copy's root, which imports the mutated package. Inside
+the family image only: on a bare runner PyPI has no ORT or GenAI wheel for the pinned Python, which is
+what `mutation-gates.yml`'s `in-image: true` is for. Tests: `linux/scripts/tests/test-recipe-pytest.sh`.
 
 ## The Windows build driver
 
@@ -921,7 +979,7 @@ Tests: `linux/scripts/tests/test-python-free-threaded-wheel.sh` and
 `windows/scripts/tests/PythonWheel.FreeThreaded.Tests.ps1`. Inside `:latest` the Linux suite also
 runs `prove` for real: it compiles two C extensions against `/opt/python-freethreaded` (or
 `FT_PYTHON`), one declaring `Py_MOD_GIL_NOT_USED` and one not. A host without a free-threaded
-interpreter logs a SKIP line for that case.
+interpreter logs a SKIP line for that case. The pure-wheel refusal uses a local distribution fixture and does not require host pip.
 
 ## Upgrading Python
 
@@ -992,3 +1050,12 @@ publishes it. Its registry tags stay until the conditions in
 [`AGENTS.md` § Image and tag naming](../AGENTS.md#image-and-tag-naming-published-tags)
 are met. Name `:latest`:
 [`rancher-desktop-linux-containers.md` § The image: always `:latest`](rancher-desktop-linux-containers.md#the-image-always-latest).
+
+## uv and free-threaded invariants
+
+Rules for uv installs and the free-threaded smoke pool. Each item is one rule.
+
+- Locked tool installs also require `uv-image-overlay.sh` beside `python_uv.sh`. Copied code-quality libraries carry `quality/cmake-format/{pyproject.toml,uv.lock}` and retain the Python 3.15 lexer patch.
+- Image-backed uv overlays validate the complete active lock and isolated install plan against image packages before installation. Preserve pinned runtime provenance and reject non-venv targets. Overlay and locked-tool uv calls ignore inherited project and working-directory overrides so relative paths retain their caller meaning.
+- Consumer pin checks parse pyproject TOML and ignore only uv's exclusion list. Genuine dependency pins, overrides and malformed manifests retain their fatal verdicts.
+- `uv_sync_project --only-group` excludes the project, default groups and extras. When the chain store is active, reject an unreadable lock or any ORT in it before syncing.

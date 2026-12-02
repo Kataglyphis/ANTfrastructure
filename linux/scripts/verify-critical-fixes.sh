@@ -227,6 +227,7 @@ fix8_push_retry_2026_07() {
   echo "--- Fix 8: transient push retry + per-run stage logs (2026-07) ---"
   local csb="${REPO_ROOT}/linux/scripts/01-core/cross-stage-build.sh"
   local rbf="${REPO_ROOT}/linux/scripts/01-core/runtime-build-fns.sh"
+  local rps="${REPO_ROOT}/linux/scripts/01-core/runtime-push.sh"
   local brm="${REPO_ROOT}/linux/scripts/build-runtime-manifest.sh"
 
   # Stage build+push retries transient failures.
@@ -239,11 +240,11 @@ fix8_push_retry_2026_07() {
   _bare_pushes="$(awk '
     /run .*push "\$\{tag\}"/ { if (prev !~ /retry/) c++ }
     { prev=$0 }
-    END { print c+0 }' "${rbf}")"
-  if grep -q '^runtime_push_tag()' "${rbf}" && [ "${_bare_pushes}" = "0" ]; then
-    pass "runtime-build-fns.sh pushes via runtime_push_tag (A1)"
+    END { print c+0 }' "${rbf}" "${rps}")"
+  if grep -q '^runtime_push_tag()' "${rps}" && [ "${_bare_pushes}" = "0" ]; then
+    pass "runtime-push.sh pushes via runtime_push_tag (A1)"
   else
-    fail "runtime-build-fns.sh has a bare (unretried) image push (A1 regression)"
+    fail "runtime-build-fns.sh or runtime-push.sh has a bare (unretried) image push (A1 regression)"
   fi
 
   # The multi-arch manifest push is retried too.
@@ -292,6 +293,11 @@ fix9_riscv_isaspec_and_noise_2026_07() {
     "build-gcc.sh lost the riscv64 ISA-spec pin (A2 regression)" loud _critical_source_all_grep \
     -qE '^[[:space:]]*riscv64-\*\)' "${gcc}" -q '--with-isa-spec=' "${gcc}" -q 'RISCV_GCC_ISA_SPEC-20191213' "${gcc}"
 
+  # Without the compiler default every amd64 source build silently falls back to SSE2.
+  _critical_source_verdict "build-gcc.sh sets the amd64 x86-64-v3 baseline with generic tuning (CON264)" \
+    "build-gcc.sh lost the amd64 x86-64-v3 baseline (CON264 regression)" loud _critical_source_all_grep \
+    -qE '^[[:space:]]*x86_64-\*\)' "${gcc}" -q 'X86_64_GCC_ARCH-x86-64-v3}' "${gcc}" -q 'X86_64_GCC_TUNE-generic}' "${gcc}"
+
   # The riscv64 torch-wheel fallback drops a sentinel the runtime smoke keys on.
   _critical_source_pattern "setup-torch-venv.sh writes the /opt/venv/.torch-missing sentinel (A3)" \
     "setup-torch-venv.sh lost the torch-less sentinel (A3 regression)" \
@@ -337,6 +343,8 @@ F11_GATE_CALLS=(
   "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh|ort_assert_chain_only"
   "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh|ort_assert_chain_only"
   "linux/scripts/03-media/verify-genai-ort.sh|ort_assert_chain_only"
+  "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh|ort_assert_chain_only"
+  "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh|ort_assert_chain_only"
   "linux/scripts/03-media/build/opencv/build-opencv.sh|opencv_ort_assert_configure"
   "linux/scripts/03-media/build/opencv/build-opencv.sh|opencv_ort_assert_installed"
   "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh|ffmpeg_ort_link_findings"
@@ -519,9 +527,11 @@ fix11_ort_fetch_denylist() {
   _f11_verdict "$(printf '%s\n' "${w}" | grep -E -e ': (ort_lib_path|ort_strategy|ort_skip_download|cargo_net_offline|ort_offline)=' \
       | grep -vE -e ': (ort_skip_download|cargo_net_offline|ort_offline)=(1|true)$' || true)" \
     "nothing re-arms the ort crate download (ORT_LIB_PATH/ORT_STRATEGY set at all, a skip switch set to anything but 1/true)"
+  # The parity run points a test child at the extracted package's own onnxruntime.dll; it builds nothing.
   _f11_verdict "$(printf '%s\n' "${w}" | grep -E -e ': (ort_lib_location|ort_dylib_path)=' \
-      | grep -vE -e '^(windows/Dockerfile|linux/Dockerfile\.package):' || true)" \
-    "ORT_LIB_LOCATION/ORT_DYLIB_PATH are set only by the two final images"
+      | grep -vE -e '^(windows/Dockerfile|linux/Dockerfile\.package):' \
+      | grep -vE -e '^shared/python/check_detector_parity\.py:[0-9]+: ort_dylib_path=str\(stage$' || true)" \
+    "ORT_LIB_LOCATION/ORT_DYLIB_PATH are set only by the two final images (and the parity run's child, at its package)"
 }
 
 # _f11_env_writes <corpus>: "<path>:<line>: <name>=<value>" per ort-sys variable set in any syntax; value lower-cased.

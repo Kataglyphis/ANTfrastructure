@@ -29,7 +29,7 @@ are under [`windows/upstream/`](../../upstream/README.md). Do not post any of th
 without the owner saying so.
 
 Where a `.patch` could drift, the build applies it **first** and falls back to the drift-tolerant
-inline form in a `try/catch` (see `002-disable-cuda-pch` and `003-dml-clangcl-compat` in
+inline form in a `try/catch` (see `008-cuda-plugin-clangcl-force-include` and `003-dml-clangcl-compat` in
 `Build-OnnxFromSource.ps1`) — best of both: a clean diff for review, a robust net for CI.
 
 ## Static `.patch` files
@@ -40,10 +40,10 @@ All paths are `-p1`, applied to the root of the named upstream checkout. Pinned 
 | Patch | Upstream @ pinned ref | What it does | git headers |
 |-------|-----------------------|--------------|-------------|
 | `onnxruntime/001-softmax-clangcl-keywords.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `softmax.cc`: the one real ISO-646 keyword operator `or` → `\|\|` on the dispatch `if` (clang-cl in MS-compat mode treats `or` as an identifier without `<iso646.h>`). Comments left untouched. | ✅ `index` |
-| `onnxruntime/002-disable-cuda-pch.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `onnxruntime_providers_cuda.cmake`: comment out `target_precompile_headers(...)` — CUDA 13.x CCCL PCH breaks clang-cl interleaving. | ✅ `index` |
 | `onnxruntime/003-dml-clangcl-compat.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | DirectML EP (5 files) under clang-cl + `USE_DML=ON`: (#1) out-of-line `AbstractOperatorDesc` special members / `GetTensors<>()` / 4 tensor accessors past `OperatorField`'s definition to break a mutual-recursion incomplete-type (llvm #57700); (#2) drop the spurious `.##Z` token-paste in `MLOperatorAuthorImpl.cpp`'s `CASE_PROTO`; (#3) widen `Dispatch<uint32_t TSize>` → `size_t` in `DmlDFT.h`/`DmlGridSample.h`. | ✅ `index` |
 | `onnxruntime/004-tunable-severity-macro-collision.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `tunable.h`: `#undef ERROR` / `#undef VERBOSE` after the includes, so `wingdi.h`'s `ERROR` no longer expands inside `LOGS_DEFAULT` (CUDA EP). | ✅ `index` |
 | `onnxruntime/005-xqa-host-stub-sccache.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `xqa_impl_gen.cuh`: emit the XQA host stub unconditionally, because sccache's nvcc decomposition can drop the `HAS_SM80_OR_LATER` define in the host pass. Correct only for an sm80+ `CUDA_ARCHITECTURES`. | ✅ `index` |
+| `onnxruntime/008-cuda-plugin-clangcl-force-include.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `onnxruntime_providers_cuda_plugin.cmake`: the four force-include tests use `CXX_COMPILER_FRONTEND_VARIANT:MSVC` instead of `CXX_COMPILER_ID:MSVC`, so clang-cl gets `/FI` rather than GCC's `-include`. | ✅ `index` |
 | `onnxruntime/006-dml-matmul-1d-rhs.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `DmlOperatorMatMul.cpp`: give a 1-D right-hand input its padded physical shape. Upstream broadcasts from the unpadded `[n]`, which sets the `n` axis stride to 0, so every row reads `B[0]` and the result is wrong with no error (CON220). Fatal when it stops applying. | ✅ `index` |
 | `onnxruntime/007-pybind-free-threaded-define.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `onnxruntime_python.cmake`: define `Py_GIL_DISABLED=1` on the pybind target where upstream only prints that it enables free-threading. The arm64 twin failed `Assert-NinjaFreeThreadedDefine` without it; the target-scoped define recompiles no other object. Fatal when it stops applying. | ✅ `index` |
 | `opencv/001-cmake-clang-cl-compat.patch` | opencv/opencv **`OPENCV_VERSION`** | root `CMakeLists.txt` (CMP0146/CMP0148 OLD→NEW) + `cmake/FindONNX.cmake` + `cmake/OpenCVDetectCUDA{Language,Utils}.cmake` for clang-cl/CUDA compat. | ✅ `index` |
@@ -62,6 +62,7 @@ All paths are `-p1`, applied to the root of the named upstream checkout. Pinned 
 | `gstreamer/003-onnxinference-wide-model-path.patch` | gstreamer/gstreamer **`GSTREAMER_VERSION`** | `gstonnxinference.c`: convert the model path to UTF-16 on Windows. Upstream passes a `gchar *` where `ORTCHAR_T` is `wchar_t`, so every session fails with a garbled path; the build's `-Wno-incompatible-pointer-types` hides the warning. Fatal when it stops applying. | ✅ `index` |
 | `gstreamer/002-libvpx-clangcl-simd-flags.patch` | gstreamer/meson-ports/libvpx **`LIBVPX_MESON_COMMIT`** | root `meson.build`: use the per-file `-mssse3`-style flags under clang-cl, whose MSVC argument syntax otherwise selects the empty MSVC table and fails with `requires target feature`. Applied by meson through the wrap's `diff_files`. | ✅ `index` |
 | `gstreamer/001-ges-commit-rename.patch` | gstreamer/gstreamer **`GSTREAMER_VERSION`** | `ges-validate.c`: `#define _commit ges__commit` before clang-cl's `-FIio.h` force-include exposes a colliding CRT `_commit`. | ✅ `index` |
+| `pytorch/001-torchvision-host-sccache.patch` | pytorch/pytorch **`PYTORCH_VERSION`** | `torch/utils/cpp_extension.py`: opt torchvision's Windows HIP build into its host C++ compiler launcher. The patched source belongs to PyTorch; `TORCHVISION_VERSION` does not select it. | no `index` |
 
 `cpython/001-short-clang-compiler-id.patch` was dropped with CPython 3.14.8, whose `PC/pyconfig.h`
 names clang by `major.minor.patch` itself (`_Py_CLANG_COMPILER`); `Build-ToolchainAll.ps1` still refuses
@@ -110,7 +111,19 @@ pwsh -File windows/scripts/tests/Test-PatchesApplyClean.ps1
 pwsh -File windows/scripts/tests/Test-PatchesApplyClean.ps1 -Versions @{ ONNXRUNTIME = 'v1.28.0' }
 ```
 
-The script reads the pinned refs from `versions.env`; its `$defaultRefs` are only the fallback
-when that file is absent. A new patch directory needs a `$repoMap` entry, or the check reports
-FAIL for it. CI runs the same check as the `patch-drift` job of
+The script reads the pinned refs from `versions.env`; its defaults are only the fallback
+when that file is absent. A new patch directory needs a `Get-PatchRepoMap` entry and its
+source pin in `Get-PatchRefs`, or the check reports FAIL for it. Local accounting fixtures
+check every current static patch's mapping, source-pin selection and explicit override
+precedence before any clone; they do not prove upstream application. CI runs the real check as the `patch-drift` job of
 `.github/workflows/windows-x64.yml`, on every change under `windows/` or to `versions.env`.
+
+ONNX first tries the configured Microsoft release, then the full original commit from the
+reviewed ROCm mirror only after clone failure. Both transports require the configured commit
+and `VERSION_NUMBER` before a clone enters the cache; a successful but wrong primary identity
+fails immediately. Sparse checkout, Git apply and GNU patch dry runs remain mandatory.
+If a clone still cannot be obtained, a confirmed HTTP 404 is reported as `NOT CHECKED` to
+distinguish unavailability from a reachable clone failure. Both statuses leave this required
+gate red: the diagnostic is not patch-application evidence. CON280 remains open for maintained
+private mirrors. Local fixtures cover identity, fallback and verdict accounting; the real
+upstream check supplies separate network and patch-application evidence.
