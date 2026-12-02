@@ -398,6 +398,19 @@ ROCm has the same question, unanswered. `amdrocm-core-dev10.0` pulls all 25 gfx 
 (~19.6 GiB) because nothing selects. Per-gfx metapackages are the largest single size win there:
 [`linux-accelerator-images.md` § ROCm](linux-accelerator-images.md).
 
+## A GPU package's host runtime
+
+A consumer's GPU package ships the chain ORT and its provider, never the vendor runtime
+(`ort_assert_no_bundled_host_runtime`): the host brings it, at the versions the image builds against.
+
+| Package | The host needs |
+| --- | --- |
+| NVIDIA (`cuda`) | driver 590.44 or newer, CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda --> and cuDNN <!-- generated:cudnn -->9.27.0.42<!-- /generated:cudnn --> runtime libraries |
+| AMD (`migraphx`) | a driver ROCm <!-- generated:rocm -->10.1<!-- /generated:rocm --> supports ([matrix](https://rocm.docs.amd.com/en/latest/compatibility/compatibility-matrix.html)), ROCm <!-- generated:rocm -->10.1<!-- /generated:rocm --> with HIP and MIGraphX <!-- generated:migraphx -->2.18.0<!-- /generated:migraphx --> |
+
+Without them the package's own device is refused with the first library the loader cannot open
+(`libcublasLt.so.13: cannot open shared object file`); `cpu` still runs.
+
 ## The GPU runtime gate
 
 `check_gpu_runtime` (`linux/scripts/06-packaging/check-gpu-runtime.sh`) runs in the runtime smoke

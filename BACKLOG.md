@@ -3121,6 +3121,12 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       needs the image's CUDA GenAI build, and GenAI's DirectML path loads `D3D12Core.dll` from its own directory
       (`Build-OnnxGenaiFromSource.ps1` copies it into the GenAI install). Done when the GPU candidates of
       OmniAccelerANT stage them and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU.
+      What each GPU package's decode runs on today (read 2026-12-02; OmniAccelerANT's receipt records it in
+      `results.json`): Linux NVIDIA ships the image's CUDA-built `libonnxruntime-genai.so` without
+      `libonnxruntime-genai-cuda.so`, which a `cuda` decode loads; Windows NVIDIA ships `onnxruntime-genai.dll`
+      without `onnxruntime-genai-cuda.dll`; Windows AMD (`dml`) lacks `D3D12Core.dll`
+      beside it; Linux AMD has no GenAI route: OxidANT's `genai::Provider` is `cpu`, `cuda` or `dml`
+      (OxidANT BACKLOG, *GenAI on MIGraphX*).
 - [ ] **CON333 — the shipped GenAI's llguidance carries anyhow 1.0.98 and crossbeam-epoch 0.9.18 until the next image
       build** [S, ★★★]. llguidance 94fa3912's `Cargo.lock` pins RUSTSEC-2026-0190 (anyhow, fixed in 1.0.103) and
       RUSTSEC-2026-0204 (crossbeam-epoch, fixed in 0.9.20), and both link into `libonnxruntime-genai.so` and

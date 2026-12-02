@@ -45,6 +45,8 @@ INLINE_MARKER_MAP: dict[str, tuple[str, str]] = {
     "android_compile_sdk": ("ANDROID_COMPILE_SDK", "raw"),
     "android_api_level": ("ANDROID_API_LEVEL", "raw"),
     "cudnn": ("CUDNN_VERSION", "raw"),
+    "rocm": ("ROCM_VERSION", "raw"),
+    "migraphx": ("MIGRAPHX_VERSION", "raw"),
     "tensorrt": ("TENSORRT_VERSION", "raw"),
     "tvm": ("TVM_REF", "raw"),
     "ubuntu": ("UBUNTU_VERSION", "raw"),
