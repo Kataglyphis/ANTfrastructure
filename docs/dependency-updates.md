@@ -5,9 +5,12 @@ SPDX-License-Identifier: MIT
 
 # Dependency updates — Renovate, run locally
 
-**The rule, owner directive 2026-09-09:** dependency upgrades across every repo
-in the family are driven by **Renovate run as a local CLI**, through
-`linux/scripts/renovate-local.sh`. Not by hand, and not by waiting for a bot.
+**The rule, owner directive 2026-12-02:** dependency upgrades across every repo in the family
+come from two places. **The Renovate GitHub App** opens pull requests on Renovate's default schedule
+(before 4am on monday) and merges none of them. **Renovate run as a local CLI**, through
+`linux/scripts/renovate-local.sh`, reports weekly as a read-only run and applies by hand only what
+the owner chooses. A pin the App has already proposed is merged through its PR, never re-applied
+locally, or the two collide. Dependabot stays off.
 
 **The one exception, a red security advisory** (owner, 2026-10-20): when `cargo audit`, `cargo deny` or
 another advisory gate fails on a published advisory (RUSTSEC-…), fix it at once with the narrowest
@@ -175,9 +178,9 @@ agent must not rediscover the hard way:
   file it wrote back and exits non-zero. There is no switch to tolerate a stale
   lock.
 
-The Renovate GitHub App is installed nowhere in this family and will not be (owner
-decision, 2026-09-09), so this CLI is the permanent mechanism rather than a stopgap
-— and the only reader of every `renovate.json` here. Full rationale:
+The Renovate GitHub App runs on the family's repositories since 2026-12-02 (owner decision) and
+opens the scheduled PRs. This CLI stays the weekly report and the only way to apply locally, and
+it is the reader of every `renovate.json` here alongside the App. Full rationale:
 [docs/dependency-updates.md](dependency-updates.md).
 
 ## Before you change the script
@@ -210,16 +213,15 @@ anything. Since 2026-10-01 it also carries the CMake managers
 `environment: flutter:` floor with npm versioning, which every Flutter consumer
 needs.
 
-None of it runs on GitHub. **The Renovate GitHub App is installed on none of
-these repositories, and it is not going to be** — owner decision, 2026-09-09:
-"die renovate github app wird nicht installiert. benutze immer renovate cli".
+The Renovate GitHub App runs on these repositories since 2026-12-02 (owner decision) and
+opens the scheduled PRs, weekly, merging none of them. The directive of 2026-09-09 that kept it
+out was "die renovate github app wird nicht installiert. benutze immer renovate cli"; that
+decision is superseded.
 
-The configs are not wrong, and they are not idle either: all eight validate,
-plain and under `--strict`, and the local CLI reads exactly these files — the
-preset, the git-submodules manager and the grouping rules all take effect
-through it. What the family gives up is the scheduled PR and the dependency
-dashboard. What it keeps is the same answer on demand, from a tool that needs no
-permissions on the account and leaves no bot commits in the history.
+The configs are not wrong, and they are not idle either: all eight validate, plain and under
+`--strict`, and the local CLI reads exactly these files. The preset, the git-submodules manager
+and the grouping rules take effect through both tools. A pin the App has already proposed is
+merged through its PR, never applied again by hand.
 
 There is also nothing else watching. **No gate in this repository checks gitlink
 freshness** — no `verify_*.py` looks at it. That is how two nested ANTfrastructure
