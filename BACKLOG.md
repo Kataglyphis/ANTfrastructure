@@ -801,30 +801,6 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       Snapdragon device access separately. See [the current GenieX setup](docs/geniex-local-ai-setup.md).
 ## Open — Linux image (all arches)
 
-- [x] **CON238 — two test tools the images lack: cargo-mutants and pytest-timeout** [S, ★★]. Found by the audit
-      **Done 2026-11-30:** OxidANT's `rust-mutants.yml` ran every group with `:latest`'s cargo-mutants (run
-      46508210070, green), and `:winarm64` promoted from 946c1637 on 2026-11-24 carries pytest-timeout (its device
-      gate, job 138467707538, no longer prints `not in this store yet`), so OrchestrANT 175067e dropped its
-      `importorskip`. **Linux half published 2026-11-27:** the runtime smoke of `:latest` `abb3030d…` reports
-      `cargo-mutants=27.1.0` at its pin on amd64.
-      of 2026-11-12. Source work at any time; both ship with the next planned chain. Next in line (owner, 2026-11-16):
-      OxidANT's weekly `rust-mutants.yml` (`scripts/linux/run-mutants.sh`) warns and runs nothing until `:latest`
-      carries the tool.
-      1. In source since 2026-11-17: `CARGO_MUTANTS_VERSION=27.1.0` with its x86_64 SHA256, installed by
-         `install_cargo_qa_tools` on amd64 (upstream has no aarch64 Linux build), and the `cargo-qa-tools`
-         contract row expects it on amd64 and its absence on arm64. Left: a chain that publishes it.
-      2. The `:winarm64` wheel store's pinned pytest stack has no pytest-timeout
-         ([`windows-cross-builds.md` § A consumer's test runner, pinned](docs/windows-cross-builds.md#a-consumers-test-runner-pinned-con67-2026-10-06)).
-         OrchestrANT's arm64 tests install their runner offline from that store
-         (`scripts/windows/Stage-Arm64Tests.ps1`), so a pytest timeout setting would fail on the device.
-         In source since 2026-11-18: `PYTEST_WINDOWS_ARM64_PYTEST_TIMEOUT_*` pins pytest-timeout 2.4.0 (OrchestrANT's
-         lock, PyPI's SHA256), `Copy-Arm64TorchWheels.ps1` stores it and `Test-Arm64Bundle.ps1` installs and
-         imports it offline once the store carries it (a store published before says so and passes). Left: a
-         `:winarm64` publish that carries it.
-
-      Done when the Linux smoke asserts `cargo mutants --version` at its pin on a published `:latest`, and
-      `Test-Arm64Bundle.ps1` installs pytest-timeout offline from the store.
-
 - [b] **CON224 — run the GPU packages on the cards no hosted runner has** [M, ★★★]. Owner decision: the
       owner runs these, and no release to `main` until they pass. Blocked on that hardware. Hosted CI builds
       all nine GPU workflows but tests on the CPU only. Windows AMD passed on 2026-11-03/04 on an RX 9070 XT
@@ -2684,20 +2660,6 @@ The owner's decisions of 2026-11-21 on the comparison of BeschleunigerBallett's 
 OmniAccelerANT's (D1 to D12, all as recommended). Pieces two or more repos call land here first; each consumer then
 moves its pin. The consumer steps are in the three repos' BACKLOGs.
 
-- [ ] **CON291 — `ctest-run.sh --fail-on-log-pattern REGEX`** [S, ★★]. The twin of `--fail-on-skipped`: it scans only
-      this run's `LastTest*.log`, names each test whose output matches and keeps ctest's exit code; proven with a real
-      ctest. BeschleunigerBallett moves its SYNC-HAZARD scan onto it (and may add `VUID-`, 0 in green job
-      136455950642); AccelerANTgine adds `[A-Za-z0-9-]+-CRITICAL \*\*` once its NULL-bus fix lands (444 such lines per
-      Linux ctest pass today). **In source since 2026-11-21:** `ctest-run.sh --fail-on-log-pattern` reads this run's
-      `LastTest*.log` (the JUnit report cuts a passed test's output to 1 KiB), only between `Output:` and
-      `<end of output>`, with a real ctest's log as the fixture, a real-ctest case and three recipes; AccelerANTgine's
-      NULL-bus fix landed (b318e76, 0 criticals in its ctest). Left: the consumer pins and their lane calls.
-- [ ] **CON292 — an exact skip list in `Invoke-StagedTests.ps1`** [M, ★★; owner D2]. **In source since 2026-11-21:**
-      `allowed_skips` per gtest entry, two Pester cases in `StagedTests.Tests.ps1`; the hub's Windows lane is green on
-      them (run 44941605355); left: the two consumers below opt in. Opt-in per gtest entry: a skip that is not listed,
-      or a listed test that ran, fails and is named; refused on cargo, pytest and exit-code entries, so OxidANT's run
-      is unchanged. AccelerANTgine opts in with its 7 tests (a test added on 2026-11-13 has never run on Windows);
-      BeschleunigerBallett opts in with an empty list (0 Windows skips, job 136436488204).
 - [ ] **CON293 — one `::error` line per failed gate, and the named-parts pattern** [S, ★; owner D7]. **In source
       since 2026-11-21:** `gates.sh` writes `::error title=<batch>: <gate>::` and, where `$GITHUB_STEP_SUMMARY` is
       writable, a summary row for each failed gate (`test-gates-annotations.sh`, two recipes); the container action
@@ -2705,16 +2667,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       No reusable Linux C++ lane: `shared-script-libraries.md` describes BeschleunigerBallett's pattern (one step per
       part, `if: !cancelled()` plus the part's own build outcome, uploads guarded with `hashFiles`). Left: a red
       consumer run that shows the annotation.
-- [ ] **CON294 — Linux release hardening for every C++ repo** [M, ★★]. **Linux half in source since 2026-11-21:**
-      `Hardening.cmake` turns on PIE and `-z relro -z now` for GCC and Clang on Linux, and
-      `06-packaging/verify-elf-hardening.sh` is the ELF gate (`test-cmake-hardening-linux.sh`,
-      `test-verify-elf-hardening.sh`, ten recipes); AccelerANTgine calls it since 0479bd9 (its hub pin 8912128d).
-      **The PE twin in source since 2026-11-21:** `Assert-PeHardening` in `WindowsPeHardening.Common.psm1`,
-      `PeHardening.Tests.ps1` (three cases, green in the image's pwsh). Left: BeschleunigerBallett calls both, and
-      AccelerANTgine's Windows round (its step 11) calls the PE twin. AccelerANTgine's `verify-package-hardening.sh`
-      moves to `linux/scripts/06-packaging` with the binaries as arguments; `Hardening.cmake`'s Linux branch adds PIE
-      and `-z relro -z now` (BeschleunigerBallett passes none: "Hardening Linker Flags:" is empty in job
-      135983570303); a PE twin for a repo's own binaries sits beside `Read-PeLayout`.
 - [b] **CON296 — a bridge import helper for the first consumer bridge** [S-M; owner D4]. `kataglyphis_import_bridge_crate`
       beside `kataglyphis_configure_corrosion_target`: imports LOCKED, uses an unwinding profile outside Debug and
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
@@ -2883,14 +2835,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - Let `doc-dupes` also compare passages within one page; a doubled block in `code-quality-tooling.md` went
         unseen.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
-
-- [ ] **CON304 — the consumers replay the usable-CPU cases** [S, ★★]. The hub holds the rule and its cases:
-      [`shared/contracts/usable-cpus.json`](shared/contracts/usable-cpus.json), replayed by `test-usable-cpus.sh`,
-      and `genai-model-threads.py` follows it. Each binding replays the file in its own tests at its next pin,
-      and takes the smallest quota on the path to the root where it reads only its own cgroup or none:
-      - OxidANT, Rust: `kataglyphis_core::config::usable_cpus`.
-      - AccelerANTgine, C++: the count behind `shipped_ort_threads()`.
-      - OrchestrANT, Python: the count behind `shipped_intra_op_threads`.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
       --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On
@@ -3173,17 +3117,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `onnxruntime-genai.dll`. Both lanes now build the pinned llguidance as GenAI's FetchContent source with
       `shared/upstream/llguidance/patches/0001`, and `check-cargo-lock.py` refuses another version before and after
       the build. Done when `:latest`, `:winamd64` and `:winarm64` are published from a build that ran the check.
-- [x] **CON310 — stage the chain GenAI beside a consumer's ORT (TP-W2.1)** [M, ★★★]. **Done 2026-11-30:** OmniAccelerANT
-      decoded the tiny model with the installed `.deb`, AppImage and tarball on a bare Ubuntu 26.04 (run 46477723196)
-      and with the installed MSI and MSIX on x64 and arm64 (run 46487520327). The GPU parts moved to CON332.
-      No app package shipped GenAI.
-      Windows: `Get-OrtPayloadFinding` already admits GenAI under `ONNX_GENAI_ROOT`
-      (`windows/scripts/modules/WindowsOrtPayload.Common.psm1`), but `Copy-ChainOrtBeside` removes every ORT-family
-      DLL at its destination, so a GenAI staged first vanishes. `Copy-ChainGenAiBeside` (2026-11-30) runs after it;
-      llguidance is linked into the DLL. Linux needs no hub
-      stager: the app's CMake bundles `libonnxruntime-genai.so` beside ORT, and OxidANT preloads the chain ORT so
-      GenAI's absolute run path (CON307) is not used. Done when an OmniAccelerANT package decodes the tiny model on
-      a host without the image.
 - [ ] **CON311 — the live check runs inference on a published app (TP-W0.3)** [S, ★★★]. `check-live-site.js`
       checks boot, files, model bytes and isolation headers only, so nothing proves detection or text on the live
       `/app/`. Add a mode that detects two cats in `two_cats.jpg` and decodes the tiny model (`defg`) in the
@@ -3205,17 +3138,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       backlog of its own. Compile DEIM-D-FINE-N with Hailo's Dataflow Compiler, int8 calibration, a contract against
       the fp32 model; whether DEIM compiles is unknown. Blocked on the owner accepting the Dataflow Compiler's EULA.
       Done when a ModelANT release carries the HEF and its contract passes on a Pi 5 AI HAT+ 2.
-- [x] **CON316 — a token mask in `ort-web-generate.mjs` (TP-W6.7)** [M, ★★]. Done 2026-12-02: `generate({ guide })`
-      masks each draw (34c344de5), and OxidANT d86529c6's llguidance guide (`kataglyphis_text_web`) replays the tiny
-      model through `ort-web-loader-check.js --chat` in the image's Chrome: 16 of 16 cases agree, the schema case
-      `[55,256] stop`, both forced calls `pick {"n":7}` (`text-web-chrome.sh`).
-- [x] **CON339 — the browser's endpoint generate beside `ort-web-generate.mjs` (TP-W6.11)** [S, ★★]. Owner decision
-      2026-12-02 (3). Done 2026-12-02: `shared/web/javascript/endpoint-generate.mjs` (asset `web-endpoint-generate-mjs`)
-      gives `endpointGen(endpoint).generate({ messages, tools, options, signal, onText })` with the text contract's
-      calls, finish reasons, `json_schema`, `max_millis` and cancel; `test-endpoint-generate.sh` replays the three
-      OpenAI contract files against a fake fetch, 18 `docs-site.endpoint-generate-*` mutations bite. Left in the
-      consumers: OxidANT's WebAgent hands `agentRun` the turn's messages and tools and takes the endpoint's
-      `text` and `tool_calls` as its reply; OmniAccelerANT's worker takes the asset.
 - [ ] **CON327 — the chain GenAI install carries its own licence texts** [S, ★★★]. Found 2026-11-30 (TP-W2.1):
       `/usr/local/lib/onnxruntime-genai` in `:latest` and the `:winamd64` GenAI root hold no LICENSE, no
       ThirdPartyNotices.txt and no llguidance licence. The chain wheel has none either. OmniAccelerANT therefore took them
