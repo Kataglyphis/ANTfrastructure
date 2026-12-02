@@ -24,7 +24,7 @@ modules:
       query_name: example.org
       query_type: A
       valid_rcodes: [NOERROR]
-  # The pages behind Caddy (../caddy/Caddyfile): its own CA's 12-hour certificates, and 401 where a login is asked.
+  # The pages behind Caddy (../caddy/Caddyfile), checked against Caddy's root (copied by the server run); 401 where a login is asked.
   https_local_ca:
     prober: http
     timeout: 10s
@@ -32,7 +32,7 @@ modules:
       preferred_ip_protocol: ip4
       valid_status_codes: [200, 401]
       tls_config:
-        insecure_skip_verify: true
+        ca_file: /etc/caddy-trust/caddy-root.crt
   tcp_connect:
     prober: tcp
     timeout: 5s
