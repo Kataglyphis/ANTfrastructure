@@ -19,6 +19,8 @@ verify_onnxruntime_core_header() { printf 'header <%s> <%s> <%s>\n' "$@" >> "$ca
 copy_onnx_libraries_to_output() { printf 'library <%s> <%s> <%s>\n' "$@" >> "$calls"; }
 ensure_onnxruntime_symlink() { printf 'symlink <%s>\n' "$1" >> "$calls"; }
 symlink_output_libraries_into_usr_local() { printf 'publish <%s>\n' "$1" >> "$calls"; }
+# CON191's DNNL staging; test-onnx-dnnl-runtime.sh tests it, here only its call.
+stage_onnx_dnnl_runtime() { printf 'dnnl <%s>\n' "$3" >> "$calls"; }
 
 for variant in cpu amd nvidia; do
   t_case "$variant preserves both source files byte-for-byte"
@@ -29,6 +31,7 @@ for variant in cpu amd nvidia; do
   t_assert_ok cmp "${source_dir}/ThirdPartyNotices.txt" "${output}/licenses/ThirdPartyNotices.txt"
   t_assert_contains "$(cat "$calls")" "symlink <${output}>"
   t_assert_contains "$(cat "$calls")" "publish <${output}>"
+  t_assert_contains "$(cat "$calls")" "dnnl <${output}>"
 done
 
 t_case 'rebuilding replaces stale notices with the current checkout text'
