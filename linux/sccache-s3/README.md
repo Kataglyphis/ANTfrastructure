@@ -4,19 +4,19 @@ The server half of [`windows-build-resources.md` § Two cache levels](../../docs
 Every Windows build host keeps its own dufs as level 0, and a Linux chain host its disk cache
 mount. This bucket is level 1, shared by all of them, so one host's compiles are hits on the next.
 
-## As built (2026-10-15, endpoint re-resolution 2026-10-16, disk limits 2026-11-05)
+## As built
 
 | | |
 |---|---|
 | Host | Ubuntu 26.04 VPS, 4 cores, 7.7 GiB RAM; the disk is shared with Nextcloud and its Borg backups (91 GB free after the setup) |
 | Network | WireGuard split tunnel into the FritzBox: the VPS is `<s3-server-lan-ip>` (and `<ula-prefix>::216`) in the home LAN and routes only the home LAN through it, ~20 ms RTT |
 | Endpoint | The FritzBox's MyFritz name. `wg-reresolve-dns@wg0.timer` resolves it again every 30 s while the handshake is stale |
-| Store | Garage v2.5.0 as the system user `garage`, one node in zone `vps`, data and LMDB metadata in `/srv/garage`, metadata snapshot every 6 h, compression off, `MemoryMax=1G` |
+| Store | Garage v2.5.0 as the system user `garage`, one node in zone `vps`, data and LMDB metadata in `/srv/garage`, no metadata snapshots (off), compression off, `MemoryMax=1G` |
 | S3 | `http://<s3-server-lan-ip>:3900`, region `garage`; RPC on `127.0.0.1:3901`, admin API on `127.0.0.1:3903` |
-| Bucket | `sccache`, no key prefix, path-style addressing; 754,214 objects (48.9 GiB) after the seed on 2026-10-16 |
+| Bucket | `sccache`, no key prefix, path-style addressing; 754,214 objects (48.9 GiB) after the seed |
 | Keys | `sccache-client` (read and write on `sccache` only, for the clients) in `/root/sccache-s3-key.txt`; `sccache-evict` (the size cap's own) in `/etc/garage/evict-key.txt`; both 600 |
 | Firewall | ufw allows `3900/tcp` only on `wg0` from `<home-lan-cidr>`; the public IP has no listener on 3900 |
-| Size cap | every 10 minutes: over 60 GiB, delete oldest `LastModified` first down to 90 % (54 GiB); under 25 GiB free on the disk, shrink further, down to 10 GiB. Lowered from 100 GiB on 2026-11-05, when the disk had 19 GB free. Hard bucket quotas: `sccache` 70 GiB, `release-assets` 20 GiB |
+| Size cap | every 10 minutes: over 60 GiB, delete least recently used first down to 90 % (54 GiB), using read times from Garage's request log ([§ 4](#4-the-size-cap)); under 25 GiB free on the disk, shrink further, down to 10 GiB. Lowered from 100 GiB on 2026-11-05, when the disk had 19 GB free. Hard bucket quotas: `sccache` 70 GiB, `release-assets` 20 GiB |
 | Disk reserve | 5 GiB of ext4 reserved blocks (`tune2fs -r 1310720`), so a non-root writer such as Garage stops before root runs out |
 | Removed | the dufs/WebDAV service that ran there first (its unit, the port 5000 rule, its data dir) |
 
@@ -27,9 +27,8 @@ mount. This bucket is level 1, shared by all of them, so one host's compiles are
 > **Provenance.** The files here are the live server's, sent by the server session on
 > 2026-10-16, with every secret replaced by `REPLACE_ME`. The FritzBox's MyFritz name, its port
 > and its IPv6 prefix are placeholders too (`<name>`, `<port>`, `<ula-prefix>`): they point at
-> the home connection. `sccache-s3-evict` differs from the live copy in three places only: it
-> exports the key in its own statement (shellcheck SC2155), its header is one comment line, and it
-> reads the S3 address from `garage.toml`'s `[s3_api]` instead of naming it.
+> the home connection. `sccache-s3-evict` and `sccache-evict.service` are the live copies;
+> the live script was the repo's previous version with three cosmetic differences.
 > `garage.service` carries one comment line more, on its `WantedBy`.
 
 ## Files
@@ -84,9 +83,9 @@ retries every 30 s with no start limit.
 ## 2. Garage
 
 ```bash
-# Garage publishes no checksum file for this binary; this digest matched two downloads on 2026-10-15.
-curl -fL -o /tmp/garage https://garagehq.deuxfleurs.fr/_releases/v2.4.1/x86_64-unknown-linux-musl/garage
-echo "ae49f8de4aaee6b5ca305f7cbdccc8cd8a29b2804aac074649f18bfb83d0a2b6  /tmp/garage" | sha256sum -c
+# Garage publishes no checksum file for this binary; this digest matched two downloads.
+curl -fL -o /tmp/garage https://garagehq.deuxfleurs.fr/_releases/v2.5.0/x86_64-unknown-linux-musl/garage
+echo "2ff667286217cd73ebcb1c03af993822365000441dfe31a80cb64c5189a9dea8  /tmp/garage" | sha256sum -c
 sudo install -m 755 /tmp/garage /usr/local/bin/garage
 
 sudo useradd --system --home /srv/garage --shell /usr/sbin/nologin garage
@@ -149,11 +148,26 @@ it from outside, e.g. a phone off the WLAN: `curl -m 5 http://<public-ip>:3900` 
 
 ## 4. The size cap
 
-sccache never deletes an object, and a hit does not refresh `LastModified`. The cap is
-therefore oldest-written first, not least-recently-used. The script asks Garage's admin API
-for the bucket size first and lists the bucket only when it is over the cap.
+sccache never deletes an object, and a hit does not refresh `LastModified`. Deleting by upload
+date alone would remove the most used objects (LLVM, GCC, ONNX Runtime, the CUDA kernels) about
+every five days and recompile them. So every run, over the cap or not, also records reads:
+
+- Garage logs every S3 request at `info` (`<addr> (key GK…) GET /sccache/<key>`,
+  `src/api/common/generic_server.rs`). The script reads `garage.service`'s journal since its last
+  cursor and appends `<time> <key>` for each `GET` or `HEAD` to `/var/lib/sccache-evict/reads`
+  (`StateDirectory=`). Keep `RUST_LOG=garage=info` in `garage.service`, or no read is recorded.
+- On eviction an object's age is its newest read or its upload, whichever is later, and the
+  oldest go first. The reads of deleted objects are dropped; the file is compacted past
+  2,000,000 lines.
+- A hit served by a client's own WebDAV level never reaches this server. That host still has the
+  object, so missing it costs nothing there.
+- journald drops lines past its rate limit (default 10,000 per 30 s per service). Builds stay far
+  below it; dropped reads only make an object look older.
+
+The script asks Garage's admin API for the bucket size first and lists the bucket only when it
+is over the cap.
 A run frees the disk only after Garage's GC has caught up, well after the bucket size has dropped
-(2026-11-05: 230,000 objects, 21 minutes for the deletes alone).
+(230,000 objects, 21 minutes for the deletes alone).
 
 ```bash
 # s5cmd 2.3.0, checksum from the release's s5cmd_checksums.txt
@@ -177,6 +191,17 @@ backups, which nothing here limits:
 | `MIN_FREE_GB` (25), `FLOOR_GB` (10) | `sccache-evict.service` | other writers: under 25 GiB free the bucket gives up the shortfall plus 5 GiB, but not while a resync backlog over 1000 is still freeing earlier deletes |
 | Bucket quota | `garage bucket set-quotas sccache --max-size 70GiB` | an upload burst faster than eviction: Garage refuses the writes |
 | Reserved blocks | `sudo tune2fs -r 1310720 <device>` | non-root writers, Garage included, at the last 5 GiB, so root can still log in and clean up |
+| Alert | `ALERT_URL`, `ALERT_EVERY_H` (6) | nothing; it tells you. Under `MIN_FREE_GB` the script writes a `warning` to the journal and POSTs the message to `ALERT_URL`, at most once per `ALERT_EVERY_H` hours |
+
+**The alert.** Put `ALERT_URL=https://ntfy.sh/<secret-topic>` (or any URL that takes a POST body)
+in `/etc/sccache-evict.env`, root 600; the unit reads it when present. Without it the warning
+stays in the journal: `journalctl -t sccache-evict -p warning`.
+
+**Reading the log.** Each eviction logs `kept every object used since <time> (<n> h)`: the
+retention window. Compare it with how often a heavy stage is rebuilt. When the window is shorter,
+every rebuild of that stage misses, and the cap is too small for the shared working set of all
+hosts and variants. `<n> read records` of 0 logs a second, `warning` line:
+[failure-modes.md](../../docs/failure-modes.md#sccache-evict-warns-no-reads-recorded-from-garages-request-log).
 
 Set the quota only once the bucket is under it, or uploads fail until eviction catches up.
 
@@ -197,17 +222,20 @@ Taken 2026-11-05 at 19 GB free, when the bucket was over its old cap and evictio
 | Quota 70 GiB above the cap | Eviction runs late under a burst, and the quota holds without it. Between 60 and 70 GiB nothing is refused |
 | Reserve 5 GiB for root | The server stays reachable and can be cleaned up when everything else is out of space |
 | `release-assets` quota 20 GiB | Nothing evicts that bucket, so nothing else bounds it |
-| Oldest upload first, unchanged | A hit does not refresh `LastModified`, so a still-used old object can go. It costs one miss and comes back on the next upload |
+| Least recently used first (2026-11-07) | Oldest upload first deleted the most used objects about every five days, each costing a recompile of the heaviest stages. Reads come from Garage's own request log, so no object is rewritten to refresh it |
 
-Not proven live: the free-space rule has only run against stubs, and what a sccache client does when
-the quota refuses an upload was not tried.
+Not proven live: the free-space rule, the read-time eviction and the alert have only run against stubs,
+and what a sccache client does when the quota refuses an upload was not tried.
 
 **Still open, for the owner:**
 
-- Turn off Garage's metadata snapshots (5.7 GB, `metadata_auto_snapshot_interval`). The cache could
-  be rebuilt without them. It needs a Garage restart, so not during a build.
-- Move the Borg backups off this disk (38 GB). They would not survive losing it, and nothing here limits them.
-- Alert on low free space. The server tells nobody today, and Nextcloud can still fill the disk.
+- Delete the two snapshots left in `/srv/garage/meta/snapshots` (3.2 GB): `sudo rm -rf /srv/garage/meta/snapshots/2026-11-07T*`.
+  The agent's delete guard leaves that to the owner.
+- Move the Borg backups off this disk (38 GB). They would not survive losing it, and nothing here
+  limits them. Nothing in this repo can do it.
+- Raise the cap once the disk has room. Snapshots off (5.7 GB) and Borg moved (38 GB) would carry
+  `CAP_GB=100` again with `MIN_FREE_GB` still met: read `df` first, then raise the layout capacity
+  and the quota with it (`garage bucket set-quotas sccache --max-size <cap + 10>GiB`).
 
 ## 5. Check it
 
@@ -223,13 +251,36 @@ AWS_SECRET_ACCESS_KEY=wrong s5cmd --endpoint-url http://<s3-server-lan-ip>:3900 
 garage bucket info sccache                                    # size, object count and quota
 garage stats | grep 'resync queue'                            # deleted space still to come back
 df -h /srv/garage
-journalctl -t sccache-evict -n 5                              # what the last evictions removed
+journalctl -t sccache-evict -n 5                              # what the last evictions removed, and the retention window
+journalctl -t sccache-evict -p warning -n 5                   # low free space, or no reads recorded
+journalctl -u garage -n 20 | grep -c 'GET /sccache/'          # nonzero during a build: reads reach the log
+wc -l /var/lib/sccache-evict/reads                            # read records since the last eviction
 systemctl list-timers 'wg-reresolve-dns@*' sccache-evict.timer
 ```
 
 On each Windows client: `Test-HostSetup.ps1` reports `sccache S3 level reachable`. The next
 `Build-Buildkit.ps1` run prints `sccache levels: webdav -> s3`, and each sccache RUN
 ends with a `sccache-drain|` line.
+
+## 6. Bringing the live server to this repo state
+
+Applied on 2026-11-07 at 19:52 UTC, with the replaced files backed up under `/root/sccache-s3-backup-<stamp>/`.
+The script change needs no restart; the snapshot change restarts Garage, so not during a build:
+
+```bash
+sudo install -m 700 sccache-s3-evict /usr/local/sbin/sccache-s3-evict
+sudo install -m 644 sccache-evict.service /etc/systemd/system/
+sudo systemctl daemon-reload
+# optional alert: echo 'ALERT_URL=https://ntfy.sh/<secret-topic>' | sudo install -m 600 /dev/stdin /etc/sccache-evict.env
+sudo systemctl start sccache-evict.service && journalctl -t sccache-evict -n 5
+# snapshots off: delete the metadata_auto_snapshot_interval line, then
+sudo systemctl restart garage && ls /srv/garage/meta/snapshots   # remove the old snapshots once Garage is up
+```
+
+The first run reads the whole retained journal, so reads from before the install count too
+(79,860 objects, back to 2026-11-05).
+Until the next eviction the log shows nothing new; `wc -l /var/lib/sccache-evict/reads` shows
+reads arriving.
 
 ## The client side
 
