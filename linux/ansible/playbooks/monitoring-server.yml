@@ -12,7 +12,7 @@
     server_smart_hosts: >-
       {{ groups['linux'] | map('extract', hostvars) | selectattr('smart_device', 'defined')
          | map(attribute='inventory_hostname') | list }}
-    server_services: [prometheus, alertmanager, grafana, blackbox, caddy]
+    server_services: [prometheus, alertmanager, grafana, blackbox, loki, caddy]
     # Pinned grafana.com revisions; see ../../monitoring/README.md#dashboards.
     server_dashboards:
       - {file: node-exporter-full.json, id: 1860, revision: 46}
@@ -218,6 +218,27 @@
         chdir: "{{ server_repo }}"
       changed_when: false
 
+    # Caddy and Grafana read these at start only: a changed file restarts the one that reads it, and the stamp remembers it.
+    - name: Restart a service whose start-time config changed
+      ansible.builtin.shell: |
+        set -euo pipefail
+        sum="$(find {{ item.paths | join(' ') }} -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+        stamp="{{ server_generated }}/{{ item.service }}.config-sha256"
+        [ "$(cat "${stamp}" 2>/dev/null || true)" = "${sum}" ] && exit 0
+        nerdctl restart {{ item.service }} > /dev/null
+        printf '%s\n' "${sum}" > "${stamp}"
+        echo restarted
+      args:
+        executable: /bin/bash
+        chdir: "{{ server_repo }}/linux/monitoring"
+      loop:
+        - {service: caddy, paths: [caddy]}
+        - {service: grafana, paths: [grafana/provisioning]}
+      loop_control:
+        label: "{{ item.service }}"
+      register: server_restarts
+      changed_when: "'restarted' in server_restarts.stdout"
+
     - name: Prometheus answers
       ansible.builtin.uri:
         url: http://127.0.0.1:9090/-/ready
@@ -278,6 +299,7 @@
         - {port: 3444, path: /api/health}
         - {port: 9443, path: /-/ready}
         - {port: 9444, path: /-/ready}
+        - {port: 3445, path: /ready}
       register: server_https
       until: server_https.status in [200, 401]
       retries: 10
@@ -291,8 +313,8 @@
         port: "{{ item.0 }}"
         proto: tcp
         from_ip: "{{ item.1 }}"
-        comment: "{{ {'3443': 'Semaphore', '3444': 'Grafana', '9443': 'Prometheus', '9444': 'Alertmanager'}[item.0] }} over HTTPS, trusted networks only"
-      loop: "{{ ['3443', '3444', '9443', '9444'] | product(monitoring_trusted_networks) | list }}"
+        comment: "{{ {'3443': 'Semaphore', '3444': 'Grafana', '9443': 'Prometheus', '9444': 'Alertmanager', '3445': 'Loki'}[item.0] }} over HTTPS, trusted networks only"
+      loop: "{{ ['3443', '3444', '9443', '9444', '3445'] | product(monitoring_trusted_networks) | list }}"
       become: true
 
     - name: Close the plain ports the services had before Caddy

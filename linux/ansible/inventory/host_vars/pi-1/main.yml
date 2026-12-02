@@ -5,7 +5,7 @@
 managed_compose_projects:
   - linux/homeassistant/compose.yaml
 # All but Semaphore: recreating it would end the run it is in.
-managed_compose_services: [homeassistant, prometheus, alertmanager, grafana, blackbox, caddy]
+managed_compose_services: [homeassistant, prometheus, alertmanager, grafana, blackbox, loki, caddy]
 # Semaphore is recreated by a timer of the host, 90 s after the update has ended.
 managed_compose_deferred_services: [semaphore]
 manage_ansible_venv: true

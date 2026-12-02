@@ -1,0 +1,5 @@
+---
+# pi-2: a Raspberry Pi 3 with 1 GB, busy with its camera. Its address and user are in the gitignored private.yml beside this file.
+
+# Alloy took about 200 MB here (2026-12-02), a fifth of the host; the journal stays on pi-2.
+logs_to_loki: false

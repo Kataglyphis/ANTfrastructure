@@ -124,6 +124,21 @@ services:
       - ../monitoring/generated/dashboards:/var/lib/grafana-dashboards:ro
       - ./grafana-admin-password:/run/secrets/grafana-admin-password:ro
 
+  # The fleet's logs (../monitoring/README.md#logs); the hosts' Alloy pushes through Caddy on 3445.
+  loki:
+    container_name: loki
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    mem_limit: 512m
+    command: [-config.file=/etc/loki/config/loki.yml]
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - loki-data:/loki
+      - ../monitoring/loki:/etc/loki/config:ro
+
   # HTTPS for Semaphore, Grafana, Prometheus and Alertmanager (../monitoring/README.md#access).
   caddy:
     container_name: caddy
@@ -149,4 +164,5 @@ volumes:
   alertmanager-data:
   grafana-data:
   caddy-data:
+  loki-data:
   caddy-config:
