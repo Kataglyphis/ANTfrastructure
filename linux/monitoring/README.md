@@ -174,6 +174,7 @@ has a `name` (its `instance` label), a `target` (a URL, or `host:port`), a `modu
 | --- | --- |
 | `http_2xx` (default) | the page answers 2xx after redirects; an HTTPS certificate must be valid |
 | `http_self_signed` | the same, the certificate's chain unchecked; its expiry still counts (the webserver) |
+| `https_local_ca` | the Caddy pages: the chain is checked against Caddy's root (`generated/trust/`, written by the server run); 200 or 401 where a login is asked |
 | `tcp_connect` | the port accepts a connection (the NAS share, Garage, MQTT) |
 | `dns_external` | a resolver outside the home network answers a name (`internet-dns`) |
 
@@ -277,5 +278,4 @@ A power cut or an internet outage at home silences both hosts at once; only a wa
 ## Not covered
 
 Traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
-The blackbox exporter does not check Caddy's certificate either: it only tests that the pages answer.
 A power cut or internet outage at home silences pi-1 and its [watchdog](#watchdog) together.
