@@ -237,6 +237,20 @@ Add it to the inventory as in [the fleet's README](../ansible/README.md#the-flee
 night *Deploy the exporters* (02:17) sets it up and *Deploy the monitoring server* (02:47) adds it to Prometheus.
 Or start the two templates in Semaphore by hand, in that order.
 
+## Logs
+
+Loki on pi-1 keeps the systemd journal of each host for 30 days ([`loki/loki.yml`](loki/loki.yml)). It runs beside
+Prometheus and is reached through Caddy on port 3445, with the monitoring login. Grafana reads it through the Loki
+datasource (Explore, then Loki). The labels are `host`, `unit` and `level`, for example `{job="journal", host="srv-1"}`.
+
+Each host with `logs_to_loki` (by default amd64 and arm64) runs Alloy from [`files/alloy/`](../ansible/files/alloy/).
+Alloy reads `/var/log/journal` and `/run/log/journal` and pushes them to Loki. It checks Caddy's certificate against
+Caddy's own root, copied to `/etc/alloy/caddy-root.crt` by the agents run, so the login never goes to an unverified server.
+
+**Not in Loki:** the output of containers. Their logs are written as JSON files by the container engine, not to the
+journal, so Home Assistant's, Semaphore's, Caddy's and Prometheus' logs stay in their own places. sbc-1 has no Alloy
+image (riscv64), and pi-2 runs without it on purpose: Alloy took about 200 MB of its 1 GB.
+
 ## Tests
 
 Each case in `prometheus/tests/rules_test.yml` feeds made-up series to the alerts and names the ones it expects. The
@@ -262,5 +276,6 @@ A power cut or an internet outage at home silences both hosts at once; only a wa
 
 ## Not covered
 
-Logs, traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
+Traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
+The blackbox exporter does not check Caddy's certificate either: it only tests that the pages answer.
 A power cut or internet outage at home silences pi-1 and its [watchdog](#watchdog) together.

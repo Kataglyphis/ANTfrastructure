@@ -21,7 +21,7 @@ loki.source.journal "system" {
   labels        = {job = "journal", host = sys.env("FLEET_HOST")}
 }
 
-// Caddy on the monitoring host, its own CA's certificate and the monitoring's login.
+// Caddy on the monitoring host: its certificate is checked against Caddy's own root (copied by the agents run), with the monitoring's login.
 loki.write "monitoring" {
   endpoint {
     url = sys.env("LOKI_URL")
@@ -32,7 +32,7 @@ loki.write "monitoring" {
     }
 
     tls_config {
-      insecure_skip_verify = true
+      ca_file = "/etc/alloy/caddy-root.crt"
     }
   }
 }
