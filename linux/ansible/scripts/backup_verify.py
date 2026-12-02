@@ -41,7 +41,10 @@ def check_homeassistant(target: Path) -> tuple[bool, float]:
     try:
         with tarfile.open(archive) as tar:
             member = next(m for m in tar.getmembers() if m.name.lstrip("./") == "backup.json")
-            meta = json.load(tar.extractfile(member))
+            extracted = tar.extractfile(member)
+            if extracted is None:
+                return False, archive.stat().st_mtime
+            meta = json.load(extracted)
     except (tarfile.TarError, StopIteration, OSError, ValueError, TypeError):
         return False, archive.stat().st_mtime
     return bool(meta.get("name") and meta.get("date")), archive.stat().st_mtime

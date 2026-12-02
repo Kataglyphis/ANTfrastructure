@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — `backup_verify.py` passes ty again
+
+- `tarfile.extractfile` returns `None` for a member that is no regular file, and ty refused `json.load` on that
+  optional. The Home Assistant check now returns not-whole for it explicitly; before, the `TypeError` handler did.
+  `test-ansible-backup.sh` passes, and the preflight's ty gate is clean.
+
 ## 2026-12-02 — a failed llguidance crate-licence stage leaves no scratch `CARGO_HOME` behind (CON327)
 
 - `genai_install_llguidance_crate_licenses` refused through `err` before it removed its `genai-crate-licenses.*`
