@@ -110,13 +110,19 @@ def host_has_pwsh() -> bool:
     return shutil.which("pwsh") is not None
 
 
+def entry_needs_pwsh(entry: E, root: str = ".") -> bool:
+    """Whether the entry needs pwsh: its test starts it, or its target is PowerShell, which the parse check reads with pwsh."""
+    target = str(entry.get("target", ""))
+    return target.endswith((".ps1", ".psm1", ".psd1")) or needs_pwsh(str(entry["test"]), root)
+
+
 def split_pwsh(entries: Sequence[E], root: str, pwsh_here: Callable[[], bool]) -> tuple[list[E], list[E]]:
     """(entries to prove here, pwsh entries CI proves); asks the host only when an entry needs pwsh."""
-    verdict = {cmd: needs_pwsh(cmd, root) for cmd in {str(e["test"]) for e in entries}}
-    wanting = [e for e in entries if verdict[str(e["test"])]]
+    verdict = {id(e): entry_needs_pwsh(e, root) for e in entries}
+    wanting = [e for e in entries if verdict[id(e)]]
     if not wanting or pwsh_here():
         return list(entries), []
-    return [e for e in entries if not verdict[str(e["test"])]], wanting
+    return [e for e in entries if not verdict[id(e)]], wanting
 
 
 def refuse_without_pwsh(entries: Sequence[E], root: str, say: Callable[[str], None]) -> bool:
