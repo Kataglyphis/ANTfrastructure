@@ -852,3 +852,55 @@ build at 2 threads on the same Pi, with the contract's exact ids.
   dequantizes its weights first.
 - More threads do not help on the Pi's 4 cores, which the page shares with Chrome itself.
 - SwiftShader is a CPU emulation of a GPU. Its numbers say nothing about a real GPU.
+
+## Generating text over an endpoint
+
+The browser's fallback when no model is loaded: `shared/web/javascript/endpoint-generate.mjs`, shared asset
+`web-endpoint-generate-mjs`, next to `ort-web-generate.mjs`, whose option checks and `TextGenerationError` it
+imports. It posts OpenAI chat requests to `<url>/v1/chat/completions` and reads the answer under the text contract:
+
+```js
+import { endpointGen } from '../javascript/endpoint-generate.mjs';
+
+const gen = endpointGen({ url: 'http://127.0.0.1:11434', model: 'qwen3:0.6b', apiKey, headers, requestExtra });
+const result = await gen.generate({ messages, tools, tool_choice: 'auto', options: { max_new_tokens: 512, max_millis },
+  signal, onText: (piece) => postMessage({ piece }), onThinking });
+// result: { text, thinking, tool_calls: [{ id, name, arguments }], finish_reason, raw_finish_reason, prompt_tokens,
+//           completion_tokens, time_to_first_token_ms, decode_tokens_per_s, answered_by: 'endpoint', model, ids: [] }
+```
+
+- It takes messages, never token ids: the server holds the tokenizer, the template, stop strings and the grammar.
+  `promptIds` alone is `invalid_options`.
+- Messages and tools go out as [`openai-tool-calls.json`](../shared/contracts/openai-tool-calls.json) says: a call
+  `{id, name, arguments}` in OpenAI's shape, a tool's `acts` flag left out, `tool_choice` only beside tools.
+- The body is `requestExtra` first, then the caller's keys. `top_p` and `top_k` go out only above temperature 0 and
+  away from their defaults. `seed` and `stop` as given. `json_schema` becomes a strict `response_format`. A Qwen3
+  agent turns thinking off with `requestExtra: { chat_template_kwargs: { enable_thinking: false } }`.
+- It streams by default (`endpointGen(endpoint, { stream: false })` asks for a whole answer). Text pieces go to
+  `onText`, reasoning under either name to `onThinking`.
+- `finish_reason` is `stop`, `length`, `tool_calls` or `cancelled`. Any other raw reason ends as `stop`;
+  `raw_finish_reason` keeps it. A stream that ends with no reason is `generation_failed`.
+- An aborted `signal` ends it at once with `cancelled` and what arrived. `max_millis` ends an unfinished answer with
+  `length`. Without usage the completion count is the pieces read.
+- CORS is the server's concern. The browser sends `Content-Type` and, with a key, `Authorization`.
+
+Beside the option refusals of `ort-web-generate.mjs`:
+
+| `code` | When |
+|---|---|
+| `invalid_options` | no messages, no model, a URL that is not http(s), a tool that is no named function, two tools under one name, a choice naming no tool, a tool message answering no earlier call |
+| `endpoint_status` | an HTTP status of 400 or more; `status` holds it, the message the body's first 2000 characters |
+| `endpoint_unreachable` | the fetch failed |
+| `endpoint_timed_out` | no whole answer in `timeoutMillis` (default 300 s) |
+| `stream_line_too_long` | a streamed line over 1 MiB |
+| `generation_failed` | an error the server sent, a chunk that is no JSON object, a call without a name |
+
+`linux/scripts/tests/test-endpoint-generate.sh` replays the requests, whole answers and streams of
+`openai-tool-calls.json`, `openai-stream-lines.json` and `openai-chat-answers.json` in node against a fake fetch that
+splits lines across reads, then the body, every refusal, cancel, the time budget and the timeout. The
+`docs-site.endpoint-generate-*` mutations prove it. Its `template` cases are a local reader's: the server parses its
+own model's calls.
+
+OxidANT's `agentRun` (`text-web-agent.mjs`) hands `gen.generate` the WebAgent's `prompt_ids`, which an endpoint
+cannot read. The `generate` move must also carry the turn's messages and tools as OpenAI JSON, and the WebAgent must
+take the endpoint's `text` and `tool_calls` as the turn's reply instead of token ids.

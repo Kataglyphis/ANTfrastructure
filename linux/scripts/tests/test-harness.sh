@@ -444,6 +444,17 @@ $(cat -- "${file}" 2>/dev/null)"
   fi
 }
 
+# t_node_cases LABEL "NAMES" SUITE ARGS...: SUITE's cases through node-cases.mjs; a case passes on its own "ok NAME" line only.
+t_node_cases() {
+  local label="$1" names="$2" out name
+  shift 2
+  out="$(node "$(dirname "${BASH_SOURCE[0]}")/node-cases.mjs" "$@" "${names}" 2>&1)"
+  for name in ${names}; do
+    t_case "${label}: ${name}"
+    t_assert_contains $'\n'"${out}"$'\n' $'\n'"ok ${name}"$'\n'
+  done
+}
+
 t_summary() {
   local _unknown=0
   # A suite's own EXIT trap replaces the harness's, so the summary cleans up too.

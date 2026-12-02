@@ -3209,6 +3209,13 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       masks each draw (34c344de5), and OxidANT d86529c6's llguidance guide (`kataglyphis_text_web`) replays the tiny
       model through `ort-web-loader-check.js --chat` in the image's Chrome: 16 of 16 cases agree, the schema case
       `[55,256] stop`, both forced calls `pick {"n":7}` (`text-web-chrome.sh`).
+- [x] **CON339 — the browser's endpoint generate beside `ort-web-generate.mjs` (TP-W6.11)** [S, ★★]. Owner decision
+      2026-12-02 (3). Done 2026-12-02: `shared/web/javascript/endpoint-generate.mjs` (asset `web-endpoint-generate-mjs`)
+      gives `endpointGen(endpoint).generate({ messages, tools, options, signal, onText })` with the text contract's
+      calls, finish reasons, `json_schema`, `max_millis` and cancel; `test-endpoint-generate.sh` replays the three
+      OpenAI contract files against a fake fetch, 18 `docs-site.endpoint-generate-*` mutations bite. Left in the
+      consumers: OxidANT's WebAgent hands `agentRun` the turn's messages and tools and takes the endpoint's
+      `text` and `tool_calls` as its reply; OmniAccelerANT's worker takes the asset.
 - [ ] **CON337 — `verify_doc_prose.py --write` and `test-doc-numbers.sh --update` write CRLF on Windows** [S, ★].
       Found 2026-12-02: run from Git Bash, both rewrite their file with CRLF (`docs/scripts/doc-prose.census` went in
       as `i/crlf`, 820 changed lines, until the commit was redone). Write with LF line endings. Done when a Git Bash run

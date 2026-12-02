@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — `endpoint-generate.mjs`: the browser's generate over an OpenAI-compatible endpoint (CON339)
+
+- `shared/web/javascript/endpoint-generate.mjs` (shared asset `web-endpoint-generate-mjs`) posts messages and tools to
+  `<url>/v1/chat/completions` and reads the streamed or whole answer under the text contract: calls, finish reasons,
+  `json_schema` as `response_format`, `max_millis`, cancel and the endpoint errors. `endpointGen(endpoint)` is the gen
+  backend for a loop such as OxidANT's `agentRun` (TP-W6.11, owner decision 2026-12-02).
+- `test-endpoint-generate.sh` replays `openai-tool-calls.json`, `openai-stream-lines.json` and
+  `openai-chat-answers.json` in node against a fake fetch; 18 `docs-site.endpoint-generate-*` mutations.
+  [docs-sites.md § Generating text over an endpoint](docs/docs-sites.md#generating-text-over-an-endpoint).
+- `test-harness.sh`'s `t_node_cases` runs a node suite built on `tests/node-cases.mjs` and passes a case only on its own
+  `ok NAME` line: a substring match let a failed `stream` pass on `ok streamed`. `test-ort-web-generate.sh` uses it too.
+
 ## 2026-12-02 — `python-app-bundle.sh` waits for an image whose DNNL wheel carries `libdnnl.so.3` (CON191)
 
 - Dropping the `libdnnl.so.3` allowance outright failed OrchestrANT's linux/x64 bundle on today's `:latest`, which was

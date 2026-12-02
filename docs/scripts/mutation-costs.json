@@ -795,6 +795,10 @@
   "baseline": 3.32,
   "per_entry": 3.26
  },
+ "bash linux/scripts/tests/test-endpoint-generate.sh": {
+  "baseline": 0.34,
+  "per_entry": 0.46
+ },
  "bash linux/scripts/tests/test-env-knobs.sh": {
   "baseline": 9.18,
   "per_entry": 10.59

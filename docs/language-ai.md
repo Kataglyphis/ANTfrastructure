@@ -46,6 +46,7 @@ Each binding offers the same calls against the backends it has:
 | Python | OrchestrANT | `orchestrant/genai/engine.py` | `orchestrant/benchmark/client.py` |
 | C++, C | AccelerANTgine | `Src/text_generation.cpp` | none |
 | Dart | OmniAccelerANT | through OxidANT's bridge (`lib/src/rust/api/text.dart`) | the playground's `endpoint_chat.dart` |
+| JS, the browser | ANTfrastructure | [`ort-web-generate.mjs`](docs-sites.md#generating-text-with-ort-web) | [`endpoint-generate.mjs`](docs-sites.md#generating-text-over-an-endpoint) |
 
 **The stream lines.** [`shared/contracts/openai-stream-lines.json`](../shared/contracts/openai-stream-lines.json)
 holds OpenAI chat stream lines with what a reader makes of them: text and thinking deltas, the finish reason,

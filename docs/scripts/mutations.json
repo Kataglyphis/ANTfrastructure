@@ -71470,5 +71470,157 @@
   "replace": "for abi in \"${FB_ABIS[@]}\"; do",
   "test": "bash linux/scripts/tests/test-flet-build.sh",
   "why": "serious_python's Gradle unpacks every manifest ABI, so an unseeded armeabi-v7a tarball needs the network"
+ },
+ {
+  "id": "docs-site.endpoint-generate-acts-stays-home",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    const { acts, ...wire } = tool;\n    return wire;",
+  "replace": "    return tool;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "the family's acts flag is a consent bit, never sent to the server"
+ },
+ {
+  "id": "docs-site.endpoint-generate-tool-answers-a-call",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "      if (!asked.has(m.tool_call_id)) throw invalid(",
+  "replace": "      if (false) throw invalid(",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a tool message that answers no earlier call is refused before any request"
+ },
+ {
+  "id": "docs-site.endpoint-generate-deltas-join-by-index",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "        const index = Number.isInteger(part.index) ? part.index : position;",
+  "replace": "        const index = position;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "interleaved call deltas join by their index, not their place in the delta"
+ },
+ {
+  "id": "docs-site.endpoint-generate-calls-keep-order",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  return [...slots.keys()].sort((a, b) => a - b).map(",
+  "replace": "  return [...slots.keys()].sort((a, b) => b - a).map(",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "parallel calls keep the server's order"
+ },
+ {
+  "id": "docs-site.endpoint-generate-nameless-call-fails",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    if (!slot.name) throw failed(",
+  "replace": "    if (false) throw failed(",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a call without a name fails the answer instead of running nothing"
+ },
+ {
+  "id": "docs-site.endpoint-generate-nothing-after-done",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    if (this.done) return pieces;",
+  "replace": "    if (false) return pieces;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a line after [DONE] is not read"
+ },
+ {
+  "id": "docs-site.endpoint-generate-error-chunk-fails",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  if (value.error !== undefined && value.error !== null) throw failed(",
+  "replace": "  if (false) throw failed(",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "any non-null error fails the answer (owner D8)"
+ },
+ {
+  "id": "docs-site.endpoint-generate-either-thinking-name",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  return [part.reasoning_content, part.reasoning].find(",
+  "replace": "  return [part.reasoning_content].find(",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "reasoning arrives under either name, apart from the text"
+ },
+ {
+  "id": "docs-site.endpoint-generate-finish-reason-mapped",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  return raw === 'length' || raw === 'tool_calls' ? raw : 'stop';",
+  "replace": "  return raw;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a raw finish beyond length and tool_calls ends as stop, the raw value kept beside it"
+ },
+ {
+  "id": "docs-site.endpoint-generate-cancel-wins",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  if (cut === 'cancelled') finish = 'cancelled';",
+  "replace": "  if (false) finish = 'cancelled';",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "an aborted signal ends the answer with cancelled and what arrived"
+ },
+ {
+  "id": "docs-site.endpoint-generate-budget-ends-as-length",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  else if (cut === 'length') finish = 'length';",
+  "replace": "  else if (false) finish = 'length';",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "max_millis ends an unfinished answer with length, as GenAI does"
+ },
+ {
+  "id": "docs-site.endpoint-generate-timeout-named",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    if (cut === 'timeout') throw new TextGenerationError('endpoint_timed_out',",
+  "replace": "    if (cut === 'timeout') throw new TextGenerationError('endpoint_unreachable',",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a server silent past the request timeout is endpoint_timed_out"
+ },
+ {
+  "id": "docs-site.endpoint-generate-status-refused",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    if (!response.ok) {",
+  "replace": "    if (false) {",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "an HTTP error is endpoint_status with its status, not an unreadable answer"
+ },
+ {
+  "id": "docs-site.endpoint-generate-options-checked",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  checkRequest({ context: Infinity }, [0], options, { decode: String, guide: () => null });\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "the contract's option checks refuse before any request"
+ },
+ {
+  "id": "docs-site.endpoint-generate-lines-span-reads",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "      if (rest) { parts.push(rest); size += rest.length; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a line split across network reads is joined before it is read"
+ },
+ {
+  "id": "docs-site.endpoint-generate-long-line-refused",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    if (line.length > STREAM_LINE_LIMIT) throw",
+  "replace": "    if (false) throw",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "an endless line is stream_line_too_long, not a buffer that grows"
+ },
+ {
+  "id": "docs-site.endpoint-generate-greedy-sends-no-knobs",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  if (body.temperature > 0) {",
+  "replace": "  if (true) {",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "greedy sends no sampling knobs a strict server could refuse"
+ },
+ {
+  "id": "docs-site.endpoint-generate-usage-or-pieces",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  const [prompt, completion] = read.usage ?? [0, pieces];",
+  "replace": "  const [prompt, completion] = read.usage ?? [0, 0];",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "without usage the completion count is the pieces read, as natively"
+ },
+ {
+  "id": "gate-fixture.harness-node-case-own-line",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "    t_assert_contains $'\\n'\"${out}\"$'\\n' $'\\n'\"ok ${name}\"$'\\n'\n",
+  "replace": "    t_assert_contains \"${out}\" \"ok ${name}\"\n",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a failed case passes when a longer case name starting with it printed ok (stream beside streamed)"
  }
 ]

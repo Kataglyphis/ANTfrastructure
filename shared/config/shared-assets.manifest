@@ -31,6 +31,7 @@ web-utils-js         | shared/web/javascript/utils.js                    | web/j
 web-init-js          | shared/web/javascript/init.js                     | web/javascript/init.js                      | exact |
 web-ort-loader-mjs   | shared/web/javascript/ort-web-loader.mjs          | web/javascript/ort-web-loader.mjs           | exact |
 web-ort-generate-mjs | shared/web/javascript/ort-web-generate.mjs        | web/javascript/ort-web-generate.mjs         | exact |
+web-endpoint-generate-mjs | shared/web/javascript/endpoint-generate.mjs | web/javascript/endpoint-generate.mjs | exact |
 flutter-web-htaccess | linux/webserver/templates/flutter-web.htaccess    | web/.htaccess                               | body  |
 ort-plugin-registration-python | shared/python/ort_plugin_eps.py | runtime_support/ort_plugin_eps.py | exact |
 ort-plugin-registration-native | shared/native/ort_plugin_eps.hpp | runtime_support/ort_plugin_eps.hpp | exact |

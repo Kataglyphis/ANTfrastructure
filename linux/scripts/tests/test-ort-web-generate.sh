@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-const [genPath, checkPath, verdictPath, enumChat, tiny, names] = process.argv.slice(2);
+const [genPath, checkPath, verdictPath, enumChat, tiny] = process.argv.slice(3);
 const G = await import(pathToFileURL(genPath).href);
 const config = JSON.parse(readFileSync(`${tiny}/genai_config.json`, 'utf8'));
 const fixture = JSON.parse(readFileSync(`${tiny}/fixture.json`, 'utf8'));
@@ -49,7 +49,7 @@ const refuses = async (code, options, ids = fixture.prompt_ids, extra = {}) => {
   assert.equal(s.feeds.length, 0, 'a refusal runs nothing');
 };
 
-const cases = {
+export default {
   async spec() {
     assert.deepEqual([spec.layers, spec.kvHeads, spec.headSize, spec.context, spec.eos], [1, 1, 4, 512, [256]]);
     assert.deepEqual([spec.pastKeys, spec.presentValues, spec.logits], [['past_key_values.0.key'], ['present.0.value'], 'logits']);
@@ -235,17 +235,9 @@ const cases = {
     assert.equal(viaChat.filter((r) => r.tools).length, fixture.tool_cases.length, 'each tool case brings its tools');
   },
 };
-// Every case runs in one node, so one failure does not hide the next.
-for (const name of names.split(' ')) {
-  try { await cases[name](); process.stdout.write(`ok ${name}\n`); } catch (error) { process.stdout.write(`FAIL ${name}: ${error.stack}\n`); }
-}
 EOF
 
 names="spec greedy positions eos tie cancel deadline refusals sampling stops gpu guided verdict replay"
-out="$(node "${w}/generate.test.mjs" "${GENERATOR}" "${CHECK}" "${VERDICT}" "${TESTS_DIR}/ort-web-enum-chat.mjs" "${w}/tiny" "${names}" 2>&1)"
-for name in ${names}; do
-  t_case "the greedy loop in node: ${name}"
-  t_assert_contains "${out}" "ok ${name}"
-done
+t_node_cases "the greedy loop in node" "${names}" "${w}/generate.test.mjs" "${GENERATOR}" "${CHECK}" "${VERDICT}" "${TESTS_DIR}/ort-web-enum-chat.mjs" "${w}/tiny"
 
 t_summary
