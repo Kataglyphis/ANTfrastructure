@@ -1,0 +1,42 @@
+---
+# fleet-watchdog.sh on a host with fleet_watchdog in its host_vars: it watches the monitoring host and pushes through Nextcloud (../../monitoring/README.md#watchdog).
+- name: Read the login of the monitoring's pages from the monitoring host
+  ansible.builtin.slurp:
+    # The checkout's path is the same on the monitoring host as here: Semaphore mounts it at its host path.
+    src: "{{ playbook_dir }}/../../homeassistant/monitoring-web-password"
+  delegate_to: "{{ groups['monitoring'][0] }}"
+  become: false
+  register: watchdog_password
+  no_log: true
+
+- name: Put fleet-watchdog.sh and its timer in place
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../files/fleet-watchdog/{{ item.file }}"
+    dest: "{{ item.dest }}/{{ item.file }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {file: fleet-watchdog.sh, dest: /usr/local/libexec, mode: "0755"}
+    - {file: fleet-watchdog.service, dest: /etc/systemd/system, mode: "0644"}
+    - {file: fleet-watchdog.timer, dest: /etc/systemd/system, mode: "0644"}
+  loop_control:
+    label: "{{ item.file }}"
+  register: watchdog_files
+
+- name: Tell it where to look and whom to tell
+  ansible.builtin.copy:
+    dest: /etc/default/fleet-watchdog
+    content: |
+      WATCH_NAME={{ groups['monitoring'][0] }}
+      WATCH_ALERTMANAGER_URL=https://{{ monitoring_host_ip }}:9444
+      WATCH_AUTH=admin:{{ watchdog_password.content | b64decode | trim }}
+      WATCH_HA_URL=http://{{ monitoring_host_ip }}:8123/
+      NEXTCLOUD_USER={{ fleet_watchdog_nextcloud_user }}
+    mode: "0600"
+  no_log: true
+
+- name: Start the timer now and at boot
+  ansible.builtin.systemd_service:
+    name: fleet-watchdog.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ watchdog_files.changed }}"

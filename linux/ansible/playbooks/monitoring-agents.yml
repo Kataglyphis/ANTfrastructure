@@ -90,6 +90,10 @@
       ansible.builtin.include_tasks: ../tasks/persistent-journal.yml
       when: journal_persistent_max_use is defined
 
+    - name: Watch the monitoring host from here
+      ansible.builtin.include_tasks: ../tasks/fleet-watchdog.yml
+      when: fleet_watchdog | default(false)
+
     - name: Units the host must not run
       ansible.builtin.include_tasks: ../tasks/disabled-units.yml
       when: disabled_units | default([]) | length > 0

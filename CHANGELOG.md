@@ -146,6 +146,12 @@
   with a logging `ruff` on PATH. Three new mutation recipes bite, and `python-lint.gate-tier-neutered` follows
   the script.
 
+## 2026-12-02 — srv-1 watches pi-1, and tells the owner through Nextcloud
+
+- An always-firing `Watchdog` alert goes to no receiver; `fleet-watchdog.sh` on srv-1 asks Alertmanager for it and
+  Home Assistant for an answer every 5 minutes. Three misses send one Nextcloud notification, the recovery another; no
+  account outside the house is needed. See `linux/monitoring/README.md#watchdog`.
+
 ## 2026-12-01 — the fleet's monitoring: fewer, truer alerts, disks, internet, backups read back, drift, HTTPS
 
 - One outage, one alert: targets carry a `host` label, a host that is down holds back its other alerts, and warnings

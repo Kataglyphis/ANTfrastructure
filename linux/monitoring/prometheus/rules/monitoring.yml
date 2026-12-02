@@ -2,6 +2,13 @@
 groups:
   - name: monitoring
     rules:
+      # Always firing: another host (fleet-watchdog.sh on srv-1) asks Alertmanager for it; gone means the chain from rules to alerts is down.
+      - alert: Watchdog
+        expr: vector(1)
+        labels: {severity: none}
+        annotations:
+          summary: "The monitoring evaluates its rules and hands alerts to Alertmanager"
+
       - alert: AlertDeliveryFailing
         expr: rate(alertmanager_notifications_failed_total[15m]) > 0
         for: 15m
