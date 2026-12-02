@@ -192,7 +192,9 @@ A failed task already reaches the phone through Semaphore's own alert.
 **Fleet overview** ([`grafana/dashboards/fleet-overview.json`](grafana/dashboards/fleet-overview.json)) is kept in this
 repository and is the page to open first. It shows the hosts and services up, the alerts firing, the internet and the
 backups at a glance. Below come each host's CPU, memory, temperatures, disks, swap and throttling, the WAN traffic
-against the line's speed, and the power Home Assistant measures. A change to the JSON goes live with the next server
+against the line's speed, and the power Home Assistant measures. Red marks show each reboot, orange
+marks each Semaphore task's start (updates, backups, deploys), so a rise in a graph can be set against them. A task
+shorter than Prometheus' 30-second scrape may leave no mark. A change to the JSON goes live with the next server
 run. Grafana does not save edits made in its UI to a provisioned dashboard: save them as a copy, or change the JSON.
 
 The server playbook also downloads two dashboards from grafana.com at a pinned revision. They are *Node Exporter Full*
