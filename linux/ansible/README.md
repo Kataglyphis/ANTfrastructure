@@ -341,6 +341,17 @@ CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_del
 `backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
 that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/private.yml.example`.
 
+**The monitoring's data.** With `backup_monitoring_data` set in pi-1's `main.yml`, the weekly run stops Prometheus
+and Loki. It copies their volumes and starts them again. The start sits in an `always` block, so it runs even if
+the copy fails ([`tasks/backup-monitoring.yml`](tasks/backup-monitoring.yml)).
+
+The volumes are in `backup_monitoring_volumes`, and the staging directory is in `backup_monitoring_stage`. Both
+are in pi-1's `private.yml`. The two tars are also in `backup_secret_paths`, so they enter the bundle. The run
+removes them once bundled.
+
+The test `tests/test-backup-playbook.sh` checks three things with a fake `nerdctl`: the order of stop, copy and
+start; the file in the bundle; and the restart after a failed copy.
+
 ### Reading the copies back
 
 At the end of each run, with the share still mounted, [`scripts/backup_verify.py`](scripts/backup_verify.py) reads the

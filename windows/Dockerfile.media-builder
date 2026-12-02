@@ -104,7 +104,7 @@ ARG TVM_REF=v0.27.0
 ARG TVM_COMMIT=4d0ac168c78c1e20bf05a6ec5926760bb1c52b05
 ARG IREE_VERSION=v3.13.0
 # media-core-built-ffmpeg declares the same pin: the fan-in refuses a Python distribution at two versions.
-ARG PY_CYTHON_VERSION=3.3.1
+ARG PY_CYTHON_VERSION=3.3.2
 
 ENV TVM_REF="${TVM_REF}" `
     TVM_COMMIT="${TVM_COMMIT}" `
@@ -214,7 +214,7 @@ ARG FFMPEG_VERSION=n9.0.2
 ARG FFMPEG_SHA256=cb3432eba99ce67f4ef6381c2fdbc0483d796f9e36d16c2b0cc0b7f9a71b46e8
 ARG PYAV_VERSION=19.0.2
 # media-tvm-env declares the same pin: the fan-in refuses a Python distribution at two versions.
-ARG PY_CYTHON_VERSION=3.3.1
+ARG PY_CYTHON_VERSION=3.3.2
 ARG NV_CODEC_HEADERS_REF=n13.1.15.0
 # AMF headers: every lane carries the pin, only the rocm lane fetches them (GPU_TYPE=rocm).
 ARG AMF_HEADERS_VERSION=v1.5.3

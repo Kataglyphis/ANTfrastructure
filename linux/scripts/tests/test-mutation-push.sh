@@ -169,6 +169,10 @@ printf '%s\n' 't_skip_unless "PowerShell 7" command -v'' pwsh' > "${_work}/repo/
 t_assert_eq "True False" "$(cd "${_work}/repo/docs/scripts" && python3 -c '
 import mutation_push as m, sys
 print(m.needs_pwsh("bash needs-pwsh.sh", sys.argv[1]), m.needs_pwsh("bash plain-test.sh", sys.argv[1]))' "${_work}/repo")"
+# A bash test on a PowerShell module: the parse check reads that target with pwsh, so it is set aside like the others.
+t_assert_eq "True False" "$(cd "${_work}/repo/docs/scripts" && python3 -c '
+import mutation_push as m, sys
+print(m.entry_needs_pwsh({"target": "mod.psm1", "test": "bash plain-test.sh"}, sys.argv[1]), m.entry_needs_pwsh({"target": "lib.sh", "test": "bash plain-test.sh"}, sys.argv[1]))' "${_work}/repo")"
 
 t_case "only a run that proved every entry may call itself whole, and CI's shards cannot delegate"
 _rig

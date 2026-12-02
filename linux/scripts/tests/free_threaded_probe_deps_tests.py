@@ -31,9 +31,9 @@ class ProbeDependencyTests(unittest.TestCase):
         self.original_lock = self.lock.copy()
         self.pool = self.root / "pool"
         self.pool.mkdir()
-        self.wheel = self.pool / "numpy-2.5.4-cp315-cp315t-linux_x86_64.whl"
-        self.members = {"numpy-2.5.4.dist-info/METADATA": b"Name: numpy\nVersion: 2.5.4\n",
-                        "numpy-2.5.4.dist-info/licenses/LICENSE.txt": b"synthetic license fixture\n",
+        self.wheel = self.pool / "numpy-2.5.5-cp315-cp315t-linux_x86_64.whl"
+        self.members = {"numpy-2.5.5.dist-info/METADATA": b"Name: numpy\nVersion: 2.5.5\n",
+                        "numpy-2.5.5.dist-info/licenses/LICENSE.txt": b"synthetic license fixture\n",
                         "numpy/_core/array.so": Path(os.environ["T_FT_ELF"]).read_bytes()}
         self.write_wheel()
         lock_path = self.root / "lock.json"
@@ -41,12 +41,12 @@ class ProbeDependencyTests(unittest.TestCase):
             "url": "https://files.pythonhosted.org/packages/fixture/" + self.wheel.name}
         lock_path.write_text(json.dumps(self.lock))
         self.enterContext(patch.object(g, "LOCK", lock_path))
-        self.record = {"numpy_version": "2.5.4", "arch": "amd64", "python_tag": "cp315",
+        self.record = {"numpy_version": "2.5.5", "arch": "amd64", "python_tag": "cp315",
                        "artifact": self.lock["artifacts"]["amd64"], "wheel": self.wheel.name,
                        "wheel_sha256": g.digest(self.wheel)}
         self.save_record()
         self.args = argparse.Namespace(pool=self.root / "output", cache=self.root / "cache", core=self.root / "core",
-                                       numpy_version="2.5.4", arch="amd64", action="build")
+                                       numpy_version="2.5.5", arch="amd64", action="build")
 
     def write_wheel(self) -> None:
         with zipfile.ZipFile(self.wheel, "w") as archive:
@@ -57,20 +57,20 @@ class ProbeDependencyTests(unittest.TestCase):
         (self.pool / "receipt.json").write_text(json.dumps(self.record))
 
     def verify(self) -> Path:
-        return g.verify_pool(self.pool, "2.5.4", "amd64", "cp315")
+        return g.verify_pool(self.pool, "2.5.5", "amd64", "cp315")
 
     def test_native_pool_checks_original_artifact_and_wheel(self) -> None:
         self.assertEqual(self.verify(), self.wheel)
         with self.assertRaisesRegex(ValueError, "drifted"):
-            g.artifact("2.5.5", "amd64", "cp315")
+            g.artifact("2.5.4", "amd64", "cp315")
         with self.assertRaisesRegex(ValueError, "drifted"):
-            g.artifact("2.5.4", "amd64", "cp316")
+            g.artifact("2.5.5", "amd64", "cp316")
 
     def test_riscv_has_a_pinned_source_instead_of_a_foreign_wheel(self) -> None:
-        row = g.artifact("2.5.4", "riscv64", "cp315")
-        self.assertEqual(row["filename"], "numpy-2.5.4.tar.gz")
-        self.assertEqual(row["sha256"], "9a94cf751c9ad8ebaa835bcd3d40dacf8534ad086b88c38029b65123c7999d2a")
-        self.assertIn("aarch64", g.artifact("2.5.4", "arm64", "cp315")["filename"])
+        row = g.artifact("2.5.5", "riscv64", "cp315")
+        self.assertEqual(row["filename"], "numpy-2.5.5.tar.gz")
+        self.assertEqual(row["sha256"], "5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf")
+        self.assertIn("aarch64", g.artifact("2.5.5", "arm64", "cp315")["filename"])
 
     def test_invalid_locked_filename_url_or_hash_refuses(self) -> None:
         row = self.lock["artifacts"]["amd64"]
@@ -79,11 +79,11 @@ class ProbeDependencyTests(unittest.TestCase):
             with self.subTest(field=field), patch.dict(row, {field: value}):
                 g.LOCK.write_text(json.dumps(self.lock))
                 with self.assertRaisesRegex(ValueError, "invalid pinned"):
-                    g.artifact("2.5.4", "amd64", "cp315")
+                    g.artifact("2.5.5", "amd64", "cp315")
         row.update(filename="..", url="https://files.pythonhosted.org/packages/..")
         g.LOCK.write_text(json.dumps(self.lock))
         with self.assertRaisesRegex(ValueError, "invalid pinned"):
-            g.artifact("2.5.4", "amd64", "cp315")
+            g.artifact("2.5.5", "amd64", "cp315")
 
     def test_lock_matches_the_existing_image_version_pins(self) -> None:
         versions = (SCRIPTS / "01-core/versions.env").read_text()
@@ -104,7 +104,7 @@ class ProbeDependencyTests(unittest.TestCase):
             self.verify()
 
     def test_receipt_identity_and_wheel_paths_refuse(self) -> None:
-        for field, value in (("arch", "arm64"), ("numpy_version", "2.5.5"), ("python_tag", "cp316"),
+        for field, value in (("arch", "arm64"), ("numpy_version", "2.5.4"), ("python_tag", "cp316"),
                              ("artifact", {}), ("wheel", "../escape.whl"), ("wheel", "other.zip")):
             with self.subTest(field=field), patch.dict(self.record, {field: value}):
                 self.save_record()
@@ -128,7 +128,7 @@ class ProbeDependencyTests(unittest.TestCase):
         alias = self.root / "alias"
         alias.symlink_to(self.pool, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, "regular directory"):
-            g.verify_pool(alias, "2.5.4", "amd64", "cp315")
+            g.verify_pool(alias, "2.5.5", "amd64", "cp315")
 
     def test_escape_to_matching_external_wheel_is_refused(self) -> None:
         shutil.copyfile(self.wheel, self.root / self.wheel.name)
@@ -138,8 +138,8 @@ class ProbeDependencyTests(unittest.TestCase):
             self.verify()
 
     def test_wheel_metadata_license_native_code_and_machine_refuse(self) -> None:
-        mutations = [("numpy-2.5.4.dist-info/METADATA", b"Name: foreign\nVersion: 2.5.4\n"),
-                     ("numpy-2.5.4.dist-info/licenses/LICENSE.txt", b""),
+        mutations = [("numpy-2.5.5.dist-info/METADATA", b"Name: foreign\nVersion: 2.5.5\n"),
+                     ("numpy-2.5.5.dist-info/licenses/LICENSE.txt", b""),
                      ("numpy/_core/array.so", b"not native code")]
         foreign = bytearray(self.members["numpy/_core/array.so"])
         struct.pack_into("<H", foreign, 18, 183)
@@ -148,13 +148,13 @@ class ProbeDependencyTests(unittest.TestCase):
             with self.subTest(member=member), patch.dict(self.members, {member: value}):
                 self.write_wheel()
                 with self.assertRaises(ValueError):
-                    g.wheel_identity(self.wheel, "2.5.4", "amd64", "cp315")
+                    g.wheel_identity(self.wheel, "2.5.5", "amd64", "cp315")
 
     def test_wheel_filename_cannot_change_version_abi_or_machine(self) -> None:
-        for name in ("numpy-2.5.5-cp315-cp315t-linux_x86_64.whl", "numpy-2.5.4-cp315-cp315-linux_x86_64.whl",
-                     "numpy-2.5.4-cp315-cp315t-linux_aarch64.whl"):
+        for name in ("numpy-2.5.4-cp315-cp315t-linux_x86_64.whl", "numpy-2.5.5-cp315-cp315-linux_x86_64.whl",
+                     "numpy-2.5.5-cp315-cp315t-linux_aarch64.whl"):
             with self.subTest(name=name), self.assertRaises(ValueError):
-                g.wheel_identity(self.pool / name, "2.5.4", "amd64", "cp315")
+                g.wheel_identity(self.pool / name, "2.5.5", "amd64", "cp315")
 
     def test_running_gil_or_wrong_architecture_is_not_a_target_proof(self) -> None:
         with patch.object(g.sysconfig, "get_config_var", return_value=0), self.assertRaisesRegex(ValueError, "GIL off"):
@@ -177,7 +177,7 @@ class ProbeDependencyTests(unittest.TestCase):
 
     def test_normal_numpy_import_and_both_gil_checks_execute_in_fresh_venv(self) -> None:
         with patch.object(g.subprocess, "run") as run:
-            g.prove_import(self.wheel, "2.5.4", self.root)
+            g.prove_import(self.wheel, "2.5.5", self.root)
         commands = [call.args[0] for call in run.call_args_list]
         self.assertEqual(commands[0][:4], ["uv", "venv", "--python", sys.executable])
         self.assertIn("import numpy", commands[2][3])
@@ -186,13 +186,13 @@ class ProbeDependencyTests(unittest.TestCase):
 
     def test_cache_reuse_still_checks_bytes_and_runs_import(self) -> None:
         self.args.cache.mkdir()
-        cached = self.args.cache / "numpy-2.5.4-cp315t-amd64"
+        cached = self.args.cache / "numpy-2.5.5-cp315t-amd64"
         shutil.copytree(self.pool, cached)
         with patch.object(g, "populate") as populate, patch.object(g, "prove_import") as prove:
             g.build(self.args, "amd64", "cp315")
             populate.assert_not_called()
             prove.assert_called_once()
-        self.assertEqual(g.verify_pool(self.args.pool, "2.5.4", "amd64", "cp315").read_bytes(), self.wheel.read_bytes())
+        self.assertEqual(g.verify_pool(self.args.pool, "2.5.5", "amd64", "cp315").read_bytes(), self.wheel.read_bytes())
         shutil.rmtree(self.args.pool)
         (cached / self.wheel.name).write_text("changed")
         with patch.object(g, "prove_import") as prove, self.assertRaises(ValueError):
@@ -212,7 +212,7 @@ class ProbeDependencyTests(unittest.TestCase):
               self.assertRaises(subprocess.CalledProcessError)):
             g.build(self.args, "amd64", "cp315")
         self.assertFalse(self.args.pool.exists())
-        self.assertFalse((self.args.cache / "numpy-2.5.4-cp315t-amd64").exists())
+        self.assertFalse((self.args.cache / "numpy-2.5.5-cp315t-amd64").exists())
 
     def test_raw_child_failure_reaches_cli(self) -> None:
         with (patch.object(g, "arguments", return_value=self.args), patch.object(g, "target", return_value=("amd64", "cp315")),
@@ -220,7 +220,7 @@ class ProbeDependencyTests(unittest.TestCase):
             self.assertEqual(g.main(), 42)
 
     def test_verified_source_build_uses_the_running_target_interpreter(self) -> None:
-        row = {"filename": "numpy-2.5.4.tar.gz", "url": "https://files.pythonhosted.org/packages/fixture/numpy-2.5.4.tar.gz",
+        row = {"filename": "numpy-2.5.5.tar.gz", "url": "https://files.pythonhosted.org/packages/fixture/numpy-2.5.5.tar.gz",
                "sha256": g.hashlib.sha256(b"source fixture").hexdigest()}
         pool = self.root / "source pool"
         def child(command: list[str], **kwargs: object) -> None:
@@ -230,7 +230,7 @@ class ProbeDependencyTests(unittest.TestCase):
             else:
                 # uv leaves its sdist extraction under --out-dir, as uv 0.13.7 did on riscv64.
                 out = Path(command[command.index("--out-dir") + 1])
-                (out / ".tmpfixture/numpy-2.5.4").mkdir(parents=True)
+                (out / ".tmpfixture/numpy-2.5.5").mkdir(parents=True)
                 shutil.copyfile(self.wheel, out / self.wheel.name)
         with patch.object(g, "artifact", return_value=row), patch.object(g.subprocess, "run", side_effect=child) as run:
             g.populate(self.args, pool, "riscv64", "cp315")
