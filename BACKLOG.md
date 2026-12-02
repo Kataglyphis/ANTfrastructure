@@ -44,6 +44,11 @@ Decisions and checked closures live in [`docs/image-decisions.md`](docs/image-de
 **Digests read 2026-11-02:** `:latest-nvidia` is `70bc45db…`, `:latest-rocm` `05518138…` (created 2026-10-28),
 `:winamd64-nvidia` `b472f91b…` and `:winamd64-rocm` `774af209…`. Entries that cite the older Linux `a5d68fbe…` or
 `0e9dec34…` were not read again on the current digests.
+**Digests read 2026-12-02** (registry and image labels): `:latest` is still `abb3030d…` (revision `8634dbd6`,
+created 2026-11-26). `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, created 2026-11-28). `:winamd64`
+`74d35f13…`, `:winamd64-nvidia` `ae107fbf…` and `:winamd64-rocm` `0e1d2f85…` were created 2026-11-25 and
+`:winarm64` `f0a860fa…` on 2026-11-24, from revisions `58d00ec70` and `946c1637e`. Both hold the Windows source of
+2026-11-04 that CON180 to CON185, CON201 and CON220 name; nobody has read those entries' checks on these digests.
 **Added 2026-11-12:** CON234 to CON256, from the audit of OxidANT, AccelerANTgine, OrchestrANT and OmniAccelerANT,
 from that day's red consumer checks and from the consumers' first step onto the plugin MIGraphX EP. Each claim about hub code was read at hub `d66d3909`; what the audit's
 second pass did not re-check says `(not double-checked)`.
@@ -287,7 +292,8 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       dispatcher. Ubuntu 26.04 carries `intel-media-va-driver-non-free` and `libmfx-gen1.2` (both 26.1.2):
       10.5 MB to fetch, 51.5 MB installed with `libigdgmm12`. Package stage only, amd64 only. Owner 2026-11-12:
       the free `intel-media-va-driver` (universe, 16.6 MB installed against 40.7 MB), not the multiverse
-      build. In the tree since 2026-11-12, not built: `setup-package-image.sh` installs it and
+      build. In the tree since 2026-11-12, so in the published `:latest` `abb3030d…` (revision `8634dbd6`), not
+      read there: `setup-package-image.sh` installs it and
       `libmfx-gen1.2`, which depends on no VA driver, and the smoke's `check_intel_gpu_userspace` fails an
       amd64 image without their files or without FFmpeg's `h264_qsv` encoder. `build-ffmpeg.sh` passes
       `--enable-libvpl` on amd64 behind FFmpeg 9.0.2's own check (`vpl >= 2.6`; `libvpl-dev` 2.16.0 is in
@@ -301,7 +307,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       and `libigdfcl2`. CON260's GPU device and CON261 need Level Zero. Whether the rocm and nvidia
       variants ship an OpenCL driver was not checked. With CON261 postponed, check whether
       `libze-intel-gpu1` still has a consumer; the NPU needs only the `libze1` loader. In the tree since
-      2026-11-12, not built: `intel-opencl-icd` alone, under the same gate; `libze1` waits for CON260 and
+      2026-11-12, so in `:latest` `abb3030d…`, not read there: `intel-opencl-icd` alone, under the same gate; `libze1` waits for CON260 and
       `libze-intel-gpu1` for CON261. Simulated with `libze1`, the free set of CON258 and this entry is
       76.6 MB to fetch and 299 MB installed. Done when a T-API operation runs on the Intel GPU
       on the owner's device and the measured image-size delta is recorded.
@@ -674,9 +680,8 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       cross-origin isolated (COOP/COEP in jotrockenmitlocken's `web/.htaccess`), so skwasm runs multi-threaded, and
       Flutter 3.50.1 fixes that path (flutter/flutter#196127, merged 2026-11-18). Reproduced 8 times in 13 cold
       loads on the Pi with the live check's own settings. Owner decision: workaround first, then the upgrade.
-      jotrockenmitlocken 80f5716 sets `forceSingleThreadedSkwasm: true` (its first develop deploy checked both dev
-      domains with no `flaky:` line); the hub pins Flutter 3.50.1 in source. Left: the next chain, the Flutter
-      consumers green on 3.50.1, then the workaround out again and 50 consecutive clean runs on the main domain.
+      jotrockenmitlocken 80f5716 set `forceSingleThreadedSkwasm: true`; its CHANGELOG of 2026-11-28 drops it again
+      on the image's Flutter 3.50.1. Left: 50 consecutive clean runs on the main domain.
       **Transition rows dropped 2026-11-28:** the published `:latest` (`abb3030d…`) runs Flutter 3.50.1, so
       `fallback-fonts.lock` lost its `# transition:` line and `fallback-fonts-flutter-3.47.9.lock` is gone.
       `fetch-fallback-fonts.py` takes the lock's own rows only, `--print-generations` prints that one set, and
@@ -688,10 +693,9 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       gate the order ([the failure](docs/failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
       Upstream fixed it on master only (flutter/flutter#196451); the cherry-pick request in
       `linux/upstream/flutter-unwinder-cherry-pick/` is prepared, not posted.
-      **jotrockenmitlocken is the second Flutter Linux runner and must adopt the module** before it can be green on
-      3.50.1: `kataglyphis_flutter_unwinder_first(${BINARY_NAME})` before it links `flutter` in `linux/CMakeLists.txt`,
-      and the gate on its release bundle. OmniAccelerANT moves from its own gate copy to the hub's. Keep both until a
-      stable release exports no `_Unwind_*`; libgcc_s first stays harmless after that.
+      jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
+      of it builds the Linux app, so the gate is not wired there. OmniAccelerANT's `lane-native-linux.sh` runs the
+      hub's gate. Keep both until a stable release exports no `_Unwind_*`; libgcc_s first stays harmless after that.
 
 - [ ] **CON236 — the Windows publish dispatches the consumers' lanes too** [S, ★★]. Owner decision 2026-11-13:
       after each publish every consumer's lanes run once on the new image. `build-runtime-manifest.sh`
@@ -779,12 +783,10 @@ Owner goal 2026-10-30: text, LLM and speech apps in the four code repositories o
 GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs/language-ai.md).
 
 - [ ] **LAI-H2 — GenAI builds with llguidance on Windows** [M, ★★]. `Build-OnnxGenaiFromSource.ps1`
-      **In source 2026-11-04.** A local build of GenAI 0.19.0 passed the stage gate and the smoke, and the arm64 parser crate builds with cargo. The nvidia chain of 2026-11-05
-      printed `GenAI llguidance gate OK` at the media-core stage. Left: a chain's `:winamd64` smoke printing `genai-guidance-schema-ok 7`; arm64's full link and a device run.
+      passes `-DUSE_GUIDANCE=ON` since 2026-11-04. A local build of GenAI 0.19.0 passed the stage gate and the smoke, and the arm64 parser crate builds with cargo. The nvidia chain of 2026-11-05
+      printed `GenAI llguidance gate OK` at the media-core stage. The `:winamd64` of 2026-11-25 (revision `58d00ec70`)
+      was published through a smoke whose Base group expects `genai-guidance-schema-ok 7`. Left: arm64's full link and a device run.
       **Consumer evidence 2026-11-12:** the published `:winamd64` answers a schema run. OxidANT 254b7ea and AccelerANTgine 2fb3ab7 turned their Windows schema tests from a refusal to an answer; the page's stale lines are CON237's.
-      passes `-DUSE_GUIDANCE=OFF`, so `json_schema` works on Linux only. Needs Rust in the
-      media-core builder and a Windows chain to prove; done when the smoke gate runs a
-      schema-constrained `generate()` on `:winamd64`.
 - [ ] **LAI-H6 — GenAI for Android** [L, ★★]. Milestone 1 is done, so nothing blocks it
       ([`docs/language-ai.md` § Roadmap](docs/language-ai.md#roadmap)). ORT is built for Android
       (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`); GenAI is not. Left: build
@@ -828,8 +830,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
 
 - [ ] **CON217 — build CUDA compute capability 7.5, so RTX 20xx cards run the NVIDIA packages** [M, ★★].
       Owner decision 2026-11-02, **in source 2026-11-07**: `75` (Turing: T4, RTX 20xx) joins `CUDA_ARCHITECTURES`,
-      now `75;86;87;89;120`, in every place AGENTS.md's "To add or remove one" names; the next nvidia chain builds
-      it (one more cubin per CUDA source file in ONNX Runtime and OpenCV: record its time and size). Found 2026-11-02 on an RTX 2080 (driver 595.58.03) with OxidANT's Linux x64
+      now `75;86;87;89;120`, in every place AGENTS.md's "To add or remove one" names. `:latest-nvidia` `d5d72bea…`
+      (revision `b224ed00`, 2026-11-28) is built with it; its build time and size are not recorded here. Found 2026-11-02 on an RTX 2080 (driver 595.58.03) with OxidANT's Linux x64
       NVIDIA package (run 41415056257): the package runs on the CPU, and CUDA stops with
       `cudaErrorNoKernelImageForDevice`, so that card gets a named failure or, on `auto`, the CPU
       ([§ A card without a CUDA kernel](docs/linux-accelerator-images.md#a-card-without-a-cuda-kernel)).
@@ -1450,8 +1452,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       OmniAccelerANT 74e3fde registers through OxidANT 02f7c97 and needed hub 35f6c889/ccc834c4
       (`bundle-loader.sh --gcc-unwinder`): Flutter's exported `_Unwind_*` ended ROCm's internal
       `filesystem_error` in `std::terminate`. A release bundle then passed `profile-gpu-candidate.sh` on the card.
-      Still open: Omni's packaged TAR/DEB/AppImage on the card (local packaging lacked libwayland inventory rows),
-      and Omni's docs job, red until `:latest` carries Flutter 3.50.1 for the refreshed fallback-font lock.
+      Still open: Omni's packaged TAR/DEB/AppImage on the card (local packaging lacked libwayland inventory rows).
+      Omni's docs job no longer waits on Flutter: `:latest` runs 3.50.1 since 2026-11-27.
 
 **Native packaging source follow-up 2026-11-11:** AccelerANTgine's prepared CPack source selects the CPU core
       and separate image plugin, preserves its full license tree and requires the shared plugin-safe AppImage
@@ -1628,9 +1630,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (e) **Windows.** Whether Windows consumers register `migraphx-ep.dll` or stay on DirectML is undecided; the
       module sits at `<root>\migraphx-ep.dll`, not under `lib\`, and `docs/windows-rocm.md` (line 938) leaves the
       name as `<name>`.
-      (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image; the
-      published `:latest-nvidia` is still the old one. Owner, 2026-11-12: the consumers move CUDA when that image
-      is published; each has a BACKLOG entry and builds its registration so that CUDA is one more row.
+      (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image. The
+      published `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, 2026-11-28), whose ORT builds CUDA as the
+      plugin. Owner, 2026-11-12: the consumers move CUDA when that image is published; each has a BACKLOG entry and
+      builds its registration so that CUDA is one more row.
       (g) **The runner.** Three consumers label the AMD runner `gpu-amd-rocm`, OrchestrANT `gpu-amd-linux-x64`, and
       `docs/gpu-artifact-receipts.md` (245-246) says no such runner exists: the by-hand run is the acceptance
       until one does.
@@ -2117,10 +2120,11 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       builders that only two tests call, and its keep-or-delete answer waits on this row and CON185. On the
       day the elements arrive, its test that expects them missing skips, which the Linux no-skip rule fails.
 
-- [ ] **CON181 — document and harmonize Windows GPU ORT provider paths** [S, ★★]. The
+- [ ] **CON181 — document and harmonize Windows GPU ORT provider paths** [S, ★★].
       **In source 2026-11-04, unproved in an image.** The ORT stage moves every provider DLL to `bin` beside the core, the smoke fails one left
-      in `lib`, and `docs/consumer-image-contract.md` states the layout. Left: an nvidia chain and a consumer session on it.
-      published `:winamd64-nvidia` image digest `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777`
+      in `lib`, and `docs/consumer-image-contract.md` states the layout. `:winamd64-nvidia` `ae107fbf…` (2026-11-25) is
+      built from that source. Left: a consumer session on it.
+      The published `:winamd64-nvidia` image digest `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777`
       was inspected locally on 2026-10-30: `onnxruntime.dll` and its shared provider bridge
       are in `ONNX_ROOT\bin`, while `onnxruntime_providers_cuda.dll` is in `ONNX_ROOT\lib`.
       The installed ORT 1.31.0 wheel contains the CUDA provider and shared bridge, and Python reports CUDA,
@@ -2327,9 +2331,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       for each, and one `clippy-windows` step in OxidANT with its minutes measured.
       **Owner decision 2026-11-17: take it.** mingw (`gcc-mingw-w64-x86-64`) and the `x86_64-pc-windows-gnu` Rust target go into `:latest` amd64, and OxidANT's push type-checks that target (about 5 min a package). Update `docs/image-decisions.md` § Deliberate — not gaps in the same change.
       **In source 2026-11-17:** `select_dev_packages` asks for `gcc-mingw-w64-x86-64` by name on amd64, and
-      `install-rust.sh` adds `x86_64-pc-windows-gnu` there; `docs/image-decisions.md` says so. Left: a chain that
-      publishes it, then OxidANT's push runs `clippy-windows.sh` without installing (its uid-1001 container has no
-      apt) and a smoke row asserts both on amd64.
+      `install-rust.sh` adds `x86_64-pc-windows-gnu` there; `docs/image-decisions.md` says so. The published
+      `:latest` `abb3030d…` (revision `8634dbd6`) is built from it. Left: OxidANT's push runs `clippy-windows.sh`
+      without installing (it still calls apt when mingw is missing; its uid-1001 container has no apt) and a smoke
+      row asserts both on amd64.
 
 - [ ] **CON275 — GCC 16's `_mm_loadl_epi64` fails UBSan's alignment check** [S, ★]. Found 2026-11-15 by
       AccelerANTgine's Linux x64 GCC Debug lane (run 43707801504): UBSan reported "load of misaligned address ... for
@@ -2383,8 +2388,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`
       leg under QEMU built no dependency and passed (2529 tests in 62 min). `:latest` `7d4d4129…` (hub 8119595e) is built
-      from that source; this assumes the seed carried, and nobody read its X.Yt wheels. Left: OrchestrANT's
-      `linux-riscv64.yml:24` still asks for `pinned`. It asks for `pinned pinnedt`, and a dispatched run passes both legs
+      from that source; this assumes the seed carried, and nobody read its X.Yt wheels. OrchestrANT's
+      `linux-riscv64.yml:24` asks for `pinned pinnedt` since 2026-11-20. Left: a dispatched run passes both legs
       inside 360 min.
 
       The seed covers the lock at `APP_REF`; a lock that moved since rebuilds what moved, once per leg.
@@ -2536,16 +2541,11 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       inference on suitable hardware; keep CPU images and tags independent.
 
 - [ ] **CON108 — the Windows arm64 device runs OrchestrANT's Flet tests** [S, ★].
-      **Pins moved 2026-11-04** to flet and flet-desktop 1.0.5 and msgpack 1.2.4, per OrchestrANT `fae0b2f`, hashes checked against its lock and PyPI. Left: a `:winarm64`
-      carrying them, `flet flet-desktop` on OrchestrANT's `Stage-Arm64Tests.ps1` install line, and a device run without the skips.
-      `Stage-Arm64Tests.ps1` stages from `:winarm64`'s `PYTHON_WHEELS`, which has no Flet, so
-      `test_view.py`, `test_flet_viewer.py` and `test_streaming.py` skip on the device. flet,
-      flet-desktop, oauthlib and repath are pure Python; msgpack 1.2.3 has a cp315 `win_arm64`
-      wheel. Add them to the store and to OrchestrANT's staging list.
-      **Store:** the closure (flet/flet-desktop 1.0.4, httpx, httpcore, h11, anyio, rich, markdown-it-py, mdurl, oauthlib,
-      repath, msgpack) as `PYTEST_WINDOWS_ARM64_*`, in `:winarm64` `2f537246…` of 2026-10-28 (hub 30365bcf). Left:
-      OrchestrANT's lock is at flet 1.0.5 while `versions.env` pins 1.0.4, so the store must follow it; OrchestrANT's staging
-      list (`Stage-Arm64Tests.ps1:44`); a device run without those skips.
+      `test_view.py`, `test_flet_viewer.py` and `test_streaming.py` skipped on the device because `:winarm64`'s
+      `PYTHON_WHEELS` had no Flet. The store carries the closure as `PYTEST_WINDOWS_ARM64_*`: `:winarm64` `f0a860fa…`
+      (revision `946c1637e`) has flet and flet-desktop 1.0.5 and msgpack 1.2.4. OrchestrANT's `Stage-Arm64Tests.ps1`
+      installs `flet flet-desktop`. **Pins moved 2026-12-02** to flet 1.1.4 (CON321), the version OrchestrANT's lock
+      holds. Left: a `:winarm64` carrying 1.1.4 and a device run without those skips.
 - [b] **CON30 — The `:winarm64` bundle** [L, ★]. Blocked on hardware and owner
       decisions.
       - The aarch64 ASan runtime ships in the bundle since 2026-10-03: VS 2026's MSVC
@@ -2704,8 +2704,9 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       Found 2026-11-25: the released setups AccelerANTgine v0.0.3 and BeschleunigerBallett v1.6.0 were built with
       NSIS 3.13, so both CVEs were already fixed there. But both ship the LZMA stub (7-Zip: `Method = LZMA:23`,
       `SubType = NSIS-3 Unicode`), CPack's default. Owner decision: switch to zlib and release again.
-      `kataglyphis_cpack_common` now sets `CPACK_NSIS_COMPRESSOR` to `zlib`; the two repos need a hub pin bump and a
-      new release.
+      `kataglyphis_cpack_common` now sets `CPACK_NSIS_COMPRESSOR` to `zlib` (92aba7707). AccelerANTgine's setup reads
+      `Method = Deflate` since its pin moved (its run 45809448365); BeschleunigerBallett's v1.7.x setups were not
+      read.
       Steps, in order:
       1. Phase 0, measure in Windows CI (owner: the Windows session, after its four Windows lanes have proven their
          final commit). The Windows lanes start only on `workflow_dispatch` or `workflow_call`, so
@@ -2776,11 +2777,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          so), `NSIS_DEFAULT ON|OFF` beside `WIX_DEFAULT`, the combined licence page, and a short file name or a path
          length check. CPack signs through `CPACK_NSIS_EXECUTABLE_PRE_ARGUMENTS`; a hub `NSIS.template.in` is needed
          only to change `.onInit` or the registry view.
-      6a. The CPack setups that already ship, independent of the steps above. AccelerANTgine and BeschleunigerBallett
-         build theirs through the hub's `cmake/CPackCommon.cmake`, which sets no `CPACK_NSIS_COMPRESSOR`. So CPack's
-         default, LZMA, ships CPL-1.0 code without a source-availability notice. Fix it there: add the notice to
-         their licence texts, or set `CPACK_NSIS_COMPRESSOR` to zlib in `CPackCommon.cmake`, which reaches both
-         repos at their next pin.
+      6a. The CPack setups that already ship: `cmake/CPackCommon.cmake` sets `CPACK_NSIS_COMPRESSOR` to zlib since
+         2026-11-25 (above), so no LZMA stub ships at a pin that carries it.
       7. The pilot, OxidANT: `-SkipNsis` reaches `Invoke-WindowsLane.ps1` and `Build-GpuCandidate.ps1`, the payload
          is `$payloadFiles` plus the exe, the release pattern is `*/packages/*-setup.exe`. The Start-menu shortcut
          runs `gui`, so the MSI and MSIX shortcuts change in the same commit; no PATH entry. Install the x64 setup on
@@ -2985,8 +2983,9 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       bootstrap fails or describe the current mutable registry tag.
       **Owner decision 2026-11-20:** yes, offline linting is part of the contract. In source the same day:
       `install-lint-tools.sh` installs gitleaks at the pin on amd64 and arm64 (a real arm64 run reported 8.30.1 and
-      found its planted token), the smoke's `FACT lint-tools` and the contract row carry it. Left: the next chain, then
-      the secret-scan gate with networking off on amd64 and arm64.
+      found its planted token), the smoke's `FACT lint-tools` and the contract row carry it. The published `:latest`
+      `abb3030d…` (revision `8634dbd6`) is built from it. Left: the secret-scan gate with networking off on amd64 and
+      arm64.
 - [ ] **CON223 — a smaller Linux image for lanes that need no toolchain** [L, ★★]. Chain work. `:latest` is 38 GB unpacked
       (12.5 GB of layers, measured 2026-11-27), and a pull takes about twice that on disk, so a 72 GB `ubuntu-26.04` runner cannot hold it and a job: WebDavClient run 41731774668 and
       OmniAccelerANT's docs run 41731757638 ran out of disk. Done when docs and pure-Python lanes pull an image that
