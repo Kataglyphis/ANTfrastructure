@@ -4,16 +4,16 @@ The server half of [`windows-build-resources.md` § Two cache levels](../../docs
 Every Windows build host keeps its own dufs as level 0, and a Linux chain host its disk cache
 mount. This bucket is level 1, shared by all of them, so one host's compiles are hits on the next.
 
-## As built (2026-10-15, endpoint re-resolution 2026-10-16, disk limits 2026-11-05, read-time eviction 2026-11-07)
+## As built
 
 | | |
 |---|---|
 | Host | Ubuntu 26.04 VPS, 4 cores, 7.7 GiB RAM; the disk is shared with Nextcloud and its Borg backups (91 GB free after the setup) |
 | Network | WireGuard split tunnel into the FritzBox: the VPS is `<s3-server-lan-ip>` (and `<ula-prefix>::216`) in the home LAN and routes only the home LAN through it, ~20 ms RTT |
 | Endpoint | The FritzBox's MyFritz name. `wg-reresolve-dns@wg0.timer` resolves it again every 30 s while the handshake is stale |
-| Store | Garage v2.5.0 as the system user `garage`, one node in zone `vps`, data and LMDB metadata in `/srv/garage`, no metadata snapshots (off since 2026-11-07), compression off, `MemoryMax=1G` |
+| Store | Garage v2.5.0 as the system user `garage`, one node in zone `vps`, data and LMDB metadata in `/srv/garage`, no metadata snapshots (off), compression off, `MemoryMax=1G` |
 | S3 | `http://<s3-server-lan-ip>:3900`, region `garage`; RPC on `127.0.0.1:3901`, admin API on `127.0.0.1:3903` |
-| Bucket | `sccache`, no key prefix, path-style addressing; 754,214 objects (48.9 GiB) after the seed on 2026-10-16 |
+| Bucket | `sccache`, no key prefix, path-style addressing; 754,214 objects (48.9 GiB) after the seed |
 | Keys | `sccache-client` (read and write on `sccache` only, for the clients) in `/root/sccache-s3-key.txt`; `sccache-evict` (the size cap's own) in `/etc/garage/evict-key.txt`; both 600 |
 | Firewall | ufw allows `3900/tcp` only on `wg0` from `<home-lan-cidr>`; the public IP has no listener on 3900 |
 | Size cap | every 10 minutes: over 60 GiB, delete least recently used first down to 90 % (54 GiB), using read times from Garage's request log ([§ 4](#4-the-size-cap)); under 25 GiB free on the disk, shrink further, down to 10 GiB. Lowered from 100 GiB on 2026-11-05, when the disk had 19 GB free. Hard bucket quotas: `sccache` 70 GiB, `release-assets` 20 GiB |
@@ -27,7 +27,7 @@ mount. This bucket is level 1, shared by all of them, so one host's compiles are
 > **Provenance.** The files here are the live server's, sent by the server session on
 > 2026-10-16, with every secret replaced by `REPLACE_ME`. The FritzBox's MyFritz name, its port
 > and its IPv6 prefix are placeholders too (`<name>`, `<port>`, `<ula-prefix>`): they point at
-> the home connection. `sccache-s3-evict` and `sccache-evict.service` are the live copies, installed on 2026-11-07;
+> the home connection. `sccache-s3-evict` and `sccache-evict.service` are the live copies;
 > the live script was the repo's previous version with three cosmetic differences.
 > `garage.service` carries one comment line more, on its `WantedBy`.
 
@@ -83,7 +83,7 @@ retries every 30 s with no start limit.
 ## 2. Garage
 
 ```bash
-# Garage publishes no checksum file for this binary; this digest matched two downloads on 2026-11-07.
+# Garage publishes no checksum file for this binary; this digest matched two downloads.
 curl -fL -o /tmp/garage https://garagehq.deuxfleurs.fr/_releases/v2.5.0/x86_64-unknown-linux-musl/garage
 echo "2ff667286217cd73ebcb1c03af993822365000441dfe31a80cb64c5189a9dea8  /tmp/garage" | sha256sum -c
 sudo install -m 755 /tmp/garage /usr/local/bin/garage
@@ -167,7 +167,7 @@ every five days and recompile them. So every run, over the cap or not, also reco
 The script asks Garage's admin API for the bucket size first and lists the bucket only when it
 is over the cap.
 A run frees the disk only after Garage's GC has caught up, well after the bucket size has dropped
-(2026-11-05: 230,000 objects, 21 minutes for the deletes alone).
+(230,000 objects, 21 minutes for the deletes alone).
 
 ```bash
 # s5cmd 2.3.0, checksum from the release's s5cmd_checksums.txt
@@ -278,7 +278,7 @@ sudo systemctl restart garage && ls /srv/garage/meta/snapshots   # remove the ol
 ```
 
 The first run reads the whole retained journal, so reads from before the install count too
-(79,860 on 2026-11-07, back to 2026-11-05).
+(79,860 objects, back to 2026-11-05).
 Until the next eviction the log shows nothing new; `wc -l /var/lib/sccache-evict/reads` shows
 reads arriving.
 
