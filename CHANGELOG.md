@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — `SourceBuild.GenaiOrt.Tests.ps1` loads the modules it calls; CON327's three red gates
+
+- Run on its own (`Invoke-HarnessSuite.ps1 -Only`), 11 of its 27 cases failed with `Copy-BuildArtifact` and
+  `Initialize-BuildDirectory` not found, before and after CON327; a full run had them from an earlier suite. It now
+  imports `WindowsScripts.Shared` and `WindowsSourceBuild.Common` itself, and its foreign-file case matches either path
+  separator: 27/27 on the Windows dev host and in `:latest`.
+- CON327 left three preflight gates red: `SourceBuild.GenaiLicense.Tests.ps1`'s two refusal cases share one case,
+  `third-party-licenses.md`'s GenAI section is split into shorter sentences, and `file-size.allow` records
+  `Dockerfile.media`'s one-line growth.
+
 ## 2026-12-02 — the GenAI install carries llguidance's crate texts (CON327)
 
 - Both lanes' GenAI install now stages `licenses/onnxruntime-genai/llguidance-crates/`, the original texts of the

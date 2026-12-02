@@ -65,15 +65,13 @@ Describe 'GenAI install: llguidance crate licence texts' {
         }
     }
 
-    It 'stops the build when cargo cannot fetch the crates' {
+    It 'stops the build when cargo cannot fetch the crates, and when the stager fails' {
+        $install = @{ UpstreamDir = 'up'; InstallDir = 'out-none'; Target = 't'; PythonExe = 'Invoke-FakeStager'; Stager = 's.py' }
         Reset-CrateLicenseStub -CargoExit 101
-        Assert-Throws { Install-GenaiLlguidanceCrateLicense -LlguidanceDir 'llg' -UpstreamDir 'up' -InstallDir 'out-none' -Target 't' -PythonExe 'Invoke-FakeStager' -Stager 's.py' } -MessagePattern 'cargo cannot fetch its locked crates'
-        Assert-Equal $null $script:StagerArgs
-    }
-
-    It 'stops the build when the stager fails' {
+        Assert-Throws { Install-GenaiLlguidanceCrateLicense -LlguidanceDir 'llg' @install } -MessagePattern 'cargo cannot fetch its locked crates'
+        Assert-Equal $null $script:StagerArgs 'no stager runs after a failed fetch'
         Reset-CrateLicenseStub
-        Assert-Throws { Install-GenaiLlguidanceCrateLicense -LlguidanceDir 'fail' -UpstreamDir 'up' -InstallDir 'out-none' -Target 't' -PythonExe 'Invoke-FakeStager' -Stager 's.py' } -MessagePattern 'cannot stage its crates'' licence texts'
+        Assert-Throws { Install-GenaiLlguidanceCrateLicense -LlguidanceDir 'fail' @install } -MessagePattern 'cannot stage its crates'' licence texts'
     }
 
     It 'takes the mounted stager in the container and the hub''s copy in a checkout' {

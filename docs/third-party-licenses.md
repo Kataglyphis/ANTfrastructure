@@ -454,14 +454,18 @@ links; the texts are what its build recorded.
 
 ### GenAI's own texts
 
-The GenAI root (`/usr/local/lib/onnxruntime-genai` in `:latest`, and the `:winamd64` GenAI install) carries
-`licenses/onnxruntime-genai/`: GenAI's `LICENSE` and `ThirdPartyNotices.txt` from the source it was
-built from, `llguidance-LICENSE` from the pinned llguidance, and `llguidance-crates/`, the texts of the Rust crates
-llguidance links in. Both lanes stage `llguidance-crates/` with `stage-cargo-licenses.py` (above) over llguidance's
-patched, pinned `Cargo.lock`, for the cargo target the build used. The policy is
-`shared/upstream/llguidance/crate-license-policy.json`; it reviews the one `AND` expression (`unicode-ident`).
-`llguidance-crates/manifest.json` names each crate, its version, its source and the hash of every text. A consumer
-copies that directory with the GenAI library and can check each text against the manifest.
+The GenAI root carries `licenses/onnxruntime-genai/`. In `:latest` that root is `/usr/local/lib/onnxruntime-genai`;
+`:winamd64` has its own GenAI install. The directory holds:
+
+- GenAI's `LICENSE` and `ThirdPartyNotices.txt`, from the source it was built from.
+- `llguidance-LICENSE`, from the pinned llguidance.
+- `llguidance-crates/`, the texts of the Rust crates llguidance links in.
+
+Both lanes stage `llguidance-crates/` with `stage-cargo-licenses.py` (above). It reads llguidance's patched, pinned
+`Cargo.lock` for the cargo target of the build. The policy is `shared/upstream/llguidance/crate-license-policy.json`.
+It reviews the one `AND` expression (`unicode-ident`). `llguidance-crates/manifest.json` names each crate, its
+version and its source. It also holds the hash of every text. A consumer copies that directory with the GenAI
+library. It can then check each text against the manifest.
 
 - The stager runs `cargo fetch --locked` first: the build downloads only what it compiles, and `cargo metadata`
   reads every locked crate. Linux fetches into a scratch `CARGO_HOME`, so the image layer gets no registry.
