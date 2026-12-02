@@ -11,7 +11,7 @@
 
 - name: Put fleet-watchdog.sh and its timer in place
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../files/fleet-watchdog/{{ item.file }}"
+    src: "{{ watchdog_files }}/{{ item.file }}"
     dest: "{{ item.dest }}/{{ item.file }}"
     mode: "{{ item.mode }}"
   loop:
@@ -20,7 +20,9 @@
     - {file: fleet-watchdog.timer, dest: /etc/systemd/system, mode: "0644"}
   loop_control:
     label: "{{ item.file }}"
-  register: watchdog_files
+  vars:
+    watchdog_files: "{{ playbook_dir }}/../files/fleet-watchdog"
+  register: watchdog_copied
 
 - name: Tell it where to look and whom to tell
   ansible.builtin.copy:
@@ -39,4 +41,4 @@
     name: fleet-watchdog.timer
     enabled: true
     state: started
-    daemon_reload: "{{ watchdog_files.changed }}"
+    daemon_reload: "{{ watchdog_copied.changed }}"
