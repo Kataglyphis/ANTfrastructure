@@ -286,7 +286,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | Scoop package manager | latest | [scoop.sh](https://scoop.sh/) | Unlicense / MIT |
 | Scoop-installed tools (7-Zip, Git, LLVM, ninja, NASM, OpenSSL, NSIS, cppcheck, nano, uv, NuGet) | latest (scoop) | [scoop.sh](https://scoop.sh/) | various (GPL, Apache 2.0, BSD, zlib) |
 | NSIS (C:\nsis: the final stage's pinned makensis, first on PATH; a setup built with it carries the stub of its compressor) | 3.13 | [nsis.sourceforge.io](https://nsis.sourceforge.io/) | zlib (NSIS and its zlib stub) + bzip2 1.0.6 (the bzip2 stub) + CPL-1.0 (the LZMA stub); COPYING ships in C:\nsis |
-| sccache (Windows lane) | 0.19.0-965c019-pr2809 | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
+| sccache (Windows lane) | 0.20.1 | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
 | vcpkg | master | [github.com/microsoft/vcpkg](https://github.com/microsoft/vcpkg) | MIT |
 | vcpkg packages (zlib, protobuf — linked into builds) | vcpkg baseline | [github.com/microsoft/vcpkg](https://github.com/microsoft/vcpkg) | Zlib / BSD 3-Clause |
 

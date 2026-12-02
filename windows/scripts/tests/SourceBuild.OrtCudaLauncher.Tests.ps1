@@ -2,7 +2,7 @@
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 
-# Every ORT CUDA target keeps sccache because the hub's sccache carries the PTX-only fix (mozilla/sccache#2862, #2809).
+# Every ORT CUDA target keeps sccache because the pinned release carries the PTX-only fix (mozilla/sccache#2862, #2809).
 
 Describe 'Build-OnnxFromSource: every CUDA target keeps the sccache launcher' {
 
@@ -14,10 +14,8 @@ Describe 'Build-OnnxFromSource: every CUDA target keeps the sccache launcher' {
         Assert-False (Test-Path -LiteralPath (Join-Path (Get-RepoRoot) 'windows\scripts\patches\onnxruntime\sccache-ptx-exempt.cmake')) 'the exempting include is gone'
     }
 
-    It 'relies on an sccache build whose patch runs a PTX-only ptxas pass instead of aborting it' {
-        $patch = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'shared\upstream\sccache\patches\0001-ptxas-ptx-verify-noncacheable.patch')
-        Assert-Match '\+\s+Cacheable::No' $patch
+    It 'relies on an sccache whose ptxas pass runs PTX-only instead of aborting (0.20 and later)' {
         $pins = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
-        Assert-Match '(?m)^SCCACHE_WINDOWS_VERSION=\S+-pr2809$' $pins
+        Assert-Match '(?m)^SCCACHE_WINDOWS_VERSION=0\.2\d\.\d+$' $pins
     }
 }

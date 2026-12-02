@@ -1444,7 +1444,7 @@ behaviour; `--in-place` is always serial.
 
 `--workspace-root /mutation-work` opts into fixed `worker-0`, `worker-1`, … paths
 inside a fresh private root. Use the same container-private absolute path in separate
-containers: the pinned [sccache Rust implementation](https://github.com/mozilla/sccache/blob/965c01943a40c9df96264474bbe28ba98f2e1487/src/compiler/rust.rs#L1753-L1794)
+containers: the earlier pinned [sccache Rust implementation](https://github.com/mozilla/sccache/blob/965c01943a40c9df96264474bbe28ba98f2e1487/src/compiler/rust.rs#L1753-L1794)
 hashes Cargo environment values and the compile directory, so random mirror paths
 prevent reuse even for unchanged dependency sources. The option still copies and
 restores each mutant separately, shares the existing baselines and retains worker,

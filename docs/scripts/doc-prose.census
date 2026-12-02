@@ -280,7 +280,7 @@ docs/windows-clang-cl-sanitizers.md | avg-sentence | 20.4
 docs/windows-clang-cl-sanitizers.md | long-share | 16.7
 docs/windows-clang-cl-sanitizers.md | ids-per-k | 2.0
 docs/windows-clang-cl-sanitizers.md | bold-per-k | 6.0
-docs/windows-container-build-performance.md | avg-sentence | 19.7
+docs/windows-container-build-performance.md | avg-sentence | 19.6
 docs/windows-container-build-performance.md | long-share | 15.2
 docs/windows-container-build-performance.md | ids-per-k | 2.5
 docs/windows-container-build-performance.md | bold-per-k | 13.2

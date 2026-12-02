@@ -19,6 +19,26 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-02 — sccache is mozilla's v0.20.1; Renovate reports it, one command applies it
+
+- Both lanes install mozilla's release: `SCCACHE_LINUX_VERSION` and `SCCACHE_WINDOWS_VERSION` are 0.20.1, riscv64
+  included. Before this, the hub's build was the only one with both fixes; 0.20.x now carries them (#2809 in 0.20.0,
+  #2876 an ancestor of v0.20.1). 0.20.1 also fixes 0.20.0's GHA startup regression.
+- riscv64: the release asset is built `+crt-static` (upstream's CI matrix sets it), the flag the hub build needed after
+  its musl loader failure. Not run on riscv64 here.
+- Renovate: a `# renovate:` hint on `SCCACHE_LINUX_VERSION` (`github-releases`, `mozilla/sccache`). It reports on the
+  dashboard and never applies.
+- Apply: `python3 docs/scripts/bump_versions.py --write --only SCCACHE_LINUX_VERSION` moves the version, the four
+  SHA256s (GitHub's release digests) and `SCCACHE_WINDOWS_VERSION`. Then `sync_versions.py --write` (the Windows
+  Dockerfile ARG mirror and the dependency table), `generate_sbom.py --write` and `generate-website-licenses.py --write`.
+- `spec_sccache` (`docs/scripts/bump_tools.py`) and its SAFE row. The hub's sccache build and `sccache-release.yml` are
+  no longer installed and are not deleted yet.
+- Tests: `test-bump-versions.sh` covers the spec offline; `test-sccache-pinned-install.sh` asserts the shipped pins name
+  mozilla's host (a hub base fails 3 assertions); `SourceBuild.OrtCudaLauncher.Tests.ps1` asserts 0.20 or later.
+- Cold cache: 0.20.0 hashes the input file name for C/C++ (#2974), so every C/C++ cache entry misses once after the bump.
+- Not run here: a Linux or Windows image build, the CUDA canary on 0.20.1, the riscv64 binary, and the Pester suite
+  (pwsh is absent). The release tarball's layout is assumed to match the installer's `strip-components=1`.
+
 ## 2026-12-02 — a module-interface buster for sccache's cache key (CON336)
 
 - `linux/scripts/01-core/sccache-module-buster.sh` (`sccache_module_buster`) and
