@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-03 — the Forgejo mirror has a setup script and a test
+
+- New `linux/scripts/forgejo-local-mirror.sh`: `up`, `admin`, `mirror`, `sync`, `status`, `down`, `firewall`, with `--dry-run`.
+  Its defaults rebuild the running proof of concept; a throwaway instance runs with `FBM_*` overrides.
+- New `linux/scripts/tests/test-forgejo-local-mirror.sh`: the plans, the masked admin password, the shim and the firewall text.
+- `docs/forgejo-local-mirror.md`: a section to set the instance up again.
+
 ## 2026-12-03 — a local Forgejo mirror of BeschleunigerBallett (proof of concept)
 
 - New page `docs/forgejo-local-mirror.md`: a pinned Forgejo container on the local network, a pull mirror with an hourly sync,
