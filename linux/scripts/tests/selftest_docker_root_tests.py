@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 import yaml
@@ -28,21 +29,21 @@ REFS_D = {'dfs': 'ReFS', 'rfs': 'NTFS', 'root': 'R:\\docker', 'free': '206.8', '
           'fmt': 'empty', 'aroot': 'R:\\docker', 'afree': '206.8'}
 
 
-def _daemon(sc) -> dict:
+def _daemon(sc: dict[str, str]) -> dict:
     return {'steps.datar.outputs.data-root': sc['root'], 'steps.datar.outputs.free-gb': sc['free']}
 
 
-def _probe(sc) -> dict:
+def _probe(sc: dict[str, str]) -> dict:
     return {'steps.assertdisk.outputs.data-root': sc['aroot'], 'steps.assertdisk.outputs.free-gb': sc['afree'],
             'steps.datar.outputs.data-root': sc['root']}
 
 
-def _prologue(sc) -> dict:
+def _prologue(sc: dict[str, str]) -> dict:
     return {'steps.prep.outputs.data-root': sc['root'], 'steps.prep.outputs.workspace': 'D:\\ws',
             'steps.prep.outputs.image': 'ghcr.io/example/image:tag'}
 
 
-def _prelude(sc, gh_output) -> str:
+def _prelude(sc: dict[str, str], gh_output: Path) -> str:
     vols = {'C': 'NTFS', 'D': sc['dfs'], 'R': sc.get('rfs', 'NTFS')}
     vols.update({letter: 'NTFS' for letter in 'STUVWXY'})
     table = '; '.join(f"{k}='{v}'" for k, v in sorted(vols.items()))
@@ -65,8 +66,8 @@ def _prelude(sc, gh_output) -> str:
     )
 
 
-def _fill(script, values) -> str:
-    def swap(match) -> str:
+def _fill(script: str, values: dict[str, str]) -> str:
+    def swap(match: re.Match[str]) -> str:
         expr = match.group(1).strip()
         if expr not in values:
             raise AssertionError('no value for ' + expr)
@@ -77,7 +78,7 @@ def _fill(script, values) -> str:
     return filled
 
 
-def _verdict(script, values, sc, tmp) -> tuple:
+def _verdict(script: str, values: dict[str, str], sc: dict[str, str], tmp: Path) -> tuple[bool, str]:
     path = tmp / 'step.ps1'
     path.write_text(_prelude(sc, tmp / 'gh-output.txt') + _fill(script, values), encoding='utf-8')
     done = subprocess.run(['pwsh', '-NoProfile', '-NonInteractive', '-File', str(path)],
@@ -87,17 +88,22 @@ def _verdict(script, values, sc, tmp) -> tuple:
 
 class SelfTestGates(unittest.TestCase):
     @classmethod
-    def setUpClass(cls) -> None:
+    def setUpClass(cls: type[SelfTestGates]) -> None:
         if shutil.which('pwsh') is None:
             raise AssertionError('pwsh is required: the self-test gates are PowerShell')
         cls.jobs = yaml.safe_load(WORKFLOW.read_text(encoding='utf-8'))['jobs']
 
-    def _step(self, job, name) -> str:
+    def _step(self, job: str, name: str) -> str:
         hits = [s['run'] for s in self.jobs[job]['steps'] if s.get('name') == name]
         self.assertEqual(len(hits), 1, f'{job}: step {name!r} must exist exactly once')
         return hits[0]
 
-    def _wrong_verdicts(self, script, values_for, cases) -> list:
+    def _wrong_verdicts(
+        self,
+        script: str,
+        values_for: Callable[[dict[str, str]], dict[str, str]],
+        cases: list[tuple[str, dict[str, str], bool]],
+    ) -> list[str]:
         wrong = []
         for label, sc, want_pass in cases:
             with tempfile.TemporaryDirectory() as tmp:
@@ -106,7 +112,7 @@ class SelfTestGates(unittest.TestCase):
                 wrong.append(f'{label}: expected {"pass" if want_pass else "fail"}\n{out[-400:]}')
         return wrong
 
-    def test_daemon_gate_follows_the_volume(self):
+    def test_daemon_gate_follows_the_volume(self) -> None:
         cases = [
             ('NTFS D:, root on D:', NTFS_D, True),
             ('NTFS D:, format query works', {**NTFS_D, 'fmt': 'works'}, True),
@@ -122,7 +128,7 @@ class SelfTestGates(unittest.TestCase):
         ]
         self.assertEqual(self._wrong_verdicts(self._step('windows-docker-host', DAEMON), _daemon, cases), [])
 
-    def test_probe_gate_agrees_with_the_move(self):
+    def test_probe_gate_agrees_with_the_move(self) -> None:
         cases = [
             ('probe agrees with the move', REFS_D, True),
             ('probe fell back to D:', {**REFS_D, 'aroot': 'D:\\docker'}, False),
@@ -130,7 +136,7 @@ class SelfTestGates(unittest.TestCase):
         ]
         self.assertEqual(self._wrong_verdicts(self._step('windows-docker-host', PROBE), _probe, cases), [])
 
-    def test_prologue_gate_follows_the_volume(self):
+    def test_prologue_gate_follows_the_volume(self) -> None:
         cases = [
             ('NTFS D:, root on D:', NTFS_D, True),
             ('ReFS D:, staged NTFS R:', REFS_D, True),
@@ -140,7 +146,7 @@ class SelfTestGates(unittest.TestCase):
         ]
         self.assertEqual(self._wrong_verdicts(self._step('windows-container', PROLOGUE), _prologue, cases), [])
 
-    def test_mutants_are_caught(self):
+    def test_mutants_are_caught(self) -> None:
         daemon = self._step('windows-docker-host', DAEMON)
         self.assertIn(REFS_RULE, daemon, 'mutation anchor moved: update REFS_RULE')
         self.assertIn(LIVE_CHECK, daemon, 'mutation anchor moved: update LIVE_CHECK')
@@ -152,7 +158,7 @@ class SelfTestGates(unittest.TestCase):
         self.assertEqual(self._caught(format_live, NTFS_D, _daemon(NTFS_D)), [],
                          'a live read through --format must fail where that query is empty')
 
-    def _caught(self, script, sc, values) -> list:
+    def _caught(self, script: str, sc: dict[str, str], values: dict[str, str]) -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
             ok, _ = _verdict(script, values, sc, Path(tmp))
         return [] if not ok else ['mutant passed']
