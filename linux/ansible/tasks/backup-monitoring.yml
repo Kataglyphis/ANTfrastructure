@@ -12,7 +12,14 @@
 
     - name: "Monitoring data: stop Prometheus and Loki"
       ansible.builtin.command:
-        argv: ["{{ backup_nerdctl | default('nerdctl') }}", compose, -f, "{{ backup_monitoring_compose | default(backup_ansible_dir + '/../homeassistant/compose.yaml') }}", stop, prometheus, loki]
+        argv:
+          - "{{ backup_nerdctl | default('nerdctl') }}"
+          - compose
+          - -f
+          - "{{ backup_monitoring_compose | default(backup_ansible_dir + '/../homeassistant/compose.yaml') }}"
+          - stop
+          - prometheus
+          - loki
       changed_when: true
 
     - name: "Monitoring data: copy each volume into a tar"
@@ -26,5 +33,12 @@
   always:
     - name: "Monitoring data: start Prometheus and Loki again"
       ansible.builtin.command:
-        argv: ["{{ backup_nerdctl | default('nerdctl') }}", compose, -f, "{{ backup_monitoring_compose | default(backup_ansible_dir + '/../homeassistant/compose.yaml') }}", start, prometheus, loki]
+        argv:
+          - "{{ backup_nerdctl | default('nerdctl') }}"
+          - compose
+          - -f
+          - "{{ backup_monitoring_compose | default(backup_ansible_dir + '/../homeassistant/compose.yaml') }}"
+          - start
+          - prometheus
+          - loki
       changed_when: true

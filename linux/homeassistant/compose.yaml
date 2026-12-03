@@ -36,6 +36,8 @@ services:
       - ./semaphore.env:/run/secrets/semaphore.env:ro
       # Mounted at its host path: the playbooks hand their own paths to tasks that run on the host.
       - ${HOME:?}/ANTfrastructure/linux/ansible:${HOME:?}/ANTfrastructure/linux/ansible
+      # The host tools' pins (tool-pins.env): the playbooks read the versions of the exporters from it.
+      - ${HOME:?}/ANTfrastructure/linux/scripts/01-core/tool-pins.env:${HOME:?}/ANTfrastructure/linux/scripts/01-core/tool-pins.env:ro
 
   # The fleet's metrics (../monitoring/README.md): their config is ../monitoring, written there by ../ansible/playbooks/monitoring-server.yml.
   prometheus:
@@ -97,6 +99,7 @@ services:
       TZ: Europe/Berlin
     volumes:
       - ../monitoring/blackbox:/etc/blackbox:ro
+      - ../monitoring/generated/trust:/etc/caddy-trust:ro
 
   grafana:
     container_name: grafana

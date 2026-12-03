@@ -180,7 +180,7 @@
 
         - name: Read Caddy's root certificate from the monitoring host
           ansible.builtin.slurp:
-            src: "{{ playbook_dir }}/../../monitoring/generated/caddy/caddy-root.crt"
+            src: "{{ playbook_dir }}/../../monitoring/generated/trust/caddy-root.crt"
           delegate_to: "{{ groups['monitoring'][0] }}"
           become: false
           register: agents_loki_root

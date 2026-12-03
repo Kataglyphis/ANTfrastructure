@@ -174,6 +174,7 @@ has a `name` (its `instance` label), a `target` (a URL, or `host:port`), a `modu
 | --- | --- |
 | `http_2xx` (default) | the page answers 2xx after redirects; an HTTPS certificate must be valid |
 | `http_self_signed` | the same, the certificate's chain unchecked; its expiry still counts (the webserver) |
+| `https_local_ca` | the Caddy pages: the chain is checked against Caddy's root (`generated/trust/`, written by the server run); 200 or 401 where a login is asked |
 | `tcp_connect` | the port accepts a connection (the NAS share, Garage, MQTT) |
 | `dns_external` | a resolver outside the home network answers a name (`internet-dns`) |
 
@@ -230,9 +231,7 @@ A restore is by hand: unpack the two tars into the volumes' directories while th
 
 ## Versions
 
-The images are pinned in the compose files, and Renovate proposes each new one. `windows_exporter_version` and
-`nerdctl_full_version` in [`group_vars/all/monitoring.yml`](../ansible/inventory/group_vars/all/monitoring.yml) and the
-dashboards' revisions are pinned by hand.
+node_exporter's image is pinned in its compose file, the other containers in theirs, and Renovate proposes new ones. windows_exporter and nerdctl-full are host tools: their pins are `WINDOWS_EXPORTER_VERSION` and `NERDCTL_FULL_VERSION` in [`tool-pins.env`](../scripts/01-core/tool-pins.env), which Renovate reads. Ansible reads them through Semaphore's mount of that file. The dashboards' revisions are pinned by hand.
 
 ## Adding a host
 
@@ -280,5 +279,4 @@ A power cut or an internet outage at home silences both hosts at once; only a wa
 ## Not covered
 
 Traces, application metrics, and TLS or a login on the exporters; the firewall is their only protection.
-The blackbox exporter does not check Caddy's certificate either: it only tests that the pages answer.
 A power cut or internet outage at home silences pi-1 and its [watchdog](#watchdog) together.
