@@ -19,7 +19,7 @@ The owner asked for a GitHub alternative. A mirror comes first, because it needs
 | Image | `codeberg.org/forgejo/forgejo`, tag `17.0.2`, pinned |
 | Container | `forgejo-bb` |
 | Data | the named volume `forgejo-bb-data`, with SQLite |
-| Address | `http://127.0.0.1:3300`, loopback only |
+| Address | `http://<host LAN address>:3300`, on the local network only |
 | SSH | off |
 | Limits | 1 GB memory, 2 CPUs |
 | Restart | none: start the container by hand |
@@ -30,7 +30,8 @@ The admin password and the API token stay in the owner's configuration folder, w
 
 - Start: `nerdctl start forgejo-bb`.
 - Stop: `nerdctl stop forgejo-bb`.
-- Health: `curl -fs http://127.0.0.1:3300/api/healthz`.
+- Health: `curl -fs http://127.0.0.1:3300/api/healthz` on the host, or the same path with the host's LAN address from another machine.
+- The LAN address is set as `ROOT_URL` in the container. If the host gets another address, recreate the container with the new value.
 
 ## The mirror
 
@@ -49,7 +50,7 @@ The proof of concept runs git through a small shim, mounted at `/usr/local/bin/g
 
 ### Risk
 
-With those three options off, git skips every object check on fetch, receive and transfer. The submodule URL check is only one of them. The checks guard against crafted objects, which can make git run something it should not. For a mirror of one public repository on a loopback address, the risk is small. Review it before the instance serves other users or other repositories.
+With those three options off, git skips every object check on fetch, receive and transfer. The submodule URL check is only one of them. The checks guard against crafted objects, which can make git run something it should not. The instance is reachable from the local network, and registration is off. The admin account is the only login. For a mirror of one public repository, the risk is small. Review it before the instance serves other users or other repositories.
 
 ## Real fixes, not done
 

@@ -21,7 +21,7 @@
 
 ## 2026-12-03 — a local Forgejo mirror of BeschleunigerBallett (proof of concept)
 
-- New page `docs/forgejo-local-mirror.md`: a pinned Forgejo container on loopback, a pull mirror with an hourly sync,
+- New page `docs/forgejo-local-mirror.md`: a pinned Forgejo container on the local network, a pull mirror with an hourly sync,
   no CI yet, and the git shim with its risk.
 - `docs/linux-host-setup.md` section B3d: rootless containers (uid mapping, the image home, submodule paths).
 - `docs/failure-modes.md`: the refused old submodule URL and a rootless `Permission denied`.
