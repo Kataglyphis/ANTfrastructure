@@ -93,6 +93,7 @@ The two halves of one topic often split:
 | **The image does not fit on C:** — moving Docker's data-root to the big drive | [`windows-container-build-performance.md`](windows-container-build-performance.md#the-image-does-not-fit-on-c-and-that-is-the-default) |
 | **The CI prologue on hosted runners** — the Windows cleanup after the pull, the Linux pull first, measured per mode | [`windows-container-build-performance.md`](windows-container-build-performance.md#the-prologue-on-hosted-runners) |
 | Setting up a brand-new Windows host | [`windows-host-setup.md`](windows-host-setup.md) |
+| **GPU test runs on the Windows host** — the steps from a fresh container build to a run in the interactive session, the session facts to record, and when a session move or a driver install needs the user's approval | [`windows-gpu-test-runs.md`](windows-gpu-test-runs.md) |
 | **`git@github.com` auth on Windows** — two OpenSSH agents, why `ssh-add` reaches the wrong one, and the two causes behind one `Permission denied (publickey)` | [`windows-host-setup.md`](windows-host-setup.md#b0-ssh-agent--one-passphrase-then-never-again) |
 | The agentic loop's PowerShell module and its API | [`windows-agentic-loop.md`](windows-agentic-loop.md) |
 | **ghcr.io login failing on Windows** (`--password-stdin`, `credsStore`), `--network=host`, `host.docker.internal` | [`windows-stevedore-and-docker.md`](windows-stevedore-and-docker.md#docker-on-windows-registry-auth-networking-service-recovery) |
