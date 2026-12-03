@@ -28,21 +28,21 @@ REFS_D = {'dfs': 'ReFS', 'rfs': 'NTFS', 'root': 'R:\\docker', 'free': '206.8', '
           'fmt': 'empty', 'aroot': 'R:\\docker', 'afree': '206.8'}
 
 
-def _daemon(sc):
+def _daemon(sc) -> dict:
     return {'steps.datar.outputs.data-root': sc['root'], 'steps.datar.outputs.free-gb': sc['free']}
 
 
-def _probe(sc):
+def _probe(sc) -> dict:
     return {'steps.assertdisk.outputs.data-root': sc['aroot'], 'steps.assertdisk.outputs.free-gb': sc['afree'],
             'steps.datar.outputs.data-root': sc['root']}
 
 
-def _prologue(sc):
+def _prologue(sc) -> dict:
     return {'steps.prep.outputs.data-root': sc['root'], 'steps.prep.outputs.workspace': 'D:\\ws',
             'steps.prep.outputs.image': 'ghcr.io/example/image:tag'}
 
 
-def _prelude(sc, gh_output):
+def _prelude(sc, gh_output) -> str:
     vols = {'C': 'NTFS', 'D': sc['dfs'], 'R': sc.get('rfs', 'NTFS')}
     vols.update({letter: 'NTFS' for letter in 'STUVWXY'})
     table = '; '.join(f"{k}='{v}'" for k, v in sorted(vols.items()))
@@ -65,8 +65,8 @@ def _prelude(sc, gh_output):
     )
 
 
-def _fill(script, values):
-    def swap(match):
+def _fill(script, values) -> str:
+    def swap(match) -> str:
         expr = match.group(1).strip()
         if expr not in values:
             raise AssertionError('no value for ' + expr)
@@ -77,7 +77,7 @@ def _fill(script, values):
     return filled
 
 
-def _verdict(script, values, sc, tmp):
+def _verdict(script, values, sc, tmp) -> tuple:
     path = tmp / 'step.ps1'
     path.write_text(_prelude(sc, tmp / 'gh-output.txt') + _fill(script, values), encoding='utf-8')
     done = subprocess.run(['pwsh', '-NoProfile', '-NonInteractive', '-File', str(path)],
@@ -87,17 +87,17 @@ def _verdict(script, values, sc, tmp):
 
 class SelfTestGates(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         if shutil.which('pwsh') is None:
             raise AssertionError('pwsh is required: the self-test gates are PowerShell')
         cls.jobs = yaml.safe_load(WORKFLOW.read_text(encoding='utf-8'))['jobs']
 
-    def _step(self, job, name):
+    def _step(self, job, name) -> str:
         hits = [s['run'] for s in self.jobs[job]['steps'] if s.get('name') == name]
         self.assertEqual(len(hits), 1, f'{job}: step {name!r} must exist exactly once')
         return hits[0]
 
-    def _wrong_verdicts(self, script, values_for, cases):
+    def _wrong_verdicts(self, script, values_for, cases) -> list:
         wrong = []
         for label, sc, want_pass in cases:
             with tempfile.TemporaryDirectory() as tmp:
@@ -152,7 +152,7 @@ class SelfTestGates(unittest.TestCase):
         self.assertEqual(self._caught(format_live, NTFS_D, _daemon(NTFS_D)), [],
                          'a live read through --format must fail where that query is empty')
 
-    def _caught(self, script, sc, values):
+    def _caught(self, script, sc, values) -> list:
         with tempfile.TemporaryDirectory() as tmp:
             ok, _ = _verdict(script, values, sc, Path(tmp))
         return [] if not ok else ['mutant passed']
