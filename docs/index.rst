@@ -209,6 +209,7 @@ Common development targets:
    cross-build-verification
    image-acceptance
    code-quality-tooling
+   consumer-workflow-refs
    local-proof-workflows
    code-quality-gates
    fleet-health
