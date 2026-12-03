@@ -5,6 +5,14 @@ SPDX-License-Identifier: MIT
 
 # Common failure modes — symptom lookup
 
+## Forgejo mirror refuses a history: `gitmodulesUrl: disallowed submodule url`
+
+A migration or a fetch fails, and git reports `gitmodulesUrl: disallowed submodule url` for a `.gitmodules` URL. In BeschleunigerBallett the URL is `https://github.com:gabime/spdlog.git`, a colon where the slash belongs, in an old version of the file. GitHub accepts that history. A setting in the git configuration does not lift the check, because Forgejo passes its own options on each call. See [forgejo-local-mirror.md](forgejo-local-mirror.md#why-git-runs-through-a-shim).
+
+## Rootless container cannot write a bind mount: `Permission denied`
+
+A container process started with a fixed uid, such as `--user 1000:1000`, fails with `Permission denied` when it writes to a host directory. Your user owns that directory, and the container uid maps to another host uid. Run the step as `--user root`, which maps to your user. See [linux-host-setup.md](linux-host-setup.md#b3d-running-containers-rootless-what-breaks).
+
 ## OpenCV CUDA configure: `CUDA_CUDA_LIBRARY (ADVANCED)` linked by `opencv_cudacodec` is NOTFOUND
 
 `CMake Generate step failed` in the nvidia Media OpenCV step, with `CUDA_CUDA_LIBRARY` NOTFOUND even though the

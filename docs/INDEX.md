@@ -192,6 +192,7 @@ Wiring a new project: [Start here](#start-here).
 | **Publishing docs or a site over FTP** — the one composite action, its pin, and why a failed publish always fails the job | [`ftp-deploys.md`](ftp-deploys.md) |
 | **Building, checking and publishing a docs site** — the reusable `build-docs.yml` (inputs, the `FTP_*` secrets, each repository's move onto it), the site `.htaccess`, the built-site link gate, staging ORT Web for an app and the detector parity of its builds | [`docs-sites.md`](docs-sites.md) |
 | Reading pipeline status from the terminal | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
+| **A local Forgejo mirror of a GitHub repository** — the proof of concept, the shim for a submodule URL that git's object check refuses, and its limits | [`forgejo-local-mirror.md`](forgejo-local-mirror.md) |
 | **Mistral Vibe + GLM-5.2** — setting up the Z.ai GLM-5.2 coding agent (CLI + VS Code) on Mistral La Plateforme | [`mistral-vibe-glm-setup.md`](mistral-vibe-glm-setup.md) |
 | **GenieX on Snapdragon** — on-device OpenAI-compatible server (Adreno GPU / Hexagon NPU), serving a coding agent inside WSL2 | [`geniex-local-ai-setup.md`](geniex-local-ai-setup.md) |
 | **The LLM gateway** — APISIX in front of the GenieX lanes: aliases, per-client keys, the GenieX rules (tools prompt, overflow fallback, T=0, timeouts), `serve-stack.sh`, the e2e test and the acceptance procedure | [llm-stack README, Gateway](../linux/llm-stack/README.md#gateway) |

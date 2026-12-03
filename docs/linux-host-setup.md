@@ -506,6 +506,14 @@ reverted `buildkitd` to `/usr/local` — invisible until a build failed.
 rootful-coexistence fork entirely in this mode. Afterwards, run the same
 `verify-host-config.sh` + `preflight.sh` hand-off B3b ends with.
 
+### B3d. Running containers rootless: what breaks
+
+Rootless containers map their uids into your user namespace. Three things break in practice.
+
+- A bind mount keeps its host owner. A container process with a fixed non-root uid cannot write your user's files. Run it as `--user root`, which maps to your user.
+- An image's home directory is often not writable for the container user. Set `HOME` to a writable path, such as `/tmp/home`.
+- A submodule's `.git` file holds a path. Use an absolute `gitdir` path, and mount the worktree at the path it has on the host. A relative path makes git report "not a git checkout" inside the container.
+
 ### B4. Verify a `nerdctl-full` install
 
 The `nerdctl-full` tarball bundles containerd, BuildKit, runc, snapshotters and
