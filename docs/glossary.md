@@ -44,7 +44,7 @@ separate tools.
   [code-quality-tooling.md § --census](code-quality-tooling.md#--census-the-per-file-pass-and-why-it-is-advisory).
 - Workflow census rows: `CENSUS | <repo> | <check> | <count> | <reason>` rows freeze the findings of
   a workflow check that is not enforced yet. See
-  [code-quality-tooling.md § Four fleet workflow conventions](code-quality-tooling.md#four-fleet-workflow-conventions-workflow-lint).
+  [code-quality-tooling.md § Six fleet workflow conventions](code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint).
 
 ## chain
 

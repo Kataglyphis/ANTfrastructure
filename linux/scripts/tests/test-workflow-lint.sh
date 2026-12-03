@@ -194,7 +194,7 @@ t_assert_contains "${_out}" "did not report the planted SC1010"
 # The name check must pass here, or the self-test goes unproven.
 t_assert_fails grep -q -F -e 'does not resolve on PATH' <<<"${_out}"
 
-# The five fleet conventions; see docs/code-quality-tooling.md#four-fleet-workflow-conventions-workflow-lint
+# The six fleet conventions; see docs/code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint
 
 # _conv_root <name> <body>: `origin` names a declared repository, which is what keys the allow rows.
 _conv_root() {
