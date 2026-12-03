@@ -171,7 +171,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     bash /opt/scripts/toolchain/setup-dependencies.sh verify
 
 # Rust: host toolchain plus the cross target stdlibs
-ARG RUST_VERSION=1.99.1
+ARG RUST_VERSION=1.100.1
 ARG CARGO_C_VERSION=0.10.28
 ARG RUST_NIGHTLY_TOOLCHAIN=nightly-2026-06-28
 # versions.env is mounted for RUSTUP_INIT_SHA256, a noforward key that never arrives as a build arg.

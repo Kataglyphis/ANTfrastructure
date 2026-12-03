@@ -31,6 +31,9 @@
       ansible.builtin.command:
         argv: [rsync, --times, --stats, "{{ ha_backup.file }}", "{{ ha_dest }}/"]
       register: ha_copy
+      retries: "{{ backup_rsync_retries | default(3) }}"
+      delay: "{{ backup_rsync_retry_delay | default(60) }}"
+      until: ha_copy.rc == 0
       changed_when: "'Number of regular files transferred: 0' not in ha_copy.stdout"
 
     - name: "Home Assistant: checksum the archive"

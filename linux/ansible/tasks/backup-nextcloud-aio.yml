@@ -121,6 +121,9 @@
         argv: "{{ nc_rsync + ['--stats', nc_source, nc_dest + '/'] }}"
         chdir: "{{ backup_ansible_dir }}"
       register: nc_copy
+      retries: "{{ backup_rsync_retries | default(3) }}"
+      delay: "{{ backup_rsync_retry_delay | default(60) }}"
+      until: nc_copy.rc == 0
       changed_when: "'Number of regular files transferred: 0' not in nc_copy.stdout"
 
     - name: "Nextcloud {{ backup_source }}: the NAS copy now equals the locked repo"
@@ -128,6 +131,9 @@
         argv: "{{ nc_rsync + ['--dry-run', '--itemize-changes', nc_source, nc_dest + '/'] }}"
         chdir: "{{ backup_ansible_dir }}"
       register: nc_verify
+      retries: "{{ backup_rsync_retries | default(3) }}"
+      delay: "{{ backup_rsync_retry_delay | default(60) }}"
+      until: nc_verify.rc == 0
       changed_when: false
       failed_when: nc_verify.rc != 0 or nc_verify.stdout | trim | length > 0
 

@@ -28,6 +28,13 @@
         mode: "0700"
       loop: [targets, alertmanager, dashboards, secrets, caddy]
 
+    # The blackbox exporter runs as nobody and reads Caddy's root from here, so the folder is readable; the root is public.
+    - name: The folder of Caddy's root, which the probes check the pages against
+      ansible.builtin.file:
+        path: "{{ server_generated }}/trust"
+        state: directory
+        mode: "0755"
+
     # One entry per host at the address Ansible reaches it at (127.0.0.1 for this host), named by its inventory name.
     - name: Write the scrape targets from the inventory
       ansible.builtin.copy:
@@ -289,7 +296,7 @@
       delay: 3
       check_mode: false
 
-    # The hosts' Alloy checks the Loki port against this root. It is public, and Caddy's CA lives in its own volume.
+    # The hosts' Alloy and the probes check against this root. It is public; Caddy's CA lives in its own volume.
     - name: Export Caddy's root certificate for the hosts
       ansible.builtin.command:
         argv: [nerdctl, exec, caddy, cat, /data/caddy/pki/authorities/local/root.crt]
@@ -297,9 +304,9 @@
       changed_when: false
       check_mode: false
 
-    - name: Write it where the agents run reads it
+    - name: Write it where the agents and the probes read it
       ansible.builtin.copy:
-        dest: "{{ server_generated }}/caddy/caddy-root.crt"
+        dest: "{{ server_generated }}/trust/caddy-root.crt"
         content: "{{ server_caddy_root.stdout | trim }}\n"
         mode: "0644"
 

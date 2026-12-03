@@ -162,6 +162,27 @@ t_assert_eq "newer.tar" "$(ls "${nas}/homeassistant")"
 t_assert_contains "$(cat "${_work}/run.log")" "BACKUP: nextcloud gone: unreachable"
 t_assert_contains "$(cat "${_work}/run.log")" "1 source(s) failed: nextcloud gone"
 
+t_case "an rsync that fails once with the NAS's EAGAIN is retried, and the run is green"
+real_rsync="$(command -v rsync)"
+mkdir -p "${_work}/flaky-bin"
+cat > "${_work}/flaky-bin/rsync" <<FLAKY
+#!/usr/bin/env bash
+if [ ! -e "${_work}/rsync-failed-once" ]; then
+  : > "${_work}/rsync-failed-once"
+  echo "rsync: readdir failed: Resource temporarily unavailable (11)" >&2
+  exit 10
+fi
+exec "${real_rsync}" "\$@"
+FLAKY
+chmod +x "${_work}/flaky-bin/rsync"
+rm -f "${_work}/rsync-failed-once"
+_saved_path="${PATH}"
+PATH="${_work}/flaky-bin:${PATH}"
+t_assert_ok run -e backup_rsync_retry_delay=1
+PATH="${_saved_path}"
+t_assert_contains "$(cat "${_work}/run.log")" "FAILED - RETRYING"
+t_assert_ok diff -r "${repo}" "${copy}"
+
 t_case "the monitoring's stores stop, their volume is copied into the bundle, and they start again"
 rm -f "${_work}/nerdctl.log"
 t_assert_ok run
