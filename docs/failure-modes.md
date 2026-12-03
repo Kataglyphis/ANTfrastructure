@@ -254,6 +254,10 @@ unknown or diagnostic-bearing replies. The canonical per-removal check uses the
 same parser and refuses stderr even at native exit zero. Real preview/Apply,
 preservation and free-space evidence remain separate from fixture tests.
 
+## Docker's daemon refuses `D:\docker` with `windowsfilter is on an ReFS volume`
+
+After `set-docker-data-root` points the data-root at `D:\docker`, the service fails with `D:\docker\windowsfilter is on an ReFS volume - ReFS volumes are not supported`, then `Failed to start service 'Docker Engine (docker)'`. Some windows-2025 runners give D: as ReFS, and windowsfilter refuses ReFS. The action stages an NTFS VHDX under the first free letter from R: to Y: and points the data-root there. The self-test accepts that root only when D: is ReFS; on an NTFS D: it still requires `D:\docker`.
+
 ## Windows GenAI clone reports repository not found after three attempts
 
 The full NVIDIA run at `bd6bb3b2` exported ONNX, FFmpeg, OpenCV and Hailo,

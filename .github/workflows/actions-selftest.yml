@@ -561,12 +561,19 @@ jobs:
         run: |
           $root = '${{ steps.datar.outputs.data-root }}'
           $free = '${{ steps.datar.outputs.free-gb }}'
-          if ($root -ne 'D:\docker') { throw "set-docker-data-root output data-root='$root', expected 'D:\docker'" }
+          if (-not $root) { throw 'set-docker-data-root output data-root is empty' }
+          # Some windows-2025 runners give D: as ReFS; the action then stages NTFS under R: to Y:.
+          $dFs = (Get-Volume -DriveLetter D).FileSystemType
+          if ($dFs -eq 'ReFS') { $ok = ($root -like '?:\docker') -and ($root.Substring(0,1) -in 'R','S','T','U','V','W','X','Y') } else { $ok = $root -eq 'D:\docker' }
+          if (-not $ok) { throw "set-docker-data-root output data-root='$root' (D: is $dFs): expected D:\docker, or an NTFS R:-Y: root when D: is ReFS" }
+          $rootFs = (Get-Volume -DriveLetter $root.Substring(0,1)).FileSystemType
+          if ($rootFs -ne 'NTFS') { throw "data-root '$root' is on $rootFs; windowsfilter refuses anything but NTFS" }
           if ($free -notmatch '^[0-9]+(\.[0-9]+)?$') { throw "set-docker-data-root output free-gb='$free' is not a number" }
           if ([double]$free -le 0) { throw "set-docker-data-root output free-gb='$free' claims no free space on the target drive" }
-          # The output is the action's claim; this is the daemon's.
-          $live = (docker info --format '{{.DockerRootDir}}').Trim()
-          if ($live -notlike 'D:\docker*') { throw "the daemon reports data-root '$live'; the move did not take effect" }
+          # The output is the action's claim; plain `docker info`, since --format is empty on these images.
+          $info = (docker info 2>&1 | Out-String) -split "`r?`n"
+          $live = (($info | Where-Object { $_ -match 'Docker Root Dir:' } | Select-Object -First 1) -replace '.*Docker Root Dir:\s*', '').Trim()
+          if ($live -ine $root) { throw "the daemon reports data-root '$live', the action reported '$root'; the move did not take effect" }
 
       # 1 GB always passes (the shortfall exit would need continue-on-error); this exercises the probe, which has broken before.
       - name: assert-docker-disk-space
@@ -582,8 +589,9 @@ jobs:
         run: |
           $root = '${{ steps.assertdisk.outputs.data-root }}'
           $free = '${{ steps.assertdisk.outputs.free-gb }}'
+          $moved = '${{ steps.datar.outputs.data-root }}'
           if ([string]::IsNullOrWhiteSpace($root)) { throw 'assert-docker-disk-space resolved an EMPTY data-root; the probe fell through every branch' }
-          if ($root -notlike 'D:\docker*') { throw "assert-docker-disk-space resolved '$root' but set-docker-data-root moved the daemon to D:\docker" }
+          if ($root -ine $moved) { throw "assert-docker-disk-space resolved '$root' but set-docker-data-root moved the daemon to '$moved'" }
           if ($free -notmatch '^[0-9]+(\.[0-9]+)?$') { throw "assert-docker-disk-space output free-gb='$free' is not a number" }
 
       - name: 'Free space on C: before cleanup'
@@ -648,7 +656,9 @@ jobs:
           "action-dirs=$(@(Get-ChildItem 'D:\ws\.github\actions' -Directory).Count)" >> $env:GITHUB_OUTPUT
           $root = '${{ steps.prep.outputs.data-root }}'
           $ws = '${{ steps.prep.outputs.workspace }}'
-          if ($root -ne 'D:\docker') { throw "prepare-windows-container-host output data-root='$root', expected 'D:\docker'" }
+          $dFs = (Get-Volume -DriveLetter D).FileSystemType
+          if ($dFs -eq 'ReFS') { $ok = ($root -like '?:\docker') -and ($root.Substring(0,1) -in 'R','S','T','U','V','W','X','Y') } else { $ok = $root -eq 'D:\docker' }
+          if (-not $ok) { throw "prepare-windows-container-host output data-root='$root' (D: is $dFs)" }
           if ($ws -ne 'D:\ws') { throw "prepare-windows-container-host output workspace='$ws'; with short-path-target it must be the short clone, not GITHUB_WORKSPACE" }
           if (-not (Test-Path 'D:\ws\.github\actions\README.md')) { throw 'the short-path clone at D:\ws is not this repository' }
           $image = '${{ steps.prep.outputs.image }}'

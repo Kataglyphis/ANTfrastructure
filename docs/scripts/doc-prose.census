@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
 .github/actions/README.md | avg-sentence | 22.0
-.github/actions/README.md | long-share | 22.1
+.github/actions/README.md | long-share | 21.9
 .github/actions/README.md | ids-per-k | 2.4
 .github/actions/README.md | bold-per-k | 3.5
 AGENTS.md | avg-sentence | 15.8
@@ -93,7 +93,7 @@ docs/docs-sites.md | long-share | 6.5
 docs/docs-sites.md | ids-per-k | 1.7
 docs/docs-sites.md | bold-per-k | 1.7
 docs/failure-modes.md | avg-sentence | 18.3
-docs/failure-modes.md | long-share | 11.3
+docs/failure-modes.md | long-share | 11.2
 docs/failure-modes.md | ids-per-k | 5.1
 docs/failure-modes.md | bold-per-k | 18.2
 docs/fleet-health.md | avg-sentence | 17.5

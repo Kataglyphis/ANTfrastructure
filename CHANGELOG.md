@@ -25,6 +25,16 @@
   so the Ansible and monitoring lane was red on develop. Each list is now one item per line; the parsed tasks are
   unchanged.
 
+## 2026-12-02 — the Windows self-test takes the NTFS data-root that a ReFS D: is staged to
+
+- `actions-selftest.yml` expected `D:\docker` on every runner. Where D: is ReFS, `set-docker-data-root` stages NTFS
+  under R: to Y:, so the self-test went red. It now takes the root the action reports, requires NTFS, and compares
+  it with the daemon's `Docker Root Dir:` from plain `docker info`.
+- The probe check compares with that root, and the deep prepare lane applies the same rule. `docker info --format`
+  prints nothing on these images, so the old live check failed on NTFS too.
+- `test-selftest-docker-root.sh` runs the three gate steps under mocked volumes and a mocked daemon. A D:-only
+  expectation and a `--format` read both fail it.
+
 ## 2026-12-02 — the IREE stage suite sandboxes its host cache; ty keeps flet's import ignore
 
 - `test-iree-wheelhouse-stages.sh` gives each run an empty host-stage cache under its sandbox. A stale entry under
