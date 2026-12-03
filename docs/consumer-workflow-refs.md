@@ -31,10 +31,12 @@ A consumer's `AGENTS.md` may state the other rule: builds are supported only aga
 | Does the consumer call every hub quality lane? | consumer lanes | yes |
 | Do the job bodies match the recorded pin? | none | not measured |
 
-## Options (owner decision)
+## Decision and options
+
+**Decided 2026-12-03:** the fleet keeps `@develop`. Consumers change nothing, and no drift check is added for now. The options below stay for later.
 
 1. **Keep the directive.** Keep `@develop`. Add a read-only report that lists the hub references per consumer and their drift against the recorded pin. The report is advisory.
 2. **Pin to the recorded commit.** Write the recorded SHA into each hub reference. A submodule bump then moves the job bodies too. Renovate can open the bumps, at the cost of one pull request per bump.
 3. **Pin reusable workflows only.** Pin the `workflow_call` references. Keep the composite actions at `develop`.
 
-Each option needs a census row per consumer, as the other conventions have. No option is in force until the owner decides. A decision goes to [decisions.md](decisions.md).
+Each option needs a census row per consumer, as the other conventions have. The decision is recorded in [decisions.md](decisions.md).
