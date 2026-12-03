@@ -224,6 +224,7 @@ Common development targets:
    ftp-deploys
    docs-sites
    github-cli-pipeline-monitoring
+   forgejo-local-mirror
    mistral-vibe-glm-setup
    geniex-local-ai-setup
    agentic-loop-build-matrix
