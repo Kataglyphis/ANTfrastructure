@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-03 — the backup's monitoring argv lists fit the 180-column lint
+
+- `linux/ansible/tasks/backup-monitoring.yml` had two flow lists of 196 and 197 characters. ansible-lint failed on them,
+  so the Ansible and monitoring lane was red on develop. Each list is now one item per line; the parsed tasks are
+  unchanged.
+
 ## 2026-12-02 — the IREE stage suite sandboxes its host cache; ty keeps flet's import ignore
 
 - `test-iree-wheelhouse-stages.sh` gives each run an empty host-stage cache under its sandbox. A stale entry under
