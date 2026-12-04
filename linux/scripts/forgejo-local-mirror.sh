@@ -1,19 +1,5 @@
 #!/usr/bin/env bash
-# forgejo-local-mirror.sh - builds, runs and mirrors the local Forgejo proof of concept.
-# The page is docs/forgejo-local-mirror.md#set-it-up-again; read it before you change a default here.
-#
-# Usage: forgejo-local-mirror.sh [--dry-run] [--recreate] <command>
-#   shim       write the git wrapper that the container mounts
-#   up         create the data volume and start the container (--recreate replaces it)
-#   admin      create the admin account, then its API token in a 600 file
-#   mirror     create the pull mirror of the GitHub branch and wait until the branch is there
-#   sync       ask Forgejo to fetch the mirror now
-#   status     container, health on loopback and LAN, and the mirror's branch against GitHub
-#   down       stop the container; the data volume stays
-#   firewall   print the Windows firewall rules that open the port to the LAN
-#
-# Every FBM_* variable defaults to the proof of concept. A throwaway instance sets FBM_NAME,
-# FBM_PORT, FBM_BIND, FBM_VOLUME, FBM_STATE_DIR, FBM_HOST_ADDRESS, FBM_ADMIN_USER and FBM_OWNER.
+# Builds, runs and mirrors the local Forgejo proof of concept; usage: --help.
 set -uo pipefail
 
 FBM_NAME="${FBM_NAME:-forgejo-bb}"
@@ -35,7 +21,23 @@ FBM_RUN_ARGS=()
 
 _fbm_die() { printf 'forgejo-local-mirror: %s\n' "$*" >&2; exit 1; }
 
-_fbm_usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+_fbm_usage() {
+  cat <<'HELP'
+forgejo-local-mirror.sh [--dry-run] [--recreate] <command>
+  shim       write the git wrapper that the container mounts
+  up         create the data volume and start the container (--recreate replaces it)
+  admin      create the admin account, then its API token in a 600 file
+  mirror     create the pull mirror of the GitHub branch and wait until the branch is there
+  sync       ask Forgejo to fetch the mirror now
+  status     container, health on loopback and LAN, and the mirror's branch against GitHub
+  down       stop the container; the data volume stays
+  firewall   print the Windows firewall rules that open the port to the LAN
+
+Every FBM_* variable defaults to the proof of concept. A throwaway instance sets FBM_NAME,
+FBM_PORT, FBM_BIND, FBM_VOLUME, FBM_STATE_DIR, FBM_HOST_ADDRESS, FBM_ADMIN_USER and FBM_OWNER.
+The page is docs/forgejo-local-mirror.md#set-it-up-again.
+HELP
+}
 
 # Runs the command, or in a dry run prints it instead.
 _fbm_run() {
@@ -85,15 +87,13 @@ _fbm_secret() {
   grep -m1 "^$1=" "${FBM_STATE_DIR}/admin.env" | cut -d= -f2- | tr -d '\r'
 }
 
-# The wrapper the container mounts as git. It removes the forced object-check options from the command
-# line and turns those checks off for this instance only. Every other argument passes through unchanged.
+# Writes the git wrapper the container mounts; the shim text below is what it runs.
 _fbm_write_shim() {
   local file="${FBM_STATE_DIR}/git-wrapper"
   if _fbm_dry_note "write ${file}"; then return 0; fi
   cat > "${file}.tmp" <<'SHIM'
 #!/bin/sh
-# Local PoC shim (see docs/forgejo-local-mirror.md): strips the forced object-check options from the
-# command line and turns those checks off for this instance's git only. Arguments pass through unchanged.
+# Local PoC shim: drops the forced object-check options for this instance only (docs/forgejo-local-mirror.md).
 n=$#; i=0
 while [ "$i" -lt "$n" ]; do
   a=$1; shift; i=$((i + 1))
