@@ -176,6 +176,10 @@ defaults (mirrors, log options) survive. On a self-hosted runner set `data-root`
 to somewhere persistent; `D:` on a hosted runner is the ephemeral temp disk and
 is wiped between jobs.
 
+Some windows-2025 runners give D: as ReFS, which windowsfilter refuses. The action
+then stages an NTFS VHDX under the first free letter from R: to Y:, and `data-root`
+names that root (for example `R:\docker`).
+
 ### `assert-docker-disk-space`
 Resolves the Docker daemon's data-root and fails FAST when its drive has less
 free space than a large image import needs, instead of letting `docker pull`

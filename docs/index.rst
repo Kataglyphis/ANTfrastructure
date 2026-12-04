@@ -192,6 +192,7 @@ Common development targets:
    windows-clang-cl-sanitizers
    windows-cross-builds
    windows-host-setup
+   windows-gpu-test-runs
    windows-on-arm-dev-host
    windows-stevedore-and-docker
    windows-container-build-performance
@@ -209,6 +210,7 @@ Common development targets:
    cross-build-verification
    image-acceptance
    code-quality-tooling
+   consumer-workflow-refs
    local-proof-workflows
    code-quality-gates
    fleet-health
@@ -224,6 +226,7 @@ Common development targets:
    ftp-deploys
    docs-sites
    github-cli-pipeline-monitoring
+   forgejo-local-mirror
    mistral-vibe-glm-setup
    geniex-local-ai-setup
    agentic-loop-build-matrix

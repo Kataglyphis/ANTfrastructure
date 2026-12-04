@@ -4614,7 +4614,7 @@ cannot make room for a new one. A log with no compile line fails too: an increme
 would read as zero. Suite `linux/scripts/tests/test-warning-census.sh`. On a BeschleunigerBallett GCC log it
 counted 37 own warnings over six flags, where the log shows 203 warning lines.
 
-### Four fleet workflow conventions (`workflow-lint`)
+### Six fleet workflow conventions (`workflow-lint`)
 
 `linux/scripts/verify_workflow_conventions.py`, run by `lint-workflows.sh` on the
 same terms as `verify_ci_image_refs.py` — this checkout's copy, the root it was
@@ -4622,7 +4622,7 @@ handed, its status folded into the one `WORKFLOW LINT` verdict. Baseline
 `linux/scripts/workflow-conventions.allow`, suite
 `linux/scripts/tests/test-workflow-lint.sh`.
 
-**Why it exists.** Five rules the fleet agreed on and wrote down, each enforced by
+**Why it exists.** Six rules the fleet agreed on and wrote down, each enforced by
 nobody:
 
 | convention | how it was transmitted | why the backlog is what it is |

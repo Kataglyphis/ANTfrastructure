@@ -5,6 +5,14 @@ SPDX-License-Identifier: MIT
 
 # Common failure modes — symptom lookup
 
+## Forgejo mirror refuses a history: `gitmodulesUrl: disallowed submodule url`
+
+A migration or a fetch fails, and git reports `gitmodulesUrl: disallowed submodule url` for a `.gitmodules` URL. In BeschleunigerBallett the URL is `https://github.com:gabime/spdlog.git`, a colon where the slash belongs, in an old version of the file. GitHub accepts that history. A setting in the git configuration does not lift the check, because Forgejo passes its own options on each call. See [forgejo-local-mirror.md](forgejo-local-mirror.md#why-git-runs-through-a-shim).
+
+## Rootless container cannot write a bind mount: `Permission denied`
+
+A container process started with a fixed uid, such as `--user 1000:1000`, fails with `Permission denied` when it writes to a host directory. Your user owns that directory, and the container uid maps to another host uid. Run the step as `--user root`, which maps to your user. See [linux-host-setup.md](linux-host-setup.md#b3d-running-containers-rootless-what-breaks).
+
 ## OpenCV CUDA configure: `CUDA_CUDA_LIBRARY (ADVANCED)` linked by `opencv_cudacodec` is NOTFOUND
 
 `CMake Generate step failed` in the nvidia Media OpenCV step, with `CUDA_CUDA_LIBRARY` NOTFOUND even though the
@@ -253,6 +261,10 @@ selection; preserve the raw inspection and reject incomplete, active, nonempty
 unknown or diagnostic-bearing replies. The canonical per-removal check uses the
 same parser and refuses stderr even at native exit zero. Real preview/Apply,
 preservation and free-space evidence remain separate from fixture tests.
+
+## Docker's daemon refuses `D:\docker` with `windowsfilter is on an ReFS volume`
+
+After `set-docker-data-root` points the data-root at `D:\docker`, the service fails with `D:\docker\windowsfilter is on an ReFS volume - ReFS volumes are not supported`, then `Failed to start service 'Docker Engine (docker)'`. Some windows-2025 runners give D: as ReFS, and windowsfilter refuses ReFS. The action stages an NTFS VHDX under the first free letter from R: to Y: and points the data-root there. The self-test accepts that root only when D: is ReFS; on an NTFS D: it still requires `D:\docker`.
 
 ## Windows GenAI clone reports repository not found after three attempts
 

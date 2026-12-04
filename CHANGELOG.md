@@ -19,11 +19,29 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-03 — a local Forgejo mirror of BeschleunigerBallett (proof of concept)
+
+- New page `docs/forgejo-local-mirror.md`: a pinned Forgejo container on the local network, a pull mirror with an hourly sync,
+  no CI yet, and the git shim with its risk.
+- `docs/linux-host-setup.md` section B3d: rootless containers (uid mapping, the image home, submodule paths).
+- `docs/failure-modes.md`: the refused old submodule URL and a rootless `Permission denied`.
+- `docs/decisions.md`, `docs/INDEX.md` and the `docs/index.rst` toctree: the owner's decision and the links.
+
 ## 2026-12-03 — the backup's monitoring argv lists fit the 180-column lint
 
 - `linux/ansible/tasks/backup-monitoring.yml` had two flow lists of 196 and 197 characters. ansible-lint failed on them,
   so the Ansible and monitoring lane was red on develop. Each list is now one item per line; the parsed tasks are
   unchanged.
+
+## 2026-12-02 — the Windows self-test takes the NTFS data-root that a ReFS D: is staged to
+
+- `actions-selftest.yml` expected `D:\docker` on every runner. Where D: is ReFS, `set-docker-data-root` stages NTFS
+  under R: to Y:, so the self-test went red. It now takes the root the action reports, requires NTFS, and compares
+  it with the daemon's `Docker Root Dir:` from plain `docker info`.
+- The probe check compares with that root, and the deep prepare lane applies the same rule. `docker info --format`
+  prints nothing on these images, so the old live check failed on NTFS too.
+- `test-selftest-docker-root.sh` runs the three gate steps under mocked volumes and a mocked daemon. A D:-only
+  expectation and a `--format` read both fail it.
 
 ## 2026-12-02 — the IREE stage suite sandboxes its host cache; ty keeps flet's import ignore
 
