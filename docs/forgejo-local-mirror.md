@@ -24,7 +24,23 @@ The owner asked for a GitHub alternative. A mirror comes first, because it needs
 | Limits | 1 GB memory, 2 CPUs |
 | Restart | none: start the container by hand |
 
+The setup script `linux/scripts/forgejo-local-mirror.sh` creates all of this. Its defaults match the table.
+
 The admin password and the API token stay in the owner's configuration folder, with mode 600. They are not in a repository or on this page.
+
+## Set it up again
+
+Run these from the repository root. Each step is safe to repeat.
+
+1. `linux/scripts/forgejo-local-mirror.sh up` writes the git wrapper, creates the data volume and starts the container.
+2. `linux/scripts/forgejo-local-mirror.sh admin` creates the admin account and an API token. Both go to files in the state directory, mode 600.
+3. `linux/scripts/forgejo-local-mirror.sh mirror` creates the pull mirror and waits until the develop branch is there. The first clone takes minutes.
+4. `linux/scripts/forgejo-local-mirror.sh status` checks the container, the health endpoints and the mirror against GitHub.
+5. `linux/scripts/forgejo-local-mirror.sh firewall` prints the two Windows rules. Replace the subnet placeholder, then run them yourself in an elevated PowerShell.
+
+Add `--dry-run` to any command to print its plan without running it. After the host's LAN address changes, run `up --recreate`, because the public URL is set when the container is created.
+
+The data volume keeps the repositories. The state directory keeps the admin password and the token.
 
 ## Start and stop
 
@@ -60,4 +76,5 @@ With those three options off, git skips every object check on fetch, receive and
 ## Limits and next steps
 
 - No CI, no runner, and no pushes from the local side.
+- The test `linux/scripts/tests/test-forgejo-local-mirror.sh` checks the plans, the masked secrets and the shim. It needs no container.
 - Each next step is a decision: a second remote, a Forgejo runner on this host, or the local instance as the primary remote.
