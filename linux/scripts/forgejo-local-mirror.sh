@@ -39,7 +39,7 @@ _fbm_usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # Runs the command, or in a dry run prints it instead.
 _fbm_run() {
-  if [ "${FBM_DRY_RUN}" = 1 ]; then printf '+ %s\n' "$*" >&2; return 0; fi
+  if _fbm_dry_note "$*"; then return 0; fi
   "$@"
 }
 
@@ -59,14 +59,20 @@ _fbm_address() {
 }
 
 _fbm_ensure_state_dir() {
-  if [ "${FBM_DRY_RUN}" = 1 ]; then printf '+ mkdir -p %s, mode 700\n' "${FBM_STATE_DIR}" >&2; return 0; fi
+  if _fbm_dry_note "mkdir -p ${FBM_STATE_DIR}, mode 700"; then return 0; fi
   mkdir -p "${FBM_STATE_DIR}" && chmod 700 "${FBM_STATE_DIR}"
+}
+
+# A dry run prints the action and returns 0 so the caller skips it; a real run returns 1.
+_fbm_dry_note() {
+  if [ "${FBM_DRY_RUN}" != 1 ]; then return 1; fi
+  printf '+ %s\n' "$1" >&2
 }
 
 # The admin file holds the admin user and a generated password. It is created once and kept at mode 600.
 _fbm_write_admin_env() {
   local file="${FBM_STATE_DIR}/admin.env"
-  if [ "${FBM_DRY_RUN}" = 1 ]; then printf '+ write %s, if missing\n' "${file}" >&2; return 0; fi
+  if _fbm_dry_note "write ${file}, if missing"; then return 0; fi
   if [ -f "${file}" ]; then chmod 600 "${file}"; return 0; fi
   umask 077
   printf 'ADMIN_USER=%s\nADMIN_PASSWORD=%s\n' "${FBM_ADMIN_USER}" "$(openssl rand -hex 16)" > "${file}"
@@ -82,7 +88,7 @@ _fbm_secret() {
 # line and turns those checks off for this instance only. Every other argument passes through unchanged.
 _fbm_write_shim() {
   local file="${FBM_STATE_DIR}/git-wrapper"
-  if [ "${FBM_DRY_RUN}" = 1 ]; then printf '+ write %s\n' "${file}" >&2; return 0; fi
+  if _fbm_dry_note "write ${file}"; then return 0; fi
   cat > "${file}.tmp" <<'SHIM'
 #!/bin/sh
 # Local PoC shim (see docs/forgejo-local-mirror.md): strips the forced object-check options from the
@@ -150,12 +156,22 @@ _fbm_chown_volume() {
   _fbm_run nerdctl run --rm --user root --entrypoint chown -v "${FBM_VOLUME}:/data" "${FBM_IMAGE}" -R 1000:1000 /data
 }
 
+# Runs the check up to TRIES times, DELAY seconds apart; returns 0 on the first pass.
+_fbm_poll() {
+  local tries="$1" delay="$2"
+  shift 2
+  for _ in $(seq 1 "${tries}"); do
+    if "$@"; then return 0; fi
+    sleep "${delay}"
+  done
+  return 1
+}
+
+_fbm_healthz() { curl -fs "http://127.0.0.1:${FBM_PORT}/api/healthz" >/dev/null 2>&1; }
+
 _fbm_wait_healthy() {
   if [ "${FBM_DRY_RUN}" = 1 ]; then return 0; fi
-  for _ in $(seq 1 60); do
-    if curl -fs "http://127.0.0.1:${FBM_PORT}/api/healthz" >/dev/null 2>&1; then return 0; fi
-    sleep 2
-  done
+  if _fbm_poll 60 2 _fbm_healthz; then return 0; fi
   _fbm_die "Forgejo does not answer on port ${FBM_PORT}; see: nerdctl logs ${FBM_NAME}"
 }
 
@@ -253,14 +269,16 @@ _fbm_migrate_body() {
 }
 
 # The first clone takes minutes. The wait ends when the branch appears, or after 20 minutes.
-_fbm_wait_branch() {
+_fbm_branch_ready() {
   local body
+  body="$(_fbm_api GET "/repos/${FBM_OWNER}/${FBM_REPO}/branches/${FBM_BRANCH}" 2>/dev/null)"
+  case "${body}" in *'"commit"'*) printf 'branch %s is in the mirror\n' "${FBM_BRANCH}"; return 0 ;; esac
+  return 1
+}
+
+_fbm_wait_branch() {
   if [ "${FBM_DRY_RUN}" = 1 ]; then return 0; fi
-  for _ in $(seq 1 80); do
-    body="$(_fbm_api GET "/repos/${FBM_OWNER}/${FBM_REPO}/branches/${FBM_BRANCH}" 2>/dev/null)"
-    case "${body}" in *'"commit"'*) printf 'branch %s is in the mirror\n' "${FBM_BRANCH}"; return 0 ;; esac
-    sleep 15
-  done
+  if _fbm_poll 80 15 _fbm_branch_ready; then return 0; fi
   _fbm_die "branch ${FBM_BRANCH} is not in the mirror after 20 minutes; see: nerdctl logs ${FBM_NAME}"
 }
 
