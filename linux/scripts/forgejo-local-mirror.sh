@@ -60,7 +60,8 @@ _fbm_address() {
 
 _fbm_ensure_state_dir() {
   if _fbm_dry_note "mkdir -p ${FBM_STATE_DIR}, mode 700"; then return 0; fi
-  mkdir -p "${FBM_STATE_DIR}" && chmod 700 "${FBM_STATE_DIR}"
+  mkdir -p "${FBM_STATE_DIR}"
+  chmod 700 "${FBM_STATE_DIR}"
 }
 
 # A dry run prints the action and returns 0 so the caller skips it; a real run returns 1.
@@ -110,7 +111,8 @@ export GIT_CONFIG_KEY_1=fetch.fsckObjects GIT_CONFIG_VALUE_1=false
 export GIT_CONFIG_KEY_2=receive.fsckObjects GIT_CONFIG_VALUE_2=false
 exec /usr/bin/git "$@"
 SHIM
-  chmod 755 "${file}.tmp" && mv -f "${file}.tmp" "${file}"
+  chmod 755 "${file}.tmp"
+  mv -f "${file}.tmp" "${file}"
 }
 
 _fbm_shim() {
