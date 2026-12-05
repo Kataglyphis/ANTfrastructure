@@ -24,6 +24,23 @@
 - New: `shared/templates/BACKLOG.md.template` and `shared/templates/quality-report.toml.template`. Seven repositories had no `BACKLOG.md`; four had no `quality-report.toml`, so `agents-drift` could not run there.
 - Changed: [repository-family.md](docs/repository-family.md) § How a repository is laid out. Every repository but the profile page keeps all six files, runs `agents-drift`, and links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md` from its README. The Contributing line names both Renovate routes, the App and the local CLI.
 - Consumer PRs that apply it: BeschleunigerBallett#54, WebDavClient#44, ANThology#10, AssetANT#6, ModelANT#14, jotrockenmitlocken#82, DocumANTation#44. In ANThology the gate found `docs/chat-widgets.md`, a guide on no page of the site.
+## 2026-12-05 — DocumANTation at 36f12c8: prose keeps normal white-space
+
+- `third_party/DocumANTation` moves from `b7047b4` to `36f12c8` (DocumANTation#43). Its `custom.css` set
+  `white-space: pre-wrap` on every article section, so each source line break inside raw HTML showed as a
+  blank line (the gaps in landing cards and README headers), and `overflow-wrap: anywhere` broke words in
+  table cells. Every site built with the vendored theme picks the fix up on its next build.
+
+## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
+
+- Fixed: *Deploy the exporters* and *Check for drift* failed on 2026-12-05. win-1 has had windows_exporter 0.32.2 since 2026-12-04, and the MSI of the pinned 0.32.1 exits with 1603 (*A later version of windows_exporter is already installed*). `WINDOWS_EXPORTER_VERSION` in `linux/scripts/01-core/tool-pins.env` is now 0.32.2, the current release (2026-12-01).
+
+## 2026-12-05 — The Raspberry Pi himbeergsaelzweckle joins the fleet
+
+- New: `himbeergsaelzweckle`, a Raspberry Pi 4 (8 GB) on Debian 13 with its root on a USB SSD, is in `linux/ansible/inventory/hosts.yml` (group `pis`) and the fleet table of [the Ansible README](linux/ansible/README.md#the-fleet). Its address and user are in the gitignored `host_vars/himbeergsaelzweckle/private.yml`.
+- Its tracked `host_vars/himbeergsaelzweckle/main.yml` keeps the journal on disk (`journal_persistent_max_use: 500M`) and reads the SSD's health through its USB-SATA bridge (`smart_device: "/dev/sda;sat"`), as on pi-1.
+- `monitoring-agents.yml` gave it ufw, nerdctl-full, node_exporter, Alloy and the SMART exporter. Prometheus scrapes it in the `node` and `smart` jobs, Loki has its journal, and the blackbox exporter checks its cat cam (`catcam-himbeergsaelzweckle`, in pi-1's gitignored `monitoring_probes`).
+- [The monitoring README](linux/monitoring/README.md) names it where it lists the hosts that got ufw and nerdctl-full and those with SMART over a USB bridge.
 
 ## 2026-12-05 — Renovate runs every 3 days: the App's PRs and the Snapdragon's report
 

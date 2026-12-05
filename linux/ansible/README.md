@@ -16,6 +16,7 @@ and SSH config for this machine's fleet live here.
 | `catcam-2` | Raspberry Pi 5 (cat cam), Debian 13 | SSH |
 | `srv-1` | Ubuntu 26.04 server, reached over WireGuard | SSH (as root) |
 | `sbc-1` | SpacemiT K3 (riscv-class SBC), Ubuntu 26.04 | SSH |
+| `himbeergsaelzweckle` | Raspberry Pi 4 (8 GB), Debian 13, root on a USB SSD | SSH |
 | `win-1` | Windows 11 ARM Pro | SSH + PowerShell (`ansible.windows`) |
 
 ## What is installed (2026-10-02)
