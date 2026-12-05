@@ -19,6 +19,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
+
+- Fixed: *Deploy the exporters* and *Check for drift* failed on 2026-12-05. win-1 has had windows_exporter 0.32.2 since 2026-12-04, and the MSI of the pinned 0.32.1 exits with 1603 (*A later version of windows_exporter is already installed*). `WINDOWS_EXPORTER_VERSION` in `linux/scripts/01-core/tool-pins.env` is now 0.32.2, the current release (2026-12-01).
+
 ## 2026-12-05 — The Raspberry Pi himbeergsaelzweckle joins the fleet
 
 - New: `himbeergsaelzweckle`, a Raspberry Pi 4 (8 GB) on Debian 13 with its root on a USB SSD, is in `linux/ansible/inventory/hosts.yml` (group `pis`) and the fleet table of [the Ansible README](linux/ansible/README.md#the-fleet). Its address and user are in the gitignored `host_vars/himbeergsaelzweckle/private.yml`.
