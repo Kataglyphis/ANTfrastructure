@@ -216,6 +216,7 @@ Common development targets:
    fleet-health
    consumer-inventory
    dependency-updates
+   renovate-scheduled-report
    shared-script-libraries
    slang-shader-compilation
    python-ci

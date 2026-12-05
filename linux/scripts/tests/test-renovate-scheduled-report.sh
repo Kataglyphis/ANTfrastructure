@@ -42,10 +42,11 @@ t_case "(W4) any other code, such as an interrupted run (143), fails the task"
 _report 143
 t_assert_eq "1" "${RC}" "only 0 and 2 are healthy"
 
-t_case "(W5) the log lands in logs/, and the latest link names it"
+t_case "(W5) the log lands in logs/, the latest link names it, and the output points at it"
 _report 0
 LATEST="$(readlink "${hub}/logs/renovate-fleet-latest.log")"
 t_assert_contains "${LATEST}" "renovate-fleet-" "the link names a timestamped log"
 t_assert_eq "1" "$([ -f "${hub}/logs/${LATEST}" ] && echo 1 || echo 0)" "and that log exists"
+t_assert_contains "${OUT}" "renovate-fleet rc=0 log=${hub}/logs/${LATEST}" "the output names the log the link points at"
 
 t_summary
