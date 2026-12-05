@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — Every non-archived GitHub repository on the NAS every 3 days, the newest 3 sets kept
+
+- New: `linux/ansible/playbooks/backup-github.yml` copies a mirror of each non-archived GitHub repository of the gh login on pi-1 to the NAS as `github/<stamp>/<repository>.git`. Semaphore starts it daily (*Back up the GitHub repositories*, 01:15); it writes a set once the newest is 71 hours old and keeps the newest 3. [The Ansible README](linux/ansible/README.md#github-repositories-on-the-nas) says how to restore.
+- A set is renamed from `<stamp>.partial` only once every copy's branches and tags match the mirror's and each commit is in it.
+- `linux/ansible/tasks/backup-nas-mount.yml`: the NAS mount moved out of `backup.yml` unchanged, so both playbooks share it.
+- New alert `GitHubBackupStale` (newest set older than 4 days); `BackupCopyStale` leaves the GitHub source to it. Both have a case in `rules_test.yml`.
+
 ## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
 
 - Fixed: *Deploy the exporters* and *Check for drift* failed on 2026-12-05. win-1 has had windows_exporter 0.32.2 since 2026-12-04, and the MSI of the pinned 0.32.1 exits with 1603 (*A later version of windows_exporter is already installed*). `WINDOWS_EXPORTER_VERSION` in `linux/scripts/01-core/tool-pins.env` is now 0.32.2, the current release (2026-12-01).

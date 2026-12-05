@@ -1,0 +1,220 @@
+---
+# Every 3 days a whole copy of each non-archived GitHub repository of the hub's gh login on the NAS; the newest 3 sets stay. See ../README.md#github-repositories-on-the-nas
+- name: Copy the GitHub repositories to the NAS
+  hosts: "{{ backup_hub | default('pi-1') }}"
+  gather_facts: false
+  vars:
+    backup_target: "{{ backup_root | default('/mnt/nas-backup') }}"
+    github_dest: "{{ backup_target }}/github"
+    github_keep: "{{ github_backup_keep | default(3) }}"
+    # Semaphore starts this daily; a set is written once the newest is this old, so a missed day is caught up the next.
+    github_interval_hours: "{{ github_backup_interval_hours | default(71) }}"
+    # Low priority beside Home Assistant; gh hands git the login, so a private repository is copied too.
+    github_git: [nice, -n, "10", ionice, -c, "3", git, -c, credential.helper=, -c, "credential.helper=!gh auth git-credential"]
+  tasks:
+    - name: The hub knows where to write
+      ansible.builtin.assert:
+        that: backup_nas_share is defined or backup_root is defined
+        fail_msg: "GITHUB BACKUP: not configured: set backup_nas_share in host_vars/{{ inventory_hostname }} (README, Backups to the NAS)"
+        quiet: true
+
+    # Asked on the hub: a lookup would answer for the Semaphore container.
+    - name: Find the home of the user ansible logs in as
+      ansible.builtin.command: printenv HOME
+      register: github_home
+      changed_when: false
+      check_mode: false
+
+    - name: Name the mirrors' directory, and find when the newest set was written
+      ansible.builtin.set_fact:
+        github_state: "{{ github_backup_state | default(github_home.stdout + '/.local/state/github-backup') }}"
+
+    - name: Read the newest set's stamp file
+      ansible.builtin.stat:
+        path: "{{ github_state }}/newest-set"
+      register: github_newest
+
+    - name: Decide whether a set is due
+      ansible.builtin.set_fact:
+        github_age_hours: "{{ (((now().strftime('%s') | int) - github_newest.stat.mtime) / 3600) | round(1) if github_newest.stat.exists else 'no set yet' }}"
+        github_due: "{{ (github_backup_force | default(false) | bool) or not github_newest.stat.exists
+          or ((now().strftime('%s') | int) - github_newest.stat.mtime) >= (github_interval_hours | int) * 3600 }}"
+
+    - name: Say why nothing is copied today
+      ansible.builtin.debug:
+        msg: "GITHUB BACKUP: the newest set is {{ github_age_hours }} h old; the next is due at {{ github_interval_hours }} h"
+      when: not github_due | bool
+
+    - name: End the run until a set is due
+      ansible.builtin.meta: end_host
+      when: not github_due | bool
+
+    - name: List the repositories of the gh login, archived ones left out
+      ansible.builtin.command:
+        argv: "{{ ['gh', 'repo', 'list'] + ([github_backup_owner] if github_backup_owner is defined else [])
+          + ['--limit', '1000', '--json', 'nameWithOwner,isArchived', '--jq', '.[] | select(.isArchived | not) | .nameWithOwner'] }}"
+      register: github_list
+      changed_when: false
+      check_mode: false
+
+    - name: There is something to copy
+      ansible.builtin.assert:
+        that: github_list.stdout_lines | length > 0
+        fail_msg: "GITHUB BACKUP: gh listed no repository; is gh logged in on {{ inventory_hostname }}?"
+        quiet: true
+
+    - name: Name each repository's mirror
+      ansible.builtin.set_fact:
+        github_repos: "{{ github_list.stdout_lines }}"
+        github_mirrors: "{{ github_list.stdout_lines | map('basename') | map('regex_replace', '$', '.git') | list }}"
+
+    - name: The mirrors' directory exists
+      ansible.builtin.file:
+        path: "{{ github_state }}/mirrors"
+        state: directory
+        mode: "0700"
+
+    - name: Find the mirrors already there
+      ansible.builtin.find:
+        paths: "{{ github_state }}/mirrors"
+        file_type: directory
+        patterns: "*.git"
+      register: github_have
+
+    - name: Name the mirrors already there
+      ansible.builtin.set_fact:
+        github_have_names: "{{ github_have.files | map(attribute='path') | map('basename') | list }}"
+
+    # The first run clones everything (about 7 GB in 2026-12); every later one fetches only what is new.
+    - name: Clone each new repository as a mirror
+      ansible.builtin.command:
+        argv: "{{ github_git + ['clone', '--mirror', '--quiet', 'https://github.com/' + item + '.git',
+          github_state + '/mirrors/' + (item | basename) + '.git'] }}"
+      loop: "{{ github_repos }}"
+      when: (item | basename) + '.git' not in github_have_names
+      changed_when: true
+
+    - name: Fetch every other repository into its mirror
+      ansible.builtin.command:
+        argv: "{{ github_git + ['-C', github_state + '/mirrors/' + (item | basename) + '.git', 'fetch', '--prune', '--quiet', 'origin'] }}"
+      loop: "{{ github_repos }}"
+      when: (item | basename) + '.git' in github_have_names
+      changed_when: false
+
+    # Archived or deleted: the sets on the NAS keep it for as long as they stay.
+    - name: Remove the mirror of a repository no longer listed
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ github_have.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+      when: (item.path | basename) not in github_mirrors
+
+    - name: Copy the mirrors as one new set, with the share mounted only while the run needs it
+      block:
+        - name: Mount the NAS share
+          ansible.builtin.include_tasks: ../tasks/backup-nas-mount.yml
+          when: backup_nas_share is defined
+
+        - name: Fix the set's stamp
+          ansible.builtin.set_fact:
+            github_stamp: "{{ now().strftime('%Y%m%d-%H%M%S') }}"
+            github_written: "{{ now().strftime('%s') }}"
+
+        - name: The sets' directory exists
+          ansible.builtin.file:
+            path: "{{ github_dest }}"
+            state: directory
+            mode: "0700"
+
+        - name: Find a set that a broken run left unfinished
+          ansible.builtin.find:
+            paths: "{{ github_dest }}"
+            file_type: directory
+            patterns: "*.partial"
+          register: github_partial
+
+        - name: Remove it
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: absent
+          loop: "{{ github_partial.files }}"
+          loop_control:
+            label: "{{ item.path | basename }}"
+
+        - name: Copy every mirror into the unfinished set
+          ansible.builtin.command:
+            argv: [nice, -n, "10", ionice, -c, "3", rsync, --recursive, --times, --stats,
+              "{{ github_state }}/mirrors/", "{{ github_dest }}/{{ github_stamp }}.partial/"]
+          changed_when: true
+
+        - name: Read each copy's branches and tags back, and find each one's commit in it
+          ansible.builtin.shell:
+            cmd: |
+              set -o pipefail
+              src={{ (github_state + '/mirrors/' + item) | quote }}
+              dst={{ (github_dest + '/' + github_stamp + '.partial/' + item) | quote }}
+              refs() { git -C "$1" for-each-ref --format='%(objectname) %(refname)'; }
+              [ "$(refs "${src}")" = "$(refs "${dst}")" ] || { echo "the branches and tags differ from the mirror's"; exit 1; }
+              missing="$(refs "${dst}" | cut -d' ' -f1 | git -C "${dst}" cat-file --batch-check | grep -c ' missing$' || true)"
+              [ "${missing}" = 0 ] || { echo "${missing} commit(s) missing"; exit 1; }
+            executable: /bin/bash
+          loop: "{{ github_mirrors }}"
+          changed_when: false
+
+        - name: Finish the set
+          ansible.builtin.command:
+            argv: [mv, "{{ github_dest }}/{{ github_stamp }}.partial", "{{ github_dest }}/{{ github_stamp }}"]
+          changed_when: true
+
+        - name: Find the finished sets
+          ansible.builtin.find:
+            paths: "{{ github_dest }}"
+            file_type: directory
+            patterns: "20??????-??????"
+          register: github_sets
+
+        # The stamp sorts by time, so the name decides, not the NAS's timestamps.
+        - name: Delete all but the newest sets
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: absent
+          loop: "{{ (github_sets.files | sort(attribute='path', reverse=true))[github_keep | int:] }}"
+          loop_control:
+            label: "{{ item.path | basename }}"
+
+        # The same HELP as scripts/backup_verify.py's file: node_exporter refuses a family whose HELP differs between files.
+        - name: Tell node_exporter the set is whole, and when it was written
+          ansible.builtin.copy:
+            content: "{{ github_prom | join('\n') }}\n"
+            dest: "{{ github_backup_textfile | default('/var/lib/node_exporter/textfile/fleet-backup-github.prom') }}"
+            mode: "0644"
+          become: "{{ github_backup_textfile is not defined }}"
+          vars:
+            github_prom:
+              - "# HELP fleet_backup_verified The newest copy on the NAS read back whole (1) or not (0)"
+              - "# TYPE fleet_backup_verified gauge"
+              - 'fleet_backup_verified{source="github"} 1'
+              - "# HELP fleet_backup_newest_timestamp_seconds When the newest copy on the NAS was written"
+              - "# TYPE fleet_backup_newest_timestamp_seconds gauge"
+              - 'fleet_backup_newest_timestamp_seconds{source="github"} {{ github_written }}'
+
+        - name: Remember when the newest set was written
+          ansible.builtin.copy:
+            content: "{{ github_stamp }}\n"
+            dest: "{{ github_state }}/newest-set"
+            mode: "0600"
+
+        - name: Report the set
+          ansible.builtin.debug:
+            msg: "GITHUB BACKUP: set {{ github_stamp }} with {{ github_mirrors | length }} repositories; on the NAS:
+              {{ ((github_sets.files | map(attribute='path') | map('basename') | sort(reverse=true))[:github_keep | int]) | join(', ') }}"
+
+      always:
+        - name: Unmount the NAS share
+          ansible.posix.mount:
+            path: "{{ backup_target }}"
+            state: unmounted
+          become: true
+          when: backup_nas_share is defined
