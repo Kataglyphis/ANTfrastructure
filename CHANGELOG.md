@@ -19,6 +19,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — The docs renderer's parser is back at the image's markdown-it-py 4.2.0
+
+- #527 moved `dartdoc-guides.requirements.txt` and `quality/dartdoc/` to markdown-it-py 4.3.0, but the published image still has 4.2.0. The renderer never downloads in CI, so every consumer's docs build failed with `lacks markdown-it-py 4.3.0` (OxidANT develop at `ce6d037b`). The renderer's pin moves again with an image rebuild ([The parser in the image](docs/shared-script-libraries.md#the-parser-in-the-image)). `quality/` keeps 4.3.0.
+
 ## 2026-12-05 — Renovate runs every 3 days: the App's PRs and the Snapdragon's report
 
 - New: `linux/scripts/renovate-scheduled-report.sh` runs the fleet in report mode and keeps the log under `logs/`. Its test is `linux/scripts/tests/test-renovate-scheduled-report.sh`.
