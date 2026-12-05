@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — develop-red: an older issue beside a newer one of its workflow closes as superseded
+
+- `develop_red.py` reads only the newest issue per workflow. ANTfrastructure #508 stayed open beside the
+  closed #547 of the same lane after `develop` went green, and blocked every hub merge. The watch now
+  closes such an issue as superseded, naming the newer one; `test-develop-red.sh` and a mutation hold it.
+
 ## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
 
 - Fixed: *Deploy the exporters* and *Check for drift* failed on 2026-12-05. win-1 has had windows_exporter 0.32.2 since 2026-12-04, and the MSI of the pinned 0.32.1 exits with 1603 (*A later version of windows_exporter is already installed*). `WINDOWS_EXPORTER_VERSION` in `linux/scripts/01-core/tool-pins.env` is now 0.32.2, the current release (2026-12-01).

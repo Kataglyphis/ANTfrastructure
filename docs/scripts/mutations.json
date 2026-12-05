@@ -18236,6 +18236,14 @@
   "why": "A repository whose connection keeps dropping is named and the others still settle, rather than a traceback."
  },
  {
+  "id": "develop-red.superseded-closes",
+  "target": "linux/scripts/develop_red.py",
+  "find": "            if newest is not issue and issue[\"state\"] == \"open\":",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-develop-red.sh",
+  "why": "an older open issue beside a newer one of its workflow is never read again, so it must close as superseded (ANTfrastructure #508)"
+ },
+ {
   "id": "doc-links.link-roots-follow-root",
   "target": "docs/scripts/verify_doc_links.py",
   "find": "        LINK_ROOTS = REPO_ROOT / LINK_ROOTS.name\n",

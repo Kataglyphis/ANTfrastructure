@@ -266,7 +266,7 @@ def develop_red_issues(client: develop_red.Client, repo: str,
     """Open develop-red hub issues naming this repo; the issue list is read once per run."""
     def collect() -> Metrics:
         if "issues" not in cache:
-            cache["issues"] = mapped(lambda: develop_red.latest_issues(client),
+            cache["issues"] = mapped(lambda: develop_red.latest_issues(client)[0],
                                      f"the {develop_red.LABEL} issues")
         count = sum(1 for (name, _wid), issue in cache["issues"].items()
                     if name == repo and issue["state"] == "open")

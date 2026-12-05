@@ -339,9 +339,14 @@ def settle_repo(client: Client, repo: str, issues: dict[tuple[str, int], dict], 
     return len(set(page) | open_ids)
 
 
-def latest_issues(client: Client) -> dict[tuple[str, int], dict]:
-    """The newest develop-red issue per workflow, over every page; a closed one marks how far the watch already looked."""
+def latest_issues(client: Client) -> tuple[dict[tuple[str, int], dict], list[tuple[dict, dict]]]:
+    """The newest develop-red issue per workflow, over every page; a closed one marks how far the watch already looked.
+
+    Also each older issue still open beside a newer one of its workflow, with that newer one: the watch reads only
+    the newest, so such an issue would stay open for good (ANTfrastructure #508 beside #547).
+    """
     found: dict[tuple[str, int], dict] = {}
+    superseded: list[tuple[dict, dict]] = []
     page = 1
     while True:
         path = (f"/repos/{OWNER}/{HUB}/issues?labels={LABEL}&state=all&sort=created&direction=desc"
@@ -351,10 +356,20 @@ def latest_issues(client: Client) -> dict[tuple[str, int], dict]:
             if "pull_request" in issue or MARK not in (issue.get("body") or ""):
                 continue
             mark = json.loads(issue["body"].split(MARK, 1)[1].split(" -->", 1)[0])
-            found.setdefault((mark["repo"], mark["workflow_id"]), issue)
+            newest = found.setdefault((mark["repo"], mark["workflow_id"]), issue)
+            if newest is not issue and issue["state"] == "open":
+                superseded.append((issue, newest))
         if len(batch) < ISSUE_PAGE:
-            return found
+            return found, superseded
         page += 1
+
+
+def close_superseded(client: Client, superseded: list[tuple[dict, dict]]) -> None:
+    """Close each older open issue; the newer one of its workflow carries the lane's state."""
+    for issue, newest in superseded:
+        close_issue(client, issue, f"Superseded by #{newest['number']}, the newest issue of this workflow, which "
+                    "the watch reads; this one would otherwise stay open after develop is green.", None, "not_planned")
+        print(f"closed: #{issue['number']} superseded by #{newest['number']}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -380,7 +395,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.now
         else dt.datetime.now(dt.UTC)
     )
-    issues = latest_issues(client)
+    issues, superseded = latest_issues(client)
+    close_superseded(client, superseded)
     repos, watched, failed = family_repos(client), 0, []
     for repo in repos:
         try:

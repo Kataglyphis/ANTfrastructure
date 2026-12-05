@@ -114,6 +114,11 @@ def startup_failure(w: World) -> None:
     w.jobs(12, [])
 
 
+def superseded_open(w: World) -> None:
+    w.issues = [issue(9, "closed", "2026-10-20T11:00:00Z", {}), issue(5, "open", "2026-10-19T10:00:00Z", {"build": ref(3)})]
+    w.runs = [w.green(12, "2026-10-20T11:00:00Z", ["build"])]
+
+
 def closed_floor(w: World) -> None:
     w.issues = [issue(5, "closed", "2026-10-20T11:00:00Z", {})]
     w.runs = [w.run(12, "failure", "2026-10-20T11:00:00Z")]
@@ -224,7 +229,7 @@ def jobs_5xx_never(w: World) -> None:
 
 SCENARIOS: dict[str, Callable[[World], None]] = {fn.__name__.replace("_", "-"): fn for fn in (
     red_opens, green_quiet, ignored_events, umbrella_masked, open_closes, other_lane_green, older_rerun,
-    startup_failure, closed_floor, old_red_newest, workflow_deleted, workflow_disabled, missing_from_page,
+    startup_failure, superseded_open, closed_floor, old_red_newest, workflow_deleted, workflow_disabled, missing_from_page,
     stale_page, job_retired, one_green_only, caller_skipped, job_skipped, still_red, issue_beyond_100,
     jobs_5xx_recovers, jobs_5xx_never, jobs_disconnect_recovers, jobs_disconnect_never)}
 

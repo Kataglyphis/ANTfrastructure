@@ -48,6 +48,14 @@ t_assert_contains "${out}" "POST /repos/Kataglyphis/ANTfrastructure/issues/5/com
 t_assert_contains "${out}" '"state": "closed"'
 t_assert_contains "${out}" "closed: develop is red: Fam · Lane"
 
+t_case "an older open issue beside a newer one of its workflow closes as superseded"
+out="$(_watch superseded-open)"
+t_assert_contains "${out}" "POST /repos/Kataglyphis/ANTfrastructure/issues/5/comments"
+t_assert_contains "${out}" "Superseded by #9"
+t_assert_contains "${out}" '"state_reason": "not_planned"'
+t_assert_contains "${out}" "closed: #5 superseded by #9"
+_never "${out}" "issues/9" "the newest issue is the watch's own record"
+
 t_case "a green run that skipped the red job keeps the issue open"
 out="$(_watch other-lane-green)"
 t_assert_contains "${out}" "updated: develop is red: Fam · Lane"
