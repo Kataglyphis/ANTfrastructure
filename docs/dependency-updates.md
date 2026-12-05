@@ -9,8 +9,8 @@ SPDX-License-Identifier: MIT
 come from two places. **The Renovate GitHub App** opens pull requests whenever it runs, and merges
 none of them. The preset sets no schedule, so Renovate's default applies: any time, not before
 4am on monday. **Renovate run as a local CLI**, through `linux/scripts/renovate-local.sh`, reports
-as a read-only run and applies by hand only what the owner chooses. Nothing schedules that report
-yet. A pin the App has already proposed is merged through its PR, never re-applied locally, or the
+as a read-only run and applies by hand only what the owner chooses. It runs weekly on the Snapdragon; see
+[renovate-scheduled-report.md](renovate-scheduled-report.md). A pin the App has already proposed is merged through its PR, never re-applied locally, or the
 two collide. Dependabot stays off.
 
 **The one exception, a red security advisory** (owner, 2026-10-20): when `cargo audit`, `cargo deny` or

@@ -58,3 +58,7 @@ A frozen host keeps no WSL logs across the reboot. Look for the run that was act
 - `journalctl -u earlyoom` names every process earlyoom killed.
 - A container killed at its cap exits 137. Rerun it with fewer jobs, not with a larger cap.
 - `ps -eo rss,comm --sort=-rss | head` shows what holds the VM before the next run.
+
+## Scheduled work
+
+The weekly Renovate report runs on this laptop, through a Windows scheduled task. See [renovate-scheduled-report.md](renovate-scheduled-report.md).

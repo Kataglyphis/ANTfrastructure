@@ -19,11 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — a weekly Renovate report runs on the Snapdragon
+
+- New: `linux/scripts/renovate-scheduled-report.sh` runs the fleet in report mode and keeps the log under `logs/`. Its test is `linux/scripts/tests/test-renovate-scheduled-report.sh`.
+- New: `windows/scripts/host/Install-RenovateReportTask.ps1` registers the Monday 06:00 task that starts it through WSL. The doc is [renovate-scheduled-report.md](docs/renovate-scheduled-report.md).
+- Not yet run on the Snapdragon: the first real run and the task registration.
+
 ## 2026-12-05 — Renovate: the App rule matches the 2026-12-02 decision
 
 - AGENTS.md, dependency-updates.md, default.json and tool-pins.env now say the Renovate GitHub App runs on the family repos. The preset sets no schedule, so the App's PRs open at any time. The docs had said "before 4am on monday", which is not Renovate's default.
 - docs/decisions.md has the 2026-12-02 row, superseding 2026-09-09.
-- Open: a weekly window needs `schedule` in default.json, and the periodic report has no schedule yet.
+- Open: a weekly window needs `schedule` in default.json.
 
 ## 2026-12-03 — the Forgejo mirror has a setup script and a test
 
