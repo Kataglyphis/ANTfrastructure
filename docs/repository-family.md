@@ -67,6 +67,9 @@ line that is only a link is exempt from the words and the width. The `readme-len
 three, in the hub's preflight and in every consumer's lint gates. A README already over the words or
 the width has census rows that may only fall
 ([`code-quality-tooling.md` § README length](code-quality-tooling.md#readme-length-readme-length)).
+The same gate checks the shape: six highlights, one paragraph, the template's four sections. A
+repository over them has a row in the hub's `readme-structure.census` that may only fall
+([§ README length](code-quality-tooling.md#readme-length-readme-length)).
 [`README.md.template`](../shared/templates/README.md.template) is that shape, ready to copy.
 
 What leaves the README:

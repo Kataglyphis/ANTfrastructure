@@ -239,6 +239,44 @@ _section_wiring() {
   t_assert_contains "$(cat "${SCRIPTS}/run-lint-gates.sh")" 'run_gate "README length" _lint_gates_readme'
 }
 
-t_sections _section_lines _section_words _section_width _section_block _section_ratchet _section_consumer _section_hub \
+_section_shape() {
+  local d
+  t_case "shape: six highlights pass, a seventh fails"
+  d="$(_repo 1)"
+  { printf 'One paragraph.\n\n## Highlights\n\n'; printf -- '- point %s\n' 1 2 3 4 5 6; } > "${d}/README.md"
+  t_assert_eq 0 "$(t_rc _grade "${d}")" "six bullets are the rule's limit"
+  printf -- '- point 7\n' >> "${d}/README.md"
+  t_assert_eq 1 "$(t_rc _grade "${d}")" "a seventh bullet fails"
+  t_assert_contains "$(t_out _grade "${d}")" "highlights is 7, over the 6 allowed"
+
+  t_case "shape: one paragraph before the first section; HTML, badges and link rows are none"
+  d="$(_repo 1)"
+  printf '<div align="center">\n<h1>X</h1>\n</div>\n\n[![b](https://x/b.svg)](https://x)\n\n[Docs](https://d) · [Releases](https://r)\n\nWhat it is.\n\n## Highlights\n' > "${d}/README.md"
+  t_assert_eq 0 "$(t_rc _grade "${d}")" "the header, badges and a link row are not prose"
+  printf 'A second paragraph.\n\n## Quick start\n' >> "${d}/README.md"
+  t_assert_eq 0 "$(t_rc _grade "${d}")" "text after the first section is not the intro"
+  printf 'A second paragraph.\n\n%s' "$(cat "${d}/README.md")" > "${d}/README.md"
+  t_assert_contains "$(t_out _grade "${d}")" "paragraphs is 2, over the 1 allowed"
+
+  t_case "shape: a section the template does not name fails; one in a code fence is none"
+  d="$(_repo 1)"
+  printf 'Intro.\n\n## Quick start\n\n```md\n## Not a section\n```\n\n## Documentation\n' > "${d}/README.md"
+  t_assert_eq 0 "$(t_rc _grade "${d}")" "the template's sections, and a fenced heading"
+  printf '## GPU package candidates\n' >> "${d}/README.md"
+  t_assert_contains "$(t_out _grade "${d}")" "sections is 1, over the 0 allowed"
+
+  t_case "shape: a repository's row holds its figure; growing past it fails, falling asks for a lower row"
+  d="$(_repo 1)"
+  printf 'One.\n\n## Extra\n\n## Other\n' > "${d}/README.md"
+  printf '# header\n%s | sections | 2\n' "$(basename "${d}")" > "${_work}/shape.census"
+  t_assert_eq 0 "$(t_rc _grade "${d}" --structure-census "${_work}/shape.census")" "at its row"
+  printf '## Third\n' >> "${d}/README.md"
+  t_assert_contains "$(t_out _grade "${d}" --structure-census "${_work}/shape.census")" "sections is 3, over its row's 2"
+  printf 'One.\n\n## Extra\n' > "${d}/README.md"
+  t_assert_eq 0 "$(t_rc _grade "${d}" --structure-census "${_work}/shape.census")" "a fall passes in the consumer"
+  t_assert_contains "$(t_out _grade "${d}" --structure-census "${_work}/shape.census")" "fell from 2 to 1; lower its row"
+}
+
+t_sections _section_shape _section_lines _section_words _section_width _section_block _section_ratchet _section_consumer _section_hub \
   _section_wiring -- "$@"
 t_summary

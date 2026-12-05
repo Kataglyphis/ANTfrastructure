@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — README shape: highlights, intro paragraphs and extra sections may only fall
+
+- `verify_readme_length.py` also grades a README's shape: at most six `## Highlights` bullets, one
+  paragraph before the first section, and no section beyond the template's four. Owner decision
+  2026-12-05: only improve. `docs/scripts/readme-structure.census` holds each repository's
+  `develop` figures over a limit, so no consumer turns red; a figure may not grow past its row.
+  [code-quality-tooling.md § README length](docs/code-quality-tooling.md#readme-length-readme-length).
+
 ## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
 
 - Fixed: *Deploy the exporters* and *Check for drift* failed on 2026-12-05. win-1 has had windows_exporter 0.32.2 since 2026-12-04, and the MSI of the pinned 0.32.1 exits with 1603 (*A later version of windows_exporter is already installed*). `WINDOWS_EXPORTER_VERSION` in `linux/scripts/01-core/tool-pins.env` is now 0.32.2, the current release (2026-12-01).
