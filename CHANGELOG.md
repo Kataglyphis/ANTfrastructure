@@ -26,6 +26,12 @@
   2026-12-05: only improve. `docs/scripts/readme-structure.census` holds each repository's
   `develop` figures over a limit, so no consumer turns red; a figure may not grow past its row.
   [code-quality-tooling.md § README length](docs/code-quality-tooling.md#readme-length-readme-length).
+## 2026-12-05 — DocumANTation at 36f12c8: prose keeps normal white-space
+
+- `third_party/DocumANTation` moves from `b7047b4` to `36f12c8` (DocumANTation#43). Its `custom.css` set
+  `white-space: pre-wrap` on every article section, so each source line break inside raw HTML showed as a
+  blank line (the gaps in landing cards and README headers), and `overflow-wrap: anywhere` broke words in
+  table cells. Every site built with the vendored theme picks the fix up on its next build.
 
 ## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
 
