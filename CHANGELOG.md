@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — DocumANTation at 36f12c8: prose keeps normal white-space
+
+- `third_party/DocumANTation` moves from `b7047b4` to `36f12c8` (DocumANTation#43). Its `custom.css` set
+  `white-space: pre-wrap` on every article section, so each source line break inside raw HTML showed as a
+  blank line (the gaps in landing cards and README headers), and `overflow-wrap: anywhere` broke words in
+  table cells. Every site built with the vendored theme picks the fix up on its next build.
+
 ## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
 
 - Fixed: *Deploy the exporters* and *Check for drift* failed on 2026-12-05. win-1 has had windows_exporter 0.32.2 since 2026-12-04, and the MSI of the pinned 0.32.1 exits with 1603 (*A later version of windows_exporter is already installed*). `WINDOWS_EXPORTER_VERSION` in `linux/scripts/01-core/tool-pins.env` is now 0.32.2, the current release (2026-12-01).
