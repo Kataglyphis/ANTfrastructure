@@ -145,8 +145,19 @@
 
         - name: Copy every mirror into the unfinished set
           ansible.builtin.command:
-            argv: [nice, -n, "10", ionice, -c, "3", rsync, --recursive, --times, --stats,
-              "{{ github_state }}/mirrors/", "{{ github_dest }}/{{ github_stamp }}.partial/"]
+            argv:
+              - nice
+              - -n
+              - "10"
+              - ionice
+              - -c
+              - "3"
+              - rsync
+              - --recursive
+              - --times
+              - --stats
+              - "{{ github_state }}/mirrors/"
+              - "{{ github_dest }}/{{ github_stamp }}.partial/"
           changed_when: true
 
         - name: Read each copy's branches and tags back, and find each one's commit in it
@@ -180,7 +191,7 @@
           ansible.builtin.file:
             path: "{{ item.path }}"
             state: absent
-          loop: "{{ (github_sets.files | sort(attribute='path', reverse=true))[github_keep | int:] }}"
+          loop: "{{ (github_sets.files | sort(attribute='path', reverse=true))[github_keep | int :] }}"
           loop_control:
             label: "{{ item.path | basename }}"
 
@@ -209,7 +220,7 @@
         - name: Report the set
           ansible.builtin.debug:
             msg: "GITHUB BACKUP: set {{ github_stamp }} with {{ github_mirrors | length }} repositories; on the NAS:
-              {{ ((github_sets.files | map(attribute='path') | map('basename') | sort(reverse=true))[:github_keep | int]) | join(', ') }}"
+              {{ ((github_sets.files | map(attribute='path') | map('basename') | sort(reverse=true))[: github_keep | int]) | join(', ') }}"
 
       always:
         - name: Unmount the NAS share
