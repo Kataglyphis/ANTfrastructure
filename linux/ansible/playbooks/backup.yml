@@ -9,6 +9,9 @@
     backup_inventory: "{{ groups['all'] | map('extract', hostvars) }}"
     backup_nextcloud_hosts: "{{ backup_inventory | selectattr('backup_nextcloud_aio_repo', 'defined')
       | map(attribute='inventory_hostname') | list }}"
+    # AIO writes these hosts' repos straight to the share: nothing to copy, the read-back still checks them.
+    backup_nextcloud_direct_hosts: "{{ backup_inventory | selectattr('backup_nextcloud_on_nas', 'defined')
+      | selectattr('backup_nextcloud_on_nas') | map(attribute='inventory_hostname') | list }}"
     backup_secret_hosts: "{{ backup_inventory | selectattr('backup_secret_paths', 'defined')
       | map(attribute='inventory_hostname') | list }}"
   tasks:
@@ -144,7 +147,7 @@
           ansible.builtin.command:
             argv: "{{ ['python3', backup_ansible_dir + '/scripts/backup_verify.py', '--target', backup_target,
               '--recipients', backup_age_recipients | default([]) | length | string,
-              '--secrets', backup_secret_hosts | join(','), '--nextcloud', backup_nextcloud_hosts | join(',')]
+              '--secrets', backup_secret_hosts | join(','), '--nextcloud', (backup_nextcloud_hosts + backup_nextcloud_direct_hosts) | join(',')]
               + (['--homeassistant'] if backup_homeassistant | default(false) | bool else []) }}"
           register: backup_verify
           changed_when: false
