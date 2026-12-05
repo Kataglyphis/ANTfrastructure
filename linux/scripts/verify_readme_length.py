@@ -117,11 +117,16 @@ def shape(text: str) -> Values:
 
 
 def _paragraphs(lines: list[str]) -> int:
-    """Prose paragraphs among lines: HTML, comments, headings, badges and lines of links only are none."""
-    count, inside = 0, False
+    """Prose paragraphs among lines: HTML blocks, headings, badges and lines of links only are none.
+
+    An HTML block runs from a line opening with '<' to the next blank line, as in CommonMark, so a
+    tagline wrapped inside the header's <h4> is no paragraph.
+    """
+    count, inside, html = 0, False, False
     for line in lines:
-        prose = (bool(line) and not line.startswith(("<", "#", "![", "[![")) and not LINK_ROW.match(line)
-                 and not LINK_LINE.match(line) and not BADGE_LINE.match(line))
+        html = bool(line) and (html or line.startswith("<"))
+        prose = (bool(line) and not html and not line.startswith(("#", "![", "[!["))
+                 and not LINK_ROW.match(line) and not LINK_LINE.match(line) and not BADGE_LINE.match(line))
         count += prose and not inside
         inside = prose
     return count

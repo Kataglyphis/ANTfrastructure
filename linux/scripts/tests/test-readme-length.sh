@@ -251,7 +251,7 @@ _section_shape() {
 
   t_case "shape: one paragraph before the first section; HTML, badges and link rows are none"
   d="$(_repo 1)"
-  printf '<div align="center">\n<h1>X</h1>\n</div>\n\n[![b](https://x/b.svg)](https://x)\n\n[Docs](https://d) · [Releases](https://r)\n\nWhat it is.\n\n## Highlights\n' > "${d}/README.md"
+  printf '<div align="center">\n<h4>A tagline\nwrapped onto a second line.</h4>\n</div>\n\n[![b](https://x/b.svg)](https://x)\n\n[Docs](https://d) · [Releases](https://r)\n\nWhat it is.\n\n## Highlights\n' > "${d}/README.md"
   t_assert_eq 0 "$(t_rc _grade "${d}")" "the header, badges and a link row are not prose"
   printf 'A second paragraph.\n\n## Quick start\n' >> "${d}/README.md"
   t_assert_eq 0 "$(t_rc _grade "${d}")" "text after the first section is not the intro"
