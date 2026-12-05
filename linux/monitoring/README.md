@@ -45,7 +45,7 @@ longer holds it, and Grafana never reads it again.
 host has it (srv-1), and under rootful nerdctl everywhere else. The host network and PID namespace make it report the
 host, and `/` is mounted read-only at `/host`. The systemd collector reads the host's D-Bus for the `SystemdUnitFailed`
 alert. A host with neither Docker nor nerdctl gets nerdctl-full in `/usr/local`, the release in
-`nerdctl_full_version`, with rootful containerd as pi-2 has it (catcam-2 got it this way). Upgrades of nerdctl itself
+`nerdctl_full_version`, with rootful containerd as pi-2 has it (catcam-2 and himbeergsaelzweckle got it this way). Upgrades of nerdctl itself
 stay with [`install-nerdctl-full.sh`](../host-config/install-nerdctl-full.sh). The container has no memory cap. The
 Raspberry Pi firmware turns the memory cgroup off by default, and runc then refuses to start a capped container.
 
@@ -60,7 +60,7 @@ speed and the bytes through the WAN.
 
 **The disks' health.** A host with `smart_device` in its tracked `host_vars/<host>/main.yml` runs the SMART exporter
 from [`../ansible/files/smartctl-exporter/compose.yaml`](../ansible/files/smartctl-exporter/compose.yaml). It reads that
-one device every 5 minutes; a USB bridge needs its type after a semicolon (pi-1: `/dev/sda;sat`). pi-1's bridge
+one device every 5 minutes; a USB bridge needs its type after a semicolon (pi-1 and himbeergsaelzweckle, each on a USB SSD: `/dev/sda;sat`). pi-1's bridge
 reports the SSD asleep when it is not, so the exporter skips its power-mode check. The image is built for amd64 and
 arm64 only, so sbc-1 (riscv64) has none. srv-1 is a virtual machine and the other Pis run from SD cards, and none of
 them report SMART. Both exporters start through [`tasks/compose-service.yml`](../ansible/tasks/compose-service.yml),
@@ -76,7 +76,7 @@ the playbook makes one for the monitoring host and disables any other inbound ru
 or MSSQL gets more collectors through `windows_exporter_collectors` in its host_vars, for example `[defaults],iis`.
 
 **The firewall.** 9100 answers the monitoring host only: an allow from it and a deny for the rest, inserted first in
-ufw. A host without a firewall (pi-2 and catcam-2 had none) gets ufw. It keeps SSH open to everyone and everything else
+ufw. A host without a firewall (pi-2, catcam-2 and himbeergsaelzweckle had none) gets ufw. It keeps SSH open to everyone and everything else
 open to `monitoring_trusted_networks`, as it was before, and routed traffic stays allowed so containers keep their
 network. The monitoring host's address and the trusted networks are `monitoring_address` and
 `monitoring_trusted_networks` in its gitignored host_vars.
