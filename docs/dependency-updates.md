@@ -6,11 +6,12 @@ SPDX-License-Identifier: MIT
 # Dependency updates — Renovate, run locally
 
 **The rule, owner directive 2026-12-02:** dependency upgrades across every repo in the family
-come from two places. **The Renovate GitHub App** opens pull requests on Renovate's default schedule
-(before 4am on monday) and merges none of them. **Renovate run as a local CLI**, through
-`linux/scripts/renovate-local.sh`, reports weekly as a read-only run and applies by hand only what
-the owner chooses. A pin the App has already proposed is merged through its PR, never re-applied
-locally, or the two collide. Dependabot stays off.
+come from two places. **The Renovate GitHub App** opens pull requests whenever it runs, and merges
+none of them. The preset sets no schedule, so Renovate's default applies: any time, not before
+4am on monday. **Renovate run as a local CLI**, through `linux/scripts/renovate-local.sh`, reports
+as a read-only run and applies by hand only what the owner chooses. Nothing schedules that report
+yet. A pin the App has already proposed is merged through its PR, never re-applied locally, or the
+two collide. Dependabot stays off.
 
 **The one exception, a red security advisory** (owner, 2026-10-20): when `cargo audit`, `cargo deny` or
 another advisory gate fails on a published advisory (RUSTSEC-…), fix it at once with the narrowest
@@ -179,7 +180,7 @@ agent must not rediscover the hard way:
   lock.
 
 The Renovate GitHub App runs on the family's repositories since 2026-12-02 (owner decision) and
-opens the scheduled PRs. This CLI stays the weekly report and the only way to apply locally, and
+opens its PRs whenever it runs. This CLI reports and is the only way to apply locally, and
 it is the reader of every `renovate.json` here alongside the App. Full rationale:
 [docs/dependency-updates.md](dependency-updates.md).
 
@@ -214,7 +215,7 @@ anything. Since 2026-10-01 it also carries the CMake managers
 needs.
 
 The Renovate GitHub App runs on these repositories since 2026-12-02 (owner decision) and
-opens the scheduled PRs, weekly, merging none of them. The directive of 2026-09-09 that kept it
+opens its PRs whenever it runs, merging none of them. The directive of 2026-09-09 that kept it
 out was "die renovate github app wird nicht installiert. benutze immer renovate cli"; that
 decision is superseded.
 
@@ -1158,9 +1159,8 @@ Three limits:
   without `--major-versions`, and `uv lock --upgrade`, stay inside the declared
   ranges. A new major still comes from a manifest edit that Renovate reports.
 - **The schedule does nothing locally.** Nothing reads it under `dryRun=lookup`.
-  The preset says `at any time`, which is what the local CLI does anyway.
-  Renovate's default, `before 4am on monday`, would only hold back a bot that is
-  not installed.
+  The preset sets no schedule, so the App opens its PRs at any time. A weekly window
+  needs `schedule` set in `default.json`.
 
 ### How far behind a maintained lock is
 

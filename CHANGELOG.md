@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — Renovate: the App rule matches the 2026-12-02 decision
+
+- AGENTS.md, dependency-updates.md, default.json and tool-pins.env now say the Renovate GitHub App runs on the family repos. The preset sets no schedule, so the App's PRs open at any time. The docs had said "before 4am on monday", which is not Renovate's default.
+- docs/decisions.md has the 2026-12-02 row, superseding 2026-09-09.
+- Open: a weekly window needs `schedule` in default.json, and the periodic report has no schedule yet.
+
 ## 2026-12-03 — the Forgejo mirror has a setup script and a test
 
 - New `linux/scripts/forgejo-local-mirror.sh`: `up`, `admin`, `mirror`, `sync`, `status`, `down`, `firewall`, with `--dry-run`.

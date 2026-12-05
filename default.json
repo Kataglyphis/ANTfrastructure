@@ -20,7 +20,7 @@
     "description": [
       "Owner rule 2026-10-07 (bleeding edge): every lockfile moves to the newest release its manifest allows, not only the entries a manifest edit touches. Without this, an in-range release never appears in any report: WebDavClient's uv.lock sat 41 packages behind, DocumANTation's 19 and OmniAccelerANT's pubspec.lock 17 while every manager said up to date.",
       "Under --platform=local Renovate builds this update but never reports it, so renovate-local.sh carries it itself: its report lists each maintained lock, and --apply runs the lock tool's upgrade command. See docs/dependency-updates.md#lock-file-maintenance",
-      "Schedule: Renovate's default, before 4am on monday, like every other PR this preset opens. The local CLI runs on demand and never reads a schedule."
+      "Schedule: none set, so Renovate reads it as any time, for every PR this preset opens. The local CLI runs on demand and never reads a schedule."
     ],
     "enabled": true
   },

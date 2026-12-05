@@ -578,8 +578,7 @@ and [§ The pre-push hook](docs/code-quality-tooling.md#the-pre-push-hook).
 The rules; the mechanism is documented once in
 [`dependency-updates.md`](docs/dependency-updates.md).
 
-- **Upgrades are driven by Renovate run as a LOCAL CLI, in every repo of the family** (owner directive), not by hand and not by waiting for a bot. The GitHub App is installed
-  nowhere here and will not be: this is the permanent mechanism, not a stopgap.
+- Upgrades come from two places, in every repo of the family (owner directive). The Renovate GitHub App opens the pull requests. Renovate run as a local CLI reports and applies only what the owner asks for. A pin the App proposed is merged, not re-applied.
 - A run REPORTS. `--apply` only when the owner asked for it in that turn (owner directive). `linux/scripts/renovate-local.sh .` reports; `--apply --dry-run` prints the plan;
   `--apply` writes gitlinks, manifests and locks, for every ecosystem the repo has.
 - Gitlink pins, the CLI self-check, owner-wide runs, custom regex managers, the riscv64 Torch pair, the
