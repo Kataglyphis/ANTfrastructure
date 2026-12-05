@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The weekly wrapper's arguments, exit codes and log pointer, against a stub fleet run.
+# The wrapper's arguments, exit codes and log pointer, against a stub fleet run.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${here}/test-harness.sh"
@@ -28,7 +28,7 @@ t_assert_eq "0" "${RC}" "nothing waiting is a healthy report"
 ARGS="$(cat "${hub}/linux/scripts/args.txt")"
 t_assert_contains "${ARGS}" "--github-owned --checkout-dir ${family} --timeout 1800" \
   "the fleet covers the parent of the hub, with a 1800 s budget per repo"
-t_assert_eq "0" "$(printf '%s' "${ARGS}" | grep -c -- '--apply')" "the weekly run never passes --apply"
+t_assert_eq "0" "$(printf '%s' "${ARGS}" | grep -c -- '--apply')" "the scheduled run never passes --apply"
 
 t_case "(W2) an update waiting (exit 2) is a healthy report too"
 _report 2

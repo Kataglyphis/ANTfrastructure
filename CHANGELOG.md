@@ -19,10 +19,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-05 — a weekly Renovate report runs on the Snapdragon
+## 2026-12-05 — Renovate runs every 3 days: the App's PRs and the Snapdragon's report
 
 - New: `linux/scripts/renovate-scheduled-report.sh` runs the fleet in report mode and keeps the log under `logs/`. Its test is `linux/scripts/tests/test-renovate-scheduled-report.sh`.
-- New: `windows/scripts/host/Install-RenovateReportTask.ps1` registers the Monday 06:00 task that starts it through WSL. The doc is [renovate-scheduled-report.md](docs/renovate-scheduled-report.md).
+- New: `windows/scripts/host/Install-RenovateReportTask.ps1` registers the task that starts it through WSL every third day at 06:00. The doc is [renovate-scheduled-report.md](docs/renovate-scheduled-report.md).
 - Not yet run on the Snapdragon: the first real run and the task registration.
 
 ## 2026-12-05 — Renovate: the App rule matches the 2026-12-02 decision

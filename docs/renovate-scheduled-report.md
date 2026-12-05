@@ -1,10 +1,10 @@
 # Scheduled Renovate report on the Snapdragon
 
-Once a week the Snapdragon runs the Renovate fleet in report mode over every owned repository, and keeps the log. It applies nothing. `--apply` stays a manual step the owner asks for, as [dependency-updates.md](dependency-updates.md) says.
+Every third day the Snapdragon runs the Renovate fleet in report mode over every owned repository, and keeps the log. It applies nothing. `--apply` stays a manual step the owner asks for, as [dependency-updates.md](dependency-updates.md) says.
 
 ## What runs
 
-Windows Task Scheduler starts `wsl.exe` every Monday at 06:00 local time. WSL runs `linux/scripts/renovate-scheduled-report.sh` in the hub clone, which calls:
+Windows Task Scheduler starts `wsl.exe` every third day at 06:00 local time, counted from the first run. WSL runs `linux/scripts/renovate-scheduled-report.sh` in the hub clone, which calls:
 
 ```
 renovate-fleet.sh --github-owned --checkout-dir <parent of the hub> --timeout 1800

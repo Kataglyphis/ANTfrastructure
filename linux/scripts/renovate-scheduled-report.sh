@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Weekly report-only fleet run, started by a Windows task through wsl.exe. It never applies.
+# Report-only fleet run, started every third day by a Windows task through wsl.exe. It never applies.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

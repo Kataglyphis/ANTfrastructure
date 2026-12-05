@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-Registers the weekly report-only Renovate fleet run as a task that starts it in WSL.
+Registers the report-only Renovate fleet run, every third day, as a task that starts it in WSL.
 #>
 param(
     [Parameter(Mandatory)][ValidatePattern('^/[\w./-]+$')][string]$HubPath,
@@ -23,7 +23,7 @@ $inner = "bash $HubPath/linux/scripts/renovate-scheduled-report.sh"
 $prefix = if ($Distro) { "-d $Distro " } else { '' }
 $action = New-ScheduledTaskAction -Execute 'wsl.exe' -Argument "${prefix}-- bash -lc `"$inner`""
 $when = [datetime]::Today + [timespan]::Parse($At)
-$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At $when
+$trigger = New-ScheduledTaskTrigger -Daily -DaysInterval 3 -At $when
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew `
     -ExecutionTimeLimit (New-TimeSpan -Hours 8) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 $principal = New-ScheduledTaskPrincipal `

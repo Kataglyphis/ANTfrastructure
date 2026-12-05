@@ -7,9 +7,8 @@ SPDX-License-Identifier: MIT
 
 **The rule, owner directive 2026-12-02:** dependency upgrades across every repo in the family
 come from two places. **The Renovate GitHub App** opens pull requests whenever it runs, and merges
-none of them. The preset sets no schedule, so Renovate's default applies: any time, not before
-4am on monday. **Renovate run as a local CLI**, through `linux/scripts/renovate-local.sh`, reports
-as a read-only run and applies by hand only what the owner chooses. It runs weekly on the Snapdragon; see
+none of them. The preset sets `every 3 days`, so the App opens its PRs on those days. **Renovate run as a local CLI**, through `linux/scripts/renovate-local.sh`, reports
+as a read-only run and applies by hand only what the owner chooses. It runs every 3 days on the Snapdragon; see
 [renovate-scheduled-report.md](renovate-scheduled-report.md). A pin the App has already proposed is merged through its PR, never re-applied locally, or the
 two collide. Dependabot stays off.
 
@@ -1159,8 +1158,8 @@ Three limits:
   without `--major-versions`, and `uv lock --upgrade`, stay inside the declared
   ranges. A new major still comes from a manifest edit that Renovate reports.
 - **The schedule does nothing locally.** Nothing reads it under `dryRun=lookup`.
-  The preset sets no schedule, so the App opens its PRs at any time. A weekly window
-  needs `schedule` set in `default.json`.
+  The preset sets `every 3 days`, so the App opens its PRs on those days. To go back to any
+  time, remove the `schedule` line from `default.json`.
 
 ### How far behind a maintained lock is
 
