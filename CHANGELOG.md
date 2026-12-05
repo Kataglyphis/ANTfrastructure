@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — The develop-red watch reads an open issue behind a newer closed one
+
+- Fix: `develop_red.latest_issues` kept only the newest issue per workflow. #508 (Linux x64 · preflight + mutation
+  gate) was opened first, #547 for the same workflow later. Once #547 closed, the watch never read #508 again, so it
+  stayed open while every job it lists was green. An open issue now wins over a newer closed one.
+  `test-develop-red.sh` replays the case. Fleet health's open-issue count reads the same list and now counts it.
+
 ## 2026-12-05 — DocumANTation at 36f12c8: prose keeps normal white-space
 
 - `third_party/DocumANTation` moves from `b7047b4` to `36f12c8` (DocumANTation#43). Its `custom.css` set

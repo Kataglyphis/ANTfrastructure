@@ -137,6 +137,8 @@ gh issue list -R Kataglyphis/ANTfrastructure -l develop-red   # empty: every dev
   repo-wide page holds 100 runs of all workflows and can miss or lag one. An open issue whose
   workflow is deleted or disabled (`/actions/workflows/{id}`) closes with that reason, and such a
   workflow opens no issue. The issue list is read page by page.
+- An open issue of a workflow wins over a newer closed one. Otherwise a second issue that opened
+  and closed later would leave the first one unread and open for good, as #508 stayed.
 - An API GET that answers 5xx is tried four more times (5, 10, 20, 40 s), so a burst of bad
   gateways does not turn the watch itself red. So is one whose connection drops or times out.
   `urlopen` leaves a connection closed before any answer raw (`RemoteDisconnected`). A write is never repeated: it may have landed. A
