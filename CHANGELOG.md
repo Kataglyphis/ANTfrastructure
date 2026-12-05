@@ -23,6 +23,7 @@
 
 - New: `linux/scripts/renovate-scheduled-report.sh` runs the fleet in report mode and keeps the log under `logs/`. Its test is `linux/scripts/tests/test-renovate-scheduled-report.sh`.
 - New: `windows/scripts/host/Install-RenovateReportTask.ps1` registers the task that starts it through WSL every third day at 06:00. The doc is [renovate-scheduled-report.md](docs/renovate-scheduled-report.md).
+- Fix: the page is in the `docs/index.rst` toctree, and the test checks the log path the wrapper prints. The missing toctree entry and the test's unused `OUT` had turned develop red at `fd92b99d`.
 - Not yet run on the Snapdragon: the first real run and the task registration.
 
 ## 2026-12-05 — Renovate: the App rule matches the 2026-12-02 decision
