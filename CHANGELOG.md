@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — The Raspberry Pi himbeergsaelzweckle joins the fleet
+
+- New: `himbeergsaelzweckle`, a Raspberry Pi 4 (8 GB) on Debian 13 with its root on a USB SSD, is in `linux/ansible/inventory/hosts.yml` (group `pis`) and the fleet table of [the Ansible README](linux/ansible/README.md#the-fleet). Its address and user are in the gitignored `host_vars/himbeergsaelzweckle/private.yml`.
+- Its tracked `host_vars/himbeergsaelzweckle/main.yml` keeps the journal on disk (`journal_persistent_max_use: 500M`) and reads the SSD's health through its USB-SATA bridge (`smart_device: "/dev/sda;sat"`), as on pi-1.
+- `monitoring-agents.yml` gave it ufw, nerdctl-full, node_exporter, Alloy and the SMART exporter. Prometheus scrapes it in the `node` and `smart` jobs, Loki has its journal, and the blackbox exporter checks its cat cam (`catcam-himbeergsaelzweckle`, in pi-1's gitignored `monitoring_probes`).
+- [The monitoring README](linux/monitoring/README.md) names it where it lists the hosts that got ufw and nerdctl-full and those with SMART over a USB bridge.
+
 ## 2026-12-05 — Renovate runs every 3 days: the App's PRs and the Snapdragon's report
 
 - New: `linux/scripts/renovate-scheduled-report.sh` runs the fleet in report mode and keeps the log under `logs/`. Its test is `linux/scripts/tests/test-renovate-scheduled-report.sh`.

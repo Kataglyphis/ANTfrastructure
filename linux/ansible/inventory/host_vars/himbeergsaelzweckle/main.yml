@@ -1,0 +1,7 @@
+---
+# himbeergsaelzweckle: a Raspberry Pi 4 (8 GB) with its root on a USB SSD. Its address and user are in the gitignored private.yml beside this file.
+
+# The journal on disk, as on pi-1: a watchdog reboot leaves its trace (tasks/persistent-journal.yml).
+journal_persistent_max_use: 500M
+# The SSD sits behind a USB-SATA bridge, as pi-1's does (tasks/compose-service.yml runs the SMART exporter for it).
+smart_device: "/dev/sda;sat"
