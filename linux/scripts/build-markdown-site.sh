@@ -3,8 +3,7 @@
 set -euo pipefail
 
 HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# The repository root is the working directory, as for every docs-site.sh builder.
-# docs-site.sh's markdown site-dir is .docs-markdown/html.
+# Run at the repository root, as every docs-site.sh builder; its markdown site-dir is .docs-markdown/html.
 OUT=.docs-markdown
 
 rm -rf "${OUT}"
