@@ -97,13 +97,21 @@ docs_venv() {
 docs_venv
 uv_venv_activate "${VENV_DIR}"
 
-cd "${REPO_ROOT}/docs"
-# The venv's own interpreter: the image's sphinx-build would run without the theme.
-make html SPHINXBUILD="${VENV_DIR}/bin/python -m sphinx"
+# DOCS_SOURCE_DIR and DOCS_HTML_DIR: another tree in the hub's docs stack, as the markdown builder stages one (docs/docs-sites.md#the-markdown-builder).
+if [ -n "${DOCS_SOURCE_DIR:-}" ]; then
+  HTML_DIR="${DOCS_HTML_DIR:?DOCS_SOURCE_DIR needs DOCS_HTML_DIR, where the site goes}"
+  # Warnings are errors: a staged tree starts strict, so a broken link fails the build, not the visitor.
+  "${VENV_DIR}/bin/python" -m sphinx -W --keep-going -b html "${DOCS_SOURCE_DIR}" "${HTML_DIR}"
+else
+  HTML_DIR="${REPO_ROOT}/docs/_build/html"
+  cd "${REPO_ROOT}/docs"
+  # The venv's own interpreter: the image's sphinx-build would run without the theme.
+  make html SPHINXBUILD="${VENV_DIR}/bin/python -m sphinx"
+fi
 
-# Without an index, the FTP deploy would sync an empty directory over the live site.
-if [ ! -f "${REPO_ROOT}/docs/_build/html/index.html" ]; then
-  echo "ERROR: make html reported success but docs/_build/html/index.html is absent" >&2
+# Without an index, a deploy would publish an empty directory over the live site.
+if [ ! -f "${HTML_DIR}/index.html" ]; then
+  echo "ERROR: the Sphinx build reported success but ${HTML_DIR}/index.html is absent" >&2
   exit 1
 fi
-echo "DOCS BUILD OK: ${REPO_ROOT}/docs/_build/html"
+echo "DOCS BUILD OK: ${HTML_DIR}"

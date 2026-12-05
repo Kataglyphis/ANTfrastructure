@@ -12,7 +12,8 @@ _docs_site_default_dir() {
     rustdoc) printf 'target/doc\n' ;;
     python) printf 'docs/build/html\n' ;;
     dartdoc) printf 'doc/api\n' ;;
-    *) die "unknown builder" "builder must be rustdoc, python or dartdoc, got '$1'." ;;
+    markdown) printf '.docs-markdown/html\n' ;;
+    *) die "unknown builder" "builder must be rustdoc, python, dartdoc or markdown, got '$1'." ;;
   esac
 }
 
@@ -115,7 +116,8 @@ docs_site_build() {
     rustdoc) _docs_site_rustdoc ;;
     python) bash "${DOCS_SITE_HUB}/linux/scripts/02-toolchain/python/ci_build_docs.sh" ;;
     dartdoc) _docs_site_dartdoc ;;
-    *) die "unknown builder" "builder must be rustdoc, python or dartdoc, got '${DOCS_BUILDER}'." ;;
+    markdown) bash "${DOCS_SITE_HUB}/linux/scripts/build-markdown-site.sh" ;;
+    *) die "unknown builder" "builder must be rustdoc, python, dartdoc or markdown, got '${DOCS_BUILDER}'." ;;
   esac
   [ -n "${1:-}" ] || return 0
   docs_site_check "$1"
