@@ -178,7 +178,7 @@ jobs:
       builder: markdown
 ```
 
-Once per repository, by hand: Settings → Pages → Source **GitHub Actions**, and the
+Once per repository, by hand: Settings → Pages → Source: GitHub Actions, and the
 `github-pages` environment must allow `develop`. The site is `https://kataglyphis.github.io/<repo>/`.
 It is a workflow of its own because a job asking for `pages: write` would make every FTP caller
 of `build-docs.yml` grant it.

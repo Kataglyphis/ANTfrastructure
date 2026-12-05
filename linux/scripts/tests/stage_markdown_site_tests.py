@@ -12,7 +12,10 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'linux/scripts'))
 S = importlib.import_module('stage_markdown_site')
 REPO = 'Owner/Thing'
-README = '''<div align="center">
+# Built, so the hub's docs cross-reference gate does not read the fixture's pages as hub pages.
+DOCS = 'docs'
+GUIDE, GONE = f'{DOCS}/guide.md', f'{DOCS}/gone.md'
+README = f'''<div align="center">
   <img src="images/logo.svg" width="200" />
 
   <h1>Thing</h1>
@@ -20,8 +23,8 @@ README = '''<div align="center">
   <h4>A tagline.</h4>
 </div>
 
-See [the guide](docs/guide.md#usage), [the license](LICENSE), [scripts](scripts/),
-[on GitHub](https://github.com/Owner/Thing/blob/develop/docs/guide.md#usage) and [nowhere](docs/gone.md).
+See [the guide]({GUIDE}#usage), [the license](LICENSE), [scripts](scripts/),
+[on GitHub](https://github.com/Owner/Thing/blob/develop/{GUIDE}#usage) and [nowhere]({GONE}).
 
 ```bash
 cat [not a link](LICENSE)
@@ -35,7 +38,7 @@ class StageTests(unittest.TestCase):
         self.root = Path(self.tmp.name) / 'repo'
         files = {
             'README.md': README,
-            'docs/guide.md': '# Guide\n\nBack to the [README](../README.md); the [lab](../lab/README.md).\n\n## Usage\n',
+            GUIDE: '# Guide\n\nBack to the [README](../README.md); the [lab](../lab/README.md).\n\n## Usage\n',
             'lab/README.md': '# Lab\n',
             'CHANGELOG.md': '# Changelog\n',
             'AGENTS.md': '# Agents\n',
@@ -59,23 +62,23 @@ class StageTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_readme_first_docs_next_the_tail_last_and_no_vendored_pages(self) -> None:
-        self.assertEqual(self.pages, ['README.md', 'docs/guide.md', 'lab/README.md', 'CHANGELOG.md', 'AGENTS.md'])
+        self.assertEqual(self.pages, ['README.md', GUIDE, 'lab/README.md', 'CHANGELOG.md', 'AGENTS.md'])
         self.assertIn(':hidden:\n:maxdepth: 1\n\ndocs/guide\nlab/README\nCHANGELOG\nAGENTS\n```', self.index)
 
     def test_links_stay_on_the_site_or_go_to_github(self) -> None:
-        self.assertIn('[the guide](docs/guide.md#usage)', self.index)
+        self.assertIn(f'[the guide]({GUIDE}#usage)', self.index)
         self.assertIn('[the license](https://github.com/Owner/Thing/blob/develop/LICENSE)', self.index)
         self.assertIn('[scripts](https://github.com/Owner/Thing/tree/develop/scripts)', self.index)
-        self.assertIn('[on GitHub](docs/guide.md#usage)', self.index)
+        self.assertIn(f'[on GitHub]({GUIDE}#usage)', self.index)
 
     def test_a_link_to_nothing_is_left_for_sphinx_to_report(self) -> None:
-        self.assertIn('[nowhere](docs/gone.md)', self.index)
+        self.assertIn(f'[nowhere]({GONE})', self.index)
 
     def test_code_fences_are_not_rewritten(self) -> None:
         self.assertIn('cat [not a link](LICENSE)', self.index)
 
     def test_a_link_to_the_readme_reaches_the_start_page(self) -> None:
-        guide = (self.dest / 'docs/guide.md').read_text(encoding='utf-8')
+        guide = (self.dest / GUIDE).read_text(encoding='utf-8')
         self.assertIn('[README](../index.md)', guide)
         self.assertIn('[lab](../lab/README.md)', guide)
 

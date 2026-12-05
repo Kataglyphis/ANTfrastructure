@@ -24,9 +24,9 @@ SKIP_PREFIXES = ("third_party/", ".github/", ".vscode/", "antfrastructure-tools/
 TAIL = ("CHANGELOG.md", "BACKLOG.md", "AGENTS.md")
 INLINE_LINK = re.compile(r"(\]\()(<[^>]+>|[^)\s]+)((?:\s+\"[^\"]*\")?\))")
 REFERENCE_LINK = re.compile(r"^(\s{0,3}\[[^\]]+\]:\s*)(\S+)(.*)$")
-HTML_H1 = re.compile(r"<h1>(.*?)</h1>", re.S)
-MD_H1 = re.compile(r"^# \S", re.M)
-HEADER = re.compile(r"\s*<div[^>]*>.*?</div>", re.S)
+HTML_H1 = re.compile(r"<h1>(.*?)</h1>", re.DOTALL)
+MD_H1 = re.compile(r"^# \S", re.MULTILINE)
+HEADER = re.compile(r"\s*<div[^>]*>.*?</div>", re.DOTALL)
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
@@ -88,15 +88,17 @@ class Linker:
         for prefix in self.prefixes:
             if link.startswith(prefix):
                 path, _, frag = link[len(prefix) :].partition("#")
-                if path in self.pages:
-                    return self._relative(page, path, frag)
-                return link
+                return self._relative(page, path, frag) if path in self.pages else link
         if not link or link.startswith(("#", "/")) or SCHEME.match(link):
             return link
         path, _, frag = link.partition("#")
         resolved = posixpath.normpath(posixpath.join(posixpath.dirname(page), path))
-        if resolved.startswith("../") or resolved == "..":
+        if resolved == ".." or resolved.startswith("../"):
             return link
+        return self._local(page, resolved, frag) or link
+
+    def _local(self, page: str, resolved: str, frag: str) -> str:
+        """A repository path's site link or GitHub URL; empty when it names nothing tracked."""
         if resolved in self.pages:
             return self._relative(page, resolved, frag)
         if resolved.startswith("images/") and resolved in self.files:
@@ -106,7 +108,7 @@ class Linker:
             return f"{self.blob}{resolved}{anchor}"
         if resolved in self.dirs or resolved == ".":
             return f"{self.tree}{'' if resolved == '.' else resolved}{anchor}"
-        return link
+        return ""
 
     @staticmethod
     def _relative(page: str, path: str, frag: str, keep: bool = False) -> str:

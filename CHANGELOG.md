@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — Docs sites on GitHub Pages from a repository's Markdown
+
+- `build-docs.yml` gains `builder: markdown`: `build-markdown-site.sh` stages the README and every tracked
+  Markdown page with `stage_markdown_site.py`, then `build-docs.sh` builds them with `-W` in the hub's docs
+  stack and DocumANTation's theme. `build-docs.sh` takes `DOCS_SOURCE_DIR` and `DOCS_HTML_DIR` for that.
+- `docs-pages.yml` deploys `build-docs.yml`'s checked site to GitHub Pages, for AssetANT and ModelANT
+  (owner decision 2026-12-05). [docs-sites.md § GitHub Pages](docs/docs-sites.md#github-pages).
+
 ## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
 
 - Fixed: *Deploy the exporters* and *Check for drift* failed on 2026-12-05. win-1 has had windows_exporter 0.32.2 since 2026-12-04, and the MSI of the pinned 0.32.1 exits with 1603 (*A later version of windows_exporter is already installed*). `WINDOWS_EXPORTER_VERSION` in `linux/scripts/01-core/tool-pins.env` is now 0.32.2, the current release (2026-12-01).
