@@ -1,0 +1,89 @@
+# build-docs.yml's site, published to GitHub Pages instead of over FTP. See docs/docs-sites.md#github-pages
+name: Docs · build + GitHub Pages (reusable)
+
+# Its own workflow, not a build-docs.yml target: a job asking for pages: write would need every FTP caller to grant it.
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        description: As build-docs.yml's command. Set exactly one of command and builder.
+        type: string
+        default: ''
+      builder:
+        description: As build-docs.yml's builder; markdown suits a repository whose docs are its Markdown.
+        type: string
+        default: ''
+      guides:
+        description: As build-docs.yml's guides.
+        type: string
+        default: ''
+      site-dir:
+        description: As build-docs.yml's site-dir.
+        type: string
+        default: ''
+      link-allow:
+        description: As build-docs.yml's link-allow.
+        type: string
+        default: ''
+      submodules:
+        description: As build-docs.yml's submodules.
+        type: string
+        default: recursive
+      publish-on-dispatch:
+        description: Also deploy a workflow_dispatch run on develop or main.
+        type: boolean
+        default: false
+
+jobs:
+  site:
+    name: Site
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/build-docs.yml@develop
+    with:
+      command: ${{ inputs.command }}
+      builder: ${{ inputs.builder }}
+      guides: ${{ inputs.guides }}
+      site-dir: ${{ inputs.site-dir }}
+      link-allow: ${{ inputs.link-allow }}
+      submodules: ${{ inputs.submodules }}
+      site-name: pages
+      # Pages is no Apache: an .htaccess would be served as a file. The hub's 404 page comes with it, so neither.
+      htaccess: false
+      publish: false
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: site
+    # As build-docs.yml's publish: no pull request, develop and main only, a dispatch only when asked.
+    if: >-
+      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    # One deployment at a time, never cancelled half-way.
+    concurrency:
+      group: docs-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Take the checked site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site-pages
+          path: site
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

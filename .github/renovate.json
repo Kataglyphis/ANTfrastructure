@@ -77,6 +77,12 @@
       "matchDepNames": ["setuptools"],
       "matchCurrentValue": ["/^81\\./"],
       "allowedVersions": "<82.0.0"
+    },
+    {
+      "description": "The fleet's Ansible: ansible and ansible-lint in linux/ansible move in one PR, after three days, since Update the fleet installs the merged pin on pi-1.",
+      "matchFileNames": ["linux/ansible/requirements.txt", "linux/ansible/requirements-lint.txt"],
+      "groupName": "fleet ansible",
+      "minimumReleaseAge": "3 days"
     }
   ],
   "customManagers": [

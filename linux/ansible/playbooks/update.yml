@@ -140,11 +140,11 @@
              else '— current' }}
       when: report_nerdctl_upstream | default(false)
 
-    - name: Upgrade the host's ansible venv, kept for runs by hand
+    - name: Bring the host's ansible venv to the fleet's pin, which CI linted with
       ansible.builtin.pip:
         executable: "{{ update_venv }}/bin/pip"
-        name: ansible
-        state: latest
+        # Read on the controller: Semaphore's checkout is not a path on the host.
+        name: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../requirements.txt').splitlines() | select('match', '^[A-Za-z]') | list }}"
       become: false
       when: manage_ansible_venv | default(false)
 
