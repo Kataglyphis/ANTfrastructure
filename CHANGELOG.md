@@ -19,6 +19,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-06 — sccache on Garage: a 100 GiB cap again, and objects unused for 60 days go
+
+- `sccache-s3-evict`: once a day it deletes every object no build read or wrote for `MAX_AGE_DAYS` (60). It starts only once the read records reach back that far, so an unrecorded read never looks like no use.
+- `CAP_GB` 100 (was 60), the bucket quota 110 GiB and the layout capacity 150 GB, now that the Nextcloud backups left the disk of srv-1.
+
 ## 2026-12-05 — README shape: highlights, intro paragraphs and extra sections may only fall
 
 - `verify_readme_length.py` also grades a README's shape: at most six `## Highlights` bullets, one
