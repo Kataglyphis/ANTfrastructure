@@ -19,12 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-06 — CI lints the playbooks with the control node's ansible 15.1.0
+## 2026-12-06 — The fleet's Ansible has one pin, which Renovate bumps, CI lints with and pi-1 installs
 
 - Fix: `ansible.yml` pinned the community package at 14.4.0 while pi-1's `~/venvs/ansible` runs 15.1.0 (core 2.22.1),
   though the pin is meant to follow that venv's major release. ansible-core 2.21 patches CPython's private
   `dataclasses._is_type`, which Python 3.15 removed, so Renovate's Python 3.15 bump (#543) failed at import.
   2.22 lists 3.15. The workflow and `linux/ansible/README.md` name 15.1.0.
+- New: `linux/ansible/requirements.txt` (`ansible==15.1.0`) and `requirements-lint.txt` (`ansible-lint==26.11.1`).
+  `ansible.yml` installs from both. *Update the fleet* (`manage_ansible_venv`) installs `requirements.txt` into pi-1's
+  `~/venvs/ansible` instead of `pip install -U ansible`, so the host takes only a version CI linted. Renovate reads both
+  files and bumps them in one PR (`fleet ansible`) once a release is three days old.
 
 ## 2026-12-05 — Docs sites on GitHub Pages from a repository's Markdown
 

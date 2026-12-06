@@ -1,0 +1,2 @@
+# CI's linter only; pi-1 runs it in a throwaway container, so nothing of it lands on the host.
+ansible-lint==26.11.1

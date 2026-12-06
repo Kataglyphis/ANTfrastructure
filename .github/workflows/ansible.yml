@@ -28,9 +28,6 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
-      # The community package of the host venv's major release, and the linter the README names.
-      ANSIBLE_VERSION: '15.1.0'
-      ANSIBLE_LINT_VERSION: '26.11.1'
       # The image the compose file pins, so the tests run the promtool that serves the rules.
       PROMETHEUS_IMAGE: 'prom/prometheus:v3.16.0'
       ALERTMANAGER_IMAGE: 'prom/alertmanager:v0.35.1'
@@ -47,7 +44,8 @@ jobs:
           python-version: '3.14'
 
       - name: Install Ansible and ansible-lint
-        run: python3 -m pip install "ansible==${ANSIBLE_VERSION}" "ansible-lint==${ANSIBLE_LINT_VERSION}"
+        # The pin Update the fleet installs on pi-1, so a Renovate bump is linted before the host takes it.
+        run: python3 -m pip install -r linux/ansible/requirements.txt -r linux/ansible/requirements-lint.txt
 
       # The gitignored host_vars are absent here; every playbook parses without them.
       - name: Syntax of every playbook
