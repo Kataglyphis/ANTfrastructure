@@ -24,7 +24,7 @@ and SSH config for this machine's fleet live here.
 | Item | Value |
 | --- | --- |
 | venv | `~/venvs/ansible` (Python 3.13.5, host interpreter) |
-| package | `ansible` **community** package 14.4.0 — core 2.21.4 + bundled collections |
+| package | `ansible` **community** package, pinned in [`requirements.txt`](requirements.txt) (15.1.0, core 2.22.1) + bundled collections |
 | executables | `~/venvs/ansible/bin/{ansible,ansible-playbook,ansible-vault,…}` |
 | collections dir | `~/.ansible/collections` (ansible-galaxy default) |
 | config discovery | `ansible.cfg` in this directory — **run ansible from here** |
@@ -66,7 +66,8 @@ design — a few seconds at Sunday 04:30, not a false positive. Semaphore is
 left out (`managed_compose_services`): recreating it would end the run it is in.
 
 **Toolchain** (`report_nerdctl_upstream`): report-only, see table above.
-**Venv** (`manage_ansible_venv`): runs last.
+**Venv** (`manage_ansible_venv`): runs last. It installs the pin in `requirements.txt`, not the newest release:
+Renovate bumps that file, CI lints the playbooks with it, and only a merged bump reaches pi-1.
 
 ## Usage
 
@@ -108,7 +109,7 @@ reads both; once a host has its directory, a plain `host_vars/<host>.yml` is no 
 | `journal_persistent_max_use` | keeps the host's journal in `/var/log/journal`, capped at this size (pi-1: `500M`); Raspberry Pi OS keeps it in RAM ([monitoring](../monitoring/README.md#the-exporters)) |
 | `monitoring_probes` | on the monitoring host: the services the blackbox exporter checks ([monitoring](../monitoring/README.md#services)) |
 | `disabled_units` | units the host must not run, stopped and masked every night by `monitoring-agents.yml` (`tasks/disabled-units.yml`). On pi-1 `nginx.service`: the webserver container holds port 80. On sbc-1 multipathd (no `dm_multipath` in its kernel) and apport's automatic upload (whoopsie is off) |
-| `manage_ansible_venv` | `pip install -U ansible` into the host's `~/venvs/ansible` (`ansible_venv_dir` moves it), runs LAST so a broken release cannot take down the lanes that use it |
+| `manage_ansible_venv` | the pin in [`requirements.txt`](requirements.txt) into the host's `~/venvs/ansible` (`ansible_venv_dir` moves it), runs LAST so a broken release cannot take down the lanes that use it |
 
 **Adding a new host** (the `pi-2` and `sbc-1` slots were filled
 this way; any apt-based Linux works, not only Pis):
@@ -408,7 +409,7 @@ without them. By hand on pi-1, ansible-lint runs in a throwaway container, so no
 
 ```bash
 pi-heavy nerdctl run --rm -v "$PWD:/w:ro" -w /w docker.io/library/python:3.13-slim \
-  sh -c 'pip install -q ansible==14.4.0 ansible-lint==26.11.1 && ansible-lint playbooks tasks'
+  sh -c 'pip install -q -r requirements.txt -r requirements-lint.txt && ansible-lint playbooks tasks'
 ```
 
 **Drift.** [`scripts/drift_check.py`](scripts/drift_check.py) runs the two monitoring playbooks with `--check` and
