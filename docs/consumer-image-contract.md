@@ -478,6 +478,13 @@ nerdctl run --rm --user root -v "$PWD":/workspace -w /workspace \
   ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest bash -lc '<the lane's script>'
 ```
 
+- Pick the image the lane uses, from the same registry. A Linux lane that names no
+  `image:` runs `:latest` (`CI_IMAGE_LINUX_TAG` in `versions.env`); a GPU lane runs
+  `:latest-nvidia` or `:latest-rocm`; arm64 and riscv64 lanes run the same manifest with
+  `--platform linux/arm64` or `linux/riscv64`, natively on an arm64 host or under QEMU.
+  `:winamd64` needs a Windows host. Every tag: [Published images](overview.md#published-images-and-tag-hints).
+- Only when GitHub alone has what the check needs (a GPU or OS this host lacks, a
+  secret, a Pages deploy) does the GitHub run come first.
 - Under rootless nerdctl, pass `--user root`: the image runs as uid 1001, which cannot
   write a bind-mounted checkout there.
 - For Flutter, set `TAR_OPTIONS=--no-same-owner`; Flutter's SDK unpacks fail on
