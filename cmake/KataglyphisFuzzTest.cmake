@@ -1,9 +1,7 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 
-# FuzzTest for a consumer: one ctest-registered suite, unit mode in its test trees, coverage-guided in a fuzzing tree.
-# Order: kataglyphis_fuzztest_setup_flags after the project's options, kataglyphis_add_fuzztest after abseil,
-# kataglyphis_add_fuzz_suite in the suite's directory.
+# FuzzTest for a consumer, one ctest-registered suite; call order and trees: cmake/README.md § Fuzzing.
 
 include_guard(GLOBAL)
 
