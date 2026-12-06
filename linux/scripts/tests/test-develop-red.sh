@@ -65,6 +65,11 @@ t_assert_contains "${out}" '`(the run itself)`: last failed in [run 12]'
 t_case "a closed issue marks the runs it already covered"
 t_assert_eq "" "$(_watch closed-floor)" "run 12 finished before the issue closed"
 
+t_case "an open issue older than a closed one of its workflow is still read, and closes once green"
+out="$(_watch orphan-closes)"
+t_assert_contains "${out}" "POST /repos/Kataglyphis/ANTfrastructure/issues/5/comments"
+t_assert_contains "${out}" "closed: develop is red: Fam · Lane"
+
 t_case "the newest run counts however old it is"
 t_assert_contains "$(_watch old-red-newest)" "opened: develop is red: Fam · Lane"
 
