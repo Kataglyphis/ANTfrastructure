@@ -28,6 +28,13 @@
 - The five `dartdoc-build.sh` steps that need the generated tree now return when it is missing,
   even without `errexit`; before, they ran on with an empty path.
 - The Dart sites take it up when their hub pin moves past this commit.
+## 2026-12-06 — The Flet install finds libpython in a full listing, not in a pipe that pipefail breaks
+
+- Fix: `install-flet-build.sh` looked for `libpython3.14.so` with `tar -tzf | grep -m1` under `set -o pipefail`.
+  grep stopped at the first match. tar, still listing the stdlib after it, died of SIGPIPE, and pipefail turned that
+  into "carries no libpython3.14.so". The amd64 runtime lane failed there on 2026-12-06, though the pinned
+  archive carries the library. The listing is now read whole, then searched. `test-flet-build.sh`'s fixture puts
+  3000 stdlib entries after libpython, so the staging case fails on the old pipe.
 
 ## 2026-12-06 — Every family README holds the README shape; the census is empty
 
