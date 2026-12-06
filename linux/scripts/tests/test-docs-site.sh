@@ -23,6 +23,7 @@ t_case "plan: a builder knows where its driver writes"
 t_assert_eq "site-dir=target/doc" "$(_plan DOCS_BUILDER=rustdoc | head -n 1)"
 t_assert_eq "site-dir=docs/build/html" "$(_plan DOCS_BUILDER=python | head -n 1)"
 t_assert_eq "site-dir=doc/api" "$(_plan DOCS_BUILDER=dartdoc | head -n 1)"
+t_assert_eq "site-dir=.docs-markdown/html" "$(_plan DOCS_BUILDER=markdown | head -n 1)"
 t_assert_eq "site-dir=out/doc" "$(_plan DOCS_BUILDER=rustdoc DOCS_SITE_DIR=out/doc | head -n 1)" "a given site-dir wins"
 t_assert_fails _plan DOCS_BUILDER=sphinx-maybe
 
@@ -58,6 +59,7 @@ mkdir -p "${FAKE}/linux/scripts/02-toolchain/rust" "${FAKE}/linux/scripts/02-too
 cp "${SCRIPTS}/docs-site.sh" "${FAKE}/linux/scripts/"
 printf 'echo rustdoc-driver\n' > "${FAKE}/linux/scripts/02-toolchain/rust/cargo_build_doc.sh"
 printf 'echo python-driver\n' > "${FAKE}/linux/scripts/02-toolchain/python/ci_build_docs.sh"
+printf 'echo markdown-driver\n' > "${FAKE}/linux/scripts/build-markdown-site.sh"
 printf 'dartdoc_build_main() { echo "dartdoc theme=${DARTDOC_BUILD_THEME_CSS} before=${DARTDOC_BUILD_CLEAN_CMD[*]} images=${DARTDOC_BUILD_IMAGES_DIR:-} guides=${DARTDOC_BUILD_GUIDES[*]:-}"; }\n' \
   > "${FAKE}/linux/scripts/lib/dartdoc-build.sh"
 printf 'dartdoc_build_stage_guides() { echo staged; }\ndartdoc_build_prepare_python_env() { :; }\ndartdoc_build_render_guides() { echo "rendered api=${DARTDOC_BUILD_API_DIR} flavor=${DARTDOC_BUILD_FLAVOR} shell=${DARTDOC_BUILD_SHELL} guides=${DARTDOC_BUILD_GUIDES[*]}"; }\n' \
@@ -71,6 +73,7 @@ t_case "build: a command runs at the working directory, a builder runs the hub's
 t_assert_eq "built" "$(cat "${_tmp}/built.txt" 2>/dev/null)"
 t_assert_eq "rustdoc-driver" "$(_build DOCS_BUILDER=rustdoc)"
 t_assert_eq "python-driver" "$(_build DOCS_BUILDER=python)"
+t_assert_eq "markdown-driver" "$(_build DOCS_BUILDER=markdown)"
 t_assert_eq "dartdoc theme=${FAKE}/third_party/DocumANTation/style/dartdoc.css before=flutter pub get images= guides=" \
   "$(cd "${_tmp}/dart-plain" && _build DOCS_BUILDER=dartdoc)" \
   "the brand sheet from the hub's DocumANTation, and the packages resolved first"

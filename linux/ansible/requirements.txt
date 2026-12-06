@@ -1,0 +1,2 @@
+# The fleet's Ansible: CI lints with it, and Update the fleet installs it into the control node's venv. Renovate bumps it.
+ansible==15.1.0
