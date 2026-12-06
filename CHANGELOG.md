@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — The dartdoc guide parser is back at markdown-it-py 4.2.0, the image's
+
+- #527 moved `quality/dartdoc` and `dartdoc-guides.requirements.txt` to markdown-it-py 4.3.0 while the
+  published family image (built 2026-11-26) carries 4.2.0. Docs builds render guides offline against the
+  image, so every guide-rendering site failed: OxidANT's `docs / Build and check the site` since 2026-12-04.
+  Both files are back at 4.2.0; `quality/pyproject.toml` keeps 4.3.0, which the image does not hold.
+- A Renovate rule puts markdown-it-py and mdurl in `quality/dartdoc` behind dashboard approval, so they move
+  with an image rebuild, as `check-python-runtime.sh` already requires.
 ## 2026-12-05 — The develop-red watch reads an open issue behind a newer closed one
 
 - Fix: `develop_red.latest_issues` kept only the newest issue per workflow. #508 (Linux x64 · preflight + mutation
