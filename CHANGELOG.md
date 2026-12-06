@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-06 — Every family README holds the README shape; the census is empty
+
+- The hub README's two extra sections move out. The published-images table already has its home
+  in `docs/overview.md#published-images-and-tag-hints`. The generated version snapshot moves to
+  `docs/overview.md`: `sync_versions.py` writes it there, and `test-version-snapshot.sh` follows.
+- ModelANT#17 and AssetANT#9 moved their catalogs into their docs, so `readme-structure.census` loses
+  its last rows: no family README needs an exception.
+
 ## 2026-12-06 — Every family repository runs its checks locally first
 
 - Owner rule: checks run in the family image on a local host before GitHub runners, and pulling

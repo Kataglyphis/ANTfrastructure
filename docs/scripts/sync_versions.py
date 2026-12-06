@@ -647,7 +647,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def target_files() -> list[Path]:
-    return [REPO_ROOT / "README.md"]
+    return [REPO_ROOT / "docs/overview.md"]
 
 
 # Literals in code spans, where inline markers cannot live; narrative lines are allowlisted by content, not line number.

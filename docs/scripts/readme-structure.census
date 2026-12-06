@@ -1,4 +1,1 @@
 # <repository> | <metric> | <value>: a README's shape may not grow past its row; a repository without one meets the README rule. Lower a row when a README improves.
-ANTfrastructure | sections | 2
-AssetANT | sections | 1
-ModelANT | sections | 1

@@ -48,25 +48,13 @@ bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --lo
 
 A fresh host starts at [Linux Host Setup](docs/linux-host-setup.md) or [Windows Host Setup](docs/windows-host-setup.md).
 
-## Published images
-
-Registry `ghcr.io/kataglyphis/kataglyphis_beschleuniger`, one manifest per tag over every architecture of its variant
-([AGENTS.md § Image and tag naming](AGENTS.md#image-and-tag-naming-published-tags)).
-Every tag and the GPUs `:latest-nvidia` runs on: [overview](docs/overview.md#published-images-and-tag-hints).
-
-| Tag | What |
-| --- | --- |
-| `:latest` | Linux **manifest** over amd64, arm64 and riscv64; the Hailo runtime on amd64 and arm64 |
-| `:latest-nvidia` | CUDA/TensorRT plugin EPs, cuDNN and DeepStream 9.1; amd64 and arm64 ([acceptance](docs/image-acceptance.md#evidence-and-limits)) |
-| `:latest-rocm` | ROCm and the [plugin MIGraphX EP](docs/linux-accelerator-images.md#amds-plugin-migraphx-ep), amd64 |
-| `:winamd64` | Windows **manifest** (`windows/amd64`), CPU + DirectML; `:winamd64-nvidia`, `:winamd64-rocm` |
-| `:winarm64` | Windows arm64 **artifact bundle**: a `windows/amd64` image, never `--platform windows/arm64` |
-
 ## Documentation
 
 | I want to… | Read |
 | --- | --- |
 | Find a topic, or see what is published | [INDEX.md](docs/INDEX.md) · [Overview](docs/overview.md) |
+| Pick an image tag | [Published images](docs/overview.md#published-images-and-tag-hints) |
+| See the images' toolchain versions | [Version snapshot](docs/overview.md#source-controlled-version-snapshot) |
 | Wire a new project, or reuse a shared script | [Adoption](docs/adopting-in-a-new-project.md) · [Shared libraries](docs/shared-script-libraries.md) |
 | Upgrade dependencies, in one repo or in all of them | [Dependency updates](docs/dependency-updates.md) |
 | Build the Linux images | [Basics](docs/linux-build-basics.md) · [Cross builds](docs/linux-cross-builds.md) |
@@ -80,19 +68,6 @@ Every tag and the GPUs `:latest-nvidia` runs on: [overview](docs/overview.md#pub
 | Run a coding agent on-device on a Snapdragon (GenieX) | [GenieX setup](docs/geniex-local-ai-setup.md) |
 | Read the rules and the owner's decisions | [AGENTS.md](AGENTS.md) · [Decisions](docs/decisions.md) |
 | Find open work, changes and error messages | [BACKLOG.md](BACKLOG.md) · [CHANGELOG.md](CHANGELOG.md) · [Failure modes](docs/failure-modes.md) |
-
-<!-- generated:version-snapshot:start -->
-## Source-Controlled Version Snapshot
-
-This block is generated from the Dockerfiles and setup scripts by `python3 docs/scripts/sync_versions.py --write`.
-
-| Target | Source-controlled defaults |
-| --- | --- |
-| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.5, GCC 16, CMake 4.4.5, Vulkan SDK 1.4.363.0 |
-| Android layer | Android SDK 15859902, NDK 30.0.16248370, CMake 4.1.2 |
-| Webserver image | Ubuntu 26.04 |
-| Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.363.0, GStreamer 1.29.2, CUDA 13.4.3, ONNX Runtime v1.31.1 |
-<!-- generated:version-snapshot:end -->
 
 ## Contributing and contact
 
