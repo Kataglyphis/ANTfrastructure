@@ -59,8 +59,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: logs/fuzz-corpus
-          key: fuzz-corpus-${{ inputs.suite }}-${{ github.run_id }}
-          restore-keys: fuzz-corpus-${{ inputs.suite }}-
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
 
       - name: Build the fuzz tree and fuzz every target
         uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
@@ -81,7 +81,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: logs/fuzz-corpus
-          key: fuzz-corpus-${{ inputs.suite }}-${{ github.run_id }}
+          key: fuzz-corpus-${{ github.run_id }}
 
       - name: Upload the corpus and any finding
         if: always()

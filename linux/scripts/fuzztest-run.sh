@@ -55,8 +55,8 @@ corpus="$(cd "${corpus}" && pwd)"
 # A caller's own FUZZTEST_REPRODUCERS_OUT_DIR wins.
 FUZZTEST_REPRODUCERS_OUT_DIR="${FUZZTEST_REPRODUCERS_OUT_DIR:-$(cd "${reproducers}" && pwd)}"
 export FUZZTEST_REPRODUCERS_OUT_DIR
+[ -x "${build_dir}/${suite}" ] || { echo "fuzztest-run.sh: ${build_dir}/${suite} is missing; was the preset built?" >&2; exit 1; }
 cd "${build_dir}"
-[ -x "./${suite}" ] || { echo "fuzztest-run.sh: ${build_dir}/${suite} is missing; was the preset built?" >&2; exit 1; }
 listing="$("./${suite}" --list_fuzz_tests 2>&1)" || true
 mapfile -t targets < <(printf '%s\n' "${listing}" | sed -n 's/^\[\*\] Fuzz test: //p')
 if [ "${#targets[@]}" -eq 0 ]; then
