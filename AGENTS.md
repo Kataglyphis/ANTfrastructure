@@ -533,15 +533,17 @@ index, and a published image's environment names nothing outside the container. 
 
 ## Validation
 
-Four places run the gates, each a different set on purpose: the commit hook, the push hook,
+Check locally before GitHub runners: [run it locally first](docs/consumer-image-contract.md#run-it-locally-first).
+
+Four places run the gates, each its own set: the commit hook, the push hook,
 `make preflight` by hand and CI on every push. Install the hooks once with `make hooks`. What each
 runs and what it costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
 and [§ The pre-push hook](docs/code-quality-tooling.md#the-pre-push-hook).
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report. After
   `git commit --no-verify`, run `make preflight` before pushing.
-- CI never samples the mutation gate, and a slow gate means a slow suite to fix, not a timeout to
-  raise ([§ The mutation gate in CI, sharded](docs/code-quality-tooling.md#the-mutation-gate-in-ci-sharded)).
+- CI never samples the mutation gate; fix a slow suite, never raise its timeout
+  ([§ The mutation gate in CI, sharded](docs/code-quality-tooling.md#the-mutation-gate-in-ci-sharded)).
 - Keep the hub workflow's ref-scoped concurrency, so an active `develop` preflight finishes
   ([ci-build-triggers.md § This repository's lanes](docs/ci-build-triggers.md#this-repositorys-lanes)).
 - Never close, reopen or edit a develop-red issue to make a push go through

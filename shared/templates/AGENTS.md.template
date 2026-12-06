@@ -131,6 +131,8 @@ the version couplings above; those are on you.
 <!-- The commands. Keep them exact and keep them working; a stale command here
      is worse than no command. Note which are gated (CI opt-in, host-only, GPU). -->
 
+Run every check locally in the family image before relying on GitHub runners ([run it locally first](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/consumer-image-contract.md#run-it-locally-first)).
+
 ```bash
 # build
 # test

@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-06 — Every family repository runs its checks locally first
+
+- Owner rule: checks run in the family image on a local host before GitHub runners, and pulling
+  `:latest` is always worth it. `consumer-image-contract.md` § Run it locally first says how; the
+  AGENTS template's § 5 and the hub's AGENTS.md link it.
+
 ## 2026-12-06 — The fleet's Ansible has one pin, which Renovate bumps, CI lints with and pi-1 installs
 
 - Fix: `ansible.yml` pinned the community package at 14.4.0 while pi-1's `~/venvs/ansible` runs 15.1.0 (core 2.22.1),

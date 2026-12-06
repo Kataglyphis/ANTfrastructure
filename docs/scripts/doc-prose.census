@@ -3,8 +3,8 @@
 .github/actions/README.md | long-share | 21.9
 .github/actions/README.md | ids-per-k | 2.4
 .github/actions/README.md | bold-per-k | 3.5
-AGENTS.md | avg-sentence | 15.7
-AGENTS.md | long-share | 5.7
+AGENTS.md | avg-sentence | 15.6
+AGENTS.md | long-share | 5.6
 AGENTS.md | ids-per-k | 0.2
 AGENTS.md | bold-per-k | 0.6
 AGENTS.md | words | 5124
@@ -68,10 +68,10 @@ docs/code-quality-tooling.md | avg-sentence | 20.9
 docs/code-quality-tooling.md | long-share | 18.0
 docs/code-quality-tooling.md | ids-per-k | 2.9
 docs/code-quality-tooling.md | bold-per-k | 6.1
-docs/consumer-image-contract.md | avg-sentence | 19.4
-docs/consumer-image-contract.md | long-share | 14.5
+docs/consumer-image-contract.md | avg-sentence | 19.3
+docs/consumer-image-contract.md | long-share | 14.3
 docs/consumer-image-contract.md | ids-per-k | 6.0
-docs/consumer-image-contract.md | bold-per-k | 6.7
+docs/consumer-image-contract.md | bold-per-k | 6.6
 docs/consumer-inventory.md | avg-sentence | 17.3
 docs/consumer-inventory.md | long-share | 2.7
 docs/consumer-inventory.md | ids-per-k | 0.0
