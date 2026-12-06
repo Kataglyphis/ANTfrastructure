@@ -1,14 +1,4 @@
 # <repository> | <metric> | <value>: a README's shape may not grow past its row; a repository without one meets the README rule. Lower a row when a README improves.
 ANTfrastructure | sections | 2
 AssetANT | sections | 1
-BeschleunigerBallett | highlights | 7
 ModelANT | sections | 1
-OmniAccelerANT | highlights | 10
-OmniAccelerANT | paragraphs | 4
-OmniAccelerANT | sections | 1
-OrchestrANT | highlights | 7
-OrchestrANT | paragraphs | 2
-OrchestrANT | sections | 1
-OxidANT | highlights | 7
-OxidANT | paragraphs | 3
-OxidANT | sections | 1
