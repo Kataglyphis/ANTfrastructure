@@ -132,13 +132,15 @@ fb_jdk_major() {
 
 # libpython and a PyO3 config per ABI, so a PyO3 module cross-builds without Python headers.
 fb_stage_python() {
-  local abi dir lib tarball
+  local abi dir lib listing tarball
   for abi in "${FB_ABIS[@]}"; do
     dir="${ANDROID_PAYLOAD_DIR}/python/${abi}"
     tarball="${FLET_CACHE_DIR}/python-build/v${FLET_PYTHON_VERSION}/python-android-dart-${FLET_PYTHON_VERSION}-${abi}.tar.gz"
     rm -rf "${dir:?}"
     mkdir -p "${dir}/lib"
-    lib="$(tar -tzf "${tarball}" | grep -m1 -E "(^|/)libpython${FLET_PYTHON_VERSION%.*}\.so$")" \
+    # Listed whole first: grep -m1 in a pipe closed it under tar, whose SIGPIPE pipefail reported as a missing lib.
+    listing="$(tar -tzf "${tarball}")" || { echo "ERROR: ${tarball##*/} does not list" >&2; return 1; }
+    lib="$(grep -m1 -E "(^|/)libpython${FLET_PYTHON_VERSION%.*}\.so$" <<< "${listing}")" \
       || { echo "ERROR: ${tarball##*/} carries no libpython${FLET_PYTHON_VERSION%.*}.so" >&2; return 1; }
     tar -xzf "${tarball}" -C "${dir}/lib" --strip-components="$(tr -cd / <<< "${lib}" | wc -c)" "${lib}"
     python3 -I "${FB_HERE}/flet-build-toolchain.py" pyo3-config --lib-dir "${dir}/lib" \
