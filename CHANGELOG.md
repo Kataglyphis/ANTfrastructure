@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-06 — Run it locally first names the image to pick
+
+- `docs/consumer-image-contract.md#run-it-locally-first` says which image a local run takes: the
+  one the lane uses, from the same registry (`:latest`, `:latest-nvidia`/`:latest-rocm`, the
+  arm64/riscv64 platform of the manifest, `:winamd64` on Windows). GitHub comes first only for what
+  this host lacks.
+
 ## 2026-12-06 — Every docs site opens in the visitor's colour scheme
 
 - The owner chose the browser's setting for all sites (docs/decisions.md). Sphinx and rustdoc
