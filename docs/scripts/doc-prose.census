@@ -200,10 +200,10 @@ docs/rancher-desktop-linux-containers.md | avg-sentence | 17.3
 docs/rancher-desktop-linux-containers.md | long-share | 10.7
 docs/rancher-desktop-linux-containers.md | ids-per-k | 4.5
 docs/rancher-desktop-linux-containers.md | bold-per-k | 6.2
-docs/repository-family.md | avg-sentence | 15.2
-docs/repository-family.md | long-share | 1.8
+docs/repository-family.md | avg-sentence | 15.1
+docs/repository-family.md | long-share | 1.7
 docs/repository-family.md | ids-per-k | 0.6
-docs/repository-family.md | bold-per-k | 15.4
+docs/repository-family.md | bold-per-k | 14.8
 docs/riscv64-cross-test-lanes.md | avg-sentence | 18.9
 docs/riscv64-cross-test-lanes.md | long-share | 13.9
 docs/riscv64-cross-test-lanes.md | ids-per-k | 5.8
@@ -380,8 +380,8 @@ shared/native/windows/README.md | avg-sentence | 14.5
 shared/native/windows/README.md | long-share | 0.0
 shared/native/windows/README.md | ids-per-k | 0.0
 shared/native/windows/README.md | bold-per-k | 0.0
-shared/templates/README.md | avg-sentence | 12.7
-shared/templates/README.md | long-share | 4.0
+shared/templates/README.md | avg-sentence | 12.0
+shared/templates/README.md | long-share | 3.0
 shared/templates/README.md | ids-per-k | 1.0
 shared/templates/README.md | bold-per-k | 8.0
 shared/web/README.md | avg-sentence | 15.8
