@@ -466,6 +466,29 @@ every **Linux** OpenCV consumer in the same image.
 These are paths, not versions, so they are outside the advertised-version-key gate
 (`verify_advertised_keys.py`); what holds them is the runtime smoke's path checks.
 
+## Run it locally first
+
+Owner rule (2026-12-06): every family repository runs its checks in the family
+image on a local host first. GitHub runners queue; they are the fallback. Pulling
+the current `:latest` is always worth it.
+
+```bash
+nerdctl pull --platform linux/amd64 ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest
+nerdctl run --rm --user root -v "$PWD":/workspace -w /workspace \
+  ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest bash -lc '<the lane's script>'
+```
+
+- Under rootless nerdctl, pass `--user root`: the image runs as uid 1001, which cannot
+  write a bind-mounted checkout there.
+- For Flutter, set `TAR_OPTIONS=--no-same-owner`; Flutter's SDK unpacks fail on
+  ownership otherwise.
+- The lint gates run outside the image, with the flags of the repository's
+  `lint-gates.yml`: `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratchets`.
+- Not the cross images: `:cross-android-*` carry an `llvm-ar` that does not
+  load; a C++ build there fails before it starts.
+- Only GitHub closes an issue: a `develop` run on GitHub is what closes a
+  develop-red issue; a local run does not.
+
 ## Two things worth knowing before you configure a lane
 
 - `:latest` is a proper multi-arch index (it was called `:latest-cross` until
