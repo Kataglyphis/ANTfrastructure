@@ -1,0 +1,100 @@
+# Coverage-guided FuzzTest for a C++ consumer (cmake/KataglyphisFuzzTest.cmake); the corpus persists in the Actions cache.
+name: Coverage-guided fuzzing (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      duration:
+        description: How long each fuzz target runs (90s, 3m, 1h)
+        type: string
+        default: 3m
+      preset:
+        description: CMake configure preset with KATAGLYPHIS_FUZZING_MODE=ON
+        type: string
+        default: linux-fuzz-clang
+      build-dir:
+        description: The preset's binary directory
+        type: string
+        default: build-fuzz
+      suite:
+        description: The kataglyphis_add_fuzz_suite target
+        type: string
+        default: fuzzTestSuite
+      container-env:
+        description: Extra -e NAME=VALUE arguments for the container, such as a log level that would slow the engine
+        type: string
+        default: ''
+      timeout-minutes:
+        description: Job timeout; a cold build plus every target at the duration must fit
+        type: number
+        default: 180
+    secrets:
+      GHCR_PAT:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-26.04
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+      packages: read
+      # cache/save writes the kept corpus.
+      actions: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare CI host
+        uses: Kataglyphis/ANTfrastructure/.github/actions/prepare-linux-ci-host@develop
+        with:
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GHCR_PAT }}
+          submodules: recursive
+
+      - name: Restore the kept corpus
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: logs/fuzz-corpus
+          key: fuzz-corpus-${{ inputs.suite }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ inputs.suite }}-
+
+      - name: Build the fuzz tree and fuzz every target
+        uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
+        env:
+          FUZZ_DURATION: ${{ inputs.duration }}
+          FUZZ_PRESET: ${{ inputs.preset }}
+          FUZZ_BUILD_DIR: ${{ inputs.build-dir }}
+          FUZZ_SUITE: ${{ inputs.suite }}
+        with:
+          extra-args: -e CARGO_HOME=/tmp/cargo -e FUZZ_DURATION -e FUZZ_PRESET -e FUZZ_BUILD_DIR -e FUZZ_SUITE ${{ inputs.container-env }}
+          script: >-
+            bash -lc 'bash third_party/ANTfrastructure/linux/scripts/fuzztest-run.sh --preset "${FUZZ_PRESET}"
+            --build-dir "${FUZZ_BUILD_DIR}" --suite "${FUZZ_SUITE}" --duration "${FUZZ_DURATION}"
+            --corpus logs/fuzz-corpus --reproducers logs/fuzz-reproducers'
+
+      - name: Keep the corpus
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: logs/fuzz-corpus
+          key: fuzz-corpus-${{ inputs.suite }}-${{ github.run_id }}
+
+      - name: Upload the corpus and any finding
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-corpus
+          if-no-files-found: error
+          path: logs/fuzz-corpus
+
+      - name: Upload the reproducers of a finding
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-reproducers
+          if-no-files-found: error
+          path: logs/fuzz-reproducers

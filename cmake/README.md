@@ -44,10 +44,11 @@ rather than an uninitialised checkout.
 | `CPackCommon.cmake` | `kataglyphis_cpack_common` — the CPack *wiring*: generator selection per platform, the architecture-normalised package name, and the NSIS, WiX, DEB and AppImage blocks. A **macro**, because CPack reads `CPACK_*` out of the scope that runs `include(CPack)`. Every per-product value is an argument; `VENDOR` and `WIX_UPGRADE_GUID` are mandatory, the latter because the two consumers it was hoisted from were carrying the *same* MSI upgrade code. On Windows it also installs the DLL closure a build script staged in `KATAGLYPHIS_PACKAGE_DLL_DIR` beside the executables (`kataglyphis_install_package_dlls`), and an arm64 package gets the VC++ runtime without the ARM64EC `vcruntime<ver>_1.dll` (`kataglyphis_arm64_system_runtime_libs`) — [`windows-cross-builds.md`](../docs/windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml). On Linux, `kataglyphis_install_linux_closure` bundles what a clean machine lacks into `lib/<PRIVATE_DIR>` — [`linux-build-basics.md`](../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image) |
 | `CrashDump.cmake` | `kataglyphis_add_crash_dump(<exe>)` — on Windows with cl or clang-cl, compiles a handler into the executable that, when `KATAGLYPHIS_CRASH_DUMP_DIR` is set at run time, writes `<exe>.<pid>.dmp` there for an unhandled exception on any thread, prints the exception and the faulting thread's `module+0xRVA` frames on stderr, and chains to the previous filter so the exit code stays. A Release link also writes a PDB (`/DEBUG /OPT:REF /OPT:ICF`). Not covered: a stack overflow, a crash under ASan (its own report wins) and a process that later replaces the filter — [`failure-modes.md`](../docs/failure-modes.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump) |
 | `Doxygen.cmake` | `enable_doxygen` — configures `Doxyfile.in` from the caller's source dir |
-| `GTestDiscovery.cmake` | `kataglyphis_register_gtest_target` — the one way to register a GoogleTest binary with CTest: `gtest_discover_tests` normally, an `add_test` + explicit-`PATH` fallback where clang-cl discovery dies with `0xc0000135`, and opt-in `WORKING_DIRECTORY`. Includes `GoogleTest` itself |
+| `GTestDiscovery.cmake` | `kataglyphis_register_gtest_target` — the one way to register a GoogleTest binary with CTest: `gtest_discover_tests` normally, an `add_test` fallback where clang-cl discovery dies with `0xc0000135` that puts the test's directory, `bin`, `lib` and the compiler's directory on `PATH` through `ENVIRONMENT_MODIFICATION` (a plain `ENVIRONMENT "PATH=a;b"` is split at its semicolons), and opt-in `WORKING_DIRECTORY`. Includes `GoogleTest` itself |
 | `Hardening.cmake` | `myproject_enable_hardening`; under `MSVC` (which clang-cl sets) it leaves `/CETCOMPAT` off an ARM64 target, whose link refuses it; with GCC or Clang on Linux it turns on PIE and links with `-z relro -z now` (CON294), which `06-packaging/verify-elf-hardening.sh` checks in the package |
 | `InterproceduralOptimization.cmake` | `myproject_enable_ipo` — IPO on when `check_ipo_supported` passes |
 | `KataglyphisAppImage.cmake` | `kataglyphis_provision_appimagetool`, `kataglyphis_appimagetool_pin` — appimagetool from the immutable release tag pinned in `linux/scripts/01-core/versions.env`, checksum-verified, **fatal** on mismatch or download failure |
+| `KataglyphisFuzzTest.cmake` | FuzzTest for a consumer: `kataglyphis_fuzztest_setup_flags` (coverage-guided mode under `KATAGLYPHIS_FUZZING_MODE`, at `-O1` in Debug, where `-O0` sends the trace-cmp hook into recursion), `kataglyphis_fuzztest_enabled` (clang or clang-cl, Debug or a `KATAGLYPHIS_RELEASE_TESTS` Release tree, never TSan), `kataglyphis_add_fuzztest` (FuzzTest and its ANTLR/RE2 fetches out of the default and install graphs, the tree's ASan on abseil and FuzzTest so their container layouts agree) and `kataglyphis_add_fuzz_suite` (one ctest-registered suite). `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the coverage-guided tree from a kept corpus — [§ Fuzzing](#fuzzing) |
 | `KataglyphisFetchData.cmake` | `kataglyphis_fetch_data` — the files or scenes a data lock pins, through the hub's `fetch-data-lock.py`, at configure or in `cmake -P` — [`data-repositories.md`](../docs/data-repositories.md#the-hubs-fetcher) |
 | `KataglyphisFlutterUnwinder.cmake` | `kataglyphis_flutter_unwinder_first(<runner>)` — on Linux, links `gcc_s` with `--no-as-needed` ahead of `flutter`, so `libgcc_s.so.1` leads a Flutter runner's NEEDED list and its `_Unwind_*` win over the 3.50 engine's. Call it before the runner links `flutter`: a later call fails the configure. Windows and macOS runners are left alone. The gate for the built runner: [`code-quality-tooling.md`](../docs/code-quality-tooling.md#the-flutter-linux-unwinder-order) |
 | `KataglyphisCMakeHelpers.cmake` | `kataglyphis_collect_module_interfaces` — globs C++20 module interface units; plus `kataglyphis_set_module_scan`, `kataglyphis_join_list`, `kataglyphis_append_prefixed_files`, `kataglyphis_add_source_group` and `kataglyphis_apply_runtime_compile_definitions` |
@@ -104,6 +105,33 @@ in every consumer for no behavioural gain.
   `linux/scripts/verify_warning_census.py`
   ([`code-quality-tooling.md` § The warning census](../docs/code-quality-tooling.md#the-warning-census)).
 - `cmake --compile-no-warning-as-error` lifts the property for one configure.
+
+## Fuzzing
+
+One suite per consumer, in three kinds of tree:
+
+| Tree | What runs | How |
+| --- | --- | --- |
+| Every clang or clang-cl Debug tree except TSan | the `FUZZ_TEST`s over their seeds (FuzzTest unit mode), under the tree's sanitizers | ctest, like any suite |
+| A `KATAGLYPHIS_RELEASE_TESTS` Release tree (the arm64 cross lane) | the same, without sanitizers | the staged-test runner |
+| `KATAGLYPHIS_FUZZING_MODE` (preset `linux-fuzz-clang`, Linux clang only) | coverage-guided fuzzing with FuzzTest's own ASan; the project's sanitizers must be off | `linux/scripts/fuzztest-run.sh`, from the reusable `fuzz.yml` |
+
+```cmake
+# Top level, after the project's options and before third_party:
+include(KataglyphisFuzzTest)
+kataglyphis_fuzztest_setup_flags("${CMAKE_CURRENT_SOURCE_DIR}/third_party/FUZZTEST")
+# third_party/CMakeLists.txt, after abseil:
+kataglyphis_fuzztest_enabled(_fuzz)
+if(_fuzz)
+  kataglyphis_add_fuzztest("${CMAKE_CURRENT_SOURCE_DIR}/FUZZTEST")
+endif()
+# Test/fuzz/CMakeLists.txt, added only where kataglyphis_fuzztest_enabled says ON:
+kataglyphis_add_fuzz_suite(fuzzTestSuite SOURCES ${sources} LINK myproject_options <lib> [WORKING_DIRECTORY <dir>])
+```
+
+FuzzTest at `704efb3` builds against abseil `20260817.0` with no header overlay or force-include, in unit
+mode, under ASan and in fuzzing mode. The abseil declaration stays at or above the `absl_TAG` FuzzTest's
+`cmake/BuildDependencies.cmake` pins, since the first declaration wins.
 
 ## What does NOT belong here
 
@@ -176,6 +204,15 @@ include(KataglyphisFlutterUnwinder)
 # Puts libgcc_s.so.1 ahead of the engine in the runner's NEEDED list; fails the configure when flutter is already linked.
 kataglyphis_flutter_unwinder_first(${BINARY_NAME})
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
+```
+
+`cmake/KataglyphisFuzzTest.cmake`:
+
+```text
+kataglyphis_fuzztest_setup_flags(<FuzzTest source dir>)   # macro; a no-op unless KATAGLYPHIS_FUZZING_MODE
+kataglyphis_fuzztest_enabled(<out_var>)
+kataglyphis_add_fuzztest(<FuzzTest source dir>)
+kataglyphis_add_fuzz_suite(<target> SOURCES <src>... [LINK <lib>...] [WORKING_DIRECTORY <dir>])
 ```
 
 `cmake/CrashDump.cmake`:
