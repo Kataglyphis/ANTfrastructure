@@ -340,7 +340,7 @@ def settle_repo(client: Client, repo: str, issues: dict[tuple[str, int], dict], 
 
 
 def latest_issues(client: Client) -> dict[tuple[str, int], dict]:
-    """The newest develop-red issue per workflow, over every page; a closed one marks how far the watch already looked."""
+    """The newest open develop-red issue per workflow, else the newest closed one, which marks how far the watch looked."""
     found: dict[tuple[str, int], dict] = {}
     page = 1
     while True:
@@ -351,7 +351,10 @@ def latest_issues(client: Client) -> dict[tuple[str, int], dict]:
             if "pull_request" in issue or MARK not in (issue.get("body") or ""):
                 continue
             mark = json.loads(issue["body"].split(MARK, 1)[1].split(" -->", 1)[0])
-            found.setdefault((mark["repo"], mark["workflow_id"]), issue)
+            key = (mark["repo"], mark["workflow_id"])
+            # An open issue wins over a newer closed one, which would otherwise leave it unread for good (#508).
+            if key not in found or (found[key]["state"] != "open" and issue["state"] == "open"):
+                found[key] = issue
         if len(batch) < ISSUE_PAGE:
             return found
         page += 1

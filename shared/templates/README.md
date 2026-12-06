@@ -16,6 +16,15 @@ copy what it draws, and render `images/logo.png` (256 px) from it for the packag
 Fill its badge block with `readme_badge_table.py --root . --write`
 ([§ README badge table](../../docs/code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
 
+Copy `BACKLOG.md.template` to `<your-repo>/BACKLOG.md` and replace `PROJECT`. Keep the file when
+nothing is open. "No open work." tells the loop's planner the queue is drained.
+
+Copy `quality-report.toml.template` to `<your-repo>/quality-report.toml` and name the docs build
+list. Then set `agents-drift: true` in the `lint-gates.yml` call. Pass `--agents-drift` in the local
+lint wrapper too. The gate holds `AGENTS.md` to this template's six headings. It also checks that
+section 5 names every workflow and section 1 every package
+([§ Agents drift](../../docs/code-quality-tooling.md#agents-drift-agents-drift)).
+
 ## What the layout is for
 
 One rule decides where any piece of knowledge goes:
