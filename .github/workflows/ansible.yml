@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 20
     env:
       # The community package of the host venv's major release, and the linter the README names.
-      ANSIBLE_VERSION: '14.4.0'
+      ANSIBLE_VERSION: '15.1.0'
       ANSIBLE_LINT_VERSION: '26.11.1'
       # The image the compose file pins, so the tests run the promtool that serves the rules.
       PROMETHEUS_IMAGE: 'prom/prometheus:v3.16.0'

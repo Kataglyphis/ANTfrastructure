@@ -24,7 +24,7 @@ and SSH config for this machine's fleet live here.
 | Item | Value |
 | --- | --- |
 | venv | `~/venvs/ansible` (Python 3.13.5, host interpreter) |
-| package | `ansible` **community** package 14.4.0 — core 2.21.4 + bundled collections |
+| package | `ansible` **community** package 15.1.0 — core 2.22.1 + bundled collections |
 | executables | `~/venvs/ansible/bin/{ansible,ansible-playbook,ansible-vault,…}` |
 | collections dir | `~/.ansible/collections` (ansible-galaxy default) |
 | config discovery | `ansible.cfg` in this directory — **run ansible from here** |
@@ -408,7 +408,7 @@ without them. By hand on pi-1, ansible-lint runs in a throwaway container, so no
 
 ```bash
 pi-heavy nerdctl run --rm -v "$PWD:/w:ro" -w /w docker.io/library/python:3.13-slim \
-  sh -c 'pip install -q ansible==14.4.0 ansible-lint==26.11.1 && ansible-lint playbooks tasks'
+  sh -c 'pip install -q ansible==15.1.0 ansible-lint==26.11.1 && ansible-lint playbooks tasks'
 ```
 
 **Drift.** [`scripts/drift_check.py`](scripts/drift_check.py) runs the two monitoring playbooks with `--check` and
