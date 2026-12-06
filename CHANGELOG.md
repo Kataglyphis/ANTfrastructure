@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-06 — One FuzzTest setup for the C++ consumers
+
+- `cmake/KataglyphisFuzzTest.cmake`: AccelerANTgine and BeschleunigerBallett build FuzzTest, its
+  options (`KATAGLYPHIS_FUZZING_MODE`, `KATAGLYPHIS_RELEASE_TESTS`) and one ctest-registered fuzz
+  suite the same way. Neither abseil workaround (A's header overlay, BB's force-include) is needed at
+  FuzzTest `704efb3` + abseil `20260817.0`; the tree's ASan now goes onto abseil and FuzzTest.
+- `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the
+  coverage-guided tree from a kept, minimised corpus (from AccelerANTgine's `ci-fuzz.sh`).
+- `cmake/GTestDiscovery.cmake`: the clang-cl `add_test` fallback set `ENVIRONMENT "PATH=a;b"`, which
+  CMake split at its semicolons, so only the first directory reached the test; it uses
+  `ENVIRONMENT_MODIFICATION` now.
+
 ## 2026-12-06 — Run it locally first names the image to pick
 
 - `docs/consumer-image-contract.md#run-it-locally-first` says which image a local run takes: the
