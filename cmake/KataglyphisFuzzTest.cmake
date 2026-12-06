@@ -8,14 +8,21 @@ include_guard(GLOBAL)
 include(GTestDiscovery)
 include(Sanitizers)
 
-option(KATAGLYPHIS_FUZZING_MODE "Coverage-guided FuzzTest: its ASan and coverage on every target, the project's sanitizers off" OFF)
-option(KATAGLYPHIS_RELEASE_TESTS "Also build the test suites, fuzz included in unit mode, in Release (the arm64 cross lane)" OFF)
+option(KATAGLYPHIS_FUZZING_MODE
+       "Coverage-guided FuzzTest: its ASan and coverage on every target, the project's sanitizers off" OFF)
+option(KATAGLYPHIS_RELEASE_TESTS
+       "Also build the test suites, fuzz included in unit mode, in Release (the arm64 cross lane)" OFF)
 
 # A macro: FuzzTest's flag setup writes CMAKE_<LANG>_FLAGS, which must reach the caller's directory scope.
 macro(kataglyphis_fuzztest_setup_flags fuzztest_source_dir)
   if(KATAGLYPHIS_FUZZING_MODE)
-    if(NOT CMAKE_CXX_COMPILER_ID MATCHES ".*Clang" OR MSVC)
-      message(FATAL_ERROR "KATAGLYPHIS_FUZZING_MODE needs clang with the GNU driver; FuzzTest has no clang-cl fuzzing engine")
+    if(NOT
+       CMAKE_CXX_COMPILER_ID
+       MATCHES
+       ".*Clang"
+       OR MSVC)
+      message(
+        FATAL_ERROR "KATAGLYPHIS_FUZZING_MODE needs clang with the GNU driver; FuzzTest has no clang-cl fuzzing engine")
     endif()
     if(myproject_ENABLE_SANITIZER_ADDRESS
        OR myproject_ENABLE_SANITIZER_UNDEFINED
@@ -78,7 +85,13 @@ function(_kataglyphis_fuzztest_match_address_sanitizer fuzztest_binary_dir)
   endif()
   if(NOT TARGET kataglyphis_fuzztest_asan)
     add_library(kataglyphis_fuzztest_asan INTERFACE)
-    myproject_enable_sanitizers(kataglyphis_fuzztest_asan ON OFF OFF OFF OFF)
+    myproject_enable_sanitizers(
+      kataglyphis_fuzztest_asan
+      ON
+      OFF
+      OFF
+      OFF
+      OFF)
   endif()
   _kataglyphis_fuzztest_compiled_targets("${fuzztest_binary_dir}" _targets)
   FetchContent_GetProperties(abseil-cpp BINARY_DIR _abseil_binary_dir)
@@ -88,7 +101,10 @@ function(_kataglyphis_fuzztest_match_address_sanitizer fuzztest_binary_dir)
   endif()
   foreach(_target IN LISTS _targets)
     get_target_property(_libraries "${_target}" LINK_LIBRARIES)
-    if(NOT "kataglyphis_fuzztest_asan" IN_LIST _libraries)
+    if(NOT
+       "kataglyphis_fuzztest_asan"
+       IN_LIST
+       _libraries)
       set_property(
         TARGET "${_target}"
         APPEND
@@ -120,10 +136,19 @@ function(kataglyphis_add_fuzztest fuzztest_source_dir)
   endif()
 
   set(_binary_dir "${CMAKE_CURRENT_BINARY_DIR}/FUZZTEST")
-  add_subdirectory("${fuzztest_source_dir}" "${_binary_dir}" EXCLUDE_FROM_ALL SYSTEM)
+  add_subdirectory(
+    "${fuzztest_source_dir}"
+    "${_binary_dir}"
+    EXCLUDE_FROM_ALL
+    SYSTEM)
 
   # json_grammar runs a target-arch generator at build time, which a cross build cannot; no suite uses grammars.
-  foreach(_grammar_target json_grammar antlr4_static antlr4_shared grammar_domain_code_generator)
+  foreach(
+    _grammar_target
+    json_grammar
+    antlr4_static
+    antlr4_shared
+    grammar_domain_code_generator)
     if(TARGET ${_grammar_target})
       set_target_properties(${_grammar_target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
     endif()
