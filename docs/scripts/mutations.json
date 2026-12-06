@@ -15564,6 +15564,38 @@
   "why": "an unterminated start marker exempts nothing"
  },
  {
+  "id": "readme-length.shape-highlights-counted",
+  "target": "linux/scripts/verify_readme_length.py",
+  "find": "            values[\"highlights\"] += 1",
+  "replace": "            values[\"highlights\"] += 0",
+  "test": "bash linux/scripts/tests/test-readme-length.sh -k shape",
+  "why": "a seventh Highlights bullet must fail, or the six-bullet rule is only text"
+ },
+ {
+  "id": "readme-length.shape-intro-paragraphs",
+  "target": "linux/scripts/verify_readme_length.py",
+  "find": "        count += prose and not inside",
+  "replace": "        count += 0",
+  "test": "bash linux/scripts/tests/test-readme-length.sh -k shape",
+  "why": "a second paragraph before the first section must fail"
+ },
+ {
+  "id": "readme-length.shape-extra-section",
+  "target": "linux/scripts/verify_readme_length.py",
+  "find": "            values[\"sections\"] += section not in SECTIONS",
+  "replace": "            values[\"sections\"] += 0",
+  "test": "bash linux/scripts/tests/test-readme-length.sh -k shape",
+  "why": "a section the template does not name, such as a GPU candidates procedure, must fail"
+ },
+ {
+  "id": "readme-length.shape-row-caps",
+  "target": "linux/scripts/verify_readme_length.py",
+  "find": "        if now > cap:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-readme-length.sh -k shape",
+  "why": "a figure past its row in readme-structure.census must fail; only improve"
+ },
+ {
   "id": "lint-gates.readme-badges-missing-badge-fails",
   "target": "linux/scripts/verify_readme_badges.py",
   "find": "        if name not in badged and name not in exempt and name not in automatic:",
