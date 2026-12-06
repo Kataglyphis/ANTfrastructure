@@ -57,6 +57,12 @@
   Both files are back at 4.2.0; `quality/pyproject.toml` keeps 4.3.0, which the image does not hold.
 - A Renovate rule puts markdown-it-py and mdurl in `quality/dartdoc` behind dashboard approval, so they move
   with an image rebuild, as `check-python-runtime.sh` already requires.
+
+## 2026-12-05 — Nextcloud AIO backs up straight to the NAS; srv-1 keeps no copy
+
+- srv-1 mounts the share's `nextcloud/srv-1` and AIO writes its Borg repo there, keeping the newest 3 archives. The local repo (64 GB) is gone.
+- `backup_nextcloud_on_nas` (host_vars): the weekly run copies nothing for that host but still reads its repo back, so `BackupCopyStale` and the verified metric keep watching it.
+
 ## 2026-12-05 — The develop-red watch reads an open issue behind a newer closed one
 
 - Fix: `develop_red.latest_issues` kept only the newest issue per workflow. #508 (Linux x64 · preflight + mutation
