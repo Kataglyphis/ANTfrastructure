@@ -75,7 +75,7 @@ commit changes only docs. The hub's own caller is `.github/workflows/docs.yml`.
 | Input | Default | Meaning |
 |---|---|---|
 | `command` | `''` | Builds the site: `bash -lc` in the family image at the repository root |
-| `builder` | `''` | A hub driver instead: `rustdoc` (`cargo_build_doc.sh`, site `target/doc`), `python` (`ci_build_docs.sh`, site `docs/build/html`) or `dartdoc` (`doc/api` cleared, then `dartdoc_build_main` with DocumANTation's theme after `flutter pub get`, `images/` copied when the repository has one, site `doc/api`) |
+| `builder` | `''` | A hub driver instead: `rustdoc` (`cargo_build_doc.sh`, site `target/doc`), `python` (`ci_build_docs.sh`, site `docs/build/html`), `dartdoc` (`doc/api` cleared, then `dartdoc_build_main` with DocumANTation's theme after `flutter pub get`, `images/` copied when the repository has one, site `doc/api`) or `markdown` (the repository's Markdown, site `.docs-markdown/html`; [§ The markdown builder](#the-markdown-builder)) |
 | `guides` | `''` | `builder: dartdoc` or `rustdoc`: the Markdown guides rendered beside the API pages, one `<source>\|<slug>\|<nav title>` per line (a YAML `\|` block), sources relative to the repository root. dartdoc writes `guide-<slug>.html` at the site root; rustdoc writes it beside the root package's `<crate>/index.html`, whose page it reuses, and lists every guide atop each page's sidebar. `docs-site.sh plan` refuses it with any other source, a source outside the checkout, and a slug that is not `[A-Za-z0-9_-]` |
 | `artifact` | `''` | A site an earlier job of the run uploaded; nothing is built |
 | `site-dir` | `''` | The built site, relative to the repository root; required with `command`, empty with `artifact` |
@@ -128,6 +128,60 @@ fixes them.
 | jotrockenmitlocken | `web.yml` published `doc/api` with no `if:`, after the whole web build | a `docs` job with `command: bash scripts/ci-container-steps.sh dart-doc`, `site-dir: doc/api`, `container-args: --platform linux/amd64`, secrets from `DOC_WEBSITE_*`. Its three web-app deploys stay on `deploy-over-ftp`: an app ships its own `.htaccess` |
 
 DocumANTation publishes to GitHub Pages and is not an FTP site.
+
+## The markdown builder
+
+`builder: markdown` builds a site from a repository whose docs are its Markdown: no `conf.py`,
+no Sphinx project, nothing to keep in step. `linux/scripts/build-markdown-site.sh` runs
+`stage_markdown_site.py`, then `build-docs.sh` over the staged tree with the hub's docs stack
+and DocumANTation's theme:
+
+- `README.md` is the start page; its HTML `<h1>` becomes the page title.
+- Every other tracked `.md` page keeps its path, `docs/` first, then `CHANGELOG.md`,
+  `BACKLOG.md` and `AGENTS.md` last. `third_party/` and `.github/` are not pages.
+- A link to a staged page stays on the site. A link to any other tracked file or directory,
+  such as `LICENSE` or `scripts/`, becomes its GitHub URL on `develop`. A GitHub URL of a staged page
+  becomes a site link.
+- `images/` is copied, and `images/logo.svg` is the site's logo.
+- Sphinx runs with `-W`: a link to nothing fails the build.
+
+Locally, from the repository root: `bash third_party/ANTfrastructure/linux/scripts/build-markdown-site.sh`,
+then open `.docs-markdown/html/index.html`. Outside the image it syncs the hub's `docs/uv.lock`.
+Keep `.docs-markdown/` in `.gitignore`.
+
+## GitHub Pages
+
+`.github/workflows/docs-pages.yml` builds with `build-docs.yml` (`publish: false`) and deploys the
+checked site to GitHub Pages, for a repository with no FTP site of its own. It takes `command` or
+`builder` and the build inputs `guides`, `site-dir`, `link-allow` and `submodules`; the hub's
+`.htaccess` and 404 page stay out, since Pages is no Apache. It deploys a push to `develop` or
+`main`, never a pull request.
+
+```yaml
+# .github/workflows/docs.yml in the repository
+name: Docs · build + GitHub Pages
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docs:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/docs-pages.yml@develop
+    with:
+      builder: markdown
+```
+
+Once per repository, by hand: Settings → Pages → Source: GitHub Actions, and the
+`github-pages` environment must allow `develop`. The site is `https://kataglyphis.github.io/<repo>/`.
+It is a workflow of its own because a job asking for `pages: write` would make every FTP caller
+of `build-docs.yml` grant it.
 
 ## The built-site link gate
 
