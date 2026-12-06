@@ -3,7 +3,7 @@
 name = "antfrastructure-dartdoc-guides"
 version = "0.0.0"
 requires-python = ">=3.10"
-dependencies = ["markdown-it-py==4.3.0"]
+dependencies = ["markdown-it-py==4.2.0"]
 
 [tool.uv]
 package = false

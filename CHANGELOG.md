@@ -26,6 +26,26 @@
   2026-12-05: only improve. `docs/scripts/readme-structure.census` holds each repository's
   `develop` figures over a limit, so no consumer turns red; a figure may not grow past its row.
   [code-quality-tooling.md § README length](docs/code-quality-tooling.md#readme-length-readme-length).
+## 2026-12-05 — one layout in every repository: BACKLOG.md, quality-report.toml, agents-drift
+
+- New: `shared/templates/BACKLOG.md.template` and `shared/templates/quality-report.toml.template`. Seven repositories had no `BACKLOG.md`; four had no `quality-report.toml`, so `agents-drift` could not run there.
+- Changed: [repository-family.md](docs/repository-family.md) § How a repository is laid out. Every repository but the profile page keeps all six files, runs `agents-drift`, and links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md` from its README. The Contributing line names both Renovate routes, the App and the local CLI.
+- Consumer PRs that apply it: BeschleunigerBallett#54, WebDavClient#44, ANThology#10, AssetANT#6, ModelANT#14, jotrockenmitlocken#82, DocumANTation#44. In ANThology the gate found `docs/chat-widgets.md`, a guide on no page of the site.
+## 2026-12-05 — The dartdoc guide parser is back at markdown-it-py 4.2.0, the image's
+
+- #527 moved `quality/dartdoc` and `dartdoc-guides.requirements.txt` to markdown-it-py 4.3.0 while the
+  published family image (built 2026-11-26) carries 4.2.0. Docs builds render guides offline against the
+  image, so every guide-rendering site failed: OxidANT's `docs / Build and check the site` since 2026-12-04.
+  Both files are back at 4.2.0; `quality/pyproject.toml` keeps 4.3.0, which the image does not hold.
+- A Renovate rule puts markdown-it-py and mdurl in `quality/dartdoc` behind dashboard approval, so they move
+  with an image rebuild, as `check-python-runtime.sh` already requires.
+## 2026-12-05 — The develop-red watch reads an open issue behind a newer closed one
+
+- Fix: `develop_red.latest_issues` kept only the newest issue per workflow. #508 (Linux x64 · preflight + mutation
+  gate) was opened first, #547 for the same workflow later. Once #547 closed, the watch never read #508 again, so it
+  stayed open while every job it lists was green. An open issue now wins over a newer closed one.
+  `test-develop-red.sh` replays the case. Fleet health's open-issue count reads the same list and now counts it.
+
 ## 2026-12-05 — DocumANTation at 36f12c8: prose keeps normal white-space
 
 - `third_party/DocumANTation` moves from `b7047b4` to `36f12c8` (DocumANTation#43). Its `custom.css` set
