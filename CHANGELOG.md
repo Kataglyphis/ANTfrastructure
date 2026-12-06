@@ -24,7 +24,9 @@
 - `cmake/KataglyphisFuzzTest.cmake`: AccelerANTgine and BeschleunigerBallett build FuzzTest, its
   options (`KATAGLYPHIS_FUZZING_MODE`, `KATAGLYPHIS_RELEASE_TESTS`) and one ctest-registered fuzz
   suite the same way. Neither abseil workaround (A's header overlay, BB's force-include) is needed at
-  FuzzTest `704efb3` + abseil `20260817.0`; the tree's ASan now goes onto abseil and FuzzTest.
+  FuzzTest `main` + abseil `20260817.0`; the tree's ASan now goes onto abseil and FuzzTest. Consumers
+  track FuzzTest `main`: `release_2026-06-29` reads an empty `std::vector<uint8_t>` corpus entry past its
+  buffer in fuzzing mode (fixed upstream in `39e5d58`).
 - `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the
   coverage-guided tree from a kept, minimised corpus (from AccelerANTgine's `ci-fuzz.sh`).
 - `cmake/GTestDiscovery.cmake`: the clang-cl `add_test` fallback set `ENVIRONMENT "PATH=a;b"`, which

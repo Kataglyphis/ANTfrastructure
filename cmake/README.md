@@ -129,9 +129,10 @@ endif()
 kataglyphis_add_fuzz_suite(fuzzTestSuite SOURCES ${sources} LINK myproject_options <lib> [WORKING_DIRECTORY <dir>])
 ```
 
-FuzzTest at `704efb3` builds against abseil `20260817.0` with no header overlay or force-include, in unit
-mode, under ASan and in fuzzing mode. The abseil declaration stays at or above the `absl_TAG` FuzzTest's
-`cmake/BuildDependencies.cmake` pins, since the first declaration wins.
+Consumers track FuzzTest's `main`. Its `release_2026-06-29` reads an empty byte-vector corpus entry
+past its buffer; `39e5d58` fixed that. FuzzTest from `main` needs no header overlay or force-include
+with abseil `20260817.0`. That holds in unit mode, under ASan and in fuzzing mode. Keep the abseil tag at
+or above the `absl_TAG` in FuzzTest's `cmake/BuildDependencies.cmake`: the first declaration wins.
 
 ## What does NOT belong here
 
