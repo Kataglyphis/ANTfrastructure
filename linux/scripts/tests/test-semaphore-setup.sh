@@ -80,7 +80,10 @@ t_assert_eq "playbooks/update-windows.yml" "$(_playbook_of "$(_scheduled '50 3 *
 t_case "the exporters deploy nightly, and the monitoring server after them, since it writes the targets they serve"
 t_assert_eq "playbooks/monitoring-agents.yml" "$(_playbook_of "$(_scheduled '17 2 * * *')")"
 t_assert_eq "playbooks/monitoring-server.yml" "$(_playbook_of "$(_scheduled '47 2 * * *')")"
-t_assert_eq "8" "$(rows project_1_schedules 'length')"
+t_assert_eq "9" "$(rows project_1_schedules 'length')"
+
+t_case "the GitHub copy starts daily at 01:15; the playbook decides when a set is due"
+t_assert_eq "playbooks/backup-github.yml" "$(_playbook_of "$(_scheduled '15 1 * * *')")"
 
 t_case "the drift check runs Saturday 06:00 as a Python script, before the backup at 07:00"
 t_assert_eq "scripts/drift_check.py python" "$(_playbook_of "$(_scheduled '0 6 * * 6')") $(rows project_1_templates '.[] | select(.name == "Check for drift") | .app')"

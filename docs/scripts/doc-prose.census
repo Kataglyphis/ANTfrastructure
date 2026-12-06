@@ -308,10 +308,10 @@ docs/windows-stevedore-and-docker.md | avg-sentence | 14.6
 docs/windows-stevedore-and-docker.md | long-share | 2.6
 docs/windows-stevedore-and-docker.md | ids-per-k | 1.3
 docs/windows-stevedore-and-docker.md | bold-per-k | 3.1
-linux/ansible/README.md | avg-sentence | 17.9
-linux/ansible/README.md | long-share | 15.0
-linux/ansible/README.md | ids-per-k | 2.2
-linux/ansible/README.md | bold-per-k | 13.3
+linux/ansible/README.md | avg-sentence | 17.7
+linux/ansible/README.md | long-share | 13.7
+linux/ansible/README.md | ids-per-k | 2.0
+linux/ansible/README.md | bold-per-k | 12.3
 linux/deepstream-sbsa/README.md | avg-sentence | 18.1
 linux/deepstream-sbsa/README.md | long-share | 0.0
 linux/deepstream-sbsa/README.md | ids-per-k | 0.0
