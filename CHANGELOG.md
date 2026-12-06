@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-05 — README shape: highlights, intro paragraphs and extra sections may only fall
+
+- `verify_readme_length.py` also grades a README's shape: at most six `## Highlights` bullets, one
+  paragraph before the first section, and no section beyond the template's four. Owner decision
+  2026-12-05: only improve. `docs/scripts/readme-structure.census` holds each repository's
+  `develop` figures over a limit, so no consumer turns red; a figure may not grow past its row.
+  [code-quality-tooling.md § README length](docs/code-quality-tooling.md#readme-length-readme-length).
 ## 2026-12-05 — one layout in every repository: BACKLOG.md, quality-report.toml, agents-drift
 
 - New: `shared/templates/BACKLOG.md.template` and `shared/templates/quality-report.toml.template`. Seven repositories had no `BACKLOG.md`; four had no `quality-report.toml`, so `agents-drift` could not run there.

@@ -1363,7 +1363,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8971 entries** over **1071 distinct test commands**; both digits are
+manifest holds **8975 entries** over **1072 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -2113,8 +2113,23 @@ Where it runs:
   `python3 third_party/ANTfrastructure/linux/scripts/verify_readme_length.py --root . --seed`. A
   seed writes a row for each figure over its limit and refuses to overwrite a census.
 
-Not covered: any other README (`docs/`, `linux/llm-stack/`, a crate's), and the order and content
-of its sections.
+The README's shape, graded in the same run against `docs/scripts/readme-structure.census` in the
+hub, so a consumer needs no file to start:
+
+| metric | what it counts | limit |
+| --- | --- | --- |
+| `highlights` | bullets under `## Highlights` | 6 |
+| `paragraphs` | prose paragraphs before the first `##` section; HTML, badges and lines of links are none | 1 |
+| `sections` | `##` sections other than Highlights, Quick start, Documentation and Contributing and contact | 0 |
+
+- A row is `<repository> | <metric> | <value>`, the repository named by its `origin` remote. A figure
+  may not grow past its row; a repository without one meets the limit.
+- A fall passes in the consumer and prints a reminder: lower the row in a hub commit. The rows were
+  seeded from each `develop` README on 2026-12-05.
+- `--structure-census FILE` grades against another file, for the tests.
+
+Not covered: any other README (`docs/`, `linux/llm-stack/`, a crate's), and the order of its
+sections.
 
 `tests/test-readme-length.sh` drives fixture repos and a fixture hub; `-k <section>` picks one
 group. The `readme-length.*` mutations prove the three limits, the exempt lines, the ratchet in
