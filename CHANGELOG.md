@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-06 — Every docs site opens in the visitor's colour scheme
+
+- The owner chose the browser's setting for all sites (docs/decisions.md). Sphinx and rustdoc
+  already follow it; `dartdoc_build_follow_browser_theme` replaces `dartdoc_build_default_dark`. It
+  puts a script after `<body>` that applies `prefers-color-scheme` unless the theme button saved a
+  choice. `tests/test-dartdoc-theme.sh` and three mutations guard it.
+- The five `dartdoc-build.sh` steps that need the generated tree now return when it is missing,
+  even without `errexit`; before, they ran on with an empty path.
+- The Dart sites take it up when their hub pin moves past this commit.
 ## 2026-12-06 — The Flet install finds libpython in a full listing, not in a pipe that pipefail breaks
 
 - Fix: `install-flet-build.sh` looked for `libpython3.14.so` with `tar -tzf | grep -m1` under `set -o pipefail`.

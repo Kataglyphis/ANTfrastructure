@@ -1041,6 +1041,12 @@ family rendered a different brand from every other. Its two marker lines are
 load-bearing: `dartdoc_build_apply_theme` truncates a previous append at the
 first line, so rebuilding cannot stack copies of the sheet.
 
+**Every site opens in the browser's colour scheme** (owner, 2026-12-06), as the Sphinx and
+rustdoc sites do by default. dartdoc applies a choice its theme button saved and otherwise keeps
+the body's class, so `dartdoc_build_follow_browser_theme` puts a script right after `<body>` that
+reads `prefers-color-scheme` before the first paint. A marker attribute keeps a rebuild from adding
+a second copy; `tests/test-dartdoc-theme.sh` checks both, and that a missing tree fails.
+
 `dartdoc-guides.py` next to it renders the configured Markdown into dartdoc's
 own `index.html` shell, so a guide page carries the same header, sidebars and
 theme as an API page. It rewrites every relative link, resolved from the guide's own

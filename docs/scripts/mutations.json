@@ -71886,5 +71886,29 @@
   "replace": "-ge 0",
   "test": "bash linux/scripts/tests/test-sccache-evict.sh",
   "why": "a disk under MIN_FREE_GB would send an alert every 10 minutes until it is ignored"
+ },
+ {
+  "id": "lib.dartdoc-theme-marker",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    xargs -0 -r grep -LZ -- 'data-kataglyphis-theme' |\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-theme.sh",
+  "why": "a rebuild must not add a second theme script"
+ },
+ {
+  "id": "lib.dartdoc-theme-light-base",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "-e 's/class=\"dark-theme\"/class=\"light-theme\"/'",
+  "replace": "-e 's/x/x/'",
+  "test": "bash linux/scripts/tests/test-dartdoc-theme.sh",
+  "why": "a page must not start forced dark"
+ },
+ {
+  "id": "lib.dartdoc-theme-require",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  api_dir=\"$(_dartdoc_build_require_api_dir)\" || return 1\n  info \"Making the browser's",
+  "replace": "  api_dir=\"$(_dartdoc_build_require_api_dir)\"\n  info \"Making the browser's",
+  "test": "bash linux/scripts/tests/test-dartdoc-theme.sh",
+  "why": "a missing tree must fail without errexit"
  }
 ]
