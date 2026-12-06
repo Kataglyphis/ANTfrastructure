@@ -37,11 +37,17 @@ scenes live outside the code on purpose: [`data-repositories.md`](data-repositor
 | `README.md` | The overview: what the project is, how to start, where the docs are (the rule is below) |
 | `docs/` | The guides. The docs site on each repository's homepage is built from them |
 | `AGENTS.md` | Rules for coding agents and new contributors, from the [`AGENTS.md` template](../shared/templates/README.md) |
-| `BACKLOG.md` | Known work that is not done yet, in the format the agentic loop reads |
+| `BACKLOG.md` | Known work that is not done yet, in the format the agentic loop reads; "No open work." when the queue is empty, never a missing file ([template](../shared/templates/BACKLOG.md.template)) |
+| `quality-report.toml` | The docs build list the `agents-drift` gate reads, and the lane outputs `quality-report.sh` collects |
 | `CHANGELOG.md` | What changed, newest first; a repository with a release keeps one, since the release notes come from it ([naming rules](adopting-in-a-new-project.md#the-rest-of-the-naming-rules-in-one-place)) |
 | `LICENSE` | MIT almost everywhere, see [Licence](#licence) |
 
-A data repository (ModelANT, AssetANT) and the profile page carry fewer of these.
+Every repository but the profile page has all of them, data repositories included. Its `AGENTS.md`
+keeps the template's six numbered sections, and its lint lane runs `agents-drift`. The gate fails a
+missing or reordered section. It also fails a workflow or package the file does not name
+([§ Agents drift](code-quality-tooling.md#agents-drift-agents-drift)). The README's documentation
+table links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md`. The profile page has a README and a short
+`AGENTS.md` only.
 
 ## The README rule
 
@@ -67,6 +73,9 @@ line that is only a link is exempt from the words and the width. The `readme-len
 three, in the hub's preflight and in every consumer's lint gates. A README already over the words or
 the width has census rows that may only fall
 ([`code-quality-tooling.md` § README length](code-quality-tooling.md#readme-length-readme-length)).
+The same gate checks the shape: six highlights, one paragraph, the template's four sections. A
+repository over them has a row in the hub's `readme-structure.census` that may only fall
+([§ README length](code-quality-tooling.md#readme-length-readme-length)).
 [`README.md.template`](../shared/templates/README.md.template) is that shape, ready to copy.
 
 What leaves the README:
@@ -119,7 +128,7 @@ language, so that rustdoc runs none of them as a doc test.
   Linux x64.
 - **Docs change in the same commit as the behaviour they describe**, and read like a developer
   wrote them: short and precise, no filler, no marketing, no repetition.
-- **Dependencies move through Renovate as a local CLI**, never by hand:
+- **Dependencies move through Renovate**, never by hand: the App's pull requests, or the local CLI on request:
   [`dependency-updates.md`](dependency-updates.md).
 - **Search with ripgrep** (`rg`): `winget install --id BurntSushi.ripgrep.MSVC -e --scope user`
   on Windows, `apt install ripgrep` on Linux.
