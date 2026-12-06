@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-06 — The Flet install finds libpython in a full listing, not in a pipe that pipefail breaks
+
+- Fix: `install-flet-build.sh` looked for `libpython3.14.so` with `tar -tzf | grep -m1` under `set -o pipefail`.
+  grep stopped at the first match. tar, still listing the stdlib after it, died of SIGPIPE, and pipefail turned that
+  into "carries no libpython3.14.so". The amd64 runtime lane failed there on 2026-12-06, though the pinned
+  archive carries the library. The listing is now read whole, then searched. `test-flet-build.sh`'s fixture puts
+  3000 stdlib entries after libpython, so the staging case fails on the old pipe.
+
 ## 2026-12-06 — Every family README holds the README shape; the census is empty
 
 - The hub README's two extra sections move out. The published-images table already has its home
