@@ -109,9 +109,9 @@ _red() {
   t_assert_contains "$(t_out _check "${root}")" "${want}" "wrong sub-check reddened by ${paths[0]}"
 }
 
-t_case "1/8 check_snapshot — the generated block in README.md"
+t_case "1/8 check_snapshot — the generated block in docs/overview.md"
 _red "Generated version snapshot is out of date in:" \
-  README.md 's|^<!-- generated:version-snapshot:start -->\r\?$|&\nDRIFT|'
+  docs/overview.md 's|^<!-- generated:version-snapshot:start -->\r\?$|&\nDRIFT|'
 
 t_case "2/8 validate_inline_marker_tokens — a marker name nothing resolves"
 _red "unknown inline marker name 'generated:cudda'" \

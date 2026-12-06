@@ -173,6 +173,19 @@ back on, so a card outside that list fails at session creation rather than runni
 hardware behind each number, what is left out, and how to change the set:
 [`AGENTS.md` § GPU architecture coverage](../AGENTS.md#gpu-architecture-coverage-how-to-turn-an-arch-on-or-off).
 
+<!-- generated:version-snapshot:start -->
+## Source-Controlled Version Snapshot
+
+This block is generated from the Dockerfiles and setup scripts by `python3 docs/scripts/sync_versions.py --write`.
+
+| Target | Source-controlled defaults |
+| --- | --- |
+| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.5, GCC 16, CMake 4.4.5, Vulkan SDK 1.4.363.0 |
+| Android layer | Android SDK 15859902, NDK 30.0.16248370, CMake 4.1.2 |
+| Webserver image | Ubuntu 26.04 |
+| Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.363.0, GStreamer 1.29.2, CUDA 13.4.3, ONNX Runtime v1.31.1 |
+<!-- generated:version-snapshot:end -->
+
 ## Tag naming
 
 One published tag is one manifest, carrying every architecture its variant supports, on both
