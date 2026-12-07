@@ -16,7 +16,9 @@ eval "$(t_fn_src "${SCRIPTS}/03-media/build/onnxruntime/build/lib/common.sh" app
 ort_mlas_tree() {
   mkdir -p "$1/$(dirname "${REL}")" && cp "${PINNED}" "$1/${REL}" || return 1
   [ "$2" = git ] || return 0
-  git -C "$1" init -q && git -C "$1" config core.autocrlf false && t_git_commit "$1"
+  git -C "$1" init -q
+  git -C "$1" config core.autocrlf false
+  t_git_commit "$1"
 }
 ort_mlas_apply() {
   (

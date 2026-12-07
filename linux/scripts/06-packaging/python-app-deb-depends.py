@@ -738,6 +738,13 @@ def resolve_packages(imports: set[str], nodes: dict[str, set[str]], cache: dict[
     return packages
 
 
+def is_elf_file(path: Path) -> bool:
+    if path.is_symlink():
+        return False
+    with path.open("rb") as stream:
+        return stream.read(4) == b"\x7fELF"
+
+
 def dependencies(bundle: Path) -> str:
     bundle = bundle.resolve(strict=True)
     manifest = json.loads((bundle / "bundle.json").read_text(encoding="utf-8"))
@@ -755,11 +762,8 @@ def dependencies(bundle: Path) -> str:
     for root, _, files in os.walk(bundle, onerror=walk_error):
         for name in files:
             path = Path(root) / name
-            if path.is_symlink():
+            if not is_elf_file(path):
                 continue
-            with path.open("rb") as stream:
-                if stream.read(4) != b"\x7fELF":
-                    continue
             direct = needed(path)
             search, rpath_before_environment = elf_search_paths(path, direct)
             host = {value for value in direct if value not in waived and
