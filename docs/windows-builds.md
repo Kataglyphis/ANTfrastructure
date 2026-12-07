@@ -1699,6 +1699,10 @@ lane.**
   PyPI's own av wheel is structurally unloadable on Server Core: its bundled avdevice imports the
   desktop-only `AVICAP32.dll`. The generic `h264` encoder alias resolves to `h264_d3d12va`, so
   headless code should request software codecs like `mpeg4`/`libx264` by name.
+- Intel QSV: every native amd64 FFmpeg links Intel's libvpl dispatcher statically (`--enable-libvpl`,
+  `LIBVPL_VERSION`), so `h264_qsv`, `hevc_qsv` and `av1_qsv` are listed. The runtime they load comes with
+  Intel's driver, so a container lists them but cannot open a session. The smoke gate checks the listings;
+  an encode needs an Intel GPU on the host.
 - **Consumer CI venvs** synced inside the image are reconciled onto the ORT/GenAI wheels in this
   store (`Sync-UvChainOnnxRuntime`,
   [`python-ci.md` § Trap 3](python-ci.md#trap-3--onnx-runtime-comes-from-the-chain-not-pypi)).

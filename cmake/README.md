@@ -38,6 +38,7 @@ rather than an uninitialised checkout.
 | Module | Provides |
 | --- | --- |
 | `Cache.cmake` | `myproject_enable_cache` — ccache/sccache launcher wiring |
+| `CargoLicenseStager.cmake` | `kataglyphis_cargo_license_stager` — the hub's Cargo licence stager's path; `kataglyphis_cargo_license_command` — its command line from a consumer's workspace, root package, target, policy, output, `FORBID` globs and runtime budget; the lists stay in the consumer |
 | `CompilerBuildFlags.cmake` | `myproject_apply_compiler_build_flags` + flag-strip helpers; owns the clang-cl `-fms-compatibility-version` pin and applies it to Debug, Release **and RelWithDebInfo** (which is what every `*-Profile` preset actually resolves to) |
 | `CompilerWarnings.cmake` | `myproject_set_project_warnings` — the per-compiler warning set |
 | `CorrosionToolchain.cmake` | `kataglyphis_configure_corrosion_target(target ADDRESS_SANITIZER bool)` — the configured CC/CXX and matching native C++ bridge flags, Windows system libraries and CRT/iterator settings; clang-cl Debug ASan uses the release CRT. Consumers choose the target and sanitizer policy. |

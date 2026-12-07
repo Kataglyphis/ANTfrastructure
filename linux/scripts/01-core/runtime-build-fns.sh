@@ -170,6 +170,7 @@ append_wrapper_build_args() {
     --build-arg "TARGET_ARCH=${arch}"
     --build-arg "TORCH_APP_MODE=${TORCH_APP_MODE:-all}"
     --build-arg "BUILD_TYPE=${BUILD_TYPE:-Release}"
+    --build-arg "BUILD_MEM_DIVISOR=$(cross_build_mem_divisor)"
     --build-arg "BUILD_DATE=${_prov_date}"
     --build-arg "VCS_REF=${_prov_ref}"
   )

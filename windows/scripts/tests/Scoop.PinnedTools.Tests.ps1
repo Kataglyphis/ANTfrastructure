@@ -57,7 +57,7 @@ Describe 'Install-ScoopTools: scoop-pins.json reaches the base' {
 
     It 'names a versions.env pin and a Dockerfile.base ARG above the scoop RUN for every key' {
         $versions = Get-Content -Raw (Join-Path $script:root 'linux/scripts/01-core/versions.env')
-        $base = Get-Content -Raw (Join-Path $script:root 'windows/Dockerfile.base')
+        $base = (Get-Content -Raw (Join-Path $script:root 'windows/Dockerfile.base')).Replace("`r", '')
         $scoopRun = $base.IndexOf("& 'C:\temp\scripts\Install-ScoopTools.ps1'")
         Assert-True ($scoopRun -gt 0) 'Dockerfile.base runs Install-ScoopTools.ps1'
         foreach ($key in $script:keys) {

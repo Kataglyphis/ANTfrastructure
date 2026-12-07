@@ -56,7 +56,7 @@ _run() {
     cd "${_work}" || exit 9
     export FAKE_SLANGC_VERSION="${VER}" FAKE_SLANGC_RC="${RC}"
     export FAKE_WGSL_PAYLOAD="${_work}/${PAYLOAD}"
-    export VULKAN_SDK="" PATH="${_work}/bin:${PATH}"
+    export VULKAN_SDK="" SLANGC="" PATH="${_work}/bin:${PATH}"
     export SLANG_COMPILE_SOURCE_ROOT="${_work}/shaders"
     export SLANG_COMPILE_MANIFEST="${_work}/manifest.json"
     export SLANG_COMPILE_DEST_ROOT="${_work}"
@@ -180,5 +180,16 @@ _stamp="$(
   slang_compile_newest_source_stamp
 )"
 t_assert_contains "${_stamp}" "1893456000"
+
+t_case "SLANGC wins over the Vulkan SDK's slangc, and a SLANGC naming nothing falls through"
+mkdir -p "${_work}/pinned/bin" "${_work}/sdk/bin"
+touch "${_work}/pinned/bin/slangc" "${_work}/sdk/bin/slangc"
+chmod +x "${_work}/pinned/bin/slangc"
+_resolve() {
+  # shellcheck source=../lib/slang-compile.sh
+  (VULKAN_SDK="${_work}/sdk" SLANGC="$1"; source "${LIB}"; slang_compile_resolve_slangc)
+}
+t_assert_eq "${_work}/pinned/bin/slangc" "$(_resolve "${_work}/pinned/bin/slangc")"
+t_assert_eq "${_work}/sdk/bin/slangc" "$(_resolve "${_work}/missing/slangc")" "riscv64 has no pinned slangc and keeps the SDK's"
 
 t_summary

@@ -228,8 +228,8 @@ build_uv_sync_args() {
     case "${package_name}" in torch|torchvision) _torch_from_local_wheel=true ;; esac
   done
 
-  # torch lives only in the app's pytorch-* extras; the rocm one keeps its other packages beside the chain torch, which --no-install-package guards.
-  if [ "${_torch_from_local_wheel}" = "false" ] || [[ "${PYTORCH_EXTRA:-}" == pytorch-rocm* ]]; then
+  # The extra's other packages stay beside an amd64 chain torch, which --no-install-package holds out; riscv64's extra has no torch to lock.
+  if [ "${_torch_from_local_wheel}" = "false" ] || [ "$(uname -m)" != riscv64 ]; then
     case "${PYTORCH_EXTRA:-pytorch-cpu}" in
       none|"") ;;
       *) _sync_args+=(--extra "${PYTORCH_EXTRA}") ;;

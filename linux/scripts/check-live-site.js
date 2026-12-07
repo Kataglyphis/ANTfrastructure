@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// check-live-site.js <base URL> [route ...] [--files DIR] [--models MANIFEST] [--version V] [--allow-host H] [--isolated] [--scrolls N] [--settle-ms N] [--ready-ms N]: a deployed web app in headless Chrome, its files and models over HTTP and its version.json. See docs/ftp-deploys.md#the-live-site-check
+// check-live-site.js <base URL> [route ...] [--files DIR] [--models MANIFEST] [--version V] [--allow-host H] [--isolated] [--inference FILE --fixtures DIR] [--scrolls N] [--settle-ms N] [--ready-ms N] [--infer-ms N]: a deployed web app in headless Chrome, its files and models over HTTP, its version.json and its inference hook. See docs/ftp-deploys.md#the-live-site-check
 'use strict';
 
 const crypto = require('node:crypto');
@@ -13,6 +13,12 @@ const { findChrome, launch, sleep } = require('./check-docs-sidebars.js');
 const VIEWPORTS = [[1280, 800], [390, 844]];
 const READY = 'flutter-view, flt-glass-pane';
 const FILE_JOBS = 8;
+// The function an app exposes so the check can run its inference worker: docs/ftp-deploys.md#the-inference-hook
+const HOOK = 'kataglyphisLiveCheck';
+const TASKS = ['detect', 'decode'];
+// The parity gate's bar: two cats at 0.4 or more on ModelANT's two_cats.jpg.
+const CATS = 2;
+const CAT_SCORE = 0.4;
 
 function fail(message, code = 2) {
   process.stderr.write(`check-live-site: ${message}\n`);
@@ -20,7 +26,7 @@ function fail(message, code = 2) {
 }
 
 function parseArgs(argv) {
-  const opts = { routes: [], files: null, models: null, version: null, allow: [], isolated: false, scrolls: 30, settleMs: 5000, readyMs: 30000 };
+  const opts = { routes: [], files: null, models: null, version: null, allow: [], isolated: false, inference: null, fixtures: null, scrolls: 30, settleMs: 5000, readyMs: 30000, inferMs: 120000 };
   const value = (i, flag) => {
     if (i >= argv.length) fail(`${flag} needs a value`);
     return argv[i];
@@ -32,6 +38,9 @@ function parseArgs(argv) {
     else if (a === '--version') opts.version = value(++i, a);
     else if (a === '--allow-host') opts.allow.push(value(++i, a));
     else if (a === '--isolated') opts.isolated = true;
+    else if (a === '--inference') opts.inference = value(++i, a);
+    else if (a === '--fixtures') opts.fixtures = value(++i, a);
+    else if (a === '--infer-ms') opts.inferMs = Number(value(++i, a));
     else if (a === '--scrolls') opts.scrolls = Number(value(++i, a));
     else if (a === '--settle-ms') opts.settleMs = Number(value(++i, a));
     else if (a === '--ready-ms') opts.readyMs = Number(value(++i, a));
@@ -39,8 +48,10 @@ function parseArgs(argv) {
     else if (!opts.base) opts.base = a;
     else opts.routes.push(a);
   }
-  if (!opts.base || !/^https?:\/\//.test(opts.base)) fail('usage: check-live-site.js <base URL> [route ...] [--files DIR] [--models MANIFEST] [--version V] [--allow-host H] [--isolated] [--scrolls N] [--settle-ms N] [--ready-ms N]');
-  if (![opts.scrolls, opts.settleMs, opts.readyMs].every((n) => Number.isInteger(n) && n >= 0)) fail('--scrolls, --settle-ms and --ready-ms take whole numbers');
+  if (!opts.base || !/^https?:\/\//.test(opts.base)) fail('usage: check-live-site.js <base URL> [route ...] [--files DIR] [--models MANIFEST] [--version V] [--allow-host H] [--isolated] [--inference FILE --fixtures DIR] [--scrolls N] [--settle-ms N] [--ready-ms N] [--infer-ms N]');
+  if (![opts.scrolls, opts.settleMs, opts.readyMs, opts.inferMs].every((n) => Number.isInteger(n) && n >= 0)) fail('--scrolls, --settle-ms, --ready-ms and --infer-ms take whole numbers');
+  if (!opts.inference !== !opts.fixtures) fail('--inference and --fixtures go together');
+  if (opts.inference) opts.tasks = inferenceTasks(opts.inference, opts.fixtures);
   if (opts.files && !fs.existsSync(path.join(opts.files, 'index.html'))) fail(`${opts.files} has no index.html`);
   if (opts.models) opts.modelFiles = modelFiles(opts.models);
   opts.base = opts.base.replace(/\/?$/, '/');
@@ -54,21 +65,32 @@ function cspProbe() {
   document.addEventListener('securitypolicyviolation', (e) => window.__liveCheckCsp.push(`${e.effectiveDirective} ${e.blockedURI}`));
 }
 
-async function checkRoute(browser, events, opts, route, [w, h]) {
-  const { send } = browser;
-  const url = new URL(route.replace(/^\//, ''), opts.base).href;
-  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
-  // A hash route is a same-document navigation: about:blank first, so every route boots the app afresh.
+const evaluator = (send) => async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true })).result.result.value;
+
+// Polls expr every 100 ms for up to ms; true once it held.
+async function waitFor(look, expr, ms) {
+  for (let i = 0; i * 100 < ms; i++) {
+    if (await look(expr)) return true;
+    await sleep(100);
+  }
+  return false;
+}
+
+// A hash route is a same-document navigation: about:blank first, so every load boots the app afresh.
+async function boot(send, url, events) {
   await send('Page.navigate', { url: 'about:blank' });
   await sleep(200);
   events.reset();
   await send('Page.navigate', { url });
-  const look = async (expr) => (await send('Runtime.evaluate', { expression: expr, returnByValue: true })).result.result.value;
-  let ready = false;
-  for (let i = 0; i * 100 < opts.readyMs && !ready; i++) {
-    ready = await look(`!!document.querySelector(${JSON.stringify(READY)})`);
-    if (!ready) await sleep(100);
-  }
+}
+
+async function checkRoute(browser, events, opts, route, [w, h]) {
+  const { send } = browser;
+  const url = new URL(route.replace(/^\//, ''), opts.base).href;
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+  await boot(send, url, events);
+  const look = evaluator(send);
+  const ready = await waitFor(look, `!!document.querySelector(${JSON.stringify(READY)})`, opts.readyMs);
   await sleep(opts.settleMs);
   // Flutter lays out only what is on screen, so a glyph further down is never requested without scrolling.
   for (let i = 0; i < opts.scrolls; i++) {
@@ -244,6 +266,69 @@ async function checkIsolationHeaders(opts) {
   }
 }
 
+// The app's live-check.json, schema 1: the tasks its hook runs, each request built from the fixtures directory.
+function inferenceTasks(file, dir) {
+  let spec = null;
+  try {
+    spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    fail(`${file}: ${e.message}`);
+  }
+  const tasks = spec?.tasks;
+  if (spec?.schema_version !== 1 || !Array.isArray(tasks) || !tasks.length || new Set(tasks).size !== tasks.length || !tasks.every((t) => TASKS.includes(t))) {
+    fail(`${file} is no live-check of schema 1: tasks must be some of ${TASKS.join(', ')}, each once`);
+  }
+  const read = (rel) => {
+    const f = path.join(dir, rel);
+    if (!fs.existsSync(f)) fail(`--fixtures ${dir} has no ${rel}`);
+    return fs.readFileSync(f);
+  };
+  return tasks.map((task) => {
+    if (task === 'detect') return { task, request: { task, name: 'two_cats.jpg', image: read('two_cats.jpg').toString('base64') } };
+    const fixture = JSON.parse(read('tiny-genai/fixture.json'));
+    const files = Object.fromEntries(fs.readdirSync(path.join(dir, 'tiny-genai')).sort().map((n) => [n, read(`tiny-genai/${n}`).toString('base64')]));
+    return { task, want: fixture.continuation, request: { task, files, prompt: fixture.prompt, max_length: fixture.max_length } };
+  });
+}
+
+// Runs in the page: the request's bytes back to Uint8Array, the hook awaited for at most ms.
+async function callHook(hook, req, ms) {
+  const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (req.image) req.image = bytes(req.image);
+  if (req.files) req.files = Object.fromEntries(Object.entries(req.files).map(([k, v]) => [k, bytes(v)]));
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms); });
+  try {
+    return await Promise.race([self[hook](req), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function verdict(task, res) {
+  if (task.task === 'decode') return res?.text === task.want ? null : `decode: ${JSON.stringify(res?.text)} after ${JSON.stringify(task.request.prompt)}, want ${JSON.stringify(task.want)}`;
+  if (!Array.isArray(res?.detections)) return 'detect: the hook answered no detections list';
+  const cats = res.detections.filter((d) => d?.label === 'cat' && typeof d.score === 'number' && d.score >= CAT_SCORE).length;
+  return cats >= CATS ? null : `detect: ${cats} cat(s) at ${CAT_SCORE} or more in two_cats.jpg, want ${CATS}`;
+}
+
+// Each task through the app's own hook, so its worker loads ORT Web and runs the model on the live origin.
+async function checkInference(browser, events, opts) {
+  const { send } = browser;
+  await boot(send, opts.base, events);
+  const look = evaluator(send);
+  if (!(await waitFor(look, `typeof self.${HOOK} === 'function'`, opts.readyMs))) return opts.tasks.map((t) => [t.task, `no self.${HOOK} after ${opts.readyMs} ms: the app exposes no inference hook`]);
+  const results = [];
+  for (const t of opts.tasks) {
+    const expression = `(${callHook})(${JSON.stringify(HOOK)}, ${JSON.stringify(t.request)}, ${opts.inferMs})`;
+    const m = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, opts.inferMs + 30000);
+    const thrown = m.result?.exceptionDetails;
+    const why = thrown ? `${t.task}: the hook failed: ${(thrown.exception?.description || thrown.text).split('\n')[0]}` : verdict(t, m.result?.result?.value);
+    results.push([t.task, why]);
+  }
+  return results;
+}
+
 // version.json as Flutter writes it: the version, and the build number after a +.
 const versionOf = (j) => (j.build_number ? `${j.version}+${j.build_number}` : `${j.version}`);
 
@@ -308,6 +393,10 @@ async function main() {
 ${problems.map((p) => `     ${p}
 `).join('')}`);
       }
+    }
+    for (const [task, why] of opts.tasks ? await checkInference(browser, events, opts) : []) {
+      if (why) failed++;
+      process.stdout.write(`${why ? 'FAIL' : 'ok  '} inference ${task}\n${why ? `     ${why}\n` : ''}`);
     }
   } finally {
     await browser.close();

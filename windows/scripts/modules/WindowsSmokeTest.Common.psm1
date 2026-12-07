@@ -316,6 +316,11 @@ function Get-FfmpegSmokeListingCheck {
     if ($nativeDefault) {
         @{ Listing = '-encoders'; Expect = @('h264_amf', 'hevc_amf'); Name = 'ffmpeg AMF encoders present (h264_amf + hevc_amf)'; Failure = 'ffmpeg -encoders did not list h264_amf/hevc_amf (AMF headers not fetched, or --enable-amf dropped)' }
     }
+    # libvpl is one of Build-FfmpegCodecs.ps1's static codecs, built on every native amd64 lane, rocm included.
+    if (-not $CrossTarget) {
+        @{ Listing = '-encoders'; Expect = @('h264_qsv', 'hevc_qsv', 'av1_qsv'); Name = 'ffmpeg Intel QSV encoders present (h264_qsv + hevc_qsv + av1_qsv)'; Failure = 'ffmpeg -encoders did not list the QSV encoders (libvpl not built, or --enable-libvpl dropped)' }
+        @{ Listing = '-decoders'; Expect = @('h264_qsv', 'hevc_qsv'); Name = 'ffmpeg Intel QSV decoders present (h264_qsv + hevc_qsv)'; Failure = 'ffmpeg -decoders did not list h264_qsv/hevc_qsv (libvpl not built, or --enable-libvpl dropped)' }
+    }
 }
 
 function Get-SmokeInstallRoot {

@@ -19,6 +19,7 @@ on:
       - linux/scripts/ort-web-parity-ci.sh
       - linux/scripts/lib/stage-ort-web.py
       - linux/scripts/lib/ort-web-parity.lock
+      - linux/scripts/lib/data-lock-member.sh
       - shared/web/javascript/ort-web-loader.mjs
       - shared/web/javascript/ort-web-generate.mjs
       - linux/scripts/ort-web-loader-check.js

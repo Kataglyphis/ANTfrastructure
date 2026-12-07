@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fetch-data-lock.py and KataglyphisFetchData.cmake over file:// locks: cache, hash checks, atomic writes, scene stamp. See docs/data-repositories.md#the-hubs-fetcher
+# fetch-data-lock.py, data-lock-member.sh and KataglyphisFetchData.cmake over file:// locks: cache, hash checks, atomic writes, scene stamp. See docs/data-repositories.md#the-hubs-fetcher
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -155,5 +155,21 @@ t_assert_ok test -f "${w}/m4/scene/.assetant-sha256"
 line scene.tar.xz "file://${w}/nowhere/scene.tar.xz" > "${w}/gone.lock"
 t_assert_fails cmake_fetch "${w}/gone.lock" "${w}/m5"
 t_assert_contains "$(log | tr -s ' \n' ' ')" "was not fetched"
+
+t_case "data_lock_member: one checked archive of the lock, one file of it, its path on stdout"
+mkdir -p "${rel}/contract/contracts/fixtures"
+printf 'jpeg' > "${rel}/contract/contracts/fixtures/photo.jpg"
+printf 'other' > "${rel}/contract/contracts/other.json"
+tar -czf "${rel}/contract.tar.gz" -C "${rel}/contract" contracts
+{ line model.onnx; line contract.tar.gz; } > "${w}/member.lock"
+source "${TESTS_DIR}/../lib/data-lock-member.sh"
+_got="$(data_lock_member "${w}/member.lock" contract.tar.gz contracts/fixtures/photo.jpg "${w}/m" 2>/dev/null)"
+t_assert_eq "${w}/m/contracts/fixtures/photo.jpg" "${_got}" "the member's path, and nothing the fetcher logged"
+t_assert_eq jpeg "$(cat "${_got}" 2>&1)"
+t_assert_eq absent "$(test -e "${w}/m/model.onnx" && echo present || echo absent)" "only the archive it names is fetched"
+t_assert_eq absent "$(test -e "${w}/m/contracts/other.json" && echo present || echo absent)" "and only the member it names is unpacked"
+line contract.tar.gz "file://${rel}/model.onnx" | sed 's/^[0-9a-f]*/'"$(sha "${rel}/contract.tar.gz")"'/' > "${w}/bad-member.lock"
+t_assert_fails data_lock_member "${w}/bad-member.lock" contract.tar.gz contracts/fixtures/photo.jpg "${w}/m2"
+t_assert_eq absent "$(test -e "${w}/m2/contracts/fixtures/photo.jpg" && echo present || echo absent)" "a hash mismatch unpacks nothing"
 
 t_summary

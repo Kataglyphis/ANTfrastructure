@@ -447,6 +447,17 @@ on 2026-10-21 299 → 134 G (165 G), and the 2026-10-22 rerun, with every wrappe
 local, 289 → 93 G (196 G). A fresh 3-arch run needs 415 G, that rerun 265 G. The
 old gate asked for 120 G once and passed the 289 G entry.
 
+The same gate (`linux/scripts/lib-chain-runtime-disk.sh`) sizes the lane's concurrent wrapper builds. `RUNTIME_BUILD_JOBS` (default 1, in turn) asks for up
+to that many, never more than the arches. The sum above is the end state whatever the order, so concurrency adds
+only to the floor: k builds drain it k times as fast between two samples of the in-stage watch, so each build past
+the first needs another `CROSS_DISK_GUARD_GB`. The gate runs as many as fit and refuses only where one does not,
+as before. `FORCE_LOW_DISK=1` builds one at a time; a disabled gate or an unmeasured disk keeps the request. Over
+1, the chain hands `build-runtime-manifest.sh` `--parallel-archs --max-parallel-archs <k>`, and each wrapper build
+gets `BUILD_MEM_DIVISOR` from `cross_build_mem_divisor`, which hailort's compile sizes its jobs by
+([build-parallelism-memory-tuning.md](build-parallelism-memory-tuning.md)). Suites
+`test-disk-threshold-policies.sh` and `test-chain-lifecycle.sh` cover the sizing and its hand-off. Unproven on
+a chain: whether the builds outlast the uploads enough to pay (CON126).
+
 #### Pushed runtime images leave the host
 
 After the index is assembled (or after the gates with `--skip-manifest`),

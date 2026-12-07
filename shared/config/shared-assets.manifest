@@ -39,6 +39,7 @@ install-paths-native | shared/native/install_paths.hpp | runtime_support/install
 utf8-path-native | shared/native/utf8_path.hpp | runtime_support/utf8_path.hpp | exact |
 usable-cpus-native | shared/native/usable_cpus.hpp | runtime_support/usable_cpus.hpp | exact |
 file-read-native | shared/native/file_read.hpp | runtime_support/file_read.hpp | exact |
+log-level-native | shared/native/log_level.hpp | runtime_support/log_level.hpp | exact |
 ort-plugin-registration-rust | shared/rust/ort_plugin_eps.rs | runtime_support/ort_plugin_eps.rs | exact |
 loaded-module-rust | shared/rust/loaded_module.rs | runtime_support/loaded_module.rs | exact |
 isolated-helper-rust | shared/rust/isolated_helper.rs | runtime_support/isolated_helper.rs | exact |

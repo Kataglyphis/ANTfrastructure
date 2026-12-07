@@ -16,7 +16,7 @@ mount. This bucket is level 1, shared by all of them, so one host's compiles are
 | Bucket | `sccache`, no key prefix, path-style addressing; 754,214 objects (48.9 GiB) after the seed |
 | Keys | `sccache-client` (read and write on `sccache` only, for the clients) in `/root/sccache-s3-key.txt`; `sccache-evict` (the size cap's own) in `/etc/garage/evict-key.txt`; both 600 |
 | Firewall | ufw allows `3900/tcp` only on `wg0` from `<home-lan-cidr>`; the public IP has no listener on 3900 |
-| Size cap | every 10 minutes: over 60 GiB, delete least recently used first down to 90 % (54 GiB), using read times from Garage's request log ([§ 4](#4-the-size-cap)); under 25 GiB free on the disk, shrink further, down to 10 GiB. Lowered from 100 GiB on 2026-11-05, when the disk had 19 GB free. Hard bucket quotas: `sccache` 70 GiB, `release-assets` 20 GiB |
+| Size cap | every 10 minutes: over 100 GiB, delete least recently used first down to 90 % (90 GiB). Once a day, it also deletes what no build used for 60 days, using read times from Garage's request log ([§ 4](#4-the-size-cap)); under 25 GiB free on the disk, shrink further, down to 10 GiB. Back at 100 GiB since December 2026, once the Nextcloud backups left the disk. Hard bucket quotas: `sccache` 110 GiB, `release-assets` 20 GiB |
 | Disk reserve | 5 GiB of ext4 reserved blocks (`tune2fs -r 1310720`), so a non-root writer such as Garage stops before root runs out |
 | Removed | the dufs/WebDAV service that ran there first (its unit, the port 5000 rule, its data dir) |
 
@@ -204,9 +204,9 @@ backups, which nothing here limits:
 
 | Layer | Set by | Stops |
 |---|---|---|
-| `CAP_GB` (60) | `sccache-evict.service` | the bucket's normal growth, checked every 10 minutes |
+| `CAP_GB` (100) | `sccache-evict.service` | the bucket's normal growth, checked every 10 minutes |
 | `MIN_FREE_GB` (25), `FLOOR_GB` (10) | `sccache-evict.service` | other writers: under 25 GiB free the bucket gives up the shortfall plus 5 GiB, but not while a resync backlog over 1000 is still freeing earlier deletes |
-| Bucket quota | `garage bucket set-quotas sccache --max-size 70GiB` | an upload burst faster than eviction: Garage refuses the writes |
+| Bucket quota | `garage bucket set-quotas sccache --max-size 110GiB` | an upload burst faster than eviction: Garage refuses the writes |
 | Reserved blocks | `sudo tune2fs -r 1310720 <device>` | non-root writers, Garage included, at the last 5 GiB, so root can still log in and clean up |
 | Alert | `ALERT_URL`, `ALERT_EVERY_H` (6) | nothing; it tells you. Under `MIN_FREE_GB` the script writes a `warning` to the journal and POSTs the message to `ALERT_URL`, at most once per `ALERT_EVERY_H` hours |
 
@@ -244,15 +244,18 @@ Taken 2026-11-05 at 19 GB free, when the bucket was over its old cap and evictio
 Not proven live: the free-space rule, the read-time eviction and the alert have only run against stubs,
 and what a sccache client does when the quota refuses an upload was not tried.
 
+The Nextcloud backups left this disk in December 2026. They took 38 GB here. They would not
+have survived losing the disk. Nothing in this repo limited them. Now the NAS holds them.
+The cap went back to 100 GiB then. The quota went to 110 GiB. The layout capacity went to 150 GB.
+To raise the cap again, read `df` first. Then raise the layout capacity and the quota with it.
+Keep the quota 10 GiB above the cap: `garage bucket set-quotas sccache --max-size <cap + 10>GiB`.
+The age rule needs no space of its own. It only deletes what no build used in two months.
+A build that comes back after that pays for one recompile. Nothing else is lost.
+
 **Still open, for the owner:**
 
 - Delete the two snapshots left in `/srv/garage/meta/snapshots` (3.2 GB): `sudo rm -rf /srv/garage/meta/snapshots/2026-11-07T*`.
   The agent's delete guard leaves that to the owner.
-- Move the Borg backups off this disk (38 GB). They would not survive losing it, and nothing here
-  limits them. Nothing in this repo can do it.
-- Raise the cap once the disk has room. Snapshots off (5.7 GB) and Borg moved (38 GB) would carry
-  `CAP_GB=100` again with `MIN_FREE_GB` still met: read `df` first, then raise the layout capacity
-  and the quota with it (`garage bucket set-quotas sccache --max-size <cap + 10>GiB`).
 
 ## 5. Check it
 

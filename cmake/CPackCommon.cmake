@@ -276,7 +276,11 @@ set(_KATAGLYPHIS_NSIS_PATH_CHECK "${CMAKE_CURRENT_LIST_DIR}/CPackNsisPathCheck.c
 set(_KATAGLYPHIS_NSIS_SIGN_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../windows/scripts/nsis/Invoke-NsisSign.ps1")
 
 # NSIS and WiX show one licence page: LICENSE, then the MSVC runtime notice when the package carries it.
-function(kataglyphis_write_license_page out_var license notice)
+function(
+  kataglyphis_write_license_page
+  out_var
+  license
+  notice)
   set(_page "${license}")
   if(notice)
     set(_page "${PROJECT_BINARY_DIR}/kataglyphis-license-page.txt")
@@ -299,15 +303,23 @@ function(kataglyphis_nsis_sign_arguments out_var pfx)
     message(FATAL_ERROR "kataglyphis_cpack_common: NSIS_SIGN_PFX must be an absolute path; got '${pfx}'")
   endif()
   if(NOT EXISTS "${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}")
-    message(FATAL_ERROR "kataglyphis_cpack_common: the hub's signing script is missing: ${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}")
+    message(
+      FATAL_ERROR "kataglyphis_cpack_common: the hub's signing script is missing: ${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}")
   endif()
   find_program(KATAGLYPHIS_NSIS_SIGN_PWSH NAMES pwsh REQUIRED)
   get_filename_component(_script "${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}" ABSOLUTE)
   set(_nsh "${PROJECT_BINARY_DIR}/kataglyphis-nsis-sign.nsh")
   set(_logs "${PROJECT_BINARY_DIR}/nsis-sign-logs")
-  foreach(_path IN ITEMS "${pfx}" "${_script}" "${KATAGLYPHIS_NSIS_SIGN_PWSH}" "${_nsh}" "${_logs}")
+  foreach(
+    _path IN
+    ITEMS "${pfx}"
+          "${_script}"
+          "${KATAGLYPHIS_NSIS_SIGN_PWSH}"
+          "${_nsh}"
+          "${_logs}")
     if(_path MATCHES "['\"$`]")
-      message(FATAL_ERROR "kataglyphis_cpack_common: an NSIS signing path may not hold a quote, \$ or backtick: ${_path}")
+      message(
+        FATAL_ERROR "kataglyphis_cpack_common: an NSIS signing path may not hold a quote, \$ or backtick: ${_path}")
     endif()
   endforeach()
   # The password stays in MSIX_PFX_PASSWORD or MSIX_CERT_PASSWORD, which the script inherits; never on this line.

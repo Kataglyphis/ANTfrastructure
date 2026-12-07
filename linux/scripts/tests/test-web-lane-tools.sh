@@ -243,6 +243,12 @@ _out="$(WEB_LANE_TOOLS_SOURCE=native _wlt 'wlt_install_from_source wasm-pack 0.1
 t_assert_contains "${_out}" "INSTALLED"
 t_assert_eq 0 "$(_count "${_out}" '^CRATES-TOML$')" "the docs say native ships no crates metadata; legacy is the leg that does"
 
+t_case "cxxbridge installs from the cxxbridge-cmd crate, and its gate runs the cxxbridge binary"
+_out="$(WEB_LANE_TOOLS_SOURCE=native _wlt 'wlt_install_from_source cxxbridge 1.0.205 && printf "BIN %s\n" "${CARGO_HOME}"/bin/*')"
+for _want in "CARGO install --locked cxxbridge-cmd --version 1.0.205 --root " "OK: cxxbridge 1.0.205 installed from a native build" "/bin/cxxbridge" "rc=0"; do
+  t_assert_contains "${_out}" "${_want}"
+done
+
 t_case "a native build that fails its gate is fatal; a failed cargo is not"
 _out="$(WEB_LANE_TOOLS_SOURCE=native FAKE_BUILD_FACTS='needed=libc.so.6 libbz2.so.1' _install '')"
 t_assert_contains "${_out}" "ERROR: web-lane wasm-pack: cargo reported success, but the native build fails NEEDED (libbz2.so.1"

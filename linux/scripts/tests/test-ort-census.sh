@@ -566,4 +566,12 @@ t_assert_contains "$(ort_census_chain_roots)" "${_src:-unparsed}" "ORT_SRC_DIR d
 t_assert_contains "$(cat "${TESTS_DIR}/../03-media/build/onnxruntime/android/build-android.sh")" 'onnxruntime-android' "android clone dir"
 t_assert_contains "$(ort_census_chain_roots)" /opt/onnxruntime-android "and its root is declared"
 
+t_case "a bundle's default references: each chain ORT's lib/, and ORT Web's root, where its wasm builds sit"
+_refs_dir="${_work}/default-refs"
+mkdir -p "${_refs_dir}/cpu/lib" "${_refs_dir}/web"
+_out="$(_ORT_CENSUS_REFS="${_refs_dir}/cpu ${_refs_dir}/web ${_refs_dir}/absent" _ORT_CENSUS_MANIFESTS="" _ort_census_tree_args /bundle "" "")"
+t_assert_contains "${_out}" "--ref"$'\n'"${_refs_dir}/cpu/lib" "a chain ORT by its lib/"
+t_assert_contains "${_out}" "--ref"$'\n'"${_refs_dir}/web" "ORT Web by its root (OmniAccelerANT's ObservANT page, TP-W8.10)"
+t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c -- "${_refs_dir}/absent" || true)" "an absent reference is no reference"
+
 t_summary

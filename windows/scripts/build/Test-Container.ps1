@@ -802,7 +802,7 @@ int main() {
             -Finding $qnnFinding -FailMessage ($qnnFinding -join '; ')
         $amdExpected = Test-OrtAmdgpuPluginExpected -ExpectRocm "$env:EXPECT_ROCM" -ExpectSpikes "$env:EXPECT_ROCM_SPIKES" -MigraphxRoot "$env:MIGRAPHX_ROOT"
         $amdFinding = @(Get-OrtAmdgpuPluginFinding -EpRoot "$env:ORT_AMDGPU_EP_ROOT" -OrtRoot $OnnxRoot -Expected $amdExpected)
-        Assert-Test -Name "MIGraphX plugin EP contract (expected=$amdExpected: ORT_AMDGPU_EP_ROOT, migraphx-ep.dll exports, notices)" `
+        Assert-Test -Name "MIGraphX plugin EP contract (expected=${amdExpected}: ORT_AMDGPU_EP_ROOT, migraphx-ep.dll exports, notices)" `
             -Finding $amdFinding -FailMessage ($amdFinding -join '; ')
 }
 

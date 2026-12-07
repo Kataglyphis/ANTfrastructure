@@ -97,7 +97,7 @@ Describe 'Build-TorchRocmFromSource: the twin''s wiring' {
     }
 
     It 'Dockerfile.torch mounts the twin table beside the modules and passes the knob to the torch RUN only' {
-        $docker = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\Dockerfile.torch'))
+        $docker = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\Dockerfile.torch')).Replace("`r", '')
         Assert-Match '(?m)^ARG FT_TORCH_TWIN=1$' $docker 'the knob, as versions.env sets it'
         Assert-Match 'source=linux/scripts/03-media/free-threaded-twins\.txt,target=C:\\bkmnt\\free-threaded-twins\.txt `\r?\n    & ''C:\\bkmnt\\Build-TorchRocmFromSource\.ps1'' [^\r\n]*-FreeThreadedOutputDir ''C:\\torch-rocm-wheels-free-threaded''' $docker 'the torch RUN'
         Assert-Equal 1 ([regex]::Matches($docker, 'source=linux/scripts/03-media/free-threaded-twins\.txt')).Count 'no other RUN re-keys on the table'

@@ -89,6 +89,7 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 | `playbooks/update-windows.yml` | weekly, win-1: Windows Update over OpenSSH via PSWindowsUpdate (`-AcceptAll -IgnoreReboot`), reboot inline only when pending |
 | `playbooks/update-bitshake.yml` | weekly, the bitShake SmartMeterReader firmware + SMR app (HTTP-driven): a version gate (flashes only when the manifest differs), a magic-byte check and a post-flash health gate, since a failed flash kills the energy data. Procedure + traps: [HA README § bitShake](../homeassistant/README.md#the-bitshake-smartmeterreader-firmware-updates) |
 | `playbooks/backup.yml` | weekly: copies the Nextcloud AIO Borg repo, Home Assistant's newest backup and each host's secrets to the NAS ([Backups to the NAS](#backups-to-the-nas)) |
+| `playbooks/backup-github.yml` | daily, writes a set every 3 days: a whole copy of each non-archived GitHub repository of the hub's gh login, the newest 3 sets kept ([GitHub repositories on the NAS](#github-repositories-on-the-nas)) |
 | `playbooks/monitoring-agents.yml` | nightly: node_exporter as a container on every Linux host and windows_exporter on Windows, each open to pi-1 only ([monitoring](../monitoring/README.md)) |
 | `playbooks/monitoring-server.yml` | nightly, after the exporters: Prometheus, Alertmanager and Grafana beside Home Assistant, the targets written from this inventory |
 | `playbooks/bootstrap-fleet.yml` | one-time per new host: passwordless sudo for the ansible user |
@@ -150,7 +151,7 @@ update's log would then carry them.
 | Inventory `fleet` | `inventory/hosts.yml` |
 | Variable group `fleet` | turns on `ansible.posix.profile_tasks`, which ends each log with its 10 slowest tasks |
 | Task templates | one per playbook, all but `bootstrap-fleet.yml`, which asks for a password. The dry run passes `--check --diff`. |
-| Schedules | the eight above |
+| Schedules | the nine above |
 
 `scripts/semaphore-setup.sh` creates all of it over Semaphore's API and, run again, updates it in
 place: change a schedule or add a playbook in its `templates` list, never only in the UI.
@@ -225,7 +226,7 @@ onto it, and unmounts it again.
 
 | Source | On the NAS share | Encrypted by | Kept |
 | --- | --- | --- | --- |
-| Nextcloud AIO's Borg repo on srv-1 (`/root/nextcloud_aio/borg`, ~39 GB) | `nextcloud/srv-1/borg/`, a mirror | Borg (the passphrase is in srv-1's secrets bundle) | by the QTS snapshots |
+| Nextcloud AIO's Borg repo of srv-1 | `nextcloud/srv-1/borg/`, written there by AIO itself | Borg (the passphrase is in srv-1's secrets bundle) | the newest 3 archives, and the QTS snapshots |
 | Home Assistant's newest backup (`config/backups/*.tar`) | `homeassistant/` | Home Assistant's backup key | the newest 8 |
 | each host's `backup_secret_paths` | `secrets/<host>/<host>-<stamp>.tar.gz.age` | `age`, for `backup_age_recipients` | the newest 12 |
 
@@ -239,7 +240,13 @@ Not copied, on purpose: Garage's buckets (the sccache cache refills; `release-as
 re-fetched against its pinned sha256s), the Context Chat index, and the cat cams' frames. Each cam's
 settings are in [the Home Assistant README](../homeassistant/README.md#the-cat-cams).
 
-**Why pi-1 pulls**: srv-1 is on the internet and gets no NAS credential; QTS allows SSH only
+**Nextcloud writes its own.** Since December 2026 srv-1 keeps no backup on its disk. It mounts
+`nextcloud/srv-1` of the share at `/mnt/nas-nextcloud` (its fstab, the AutoBackups login in
+`/etc/nextcloud-borg/nas.credentials`), and AIO's backup location points there. The empty mount
+point is immutable, so an unmounted share fails the backup instead of filling the disk. With
+`backup_nextcloud_on_nas: true` the weekly run copies nothing for the host and only reads the repo back.
+
+**Why pi-1 pulls the rest**: srv-1 is on the internet; QTS allows SSH only
 for administrators, while SMB takes a user who can see one share; and pi-1 already logs in to
 srv-1 as root for the update.
 
@@ -338,7 +345,7 @@ was taken over. That user cannot delete a snapshot.
 The host_vars keys: `backup_nas_share`, `backup_nas_credentials`, `backup_nas_mount_opts` (extra
 CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_delay` (5 retries,
 30 s apart), `backup_age_recipients`, `backup_homeassistant` and
-`backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_aio_repo` and
+`backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_on_nas`, `backup_nextcloud_aio_repo` and
 `backup_nextcloud_aio_archives_list`, `backup_max_age_hours`, `backup_homeassistant_keep`,
 `backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
 that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/private.yml.example`.
@@ -399,6 +406,29 @@ unencrypted archive.
 
 Not covered by any test: the CIFS mount and the QTS snapshots, which live on the NAS, and a
 restore. Restore one archive of each kind by hand once a quarter.
+
+
+## GitHub repositories on the NAS
+
+Since December 2026, `playbooks/backup-github.yml` copies every GitHub repository of the gh login on pi-1 to the NAS.
+Archived ones are left out; forks are copied. In 2026-12 that is 22 repositories, about 7 GB.
+
+Semaphore starts it every night at 01:15. It writes a set only once the newest is 71 hours old. So a set comes every
+third night, and a missed night is caught up the next. The newest 3 sets stay; an older one is deleted once a new one
+is finished.
+
+pi-1 keeps a mirror clone of each repository in its own state directory. The first run cloned it all in 25 minutes; a
+later one fetches only what is new, in about 5. Each set is a plain copy of those mirrors in `github/<stamp>/`: every
+branch, tag and commit. A set gets its name only once each copy has the same branches and tags as its mirror, with
+each one's commit in it. Until then it is marked unfinished, and the next run deletes it. gh hands git the login, so a
+private repository is copied too.
+
+Issues, pull requests, releases and wikis are not in a set: they live in GitHub, not in git. The run tells
+node_exporter when the newest set was written, and `GitHubBackupStale` fires when it is older than 4 days. To write a
+set now, pass github_backup_force=true.
+
+To restore, mount the share and clone the copy from its set. To put a repository back on GitHub, push the copy
+with a mirror push.
 
 ## Checks
 

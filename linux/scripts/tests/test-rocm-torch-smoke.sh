@@ -3,41 +3,24 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-STV="${TESTS_DIR}/../06-packaging/smoke-torch-venv.sh"
-W="$(t_mktemp -d)"
-ELF="$(python3 -c 'import ctypes.util, sys; print(ctypes.util.find_library("z") or "")')"
-case "${ELF}" in /*) ;; *) ELF="$(ldconfig -p 2>/dev/null | sed -n 's/.*libz\.so\.1 .*=> //p' | head -1)" ;; esac
-[ -f "${ELF}" ] || { echo "SKIP: no libz to stand in for libamdhip64"; exit 0; }
+source "${TESTS_DIR}/torch-smoke-fixture.sh"
+ELF="${STANDIN_SO}"
 
-mkdir -p "${W}/rocm/bin" "${W}/rocm/lib" "${W}/venv/bin" "${W}/core" "${W}/other"
+mkdir -p "${W}/rocm/bin" "${W}/rocm/lib" "${W}/core" "${W}/other"
 printf '#!/usr/bin/env bash\necho 7.17.26434-0a1b2c3\n' > "${W}/rocm/bin/hipconfig"
 cp "${ELF}" "${W}/rocm/lib/libamdhip64.so.7"
 cp "${ELF}" "${W}/other/libamdhip64.so.7"
 printf 'ROCM_VERSION=10.2\nROCM_GFX_TARGETS="gfx1200;gfx1201;gfx1036"\n' > "${W}/core/versions.env"
-printf '#!/usr/bin/env bash\nexec python3 -I -c "import sys; sys.path.insert(0, sys.argv.pop(1)); exec(compile(sys.stdin.read(), \\"-\\", \\"exec\\"))" %q "$@"\n' "${W}/site" > "${W}/venv/bin/python"
-chmod +x "${W}/rocm/bin/hipconfig" "${W}/venv/bin/python"
+chmod +x "${W}/rocm/bin/hipconfig"
 
 # _site <torch version> <vision version> <arch flags> <hip lib> [extra dist]: the stand-in venv's site-packages.
 _site() {
-  rm -rf "${W}/site"; mkdir -p "${W}/site/torch"
-  cat > "${W}/site/torch/__init__.py" <<PY
-import ctypes, types
-ctypes.CDLL("$4")
-version = types.SimpleNamespace(hip="7.17.26434", rocm="10.2.0")
-_C = types.SimpleNamespace(_cuda_getArchFlags=lambda: "$3")
-PY
-  local dist ver
-  for dist in "torch=$1" "torchvision=$2" ${5:+"$5"}; do
-    ver="${dist#*=}"; dist="${dist%%=*}"
-    mkdir -p "${W}/site/${dist}-${ver}.dist-info"
-    printf 'Metadata-Version: 2.1\nName: %s\nVersion: %s\n' "${dist}" "${ver}" > "${W}/site/${dist}-${ver}.dist-info/METADATA"
-  done
+  _torch_standin "$4" 'version = types.SimpleNamespace(hip="7.17.26434", rocm="10.2.0")
+_C = types.SimpleNamespace(_cuda_getArchFlags=lambda: "'"$3"'")'
+  _dists "torch=$1" "torchvision=$2" ${5:+"$5"}
 }
-_run() {
-  bash -c 'source "$1"; '"$(t_fn_src "${STV}" _stv_vpin)"$'\n'"$(t_fn_src "${STV}" assert_rocm_torch)"$'\n'"$(t_fn_src "${STV}" _stv_verdict)"$'\n'"$(t_fn_src "${STV}" _stv_probe_rocm_torch)"$'\n''pass() { echo "PASS $*"; }; fail() { echo "FAIL $*"; }; assert_rocm_torch' \
-    _ "${TESTS_DIR}/test-harness.sh" 2>&1
-}
-export PY="${W}/venv/bin/python" VENV="${W}/venv" VERSIONS_ENV="${W}/core/versions.env" STV_ROCM_ROOT="${W}/rocm" STV_SCAN_ROOTS="${W}/venv"
+_run() { _stv_run assert_rocm_torch _stv_vpin assert_rocm_torch _stv_probe_rocm_torch; }
+export VENV="${W}/venv" VERSIONS_ENV="${W}/core/versions.env" STV_ROCM_ROOT="${W}/rocm" STV_SCAN_ROOTS="${W}/venv"
 export PYTORCH_EXTRA=pytorch-rocm10 _SCRIPT_DIR="${W}"
 _GOOD=(2.15.0+rocm10.2 0.29.2+rocm10.2 "gfx1036 gfx1200 gfx1201" "${W}/rocm/lib/libamdhip64.so.7")
 

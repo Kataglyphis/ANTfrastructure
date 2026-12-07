@@ -79,7 +79,9 @@ _wlt_fx_cargo() {
   root="${root:-${CARGO_HOME:-}}"
   [ -n "${root}" ] || { echo "fake cargo: no --root and no exported CARGO_HOME" >&2; return 1; }
   IFS=';' read -r -a facts <<< "${FAKE_BUILD_FACTS-}"
-  wlt_fx_bin "${root}/bin/${tool}" "${tool}" "${FAKE_BIN_VERSION-${ver}}" \
+  local bin="${tool}"
+  [ "${tool}" != cxxbridge-cmd ] || bin=cxxbridge
+  wlt_fx_bin "${root}/bin/${bin}" "${bin}" "${FAKE_BIN_VERSION-${ver}}" \
     "arch=${TARGET_ARCH:-riscv64}" "${facts[@]}"
   printf '"%s %s (registry+https://github.com/rust-lang/crates.io-index)" = ["%s"]\n' \
     "${tool}" "${ver}" "${tool}" >> "${root}/.crates.toml"

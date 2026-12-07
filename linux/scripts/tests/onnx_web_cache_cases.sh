@@ -27,17 +27,15 @@ cat > "${work}/build-onnxruntime.sh" <<'SH'
 set -euo pipefail
 printf 'build\n' >> "$FIXTURE_EVENTS"
 case "$FIXTURE_MODE" in fail) exit 17 ;; empty) exit 0 ;; esac
-if [ "$ORT_WASM_WEBGPU_FLAVORS" = false ]; then
-  printf '\0asm\1\0\0\0' > "$WASM_OUTPUT_DIR/ort-wasm-simd-threaded.wasm"
-else
-  for flavor in asyncify jspi; do
-    if [ "$FIXTURE_MODE:$flavor" = missing:jspi ]; then continue; fi
-    cmake="$FIXTURE_ROOT/$flavor"
-    python3 "$FIXTURE_EMITTER" --cmake-dir "$cmake" --prefix "$WASM_OUTPUT_DIR" --flavor "$flavor" --config "$WASM_CONFIG"
-    python3 "$FIXTURE_PROOF" record --prefix "$WASM_OUTPUT_DIR" --cmake-dir "$cmake" --flavor "$flavor" \
-      --source-ref "$ORT_VERSION" --source-revision 0000000000000000000000000000000000000001 --config "$WASM_CONFIG"
-  done
-fi
+builds=(cpu jsep)
+[ "$ORT_WASM_WEBGPU_FLAVORS" = false ] || builds+=(asyncify jspi)
+for flavor in "${builds[@]}"; do
+  if [ "$FIXTURE_MODE:$flavor" = missing:jspi ] || [ "$FIXTURE_MODE:$flavor" = missing-core:jsep ]; then continue; fi
+  cmake="$FIXTURE_ROOT/$flavor"
+  python3 "$FIXTURE_EMITTER" --cmake-dir "$cmake" --prefix "$WASM_OUTPUT_DIR" --flavor "$flavor" --config "$WASM_CONFIG"
+  python3 "$FIXTURE_PROOF" record --prefix "$WASM_OUTPUT_DIR" --cmake-dir "$cmake" --flavor "$flavor" \
+    --source-ref "$ORT_VERSION" --source-revision 0000000000000000000000000000000000000001 --config "$WASM_CONFIG"
+done
 SH
 _case() {
   case_root="$(t_mktemp -d)"
@@ -66,7 +64,7 @@ t_assert_fails test -e "${case_root}/output/.complete"
 t_assert_fails test -e "${case_root}/output/ort-wasm-cache.json"
 
 for required in 0 1; do
-  for mode in fail empty missing; do
+  for mode in fail empty missing missing-core; do
     t_case "required=${required}, ${mode}: a failure or partial pool cannot leave a complete marker"
     _case; _run "${required}" "${mode}"
     expected=0

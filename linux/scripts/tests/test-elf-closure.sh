@@ -175,6 +175,11 @@ _before="$(sha256sum < "${b}/bin/app")"
 t_assert_fails walk_host --relocatable --no-runpath
 t_assert_contains "$(log)" "bin/app: unpatched, and its DT_RPATH names /tools/deps/lib outside the bundle"
 t_assert_eq "${_before}" "$(sha256sum < "${b}/bin/app")" "--no-runpath patches nothing"
+b="$(bundle dead-runpath-resolves-on-host)"
+patchelf --set-rpath "${_work}/host" "${b}/bin/app"
+t_assert_ok walk_host --relocatable --no-runpath
+# A DT_RUNPATH into the build host finds nothing on the target, so the library is bundled all the same.
+t_assert_ok test -f "${b}/lib/libtop.so.1"
 
 t_case "--ldd --relocatable rejects an absolute library path outside the bundle"
 b="$(bundle absolute-ldd)"
