@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Renovate 45.19.0, and its npm lock past six Dependabot alerts
+
+- `RENOVATE_VERSION`, `renovate-npm/package.json` and its lock move together to 45.19.0, regenerated under
+  the pinned Node 24.23.0 and proven by `npm ci`.
+- Overrides: cross-spawn 7.1.1, minimatch 11.0.10 under renovate, glob 14.0.7 under cacache, rimraf 6.1.4
+  under gaxios, tar 8.0.3. `npm audit` keeps only bunyan's unreachable `mv` chain
+  ([dependency-updates.md](docs/dependency-updates.md)).
+
 ## 2026-12-07 — One C++ binding of the usable-CPUs contract
 
 - `shared/native/usable_cpus.hpp` (asset `usable-cpus-native`) holds AccelerANTgine's binding of
