@@ -246,7 +246,30 @@ t_case "every arch asks for GNU time by name, so /usr/bin/time -v can report pea
 for _a in amd64 arm64 riscv64; do
   t_assert_eq "1" "$(FAKE_ARCH="${_a}" _sdp_run skip-available | grep -cx time || true)" \
     "${_a}: a best-effort append would ship an image without it, and uid 1001 cannot apt-get it"
+  for _p in squashfs-tools libsecret-1-0; do
+    t_assert_eq "1" "$(FAKE_ARCH="${_a}" _sdp_run skip-available | grep -cx "${_p}" || true)" "${_a} asks for ${_p} by name (CON214, CON105)"
+  done
 done
+
+t_case "every arch builds cargo-expand and cxxbridge at their pins through the gated web-lane path"
+_rct="$(t_fn_src "${SUBJECT}" install_rust_codegen_tools)"
+t_assert_contains "${_rct}" 'cargo-expand:CARGO_EXPAND_VERSION'
+t_assert_contains "${_rct}" 'cxxbridge:CXXBRIDGE_CMD_VERSION'
+t_assert_contains "${_rct}" 'wlt_install_from_source'
+# [VAR=value...]: install_rust_codegen_tools with the web-lane build recorded, not run.
+_rct_run() {
+  env "$@" bash -c 'eval "$1"; load_raw_pin_if_empty() { :; }
+    wlt_install_from_source() { printf "BUILD %s %s %s\n" "$1" "$2" "${WEB_LANE_TOOLS_SOURCE}"; }
+    install_rust_codegen_tools; echo "rc=$?"' _ "${_rct}" 2>&1
+}
+t_assert_eq $'BUILD cargo-expand 1.0.129 native\nBUILD cxxbridge 1.0.205 native\nrc=0' \
+  "$(_rct_run CARGO_EXPAND_VERSION=1.0.129 CXXBRIDGE_CMD_VERSION=1.0.205)" "auto becomes native: no upstream binary exists"
+t_assert_contains "$(_rct_run CARGO_EXPAND_VERSION=1.0.129 CXXBRIDGE_CMD_VERSION=1.0.205 WEB_LANE_TOOLS_SOURCE=legacy)" \
+  "BUILD cxxbridge 1.0.205 legacy" "legacy stays the old build"
+_out="$(_rct_run CARGO_EXPAND_VERSION=1.0.129 CXXBRIDGE_CMD_VERSION=)"
+t_assert_contains "${_out}" "ERROR: CXXBRIDGE_CMD_VERSION is not pinned" "an unpinned tool stops the stage (mutation)"
+t_assert_contains "${_out}" "rc=1"
+t_assert_eq 0 "$(grep -c '^BUILD cxxbridge' <<< "${_out}" || true)" "and nothing unpinned is built"
 
 t_case "JAVA_HOME is anchored to a symlink, so a JDK bump does not silently break the ENV"
 t_needs "real symlinks (ln -s copies under Git Bash)" t_posix_symlinks

@@ -640,6 +640,13 @@ library. It can then check each text against the manifest.
 | chromedriver (amd64, arm64) | 158.0.8127.107 | [googlechromelabs.github.io/chrome-for-testing](https://googlechromelabs.github.io/chrome-for-testing/) | BSD 3-Clause (LICENSE.chromedriver and THIRD_PARTY_NOTICES.chromedriver in the zip) |
 | Android Emulator (amd64) | 37.2.12 | [developer.android.com/studio/run/emulator](https://developer.android.com/studio/run/emulator) | Android SDK License; Apache 2.0 (LICENSE), a QEMU derivative (GPLv2), per-component NOTICE.csv |
 | Android 15 (API 35) system image, Google APIs x86_64 (amd64) | 9 | [developer.android.com/studio/run/managing-avds](https://developer.android.com/studio/run/managing-avds) | Android SDK License; AOSP components under their own licences (NOTICE.txt in the image), the kernel GPLv2 |
+| Slang (`slangc`, amd64, arm64) | 2026.23.1 | [github.com/shader-slang/slang](https://github.com/shader-slang/slang) | Apache 2.0 with LLVM exception |
+| googletest source (`GOOGLETEST_SOURCE_DIR`) | 1.18.0 | [github.com/google/googletest](https://github.com/google/googletest) | BSD 3-Clause |
+| cargo-expand | 1.0.129 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
+| cxxbridge (crate cxxbridge-cmd) | 1.0.205 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
+| squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
+| libsecret (`libsecret-1-0`) | Ubuntu apt | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | LGPLv2.1+ |
+| mingw-w64 GCC (`gcc-mingw-w64-x86-64`, amd64) | Ubuntu apt | [www.mingw-w64.org](https://www.mingw-w64.org/) | GCC: GPLv3+ with the GCC runtime exception; mingw-w64 runtime: ZPL 2.1 and public domain |
 
 ### Runtime (`Dockerfile.torch`)
 
@@ -647,6 +654,10 @@ library. It can then check each text against the manifest.
 | --- | --- | --- | --- |
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
 | NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
+| auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
+| patchelf (`/opt/venv`, auditwheel's dependency) | 0.19.3.0 | [github.com/NixOS/patchelf](https://github.com/NixOS/patchelf) | GPLv3+ |
+| Playwright for Python (`/opt/venv`, amd64, arm64) | 1.65.3 | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
+| Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) | 1572 | [github.com/microsoft/playwright/tree/main/browser_patches/firefox](https://github.com/microsoft/playwright/tree/main/browser_patches/firefox) | MPL 2.0, with Playwright's patches |
 
 ### LLM Stack (`llm-stack/Dockerfile`)
 
@@ -977,6 +988,41 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://android.googlesource.com/platform/manifest>
 - **Revision:** android15-release
 - NOTICE.txt beside system.img maps each file to its licence; the goldfish kernel is in android.googlesource.com/kernel/common.
+
+### squashfs-tools (`unsquashfs`, `appimage-inspect`) — Linux Images
+
+- **Licence:** GPL-2.0-or-later
+- **Source:** <https://archive.ubuntu.com/ubuntu/>
+- **Revision:** —
+- Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
+
+### libsecret (`libsecret-1-0`) — Linux Images
+
+- **Licence:** LGPL-2.1-or-later
+- **Source:** <https://archive.ubuntu.com/ubuntu/>
+- **Revision:** —
+- Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
+
+### mingw-w64 GCC (`gcc-mingw-w64-x86-64`, amd64) — Linux Images
+
+- **Licence:** GPL-3.0-or-later WITH GCC-exception-3.1 AND ZPL-2.1
+- **Source:** <https://archive.ubuntu.com/ubuntu/>
+- **Revision:** —
+- Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
+
+### patchelf (`/opt/venv`, auditwheel's dependency) — Linux Images
+
+- **Licence:** GPL-3.0-or-later
+- **Source:** <https://pypi.org/project/patchelf/>
+- **Revision:** 0.19.3.0
+- The PyPI sdist of the pinned version carries the patchelf source its wheel is built from.
+
+### Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) — Linux Images
+
+- **Licence:** MPL-2.0
+- **Source:** <https://github.com/microsoft/playwright>
+- **Revision:** 1.65.3
+- browser_patches/firefox/UPSTREAM_CONFIG.sh at the release tag names the Firefox commit; the directory holds Playwright's patches on it.
 
 ### ccache — Linux Images
 

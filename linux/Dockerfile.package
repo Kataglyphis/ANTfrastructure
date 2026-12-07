@@ -423,6 +423,15 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
       bash /tmp/fb/install-flet-build.sh
 
+# Slang newer than the Vulkan SDK's, and googletest's source for offline FetchContent. docs/consumer-image-contract.md#slangc-and-googletest
+LABEL kataglyphis.step=pinned-dev-tools
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-pinned-dev-tools.sh,target=/tmp/pdt/install-pinned-dev-tools.sh,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    set -euo pipefail; \
+    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core bash /tmp/pdt/install-pinned-dev-tools.sh
+ENV SLANGC=/opt/slang/bin/slangc
+ENV GOOGLETEST_SOURCE_DIR=/opt/googletest/src
+
 # Last, emulator first: a Chrome bump then re-runs one small layer. docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm
 LABEL kataglyphis.step=android-emulator
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-android-emulator.sh,target=/tmp/tr/install-android-emulator.sh,ro \

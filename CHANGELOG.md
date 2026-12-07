@@ -19,6 +19,31 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Pinned consumer tools in the Linux `:latest`, each with its own contract row
+
+In source, unproved in an image; the next Linux chain's runtime smoke proves it.
+
+- Package stage: Slang `SLANG_VERSION` 2026.23.1 in `/opt/slang` (amd64, arm64; `SLANGC`), resolved
+  first by `slang-compile.sh` (CON287); googletest 1.18.0 source in `GOOGLETEST_SOURCE_DIR` (CON335,
+  Linux part); `squashfs-tools` and `libsecret-1-0` on every arch (CON214, CON105); `cargo-expand`
+  1.0.129 and `cxxbridge` (crate `cxxbridge-cmd`) built natively through the gated web-lane path on
+  every arch (CON197, CON145). New `install-pinned-dev-tools.sh`; the release sha256s were checked
+  against GitHub's asset digests.
+- Torch stage: `auditwheel` and `patchelf` in `/opt/venv` on every arch (CON190); Playwright 1.65.3
+  on amd64 and arm64 (CON137) and its Firefox 1572 in `/opt/ms-playwright`, sha-pinned, refused when
+  the wheel's `browsers.json` names another revision (CON312). WebKit is left out: its Ubuntu 26.04
+  dependencies pull the distro GStreamer runtime the image purges. Firefox rendered a page from
+  this installer on the host; WebKit failed there on missing system libraries.
+- Final stage: `appimage-inspect` lists and extracts an AppImage without running it. It refuses
+  device nodes, absolute or escaping symlinks and dot components, and caps the bytes written
+  (CON214). Its test crafts AppImages with `mksquashfs`.
+- Nine contract rows (`auditwheel rust-codegen slangc googletest playwright appimage-inspect
+  libsecret mingw flet-build`) run each tool on a real input as uid 1001. `mingw` covers CON239,
+  `flet-build` checks CON321's Android build prerequisites. Six reviewed exemption arms re-checked by
+  their own `*-present` fact. The exemption table moved from `smoke-runtime-image.sh` to
+  `runtime-consumer-contract.sh`; the smoke's frozen size falls 2361 → 2332.
+- 12 mutation recipes, each proven with `verify_mutations.py --only`.
+
 ## 2026-12-07 — The Cargo licence stager's command comes from `cmake/CargoLicenseStager.cmake`
 
 - `cmake/CargoLicenseStager.cmake` (new) names the hub's `stage-cargo-licenses.py` (`kataglyphis_cargo_license_stager`)

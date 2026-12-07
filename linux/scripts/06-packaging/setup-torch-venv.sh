@@ -362,6 +362,30 @@ dartdoc_guide_parser_requirers_met() {
   exit 1
 }
 
+# <key> <file>: one pin from the image's own copy of the pin files.
+_stv_pin() {
+  local v
+  v="$(sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1)"
+  [ -n "${v}" ] || { echo "ERROR: $1 is not pinned in $2" >&2; return 1; }
+  printf '%s' "${v}"
+}
+
+# auditwheel and its patchelf on every arch (CON190); Playwright's wheel where one exists, its browsers in their own RUN (CON137).
+install_image_python_tools() {
+  cross_skip "image python tools" && return 0
+  local core="${STV_CORE_DIR:-/opt/scripts/core}" aw pe pw
+  local -a pkgs
+  aw="$(_stv_pin PY_AUDITWHEEL_VERSION "${core}/versions.env")" || return 1
+  pe="$(_stv_pin PY_PATCHELF_VERSION "${core}/versions.env")" || return 1
+  pkgs=("auditwheel==${aw}" "patchelf==${pe}")
+  case "$(uname -m)" in
+    x86_64|aarch64) pw="$(_stv_pin PY_PLAYWRIGHT_VERSION "${core}/tool-pins.env")" || return 1; pkgs+=("playwright==${pw}") ;;
+    *) echo "NOTE: Playwright publishes no $(uname -m) wheel; ${VENV} ships without it" ;;
+  esac
+  uv pip install --python "${VENV}/bin/python" "${pkgs[@]}"
+  "${VENV}/bin/auditwheel" --version
+}
+
 cleanup_wheelhouse() {
   : "${KEEP_WHEELHOUSE:=0}"
   # Nothing after venv assembly reads /opt/wheels; KEEP_WHEELHOUSE=1 keeps it for debugging.
@@ -444,6 +468,8 @@ main() {
   _stv_mark setup_torch_app
   install_dartdoc_guide_parser
   _stv_mark install_dartdoc_guide_parser
+  install_image_python_tools
+  _stv_mark install_image_python_tools
   stage_chain_ort_wheels
   _stv_mark stage_chain_ort_wheels
   bytecompile_venv

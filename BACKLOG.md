@@ -753,7 +753,9 @@ owner carries the breakage that costs.
       Building Flet's full client needs `libsecret-1-dev` and `libmpv-dev` too, and
       `audioplayers_linux` links `-lgstreamer-1.0` without pkg-config's `-L`, so
       `/opt/gstreamer/lib/x86_64-linux-gnu` has to be on `LIBRARY_PATH` (or the plugin's CMake
-      patched). Both are moot for CON102's core-only client.
+      **In source 2026-12-07, unproved in an image:** `select_dev_packages` asks for `libsecret-1-0` by name on every
+      arch, and contract row `libsecret` loads `libsecret-1.so.0` as uid 1001. Left: the next chain's runtime smoke prints
+      `OK libsecret` on all three arches.
 - [ ] **CON106 — the app venv's `frontend` extra in `:winamd64`** [S, ★]. Owner decision 2026-10-26.
       **Read 2026-11-04:** the line appears on rocm and nvidia (2026-10-29) only. It is a literal, so also check the installed distributions on a default-lane run.
       Linux proven on the 2026-10-27 index `7d4d4129…`: APP-PARITY passes with flet, flet-desktop, flet-web
@@ -988,7 +990,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       unrepaired; the app bundle build continued. Add a compatible pinned auditwheel to
       the image, then verify wheel repair and its resulting platform tags and dependencies
       with a real consumer build. This observation does not establish that the app bundle
-      fails, nor that unrepaired wheels work on every target distribution.
+      **In source 2026-12-07, unproved in an image:** `install_image_python_tools` (`setup-torch-venv.sh`) puts
+      `auditwheel` `PY_AUDITWHEEL_VERSION` and `patchelf` `PY_PATCHELF_VERSION` into `/opt/venv` on every arch; contract
+      row `auditwheel` checks both versions and runs both CLIs. Left: the next chain's `OK auditwheel`, then an
+      OrchestrANT bundle build that repairs its wheel (platform tag and grafted libraries).
 
 - [ ] **CON191 — ship the matching oneDNN runtime and its license in the Linux image** [S, ★★]. Owner decision
       2026-11-03. Chain work. The chain ORT lists `DnnlExecutionProvider` on amd64, but `libonnxruntime_providers_dnnl.so`
@@ -2173,7 +2178,11 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       FRB 2.13.0 also invokes full Cargo metadata, including dependencies for other target
       platforms. When that failed, it failed silently and the generated Dart loader stem became
       `UNKNOWN`, breaking normal application startup even though Linux compilation succeeded.
-      OxidANT's `scripts/linux/verify-frb-bindings.py` now rejects such a stem. Left: the cargo-expand pin in the image.
+      OxidANT's `scripts/linux/verify-frb-bindings.py` now rejects such a stem.
+      **In source 2026-12-07, unproved in an image:** `CARGO_EXPAND_VERSION=1.0.129` (`tool-pins.env`), built natively on
+      every arch by `install_rust_codegen_tools` through the gated, cached web-lane path (no upstream binary exists).
+      Contract row `rust-codegen` runs `cargo expand` on a crate. Left: the next chain's `OK rust-codegen` on three arches
+      (riscv64 compiles under QEMU once, then hits the cache), an FRB generation run in the image, and the variants.
 
 - [ ] **CON196 — select the GPU ONNX Runtime reliably in consumer images** [M, ★★★].
       On 2026-10-30 both cached GPU images exported `ORT_LIB_LOCATION` pointing at
@@ -2323,7 +2332,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       jotrockenmitlocken's wasm build over 21 routes gave 38 passed, 0 failed, no console errors.
       Next: the image installs `playwright` into its venv, without its browser download (the
       script launches `CHROME_EXECUTABLE`). Then jotrockenmitlocken's `web.yml` smoke step and
-      OmniAccelerANT's web lane run the capture after the smoke test, each with its `--route` list.
+      **In source 2026-12-07, unproved in an image:** `PY_PLAYWRIGHT_VERSION=1.65.3` in `/opt/venv` on amd64 and arm64
+      (no riscv64 wheel, exempt). Contract row `playwright` launches Chromium through `CHROME_EXECUTABLE` and Firefox.
+      Left: the next chain's `OK playwright`, then the two web lanes' capture steps.
 
 - [ ] **CON147 — the web engine's fallback fonts in `:latest`, so a web build downloads none** [S, ★].
       Found 2026-10-21 with jotrockenmitlocken's emoji fix. `fetch-fallback-fonts.py` puts the 18
@@ -2360,8 +2371,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       **In source 2026-11-17:** `select_dev_packages` asks for `gcc-mingw-w64-x86-64` by name on amd64, and
       `install-rust.sh` adds `x86_64-pc-windows-gnu` there; `docs/image-decisions.md` says so. The published
       `:latest` `abb3030d…` (revision `8634dbd6`) is built from it. Left: OxidANT's push runs `clippy-windows.sh`
-      without installing (it still calls apt when mingw is missing; its uid-1001 container has no apt) and a smoke
-      row asserts both on amd64.
+      without installing (it still calls apt when mingw is missing; its uid-1001 container has no apt).
+      **Smoke row in source 2026-12-07:** contract row `mingw` builds a PE with `x86_64-w64-mingw32-gcc` and runs
+      `rustc --target x86_64-pc-windows-gnu` on amd64 (arm64 and riscv64 exempt). Left: the next chain's `OK mingw`.
 
 - [ ] **CON275 — GCC 16's `_mm_loadl_epi64` fails UBSan's alignment check** [S, ★]. Found 2026-11-15 by
       AccelerANTgine's Linux x64 GCC Debug lane (run 43707801504): UBSan reported "load of misaligned address ... for
@@ -2397,7 +2409,11 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       newer Slang. Open: a separate `SLANG_VERSION` pin with per-arch release binaries and SHA256s (Slang publishes
       linux x86_64 and aarch64, no riscv64), and which slangc `slang-compile.sh` resolves first: today
       `$VULKAN_SDK/bin/slangc`, then `PATH`. Done when OxidANT's bindless variant of `forward.slang` compiles in the
-      image to WGSL that naga validates.
+      **In source 2026-12-07, unproved in an image:** `SLANG_VERSION=2026.23.1` with per-arch SHA256s (`tool-pins.env`),
+      installed to `/opt/slang` on amd64 and arm64 by `install-pinned-dev-tools.sh` (`SLANGC`), and `slang-compile.sh`
+      resolves `$SLANGC` first. Contract row `slangc` compiles a compute shader to WGSL. Left: the next chain's `OK slangc`,
+      OxidANT's bindless `forward.slang` through naga in the image, and riscv64 (exempt; owner question: build
+      `SLANG_VERSION` from source through `vulkan.sh`'s cross build?).
 
 ## Open — Linux arm64 and riscv64
 
@@ -2411,6 +2427,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
         fresh Linux or riscv64 BB build directory compiles `cxxbridge` 1.0.205 through Corrosion. An AccelerANTgine GPU
         package check had to compile it in its container, and an OmniAccelerANT CUDA build failed installing it from an
         incomplete offline Cargo cache. Verify the pinned binary before publication.
+        **In source 2026-12-07, unproved in an image:** `install_rust_codegen_tools` builds `cxxbridge` from crate
+        `cxxbridge-cmd` `CXXBRIDGE_CMD_VERSION` on every arch through the gated web-lane path; contract row
+        `rust-codegen` runs `cxxbridge --header` on a bridge. Left: the next chain's `OK rust-codegen` and the variants.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`
@@ -3028,6 +3047,9 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       package stage; a shared helper that finds the offset, lists first, refuses absolute, `..` and escaping symlink
       entries, then extracts under `ulimit -f`, with a crafted-image test. This does not establish provenance or GPU
       readiness.
+      **In source 2026-12-07, unproved in an image:** `squashfs-tools` on every arch, `appimage-inspect`
+      (`linux/scripts/lib/appimage-inspect.sh`, on `PATH`) with `test-appimage-inspect.sh` crafting good and hostile
+      images, and contract row `appimage-inspect`. Left: the next chain's `OK appimage-inspect` on three arches.
 
 - [ ] **CON175 — prove Linux package system-library dependencies on a clean host** [M, ★★].
       On 2026-10-30 an AccelerANTgine AMD CPack prototype passed the image's ELF walk but its
@@ -3170,6 +3192,12 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **CON312 — Firefox and WebKit for Playwright in `:latest` (TP-W8.2)** [M, ★★]. After CON137 (the Python
       package without its browser download): Playwright's Firefox and WebKit builds, pinned and in the image, so the
       app's browser suites run in all three engines. Done when the image smoke opens a page in each.
+      **Firefox in source 2026-12-07, unproved in an image:** revision 1572 with both SHA256s (`tool-pins.env`), installed
+      into `/opt/ms-playwright` by `install-playwright-browsers.sh`, refused when the wheel names another revision.
+      Rendered a page on the host. **WebKit needs an owner decision:** Playwright's Ubuntu 26.04 list for it includes
+      `libgstreamer1.0-0`, `gstreamer1.0-plugins-{base,good,bad}` and `gstreamer1.0-libav`, the distro GStreamer the
+      image purges for its own (`03-media/runtime/install-deps.sh`). Ship it with the distro GStreamer beside ours, or
+      not at all. Left: that decision and the next chain's `OK playwright` (Chromium and Firefox).
 - [b] **CON313 — the libhailort packaging contract (TP-W7.3)** [M, ★]. Which libhailort files a consumer ships with
       which licence texts; the host's `hailo_pci` DKMS and video group; the flatpak device argument; the Windows
       driver (never run on a device, [hailo-support.md](docs/hailo-support.md)). x64 ships it opt-in and unverified
@@ -3257,6 +3285,9 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Python dependencies, which the wheelhouse does not cover, so a fully offline build needs them seeded or
       vendored; (4) a contract row or smoke that runs `flet-build` in the shipped image; (5) the emulator smoke
       with both cats on tract.
+      (4) in source 2026-12-07: contract row `flet-build` checks the prerequisites in the shipped image (version,
+      libpython and PyO3 config per ABI, both Rust Android targets, writable caches, the template). A full
+      `flet-build build apk` stays a lane step.
 - [ ] **CON335 — googletest in every image, so a consumer's gtest configure downloads nothing** [M, ★★★].
       Found 2026-12-01: OmniAccelerANT's plugin gtest fetches `googletest-1.18.0.tar.gz` from GitHub's release
       assets at CMake configure (`packages/kataglyphis_native_inference/{linux,windows}/CMakeLists.txt`,
@@ -3265,6 +3296,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `:winamd64` and `:winarm64` and name it in `versions.env`, so a consumer sets
       `FETCHCONTENT_SOURCE_DIR_GOOGLETEST` or `find_package(GTest CONFIG)`. Done when the plugin gtest configures
       offline in all three images.
+      **Linux in source 2026-12-07, unproved in an image:** `GOOGLETEST_VERSION=1.18.0` and `GOOGLETEST_SHA256`
+      (`tool-pins.env`), unpacked to `/opt/googletest/src` (`GOOGLETEST_SOURCE_DIR`) on every arch; contract row
+      `googletest` configures a `FetchContent` project offline with it. Left: the next chain's `OK googletest`, and the
+      Windows part: no Windows stage fetches a source tarball for consumers yet, and `:winarm64` is a bundle, so it
+      needs its own step and Pester test in the Windows final stage.
 - [ ] **CON336 — sccache serves a C++-module consumer's stale object after an imported module's layout changes** [M, ★★★].
       Found 2026-12-01 on BeschleunigerBallett `ci/claude-uploads-v2` (130a51e0): after a build of its v1, a
       `Build-Windows-Container.ps1 -FreshContainer` build had 25 C/C++ cache misses and crashed every engine start

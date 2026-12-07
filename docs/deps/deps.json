@@ -729,6 +729,73 @@
                 "ref": "android15-release",
                 "note": "NOTICE.txt beside system.img maps each file to its licence; the goldfish kernel is in android.googlesource.com/kernel/common."
               }
+            },
+            {
+              "name": "Slang (`slangc`, amd64, arm64)",
+              "var": "SLANG_VERSION",
+              "url": "https://github.com/shader-slang/slang",
+              "license": "Apache 2.0 with LLVM exception",
+              "spdx": "Apache-2.0 WITH LLVM-exception"
+            },
+            {
+              "name": "googletest source (`GOOGLETEST_SOURCE_DIR`)",
+              "var": "GOOGLETEST_VERSION",
+              "url": "https://github.com/google/googletest",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
+            },
+            {
+              "name": "cargo-expand",
+              "var": "CARGO_EXPAND_VERSION",
+              "url": "https://github.com/dtolnay/cargo-expand",
+              "license": "MIT or Apache 2.0",
+              "spdx": "MIT OR Apache-2.0"
+            },
+            {
+              "name": "cxxbridge (crate cxxbridge-cmd)",
+              "var": "CXXBRIDGE_CMD_VERSION",
+              "url": "https://github.com/dtolnay/cxx",
+              "license": "MIT or Apache 2.0",
+              "spdx": "MIT OR Apache-2.0"
+            },
+            {
+              "name": "squashfs-tools (`unsquashfs`, `appimage-inspect`)",
+              "var": null,
+              "version_fixed": "Ubuntu apt",
+              "url": "https://github.com/plougher/squashfs-tools",
+              "license": "GPLv2+",
+              "spdx": "GPL-2.0-or-later",
+              "source": {
+                "kind": "distro-archive",
+                "url": "https://archive.ubuntu.com/ubuntu/",
+                "note": "Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive."
+              }
+            },
+            {
+              "name": "libsecret (`libsecret-1-0`)",
+              "var": null,
+              "version_fixed": "Ubuntu apt",
+              "url": "https://gitlab.gnome.org/GNOME/libsecret",
+              "license": "LGPLv2.1+",
+              "spdx": "LGPL-2.1-or-later",
+              "source": {
+                "kind": "distro-archive",
+                "url": "https://archive.ubuntu.com/ubuntu/",
+                "note": "Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive."
+              }
+            },
+            {
+              "name": "mingw-w64 GCC (`gcc-mingw-w64-x86-64`, amd64)",
+              "var": null,
+              "version_fixed": "Ubuntu apt",
+              "url": "https://www.mingw-w64.org/",
+              "license": "GCC: GPLv3+ with the GCC runtime exception; mingw-w64 runtime: ZPL 2.1 and public domain",
+              "spdx": "GPL-3.0-or-later WITH GCC-exception-3.1 AND ZPL-2.1",
+              "source": {
+                "kind": "distro-archive",
+                "url": "https://archive.ubuntu.com/ubuntu/",
+                "note": "Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive."
+              }
             }
           ]
         },
@@ -749,6 +816,46 @@
               "url": "https://numpy.org/",
               "license": "BSD 3-Clause",
               "spdx": "BSD-3-Clause"
+            },
+            {
+              "name": "auditwheel (`/opt/venv`)",
+              "var": "PY_AUDITWHEEL_VERSION",
+              "url": "https://github.com/pypa/auditwheel",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
+              "name": "patchelf (`/opt/venv`, auditwheel's dependency)",
+              "var": "PY_PATCHELF_VERSION",
+              "url": "https://github.com/NixOS/patchelf",
+              "license": "GPLv3+",
+              "spdx": "GPL-3.0-or-later",
+              "source": {
+                "kind": "upstream-release",
+                "url": "https://pypi.org/project/patchelf/",
+                "ref_var": "PY_PATCHELF_VERSION",
+                "note": "The PyPI sdist of the pinned version carries the patchelf source its wheel is built from."
+              }
+            },
+            {
+              "name": "Playwright for Python (`/opt/venv`, amd64, arm64)",
+              "var": "PY_PLAYWRIGHT_VERSION",
+              "url": "https://github.com/microsoft/playwright-python",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
+              "name": "Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64)",
+              "var": "PLAYWRIGHT_FIREFOX_REVISION",
+              "url": "https://github.com/microsoft/playwright/tree/main/browser_patches/firefox",
+              "license": "MPL 2.0, with Playwright's patches",
+              "spdx": "MPL-2.0",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/microsoft/playwright",
+                "ref_var": "PY_PLAYWRIGHT_VERSION",
+                "note": "browser_patches/firefox/UPSTREAM_CONFIG.sh at the release tag names the Firefox commit; the directory holds Playwright's patches on it."
+              }
             }
           ]
         },

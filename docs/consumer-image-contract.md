@@ -129,7 +129,7 @@ so the table cannot rot in place. Each arm is re-checked by **its own** probe
 fact, named by `_consumer_exempt_fact`; `yes` is `STALE` and names the arm for
 deletion, a missing fact is `NOFACT` and never a grant.
 
-Eight arms. The first two were measured on the image shipped 2026-09-05 rather
+Fourteen arms. The first two were measured on the image shipped 2026-09-05 rather
 than argued from the build graph, the next three on the CON50 proof images of 2026-10-01:
 
 | arm | rot fact | what the image reports |
@@ -142,6 +142,10 @@ than argued from the build graph, the next three on the CON50 proof images of 20
 | `arm64:android-emulator` | `android-emulator` | no `$ANDROID_HOME/emulator`: Google publishes the Linux emulator for x86_64 hosts only |
 | `riscv64:android-emulator` | `android-emulator` | as on arm64 |
 | `riscv64:cargo-qa-tools` | `cargo-qa-tools` | none of the three tools: none publishes a riscv64 binary, and the riscv64 lanes cross-build on amd64 ([below](#the-cargo-qa-tools)) |
+| `riscv64:slangc` | `slangc-present` | no `$SLANGC`: Slang publishes x86_64 and aarch64 Linux builds only; the Vulkan SDK's source-built `slangc` stays ([below](#slangc-and-googletest)) |
+| `riscv64:playwright` | `playwright-present` | no `playwright` module: Playwright publishes no riscv64 wheel or browser |
+| `arm64:mingw`, `riscv64:mingw` | `mingw-present` | no `x86_64-w64-mingw32-gcc`: the owner took mingw for amd64 only (CON239) |
+| `arm64:flet-build`, `riscv64:flet-build` | `flet-build-present` | no `flet-build`: Flet's Android build needs the amd64-only SDK ([below](#flet-builds-android-apks-offline)) |
 
 **Open gap (2026-09-25):** the `flatpak-runtimes` and `appimage-runtime` arms are re-checked by `flutter-sdk`,
 another row's fact, because `_consumer_exempt_fact` maps every row but
@@ -290,6 +294,12 @@ claims to be good.
 
 amd64 and arm64 are untouched: they install upstream's sha-pinned musl binary
 first and reach this code only if that download fails.
+
+`cargo-expand` (`CARGO_EXPAND_VERSION`, `tool-pins.env`) and `cxxbridge` (crate `cxxbridge-cmd`,
+`CXXBRIDGE_CMD_VERSION`) publish no binary for any arch. `install_rust_codegen_tools` builds both
+through this path in `native` mode on every arch, so they get the same gate and cache; `legacy`
+still means the old `cargo install`. On riscv64 that is a QEMU compile on the first chain, then a
+cache hit.
 
 **Picking a path.** Export `WEB_LANE_TOOLS_SOURCE` before `build-cross-chain.sh` or
 the runtime helpers:
@@ -696,6 +706,81 @@ no source fallback, which would cost hundreds of crates per tool under QEMU.
   and `cargo install`s it otherwise. A plain `cargo install` would fail on these:
   `binary already exists`, since cargo did not install them. **So a consumer's hub pin
   must include this before it builds on an image that ships them.**
+
+### The pinned consumer tools
+
+Each tool below is pinned, installed in the package or torch stage, and asserted by its own
+contract row. The row runs the tool on a small input as uid 1001 and compares one `FACT` line
+with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off its pin is `BAD`.
+
+| row | what the image ships | pin | arches |
+| --- | --- | --- | --- |
+| `auditwheel` | `auditwheel` and `patchelf` in `/opt/venv` (CON190) | `PY_AUDITWHEEL_VERSION`, `PY_PATCHELF_VERSION` | all |
+| `rust-codegen` | `cargo expand` and `cxxbridge`, each run on a real crate or bridge (CON197, CON145) | `CARGO_EXPAND_VERSION`, `CXXBRIDGE_CMD_VERSION` | all |
+| `slangc` | `$SLANGC`, compiling a compute shader to WGSL (CON287) | `SLANG_VERSION` | amd64, arm64 |
+| `googletest` | `$GOOGLETEST_SOURCE_DIR`, configured offline through `FetchContent` (CON335) | `GOOGLETEST_VERSION` | all |
+| `playwright` | Playwright for Python, rendering a page in Chromium and Firefox (CON137, CON312) | `PY_PLAYWRIGHT_VERSION`, `PLAYWRIGHT_FIREFOX_*` | amd64, arm64 |
+| `appimage-inspect` | `unsquashfs` and `appimage-inspect` (CON214) | `squashfs-tools` from Ubuntu | all |
+| `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
+| `mingw` | a PE built by `x86_64-w64-mingw32-gcc`, and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
+| `flet-build` | Flet's Android build prerequisites: libpython and the PyO3 config per ABI, the Rust Android targets, writable caches, the template | `FLET_BUILD_VERSION` | amd64 |
+
+The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
+([below](#flet-builds-android-apks-offline)); the row is `SKIP` where the Android payload is off.
+
+### slangc and googletest
+
+The Vulkan SDK's `slangc` lags Slang's releases. The package stage installs Slang's own release
+at `SLANG_VERSION` into `/opt/slang` (`install-pinned-dev-tools.sh`), verified against
+`SLANG_LINUX_{X86_64,AARCH64}_SHA256`, and sets `SLANGC=/opt/slang/bin/slangc`.
+`slang-compile.sh` takes `$SLANGC` first, then `$VULKAN_SDK/bin/slangc`, then `PATH`. The release's
+`libslang-llvm.so` (150 MB, used only for host CPU targets) is left out, as in the SDK build. The
+install fails unless `slangc -version` reports the pin and emits both WGSL and SPIR-V. riscv64 has
+no release; it writes `/opt/slang/.slang-off` and keeps the SDK's `slangc`.
+
+The same step unpacks googletest `GOOGLETEST_VERSION` (`GOOGLETEST_SHA256`) to
+`/opt/googletest/src` and sets `GOOGLETEST_SOURCE_DIR`. A consumer's `FetchContent` then
+downloads nothing:
+
+```bash
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST="${GOOGLETEST_SOURCE_DIR}"
+```
+
+The Windows images do not carry it yet (BACKLOG CON335).
+
+### AppImage inspection without running it
+
+`appimage-inspect` (`linux/scripts/lib/appimage-inspect.sh`) reads an AppImage's SquashFS
+payload without executing the file. It finds the payload at the end of the ELF runtime's
+section headers, checks the `hsqs` magic, lists it with `unsquashfs -lln` and refuses device
+nodes, absolute symlinks, symlinks that leave the tree, `..` components and names it cannot
+parse. `extract` checks the listing first, writes only into a new directory, and caps the bytes
+written (default 4096 MiB) with `ulimit -f`:
+
+```bash
+appimage-inspect list MyApp.AppImage
+appimage-inspect extract MyApp.AppImage ./out 2048
+```
+
+It is a structural check, not a malware scan. An extracted binary is still untrusted.
+
+### Playwright runs Chromium and Firefox
+
+`/opt/venv` carries Playwright for Python at `PY_PLAYWRIGHT_VERSION` on amd64 and arm64.
+Chromium is the image's Chrome for Testing: pass `executable_path=os.environ["CHROME_EXECUTABLE"]`
+([§ Browser tests](#browser-tests-run-in-chrome-for-testing)). Firefox is Playwright's own build,
+installed by `install-playwright-browsers.sh` into `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`,
+readable by every user:
+
+- The revision is the one the wheel's `browsers.json` names. The step fails if
+  `PLAYWRIGHT_FIREFOX_REVISION` differs, so a Playwright bump must re-pin the revision and both
+  `PLAYWRIGHT_FIREFOX_LINUX_{X64,ARM64}_SHA256`.
+- Its system libraries come from `playwright install-deps firefox`, Playwright's own list for
+  Ubuntu 26.04.
+- **WebKit is not shipped.** Its Ubuntu 26.04 dependencies include the distro GStreamer runtime,
+  which the image purges in favour of its own build. Shipping it is an owner decision (BACKLOG CON312).
+
+riscv64 has neither the wheel nor a browser; `/opt/ms-playwright/.playwright-off` says why.
 
 ### The app venv runs OrchestrANT's Flet UIs
 
