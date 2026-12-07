@@ -534,6 +534,15 @@ retain the source-drift postcondition. A private real replay proves the old
 refusal and 12 corrected subcompilation hits; one internal step stays uncached.
 See [cache measurements and limits](build-cache-tiers.md#nvcc--hipcc).
 
+## The rocm torch sees the GPU, then fails with `hipErrorInvalidImage`
+
+download.pytorch.org's `rocm7.x` torch brought its own ROCm (`rocm-sdk` in the venv)
+and no gfx1036 kernels, so the iGPU enumerated and every kernel launch failed. The
+torch is now the chain's build against `/opt/rocm` for `ROCM_GFX_TARGETS`.
+`assert_rocm_torch` fails a torch whose arch list misses a target or that loads a
+ROCm from outside `/opt/rocm`. See
+[the one-ROCm rule](linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours).
+
 ## A cross-built plugin passes closure despite `ldd: not a dynamic executable`
 
 The old helper only searched stdout for `not found`, discarding ldd's failed

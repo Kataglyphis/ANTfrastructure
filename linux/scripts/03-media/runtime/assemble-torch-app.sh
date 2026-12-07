@@ -228,8 +228,8 @@ build_uv_sync_args() {
     case "${package_name}" in torch|torchvision) _torch_from_local_wheel=true ;; esac
   done
 
-  # torch lives only in the app's pytorch-* extras; without one the image ships torch-less.
-  if [ "${_torch_from_local_wheel}" = "false" ]; then
+  # torch lives only in the app's pytorch-* extras; the rocm one keeps its other packages beside the chain torch, which --no-install-package guards.
+  if [ "${_torch_from_local_wheel}" = "false" ] || [[ "${PYTORCH_EXTRA:-}" == pytorch-rocm* ]]; then
     case "${PYTORCH_EXTRA:-pytorch-cpu}" in
       none|"") ;;
       *) _sync_args+=(--extra "${PYTORCH_EXTRA}") ;;
@@ -523,11 +523,13 @@ enforce_torch_version_pins() {
   fi
 }
 
-# The GPU extra's download.pytorch.org line, empty for CPU; ROCm uses the pinned line, as the app's extra does.
+# The GPU extra's download.pytorch.org line, empty for CPU; ROCm has none, its torch is the chain wheel from /opt/wheels.
 _torch_pin_gpu_index() {
   case "$1" in
     pytorch-cu*)   printf '%s' "${1#pytorch-}" ;;
-    pytorch-rocm*) printf '%s' "${PYTORCH_ROCM_INDEX:?PYTORCH_ROCM_INDEX unset}" ;;
+    pytorch-rocm*)
+      printf '%s\n' "ERROR: $1 torch is not at the pins, and the ROCm torch is the chain's own build (/opt/wheels torch +rocm\${ROCM_VERSION}); nothing to fetch" >&2
+      return 1 ;;
     *)             printf '' ;;
   esac
 }

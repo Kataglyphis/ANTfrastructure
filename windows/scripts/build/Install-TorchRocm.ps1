@@ -44,6 +44,7 @@ function Get-TorchRocmPinMap {
         SDK_LIBRARIES      = 'rocm-sdk-libraries'
         SDK_DEVICE         = '*'
         SDK_DEVICE_GFX1200 = '*'
+        SDK_DEVICE_GFX1036 = '*'
     }
 }
 

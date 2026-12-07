@@ -1094,7 +1094,7 @@ are outside this change's scope):
 |---|---|---|---|
 | **rustc** (gst-plugins-rs, the monorepo's Rust) | none any more — `ENABLE_SCCACHE_RUST=1` only reaches `media_common_init` (§ 5.3 item 1) | **ON by default since 2026-08-27**, through the guarded launcher (`compiler-cache.sh:172-210`, `build-gstreamer-monorepo.sh:649-659`) | [details](#rustc-gst-plugins-rs-the-monorepos-rust) |
 | **nvcc** | `ENABLE_SCCACHE_CUDA` (`build-opencv.sh`, `30-build-native-nvidia.sh`) | **ON by default since 2026-10-17**; ORT interception proved, OpenCV classic FindCUDA bypass described below | [details](#nvcc--hipcc) |
-| **hipcc** | `ENABLE_SCCACHE_HIP` (`30-build-native-amd.sh`) | **ON by default since 2026-10-17** | [details](#nvcc--hipcc) |
+| **hipcc** | `ENABLE_SCCACHE_HIP`, decided once by `compiler_cache_gpu_launcher` (`01-core/common.sh`) for ORT's `30-build-native-amd.sh` and the ROCm torch (`build-torch-rocm-wheels.sh`) | **ON by default since 2026-10-17**; torchvision's HIP kernels stay uncached, as `cpp_extension` drops any launcher for a HIP torch | [details](#nvcc--hipcc) |
 | **C/C++** | — | shared media resolver prefers sccache, then ccache; non-x86 Torch wrapper exception below | leave the owner-directed default since 2026-08-26 (§ 5.1); both launcher resolvers pick sccache first (§ 5.2). |
 | **cross-machine tier** (`SCCACHE_MULTILEVEL_CHAIN`, webdav L2) | — | Windows lane only | [details](#cross-machine-tier-sccache_multilevel_chain-webdav-l2) |
 

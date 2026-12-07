@@ -460,8 +460,8 @@ FROM base AS app-wheelhouse
 
 ARG TARGET_ARCH
 # Without these ARGs the source build ignores versions.env and riscv64 cannot follow a pin bump.
-ARG PYTORCH_VERSION=v2.14.1
-ARG TORCHVISION_VERSION=v0.29.1
+ARG PYTORCH_VERSION=v2.15.0
+ARG TORCHVISION_VERSION=v0.29.2
 ARG IREE_VERSION=v3.14.0
 # 1 builds the riscv64 torch twin here; the final RUN's store check reads the same knob.
 ARG FT_TORCH_TWIN=1
@@ -475,40 +475,36 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
     --mount=type=bind,source=linux/scripts/patches/torchvision,target=/opt/scripts/patches/torchvision,readonly \
     --mount=type=bind,source=linux/qnn-sdk,target=/opt/scripts/qnn-sdk,readonly --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-wheelhouse \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-wheelhouse \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-wheelhouse --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-wheelhouse \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
-    case "${TARGET_ARCH:-amd64}" in \
-      amd64|arm64|riscv64) ;; \
-      *) echo "Skipping app-wheelhouse (unsupported arch ${TARGET_ARCH})"; \
-         mkdir -p /opt/app-wheels /opt/app-wheels-free-threaded; \
-         exit 0 ;; \
-    esac; \
-    if ! command -v uv >/dev/null 2>&1; then \
-      echo "WARNING: uv not found in app-wheelhouse stage; installing..."; \
-      pip3 install uv 2>/dev/null || echo "WARNING: could not install uv"; \
-    fi; \
     export PYTORCH_VERSION="${PYTORCH_VERSION}" TORCHVISION_VERSION="${TORCHVISION_VERSION}" IREE_VERSION="${IREE_VERSION}" FT_TORCH_TWIN="${FT_TORCH_TWIN}"; \
     bash /opt/scripts/frameworks/torch/build-app-wheelhouse.sh; \
-    mkdir -p /opt/app-wheels-free-threaded; \
-    if [ ! -d /opt/app-wheels ] || [ -z "$(ls -A /opt/app-wheels 2>/dev/null)" ]; then \
-        mkdir -p /opt/app-wheels; \
-        touch /opt/app-wheels/.placeholder; \
-        echo "WARNING: app wheelhouse is empty — riscv64 cross wheel builds may have failed; continuing"; \
-    fi; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
 
 LABEL kataglyphis.step=app-wheelhouse-verify
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=tmpfs,target=/tmp \
     --mount=type=bind,source=linux/scripts/03-media/runtime/verify-media-artifacts.sh,target=/opt/scripts/03-media/runtime/verify-media-artifacts.sh,readonly \
-    set -euo pipefail; \
-    bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh app-wheels
+    set -euo pipefail; bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh app-wheels
+
+# The rocm image's torch, against its one ROCm; versions.env rides the 01-core mount: docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
+FROM base AS torch-rocm-wheelhouse
+LABEL kataglyphis.step=torch-rocm-wheelhouse
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/05-frameworks/torch,target=/opt/scripts/frameworks/torch,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly \
+    --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly \
+    --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/runtime/verify-media-artifacts.sh,target=/opt/scripts/03-media/runtime/verify-media-artifacts.sh,readonly \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-torch-rocm --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-torch-rocm \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false \
+    set -euo pipefail; bash /opt/scripts/frameworks/torch/build-torch-rocm-wheels.sh; \
+    bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh torch-rocm-wheels; \
+    bash /opt/scripts/core/sccache-s3-level.sh drain
 
 # Arm NN stage (arm64 only; provides ONNX Runtime Arm NN EP)
 FROM base AS armnn
@@ -878,6 +874,8 @@ COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-web /usr/local/lib/onn
 COPY --link --from=app-wheelhouse /opt/app-wheels /opt/app-wheels
 # The free-threaded twins travel beside the GIL wheels into a store of their own: docs/consumer-image-contract.md#the-free-threaded-wheels
 COPY --link --from=app-wheelhouse /opt/app-wheels-free-threaded /opt/app-wheels-free-threaded
+COPY --link --from=torch-rocm-wheelhouse /opt/torch-rocm-wheels /opt/torch-rocm-wheels
+COPY --link --from=torch-rocm-wheelhouse /opt/torch-rocm-wheels-free-threaded /opt/torch-rocm-wheels-free-threaded
 # Dir-to-dir COPYs tolerate the empty (skipped or failed) TVM build.
 COPY --link --from=tvm /opt/tvm/wheels /opt/tvm-wheels
 COPY --link --from=tvm /opt/tvm/wheels-free-threaded /opt/tvm-wheels-free-threaded
@@ -897,7 +895,7 @@ COPY --link --from=libcamera /opt/libcamera /opt/libcamera
 COPY --chmod=755 linux/scripts/03-media/runtime /opt/scripts/03-media/runtime
 COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh linux/scripts/06-packaging/smoke-media.sh /opt/scripts/packaging/
 
-# free-threaded-store.sh expects the riscv64 torch twin while it is 1, as app-wheelhouse built it.
+# free-threaded-store.sh expects the torch twin beside a chain torch wheel (riscv64, amd64 rocm) while it is 1.
 ARG FT_TORCH_TWIN=1
 LABEL kataglyphis.step=media-runtime
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/runtime,target=/opt/scripts/03-media/runtime,readonly \

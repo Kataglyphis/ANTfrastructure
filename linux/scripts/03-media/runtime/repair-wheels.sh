@@ -193,6 +193,10 @@ for wheel in "${WHEELS_DIR}"/*.whl; do
     *none-any.whl)
       cp "${wheel}" "${REPAIRED_WHEELS_DIR}/"
       ;;
+    # A repair would graft the image's ROCm into the wheel, a second copy: docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
+    *+rocm*)
+      cp "${wheel}" "${REPAIRED_WHEELS_DIR}/"
+      ;;
     *)
       # resolute's glibc is newer than any manylinux profile; the tag is cosmetic for in-image wheels.
       if ! auditwheel repair "${wheel}" -w "${REPAIRED_WHEELS_DIR}/" 2>"${_aw_err}"; then

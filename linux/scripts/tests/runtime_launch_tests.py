@@ -196,7 +196,7 @@ class RuntimeTests(unittest.TestCase):
         for flag in ('CROSS_VARIANT=nvidia', 'ENABLE_NVIDIA=true', 'ENABLE_AMD=false', 'ENABLE_TENSORRT=true',
                      'ENABLE_DEEPSTREAM=' + ('true' if arch == 'amd64' else 'false'),
                      'CROSS_NVIDIA_SBSA=' + ('1' if arch == 'arm64' else '0'), 'CROSS_BUILD_PLATFORM=linux/amd64',
-                     'ONNX_PACKAGE=onnxruntime-gpu', 'PYTORCH_EXTRA=pytorch-cu130', 'RUNTIME_WHEELS_SOURCE=export',
+                     'ONNX_PACKAGE=onnxruntime-gpu', 'PYTORCH_EXTRA=pytorch-' + PROFILE.PYTORCH_CUDA_INDEX, 'RUNTIME_WHEELS_SOURCE=export',
                      'ARTIFACT_CONTEXT_ROOT=' + str(self.work / 'android-context'), f'RUNTIME_ANDROID_PIN_{arch}={pin}',
                      'CROSS_BUILDKIT_KEEP_GB=120', 'CROSS_IMAGE_PRUNE=0', 'PRUNE_DUP_CACHEMOUNTS=0', 'CROSS_NO_PUSH=1',
                      'RUNTIME_IMAGE_SMOKE=1', 'RUNTIME_INPUT_PREFLIGHT=1', 'WRAPPER_CONTENT_GATE=1', 'ANCESTRY_STAMP_ENFORCE=1'):

@@ -39,7 +39,7 @@ ENV SCCACHE_DIR="${SCCACHE_DIR}" `
 ENV LLAMA_CPP_HIP_HOME="C:\runtime\opt\llama.cpp-hip"
 
 # Values: versions.env (the driver forwards them; bump every LLAMA_CPP_* together). ARG only, like the migraphx stage.
-ARG ROCM_WINDOWS_GFX_FAMILY=gfx120X-all
+ARG ROCM_GFX_TARGETS="gfx1200;gfx1201;gfx1036"
 ARG LLAMA_CPP_HIP_BUILD=13043
 ARG LLAMA_CPP_HIP_COMMIT=6606b17dd38199a6320ea788536ab14007ebe60c
 ARG LLAMA_CPP_HIP_SOURCE_SHA256=ab53b854c9eb6a066eef635cc4996708b58f5e189be42943b11396e7a1ea96a3

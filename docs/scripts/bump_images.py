@@ -360,17 +360,26 @@ def spec_webdavclient(cur: str) -> SpecResult:
     return m.group(1), {}
 
 
-def spec_pytorch_rocm_index(cur: str) -> SpecResult:
-    """The newest download.pytorch.org rocmX.Y line carrying an x86_64 torch at PYTORCH_VERSION for PYTHON_VERSION's tag."""
+# The platforms an nvidia lane installs CUDA torch on: Linux amd64, Linux arm64 (SBSA) and Windows amd64.
+_CUDA_TORCH_PLATFORMS = (r"manylinux[\w.]*_x86_64", r"manylinux[\w.]*_aarch64", r"win_amd64")
+
+
+def pytorch_cuda_lines(html: str, torch: str, cp: str) -> set[str]:
+    """The cuXYZ lines whose index serves torch at `torch` for `cp` on every _CUDA_TORCH_PLATFORMS entry."""
+    per_platform = [set(re.findall(rf"torch-{re.escape(torch)}(?:\+|%2B)(cu\d+)-{cp}-{cp}-{plat}\.whl", html))
+                    for plat in _CUDA_TORCH_PLATFORMS]
+    return set.intersection(*per_platform)
+
+
+def spec_pytorch_cuda_index(cur: str) -> SpecResult:
+    """The newest download.pytorch.org cuXYZ line serving torch at PYTORCH_VERSION for PYTHON_VERSION on all three platforms."""
     env = bv.read_env()
     torch = env["PYTORCH_VERSION"].lstrip("v")
     cp = "cp" + "".join(env["PYTHON_VERSION"].split(".")[:2])
-    html = bv.http_text("https://download.pytorch.org/whl/torch/")
-    found = set(re.findall(
-        rf"torch-{re.escape(torch)}(?:\+|%2B)(rocm\d+(?:\.\d+)+)-{cp}-{cp}-manylinux[\w.]*_x86_64\.whl", html))
+    found = pytorch_cuda_lines(bv.http_text("https://download.pytorch.org/whl/torch/"), torch, cp)
     if not found:
-        raise RuntimeError(f"download.pytorch.org lists no rocm {cp} x86_64 wheel of torch {torch}")
-    return max(found, key=bv._vkey), {}
+        raise RuntimeError(f"download.pytorch.org serves no cuXYZ line with torch {torch} {cp} for x86_64, aarch64 and win_amd64")
+    return max(found, key=lambda line: int(line[2:])), {}
 
 
 # install_opensource_deps.sh's nvds_rest_server dependencies: version key, commit key, GitHub repo.

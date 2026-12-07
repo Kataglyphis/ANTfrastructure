@@ -78,8 +78,8 @@ Describe 'Install-LlamaCpp: pin parity (one build pin; HIP from source, CPU and 
 
     It 'keeps Dockerfile.rocm-llama''s ARG defaults equal to versions.env' {
         $df = Get-Content -Raw (Join-Path (Get-RepoRoot) 'windows\Dockerfile.rocm-llama')
-        foreach ($key in @($script:LlamaPinKeys) + 'ROCM_WINDOWS_GFX_FAMILY') {
-            Assert-Equal $pins[$key] ([regex]::Match($df, "(?m)^ARG $key=(\S+)\r?$").Groups[1].Value) "ARG $key"
+        foreach ($key in @($script:LlamaPinKeys) + 'ROCM_GFX_TARGETS') {
+            Assert-Equal $pins[$key] ([regex]::Match($df, "(?m)^ARG $key=(\S+)\r?$").Groups[1].Value.Trim([char]34)) "ARG $key"
         }
     }
 }
@@ -809,7 +809,7 @@ Describe 'Dockerfile.rocm-llama: rocm-only stage, two layers off PATH, closure m
     }
 
     It 'declares the HIP pins before the HIP RUN and the Vulkan pin after it, so bumping it keeps the HIP layer cached' {
-        foreach ($k in 'LLAMA_CPP_HIP_COMMIT', 'LLAMA_CPP_HIP_SOURCE_SHA256', 'LLAMA_CPP_CPU_SHA256', 'ROCM_WINDOWS_GFX_FAMILY') {
+        foreach ($k in 'LLAMA_CPP_HIP_COMMIT', 'LLAMA_CPP_HIP_SOURCE_SHA256', 'LLAMA_CPP_CPU_SHA256', 'ROCM_GFX_TARGETS') {
             Assert-Match "(?s)\nARG $k=.*Build-LlamaCppHipFromSource\.ps1' -OutputDir" $code "ARG $k precedes the HIP RUN"
         }
         Assert-Match '(?s)-Backend hip -TempDir.*\nARG LLAMA_CPP_VULKAN_SHA256=' $code 'ARG LLAMA_CPP_VULKAN_SHA256 follows the HIP RUN'

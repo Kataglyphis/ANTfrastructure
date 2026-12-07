@@ -16,6 +16,13 @@ for _e in ml-ai docs frontend; do
   t_assert_contains "${_args}" $'--extra\n'"${_e}" "extra ${_e}"
 done
 
+t_case "a chain torch drops the riscv64 backend extra, but the rocm extra stays with torch held out of it"
+_sync() { bash -c "uv() { :; }"$'\n'"${_bua//\/opt\/wheels/${_WORK}}"$'\n''declare -a a=() s=(torch torchvision); PYTORCH_EXTRA="$1" build_uv_sync_args a s; printf "%s\n" "${a[@]}"' _ "$1" 2>&1; }
+t_assert_eq 0 "$(_sync pytorch-cpu | grep -c -e '^pytorch-cpu$')" "riscv64's chain torch: no backend extra"
+_args="$(_sync pytorch-rocm10)"
+t_assert_contains "${_args}" $'--extra\npytorch-rocm10' "the rocm extra brings its other packages"
+t_assert_contains "${_args}" $'--no-install-package\ntorch\n--no-install-package\ntorchvision' "and never its own torch"
+
 t_case "VENV-SET's contract holds frontend on amd64 and arm64, and leaves it out on riscv64"
 t_assert_eq "ml-ai docs frontend" "$(_rt '_venv_contract_extras amd64')" "amd64"
 t_assert_eq "ml-ai docs frontend" "$(_rt '_venv_contract_extras arm64')" "arm64"

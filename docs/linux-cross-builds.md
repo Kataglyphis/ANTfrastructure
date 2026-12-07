@@ -971,7 +971,9 @@ lines three facts make the install non-obvious (rocm lane 2026-09-27):
    to CPU, and `--no-deps` would keep the old torch's pinned
    nvidia-cudnn/nccl/triton (they move between torch minors).
 
-CUDA resolves the same way (`+cu130`), so one code path serves both GPU lanes.
+CUDA resolves the same way (`+<PYTORCH_CUDA_INDEX>`). The ROCm line no longer reaches this install:
+its torch is the chain's own build, and `_torch_pin_gpu_index` refuses `pytorch-rocm*`
+([§ The rocm image ships one ROCm, ours](linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours)).
 
 ### The wrapper's wheelhouse: two deliveries
 

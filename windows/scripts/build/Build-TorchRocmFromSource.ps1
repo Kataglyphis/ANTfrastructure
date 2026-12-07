@@ -125,9 +125,10 @@ function Copy-TorchRocmEnv {
 }
 
 function Get-TorchRocmWheelName {
-    # The one wheel a build must leave, by its exact PEP 427 name.
+    # The one wheel a build must leave, by its exact PEP 427 name; torchvision's setup.py tags py3-none since 0.29.2.
     param([Parameter(Mandatory)][string]$Distribution, [Parameter(Mandatory)][string]$BuildVersion, [Parameter(Mandatory)][string]$PythonTag)
-    return "$Distribution-$BuildVersion-$PythonTag-$PythonTag-win_amd64.whl"
+    $tags = if ($Distribution -eq 'torchvision') { 'py3-none' } else { "$PythonTag-$PythonTag" }
+    return "$Distribution-$BuildVersion-$tags-win_amd64.whl"
 }
 
 function Assert-TorchRocmSystemLibomp {

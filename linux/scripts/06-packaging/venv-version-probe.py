@@ -60,12 +60,25 @@ SPECS = [
 ]
 
 
+def variant_for(extra_name: str) -> str:
+    """The torch local version PYTORCH_EXTRA selects; a GPU extra without its versions.env pin fails, never guesses."""
+    if extra_name == "pytorch-cpu":
+        return "cpu"
+    if extra_name.startswith("pytorch-rocm"):
+        rocm = os.environ.get("ROCM_VERSION", "")
+        if not rocm:
+            raise SystemExit(f"ERROR: PYTORCH_EXTRA={extra_name} needs ROCM_VERSION: the chain builds torch +rocm<ROCM_VERSION>")
+        return f"rocm{rocm}"
+    if extra_name.startswith("pytorch-cu"):
+        index = os.environ.get("PYTORCH_CUDA_INDEX", "")
+        if extra_name != f"pytorch-{index}":
+            raise SystemExit(f"ERROR: PYTORCH_EXTRA={extra_name} is not pytorch-<PYTORCH_CUDA_INDEX> (PYTORCH_CUDA_INDEX={index or 'unset'})")
+        return index
+    return ""
+
+
 extra = os.environ.get("PYTORCH_EXTRA", "")
-want_variant = {
-    "pytorch-cpu": "cpu",
-    "pytorch-cu130": "cu130",
-    "pytorch-rocm10": os.environ.get("PYTORCH_ROCM_INDEX", "rocm7.14"),
-}.get(extra, "")
+want_variant = variant_for(extra)
 
 
 def installed_version(import_name: str, dist_name: str) -> str | None:

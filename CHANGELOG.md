@@ -19,6 +19,37 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Torch 2.15.0, one CUDA index pin, and the rocm image's own torch on its one ROCm
+
+- `PYTORCH_VERSION` v2.15.0 and `TORCHVISION_VERSION` v0.29.2 with their source sha256s, on
+  every lane the pins reach. torchvision 0.29.2's `setup.py` tags its wheel `py3-none`; the
+  Windows wheel name and the free-threaded table follow. The Windows arm64 bundle stays at
+  torch 2.14.1 / torchvision 0.29.1: upstream ships no win_arm64 wheel of the new pair, and its
+  `WHEEL_URL_GROUPS` are held apart from `PYTORCH_VERSION`.
+- `PYTORCH_CUDA_INDEX=cu134` replaces every hard-coded `cu130`: the wrapper's GPU pair, the
+  venv probe, the launch profile and the Windows driver read it, and an unset pin fails.
+  `bump_versions.py` reports it as the newest line serving the torch pin on x86_64, aarch64 and
+  win_amd64. `consumer_pins.py` checks a consumer's CUDA extra name and every uv.lock torch row, on its release part, so riscv64's `2.15.0a0+git<sha>` source row counts as the tag.
+- The Linux rocm image builds torch and torchvision from the pinned sources against `/opt/rocm`
+  (ROCm 10.2) in a new `torch-rocm-wheelhouse` media stage (`build-torch-rocm-wheels.sh`), lean
+  first: flash and memory-efficient attention, kineto, MAGMA and triton off. `PYTORCH_ROCM_INDEX`
+  and the pytorch.org `rocm7.14` wheels, with their venv `rocm-sdk`, are gone. The stage gate
+  (`verify-media-artifacts.sh torch-rocm-wheels`), `repair-wheels.sh`'s `+rocm` skip and the
+  wrapper's `assert_rocm_torch` hold the image to one ROCm. `setup-rocm-repo.sh` adds the rand,
+  ccl, hipfile and amd-smi packages torch's `LoadHIP` needs. `Dockerfile.media` stays inside its
+  frozen budget: the app-wheelhouse RUN's mounts share lines.
+- `torch-build-lib.sh` is the riscv64 and ROCm builds' shared half: bootstrap, verified source
+  fetch (a release tag is the sha256-checked tarball, any other ref a clone) and the
+  free-threaded twin, now usable natively. `compiler_cache_gpu_launcher` (`01-core/common.sh`) is
+  the one CUDA/HIP launcher decision; ORT and the ROCm torch call it.
+- `ROCM_GFX_TARGETS="gfx1200;gfx1201;gfx1036"` is one lane-neutral pin: RDNA4 plus the RDNA2 iGPU,
+  on Linux (torch) and Windows (torch, MIGraphX, ggml-hip). Windows pins the gfx1036 device
+  wheel. `test-rocm-gfx-targets-parity.sh` holds the bash and PowerShell checks to one verdict.
+  The pinned gfx120X-all tarball's rocBLAS has no gfx1036 kernels, so on Windows the iGPU still
+  takes the Vulkan llama.cpp build.
+- AGENTS.md gains the one-ROCm rule; 23 new mutation recipes are proven, and the recipes the move
+  touched are retargeted and re-proven.
+
 ## 2026-12-07 — LiteRT-LM 0.20.1: the WebGPU accelerator and sampler are built from source
 
 - `LITERT_LM_VERSION` moves 0.18.0 → 0.20.1. 0.20 drops the prebuilt

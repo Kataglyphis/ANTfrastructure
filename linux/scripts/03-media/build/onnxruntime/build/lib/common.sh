@@ -698,19 +698,12 @@ _onnx_compiler_cache_launcher() {
   return 0
 }
 
-# ccache cannot wrap either GPU compiler; these launchers must resolve to sccache.
+# The GPU launcher as build.py's define; compiler_cache_gpu_launcher (01-core/common.sh) decides it.
 append_onnx_gpu_cache_args() {
   local -n _onnx_gpu_cache_result="$1"
-  local language="$2" enabled="ENABLE_SCCACHE_$2" launcher
-  local -A compiler=([CUDA]=nvcc [HIP]=HIP)
-  [ "${!enabled:-0}" = 1 ] || return 0
-  _onnx_compiler_cache_launcher launcher
-  case "${launcher}" in
-    *sccache*)
-      info "sccache: wrapping ${compiler[${language}]} via CMAKE_${language}_COMPILER_LAUNCHER (${launcher})"
-      _onnx_gpu_cache_result+=(--cmake_extra_defines "CMAKE_${language}_COMPILER_LAUNCHER=${launcher}") ;;
-    *) warn "sccache unavailable for ${language} caching — building uncached" ;;
-  esac
+  local launcher=''
+  compiler_cache_gpu_launcher launcher "$2"
+  [ -z "${launcher}" ] || _onnx_gpu_cache_result+=(--cmake_extra_defines "CMAKE_$2_COMPILER_LAUNCHER=${launcher}")
 }
 
 append_onnx_ccache_build_args() {

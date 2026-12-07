@@ -7,6 +7,7 @@ ORT="${TESTS_DIR}/../03-media/build/onnxruntime/build"
 for fn in install_onnx_native_dependencies _onnx_compiler_cache_launcher append_onnx_gpu_cache_args; do
   eval "$(t_fn_src "${ORT}/lib/common.sh" "${fn}")"
 done
+eval "$(t_fn_src "${TESTS_DIR}/../01-core/common.sh" compiler_cache_gpu_launcher)"
 eval "$(t_fn_src "${TESTS_DIR}/../01-core/runtime-build-fns.sh" _runtime_package_artifact_context)"
 command() {
   t_command_available_override sudo "${WITH_SUDO:-0}" "$@"

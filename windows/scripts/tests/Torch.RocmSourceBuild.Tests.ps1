@@ -25,6 +25,7 @@ Describe 'Build-TorchRocmFromSource: versions and wheel names' {
 
     It 'names the exact wheel each build must leave' {
         Assert-Equal 'torch-2.14.0+rocm10.0.0-cp314-cp314-win_amd64.whl' (Get-TorchRocmWheelName -Distribution 'torch' -BuildVersion '2.14.0+rocm10.0.0' -PythonTag 'cp314') 'torch'
+        Assert-Equal 'torchvision-0.29.2+rocm10.2.0-py3-none-win_amd64.whl' (Get-TorchRocmWheelName -Distribution 'torchvision' -BuildVersion '0.29.2+rocm10.2.0' -PythonTag 'cp315') 'torchvision is py3-none whatever the interpreter'
     }
 }
 
@@ -60,7 +61,7 @@ Describe 'Build-TorchRocmFromSource: the steps both RUNs share' {
             $script:Logged = [System.Collections.Generic.List[string]]::new()
             # Leaks a line like the real streamer does: the function under test must swallow it, not return it.
             function Invoke-TorchRocmLogged { param($CommandLine, $WorkingDir, $LogName) $script:Logged.Add("$LogName :: $CommandLine"); Write-Output 'Using Python 3.14.7 environment at: C:\x' }
-            $name = 'torchvision-0.29.0+rocm10.0.0-cp314-cp314-win_amd64.whl'
+            $name = 'torchvision-0.29.0+rocm10.0.0-py3-none-win_amd64.whl'
             $arg = @{ Python = 'py'; SourceDir = $dir; Distribution = 'torchvision'; BuildVersion = '0.29.0+rocm10.0.0'; PythonTag = 'cp314'; WorkDir = $dir; LogPrefix = 'tv'; ImportCode = 'import torchvision' }
             Assert-Throws { Install-TorchRocmBuiltWheel @arg } 'no wheel' -MessagePattern 'torchvision build left no'
             Assert-Equal 0 $script:Logged.Count 'nothing installed without the wheel'

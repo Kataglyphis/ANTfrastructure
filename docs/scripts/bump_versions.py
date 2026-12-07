@@ -91,7 +91,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_llama_cpp_hip,
     spec_mold,
     spec_ort_webgpu_dxc,
-    spec_pytorch_rocm_index,
+    spec_pytorch_cuda_index,
     spec_rocm_windows,
     spec_sqlite3_wasm,
     spec_tappas,
@@ -368,7 +368,7 @@ REPORT: list[tuple[str, Spec]] = [
     ("X265_VERSION", spec_x265),
     ("DAV1D_VERSION", spec_dav1d),
     ("X264_MESON_BRANCH", spec_x264_meson),
-    ("PYTORCH_ROCM_INDEX", spec_pytorch_rocm_index),
+    ("PYTORCH_CUDA_INDEX", spec_pytorch_cuda_index),
     ("WEBDAVCLIENT_REF", spec_webdavclient),
     ("DEEPSTREAM_VERSION", spec_deepstream),
     ("DEEPSTREAM_TENSORRT_VERSION", spec_deepstream_trt),
@@ -425,6 +425,7 @@ MANUAL = [
     "TORCH_ROCM_WINDOWS_SDK_LIBRARIES_URL", "TORCH_ROCM_WINDOWS_SDK_LIBRARIES_SHA256",
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_SHA256",
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_SHA256",
+    "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1036_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1036_SHA256",
     # Build-LitertLmBazel.ps1's bazel and git-lfs and their release digests, moved together by hand (recipe in versions.env, hub #185).
     "LITERT_LM_BAZEL_WINDOWS_VERSION", "LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256",
     "GIT_LFS_WINDOWS_VERSION", "GIT_LFS_WINDOWS_AMD64_SHA256",
@@ -442,7 +443,7 @@ MANUAL = [
 # Hand-pinned wheel stores: each <prefix>*_URL with a *_SHA256 beside it is that wheel's version, moved with the SHA.
 WHEEL_URL_GROUPS = {
     "PYTEST_WINDOWS_ARM64_": "PYTHON_VERSION's cpXY win_arm64 pytest closure at the versions OrchestrANT's x64 lock runs (CON67)",
-    "TORCH_WINDOWS_ARM64_": "cp313 win_arm64 torch stack; torch/torchvision follow PYTORCH_VERSION/TORCHVISION_VERSION",
+    "TORCH_WINDOWS_ARM64_": "cp313 win_arm64 torch stack, held apart from PYTORCH_VERSION while torchvision ships no newer win_arm64 wheel",
 }
 
 

@@ -54,6 +54,19 @@ class ProbeTests(unittest.TestCase):
         self.assertIn("versions.env build pin", failures[0])
         self.assertFalse(tolerated)
 
+    def test_variant_follows_the_gpu_pins(self):
+        with patch.dict(os.environ, {"PYTORCH_CUDA_INDEX": "cu134", "ROCM_VERSION": "10.2"}):
+            self.assertEqual(self.probe.variant_for("pytorch-cpu"), "cpu")
+            self.assertEqual(self.probe.variant_for("pytorch-cu134"), "cu134")
+            self.assertEqual(self.probe.variant_for("pytorch-rocm10"), "rocm10.2")
+            with self.assertRaisesRegex(SystemExit, "is not pytorch-<PYTORCH_CUDA_INDEX>"):
+                self.probe.variant_for("pytorch-cu130")
+        with patch.dict(os.environ, {"PYTORCH_CUDA_INDEX": "", "ROCM_VERSION": ""}):
+            with self.assertRaisesRegex(SystemExit, "PYTORCH_CUDA_INDEX=unset"):
+                self.probe.variant_for("pytorch-cu134")
+            with self.assertRaisesRegex(SystemExit, "needs ROCM_VERSION"):
+                self.probe.variant_for("pytorch-rocm10")
+
     def test_local_prerelease_matches_its_build_pin(self):
         failures, _ = self.run_package("0.15.2a0+git123", "0.15.2", [])
         self.assertFalse(failures)

@@ -498,13 +498,18 @@ bv.read_env = lambda: {"GSTREAMER_VERSION": "1.30.0", "PYTORCH_VERSION": "v2.14.
 bv.http_text = lambda url: {
     "https://gitlab.freedesktop.org/gstreamer/gstreamer/-/raw/1.30.0/subprojects/x264.wrap":
         "[wrap-git]\nurl = https://gitlab.example/x264.git\nrevision = 165.0-meson\n",
-    "https://download.pytorch.org/whl/torch/":
-        "torch-2.14.1+rocm7.2-cp314-cp314-manylinux_2_28_x86_64.whl torch-2.14.1%2Brocm7.14-cp314-cp314-manylinux_2_28_x86_64.whl "
-        "torch-2.14.1+rocm7.20-cp313-cp313-manylinux_2_28_x86_64.whl torch-2.15.0+rocm8.0-cp314-cp314-manylinux_2_28_x86_64.whl"}[url]
+    "https://download.pytorch.org/whl/torch/": " ".join(
+        f"torch-{v}{sep}{line}-{cp}-{cp}-{plat}.whl" for v, sep, line, cp, plat in (
+            *(("2.14.1", "%2B", "cu99", "cp314", p) for p in ("manylinux_2_28_x86_64", "manylinux_2_28_aarch64", "win_amd64")),
+            *(("2.14.1", "+", "cu134", "cp314", p) for p in ("manylinux_2_28_x86_64", "manylinux_2_28_aarch64", "win_amd64")),
+            ("2.14.1", "+", "cu136", "cp314", "manylinux_2_28_x86_64"), ("2.14.1", "+", "cu136", "cp314", "manylinux_2_28_aarch64"),
+            *(("2.14.1", "+", "cu138", "cp313", p) for p in ("manylinux_2_28_x86_64", "manylinux_2_28_aarch64", "win_amd64")),
+            *(("2.15.0", "+", "cu140", "cp314", p) for p in ("manylinux_2_28_x86_64", "manylinux_2_28_aarch64", "win_amd64")),
+            ("2.14.1", "+", "rocm7.14", "cp314", "manylinux_2_28_x86_64")))}[url]
 bv.ls_remote_branch_commit = lambda url, branch: f"{url}#{branch}"
 bv.WRITE_MODE = True
 print("x264", bv.spec_x264_meson("164.3108-meson"), bv.spec_x264_meson("165.0-meson"))
-print("rocm", bv.spec_pytorch_rocm_index("rocm7.2"))
+print("cuda", bv.spec_pytorch_cuda_index("cu130"))
 PY
 )"
 t_assert_contains "${_out}" "oss v1.16 open-telemetry/opentelemetry-cpp@v1.23.0" \
@@ -514,8 +519,8 @@ t_assert_contains "${_out}" "refused: install_opensource_deps.sh clones no civet
 t_assert_contains "${_out}" "derived ['CUDA_VERSION', 'DEEPSTREAM_VERSION'] 16" "the derived keys, DeepStream's OSS commits included, come from the specs' own tables"
 t_assert_contains "${_out}" "x264 ('165.0-meson', {'X264_MESON_COMMIT': 'https://gitlab.example/x264.git#165.0-meson'}) ('165.0-meson', {})" \
   "the branch is the wrap's revision at GSTREAMER_VERSION, and a new one re-pins its head commit"
-t_assert_contains "${_out}" "rocm ('rocm7.14', {})" \
-  "the newest rocm line by number (7.14 over 7.2) for PYTHON_VERSION's tag (cp314 here) at PYTORCH_VERSION, not a cp313 or a newer torch's line"
+t_assert_contains "${_out}" "cuda ('cu134', {})" \
+  "the newest cuXYZ by number (cu134 over cu99) serving all three platforms at PYTORCH_VERSION for cp314: not cu136 (no win_amd64), cu138 (cp313) or cu140 (a newer torch)"
 
 t_case "spec_shellcheck --write refreshes all three shellcheck assets, the aarch64 tarball included (offline)"
 _out="$(_bv_offline <<'PY'

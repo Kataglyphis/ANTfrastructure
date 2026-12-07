@@ -17,7 +17,7 @@ t_case "helper block extraction"
 t_assert_contains "${_iree_block}" "build_iree_wheels() {" "build_iree_wheels not in extracted block"
 t_assert_contains "${_iree_block}" "_iree_package_wheels() {" "_iree_package_wheels not in extracted block"
 eval "${_iree_block}"
-eval "$(t_fn_src "${TESTS_DIR}/../05-frameworks/torch/build-app-wheelhouse.sh" _wheelhouse_start_twin)"
+eval "$(t_fn_src "${TESTS_DIR}/../05-frameworks/torch/torch-build-lib.sh" _wheelhouse_start_twin)"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT

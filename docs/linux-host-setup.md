@@ -262,7 +262,7 @@ Each flag answers one failure, in the order they appear:
 [`linux/jetson-webcam/`](../linux/jetson-webcam/README.md) wraps this call
 around a USB-camera detection demo.
 
-The official PyTorch `cu130` wheels warn that they do not support
+The PyTorch CUDA wheels warn that they do not support
 compute capability 8.7 (Orin). A matmul and the elementwise kernels it needed
 still ran correctly, but a kernel that exists only as SASS for other
 architectures will fail. The libraries this repo builds (ORT, OpenCV, TVM)

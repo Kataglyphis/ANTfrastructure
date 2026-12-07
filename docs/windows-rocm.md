@@ -26,7 +26,7 @@ checks described here still need the bare host.
 | TVM | OpenCL runtime; ROCm codegen + runtime as a **spike** (`TVM_ROCM=1`), on a minimal LLVM of its own that carries AMDGPU | OpenCL, ROCm/HIP | spike: yes |
 | LiteRT-LM | GPU backend (WebGPU over Dawn on D3D12) | D3D12 | no |
 | ONNX Runtime | CPU + DirectML, plus the in-tree WebGPU EP as a **spike** (`ORT_WEBGPU=1`). ORT >= 1.23 has no ROCm EP | DirectML, WebGPU (Dawn on D3D12) | no |
-| PyTorch | torch 2.14.1+rocm10.1.0, torchvision 0.29.1+rocm10.1.0, built from source here for gfx1201 and gfx1200 | ROCm/HIP (AMD's runtime wheels) | no |
+| PyTorch | torch 2.15.0+rocm10.2.0, torchvision 0.29.2+rocm10.2.0, built from source here for `ROCM_GFX_TARGETS` (gfx1200, gfx1201, gfx1036) | ROCm/HIP (AMD's runtime wheels) | no |
 | App venv LiteRT | `ai-edge-litert` with its WebGPU accelerator, built from source for the pinned Python (CON91; absent until that lands) | WebGPU (Dawn on D3D12) | no |
 | llama.cpp HIP | `ggml-hip` built from source at b11583 against the image's TheRock (gfx1200, gfx1201), with the same tag's official CPU tools, `C:\runtime\opt\llama.cpp-hip` | ROCm/HIP | yes: TheRock's clang, HIP runtime, hipBLAS/rocBLAS |
 | llama.cpp Vulkan | the same build's official Windows Vulkan zip (`ggml-vulkan`), `C:\runtime\opt\llama.cpp-vulkan` | Vulkan (the sdk layer's loader) | no |
@@ -732,7 +732,7 @@ On cpu and nvidia, the Bazel command stays `build //runtime/engine:litert_lm_mai
 
 ## PyTorch on the rocm lane (torch stage)
 
-The rocm image's app venv (`C:\opt\OrchestrANT\.venv`) runs **PyTorch built from source in this repository** (owner decision 2026-09-29). It has torch 2.14.1+rocm10.1.0 and torchvision 0.29.1+rocm10.1.0 (the image interpreter's cpXY, win_amd64), built from the upstream `v2.14.1` / `v0.29.1` tags that `PYTORCH_VERSION` / `TORCHVISION_VERSION` name. They are compiled against this image's ROCm 10.1 SDK (`C:\TheRock\build`) for both GPUs of the pinned gfx120X-all family: gfx1201 (RX 9070 series) and gfx1200 (RX 9060 series). They load ROCm the way AMD's wheels do, from AMD's `rocm[libraries]` 10.1.0 runtime and a device wheel per GPU. The venv also needs `ai-edge-litert` (§ The LiteRT extra, below). The cpu and nvidia images are unchanged.
+The rocm image's app venv (`C:\opt\OrchestrANT\.venv`) runs **PyTorch built from source in this repository** (owner decision 2026-09-29). It has torch and torchvision at `PYTORCH_VERSION` / `TORCHVISION_VERSION`, built from those upstream tags as `+rocm<ROCM_WINDOWS_RELEASE>` wheels for the image interpreter. They are compiled against this image's ROCm SDK (`C:\TheRock\build`). The targets are `ROCM_GFX_TARGETS`, the pin the Linux lane builds for too: gfx1201 (RX 9070), gfx1200 (RX 9060) and gfx1036 (the Ryzen iGPU). They load ROCm the way AMD's wheels do, from AMD's `rocm[libraries]` runtime and a device wheel per GPU. The venv also needs `ai-edge-litert` (§ The LiteRT extra, below). The cpu and nvidia images are unchanged.
 
 Why here and not AMD's: AMD's Windows wheels for ROCm 10.0 stop at torch 2.13.0, and the app locks 2.14.1. torch 2.14 exists for ROCm 7.14 (pytorch.org, Linux only) and for ROCm 10.1 release candidates (`rc.repo.amd.com`), but not for 10.0.
 
@@ -759,8 +759,8 @@ The installer resolves its modules from `-ModuleRoot`, which defaults to the che
 - **The environment** (`Get-TorchRocmCommonEnv`, `Get-TorchRocmTorchEnv`):
   - `ROCM_HOME`/`ROCM_PATH` are the SDK root and `CMAKE_PREFIX_PATH` is its `lib\cmake`.
   - TheRock's `clang-cl` is CC/CXX, plus `HIP_CLANG_PATH`.
-  - `PYTORCH_ROCM_ARCH` comes from `ROCM_WINDOWS_GFX_FAMILY`, and OpenBLAS from the SDK's `lib\host-math`.
-  - `PYTORCH_BUILD_VERSION=2.14.1+rocm<release>` (`+rocm10.1.0` today) and `PYTORCH_EXTRA_INSTALL_REQUIREMENTS=rocm[libraries]==<release>`.
+  - `PYTORCH_ROCM_ARCH` comes from `ROCM_GFX_TARGETS`, and OpenBLAS from the SDK's `lib\host-math`.
+  - `PYTORCH_BUILD_VERSION=<PYTORCH_VERSION>+rocm<release>` and `PYTORCH_EXTRA_INSTALL_REQUIREMENTS=rocm[libraries]==<release>`.
   - `MAX_JOBS` allows 5 GB per job, and sccache wraps the host C/C++ when it is configured.
 - **Then** `python -m build --wheel --no-isolation`, an install into the build venv, and an `import torch` that prints the HIP version and the compiled arch list. The torch wheel is staged in `C:\torch-rocm-wheels`, and the torch tree is removed. The build venv, with torch installed, stays for the next RUN.
 - **The torchvision RUN** dot-sources the torch builder for its helpers and builds in that venv. It does not use `Start-MigraphxBuildSession`, which would reset the work dir. It adds pillow, because `import torchvision` imports PIL and torch's build requirements do not bring it. Then `setup.py bdist_wheel` (`FORCE_CUDA=1` on the GPU-less host) and an import that requires its C++ ops. `C:\torch-rocm-wheels` must then hold exactly the two wheels. Every step logs in full to the persistent `C:\sccache-logs` (`torch-rocm-*.log`, `torchvision-rocm-*.log`).
@@ -782,7 +782,7 @@ The installer resolves its modules from `-ModuleRoot`, which defaults to the che
 - **Pins.** Five files are pinned by URL + SHA256 in `versions.env` (`TORCH_ROCM_WINDOWS_<NAME>_URL` / `_SHA256`, next to `ROCM_WINDOWS_*`): AMD's `rocm` sdist, `rocm-sdk-core`, `rocm-sdk-libraries` and one device wheel per GPU. They reach the stage as ARG defaults that `sync_versions.py` keeps in step. AMD publishes no hashes and its index carries no `#sha256=` fragments, so every SHA256 is self-measured (`curl -fL <url> | sha256sum`).
 - **The built wheels** (`Get-TorchRocmBuiltWheel`): the mounted `C:\bkmnt\torch-rocm-wheels` must hold exactly one torch and one torchvision wheel, each win_amd64 and a `+rocm<release>` build. Their SHA256 is taken on the spot, so the install stays `--require-hashes`.
 - **Coupling, checked at build time.** Every AMD file must be built for `ROCM_WINDOWS_RELEASE`. The venv must be the image interpreter's `cpXY` (`PYTHON_VERSION`). The app lock's torch/torchvision must be the release this build made, so a torch move in the app needs `PYTORCH_VERSION`/`TORCHVISION_VERSION` and their commits to follow. **Bump the whole `TORCH_ROCM_WINDOWS_*` block with `ROCM_WINDOWS_RELEASE`.**
-- **One device wheel per GPU.** `TORCH_ROCM_WINDOWS_SDK_DEVICE[_<GFX>]` names the GPU (`Get-TorchRocmGpuTarget`). The unsuffixed one is gfx1201; gfx1200 uses `_GFX1200`.
+- **One device wheel per GPU.** `TORCH_ROCM_WINDOWS_SDK_DEVICE[_<GFX>]` names the GPU (`Get-TorchRocmGpuTarget`). The unsuffixed one is gfx1201; gfx1200 and gfx1036 use `_GFX1200` and `_GFX1036`.
 - **rocBLAS coverage.** Before any download, every GPU the image's rocBLAS ships kernels for (`%HIP_PATH%\bin\rocblas\library\TensileLibrary_lazy_<gfx>.dat`, the files `rocm-checks\LlamaCpp.ps1` reads too) must have a device pin (`Assert-TorchRocmGpuCoverage`). Pinning more GPUs is allowed. A `ROCM_WINDOWS_GFX_FAMILY` change therefore fails the torch stage until the device pins follow.
 - **Offline install.** Pinned files are cached by hash on the torch stage's uv cache mount (`C:\uvcache\torch-rocm\<sha256>\<file>`) and re-hashed before reuse. Each is downloaded to its cache path directly, never as a `.part` renamed into place. On the mount that rename failed with `Could not find a part of the path` for the first wheel with a 68-character name, after two shorter ones had moved fine (2026-09-25). That is the create-then-rename class of [windows-build-lanes.md § Run-side wcifs symptoms](windows-build-lanes.md#run-side-wcifs-symptoms-process-isolation). A partial file is never used: a failed download deletes what it wrote, and every reuse re-hashes. The install is `uv pip install --force-reinstall --no-deps --no-index --no-build-isolation --require-hashes`. No index is contacted and nothing is resolved. The `rocm` sdist builds on the venv's setuptools (83.0.0 from the app lock).
 - **The no-GPU trap.** The `rocm` sdist's `setup.py` calls `offload-arch` to choose a GPU family. The build container has no GPU (TheRock's `offload-arch.exe` sits in `lib\llvm\bin`, which stays off PATH). The installer sets `ROCM_SDK_TARGET_FAMILY` to the first pinned GPU, gfx1201. That variable takes exactly one GPU, but it only fills the sdist's generic `device` extra, and `--no-deps` never reads it; the pinned per-GPU wheels stand in for AMD's per-GPU extras. `ROCM_BOOTSTRAP_DISABLE_DETECTION=1` is set too. The source build sets the same two for its build venv.
@@ -795,7 +795,7 @@ The installer resolves its modules from `-ModuleRoot`, which defaults to the che
 - a non-empty `torch.version.hip`
 - `torch.version.rocm` and `rocm_sdk` equal to the release
 - the runtime and device packages at the release
-- torch compiled for every GPU rocBLAS serves (`torch._C._cuda_getArchFlags()`, build-time data), and a `rocm-sdk-device-<gfx>` for each (gfx1200 and gfx1201)
+- torch compiled for every GPU rocBLAS serves (`torch._C._cuda_getArchFlags()`, build-time data), and a `rocm-sdk-device-<gfx>` for each (gfx1200, gfx1201 and gfx1036)
 - the chain onnxruntime still imports and lists `DmlExecutionProvider`
 - `ai_edge_litert.interpreter` imports, and `libLiteRtWebGpuAccelerator.dll` loads with `LiteRtAcceleratorImpl` resolved
 - every unconditional requirement of `ai-edge-litert` is installed; on the host, the import alone did not catch a missing `ml_dtypes`
@@ -857,12 +857,12 @@ build here, built against this image's ROCm, and upstream's prebuilt Vulkan buil
 [§ The Vulkan build](#the-vulkan-build-cruntimeoptllamacpp-vulkan).
 
 **What it adds.** The rocm image carries llama.cpp b11583 with a HIP backend built here, in `C:\runtime\opt\llama.cpp-hip`, which `LLAMA_CPP_HIP_HOME` names. It contains:
-- `ggml-hip.dll`, about 129 MB, built from the tag's source (`LLAMA_CPP_HIP_COMMIT`, archive `LLAMA_CPP_HIP_SOURCE_SHA256`) with TheRock's AMD clang, for gfx1200 and gfx1201;
+- `ggml-hip.dll`, about 129 MB, built from the tag's source (`LLAMA_CPP_HIP_COMMIT`, archive `LLAMA_CPP_HIP_SOURCE_SHA256`) with TheRock's AMD clang, for every `ROCM_GFX_TARGETS` entry;
 - `llama-server.exe`, `llama-cli.exe`, `llama.exe` and the other tools, and the CPU `ggml-cpu-*.dll` variants: the tag's official `llama-b<build>-bin-win-cpu-x64.zip` (`LLAMA_CPP_CPU_SHA256`).
 
 That is how upstream composes its own `win-rocm` zip: release.yml's `windows-rocm` job builds only `--target ggml-hip`, and the release's merge step adds the `windows-cpu` zip's tools. Two things differ:
 - **No bundled HIP runtime.** Upstream ships `amdhip64_7.dll`, `rocm_kpack.dll` and `amd_comgr.dll` beside the exes (llama.cpp#26929). Here nothing of ROCm's sits in the directory: `ggml-hip.dll` loads the image's TheRock runtime, hipBLAS and rocBLAS from `C:\TheRock\build\bin`, last on PATH.
-- **Two GPUs, not twenty.** `GPU_TARGETS` comes from `ROCM_WINDOWS_GFX_FAMILY` (`gfx120X-all` = gfx1200;gfx1201), the GPUs the tarball's rocBLAS and hipBLASLt have kernels for. Upstream's DLL carries 20 targets and weighs 973 MB.
+- **Three GPUs, not twenty.** `GPU_TARGETS` is `ROCM_GFX_TARGETS` (gfx1200;gfx1201;gfx1036). Upstream's DLL carries 20 targets and weighs 973 MB.
 
 **Why from source (owner decision 2026-10-07).** Upstream still builds against TheRock 10.0.0 (release.yml `windows-rocm`, `ROCM_VERSION: "10.0.0"`, at b11472 and still at b11583), and every build ships only a `win-rocm-10.0` zip. Its `ggml-hip.dll` and bundled runtime cannot serve a 10.1 image.
 
@@ -902,7 +902,7 @@ Measured 2026-10-07 at b11472 in a `:winamd64` container with TheRock 10.1.0 ins
 
 **Limits.**
 - **Nothing proves a kernel runs.** Microsoft documents DirectX acceleration on supported Windows container bases and excludes Server Core and Nano Server. HIP execution needs the bare host; the earlier 26100/26200 experiment is historical ([windows-build-resources.md](windows-build-resources.md)).
-- **RDNA4 only.** `ggml-hip.dll` carries device code for gfx1200 and gfx1201 alone, the GPUs the gfx120X-all tarball's rocBLAS/hipBLASLt serve. Any other AMD GPU (for example a gfx1036 iGPU) takes the Vulkan build.
+- **gfx1036 has device code, not rocBLAS.** The pinned gfx120X-all tarball's rocBLAS and hipBLASLt carry no gfx1036 kernels. A hipBLAS call on the iGPU fails. The multiarch tarball covers it, at about 5.6 GB against 2.8 GB. Until the image pins that, the iGPU takes the Vulkan build.
 - **On a bare host the driver's runtime wins.** With no bundled copy, the loader takes Adrenalin's System32 `amdhip64_7.dll` before TheRock's on PATH (llama.cpp#26929). The image has no System32 copy. Whether a given driver's runtime serves TheRock 10.1's hipBLAS is unproven.
 - **Driver floor unknown.** The minimum Adrenalin driver for TheRock 10.1.0's HIP 7.16 runtime is not known.
 - **The frontend is upstream's binary.** The tools and CPU backends are the pinned CPU zip, built by upstream with VS's clang; only `ggml-hip.dll` is compiled here. A full source build would lose the server's web UI and HTTPS, which upstream fetches unpinned at build time.
@@ -1032,7 +1032,7 @@ The MIGraphX stage leaves ORT and GenAI untouched. On this lane they are built w
 How it is built (`Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, helpers in `WindowsMigraphx.Common.psm1`):
 
 - **Two compilers, on purpose.** MIGraphX has HIP device code, and the hub's clang-cl has no AMDGPU backend. MIGraphX therefore compiles with TheRock's `lib\llvm\bin\clang++.exe`, passed by absolute path; `lib\llvm\bin` never goes on PATH. Its host-only deps (abseil 20250512.0, protobuf v30.0, msgpack-c cpp-3.3.0, SQLite 3.50.4) build with clang-cl, as upstream's Windows CI does. The EP is host-only C++ and builds with clang-cl.
-- **Targets are explicit.** `GPU_TARGETS` comes from `ROCM_WINDOWS_GFX_FAMILY` (`gfx120X-all` = `gfx1200;gfx1201`), never from a host probe.
+- **Targets are explicit.** `GPU_TARGETS` is `ROCM_GFX_TARGETS`, checked by `Get-RocmGpuTargetList`, never a host probe. The Linux torch build checks the pin with the same rule (`test-rocm-gfx-targets-parity.sh`).
 - **Configuration no upstream CI builds.** rocMLIR is not in the TheRock tarball, so `MIGRAPHX_ENABLE_MLIR=OFF`. That costs the rocMLIR fusions (performance, not correctness). Also used: `BUILD_DEV=OFF` (hiprtc JIT), composable_kernel off, CMake 4.4.3, TheRock 10.1. Upstream's only Windows CI is build-only: gfx942, `BUILD_DEV=On`, ROCm 7.13.
 - **CRT.** MIGraphX and its deps are `/MD`. The EP is `/MT`, as upstream forces it; it talks to ORT and MIGraphX only through C APIs.
 - **Plugin lifetime.** The pinned `58afd43b` SDK deletes a nonvirtual `OrtNodeComputeInfo` base and retains a borrowed kernel-registry pointer. Windows consumes the same two patches owned by `linux/scripts/03-media/build/onnxruntime/build/patches/`: typed virtual node cleanup with all six C-base callback adjustments, then an owned registry serialized by a mutex and destroyed before data transfer. `Invoke-OrtAmdgpuEpSourcePatch` requires both before dependency setup/configure; missing or stale patches fail. The EP RUN mounts each file separately and passes `-PatchDir C:\bkmnt\ort-amdgpu-patches`; direct repository invocation defaults to the canonical Linux patch directory. These mounts do not re-key the earlier MIGraphX compilation. Native Windows Clang 23.1.5 controls reproduce the original ASan type mismatch and registry ownership failure, then pass 11 node and 41 registry checks with the unchanged patches ([recorded evidence](https://github.com/Kataglyphis/ANTfrastructure/issues/249#issuecomment-6793737641)). Those source-extracted C ABI/fake-registry controls do not prove the full SDK, production module or GPU inference. The final image and hardware acceptance remain required.

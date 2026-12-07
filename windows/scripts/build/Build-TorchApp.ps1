@@ -9,7 +9,7 @@ param(
     [string]$AppDir = 'C:\opt\OrchestrANT',
     [string]$WheelDir = 'C:\runtime\wheels',
     [ValidateSet('install', 'verify', 'all')][string]$Mode = 'all',
-    # Torch backend extra, the only place the app declares torch: pytorch-cpu (default), pytorch-cu130, ...; 'none' disables.
+    # Torch backend extra, the only place the app declares torch: pytorch-cpu (default), pytorch-<PYTORCH_CUDA_INDEX>, ...; 'none' disables.
     [string]$PytorchExtra = '',
     [string]$OrtCensusPath = ''
 )

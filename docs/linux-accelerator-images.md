@@ -83,7 +83,7 @@ What the variant changes, all in `build-cross-chain.sh` / `stage-defs.sh`:
 - **The runtime lane budgets 280 GB per arch** (`CROSS_RUNTIME_LANE_GB`), not 165. A rocm lane
   filled 225 GB free and failed `failed to extract layer`. Its wrapper is about 100 GB unpacked.
   The smoke unpacks a second copy beside it.
-- The wrappers take `onnxruntime-gpu` + `pytorch-cu130` unless you pin
+- The wrappers take `onnxruntime-gpu` + `pytorch-<PYTORCH_CUDA_INDEX>` (`pytorch-cu134`) unless you pin
   `ONNX_PACKAGE` / `PYTORCH_EXTRA`, and only that one onnxruntime flavour: the
   amd64 CPU `onnxruntime_dnnl` wheel is pruned from a GPU venv. Both flavours' `cp3XYt`
   twins stay in `/opt/wheels-free-threaded`, and an X.Yt venv takes the one its GIL store names
@@ -124,7 +124,7 @@ every stage as build-args. Change them there, not per command. The apt forms
 | GStreamer nvcodec | Auto-detected (off in builds) | Always enabled |
 | ORT native EP | CPU only | CPU + CUDA + cuDNN (+ TensorRT when enabled) |
 | ORT Python Package | `onnxruntime` (the `ONNX_PACKAGE` ARG default in `linux/Dockerfile.torch`) | `onnxruntime-gpu` (via `ONNX_PACKAGE`) |
-| PyTorch Extra | `pytorch-cpu` | `pytorch-cu130` (via `PYTORCH_EXTRA`) |
+| PyTorch Extra | `pytorch-cpu` | `pytorch-<PYTORCH_CUDA_INDEX>` (via `PYTORCH_EXTRA`) |
 | ORT output dir | `/usr/local/lib/onnxruntime-cpu` | Both cpu and `/usr/local/lib/onnxruntime-gpu` |
 | Image tag | `:latest` (3-arch manifest) | `:latest-nvidia` (manifest, amd64 only) |
 
@@ -548,7 +548,7 @@ them there and the stage passes media through.
 With `ENABLE_NVIDIA=true` the package copies the CUDA toolkit, cuDNN and NCCL
 out of the media artifact (`copy-media-payloads.sh`), puts `nvcc` on `PATH`,
 and fails when the toolkit is missing. The wrapper then resolves
-`ONNX_PACKAGE=onnxruntime-gpu` and `PYTORCH_EXTRA=pytorch-cu130` unless an
+`ONNX_PACKAGE=onnxruntime-gpu` and `PYTORCH_EXTRA=pytorch-${PYTORCH_CUDA_INDEX}` unless an
 operator pinned them, and its own gates assert `torch.version.cuda` and
 `CUDAExecutionProvider`. A `--no-push` run hands the wrapper the android wheels
 as a directory context; why not an OCI one is in
@@ -563,7 +563,7 @@ USB-camera object detection at 30 fps with 13 ms GPU inference.
 
 ### Known limits
 
-- The official PyTorch `cu130` wheels warn that they do not target compute
+- The official PyTorch CUDA wheels (`PYTORCH_CUDA_INDEX`) warn that they do not target compute
   capability 8.7. What was run worked; a kernel with no Orin code will fail.
   ORT, OpenCV and TVM are built here with native `sm_87`.
 - No TensorRT on this lane (see `ENABLE_TENSORRT`).
@@ -633,7 +633,7 @@ cuDNN, NCCL and TensorRT from the target multiarch dir only, and reads every shi
 machine (`CUDA payload arch gate: N ELF files, 0 not the target's`; a host binary fails the copy).
 The chain no longer stops at android: `CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 … --from-stage
 runtime --target-arches arm64` runs the runtime lane (base, package, torch wrapper with the
-`cu130` aarch64 wheels, smokes under QEMU; `setup-rootless-binfmt.sh --arches arm64` registers the
+`PYTORCH_CUDA_INDEX` aarch64 wheels, smokes under QEMU; `setup-rootless-binfmt.sh --arches arm64` registers the
 emulator without sudo). A non-amd64 package gets `ENABLE_DEEPSTREAM=false`, as its media stage did.
 `CROSS_RUNTIME_SKIP_MANIFEST=1` pushes the children and leaves `:latest-nvidia` alone: the
 completeness gate refuses an arm64-only index against the published amd64 one, so joining both
@@ -1202,13 +1202,10 @@ Same variant rules as NVIDIA (starts at `gpu`, own state, one chain at a time),
 plus: **amd64 only** — any other `--target-arches` is refused. The runtime lane
 copies `/opt/rocm` into the package (`copy-media-payloads.sh`
 `copy_rocm_payload`; `publish_rocm_ld_path` writes `/etc/ld.so.conf.d/000-rocm.conf`), and the wrappers
-take the CPU `onnxruntime` wheel, AMD's plugin EP and the app's `pytorch-rocm10` extra. That extra reads
-the same wheel line as the pinned `PYTORCH_ROCM_INDEX` (`rocm7.14`, the newest
-carrying torch 2.14 for cp314 — there is no rocm10 line), so
-`assemble-torch-app.sh`'s re-install of the `PYTORCH_VERSION` pair from it (with
-deps, so `triton-rocm` moves with it) only acts if the two drift. The extra was
-`pytorch-rocm71` up to OrchestrANT v0.0.28; the wrapper builds the app's
-`develop` since 2026-09-29
+take the CPU `onnxruntime` wheel, AMD's plugin EP, the chain's own ROCm torch and the app's
+`pytorch-rocm10` extra for its other packages
+([§ The rocm image ships one ROCm, ours](#the-rocm-image-ships-one-rocm-ours)). The wrapper
+builds the app's `develop`
 ([`linux-cross-builds.md`](linux-cross-builds.md#the-app-the-wrapper-builds)).
 
 ### MIGraphX source-prefix loader paths
@@ -1953,30 +1950,53 @@ sudo nerdctl run --rm -it --device=/dev/kfd --device=/dev/dri \
 
 **The ROCm roots.** The wrapper sets `ROCM_PATH=/opt/rocm` and `HIP_PATH=/opt/rocm` and appends
 `/opt/rocm/bin` to `PATH`; outside the rocm variant they are empty (`Dockerfile.package`, CON31).
-The image holds two ROCm stacks:
-
-| Stack | Used by |
-| --- | --- |
-| `/opt/rocm` → `core-10.1` (HIP 7.16.26385), MIGraphX 2.18 in `extras-10` | ORT's MIGraphX EP (through `000-rocm.conf`), GStreamer's `hip` plugin, every HIP build |
-| `rocm-sdk` 7.14.1 in `/opt/venv` (HIP 7.14.60850), from torch's `rocm7.14` wheels | torch at run time. Its `hipcc`, `hipconfig`, `rocminfo` and `amd-smi` shims come first on `PATH` |
-
-The venv's shims follow `ROCM_PATH`. Measured on the published image (`sha256:a5d68fbe…`, built
-2026-10-09) on 2026-10-21: without the roots, `hipcc` compiles with the venv's clang 23 and cannot
-link (`ld.lld: error: cannot open …/_rocm_sdk_core/lib/libamdhip64.so`; the venv SDK has no devel
-files). With them it builds with `/opt/rocm`'s clang 24. `torch.utils.cpp_extension.ROCM_HOME`
-follows as well, so a torch extension compiles against HIP 7.16 and runs on torch's HIP 7.14.
+ORT's MIGraphX EP, GStreamer's `hip` plugin, torch and every HIP build use the same `/opt/rocm`
+([§ The rocm image ships one ROCm, ours](#the-rocm-image-ships-one-rocm-ours)), so
+`torch.utils.cpp_extension.ROCM_HOME` and the HIP torch runs on agree.
 
 **A GPU run on a Windows host** (2026-10-21, Rancher Desktop's WSL VM). WSL has no `/dev/kfd`;
-ROCm reaches the GPU through `/dev/dxg` and `librocdxg`, which both stacks ship. Run with
+ROCm reaches the GPU through `/dev/dxg` and `librocdxg`, which `/opt/rocm` ships. Run with
 `--device /dev/dxg -v /usr/lib/wsl:/usr/lib/wsl:ro -e LD_LIBRARY_PATH=/usr/lib/wsl/lib`, as uid 1001:
 
 | Check | Result |
 | --- | --- |
-| `rocminfo`, both stacks | the Ryzen 9 9950X's iGPU (gfx1036). The RX 9070 XT (gfx1201) is not enumerated over DXG on this host |
+| `rocminfo` | the Ryzen 9 9950X's iGPU (gfx1036). The RX 9070 XT (gfx1201) is not enumerated over DXG on this host |
 | A HIP program from `hipcc`, roots set | builds and runs on gfx1036: 64 of 64 values right |
 | The same, roots unset (as published) | does not link |
 | The smoke's Add graph through ORT's MIGraphX EP | MIGraphX compiles and serves it, roots set or not |
-| torch 2.14.1+rocm7.14 | sees the iGPU, then `hipErrorInvalidImage`: its wheels carry no gfx1036 kernels |
+| torch 2.14.1+rocm7.14 (the image then took pytorch.org's wheels) | sees the iGPU, then `hipErrorInvalidImage`: its wheels carry no gfx1036 kernels. The chain torch builds them |
+
+### The rocm image ships one ROCm, ours
+
+`/opt/rocm` at `ROCM_VERSION`, from AMD's apt repo, is the only ROCm in the rocm image. torch
+and torchvision are built from the pinned sources against it, with kernels for every
+`ROCM_GFX_TARGETS` entry (RDNA4 `gfx1200`/`gfx1201` and the RDNA2 iGPU `gfx1036`).
+download.pytorch.org has no ROCm 10 line, and its `rocm7.x` wheels bring a second ROCm
+(`rocm-sdk` in the venv, its own `hipcc`) with no `gfx1036` kernels.
+
+- `Dockerfile.media`'s `torch-rocm-wheelhouse` stage runs
+  `05-frameworks/torch/build-torch-rocm-wheels.sh`. It shares the riscv64 build's bootstrap,
+  source fetch and free-threaded twin (`torch-build-lib.sh`). On every other image the stage
+  only creates its empty output dirs.
+- The wheels are `torch==<PYTORCH_VERSION>+rocm<ROCM_VERSION>` and
+  `torchvision==<TORCHVISION_VERSION>+rocm<ROCM_VERSION>`. They reach the venv as `/opt/wheels`
+  chain wheels, like every other chain wheel.
+- Lean first: flash and memory-efficient attention, kineto, MAGMA and the triton dependency
+  are off. Each is a later step.
+- The HIP device passes go through sccache (`compiler_cache_gpu_launcher HIP`). torchvision's
+  few kernels build without a launcher, because `cpp_extension` drops it for a HIP torch.
+- OrchestrANT's `pytorch-rocm10` extra is a CPU stand-in, so the app still locks. The wrapper
+  keeps the extra for its other packages and holds its torch out with `--no-install-package`.
+
+| Gate | Runs in | Fails when |
+| --- | --- | --- |
+| `verify-media-artifacts.sh torch-rocm-wheels` | the build stage | not exactly one torch and one torchvision `+rocm<ROCM_VERSION>` wheel; a `Requires-Dist` on `rocm*` or `triton*`; a ROCm library inside a wheel |
+| `repair-wheels.sh` | media final | it skips auditwheel for a `+rocm` wheel: a repair would copy `/opt/rocm`'s libraries into it |
+| `smoke-torch-venv.sh` `assert_rocm_torch` | the wrapper smoke | `torch.version.hip` is not `hipconfig`'s; `torch.version.rocm` is not `ROCM_VERSION`; a `ROCM_GFX_TARGETS` entry is missing from `_cuda_getArchFlags()`; a loaded ROCm library is outside `/opt/rocm`; a `rocm*` or `triton*` distribution is in the venv; a core ROCm library file exists outside `/opt/rocm` |
+| `check-gpu-runtime.sh` | the wrapper smoke | `hipcc`'s clang is not `/opt/rocm`'s |
+
+The Windows lane builds its own torch against its own pinned SDK:
+[`windows-rocm.md`](windows-rocm.md).
 
 ### The ROCm release is in every package name
 

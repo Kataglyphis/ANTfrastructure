@@ -22,7 +22,9 @@ rocm_packages() {
     10.*) _mgx="amdrocm${1%%.*}-migraphx" _ver="$2-*" ;;
     *) echo "ERROR: no MIGraphX package name known for ROCm $1; add it to rocm_packages" >&2; return 1 ;;
   esac
-  for _p in core-dev runtime-dev blas-dev dnn-dev hipblas-common-dev fft-dev rccl-dev sparse-dev solver-dev; do
+  # rand-dev, ccl-dev (rocprim/hipcub/rocthrust), hipfile-dev and amdsmi are what torch's LoadHIP.cmake finds beyond MIGraphX's set.
+  for _p in core-dev runtime-dev blas-dev dnn-dev hipblas-common-dev fft-dev rccl-dev sparse-dev solver-dev \
+            rand-dev ccl-dev hipfile-dev amdsmi; do
     printf 'amdrocm-%s%s\n' "${_p}" "$1"
   done
   printf '%s\n' "${_mgx}=${_ver}" "${_mgx}-dev=${_ver}"

@@ -1656,10 +1656,14 @@ which turns its former invalid config into a real release lookup.
 TorchVision stays in the published image because `linux/jetson-webcam/app.py` loads its
 SSDLite model and calls `batched_nms`. The image smoke and OrchestrANT smoke also call its
 compiled NMS operation to catch a Torch/vision ABI mismatch. The current pair is Torch
-2.14.1 with TorchVision 0.29.1, as named by the
-[TorchVision 0.29.1 release](https://github.com/pytorch/vision/releases/tag/v0.29.1).
-The Windows arm64 bundle uses upstream's `0.29.1a0+cpu` cp313 wheel because that is the
-[published arm64 wheel](https://download.pytorch.org/whl/cpu/torchvision/) for this source release.
+2.15.0 with TorchVision 0.29.2, as named by the
+[TorchVision 0.29.2 release](https://github.com/pytorch/vision/releases/tag/v0.29.2).
+The Windows arm64 bundle stays on Torch 2.14.1 with upstream's `0.29.1a0+cpu` cp313 wheel. That
+is the newest [published arm64 wheel](https://download.pytorch.org/whl/cpu/torchvision/). Its
+`WHEEL_URL_GROUPS` pins are held apart from `PYTORCH_VERSION`.
+`PYTORCH_CUDA_INDEX` names the CUDA line the nvidia images install. `bump_versions.py` reports
+the newest line that serves the torch pin on all three platforms. `consumer_pins.py` fails a
+consumer whose CUDA extra or uv.lock torch rows differ.
 
 OrchestrANT's `.github/renovate.json` extracts each `pytorch/pytorch` and
 `pytorch/vision` tag with `github-tags`. The shared

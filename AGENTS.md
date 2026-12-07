@@ -192,14 +192,13 @@ run's summary glyph. Commands, and which jobs are still gated:
 ### Searching the tree: ripgrep (`rg`)
 
 Owner rule for every repo of the family. Search with `rg`, not `grep -r` or
-`findstr`. It honours `.gitignore`, so it skips the `build/`, `.dart_tool/` and vendored-SDK trees
-that `grep -r` walks, and it skips binaries.
+`findstr`. It honours `.gitignore` and skips binaries.
 
 - Install: Windows `winget install --id BurntSushi.ripgrep.MSVC -e --scope user` (no admin), Linux
   `apt install ripgrep`. The `:latest` and `:winamd64` images carry it from their next chain.
 - `rg -n PATTERN`, `rg -l PATTERN`, `rg --files -g '*.ps1'`; add `-uu` when the ignored trees are
   what you are looking for.
-- A script that may run where `rg` is absent (a CI runner, an older image) keeps `grep`, or checks
+- A script that may run where `rg` is absent keeps `grep`, or checks
   `command -v rg` first.
 
 ### Where does knowledge belong? (docs, not just code)
@@ -510,6 +509,8 @@ Each rule links the page that explains it.
 - ONNX Runtime has exactly one source on both lanes, the chain build, and every EP that has a
   plugin is the plugin ([§ The rules on Linux](docs/onnxruntime-single-source.md#the-rules-on-linux);
   Windows: [windows-build-invariants.md](docs/windows-build-invariants.md#onnx-runtime-has-exactly-one-source-the-chain-owner-rule-2026-09-23)).
+- The rocm image ships one ROCm, ours. Its torch is the chain's build against `/opt/rocm`
+  ([§ One ROCm](docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours)).
 - riscv64's Python lane gets a uv cache seed, never a `--find-links` wheel store
   ([§ The riscv64 uv cache seed](docs/consumer-image-contract.md#the-riscv64-uv-cache-seed)).
 - A free-threaded media wheel goes to `/opt/wheels-free-threaded`, decided by

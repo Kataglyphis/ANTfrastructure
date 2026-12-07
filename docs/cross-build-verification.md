@@ -530,7 +530,7 @@ These validate a built/pulled image and also run during the build to fail fast:
     a loud `!!` and counted in the summary; anything that is not such a quadruple
     still FAILS, and a new version on either side re-arms the assert by itself. The
     list is empty on 2026-09-25.
-    Also checks the `+cpu`/`+cu130` build variant vs `PYTORCH_EXTRA` and the OpenCV
+    Also checks the `+cpu`/`+<PYTORCH_CUDA_INDEX>`/`+rocm<ROCM_VERSION>` build variant vs `PYTORCH_EXTRA` and the OpenCV
     major. Catches a wrong version silently slipping in (lock drift, a stale local
     wheel, a floated index) — the class a presence/import check can't see.
   - **Native `/opt` `.so`-closure gate** — `ldd` over the ffmpeg/opencv5/libcamera/
@@ -1308,7 +1308,7 @@ counted in the summary. Anything that is not that exact quadruple still
 FAILS. (KNOWN_DRIFT is empty on 2026-09-25: no case is tolerated.) It uses each module's __version__ (the actual runtime
 version) -- which for onnxruntime intentionally differs from its pip dist
 metadata (source-built lib vs locked wheel; the build pin governs). Also
-asserts the torch/vision build VARIANT (+cpu/+cu130/+rocm7.1) matches
+asserts the torch/vision build VARIANT (+cpu/+<PYTORCH_CUDA_INDEX>/+rocm<ROCM_VERSION>) matches
 PYTORCH_EXTRA and that OpenCV's major matches OPENCV_VERSION, and runs the
 cv2 media backends for real (SMOKE-DEPTH a).
 TVM codegen skips only when the module import is absent; unexpected initialization errors fail the smoke.

@@ -193,10 +193,10 @@ Describe 'Build-Buildkit.ps1: rocm chain wiring' {
         }
     }
 
-    It 'builds torch FROM llama on rocm and FROM media elsewhere, with the cpu/nvidia torch extra unchanged' {
+    It 'builds torch FROM llama on rocm and FROM media elsewhere, the nvidia torch extra from the CUDA index pin' {
         Assert-Match "\`$torchTag = Get-BkTag 'windows-torch'" $src 'one torch tag expression'
         Assert-Match "BASE_IMAGE = \`$\(if \(\`$Variant -eq 'rocm'\) \{ \`$llamaTag \} else \{ Get-BkTag 'windows-media' \}\)" $src 'torch base'
-        Assert-Match "PYTORCH_EXTRA = \`$\(if \(\`$isNvidia\) \{ 'pytorch-cu130' \} else \{ 'pytorch-cpu' \}\)" $src 'torch extra'
+        Assert-Match "PYTORCH_EXTRA = \`$\(if \(\`$isNvidia\) \{ `"pytorch-\`$\(Get-Ver 'PYTORCH_CUDA_INDEX'\)`" \} else \{ 'pytorch-cpu' \}\)" $src 'torch extra from the PYTORCH_CUDA_INDEX pin'
         Assert-Match "\} \+ \(Get-BkRocmStageArg -Variant \`$Variant -Stage 'torch' -VersionTable \`$versions\)\)" $src 'TORCH_ROCM only through the rocm helper'
         Assert-False ($src -match '\$sccache\b') 'the cache settings are secrets on every solve, never build args a history records'
     }

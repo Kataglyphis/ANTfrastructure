@@ -886,7 +886,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-PyTorch-dd6999e0",
       "name": "PyTorch",
-      "versionInfo": "v2.14.1",
+      "versionInfo": "v2.15.0",
       "downloadLocation": "https://pytorch.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -899,7 +899,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-TorchVision-f7194265",
       "name": "TorchVision",
-      "versionInfo": "v0.29.1",
+      "versionInfo": "v0.29.2",
       "downloadLocation": "https://github.com/pytorch/vision",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1456,9 +1456,9 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Windows-Image-PyTorch-TorchVision-for-ROCm-built-from-upstre-0fda120b",
-      "name": "PyTorch + TorchVision for ROCm (built from upstream source against TheRock's ROCm 10.1.0 SDK, kernels for gfx1201 and gfx1200, on AMD's rocm[libraries] runtime; rocm variant only)",
-      "versionInfo": "torch 2.14.1+rocm10.1.0 and torchvision 0.29.1+rocm10.1.0 from the v2.14.1 / v0.29.1 tags (commits pinned as TORCH_ROCM_WINDOWS_*_COMMIT), with AMD's rocm-sdk runtime and device wheels for gfx1201 and gfx1200 (URL + SHA256 pinned as TORCH_ROCM_WINDOWS_*)",
+      "SPDXID": "SPDXRef-Package-Windows-Image-PyTorch-TorchVision-for-ROCm-built-from-upstre-e1377c63",
+      "name": "PyTorch + TorchVision for ROCm (built from upstream source against TheRock's ROCm 10.2.0 SDK, kernels for gfx1201, gfx1200 and gfx1036, on AMD's rocm[libraries] runtime; rocm variant only)",
+      "versionInfo": "torch 2.15.0+rocm10.2.0 and torchvision 0.29.2+rocm10.2.0 from the v2.15.0 / v0.29.2 tags (commits pinned as TORCH_ROCM_WINDOWS_*_COMMIT), with AMD's rocm-sdk runtime and device wheels for gfx1201, gfx1200 and gfx1036 (URL + SHA256 pinned as TORCH_ROCM_WINDOWS_*)",
       "downloadLocation": "https://github.com/pytorch/pytorch",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -3024,7 +3024,7 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-PyTorch-TorchVision-for-ROCm-built-from-upstre-0fda120b"
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-PyTorch-TorchVision-for-ROCm-built-from-upstre-e1377c63"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

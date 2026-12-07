@@ -475,7 +475,7 @@ unconditionally. Happy to send a patch for either part.
 ## 14. torchvision: `setup.py` cannot be pointed at a staged torch
 
 `linux/scripts/patches/torchvision/001-torch-staging-paths.patch` ·
-applied by `05-frameworks/torch/build-app-wheelhouse.sh` · applies to **v0.29.1**.
+applied by `05-frameworks/torch/build-app-wheelhouse.sh` · applies to **v0.29.2**.
 
 Adds a `TORCHVISION_TORCH_STAGING` environment variable that, when set,
 monkey-patches `torch.utils.cpp_extension.include_paths` and `library_paths` to

@@ -67,6 +67,11 @@ Describe 'Test-Arm64Bundle: the floor decides the verdict' {
             Assert-BundleTorchWheelStack -BundleRoot $d
             Remove-Item -LiteralPath (Join-Path $wheelDir 'torch-1-cp313-cp313-win_arm64.whl')
             Assert-Throws { Assert-BundleTorchWheelStack -BundleRoot $d } 'torch itself is mandatory' -MessagePattern 'torch-\*-cp313-cp313-win_arm64.whl'
+            $null = New-Item -ItemType File -Path (Join-Path $wheelDir 'torch-1-cp313-cp313-win_arm64.whl')
+            Remove-Item -LiteralPath (Join-Path $wheelDir 'torchvision-1-cp313-cp313-win_arm64.whl')
+            Assert-Throws { Assert-BundleTorchWheelStack -BundleRoot $d } 'torchvision is mandatory' -MessagePattern 'torchvision-\*-cp313-cp313-win_arm64.whl or torchvision-\*-py3-none-win_arm64.whl'
+            $null = New-Item -ItemType File -Path (Join-Path $wheelDir 'torchvision-0.29.2-py3-none-win_arm64.whl')
+            Assert-BundleTorchWheelStack -BundleRoot $d
         }
     }
 

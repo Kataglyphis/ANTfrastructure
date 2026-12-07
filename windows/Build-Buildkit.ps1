@@ -286,8 +286,8 @@ function Get-BkRocmStageArg {
         'smoke-gate' { return @{ EXPECT_ROCM_SPIKES = $(if ($NoRocmSpikes) { '0' } else { '1' }) } }
         'torch' {
             $torchArgs = Add-BkVersionPins -Target @{ TORCH_ROCM = '1' } -VersionTable $VersionTable -Prefix 'TORCH_ROCM_WINDOWS_'
-            # The torch-rocm-wheels stage's source build: its versions and GPU family (docs/windows-rocm.md).
-            foreach ($k in 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_WINDOWS_GFX_FAMILY') {
+            # The torch-rocm-wheels stage's source build: its versions and GPU targets (docs/windows-rocm.md).
+            foreach ($k in 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_GFX_TARGETS') {
                 if ($VersionTable.ContainsKey($k)) { $torchArgs[$k] = $VersionTable[$k] }
             }
             return $torchArgs
@@ -1104,7 +1104,7 @@ $migraphxTag = Get-BkTag 'windows-media-migraphx'
 $llamaTag = Get-BkTag 'windows-media-llama'
 function Invoke-BkRocmStageHandoffs {
 if ($Stages -contains 'migraphx') {
-    # Its pins (MIGRAPHX_*, ORT_AMDGPU_EP_*, the gfx family) come from the shared version map.
+    # Its pins (MIGRAPHX_*, ORT_AMDGPU_EP_*, the gfx targets) come from the shared version map.
     $migraphxArgs = @{
         BASE_IMAGE = Get-BkTag 'windows-media'
     } + (Get-MediaBranchVersionArg -Branch 'rocm-migraphx' -VersionTable $versions)
@@ -1114,7 +1114,7 @@ if ($Stages -contains 'llama') {
     # -NoRocmSpikes skips migraphx, so llama then builds straight on the merged media.
     $llamaArgs = @{
         BASE_IMAGE           = $(if ($NoRocmSpikes) { Get-BkTag 'windows-media' } else { $migraphxTag })
-        ROCM_WINDOWS_GFX_FAMILY = Get-Ver 'ROCM_WINDOWS_GFX_FAMILY'
+        ROCM_GFX_TARGETS     = Get-Ver 'ROCM_GFX_TARGETS'
         LLAMA_CPP_HIP_BUILD  = Get-Ver 'LLAMA_CPP_HIP_BUILD'
         LLAMA_CPP_HIP_COMMIT = Get-Ver 'LLAMA_CPP_HIP_COMMIT'
         LLAMA_CPP_HIP_SOURCE_SHA256 = Get-Ver 'LLAMA_CPP_HIP_SOURCE_SHA256'
@@ -1142,7 +1142,7 @@ if ($Stages -contains 'torch') {
         BASE_IMAGE = $(if ($Variant -eq 'rocm') { $llamaTag } else { Get-BkTag 'windows-media' })
         APP_REF    = Resolve-TorchAppRef -VersionTable $versions -LatestApp:$LatestApp
         # Without it a -Gpu chain ships CPU torch; rocm keeps the cpu extra and TORCH_ROCM swaps torch later.
-        PYTORCH_EXTRA = $(if ($isNvidia) { 'pytorch-cu130' } else { 'pytorch-cpu' })
+        PYTORCH_EXTRA = $(if ($isNvidia) { "pytorch-$(Get-Ver 'PYTORCH_CUDA_INDEX')" } else { 'pytorch-cpu' })
     } + (Get-BkRocmStageArg -Variant $Variant -Stage 'torch' -VersionTable $versions))
 }
 

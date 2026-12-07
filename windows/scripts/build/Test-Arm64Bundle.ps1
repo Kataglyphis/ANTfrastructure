@@ -99,7 +99,8 @@ function Assert-BundleTorchWheelStack {
 
     $expected = @(
         'torch-*-cp313-cp313-win_arm64.whl'
-        'torchvision-*-cp313-cp313-win_arm64.whl'
+        # torchvision tags py3-none from 0.29.2 on: one wheel serves every CPython.
+        , @('torchvision-*-cp313-cp313-win_arm64.whl', 'torchvision-*-py3-none-win_arm64.whl')
         'markupsafe-*-cp313-cp313-win_arm64.whl'
         'pillow-*-cp313-cp313-win_arm64.whl'
         'filelock-*.whl'
@@ -110,7 +111,9 @@ function Assert-BundleTorchWheelStack {
         'jinja2-*.whl'
         'fsspec-*.whl'
     )
-    $missing = @($expected | Where-Object { @(Get-ChildItem (Join-Path $BundleRoot 'wheels') -Filter $_ -File).Count -lt 1 })
+    $wheelDir = Join-Path $BundleRoot 'wheels'
+    $missing = @($expected | Where-Object { -not @(@($_) | Where-Object { @(Get-ChildItem $wheelDir -Filter $_ -File).Count -ge 1 }) } |
+        ForEach-Object { @($_) -join ' or ' })
     if ($missing.Count -gt 0) { throw "wheel store misses $($missing.Count) torch-stack wheel(s): $($missing -join ', ')" }
 }
 

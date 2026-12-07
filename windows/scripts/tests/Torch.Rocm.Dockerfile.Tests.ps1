@@ -57,9 +57,9 @@ Describe 'Dockerfile.torch: cpu and nvidia build the unchanged app stage' {
         $pins = Get-TorchRocmTestPin
         $declaredIn = { param($Stage)
             $d = @{}
-            foreach ($l in @($byName[$Stage].Lines | Where-Object { $_ -match '^ARG\s+(TORCH_ROCM_WINDOWS_|PYTORCH_VERSION=|TORCHVISION_VERSION=|ROCM_WINDOWS_GFX_FAMILY=)' })) {
+            foreach ($l in @($byName[$Stage].Lines | Where-Object { $_ -match '^ARG\s+(TORCH_ROCM_WINDOWS_|PYTORCH_VERSION=|TORCHVISION_VERSION=|ROCM_GFX_TARGETS=)' })) {
                 $k, $v = ($l -replace '^ARG\s+', '') -split '=', 2
-                $d[$k] = $v
+                $d[$k] = $v.Trim([char]34)
             }
             $d
         }
@@ -70,7 +70,7 @@ Describe 'Dockerfile.torch: cpu and nvidia build the unchanged app stage' {
         $all = @(@($rocm1.Keys) + @($wheels.Keys) | Where-Object { $_ -like 'TORCH_ROCM_WINDOWS_*' } | Sort-Object -Unique)
         Assert-Equal ($keys -join ',') ($all -join ',') 'every pin is declared where it is used'
         Assert-NoTorchRocmPinKeys -Pins $rocm1 -Pattern 'COMMIT$' -Message 'the source commits belong to the build stage only'
-        foreach ($k in 'TORCH_ROCM_WINDOWS_PYTORCH_COMMIT', 'TORCH_ROCM_WINDOWS_TORCHVISION_COMMIT', 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_WINDOWS_GFX_FAMILY') {
+        foreach ($k in 'TORCH_ROCM_WINDOWS_PYTORCH_COMMIT', 'TORCH_ROCM_WINDOWS_TORCHVISION_COMMIT', 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_GFX_TARGETS') {
             Assert-True $wheels.ContainsKey($k) "torch-rocm-wheels declares $k"
         }
     }
@@ -155,7 +155,7 @@ Describe 'Driver contract: TORCH_ROCM reaches Dockerfile.torch on the rocm lane 
     It 'the rocm lane forwards the pins by prefix and the source build''s versions; cpu/nvidia forward none' {
         $pins = Get-TorchRocmTestPin
         $new = 'TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_URL', 'TORCH_ROCM_WINDOWS_AI_EDGE_LITERT_SHA256', 'TORCH_ROCM_WINDOWS_AI_EDGE_LITERT_URL',
-            'TORCH_ROCM_WINDOWS_PYTORCH_COMMIT', 'TORCH_ROCM_WINDOWS_TORCHVISION_COMMIT', 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_WINDOWS_GFX_FAMILY'
+            'TORCH_ROCM_WINDOWS_PYTORCH_COMMIT', 'TORCH_ROCM_WINDOWS_TORCHVISION_COMMIT', 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_GFX_TARGETS'
         $sent = @{ rocm = Get-BkRocmStageArg -Variant 'rocm' -Stage 'torch' -VersionTable $pins }
         foreach ($lane in '', 'nvidia') { $sent[$lane] = Get-BkRocmStageArg -Variant $lane -Stage 'torch' -VersionTable $pins }
         Assert-Equal '' (@($new | Where-Object { $sent.rocm[$_] -cne $pins[$_] }) -join ',') 'rocm must forward these with their versions.env values'

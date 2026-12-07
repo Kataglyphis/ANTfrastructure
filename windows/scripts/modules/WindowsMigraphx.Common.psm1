@@ -29,21 +29,18 @@ function Assert-MigraphxRocmLane {
     return $root
 }
 
-function Get-MigraphxGpuTargetList {
+function Get-RocmGpuTargetList {
     <#
     .SYNOPSIS
-        The gfx targets a TheRock family carries, ';'-joined; never a host probe (no GPU at build time).
+        ROCM_GFX_TARGETS, the gfx targets both lanes compile for, ';'-joined; never a host probe (no GPU at build time).
     #>
-    param([Parameter(Mandatory)][AllowEmptyString()][string]$GfxFamily)
-    # Membership from TheRock cmake/therock_amdgpu_targets.cmake; case-sensitive like its tarball names.
-    switch -CaseSensitive -Regex ($GfxFamily) {
-        '^gfx120X-all$' { return 'gfx1200;gfx1201' }
-        '^gfx110X-all$' { return 'gfx1100;gfx1101;gfx1102;gfx1103' }
-        '^gfx103X-all$' { return 'gfx1030;gfx1031;gfx1032;gfx1033;gfx1034;gfx1035;gfx1036' }
-        '^gfx115[0-3]$' { return $GfxFamily }
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Targets)
+    # Case-sensitive like clang's --offload-arch names; a family name (gfx120X-all) is the tarball's, not a target.
+    if ($Targets -cmatch '^gfx[0-9a-f]+(;gfx[0-9a-f]+)*$') {
+        $list = @($Targets -split ';')
+        if (@($list | Sort-Object -Unique).Count -eq $list.Count) { return $Targets }
     }
-    throw ("ROCM_WINDOWS_GFX_FAMILY '$GfxFamily' has no gfx target list for MIGraphX " +
-           '(known: gfx120X-all, gfx110X-all, gfx103X-all, gfx1150-gfx1153; multiarch needs an explicit list)')
+    throw "ROCM_GFX_TARGETS '$Targets' is not a ';'-list of distinct gfx targets (e.g. gfx1200;gfx1201;gfx1036)"
 }
 
 function Get-MigraphxHipRuntimeFile {
@@ -76,7 +73,7 @@ function Initialize-MigraphxBuild {
     return [pscustomobject]@{
         InstallDir = $resolvedInstall
         RocmRoot   = $rocmRoot
-        GpuTargets = (Get-MigraphxGpuTargetList -GfxFamily "$env:ROCM_WINDOWS_GFX_FAMILY")
+        GpuTargets = (Get-RocmGpuTargetList -Targets "$env:ROCM_GFX_TARGETS")
     }
 }
 
@@ -540,7 +537,7 @@ function Save-MigraphxLicense {
     }
 }
 
-Export-ModuleMember -Function Assert-MigraphxRocmLane, Get-MigraphxGpuTargetList, Get-MigraphxHipRuntimeFile,
+Export-ModuleMember -Function Assert-MigraphxRocmLane, Get-RocmGpuTargetList, Get-MigraphxHipRuntimeFile,
     Initialize-MigraphxBuild, Get-RocmLlvmToolPath, Invoke-RocmClangConfigure, Assert-RocmBuiltPe, Resolve-PinnedSource, Get-SevenZipSkippedLink, Expand-PinnedArchive,
     Save-PinnedSource, Get-FetchContentUrlMap,
     Assert-FetchContentSeeded, Get-FetchContentSeedArg, Get-MigraphxTreeFact, Get-MigraphxRocmCmakeCommit, Save-GitCommitSource,

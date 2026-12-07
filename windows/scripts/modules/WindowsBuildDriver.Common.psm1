@@ -171,7 +171,7 @@ function Get-MediaBranchVersionArg {
         }
         'rocm-migraphx' {
             # Not a media branch (Dockerfile.rocm-migraphx); Rocm.Migraphx.Tests.ps1 holds ARG parity.
-            $keys = @('MIGRAPHX_VERSION', 'ROCM_WINDOWS_GFX_FAMILY') +
+            $keys = @('MIGRAPHX_VERSION', 'ROCM_GFX_TARGETS') +
                 @($VersionTable.Keys | Where-Object { $_ -match '^(MIGRAPHX_WINDOWS|ORT_AMDGPU_EP)_' } | Sort-Object)
             return Get-VersionTableSubset -VersionTable $VersionTable -Key $keys
         }

@@ -30,7 +30,7 @@ if [ -f "${qnnep}" ]; then
 else echo "GPUR QNNEP_SO <absent>"; fi
 case ":${PATH}:" in *:/opt/rocm/bin:*) echo "GPUR PATHROCM yes" ;; *) echo "GPUR PATHROCM no" ;; esac
 if [ -d /opt/rocm ]; then echo "GPUR ROCMDIR $(readlink -f /opt/rocm)"; else echo "GPUR ROCMDIR <absent>"; fi
-# The venv's rocm-sdk shims come first on PATH; with ROCM_PATH they hand over to /opt/rocm.
+# Whatever hipconfig and hipcc PATH finds first must be /opt/rocm's: the image ships one ROCm.
 if [ -x /opt/rocm/bin/hipconfig ]; then echo "GPUR HIPVERSION $(/opt/rocm/bin/hipconfig --version 2>/dev/null | head -1)"; fi
 if command -v hipconfig >/dev/null 2>&1; then
   echo "GPUR HIPROCMPATH $(readlink -f "$(hipconfig --rocmpath 2>/dev/null)" 2>/dev/null)"

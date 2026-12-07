@@ -439,6 +439,24 @@ compiler_cache_launcher_env() {
   return 0
 }
 
+# <result var> <CUDA|HIP>: the sccache launcher for that GPU language, or empty; ccache cannot wrap nvcc or hipcc. docs/build-cache-tiers.md#54-where-sccache-is-actually-worth-it
+compiler_cache_gpu_launcher() {
+  local -n _ccgl_out="$1"
+  local _ccgl_language="$2" _ccgl_enabled="ENABLE_SCCACHE_$2" _ccgl_launcher
+  local -A _ccgl_compiler=([CUDA]=nvcc [HIP]=HIP)
+  _ccgl_out=''
+  [ "${!_ccgl_enabled:-0}" = 1 ] || return 0
+  compiler_cache_launcher_env 2>/dev/null || true
+  _ccgl_launcher="$(compiler_cache_launcher 2>/dev/null || true)"
+  case "${_ccgl_launcher}" in
+    *sccache*)
+      info "sccache: wrapping ${_ccgl_compiler[${_ccgl_language}]} via CMAKE_${_ccgl_language}_COMPILER_LAUNCHER (${_ccgl_launcher})"
+      _ccgl_out="${_ccgl_launcher}" ;;
+    *) warn "sccache unavailable for ${_ccgl_language} caching — building uncached" ;;
+  esac
+  return 0
+}
+
 # alt_install_and_set <name> <link> <path> [priority] [--candidate p]... [--slave l n p]...
 alt_install_and_set() {
   local name="$1" link="$2" path="$3"

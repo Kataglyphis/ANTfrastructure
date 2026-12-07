@@ -653,7 +653,7 @@ python3 linux/scripts/local-proof/launch-normal-runtime.py --variant nvidia \
 ```
 
 The launcher rehashes the Android export and its Media ancestry before
-admission. Both lanes use `onnxruntime-gpu` and `pytorch-cu130` with TensorRT
+admission. Both lanes use `onnxruntime-gpu` and `pytorch-<PYTORCH_CUDA_INDEX>` with TensorRT
 enabled. Only arm64 selects SBSA, and DeepStream is enabled on amd64. The
 wheelhouse export uses the amd64 build-host platform. The base, package, smoke
 and wrapper use the target platform. Launch requires at least 300 GiB available

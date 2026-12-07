@@ -70,9 +70,10 @@ t_assert_eq "export _PYTHON_SYSCONFIGDATA_NAME=${_tgt}; export PYTHONPATH=${_sys
     "$(_tvm_target_python_sysconfig_export 2>&1)" "tvm-ffi's Cython core must take the target's SOABI"
 rm -f "${_sysroot}/lib/python3.14/lib-dynload/${_tgt}.py"
 
-for _fn in _wheelhouse_prepare_cross_env _wheelhouse_build_pip_wheel _torch_run_setup_py _torchvision_run_setup_py; do
+for _fn in _wheelhouse_prepare_cross_env _torch_run_setup_py _torchvision_run_setup_py; do
   eval "$(t_fn_src "${WHEELHOUSE_SH}" "${_fn}")"
 done
+eval "$(t_fn_src "$(dirname "${WHEELHOUSE_SH}")/torch-build-lib.sh" _wheelhouse_build_pip_wheel)"
 export src_dir="${_work}" dist_dir="${_work}/dist with spaces"
 export cmake_args_string='-DFIXTURE=value with spaces' wheel_platform=linux_riscv64
 export python_sysconfig_export='export _PYTHON_HOST_PLATFORM=target_sysconfig'

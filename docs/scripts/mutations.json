@@ -14653,7 +14653,7 @@
  },
  {
   "id": "wheels.torch-ft-args-afresh",
-  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
   "find": "    local -a cmake_args=()\n    python_sysconfig_export=\"$(ft_target_env)\"\n",
   "replace": "    local -a cmake_args=()\n    python_sysconfig_export=\"$(ft_target_env)\"\n    local CROSS_PYTHON_INCLUDE_DIR=\"\" CROSS_PYTHON_LIBRARY=\"\"\n",
   "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
@@ -18489,7 +18489,7 @@
   "find": "    \"${root}\"/*) echo \"OK hipcc's clang is ${root}'s\" ;;",
   "replace": "    *) echo \"OK hipcc's clang is ${root}'s\" ;;",
   "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
-  "why": "the venv's clang 23 is torch's ROCm 7.14, not the image's /opt/rocm"
+  "why": "a hipcc whose clang is not the image's /opt/rocm is a second ROCm on PATH"
  },
  {
   "id": "gpu-runtime.non-rocm-roots",
@@ -19813,9 +19813,9 @@
  },
  {
   "id": "gpu-runtime.ort-cache-rejects-ccache",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
-  "find": "    *sccache*)\n      info \"sccache: wrapping ${compiler",
-  "replace": "    *cache*)\n      info \"sccache: wrapping ${compiler",
+  "target": "linux/scripts/01-core/common.sh",
+  "find": "    *sccache*)\n      info \"sccache: wrapping ${_ccgl_compiler",
+  "replace": "    *cache*)\n      info \"sccache: wrapping ${_ccgl_compiler",
   "test": "bash linux/scripts/tests/test-duplicate-build-helpers.sh",
   "why": "CUDA and HIP cannot use ccache as their compiler launcher"
  },
@@ -20717,17 +20717,17 @@
  },
  {
   "id": "wheels.torch-vision-clone-options",
-  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
-  "find": "_wheelhouse_prepare_torch_source PyTorch https://github.com/pytorch/pytorch.git \"${PYTORCH_REF}\" --recursive --shallow-submodules",
-  "replace": "_wheelhouse_prepare_torch_source PyTorch https://github.com/pytorch/pytorch.git \"${PYTORCH_REF}\"",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "torch) git_clone_ref https://github.com/pytorch/pytorch.git \"${ref}\" \"${dest}\" --recursive --shallow-submodules ;;",
+  "replace": "torch) git_clone_ref https://github.com/pytorch/pytorch.git \"${ref}\" \"${dest}\" ;;",
   "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
   "why": "Torch must retain recursive shallow-submodule cloning while vision does not gain those options."
  },
  {
   "id": "wheels.torch-vision-vision-ref",
   "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
-  "find": "_wheelhouse_prepare_torch_source torchvision https://github.com/pytorch/vision.git \"${TORCHVISION_REF}\"",
-  "replace": "_wheelhouse_prepare_torch_source torchvision https://github.com/pytorch/vision.git \"${PYTORCH_REF}\"",
+  "find": "_wheelhouse_prepare_torch_source torchvision torchvision \"${TORCHVISION_REF}\"",
+  "replace": "_wheelhouse_prepare_torch_source torchvision torch \"${PYTORCH_REF}\"",
   "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
   "why": "Vision must clone its own ref rather than the torch source ref."
  },
@@ -31818,8 +31818,8 @@
  },
  {
   "id": "lib.torch-cmake-args-pin",
-  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
-  "find": "append_cmake_compiler_cache_pin _tca_ref \"${_cc_l}\"",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "append_cmake_compiler_cache_pin _tacc_ref \"${_tacc_launcher}\"",
   "replace": ":",
   "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
   "why": "torch's vendored pthreadpool FORCEs the launcher too, so its CMAKE_ARGS carry the pin"
@@ -63258,7 +63258,7 @@
  {
   "id": "compiler-llvm-tools.nvidia-runtime-torch",
   "target": "linux/scripts/local-proof/runtime_launch_profile.py",
-  "find": "'PYTORCH_EXTRA':'pytorch-cu130'",
+  "find": "'PYTORCH_EXTRA':f'pytorch-{PYTORCH_CUDA_INDEX}'",
   "replace": "'PYTORCH_EXTRA':'pytorch-cpu'",
   "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
   "why": "The NVIDIA runtime must not silently build against CPU Torch."
@@ -67890,8 +67890,8 @@
  {
   "id": "smoke.build-backends-assert-only",
   "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
-  "find": "    assert_tvm_codegen\n    assert_build_backends\n    smoke_summary\n",
-  "replace": "    assert_tvm_codegen\n    smoke_summary\n",
+  "find": "    assert_tvm_codegen\n    assert_build_backends\n    assert_rocm_torch\n    smoke_summary\n",
+  "replace": "    assert_tvm_codegen\n    assert_rocm_torch\n    smoke_summary\n",
   "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
   "why": "the runtime-image gate runs only the assert-only smoke, so without the call there the image can lose setuptools or wheel unseen"
  },
@@ -69169,7 +69169,7 @@
  },
  {
   "id": "wheels.torch-ft-drops-find-abi",
-  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
   "find": "        \"-U\" \"Python_FIND_ABI\" \"-U\" \"Python3_FIND_ABI\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
@@ -69177,7 +69177,7 @@
  },
  {
   "id": "wheels.torch-ft-requires-build-python",
-  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
   "find": "    if ! grep -qx -e 'BUILD_PYTHON:BOOL=ON' \"${src_dir}/build/CMakeCache.txt\" 2>/dev/null; then",
   "replace": "    if false; then",
   "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
@@ -72478,5 +72478,189 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-bump-litert-lm.sh",
   "why": "LITERT_LM_VERSION must drag the Dawn source sha256 with it, or the next tag's build refuses a Dawn archive the pin no longer names"
+ },
+ {
+  "id": "version-bump.cuda-index-all-platforms",
+  "target": "docs/scripts/bump_images.py",
+  "find": "    return set.intersection(*per_platform)\n",
+  "replace": "    return set.union(*per_platform)\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a cuXYZ line that misses one platform would move the nvidia pin to wheels arm64 or Windows cannot install"
+ },
+ {
+  "id": "version-bump.cuda-index-newest-numeric",
+  "target": "docs/scripts/bump_images.py",
+  "find": "return max(found, key=lambda line: int(line[2:])), {}",
+  "replace": "return min(found, key=lambda line: int(line[2:])), {}",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the bump must offer the newest CUDA line, compared as a number"
+ },
+ {
+  "id": "version-snapshot.consumer-cuda-extra-name",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "    if names != [want]:\n",
+  "replace": "    if not names:\n",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "a consumer extra named for another CUDA line installs nothing on the nvidia image, which asks for pytorch-<PYTORCH_CUDA_INDEX>"
+ },
+ {
+  "id": "version-snapshot.consumer-lock-torch-base-version",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "        if found != want:\n",
+  "replace": "        if not found:\n",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "a uv.lock torch off the pin makes the wrapper re-install torch over the locked one"
+ },
+ {
+  "id": "gpu-runtime.backend-pair-needs-cuda-pin",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    if [ -z \"${PYTORCH_CUDA_INDEX:-}\" ]; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "without the pin the nvidia wrapper asked for an extra named pytorch- and resolved CPU torch"
+ },
+ {
+  "id": "smoke.venv-probe-cuda-extra-is-pin",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "        if extra_name != f\"pytorch-{index}\":\n",
+  "replace": "        if not index:\n",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "a CUDA extra off PYTORCH_CUDA_INDEX must fail the variant check, not pass as its own line"
+ },
+ {
+  "id": "smoke.rocm-torch-hip-is-images",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "want(bool(hipconfig) and hip == hipconfig.split(\"-\", 1)[0],",
+  "replace": "want(True,",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "a torch built on another HIP is a second ROCm, though it imports"
+ },
+ {
+  "id": "smoke.rocm-torch-maps-only-image-rocm",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "foreign = [path for path in rocm_maps if not os.path.realpath(path).startswith(root)]",
+  "replace": "foreign = []",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "a ROCm library loaded from outside /opt/rocm is the second ROCm the rule forbids"
+ },
+ {
+  "id": "smoke.rocm-torch-no-rocm-dists",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "want(not second, f\"no AMD runtime distribution in the venv:",
+  "replace": "want(True, f\"no AMD runtime distribution in the venv:",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "rocm-sdk or triton-rocm in the venv is pytorch.org's second ROCm coming back"
+ },
+ {
+  "id": "smoke.rocm-torch-gfx-targets",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "want(not missing, f\"torch's kernels cover ROCM_GFX_TARGETS",
+  "replace": "want(True, f\"torch's kernels cover ROCM_GFX_TARGETS",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "a torch without gfx1036 kernels fails on the iGPU with hipErrorInvalidImage"
+ },
+ {
+  "id": "wheels.torch-rocm-gate-requires",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "        if re.match(r\"(rocm|triton|pytorch-triton)\", req.lower()):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "a Requires-Dist on rocm or triton installs a second ROCm with the wheel"
+ },
+ {
+  "id": "wheels.torch-rocm-gate-bundled-libs",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    if libs:\n        bad.append(f\"{wheels[0].name} bundles",
+  "replace": "    if False:\n        bad.append(f\"{wheels[0].name} bundles",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "a ROCm library inside the wheel shadows the image's at import"
+ },
+ {
+  "id": "wheels.torch-rocm-gate-one-rocm-wheel",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    if len(wheels) != 1 or f\"+rocm{rocm}-\" not in wheels[0].name:\n",
+  "replace": "    if not wheels:\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "a second torch, or one not built for the pinned ROCm, must fail the stage"
+ },
+ {
+  "id": "wheels.repair-skips-rocm",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "    *+rocm*)\n      cp \"${wheel}\" \"${REPAIRED_WHEELS_DIR}/\"\n      ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "auditwheel repair copies /opt/rocm libraries into the torch wheel, a second ROCm"
+ },
+ {
+  "id": "rocm-stack.torch-build-packages",
+  "target": "linux/scripts/01-core/setup-rocm-repo.sh",
+  "find": "            rand-dev ccl-dev hipfile-dev amdsmi; do\n",
+  "replace": "            rand-dev ccl-dev; do\n",
+  "test": "bash linux/scripts/tests/test-rocm-packages.sh",
+  "why": "torch's LoadHIP needs hipfile and amd_smi from ROCm 7.14 on; without them the configure fails"
+ },
+ {
+  "id": "wheels.torch-fetch-verified",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "    if ! download_verified_file \"${url}\" \"${sha}\" \"${archive}\" \"${mode}\"; then\n",
+  "replace": "    if ! download_verified_file \"${url}\" \"\" \"${archive}\" \"${mode}\"; then\n",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "a release tag's tarball is checked against its versions.env sha256"
+ },
+ {
+  "id": "wheels.torch-fetch-tag-is-tarball",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "    if [[ ! \"${ref}\" =~ ^v[0-9]+\\.[0-9]+ ]]; then\n",
+  "replace": "    if true; then\n",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "a release tag must be the verified tarball, not an unverified clone"
+ },
+ {
+  "id": "wheels.torch-rocm-lean",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "export USE_MAGMA=0 USE_KINETO=0 BUILD_TEST=0 USE_FLASH_ATTENTION=0 USE_MEM_EFF_ATTENTION=0",
+  "replace": "export USE_MAGMA=0 USE_KINETO=0 BUILD_TEST=0",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "the owner chose a lean first ROCm torch; flash and mem-efficient attention follow later"
+ },
+ {
+  "id": "wheels.torch-rocm-local-version",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "export PYTORCH_BUILD_VERSION=\"${PYTORCH_VERSION}+rocm${ROCM_VERSION:?versions.env pins ROCm}\"",
+  "replace": "export PYTORCH_BUILD_VERSION=\"${PYTORCH_VERSION}\"",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "without +rocm<ROCM_VERSION> the gates cannot tell the chain torch from a PyPI one"
+ },
+ {
+  "id": "wheels.torch-rocm-hip-launcher",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    [ -z \"${hip_launcher}\" ] || _trca_ref+=(\"-DCMAKE_HIP_COMPILER_LAUNCHER=${hip_launcher}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "the HIP device passes are most of the build; uncached they cost hours each run"
+ },
+ {
+  "id": "wheels.torch-rocm-amd64-only",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    if [ \"${ENABLE_AMD:-false}\" != true ] || [ \"${TARGET_ARCH:-${TARGETARCH:-}}\" != amd64 ]; then\n",
+  "replace": "    if [ \"${ENABLE_AMD:-false}\" != true ]; then\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "the rocm variant is amd64 only; any other arch must skip, not build"
+ },
+ {
+  "id": "wheels.rocm-gfx-targets-distinct",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    [ \"$(printf '%s\\n' \"${list[@]}\" | LC_ALL=C sort -u | wc -l)\" -eq \"${#list[@]}\" ] || return 1\n",
+  "replace": "    true\n",
+  "test": "bash linux/scripts/tests/test-rocm-gfx-targets-parity.sh",
+  "why": "the Linux check must reject what Windows' Get-RocmGpuTargetList rejects"
+ },
+ {
+  "id": "packaging.rocm-extra-beside-chain-torch",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": " || [[ \"${PYTORCH_EXTRA:-}\" == pytorch-rocm* ]]; then\n",
+  "replace": "; then\n",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "the rocm extra's other packages (captum) must still install beside the chain torch"
  }
 ]

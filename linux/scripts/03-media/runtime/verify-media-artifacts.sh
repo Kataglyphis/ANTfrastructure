@@ -11,7 +11,7 @@ case "${1:-}" in
     echo ""
     echo "Stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn,"
     echo "        onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core,"
-    echo "        ffmpeg, gstreamer, libcamera, app-wheels, sizes, media-inputs"
+    echo "        ffmpeg, gstreamer, libcamera, app-wheels, torch-rocm-wheels, sizes, media-inputs"
     exit 0
     ;;
 esac
@@ -29,6 +29,49 @@ pass_check() {
 }
 
 FAILURES=0
+
+# <dir> <rocm>: one torch and one torchvision +rocm<rocm> wheel that bring no ROCm of their own. docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
+_torch_rocm_wheel_report() {
+  python3 -I - "$1" "$2" <<'PY'
+import pathlib
+import re
+import sys
+import zipfile
+
+prefix, rocm = pathlib.Path(sys.argv[1]), sys.argv[2]
+bundled = re.compile(r"/lib/lib(amdhip64|hsa-runtime64|amd_comgr|rocblas|hipblas|hipblaslt|MIOpen|rccl|rocsolver|hipsolver|rocsparse|hipsparse|rocfft|hipfft|rocrand|hiprand|roctx64|rocm_smi64|amd_smi|hiprtc|hipfile)[.-]")
+bad = []
+for dist in ("torch", "torchvision"):
+    wheels = sorted(prefix.glob(f"{dist}-*.whl"))
+    if len(wheels) != 1 or f"+rocm{rocm}-" not in wheels[0].name:
+        bad.append(f"want one {dist}-<v>+rocm{rocm}-*.whl in {prefix}, found {[w.name for w in wheels] or 'none'}")
+        continue
+    with zipfile.ZipFile(wheels[0]) as z:
+        names = z.namelist()
+        meta = [n for n in names if n.endswith(".dist-info/METADATA")]
+        reqs = [line.split(":", 1)[1].strip() for n in meta for line in z.read(n).decode().splitlines() if line.startswith("Requires-Dist:")]
+    for req in reqs:
+        if re.match(r"(rocm|triton|pytorch-triton)", req.lower()):
+            bad.append(f"{wheels[0].name} requires {req}: a second ROCm at install time")
+    libs = sorted(n for n in names if bundled.search("/" + n.split("/", 1)[-1]) and n.startswith(f"{dist}/"))
+    if libs:
+        bad.append(f"{wheels[0].name} bundles {', '.join(libs[:4])}: the image's ROCm must serve them")
+    if not any(b.startswith(wheels[0].name) for b in bad):
+        print(f"{wheels[0].name}: no ROCm of its own")
+for line in bad:
+    print("BAD " + line)
+sys.exit(1 if bad else 0)
+PY
+}
+
+verify_torch_rocm_wheels() {
+  local out nl=$'\n'
+  if out="$(_torch_rocm_wheel_report "$1" "$2" 2>&1)"; then
+    pass_check "the chain's ROCm ${2} torch and torchvision wheels: ${out//${nl}/; }"
+  else
+    fail_check "${out}"
+  fi
+}
 
 verify_dir_not_empty() {
   local dir="$1"
@@ -367,6 +410,15 @@ case "${STAGE}" in
     fi
     ;;
 
+  torch-rocm-wheels)
+    PREFIX="${PREFIX:-/opt/torch-rocm-wheels}"
+    if [ "${ENABLE_AMD:-false}" != "true" ] || [ "${TARGET_ARCH:-${TARGETARCH:-amd64}}" != "amd64" ]; then
+      echo "SKIP [${STAGE}]: the ROCm torch builds only in the amd64 rocm image"
+      exit 0
+    fi
+    verify_torch_rocm_wheels "${PREFIX}" "${ROCM_VERSION:?ROCM_VERSION unset: the stage passes the versions.env pin}"
+    ;;
+
   armnn)
     echo "=== Arm NN stage integrity check ==="
     case "${TARGET_ARCH:-${TARGETARCH:-}}" in
@@ -408,7 +460,7 @@ case "${STAGE}" in
 
   *)
     echo "ERROR: Unknown verification stage: ${STAGE}" >&2
-    echo "Known stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn, onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core, ffmpeg, gstreamer, libcamera, app-wheels, armnn, sizes, media-inputs" >&2
+    echo "Known stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn, onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core, ffmpeg, gstreamer, libcamera, app-wheels, torch-rocm-wheels, armnn, sizes, media-inputs" >&2
     exit 1
     ;;
 esac

@@ -34,6 +34,10 @@ amdrocm-fft-dev10.0
 amdrocm-rccl-dev10.0
 amdrocm-sparse-dev10.0
 amdrocm-solver-dev10.0
+amdrocm-rand-dev10.0
+amdrocm-ccl-dev10.0
+amdrocm-hipfile-dev10.0
+amdrocm-amdsmi10.0
 amdrocm-migraphx=2.17.0+rocm10.0.*
 amdrocm-migraphx-dev=2.17.0+rocm10.0.*" "$(_resolve ROCM_VERSION=10.0 MIGRAPHX_VERSION=2.17.0)" \
   "a versionless amdrocm-core-dev resolved to 10.1.0-3 once 10.1 joined the rolling suite (2026-09-30)"
@@ -48,6 +52,10 @@ amdrocm-fft-dev10.1
 amdrocm-rccl-dev10.1
 amdrocm-sparse-dev10.1
 amdrocm-solver-dev10.1
+amdrocm-rand-dev10.1
+amdrocm-ccl-dev10.1
+amdrocm-hipfile-dev10.1
+amdrocm-amdsmi10.1
 amdrocm10-migraphx=2.18.0-*
 amdrocm10-migraphx-dev=2.18.0-*" "$(_resolve ROCM_VERSION=10.1 MIGRAPHX_VERSION=2.18.0)" \
   "amdrocm-migraphx stops at 2.17.0+rocm10.0.0 and would pull the 10.0 libraries"
@@ -58,6 +66,9 @@ t_assert_eq "0" "${_rc}" "the pinned release must be one rocm_packages knows: ${
 t_assert_contains "${_out}" "amdrocm-core-dev${_PINNED_ROCM}"
 t_assert_contains "${_out}" "-migraphx=${_PINNED_MGX}"
 t_assert_eq "" "$(grep -E '^amdrocm-[a-z-]+$' <<< "${_out}")" "every name carries the release or a version pin"
+for _torch_dep in rand-dev ccl-dev hipfile-dev amdsmi; do
+  t_assert_contains "${_out}" "amdrocm-${_torch_dep}${_PINNED_ROCM}" "the source-built ROCm torch finds ${_torch_dep} in the one tree"
+done
 
 t_case "an unknown or malformed release fails before any apt argument exists"
 _out="$(_resolve ROCM_VERSION=11.0 MIGRAPHX_VERSION=2.19.0)"; _rc=$?

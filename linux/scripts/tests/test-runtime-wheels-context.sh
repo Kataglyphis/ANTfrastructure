@@ -63,10 +63,10 @@ t_assert_eq 7 "${_rc}" "a wheelhouse that could not be copied must not build on"
 t_assert_contains "$(cat "${NLOG}")" "rm -f cid42" "and the container is removed on that path too"
 
 t_case "a GPU wrapper gets the GPU backend pair, an operator pin still wins"
-_out="$(ENABLE_NVIDIA=true _args)"
+_out="$(ENABLE_NVIDIA=true PYTORCH_CUDA_INDEX=cu999 _args)"
 t_assert_contains "${_out}" "ONNX_PACKAGE=onnxruntime-gpu" \
   "the CPU ORT default pruned the _gpu wheel and failed the CUDA-EP gate"
-t_assert_contains "${_out}" "PYTORCH_EXTRA=pytorch-cu130" \
+t_assert_contains "${_out}" "PYTORCH_EXTRA=pytorch-cu999" \
   "the CPU torch default failed the torch.version.cuda gate"
 _out="$(ENABLE_AMD=true _args)"
 t_assert_contains "${_out}" "ONNX_PACKAGE=onnxruntime" "a rocm wrapper gets the CPU ORT; its MIGraphX EP is the plugin"
