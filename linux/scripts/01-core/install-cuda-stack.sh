@@ -128,7 +128,8 @@ _cuda_cross_elf_files() {
 
 # <file>: 0 when the ELF header says AArch64; prints the file otherwise, so the gate can name it.
 _cuda_elf_not_aarch64() {
-  readelf -h "$1" 2>/dev/null | grep -q '^[[:space:]]*Machine:.*AArch64' || printf '%s\n' "$1"
+  local header
+  { header="$(readelf -h "$1" 2>/dev/null)" && grep -q '^[[:space:]]*Machine:.*AArch64' <<<"${header}"; } || printf '%s\n' "$1"
 }
 
 # <triplet> <staging root> <target dir>: every target ELF must be AArch64, or an x86-64 .so surfaces hours later inside the arm64 image.

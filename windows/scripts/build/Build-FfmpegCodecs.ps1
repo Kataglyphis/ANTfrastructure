@@ -3,7 +3,7 @@
 
 #requires -Version 7.0
 
-# dav1d/x264/x265 as static libs linked into FFmpeg's DLLs, so none collides with GStreamer's; run by Build-FfmpegFromSource.ps1.
+# dav1d/x264/x265 and Intel's libvpl as static libs linked into FFmpeg's DLLs, so none collides with GStreamer's; run by Build-FfmpegFromSource.ps1.
 
 param(
     [Parameter(Mandatory)][string]$Prefix,
@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 
 # arm64 first needs GStreamer's meson cross file and aarch64 asm shim reproduced here.
 if (Test-WindowsCrossTarget -Arch $TargetArch) {
-    Write-Host "FFmpeg codecs: none on the $(Get-WindowsTargetArch -Arch $TargetArch) cross lane yet (dav1d/x264/x265 are amd64-only; GStreamer's own dav1d/x264 plugins still ship there)"
+    Write-Host "FFmpeg codecs: none on the $(Get-WindowsTargetArch -Arch $TargetArch) cross lane yet (dav1d/x264/x265/libvpl are amd64-only; GStreamer's own dav1d/x264 plugins still ship there)"
     return [pscustomobject]@{ ConfigureFlags = @(); PkgConfigDir = $null; ConfigSymbols = @(); Components = @() }
 }
 
@@ -27,6 +27,13 @@ $x264Branch = Get-SourceBuildVersion -EnvironmentVariables @('X264_MESON_BRANCH'
 $x264Commit = Get-SourceBuildVersion -EnvironmentVariables @('X264_MESON_COMMIT') -DefaultValue 'ecc833a37945073a779b42b1a9f20c4454a62fbb'
 $x265Version = Get-SourceBuildVersion -EnvironmentVariables @('X265_VERSION') -DefaultValue '4.2'
 $x265Sha256 = Get-SourceBuildVersion -EnvironmentVariables @('X265_SHA256') -DefaultValue '40b1ea0453e0309f0eba934e0ddf533f8f6295966679e8894e8f1c1c8d5e1210'
+# libvpl has no default: an unset pin means the build arg was not forwarded, never "take any version".
+$vplPin = @{}
+foreach ($key in 'LIBVPL_VERSION', 'LIBVPL_SHA256') {
+    $vplPin[$key] = [Environment]::GetEnvironmentVariable($key)
+    if (-not $vplPin[$key]) { throw "$key is not set (build arg not plumbed?); refusing an unpinned libvpl" }
+}
+$vplVersion, $vplSha256 = $vplPin['LIBVPL_VERSION'], $vplPin['LIBVPL_SHA256']
 
 Reset-SourceBuildDirectory -Path $WorkDir
 Reset-SourceBuildDirectory -Path $Prefix
@@ -48,16 +55,34 @@ function Copy-CodecStaticLib([string]$From, [string]$PcName) {
     Write-Host "FFmpeg codecs: $From -> $libName (from $PcName)"
 }
 
+# A .pc's lines and the index of its one <Field> line; none or two is a broken .pc.
+function Get-CodecPcField([string]$Pc, [string]$Field) {
+    $lines = @(Get-Content -LiteralPath $Pc)
+    $at = @(Find-TextLineIndexes -Lines $lines -Pattern "^$([regex]::Escape($Field))")
+    if ($at.Count -ne 1) { throw "$Pc has $($at.Count) $Field line(s), expected exactly one" }
+    return [pscustomobject]@{ Lines = $lines; Index = $at[0] }
+}
+
 # A static lib's system imports its .pc omits; FFmpeg's link test needs them on Libs: (msvc maps -l<name> to <name>.lib).
 function Add-CodecPcSystemLib([string]$Pc, [string[]]$Name) {
-    $lines = @(Get-Content -LiteralPath $Pc)
-    $at = @(Find-TextLineIndexes -Lines $lines -Pattern '^Libs:')
-    if ($at.Count -ne 1) { throw "$Pc has $($at.Count) Libs: line(s), expected exactly one" }
+    $pcFile = Get-CodecPcField -Pc $Pc -Field 'Libs:'
+    $lines, $libs = $pcFile.Lines, $pcFile.Index
     foreach ($n in $Name) {
-        if ($lines[$at[0]] -notmatch "(?:^|\s)-l$([regex]::Escape($n))(?:\s|$)") { $lines[$at[0]] += " -l$n" }
+        if ($lines[$libs] -notmatch "(?:^|\s)-l$([regex]::Escape($n))(?:\s|$)") { $lines[$libs] += " -l$n" }
     }
     [System.IO.File]::WriteAllLines($Pc, [string[]]$lines)
-    Write-Host "FFmpeg codecs: $(Split-Path $Pc -Leaf) Libs: $($lines[$at[0]])"
+    Write-Host "FFmpeg codecs: $(Split-Path $Pc -Leaf) Libs: $($lines[$libs])"
+}
+
+# libvpl's .pc resolves through ${pcfiledir}, which reaches configure's shell with backslashes; the others name a /-prefix.
+function Set-CodecPcPrefix([string]$Pc, [string]$Prefix) {
+    $pcFile = Get-CodecPcField -Pc $Pc -Field 'prefix='
+    $lines = $pcFile.Lines
+    $lines[$pcFile.Index] = "prefix=$($Prefix -replace '\\', '/')"
+    $lines = @($lines | ForEach-Object { $_ -replace '^libdir=.*$', 'libdir=${prefix}/lib' -replace '^includedir=.*$', 'includedir=${prefix}/include' })
+    $left = @($lines | Where-Object { $_ -match 'pcfiledir' })
+    if ($left.Count -gt 0) { throw "$Pc still resolves through `${pcfiledir}: $($left -join '; ')" }
+    [System.IO.File]::WriteAllLines($Pc, [string[]]$lines)
 }
 
 # This runs before GStreamer's stage, which is where meson normally arrives.
@@ -75,14 +100,24 @@ function Initialize-CodecMeson {
     Write-Host "FFmpeg codecs: meson $(& meson --version) from $scripts"
 }
 
+# meson drops an sccache prefix for clang-cl (hub #182), so with a remote backend its compiler is the shim GStreamer uses.
+function Get-CodecMesonCompiler($Sccache, [string]$ShimDir) {
+    if (-not $Sccache) { return 'clang-cl' }
+    return New-SccacheCompilerShim -Sccache $Sccache.Source -Compiler (Get-Command clang-cl.exe -ErrorAction Stop).Source -OutDir $ShimDir
+}
+
+# One CMake project into the prefix: Ninja, the LLVM archiver, then install.
+function Invoke-CodecCmake([string]$SourceDir, [string]$BuildDir, [string[]]$Options) {
+    Invoke-CmakeConfigure -SourceDir $SourceDir -BuildDir $BuildDir -InstallPrefix $Prefix -Generator 'Ninja' -ExtraArgs (@($Options) + @(Get-LlvmArchiverCmakeArg)) | Out-Host
+    Invoke-NinjaBuildWithRetry -BuildDir $BuildDir -Install -InstallConfig 'Release' | Out-Host
+}
+
 # One meson project: release, NDEBUG, static, clang-cl (meson would otherwise pick cl.exe).
-function Invoke-CodecMeson([string]$Name, [string]$SourceDir, [string[]]$Options) {
+function Invoke-CodecMeson([string]$Name, [string]$SourceDir, [string[]]$Options, [string]$Compiler = 'clang-cl') {
     $buildDir = Join-Path $WorkDir "$Name-build"
-    # The same launcher rule as GStreamer's meson build: sccache only with a remote backend.
-    $cc = if ((Test-SccacheRemoteConfigured) -and (Get-Command sccache.exe -ErrorAction SilentlyContinue)) { 'sccache clang-cl' } else { 'clang-cl' }
     # meson reads CFLAGS/CXXFLAGS for the native compiler: the amd64 floor (CON265); this script exits on a cross lane.
     $isa = Get-WindowsTargetSimdFlags -Arch amd64
-    Invoke-WithProcessEnvironment -Environment @{ CC = $cc; CXX = $cc; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {
+    Invoke-WithProcessEnvironment -Environment @{ CC = $Compiler; CXX = $Compiler; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {
         $setup = @('setup', $buildDir, $SourceDir, "--prefix=$Prefix", '--libdir=lib',
             '--buildtype=release', '-Db_ndebug=true', '--default-library=static',
             # FFmpeg's DLLs link the static CRT, so meson's /MD default leaves __imp_ refs configure cannot resolve.
@@ -108,12 +143,20 @@ function New-CodecComponent([string]$Name, [string]$Version, [string]$Url, [stri
         ArchiveName = [IO.Path]::GetFileName($Archive); NoticeDir = $NoticeDir }
 }
 
+# What --enable-libvpl must turn on at n9.1: configure's libvpl probe enables qsv, and qsv the QSV codecs and filter.
+function Get-CodecQsvConfigSymbol {
+    return @('CONFIG_LIBVPL', 'CONFIG_QSV', 'CONFIG_H264_QSV_DECODER', 'CONFIG_H264_QSV_ENCODER', 'CONFIG_HEVC_QSV_DECODER',
+        'CONFIG_HEVC_QSV_ENCODER', 'CONFIG_AV1_QSV_DECODER', 'CONFIG_AV1_QSV_ENCODER', 'CONFIG_VPP_QSV_FILTER')
+}
+
 Initialize-CodecMeson
+$codecCc = Get-CodecMesonCompiler -Sccache (Get-SourceBuildSccache) -ShimDir (Join-Path $WorkDir 'sccache-shim')
+Write-Host "FFmpeg codecs: meson compiles with $codecCc"
 
 # ── dav1d: AV1 decode (x86 asm through nasm) ─────────────────────────────────
 $dav1dUrl = "https://download.videolan.org/pub/videolan/dav1d/$dav1dVersion/dav1d-$dav1dVersion.tar.xz"
 $dav1dSrc = Get-CodecTarball -Name "dav1d $dav1dVersion" -Sha256 $dav1dSha256 -Url $dav1dUrl
-Invoke-CodecMeson -Name 'dav1d' -SourceDir $dav1dSrc -Options @('-Denable_tools=false', '-Denable_tests=false', '-Denable_asm=true')
+Invoke-CodecMeson -Name 'dav1d' -SourceDir $dav1dSrc -Options @('-Denable_tools=false', '-Denable_tests=false', '-Denable_asm=true') -Compiler $codecCc
 Copy-CodecStaticLib -From 'libdav1d.a' -PcName 'dav1d.pc'
 
 # ── x264: H.264 encode (GStreamer's meson port; x86 asm through nasm) ─────────
@@ -125,7 +168,7 @@ if ($x264Head -ne $x264Commit) { throw "x264 meson port branch $x264Branch is at
 $x264Archive = Join-Path $WorkDir "x264-$x264Commit.tar.gz"
 & git -C $x264Src archive --format=tar.gz "--prefix=x264-$x264Commit/" -o $x264Archive $x264Commit
 if ($LASTEXITCODE -ne 0) { throw "git archive of x264 $x264Commit failed ($LASTEXITCODE)" }
-Invoke-CodecMeson -Name 'x264' -SourceDir $x264Src -Options @('-Dcli=false')
+Invoke-CodecMeson -Name 'x264' -SourceDir $x264Src -Options @('-Dcli=false') -Compiler $codecCc
 Copy-CodecStaticLib -From 'libx264.a' -PcName 'x264.pc'
 
 # ── x265: HEVC encode (CMake; x86 asm through nasm) ───────────────────────────
@@ -135,30 +178,40 @@ $x265Root = Get-CodecTarball -Name "x265 $x265Version" -Sha256 $x265Sha256 -Url 
 $x265Cml = Join-Path $x265Root 'source\CMakeLists.txt'
 $x265Old = @(Select-String -LiteralPath $x265Cml -Pattern 'cmake_policy\s*\(\s*SET\s+CMP\d+\s+OLD\s*\)' | ForEach-Object { $_.Line.Trim() })
 if ($x265Old.Count -gt 0) { throw "x265 $x265Version CMakeLists.txt sets a policy OLD, which CMake 4 refuses: $($x265Old -join '; ')" }
+# The static CRT, like dav1d/x264 above and FFmpeg itself: x265's own switch rewrites /MD to /MT.
 $x265Build = Join-Path $WorkDir 'x265-build'
 # x265's -Wall is clang-cl's -Weverything (27,423 -Wunsafe-buffer-usage lines); CL, not _CL_, which lands after CMake's `--` (hub #183).
 $callerCl = $env:CL
 $env:CL = '/w'
 try {
-    Invoke-CmakeConfigure -SourceDir (Join-Path $x265Root 'source') -BuildDir $x265Build -InstallPrefix $Prefix -Generator 'Ninja' `
-        -ExtraArgs (@('-DENABLE_SHARED=OFF', '-DENABLE_CLI=OFF', '-DENABLE_ASSEMBLY=ON', '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
-            # The static CRT, like dav1d/x264 above and FFmpeg itself: x265's own switch rewrites /MD to /MT.
-            '-DSTATIC_LINK_CRT=ON') + @(Get-LlvmArchiverCmakeArg)) | Out-Host
-    Invoke-NinjaBuildWithRetry -BuildDir $x265Build -Install -InstallConfig 'Release' | Out-Host
+    Invoke-CodecCmake -SourceDir (Join-Path $x265Root 'source') -BuildDir $x265Build `
+        -Options '-DENABLE_SHARED=OFF', '-DENABLE_CLI=OFF', '-DENABLE_ASSEMBLY=ON', '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', '-DSTATIC_LINK_CRT=ON'
 } finally { if ($null -eq $callerCl) { Remove-Item Env:CL -ErrorAction SilentlyContinue } else { $env:CL = $callerCl } }
 Copy-CodecStaticLib -From 'x265-static.lib' -PcName 'x265.pc'
 # 4.2's threadpool.cpp reads the CPU frequency from the registry (RegOpenKeyExA), and x265.pc does not say so.
 Add-CodecPcSystemLib -Pc (Join-Path $libDir 'pkgconfig\x265.pc') -Name 'advapi32'
 
-# Each .pc was read by Copy-CodecStaticLib above, which throws on a missing one.
+# ── libvpl: Intel QSV dispatcher (CMake); it loads Intel's runtime from the driver at run time ──
+$vplUrl = "https://github.com/intel/libvpl/archive/refs/tags/v$vplVersion.tar.gz"
+$vplRoot = Get-CodecTarball -Name "libvpl $vplVersion" -Sha256 $vplSha256 -Url $vplUrl
+$vplBuild = Join-Path $WorkDir 'libvpl-build'
+Invoke-CodecCmake -SourceDir $vplRoot -BuildDir $vplBuild -Options '-DBUILD_SHARED_LIBS=OFF', '-DUSE_MSVC_STATIC_RUNTIME=ON', '-DBUILD_TESTS=OFF', '-DINSTALL_EXAMPLES=OFF'
+if (-not (Test-Path -LiteralPath (Join-Path $libDir 'vpl.lib') -PathType Leaf)) { throw "libvpl installed no $(Join-Path $libDir 'vpl.lib')" }
+$vplPc = Join-Path $libDir 'pkgconfig\vpl.pc'
+Set-CodecPcPrefix -Pc $vplPc -Prefix $Prefix
+# The dispatcher reads the registry and formats GUIDs (StringFromGUID2); vpl.pc names neither import library.
+Add-CodecPcSystemLib -Pc $vplPc -Name 'advapi32', 'ole32'
+
+# Each .pc was read by Copy-CodecStaticLib or Set-CodecPcPrefix above, which throw on a missing one.
 $pkgConfigDir = Join-Path $libDir 'pkgconfig'
-Write-Host "FFmpeg codecs: dav1d $dav1dVersion, x264 $x264Branch@$($x264Commit.Substring(0, 8)), x265 $x265Version -> $Prefix (static)"
+Write-Host "FFmpeg codecs: dav1d $dav1dVersion, x264 $x264Branch@$($x264Commit.Substring(0, 8)), x265 $x265Version, libvpl $vplVersion -> $Prefix (static)"
 return [pscustomobject]@{
-    ConfigureFlags = @('--enable-libdav1d', '--enable-libx264', '--enable-libx265')
+    ConfigureFlags = @('--enable-libdav1d', '--enable-libx264', '--enable-libx265', '--enable-libvpl')
     PkgConfigDir   = $pkgConfigDir
-    ConfigSymbols  = @('CONFIG_LIBDAV1D', 'CONFIG_LIBX264', 'CONFIG_LIBX265')
+    ConfigSymbols  = @('CONFIG_LIBDAV1D', 'CONFIG_LIBX264', 'CONFIG_LIBX265') + @(Get-CodecQsvConfigSymbol)
     Components     = @(
         (New-CodecComponent -Name 'dav1d' -Version $dav1dVersion -Url $dav1dUrl -Archive (Join-Path $WorkDir ([IO.Path]::GetFileName($dav1dUrl))) -NoticeDir $dav1dSrc),
         (New-CodecComponent -Name 'x264' -Version $x264Branch -Revision $x264Commit -Url 'https://gitlab.freedesktop.org/gstreamer/meson-ports/x264.git' -Archive $x264Archive -NoticeDir $x264Src),
-        (New-CodecComponent -Name 'x265' -Version $x265Version -Url $x265Url -Archive (Join-Path $WorkDir ([IO.Path]::GetFileName($x265Url))) -NoticeDir $x265Root))
+        (New-CodecComponent -Name 'x265' -Version $x265Version -Url $x265Url -Archive (Join-Path $WorkDir ([IO.Path]::GetFileName($x265Url))) -NoticeDir $x265Root),
+        (New-CodecComponent -Name 'libvpl' -Version $vplVersion -Url $vplUrl -Archive (Join-Path $WorkDir ([IO.Path]::GetFileName($vplUrl))) -NoticeDir $vplRoot))
 }

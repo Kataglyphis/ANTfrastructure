@@ -5,8 +5,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../android-build-preamble.sh"
 android_build_preamble_init "Android OpenCV build" "${ANDROID_API_LEVEL:-34}"
 
-# Env first, since android-dispatch.sh passes no arguments; the default is versions.env's release tag, not the 5.x branch.
-OPENCV_VERSION="${OPENCV_VERSION:-${1:-5.0.0}}"
+OPENCV_VERSION="${OPENCV_VERSION:-${1:?OPENCV_VERSION not forwarded into the android stage (see Dockerfile.android ARG/ENV) and no version given as $1}}"
 INSTALL_DIR="${OPENCV_ROOT_ANDROID:-/opt/android/opencv}"
 
 apt-get update && apt-get install -y --no-install-recommends \
@@ -20,12 +19,6 @@ mkdir -p samples
 cat > samples/CMakeLists.txt <<'EOF'
 # Stub: samples disabled for cross-compile Android build
 EOF
-
-# Same MLAS stub as build-opencv.sh; see docs/upstreamable-patches.md § 6.
-android_apply_patch \
-  "opencv/001-mlas-hgemm-supported-stub.patch" \
-  "$(pwd)" \
-  "OpenCV MLAS MlasHGemmSupported stub for MLAS_GEMM_ONLY"
 
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must be set}"
 : "${ANDROID_HOME:?ANDROID_HOME must be set}"

@@ -41,24 +41,24 @@ Describe 'WindowsMigraphx.Common: lane guard' {
 }
 
 Describe 'WindowsMigraphx.Common: gfx targets' {
-    It 'maps the pinned family to explicit targets (never a host probe)' {
-        Assert-Equal 'gfx1200;gfx1201' (Get-MigraphxGpuTargetList -GfxFamily 'gfx120X-all') 'gfx120X-all'
-        Assert-Equal 'gfx1100;gfx1101;gfx1102;gfx1103' (Get-MigraphxGpuTargetList -GfxFamily 'gfx110X-all') 'gfx110X-all'
-        Assert-Equal 'gfx1151' (Get-MigraphxGpuTargetList -GfxFamily 'gfx1151') 'single-target family'
+    It 'passes an explicit target list through (never a host probe)' {
+        Assert-Equal 'gfx1200;gfx1201;gfx1036' (Get-RocmGpuTargetList -Targets 'gfx1200;gfx1201;gfx1036') 'RDNA4 and the RDNA2 iGPU'
+        Assert-Equal 'gfx1151' (Get-RocmGpuTargetList -Targets 'gfx1151') 'one target'
+        Assert-Equal 'gfx90a;gfx942' (Get-RocmGpuTargetList -Targets 'gfx90a;gfx942') 'hex digits'
     }
 
-    It 'the versions.env family resolves' {
-        $family = (Get-MgxVersionTable)['ROCM_WINDOWS_GFX_FAMILY']
-        Assert-Match '^gfx\d' (Get-MigraphxGpuTargetList -GfxFamily $family) "ROCM_WINDOWS_GFX_FAMILY=$family"
+    It 'the versions.env target list resolves' {
+        $targets = (Get-MgxVersionTable)['ROCM_GFX_TARGETS']
+        Assert-Equal $targets (Get-RocmGpuTargetList -Targets $targets) "ROCM_GFX_TARGETS=$targets"
     }
 
     function Assert-MgxInvalidTargetFamilies {
-        foreach ($bad in @('', 'multiarch', 'GFX120X-ALL', 'gfx120X-all;gfx942', 'gfx1154', 'gfx94X-dcgpu')) {
-            Assert-Throws { Get-MigraphxGpuTargetList -GfxFamily $bad } "family '$bad'" -MessagePattern 'no gfx target list'
+        foreach ($bad in @('', 'multiarch', 'gfx120X-all', 'GFX1201', 'gfx1201;', 'gfx1200,gfx1201', 'gfx1201;gfx1201', '"gfx1201"')) {
+            Assert-Throws { Get-RocmGpuTargetList -Targets $bad } "targets '$bad'" -MessagePattern 'not a .;.-list of distinct gfx targets'
         }
     }
 
-    It 'refuses multiarch, empty and look-alikes' { Assert-MgxInvalidTargetFamilies }
+    It 'refuses a family name, empty, duplicates and look-alikes' { Assert-MgxInvalidTargetFamilies }
 }
 
 Describe 'WindowsMigraphx.Common: relative file gaps' {
@@ -587,7 +587,7 @@ Describe 'Dockerfile.rocm-migraphx' {
         foreach ($m in [regex]::Matches($text, '(?m)^ARG\s+(ORT_AMDGPU_EP_\w+)=')) {
             Assert-True ($m.Index -gt $mgxRun) "$($m.Groups[1].Value) is declared before the MIGraphX RUN"
         }
-        foreach ($m in [regex]::Matches($text, '(?m)^ARG\s+(MIGRAPHX_\w+|ROCM_WINDOWS_GFX_FAMILY)=')) {
+        foreach ($m in [regex]::Matches($text, '(?m)^ARG\s+(MIGRAPHX_\w+|ROCM_GFX_TARGETS)=')) {
             Assert-True ($m.Index -lt $mgxRun) "$($m.Groups[1].Value) is declared after the RUN that reads it"
         }
     }
@@ -649,7 +649,7 @@ Describe 'cpu and nvidia inputs are untouched by the spike' {
     It 'the three media branches forward none of the spike''s pins' { Assert-MgxMediaBranchIsolation }
 
     It 'the rocm-migraphx map throws on a table without its pins' {
-        Assert-Throws { Get-MediaBranchVersionArg -Branch 'rocm-migraphx' -VersionTable @{ ROCM_WINDOWS_GFX_FAMILY = 'x' } } -MessagePattern 'MIGRAPHX_VERSION'
+        Assert-Throws { Get-MediaBranchVersionArg -Branch 'rocm-migraphx' -VersionTable @{ ROCM_GFX_TARGETS = 'x' } } -MessagePattern 'MIGRAPHX_VERSION'
     }
 }
 

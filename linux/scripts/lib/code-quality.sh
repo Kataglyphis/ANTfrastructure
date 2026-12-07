@@ -112,7 +112,7 @@ _code_quality_name_predicate() {
 
 # Dependency and output trees git never lists: a walk that enters them grades a dependency's own sources.
 CODE_QUALITY_UNTRACKED_EXCLUDES=(
-  '*/node_modules/*' '*/.pub-cache/*' '*/.dart_tool/*' '*/.gradle/*' '*/.cxx/*' '*/.cargo/*' '*/flutter/ephemeral/*'
+  '*/node_modules/*' '*/.pub-cache/*' '*/.dart_tool/*' '*/.gradle/*' '*/.cxx/*' '*/.cargo/*' '*/flutter/ephemeral/*' '*/.claude/worktrees/*'
 )
 
 # The files under the roots that match _CODE_QUALITY_NAME_PREDICATE, outside every untracked tree.

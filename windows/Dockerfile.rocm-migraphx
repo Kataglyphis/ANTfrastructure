@@ -35,10 +35,10 @@ ENV SCCACHE_DIR="${SCCACHE_DIR}" `
     SCCACHE_IDLE_TIMEOUT="0"
 
 # ARG only: an ENV would bake build pins into every downstream image.
-ARG ROCM_WINDOWS_GFX_FAMILY=gfx120X-all
-ARG MIGRAPHX_VERSION=2.18.0
-ARG MIGRAPHX_WINDOWS_COMMIT=95672916ed289d4be9d230a9be732e1bbad97e8c
-ARG MIGRAPHX_WINDOWS_SOURCE_SHA256=74bc4a0679a72db2e4ae4ad914139e1d7f433cc35a30d23af4c4e32a67c17491
+ARG ROCM_GFX_TARGETS="gfx1200;gfx1201;gfx1036"
+ARG MIGRAPHX_VERSION=2.19.0
+ARG MIGRAPHX_WINDOWS_COMMIT=92f34981c5fdf2bb6ced168404193b216aab8afe
+ARG MIGRAPHX_WINDOWS_SOURCE_SHA256=80ffbab50e820885fb9fbde7fbd62afcc17896580bcf8b85672d11e3a568787f
 ARG MIGRAPHX_WINDOWS_ABSEIL_VERSION=20250512.0
 ARG MIGRAPHX_WINDOWS_ABSEIL_SHA256=7262daa7c1711406248c10f41026d685e88223bc92817d16fb93c19adb57f669
 ARG MIGRAPHX_WINDOWS_PROTOBUF_VERSION=30.0
@@ -53,6 +53,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch,target=C:\bkmnt\migraphx-pad-pool.patch,readonly `
     --mount=type=bind,source=windows/scripts/build/Build-MigraphxFromSource.ps1,target=C:\bkmnt\Build-MigraphxFromSource.ps1 `
@@ -86,6 +87,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1,target=C:\bkmnt\Build-OrtAmdgpuEpFromSource.ps1 `
     --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch,target=C:\bkmnt\ort-amdgpu-patches\001-node-compute-info-lifetime.patch,readonly `

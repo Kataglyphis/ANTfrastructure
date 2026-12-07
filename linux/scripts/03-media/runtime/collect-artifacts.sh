@@ -60,6 +60,7 @@ wheel_source_dirs=(
   /usr/local/lib/onnxruntime-gpu/wheels
   /opt/opencv5/wheels
   /opt/app-wheels
+  /opt/torch-rocm-wheels
   /opt/litert-wheels
   /opt/tvm-wheels
   /opt/libcamera/wheels
@@ -78,6 +79,7 @@ ft_wheel_source_dirs=(
   /usr/local/lib/onnxruntime-cpu/wheels-free-threaded
   /usr/local/lib/onnxruntime-gpu/wheels-free-threaded
   /opt/app-wheels-free-threaded
+  /opt/torch-rocm-wheels-free-threaded
   /opt/tvm-wheels-free-threaded
 )
 

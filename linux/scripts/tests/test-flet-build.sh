@@ -182,8 +182,10 @@ _fb_fixture() {
   printf '{}' > "${_FIX}/manifest.json"
   printf 'host' > "${_FIX}/cpython-3.14.10+20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
   for abi in arm64-v8a x86_64 armeabi-v7a; do
-    mkdir -p "${_W}/pyt-${abi}"; printf 'elf-%s' "${abi}" > "${_W}/pyt-${abi}/libpython3.14.so"
-    tar -czf "${_FIX}/python-android-dart-3.14.10-${abi}.tar.gz" -C "${_W}/pyt-${abi}" ./libpython3.14.so
+    mkdir -p "${_W}/pyt-${abi}/stdlib"; printf 'elf-%s' "${abi}" > "${_W}/pyt-${abi}/libpython3.14.so"
+    # A stdlib after libpython, as upstream's: a grep -m1 pipe closed on tar mid-listing, and pipefail called it missing.
+    seq -f 'module-%04g-with-a-long-enough-name.py' 1 3000 | (cd "${_W}/pyt-${abi}/stdlib" && xargs touch)
+    tar -czf "${_FIX}/python-android-dart-3.14.10-${abi}.tar.gz" -C "${_W}/pyt-${abi}" ./libpython3.14.so ./stdlib
     printf 'bridge-%s' "${abi}" > "${_FIX}/libdart_bridge-android-${abi}-py3.14.so"
   done
   {

@@ -89,6 +89,7 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 | `playbooks/update-windows.yml` | weekly, win-1: Windows Update over OpenSSH via PSWindowsUpdate (`-AcceptAll -IgnoreReboot`), reboot inline only when pending |
 | `playbooks/update-bitshake.yml` | weekly, the bitShake SmartMeterReader firmware + SMR app (HTTP-driven): a version gate (flashes only when the manifest differs), a magic-byte check and a post-flash health gate, since a failed flash kills the energy data. Procedure + traps: [HA README § bitShake](../homeassistant/README.md#the-bitshake-smartmeterreader-firmware-updates) |
 | `playbooks/backup.yml` | weekly: copies the Nextcloud AIO Borg repo, Home Assistant's newest backup and each host's secrets to the NAS ([Backups to the NAS](#backups-to-the-nas)) |
+| `playbooks/backup-github.yml` | daily, writes a set every 3 days: a whole copy of each non-archived GitHub repository of the hub's gh login, the newest 3 sets kept ([GitHub repositories on the NAS](#github-repositories-on-the-nas)) |
 | `playbooks/monitoring-agents.yml` | nightly: node_exporter as a container on every Linux host and windows_exporter on Windows, each open to pi-1 only ([monitoring](../monitoring/README.md)) |
 | `playbooks/monitoring-server.yml` | nightly, after the exporters: Prometheus, Alertmanager and Grafana beside Home Assistant, the targets written from this inventory |
 | `playbooks/bootstrap-fleet.yml` | one-time per new host: passwordless sudo for the ansible user |
@@ -150,7 +151,7 @@ update's log would then carry them.
 | Inventory `fleet` | `inventory/hosts.yml` |
 | Variable group `fleet` | turns on `ansible.posix.profile_tasks`, which ends each log with its 10 slowest tasks |
 | Task templates | one per playbook, all but `bootstrap-fleet.yml`, which asks for a password. The dry run passes `--check --diff`. |
-| Schedules | the eight above |
+| Schedules | the nine above |
 
 `scripts/semaphore-setup.sh` creates all of it over Semaphore's API and, run again, updates it in
 place: change a schedule or add a playbook in its `templates` list, never only in the UI.
@@ -405,6 +406,29 @@ unencrypted archive.
 
 Not covered by any test: the CIFS mount and the QTS snapshots, which live on the NAS, and a
 restore. Restore one archive of each kind by hand once a quarter.
+
+
+## GitHub repositories on the NAS
+
+Since December 2026, `playbooks/backup-github.yml` copies every GitHub repository of the gh login on pi-1 to the NAS.
+Archived ones are left out; forks are copied. In 2026-12 that is 22 repositories, about 7 GB.
+
+Semaphore starts it every night at 01:15. It writes a set only once the newest is 71 hours old. So a set comes every
+third night, and a missed night is caught up the next. The newest 3 sets stay; an older one is deleted once a new one
+is finished.
+
+pi-1 keeps a mirror clone of each repository in its own state directory. The first run cloned it all in 25 minutes; a
+later one fetches only what is new, in about 5. Each set is a plain copy of those mirrors in `github/<stamp>/`: every
+branch, tag and commit. A set gets its name only once each copy has the same branches and tags as its mirror, with
+each one's commit in it. Until then it is marked unfinished, and the next run deletes it. gh hands git the login, so a
+private repository is copied too.
+
+Issues, pull requests, releases and wikis are not in a set: they live in GitHub, not in git. The run tells
+node_exporter when the newest set was written, and `GitHubBackupStale` fires when it is older than 4 days. To write a
+set now, pass github_backup_force=true.
+
+To restore, mount the share and clone the copy from its set. To put a repository back on GitHub, push the copy
+with a mirror push.
 
 ## Checks
 

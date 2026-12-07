@@ -52,10 +52,38 @@ _smoke_probe_cross_compilers() {
       check_dumpmachine "${cross_gpp}" \
         "$(smoke_uname_name "${arch}" 2>/dev/null || true)" \
         "${triplet}-g++ (cross-${arch})"
+      _smoke_cxx_link "${cross_gpp}" "${triplet}-g++ (cross-${arch})"
     fi
     echo ""
   done
   return 0
+}
+
+# libstdc++ and the C++ startup files are a second link closure that a C link does not prove.
+_smoke_cxx_link() {
+  local gpp="$1" label="$2" d
+  d="$(mktemp -d)" || { fail "${label}: cannot allocate a C++ link directory"; return 0; }
+  if printf '#include <string>\nint main(){return static_cast<int>(std::string("x").size()) - 1;}\n' \
+      | "${gpp}" -x c++ - -o "${d}/cxx"; then
+    pass "${label}: C++ link smoke OK"
+  else
+    fail "${label}: C++ link smoke FAILED"
+  fi
+  rm -rf "${d}"
+  return 0
+}
+
+# The caller names only the image's own arch, so every foreign cross GCC the image ships joins the sweep.
+_smoke_with_shipped_cross_arches() {
+  local requested="$1" host_arch="$2" arch triplet out="$1"
+  for arch in amd64 arm64 riscv64; do
+    [ "${arch}" != "${host_arch}" ] || continue
+    triplet="$(smoke_deb_triplet "${arch}" 2>/dev/null || true)"
+    [ -x "${GCC_PREFIX}/bin/${triplet}-gcc" ] || continue
+    case ",${requested}," in *",${arch},"*) continue ;; esac
+    out="${out:+${out},}${arch}"
+  done
+  printf '%s' "${out}"
 }
 
 # Prints the first requested arch whose uname name prefixes the triple, or nothing.
@@ -64,7 +92,7 @@ _smoke_clang_match_arch() {
   for arch in $(smoke_arch_words "${target_arches}"); do
     expected="$(smoke_uname_name "${arch}" 2>/dev/null || true)"
     [ -n "${expected}" ] || continue
-    if echo "${clang_dump}" | grep -q "^${expected}"; then
+    if grep -q "^${expected}" <<<"${clang_dump}"; then
       printf '%s' "${arch}"
       return 0
     fi
@@ -112,6 +140,8 @@ main() {
   if [ -z "${host_arch}" ]; then
     host_arch="$(smoke_host_arch)"
   fi
+
+  target_arches="$(_smoke_with_shipped_cross_arches "${target_arches}" "${host_arch}")"
 
   echo "=== Cross-Compiler Multi-Arch Smoke Test ==="
   echo "Host arch: ${host_arch}"

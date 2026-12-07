@@ -256,7 +256,7 @@ if [ "${ARCH}" = "riscv64" ]; then
   if [ -n "${_genai_rust_target}" ] && command -v rustup >/dev/null 2>&1 \
      && _genai_rust_installed="$(rustup target list --installed 2>/dev/null)" \
      && [ -n "${_genai_rust_installed}" ] \
-     && ! printf '%s\n' "${_genai_rust_installed}" | grep -qx -- "${_genai_rust_target}"; then
+     && ! grep -qx -- "${_genai_rust_target}" <<<"${_genai_rust_installed}"; then
     warn "GEN1: rustup has no std for ${_genai_rust_target} — dropping --use_guidance for ${ARCH} so Corrosion cannot abort the stage (the wheel ships WITHOUT llguidance; fix install-rust.sh/CROSS_TARGETS and rebuild to restore parity)"
     GENAI_GUIDANCE_ARGS=()
   fi
@@ -373,7 +373,8 @@ if [ "${GENAI_CROSS_BUILD}" = "true" ]; then
   _genai_tmp="$(mktemp -d)"
   "${HOST_PYTHON}" -m zipfile -e "${_genai_whl}" "${_genai_tmp}/" \
     || err "cannot unpack ${_genai_whl} for verification"
-  find "${_genai_tmp}" -type f -name "onnxruntime_genai${_GENAI_MODULE_EXT}" 2>/dev/null | grep -q . \
+  { _genai_module="$(find "${_genai_tmp}" -type f -name "onnxruntime_genai${_GENAI_MODULE_EXT}" 2>/dev/null)" \
+    && [ -n "${_genai_module}" ]; } \
     || err "GenAI wheel's python module is not named onnxruntime_genai${_GENAI_MODULE_EXT} (host EXT_SUFFIX leaked in?): $(find "${_genai_tmp}" -name '*.so*' -printf '%f ' 2>/dev/null)"
   if command -v assert_elf_arch >/dev/null 2>&1; then
     while IFS= read -r _genai_so; do

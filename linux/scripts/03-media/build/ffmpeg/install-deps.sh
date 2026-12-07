@@ -130,7 +130,7 @@ _ffmpeg_ensure_vidstab_linkable
 
 if [ "${ENABLE_NVIDIA:-false}" = "true" ]; then
     echo "Installing nv-codec-headers for FFmpeg NVIDIA acceleration..."
-    nv_codec_ref="${NV_CODEC_HEADERS_REF:-n13.1.15.0}"
+    nv_codec_ref="${NV_CODEC_HEADERS_REF:?ffmpeg install-deps.sh: NV_CODEC_HEADERS_REF unset}"
     # Fall back to the GitHub mirror when videolan is unreachable.
     git clone --branch "${nv_codec_ref}" --depth 1 https://git.videolan.org/git/ffmpeg/nv-codec-headers.git /tmp/nv-codec-headers \
       || { rm -rf /tmp/nv-codec-headers

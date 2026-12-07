@@ -108,7 +108,7 @@ function Get-MediaCoreVersionArg {
         'ORT_TENSORRT_EP_GSL_VERSION', 'ORT_TENSORRT_EP_GSL_SHA256', 'ORT_TENSORRT_EP_FLATBUFFERS_VERSION', 'ORT_TENSORRT_EP_FLATBUFFERS_SHA256',
         # AMF headers (fetched on the rocm lane only) and FFmpeg's static software codecs (Build-FfmpegCodecs.ps1, amd64).
         'NV_CODEC_HEADERS_REF', 'AMF_HEADERS_VERSION', 'AMF_HEADERS_SHA256', 'DAV1D_VERSION', 'DAV1D_SHA256',
-        'X264_MESON_BRANCH', 'X264_MESON_COMMIT', 'X265_VERSION', 'X265_SHA256',
+        'X264_MESON_BRANCH', 'X264_MESON_COMMIT', 'X265_VERSION', 'X265_SHA256', 'LIBVPL_VERSION', 'LIBVPL_SHA256',
         # build-opencv resolves the CPython it builds bindings against.
         'CUDA_ARCHITECTURES', 'PYTHON_VERSION'
     )
@@ -138,10 +138,9 @@ function Get-MediaBranchVersionArg {
                 # This branch mounts windows/qnn-sdk too; without the pin the SDK is extracted unverified.
                 QNN_SDK_ZIP_SHA256 = Get-VersionTableValue $VersionTable 'QNN_SDK_ZIP_SHA256'
                 QNN_SDK_VERSION    = Get-VersionTableValue $VersionTable 'QNN_SDK_VERSION'
-                # rocm lane's LiteRT-LM GPU payload pins (Build-LitertLmBazel.ps1); unused on cpu/nvidia.
-                LITERT_LM_WEBGPU_ACCELERATOR_SHA256 = Get-VersionTableValue $VersionTable 'LITERT_LM_WEBGPU_ACCELERATOR_SHA256'
-                LITERT_LM_WEBGPU_SAMPLER_SHA256     = Get-VersionTableValue $VersionTable 'LITERT_LM_WEBGPU_SAMPLER_SHA256'
+                # LiteRT-LM's Dawn pins on every lane, the DXC zip on the rocm lane (Build-LitertLmBazel.ps1).
                 LITERT_LM_WEBGPU_DAWN_SHA256        = Get-VersionTableValue $VersionTable 'LITERT_LM_WEBGPU_DAWN_SHA256'
+                LITERT_LM_DAWN_SOURCE_SHA256        = Get-VersionTableValue $VersionTable 'LITERT_LM_DAWN_SOURCE_SHA256'
                 LITERT_LM_DXC_ZIP_SHA256            = Get-VersionTableValue $VersionTable 'LITERT_LM_DXC_ZIP_SHA256'
                 # Build-LitertLmBazel.ps1's tools, refused unless their SHA256 matches (hub #185).
                 LITERT_LM_BAZEL_WINDOWS_VERSION       = Get-VersionTableValue $VersionTable 'LITERT_LM_BAZEL_WINDOWS_VERSION'
@@ -172,7 +171,7 @@ function Get-MediaBranchVersionArg {
         }
         'rocm-migraphx' {
             # Not a media branch (Dockerfile.rocm-migraphx); Rocm.Migraphx.Tests.ps1 holds ARG parity.
-            $keys = @('MIGRAPHX_VERSION', 'ROCM_WINDOWS_GFX_FAMILY') +
+            $keys = @('MIGRAPHX_VERSION', 'ROCM_GFX_TARGETS') +
                 @($VersionTable.Keys | Where-Object { $_ -match '^(MIGRAPHX_WINDOWS|ORT_AMDGPU_EP)_' } | Sort-Object)
             return Get-VersionTableSubset -VersionTable $VersionTable -Key $keys
         }
@@ -186,7 +185,7 @@ function Get-MediaMergeVersionArg {
         'NV_CODEC_HEADERS_REF', 'CUDA_ARCHITECTURES', 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT',
         'AMF_HEADERS_VERSION', 'AMF_HEADERS_SHA256',   # media-core: FFmpeg AMF headers
         'DAV1D_VERSION', 'DAV1D_SHA256', 'X264_MESON_BRANCH', 'X264_MESON_COMMIT',
-        'X265_VERSION', 'X265_SHA256',        # media-core: FFmpeg's static software codecs
+        'X265_VERSION', 'X265_SHA256', 'LIBVPL_VERSION', 'LIBVPL_SHA256', # media-core: FFmpeg's static codecs
         'FFMPEG_SHA256',                      # media-core: the FFmpeg tag's archive pin
         'PYTHON_VERSION', 'OPENCV_VERSION',   # media-core: OpenCV bindings target
         'PY_CYTHON_VERSION',                  # media-core + media-tvm: the Cython both branches install
@@ -198,9 +197,8 @@ function Get-MediaMergeVersionArg {
         'ORT_TENSORRT_EP_ONNX_COMMIT', 'ORT_TENSORRT_EP_ONNX_SHA256', 'ORT_TENSORRT_EP_GSL_VERSION', 'ORT_TENSORRT_EP_GSL_SHA256',
         'ORT_TENSORRT_EP_FLATBUFFERS_VERSION', 'ORT_TENSORRT_EP_FLATBUFFERS_SHA256',
         'PROTOC_VERSION', 'JRE_VERSION',      # media-litert: litert-lm toolchain pins
-        # media-litert: the rocm lane's LiteRT-LM GPU payload pins, checked in-branch only.
-        'LITERT_LM_WEBGPU_ACCELERATOR_SHA256', 'LITERT_LM_WEBGPU_SAMPLER_SHA256',
-        'LITERT_LM_WEBGPU_DAWN_SHA256', 'LITERT_LM_DXC_ZIP_SHA256',
+        # media-litert: LiteRT-LM's Dawn and DXC pins, checked in-branch only.
+        'LITERT_LM_WEBGPU_DAWN_SHA256', 'LITERT_LM_DAWN_SOURCE_SHA256', 'LITERT_LM_DXC_ZIP_SHA256',
         # media-litert: the bazel tool pins (hub #185).
         'LITERT_LM_BAZEL_WINDOWS_VERSION', 'LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256', 'TEMURIN_JDK_WINDOWS_VERSION',
         'TEMURIN_JDK_WINDOWS_X64_SHA256', 'GIT_LFS_WINDOWS_VERSION', 'GIT_LFS_WINDOWS_AMD64_SHA256',
@@ -363,7 +361,7 @@ function Assert-SccacheEndpoint {
 
 # The RUN-side variables the driver hands over as secrets; each one's id is its name in lower case.
 $script:BkSccacheSecretNames = @('SCCACHE_WEBDAV_ENDPOINT', 'SCCACHE_MULTILEVEL_CHAIN', 'SCCACHE_ENDPOINT', 'SCCACHE_BUCKET',
-    'SCCACHE_REGION', 'SCCACHE_S3_USE_SSL')
+    'SCCACHE_REGION', 'SCCACHE_S3_USE_SSL', 'KATAGLYPHIS_SCCACHE_S3_ENFORCE')
 
 function Get-BkSccacheConfig {
     <#
@@ -382,6 +380,7 @@ function Get-BkSccacheConfig {
         [string]$S3Endpoint = '',
         [string]$S3Bucket = '',
         [string]$S3Region = '',
+        [string]$S3Enforce = '',
         [string]$KeyIdVariable = 'KATAGLYPHIS_SCCACHE_S3_ACCESS_KEY_ID',
         [string]$SecretVariable = 'KATAGLYPHIS_SCCACHE_S3_SECRET_ACCESS_KEY'
     )
@@ -395,6 +394,8 @@ function Get-BkSccacheConfig {
         -KeyIdVariable $KeyIdVariable -SecretVariable $SecretVariable
     $config.Note = $s3.Note
     foreach ($name in $s3.Settings.Keys) { $settings[$name] = $s3.Settings[$name] }
+    # The opt-out rides with the level it relaxes; a secret is no cache key, so flipping it re-keys nothing.
+    if ($s3.Settings.Count -gt 0 -and $S3Enforce) { $settings['KATAGLYPHIS_SCCACHE_S3_ENFORCE'] = $S3Enforce }
     foreach ($name in $script:BkSccacheSecretNames) {
         $variable = "KATAGLYPHIS_BK_$name"
         $config.SecretEnv[$variable] = $settings[$name]
@@ -626,7 +627,7 @@ function Get-StageDiskFloorGb {
     # Most specific first, so a sub-stage is not caught by the generic media rule.
     switch -Regex ($Label) {
         'nvidia|sdk'                { return 60 }   # CUDA ~36 GB + export headroom
-        'Dockerfile\.rocm$'         { return 45 }   # rocm sdk: 2.3 GB tarball + 9.56 GB tree at peak, + export
+        'Dockerfile\.rocm$'         { return 60 }   # rocm sdk: the 5.6 GB multiarch tarball + its 16.3 GB tree at peak, + export
         'media-core-built-onnx'     { return 55 }   # the 25 GB image, the one that really needs room
         'media-core-built-opencv'   { return 45 }
         'media-core-built-ffmpeg'   { return 40 }

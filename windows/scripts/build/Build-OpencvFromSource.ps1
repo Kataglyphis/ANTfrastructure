@@ -21,69 +21,16 @@ Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name '
 
 $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $PSScriptRoot
 
-function Add-OpencvMlasSkipGuard {
-    param([string]$mainSrc)
-# MLAS's GAS-only .S kernels have no MASM port; patch 002 already changed this file, so the skip goes in inline.
-$mlasCmake = Join-Path $mainSrc '3rdparty\mlas\CMakeLists.txt'
-if (Test-Path $mlasCmake) {
-    $mlasContent = Get-Content $mlasCmake -Raw
-    # A previous run may have inserted the guard in the wrong place.
-    if ($mlasContent -match 'OPENCV_DNN_MLAS_SKIP_REASON') {
-        $mlasContent = $mlasContent -replace '(?ms)if\(WIN32\)\s*\n\s*set\(OPENCV_DNN_MLAS_SKIP_REASON.*?return\(\)\s*\nendif\(\)\s*\n\s*\n', ''
-        Write-Host "MLAS: removed existing skip guard (re-inserting at correct position)"
-    }
-    # Before add_library: by check_language the .S sources are in the target, so a return() there is too late.
-    $guard = @'
-if(WIN32)
-  set(OPENCV_DNN_MLAS_SKIP_REASON
-    "vendored GAS kernels have no MASM/COFF port on Windows"
-    CACHE INTERNAL "" FORCE)
-  message(STATUS "MLAS: skipped on Windows (GAS-only kernels; DNN uses its built-in SGEMM)")
-  return()
-endif()
-
-'@
-    $mlasContent = $mlasContent -replace '(?m)^(add_library\(opencv_dnn_mlas)', "$guard`$1"
-    [IO.File]::WriteAllText($mlasCmake, $mlasContent)
-    Write-Host "MLAS: WIN32 skip guard inserted before add_library (arm64 C++ NEON kernels stay for a future per-arch gate)"
-}
-}
-
 function Invoke-OpencvGeneralPatches {
     param([string]$mainSrc, [string]$contribSrc, [string]$scriptAssetRoot)
     # Source patches (idempotent git apply) -- see docs/windows-builds.md "Source Patch Policy".
     $patchDir = Join-Path $scriptAssetRoot 'patches'
     Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv\001-cmake-clang-cl-compat.patch') -SourceDir $mainSrc -Description 'opencv: cmake clang-cl/CUDA compat' -IgnoreWhitespace
-    # Bundled MLAS passes GNU `-include cstring`, whose second word the CL dialect parses as an input file.
-    Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv\002-mlas-clangcl-force-include.patch') -SourceDir $mainSrc -Description 'opencv: mlas clang-cl force-include' -IgnoreWhitespace
-    Add-OpencvMlasSkipGuard -mainSrc $mainSrc
-
-    # dnn passes char* to EnableProfiling, whose ORTCHAR_T is wchar_t on Windows; upstream CI never builds dnn with ORT.
-    Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv\004-dnn-ort-profiling-wchar.patch') -SourceDir $mainSrc -Description 'opencv: dnn ORT profiling wchar_t path' -IgnoreWhitespace
     if ($contribSrc) {
-        Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv_contrib\001-cudev-windows-llp64.patch') -SourceDir $contribSrc -Description 'opencv_contrib: cudev Windows LLP64 64-bit VecTraits'
         # cudafilters picks the x86 _mm_popcnt_u64 for any _MSC_VER; the fallthrough to __builtin_popcountll is a no-op on x64.
         Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv_contrib\002-arm64-cudafilters-popcount.patch') -SourceDir $contribSrc -Description 'opencv_contrib: cudafilters popcount for Windows ARM64'
         # gapi fluid takes MSVC's _mm_setr_epi64x for any _MSC_VER; clang-cl defines _MSC_VER but has no such intrinsic.
         Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv_contrib\003-gapi-fluid-clangcl-setr-epi64x.patch') -SourceDir $contribSrc -Description 'opencv_contrib: gapi fluid SSE4.1 under clang-cl'
-    }
-
-    # FFmpeg 9 compat as a self-asserting script, not a .patch: it matches two accessor expressions, not context.
-    if ($env:OPENCV_LINK_CHAIN_FFMPEG -eq '1') {
-        & (Join-Path $patchDir 'opencv\Get-Ffmpeg9AvcodecConfig.ps1') -SourceDir $mainSrc
-        if ($LASTEXITCODE -ne 0) { throw 'opencv: FFmpeg-9 videoio patch failed' }
-    }
-
-    # Inline, not a .patch: a per-file "already includes" guard is no static diff; see docs/windows-builds.md § Source Patch Policy.
-    $mlasSrcDir = Join-Path $mainSrc '3rdparty\mlas'
-    if (Test-Path $mlasSrcDir) {
-        Get-ChildItem -Path $mlasSrcDir -Filter '*.cpp' -Recurse | ForEach-Object {
-            $content = Get-Content $_.FullName -Raw
-            if ($content -notmatch '#include\s*<cstring>') {
-                Set-Content -Path $_.FullName -Value ("#include <cstring>`n" + $content)
-            }
-        }
-        Write-Host 'Patched mlas sources for clang-cl (added <cstring> include)'
     }
 }
 
@@ -97,30 +44,6 @@ function Invoke-OpencvSoftfloatPatch {
         # Drift assertion: a silent no-op here resurfaces as bit_cast errors deep inside arm_neon.h.
         Assert-SourceFileContent -Path $sfCpp -Condition { param($text) $text -match '#define\s+float32_t\s+softfloat' } `
             -FailureMessage "opencv softfloat.cpp: the float32_t/float64_t typedefs were not converted to macros (upstream layout changed?). intrin_neon.hpp will fail with '__builtin_bit_cast destination type must be trivially copyable'. Re-check $sfCpp."
-}
-
-function Invoke-OpencvMlasNeonPatch {
-    param([string]$mainSrc)
-        # clang-cl defines _M_ARM64 but lacks MSVC's neon_fmaxv/fminv; wrapped, not deleted, with explicit idempotence.
-        $mlasiH = Join-Path $mainSrc '3rdparty\mlas\lib\mlasi.h'
-        if (-not (Test-Path $mlasiH)) { throw "opencv mlasi.h not found at $mlasiH -- the bundled MLAS layout changed." }
-        $mlasiText = [System.IO.File]::ReadAllText($mlasiH)
-        if ($mlasiText -notmatch '#if !defined\(__clang__\)') {
-            [void](Invoke-InlineRegexPatch -Path $mlasiH -Guard 'neon_fmaxv' `
-                    -Pattern '#define\s+(vmaxvq_f32|vminvq_f32)\(src\)\s+neon_(fmaxv|fminv)\(src\)' `
-                    -Replacement "#if !defined(__clang__)`n`$0`n#endif" `
-                    -Description 'opencv mlasi.h: MSVC neon_* remap excluded under clang-cl')
-        }
-        Assert-SourceFileContent -Path $mlasiH -Condition { param($text)
-            $text -notmatch 'neon_fmaxv' -or $text -match '#if !defined\(__clang__\)'
-        } -FailureMessage "opencv mlasi.h: the MSVC neon_* remap is present but was not guarded for clang (upstream layout changed?). MLAS will fail with ""use of undeclared identifier 'neon_fmaxv'"". Re-check $mlasiH."
-}
-
-function Invoke-OpencvArmIntrinsicsPatches {
-    param([string]$mainSrc)
-    Invoke-OpencvSoftfloatPatch -mainSrc $mainSrc
-    Invoke-OpencvMlasNeonPatch -mainSrc $mainSrc
-
 }
 
 function Invoke-OpencvArmPatches {
@@ -139,7 +62,7 @@ function Invoke-OpencvArmPatches {
         }
         if ($probesPatched -lt 2) { throw "opencv cmake/checks: only $probesPatched probe file(s) carried the commented-out Windows-ARM64 guard (expected >= 2: cpu_neon_fp16.cpp, cpu_neon_dotprod.cpp) -- upstream changed the probes; the NEON_FP16/DOTPROD dispatch would fail silently (#129). Check $checksDir." }
         Write-Host "OpenCV feature probes: $probesPatched file(s) now accept clang-cl on ARM64 (#129)"
-        Invoke-OpencvArmIntrinsicsPatches -mainSrc $mainSrc
+        Invoke-OpencvSoftfloatPatch -mainSrc $mainSrc
 
     }
 }
@@ -345,12 +268,12 @@ function Add-OpencvFinalCmakeArgs {
 
     $ocvShim = Join-Path $scriptAssetRoot 'patches\opencv\pkgconfig-shim.cmake'
     if ($env:OPENCV_LINK_CHAIN_FFMPEG -eq '1' -and (Test-Path $ocvShim)) {
-        Write-Host 'OPENCV_LINK_CHAIN_FFMPEG=1: linking the chain FFmpeg (needs the AVCodec source patch — backlog #94)'
+        Write-Host 'OPENCV_LINK_CHAIN_FFMPEG=1: linking the chain FFmpeg, whose FFmpeg 9 API OpenCV 5.1.0 supports upstream (backlog #94)'
         $cmakeExtra += "-DCMAKE_PROJECT_INCLUDE=$($ocvShim -replace '\\', '/')"
         $cmakeExtra += '-DOPENCV_FFMPEG_SKIP_DOWNLOAD=ON'
         $cmakeExtra += '-DOPENCV_FFMPEG_ENABLE_LIBAVDEVICE=ON'
     } else {
-        Write-Host 'OpenCV uses its own prebuilt FFmpeg (backlog #94 blocked on an OpenCV-5.0.0-vs-FFmpeg-9 source patch)'
+        Write-Host 'OpenCV uses its own prebuilt FFmpeg (OPENCV_LINK_CHAIN_FFMPEG is not 1; backlog #94)'
     }
 
     # OpenCV's MSVC branch blanks its GCC-spelled AArch64 probe flags under clang-cl; a cache definition wins.
@@ -388,7 +311,7 @@ function Invoke-OpencvConfigureAndGate {
 
 function Get-OpencvChainAvcodecMajor {
     param([string]$InstallDir, [string]$ocvTargetArch)
-    # A dropped FFmpeg backend passes every test; gate on the summary, as 5.0.0's cvconfig.h has no HAVE_FFMPEG.
+    # A dropped FFmpeg backend passes every test; gate on the summary, as OpenCV 5's cvconfig.h has no HAVE_FFMPEG.
     $chainAvcodecMajor = ''
     $ffProbe = Join-Path $InstallDir 'ffmpeg\bin\ffmpeg.exe'
     if (Test-Path $ffProbe) {
@@ -490,7 +413,7 @@ function Assert-OpencvCv2Installed {
 
 }
 
-$OpenCvVersion = Get-SourceBuildVersion -Value $OpenCvVersion -EnvironmentVariables @('OPENCV_SOURCE_VERSION', 'OPENCV_VERSION') -DefaultValue '5.0.0'
+$OpenCvVersion = Get-SourceBuildVersion -Value $OpenCvVersion -EnvironmentVariables @('OPENCV_SOURCE_VERSION', 'OPENCV_VERSION') -DefaultValue '5.1.0'
 
 Write-Host "=== OpenCV source build (branch $OpenCvVersion, Ninja+clang-cl) ==="
 

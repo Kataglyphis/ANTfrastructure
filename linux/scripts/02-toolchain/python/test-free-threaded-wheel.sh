@@ -87,7 +87,7 @@ uv pip install --python "${venv}/bin/python" --no-deps "${wheels[0]}" || err "${
 
 # Outside the checkout: the sources would shadow the installed modules.
 for path in "${COPIES[@]}"; do
-  cp -r --parents "${path}" "${work}/run/"
+  cp -R --parents "${path}" "${work}/run/"
 done
 python_flags=()
 [ "${ISOLATED}" -eq 0 ] || python_flags=(-I)

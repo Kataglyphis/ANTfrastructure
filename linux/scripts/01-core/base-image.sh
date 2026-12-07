@@ -13,7 +13,7 @@ source_module common.sh
 source_module package-lists.sh
 source_module cmake.sh
 
-BASE_IMAGE_CMAKE_VERSION="${CMAKE_VERSION:-4.4.2}"
+BASE_IMAGE_CMAKE_VERSION="${CMAKE_VERSION:?CMAKE_VERSION not set - versions.env half-loaded?}"
 # No fallback literals: a stale third channel silently unpins, and a half-loaded versions.env must fail loud.
 BASE_IMAGE_NODE_VERSION="${NODE_VERSION:?NODE_VERSION not set - versions.env half-loaded?}"
 BASE_IMAGE_UV_VERSION="${UV_VERSION:?UV_VERSION not set - versions.env half-loaded?}"

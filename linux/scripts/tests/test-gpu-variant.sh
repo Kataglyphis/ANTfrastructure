@@ -221,7 +221,12 @@ t_assert_contains "$(_chain CROSS_VARIANT=nvidia ENABLE_DEEPSTREAM=true CROSS_NO
 
 t_case "the runtime lane refuses to write default tags under a variant"
 RFNS="${CORE}/runtime-build-fns.sh"
-t_assert_eq "onnxruntime-gpu pytorch-cu130" "$(ENABLE_NVIDIA=true bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair')"
+_cuda_index="$(sed -n 's/^PYTORCH_CUDA_INDEX=//p' "${CORE}/versions.env")"
+t_assert_eq "onnxruntime-gpu pytorch-${_cuda_index}" "$(ENABLE_NVIDIA=true PYTORCH_CUDA_INDEX="${_cuda_index}" bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair')" \
+  "the nvidia wrapper's torch extra is pytorch-<PYTORCH_CUDA_INDEX>"
+_out="$(env -u PYTORCH_CUDA_INDEX ENABLE_NVIDIA=true bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair; echo "rc=$?"' 2>&1)"
+t_assert_contains "${_out}" "PYTORCH_CUDA_INDEX is unset" "an unset pin fails loudly instead of naming a stale line"
+t_assert_contains "${_out}" "rc=1" "with a failing exit status"
 t_assert_eq "onnxruntime pytorch-rocm10" "$(ENABLE_AMD=true bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair')" "a rocm wrapper runs the CPU ORT beside the plugin MIGraphX EP"
 t_assert_eq "" "$(bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair')" "a CPU image keeps the Dockerfile defaults"
 # --dry-run is a flag here (DRY_RUN is not read); the timeout keeps a regression from starting a real build.

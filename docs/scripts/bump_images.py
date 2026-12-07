@@ -235,6 +235,27 @@ def spec_gitleaks(cur: str) -> SpecResult:
     return v, (bv.gitleaks_pins(v) if v != cur and bv.WRITE_MODE else {})
 
 
+def slang_pins(v: str) -> dict[str, str]:
+    return bv._asset_pins("shader-slang/slang", f"v{v}", [
+        ("SLANG_LINUX_X86_64_SHA256", f"slang-{v}-linux-x86_64.tar.gz"),
+        ("SLANG_LINUX_AARCH64_SHA256", f"slang-{v}-linux-aarch64.tar.gz"),
+    ])
+
+
+def spec_slang(cur: str) -> SpecResult:
+    v = bv.gh_latest("shader-slang/slang").lstrip("v")
+    return v, (slang_pins(v) if v != cur and bv.WRITE_MODE else {})
+
+
+def googletest_pins(v: str) -> dict[str, str]:
+    return bv._asset_pins("google/googletest", f"v{v}", [("GOOGLETEST_SHA256", f"googletest-{v}.tar.gz")])
+
+
+def spec_googletest(cur: str) -> SpecResult:
+    v = bv.gh_latest("google/googletest").lstrip("v")
+    return v, (googletest_pins(v) if v != cur and bv.WRITE_MODE else {})
+
+
 def mold_pins(v: str) -> dict[str, str]:
     return bv._asset_pins("rui314/mold", f"v{v}", [
         ("MOLD_LINUX_X86_64_SHA256", f"mold-{v}-x86_64-linux.tar.gz"),
@@ -283,6 +304,12 @@ def spec_x265(cur: str) -> SpecResult:
         raise RuntimeError("Bitbucket lists no x265_<version>.tar.gz download")
     v = max(found, key=bv._vkey)
     return v, (bv.x265_pin(v) if v != cur and bv.WRITE_MODE else {})
+
+
+def spec_libvpl(cur: str) -> SpecResult:
+    """The newest intel/libvpl release; Build-FfmpegCodecs.ps1 fetches its tag archive, whose SHA moves with it."""
+    v = bv.gh_latest("intel/libvpl").lstrip("v")
+    return v, ({"LIBVPL_SHA256": bv.gh_archive_sha256("intel/libvpl", f"v{v}")} if v != cur and bv.WRITE_MODE else {})
 
 
 def gstreamer_wrap_pin(gst_version: str, wrap: str) -> tuple[str, str]:
@@ -360,17 +387,26 @@ def spec_webdavclient(cur: str) -> SpecResult:
     return m.group(1), {}
 
 
-def spec_pytorch_rocm_index(cur: str) -> SpecResult:
-    """The newest download.pytorch.org rocmX.Y line carrying an x86_64 torch at PYTORCH_VERSION for PYTHON_VERSION's tag."""
+# The platforms an nvidia lane installs CUDA torch on: Linux amd64, Linux arm64 (SBSA) and Windows amd64.
+_CUDA_TORCH_PLATFORMS = (r"manylinux[\w.]*_x86_64", r"manylinux[\w.]*_aarch64", r"win_amd64")
+
+
+def pytorch_cuda_lines(html: str, torch: str, cp: str) -> set[str]:
+    """The cuXYZ lines whose index serves torch at `torch` for `cp` on every _CUDA_TORCH_PLATFORMS entry."""
+    per_platform = [set(re.findall(rf"torch-{re.escape(torch)}(?:\+|%2B)(cu\d+)-{cp}-{cp}-{plat}\.whl", html))
+                    for plat in _CUDA_TORCH_PLATFORMS]
+    return set.intersection(*per_platform)
+
+
+def spec_pytorch_cuda_index(cur: str) -> SpecResult:
+    """The newest download.pytorch.org cuXYZ line serving torch at PYTORCH_VERSION for PYTHON_VERSION on all three platforms."""
     env = bv.read_env()
     torch = env["PYTORCH_VERSION"].lstrip("v")
     cp = "cp" + "".join(env["PYTHON_VERSION"].split(".")[:2])
-    html = bv.http_text("https://download.pytorch.org/whl/torch/")
-    found = set(re.findall(
-        rf"torch-{re.escape(torch)}(?:\+|%2B)(rocm\d+(?:\.\d+)+)-{cp}-{cp}-manylinux[\w.]*_x86_64\.whl", html))
+    found = pytorch_cuda_lines(bv.http_text("https://download.pytorch.org/whl/torch/"), torch, cp)
     if not found:
-        raise RuntimeError(f"download.pytorch.org lists no rocm {cp} x86_64 wheel of torch {torch}")
-    return max(found, key=bv._vkey), {}
+        raise RuntimeError(f"download.pytorch.org serves no cuXYZ line with torch {torch} {cp} for x86_64, aarch64 and win_amd64")
+    return max(found, key=lambda line: int(line[2:])), {}
 
 
 # install_opensource_deps.sh's nvds_rest_server dependencies: version key, commit key, GitHub repo.
@@ -523,7 +559,7 @@ def rocm_windows_tarball_url(family: str, release: str) -> str:
 
 
 def spec_rocm_windows(cur: str) -> SpecResult:
-    """TheRock's newest Windows tarball for ROCM_WINDOWS_GFX_FAMILY; AMD publishes no checksum, so a bump hashes ~2.2 GB."""
+    """TheRock's newest Windows tarball for ROCM_WINDOWS_GFX_FAMILY; AMD publishes no checksum, so a bump hashes ~5.6 GB (multiarch)."""
     family = bv.read_env()["ROCM_WINDOWS_GFX_FAMILY"]
     html = bv.http_text(f"{bv._ROCM_TARBALL_BASE}/")
     found = re.findall(rf"therock-dist-windows-{re.escape(family)}-(\d+\.\d+\.\d+)\.tar\.gz", html)

@@ -5,10 +5,13 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 source "${TESTS_DIR}/../01-core/logging.sh"
 WHEELHOUSE="${1:-${TESTS_DIR}/../05-frameworks/torch/build-app-wheelhouse.sh}"
+TORCH_LIB="${2:-${TESTS_DIR}/../05-frameworks/torch/torch-build-lib.sh}"
 source "${TESTS_DIR}/../05-frameworks/torch/torch-source-pins.sh"
 eval "$(t_fn_src "$WHEELHOUSE" install_host_torch_for_vision)"
-eval "$(t_fn_src "$WHEELHOUSE" _torch_select_max_jobs)"
-for fn in build_torch_wheel build_torchvision_wheel _collect_torch_wheel _collect_torchvision_wheel parse_wheel_version; do
+for fn in _torch_select_max_jobs parse_wheel_version torch_fetch_source; do
+    eval "$(t_fn_src "$TORCH_LIB" "$fn")"
+done
+for fn in build_torch_wheel build_torchvision_wheel _collect_torch_wheel _collect_torchvision_wheel; do
     eval "$(t_fn_src "$WHEELHOUSE" "$fn")"
 done
 for fn in _wheelhouse_build_component _build_torch_component _build_torchvision_component _wheelhouse_prepare_torch_source _wheelhouse_collect_component; do
@@ -44,9 +47,11 @@ t_assert_eq cores "$(_torch_select_max_jobs)"
 t_case "common.sh remains the single owner of parallelism loading"
 t_assert_contains "$(cat "${TESTS_DIR}/../01-core/common.sh")" \
     "[ -f \"\${_COMMON_SH_DIR}/parallelism.sh\" ] && source \"\${_COMMON_SH_DIR}/parallelism.sh\""
-t_assert_contains "$(cat "$WHEELHOUSE")" 'for _core_leaf in common.sh '
-t_assert_contains "$(cat "$WHEELHOUSE")" '"/opt/scripts/core/${_core_leaf}"'
-t_assert_eq 0 "$(grep -c 'source /opt/scripts/core/parallelism.sh' "$WHEELHOUSE" || true)"
+t_assert_contains "$(cat "$TORCH_LIB")" 'for _core_leaf in common.sh '
+t_assert_contains "$(cat "$TORCH_LIB")" '"/opt/scripts/core/${_core_leaf}"'
+t_assert_eq 0 "$(cat "$WHEELHOUSE" "$TORCH_LIB" | grep -c 'source /opt/scripts/core/parallelism.sh' || true)"
+t_assert_contains "$(cat "$WHEELHOUSE")" '/torch-build-lib.sh"'
+t_assert_contains "$(cat "${TESTS_DIR}/../05-frameworks/torch/build-torch-rocm-wheels.sh")" '/torch-build-lib.sh"' "both torch builds share one bootstrap"
 
 t_case "Wheelhouse loads the shared Torch source pin resolver"
 t_assert_contains "$(cat "$WHEELHOUSE")" '/torch-source-pins.sh'
@@ -272,5 +277,27 @@ for failure in repair extract twin; do
     if [[ "$failure" == repair ]]; then t_assert_eq 0 "$(grep -c '^retag|' "$_case_dir/events" || true)"; fi
     if [[ "$failure" == extract ]]; then t_assert_eq 0 "$(grep -c '^twin|' "$_case_dir/events" || true)"; fi
 done
+
+t_case "torch_fetch_source: a release tag is the upstream tarball checked against its versions.env sha256"
+_fetch() (
+    local log="$_work/fetch-events"
+    : > "$log"
+    download_verified_file() { printf 'download|%s|%s|%s\n' "$1" "$2" "$4" >> "$log"; mkdir -p "$_work/tarsrc/top/sub"; printf x > "$_work/tarsrc/top/sub/f"; tar -czf "$3" -C "$_work/tarsrc" top; }
+    git_clone_ref() { printf 'clone|%s\n' "$*" >> "$log"; }
+    TMPDIR="$_work" PYTORCH_SOURCE_SHA256=aa TORCHVISION_SOURCE_SHA256=bb torch_fetch_source "$1" "$_work/dest-$1" || return $?
+    cat "$log"
+)
+PYTORCH_REF=v2.15.0 TORCHVISION_REF=v0.29.2
+t_assert_eq 'download|https://github.com/pytorch/pytorch/releases/download/v2.15.0/pytorch-v2.15.0.tar.gz|aa|file' "$(_fetch torch)"
+t_assert_eq 'download|https://github.com/pytorch/vision/archive/refs/tags/v0.29.2.tar.gz|bb|stream' "$(_fetch torchvision)"
+t_assert_ok test -f "$_work/dest-torch/sub/f"
+t_assert_eq "" "$(compgen -G "$_work/torch-src.*")" "the archive is removed"
+t_case "torch_fetch_source: any other ref is a clone of that ref, and a wrong sha fails the fetch"
+PYTORCH_REF=0123abc TORCHVISION_REF=main
+t_assert_eq 'clone|https://github.com/pytorch/pytorch.git 0123abc '"$_work"'/dest-torch --recursive --shallow-submodules' "$(_fetch torch)"
+t_assert_eq 'clone|https://github.com/pytorch/vision.git main '"$_work"'/dest-torchvision' "$(_fetch torchvision)"
+PYTORCH_REF=v2.15.0
+t_assert_eq 1 "$(download_verified_file() { return 1; }; TMPDIR="$_work" PYTORCH_SOURCE_SHA256=aa t_rc torch_fetch_source torch "$_work/dest-bad")"
+t_assert_contains "$( (PYTORCH_SOURCE_SHA256='' torch_fetch_source torch "$_work/dest-bad") 2>&1; echo "rc=$?")" "PYTORCH_SOURCE_SHA256 unset: versions.env pins the torch source tarball"$'\n'"rc=1" "an unset sha256 refuses the fetch"
 
 t_summary

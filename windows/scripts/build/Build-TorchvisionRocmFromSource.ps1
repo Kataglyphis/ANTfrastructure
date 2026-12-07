@@ -10,9 +10,9 @@
     The second RUN of Dockerfile.torch's torch-rocm-wheels stage. It builds in the venv the torch RUN leaves in
     -WorkDir (torch installed), so a torchvision failure or edit never re-runs the torch compile.
     Upstream vision at TORCH_ROCM_WINDOWS_TORCHVISION_COMMIT (TORCHVISION_VERSION), HIP ops for the
-    ROCM_WINDOWS_GFX_FAMILY targets; image IO is off. docs/windows-rocm.md § PyTorch on the rocm lane.
+    ROCM_GFX_TARGETS; image IO is off. docs/windows-rocm.md § PyTorch on the rocm lane.
 .PARAMETER OutputDir
-    Holds the torch wheel on entry; afterwards exactly it and torchvision-<v>+rocm<r>-<cpXY>-<cpXY>-win_amd64.whl.
+    Holds the torch wheel on entry; afterwards exactly it and torchvision-<v>+rocm<r>-py3-none-win_amd64.whl.
 .PARAMETER WorkDir
     The torch RUN's work dir with its build venv. Removed at the end.
 #>

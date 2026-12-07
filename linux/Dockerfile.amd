@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 
 # Optional AMD GPU (ROCm + MIGraphX) layer: :sdk -> :toolchain-amd -> :media-amd -> :android-amd -> :amd
 
@@ -10,9 +10,9 @@ ARG HUB_SCRIPTS_KEY
 LABEL org.kataglyphis.build-script-closure=migraphx-image
 
 ARG TARGETARCH
-ARG LLVM_RELEASE=23.1.5
-ARG ROCM_VERSION=10.1
-ARG MIGRAPHX_VERSION=2.18.0
+ARG LLVM_RELEASE=23.1.7
+ARG ROCM_VERSION=10.2
+ARG MIGRAPHX_VERSION=2.19.0
 ARG JOBS
 # ASAN-instrumented ROCm beside the normal one, off by default. See docs/linux-accelerator-images.md § ROCm
 ARG ENABLE_ROCM_ASAN=false

@@ -63,11 +63,22 @@ print(json.dumps({"version": version, "wheel": wheel}))
 
 Export-ModuleMember -Function Assert-TvmFfiPackageVersion
 
+# scikit-build-core picks Visual Studio on Windows, which ignores a launcher; Ninja carries sccache when a remote backend is set.
+function Get-TvmFfiCompilerEnvironment {
+    param([string]$Sccache = '')
+    $compilerEnv = @{ CMAKE_GENERATOR = 'Ninja' }
+    if ($Sccache) { $compilerEnv['CMAKE_C_COMPILER_LAUNCHER'] = $Sccache; $compilerEnv['CMAKE_CXX_COMPILER_LAUNCHER'] = $Sccache }
+    return $compilerEnv
+}
+
 function Invoke-TvmFfiPythonBuild {
     param([Parameter(Mandatory)][hashtable]$Python, [Parameter(Mandatory)][string]$SourceDir,
         [Parameter(Mandatory)][scriptblock]$Build, [switch]$Wheel)
     $ffiVersion = Get-TvmFfiSourceVersion -SourceDir $SourceDir
-    $buildResult = Invoke-WithProcessEnvironment -Environment @{ SETUPTOOLS_SCM_PRETEND_VERSION_FOR_APACHE_TVM_FFI = $ffiVersion } -ScriptBlock $Build
+    $sccache = if (Test-SccacheRemoteConfigured) { "$((Get-Command sccache.exe -ErrorAction SilentlyContinue)?.Source)" } else { '' }
+    $buildEnv = Get-TvmFfiCompilerEnvironment -Sccache $sccache
+    $buildEnv['SETUPTOOLS_SCM_PRETEND_VERSION_FOR_APACHE_TVM_FFI'] = $ffiVersion
+    $buildResult = Invoke-WithProcessEnvironment -Environment $buildEnv -ScriptBlock $Build
     if (-not $Wheel -or $buildResult) {
         $wheelPath = if ($Wheel) { $buildResult } else { '' }
         Assert-TvmFfiPackageVersion -Python $Python -ExpectedVersion $ffiVersion -WheelPath $wheelPath

@@ -16,7 +16,7 @@ source "${_APP_PACKAGING_DIR}/../01-core/platform.sh"   # arch_normalize, arch_u
 # shellcheck source=../01-core/common.sh
 source "${_APP_PACKAGING_DIR}/../01-core/common.sh"     # run_priv (+ versions.env)
 
-: "${FLATPAK_RUNTIME_VERSION:=26.08}"
+: "${FLATPAK_RUNTIME_VERSION:?app-packaging.sh: FLATPAK_RUNTIME_VERSION unset}"
 
 # run_priv, plus a `sudo -n true` probe the runtime image needs.
 app_packaging_run_privileged_cmd() {
@@ -182,7 +182,7 @@ app_packaging_package_bundle_outputs_tar() {
   tar_name="${app_name}-linux-${matrix_arch}.tar.gz"
   rm -rf "out/${app_name}-bundle" || true
 
-  cp -r "$bundle_source_dir" "out/${app_name}-bundle"
+  cp -R "$bundle_source_dir" "out/${app_name}-bundle"
   if ! tar -C out -czf "out/${tar_name}" "${app_name}-bundle"; then
     echo "Error: tar failed for out/${tar_name}" >&2
     return 1

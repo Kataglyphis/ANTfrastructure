@@ -59,7 +59,7 @@ function Get-TensorRtZipUrl {
 function Invoke-TensorRtZipDownload {
     param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Destination)
     # Only the image's CUDA line: a zip built for another CUDA major links a cudart the image does not carry.
-    $cuda = Resolve-ContainerImageValue -EnvironmentVariable 'CUDA_VERSION_MAJOR_MINOR' -DefaultValue '13.4'
+    $cuda = Resolve-ContainerImageValue -EnvironmentVariable 'CUDA_VERSION_MAJOR_MINOR' -DefaultValue '13.5'
     $url = Get-TensorRtZipUrl -Version $Version -Cuda $cuda
     Write-Host "Downloading TensorRT: $url"
     # PK rejects an HTML licence page, so a changed NVIDIA scheme fails here instead of extracting garbage.

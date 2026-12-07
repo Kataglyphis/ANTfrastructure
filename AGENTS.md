@@ -192,14 +192,13 @@ run's summary glyph. Commands, and which jobs are still gated:
 ### Searching the tree: ripgrep (`rg`)
 
 Owner rule for every repo of the family. Search with `rg`, not `grep -r` or
-`findstr`. It honours `.gitignore`, so it skips the `build/`, `.dart_tool/` and vendored-SDK trees
-that `grep -r` walks, and it skips binaries.
+`findstr`. It honours `.gitignore` and skips binaries.
 
 - Install: Windows `winget install --id BurntSushi.ripgrep.MSVC -e --scope user` (no admin), Linux
   `apt install ripgrep`. The `:latest` and `:winamd64` images carry it from their next chain.
 - `rg -n PATTERN`, `rg -l PATTERN`, `rg --files -g '*.ps1'`; add `-uu` when the ignored trees are
   what you are looking for.
-- A script that may run where `rg` is absent (a CI runner, an older image) keeps `grep`, or checks
+- A script that may run where `rg` is absent keeps `grep`, or checks
   `command -v rg` first.
 
 ### Where does knowledge belong? (docs, not just code)
@@ -391,8 +390,8 @@ and trap, with its fix:
 
 ## Background jobs and test processes (no ghosts)
 
-No child may outlive what started it. Start a background job through `systemd-run --user` as a
-named unit with `RuntimeMaxSec`, never through `setsid nohup`.
+No child may outlive what started it. Start a background job with `linux/scripts/run-user-unit.sh`.
+It keeps your `PATH`. Never `setsid nohup` or a bare `systemd-run`.
 A test fixture ends on its own, tests run as process groups that are killed whole, and a wait
 loop waits on a PID or a file with a timeout. The four rules and the ghost-watch net:
 [`linux-host-setup.md` § B11](docs/linux-host-setup.md#b11-background-jobs-and-test-processes).
@@ -510,6 +509,8 @@ Each rule links the page that explains it.
 - ONNX Runtime has exactly one source on both lanes, the chain build, and every EP that has a
   plugin is the plugin ([§ The rules on Linux](docs/onnxruntime-single-source.md#the-rules-on-linux);
   Windows: [windows-build-invariants.md](docs/windows-build-invariants.md#onnx-runtime-has-exactly-one-source-the-chain-owner-rule-2026-09-23)).
+- The rocm image ships one ROCm, ours. Its torch is the chain's build against `/opt/rocm`
+  ([§ One ROCm](docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours)).
 - riscv64's Python lane gets a uv cache seed, never a `--find-links` wheel store
   ([§ The riscv64 uv cache seed](docs/consumer-image-contract.md#the-riscv64-uv-cache-seed)).
 - A free-threaded media wheel goes to `/opt/wheels-free-threaded`, decided by
@@ -533,15 +534,17 @@ index, and a published image's environment names nothing outside the container. 
 
 ## Validation
 
-Four places run the gates, each a different set on purpose: the commit hook, the push hook,
+Check locally before GitHub runners: [run it locally first](docs/consumer-image-contract.md#run-it-locally-first).
+
+Four places run the gates, each its own set: the commit hook, the push hook,
 `make preflight` by hand and CI on every push. Install the hooks once with `make hooks`. What each
 runs and what it costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
 and [§ The pre-push hook](docs/code-quality-tooling.md#the-pre-push-hook).
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report. After
   `git commit --no-verify`, run `make preflight` before pushing.
-- CI never samples the mutation gate, and a slow gate means a slow suite to fix, not a timeout to
-  raise ([§ The mutation gate in CI, sharded](docs/code-quality-tooling.md#the-mutation-gate-in-ci-sharded)).
+- CI never samples the mutation gate; fix a slow suite, never raise its timeout
+  ([§ The mutation gate in CI, sharded](docs/code-quality-tooling.md#the-mutation-gate-in-ci-sharded)).
 - Keep the hub workflow's ref-scoped concurrency, so an active `develop` preflight finishes
   ([ci-build-triggers.md § This repository's lanes](docs/ci-build-triggers.md#this-repositorys-lanes)).
 - Never close, reopen or edit a develop-red issue to make a push go through

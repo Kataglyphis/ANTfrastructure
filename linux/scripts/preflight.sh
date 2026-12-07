@@ -85,6 +85,16 @@ check_selected() {  # check_selected slug -> 0 if this check should run
   return 0
 }
 
+# A systemd unit or cron job drops ~/.local/bin, which failed every uv-backed gate separately; refuse once, naming the cause.
+for _slug in cmake-format python-lint python-types script-tests; do
+  check_selected "${_slug}" || continue
+  command -v uv >/dev/null 2>&1 && break
+  printf "${RED}✗${NC} uv is not on PATH, and the %s gate needs it.\n   PATH=%s\n" "${_slug}" "${PATH}" >&2
+  printf "   From a user unit, start it with linux/scripts/run-user-unit.sh, which keeps the caller's PATH.\n" >&2
+  exit 1
+done
+unset _slug
+
 # shellcheck source=linux/scripts/lib-ordered-jobs.sh
 source linux/scripts/lib-ordered-jobs.sh
 # An interrupted preflight takes its running gates down with it (lib-ordered-jobs.sh's oj_reap).
@@ -320,7 +330,7 @@ _probe_submodule_pushed() {  # dir
   # Offline, no remote or an auth failure all yield nothing: stay silent.
   remote_tips="$(timeout 10 git -C "${dir}" ls-remote --heads --tags origin 2>/dev/null | awk '{print $1}' || true)"
   [ -n "${remote_tips}" ] || return 0
-  if printf '%s\n' "${remote_tips}" | grep -qxF "${recorded}"; then return 0; fi
+  if grep -qxF "${recorded}" <<<"${remote_tips}"; then return 0; fi
   # Ancestry works only for remote tips whose objects are already local; a stale ref shows up as a false alarm.
   for tip in ${remote_tips}; do
     if git -C "${dir}" cat-file -e "${tip}^{commit}" 2>/dev/null \

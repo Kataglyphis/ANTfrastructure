@@ -55,7 +55,7 @@ Import-FreshBuildVersions -AssetRoot $scriptAssetRoot
 
 $nugetExe = Join-Path $src 'externals\nuget.exe'
 # Pre-seeded so find_python.bat skips aka.ms/nugetclidl, which intermittently serves an HTML error page.
-$nugetVer = if ($env:NUGET_VERSION) { $env:NUGET_VERSION } else { '7.9.0' }
+$nugetVer = if ($env:NUGET_VERSION) { $env:NUGET_VERSION } else { '8.0.0' }
 $nugetUrl = "https://dist.nuget.org/win-x86-commandline/v$nugetVer/nuget.exe"
 if (-not (Test-Path $nugetExe)) {
     # -ExpectSignature MZ rejects and retries an HTML error page served in place of the binary.

@@ -60,13 +60,13 @@ ARG GSTREAMER_VERSION=1.29.2
 # Re-declared only so the image carries the canonical version env (sync_versions.py verifies them).
 ARG ONNXRUNTIME_VERSION=v1.31.1
 ARG ONNXRUNTIME_GENAI_VERSION=v0.19.0
-ARG OPENCV_SOURCE_VERSION=5.0.0
-ARG FFMPEG_VERSION=n9.0.2
+ARG OPENCV_SOURCE_VERSION=5.1.0
+ARG FFMPEG_VERSION=n9.1
 ARG PYAV_VERSION=19.0.2
 ARG LITERT_VERSION=v2.3.0
-ARG LITERT_LM_VERSION=0.18.0
+ARG LITERT_LM_VERSION=0.20.1
 ARG TVM_REF=v0.27.0
-ARG IREE_VERSION=v3.13.0
+ARG IREE_VERSION=v3.14.0
 ARG HAILORT_VERSION=5.5.0
 
 # One ENV for the 125-layer cap; same-instruction ${} refs do not resolve, so paths are literal.
@@ -171,9 +171,11 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-GstreamerFromSource.ps1,target=C:\bkmnt\Build-GstreamerFromSource.ps1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsOrtProvenance.Build.psm1,target=C:\bkmnt\ortmods\WindowsOrtProvenance.Build.psm1 `
+    --mount=type=bind,source=windows/scripts/modules/WindowsSccacheShim.Build.psm1,target=C:\bkmnt\ortmods\WindowsSccacheShim.Build.psm1 `
     --mount=type=bind,source=windows/scripts/build/Import-Versions.ps1,target=C:\bkmnt\Import-Versions.ps1 `
     --mount=type=bind,from=buildmods,source=/bkmods,target=C:\bkmnt\modules `
     --mount=type=bind,source=windows/scripts/patches/gstreamer,target=C:\bkmnt\patches\gstreamer `
@@ -185,6 +187,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-OpencvGstreamerPlugin.ps1,target=C:\bkmnt\Build-OpencvGstreamerPlugin.ps1 `
     --mount=type=bind,source=windows/scripts/build/Import-Versions.ps1,target=C:\bkmnt\Import-Versions.ps1 `
@@ -210,6 +213,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-VulkanValidationLayers.ps1,target=C:\bkmnt\Build-VulkanValidationLayers.ps1 `
     --mount=type=bind,source=windows/scripts/build/Import-Versions.ps1,target=C:\bkmnt\Import-Versions.ps1 `

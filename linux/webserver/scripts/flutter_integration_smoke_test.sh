@@ -16,7 +16,7 @@ FALLBACK_FONTS_LOCK="${FALLBACK_FONTS_LOCK:-${FLUTTER_SCRIPTS}/fallback-fonts.lo
 expect_wasm() {
   local mime
   mime=$(curl -s -I "$BASE_URL/$1" | grep -i "content-type:" | tr -d '\r' || true)
-  if printf '%s' "$mime" | grep -q "application/wasm"; then
+  if grep -q "application/wasm" <<<"$mime"; then
     echo "PASS: $1 served as application/wasm"
   else
     echo "FAIL: $1 not served as application/wasm: $mime"
@@ -71,7 +71,7 @@ fi
 
 echo "--- Testing: manifest.json ---"
 MANIFEST=$(curl -s "$BASE_URL/manifest.json")
-if printf '%s' "$MANIFEST" | grep -q '"name"'; then
+if grep -q '"name"' <<<"$MANIFEST"; then
   echo "PASS: manifest.json valid"
 else
   echo "FAIL: manifest.json invalid"
@@ -89,7 +89,7 @@ fi
 
 echo "--- Testing: Security headers ---"
 HEADERS=$(curl -s -I "$BASE_URL/")
-if printf '%s' "$HEADERS" | grep -q "X-Content-Type-Options"; then
+if grep -q "X-Content-Type-Options" <<<"$HEADERS"; then
   echo "PASS: X-Content-Type-Options present"
 else
   echo "INFO: Security headers not sent (may be static file server)"
@@ -99,7 +99,7 @@ if [ -n "$REQUIRED_CSP_HOSTS" ]; then
   echo "--- Testing: CSP host allowlist ---"
   CSP=$(printf '%s' "$HTML" | grep -o 'content="[^"]*Content-Security-Policy[^"]*"' || printf '%s' "$HTML" | grep -o 'content="[^"]*"' || true)
   for host in $REQUIRED_CSP_HOSTS; do
-    if printf '%s' "$CSP" | grep -q "$host"; then
+    if grep -q "$host" <<<"$CSP"; then
       echo "PASS: $host in CSP"
     else
       echo "FAIL: $host missing from CSP"
@@ -111,7 +111,7 @@ fi
 if [ "$CHECK_LOCAL_ENGINE" = "1" ]; then
   # flutter build web --no-web-resources-cdn: the engine comes from canvaskit/ here, not from www.gstatic.com.
   echo "--- Testing: the engine is served from this site ---"
-  if curl -s "$BASE_URL/flutter_bootstrap.js" | grep -q '"useLocalCanvasKit":true'; then
+  if BOOTSTRAP_JS=$(curl -s "$BASE_URL/flutter_bootstrap.js") && grep -q '"useLocalCanvasKit":true' <<<"$BOOTSTRAP_JS"; then
     echo "PASS: flutter_bootstrap.js loads the engine locally"
   else
     echo "FAIL: flutter_bootstrap.js loads the engine from Google's CDN; build with --no-web-resources-cdn"
@@ -158,7 +158,7 @@ if [ "$CHECK_LOADING_SHELL" = "1" ]; then
   # The shared shell (shared/web/README.md): its markup in index.html, its files beside it.
   echo "--- Testing: the shared loading shell ---"
   for needle in 'class="loading"' 'id="background-animation"' 'id="cookie-notice"' 'javascript/init.js' 'css/loading_animation.css'; do
-    if printf '%s' "$HTML" | grep -qF "$needle"; then
+    if grep -qF "$needle" <<<"$HTML"; then
       echo "PASS: index.html has $needle"
     else
       echo "FAIL: index.html lacks $needle"

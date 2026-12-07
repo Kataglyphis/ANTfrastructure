@@ -176,7 +176,7 @@ check_version() {
   local cmd="$1" expected="$2" label="$3"
   local ver
   ver="$(${cmd} 2>/dev/null | head -1 || true)"
-  if echo "${ver}" | grep -q "${expected}"; then
+  if grep -q "${expected}" <<<"${ver}"; then
     pass "${label}: ${ver}"
   else
     fail "${label}: ${ver:-MISSING} (expected ${expected})"
@@ -205,7 +205,7 @@ check_dumpmachine() {
   local dump
   [ -x "${cc}" ] || { fail "${label}: ${cc} not found"; return 1; }
   dump="$("${cc}" -dumpmachine 2>/dev/null || true)"
-  if echo "${dump}" | grep -q "^${expected}"; then
+  if grep -q "^${expected}" <<<"${dump}"; then
     pass "${label}: -dumpmachine=${dump}"
   else
     fail "${label}: -dumpmachine=${dump} != ${expected}"
@@ -222,7 +222,7 @@ _cc_check_dumpmachine() {
     fail "${label}: -dumpmachine returned empty"
     return 1
   fi
-  if echo "${cc_dump}" | grep -q "^${expected_pattern}"; then
+  if grep -q "^${expected_pattern}" <<<"${cc_dump}"; then
     pass "${label}: -dumpmachine=${cc_dump} (expected ${target_arch})"
   else
     fail "${label}: -dumpmachine=${cc_dump} != expected ${expected_pattern}"

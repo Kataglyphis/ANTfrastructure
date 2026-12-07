@@ -9,7 +9,7 @@ t_source_functions "${_T_SCRIPTS}/06-packaging/package-image-wiring.sh" clear_un
 for name in _torch_write_missing_marker _torch_clear_unmounted_apt_lists; do
   if grep -q "^${name}()" "$TORCH_SETUP_SUBJECT"; then t_source_functions "$TORCH_SETUP_SUBJECT" "$name"; fi
 done
-t_source_functions "$TORCH_SETUP_SUBJECT" torch_wheel_missing_fallback verify_torch_import_or_fail setup_torch_deps install_riscv64_runtime_libs cross_skip venv_site_packages
+t_source_functions "$TORCH_SETUP_SUBJECT" torch_wheel_missing_fallback verify_torch_import_or_fail setup_torch_deps install_riscv64_runtime_libs install_openblas_torch_runtime cross_skip venv_site_packages
 
 torch_setup_plant() {
   mkdir -p "$TORCH_CASE/venv/bin" "$TORCH_CASE/venv/lib/python3.99/site-packages" "$TORCH_CASE/apt/lists" "$TORCH_CASE/cwd" "$TORCH_CASE/opt/opencv5/lib/python3.99/cv2"
@@ -64,7 +64,7 @@ _install_cv2_runtime_apt() { trace_call cv2-deps; }
 _install_ffmpeg_runtime_codecs() { trace_call ffmpeg-deps; }
 _assert_ffmpeg_so_closure() { trace_call closure; return "$CLOSURE_STATUS"; }
 BASH
-  t_emit_optional_functions clear_unmounted_apt_lists _torch_write_missing_marker _torch_clear_unmounted_apt_lists torch_wheel_missing_fallback verify_torch_import_or_fail setup_torch_deps install_riscv64_runtime_libs cross_skip venv_site_packages \
+  t_emit_optional_functions clear_unmounted_apt_lists _torch_write_missing_marker _torch_clear_unmounted_apt_lists torch_wheel_missing_fallback verify_torch_import_or_fail setup_torch_deps install_riscv64_runtime_libs install_openblas_torch_runtime cross_skip venv_site_packages \
     | sed 's|/var/lib/apt/lists/|"${work}/apt/lists/"|g' >> "$TORCH_CASE/worker.sh"
   cat >> "$TORCH_CASE/worker.sh" <<'BASH'
 trap 'builtin printf %s "$LD_LIBRARY_PATH" > "$work/ld"' EXIT

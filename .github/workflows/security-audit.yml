@@ -81,7 +81,7 @@ jobs:
           hub=antfrastructure-tools
           if [ "${IS_HUB}" = true ]; then hub=.; fi
           cargo=false
-          if git ls-files -- ':(glob)**/Cargo.lock' ':(exclude)third_party/**' | grep -q .; then cargo=true; fi
+          if cargo_locks="$(git ls-files -- ':(glob)**/Cargo.lock' ':(exclude)third_party/**')" && [ -n "${cargo_locks}" ]; then cargo=true; fi
           echo "mode ${mode}; base ${base:-none}; hub ${hub}; Cargo.lock: ${cargo}"
           { echo "mode=${mode}"; echo "base=${base}"; echo "hub=${hub}"; echo "cargo=${cargo}"; } >> "${GITHUB_OUTPUT}"
 

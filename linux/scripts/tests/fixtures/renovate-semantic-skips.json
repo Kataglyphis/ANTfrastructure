@@ -7,6 +7,8 @@
     {"depName":"local/kataglyphis","currentValue":"sdk","skipReason":"invalid-value"},
     {"depName":"docker.io/local/kataglyphis","currentValue":"bk-windows-toolchain","skipReason":"invalid-value"},
     {"depName":"site","skipReason":"invalid-value"},
+    {"depName":"hub-scripts","skipReason":"invalid-value"},
+    {"depName":"unproven-scripts","skipReason":"invalid-value"},
     {"depName":"ghcr.io/acme/base","currentValue":"sdk","skipReason":"invalid-value"},
     {"depName":"local/kataglyphis","currentValue":"sdk","warnings":[{"message":"registry unreachable"}]},
     {"depName":"local/kataglyphis","currentValue":"sdk","skipReason":"invalid-value","warnings":[{"message":"registry unreachable"}]}] }],

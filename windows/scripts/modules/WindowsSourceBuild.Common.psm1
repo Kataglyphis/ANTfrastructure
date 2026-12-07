@@ -1268,6 +1268,22 @@ function Write-AbsentOnCrossMarker {
     return $marker
 }
 
+function Write-CompilerAbsentMarker {
+    <#
+    .SYNOPSIS
+        Names a cross-built ML compiler ABSENT on arm64; an empty -PythonShipped says the python packages were not built.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$Component,
+        [Parameter(Mandatory)][string]$CompilerReason,
+        [Parameter(Mandatory)][string]$Shipped,
+        [string]$PythonShipped = ''
+    )
+    $python = if ($PythonShipped) { $PythonShipped } else { 'The python packages were not built on this pass (no target CPython import lib or -SkipPython).' }
+    Write-AbsentOnCrossMarker -Root $Root -Component $Component -FileName 'COMPILER-ABSENT-ON-ARM64.txt' -Reason @($CompilerReason, $python, $Shipped)
+}
+
 <#
 .SYNOPSIS
     Composes the CMake FindPython hints per prefix: the host interpreter to run, the target import lib to link.
@@ -2275,6 +2291,7 @@ function Get-LlvmSourceSha256 {
         '23.1.0' = 'ab1f0e3ec52448c33e8782eaf0422504b87c7b016b22514653ee0d8fcee479ff'
         '23.1.3' = 'c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34'
         '23.1.5' = 'fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e'
+        '23.1.7' = 'dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c'
     }
     if ($env:LLVM_WINDOWS_SRC_SHA256) { $pins[$Version] = $env:LLVM_WINDOWS_SRC_SHA256 }
     if (-not $pins.ContainsKey($Version)) {
@@ -2566,6 +2583,8 @@ function Start-SccacheServerSession {
         try {
             # One level that fails its startup check stops the whole server (multilevel.rs), so a dead bucket would leave every compile uncached.
             if (-not (& $startServer) -and (Remove-SccacheS3Level -Reason 'the server did not start with it')) {
+                # The bucket is gone after the drop, so the session's S3 check learns from here that one was configured.
+                $env:KATAGLYPHIS_SCCACHE_S3_DROPPED = 'the server did not start with it'
                 $null = Invoke-SccacheServerCommand -SccachePath $SccachePath -ArgumentList '--stop-server' -LogPrefix sccache-prologue
                 if (-not (& $startServer)) { Write-Warning 'sccache: the server did not start without the S3 level either; compiles run uncached' }
             }
@@ -2639,6 +2658,84 @@ function Format-SccacheLevelHits {
         }) -join '; '
 }
 
+function Get-SccacheStatCount {
+    # A counter is a number, or an object of per-language counts in the stats that split them.
+    [OutputType([long])]
+    param([AllowNull()][object]$Object, [Parameter(Mandatory)][string]$Name)
+    $value = $Object.PSObject.Properties[$Name]?.Value
+    if ($null -eq $value) { return 0 }
+    if ($value.PSObject.Properties['counts']) { return [long](@($value.counts.PSObject.Properties.Value) | Measure-Object -Sum).Sum }
+    return [long]$value
+}
+
+function Get-SccacheS3Verdict {
+    <#
+    .SYNOPSIS
+        The S3 level's verdict from the server's JSON stats, the same as sccache-s3-level.sh's: Status idle, ok or fail, and its Message.
+    .DESCRIPTION
+        -DropReason is why this process took a configured S3 level out. docs/windows-build-resources.md § Two cache levels
+    #>
+    [OutputType([hashtable])]
+    param([AllowEmptyString()][string]$Json = '', [string]$DropReason = '')
+    $verdict = Get-SccacheS3StatsVerdict -Json $Json
+    if ($verdict.Status -eq 'fail' -and $DropReason) {
+        $verdict.Message = "the server runs without the S3 level: $DropReason ($($verdict.Message))"
+    }
+    return $verdict
+}
+
+function Get-SccacheS3StatsVerdict {
+    # The stats half of Get-SccacheS3Verdict.
+    [OutputType([hashtable])]
+    param([AllowEmptyString()][string]$Json = '')
+    try { $stats = ($Json | ConvertFrom-Json -ErrorAction Stop).stats } catch { $stats = $null }
+    if ($null -eq $stats) { return @{ Status = 'fail'; Message = 'the server stats do not parse' } }
+    if ((Get-SccacheStatCount $stats 'compile_requests') -eq 0) { return @{ Status = 'idle'; Message = 'no compiles in this RUN; nothing to check' } }
+    $levels = @($stats.PSObject.Properties['multi_level']?.Value | Where-Object { $null -ne $_ })
+    if ($levels.Count -lt 2) { return @{ Status = 'fail'; Message = 'the server reports no per-level stats (no multi-level chain)' } }
+    $s3 = @($levels[1..($levels.Count - 1)] | Where-Object { "$($_.name)" -like '*(s3)*' })
+    if ($s3.Count -eq 0) { return @{ Status = 'fail'; Message = "the server runs without the S3 level (levels: $(($levels | ForEach-Object { $_.name }) -join ', '))" } }
+    $l1 = $s3[0]
+    $misses = Get-SccacheStatCount $levels[0] 'misses'
+    $activity = (Get-SccacheStatCount $l1 'hits') + (Get-SccacheStatCount $l1 'misses') + (Get-SccacheStatCount $l1 'writes') + (Get-SccacheStatCount $l1 'write_failures')
+    if ($misses -gt 0 -and $activity -eq 0) { return @{ Status = 'fail'; Message = "$($l1.name) shows no reads and no writes after $misses level-0 miss(es)" } }
+    $failed = Get-SccacheStatCount $l1 'write_failures'
+    $tally = "$($l1.name): $(Get-SccacheStatCount $l1 'hits') hit(s), $(Get-SccacheStatCount $l1 'misses') miss(es), $(Get-SccacheStatCount $l1 'writes') written, $failed failed"
+    if ($failed -gt 0) { return @{ Status = 'fail'; Message = "$failed write(s) to the S3 level failed, and this lane re-uploads none" } }
+    return @{ Status = 'ok'; Message = $tally }
+}
+
+function Get-SccacheS3Check {
+    <#
+    .SYNOPSIS
+        The S3 check for this RUN's server; Status off when no S3 level was configured: a bucket in this process, or one a drop recorded.
+    #>
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$SccachePath)
+    $drop = "$env:KATAGLYPHIS_SCCACHE_S3_DROPPED"
+    if (-not $env:SCCACHE_BUCKET -and -not $drop) { return @{ Status = 'off'; Message = 'no S3 level configured for this RUN; webdav only' } }
+    # A bucket without a chain is the server's only backend, which keeps no per-level counters to compare.
+    if (-not $drop -and "$env:SCCACHE_MULTILEVEL_CHAIN" -notmatch ',') { return @{ Status = 'off'; Message = 'the S3 level is the only level; nothing to compare' } }
+    $json = try { (& $SccachePath --show-stats --stats-format json 2>$null) -join "`n" } catch { '' }
+    return Get-SccacheS3Verdict -Json $json -DropReason $drop
+}
+
+function Assert-SccacheS3Check {
+    # Fails the RUN on a failed check unless KATAGLYPHIS_SCCACHE_S3_ENFORCE turns it into a warning; a $null check (no sccache) passes.
+    [CmdletBinding()]
+    param([AllowNull()][hashtable]$Check)
+    if ($null -eq $Check) { return }
+    if ($Check.Status -ne 'fail') {
+        [Console]::Error.WriteLine("sccache-s3-check| $(if ($Check.Status -eq 'ok') { 'ok: ' })$($Check.Message)")
+        return
+    }
+    if ("$env:KATAGLYPHIS_SCCACHE_S3_ENFORCE" -in @('0', 'off', 'false', 'no')) {
+        Write-Warning "sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): $($Check.Message)"
+        return
+    }
+    throw "sccache-s3-check| FAIL: $($Check.Message) (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)"
+}
+
 function Complete-SccacheServerSession {
     # With SCCACHE_IDLE_TIMEOUT=0 the server never exits, so stop it to flush its error log and webdav tail.
     [CmdletBinding()]
@@ -2646,8 +2743,11 @@ function Complete-SccacheServerSession {
         [string]$SccachePath = ''
     )
     $SccachePath = Resolve-SccacheServerPath -SccachePath $SccachePath
+    $s3Check = $null
     if ($SccachePath) {
         $null = Wait-SccacheUploadDrain -SccachePath $SccachePath
+        # Read before the stop, which takes the counters with it; fail after the log dump, which names the cause.
+        $s3Check = Get-SccacheS3Check -SccachePath $SccachePath
         Write-Host 'Stopping the sccache server so its error log + webdav tail flush before the layer closes...'
         try {
             $null = Invoke-SccacheServerCommand -SccachePath $SccachePath -ArgumentList '--stop-server' -LogPrefix sccache
@@ -2675,6 +2775,7 @@ function Complete-SccacheServerSession {
         Write-Host "sccache server log NOT written ($errLog) - the server never opened it."
     }
     $global:LASTEXITCODE = 0
+    Assert-SccacheS3Check -Check $s3Check
 }
 
 function Invoke-SourceBuildChain {
@@ -3019,6 +3120,7 @@ Export-ModuleMember -Function @(
     'Resolve-QnnSdk',
     'Copy-QnnRuntime',
     'Write-AbsentOnCrossMarker',
+    'Write-CompilerAbsentMarker',
     'Get-PythonCMakeHintArgs',
     'Invoke-HostToolCmakeBuild',
     'Assert-PeTargetMachine',

@@ -71,7 +71,7 @@ def native_base(context: Path, digest: str, output: Path) -> dict[str, Any]:
 
 def recipe(transport: str) -> str:
     require(transport in ("copy", "mount"), "Unknown selected-context transport")
-    lines = ["# syntax=docker/dockerfile:1.28.0", "ARG BASE_IMAGE"]
+    lines = ["# syntax=docker/dockerfile:1.29.0", "ARG BASE_IMAGE"]
     if transport == "copy":
         lines.append("FROM hub-scripts AS sdk-core-scripts")
     lines += ["FROM ${BASE_IMAGE} AS consumer", "ARG CACHE_NONCE", "ARG HUB_SCRIPTS_KEY"]

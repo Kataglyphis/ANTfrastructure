@@ -88,7 +88,7 @@ services:
   # Checks the services the fleet serves (../monitoring/README.md#services).
   blackbox:
     container_name: blackbox
-    image: prom/blackbox-exporter:v0.29.1
+    image: prom/blackbox-exporter:v0.30.0
     restart: unless-stopped
     network_mode: host
     mem_limit: 64m

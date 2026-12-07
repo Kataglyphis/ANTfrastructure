@@ -133,19 +133,24 @@ run_webgpu_flavor_pass() {
       --cmake_extra_defines "CMAKE_PROJECT_TOP_LEVEL_INCLUDES=${CMAKE_PROJECT_TOP_LEVEL_INCLUDES:+${CMAKE_PROJECT_TOP_LEVEL_INCLUDES};}${SCRIPT_DIR}/lib/webgpu-factory-probe/wasm.cmake" \
       "${REDUCED_SIZE_ARGS[@]}"; then
     collect_wasm_artifacts "ort-wasm-simd-threaded.${_wgp_flavor}.*" || return $?
-    local revision proof_status=0
-    revision="$(git -C "${ORT_SRC_DIR}" rev-parse --verify HEAD)" || return $?
-    python3 "${SCRIPT_DIR}/lib/ort-webgpu-wasm-proof.py" record --prefix "${WASM_OUTPUT_DIR}" \
-      --source-ref "${ORT_VERSION}" --source-revision "${revision}" --config "${WASM_CONFIG}" \
-      --flavor "${_wgp_flavor}" --cmake-dir "${BUILD_DIR}/${WASM_CONFIG}" || proof_status=$?
-    if [ "${proof_status}" -ne 0 ]; then
-      if [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${proof_status}"; fi
-      warn "${_wgp_label}: no valid compiled-product/factory receipt; shared cache remains unaccepted"
-    fi
+    record_wasm_receipt "${_wgp_label}" "${_wgp_flavor}" || return $?
   else
     _wgp_status=$?
     if [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${_wgp_status}"; fi
     warn "${_wgp_label} failed before its proof; no flavor receipt was published"
+  fi
+  return 0
+}
+
+# record_wasm_receipt <label> <build>: binds the pass's configured flags and bytes; a build without one is never accepted.
+record_wasm_receipt() {
+  local status=0
+  python3 "${SCRIPT_DIR}/lib/ort-webgpu-wasm-proof.py" record --prefix "${WASM_OUTPUT_DIR}" \
+    --source-ref "${ORT_VERSION}" --source-revision "${_wasm_revision}" --config "${WASM_CONFIG}" \
+    --flavor "$2" --cmake-dir "${BUILD_DIR}/${WASM_CONFIG}" || status=$?
+  if [ "${status}" -ne 0 ]; then
+    if [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${status}"; fi
+    warn "$1: no valid compiled-product receipt; shared cache remains unaccepted"
   fi
   return 0
 }
@@ -172,11 +177,13 @@ info ">>> Pass 1: SIMD + Threads"
 rm -rf "${BUILD_DIR}"
 "${BUILD_SH}" "${COMMON_ARGS[@]}" --enable_wasm_simd --enable_wasm_threads
 collect_wasm_artifacts "ort-wasm-simd-threaded.*"
+record_wasm_receipt "Pass 1: SIMD + Threads" cpu
 
 info ">>> Pass 2: JSEP (WebGPU/WebNN)"
 rm -rf "${BUILD_DIR}"
 "${BUILD_SH}" "${COMMON_ARGS[@]}" --enable_wasm_simd --enable_wasm_threads --use_jsep --use_webnn
 collect_wasm_artifacts "ort-wasm-simd-threaded.jsep.*" "ort-wasm-simd-threaded.webnn.*"
+record_wasm_receipt "Pass 2: JSEP (WebGPU/WebNN)" jsep
 
 # No training pass: upstream deprecated on-device training and removed it from onnxruntime-web (CON94, dropped 2026-10-13).
 

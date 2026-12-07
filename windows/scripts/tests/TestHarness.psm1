@@ -527,6 +527,12 @@ function Get-RepoRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 }
 
+# A tracked file's text by its repo-relative path, for tests that assert on source shape.
+function Get-RepoText {
+    param([Parameter(Mandatory)][string]$Path)
+    return [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $Path))
+}
+
 # Test-Container.ps1's 63-byte Identity model as lowercase hex, the form a Python probe or the arm64 gate embeds.
 function Get-IdentityOnnxHex {
     $tc = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\scripts\build\Test-Container.ps1'))
@@ -902,7 +908,7 @@ function Start-LoopbackListener {
     return $listener
 }
 
-Export-ModuleMember -Function Start-LoopbackListener, Describe, It, Reset-TestState, Get-TestResult, Get-RepoRoot, Get-IdentityOnnxHex, Get-ModuleImportClosure, Get-ScriptFunctionDefinition, Get-TestScriptAst, ConvertTo-TestScriptAst, Get-TestAstCommands, Get-TestCommandArguments, Get-TestScriptCommands, `
+Export-ModuleMember -Function Start-LoopbackListener, Describe, It, Reset-TestState, Get-TestResult, Get-RepoRoot, Get-RepoText, Get-IdentityOnnxHex, Get-ModuleImportClosure, Get-ScriptFunctionDefinition, Get-TestScriptAst, ConvertTo-TestScriptAst, Get-TestAstCommands, Get-TestCommandArguments, Get-TestScriptCommands, `
     Import-FunctionModule, Invoke-WithFunctionModule, Assert-Equal, Assert-True, Assert-False, Assert-Null, Assert-NotNull, Assert-Match, Assert-MatchCount, Assert-Throws, `
     Invoke-WithEnv, Remove-TestDir, New-TestDir, Invoke-InTestDir, New-TestPeFile, New-OrtTestExportTable, New-OrtTestPe, New-TestWheel, New-FakeToolShim
 

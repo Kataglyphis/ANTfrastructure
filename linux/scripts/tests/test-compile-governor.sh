@@ -39,7 +39,7 @@ printf 'MemTotal:       64000000 kB\nMemAvailable:   %s kB\n' 1000000 > "${W}/me
 _launch() {
   local count="$1" i ok=0
   shift
-  : > "${W}/peaks"; rm -f "${W}/run"/* "${W}/rc".*
+  : > "${W}/peaks"; rm -f "${W:?}/run"/* "${W}/rc".*
   for ((i = 0; i < count; i++)); do
     ( env PATH="${W}/bin:${PATH}" RUN_DIR="${W}/run" KATAGLYPHIS_COMPILE_GOVERNOR_DIR="${W}/slots" KATAGLYPHIS_COMPILE_GOVERNOR_POLL=0.05 \
         KATAGLYPHIS_COMPILE_GOVERNOR_MEMINFO="${W}/meminfo-high" "$@" sh "${LAUNCH}" cc -c x.c >/dev/null 2>&1; echo "$?" > "${W}/rc.${i}" ) &

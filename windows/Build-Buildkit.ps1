@@ -286,8 +286,8 @@ function Get-BkRocmStageArg {
         'smoke-gate' { return @{ EXPECT_ROCM_SPIKES = $(if ($NoRocmSpikes) { '0' } else { '1' }) } }
         'torch' {
             $torchArgs = Add-BkVersionPins -Target @{ TORCH_ROCM = '1' } -VersionTable $VersionTable -Prefix 'TORCH_ROCM_WINDOWS_'
-            # The torch-rocm-wheels stage's source build: its versions and GPU family (docs/windows-rocm.md).
-            foreach ($k in 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_WINDOWS_GFX_FAMILY') {
+            # The torch-rocm-wheels stage's source build: its versions and GPU targets (docs/windows-rocm.md).
+            foreach ($k in 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_GFX_TARGETS') {
                 if ($VersionTable.ContainsKey($k)) { $torchArgs[$k] = $VersionTable[$k] }
             }
             return $torchArgs
@@ -674,7 +674,8 @@ foreach ($keyVariable in 'KATAGLYPHIS_SCCACHE_S3_ACCESS_KEY_ID', 'KATAGLYPHIS_SC
         [Environment]::SetEnvironmentVariable($keyVariable, (Get-HostSettingValue $keyVariable))
     }
 }
-$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint -S3Endpoint $SccacheS3Endpoint -S3Bucket $SccacheS3Bucket -S3Region $SccacheS3Region
+$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint -S3Endpoint $SccacheS3Endpoint -S3Bucket $SccacheS3Bucket -S3Region $SccacheS3Region `
+    -S3Enforce (Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3_ENFORCE')
 if ($sccacheConfig.Note) { Write-Warning "sccache: $($sccacheConfig.Note)" }
 # Level 1 is an accelerator, so an unreachable bucket costs its hits, never the build.
 if ($sccacheConfig.Levels -contains 's3' -and -not (Test-UrlPortOpen $SccacheS3Endpoint)) {
@@ -778,7 +779,11 @@ if (-not $NoResourceLog) {
 
 function Invoke-BkBaseStage {
 if ($Stages -contains 'base') {
-    Invoke-BkStage -Dockerfile 'windows/Dockerfile.base' -Tag (Get-BkTag 'windows-base') -BuildArgs @{
+    $scoopPinArgs = @{}
+    foreach ($pin in @(Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'windows\scripts\host\scoop-pins.json') | ConvertFrom-Json)) {
+        foreach ($key in @($pin.version) + @($pin.sha256)) { $scoopPinArgs[$key] = Get-Ver $key }
+    }
+    Invoke-BkStage -Dockerfile 'windows/Dockerfile.base' -Tag (Get-BkTag 'windows-base') -BuildArgs ($scoopPinArgs + @{
         WINDOWS_LTSC          = Get-Ver 'WINDOWS_LTSC'
         WINDOWS_BASE_DIGEST   = Get-Ver 'WINDOWS_BASE_DIGEST'
         VULKAN_VERSION        = Get-Ver 'VULKAN_VERSION'
@@ -802,7 +807,7 @@ if ($Stages -contains 'base') {
         SCCACHE_WINDOWS_VERSION      = Get-Ver 'SCCACHE_WINDOWS_VERSION'
         SCCACHE_WINDOWS_ZIP_SHA256   = Get-Ver 'SCCACHE_WINDOWS_ZIP_SHA256'
         SCCACHE_DOWNLOAD_BASE        = Get-Ver 'SCCACHE_DOWNLOAD_BASE'
-    }
+    })
 }
 
 }
@@ -854,7 +859,8 @@ if ($Stages -contains 'sdk') {
             ROCM_WINDOWS_RELEASE        = Get-Ver 'ROCM_WINDOWS_RELEASE'
             ROCM_WINDOWS_GFX_FAMILY     = Get-Ver 'ROCM_WINDOWS_GFX_FAMILY'
             ROCM_WINDOWS_TARBALL_SHA256 = Get-Ver 'ROCM_WINDOWS_TARBALL_SHA256'
-            VULKAN_VERSION              = Get-Ver 'VULKAN_VERSION'
+            ROCM_GFX_TARGETS            = Get-Ver 'ROCM_GFX_TARGETS'
+            VULKAN_RT_WINDOWS_VERSION   = Get-Ver 'VULKAN_RT_WINDOWS_VERSION'
             VULKAN_RT_WINDOWS_ZIP_SHA256 = Get-Ver 'VULKAN_RT_WINDOWS_ZIP_SHA256'
         }
     } else {
@@ -1103,7 +1109,7 @@ $migraphxTag = Get-BkTag 'windows-media-migraphx'
 $llamaTag = Get-BkTag 'windows-media-llama'
 function Invoke-BkRocmStageHandoffs {
 if ($Stages -contains 'migraphx') {
-    # Its pins (MIGRAPHX_*, ORT_AMDGPU_EP_*, the gfx family) come from the shared version map.
+    # Its pins (MIGRAPHX_*, ORT_AMDGPU_EP_*, the gfx targets) come from the shared version map.
     $migraphxArgs = @{
         BASE_IMAGE = Get-BkTag 'windows-media'
     } + (Get-MediaBranchVersionArg -Branch 'rocm-migraphx' -VersionTable $versions)
@@ -1113,7 +1119,7 @@ if ($Stages -contains 'llama') {
     # -NoRocmSpikes skips migraphx, so llama then builds straight on the merged media.
     $llamaArgs = @{
         BASE_IMAGE           = $(if ($NoRocmSpikes) { Get-BkTag 'windows-media' } else { $migraphxTag })
-        ROCM_WINDOWS_GFX_FAMILY = Get-Ver 'ROCM_WINDOWS_GFX_FAMILY'
+        ROCM_GFX_TARGETS     = Get-Ver 'ROCM_GFX_TARGETS'
         LLAMA_CPP_HIP_BUILD  = Get-Ver 'LLAMA_CPP_HIP_BUILD'
         LLAMA_CPP_HIP_COMMIT = Get-Ver 'LLAMA_CPP_HIP_COMMIT'
         LLAMA_CPP_HIP_SOURCE_SHA256 = Get-Ver 'LLAMA_CPP_HIP_SOURCE_SHA256'
@@ -1141,7 +1147,7 @@ if ($Stages -contains 'torch') {
         BASE_IMAGE = $(if ($Variant -eq 'rocm') { $llamaTag } else { Get-BkTag 'windows-media' })
         APP_REF    = Resolve-TorchAppRef -VersionTable $versions -LatestApp:$LatestApp
         # Without it a -Gpu chain ships CPU torch; rocm keeps the cpu extra and TORCH_ROCM swaps torch later.
-        PYTORCH_EXTRA = $(if ($isNvidia) { 'pytorch-cu130' } else { 'pytorch-cpu' })
+        PYTORCH_EXTRA = $(if ($isNvidia) { "pytorch-$(Get-Ver 'PYTORCH_CUDA_INDEX')" } else { 'pytorch-cpu' })
     } + (Get-BkRocmStageArg -Variant $Variant -Stage 'torch' -VersionTable $versions))
 }
 
@@ -1199,7 +1205,7 @@ if ($Stages -contains 'final') {
     # The Vulkan loader's pins (BACKLOG CON25), the WiX firewall extension's and NSIS's: the final stage installs all three.
     $finalArgs = $stampArgs + @{
         BASE_IMAGE                   = $finalBase
-        VULKAN_VERSION               = Get-Ver 'VULKAN_VERSION'
+        VULKAN_RT_WINDOWS_VERSION    = Get-Ver 'VULKAN_RT_WINDOWS_VERSION'
         VULKAN_RT_WINDOWS_ZIP_SHA256 = Get-Ver 'VULKAN_RT_WINDOWS_ZIP_SHA256'
         WIX_FIREWALL_EXT_VERSION     = Get-Ver 'WIX_FIREWALL_EXT_VERSION'
         NSIS_VERSION                 = Get-Ver 'NSIS_VERSION'

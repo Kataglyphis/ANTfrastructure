@@ -111,13 +111,13 @@ _boot_verdict() {
   local rc="$1" out="$2" target_arch="$3"
   if [ "${rc}" != "42" ]; then
     fail "default ENTRYPOINT+CMD boot returned ${rc}, expected the script's 42 (${target_arch}) -- entrypoint.sh does not exec the CMD or died before it: ${out}"
-  elif ! printf '%s' "${out}" | grep -q "gstma=yes"; then
+  elif ! grep -q "gstma=yes" <<<"${out}"; then
     # Not gst=set/vulkan=set: the image ENV sets both; only gstreamer-env.sh adds the multiarch dir.
     fail "the entrypoint did not source gstreamer-env.sh (${target_arch}): ${out} -- GST_PLUGIN_PATH lacks the multiarch dir"
-  elif ! printf '%s' "${out}" | grep -q "vkadd=yes"; then
+  elif ! grep -q "vkadd=yes" <<<"${out}"; then
     # VK_ADD_LAYER_PATH, not VULKAN_SDK: the image ENV sets VULKAN_SDK, only setup-env.sh sets this one.
     fail "the entrypoint did not source the Vulkan SDK's setup-env.sh (${target_arch}): ${out} -- VK_ADD_LAYER_PATH is unset"
-  elif ! printf '%s' "${out}" | grep -q "vkarch=neutral"; then
+  elif ! grep -q "vkarch=neutral" <<<"${out}"; then
     fail "the entrypoint left a Vulkan variable on an arch-specific SDK dir (${target_arch}): ${out} -- a foreign-arch process (riscv64 under QEMU in the amd64 image) then loads this arch's layers; docs/failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir"
   else
     pass "default ENTRYPOINT+CMD boot: ${out} (exit status propagated)"
@@ -334,7 +334,7 @@ echo "$o"
 echo "$o" | grep -Eq "\b5(\.0+)?\b" || exit 2' 2>&1)"; then
       pass "IREE native compile+run OK (abs(-5)=5) (${target_arch})"
     else
-      if printf '%s' "${iree_out}" | grep -q IREE_NATIVE_TOOLS_ABSENT; then
+      if grep -q IREE_NATIVE_TOOLS_ABSENT <<<"${iree_out}"; then
         echo "  WARN IREE native tools (iree-compile/iree-run-module) absent (${target_arch}) -- riscv64 compiler is best-effort; check_iree stays optional-fail there (non-fatal)"
       elif [ "${target_arch}" = "riscv64" ]; then
         # Warn on riscv64 only: LLVM rejects QEMU's synthetic max-ISA CPU, an emulation limit.
@@ -360,7 +360,7 @@ _functional_smoke_gate() {
 
 _rt_run_optional() { _rt_run "$@" 2>&1 || true; }
 
-_smoke_runtime_pin_matches() { printf '%s\n' "$1" | grep -qE "^$2 ${3:-[0-9]}"; }
+_smoke_runtime_pin_matches() { grep -qE "^$2 ${3:-[0-9]}" <<<"$1"; }
 
 check_ffmpeg() {
   # pipefail is required: head's 0 would hide an ffmpeg that cannot load a .so.
@@ -390,11 +390,11 @@ check_flutter() {
   out="$(_rt_run_optional --network none bash -lc 'flutter --suppress-analytics --version 2>&1 | grep -m1 -E "^Flutter "; LC_ALL=C readelf -h /opt/flutter/bin/cache/dart-sdk/bin/dart 2>&1 | grep -m1 Machine; for d in /opt/flutter/bin/cache /opt/flutter/packages/flutter_tools/.dart_tool; do [ -w "$d" ] || printf "UNWRITABLE %s\n" "$d"; done; find /opt/flutter ! -user "$(id -u)" -printf "FOREIGN %p\n" 2>/dev/null | head -3')"
   if ! _smoke_runtime_pin_matches "${out}" Flutter "${pin}"; then
     fail "flutter does not run offline as the image user, or is not FLUTTER_VERSION=${pin:-?} (${target_arch}): $(printf '%s' "${out}" | head -1)"
-  elif ! printf '%s\n' "${out}" | grep -qF "${machine}"; then
+  elif ! grep -qF "${machine}" <<<"${out}"; then
     fail "the cached Dart SDK is not ${machine} on ${target_arch}: $(printf '%s\n' "${out}" | sed -n 2p) -- bootstrapped on the wrong arch"
-  elif printf '%s\n' "${out}" | grep -q '^UNWRITABLE '; then
+  elif grep -q '^UNWRITABLE ' <<<"${out}"; then
     fail "the shipped SDK is not writable by the image user (${target_arch}): $(printf '%s\n' "${out}" | grep '^UNWRITABLE ' | tr '\n' ' ') -- flutter pub get dies with 'package_config.json (OS Error: Permission denied)', and the dir is in a read-only layer no consumer can chown"
-  elif printf '%s\n' "${out}" | grep -q '^FOREIGN '; then
+  elif grep -q '^FOREIGN ' <<<"${out}"; then
     fail "the shipped SDK still holds paths the image user does not own (${target_arch}): $(printf '%s\n' "${out}" | grep '^FOREIGN ' | tr '\n' ' ') -- a root-run flutter or git command wrote them AFTER the COPY --chown"
   else
     pass "flutter ${pin:-(unpinned)} runs offline as the image user on a ${machine} Dart SDK, whole SDK owned and writable by that user (${target_arch})"
@@ -413,9 +413,9 @@ check_rust_toolchain() {
   out="$(_rt_run_optional bash -lc 'rustc --version 2>&1 | head -1; rustup show active-toolchain 2>&1 | head -1; command -v cargo-cbuild')"
   if ! _smoke_runtime_pin_matches "${out}" rustc "${pin}"; then
     fail "rustc does not run or is not RUST_VERSION=${pin:-?} in the ${target_arch} image: $(printf '%s' "${out}" | head -1)"
-  elif ! printf '%s\n' "${out}" | grep -qF -- "-${triple}"; then
+  elif ! grep -qF -- "-${triple}" <<<"${out}"; then
     fail "the active rust toolchain is not ${triple} on ${target_arch}: $(printf '%s\n' "${out}" | sed -n 2p) -- the builder's toolchain was shipped instead of a native one"
-  elif ! printf '%s\n' "${out}" | grep -qE '^/.*/cargo-cbuild$'; then
+  elif ! grep -qE '^/.*/cargo-cbuild$' <<<"${out}"; then
     fail "cargo-cbuild missing on ${target_arch} (apt cargo-c fallback did not link)"
   else
     pass "rustc ${pin} runs natively as ${triple} with cargo-cbuild (${target_arch})"
@@ -424,7 +424,7 @@ check_rust_toolchain() {
 }
 
 # Consumer contract. See docs/consumer-image-contract.md#the-contract
-_CONSUMER_CONTRACT_ROWS="ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time"
+_CONSUMER_CONTRACT_ROWS="ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build"
 
 # Staged-or-every-run-pays rows. See docs/consumer-image-contract.md#what-the-image-stages-so-a-run-does-not
 _consumer_present_verdict() {
@@ -436,35 +436,6 @@ _consumer_present_verdict() {
 }
 
 # Quotes each row's consumer-side symptom so a red run names the failure in the other repo.
-
-# Key <arch>:<row>; an arm that stops applying fails. docs/consumer-image-contract.md#per-arch-exemptions
-_consumer_contract_exempt() {
-  case "$1:$2" in
-    # No upstream riscv64 Flutter SDK, so there is no .dart_tool (flutter-owner still holds there).
-    riscv64:dart-tool) return 0 ;;
-    # No riscv64 AppImage build; packaging-deps.sh refuses the arch.
-    riscv64:appimagetool) return 0 ;;
-    # Flathub runtimes are x86_64/aarch64 only; the AppImage runtime comes from appimagetool.
-    riscv64:flatpak-runtimes) return 0 ;;
-    riscv64:appimage-runtime) return 0 ;;
-    # Chrome for Testing ships linux64 and linux-arm64 builds only.
-    riscv64:chrome) return 0 ;;
-    # Google ships the Linux emulator for x86_64 hosts only, and it needs KVM.
-    arm64:android-emulator|riscv64:android-emulator) return 0 ;;
-    # None of the three publishes a riscv64 binary, and the riscv64 lanes cross-build on amd64.
-    riscv64:cargo-qa-tools) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-# Each exemption is re-checked by its own row's fact; another row's fact never goes stale.
-_consumer_exempt_fact() {
-  case "$1" in
-    appimagetool) printf '%s' 'appimagetool-readable' ;;
-    chrome|android-emulator|cargo-qa-tools) printf '%s' "$1" ;;
-    *)            printf '%s' 'flutter-sdk' ;;
-  esac
-}
 
 # Real create+delete per dir: access(2) says yes for root and lies about a read-only layer.
 _consumer_contract_probe() {
@@ -545,7 +516,7 @@ else
   printf 'FACT web-lane-tools no\n'
 fi
 PROBE
-  _consumer_ort_env_probe; _consumer_test_runtimes_probe; _consumer_gnu_time_probe; printf '%s\n' 'echo CCPROBE_DONE'
+  _consumer_ort_env_probe; _consumer_test_runtimes_probe; _consumer_gnu_time_probe; _consumer_image_tools_probe; _consumer_app_tools_probe; printf '%s\n' 'echo CCPROBE_DONE'
 }
 
 # CON50's browser and emulator, run as the image user: docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing
@@ -1303,9 +1274,8 @@ for _l in /opt/opencv5/lib/libopencv_core.so* /opt/ffmpeg/lib/libavcodec.so* \
   printf 'RVARCH %s %s\n' "${_l##*/}" \
     "$(readelf -A "${_l}" 2>/dev/null | grep -oE 'rv64[a-z0-9_]*' | head -1)"
 done
-# Owner rule: OUR build must win over any distro rival exporting the same
-# soname. ldconfig -p lists the winner first.
-for _d in /opt/gstreamer/lib /opt/ffmpeg/lib /opt/opencv5/lib /opt/libcamera/lib /opt/armnn/lib /opt/acl/lib; do
+# Our build must beat any distro copy of a soname (ldconfig -p lists the winner first); multiarch is where amd64's GTK 4 sits.
+for _d in $(readlink -f /opt/gstreamer/lib /opt/gstreamer/lib/multiarch /opt/ffmpeg/lib /opt/opencv5/lib /opt/libcamera/lib /opt/armnn/lib /opt/acl/lib | sort -u); do
   [ -d "${_d}" ] || continue
   for _so in "${_d}"/*.so.*; do
     [ -e "${_so}" ] || continue
@@ -1437,7 +1407,7 @@ run_shipped_truth_probe() {
   local target_arch="$2"
   echo "--- SHIPPED-TRUTH probe (${target_arch}) ---"
   _SHIPPED_TRUTH_PROBE="$(_rt_run_shell_probe RT_PROBE_SH RTPROBE_EMPTY "$(_shipped_truth_probe)" 2>/dev/null)" || true
-  if printf '%s\n' "${_SHIPPED_TRUTH_PROBE}" | grep -qxF -- 'RTPROBE_DONE'; then
+  if grep -qxF -- 'RTPROBE_DONE' <<<"${_SHIPPED_TRUTH_PROBE}"; then
     _SHIPPED_TRUTH_PROBE_RC=0
     echo "  probe completed: $(printf '%s\n' "${_SHIPPED_TRUTH_PROBE}" | grep -c '^PKG ' || true) venv distributions, $(printf '%s\n' "${_SHIPPED_TRUTH_PROBE}" | grep -c '^REQ ' || true) requirement edges"
   else
@@ -1527,7 +1497,7 @@ _smoke_probe_required() {
   shift 4
   case "${protocol}" in
     status) [ "${evidence}" = "0" ] && return 0 ;;
-    marker) printf '%s\n' "${evidence}" | grep -qxF -- "${marker}" && return 0 ;;
+    marker) grep -qxF -- "${marker}" <<<"${evidence}" && return 0 ;;
     *) fail "unknown smoke probe completion protocol '${protocol}'"
        echo ""
        return 1 ;;
@@ -1640,7 +1610,7 @@ _gst_check_stale_exceptions() {
     [ "${_kb_entry%%:*}" = "${target_arch}" ] || continue
     _kb_plugin="${_kb_entry#*:}"
     # `failed` is newline-separated: a space-delimited case pattern matches only a single entry.
-    if printf '%s\n' "${failed}" | grep -qxF -- "${_kb_plugin}"; then
+    if grep -qxF -- "${_kb_plugin}" <<<"${failed}"; then
       continue   # still failing = entry still true
     fi
     if [ "${_kb_plugin}" = libgstgtk4.so ] && [ "${_gtk4_wl}" = yes ]; then
@@ -1733,7 +1703,7 @@ echo "GST_BLACKLIST_DONE"' 2>/dev/null)" || true
   _smoke_probe_required marker "${out}" GST_BLACKLIST_DONE fail \
     "the GStreamer registry blacklist could not be read in the ${target_arch} image" || return 0
   # A GPU-less smoke has no driver libcuda; the CUDA stubs stand in, as deepstream-verify.sh's element check does.
-  if printf '%s\n' "${out}" | grep -q '^DRIVER_STUBS '; then
+  if grep -q '^DRIVER_STUBS ' <<<"${out}"; then
     echo "  ~~   scanned with the CUDA driver stubs ($(printf '%s\n' "${out}" | sed -n 's/^DRIVER_STUBS //p' | head -1)): no GPU in this container"
   fi
   while IFS= read -r p; do
@@ -1766,7 +1736,7 @@ GST_VALIDATE_CONFIG="validatessim, element-classification=Video/Sink, output-dir
   timeout 120 gst-validate-1.0 videotestsrc num-buffers=3 ! video/x-raw,format=I420,width=64,height=48 ! fakevideosink >/dev/null 2>&1
 echo "SSIM_FRAMES $(find "${d}" -name "*.png" | wc -l)"' 2>/dev/null)" || true
     frames="$(printf '%s\n' "${out}" | sed -n 's/^SSIM_FRAMES //p' | head -1)"
-    if printf '%s\n' "${out}" | grep -q '^NO_VALIDATE$'; then
+    if grep -q '^NO_VALIDATE$' <<<"${out}"; then
       if [ "${target_arch}" = amd64 ]; then
         fail "gst-validate-1.0 is missing from the amd64 image (gst-devtools is built natively there)"
       else
@@ -1822,7 +1792,7 @@ VK_DRIVER_FILES="${icd}" VK_ICD_FILENAMES="${icd}" timeout 120 vulkaninfo 2>/dev
     sub="$(printf '%s\n' "${out}" | sed -n 's/^SUBGROUP //p' | head -1)"
     if [ "${width}" != 256 ]; then
       fail "LP_NATIVE_VECTOR_WIDTH is '${width:-unreadable}' in the ${target_arch} image, not 256"
-    elif printf '%s\n' "${out}" | grep -q '^NO_LVP$'; then
+    elif grep -q '^NO_LVP$' <<<"${out}"; then
       fail "lavapipe's ICD (lvp_icd.json) is missing from the ${target_arch} image"
     elif [ "${sub}" != 8 ]; then
       fail "lavapipe reports subgroupSize '${sub:-none}' on ${target_arch}, not 8: its BVH build would SEGV"
@@ -1949,14 +1919,14 @@ if l.vkEnumerateInstanceExtensionProperties(None, ctypes.byref(n), None) == 0:
     if l.vkEnumerateInstanceExtensionProperties(None, ctypes.byref(n), a) == 0:
         print("VKEXT " + " ".join(e.name.decode() for e in a[:n.value]))' 2>&1)" || true
     _vk_lib="$(_vk_loaded_path "${_vk_out}")"
-    if printf '%s' "${_vk_out}" | grep -q "VKOK"; then
+    if grep -q "VKOK" <<<"${_vk_out}"; then
       case "${_vk_lib}" in
         /opt/vulkan/*) echo "  OK  libvulkan.so.1 loads from ${_vk_lib} (${target_arch})" ;;
         '')            echo "  WARN libvulkan.so.1 loads but /proc/self/maps named no path -- non-fatal" ;;
         *)             fail "libvulkan.so.1 loaded from ${_vk_lib} in the ${target_arch} image, not from /opt/vulkan -- the shipped SDK prefix is not what the loader resolves to (pruned too far, or LD_LIBRARY_PATH lost it)" ;;
       esac
       _vk_wsi_verdict "${_vk_out}" "${target_arch}"
-    elif printf '%s' "${_vk_out}" | grep -qiE "OSError|No such file|cannot open shared object|not found"; then
+    elif grep -qiE "OSError|No such file|cannot open shared object|not found" <<<"${_vk_out}"; then
       fail "libvulkan.so.1 missing/unloadable in ${target_arch} image (runtime always ships it): $(printf '%s' "${_vk_out}" | tail -1)"
     else
       echo "  WARN vulkan load check inconclusive (container-infra error?) -- non-fatal: $(printf '%s' "${_vk_out}" | tail -1)"
@@ -2000,7 +1970,7 @@ check_vulkan_toolset() {
 
     missing=""
     for t in ${_VK_REQUIRED_TOOLS}; do
-      printf '%s' "${out}" | grep -qx "TOOL ${t}" || missing="${missing} ${t}"
+      grep -qx "TOOL ${t}" <<<"${out}" || missing="${missing} ${t}"
     done
     found="$(printf '%s' "${out}" | grep -c '^TOOL ' || true)"
 
@@ -2013,7 +1983,7 @@ the prefix carries libraries the linker is happy with but nothing you can build 
     fi
 
     for t in ${_VK_REPORTED_TOOLS}; do
-      printf '%s' "${out}" | grep -qx "TOOL ${t}" \
+      grep -qx "TOOL ${t}" <<<"${out}" \
         || echo "  WARN ${t} absent from the ${target_arch} SDK prefix -- non-fatal"
     done
 
@@ -2120,7 +2090,7 @@ check_android_abi() {
       /opt/venv/bin/python -c \"$(_android_abi_py | sed 's/"/\\"/g')\"" 2>&1)" || true
 
     # A payload-off image has no ABI to judge, but an object under /opt/android makes the marker a lie.
-    if printf '%s\n' "${out}" | grep -qx OFF; then
+    if grep -qx OFF <<<"${out}"; then
       total="$(printf '%s\n' "${out}" | awk '$1 == "MACH" {n += $3} END {print n + 0}')"
       # The Android lane builds only on amd64, so an amd64 image without the payload breaks it after the publish.
       if [ "${target_arch}" = amd64 ]; then

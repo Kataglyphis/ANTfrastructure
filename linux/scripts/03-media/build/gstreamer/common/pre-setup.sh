@@ -248,7 +248,7 @@ _gi_cross_detect_host_tools() {
   gi_binary_wrapper="/usr/local/bin/g-ir-scanner-${gi_cross_wrapper_arch}-binary-wrapper"
   meson_binary_wrapper="/usr/local/bin/meson-${gi_cross_wrapper_arch}-exe-wrapper"
   if [ -z "${gi_version}" ]; then
-    gi_version="${GOBJECT_INTROSPECTION_VERSION:-1.86.0}"
+    gi_version="${GOBJECT_INTROSPECTION_VERSION:?pre-setup.sh: GOBJECT_INTROSPECTION_VERSION unset}"
   fi
   if [ -z "${gi_host_ldd}" ]; then
     gi_host_ldd="/usr/bin/ldd"
@@ -457,7 +457,7 @@ else
 fi
 update-alternatives --set xauth /usr/bin/xauth 2>/dev/null || true
 # The GStreamer build disables Csound on arm64/riscv64; TARGET_ARCH catches them where the cross helpers are absent.
-if [ "${MEDIA_SKIP_CSOUND:-0}" = "1" ] || echo "${TARGET_ARCH:-${TARGETARCH:-}}" | grep -qE '^(arm64|riscv64)$'; then
+if [ "${MEDIA_SKIP_CSOUND:-0}" = "1" ] || grep -qE '^(arm64|riscv64)$' <<<"${TARGET_ARCH:-${TARGETARCH:-}}"; then
   echo "Skipping Csound pre-setup for $(cross_target_arch 2>/dev/null || echo target) cross builds because the Csound plugin is disabled on this target."
 else
   apt-get install -y --no-install-recommends \

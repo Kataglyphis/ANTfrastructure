@@ -53,10 +53,11 @@ if state['LoadState'] == 'loaded' and state['MainPID'] != '0':
                     'cpu_counters': ['cat', '/sys/fs/cgroup/cpu.stat'],
                     'memory_bytes': ['cat', '/sys/fs/cgroup/memory.current'],
                 }
-                record['resource_observations'] = {}
+                observations: dict[str, dict[str, object]] = {}
                 for name, command in commands.items():
                     observed = query([engine, 'exec', cid, *command])
-                    record['resource_observations'][name] = {'command': command, 'returncode': observed.returncode, 'stdout': observed.stdout, 'stderr': observed.stderr}
+                    observations[name] = {'command': command, 'returncode': observed.returncode, 'stdout': observed.stdout, 'stderr': observed.stderr}
+                record['resource_observations'] = observations
 args.output.write_text(json.dumps(record, indent=2) + '\n')
 if args.processes:
     print(json.dumps({key: record[key] for key in ['observed_at', 'unit', 'source_revision', 'partial', 'configured_resources'] if key in record}))

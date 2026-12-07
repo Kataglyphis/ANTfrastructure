@@ -26,7 +26,7 @@ install_target_packages "${target_packages[@]}"
 echo "[INFO] Using existing Python venv (expected at /opt/python/.venv)..."
 export PATH="${HOME}/.local/bin:${PATH}"
 
-# Build tools are pinned for the supply chain; inline defaults mirror versions.env.
-uv pip install --upgrade pip "setuptools==${PY_SETUPTOOLS_VERSION:-83.0.0}" "wheel==${PY_WHEEL_VERSION:-0.47.0}"
-uv pip install "cython==${PY_CYTHON_VERSION:-3.2.9}" "pybind11==${PY_PYBIND11_VERSION:-3.1.0}"
+# The litert stage's ARGs carry these pins: this RUN mounts no versions.env.
+uv pip install --upgrade pip "setuptools==${PY_SETUPTOOLS_VERSION:?litert install-deps.sh: PY_SETUPTOOLS_VERSION unset}" "wheel==${PY_WHEEL_VERSION:?litert install-deps.sh: PY_WHEEL_VERSION unset}"
+uv pip install "cython==${PY_CYTHON_VERSION:?litert install-deps.sh: PY_CYTHON_VERSION unset}" "pybind11==${PY_PYBIND11_VERSION:?litert install-deps.sh: PY_PYBIND11_VERSION unset}"
 uv pip install numpy

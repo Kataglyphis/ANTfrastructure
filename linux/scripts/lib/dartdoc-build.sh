@@ -157,7 +157,7 @@ dartdoc_build_apply_theme() {
   if [[ ! -f "${theme}" ]]; then
     err "Theme sheet not found: ${theme} (run DocumANTation style/generate_style.py --write)."
   fi
-  api_dir="$(_dartdoc_build_require_api_dir)"
+  api_dir="$(_dartdoc_build_require_api_dir)" || return 1
   target="${api_dir}/static-assets/styles.css"
   if [[ ! -f "${target}" ]]; then
     err "No dartdoc stylesheet at ${target}; the generated tree is incomplete."
@@ -173,13 +173,16 @@ dartdoc_build_apply_theme() {
   cat "${theme}" >>"${target}"
 }
 
-# The brand sheet carries both palettes, and this family's sites open dark.
-dartdoc_build_default_dark() {
+# Without a saved theme-button choice the browser's scheme decides, as on the Sphinx and rustdoc sites. docs/shared-script-libraries.md#dartdoc-buildsh--theme-and-enrich-a-dart-doc-site
+_DARTDOC_BUILD_THEME_SCRIPT='<script data-kataglyphis-theme>try{if(localStorage.getItem("colorTheme")===null\&\&matchMedia("(prefers-color-scheme: dark)").matches){document.body.classList.replace("light-theme","dark-theme")}}catch(e){}</script>'
+dartdoc_build_follow_browser_theme() {
   local api_dir
-  api_dir="$(_dartdoc_build_require_api_dir)"
-  info "Making dark mode the default in ${api_dir}"
+  api_dir="$(_dartdoc_build_require_api_dir)" || return 1
+  info "Making the browser's colour scheme the default in ${api_dir}"
   find "${api_dir}" -type f -name '*.html' -print0 |
-    xargs -0 -r sed -i 's/class="light-theme"/class="dark-theme"/g'
+    xargs -0 -r grep -LZ -- 'data-kataglyphis-theme' |
+    xargs -0 -r sed -i -e 's/class="dark-theme"/class="light-theme"/' \
+      -e "s|<body[^>]*>|&${_DARTDOC_BUILD_THEME_SCRIPT}|"
 }
 
 # Assets and guide pages
@@ -193,7 +196,7 @@ dartdoc_build_copy_images() {
   if [[ ! -d "${images}" ]]; then
     err "DARTDOC_BUILD_IMAGES_DIR points at a missing directory: ${images}"
   fi
-  api_dir="$(_dartdoc_build_require_api_dir)"
+  api_dir="$(_dartdoc_build_require_api_dir)" || return 1
   info "Copying ${images} into ${api_dir}/images"
   mkdir -p "${api_dir}/images"
   cp -a "${images}/." "${api_dir}/images/"
@@ -225,7 +228,7 @@ _dartdoc_build_guide_rows() {
 
 dartdoc_build_stage_guides() {
   local api_dir md_dir rows src slug
-  api_dir="$(_dartdoc_build_require_api_dir)"
+  api_dir="$(_dartdoc_build_require_api_dir)" || return 1
   md_dir="${api_dir}/md"
   mkdir -p "${md_dir}"
   rm -f "${api_dir}"/guide-*.html
@@ -265,7 +268,7 @@ _dartdoc_build_write_render_config() {
 
 dartdoc_build_render_guides() {
   local api_dir python config
-  api_dir="$(_dartdoc_build_require_api_dir)"
+  api_dir="$(_dartdoc_build_require_api_dir)" || return 1
   python="${DARTDOC_BUILD_PYTHON:-python3}"
   config="$(mktemp)"
   _dartdoc_build_write_render_config "${config}"
@@ -296,7 +299,7 @@ dartdoc_build_fix_ownership() {
 dartdoc_build_main() {
   dartdoc_build_generate
   dartdoc_build_apply_theme
-  dartdoc_build_default_dark
+  dartdoc_build_follow_browser_theme
   dartdoc_build_copy_images
   dartdoc_build_stage_guides
   dartdoc_build_prepare_python_env

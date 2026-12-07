@@ -530,7 +530,7 @@ These validate a built/pulled image and also run during the build to fail fast:
     a loud `!!` and counted in the summary; anything that is not such a quadruple
     still FAILS, and a new version on either side re-arms the assert by itself. The
     list is empty on 2026-09-25.
-    Also checks the `+cpu`/`+cu130` build variant vs `PYTORCH_EXTRA` and the OpenCV
+    Also checks the `+cpu`/`+<PYTORCH_CUDA_INDEX>`/`+rocm<ROCM_VERSION>` build variant vs `PYTORCH_EXTRA` and the OpenCV
     major. Catches a wrong version silently slipping in (lock drift, a stale local
     wheel, a floated index) — the class a presence/import check can't see.
   - **Native `/opt` `.so`-closure gate** — `ldd` over the ffmpeg/opencv5/libcamera/
@@ -1308,7 +1308,7 @@ counted in the summary. Anything that is not that exact quadruple still
 FAILS. (KNOWN_DRIFT is empty on 2026-09-25: no case is tolerated.) It uses each module's __version__ (the actual runtime
 version) -- which for onnxruntime intentionally differs from its pip dist
 metadata (source-built lib vs locked wheel; the build pin governs). Also
-asserts the torch/vision build VARIANT (+cpu/+cu130/+rocm7.1) matches
+asserts the torch/vision build VARIANT (+cpu/+<PYTORCH_CUDA_INDEX>/+rocm<ROCM_VERSION>) matches
 PYTORCH_EXTRA and that OpenCV's major matches OPENCV_VERSION, and runs the
 cv2 media backends for real (SMOKE-DEPTH a).
 TVM codegen skips only when the module import is absent; unexpected initialization errors fail the smoke.
@@ -1924,6 +1924,9 @@ unchanged without them. arm64 and riscv64 cross-build GStreamer without GTK, so 
 `configure-runtime.sh` therefore writes `000-gstreamer.conf`,
 `000-ffmpeg.conf`, `000-opencv.conf`, `000-libcamera.conf`, `000-armnn.conf` and
 `000-onnxruntime.conf`, the same convention `000-llvm-target.conf` already used.
+The runtime smoke's SHIPPED-TRUTH D reads each of those trees, and also
+`/opt/gstreamer/lib/multiarch`, where amd64's GTK 4 sits. A tree it reaches twice
+through that link counts once.
 
 ONNX Runtime needed one more step. OpenCV's dnn install rule (opencv 5.0.0
 `modules/dnn/CMakeLists.txt:363-377`) copies the ORT it linked into
@@ -2080,7 +2083,7 @@ suite can drive it without a built image
 | Probe | Asserts |
 |-------|---------|
 | `_smoke_probe_host_compilers` | `cc` exists and is the host arch; the same for `${GCC_PREFIX}/bin/gcc` when it is present |
-| `_smoke_probe_cross_compilers` | for every requested arch that is not the host: `<triplet>-gcc` exists and produces target objects, and `<triplet>-g++ -dumpmachine` names the target |
+| `_smoke_probe_cross_compilers` | for every requested arch that is not the host: `<triplet>-gcc` exists, produces target objects and links, and `<triplet>-g++` names the target and links a C++ program |
 | `_smoke_probe_llvm_target_clang` | `${SMOKE_TARGET_CLANG}` (default `/usr/local/llvm-target/bin/clang`) reports a triple matching one of the requested arches |
 | `_smoke_probe_symlink_chain` | `cc`, `c++`, `gcc`, `g++` all resolve to something |
 
@@ -2097,6 +2100,14 @@ silently: an image without `llvm-target` is not a defect.
 `SMOKE_TARGET_CLANG` exists so the probe can be pointed at a clang the suite
 controls. It defaults to the shipped path in the script itself, so nothing in
 the image or the Dockerfiles needs to set it.
+
+The wrapper-smoke passes only the image's own arch, so `main` adds every
+foreign `<triplet>-gcc` under `GCC_PREFIX`. Only the amd64 image ships them.
+They run `/usr/bin/<triplet>-as` and link against `/usr/<triplet>`, and the
+package image starts from the base, which has neither. So `select_dev_packages`
+installs `binutils-<triplet>`, `libc6-dev-<arch>-cross` and
+`linux-libc-dev-<arch>-cross` by name for each one. Without them GCC runs the
+x86 `as`, which rejects the riscv64 `-march` and aarch64's `-EL`.
 
 ### The media compile-cache launcher
 

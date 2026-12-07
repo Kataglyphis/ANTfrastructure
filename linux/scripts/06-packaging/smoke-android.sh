@@ -7,10 +7,10 @@ _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${_SCRIPT_DIR}/smoke-common.sh"
 
 : "${ANDROID_SDK_ROOT:=/opt/android-sdk}"
-# Fallbacks only; the image ENV from versions.env wins. Keep them equal to versions.env.
-: "${ANDROID_NDK_VERSION:=30.0.16248370}"
-: "${ANDROID_API_LEVEL:=34}"
-: "${ANDROID_BUILD_TOOLS:=36.0.0}"
+# Dockerfile.android's ENV carries these pins.
+: "${ANDROID_NDK_VERSION:?smoke-android.sh: ANDROID_NDK_VERSION unset}"
+: "${ANDROID_API_LEVEL:?smoke-android.sh: ANDROID_API_LEVEL unset}"
+: "${ANDROID_BUILD_TOOLS:?smoke-android.sh: ANDROID_BUILD_TOOLS unset}"
 
 check_sdk_root() {
   # 1. Android SDK root
@@ -175,7 +175,8 @@ check_opencv() {
   if [ -d "${opencv_prefix}" ]; then
     pass "OpenCV found at ${opencv_prefix}"
     # Built with BUILD_JAVA=OFF: Java wrappers here are JNI bindings nobody uses.
-    if find "${opencv_prefix}" -name "libopencv_java*.so" -type f 2>/dev/null | grep -q .; then
+    local java_libs
+    if java_libs="$(find "${opencv_prefix}" -name "libopencv_java*.so" -type f 2>/dev/null)" && [ -n "${java_libs}" ]; then
       fail "OpenCV Java wrappers FOUND (should be NO — build with -DBUILD_JAVA=OFF)"
     else
       pass "OpenCV Java wrappers: NO (as expected)"

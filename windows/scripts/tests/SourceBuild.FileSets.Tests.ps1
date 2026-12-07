@@ -66,18 +66,16 @@ Describe 'Shared source file-set operations' {
             'cmake/checks/cpu_two.cpp' = '__clang__ && (defined _M_ARM64'
             'cmake/checks/unselected.cpp' = 'untouched'
             'modules/core/src/softfloat.cpp' = "typedef softfloat float32_t;`n typedef softdouble float64_t;"
-            '3rdparty/mlas/lib/mlasi.h' = '#define vmaxvq_f32(src) neon_fmaxv(src)'
         }
         Invoke-InTestDir -Files $files -Body { param($mainSrc)
             . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Build-OpencvFromSource.ps1' `
-                -FunctionName 'Invoke-OpencvSoftfloatPatch', 'Invoke-OpencvMlasNeonPatch', 'Invoke-OpencvArmIntrinsicsPatches')
+                -FunctionName 'Invoke-OpencvSoftfloatPatch')
             $call = Get-TestScriptCommands -ScriptPath 'windows/scripts/build/Build-OpencvFromSource.ps1' -Name Invoke-SourceFilePatchSet
             $armBranch = Get-TestAstAncestor -Node $call -Type ([Management.Automation.Language.IfStatementAst]) -First
             $apply = & ([scriptblock]::Create($armBranch.Clauses[0].Item2.Extent.Text))
             & $apply
             Assert-TestScriptContains -ScriptPath (Join-Path $mainSrc cmake/checks/cpu_one.cpp) -Literal '__clang__ && (defined _M_ARM64'
             Assert-TestScriptContains -ScriptPath (Join-Path $mainSrc modules/core/src/softfloat.cpp) -Literal '#define float32_t softfloat'
-            Assert-TestScriptContains -ScriptPath (Join-Path $mainSrc 3rdparty/mlas/lib/mlasi.h) -Literal '#if !defined(__clang__)'
             Assert-Equal untouched ([IO.File]::ReadAllText((Join-Path $mainSrc cmake/checks/unselected.cpp)))
             & $apply
             Remove-Item (Join-Path $mainSrc cmake/checks/cpu_two.cpp)

@@ -21,7 +21,7 @@ t_write_png "${_project}/packaging/icon.png" 2 3
 _tree() {
   local t; t="$(mktemp -d "${_work}/tree.XXXXXX")"
   mkdir -p "${t}/02-toolchain"
-  cp -r "${SCRIPTS}/01-core" "${SCRIPTS}/06-packaging" "${t}/"
+  cp -R "${SCRIPTS}/01-core" "${SCRIPTS}/06-packaging" "${t}/"
   mkdir -p "${t}/lib"
   cp "${SCRIPTS}/lib/"*.sh "${t}/lib/"
   printf '#!/bin/sh\nexit 0\n' > "${t}/02-toolchain/packaging-deps.sh"

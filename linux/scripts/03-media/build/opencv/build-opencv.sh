@@ -21,7 +21,6 @@ source "${SCRIPT_DIR}/opencv-cuda-cache.sh"
 source "${SCRIPT_DIR}/../../ort-provenance.sh"
 
 # Defaults (can be overridden via env vars or arguments)
-: "${OPENCV_VERSION:=5.x}"
 : "${OPENCV_SRC:=${TMPDIR:-/tmp}/opencv-$$}"
 : "${OPENCV_PREFIX:=/opt/opencv5}"
 : "${OPENCV_REPO:=https://github.com/opencv/opencv.git}"
@@ -72,7 +71,7 @@ while [[ $# -gt 0 ]]; do
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo "Options:"
-            echo "  --opencv-version VERSION  OpenCV version to build (default: 5.x)"
+            echo "  --opencv-version VERSION  OpenCV version to build (default: versions.env OPENCV_VERSION)"
             echo "  --prefix PATH             Installation prefix (default: /opt/opencv5)"
             echo "  --build-type TYPE         Build type: Release/Debug (default: Release)"
             echo "  --with-contrib BOOL       Build with contrib modules (default: true)"
@@ -88,6 +87,8 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# No literal fallback: the pin comes from versions.env through the Dockerfile ARG.
+: "${OPENCV_VERSION:?OPENCV_VERSION not set; pass --opencv-version or forward versions.env}"
 echo "build-opencv: version=${OPENCV_VERSION} prefix=${OPENCV_PREFIX} buildtype=${BUILD_TYPE}"
 
 # GNU ld, not lld, accepts OpenCV's vendored duplicate symbols with --allow-multiple-definition; GCC is pinned over clang on PATH.
@@ -182,27 +183,6 @@ fetch_opencv() {
         fi
         echo "OpenCV contrib version: $(git describe --tags 2>/dev/null || echo 'unknown')"
         cd "${OPENCV_SRC}"
-    fi
-
-    # OpenCV 5.x's vendored MLAS calls MlasHGemmSupported but never defines it: weak-stub it.
-    if [ -f "${OPENCV_SRC}/3rdparty/mlas/lib/compute.cpp" ]; then
-        bash /opt/scripts/core/apply-patch.sh \
-            /opt/scripts/patches/opencv/001-mlas-hgemm-supported-stub.patch \
-            "${OPENCV_SRC}" \
-            "OpenCV MLAS MlasHGemmSupported stub for MLAS_GEMM_ONLY"
-    fi
-
-    # opencv 5.0.0 still uses the AVCodec fields FFmpeg 8 removed; drop these once a 5.x release carries the fix.
-    if [ -f "${OPENCV_SRC}/modules/videoio/src/cap_ffmpeg_impl.hpp" ]; then
-        # Upstream's own 4.x commits, not a reimplementation: docs/upstreamable-patches.md entry 2
-        bash /opt/scripts/core/apply-patch.sh \
-            /opt/scripts/patches/opencv/002a-upstream-ffmpeg-pix_fmts-removal.patch \
-            "${OPENCV_SRC}" \
-            "OpenCV upstream 700cd32ffd: support FFmpeg after AVCodec::pix_fmts removal"
-        bash /opt/scripts/core/apply-patch.sh \
-            /opt/scripts/patches/opencv/002b-upstream-ffmpeg-supported-config-framerates.patch \
-            "${OPENCV_SRC}" \
-            "OpenCV upstream 83ed22ca28: avcodec_get_supported_config for framerates"
     fi
 }
 

@@ -17,6 +17,9 @@ from runtime_source_profile import select_runtime_source
 if TYPE_CHECKING:
     from proof_types import Json
 
+# The nvidia wrapper's torch line, read from the one pin rather than restated here.
+PYTORCH_CUDA_INDEX = re.findall(r'^PYTORCH_CUDA_INDEX=(\S+)$', (Path(__file__).resolve().parents[1] / '01-core/versions.env').read_text(encoding='utf-8'), re.MULTILINE)[0]
+
 # Serial smoke still exhausted the shared reserve during the final import.
 RUNTIME_REQUIRED_BYTES = 300 * 1024**3
 
@@ -114,7 +117,7 @@ def runtime_lane(invocation: Json, unit: str, prefix: str) -> tuple[str, str]:
 def nvidia_runtime_flags(arch: str) -> dict[str, str]:
     return {'CROSS_VARIANT':'nvidia', 'CROSS_NO_PUSH':'1', 'ENABLE_AMD':'false', 'ENABLE_NVIDIA':'true',
             'ENABLE_DEEPSTREAM':'true' if arch == 'amd64' else 'false', 'ENABLE_TENSORRT':'true', 'ENABLE_ROCM_ASAN':'false',
-            'BUILD_TYPE':'Release', 'TORCH_APP_MODE':'all', 'ONNX_PACKAGE':'onnxruntime-gpu', 'PYTORCH_EXTRA':'pytorch-cu130',
+            'BUILD_TYPE':'Release', 'TORCH_APP_MODE':'all', 'ONNX_PACKAGE':'onnxruntime-gpu', 'PYTORCH_EXTRA':f'pytorch-{PYTORCH_CUDA_INDEX}',
             'CROSS_BUILD_PLATFORM':'linux/amd64', 'CROSS_NVIDIA_SBSA':'1' if arch == 'arm64' else '0',
             'CROSS_BUILDKIT_KEEP_GB':'120', 'CROSS_IMAGE_PRUNE':'0', 'PRUNE_DUP_CACHEMOUNTS':'0',
             'RUNTIME_WHEELS_SOURCE':'export'}

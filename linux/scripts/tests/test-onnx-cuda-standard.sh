@@ -10,6 +10,7 @@ APPLIER="${TESTS_DIR}/../01-core/apply-patch.sh"
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 eval "$(t_fn_src "${COMMON}" ort_cuda_standard_options_ok)"
+eval "$(t_fn_src "${COMMON}" _apply_ort_source_patches)"
 eval "$(t_fn_src "${COMMON}" apply_ort_gpu_source_patches)"
 
 ort_cuda_tree() {

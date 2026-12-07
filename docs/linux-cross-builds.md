@@ -971,7 +971,9 @@ lines three facts make the install non-obvious (rocm lane 2026-09-27):
    to CPU, and `--no-deps` would keep the old torch's pinned
    nvidia-cudnn/nccl/triton (they move between torch minors).
 
-CUDA resolves the same way (`+cu130`), so one code path serves both GPU lanes.
+CUDA resolves the same way (`+<PYTORCH_CUDA_INDEX>`). The ROCm line no longer reaches this install:
+its torch is the chain's own build, and `_torch_pin_gpu_index` refuses `pytorch-rocm*`
+([§ The rocm image ships one ROCm, ours](linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours)).
 
 ### The wrapper's wheelhouse: two deliveries
 
@@ -1123,7 +1125,7 @@ All version numbers are now tracked in a single file: `linux/scripts/01-core/ver
 
 `common.sh` and `artifact-common.sh` both source `versions.env` at load time with `set -a`, so all build scripts and orchestrators automatically receive canonical values. The per-Dockerfile ARG defaults are kept as safety nets and should match `versions.env`.
 
-After bumping versions, run `python3 docs/scripts/sync_versions.py --write` to update the version snapshot in `README.md`.
+After bumping versions, run `python3 docs/scripts/sync_versions.py --write` to update the version snapshot in `docs/overview.md`.
 
 ### versions.env feature toggles (Linux lane)
 
@@ -1289,6 +1291,7 @@ destroys it, and what replacing it costs is in
 | `RUNTIME_WHEELS_SOURCE=auto\|image\|export` | Where the wrapper's torch RUN gets `/opt/wheels`: a bind mount of the android image (`image`; `auto`, the default, means `image`), or a sealed directory exported from that same image before each package build (`export`). [Both paths](#the-wrappers-wheelhouse-two-deliveries). |
 | `RUNTIME_ASYNC_PUSH=1\|0` | Each wrapper uploads in a background queue while the next arch builds (`1`, default), or inline as before 2026-10-21 (`0`). [The pusher](#the-wrapper-push-runs-beside-the-next-build). |
 | `RUNTIME_GATE_JOBS=N` | Arches whose content gate and smoke run at once (default: all); `1` gates them in turn. |
+| `RUNTIME_BUILD_JOBS=N` | Wrapper builds at once, as many of N as the disk gate fits (default `1`, in turn); [the gate](build-cache-tiers.md#the-lane-entry-gate-sums-the-arches). |
 | `RUNTIME_INPUT_PREFLIGHT=1\|0` | The runtime lane simulates each arch's package-stage apt set and re-hashes the pinned installers before it builds (`1`, default), or skips the check (`0`). [What it checks](#the-runtime-lane-input-preflight). |
 | `RUNTIME_REUSE_CHILDREN=1\|0` | A published child outside `--target-arches` whose build key matches joins the index (`1`, default), or every child must come from this run (`0`). [How](#a-failed-arch-re-runs-alone). |
 | `RUNTIME_SMOKE_OVERLAP=1\|0` | The wrapper-smoke gate runs beside the wrapper build (`1`, default) or before it (`0`). [Why](#the-wrapper-smoke-gate-runs-beside-the-wrapper-build). |
@@ -1377,7 +1380,7 @@ untested while the dead knob had a suite of its own.
 
 ### IREE (Linux lane)
 
-IREE (`IREE_VERSION` in versions.env, currently v3.13.0) ships 3-arch in the
+IREE (`IREE_VERSION` in versions.env) ships 3-arch in the
 media image since 2026-07-14, with a deliberately split strategy per arch.
 
 No arch installs an upstream wheel: PyPI ships `iree-base-{compiler,runtime}`

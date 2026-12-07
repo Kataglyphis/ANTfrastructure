@@ -262,7 +262,7 @@ Each flag answers one failure, in the order they appear:
 [`linux/jetson-webcam/`](../linux/jetson-webcam/README.md) wraps this call
 around a USB-camera detection demo.
 
-The official PyTorch `cu130` wheels warn that they do not support
+The PyTorch CUDA wheels warn that they do not support
 compute capability 8.7 (Orin). A matmul and the elementwise kernels it needed
 still ran correctly, but a kernel that exists only as SASS for other
 architectures will fail. The libraries this repo builds (ORT, OpenCV, TVM)
@@ -809,8 +809,9 @@ This host once carried a test fixture spinning at 100 % for 2.8 days and 24 head
 Chromes holding 22 GB, plus a watcher an agent had detached and another agent had to find in its
 transcript. Each was a child that outlived whatever started it. So:
 
-1. An agent starts a background job as a named user unit, never `setsid nohup … &`. Use `systemd-run
-   --user --unit=<name> -p RuntimeMaxSec=<bound> bash <script>`. Then `systemctl --user list-units
+1. An agent starts a background job as a named user unit, never `setsid nohup … &`. Use
+   `bash linux/scripts/run-user-unit.sh --unit <name> --max <bound> -- bash <script>`. It keeps
+   your PATH. A bare unit starts without the user's tool directory, so preflight lost uv. Then `systemctl --user list-units
    '<prefix>*'` shows what runs, `systemctl --user stop <name>` ends it with every child, and
    nothing outlives its bound. A job meant to outlive the session (a chain, a watcher) says so in
    its handoff, by unit name.

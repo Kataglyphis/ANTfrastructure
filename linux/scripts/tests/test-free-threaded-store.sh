@@ -104,7 +104,7 @@ mkdir -p "${_work}/tree/03-media/runtime"
 cp "${RT}/media-env.sh" "${_work}/tree/03-media/runtime/"
 cp "${SCRIPTS}/03-media/free-threaded-wheels.sh" "${_work}/tree/03-media/"
 sed '$d' "${RT}/free-threaded-store.sh" > "${_work}/tree/03-media/runtime/free-threaded-store.sh"
-cp -r "${_work}/tree" "${_work}/notable"
+cp -R "${_work}/tree" "${_work}/notable"
 cp "${SCRIPTS}/03-media/free-threaded-twins.txt" "${_work}/tree/03-media/"
 _store() {
   local mode="$1"; shift

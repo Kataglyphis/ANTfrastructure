@@ -39,10 +39,10 @@ for _p in "${_patches[@]}"; do
   fi
 
   # 2. Referenced by some build script, by basename.
-  if grep -rlF "${_base}" "${SCRIPTS_DIR}" --include='*.sh' | grep -q .; then
+  if _refs="$(grep -rlF "${_base}" "${SCRIPTS_DIR}" --include='*.sh')" && [ -n "${_refs}" ]; then
     # 2b. Advisory only: some apply sites predate the idempotent apply-patch.sh helper.
-    if grep -rlF "${_base}" "${SCRIPTS_DIR}" --include='*.sh' \
-         | xargs grep -lE 'apply-patch\.sh|android_apply_patch' 2>/dev/null | grep -q .; then
+    if _helper_refs="$(grep -rlF "${_base}" "${SCRIPTS_DIR}" --include='*.sh' \
+         | xargs grep -lE 'apply-patch\.sh|android_apply_patch' 2>/dev/null)" && [ -n "${_helper_refs}" ]; then
       pass "referenced via apply-patch helper: ${_base}"
     else
       pass "referenced: ${_base}"

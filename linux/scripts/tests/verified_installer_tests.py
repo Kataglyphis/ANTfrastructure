@@ -219,7 +219,7 @@ def import_receipt(
             capture_output=True,
             timeout=5,
             check=False,
-            env=dict(os.environ, BUILD_MODE="native"),
+            env=dict(os.environ, BUILD_MODE="native", RUST_VERSION="1 fixture", CARGO_C_VERSION="fixture"),
         )
         return (
             result.returncode,

@@ -1357,7 +1357,7 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
 
 **Renovate detects, this script finishes.** Every `# renovate:`-annotated key in `versions.env` and `tool-pins.env` is reported by Renovate's customManager (locally `renovate-local.sh --managers custom.regex`), and that same CLI's `--apply` writes the self-contained keys its file-scoped allowlist clears. `bump_versions.py` shrinks to the part no datasource can do: the paired `*_SHA256`/`*_COMMIT` refresh, the keys with no feed, the two registry digests, and the SLAVED PROTOC derivation. What is annotated and what is not (with reasons): [`docs/dependency-updates.md`](dependency-updates.md#what-is-still-not-annotated-and-why).
 
-**Automated sweep: `python3 docs/scripts/bump_versions.py`** (report), `--write` (safe tier), `--write-all` (report tier + paired checksum extras — extras MUST be applied together with the version, see the CUDA-hash incident note in the script). `--only KEY[,KEY]` limits `--write` to those safe keys, for a bump of one tool. Three tiers: SAFE / REPORT / MANUAL, plus a self-audit for unclassified keys — a key counts as classified when it is in a tier, carries a `# renovate:` annotation, or matches the non-version filter.
+**Automated sweep: `python3 docs/scripts/bump_versions.py`** (report), `--write` (safe tier), `--write-all` (report tier + paired checksum extras — extras MUST be applied together with the version, see the CUDA-hash incident note in the script). `--only KEY[,KEY]` limits `--write` to those safe keys, for a bump of one tool. With `--write-all` it may also name report keys, so one report key moves without the tier's other lookups. Three tiers: SAFE / REPORT / MANUAL, plus a self-audit for unclassified keys — a key counts as classified when it is in a tier, carries a `# renovate:` annotation, or matches the non-version filter.
 
 `bump_fetch.py` keeps checksum fallbacks limited to expected failures: an unavailable sums file advances to the next candidate, and an unavailable or invalid-JSON release digest response falls back to hashing the asset. Unexpected Python errors propagate; they must not look like missing metadata or start a large fallback download.
 
@@ -1406,7 +1406,10 @@ After changing versions:
    literal in `linux-cross-builds.md`, `linux-build-basics.md` or `AGENTS.md`; fix that line by
    hand, or name the key instead of the number.
 5. Verify ARG consistency: `bash linux/scripts/01-core/verify-arg-consistency.sh`
-   (also enforces that every versions.env-named ARG has a safety-net default in its file)
+   (also enforces that every versions.env-named ARG has a safety-net default in its file).
+   A script never carries a version of its own. It reads the pin as `${KEY:?…}`.
+   The gate fails a literal fallback on a pin. It fails a RUN the pin does not reach.
+   See [the script pin checks](code-quality-tooling.md#version-arg-consistency-arg-consistency).
 6. Rebuild affected stages (base→tooling, compiler→sdk, media→libs, android→SDK/NDK)
 
 Windows LLVM bump note: bumping `LLVM_WINDOWS_VERSION` needs the new version's
@@ -1443,10 +1446,13 @@ ONNX Runtime bump note (2026-09-23, 2026-10-13): five things follow `ONNXRUNTIME
   ORT's `include/onnxruntime/core/session` with GCC and clang, as CON95 did.
 
 Vulkan and llama.cpp coupled pins (2026-09-23): `bump_versions.py` `spec_vulkan`
-refreshes `VULKAN_RT_WINDOWS_ZIP_SHA256` whenever `VULKAN_VERSION` moves (LunarG's
-published digest first, the SHA256 of the downloaded zip as the fallback), and a
-`VULKAN_VERSION` bump now also recompiles the rocm lane's FFmpeg against the new
-headers.
+moves `VULKAN_SDK_SHA256` with `VULKAN_VERSION`, and a `VULKAN_VERSION` bump also
+recompiles the rocm lane's FFmpeg against the new headers. The Windows loader layers
+download LunarG's Runtime Components zips. Not every SDK point release ships them
+(1.4.363.1 has none). So they follow their own pin, `VULKAN_RT_WINDOWS_VERSION`. It is
+the newest release in LunarG's `windows.json`, at or below `VULKAN_VERSION`, whose x64
+and ARM64 zips both exist. Both zip digests move with it. LunarG's published digest
+comes first; the hash of the downloaded zip is the fallback.
 `spec_llama_cpp_hip` picks the newest build that publishes both a win-cpu and a
 win-vulkan zip (ggml-hip builds from that tag's source since 2026-10-07) and refreshes
 the tag's commit, the source archive's SHA256, both zips' digests and the LICENSE with it.
@@ -1471,11 +1477,13 @@ runs `--write` after Renovate's own apply, then `sync_versions.py --write`, and 
 not complete exits 2 and leaves Renovate's writes in place (they are consistent on their own).
 `--no-bump` skips both; a dry run names what would follow; a consumer tree has no
 `docs/scripts/bump_versions.py` and gets no sweep. Three vendor feeds joined the safe tier with it,
-each with its oracle, since neither vendor lists versions:
+each with its oracle, since neither vendor lists versions. Two more joined later:
 
 | key | oracle | paired |
 |---|---|---|
 | `ANDROID_NDK_VERSION` | Google's `repository2-3.xml`, newest `ndk;*` on `channel-0` (stable) | none: sdkmanager checks the archive |
+| `ANDROID_SDK_VERSION` | the same XML, the build number of the newest stable `cmdline-tools;X.Y` (no alpha, no `latest` alias) | `ANDROID_CMDLINE_TOOLS_SHA256`, hashed from a download that must match Google's sha1 |
+| `TEMURIN_JDK_WINDOWS_VERSION` | Adoptium's `assets/latest/<major>/hotspot` API, same major only | `TEMURIN_JDK_WINDOWS_X64_SHA256`; the release's `.sha256.txt` must equal the API's checksum |
 | `LITECORE_VERSION` | the archive LiteRT main's Samsung vendor SDK fetches (`ci/tools/python/vendor_sdk/samsung/setup.py`) | `LITECORE_SHA256` |
 | `QNN_SDK_VERSION` | the Community zip LiteRT main's `third_party/qairt/workspace.bzl` fetches, refused unless the software center serves it | `QNN_SDK_ZIP_SHA256` |
 
@@ -1491,7 +1499,7 @@ key in one class:
 | class | who moves it |
 |---|---|
 | `renovate`, `bump`, `bump extra` | one call |
-| `report`, `report extra` | only `--write-all` |
+| `report`, `report extra` | `--write-all`, or one call with `--approve KEY` |
 | `hand` | a person: MANUAL, a wheel group, a `FOLLOWS` or a `STANDALONE` row |
 | `checksum`, `not a version` | graded by other audits |
 
@@ -1512,6 +1520,26 @@ GenAI rows of `source-pins.txt` take their tag and commit from `versions.env` th
 A key in no class fails the audit, and so does a stale `FOLLOWS` or `STANDALONE` row. The
 Renovate run then exits 2. `--audit-unclassified` uses the same classes, so a new `_COMMIT`,
 `_ASSET` or `ORT_*` pin no longer passes as a non-version.
+
+### Owner-decided pins
+
+Some moves are the owner's to make: a Node major, a CPython minor, a JDK major, a WiX major (a new licence) and
+each report-tier key. Their specs stay inside the lock, and the report lists every lock with the key that lifts
+it. The owner approves a move inside the same call instead of editing the pin by hand:
+
+```bash
+bash linux/scripts/renovate-local.sh --apply --approve WIX_VERSION,CUDA_VERSION .
+python3 docs/scripts/bump_versions.py --write --approve NODE_VERSION
+```
+
+`--approve` takes keys of `OWNER_DECIDED` in `bump_approve.py` and report-tier keys; any other key is exit 2.
+An approved lock is lifted for that key only, so `WIX_VERSION` moves to a new major and `WIX_UI_EXT_VERSION`
+stays. An approved report key is written by `--write` with its checksums, as `--write-all` would, and no other
+report key is. A `bump:hold` still wins. `renovate-local.sh` passes the list to both halves of the sweep and
+refuses it under `--no-bump` or in a tree without the sweep, before Renovate starts. Suites
+`test-bump-versions.sh`, `test-bump-approve.sh` and `test-renovate-pin-sweep.sh` cover it.
+
+Not yet approvable: `WINDOWS_LTSC` and `CUDA_ARCHITECTURES` have no spec, so they stay MANUAL and a non-version.
 
 ## Pins, and why Node is one of them
 
@@ -1581,8 +1609,12 @@ dependencies without making report or dry-run modes mutate this baseline.
 at a vulnerable version (markdown-it 15.0.2 → 15.0.3, GHSA-gfr2-rv44-r23c and GHSA-vfgh-jcmw-g37q,
 2026-10-21). Drop an entry once a Renovate bump depends on the fixed version itself.
 The current tracked Renovate release pins fixed markdown-it directly, so its former override is gone.
-Renovate 44.239.1 still pins glob 13.0.6 and minimatch 10.2.6 (checked 2026-11-14), so those two are overridden for its own dependency only
-(GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4) and stays.
+Renovate 45.19.0 pins glob 14.0.7 itself but minimatch 11.0.9, so minimatch is overridden for its own dependency only
+(GHSA-3924-r96c-gp9w). `cacache` takes glob 14.0.7 and `gaxios` rimraf 6.1.4, which lift their glob and minimatch
+past GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g and GHSA-g3hv-75wg-m249; `cross-spawn` 7.1.1 (GHSA-w3gc-668g-rf8f) and
+`tar` 8.0.3 are global. Two stay: deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4), and bunyan's optional
+`mv → rimraf 2 → glob 6` serves only its rotating-file stream, which Renovate's logger refuses, and rimraf 6 would
+silently drop mv's callback.
 
 Dependabot grades the committed npm lock, not the live CLI cache. A newer CLI may resolve a
 patched transitive package while `renovate-npm/package-lock.json` still raises an alert; move
@@ -1631,7 +1663,8 @@ Two guards keep it that way:
 The report's `skipped by design` count has semantic checks for values that are
 not versions: floating Compose aliases such as `latest` or `ubuntu-latest-full`,
 local Docker build handoffs, a `COPY --from` named context with an adjacent
-`# hadolint ignore=DL3022` proof, a GitHub Actions step output, espup's named
+`# hadolint ignore=DL3022` proof, a `FROM <context> AS <stage>` with an adjacent
+`# hadolint ignore=DL3006` proof, a GitHub Actions step output, espup's named
 `esp` Rust toolchain, and an unversioned `@ git+https://...git` Python source.
 The last one still needs the lock maintenance step to move its resolved commit.
 A tagged Git URL remains a version pin and stays NOT CHECKED unless a custom
@@ -1650,10 +1683,14 @@ which turns its former invalid config into a real release lookup.
 TorchVision stays in the published image because `linux/jetson-webcam/app.py` loads its
 SSDLite model and calls `batched_nms`. The image smoke and OrchestrANT smoke also call its
 compiled NMS operation to catch a Torch/vision ABI mismatch. The current pair is Torch
-2.14.1 with TorchVision 0.29.1, as named by the
-[TorchVision 0.29.1 release](https://github.com/pytorch/vision/releases/tag/v0.29.1).
-The Windows arm64 bundle uses upstream's `0.29.1a0+cpu` cp313 wheel because that is the
-[published arm64 wheel](https://download.pytorch.org/whl/cpu/torchvision/) for this source release.
+2.15.0 with TorchVision 0.29.2, as named by the
+[TorchVision 0.29.2 release](https://github.com/pytorch/vision/releases/tag/v0.29.2).
+The Windows arm64 bundle stays on Torch 2.14.1 with upstream's `0.29.1a0+cpu` cp313 wheel. That
+is the newest [published arm64 wheel](https://download.pytorch.org/whl/cpu/torchvision/). Its
+`WHEEL_URL_GROUPS` pins are held apart from `PYTORCH_VERSION`.
+`PYTORCH_CUDA_INDEX` names the CUDA line the nvidia images install. `bump_versions.py` reports
+the newest line that serves the torch pin on all three platforms. `consumer_pins.py` fails a
+consumer whose CUDA extra or uv.lock torch rows differ.
 
 OrchestrANT's `.github/renovate.json` extracts each `pytorch/pytorch` and
 `pytorch/vision` tag with `github-tags`. The shared
@@ -2422,6 +2459,11 @@ regex manager's `currentDigest` capture:
   `3.13`. `bump_versions.py spec_nsis` reads the same tags, and before it pins
   `NSIS_WINDOWS_ZIP_SHA256` it checks the SourceForge zip against the SHA1
   SourceForge publishes, the only digest upstream gives.
+* **`custom.scoop`** reads a scoop bucket manifest (`depName=Main/7zip`) and
+  reports its version, the string the Windows base installs as `<app>@<version>`.
+  `bump_versions.py spec_scoop` downloads each file that manifest names, checks it
+  against the manifest's sha256 or sha1, and writes the SHA256 keys
+  `scoop-pins.json` lists for it, in url order.
 * **`versioning=regex:...` now covers every tag shape `extractVersion` cannot
   transform** -- FFmpeg's `n9.0`, Freetype's `VER-2-14-3`,
   gobject-introspection's `GOBJECT_INTROSPECTION_1_86_0`,
@@ -2446,7 +2488,7 @@ regex manager's `currentDigest` capture:
 
 ### What is still NOT annotated, and why
 
-**62 of the 100 keys in `bump_versions.py`'s three tiers carry no annotation**,
+**106 of the 145 keys in `bump_versions.py`'s three tiers carry no `# renovate:` annotation**,
 in classes that are a reason rather than an omission:
 
 * **Slaved** -- `LITERT_TFLITE_PROTOC_VERSION` follows LiteRT's vendored
@@ -2459,8 +2501,9 @@ in classes that are a reason rather than an omission:
   every feed returns full versions), `LIBFFI_MESON_VERSION` (a GStreamer wrap
   port), and the 28 `TORCH_ROCM_WINDOWS_*_URL`/`_SHA256` wheel pins (no feed,
   no published hashes).
-* **Base platform matrices with no version feed** -- the ten `ANDROID_*`
-  keys, `WINDOWS_LTSC`, `WINDOWS_SDK_BUILD`, `VISUAL_STUDIO_VERSION`,
+* **Base platform matrices with no version feed** -- the `ANDROID_*` keys
+  other than `ANDROID_NDK_VERSION` and `ANDROID_SDK_VERSION`, which follow Google's
+  repository XML in `bump_versions.py`, `WINDOWS_LTSC`, `WINDOWS_SDK_BUILD`, `VISUAL_STUDIO_VERSION`,
   `UBUNTU_CODENAME`.
 * **Per-arch archive values and a policy floor** -- `CMAKE_VERSION_RISCV64` and
   `NODE_VERSION_RISCV64` advertise what Ubuntu's riscv64 archive ships;
@@ -2501,7 +2544,7 @@ never needed -- and leaves the script exactly where it was needed.
   build consumes them at download/install time.
 * **Everything else still goes through `bump_versions.py`** -- coupled
   checksum/commit pins, source-patched libraries and the keys with no annotation
-  (62 in its tiers today) --
+  (106 in its tiers) --
   so the script is now the LOCK TOOL and the detector-of-last-resort, not the
   only way to move a pin.
 

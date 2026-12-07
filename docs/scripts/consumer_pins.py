@@ -206,10 +206,7 @@ def _grade_pin(
 def _uv_floor(versions: dict[str, str], root: Path) -> tuple[int, int]:
     """(bad, compared) for `[tool.uv] required-version`: a lower bound the image's uv meets, never an exact pin."""
     path = root / "pyproject.toml"
-    try:
-        floor = tomllib.loads(path.read_text(encoding="utf-8")).get("tool", {}).get("uv", {}).get("required-version")
-    except (OSError, tomllib.TOMLDecodeError):
-        return 0, 0  # a missing file declares nothing; an invalid one is graded by the pin rows
+    floor = (_load_toml(path) or {}).get("tool", {}).get("uv", {}).get("required-version")
     if floor is None:
         return 0, 0
     pinned = _bare(versions.get("UV_VERSION", ""))
@@ -225,6 +222,53 @@ def _uv_floor(versions: dict[str, str], root: Path) -> tuple[int, int]:
               f"uv refuses the project. Lower the floor, or raise the pin first.", file=sys.stderr)
         return 1, 1
     return 0, 1
+
+
+def _load_toml(path: Path) -> dict[str, Any] | None:
+    """The parsed file, or None when it is missing or invalid (the pin rows grade an invalid pyproject)."""
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+
+
+def _cuda_extra(versions: dict[str, str], root: Path) -> tuple[int, int]:
+    """(bad, compared) for the CUDA torch extra: the nvidia image installs pytorch-<PYTORCH_CUDA_INDEX>, so no other cuXYZ name."""
+    path = root / "pyproject.toml"
+    extras = (_load_toml(path) or {}).get("project", {}).get("optional-dependencies", {})
+    names = sorted(name for name in extras if re.fullmatch(r"pytorch-cu\d+", name))
+    if not names:
+        return 0, 0
+    want = f"pytorch-{versions.get('PYTORCH_CUDA_INDEX', '')}"
+    if names != [want]:
+        print(f"{path}: the CUDA torch extra is {', '.join(names)}, versions.env has PYTORCH_CUDA_INDEX="
+              f"{versions.get('PYTORCH_CUDA_INDEX', '(unset)')}: the nvidia image installs {want}. Rename the extra.",
+              file=sys.stderr)
+        return 1, 1
+    return 0, 1
+
+
+_LOCK_TORCH_KEYS = {"torch": "PYTORCH_VERSION", "torchvision": "TORCHVISION_VERSION"}
+
+
+def _lock_torch(versions: dict[str, str], root: Path) -> tuple[int, int]:
+    """(bad, compared) for uv.lock: every torch/torchvision entry, of every extra, is at the pin's base version."""
+    path = root / "uv.lock"
+    packages = (_load_toml(path) or {}).get("package", [])
+    bad = compared = 0
+    for package in packages:
+        key = _LOCK_TORCH_KEYS.get(package.get("name", ""))
+        if not key:
+            continue
+        compared += 1
+        # The release part only: a source-built row (riscv64's git torch is 2.15.0a0+git<sha>) is the pin's tag too.
+        found = re.match(r"[0-9]+(?:\.[0-9]+)*", str(package.get("version", "")))
+        found, want = found.group(0) if found else "", _bare(versions.get(key, ""))
+        if found != want:
+            print(f"{path}: {package['name']} {package.get('version')} is locked, versions.env has {key}="
+                  f"{versions.get(key, '(unset)')}. Relock the consumer at the pin.", file=sys.stderr)
+            bad += 1
+    return bad, compared
 
 
 def _check_root(versions: dict[str, str], root: Path) -> tuple[int, int, list[str]]:
@@ -265,8 +309,9 @@ def _check_root(versions: dict[str, str], root: Path) -> tuple[int, int, list[st
             continue
         compared += 1
         bad += _grade_pin(path, text, value_rx, what, key, expected)
-    floor_bad, floor_compared = _uv_floor(versions, root)
-    return bad + floor_bad, compared + floor_compared, looked_for
+    for extra_bad, extra_compared in (_uv_floor(versions, root), _cuda_extra(versions, root), _lock_torch(versions, root)):
+        bad, compared = bad + extra_bad, compared + extra_compared
+    return bad, compared, looked_for
 
 
 def _report_root(label: str, bad: int, compared: int, looked_for: list[str]) -> None:

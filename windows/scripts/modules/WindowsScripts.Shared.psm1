@@ -145,6 +145,18 @@ function Assert-DownloadedFile {
     if ($ExpectedSha256) { Assert-FileSha256 -Path $DestinationPath -Expected $ExpectedSha256 -Label $Label }
 }
 
+<#
+.SYNOPSIS
+    The WebClient Invoke-DownloadWithRetry downloads with: the User-Agent, then the caller's extra headers.
+#>
+function New-DownloadWebClient {
+    param([Parameter(Mandatory)][string]$UserAgent, [hashtable]$Headers = @{})
+    $wc = New-Object System.Net.WebClient
+    $wc.Headers.Add('User-Agent', $UserAgent)
+    foreach ($k in $Headers.Keys) { $wc.Headers.Add($k, $Headers[$k]) }
+    return $wc
+}
+
 function Invoke-DownloadWithRetry {
     <#
     .SYNOPSIS
@@ -167,6 +179,8 @@ function Invoke-DownloadWithRetry {
         'MZ' or 'PK' magic bytes; an HTML error page served in place of the binary is retried like a blip.
     .PARAMETER ExpectedSha256
         Optional SHA256 pin from versions.env; a mismatch is retried (CDN truncation is transient), fatal on the last try.
+    .PARAMETER UserAgent
+        The User-Agent header; SourceForge answers the default browser one with an HTML page instead of the file.
     #>
     param(
         [Parameter(Mandatory)][string]$Url,
@@ -176,7 +190,8 @@ function Invoke-DownloadWithRetry {
         [hashtable]$Headers = @{},
         [string]$Description = '',
         [ValidateSet('', 'MZ', 'PK')][string]$ExpectSignature = '',
-        [string]$ExpectedSha256 = ''
+        [string]$ExpectedSha256 = '',
+        [ValidateNotNullOrEmpty()][string]$UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
     )
     $label = if ([string]::IsNullOrWhiteSpace($Description)) { $Url } else { $Description }
     $destDir = Split-Path -Parent $DestinationPath
@@ -185,10 +200,8 @@ function Invoke-DownloadWithRetry {
     for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
         try {
             [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-            $wc = New-Object System.Net.WebClient
+            $wc = New-DownloadWebClient -UserAgent $UserAgent -Headers $Headers
             try {
-                $wc.Headers.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
-                foreach ($k in $Headers.Keys) { $wc.Headers.Add($k, $Headers[$k]) }
                 $wc.DownloadFile($Url, $DestinationPath)
             } finally { $wc.Dispose() }
             Assert-DownloadedFile -DestinationPath $DestinationPath -ExpectSignature $ExpectSignature `

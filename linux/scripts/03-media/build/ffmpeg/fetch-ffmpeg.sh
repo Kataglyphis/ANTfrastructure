@@ -50,9 +50,9 @@ _ffmpeg_clone() {
     return 0
 }
 
-# fetch_ffmpeg: FFMPEG_COMMIT (40-hex) wins over FFMPEG_VERSION (a tag); unset, it tracks master. Leaves the shell in FFMPEG_SRC.
+# fetch_ffmpeg: FFMPEG_COMMIT (40-hex) wins over FFMPEG_VERSION (a tag); unset, it fails. Leaves the shell in FFMPEG_SRC.
 fetch_ffmpeg() {
-    local ref="${FFMPEG_COMMIT:-${FFMPEG_VERSION:-master}}" url origin=tarball
+    local ref="${FFMPEG_COMMIT:-${FFMPEG_VERSION:?fetch-ffmpeg.sh: FFMPEG_VERSION unset}}" url origin=tarball
     if _ffmpeg_pinned_tag "${ref}" && [[ -z "${FFMPEG_SHA256:-}" || -z "${FFMPEG_TAG_COMMIT:-}" ]]; then
         die "FFmpeg ${ref} is the pinned tag: FFMPEG_SHA256 and FFMPEG_TAG_COMMIT in versions.env must name its bytes"
     fi

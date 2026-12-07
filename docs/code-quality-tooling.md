@@ -144,11 +144,9 @@ temporarily writable report directory; cleanup restores mode 0755 and never chan
 Only containers bearing this invocation's random ownership label can be removed. Worker failures
 keep their raw status; an interruption leaves an unobserved command status null and records its
 signal exit separately. Missing container evidence or failed cleanup cannot pass. For a user unit,
-wrap the same command with `systemd-run --user --unit=ant-preflight-001
---property=RuntimeMaxSec=14400 --property=TimeoutStopSec=120`; the latter allows bounded cleanup.
-If argv contains literal shell expressions, such as a Bash array in `bash -c`, add
-`--expand-environment=no`. Host quoting preserves argv for systemd, whose own expansion
-otherwise runs before Bash; see [the observed failure](failure-modes.md#systemd-expands-a-bash-array-before-starting-a-detector).
+wrap the same command with `bash linux/scripts/run-user-unit.sh --unit ant-preflight-001 --max 4h --`.
+It keeps your PATH, so uv stays found. It sets a bounded stop timeout for cleanup. It also stops
+systemd from expanding a Bash expression in argv; see [the observed failure](failure-modes.md#systemd-expands-a-bash-array-before-starting-a-detector).
 Container payloads may live outside the starter unit; verify their owned IDs are stopped or absent.
 A native detector survived its starter timeout; preserve the failed evidence and use an owned-container
 cleanup runner before another long probe ([recovery](failure-modes.md#a-timed-out-container-starter-leaves-the-detector-running)).
@@ -1363,7 +1361,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8975 entries** over **1072 distinct test commands**; both digits are
+manifest holds **9291 entries** over **1115 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -3545,7 +3543,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1159 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1184 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
@@ -3556,7 +3554,7 @@ false-positive machine; a gate on the filtered set would be inert.
 is keyed on `(file, name)` rather than on the file's reachability: a candidate
 whose name a **second file also defines**. That is exactly the surface where the
 gate's live/dead verdict comes from a name it does not own — the same-name masking
-under "The limitation: same-name masking" — and it reports **468** rows today where the reachability
+under "The limitation: same-name masking" — and it reports **479** rows today where the reachability
 tier reports 0. The header also carries the slice of that list the unlinked-definer
 arm can decide: the arm reaches **0** of them today, and the arm, not the census, is
 what fails it. `--census` prints all four counts, lists both sets, and always exits 0.
@@ -4163,7 +4161,7 @@ and the gate is the authority for it, not this page.
 `linux/scripts/tests/test-env-knobs.sh` each copy their gate into
 a throwaway tree — the gates derive their root from their own path — and parse
 the measured overlap rather than hardcoding it, so the fixtures cannot rot.
-31 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
+32 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
 `docs/scripts/mutations.json` neuter one guarantee each and are proven to make
 those suites fail: the shrink and stale detections and their
 exit codes, the pre-threshold count, the stale wording, the duplicate-row exit,
@@ -4542,14 +4540,38 @@ well-meaning tightening from making the gate unusable.
 
 ### Version ARG consistency (`arg-consistency`)
 
-`01-core/verify-arg-consistency.sh` is seven checks and they are not all fatal.
-Fatal: an ARG default that drifts from `versions.env` (it wins silently on a plain
-`docker build`), a default-LESS ARG naming a `versions.env` variable (the
-LITERTJS_VERSION class — an empty value), the two case-mapped literals in
-`gcc.sh` and `common.sh`, the inline GCC fallbacks (the gate prints how many it
-scanned — 33 today), and a hand-forward
-duplicating the auto-forward (XC7). Advisory: the `# noforward` coverage warning,
-and the generic `${VAR:-literal}` scan, whose divergence is often deliberate.
+`01-core/verify-arg-consistency.sh` is eight checks. Only one is advisory: the
+`# noforward` coverage warning. Fatal: an ARG default that drifts from `versions.env`
+(it wins silently on a plain `docker build`), a default-LESS ARG naming a
+`versions.env` variable (the LITERTJS_VERSION class — an empty value), the script pin
+checks below, the two case-mapped literals in `gcc.sh` and `common.sh`, the inline
+GCC fallbacks (the gate prints how many it scanned — 33 today), and a hand-forward
+duplicating the auto-forward (XC7).
+
+The script pin checks live in `01-core/verify_pin_fallbacks.py`, whose header names
+what they do not cover.
+
+- **No literal fallback on a pin.** A pin key is a `versions.env` name ending in
+  `_VERSION`, `_SHA256`, `_COMMIT`, `_REF`, `_RELEASE`, `_TOOLCHAIN`, `_TOOLS`,
+  `_INDEX`, `_TAG`, `_DIGEST` or `_REV`. Any `:-` or `:=` literal on one fails.
+  A matching one fails too. It is a second source, and it stays behind at the next bump.
+  The scan sees nested expansions. It also sees Python `os.environ.get` and
+  `os.getenv` defaults. It covers `linux/scripts` and `docs/scripts`.
+  Other keys (paths, switches, arch lists) may keep a literal equal to `versions.env`.
+  Two exceptions: the 'unset' log sentinel, and the switches in
+  `SCRIPT_DEFAULT_DRIFT_ALLOW`. That set may only shrink.
+  `GCC_VERSION` stays with the GCC literal check.
+- **The pin reaches the RUN.** Take each script a `linux/Dockerfile*` RUN names.
+  Each `${KEY:?…}` read of a `versions.env` key needs one route. The stage's ARG works;
+  ARGs end at `FROM`. An ENV from the stage or a parent stage in the file works.
+  So does a `versions.env` the RUN bind-mounts or the stage COPYs.
+  A baked snapshot does not count. The sdk image carries the `versions.env` of its own
+  build, and a media-only rebuild never refreshes it.
+  Pins read through a sourced file are not graded.
+
+The fix: read `${KEY:?<script>: KEY unset}`, and give the pin a route. A stage ARG
+needs the key forwarded, so no `# noforward`. `sync_versions.py` holds its default.
+A versions.env mount works when the script loads it.
 
 The case worth naming is `arg-consistency.scan-vacuity-floor`. The GCC literal
 scan refuses to report OK when it matched fewer than ten sites, because a refactor
@@ -4996,6 +5018,8 @@ is the only one with no budget to seed.
 
 `01-core/lint-tool-release.sh` owns host asset selection, checksum refusal, versioned
 cache paths and verified installation for ShellCheck, actionlint and hadolint.
+The cache is `${XDG_CACHE_HOME:-~/.cache}/kataglyphis/lint-tools`, never TMPDIR, where a fetch would count as a
+test suite's leftover (`<TOOL>_CACHE_DIR` overrides it).
 ShellCheck accepts a PATH binary only at its pin. The other two keep their existing
 PATH preference. Archive members and release tag prefixes remain tool-specific.
 `test-lint-tool-release.sh` exercises the platform table, cache reuse, PATH policies,

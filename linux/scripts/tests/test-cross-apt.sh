@@ -404,7 +404,7 @@ cross_detect_distro_codename() { printf 'resolute'; }
 
 t_case "a source is written for every installed foreign arch that lacks one"
 export FAKE_FOREIGN_ARCHS="arm64 riscv64 i386"
-rm -f "${_ENSURE_DIR}"/*
+rm -f "${_ENSURE_DIR:?}"/*
 t_assert_ok cross_ensure_installed_foreign_arch_sources
 t_assert_ok test -f "${_ENSURE_DIR}/ubuntu-ports-arm64.sources"
 t_assert_ok test -f "${_ENSURE_DIR}/ubuntu-ports-riscv64.sources"
@@ -423,7 +423,7 @@ t_assert_ok cross_ensure_installed_foreign_arch_sources
 t_assert_eq "marker" "$(cat "${_ENSURE_DIR}/ubuntu-ports-arm64.sources")"
 
 t_case "missing ubuntu-mirror.sh wiring is a silent no-op, not a half-written source"
-rm -f "${_ENSURE_DIR}"/*
+rm -f "${_ENSURE_DIR:?}"/*
 ( unset -f ubuntu_write_deb822_source; cross_ensure_installed_foreign_arch_sources )
 t_assert_eq "0" "$?" "the helper must not fail when its collaborator is absent"
 t_assert_eq "0" "$(find "${_ENSURE_DIR}" -type f | wc -l)" "no file may be written without a source template"
@@ -444,7 +444,7 @@ t_assert_contains "$(cross_apt_mirror_url_for_arch amd64)" "archive.ubuntu.com"
 t_assert_contains "$(cross_apt_mirror_url_for_arch arm64)" "ports.ubuntu.com"
 
 t_case "cross_configure_foreign_arch_apt_sources writes an ARCHIVE stanza for an amd64 target"
-rm -f "${_ENSURE_DIR}"/*
+rm -f "${_ENSURE_DIR:?}"/*
 (
   _CROSS_APT_SOURCES_DIR="${_ENSURE_DIR}"
   cross_target_arch() { printf 'amd64'; }

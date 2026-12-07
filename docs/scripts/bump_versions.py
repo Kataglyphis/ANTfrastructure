@@ -18,13 +18,17 @@ type Spec = Callable[[str], tuple[str, dict[str, str]]]
 if __name__ == "__main__":
     sys.modules.setdefault("bump_versions", sys.modules[__name__])
 
+from bump_approve import approved, print_owner_decided, selection
 from bump_fetch import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _EMPTY_SHA256,
     _GITHUB_HOSTS,
     PRERELEASE_RX,
     UA,
+    FetchError,
     _headers,
     _nuget_pkg_latest,
+    _stream_digests,
+    _urlopen,
     _vkey,
     artifact_exists,
     asset_sha256,
@@ -43,6 +47,8 @@ from bump_fetch import (  # noqa: F401  re-exported: tests and the spec modules 
     nvidia_redist_latest,
     sha256_of_gz_stream,
     sha256_of_url,
+    sha256_of_url_checked,
+    url_present,
 )
 from bump_images import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _CUDA_WINDOWS_ARM64_COMPONENTS,
@@ -77,17 +83,20 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_ffmpeg_tag_commit,
     spec_flutter_rust_bridge,
     spec_gitleaks,
+    spec_googletest,
     spec_hailo_cppzmq,
     spec_hailo_libzmq,
     spec_hailo_protobuf,
     spec_hailort,
     spec_lavapipe,
+    spec_libvpl,
     spec_libvpx_meson_commit,
     spec_llama_cpp_hip,
     spec_mold,
     spec_ort_webgpu_dxc,
-    spec_pytorch_rocm_index,
+    spec_pytorch_cuda_index,
     spec_rocm_windows,
+    spec_slang,
     spec_sqlite3_wasm,
     spec_tappas,
     spec_wasm_pack,
@@ -100,20 +109,32 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
 )
 from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _LITERT_LM_GPU_DLL_PINS,
+    _VULKAN_WINDOWS_VERSIONS,
+    _first_lfs_pointer,
     _same_major_node,
+    android_cmdline_tools_builds,
     android_ndk_stable_versions,
+    binaryen_assets,
+    binaryen_release,
     derive_protoc_from_litert_lm,
     litecore_version_from_litert,
+    litert_lm_dawn_source_url,
     litert_lm_gpu_pins,
+    litert_protoc_hint,
     node_pins,
     nsis_version_from_tag,
     nsis_zip_sha256,
     protoc_from_protobuf_cmake,
+    protoc_held_note,
     qairt_version_from_litert,
+    scoop_asset_sha256,
+    scoop_manifest_assets,
+    scoop_pins,
     spec_abseil,
     spec_actionlint,
     spec_amf_headers,
     spec_android_ndk,
+    spec_android_sdk,
     spec_appimagetool,
     spec_binaryen,
     spec_cargo_c,
@@ -141,7 +162,9 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_renovate_node,
     spec_rust,
     spec_sccache,
+    spec_scoop,
     spec_shellcheck,
+    spec_temurin_jdk_windows,
     spec_tvm_commit,
     spec_ubuntu_digest,
     spec_uv,
@@ -150,7 +173,10 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_wix,
     spec_wix_firewall,
     spec_wix_ui,
+    temurin_jdk_zip_url,
+    vulkan_rt_windows_version,
     vulkan_rt_windows_zip_sha256,
+    vulkan_rt_zip_url,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -272,8 +298,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("PSSCRIPTANALYZER_VERSION", spec_psscriptanalyzer, "linux package pwsh layer"),
     ("PESTER_VERSION", spec_pester, "linux package pwsh layer"),
     ("GIT_VERSION", spec_git, "windows base scoop layer"),
-    ("NUGET_VERSION", spec_nuget, "windows toolchain run (cheap)"),
-    ("UV_VERSION", spec_uv, "linux base uv layer + tail"),
+    ("NUGET_VERSION", spec_nuget, "windows base scoop layer + toolchain run"),
+    ("UV_VERSION", spec_uv, "linux base uv layer + tail + windows base scoop layer"),
     ("SCCACHE_LINUX_VERSION", spec_sccache, "every linux image (sccache is in base) + windows base; C/C++ cache entries miss once"),
     ("GARAGE_VERSION", spec_garage, "host only: garage.service, which linux/host-config/install-garage.sh moves; no image reads it"),
     ("NODE_VERSION", spec_node, "linux base node layer + tail (same-major only)"),
@@ -287,6 +313,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("SHELLCHECK_VERSION", spec_shellcheck, "torch stage (every arch) + host-side lint bootstrap; linux+windows"),
     ("GITLEAKS_VERSION", spec_gitleaks, "none (host-side secret-scan bootstrap; linux+windows)"),
     ("OSV_SCANNER_VERSION", spec_osv_scanner, "none (security-audit.sh bootstrap)"),
+    ("SLANG_VERSION", spec_slang, "linux package slang layer (amd64, arm64)"),
+    ("GOOGLETEST_VERSION", spec_googletest, "linux package googletest source layer"),
     ("MOLD_LINUX_VERSION", spec_mold, "none (opt-in linker, fetched on demand)"),
     ("RENOVATE_NODE_VERSION", spec_renovate_node, "none (renovate-local.sh bootstrap; same-major minimum, exact cache)"),
     ("CARGO_AUDIT_VERSION", spec_cargo_audit, "linux package image cargo QA layer"),
@@ -302,14 +330,18 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("LIBVPX_MESON_COMMIT", spec_libvpx_meson_commit, "windows GStreamer media branch (with GSTREAMER_VERSION)"),
     ("FFMPEG_TAG_COMMIT", spec_ffmpeg_tag_commit, "linux media + windows media-core FFmpeg source builds (with FFMPEG_VERSION)"),
     ("ANDROID_NDK_VERSION", spec_android_ndk, "linux android stage (every android library)"),
+    ("ANDROID_SDK_VERSION", spec_android_sdk, "linux android stage (sdkmanager bootstrap) + package stage android layer"),
+    ("TEMURIN_JDK_WINDOWS_VERSION", spec_temurin_jdk_windows, "windows rocm media-builder LiteRT-LM bazel tool cache (same major only)"),
     ("LITECORE_VERSION", spec_litecore, "linux android litert stage"),
     ("QNN_SDK_VERSION", spec_qnn_sdk, "linux media arm64 (onnxruntime, genai, tvm, app wheelhouse)"),
     ("WIX_VERSION", spec_wix, "windows base scoop layer"),
     ("WIX_UI_EXT_VERSION", spec_wix_ui, "windows base scoop layer"),
     ("WIX_FIREWALL_EXT_VERSION", spec_wix_firewall, "windows final stage"),
     ("NSIS_VERSION", spec_nsis, "windows final stage"),
+    *[(pin["version"], spec_scoop(pin["version"]), "windows base scoop layer")
+      for pin in scoop_pins() if pin["version"] not in ("UV_VERSION", "NUGET_VERSION")],
     ("PYTHON_VERSION", spec_python, "linux+windows toolchain CPython builds (same-minor only)"),
-    ("VULKAN_VERSION", spec_vulkan, "linux base/sdk + windows scoop layer + windows rocm sdk loader"),
+    ("VULKAN_VERSION", spec_vulkan, "linux base/sdk + windows scoop layer (+ both windows loader layers when VULKAN_RT_WINDOWS_VERSION moves)"),
     ("GSTREAMER_VERSION", spec_gstreamer, "linux media gstreamer stage (+ android universal)"),
     ("UBUNTU_DIGEST", spec_ubuntu_digest, "linux base (full chain)"),
     ("WINDOWS_BASE_DIGEST", spec_windows_digest, "windows base (full chain)"),
@@ -348,9 +380,10 @@ REPORT: list[tuple[str, Spec]] = [
     ("SQLITE3_WASM_VERSION", spec_sqlite3_wasm),
     # Source builds whose tarball SHA moves with the version.
     ("X265_VERSION", spec_x265),
+    ("LIBVPL_VERSION", spec_libvpl),
     ("DAV1D_VERSION", spec_dav1d),
     ("X264_MESON_BRANCH", spec_x264_meson),
-    ("PYTORCH_ROCM_INDEX", spec_pytorch_rocm_index),
+    ("PYTORCH_CUDA_INDEX", spec_pytorch_cuda_index),
     ("WEBDAVCLIENT_REF", spec_webdavclient),
     ("DEEPSTREAM_VERSION", spec_deepstream),
     ("DEEPSTREAM_TENSORRT_VERSION", spec_deepstream_trt),
@@ -378,7 +411,7 @@ MANUAL = [
     # Windows rocm lane: slaved to MIGRAPHX_WINDOWS_COMMIT's requirements.txt, re-derived with it.
     "MIGRAPHX_WINDOWS_ABSEIL_VERSION", "MIGRAPHX_WINDOWS_PROTOBUF_VERSION",
     "MIGRAPHX_WINDOWS_MSGPACK_VERSION", "MIGRAPHX_WINDOWS_SQLITE_VERSION", "MIGRAPHX_WINDOWS_SQLITE_YEAR",
-    "ANDROID_SDK_VERSION", "ANDROID_COMPILE_SDK",
+    "ANDROID_COMPILE_SDK",
     "ANDROID_BUILD_TOOLS", "ANDROID_EXTRA_COMPILE_SDK", "ANDROID_EXTRA_BUILD_TOOLS",
     "ANDROID_CMAKE_VERSION", "ANDROID_API_LEVEL",
     "UBUNTU_VERSION", "UBUNTU_CODENAME", "WINDOWS_LTSC", "WINDOWS_SDK_BUILD",
@@ -407,9 +440,10 @@ MANUAL = [
     "TORCH_ROCM_WINDOWS_SDK_LIBRARIES_URL", "TORCH_ROCM_WINDOWS_SDK_LIBRARIES_SHA256",
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_SHA256",
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_SHA256",
-    # Build-LitertLmBazel.ps1's tools and their release digests, moved together by hand (recipe in versions.env, hub #185).
-    "LITERT_LM_BAZEL_WINDOWS_VERSION", "LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256", "TEMURIN_JDK_WINDOWS_VERSION",
-    "TEMURIN_JDK_WINDOWS_X64_SHA256", "GIT_LFS_WINDOWS_VERSION", "GIT_LFS_WINDOWS_AMD64_SHA256",
+    "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1036_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1036_SHA256",
+    # Build-LitertLmBazel.ps1's bazel and git-lfs and their release digests, moved together by hand (recipe in versions.env, hub #185).
+    "LITERT_LM_BAZEL_WINDOWS_VERSION", "LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256",
+    "GIT_LFS_WINDOWS_VERSION", "GIT_LFS_WINDOWS_AMD64_SHA256",
     # The source-built ai-edge-litert's accelerator carrier: URL + PyPI's digest, and the DLL's own (recipe in versions.env).
     "LITERT_WINDOWS_ACCELERATOR_WHEEL_URL", "LITERT_WINDOWS_ACCELERATOR_WHEEL_SHA256", "LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256",
     # LITERT_VERSION's commit and its .bazelversion's bazel, moved with it; Build-LitertWheelBazel.ps1 throws on a mismatch.
@@ -424,7 +458,7 @@ MANUAL = [
 # Hand-pinned wheel stores: each <prefix>*_URL with a *_SHA256 beside it is that wheel's version, moved with the SHA.
 WHEEL_URL_GROUPS = {
     "PYTEST_WINDOWS_ARM64_": "PYTHON_VERSION's cpXY win_arm64 pytest closure at the versions OrchestrANT's x64 lock runs (CON67)",
-    "TORCH_WINDOWS_ARM64_": "cp313 win_arm64 torch stack; torch/torchvision follow PYTORCH_VERSION/TORCHVISION_VERSION",
+    "TORCH_WINDOWS_ARM64_": "cp313 win_arm64 torch stack, held apart from PYTORCH_VERSION while torchvision ships no newer win_arm64 wheel",
 }
 
 
@@ -449,8 +483,6 @@ SHA_PAIR_EXEMPT = {
     # Always-latest bootstrap installers: the hash is re-reviewed by hand on each deliberate update.
     "RUSTUP_INIT_SHA256",   # sh.rustup.rs
     "SCOOP_INSTALLER_SHA256",  # get.scoop.sh
-    # Paired with the MANUAL ANDROID_SDK_VERSION; recipe and sha1 cross-check beside the key.
-    "ANDROID_CMDLINE_TOOLS_SHA256",
     # Paired with the MANUAL ANDROID_EMULATOR_* pins; sha1 cross-check beside the keys.
     "ANDROID_EMULATOR_SHA256", "ANDROID_EMULATOR_SYSIMG_SHA256",
     # Slaved to the MANUAL LLVM_WINDOWS_VERSION (source tarball, aarch64 release archive), bumped together.
@@ -504,6 +536,7 @@ def audit_sha_pairs() -> int:
     holds = read_holds()
     url_paired = url_paired_sha_keys(env)
     src = _spec_sources()
+    scoop_sha = {key for pin in scoop_pins() for key in pin["sha256"]}
     counts = {"specced": 0, "held": 0, "exempt": 0, "url-paired": 0}
     stray: list[str] = []
     for key in sorted(env):
@@ -515,7 +548,7 @@ def audit_sha_pairs() -> int:
             counts["held"] += 1
         elif key in url_paired:
             counts["url-paired"] += 1
-        elif f'"{key}"' in src:
+        elif f'"{key}"' in src or key in scoop_sha:
             counts["specced"] += 1  # a string literal, so a comment naming the key does not count
         else:
             stray.append(key)
@@ -542,7 +575,9 @@ def _parse_args() -> argparse.Namespace:
              "stack listings). These carry source patches and multi-hour build "
              "entanglement — expect to fix breakage per library. Deliberate use only.",
     )
-    ap.add_argument("--only", default="", help="comma-separated safe keys to restrict --write to")
+    ap.add_argument("--only", default="", help="comma-separated safe keys to restrict --write to; with --write-all, report keys too")
+    ap.add_argument("--approve", default="", help="comma-separated keys the owner approves for this call: past "
+                    "an OWNER_DECIDED lock, or a report-tier key written by --write")
     ap.add_argument(
         "--audit-sha-pairs", action="store_true",
         help="Audit that every *_SHA256/*_SHA512 key in versions.env is either "
@@ -610,24 +645,14 @@ def _report_row(
         print(f"{key:32} {cur:22} {latest:22} up to date")
         return
     if key in holds:
-        note = "HELD (bump:hold in versions.env)"
-        if key == "PROTOC_VERSION":
-            derived = derive_protoc_from_litert_lm(env.get("LITERT_LM_VERSION", ""))
-            if derived:
-                ok = "matches" if derived == cur else f"MISMATCH — set PROTOC_VERSION={derived}"
-                note += f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
+        note = "HELD (bump:hold in versions.env)" + (protoc_held_note(cur, env) if key == "PROTOC_VERSION" else "")
         print(f"{key:32} {cur:22} {latest:22} {note}")
         return
-    marker = "BUMP (--write-all)" if write_all else "NEWER AVAILABLE"
+    marker = "BUMP (--write-all)" if write_all else "BUMP (approved)" if approved(key) else "NEWER AVAILABLE"
     print(f"{key:32} {cur:22} {latest:22} {marker}")
     if key == "LITERT_LM_VERSION":
-        # PROTOC_VERSION is slaved to this pin; nudge with the new tag's derivation.
-        _derived = derive_protoc_from_litert_lm(latest)
-        _hint = "PROTOC_VERSION is SLAVED to this pin (bump:hold) — re-derive when bumping"
-        if _derived:
-            _hint += f"; the new tag's protobuf.cmake wants protoc {_derived}"
-        print(f"  NOTE: {_hint}")
-    if write_all:
+        print(f"  NOTE: {litert_protoc_hint(latest)}")
+    if write_all or (WRITE_MODE and approved(key)):
         # Extras land with the version, or the download gate refuses the stale hash mid-build.
         _record(key, latest, extras, updates)
 
@@ -637,11 +662,15 @@ def _sweep(
     updates: dict[str, str], args: argparse.Namespace, *, report: bool,
 ) -> int:
     """One tier's loop (SAFE and REPORT differ only in row renderer and write switch); returns the lookup-failure count."""
+    global WRITE_MODE
     failures = 0
     for entry in entries:
         key, spec = entry[0], entry[1]
-        if only and (report or key not in only):
+        if only and key not in only:
             continue
+        if report:
+            # A report key fetches its extras only where they are written: --write-all, or --write with its approval.
+            WRITE_MODE = args.write_all or (args.write and approved(key))
         cur = env.get(key, "")
         failed, latest, extras = _lookup(key, spec, cur)
         if failed:
@@ -655,6 +684,7 @@ def _sweep(
 
 
 def _print_manual(env: dict[str, str]) -> None:
+    print_owner_decided(env)
     print("\n-- manual (no reliable programmatic source / deliberate pins) --")
     for key in MANUAL:
         print(f"{key:32} {env.get(key, ''):22} {'-':22} check vendor release notes")
@@ -742,10 +772,9 @@ def main() -> int:
 
     env = read_env()
     holds = read_holds()
-    only = {k.strip() for k in args.only.split(",") if k.strip()}
-    unknown = only - {k for k, _, _ in SAFE}
-    if unknown:
-        print(f"ERROR: --only keys not in the safe set: {', '.join(sorted(unknown))}", file=sys.stderr)
+    only, refused = selection(args, {k for k, _, _ in SAFE}, {k for k, _ in REPORT})
+    if refused:
+        print(f"ERROR: {refused}", file=sys.stderr)
         return 2
 
     updates: dict[str, str] = {}

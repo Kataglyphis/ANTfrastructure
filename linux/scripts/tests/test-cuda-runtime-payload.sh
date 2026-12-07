@@ -164,23 +164,17 @@ _enforce() {
   PATH="${_PB}:${PATH}" PYTORCH_VERSION=v2.14.0 TORCHVISION_VERSION=v0.29.0 \
     bash -c "${_ENF}"$'\nenforce_torch_version_pins' 2>&1
 }
-_out="$(PYTORCH_EXTRA=pytorch-cu130 _enforce)"
-t_assert_contains "${_out}" "--index-url https://download.pytorch.org/whl/cu130" \
+_out="$(PYTORCH_EXTRA=pytorch-cu134 _enforce)"
+t_assert_contains "${_out}" "--index-url https://download.pytorch.org/whl/cu134" \
   "a CUDA torch stays CUDA (the CPU index swapped it back to CPU)"
 t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -e '--no-deps')" \
   "and brings its own nvidia-cudnn/nccl/triton pins along"
 _out="$(PYTORCH_EXTRA=pytorch-cpu _enforce)"
 t_assert_contains "${_out}" "--force-reinstall --no-deps --index-url https://download.pytorch.org/whl/cpu" \
   "the CPU path is unchanged"
-_out="$(PYTORCH_EXTRA=pytorch-rocm10 PYTORCH_ROCM_INDEX=rocm7.14 _enforce)"
-t_assert_contains "${_out}" "--index-url https://download.pytorch.org/whl/rocm7.14" \
-  "a ROCm torch comes from the PINNED line, whatever index the app extra names"
-t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -e 'whl/cpu')" \
-  "and never falls through to the CPU index"
-# Unset, not inherited: the image exports PYTORCH_ROCM_INDEX.
-_out="$(unset PYTORCH_ROCM_INDEX; PYTORCH_EXTRA=pytorch-rocm10 _enforce; echo "rc=$?")"
-t_assert_contains "${_out}" "PYTORCH_ROCM_INDEX unset" "an unset pin fails loudly instead of guessing"
-t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -e 'uv pip install')" "and installs NOTHING (no quiet CPU fallback)"
+_out="$(PYTORCH_EXTRA=pytorch-rocm10 _enforce; echo "rc=$?")"
+t_assert_contains "${_out}" "the ROCm torch is the chain's own build" "a ROCm torch that drifted from the pins has no index to come from"
+t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -e 'uv pip install')" "and installs NOTHING (no download.pytorch.org ROCm, no quiet CPU fallback)"
 t_assert_contains "${_out}" "rc=1" "with a failing exit status"
 rm -rf "${_PB}"
 

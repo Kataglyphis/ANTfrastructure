@@ -355,7 +355,7 @@ verify_gcc_gpg_signature() {
   local status
   status="$(gpg --status-fd 1 --verify "${TARBALL}.sig" "${TARBALL}" 2>/dev/null || true)"
 
-  if printf '%s\n' "${status}" | grep -q "^\[GNUPG:\] GOODSIG "; then
+  if grep -q "^\[GNUPG:\] GOODSIG " <<<"${status}"; then
     # The signer (subkey or primary) must be an accepted key, not merely any imported one.
     local signer_fpr primary_fpr
     signer_fpr="$(printf '%s\n' "${status}" | awk '/^\[GNUPG:\] VALIDSIG /{print $3; exit}')"
@@ -371,7 +371,7 @@ verify_gcc_gpg_signature() {
     exit 1
   fi
 
-  if printf '%s\n' "${status}" | grep -qE "^\[GNUPG:\] (NO_PUBKEY|ERRSIG) "; then
+  if grep -qE "^\[GNUPG:\] (NO_PUBKEY|ERRSIG) " <<<"${status}"; then
     # A missing signer key is no evidence either way: the skipped path, not tampering.
     local missing
     missing="$(printf '%s\n' "${status}" | awk '/^\[GNUPG:\] NO_PUBKEY /{print $3; exit}')"

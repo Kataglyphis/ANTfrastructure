@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The GPU variants' runtime contract without a GPU: ROCm's roots and toolchain, TensorRT's runtime, and the plugin EPs (CUDA, TensorRT, MIGraphX, QNN) that load them. docs/linux-accelerator-images.md#the-gpu-runtime-gate
+# The GPU variants' runtime contract without a GPU: ROCm's roots and toolchain, TensorRT's runtime, the plugin EPs (CUDA, TensorRT, MIGraphX, QNN) that load them, and the vendor provenance record. docs/linux-accelerator-images.md#the-gpu-runtime-gate
 
 # Sourced by smoke-runtime-image.sh; sets no shell options.
 
@@ -30,7 +30,7 @@ if [ -f "${qnnep}" ]; then
 else echo "GPUR QNNEP_SO <absent>"; fi
 case ":${PATH}:" in *:/opt/rocm/bin:*) echo "GPUR PATHROCM yes" ;; *) echo "GPUR PATHROCM no" ;; esac
 if [ -d /opt/rocm ]; then echo "GPUR ROCMDIR $(readlink -f /opt/rocm)"; else echo "GPUR ROCMDIR <absent>"; fi
-# The venv's rocm-sdk shims come first on PATH; with ROCM_PATH they hand over to /opt/rocm.
+# Whatever hipconfig and hipcc PATH finds first must be /opt/rocm's: the image ships one ROCm.
 if [ -x /opt/rocm/bin/hipconfig ]; then echo "GPUR HIPVERSION $(/opt/rocm/bin/hipconfig --version 2>/dev/null | head -1)"; fi
 if command -v hipconfig >/dev/null 2>&1; then
   echo "GPUR HIPROCMPATH $(readlink -f "$(hipconfig --rocmpath 2>/dev/null)" 2>/dev/null)"
@@ -77,10 +77,39 @@ if [ -f "${trtep}" ]; then
   ldd "${trtep}" 2>/dev/null | awk '$1 ~ /^lib(nvinfer|nvonnxparser|tensorrt)/ {print "GPUR TRTEP_DEP", $1, ($3 == "not" ? "NOTFOUND" : $3)}'
 else echo "GPUR TRTEP_SO <absent>"; fi
 PROBE
+  gpu_provenance_probe_script
+}
+
+# The package stage's provenance record: re-hash its notice copies and every library it says shipped as packaged.
+gpu_provenance_probe_script() {
+  cat <<'PROBE'
+for v in nvidia amd; do
+  d="/usr/share/doc/kataglyphis-gpu-runtime/${v}"
+  [ -f "${d}/packages.tsv" ] || continue
+  echo "GPUR PROV_${v} $(tail -n +2 "${d}/packages.tsv" | grep -c .) $(tail -n +2 "${d}/notices.tsv" 2>/dev/null | grep -c .)"
+  while IFS=$'\t' read -r h _ _ s; do
+    [ "$(sha256sum < "${d}/${s}" 2>/dev/null | cut -d' ' -f1)" = "${h}" ] || echo "GPUR PROVNOTICE_${v} ${s}"
+  done < <(tail -n +2 "${d}/notices.tsv" 2>/dev/null)
+  n=0
+  while IFS=$'\t' read -r h _ shipped _ p; do
+    [ "${shipped}" = yes ] || continue
+    if [ "$(sha256sum < "${p}" 2>/dev/null | cut -d' ' -f1)" = "${h}" ]; then n=$((n + 1)); else echo "GPUR PROVCHANGED_${v} ${p}"; fi
+  done < <(tail -n +2 "${d}/libraries.tsv" 2>/dev/null)
+  echo "GPUR PROVLIBS_${v} ${n}"
+done
+PROBE
 }
 
 # <probe> <key>: the values after "GPUR <key> ", one per line.
 _gpur() { printf '%s\n' "$1" | sed -n "s/^GPUR $2 //p"; }
+
+# <probe> <key> <before> <after>: one BAD line per value of the key.
+_gpur_bad_each() {
+  local f
+  while IFS= read -r f; do
+    if [ -n "${f}" ]; then echo "BAD $3${f}$4"; fi
+  done <<< "$(_gpur "$1" "$2")"
+}
 
 # <probe> <1|2|3>: ENABLE_NVIDIA, ENABLE_AMD or ENABLE_TENSORRT as the image saw it.
 _gpur_on() { _gpur "$1" ENABLE | awk -v i="$2" '{print $i}'; }
@@ -153,9 +182,9 @@ gpu_plugin_ep_verdict() {
 }
 # <probe>: an nvidia image ships the CUDA EP as the plugin (both entry points, no GetProvider bridge) in a wheel that registers it on import; no image ships an in-tree TensorRT or MIGraphX EP.
 gpu_cuda_plugin_verdict() {
-  local probe="$1" so f
+  local probe="$1" so
   so="$(_gpur "${probe}" CUDAEP_SO)"
-  while IFS= read -r f; do [ -z "${f}" ] || echo "BAD an in-tree ORT provider ships: ${f} (the TensorRT and MIGraphX EPs are plugins)"; done <<< "$(_gpur "${probe}" ORTINTREE)"
+  _gpur_bad_each "${probe}" ORTINTREE "an in-tree ORT provider ships: " " (the TensorRT and MIGraphX EPs are plugins)"
   if [ "$(_gpur_on "${probe}" 1)" != true ]; then
     case "${so}" in ""|"<absent>") echo "OK no CUDA EP in an image without ENABLE_NVIDIA" ;; *) echo "BAD a non-nvidia image ships ${so}" ;; esac
     return 0
@@ -232,6 +261,29 @@ gpu_tensorrt_sdk_verdict() {
   else echo "BAD the SLA lets only the runtime .so files ship, but the image has: $(printf '%s' "${bad}" | tr '\n' ' ')"; fi
 }
 
+# <probe> <vendor> <1|2>: the vendor's record ships exactly with its stack, with its notices and shipped libraries as recorded. docs/third-party-licenses.md#gpu-runtime-provenance
+_gpu_provenance_vendor_verdict() {
+  local probe="$1" v="$2" row pkgs notices libs
+  row="$(_gpur "${probe}" "PROV_${v}")"
+  if [ "$(_gpur_on "${probe}" "$3")" != true ]; then
+    if [ -n "${row}" ]; then echo "BAD an image without the ${v} stack carries its provenance record"; fi
+    return 0
+  fi
+  [ -n "${row}" ] || { echo "BAD no ${v} provenance record under /usr/share/doc/kataglyphis-gpu-runtime"; return 0; }
+  read -r pkgs notices <<< "${row}"
+  if [ "${pkgs:-0}" -gt 0 ]; then echo "OK the ${v} record names ${pkgs} packages"; else echo "BAD the ${v} record names no package"; fi
+  if [ "${notices:-0}" -gt 0 ]; then echo "OK ${notices} ${v} notice texts ship"; else echo "BAD the ${v} record ships no notice text"; fi
+  _gpur_bad_each "${probe}" "PROVNOTICE_${v}" "the ${v} notice copy " " differs from its recorded hash"
+  _gpur_bad_each "${probe}" "PROVCHANGED_${v}" "" " differs from the ${v} package bytes it was recorded with"
+  libs="$(_gpur "${probe}" "PROVLIBS_${v}")"
+  if [ "${libs:-0}" -gt 0 ]; then echo "OK ${libs} shipped ${v} shared objects match their record"; else echo "BAD no shipped shared object matches the ${v} record"; fi
+}
+# <probe>: each GPU stack's provenance record.
+gpu_provenance_verdict() {
+  _gpu_provenance_vendor_verdict "$1" nvidia 1
+  _gpu_provenance_vendor_verdict "$1" amd 2
+}
+
 # <probe> <TENSORRT_VERSION>: every verdict, or one BAD when the probe never ran (an empty probe would read as "no GPU stack").
 gpu_runtime_verdict() {
   _gpur "$1" ENABLE | grep -q . || { echo "BAD the GPU probe printed nothing; the container did not run it"; return 0; }
@@ -240,6 +292,7 @@ gpu_runtime_verdict() {
   gpu_cuda_plugin_verdict "$1"
   gpu_tensorrt_verdict "$1" "$2"
   gpu_tensorrt_sdk_verdict "$1"
+  gpu_provenance_verdict "$1"
 }
 
 # <image> <arch>: runs the probe in the shipped image and turns each verdict line into pass or fail.

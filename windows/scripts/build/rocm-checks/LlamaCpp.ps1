@@ -228,7 +228,7 @@ function Get-LlamaCppHipLinkFinding {
 
 <#
 .SYNOPSIS
-    Every GPU ROCm's rocBLAS ships kernels for must be in ggml-hip's device code.
+    Every GPU ggml-hip carries device code for must be one ROCm's rocBLAS ships kernels for.
 #>
 function Get-LlamaCppHipTargetFinding {
     param(
@@ -238,9 +238,10 @@ function Get-LlamaCppHipTargetFinding {
     $rocmArch = @(Get-ChildItem -LiteralPath $RocblasLibraryDir -Filter 'TensileLibrary_lazy_gfx*.dat' -File -ErrorAction SilentlyContinue |
         ForEach-Object { [regex]::Match($_.Name, '_(gfx[0-9a-z]+)\.dat$').Groups[1].Value } | Where-Object { $_ } | Sort-Object -Unique)
     if ($rocmArch.Count -eq 0) { return "no TensileLibrary_lazy_gfx*.dat under ${RocblasLibraryDir}: cannot tell which GPUs ROCm's rocBLAS serves" }
-    $missing = @($rocmArch | Where-Object { $Target -notcontains $_ })
+    if ($Target.Count -eq 0) { return 'ggml-hip.dll carries no device code for any GPU' }
+    $missing = @($Target | Where-Object { $rocmArch -notcontains $_ })
     if ($missing.Count -gt 0) {
-        return "ggml-hip.dll has no device code for $($missing -join ', '), which ROCm's rocBLAS has kernels for (ggml-hip: $($Target -join ','))"
+        return "ggml-hip.dll carries device code for $($missing -join ', '), which ROCm's rocBLAS has no kernels for (rocBLAS: $($rocmArch -join ','))"
     }
 }
 

@@ -21,6 +21,7 @@ class DxgiAdapterTest(unittest.TestCase):
     def test_vendor_and_software_flags(self) -> None:
         MODULE.require_vendor(SimpleNamespace(vendor=0x1002, flags=0), "amd")
         MODULE.require_vendor(SimpleNamespace(vendor=0x10DE, flags=0), "nvidia")
+        MODULE.require_vendor(SimpleNamespace(vendor=0x8086, flags=0), "intel")
         for vendor, flags in ((0x8086, 0), (0x10DE, 0), (0x1002, 2)):
             with (
                 self.subTest(vendor=vendor, flags=flags),
@@ -29,6 +30,27 @@ class DxgiAdapterTest(unittest.TestCase):
                 MODULE.require_vendor(
                     SimpleNamespace(vendor=vendor, flags=flags), "amd"
                 )
+
+    def test_intel_refuses_other_vendors_and_its_software_adapter(self) -> None:
+        for vendor, flags in ((0x1002, 0), (0x10DE, 0), (0x8086, 2)):
+            with (
+                self.subTest(vendor=vendor, flags=flags),
+                self.assertRaises(ValueError),
+            ):
+                MODULE.require_vendor(
+                    SimpleNamespace(vendor=vendor, flags=flags), "intel"
+                )
+
+    def test_cli_accepts_intel(self) -> None:
+        desc = SimpleNamespace(vendor=0x8086, flags=0, description="Intel fixture")
+        output = io.StringIO()
+        with (
+            patch.object(sys, "argv", [str(PATH), "--vendor", "intel", "--index", "1"]),
+            patch.object(MODULE, "describe_adapter", return_value=desc),
+            contextlib.redirect_stdout(output),
+        ):
+            self.assertEqual(MODULE.main(), 0)
+        self.assertEqual(json.loads(output.getvalue())["vendor_id"], 0x8086)
 
     def test_cli_checks_the_requested_index(self) -> None:
         desc = SimpleNamespace(vendor=0x1002, flags=0, description="AMD fixture")

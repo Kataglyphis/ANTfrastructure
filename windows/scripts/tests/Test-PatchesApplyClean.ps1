@@ -46,7 +46,7 @@ function Get-PatchRefs {
     $refs = @{
         ONNXRUNTIME = 'v1.27.0'
         ONNXRUNTIME_SOURCE_COMMIT = ''
-        OPENCV      = '5.x'
+        OPENCV      = ''
         FFMPEG      = 'master'
         GSTREAMER   = '1.29.2'
         LLVM        = 'llvmorg-23.1.0'

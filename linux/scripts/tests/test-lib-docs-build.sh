@@ -42,9 +42,9 @@ activated
 python3 gen.py
 gen-cwd source
 make html
-make-env docs|-W --keep-going
+make-env docs|-W --keep-going -j auto
 make linkcheck
-make-env docs|-W --keep-going" "$(lc_argv)"
+make-env docs|-W --keep-going -j auto" "$(lc_argv)"
 t_assert_ok test -f "${_work}/proj/docs/source/_static/flow.svg"
 t_assert_contains "${out}" "docs-site: sidebar check skipped: no CHROME_EXECUTABLE"
 t_assert_contains "${out}" "Documentation build completed successfully"

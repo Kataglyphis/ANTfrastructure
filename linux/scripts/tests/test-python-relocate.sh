@@ -6,6 +6,7 @@ source "${TESTS_DIR}/test-harness.sh"
 PKG="$(cd "${TESTS_DIR}/../06-packaging" && pwd)"
 TOOL="${PKG}/python-relocate.py"
 
+_elf_tools() { command -v patchelf >/dev/null || return 1; command -v readelf >/dev/null; }
 _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT
 mkdir -p "${_work}/stubs"
 
@@ -172,6 +173,23 @@ t_assert_contains "$(_check "${_b}")" "readelf cannot read lib/libpython3.15.so.
 _b="$(_broken readline sh -c 'printf "libreadline.so.8\n" > lib/python3.15/lib-dynload/_ssl.cpython-315-test.so.needed')" || exit 1
 t_assert_contains "$(_check "${_b}")" "links libreadline.so.8 (GPL-3)"
 
+t_case "scrub drops python-build-standalone's build-host run paths and keeps \$ORIGIN and the tag (CON194)"
+if command -v cc >/dev/null && _elf_tools; then
+  mkdir -p "${_work}/pbs/lib" && printf 'int tcl(void) { return 0; }\n' > "${_work}/tcl.c"
+  cc -shared -fPIC -Wl,--disable-new-dtags,-rpath,/tools/deps/lib:'$ORIGIN' "${_work}/tcl.c" -o "${_work}/pbs/lib/libtcl9.0.so"
+  cc -shared -fPIC -Wl,--enable-new-dtags,-rpath,/tools/deps/lib "${_work}/tcl.c" -o "${_work}/pbs/lib/libtcl9tk9.0.so"
+  cc -shared -fPIC -Wl,--enable-new-dtags,-rpath,'$ORIGIN/../lib' "${_work}/tcl.c" -o "${_work}/pbs/lib/libkept.so"
+  _kept="$(sha256sum < "${_work}/pbs/lib/libkept.so")"
+  t_assert_contains "$(python3 -I "${TOOL}" scrub --tree "${_work}/pbs" 2>&1)" "scrubbed lib/libtcl9.0.so: RPATH /tools/deps/lib:\$ORIGIN -> \$ORIGIN"
+  t_assert_contains "$(readelf -d "${_work}/pbs/lib/libtcl9.0.so")" "(RPATH)              Library rpath: [\$ORIGIN]"
+  t_assert_fails grep -q -e 'R.*PATH' <<< "$(readelf -d "${_work}/pbs/lib/libtcl9tk9.0.so")"
+  t_assert_eq "${_kept}" "$(sha256sum < "${_work}/pbs/lib/libkept.so")" "an \$ORIGIN-only file is left byte for byte"
+  t_assert_eq "" "$(python3 -I "${TOOL}" scrub --tree "${_work}/pbs" 2>&1)" "a second scrub finds nothing"
+else
+  echo "  NOTE: no cc, patchelf or readelf; the scrub case needs real ELF files"
+fi
+t_assert_grep "${PKG}/python-app-bundle.sh" 'python-relocate.py" scrub --tree "\$\{RUNTIME\}"'
+
 t_case "the bundle builder takes the image's CPython by default and keeps the download behind a flag"
 _bundle="${PKG}/python-app-bundle.sh"
 t_assert_grep "${_bundle}" '^PYTHON_RUNTIME="image"$'
@@ -192,7 +210,7 @@ rm -f "${_SB}/python-relocate.py"
 t_assert_contains "$(_smoke $'RELOCATE_DONE')" "FAILURES=1" "a smoke without the tool proves nothing"
 
 t_case "the image's own CPython stages and runs moved (inside the family image only)"
-if [ -x /usr/local/bin/python3 ] && command -v patchelf >/dev/null && command -v readelf >/dev/null &&
+if [ -x /usr/local/bin/python3 ] && _elf_tools &&
   /usr/local/bin/python3 -I -c 'import sys, sysconfig; sys.exit(not (sysconfig.get_config_var("Py_ENABLE_SHARED") and sys.base_prefix == "/usr/local"))'; then
   t_assert_contains "$(python3 -I "${TOOL}" stage --python /usr/local/bin/python3 --dest "${_work}/image-tree" 2>&1)" "OK: staged /usr/local"
   t_assert_contains "$(python3 -I "${TOOL}" check --tree "${_work}/image-tree" 2>&1)" "OK: a moved copy of"

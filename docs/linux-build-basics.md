@@ -362,6 +362,12 @@ for, and by default an `$ORIGIN` RUNPATH to them.
 - **`--relocatable`** counts a RUNPATH entry only inside the bundle: an image path such as
   `/opt/gstreamer/lib` resolves in the image and is dead on the target. **`--no-runpath`** copies
   and patches nothing else; **`--check`** copies nothing and fails on what a finished bundle lacks.
+- <a id="dead-run-path-entries"></a>Dead run path entries: under `--relocatable`, only an
+  `$ORIGIN` entry that stays inside the bundle is kept. The walker drops any other entry, such as a
+  build host's `/tools/deps/lib`, and keeps DT_RPATH as DT_RPATH. A protected file, or any file under
+  `--no-runpath`, stays unpatched. A dead DT_RPATH there fails the walk, because it outranks the
+  launcher's library path. A dead DT_RUNPATH there is left, because it comes after that path.
+  `--check` fails on a dead entry in any file it would patch.
 - **`--library-path DIR[:DIR...]`** names bundle directories that every launcher hands the loader.
   A library there resolves ahead of any RUNPATH, as `ld.so` searches it; a link out of the bundle
   does not count. The entries follow the census's rules: relative, physical, inside the bundle.

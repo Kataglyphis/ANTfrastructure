@@ -119,6 +119,15 @@ t_assert_contains "${out}" "1 copied block(s)" "a renamed copy is still a copy"
 t_assert_eq "1" "${rc}" "printing a finding is not enough; it must fail"
 t_assert_ok test "${N:-0}" -gt 10
 
+t_case "a nested checkout (an agent worktree) is another tree, not a copy in this one"
+_fixture "${A} | ${B} | ${N} | ${WHY}"
+mkdir -p "${fix}/.claude/worktrees/w/linux/scripts"
+printf 'gitdir: /elsewhere\n' > "${fix}/.claude/worktrees/w/.git"
+_twin | sed 's/probe_widget/probe_gizmo/' > "${fix}/.claude/worktrees/w/${C}"
+_verdict
+t_assert_eq "0" "${rc}" "a worktree's copy of the tree must not fail the gate: ${out}"
+rm -rf "${fix}"
+
 t_case "a row at exactly the measured budget passes"
 _check "${A} | ${B} | ${N} | ${WHY}"
 t_assert_eq "0" "${rc}" "the baseline is the contract"

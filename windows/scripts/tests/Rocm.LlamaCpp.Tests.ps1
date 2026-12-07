@@ -78,8 +78,8 @@ Describe 'Install-LlamaCpp: pin parity (one build pin; HIP from source, CPU and 
 
     It 'keeps Dockerfile.rocm-llama''s ARG defaults equal to versions.env' {
         $df = Get-Content -Raw (Join-Path (Get-RepoRoot) 'windows\Dockerfile.rocm-llama')
-        foreach ($key in @($script:LlamaPinKeys) + 'ROCM_WINDOWS_GFX_FAMILY') {
-            Assert-Equal $pins[$key] ([regex]::Match($df, "(?m)^ARG $key=(\S+)\r?$").Groups[1].Value) "ARG $key"
+        foreach ($key in @($script:LlamaPinKeys) + 'ROCM_GFX_TARGETS') {
+            Assert-Equal $pins[$key] ([regex]::Match($df, "(?m)^ARG $key=(\S+)\r?$").Groups[1].Value.Trim([char]34)) "ARG $key"
         }
     }
 }
@@ -437,12 +437,13 @@ Describe 'LlamaCpp check: ggml-hip device code covers ROCm''s GPUs' {
         Assert-Throws { Get-HipOffloadTarget -Path (Join-Path $env:SystemRoot 'System32\kernel32.dll') } 'no .hip_fat' -MessagePattern 'no \.hip_fat section'
     }
 
-    It 'requires every GPU ROCm''s rocBLAS has kernels for, and says when it cannot tell' {
+    It 'requires rocBLAS kernels for every GPU ggml-hip targets, a multiarch superset passing, and says when it cannot tell' {
         Invoke-InTestDir { param($dir)
             Assert-Match 'no TensileLibrary_lazy_gfx' (Get-LlamaCppHipTargetFinding -Target @('gfx1201') -RocblasLibraryDir $dir) 'no dats'
-            foreach ($g in 'gfx1200', 'gfx1201') { Set-Content -LiteralPath (Join-Path $dir "TensileLibrary_lazy_$g.dat") -Value 'x' }
-            Assert-Null (Get-LlamaCppHipTargetFinding -Target @('gfx1201', 'gfx1200') -RocblasLibraryDir $dir) 'covered, as the source build targets them'
-            Assert-Match 'no device code for gfx1201' (Get-LlamaCppHipTargetFinding -Target @('gfx1100', 'gfx1200') -RocblasLibraryDir $dir) 'gap'
+            foreach ($g in 'gfx1030', 'gfx1036', 'gfx1200', 'gfx1201') { Set-Content -LiteralPath (Join-Path $dir "TensileLibrary_lazy_$g.dat") -Value 'x' }
+            Assert-Null (Get-LlamaCppHipTargetFinding -Target @('gfx1201', 'gfx1200', 'gfx1036') -RocblasLibraryDir $dir) 'covered: rocBLAS serves more than ggml-hip targets'
+            Assert-Match 'device code for gfx1100, which ROCm' (Get-LlamaCppHipTargetFinding -Target @('gfx1100', 'gfx1200') -RocblasLibraryDir $dir) 'gap'
+            Assert-Match 'no device code for any GPU' (Get-LlamaCppHipTargetFinding -Target @() -RocblasLibraryDir $dir) 'empty bundle'
         }
     }
 }
@@ -809,7 +810,7 @@ Describe 'Dockerfile.rocm-llama: rocm-only stage, two layers off PATH, closure m
     }
 
     It 'declares the HIP pins before the HIP RUN and the Vulkan pin after it, so bumping it keeps the HIP layer cached' {
-        foreach ($k in 'LLAMA_CPP_HIP_COMMIT', 'LLAMA_CPP_HIP_SOURCE_SHA256', 'LLAMA_CPP_CPU_SHA256', 'ROCM_WINDOWS_GFX_FAMILY') {
+        foreach ($k in 'LLAMA_CPP_HIP_COMMIT', 'LLAMA_CPP_HIP_SOURCE_SHA256', 'LLAMA_CPP_CPU_SHA256', 'ROCM_GFX_TARGETS') {
             Assert-Match "(?s)\nARG $k=.*Build-LlamaCppHipFromSource\.ps1' -OutputDir" $code "ARG $k precedes the HIP RUN"
         }
         Assert-Match '(?s)-Backend hip -TempDir.*\nARG LLAMA_CPP_VULKAN_SHA256=' $code 'ARG LLAMA_CPP_VULKAN_SHA256 follows the HIP RUN'

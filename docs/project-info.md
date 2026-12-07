@@ -249,3 +249,6 @@ A DocumANTation pin that moves the theme between a static and a dynamic version 
 ([the symptom](failure-modes.md#the-docs-lock-check-asks-for-setuptools)).
 Built in `:latest` with `--network none` on 2026-10-19: the same
 98 pages and 49 warnings as the PyPI build, 15 s instead of 20.
+Sphinx runs with `-j auto`: the theme, myst-parser and sphinx-design declare themselves parallel safe. Measured on
+32 cores with a fresh environment (`-E`): 67.6 s in turn, 58.3 s at once, the same HTML byte for byte and the same
+warnings. Most of the build stays serial in Sphinx itself.

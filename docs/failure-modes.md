@@ -313,6 +313,24 @@ values, timings, subtotals and errors as activity. Retain raw stats failures.
 The fixture is not a real compiler-cache or image acceptance receipt; repeat the
 actual probe and check its container against the expected image.
 
+## A compiling RUN fails with `sccache-s3-check| FAIL`
+
+**Symptom.** A Linux RUN fails at its last command, `sccache-s3-level.sh drain`, or a Windows
+source build throws from `Complete-SccacheServerSession`, after its compiles succeeded:
+`sccache-s3-check| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)`.
+
+**Cause.** The RUN was given the shared S3 level, compiled, and did not use it. The reason names
+how. `AccessDenied` after `did not start with it` is a wrong or revoked key. `cannot chain levels`
+is sccache older than 0.18, or no `SCCACHE_SERVER_UDS`. The other reasons: stats without levels,
+stats that do not parse, a silent level 1, or failed S3 writes. Before, each only warned.
+
+**Fix.** Read the reason and the `sccache-log|` or `sccache-drain|` lines above it. Fix a key on
+the host, an old sccache by its pin in `versions.env`, failed writes at the bucket. To build while
+the bucket is broken, set `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0`. A Linux RUN reads it as a line of the
+host's `sccache-s3.env` secret. The Windows BuildKit driver reads it as a host setting and hands it
+to every sccache RUN as a secret. Never delete the drain or the session call to get past it.
+See [build-cache-tiers.md § The S3 level check](build-cache-tiers.md#the-s3-level-check).
+
 ## A retained Linux image inspects successfully, but the parser unit says image not available
 
 The retained ROCm image in the 2026-11-12 parser build was inspectable through
@@ -515,6 +533,15 @@ Keep both source branches joined through `003-cuda-standard-sccache.patch` and
 retain the source-drift postcondition. A private real replay proves the old
 refusal and 12 corrected subcompilation hits; one internal step stays uncached.
 See [cache measurements and limits](build-cache-tiers.md#nvcc--hipcc).
+
+## The rocm torch sees the GPU, then fails with `hipErrorInvalidImage`
+
+download.pytorch.org's `rocm7.x` torch brought its own ROCm (`rocm-sdk` in the venv)
+and no gfx1036 kernels, so the iGPU enumerated and every kernel launch failed. The
+torch is now the chain's build against `/opt/rocm` for `ROCM_GFX_TARGETS`.
+`assert_rocm_torch` fails a torch whose arch list misses a target or that loads a
+ROCm from outside `/opt/rocm`. See
+[the one-ROCm rule](linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours).
 
 ## A cross-built plugin passes closure despite `ldd: not a dynamic executable`
 

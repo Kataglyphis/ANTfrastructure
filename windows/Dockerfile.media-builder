@@ -65,20 +65,19 @@ RUN cmd /c exit 0
 FROM common AS media-litert-env
 
 ARG LITERT_VERSION=v2.3.0
-ARG LITERT_LM_VERSION=0.18.0
+ARG LITERT_LM_VERSION=0.20.1
 # PROTOC_VERSION must match LiteRT-LM's pinned protobuf runtime, or its headers #error on the gencode.
 ARG PROTOC_VERSION=36.1
 ARG JRE_VERSION=21
-# rocm lane only: Build-LitertLmBazel.ps1 verifies LiteRT-LM's GPU payload against these.
-ARG LITERT_LM_WEBGPU_ACCELERATOR_SHA256=2012b4e0225ba9e6f2d5027177fe207f8020409dd5a074f976ead0d58de3f810
-ARG LITERT_LM_WEBGPU_SAMPLER_SHA256=aa00fe38deb625aa984eab8c7e5ae1d1de752130e4809f6abe02b2dc0210092f
-ARG LITERT_LM_WEBGPU_DAWN_SHA256=60798a109eac1128a2fbe02b96b2150498d35eb54b31623e0e549c9de9db2146
+# Build-LitertLmBazel.ps1 verifies Dawn (DLL and source) on every lane and the DXC zip on the rocm lane against these.
+ARG LITERT_LM_WEBGPU_DAWN_SHA256=8b694074db202ecc19a68a7e683f3d296b6ccdc75130fb42d6e2b03f6588070f
+ARG LITERT_LM_DAWN_SOURCE_SHA256=8f2db59ad449043f5c80ac3d397963004c5ffa971bcc4ac50d53a0830aa485c1
 ARG LITERT_LM_DXC_ZIP_SHA256=a1e89031421cf3c1fca6627766ab3020ca4f962ac7e2caa7fab2b33a8436151e
 # Build-LitertLmBazel.ps1's bazelisk, JDK and git-lfs, each refused unless its SHA256 matches (hub #185).
 ARG LITERT_LM_BAZEL_WINDOWS_VERSION=7.6.1
 ARG LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256=1c7a1609700e085d6a707a444a97e03bad593a99475bb91ff4945868d295dc96
-ARG TEMURIN_JDK_WINDOWS_VERSION=21.0.5+11
-ARG TEMURIN_JDK_WINDOWS_X64_SHA256=6f09d4a3598542313cca1540106d537c7092a54e415d569f7b928160a90d3128
+ARG TEMURIN_JDK_WINDOWS_VERSION=21.0.13.1+2
+ARG TEMURIN_JDK_WINDOWS_X64_SHA256=bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2
 ARG GIT_LFS_WINDOWS_VERSION=v3.8.1
 ARG GIT_LFS_WINDOWS_AMD64_SHA256=5bb771c12b3dacc535e912d0270a010c209d4da2e63819c5918e3547c2defed9
 
@@ -86,9 +85,8 @@ ENV LITERT_VERSION="${LITERT_VERSION}" `
     LITERT_LM_VERSION="${LITERT_LM_VERSION}" `
     PROTOC_VERSION="${PROTOC_VERSION}" `
     JRE_VERSION="${JRE_VERSION}" `
-    LITERT_LM_WEBGPU_ACCELERATOR_SHA256="${LITERT_LM_WEBGPU_ACCELERATOR_SHA256}" `
-    LITERT_LM_WEBGPU_SAMPLER_SHA256="${LITERT_LM_WEBGPU_SAMPLER_SHA256}" `
     LITERT_LM_WEBGPU_DAWN_SHA256="${LITERT_LM_WEBGPU_DAWN_SHA256}" `
+    LITERT_LM_DAWN_SOURCE_SHA256="${LITERT_LM_DAWN_SOURCE_SHA256}" `
     LITERT_LM_DXC_ZIP_SHA256="${LITERT_LM_DXC_ZIP_SHA256}" `
     LITERT_LM_BAZEL_WINDOWS_VERSION="${LITERT_LM_BAZEL_WINDOWS_VERSION}" `
     LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256="${LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256}" `
@@ -102,7 +100,7 @@ FROM common AS media-tvm-env
 
 ARG TVM_REF=v0.27.0
 ARG TVM_COMMIT=4d0ac168c78c1e20bf05a6ec5926760bb1c52b05
-ARG IREE_VERSION=v3.13.0
+ARG IREE_VERSION=v3.14.0
 # media-core-built-ffmpeg declares the same pin: the fan-in refuses a Python distribution at two versions.
 ARG PY_CYTHON_VERSION=3.3.2
 
@@ -118,9 +116,9 @@ ARG ONNXRUNTIME_WINDOWS_SOURCE_COMMIT
 ARG CUDA_ARCHITECTURES="75;86;87;89;120"
 ARG PYTHON_VERSION=3.15.2
 # Declared in every stage that mounts windows/qnn-sdk, or that stage extracts the zip unverified; empty = no EP.
-ARG QNN_SDK_ZIP_SHA256="510b0067481c22d283a2db10cd520f0251df4aeea77a5afe4ff6428a4e40a7bc"
+ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 # The Community zip Resolve-QnnSdk fetches into the qnn-sdk cache mount when windows/qnn-sdk holds no zip; empty = no fetch.
-ARG QNN_SDK_VERSION="2.51.1.261002"
+ARG QNN_SDK_VERSION="2.52.1.261105"
 # Qualcomm's QNN plugin EP fork, built after ORT in this RUN (Build-OrtQnnEpFromSource.ps1).
 ARG ORT_QNN_EP_VERSION="2.7.0"
 ARG ORT_QNN_EP_SOURCE_SHA256="c389a1ea8aa0009b4781525c9168bd8d3d30ef21ca21e422206a46431981d8a3"
@@ -179,6 +177,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-MediaCoreAll.ps1,target=C:\bkmnt\Build-MediaCoreAll.ps1 `
     --mount=type=bind,source=windows/scripts/build/Build-OnnxFromSource.ps1,target=C:\bkmnt\Build-OnnxFromSource.ps1 `
@@ -210,8 +209,8 @@ FROM ${MEDIA_CORE_ONNX_IMAGE} AS media-core-built-ffmpeg
 ARG WINDOWS_TARGET_ARCH=amd64
 ENV WINDOWS_TARGET_ARCH=${WINDOWS_TARGET_ARCH}
 # FFmpeg's keys live here, so a bump never re-runs the ONNX stage.
-ARG FFMPEG_VERSION=n9.0.2
-ARG FFMPEG_SHA256=cb3432eba99ce67f4ef6381c2fdbc0483d796f9e36d16c2b0cc0b7f9a71b46e8
+ARG FFMPEG_VERSION=n9.1
+ARG FFMPEG_SHA256=323e137b4e43ea88e7dd545105b7d48cdf76ff268633417a496aa297e1549cee
 ARG PYAV_VERSION=19.0.2
 # media-tvm-env declares the same pin: the fan-in refuses a Python distribution at two versions.
 ARG PY_CYTHON_VERSION=3.3.2
@@ -226,6 +225,8 @@ ARG X264_MESON_BRANCH=164.3108-meson
 ARG X264_MESON_COMMIT=ecc833a37945073a779b42b1a9f20c4454a62fbb
 ARG X265_VERSION=4.2
 ARG X265_SHA256=40b1ea0453e0309f0eba934e0ddf533f8f6295966679e8894e8f1c1c8d5e1210
+ARG LIBVPL_VERSION=2.17.0
+ARG LIBVPL_SHA256=4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec
 ENV FFMPEG_VERSION="${FFMPEG_VERSION}" `
     FFMPEG_SHA256="${FFMPEG_SHA256}" `
     PYAV_VERSION="${PYAV_VERSION}" `
@@ -238,7 +239,9 @@ ENV FFMPEG_VERSION="${FFMPEG_VERSION}" `
     X264_MESON_BRANCH="${X264_MESON_BRANCH}" `
     X264_MESON_COMMIT="${X264_MESON_COMMIT}" `
     X265_VERSION="${X265_VERSION}" `
-    X265_SHA256="${X265_SHA256}"
+    X265_SHA256="${X265_SHA256}" `
+    LIBVPL_VERSION="${LIBVPL_VERSION}" `
+    LIBVPL_SHA256="${LIBVPL_SHA256}"
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
 RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
@@ -246,6 +249,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-MediaCoreAll.ps1,target=C:\bkmnt\Build-MediaCoreAll.ps1 `
     --mount=type=bind,source=windows/scripts/build/Build-FfmpegFromSource.ps1,target=C:\bkmnt\Build-FfmpegFromSource.ps1 `
@@ -255,6 +259,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=bind,source=windows/scripts/modules/WindowsOrtProvenance.Build.psm1,target=C:\bkmnt\ortmods\WindowsOrtProvenance.Build.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsNativeProvenance.Common.psm1,target=C:\bkmnt\ortmods\WindowsNativeProvenance.Common.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsSourceOffer.Build.psm1,target=C:\bkmnt\ortmods\WindowsSourceOffer.Build.psm1 `
+    --mount=type=bind,source=windows/scripts/modules/WindowsSccacheShim.Build.psm1,target=C:\bkmnt\ortmods\WindowsSccacheShim.Build.psm1 `
     --mount=type=bind,source=windows/scripts/build/Import-Versions.ps1,target=C:\bkmnt\Import-Versions.ps1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsNative.Common.psm1,target=C:\bkmnt\modules\WindowsNative.Common.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsPythonWheel.Common.psm1,target=C:\bkmnt\modules\WindowsPythonWheel.Common.psm1 `
@@ -277,8 +282,8 @@ ARG OPENCV_CUDA_LAUNCHER="1"
 # Experiment knob: no CUDA response files, which sccache passes through uncached.
 ARG OPENCV_CUDA_NO_RSP=""
 # OpenCV's own version keys.
-ARG OPENCV_SOURCE_VERSION=5.0.0
-ARG OPENCV_VERSION=5.0.0
+ARG OPENCV_SOURCE_VERSION=5.1.0
+ARG OPENCV_VERSION=5.1.0
 ENV OPENCV_LINK_CHAIN_FFMPEG="${OPENCV_LINK_CHAIN_FFMPEG}" `
     OPENCV_SOURCE_VERSION="${OPENCV_SOURCE_VERSION}" `
     OPENCV_VERSION="${OPENCV_VERSION}"
@@ -289,6 +294,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-MediaCoreAll.ps1,target=C:\bkmnt\Build-MediaCoreAll.ps1 `
     --mount=type=bind,source=windows/scripts/build/Build-OpencvFromSource.ps1,target=C:\bkmnt\Build-OpencvFromSource.ps1 `
@@ -323,6 +329,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-HailortFromSource.ps1,target=C:\bkmnt\Build-HailortFromSource.ps1 `
     --mount=type=bind,source=windows/scripts/build/Import-Versions.ps1,target=C:\bkmnt\Import-Versions.ps1 `
@@ -345,10 +352,12 @@ ARG ONNXRUNTIME_GENAI_VERSION=v0.19.0
 ARG ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT
 ENV ONNXRUNTIME_GENAI_VERSION="${ONNXRUNTIME_GENAI_VERSION}" `
     ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT="${ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT}"
+# GenAI's .cu kernels through sccache; not SCCACHE_CUDA_LAUNCHER, for OPENCV_CUDA_LAUNCHER's reason.
+ARG GENAI_CUDA_LAUNCHER="1"
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="510b0067481c22d283a2db10cd520f0251df4aeea77a5afe4ff6428a4e40a7bc"
+ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.51.1.261002"
+ARG QNN_SDK_VERSION="2.52.1.261105"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
@@ -357,6 +366,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-MediaCoreAll.ps1,target=C:\bkmnt\Build-MediaCoreAll.ps1 `
     --mount=type=bind,source=windows/scripts/build/Build-OnnxGenaiFromSource.ps1,target=C:\bkmnt\Build-OnnxGenaiFromSource.ps1 `
@@ -375,14 +385,15 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=bind,source=windows/scripts/modules/WindowsSourceBuild.Patches.psm1,target=C:\bkmnt\modules\WindowsSourceBuild.Patches.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\bkmnt\modules\WindowsTargetArch.Common.psm1 `
     --mount=type=bind,source=windows/qnn-sdk,target=C:\temp\qnn-sdk --mount=type=cache,target=C:\qnn-sdk-cache,id=qnn-sdk-winamd64,sharing=shared `
+    $env:SCCACHE_CUDA_LAUNCHER = $env:GENAI_CUDA_LAUNCHER; `
     & 'C:\bkmnt\Build-MediaCoreAll.ps1' -ResumeFrom 'ONNX GenAI' -Until 'ONNX GenAI' -ScriptDir 'C:\bkmnt' -ScrubAfter
 
 # Direct module files avoid unreadable cached views without widening the closure.
 FROM media-litert-env AS media-litert-built
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="510b0067481c22d283a2db10cd520f0251df4aeea77a5afe4ff6428a4e40a7bc"
+ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.51.1.261002"
+ARG QNN_SDK_VERSION="2.52.1.261105"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
@@ -392,6 +403,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=cache,target=C:\bzl-repo-cache,id=bazel-litertlm-winamd64,sharing=locked `
     --mount=type=bind,source=windows/scripts/build/Build-LitertAll.ps1,target=C:\bkmnt\Build-LitertAll.ps1 `
@@ -449,9 +461,9 @@ RUN --mount=type=cache,target=C:\bzl-repo-cache,id=bazel-litertlm-winamd64,shari
 # tvm: direct solve, same mount pattern.
 FROM media-tvm-env AS media-tvm-built
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="510b0067481c22d283a2db10cd520f0251df4aeea77a5afe4ff6428a4e40a7bc"
+ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.51.1.261002"
+ARG QNN_SDK_VERSION="2.52.1.261105"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # ARG only, no ENV: Build-TvmFromSource.ps1 reads it at RUN time and nothing downstream should.
 ARG TVM_ROCM=0
@@ -462,6 +474,7 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
     --mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT --mount=type=secret,id=sccache_bucket,env=SCCACHE_BUCKET `
     --mount=type=secret,id=sccache_region,env=SCCACHE_REGION --mount=type=secret,id=sccache_s3_use_ssl,env=SCCACHE_S3_USE_SSL `
+    --mount=type=secret,id=kataglyphis_sccache_s3_enforce,env=KATAGLYPHIS_SCCACHE_S3_ENFORCE `
     --mount=type=cache,target=C:\sccache-logs,id=sccache-logs-winamd64,sharing=shared `
     --mount=type=cache,target=C:\iree-build,id=iree-build-winamd64,sharing=locked `
     --mount=type=bind,source=windows/scripts/build/Build-MediaTvmAll.ps1,target=C:\bkmnt\Build-MediaTvmAll.ps1 `

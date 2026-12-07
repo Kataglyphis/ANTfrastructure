@@ -138,8 +138,11 @@ _litert_qairt_include_dir() {
 
 # Upstream vendors the Samsung .cc/.h files but not the SDK header they include.
 _litert_samsung_sdk_present() {
-    find "${LITERT_SRC}" /usr/include /usr/local/include \
-        -name graph_wrapper_api.h -print -quit 2>/dev/null | grep -q .
+    local header
+    header="$(find "${LITERT_SRC}" /usr/include /usr/local/include \
+        -name graph_wrapper_api.h -print -quit 2>/dev/null)" || return 1
+    if [ -n "${header}" ]; then return 0; fi
+    return 1
 }
 
 _litert_disable_samsung_vendor() {
@@ -436,13 +439,13 @@ _install_manual_headers() {
     # libcamera's awb_nn.cpp reaches these through the tensorflow/lite symlink below.
     info Copying tflite C++ compatibility headers...
     if [ -d "tflite" ]; then
-        cp -rv "tflite" "${include_dir}/" 2>/dev/null || true
+        cp -Rv "tflite" "${include_dir}/" 2>/dev/null || true
         info tflite headers copied to ${include_dir}/tflite
     fi
 
     info Ensuring strict C API compatibility...
     if [ -d "litert/c" ]; then
-        cp -rv "litert/c" "${include_dir}/"
+        cp -Rv "litert/c" "${include_dir}/"
     else
         warn "litert/c headers not found in source tree; C API consumers may miss headers"
     fi
@@ -471,14 +474,14 @@ _install_manual_flatbuffers() {
     for _fbsrc in "_deps/flatbuffers-src/include" "flatbuffers-flatc/include"; do
         if [ -d "${build_dir}/${_fbsrc}" ]; then
             info "Copying flatbuffers headers from ${_fbsrc}..."
-            cp -rv "${build_dir}/${_fbsrc}"/* "${include_dir}/" 2>/dev/null || true
+            cp -Rv "${build_dir}/${_fbsrc}"/* "${include_dir}/" 2>/dev/null || true
             fb_found=1
         fi
     done
     if [ -d "${build_dir}/flatbuffers-flatc/include/flatbuffers" ]; then
         info Copying flatbuffers headers from flatbuffers-flatc/include/flatbuffers...
         mkdir -p "${include_dir}/flatbuffers" || true
-        cp -rv "${build_dir}/flatbuffers-flatc/include/flatbuffers"/* "${include_dir}/flatbuffers/" 2>/dev/null || true
+        cp -Rv "${build_dir}/flatbuffers-flatc/include/flatbuffers"/* "${include_dir}/flatbuffers/" 2>/dev/null || true
         fb_found=1
     fi
     if [ "$fb_found" -eq 0 ]; then
@@ -500,7 +503,7 @@ _install_manual_flatbuffers() {
             fbdir=$(dirname "$fbheader")
             info "Found flatbuffers header at $fbheader; copying from $fbdir..."
             mkdir -p "${include_dir}/flatbuffers" || true
-            cp -rv "$fbdir"/* "${include_dir}/flatbuffers/" 2>/dev/null || true
+            cp -Rv "$fbdir"/* "${include_dir}/flatbuffers/" 2>/dev/null || true
             fb_found=1
         fi
     fi

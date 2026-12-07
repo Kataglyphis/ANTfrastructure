@@ -560,6 +560,22 @@ runs, so a misspelt optional key cannot drop the MSI guard.
   checks that the written setup carries the certificate's signature; a test certificate's
   untrusted root passes, a foreign signer or a broken hash does not.
 
+A CMake repo's setup comes from `kataglyphis_cpack_common` with the same defaults where CPack
+has them ([`cmake/README.md`](../cmake/README.md)):
+
+- `NSIS_DEFAULT` (ON) seeds `ENABLE_NSIS_PACKAGING`, beside `WIX_DEFAULT`.
+- The uninstall key is the project name, with no version. A setup built before this keeps its
+  versioned entry once; say so in the first release notes after the switch.
+- One licence page for NSIS and WiX: `LICENSE`, then the MSVC runtime notice when the package
+  carries the runtime.
+- `CPackNsisPathCheck.cmake` runs before makensis and names every staged path of 260 characters
+  or more. Pass `SHORT_WINDOWS_FILE_NAME` or build from a shorter root.
+- `NSIS_SIGN_PFX <absolute path>` writes `kataglyphis-nsis-sign.nsh` with the `!finalize` and
+  `!uninstfinalize` lines `setup.nsi` uses, and hands makensis `/X!include` through
+  `CPACK_NSIS_EXECUTABLE_PRE_ARGUMENTS`. The password stays in the environment.
+
+`test-cmake-cpack-nsis.sh` checks these on Linux; it runs neither makensis nor signtool.
+
 `Invoke-AuthenticodeSign` (`WindowsMsix.Signing`) is the signtool step for any format. Without
 `-Require`, a missing signtool or `.pfx` warns and skips; with it, both stop the build.
 `-Verify Trusted` runs `signtool verify /pa`, which needs a trusted root; `-Verify Signer`

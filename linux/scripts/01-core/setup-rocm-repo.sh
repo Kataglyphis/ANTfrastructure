@@ -22,7 +22,9 @@ rocm_packages() {
     10.*) _mgx="amdrocm${1%%.*}-migraphx" _ver="$2-*" ;;
     *) echo "ERROR: no MIGraphX package name known for ROCm $1; add it to rocm_packages" >&2; return 1 ;;
   esac
-  for _p in core-dev runtime-dev blas-dev dnn-dev hipblas-common-dev fft-dev rccl-dev sparse-dev solver-dev; do
+  # rand-dev, ccl-dev (rocprim/hipcub/rocthrust), hipfile-dev and amdsmi are what torch's LoadHIP.cmake finds beyond MIGraphX's set.
+  for _p in core-dev runtime-dev blas-dev dnn-dev hipblas-common-dev fft-dev rccl-dev sparse-dev solver-dev \
+            rand-dev ccl-dev hipfile-dev amdsmi; do
     printf 'amdrocm-%s%s\n' "${_p}" "$1"
   done
   printf '%s\n' "${_mgx}=${_ver}" "${_mgx}-dev=${_ver}"
@@ -137,5 +139,6 @@ case "$(ldconfig -p)" in
   *) echo "libmigraphx_c is on no loader path (/etc/ld.so.conf.d/rocm.conf)"; exit 1 ;;
 esac
 # Math libs sit in per-GFX subdirs, so check the files rather than ldconfig's flat view.
-find /opt/rocm -name 'librocblas*' -o -name 'librccl*' -o -name 'librocfft*' -o -name 'librocsparse*' 2>/dev/null | head -1 | grep -q . \
+rocm_math_libs="$(find /opt/rocm -name 'librocblas*' -o -name 'librccl*' -o -name 'librocfft*' -o -name 'librocsparse*' 2>/dev/null)" \
+  && [ -n "${rocm_math_libs}" ] \
   || { echo "ROCm math libs not found under /opt/rocm"; exit 1; }

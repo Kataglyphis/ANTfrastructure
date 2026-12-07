@@ -191,9 +191,9 @@ stage_host_python_payload() {
 # The target arch gets its own apt source; ubuntu_arch_uses_ports picks archive or ports for both stanzas.
 _python_cross_enable_multiarch_apt() {
   local target_arch="$1"
-  local _codename _build_arch _host_url _target_url _target_file
-  if ! dpkg --print-architecture 2>/dev/null | grep -qx "${target_arch}" && \
-     ! dpkg --print-foreign-architectures 2>/dev/null | grep -qx "${target_arch}"; then
+  local _codename _build_arch _host_url _target_url _target_file _dpkg_arches
+  if ! { _dpkg_arches="$(dpkg --print-architecture 2>/dev/null)" && grep -qx "${target_arch}" <<<"${_dpkg_arches}"; } && \
+     ! { _dpkg_arches="$(dpkg --print-foreign-architectures 2>/dev/null)" && grep -qx "${target_arch}" <<<"${_dpkg_arches}"; }; then
     dpkg --add-architecture "${target_arch}"
   fi
   _codename="$(. /etc/os-release && echo "${UBUNTU_CODENAME:-resolute}")"
@@ -230,11 +230,11 @@ _python_cross_stage_target_dev_pkgs() {
     warn "Some target dev packages failed to install; extension modules may be missing"
 
   # One atomic apt-get: an optional miss takes required packages down, so assert the outcome. docs/failure-modes.md
-  local _req _missing=""
+  local _req _status _missing=""
   while IFS= read -r _req; do
     [ -n "${_req}" ] || continue
-    dpkg-query -W -f='${Status}' "${_req}:${target_arch}" 2>/dev/null \
-      | grep -q "install ok installed" || _missing="${_missing} ${_req}"
+    { _status="$(dpkg-query -W -f='${Status}' "${_req}:${target_arch}" 2>/dev/null)" \
+      && grep -q "install ok installed" <<<"${_status}"; } || _missing="${_missing} ${_req}"
   done < <(cpython_ext_dev_packages_required)
   if [ -n "${_missing}" ]; then
     err "CPython cross staging: REQUIRED target dev package(s) not installed for ${target_arch}:${_missing}"
@@ -385,7 +385,8 @@ _python_cross_fixup_libdynload() {
   fi
 
   # Final guard: a dangling extension symlink here silently broke foreign-arch torch.
-  if find "${dynload_dir}" -xtype l 2>/dev/null | grep -q .; then
+  local dangling
+  if dangling="$(find "${dynload_dir}" -xtype l 2>/dev/null)" && [ -n "${dangling}" ]; then
     while read -r symlink; do warn "dangling: ${symlink}"; done < <(find "${dynload_dir}" -xtype l 2>/dev/null || true)
     err "dangling extension symlinks remain in ${dynload_dir} after staging"
   fi

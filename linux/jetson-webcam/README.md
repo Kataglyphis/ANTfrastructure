@@ -51,6 +51,6 @@ Two things that cost frames and are easy to reintroduce:
 capture while the last frame is dequeued), and MJPG capture reads corrupt JPEG
 data from it; YUYV at 30 fps is clean.
 
-The official PyTorch `cu130` wheels warn that they do not target compute
+The PyTorch CUDA wheels warn that they do not target compute
 capability 8.7 (Orin). This model ran correctly anyway; another model may hit a
 kernel that has no Orin code.

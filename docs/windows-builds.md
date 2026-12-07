@@ -58,7 +58,7 @@ write/no-change machinery.
 `Assert-SourceFileContent`, also re-exported by `WindowsSourceBuild.Common`, verifies
 the written file with a caller predicate and diagnostic. The predicate must return
 exactly one Boolean true; empty, textual or multiple results fail. OpenCV's ARM
-softfloat and MLAS checks use it. Fixture coverage exercises source edits and these
+softfloat check uses it. Fixture coverage exercises source edits and these
 postconditions, without building OpenCV or proving compiler behavior.
 
 **Exceptions, kept inline on purpose:**
@@ -79,10 +79,8 @@ postconditions, without building OpenCV or proving compiler behavior.
 
 3. **Multi-file conditional substitutions.** LiteRT's `proto/CMakeLists.txt` disable loop
    (`Build-LitertFromSource.ps1`) walks ~17 files under `$tfliteSrc` and skips files whose content
-   already lacks `protobuf_generate|protoc`; the OpenCV mlas `<cstring>` prepend loop
-   (`Build-OpencvFromSource.ps1`) walks every `3rdparty/mlas/**/*.cpp` and skips files that already
-   include `<cstring>`. A static `.patch` against a pinned tag cannot express the per-file predicate
-   and would cover only a fraction of the directories.
+   already lacks `protobuf_generate|protoc`. A static `.patch` against a pinned tag cannot express
+   the per-file predicate and would cover only a fraction of the directories.
 
 4. **Installed toolchain headers, not the upstream source tree.** `Build-OnnxGenaiFromSource.ps1`
    patches the installed MSVC STL `yvals_core.h`: it wraps the single `_EMIT_STL_ERROR` define in
@@ -98,7 +96,7 @@ postconditions, without building OpenCV or proving compiler behavior.
    left (checked 2026-09-25). The last one, an inline removal of OpenCV's
    `add_extra_compiler_option(-include cstring)` from `cmake/OpenCVCompilerOptions.cmake`, is gone;
    no build script edits that file. `Build-OpencvFromSource.ps1` passes `/FIcstring` in
-   `CMAKE_CXX_FLAGS` on the configure line instead, and patch `002` does the same inside MLAS.
+   `CMAKE_CXX_FLAGS` on the configure line instead.
 
 7. **Upstream export-gap bridges (LiteRT-LM v0.14.0): FROZEN FALLBACK ONLY.** The primary LiteRT-LM
    build is **Bazel** (`Build-LitertLmBazel.ps1`), the path Google CI-tests, which needs none of
@@ -141,11 +139,7 @@ The `.patch` inventory:
 | ONNX Runtime | `005-xqa-host-stub-sccache.patch` | `contrib_ops/cuda/bert/xqa/xqa_impl_gen.cuh` | [details](#005-xqa-host-stub-sccachepatch) |
 | ONNX Runtime | ~~`006-cuda-llm-bare-nvcc.patch`~~ RETIRED 2026-08-18 | `cmake/onnxruntime_providers_cuda.cmake` | [details](#006-cuda-llm-bare-nvccpatch-retired-2026-08-18) |
 | OpenCV | `001-cmake-clang-cl-compat.patch` | `CMakeLists.txt` + `cmake/FindONNX.cmake` + `cmake/OpenCVDetectCUDA{Language,Utils}.cmake` | [details](#001-cmake-clang-cl-compatpatch) |
-| OpenCV | `002-mlas-clangcl-force-include.patch` | `3rdparty/mlas/CMakeLists.txt` | [details](#002-mlas-clangcl-force-includepatch) |
-| OpenCV | `003-mlas-windows-skip.patch` | `3rdparty/mlas/CMakeLists.txt` | [details](#003-mlas-windows-skippatch) — the reviewable form only: the build inserts the same guard inline, because `002` already edits that file |
-| OpenCV | `004-dnn-ort-profiling-wchar.patch` | `modules/dnn/src/net_impl_backend.cpp` | [details](#004-dnn-ort-profiling-wcharpatch) |
 | OpenCV | `cmake-hooks/POST_CREATE_MODULE_LIBRARY_opencv_gapi.cmake` (a hook, not a patch) | `opencv_gapi` link options | Delay-load dxcore/d3d12/dxgi/DirectML for the now-compiled G-API DirectML EP (§ Source Patch Policy, item 8) |
-| OpenCV (contrib) | `001-cudev-windows-llp64.patch` | `cudev/.../common.hpp` + `cudev/.../util/vec_traits.hpp` | Add `ulong`/`longlong`/`ulonglong` typedefs for Windows LLP64 |
 | OpenCV (contrib) | `002-arm64-cudafilters-popcount.patch` | `modules/cudafilters/src/cuda/wavelet_matrix_2d.cuh` | Software popcount under `_M_ARM64`: `_mm_popcnt_u64` is x86-only and nvcc's device front-end rejects `__builtin_popcountll` (#176, 2026-09-20) |
 | LLVM | `001-aarch64-ehlabel-size.patch`, `002-aarch64-seh-pseudo-size.patch` | `llvm/lib/Target/AArch64/AArch64InstrInfo.cpp` | The AArch64 instruction-size fixes of the patched toolchain (llvm#219275, llvm#219276), applied by `Build-LlvmFromSource.ps1` |
 | HailoRT | `001-quantization-msvc-guard.patch` | `hailort/libhailort/include/hailo/quantization.hpp` | The x86 rounding intrinsics only under MSVC on x86/x64, never under clang-cl or on ARM64 |
@@ -193,36 +187,17 @@ ONNX build.
 
 #### `001-cmake-clang-cl-compat.patch`
 
-CMP0146/CMP0148 OLD→NEW + clang-cl/CUDA detection compat. REGENERATED against 5.0.0 on 2026-08-10
-(5.0.0 dropped the `CMP0218` block the old hunk context named). The patch applies with NO fallback,
-so drift throws an hour into media-core: run `Test-PatchesApplyClean.ps1` after every pin bump.
+CMP0146/CMP0148 OLD→NEW + clang-cl/CUDA detection compat, regenerated against each `OPENCV_VERSION`
+(5.1.0 brought the `CMP0218` block back into the first hunk's context). The patch applies with NO
+fallback, so drift throws an hour into media-core: run `Test-PatchesApplyClean.ps1` after every pin bump.
 
-#### `002-mlas-clangcl-force-include.patch`
+OpenCV 5.1.0 retired four former neighbours here. Upstream builds bundled MLAS on Windows only for
+MSVC on arm64 (opencv#29343, opencv#30332), so clang-cl never compiles it and `002-mlas-clangcl-force-include`,
+`003-mlas-windows-skip`, the inline `<cstring>` prepend loop and the `mlasi.h` NEON-alias guard went;
+`004-dnn-ort-profiling-wchar` is upstream as `toOrtPath()` (opencv#29309), and the contrib cudev
+LLP64 traits as opencv_contrib#4144. A Windows arm64 MSVC build would compile MLAS again; the lane uses clang-cl.
 
-OpenCV 5.0.0's bundled MLAS treats clang-cl as GNU-Clang and passes the GNU pair `-include` +
-`cstring`, which the CL dialect parses as an INPUT FILE
-(`clang-cl: error: no such file or directory: 'cstring'`, first mlas TU). Adds an MSVC-frontend
-branch (`CMAKE_CXX_COMPILER_FRONTEND_VARIANT`) using `/FIcstring` + `/w`. The older inline
-`<cstring>` source-prepend loop in Build-OpencvFromSource.ps1 fixes only the CONTENT, not the
-broken flags.
-
-#### `003-mlas-windows-skip.patch`
-
-Skip the vendored MLAS on Windows: its kernels are GAS/ELF-only (`.type sym,@function`, no MASM
-port), and clang-cl IS a working GAS assembler, so the `check_language(ASM)` guard that saves MSVC
-does not fire; the `.S` files then die in the integrated assembler ("expected absolute expression",
-run 12, 2026-08-10). dnn falls back to its built-in SGEMM; inference runs on ONNX Runtime/DirectML
-anyway.
-
-#### `004-dnn-ort-profiling-wchar.patch`
-
-UPSTREAM BUG (5.0.0, run-13 find): dnn's ORT `EnableProfiling` passes `char*`, but `ORTCHAR_T` is
-`wchar_t` on Windows; the model-path call right below is `#ifdef _WIN32`-widened, this one was not
-(upstream Windows CI never builds dnn with ORT). Filed as opencv#29788 and closed: `5.x` had
-already fixed it (PR #29309, after the 5.0.0 tag we pin), so the patch retires with the next
-`OPENCV_VERSION` ([`upstream-windows-patches.md`](upstream-windows-patches.md)).
-
-`ffmpeg/makedef` is **not** a patch: it is a whole-file replacement script staged over FFmpeg's
+`ffmpeg/makedef` is not a patch: it is a whole-file replacement script staged over FFmpeg's
 `makedef` (a byte swap, not a diff), so the table omits it.
 
 **After bumping any upstream version**, audit the `.patch` files before letting the orchestrator
@@ -853,7 +828,8 @@ The chain's FFmpeg (`OPENCV_LINK_CHAIN_FFMPEG=1`): OpenCV runs `find_package(Pkg
 UNIX, so on Windows its videoio pkg-config route never fires and it downloads its own prebuilt
 FFmpeg. `patches/opencv/pkgconfig-shim.cmake`, injected through `CMAKE_PROJECT_INCLUDE`, runs that
 probe. It works only together with `-DOPENCV_FFMPEG_SKIP_DOWNLOAD=ON`,
-`-DOPENCV_FFMPEG_ENABLE_LIBAVDEVICE=ON` and the `Get-Ffmpeg9AvcodecConfig.ps1` source patch;
+`-DOPENCV_FFMPEG_ENABLE_LIBAVDEVICE=ON`; OpenCV 5.1.0 reads FFmpeg 9's
+`avcodec_get_supported_config()` itself (opencv#30513), so no source patch is needed.
 `SKIP_DOWNLOAD` alone leaves `FFMPEG: NO`. Verify with CMake's own `pkg_check_modules`, not a shell
 `pkg-config`, which can say yes while OpenCV still configures without FFmpeg.
 
@@ -875,6 +851,9 @@ smoke-RUN gate.
   after the build throws on any action that is not clang-cl, lld-link or llvm-lib.
 - `OPENVINO_NATIVE_DIR` names an empty dir, so LiteRT-LM's WORKSPACE no longer downloads the
   unhashed 744 MB OpenVINO nightly, which `litert_lm_main` never uses.
+- Since 0.20 the exe links ML Drift's WebGPU accelerator and sampler, built from source on every
+  lane. LiteRT's Dawn source download is pinned by `LITERT_LM_DAWN_SOURCE_SHA256`
+  ([windows-rocm.md § LiteRT-LM GPU backend](windows-rocm.md#litert-lm-gpu-backend)).
 - `--output_user_root=C:\bzl-user` keeps bazel's install base out of the profile, so the cleanup
   removes it with the rest (CON92).
 - Probe LM2 (2026-10-13): 5244 actions in 539 s, all 3829 compile, link and archive actions on LLVM
@@ -913,7 +892,7 @@ Its actions are cached on the host's dufs
     WORKSPACE. Patch `003` adds a fix for rules_ml_toolchain to LiteRT's own
     `litert_workspace.bzl`.
 - **No floating fetch.** `@litert_prebuilts`, upstream's `latest` zip, is overridden with a local
-  repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is closed source and comes from the
+  repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is a prebuilt binary from the
   pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`), checked against
   `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256`. `OPENVINO_NATIVE_DIR` names an empty directory, so
   the unhashed OpenVINO nightly is never downloaded (744 MB, probe P5b). Patch `001` drops the two
@@ -1486,9 +1465,14 @@ pinned to the version scoop served at the time: a no-op for the next rebuild, a 
 one after. **Bump deliberately**, then re-run
 `windows\scripts\tests\Test-PatchesApplyClean.ps1` against the rebuilt base.
 
-Everything else `Install-ScoopTools.ps1` installs (7zip, nano, cppcheck, nsis, uv, nuget, zlib,
-openssl, pkg-config, make, gawk) floats on purpose: the build only *invokes* those. Move a package
-into the pinned block the moment it starts linking into a shipped binary. sccache is the exception
+The tools the build only invokes are pinned too. `windows/scripts/host/scoop-pins.json` names
+each scoop package, its version key and one SHA256 key per file its manifest downloads.
+`Install-ScoopTools.ps1` installs `<app>@<version>`, then hashes what scoop left in its cache
+(`<app>#<version>#*`) and fails unless the set equals the pins. The driver forwards every key
+from the same file. OpenSSL alone follows scoop's manifest, which scoop hash-checks: slproweb
+deletes superseded installers, so a pin would 404. NSIS is not in base; the final stage installs
+the pinned one. `custom.scoop` moves a version and `bump_versions.py spec_scoop` its SHA256 keys,
+each after the manifest's own hash matches the download. sccache is the exception
 in a different direction: pinned (for a cache FEATURE, not output) and installed by
 `Install-RustToolchain.ps1` from the official released 0.18.0 zip into `CARGO_BIN`; the source
 build is retired ([`windows-build-resources.md`](windows-build-resources.md)
@@ -1497,7 +1481,8 @@ lanes move independently.
 
 Two things still float by design and cannot be pinned the same way: the **MSVC toolset** inside VS
 major 18 (Install-Vs.ps1 uses the `aka.ms/vs/18/release` channel, which refreshes within the major)
-and scoop's floating block. That is what the manifest is for:
+and OpenSSL. That is what the manifest is for, and its `scoopApps` lists every scoop app's
+installed version:
 
 ```pwsh
 # in any image built after 2026-08-07
@@ -1714,6 +1699,10 @@ lane.**
   PyPI's own av wheel is structurally unloadable on Server Core: its bundled avdevice imports the
   desktop-only `AVICAP32.dll`. The generic `h264` encoder alias resolves to `h264_d3d12va`, so
   headless code should request software codecs like `mpeg4`/`libx264` by name.
+- Intel QSV: every native amd64 FFmpeg links Intel's libvpl dispatcher statically (`--enable-libvpl`,
+  `LIBVPL_VERSION`), so `h264_qsv`, `hevc_qsv` and `av1_qsv` are listed. The runtime they load comes with
+  Intel's driver, so a container lists them but cannot open a session. The smoke gate checks the listings;
+  an encode needs an Intel GPU on the host.
 - **Consumer CI venvs** synced inside the image are reconciled onto the ORT/GenAI wheels in this
   store (`Sync-UvChainOnnxRuntime`,
   [`python-ci.md` § Trap 3](python-ci.md#trap-3--onnx-runtime-comes-from-the-chain-not-pypi)).
@@ -1760,7 +1749,7 @@ image builds FROM:
     `_yaml` with clang-cl, finds no `yaml.h` and falls back to pure Python, as designed.
   - The shim is for native builds only, because a cross target would need `--target`.
 - **Environment**: `uv sync` on the source-built CPython (extras `ml-ai`, `docs`, `frontend`, `pytorch-cpu`
-  (`pytorch-cu130` on the nvidia lane) and `test`, as on Linux; `frontend` brings flet and flet-desktop, its markers keep flet-web and FastAPI off Windows),
+  (`pytorch-<PYTORCH_CUDA_INDEX>` on the nvidia lane) and `test`, as on Linux; `frontend` brings flet and flet-desktop, its markers keep flet-web and FastAPI off Windows),
   with `--no-install-package` for every `onnxruntime*` name in `uv.lock` (a locked name whose family
   has no chain wheel stops the stage), then a reconcile so this lane's wheels always win.
   - Image assembly and consumer sync parse ORT lock names through
@@ -1848,7 +1837,7 @@ not cover a real model or a GPU, and arm64 has the byte check alone.
 
 #### `Build-OpencvFromSource.ps1`
 
-Ninja+clang-cl with global SIMD flags and mlas `<cstring>` patch. Builds dnn and G-API against the
+Ninja+clang-cl with global SIMD flags. Builds dnn and G-API against the
 chain ORT through a header shim, and ends in the ORT build gate (§ OpenCV 5.x above).
 
 #### `Build-OpencvGstreamerPlugin.ps1`
@@ -1860,7 +1849,7 @@ OpenCV pass:
   ships with `GStreamer: NO` compiled in, and `cv::VideoCapture(..., CAP_GSTREAMER)` has no backend.
   GStreamer builds in the MERGE stage and needs OpenCV for its own gst-plugins-bad opencv elements
   (the other direction, which works).
-- **The plugin.** OpenCV 5.0.0 ships `modules/videoio/misc/plugin_gstreamer`, a self-contained CMake
+- **The plugin.** OpenCV 5 ships `modules/videoio/misc/plugin_gstreamer`, a self-contained CMake
   project that builds `opencv_videoio_gstreamer` as a RUNTIME-LOADED DLL against an INSTALLED
   OpenCV, out of tree, from one source file (`cap_gstreamer.cpp`). videoio's plugin loader
   (`VIDEOIO_ENABLE_PLUGINS` ON by default) picks it up from the directory of `opencv_videoio*.dll`.

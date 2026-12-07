@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import bump_versions as bv  # tests patch names on bump_versions; every call reads them through it
 
@@ -25,6 +26,22 @@ def derive_protoc_from_litert_lm(litert_lm_version: str) -> str | None:
     return bv.protoc_from_protobuf_cmake(text)
 
 
+def protoc_held_note(cur: str, env: dict[str, str]) -> str:
+    """The held PROTOC_VERSION row's check against the protoc the pinned LiteRT-LM derives."""
+    derived = bv.derive_protoc_from_litert_lm(env.get("LITERT_LM_VERSION", ""))
+    if not derived:
+        return ""
+    ok = "matches" if derived == cur else f"MISMATCH — set PROTOC_VERSION={derived}"
+    return f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
+
+
+def litert_protoc_hint(latest: str) -> str:
+    """PROTOC_VERSION is slaved to LiteRT-LM; the note a newer LiteRT-LM row carries."""
+    hint = "PROTOC_VERSION is SLAVED to this pin (bump:hold) — re-derive when bumping"
+    derived = bv.derive_protoc_from_litert_lm(latest)
+    return hint + (f"; the new tag's protobuf.cmake wants protoc {derived}" if derived else "")
+
+
 def protoc_from_protobuf_cmake(text: str) -> str | None:
     """protoc for a protobuf.cmake: LITERTLM_PROTOBUF_TAG "v36.1" (0.18+) or GIT_TAG v35.1 is protoc itself; a 3-part runtime tag v6.31.1 maps to 31.1."""
     m = (re.search(r'LITERTLM_PROTOBUF_TAG\s+"v?(\d+)\.(\d+)(?:\.(\d+))?"', text)
@@ -36,36 +53,66 @@ def protoc_from_protobuf_cmake(text: str) -> str | None:
     return f"{m.group(1)}.{m.group(2)}"
 
 
-# The Windows rocm lane's LiteRT-LM GPU payload (Build-LitertLmBazel.ps1): key -> DLL.
+# Build-LitertLmBazel.ps1's prebuilt Dawn DLL: key -> the tag paths it may sit at, in order.
 _LITERT_LM_GPU_DLL_PINS = (
-    ("LITERT_LM_WEBGPU_ACCELERATOR_SHA256", "libLiteRtWebGpuAccelerator.dll"),
-    ("LITERT_LM_WEBGPU_SAMPLER_SHA256", "libLiteRtTopKWebGpuSampler.dll"),
-    ("LITERT_LM_WEBGPU_DAWN_SHA256", "webgpu_dawn.dll"),
+    ("LITERT_LM_WEBGPU_DAWN_SHA256", ("prebuilt/windows_x86_64/webgpu_dawn.dll",)),
 )
 
 
-def litert_lm_gpu_pins(tag_text: Callable[[str], str]) -> dict[str, str]:
-    """The rocm lane's LiteRT-LM GPU pins at a tag: each DLL's git-LFS oid is its sha256, WORKSPACE pins the DXC zip."""
+def _first_lfs_pointer(tag_text: Callable[[str], str], paths: tuple[str, ...]) -> tuple[str, str]:
+    """(path, text) of the first path the tag serves; a 404 tries the next, and none raises with every URL tried."""
+    missing = []
+    for path in paths:
+        try:
+            return path, tag_text(path)
+        except bv.FetchError as e:
+            if e.status != 404:
+                raise
+            missing.append(str(e))
+    raise RuntimeError("LiteRT-LM tag serves none of the known locations: " + "; ".join(missing))
+
+
+def litert_lm_dawn_source_url(workspace: str, litert_text: Callable[[str, str], str]) -> str:
+    """The Dawn archive LiteRT's dawn repo rule fetches unhashed, at the LITERT_REF LiteRT-LM's WORKSPACE pins."""
+    ref = re.search(r'^LITERT_REF\s*=\s*"([0-9a-f]{40})"', workspace, re.MULTILINE)
+    if not ref:
+        raise RuntimeError("WORKSPACE has no LITERT_REF commit")
+    bzl = litert_text(ref.group(1), "third_party/dawn/workspace.bzl")
+    version = re.search(r'^_DAWN_VERSION\s*=\s*"([0-9.]+)"', bzl, re.MULTILINE)
+    if not version:
+        raise RuntimeError(f"LiteRT {ref.group(1)} third_party/dawn/workspace.bzl has no _DAWN_VERSION")
+    if '"https://github.com/google/dawn/archive/v%s.tar.gz" % _DAWN_VERSION' not in bzl:
+        raise RuntimeError(f"LiteRT {ref.group(1)} no longer fetches Dawn's GitHub archive: re-derive LITERT_LM_DAWN_SOURCE_SHA256 by hand")
+    return f"https://github.com/google/dawn/archive/v{version.group(1)}.tar.gz"
+
+
+def litert_lm_gpu_pins(tag_text: Callable[[str], str], litert_text: Callable[[str, str], str]) -> dict[str, str]:
+    """LiteRT-LM's GPU pins at a tag: the Dawn DLL's git-LFS oid, the Dawn source archive's sha256, WORKSPACE's DXC zip sha256."""
     pins = {}
-    for key, dll in bv._LITERT_LM_GPU_DLL_PINS:
-        m = re.search(r"^oid sha256:([0-9a-f]{64})$", tag_text(f"prebuilt/windows_x86_64/{dll}"), re.MULTILINE)
+    for key, paths in bv._LITERT_LM_GPU_DLL_PINS:
+        path, text = _first_lfs_pointer(tag_text, paths)
+        m = re.search(r"^oid sha256:([0-9a-f]{64})$", text, re.MULTILINE)
         if not m:
-            raise RuntimeError(f"no git-LFS pointer for prebuilt/windows_x86_64/{dll}")
+            raise RuntimeError(f"no git-LFS pointer for {path}")
         pins[key] = m.group(1)
-    m = re.search(r'name\s*=\s*"directx_shader_compiler"[^)]*?sha256\s*=\s*"([0-9a-fA-F]{64})"', tag_text("WORKSPACE"))
+    workspace = tag_text("WORKSPACE")
+    m = re.search(r'name\s*=\s*"directx_shader_compiler"[^)]*?sha256\s*=\s*"([0-9a-fA-F]{64})"', workspace)
     if not m:
         raise RuntimeError("WORKSPACE has no sha256-pinned directx_shader_compiler http_archive")
     pins["LITERT_LM_DXC_ZIP_SHA256"] = m.group(1).lower()
+    pins["LITERT_LM_DAWN_SOURCE_SHA256"] = bv.sha256_of_url(litert_lm_dawn_source_url(workspace, litert_text))
     return pins
 
 
 def spec_litert_lm(cur: str) -> SpecResult:
-    """LITERT_LM_VERSION drags the four rocm-lane GPU payload pins with it (versions.env)."""
+    """LITERT_LM_VERSION drags its three Dawn and DXC pins with it (versions.env)."""
     v = bv.gh_latest("google-ai-edge/LiteRT-LM").lstrip("v")
     extras = {}
     if v != cur and bv.WRITE_MODE:
         base = f"https://raw.githubusercontent.com/google-ai-edge/LiteRT-LM/v{v}/"
-        extras = bv.litert_lm_gpu_pins(lambda path: bv.http_text(base + path))
+        extras = bv.litert_lm_gpu_pins(
+            lambda path: bv.http_text(base + path),
+            lambda ref, path: bv.http_text(f"https://raw.githubusercontent.com/google-ai-edge/LiteRT/{ref}/{path}"))
     return v, extras
 
 
@@ -133,6 +180,9 @@ def spec_uv(cur: str) -> SpecResult:
         ]:
             extras[env_key] = bv.asset_sha256("astral-sh/uv", tag, asset, sums=(f"{asset}.sha256",))
         extras["UV_INSTALL_SH_SHA256"] = bv.asset_sha256("astral-sh/uv", tag, "uv-installer.sh")
+        extras["UV_WINDOWS_ZIP_SHA256"] = bv.asset_sha256(
+            "astral-sh/uv", tag, "uv-x86_64-pc-windows-msvc.zip", sums=("uv-x86_64-pc-windows-msvc.zip.sha256",)
+        )
     return v, extras
 
 
@@ -153,6 +203,13 @@ def _same_major_node(cur: str) -> str:
     major = cur.split(".")[0]
     idx = bv.http_json("https://nodejs.org/dist/index.json")
     return next(e["version"].lstrip("v") for e in idx if e["version"].lstrip("v").split(".")[0] == major)
+
+
+def _node_for(key: str, cur: str) -> str:
+    """Node's newest release once the owner approves key's new major, else the newest of the pinned major."""
+    if bv.approved(key):
+        return str(bv.http_json("https://nodejs.org/dist/index.json")[0]["version"]).lstrip("v")
+    return bv._same_major_node(cur)
 
 
 def spec_sccache(cur: str) -> SpecResult:
@@ -186,14 +243,14 @@ def spec_garage(cur: str) -> SpecResult:
 
 
 def spec_node(cur: str) -> SpecResult:
-    v = bv._same_major_node(cur)
+    v = _node_for("NODE_VERSION", cur)
     extras = bv.node_pins(v, ("NODE_AMD64_SHA256", "NODE_ARM64_SHA256")) if v != cur and bv.WRITE_MODE else {}
     return v, extras
 
 
 def spec_renovate_node(cur: str) -> SpecResult:
     """Renovate's own Node: same major only, since Renovate declares engines.node for one major (tool-pins.env)."""
-    v = bv._same_major_node(cur)
+    v = _node_for("RENOVATE_NODE_VERSION", cur)
     keys = ("RENOVATE_NODE_LINUX_X64_SHA256", "RENOVATE_NODE_LINUX_ARM64_SHA256")
     return v, (bv.node_pins(v, keys) if v != cur and bv.WRITE_MODE else {})
 
@@ -253,17 +310,36 @@ def spec_chrome_for_testing(cur: str) -> SpecResult:
     return v, extras
 
 
+def binaryen_assets(tag: str) -> list[tuple[str, str]]:
+    """The three tarballs lib/wasm-opt.sh and WindowsWasmOpt install (aarch64 on arm64 hosts), as (pin key, asset)."""
+    return [
+        ("BINARYEN_LINUX_X86_64_SHA256", f"binaryen-{tag}-x86_64-linux.tar.gz"),
+        ("BINARYEN_LINUX_AARCH64_SHA256", f"binaryen-{tag}-aarch64-linux.tar.gz"),
+        ("BINARYEN_WINDOWS_X86_64_SHA256", f"binaryen-{tag}-x86_64-windows.tar.gz"),
+    ]
+
+
+def binaryen_release(limit: int = 5) -> str:
+    """The newest version_N[.x] tag whose release serves all three tarballs; upstream tags before it releases (version_134)."""
+    repo = "WebAssembly/binaryen"
+    tags = sorted((t for t in bv.ls_remote_tags(repo) if re.fullmatch(r"version_\d+(?:\.[a-z])?", t)),
+                  key=lambda t: (bv._vkey(t), t), reverse=True)
+    tried = []
+    for tag in tags[:limit]:
+        base = f"https://github.com/{repo}/releases/download/{tag}/"
+        missing = [a for _, a in binaryen_assets(tag) if not bv.url_present(base + a, ranged_get=True)]
+        if not missing:
+            return tag
+        tried.append(f"{tag} (404: {', '.join(missing)})")
+    raise RuntimeError(f"none of the newest {limit} {repo} tags has a release with all three tarballs: {'; '.join(tried)}")
+
+
 def spec_binaryen(cur: str) -> SpecResult:
-    v = bv.gh_latest("WebAssembly/binaryen", pattern=r"^version_\d+$")
+    v = bv.binaryen_release()
     extras = {}
     if v != cur and bv.WRITE_MODE:
-        for env_key, asset in [
-            ("BINARYEN_LINUX_X86_64_SHA256", f"binaryen-{v}-x86_64-linux.tar.gz"),
-            # lib/wasm-opt.sh consumes the aarch64 tarball on arm64.
-            ("BINARYEN_LINUX_AARCH64_SHA256", f"binaryen-{v}-aarch64-linux.tar.gz"),
-            ("BINARYEN_WINDOWS_X86_64_SHA256", f"binaryen-{v}-x86_64-windows.tar.gz"),
-        ]:
-            extras[env_key] = bv.asset_sha256("WebAssembly/binaryen", v, asset)
+        for env_key, asset in bv.binaryen_assets(v):
+            extras[env_key] = bv.gh_asset_digest("WebAssembly/binaryen", v, asset)
     return v, extras
 
 
@@ -381,17 +457,21 @@ def spec_flutter(cur: str) -> SpecResult:
     return v, extras
 
 
+def _wix_latest(pkg: str, key: str, cur: str) -> str:
+    """Same major only unless approved: a WiX major changes the CLI, the authoring model and the licence."""
+    return bv._nuget_pkg_latest(pkg, same_major_as="" if bv.approved(key) else cur)
+
+
 def spec_wix(cur: str) -> SpecResult:
-    # Same major only: a WiX major changes the CLI and authoring model.
-    return bv._nuget_pkg_latest("wix", same_major_as=cur), {}
+    return _wix_latest("wix", "WIX_VERSION", cur), {}
 
 
 def spec_wix_ui(cur: str) -> SpecResult:
-    return bv._nuget_pkg_latest("WixToolset.UI.wixext", same_major_as=cur), {}
+    return _wix_latest("WixToolset.UI.wixext", "WIX_UI_EXT_VERSION", cur), {}
 
 
 def spec_wix_firewall(cur: str) -> SpecResult:
-    return bv._nuget_pkg_latest("WixToolset.Firewall.wixext", same_major_as=cur), {}
+    return _wix_latest("WixToolset.Firewall.wixext", "WIX_FIREWALL_EXT_VERSION", cur), {}
 
 
 def nsis_version_from_tag(tag: str) -> str | None:
@@ -426,10 +506,57 @@ def spec_nsis(cur: str) -> SpecResult:
     return v, extras
 
 
+SCOOP_PINS_PATH = Path(__file__).resolve().parents[2] / "windows" / "scripts" / "host" / "scoop-pins.json"
+
+
+def scoop_pins() -> list[dict]:
+    """windows/scripts/host/scoop-pins.json: each scoop package, its version key and its SHA256 keys in url order."""
+    return json.loads(SCOOP_PINS_PATH.read_text(encoding="utf-8"))
+
+
+def scoop_manifest_assets(manifest: dict) -> list[tuple[str, str]]:
+    """The 64-bit (url, published hash) pairs of a scoop manifest, url fragments dropped, in manifest order."""
+    arch = manifest.get("architecture", {}).get("64bit", {})
+    urls, hashes = arch.get("url", manifest.get("url")), arch.get("hash", manifest.get("hash"))
+    urls, hashes = ([urls], [hashes]) if isinstance(urls, str) else (urls or [], hashes or [])
+    if len(urls) != len(hashes):
+        raise RuntimeError(f"scoop manifest {manifest.get('version')}: {len(urls)} url(s) but {len(hashes)} hash(es)")
+    return [(u.split("#")[0], h) for u, h in zip(urls, hashes, strict=True)]
+
+
+def scoop_asset_sha256(url: str, published: str) -> str:
+    """SHA256 of one download, after it matches the hash scoop's manifest publishes (sha256 unless prefixed)."""
+    algo, want = published.split(":", 1) if ":" in published else ("sha256", published)
+    data = bv.http_bytes(url)
+    if hashlib.new(algo, data).hexdigest() != want.lower():
+        raise RuntimeError(f"{url} does not match the scoop manifest's {algo} {want}")
+    return hashlib.sha256(data).hexdigest()
+
+
+def spec_scoop(version_key: str) -> Callable[[str], SpecResult]:
+    """The current scoop bucket manifest's version, and each download's SHA256 as the pin's extras."""
+    pin = next(p for p in scoop_pins() if p["version"] == version_key)
+    bucket, app = pin["package"].split("/")
+
+    def fn(cur: str) -> SpecResult:
+        manifest = bv.http_json(
+            f"https://raw.githubusercontent.com/ScoopInstaller/{bucket.capitalize()}/master/bucket/{app}.json"
+        )
+        v = manifest["version"]
+        if v == cur or not bv.WRITE_MODE:
+            return v, {}
+        assets = scoop_manifest_assets(manifest)
+        if len(assets) != len(pin["sha256"]):
+            raise RuntimeError(f"scoop {app} {v} downloads {len(assets)} file(s); scoop-pins.json names {len(pin['sha256'])}")
+        return v, {key: scoop_asset_sha256(url, h) for key, (url, h) in zip(pin["sha256"], assets, strict=True)}
+
+    return fn
+
+
 def spec_python(cur: str) -> SpecResult:
-    # Patches only: a minor upgrade is a hand edit of PYTHON_VERSION, and this run then fills its checksum.
-    minor = ".".join(cur.split(".")[:2])
-    tag = bv.gh_latest("python/cpython", pattern=rf"^v{re.escape(minor)}\.\d+$")
+    # Patches only, unless the owner approves a new minor for this call.
+    minor = r"\d+\.\d+" if bv.approved("PYTHON_VERSION") else re.escape(".".join(cur.split(".")[:2]))
+    tag = bv.gh_latest("python/cpython", pattern=rf"^v{minor}\.\d+$")
     v = tag.lstrip("v")
     extras = {}
     if bv.WRITE_MODE:
@@ -456,13 +583,41 @@ def spec_vulkan(cur: str) -> SpecResult:
             f" -- pinning the oldest ({v}), since VULKAN_VERSION feeds both lanes"
         )
     extras = {}
+    if not bv.WRITE_MODE:
+        return v, extras
     # Stream-hash the tarball; LunarG's sdk/sha/<v>/linux/<tarball>.txt is the second source to compare by hand.
-    if v != cur and bv.WRITE_MODE:
+    if v != cur:
         url = f"https://sdk.lunarg.com/sdk/download/{v}/linux/vulkansdk-linux-x86_64-{v}.tar.xz"
         extras["VULKAN_SDK_SHA256"] = bv.sha256_of_url(url)
-        extras["VULKAN_RT_WINDOWS_ZIP_SHA256"] = bv.vulkan_rt_windows_zip_sha256(v)
-        extras["VULKAN_RT_WINDOWS_ARM64_ZIP_SHA256"] = bv.vulkan_rt_windows_zip_sha256(v, arch="ARM64")
+    rt = bv.vulkan_rt_windows_version(v)
+    if v != cur or rt != bv.read_env().get("VULKAN_RT_WINDOWS_VERSION"):
+        extras["VULKAN_RT_WINDOWS_VERSION"] = rt
+        extras["VULKAN_RT_WINDOWS_ZIP_SHA256"] = bv.vulkan_rt_windows_zip_sha256(rt)
+        extras["VULKAN_RT_WINDOWS_ARM64_ZIP_SHA256"] = bv.vulkan_rt_windows_zip_sha256(rt, arch="ARM64")
     return v, extras
+
+
+_VULKAN_WINDOWS_VERSIONS = "https://vulkan.lunarg.com/sdk/versions/windows.json"
+
+
+def vulkan_rt_zip_url(v: str, arch: str = "X64") -> str:
+    """LunarG's Runtime Components zip: x64 under windows/, ARM64 under warm/."""
+    return f"https://sdk.lunarg.com/sdk/download/{v}/{'windows' if arch == 'X64' else 'warm'}/VulkanRT-{arch}-{v}-Components.zip"
+
+
+def vulkan_rt_windows_version(sdk_version: str) -> str:
+    """The newest Windows release <= sdk_version that serves both Runtime Components zips; point releases since 1.4.341.1 ship none."""
+    ceiling = bv._vkey(sdk_version)
+    versions = sorted((str(x) for x in bv.http_json(bv._VULKAN_WINDOWS_VERSIONS) if bv._vkey(str(x)) <= ceiling),
+                      key=bv._vkey, reverse=True)
+    tried = []
+    for v in versions:
+        missing = [arch for arch in ("X64", "ARM64") if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]
+        if not missing:
+            return v
+        tried.append(f"{v} (404: {'/'.join(missing)})")
+    raise RuntimeError(f"no LunarG Windows release <= {sdk_version} in {bv._VULKAN_WINDOWS_VERSIONS} "
+                       f"serves both VulkanRT Components zips; tried {'; '.join(tried) or 'nothing'}")
 
 
 def vulkan_rt_windows_zip_sha256(v: str, arch: str = "X64") -> str:
@@ -474,7 +629,7 @@ def vulkan_rt_windows_zip_sha256(v: str, arch: str = "X64") -> str:
     except Exception:  # noqa: BLE001 — fall back to hashing the zip itself
         text = ""
     m = re.search(rf"^([0-9a-fA-F]{{64}})\s+{re.escape(name)}\s*$", text, re.MULTILINE)
-    return m.group(1).lower() if m else bv.sha256_of_url(f"https://sdk.lunarg.com/sdk/download/{v}/{platform}/{name}")
+    return m.group(1).lower() if m else bv.sha256_of_url(bv.vulkan_rt_zip_url(v, arch))
 
 
 def spec_abseil(cur: str) -> SpecResult:
@@ -535,6 +690,65 @@ def spec_android_ndk(cur: str) -> SpecResult:
     if not versions:
         raise RuntimeError("no stable ndk;* package in repository2-3.xml")
     return max(versions, key=lambda v: tuple(int(x) for x in v.split("."))), {}
+
+
+def android_cmdline_tools_builds(xml: str) -> dict[str, str]:
+    """Linux commandlinetools build -> its published sha1, for every stable (channel-0, X.Y) cmdline-tools package."""
+    out = {}
+    for m in re.finditer(r'<remotePackage path="cmdline-tools;(\d+(?:\.\d+)*)">(.*?)</remotePackage>', xml, re.DOTALL):
+        if '<channelRef ref="channel-0"/>' not in m.group(2):
+            continue
+        a = re.search(r'<checksum type="sha1">([0-9a-f]{40})</checksum>\s*<url>commandlinetools-linux-(\d+)_latest\.zip</url>',
+                      m.group(2))
+        if a:
+            out[a.group(2)] = a.group(1)
+    return out
+
+
+def spec_android_sdk(cur: str) -> SpecResult:
+    """The newest stable commandlinetools build; its sha256 is measured from a download that must match Google's sha1."""
+    builds = android_cmdline_tools_builds(bv.http_text(_NDK_REPOSITORY_XML))
+    if not builds:
+        raise RuntimeError(f"no stable cmdline-tools;X.Y linux archive in {_NDK_REPOSITORY_XML}")
+    v = max(builds, key=int)
+    extras = {}
+    if v != cur and bv.WRITE_MODE:
+        url = f"https://dl.google.com/android/repository/commandlinetools-linux-{v}_latest.zip"
+        extras["ANDROID_CMDLINE_TOOLS_SHA256"] = bv.sha256_of_url_checked(url, "sha1", builds[v])
+    return v, extras
+
+
+_ADOPTIUM_RELEASES = "https://api.adoptium.net/v3/info/available_releases"
+_ADOPTIUM_LATEST = "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?os=windows&architecture=x64&image_type=jdk"
+
+
+def temurin_jdk_zip_url(v: str) -> str:
+    """The zip Build-LitertLmBazel.ps1 builds from TEMURIN_JDK_WINDOWS_VERSION (21.0.5+11)."""
+    major = v.split(".")[0]
+    return (f"https://github.com/adoptium/temurin{major}-binaries/releases/download/jdk-{v.replace('+', '%2B')}/"
+            f"OpenJDK{major}U-jdk_x64_windows_hotspot_{v.replace('+', '_')}.zip")
+
+
+def spec_temurin_jdk_windows(cur: str) -> SpecResult:
+    """Adoptium's newest GA JDK of the pinned major; the sha256 is the release's .sha256.txt, which must agree with the API."""
+    major = cur.split(".")[0]
+    if bv.approved("TEMURIN_JDK_WINDOWS_VERSION"):
+        major = str(bv.http_json(_ADOPTIUM_RELEASES)["most_recent_feature_release"])
+    url = _ADOPTIUM_LATEST.format(major=major)
+    zips = [a for a in bv.http_json(url) if str(a.get("binary", {}).get("package", {}).get("name", "")).endswith(".zip")]
+    if len(zips) != 1:
+        raise RuntimeError(f"{url} lists {len(zips)} jdk zips, expected exactly one")
+    v = str(zips[0]["release_name"]).removeprefix("jdk-")
+    package = zips[0]["binary"]["package"]
+    if package["link"] != temurin_jdk_zip_url(v):
+        raise RuntimeError(f"Temurin {v} is served at {package['link']}, not at the URL the build derives: {temurin_jdk_zip_url(v)}")
+    extras = {}
+    if v != cur and bv.WRITE_MODE:
+        published = bv.http_text(temurin_jdk_zip_url(v) + ".sha256.txt").split()[0].lower()
+        if published != str(package["checksum"]).lower():
+            raise RuntimeError(f"Temurin {v}: .sha256.txt says {published}, the Adoptium API {package['checksum']}")
+        extras["TEMURIN_JDK_WINDOWS_X64_SHA256"] = published
+    return v, extras
 
 
 def litecore_version_from_litert(text: str) -> str | None:

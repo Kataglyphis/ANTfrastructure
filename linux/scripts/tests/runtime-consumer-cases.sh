@@ -71,7 +71,9 @@ $(_extract _consumer_contract_verdicts)"
 _CC_PROBE_FNS="$(_extract _consumer_contract_probe)
 $(_extract _consumer_ort_env_probe)
 $(_extract _consumer_test_runtimes_probe)
-$(_extract _consumer_gnu_time_probe)"
+$(_extract _consumer_gnu_time_probe)
+$(_extract _consumer_image_tools_probe)
+$(_extract _consumer_app_tools_probe)"
 
 _CC_HOST_TOOL_BIN="${_FN_CACHE}/host tool bin"
 _CC_HOST_TOOL_MARK="${_FN_CACHE}/host-tool-executed"
@@ -408,7 +410,10 @@ $(_extract _consumer_emulator_verdict)
 $(_extract _consumer_cargo_qa_verdict)
 $(_extract _consumer_versioned_contract_verdict)
 $(_extract _consumer_free_threaded_verdict)
-$(_extract _consumer_gnu_time_verdict)"
+$(_extract _consumer_gnu_time_verdict)
+$(_extract _rt_tool_pin)
+$(_extract _consumer_image_tool_want)
+$(_extract _consumer_image_tool_verdict)"
 # _cc_tr <probe> <arch> <row>
 _cc_tr() {
   CC_PROBE="$1" CHROME_FOR_TESTING_VERSION=154.0.8037.92 ANDROID_EMULATOR_VERSION=37.2.12 ANDROID_EMULATOR_API=35 \
@@ -604,3 +609,62 @@ t_case "unknown and empty symptom rows retain the fallback diagnostic"
 for _row in unknown ""; do
   t_assert_eq "no symptom recorded for this row" "$(bash -c 'source "$1"; _consumer_contract_symptom "$2"' _ "${SMOKE%/*}/runtime-consumer-contract.sh" "${_row}")"
 done
+
+# The pinned consumer tools (CON105, 137, 145, 190, 197, 214, 239, 287, 312, 321, 335).
+_CC_TOOL_ROWS="auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build"
+_CC_TOOLS_OK='FACT android-payload-off no
+FACT auditwheel auditwheel=6.8.2 patchelf=0.19.3.0 cli=yes
+FACT rust-codegen cargo-expand=1.0.129 cxxbridge=1.0.205 expand=yes bridge=yes
+FACT slangc-present yes
+FACT slangc 2026.23.1 wgsl=yes
+FACT googletest 1.18.0 configure=yes
+FACT playwright-present yes
+FACT playwright 1.65.3 chromium=pw-42 firefox=pw-42
+FACT appimage-inspect list=yes refuse=yes extract=yes
+FACT libsecret yes
+FACT mingw-present yes
+FACT mingw pe=yes rust-std=yes
+FACT flet-build-present yes
+FACT flet-build 1.1.4 prereqs=ok'
+_cc_tool() {
+  PY_AUDITWHEEL_VERSION=6.8.2 PY_PATCHELF_VERSION=0.19.3.0 CARGO_EXPAND_VERSION=1.0.129 CXXBRIDGE_CMD_VERSION=1.0.205 \
+    SLANG_VERSION=2026.23.1 GOOGLETEST_VERSION=1.18.0 PY_PLAYWRIGHT_VERSION=1.65.3 FLET_BUILD_VERSION=1.1.4 _cc_tr "$@"
+}
+
+t_case "the host-run probe prints every fact the tool rows read"
+for _f in auditwheel rust-codegen slangc-present slangc googletest playwright-present playwright appimage-inspect libsecret \
+          mingw-present mingw flet-build-present flet-build; do
+  t_assert_contains "${_CC_RAW}" "FACT ${_f} " "the ${_f} fact is printed"
+done
+for _r in ${_CC_TOOL_ROWS}; do
+  t_assert_contains " ${_CONSUMER_CONTRACT_ROWS} " " ${_r} " "the shipped-image smoke asserts ${_r}"
+done
+
+t_case "an image with every tool at its pin holds all nine rows on amd64"
+_out="$(_cc_tool "${_CC_TOOLS_OK}" amd64 "${_CC_TOOL_ROWS}")"
+for _r in ${_CC_TOOL_ROWS}; do
+  t_assert_contains "${_out}" "OK ${_r} " "${_r}"
+done
+t_assert_contains "${_out}" "ASSERTED 9"
+
+t_case "a tool off its pin, or one that does not run, is BAD (mutation)"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc 2026.23.1/slangc 2026.17.0}" amd64 slangc)" \
+  'BAD slangc the image reports "2026.17.0 wgsl=yes", the contract is "2026.23.1 wgsl=yes"' "the Vulkan SDK's slangc is not the pin"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/firefox=pw-42/firefox=error:TargetClosedError}" amd64 playwright)" "BAD playwright"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/configure=yes/configure=no}" amd64 googletest)" "BAD googletest"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/refuse=yes/refuse=no}" amd64 appimage-inspect)" "BAD appimage-inspect"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/prereqs=ok/prereqs=x86_64:libpython}" amd64 flet-build)" "BAD flet-build"
+t_assert_contains "$(_cc_tool 'FACT other yes' arm64 libsecret)" "NOFACT libsecret no FACT libsecret line"
+
+t_case "riscv64 exempts slangc and playwright, arm64 and riscv64 exempt mingw and flet-build, each re-checked"
+for _c in riscv64:slangc riscv64:playwright arm64:mingw riscv64:mingw arm64:flet-build riscv64:flet-build; do
+  _row="${_c#*:}"
+  t_assert_contains "$(_cc_tool "FACT ${_row}-present no" "${_c%%:*}" "${_row}")" "EXEMPT ${_row}" "${_c}"
+  t_assert_contains "$(_cc_tool "FACT ${_row}-present yes" "${_c%%:*}" "${_row}")" "STALE ${_row}" "${_c}: present again"
+done
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc-present yes/slangc-present no}" amd64 slangc)" "OK slangc" \
+  "amd64 has no exemption: its row reads the slangc fact itself"
+
+t_case "flet-build skips only where the Android payload is off"
+t_assert_contains "$(_cc_tool $'FACT android-payload-off yes\nFACT flet-build none' amd64 flet-build)" "SKIP flet-build"
+t_assert_contains "$(_cc_tool $'FACT android-payload-off no\nFACT flet-build none' amd64 flet-build)" "BAD flet-build"

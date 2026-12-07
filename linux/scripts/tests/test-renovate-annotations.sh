@@ -76,7 +76,7 @@ t_assert_fails test "${COUNTS% *}" = "0"
 
 t_case "the SOURCE OF TRUTH keys whose consumers Renovate already sees are visible"
 # Consumers repeat these keys in files Renovate's own managers read, so the key itself must be visible too.
-for _want in ruff microsoft/onnxruntime microsoft/onnxruntime-genai \
+for _want in ruff onnxruntime onnxruntime-genai \
              pytorch/pytorch pytorch/vision; do
   t_assert_contains "${ROWS}" "${_want}=" "${_want} must be visible to Renovate"
 done
@@ -120,5 +120,31 @@ t_case "every annotated value is valid under the versioning Renovate reads it wi
 # An invalid value is skipped, never reported as behind: ROCM_VERSION=10.0 under semver hid TheRock 10.1.
 UNREADABLE="$(_probe unreadable)"
 t_assert_eq "" "${UNREADABLE}" "values Renovate would skip as invalid; add versioning= to their annotation"
+
+t_case "a quality tool pinned twice is approval-gated in both files, so an apply never moves one copy"
+# ty moved alone in quality/pyproject.toml while TY_VERSION waited for approval, and python-static refused the pair.
+SPLIT="$(python3 - "${CFG_FILE}" "${TOOL_FILE}" "${HUB}/quality/pyproject.toml" <<'PY'
+import json
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+cfg = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+pin_text = Path(sys.argv[2]).read_text(encoding="utf-8")
+pins = {m.group(1).lower().replace("_", "-") for m in re.finditer(r"^([A-Z0-9_]+)_VERSION=", pin_text, re.MULTILINE)}
+project = tomllib.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))["project"]
+deps = {re.split(r"[=<>!~\[ ]", d, maxsplit=1)[0].lower() for d in project["dependencies"]}
+
+
+def gated(name: str) -> bool:
+    return any(r.get("dependencyDashboardApproval") and "quality/pyproject.toml" in r.get("matchFileNames", [])
+               and name in r.get("matchDepNames", [name]) for r in cfg.get("packageRules", []))
+
+
+print(" ".join(sorted(n for n in pins & deps if not gated(n))))
+PY
+)"
+t_assert_eq "" "${SPLIT}" "quality deps twinned in tool-pins.env without an approval rule on the pyproject copy"
 
 t_summary

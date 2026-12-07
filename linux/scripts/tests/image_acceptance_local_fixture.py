@@ -166,7 +166,7 @@ class LocalFixture:
         flags += ['CROSS_BUILD_PLATFORM=linux/amd64', 'CROSS_NVIDIA_SBSA=' + ('1' if self.arch == 'arm64' else '0'),
                   'ENABLE_DEEPSTREAM=' + ('true' if self.arch == 'amd64' else 'false'), 'ENABLE_TENSORRT=true',
                   'ENABLE_ROCM_ASAN=false', 'BUILD_TYPE=Release', 'TORCH_APP_MODE=all', 'CROSS_BUILDKIT_KEEP_GB=120',
-                  'ONNX_PACKAGE=onnxruntime-gpu', 'PYTORCH_EXTRA=pytorch-cu130', 'RUNTIME_WHEELS_SOURCE=export',
+                  'ONNX_PACKAGE=onnxruntime-gpu', 'PYTORCH_EXTRA=pytorch-' + RUNTIME.PYTORCH_CUDA_INDEX, 'RUNTIME_WHEELS_SOURCE=export',
                   'CROSS_IMAGE_PRUNE=0', 'PRUNE_DUP_CACHEMOUNTS=0',
                   'ARTIFACT_CONTEXT_ROOT=' + str(context).removesuffix('-' + self.arch),
                   'RUNTIME_ANDROID_PIN_' + self.arch + '=' + self.parent_reference]

@@ -130,13 +130,14 @@ strip_cross_wheels() {
   command -v uv >/dev/null 2>&1 || return 0
   declare -F _resolve_media_strip_bin >/dev/null 2>&1 || return 0
   local strip_bin; strip_bin="$(_resolve_media_strip_bin 2>/dev/null || printf 'strip')"
-  local whl tmp unpacked packed
+  local whl tmp unpacked packed first_so
   for whl in "${WHEELS_DIR}"/*.whl; do
     [ -f "${whl}" ] || continue
     case "${whl}" in *-none-any.whl) continue ;; esac
     tmp="$(mktemp -d)"
     if wheel_archive_run unpack "${whl}" "${tmp}/u" _repair_wheel_uv run python \
-       && find "${tmp}/u" -type f \( -name '*.so' -o -name '*.so.*' \) -print -quit 2>/dev/null | grep -q .; then
+       && first_so="$(find "${tmp}/u" -type f \( -name '*.so' -o -name '*.so.*' \) -print -quit 2>/dev/null)" \
+       && [ -n "${first_so}" ]; then
       apply_shared_library_action "${tmp}/u" "" 2 '*.so' '*.so.*' "${strip_bin}" --strip-all
       unpacked="$(first_match "${tmp}/u" -mindepth 1 -maxdepth 1 -type d)"
       mkdir -p "${tmp}/p"   # `wheel pack -d` does NOT create its dest dir
@@ -177,7 +178,7 @@ echo "Running auditwheel repair on native wheels..."
 REPAIRED_WHEELS_DIR="${WHEELS_DIR}/repaired"
 
 # Pinned: auditwheel rewrites the shipped ELF headers, so one commit must graft the same RPATHs.
-uv pip install "auditwheel==${PY_AUDITWHEEL_VERSION:-6.7.0}" "patchelf==${PY_PATCHELF_VERSION:-0.19.1.0}"
+uv pip install "auditwheel==${PY_AUDITWHEEL_VERSION:?repair-wheels.sh: PY_AUDITWHEEL_VERSION unset}" "patchelf==${PY_PATCHELF_VERSION:?repair-wheels.sh: PY_PATCHELF_VERSION unset}"
 runtime_ld_path="$(find /opt /usr/local -type d \( -name 'lib*' -o -name '*linux-gnu*' \) 2>/dev/null | sort -u | paste -sd ':' - || true)"
 export LD_LIBRARY_PATH="${runtime_ld_path}:${LD_LIBRARY_PATH:-}"
 
@@ -190,6 +191,10 @@ shopt -s nullglob
 for wheel in "${WHEELS_DIR}"/*.whl; do
   case "$(basename "${wheel}")" in
     *none-any.whl)
+      cp "${wheel}" "${REPAIRED_WHEELS_DIR}/"
+      ;;
+    # A repair would graft the image's ROCm, or this stage's pthread OpenBLAS, into the wheel: docs/linux-accelerator-images.md#the-amd64-cpu-torch-runs-on-openmp-openblas
+    *+rocm* | *+openblas*)
       cp "${wheel}" "${REPAIRED_WHEELS_DIR}/"
       ;;
     *)

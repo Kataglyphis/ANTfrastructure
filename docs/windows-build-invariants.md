@@ -437,7 +437,7 @@ endpoint, so CMake reported clang-cl broken. Do not regress any of these:
 - **The cache's endpoints, bucket, region, chain and key are env secret mounts, never an
   ARG or ENV (2026-10-20).** BuildKit writes an ARG's value into the image history, so an
   ARG is a leak too; the static lint refuses one, and the history gate refuses an image
-  whose history names one. Every compiling RUN mounts all eight (`Get-BkSccacheSecretMount`),
+  whose history names one. Every compiling RUN mounts all nine (`Get-BkSccacheSecretMount`),
   the base's preseed RUN the WebDAV one as `VULKAN_PRESEED_ENDPOINT`. Never "restore" one
   as an empty ENV: that is the shape that leaked. `SCCACHE_FORCE_LOCAL`, which names no
   host, stays an ARG with no default.
@@ -836,7 +836,9 @@ figure is for the `X86;AArch64;NVPTX` build; with AMDGPU it is unmeasured.
 `WindowsMeson.Common.psm1` since #134 — a merge-lane leaf module, NOT in the
 shared `buildmods` closure) — the Anubis anti-scraper in front of
 those hosts answers browser UAs without JS with an HTTP-200 HTML challenge
-page, which is exactly what the shared `Invoke-DownloadWithRetry` sends.
+page, which is exactly what the shared `Invoke-DownloadWithRetry` sends by default.
+SourceForge does the same to that agent, so `Install-Nsis.ps1` passes
+`-UserAgent 'kataglyphis-build'`; Anubis needs curl's own agent, so the wraps keep their helper.
 Also strip `.git` from GitLab `/-/archive/` URLs (with it, GitLab serves
 HTML even to curl). Both burned a merge run each on 2026-08-17; do not
 "unify" wrap fetching back onto the shared helper.

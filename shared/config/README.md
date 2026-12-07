@@ -350,3 +350,27 @@ modes the two share. No hub suite runs the PowerShell half; OmniAccelerANT's
 compile include tree. Keep it exact and use the API table/environment that own the
 sessions; the lifecycle and error contract is in
 [the consumer image contract](../../docs/consumer-image-contract.md#amds-plugin-migraphx-ep).
+
+`install-paths-native` tells a C++ program where its files are. It finds the program's own
+folder and the install root beside it. The consumer names the marker folder, such as `Resources`.
+That root comes before the working directory. It also gives the per-user cache and log folders:
+`%LOCALAPPDATA%` on Windows, XDG elsewhere. A relative XDG value counts as unset. The consumer
+passes its app name. `test-install-paths.sh` checks it as C++17 with fatal warnings.
+
+`utf8-path-native` turns a path into UTF-8 text or bytes, for a log line, GLib or a Rust bridge.
+On Windows `path::string()` gives the ANSI code page instead, and without exceptions MSVC aborts on
+a name that code page cannot hold. `narrow_path` gives that ANSI name only when it exists, for an
+API that takes `char` only. `test-utf8-path.sh` checks it as C++17 and C++23.
+
+`usable-cpus-native` counts the CPUs a thread rule may use, as `shared/contracts/usable-cpus.json`
+defines them. It reads the affinity mask and, on Linux, every cgroup v2 quota up to the root.
+`test-usable-cpus-native.sh` replays each contract case.
+
+`file-read-native` reads a file without throwing or hanging. It refuses a directory, a device and,
+on Windows, a name such as `con` that opens the console. `read_text` and `read_bytes` give the exact
+bytes. `test-file-read.sh` checks it.
+
+`log-level-native` is a log's threshold policy. It names the levels `trace`, `debug`, `info`, `warning`,
+`error` and `off`, and it parses them ignoring case. Its defaults are warning in a release build and trace
+otherwise, and a valid environment value overrides them. It holds no logger: each consumer wires its own
+backend, spdlog in both C++ repos. `test-log-level.sh` checks it.

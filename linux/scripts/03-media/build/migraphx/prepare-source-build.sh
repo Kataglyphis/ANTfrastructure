@@ -20,6 +20,7 @@ grep -F "abseil/abseil-cpp@${MIGRAPHX_WINDOWS_ABSEIL_VERSION} " "${work}/source/
 grep -F "google/protobuf@v${MIGRAPHX_WINDOWS_PROTOBUF_VERSION} " "${work}/source/requirements.txt"
 grep -F "ROCm/composable_kernel@${MIGRAPHX_CK_COMMIT} --cmake subdir" "${work}/source/requirements.txt"
 grep -Fx "ROCm/rocm-cmake@${MIGRAPHX_ROCM_CMAKE_COMMIT} --build" "${work}/source/requirements.txt"
+grep -F "ROCm/rocmlirTriton@${MIGRAPHX_ROCMLIR_COMMIT} " "${work}/source/requirements.txt"
 migraphx_prepare_rocm_cmake "${work}" "${rocm_cmake_archive}"
 clang_root='' gcc_root=''
 migraphx_compiler_setup clang_root gcc_root "${work}/compiler.txt"

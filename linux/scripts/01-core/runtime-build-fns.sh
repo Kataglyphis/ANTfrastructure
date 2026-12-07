@@ -170,6 +170,7 @@ append_wrapper_build_args() {
     --build-arg "TARGET_ARCH=${arch}"
     --build-arg "TORCH_APP_MODE=${TORCH_APP_MODE:-all}"
     --build-arg "BUILD_TYPE=${BUILD_TYPE:-Release}"
+    --build-arg "BUILD_MEM_DIVISOR=$(cross_build_mem_divisor)"
     --build-arg "BUILD_DATE=${_prov_date}"
     --build-arg "VCS_REF=${_prov_ref}"
   )
@@ -180,8 +181,10 @@ append_wrapper_build_args() {
     _append_wheels_image_args _awba_out "${arch}" || return 1
   fi
   # Overrides pass only when set; a GPU wrapper defaults to its GPU pair, since the CPU defaults fail its gates.
-  local _onnx_pkg="${ONNX_PACKAGE:-}" _torch_extra="${PYTORCH_EXTRA:-}" _pair
-  _pair="$(runtime_gpu_backend_pair)"
+  local _onnx_pkg="${ONNX_PACKAGE:-}" _torch_extra="${PYTORCH_EXTRA:-}" _pair=''
+  if [ -z "${_onnx_pkg}" ] || [ -z "${_torch_extra}" ]; then
+    _pair="$(runtime_gpu_backend_pair)" || return 1
+  fi
   if [ -n "${_pair}" ]; then
     : "${_onnx_pkg:=${_pair% *}}" "${_torch_extra:=${_pair#* }}"
   fi
@@ -217,10 +220,14 @@ _append_wheels_image_args() {
   return 0
 }
 
-# "<ONNX_PACKAGE> <PYTORCH_EXTRA>" for a GPU wrapper (rocm takes the CPU ORT: its MIGraphX EP is the plugin), empty for CPU; assemble-torch-app.sh enforces the ROCm torch pin.
+# "<ONNX_PACKAGE> <PYTORCH_EXTRA>" for a GPU wrapper (rocm takes the CPU ORT: its MIGraphX EP is the plugin), empty for CPU; the rocm torch is the chain's own build.
 runtime_gpu_backend_pair() {
   if [ "${ENABLE_NVIDIA:-false}" = "true" ]; then
-    printf '%s' 'onnxruntime-gpu pytorch-cu130'
+    if [ -z "${PYTORCH_CUDA_INDEX:-}" ]; then
+      printf '%s\n' 'ERROR: PYTORCH_CUDA_INDEX is unset; versions.env names the CUDA torch line the nvidia wrapper installs' >&2
+      return 1
+    fi
+    printf '%s' "onnxruntime-gpu pytorch-${PYTORCH_CUDA_INDEX}"
   elif [ "${ENABLE_AMD:-false}" = "true" ]; then
     printf '%s' 'onnxruntime pytorch-rocm10'
   fi

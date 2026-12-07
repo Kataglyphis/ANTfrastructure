@@ -457,6 +457,22 @@ bare, because its two plugin crates are cdylibs
 The first build populates the cache; subsequent `--no-cache` rebuilds and
 version bumps reuse unchanged object files.
 
+**The last uncached media compiles.** The shim lives in its own small module. Only the GStreamer and FFmpeg
+RUNs mount it, so no other media RUN rebuilds when it changes. Each site:
+
+| Site | How it reaches sccache |
+|---|---|
+| dav1d, x264 (meson) | the clang-cl shim as the C and C++ compiler, as GStreamer does |
+| PyAV and its twin (setuptools) | a cl shim first on the path, with setuptools told to take the compiler from it |
+| apache-tvm-ffi and its twin (scikit-build-core) | the Ninja generator, as a Visual Studio one ignores a launcher, and the compiler launchers |
+| GenAI's CUDA files | `GENAI_CUDA_LAUNCHER`, mapped inside that RUN only, as OpenCV's is |
+| llguidance (cargo) | sccache as the rustc wrapper; the crates are cached, its own cdylib is not |
+| arm64 Vulkan validation layers | the dependencies' RUN now starts, reports and drains its own server |
+
+Each sccache use needs a remote backend, like the rest. tvm-ffi's Ninja does not, so both cases build alike.
+The compile-cache routing suite proves the wiring. Only a chain proves hits; the next Windows chain is
+that measurement.
+
 The host cache initializer and CMake build setup share one `SCCACHE_MAX_JOBS`
 defaulting helper. Each caller keeps its own activation point and log message;
 both preserve an explicit limit and fill an absent or empty value from the CPU count.
@@ -832,6 +848,24 @@ build host, so the shared level speaks S3 instead.
   L1 (s3): …`. Hits on L1 are compiles another host paid for, so a fresh host's first chain proves
   the shared level by `grep 'sccache-levels|'` over its logs: L1 hits well above 0, and its misses
   close to the RUN's real misses.
+- **A RUN given the S3 level must use it.** `Complete-SccacheServerSession` reads the stats before
+  `--stop-server` (`Get-SccacheS3Check`). After the server log dump it throws
+  `sccache-s3-check| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)`.
+  That happens when a compiling RUN shows no level stats, no `(s3)` level, unparseable stats, a
+  silent level 1 after level-0 misses, or any failed level-1 write. This lane re-uploads no failed
+  write, so one is enough. A level the server would not start with is recorded in
+  `KATAGLYPHIS_SCCACHE_S3_DROPPED`, and the reason names it. The reasons match the Linux drain's:
+  [`build-cache-tiers.md` § The S3 level check](build-cache-tiers.md#the-s3-level-check).
+- **Configured means a bucket in the RUN.** The driver passes it only after its TCP probe.
+  `Clear-UnreachableSccacheEndpoint` removes one this RUN cannot reach or has no key for. Both are
+  decisions, so the check prints `sccache-s3-check| no S3 level configured for this RUN; webdav only`
+  and passes. A bucket without WebDAV is the only backend and keeps no level counters; the check
+  notes `the S3 level is the only level; nothing to compare`.
+- **The opt-out is `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0`** (or `off`, `false`, `no`). In a RUN's
+  process environment it turns the failure into a `sccache-s3-check| WARN …` warning.
+  `Build-Buildkit.ps1` reads it as a host setting and `Get-BkSccacheConfig` hands it to every
+  sccache RUN as one more env secret, only with the S3 level. A secret is no cache key, so flipping
+  it re-keys nothing; adding the mount re-keyed the 16 RUNs once.
 
 **Measured end to end on 2026-10-15** (BuildKit probe on `bk-windows-toolchain`, sccache 0.18.0,
 clang-cl, 20 fresh one-function C files, the real key as env secrets):
@@ -853,7 +887,7 @@ stored as the secret.
 **No setting enters an argument, a layer, a build record or the image history (2026-10-20).**
 `Get-BkSccacheConfig` turns each setting into an env-sourced BuildKit secret: the driver sets
 `KATAGLYPHIS_BK_<NAME>` in its own process and passes `--secret id=<name in lower case>,env=KATAGLYPHIS_BK_<NAME>`,
-the key as `id=sccache_s3_key_id` and `id=sccache_s3_secret`. Every sccache RUN mounts all eight
+the key as `id=sccache_s3_key_id` and `id=sccache_s3_secret`. Every sccache RUN mounts all nine
 as their sccache names (`--mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT`, …,
 `env=AWS_ACCESS_KEY_ID`); `Get-BkSccacheSecretMount` is the list. A setting this run leaves out
 is not passed, and its mount is skipped. Probed on this host:
@@ -958,7 +992,7 @@ every sccache stage once, and the chain after 2026-10-20 re-keys them again, fro
 scoop layer on. Those stages compile warm from level 0.
 
 Tests: `BuildDriver.SccacheLevels.Tests.ps1` (the config, the secrets, and every one of the
-16 sccache RUNs carrying all eight mounts and no ARG of them), `Build.SccacheEndpointProbe.Tests.ps1`
+16 sccache RUNs carrying all nine mounts and no ARG of them), `Build.SccacheEndpointProbe.Tests.ps1`
 (§ the S3 level), `SourceBuild.SccacheUploadDrain.Tests.ps1`, and the publish gate's
 credential cases.
 
@@ -1038,7 +1072,7 @@ now forwards it at run time:
 **Why each RUN mounts them.** A secret mount belongs to one RUN, so each of the 16
 compiling RUNs (the seven of `Dockerfile.media-builder`, the three of the merge stage,
 `patched-llvm`, two each in `rocm-migraphx` and `torch-rocm-wheels`, one in `rocm-llama`)
-mounts all eight; the litert wheel RUN, which compiles nothing, mounts the WebDAV one for
+mounts all nine; the litert wheel RUN, which compiles nothing, mounts the WebDAV one for
 Bazel's remote cache. A setting the driver does not pass is simply absent in the RUN,
 which is what the ARG without a default meant (sccache 0.18 ignores an empty value, and
 `Test-SccacheRemoteConfigured` treats one as unset). A missed RUN would compile uncached

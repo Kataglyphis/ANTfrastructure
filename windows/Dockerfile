@@ -24,7 +24,7 @@ ENV ORT_LIB_LOCATION=$ONNX_ROOT\lib `
     ORT_DYLIB_PATH=$ONNX_ROOT\bin\onnxruntime.dll
 
 # Server Core has no Vulkan loader; rocm already installed one and the zip is x64 only, so both skip.
-ARG VULKAN_VERSION=1.4.363.0
+ARG VULKAN_RT_WINDOWS_VERSION=1.4.363.0
 ARG VULKAN_RT_WINDOWS_ZIP_SHA256=a25a927aa8b9f0371048f1861cf88ac3b9bc9b1fb332c42d897c8ab32695769a
 COPY windows\scripts\host\Install-VulkanLoader.ps1 C:\temp\scripts\
 RUN --mount=type=bind,source=windows/scripts/modules/WindowsContainerImage.Common.psm1,target=C:\temp\scripts\modules\WindowsContainerImage.Common.psm1 `
@@ -39,7 +39,7 @@ ARG WIX_FIREWALL_EXT_VERSION=7.0.1
 RUN & 'C:\WiX\wix.exe' extension add --global "WixToolset.Firewall.wixext/$env:WIX_FIREWALL_EXT_VERSION"; `
     if ($LASTEXITCODE -ne 0) { throw "wix extension add WixToolset.Firewall.wixext/$env:WIX_FIREWALL_EXT_VERSION failed ($LASTEXITCODE)" }
 
-# The pinned NSIS precedes base's floating scoop copy on PATH, and NSISDIR keeps scoop's stubs out (BACKLOG CON302).
+# The image's only NSIS: base installs none, so a bump rebuilds this stage alone (BACKLOG CON302).
 ARG NSIS_VERSION=3.13
 ARG NSIS_WINDOWS_ZIP_SHA256=ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
 RUN --mount=type=bind,source=windows/scripts/host/Install-Nsis.ps1,target=C:\temp\nsis-install\Install-Nsis.ps1 `

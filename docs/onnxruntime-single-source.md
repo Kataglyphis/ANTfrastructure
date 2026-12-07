@@ -81,7 +81,7 @@ GPU variants, and its wheel.
 
 For a Windows DirectML hardware profile with an **explicit** device ID, run
 `python windows/scripts/diagnostics/verify-dxgi-adapter.py --vendor amd --index 0`
-(or `--vendor nvidia`) on the device. It checks that the selected `EnumAdapters1`
+(or `--vendor nvidia`, `--vendor intel`) on the device. It checks that the selected `EnumAdapters1`
 index is a physical GPU of that vendor. ONNX Runtime 1.31.0 uses that index when
 DirectML is registered with an explicit device ID; a preference-selected default
 is not proven by this check. Pair it with a model operator profile to prove execution.
@@ -263,11 +263,11 @@ anyway, one step later: `ffmpeg_ort_link_findings` requires
 
 ### OpenCV on Windows: the shim, the hook and the gate
 
-OpenCV 5.0.0 had two defects on every Windows lane:
+Line numbers below are at the 5.1.0 tag. OpenCV 5 has two defects on every Windows lane:
 
-- `modules/dnn/CMakeLists.txt:141` tests `HAVE_ONNXRUNTIME`, which `FindONNX`
+- `modules/dnn/CMakeLists.txt:136` tests `HAVE_ONNXRUNTIME`, which `FindONNX`
   never sets. dnn then downloaded its own ORT, FORCE-rewrote `ONNXRT_ROOT_DIR`
-  (`:279`) and re-ran FindONNX (`:287`). Evidence:
+  (`:274`) and re-ran FindONNX (`:282`). Evidence from the 5.0.0 build:
   `out/build-logs/rebuild-push-amd64-20260922-034439.log` lines 307666, 308144
   and 308502.
 - G-API's `dml_ep.cpp` compiled to a stub that throws. `FindONNX.cmake:93` looks
@@ -593,7 +593,8 @@ The **usable CPUs** are `max(1, floor(min(affinity, quota)))`:
 
 [`shared/contracts/usable-cpus.json`](../shared/contracts/usable-cpus.json) holds the cases, and
 `test-usable-cpus.sh` replays them through a reference rule. Each binding replays the same file:
-`genai-model-threads.py` in the hub (`usable_cpus`), and the consumers below at their next pin.
+`genai-model-threads.py` in the hub (`usable_cpus`), `shared/native/usable_cpus.hpp` for C++
+(`test-usable-cpus-native.sh`), and the consumers below at their next pin.
 
 | Consumer | Where | Since |
 | --- | --- | --- |
