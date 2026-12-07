@@ -47,6 +47,7 @@ _consumer_contract_symptom() {
     [gnu-time]='a peak-RSS measurement stops at "/usr/bin/time: No such file or directory" and needs a Python getrusage(RUSAGE_CHILDREN) wrapper instead, as BeschleunigerBallett'"'"'s module-build measurement did'
     [auditwheel]='the packaging driver warns "no auditwheel on PATH" and ships a linux_x86_64 wheel unrepaired, its host libraries ungrafted'
     [rust-codegen]='flutter_rust_bridge_codegen generate cargo-installs cargo-expand from crates.io, and a cxx build compiles cxxbridge-cmd through Corrosion, or fails offline'
+    [vulkan-dev]='a Vulkan consumer build stops at "fatal error: vulkan/vulkan.h: No such file or directory" or "Package vulkan was not found", and uid 1001 cannot apt-get libvulkan-dev'
     [slangc]='the Vulkan SDK'"'"'s slangc emits Texture2D t[64] as array<texture_2d<f32>, 64>, which WGSL forbids, and refuses NonUniformResourceIndex'
     [googletest]='a gtest configure fetches googletest-1.18.0.tar.gz from GitHub'"'"'s release assets, and three Windows jobs failed on it with HTTP 618'
     [playwright]='flutter_capture_console_errors.py stops at "No module named playwright", so the web lanes run no console capture and no Firefox or WebKit suite'
@@ -414,8 +415,6 @@ _consumer_contract_exempt() {
     arm64:android-emulator|riscv64:android-emulator) return 0 ;;
     # None of the three publishes a riscv64 binary, and the riscv64 lanes cross-build on amd64.
     riscv64:cargo-qa-tools) return 0 ;;
-    # Slang publishes x86_64 and aarch64 Linux builds; riscv64 keeps the Vulkan SDK's source-built slangc.
-    riscv64:slangc) return 0 ;;
     # Playwright publishes no riscv64 wheel or browser build.
     riscv64:playwright) return 0 ;;
     # OxidANT's Windows type check runs on amd64 only (owner, CON239).
@@ -433,7 +432,7 @@ _consumer_exempt_fact() {
   case "$1" in
     appimagetool) printf '%s' 'appimagetool-readable' ;;
     chrome|android-emulator|cargo-qa-tools) printf '%s' "$1" ;;
-    slangc|playwright|mingw|flet-build|esp32) printf '%s' "$1-present" ;;
+    playwright|mingw|flet-build|esp32) printf '%s' "$1-present" ;;
     *)            printf '%s' 'flutter-sdk' ;;
   esac
 }
@@ -465,6 +464,13 @@ if [ -n "${SLANGC:-}" ] && [ -x "${SLANGC}" ]; then
 else
   printf 'FACT slangc-present no\nFACT slangc none\n'
 fi
+_vc=no; _vpc="$(pkg-config --variable=pcfiledir vulkan 2>/dev/null)"
+if [ -n "${_vpc}" ] && command -v cc >/dev/null 2>&1; then
+  printf '%s\n' '#include <vulkan/vulkan.h>' 'int main(void) { uint32_t v = 0; return vkEnumerateInstanceVersion(&v) == VK_SUCCESS ? 0 : 1; }' > "${_it}/vk.c"
+  _vc="$(_yn sh -c 'cc "$1/vk.c" -o "$1/vk" $(pkg-config --cflags --libs vulkan)' _ "${_it}")"
+fi
+case "${_vpc}" in /opt/vulkan/*) _vpc=ours ;; '') _vpc=none ;; esac
+printf 'FACT vulkan-dev %s pc=%s compile=%s\n' "$(pkg-config --modversion vulkan 2>/dev/null || echo none)" "${_vpc}" "${_vc}"
 _gc=no
 if [ -f "${GOOGLETEST_SOURCE_DIR:-/nonexistent}/CMakeLists.txt" ] && command -v cmake >/dev/null 2>&1; then
   mkdir -p "${_it}/gt"
@@ -561,10 +567,12 @@ PROBE
 
 # <row>: the FACT line the shipped image must print for it, built from its pins.
 _consumer_image_tool_want() {
+  local _v
   case "$1" in
     auditwheel)   printf 'auditwheel=%s patchelf=%s cli=yes' "$(_rt_versions_env_pin PY_AUDITWHEEL_VERSION)" "$(_rt_versions_env_pin PY_PATCHELF_VERSION)" ;;
     rust-codegen) printf 'cargo-expand=%s cxxbridge=%s expand=yes bridge=yes' "$(_rt_tool_pin CARGO_EXPAND_VERSION)" "$(_rt_versions_env_pin CXXBRIDGE_CMD_VERSION)" ;;
-    slangc)       printf '%s wgsl=yes' "$(_rt_tool_pin SLANG_VERSION)" ;;
+    slangc)       printf '%s wgsl=yes' "$(_rt_versions_env_pin SLANG_VERSION)" ;;
+    vulkan-dev)   _v="$(_rt_versions_env_pin VULKAN_VERSION)"; printf '%s pc=ours compile=yes' "${_v%.*}" ;;
     googletest)   printf '%s configure=yes' "$(_rt_tool_pin GOOGLETEST_VERSION)" ;;
     playwright)   printf '%s chromium=pw-42 firefox=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
     appimage-inspect) printf 'list=yes refuse=yes extract=yes' ;;
@@ -607,7 +615,7 @@ _consumer_contract_row_verdict() {
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
-        auditwheel|rust-codegen|slangc|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|esp32)
+        auditwheel|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|esp32)
                        line="$(_consumer_image_tool_verdict "${row}" "${probe}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;

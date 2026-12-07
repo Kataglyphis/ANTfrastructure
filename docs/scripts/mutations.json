@@ -4202,8 +4202,8 @@
  {
   "id": "probe.jdk-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row ships an Android SDK with no JDK again: Gradle stops the whole lane and the gate says nothing"
  },
@@ -4242,16 +4242,16 @@
  {
   "id": "probe.appimagetool-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row lets an unreadable appimagetool ship again and the gate says nothing"
  },
  {
   "id": "probe.flatpak-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row from the list is how a contract stops being asserted without anything looking broken: the gate still passes, and the seven missing runtimes cost every consumer run ~1.9 GB again"
  },
@@ -6834,8 +6834,8 @@
  {
   "id": "probe.ort-crate-env-row",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": " web-lane-tools chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": " web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "replace": " web-lane-tools chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "G3 on the shipped Linux image: the row is the assertion"
  },
@@ -12686,8 +12686,8 @@
  {
   "id": "packaging.gtk4-contract-row-listed",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": " uv-cache-seed gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": " uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "replace": " uv-cache-seed gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
   "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
   "why": "the shipped-image smoke would never check GTK 4 as uid 1001 (CON129)"
  },
@@ -12718,8 +12718,8 @@
  {
   "id": "probe.gnu-time-row-listed",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": " gtk4-dev auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": " gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "replace": " gtk4-dev auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "without the row the shipped-image smoke never runs /usr/bin/time -v as the image user"
  },
@@ -74152,17 +74152,9 @@
   "why": "a tool off its pin, or one that fails its run, must read BAD, not OK because a fact line exists"
  },
  {
-  "id": "runtime-gates.consumer-tools-riscv64-slangc-exempt",
-  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "    riscv64:slangc) return 0 ;;\n",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "riscv64 has no Slang release; dropping the reviewed arm must turn its row red"
- },
- {
   "id": "runtime-gates.consumer-tools-exempt-rechecked-by-own-fact",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "    slangc|playwright|mingw|flet-build|esp32) printf '%s' \"$1-present\" ;;\n",
+  "find": "    playwright|mingw|flet-build|esp32) printf '%s' \"$1-present\" ;;\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "an exemption re-checked by another row's fact can never go STALE"
@@ -74574,6 +74566,78 @@
   "replace": "    if ($false) {\n        @{ Listing = '-encoders'; Expect = @('h264_qsv'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegLibvpl.Tests.ps1 -ResultFile logs/test-results/ffmpeg-libvpl-mutation.json",
   "why": "The smoke gate must check the QSV listings on every native lane."
+ },
+ {
+  "id": "runtime-gates.consumer-tools-riscv64-slangc-not-exempt",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    riscv64:playwright) return 0 ;;\n",
+  "replace": "    riscv64:slangc|riscv64:playwright) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "riscv64 builds slangc from source since the owner decision; an exemption arm back in the table would let a riscv64 image without it pass"
+ },
+ {
+  "id": "packaging.pinned-dev-tools-slang-source-required",
+  "target": "linux/scripts/06-packaging/install-pinned-dev-tools.sh",
+  "find": "  [ -f \"${stamp}\" ] || pdt_die \"Slang publishes no",
+  "replace": "  [ -f \"${stamp}\" ] || return 0; echo \"Slang publishes no",
+  "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
+  "why": "a riscv64 package stage whose android image carries no source build must stop, not ship without slangc"
+ },
+ {
+  "id": "packaging.pinned-dev-tools-slang-stamp-checked",
+  "target": "linux/scripts/06-packaging/install-pinned-dev-tools.sh",
+  "find": "  [ \"${got}\" = \"${want}\" ] || pdt_die \"${stamp} says",
+  "replace": "  true || pdt_die \"${stamp} says",
+  "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
+  "why": "a source build of another version, commit or arch must not be installed as the pin"
+ },
+ {
+  "id": "packaging.slang-source-commit-pinned",
+  "target": "linux/scripts/06-packaging/slang-source.sh",
+  "find": "  if [ \"${got}\" != \"$2\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-slang-source.sh",
+  "why": "a moved tag is a different source tree; only SLANG_SOURCE_COMMIT may be built"
+ },
+ {
+  "id": "packaging.slang-source-elf-arch-checked",
+  "target": "linux/scripts/06-packaging/slang-source.sh",
+  "find": "  [ \"${got}\" = \"${want}\" ] || { sls_err \"$1/bin/slangc is a",
+  "replace": "  true || { sls_err \"$1/bin/slangc is a",
+  "test": "bash linux/scripts/tests/test-slang-source.sh",
+  "why": "a cross build that silently produced a host binary would only fail at the package stage's emulated run, or not at all"
+ },
+ {
+  "id": "packaging.slang-source-release-decided-by-pin",
+  "target": "linux/scripts/06-packaging/slang-source.sh",
+  "find": "  [ -n \"${!key:-}\" ] || return 1\n",
+  "replace": "  [ -n \"${key}\" ] || return 1\n",
+  "test": "bash linux/scripts/tests/test-slang-source.sh",
+  "why": "the source build must run exactly where no SLANG_LINUX_<MACHINE>_SHA256 pins a release, or riscv64 ends with neither"
+ },
+ {
+  "id": "packaging.slang-source-cache-pin-gated",
+  "target": "linux/scripts/06-packaging/slang-source.sh",
+  "find": "  cmake_assert_compiler_cache_pin \"${build}\" \"${launcher}\"\n",
+  "replace": "  true\n",
+  "test": "bash linux/scripts/tests/test-slang-source.sh",
+  "why": "every compiling configure is gated on the cache launcher it was given (caching discipline rule 3)"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-vulkan-dev-ours",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "printf '%s pc=ours compile=yes' \"${_v%.*}\"",
+  "replace": "printf '%s pc=%s compile=yes' \"${_v%.*}\" /usr/lib/x86_64-linux-gnu/pkgconfig",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the vulkan.pc pkg-config resolves must be the SDK's under /opt/vulkan; Ubuntu's libvulkan-dev winning is the distro copy the owner rule forbids"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-vulkan-dev-dispatched",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "        auditwheel|rust-codegen|slangc|vulkan-dev|googletest|",
+  "replace": "        auditwheel|rust-codegen|slangc|googletest|",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a row the dispatcher does not route is a silently dropped consumer promise"
  },
  {
   "id": "gst.vp8-webrtcsink-keyframe-mode",

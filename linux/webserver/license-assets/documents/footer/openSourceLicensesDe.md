@@ -143,7 +143,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | chromedriver (amd64, arm64) | 158.0.8127.107 | [googlechromelabs.github.io/chrome-for-testing](https://googlechromelabs.github.io/chrome-for-testing/) | BSD 3-Clause (LICENSE.chromedriver and THIRD_PARTY_NOTICES.chromedriver in the zip) |
 | Android Emulator (amd64) | 37.2.12 | [developer.android.com/studio/run/emulator](https://developer.android.com/studio/run/emulator) | Android SDK License; Apache 2.0 (LICENSE), a QEMU derivative (GPLv2), per-component NOTICE.csv |
 | Android 15 (API 35) system image, Google APIs x86_64 (amd64) | 9 | [developer.android.com/studio/run/managing-avds](https://developer.android.com/studio/run/managing-avds) | Android SDK License; AOSP components under their own licences (NOTICE.txt in the image), the kernel GPLv2 |
-| Slang (`slangc`, amd64, arm64) | 2026.23.1 | [github.com/shader-slang/slang](https://github.com/shader-slang/slang) | Apache 2.0 with LLVM exception |
+| Slang (`slangc`; riscv64 built from source) | 2026.23.1 | [github.com/shader-slang/slang](https://github.com/shader-slang/slang) | Apache 2.0 with LLVM exception |
 | googletest source (`GOOGLETEST_SOURCE_DIR`) | 1.18.0 | [github.com/google/googletest](https://github.com/google/googletest) | BSD 3-Clause |
 | espup (`/opt/esp32`, amd64, arm64) | v0.19.0 | [github.com/esp-rs/espup](https://github.com/esp-rs/espup) | MIT or Apache 2.0 |
 | espflash (`/opt/esp32/bin`, amd64, arm64) | v4.6.0 | [github.com/esp-rs/espflash](https://github.com/esp-rs/espflash) | MIT or Apache 2.0 |

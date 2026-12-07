@@ -171,6 +171,21 @@ Owner decisions of 2026-12-07.
   ESP-IDF's `install.sh` runs on a `PATH` without the image's venvs.
 - CON308 is closed: OmniAccelerANT and OxidANT both replay `openai-tool-calls.json`.
 
+## 2026-12-07 — riscv64 builds slangc from source, and a vulkan-dev contract row
+
+- Owner decision: riscv64 builds `slangc` at `SLANG_VERSION` from source. `slang-source.sh` runs in a new
+  `slang-source` stage of `Dockerfile.android`. It clones tag `v${SLANG_VERSION}`, refuses any commit but the new
+  `SLANG_SOURCE_COMMIT`, builds the generators with the host compiler and cross-builds through the compiler cache.
+  The package stage installs it only if its stamp matches the pins. amd64 and arm64 keep Slang's release.
+- The Slang pins move from `tool-pins.env` to `versions.env`, since the android stage reads them.
+  `bump_versions.py` moves `SLANG_SOURCE_COMMIT` with the version.
+- The `riscv64:slangc` contract exemption is gone. The `slangc` row now holds on every arch.
+- New contract row `vulkan-dev` (CON176): `pkg-config vulkan` resolves the SDK under `/opt/vulkan` at
+  `VULKAN_VERSION`, not Ubuntu's, and a `vulkan.h` program links with its flags.
+- Tests: `test-slang-source.sh` (new), the riscv64 cases of `test-install-pinned-dev-tools.sh`, and the
+  `vulkan-dev` and riscv64 `slangc` cases of the runtime gates. Nine new mutation recipes; the stale
+  `riscv64-slangc-exempt` one is replaced.
+
 ## 2026-12-07 — the arm64 bundle gate decodes a JSON schema on the device (LAI-H2)
 
 - `Test-Arm64Bundle.ps1` gains the step "GenAI llguidance: schema-constrained generate() on the device". The bundle

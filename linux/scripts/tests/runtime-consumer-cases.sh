@@ -610,13 +610,14 @@ for _row in unknown ""; do
   t_assert_eq "no symptom recorded for this row" "$(bash -c 'source "$1"; _consumer_contract_symptom "$2"' _ "${SMOKE%/*}/runtime-consumer-contract.sh" "${_row}")"
 done
 
-# The pinned consumer tools (CON105, 137, 145, 190, 197, 214, 239, 287, 309, 312, 321, 335).
-_CC_TOOL_ROWS="auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build esp32"
+# The pinned consumer tools (CON105, 137, 145, 176, 190, 197, 214, 239, 287, 309, 312, 321, 335).
+_CC_TOOL_ROWS="auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32"
 _CC_TOOLS_OK='FACT android-payload-off no
 FACT auditwheel auditwheel=6.8.2 patchelf=0.19.3.0 cli=yes
 FACT rust-codegen cargo-expand=1.0.129 cxxbridge=1.0.205 expand=yes bridge=yes
 FACT slangc-present yes
 FACT slangc 2026.23.1 wgsl=yes
+FACT vulkan-dev 1.4.363 pc=ours compile=yes
 FACT googletest 1.18.0 configure=yes
 FACT playwright-present yes
 FACT playwright 1.65.3 chromium=pw-42 firefox=pw-42
@@ -630,13 +631,13 @@ FACT esp32-present yes
 FACT esp32 espup=0.19.0 espflash=4.6.0 rust=1.97.0.0 idf=5.5.6 esp-who=b6ac2be404f6 hello=yes'
 _cc_tool() {
   PY_AUDITWHEEL_VERSION=6.8.2 PY_PATCHELF_VERSION=0.19.3.0 CARGO_EXPAND_VERSION=1.0.129 CXXBRIDGE_CMD_VERSION=1.0.205 \
-    SLANG_VERSION=2026.23.1 GOOGLETEST_VERSION=1.18.0 PY_PLAYWRIGHT_VERSION=1.65.3 FLET_BUILD_VERSION=1.1.4 \
+    SLANG_VERSION=2026.23.1 VULKAN_VERSION=1.4.363.1 GOOGLETEST_VERSION=1.18.0 PY_PLAYWRIGHT_VERSION=1.65.3 FLET_BUILD_VERSION=1.1.4 \
     ESPUP_VERSION=v0.19.0 ESPFLASH_VERSION=v4.6.0 ESP_RUST_TOOLCHAIN_VERSION=1.97.0.0 ESP_IDF_VERSION=v5.5.6 \
     ESP_WHO_COMMIT=b6ac2be404f65027ff3a2bc231a946d2d475ba91 _cc_tr "$@"
 }
 
 t_case "the host-run probe prints every fact the tool rows read"
-for _f in auditwheel rust-codegen slangc-present slangc googletest playwright-present playwright appimage-inspect libsecret \
+for _f in auditwheel rust-codegen slangc-present slangc vulkan-dev googletest playwright-present playwright appimage-inspect libsecret \
           mingw-present mingw flet-build-present flet-build esp32-present esp32; do
   t_assert_contains "${_CC_RAW}" "FACT ${_f} " "the ${_f} fact is printed"
 done
@@ -644,12 +645,12 @@ for _r in ${_CC_TOOL_ROWS}; do
   t_assert_contains " ${_CONSUMER_CONTRACT_ROWS} " " ${_r} " "the shipped-image smoke asserts ${_r}"
 done
 
-t_case "an image with every tool at its pin holds all ten rows on amd64"
+t_case "an image with every tool at its pin holds all eleven rows on amd64"
 _out="$(_cc_tool "${_CC_TOOLS_OK}" amd64 "${_CC_TOOL_ROWS}")"
 for _r in ${_CC_TOOL_ROWS}; do
   t_assert_contains "${_out}" "OK ${_r} " "${_r}"
 done
-t_assert_contains "${_out}" "ASSERTED 10"
+t_assert_contains "${_out}" "ASSERTED 11"
 
 t_case "a tool off its pin, or one that does not run, is BAD (mutation)"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc 2026.23.1/slangc 2026.17.0}" amd64 slangc)" \
@@ -662,14 +663,31 @@ t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/hello=yes/hello=no}" amd64 esp32)"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/idf=5.5.6/idf=5.4.2}" amd64 esp32)" "BAD esp32" "ESP-IDF off its pin"
 t_assert_contains "$(_cc_tool 'FACT other yes' arm64 libsecret)" "NOFACT libsecret no FACT libsecret line"
 
-t_case "riscv64 exempts slangc, playwright and esp32, arm64 and riscv64 exempt mingw and flet-build, each re-checked"
-for _c in riscv64:slangc riscv64:playwright riscv64:esp32 arm64:mingw riscv64:mingw arm64:flet-build riscv64:flet-build; do
+t_case "riscv64 exempts playwright and esp32, arm64 and riscv64 exempt mingw and flet-build, each re-checked"
+for _c in riscv64:playwright riscv64:esp32 arm64:mingw riscv64:mingw arm64:flet-build riscv64:flet-build; do
   _row="${_c#*:}"
   t_assert_contains "$(_cc_tool "FACT ${_row}-present no" "${_c%%:*}" "${_row}")" "EXEMPT ${_row}" "${_c}"
   t_assert_contains "$(_cc_tool "FACT ${_row}-present yes" "${_c%%:*}" "${_row}")" "STALE ${_row}" "${_c}: present again"
 done
-t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc-present yes/slangc-present no}" amd64 slangc)" "OK slangc" \
-  "amd64 has no exemption: its row reads the slangc fact itself"
+for _a in amd64 arm64 riscv64; do
+  t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc-present yes/slangc-present no}" "${_a}" slangc)" "OK slangc" \
+    "${_a} has no exemption: its row reads the slangc fact itself"
+done
+
+t_case "a Vulkan dev surface that is the distro's, does not link, or is absent is BAD on every arch (mutation)"
+for _a in amd64 arm64 riscv64; do
+  t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK}" "${_a}" vulkan-dev)" "OK vulkan-dev 1.4.363 pc=ours compile=yes" "${_a}"
+done
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/1.4.363 pc=ours/1.4.341 pc=\/usr\/lib\/x86_64-linux-gnu\/pkgconfig}" amd64 vulkan-dev)" \
+  'the contract is "1.4.363 pc=ours compile=yes"' "Ubuntu's libvulkan-dev must not win over the SDK"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/pc=ours compile=yes/pc=ours compile=no}" arm64 vulkan-dev)" "BAD vulkan-dev"
+t_assert_contains "$(_cc_tool 'FACT vulkan-dev none pc=none compile=no' riscv64 vulkan-dev)" "BAD vulkan-dev"
+t_assert_contains "$(bash -c 'source "$1"; _consumer_contract_symptom vulkan-dev' _ "${SMOKE%/*}/runtime-consumer-contract.sh")" \
+  "vulkan/vulkan.h: No such file or directory"
+
+t_case "riscv64 without the source-built slangc is BAD, not exempt (mutation)"
+t_assert_contains "$(_cc_tool $'FACT slangc-present no\nFACT slangc none' riscv64 slangc)" \
+  'BAD slangc the image reports "none", the contract is "2026.23.1 wgsl=yes"'
 
 t_case "flet-build skips only where the Android payload is off"
 t_assert_contains "$(_cc_tool $'FACT android-payload-off yes\nFACT flet-build none' amd64 flet-build)" "SKIP flet-build"

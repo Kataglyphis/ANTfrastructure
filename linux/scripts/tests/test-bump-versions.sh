@@ -665,7 +665,7 @@ t_assert_contains "${_out}" "unregistered []" "every scoop pin's version has a s
 
 t_case "LLVM_COMMIT, TVM_COMMIT and FFMPEG_TAG_COMMIT follow the tags Renovate wrote earlier in the same call (offline)"
 _out="$(_bv_offline <<'PY'
-bv.read_env = lambda: {"LLVM_RELEASE": "23.2.0", "TVM_REF": "v0.28.0", "FFMPEG_VERSION": "n9.1"}
+bv.read_env = lambda: {"LLVM_RELEASE": "23.2.0", "TVM_REF": "v0.28.0", "FFMPEG_VERSION": "n9.1", "SLANG_VERSION": "2026.24.0"}
 asked = []
 def tag_commit(repo, tag):
     asked.append((repo, tag))
@@ -673,6 +673,7 @@ def tag_commit(repo, tag):
 bv.ls_remote_tag_commit = tag_commit
 print("llvm", bv.spec_llvm_commit("a" * 40))
 print("tvm", bv.spec_tvm_commit("b" * 40))
+print("slang", bv.spec_slang_commit("b" * 40))
 bv.sha256_of_gz_stream = lambda url: "stream:" + url
 print("ffmpeg report", bv.spec_ffmpeg_tag_commit("a" * 40))
 bv.WRITE_MODE = True
@@ -684,6 +685,7 @@ PY
 t_assert_contains "${_out}" "llvm ('$(printf 'c%.0s' {1..40})', {})" "the release's tag commit is LLVM_COMMIT"
 t_assert_contains "${_out}" "('llvm/llvm-project', 'llvmorg-23.2.0')" "read from the llvmorg tag of the current LLVM_RELEASE"
 t_assert_contains "${_out}" "('apache/tvm', 'v0.28.0')" "and TVM_COMMIT from the current TVM_REF tag"
+t_assert_contains "${_out}" "('shader-slang/slang', 'v2026.24.0')" "and SLANG_SOURCE_COMMIT from the current SLANG_VERSION tag"
 _c40="$(printf 'c%.0s' {1..40})"
 t_assert_contains "${_out}" "ffmpeg report ('${_c40}', {})" "a report run hashes no FFmpeg archive"
 t_assert_contains "${_out}" "ffmpeg bump ('${_c40}', {'FFMPEG_SHA256': 'stream:https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.1.tar.gz'})" "--write pins the tag archive's stream hash, the one both lanes check"

@@ -442,6 +442,11 @@ def spec_tvm_commit(cur: str) -> SpecResult:
     return bv.ls_remote_tag_commit("apache/tvm", bv.read_env()["TVM_REF"]), {}
 
 
+def spec_slang_commit(cur: str) -> SpecResult:
+    """SLANG_VERSION's peeled tag, the commit riscv64's source build checks out."""
+    return bv.ls_remote_tag_commit("shader-slang/slang", f"v{bv.read_env()['SLANG_VERSION']}"), {}
+
+
 def spec_flutter(cur: str) -> SpecResult:
     # GitHub's "latest release" is stale; flutter_infra_release is the authoritative stable pointer.
     data = bv.http_json("https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json")

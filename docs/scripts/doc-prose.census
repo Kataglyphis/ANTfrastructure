@@ -69,7 +69,7 @@ docs/code-quality-tooling.md | long-share | 17.8
 docs/code-quality-tooling.md | ids-per-k | 2.9
 docs/code-quality-tooling.md | bold-per-k | 6.1
 docs/consumer-image-contract.md | avg-sentence | 19.0
-docs/consumer-image-contract.md | long-share | 13.5
+docs/consumer-image-contract.md | long-share | 13.4
 docs/consumer-image-contract.md | ids-per-k | 5.9
 docs/consumer-image-contract.md | bold-per-k | 6.2
 docs/consumer-inventory.md | avg-sentence | 17.3
@@ -128,7 +128,7 @@ docs/image-acceptance.md | avg-sentence | 15.0
 docs/image-acceptance.md | long-share | 2.6
 docs/image-acceptance.md | ids-per-k | 1.4
 docs/image-acceptance.md | bold-per-k | 0.0
-docs/image-decisions.md | avg-sentence | 18.3
+docs/image-decisions.md | avg-sentence | 18.2
 docs/image-decisions.md | long-share | 11.5
 docs/image-decisions.md | ids-per-k | 31.6
 docs/image-decisions.md | bold-per-k | 6.3

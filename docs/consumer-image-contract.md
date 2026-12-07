@@ -142,10 +142,10 @@ than argued from the build graph, the next three on the CON50 proof images of 20
 | `arm64:android-emulator` | `android-emulator` | no `$ANDROID_HOME/emulator`: Google publishes the Linux emulator for x86_64 hosts only |
 | `riscv64:android-emulator` | `android-emulator` | as on arm64 |
 | `riscv64:cargo-qa-tools` | `cargo-qa-tools` | none of the three tools: none publishes a riscv64 binary, and the riscv64 lanes cross-build on amd64 ([below](#the-cargo-qa-tools)) |
-| `riscv64:slangc` | `slangc-present` | no `$SLANGC`: Slang publishes x86_64 and aarch64 Linux builds only; the Vulkan SDK's source-built `slangc` stays ([below](#slangc-and-googletest)) |
 | `riscv64:playwright` | `playwright-present` | no `playwright` module: Playwright publishes no riscv64 wheel or browser |
 | `arm64:mingw`, `riscv64:mingw` | `mingw-present` | no `x86_64-w64-mingw32-gcc`: the owner took mingw for amd64 only (CON239) |
 | `arm64:flet-build`, `riscv64:flet-build` | `flet-build-present` | no `flet-build`: Flet's Android build needs the amd64-only SDK ([below](#flet-builds-android-apks-offline)) |
+| `riscv64:esp32` | `esp32-present` | no `$ESP32_ENV`: esp-rs publishes Xtensa toolchains for x86_64 and aarch64 Linux only ([below](#the-esp32-s3-firmware-toolchains)) |
 
 **Open gap (2026-09-25):** the `flatpak-runtimes` and `appimage-runtime` arms are re-checked by `flutter-sdk`,
 another row's fact, because `_consumer_exempt_fact` maps every row but
@@ -717,7 +717,8 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | --- | --- | --- | --- |
 | `auditwheel` | `auditwheel` and `patchelf` in `/opt/venv` (CON190) | `PY_AUDITWHEEL_VERSION`, `PY_PATCHELF_VERSION` | all |
 | `rust-codegen` | `cargo expand` and `cxxbridge`, each run on a real crate or bridge (CON197, CON145) | `CARGO_EXPAND_VERSION`, `CXXBRIDGE_CMD_VERSION` | all |
-| `slangc` | `$SLANGC`, compiling a compute shader to WGSL (CON287) | `SLANG_VERSION` | amd64, arm64 |
+| `slangc` | `$SLANGC`, compiling a compute shader to WGSL (CON287) | `SLANG_VERSION`, `SLANG_SOURCE_COMMIT` | all |
+| `vulkan-dev` | `pkg-config vulkan` from the SDK under `/opt/vulkan`, not Ubuntu's, and a `vulkan.h` program linked with its flags (CON176) | `VULKAN_VERSION` | all |
 | `googletest` | `$GOOGLETEST_SOURCE_DIR`, configured offline through `FetchContent` (CON335) | `GOOGLETEST_VERSION` | all |
 | `playwright` | Playwright for Python, rendering a page in Chromium and Firefox (CON137, CON312) | `PY_PLAYWRIGHT_VERSION`, `PLAYWRIGHT_FIREFOX_*` | amd64, arm64 |
 | `appimage-inspect` | `unsquashfs` and `appimage-inspect` (CON214) | `squashfs-tools` from Ubuntu | all |
@@ -736,8 +737,17 @@ at `SLANG_VERSION` into `/opt/slang` (`install-pinned-dev-tools.sh`), verified a
 `SLANG_LINUX_{X86_64,AARCH64}_SHA256`, and sets `SLANGC=/opt/slang/bin/slangc`.
 `slang-compile.sh` takes `$SLANGC` first, then `$VULKAN_SDK/bin/slangc`, then `PATH`. The release's
 `libslang-llvm.so` (150 MB, used only for host CPU targets) is left out, as in the SDK build. The
-install fails unless `slangc -version` reports the pin and emits both WGSL and SPIR-V. riscv64 has
-no release; it writes `/opt/slang/.slang-off` and keeps the SDK's `slangc`.
+install fails unless `slangc -version` reports the pin and emits both WGSL and SPIR-V.
+
+riscv64 has no release, so it builds the pinned version from source (owner decision 2026-12-07).
+`slang-source.sh` runs in the android stage, where the amd64-hosted cross GCC still is. It clones
+the release tag with its submodules and refuses any commit but `SLANG_SOURCE_COMMIT`. It builds
+Slang's generators with the host compiler, then cross-builds with the options of upstream's
+android preset, through the compiler cache. The result lands in an android image directory with
+a stamp that names the version, the commit and the arch. The package stage copies that tree to
+the Slang prefix only if the stamp matches the pins, then runs the same WGSL and SPIR-V check
+under emulation. An arch builds from source exactly when no release checksum is pinned for it.
+The pins live in the main versions file, since the android stage reads them.
 
 The same step unpacks googletest `GOOGLETEST_VERSION` (`GOOGLETEST_SHA256`) to
 `/opt/googletest/src` and sets `GOOGLETEST_SOURCE_DIR`. A consumer's `FetchContent` then

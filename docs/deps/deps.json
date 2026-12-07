@@ -731,7 +731,7 @@
               }
             },
             {
-              "name": "Slang (`slangc`, amd64, arm64)",
+              "name": "Slang (`slangc`; riscv64 built from source)",
               "var": "SLANG_VERSION",
               "url": "https://github.com/shader-slang/slang",
               "license": "Apache 2.0 with LLVM exception",

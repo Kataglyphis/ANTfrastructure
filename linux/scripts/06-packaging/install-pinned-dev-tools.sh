@@ -7,14 +7,18 @@ set -euo pipefail
 : "${TEST_RUNTIMES_CACHE_DIR:=}"
 : "${TR_CORE_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../01-core" 2>/dev/null && pwd || echo /opt/scripts/core)}"
 : "${TOOL_PINS_ENV:=${TR_CORE_DIR}/tool-pins.env}"
+: "${VERSIONS_ENV:=${TR_CORE_DIR}/versions.env}"
+: "${PDT_SLANG_SOURCE:=/opt/slang-source}"
+# shellcheck source=linux/scripts/06-packaging/slang-source.sh
+source "$(dirname "${BASH_SOURCE[0]}")/slang-source.sh"
 
 pdt_die() { printf 'install-pinned-dev-tools: ERROR: %s\n' "$*" >&2; exit 1; }
 
 # <dpkg arch>: "<asset arch> <sha key>"; non-zero where Slang publishes no Linux build.
 pdt_slang_asset() {
-  local machine="${1/#amd64/x86_64}"
-  machine="${machine/#arm64/aarch64}"
-  [[ "${machine}" == x86_64 || "${machine}" == aarch64 ]] || return 1
+  local machine
+  sls_has_release "$1" || return 1
+  machine="$(sls_machine "$1")"
   printf '%s SLANG_LINUX_%s_SHA256\n' "${machine}" "${machine^^}"
 }
 
@@ -35,16 +39,27 @@ pdt_verify_slang() {
   rm -rf "${probe}"
 }
 
+# <arch> <version>: the android stage's build, refused unless its stamp names this pin, commit and arch.
+pdt_install_slang_source() {
+  local arch="$1" version="$2" stamp="${PDT_SLANG_SOURCE}/.slang-source" want got
+  [ -f "${stamp}" ] || pdt_die "Slang publishes no ${arch} Linux build and ${PDT_SLANG_SOURCE} holds no source build (Dockerfile.android, stage slang-source)"
+  want="$(printf 'version=%s\ncommit=%s\narch=%s' "${version}" "${SLANG_SOURCE_COMMIT:?SLANG_SOURCE_COMMIT is not pinned in versions.env}" "${arch}")"
+  got="$(grep -E '^(version|commit|arch)=' "${stamp}" || true)"
+  [ "${got}" = "${want}" ] || pdt_die "${stamp} says '${got//$'\n'/ }', the pin is '${want//$'\n'/ }'"
+  cp -a "${PDT_SLANG_SOURCE}/." "${PDT_SLANG_PREFIX}/"
+  pdt_verify_slang "${PDT_SLANG_PREFIX}" "${version}"
+  echo "OK: slangc ${version} built from source for ${arch} at ${PDT_SLANG_PREFIX}/bin/slangc emits WGSL and SPIR-V"
+}
+
 pdt_install_slang() {
-  local arch="$1" version="${SLANG_VERSION:?SLANG_VERSION is not pinned in tool-pins.env}" asset key sha tmp
+  local arch="$1" version="${SLANG_VERSION:?SLANG_VERSION is not pinned in versions.env}" asset key sha tmp
   rm -rf "${PDT_SLANG_PREFIX:?}"
   mkdir -p "${PDT_SLANG_PREFIX}"
   if ! read -r asset key < <(pdt_slang_asset "${arch}"); then
-    printf 'reason=%s\narch=%s\n' "Slang publishes no ${arch} Linux build" "${arch}" > "${PDT_SLANG_PREFIX}/.slang-off"
-    echo "NOTE: no Slang ${version} build for ${arch}; slang-compile.sh resolves the Vulkan SDK's slangc there"
+    pdt_install_slang_source "${arch}" "${version}"
     return 0
   fi
-  sha="${!key:?${key} is not pinned in tool-pins.env}"
+  sha="${!key:?${key} is not pinned in versions.env}"
   tmp="$(mktemp -d)"
   download_verified_cached "https://github.com/shader-slang/slang/releases/download/v${version}/slang-${version}-linux-${asset}.tar.gz" \
     "${sha}" "${tmp}/slang.tar.gz" "${TEST_RUNTIMES_CACHE_DIR}" || pdt_die "the verified Slang ${version} download failed"
@@ -78,6 +93,7 @@ main() {
     # shellcheck source=/dev/null
     source "${TR_CORE_DIR}/${lib}"
   done
+  load_versions_env "${VERSIONS_ENV}"
   load_versions_env "${TOOL_PINS_ENV}"
   pdt_install_slang "$(dpkg --print-architecture)"
   pdt_install_googletest

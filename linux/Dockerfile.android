@@ -265,6 +265,24 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     set -euo pipefail; \
     TMPDIR=/tmp/wlt-build bash /tmp/wlt/06-packaging/web-lane-tools.sh produce /opt/web-lane-tools
 
+# slang-source: riscv64's slangc at SLANG_VERSION, cross-built while the amd64-hosted cross GCC is here. docs/consumer-image-contract.md#slangc-and-googletest
+FROM android-sdk AS slang-source
+
+ARG TARGET_ARCH
+ARG TARGETARCH
+
+# Copied, not mounted: android-sdk's /opt/scripts/core predates these, and only /opt/slang-source leaves the stage.
+COPY --chmod=755 linux/scripts/01-core/cross-env.sh linux/scripts/01-core/cross-gcc.sh linux/scripts/01-core/cross-python.sh linux/scripts/01-core/cross-meson.sh linux/scripts/01-core/cmake-cache-linker.sh /opt/scripts/core/
+COPY linux/scripts/06-packaging/slang-source.sh linux/scripts/01-core/versions.env /opt/sls/
+LABEL kataglyphis.step=slang-source
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=secret,id=sccache_s3,required=false \
+    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \
+    set -euo pipefail; \
+    SLS_VERSIONS_ENV=/opt/sls/versions.env bash /opt/sls/slang-source.sh /opt/slang-source; \
+    bash /opt/scripts/core/sccache-s3-level.sh drain
+
 # final: aggregate the parallel stage outputs and swap in the native GCC
 FROM android-sdk AS final
 
@@ -303,6 +321,7 @@ LABEL kataglyphis.step=llvm-target-dir
 RUN mkdir -p /opt/llvm-target
 
 # Last: above the GCC swap, a changed producer output would re-run that prefix-sized copy.
+COPY --link --from=slang-source /opt/slang-source /opt/slang-source
 COPY --link --from=web-lane-tools /opt/web-lane-tools /opt/web-lane-tools
 
 LABEL org.opencontainers.image.title="Kataglyphis Android" \

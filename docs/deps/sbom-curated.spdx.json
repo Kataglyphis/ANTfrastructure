@@ -1027,8 +1027,8 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source, same-licence, eula-review | Corresponding source required. Upstream: https://android.googlesource.com/platform/manifest at android15-release"
     },
     {
-      "SPDXID": "SPDXRef-Package-Linux-Images-Slang-slangc-amd64-arm64-e6f17582",
-      "name": "Slang (`slangc`, amd64, arm64)",
+      "SPDXID": "SPDXRef-Package-Linux-Images-Slang-slangc-riscv64-built-from-source-1f468d8b",
+      "name": "Slang (`slangc`; riscv64 built from source)",
       "versionInfo": "2026.23.1",
       "downloadLocation": "https://github.com/shader-slang/slang",
       "filesAnalyzed": false,
@@ -3080,7 +3080,7 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Slang-slangc-amd64-arm64-e6f17582"
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Slang-slangc-riscv64-built-from-source-1f468d8b"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

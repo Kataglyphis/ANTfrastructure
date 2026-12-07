@@ -975,27 +975,21 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       next amd64 smoke records its verdict on GTK 4.
 
 - [ ] **CON176 — verify the Vulkan development surface in GPU consumer images** [S, ★★].
-      On 2026-10-30 the cached amd64 `:latest-nvidia` (`0e9dec34…`) and `:latest-rocm`
-      (`a5d68fbe…`) had neither `/usr/include/vulkan/vulkan.h` nor `pkg-config vulkan`.
-      The local OmniAccelerANT CUDA build installed `libvulkan-dev` in its disposable
-      container, along with the missing graphene metadata in CON129. Determine which Vulkan
-      development files the supported consumer builds require, add and verify that surface
-      in the GPU image build as appropriate, and rerun the consumers without ad hoc package
-      installation. Check the published NVIDIA arm64 child separately; do not infer its
-      contents from amd64.
-      The NVIDIA arm64 child `sha256:6cc1a6744b88cb0e4e031c79e1a0e8bcf9d7e0277f8fac63686b5a59368f5d11`
-      contains `/usr/include/vulkan/vulkan.h` and resolves `vulkan` 1.4.341 through
-      `pkg-config --exists` as uid 1001 under user-mode emulation (2026-10-30). That does not
-      prove a consumer build.
-      **2026-11-02:** OmniAccelerANT's `linux-gpu-candidates.yml` installs no Vulkan package, and its AMD and
-      arm64 jobs are green on the current digests (41517668512). Whether those builds use the headers is not read.
+      The cached `:latest-nvidia` and `:latest-rocm` of 2026-10-30 seemed to lack `vulkan.h` and `pkg-config vulkan`.
+      Measured 2026-12-07 as uid 1001 in a login shell: local `:latest-nvidia` (`70bc45db`) and `:latest-rocm`
+      (`05518138`) resolve `vulkan` 1.4.363 from `/opt/vulkan/active/lib/VulkanLoader/lib/pkgconfig`, and the rocm
+      image links a `vulkan.h` program with those flags. **In source 2026-12-07:** contract row `vulkan-dev` (all
+      images, all arches) asserts the SDK's `vulkan.pc` wins over Ubuntu's, at `VULKAN_VERSION`, and that the program
+      links. The arm64 nvidia child `6cc1a674…` resolved `vulkan` 1.4.341 (2026-10-30), a version our SDK is not, so
+      the row may go red there first. Left: the next chain's `OK vulkan-dev` on `:latest`, `-nvidia` (amd64, arm64) and
+      `-rocm`, then OmniAccelerANT's CUDA build without its `libvulkan-dev` install.
 
 - [ ] **CON177 — verify ShellCheck in the ROCm consumer image** [S, ★★]. The cached amd64
-      `:latest-rocm` (`a5d68fbe…`) did not have `shellcheck` on PATH on 2026-10-30, while
-      the cached amd64 `:latest-nvidia` did. The image source already installs pinned lint
-      tools in `Dockerfile.torch`; prove the runtime contract in the next ROCm image, then
-      run the consumer's shell lint without an ad hoc install. Check the published image
-      digest rather than assuming the cached image reflects the current registry tag.
+      `:latest-rocm` (`a5d68fbe…`) had no `shellcheck` on 2026-10-30. `Dockerfile.torch`'s `lint-tools` step is
+      unconditional, and the `lint-tools` contract row runs on every variant image. Local `:latest-rocm` (`05518138`)
+      has `/usr/local/bin/shellcheck` 0.11.0 (2026-12-07), older than the `SHELLCHECK_VERSION` pin, which that row
+      would fail. Left: the next published ROCm image's `OK lint-tools`, then the consumer's shell lint with no
+      ad hoc install.
 
 - [ ] **CON179 — check optional libcamera GStreamer plugin in consumer images** [S, ★★].
       The amd64 `:latest` (`3c558d88…`) and `:latest-nvidia` (`0e9dec34…`) gave an OrchestrANT bundle no
@@ -2330,6 +2324,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       § *linker-select.sh*), BeschleunigerBallett included (2026-10-06: 0.32 s against
       lld's 0.20 s for its `commitTestSuite` Debug relink). Re-checked 2026-10-12: rui314/mold's
       newest release is still v3.0.0 (2026-10-05).
+      Re-checked 2026-12-07: still v3.0.0, so still blocked.
 
 - [b] **CON44 — `LP_NATIVE_VECTOR_WIDTH=256` in the image** [S, ★★]. Mesa 26.0.8's lavapipe
       compiles its BVH radix sort for 8-lane subgroups, but llvmpipe's subgroup is its vector
@@ -2363,6 +2358,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
         next crash shows whether the frame is JIT code (no module) or `vulkan_lvp.dll`. The fix:
         when mmozeiko/build-mesa publishes 26.3.x (26.2.5 is its newest on 2026-10-28; ebcfbe60 is
         in `26.3.0-rc2`), move `LAVAPIPE_VERSION` and drop the 256 pin on arm64 on both lanes.
+      Re-checked 2026-12-07: Ubuntu 26.04 (resolute) carries mesa 26.2.4; still blocked.
 
 - [ ] **CON137 — Playwright in `:latest`, so the Flutter web console capture runs in a lane** [S, ★★].
       Found 2026-10-21, sharing OmniAccelerANT's web side with jotrockenmitlocken.
@@ -2441,19 +2437,13 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       local `:latest` `abb3030d` and green in the same container once `time` is installed (CHANGELOG 2026-11-28).
       Left: the next chain, whose runtime smoke must print `OK gnu-time` on amd64, arm64 and riscv64.
 
-- [ ] **CON287 — a slangc newer than the Vulkan SDK's** [S, ★]. Found 2026-11-20 from OxidANT's BACKLOG
-      ("Texture streaming past the mip tail"): the image's slangc is the Vulkan SDK's (1.4.363.0 = Slang
-      2026.17+25), whose WGSL target emits `Texture2D t[64]` as `array<texture_2d<f32>, 64>`, which WGSL forbids, and
-      refuses `NonUniformResourceIndex`; slangc 2026.22 (release binary, 2026-11-17) emits `binding_array<...>` and
-      indexes it, which naga 30 validates once `enable wgpu_binding_array;` heads the file. SDK 1.4.363.1 carries no
-      newer Slang. Open: a separate `SLANG_VERSION` pin with per-arch release binaries and SHA256s (Slang publishes
-      linux x86_64 and aarch64, no riscv64), and which slangc `slang-compile.sh` resolves first: today
-      `$VULKAN_SDK/bin/slangc`, then `PATH`. Done when OxidANT's bindless variant of `forward.slang` compiles in the
-      **In source 2026-12-07, unproved in an image:** `SLANG_VERSION=2026.23.1` with per-arch SHA256s (`tool-pins.env`),
-      installed to `/opt/slang` on amd64 and arm64 by `install-pinned-dev-tools.sh` (`SLANGC`), and `slang-compile.sh`
-      resolves `$SLANGC` first. Contract row `slangc` compiles a compute shader to WGSL. Left: the next chain's `OK slangc`,
-      OxidANT's bindless `forward.slang` through naga in the image, and riscv64 (exempt; owner question: build
-      `SLANG_VERSION` from source through `vulkan.sh`'s cross build?).
+- [ ] **CON287 — a slangc newer than the Vulkan SDK's** [S, ★]. Found 2026-11-20 from OxidANT's BACKLOG: the
+      SDK's slangc emits `Texture2D t[64]` as an `array<texture_2d<f32>, 64>` WGSL forbids. **In source:**
+      `SLANG_VERSION` (now in `versions.env`) installs Slang's release on amd64 and arm64; riscv64 builds it from
+      source at `SLANG_SOURCE_COMMIT` in `Dockerfile.android`'s `slang-source` stage (owner decision 2026-12-07), and
+      its contract exemption is gone. `slang-compile.sh` resolves `$SLANGC` first. Left: the next chain's
+      `OK slangc` on all three arches (the riscv64 cross build of Slang has never run), and OxidANT's bindless
+      `forward.slang` through naga in the image.
 
 ## Open — Linux arm64 and riscv64
 
