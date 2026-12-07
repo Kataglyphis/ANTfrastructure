@@ -940,7 +940,9 @@ The rules for the twins:
 - **A knob row.** `twin:<KNOB>` names a `versions.env` switch: the row is a twin only while
   that key is `1`. `FT_TORCH_TWIN=1` is the default, and `Dockerfile.media` takes it in the
   app-wheelhouse RUN, which builds the twin, and in the final RUN, whose store check expects
-  it. Windows reads such a row as no twin.
+  it. Windows reads such a row as no twin. The one exception is the rocm torch RUN. It builds the
+  torch twin while its `ARG FT_TORCH_TWIN` is `1`, and ships it nowhere yet
+  ([windows-rocm.md](windows-rocm.md#the-free-threaded-torch-twin)).
 - **How a twin is built.** Each build runs a second pass on a `3.14t` venv whose build
   executors are pinned to the GIL build venv's own versions, in the GIL pass's tree, so
   only what sees Python rebuilds. Measured in `:latest` on 32 cores (2026-10-07):
@@ -1233,14 +1235,18 @@ byte proofs and the original profile/trace evidence separately.
 
 ## AMD's plugin MIGraphX EP
 
-`:latest-rocm` ships AMD's plugin MIGraphX execution provider, its only MIGraphX EP since 2026-11-08, and names it:
+`:latest-rocm` ships AMD's plugin MIGraphX execution provider, its only MIGraphX EP since 2026-11-08, and names it.
+`:winamd64-rocm` ships the same plugin beside DirectML under the same variable:
 
-| Variable | Linux (`linux/Dockerfile.package`, rocm variant only) |
-|---|---|
-| `ORT_AMDGPU_EP_ROOT` | `/usr/local/lib/onnxruntime-ep-amdgpu`; empty in every other variant |
+| | Linux (`linux/Dockerfile.package`, rocm variant only) | Windows (`windows/Dockerfile.rocm-migraphx`, rocm lane only) |
+|---|---|---|
+| `ORT_AMDGPU_EP_ROOT` | `/usr/local/lib/onnxruntime-ep-amdgpu`; empty in every other variant | `C:\runtime\lib\onnxruntime-ep-amdgpu`; unset in every other image and with `-NoRocmSpikes` |
+| Module | `${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so` | `%ORT_AMDGPU_EP_ROOT%\migraphx-ep.dll`, at the root, not under `lib\` |
+| Notices | `licenses/`, `provenance.txt` | `LICENSE`, `licenses\` (the seeds and `AMDMIGraphX\`), `provenance.txt` |
 
-The library is `${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so`. Register it once per process, then select the
-device it reports; the EP's name is the registration name you choose:
+The Windows root also holds the module's load closure. The smoke gate fails an image that breaks the row
+([windows-rocm.md](windows-rocm.md#the-plugin-eps-consumer-contract)). Register the module once per process. Then
+select the device it reports. The EP's name is the name you register, `MIGraphX` in the shared helpers:
 
 - Python (`onnxruntime` 1.31): `ort.register_execution_provider_library("MIGraphX", path)`, then
   `so.add_provider_for_devices([d for d in ort.get_ep_devices() if d.ep_name == "MIGraphX"], {})`.

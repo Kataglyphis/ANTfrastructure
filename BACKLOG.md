@@ -342,7 +342,8 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       from `:latest-intel` and `:winamd64-intel`, and the default tags keep the CPU torch.
 - [ ] **CON262 — Intel on the Windows lane** [M, ★★]. A Windows container gets no GPU, so this is
       app-package work, read from source only:
-      1. The DXGI selector's contract names AMD `0x1002` and NVIDIA `0x10de`; Intel is `0x8086`.
+      1. **Done in source 2026-12-07:** the DXGI selector's README, its C test and `verify-dxgi-adapter.py --vendor intel`
+         name Intel `0x8086`. No Intel adapter has run them.
       2. `Build-FfmpegFromSource.ps1` configures AMF on rocm and NVENC/NVDEC on nvidia, no QSV. What FFmpeg
          detects for D3D11VA and D3D12VA was not read.
       3. The OpenVINO provider for GPU and NPU belongs in the app bundles as a chain-built plugin (CON260).
@@ -596,15 +597,15 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       2. **arm64 cross twins (Windows): done.** Chain bk-20261016-211745 built them on 3.15, `:winarm64`
          `e78fa8c3…` published them on 2026-10-17, and on `windows-11-arm` hub run 39200278761 loaded every
          `cp315t` twin (apache_tvm_ffi, av, iree_base_runtime, onnxruntime 1.31.0) with the GIL off.
-      3. **The ROCm torch twin** (`Build-TorchRocmFromSource.ps1`; `Dockerfile.torch` already mounts the module,
-         and must mount `linux/scripts/03-media/free-threaded-twins.txt` at `C:\bkmnt\free-threaded-twins.txt`
-         once it asks `Get-FreeThreadedTwinPlan`). Measured 2026-10-12, what makes it harder than the Linux twin:
-         - No PyTorch build file names `Py_GIL_DISABLED` (code search over pytorch/pytorch).
-         - The image's `C:\python-freethreaded\include\pyconfig.h` only tests the macro, and its
-           `#pragma comment(lib)` picks `python314t.lib` only when the macro is set.
-         - So the twin must define `Py_GIL_DISABLED=1` on torch_python's compile lines itself. A global
-           `CMAKE_CXX_FLAGS` would recompile every C++ object of torch.
-         - The Windows twin plan also skips a `twin:<KNOB>` row, which is torch's verdict.
+      3. **The ROCm torch twin: in source 2026-12-07.** The torch RUN of `Dockerfile.torch` builds the `cp315t` twin
+         in the warm tree while `ARG FT_TORCH_TWIN` is `1` (the table row `twin:FT_TORCH_TWIN`, mounted per file).
+         `Py_GIL_DISABLED=1` reaches `Python::Module`'s interface through a deferred `CMAKE_PROJECT_INCLUDE`, so only
+         the Python targets recompile; the gates are `BUILD_PYTHON`, the define on `build.ninja` lines, the wheel's
+         tags and imports, and `import torch` with the GIL off
+         ([windows-rocm.md](docs/windows-rocm.md#the-free-threaded-torch-twin)). Left: a rocm chain that builds it (the
+         compile, the import and the twin's cost are unproved), then shipping it: no stage copies
+         `C:\torch-rocm-wheels-free-threaded` into the image, because the free-threaded store and smoke section 20's
+         set take no `twin:<KNOB>` row yet.
       5. **Upstream**: IREE's bare-`python3` genrule (`runtime/src/iree/vm/bytecode/isa/CMakeLists.txt`) and its
          Windows `cpython-NNt` SOABI detection (`CMakeLists.txt:782-791`); onnxruntime-genai's
          `PYBIND11_MODULE` (`src/python/python.cpp:468`) plus a thread-safety audit of its global log callback.
@@ -1637,9 +1638,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (d) **What the card run records.** The two card records of CON231 name no placement check, and a tensor
       identical to the CPU's is also what a silent CPU fallback gives. The rerun records the profile, checked by
       `verify_ort_profile.py --device migraphx`, beside the parity result.
-      (e) **Windows.** Whether Windows consumers register `migraphx-ep.dll` or stay on DirectML is undecided; the
-      module sits at `<root>\migraphx-ep.dll`, not under `lib\`, and `docs/windows-rocm.md` (line 938) leaves the
-      name as `<name>`.
+      (e) **Windows. Settled 2026-12-07 (CON314):** Windows consumers register `migraphx-ep.dll` beside DirectML, under
+      the name `MIGraphX`, at `<root>\migraphx-ep.dll`; the contract's Windows column and `docs/windows-rocm.md` say so.
       (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image. The
       published `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, 2026-11-28), whose ORT builds CUDA as the
       plugin. Owner, 2026-11-12: the consumers move CUDA when that image is published; each has a BACKLOG entry and
@@ -3159,9 +3159,13 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       (owner). Blocked on OxidANT's Hailo backend (its TP-W7.2). Done when a shared check refuses a package without
       the texts or with a host-only library.
 - [ ] **CON314 — productize the `:winamd64-rocm` MIGraphX plugin EP (TP-W11.3)** [M, ★]. Settles CON256 (e): the
-      owner wants Windows consumers on `migraphx-ep.dll` beside DirectML. Give it a contract (name, root variable,
-      licence texts), a stage gate and a parity receipt on the RX 9070 XT under Windows. Done when the published
-      `:winamd64-rocm` carries it under that contract.
+      owner wants Windows consumers on `migraphx-ep.dll` beside DirectML. **In source 2026-12-07:** the contract's Windows
+      column (name `MIGraphX`, `ORT_AMDGPU_EP_ROOT`, `<root>\migraphx-ep.dll`, notices `LICENSE`, `licenses\` with
+      `AMDMIGraphX\`, `provenance.txt`), the EP build staging those notices, and the smoke gate's
+      `Get-OrtAmdgpuPluginFinding` on every lane ([windows-rocm.md](docs/windows-rocm.md#the-plugin-eps-consumer-contract)).
+      Left: a rocm chain whose smoke passes the new check, the parity receipt on the RX 9070 XT under Windows (a
+      profile from `verify_ort_profile.py --device migraphx`), and the open redistribution of TheRock's HIP DLLs beside
+      the module. Done when the published `:winamd64-rocm` carries it under that contract.
 - [b] **CON315 — the detector as a HEF for Hailo-10H, in ModelANT (TP-W7.1)** [L, ★]. ModelANT, which has no
       backlog of its own. Compile DEIM-D-FINE-N with Hailo's Dataflow Compiler, int8 calibration, a contract against
       the fp32 model; whether DEIM compiles is unknown. Blocked on the owner accepting the Dataflow Compiler's EULA.

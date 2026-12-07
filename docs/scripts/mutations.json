@@ -73390,5 +73390,157 @@
   "replace": "                pass\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "the scanner must hand each importer's symbol references to the bound"
+ },
+ {
+  "id": "intel-gpu.dxgi-vendor-id",
+  "target": "windows/scripts/diagnostics/verify-dxgi-adapter.py",
+  "find": "\"intel\": 0x8086}",
+  "replace": "\"intel\": 0x8087}",
+  "test": "python3 -m unittest windows/scripts/tests/test_dxgi_adapter.py",
+  "why": "Intel's PCI vendor id is 0x8086; a wrong id refuses every Intel adapter and accepts none"
+ },
+ {
+  "id": "gpu-runtime.dxgi-software-adapter-refused",
+  "target": "windows/scripts/diagnostics/verify-dxgi-adapter.py",
+  "find": "    if desc.flags & 2 or desc.vendor != VENDORS[vendor]:",
+  "replace": "    if desc.vendor != VENDORS[vendor]:",
+  "test": "python3 -m unittest windows/scripts/tests/test_dxgi_adapter.py",
+  "why": "the software adapter (WARP) reports a real vendor id, so only its flag tells it from the GPU"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-expected-spikes",
+  "target": "windows/scripts/modules/WindowsSmokeTest.Common.psm1",
+  "find": "    if ($ExpectRocm -eq '1') { return $ExpectSpikes -eq '1' }",
+  "replace": "    if ($ExpectRocm -eq '1') { return $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "a -NoRocmSpikes rocm image carries no MIGraphX, so expecting the plugin there fails a correct image"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-stray-root",
+  "target": "windows/scripts/modules/WindowsSmokeTest.Common.psm1",
+  "find": "        return @($inTree + @(if ($EpRoot) { \"ORT_AMDGPU_EP_ROOT='$EpRoot' is set, but this image carries no MIGraphX plugin EP\" }))",
+  "replace": "        return @($inTree)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "the contract leaves ORT_AMDGPU_EP_ROOT unset off the rocm image, so a consumer resolver there never finds a root without a module"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-root-layout",
+  "target": "windows/scripts/modules/WindowsSmokeTest.Common.psm1",
+  "find": "    $plugin = Get-OrtPluginDll -EpRoot $EpRoot -Name 'migraphx-ep.dll'",
+  "replace": "    $plugin = Get-OrtPluginDll -EpRoot $EpRoot -Name 'lib\\migraphx-ep.dll'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "the shared resolvers read <root>\\migraphx-ep.dll on Windows; Linux's lib/ layout there is a module no consumer finds"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-provenance",
+  "target": "windows/scripts/modules/WindowsSmokeTest.Common.psm1",
+  "find": "        Get-OrtAmdgpuProvenanceFinding -Path (Join-Path $EpRoot 'provenance.txt')\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "a consumer stages the root's provenance beside its licences, so a root without one ships a package that cannot name its EP build"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-in-tree",
+  "target": "windows/scripts/modules/WindowsSmokeTest.Common.psm1",
+  "find": "-Name 'onnxruntime_providers_migraphx.dll' |",
+  "replace": "-Name 'onnxruntime_providers_migraphx_gone.dll' |",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "the plugin is the only MIGraphX EP; an in-tree provider would be a second one with the strided-output fault"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-notice-staged",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "    Save-OrtAmdgpuEpNotice -InstallDir $InstallDir -MigraphxDir $MigraphxDir",
+  "replace": "    # Save-OrtAmdgpuEpNotice -InstallDir $InstallDir -MigraphxDir $MigraphxDir",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "without the call the root ships MIGraphX's DLLs without their texts and no provenance"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-notice-lf",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "\"onnxruntime-ep-amdgpu $Commit`nsource-sha256 $SourceSha256`n\"",
+  "replace": "\"onnxruntime-ep-amdgpu $Commit`r`nsource-sha256 $SourceSha256`r`n\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "the Linux root's provenance is LF; one byte-for-byte notice check serves both only when Windows writes it the same way"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-smoke-asserted",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "            -Finding $amdFinding -FailMessage ($amdFinding -join '; ')",
+  "replace": "            -Finding @() -FailMessage ($amdFinding -join '; ')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "an assertion fed an empty finding passes every image, the assertion-free PASS the owner forbids"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-knob-on",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "        $build = $value -eq '1'",
+  "replace": "        $build = $value -in '1', '0'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "FT_TORCH_TWIN=0 records the twin as skipped on Linux; building it anyway breaks the one switch both lanes read"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-define-value",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS Py_GIL_DISABLED=1)'",
+  "replace": "APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS Py_GIL_DISABLED=0)'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "pyconfig.h tests the macro, so a torch_python compiled without Py_GIL_DISABLED=1 links python3XY.lib and the GIL ABI"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-define-once",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "        '  if(NOT \"Py_GIL_DISABLED=1\" IN_LIST _kg_defs)'",
+  "replace": "        '  if(TRUE)'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "FindPython already defines it when it picks python3XYt.lib; the include must add it only when it did not"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-no-python-module",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "        '  if(NOT TARGET Python::Module)'",
+  "replace": "        '  if(FALSE)'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "without Python::Module BUILD_PYTHON is off and torch ships a wheel without _C, the failure the Linux twin hit"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-drop-gil-cache",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    return @('-U', '_Python*', '-U', 'Python_NumPy*',",
+  "replace": "    return @('-U', 'Python_NumPy*',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "FindPython's cached results from the GIL pass would keep the GIL library in the warm tree's second configure"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-build-python",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    if (-not (Select-String -LiteralPath $cache -Pattern '^BUILD_PYTHON:BOOL=ON$' -Quiet)) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "torch only warns when FindPython misses Development.Module, then ships a twin without torch_python or _C"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-static-gates",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag \"${pyTag}t\")",
+  "replace": "    $findings = @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "a twin whose module imports python3XY.dll is a GIL build under a cp3XYt name"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-gil-off",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "assert not sys._is_gil_enabled(), 'import torch enabled the GIL'; ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "an import that re-enabled the GIL only warns, so the proof must read the GIL state after it"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-table-mount",
+  "target": "windows/Dockerfile.torch",
+  "find": "    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\\bkmnt\\free-threaded-twins.txt `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "without the per-file mount the RUN reads no twin table and fails before the twin"
  }
 ]

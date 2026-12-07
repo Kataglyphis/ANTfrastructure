@@ -26,6 +26,7 @@ Describe 'Build-TorchRocmFromSource: versions and wheel names' {
     It 'names the exact wheel each build must leave' {
         Assert-Equal 'torch-2.14.0+rocm10.0.0-cp314-cp314-win_amd64.whl' (Get-TorchRocmWheelName -Distribution 'torch' -BuildVersion '2.14.0+rocm10.0.0' -PythonTag 'cp314') 'torch'
         Assert-Equal 'torchvision-0.29.2+rocm10.2.0-py3-none-win_amd64.whl' (Get-TorchRocmWheelName -Distribution 'torchvision' -BuildVersion '0.29.2+rocm10.2.0' -PythonTag 'cp315') 'torchvision is py3-none whatever the interpreter'
+        Assert-Equal 'torch-2.15.0+rocm10.2.0-cp315-cp315t-win_amd64.whl' (Get-TorchRocmWheelName -Distribution 'torch' -BuildVersion '2.15.0+rocm10.2.0' -PythonTag 'cp315' -AbiTag 'cp315t') 'the free-threaded twin'
     }
 }
 

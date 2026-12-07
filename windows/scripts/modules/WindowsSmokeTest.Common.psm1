@@ -266,6 +266,46 @@ function Get-OrtQnnPluginFinding {
     )
 }
 
+function Test-OrtAmdgpuPluginExpected {
+    # The gate's lane args decide; a run outside the gate takes MIGRAPHX_ROOT, which Test-RocmImage grades against them.
+    param([AllowEmptyString()][string]$ExpectRocm, [AllowEmptyString()][string]$ExpectSpikes, [AllowEmptyString()][string]$MigraphxRoot)
+    if ($ExpectRocm -eq '1') { return $ExpectSpikes -eq '1' }
+    if ($ExpectRocm -eq '0') { return $false }
+    return [bool]$MigraphxRoot
+}
+
+function Get-OrtAmdgpuProvenanceFinding {
+    # provenance.txt as the Linux plugin roots write it: the EP commit, then the source archive's SHA256.
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return , "$Path is missing" }
+    $lines = @([IO.File]::ReadAllLines($Path))
+    if ($lines.Count -ne 2 -or $lines[0] -cnotmatch '^onnxruntime-ep-amdgpu [0-9a-f]{40}$' -or $lines[1] -cnotmatch '^source-sha256 [0-9a-f]{64}$') {
+        return , "$Path holds [$($lines -join ' | ')], not 'onnxruntime-ep-amdgpu <commit>' and 'source-sha256 <sha256>'"
+    }
+}
+
+function Get-OrtAmdgpuPluginFinding {
+    # AMD's plugin MIGraphX EP under its Windows contract (docs/consumer-image-contract.md § AMD's plugin MIGraphX EP); no in-tree MIGraphX EP anywhere.
+    param([AllowEmptyString()][string]$EpRoot, [Parameter(Mandatory)][string]$OrtRoot, [bool]$Expected)
+    $inTree = @(Get-OrtTreeDll -OrtRoot $OrtRoot -Name 'onnxruntime_providers_migraphx.dll' | ForEach-Object { "$($_.FullName) is an in-tree MIGraphX EP in the chain ORT" })
+    if (-not $Expected) {
+        return @($inTree + @(if ($EpRoot) { "ORT_AMDGPU_EP_ROOT='$EpRoot' is set, but this image carries no MIGraphX plugin EP" }))
+    }
+    if (-not $EpRoot -or -not [IO.Path]::IsPathFullyQualified($EpRoot)) {
+        return @($inTree + "ORT_AMDGPU_EP_ROOT='$EpRoot' is not an absolute directory, but this rocm image carries the MIGraphX plugin EP")
+    }
+    $plugin = Get-OrtPluginDll -EpRoot $EpRoot -Name 'migraphx-ep.dll'
+    return @(
+        $inTree
+        if (-not $plugin) { "no migraphx-ep.dll under ORT_AMDGPU_EP_ROOT='$EpRoot' (Windows keeps it at the root, not under lib\)" }
+        else { Get-OrtPluginEpExportFinding -Path $plugin.FullName -ForbidProviderBridge }
+        foreach ($rel in 'LICENSE', 'licenses\AMDMIGraphX\LICENSE') {
+            if (-not (Test-Path -LiteralPath (Join-Path $EpRoot $rel) -PathType Leaf)) { "$rel is missing under $EpRoot" }
+        }
+        Get-OrtAmdgpuProvenanceFinding -Path (Join-Path $EpRoot 'provenance.txt')
+    )
+}
+
 function Get-FfmpegSmokeListingCheck {
     param([switch]$Nvidia, [switch]$CrossTarget, [switch]$Rocm)
     $nativeDefault = -not $CrossTarget -and -not $Rocm
@@ -559,6 +599,8 @@ Export-ModuleMember -Function @(
     'Get-OrtPluginEpExportFinding'
     'Get-OrtNvidiaPluginFinding'
     'Get-OrtQnnPluginFinding'
+    'Test-OrtAmdgpuPluginExpected'
+    'Get-OrtAmdgpuPluginFinding'
     'Get-FfmpegSmokeListingCheck'
     'Get-SmokeInstallRoot'
     'Get-SmokeExistingInstallRoot'

@@ -19,6 +19,23 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — the Windows MIGraphX plugin EP gets a contract, the ROCm torch builds its free-threaded twin, DXGI names Intel
+
+- CON314, settling CON256 (e): the contract's AMD plugin section gains a Windows column. `:winamd64-rocm` names
+  `ORT_AMDGPU_EP_ROOT` = `C:\runtime\lib\onnxruntime-ep-amdgpu`, the module `<root>\migraphx-ep.dll` registered as
+  `MIGraphX`, and the notices `LICENSE`, `licenses\` and `provenance.txt`. `Build-OrtAmdgpuEpFromSource.ps1` now copies
+  the MIGraphX prefix's texts to `licenses\AMDMIGraphX\` and writes Linux's two LF provenance lines; its verify phase
+  fails without them. `Test-Container.ps1` holds the contract on every lane (`Get-OrtAmdgpuPluginFinding`): the
+  module, its exports and the notices where the lane args expect the plugin, an unset root elsewhere, and no in-tree
+  MIGraphX EP anywhere. Unproved until a rocm chain runs, and no Windows parity receipt yet.
+- CON79 item 3: `Build-TorchRocmFromSource.ps1` builds the `cp315t` twin after the GIL wheel in the warm tree,
+  while `Dockerfile.torch`'s new `ARG FT_TORCH_TWIN=1` is on. A deferred `CMAKE_PROJECT_INCLUDE` adds
+  `Py_GIL_DISABLED=1` to `Python::Module`, so only the Python targets recompile. The twin passes `BUILD_PYTHON`, the
+  `build.ninja` define, the cp3XYt tag and import gates, and `import torch` with the GIL off, then waits in
+  `C:\torch-rocm-wheels-free-threaded`; no stage ships it yet. The twin table is mounted per file in the torch RUN only.
+- CON262 item 1: the DXGI selector's README and C test, and `verify-dxgi-adapter.py --vendor intel`, name Intel
+  `0x8086`.
+
 ## 2026-12-07 — Packaging scanners read what they missed: multiarch sonames, per-user sccache logs, plugin notices, build-host run paths, per-symbol Debian minimums
 
 - CON129: SHIPPED-TRUTH D also reads `/opt/gstreamer/lib/multiarch`, where amd64's GTK 4 sits, and

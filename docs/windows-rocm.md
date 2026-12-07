@@ -30,7 +30,7 @@ checks described here still need the bare host.
 | App venv LiteRT | `ai-edge-litert` with its WebGPU accelerator, built from source for the pinned Python (CON91; absent until that lands) | WebGPU (Dawn on D3D12) | no |
 | llama.cpp HIP | `ggml-hip` built from source at b11583 against the image's TheRock (gfx1200, gfx1201), with the same tag's official CPU tools, `C:\runtime\opt\llama.cpp-hip` | ROCm/HIP | yes: TheRock's clang, HIP runtime, hipBLAS/rocBLAS |
 | llama.cpp Vulkan | the same build's official Windows Vulkan zip (`ggml-vulkan`), `C:\runtime\opt\llama.cpp-vulkan` | Vulkan (the sdk layer's loader) | no |
-| MIGraphX + ORT plugin EP | MIGraphX `MIGRAPHX_VERSION` from source, `migraphx-ep.dll` as a **spike** | ROCm/HIP | yes |
+| MIGraphX + ORT plugin EP | MIGraphX `MIGRAPHX_VERSION` from source, `migraphx-ep.dll` under the [consumer contract](#the-plugin-eps-consumer-contract) | ROCm/HIP | yes |
 
 `-NoRocmSpikes` drops the three spikes: the migraphx stage, `TVM_ROCM` and `ORT_WEBGPU`.
 
@@ -848,6 +848,29 @@ It never calls `torch.cuda`, and `torch.cuda.is_available()` is False in the con
 
 Tests: `windows/scripts/tests/Torch.Rocm.Tests.ps1` and, for the source build's pure parts, `Torch.RocmSourceBuild.Tests.ps1`.
 
+### The free-threaded torch twin
+
+The torch RUN builds a `cp3XYt` twin after the GIL wheel, in the same warm tree. The Linux rocm driver does
+the same (`_torch_build_free_threaded_wheel`). The table's torch row is `twin:FT_TORCH_TWIN`. The RUN gets the
+knob as `ARG FT_TORCH_TWIN=1`. `0` or unset skips the twin with a log line. Only the torch RUN mounts the table,
+at `C:\bkmnt\free-threaded-twins.txt`.
+
+- The venv is a uv venv of the free-threaded install, with the GIL venv's requirements and the `rocm` trio.
+  It must report `win-amd64` and `Py_GIL_DISABLED=1`.
+- The define: `PC\pyconfig.h` picks `python3XYt.lib` only under `Py_GIL_DISABLED`. No PyTorch build file sets
+  it, and a global `CMAKE_CXX_FLAGS` would recompile all of torch. So a deferred `CMAKE_PROJECT_INCLUDE` adds it to
+  `Python::Module`, unless FindPython did. `torch_python` and `_C` link that target, and nothing else recompiles.
+  A configure without `Python::Module` fails.
+- The second configure: `CMAKE_ARGS` drops the GIL pass's cached Python results. It names the free-threaded
+  headers and library with forward slashes, since scikit-build-core splits it the POSIX way.
+- The gates: `BUILD_PYTHON:BOOL=ON` and the define on `build.ninja` lines. The wheel is `cpXY-cpXYt`, and its
+  modules import `python3XYt.dll` alone. `import torch` must leave the GIL off.
+- Where it goes: `C:\torch-rocm-wheels-free-threaded` in the `torch-rocm-wheels` stage. No later stage copies
+  it yet. The image's free-threaded store and smoke section 20 take no `twin:<KNOB>` row (BACKLOG CON79 item 3).
+
+Tests: `Torch.RocmFreeThreadedTwin.Tests.ps1` configures the include in a CMake fixture. Only a rocm-lane
+`Dockerfile.torch` build proves the compile, the import and the cost.
+
 ### Torchvision host compiler cache
 
 The torchvision build venv applies the required `pytorch/001-torchvision-host-sccache.patch`
@@ -1041,7 +1064,7 @@ What it produces:
 | `C:\runtime\lib\migraphx` (`MIGRAPHX_ROOT`) | AMD MIGraphX `MIGRAPHX_VERSION` (tag `rocm-<ROCM_VERSION>`, pinned by commit) built from source: `bin\migraphx*.dll`, `migraphx-driver.exe`, `migraphx-hiprtc-driver.exe`, `lib\cmake\migraphx`, headers |
 | `C:\runtime\lib\onnxruntime-ep-amdgpu` (`ORT_AMDGPU_EP_ROOT`) | AMD's out-of-tree ONNX Runtime plugin EP `migraphx-ep.dll` ([onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu), commit on `gpuep-releases/gpuep-rel-2611`), built against the image's ORT 1.31.0, with its MIGraphX closure and TheRock's `amdhip64_7`/`amd_comgr`/`hiprtc*` beside it |
 
-The MIGraphX stage leaves ORT and GenAI untouched. On this lane they are built with the cpu lane's feature flags, DirectML included, on the rocm sdk layer and with the rocm-lane `CMAKE_IGNORE_PREFIX_PATH`. ORT also carries the WebGPU spike, which is on whenever this stage builds ([§ ONNX Runtime WebGPU EP](#onnx-runtime-webgpu-ep-rocm-lane-spike)). Nobody has compared their bytes with the cpu image's. The EP is built against that chain ORT and is loaded at run time with `onnxruntime.register_execution_provider_library(<name>, r"C:\runtime\lib\onnxruntime-ep-amdgpu\migraphx-ep.dll")`.
+The MIGraphX stage leaves ORT and GenAI untouched. On this lane they are built with the cpu lane's feature flags, DirectML included, on the rocm sdk layer and with the rocm-lane `CMAKE_IGNORE_PREFIX_PATH`. ORT also carries the WebGPU spike, which is on whenever this stage builds ([§ ONNX Runtime WebGPU EP](#onnx-runtime-webgpu-ep-rocm-lane-spike)). Nobody has compared their bytes with the cpu image's. The EP is built against that chain ORT and is registered under the name `MIGraphX`, as the [contract](#the-plugin-eps-consumer-contract) says.
 
 How it is built (`Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, helpers in `WindowsMigraphx.Common.psm1`):
 
@@ -1147,6 +1170,24 @@ Evidence:
 - [ORT v1.31.0 CMake package install](https://github.com/microsoft/onnxruntime/blob/v1.31.0/cmake/CMakeLists.txt)
 - [TheRock ml-libs MIOPEN_USE_MLIR=OFF](https://github.com/ROCm/TheRock/blob/therock-10.1/ml-libs/CMakeLists.txt)
 - [AMDMIGraphX#4252](https://github.com/ROCm/AMDMIGraphX/issues/4252)
+
+### The plugin EP's consumer contract
+
+Windows consumers register `migraphx-ep.dll` beside DirectML (owner). This is the Windows column of
+[consumer-image-contract.md § AMD's plugin MIGraphX EP](consumer-image-contract.md#amds-plugin-migraphx-ep):
+
+- Name `MIGraphX`. Root `ORT_AMDGPU_EP_ROOT` = `C:\runtime\lib\onnxruntime-ep-amdgpu`; unset elsewhere and with `-NoRocmSpikes`.
+- Module `<root>\migraphx-ep.dll`, with its load closure beside it. The shared resolvers in `shared/` read it there,
+  in the order of [Which module a package loads](consumer-image-contract.md#which-module-a-package-loads).
+- Notices: the EP's `LICENSE`, `licenses\<seed>\`, and `licenses\AMDMIGraphX\` for the MIGraphX DLLs
+  (`Save-OrtAmdgpuEpNotice`). `provenance.txt` holds Linux's two LF lines: the EP commit and the source SHA256.
+  A package ships all three. TheRock's HIP DLLs keep the question under [Redistribution](#redistribution).
+
+`Test-Container.ps1` holds the row on every lane (`Get-OrtAmdgpuPluginFinding`). The gate's `EXPECT_ROCM` and
+`EXPECT_ROCM_SPIKES` say whether the plugin is due. A run outside the gate takes `MIGRAPHX_ROOT`. When due: an
+absolute root, the module with both plugin exports and no `GetProvider`, the notices, a valid provenance.
+Otherwise the root is unset. No lane's ORT holds `onnxruntime_providers_migraphx.dll`. Not covered: registration,
+a session and loading the closure, which `rocm-checks\MIGraphX.ps1` probes. The RX 9070 XT parity receipt is owed (CON314).
 
 ## Redistribution
 
