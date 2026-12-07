@@ -6,7 +6,7 @@ source "${TESTS_DIR}/test-harness.sh"
 PKG="$(cd "${TESTS_DIR}/../06-packaging" && pwd)"
 TOOL="${PKG}/python-relocate.py"
 
-_elf_tools() { command -v patchelf >/dev/null && command -v readelf >/dev/null; }
+_elf_tools() { command -v patchelf >/dev/null || return 1; command -v readelf >/dev/null; }
 _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT
 mkdir -p "${_work}/stubs"
 

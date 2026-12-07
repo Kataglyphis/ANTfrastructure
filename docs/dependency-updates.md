@@ -1499,7 +1499,7 @@ key in one class:
 | class | who moves it |
 |---|---|
 | `renovate`, `bump`, `bump extra` | one call |
-| `report`, `report extra` | only `--write-all` |
+| `report`, `report extra` | `--write-all`, or one call with `--approve KEY` |
 | `hand` | a person: MANUAL, a wheel group, a `FOLLOWS` or a `STANDALONE` row |
 | `checksum`, `not a version` | graded by other audits |
 
@@ -1520,6 +1520,26 @@ GenAI rows of `source-pins.txt` take their tag and commit from `versions.env` th
 A key in no class fails the audit, and so does a stale `FOLLOWS` or `STANDALONE` row. The
 Renovate run then exits 2. `--audit-unclassified` uses the same classes, so a new `_COMMIT`,
 `_ASSET` or `ORT_*` pin no longer passes as a non-version.
+
+### Owner-decided pins
+
+Some moves are the owner's to make: a Node major, a CPython minor, a JDK major, a WiX major (a new licence) and
+each report-tier key. Their specs stay inside the lock, and the report lists every lock with the key that lifts
+it. The owner approves a move inside the same call instead of editing the pin by hand:
+
+```bash
+bash linux/scripts/renovate-local.sh --apply --approve WIX_VERSION,CUDA_VERSION .
+python3 docs/scripts/bump_versions.py --write --approve NODE_VERSION
+```
+
+`--approve` takes keys of `OWNER_DECIDED` in `bump_approve.py` and report-tier keys; any other key is exit 2.
+An approved lock is lifted for that key only, so `WIX_VERSION` moves to a new major and `WIX_UI_EXT_VERSION`
+stays. An approved report key is written by `--write` with its checksums, as `--write-all` would, and no other
+report key is. A `bump:hold` still wins. `renovate-local.sh` passes the list to both halves of the sweep and
+refuses it under `--no-bump` or in a tree without the sweep, before Renovate starts. Suites
+`test-bump-versions.sh`, `test-bump-approve.sh` and `test-renovate-pin-sweep.sh` cover it.
+
+Not yet approvable: `WINDOWS_LTSC` and `CUDA_ARCHITECTURES` have no spec, so they stay MANUAL and a non-version.
 
 ## Pins, and why Node is one of them
 

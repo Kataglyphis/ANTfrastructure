@@ -83,7 +83,7 @@ commit changes only docs. The hub's own caller is `.github/workflows/docs.yml`.
 | `link-allow` | `''` | The link gate's allow file, relative to the repository root |
 | `htaccess` | `true` | Add the hub's `.htaccess` and 404 page; `false` for a site that ships its own |
 | `isolated-apps` | `''` | Web apps below the site's root, space-separated paths relative to it. Each gets [the isolated-app `.htaccess`](#an-isolated-apps-htaccess); `docs-site.sh stage` refuses a path outside the site, one without an `index.html`, and an app that ships its own `.htaccess` |
-| `live-url` | `''` | The published site's `https://` address. With `isolated-apps`, a `live-check` job after the publish runs `check-live-site.js --isolated` on each app at `<live-url>/<app>/`, against the files and models it published. A red job means the live app is broken now |
+| `live-url` | `''` | The published site's `https://` address. With `isolated-apps`, a `live-check` job after the publish runs `check-live-site.js --isolated` on each app at `<live-url>/<app>/`, against the files and models it published, and through [its inference hook](ftp-deploys.md#the-inference-hook) when it publishes `live-check.json`. A red job means the live app is broken now |
 | `publish` | `true` | `false` builds and checks only, and needs no secrets |
 | `publish-on-dispatch` | `false` | Also publish a `workflow_dispatch` run on `develop` or `main` |
 | `await-green` | `false` | Publish only once the commit's other push runs are green. See `await-green` above |
@@ -462,8 +462,8 @@ It reads `/usr/local/lib/onnxruntime-web` (`--source` changes it) and writes `or
   and `ThirdPartyNotices.txt` and the probe's `ort-webgpu-factory-probe.LICENSE`. A `*.bak`, a source
   map or another build's bundle never ships.
 - `ort/manifest.json` lists each build with its path, its build hash, every file with role, SHA-256 and
-  size, and its receipt: the configured flags, the CMake cache hash and the factory probe's runtime
-  receipt. It also names the ORT version, ref and revision, the image receipt's hash and where the
+  size, and its receipt: the configured flags, the CMake cache hash and, for JSPI and Asyncify, the
+  factory probe's runtime receipt. It also names the ORT version, ref and revision, the image receipt's hash and where the
   license texts came from. `ort/manifest.json` itself keeps its name, so the app revalidates it.
 
 | Build | Files | Bundles |
@@ -478,16 +478,15 @@ It reads `/usr/local/lib/onnxruntime-web` (`--source` changes it) and writes `or
 1. A requested build's `.wasm` or loader is missing, or its bundle is (pass `--no-js-bundles` where no
    bundle can exist: the image builds them on amd64 only). `--js-dir DIR` takes every bundle from `DIR`.
    On arm64 that is the npm package's JS of the same ORT version.
-2. A JSPI or Asyncify build has no flavor in `ort-webgpu-wasm.json`, or its bytes, its probe license or its
-   runtime receipt differ from the receipt, or that runtime receipt records a failed probe.
+2. A requested build has no flavor in the schema 3 `ort-webgpu-wasm.json`, or its bytes, its probe license
+   or its runtime receipt differ from the receipt, or that runtime receipt records a failed probe.
 3. ORT's license texts are neither beside the web output nor in an installed wheel of the receipt's ORT
    version, or a wheel's text differs from its `RECORD`. `--site-packages` names the wheel's directory;
    the default is the single `/opt/venv` one.
 4. `<out>/ort` already exists.
 
-The hashes of a build with a receipt come from the receipt, and the stager checks the bytes against them.
-The image writes no receipt for CPU and JSEP, so their manifest entry says `"receipt": null` and every
-hash there is of the bytes (`"hash_from": "bytes"`).
+Each build's wasm and loader hashes come from its receipt, and the stager checks the bytes against them
+(`"hash_from": "receipt"`). The bundles and license texts are hashed from the bytes (`"hash_from": "bytes"`).
 
 Suite `linux/scripts/tests/test-stage-ort-web.sh` covers the order, the file lists, the hashes, the
 license sources and every refusal over fixture outputs. The `docs-site.ort-web-*` mutations prove it.
@@ -597,7 +596,8 @@ python3 -I shared/python/ort_web_parity.py --site <site>/app --model deim_dfine_
 
 The model is ModelANT's `deim_dfine_n_coco-v2` and the photo its `contracts/fixtures/two_cats.jpg`. Both are
 checked by SHA-256. `linux/scripts/ort-web-parity-ci.sh <report dir> [--jsep]` stages the image's builds,
-fetches both through `linux/scripts/lib/ort-web-parity.lock` and runs the check.
+fetches both through `linux/scripts/lib/ort-web-parity.lock` and runs the check. The photo comes out of its
+contract archive; the generation run and the live check take theirs through `lib/data-lock-member.sh`.
 
 How it runs:
 

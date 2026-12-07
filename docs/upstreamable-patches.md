@@ -832,6 +832,23 @@ alias or submit the simpler ORT argument form; no upstream submission is implied
 
 ---
 
+## 27. onnxruntime: MatMulNBits marks unfolded 4-bit scales as packed
+
+`linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch` applies through
+`apply_ort_cpu_source_patches` in the CPU build of every arch, to **v1.31.1**. In
+`matmul_nbits.cc`, `PrePack` folds 4-bit scales into packed B on a non-x86 target only when
+`MlasQNBitGemmScalesPacked` says so (KleidiAI). `UseSharedPrePackedBuffers` checks that only under
+`MLAS_TARGET_ARM64`. The session prepack pass calls it after every B `PrePack`, so on riscv64 RVV
+a 4-bit `CompInt8` node sets `scales_are_packed_`, `Compute` passes a null `QuantBScale`, and the
+RVV kernel faults on its first scale load. The patch gives the shared path PrePack's guard,
+`!MLAS_TARGET_AMD64_IX86`. x86 and ARM64 compile to the same code. LoongArch has the same bug.
+
+**A:** a plain bug with a one-line fix. `test-onnx-mlas-scale-guard.sh` applies the patch to the
+pinned file and checks that all three scale folds share one guard. A riscv64 run of a 4-bit model
+is still to come (BACKLOG CON219). The ROCm fork's `main` still has the ARM64-only guard.
+
+---
+
 ## Warning waivers — candidates for a report, not patches
 
 Four places demote an upstream `-Werror` rather than fixing the code. Each is a

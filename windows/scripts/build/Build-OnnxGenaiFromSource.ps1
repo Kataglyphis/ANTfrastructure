@@ -143,6 +143,12 @@ function Get-GenaiGuidanceCmakeArgs {
     "-DRust_CARGO_TARGET=$(Get-RustTargetTriple -Arch $TargetArch)"
 }
 
+# llguidance's cargo build through sccache with a remote backend: its cdylib is not cacheable, the crates it links are.
+function Get-GenaiRustWrapper($Sccache) {
+    if ($Sccache) { return $Sccache.Source }
+    return ''
+}
+
 # Cross only: the image's rustup holds the host std, and the cached manifest names the target's; a missing target fails the stage.
 function Install-GenaiRustTarget {
     param([Parameter(Mandatory)][string]$TargetArch, [Parameter(Mandatory)][string]$AssetRoot)
@@ -504,7 +510,9 @@ function Get-GenaiOrtTreeFinding {
 Install-GenaiRustTarget -TargetArch $genaiTargetArch -AssetRoot $scriptAssetRoot
 # Inside the source tree, so the fetched crates leave with it and never reach a committed layer.
 $genaiCargoHomeBefore = $env:CARGO_HOME
+$genaiRustWrapperBefore = $env:RUSTC_WRAPPER
 $env:CARGO_HOME = Join-Path $SourceDir 'cargo-home'
+$env:RUSTC_WRAPPER = Get-GenaiRustWrapper -Sccache (Get-SourceBuildSccache)
 
 $genaiOrtRoot = Join-Path $InstallDir 'lib\onnxruntime-source'
 $genaiOrtHome = New-GenaiOrtHome -OrtRoot $genaiOrtRoot -ShimRoot (Join-Path $SourceDir 'ort-home')
@@ -566,6 +574,7 @@ $genaiOrtPost = @(Get-GenaiOrtTreeFinding -TreeRoot $SourceDir -OrtRoot $genaiOr
 Assert-ChainOrtOnly -Consumer 'genai' -OrtRoot $genaiOrtRoot -TreeRoot $SourceDir -Shim $genaiOrtHome -Log $genaiCfgLog -Finding $genaiOrtPost -CmakeBuildDir $genaiBuildDir
 
 $env:CARGO_HOME = $genaiCargoHomeBefore
+$env:RUSTC_WRAPPER = $genaiRustWrapperBefore
 Remove-SourceBuildTree -Path $SourceDir
 
 Write-Host '=== ONNX Runtime GenAI source build completed ==='

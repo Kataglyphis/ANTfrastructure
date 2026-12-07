@@ -16,6 +16,7 @@ _renovate_usage() {
 #   --submodule-path <path>                       select one exact direct gitlink; repeatable
 #   renovate-local.sh --print-bin                 the resolved renovate.js
 #   --no-bump                                     skip the versions.env sweep (bump_versions.py) a hub run adds
+#   --approve <KEY,...>                           owner-approved pins the sweep moves past their lock in this call
 #   renovate-fleet.sh beside this one runs it over EVERY repo the family has
 #   Every live run installs npm's latest Renovate CLI before the dependency scan.
 
@@ -66,6 +67,7 @@ SELECTED_SUBMODULES=()
 DRY_RUN=0
 REFRESH=0
 BUMP=1
+APPROVE=""
 
 # shellcheck source=renovate-cli.sh
 . "$(dirname "${BASH_SOURCE[0]}")/renovate-cli.sh" || err "cannot load renovate-cli.sh beside me"
@@ -454,12 +456,18 @@ pin_sweep_tool() {
   printf '%s\n' "${TARGET}/docs/scripts/bump_versions.py"
 }
 
+# An approval names versions.env pins, so a run without the sweep would drop it silently. docs/dependency-updates.md#owner-decided-pins
+check_approve_target() {
+  [ -n "${APPROVE}" ] || return 0
+  pin_sweep_tool >/dev/null || err "--approve ${APPROVE}: only the versions.env sweep moves an approved pin, and this run has none (--no-bump, or no docs/scripts/bump_versions.py)"
+}
+
 report_pin_sweep() {
   local tool
   tool="$(pin_sweep_tool)" || return 0
   note ""
   note "versions.env pins outside Renovate's reach (bump_versions.py --check):"
-  "${PY_BIN}" "${tool}" --check || err "the versions.env sweep could not check every key (above); nothing is reported as current"
+  "${PY_BIN}" "${tool}" --check ${APPROVE:+--approve "${APPROVE}"} || err "the versions.env sweep could not check every key (above); nothing is reported as current"
 }
 
 # Names what this call cannot move, so a hand-moved pin beside a Renovate-moved one is seen. docs/dependency-updates.md#what-one-call-does-not-move
@@ -482,7 +490,7 @@ apply_pin_sweep() {
   [ "${DRY_RUN}" = 0 ] || { note ""; note "dry run: bump_versions.py --write and sync_versions.py --write would follow"; return 0; }
   note ""
   note "versions.env sweep (bump_versions.py --write, then sync_versions.py --write):"
-  if "${PY_BIN}" "${tool}" --write && "${PY_BIN}" "${TARGET}/docs/scripts/sync_versions.py" --write; then
+  if "${PY_BIN}" "${tool}" --write ${APPROVE:+--approve "${APPROVE}"} && "${PY_BIN}" "${TARGET}/docs/scripts/sync_versions.py" --write; then
     return 0
   fi
   note "the versions.env sweep did not complete (above); Renovate's updates stay applied"
@@ -763,6 +771,7 @@ trap cleanup EXIT
 
 # A SIGKILLed earlier --apply may have left the tree half-applied; check before reading anything.
 assert_no_wreckage
+check_approve_target
 detect_managers
 run_renovate
 scan_default_submodules

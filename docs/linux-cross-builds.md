@@ -1291,6 +1291,7 @@ destroys it, and what replacing it costs is in
 | `RUNTIME_WHEELS_SOURCE=auto\|image\|export` | Where the wrapper's torch RUN gets `/opt/wheels`: a bind mount of the android image (`image`; `auto`, the default, means `image`), or a sealed directory exported from that same image before each package build (`export`). [Both paths](#the-wrappers-wheelhouse-two-deliveries). |
 | `RUNTIME_ASYNC_PUSH=1\|0` | Each wrapper uploads in a background queue while the next arch builds (`1`, default), or inline as before 2026-10-21 (`0`). [The pusher](#the-wrapper-push-runs-beside-the-next-build). |
 | `RUNTIME_GATE_JOBS=N` | Arches whose content gate and smoke run at once (default: all); `1` gates them in turn. |
+| `RUNTIME_BUILD_JOBS=N` | Wrapper builds at once, as many of N as the disk gate fits (default `1`, in turn); [the gate](build-cache-tiers.md#the-lane-entry-gate-sums-the-arches). |
 | `RUNTIME_INPUT_PREFLIGHT=1\|0` | The runtime lane simulates each arch's package-stage apt set and re-hashes the pinned installers before it builds (`1`, default), or skips the check (`0`). [What it checks](#the-runtime-lane-input-preflight). |
 | `RUNTIME_REUSE_CHILDREN=1\|0` | A published child outside `--target-arches` whose build key matches joins the index (`1`, default), or every child must come from this run (`0`). [How](#a-failed-arch-re-runs-alone). |
 | `RUNTIME_SMOKE_OVERLAP=1\|0` | The wrapper-smoke gate runs beside the wrapper build (`1`, default) or before it (`0`). [Why](#the-wrapper-smoke-gate-runs-beside-the-wrapper-build). |

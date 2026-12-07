@@ -4,8 +4,9 @@
 # Hub #182: meson dropped 'sccache' in front of clang-cl, so GStreamer compiled cold on every merge rebuild.
 
 Describe 'Build-GstreamerFromSource: meson compiles through the sccache shim (hub #182)' {
-    . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-GstreamerFromSource.ps1' -FunctionName 'New-SccacheCompilerShim', 'Format-MesonExeList')
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-GstreamerFromSource.ps1' -FunctionName 'Format-MesonExeList')
     $script:GstText = (Get-TestScriptAst -ScriptPath 'windows\scripts\build\Build-GstreamerFromSource.ps1').Extent.Text
+    Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSccacheShim.Build.psm1') -Force -DisableNameChecking
 
     It 'writes a shim that runs the named sccache on the named compiler, builds it for the x64 host with LIB cleared, and restores LIB (mutation)' {
         Invoke-InTestDir { param($d)
@@ -20,19 +21,33 @@ exit 0
             $callerLib = $env:LIB
             $env:LIB = 'C:\target\arm64\lib'
             try {
-                $exe = New-SccacheCompilerShim -Sccache 'C:\Users\X\.cargo\bin\sccache.exe' -Compiler "$d\fake-cc.ps1" -OutDir "$d\shim" 6>$null
+                $exe = New-SccacheCompilerShim -Sccache 'C:\Users\X\.cargo\bin\sccache.exe' -Compiler "$d\fake-cc.ps1" -OutDir (Join-Path $d shim) 6>$null
                 Assert-Equal 'C:\target\arm64\lib' $env:LIB 'the caller''s LIB is back'
             } finally { $env:LIB = $callerLib }
-            Assert-Equal "$d\shim\clang-cl.exe" $exe 'meson must see a compiler named clang-cl'
+            Assert-Equal (Join-Path $d shim clang-cl.exe) $exe 'meson must see a compiler named clang-cl'
             $seen = [IO.File]::ReadAllLines("$d\seen.txt")
             Assert-Equal 'LIB=[]' $seen[0] 'built without the target''s libraries'
             Assert-True ($seen -contains '--target=x86_64-pc-windows-msvc') 'an x64 host exe on every lane'
             Assert-True ($seen -contains '-fuse-ld=lld') 'lld-link finds the host libraries itself'
-            $c = [IO.File]::ReadAllText("$d\shim\sccache-shim.c")
+            $c = [IO.File]::ReadAllText((Join-Path $d shim sccache-shim.c))
             Assert-True $c.Contains('sccache[] = L"C:\\Users\\X\\.cargo\\bin\\sccache.exe"') 'the sccache path, escaped for C'
             Assert-True $c.Contains('L"\"%ls\" \"%ls\" %ls", sccache, compiler, p') 'sccache, then the compiler, then the caller''s arguments'
             Assert-True $c.Contains('return (int)code;') 'the compile''s exit code is meson''s'
         }
+    }
+
+    It 'names the shim after the compiler it wraps and builds it with the named clang-cl (mutation)' {
+        Invoke-InTestDir { param($d)
+            Set-Content -LiteralPath "$d\builder.ps1" -Value '[IO.File]::WriteAllText(("$args" -replace ''.*/Fe(\S+).*'', ''$1''), ''exe''); exit 0'
+            $exe = New-SccacheCompilerShim -Sccache 'C:\s\sccache.exe' -Compiler 'C:\VS\bin\cl.exe' -OutDir "$d\shim" -ExeName 'cl.exe' -Builder "$d\builder.ps1" 6>$null
+            Assert-Equal (Join-Path $d shim cl.exe) $exe 'setuptools finds cl.exe first on PATH'
+            Assert-True ([IO.File]::ReadAllText((Join-Path $d shim sccache-shim.c)).Contains('compiler[] = L"C:\\VS\\bin\\cl.exe"')) 'the shim runs the real cl.exe, not its builder'
+        }
+    }
+
+    It 'imports the shim from its leaf module, which the merge RUN mounts per file' {
+        Assert-Match "Resolve-SourceBuildLeafModule -AssetRoot \`$scriptAssetRoot -Name 'WindowsSccacheShim\.Build\.psm1'" $script:GstText 'the GStreamer build loads the shared shim'
+        Assert-False ($script:GstText -match 'function New-SccacheCompilerShim') 'one shim, shared with the FFmpeg codecs and PyAV'
     }
 
     It 'hands meson the shim, never ''sccache clang-cl'', and fails a build sccache barely saw' {

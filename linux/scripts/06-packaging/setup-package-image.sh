@@ -160,11 +160,31 @@ select_dev_packages() {
 
     # By name on every arch: lanes read peak RSS from /usr/bin/time -v, which bash's time keyword cannot print.
     _sdp_out+=(time)
+    # By name on every arch: appimage-inspect reads a payload with unsquashfs (CON214); Flet's stock client needs libsecret (CON105).
+    _sdp_out+=(squashfs-tools libsecret-1-0)
 
     # CON239 (owner 2026-11-17): a push type-checks OxidANT for Windows on the GNU target, whose ring needs mingw's C.
     if [ "$(dpkg --print-architecture)" = amd64 ]; then
         _sdp_out+=(gcc-mingw-w64-x86-64)
     fi
+
+    append_cross_gcc_packages _sdp_out "${GCC_PREFIX:-/opt/gcc-${GCC_VERSION:-}}"
+}
+
+# By name: a shipped cross GCC runs /usr/bin/<triplet>-as and links /usr/<triplet>, which the base lacks. docs/cross-build-verification.md#cross-compiler-multi-arch-smoke
+append_cross_gcc_packages() {
+    local -n _acg_out=$1
+    local own gcc triplet arch
+    own="$(dpkg --print-architecture)"
+    for gcc in "$2"/bin/*-linux-gnu-gcc; do
+        [ -x "${gcc}" ] || continue
+        triplet="${gcc##*/}"
+        triplet="${triplet%-gcc}"
+        arch="$(arch_from_target_triple "${triplet}")" || continue
+        [ "${arch}" != "${own}" ] || continue
+        _acg_out+=("binutils-${triplet//_/-}" "libc6-dev-${arch}-cross" "linux-libc-dev-${arch}-cross")
+    done
+    return 0
 }
 
 # A JAVA_HOME that survives JDK bumps. See docs/consumer-image-contract.md § The Android lane needs a JDK
@@ -507,6 +527,19 @@ install_cargo_qa_tools() {
         || { echo "ERROR: cargo-mutants ${version} did not install from its pinned release binary" >&2; return 1; }
 }
 
+# No upstream binary of either, so every arch builds the pinned crate natively through the gated, cached web-lane path.
+install_rust_codegen_tools() {
+    local entry key version mode="${WEB_LANE_TOOLS_SOURCE:-auto}"
+    [ "${mode}" = legacy ] || mode=native
+    load_raw_pin_if_empty CARGO_EXPAND_VERSION CARGO_EXPAND_VERSION "${TOOL_PINS_ENV:-/opt/scripts/core/tool-pins.env}"
+    for entry in cargo-expand:CARGO_EXPAND_VERSION cxxbridge:CXXBRIDGE_CMD_VERSION; do
+        key="${entry#*:}"
+        version="${!key:-}"
+        [ -n "${version}" ] || { echo "ERROR: ${key} is not pinned (tool-pins.env, versions.env)" >&2; return 1; }
+        WEB_LANE_TOOLS_SOURCE="${mode}" wlt_install_from_source "${entry%%:*}" "${version}" || return 1
+    done
+}
+
 # The free-threaded twin of PYTHON_VERSION for the X.Yt legs (CON66). See docs/consumer-image-contract.md § The free-threaded Python
 install_free_threaded_python() {
     local root="${1:-/opt/python-freethreaded}" version exe mm report
@@ -659,6 +692,7 @@ main() {
     wire_cargo_symlinks
     install_web_lane_toolchain
     install_cargo_qa_tools
+    install_rust_codegen_tools
     install_pwsh
     install_free_threaded_python
     hand_root_created_paths_to_runtime_user "${RUSTUP_HOME:?}" "${CARGO_HOME:?}"

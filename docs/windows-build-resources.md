@@ -457,6 +457,22 @@ bare, because its two plugin crates are cdylibs
 The first build populates the cache; subsequent `--no-cache` rebuilds and
 version bumps reuse unchanged object files.
 
+**The last uncached media compiles.** The shim lives in its own small module. Only the GStreamer and FFmpeg
+RUNs mount it, so no other media RUN rebuilds when it changes. Each site:
+
+| Site | How it reaches sccache |
+|---|---|
+| dav1d, x264 (meson) | the clang-cl shim as the C and C++ compiler, as GStreamer does |
+| PyAV and its twin (setuptools) | a cl shim first on the path, with setuptools told to take the compiler from it |
+| apache-tvm-ffi and its twin (scikit-build-core) | the Ninja generator, as a Visual Studio one ignores a launcher, and the compiler launchers |
+| GenAI's CUDA files | `GENAI_CUDA_LAUNCHER`, mapped inside that RUN only, as OpenCV's is |
+| llguidance (cargo) | sccache as the rustc wrapper; the crates are cached, its own cdylib is not |
+| arm64 Vulkan validation layers | the dependencies' RUN now starts, reports and drains its own server |
+
+Each sccache use needs a remote backend, like the rest. tvm-ffi's Ninja does not, so both cases build alike.
+The compile-cache routing suite proves the wiring. Only a chain proves hits; the next Windows chain is
+that measurement.
+
 The host cache initializer and CMake build setup share one `SCCACHE_MAX_JOBS`
 defaulting helper. Each caller keeps its own activation point and log message;
 both preserve an explicit limit and fill an absent or empty value from the CPU count.

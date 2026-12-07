@@ -57,6 +57,7 @@ OBLIGATIONS: dict[str, tuple[str, ...]] = {
     "Unicode-3.0": (KEEP_NOTICE, INCLUDE_TEXT),
     "CDLA-Permissive-2.0": (KEEP_NOTICE, INCLUDE_TEXT),
     "Zlib": (KEEP_NOTICE, INCLUDE_TEXT),
+    "ZPL-2.1": (KEEP_NOTICE, INCLUDE_TEXT),
     "bzip2-1.0.6": (KEEP_NOTICE, INCLUDE_TEXT, STATE_CHANGES),
     "curl": (KEEP_NOTICE, INCLUDE_TEXT),
     "Unlicense": (),

@@ -43,13 +43,13 @@ printf 'ccache_dir:%s\n' "${CCACHE_DIR:-unset}" >> "$FIXTURE_ROOT/events"
 printf '<%s>' "$@" > "$FIXTURE_ROOT/args.$pass"
 [ "$FIXTURE_FAIL_PASS" != "$pass" ] || exit 9
 mkdir -p "$BUILD_DIR/$WASM_CONFIG/nested space"
-if [ "$pass" = asyncify ] || [ "$pass" = jspi ]; then
-  fixture_options=()
-  [ "$FIXTURE_ARTIFACTS" != none ] || fixture_options+=(--config-only)
-  python3 "$FIXTURE_WASM_PROOF" --cmake-dir "$BUILD_DIR/$WASM_CONFIG" --prefix "$BUILD_DIR/$WASM_CONFIG" --flavor "$pass" --config "$WASM_CONFIG" "${fixture_options[@]}"
-  if [ "${FIXTURE_BAD_PLUGIN_PASS:-}" = "$pass" ]; then
-    sed -i 's/onnxruntime_USE_EP_API_ADAPTERS:BOOL=ON/onnxruntime_USE_EP_API_ADAPTERS:BOOL=OFF/' "$BUILD_DIR/$WASM_CONFIG/CMakeCache.txt"
-  fi
+fixture_options=()
+[ "$FIXTURE_ARTIFACTS" != none ] || fixture_options+=(--config-only)
+flavor="$pass"; [ "$pass" != simd ] || flavor=cpu
+python3 "$FIXTURE_WASM_PROOF" --cmake-dir "$BUILD_DIR/$WASM_CONFIG" --prefix "$BUILD_DIR/$WASM_CONFIG" --flavor "$flavor" --config "$WASM_CONFIG" "${fixture_options[@]}"
+if [ "${FIXTURE_BAD_PLUGIN_PASS:-}" = "$pass" ]; then
+  sed -i -e 's/onnxruntime_USE_EP_API_ADAPTERS:BOOL=ON/onnxruntime_USE_EP_API_ADAPTERS:BOOL=OFF/' \
+    -e 's/onnxruntime_USE_JSEP:BOOL=ON/onnxruntime_USE_JSEP:BOOL=OFF/' "$BUILD_DIR/$WASM_CONFIG/CMakeCache.txt"
 fi
 [ "$FIXTURE_ARTIFACTS" != none ] || exit 0
 stem=ort-wasm-simd-threaded
@@ -114,8 +114,19 @@ t_assert_eq "${common}${simd}" "$(cat "${work}/args.simd")"
 t_assert_eq "${common}${simd}<--use_jsep><--use_webnn>" "$(cat "${work}/args.jsep")"
 t_assert_eq "${common}${simd}<--use_webgpu><static_plugin><--use_webnn><--target><onnxruntime_webassembly><--cmake_extra_defines><CMAKE_PROJECT_TOP_LEVEL_INCLUDES=${work}/lib/webgpu-factory-probe/wasm.cmake>${reduced}" "$(cat "${work}/args.asyncify")"
 t_assert_eq "${common/<--disable_wasm_exception_catching>/}${simd}<--use_webgpu><static_plugin><--use_webnn><--enable_wasm_jspi><--target><onnxruntime_webassembly><--cmake_extra_defines><CMAKE_PROJECT_TOP_LEVEL_INCLUDES=${work}/lib/webgpu-factory-probe/wasm.cmake>${reduced}" "$(cat "${work}/args.jspi")"
-t_assert_eq $'LICENSE\nThirdPartyNotices.txt\nort-wasm-simd-threaded.asyncify.mjs\nort-wasm-simd-threaded.asyncify.wasm\nort-wasm-simd-threaded.jsep.extra file\nort-wasm-simd-threaded.jsep.wasm\nort-wasm-simd-threaded.jspi.mjs\nort-wasm-simd-threaded.jspi.wasm\nort-wasm-simd-threaded.wasm\nort-wasm-simd-threaded.webnn.mjs\nort-webgpu-factory-probe.LICENSE\nort-webgpu-wasm.asyncify.runtime.json\nort-webgpu-wasm.json\nort-webgpu-wasm.jspi.runtime.json' "$(find "${work}/output" -type f -printf '%f\n' | LC_ALL=C sort)" \
+t_assert_eq $'LICENSE\nThirdPartyNotices.txt\nort-wasm-simd-threaded.asyncify.mjs\nort-wasm-simd-threaded.asyncify.wasm\nort-wasm-simd-threaded.jsep.extra file\nort-wasm-simd-threaded.jsep.mjs\nort-wasm-simd-threaded.jsep.wasm\nort-wasm-simd-threaded.jspi.mjs\nort-wasm-simd-threaded.jspi.wasm\nort-wasm-simd-threaded.mjs\nort-wasm-simd-threaded.wasm\nort-wasm-simd-threaded.webnn.mjs\nort-webgpu-factory-probe.LICENSE\nort-webgpu-wasm.asyncify.runtime.json\nort-webgpu-wasm.json\nort-webgpu-wasm.jspi.runtime.json' "$(find "${work}/output" -type f -printf '%f\n' | LC_ALL=C sort)" \
   "ORT's license texts ship beside the wasm, and a loader's *.mjs.bak never does"
+t_assert_eq "asyncify cpu jsep jspi" "$(python3 -c 'import json, sys; print(*sorted(json.load(open(sys.argv[1]))["flavors"]))' "${work}/output/ort-webgpu-wasm.json")" \
+  "every pass, core and WebGPU, leaves its receipt"
+t_case "a JSEP pass configured without JSEP gets no receipt, and ORT_WEB_REQUIRED stops the build there"
+FIXTURE_BAD_PLUGIN_PASS=jsep _wasm_case '' false 0 0
+t_assert_eq 0 "${status}" "${output}"
+t_assert_contains "${output}" 'Pass 2: JSEP (WebGPU/WebNN): no valid compiled-product receipt'
+t_assert_eq "cpu" "$(python3 -c 'import json, sys; print(*sorted(json.load(open(sys.argv[1]))["flavors"]))' "${work}/output/ort-webgpu-wasm.json")"
+FIXTURE_BAD_PLUGIN_PASS=jsep _wasm_case '' true 1 0
+t_assert_eq 1 "${status}" "${output}"
+t_assert_contains "${output}" 'onnxruntime_USE_JSEP does not uniquely match BOOL=ON'
+t_assert_eq $'build:simd\nbuild:jsep' "$(grep '^build:' "${work}/events")"
 t_case "operator CMake includes precede the required factory hook without splitting paths"
 CMAKE_PROJECT_TOP_LEVEL_INCLUDES='/operator path/first.cmake;/second.cmake' _wasm_case '' true 1 0
 t_assert_eq 0 "${status}" "${output}"

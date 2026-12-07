@@ -63,6 +63,8 @@ GPUR TRTEP_UNRESOLVED
 GPUR TRTEP_DEP libnvinfer.so.11 ${LIB}/libnvinfer.so.11
 GPUR TRTEP_DEP libnvinfer_plugin.so.11 ${LIB}/libnvinfer_plugin.so.11
 GPUR TRTEP_DEP libnvonnxparser.so.11 ${LIB}/libnvonnxparser.so.11
+GPUR PROV_nvidia 41 12
+GPUR PROVLIBS_nvidia 310
 GPUR ORTEP TensorrtExecutionProvider,CUDAExecutionProvider,CPUExecutionProvider"
 # The published :latest-nvidia (2026-10-19): DeepStream's TensorRT 10 only, the legacy in-tree CUDA EP in a wheel without the plugin.
 TRT_NONE="GPUR ENABLE true false false
@@ -219,7 +221,7 @@ GPUR TRTDEV ${DS}/libnvinfer.so
 GPUR TRTDEV ${DS}/libnvinfer_plugin.so
 GPUR TRTDEV ${DS}/libnvonnxparser.so"
 t_assert_contains "$(_sdk "${TRT_DS_SHIPPED}")" "BAD the SLA lets only the runtime .so files ship, but the image has: /opt/nvidia/deepstream/tensorrt-10.16.1.11/include/NvInferRuntimePlugin.h"
-t_assert_eq 3 "$(_bad "$(gpu_runtime_verdict "${TRT_DS_SHIPPED}" 11.4.0.106)")" "an image without ENABLE_TENSORRT is judged too: the SDK finding plus the legacy CUDA EP's two"
+t_assert_eq 4 "$(_bad "$(gpu_runtime_verdict "${TRT_DS_SHIPPED}" 11.4.0.106)")" "an image without ENABLE_TENSORRT is judged too: the SDK finding, the legacy CUDA EP's two and no provenance record"
 _PROBE="$(gpu_runtime_probe_script)"
 t_assert_contains "${_PROBE}" "/opt/nvidia/deepstream/tensorrt-*/lib/*.so; do" "the probe lists DeepStream's dev links"
 t_assert_contains "${_PROBE}" "/usr/local/tensorrt /opt/nvidia \\( -name 'NvInfer*.h'" "and its headers"
@@ -232,7 +234,7 @@ t_assert_contains "${_PROBE}" 'trtep="${ORT_TENSORRT_EP_ROOT:-/usr/local/lib/onn
 t_case "a probe that never ran fails once, never reads as an image without a GPU stack"
 t_assert_eq "BAD the GPU probe printed nothing; the container did not run it" "$(gpu_runtime_verdict "" 11.4.0.106)"
 t_assert_eq 0 "$(_bad "$(gpu_runtime_verdict "${TRT_GOOD}" 11.4.0.106)")" "a real probe goes through every verdict"
-t_assert_eq 8 "$(_bad "$(gpu_runtime_verdict "${ROCM_SHIPPED}" 11.4.0.106)")" "six roots and tools plus the two plugin EP findings"
+t_assert_eq 9 "$(_bad "$(gpu_runtime_verdict "${ROCM_SHIPPED}" 11.4.0.106)")" "six roots and tools, the two plugin EP findings and no provenance record"
 t_assert_contains "$(declare -f check_gpu_runtime)" "gpu_runtime_verdict" "the smoke check uses it"
 
 t_case "the wrapper's ROCm environment exists only in a rocm image"

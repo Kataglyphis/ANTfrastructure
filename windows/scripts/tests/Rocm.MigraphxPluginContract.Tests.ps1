@@ -20,10 +20,9 @@ function New-McPluginRoot([string]$Root) {
 function Get-McFinding {
     # The smoke's finding joined, with the PE export reader stubbed to -ExportGap.
     param([string]$EpRoot, [Parameter(Mandatory)][string]$OrtRoot, [bool]$Expected = $true, [string[]]$ExportGap = @())
-    $global:McExportGap = $ExportGap
-    function global:Get-OrtPluginEpExportGap { param($Path, [switch]$ForbidProviderBridge) $global:McExportGap }
+    $null = Set-Item -Path Function:\global:Get-OrtPluginEpExportGap -Value { param($Path, [switch]$ForbidProviderBridge) $ExportGap }.GetNewClosure()
     try { return (@(Get-OrtAmdgpuPluginFinding -EpRoot $EpRoot -OrtRoot $OrtRoot -Expected $Expected) -join ';') }
-    finally { Remove-Item -LiteralPath 'Function:\Get-OrtPluginEpExportGap', 'Variable:\global:McExportGap' -ErrorAction SilentlyContinue }
+    finally { Remove-Item -LiteralPath 'Function:\Get-OrtPluginEpExportGap' -ErrorAction SilentlyContinue }
 }
 
 Describe 'Build-OrtAmdgpuEpFromSource.ps1: the plugin root carries its notices' {

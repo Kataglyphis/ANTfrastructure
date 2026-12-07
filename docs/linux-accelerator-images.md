@@ -1976,8 +1976,9 @@ download.pytorch.org has no ROCm 10 line, and its `rocm7.x` wheels bring a secon
 
 - `Dockerfile.media`'s `torch-rocm-wheelhouse` stage runs
   `05-frameworks/torch/build-torch-rocm-wheels.sh`. It shares the riscv64 build's bootstrap,
-  source fetch and free-threaded twin (`torch-build-lib.sh`). On every other image the stage
-  only creates its empty output dirs.
+  source fetch and free-threaded twin (`torch-build-lib.sh`). The amd64 CPU image builds its
+  torch there too (next section). On every other image the stage only creates its empty output
+  dirs.
 - Its RUN gets the driver's source closure one file at a time: the three torch scripts, the
   free-threaded helpers and the wheel gate as context binds, and the 24 `01-core` files from the
   `torch-rocm-core` scratch stage. `versions.env` and `sccache-s3-level.sh` bind from the
@@ -1998,13 +1999,44 @@ download.pytorch.org has no ROCm 10 line, and its `rocm7.x` wheels bring a secon
 
 | Gate | Runs in | Fails when |
 | --- | --- | --- |
-| `verify-media-artifacts.sh torch-rocm-wheels` | the build stage | not exactly one torch and one torchvision `+rocm<ROCM_VERSION>` wheel; a `Requires-Dist` on `rocm*` or `triton*`; a ROCm library inside a wheel |
+| `verify-media-artifacts.sh torch-chain-wheels` | the build stage | not exactly one torch and one torchvision `+rocm<ROCM_VERSION>` wheel; a `Requires-Dist` on `rocm*`, `triton*` or `mkl*`; a ROCm or MKL library inside a wheel |
 | `repair-wheels.sh` | media final | it skips auditwheel for a `+rocm` wheel: a repair would copy `/opt/rocm`'s libraries into it |
 | `smoke-torch-venv.sh` `assert_rocm_torch` | the wrapper smoke | `torch.version.hip` is not `hipconfig`'s; `torch.version.rocm` is not `ROCM_VERSION`; a `ROCM_GFX_TARGETS` entry is missing from `_cuda_getArchFlags()`; a loaded ROCm library is outside `/opt/rocm`; a `rocm*` or `triton*` distribution is in the venv; a core ROCm library file exists outside `/opt/rocm` |
 | `check-gpu-runtime.sh` | the wrapper smoke | `hipcc`'s clang is not `/opt/rocm`'s |
 
 The Windows lane builds its own torch against its own pinned SDK:
 [`windows-rocm.md`](windows-rocm.md).
+
+### The amd64 CPU torch runs on OpenMP OpenBLAS
+
+download.pytorch.org's CPU torch does its matmuls in MKL. On AMD CPUs MKL takes its generic
+path and never uses AVX-512. On the 9950X it reached 57 to 65 % of numpy on OpenBLAS.
+So the amd64 image without a GPU stack builds its own torch, in the same stage and driver as
+the ROCm one:
+
+- `torch_source_flavor` picks `rocm` with `ENABLE_AMD`, `openblas` on amd64 without
+  `ENABLE_AMD` or `ENABLE_NVIDIA`, and nothing elsewhere. The nvidia image keeps the CUDA torch
+  from download.pytorch.org.
+- The wheels are `torch==<PYTORCH_VERSION>+openblas` and
+  `torchvision==<TORCHVISION_VERSION>+openblas`, with a free-threaded torch twin.
+- `BLAS=OpenBLAS` against `libopenblas-openmp-dev`. oneDNN (`USE_MKLDNN=1`) keeps the
+  convolutions, and upstream's other CPU defaults stay.
+- OpenBLAS must be the OpenMP build. Debian ranks the pthread build first, whose threads fight
+  torch's OpenMP pool. `openblas_select_openmp` (`platform.sh`) sets the alternative and fails
+  when `libopenblas.so.0` still resolves elsewhere. The build stage runs it, and so does
+  `setup-torch-venv.sh` beside a `+openblas` wheel.
+- The wrapper keeps the `pytorch-cpu` extra and holds its torch out with
+  `--no-install-package`, as on rocm.
+
+| Gate | Runs in | Fails when |
+| --- | --- | --- |
+| `_torch_assert_openblas_omp` | the build stage | `CMakeCache.txt` lacks `BLAS:STRING=OpenBLAS`, `OPENBLAS_USES_LIBGOMP:BOOL=TRUE` or `USE_MKLDNN:BOOL=ON` |
+| `verify-media-artifacts.sh torch-chain-wheels` | the build stage | not exactly one torch and one torchvision `+openblas` wheel; a `Requires-Dist` on `mkl*`; an MKL library inside a wheel |
+| `repair-wheels.sh` | media final | it skips auditwheel for a `+openblas` wheel, which would graft this stage's pthread OpenBLAS |
+| `smoke-torch-venv.sh` `assert_openblas_torch` | the wrapper smoke | `BLAS_INFO` is not `open`; MKL is on; oneDNN is off; the mapped `libopenblas` is not under `openblas-openmp/`; torchvision is not `+openblas` |
+
+No cold build time and no benchmark on the chain torch exist yet. Consumers that run `uv sync`
+outside the wrapper still lock download.pytorch.org's torch.
 
 ### The ROCm release is in every package name
 
@@ -2709,9 +2741,10 @@ The web output carries ORT's `LICENSE` and `ThirdPartyNotices.txt` from the sour
 The collector skips the `*.mjs.bak` copy each loader leaves. A site stages the output with
 [`stage-ort-web.py`](docs-sites.md#staging-ort-web-for-an-app).
 
-Each flavor's runtime JSON is itself hash-bound to the schema-2 receipt.
-Verification requires both complete flavors and the current five runtime/probe
-companions. `web-wasm-cache.sh` additionally binds the full payload and eleven direct
+Each flavor's runtime JSON is hash-bound to the schema-3 receipt. The CPU and
+JSEP passes add their own entries. Each holds its flags, its CMake cache hash, its
+wasm and its loader. Neither has a factory probe. Verify needs both core builds,
+both flavors when they are on, and the five runtime and probe files. `web-wasm-cache.sh` additionally binds the full payload and eleven direct
 recipe files, validates copied bytes and keeps internal cache markers out of the
 delivered output. Missing/altered receipts, changed recipes and old marker-only
 pools require a fresh build; nonregular trees fail before reset. These checks
