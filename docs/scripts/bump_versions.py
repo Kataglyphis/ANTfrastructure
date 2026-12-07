@@ -473,8 +473,8 @@ def derived_keys() -> dict[str, str]:
 
 # SHA pins no spec refreshes, each for a stated reason; a *_URL-paired pin needs no entry (url_paired_sha_keys).
 SHA_PAIR_EXEMPT = {
-    # Slaved to TENSORRT_VERSION; the Windows lane downloads the zip and the hash is re-measured from it.
-    "TENSORRT_ZIP_SHA256",
+    # Slaved to TENSORRT_VERSION; the Windows lanes download each arch's zip and its hash is re-measured from it.
+    "TENSORRT_ZIP_SHA256", "TENSORRT_WINDOWS_ARM64_ZIP_SHA256",
     # Slaved to the DirectML nuget ORT's packages.config names; a mismatch is the signal to re-read its licence.
     "DIRECTML_NUPKG_SHA256",
     # Always-latest bootstrap installers: the hash is re-reviewed by hand on each deliberate update.

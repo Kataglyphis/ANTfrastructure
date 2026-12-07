@@ -11,6 +11,9 @@ FROM ${BASE_IMAGE} AS trt-extract
 ARG TENSORRT_VERSION=11.5.0.63
 # ARG, since the base-baked value is stale after a bump; it grades a staged zip and the download alike.
 ARG TENSORRT_ZIP_SHA256="802faa3ca9ca15715b41b5057b8c85a906a26515f64eed410b596b376e2fa9da"
+# The arch picks Install-Tensorrt.ps1's zip and its pin; the arm64 zip carries the 0xAA64 SDK the cross plugin EP links.
+ARG WINDOWS_TARGET_ARCH=amd64
+ARG TENSORRT_WINDOWS_ARM64_ZIP_SHA256="662edd495c0f243495e9dfcb35d7827e27aaaff716c3034f23140c6e551d2bf4"
 ENV TENSORRT_VERSION="${TENSORRT_VERSION}"
 
 SHELL ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $PSNativeCommandUseErrorActionPreference = $false;"]
@@ -22,7 +25,7 @@ COPY downloads C:\temp\downloads
 
 # No zip staged: Install-Tensorrt.ps1 downloads the pinned one and throws when it cannot.
 RUN --mount=type=bind,source=scripts/build/Set-TensorrtTree.ps1,target=C:\Set-TensorrtTree.ps1 `
-    & 'C:\temp\scripts\Install-Tensorrt.ps1' -TensorRtRoot 'C:\tensorrt' -ModuleRoot 'C:\temp\scripts'; `
+    & 'C:\temp\scripts\Install-Tensorrt.ps1' -TensorRtRoot 'C:\tensorrt' -ModuleRoot 'C:\temp\scripts' -TargetArch $env:WINDOWS_TARGET_ARCH; `
     & 'C:\Set-TensorrtTree.ps1' -TensorRtRoot 'C:\tensorrt' -ExpectedVersion $env:TENSORRT_VERSION
 
 # Owner 2026-10-21: the image ships only the runtime DLLs ORT's TensorRT EP loads; headers, .lib, trtexec, samples and wheels stay here.

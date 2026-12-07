@@ -3067,9 +3067,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       and the OpenCV GStreamer plugin already start, report and drain in source. The next Windows chain must show each
       of these with requests and hits in its counters; until then they stay here.
       Open questions: the 569 "non-cacheable" nvcc runs in ORT's nvidia stats, and the rocm ORT run that lost its S3 level to a 10 s server-start timeout.
-- [b] **CON230 — Windows arm64 TensorRT** [S, ★]. An owner decision: the Windows lane downloads TensorRT itself
-      since 2026-11-06 (amd64; the first nvidia chain with it runs on the Windows host as G5). 11.4.0 lists a Windows
-      arm64 zip, and the cross bundle builds ORT without the TensorRT EP today.
+- [ ] **CON230 — Windows arm64 TensorRT** [S, ★]. Owner decision 2026-12-07: the plugin EP in the arm64 bundle,
+      as on amd64. In source the same day: `Install-Tensorrt.ps1` fetches the 11.5.0.63 `Windows-arm64` zip, pinned by
+      `TENSORRT_WINDOWS_ARM64_ZIP_SHA256` (measured from NVIDIA's download, every DLL `0xAA64` and self-contained).
+      The cross lane builds the plugin against the arm64 cudart and stages the runtime set beside it with its notice
+      and provenance ([§ TensorRT on the arm64 bundle](docs/windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
+      Left: a `-Gpu -TargetArch arm64` chain that links the plugin and passes the arch gate, then a session on an
+      arm64 NVIDIA device.
 - [ ] **CON222 — evaluate offline gitleaks availability in consumer images** [S, ★★].
       On 2026-11-01, the cached Linux amd64 CPU image at registry digest
       `sha256:3c558d8828553ea2e3feedb97c99e15bb89a0820c6a056813876da4cd968d92c`
@@ -3217,16 +3221,12 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `install.sh` runs on a `PATH` without the image's venvs, since it refuses to nest one. Left: the next chain's
       `OK esp32` on amd64 and arm64, then the app's firmware lane (TP-W1.7).
 - [ ] **CON332 — GPU GenAI beside a GPU consumer's ORT: CUDA GenAI for NVIDIA, D3D12Core for DirectML** [M, ★★].
-      Split from CON310 (done 2026-11-30): `Copy-ChainGenAiBeside` stages the CPU chain GenAI only. An NVIDIA package
-      needs the image's CUDA GenAI build, and GenAI's DirectML path loads `D3D12Core.dll` from its own directory
-      (`Build-OnnxGenaiFromSource.ps1` copies it into the GenAI install). Done when the GPU candidates of
-      OmniAccelerANT stage them and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU.
-      What each GPU package's decode runs on today (read 2026-12-02; OmniAccelerANT's receipt records it in
-      `results.json`): Linux NVIDIA ships the image's CUDA-built `libonnxruntime-genai.so` without
-      `libonnxruntime-genai-cuda.so`, which a `cuda` decode loads; Windows NVIDIA ships `onnxruntime-genai.dll`
-      without `onnxruntime-genai-cuda.dll`; Windows AMD (`dml`) lacks `D3D12Core.dll`
-      beside it; Linux AMD has no GenAI route: OxidANT's `genai::Provider` is `cpu`, `cuda` or `dml`
-      (OxidANT BACKLOG, *GenAI on MIGraphX*).
+      Split from CON310. In the hub since 2026-12-07: `Copy-ChainGenAiBeside -Provider cuda` adds
+      `onnxruntime-genai-cuda.dll`, `-Provider dml` adds `D3D12Core.dll`, and each throws when the chain GenAI lacks
+      it. `ort-package-proof.sh` no longer grades `libonnxruntime-genai-cuda.so` as an ORT library
+      ([the staging helpers](docs/onnxruntime-single-source.md)). Done when OmniAccelerANT's GPU candidates stage them
+      and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU. Linux AMD has no GenAI route: OxidANT's
+      `genai::Provider` is `cpu`, `cuda` or `dml` (OxidANT BACKLOG, *GenAI on MIGraphX*).
 - [ ] **CON333 — the shipped GenAI's llguidance carries anyhow 1.0.98 and crossbeam-epoch 0.9.18 until the next image
       build** [S, ★★★]. llguidance 94fa3912's `Cargo.lock` pins RUSTSEC-2026-0190 (anyhow, fixed in 1.0.103) and
       RUSTSEC-2026-0204 (crossbeam-epoch, fixed in 0.9.20), and both link into `libonnxruntime-genai.so` and

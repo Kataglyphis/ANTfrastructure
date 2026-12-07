@@ -132,20 +132,32 @@ function Copy-ChainOrtBeside {
 function Copy-ChainGenAiBeside {
     <#
     .SYNOPSIS
-        Copies the chain GenAI DLL beside an already staged chain ORT; returns the copy.
+        Copies the chain GenAI DLL, and the sidecars each -Provider loads, beside an already staged chain ORT; returns the copies.
     .DESCRIPTION
         Call it after Copy-ChainOrtBeside, which clears every ORT-family DLL, GenAI's included.
-        llguidance is linked into the DLL, so it is the one file. Get-OnnxChainLayout refuses a GenAI root with its own ORT or a NuGet one.
+        llguidance is linked into the DLL. Get-OnnxChainLayout refuses a GenAI root with its own ORT or a NuGet one.
+    .PARAMETER Provider
+        cuda adds onnxruntime-genai-cuda.dll, dml adds the D3D12Core.dll GenAI loads from its own directory; a missing one throws.
     #>
-    param([Parameter(Mandatory)][string]$Destination, [string]$OnnxRoot = $env:ONNX_ROOT, [string]$OnnxGenAiRoot = $env:ONNX_GENAI_ROOT)
+    param([Parameter(Mandatory)][string]$Destination, [string]$OnnxRoot = $env:ONNX_ROOT, [string]$OnnxGenAiRoot = $env:ONNX_GENAI_ROOT,
+        [ValidateSet('cpu', 'cuda', 'dml')][string[]]$Provider = @('cpu'))
 
     if ([string]::IsNullOrWhiteSpace($OnnxGenAiRoot)) { throw 'Copy-ChainGenAiBeside: ONNX_GENAI_ROOT names no chain GenAI install' }
     $layout = Get-OnnxChainLayout -OnnxRoot $OnnxRoot -OnnxGenAiRoot $OnnxGenAiRoot
     if (-not (Test-Path -LiteralPath (Join-Path $Destination 'onnxruntime.dll') -PathType Leaf)) {
         throw "Copy-ChainGenAiBeside: $Destination has no onnxruntime.dll; stage the chain ORT first"
     }
-    Copy-Item -LiteralPath $layout.GenAiDllPath -Destination $Destination -Force
-    return (Join-Path $Destination 'onnxruntime-genai.dll')
+    $genAiDir = Split-Path -Parent $layout.GenAiDllPath
+    $sidecar = @{ cuda = 'onnxruntime-genai-cuda.dll'; dml = 'D3D12Core.dll' }
+    $files = @($layout.GenAiDllPath) + @(foreach ($name in @($Provider | Where-Object { $sidecar.ContainsKey($_) })) {
+            $path = Join-Path $genAiDir $sidecar[$name]
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Copy-ChainGenAiBeside: the chain GenAI at $genAiDir has no $($sidecar[$name]), which a $name decode loads" }
+            $path
+        })
+    return [string[]]@(foreach ($file in $files) {
+            Copy-Item -LiteralPath $file -Destination $Destination -Force
+            Join-Path $Destination (Split-Path -Leaf $file)
+        })
 }
 
 function Get-OrtPayloadFinding {

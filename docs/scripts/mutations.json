@@ -38515,7 +38515,7 @@
  {
   "id": "host.trt-url-tensorrt11-scheme",
   "target": "windows/scripts/host/Install-Tensorrt.ps1",
-  "find": "zip/TensorRT-Enterprise-$Version-Windows-amd64-cuda-$Cuda-Release-external.zip",
+  "find": "zip/TensorRT-Enterprise-$Version-Windows-$Arch-cuda-$Cuda-Release-external.zip",
   "replace": "tensorrt-$Version.Windows10.x86_64.cuda-$Cuda.zip",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
   "why": "the pre-11 file names 404 on every run, so the lane never had TensorRT"
@@ -38523,8 +38523,8 @@
  {
   "id": "host.trt-missing-throws",
   "target": "windows/scripts/host/Install-Tensorrt.ps1",
-  "find": "        throw \"TensorRT $Version could not be downloaded",
-  "replace": "        return $null\n        throw \"TensorRT $Version could not be downloaded",
+  "find": "        throw \"TensorRT $Version ($Arch) could not be downloaded",
+  "replace": "        return $null\n        throw \"TensorRT $Version ($Arch) could not be downloaded",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
   "why": "a failed download that returns quietly ships a CUDA-only nvidia image"
  },
@@ -74854,5 +74854,61 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only TorchApp.FrontendExtra.Tests.ps1",
   "why": "an app venv without Flet passes verify"
+ },
+ {
+  "id": "host.trt-arm64-sha-key",
+  "target": "windows/scripts/host/Install-Tensorrt.ps1",
+  "find": "        'arm64' { return 'TENSORRT_WINDOWS_ARM64_ZIP_SHA256' }\n",
+  "replace": "        'arm64' { return 'TENSORRT_ZIP_SHA256' }\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "the arm64 zip graded against the amd64 pin fails every cross chain, or passes an amd64 zip staged for arm64"
+ },
+ {
+  "id": "host.trt-staged-zip-arch",
+  "target": "windows/scripts/host/Install-Tensorrt.ps1",
+  "find": "        Where-Object { Test-TensorRtZipArch -Name $_.Name -Arch $Arch } |\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "a staged amd64 zip would be extracted into the arm64 sdk and the cross plugin would link x64 import libraries"
+ },
+ {
+  "id": "host.trt-arm64-pin-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "            TENSORRT_WINDOWS_ARM64_ZIP_SHA256    = Get-Ver 'TENSORRT_WINDOWS_ARM64_ZIP_SHA256'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "without the forwarded pin trt-extract grades the arm64 zip against its stale ARG default"
+ },
+ {
+  "id": "lib.trt-ep-arm64-runtime-beside",
+  "target": "windows/scripts/build/Build-OrtTensorRtEpFromSource.ps1",
+  "find": "$runtimeBin = if (Test-WindowsCrossTarget) { Install-OrtTensorRtRuntimeBeside -EpDir $epDir",
+  "replace": "$runtimeBin = if ($false) { Install-OrtTensorRtRuntimeBeside -EpDir $epDir",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the arm64 bundle ships C:\\runtime alone, so a plugin without TensorRT beside it cannot load on the device"
+ },
+ {
+  "id": "lib.trt-ep-arm64-runtime-notice",
+  "target": "windows/scripts/build/Build-OrtTensorRtEpFromSource.ps1",
+  "find": "    if ($texts.Count -eq 0) { throw \"TensorRT plugin EP: no TensorRT licence text under $RuntimeRoot, which the runtime DLLs must travel with\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "NVIDIA's runtime DLLs ship only with their notice; the bundle would carry them without it"
+ },
+ {
+  "id": "lib.trt-ep-cross-payload-required",
+  "target": "windows/scripts/build/Build-OrtTensorRtEpFromSource.ps1",
+  "find": "if (-not (Test-CudaTargetUsable -GpuEnvironment $gpuEnv -CrossTarget (Test-WindowsCrossTarget))) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "a cross build without the arm64 cudart would link the x64 one or fail late inside CMake"
+ },
+ {
+  "id": "packaging.ort-package-proof-genai-flavour",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": " | libonnxruntime-genai-*.so* |",
+  "replace": " |",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "a package carrying the CUDA GenAI would be graded as an ORT library no wheel holds, so the NVIDIA decode could never ship"
  }
 ]

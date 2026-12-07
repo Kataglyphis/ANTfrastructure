@@ -104,7 +104,7 @@ Describe 'WindowsOrtPayload.Common: staging' {
         }
     }
 
-    It 'stages the chain GenAI beside a staged ORT, and the payload proves with it' {
+    It 'stages the chain GenAI and each GPU provider''s sidecar beside a staged ORT, and the payload proves with them' {
         Invoke-PayloadCase -Unstaged { param($c)
             $genAi = New-GenAiInstall -Case $c
             Assert-Throws { Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release } -MessagePattern 'stage the chain ORT first'
@@ -113,7 +113,15 @@ Describe 'WindowsOrtPayload.Common: staging' {
             $copied = Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release
             Assert-Equal "$($c.Release)\onnxruntime-genai.dll" $copied
             Assert-Equal (Get-FileHash -LiteralPath "$genAi\lib\onnxruntime-genai.dll").Hash (Get-FileHash -LiteralPath $copied).Hash
-            Invoke-WithEnv @{ ONNX_GENAI_ROOT = $genAi } { Assert-Equal '' (Get-PayloadRefusal $c) 'the staged GenAI proves' }
+            Assert-False (Test-Path -LiteralPath "$($c.Release)\D3D12Core.dll") 'no sidecar without its provider'
+            foreach ($side in ([ordered]@{ cuda = 'onnxruntime-genai-cuda.dll'; dml = 'D3D12Core.dll' }).GetEnumerator()) {
+                Assert-Throws { Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release -Provider $side.Key } `
+                    -MessagePattern "no $([regex]::Escape($side.Value)), which a $($side.Key) decode loads"
+                New-OrtTestPe -Path (Join-Path "$genAi\lib" $side.Value) -Text @($side.Key)
+            }
+            $gpu = @(Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release -Provider cuda, dml)
+            Assert-Equal 'D3D12Core.dll,onnxruntime-genai-cuda.dll,onnxruntime-genai.dll' (Get-SortedLeaf $gpu) 'GenAI and each provider''s sidecar'
+            Invoke-WithEnv @{ ONNX_GENAI_ROOT = $genAi } { Assert-Equal '' (Get-PayloadRefusal $c) 'the staged GenAI and its CUDA flavour prove' }
             New-OrtTestPe -Path "$genAi\lib\onnxruntime.dll" -Text @($script:ChainSrc)
             Assert-Throws { Copy-ChainGenAiBeside -OnnxRoot $c.Chain -OnnxGenAiRoot $genAi -Destination $c.Release } -MessagePattern 'carries its own ONNX Runtime'
         }

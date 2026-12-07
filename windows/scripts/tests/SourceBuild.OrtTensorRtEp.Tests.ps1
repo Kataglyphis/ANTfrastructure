@@ -9,7 +9,7 @@ Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.CallAssertions.psm1') -Er
 $script:TrtEpScript = 'windows\scripts\build\Build-OrtTensorRtEpFromSource.ps1'
 $script:OnnxScript = 'windows\scripts\build\Build-OnnxFromSource.ps1'
 $script:TrtEpFunction = @('Get-OrtTensorRtEpPin', 'Get-OrtTensorRtEpDeclaration', 'Get-OrtTensorRtEpSeedGap', 'Get-OrtTensorRtMajor',
-    'New-OrtTensorRtEpHome', 'Repair-OrtTensorRtProtobufRc', 'Get-OrtTensorRtEpCmakeArgs', 'Get-OrtTensorRtEpModuleFinding', 'Copy-OrtTensorRtEpLicense', 'Install-OrtTensorRtEpArtifact')
+    'New-OrtTensorRtEpHome', 'Repair-OrtTensorRtProtobufRc', 'Get-OrtTensorRtEpCmakeArgs', 'Get-OrtTensorRtEpModuleFinding', 'Copy-OrtTensorRtEpLicense', 'Install-OrtTensorRtEpArtifact', 'Install-OrtTensorRtRuntimeBeside')
 $script:PluginExports = @('CreateEpFactories', 'ReleaseEpFactory')
 $script:TrtDelay = @('nvinfer_11.dll', 'nvinfer_plugin_11.dll', 'nvonnxparser_11.dll')
 
@@ -270,6 +270,34 @@ Describe 'Build-OrtTensorRtEpFromSource.ps1' {
             }
             Assert-Equal 'onnxruntime_ep_tensorrt.dll' (@(Get-ChildItem -LiteralPath $ep -Filter '*.dll' -File).Name -join ',') 'no TensorRT DLL and no stale stage beside it'
         }
+    }
+    It 'bundles the runtime set and its notice beside the plugin on the arm64 lane, under its own provenance (mutation)' {
+        Invoke-InTestDir { param($dir)
+            $rt = Join-Path $dir 'tensorrt/current'
+            $null = New-TrtRuntimeBin -Dir (Join-Path $rt 'bin') -Extra @('nvinfer_builder_resource_sm120_11.dll')
+            Write-TestFileTree -Root (Join-Path $rt 'licenses') -Files @{ 'Acknowledgements.txt' = 'nvidia notices' }
+            $ep = Join-Path $dir 'ep'
+            $dll = Join-Path $ep 'onnxruntime_ep_tensorrt.dll'
+            New-TrtEpPluginPe -Path $dll
+            Assert-Equal $ep (Install-OrtTensorRtRuntimeBeside -EpDir $ep -RuntimeRoot $rt -Version '11.5.0.63') 'the plugin directory is the runtime set'
+            Assert-Equal 0 @(Get-OrtTensorRtEpModuleFinding -Dll $dll -TrtMajor '11' -TensorRtBin $ep).Count 'every delay-loaded DLL beside the plugin'
+            $manifest = Get-Content -Raw -LiteralPath ([IO.Path]::Combine($ep, 'provenance', 'tensorrt-runtime.json')) | ConvertFrom-Json
+            Assert-Equal 4 @($manifest.entries).Count 'one entry per runtime DLL'
+            Assert-Equal '11.5.0.63' @($manifest.entries)[0].source.version 'the pin names the source'
+            Assert-True (Test-Path -LiteralPath ([IO.Path]::Combine($ep, 'licenses', 'tensorrt', 'Acknowledgements.txt'))) 'the notice travels with the DLLs'
+            Remove-Item -LiteralPath (Join-Path $rt 'licenses') -Recurse
+            Assert-Throws { Install-OrtTensorRtRuntimeBeside -EpDir $ep -RuntimeRoot $rt -Version '11.5.0.63' } 'no notice' -MessagePattern 'licence text'
+            Assert-Throws { Install-OrtTensorRtRuntimeBeside -EpDir $ep -RuntimeRoot '' -Version '11.5.0.63' } 'no TENSORRT_ROOT' -MessagePattern 'no TensorRT runtime DLLs'
+        }
+    }
+
+    It 'builds on the arm64 lane against the target CUDA payload and grades the bundled set there (mutation)' {
+        $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $script:TrtEpScript))
+        Assert-False ($text.Contains('NVIDIA ships no Windows arm64 TensorRT')) 'the cross lane no longer skips the plugin'
+        Assert-TestScriptContains -ScriptPath $script:TrtEpScript -ReasonPrefix 'the build' -Literal @(
+            'if (-not (Test-CudaTargetUsable -GpuEnvironment $gpuEnv -CrossTarget (Test-WindowsCrossTarget))) {'
+            '$runtimeBin = if (Test-WindowsCrossTarget) { Install-OrtTensorRtRuntimeBeside -EpDir $epDir'
+            '-TrtMajor $trtMajor -TensorRtBin $runtimeBin)')
     }
 }
 

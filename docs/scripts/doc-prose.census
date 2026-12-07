@@ -173,7 +173,7 @@ docs/mistral-vibe-glm-setup.md | long-share | 2.6
 docs/mistral-vibe-glm-setup.md | ids-per-k | 4.0
 docs/mistral-vibe-glm-setup.md | bold-per-k | 17.0
 docs/onnxruntime-single-source.md | avg-sentence | 16.9
-docs/onnxruntime-single-source.md | long-share | 8.2
+docs/onnxruntime-single-source.md | long-share | 8.1
 docs/onnxruntime-single-source.md | ids-per-k | 4.2
 docs/onnxruntime-single-source.md | bold-per-k | 7.1
 docs/overview.md | avg-sentence | 15.6
@@ -287,7 +287,7 @@ docs/windows-container-build-performance.md | bold-per-k | 13.2
 docs/windows-cross-builds.md | avg-sentence | 22.3
 docs/windows-cross-builds.md | long-share | 22.3
 docs/windows-cross-builds.md | ids-per-k | 7.9
-docs/windows-cross-builds.md | bold-per-k | 14.9
+docs/windows-cross-builds.md | bold-per-k | 14.8
 docs/windows-host-setup.md | avg-sentence | 19.6
 docs/windows-host-setup.md | long-share | 16.3
 docs/windows-host-setup.md | ids-per-k | 6.7
@@ -392,7 +392,7 @@ shared/windows/templates/README.md | avg-sentence | 20.8
 shared/windows/templates/README.md | long-share | 5.0
 shared/windows/templates/README.md | ids-per-k | 0.0
 shared/windows/templates/README.md | bold-per-k | 3.0
-windows/downloads/README.md | avg-sentence | 14.6
+windows/downloads/README.md | avg-sentence | 12.8
 windows/downloads/README.md | long-share | 0.0
 windows/downloads/README.md | ids-per-k | 0.0
 windows/downloads/README.md | bold-per-k | 2.0

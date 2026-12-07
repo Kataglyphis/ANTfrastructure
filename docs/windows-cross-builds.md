@@ -65,8 +65,7 @@ produce, and which gates keep it honest.
 > an LLVM cross-built for aarch64-windows, with no upstream precedent (PyPI ships `win_amd64`
 > only); **LiteRT-LM**, whose active Bazel path has no windows-arm64 config and default-links an
 > x86_64-only prebuilt (upstream's CMake path with its constraint-provider stub is an unattempted
-> port, backlog #133(d)); **classic TensorRT** (x64-only; TensorRT-RTX is the arm64 successor and
-> is not wired — CUDA/cuDNN **are** cross-built since #176); and the **torch app stage**, because
+> port, backlog #133(d)); and the **torch app stage**, because
 > `uv sync` must execute the target interpreter. The optional
 > `gdkpixbuf` GStreamer plugin is absent on arm64 only since 2026-09-26: gdk-pixbuf runs
 > `glib-compile-resources` at build time, and a cross build has only the target's (amd64 lost
@@ -1284,8 +1283,8 @@ Owner decision 2026-11-08 (BACKLOG CON233): the nvidia lane builds no in-tree CU
   `RegisterExecutionProviderLibrary`. `GetAvailableProviders` still lists `CUDAExecutionProvider`,
   because `USE_CUDA` stays defined for the core, so it proves nothing about the plugin.
 - **TensorRT** is `onnxruntime/onnxruntime-ep-tensorrt` at `ORT_TENSORRT_EP_COMMIT`, built by
-  `Build-OrtTensorRtEpFromSource.ps1` as the `TensorRT plugin EP` stage of the ORT RUN, amd64
-  only (NVIDIA ships no Windows arm64 TensorRT). `ORT_HOME` is a shim of the chain's flat headers
+  `Build-OrtTensorRtEpFromSource.ps1` as the `TensorRT plugin EP` stage of the ORT RUN, on amd64
+  and on the arm64 cross lane (see below). `ORT_HOME` is a shim of the chain's flat headers
   and `onnxruntime.lib`, `TENSORRT_HOME` the SDK mount, the major the SDK's `nvinfer_<major>.lib`.
   Its four FetchContent dependencies are SHA256-pinned seeds (`ORT_TENSORRT_EP_*`): the build
   refuses a declaration that is not a seed of the same repository and tag, and
@@ -1306,9 +1305,16 @@ Owner decision 2026-11-08 (BACKLOG CON233): the nvidia lane builds no in-tree CU
   establish the complete TensorRT plugin or GPU execution.
 - The stage ships `C:\runtime\lib\onnxruntime-ep-tensorrt` (`ORT_TENSORRT_EP_ROOT`): the DLL,
   `licenses\` with the plugin's and each statically linked seed's texts, and
-  `provenance\onnxruntime-ep-tensorrt.json`. No TensorRT DLL is copied beside it: the plugin's
+  `provenance\onnxruntime-ep-tensorrt.json`. On amd64 no TensorRT DLL is copied beside it: the plugin's
   loader falls back to the normal search order, which finds `TENSORRT_ROOT\current\bin` on PATH.
   It is a G2 consumer, `tensorrt-ep`.
+- **TensorRT on the arm64 bundle.** The owner chose it on 2026-12-07. The installer takes the
+  target arch and fetches NVIDIA's arm64 zip, graded by its own pin. A staged zip counts only
+  for the arch its name carries. The plugin builds against the arm64 CUDA runtime and throws
+  when that payload is missing. The bundle ships the runtime tree alone, so the TensorRT
+  DLLs and their notice are copied beside the plugin, with their own provenance. The plugin
+  loads TensorRT from its own directory first. The arm64 DLLs import nothing but Windows.
+  Not proved here: the cross link, and a session on an arm64 NVIDIA device.
 - **What the smoke proves without an NVIDIA GPU**: the file contract
   (`Get-OrtNvidiaPluginFinding`: the plugin ABI only, every TensorRT DLL the plugin delay-loads in
   the runtime set, no in-tree TensorRT EP) and `cuda-plugin-ep=1` in the build info. Both
@@ -1666,7 +1672,7 @@ Components with no arm64 story, and what stands in their place.
 - **The payload**: `Install-Cuda.ps1 -TargetArch arm64` installs the x64 toolkit as before (headers + nvcc, the host tools) and stages the arm64 redist components (`cuda_cudart`, `libcublas`, `libcufft`, `libcurand`, `libnvjitlink`) into the same root as `lib\arm64` / `bin\arm64`; cuDNN comes from `cudnn-windows-arm64-<pin>_cuda13.4-archive.zip`. All SHA-pinned in `versions.env` from `redistrib_13.4.2.json` / `redistrib_9.26.0.json`. `Dockerfile.nvidia` takes `WINDOWS_TARGET_ARCH` and appends `bin\arm64` AFTER the x64 dirs (cudart64_13.dll exists under both arches). Since 2026-10-03 the payload also carries `cuda_nvrtc` and `cuda_cupti` (13.4.92, SHA-pinned) for consumers that compile kernels at run time or profile; `cuda_nvtx`'s windows-arm64 archive is header-only, so there is nothing to stage for it.
 - **The build**: `Get-NvccCudaCmakeArgs` drives `Hostx64\arm64\cl.exe` + `--use-local-env` on the cross lane, and `Get-CudnnLibraryDir` picks `lib\arm64`. `Build-OnnxFromSource.ps1` enables `USE_CUDA` on cross only when `Test-CudaWindowsArm64Payload` finds `lib\arm64\cudart.lib` + `cudadevrt.lib` — a positive payload signal, never a host GPU probe. Result (2026-09-20, `bk-20260920-031232`): `onnxruntime_providers_cuda.dll` **0xAA64** in the `win_arm64` wheel, 2065-object ORT build, arch gate 1011/0.
 - **Phase 2 landed the same day: OpenCV, GenAI and TVM build their CUDA paths for arm64 too.** OpenCV's CUDA modules link NPP/cusolver/cusparse, so the arm64 payload gained `libnpp`, `libcusolver` and `libcusparse`; its one x86 intrinsic (`_mm_popcnt_u64` in cudafilters' `wavelet_matrix_2d.cuh`) is patched to a software popcount (`patches/opencv_contrib/002-arm64-cudafilters-popcount.patch`, probe-proven in `out/probe-arm64-popcount`). GenAI produces `onnxruntime-genai-cuda.dll` **0xAA64**. TVM's legacy `FindCUDA` hardcodes `lib\x64` on WIN32, so the cross branch names `CUDA_CUDART_LIBRARY`/`CUDA_CUBLAS_LIBRARY`/`CUDA_CUDA_LIBRARY` (`lib\arm64`), `CUDA_HOST_COMPILER` (the Hostx64\arm64 cl) and `CUDA_NVCC_FLAGS=--use-local-env`. Result (2026-09-20, `bk-20260920-203631`): smoke **120/0/15**, arch gate **1047/0**, OpenCV's `opencv_cuda*500.dll` installed under `lib\opencv5\arm64\vc18\bin`.
-- **Still OFF**: TensorRT (x64-only; the TensorRT plugin stage exits on this lane, and TensorRT-RTX, the arm64 successor, is not wired). DirectML stays ON beside CUDA, as on amd64. Since 2026-11-08 the CUDA EP is the plugin build on this lane too ([§ The CUDA and TensorRT plugin EPs](#the-cuda-and-tensorrt-plugin-eps)).
+- **TensorRT** is the plugin EP too ([§ The CUDA and TensorRT plugin EPs](#the-cuda-and-tensorrt-plugin-eps)). DirectML stays ON beside CUDA, as on amd64. Since 2026-11-08 the CUDA EP is the plugin build on this lane too ([§ The CUDA and TensorRT plugin EPs](#the-cuda-and-tensorrt-plugin-eps)).
 - **The smoke** runs its host-toolchain §7 on this lane (nvcc is x64) with the cuDNN run-probe replaced by a link + PE-machine assert (`Assert-NativeLinkRun -CrossLinkOnly`), because the arm64 DLL cannot execute here. The payload sections still skip in-suite; the payload's presence and arch are gated by the merge-stage wheel/arch checks and the whole-image arch gate instead.
 - **What no gate here proves**: that the arm64 CUDA EP *runs*. That needs an RTX Spark / N1x-class device.
 

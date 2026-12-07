@@ -552,7 +552,10 @@ it under their own names until 2026-09-25.
   copies the chain's `onnxruntime-genai.dll` there; llguidance is linked into it. It runs
   after `Copy-ChainOrtBeside`, which removes GenAI as an ORT-family DLL, and refuses a
   destination without `onnxruntime.dll`. `Get-OrtPayloadFinding` admits the copy when
-  `ONNX_GENAI_ROOT` names the same install.
+  `ONNX_GENAI_ROOT` names the same install. `-Provider cuda` adds `onnxruntime-genai-cuda.dll`
+  and `-Provider dml` adds the `D3D12Core.dll` GenAI loads from its own directory. A GenAI
+  without the one asked for throws. On Linux, `ort-package-proof.sh` skips
+  `libonnxruntime-genai-*.so`, the GPU flavour, as it skips GenAI's own library.
 - `Copy-OrtWheelLicenses -ProviderDll <paths>` additionally checks each selected
   provider's exact bytes in the same uniquely matched wheel as the core before copying
   notices. A missing, duplicate, empty or different provider fails the match. This is

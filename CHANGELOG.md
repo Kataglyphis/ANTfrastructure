@@ -19,6 +19,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — TensorRT in the Windows arm64 bundle, and the GPU GenAI sidecars staged beside a consumer's ORT
+
+- CON230 (owner decision 2026-12-07): `Install-Tensorrt.ps1` takes `WINDOWS_TARGET_ARCH`, downloads NVIDIA's
+  `Windows-arm64` zip and grades it with the new `TENSORRT_WINDOWS_ARM64_ZIP_SHA256`, measured from the full
+  download. A staged zip counts only for the arch its name carries. `trt-extract` declares both ARGs and the
+  driver forwards the pin.
+- `Build-OrtTensorRtEpFromSource.ps1` builds on the cross lane against `lib\arm64\cudart.lib` and throws when
+  that payload is missing. It copies the runtime DLLs and their notice beside the plugin, under
+  `provenance\tensorrt-runtime.json`, because the bundle ships `C:\runtime` alone. A chain and a device run
+  must still prove the link and a session.
+- CON332: `Copy-ChainGenAiBeside -Provider cuda|dml` stages `onnxruntime-genai-cuda.dll` or `D3D12Core.dll`
+  and refuses a GenAI without it. `ort-package-proof.sh` skips `libonnxruntime-genai-*.so` like GenAI's own
+  library.
+- Seven new mutation recipes; two `Install-Tensorrt.ps1` recipes follow the arch parameter.
+
 ## 2026-12-07 — Linux packages carry GLib, the closure and DEB gates tighten, GPU images record their .deb hashes
 
 - CON175: the ELF closure's default system list is glibc and the GL dispatch libraries only. GLib,

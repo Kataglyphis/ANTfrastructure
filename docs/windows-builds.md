@@ -730,8 +730,8 @@ against the image's ARM64 FFmpeg. The twin pass is the time from the GIL wheel t
 
 #### ONNX Runtime (pin: `ONNXRUNTIME_VERSION`)
 
-**Both lanes.** On `-TargetArch arm64`: TensorRT is OFF, CUDA is ON only when the image carries the
-arm64 CUDA payload (`-Gpu`, #176, 2026-09-20), the Python bindings are ON since #120 step 2, and
+**Both lanes.** On `-TargetArch arm64`: CUDA is ON only when the image carries the
+arm64 CUDA payload (`-Gpu`, #176, 2026-09-20), the TensorRT plugin EP builds beside it, the Python bindings are ON since #120 step 2, and
 DirectML is **ON** as of backlog #113 ([`windows-cross-builds.md`](windows-cross-builds.md)).
 
 - **DirectML EP enabled** (`USE_DML=ON`) via the 3-part clang-cl source patch
@@ -2055,8 +2055,9 @@ when each discovery finds only one file. A fixture removes each class in turn to
 
 Auto-detects a TensorRT zip in `windows/downloads/` and installs it.
 Acquisition checks an explicit path, the staged repo and public download directories, then
-tries the NVIDIA URL for the image's CUDA line. Downloads require the PK ZIP signature, and
-the archive is checked against `TENSORRT_ZIP_SHA256`. Without a staged archive, a failed
+tries the NVIDIA URL for the image's CUDA line and target arch. Downloads require the PK ZIP
+signature. The archive is checked against the arch's pin, `TENSORRT_ZIP_SHA256` or its arm64
+twin. Without a staged archive, a failed
 download is fatal; another CUDA line is not tried.
 
 #### `Publish-ShimPatch.ps1`
