@@ -2414,14 +2414,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 
 ## Open — Windows `:winamd64`
 
-- [ ] **CON300 — fetch the Windows ORT and GenAI sources by pinned commit** [S, ★★★]. Found 2026-11-23:
-      `github.com/microsoft/onnxruntime`, `onnxruntime-genai` and `onnxruntime-extensions` answer 404, so
-      `Build-OnnxFromSource.ps1` and `Build-OnnxGenaiFromSource.ps1` cannot clone. Linux reads
-      `03-media/build/onnxruntime/build/lib/source-pins.txt` and falls back to fork networks
-      ([source pins](docs/onnxruntime-single-source.md#source-pins-and-fork-fallback)). Done when the Windows lane
-      reads the same pins, verifies each commit and builds from a fork while upstream is down. Separately, move the
-      Linux pins into `versions.env` at the next planned full rebuild, since that re-keys the whole chain.
-
 - [ ] **CON93 — the torch venv's sdists compile with VS's `cl` and cannot link against the in-tree CPython**
       **In source 2026-11-04.** `WindowsSdistCompiler.Common.psm1` shares the shim, and a sync fails on a distribution uv built with MSVC's Rich header. Proved in a
       throwaway `:winamd64` on 3.14 with import libs staged by hand: psutil and markupsafe, the gate red on a VS build, and OrchestrANT's wheel with 64 `.pyd` files and none
@@ -2603,9 +2595,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       - The arm64 child's contents and device execution: CON173.
 
       Sources: `docs/linux-accelerator-images.md` and `docs/windows-rocm.md`.
-- [b] **CON136 — the GPU images ship TensorRT's runtime files only** [M, ★★]. Owner decision
+- [ ] **CON136 — the GPU images ship TensorRT's runtime files only** [M, ★★]. Owner decision
       2026-10-21 ("Rausnehmen"). The Linux nvidia and rocm chains ran on 2026-10-28/29 with the gates in the revision
-      (`check-gpu-runtime.sh:135`, `deepstream-verify.sh:155`). Blocked on the owner's actions below. Left:
+      (`check-gpu-runtime.sh:135`, `deepstream-verify.sh:155`). The owner's actions are done (tags deleted 2026-11-24). Left:
       - Windows `-Gpu` with a zip staged in `windows/downloads/`, not yet read on `:winamd64-nvidia` `b472f91b…` (revision
         0aef805d): `Copy-TensorrtRuntime.ps1`'s `ships 11 runtime DLLs` line, `bk-windows-tensorrt-sdk-nvidia` tagged, the
         ORT RUN's `TensorRT detected at C:\tensorrt-sdk\current`, and the smoke's `TensorRT ships only its runtime DLLs`
@@ -3184,15 +3176,7 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       on-request job still fails `fix_cmake_link` with `cannot find -lgcc_s_asneeded` (run 46169799489, hub issue
       #276). The owner chose the next planned image build over an extra one (2026-11-30). Done when a `:latest` with
       08fd3314b is published and OrchestrANT's riscv64 job is green, which closes #276.
-- [ ] **CON317 — the ORT and GenAI source fetch when `github.com/microsoft` answers 404** [S, ★★★]. On 2026-11-30
-      `git ls-remote` and the API answered "Repository not found" for `microsoft/onnxruntime` and
-      `microsoft/onnxruntime-genai` (`microsoft/llguidance` and `microsoft/vscode` answered). GenAI's fallback
-      `CodeLinaro/onnxruntime-genai` has no tag past v0.9.1, so a rebuild cannot fetch `ONNXRUNTIME_GENAI_VERSION`
-      v0.19.0; the forks `Liquid4All` and `amd-mingw` carry its release commit d01b2441. Re-check first: a transient
-      outage needs nothing. If it persists, fetch by the pinned commit from a fallback that has it, for ORT too
-      (`linux/scripts/03-media/build/onnxruntime/build/lib/common.sh`, `Build-OnnxGenaiFromSource.ps1`). Done when
-      both fetches name a reachable source that holds the pinned commit.
-- [ ] **CON319 — XNNPACK and DNNL in the Windows chain ORT** [M, ★★]. Found 2026-11-30 in a local `:winamd64`
+- [ ] **CON319 — XNNPACK and DNNL in the Windows chain ORT** [M, ★★]. **In source** (f5645dfa1, 6a3aab929; `Build-OnnxFromSource.ps1` builds both EPs); left: the next `:winamd64` registers them and OrchestrANT's two cases run. Found 2026-11-30 in a local `:winamd64`
       (created 2026-10-17; re-check the current tag first): OxidANT's `kataglyphis_py_bridge` offers OmniAccelerANT's
       device names `xnnpack` and `dnnl` on Windows, and ORT 1.31 there answers "XnnpackExecutionProvider is absent from
       the loaded ONNX Runtime" (DNNL alike), while `cpu`, `auto` and `tract` find both cats. OrchestrANT's

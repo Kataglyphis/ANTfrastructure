@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — BACKLOG: two source fetches done, one blocker gone
+
+- CON300 and CON317 are done: `github.com/microsoft/onnxruntime` and `-genai` still answer 404, and both lanes
+  fetch the pinned commits from forks that hold them (`ROCm/onnxruntime` 6af1a932, `Liquid4All/onnxruntime-genai`
+  d01b2441, fetched by commit today). CON280 keeps the outage itself.
+- CON136 is actionable again: the owner's actions are done; the Windows `-Gpu` read is left. CON319 is in source.
+
 ## 2026-12-07 — Windows ROCm takes the multiarch tarball, and the Linux ROCm torch layer binds its closure per file
 
 - Owner decision: `ROCM_WINDOWS_GFX_FAMILY` moves gfx120X-all → `multiarch` at 10.2.0
