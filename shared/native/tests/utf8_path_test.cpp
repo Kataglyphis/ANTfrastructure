@@ -32,7 +32,8 @@ auto main() -> int
     failures += expect(bytes.size() == name.size(), "one byte per UTF-8 code unit");
     failures += expect(!bytes.empty() && bytes[7] == 0xC3 && bytes.back() == 'x', "the bytes keep their order");
     failures += expect(utf8::generic_utf8_text(fs::u8path("a/b")) == "a/b", "a generic path keeps forward slashes");
-    failures += expect(utf8::utf8_text(fs::path()).empty() && utf8::utf8_bytes(fs::path()).empty(), "empty stays empty");
+    failures +=
+      expect(utf8::utf8_text(fs::path()).empty() && utf8::utf8_bytes(fs::path()).empty(), "empty stays empty");
     failures += expect(utf8::narrow_path(fs::path("plain/ascii.txt")) == std::string("plain/ascii.txt"),
       "an ASCII path narrows to itself");
     return failures == 0 ? 0 : 1;

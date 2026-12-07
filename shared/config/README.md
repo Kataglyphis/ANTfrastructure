@@ -361,3 +361,7 @@ passes its app name. `test-install-paths.sh` checks it as C++17 with fatal warni
 On Windows `path::string()` gives the ANSI code page instead, and without exceptions MSVC aborts on
 a name that code page cannot hold. `narrow_path` gives that ANSI name only when it exists, for an
 API that takes `char` only. `test-utf8-path.sh` checks it as C++17 and C++23.
+
+`usable-cpus-native` counts the CPUs a thread rule may use, as `shared/contracts/usable-cpus.json`
+defines them. It reads the affinity mask and, on Linux, every cgroup v2 quota up to the root.
+`test-usable-cpus-native.sh` replays each contract case.

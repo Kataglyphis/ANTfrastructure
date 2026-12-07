@@ -593,7 +593,8 @@ The **usable CPUs** are `max(1, floor(min(affinity, quota)))`:
 
 [`shared/contracts/usable-cpus.json`](../shared/contracts/usable-cpus.json) holds the cases, and
 `test-usable-cpus.sh` replays them through a reference rule. Each binding replays the same file:
-`genai-model-threads.py` in the hub (`usable_cpus`), and the consumers below at their next pin.
+`genai-model-threads.py` in the hub (`usable_cpus`), `shared/native/usable_cpus.hpp` for C++
+(`test-usable-cpus-native.sh`), and the consumers below at their next pin.
 
 | Consumer | Where | Since |
 | --- | --- | --- |

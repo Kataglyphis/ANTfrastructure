@@ -368,10 +368,10 @@ shared/agentic-loop/templates/README.md | avg-sentence | 16.1
 shared/agentic-loop/templates/README.md | long-share | 10.3
 shared/agentic-loop/templates/README.md | ids-per-k | 0.0
 shared/agentic-loop/templates/README.md | bold-per-k | 3.0
-shared/config/README.md | avg-sentence | 19.2
-shared/config/README.md | long-share | 19.3
+shared/config/README.md | avg-sentence | 19.1
+shared/config/README.md | long-share | 18.9
 shared/config/README.md | ids-per-k | 3.2
-shared/config/README.md | bold-per-k | 6.5
+shared/config/README.md | bold-per-k | 6.4
 shared/linux/templates/README.md | avg-sentence | 19.2
 shared/linux/templates/README.md | long-share | 19.4
 shared/linux/templates/README.md | ids-per-k | 1.0

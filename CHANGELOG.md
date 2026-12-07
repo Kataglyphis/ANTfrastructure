@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — One C++ binding of the usable-CPUs contract
+
+- `shared/native/usable_cpus.hpp` (asset `usable-cpus-native`) holds AccelerANTgine's binding of
+  `shared/contracts/usable-cpus.json` (CON304). It adds `affinity_count()` and `process_usable()`, so a
+  consumer no longer counts the affinity mask itself. `(std::min)` keeps it safe beside `windows.h`.
+- `test-usable-cpus-native.sh` compiles it as C++17 with fatal warnings and replays every contract
+  case and four fake cgroup trees. It holds six mutations.
+- `native-driver-fixture.sh` compiles and runs the `shared/native` drivers for all three tests.
+
 ## 2026-12-07 — develop green again: the round's fixtures follow their pins, and a held pin stays held
 
 - The MIGraphX pad-pooling specimen is bound to the Windows pin `92f34981`; its three files are

@@ -72742,5 +72742,53 @@
   "replace": "    true\n",
   "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
   "why": "the Dockerfile no longer calls the wheel gate, so a driver that skips it ships an unchecked +rocm wheel"
+ },
+ {
+  "id": "lib.usable-cpus-native-quota-caps",
+  "target": "shared/native/usable_cpus.hpp",
+  "find": "        if (const auto cpus = quota_cpus(*text)) { usable = (std::min)(usable, *cpus); }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-usable-cpus-native.sh",
+  "why": "A cgroup quota below the affinity mask must lower the count; ignoring it oversubscribes a container."
+ },
+ {
+  "id": "lib.usable-cpus-native-at-least-one",
+  "target": "shared/native/usable_cpus.hpp",
+  "find": "    return static_cast<int>((std::max)(usable, std::int64_t{ 1 }));",
+  "replace": "    return static_cast<int>(usable);",
+  "test": "bash linux/scripts/tests/test-usable-cpus-native.sh",
+  "why": "A quota under one CPU must still give one thread, never zero."
+ },
+ {
+  "id": "lib.usable-cpus-native-zero-period",
+  "target": "shared/native/usable_cpus.hpp",
+  "find": "    if (!quota || !period || *quota < 0 || *period <= 0) { return std::nullopt; }",
+  "replace": "    if (!quota || !period || *quota < 0) { return std::nullopt; }",
+  "test": "bash linux/scripts/tests/test-usable-cpus-native.sh",
+  "why": "A zero period sets no limit; dividing by it is undefined."
+ },
+ {
+  "id": "lib.usable-cpus-native-trailing-newline",
+  "target": "shared/native/usable_cpus.hpp",
+  "find": "    while (!cpu_max.empty() && (cpu_max.back() == '\\n' || cpu_max.back() == ' ')) { cpu_max.remove_suffix(1); }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-usable-cpus-native.sh",
+  "why": "cpu.max ends in a newline; a reader that keeps it parses no quota at all."
+ },
+ {
+  "id": "lib.usable-cpus-native-outside-namespace",
+  "target": "shared/native/usable_cpus.hpp",
+  "find": "    if (std::find(parts.begin(), parts.end(), \"..\") != parts.end()) { parts.clear(); }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-usable-cpus-native.sh",
+  "why": "A cgroup outside the namespace must read only the visible root, never a path through ..."
+ },
+ {
+  "id": "lib.usable-cpus-native-missing-level",
+  "target": "shared/native/usable_cpus.hpp",
+  "find": "            found.emplace_back(std::nullopt);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-usable-cpus-native.sh",
+  "why": "A level without cpu.max keeps its place, so the list stays own first, root last."
  }
 ]

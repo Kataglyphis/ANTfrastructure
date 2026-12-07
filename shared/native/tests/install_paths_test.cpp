@@ -68,8 +68,8 @@ auto order() -> int
       paths::resolve_under_roots(paths::ordered_search_roots({}, { scratch / "source" }), "Resources/Models/m.obj");
     return expect(found == scratch / "installed/Resources/Models/m.obj", "the executable's tree wins over the cwd")
            + expect(fallback == scratch / "source/Resources/Models/m.obj", "the cwd finds a source tree")
-           + expect(!paths::resolve_under_roots(roots, "../installed/Resources/Models/m.obj").has_value(),
-             ".. is refused");
+           + expect(
+             !paths::resolve_under_roots(roots, "../installed/Resources/Models/m.obj").has_value(), ".. is refused");
 }
 
 auto user_dirs() -> int
@@ -89,12 +89,14 @@ auto user_dirs() -> int
              "a relative XDG_CACHE_HOME means ~/.cache")
            + expect(paths::per_user_directory(Kind::Logs, environment, false, "App") == fs::path("/state/App"),
              "XDG_STATE_HOME")
-           + expect(paths::per_user_directory(Kind::Logs, home_only, false, "App") == fs::path("/home/u/.local/state/App"),
+           + expect(
+             paths::per_user_directory(Kind::Logs, home_only, false, "App") == fs::path("/home/u/.local/state/App"),
              "~/.local/state")
-           + expect(!paths::per_user_directory(Kind::Cache, paths::UserDirectoryEnvironment{}, false, "App").has_value(),
+           + expect(
+             !paths::per_user_directory(Kind::Cache, paths::UserDirectoryEnvironment{}, false, "App").has_value(),
              "no HOME, no directory")
-           + expect(!paths::per_user_directory(Kind::Cache, environment, false, "").has_value(),
-             "no app name, no directory");
+           + expect(
+             !paths::per_user_directory(Kind::Cache, environment, false, "").has_value(), "no app name, no directory");
 }
 
 auto self() -> int

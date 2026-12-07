@@ -4,21 +4,20 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"
+# shellcheck source=linux/scripts/tests/native-driver-fixture.sh
+source "${TESTS_DIR}/native-driver-fixture.sh"
 declare ROOT work
 t_fixture_workspace_init work ROOT || exit 1
 
-t_case 'the driver compiles as C++17 with the consumers warning set'
-t_assert_rc 0 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
-  -Wold-style-cast -Werror -I"${ROOT}/shared/native" -o "${work}/install-paths-driver" \
-  "${ROOT}/shared/native/tests/install_paths_test.cpp"
-[ -x "${work}/install-paths-driver" ] || { t_summary; exit 1; }
+driver="${work}/install-paths-driver"
+t_native_driver_compile c++17 "${ROOT}/shared/native/tests/install_paths_test.cpp" "${driver}"
 
-# Usage: scenario NAME; the driver's verdict in a fresh scratch tree.
-scenario() {
-  local tree="${work}/$1"
-  mkdir -p "${tree}"
-  env -u ANT_INSTALL_PATHS_UNSET_VARIABLE ANT_INSTALL_PATHS_EMPTY_VARIABLE= "${work}/install-paths-driver" "$1" "${tree}"
-}
+# Unset and empty differ for environment_path, so the self scenario sees one of each.
+scenario() (
+  unset ANT_INSTALL_PATHS_UNSET_VARIABLE
+  export ANT_INSTALL_PATHS_EMPTY_VARIABLE=
+  t_native_scenario "${driver}" "$1"
+)
 
 t_case 'the packages: bin/.. holds Resources'
 t_assert_rc 0 scenario bin
