@@ -11,7 +11,7 @@ function script:Invoke-ShimFixture([string]$Script, [string]$Function, [scriptbl
     . (Get-ScriptFunctionDefinition -ScriptPath $path -FunctionName $Function)
     $seen = New-TestCallState
     function New-SccacheCompilerShim { param($Sccache, $Compiler, $OutDir, $ExeName = 'clang-cl.exe', $Builder = '') $seen.Calls.Add(@($Sccache, $Compiler, $OutDir, $ExeName, $Builder)); Join-Path $OutDir $ExeName }
-    function Get-Command { [CmdletBinding()] param([string]$Name) [pscustomobject]@{ Source = "C:\tools\$Name" } }
+    $null = Set-Item -Path Function:\Get-Command -Value { param($Name, $ErrorAction) [pscustomobject]@{ Source = "C:\tools\$Name" } }
     & $Body $seen (Join-Path ([IO.Path]::GetTempPath()) 'sccache-shim') ([IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $path)))
 }
 
