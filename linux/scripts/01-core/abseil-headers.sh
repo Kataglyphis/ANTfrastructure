@@ -38,7 +38,7 @@ _abseil_extract_headers() {
 # install_abseil_headers <dest_include_dir> [tag]: absl headers for tflite consumers; returns 1 on failure, caller decides.
 install_abseil_headers() {
   local dest_dir="${1:-/usr/local/include}"
-  local absl_tag="${2:-${ABSEIL_VERSION:-20260526.0}}"
+  local absl_tag="${2:-${ABSEIL_VERSION:?abseil-headers.sh: ABSEIL_VERSION unset}}"
   # A commit archive is immutable; a tag tarball can be re-pointed and is not byte-stable.
   local absl_commit="${ABSEIL_COMMIT:-}"
   local absl_url

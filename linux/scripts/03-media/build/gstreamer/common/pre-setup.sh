@@ -248,7 +248,7 @@ _gi_cross_detect_host_tools() {
   gi_binary_wrapper="/usr/local/bin/g-ir-scanner-${gi_cross_wrapper_arch}-binary-wrapper"
   meson_binary_wrapper="/usr/local/bin/meson-${gi_cross_wrapper_arch}-exe-wrapper"
   if [ -z "${gi_version}" ]; then
-    gi_version="${GOBJECT_INTROSPECTION_VERSION:-1.86.0}"
+    gi_version="${GOBJECT_INTROSPECTION_VERSION:?pre-setup.sh: GOBJECT_INTROSPECTION_VERSION unset}"
   fi
   if [ -z "${gi_host_ldd}" ]; then
     gi_host_ldd="/usr/bin/ldd"

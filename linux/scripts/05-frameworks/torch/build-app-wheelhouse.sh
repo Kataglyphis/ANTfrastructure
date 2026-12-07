@@ -10,8 +10,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/torch-build-lib.sh"
 # shellcheck source=torch-source-pins.sh
 source "$(dirname "${BASH_SOURCE[0]}")/torch-source-pins.sh"
 resolve_torch_source_refs
-# The fallback only matters without versions.env.
-: "${IREE_REF:=${IREE_VERSION:-v3.13.0}}"
+: "${IREE_REF:=${IREE_VERSION:?build-app-wheelhouse.sh: IREE_VERSION unset}}"
 : "${PYTORCH_HOST_INDEX_URL:=https://download.pytorch.org/whl/cpu}"
 : "${DEFAULT_PYPI_INDEX_URL:=https://pypi.org/simple}"
 
@@ -120,10 +119,10 @@ prepare_build_environment() {
 
     # Build executors are pinned (setuptools below torch's <82 ceiling); data-only deps float.
     uv pip install --python "${BUILD_PYTHON}" -U \
-        "setuptools==${PY_SETUPTOOLS_LT82_VERSION:-81.0.0}" \
-        "wheel==${PY_WHEEL_VERSION:-0.47.0}" \
+        "setuptools==${PY_SETUPTOOLS_LT82_VERSION:?build-app-wheelhouse.sh: PY_SETUPTOOLS_LT82_VERSION unset}" \
+        "wheel==${PY_WHEEL_VERSION:?build-app-wheelhouse.sh: PY_WHEEL_VERSION unset}" \
         build cmake \
-        "ninja==${PY_NINJA_VERSION:-1.13.0}" \
+        "ninja==${PY_NINJA_VERSION:?build-app-wheelhouse.sh: PY_NINJA_VERSION unset}" \
         numpy packaging pyyaml requests six typing-extensions \
         sympy filelock networkx jinja2
 }

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Toolchain image smoke, run by Dockerfile.toolchain's bundle step; optional arg: comma-separated arches.
 
-# versions.env beats the fallback literals below; orchestrator env values still win.
+# Orchestrator env values win over versions.env.
 for _sve in /opt/scripts/core/load-versions-env.sh \
             "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/load-versions-env.sh"; do
   if [ -f "${_sve}" ]; then
@@ -16,7 +16,7 @@ for _sve in /opt/scripts/core/load-versions-env.sh \
 done
 unset _sve
 : "${GCC_VERSION:=16.2.0}"
-: "${LLVM_RELEASE:=23.1.5}"   # was 22.1.8 — a whole MAJOR stale, uncovered by any gate
+: "${LLVM_RELEASE:?smoke-toolchain.sh: LLVM_RELEASE unset}"
 : "${PYTHON_VERSION:?versions.env carries PYTHON_VERSION; no fallback, so an upgrade is one line}"
 : "${PYTHON_MAJOR_MINOR:=${PYTHON_VERSION%.*}}"
 : "${GCC_PREFIX:=/opt/gcc-${GCC_VERSION}}"

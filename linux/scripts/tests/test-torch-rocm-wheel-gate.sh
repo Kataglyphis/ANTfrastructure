@@ -29,7 +29,7 @@ _tree() {
   _wheel "${d}" torchvision-0.29.2+rocm10.2-cp315-cp315-linux_x86_64.whl "numpy" "torch==2.15.0+rocm10.2"
   printf '%s\n' "${d}"
 }
-_verify() { env ENABLE_AMD="${AMD:-true}" TARGET_ARCH="${ARCH:-amd64}" ROCM_VERSION=10.2 bash "${VERIFIER}" torch-rocm-wheels "$1" 2>&1; }
+_verify() { env -u ROCM_VERSION ENABLE_AMD="${AMD:-true}" TARGET_ARCH="${ARCH:-amd64}" bash "${VERIFIER}" torch-rocm-wheels "$1" 10.2 2>&1; }
 
 t_case "the chain's two +rocm wheels, with torch's own HIP libraries, pass"
 _d="$(_tree)"
@@ -67,5 +67,13 @@ _calls="$(WHEELS_DIR="${_r}" REPAIRED_WHEELS_DIR="${_r}/repaired" _aw_err="${_r}
 t_assert_eq 0 "$(grep -c -e '+rocm' <<<"${_calls}")" "no auditwheel call names the +rocm wheel: ${_calls}"
 t_assert_contains "${_calls}" "auditwheel repair ${_r}/av-19.0.2" "every other wheel is still repaired"
 t_assert_ok test -f "${_r}/repaired/torch-2.15.0+rocm10.2-cp315-cp315-linux_x86_64.whl"
+
+t_case "the verifier takes the ROCm version from its caller, never from a default"
+_d="$(_tree)"
+_out="$(env -u ROCM_VERSION ENABLE_AMD=true TARGET_ARCH=amd64 bash "${VERIFIER}" torch-rocm-wheels "${_d}" 2>&1; echo "rc=$?")"
+t_assert_contains "${_out}" "usage: torch-rocm-wheels <prefix> <rocm version>"
+t_assert_contains "${_out}" "rc=1"
+_drv="$(t_fn_src "${TESTS_DIR}/../05-frameworks/torch/build-torch-rocm-wheels.sh" main)"
+t_assert_contains "${_drv}" 'verify-media-artifacts.sh" torch-rocm-wheels "${APP_WHEELHOUSE_DIR}" "${ROCM_VERSION:?}"' "the driver verifies what it built, with its loaded pin"
 
 t_summary

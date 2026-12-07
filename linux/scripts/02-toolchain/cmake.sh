@@ -3,7 +3,7 @@ set -euo pipefail
 # cmake.sh - CMake from Kitware
 
 install_cmake() {
-  local version="${CMAKE_VERSION:-4.4.2}"
+  local version="${CMAKE_VERSION:?install_cmake: CMAKE_VERSION unset}"
   local arch; arch="${ARCH:-$(dpkg --print-architecture 2>/dev/null || uname -m)}"
   local asset=""
   local sha256=""
@@ -11,19 +11,14 @@ install_cmake() {
   local tmpdir=""
   local install_root="/opt/cmake-${version}"
 
-  # The SHA fallbacks match only the default version; a bump without its SHAs would fail as if tampered with.
-  if [ "${version}" != "4.4.2" ] && [ -z "${CMAKE_AMD64_SHA256:-}${CMAKE_ARM64_SHA256:-}" ]; then
-    die "CMAKE_VERSION=${version} but no CMAKE_*_SHA256 env set — the built-in SHA fallbacks only match 4.4.2 (update versions.env / pass the SHAs)"
-  fi
-
   case "${arch}" in
     amd64|x86_64)
       asset="cmake-${version}-linux-x86_64.tar.gz"
-      sha256="${CMAKE_AMD64_SHA256:-3ada9a3f5d8a85413579bdd0ea6aa8e8da86efdd6d15c91a1afa517f2021956c}"
+      sha256="${CMAKE_AMD64_SHA256:?install_cmake: CMAKE_AMD64_SHA256 unset}"
       ;;
     arm64|aarch64)
       asset="cmake-${version}-linux-aarch64.tar.gz"
-      sha256="${CMAKE_ARM64_SHA256:-9ca1aadb4451c5dcbdc67f9b4aff42dab52abbaebd8db9e2900026502dbed671}"
+      sha256="${CMAKE_ARM64_SHA256:?install_cmake: CMAKE_ARM64_SHA256 unset}"
       ;;
     riscv64)
       log "Using distro CMake on riscv64; Kitware does not publish a prebuilt archive for this architecture"

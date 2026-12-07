@@ -32,6 +32,8 @@ ARG PYTORCH_EXTRA="pytorch-cpu"
 # The pins the runtime smoke asserts; they override a lagging app lock (riscv64 keeps its <KEY>_RISCV64 pair).
 ARG PYTORCH_VERSION=v2.15.0
 ARG TORCHVISION_VERSION=v0.29.2
+# assemble-torch-app.sh's riscv64 backfill reads it; nothing in this stage loads versions.env.
+ARG PY_SETUPTOOLS_VERSION=84.2.1
 ENV VENV=/opt/venv \
     TORCH_APP_MODE=${TORCH_APP_MODE} \
     ONNX_PACKAGE=${ONNX_PACKAGE} \

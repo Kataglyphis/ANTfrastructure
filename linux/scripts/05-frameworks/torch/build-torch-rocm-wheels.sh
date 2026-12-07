@@ -119,6 +119,8 @@ main() {
     build_torch
     build_torchvision
     rm -rf "${APP_WHEELHOUSE_BUILD_ROOT}"
+    # The driver holds the loaded pin, so the shared verifier takes it as an argument and reads no env pin of its own.
+    bash "$(dirname "${BASH_SOURCE[0]}")/../../03-media/runtime/verify-media-artifacts.sh" torch-rocm-wheels "${APP_WHEELHOUSE_DIR}" "${ROCM_VERSION:?}"
 }
 
 main "$@"

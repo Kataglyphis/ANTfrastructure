@@ -75,6 +75,7 @@ _SMOKE_DIR="$(mktemp -d)"
 trap 'rm -rf "${_SMOKE_DIR}"' EXIT
 cp "${SMOKE_COMMON}" "${_SMOKE_DIR}/smoke-common.sh"
 sed "s|${MARKER_PATH}|${_SMOKE_DIR}/marker|g" "${SMOKE_ANDROID}" > "${_SMOKE_DIR}/smoke-android.sh"
+t_export_pins ANDROID_NDK_VERSION ANDROID_API_LEVEL ANDROID_BUILD_TOOLS
 
 t_case "smoke-android runs every check when no marker is present"
 rm -f "${_SMOKE_DIR}/marker"

@@ -5056,6 +5056,14 @@
   "why": "an ARG computed from another ARG has no literal to compare; reporting it is a permanent false red nobody can fix"
  },
  {
+  "id": "arg-consistency.digit-arg-names-checked",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "pattern='^\\s*ARG\\s+\\K[A-Z][A-Z0-9_]*=(",
+  "replace": "pattern='^\\s*ARG\\s+\\K[A-Z_]+=(",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a [A-Z_]+ name pattern skipped every ARG with a digit, so PY_PYBIND11_VERSION's default could drift unseen"
+ },
+ {
   "id": "arg-consistency.gcc-case-mapping-pinned",
   "target": "linux/scripts/01-core/verify-arg-consistency.sh",
   "find": "    echo \"  ERROR: gcc.sh case default for major ${_gcc_major} does not map to ${_gcc_full} (versions.env GCC_VERSION)\"\n    LITERAL_ERRORS=$((LITERAL_ERRORS + 1))",
@@ -5112,12 +5120,76 @@
   "why": "the noforward marker is an orchestrator choice; gating a build on a comment turns a hint into a blocker"
  },
  {
-  "id": "arg-consistency.script-drift-advisory",
-  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
-  "find": "    echo \"  WARN drift: ${file}  ${match}  \u2260  versions.env ${var}=${env_val}\"\n    DRIFT_WARN=$((DRIFT_WARN + 1))",
-  "replace": "    echo \"  WARN drift: ${file}  ${match}  \u2260  versions.env ${var}=${env_val}\"\n    DRIFT_WARN=$((DRIFT_WARN + 1)); exit 1",
+  "id": "arg-consistency.pin-fallback-fatal",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "    if PIN_NAME.search(key):",
+  "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-arg-consistency.sh",
-  "why": "script defaults legitimately diverge -- a standalone run pins a branch, not the built ref -- so this scan must never be an exit code"
+  "why": "a literal fallback that matches today is a second pin source that silently stays behind at the next bump"
+ },
+ {
+  "id": "arg-consistency.nested-fallback-seen",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "r\"\\$\\{([A-Z][A-Z0-9_]*):[-=]([^}$]*)\\}\"",
+  "replace": "r\"\\$\\{([A-Z][A-Z0-9_]*):[-=]([^}]*)\\}\"",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a pin fallback inside another expansion (IREE_REF over IREE_VERSION) hid from the old [^}]* pattern"
+ },
+ {
+  "id": "arg-consistency.python-fallback-seen",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "    targets += [(p, PY_FALLBACK)",
+  "replace": "    targets += [] and [(p, PY_FALLBACK)",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "an os.environ.get default on a pin is the same second source in Python"
+ },
+ {
+  "id": "arg-consistency.reachability-fatal",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "            if not (fresh or key in stage.args or key in stage.env):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a RUN that never receives the pin built the stale literal: the Arm NN and LiteRT deps class"
+ },
+ {
+  "id": "arg-consistency.arg-does-not-cross-from",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "        self.args: set[str] = set()",
+  "replace": "        self.args: set[str] = set(parent.args) if parent else set()",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "an ARG ends at its stage; crediting a parent's ARG passes a RUN that receives nothing"
+ },
+ {
+  "id": "arg-consistency.pin-fallback-exit",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "  _fail_arg_consistency \"Replace the literal",
+  "replace": "  echo \"Replace the literal",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "the pin scan is fatal; an advisory exit let 39 drift lines stand"
+ },
+ {
+  "id": "version-forwarding.real-tree-matching-fallback-red",
+  "target": "linux/scripts/03-media/build/armnn/build-armnn.sh",
+  "find": "${ARMNN_VERSION:?build-armnn.sh: ARMNN_VERSION unset}",
+  "replace": "${ARMNN_VERSION:-v26.12}",
+  "test": "bash linux/scripts/01-core/verify-arg-consistency.sh",
+  "why": "the real gate must refuse a literal fallback on a real pin, even one that matches versions.env today"
+ },
+ {
+  "id": "version-forwarding.real-tree-nested-fallback-red",
+  "target": "linux/scripts/03-media/build/ffmpeg/fetch-ffmpeg.sh",
+  "find": "${FFMPEG_VERSION:?fetch-ffmpeg.sh: FFMPEG_VERSION unset}",
+  "replace": "${FFMPEG_VERSION:-n9.1}",
+  "test": "bash linux/scripts/01-core/verify-arg-consistency.sh",
+  "why": "the real gate must see a pin fallback nested inside FFMPEG_COMMIT's"
+ },
+ {
+  "id": "version-forwarding.real-tree-dropped-arg-red",
+  "target": "linux/Dockerfile.media",
+  "find": "ARG ARMNN_VERSION=",
+  "replace": "ARG ARMNN_VERSION_DROPPED=",
+  "test": "bash linux/scripts/01-core/verify-arg-consistency.sh",
+  "why": "the Arm NN RUN mounts no versions.env, so its stage ARG is the only way the pin reaches build-armnn.sh"
  },
  {
   "id": "shellcheck-warnings.allow-reader-yields-rows",
@@ -14134,7 +14206,7 @@
  {
   "id": "rust.cargo-doc-missing-nightly-refused",
   "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
-  "find": "if [ -z \"${RUST_NIGHTLY_TOOLCHAIN:-}\" ] || ! cargo \"+${RUST_NIGHTLY_TOOLCHAIN}\" --version >/dev/null 2>&1; then",
+  "find": "if ! cargo \"+${RUST_NIGHTLY_TOOLCHAIN}\" --version >/dev/null 2>&1; then",
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
   "why": "a host without the pinned nightly must hear which toolchain to install, not a bare cargo error"
@@ -50128,8 +50200,8 @@
  {
   "id": "probe.compiler-defaults.installer-fixture-mode",
   "target": "linux/scripts/tests/verified_installer_tests.py",
-  "find": "            env=dict(os.environ, BUILD_MODE=\"native\"),",
-  "replace": "            env=dict(os.environ),",
+  "find": "            env=dict(os.environ, BUILD_MODE=\"native\", RUST_VERSION=\"1 fixture\", CARGO_C_VERSION=\"fixture\"),",
+  "replace": "            env=dict(os.environ, RUST_VERSION=\"1 fixture\", CARGO_C_VERSION=\"fixture\"),",
   "test": "bash linux/scripts/tests/test-verified-installers.sh",
   "why": "Cold installer imports own their build mode instead of failing early on an inherited cross image without CROSS_TARGETS."
  },
@@ -72662,5 +72734,13 @@
   "replace": "; then\n",
   "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
   "why": "the rocm extra's other packages (captum) must still install beside the chain torch"
+ },
+ {
+  "id": "wheels.torch-rocm-driver-verifies-its-build",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    bash \"$(dirname \"${BASH_SOURCE[0]}\")/../../03-media/runtime/verify-media-artifacts.sh\" torch-rocm-wheels \"${APP_WHEELHOUSE_DIR}\" \"${ROCM_VERSION:?}\"\n",
+  "replace": "    true\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "the Dockerfile no longer calls the wheel gate, so a driver that skips it ships an unchecked +rocm wheel"
  }
 ]

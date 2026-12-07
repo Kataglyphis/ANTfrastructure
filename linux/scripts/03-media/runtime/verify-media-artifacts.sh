@@ -416,7 +416,7 @@ case "${STAGE}" in
       echo "SKIP [${STAGE}]: the ROCm torch builds only in the amd64 rocm image"
       exit 0
     fi
-    verify_torch_rocm_wheels "${PREFIX}" "${ROCM_VERSION:?ROCM_VERSION unset: the stage passes the versions.env pin}"
+    verify_torch_rocm_wheels "${PREFIX}" "${3:?usage: torch-rocm-wheels <prefix> <rocm version>; build-torch-rocm-wheels.sh passes its pin}"
     ;;
 
   armnn)

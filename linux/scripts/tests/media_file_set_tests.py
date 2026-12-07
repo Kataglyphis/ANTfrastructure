@@ -153,7 +153,7 @@ def missing_api(domain: str, selected: bool, conditional: bool) -> subprocess.Co
         setup = (
             "FFMPEG_ENABLE_TF="
             + ("1" if selected else "0")
-            + '\nis_truthy() { [[ "$1" = 1 ]]; }\n'
+            + '\nTENSORFLOW_C_VERSION=fixture\nis_truthy() { [[ "$1" = 1 ]]; }\n'
         )
     else:
         text = (MEDIA / "build/opencv/install-deps.sh").read_text()

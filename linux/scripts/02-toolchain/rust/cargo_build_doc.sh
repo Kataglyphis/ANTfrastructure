@@ -51,8 +51,12 @@ cargo_doc_scope() {
 source "$SCRIPT_DIR/../../01-core/load-versions-env.sh"
 # Only a nightly cargo maps dependencies to docs.rs; stable rustdoc leaves every link into one as raw text. See docs/docs-sites.md#links-into-dependencies
 load_raw_pin_if_empty RUST_NIGHTLY_TOOLCHAIN RUST_NIGHTLY_TOOLCHAIN "$SCRIPT_DIR/../../01-core/versions.env"
-if [ -z "${RUST_NIGHTLY_TOOLCHAIN:-}" ] || ! cargo "+${RUST_NIGHTLY_TOOLCHAIN}" --version >/dev/null 2>&1; then
-    err "cargo doc needs the pinned nightly ${RUST_NIGHTLY_TOOLCHAIN:-(RUST_NIGHTLY_TOOLCHAIN unset)}: rustup toolchain install ${RUST_NIGHTLY_TOOLCHAIN:-<pin>} --profile minimal"
+if [ -z "${RUST_NIGHTLY_TOOLCHAIN:-}" ]; then
+    err "cargo doc needs RUST_NIGHTLY_TOOLCHAIN, and versions.env beside this script pins none"
+    exit 1
+fi
+if ! cargo "+${RUST_NIGHTLY_TOOLCHAIN}" --version >/dev/null 2>&1; then
+    err "cargo doc needs the pinned nightly ${RUST_NIGHTLY_TOOLCHAIN}: rustup toolchain install ${RUST_NIGHTLY_TOOLCHAIN} --profile minimal"
     exit 1
 fi
 DOC_MAP=(-Zrustdoc-map --config 'doc.extern-map.registries.crates-io="https://docs.rs/"')

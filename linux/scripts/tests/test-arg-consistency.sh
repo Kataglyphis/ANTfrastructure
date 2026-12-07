@@ -15,6 +15,7 @@ _tree() {
   mkdir -p "${d}/linux/scripts/01-core" "${d}/linux/scripts/02-toolchain" \
            "${d}/linux/scripts/tests" "${d}/linux/scripts/03-media/build"
   install -m 0755 "${GATE_SOURCE}" "${d}/linux/scripts/01-core/verify-arg-consistency.sh"
+  install -m 0644 "${CORE}/verify_pin_fallbacks.py" "${d}/linux/scripts/01-core/"
   install -m 0644 "${CORE}/version-forwarding.sh" "${CORE}/build-helpers.sh" "${CORE}/elf-strip.sh" "${CORE}/image-ref-args.sh" \
     "${d}/linux/scripts/01-core/"
   printf 'GCC_VERSION=16.2.0\nLLVM_RELEASE=22.1.8\nFOO_VERSION=1.2.3\n# noforward\nHOST_ONLY=7\n' \
@@ -67,6 +68,12 @@ t_assert_contains "${_out}" "DRIFT: linux/Dockerfile.media ARG FOO_VERSION=9.9.9
 # The generator stays unnamed: the gate registry credits any suite that mentions a gate's script.
 t_assert_contains "${_out}" "Run: python3 docs/scripts/sync" "the message has to name the fix"
 
+t_case "an ARG whose name carries a digit is checked too"
+fix="$(_tree)"
+printf 'PY_PYBIND11_VERSION=3.1.0\n' >> "${fix}/linux/scripts/01-core/versions.env"
+printf 'ARG PY_PYBIND11_VERSION=9.9.9\n' > "${fix}/linux/Dockerfile.media"
+_assert_gate_verdict "${fix}" 1 "DRIFT: linux/Dockerfile.media ARG PY_PYBIND11_VERSION=9.9.9"
+
 t_case "an ARG derived from another ARG is skipped, not reported as drift"
 fix="$(_tree)"
 printf 'ARG GCC_VERSION=16.2.0\nARG FOO_VERSION=${GCC_VERSION}\n' > "${fix}/linux/Dockerfile.media"
@@ -86,20 +93,85 @@ printf 'ARG FOO_VERSION=1.2.3\nFROM base AS x\nARG FOO_VERSION\nARG GCC_VERSION=
   > "${fix}/linux/Dockerfile.media"
 t_assert_eq "0" "$(t_rc _gate "${fix}")" "the pre-FROM default is what the re-declaration inherits"
 
-t_case "the two advisory sections WARN and do not fail"
-# Advisory: # noforward is an orchestrator hint, and a standalone script default may pin a branch.
-_advisory() {  # <what the fixture plants> <expected phrase>
-  fix="$(_tree)"
-  case "$1" in
-    noforward) printf 'ARG GCC_VERSION=16.2.0\nARG HOST_ONLY=7\n' > "${fix}/linux/Dockerfile.media" ;;
-    # Assembled by printf: a literal fallback under linux/scripts is a real knob to the env-knobs gate.
-    script)    printf 'V="${%s:-0.0.1}"\n' FOO_VERSION > "${fix}/linux/scripts/01-core/standalone.sh" ;;
-  esac
-  t_assert_contains "$(t_out _gate "${fix}")" "$2"
-  t_assert_eq "0" "$(t_rc _gate "${fix}")" "the $1 scan must stay out of the exit code"
+t_case "the noforward section WARNs and does not fail"
+# Advisory: # noforward is an orchestrator hint.
+fix="$(_tree)"
+printf 'ARG GCC_VERSION=16.2.0\nARG HOST_ONLY=7\n' > "${fix}/linux/Dockerfile.media"
+t_assert_contains "$(t_out _gate "${fix}")" "ARG 'HOST_ONLY' consumes a versions.env value that is not forwarded"
+t_assert_eq "0" "$(t_rc _gate "${fix}")" "the noforward scan must stay out of the exit code"
+
+# _plant <tree> <file> <printf format> <args...>: assembled by printf, as a literal fallback here is a real knob to env-knobs.
+_plant() {
+  local d="$1" f="$2" fmt="$3"
+  shift 3
+  mkdir -p "$(dirname "${d}/${f}")"
+  # shellcheck disable=SC2059
+  printf "${fmt}" "$@" > "${d}/${f}"
 }
-_advisory noforward "ARG 'HOST_ONLY' consumes a versions.env value that is not forwarded"
-_advisory script "WARN drift:"
+
+t_case "a literal fallback on a pin key is FATAL, even one that matches versions.env"
+for _form in 'V="${%s:-1.2.3}"\n' 'V="${%s:-0.0.1}"\n' ': "${%s:=1.2.3}"\n'; do
+  fix="$(_tree)"
+  _plant "${fix}" linux/scripts/01-core/standalone.sh "${_form}" FOO_VERSION
+  _assert_gate_verdict "${fix}" 1 "literal fallback on pin FOO_VERSION" "linux/scripts/01-core/standalone.sh:1"
+done
+
+t_case "a pin fallback nested inside another expansion is FATAL"
+fix="$(_tree)"
+_plant "${fix}" linux/scripts/03-media/build/nested.sh 'R="${%s:=${%s:-1.2.3}}"\n' IREE_REF FOO_VERSION
+_assert_gate_verdict "${fix}" 1 "literal fallback on pin FOO_VERSION"
+
+t_case "a Python environ default on a pin key is FATAL in linux/scripts and docs/scripts"
+for _py in 'os.environ.get("%s", "1.2.3")\n' "os.getenv('%s', '1.2.3')\n"; do
+  for _top in linux/scripts/06-packaging docs/scripts; do
+    fix="$(_tree)"
+    _plant "${fix}" "${_top}/probe.py" "import os\n${_py}" FOO_VERSION
+    _assert_gate_verdict "${fix}" 1 "${_top}/probe.py:2" "literal fallback on pin FOO_VERSION"
+  done
+done
+
+t_case "a required read, an empty fallback and a tests/ quote pass"
+fix="$(_tree)"
+_plant "${fix}" linux/scripts/01-core/ok.sh 'A="${%s:?ok.sh: unset}"\nB="${%s:-}"\n' FOO_VERSION FOO_VERSION
+_plant "${fix}" linux/scripts/01-core/ok.py 'import os\nos.environ.get("%s", "")\n' FOO_VERSION
+_plant "${fix}" linux/scripts/tests/test-quote.sh 'V="${%s:-1.2.3}"\n' FOO_VERSION
+t_assert_eq "0" "$(t_rc _gate "${fix}")" "nothing here is a second pin source"
+
+t_case "a setting key's literal must equal versions.env, except the log sentinel and the shrinking switch allowlist"
+fix="$(_tree)"
+printf 'HOST_DIR=/opt/x\nFFMPEG_ENABLE_X265=1\n' >> "${fix}/linux/scripts/01-core/versions.env"
+_plant "${fix}" linux/scripts/01-core/setting.sh 'A="${%s:-/opt/x}"\nB="${%s:-unset}"\nC="${%s:-0}"\n' \
+  HOST_DIR HOST_DIR FFMPEG_ENABLE_X265
+t_assert_eq "0" "$(t_rc _gate "${fix}")" "a matching setting, the sentinel and an allowed switch are not drift"
+_plant "${fix}" linux/scripts/01-core/setting.sh 'A="${%s:-<unset>}"\n' HOST_DIR
+_assert_gate_verdict "${fix}" 1 "fallback <unset> for HOST_DIR differs from versions.env /opt/x"
+
+# _stage <tree> <stage lines before the RUN>: a RUN whose bind-mounted script needs FOO_VERSION.
+_stage() {
+  local d="$1"
+  _plant "${d}" linux/scripts/03-media/build/need.sh ': "${%s:?need.sh: unset}"\n' FOO_VERSION
+  printf 'ARG GCC_VERSION=16.2.0\nFROM scratch AS top\n%b\nFROM %s AS leaf\n%b\nRUN --mount=type=bind,source=linux/scripts/03-media/build/need.sh,target=/opt/scripts/need.sh%s \\\n    bash /opt/scripts/need.sh\n' \
+    "$2" "${4:-scratch}" "$3" "${5:-}" > "${d}/linux/Dockerfile.media"
+}
+
+t_case "a RUN whose script requires a pin the stage never receives is FATAL"
+fix="$(_tree)"
+_stage "${fix}" '' ''
+_assert_gate_verdict "${fix}" 1 "needs FOO_VERSION, but the stage declares no ARG/ENV FOO_VERSION" "Graded 1 :? pin read(s)"
+_stage "${fix}" 'ARG FOO_VERSION=1.2.3' '' top
+_assert_gate_verdict "${fix}" 1 "needs FOO_VERSION"
+
+t_case "a stage ARG, an inherited ENV, a versions.env mount or a COPY of 01-core reaches the pin"
+for _way in arg env mount copy; do
+  fix="$(_tree)"
+  case "${_way}" in
+    arg)   _stage "${fix}" '' 'ARG FOO_VERSION=1.2.3' ;;
+    env)   _stage "${fix}" 'ENV FOO_VERSION=1.2.3' '' top ;;
+    mount) _stage "${fix}" '' '' scratch ' --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/v.env' ;;
+    copy)  _stage "${fix}" 'COPY linux/scripts/01-core/ /opt/scripts/core/' '' top ;;
+  esac
+  t_assert_eq "0" "$(t_rc _gate "${fix}")" "the ${_way} route delivers the pin"
+done
 
 t_case "the gcc.sh case mapping is pinned to versions.env"
 fix="$(_tree)"

@@ -1406,7 +1406,10 @@ After changing versions:
    literal in `linux-cross-builds.md`, `linux-build-basics.md` or `AGENTS.md`; fix that line by
    hand, or name the key instead of the number.
 5. Verify ARG consistency: `bash linux/scripts/01-core/verify-arg-consistency.sh`
-   (also enforces that every versions.env-named ARG has a safety-net default in its file)
+   (also enforces that every versions.env-named ARG has a safety-net default in its file).
+   A script never carries a version of its own. It reads the pin as `${KEY:?…}`.
+   The gate fails a literal fallback on a pin. It fails a RUN the pin does not reach.
+   See [the script pin checks](code-quality-tooling.md#version-arg-consistency-arg-consistency).
 6. Rebuild affected stages (base→tooling, compiler→sdk, media→libs, android→SDK/NDK)
 
 Windows LLVM bump note: bumping `LLVM_WINDOWS_VERSION` needs the new version's

@@ -325,7 +325,7 @@ class HostPythonPins(unittest.TestCase):
                     (installed / "platform.sh").write_text(":\n")
                 result = subprocess.run(
                     ["bash", "-c", command, "_", str(child)],
-                    env=dict(os.environ, GSTREAMER_VERSION="1.2.3"),
+                    env=dict(os.environ, GSTREAMER_VERSION="1.2.3", ANDROID_NDK_VERSION="0.fixture"),
                     capture_output=True,
                     text=True,
                     check=False,
@@ -351,7 +351,7 @@ class HostPythonPins(unittest.TestCase):
             (installed / "platform.sh").unlink(missing_ok=True)
             result = subprocess.run(
                 ["bash", str(child)],
-                env=dict(os.environ, GSTREAMER_VERSION="1.2.3"),
+                env=dict(os.environ, GSTREAMER_VERSION="1.2.3", ANDROID_NDK_VERSION="0.fixture"),
                 capture_output=True,
                 text=True,
                 check=False,

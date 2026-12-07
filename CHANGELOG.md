@@ -19,6 +19,30 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Scripts build the versions.env pin, never a literal of their own
+
+- `verify-arg-consistency.sh`'s script scan is fatal now (`01-core/verify_pin_fallbacks.py`):
+  any `:-`/`:=` literal on a pin key fails, even one that matches; nested expansions and Python
+  `os.environ.get`/`os.getenv` defaults are seen; `SCRIPT_DEFAULT_DRIFT_ALLOW` lost `TVM_REF`
+  and `PYTHON_VERSION`. A new check fails a RUN whose script reads a pin with `:?` when the
+  stage has no ARG/ENV for it and mounts or copies no `versions.env`. Its ARG name pattern also
+  sees names with digits (`PY_PYBIND11_VERSION`).
+- Stale versions that really built: the litert-deps RUN mounted no `versions.env`, so it
+  installed setuptools 83.0.0, wheel 0.47.0 and Cython 3.2.9 (pins 84.2.1, 0.48.0, 3.3.2).
+  The package image's runtime venv took cmake 4.4.4, packaging 26.3 and numpy 2.5.4 from
+  `setup-package-image.sh`'s literals (pins 4.5.1, 26.4, 2.5.5). ArmNN and ACL had no stage
+  ARG, so they built the sdk image's baked `versions.env` snapshot (stale on a media-only
+  rebuild) or, without one, the literals v26.07 and v53.2.0. Latent literals removed: ONNX
+  Runtime v1.28.0, TensorFlow C 2.18.0, LLVM 23.1.5, Abseil 20260526.0, CMake 4.4.2 and more.
+- Fix: about 40 sites read `${KEY:?<script>: KEY unset}`. Dockerfile.media gains the litert PY
+  ARGs and `ARMNN_VERSION`/`ACL_VERSION`, Dockerfile.torch `PY_SETUPTOOLS_VERSION`; those four PY
+  keys lose `# noforward`. `media_install_deps_init` and `setup-package-image.sh` load
+  `versions.env`. Tests export the pins with the harness's `t_export_pins`.
+- Its first catch, before any chain: the torch-rocm stage verified its wheels with a separate
+  `verify-media-artifacts.sh` call that needed `ROCM_VERSION`, which that stage never declared.
+  The driver now calls the gate itself with its loaded pin, as an argument.
+- The advertised-keys gate excuses the six new build-only ARGs (owner-approved), like `CARGO_C_VERSION`.
+
 ## 2026-12-07 — Torch 2.15.0, one CUDA index pin, and the rocm image's own torch on its one ROCm
 
 - `PYTORCH_VERSION` v2.15.0 and `TORCHVISION_VERSION` v0.29.2 with their source sha256s, on

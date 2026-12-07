@@ -32,8 +32,8 @@ fi
 setup_sccache
 setup_lld_linker
 
-# Positional arg, then the value forwarded from versions.env; the literal is a last resort that must match versions.env.
-GSTREAMER_VERSION="${1:-${GSTREAMER_VERSION:-1.29.2}}"
+# Positional arg, then the stage's ARG/ENV or the versions.env media_common_init loaded.
+GSTREAMER_VERSION="${1:-${GSTREAMER_VERSION:?setup-gstreamer.sh: GSTREAMER_VERSION unset}}"
 GSTREAMER_PREFIX="${2:-/opt/gstreamer}"
 BUILD_TYPE="${3:-Release}"
 EXTRA_MESON_ARGS="${4:-}"
@@ -329,7 +329,7 @@ dump_debug_info() {
   echo "=== GStreamer build debug info ==="
   echo "Timestamp: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
   echo "Host: $(uname -a)"
-  echo "GStreamer version: ${GSTREAMER_VERSION:-1.29.2}"
+  echo "GStreamer version: ${GSTREAMER_VERSION:-}"
   echo "GStreamer prefix: ${GSTREAMER_PREFIX:-/opt/gstreamer}"
   echo "Build type: ${BUILD_TYPE:-unset}"
   echo "MESON_WRAP_MODE: ${MESON_WRAP_MODE:-unset}"
@@ -375,9 +375,8 @@ ${SUDO_WRAP} chown -R "$(id -u):$(id -g)" "${GSTREAMER_PREFIX}"
 
 echo "Using existing Python venv (expected at /opt/python/.venv)..."
 
-# The inline defaults must match versions.env.
-uv pip install -U pip "setuptools==${PY_SETUPTOOLS_VERSION:-83.0.0}" "wheel==${PY_WHEEL_VERSION:-0.47.0}"
-uv pip install -U "meson==${PY_MESON_VERSION:-1.11.2}" "ninja==${PY_NINJA_VERSION:-1.13.0}"
+uv pip install -U pip "setuptools==${PY_SETUPTOOLS_VERSION:?setup-gstreamer.sh: PY_SETUPTOOLS_VERSION unset}" "wheel==${PY_WHEEL_VERSION:?setup-gstreamer.sh: PY_WHEEL_VERSION unset}"
+uv pip install -U "meson==${PY_MESON_VERSION:?setup-gstreamer.sh: PY_MESON_VERSION unset}" "ninja==${PY_NINJA_VERSION:?setup-gstreamer.sh: PY_NINJA_VERSION unset}"
 # meson 1.12 cannot find g-i's glib subproject in the riscv64 cross introspection build; re-bump once meson or g-i fix it (MESON-GI).
 if command -v cross_target_arch >/dev/null 2>&1 \
    && [ "$(cross_target_arch 2>/dev/null || true)" = "riscv64" ]; then

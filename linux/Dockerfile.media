@@ -309,12 +309,14 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=tmpfs,target
 FROM base AS litert
 # Stage-scoped so the ${TARGET_ARCH} mount ids below expand per lane.
 ARG TARGET_ARCH
-
 ARG LITERT_VERSION
 ARG LITERT_OUTPUT_DIR=/usr/local
 ARG LITERTJS_VERSION=2.6.0
 ARG MEDIAPIPE_GENAI_VERSION=0.10.30
-
+ARG PY_SETUPTOOLS_VERSION=84.2.1
+ARG PY_WHEEL_VERSION=0.48.0
+ARG PY_CYTHON_VERSION=3.3.2
+ARG PY_PYBIND11_VERSION=3.1.0
 # Every install-deps RUN mounts exactly cross-env.sh's source closure, so build-script edits don't re-pay the apt layer.
 LABEL kataglyphis.step=litert-deps
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/litert/install-deps.sh,target=/opt/scripts/03-media/build/litert/install-deps.sh,readonly \
@@ -336,9 +338,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
     --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
-    LITERTJS_VERSION="${LITERTJS_VERSION}" MEDIAPIPE_GENAI_VERSION="${MEDIAPIPE_GENAI_VERSION}" \
     bash /opt/scripts/03-media/build/litert/install-litert-web.sh
-
 LABEL kataglyphis.step=litert
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
     --mount=type=bind,source=linux/scripts/patches/litert,target=/opt/scripts/patches/litert,readonly \
@@ -503,15 +503,14 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
     --mount=type=secret,id=sccache_s3,required=false \
     set -euo pipefail; bash /opt/scripts/frameworks/torch/build-torch-rocm-wheels.sh; \
-    bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh torch-rocm-wheels; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
 
 # Arm NN stage (arm64 only; provides ONNX Runtime Arm NN EP)
 FROM base AS armnn
-
 ARG TARGET_ARCH
 ARG BUILD_MODE
-
+ARG ARMNN_VERSION=v26.12
+ARG ACL_VERSION=v53.3.3
 # Own apt ids: on other lanes this RUN only echoes, yet it queued for the locked lane-wide store.
 LABEL kataglyphis.step=armnn-deps
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/armnn,target=/opt/scripts/03-media/build/armnn,readonly \

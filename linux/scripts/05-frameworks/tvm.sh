@@ -435,7 +435,7 @@ main() {
   : "${TVM_MB_PER_JOB:=2000}"
   # Option locals (populated by parse_tvm_args).
   local workdir; workdir="${TVM_WORKDIR}"
-  local ref="${TVM_REF:-main}"
+  local ref="${TVM_REF:?tvm.sh: TVM_REF unset}"
   local build_type="${TVM_BUILD_TYPE:-Release}"
   local llvm_config="${TVM_LLVM_CONFIG:-}"
   local llvm_dir="${TVM_LLVM_DIR:-}"

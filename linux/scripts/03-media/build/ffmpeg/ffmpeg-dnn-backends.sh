@@ -163,7 +163,7 @@ ensure_tensorflow_c_sdk() {
     fi
     local cache_dir="${FFMPEG_SDK_CACHE:-/var/cache/ffmpeg-sdks}"
     local tf_dir="${cache_dir}/tensorflow-c"
-    local tf_version="${TENSORFLOW_C_VERSION:-2.18.0}"
+    local tf_version="${TENSORFLOW_C_VERSION:?ffmpeg-dnn-backends.sh: TENSORFLOW_C_VERSION unset}"
     local tf_archive
 
     if ! declare -F media_regular_files_present >/dev/null; then
@@ -241,7 +241,7 @@ ffmpeg_probe_libtensorflow() {
     done
     if [ -n "${tf_base}" ] && ffmpeg_enable_via_synth_pkgconfig "libtensorflow" "tensorflow" \
         "tensorflow/c/c_api.h" "TF_Version TF_NewGraph" "${tf_base}" \
-        "-I${tf_base}/include" "-L${tf_base}/lib -ltensorflow" "${TENSORFLOW_C_VERSION:-2.18.0}"; then
+        "-I${tf_base}/include" "-L${tf_base}/lib -ltensorflow" "${TENSORFLOW_C_VERSION:?ffmpeg-dnn-backends.sh: TENSORFLOW_C_VERSION unset}"; then
         # Same bare-require caveat as above: the synth .pc alone is not enough.
         _FFMPEG_TF_EXTRA_CFLAGS="-I${tf_base}/include"
         _FFMPEG_TF_EXTRA_LDFLAGS="-L${tf_base}/lib"

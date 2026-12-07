@@ -25,6 +25,10 @@ source /opt/scripts/packaging/package-image-wiring.sh
 # install_pwsh's verified downloads.
 # shellcheck source=linux/scripts/01-core/downloads.sh
 source /opt/scripts/core/downloads.sh
+# The pins this stage reads: the build's own COPY of 01-core, under the orchestrator's forwarded ARG/ENV values.
+# shellcheck source=linux/scripts/01-core/load-versions-env.sh
+source /opt/scripts/core/load-versions-env.sh
+load_versions_env /opt/scripts/core/versions.env
 
 link_command_if_present() {
     local command_name="$1"
@@ -167,7 +171,7 @@ select_dev_packages() {
 anchor_java_home() {
     local javac home
     javac="$(command -v javac 2>/dev/null || true)"
-    [ -n "${javac}" ] || { echo "ERROR: ${JDK_PACKAGE:-the JDK} installed no javac; Gradle cannot build" >&2; return 1; }
+    [ -n "${javac}" ] || { echo "ERROR: ${JDK_PACKAGE:?JDK_PACKAGE is required (01-core/versions.env)} installed no javac; Gradle cannot build" >&2; return 1; }
     home="$(dirname "$(dirname "$(readlink -f "${javac}")")")"
     [ -x "${home}/bin/javac" ] || { echo "ERROR: resolved JAVA_HOME ${home} has no bin/javac" >&2; return 1; }
     mkdir -p /usr/lib/jvm
@@ -324,10 +328,12 @@ wire_cargo_symlinks() {
 # The staged PYTHON_VERSION on every arch; apt's python3-* belong to the distro python3, a different version.
 create_runtime_venv() {
     local python_mm="$1"
-    # These fallbacks are the live values (nothing loads versions.env here); verify-arg-consistency keeps them equal.
-    local -a pkgs=("wheel==${PY_WHEEL_VERSION:-0.48.0}" "setuptools==${PY_SETUPTOOLS_VERSION:-84.2.1}"
-        "meson==${PY_MESON_VERSION:-1.12.1}" "ninja==${PY_NINJA_VERSION:-1.13.2}" "cmake==${PY_CMAKE_VERSION:-4.4.4}"
-        "packaging==${PY_PACKAGING_VERSION:-26.3}")
+    local -a pkgs=("wheel==${PY_WHEEL_VERSION:?create_runtime_venv: PY_WHEEL_VERSION unset}"
+        "setuptools==${PY_SETUPTOOLS_VERSION:?create_runtime_venv: PY_SETUPTOOLS_VERSION unset}"
+        "meson==${PY_MESON_VERSION:?create_runtime_venv: PY_MESON_VERSION unset}"
+        "ninja==${PY_NINJA_VERSION:?create_runtime_venv: PY_NINJA_VERSION unset}"
+        "cmake==${PY_CMAKE_VERSION:?create_runtime_venv: PY_CMAKE_VERSION unset}"
+        "packaging==${PY_PACKAGING_VERSION:?create_runtime_venv: PY_PACKAGING_VERSION unset}")
 
     rm -rf "${VIRTUAL_ENV}"
     uv venv --seed --python "/usr/local/bin/python${python_mm}" "${VIRTUAL_ENV}"
@@ -335,7 +341,7 @@ create_runtime_venv() {
         # PyPI has no riscv64 numpy, and this stage compiles nothing under QEMU; /opt/venv's comes from the torch stage.
         echo "riscv64: no numpy in ${VIRTUAL_ENV}; the torch stage builds /opt/venv's from the sdist"
     else
-        pkgs+=("numpy==${PY_NUMPY_VERSION:-2.5.4}")
+        pkgs+=("numpy==${PY_NUMPY_VERSION:?create_runtime_venv: PY_NUMPY_VERSION unset}")
     fi
     uv pip install --python "${VIRTUAL_ENV}/bin/python" "${pkgs[@]}"
 }
@@ -365,10 +371,10 @@ verify_consumer_dev_surface() {
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "ERROR: the image's advertised dev surface is not reachable: ${missing[*]}" >&2
         echo "       PKG_CONFIG_PATH=${PKG_CONFIG_PATH:-<unset>}" >&2
-        echo "       GSTREAMER_PREFIX=${GSTREAMER_PREFIX:-<unset>}" >&2
+        echo "       GSTREAMER_PREFIX=${GSTREAMER_PREFIX}" >&2
         return 1
     fi
-    echo "OK: dev surface reachable (gstreamer-1.0/-app/-video from ${GSTREAMER_PREFIX:-?}, openssl)"
+    echo "OK: dev surface reachable (gstreamer-1.0/-app/-video from ${GSTREAMER_PREFIX}, openssl)"
 
     # CON19/CON20: optional per arch (append_available_packages), so a warning, not a gate.
     local tool absent=()
@@ -441,7 +447,7 @@ bootstrap_flutter_sdk() {
 install_web_lane_toolchain() {
     local rustup="${CARGO_HOME:?}/bin/rustup" cargo="${CARGO_HOME:?}/bin/cargo"
     local name version
-    local nightly_toolchain="${RUST_NIGHTLY_TOOLCHAIN:-nightly-2026-06-28}"
+    local nightly_toolchain="${RUST_NIGHTLY_TOOLCHAIN:?install_web_lane_toolchain: RUST_NIGHTLY_TOOLCHAIN unset}"
 
     # The from-source leg; Dockerfile.package bind-mounts it for this RUN only.
     if ! declare -F wlt_install_from_source >/dev/null 2>&1; then

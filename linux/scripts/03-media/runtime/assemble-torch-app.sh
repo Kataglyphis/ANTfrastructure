@@ -11,7 +11,7 @@ install_err_trap
 : "${PYTORCH_EXTRA:=pytorch-cpu}"
 
 APP_DIR="/opt/OrchestrANT"
-APP_REF="${APP_REF:-develop}"
+APP_REF="${APP_REF:?assemble-torch-app.sh: APP_REF unset}"
 
 # Single list of the PyPI opencv-family names, so the call sites cannot drift.
 uv_uninstall_pip_opencv() {
@@ -340,7 +340,7 @@ _backfill_torch_runtime_deps() {
     "${_venv_py}" -c "import ${_mod}" 2>/dev/null || _torch_dep_backfill+=("${_pkg}")
   done
   # torch declares setuptools>=77.0.3 unconditionally; riscv64 skips the sync that would pull it in (2026-10-22).
-  "${_venv_py}" -c "import setuptools" 2>/dev/null || uv pip install --no-deps "setuptools==${PY_SETUPTOOLS_VERSION:-84.2.1}"
+  "${_venv_py}" -c "import setuptools" 2>/dev/null || uv pip install --no-deps "setuptools==${PY_SETUPTOOLS_VERSION:?assemble-torch-app.sh: PY_SETUPTOOLS_VERSION unset}"
   if [ "${#_torch_dep_backfill[@]}" -gt 0 ]; then
     printf 'Backfilling torch runtime deps missing from the sync graph: %s\n' "${_torch_dep_backfill[*]}"
     uv pip install --no-deps "${_torch_dep_backfill[@]}"

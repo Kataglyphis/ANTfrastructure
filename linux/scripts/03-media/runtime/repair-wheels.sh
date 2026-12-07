@@ -178,7 +178,7 @@ echo "Running auditwheel repair on native wheels..."
 REPAIRED_WHEELS_DIR="${WHEELS_DIR}/repaired"
 
 # Pinned: auditwheel rewrites the shipped ELF headers, so one commit must graft the same RPATHs.
-uv pip install "auditwheel==${PY_AUDITWHEEL_VERSION:-6.7.0}" "patchelf==${PY_PATCHELF_VERSION:-0.19.1.0}"
+uv pip install "auditwheel==${PY_AUDITWHEEL_VERSION:?repair-wheels.sh: PY_AUDITWHEEL_VERSION unset}" "patchelf==${PY_PATCHELF_VERSION:?repair-wheels.sh: PY_PATCHELF_VERSION unset}"
 runtime_ld_path="$(find /opt /usr/local -type d \( -name 'lib*' -o -name '*linux-gnu*' \) 2>/dev/null | sort -u | paste -sd ':' - || true)"
 export LD_LIBRARY_PATH="${runtime_ld_path}:${LD_LIBRARY_PATH:-}"
 

@@ -192,8 +192,21 @@ media_install_deps_init() {
     # shellcheck disable=SC1090
     source "${_dep_env}" || { echo "FATAL: cannot load ${_dep_env}" >&2; exit 1; }
   fi
+  _media_load_deps_pins "${script_dir}"
 
   media_load_arch_flags "${_media_arch_flags_args[@]}"
+}
+
+# The deps scripts' pins: the RUN's versions.env beside its loader, under the stage's ARG/ENV values.
+_media_load_deps_pins() {
+  local core_dir
+  core_dir="$(_media_find_core_dir "$1")" || return 0
+  if [ ! -f "${core_dir}/versions.env" ] || [ ! -f "${core_dir}/load-versions-env.sh" ]; then
+    return 0
+  fi
+  # shellcheck disable=SC1091
+  source "${core_dir}/load-versions-env.sh" || return 1
+  load_versions_env "${core_dir}/versions.env"
 }
 
 # Keep selection separate from the GI lookup so both target probes retain their original order.

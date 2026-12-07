@@ -1361,7 +1361,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **9072 entries** over **1090 distinct test commands**; both digits are
+manifest holds **9082 entries** over **1091 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -4540,14 +4540,38 @@ well-meaning tightening from making the gate unusable.
 
 ### Version ARG consistency (`arg-consistency`)
 
-`01-core/verify-arg-consistency.sh` is seven checks and they are not all fatal.
-Fatal: an ARG default that drifts from `versions.env` (it wins silently on a plain
-`docker build`), a default-LESS ARG naming a `versions.env` variable (the
-LITERTJS_VERSION class — an empty value), the two case-mapped literals in
-`gcc.sh` and `common.sh`, the inline GCC fallbacks (the gate prints how many it
-scanned — 33 today), and a hand-forward
-duplicating the auto-forward (XC7). Advisory: the `# noforward` coverage warning,
-and the generic `${VAR:-literal}` scan, whose divergence is often deliberate.
+`01-core/verify-arg-consistency.sh` is eight checks. Only one is advisory: the
+`# noforward` coverage warning. Fatal: an ARG default that drifts from `versions.env`
+(it wins silently on a plain `docker build`), a default-LESS ARG naming a
+`versions.env` variable (the LITERTJS_VERSION class — an empty value), the script pin
+checks below, the two case-mapped literals in `gcc.sh` and `common.sh`, the inline
+GCC fallbacks (the gate prints how many it scanned — 33 today), and a hand-forward
+duplicating the auto-forward (XC7).
+
+The script pin checks live in `01-core/verify_pin_fallbacks.py`, whose header names
+what they do not cover.
+
+- **No literal fallback on a pin.** A pin key is a `versions.env` name ending in
+  `_VERSION`, `_SHA256`, `_COMMIT`, `_REF`, `_RELEASE`, `_TOOLCHAIN`, `_TOOLS`,
+  `_INDEX`, `_TAG`, `_DIGEST` or `_REV`. Any `:-` or `:=` literal on one fails.
+  A matching one fails too. It is a second source, and it stays behind at the next bump.
+  The scan sees nested expansions. It also sees Python `os.environ.get` and
+  `os.getenv` defaults. It covers `linux/scripts` and `docs/scripts`.
+  Other keys (paths, switches, arch lists) may keep a literal equal to `versions.env`.
+  Two exceptions: the 'unset' log sentinel, and the switches in
+  `SCRIPT_DEFAULT_DRIFT_ALLOW`. That set may only shrink.
+  `GCC_VERSION` stays with the GCC literal check.
+- **The pin reaches the RUN.** Take each script a `linux/Dockerfile*` RUN names.
+  Each `${KEY:?…}` read of a `versions.env` key needs one route. The stage's ARG works;
+  ARGs end at `FROM`. An ENV from the stage or a parent stage in the file works.
+  So does a `versions.env` the RUN bind-mounts or the stage COPYs.
+  A baked snapshot does not count. The sdk image carries the `versions.env` of its own
+  build, and a media-only rebuild never refreshes it.
+  Pins read through a sourced file are not graded.
+
+The fix: read `${KEY:?<script>: KEY unset}`, and give the pin a route. A stage ARG
+needs the key forwarded, so no `# noforward`. `sync_versions.py` holds its default.
+A versions.env mount works when the script loads it.
 
 The case worth naming is `arg-consistency.scan-vacuity-floor`. The GCC literal
 scan refuses to report OK when it matched fewer than ten sites, because a refactor

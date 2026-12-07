@@ -5,6 +5,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 t_private_tmpdir
 SUBJECT="${TESTS_DIR}/../06-packaging/setup-package-image.sh"
+t_export_pins RUST_NIGHTLY_TOOLCHAIN JDK_PACKAGE
 
 # ensure_native_rust_toolchain; see docs/failure-modes.md#the-copied-rust-toolchain-is-the-builders-arch
 _fn_src="$(t_fn_src "${SUBJECT}" ensure_native_rust_toolchain)" || exit 1
@@ -371,9 +372,9 @@ VE
 
 t_case "the DATED nightly pin is installed with what wasm-pack -Z build-std needs"
 _out="$(_web_run 0 0)"
-t_assert_contains "${_out}" "RUSTUP toolchain install nightly-2026-06-28 --profile minimal --component rust-src --target wasm32-unknown-unknown" \
+t_assert_contains "${_out}" "RUSTUP toolchain install ${RUST_NIGHTLY_TOOLCHAIN} --profile minimal --component rust-src --target wasm32-unknown-unknown" \
   "a floating channel is UPDATED (and dies on EXDEV out of the read-only layer); the dated pin is immutable"
-t_assert_contains "${_out}" "OK: nightly-2026-06-28 installed with rust-src + wasm32-unknown-unknown"
+t_assert_contains "${_out}" "OK: ${RUST_NIGHTLY_TOOLCHAIN} installed with rust-src + wasm32-unknown-unknown"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -e 'install nightly --profile' || true)" \
   "the floating channel must not be installed beside the pin"
 
@@ -399,7 +400,7 @@ t_assert_contains "${_out}" "install --locked flutter_rust_bridge_codegen" \
 
 t_case "every arm is non-fatal: a slow consumer beats an image that will not build"
 _out="$(_web_run 1 1)"
-t_assert_contains "${_out}" "WARN: nightly-2026-06-28 is unavailable"
+t_assert_contains "${_out}" "WARN: ${RUST_NIGHTLY_TOOLCHAIN} is unavailable"
 t_assert_contains "${_out}" "WARN: cargo install wasm-pack 0.15.0 failed"
 t_assert_contains "${_out}" "EXIT 0" "a failed cargo install must not stop the package stage"
 

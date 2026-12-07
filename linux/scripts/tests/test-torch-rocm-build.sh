@@ -47,6 +47,6 @@ t_assert_contains "$(rocm_gfx_targets_valid() { return 1; }; ROCM_GFX_TARGETS=gf
 t_case "the wheels reach /opt/wheels: final copies the stage's dir and collect-artifacts drains it"
 t_assert_contains "$(cat "${TESTS_DIR}/../../Dockerfile.media")" "COPY --link --from=torch-rocm-wheelhouse /opt/torch-rocm-wheels /opt/torch-rocm-wheels"
 t_assert_contains "$(sed -n '/^wheel_source_dirs=(/,/^)/p' "${TESTS_DIR}/../03-media/runtime/collect-artifacts.sh")" "/opt/torch-rocm-wheels"
-t_assert_contains "$(sed -n '/kataglyphis.step=torch-rocm-wheelhouse$/,/drain$/p' "${TESTS_DIR}/../../Dockerfile.media")" "verify-media-artifacts.sh torch-rocm-wheels" "the stage gates its own wheels"
+t_assert_contains "$(sed -n '/kataglyphis.step=torch-rocm-wheelhouse$/,/drain$/p' "${TESTS_DIR}/../../Dockerfile.media")" "build-torch-rocm-wheels.sh" "the stage runs the driver, which gates its own wheels (test-torch-rocm-wheel-gate.sh)"
 
 t_summary

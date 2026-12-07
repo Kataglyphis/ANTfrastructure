@@ -40,8 +40,8 @@ else
 fi
 
 # Pinned: an unpinned rustup installs today's stable, not what the shipped images carry.
-: "${RUST_VERSION:=1.97.1}"
-: "${CARGO_C_VERSION:=0.10.24}"
+: "${RUST_VERSION:?install-rust.sh: RUST_VERSION unset}"
+: "${CARGO_C_VERSION:?install-rust.sh: CARGO_C_VERSION unset}"
 
 # Download to a file, never curl | sh (a truncated stream runs half a script); RUSTUP_INIT_SHA256 pins it.
 load_raw_pin_if_empty RUSTUP_INIT_SHA256 RUSTUP_INIT_SHA256 /opt/scripts/core/versions.env
@@ -104,7 +104,7 @@ if [ "${host_rust_target}" = x86_64-unknown-linux-gnu ]; then
 fi
 
 # Pinned nightly (a bare "nightly" floats to today's build).
-: "${RUST_NIGHTLY_TOOLCHAIN:=nightly-2026-06-28}"
+: "${RUST_NIGHTLY_TOOLCHAIN:?install-rust.sh: RUST_NIGHTLY_TOOLCHAIN unset}"
 nightly_toolchain="${RUST_NIGHTLY_TOOLCHAIN}-${host_rust_target}"
 try_rustup rustup toolchain install "${nightly_toolchain}"
 try_rustup rustup component add rust-src --toolchain "${nightly_toolchain}"
