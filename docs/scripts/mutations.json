@@ -73758,5 +73758,37 @@
   "replace": "linux/scripts/lib/log-bootstrap.sh /tmp/",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
   "why": "the payload copier runs the generator, so the package stage must ship it beside it"
+ },
+ {
+  "id": "lib.log-level-warning-name",
+  "target": "shared/native/log_level.hpp",
+  "find": "    case Level::Warning:\n        return \"warning\";",
+  "replace": "    case Level::Warning:\n        return \"warn\";",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "spdlog and every script spell the level warning; a renamed one stops matching the output."
+ },
+ {
+  "id": "lib.log-level-parse-ignores-case",
+  "target": "shared/native/log_level.hpp",
+  "find": "            same = std::tolower(static_cast<unsigned char>(text[i])) == static_cast<unsigned char>(wanted[i]);",
+  "replace": "            same = text[i] == wanted[i];",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "ACCELERANTGINE_LOG_LEVEL=DEBUG is a valid override; a case-sensitive parse silently ignores it."
+ },
+ {
+  "id": "lib.log-level-release-default",
+  "target": "shared/native/log_level.hpp",
+  "find": "{ return release_build ? Level::Warning : Level::Debug; }",
+  "replace": "{ return release_build ? Level::Debug : Level::Warning; }",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "A release build must drop debug and info by default; the reverse floods every shipped run."
+ },
+ {
+  "id": "lib.log-level-environment-override",
+  "target": "shared/native/log_level.hpp",
+  "find": "    if (value) {\n        if (const auto parsed",
+  "replace": "    if (false) {\n        if (const auto parsed",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "A valid environment value must override the build default, or the variable does nothing."
  }
 ]

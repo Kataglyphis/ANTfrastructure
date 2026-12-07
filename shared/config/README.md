@@ -369,3 +369,7 @@ defines them. It reads the affinity mask and, on Linux, every cgroup v2 quota up
 `file-read-native` reads a file without throwing or hanging. It refuses a directory, a device and,
 on Windows, a name such as `con` that opens the console. `read_text` and `read_bytes` give the exact
 bytes. `test-file-read.sh` checks it.
+
+`log-level-native` is a log's threshold policy: the names `debug`, `info`, `warning`, `error` and `off`,
+the case-insensitive parse, the release default (warning) and the environment override. It holds no
+logger; each consumer wires its own backend, spdlog in both C++ repos. `test-log-level.sh` checks it.

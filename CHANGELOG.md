@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — A log's threshold policy, without a backend
+
+- `shared/native/log_level.hpp` (asset `log-level-native`) holds the level names, the case-insensitive
+  parse, the release default (warning) and the environment override. The backend stays with each consumer.
+  AccelerANTgine's `kataglyphis::log` takes these from it and writes through spdlog, with its line format
+  `[accelerantgine:<level>] <text>` unchanged.
+- `test-log-level.sh` checks it as C++17 with fatal warnings, with four mutations.
+
 ## 2026-12-07 — Each GPU image records its vendor packages, and the smoke gate re-hashes the record
 
 - `gpu-runtime-provenance.py` reads the artifact's dpkg database in the package stage and writes
