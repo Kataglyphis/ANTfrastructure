@@ -34,6 +34,10 @@ Describe 'Export-Arm64Bundle: packs a real bundle or throws' {
         Assert-True (Test-Path (Join-Path $script:out 'Test-Arm64Bundle.ps1')) 'the gate script travels with it'
         $helper = Join-Path (Get-RepoRoot) 'linux\scripts\02-toolchain\python\free-threaded-wheel.py'
         Assert-Equal (Get-FileHash $helper).Hash (Get-FileHash (Join-Path $script:out 'free-threaded-wheel.py')).Hash 'and the helper the gate proves the cp3XYt twins with'
+        foreach ($companion in @{ 'genai-guidance-smoke.py' = 'windows\scripts\build\genai-guidance-smoke.py'; 'tiny-genai-model.py' = 'linux\scripts\lib\tiny-genai-model.py' }.GetEnumerator()) {
+            $src = Join-Path (Get-RepoRoot) $companion.Value
+            Assert-Equal (Get-FileHash $src).Hash (Get-FileHash (Join-Path $script:out $companion.Key)).Hash "and $($companion.Key), which the GenAI schema step runs (LAI-H2)"
+        }
         foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsTargetArch.Common.psm1',
             'WindowsScripts.Shared.psm1', 'WindowsArm64Acceptance.Common.psm1', 'WindowsPythonWheel.Common.psm1', 'WindowsOrtDmlCheck.Common.psm1') {
             $src = Join-Path (Get-RepoRoot) "windows\scripts\modules\$module"

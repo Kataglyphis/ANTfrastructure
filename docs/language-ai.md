@@ -25,7 +25,7 @@ the text API, the model packages and the order of work. Owner goal of 2026-10-30
 | Piece | Where | Gap |
 |---|---|---|
 | GenAI at `ONNXRUNTIME_GENAI_VERSION` | Linux `/usr/local/lib/onnxruntime-genai` on amd64, arm64 and riscv64 (CPU; CUDA in the nvidia variant); Windows `ONNX_GENAI_ROOT` (DirectML; CUDA in the nvidia variant); the `:winarm64` bundle | no Android build, no web build |
-| llguidance: JSON schema and grammars | Linux, `--use_guidance` in `60-build-genai.sh`; Windows, `-DUSE_GUIDANCE=ON` in `Build-OnnxGenaiFromSource.ps1` | `:winamd64` ships it: its smoke gate (`Test-Container.ps1`) runs `genai-guidance-smoke.py`, a schema-constrained `generate()` over the [test model](#the-test-model); arm64 has only the build's byte check |
+| llguidance: JSON schema and grammars | Linux, `--use_guidance` in `60-build-genai.sh`; Windows, `-DUSE_GUIDANCE=ON` in `Build-OnnxGenaiFromSource.ps1` | `:winamd64` ships it: its smoke gate (`Test-Container.ps1`) runs `genai-guidance-smoke.py`, a schema-constrained `generate()` over the [test model](#the-test-model); the `:winarm64` bundle gate (`Test-Arm64Bundle.ps1`) runs the same script on a Windows arm64 device |
 | `ort_genai.h`, `ort_genai_c.h` | GenAI's `include/` | required by the Linux artifact check since LAI-H1 ([contract](consumer-image-contract.md#genais-library-and-headers)) |
 | Ollama, Open WebUI, the APISIX gateway | [`linux/llm-stack/`](../linux/llm-stack/README.md) | none |
 | GenieX on Snapdragon | [`geniex-local-ai-setup.md`](geniex-local-ai-setup.md) | HTTP only |

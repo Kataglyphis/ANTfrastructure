@@ -12,6 +12,8 @@ on:
       - 'windows/scripts/modules/WindowsPythonWheel.Common.psm1'
       - 'windows/scripts/modules/WindowsOrtDmlCheck.Common.psm1'
       - 'linux/scripts/02-toolchain/python/free-threaded-wheel.py'
+      - 'windows/scripts/build/genai-guidance-smoke.py'
+      - 'linux/scripts/lib/tiny-genai-model.py'
       - '.github/workflows/windows-arm64.yml'
   # A republished :winarm64 changes no file here, so the published image is graded daily as well.
   schedule:
