@@ -73,15 +73,22 @@ Describe 'Pinned ONNX source clone' {
         }
     }
     It 'forwards each mirror key from tool-pins.env to the stage that clones it' {
-        $driver = Get-Content -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Build-Buildkit.ps1') -Raw
+        $root = Get-RepoRoot
+        $driver = Get-Content -LiteralPath (Join-Path $root 'windows/Build-Buildkit.ps1') -Raw
         Assert-Match "-Target 'media-core-built-onnx'[^\n]*-Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'" $driver 'ORT and its QNN core clone'
         Assert-Match "-Target 'media-core-built' [^\n]*-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'" $driver 'GenAI and extensions clones'
-        $genaiBuild = Get-Content -LiteralPath (Join-Path (Get-RepoRoot) 'windows/scripts/build/Build-OnnxGenaiFromSource.ps1') -Raw
+        $genaiBuild = Get-Content -LiteralPath (Join-Path $root 'windows/scripts/build/Build-OnnxGenaiFromSource.ps1') -Raw
         Assert-Match "onnxruntime-extensions\.git' -FallbackRepoUrl \(Get-OrtSourceFallbackRepoUrl -Name onnxruntime-extensions\)" $genaiBuild 'extensions clone tries our mirror'
-        $declared = Get-TestDockerfileStageFacts -Path (Join-Path (Get-RepoRoot) 'windows/Dockerfile.media-builder')
-        foreach ($pair in @(@('media-core-built-onnx', 'ONNXRUNTIME_MIRROR_REPO'), @('media-core-built', 'ONNXRUNTIME_GENAI_MIRROR_REPO'), @('media-core-built', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'))) {
-            Assert-Equal 1 @($declared[$pair[0]].Args | Where-Object { $_ -ceq $pair[1] }).Count "$($pair[0]) declares $($pair[1]) for its clone"
+        $declared = Get-TestDockerfileStageFacts -Path (Join-Path $root 'windows/Dockerfile.media-builder')
+        $forwarded = [regex]::Matches($driver, "-Target '(?<stage>[^']+)'[^\n]*?-Name (?<keys>'[A-Z0-9_]+'(?:, '[A-Z0-9_]+')*)")
+        $checked = foreach ($stage in $forwarded) {
+            foreach ($key in [regex]::Matches($stage.Groups['keys'].Value, '[A-Z0-9_]+_MIRROR_REPO').Value) {
+                Assert-Equal 1 @($declared[$stage.Groups['stage'].Value].Args | Where-Object { $_ -ceq $key }).Count "$($stage.Groups['stage'].Value) declares $key for its clone"
+                $key
+            }
         }
+        $mirrors = (ConvertFrom-VersionsEnv -Path (Join-Path $root 'linux/scripts/01-core/tool-pins.env')).Keys | Where-Object { $_ -like '*_MIRROR_REPO' }
+        Assert-Equal ((@($mirrors) | Sort-Object) -join ',') ((@($checked) | Sort-Object) -join ',') 'every tool-pins.env mirror reaches a stage that declares it'
     }
     It 'retains three primary attempts before using the pinned fallback' {
         Invoke-OrtSourceFixture {

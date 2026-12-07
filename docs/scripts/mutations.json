@@ -64984,6 +64984,14 @@
   "why": "After our mirror the reviewed reachable fork follows, not the unavailable primary again."
  },
  {
+  "id": "windows-lane.extensions-mirror-declared",
+  "target": "windows/Dockerfile.media-builder",
+  "find": "ARG ONNXRUNTIME_EXTENSIONS_MIRROR_REPO",
+  "replace": "ARG ONNXRUNTIME_EXTENSIONS_MIRROR_REPO_UNUSED",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A build argument its stage does not declare is dropped, so the extensions clone would refuse for want of its mirror."
+ },
+ {
   "id": "windows-lane.ort-mirror-forwarded",
   "target": "windows/Build-Buildkit.ps1",
   "find": "-Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'))",
