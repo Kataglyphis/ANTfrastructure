@@ -275,7 +275,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-OpenCV-e51e1f63",
       "name": "OpenCV",
-      "versionInfo": "5.0.0",
+      "versionInfo": "5.1.0",
       "downloadLocation": "https://opencv.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1614,7 +1614,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-OpenCV-55c3e88e",
       "name": "OpenCV",
-      "versionInfo": "5.0.0",
+      "versionInfo": "5.1.0",
       "downloadLocation": "https://opencv.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

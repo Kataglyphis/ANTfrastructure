@@ -61,7 +61,7 @@ torchvision. The patch-drift gate therefore checks `pytorch/pytorch` at the exis
 not select this patched file. The adapter changes the Windows HIP extension's
 host C++ launcher; this does not establish a device compiler cache hit.
 
-## Prepared and ready to send (12)
+## Prepared and ready to send (9)
 
 Full descriptions in [`windows/upstream/`](../windows/upstream/README.md).
 
@@ -69,29 +69,19 @@ Full descriptions in [`windows/upstream/`](../windows/upstream/README.md).
 | --- | --- | --- | --- | --- | --- |
 | 1 | onnxruntime | `main` | `softmax.cc` uses the alternative token `or` | `onnxruntime/001-softmax-clangcl-keywords.patch` | **A** |
 | 2 | onnxruntime | `main` | `tunable.h` vs the `ERROR` macro from `wingdi.h` | `onnxruntime/004-tunable-severity-macro-collision.patch` | **B** |
-| 3 | opencv | `5.x` | MLAS forces `<cstring>` with GNU syntax under clang-cl | `opencv/002-mlas-clangcl-force-include.patch` | **A** |
-| 4 | opencv | `5.x` | `mlasi.h` remaps NEON intrinsics onto MSVC aliases under clang | inline, `Build-OpencvFromSource.ps1` | **A** |
-| 5 | opencv | **`4.x`** | `FindONNX` builds an IMPORTED target with `ocv_add_library` | part of `opencv/001-cmake-clang-cl-compat.patch` | **A** |
-| 6 | opencv | **`4.x`** | NEON dotprod/fp16 probes reject clang-cl | inline, `Build-OpencvFromSource.ps1` (#129) | **B** |
-| 7 | opencv_contrib | `5.x` | cudev uses `ulong`, which Windows does not declare | `opencv_contrib/001-cudev-windows-llp64.patch` | **A** |
-| 8 | gstreamer | `main` | `have_sse`/`have_sse2` not gated on `cpu_family` | inline, `Build-GstreamerFromSource.ps1` | **A** |
-| 9 | gstreamer | `main` | Vulkan lib dir chosen from `build_machine` | inline, `Build-GstreamerFromSource.ps1` | **A** |
-| 10 | gstreamer | `main` | mediafoundation lacks the `msvc` guard GstWinRt has | inline, `Build-GstreamerFromSource.ps1` | **A** |
-| 11 | iree | `main` | `MATCHES 64` also matches `ARM64` | inline, `Build-IreeFromSource.ps1` | **A** |
-| 12 | iree | `main` | s8s4s32 i8mm tile defined `inline`, referenced across TUs | inline, `Build-IreeFromSource.ps1` | **A** |
+| 3 | opencv | **`4.x`** | `FindONNX` builds an IMPORTED target with `ocv_add_library` | part of `opencv/001-cmake-clang-cl-compat.patch` | **A** |
+| 4 | opencv | **`4.x`** | NEON dotprod/fp16 probes reject clang-cl | inline, `Build-OpencvFromSource.ps1` (#129) | **B** |
+| 5 | gstreamer | `main` | `have_sse`/`have_sse2` not gated on `cpu_family` | inline, `Build-GstreamerFromSource.ps1` | **A** |
+| 6 | gstreamer | `main` | Vulkan lib dir chosen from `build_machine` | inline, `Build-GstreamerFromSource.ps1` | **A** |
+| 7 | gstreamer | `main` | mediafoundation lacks the `msvc` guard GstWinRt has | inline, `Build-GstreamerFromSource.ps1` | **A** |
+| 8 | iree | `main` | `MATCHES 64` also matches `ARM64` | inline, `Build-IreeFromSource.ps1` | **A** |
+| 9 | iree | `main` | s8s4s32 i8mm tile defined `inline`, referenced across TUs | inline, `Build-IreeFromSource.ps1` | **A** |
 
 **Branch is not a detail for OpenCV.** A defect that exists on `4.x` is fixed
 there and merged forward; `5.x` is right only when the code does not exist on
-`4.x`. Entries 5 and 6 are on `4.x` because both files carry the identical
-defect there. Entries 3 and 4 are on `5.x` because `3rdparty/mlas/` is 404 on
-`4.x`, and entry 7 because `4.x`'s cudev has no `CV_CUDEV_MAKE_VEC_INST(ulong)`
-at all. All checked 2026-09-02. OpenCV's PR template also asks automated agents
+`4.x`. Entries 3 and 4 are on `4.x` because both files carry the identical
+defect there. All checked 2026-09-02. OpenCV's PR template also asks automated agents
 to end the title with 🤖🤖🤖 — `opencv_contrib`'s does not.
-
-Entry 7 sends only the `ulong` declaration. Our local patch also adds
-`longlong`/`ulonglong` vector traits for LLP64 64-bit elements; that is an
-extension, not a fix for something upstream's own code breaks on, so it stays
-local and is offered as a follow-up in the PR body.
 
 ## Superseded before filing — someone else got there first
 
@@ -128,17 +118,15 @@ a competing PR. When it merges, drop the matching hunks from
 
 | Local change | Upstream fix |
 | --- | --- |
-| `opencv/004-dnn-ort-profiling-wchar.patch` | Fixed on `5.x` by PR #29309 (`toOrtPath()`), merged 11 days **after** the 5.0.0 tag we pin. The patch is dead the moment `OPENCV_VERSION` moves past it. This is the case that produced [the pre-filing checklist](#before-filing-anything). |
+| OpenCV 5.1.0 retired five local fixes | The MLAS `/FIcstring` force-include, the WIN32 MLAS skip and the `mlasi.h` NEON-alias guard (upstream builds bundled MLAS on Windows only for MSVC on arm64: #29343, #30332), the ORT profiling `wchar_t` path (#29309, the case that produced [the pre-filing checklist](#before-filing-anything)), the cudev LLP64 vector traits (opencv_contrib#4144) and the FFmpeg 9 videoio port (#30513). Their patches went with the bump. |
 | gst-libav `V308`/`V408`/`V410` codec-ID exclusions | Fixed upstream; see `upstreamable-patches.md` entry 12. Kept inline here because `FFMPEG_VERSION` floats. |
 
 ## B — genuine, but not ready to send
 
 | Upstream | What | Why not yet |
 | --- | --- | --- |
-| opencv | videoio does not build against FFmpeg 8/9 (`AVCodec::pix_fmts` and `supported_framerates` removed) | Upstream fixed this on `4.x` and **not** on `5.x`. The right submission is a port of upstream's own two commits, already staged in [`docs/upstream/patches/`](https://github.com/Kataglyphis/ANTfrastructure/tree/develop/docs/upstream/patches); see `upstreamable-patches.md` entry 2. Shared with the Linux lane — one PR covers both. Our Windows form is `opencv/Get-Ffmpeg9AvcodecConfig.ps1`. |
-| opencv | MLAS's vendored kernels are GAS/ELF-only, and clang-cl *is* a working GAS assembler, so `check_language(ASM)` does not spare Windows the way it spares MSVC | `opencv/003-mlas-windows-skip.patch` returns early on `WIN32`. Upstream has to choose: skip MLAS on Windows as the Android path already does, or port the kernels to MASM/COFF. Raised as a reviewer note in entry 3 (`opencv-mlas-clangcl-forced-include`). |
 | opencv | CUDA with a clang-cl host compiler is refused outright, and `ocv_cuda_filter_options` leaks clang-cl-only flags into nvcc's `cl.exe` host pass | The rest of `opencv/001-cmake-clang-cl-compat.patch`. This is a feature — "support clang-cl as the CUDA host compiler" — not a bug fix, and wants agreement before code. |
-| iree | `add_custom_command` invokes a literal `ml64`, unoverridable and absent from a clang-only toolchain | Needs a decision on which variable should name the assembler (`CMAKE_ASM_MASM_COMPILER`). Raised as a reviewer note in entry 11 (`iree-elf-arch-x64-match`). |
+| iree | `add_custom_command` invokes a literal `ml64`, unoverridable and absent from a clang-only toolchain | Needs a decision on which variable should name the assembler (`CMAKE_ASM_MASM_COMPILER`). Raised as a reviewer note in entry 8 (`iree-elf-arch-x64-match`). |
 | iree | `IREE_HOST_BIN_DIR` composes host tool paths without `.exe` | Draft: `out/upstream-issue-iree-host-bin-dir-exe.md`. |
 | gstreamer | `ges-validate.c`'s `_commit` collides with the CRT `_commit` under `-FIio.h` | `gstreamer/001-ges-commit-rename.patch`. **Dormant** — there is no collision at 1.29.2 and it is kept as insurance. Filing a fix for something that does not currently reproduce would be noise, and upstream would want a real rename rather than our `#define`. |
 | graphene | `meson.build` appends `-Werror=undef` after the caller's `c_args`, so its bare `#if __GNUC__` tests fail under clang-cl | Different project (`ebassi/graphene`), not the GStreamer monorepo. Not written up. |

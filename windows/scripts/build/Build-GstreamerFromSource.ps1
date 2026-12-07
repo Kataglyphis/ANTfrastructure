@@ -1455,8 +1455,8 @@ function Add-GstOpenCvPkgConfig {
         $ocvInclude = Split-Path (Split-Path $ocvHeader.FullName -Parent) -Parent
         $ocvLibs = @(Get-LibraryLinkName -LibDir $ocvLib)
         if ($ocvLibs.Count -eq 0) { throw "no import libraries found in $ocvLib — the OpenCV install is incomplete." }
-        # Version: satisfies '>= 4.0.0' while naming the real OpenCV 5 release.
-        $ocvVersion = if ($env:OPENCV_SOURCE_VERSION -match '^(\d+)') { "$($Matches[1]).0.0" } else { '5.0.0' }
+        # The real release, which satisfies gst-plugins-bad's '>= 4.0.0'.
+        $ocvVersion = Get-SourceBuildVersion -EnvironmentVariables @('OPENCV_SOURCE_VERSION', 'OPENCV_VERSION') -DefaultValue '5.1.0'
         [void](Write-PkgConfigFile -Name 'opencv4' -Version $ocvVersion `
                 -Description 'OpenCV 5 (opencv4-named alias so gst-plugins-bad can resolve it)' `
                 -IncludeDir @($ocvInclude) -LibDir $ocvLib -Library $ocvLibs `

@@ -5,7 +5,7 @@
 ARG ONNXRUNTIME_VERSION="v1.31.1"
 ARG ONNXRUNTIME_GENAI_VERSION="v0.19.0"
 ARG LITERT_VERSION="v2.3.0"
-ARG OPENCV_VERSION="5.0.0"
+ARG OPENCV_VERSION="5.1.0"
 ARG GSTREAMER_VERSION="1.29.2"
 
 # AGGRESSIVE_PARALLELISM=true only on 16GB+ hosts.
@@ -429,7 +429,6 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 
 LABEL kataglyphis.step=opencv
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=bind,source=linux/scripts/patches/opencv,target=/opt/scripts/patches/opencv,readonly \
     --mount=type=bind,source=linux/scripts/03-media/build/opencv,target=/opt/scripts/03-media/build/opencv,readonly \
     --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \
     --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \
@@ -779,7 +778,6 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 
 LABEL kataglyphis.step=opencv-gst
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=bind,source=linux/scripts/patches/opencv,target=/opt/scripts/patches/opencv,readonly \
     --mount=type=bind,source=linux/scripts/03-media/build/opencv,target=/opt/scripts/03-media/build/opencv,readonly \
     --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \
     --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \

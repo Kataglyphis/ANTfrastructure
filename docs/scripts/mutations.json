@@ -69560,6 +69560,30 @@
   "why": "A CLI toolkit root makes FindCUDA drop the libcuda stub on the first configure, and cudacodec then fails to generate."
  },
  {
+  "id": "probe.opencv-version-pin-required",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": ": \"${OPENCV_VERSION:?OPENCV_VERSION not set; pass --opencv-version or forward versions.env}\"",
+  "replace": ": \"${OPENCV_VERSION:=5.x}\"",
+  "test": "bash linux/scripts/tests/test-opencv-version-pin.sh",
+  "why": "a literal fallback builds a stale OpenCV ref green whenever the pin is not forwarded"
+ },
+ {
+  "id": "probe.opencv-android-version-pin-required",
+  "target": "linux/scripts/03-media/build/opencv/android/build-android.sh",
+  "find": "OPENCV_VERSION=\"${OPENCV_VERSION:-${1:?OPENCV_VERSION not forwarded",
+  "replace": "OPENCV_VERSION=\"${OPENCV_VERSION:-${1:-5.0.0}}\" #${1:?OPENCV_VERSION not forwarded",
+  "test": "bash linux/scripts/tests/test-opencv-version-pin.sh",
+  "why": "the Android OpenCV built a literal 5.0.0 whatever versions.env said, because the stage never received the pin"
+ },
+ {
+  "id": "probe.opencv-android-version-pin-forwarded",
+  "target": "linux/Dockerfile.android",
+  "find": "    OPENCV_VERSION=${OPENCV_VERSION} \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-version-pin.sh",
+  "why": "an ARG not exported into the stage ENV never reaches android-dispatch.sh, so the script sees no pin"
+ },
+ {
   "id": "runtime-gates.ap4-strip-needs-a-section-table",
   "target": "linux/scripts/verify-shipped-wrapper.sh",
   "find": "    if ! grep -q '\\.shstrtab' <<< \"${_sections}\"; then\n",

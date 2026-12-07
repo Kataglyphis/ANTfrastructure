@@ -241,29 +241,15 @@ Describe 'Regex patch postconditions' {
 }
 
 Describe 'OpenCV ARM source patch verification' {
-    $checks = @(Get-TestScriptCommandBlock -ScriptPath 'windows/scripts/build/Build-OpencvFromSource.ps1' -Name Assert-SourceFileContent -ExpectedCount 2)
-
-    function Invoke-OpencvArmVerificationCase {
-        param([int]$Index, [string[]]$ValidText, [string]$InvalidText, [string]$MessagePattern)
-        Invoke-InTestDir { param($dir)
-            $sfCpp = Join-Path $dir 'source.cpp'
-            $mlasiH = $sfCpp
-            foreach ($text in $ValidText) {
-                [IO.File]::WriteAllText($sfCpp, $text)
-                . $checks[$Index]
-            }
-            [IO.File]::WriteAllText($mlasiH, $InvalidText)
-            Assert-Throws { . $checks[$Index] } -MessagePattern $MessagePattern
-        }
-    }
+    $checks = @(Get-TestScriptCommandBlock -ScriptPath 'windows/scripts/build/Build-OpencvFromSource.ps1' -Name Assert-SourceFileContent -ExpectedCount 1)
 
     It 'requires the softfloat macro in the actual caller predicate' {
-        Invoke-OpencvArmVerificationCase -Index 0 -ValidText @('#define float32_t softfloat') `
-            -InvalidText 'typedef softfloat float32_t;' -MessagePattern 'typedefs were not converted'
-    }
-
-    It 'allows an absent remap or guarded remap and rejects an unguarded remap' {
-        Invoke-OpencvArmVerificationCase -Index 1 -ValidText @('no remap', "#if !defined(__clang__)`nneon_fmaxv`n#endif") `
-            -InvalidText 'neon_fmaxv' -MessagePattern 'was not guarded for clang'
+        Invoke-InTestDir { param($dir)
+            $sfCpp = Join-Path $dir 'source.cpp'
+            [IO.File]::WriteAllText($sfCpp, '#define float32_t softfloat')
+            . $checks[0]
+            [IO.File]::WriteAllText($sfCpp, 'typedef softfloat float32_t;')
+            Assert-Throws { . $checks[0] } -MessagePattern 'typedefs were not converted'
+        }
     }
 }

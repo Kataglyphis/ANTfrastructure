@@ -409,8 +409,8 @@ this repo's cp314 pin).
   https://github.com/google-ai-edge/LiteRT-LM/issues/3245 (CMake-lane
   staleness, four findings). **POSTED 2026-08-24:** opencv/opencv#29788
   (dnn/ORT `char*` vs `wchar_t`, from out/upstream-issue-opencv-ort-wchar.md) —
-  now closed: upstream fixed it on `5.x` (opencv/opencv#29309) after the 5.0.0 tag we pin, so
-  our `004-dnn-ort-profiling-wchar.patch` stays until `OPENCV_VERSION` moves past it
+  now closed: upstream fixed it on `5.x` (opencv/opencv#29309), and our
+  `004-dnn-ort-profiling-wchar.patch` went with the OpenCV 5.1.0 bump
   ([`upstream-windows-patches.md` § Already filed](upstream-windows-patches.md#already-filed),
   checked 2026-09-18).
   **NEW DRAFTS (2026-08-24 evening, not posted — owner's call), both found by #116's

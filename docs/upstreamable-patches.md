@@ -9,7 +9,7 @@ RVA23 switch; the RVA23 rebuild it waited for ran on 2026-09-01/02
 same grading scale, at
 [`upstream-windows-patches.md`](upstream-windows-patches.md); its prepared
 submissions live under `windows/upstream/`. Three entries are shared between the
-lanes and are owned here — the OpenCV FFmpeg 8/9 port (entry 2), the gst-libav
+lanes and are owned here — the OpenCV FFmpeg 8/9 port (entry 2, now upstream), the gst-libav
 codec IDs FFmpeg 8 removed (entry 12) and, until GenAI v0.19.0, the onnxruntime-genai port to
 ORT v1.31.0's model-package table (entry 23).
 
@@ -38,7 +38,6 @@ the branch you intend to target before filing.
 | # | Patch | Project | Grade | Value |
 | --- | --- | --- | --- | --- |
 | 1 | [libstdc++ `-nostdinc++` for `src/c++23`](#1-libstdc--nostdinc-for-srcc23) | GCC | **A** | ★★★ |
-| 2 | [OpenCV: port the FFmpeg 8 fixes to 5.x](#2-opencv-ffmpeg-8-removed-avcodecpix_fmts-and-supported_framerates) | OpenCV | **A** (port, not a new fix) | ★★★ |
 | 3 | [onnxruntime-genai: riscv64 target](#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform) | onnxruntime-genai | **A** | ★★★ |
 | 24 | [onnxruntime: MIGraphX takes GridSample](#24-onnxruntime-the-migraphx-provider-leaves-gridsample-on-the-cpu) | onnxruntime | **A** | ★★★ |
 | 25 | [onnxruntime: MIGraphX refuses a strided output](#25-onnxruntime-the-migraphx-provider-binds-a-strided-output-onto-a-dense-buffer) | onnxruntime | **A** (issue + guard) | ★★★ |
@@ -48,9 +47,7 @@ the branch you intend to target before filing.
 | 5 | [GStreamer: lame probe ignores the library](#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library) | gst-plugins-good | **A** | ★★ |
 | 17 | [cerbero: glib misses its libiconv dep](#17-cerbero-glib-does-not-declare-its-libiconv-dependency-on-android) | cerbero | **A** | ★★ |
 | 10 | [~~OpenCV 5 header moves~~](#10-gstreamer-opencv-5-moved-symbols-into-new-headers--already-fixed-upstream) | gst-plugins-bad | **✔** | ★★ |
-| 20 | [OpenCV: `<complex.h>` leaves `complex` defined](#20-opencv-hal_internalcpp-trusts-the-include-path-for-complexh) | OpenCV | **A** | ★★ |
 | 22 | [gst-devtools: SSIM plugin fails init outside gst-validate](#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate) | gst-devtools | **A** | ★ |
-| 6 | [MLAS: `MlasHGemmSupported` undefined](#6-mlas-mlashgemmsupported-is-declared-but-never-defined-in-gemm-only-builds) | OpenCV (their MLAS trim) | **B** | ★★ |
 | 7 | [onnxruntime: Android Gradle Plugin 8](#7-onnxruntime-android-gradle-plugin-742-is-too-old-for-current-tooling) | onnxruntime | **B** | ★ |
 | 9 | [~~cargo build target is not forwarded~~](#9-gst-plugins-rs-cargo_build_target-never-reaches-cargo--withdrawn) | gst-plugins-rs | **withdrawn** | — |
 | 8 | [~~cargo wrapper clobbers `RUSTFLAGS`~~](#8-gst-plugins-rs-the-cargo-wrapper-clobbers-rustflags--withdrawn) | gst-plugins-rs | **withdrawn** | — |
@@ -63,14 +60,16 @@ the branch you intend to target before filing.
 | 15 | [cerbero: drop the `m4` recipe](#15-cerbero-dropping-the-m4-build-tool-dependency) | cerbero | **C** | — |
 | 16 | [libyuv: RVV rows are clang-gated](#16-libyuv-the-rvv-rows-are-clang-gated) | libyuv | **✔** | ★★★ |
 | 21 | [~~slang: riscv64 pointer size and byte order~~](#21-slang-riscv64-pointer-size-and-byte-order) | slang (Vulkan SDK) | **✔** (retired) | ★★ |
+| 2 | [~~OpenCV: the FFmpeg 8 fixes on 5.x~~](#2-opencv-ffmpeg-8-removed-avcodecpix_fmts-and-supported_framerates--already-fixed-upstream) | OpenCV | **✔** (retired) | ★★★ |
+| 6 | [~~MLAS: `MlasHGemmSupported` undefined~~](#6-mlas-mlashgemmsupported-is-declared-but-never-defined-in-gemm-only-builds--already-fixed-upstream) | OpenCV (their MLAS trim) | **✔** (retired) | ★★ |
+| 20 | [~~OpenCV: `<complex.h>` leaves `complex` defined~~](#20-opencv-hal_internalcpp-trusts-the-include-path-for-complexh--already-fixed-upstream) | OpenCV | **✔** | ★★ |
 
-Sorted by how ready each one is, not by number. Nine are ready to write today;
-the rest need the rework named in their entry.
+Sorted by how ready each one is, not by number; the already-fixed entries close the table.
 
-**Fourteen entries carry a ready-to-send message; the others deliberately do not.**
+**The open entries carry a ready-to-send message, except where noted.**
 11 and 14 need the patch itself reshaped before any message would be
 honest — writing the text now would only make a diff look sendable that is not.
-8 and 9 are withdrawn, 15 is grade C, and 10, 12, 16 and 21 are already fixed
+8 and 9 are withdrawn, 15 is grade C, and 2, 6, 10, 12, 16, 20 and 21 are already fixed
 upstream, so none of them gets one.
 
 ---
@@ -120,57 +119,14 @@ both PRs.
 
 ---
 
-## 2. OpenCV: FFmpeg 8 removed `AVCodec.pix_fmts` and `supported_framerates`
+## 2. OpenCV: FFmpeg 8 removed `AVCodec.pix_fmts` and `supported_framerates` — ALREADY FIXED UPSTREAM
 
-`linux/scripts/patches/opencv/002a-upstream-ffmpeg-pix_fmts-removal.patch` + `002b-upstream-ffmpeg-supported-config-framerates.patch` ·
-applied by `03-media/build/opencv/build-opencv.sh` · applies to **OpenCV 5.0.0**.
-
-FFmpeg 8 removed the `AVCodec::pix_fmts` and `AVCodec::supported_framerates`
-array members; the replacement is `avcodec_get_supported_config()`. Our patch
-adds version-guarded code paths in `cap_ffmpeg_hw.hpp` and `cap_ffmpeg_impl.hpp`.
-
-**Verified 2026-09-02: upstream already fixed this on `4.x`, and `5.x` did not
-get it.** `avcodec_get_supported_config` appears once in 4.x's
-`cap_ffmpeg_impl.hpp` and zero times in 5.x's. The two upstream commits are:
-
-| commit | date | file |
-| --- | --- | --- |
-| `700cd32ffd` | 2026-07-16 | `cap_ffmpeg_hw.hpp` — *videoio: support FFmpeg after AVCodec::pix_fmts removal* |
-| `83ed22ca28` | 2026-08-04 | `cap_ffmpeg_impl.hpp` — *videoio(ffmpeg): use avcodec_get_supported_config for framerates on FFmpeg 9* |
-
-**So do not send our diff — port theirs.** Ours reimplements the same fix in two
-worse ways, and a reviewer will say so:
-
-- We guard on `LIBAVCODEC_VERSION_MAJOR >= 62`; OpenCV's house idiom is
-  `LIBAVCODEC_BUILD >= CALC_FFMPEG_VERSION(61, 13, 100)`.
-- We iterate to the `{0,0}` terminator. Upstream uses the **count** the new API
-  returns (`ret >= 0 && supported_framerates && num_supported_framerates > 0`),
-  which is the documented contract — the returned array is not guaranteed to be
-  terminated.
-
-**PR message**
-
-```
-videoio: port the FFmpeg 8 config-API fixes to 5.x
-
-5.x still reads AVCodec::pix_fmts and AVCodec::supported_framerates, which
-FFmpeg 8 removed, so videoio does not compile against it. 4.x already handles
-both in 700cd32ffd and 83ed22ca28; this ports them unchanged.
-
-Built against FFmpeg n9.0.
-```
-
-**Our side is DONE (2026-09-02).** `002-ffmpeg8-avcodec-config-api.patch` is
-gone; `build-opencv.sh` now applies upstream's two commits as
-`002a-upstream-ffmpeg-pix_fmts-removal.patch` and
-`002b-upstream-ffmpeg-supported-config-framerates.patch`, authorship intact.
-Verified against the **pinned 5.0.0 tag** (not just the `5.x` branch): both
-apply cleanly, twice through `apply-patch.sh` gives APPLIED then SKIP, and the
-old `pix_fmts` / `supported_framerates` reads survive only inside the
-pre-FFmpeg-8 `#else`.
-
-**Still to do upstream:** open the 5.x PR that carries these two commits across,
-and check the files for any *other* removed member the pair did not cover.
+**Retired with OpenCV 5.1.0.** Upstream ported its two `4.x` commits (`700cd32ffd`,
+`83ed22ca28`) to `5.x` as opencv#30513. The 5.1.0 tag carries both.
+`cap_ffmpeg_hw.hpp` and `cap_ffmpeg_impl.hpp` now call `avcodec_get_supported_config()`
+on avcodec 61.13 and later. The Linux `002a`/`002b` patches went with the bump. So did
+their staged copies under `docs/upstream/patches/` and the Windows
+`Get-Ffmpeg9AvcodecConfig.ps1`. Nothing to file.
 
 ---
 
@@ -274,40 +230,12 @@ libmp3lame the plugin is configured and fails at link.
 
 ---
 
-## 6. MLAS: `MlasHGemmSupported` is declared but never defined in GEMM-only builds
+## 6. MLAS: `MlasHGemmSupported` is declared but never defined in GEMM-only builds — ALREADY FIXED UPSTREAM
 
-`linux/scripts/patches/opencv/001-mlas-hgemm-supported-stub.patch` ·
-applied by `03-media/build/opencv/build-opencv.sh` and `.../android/build-android.sh` ·
-applies to OpenCV **5.0.0**'s vendored `3rdparty/mlas`.
-
-Adds a `MLAS_GEMM_ONLY`-guarded, `__attribute__((weak))` definition of
-`MlasHGemmSupported` returning `false`. The symbol is declared and referenced but
-never defined; the weak attribute keeps it from colliding where MLAS *does*
-define it (the Android NDK's lld rejects duplicates outright).
-
-**Verified 2026-09-02: this belongs to OpenCV, not onnxruntime.** `MLAS_GEMM_ONLY`
-is OpenCV's own define — `3rdparty/mlas/CMakeLists.txt` sets `MLAS_GEMM_ONLY=1`
-(line ~246) and its header comment says parts of the vendored source are `#if 0`'d
-out, pointing at that same name. It is a vendoring artifact of OpenCV's trim, so
-there is nothing to report upstream of them.
-
-**PR message**
-
-```
-mlas: define MlasHGemmSupported in MLAS_GEMM_ONLY builds
-
-3rdparty/mlas sets MLAS_GEMM_ONLY=1 and #if 0's out the half-precision GEMM
-sources, but MlasHGemmSupported stays declared and referenced, so linking fails
-on an undefined symbol. This adds a weak definition returning false; weak
-because the Android NDK's lld rejects the duplicate where MLAS does define it.
-
-Guarding the declaration instead would be cleaner if you prefer that shape --
-happy to redo it that way.
-```
-
-**Grade B caveat:** a weak stub is a workaround shape. Given they already trim by
-`#if 0`, the maintainers may well prefer the declaration be guarded too. Offer the
-stub, expect that counter-proposal — the PR message above says so up front.
+**Retired with OpenCV 5.1.0.** opencv#29362 defines `MlasHGemmSupported` in the
+`MLAS_GEMM_ONLY` block of `3rdparty/mlas/lib/platform.cpp`. It returns `false`. Our weak
+stub, `001-mlas-hgemm-supported-stub.patch`, went with the bump on Linux and Android.
+Nothing to file.
 
 ---
 
@@ -724,46 +652,15 @@ something to send upstream.
 
 ---
 
-## 20. OpenCV: `hal_internal.cpp` trusts the include path for `<complex.h>`
+## 20. OpenCV: `hal_internal.cpp` trusts the include path for `<complex.h>` — ALREADY FIXED UPSTREAM
 
 Not a `.patch` file — `build-opencv.sh` writes a `complex.h` shim beside the
 source tree and prepends it with `-I`. Full analysis in
 `docs/failure-modes.md#opencv-stdcomplex-breaks-on-a-shadowed-complexh`.
 
-`modules/core/src/hal_internal.cpp` includes the **C** `<complex.h>` under
-`HAVE_LAPACK`, and relies on it reaching libstdc++'s wrapper — the wrapper being
-the thing that removes glibc's `#define complex _Complex` again. Any build where
-`/usr/include` precedes the compiler's C++ directories (a `-isystem
-/usr/include` from any CMake package will do it) gets glibc's header instead,
-and every later `std::complex` use fails to parse. We hit it on riscv64.
-
-**Grade A as a hardening PR, small and defensible.** The C++ standard says
-`<complex.h>` must not leave the `complex` macro defined, so dropping it after
-the include costs nothing and makes the file independent of include-path order.
-
-**PR message**
-
-```
-core: do not let <complex.h> leave the `complex` macro defined
-
-hal_internal.cpp includes the C <complex.h> under HAVE_LAPACK and relies on it
-resolving to libstdc++'s wrapper, which is what removes glibc's
-`#define complex _Complex` again. If anything puts /usr/include ahead of the
-compiler's C++ directories -- a -isystem /usr/include from any package does it
--- glibc's header wins, the macro survives, and every later std::complex use
-fails:
-
-    error: expected unqualified-id before '_Complex'
-      540 | int ldsrc1 = (int)(src1_step / sizeof(std::complex<fptype>));
-
-The macro is not allowed to be defined in C++ anyway, so dropping it after the
-include makes the file independent of include order.
-```
-
-**Before filing:** confirm the same include shape still exists on `5.x` and
-`4.x`, and check whether other files under `modules/` take the same C header. Our
-shim stays either way — it also protects the third-party C code in the same
-build.
+**Fixed upstream by opencv#29455.** `modules/core/src/hal_internal.cpp` now includes
+C++ `<complex>`, not the C `<complex.h>`. The 5.1.0 tag carries it. Nothing to file.
+The shim stays, as it also protects the third-party C code in the same build.
 
 ---
 
@@ -955,7 +852,7 @@ minimal reproducer can settle, and GCC maintainers act on those.
 
 Six upstream-facing changes do not live under `patches/`: the libstdc++ `sed`
 (entry 1), the three cerbero `sed`s (entries 17–19), the OpenCV `complex.h` shim
-(entry 20) and the warning waivers above. One further item is tracked without any
+(entry 20, fixed upstream) and the warning waivers above. One further item is tracked without any
 local change at all —
 **sccache `-B` handling**, `mozilla/sccache#1102`, open since 2022:
 `02-toolchain/probe-sccache.sh` detects the broken shape and avoids it rather
@@ -969,21 +866,19 @@ Ordered so the cheap, unblocking work comes first.
    it, so that "built and smoke-tested on riscv64" in its PR body would be true.
    GEN1 is validated since 2026-09-03, under qemu-user: say so in the PR, real
    silicon is unproven ([`gen1-riscv64-genai.md`](gen1-riscv64-genai.md)).
-2. **Open the entry 2 PR.** Our side already carries upstream's `700cd32ffd` and
-   `83ed22ca28` as `002a`/`002b`, so the PR is the port of those two onto 5.x.
-3. **Drop `003` and `004` instead of sending them** (entries 8 and 9, both
+2. **Drop `003` and `004` instead of sending them** (entries 8 and 9, both
    withdrawn): put the triple in meson's `rust` list, confirm the cross target,
    then delete both. `005a`/`005b` go with a GStreamer bump (entry 10), never as
    a PR.
-4. **Capture evidence for the waivers.** The four each need their exact
+3. **Capture evidence for the waivers.** The four each need their exact
    diagnostic; entries 18 and 19 already carry theirs (measured 2026-09-02). Do
    not file any of them from memory.
-5. **Decide the shape for entry 11** — a compile fix today that needs to become
+4. **Decide the shape for entry 11** — a compile fix today that needs to become
    version-conditional before it is sendable. Entry 12 needs only a GStreamer
    bump: upstream already guards it.
-6. **Check for competing work before each PR.** Entry 2 is the cautionary tale:
+5. **Check for competing work before each PR.** Entry 2 is the cautionary tale:
    upstream had already fixed it on another branch and we did not look.
-7. **After libcamera bumps its libyuv wrap** (entry 16), delete our patch and the
+6. **After libcamera bumps its libyuv wrap** (entry 16), delete our patch and the
    `patch_libyuv_rvv_sources` call — but keep `verify_libyuv_rvv_rows`.
 
 Accounts you will need: GCC (bugzilla + `gcc-patches@`), GitHub for OpenCV,

@@ -19,6 +19,31 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — OpenCV 5.1.0, and the fixes upstream absorbed are gone
+
+- `OPENCV_VERSION` moves to 5.1.0 (opencv `e4f78fbcf1a7`, contrib `b67a855188a3`).
+- Deleted, each checked against the 5.1.0 sources: the Linux MLAS `MlasHGemmSupported` stub
+  (opencv#29362) and the two FFmpeg 8/9 backports `002a`/`002b` (opencv#30513), so
+  `linux/scripts/patches/opencv/` and both of its `Dockerfile.media` mounts are gone. The Android
+  build drops the same stub.
+- Windows drops `002-mlas-clangcl-force-include`, `003-mlas-windows-skip`, the inline MLAS skip
+  guard, the `<cstring>` prepend loop and the `mlasi.h` NEON guard: upstream builds bundled MLAS on
+  Windows only for MSVC on arm64 (opencv#29343, opencv#30332). Also gone: `004-dnn-ort-profiling-wchar`
+  (opencv#29309), contrib `001-cudev-windows-llp64` (opencv_contrib#4144),
+  `Get-Ffmpeg9AvcodecConfig.ps1` (opencv#30513), three `windows/upstream/` submissions and the
+  staged `docs/upstream/patches/opencv-*.patch`. `001-cmake-clang-cl-compat.patch` is rebased.
+- No literal OpenCV version is left. `build-opencv.sh` and the Android script require the pin;
+  `Dockerfile.android` now forwards `OPENCV_VERSION`, so the Android OpenCV stops building a fixed
+  5.0.0. The GStreamer `opencv4.pc` version and the patch-drift fallback read the pin too.
+  `test-opencv-version-pin.sh` guards it, with three mutation recipes.
+- `upstreamable-patches.md` entries 2, 6 and 20 are marked fixed upstream (20 by opencv#29455;
+  the `complex.h` shim stays).
+- Watch on the next chains. The Linux MLAS source list matches 5.0.0's (the RVV, LoongArch and
+  `flashattn.cpp` sources were already there); what changed is arch detection, the Windows gate
+  and MLAS threading (`cv::getNumThreads() * 4`). riscv64's RVV kernels are still where a
+  regression would show first. On Windows arm64, `WITH_KLEIDICV` is now offered for clang-cl and
+  defaults ON, so that lane may configure KleidiCV for the first time.
+
 ## 2026-12-07 — The Windows S3 opt-out reaches every RUN
 
 - `KATAGLYPHIS_SCCACHE_S3_ENFORCE` joins the sccache secrets: `Get-BkSccacheConfig -S3Enforce` passes

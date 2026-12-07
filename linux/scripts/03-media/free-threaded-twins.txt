@@ -14,4 +14,4 @@ onnxruntime-genai|gil|ONNXRUNTIME_GENAI_VERSION=v0.19.0|pybind11 2.13.6 and no p
 ai-edge-litert|gil|LITERT_VERSION=v2.3.0|none of the wheel's 13 PYBIND11_MODULEs passes py::mod_gil_not_used(); only _pywrap_converter_api does, and the wheel does not ship it
 hailort|gil|HAILORT_VERSION=5.5.0|pyhailort's module declares no free-threading support
 libcamera|gil|LIBCAMERA_VERSION=v0.8.0|pycamera declares no free-threading support, and it ships in the tree, not as a wheel
-opencv|gil|OPENCV_VERSION=5.0.0|cv2 declares no free-threading support, and it ships in the tree, not as a wheel
+opencv|gil|OPENCV_VERSION=5.1.0|cv2 declares no free-threading support, and it ships in the tree, not as a wheel
