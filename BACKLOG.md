@@ -3072,6 +3072,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `TENSORRT_WINDOWS_ARM64_ZIP_SHA256` (measured from NVIDIA's download, every DLL `0xAA64` and self-contained).
       The cross lane builds the plugin against the arm64 cudart and stages the runtime set beside it with its notice
       and provenance ([§ TensorRT on the arm64 bundle](docs/windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
+      The image holds no second copy, and `bump_versions.py` hashes both arches' zips with `TENSORRT_VERSION`.
       Left: a `-Gpu -TargetArch arm64` chain that links the plugin and passes the arch gate, then a session on an
       arm64 NVIDIA device.
 - [ ] **CON222 — evaluate offline gitleaks availability in consumer images** [S, ★★].

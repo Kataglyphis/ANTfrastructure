@@ -554,6 +554,27 @@ def spec_hailo_cppzmq(cur: str) -> SpecResult:
 _ROCM_TARBALL_BASE = "https://stable.repo.amd.com/rocm/core/tarball"
 
 
+# Install-Tensorrt.ps1's -TargetArch -> the versions.env key that pins that arch's zip.
+TENSORRT_WINDOWS_ZIP_SHA_KEYS = {"amd64": "TENSORRT_ZIP_SHA256", "arm64": "TENSORRT_WINDOWS_ARM64_ZIP_SHA256"}
+
+
+def tensorrt_windows_zip_url(version: str, cuda: str, arch: str) -> str:
+    """The zip Get-TensorRtZipUrl (Install-Tensorrt.ps1) downloads for one arch and CUDA major.minor."""
+    release = ".".join(version.split(".")[:3])
+    return (f"https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/{release}/zip/"
+            f"TensorRT-Enterprise-{version}-Windows-{arch}-cuda-{cuda}-Release-external.zip")
+
+
+def spec_tensorrt(cur: str) -> SpecResult:
+    """PyPI's newest tensorrt once NVIDIA serves both Windows zips for CUDA_VERSION; NVIDIA publishes no checksum, so a bump hashes both."""
+    cuda = ".".join(bv.read_env()["CUDA_VERSION"].split(".")[:2])
+    v = bv.http_json("https://pypi.org/pypi/tensorrt/json")["info"]["version"]
+    urls = {key: bv.tensorrt_windows_zip_url(v, cuda, arch) for arch, key in bv.TENSORRT_WINDOWS_ZIP_SHA_KEYS.items()}
+    if v == cur or not all(bv.url_present(url) for url in urls.values()):
+        return cur, {}
+    return v, {key: bv.sha256_of_url(url) for key, url in urls.items()} if bv.WRITE_MODE else {}
+
+
 def rocm_windows_tarball_url(family: str, release: str) -> str:
     return f"{bv._ROCM_TARBALL_BASE}/therock-dist-windows-{family}-{release}.tar.gz"
 

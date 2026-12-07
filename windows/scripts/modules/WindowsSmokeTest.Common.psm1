@@ -231,6 +231,14 @@ function Get-OrtTreeDll {
     return @(Get-ChildItem -LiteralPath $OrtRoot -Recurse -Filter $Name -File -ErrorAction SilentlyContinue)
 }
 
+function Get-TensorRtEpBinDir {
+    # The arm64 bundle carries TensorRT beside the plugin EP; the x64 image puts it on PATH under TENSORRT_ROOT.
+    param([switch]$Cross, [string]$TensorRtRoot = $env:TENSORRT_ROOT, [string]$EpRoot = $env:ORT_TENSORRT_EP_ROOT)
+    if ($Cross) { return "$EpRoot" }
+    if ($TensorRtRoot) { return Join-Path $TensorRtRoot 'current\bin' }
+    return ''
+}
+
 function Get-OrtPluginDll {
     param([AllowEmptyString()][string]$EpRoot, [Parameter(Mandatory)][string]$Name)
     if ($EpRoot) { return Get-Item -LiteralPath (Join-Path $EpRoot $Name) -ErrorAction SilentlyContinue }
@@ -601,6 +609,7 @@ Export-ModuleMember -Function @(
     'Test-TensorRtTreeStaged'
     'Get-TensorRtShipViolation'
     'Get-TensorRtEpGap'
+    'Get-TensorRtEpBinDir'
     'Get-OrtPluginEpExportFinding'
     'Get-OrtNvidiaPluginFinding'
     'Get-OrtQnnPluginFinding'

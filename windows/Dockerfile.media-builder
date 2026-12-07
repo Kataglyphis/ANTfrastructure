@@ -53,7 +53,7 @@ RUN cmd /c exit 0
 FROM ${TENSORRT_SDK_IMAGE} AS trt-sdk
 ARG WINDOWS_TARGET_ARCH=amd64
 SHELL ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop';"]
-RUN if (-not (Test-Path C:\tensorrt)) { $null = New-Item -ItemType Directory -Path C:\tensorrt }
+RUN foreach ($d in 'C:\tensorrt', 'C:\tensorrt-bundle') { if (-not (Test-Path $d)) { $null = New-Item -ItemType Directory -Path $d } }
 
 # TVM-private closure, so a TVM edit never re-keys ONNX; mount it from media-tvm-built only (ModuleClosure tests enforce it).
 FROM buildmods AS tvmmods
@@ -200,7 +200,8 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=bind,source=windows/scripts/patches/onnxruntime,target=C:\bkmnt\patches\onnxruntime `
     --mount=type=bind,source=windows/qnn-sdk,target=C:\temp\qnn-sdk --mount=type=cache,target=C:\qnn-sdk-cache,id=qnn-sdk-winamd64,sharing=shared `
     --mount=type=bind,from=trt-sdk,source=/tensorrt,target=C:\tensorrt-sdk `
-    $env:TENSORRT_SDK_ROOT = 'C:\tensorrt-sdk'; `
+    --mount=type=bind,from=trt-sdk,source=/tensorrt-bundle,target=C:\tensorrt-bundle `
+    $env:TENSORRT_SDK_ROOT = 'C:\tensorrt-sdk'; $env:TENSORRT_BUNDLE_ROOT = 'C:\tensorrt-bundle'; `
     & 'C:\bkmnt\Build-MediaCoreAll.ps1' -Until 'TensorRT plugin EP' -ScriptDir 'C:\bkmnt' -ScrubAfter
 
 # FFmpeg before OpenCV, whose videoio otherwise falls back to its own prebuilt FFmpeg; every RUN passes -ResumeFrom and -Until.

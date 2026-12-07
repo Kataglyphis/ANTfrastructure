@@ -55,6 +55,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     _DEEPSTREAM_OSS_DEPS,
     _DEEPSTREAM_TRT_DEBS,
     _ROCM_TARBALL_BASE,
+    TENSORRT_WINDOWS_ZIP_SHA_KEYS,
     _asset_pins,
     cargo_qa_pins,
     cuda_network_installer_sha256,
@@ -101,12 +102,14 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_sqlite3_wasm,
     spec_tappas,
     spec_tensorflow_c,
+    spec_tensorrt,
     spec_wasm_pack,
     spec_webdavclient,
     spec_windows_ltsc,
     spec_x264_meson,
     spec_x265,
     sqlite3_wasm_pin,
+    tensorrt_windows_zip_url,
     web_lane_pins,
     x265_pin,
 )
@@ -390,6 +393,7 @@ REPORT: list[tuple[str, Spec]] = [
     ("ROCM_WINDOWS_RELEASE", spec_rocm_windows),
     # MCR's newest ltsc<year>; --approve alone moves it, with WINDOWS_BASE_DIGEST.
     ("WINDOWS_LTSC", spec_windows_ltsc),
+    ("TENSORRT_VERSION", spec_tensorrt),
 ]
 
 
@@ -401,7 +405,7 @@ MANUAL = [
     # Slaved to LiteRT's vendored protobuf (bump:hold and recipe in versions.env); no feed of its own.
     "LITERT_TFLITE_PROTOC_VERSION",
     # No reliable programmatic source, platform choices, or deliberate pins.
-    "TENSORRT_VERSION", "TENSORRT_LINUX_CUDA", "MIGRAPHX_VERSION",
+    "TENSORRT_LINUX_CUDA", "MIGRAPHX_VERSION",
     # Source package/API versions are re-derived with MIGraphX requirements, not bumped independently.
     "MIGRAPHX_ROCM_CMAKE_VERSION", "MIGRAPHX_CK_HOST_VERSION",
     "MIGRAPHX_ROCMLIR_VERSION", "MIGRAPHX_ROCMLIR_DIALECT_API_VERSION",
@@ -473,8 +477,6 @@ def derived_keys() -> dict[str, str]:
 
 # SHA pins no spec refreshes, each for a stated reason; a *_URL-paired pin needs no entry (url_paired_sha_keys).
 SHA_PAIR_EXEMPT = {
-    # Slaved to TENSORRT_VERSION; the Windows lanes download each arch's zip and its hash is re-measured from it.
-    "TENSORRT_ZIP_SHA256", "TENSORRT_WINDOWS_ARM64_ZIP_SHA256",
     # Slaved to the DirectML nuget ORT's packages.config names; a mismatch is the signal to re-read its licence.
     "DIRECTML_NUPKG_SHA256",
     # Always-latest bootstrap installers: the hash is re-reviewed by hand on each deliberate update.

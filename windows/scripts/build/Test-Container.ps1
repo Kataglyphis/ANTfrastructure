@@ -734,7 +734,7 @@ function Assert-OrtNvidiaPluginSmoke {
     param([string]$OnnxRoot, [hashtable]$OnnxLink, [string]$OnnxEpProbeSource)
     # Both plugins replace in-tree EPs; the runtime subset must hold what the TensorRT plugin delay-loads, or it fails at session creation.
     $finding = @(Get-OrtNvidiaPluginFinding -OrtRoot $OnnxRoot -TensorRtEpRoot $env:ORT_TENSORRT_EP_ROOT `
-            -TensorRtBinDir $(if ($env:TENSORRT_ROOT) { Join-Path $env:TENSORRT_ROOT 'current\bin' } else { '' }) -TensorRtStaged $script:tensorRtStaged)
+            -TensorRtBinDir (Get-TensorRtEpBinDir -Cross:$smokeCross) -TensorRtStaged $script:tensorRtStaged)
     Assert-Test -Name 'NVIDIA plugin EPs: CUDA plugin beside the core, TensorRT plugin under ORT_TENSORRT_EP_ROOT, no in-tree TensorRT EP' `
         -Finding $finding -FailMessage ($finding -join '; ')
     # USE_CUDA still lists CUDA in GetAvailableProviders, so only the build info tells the plugin build from a provider-bridge one.

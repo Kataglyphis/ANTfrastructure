@@ -53,7 +53,7 @@ Describe 'Install-Tensorrt archive acquisition' {
             'windows/Dockerfile.nvidia'  = @('ARG WINDOWS_TARGET_ARCH=amd64', 'ARG TENSORRT_WINDOWS_ARM64_ZIP_SHA256=', '-TargetArch $env:WINDOWS_TARGET_ARCH; `')
             'windows/Build-Buildkit.ps1' = @("TENSORRT_WINDOWS_ARM64_ZIP_SHA256    = Get-Ver 'TENSORRT_WINDOWS_ARM64_ZIP_SHA256'", 'WINDOWS_TARGET_ARCH      = $TargetArch')
         }
-        foreach ($file in $wiring.Keys) { Assert-TestScriptContains -ScriptPath $file -ReasonPrefix "$file carries" -Literal $wiring[$file] }
+        Assert-TestScriptWiring -Wiring $wiring -ReasonPrefix 'forwards'
     }
 
     It 'downloads only the CUDA pin and reports success only on a fetched archive' {

@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — One copy of the arm64 TensorRT runtime, and both TensorRT zip hashes refreshed by bump_versions
+
+- `spec_tensorrt` moves `TENSORRT_VERSION` from MANUAL to the report tier. It takes PyPI's newest `tensorrt`
+  once NVIDIA serves both Windows zips for `CUDA_VERSION`, and a bump hashes each arch's zip, since NVIDIA
+  publishes no checksum. `TENSORRT_ZIP_SHA256` and `TENSORRT_WINDOWS_ARM64_ZIP_SHA256` leave `SHA_PAIR_EXEMPT`.
+- The arm64 nvidia image carried the ~900 MB TensorRT runtime twice. `Copy-TensorrtRuntime.ps1 -TargetArch arm64`
+  now writes the DLLs to `C:\tensorrt-bundle`, which the ORT RUN mounts, and the image's `C:\tensorrt` keeps
+  the notice alone. The copy beside the plugin stays: it is the one a device loads. The smoke gate grades the
+  plugin's imports there on the cross lane (`Get-TensorRtEpBinDir`). amd64 is unchanged.
+- Nine new mutation recipes; eleven ORT-RUN recipes follow the new mount.
+
 ## 2026-12-07 — TensorRT in the Windows arm64 bundle, and the GPU GenAI sidecars staged beside a consumer's ORT
 
 - CON230 (owner decision 2026-12-07): `Install-Tensorrt.ps1` takes `WINDOWS_TARGET_ARCH`, downloads NVIDIA's

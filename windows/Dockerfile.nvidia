@@ -28,9 +28,9 @@ RUN --mount=type=bind,source=scripts/build/Set-TensorrtTree.ps1,target=C:\Set-Te
     & 'C:\temp\scripts\Install-Tensorrt.ps1' -TensorRtRoot 'C:\tensorrt' -ModuleRoot 'C:\temp\scripts' -TargetArch $env:WINDOWS_TARGET_ARCH; `
     & 'C:\Set-TensorrtTree.ps1' -TensorRtRoot 'C:\tensorrt' -ExpectedVersion $env:TENSORRT_VERSION
 
-# Owner 2026-10-21: the image ships only the runtime DLLs ORT's TensorRT EP loads; headers, .lib, trtexec, samples and wheels stay here.
+# Only the runtime DLLs ship (owner 2026-10-21); arm64 sends them to C:\tensorrt-bundle, see docs/windows-cross-builds.md.
 RUN --mount=type=bind,source=scripts/build/Copy-TensorrtRuntime.ps1,target=C:\Copy-TensorrtRuntime.ps1 `
-    & 'C:\Copy-TensorrtRuntime.ps1' -SdkRoot 'C:\tensorrt' -Destination 'C:\tensorrt-runtime'
+    & 'C:\Copy-TensorrtRuntime.ps1' -SdkRoot 'C:\tensorrt' -Destination 'C:\tensorrt-runtime' -TargetArch $env:WINDOWS_TARGET_ARCH -BundleDestination 'C:\tensorrt-bundle'
 
 # CUDA, cuDNN, TensorRT
 FROM ${BASE_IMAGE}

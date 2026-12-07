@@ -1314,6 +1314,11 @@ Owner decision 2026-11-08 (BACKLOG CON233): the nvidia lane builds no in-tree CU
   when that payload is missing. The bundle ships the runtime tree alone, so the TensorRT
   DLLs and their notice are copied beside the plugin, with their own provenance. The plugin
   loads TensorRT from its own directory first. The arm64 DLLs import nothing but Windows.
+- **One copy of the arm64 TensorRT runtime.** The x64 image cannot load arm64 DLLs. So
+  `trt-extract` writes them to `C:\tensorrt-bundle`, not to the image. The image's `C:\tensorrt`
+  keeps the notice. The ORT RUN mounts the bundle, and the plugin build copies it beside the
+  plugin. That copy is the one a device loads. amd64 is unchanged: its DLLs stay on `PATH`. The
+  smoke gate checks the plugin's imports where the DLLs are.
   Not proved here: the cross link, and a session on an arm64 NVIDIA device.
 - **What the smoke proves without an NVIDIA GPU**: the file contract
   (`Get-OrtNvidiaPluginFinding`: the plugin ABI only, every TensorRT DLL the plugin delay-loads in
@@ -1617,8 +1622,9 @@ below. The rules themselves:
 - **OWNER DIRECTIVE: always take the NEWEST release.** Never resolve a
   pin-vs-zip mismatch by lowering `TENSORRT_VERSION` — stage a newer zip and
   delete the superseded one.
-- Set `TENSORRT_ZIP_SHA256` in `versions.env` for the new zip. A stale hash
-  failing the build loudly is intended.
+- Set `TENSORRT_ZIP_SHA256` and `TENSORRT_WINDOWS_ARM64_ZIP_SHA256` in `versions.env` for the new
+  zips; `bump_versions.py --write-all` hashes both with the version. A stale hash failing the build
+  loudly is intended.
 - `TENSORRT_VERSION` must never derive a **filesystem** path or the runtime
   PATH; the tree is resolved from disk and normalised to `current`.
 - **No TensorRT fails the nvidia lane** (owner, 2026-11-06). The graceful skip

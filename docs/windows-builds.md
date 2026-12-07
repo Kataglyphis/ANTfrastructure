@@ -1157,7 +1157,8 @@ A zip staged in `windows/downloads/` still wins and saves the ~1.9 GB download o
    plain string sort gets that backwards), but a stale ~2 GB zip still bloats the `COPY downloads`
    layer.
 3. Set `TENSORRT_ZIP_SHA256` in `versions.env` to the new zip's hash
-   (`Get-FileHash -Algorithm SHA256 windows\downloads\TensorRT-*.zip`, lowercase). It was EMPTY
+   (`Get-FileHash -Algorithm SHA256 windows\downloads\TensorRT-*.zip`, lowercase), or let
+   `bump_versions.py --write-all` hash both arches' zips with the version. It was EMPTY
    until 2026-08-14, so ~2 GB of payload entered the image unverified. The download is graded by
    the same pin, and a stale hash fails the build loudly, by design.
 4. The `Dockerfile.nvidia` build auto-detects it. `TENSORRT_VERSION` never derives a **filesystem**
@@ -2004,7 +2005,8 @@ and **fails closed** when neither `bin\` nor `lib\` carries runtime DLLs. Why (b
 
 Bind-mounted into `trt-extract` after `Set-TensorrtTree.ps1`. Copies the DLLs the TensorRT plugin EP
 loads, and the licence texts, into `C:\tensorrt-runtime`, which the sdk image COPYs as `C:\tensorrt`;
-throws when one of the four kinds is missing.
+throws when one of the four kinds is missing. With `-TargetArch arm64` the DLLs and the notice go to
+`C:\tensorrt-bundle`, which the ORT RUN mounts for the plugin, and the image keeps the notice alone.
 § TensorRT setup (GPU lane).
 
 ### Host setup and maintenance — `windows/scripts/host/`

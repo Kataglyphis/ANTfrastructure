@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bump_versions.py lookups against upstream layouts that moved: HTTP error messages, the Vulkan runtime walk, binaryen's release filter, Temurin, Android cmdline-tools and the report tier under --write. Offline; does not cover the live feeds.
+# bump_versions.py lookups against upstream layouts that moved: HTTP error messages, the Vulkan runtime walk, binaryen's release filter, Temurin, Android cmdline-tools, TensorRT's Windows zips and the report tier under --write. Offline; does not cover the live feeds.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
@@ -228,6 +228,31 @@ PY
 t_assert_contains "${_out}" "ok ${_e64}" "a matching sha1 returns the sha256"
 t_assert_contains "${_out}" "bad https://dl.example/z.zip: sha1 $(printf '1%.0s' {1..40}) does not match the published $(printf '2%.0s' {1..40})" \
   "a mismatch refuses and names the URL and both digests"
+
+t_case "spec_tensorrt: PyPI's newest, only once both Windows zips exist for CUDA_VERSION, and a bump hashes each arch's own zip"
+_out="$(_bv_offline <<'PY'
+bv.read_env = lambda: {"CUDA_VERSION": "13.6.1"}
+bv.http_json = lambda url: {"info": {"version": "11.6.0.12"}}
+missing, probed = set(), []
+bv.url_present = lambda url, ranged_get=False: probed.append(url) or not any(m in url for m in missing)
+bv.sha256_of_url = lambda url: ("a" if "-Windows-arm64-" in url else "b") * 64
+bv.WRITE_MODE = False
+print("report", bv.spec_tensorrt("11.5.0.63"))
+bv.WRITE_MODE = True
+print("bump", bv.spec_tensorrt("11.5.0.63"))
+print("current", bv.spec_tensorrt("11.6.0.12"))
+missing.add("-Windows-arm64-")
+print("no-arm64", bv.spec_tensorrt("11.5.0.63"))
+print("url", probed[-1])
+PY
+)"
+t_assert_contains "${_out}" "report ('11.6.0.12', {})" "a report run names the new version without downloading either zip"
+t_assert_contains "${_out}" "bump ('11.6.0.12', {'TENSORRT_ZIP_SHA256': '$(printf 'b%.0s' {1..64})', 'TENSORRT_WINDOWS_ARM64_ZIP_SHA256': '$(printf 'a%.0s' {1..64})'})" \
+  "a bump moves both zip pins, each with its own arch's hash"
+t_assert_contains "${_out}" "current ('11.6.0.12', {})" "the current pin downloads nothing"
+t_assert_contains "${_out}" "no-arm64 ('11.5.0.63', {})" "a release NVIDIA serves no arm64 zip for is not a bump"
+t_assert_contains "${_out}" "url https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/11.6.0/zip/TensorRT-Enterprise-11.6.0.12-Windows-arm64-cuda-13.6-Release-external.zip" \
+  "the probed URL is Get-TensorRtZipUrl's, CUDA_VERSION cut to major.minor"
 
 t_case "--write never fetches report-tier extras; --write-all does"
 _fx="${_WORK}/report.env"

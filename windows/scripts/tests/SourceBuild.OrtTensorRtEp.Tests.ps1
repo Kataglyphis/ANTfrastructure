@@ -273,31 +273,45 @@ Describe 'Build-OrtTensorRtEpFromSource.ps1' {
     }
     It 'bundles the runtime set and its notice beside the plugin on the arm64 lane, under its own provenance (mutation)' {
         Invoke-InTestDir { param($dir)
-            $rt = Join-Path $dir 'tensorrt/current'
-            $null = New-TrtRuntimeBin -Dir (Join-Path $rt 'bin') -Extra @('nvinfer_builder_resource_sm120_11.dll')
-            Write-TestFileTree -Root (Join-Path $rt 'licenses') -Files @{ 'Acknowledgements.txt' = 'nvidia notices' }
+            $sdk = Join-Path $dir 'sdk'
+            $null = New-TrtRuntimeBin -Dir ([IO.Path]::Combine($sdk, 'current', 'bin')) -Extra @('nvinfer_builder_resource_sm120_11.dll', 'nvinfer_lean_11.dll', 'trtexec.exe')
+            Write-TestFileTree -Root ([IO.Path]::Combine($sdk, 'current', 'doc')) -Files @{ 'Acknowledgements.txt' = 'nvidia notices'; 'Release-Notes.pdf' = 'x' }
+            $rt = Join-Path $dir 'tensorrt-bundle'
+            $image = Join-Path $dir 'tensorrt-runtime'
+            $copy = Join-Path (Get-RepoRoot) 'windows\scripts\build\Copy-TensorrtRuntime.ps1'
+            & $copy -SdkRoot $sdk -Destination $image -TargetArch arm64 -BundleDestination $rt 6>$null | Out-Null
+            Assert-Equal 0 @(Get-ChildItem -LiteralPath $image -Recurse -File -Filter '*.dll').Count 'no arm64 DLL in the image an x64 host runs'
+            Assert-Equal 1 @(Get-ChildItem -LiteralPath $image -Recurse -File -Filter 'Acknowledgements.txt').Count 'the image keeps the notice, so TENSORRT_ROOT reads staged'
             $ep = Join-Path $dir 'ep'
             $dll = Join-Path $ep 'onnxruntime_ep_tensorrt.dll'
             New-TrtEpPluginPe -Path $dll
             Assert-Equal $ep (Install-OrtTensorRtRuntimeBeside -EpDir $ep -RuntimeRoot $rt -Version '11.5.0.63') 'the plugin directory is the runtime set'
             Assert-Equal 0 @(Get-OrtTensorRtEpModuleFinding -Dll $dll -TrtMajor '11' -TensorRtBin $ep).Count 'every delay-loaded DLL beside the plugin'
             $manifest = Get-Content -Raw -LiteralPath ([IO.Path]::Combine($ep, 'provenance', 'tensorrt-runtime.json')) | ConvertFrom-Json
-            Assert-Equal 4 @($manifest.entries).Count 'one entry per runtime DLL'
+            Assert-Equal 4 @($manifest.entries).Count 'one entry per runtime DLL, never lean or trtexec'
             Assert-Equal '11.5.0.63' @($manifest.entries)[0].source.version 'the pin names the source'
             Assert-True (Test-Path -LiteralPath ([IO.Path]::Combine($ep, 'licenses', 'tensorrt', 'Acknowledgements.txt'))) 'the notice travels with the DLLs'
             Remove-Item -LiteralPath (Join-Path $rt 'licenses') -Recurse
             Assert-Throws { Install-OrtTensorRtRuntimeBeside -EpDir $ep -RuntimeRoot $rt -Version '11.5.0.63' } 'no notice' -MessagePattern 'licence text'
-            Assert-Throws { Install-OrtTensorRtRuntimeBeside -EpDir $ep -RuntimeRoot '' -Version '11.5.0.63' } 'no TENSORRT_ROOT' -MessagePattern 'no TensorRT runtime DLLs'
+            Assert-Throws { Install-OrtTensorRtRuntimeBeside -EpDir $ep -RuntimeRoot '' -Version '11.5.0.63' } 'no TENSORRT_BUNDLE_ROOT' -MessagePattern 'no TensorRT runtime DLLs'
         }
     }
 
     It 'builds on the arm64 lane against the target CUDA payload and grades the bundled set there (mutation)' {
         $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $script:TrtEpScript))
         Assert-False ($text.Contains('NVIDIA ships no Windows arm64 TensorRT')) 'the cross lane no longer skips the plugin'
-        Assert-TestScriptContains -ScriptPath $script:TrtEpScript -ReasonPrefix 'the build' -Literal @(
-            'if (-not (Test-CudaTargetUsable -GpuEnvironment $gpuEnv -CrossTarget (Test-WindowsCrossTarget))) {'
-            '$runtimeBin = if (Test-WindowsCrossTarget) { Install-OrtTensorRtRuntimeBeside -EpDir $epDir'
-            '-TrtMajor $trtMajor -TensorRtBin $runtimeBin)')
+        Assert-Equal 'ep-root' (Get-TensorRtEpBinDir -Cross -TensorRtRoot 'trt-root' -EpRoot 'ep-root') 'the smoke gate grades the bundle beside the plugin'
+        Assert-Equal (Join-Path 'trt-root' 'current\bin') (Get-TensorRtEpBinDir -TensorRtRoot 'trt-root' -EpRoot 'ep-root') 'and amd64 the image copy on PATH'
+        $wiring = [ordered]@{
+            $script:TrtEpScript                       = @('if (-not (Test-CudaTargetUsable -GpuEnvironment $gpuEnv -CrossTarget (Test-WindowsCrossTarget))) {'
+                '$runtimeBin = if (Test-WindowsCrossTarget) { Install-OrtTensorRtRuntimeBeside -EpDir $epDir -RuntimeRoot "$env:TENSORRT_BUNDLE_ROOT"'
+                '-TrtMajor $trtMajor -TensorRtBin $runtimeBin)')
+            'windows/scripts/build/Test-Container.ps1' = @('-TensorRtBinDir (Get-TensorRtEpBinDir -Cross:$smokeCross)')
+            'windows/Dockerfile.nvidia'                = @("-TargetArch `$env:WINDOWS_TARGET_ARCH -BundleDestination 'C:\tensorrt-bundle'")
+            'windows/Dockerfile.media-builder'         = @('--mount=type=bind,from=trt-sdk,source=/tensorrt-bundle,target=C:\tensorrt-bundle `'
+                "`$env:TENSORRT_BUNDLE_ROOT = 'C:\tensorrt-bundle'")
+        }
+        Assert-TestScriptWiring -Wiring $wiring -ReasonPrefix 'wires the bundle'
     }
 }
 

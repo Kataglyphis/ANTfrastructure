@@ -338,7 +338,14 @@ function Assert-TestScriptContains {
     foreach ($needle in $Literal) { Assert-True $text.Contains($needle) ("${ReasonPrefix}: $needle") }
 }
 
-Export-ModuleMember -Function Assert-TestScriptContains
+
+function Assert-TestScriptWiring {
+    # One Assert-TestScriptContains per file, for a change that must land in several files at once.
+    param([Parameter(Mandatory)][Collections.IDictionary]$Wiring, [string]$ReasonPrefix = 'carries')
+    foreach ($file in $Wiring.Keys) { Assert-TestScriptContains -ScriptPath $file -ReasonPrefix "$file $ReasonPrefix" -Literal @($Wiring[$file]) }
+}
+
+Export-ModuleMember -Function Assert-TestScriptContains, Assert-TestScriptWiring
 
 function Invoke-WithTestFunction {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][scriptblock]$Definition,

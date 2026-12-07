@@ -201,7 +201,7 @@ function Install-OrtTensorRtRuntimeBeside {
     # The arm64 bundle ships C:\runtime alone, so TensorRT goes where the plugin's EP-relative loader looks first.
     param([Parameter(Mandatory)][string]$EpDir, [Parameter(Mandatory)][AllowEmptyString()][string]$RuntimeRoot, [Parameter(Mandatory)][AllowEmptyString()][string]$Version)
     $dlls = @(if ($RuntimeRoot) { Get-ChildItem -LiteralPath (Join-Path $RuntimeRoot 'bin') -Filter '*.dll' -File -ErrorAction SilentlyContinue })
-    if ($dlls.Count -eq 0) { throw "TensorRT plugin EP: no TensorRT runtime DLLs under TENSORRT_ROOT='$RuntimeRoot' to bundle beside the plugin" }
+    if ($dlls.Count -eq 0) { throw "TensorRT plugin EP: no TensorRT runtime DLLs under TENSORRT_BUNDLE_ROOT='$RuntimeRoot' to bundle beside the plugin" }
     $texts = @(Get-ChildItem -LiteralPath (Join-Path $RuntimeRoot 'licenses') -File -ErrorAction SilentlyContinue)
     if ($texts.Count -eq 0) { throw "TensorRT plugin EP: no TensorRT licence text under $RuntimeRoot, which the runtime DLLs must travel with" }
     $notices = Copy-NativeNotice -Root $EpDir -NoticeDir 'licenses' -Name 'tensorrt' -File @($texts.FullName)
@@ -257,7 +257,7 @@ Write-SccacheStatsToStderr
 
 Switch-BuildPhase '4. stage + verify'
 $staged = Install-OrtTensorRtEpArtifact -BuildDir $buildDir -SourceRoot $roots -EpDir $epDir -Pin $pins[0]
-$runtimeBin = if (Test-WindowsCrossTarget) { Install-OrtTensorRtRuntimeBeside -EpDir $epDir -RuntimeRoot "$(Resolve-TensorRtRoot)" -Version "$env:TENSORRT_VERSION" } else { Join-Path $trtSdk 'bin' }
+$runtimeBin = if (Test-WindowsCrossTarget) { Install-OrtTensorRtRuntimeBeside -EpDir $epDir -RuntimeRoot "$env:TENSORRT_BUNDLE_ROOT" -Version "$env:TENSORRT_VERSION" } else { Join-Path $trtSdk 'bin' }
 $findings = @(Get-OrtTensorRtEpModuleFinding -Dll $staged -TrtMajor $trtMajor -TensorRtBin $runtimeBin)
 if ($findings.Count -gt 0) { throw "TensorRT plugin EP check:`n  $($findings -join "`n  ")" }
 # The plugin compiles against the shim's copies of the chain headers; a pass stamps it for the image census.
