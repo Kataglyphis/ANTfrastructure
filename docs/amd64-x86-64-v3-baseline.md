@@ -1,11 +1,11 @@
 # amd64: built for x86-64-v3
 
 The Linux amd64 images are compiled for `x86-64-v3` (AVX, AVX2, FMA, BMI1/2, LZCNT, MOVBE, F16C)
-with `generic` tuning (owner decision 2026-11-12, CON264). Until then nothing in the Linux lane set
-an instruction-set level for amd64, so every source build without run-time dispatch was SSE2 code.
+with `generic` tuning ([decisions](decisions.md)). Before, every amd64 source build without run-time
+dispatch was SSE2 code.
 
-**Not built yet.** The change is in the scripts; the first chain with it is the owner's call. The
-published `:latest` is still generic x86-64, and the smoke reports such an image as `OLD`.
+**Status.** The published Linux `:latest` and `:latest-rocm` pass `check_amd64_isa`. Both lanes
+have the go. The next chain builds the Windows image and gives the numbers.
 
 ## What it costs
 
@@ -78,9 +78,7 @@ and the [pinned CPython project](https://github.com/python/cpython/blob/v3.15.2/
 describe the two inputs. `SourceBuild.CpythonIsa.Tests.ps1` grades XML wiring only;
 a separate native MSBuild/ClangCL probe checks baseline, AVX-512, VNNI and VPCLMUL compilation.
 
-The 2026-11-18 NVIDIA attempt exported Base and the CUDA/TensorRT SDKs, then failed in
-CPython before LLVM compilation. No complete Windows image with this baseline is accepted yet;
-the remaining CON264/CON265 measurement and owner decisions stay open.
+No complete Windows image with this baseline is accepted yet; the next chain builds it.
 
 ## The gates
 

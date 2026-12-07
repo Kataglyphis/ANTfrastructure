@@ -394,6 +394,8 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       **Owner 2026-11-17:** not yet. First the "before" numbers on the published `:latest` on an idle host; the chain waits for his go after them.
       **Owner 2026-11-20:** he takes them with each consumer's `quality-report.sh --perf-host --update-baseline` on a fresh
       clone, the `:latest` digest noted; the "after" run is the compare mode on the same commits once the chain published.
+      **Owner 2026-12-07: go** for x86-64-v3 on both lanes, Linux and Windows (CON265). The docs say so. Left: the
+      before and after numbers, which the next chain gives.
 
 - [ ] **CON265 — Windows x64: the source builds that get no CPU flag** [M, ★]. Read 2026-11-12, source only:
       the amd64 `SimdFlags` of `WindowsTargetArch.Common.psm1` (AVX2, FMA, SSE4.2) reach ONNX Runtime,
@@ -408,7 +410,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       LLVM, GStreamer, gst-plugins-rs, FFmpeg and its codecs, CPython, LiteRT and LiteRT-LM name
       it ([`amd64-x86-64-v3-baseline.md` § Windows x64](docs/amd64-x86-64-v3-baseline.md#windows-x64)). Not
       covered: the ROCm lane (PyTorch, llama.cpp HIP, MIGraphX) and OxidANT's MSIX cargo build. Left: build and
-      measure with CON264's chain on the owner's go.
+      measure with CON264's chain; the owner gave the go on 2026-12-07.
       **2026-11-18 compatibility fix:** the first NVIDIA attempt failed in CPython zlib-ng because
       global v3 suppressed per-file AVX512. Late per-item v3/v4 selection preserves dispatch;
       native MSBuild/ClangCL controls reproduce the old failure and compile all four corrected cases.
@@ -2287,6 +2289,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       3. PGO on arm64 needs a native arm64 toolchain build; cross arches currently get LTO alone.
          Measure the toolchain's CPython time on a four-core CI runner; 25–40 minutes remains
          an estimate. Keep the single-pin contract in [`python-ci.md`](docs/python-ci.md).
+      Read 2026-12-07: nothing of this is left in the hub's source. Item 1 is OrchestrANT's workflow (the hub's
+      `python-ci-linux.yml` already defaults to the image runtime); items 2 and 3 need a chain or an arm64 host.
 
 - [ ] **CON123 — Linux app bundles carry the image's own CPython; prove on arm64** [M, ★★].
       In source since 2026-10-26 ([`python-app-bundles.md`](docs/python-app-bundles.md#the-relocated-image-cpython)):
@@ -2891,6 +2895,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
         may only fall. The hub README now fits both: 98 lines, 563 words, no line over 160 characters.
       - Let `doc-dupes` also compare passages within one page; a doubled block in `code-quality-tooling.md` went
         unseen.
+        Measured 2026-12-07: 19 same-page paragraph pairs share more than 12 shingles, the largest 44 in
+        `cross-build-verification.md`. The gate change waits until those passages have one owner each.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
@@ -3059,6 +3065,14 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       (12.5 GB of layers, measured 2026-11-27), and a pull takes about twice that on disk, so a 72 GB `ubuntu-26.04` runner cannot hold it and a job: WebDavClient run 41731774668 and
       OmniAccelerANT's docs run 41731757638 ran out of disk. Done when docs and pure-Python lanes pull an image that
       fits that runner with its job, gated like `:latest`.
+      **In source 2026-12-07, not built:** `:latest-slim` (`docs/slim-image.md`). `linux/Dockerfile.slim` takes the
+      relocated CPython and `uv` from each arch's child of the published `:latest` index, by digest, and the distro
+      packages `slim-closure.py` reads from `ldd`. `build-slim-image.sh` gates it with the `slim-smoke` target (ten
+      rows, `test-slim-image.sh`) and pushes the index without shrinking it; the chain runs it with
+      `CROSS_SLIM_IMAGE=1`. Left: the first build on three arches and its size; then a canonical
+      `CI_IMAGE_LINUX_SLIM_TAG` that `verify_ci_image_refs.py` and `ci-image-ref.sh` accept, and the docs and
+      pure-Python lanes switched. **Owner 2026-12-07:** no Flutter in the slim image; dartdoc sites
+      (OmniAccelerANT's docs run) stay on `:latest`.
 
 - [ ] **CON214 — SquashFS tools for non-executing AppImage inspection** [S, ★★]. Evaluated in throwaway
       `:latest` containers on 2026-11-03: Ubuntu's `squashfs-tools` 1:4.7.5-1 installs on amd64 and riscv64 and is in
@@ -3346,11 +3360,9 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 ## Monitoring, backups and the develop gates, 2026-12-02 and 03
 
 - [ ] **Saturday 2026-12-05: the first scheduled drift check and NAS backup** [S, ★★]. The drift check runs at 06:00 (Semaphore "Check for drift"), the NAS backup at 07:00 ("Back up to the NAS"). Done when the drift check reports no change, the backup bundle holds `prometheus.tar` and `loki.tar`, and its staging folder is gone.
-- [ ] **Remove the local folder `~/ANTfrastructure-backup-2026-12-03`** [S]. It holds the copies taken before the 2026-12-03 deploy. Done after Saturday's check, on the owner's go.
-- [ ] **Who merged #509, #520, #521 and #523?** [S, ★]. They were merged from the shared account `Kataglyphis` between 23:14 and 23:23 UTC on 2026-12-02, while their checks were still open or red. Four sessions on that account deny it. Check the account's GitHub activity, then decide how sessions on a shared account may merge.
+- [ ] **Who merged #509, #520, #521 and #523?** [S, ★]. They were merged from the shared account `Kataglyphis` between 23:14 and 23:23 UTC on 2026-12-02, while their checks were still open or red. Four sessions on that account deny it. Check the account's GitHub activity, then decide how sessions on a shared account may merge. Read 2026-12-07: each timeline shows a plain `merged` by `Kataglyphis`, no GitHub App and no auto-merge event; the public events feed no longer reaches that hour. Left: the owner reads the account's security log (github.com/settings/security-log) for the token or session that merged.
 - [ ] **SSH access for the live checkout** [S, ★★]. `origin` on the Pi is `git@github.com`, and no key is set up there. Fetches run from the local hub clone instead. Done when the live checkout fetches from GitHub itself, or the owner keeps the local path.
-- [ ] **#364 fleet-health regression** [S]. It closes itself at the next weekly run (Mon 2026-12-07) if that run reports no new regression. The baseline stays as it is.
+- [ ] **#364 fleet-health regression** [S]. The weekly run of 2026-12-07 (47788242800) reported 18 rows, so it stays open. Rows whose count fell or held (OrchestrANT's `high_critical_ids` 3 -> 1, OxidANT's `unsafe_blocks` 68 -> 66) still regress by design: a new member appeared. Left: the consumers fix the rows (OrchestrANT has nine, OmniAccelerANT three, OxidANT three, AccelerANTgine one, the fleet two shared facts).
 - [ ] **Renovate dependency dashboards in 11 repos** [S]. Kept open on the owner's decision of 2026-12-03. Renovate recreates them when they are closed.
-- [ ] **#537 BeschleunigerBallett `Linux x64 · build + test` red on 80a7121b** [S]. The newest develop run (a2e5a226) is in progress. The issue closes when its job passes.
 
 **Done 2026-12-02 and 03:** the NAS copies retry three times, a minute apart (#520). The probes of the Caddy pages check Caddy's root (#521; live, all five pages verify). The Prometheus and Loki copies join the weekly backup (#498). The arm64 gate fixture no longer depends on the host's loader (#523). The duplicate sccache test helper is gone (#509).

@@ -74470,5 +74470,69 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-libcamera-libdir.sh",
   "why": "the media smoke must check the plugin, not only define the check"
+ },
+ {
+  "id": "slim.ldd-missing",
+  "target": "linux/scripts/06-packaging/slim-closure.py",
+  "find": "        problems += [f\"{elf}: {name} not found\" for name in missing]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A library ldd cannot find must fail the slim closure, or the slim image ships a broken CPython."
+ },
+ {
+  "id": "slim.unowned-system-lib",
+  "target": "linux/scripts/06-packaging/slim-closure.py",
+  "find": "                problems.append(f\"{elf}: {path} belongs to no package and to none of our prefixes\")",
+  "replace": "                pass",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A system library no package owns would be missing from the slim image."
+ },
+ {
+  "id": "slim.empty-closure",
+  "target": "linux/scripts/06-packaging/slim-closure.py",
+  "find": "    if problems or not packages:",
+  "replace": "    if problems:",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A closure that found no distro library proves nothing."
+ },
+ {
+  "id": "slim.smoke-ldd-closure",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "  _is \"${missing}\" 0\n}\n_workspace_writable",
+  "replace": "  return 0\n}\n_workspace_writable",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "The ldd-closure row must fail on a missing library."
+ },
+ {
+  "id": "slim.smoke-no-toolchain",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "  _is \"${found}\" 0\n}",
+  "replace": "  return 0\n}",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A compiler on PATH breaks the slim image's subset promise."
+ },
+ {
+  "id": "slim.smoke-exit-status",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "[ \"${_slim_bad}\" -eq 0 ]\n",
+  "replace": "true\n",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A failed row must fail the slim-smoke gate."
+ },
+ {
+  "id": "slim.python-pin",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "_python_pin() { _is \"$(python3 -c 'import platform; print(platform.python_version())')\" \"${PYTHON_VERSION}\"; }",
+  "replace": "_python_pin() { true; }",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "The slim Python must be the versions.env pin."
+ },
+ {
+  "id": "slim.variant-refused",
+  "target": "linux/scripts/build-slim-image.sh",
+  "find": "  [ -z \"$(cross_variant)\" ] || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "The slim image derives from :latest only, never from a GPU variant."
  }
 ]

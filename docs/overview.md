@@ -225,6 +225,8 @@ does, and Windows keeps its lane qualifier.
 - The `:latest-cross` registry tags are gone. Republishing `:latest` left `:latest-cross` alone on
   the old index, and `ghcr-delete-tags.sh` deleted it and the three `:latest-cross-<arch>` wrappers.
   A lane still at `@main` fails at `docker pull`; move it to `@develop`.
+- `:latest-slim` is a subset of `:latest`. It is built only from the published index
+  ([`slim-image.md`](slim-image.md)).
 - A new variant = a new manifest tag. The manifest lane refuses to shrink a published index
   (`AGENTS.md` § Push and Publish Rules), so a partial run cannot drop an architecture from one.
 - Windows follows the variant rule for CUDA too. `Build-Buildkit.ps1 -Gpu` (`-Variant nvidia`)

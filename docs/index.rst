@@ -162,6 +162,7 @@ Common development targets:
    artifact-copy-completeness
    vulkan-foreign-arch-sdk
    consumer-image-contract
+   slim-image
    image-decisions
    gen1-riscv64-genai
    qnn-linux

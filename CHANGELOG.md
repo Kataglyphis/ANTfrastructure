@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — `:latest-slim` in source, the x86-64-v3 go, and backlog housekeeping
+
+- CON223: `linux/Dockerfile.slim` and `build-slim-image.sh` build `:latest-slim`, the toolchain-free subset
+  of `:latest`: the relocated CPython, `uv` and `git`, from each arch's child of the published index by
+  digest. `slim-closure.py` turns `ldd` into the package list; the `slim-smoke` target checks ten rows.
+  `CROSS_SLIM_IMAGE=1` runs it after the manifest lane. Not built yet ([`slim-image.md`](docs/slim-image.md)).
+- CON264, CON265: the owner gave the go for x86-64-v3 on both lanes. The baseline page and
+  `image-decisions.md` now say the Linux images carry it; the Windows image and the numbers wait for the chain.
+- Backlog: the backup-folder and #537 entries are gone (folder absent, issue closed). #364 stays open after
+  the 2026-12-07 run; the merge question has its read-only findings.
+
 ## 2026-12-07 — VP8 gates in the Windows smoke, and libcamera installs under lib on every Linux lane
 
 - CON241: the Windows smoke runs `vp8enc` with `webrtcsink`'s own settings through RTP into `vp8dec` and
