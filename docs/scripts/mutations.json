@@ -73806,5 +73806,29 @@
   "replace": "{ return release_build ? Level::Warning : Level::Debug; }",
   "test": "bash linux/scripts/tests/test-log-level.sh",
   "why": "A debug build keeps every message by default; a debug default drops the trace lines BeschleunigerBallett keeps today."
+ },
+ {
+  "id": "lib.cargo-license-stager-flag",
+  "target": "cmake/CargoLicenseStager.cmake",
+  "find": "list(APPEND _command --forbid-package \"${_package}\")",
+  "replace": "list(APPEND _command --forbid-packages \"${_package}\")",
+  "test": "bash linux/scripts/tests/test-cmake-cargo-license-stager.sh",
+  "why": "each forbidden glob must reach the stager under the flag it reads"
+ },
+ {
+  "id": "lib.cargo-license-stager-budget",
+  "target": "cmake/CargoLicenseStager.cmake",
+  "find": "if(DEFINED ARG_MAX_RUNTIME_PACKAGES)",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-cmake-cargo-license-stager.sh",
+  "why": "a consumer's runtime budget must reach the stager when it sets one"
+ },
+ {
+  "id": "lib.cargo-license-stager-path",
+  "target": "cmake/CargoLicenseStager.cmake",
+  "find": "../linux/scripts/06-packaging/stage-cargo-licenses.py\"",
+  "replace": "../linux/scripts/06-packaging/stage-cargo-licence.py\"",
+  "test": "bash linux/scripts/tests/test-cmake-cargo-license-stager.sh",
+  "why": "the module must name the stager the hub ships, not a path that does not exist"
  }
 ]

@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The Cargo licence stager's command comes from `cmake/CargoLicenseStager.cmake`
+
+- `cmake/CargoLicenseStager.cmake` (new) names the hub's `stage-cargo-licenses.py` (`kataglyphis_cargo_license_stager`)
+  and builds its command line from a consumer's workspace, root package, target, policy, output directory, forbidden
+  globs and runtime budget (`kataglyphis_cargo_license_command`). The lists stay in each consumer: BeschleunigerBallett's
+  `cmake/CargoLicenses.cmake`, and AccelerANTgine's `ThirdPartyNotices.cmake`, which takes the path only, because its
+  Python wrapper passes its own flags to the stager.
+- The stager's flags come in the order the consumers used before.
+- `linux/scripts/tests/test-cmake-cargo-license-stager.sh` pins the command's elements and the two refusals, and the
+  three new mutation recipes in `docs/scripts/mutations.json` each break it.
+- `docs/refactoring-backlog.md`: SH3 is done, so its entry leaves the open list.
+
 ## 2026-12-07 — The log levels gain trace, and a debug build keeps every message
 
 - `log_level.hpp` has a `trace` level below `debug`. A debug build's default is now trace, which is what

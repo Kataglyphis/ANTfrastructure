@@ -40,9 +40,6 @@ Shared so far in `shared/native/`: `install_paths.hpp`, `utf8_path.hpp`, `usable
 - [ ] **SH2** [M ★★] One MSVC runtime for the whole build: AccelerANTgine's `cmake/MsvcRuntime.cmake` pins every
       target under a directory, while BeschleunigerBallett sets `CMAKE_MSVC_RUNTIME_LIBRARY` in `ProjectOptions.cmake`.
       Merge into one hub module beside the `/MDd` strip.
-- [ ] **SH3** [M ★★] Third-party licence bundles: AccelerANTgine's `ThirdPartyNotices.cmake` and
-      BeschleunigerBallett's `ThirdPartyLicenses.cmake` and `CargoLicenses.cmake` collect the same kind of text.
-      One hub collector, with the lists staying in each consumer.
 - [ ] **SH4** [S ★] BeschleunigerBallett's `Test/commit/VulkanEngine/RepoFiles.hpp` reads with its own regular-file
       guard: take `file_read.hpp`. AccelerANTgine's test-only `kataglyphis_sha256.h` goes to `shared/native/` once a
       second consumer needs a digest.
