@@ -428,6 +428,20 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
       bash /tmp/fb/install-flet-build.sh
 
+# Both trees on every arch, riscv64's empty beside .flet-client-off. docs/consumer-image-contract.md#flets-desktop-and-web-client
+ENV FLET_VIEW_PATH=/opt/flet-client/linux
+ENV FLET_WEB_PATH=/opt/flet-client/web
+LABEL kataglyphis.step=flet-client
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-client.sh,target=/tmp/fc/install-flet-client.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-client-trim.py,target=/tmp/fc/flet-client-trim.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=/tmp/fc/flet-client.pubspec.lock,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    --mount=type=cache,target=/var/cache/flet-client-pub,id=flet-client-pub-${TARGETARCH} \
+    --mount=type=tmpfs,target=/tmp/fc-work \
+    set -euo pipefail; \
+    TMPDIR=/tmp/fc-work PUB_CACHE=/var/cache/flet-client-pub TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
+      bash /tmp/fc/install-flet-client.sh
+
 # Slang newer than the Vulkan SDK's (riscv64's from the android stage), and googletest's source. docs/consumer-image-contract.md#slangc-and-googletest
 LABEL kataglyphis.step=pinned-dev-tools
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-pinned-dev-tools.sh,target=/tmp/pdt/install-pinned-dev-tools.sh,ro \

@@ -311,6 +311,29 @@ t_assert_contains "${_out}" "report ('9.0.0', {})" "a report run moves nothing"
 t_assert_contains "${_out}" "'FLUTTER_COMMIT': '$(printf 'c%.0s' {1..40})'" "--write moves FLUTTER_COMMIT"
 t_assert_contains "${_out}" "same ('9.0.0', {})" "an up-to-date pin drags nothing"
 
+t_case "spec_flutter_riscv64_main: main stays pinned until stable holds the riscv64 engine, then the held row says switch back (offline)"
+_out="$(_bv_offline <<'PY'
+seen = []
+bv.read_env = lambda: {"FLUTTER_RISCV64_SUPPORT_COMMIT": "s" * 40, "FLUTTER_COMMIT": "c" * 40, "FLUTTER_VERSION": "9.0.0"}
+for status in ("diverged", "behind", "ahead", "identical"):
+    bv.http_json = lambda url, st=status: seen.append(url) or {"status": st}
+    print(status, bv.spec_flutter_riscv64_main("m" * 40))
+bv._report_row("FLUTTER_RISCV64_MAIN_COMMIT", "m" * 40, "stable-9.0.0", {}, {}, {"FLUTTER_RISCV64_MAIN_COMMIT"}, {}, False)
+print("none", repr(bv.held_note("FLUTTER_RISCV64_MAIN_COMMIT", "m" * 40, "n" * 40, {})),
+      repr(bv.held_note("X265_VERSION", "1", "stable-9.0.0", {})))
+print(seen[0])
+PY
+)"
+_m40="$(printf 'm%.0s' {1..40})"
+t_assert_contains "${_out}" "diverged ('${_m40}', {})" "a stable without the engine commit keeps the main pin"
+t_assert_contains "${_out}" "behind ('${_m40}', {})"
+t_assert_contains "${_out}" "ahead ('stable-9.0.0', {})" "a stable descending from it is the switch-back signal"
+t_assert_contains "${_out}" "identical ('stable-9.0.0', {})"
+t_assert_contains "${_out}" "HELD (bump:hold in versions.env); Flutter 9.0.0 holds the riscv64 engine: build riscv64 on FLUTTER_VERSION and drop FLUTTER_RISCV64_MAIN_COMMIT" \
+  "the held row itself names the switch-back"
+t_assert_contains "${_out}" "none '' ''" "no note while main is still needed, and none on another key's row"
+t_assert_contains "${_out}" "compare/$(printf 's%.0s' {1..40})...$(printf 'c%.0s' {1..40})" "compared support...stable, in that order"
+
 t_case "spec_ort_webgpu_dxc: DXC's latest release, its one dxc_<date>.zip, and that zip's SHA move together (offline)"
 _out="$(_bv_offline <<'PY'
 release = {"tag_name": "v1.9.2609", "assets": [{"name": n} for n in (

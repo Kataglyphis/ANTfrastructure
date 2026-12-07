@@ -56,6 +56,7 @@ _consumer_contract_symptom() {
     [mingw]='OxidANT'"'"'s clippy-windows.sh apt-installs mingw and adds the target as root, which the uid-1001 lane container cannot'
     [esp32]='OmniAccelerANT'"'"'s firmware build bootstraps espup'"'"'s Xtensa toolchain and espflash into a volume, and its ESP32-S3-EYE app builds in a separate espressif/idf image'
     [flet-build]='flet build apk pip-installs flet-cli into a read-only venv and fetches Flutter, a JDK and CPython for Android at build time'
+    [flet-client]='flet_desktop downloads Flet'"'"'s stock client, built on Flet'"'"'s own Flutter with all its extensions, and flet-web serves the client in its wheel'
   )
   printf '%s' "${symptoms[${1:-_unknown}]:-no symptom recorded for this row}"
 }
@@ -421,6 +422,8 @@ _consumer_contract_exempt() {
     arm64:mingw|riscv64:mingw) return 0 ;;
     # The Android SDK, and with it Flet's Android build, ship on amd64 only.
     arm64:flet-build|riscv64:flet-build) return 0 ;;
+    # Flutter has no riscv64 engine (CON70), so the client is not built there.
+    riscv64:flet-client) return 0 ;;
     # esp-rs publishes Xtensa toolchains for x86_64 and aarch64 Linux only.
     riscv64:esp32) return 0 ;;
     *) return 1 ;;
@@ -432,7 +435,7 @@ _consumer_exempt_fact() {
   case "$1" in
     appimagetool) printf '%s' 'appimagetool-readable' ;;
     chrome|android-emulator|cargo-qa-tools) printf '%s' "$1" ;;
-    playwright|mingw|flet-build|esp32) printf '%s' "$1-present" ;;
+    playwright|mingw|flet-build|flet-client|esp32) printf '%s' "$1-present" ;;
     *)            printf '%s' 'flutter-sdk' ;;
   esac
 }
@@ -551,6 +554,15 @@ if command -v flet-build >/dev/null 2>&1 && [ ! -f /opt/android/.flet-build-off 
 else
   printf 'FACT flet-build-present no\nFACT flet-build none\n'
 fi
+_fv=no
+[ -x "${FLET_VIEW_PATH:-/nonexistent}/flet" ] && _fv=yes
+printf 'FACT flet-client-present %s\n' "${_fv}"
+case "${_fv}" in
+  yes) printf 'FACT flet-client %s ldd=%s web=%s\n' "$(cat "${FLET_VIEW_PATH}/../BUILD" 2>/dev/null)" \
+         "$(_yn sh -c 'l="$(ldd "$1" 2>&1)" && ! printf "%s" "${l}" | grep -q "not found"' _ "${FLET_VIEW_PATH}/flet")" \
+         "$(_yn sh -c '[ -s "$1/main.dart.wasm" ] && [ -s "$1/index.html" ]' _ "${FLET_WEB_PATH:-/nonexistent}")" ;;
+  *) printf 'FACT flet-client none\n' ;;
+esac
 # ESP-IDF's own hello_world for esp32s3, built offline with the image's toolchains (CON309).
 if [ -f /opt/esp32/env.sh ]; then
   _eh=no
@@ -579,6 +591,8 @@ _consumer_image_tool_want() {
     libsecret)    printf 'yes' ;;
     mingw)        printf 'pe=yes rust-std=yes' ;;
     flet-build)   printf '%s prereqs=ok' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" ;;
+    flet-client)  printf 'flet=%s flutter=%s extensions=none ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
+                    "$(_rt_versions_env_pin FLUTTER_VERSION)" ;;
     esp32)        printf 'espup=%s espflash=%s rust=%s idf=%s esp-who=%s hello=yes' "$(_rt_tool_pin ESPUP_VERSION | sed 's/^v//')" \
                     "$(_rt_tool_pin ESPFLASH_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_RUST_TOOLCHAIN_VERSION)" \
                     "$(_rt_tool_pin ESP_IDF_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_WHO_COMMIT | cut -c1-12)" ;;
@@ -615,7 +629,7 @@ _consumer_contract_row_verdict() {
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
-        auditwheel|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|esp32)
+        auditwheel|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|flet-client|esp32)
                        line="$(_consumer_image_tool_verdict "${row}" "${probe}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;

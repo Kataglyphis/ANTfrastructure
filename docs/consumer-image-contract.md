@@ -725,6 +725,7 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE built by `x86_64-w64-mingw32-gcc`, and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
 | `flet-build` | Flet's Android build prerequisites: libpython and the PyO3 config per ABI, the Rust Android targets, writable caches, the template | `FLET_BUILD_VERSION` | amd64 |
+| `flet-client` | Flet's desktop and web client built on the image's Flutter, its libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64 |
 | `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` built for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | amd64, arm64 |
 
 The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
@@ -830,10 +831,8 @@ without flet and flet-desktop. **riscv64 has none of it**:
 every `frontend` requirement is marked off riscv64, since Flet publishes no riscv64 client, so
 APP-PARITY records the absences and VENV-SET leaves the extra out of riscv64's contract.
 
-The Python side is complete; the desktop client is not. flet_desktop downloads Flet's stock
-Linux client on first start, and that client stops at `libsecret-1.so.0: cannot open shared
-object file`, which the image does not carry (CON105). The web view (`flet-web`) has no such
-dependency. A client built in the image on `FLUTTER_VERSION` is CON102.
+The clients come from the image too: `FLET_VIEW_PATH` and `FLET_WEB_PATH` name the ones built
+on `FLUTTER_VERSION` ([below](#flets-desktop-and-web-client)), so flet_desktop downloads nothing.
 
 ### The dartdoc guide renderer's parser
 
@@ -1892,6 +1891,37 @@ cached template:
 The app's own Python dependencies still come from PyPI and `pypi.flet.dev` unless a lane
 provides them. The wheelhouse only covers `flet` itself. Gradle and pub caches are writable by
 uid 1001. A build that needs a new Maven or pub package fetches it.
+
+## Flet's desktop and web client
+
+The package stage builds Flet's `client/` at `FLET_BUILD_VERSION` on the image's own Flutter,
+not on Flet's pin (owner decision, CON102). `06-packaging/install-flet-client.sh` does it on amd64
+and arm64:
+
+| what | where | from |
+| --- | --- | --- |
+| the desktop client, `flet` and its `lib/` | `$FLET_VIEW_PATH` (`/opt/flet-client/linux`) | `flutter build linux --release` |
+| the web client | `$FLET_WEB_PATH` (`/opt/flet-client/web`) | `flutter build web --wasm --release` |
+| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin and Flutter's `frameworkVersion` |
+
+- Core controls only. `flet-client-trim.py` drops every extension from `pubspec.yaml` and
+  `main.dart`, and refuses a client whose two files disagree. OrchestrANT's UIs need only core
+  controls, and the trimmed client links no libmpv, libsecret or GStreamer (37 MB).
+- The source archive is checked against `FLET_CLIENT_SOURCE_SHA256`. Its packages are locked in
+  `flet-client.pubspec.lock`, which carries a sha256 per package, and `pub get --enforce-lockfile`
+  refuses anything else. When `FLET_BUILD_VERSION` or `FLUTTER_VERSION` moves, regenerate the lock
+  in the image and review it: `bash install-flet-client.sh relock <out>`.
+- riscv64 builds nothing yet: both directories stay empty beside `.flet-client-off`, and the row
+  is exempt there. Flutter stable ships no riscv64 engine. Its main branch can cross-build one
+  from x64 (flutter/flutter#178712, config `ci/linux_release_riscv64`), but Google hosts no
+  artifacts, so riscv64 needs its own engine build (CON70).
+- **Main until stable, riscv64 only** (owner decision). riscv64's Flutter is the main commit
+  `FLUTTER_RISCV64_MAIN_COMMIT`, never a branch name; every other arch stays on `FLUTTER_VERSION`.
+  The pin is `bump:hold`. `bump_versions.py`'s report row compares `FLUTTER_RISCV64_SUPPORT_COMMIT`
+  (the PR's merge commit) with the stable `FLUTTER_COMMIT`. Once stable descends from it, the row
+  says so: build riscv64 on `FLUTTER_VERSION` and delete both keys.
+- Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
+  `FLET_VIEW_PATH` set connected on Impeller.
 
 ## DeepStream in `:latest-nvidia`
 

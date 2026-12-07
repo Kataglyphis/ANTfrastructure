@@ -35,6 +35,13 @@ def protoc_held_note(cur: str, env: dict[str, str]) -> str:
     return f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
 
 
+def held_note(key: str, cur: str, latest: str, env: dict[str, str]) -> str:
+    """The note a held row carries: PROTOC's derived pin, or the stable release that ends Flutter main's riscv64 pin."""
+    if key == "FLUTTER_RISCV64_MAIN_COMMIT" and latest.startswith("stable-"):
+        return f"; Flutter {latest[7:]} holds the riscv64 engine: build riscv64 on FLUTTER_VERSION and drop FLUTTER_RISCV64_MAIN_COMMIT"
+    return protoc_held_note(cur, env) if key == "PROTOC_VERSION" else ""
+
+
 def litert_protoc_hint(latest: str) -> str:
     """PROTOC_VERSION is slaved to LiteRT-LM; the note a newer LiteRT-LM row carries."""
     hint = "PROTOC_VERSION is SLAVED to this pin (bump:hold) — re-derive when bumping"

@@ -82,6 +82,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_deepstream,
     spec_deepstream_trt,
     spec_ffmpeg_tag_commit,
+    spec_flutter_riscv64_main,
     spec_flutter_rust_bridge,
     spec_gitleaks,
     spec_googletest,
@@ -123,6 +124,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     binaryen_assets,
     binaryen_release,
     derive_protoc_from_litert_lm,
+    held_note,
     litecore_version_from_litert,
     litert_lm_dawn_source_url,
     litert_lm_gpu_pins,
@@ -131,7 +133,6 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     nsis_version_from_tag,
     nsis_zip_sha256,
     protoc_from_protobuf_cmake,
-    protoc_held_note,
     qairt_version_from_litert,
     scoop_asset_sha256,
     scoop_manifest_assets,
@@ -358,9 +359,10 @@ SAFE: list[tuple[str, Spec, str]] = [
 
 
 REPORT: list[tuple[str, Spec]] = [
-    # What a datasource cannot do: paired extras, artifact gating, and PROTOC's derivation from LiteRT-LM.
+    # What a datasource cannot do: paired extras, artifact gating, and the held PROTOC and Flutter-main rows' notes.
     ("LITERT_LM_VERSION", spec_litert_lm),
     ("PROTOC_VERSION", _r("protocolbuffers/protobuf")),
+    ("FLUTTER_RISCV64_MAIN_COMMIT", spec_flutter_riscv64_main),
     # TF stopped publishing the libtensorflow C tarball, so gate on the artifact, not the tag.
     ("TENSORFLOW_C_VERSION", spec_tensorflow_c),
     # These drag hashes a datasource cannot compute, refreshed under --write-all.
@@ -646,8 +648,7 @@ def _report_row(
         print(f"{key:32} {cur:22} {latest:22} up to date")
         return
     if key in holds:
-        note = "HELD (bump:hold in versions.env)" + (protoc_held_note(cur, env) if key == "PROTOC_VERSION" else "")
-        print(f"{key:32} {cur:22} {latest:22} {note}")
+        print(f"{key:32} {cur:22} {latest:22} HELD (bump:hold in versions.env){held_note(key, cur, latest, env)}")
         return
     marker = "BUMP (--write-all)" if write_all else "BUMP (approved)" if approved(key) else "NEWER AVAILABLE"
     print(f"{key:32} {cur:22} {latest:22} {marker}")

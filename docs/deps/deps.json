@@ -664,6 +664,18 @@
               "spdx": "Apache-2.0"
             },
             {
+              "name": "Flet desktop and web client (built from client/, amd64 and arm64)",
+              "var": "FLET_BUILD_VERSION",
+              "url": "https://github.com/flet-dev/flet",
+              "license": "Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower)",
+              "spdx": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0",
+              "source": {
+                "kind": "bundle",
+                "url": "https://pub.dev/",
+                "note": "Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified."
+              }
+            },
+            {
               "name": "Flet's CPython for Android (amd64 image)",
               "var": "FLET_PYTHON_VERSION",
               "url": "https://github.com/flet-dev/python-build",

@@ -4202,8 +4202,8 @@
  {
   "id": "probe.jdk-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row ships an Android SDK with no JDK again: Gradle stops the whole lane and the gate says nothing"
  },
@@ -4242,16 +4242,16 @@
  {
   "id": "probe.appimagetool-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row lets an unreadable appimagetool ship again and the gate says nothing"
  },
  {
   "id": "probe.flatpak-row-asserted",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "dropping the row from the list is how a contract stops being asserted without anything looking broken: the gate still passes, and the seven missing runtimes cost every consumer run ~1.9 GB again"
  },
@@ -6834,8 +6834,8 @@
  {
   "id": "probe.ort-crate-env-row",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": " web-lane-tools chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": " web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": " web-lane-tools chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "G3 on the shipped Linux image: the row is the assertion"
  },
@@ -12686,8 +12686,8 @@
  {
   "id": "packaging.gtk4-contract-row-listed",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": " uv-cache-seed gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": " uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": " uv-cache-seed gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
   "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
   "why": "the shipped-image smoke would never check GTK 4 as uid 1001 (CON129)"
  },
@@ -12718,8 +12718,8 @@
  {
   "id": "probe.gnu-time-row-listed",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
-  "replace": " gtk4-dev auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build esp32\"",
+  "find": " gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": " gtk4-dev auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "without the row the shipped-image smoke never runs /usr/bin/time -v as the image user"
  },
@@ -71888,6 +71888,54 @@
   "why": "serious_python's Gradle unpacks every manifest ABI, so an unseeded armeabi-v7a tarball needs the network"
  },
  {
+  "id": "flet-build.client-trim-drops-extensions",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "    head = DEP_BLOCK.sub(\"\", head)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a client that keeps the extension path deps links libmpv, libsecret and GStreamer again, and pub cannot resolve it against the committed lock"
+ },
+ {
+  "id": "flet-build.client-trim-refuses-skew",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "    if imported != set(dropped) or len(rows) != len(dropped):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "main.dart importing an extension the pubspec no longer carries fails at compile time, deep in an image build"
+ },
+ {
+  "id": "flet-build.client-enforce-lockfile",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  fc_flutter \"${work}\" pub get --enforce-lockfile\n",
+  "replace": "  fc_flutter \"${work}\" pub get\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "pub would re-resolve past the committed lock, its packages then hashed by nothing pinned here"
+ },
+ {
+  "id": "flet-build.client-elf-arch",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  assert_elf_arch \"${bundle}/flet\" \"${arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "an arm64 image could ship an x86-64 client that fails only when a consumer opens a window"
+ },
+ {
+  "id": "flet-build.client-contract-row-listed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " mingw flet-build flet-client esp32\"",
+  "replace": " mingw flet-build esp32\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the shipped image would carry no proof that its client is the pinned Flet on FLUTTER_VERSION"
+ },
+ {
+  "id": "flet-build.client-contract-riscv64-exempt",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    riscv64:flet-client) return 0 ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "riscv64 has no Flutter engine, so its smoke would go red on a client nobody can build"
+ },
+ {
   "id": "docs-site.endpoint-generate-acts-stays-home",
   "target": "shared/web/javascript/endpoint-generate.mjs",
   "find": "    const { acts, ...wire } = tool;\n    return wire;",
@@ -74266,7 +74314,7 @@
  {
   "id": "runtime-gates.consumer-tools-exempt-rechecked-by-own-fact",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "    playwright|mingw|flet-build|esp32) printf '%s' \"$1-present\" ;;\n",
+  "find": "    playwright|mingw|flet-build|flet-client|esp32) printf '%s' \"$1-present\" ;;\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "an exemption re-checked by another row's fact can never go STALE"
@@ -74502,6 +74550,30 @@
   "replace": "minor = ",
   "test": "bash linux/scripts/tests/test-bump-approve.sh",
   "why": "an approved CPython minor must be looked up, not only its patches"
+ },
+ {
+  "id": "version-bump.flutter-riscv64-switch-back",
+  "target": "docs/scripts/bump_images.py",
+  "find": "    if cmp.get(\"status\") in (\"ahead\", \"identical\"):\n",
+  "replace": "    if cmp.get(\"status\") in (\"ahead\", \"identical\", \"diverged\", \"behind\"):\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the report would tell riscv64 to leave main for a stable release that lacks its engine"
+ },
+ {
+  "id": "version-bump.flutter-riscv64-held-note",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "    if key == \"FLUTTER_RISCV64_MAIN_COMMIT\" and latest.startswith(\"stable-\"):\n",
+  "replace": "    if key == \"FLUTTER_RISCV64_MAIN_COMMIT\" and latest.startswith(\"stable-\") and not latest:\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the held main pin would outlive the stable release that holds riscv64, with no row saying so"
+ },
+ {
+  "id": "version-bump.flutter-riscv64-held-row",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "HELD (bump:hold in versions.env){held_note(key, cur, latest, env)}",
+  "replace": "HELD (bump:hold in versions.env)",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the report's held row would drop the switch-back note even though the helper still computes it"
  },
  {
   "id": "renovate.approve-needs-sweep",

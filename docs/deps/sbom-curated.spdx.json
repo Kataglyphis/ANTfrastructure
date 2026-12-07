@@ -936,6 +936,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-a-94d73739",
+      "name": "Flet desktop and web client (built from client/, amd64 and arm64)",
+      "versionInfo": "1.1.4",
+      "downloadLocation": "https://pub.dev/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0",
+      "licenseConcluded": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://pub.dev/"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab",
       "name": "Flet's CPython for Android (amd64 image)",
       "versionInfo": "3.14.10",
@@ -3041,6 +3054,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-a-94d73739"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

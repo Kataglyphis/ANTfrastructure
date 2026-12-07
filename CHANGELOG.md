@@ -19,6 +19,22 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The Linux images build Flet's desktop and web client on FLUTTER_VERSION (CON102)
+
+- `06-packaging/install-flet-client.sh` builds Flet's `client/` at `FLET_BUILD_VERSION` in the package stage,
+  on amd64 and arm64: `flutter build linux` into `$FLET_VIEW_PATH`, `flutter build web --wasm` into `$FLET_WEB_PATH`.
+  riscv64 records `.flet-client-off` (CON70).
+- `flet-client-trim.py` drops every extension from `pubspec.yaml` and `main.dart` and refuses a client whose two
+  files disagree. The source archive is pinned by `FLET_CLIENT_SOURCE_SHA256`, and its packages by
+  `flet-client.pubspec.lock`, which `pub get --enforce-lockfile` holds.
+- Contract row `flet-client` checks the stamp against `FLET_BUILD_VERSION` and `FLUTTER_VERSION`, that the client's
+  libraries resolve, and that the web client is there. `deps.json` lists the client and its MPL-2.0 packages.
+- Run by hand on `:latest` amd64: the installer built both clients, and a Flet 1.1.4 app connected under xvfb.
+- `test-flet-client.sh` also ties the Windows arm64 store's flet wheels to `FLET_VERSION` (CON108).
+- CON70 is unblocked (owner): riscv64 takes Flutter main until a stable release holds the riscv64 engine
+  (flutter/flutter#178712). `FLUTTER_RISCV64_MAIN_COMMIT` pins main, `FLUTTER_RISCV64_SUPPORT_COMMIT` the merge,
+  and `bump_versions.py`'s report row flags the switch-back. The engine build itself is still open.
+
 ## 2026-12-07 — The Intel probe is tracked and tested (CON257)
 
 - `linux/scripts/intel_accel_probe.py` replaces the lost scratch probe. It reports device nodes,

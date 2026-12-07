@@ -647,3 +647,14 @@ def spec_windows_ltsc(cur: str) -> SpecResult:
             print(f"  note: MCR serves ltsc{newest}; --approve WINDOWS_LTSC moves it with WINDOWS_BASE_DIGEST")
         return cur, {}
     return newest, {"WINDOWS_BASE_DIGEST": bv.mcr_manifest_digest("windows/servercore", f"ltsc{newest}")}
+
+
+def spec_flutter_riscv64_main(cur: str) -> SpecResult:
+    """The pinned Flutter main commit, or "stable-<FLUTTER_VERSION>" once that stable holds the riscv64 engine commit."""
+    env = bv.read_env()
+    support, stable = env["FLUTTER_RISCV64_SUPPORT_COMMIT"], env["FLUTTER_COMMIT"]
+    cmp = bv.http_json(f"https://api.github.com/repos/flutter/flutter/compare/{support}...{stable}")
+    # ahead or identical: the stable commit descends from the riscv64 engine commit.
+    if cmp.get("status") in ("ahead", "identical"):
+        return f"stable-{env['FLUTTER_VERSION']}", {}
+    return cur, {}

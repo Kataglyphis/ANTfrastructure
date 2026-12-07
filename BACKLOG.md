@@ -746,21 +746,19 @@ Flet's `client/` sources on this hub's `FLUTTER_VERSION`, not on Flet's own pin 
 owner carries the breakage that costs.
 
 - [ ] **CON102 — Flet's desktop and web client, built in the images on `FLUTTER_VERSION`** [L, ★★★].
-      Probe 2026-10-19 on `:latest` (amd64, Flutter 3.47.7 against Flet's 3.44.8, Flet v1.0.4):
-      the same analyzer findings bar one `use_super_parameters` info, core `flet` 91/91 tests,
-      the client builds for `linux` and `web` and starts under xvfb on Impeller. The first
-      breakage to expect is core `flet`'s `cacheExtent`/`onReorder`, deprecated in Flutter 3.44.
-      1. Core controls only: both OrchestrANT UIs use `RawImage`, canvas, `DataTable` and
-         `ProgressBar`, so the client drops all 19 extensions (their path deps in
-         `client/pubspec.yaml`, their imports and `Extension()` rows in `lib/main.dart`; keep the
-         dev_dependencies). That also drops libmpv, libsecret and GStreamer from the client. A
-         build trimmed to charts and datatable2 linked only window_manager, screen_retriever,
-         pasteboard, url_launcher and dartjni (37 MB bundle).
-      2. Linux amd64 and arm64 in `:latest`, Windows x64 in `:winamd64`, Windows arm64 natively
-         on `windows-11-arm` (Flutter cannot cross-build it, flutter/flutter#62597; OmniAccelerANT's
-         `windows-arm64.yml` does the same), and the web client once. riscv64 waits on CON70.
-      3. Never run yet: any Windows build (the dev host has no Visual Studio) and any arm64 build.
-- [b] **CON104 — the app bundles ship the Flet client** [M, ★★]. Blocked on CON102.
+      **Linux in source 2026-12-07:** `06-packaging/install-flet-client.sh` builds Flet's `client/` at
+      `FLET_BUILD_VERSION` in the package stage, all extensions dropped, its pub packages locked by
+      `flet-client.pubspec.lock`, on amd64 and arm64. `FLET_VIEW_PATH` and `FLET_WEB_PATH` name it, and
+      contract row `flet-client` checks it. Run by hand on `:latest` amd64 (Flutter 3.50.1): both builds,
+      a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. Left:
+      1. A chain: row `flet-client` OK on amd64 and arm64, and the time arm64's two builds take under QEMU.
+      2. Windows x64 in `:winamd64`, Windows arm64 natively on `windows-11-arm` (Flutter cannot
+         cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same).
+         Never run yet: the dev host has no Visual Studio.
+      3. riscv64 waits on CON70's engine, built from the pinned Flutter main commit.
+- [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. The Linux side can start: CON102's
+      Linux client is in source (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client, riscv64
+      on CON70's engine.
       OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
       to OpenCV's window there (OrchestrANT `AGENTS.md` § 4). With CON102:
       1. A `packaging/app.json` key that copies the client into the bundle and sets
@@ -791,15 +789,15 @@ owner carries the breakage that costs.
       and FastAPI on amd64 and arm64, absent by decision on riscv64. The published `:winamd64` (`3189832e…`, revision
       c9ef6ccc) predates the gate. Done when a default-lane torch stage prints `frontend extra installed: flet …,
       flet-desktop …`.
-- [b] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Blocked on CON102, and on a
-      UI that needs a widget Flet lacks (owner, 2026-10-19). OrchestrANT's Flet UIs take
+- [b] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Blocked on a UI that needs a
+      widget Flet lacks (owner, 2026-10-19); CON102's client build is in source. OrchestrANT's Flet UIs take
       ANThology's look from Python alone (Material 3, `color_scheme_seed` green accent) and use
       only core controls, so nothing wraps ANThology yet. When something does (its markdown page,
       openable image or pie chart are the likely first):
       1. A `flet-anthology` extension package: per widget, a Python control class and a Dart
          wrapper that reads the fields and returns the ANThology widget; events go back through
          `triggerEvent`.
-      2. ANThology pinned where the client is built (CON102's build, so here, the way
+      2. ANThology pinned where the client is built (`install-flet-client.sh`, so here, the way
          OmniAccelerANT pins it: a submodule and a pubspec `path:` dependency), not in
          OrchestrANT, which compiles no Dart.
       3. Its Flutter floor stays at or below `FLUTTER_VERSION` (3.44.0 in its pubspec today).
@@ -2474,19 +2472,23 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       -lgcc_s_asneeded` and `-latomic_asneeded` (OrchestrANT 31fcdd0, `fix_cmake_link`). GCC 16.2 asks for those
       linker scripts and the image has none. The fix is in the image, and only a rebuild proves it.
 
-- [b] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's riscv64 lane** [L, ★]. CON48's
-      riscv64 consumer lanes (OxidANT, AccelerANTgine, BeschleunigerBallett) cross-build on
-      amd64 and test under QEMU since 2026-10-01. OmniAccelerANT has none, because no image
-      carries a riscv64 Flutter. Checked 2026-10-06:
-      - Flutter publishes no `linux-riscv64` engine or tool artifacts; flutter/flutter#99963
-        is open.
-      - Community builds exist: meta-flutter's Yocto recipes (riscv64 engine, `gen_snapshot`,
-        a newer LLVM than Flutter's stable one) and KDAB's industrialflutter port.
-      Owner decision 2026-11-03: this stays blocked on upstream flutter/flutter#99963, with
-      neither an engine built in the image nor a third-party binary. Until then
-      OmniAccelerANT's riscv64 coverage is OxidANT's and AccelerANTgine's own lanes.
-      Flet's Linux client for riscv64 (CON102) waits on the same engine; OrchestrANT's
-      `frontend` extra leaves riscv64 out until then.
+- [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
+      Owner decision 2026-12-07 lifts the block: Flutter main cross-builds a riscv64 Linux engine from
+      x64 (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`; the tool side is #178711). Stable
+      3.50.2 lacks it, and Google hosts no riscv64 artifacts. riscv64 uses main until stable holds it;
+      the other arches stay on `FLUTTER_VERSION`.
+      **In source 2026-12-07:** `FLUTTER_RISCV64_MAIN_COMMIT` (main `d2ed487e`, which contains the merge)
+      and `FLUTTER_RISCV64_SUPPORT_COMMIT`, both `bump:hold`. `bump_versions.py`'s report row says
+      when a stable release descends from the merge, the switch-back signal. Left:
+      1. The engine build: a gclient checkout of the pinned commit (DEPS fixes the rest), and
+         `et build -c ci/linux_release_riscv64` on amd64. Its config asks for `--rbe`, which needs
+         Google's remote build, so a local build drops it. The PR also names a SwiftShader patch for a
+         build on riscv64 itself. Decide where the engine lives (its own stage or a cache), and pin every
+         fetch that DEPS does not.
+      2. A riscv64 `flutter` tool on that commit, pointed at the local engine, then
+         `install-flet-client.sh` on riscv64 (it records `.flet-client-off` today) and OmniAccelerANT's lane.
+      3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
+         and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
 
 ## Open — Windows `:winamd64`
 
@@ -2615,7 +2617,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `PYTHON_WHEELS` had no Flet. The store carries the closure as `PYTEST_WINDOWS_ARM64_*`: `:winarm64` `f0a860fa…`
       (revision `946c1637e`) has flet and flet-desktop 1.0.5 and msgpack 1.2.4. OrchestrANT's `Stage-Arm64Tests.ps1`
       installs `flet flet-desktop`. **Pins moved 2026-12-02** to flet 1.1.4 (CON321), the version OrchestrANT's lock
-      holds. Left: a `:winarm64` carrying 1.1.4 and a device run without those skips.
+      holds. `test-flet-client.sh` holds the store's flet wheels at `FLET_VERSION`, the release the
+      image's client is built from. Left: a `:winarm64` carrying 1.1.4 and a device run without those skips.
 - [b] **CON30 — The `:winarm64` bundle** [L, ★]. Blocked on hardware and owner
       decisions.
       - The aarch64 ASan runtime ships in the bundle since 2026-10-03: VS 2026's MSVC
