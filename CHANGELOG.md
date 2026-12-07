@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The Intel probe is tracked and tested (CON257)
+
+- `linux/scripts/intel_accel_probe.py` replaces the lost scratch probe. It reports device nodes,
+  Vulkan devices, a VA-API encode per render node, GStreamer's `va` and `qsv` elements, OpenCV's
+  OpenCL and the provider an explicit ORT session really ran on, the OpenVINO plugin's devices and
+  the NPU included. `--expect intel` grades the baseline; `--facts` grades a recorded run.
+- New suite `test-intel-accel-probe.sh` with three fact fixtures and five mutation recipes.
+- Run in `:latest` `abb3030d…` on the build host's RTX 2080: no VA-API (a `0660` render node under
+  a rootless engine), Vulkan llvmpipe only, DNNL and WebGPU fall back to the CPU provider. The Intel
+  baseline still needs the owner's device.
+
 ## 2026-12-07 — `doc-dupes` compares passages within one page
 
 - CON303: the 19 same-page paragraph pairs over the threshold now have one owner each; the other copy is a

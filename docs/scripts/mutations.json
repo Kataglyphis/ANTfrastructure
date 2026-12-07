@@ -75030,5 +75030,45 @@
   "replace": "        if key in seen:",
   "test": "bash linux/scripts/tests/test-licence-source-offer.sh",
   "why": "distro packages share the archive URL and no revision; folding them would point one package at another's source"
+ },
+ {
+  "id": "intel-gpu.probe-vaapi-intel-vendor",
+  "target": "linux/scripts/intel_accel_probe.py",
+  "find": "    if not any(v[\"vendor\"] == INTEL and v[\"encode\"] == \"PASS\" for v in facts[\"vaapi\"]):\n",
+  "replace": "    if not any(v[\"encode\"] == \"PASS\" for v in facts[\"vaapi\"]):\n",
+  "test": "bash linux/scripts/tests/test-intel-accel-probe.sh",
+  "why": "An AMD or NVIDIA render node that encodes must not pass the Intel baseline."
+ },
+ {
+  "id": "intel-gpu.probe-qsv-elements",
+  "target": "linux/scripts/intel_accel_probe.py",
+  "find": "    if not facts[\"gst\"].get(\"qsv\"):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-intel-accel-probe.sh",
+  "why": "Quick Sync must register GStreamer elements before the Intel baseline passes."
+ },
+ {
+  "id": "intel-gpu.probe-vulkan-intel-vendor",
+  "target": "linux/scripts/intel_accel_probe.py",
+  "find": "    if not any(d[\"vendor\"] == INTEL for d in facts[\"vulkan\"] or []):\n",
+  "replace": "    if not facts[\"vulkan\"]:\n",
+  "test": "bash linux/scripts/tests/test-intel-accel-probe.sh",
+  "why": "Only an Intel Vulkan device counts; llvmpipe or another vendor's must not."
+ },
+ {
+  "id": "intel-gpu.probe-expect-exit-code",
+  "target": "linux/scripts/intel_accel_probe.py",
+  "find": "    return (1 if problems else 0), ",
+  "replace": "    return 0, ",
+  "test": "bash linux/scripts/tests/test-intel-accel-probe.sh",
+  "why": "--expect intel must exit non-zero when the baseline does not hold."
+ },
+ {
+  "id": "intel-gpu.probe-cpu-fallback",
+  "target": "linux/scripts/intel_accel_probe.py",
+  "find": "    return \"PASS\" if wanted in ep.get(\"used\", []) else \"FALLBACK\"\n",
+  "replace": "    return \"PASS\"\n",
+  "test": "bash linux/scripts/tests/test-intel-accel-probe.sh",
+  "why": "The CPU provider standing in for a requested EP is a fallback, never a pass."
  }
 ]

@@ -1,0 +1,24 @@
+{
+ "nodes": [
+  {"path": "/dev/dri/renderD128", "kind": "render", "mode": "0666", "vendor": "0x8086", "driver": "xe"},
+  {"path": "/dev/accel/accel0", "kind": "accel", "mode": "0666", "vendor": "0x8086", "driver": "intel_vpu"}
+ ],
+ "vulkan": [
+  {"vendor": "0x8086", "name": "Intel(R) Graphics (LNL)", "driver": "Intel open-source Mesa driver", "type": "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU"}
+ ],
+ "vaapi": [
+  {"node": "/dev/dri/renderD128", "vendor": "0x8086", "driver": "Intel iHD driver for Intel(R) Gen Graphics - 26.1.2 ()", "encode_profiles": 3, "encode": "PASS", "detail": ""}
+ ],
+ "gst": {"va": 21, "qsv": 9},
+ "opencl": {"status": "PASS", "have": true, "vendor": "Intel(R) Corporation", "device": "Intel(R) Graphics", "tapi": "PASS"},
+ "ort": {"status": "PASS", "version": "1.31.1", "available": ["CPUExecutionProvider"],
+  "devices": [
+   {"ep": "OpenVINOExecutionProvider", "type": "GPU", "vendor_id": "0x8086"},
+   {"ep": "OpenVINOExecutionProvider", "type": "NPU", "vendor_id": "0x8086"}
+  ],
+  "eps": [
+   {"ep": "CPUExecutionProvider", "registered": ["CPUExecutionProvider"], "used": ["CPUExecutionProvider"]},
+   {"ep": "OpenVINOExecutionProvider:GPU", "registered": ["OpenVINOExecutionProvider", "CPUExecutionProvider"], "used": ["OpenVINOExecutionProvider"]},
+   {"ep": "OpenVINOExecutionProvider:NPU", "registered": ["OpenVINOExecutionProvider", "CPUExecutionProvider"], "used": ["OpenVINOExecutionProvider"]}
+  ]}
+}

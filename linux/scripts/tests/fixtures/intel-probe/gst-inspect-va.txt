@@ -1,0 +1,12 @@
+Plugin Details:
+  Name                     va
+  Description              VA-API codecs plugin
+  Version                  1.29.0
+
+  vaav1dec: VA-API AV1 Decoder
+  vah264dec: VA-API H.264 Decoder
+  vah264enc: VA-API H.264 Encoder
+
+  3 features:
+  +-- 3 elements
+

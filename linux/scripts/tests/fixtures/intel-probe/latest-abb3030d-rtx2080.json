@@ -1,0 +1,84 @@
+{
+ "nodes": [
+  {
+   "path": "/dev/dri/card1",
+   "kind": "card",
+   "mode": "0660",
+   "vendor": "0x10de",
+   "driver": "nvidia"
+  },
+  {
+   "path": "/dev/dri/renderD128",
+   "kind": "render",
+   "mode": "0660",
+   "vendor": "0x10de",
+   "driver": "nvidia"
+  }
+ ],
+ "vulkan": [
+  {
+   "vendor": "0x10005",
+   "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+   "driver": "llvmpipe",
+   "type": "PHYSICAL_DEVICE_TYPE_CPU"
+  }
+ ],
+ "vaapi": [
+  {
+   "node": "/dev/dri/renderD128",
+   "vendor": "0x10de",
+   "driver": "absent",
+   "encode_profiles": 0,
+   "encode": "FAIL",
+   "detail": "Error parsing global options: Invalid argument"
+  }
+ ],
+ "gst": {
+  "va": 0,
+  "qsv": 0
+ },
+ "opencl": {
+  "status": "ABSENT",
+  "have": false
+ },
+ "ort": {
+  "status": "PASS",
+  "version": "1.31.1",
+  "available": [
+   "DnnlExecutionProvider",
+   "XnnpackExecutionProvider",
+   "CPUExecutionProvider",
+   "WebGpuExecutionProvider"
+  ],
+  "eps": [
+   {
+    "ep": "CPUExecutionProvider",
+    "registered": [
+     "CPUExecutionProvider"
+    ],
+    "used": [
+     "CPUExecutionProvider"
+    ]
+   },
+   {
+    "ep": "DnnlExecutionProvider",
+    "registered": [
+     "CPUExecutionProvider"
+    ],
+    "used": [
+     "CPUExecutionProvider"
+    ]
+   },
+   {
+    "ep": "WebGpuExecutionProvider",
+    "registered": [
+     "CPUExecutionProvider"
+    ],
+    "used": [
+     "CPUExecutionProvider"
+    ]
+   }
+  ],
+  "devices": []
+ }
+}

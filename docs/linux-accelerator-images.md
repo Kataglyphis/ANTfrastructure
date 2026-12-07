@@ -2251,6 +2251,30 @@ Intel's GPU user space is the free build, in every amd64 image. The package stag
 - **Not there yet.** OpenVINO, its ONNX Runtime provider and the NPU driver (CON260); PyTorch on
   Intel GPUs (CON261, postponed).
 
+### The Intel probe
+
+The probe reports what a host or an image sees, one tab-separated fact per line. It lists the DRM
+and accel nodes with their mode, vendor and driver, and the Vulkan devices. Per render node it
+reads the VA driver and runs one short H.264 VA-API encode. It counts the elements of GStreamer's
+VA and Quick Sync plugins and reads OpenCV's OpenCL state. From a hand-encoded model it runs one
+explicit ONNX Runtime session per provider and reads from the profile which provider ran the node.
+The CPU provider standing in is a fallback, never a pass. With the OpenVINO plugin EP it lists that
+plugin's devices, the NPU included, and runs a session on each. A missing tool is a fact, never a
+crash, and every child has a timeout.
+
+```bash
+nerdctl run --rm --device /dev/dri --device /dev/accel \
+  -v "$PWD/linux/scripts/intel_accel_probe.py:/probe.py:ro" IMAGE \
+  python3 /probe.py --expect intel --record /tmp/facts.json
+```
+
+- A rootless engine needs render and accel nodes of mode 0666; the probe prints each mode.
+- Without an expectation it only reports. With `--expect intel` it fails unless an Intel render node
+  encodes, Quick Sync has elements and an Intel Vulkan device is listed.
+- `--facts` grades a recorded run again. The suite's fixtures hold the AMD host of CON257, a run of
+  the published image on an RTX 2080 host, and a synthetic Intel pass.
+- Not covered: it has never run on Intel hardware, and the Intel pass is synthetic.
+
 ## Hailo (in the standard image)
 
 HailoRT + `hailortcli` + the `hailonet` element + **TAPPAS** (`hailofilter`,

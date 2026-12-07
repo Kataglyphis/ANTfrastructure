@@ -271,21 +271,25 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
 - **Already open, and larger on every x86 CPU:** CON191 (`libdnnl.so.3`,
   still absent on `a106e548…`). An explicit WebGPU session on that image also falls back to the CPU
   provider (`DawnProcTable must be provided`); CON233's WebGPU work owns that.
-- **The scratch probes** sit untracked in `logs/reports/intel-amd-cpu-20261110/` on the build host.
+- **The scratch probes** were lost with `logs/reports/intel-amd-cpu-20261110/`; CON257's tracked probe replaces them.
 - **Owner decisions 2026-11-12:** Intel support ships in `:latest` amd64 (CON258 to CON260); the free VA
   driver; FFmpeg with `--enable-libvpl`; CON261 postponed indefinitely; CON263 is to be fixed; CON264 is
   raised to `x86-64-v3`. The owner's Intel machine is a CPU with integrated GPU and NPU, no Arc card:
   "the owner's device" below proves the iGPU and the NPU, and an Arc card stays unproven.
 
-- [ ] **CON257 — an Intel host baseline, and the probe as a preserved proof** [S, ★★]. The scratch
-      probe reports the device nodes, the Vulkan devices, one VA-API encode per render node, the element
-      counts of GStreamer's `va` and `qsv`, OpenCV's OpenCL state and the provider an explicit ORT session
-      really uses, from a hand-encoded model that needs no `onnx` module. On the AMD host: both render
-      nodes encode, `va` has 13 elements, `qsv` none, OpenCL is absent, WebGPU and DNNL fall back to the
-      CPU provider. Run it first, unchanged, on the owner's Intel device; then move it beside the preserved
-      proof workflows with fixtures for its pass and fail verdicts. A rootless engine needs `0666` render
-      nodes; the NPU needs `--device /dev/accel`. Done when an Intel baseline is recorded here and the
-      probe is tracked and tested.
+- [ ] **CON257 — an Intel host baseline, and the probe as a preserved proof** [S, ★★]. **The probe is
+      tracked and tested since 2026-12-07:** `linux/scripts/intel_accel_probe.py`, suite
+      `test-intel-accel-probe.sh`, five mutation recipes
+      ([§ The Intel probe](docs/linux-accelerator-images.md#the-intel-probe)). The scratch original was
+      lost, so it was rewritten from this entry, never run unchanged on Intel. It adds the NPU: the
+      `/dev/accel` nodes and the OpenVINO plugin EP's devices. The AMD host's 2026-11-10 numbers (both
+      render nodes encode, `va` 13 elements, `qsv` none, OpenCL absent, WebGPU and DNNL fall back to
+      the CPU provider) are a fixture, not re-read: the build host now carries an RTX 2080 and no AMD GPU.
+      Re-read there 2026-12-07 inside `:latest` `abb3030d…`: the render node is `0660` and closed
+      to the rootless user, so VA-API fails; Vulkan lists only llvmpipe; `va` and `qsv` 0 elements;
+      OpenCL absent; ORT 1.31.1's DNNL and WebGPU sessions fall back to the CPU provider. Left: run
+      `--expect intel` on the owner's Intel device, record the baseline here, and add its facts as a
+      fixture.
 - [ ] **CON258 — Intel video in `:latest` amd64: the VA driver and the QSV runtime** [S, ★★★]. The image
       has FFmpeg with `--enable-vaapi`, `libgstva.so`, `libgstqsv.so` and `libvpl2`, but its VA drivers are
       `radeonsi`, `r600`, `nouveau`, `d3d12` and `virtio_gpu` only, and no QSV runtime sits under the
