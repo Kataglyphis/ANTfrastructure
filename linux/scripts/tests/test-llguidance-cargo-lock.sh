@@ -160,6 +160,8 @@ t_assert_grep "${GA}" '--root-package llguidance --target "\$\{rust_target\}"'
 for f in stage-cargo-licenses.py cargo_license_tree.py; do
   t_assert_eq 5 "$(grep -c "source=linux/scripts/06-packaging/${f},target=/opt/scripts/06-packaging/${f},ro" "${ROOT}/linux/Dockerfile.android")"
 done
+# OxidANT's verify_chain_build wants the desktop chain's build path embedded on Android too.
+t_assert_grep "${GA}" '^GENAI_SRC=/opt/onnxruntime-genai$'
 t_assert_fails env ANDROID_ABI=armeabi-v7a ANDROID_API_LEVEL=34 bash "${GA}" /nonexistent /nonexistent
 
 t_case "Windows wiring: the source override and the check after the build"

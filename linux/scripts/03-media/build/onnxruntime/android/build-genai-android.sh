@@ -7,7 +7,8 @@ INSTALL_DIR="${2:?usage: build-genai-android.sh <ORT source dir> <install dir>}"
 : "${ANDROID_ABI:?ANDROID_ABI must be set (android-build-preamble.sh)}"
 : "${ANDROID_API_LEVEL:?ANDROID_API_LEVEL must be set}"
 UPSTREAM=/opt/scripts/upstream/llguidance
-GENAI_SRC=/opt/onnxruntime-genai-android
+# The desktop chain's build path: OxidANT's verify_chain_build wants it embedded, as on Linux.
+GENAI_SRC=/opt/onnxruntime-genai
 ORT_HOME=/opt/onnxruntime-genai-android-ort
 
 _ort_source_fetch_lib=/opt/scripts/03-media/onnxruntime/source-fetch.sh
