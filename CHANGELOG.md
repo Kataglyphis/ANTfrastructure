@@ -19,6 +19,24 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Linux packages carry GLib, the closure and DEB gates tighten, GPU images record their .deb hashes
+
+- CON175: the ELF closure's default system list is glibc and the GL dispatch libraries only. GLib,
+  GObject, gthread, X11, Xext, Xrender, ICE and SM now travel in the bundle, because a clean Ubuntu
+  26.04 has none of them. `test-elf-closure.sh` starts a GLib program with the host's GLib masked
+  under `bwrap`, and checks with `LD_DEBUG` that the bundled copy loads.
+- A dead DT_RUNPATH in a protected file now fails the walk, as a dead DT_RPATH already did.
+- CON188: an unversioned host symbol with no line in the exporter's symbols file fails the DEB scan.
+  A package with no symbols file, or no entry for the soname, fails it too. `regex` and `c++` patterns
+  now match as `dpkg-gensymbols` matches them, and set their version as the bound.
+- CON203/CON204: `gpu_vendor_debs.py`, bound alone into `Dockerfile.nvidia`'s TensorRT RUN and
+  `Dockerfile.amd`'s ROCm RUN, records each vendor package's `.deb` SHA256 from the signed index, or
+  from the staged TensorRT local-repo file. The package stage copies it into the provenance record
+  as `debs.tsv`, and the smoke gate fails a package without one.
+- CON227: [the inventory](docs/third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory)
+  of GPL parts beside the MSVC runtime. AccelerANTgine v0.0.4's x64 GPU ZIPs now ship FFmpeg's GPLv3
+  DLLs, with x264 and x265 linked, and carry FFmpeg's text but no x264 or x265 text or source archive.
+
 ## 2026-12-07 — Windows pins OpenSSL through the asset mirror, ships the rocm torch twin, and WINDOWS_LTSC gets a spec
 
 Owner decisions of 2026-12-07.

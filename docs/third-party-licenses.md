@@ -467,19 +467,26 @@ last copy, once per enabled stack. It writes `/usr/share/doc/kataglyphis-gpu-run
   `shipped` is `replaced` when the image holds other bytes there, as a cross build's sbsa runtime does.
 - `notices.tsv` and `notices/<package>/`: a copy of each licence, EULA, notice and copyright file
   the packages own, with its hash.
+- `debs.tsv`: the SHA256 of each package's `.deb`. The GPU layer records it while the vendor's
+  index is still there. Both GPU Dockerfiles run
+  [`gpu_vendor_debs.py`](../linux/scripts/06-packaging/gpu_vendor_debs.py) in their install RUN,
+  bound alone. It takes the hash from the signed index that apt checked the download against. A
+  package dpkg installed from a staged file, such as the TensorRT local repo, takes that file's hash.
+  A package with neither fails the RUN. So do two indexes that disagree.
 
 Links are read under the artifact, so an alternatives link names the artifact's file. The generator
-fails without an installed vendor package, a library shipped as packaged, or a notice text. The
+fails without an installed vendor package, a library shipped as packaged or a notice text. It also
+fails when a package has no `.deb` hash. The
 smoke gate's `gpu_provenance_verdict` (`check-gpu-runtime.sh`) re-reads the record in the image:
 
 - an enabled stack without its record, or a record without a package or notice, fails;
+- a package without its `.deb` SHA256 fails;
 - a notice copy, or a library recorded as shipped, that differs from its hash fails;
 - at least one recorded library must still match;
 - a record of a stack the image does not enable fails.
 
-What it does not cover. It names the package version, not the deb's hash. The GPU layer's apt
-lists sit in a cache mount and are gone by then, so a consumer looks the version up in the vendor's
-signed index. Files a cross build stages outside dpkg are not in the record. The record says what
+What it does not cover. Files a cross build stages outside dpkg, such as the sbsa runtime, are not
+in the record. The record says what
 the packages hold. It does not say which text applies to which binary. It grants no right to
 redistribute.
 
@@ -1226,6 +1233,24 @@ instead of shipping it avoids that question.
   reads the package's members, so it does not depend on the staging step having run.
   `Get-NsisSetupFileNames` lists an NSIS setup's members. The gate does not judge the terms. It does
   not check a setup's licence page either.
+
+### GPL parts beside the MSVC runtime (inventory)
+
+What the consumers' latest Windows releases ship next to the MSVC runtime. Every `.dll`, `.exe` and
+`.pyd` of each release ZIP was read. This is an inventory, not a legal judgement.
+
+| Release | GPL binaries beside the MSVC runtime | GPL texts and sources it carries |
+|---|---|---|
+| AccelerANTgine v0.0.4, x64 GPU ZIPs | FFmpeg n9.0.2's six DLLs in `bin/`, GPLv3 or later, with x264 and x265 linked | FFmpeg's GPL text only; no x264 or x265 text, no source archive |
+| AccelerANTgine v0.0.4, x64 CPU and arm64 ZIPs | none | none needed |
+| BeschleunigerBallett v1.7.1, x64 and arm64 ZIPs | none | none needed |
+| OrchestrANT v0.0.32 | the image's FFmpeg n9.0.2 under `cv2/bin`, with x264 linked | none for FFmpeg, x264 or x265 |
+| OxidANT v2.3.4, OmniAccelerANT v2.2.1 | none | none needed |
+
+OrchestrANT also carries two bundled GPL texts that are choices or exceptions: Pillow's FreeType
+FTL/GPL choice and NumPy's GCC runtime exception. Only the ZIPs were opened, not the MSI, MSIX or
+NSIS setups. What a release must carry is
+[the FFmpeg source offer](consumer-image-contract.md#the-ffmpeg-source-offer).
 
 ### The NSIS setup's compressor
 

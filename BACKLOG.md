@@ -1075,8 +1075,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `GLIBCXX_3.4.32` gives `libstdc++6 (>= 13.1)` from the installed symbols file. **Per-symbol minimums are in
       source** (2026-12-07, `python_app_deb_dynsym.py`): unversioned references are tied to the first host library
       that exports them, and each symbol's own symbols-file line raises the bound; compiled fixtures and the host's
-      real GLib prove it. **Left:** a fresh AMD and CPU package build that shows the GLib bound, and the loader's
-      global scope (a bundled exporter earlier in it is not modelled). On 2026-10-30 the retained OrchestrANT AMD candidate's
+      real GLib prove it. **Strict since 2026-12-07:** an unversioned host symbol with no symbols-file line fails the
+      scan, also when the package has no symbols file or no entry for the soname; `regex` and `c++`
+      patterns count as the line. **Left:** a fresh AMD and CPU package build that passes the strict scan
+      (since CON175 GLib travels, so its bound no longer applies), and the loader's global scope (a
+      bundled exporter earlier in it is not modelled). On 2026-10-30 the retained OrchestrANT AMD candidate's
       bundled `libgstreamer-1.0.so.0` used the host's `libgobject-2.0.so.0` and `libglib-2.0.so.0`, whose exports are
       unversioned; Debian's symbol metadata derived `libglib2.0-0t64 (>= 2.81.1)` and the scanner still declares it
       unversioned. This needs the ELF's undefined symbols, the loader-visible export check and the scope findings
@@ -1336,11 +1339,13 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       In source: the package stage records the NVIDIA packages from the artifact's dpkg
       database (version, source, the hash of each shared object it ships, a copy of each notice
       text) under `/usr/share/doc/kataglyphis-gpu-runtime/nvidia`, and the smoke gate re-hashes it
-      ([§ GPU runtime provenance](docs/third-party-licenses.md#gpu-runtime-provenance)). A run
+      ([§ GPU runtime provenance](docs/third-party-licenses.md#gpu-runtime-provenance)).
+      **Since 2026-12-07** each package's `.deb` SHA256 is recorded too (`debs.tsv`): `gpu_vendor_debs.py`
+      reads it from the signed index in the GPU layer's install RUN, and the smoke gate fails a package
+      without one. A chain still has to show it in a shipped image. A run
       against this host's CUDA 13.2 packages found 94 packages, 550 libraries and 88 notice texts.
       Still to prove on an nvidia chain: the record in a shipped image, and the cross arm64 case,
-      whose staged sbsa runtime is outside dpkg and so outside the record. The deb hash is not
-      recorded. Runtime closure, driver boundary and redistribution rights stay open as below.
+      whose staged sbsa runtime is outside dpkg and so outside the record. Runtime closure, driver boundary and redistribution rights stay open as below.
       On 2026-10-31, the cached Linux ARM NVIDIA image child
       `sha256:6cc1a6744b88cb0e4e031c79e1a0e8bcf9d7e0277f8fac63686b5a59368f5d11`
       contained CUDA 13.4 and cuDNN 9.27. Its chain CUDA ONNX Runtime provider directly
@@ -1390,6 +1395,9 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       In source: the package stage records the AMD packages from the artifact's dpkg database
       under `/usr/share/doc/kataglyphis-gpu-runtime/amd`, and the smoke gate re-hashes it
       ([§ GPU runtime provenance](docs/third-party-licenses.md#gpu-runtime-provenance)).
+      **Since 2026-12-07** each package's `.deb` SHA256 is recorded too (`debs.tsv`): `gpu_vendor_debs.py`
+      reads it from the signed index in the GPU layer's install RUN, and the smoke gate fails a package
+      without one. A chain still has to show it in a shipped image.
       `pristine=no` marks a package file the MIGraphX build changed. Still to prove on a rocm
       chain: that the amdrocm packages own notice texts (the package stage fails if not), and the
       record's size. Files the MIGraphX source build adds belong to no package, so their notices
@@ -2994,6 +3002,11 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       Linux's git fallback must land on the commit; `spec_ffmpeg_tag_commit` moves both after Renovate. It re-keys
       the Linux compiler image and the Windows FFmpeg stage, so it landed with a rebuild. Not run: a real FFmpeg build
       on either lane. CON227 stays open for the legal question beside the MSVC runtime.
+      **Inventory 2026-12-07** ([third-party-licenses.md § GPL parts beside the MSVC runtime](docs/third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory)):
+      AccelerANTgine v0.0.4's x64 GPU ZIPs ship FFmpeg n9.0.2's GPLv3 DLLs in `bin/` beside the MSVC
+      runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
+      no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
+      app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
 - [ ] **CON229 — every Windows compile through a cache** [M, ★★★]. Owner requirement (2026-11-05: everything is cached). The hub's sccache build (0.19.0+965c019.pr2809) carries the #2862 fix, so ORT's `onnxruntime_providers_cuda_llm` no longer runs nvcc bare.
   Later measurement, 2026-11-15: the complete `d9f129af` CUDA repeat has 6,304
   primary hits, including 605 NVCC hits, zero misses/cache errors/compiler failures
@@ -3098,16 +3111,17 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       images, and contract row `appimage-inspect`. Left: the next chain's `OK appimage-inspect` on three arches.
 
 - [ ] **CON175 — prove Linux package system-library dependencies on a clean host** [M, ★★].
-      On 2026-10-30 an AccelerANTgine AMD CPack prototype passed the image's ELF walk but its
-      archive failed on clean Ubuntu 26.04 because `libgobject-2.0.so.0` was absent. The shared
-      closure's default system allowlist excludes GLib/GObject from the bundle while that
-      consumer's declared Debian dependencies cover only `libc6` and `libegl1`; the existing CPU
-      package may have the same gap. A scratch `--no-default-system` closure that bundled those
-      libraries started on the clean host with only the declared EGL dependency, under both host
-      and bundled glibc. Reproduce against the recorded CPU and GPU consumers, choose and document
-      whether to bundle or declare each dependency, and gate finished tar/deb/AppImage artifacts
-      on clean-host startup and inference. Do not treat libraries merely present in the build image
-      as proof that the installed package has them.
+      On 2026-10-30 an AccelerANTgine AMD CPack prototype failed on clean Ubuntu 26.04 because
+      `libgobject-2.0.so.0` was absent: the closure's default system list left GLib to the host, and
+      the package declared only `libc6` and `libegl1`. **In source 2026-12-07** (owner decision: bundle):
+      the default list is glibc and the GL dispatch libraries only, so GLib, GObject, gthread, X11, Xext,
+      Xrender, ICE and SM travel ([linux-build-basics.md § The default system list](docs/linux-build-basics.md#the-default-system-list)).
+      `test-elf-closure.sh` starts a GLib program with the host's GLib masked under `bwrap`.
+      **Left:** rebuild the recorded CPU and GPU consumer packages and start their tar, deb and AppImage,
+      with inference, on a clean Ubuntu 26.04 without GLib (the `clean-host-package-check` runner has it
+      installed, so it does not prove this). **Owner question:** the GL dispatch libraries (`libGL`,
+      `libEGL`, `libGLX`, `libOpenGL`) still stay with the host, as the driver boundary. A `.deb` must
+      declare their packages; a tarball or AppImage needs them on the host. Bundle them too, or keep them?
 
 - [ ] **CON146 — TVM's cross sysconfig export lags the wheelhouse's** [S, ★]. Found 2026-10-21 with
       CON114: `_tvm_target_python_sysconfig_export` (`tvm-python.sh`) still takes its triplet from

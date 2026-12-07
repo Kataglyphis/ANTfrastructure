@@ -13,16 +13,13 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gpu_vendor_debs as debs  # noqa: E402
+
 RECORD = PurePosixPath("/usr/share/doc/kataglyphis-gpu-runtime")
-# Maintainer domain or package name; either marks a package as the vendor's.
-VENDORS = {
-    "nvidia": (re.compile(r"@nvidia\.com"), re.compile(r"^(cuda-|libcudnn|libnccl|libnvinfer|libnvonnxparsers|tensorrt)")),
-    "amd": (re.compile(r"@amd\.com"), re.compile(r"^amdrocm")),
-}
 SHARED = re.compile(r"\.so(\.\d+)*$")
 NOTICE = re.compile(r"^(licen[cs]e|eula|notices?|copying|copyright|third[-_]?party[-_]?notices?)([-_.].*)?$", re.IGNORECASE)
 NOT_NOTICE = re.compile(r"\.(h|hpp|c|cc|cpp|py|cmake|json|sh)$", re.IGNORECASE)
-FIELDS = "${db:Status-Status}\t${Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\t${Maintainer}\n"
 
 
 class ProvenanceError(Exception):
@@ -63,16 +60,10 @@ def inside(root: Path, listed: str) -> tuple[PurePosixPath, bool]:
 
 def vendor_packages(args: argparse.Namespace) -> list[dict[str, str]]:
     """Installed packages whose maintainer or name marks them as the vendor's."""
-    by_maintainer, by_name = VENDORS[args.vendor]
-    rows = []
-    for line in query(args, "-W", "-f", FIELDS).splitlines():
-        status, package, version, arch, source, source_version, maintainer = (line.split("\t") + [""] * 7)[:7]
-        if status == "installed" and (by_maintainer.search(maintainer) or by_name.search(package)):
-            rows.append({"package": package, "version": version, "architecture": arch,
-                         "source": source or package, "source_version": source_version or version, "maintainer": maintainer})
+    rows = debs.vendor_packages(args.vendor, query(args, "-W", "-f", debs.FIELDS))
     if not rows:
         raise ProvenanceError(f"no installed {args.vendor} package: nothing to record")
-    return sorted(rows, key=lambda row: row["package"])
+    return rows
 
 
 def package_md5sums(root: Path, row: dict[str, str]) -> dict[str, str]:
@@ -116,9 +107,15 @@ def write(args: argparse.Namespace) -> None:
     if out.exists():
         raise ProvenanceError(f"{out} exists: the record is written once")
     out.mkdir(parents=True)
-    packages, libraries, notices = [], [], []
-    for row in vendor_packages(args):
+    packages, libraries, notices, hashes = [], [], [], []
+    vendor_rows = vendor_packages(args)
+    recorded = debs.read(args.root, args.vendor)
+    for row in vendor_rows:
         packages.append("\t".join(row[k] for k in ("package", "version", "architecture", "source", "source_version", "maintainer")))
+        key = (row["package"], row["version"], row["architecture"])
+        if key not in recorded:
+            raise ProvenanceError(f"the GPU stage recorded no .deb hash for {key[0]} {key[1]} ({key[2]})")
+        hashes.append("\t".join((*key, recorded[key])))
         found = record_package(args, row, out)
         libraries += found[0]
         notices += found[1]
@@ -129,15 +126,17 @@ def write(args: argparse.Namespace) -> None:
     for name, header, lines in (
             ("packages.tsv", "package\tversion\tarchitecture\tsource\tsource_version\tmaintainer", packages),
             ("libraries.tsv", "sha256\tpristine\tshipped\tpackage\tpath", libraries),
-            ("notices.tsv", "sha256\tpackage\tpath\tstored", notices)):
+            ("notices.tsv", "sha256\tpackage\tpath\tstored", notices),
+            ("debs.tsv", "package\tversion\tarchitecture\tsha256", hashes)):
         (out / name).write_text(header + "\n" + "".join(line + "\n" for line in sorted(lines)), encoding="utf-8")
     print(f"GPU-PROVENANCE {args.vendor}: {len(packages)} packages, {len(libraries)} shipped shared objects "
-          f"({sum(line.split(chr(9))[2] != 'yes' for line in libraries)} replaced), {len(notices)} notice texts -> {out}")
+          f"({sum(line.split(chr(9))[2] != 'yes' for line in libraries)} replaced), {len(notices)} notice texts, "
+          f"{len(hashes)} .deb hashes -> {out}")
 
 
 def arguments(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("vendor", choices=sorted(VENDORS))
+    parser.add_argument("vendor", choices=sorted(debs.VENDORS))
     parser.add_argument("--root", type=Path, default=Path("/"), help="the tree whose dpkg database installed the stack")
     parser.add_argument("--dest", type=Path, default=Path("/"), help="the image the stack was copied into")
     parser.add_argument("--dpkg-query", default="dpkg-query")
@@ -148,7 +147,7 @@ def main(argv: list[str]) -> int:
     args = arguments(argv)
     try:
         write(args)
-    except (ProvenanceError, OSError, subprocess.CalledProcessError, ValueError) as error:
+    except (ProvenanceError, debs.DebError, OSError, subprocess.CalledProcessError, ValueError) as error:
         print(f"GPU-PROVENANCE FAIL: {error}", file=sys.stderr)
         return 1
     return 0

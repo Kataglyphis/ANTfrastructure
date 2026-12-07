@@ -86,7 +86,7 @@ gpu_provenance_probe_script() {
 for v in nvidia amd; do
   d="/usr/share/doc/kataglyphis-gpu-runtime/${v}"
   [ -f "${d}/packages.tsv" ] || continue
-  echo "GPUR PROV_${v} $(tail -n +2 "${d}/packages.tsv" | grep -c .) $(tail -n +2 "${d}/notices.tsv" 2>/dev/null | grep -c .)"
+  echo "GPUR PROV_${v} $(tail -n +2 "${d}/packages.tsv" | grep -c .) $(tail -n +2 "${d}/notices.tsv" 2>/dev/null | grep -c .) $(tail -n +2 "${d}/debs.tsv" 2>/dev/null | grep -cE '[[:space:]][0-9a-f]{64}$')"
   while IFS=$'\t' read -r h _ _ s; do
     [ "$(sha256sum < "${d}/${s}" 2>/dev/null | cut -d' ' -f1)" = "${h}" ] || echo "GPUR PROVNOTICE_${v} ${s}"
   done < <(tail -n +2 "${d}/notices.tsv" 2>/dev/null)
@@ -263,15 +263,16 @@ gpu_tensorrt_sdk_verdict() {
 
 # <probe> <vendor> <1|2>: the vendor's record ships exactly with its stack, with its notices and shipped libraries as recorded. docs/third-party-licenses.md#gpu-runtime-provenance
 _gpu_provenance_vendor_verdict() {
-  local probe="$1" v="$2" row pkgs notices libs
+  local probe="$1" v="$2" row pkgs notices hashes libs
   row="$(_gpur "${probe}" "PROV_${v}")"
   if [ "$(_gpur_on "${probe}" "$3")" != true ]; then
     if [ -n "${row}" ]; then echo "BAD an image without the ${v} stack carries its provenance record"; fi
     return 0
   fi
   [ -n "${row}" ] || { echo "BAD no ${v} provenance record under /usr/share/doc/kataglyphis-gpu-runtime"; return 0; }
-  read -r pkgs notices <<< "${row}"
+  read -r pkgs notices hashes <<< "${row}"
   if [ "${pkgs:-0}" -gt 0 ]; then echo "OK the ${v} record names ${pkgs} packages"; else echo "BAD the ${v} record names no package"; fi
+  if [ "${hashes:-0}" -eq "${pkgs:-0}" ]; then echo "OK each ${v} package names its .deb SHA-256"; else echo "BAD ${hashes:-0} of ${pkgs:-0} ${v} packages name their .deb SHA-256"; fi
   if [ "${notices:-0}" -gt 0 ]; then echo "OK ${notices} ${v} notice texts ship"; else echo "BAD the ${v} record ships no notice text"; fi
   _gpur_bad_each "${probe}" "PROVNOTICE_${v}" "the ${v} notice copy " " differs from its recorded hash"
   _gpur_bad_each "${probe}" "PROVCHANGED_${v}" "" " differs from the ${v} package bytes it was recorded with"

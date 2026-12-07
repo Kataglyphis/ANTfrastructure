@@ -37611,8 +37611,8 @@
  {
   "id": "lib.deb-symbols-version-zero-is-a-bound",
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
-  "find": "    return (minimums | symbol_minimums(soname, refs, entry, origin)) - {\"0\"}\n",
-  "replace": "    return minimums | symbol_minimums(soname, refs, entry, origin)\n",
+  "find": "    return (minimums | symbols) - {\"0\"}\n",
+  "replace": "    return minimums | symbols\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "version 0 is Debian's mark for no minimum"
  },
@@ -73472,6 +73472,30 @@
   "why": "--check must refuse a finished bundle that still names a build host's directory"
  },
  {
+  "id": "packaging.elf-closure-protected-dead-runpath",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "    unresolved+=(\"${rel}: protected, and its DT_${tag} names ${dead} outside the bundle\")\n",
+  "replace": "    if [ \"${tag}\" = RPATH ]; then unresolved+=(\"${rel}: protected, and its DT_${tag} names ${dead} outside the bundle\"); fi\n",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "a protected file is never patched, so a build host's DT_RUNPATH in it ships and is searched on the target"
+ },
+ {
+  "id": "packaging.elf-closure-protected-dead-run-path",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "    unresolved+=(\"${rel}: protected, and its DT_${tag} names ${dead} outside the bundle\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "a protected file's dead run path must fail the closure, whichever tag carries it"
+ },
+ {
+  "id": "packaging.elf-closure-glib-travels",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "    'libGL.so.1' 'libEGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0'\n",
+  "replace": "    'libGL.so.1' 'libEGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0' 'libglib-2.0.so.0' 'libgobject-2.0.so.0'\n",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "a clean Ubuntu 26.04 has no GLib, so a package that leaves it to the host does not start (CON175)"
+ },
+ {
   "id": "packaging.python-relocate-scrub-keeps-build-path",
   "target": "linux/scripts/06-packaging/python-relocate.py",
   "find": "        keep = [e for e in entries if e.startswith((\"$ORIGIN\", \"${ORIGIN}\"))]\n",
@@ -73506,7 +73530,7 @@
  {
   "id": "lib.deb-symbols-missing-symbol-accepted",
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
-  "find": "        elif not node:\n            raise ValueError(f\"{origin} lists no symbol {name} for {soname}\")\n",
+  "find": "        elif not node:\n            raise ValueError(f\"{origin} lists no symbol {name} for {soname}, by name or pattern\")\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "an unversioned symbol the metadata lacks would leave the dependency unbounded without a word"
@@ -73514,10 +73538,50 @@
  {
   "id": "lib.deb-symbols-pattern-as-literal",
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
-  "find": "        if PATTERN_TAGS & set((match.group(1) or \"\").split(\"|\")):\n",
+  "find": "        if PATTERN_TAGS & tags:\n",
   "replace": "        if False:\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "a c++ or regex name is a pattern; read as a literal it hides that the symbol has no line of its own"
+ },
+ {
+  "id": "lib.deb-symbols-regex-pattern-ignored",
+  "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
+  "find": "        if \"regex\" in tags and re.search(pattern, f\"{name}@Base\"):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a symbol the symbols file names only through a regex pattern still takes that pattern's version"
+ },
+ {
+  "id": "lib.deb-symbols-cxx-pattern-on-c-name",
+  "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
+  "find": "        if \"c++\" in tags and name.startswith(\"_Z\") and pattern == f\"{demangled(name)}@Base\":\n",
+  "replace": "        if \"c++\" in tags and pattern == f\"{name}@Base\":\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "dpkg matches a c++ pattern only against a mangled name, so a C symbol it seems to name has no line"
+ },
+ {
+  "id": "lib.deb-symbols-no-entry-unversioned-accepted",
+  "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
+  "find": "    if entry is None:\n        unversioned_refs(soname, refs, origin)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "an unversioned host symbol of a soname the symbols file does not list has no bound and must fail (CON188)"
+ },
+ {
+  "id": "lib.deb-symbols-no-file-unversioned-accepted",
+  "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
+  "find": "            unversioned_refs(soname, refs.get(soname, set()), f\"{owner}, which installs no symbols file,\")\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a package without a symbols file cannot bound an unversioned symbol it exports, so the scan must fail (CON188)"
+ },
+ {
+  "id": "lib.deb-symbols-other-template-skips-lines",
+  "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
+  "find": "    symbols = symbol_minimums(soname, refs, entry, origin) if entry is not None else set()\n",
+  "replace": "    symbols = symbol_minimums(soname, refs, entry, origin) if entry is not None and entry.template == f\"{owner} #MINVER#\" else set()\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a template with alternatives still needs a line for every unversioned symbol, even though it sets no bound"
  },
  {
   "id": "lib.deb-dynsym-weak-raises-bound",
@@ -73801,7 +73865,7 @@
  },
  {
   "id": "gpu-runtime.provenance-installed-vendor-only",
-  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
   "find": "if status == \"installed\" and (",
   "replace": "if (",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
@@ -73922,10 +73986,82 @@
  {
   "id": "gpu-runtime.provenance-copy-companion",
   "target": "linux/Dockerfile.package",
-  "find": "linux/scripts/06-packaging/gpu-runtime-provenance.py linux/scripts/lib/log-bootstrap.sh /tmp/",
-  "replace": "linux/scripts/lib/log-bootstrap.sh /tmp/",
+  "find": "linux/scripts/06-packaging/gpu-runtime-provenance.py linux/scripts/06-packaging/gpu_vendor_debs.py linux/scripts/lib/log-bootstrap.sh /tmp/",
+  "replace": "linux/scripts/06-packaging/gpu-runtime-provenance.py linux/scripts/lib/log-bootstrap.sh /tmp/",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
-  "why": "the payload copier runs the generator, so the package stage must ship it beside it"
+  "why": "the payload copier runs the generator, and the generator imports the deb reader, so the package stage ships both beside it"
+ },
+ {
+  "id": "gpu-runtime.debs-missing-hash-accepted",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "    if missing:\n        raise DebError(",
+  "replace": "    if False:\n        raise DebError(",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a vendor package whose .deb no index or staged file names would ship without its provenance (CON203/CON204)"
+ },
+ {
+  "id": "gpu-runtime.debs-index-conflict-accepted",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "    if len(found) > 1:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "two repositories serving different bytes under one version leave the installed .deb unknown"
+ },
+ {
+  "id": "gpu-runtime.debs-staged-file-ignored",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "        if not sha and key in staged:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the TensorRT local-repo package is dpkg-installed from a staged file no index lists"
+ },
+ {
+  "id": "gpu-runtime.debs-other-version-accepted",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "        if fields.get(\"Package\") == package and fields.get(\"Version\") == version and \"SHA256\" in fields:\n",
+  "replace": "        if \"SHA256\" in fields:\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "only the paragraph of the installed version names the installed .deb"
+ },
+ {
+  "id": "gpu-runtime.provenance-unrecorded-deb-accepted",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "        if key not in recorded:\n            raise ProvenanceError(",
+  "replace": "        if False:\n            raise ProvenanceError(",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a vendor package the GPU stage did not hash would reach the shipped record without its .deb SHA-256"
+ },
+ {
+  "id": "gpu-runtime.provenance-deb-record-optional",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "    if not path.is_file():\n        raise DebError(",
+  "replace": "    if False:\n        raise DebError(",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "an artifact from a GPU stage that never ran the recorder must fail, not read as an empty record"
+ },
+ {
+  "id": "gpu-runtime.verdict-deb-hashes-unchecked",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  if [ \"${hashes:-0}\" -eq \"${pkgs:-0}\" ]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a shipped record whose packages lack their .deb SHA-256 must fail the smoke gate"
+ },
+ {
+  "id": "gpu-runtime.nvidia-records-debs",
+  "target": "linux/Dockerfile.nvidia",
+  "find": "    python3 -I /tmp/gpu_vendor_debs.py nvidia --deb /tmp/tensorrt-local-repo.deb\n",
+  "replace": "    true\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the NVIDIA layer is the last place the CUDA index is there to name each .deb"
+ },
+ {
+  "id": "gpu-runtime.amd-records-debs",
+  "target": "linux/Dockerfile.amd",
+  "find": "    python3 -I /tmp/gpu_vendor_debs.py amd\n",
+  "replace": "    true\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the ROCm RUN removes its sources, so only it can name each AMD .deb"
  },
  {
   "id": "lib.log-level-warning-name",

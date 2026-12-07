@@ -21,8 +21,8 @@ usage: elf-closure.sh --bundle DIR --lib-dir DIR [options]
   --reject-source-root DIR   fail rather than copy a library from this source tree
   --system SONAME-GLOB       the target provides it
   --exclude SONAME-GLOB      never bundled: the target's own copy is the one to load (libcamera)
-  --no-default-system        drop the built-in glibc and desktop graphics list, for a bundle that carries its C runtime
-  --relocatable              a run path entry outside the bundle is dead on the target: dropped, or refused in a protected DT_RPATH
+  --no-default-system        drop the built-in glibc and GL dispatch list, for a bundle that carries its C runtime
+  --relocatable              a run path entry outside the bundle is dead on the target: dropped, or refused in an unpatched file
   --library-path DIR[:DIR...] bundle-relative directories every launcher hands the loader; a library there resolves
   --no-runpath               copy only; the caller sets the RUNPATHs or the loader's --library-path
   --protect GLOB             never patch such a file; its libraries are preloaded instead (preload.list)
@@ -78,13 +78,12 @@ done
 mkdir -p "${LIB_DIR}"
 
 SYSTEM_SONAMES=()
-# glibc and the desktop graphics stack: what manylinux lets a wheel take from the system.
+# glibc and the GL dispatch libraries the host's driver plugs into; a clean host lacks GLib and X11, so they travel. See docs/linux-build-basics.md#the-default-system-list
 if [ "${DEFAULT_SYSTEM}" = true ]; then
   SYSTEM_SONAMES=(
     'libc.so.6' 'libm.so.6' 'libpthread.so.0' 'libdl.so.2' 'librt.so.1' 'libresolv.so.2' 'libutil.so.1'
     'libanl.so.1' 'libnsl.so.1' 'ld-linux*.so*'
-    'libGL.so.1' 'libEGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0' 'libX11.so.6' 'libXext.so.6' 'libXrender.so.1'
-    'libICE.so.6' 'libSM.so.6' 'libglib-2.0.so.0' 'libgobject-2.0.so.0' 'libgthread-2.0.so.0'
+    'libGL.so.1' 'libEGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0'
   )
 fi
 # --system and --exclude: what the package's own Depends bring (a distro's GStreamer), or what must stay the target's.
@@ -299,7 +298,11 @@ drop_dead_run_path() {
     dead="${dead:+${dead} }${entry}"
   done < <(tr ':' '\n' <<< "${raw}")
   [ -n "${dead}" ] || return 0
-  if [ "${RUNPATH}" = false ] || is_protected "${file}"; then
+  if is_protected "${file}"; then
+    unresolved+=("${rel}: protected, and its DT_${tag} names ${dead} outside the bundle")
+    return 0
+  fi
+  if [ "${RUNPATH}" = false ]; then
     # Such a file keeps its bytes; a dead DT_RUNPATH comes after the launcher's path, a dead DT_RPATH does not.
     if [ "${tag}" = RPATH ]; then unresolved+=("${rel}: unpatched, and its DT_RPATH names ${dead} outside the bundle"); fi
     return 0

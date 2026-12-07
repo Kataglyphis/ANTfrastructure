@@ -384,7 +384,8 @@ built this way in `:latest` (2026-10-18): the tarball's and the AppImage's
 `yolo-monitor --self-test` passed, ONNX Runtime 1.30, OpenCV 5.0 and numpy imported, `spawn` and
 `forkserver` children imported ORT through the bundled loader, and `apt-get install --simulate`
 took the `.deb`, whose `Depends` is `libc6, libgl1, libglib2.0-0t64, libice6, libsm6, libx11-6,
-libxext6`.
+libxext6`. GLib, ICE, SM and X11 now travel in the bundle
+([the default system list](linux-build-basics.md#the-default-system-list)), so they leave `Depends`.
 
 ## GStreamer
 
@@ -485,13 +486,15 @@ carries them. The 0.5–0.7 GB of loose bundle files stay out of it.
     `GLIBCXX_3.4.32` → `libstdc++6 (>= 13.1)`. `python_app_deb_symbols.py` reads N from the package's
     installed `DEBIAN/symbols`: a node's first listed version, then the newest across nodes by dpkg's
     order. A needed node the file lacks or a malformed line fails the scan. A package with no symbols
-    file or no plain `<package> #MINVER#` template stays unversioned and says so on stderr.
+    file or no plain `<package> #MINVER#` template stays unversioned and says so on stderr, unless an
+    unversioned symbol needs a line there (below).
     Each strong undefined symbol counts too (`python_app_deb_dynsym.py`). A versioned one goes to the
     library its version need names. An unversioned one goes to the first host library in the
     importer's `DT_NEEDED` order that exports it, under that export's default node. Its own line in
-    the symbols file (`g_closefrom@Base 2.80.0`) then raises the bound. An unversioned symbol with no
-    line fails the scan, unless the file has `c++`, `regex` or `symver` patterns; that case is printed
-    on stderr. A versioned symbol with no line keeps its node's minimum. Weak references set no
+    the symbols file (`g_closefrom@Base 2.80.0`) then raises the bound. A regex pattern, or a C++
+    pattern that names the demangled symbol, counts as its line, as in dpkg. An unversioned symbol
+    with no line fails the scan, and so does one whose package has no symbols file or no entry for
+    the soname. A versioned symbol with no line keeps its node's minimum. Weak references set no
     bound. A bundled library earlier in the loader's scope is not modelled, which can only raise a
     bound.
   - `Maintainer` comes from `app.json`'s `maintainer`. Without one it is

@@ -55,8 +55,10 @@ class DebianSymbolMinimums(unittest.TestCase):
         subprocess.run(["cc", str(self.root / "app.c"), "-o", str(self.bundle / "app"), "-L", str(self.host), "-l:libfix.so.1"], check=True)
         library(host_versioned, self.library)
 
-    def depends(self, table: str) -> str:
-        (self.info / "libfix1.symbols").write_text("libfix.so.1 libfix1 #MINVER#\n* Build-Depends-Package: libfix-dev\n" + table)
+    def depends(self, table: str | None, header: str = "libfix.so.1 libfix1 #MINVER#\n") -> str:
+        (self.info / "libfix1.symbols").unlink(missing_ok=True)
+        if table is not None:
+            (self.info / "libfix1.symbols").write_text(header + "* Build-Depends-Package: libfix-dev\n" + table)
         path = str(self.fake) + os.pathsep + os.environ["PATH"]
         with patch.object(module.deb_symbols, "INFO_DIR", self.info), patch.dict(os.environ, {"PATH": path}):
             module.deb_dynsym.exports.cache_clear()
@@ -67,11 +69,21 @@ class DebianSymbolMinimums(unittest.TestCase):
         table = " fix_new@Base 2.81.1\n fix_old@Base 2.12.0\n fix_unused@Base 9.0\n fix_weak@Base 8.0\n"
         self.assertIn("libfix1 (>= 2.81.1)", self.depends(table), "an unused or weak symbol never raises the bound")
         self.assertIn("libfix1 (>= 2.12.0)", self.depends(table.replace("2.81.1", "0")))
-        with self.assertRaisesRegex(ValueError, "lists no symbol fix_new for libfix.so.1"):
+        with self.assertRaisesRegex(ValueError, "lists no symbol fix_new for libfix.so.1, by name or pattern"):
             self.depends(table.replace(" fix_new@Base 2.81.1\n", ""))
-        with patch("sys.stderr") as stderr:
-            self.assertIn("libfix1 (>= 2.12.0)", self.depends(table.replace(" fix_new@Base 2.81.1\n", ' (regex)"^fix_n" 3.0\n')))
-            self.assertIn("only through a pattern", "".join(str(c.args[0]) for c in stderr.write.call_args_list))
+        self.assertIn("libfix1 (>= 3.0)", self.depends(table.replace(" fix_new@Base 2.81.1\n", ' (regex)"^fix_n.*@Base$" 3.0\n')))
+        for pattern in (' (regex)"^other" 3.0\n', ' (c++)"fix_new@Base" 3.0\n', ' (symver)"Base" 3.0\n'):
+            with self.subTest(pattern=pattern), self.assertRaisesRegex(ValueError, "lists no symbol fix_new"):
+                self.depends(table.replace(" fix_new@Base 2.81.1\n", pattern))
+
+    def test_an_unversioned_symbol_without_any_line_fails(self) -> None:
+        self.build(link_versioned=False, host_versioned=False)
+        with self.assertRaisesRegex(ValueError, "no line for libfix.so.1's unversioned symbol fix_new"):
+            self.depends(" fix_new@Base 2.81.1\n", header="libother.so.1 libfix1 #MINVER#\n")
+        with patch("sys.stderr"), self.assertRaisesRegex(ValueError, "lists no symbol fix_new"):
+            self.depends(" fix_old@Base 2.12.0\n", header="libfix.so.1 libfix1 #MINVER# | libfix-alt\n")
+        with self.assertRaisesRegex(ValueError, "libfix1, which installs no symbols file, has no line for libfix.so.1"):
+            self.depends(None)
 
     def test_a_symbol_inside_a_node_raises_the_nodes_minimum(self) -> None:
         self.build(link_versioned=True, host_versioned=True)

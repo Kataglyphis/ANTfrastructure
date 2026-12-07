@@ -63,7 +63,7 @@ GPUR TRTEP_UNRESOLVED
 GPUR TRTEP_DEP libnvinfer.so.11 ${LIB}/libnvinfer.so.11
 GPUR TRTEP_DEP libnvinfer_plugin.so.11 ${LIB}/libnvinfer_plugin.so.11
 GPUR TRTEP_DEP libnvonnxparser.so.11 ${LIB}/libnvonnxparser.so.11
-GPUR PROV_nvidia 41 12
+GPUR PROV_nvidia 41 12 41
 GPUR PROVLIBS_nvidia 310
 GPUR ORTEP TensorrtExecutionProvider,CUDAExecutionProvider,CPUExecutionProvider"
 # The published :latest-nvidia (2026-10-19): DeepStream's TensorRT 10 only, the legacy in-tree CUDA EP in a wheel without the plugin.

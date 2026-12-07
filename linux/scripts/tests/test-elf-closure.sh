@@ -132,6 +132,28 @@ b="$(bundle libc)"
 t_assert_ok walk_host --ldconfig --no-default-system
 t_assert_ok test -f "${b}/lib/libc.so.6"
 
+t_case "GLib travels by default and loads from the bundle on a host without it (CON175)"
+_gobject="$(ldconfig -p | awk '$1 == "libgobject-2.0.so.0" { print $NF; exit }')"
+t_needs "libgobject-2.0.so.0 in the ld.so cache" test -n "${_gobject}"
+printf '#include <stdio.h>\nconst char *g_type_name(unsigned long);\nint main(void) { printf("%%s\\n", g_type_name(24)); return 0; }\n' > "${_work}/src/glib.c"
+cc -o "${_work}/glib-app" "${_work}/src/glib.c" "${_gobject}"
+b="$(bundle glib)"
+cp "${_work}/glib-app" "${b}/bin/app"
+t_assert_ok walk --ldconfig
+t_assert_ok test -f "${b}/lib/libgobject-2.0.so.0"
+t_assert_ok test -f "${b}/lib/libglib-2.0.so.0"
+t_assert_fails test -e "${b}/lib/libc.so.6"
+t_assert_contains "$(env -i LD_DEBUG=libs "${b}/bin/app" 2>&1)" "calling init: ${b}/bin/../lib/libglib-2.0.so.0"
+# A clean host has no GLib: masking the host's copies makes any fallback to them fail to load.
+_masks=()
+for _so in libglib-2.0.so.0 libgobject-2.0.so.0; do
+  _masks+=(--ro-bind /dev/null "$(realpath "$(ldconfig -p | awk -v n="${_so}" '$1 == n { print $NF; exit }')")")
+done
+if bwrap --ro-bind / / true 2>/dev/null; then
+  t_assert_fails bwrap --ro-bind / / --dev /dev "${_masks[@]}" "${_work}/glib-app"
+  t_assert_eq "gint" "$(bwrap --ro-bind / / --dev /dev "${_masks[@]}" env -i "${b}/bin/app" 2>&1)"
+fi
+
 t_case "--relocatable: a RUNPATH out of the bundle is dead on the target, so its library is copied"
 b="$(bundle reloc)"
 patchelf --set-rpath "${_work}/host" "${b}/bin/app"
@@ -157,18 +179,21 @@ t_assert_ok walk_host --relocatable
 t_assert_eq '$ORIGIN/../lib' "$(runpath "${b}/bin/app")" "a file left with no entry gets only the walker's own"
 t_assert_eq "closure 42" "$(env -i "${b}/bin/app" 2>&1)"
 
-t_case "--relocatable refuses a protected file's dead DT_RPATH and leaves its dead DT_RUNPATH, unpatched either way"
+t_case "--relocatable refuses a protected file's dead DT_RPATH and dead DT_RUNPATH, unpatched either way"
 b="$(bundle dead-protected)"
 cp "${_work}/host/libtop.so.1" "${_work}/host/libdep.so.1" "${b}/bin/"
 patchelf --force-rpath --set-rpath "/tools/deps/lib:\$ORIGIN" "${b}/bin/libtop.so.1"
 _before="$(sha256sum < "${b}/bin/libtop.so.1")"
 t_assert_fails walk_host --relocatable --protect 'bin/libtop.so.1'
-t_assert_contains "$(log)" "bin/libtop.so.1: unpatched, and its DT_RPATH names /tools/deps/lib outside the bundle"
+t_assert_contains "$(log)" "bin/libtop.so.1: protected, and its DT_RPATH names /tools/deps/lib outside the bundle"
 t_assert_eq "${_before}" "$(sha256sum < "${b}/bin/libtop.so.1")"
 patchelf --set-rpath "/tools/deps/lib:\$ORIGIN" "${b}/bin/libtop.so.1"
 _before="$(sha256sum < "${b}/bin/libtop.so.1")"
-t_assert_ok walk_host --relocatable --protect 'bin/libtop.so.1'
+t_assert_fails walk_host --relocatable --protect 'bin/libtop.so.1'
+t_assert_contains "$(log)" "bin/libtop.so.1: protected, and its DT_RUNPATH names /tools/deps/lib outside the bundle"
 t_assert_eq "${_before}" "$(sha256sum < "${b}/bin/libtop.so.1")"
+patchelf --set-rpath '$ORIGIN' "${b}/bin/libtop.so.1"
+t_assert_ok walk_host --relocatable --protect 'bin/libtop.so.1'
 b="$(bundle dead-no-runpath)"
 patchelf --force-rpath --set-rpath /tools/deps/lib "${b}/bin/app"
 _before="$(sha256sum < "${b}/bin/app")"

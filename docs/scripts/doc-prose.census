@@ -187,7 +187,7 @@ docs/project-info.md | bold-per-k | 9.0
 docs/python-app-bundles.md | avg-sentence | 16.4
 docs/python-app-bundles.md | long-share | 4.7
 docs/python-app-bundles.md | ids-per-k | 2.9
-docs/python-app-bundles.md | bold-per-k | 6.6
+docs/python-app-bundles.md | bold-per-k | 6.5
 docs/python-ci.md | avg-sentence | 19.3
 docs/python-ci.md | long-share | 13.1
 docs/python-ci.md | ids-per-k | 5.1
@@ -232,8 +232,8 @@ docs/slang-shader-compilation.md | avg-sentence | 17.6
 docs/slang-shader-compilation.md | long-share | 7.5
 docs/slang-shader-compilation.md | ids-per-k | 0.0
 docs/slang-shader-compilation.md | bold-per-k | 6.0
-docs/third-party-licenses.md | avg-sentence | 14.9
-docs/third-party-licenses.md | long-share | 4.0
+docs/third-party-licenses.md | avg-sentence | 14.8
+docs/third-party-licenses.md | long-share | 3.8
 docs/third-party-licenses.md | ids-per-k | 1.5
 docs/third-party-licenses.md | bold-per-k | 1.5
 docs/upstream-libstdcxx-c++23-nostdinc++.md | avg-sentence | 20.5
