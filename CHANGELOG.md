@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — `loaded-module-rust` finds its module on Android too
+
+- `shared/rust/loaded_module.rs` reads `/proc/self/maps` on Android as on Linux, so a library loaded from an
+  extracted APK finds what ships beside it. OxidANT's local GenAI on Android needs this (LAI-H6, OxidANT TP-W2.4).
+  Before, the module reported "unsupported on this target". It compiles for `aarch64-linux-android` with
+  `-D warnings`.
+
 ## 2026-12-07 — Windows ROCm takes the multiarch tarball, and the Linux ROCm torch layer binds its closure per file
 
 - Owner decision: `ROCM_WINDOWS_GFX_FAMILY` moves gfx120X-all → `multiarch` at 10.2.0
