@@ -212,19 +212,15 @@ Describe 'Install-TorchRocm: the wheels must fit the app venv' {
 Describe 'Install-TorchRocm: rocBLAS GPU coverage and the chain onnxruntime' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:TorchRocmScript -FunctionName ($script:TorchRocmSetFunction + 'Assert-TorchRocmGpuCoverage', 'Assert-TorchRocmOrtUnchanged'))
 
-    It 'the real pins cover the GPUs the gfx120X-all rocBLAS serves (gfx1200, gfx1201)' {
-        Assert-TorchRocmGpuCoverage -GfxTarget (Get-TorchRocmTestSet).GfxTargets -RocmGpu @('gfx1200', 'gfx1201')
+    It 'the real pins name only GPUs the multiarch rocBLAS serves, a superset of ROCM_GFX_TARGETS' {
+        Assert-TorchRocmGpuCoverage -GfxTarget (Get-TorchRocmTestSet).GfxTargets -RocmGpu @('gfx1030', 'gfx1036', 'gfx1100', 'gfx1200', 'gfx1201')
         Assert-True $true 'no throw'
     }
 
-    It 'a GPU rocBLAS serves without device pins throws, and so does an empty rocBLAS set' {
-        Assert-Throws { Assert-TorchRocmGpuCoverage -GfxTarget @('gfx1201') -RocmGpu @('gfx1200', 'gfx1201') } 'gfx1201 only (the old pin set)' -MessagePattern 'serves gfx1200, the device pins cover only gfx1201'
+    It 'a pinned GPU rocBLAS has no kernels for throws: the image''s ROCm must serve every torch GPU; so does an empty rocBLAS set' {
+        Assert-Throws { Assert-TorchRocmGpuCoverage -GfxTarget @('gfx1201', 'gfx1200', 'gfx1036') -RocmGpu @('gfx1200', 'gfx1201') } 'the gfx120X-all set' `
+            -MessagePattern 'the device pins name gfx1036, which ROCm''s rocBLAS has no kernels for'
         Assert-Throws { Assert-TorchRocmGpuCoverage -GfxTarget @('gfx1201', 'gfx1200') -RocmGpu @() } 'no rocBLAS GPU' -MessagePattern 'names no GPU'
-    }
-
-    It 'more pinned GPUs than rocBLAS serves is fine: the rocm-sdk wheels carry their own ROCm runtime' {
-        Assert-TorchRocmGpuCoverage -GfxTarget @('gfx1201', 'gfx1200', 'gfx1036') -RocmGpu @('gfx1201')
-        Assert-True $true 'no throw'
     }
 
     It 'the install must leave the chain onnxruntime exactly as it found it' {

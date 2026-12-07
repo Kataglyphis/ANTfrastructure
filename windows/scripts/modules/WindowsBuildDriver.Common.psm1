@@ -627,7 +627,7 @@ function Get-StageDiskFloorGb {
     # Most specific first, so a sub-stage is not caught by the generic media rule.
     switch -Regex ($Label) {
         'nvidia|sdk'                { return 60 }   # CUDA ~36 GB + export headroom
-        'Dockerfile\.rocm$'         { return 45 }   # rocm sdk: 2.3 GB tarball + 9.56 GB tree at peak, + export
+        'Dockerfile\.rocm$'         { return 60 }   # rocm sdk: the 5.6 GB multiarch tarball + its 16.3 GB tree at peak, + export
         'media-core-built-onnx'     { return 55 }   # the 25 GB image, the one that really needs room
         'media-core-built-opencv'   { return 45 }
         'media-core-built-ffmpeg'   { return 40 }

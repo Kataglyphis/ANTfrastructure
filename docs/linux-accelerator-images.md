@@ -1978,6 +1978,14 @@ download.pytorch.org has no ROCm 10 line, and its `rocm7.x` wheels bring a secon
   `05-frameworks/torch/build-torch-rocm-wheels.sh`. It shares the riscv64 build's bootstrap,
   source fetch and free-threaded twin (`torch-build-lib.sh`). On every other image the stage
   only creates its empty output dirs.
+- Its RUN gets the driver's source closure one file at a time: the three torch scripts, the
+  free-threaded helpers and the wheel gate as context binds, and the 24 `01-core` files from the
+  `torch-rocm-core` scratch stage. `versions.env` and `sccache-s3-level.sh` bind from the
+  context too, over their copies, because `verify_pin_fallbacks.py` and the sccache drain test
+  read only context binds. An edit elsewhere in `01-core` or
+  `05-frameworks/torch` keeps this multi-hour layer cached. `test-torch-rocm-mounts.sh` derives
+  the closure from the scripts' code and fails on a directory bind, a missing file or an extra
+  one. It reads names, not control flow, so a path built at run time is out of its reach.
 - The wheels are `torch==<PYTORCH_VERSION>+rocm<ROCM_VERSION>` and
   `torchvision==<TORCHVISION_VERSION>+rocm<ROCM_VERSION>`. They reach the venv as `/opt/wheels`
   chain wheels, like every other chain wheel.

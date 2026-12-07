@@ -206,14 +206,14 @@ function Get-TorchRocmBuiltWheel {
 
 <#
 .SYNOPSIS
-    Every GPU ROCm's rocBLAS serves (rocm-checks\Torch.ps1 reads that set) must have its device wheels pinned.
+    Every GPU the device pins name must be one ROCm's rocBLAS serves (rocm-checks\Torch.ps1 reads that set).
 #>
 function Assert-TorchRocmGpuCoverage {
     param([string[]]$GfxTarget = @(), [string[]]$RocmGpu = @())
     if (-not $RocmGpu) { throw "ROCm's rocBLAS names no GPU (no TensileLibrary_lazy_gfx*.dat): cannot tell which device wheels torch needs" }
-    $uncovered = [System.Linq.Enumerable]::ToArray([System.Linq.Enumerable]::Except($RocmGpu, [string[]]@($GfxTarget)))
+    $uncovered = [System.Linq.Enumerable]::ToArray([System.Linq.Enumerable]::Except([string[]]@($GfxTarget), $RocmGpu))
     if ($uncovered) {
-        throw "ROCm's rocBLAS serves $($uncovered -join ', '), the device pins cover only $($GfxTarget -join ', ') - add TORCH_ROCM_WINDOWS_*_DEVICE_<GFX> pins"
+        throw "the device pins name $($uncovered -join ', '), which ROCm's rocBLAS has no kernels for (it serves $($RocmGpu -join ', ')) - ROCM_WINDOWS_GFX_FAMILY must cover ROCM_GFX_TARGETS"
     }
 }
 

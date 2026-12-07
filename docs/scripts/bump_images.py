@@ -532,7 +532,7 @@ def rocm_windows_tarball_url(family: str, release: str) -> str:
 
 
 def spec_rocm_windows(cur: str) -> SpecResult:
-    """TheRock's newest Windows tarball for ROCM_WINDOWS_GFX_FAMILY; AMD publishes no checksum, so a bump hashes ~2.2 GB."""
+    """TheRock's newest Windows tarball for ROCM_WINDOWS_GFX_FAMILY; AMD publishes no checksum, so a bump hashes ~5.6 GB (multiarch)."""
     family = bv.read_env()["ROCM_WINDOWS_GFX_FAMILY"]
     html = bv.http_text(f"{bv._ROCM_TARBALL_BASE}/")
     found = re.findall(rf"therock-dist-windows-{re.escape(family)}-(\d+\.\d+\.\d+)\.tar\.gz", html)

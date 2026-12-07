@@ -27,8 +27,8 @@ printf '%s\n' 'Import-Module $args[0] -Force' \
   '($out -join " ") + " "' > "${_ps1}"
 t_assert_eq "${_bash}" "$(pwsh -NoProfile -NonInteractive -File "${_ps1}" "${PSM}" "${INPUTS[@]}" 2>&1)" "Get-RocmGpuTargetList"
 
-t_case "every Dockerfile that compiles for AMD GPUs defaults ROCM_GFX_TARGETS to the pin"
-for _df in windows/Dockerfile.torch windows/Dockerfile.rocm-migraphx windows/Dockerfile.rocm-llama; do
+t_case "every Dockerfile that compiles for or installs ROCm for AMD GPUs defaults ROCM_GFX_TARGETS to the pin"
+for _df in windows/Dockerfile.rocm windows/Dockerfile.torch windows/Dockerfile.rocm-migraphx windows/Dockerfile.rocm-llama; do
   t_assert_eq "ARG ROCM_GFX_TARGETS=\"${PIN}\"" "$(grep -e '^ARG ROCM_GFX_TARGETS=' "${ROOT}/${_df}" | sort -u)" "${_df}"
 done
 

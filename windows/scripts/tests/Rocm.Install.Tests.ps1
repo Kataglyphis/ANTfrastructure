@@ -49,7 +49,7 @@ Describe 'Install-Rocm: target arch' {
 }
 
 Describe 'Install-Rocm: layout gate' {
-    . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\host\Install-Rocm.ps1' -FunctionName 'Assert-RocmWindowsLayout')
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\host\Install-Rocm.ps1' -FunctionName 'Get-RocmWindowsMissingFile', 'Assert-RocmWindowsLayout')
 
     # What the gate requires, as the 10.0.0 gfx120X-all tarball ships it.
     $script:RocmRequired = @('bin\hipcc.exe', 'bin\hipconfig.exe', 'bin\hipInfo.exe', 'bin\amdhip64_7.dll',

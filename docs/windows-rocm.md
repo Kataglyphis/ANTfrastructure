@@ -199,13 +199,27 @@ therefore self-measured and pinned, and the script refuses an empty or malformed
 
 | Family | Covers | Bytes | SHA256 |
 | --- | --- | --- | --- |
-| `gfx120X-all` (pinned, 10.1.0, 2026-10-07) | RDNA4, incl. RX 9070 XT (gfx1201) | 2,244,477,973 | `e8d5acd522aa106d685485707e5085d491ead7d0d84a79ef74dc5995941403b2` |
-| `multiarch` (10.0.0, not re-measured for 10.1.0) | every supported GPU | 4,796,456,804 | `ebe454fe9ad663655177462187a4c86c72fd0537638f6cbea34660ddebf40056` |
+| `multiarch` (pinned, 10.2.0, 2026-12-07) | rocBLAS for 22 GPUs, every `ROCM_GFX_TARGETS` entry among them | 5,617,984,006 | `cac6dc4b98cd22308b3a98fb2a19015e895693b90f7a7c51cf943a228130518a` |
+| `gfx120X-all` (10.1.0, 2026-10-07) | RDNA4 only (gfx1200, gfx1201) | 2,244,477,973 | `e8d5acd522aa106d685485707e5085d491ead7d0d84a79ef74dc5995941403b2` |
 
-**Disk.** The 10.1.0 `gfx120X-all` tree unpacks to **9.65 GB** in 11,575 files (10.0.0: 9.56 GB, 10,544). At its peak the sdk
-stage holds the 2.24 GB tarball, the tree and its layer export at once, so `Get-StageDiskFloorGb`
-gives `Dockerfile.rocm` a 45 GB floor (the default is 40). That figure is calculated, not
-measured.
+**Why multiarch (owner decision 2026-12-07).** `ROCM_GFX_TARGETS` adds the RDNA2 iGPU gfx1036. The
+gfx120X-all tarball's rocBLAS has no gfx1036 kernels; the 10.2.0 multiarch listing has
+`bin\rocblas\library\TensileLibrary_lazy_gfx1036.dat` and 142 rocBLAS files for it, beside gfx1200
+and gfx1201. Its rocBLAS lists gfx908, gfx90a, gfx1010-1012, gfx1030-1036, gfx1100-1103,
+gfx1150-1153, gfx1200 and gfx1201. hipBLASLt still has no gfx103X kernels in any family, so on
+gfx1036 a hipBLASLt-only call has no kernel; rocBLAS and hipBLAS calls do.
+
+**The coverage gate.** `Install-Rocm.ps1` takes `ROCM_GFX_TARGETS` and checks it twice. Before the
+download, `Assert-RocmWindowsFamilyCoverage` refuses a family whose GPU list
+(`Get-RocmWindowsFamilyGpu`) misses a target, and an unknown family. After the extraction,
+`Assert-RocmWindowsTargetKernel` requires `TensileLibrary_lazy_<gfx>.dat` for every target. The
+Pester suite `Rocm.Install.Tests.ps1` runs the first check against the `versions.env` pins, so a
+family that cannot serve the targets fails before any Windows build.
+
+**Disk.** The 10.2.0 multiarch tree unpacks to **16.33 GB** in 16,258 files (summed from `tar -tvzf`;
+10.1.0 gfx120X-all: 9.65 GB, 11,575). At its peak the sdk stage holds the 5.6 GB tarball, the tree
+and its layer export at once, so `Get-StageDiskFloorGb` gives `Dockerfile.rocm` a 60 GB floor (the
+default is 40). That figure is calculated, not measured.
 
 The tree is stored once, as a parent layer, under every later rocm stage, so the toolchain and
 media floors are unchanged. What grows is the store itself: a second full toolchain + media set
@@ -783,7 +797,7 @@ The installer resolves its modules from `-ModuleRoot`, which defaults to the che
 - **The built wheels** (`Get-TorchRocmBuiltWheel`): the mounted `C:\bkmnt\torch-rocm-wheels` must hold exactly one torch and one torchvision wheel, each win_amd64 and a `+rocm<release>` build. Their SHA256 is taken on the spot, so the install stays `--require-hashes`.
 - **Coupling, checked at build time.** Every AMD file must be built for `ROCM_WINDOWS_RELEASE`. The venv must be the image interpreter's `cpXY` (`PYTHON_VERSION`). The app lock's torch/torchvision must be the release this build made, so a torch move in the app needs `PYTORCH_VERSION`/`TORCHVISION_VERSION` and their commits to follow. **Bump the whole `TORCH_ROCM_WINDOWS_*` block with `ROCM_WINDOWS_RELEASE`.**
 - **One device wheel per GPU.** `TORCH_ROCM_WINDOWS_SDK_DEVICE[_<GFX>]` names the GPU (`Get-TorchRocmGpuTarget`). The unsuffixed one is gfx1201; gfx1200 and gfx1036 use `_GFX1200` and `_GFX1036`.
-- **rocBLAS coverage.** Before any download, every GPU the image's rocBLAS ships kernels for (`%HIP_PATH%\bin\rocblas\library\TensileLibrary_lazy_<gfx>.dat`, the files `rocm-checks\LlamaCpp.ps1` reads too) must have a device pin (`Assert-TorchRocmGpuCoverage`). Pinning more GPUs is allowed. A `ROCM_WINDOWS_GFX_FAMILY` change therefore fails the torch stage until the device pins follow.
+- **rocBLAS coverage.** Before any download, every GPU a device pin names must be one the image's rocBLAS ships kernels for (`%HIP_PATH%\bin\rocblas\library\TensileLibrary_lazy_<gfx>.dat`, the files `rocm-checks\LlamaCpp.ps1` reads too; `Assert-TorchRocmGpuCoverage`). The multiarch rocBLAS serves more GPUs than torch targets, which is allowed. The image check (`rocm-checks\Torch.ps1`) holds every GPU torch was built for to the same rule and to its device dist.
 - **Offline install.** Pinned files are cached by hash on the torch stage's uv cache mount (`C:\uvcache\torch-rocm\<sha256>\<file>`) and re-hashed before reuse. Each is downloaded to its cache path directly, never as a `.part` renamed into place. On the mount that rename failed with `Could not find a part of the path` for the first wheel with a 68-character name, after two shorter ones had moved fine (2026-09-25). That is the create-then-rename class of [windows-build-lanes.md § Run-side wcifs symptoms](windows-build-lanes.md#run-side-wcifs-symptoms-process-isolation). A partial file is never used: a failed download deletes what it wrote, and every reuse re-hashes. The install is `uv pip install --force-reinstall --no-deps --no-index --no-build-isolation --require-hashes`. No index is contacted and nothing is resolved. The `rocm` sdist builds on the venv's setuptools (83.0.0 from the app lock).
 - **The no-GPU trap.** The `rocm` sdist's `setup.py` calls `offload-arch` to choose a GPU family. The build container has no GPU (TheRock's `offload-arch.exe` sits in `lib\llvm\bin`, which stays off PATH). The installer sets `ROCM_SDK_TARGET_FAMILY` to the first pinned GPU, gfx1201. That variable takes exactly one GPU, but it only fills the sdist's generic `device` extra, and `--no-deps` never reads it; the pinned per-GPU wheels stand in for AMD's per-GPU extras. `ROCM_BOOTSTRAP_DISABLE_DETECTION=1` is set too. The source build sets the same two for its build venv.
 - **Dependency confusion.** PyPI has an unrelated `rocm` 0.1.0. Pinning by URL + hash rules it out.
@@ -795,7 +809,7 @@ The installer resolves its modules from `-ModuleRoot`, which defaults to the che
 - a non-empty `torch.version.hip`
 - `torch.version.rocm` and `rocm_sdk` equal to the release
 - the runtime and device packages at the release
-- torch compiled for every GPU rocBLAS serves (`torch._C._cuda_getArchFlags()`, build-time data), and a `rocm-sdk-device-<gfx>` for each (gfx1200, gfx1201 and gfx1036)
+- torch compiled for `ROCM_GFX_TARGETS` (`torch._C._cuda_getArchFlags()`, build-time data); rocBLAS kernels and a `rocm-sdk-device-<gfx>` for each GPU it was built for (gfx1200, gfx1201 and gfx1036)
 - the chain onnxruntime still imports and lists `DmlExecutionProvider`
 - `ai_edge_litert.interpreter` imports, and `libLiteRtWebGpuAccelerator.dll` loads with `LiteRtAcceleratorImpl` resolved
 - every unconditional requirement of `ai-edge-litert` is installed; on the host, the import alone did not catch a missing `ml_dtypes`
@@ -866,7 +880,7 @@ That is how upstream composes its own `win-rocm` zip: release.yml's `windows-roc
 
 **Why from source (owner decision 2026-10-07).** Upstream still builds against TheRock 10.0.0 (release.yml `windows-rocm`, `ROCM_VERSION: "10.0.0"`, at b11472 and still at b11583), and every build ships only a `win-rocm-10.0` zip. Its `ggml-hip.dll` and bundled runtime cannot serve a 10.1 image.
 
-**Where it sits.** base → sdk (rocm) → toolchain → media → [migraphx] → **llama** → torch → final. The stage is `Dockerfile.rocm-llama`, target `built`; `Build-Buildkit.ps1` forwards its `LLAMA_CPP_*` pins, `ROCM_WINDOWS_GFX_FAMILY` and the sccache endpoint. `-NoRocmSpikes` builds it directly on the merged media.
+**Where it sits.** base → sdk (rocm) → toolchain → media → [migraphx] → **llama** → torch → final. The stage is `Dockerfile.rocm-llama`, target `built`; `Build-Buildkit.ps1` forwards its `LLAMA_CPP_*` pins, `ROCM_GFX_TARGETS` and the sccache endpoint. `-NoRocmSpikes` builds it directly on the merged media.
 
 **How it is built** (`windows/scripts/build/Build-LlamaCppHipFromSource.ps1`):
 - Rocm lane and amd64 only (`Initialize-MigraphxBuild`), and the pins must be well-formed before anything is fetched: a build number and a 40-hex lower-case commit.
@@ -902,7 +916,7 @@ Measured 2026-10-07 at b11472 in a `:winamd64` container with TheRock 10.1.0 ins
 
 **Limits.**
 - **Nothing proves a kernel runs.** Microsoft documents DirectX acceleration on supported Windows container bases and excludes Server Core and Nano Server. HIP execution needs the bare host; the earlier 26100/26200 experiment is historical ([windows-build-resources.md](windows-build-resources.md)).
-- **gfx1036 has device code, not rocBLAS.** The pinned gfx120X-all tarball's rocBLAS and hipBLASLt carry no gfx1036 kernels. A hipBLAS call on the iGPU fails. The multiarch tarball covers it, at about 5.6 GB against 2.8 GB. Until the image pins that, the iGPU takes the Vulkan build.
+- **gfx1036 has rocBLAS, not hipBLASLt.** The pinned multiarch tarball's rocBLAS has gfx1036 kernels, and `rocm-checks\LlamaCpp.ps1` requires rocBLAS kernels for every GPU `ggml-hip.dll` targets. No TheRock family's hipBLASLt has gfx103X kernels. Only a GPU run proves the iGPU's hipBLAS path.
 - **On a bare host the driver's runtime wins.** With no bundled copy, the loader takes Adrenalin's System32 `amdhip64_7.dll` before TheRock's on PATH (llama.cpp#26929). The image has no System32 copy. Whether a given driver's runtime serves TheRock 10.1's hipBLAS is unproven.
 - **Driver floor unknown.** The minimum Adrenalin driver for TheRock 10.1.0's HIP 7.16 runtime is not known.
 - **The frontend is upstream's binary.** The tools and CPU backends are the pinned CPU zip, built by upstream with VS's clang; only `ggml-hip.dll` is compiled here. A full source build would lose the server's web UI and HTTPS, which upstream fetches unpinned at build time.

@@ -68,6 +68,7 @@ runs = [line for _, line in instructions(root / 'linux/Dockerfile.toolchain') if
 assert len(runs) == 2
 assert all('source=linux/scripts/01-core/compiler-cache-utils.sh,' in run for run in runs)
 media = [line for _, line in instructions(root / 'linux/Dockerfile.media')]
-assert any(line.startswith('COPY ') and 'linux/scripts/01-core/compiler-cache-utils.sh' in line and '/opt/scripts/core/' in line for line in media)
+helpers = [line for line in media if line.startswith('COPY ') and 'linux/scripts/01-core/cmake-cache-linker.sh' in line]
+assert len(helpers) == 2 and all('linux/scripts/01-core/compiler-cache-utils.sh' in line and '/opt/scripts/core/' in line for line in helpers)
 PYTHON
 t_summary

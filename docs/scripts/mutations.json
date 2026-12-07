@@ -21958,8 +21958,8 @@
  {
   "id": "lib.cache-utils-media-copy",
   "target": "linux/Dockerfile.media",
-  "find": " linux/scripts/01-core/compiler-cache-utils.sh",
-  "replace": "",
+  "find": " linux/scripts/01-core/compiler-cache-utils.sh linux/scripts/01-core/modules",
+  "replace": " linux/scripts/01-core/modules",
   "test": "bash linux/scripts/tests/test-compiler-cache-companions.sh",
   "why": "the copied CMake helper carries its cache utility in a media-only rebuild"
  },
@@ -27331,8 +27331,8 @@
  {
   "id": "lib.cross-active-media-closure",
   "target": "linux/Dockerfile.media",
-  "find": "linux/scripts/01-core/cross-active-fallback.sh ",
-  "replace": "",
+  "find": "linux/scripts/01-core/cross-active-fallback.sh linux/scripts/01-core/python-host.sh",
+  "replace": "linux/scripts/01-core/python-host.sh",
   "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
   "why": "Fresh dependency preambles carry their adjacent owner rather than assuming its presence in an SDK ancestor."
  },
@@ -72886,5 +72886,101 @@
   "replace": "    111\n",
   "test": "bash linux/scripts/tests/test-cmake-embed-text-file.sh",
   "why": "A row that is no multiple of a byte's seven characters breaks a char in two."
+ },
+ {
+  "id": "rocm-stack.windows-gfx-family-check-off",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "    if ($missing.Count -gt 0) {\n        throw \"Install-Rocm: the $GfxFamily tarball's",
+  "replace": "    if ($false) {\n        throw \"Install-Rocm: the $GfxFamily tarball's",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "a family whose rocBLAS misses a ROCM_GFX_TARGETS GPU would download and ship"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-family-check-unwired",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "Assert-RocmWindowsFamilyCoverage -GfxFamily $GfxFamily -Targets $GfxTargets\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "the static check must run before the 5.6 GB download"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-kernel-check-unwired",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "Assert-RocmWindowsTargetKernel -Root $InstallDir -Targets $GfxTargets\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "the extracted tree must prove a rocBLAS kernel index per target"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-kernel-file-ignored",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "return @($RelativePath | Where-Object { -not [System.IO.File]::Exists(",
+  "replace": "return @($RelativePath | Where-Object { $false -and [System.IO.File]::Exists(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "a tree without TensileLibrary_lazy_<gfx>.dat for a target would pass"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-multiarch-loses-igpu",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "'gfx103X-all' = 1030..1036;",
+  "replace": "'gfx103X-all' = 1030..1035;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "the pinned multiarch family must be graded as serving the gfx1036 iGPU"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-torch-arch-unchecked",
+  "target": "windows/scripts/build/rocm-checks/Torch.ps1",
+  "find": "if ($RocmGpu -and $RocmGpu -notcontains $gfx)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "a torch GPU the image rocBLAS cannot serve would pass the smoke check"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-llama-old-direction",
+  "target": "windows/scripts/build/rocm-checks/LlamaCpp.ps1",
+  "find": "$missing = @($Target | Where-Object { $rocmArch -notcontains $_ })",
+  "replace": "$missing = @($rocmArch | Where-Object { $Target -notcontains $_ })",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "the multiarch rocBLAS serves 22 GPUs; ggml-hip must cover the targets, not all of them"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-torch-pins-old-direction",
+  "target": "windows/scripts/build/Install-TorchRocm.ps1",
+  "find": "Except([string[]]@($GfxTarget), $RocmGpu)",
+  "replace": "Except($RocmGpu, [string[]]@($GfxTarget))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "requiring device pins for every multiarch GPU fails the rocm torch stage"
+ },
+ {
+  "id": "rocm-stack.torch-mounts-whole-core",
+  "target": "linux/Dockerfile.media",
+  "find": "--mount=type=bind,from=torch-rocm-core,source=/opt/scripts/core,target=/opt/scripts/core,readonly",
+  "replace": "--mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly",
+  "test": "bash linux/scripts/tests/test-torch-rocm-mounts.sh",
+  "why": "a whole 01-core bind re-runs the multi-hour ROCm torch build on any 01-core edit"
+ },
+ {
+  "id": "rocm-stack.torch-mounts-closure-file-dropped",
+  "target": "linux/Dockerfile.media",
+  "find": " linux/scripts/01-core/sudo-policy.sh ",
+  "replace": " ",
+  "test": "bash linux/scripts/tests/test-torch-rocm-mounts.sh",
+  "why": "a closure file left out of torch-rocm-core falls back to the sdk image's stale baked copy"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-sdk-arg-drifts",
+  "target": "windows/Dockerfile.rocm",
+  "find": "ARG ROCM_GFX_TARGETS=\"gfx1200;gfx1201;gfx1036\"",
+  "replace": "ARG ROCM_GFX_TARGETS=\"gfx1200;gfx1201\"",
+  "test": "bash linux/scripts/tests/test-rocm-gfx-targets-parity.sh",
+  "why": "the rocm sdk layer's coverage gate must default to the pinned targets"
+ },
+ {
+  "id": "rocm-stack.torch-mounts-versions-env-unbound",
+  "target": "linux/Dockerfile.media",
+  "find": " --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,readonly",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-mounts.sh",
+  "why": "without its own versions.env bind the driver reads no pin, and verify_pin_fallbacks.py sees none reach it"
  }
 ]

@@ -19,6 +19,29 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Windows ROCm takes the multiarch tarball, and the Linux ROCm torch layer binds its closure per file
+
+- Owner decision: `ROCM_WINDOWS_GFX_FAMILY` moves gfx120X-all → `multiarch` at 10.2.0
+  (`therock-dist-windows-multiarch-10.2.0.tar.gz`, 5,617,984,006 bytes, sha256 `cac6dc4b…518a`,
+  self-measured). Its rocBLAS has `TensileLibrary_lazy_gfx1036.dat` and 142 gfx1036 files beside
+  gfx1200 and gfx1201, so the RDNA2 iGPU gets rocBLAS on Windows. hipBLASLt has no gfx103X kernels
+  in any family. The tree unpacks to 16.33 GB; `Dockerfile.rocm`'s disk floor goes 45 → 60 GB.
+- `Install-Rocm.ps1` takes `ROCM_GFX_TARGETS` (a new `Dockerfile.rocm` ARG, forwarded by the
+  driver) and refuses a family that misses a target before the download, then a tree without a
+  `TensileLibrary_lazy_<gfx>.dat` per target. The torch install, the torch image check and the
+  ggml-hip check now require rocBLAS kernels for every GPU they target, so a 22-GPU rocBLAS passes.
+  New suite `Rocm.GfxCoverage.Tests.ps1`; the parity test covers `Dockerfile.rocm` too.
+- `Dockerfile.media`'s `torch-rocm-wheelhouse` RUN no longer binds all of `01-core` and the torch
+  directory: three torch scripts bind per file, and the 24 `01-core` files come from a
+  `torch-rocm-core` scratch stage, `versions.env` and the sccache drain library also bound for
+  their gates. An unrelated `01-core` edit no longer re-runs the ROCm torch build; the file stays
+  at 928 lines. `test-torch-rocm-mounts.sh` derives the closure from the scripts and fails on a
+  directory bind, a missing or an extra file.
+- Windows CI on develop: the torch install's coverage refusal ran the old direction, so with the
+  gfx1036 device pin it passed and reached a download; it now refuses before any download. The
+  requirement-line test counts one device wheel per pinned GPU instead of a literal 7.
+- 12 new mutation recipes, all biting.
+
 ## 2026-12-07 — Text compiled into a C++ program, from one module
 
 - `cmake/EmbedTextFile.cmake` moves here from AccelerANTgine: `kataglyphis_embed_text_file` writes a file as a

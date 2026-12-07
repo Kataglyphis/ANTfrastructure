@@ -437,12 +437,13 @@ Describe 'LlamaCpp check: ggml-hip device code covers ROCm''s GPUs' {
         Assert-Throws { Get-HipOffloadTarget -Path (Join-Path $env:SystemRoot 'System32\kernel32.dll') } 'no .hip_fat' -MessagePattern 'no \.hip_fat section'
     }
 
-    It 'requires every GPU ROCm''s rocBLAS has kernels for, and says when it cannot tell' {
+    It 'requires rocBLAS kernels for every GPU ggml-hip targets, a multiarch superset passing, and says when it cannot tell' {
         Invoke-InTestDir { param($dir)
             Assert-Match 'no TensileLibrary_lazy_gfx' (Get-LlamaCppHipTargetFinding -Target @('gfx1201') -RocblasLibraryDir $dir) 'no dats'
-            foreach ($g in 'gfx1200', 'gfx1201') { Set-Content -LiteralPath (Join-Path $dir "TensileLibrary_lazy_$g.dat") -Value 'x' }
-            Assert-Null (Get-LlamaCppHipTargetFinding -Target @('gfx1201', 'gfx1200') -RocblasLibraryDir $dir) 'covered, as the source build targets them'
-            Assert-Match 'no device code for gfx1201' (Get-LlamaCppHipTargetFinding -Target @('gfx1100', 'gfx1200') -RocblasLibraryDir $dir) 'gap'
+            foreach ($g in 'gfx1030', 'gfx1036', 'gfx1200', 'gfx1201') { Set-Content -LiteralPath (Join-Path $dir "TensileLibrary_lazy_$g.dat") -Value 'x' }
+            Assert-Null (Get-LlamaCppHipTargetFinding -Target @('gfx1201', 'gfx1200', 'gfx1036') -RocblasLibraryDir $dir) 'covered: rocBLAS serves more than ggml-hip targets'
+            Assert-Match 'device code for gfx1100, which ROCm' (Get-LlamaCppHipTargetFinding -Target @('gfx1100', 'gfx1200') -RocblasLibraryDir $dir) 'gap'
+            Assert-Match 'no device code for any GPU' (Get-LlamaCppHipTargetFinding -Target @() -RocblasLibraryDir $dir) 'empty bundle'
         }
     }
 }

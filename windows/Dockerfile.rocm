@@ -8,8 +8,10 @@ FROM ${BASE_IMAGE}
 
 # Values: versions.env (self-measured SHA256 — AMD publishes none).
 ARG ROCM_WINDOWS_RELEASE=10.2.0
-ARG ROCM_WINDOWS_GFX_FAMILY=gfx120X-all
-ARG ROCM_WINDOWS_TARBALL_SHA256=59a4485e6800656e2d4f964c1e043d7ddeb53a49418fbfdae70d216af151361c
+ARG ROCM_WINDOWS_GFX_FAMILY=multiarch
+ARG ROCM_WINDOWS_TARBALL_SHA256=cac6dc4b98cd22308b3a98fb2a19015e895693b90f7a7c51cf943a228130518a
+# Install-Rocm.ps1 refuses a tarball whose rocBLAS misses one of these GPUs.
+ARG ROCM_GFX_TARGETS="gfx1200;gfx1201;gfx1036"
 
 SHELL ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $PSNativeCommandUseErrorActionPreference = $false;"]
 

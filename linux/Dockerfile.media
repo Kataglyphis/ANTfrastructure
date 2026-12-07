@@ -489,21 +489,21 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=tmpfs,target
     --mount=type=bind,source=linux/scripts/03-media/runtime/verify-media-artifacts.sh,target=/opt/scripts/03-media/runtime/verify-media-artifacts.sh,readonly \
     set -euo pipefail; bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh app-wheels
 
-# The rocm image's torch, against its one ROCm; versions.env rides the 01-core mount: docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
+# The rocm torch driver's whole 01-core closure, file by file: an edit to any other 01-core file keeps the multi-hour RUN below cached.
+FROM scratch AS torch-rocm-core
+COPY linux/scripts/01-core/arch-mapping.sh linux/scripts/01-core/cmake-cache-linker.sh linux/scripts/01-core/common.sh linux/scripts/01-core/compiler-cache-utils.sh linux/scripts/01-core/cross-active-fallback.sh linux/scripts/01-core/cross-apt.sh linux/scripts/01-core/cross-env.sh linux/scripts/01-core/cross-gcc.sh linux/scripts/01-core/cross-meson.sh linux/scripts/01-core/cross-python.sh linux/scripts/01-core/downloads.sh \
+    linux/scripts/01-core/guard-helpers.sh linux/scripts/01-core/load-versions-env.sh linux/scripts/01-core/logging.sh linux/scripts/01-core/meson-rust-wrapper.sh linux/scripts/01-core/parallelism.sh linux/scripts/01-core/platform.sh linux/scripts/01-core/qnn-sdk.sh linux/scripts/01-core/sccache-launcher.sh linux/scripts/01-core/sccache-s3-level.sh linux/scripts/01-core/sccache-server-address.sh linux/scripts/01-core/sudo-policy.sh linux/scripts/01-core/ubuntu-mirror.sh linux/scripts/01-core/versions.env /opt/scripts/core/
+
+# The rocm image's torch, against its one ROCm; versions.env and the drain library also bind from the context, the only source their gates read: docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
 FROM base AS torch-rocm-wheelhouse
 LABEL kataglyphis.step=torch-rocm-wheelhouse
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/05-frameworks/torch,target=/opt/scripts/frameworks/torch,readonly \
-    --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly \
-    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly \
-    --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly \
-    --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=bind,source=linux/scripts/03-media/runtime/verify-media-artifacts.sh,target=/opt/scripts/03-media/runtime/verify-media-artifacts.sh,readonly \
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh,target=/opt/scripts/frameworks/torch/build-torch-rocm-wheels.sh,readonly --mount=type=bind,source=linux/scripts/05-frameworks/torch/torch-build-lib.sh,target=/opt/scripts/frameworks/torch/torch-build-lib.sh,readonly --mount=type=bind,source=linux/scripts/05-frameworks/torch/torch-source-pins.sh,target=/opt/scripts/frameworks/torch/torch-source-pins.sh,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly --mount=type=bind,source=linux/scripts/03-media/runtime/verify-media-artifacts.sh,target=/opt/scripts/03-media/runtime/verify-media-artifacts.sh,readonly \
+    --mount=type=bind,from=torch-rocm-core,source=/opt/scripts/core,target=/opt/scripts/core,readonly --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,readonly --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,readonly \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-torch-rocm --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-torch-rocm \
     --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    set -euo pipefail; bash /opt/scripts/frameworks/torch/build-torch-rocm-wheels.sh; \
-    bash /opt/scripts/core/sccache-s3-level.sh drain
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false \
+    set -euo pipefail; bash /opt/scripts/frameworks/torch/build-torch-rocm-wheels.sh; bash /opt/scripts/core/sccache-s3-level.sh drain
 
 # Arm NN stage (arm64 only; provides ONNX Runtime Arm NN EP)
 FROM base AS armnn
