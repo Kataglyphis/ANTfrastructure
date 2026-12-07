@@ -5,12 +5,10 @@
 
 . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsSourceBuild.Common.psm1' -FunctionName 'Find-TextLineIndexes')
 
-Describe 'libvpl: FFmpeg''s Intel QSV dispatcher' {
-    BeforeAll {
-        . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegCodecs.ps1' -FunctionName 'Get-CodecPcField', 'Set-CodecPcPrefix', 'Get-CodecQsvConfigSymbol')
-        $script:CodecsText = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/scripts/build/Build-FfmpegCodecs.ps1'))
-    }
+. (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegCodecs.ps1' -FunctionName 'Get-CodecPcField', 'Set-CodecPcPrefix', 'Get-CodecQsvConfigSymbol')
+$script:CodecsText = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/scripts/build/Build-FfmpegCodecs.ps1'))
 
+Describe 'libvpl: FFmpeg''s Intel QSV dispatcher' {
     It 'pins vpl.pc to the forward-slash prefix, as make''s shell strips the backslashes ${pcfiledir} gives (mutation)' {
         Invoke-InTestDir { param($root)
             $pc = Join-Path $root 'vpl.pc'

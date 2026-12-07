@@ -15,13 +15,11 @@ function script:Invoke-ShimFixture([string]$Script, [string]$Function, [scriptbl
     & $Body $seen (Join-Path ([IO.Path]::GetTempPath()) 'sccache-shim') ([IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $path)))
 }
 
-Describe 'CON229: every named Windows compile site routes through sccache' {
-    BeforeAll {
-        $script:Repo = Get-RepoRoot
-        $script:ReadRepo = { param($rel) [IO.File]::ReadAllText((Join-Path $script:Repo $rel)) }
-        $script:FakeSccache = [pscustomobject]@{ Source = 'C:\s\sccache.exe' }
-    }
+$script:Repo = Get-RepoRoot
+$script:ReadRepo = { param($rel) [IO.File]::ReadAllText((Join-Path $script:Repo $rel)) }
+$script:FakeSccache = [pscustomobject]@{ Source = 'C:\s\sccache.exe' }
 
+Describe 'CON229: every named Windows compile site routes through sccache' {
     It 'hands meson (dav1d, x264) and setuptools (PyAV and its twin) the sccache shim, and nothing without a remote backend (mutation)' {
         $meson = { param($seen, $shimDir, $text)
             Assert-False ($text -match "'sccache clang-cl'") 'the prefix meson drops (hub #182)'
