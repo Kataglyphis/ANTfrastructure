@@ -81,11 +81,16 @@ ARG MAKE_WINDOWS_ZIP_SHA256=fb66a02b530f7466f6222ce53c0b602c5288e601547a034e4156
 ARG GAWK_WINDOWS_VERSION=5.4.2
 ARG GAWK_WINDOWS_ZIP_SHA256=a8f83b7af0589c0a0bf8e00e12ffe390d59afd12f3dcb9955bdf0044732279f6
 ARG GAWK_WINDOWS_LIBGCC_SHA256=27f7a72e1aa5d0bb894f84aa62da0200b3a4a334e85457bb1961fc341290f833
+ARG OPENSSL_WINDOWS_VERSION=4.1.1
+ARG OPENSSL_WINDOWS_X64_EXE_SHA256=e3a54837735bdab319ab46de7a3473dca6ad1d8efcec12065b48034557ee6f79
+ARG OPENSSL_WINDOWS_ARM64_EXE_SHA256=dd5c4cfd54935e93b4f5f17c1aab3fa174c42bf71580dcf8d8dbafc08c55d57d
 # Empty = warn-only, since the base is shared with amd64; see docs/windows-cross-builds.md § Vulkan needs an optional component.
 ARG WINDOWS_ARM64_STRICT=""
 COPY windows\scripts\host\Install-ScoopTools.ps1 windows\scripts\host\scoop-pins.json C:\temp\scripts\
-# sdk.lunarg.com stalls inside containers, so the installers come from the LAN WebDAV, a secret the history never records; none = vendor download.
+# sdk.lunarg.com stalls inside containers, so the installers come from the LAN WebDAV or the asset mirror, secrets the history never records; none = vendor download.
 RUN --mount=type=secret,id=sccache_webdav_endpoint,env=VULKAN_PRESEED_ENDPOINT `
+    --mount=type=secret,id=asset_mirror_url,env=KATAGLYPHIS_ASSET_MIRROR_URL --mount=type=secret,id=asset_mirror_key_id,env=KATAGLYPHIS_ASSET_MIRROR_KEY_ID `
+    --mount=type=secret,id=asset_mirror_secret,env=KATAGLYPHIS_ASSET_MIRROR_SECRET --mount=type=secret,id=asset_mirror_region,env=KATAGLYPHIS_ASSET_MIRROR_REGION `
     & 'C:\temp\scripts\Install-ScoopTools.ps1' -TempDir $env:TEMP_DIR -VulkanVersion $env:VULKAN_VERSION -CMakeVersion $env:CMAKE_VERSION `
     -LlvmVersion $env:LLVM_WINDOWS_VERSION -NinjaVersion $env:NINJA_WINDOWS_VERSION -NasmVersion $env:NASM_WINDOWS_VERSION `
     -WindowsArm64Strict $env:WINDOWS_ARM64_STRICT

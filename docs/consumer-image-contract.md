@@ -815,7 +815,8 @@ riscv64 has neither the wheel nor a browser; `/opt/ms-playwright/.playwright-off
 owner decision 2026-10-26), so the image runs the YOLO viewer (`--ui flet`), the camera stream
 page and the benchmark viewer: flet, flet-desktop, flet-web, FastAPI (held below 0.145 for
 flet-web 1.0.4) and uvicorn, all wheels on cp315 amd64 and arm64. The Windows torch stage syncs
-the same extra; its markers leave flet-web and FastAPI off Windows. **riscv64 has none of it**:
+the same extra; its markers leave flet-web and FastAPI off Windows. Each verify of that venv fails
+without flet and flet-desktop. **riscv64 has none of it**:
 every `frontend` requirement is marked off riscv64, since Flet publishes no riscv64 client, so
 APP-PARITY records the absences and VENV-SET leaves the extra out of riscv64's contract.
 
@@ -1052,9 +1053,8 @@ The rules for the twins:
 - **A knob row.** `twin:<KNOB>` names a `versions.env` switch: the row is a twin only while
   that key is `1`. `FT_TORCH_TWIN=1` is the default, and `Dockerfile.media` takes it in the
   app-wheelhouse RUN, which builds the twin, and in the final RUN, whose store check expects
-  it. Windows reads such a row as no twin. The one exception is the rocm torch RUN. It builds the
-  torch twin while its `ARG FT_TORCH_TWIN` is `1`, and ships it nowhere yet
-  ([windows-rocm.md](windows-rocm.md#the-free-threaded-torch-twin)).
+  it. On Windows only the rocm image has one. It ships the torch twin in its free-threaded store while the knob is on
+  (an owner decision, [windows-rocm.md](windows-rocm.md#the-free-threaded-torch-twin)).
 - **How a twin is built.** Each build runs a second pass on a `3.14t` venv whose build
   executors are pinned to the GIL build venv's own versions, in the GIL pass's tree, so
   only what sees Python rebuilds. Measured in `:latest` on 32 cores (2026-10-07):

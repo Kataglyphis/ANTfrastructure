@@ -1598,7 +1598,7 @@
             {
               "name": "Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL)",
               "var": null,
-              "version_fixed": "pinned in versions.env, each download SHA256-checked (windows/scripts/host/scoop-pins.json); OpenSSL follows scoop's manifest",
+              "version_fixed": "pinned in versions.env, each download SHA256-checked (windows/scripts/host/scoop-pins.json); OpenSSL's installers come through the asset mirror",
               "url": "https://scoop.sh/",
               "license": "various (GPL, Apache 2.0, BSD, zlib)",
               "spdx": "LicenseRef-Distro-Bundle",

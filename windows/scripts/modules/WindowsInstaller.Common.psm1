@@ -77,7 +77,77 @@ function Enable-Tls12ForDownloads {
     }
 }
 
+$script:AssetMirrorDown = $false
+
+function Get-AssetMirrorCurlConfig {
+    # The key reaches curl on stdin, never argv, as in linux/scripts/01-core/downloads.sh.
+    $key = [string]$env:KATAGLYPHIS_ASSET_MIRROR_KEY_ID
+    $secret = [string]$env:KATAGLYPHIS_ASSET_MIRROR_SECRET
+    if (-not $key -or -not $secret) { return @{ Sign = @(); Config = '' } }
+    if ("$key$secret" -match '["\\\s]') { throw 'the asset mirror key holds a quote, backslash or space' }
+    $region = if ($env:KATAGLYPHIS_ASSET_MIRROR_REGION) { $env:KATAGLYPHIS_ASSET_MIRROR_REGION } else { 'garage' }
+    @{ Sign = @('--aws-sigv4', "aws:amz:${region}:s3"); Config = "user = `"${key}:${secret}`"" }
+}
+
+function Get-AssetMirrorFile {
+    <#
+    .SYNOPSIS
+        $true when <KATAGLYPHIS_ASSET_MIRROR_URL>/<Sha256>/<name> landed in Destination with that SHA256. docs/windows-builds.md#the-asset-mirror-on-windows
+    #>
+    param([Parameter(Mandatory)][string]$Url, [Parameter(Mandatory)][string]$Sha256, [Parameter(Mandatory)][string]$Destination)
+    $base = [string]$env:KATAGLYPHIS_ASSET_MIRROR_URL
+    if (-not $base -or $script:AssetMirrorDown) { return $false }
+    $name = [IO.Path]::GetFileName(($Url -split '[?#]')[0])
+    $curl = if ($IsWindows) { Join-Path $env:SystemRoot 'System32\curl.exe' } else { 'curl' }
+    try { $auth = Get-AssetMirrorCurlConfig } catch { Write-Host "asset-mirror| $($_.Exception.Message) -- not used"; return $false }
+    $out = @($auth.Config | & $curl --proto '=http,https,file' -fsS --connect-timeout 3 --speed-limit 1024 --speed-time 30 @($auth.Sign) -K - `
+            -o $Destination "$($base.TrimEnd('/'))/$Sha256/$name" 2>&1)
+    $rc = $LASTEXITCODE
+    $global:LASTEXITCODE = 0
+    if ($rc -eq 0) {
+        if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ieq $Sha256) { Write-Host "asset-mirror| hit $name"; return $true }
+        Write-Host "asset-mirror| the mirrored $name failed its checksum -- fetching upstream"
+    } elseif ($rc -in 6, 7, 28) {
+        # A dead mirror would otherwise cost every later download its connect timeout.
+        $script:AssetMirrorDown = $true
+        Write-Host "asset-mirror| $base unreachable (curl $rc) -- upstream for the rest of this run"
+    } else {
+        # The line fill-asset-mirror.sh reads; a 404 is the expected miss, any other failure keeps curl's reason.
+        if (-not ($out -match 'error: 404')) { $out | ForEach-Object { Write-Host "  $_" } }
+        Write-Host "asset-mirror| miss $($Sha256.ToLowerInvariant()) $Url file"
+    }
+    Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+    return $false
+}
+
+function Save-PinnedAsset {
+    <#
+    .SYNOPSIS
+        Downloads Url into Destination from the asset mirror, then each Preseed URL, then Url itself; throws unless the bytes hash to Sha256.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Url,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$Sha256,
+        [Parameter(Mandatory)][string]$Destination,
+        [string[]]$Preseed = @()
+    )
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Destination)
+    if (Get-AssetMirrorFile -Url $Url -Sha256 $Sha256 -Destination $Destination) { return }
+    $curl = if ($IsWindows) { Join-Path $env:SystemRoot 'System32\curl.exe' } else { 'curl' }
+    foreach ($source in @($Preseed | Where-Object { $_ })) {
+        & $curl -sf --retry 3 --retry-delay 5 --retry-all-errors --remove-on-error -o $Destination $source
+        $rc = $LASTEXITCODE
+        $global:LASTEXITCODE = 0
+        if ($rc -eq 0 -and (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ieq $Sha256) { Write-Host "  taken from the preseed $source"; return }
+        Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+    }
+    Invoke-DownloadWithRetry -Url $Url -DestinationPath $Destination
+    Assert-FileSha256 -Path $Destination -Expected $Sha256 -Label ([IO.Path]::GetFileName($Destination))
+}
+
 Export-ModuleMember -Function @(
+    'Get-AssetMirrorFile',
+    'Save-PinnedAsset',
     'New-StructuredLogContext',
     'Start-StructuredLogging',
     'Stop-StructuredLogging',

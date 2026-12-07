@@ -850,8 +850,8 @@
  {
   "id": "shellcheck.extensionless-arm",
   "target": "linux/scripts/lint-shell.sh",
-  "find": "    *)\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
-  "replace": "    *)\n      continue\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "find": "    *)\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "replace": "    *)\n      continue\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "without the extension-less arm the live commit hook is linted by nothing, and the scan reports 'no shell scripts to check' -- a miss that looks like a pass"
  },
@@ -1285,7 +1285,7 @@
   "find": "            if m.group(\"sec\") in have:\n                continue",
   "replace": "            if True:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "a bare (§ 1a) pointing at no section must be caught, not merely counted"
+  "why": "a bare (\u00a7 1a) pointing at no section must be caught, not merely counted"
  },
  {
   "id": "doc-links.git-free-floor",
@@ -3010,7 +3010,7 @@
  {
   "id": "pre-commit.fast-tier-aborts",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED — fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
+  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED \u2014 fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
   "replace": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || true",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "a failing fast gate must REFUSE the commit, not print and continue"
@@ -3626,7 +3626,7 @@
  {
   "id": "pre-commit.pinned-shellcheck-or-refuse",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck — see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
+  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck \u2014 see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
   "replace": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || _sc_bin=shellcheck",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "with no pinned binary the hook must REFUSE; falling back to whatever shellcheck PATH offers lints the commit against an unknown version and calls it green"
@@ -5090,8 +5090,8 @@
  {
   "id": "arg-consistency.gcc-literal-drift-fatal",
   "target": "linux/scripts/01-core/verify-arg-consistency.sh",
-  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
-  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"",
+  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
+  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"",
   "test": "bash linux/scripts/tests/test-arg-consistency.sh",
   "why": "these ~25 sites all name the same /opt/gcc-<ver> toolchain, so unlike the generic scan there is no legitimate divergence to be advisory about"
  },
@@ -5413,7 +5413,7 @@
   "find": "            if SECTION_SIGN in line:\n                continue",
   "replace": "            if False:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "`page.md § Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
+  "why": "`page.md \u00a7 Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
  },
  {
   "id": "doc-links.header-stale-row",
@@ -15905,7 +15905,7 @@
   "find": "    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head",
   "replace": "    return head",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
-  "why": "Linux x64 · mutation gates is labelled by what it does, not where"
+  "why": "Linux x64 \u00b7 mutation gates is labelled by what it does, not where"
  },
  {
   "id": "lint-gates.readme-badges-table-build-tail-dropped",
@@ -16902,8 +16902,8 @@
  {
   "id": "docs-site.publish-no-tolerance",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      - name: 📂 Sync files to domain\n",
-  "replace": "      - name: 📂 Sync files to domain\n        continue-on-error: true\n",
+  "find": "      - name: \ud83d\udcc2 Sync files to domain\n",
+  "replace": "      - name: \ud83d\udcc2 Sync files to domain\n        continue-on-error: true\n",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a publish that may fail is a site that stops updating while the lane stays green"
  },
@@ -34651,7 +34651,7 @@
  {
   "id": "packaging.gpu-receipt-windows-device-names",
   "target": "shared/python/gpu_artifact_receipt.py",
-  "find": "for digit in \"¹²³\"",
+  "find": "for digit in \"\u00b9\u00b2\u00b3\"",
   "replace": "for digit in \"\"",
   "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
   "why": "Windows COM and LPT aliases with superscript digits must not be accepted as portable names"
@@ -63333,7 +63333,7 @@
   "find": "assert invocation['GPU_layers_matched'] == parent['matched_GPU_layers_and_diffIDs'], 'NVIDIA Android GPU coverage differs'",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
-  "why": "The Android profile retains the Media receipt’s matched GPU ancestry."
+  "why": "The Android profile retains the Media receipt\u2019s matched GPU ancestry."
  },
  {
   "id": "compiler-llvm-tools.nvidia-android-disk",
@@ -73338,8 +73338,8 @@
  {
   "id": "windows-lane.scoop-only-openssl-floats",
   "target": "windows/scripts/host/Install-ScoopTools.ps1",
-  "find": "Install-ScoopPackage -Package 'main/openssl'\n",
-  "replace": "Install-ScoopPackage -Package 'main/openssl'\nInstall-ScoopPackage -Package 'main/ripgrep'\n",
+  "find": "Install-ScoopPinnedOpenSsl -SslPin $sslPin -ScoopRoot $scoopRoot -CacheDir $scoopCache\n",
+  "replace": "Install-ScoopPinnedOpenSsl -SslPin $sslPin -ScoopRoot $scoopRoot -CacheDir $scoopCache\nInstall-ScoopPackage -Package 'main/ripgrep'\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
   "why": "a tool slips back onto the floating manifest"
  },
@@ -74550,5 +74550,157 @@
   "replace": "  true || err",
   "test": "bash linux/scripts/tests/test-slim-image.sh",
   "why": "The slim image derives from :latest only, never from a GPU variant."
+ },
+ {
+  "id": "windows-lane.asset-mirror-hit-skips-its-hash",
+  "target": "windows/scripts/modules/WindowsInstaller.Common.psm1",
+  "find": "if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ieq $Sha256) {",
+  "replace": "if ($true) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "a mirror object with other bytes is used as a hit"
+ },
+ {
+  "id": "windows-lane.pinned-asset-upstream-unhashed",
+  "target": "windows/scripts/modules/WindowsInstaller.Common.psm1",
+  "find": "    Assert-FileSha256 -Path $Destination -Expected $Sha256 -Label ([IO.Path]::GetFileName($Destination))\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "an upstream download that is not the pinned bytes installs"
+ },
+ {
+  "id": "windows-lane.asset-mirror-miss-line-drifts",
+  "target": "windows/scripts/modules/WindowsInstaller.Common.psm1",
+  "find": "Write-Host \"asset-mirror| miss $($Sha256.ToLowerInvariant()) $Url file\"",
+  "replace": "Write-Host \"asset-mirror| miss $Url $($Sha256.ToLowerInvariant()) file\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the miss line no longer has the shape fill-asset-mirror.sh reads, so a miss is never filled"
+ },
+ {
+  "id": "windows-lane.openssl-pin-takes-any-sha",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "if ($row[2] -notmatch '^[0-9a-fA-F]{64}$')",
+  "replace": "if ($row[2] -notmatch '^[0-9a-fA-F]+$')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "a truncated SHA256 pins nothing yet looks pinned"
+ },
+ {
+  "id": "windows-lane.openssl-manifest-keeps-autoupdate",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "foreach ($name in 'checkver', 'autoupdate', 'url', 'hash')",
+  "replace": "foreach ($name in 'url', 'hash')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the local manifest keeps scoop's update hooks, so scoop may move OpenSSL off the pin"
+ },
+ {
+  "id": "windows-lane.scoop-cache-name-token",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": ".ToLowerInvariant().Substring(0, 7)",
+  "replace": ".ToLowerInvariant().Substring(0, 8)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the preseeded installer misses scoop's cache name, so scoop downloads from slproweb anyway"
+ },
+ {
+  "id": "windows-lane.asset-mirror-off-ignored",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "$on = $Switch -notin '0', 'off', 'false', 'no' -and $File",
+  "replace": "$on = $File",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "KATAGLYPHIS_ASSET_MIRROR=off still hands the build the mirror"
+ },
+ {
+  "id": "windows-lane.openssl-pins-not-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    foreach ($key in 'OPENSSL_WINDOWS_VERSION', 'OPENSSL_WINDOWS_X64_EXE_SHA256', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256') { $scoopPinArgs[$key] = Get-Ver $key }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the base builds with the Dockerfile's ARG defaults, not versions.env"
+ },
+ {
+  "id": "windows-lane.base-scoop-run-without-mirror",
+  "target": "windows/Dockerfile.base",
+  "find": "--mount=type=secret,id=asset_mirror_url,env=KATAGLYPHIS_ASSET_MIRROR_URL ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the scoop RUN never sees the mirror and always pulls slproweb's throttled installers"
+ },
+ {
+  "id": "version-bump.openssl-windows-takes-a-bad-sha",
+  "target": "docs/scripts/bump_images.py",
+  "find": "        if not re.fullmatch(r\"[0-9a-f]{64}\", sha):\n",
+  "replace": "        if not sha:\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a version moves without its installers' SHA256"
+ },
+ {
+  "id": "version-bump.windows-ltsc-moves-unapproved",
+  "target": "docs/scripts/bump_images.py",
+  "find": "    if newest == cur or not bv.approved(\"WINDOWS_LTSC\"):\n",
+  "replace": "    if newest == cur:\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "--write-all moves the LTSC, which every build host must run first"
+ },
+ {
+  "id": "windows-lane.ft-torch-twin-any-tag",
+  "target": "windows/scripts/build/Install-TorchRocm.ps1",
+  "find": "-cp(\\d+)-cp\\1t-win_amd64\\.whl$'",
+  "replace": "-cp(\\d+)-cp\\1t?-win_amd64\\.whl$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "a GIL torch wheel is stored as the free-threaded twin"
+ },
+ {
+  "id": "windows-lane.ft-knob-twin-without-chain-wheel",
+  "target": "windows/scripts/modules/WindowsPythonWheel.Common.psm1",
+  "find": "        if ($ChainBuilt -ccontains $row.Distribution) { $row.Distribution }\n",
+  "replace": "        $row.Distribution\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "the smoke expects a numpy twin no chain build ships, so every rocm image fails section 20"
+ },
+ {
+  "id": "windows-lane.ft-local-wheel-counts-index",
+  "target": "windows/scripts/modules/WindowsPythonWheel.Common.psm1",
+  "find": "if ($url.StartsWith('file:', [StringComparison]::OrdinalIgnoreCase))",
+  "replace": "if ($url)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "an index install counts as a chain wheel"
+ },
+ {
+  "id": "windows-lane.ft-torch-twin-not-mounted",
+  "target": "windows/Dockerfile.torch",
+  "find": "    --mount=type=bind,from=torch-rocm-wheels,source=/torch-rocm-wheels-free-threaded,target=C:\\bkmnt\\torch-rocm-wheels-free-threaded `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "rocm-1 never sees the twin, so the image ships none"
+ },
+ {
+  "id": "windows-lane.ft-smoke-ignores-knob-twins",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "Get-FreeThreadedExpectedTwin -Rows @(Get-FreeThreadedTwinTable -Path $ftTable) -ChainBuilt $ftChain",
+  "replace": "Get-FreeThreadedTwinTable -Path $ftTable | Where-Object Verdict -ceq 'twin' | ForEach-Object Distribution",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "smoke section 20 accepts a rocm store without its torch twin"
+ },
+ {
+  "id": "buildkit.dispatch-probe-skips-gh",
+  "target": "windows/scripts/modules/WindowsBuildKit.Common.psm1",
+  "find": "        if ($LASTEXITCODE -ne 0) { $probes[$probe] }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only BuildKit.ConsumerDispatch.Tests.ps1",
+  "why": "a host without gh or python3 learns of it only after the push"
+ },
+ {
+  "id": "buildkit.dispatch-probe-not-at-launch",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "if ($PushRef) { foreach ($problem in @(Get-BkConsumerDispatchProblem))",
+  "replace": "if ($false) { foreach ($problem in @(Get-BkConsumerDispatchProblem))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only BuildKit.ConsumerDispatch.Tests.ps1",
+  "why": "the launch probe is never asked"
+ },
+ {
+  "id": "windows-lane.torch-app-frontend-extra-unchecked",
+  "target": "windows/scripts/build/Build-TorchApp.ps1",
+  "find": "    if ($missing) { throw \"the app venv lacks the frontend extra's $(@($missing) -join ', ')\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only TorchApp.FrontendExtra.Tests.ps1",
+  "why": "an app venv without Flet passes verify"
  }
 ]

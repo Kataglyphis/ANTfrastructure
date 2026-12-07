@@ -865,11 +865,19 @@ at `C:\bkmnt\free-threaded-twins.txt`.
   headers and library with forward slashes, since scikit-build-core splits it the POSIX way.
 - The gates: `BUILD_PYTHON:BOOL=ON` and the define on `build.ninja` lines. The wheel is `cpXY-cpXYt`, and its
   modules import `python3XYt.dll` alone. `import torch` must leave the GIL off.
-- Where it goes: `C:\torch-rocm-wheels-free-threaded` in the `torch-rocm-wheels` stage. No later stage copies
-  it yet. The image's free-threaded store and smoke section 20 take no `twin:<KNOB>` row (BACKLOG CON79 item 3).
+- Where it goes: `C:\torch-rocm-wheels-free-threaded` in the `torch-rocm-wheels` stage, then the image's
+  free-threaded store. Owner decision 2026-12-07: ship it, as Linux does. `rocm-1` mounts the directory.
+  `Install-TorchRocm.ps1` copies the twin into `PYTHON_WHEELS_FREE_THREADED`. It must be the one
+  `cpXY-cpXYt` torch wheel of the GIL build's version, or the stage fails. `rocm-1` keeps `FT_TORCH_TWIN`
+  as an `ENV`.
+- The smoke: section 20 expects a `twin:<KNOB>` twin while the image's knob is `1`. The app venv must also
+  have installed that distribution from a local chain wheel (PEP 610 `direct_url.json`). So the rocm torch
+  counts and the PyPI numpy does not. Each twin loads with the GIL off. The app venv's `_rocm_sdk_*\bin`
+  is on the DLL path.
 
-Tests: `Torch.RocmFreeThreadedTwin.Tests.ps1` configures the include in a CMake fixture. Only a rocm-lane
-`Dockerfile.torch` build proves the compile, the import and the cost.
+Tests: `Torch.RocmFreeThreadedTwin.Tests.ps1` configures the include in a CMake fixture, and
+`Torch.RocmFreeThreadedShip.Tests.ps1` covers the store step and the smoke's expected set. Only a rocm-lane
+`Dockerfile.torch` build proves the compile, the import, the copy and the cost.
 
 ### Torchvision host compiler cache
 

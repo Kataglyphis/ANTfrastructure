@@ -114,14 +114,19 @@ ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_URL=https://stable.repo.amd.com/rocm/c
 ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_SHA256=7f1145898c2c7789c96696dcfa7fba2b94326e97fdbfb677ddc6ac6b11c4d3d0
 ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1036_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1036/rocm_sdk_device_gfx1036-10.2.0-py3-none-win_amd64.whl
 ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1036_SHA256=cebd5232817fecb0d7161daf9bc0d80fd745a9a630930792536d175b787c320a
+# The image keeps the knob, so smoke section 20 expects the torch twin the store then holds.
+ARG FT_TORCH_TWIN=1
+ENV FT_TORCH_TWIN=${FT_TORCH_TWIN}
 # -TorchRocm 1 is literal: an env read could fail open to CPU torch.
 RUN --mount=type=cache,target=C:\uvcache,id=uv-wheels-winamd64,sharing=locked `
     --mount=type=bind,from=torch-rocm-wheels,source=/torch-rocm-wheels,target=C:\bkmnt\torch-rocm-wheels `
+    --mount=type=bind,from=torch-rocm-wheels,source=/torch-rocm-wheels-free-threaded,target=C:\bkmnt\torch-rocm-wheels-free-threaded `
     --mount=type=bind,source=windows/scripts/build/Install-TorchRocm.ps1,target=C:\bkmnt\Install-TorchRocm.ps1 `
     --mount=type=bind,source=windows/scripts/build/rocm-checks/Torch.ps1,target=C:\bkmnt\rocm-checks\Torch.ps1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\bkmnt\modules\WindowsScripts.Shared.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsNative.Common.psm1,target=C:\bkmnt\modules\WindowsNative.Common.psm1 `
-    & 'C:\bkmnt\Install-TorchRocm.ps1' -TorchRocm 1 -WheelDir 'C:\bkmnt\torch-rocm-wheels' -WheelCache 'C:\uvcache\torch-rocm' -ModuleRoot 'C:\bkmnt'; `
+    & 'C:\bkmnt\Install-TorchRocm.ps1' -TorchRocm 1 -WheelDir 'C:\bkmnt\torch-rocm-wheels' -WheelCache 'C:\uvcache\torch-rocm' -ModuleRoot 'C:\bkmnt' `
+    -FreeThreadedWheelDir 'C:\bkmnt\torch-rocm-wheels-free-threaded'; `
     & 'C:\temp\scripts\Build-TorchApp.ps1' -Mode verify
 
 FROM rocm-${TORCH_ROCM}

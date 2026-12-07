@@ -65,3 +65,23 @@ Describe 'Build-Buildkit.ps1 publish' {
         Assert-Match '(?s)\[bk\] pushed \$PushRef.{0,200}Invoke-BkConsumerDispatch -PushRef \$PushRef -RepoRoot \$repoRoot' $driver
     }
 }
+
+Describe 'Get-BkConsumerDispatchProblem' {
+    It 'names a missing Git Bash, a missing python3 and a gh that is not logged in, and nothing on a ready host' {
+        Invoke-InTestDir { param($dir)
+            $fake = Join-Path $dir 'probe-bash.ps1'
+            Set-Content -LiteralPath $fake -Value 'if ("$args" -match [regex]::Escape($env:FAKE_BASH_FAIL)) { exit 1 }; exit 0'
+            Assert-Match 'no Git Bash at' ((Get-BkConsumerDispatchProblem -BashPath (Join-Path $dir 'none.exe')) -join '|')
+            foreach ($case in @(@{ Fail = 'no-such-probe'; Said = '^$' }, @{ Fail = 'python3'; Said = '^python3 is not' }, @{ Fail = 'gh auth'; Said = '^gh is missing' })) {
+                Invoke-WithEnv @{ FAKE_BASH_FAIL = $case.Fail } {
+                    Assert-Match $case.Said ((@(Get-BkConsumerDispatchProblem -BashPath $fake)) -join '|') "a host where '$($case.Fail)' fails"
+                }
+            }
+        }
+    }
+
+    It 'is asked at launch for a -PushRef run, and only warns' {
+        $driver = Get-Content -Raw (Join-Path (Get-RepoRoot) 'windows/Build-Buildkit.ps1')
+        Assert-Match 'if \(\$PushRef\) \{ foreach \(\$problem in @\(Get-BkConsumerDispatchProblem\)\) \{ Write-Warning ' $driver
+    }
+}

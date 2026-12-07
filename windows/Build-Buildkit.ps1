@@ -363,6 +363,8 @@ if ($cniDrift) { throw $cniDrift }
 # The drift guard stays green when the .conf was renamed to .conflist, yet containers get no adapter.
 $cniForm = Get-CniConfFormIssue
 if ($cniForm) { throw $cniForm }
+# Warn, not throw: the publish stands without a dispatch, which can be sent by hand.
+if ($PushRef) { foreach ($problem in @(Get-BkConsumerDispatchProblem)) { Write-Warning "[bk] the consumer dispatch after this push will not run: $problem" } }
 
 # Retry only re-pays finalize; the reimport lookahead keeps a real ExportLayer 0x3 defect failing loudly.
 Initialize-BuildDriverContext -DriverLog $script:DriverLog -TransientPattern 'hcsshim::(Activate|Prepare)Layer.*0x20|ttrpc: closed|failed to create shim task|failed to create task for container|error during connect|rpc error: code = Unavailable|failed to reimport snapshot(?!.*ExportLayer)|failed to write compressed diff|failed to extract layer|failed to mount \{windows-layer|failed to calculate checksum of ref'
@@ -684,10 +686,16 @@ if ($sccacheConfig.Levels -contains 's3' -and -not (Test-UrlPortOpen $SccacheS3E
 }
 Write-Host ("sccache levels: " + $(if ($sccacheConfig.Levels.Count -gt 0) { $sccacheConfig.Levels -join ' -> ' } else { 'none' })) -ForegroundColor Cyan
 # buildctl reads each secret's value from this process; $null removes one an earlier run in this session set.
-foreach ($name in $sccacheConfig.SecretEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $sccacheConfig.SecretEnv[$name]) }
-$script:BkSecretArgs = $sccacheConfig.Secrets
+$mirrorFile = Get-HostSettingValue 'KATAGLYPHIS_ASSET_MIRROR_FILE'
+if (-not $mirrorFile) { $mirrorFile = Join-Path $HOME '.config\kataglyphis\asset-mirror.env' }
+$mirror = Get-BkAssetMirrorConfig -File $mirrorFile -Switch (Get-HostSettingValue 'KATAGLYPHIS_ASSET_MIRROR')
+Write-Host ("asset mirror: " + $(if ($mirror.Url) { $mirror.Url } else { "none ($mirrorFile)" })) -ForegroundColor Cyan
+foreach ($secretEnv in $sccacheConfig.SecretEnv, $mirror.SecretEnv) {
+    foreach ($name in $secretEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $secretEnv[$name]) }
+}
+$script:BkSecretArgs = $sccacheConfig.Secrets + $mirror.Secrets
 # Refused in every exported image's history, also when this run leaves the S3 level out.
-$script:BkHistoryGateValue = Get-BkHistoryGateValue -Url $SccacheEndpoint, $SccacheS3Endpoint -Bucket $SccacheS3Bucket -Region $SccacheS3Region
+$script:BkHistoryGateValue = Get-BkHistoryGateValue -Url $SccacheEndpoint, $SccacheS3Endpoint, $mirror.Url -Bucket $SccacheS3Bucket -Region $SccacheS3Region
 
 }
 Initialize-BkSccache
@@ -724,14 +732,14 @@ function Publish-BkHostPreseed {
     }
     $global:LASTEXITCODE = 0
 
-    # Both OpenSSL installers too: slproweb throttles each connection, and one 251 MB stream ran 3.6 h and failed (2026-09-30).
+    # Both pinned OpenSSL installers too: slproweb throttles each connection, and one 251 MB stream ran 3.6 h and failed (2026-09-30).
     try {
-        $sslManifest = Invoke-RestMethod -TimeoutSec 60 -Uri 'https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/openssl.json'
-        foreach ($sslArch in '64bit', 'arm64') {
-            $sslAsset = $sslManifest.architecture.$sslArch
-            Publish-PreseedFile -Endpoint $SccacheEndpoint -Name (Split-Path -Leaf $sslAsset.url) -LocalDir $preseedDir -Fetch {
+        $sslPin = Get-OpenSslPin -Version (Get-Ver 'OPENSSL_WINDOWS_VERSION') -X64Sha256 (Get-Ver 'OPENSSL_WINDOWS_X64_EXE_SHA256') `
+            -Arm64Sha256 (Get-Ver 'OPENSSL_WINDOWS_ARM64_EXE_SHA256')
+        foreach ($sslAsset in $sslPin.Assets.Values) {
+            Publish-PreseedFile -Endpoint $SccacheEndpoint -Name (Split-Path -Leaf $sslAsset.Url) -LocalDir $preseedDir -Fetch {
                 param($to)
-                Save-ParallelRangeDownload -Url $sslAsset.url -Destination $to -ExpectedSha256 $sslAsset.hash
+                Save-ParallelRangeDownload -Url $sslAsset.Url -Destination $to -ExpectedSha256 $sslAsset.Sha256
             }
         }
     } catch {
@@ -783,6 +791,7 @@ if ($Stages -contains 'base') {
     foreach ($pin in @(Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'windows\scripts\host\scoop-pins.json') | ConvertFrom-Json)) {
         foreach ($key in @($pin.version) + @($pin.sha256)) { $scoopPinArgs[$key] = Get-Ver $key }
     }
+    foreach ($key in 'OPENSSL_WINDOWS_VERSION', 'OPENSSL_WINDOWS_X64_EXE_SHA256', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256') { $scoopPinArgs[$key] = Get-Ver $key }
     Invoke-BkStage -Dockerfile 'windows/Dockerfile.base' -Tag (Get-BkTag 'windows-base') -BuildArgs ($scoopPinArgs + @{
         WINDOWS_LTSC          = Get-Ver 'WINDOWS_LTSC'
         WINDOWS_BASE_DIGEST   = Get-Ver 'WINDOWS_BASE_DIGEST'

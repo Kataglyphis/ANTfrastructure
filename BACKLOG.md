@@ -592,7 +592,6 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       `98529b3e`, which keeps ORT's qemu stderr warning out of the proof row.
       **arm64 twin, 2026-11-05:** chain `20261105-024512` failed `Assert-NinjaFreeThreadedDefine`, because ORT's CMake only prints that it enables free-threading and a cross configure got no define.
       `007-pybind-free-threaded-define.patch` sets it on the pybind target, unproved until an arm64 chain builds it.
-      **Item 3 read 2026-11-04, unchanged:** the twin plan skips `twin:<KNOB>`, `FT_TORCH_TWIN` is not on Windows, and the twin must share the torch RUN, so its mount re-keys the compile.
       and Windows amd64 are in source since 2026-10-07 (CHANGELOG). Open:
       1. **Prove in full image builds**: Linux — FT-STORE is green on the published `:latest` amd64
          (2026-10-09, hub 36e996a7) with the cp314t twins of av 19.0.1, iree_base_compiler/runtime 3.12.0
@@ -625,9 +624,11 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
          the Python targets recompile; the gates are `BUILD_PYTHON`, the define on `build.ninja` lines, the wheel's
          tags and imports, and `import torch` with the GIL off
          ([windows-rocm.md](docs/windows-rocm.md#the-free-threaded-torch-twin)). Left: a rocm chain that builds it (the
-         compile, the import and the twin's cost are unproved), then shipping it: no stage copies
-         `C:\torch-rocm-wheels-free-threaded` into the image, because the free-threaded store and smoke section 20's
-         set take no `twin:<KNOB>` row yet.
+         compile, the import and the twin's cost are unproved). **Shipping, in source 2026-12-07 (owner decision
+         that day: ship it, as Linux does):** `rocm-1` mounts the twin and `Install-TorchRocm.ps1` stores the one
+         wheel of the GIL torch's version in `PYTHON_WHEELS_FREE_THREADED`; smoke section 20 expects a knob twin
+         while `FT_TORCH_TWIN` is `1` and the app venv took that distribution from a chain wheel. Left: a rocm chain
+         whose smoke section 20 loads the stored torch twin with the GIL off.
       5. **Upstream**: IREE's bare-`python3` genrule (`runtime/src/iree/vm/bytecode/isa/CMakeLists.txt`) and its
          Windows `cpython-NNt` SOABI detection (`CMakeLists.txt:782-791`); onnxruntime-genai's
          `PYBIND11_MODULE` (`src/python/python.cpp:468`) plus a thread-safety audit of its global log callback.
@@ -729,7 +730,8 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       ([`image-acceptance.md` § After a publish …](docs/image-acceptance.md#after-a-publish-the-consumers-lanes-run-on-it)).
       `BuildKit.ConsumerDispatch.Tests.ps1` is a harness suite since 2026-11-15, so the Linux shards run
       it, and the recipes `buildkit.push-tag-takes-the-repository` and `buildkit.dispatch-without-tag-runs`
-      guard it (CON273 done). Left: done when a Windows publish shows one run per consumer lane on the new
+      guard it (CON273 done). Since 2026-12-07 a `-PushRef` run checks both at launch and warns
+      (`Get-BkConsumerDispatchProblem`). Left: done when a Windows publish shows one run per consumer lane on the new
       digest, which needs that host's `gh` login and `python3` on Git Bash's `PATH`.
 
 ## Open — Flet clients for OrchestrANT's UIs
@@ -779,11 +781,12 @@ owner carries the breakage that costs.
       arch, and contract row `libsecret` loads `libsecret-1.so.0` as uid 1001. Left: the next chain's runtime smoke prints
       `OK libsecret` on all three arches.
 - [ ] **CON106 — the app venv's `frontend` extra in `:winamd64`** [S, ★]. Owner decision 2026-10-26.
-      **Read 2026-11-04:** the line appears on rocm and nvidia (2026-10-29) only. It is a literal, so also check the installed distributions on a default-lane run.
+      **In source 2026-12-07:** every verify of the app venv fails without flet and flet-desktop and prints their
+      installed versions (`Assert-TorchAppFrontendExtra`); the extra's markers keep flet-web and FastAPI off Windows.
       Linux proven on the 2026-10-27 index `7d4d4129…`: APP-PARITY passes with flet, flet-desktop, flet-web
       and FastAPI on amd64 and arm64, absent by decision on riscv64. The published `:winamd64` (`3189832e…`, revision
-      c9ef6ccc) descends from 37602770, whose `Build-TorchApp.ps1:203` prints the line, but nobody has read the printed
-      line. Done when `:winamd64`'s torch stage is seen printing `extras: ml-ai docs frontend`.
+      c9ef6ccc) predates the gate. Done when a default-lane torch stage prints `frontend extra installed: flet …,
+      flet-desktop …`.
 - [b] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Blocked on CON102, and on a
       UI that needs a widget Flet lacks (owner, 2026-10-19). OrchestrANT's Flet UIs take
       ANThology's look from Python alone (Material 3, `color_scheme_seed` green accent) and use
@@ -2920,14 +2923,17 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          Until then `--approve KEY` moves one report key in the same call.
       4. In source 2026-12-07: `bump_versions.py --approve KEY[,KEY]` and `renovate-local.sh --approve` lift an
          `OWNER_DECIDED` lock (Node, Renovate's Node, CPython minor, JDK, the three WiX majors) or write one
-         report-tier key; the report lists every lock. Open: `WINDOWS_LTSC` and `CUDA_ARCHITECTURES` have no spec, so
-         they stay hand edits; the owner names the feed (MCR's `ltsc*` tags?) and the CUDA arch policy first.
+         report-tier key; the report lists every lock. `WINDOWS_LTSC` follows MCR's `ltsc*` tags since 2026-12-07
+         (owner decision that day): report tier, an `OWNER_DECIDED` lock, moved only by `--approve WINDOWS_LTSC`
+         together with `WINDOWS_BASE_DIGEST`. Open: `CUDA_ARCHITECTURES` has no spec; the owner names the arch policy.
       5. Base's floating scoop tools get pins at the next base rebuild, which re-keys the Visual Studio layer.
          **In source 2026-12-07:** `scoop-pins.json` pins eleven tools with a SHA256 per download, checked
          against scoop's cache after each install; `custom.scoop` and `spec_scoop` move them. Left: the
-         rebuilt base on Windows, which proves scoop's cache naming and every hash. OpenSSL still follows
-         scoop's manifest, because slproweb deletes superseded installers: the owner decides whether a pin
-         that fails loudly then is wanted.
+         rebuilt base on Windows, which proves scoop's cache naming and every hash. OpenSSL is pinned since
+         2026-12-07 (owner decision that day): `OPENSSL_WINDOWS_VERSION` and both installers' SHA256 in
+         `versions.env`, fetched through the asset mirror, then the LAN preseed, then slproweb. Left: fill the
+         mirror (`fill-asset-mirror.sh --apply` with both URLs and SHA256s) before slproweb deletes 4.1.1, and the
+         rebuilt base.
 
 - [ ] **CON280 — github.com/microsoft/onnxruntime answers 404** [S, ★★]. Since about 2026-11-17 22:20Z the
       repository, its API and its release assets are gone, with `onnxruntime-genai` and other Microsoft ONNX repos;

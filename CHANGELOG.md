@@ -19,6 +19,28 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Windows pins OpenSSL through the asset mirror, ships the rocm torch twin, and WINDOWS_LTSC gets a spec
+
+Owner decisions of 2026-12-07.
+
+- OpenSSL was the last scoop tool on a floating manifest. `OPENSSL_WINDOWS_VERSION` 4.1.1 and both installers'
+  SHA256 (slproweb's published hashes, re-measured from full downloads) live in `versions.env`.
+  `Install-ScoopTools.ps1` installs from a pinned local manifest, with the installer preseeded into scoop's
+  cache from the asset mirror, then the LAN preseed, then slproweb; the SHA256 gates every source.
+  `Build-Buildkit.ps1` reads `~/.config/kataglyphis/asset-mirror.env` and passes it as BuildKit secrets
+  (`Get-BkAssetMirrorConfig`); the key reaches curl on stdin. The mirror is not filled yet.
+- `spec_openssl_windows` follows slproweb's hash list (safe tier). `spec_windows_ltsc` reports MCR's newest
+  `ltsc<year>` tag and moves it, with `WINDOWS_BASE_DIGEST`, only under `--approve WINDOWS_LTSC`.
+  `spec_tensorflow_c` moves into `bump_images.py`, keeping `bump_versions.py` under its size limit.
+- The Windows rocm image ships its free-threaded torch twin: `rocm-1` mounts it and `Install-TorchRocm.ps1`
+  stores it in `PYTHON_WHEELS_FREE_THREADED`. Smoke section 20 expects a `twin:<KNOB>` row's twin while the
+  knob is `1` and the app venv installed that distribution from a chain wheel.
+- A `-PushRef` run checks at launch that Git Bash has `python3` and a logged-in `gh` for the consumer
+  dispatch (CON236), and warns. Every verify of the Windows app venv fails without flet and flet-desktop
+  and prints their versions (CON106).
+- Tests: `Scoop.OpenSslPin`, `Torch.RocmFreeThreadedShip`, `TorchApp.FrontendExtra`, new cases in
+  `BuildKit.ConsumerDispatch` and `test-bump-versions.sh`; 20 mutation recipes.
+
 ## 2026-12-07 — Chrome skips the desktop keyring and runs before a push; GCC's module alignment bug reduced
 
 - CON144 solved: on a host with a locked GNOME keyring, headless Chrome waits forever for its cookie key, so every

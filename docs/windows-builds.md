@@ -1475,8 +1475,8 @@ The tools the build only invokes are pinned too. `windows/scripts/host/scoop-pin
 each scoop package, its version key and one SHA256 key per file its manifest downloads.
 `Install-ScoopTools.ps1` installs `<app>@<version>`, then hashes what scoop left in its cache
 (`<app>#<version>#*`) and fails unless the set equals the pins. The driver forwards every key
-from the same file. OpenSSL alone follows scoop's manifest, which scoop hash-checks: slproweb
-deletes superseded installers, so a pin would 404. NSIS is not in base; the final stage installs
+from the same file. OpenSSL is pinned through the asset mirror
+([below](#the-asset-mirror-on-windows)). NSIS is not in base; the final stage installs
 the pinned one. `custom.scoop` moves a version and `bump_versions.py spec_scoop` its SHA256 keys,
 each after the manifest's own hash matches the download. sccache is the exception
 in a different direction: pinned (for a cache FEATURE, not output) and installed by
@@ -1485,9 +1485,9 @@ build is retired ([`windows-build-resources.md`](windows-build-resources.md)
 § Persistent compile cache (sccache)). `LLVM_RELEASE` is a SEPARATE pin for the Linux lane; the two
 lanes move independently.
 
-Two things still float by design and cannot be pinned the same way: the **MSVC toolset** inside VS
-major 18 (Install-Vs.ps1 uses the `aka.ms/vs/18/release` channel, which refreshes within the major)
-and OpenSSL. That is what the manifest is for, and its `scoopApps` lists every scoop app's
+One thing still floats by design and cannot be pinned the same way: the **MSVC toolset** inside VS
+major 18 (Install-Vs.ps1 uses the `aka.ms/vs/18/release` channel, which refreshes within the major).
+That is what the manifest is for, and its `scoopApps` lists every scoop app's
 installed version:
 
 ```pwsh
@@ -1502,6 +1502,29 @@ values only, plus the OS base digest and a UTC timestamp. It answers "which comp
 49 GB image" from the artifact rather than from `out\windows-build-logs\`, and it turns
 classic-vs-BuildKit lane parity into a `diff` of two files. The smoke test asserts it exists and
 records a resolved clang-cl (SKIP on older images).
+
+### The asset mirror on Windows
+
+slproweb deletes an OpenSSL installer once its successor ships, so a pin needs a copy we keep.
+Owner decision 2026-12-07: pin OpenSSL through the hub's asset mirror
+([`linux-cross-builds.md` § The asset mirror](linux-cross-builds.md#the-asset-mirror)).
+
+- The pin: `OPENSSL_WINDOWS_VERSION` and one SHA256 per installer
+  (`OPENSSL_WINDOWS_X64_EXE_SHA256`, `OPENSSL_WINDOWS_ARM64_EXE_SHA256`) in `versions.env`.
+  `spec_openssl_windows` moves all three from slproweb's published hash list.
+- The fetch: `Save-PinnedAsset` (`WindowsInstaller.Common.psm1`) asks
+  `<ASSET_MIRROR_URL>/<sha256>/<name>` first, then the LAN preseed, then slproweb. The SHA256 is
+  the only gate: a mirrored copy that does not match is dropped.
+- The secrets: `Build-Buildkit.ps1` reads `~\.config\kataglyphis\asset-mirror.env`
+  (`KATAGLYPHIS_ASSET_MIRROR_FILE` overrides it, `KATAGLYPHIS_ASSET_MIRROR=off` disables it) and
+  passes the URL and key as BuildKit secrets. No layer, ENV or history carries them.
+- The install: The x64 installer lands in scoop's cache under scoop's own name, and scoop
+  installs a copy of the bucket manifest set to the pin. `Install-ScoopTools.ps1` then fails
+  unless `openssl version` prints the pinned version. The arm64 one is extracted to
+  `C:\opt\openssl-arm64`.
+- Filling it: A miss logs `asset-mirror| miss <sha256> <url> file`, the line
+  `fill-asset-mirror.sh` reads. After a bump, mirror both installers while slproweb still serves
+  them: `linux/host-config/fill-asset-mirror.sh --apply --url <url> --sha <sha256>`.
 
 ### Rust toolchain (rustup WITH a default toolchain — never toolchain-less rustup)
 

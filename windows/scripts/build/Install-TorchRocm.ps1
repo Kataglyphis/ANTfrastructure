@@ -23,7 +23,11 @@ param(
     [string]$WheelCache = 'C:\uvcache\torch-rocm',
     # The image's rocm-check, dot-sourced: it owns the venv probe and the findings this script applies.
     [string]$CheckScript = (Join-Path $PSScriptRoot 'rocm-checks\Torch.ps1'),
-    [string]$ModuleRoot = (Split-Path $PSScriptRoot -Parent)
+    [string]$ModuleRoot = (Split-Path $PSScriptRoot -Parent),
+    # The torch-rocm-wheels stage's cp3XYt twin, mounted; empty while FT_TORCH_TWIN is 0.
+    [string]$FreeThreadedWheelDir = '',
+    [string]$FreeThreadedStore = "$env:PYTHON_WHEELS_FREE_THREADED",
+    [AllowEmptyString()][string]$TorchTwin = "$env:FT_TORCH_TWIN"
 )
 
 $ErrorActionPreference = 'Stop'
@@ -323,6 +327,36 @@ function Save-TorchRocmWheel {
     return $dest
 }
 
+<#
+.SYNOPSIS
+    Copies the torch twin into the image's free-threaded store while TorchTwin is 1; the store path, or '' when the knob is off.
+.DESCRIPTION
+    The twin must be the one cp3XYt torch wheel of the GIL build's version, as the build stage gated it. docs/windows-rocm.md#the-free-threaded-torch-twin
+#>
+function Copy-TorchRocmFreeThreadedTwin {
+    param(
+        [AllowEmptyString()][string]$TorchTwin,
+        [AllowEmptyString()][string]$WheelDir,
+        [AllowEmptyString()][string]$Store,
+        [Parameter(Mandatory)][string]$TorchVersion
+    )
+    switch ("$TorchTwin".Trim()) {
+        { $_ -in @('', '0') } { Write-Host 'free-threaded: FT_TORCH_TWIN is off, so the image ships no torch twin'; return '' }
+        '1' { }
+        default { throw "FT_TORCH_TWIN is '$TorchTwin', not 0 or 1" }
+    }
+    if (-not $Store) { throw 'FT_TORCH_TWIN=1 but PYTHON_WHEELS_FREE_THREADED is unset: the media image names no free-threaded store' }
+    $twins = @(Get-ChildItem -LiteralPath $WheelDir -Filter '*.whl' -File -ErrorAction SilentlyContinue)
+    $want = '^torch-' + [regex]::Escape($TorchVersion) + '-cp(\d+)-cp\1t-win_amd64\.whl$'
+    if ($twins.Count -ne 1 -or $twins[0].Name -notmatch $want) {
+        throw "FT_TORCH_TWIN=1 needs exactly one torch-$TorchVersion-cp3XY-cp3XYt-win_amd64 wheel in '$WheelDir'; found [$(@($twins | ForEach-Object Name) -join ', ')]"
+    }
+    New-Item -ItemType Directory -Force -Path $Store | Out-Null
+    Copy-Item -LiteralPath $twins[0].FullName -Destination $Store -Force
+    Write-Host "free-threaded: stored $($twins[0].Name) in $Store"
+    return (Join-Path $Store $twins[0].Name)
+}
+
 if (-not (Test-TorchRocmLane -TorchRocm $TorchRocm -GpuType "$env:GPU_TYPE")) {
     Write-Host "TORCH_ROCM='$TorchRocm': not the rocm lane, the app venv keeps its torch"
     return
@@ -376,4 +410,6 @@ Assert-TorchRocmOrtUnchanged -Before "$($venvReport['venv']['onnxruntime_record'
 $findings = @(Get-TorchRocmFinding -Report $installed -Release $release -RocmGpu $rocmGpu)
 if ($findings.Count -gt 0) { throw "ROCm torch install check failed:`n  $($findings -join "`n  ")" }
 Write-Host "=== torch app: ROCm torch $($installed['torch']) (hip $($installed['hip'])) installed and checked ($($set.GfxTargets -join ', '), ROCm $release) ==="
+[void](Copy-TorchRocmFreeThreadedTwin -TorchTwin $TorchTwin -WheelDir $FreeThreadedWheelDir -Store $FreeThreadedStore `
+        -TorchVersion @($built | Where-Object Distribution -EQ 'torch')[0].Version)
 exit 0

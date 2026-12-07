@@ -1539,7 +1539,10 @@ report key is. A `bump:hold` still wins. `renovate-local.sh` passes the list to 
 refuses it under `--no-bump` or in a tree without the sweep, before Renovate starts. Suites
 `test-bump-versions.sh`, `test-bump-approve.sh` and `test-renovate-pin-sweep.sh` cover it.
 
-Not yet approvable: `WINDOWS_LTSC` and `CUDA_ARCHITECTURES` have no spec, so they stay MANUAL and a non-version.
+`WINDOWS_LTSC` is a report key behind a lock (owner decision 2026-12-07). `spec_windows_ltsc` reports the
+newest `ltsc<year>` tag of `windows/servercore` on MCR. Only `--approve WINDOWS_LTSC` writes it, with the new
+tag's `WINDOWS_BASE_DIGEST`. `--write-all` never does: every Windows build host must run that release first.
+Not yet approvable: `CUDA_ARCHITECTURES` has no spec, so it stays a non-version.
 
 ## Pins, and why Node is one of them
 
@@ -2503,7 +2506,7 @@ in classes that are a reason rather than an omission:
   no published hashes).
 * **Base platform matrices with no version feed** -- the `ANDROID_*` keys
   other than `ANDROID_NDK_VERSION` and `ANDROID_SDK_VERSION`, which follow Google's
-  repository XML in `bump_versions.py`, `WINDOWS_LTSC`, `WINDOWS_SDK_BUILD`, `VISUAL_STUDIO_VERSION`,
+  repository XML in `bump_versions.py`, `WINDOWS_SDK_BUILD`, `VISUAL_STUDIO_VERSION`,
   `UBUNTU_CODENAME`.
 * **Per-arch archive values and a policy floor** -- `CMAKE_VERSION_RISCV64` and
   `NODE_VERSION_RISCV64` advertise what Ubuntu's riscv64 archive ships;

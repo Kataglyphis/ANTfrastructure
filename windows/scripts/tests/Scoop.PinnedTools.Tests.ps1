@@ -52,7 +52,8 @@ Describe 'Install-ScoopTools: every invoked tool at its pin, every download hash
 Describe 'Install-ScoopTools: scoop-pins.json reaches the base' {
     $script:root = Get-RepoRoot
     $script:pins = @(Get-Content -Raw (Join-Path $script:root 'windows/scripts/host/scoop-pins.json') | ConvertFrom-Json)
-    $script:keys = @($script:pins | ForEach-Object { $_.version; $_.sha256 })
+    # OpenSSL's pins ride beside scoop-pins.json's: Get-OpenSslPin reads them, not Install-ScoopPinnedTool.
+    $script:keys = @($script:pins | ForEach-Object { $_.version; $_.sha256 }) + @('OPENSSL_WINDOWS_VERSION', 'OPENSSL_WINDOWS_X64_EXE_SHA256', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256')
     $script:installer = Get-Content -Raw (Join-Path $script:root 'windows/scripts/host/Install-ScoopTools.ps1')
 
     It 'names a versions.env pin and a Dockerfile.base ARG above the scoop RUN for every key' {
@@ -68,10 +69,10 @@ Describe 'Install-ScoopTools: scoop-pins.json reaches the base' {
         Assert-Match '(?m)^COPY windows\\scripts\\host\\Install-ScoopTools\.ps1 windows\\scripts\\host\\scoop-pins\.json C:\\temp\\scripts\\$' $base
     }
 
-    It 'leaves only openssl to scoop''s current manifest, and installs innounp before it' {
+    It 'leaves no tool to scoop''s current manifest, and installs innounp before openssl' {
         $floating = @([regex]::Matches($script:installer, "(?m)Install-ScoopPackage -Package '([^']+)'\s*$") | ForEach-Object { $_.Groups[1].Value })
-        Assert-Equal 'main/openssl' ($floating -join ',') 'every other scoop package carries a version'
-        Assert-True ($script:installer.IndexOf('Install-ScoopPinnedTool -Pin $pin') -lt $script:installer.IndexOf('Install-ScoopArm64OpenSsl -SslManifest')) 'the pinned block runs first'
+        Assert-Equal '' ($floating -join ',') 'every scoop package carries a version'
+        Assert-True ($script:installer.IndexOf('Install-ScoopPinnedTool -Pin $pin') -lt $script:installer.IndexOf('Install-ScoopArm64OpenSsl -SslPin')) 'the pinned block runs first'
         Assert-Match 'Install-ScoopPinnedTool -Pin \$SevenZipPin' $script:installer '7-Zip is pinned at bootstrap'
         Assert-Match "(?s)function Install-ScoopPinnedTool.*Install-ScoopPackage -Package \`$value\.Package -Version \`$value\.Version\s+Assert-ScoopDownloadSha256" $script:installer 'each pinned install is hashed'
     }
@@ -82,6 +83,8 @@ Describe 'Install-ScoopTools: scoop-pins.json reaches the base' {
             "Get-Content -Raw -LiteralPath (Join-Path `$repoRoot 'windows\scripts\host\scoop-pins.json') | ConvertFrom-Json"
             'foreach ($key in @($pin.version) + @($pin.sha256)) { $scoopPinArgs[$key] = Get-Ver $key }'
             "-Tag (Get-BkTag 'windows-base') -BuildArgs (`$scoopPinArgs + @{"
+            "foreach (`$key in 'OPENSSL_WINDOWS_VERSION', 'OPENSSL_WINDOWS_X64_EXE_SHA256', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256') { `$scoopPinArgs[`$key] = Get-Ver `$key }"
+            '$script:BkSecretArgs = $sccacheConfig.Secrets + $mirror.Secrets'
         )
         foreach ($line in $wiring) { Assert-True $driver.Contains($line) "Build-Buildkit.ps1 carries: $line" }
     }

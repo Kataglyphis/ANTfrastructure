@@ -93,14 +93,17 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_libvpx_meson_commit,
     spec_llama_cpp_hip,
     spec_mold,
+    spec_openssl_windows,
     spec_ort_webgpu_dxc,
     spec_pytorch_cuda_index,
     spec_rocm_windows,
     spec_slang,
     spec_sqlite3_wasm,
     spec_tappas,
+    spec_tensorflow_c,
     spec_wasm_pack,
     spec_webdavclient,
+    spec_windows_ltsc,
     spec_x264_meson,
     spec_x265,
     sqlite3_wasm_pin,
@@ -340,21 +343,13 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("NSIS_VERSION", spec_nsis, "windows final stage"),
     *[(pin["version"], spec_scoop(pin["version"]), "windows base scoop layer")
       for pin in scoop_pins() if pin["version"] not in ("UV_VERSION", "NUGET_VERSION")],
+    ("OPENSSL_WINDOWS_VERSION", spec_openssl_windows, "windows base scoop layer (both installers through the asset mirror)"),
     ("PYTHON_VERSION", spec_python, "linux+windows toolchain CPython builds (same-minor only)"),
     ("VULKAN_VERSION", spec_vulkan, "linux base/sdk + windows scoop layer (+ both windows loader layers when VULKAN_RT_WINDOWS_VERSION moves)"),
     ("GSTREAMER_VERSION", spec_gstreamer, "linux media gstreamer stage (+ android universal)"),
     ("UBUNTU_DIGEST", spec_ubuntu_digest, "linux base (full chain)"),
     ("WINDOWS_BASE_DIGEST", spec_windows_digest, "windows base (full chain)"),
 ]
-
-
-def spec_tensorflow_c(cur: str) -> tuple[str, dict[str, str]]:
-    tag = gh_latest("tensorflow/tensorflow").lstrip("v")
-    if not artifact_exists(
-        f"https://storage.googleapis.com/tensorflow/versions/{tag}/libtensorflow-cpu-linux-x86_64.tar.gz"
-    ):
-        tag = cur
-    return tag, {}
 
 
 REPORT: list[tuple[str, Spec]] = [
@@ -393,6 +388,8 @@ REPORT: list[tuple[str, Spec]] = [
     ("HAILO_LIBZMQ_VERSION", spec_hailo_libzmq),
     ("HAILO_CPPZMQ_VERSION", spec_hailo_cppzmq),
     ("ROCM_WINDOWS_RELEASE", spec_rocm_windows),
+    # MCR's newest ltsc<year>; --approve alone moves it, with WINDOWS_BASE_DIGEST.
+    ("WINDOWS_LTSC", spec_windows_ltsc),
 ]
 
 
@@ -414,7 +411,7 @@ MANUAL = [
     "ANDROID_COMPILE_SDK",
     "ANDROID_BUILD_TOOLS", "ANDROID_EXTRA_COMPILE_SDK", "ANDROID_EXTRA_BUILD_TOOLS",
     "ANDROID_CMAKE_VERSION", "ANDROID_API_LEVEL",
-    "UBUNTU_VERSION", "UBUNTU_CODENAME", "WINDOWS_LTSC", "WINDOWS_SDK_BUILD",
+    "UBUNTU_VERSION", "UBUNTU_CODENAME", "WINDOWS_SDK_BUILD",
     "VISUAL_STUDIO_VERSION", "RUST_NIGHTLY_TOOLCHAIN",
     "OPENCV_VERSION", "FFMPEG_VERSION",
     "JRE_VERSION", "LIBFFI_MESON_VERSION",

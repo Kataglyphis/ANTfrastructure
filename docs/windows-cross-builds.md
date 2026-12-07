@@ -1504,9 +1504,9 @@ scoop installs **one architecture per app**, and that is the host's — so the i
 failed identically: `ext/hls` (HTTP Live Streaming), `ext/dtls` (WebRTC), `ext/aes`, and
 glib-networking's OpenSSL TLS backend.
 
-`Install-ScoopTools.ps1` now installs the arm64 build **beside** the x64 one, using the same
-upstream artifact and the same SHA256 that scoop's own `openssl` manifest pins for its `arm64`
-entry. Three things about that step are load-bearing:
+`Install-ScoopTools.ps1` now installs the arm64 build **beside** the x64 one, at the same
+`OPENSSL_WINDOWS_VERSION` and with its own pinned SHA256. These things about that step are
+load-bearing:
 
 - **Extract, never run.** The manifest is marked `"innosetup": true`, which is exactly how scoop
   installs it — with `innounp`. Running the installer silently was tried first and is what *not*
@@ -1515,23 +1515,22 @@ entry. Three things about that step are load-bearing:
   gate against, and it was only caught because the step searches for `libcrypto.lib` afterwards
   instead of trusting the exit code.
 - **Declare the dependency, don't inherit it from order.** `innounp` reaches this image only as a
-  side effect of scoop installing some innosetup package, and `scoop install main/openssl` runs
+  side effect of scoop installing some innosetup package, and the x64 openssl install runs
   *later* in the same file (measured: this block at 349 s, openssl at 406 s). The block installs
   `main/innounp` explicitly so it is position-independent.
 - **Find the layout, never compose it.** innounp extracts InnoSetup payloads under a literal
   `{app}` directory, so the real paths are `…\{app}\lib\VC\arm64\MD\libcrypto.lib` and
   `…\{app}\include\openssl\opensslv.h`. Both the lib dir and the include dir are located by
   searching for a known file; a `Join-Path $root 'include'` would silently point at nothing.
-- **Read the URL and hash, never pin them.** slproweb deletes an installer once its successor
-  ships. A literal `Win64ARMOpenSSL-4_0_2.exe` answered 404 on 2026-09-30, and a base built that
-  day came out without aarch64 OpenSSL, because this step only warns. The step now reads
-  `architecture.arm64` from `buckets\main\bucket\openssl.json`, the manifest the x64 install
-  resolves as well. The two architectures therefore move together, and the hash is still checked.
-- **Take it from the LAN preseed first.** slproweb throttles each connection to ~20 KB/s. The
+- Pin it, and keep the copy. slproweb deletes an installer once its successor ships: a
+  literal `Win64ARMOpenSSL-4_0_2.exe` answered 404 on 2026-09-30. Both installers are pinned in
+  `versions.env` and fetched from the asset mirror first
+  ([windows-builds.md § The asset mirror on Windows](windows-builds.md#the-asset-mirror-on-windows)).
+- **Take it from the LAN, not slproweb.** slproweb throttles each connection to ~20 KB/s. The
   x64 installer (251 MB) ran 3.6 h as one stream and then failed. `Build-Buildkit.ps1` downloads
   both installers host-side in 32 parallel ranges (`Save-ParallelRangeDownload`, about 1 MB/s
-  in total), checks their SHA256 against the same manifest, and puts them on the WebDAV under
-  `preseed/`. This step fetches from there first and falls back to slproweb. The x64 installer
+  in total), checks their pinned SHA256, and puts them on the WebDAV under `preseed/`. This step
+  tries the asset mirror, then the preseed, then slproweb. The x64 installer
   lands in scoop's cache under scoop's own name, like the Vulkan SDK.
 
 The package ships **no** `.pc` files, so the GStreamer build authors `libcrypto`, `libssl` and

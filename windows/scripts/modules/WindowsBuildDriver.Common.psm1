@@ -413,6 +413,28 @@ function Get-BkSccacheSecretMount {
         @('--mount=type=secret,id=sccache_s3_key_id,env=AWS_ACCESS_KEY_ID', '--mount=type=secret,id=sccache_s3_secret,env=AWS_SECRET_ACCESS_KEY')
 }
 
+function Get-BkAssetMirrorConfig {
+    <#
+    .SYNOPSIS
+        The asset mirror's buildctl secrets, read from the host's asset-mirror.env; docs/windows-builds.md#the-asset-mirror-on-windows
+    .OUTPUTS
+        @{ Secrets; SecretEnv; Url } as Get-BkSccacheConfig returns them; a file without ASSET_MIRROR_URL, or Switch off, passes nothing.
+    #>
+    param([string]$File = '', [string]$Switch = '')
+    $on = $Switch -notin '0', 'off', 'false', 'no' -and $File -and (Test-Path -LiteralPath $File -PathType Leaf)
+    $values = if ($on) { ConvertFrom-VersionsEnv -Path $File } else { @{} }
+    $url = [string]$values['ASSET_MIRROR_URL']
+    $map = [ordered]@{ asset_mirror_url = 'ASSET_MIRROR_URL'; asset_mirror_key_id = 'AWS_ACCESS_KEY_ID'
+        asset_mirror_secret = 'AWS_SECRET_ACCESS_KEY'; asset_mirror_region = 'AWS_REGION' }
+    $secretEnv = [ordered]@{}
+    $secrets = foreach ($id in $map.Keys) {
+        $variable = "KATAGLYPHIS_BK_$($id.ToUpperInvariant())"
+        $secretEnv[$variable] = if ($url) { $values[$map[$id]] } else { $null }
+        if ($secretEnv[$variable]) { '--secret'; "id=$id,env=$variable" }
+    }
+    return @{ Secrets = @($secrets); SecretEnv = $secretEnv; Url = $url }
+}
+
 function Get-BkHistoryGateValue {
     # What the history gate refuses: the endpoints' hosts, the bucket and the region, whether or not this run uses them.
     param([string[]]$Url = @(), [string]$Bucket = '', [string]$Region = '')
@@ -856,7 +878,7 @@ function Publish-PreseedFile {
     Write-Host "preseed: $Name staged at $onDav"
 }
 
-Export-ModuleMember -Function Initialize-BuildDriverContext, Write-DriverRecord, Get-BkSccacheConfig,
+Export-ModuleMember -Function Initialize-BuildDriverContext, Write-DriverRecord, Get-BkSccacheConfig, Get-BkAssetMirrorConfig,
     Get-BkSccacheSecretMount, Get-BkHistoryGateValue,
     Test-TransientDockerFailure, Invoke-TransientCooldown,
     Get-VersionTableValue, Get-MediaBranchVersionArg, Get-MediaMergeVersionArg,

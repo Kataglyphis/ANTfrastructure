@@ -1803,7 +1803,10 @@ function Invoke-FreeThreadedWheelSmoke {
         $ftTable = Resolve-SmokeCompanion -ScriptRoot $scriptAssetRoot -Name 'free-threaded-twins.txt'
         Assert-Test -Name 'the twin table is baked beside the helper (free-threaded-twins.txt)' -Condition { [bool]$ftTable }.GetNewClosure() `
             -FailMessage 'free-threaded-twins.txt is in neither the script mount nor C:\temp\scripts'
-        $ftTwins = @(if ($ftTable) { Get-FreeThreadedTwinTable -Path $ftTable | Where-Object Verdict -ceq 'twin' | ForEach-Object Distribution | Sort-Object })
+        # A twin:<KNOB> row counts while the image's knob is 1 and the app venv took that distribution from a chain wheel (the rocm torch).
+        $ftAppSite = Join-Path "$env:TORCH_APP_DIR" '.venv\Lib\site-packages'
+        $ftChain = @(if ($env:TORCH_APP_DIR) { Get-LocalWheelDistribution -SitePackages $ftAppSite })
+        $ftTwins = @(if ($ftTable) { Get-FreeThreadedExpectedTwin -Rows @(Get-FreeThreadedTwinTable -Path $ftTable) -ChainBuilt $ftChain | Sort-Object })
         $ftHeld = @($ftWheels | ForEach-Object { ConvertTo-PythonDistributionName -Name ($_.Name -split '-')[0] } | Sort-Object)
         Assert-Test -Name "free-threaded store holds one wheel per twin: $($ftTwins -join ', ')" -Condition { ($ftHeld -join ',') -ceq ($ftTwins -join ',') }.GetNewClosure() `
             -FailMessage "$ftStore holds [$($ftHeld -join ', ')], the twin table names [$($ftTwins -join ', ')]"
@@ -1818,7 +1821,9 @@ function Invoke-FreeThreadedWheelSmoke {
             -FailMessage "it holds $($ftSite -join ', ')"
         # The image's own copy of the helper; this script may run from a mount that lacks it.
         $ftHelper = Resolve-SmokeCompanion -ScriptRoot $scriptAssetRoot -Name 'free-threaded-wheel.py'
-        $ftDllHomes = @($env:PATH -split ';' | Where-Object { $_ -like 'C:\runtime\*' })
+        # The rocm torch twin's modules import the ROCm runtime the app venv's rocm-sdk wheels carry.
+        $ftDllHomes = @($env:PATH -split ';' | Where-Object { $_ -like 'C:\runtime\*' }) +
+            @(Get-ChildItem -LiteralPath $ftAppSite -Directory -Filter '_rocm_sdk*' -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'bin' } | Where-Object { Test-Path -LiteralPath $_ })
         foreach ($ftWheel in $ftWheels) {
             $ftDist = ConvertTo-PythonDistributionName -Name ($ftWheel.Name -split '-')[0]
             $ftProof = ''

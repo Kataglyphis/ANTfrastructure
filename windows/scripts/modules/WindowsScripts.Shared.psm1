@@ -268,6 +268,24 @@ function Find-FirstTreeFile {
 
 Export-ModuleMember -Function Find-FirstTreeFile
 
+function Get-OpenSslPin {
+    <#
+    .SYNOPSIS
+        The pinned slproweb OpenSSL installers (versions.env OPENSSL_WINDOWS_*): Version, and per scoop architecture its Url and Sha256.
+    #>
+    param([string]$Version, [string]$X64Sha256, [string]$Arm64Sha256)
+    if ($Version -notmatch '^\d+(\.\d+)+$') { throw "OPENSSL_WINDOWS_VERSION must be a dotted version; got '$Version'" }
+    $assets = [ordered]@{}
+    foreach ($row in @(@('64bit', 'Win64OpenSSL', $X64Sha256, 'OPENSSL_WINDOWS_X64_EXE_SHA256'),
+            @('arm64', 'Win64ARMOpenSSL', $Arm64Sha256, 'OPENSSL_WINDOWS_ARM64_EXE_SHA256'))) {
+        if ($row[2] -notmatch '^[0-9a-fA-F]{64}$') { throw "$($row[3]) must be a 64-hex SHA256; got '$($row[2])'" }
+        $assets[$row[0]] = [pscustomobject]@{ Url = "https://slproweb.com/download/$($row[1])-$($Version.Replace('.', '_')).exe"; Sha256 = $row[2].ToLowerInvariant() }
+    }
+    [pscustomobject]@{ Version = $Version; Assets = $assets }
+}
+
+Export-ModuleMember -Function Get-OpenSslPin
+
 function Find-InstalledCompilerRtLibrary {
     param([Parameter(Mandatory)][string]$LlvmRoot, [string]$LibraryName = 'clang_rt.builtins-aarch64.lib')
     Find-FirstTreeFile -Root (Join-Path $LlvmRoot 'lib\clang') -Filter $LibraryName

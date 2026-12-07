@@ -64,7 +64,20 @@ function Install-ScoopPackage {
     }
 }
 
-# A LAN preseed under scoop's own cache name (app#version#sha7(url).ext); scoop still checks the hash, and a miss is fail-open.
+<#
+.SYNOPSIS
+    The file scoop's download cache keeps for one url of App@Version: app#version#sha7(url).ext.
+#>
+function Get-ScoopCacheFile {
+    param([Parameter(Mandatory)][string]$CacheDir, [Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$Url)
+    $urlSha = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($Url))
+    $tok = [Convert]::ToHexString($urlSha).ToLowerInvariant().Substring(0, 7)
+    $null = New-Item -ItemType Directory -Force -Path $CacheDir
+    Join-Path $CacheDir "$App#$Version#$tok$([System.IO.Path]::GetExtension((Split-Path -Leaf $Url)))"
+}
+
+# A LAN preseed under scoop's own cache name; scoop still checks the hash, and a miss is fail-open.
 function Copy-PreseedToScoopCache {
     param(
         [Parameter(Mandatory)][string]$App,
@@ -73,19 +86,15 @@ function Copy-PreseedToScoopCache {
     )
     if (-not $env:VULKAN_PRESEED_ENDPOINT) { return }
     try {
-        $urlSha = [System.Security.Cryptography.SHA256]::Create()
-        $tok = ([BitConverter]::ToString($urlSha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Url))) -replace '-', '').ToLower().Substring(0, 7)
         $leaf = Split-Path -Leaf $Url
         $ext = [System.IO.Path]::GetExtension($leaf)
-        $cacheDir = Join-Path $env:USERPROFILE 'scoop\cache'
-        $null = New-Item -ItemType Directory -Force -Path $cacheDir
         $src = "$($env:VULKAN_PRESEED_ENDPOINT)/preseed/$leaf"
         # Staged outside the cache, so a failed fetch leaves nothing that scoop would take for the installer.
         $null = New-Item -ItemType Directory -Force -Path $TempDir
         $staged = Join-Path $TempDir "$App-preseed$ext"
         & (Join-Path $env:SystemRoot 'System32\curl.exe') -sf --retry 3 --retry-delay 5 --retry-all-errors --remove-on-error -o $staged $src
         if ($LASTEXITCODE -eq 0) {
-            $dest = Join-Path $cacheDir "$App#$Version#$tok$ext"
+            $dest = Get-ScoopCacheFile -CacheDir (Join-Path $env:USERPROFILE 'scoop\cache') -App $App -Version $Version -Url $Url
             Move-Item -LiteralPath $staged -Destination $dest -Force
             Write-Host "$App preseed: $dest ($([math]::Round((Get-Item $dest).Length / 1MB)) MB) from $src"
         } else {
@@ -357,13 +366,15 @@ if ($rtTarget.Count -gt 0) {
 
 Install-ScoopArm64CompilerRt -LlvmVersion $LlvmVersion -ArmStrict $armStrict
 
-# Both OpenSSL architectures follow the bucket manifest the x64 install reads: slproweb deletes superseded installers, so a literal pin 404s.
-$sslManifest = $null
-try {
-    $sslManifest = Get-Content -Raw -LiteralPath (Join-Path $scoopRoot 'buckets\main\bucket\openssl.json') | ConvertFrom-Json
-} catch {
-    Write-Warning "the main bucket's openssl manifest is unreadable: $($_.Exception.Message)"
+# Pinned, and fetched from the asset mirror first: slproweb deletes superseded installers. docs/windows-builds.md#the-asset-mirror-on-windows
+$sslPin = Get-OpenSslPin -Version $env:OPENSSL_WINDOWS_VERSION -X64Sha256 $env:OPENSSL_WINDOWS_X64_EXE_SHA256 -Arm64Sha256 $env:OPENSSL_WINDOWS_ARM64_EXE_SHA256
+
+# The LAN preseed of one installer, when the driver published one; slproweb throttles each connection to ~20 KB/s.
+function Get-OpenSslPreseedUrl {
+    param([Parameter(Mandatory)][string]$Url)
+    @(if ($env:VULKAN_PRESEED_ENDPOINT) { "$($env:VULKAN_PRESEED_ENDPOINT)/preseed/$(Split-Path -Leaf $Url)" })
 }
+
 # aarch64 OpenSSL beside the host one, warn-only; see docs/windows-cross-builds.md § aarch64 OpenSSL is a base prerequisite too.
 function Get-ScoopInnounpPath {
     $innounp = $null
@@ -378,7 +389,7 @@ function Get-ScoopInnounpPath {
 }
 
 function Install-ScoopArm64OpenSsl {
-param($SslManifest, [string]$ArmStrict)
+param([Parameter(Mandatory)]$SslPin, [string]$ArmStrict)
 $sslArm64Root = 'C:\opt\openssl-arm64'
 $sslArm64Lib = Find-FirstTreeFile -Root $sslArm64Root -Filter 'libcrypto.lib'
 if ($sslArm64Lib) {
@@ -386,21 +397,9 @@ if ($sslArm64Lib) {
 } else {
     $sslExe  = Join-Path $env:TEMP 'Win64ARMOpenSSL.exe'
     try {
-        if (-not $sslManifest) { throw "no main bucket openssl manifest to read the arm64 url and hash from" }
-        $sslUrl = $sslManifest.architecture.arm64.url
-        $sslSha = $sslManifest.architecture.arm64.hash
-        if (-not $sslUrl -or -not $sslSha) { throw "the main bucket's openssl manifest ($($sslManifest.version)) names no arm64 url and hash" }
-        Write-Host "Fetching aarch64 OpenSSL $($sslManifest.version) from $sslUrl (installed beside the x64 build, never replacing it)"
-        # The LAN preseed first: slproweb throttles each connection to ~20 KB/s. The hash check below covers either source.
-        $global:LASTEXITCODE = 1
-        if ($env:VULKAN_PRESEED_ENDPOINT) {
-            $sslPreseed = "$($env:VULKAN_PRESEED_ENDPOINT)/preseed/$(Split-Path -Leaf $sslUrl)"
-            & (Join-Path $env:SystemRoot 'System32\curl.exe') -sf --retry 3 --retry-delay 5 --retry-all-errors --remove-on-error -o $sslExe $sslPreseed
-        }
-        if ($LASTEXITCODE -eq 0) { Write-Host "  taken from the preseed $sslPreseed" } else { Invoke-DownloadWithRetry -Url $sslUrl -DestinationPath $sslExe }
-        $global:LASTEXITCODE = 0
-        $got = (Get-FileHash -LiteralPath $sslExe -Algorithm SHA256).Hash
-        if ($got -ine $sslSha) { throw "sha256 mismatch: got $got, expected $sslSha (this is the hash scoop's own openssl manifest pins for the arm64 asset)" }
+        $asset = $SslPin.Assets['arm64']
+        Write-Host "Fetching aarch64 OpenSSL $($SslPin.Version) (installed beside the x64 build, never replacing it)"
+        Save-PinnedAsset -Url $asset.Url -Sha256 $asset.Sha256 -Destination $sslExe -Preseed (Get-OpenSslPreseedUrl -Url $asset.Url)
         # Extract with the pinned innounp, never run the installer: a silent run exits 0 and installs nothing.
         $innounp = Get-ScoopInnounpPath
         New-Item -Path $sslArm64Root -ItemType Directory -Force | Out-Null
@@ -438,20 +437,50 @@ if ($sslArm64Lib) {
 
 }
 
+<#
+.SYNOPSIS
+    The main bucket's openssl manifest at the pinned version and x64 installer: its install steps and environment kept, every other version source dropped.
+#>
+function ConvertTo-PinnedOpenSslManifest {
+    param([Parameter(Mandatory)][string]$BucketManifest, [Parameter(Mandatory)]$SslPin)
+    $manifest = $BucketManifest | ConvertFrom-Json
+    if (-not $manifest.PSObject.Properties['env_set'] -or -not $manifest.PSObject.Properties['innosetup']) {
+        throw "the main bucket's openssl manifest no longer sets env_set and innosetup; review it before pinning against it"
+    }
+    $x64 = $SslPin.Assets['64bit']
+    $manifest.version = $SslPin.Version
+    $manifest.architecture = [pscustomobject]@{ '64bit' = [pscustomobject]@{ url = $x64.Url; hash = $x64.Sha256 } }
+    foreach ($name in 'checkver', 'autoupdate', 'url', 'hash') { $manifest.PSObject.Properties.Remove($name) }
+    return $manifest
+}
+
+# scoop installs a manifest file under its base name, and takes the installer from its cache before the network.
+function Install-ScoopPinnedOpenSsl {
+    param([Parameter(Mandatory)]$SslPin, [Parameter(Mandatory)][string]$ScoopRoot, [Parameter(Mandatory)][string]$CacheDir)
+    $bucket = Get-Content -Raw -LiteralPath (Join-Path $ScoopRoot 'buckets\main\bucket\openssl.json')
+    $manifestPath = Join-Path $TempDir 'openssl.json'
+    ConvertTo-PinnedOpenSslManifest -BucketManifest $bucket -SslPin $SslPin | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+    $x64 = $SslPin.Assets['64bit']
+    $cached = Get-ScoopCacheFile -CacheDir $CacheDir -App 'openssl' -Version $SslPin.Version -Url $x64.Url
+    Save-PinnedAsset -Url $x64.Url -Sha256 $x64.Sha256 -Destination $cached -Preseed (Get-OpenSslPreseedUrl -Url $x64.Url)
+    Install-ScoopPackage -Package $manifestPath
+    Assert-ScoopDownloadSha256 -CacheDir $CacheDir -App 'openssl' -Version $SslPin.Version -Expected @($x64.Sha256)
+    $banner = [string](& (Join-Path $ScoopRoot 'apps\openssl\current\bin\openssl.exe') version)
+    $global:LASTEXITCODE = 0
+    if (-not $banner.StartsWith("OpenSSL $($SslPin.Version) ", [StringComparison]::Ordinal)) {
+        throw "openssl version printed '$banner', not the pinned OpenSSL $($SslPin.Version) (OPENSSL_WINDOWS_VERSION)"
+    }
+    Write-Host "OpenSSL (x64): $banner"
+}
+
 # Before openssl, whose innosetup manifest would otherwise pull an unpinned innounp.
 foreach ($pin in @($scoopPins | Where-Object package -ne 'main/7zip')) {
     Install-ScoopPinnedTool -Pin $pin -CacheDir $scoopCache
 }
 
-Install-ScoopArm64OpenSsl -SslManifest $sslManifest -ArmStrict $armStrict
+Install-ScoopArm64OpenSsl -SslPin $sslPin -ArmStrict $armStrict
 
-# The x64 installer comes from the same throttled host: a 251 MB single stream ran 3.6 h and then failed (2026-09-30).
-if ($sslManifest) {
-    Copy-PreseedToScoopCache -App 'openssl' -Version $sslManifest.version -Url $sslManifest.architecture.'64bit'.url
-}
-
-# slproweb deletes superseded installers, so openssl follows the manifest scoop hash-checks; NSIS is the final stage's.
-Install-ScoopPackage -Package 'main/openssl'
+Install-ScoopPinnedOpenSsl -SslPin $sslPin -ScoopRoot $scoopRoot -CacheDir $scoopCache
 
 Install-ScoopPackage -Package 'main/cmake' -Version $CMakeVersion
 

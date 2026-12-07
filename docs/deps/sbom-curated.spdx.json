@@ -2225,7 +2225,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-innounp-LLVM-ninja-27cd0c3c",
       "name": "Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL)",
-      "versionInfo": "pinned in versions.env, each download SHA256-checked (windows/scripts/host/scoop-pins.json); OpenSSL follows scoop's manifest",
+      "versionInfo": "pinned in versions.env, each download SHA256-checked (windows/scripts/host/scoop-pins.json); OpenSSL's installers come through the asset mirror",
       "downloadLocation": "https://scoop.sh/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

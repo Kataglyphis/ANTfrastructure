@@ -236,11 +236,29 @@ function Install-TorchAppEnvironment {
     Write-Host '=== torch app: install complete ==='
 }
 
+<#
+.SYNOPSIS
+    The frontend extra's distributions as the venv's importlib.metadata reports them; throws naming each one missing.
+.DESCRIPTION
+    The installed set, not the sync's planned extras; the extra's markers keep flet-web and FastAPI off Windows. docs/consumer-image-contract.md
+#>
+function Assert-TorchAppFrontendExtra {
+    param([Parameter(Mandatory)][string]$Python, [string[]]$Required = @('flet', 'flet-desktop'))
+    $probe = 'import sys, importlib.metadata as m' + "`n" + 'for n in sys.argv[1:]:' + "`n" +
+        '    try: print(n, m.version(n))' + "`n" + '    except m.PackageNotFoundError: print(n, "-")'
+    $report = @(& $Python -c $probe @Required)
+    if ($LASTEXITCODE -ne 0) { throw "$Python could not list the frontend extra (exit $LASTEXITCODE)" }
+    $missing = foreach ($line in $report) { if ($line -match '^(\S+) -$') { $Matches[1] } }
+    if ($missing) { throw "the app venv lacks the frontend extra's $(@($missing) -join ', ')" }
+    return $report
+}
+
 function Test-TorchAppEnvironment {
     Write-Host '=== torch app: verify ==='
     if (-not (Test-Path $venvPython)) { throw "venv python missing at $venvPython (run -Mode install first)" }
     # Re-run on every verify: the rocm stage and the smoke gate verify a venv assembled earlier.
     Assert-TorchAppOrtChainOnly -Python $venvPython -Store $WheelDir
+    Write-Host "frontend extra installed: $((Assert-TorchAppFrontendExtra -Python $venvPython) -join ', ')"
     $verifyPy = Join-Path $env:TEMP 'verify-torch-app.py'
     $gpuLane = ($env:GPU_TYPE -eq 'nvidia')
     # The staged verify script must not ride into the layer on the failure path either.

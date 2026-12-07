@@ -715,4 +715,37 @@ t_assert_contains "${_out}" "moved ('${_d40}', {'LIBVPX_MESON_GSTREAMER_VERSION'
   "a new GStreamer version takes its wrap's branch head, records the version and hashes that archive"
 t_assert_contains "${_out}" "raised GStreamer 1.30.0's vpx.wrap moved libvpx to https://gitlab.example/libvpx.git" "a wrap naming another repository refuses"
 
+t_case "OPENSSL_WINDOWS_VERSION takes slproweb's newest full x64 installer and both SHA256 (offline)"
+_out="$(_bv_offline <<'PY'
+row = lambda arch, v, sha, **kw: {"arch": arch, "bits": 64, "light": False, "installer": "exe", "subver": "", "basever": v, "sha256": sha, **kw}
+files = {"Win64OpenSSL-4_1_1.exe": row("INTEL", "4.1.1", "1" * 64), "Win64ARMOpenSSL-4_1_1.exe": row("ARM", "4.1.1", "2" * 64),
+         "Win64OpenSSL_Light-4_2_0.exe": row("INTEL", "4.2.0", "3" * 64, light=True), "Win64OpenSSL-4_0_4.exe": row("INTEL", "4.0.4", "4" * 64)}
+bv.http_json = lambda url: {"files": files}
+print("bump", bv.spec_openssl_windows("4.0.4"))
+print("same", bv.spec_openssl_windows("4.1.1"))
+files["Win64ARMOpenSSL-4_1_1.exe"]["sha256"] = "md5-only"
+try:
+    bv.spec_openssl_windows("4.0.4")
+except RuntimeError as e:
+    print("raised", e)
+PY
+)"
+t_assert_contains "${_out}" "bump ('4.1.1', {'OPENSSL_WINDOWS_X64_EXE_SHA256': '$(printf '1%.0s' {1..64})', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256': '$(printf '2%.0s' {1..64})'})" \
+  "the newest full installer moves with both architectures' published SHA256; a newer Light build does not count"
+t_assert_contains "${_out}" "same ('4.1.1', {})" "an unmoved version drags no hash"
+t_assert_contains "${_out}" "raised slproweb's hash list has no sha256 for Win64ARMOpenSSL-4_1_1.exe" "a missing arm64 SHA256 refuses the bump"
+
+t_case "WINDOWS_LTSC reports MCR's newest ltsc<year> tag and moves only with --approve, with WINDOWS_BASE_DIGEST (offline)"
+_out="$(_bv_offline <<'PY'
+bv.http_json = lambda url: {"tags": ["ltsc2019", "ltsc2022-KB5005039", "ltsc2028", "ltsc2028-amd64", "ltsc2025"]}
+bv.mcr_manifest_digest = lambda repo, tag: f"sha256:{repo}:{tag}"
+print("held", bv.spec_windows_ltsc("2025"))
+bv.approved = lambda key: key == "WINDOWS_LTSC"
+print("approved", bv.spec_windows_ltsc("2025"))
+PY
+)"
+t_assert_contains "${_out}" "note: MCR serves ltsc2028; --approve WINDOWS_LTSC moves it" "the report names the newer LTSC"
+t_assert_contains "${_out}" "held ('2025', {})" "without --approve the pin stays, so --write-all cannot move it"
+t_assert_contains "${_out}" "approved ('2028', {'WINDOWS_BASE_DIGEST': 'sha256:windows/servercore:ltsc2028'})" "--approve moves it with the new tag's digest"
+
 t_summary

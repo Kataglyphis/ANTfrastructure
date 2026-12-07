@@ -136,7 +136,7 @@ Describe 'the sccache stages carry the levels as secrets' {
 
     It 'gives the base''s preseed RUN and the litert wheel''s Bazel cache the WebDAV secret, and the base no ARG for it' {
         $base = Get-RepoText 'windows\Dockerfile.base'
-        Assert-Match 'RUN --mount=type=secret,id=sccache_webdav_endpoint,env=VULKAN_PRESEED_ENDPOINT `\r?\n\s+& ''C:\\temp\\scripts\\Install-ScoopTools\.ps1''' $base
+        Assert-Match 'RUN --mount=type=secret,id=sccache_webdav_endpoint,env=VULKAN_PRESEED_ENDPOINT `\r?\n(?:\s+--mount=[^\r\n]*`\r?\n)*\s+& ''C:\\temp\\scripts\\Install-ScoopTools\.ps1''' $base
         Assert-False ($base -match '(?m)^ARG VULKAN_PRESEED_ENDPOINT') 'the base records the endpoint again'
         $media = ($script:dockerfiles | Where-Object { $_.Name -eq 'media-builder' }).Text
         Assert-Match 'id=bazel-litertlm-winamd64,sharing=locked `\n\s+--mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT `\n(?:.*`\n)*.*Build-LitertWheelBazel\.ps1' $media
