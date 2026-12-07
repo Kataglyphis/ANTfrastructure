@@ -73962,8 +73962,8 @@
  {
   "id": "lib.cargo-license-stager-flag",
   "target": "cmake/CargoLicenseStager.cmake",
-  "find": "list(APPEND _command --forbid-package \"${_package}\")",
-  "replace": "list(APPEND _command --forbid-packages \"${_package}\")",
+  "find": "      --forbid-package\n      \"${_package}\")",
+  "replace": "      --forbid-packages\n      \"${_package}\")",
   "test": "bash linux/scripts/tests/test-cmake-cargo-license-stager.sh",
   "why": "each forbidden glob must reach the stager under the flag it reads"
  },
