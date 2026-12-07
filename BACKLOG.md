@@ -504,12 +504,16 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
          PSScriptAnalyzer, which is not runspace-safe (50 → 32 s).
       11. Sidebar check done, b8b4b376 (`CHECK_DOCS_SIDEBARS_JOBS`, 4 Chromes: 66 → 18 s). 2026-11-03: the
           site link gate parses in a process pool (`SITE_LINK_JOBS`) and `run-lint-gates.sh` runs gitleaks per
-          entry side by side (`LINT_GATES_SECRET_JOBS`, 27 entries: 27 → 5 s). Open: Sphinx `-j` (risky with `-W`
-          and Exhale), the dartdoc nav rewrite.
+          entry side by side (`LINT_GATES_SECRET_JOBS`, 27 entries: 27 → 5 s). 2026-12-07: Sphinx `-j auto` in both
+          docs builds (hub 67.6 → 58.3 s; Exhale and Breathe declare themselves parallel safe, `-W` fails one that
+          does not) and the dartdoc nav rewrite in forked processes (`DARTDOC_GUIDES_JOBS`, 6002 pages 2.20 → 1.12 s).
+          Open: the first AccelerANTgine or BeschleunigerBallett docs run with Exhale under `-j auto`.
       Open: 8 (in source, opt-in: `Invoke-BkVariantChain.ps1 -ConcurrentPush`, proved with fake builds only; the next multi-variant chain must show `final` and its gates as
       cache hits in the push child's log, and `-ConcurrentAux` still never ran),
-      9 (parallel runtime builds: `BUILD_MEM_DIVISOR` plus a disk gate that sizes, worth it only
-      where builds outlast uploads). 10 is in source, opt-in: CON169. **Shown by the 3-arch runtime run of
+      9 (in source 2026-12-07, opt-in: `RUNTIME_BUILD_JOBS=N`; the runtime disk gate sizes it, one more
+      `CROSS_DISK_GUARD_GB` per build past the first, and wrapper builds get `BUILD_MEM_DIVISOR`. Open: a 3-arch run
+      with `RUNTIME_BUILD_JOBS=3` that logs `wrapper build(s) at once` above 1, two arches' `RUN` lines interleaved,
+      no OOM in hailort, and a wall clock that says whether builds outlast uploads enough to make it the default). 10 is in source, opt-in: CON169. **Shown by the 3-arch runtime run of
       2026-11-06** (default, run 20261106-180139): `[runtime-push] arch=amd64 start` at 18:35 UTC before arm64's
       `step=base` and the `[smoke arm64]` lines, `[runtime-push] arch=amd64 done` after them (two attempts, the
       first lost its connection after 33 min), `queue drained: 3 push(es), waited 511s`, and both gates
@@ -2897,9 +2901,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          Dawn comes from ORT's `deps.txt` on the same upstream.
       2. Done 2026-11-26: `source-pins.txt`'s ORT and GenAI rows take tag and commit from `versions.env`
          through `sync_versions.py` (`source_pins.py`); `--check` fails a row that differs or is missing.
-      3. The report tier and plain MANUAL pins with a feed move to the safe tier, each with its oracle.
-      4. Owner-decided pins (majors, WiX, CUDA architectures, Windows base) get an approval option inside the
-         same call instead of a hand edit; they never move silently.
+      3. The report tier and plain MANUAL pins with a feed move to the safe tier, each with its oracle. Open: no key
+         moved yet; each needs the check that proves its new version (patch drift, an artifact, a build) named first.
+         Until then `--approve KEY` moves one report key in the same call.
+      4. In source 2026-12-07: `bump_versions.py --approve KEY[,KEY]` and `renovate-local.sh --approve` lift an
+         `OWNER_DECIDED` lock (Node, Renovate's Node, CPython minor, JDK, the three WiX majors) or write one
+         report-tier key; the report lists every lock. Open: `WINDOWS_LTSC` and `CUDA_ARCHITECTURES` have no spec, so
+         they stay hand edits; the owner names the feed (MCR's `ltsc*` tags?) and the CUDA arch policy first.
       5. Base's floating scoop tools get pins at the next base rebuild, which re-keys the Visual Studio layer.
          **In source 2026-12-07:** `scoop-pins.json` pins eleven tools with a SHA256 per download, checked
          against scoop's cache after each install; `custom.scoop` and `spec_scoop` move them. Left: the
@@ -3193,11 +3201,12 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `onnxruntime-genai.dll`. Both lanes now build the pinned llguidance as GenAI's FetchContent source with
       `shared/upstream/llguidance/patches/0001`, and `check-cargo-lock.py` refuses another version before and after
       the build. Done when `:latest`, `:winamd64` and `:winarm64` are published from a build that ran the check.
-- [ ] **CON311 — the live check runs inference on a published app (TP-W0.3)** [S, ★★★]. `check-live-site.js`
-      checks boot, files, model bytes and isolation headers only, so nothing proves detection or text on the live
-      `/app/`. Add a mode that detects two cats in `two_cats.jpg` and decodes the tiny model (`defg`) in the
-      published app's worker. Done when the docs job's live check fails on a published app whose worker cannot load
-      ORT Web.
+- [ ] **CON311 — the live check runs inference on a published app (TP-W0.3)** [S, ★★★]. In source 2026-12-07:
+      `check-live-site.js --inference` calls the app's `self.kataglyphisLiveCheck` hook (two cats in `two_cats.jpg`,
+      `abc` → `defg` on the tiny model), and `docs-site.sh live` runs it for an app that publishes `live-check.json`
+      ([the hook](docs/ftp-deploys.md#the-inference-hook)). Proved in Chrome against fixture pages, one of whose
+      workers rejects as ORT Web would. Open: no app exposes the hook. Done when a consumer's published app does, and
+      its docs job's live check fails on a build whose worker cannot load ORT Web.
 - [ ] **CON312 — Firefox and WebKit for Playwright in `:latest` (TP-W8.2)** [M, ★★]. After CON137 (the Python
       package without its browser download): Playwright's Firefox and WebKit builds, pinned and in the image, so the
       app's browser suites run in all three engines. Done when the image smoke opens a page in each.

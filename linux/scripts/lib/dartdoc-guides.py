@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import html
+import multiprocessing
 import os
 import pathlib
 import posixpath
@@ -11,6 +12,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
 from typing import Any, Literal, TypeAlias
 from urllib.parse import quote, unquote
 
@@ -354,6 +356,29 @@ def build_footer(title: str, links: Sequence[Link]) -> str:
     )
 
 
+def guide_jobs() -> int:
+    """DARTDOC_GUIDES_JOBS, default one per CPU; 1 rewrites the pages in this process."""
+    value = os.environ.get("DARTDOC_GUIDES_JOBS", "") or str(os.cpu_count() or 1)
+    if not value.isascii() or not value.isdigit() or int(value) < 1:
+        raise SystemExit(f"DARTDOC_GUIDES_JOBS={value} is not a positive integer")
+    return int(value)
+
+
+PageJob: TypeAlias = tuple[pathlib.Path, pathlib.Path, pathlib.Path, Sequence[Link], Flavor, str]
+
+
+def navigate_page(job: PageJob) -> tuple[bool, bool]:
+    """One page's guide nav and footer, written in place; whether it carries each marker afterwards."""
+    root, page_path, guide_dir, guides, flavor, footer_html = job
+    rel = page_path.relative_to(root)
+    text = page_path.read_text(encoding="utf-8", errors="ignore")
+    after = inject_sidebar_nav(text, sidebar_nav(guide_dir, page_path, guides, flavor), rel, flavor)
+    final = inject_footer(after, footer_html, rel)
+    page_path.write_text(final, encoding="utf-8")
+    # Count the marker, not this run's edits, so a second pass is a no-op.
+    return NAV_MARKER in after, FOOTER_MARKER in final
+
+
 def main(argv: Sequence[str]) -> int:
     if len(argv) != 3:
         raise SystemExit(f"usage: {argv[0]} <site dir> <config file>")
@@ -381,20 +406,18 @@ def main(argv: Sequence[str]) -> int:
         (guide_dir / f"guide-{slug}.html").write_text(page, encoding="utf-8")
 
     footer_html = build_footer(config["footer_title"], config["footer"])
-    navigated = 0
-    footered = 0
-    pages = 0
-    for page_path in sorted(root.rglob("*.html")):
-        pages += 1
-        rel = page_path.relative_to(root)
-        text = page_path.read_text(encoding="utf-8", errors="ignore")
-        nav_html = sidebar_nav(guide_dir, page_path, guides, flavor)
-        after = inject_sidebar_nav(text, nav_html, rel, flavor)
-        # Count the marker, not this run's edits, so a second pass is a no-op.
-        navigated += NAV_MARKER in after
-        final = inject_footer(after, footer_html, rel)
-        footered += FOOTER_MARKER in final
-        page_path.write_text(final, encoding="utf-8")
+    jobs = guide_jobs()
+    work = [(root, page_path, guide_dir, guides, flavor, footer_html) for page_path in sorted(root.rglob("*.html"))]
+    pages = len(work)
+    # Each page is read and written alone, so the pages split across processes; a site of thousands is the norm.
+    if jobs > 1 and pages > 1:
+        # Fork: this process runs no threads, and a forkserver child could not re-import a module loaded by path.
+        with ProcessPoolExecutor(min(jobs, pages), mp_context=multiprocessing.get_context("fork")) as pool:
+            marks = list(pool.map(navigate_page, work, chunksize=32))
+    else:
+        marks = [navigate_page(job) for job in work]
+    navigated = sum(nav for nav, _ in marks)
+    footered = sum(foot for _, foot in marks)
     # Counted, not assumed: "Rendered N" over an untouched tree must fail.
     if guides and not navigated:
         raise SystemExit(

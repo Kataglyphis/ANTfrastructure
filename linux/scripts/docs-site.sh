@@ -173,13 +173,22 @@ docs_site_check() {
   node "${DOCS_SITE_HUB}/linux/scripts/check-docs-sidebars.js" "${site}"
 }
 
+# _docs_site_live_fixtures <dir>: ModelANT's two_cats.jpg, checked through the parity lock, and the tiny GenAI model, for an inference hook.
+_docs_site_live_fixtures() {
+  local lib="${DOCS_SITE_HUB}/linux/scripts/lib" photo
+  source "${lib}/data-lock-member.sh"
+  photo="$(data_lock_member "${lib}/ort-web-parity.lock" deim_dfine_n_coco.contract.tar.gz contracts/fixtures/two_cats.jpg "$1/lock")" || return 1
+  mv "${photo}" "$1/two_cats.jpg"
+  python3 -I "${lib}/tiny-genai-model.py" --out "$1/tiny-genai" >/dev/null
+}
+
 # live <site>: after the publish, check-live-site.js --isolated on each DOCS_ISOLATED_APPS app at DOCS_LIVE_URL, against the files and models published.
 docs_site_live() {
   # Owned at the reader, not in lint-env-knobs.allow: empty is refused below, as build-docs.yml's inputs left unset.
   : "${DOCS_LIVE_URL:=}"
   : "${DOCS_ISOLATED_APPS:=}"
-  local site="${1:?usage: docs-site.sh live <site dir>}" base="${DOCS_LIVE_URL:-}" app failed=0
-  local -a apps=() models=()
+  local site="${1:?usage: docs-site.sh live <site dir>}" base="${DOCS_LIVE_URL:-}" app failed=0 fixtures=""
+  local -a apps=() models=() inference=()
   case "${base}" in
     https://*) ;;
     *) die "bad live-url" "live-url is the published site's https:// address, got '${base}'." ;;
@@ -194,9 +203,20 @@ docs_site_live() {
     models=()
     # The published tree is the truth: a manifest in it means the server must answer each model with its bytes.
     [ ! -f "${site}/${app}/models/manifest.json" ] || models=(--models "${site}/${app}/models/manifest.json")
+    inference=()
+    # A published live-check.json declares the app's inference hook: docs/ftp-deploys.md#the-inference-hook
+    if [ -f "${site}/${app}/live-check.json" ]; then
+      if [ -z "${fixtures}" ]; then
+        fixtures="$(mktemp -d)"
+        _docs_site_live_fixtures "${fixtures}"
+      fi
+      inference=(--inference "${site}/${app}/live-check.json" --fixtures "${fixtures}")
+    fi
     # Every app is checked even after a red one, so one run names every broken app.
-    node "${DOCS_SITE_HUB}/linux/scripts/check-live-site.js" "${base%/}/${app}/" ${models[@]+"${models[@]}"} --files "${site}/${app}" --isolated || failed=1
+    node "${DOCS_SITE_HUB}/linux/scripts/check-live-site.js" "${base%/}/${app}/" ${models[@]+"${models[@]}"} --files "${site}/${app}" --isolated \
+      ${inference[@]+"${inference[@]}"} || failed=1
   done
+  [ -z "${fixtures}" ] || rm -rf "${fixtures}"
   return "${failed}"
 }
 

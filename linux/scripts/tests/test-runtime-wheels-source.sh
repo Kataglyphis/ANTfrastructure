@@ -37,6 +37,7 @@ cross_android_tag() { printf "repo:cross-android%s-%s" "${INFIX:-}" "$1"; }
 runtime_artifact_image_ref() { printf "repo:cross-android-other-%s" "$1"; }
 runtime_wrapper_tag() { printf "repo:latest-%s" "$1"; }
 append_common_build_args() { :; }
+cross_build_mem_divisor() { printf "%s" "${DIV:-1}"; }
 append_runtime_accelerator_build_args() { :; }
 _runtime_resolve_parent_context() { printf -v "$3" "%s" "repo:latest-package-$2"; }
 append_runtime_image_output() { local -n _o=$1; _o+=(-t "$2"); }
@@ -125,6 +126,11 @@ for _v in image auto; do
   t_assert_eq "" "$(ls -A "${RUNTIME_CONTEXT_ROOT}" 2>/dev/null)" "nothing is staged"
 done
 _IMAGE_HEAD="$(_head)"
+t_assert_contains "${_IMAGE_HEAD}" "BUILD_MEM_DIVISOR=1" "one wrapper build at a time keeps the whole RAM"
+_fresh
+DIV=6 RUNTIME_WHEELS_SOURCE=image _run "${_LANE}" >/dev/null
+t_assert_contains "$(_head)" "BUILD_MEM_DIVISOR=6" "concurrent wrapper builds divide the RAM hailort's compile sizes its jobs by"
+t_assert_eq 1 "$(sed -n '/^ARG BUILD_MEM_DIVISOR=1$/,/bash \/opt\/scripts\/03-media\/build\/hailo\/build-hailort.sh/p' "${TORCH}" | grep -c -F 'BUILD_MEM_DIVISOR="${BUILD_MEM_DIVISOR}" \')" "Dockerfile.torch declares it before hailort and hands it to the build"
 _fresh
 RUNTIME_WHEELS_SOURCE=image _run "${_LANE}" >/dev/null
 t_assert_eq ". " "$(_wheels_tail)" "no pin, infix or variant: no WHEELS_IMAGE, Dockerfile.torch's default"

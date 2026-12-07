@@ -134,6 +134,8 @@ COPY --chmod=755 linux/scripts/03-media/build/hailo/ /opt/scripts/03-media/build
 COPY --chmod=755 linux/scripts/03-media/free-threaded-wheels.sh /opt/scripts/03-media/free-threaded-wheels.sh
 COPY linux/scripts/03-media/free-threaded-twins.txt /opt/scripts/03-media/free-threaded-twins.txt
 COPY --chmod=755 linux/hailo-sdk/ /opt/scripts/hailo-sdk/
+# Concurrent wrapper builds share the host's RAM; declared here so only hailort and the steps after it key on it.
+ARG BUILD_MEM_DIVISOR=1
 # The caps are Dockerfile.base's: this image lost base's ENV, and a smaller cap trims the shared mount.
 LABEL kataglyphis.step=hailort
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/hailo-build,id=hailo-build-${TARGETARCH} \
@@ -162,6 +164,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
         GSTREAMER_PREFIX="${GSTREAMER_PREFIX}" \
         HAILO_NESTED_CACHE="${HAILO_NESTED_CACHE}" \
         HAILO_PYHAILORT_IPO="${HAILO_PYHAILORT_IPO}" \
+        BUILD_MEM_DIVISOR="${BUILD_MEM_DIVISOR}" \
         SCCACHE_CACHE_SIZE=30G CCACHE_MAXSIZE=30G \
         bash /opt/scripts/03-media/build/hailo/build-hailort.sh; \
         install -D -m 0644 "${HAILO_PREFIX}/lib/gstreamer-1.0/gsthailo.so" \

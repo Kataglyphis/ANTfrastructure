@@ -83,7 +83,7 @@ commit changes only docs. The hub's own caller is `.github/workflows/docs.yml`.
 | `link-allow` | `''` | The link gate's allow file, relative to the repository root |
 | `htaccess` | `true` | Add the hub's `.htaccess` and 404 page; `false` for a site that ships its own |
 | `isolated-apps` | `''` | Web apps below the site's root, space-separated paths relative to it. Each gets [the isolated-app `.htaccess`](#an-isolated-apps-htaccess); `docs-site.sh stage` refuses a path outside the site, one without an `index.html`, and an app that ships its own `.htaccess` |
-| `live-url` | `''` | The published site's `https://` address. With `isolated-apps`, a `live-check` job after the publish runs `check-live-site.js --isolated` on each app at `<live-url>/<app>/`, against the files and models it published. A red job means the live app is broken now |
+| `live-url` | `''` | The published site's `https://` address. With `isolated-apps`, a `live-check` job after the publish runs `check-live-site.js --isolated` on each app at `<live-url>/<app>/`, against the files and models it published, and through [its inference hook](ftp-deploys.md#the-inference-hook) when it publishes `live-check.json`. A red job means the live app is broken now |
 | `publish` | `true` | `false` builds and checks only, and needs no secrets |
 | `publish-on-dispatch` | `false` | Also publish a `workflow_dispatch` run on `develop` or `main` |
 | `await-green` | `false` | Publish only once the commit's other push runs are green. See `await-green` above |
@@ -596,7 +596,8 @@ python3 -I shared/python/ort_web_parity.py --site <site>/app --model deim_dfine_
 
 The model is ModelANT's `deim_dfine_n_coco-v2` and the photo its `contracts/fixtures/two_cats.jpg`. Both are
 checked by SHA-256. `linux/scripts/ort-web-parity-ci.sh <report dir> [--jsep]` stages the image's builds,
-fetches both through `linux/scripts/lib/ort-web-parity.lock` and runs the check.
+fetches both through `linux/scripts/lib/ort-web-parity.lock` and runs the check. The photo comes out of its
+contract archive; the generation run and the live check take theirs through `lib/data-lock-member.sh`.
 
 How it runs:
 

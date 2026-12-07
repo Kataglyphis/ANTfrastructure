@@ -189,6 +189,13 @@ def _same_major_node(cur: str) -> str:
     return next(e["version"].lstrip("v") for e in idx if e["version"].lstrip("v").split(".")[0] == major)
 
 
+def _node_for(key: str, cur: str) -> str:
+    """Node's newest release once the owner approves key's new major, else the newest of the pinned major."""
+    if bv.approved(key):
+        return str(bv.http_json("https://nodejs.org/dist/index.json")[0]["version"]).lstrip("v")
+    return bv._same_major_node(cur)
+
+
 def spec_sccache(cur: str) -> SpecResult:
     """mozilla/sccache's newest stable release; each installed asset's sha256 is GitHub's digest, moved with the tag."""
     v = bv.gh_latest("mozilla/sccache", pattern=r"^v\d+\.\d+\.\d+$").removeprefix("v")
@@ -220,14 +227,14 @@ def spec_garage(cur: str) -> SpecResult:
 
 
 def spec_node(cur: str) -> SpecResult:
-    v = bv._same_major_node(cur)
+    v = _node_for("NODE_VERSION", cur)
     extras = bv.node_pins(v, ("NODE_AMD64_SHA256", "NODE_ARM64_SHA256")) if v != cur and bv.WRITE_MODE else {}
     return v, extras
 
 
 def spec_renovate_node(cur: str) -> SpecResult:
     """Renovate's own Node: same major only, since Renovate declares engines.node for one major (tool-pins.env)."""
-    v = bv._same_major_node(cur)
+    v = _node_for("RENOVATE_NODE_VERSION", cur)
     keys = ("RENOVATE_NODE_LINUX_X64_SHA256", "RENOVATE_NODE_LINUX_ARM64_SHA256")
     return v, (bv.node_pins(v, keys) if v != cur and bv.WRITE_MODE else {})
 
@@ -434,17 +441,21 @@ def spec_flutter(cur: str) -> SpecResult:
     return v, extras
 
 
+def _wix_latest(pkg: str, key: str, cur: str) -> str:
+    """Same major only unless approved: a WiX major changes the CLI, the authoring model and the licence."""
+    return bv._nuget_pkg_latest(pkg, same_major_as="" if bv.approved(key) else cur)
+
+
 def spec_wix(cur: str) -> SpecResult:
-    # Same major only: a WiX major changes the CLI and authoring model.
-    return bv._nuget_pkg_latest("wix", same_major_as=cur), {}
+    return _wix_latest("wix", "WIX_VERSION", cur), {}
 
 
 def spec_wix_ui(cur: str) -> SpecResult:
-    return bv._nuget_pkg_latest("WixToolset.UI.wixext", same_major_as=cur), {}
+    return _wix_latest("WixToolset.UI.wixext", "WIX_UI_EXT_VERSION", cur), {}
 
 
 def spec_wix_firewall(cur: str) -> SpecResult:
-    return bv._nuget_pkg_latest("WixToolset.Firewall.wixext", same_major_as=cur), {}
+    return _wix_latest("WixToolset.Firewall.wixext", "WIX_FIREWALL_EXT_VERSION", cur), {}
 
 
 def nsis_version_from_tag(tag: str) -> str | None:
@@ -527,9 +538,9 @@ def spec_scoop(version_key: str) -> Callable[[str], SpecResult]:
 
 
 def spec_python(cur: str) -> SpecResult:
-    # Patches only: a minor upgrade is a hand edit of PYTHON_VERSION, and this run then fills its checksum.
-    minor = ".".join(cur.split(".")[:2])
-    tag = bv.gh_latest("python/cpython", pattern=rf"^v{re.escape(minor)}\.\d+$")
+    # Patches only, unless the owner approves a new minor for this call.
+    minor = r"\d+\.\d+" if bv.approved("PYTHON_VERSION") else re.escape(".".join(cur.split(".")[:2]))
+    tag = bv.gh_latest("python/cpython", pattern=rf"^v{minor}\.\d+$")
     v = tag.lstrip("v")
     extras = {}
     if bv.WRITE_MODE:
@@ -691,6 +702,7 @@ def spec_android_sdk(cur: str) -> SpecResult:
     return v, extras
 
 
+_ADOPTIUM_RELEASES = "https://api.adoptium.net/v3/info/available_releases"
 _ADOPTIUM_LATEST = "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?os=windows&architecture=x64&image_type=jdk"
 
 
@@ -704,6 +716,8 @@ def temurin_jdk_zip_url(v: str) -> str:
 def spec_temurin_jdk_windows(cur: str) -> SpecResult:
     """Adoptium's newest GA JDK of the pinned major; the sha256 is the release's .sha256.txt, which must agree with the API."""
     major = cur.split(".")[0]
+    if bv.approved("TEMURIN_JDK_WINDOWS_VERSION"):
+        major = str(bv.http_json(_ADOPTIUM_RELEASES)["most_recent_feature_release"])
     url = _ADOPTIUM_LATEST.format(major=major)
     zips = [a for a in bv.http_json(url) if str(a.get("binary", {}).get("package", {}).get("name", "")).endswith(".zip")]
     if len(zips) != 1:

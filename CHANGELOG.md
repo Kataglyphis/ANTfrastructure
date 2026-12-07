@@ -19,6 +19,26 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The live check runs inference, the runtime lane sizes its builds, docs build in parallel, owners approve pins in one call
+
+- CON311: `check-live-site.js --inference FILE --fixtures DIR` calls the app's `self.kataglyphisLiveCheck` hook: two
+  cats at 0.4 or more in `two_cats.jpg`, and `abc` decoded to `defg` by the tiny GenAI model, each in the app's own
+  worker. A missing hook, a rejection and a timeout fail. `docs-site.sh live` runs it for every app that publishes
+  `live-check.json`, with the photo from `ort-web-parity.lock` and the model from `tiny-genai-model.py`
+  ([the hook](docs/ftp-deploys.md#the-inference-hook)). No consumer publishes the hook yet. New
+  `lib/data-lock-member.sh` takes one file out of one locked archive, for the live check and the generation run.
+- CON126 (9): `RUNTIME_BUILD_JOBS` asks for concurrent wrapper builds; the runtime disk gate runs as many as fit,
+  each past the first needing another `CROSS_DISK_GUARD_GB`, and hands the helper `--parallel-archs
+  --max-parallel-archs`. Wrapper builds get `BUILD_MEM_DIVISOR`; `Dockerfile.torch` declares it before hailort, so
+  that step and the ones after it re-key once. Default `1`, so nothing changes until a chain asks. The gate
+  moves out of `build-cross-chain.sh` into `lib-chain-runtime-disk.sh`, outside every image.
+- CON126 (11): Sphinx runs with `-j auto` in `build-docs.sh` and `lib/docs-build.sh` (67.6 → 58.3 s on the hub's
+  docs, same HTML). `dartdoc-guides.py` rewrites the pages in forked processes (`DARTDOC_GUIDES_JOBS`; 6002 pages
+  2.20 → 1.12 s, same bytes).
+- CON305 (4): `bump_versions.py --approve KEY[,KEY]` and `renovate-local.sh --approve` lift an owner-decided lock
+  (Node, CPython minor, JDK, WiX majors) or write one report-tier key in the same call
+  ([owner-decided pins](docs/dependency-updates.md#owner-decided-pins)), from new `bump_approve.py`.
+
 ## 2026-12-07 — The amd64 CPU image builds its torch on OpenMP OpenBLAS (CON263, source only)
 
 - `build-torch-rocm-wheels.sh` now has two flavors. `rocm` is unchanged. `openblas` runs on amd64

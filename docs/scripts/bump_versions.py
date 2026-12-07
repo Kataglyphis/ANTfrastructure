@@ -18,6 +18,7 @@ type Spec = Callable[[str], tuple[str, dict[str, str]]]
 if __name__ == "__main__":
     sys.modules.setdefault("bump_versions", sys.modules[__name__])
 
+from bump_approve import approved, print_owner_decided, selection
 from bump_fetch import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _EMPTY_SHA256,
     _GITHUB_HOSTS,
@@ -571,6 +572,8 @@ def _parse_args() -> argparse.Namespace:
              "entanglement — expect to fix breakage per library. Deliberate use only.",
     )
     ap.add_argument("--only", default="", help="comma-separated safe keys to restrict --write to; with --write-all, report keys too")
+    ap.add_argument("--approve", default="", help="comma-separated keys the owner approves for this call: past "
+                    "an OWNER_DECIDED lock, or a report-tier key written by --write")
     ap.add_argument(
         "--audit-sha-pairs", action="store_true",
         help="Audit that every *_SHA256/*_SHA512 key in versions.env is either "
@@ -646,7 +649,7 @@ def _report_row(
                 note += f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
         print(f"{key:32} {cur:22} {latest:22} {note}")
         return
-    marker = "BUMP (--write-all)" if write_all else "NEWER AVAILABLE"
+    marker = "BUMP (--write-all)" if write_all else "BUMP (approved)" if approved(key) else "NEWER AVAILABLE"
     print(f"{key:32} {cur:22} {latest:22} {marker}")
     if key == "LITERT_LM_VERSION":
         # PROTOC_VERSION is slaved to this pin; nudge with the new tag's derivation.
@@ -655,7 +658,7 @@ def _report_row(
         if _derived:
             _hint += f"; the new tag's protobuf.cmake wants protoc {_derived}"
         print(f"  NOTE: {_hint}")
-    if write_all:
+    if write_all or (WRITE_MODE and approved(key)):
         # Extras land with the version, or the download gate refuses the stale hash mid-build.
         _record(key, latest, extras, updates)
 
@@ -665,11 +668,15 @@ def _sweep(
     updates: dict[str, str], args: argparse.Namespace, *, report: bool,
 ) -> int:
     """One tier's loop (SAFE and REPORT differ only in row renderer and write switch); returns the lookup-failure count."""
+    global WRITE_MODE
     failures = 0
     for entry in entries:
         key, spec = entry[0], entry[1]
         if only and key not in only:
             continue
+        if report:
+            # A report key fetches its extras only where they are written: --write-all, or --write with its approval.
+            WRITE_MODE = args.write_all or (args.write and approved(key))
         cur = env.get(key, "")
         failed, latest, extras = _lookup(key, spec, cur)
         if failed:
@@ -683,6 +690,7 @@ def _sweep(
 
 
 def _print_manual(env: dict[str, str]) -> None:
+    print_owner_decided(env)
     print("\n-- manual (no reliable programmatic source / deliberate pins) --")
     for key in MANUAL:
         print(f"{key:32} {env.get(key, ''):22} {'-':22} check vendor release notes")
@@ -770,19 +778,15 @@ def main() -> int:
 
     env = read_env()
     holds = read_holds()
-    only = {k.strip() for k in args.only.split(",") if k.strip()}
-    # A report key is selectable only where it is writable, so one key moves without the tier's failures.
-    unknown = only - {k for k, _, _ in SAFE} - ({k for k, _ in REPORT} if args.write_all else set())
-    if unknown:
-        print(f"ERROR: --only keys not in the safe set: {', '.join(sorted(unknown))}", file=sys.stderr)
+    only, refused = selection(args, {k for k, _, _ in SAFE}, {k for k, _ in REPORT})
+    if refused:
+        print(f"ERROR: {refused}", file=sys.stderr)
         return 2
 
     updates: dict[str, str] = {}
     print(f"{'KEY':32} {'CURRENT':22} {'LATEST':22} NOTE")
     print("-" * 100)
     lookup_failures = _sweep(SAFE, env, holds, only, updates, args, report=False)
-    # Only --write-all writes report-tier extras, so --write must not fetch (or fail on) them.
-    WRITE_MODE = args.write_all
     tier_label = "WRITTEN under --write-all" if args.write_all else "bump by hand, one at a time"
     print(f"\n-- report tier ({tier_label} - patches/build entanglement) --")
     lookup_failures += _sweep(REPORT, env, holds, only, updates, args, report=True)
