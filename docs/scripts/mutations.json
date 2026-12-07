@@ -32435,7 +32435,7 @@
  {
   "id": "packaging.cpack-wix-actual-license",
   "target": "cmake/CPackCommon.cmake",
-  "find": "        kataglyphis_write_license_rtf(\"${KGCPACK_LICENSE_FILE}\" \"${KGCPACK_WIX_LICENSE_RTF}\")",
+  "find": "        kataglyphis_write_license_rtf(\"${_kgcpack_license_page}\" \"${KGCPACK_WIX_LICENSE_RTF}\")",
   "replace": "        file(WRITE \"${KGCPACK_WIX_LICENSE_RTF}\" \"PLACEHOLDER\")",
   "test": "bash linux/scripts/tests/test-cmake-package-license.sh",
   "why": "WiX must display the real terms rather than a placeholder."
