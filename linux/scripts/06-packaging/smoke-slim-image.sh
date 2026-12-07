@@ -2,6 +2,10 @@
 # The slim image's contract, row by row; a row that cannot run is a failure: docs/slim-image.md#the-contract
 set -euo pipefail
 
+_SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
+# shellcheck source=linux/scripts/06-packaging/smoke-common.sh
+source "${_SCRIPT_DIR}/smoke-common.sh"
+
 : "${PYTHON_VERSION:?PYTHON_VERSION (versions.env) is required}"
 : "${UV_VERSION:?UV_VERSION (versions.env) is required}"
 PY_ROOT="${1:-/opt/python}"
@@ -48,7 +52,7 @@ _uv_venv() {
 _ldd_closure() {
   local f missing=0
   while IFS= read -r -d '' f; do
-    [ "$(head -c 4 "${f}" | tail -c 3)" = ELF ] || continue
+    smoke_is_elf "${f}" || continue
     if ldd "${f}" 2>/dev/null | grep -e 'not found'; then
       printf '  in %s\n' "${f}" >&2
       missing=1

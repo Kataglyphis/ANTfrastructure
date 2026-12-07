@@ -43568,8 +43568,8 @@
  {
   "id": "lib.loaded-module.symbol-owner",
   "target": "shared/rust/loaded_module.rs",
-  "find": "    Ok(path)\n}\n\n#[cfg(target_os = \"linux\")]\nstruct Mapping",
-  "replace": "    std::env::current_exe().map_err(|error| error.to_string())\n}\n\n#[cfg(target_os = \"linux\")]\nstruct Mapping",
+  "find": "    Ok(path)\n}\n\n#[cfg(any(target_os = \"linux\", target_os = \"android\"))]\nstruct Mapping",
+  "replace": "    std::env::current_exe().map_err(|error| error.to_string())\n}\n\n#[cfg(any(target_os = \"linux\", target_os = \"android\"))]\nstruct Mapping",
   "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
   "why": "A foreign function must resolve to its loaded library rather than the host executable."
  },
@@ -72042,7 +72042,7 @@
  {
   "id": "lib.dartdoc-theme-marker",
   "target": "linux/scripts/lib/dartdoc-build.sh",
-  "find": "    xargs -0 -r grep -LZ -- 'data-kataglyphis-theme' |\n",
+  "find": "    xargs -0 -r sh -c 'grep -LZ -- data-kataglyphis-theme \"$@\"; [ \"$?\" -le 1 ]' _ |\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-dartdoc-theme.sh",
   "why": "a rebuild must not add a second theme script"
