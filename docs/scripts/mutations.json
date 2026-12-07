@@ -68626,10 +68626,18 @@
  {
   "id": "lib.bump-coverage-commit-not-hidden",
   "target": "docs/scripts/bump_coverage.py",
-  "find": "    r\"|^APP_REF$)\"  # a tracked branch, resolved to a commit per run",
-  "replace": "    r\"|_COMMIT$|_ASSET$|^APP_REF$)\"  # a tracked branch, resolved to a commit per run",
+  "find": "    r\"|_MIRROR_REPO$)\"  # our source mirrors; the pinned commit beside them is the version",
+  "replace": "    r\"|_COMMIT$|_ASSET$|_MIRROR_REPO$)\"  # our source mirrors; the pinned commit beside them is the version",
   "test": "bash linux/scripts/tests/test-bump-coverage.sh",
   "why": "A new commit or asset pin must need an owner instead of passing as a non-version."
+ },
+ {
+  "id": "lib.bump-coverage-mirror-not-a-version",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "    r\"|_MIRROR_REPO$)\"  # our source mirrors; the pinned commit beside them is the version",
+  "replace": "    r\")\"",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "A source mirror URL is no version; unclassified it turns the real pin audit red."
  },
  {
   "id": "lib.bump-coverage-drift-needs-set-pin",

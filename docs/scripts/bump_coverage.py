@@ -17,7 +17,8 @@ NONVERSION = re.compile(
     r"|^CUDA_ARCHITECTURES$|^WINDOWS_TARGET_ARCH(ES)?$"
     r"|^CI_IMAGE_|^ANDROID_TARGET_ABI$|^GENAI_ALLOW_RISCV64$|^FT_TORCH_TWIN$|^JDK_PACKAGE$"
     r"|^ROCM_WINDOWS_GFX_FAMILY$|^ROCM_GFX_TARGETS$"  # GPU target sets, like CUDA_ARCHITECTURES
-    r"|^APP_REF$)"  # a tracked branch, resolved to a commit per run
+    r"|^APP_REF$"  # a tracked branch, resolved to a commit per run
+    r"|_MIRROR_REPO$)"  # our source mirrors; the pinned commit beside them is the version
 )
 
 # Commit, asset and sub-dependency pins no spec writes, each with the pin it is moved with by hand.

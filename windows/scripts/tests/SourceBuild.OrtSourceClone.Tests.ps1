@@ -75,9 +75,10 @@ Describe 'Pinned ONNX source clone' {
         $driver = Get-Content -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Build-Buildkit.ps1') -Raw
         Assert-Match "-Target 'media-core-built-onnx'[^\n]*-Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'" $driver 'ORT and its QNN core clone'
         Assert-Match "-Target 'media-core-built' [^\n]*-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO'" $driver 'GenAI clone'
-        $stages = Get-TestDockerfileStageFacts -Path (Join-Path (Get-RepoRoot) 'windows/Dockerfile.media-builder')
-        Assert-True ($stages['media-core-built-onnx'].Args -ccontains 'ONNXRUNTIME_MIRROR_REPO') 'the ORT stage declares its mirror'
-        Assert-True ($stages['media-core-built'].Args -ccontains 'ONNXRUNTIME_GENAI_MIRROR_REPO') 'the GenAI stage declares its mirror'
+        $declared = Get-TestDockerfileStageFacts -Path (Join-Path (Get-RepoRoot) 'windows/Dockerfile.media-builder')
+        foreach ($pair in @(@('media-core-built-onnx', 'ONNXRUNTIME_MIRROR_REPO'), @('media-core-built', 'ONNXRUNTIME_GENAI_MIRROR_REPO'))) {
+            Assert-Equal 1 @($declared[$pair[0]].Args | Where-Object { $_ -ceq $pair[1] }).Count "$($pair[0]) declares $($pair[1]) for its clone"
+        }
     }
     It 'retains three primary attempts before using the pinned fallback' {
         Invoke-OrtSourceFixture {
