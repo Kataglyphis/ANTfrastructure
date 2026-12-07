@@ -73542,5 +73542,37 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
   "why": "without the per-file mount the RUN reads no twin table and fails before the twin"
+ },
+ {
+  "id": "lib.ort-mlas-scale-guard-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh",
+  "find": "[[ -x \"${BUILD_SH}\" ]] || err \"build.sh not found at ${BUILD_SH}\"\napply_ort_cpu_source_patches\n",
+  "replace": "[[ -x \"${BUILD_SH}\" ]] || err \"build.sh not found at ${BUILD_SH}\"\n",
+  "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
+  "why": "the CPU build must apply the scale-guard patch, or riscv64 ships the null-scale fault"
+ },
+ {
+  "id": "lib.ort-mlas-scale-guard-list",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "\"${2:-/opt/scripts/core/apply-patch.sh}\" \\\n    004-mlas-shared-prepack-scales-guard.patch\n",
+  "replace": "\"${2:-/opt/scripts/core/apply-patch.sh}\"\n",
+  "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
+  "why": "an empty CPU patch list applies nothing and still returns success"
+ },
+ {
+  "id": "lib.ort-mlas-scale-guard-hunk",
+  "target": "linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch",
+  "find": "+#if !defined(MLAS_TARGET_AMD64_IX86)\n",
+  "replace": "+#if defined(MLAS_TARGET_ARM64)\n",
+  "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
+  "why": "a patch that keeps the ARM64-only guard applies cleanly and fixes nothing"
+ },
+ {
+  "id": "lib.ort-cpu-mounts-scale-guard",
+  "target": "linux/Dockerfile.media",
+  "find": " --mount=type=bind,source=linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch,target=/opt/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch,readonly",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
+  "why": "without its per-file mount the CPU RUN cannot find the patch"
  }
 ]

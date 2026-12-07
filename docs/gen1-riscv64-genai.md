@@ -31,7 +31,10 @@ closed by measurement:
 
 **Not covered: 4-bit quantized models on RVV.** Tier 4 used an fp32 model. OxidANT's SmolLM2-135M
 (`MatMulNBits`, `bits=4`, `accuracy_level=4`) dies with SIGSEGV in that kernel under QEMU, and passes
-with `ORT_MLAS_RISCV_FORCE_SCALAR=1` (CON219).
+with `ORT_MLAS_RISCV_FORCE_SCALAR=1`, which drops the RVV `MatMulNBits` dispatch. The cause is a guard
+in `matmul_nbits.cc` that marks the scales packed and passes a null scale pointer; the CPU build now
+patches it ([upstreamable-patches.md § 27](upstreamable-patches.md#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed)).
+A riscv64 chain still has to prove it (CON219).
 
 The negative data point that motivated the doubt,
 [onnxruntime-genai#594](https://github.com/microsoft/onnxruntime-genai/issues/594),

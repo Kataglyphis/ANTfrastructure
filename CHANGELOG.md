@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — ORT's 4-bit MatMulNBits gets a null scale pointer on riscv64 RVV: patched
+
+- Root cause of CON219, read from the pinned v1.31.1 `matmul_nbits.cc`: `UseSharedPrePackedBuffers`
+  guards its 4-bit scale fold with `MLAS_TARGET_ARM64`, `PrePack` with `!MLAS_TARGET_AMD64_IX86`. The
+  session prepack pass calls the first after every B prepack, so riscv64 marks unfolded scales packed and
+  the RVV kernel loads from `0 + n * BlockCountK * 4` (the `s10=0x1f80` of the fault).
+- `patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch` gives the shared path PrePack's guard.
+  `apply_ort_cpu_source_patches` applies it in the CPU build of every arch; x86 and ARM64 compile the same
+  code. The CPU RUN mounts the one patch file, so `Dockerfile.media` keeps its line count.
+- `test-onnx-mlas-scale-guard.sh` applies it to the pinned file through both backends, checks that all three
+  scale folds share one guard, and refuses drift; four mutations prove it. A riscv64 run is still owed.
+
 ## 2026-12-07 — the Windows MIGraphX plugin EP gets a contract, the ROCm torch builds its free-threaded twin, DXGI names Intel
 
 - CON314, settling CON256 (e): the contract's AMD plugin section gains a Windows column. `:winamd64-rocm` names

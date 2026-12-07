@@ -67,18 +67,29 @@ ort_cuda_standard_options_ok() {
   return 0
 }
 
-# ORT's CUDA source fixes; the MIGraphX patches left with the in-tree EP (docs/upstreamable-patches.md entries 24 and 25).
-apply_ort_gpu_source_patches() {
-  local dir="${1:-/opt/scripts/patches/onnxruntime}" patch
-  local applier="${2:-/opt/scripts/core/apply-patch.sh}"
-  local -a patches=(002-cuda-dynamic-sparse-attention-cstdint.patch 003-cuda-standard-sccache.patch)
-  for patch in "${patches[@]}"; do
-    [ -f "${dir}/${patch}" ] || err "ORT patch ${dir}/${patch} not found -- is linux/scripts/patches/onnxruntime bind-mounted into the GPU RUN (Dockerfile.media)?"
+# Usage: <patch dir> <applier> <patch>...; a missing or stale patch fails the build.
+_apply_ort_source_patches() {
+  local dir="$1" applier="$2" patch
+  shift 2
+  for patch in "$@"; do
+    [ -f "${dir}/${patch}" ] || err "ORT patch ${dir}/${patch} not found -- is it bind-mounted into this RUN (Dockerfile.media)?"
     bash "${applier}" "${dir}/${patch}" "${ORT_SRC_DIR}" "ORT ${patch}" \
       || err "ORT patch ${patch} does not apply to ${ORT_SRC_DIR}"
   done
+}
+
+# ORT's CUDA source fixes; the MIGraphX patches left with the in-tree EP (docs/upstreamable-patches.md entries 24 and 25).
+apply_ort_gpu_source_patches() {
+  _apply_ort_source_patches "${1:-/opt/scripts/patches/onnxruntime}" "${2:-/opt/scripts/core/apply-patch.sh}" \
+    002-cuda-dynamic-sparse-attention-cstdint.patch 003-cuda-standard-sccache.patch
   ort_cuda_standard_options_ok "${ORT_SRC_DIR}/cmake/onnxruntime_providers_cuda_plugin.cmake" \
     || err "ORT CUDA plugin standard options are not verified"
+}
+
+# The CPU fixes every arch compiles (docs/upstreamable-patches.md entry 27).
+apply_ort_cpu_source_patches() {
+  _apply_ort_source_patches "${1:-/opt/scripts/patches/onnxruntime}" "${2:-/opt/scripts/core/apply-patch.sh}" \
+    004-mlas-shared-prepack-scales-guard.patch
 }
 
 init_defaults() {

@@ -859,14 +859,16 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       try a newer DirectML, and report it upstream. Done when an image check fails on this shape on
       that card, or a shipped DirectML passes it.
 
-- [ ] **CON219 — ORT reads a null scale pointer in 4-bit `MatMulNBits` on riscv64 RVV** [M, ★★★].
-      Found 2026-11-02 with OxidANT's SmolLM2-135M contract test under QEMU, image index `7d4d4129`: a fault in
-      `libonnxruntime.so.1.31.0` at `0x150150c` on `flw fa5, 0x0(s10)`, `s10=0x1f80`. In ORT v1.31.0's
-      `matmul_nbits.cc`, `UseSharedPrePackedBuffers` sets `scales_are_packed_` with a 4-bit exception guarded by
-      `MLAS_TARGET_ARM64`, while `PrePack` uses `!MLAS_TARGET_AMD64_IX86`. That cause comes from reading the source;
-      no patched build was tested. Stack size and vector length are ruled out. Shipped riscv64 images are exposed
-      for such models. OxidANT's lane forces scalar MLAS for that one test (`63828b5`). Done when a patched chain
-      build passes the test on RVV and OxidANT drops the override; an image chain is an owner decision.
+- [ ] **CON219 — ORT reads a null scale pointer in 4-bit `MatMulNBits` on riscv64 RVV; prove the patch on a chain** [M, ★★★].
+      Found 2026-11-02 with OxidANT's SmolLM2-135M contract test under QEMU: a fault on `flw fa5, 0x0(s10)`, `s10=0x1f80`.
+      Cause, read from the pinned v1.31.1 source: `UseSharedPrePackedBuffers` guards its 4-bit scale fold with
+      `MLAS_TARGET_ARM64` while `PrePack` uses `!MLAS_TARGET_AMD64_IX86`, so riscv64 marks unfolded scales packed and
+      `Compute` passes a null `QuantBScale`. In source since 2026-12-07:
+      `linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch`, applied by the CPU build of every
+      arch, checked against the pinned file by `test-onnx-mlas-scale-guard.sh`
+      ([upstreamable-patches.md § 27](docs/upstreamable-patches.md#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed)).
+      OxidANT's lane still forces scalar MLAS for that one test (`63828b5`). Done when a riscv64 media build with the
+      patch passes the test on RVV and OxidANT drops the override; an image chain is an owner decision.
 - [ ] **CON207 — investigate Linux AMD GPU support for GenAI** [M, ★★]. The cached
       `:latest-rocm` amd64 image contains the vision ONNX Runtime MIGraphX provider, but its
       GenAI tree has only the generic library and llguidance; `60-build-genai.sh` builds GenAI
