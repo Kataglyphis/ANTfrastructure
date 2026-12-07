@@ -226,7 +226,7 @@ onto it, and unmounts it again.
 
 | Source | On the NAS share | Encrypted by | Kept |
 | --- | --- | --- | --- |
-| Nextcloud AIO's Borg repo on srv-1 (`/root/nextcloud_aio/borg`, ~39 GB) | `nextcloud/srv-1/borg/`, a mirror | Borg (the passphrase is in srv-1's secrets bundle) | by the QTS snapshots |
+| Nextcloud AIO's Borg repo of srv-1 | `nextcloud/srv-1/borg/`, written there by AIO itself | Borg (the passphrase is in srv-1's secrets bundle) | the newest 3 archives, and the QTS snapshots |
 | Home Assistant's newest backup (`config/backups/*.tar`) | `homeassistant/` | Home Assistant's backup key | the newest 8 |
 | each host's `backup_secret_paths` | `secrets/<host>/<host>-<stamp>.tar.gz.age` | `age`, for `backup_age_recipients` | the newest 12 |
 
@@ -240,7 +240,13 @@ Not copied, on purpose: Garage's buckets (the sccache cache refills; `release-as
 re-fetched against its pinned sha256s), the Context Chat index, and the cat cams' frames. Each cam's
 settings are in [the Home Assistant README](../homeassistant/README.md#the-cat-cams).
 
-**Why pi-1 pulls**: srv-1 is on the internet and gets no NAS credential; QTS allows SSH only
+**Nextcloud writes its own.** Since December 2026 srv-1 keeps no backup on its disk. It mounts
+`nextcloud/srv-1` of the share at `/mnt/nas-nextcloud` (its fstab, the AutoBackups login in
+`/etc/nextcloud-borg/nas.credentials`), and AIO's backup location points there. The empty mount
+point is immutable, so an unmounted share fails the backup instead of filling the disk. With
+`backup_nextcloud_on_nas: true` the weekly run copies nothing for the host and only reads the repo back.
+
+**Why pi-1 pulls the rest**: srv-1 is on the internet; QTS allows SSH only
 for administrators, while SMB takes a user who can see one share; and pi-1 already logs in to
 srv-1 as root for the update.
 
@@ -339,7 +345,7 @@ was taken over. That user cannot delete a snapshot.
 The host_vars keys: `backup_nas_share`, `backup_nas_credentials`, `backup_nas_mount_opts` (extra
 CIFS options, e.g. `seal`), `backup_nas_mount_retries` and `backup_nas_mount_delay` (5 retries,
 30 s apart), `backup_age_recipients`, `backup_homeassistant` and
-`backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_aio_repo` and
+`backup_homeassistant_dir`, `backup_secret_paths`, `backup_nextcloud_on_nas`, `backup_nextcloud_aio_repo` and
 `backup_nextcloud_aio_archives_list`, `backup_max_age_hours`, `backup_homeassistant_keep`,
 `backup_secrets_keep`, and `backup_sqlite_snapshots` (`src` and `dest` of each database of the hub
 that is snapshotted before the bundle; the backup makes each `dest`'s directory). The template is `host_vars/private.yml.example`.
