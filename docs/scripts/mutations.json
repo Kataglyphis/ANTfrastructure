@@ -72806,5 +72806,53 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-gtest-discovery.sh",
   "why": "The clang-cl ASan runtime DLLs live beside the compiler; without that folder a suite dies with 0xc0000135."
+ },
+ {
+  "id": "lib.file-read-device-stem",
+  "target": "shared/native/file_read.hpp",
+  "find": "    for (std::size_t i = start; i < native.size() && native[i] != '.'; ++i) {",
+  "replace": "    for (std::size_t i = start; i < native.size(); ++i) {",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "Windows opens con.txt as the console: the device is the stem before the first dot, not the whole name."
+ },
+ {
+  "id": "lib.file-read-device-trailing-space",
+  "target": "shared/native/file_read.hpp",
+  "find": "    while (!stem.empty() && (stem.back() == ' ' || stem.back() == '.')) { stem.pop_back(); }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "Windows drops trailing spaces from the stem, so 'con . ' is still the console."
+ },
+ {
+  "id": "lib.file-read-device-case",
+  "target": "shared/native/file_read.hpp",
+  "find": "        stem.push_back(ascii >= 'A' && ascii <= 'Z' ? static_cast<char>(ascii - 'A' + 'a') : ascii);",
+  "replace": "        stem.push_back(ascii);",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "Device names match in any case; CON hangs a reader as surely as con."
+ },
+ {
+  "id": "lib.file-read-device-backslash",
+  "target": "shared/native/file_read.hpp",
+  "find": "        if (native[i] == '/' || native[i] == '\\\\') { start = i + 1; }",
+  "replace": "        if (native[i] == '/') { start = i + 1; }",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "A Windows path separates with a backslash too; shaders\\\\con.spv is the console in a folder."
+ },
+ {
+  "id": "lib.file-read-device-one-digit",
+  "target": "shared/native/file_read.hpp",
+  "find": "    return stem.size() == 4 && (stem.compare",
+  "replace": "    return stem.size() >= 4 && (stem.compare",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "com10 is an ordinary file name; only com0-com9 and lpt0-lpt9 are devices."
+ },
+ {
+  "id": "lib.file-read-regular-only",
+  "target": "shared/native/file_read.hpp",
+  "find": "    return std::filesystem::is_regular_file(path, error) && !error;",
+  "replace": "    return std::filesystem::exists(path, error) && !error;",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "A directory or a character device must never reach the open: one reads garbage, the other never ends."
  }
 ]

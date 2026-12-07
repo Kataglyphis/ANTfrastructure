@@ -365,3 +365,7 @@ API that takes `char` only. `test-utf8-path.sh` checks it as C++17 and C++23.
 `usable-cpus-native` counts the CPUs a thread rule may use, as `shared/contracts/usable-cpus.json`
 defines them. It reads the affinity mask and, on Linux, every cgroup v2 quota up to the root.
 `test-usable-cpus-native.sh` replays each contract case.
+
+`file-read-native` reads a file without throwing or hanging. It refuses a directory, a device and,
+on Windows, a name such as `con` that opens the console. `read_text` and `read_bytes` give the exact
+bytes. `test-file-read.sh` checks it.

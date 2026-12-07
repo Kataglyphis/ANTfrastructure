@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — One file reader that neither throws nor hangs
+
+- `shared/native/file_read.hpp` (asset `file-read-native`) holds BeschleunigerBallett's fuzz-found guards: a
+  Windows device name such as `con` or `com1` is refused before any open, only a regular file is read, and
+  `file_exists` cannot throw. `read_text` and `read_bytes` return the exact bytes or nothing.
+- `test-file-read.sh` checks it as C++17 with fatal warnings, with six mutations.
+
 ## 2026-12-07 — A clang-cl suite keeps its whole PATH
 
 - `kataglyphis_register_gtest_target`'s clang-cl fallback set `ENVIRONMENT "PATH=a;b;..."`. CTest splits
