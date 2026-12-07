@@ -180,7 +180,8 @@ dartdoc_build_follow_browser_theme() {
   api_dir="$(_dartdoc_build_require_api_dir)" || return 1
   info "Making the browser's colour scheme the default in ${api_dir}"
   find "${api_dir}" -type f -name '*.html' -print0 |
-    xargs -0 -r grep -LZ -- 'data-kataglyphis-theme' |
+    # grep -L exits 1 when no page has the script yet, which is every first build; 2 is still a failure.
+    xargs -0 -r sh -c 'grep -LZ -- data-kataglyphis-theme "$@"; [ "$?" -le 1 ]' _ |
     xargs -0 -r sed -i -e 's/class="dark-theme"/class="light-theme"/' \
       -e "s|<body[^>]*>|&${_DARTDOC_BUILD_THEME_SCRIPT}|"
 }
