@@ -1224,9 +1224,9 @@ Windows images before this fix failed every session with a garbled path, whateve
 ### The FFmpeg source offer
 
 The Windows FFmpeg is GPLv3: it is configured with `--enable-gpl --enable-version3` and links x264 and x265 (and the
-BSD dav1d) statically. Its build ships what a package needs to carry it (owner decision):
+BSD dav1d and MIT libvpl) statically. Its build ships what a package needs to carry it (owner decision):
 
-- `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d}\`: the licence texts from the top of each exact source tree.
+- `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d,libvpl}\`: the licence texts from the top of each exact source tree.
 - `%FFMPEG_ROOT%\share\sources\ffmpeg\`: the exact archive each was built from, `build\` with the two build
   scripts and the FFmpeg patches, `sources.json` (name, version, revision, URL, file, SHA-256) and
   `SOURCE-OFFER.txt`, the same list for a reader.

@@ -1833,6 +1833,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Windows-Image-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl-fb018016",
+      "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Windows amd64)",
+      "versionInfo": "2.17.0",
+      "downloadLocation": "https://github.com/intel/libvpl",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Windows-Image-Vulkan-SDK-headers-glslc-FFmpeg---enable-vulka-3990d53f",
       "name": "Vulkan SDK headers + glslc (FFmpeg --enable-vulkan; rocm variant only)",
       "versionInfo": "1.4.363.1",
@@ -3308,6 +3321,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-AMD-AMF-SDK-headers-FFmpeg---enable-amf-rocm-v-dac4575c"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl-fb018016"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

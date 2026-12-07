@@ -306,6 +306,12 @@ def spec_x265(cur: str) -> SpecResult:
     return v, (bv.x265_pin(v) if v != cur and bv.WRITE_MODE else {})
 
 
+def spec_libvpl(cur: str) -> SpecResult:
+    """The newest intel/libvpl release; Build-FfmpegCodecs.ps1 fetches its tag archive, whose SHA moves with it."""
+    v = bv.gh_latest("intel/libvpl").lstrip("v")
+    return v, ({"LIBVPL_SHA256": bv.gh_archive_sha256("intel/libvpl", f"v{v}")} if v != cur and bv.WRITE_MODE else {})
+
+
 def gstreamer_wrap_pin(gst_version: str, wrap: str) -> tuple[str, str]:
     """(version, source_hash) of a GStreamer subprojects/<wrap>.wrap at a GStreamer tag."""
     text = bv.http_text(f"https://gitlab.freedesktop.org/gstreamer/gstreamer/-/raw/{gst_version}/subprojects/{wrap}.wrap")

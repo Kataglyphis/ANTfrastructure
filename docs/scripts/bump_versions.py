@@ -89,6 +89,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_hailo_protobuf,
     spec_hailort,
     spec_lavapipe,
+    spec_libvpl,
     spec_libvpx_meson_commit,
     spec_llama_cpp_hip,
     spec_mold,
@@ -379,6 +380,7 @@ REPORT: list[tuple[str, Spec]] = [
     ("SQLITE3_WASM_VERSION", spec_sqlite3_wasm),
     # Source builds whose tarball SHA moves with the version.
     ("X265_VERSION", spec_x265),
+    ("LIBVPL_VERSION", spec_libvpl),
     ("DAV1D_VERSION", spec_dav1d),
     ("X264_MESON_BRANCH", spec_x264_meson),
     ("PYTORCH_CUDA_INDEX", spec_pytorch_cuda_index),

@@ -824,6 +824,17 @@ function Publish-FfmpegSourceOffer {
     Write-Host "FFmpeg source offer: $($binaries.Count) binaries, $(1 + @($ffCodecs.Components).Count) source archive(s) -> $manifest"
 }
 
+Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name 'WindowsSccacheShim.Build.psm1') -DisableNameChecking
+
+# setuptools runs cl.exe bare; under DISTUTILS_USE_SDK it takes the first cl.exe on PATH, here the sccache shim.
+function Get-PyavCompilerEnvironment {
+    param($Sccache, [Parameter(Mandatory)][string]$ShimDir)
+    if (-not $Sccache) { return @{} }
+    $shim = New-SccacheCompilerShim -Sccache $Sccache.Source -Compiler (Get-Command cl.exe -ErrorAction Stop).Source -OutDir $ShimDir `
+        -ExeName 'cl.exe' -Builder (Get-Command clang-cl.exe -ErrorAction Stop).Source
+    return @{ PATH = "$(Split-Path -Parent $shim);$env:PATH"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }
+}
+
 function Invoke-FfmpegPyavWheel {
     param([string]$prefix, [bool]$ffCross, [string]$SourceDir)
     # PyAV from sdist against this FFmpeg: PyPI's wheel bundles an avdevice that imports AVICAP32.dll, absent from Server Core.
@@ -861,8 +872,6 @@ function Invoke-FfmpegPyavWheel {
     } else {
         "setup.py --ffmpeg-dir=""$prefix"" bdist_wheel"
     }
-    # -CrossStage stages and PE-checks on cross, installs and imports natively; --plat-name is already in the command.
-    Invoke-PythonWheelBuild -Python $py -WorkingDir $pyavDir -Arguments $pyavBuildCmd -ModuleName 'av' -NoDeps -CrossStage | Out-Null
     # The cp3XYt twin; build\ holds the GIL pass's objects and modules, so it compiles every extension afresh.
     $pyavTwinCmd = if ($ffCross) {
         # -L comes first on the link line; setuptools adds the host install's libs\ too, whose x64 python3XYt.lib would win.
@@ -870,8 +879,13 @@ function Invoke-FfmpegPyavWheel {
     } else {
         "setup.py --ffmpeg-dir=""$prefix"" bdist_wheel"
     }
-    [void](Invoke-FreeThreadedTwinWheel -GilPython $py -Distribution 'av' -ModuleName 'av' -WorkingDir $pyavDir -Package cython, setuptools, wheel `
-            -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))
+    $pyavCompilerEnv = Get-PyavCompilerEnvironment -Sccache (Get-SourceBuildSccache) -ShimDir (Join-Path $pyavSrcRoot 'sccache-shim')
+    Invoke-WithProcessEnvironment -Environment $pyavCompilerEnv -ScriptBlock {
+        # -CrossStage stages and PE-checks on cross, installs and imports natively; --plat-name is already in the command.
+        Invoke-PythonWheelBuild -Python $py -WorkingDir $pyavDir -Arguments $pyavBuildCmd -ModuleName 'av' -NoDeps -CrossStage | Out-Null
+        [void](Invoke-FreeThreadedTwinWheel -GilPython $py -Distribution 'av' -ModuleName 'av' -WorkingDir $pyavDir -Package cython, setuptools, wheel `
+                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))
+    }
     Complete-CurrentBuildPhase
     Write-BuildPhaseSummary -Label 'ffmpeg'
     Complete-SourceBuild -Banner '=== PyAV wheel build completed ===' -SourceDir $pyavSrcRoot  # cleanup + banner + exit 0 (see module help)

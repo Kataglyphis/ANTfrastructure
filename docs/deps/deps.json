@@ -1339,6 +1339,13 @@
               "spdx": "MIT"
             },
             {
+              "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Windows amd64)",
+              "var": "LIBVPL_VERSION",
+              "url": "https://github.com/intel/libvpl",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
               "name": "Vulkan SDK headers + glslc (FFmpeg --enable-vulkan; rocm variant only)",
               "var": "VULKAN_VERSION",
               "url": "https://vulkan.lunarg.com/",

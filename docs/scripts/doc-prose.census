@@ -269,7 +269,7 @@ docs/windows-build-lanes.md | long-share | 33.0
 docs/windows-build-lanes.md | ids-per-k | 8.0
 docs/windows-build-lanes.md | bold-per-k | 15.6
 docs/windows-build-resources.md | avg-sentence | 20.8
-docs/windows-build-resources.md | long-share | 18.7
+docs/windows-build-resources.md | long-share | 18.5
 docs/windows-build-resources.md | ids-per-k | 9.4
 docs/windows-build-resources.md | bold-per-k | 11.9
 docs/windows-builds.md | avg-sentence | 19.8

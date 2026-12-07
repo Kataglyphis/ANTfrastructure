@@ -6,6 +6,7 @@ $script:WbtCodecPins = @{
     FFMPEG_SHA256 = 'ffsha-19'
     DAV1D_VERSION = 'dav1d-20'; DAV1D_SHA256 = 'dav1dsha-21'; X264_MESON_BRANCH = 'x264b-22'
     X264_MESON_COMMIT = 'x264c-23'; X265_VERSION = 'x265-24'; X265_SHA256 = 'x265sha-25'
+    LIBVPL_VERSION = 'vpl-56'; LIBVPL_SHA256 = 'vplsha-57'
 }
 # The bazel builds' pins (LiteRT-LM tools, hub #185; the ai-edge-litert wheel, CON91): media-litert keys, never the merge's.
 $script:WbtBazelToolPins = @{

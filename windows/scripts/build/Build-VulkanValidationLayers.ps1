@@ -98,6 +98,8 @@ if ($arch -eq 'amd64') {
     $common = @("-DCMAKE_PREFIX_PATH=$($depsPrefix.Replace('\', '/'))", "-DPython3_EXECUTABLE=$($py.Exe)") + (Get-LlvmArchiverCmakeArg)
     $vvlBuild = Join-Path $WorkDir 'build\Vulkan-ValidationLayers'
     $vvlPrefix = Join-Path $WorkDir 'install'
+    # The dependencies compile through sccache; this direct RUN owns the server, its counters and the upload drain.
+    Start-SccacheServerSession
     # VVL's -Wall is clang-cl's -Weverything: 1.36 M warning lines, 97.9 % of a 768 MB merge log; CL, as _CL_ lands after `--` (hub #183).
     Invoke-WithProcessEnvironment -Environment @{ CL = '/w' } -ScriptBlock {
         foreach ($dep in $plan) {
@@ -116,6 +118,8 @@ if ($arch -eq 'amd64') {
                 '-DCMAKE_C_COMPILER_LAUNCHER:FILEPATH=', '-DCMAKE_CXX_COMPILER_LAUNCHER:FILEPATH='))
         Invoke-NinjaBuildWithRetry -BuildDir $vvlBuild -Install -InstallConfig 'Release'
     }
+    Write-SccacheStatsToStderr -Advanced -RequireRemote
+    Complete-SccacheServerSession
     foreach ($name in "$LayerName.dll", "$LayerName.json") {
         $built = @(Get-ChildItem -LiteralPath $vvlPrefix -Recurse -File -Filter $name)
         if ($built.Count -ne 1) { throw "expected one $name under $vvlPrefix, found $($built.Count)" }

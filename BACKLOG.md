@@ -344,8 +344,10 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       app-package work, read from source only:
       1. **Done in source 2026-12-07:** the DXGI selector's README, its C test and `verify-dxgi-adapter.py --vendor intel`
          name Intel `0x8086`. No Intel adapter has run them.
-      2. `Build-FfmpegFromSource.ps1` configures AMF on rocm and NVENC/NVDEC on nvidia, no QSV. What FFmpeg
-         detects for D3D11VA and D3D12VA was not read.
+      2. QSV is in source since 2026-12-07: every native amd64 FFmpeg links a pinned, source-built libvpl
+         (`LIBVPL_VERSION`, `--enable-libvpl`), and the smoke gate checks the `h264_qsv`, `hevc_qsv` and `av1_qsv`
+         listings. Still open: the next Windows chain's smoke, and an encode on an Intel GPU. What FFmpeg detects
+         for D3D11VA and D3D12VA was not read.
       3. The OpenVINO provider for GPU and NPU belongs in the app bundles as a chain-built plugin (CON260).
       4. The XPU torch is CON261.
 
@@ -3019,19 +3021,20 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       | Stage | Step | Uncached share | Reason | Possible fix |
       |---|---|---|---|---|
       | merge (GStreamer) | meson setup probes | 382-385 s amd64, 1028 s arm64 | compile-and-link probes (`/Fe`) | not sccache's: fewer probes or a cached meson configure |
-      | media-core (nvidia) | GenAI's 6 CUDA files | about 280 s of a 439 s step | no CUDA launcher ARG on that RUN | map a `GENAI_CUDA_LAUNCHER` ARG to `SCCACHE_CUDA_LAUNCHER`, as OpenCV does |
       | toolchain | host CPython, GIL and free-threaded | 237 s | MSBuild `build.bat`, and the RUN has no sccache mounts | mounts plus an sccache `cl` for MSBuild (`CLToolExe`), untested |
       | media-core (arm64) | target CPython | 204 s | same as host CPython | same |
-      | media-tvm | apache-tvm-ffi wheel and its cp315t twin | about 188 s, unconfirmed | scikit-build-core configures without a launcher | `CMAKE_*_COMPILER_LAUNCHER` around the pip calls; confirm with stats first |
       | merge (GStreamer) | gst-plugins-rs cargo | 177-190 s | cdylibs, which sccache cannot cache (documented) | a cargo target-dir cache mount or a version-keyed stage |
-      | media-core (ffmpeg) | PyAV wheel and twin | most of 123-127 s | setuptools calls `cl.exe` bare | an sccache shim as `cl.exe` with `DISTUTILS_USE_SDK=1` |
       | torch (rocm) | torchvision | 44 s, 0 requests | `BuildExtension` calls the compilers directly | an sccache shim on PATH, untested |
-      | media-core (ffmpeg) | dav1d, x264 | about 22 s each | meson collapses `CC='sccache clang-cl'` (hub #182) | `New-SccacheCompilerShim`, as GStreamer does |
       | merge (arm64) | psutil sdist | 24 s | no sccache mounts; the shim copies clang-cl | sccache shim plus mounts |
-      | media-core | GenAI llguidance cargo | tens of seconds, unmeasured | no `RUSTC_WRAPPER` | `RUSTC_WRAPPER=sccache` for that cargo call |
       | base | `cargo install` tools, vcpkg zlib | not measured (cache hits) | sccache is not installed yet in that stage | low value |
 
-      Not sccache, but cached: LiteRT-LM and the LiteRT wheel use Bazel's own remote cache (WebDAV only, no S3 level). Cached but never drained, so their stats are missing and S3 uploads can be lost: HailoRT, the OpenCV GStreamer plugin, the arm64 Vulkan validation layers.
+      Not sccache, but cached: LiteRT-LM and the LiteRT wheel use Bazel's own remote cache (WebDAV only, no S3 level).
+      In source 2026-12-07, proven by `SourceBuild.CompileCacheRouting.Tests.ps1` and its mutations, not yet by a chain:
+      GenAI's `.cu` files (`GENAI_CUDA_LAUNCHER`), llguidance's cargo (`RUSTC_WRAPPER`; its own cdylib stays uncached),
+      dav1d and x264 (the meson shim), PyAV and its twin (a `cl.exe` shim under `DISTUTILS_USE_SDK`), apache-tvm-ffi and
+      its twin (Ninja plus the launchers), and the arm64 Vulkan validation layers' session, counters and drain. HailoRT
+      and the OpenCV GStreamer plugin already start, report and drain in source. The next Windows chain must show each
+      of these with requests and hits in its counters; until then they stay here.
       Open questions: the 569 "non-cacheable" nvcc runs in ORT's nvidia stats, and the rocm ORT run that lost its S3 level to a 10 s server-start timeout.
 - [b] **CON230 — Windows arm64 TensorRT** [S, ★]. An owner decision: the Windows lane downloads TensorRT itself
       since 2026-11-06 (amd64; the first nvidia chain with it runs on the Windows host as G5). 11.4.0 lists a Windows

@@ -19,6 +19,24 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Windows media compiles through sccache at the CON229 sites, and FFmpeg gets Intel QSV
+
+- `New-SccacheCompilerShim` moves into the leaf module `WindowsSccacheShim.Build.psm1`, bound per file into
+  the GStreamer and FFmpeg RUNs. It takes `-ExeName` and `-Builder`, so it can stand in for `cl.exe` too.
+- dav1d and x264 hand meson the `clang-cl.exe` shim instead of `'sccache clang-cl'`, which meson dropped.
+  PyAV and its free-threaded twin build with a `cl.exe` shim first on `PATH` and `DISTUTILS_USE_SDK=1`.
+- apache-tvm-ffi and its twin configure with Ninja and the sccache launchers; scikit-build-core's Visual
+  Studio default ignored a launcher. llguidance's cargo runs with `RUSTC_WRAPPER=sccache`, restored after.
+- The GenAI RUN maps a new `GENAI_CUDA_LAUNCHER` ARG (on) to `SCCACHE_CUDA_LAUNCHER`, as OpenCV does.
+  The arm64 Vulkan validation layers start, report and drain their own sccache server.
+- Each site sets sccache only with a remote backend. New suite `SourceBuild.CompileCacheRouting.Tests.ps1`
+  and 14 mutation recipes prove the wiring; a chain's counters must still show the hits (CON229).
+- CON262, FFmpeg only: every native amd64 FFmpeg links Intel's libvpl 2.17.0, built static from the pinned
+  tag archive (`LIBVPL_VERSION`, `LIBVPL_SHA256`), and configures `--enable-libvpl`. The build requires the
+  QSV symbols in `config.mak`, and the smoke gate lists the QSV encoders and decoders. libvpl is MIT and
+  joins the source offer's licence texts. New suite `SourceBuild.FfmpegLibvpl.Tests.ps1`; an encode still
+  needs an Intel GPU.
+
 ## 2026-12-07 — The live check runs inference, the runtime lane sizes its builds, docs build in parallel, owners approve pins in one call
 
 - CON311: `check-live-site.js --inference FILE --fixtures DIR` calls the app's `self.kataglyphisLiveCheck` hook: two
