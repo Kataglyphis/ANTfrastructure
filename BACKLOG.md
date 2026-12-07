@@ -1341,7 +1341,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       text) under `/usr/share/doc/kataglyphis-gpu-runtime/nvidia`, and the smoke gate re-hashes it
       ([§ GPU runtime provenance](docs/third-party-licenses.md#gpu-runtime-provenance)).
       **Since 2026-12-07** each package's `.deb` SHA256 is recorded too (`debs.tsv`): `gpu_vendor_debs.py`
-      reads it from the signed index in the GPU layer's install RUN, and the smoke gate fails a package
+      reads it from the signed index before the GPU layer drops its repos, and the smoke gate fails a package
       without one. A chain still has to show it in a shipped image. A run
       against this host's CUDA 13.2 packages found 94 packages, 550 libraries and 88 notice texts.
       Still to prove on an nvidia chain: the record in a shipped image, and the cross arm64 case,
@@ -1396,7 +1396,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       under `/usr/share/doc/kataglyphis-gpu-runtime/amd`, and the smoke gate re-hashes it
       ([§ GPU runtime provenance](docs/third-party-licenses.md#gpu-runtime-provenance)).
       **Since 2026-12-07** each package's `.deb` SHA256 is recorded too (`debs.tsv`): `gpu_vendor_debs.py`
-      reads it from the signed index in the GPU layer's install RUN, and the smoke gate fails a package
+      reads it from the signed index before the GPU layer drops its repos, and the smoke gate fails a package
       without one. A chain still has to show it in a shipped image.
       `pristine=no` marks a package file the MIGraphX build changed. Still to prove on a rocm
       chain: that the amdrocm packages own notice texts (the package stage fails if not), and the
@@ -3119,9 +3119,11 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `test-elf-closure.sh` starts a GLib program with the host's GLib masked under `bwrap`.
       **Left:** rebuild the recorded CPU and GPU consumer packages and start their tar, deb and AppImage,
       with inference, on a clean Ubuntu 26.04 without GLib (the `clean-host-package-check` runner has it
-      installed, so it does not prove this). **Owner question:** the GL dispatch libraries (`libGL`,
-      `libEGL`, `libGLX`, `libOpenGL`) still stay with the host, as the driver boundary. A `.deb` must
-      declare their packages; a tarball or AppImage needs them on the host. Bundle them too, or keep them?
+      installed, so it does not prove this). **Owner decision 2026-12-07:** the GL dispatch libraries
+      (`libGL`, `libEGL`, `libGLX`, `libOpenGL`) stay with the host as the driver boundary and are not
+      bundled. A `.deb` declares their packages (`test-python-deb-depends.py` proves the scanner emits
+      `libegl1`, `libgl1`, `libglx0` and `libopengl0`); a tarball or AppImage needs them installed on the
+      host ([python-app-bundles.md § Packages](docs/python-app-bundles.md#packages)).
 
 - [ ] **CON146 — TVM's cross sysconfig export lags the wheelhouse's** [S, ★]. Found 2026-10-21 with
       CON114: `_tvm_target_python_sysconfig_export` (`tvm-python.sh`) still takes its triplet from

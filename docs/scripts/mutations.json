@@ -73496,6 +73496,22 @@
   "why": "a clean Ubuntu 26.04 has no GLib, so a package that leaves it to the host does not start (CON175)"
  },
  {
+  "id": "packaging.elf-closure-gl-stays-host",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "    'libGL.so.1' 'libEGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0'\n",
+  "replace": "    'libGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0'\n",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "the GL dispatch libraries are the driver boundary, so a bundled copy would cut the host's driver out"
+ },
+ {
+  "id": "lib.deb-depends-gl-package-dropped",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    owners.pop(\"libc6\", None)\n",
+  "replace": "    owners.pop(\"libc6\", None)\n    owners.pop(\"libopengl0\", None)\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "the GL dispatch libraries stay with the host, so the .deb must declare each of their packages"
+ },
+ {
   "id": "packaging.python-relocate-scrub-keeps-build-path",
   "target": "linux/scripts/06-packaging/python-relocate.py",
   "find": "        keep = [e for e in entries if e.startswith((\"$ORIGIN\", \"${ORIGIN}\"))]\n",
@@ -74050,8 +74066,8 @@
  {
   "id": "gpu-runtime.nvidia-records-debs",
   "target": "linux/Dockerfile.nvidia",
-  "find": "    python3 -I /tmp/gpu_vendor_debs.py nvidia --deb /tmp/tensorrt-local-repo.deb\n",
-  "replace": "    true\n",
+  "find": "    python3 -I /tmp/gpu_vendor_debs.py nvidia --deb /tmp/tensorrt-local-repo.deb; \\\n",
+  "replace": "    true; \\\n",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
   "why": "the NVIDIA layer is the last place the CUDA index is there to name each .deb"
  },

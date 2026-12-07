@@ -25,11 +25,14 @@
   GObject, gthread, X11, Xext, Xrender, ICE and SM now travel in the bundle, because a clean Ubuntu
   26.04 has none of them. `test-elf-closure.sh` starts a GLib program with the host's GLib masked
   under `bwrap`, and checks with `LD_DEBUG` that the bundled copy loads.
+- CON175, owner decision: the GL dispatch libraries stay with the host as the driver boundary. Tests
+  prove the closure leaves them out and the `.deb` scanner declares `libegl1`, `libgl1`, `libglx0`
+  and `libopengl0`; a tarball or AppImage needs them on the host (`python-app-bundles.md` § Packages).
 - A dead DT_RUNPATH in a protected file now fails the walk, as a dead DT_RPATH already did.
 - CON188: an unversioned host symbol with no line in the exporter's symbols file fails the DEB scan.
   A package with no symbols file, or no entry for the soname, fails it too. `regex` and `c++` patterns
   now match as `dpkg-gensymbols` matches them, and set their version as the bound.
-- CON203/CON204: `gpu_vendor_debs.py`, bound alone into `Dockerfile.nvidia`'s TensorRT RUN and
+- CON203/CON204: `gpu_vendor_debs.py`, bound alone into `Dockerfile.nvidia`'s repo-cleanup RUN and
   `Dockerfile.amd`'s ROCm RUN, records each vendor package's `.deb` SHA256 from the signed index, or
   from the staged TensorRT local-repo file. The package stage copies it into the provenance record
   as `debs.tsv`, and the smoke gate fails a package without one.

@@ -14,7 +14,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import gpu_vendor_debs as debs  # noqa: E402
+import gpu_vendor_debs as debs
 
 RECORD = PurePosixPath("/usr/share/doc/kataglyphis-gpu-runtime")
 SHARED = re.compile(r"\.so(\.\d+)*$")

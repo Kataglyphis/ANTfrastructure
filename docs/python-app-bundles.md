@@ -440,6 +440,11 @@ carries them. The 0.5–0.7 GB of loose bundle files stay out of it.
 | `<id>-<version>-windows-<x64\|arm64>.msi` | `New-PythonAppPackage.ps1` | inside an elevated Windows container only: installed, the installed `<script>.exe` started, the system `PATH` checked, removed again, and the install folder must then be gone. Anywhere else (a developer's machine), an administrative unpack (`msiexec /a`) proves the payload without touching the machine |
 | `<id>-<version>-windows-<x64\|arm64>.msix` + `…-test-signing.cer` | `New-PythonAppPackage.ps1` | unpacked with `makeappx unpack`, then `<script>.exe`. Inside an elevated Windows container, the `.cer` is also trusted for a moment, `signtool verify /pa` must pass, and the root is removed again. Server Core cannot install an MSIX at all |
 
+Besides glibc, a Linux package takes only the GL dispatch libraries (`libGL`, `libEGL`, `libGLX`,
+`libOpenGL`) from the host, and a GPU package also the driver. The GL libraries stay with the host on purpose: the host's GPU driver plugs into
+them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libopengl0`) in
+`Depends`. A tarball or AppImage cannot declare anything, so its host must have them installed.
+
 - **deb:** the bundle goes to `/opt/<id>`, with one `/usr/bin` symlink per script; the
   launchers resolve themselves with `readlink -f`. There is also a desktop file for
   `gui_script` and the icon at its real size.
@@ -614,7 +619,8 @@ Rules for the app bundles, DEBs, AppImages and the licence texts they ship. Each
 - Python DEB ELF dynamic entries, strings and version-needs records must match the loader's file-backed segments, including split segments. Reject ambiguous mappings and section-only mutations.
 - Python DEB discovery must not treat a bundled dependency as resolved when its ELF class, byte order or machine differs from its importer. Host scope and ABI-version limits remain open in the BACKLOG item on versioned DEB host-library dependencies.
 - Python DEB discovery rejects an unproven earlier external search path before a bundled candidate. Legacy RPATH precedes GPU launcher library paths, while RUNPATH follows them.
-- Python DEB version-node minimums come from the host package's symbols file. A missing node or malformed line fails, and unversioned symbols remain open in the BACKLOG item on versioned DEB host-library dependencies.
+- Python DEB version-node minimums come from the host package's symbols file. A missing node, a malformed line or an unversioned symbol without a line fails.
+- The GL dispatch libraries stay with the host, never bundled. A DEB declares their packages; a tarball or AppImage needs them on the host.
 - Python DEBs without bundled glibc require libc6 >= 2.36 for DT_RELR or its GLIBC_ABI_DT_RELR marker. Reject unrecognized GLIBC_ABI markers rather than understate the host requirement.
 - Bundle packagers share scoped facts, bundle copying, desktop/icon staging and artifact verdicts. Invoke renderers unconditionally so Bash errexit remains active.
 - Bundles with executable helpers set APP_PACKAGING_BINARY_NAME to their actual application. A declared missing, linked or nonexecutable entry refuses instead of selecting another file.

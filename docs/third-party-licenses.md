@@ -469,7 +469,7 @@ last copy, once per enabled stack. It writes `/usr/share/doc/kataglyphis-gpu-run
   the packages own, with its hash.
 - `debs.tsv`: the SHA256 of each package's `.deb`. The GPU layer records it while the vendor's
   index is still there. Both GPU Dockerfiles run
-  [`gpu_vendor_debs.py`](../linux/scripts/06-packaging/gpu_vendor_debs.py) in their install RUN,
+  [`gpu_vendor_debs.py`](../linux/scripts/06-packaging/gpu_vendor_debs.py) before they drop the repos,
   bound alone. It takes the hash from the signed index that apt checked the download against. A
   package dpkg installed from a staged file, such as the TensorRT local repo, takes that file's hash.
   A package with neither fails the RUN. So do two indexes that disagree.

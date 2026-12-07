@@ -97,23 +97,23 @@ RUN set -euo pipefail; \
     # The COPY --link above reset /tmp to 0755: docs/failure-modes.md#apt-gpgv-exits-111-after-a-copy---link-into-tmp
     chmod 1777 /tmp
 LABEL kataglyphis.step=tensorrt
-# The last apt consumer records every NVIDIA .deb's hash while the CUDA repo's index is still there. docs/third-party-licenses.md#gpu-runtime-provenance
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/tmp/core-scripts,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/gpu_vendor_debs.py,target=/tmp/gpu_vendor_debs.py,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH}-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH}-${TARGET_ARCH} \
     set -euo pipefail; \
     if [ "${ENABLE_TENSORRT}" = "false" ]; then \
         echo "ENABLE_TENSORRT=false — skipping TensorRT install (CUDA + cuDNN only)"; \
-        apt-get update -qq; \
     else \
         bash /tmp/core-scripts/install-tensorrt.sh; \
-    fi; \
-    python3 -I /tmp/gpu_vendor_debs.py nvidia --deb /tmp/tensorrt-local-repo.deb
+    fi
 
-# No later stage apt-installs CUDA, so drop the NVIDIA repos; the keyring package stays to keep dpkg consistent.
+# Record each NVIDIA .deb's hash from fresh lists before dropping the repos no later stage needs. docs/third-party-licenses.md#gpu-runtime-provenance
 LABEL kataglyphis.step=cuda-repo-cleanup
-RUN set -euo pipefail; \
+RUN --mount=type=secret,id=asset_mirror,required=false \
+    --mount=type=bind,source=linux/scripts/06-packaging/gpu_vendor_debs.py,target=/tmp/gpu_vendor_debs.py,ro \
+    set -euo pipefail; \
+    apt-get update -qq; \
+    python3 -I /tmp/gpu_vendor_debs.py nvidia --deb /tmp/tensorrt-local-repo.deb; \
     rm -f /etc/apt/sources.list.d/cuda*.list /etc/apt/sources.list.d/nv-tensorrt-local*.list; \
     rm -rf /var/nv-tensorrt-local-repo* 2>/dev/null || true; \
     rm -rf /var/lib/apt/lists/*; \

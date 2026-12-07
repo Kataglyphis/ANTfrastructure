@@ -154,6 +154,21 @@ if bwrap --ro-bind / / true 2>/dev/null; then
   t_assert_eq "gint" "$(bwrap --ro-bind / / --dev /dev "${_masks[@]}" env -i "${b}/bin/app" 2>&1)"
 fi
 
+t_case "the GL dispatch libraries stay with the host, the driver boundary"
+_gl=()
+for _so in libEGL.so.1 libGL.so.1 libGLX.so.0 libOpenGL.so.0; do
+  _gl+=("$(ldconfig -p | awk -v n="${_so}" '$1 == n && /x86-64/ { print $NF; exit }')")
+done
+t_needs "the GL dispatch libraries in the ld.so cache" test -n "${_gl[0]}" -a -n "${_gl[1]}" -a -n "${_gl[2]}" -a -n "${_gl[3]}"
+printf 'int main(void) { return 0; }\n' > "${_work}/src/gl.c"
+cc -o "${_work}/gl-app" "${_work}/src/gl.c" -Wl,--no-as-needed "${_gl[@]}"
+b="$(bundle gl)"
+cp "${_work}/gl-app" "${b}/bin/app"
+t_assert_ok walk --ldconfig
+for _so in libEGL.so.1 libGL.so.1 libGLX.so.0 libOpenGL.so.0; do
+  t_assert_fails test -e "${b}/lib/${_so}"
+done
+
 t_case "--relocatable: a RUNPATH out of the bundle is dead on the target, so its library is copied"
 b="$(bundle reloc)"
 patchelf --set-rpath "${_work}/host" "${b}/bin/app"
