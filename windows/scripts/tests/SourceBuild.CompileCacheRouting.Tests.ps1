@@ -62,7 +62,7 @@ Describe 'CON229: every named Windows compile site routes through sccache' {
     }
 
     It 'maps GENAI_CUDA_LAUNCHER onto SCCACHE_CUDA_LAUNCHER inside the GenAI RUN only (mutation)' {
-        $df = & $script:ReadRepo 'windows/Dockerfile.media-builder'
+        $df = (& $script:ReadRepo 'windows/Dockerfile.media-builder').Replace("`r", '')
         $stage = [regex]::Match($df, '(?s)\nFROM \$\{MEDIA_CORE_HAILO_IMAGE\} AS media-core-built\n.*?(?=\n# Direct module files|\nFROM )').Value
         Assert-Match 'ARG GENAI_CUDA_LAUNCHER="1"' $stage 'on by default, like OpenCV''s'
         Assert-Match "\`$env:SCCACHE_CUDA_LAUNCHER = \`$env:GENAI_CUDA_LAUNCHER; ``\r?\n\s*& 'C:\\bkmnt\\Build-MediaCoreAll\.ps1' -ResumeFrom 'ONNX GenAI'" $stage 'Get-SourceCmakeLauncherArgs reads the shared name'
