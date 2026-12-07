@@ -19,6 +19,8 @@ cp "${TESTS_DIR}/../quality_allow.py" "${TESTS_DIR}/../gate_scope.py" "${_work}/
 _PARA="The runtime image ships a cross built toolchain for every architecture we
 support and the build refuses to publish a manifest until each one has been
 smoke tested against the bytes that will actually be pushed to the registry."
+_OTHER="Nothing here resembles the other page at all; it talks about kitchen
+utensils, the weather in a different hemisphere, and a recipe for bread."
 _D=docs  # built, never written literally: a docs/<page>.md string here reads as a code pointer to the doc-links gate
 _page() { printf '# %s\n\n%s\n' "$1" "$2" > "${_work}/${_D}/$1.md"; }
 _gate() { (cd "${_work}" && python3 docs/scripts/verify_doc_dupes.py 2>&1); }
@@ -26,8 +28,7 @@ _rc()   { (cd "${_work}" && python3 docs/scripts/verify_doc_dupes.py >/dev/null 
 
 t_case "two pages that share no passage pass"
 _page alpha "${_PARA}"
-_page beta "Nothing here resembles the other page at all; it talks about kitchen
-utensils, the weather in a different hemisphere, and a recipe for bread."
+_page beta "${_OTHER}"
 t_assert_eq "0" "$(_rc)"
 t_assert_contains "$(_gate)" "docs duplication gate OK"
 
@@ -66,8 +67,7 @@ t_case "the same passage twice in ONE page fails, naming the page"
 _reset
 _page alpha "${_PARA}"
 printf '\n%s\n' "${_PARA}" >> "${_work}/${_D}/alpha.md"
-_page beta "Nothing here resembles the other page at all; it talks about kitchen
-utensils, the weather in a different hemisphere, and a recipe for bread."
+_page beta "${_OTHER}"
 t_assert_eq "1" "$(_rc)" "a page restating itself has two owners for one passage"
 t_assert_contains "$(_gate)" "${_D}/alpha.md:  The runtime image"
 
