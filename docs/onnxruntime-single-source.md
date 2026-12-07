@@ -741,22 +741,23 @@ The 2026-11-23 pins were taken from Software Heritage's 2026-11-14 snapshot, bef
 outage: ORT `v1.31.1` = `6af1a932…`, GenAI `v0.19.0` = `d01b2441…`, and the extensions commit
 GenAI's `deps.txt` names. The Windows lane checks the same commits
 (`Invoke-OrtSourceClone`) and falls back in the same order: our mirror, then `ROCm/onnxruntime`
-or `CodeLinaro/onnxruntime-genai`. The fixture suites prove selection and verification with
+or `CodeLinaro/onnxruntime-genai` and `-extensions`. The fixture suites prove selection and verification with
 local repositories, not that a remote keeps the commit.
 
 ### Our mirrors
 
-`tool-pins.env` names them: `ONNXRUNTIME_MIRROR_REPO` and `ONNXRUNTIME_GENAI_MIRROR_REPO`.
-`sync_versions.py --write` puts each in front of its row's forks in `source-pins.txt`. The
-Windows driver passes them to the ORT and GenAI stages as build arguments, and
+`tool-pins.env` names them: `ONNXRUNTIME_MIRROR_REPO`, `ONNXRUNTIME_GENAI_MIRROR_REPO` and
+`ONNXRUNTIME_EXTENSIONS_MIRROR_REPO`. `sync_versions.py --write` puts each in front of its
+row's forks in `source-pins.txt`. The Windows driver passes them to the stages that clone, and
 `Test-PatchesApplyClean.ps1` reads the ORT one. A stage solved without its key fails.
 
-The owner creates two repositories, public so that CI clones without a token:
+The owner creates three repositories. They are public (owner decision), so CI clones without a token:
 
 | Repository | Mirror of |
 |---|---|
 | `Kataglyphis/onnxruntime` | `microsoft/onnxruntime` |
 | `Kataglyphis/onnxruntime-genai` | `microsoft/onnxruntime-genai` |
+| `Kataglyphis/onnxruntime-extensions` | `microsoft/onnxruntime-extensions` |
 
 Create each with `git clone --mirror <source>` and `git push --mirror` into the empty repository,
 from upstream or, while upstream is gone, from a fork that holds the pinned commit. Keep them

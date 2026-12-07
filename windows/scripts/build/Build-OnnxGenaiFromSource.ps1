@@ -33,7 +33,7 @@ function Get-GenaiDepsCommit {
 # GenAI's FetchContent would clone a deps.txt row itself; this copy is checked out at that row's exact commit.
 function Copy-GenaiPinnedDep {
     param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Leaf,
-        [Parameter(Mandatory)][string]$RepoUrl, [Parameter(Mandatory)][string]$FallbackRepoUrl, [Parameter(Mandatory)][string]$Label)
+        [Parameter(Mandatory)][string]$RepoUrl, [Parameter(Mandatory)][string[]]$FallbackRepoUrl, [Parameter(Mandatory)][string]$Label)
     $commit = Get-GenaiDepsCommit -DepsLine @(Get-Content -LiteralPath (Join-Path $SourceDir 'cmake/deps.txt')) -Name $Name -RepoUrl $RepoUrl -Label $Label
     $dir = Join-Path $SourceDir $Leaf
     $null = Invoke-PinnedSourceClone -SourceDir $dir -RepoUrl $RepoUrl -FallbackRepoUrl $FallbackRepoUrl -Ref $commit -ExpectedCommit $commit -MaxAttempts 3 -InitialDelaySeconds 10
@@ -91,7 +91,7 @@ function Install-GenaiLlguidanceCrateLicense {
 function Get-GenaiExtensionsCmakeArgs {
     param([Parameter(Mandatory)][string]$SourceDir)
     $extensions = Copy-GenaiPinnedDep -SourceDir $SourceDir -Name onnxruntime_extensions -Leaf 'extensions-source' `
-        -RepoUrl 'https://github.com/microsoft/onnxruntime-extensions.git' -FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-extensions.git' -Label extensions
+        -RepoUrl 'https://github.com/microsoft/onnxruntime-extensions.git' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-extensions) -Label extensions
     return "-DFETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS:PATH=$($extensions.Replace('\', '/'))"
 }
 

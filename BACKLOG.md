@@ -2941,14 +2941,14 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       its API and its release assets answer 404, with `onnxruntime-genai` and `onnxruntime-extensions`. Every ORT
       source fetch checks the pinned commit and falls back by commit
       ([§ Source pins and fork fallback](docs/onnxruntime-single-source.md#source-pins-and-fork-fallback)).
-      **In source (2026-12-07, owner decision):** `tool-pins.env` names our mirrors (`ONNXRUNTIME_MIRROR_REPO`,
-      `ONNXRUNTIME_GENAI_MIRROR_REPO`); they are tried after Microsoft and before the forks on Linux
-      (`source-pins.txt`, derived by `sync_versions.py`), on Windows (`Get-OrtSourceFallbackRepoUrl`, passed by the
-      driver) and in `Test-PatchesApplyClean.ps1`. Left: (1) the owner creates `Kataglyphis/onnxruntime` and
-      `Kataglyphis/onnxruntime-genai` as public mirrors and keeps them synced
-      ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); a private mirror needs a token the builds do
-      not have; (2) a chain and a `patch-drift` run that log `verified from https://github.com/Kataglyphis/…`.
-      Open question: mirror `onnxruntime-extensions` too (GenAI's dependency, now Liquid4All and CodeLinaro only).
+      **In source (2026-12-07, owner decision):** `tool-pins.env` names three public mirrors
+      (`ONNXRUNTIME_MIRROR_REPO`, `ONNXRUNTIME_GENAI_MIRROR_REPO`, `ONNXRUNTIME_EXTENSIONS_MIRROR_REPO`). They are
+      tried after Microsoft and before the forks on Linux (`source-pins.txt`, derived by `sync_versions.py`), on
+      Windows (`Get-OrtSourceFallbackRepoUrl`, passed by the driver) and, for ORT, in `Test-PatchesApplyClean.ps1`.
+      Left: (1) the owner creates `Kataglyphis/onnxruntime`, `Kataglyphis/onnxruntime-genai` and
+      `Kataglyphis/onnxruntime-extensions` and keeps them synced
+      ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); (2) a chain and a `patch-drift` run that log
+      `verified from https://github.com/Kataglyphis/…`.
 
 
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;

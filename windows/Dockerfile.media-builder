@@ -359,6 +359,7 @@ ENV ONNXRUNTIME_GENAI_VERSION="${ONNXRUNTIME_GENAI_VERSION}" `
 ARG GENAI_CUDA_LAUNCHER="1"
 # tool-pins.env, through the driver: our mirror, the first fallback when Microsoft's repository is gone (CON280).
 ARG ONNXRUNTIME_GENAI_MIRROR_REPO
+ARG ONNXRUNTIME_EXTENSIONS_MIRROR_REPO
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
 ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"

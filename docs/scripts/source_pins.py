@@ -7,7 +7,7 @@ from pathlib import Path
 
 SOURCE_PINS = "linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt"
 
-# Row name -> (tag key, commit key, mirror key); the extensions row has no key because GenAI's deps.txt names it.
+# Row name -> (tag key, commit key, mirror key); "" keeps the row's value: GenAI's deps.txt names the extensions commit.
 ROWS: dict[str, tuple[str, str, str]] = {
     "onnxruntime": ("ONNXRUNTIME_VERSION", "ONNXRUNTIME_WINDOWS_SOURCE_COMMIT", "ONNXRUNTIME_MIRROR_REPO"),
     "onnxruntime-genai": (
@@ -15,21 +15,24 @@ ROWS: dict[str, tuple[str, str, str]] = {
         "ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT",
         "ONNXRUNTIME_GENAI_MIRROR_REPO",
     ),
+    "onnxruntime-extensions": ("", "", "ONNXRUNTIME_EXTENSIONS_MIRROR_REPO"),
 }
 
 
 def _wanted(fields: list[str], versions: dict[str, str]) -> list[str]:
     """The row the pin files ask for: our mirror is the first fallback, the forks keep their order after it."""
     tag_key, commit_key, mirror_key = ROWS[fields[0]]
+    tag = versions[tag_key] if tag_key else fields[1]
+    commit = versions[commit_key] if commit_key else fields[2]
     mirror = versions[mirror_key]
     forks = [url for url in fields[3].split() if url != mirror]
-    return [fields[0], versions[tag_key], versions[commit_key], " ".join([mirror, *forks]), *fields[4:]]
+    return [fields[0], tag, commit, " ".join([mirror, *forks]), *fields[4:]]
 
 
 def _sync(root: Path, versions: dict[str, str], write: bool) -> tuple[list[str], list[str]]:
     """(stale rows, problems); a missing key or a missing or repeated row is a problem in both modes."""
     path = root / SOURCE_PINS
-    problems = [f"the pin files have no {k}" for keys in ROWS.values() for k in keys if not versions.get(k)]
+    problems = [f"the pin files have no {k}" for keys in ROWS.values() for k in keys if k and not versions.get(k)]
     if problems:
         return [], problems
     with open(path, encoding="utf-8", newline="") as fh:

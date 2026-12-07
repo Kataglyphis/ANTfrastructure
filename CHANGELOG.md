@@ -186,13 +186,16 @@ Owner decisions of 2026-12-07.
   `vulkan-dev` and riscv64 `slangc` cases of the runtime gates. Nine new mutation recipes; the stale
   `riscv64-slangc-exempt` one is replaced.
 
-## 2026-12-07 — ORT and GenAI sources fall back to our mirrors before the forks (CON280)
+## 2026-12-07 — ORT, GenAI and extensions sources fall back to our mirrors before the forks (CON280)
 
-- `tool-pins.env` names `ONNXRUNTIME_MIRROR_REPO` and `ONNXRUNTIME_GENAI_MIRROR_REPO`. `sync_versions.py`
-  puts each first among its `source-pins.txt` row's fallbacks, and `--check` fails a row without it.
+- `tool-pins.env` names `ONNXRUNTIME_MIRROR_REPO`, `ONNXRUNTIME_GENAI_MIRROR_REPO` and
+  `ONNXRUNTIME_EXTENSIONS_MIRROR_REPO`. The mirrors are public (owner, refining the private decision of
+  2026-11-18). `sync_versions.py` puts each first among its `source-pins.txt` row's fallbacks, and `--check`
+  fails a row without it.
 - Windows: `Invoke-PinnedSourceClone` tries a list of fallbacks in order. `Get-OrtSourceFallbackRepoUrl` gives
-  our mirror, then ROCm's or CodeLinaro's fork, and fails a stage solved without the key. The driver passes
-  each key to the stage that clones it; the QNN EP's ORT core takes the same list.
+  our mirror, then ROCm's or CodeLinaro's fork, and fails a stage solved without the key. GenAI's extensions
+  clone takes the same list. The driver passes each key to the stage that clones it; the QNN EP's ORT core
+  takes the same list.
 - `Test-PatchesApplyClean.ps1` tries our mirror, then ROCm's fork, by the pinned commit.
 - Linux commit fetches run with `GIT_TERMINAL_PROMPT=0`, so a mirror that does not exist yet fails instead of
   asking for a login.

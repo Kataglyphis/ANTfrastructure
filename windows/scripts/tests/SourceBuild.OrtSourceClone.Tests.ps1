@@ -60,7 +60,8 @@ Describe 'Pinned ONNX source clone' {
         $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux/scripts/01-core/tool-pins.env')
         $cases = @(
             @{ Name = 'onnxruntime'; Key = 'ONNXRUNTIME_MIRROR_REPO'; Fork = 'https://github.com/ROCm/onnxruntime.git' },
-            @{ Name = 'onnxruntime-genai'; Key = 'ONNXRUNTIME_GENAI_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-genai.git' }
+            @{ Name = 'onnxruntime-genai'; Key = 'ONNXRUNTIME_GENAI_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-genai.git' },
+            @{ Name = 'onnxruntime-extensions'; Key = 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-extensions.git' }
         )
         foreach ($case in $cases) {
             Assert-Match "^https://github\.com/Kataglyphis/$($case.Name)\.git$" $pins[$case.Key] "$($case.Key) names our mirror"
@@ -74,9 +75,11 @@ Describe 'Pinned ONNX source clone' {
     It 'forwards each mirror key from tool-pins.env to the stage that clones it' {
         $driver = Get-Content -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Build-Buildkit.ps1') -Raw
         Assert-Match "-Target 'media-core-built-onnx'[^\n]*-Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'" $driver 'ORT and its QNN core clone'
-        Assert-Match "-Target 'media-core-built' [^\n]*-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO'" $driver 'GenAI clone'
+        Assert-Match "-Target 'media-core-built' [^\n]*-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'" $driver 'GenAI and extensions clones'
+        $genaiBuild = Get-Content -LiteralPath (Join-Path (Get-RepoRoot) 'windows/scripts/build/Build-OnnxGenaiFromSource.ps1') -Raw
+        Assert-Match "onnxruntime-extensions\.git' -FallbackRepoUrl \(Get-OrtSourceFallbackRepoUrl -Name onnxruntime-extensions\)" $genaiBuild 'extensions clone tries our mirror'
         $declared = Get-TestDockerfileStageFacts -Path (Join-Path (Get-RepoRoot) 'windows/Dockerfile.media-builder')
-        foreach ($pair in @(@('media-core-built-onnx', 'ONNXRUNTIME_MIRROR_REPO'), @('media-core-built', 'ONNXRUNTIME_GENAI_MIRROR_REPO'))) {
+        foreach ($pair in @(@('media-core-built-onnx', 'ONNXRUNTIME_MIRROR_REPO'), @('media-core-built', 'ONNXRUNTIME_GENAI_MIRROR_REPO'), @('media-core-built', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'))) {
             Assert-Equal 1 @($declared[$pair[0]].Args | Where-Object { $_ -ceq $pair[1] }).Count "$($pair[0]) declares $($pair[1]) for its clone"
         }
     }

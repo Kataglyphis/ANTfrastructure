@@ -166,6 +166,7 @@ t_case "check_source_pins — our mirror must be the first fallback, before the 
 _red "ORT source pins differ from the pin files:" "${_PINS}" 's#https://github.com/Kataglyphis/onnxruntime.git ##'
 _red "ORT source pins differ from the pin files:" "${_PINS}" \
   's#|\(https://github.com/Kataglyphis/onnxruntime-genai.git\) \(https://github.com/Liquid4All/onnxruntime-genai.git\)$#|\2 \1#'
+_red "ORT source pins differ from the pin files:" "${_PINS}" 's#https://github.com/Kataglyphis/onnxruntime-extensions.git ##'
 
 t_case "write_source_pins — puts the tool-pins.env mirror first and keeps every fork"
 _e="$(_farm "${_PINS}")"

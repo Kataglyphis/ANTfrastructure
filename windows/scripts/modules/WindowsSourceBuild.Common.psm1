@@ -247,10 +247,11 @@ function Invoke-PinnedSourceClone {
 
 # Our mirror from tool-pins.env first, then the fork that served the pin before it existed (CON280).
 function Get-OrtSourceFallbackRepoUrl {
-    param([ValidateSet('onnxruntime', 'onnxruntime-genai')][string]$Name = 'onnxruntime')
+    param([ValidateSet('onnxruntime', 'onnxruntime-genai', 'onnxruntime-extensions')][string]$Name = 'onnxruntime')
     $spec = @{
-        'onnxruntime'       = @{ Key = 'ONNXRUNTIME_MIRROR_REPO'; Fork = 'https://github.com/ROCm/onnxruntime.git' }
-        'onnxruntime-genai' = @{ Key = 'ONNXRUNTIME_GENAI_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-genai.git' }
+        'onnxruntime'            = @{ Key = 'ONNXRUNTIME_MIRROR_REPO'; Fork = 'https://github.com/ROCm/onnxruntime.git' }
+        'onnxruntime-genai'      = @{ Key = 'ONNXRUNTIME_GENAI_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-genai.git' }
+        'onnxruntime-extensions' = @{ Key = 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-extensions.git' }
     }[$Name]
     $mirror = [Environment]::GetEnvironmentVariable($spec.Key)
     if ([string]::IsNullOrWhiteSpace($mirror)) { throw "$($spec.Key) is unset: the driver passes it from tool-pins.env" }

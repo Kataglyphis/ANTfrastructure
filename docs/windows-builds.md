@@ -3101,7 +3101,7 @@ The compile-only pin belongs to the GenAI stage and never enters the merge.
 GenAI's extensions are also source-built: read the unique upstream
 `cmake/deps.txt` row, require its original repository and complete lowercase
 commit, then fetch that same commit recursively before CMake. The Microsoft
-clone retains its bounded retries; only clone failure permits the CodeLinaro
+clone retains its bounded retries; only clone failure permits our mirror, then the CodeLinaro
 fork. A mismatched successful primary checkout refuses without fallback.
 `FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS` points to that verified tree;
 no dependency is omitted and no runtime binary is substituted. Version 0.19.0

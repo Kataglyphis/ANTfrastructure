@@ -64954,10 +64954,34 @@
  {
   "id": "windows-lane.genai-mirror-forwarded",
   "target": "windows/Build-Buildkit.ps1",
-  "find": " + (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'ONNXRUNTIME_GENAI_MIRROR_REPO'))",
+  "find": " + (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'ONNXRUNTIME_GENAI_MIRROR_REPO', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'))",
   "replace": ")",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
   "why": "The GenAI stage reads its mirror only from the build argument the driver passes."
+ },
+ {
+  "id": "windows-lane.extensions-mirror-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'))",
+  "replace": "-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO'))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The GenAI stage's extensions clone reads its mirror only from the build argument the driver passes."
+ },
+ {
+  "id": "windows-lane.extensions-mirror-call",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "-FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-extensions)",
+  "replace": "-FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-extensions.git'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The extensions clone must try our mirror before CodeLinaro's fork."
+ },
+ {
+  "id": "windows-lane.extensions-mirror-fork",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Fork = 'https://github.com/CodeLinaro/onnxruntime-extensions.git'",
+  "replace": "Fork = 'https://github.com/microsoft/onnxruntime-extensions.git'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "After our mirror the reviewed reachable fork follows, not the unavailable primary again."
  },
  {
   "id": "windows-lane.ort-mirror-forwarded",
@@ -68794,18 +68818,26 @@
  {
   "id": "version-snapshot.source-pins-commit",
   "target": "docs/scripts/source_pins.py",
-  "find": "    return [fields[0], versions[tag_key], versions[commit_key], \" \".join([mirror, *forks]), *fields[4:]]",
-  "replace": "    return [fields[0], versions[tag_key], fields[2], \" \".join([mirror, *forks]), *fields[4:]]",
+  "find": "    commit = versions[commit_key] if commit_key else fields[2]",
+  "replace": "    commit = fields[2]",
   "test": "bash linux/scripts/tests/test-version-snapshot.sh",
   "why": "the commit is the source's identity, so a row that checks only the tag can fetch other bytes"
  },
  {
   "id": "version-snapshot.source-pins-mirror-first",
   "target": "docs/scripts/source_pins.py",
-  "find": "    return [fields[0], versions[tag_key], versions[commit_key], \" \".join([mirror, *forks]), *fields[4:]]",
-  "replace": "    return [fields[0], versions[tag_key], versions[commit_key], fields[3], *fields[4:]]",
+  "find": "    return [fields[0], tag, commit, \" \".join([mirror, *forks]), *fields[4:]]",
+  "replace": "    return [fields[0], tag, commit, fields[3], *fields[4:]]",
   "test": "bash linux/scripts/tests/test-version-snapshot.sh",
   "why": "our mirror is the first fallback only because the pin files put it there; a row without it never tries it"
+ },
+ {
+  "id": "version-snapshot.source-pins-extensions-mirror",
+  "target": "docs/scripts/source_pins.py",
+  "find": "    \"onnxruntime-extensions\": (\"\", \"\", \"ONNXRUNTIME_EXTENSIONS_MIRROR_REPO\"),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "GenAI's extensions dependency answers 404 at Microsoft too; its row must name our mirror first"
  },
  {
   "id": "version-snapshot.source-pins-missing-row",
