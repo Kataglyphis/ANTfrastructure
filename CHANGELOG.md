@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — One C++ header finds a program's files in every consumer
+
+- `shared/native/install_paths.hpp` (asset `install-paths-native`) merges BeschleunigerBallett's
+  `InstallPaths.hpp` with AccelerANTgine's four own lookups of the executable and the XDG cache. The
+  consumer passes its app name and its marker folder. A relative `XDG_CACHE_HOME` now counts as unset
+  in AccelerANTgine too, as the XDG spec says.
+- `test-install-paths.sh` moves here from BeschleunigerBallett with its six mutations, plus three
+  for the marker folder, the refused `..` and an empty app name.
+
 ## 2026-12-07 — A RUN given the shared S3 level fails when it does not use it
 
 - The Linux drain (`sccache-s3-level.sh drain`) ends with `sccache_s3_check` and exits 1 for a

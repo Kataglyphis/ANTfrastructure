@@ -350,3 +350,9 @@ modes the two share. No hub suite runs the PowerShell half; OmniAccelerANT's
 compile include tree. Keep it exact and use the API table/environment that own the
 sessions; the lifecycle and error contract is in
 [the consumer image contract](../../docs/consumer-image-contract.md#amds-plugin-migraphx-ep).
+
+`install-paths-native` tells a C++ program where its files are. It finds the program's own
+folder and the install root beside it. The consumer names the marker folder, such as `Resources`.
+That root comes before the working directory. It also gives the per-user cache and log folders:
+`%LOCALAPPDATA%` on Windows, XDG elsewhere. A relative XDG value counts as unset. The consumer
+passes its app name. `test-install-paths.sh` checks it as C++17 with fatal warnings.

@@ -72198,5 +72198,77 @@
   "replace": "    Write-Warning 'sccache: KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 cannot reach a RUN, so this run builds on the WebDAV level alone'\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
   "why": "a BuildKit RUN cannot read the host's opt-out, so the driver must leave the level out or the knob does nothing"
+ },
+ {
+  "id": "lib.install-paths-executable-before-cwd",
+  "target": "shared/native/install_paths.hpp",
+  "find": "roots.insert(roots.end(), working_directory_roots.begin(), working_directory_roots.end());",
+  "replace": "roots.insert(roots.begin(), working_directory_roots.begin(), working_directory_roots.end());",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "The installed tree beside the executable must win over the working directory: a cwd-first lookup crashed an installed program."
+ },
+ {
+  "id": "lib.install-paths-bin-parent-first",
+  "target": "shared/native/install_paths.hpp",
+  "find": "return { parent, executable_dir, parent.parent_path() };",
+  "replace": "return { executable_dir, parent, parent.parent_path() };",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "bin/.. is the packages' root and must be tried before the program's own folder."
+ },
+ {
+  "id": "lib.install-paths-bundle-root",
+  "target": "shared/native/install_paths.hpp",
+  "find": "return { parent, executable_dir, parent.parent_path() };",
+  "replace": "return { parent, executable_dir };",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "A Linux package starts the program, or its bundled loader, from lib/<name>/, two levels below the marker."
+ },
+ {
+  "id": "lib.install-paths-userdir-localappdata",
+  "target": "shared/native/install_paths.hpp",
+  "find": "return *base / app / (kind == UserDirectoryKind::Cache ? \"cache\" : \"logs\");",
+  "replace": "return *base / app;",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "Windows keeps the cache and the logs apart under %LOCALAPPDATA%/<app>."
+ },
+ {
+  "id": "lib.install-paths-userdir-xdg-absolute",
+  "target": "shared/native/install_paths.hpp",
+  "find": "if (!value.has_value() || value->empty() || !value->is_absolute()) { return std::nullopt; }",
+  "replace": "if (!value.has_value() || value->empty()) { return std::nullopt; }",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "The XDG spec calls a relative XDG_*_HOME invalid; it must fall back to the default under HOME."
+ },
+ {
+  "id": "lib.install-paths-userdir-home-default",
+  "target": "shared/native/install_paths.hpp",
+  "find": "return kind == UserDirectoryKind::Cache ? *home / \".cache\" / app : *home / \".local\" / \"state\" / app;",
+  "replace": "return *home / app;",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "Without XDG variables the cache goes to ~/.cache and the logs to ~/.local/state."
+ },
+ {
+  "id": "lib.install-paths-empty-app-name",
+  "target": "shared/native/install_paths.hpp",
+  "find": "if (app.empty()) { return std::nullopt; }",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "An empty app name would put the cache straight into ~/.cache, mixed with every other program's."
+ },
+ {
+  "id": "lib.install-paths-marker-counts",
+  "target": "shared/native/install_paths.hpp",
+  "find": "if (!candidate.empty() && is_existing_directory(candidate / marker)) { roots.push_back(candidate); }",
+  "replace": "if (!candidate.empty()) { roots.push_back(candidate); }",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "Only a root holding the consumer's marker folder is an install root; any parent folder is not."
+ },
+ {
+  "id": "lib.install-paths-dotdot-refused",
+  "target": "shared/native/install_paths.hpp",
+  "find": "if (part == \"..\") { return std::nullopt; }",
+  "replace": "if (part == \"..\") { continue; }",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "A resource fragment with .. must not leave the install tree."
  }
 ]
