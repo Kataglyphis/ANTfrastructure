@@ -19,6 +19,24 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The version sweep follows upstream layouts that moved
+
+- New pin `VULKAN_RT_WINDOWS_VERSION=1.4.363.0`. LunarG publishes no Runtime Components zip
+  for SDK 1.4.363.1, so the Windows loader and lavapipe layers stopped reading `VULKAN_VERSION`.
+  `spec_vulkan` picks the newest `windows.json` release at or below `VULKAN_VERSION` whose x64
+  and ARM64 zips both exist, and moves both `VULKAN_RT_WINDOWS_*_ZIP_SHA256` with it. The
+  module edit sits in `Dockerfile.base`'s pre-VS COPY, so the next Windows chain re-pays the
+  VS layer.
+- binaryen takes the newest tag whose release serves all three tarballs (`version_134` is a
+  bare tag; its release is `version_134.a`).
+- `ANDROID_SDK_VERSION` and `TEMURIN_JDK_WINDOWS_VERSION` move from MANUAL to the safe tier.
+  The cmdline-tools download must match Google's sha1 before its sha256 is pinned. The Temurin
+  zip's `.sha256.txt` must match Adoptium's API.
+- LiteRT-LM GPU pins try each known location in order. When every location is missing, the
+  error lists each URL with its status. `--write` no longer fetches report-tier extras.
+- A failed fetch names its URL and HTTP status (`FetchError`). `test-bump-upstream-feeds.sh`
+  and seven mutations guard these changes.
+
 ## 2026-12-07 — Renovate round: ORT looks up on PyPI, FROM contexts count as checked
 
 - `github.com/microsoft/onnxruntime` and `onnxruntime-genai` return 404, and the CodeLinaro

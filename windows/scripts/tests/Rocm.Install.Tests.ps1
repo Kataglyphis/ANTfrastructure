@@ -539,21 +539,23 @@ Describe 'Install-VulkanLoader: LunarG''s pinned loader zip' {
     # A file:// mirror of LunarG's layout with a real PE loader, so download, SHA256 and version checks run for real.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsContainerImage.Common.psm1' -FunctionName 'Resolve-ContainerImageValue',
         'Initialize-ContainerImageTempDirectory', 'Clear-PendingFileHandle')
-    # A fixture SystemDir stands in for System32; -SystemCopy pre-seeds its vulkan-1.dll with that file's bytes.
-    function Invoke-VulkanInstallFixture([string]$Root, [hashtable]$Override = @{}, [string]$SystemCopy = '') {
+    # A fixture SystemDir stands in for System32; -SystemCopy pre-seeds its vulkan-1.dll with that file's bytes; -Environment sets the process env.
+    function Invoke-VulkanInstallFixture([string]$Root, [hashtable]$Override = @{}, [string]$SystemCopy = '', [hashtable]$Environment = @{}) {
         $pins = @{ TempDir = (Join-Path $Root 'tmp'); VulkanVersion = $script:VkPeVersion; InstallDir = (Join-Path $Root 'vulkan-loader')
             TargetArch = 'amd64'; SystemDir = (Join-Path $Root 'system32'); BaseUrl = ([uri](Join-Path $Root 'site')).AbsoluteUri }
         foreach ($k in $Override.Keys) { $pins[$k] = $Override[$k] }
         if ($pins.SystemDir) { New-Item -ItemType Directory -Force -Path $pins.SystemDir | Out-Null }
         if ($SystemCopy) { Copy-Item -LiteralPath $SystemCopy -Destination (Join-Path $pins.SystemDir 'vulkan-1.dll') }
-        $v = $pins.VulkanVersion
+        $v = if ($pins.VulkanVersion) { $pins.VulkanVersion } else { $Environment['VULKAN_RT_WINDOWS_VERSION'] }
         $mirror = Join-Path $Root "site\$v\windows\VulkanRT-X64-$v-Components.zip"
         New-Item -ItemType Directory -Force -Path (Split-Path $mirror -Parent) | Out-Null
         Move-Item -LiteralPath (New-VulkanFixtureZip -Root (Join-Path $Root 'zip') -Entry @{
                 'VulkanRT-X64-9-Components\x64\vulkan-1.dll' = $script:VkPe; 'VulkanRT-X64-9-Components\VulkanRT-License.txt' = $script:VkPe }) -Destination $mirror
         if (-not $pins.ContainsKey('ZipSha256')) { $pins.ZipSha256 = (Get-FileHash -LiteralPath $mirror).Hash }
         $PSDefaultParameterValues = @{ 'Invoke-DownloadWithRetry:InitialDelaySeconds' = 0 }
-        $failure = Invoke-WithEnv @{ VULKAN_VERSION = $null; VULKAN_RT_WINDOWS_ZIP_SHA256 = $null; WINDOWS_TARGET_ARCH = $null } {
+        $processEnv = @{ VULKAN_VERSION = $null; VULKAN_RT_WINDOWS_VERSION = $null; VULKAN_RT_WINDOWS_ZIP_SHA256 = $null; WINDOWS_TARGET_ARCH = $null }
+        foreach ($k in $Environment.Keys) { $processEnv[$k] = $Environment[$k] }
+        $failure = Invoke-WithEnv $processEnv {
             try { Install-VulkanLoader @pins 6>$null; $null } catch { $_.Exception.Message }
         }
         $sysLoader = if ($pins.SystemDir) { Join-Path $pins.SystemDir 'vulkan-1.dll' } else { '' }
@@ -614,10 +616,19 @@ Describe 'Install-VulkanLoader: LunarG''s pinned loader zip' {
         }
     }
 
-    It 'refuses a loader whose version is not VULKAN_VERSION' {
+    It 'takes the zip version from VULKAN_RT_WINDOWS_VERSION, never the SDK''s VULKAN_VERSION' {
+        Invoke-InTestDir { param($dir)
+            $r = Invoke-VulkanInstallFixture -Root $dir -Override @{ VulkanVersion = '' } -Environment @{
+                VULKAN_RT_WINDOWS_VERSION = $script:VkPeVersion; VULKAN_VERSION = '1.4.357.1' }
+            Assert-Null $r.Error 'the loader zip resolves from VULKAN_RT_WINDOWS_VERSION'
+            Assert-Equal $script:VkPeHash (Get-FileHash -LiteralPath (Join-Path $r.Pins.InstallDir 'vulkan-1.dll')).Hash 'the loader installed'
+        }
+    }
+
+    It 'refuses a loader whose version is not VULKAN_RT_WINDOWS_VERSION' {
         Invoke-InTestDir { param($dir)
             $r = Invoke-VulkanInstallFixture -Root $dir -Override @{ VulkanVersion = '1.4.357.0' }
-            Assert-Match "reports version '$([regex]::Escape($script:VkPeVersion))', expected VULKAN_VERSION '1\.4\.357\.0'" "$($r.Error)" 'version gate'
+            Assert-Match "reports version '$([regex]::Escape($script:VkPeVersion))', expected VULKAN_RT_WINDOWS_VERSION '1\.4\.357\.0'" "$($r.Error)" 'version gate'
             Assert-Null $r.SystemHash 'a wrong loader never reaches System32'
         }
     }
@@ -633,7 +644,7 @@ Describe 'Dockerfile.rocm and the final stage: the Vulkan loader layers' {
         $rocmRun = $df.IndexOf("RUN & 'C:\temp\scripts\Install-Rocm.ps1'")
         $vkRun = $df.IndexOf("& 'C:\temp\scripts\Install-VulkanLoader.ps1'")
         Assert-True ($rocmRun -ge 0 -and $vkRun -gt $rocmRun) 'the loader RUN follows the ROCm RUN'
-        foreach ($k in 'VULKAN_VERSION', 'VULKAN_RT_WINDOWS_ZIP_SHA256') {
+        foreach ($k in 'VULKAN_RT_WINDOWS_VERSION', 'VULKAN_RT_WINDOWS_ZIP_SHA256') {
             $m = [regex]::Match($df, "(?m)^ARG $k=(\S+)\s*$")
             Assert-True $m.Success "ARG $k declared"
             Assert-True ($m.Index -gt $rocmRun -and $m.Index -lt $vkRun) "ARG $k sits between the two RUNs"
@@ -656,7 +667,7 @@ Describe 'Dockerfile.rocm and the final stage: the Vulkan loader layers' {
         $rows = @(@($deps.sections | Where-Object { $_.title -eq 'Windows Image' }).subsections.entries |
                 Where-Object { $_.PSObject.Properties['spdx'] -and $_.spdx -and $_.name -match 'vulkan-1\.dll' })
         Assert-Equal 1 $rows.Count 'one Windows row names vulkan-1.dll'
-        Assert-Equal 'VULKAN_VERSION' "$($rows[0].var)" 'versioned by the pin that selects the zip'
+        Assert-Equal 'VULKAN_RT_WINDOWS_VERSION' "$($rows[0].var)" 'versioned by the pin that selects the zip'
         Assert-Match '^Apache-2\.0 AND MIT$' "$($rows[0].spdx)" 'VulkanRT-License.txt: MIT and Apache 2.0'
     }
 
@@ -686,7 +697,7 @@ Describe 'Dockerfile.rocm and the final stage: the Vulkan loader layers' {
     It 'the final stage declares the pins with versions.env defaults, and the driver''s final args send both' {
         $finalArgs = $driver.Substring($driver.IndexOf('$finalArgs = $stampArgs'))
         $finalArgs = $finalArgs.Substring(0, $finalArgs.IndexOf('} + $archArgs'))
-        foreach ($k in 'VULKAN_VERSION', 'VULKAN_RT_WINDOWS_ZIP_SHA256') {
+        foreach ($k in 'VULKAN_RT_WINDOWS_VERSION', 'VULKAN_RT_WINDOWS_ZIP_SHA256') {
             Assert-Equal $pins[$k] ([regex]::Match($finalDf, "(?m)^ARG $k=(\S+)\s*$").Groups[1].Value) "ARG $k default = versions.env"
             Assert-Match "(?m)^\s*$k\s*= Get-Ver '$k'" $finalArgs "the final stage gets $k"
         }

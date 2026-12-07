@@ -1443,10 +1443,13 @@ ONNX Runtime bump note (2026-09-23, 2026-10-13): five things follow `ONNXRUNTIME
   ORT's `include/onnxruntime/core/session` with GCC and clang, as CON95 did.
 
 Vulkan and llama.cpp coupled pins (2026-09-23): `bump_versions.py` `spec_vulkan`
-refreshes `VULKAN_RT_WINDOWS_ZIP_SHA256` whenever `VULKAN_VERSION` moves (LunarG's
-published digest first, the SHA256 of the downloaded zip as the fallback), and a
-`VULKAN_VERSION` bump now also recompiles the rocm lane's FFmpeg against the new
-headers.
+moves `VULKAN_SDK_SHA256` with `VULKAN_VERSION`, and a `VULKAN_VERSION` bump also
+recompiles the rocm lane's FFmpeg against the new headers. The Windows loader layers
+download LunarG's Runtime Components zips. Not every SDK point release ships them
+(1.4.363.1 has none). So they follow their own pin, `VULKAN_RT_WINDOWS_VERSION`. It is
+the newest release in LunarG's `windows.json`, at or below `VULKAN_VERSION`, whose x64
+and ARM64 zips both exist. Both zip digests move with it. LunarG's published digest
+comes first; the hash of the downloaded zip is the fallback.
 `spec_llama_cpp_hip` picks the newest build that publishes both a win-cpu and a
 win-vulkan zip (ggml-hip builds from that tag's source since 2026-10-07) and refreshes
 the tag's commit, the source archive's SHA256, both zips' digests and the LICENSE with it.
@@ -1471,11 +1474,13 @@ runs `--write` after Renovate's own apply, then `sync_versions.py --write`, and 
 not complete exits 2 and leaves Renovate's writes in place (they are consistent on their own).
 `--no-bump` skips both; a dry run names what would follow; a consumer tree has no
 `docs/scripts/bump_versions.py` and gets no sweep. Three vendor feeds joined the safe tier with it,
-each with its oracle, since neither vendor lists versions:
+each with its oracle, since neither vendor lists versions. Two more joined later:
 
 | key | oracle | paired |
 |---|---|---|
 | `ANDROID_NDK_VERSION` | Google's `repository2-3.xml`, newest `ndk;*` on `channel-0` (stable) | none: sdkmanager checks the archive |
+| `ANDROID_SDK_VERSION` | the same XML, the build number of the newest stable `cmdline-tools;X.Y` (no alpha, no `latest` alias) | `ANDROID_CMDLINE_TOOLS_SHA256`, hashed from a download that must match Google's sha1 |
+| `TEMURIN_JDK_WINDOWS_VERSION` | Adoptium's `assets/latest/<major>/hotspot` API, same major only | `TEMURIN_JDK_WINDOWS_X64_SHA256`; the release's `.sha256.txt` must equal the API's checksum |
 | `LITECORE_VERSION` | the archive LiteRT main's Samsung vendor SDK fetches (`ci/tools/python/vendor_sdk/samsung/setup.py`) | `LITECORE_SHA256` |
 | `QNN_SDK_VERSION` | the Community zip LiteRT main's `third_party/qairt/workspace.bzl` fetches, refused unless the software center serves it | `QNN_SDK_ZIP_SHA256` |
 
@@ -2447,7 +2452,7 @@ regex manager's `currentDigest` capture:
 
 ### What is still NOT annotated, and why
 
-**62 of the 100 keys in `bump_versions.py`'s three tiers carry no annotation**,
+**106 of the 145 keys in `bump_versions.py`'s three tiers carry no `# renovate:` annotation**,
 in classes that are a reason rather than an omission:
 
 * **Slaved** -- `LITERT_TFLITE_PROTOC_VERSION` follows LiteRT's vendored
@@ -2460,8 +2465,9 @@ in classes that are a reason rather than an omission:
   every feed returns full versions), `LIBFFI_MESON_VERSION` (a GStreamer wrap
   port), and the 28 `TORCH_ROCM_WINDOWS_*_URL`/`_SHA256` wheel pins (no feed,
   no published hashes).
-* **Base platform matrices with no version feed** -- the ten `ANDROID_*`
-  keys, `WINDOWS_LTSC`, `WINDOWS_SDK_BUILD`, `VISUAL_STUDIO_VERSION`,
+* **Base platform matrices with no version feed** -- the `ANDROID_*` keys
+  other than `ANDROID_NDK_VERSION` and `ANDROID_SDK_VERSION`, which follow Google's
+  repository XML in `bump_versions.py`, `WINDOWS_LTSC`, `WINDOWS_SDK_BUILD`, `VISUAL_STUDIO_VERSION`,
   `UBUNTU_CODENAME`.
 * **Per-arch archive values and a policy floor** -- `CMAKE_VERSION_RISCV64` and
   `NODE_VERSION_RISCV64` advertise what Ubuntu's riscv64 archive ships;
@@ -2502,7 +2508,7 @@ never needed -- and leaves the script exactly where it was needed.
   build consumes them at download/install time.
 * **Everything else still goes through `bump_versions.py`** -- coupled
   checksum/commit pins, source-patched libraries and the keys with no annotation
-  (62 in its tiers today) --
+  (106 in its tiers) --
   so the script is now the LOCK TOOL and the detector-of-last-resort, not the
   only way to move a pin.
 

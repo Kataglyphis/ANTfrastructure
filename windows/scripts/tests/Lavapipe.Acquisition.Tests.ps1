@@ -39,7 +39,7 @@ function Expand-VulkanRuntimeComponents {
 function Assert-LavapipeAcquisition {
     param($State)
     Invoke-InTestDir -Files @{ 'archives [pins]/.keep' = '' } -Body { param($dir)
-        $pins = @{ LAVAPIPE_VERSION = '2.3.4'; VULKAN_VERSION = '1.2.3.4'; LAVAPIPE_WINDOWS_X64_SHA256 = ('a' * 64)
+        $pins = @{ LAVAPIPE_VERSION = '2.3.4'; VULKAN_VERSION = '9.9.9.9'; VULKAN_RT_WINDOWS_VERSION = '1.2.3.4'; LAVAPIPE_WINDOWS_X64_SHA256 = ('a' * 64)
             LAVAPIPE_WINDOWS_ARM64_SHA256 = ('b' * 64); VULKAN_RT_WINDOWS_ZIP_SHA256 = ('c' * 64); VULKAN_RT_WINDOWS_ARM64_ZIP_SHA256 = ('d' * 64) }
         $lookup = { param($name) $pins[$name] }
         $cache = Join-Path $dir 'archives [pins]'

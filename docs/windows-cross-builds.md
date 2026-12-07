@@ -284,7 +284,8 @@ proves the bundle's device, and `:winamd64` carries it since the 2026-10-04 repu
 `Install-LavapipeRuntime` in `WindowsContainerImage.Common.psm1` owns the image
 and host installers' pin lookup, Mesa download/extraction, loader download/extraction
 and successful archive cleanup. Both archives retain their architecture-specific
-SHA256 pins; the loader also requires a ZIP signature and the correct binary
+SHA256 pins; the loader zip is LunarG's Runtime Components at `VULKAN_RT_WINDOWS_VERSION`,
+not `VULKAN_VERSION`, because some SDK point releases ship no runtime zip. The loader also requires a ZIP signature and the correct binary
 prefix. Any download or extraction failure stops before later work and keeps its
 downloaded evidence. The image caller retains PE-machine and ICD checks plus amd64
 registration. The host caller retains its environment settings and elevated-only

@@ -71950,5 +71950,61 @@
   "replace": "",
   "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
   "why": "three agent worktrees under .claude/worktrees made every file a copied block, so the gate failed on a tree it does not own"
+ },
+ {
+  "id": "version-bump.vulkan-rt-both-zips",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "        missing = [arch for arch in (\"X64\", \"ARM64\") if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]\n",
+  "replace": "        missing = [arch for arch in (\"X64\",) if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]\n",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "a LunarG release that ships the x64 runtime zip but not the ARM64 one would pin a version the arm64 lavapipe download 404s on"
+ },
+ {
+  "id": "version-bump.vulkan-rt-ceiling",
+  "target": "docs/scripts/bump_tools.py",
+  "find": " if bv._vkey(str(x)) <= ceiling),",
+  "replace": "),",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "the runtime zips must never be newer than the SDK VULKAN_VERSION names"
+ },
+ {
+  "id": "version-bump.vulkan-rt-digest-version",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "bv.vulkan_rt_windows_zip_sha256(rt, arch=\"ARM64\")",
+  "replace": "bv.vulkan_rt_windows_zip_sha256(v, arch=\"ARM64\")",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "the runtime digests must be measured at VULKAN_RT_WINDOWS_VERSION, the zip the loader layers download"
+ },
+ {
+  "id": "version-bump.binaryen-release-assets",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "        missing = [a for _, a in binaryen_assets(tag) if not bv.url_present(base + a, ranged_get=True)]\n",
+  "replace": "        missing = []\n",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "a binaryen tag without a release (version_134) must not win, or the digest lookup 404s and the sweep fails"
+ },
+ {
+  "id": "version-bump.report-tier-write-mode",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "    WRITE_MODE = args.write_all\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "--write discards report-tier extras, so fetching them only lets a moved upstream file (LiteRT-LM 0.20) fail the run"
+ },
+ {
+  "id": "version-bump.litert-lm-only-404-moves-on",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "            if e.status != 404:\n                raise\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "an outage at a known LiteRT-LM location must propagate, not read as a file the tag stopped shipping"
+ },
+ {
+  "id": "lib.lavapipe-loader-follows-rt-version",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "        VulkanVersion = & $read 'VULKAN_RT_WINDOWS_VERSION'",
+  "replace": "        VulkanVersion = & $read 'VULKAN_VERSION'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json",
+  "why": "VULKAN_VERSION can name a point release with no runtime zip; the lavapipe loader must take VULKAN_RT_WINDOWS_VERSION"
  }
 ]

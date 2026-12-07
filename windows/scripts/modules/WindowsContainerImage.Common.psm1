@@ -340,7 +340,7 @@ function Get-LavapipeAssetUrl {
         return "https://github.com/mmozeiko/build-mesa/releases/download/$Version/mesa-lavapipe-$($fact.MesaAssetArch)-$Version.7z"
     }
     Assert-LavapipeReleaseVersion -Version $Version -Pattern '^\d+\.\d+\.\d+\.\d+$' `
-        -FailureMessage "Get-VulkanRuntimeComponentsUrl: VULKAN_VERSION must be a four-part LunarG SDK version like 1.4.357.0; got '$Version'"
+        -FailureMessage "Get-VulkanRuntimeComponentsUrl: VULKAN_RT_WINDOWS_VERSION must be a four-part LunarG SDK version like 1.4.357.0; got '$Version'"
     $fact = Get-LavapipeArchFact -Arch $Arch
     return "https://sdk.lunarg.com/sdk/download/$Version/$($fact.VulkanDirectory)/VulkanRT-$($fact.VulkanAssetArch)-$Version-Components.zip"
 }
@@ -439,7 +439,7 @@ function Get-LavapipePinValues {
     $read = { param([string]$name) "$(& $Lookup $name)".Trim() }
     return @{
         MesaVersion   = & $read 'LAVAPIPE_VERSION'
-        VulkanVersion = & $read 'VULKAN_VERSION'
+        VulkanVersion = & $read 'VULKAN_RT_WINDOWS_VERSION'
         MesaSha256    = & $read (Get-LavapipePinName -Arch $Arch -Kind 'mesa')
         LoaderSha256  = & $read (Get-LavapipePinName -Arch $Arch -Kind 'loader')
     }

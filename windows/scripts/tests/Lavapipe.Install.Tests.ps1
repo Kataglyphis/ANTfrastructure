@@ -32,7 +32,7 @@ Describe 'Install-Lavapipe: the LunarG loader zip' {
 
     It 'refuses a version that is not four-part' {
         foreach ($bad in @('', '1.4.357', 'v1.4.357.0')) {
-            Assert-Throws { Get-VulkanRuntimeComponentsUrl -Version $bad -Arch 'amd64' } "version '$bad'" -MessagePattern 'VULKAN_VERSION'
+            Assert-Throws { Get-VulkanRuntimeComponentsUrl -Version $bad -Arch 'amd64' } "version '$bad'" -MessagePattern 'VULKAN_RT_WINDOWS_VERSION'
         }
     }
 }

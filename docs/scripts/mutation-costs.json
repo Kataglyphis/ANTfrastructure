@@ -211,6 +211,10 @@
   "baseline": 0.28,
   "per_entry": 0.28
  },
+ "bash linux/scripts/tests/test-bump-upstream-feeds.sh": {
+  "baseline": 3.15,
+  "per_entry": 3.37
+ },
  "bash linux/scripts/tests/test-bump-versions.sh": {
   "baseline": 4.09,
   "per_entry": 4.08
@@ -3306,6 +3310,10 @@
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json": {
   "baseline": 2.45,
   "per_entry": 2.48
+ },
+ "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json": {
+  "baseline": 4.09,
+  "per_entry": 2.37
  },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json": {
   "baseline": 4.31,

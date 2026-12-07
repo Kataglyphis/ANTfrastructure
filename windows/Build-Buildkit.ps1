@@ -854,7 +854,7 @@ if ($Stages -contains 'sdk') {
             ROCM_WINDOWS_RELEASE        = Get-Ver 'ROCM_WINDOWS_RELEASE'
             ROCM_WINDOWS_GFX_FAMILY     = Get-Ver 'ROCM_WINDOWS_GFX_FAMILY'
             ROCM_WINDOWS_TARBALL_SHA256 = Get-Ver 'ROCM_WINDOWS_TARBALL_SHA256'
-            VULKAN_VERSION              = Get-Ver 'VULKAN_VERSION'
+            VULKAN_RT_WINDOWS_VERSION   = Get-Ver 'VULKAN_RT_WINDOWS_VERSION'
             VULKAN_RT_WINDOWS_ZIP_SHA256 = Get-Ver 'VULKAN_RT_WINDOWS_ZIP_SHA256'
         }
     } else {
@@ -1199,7 +1199,7 @@ if ($Stages -contains 'final') {
     # The Vulkan loader's pins (BACKLOG CON25), the WiX firewall extension's and NSIS's: the final stage installs all three.
     $finalArgs = $stampArgs + @{
         BASE_IMAGE                   = $finalBase
-        VULKAN_VERSION               = Get-Ver 'VULKAN_VERSION'
+        VULKAN_RT_WINDOWS_VERSION    = Get-Ver 'VULKAN_RT_WINDOWS_VERSION'
         VULKAN_RT_WINDOWS_ZIP_SHA256 = Get-Ver 'VULKAN_RT_WINDOWS_ZIP_SHA256'
         WIX_FIREWALL_EXT_VERSION     = Get-Ver 'WIX_FIREWALL_EXT_VERSION'
         NSIS_VERSION                 = Get-Ver 'NSIS_VERSION'

@@ -95,7 +95,7 @@ the default tags; that is harmless and needs nothing.
   - `TORCH_ROCM=1` plus every `TORCH_ROCM_WINDOWS_*` pin to `Dockerfile.torch`.
 
   The consumers declare them with default `0` or valueless, so the cpu and nvidia solves
-  receive nothing new. The rocm sdk stage alone also gets `VULKAN_VERSION` and
+  receive nothing new. The rocm sdk stage alone also gets `VULKAN_RT_WINDOWS_VERSION` and
   `VULKAN_RT_WINDOWS_ZIP_SHA256`, and the llama stage `LLAMA_CPP_VULKAN_SHA256`.
 - `-ConcurrentAux` children get `-Variant rocm` (and `-NoRocmSpikes`). Without it they would
   build litert/tvm FROM the default toolchain, under default tags.
@@ -268,12 +268,13 @@ AMD GPU APIs loadable in the image. Neither needs a GPU to check, and
   could load in the image. The base image's Vulkan SDK cannot supply one: scoop installs it
   `copy_only=1`, its `Bin` has no loader, and `Helpers\VulkanRT.exe` is an installer that
   never runs. `windows/scripts/host/Install-VulkanLoader.ps1` therefore downloads LunarG's
-  Runtime Components zip for `VULKAN_VERSION`:
+  Runtime Components zip for `VULKAN_RT_WINDOWS_VERSION`, the newest release at or below
+  `VULKAN_VERSION` that ships one (LunarG skips some SDK point releases):
   - pinned as `VULKAN_RT_WINDOWS_ZIP_SHA256`, which equals LunarG's published digest
     (`https://sdk.lunarg.com/sdk/sha/<v>/windows/<zip>.txt`); `bump_versions.py`
-    `spec_vulkan` refreshes it with the version;
+    `spec_vulkan` refreshes both with the release;
   - the signed x64 `vulkan-1.dll` goes into `C:\Windows\System32`, where `VulkanRT.exe`
-    puts it on a real host. Its version must equal `VULKAN_VERSION`;
+    puts it on a real host. Its version must equal `VULKAN_RT_WINDOWS_VERSION`;
   - the verified copy and `VulkanRT-License.txt` go into `C:\vulkan-loader`
     (`VULKAN_LOADER_DIR`), which is not on PATH;
   - a System32 copy with other bytes is never overwritten: the build fails instead, so a

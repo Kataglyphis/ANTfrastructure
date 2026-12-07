@@ -23,8 +23,11 @@ from bump_fetch import (  # noqa: F401  re-exported: tests and the spec modules 
     _GITHUB_HOSTS,
     PRERELEASE_RX,
     UA,
+    FetchError,
     _headers,
     _nuget_pkg_latest,
+    _stream_digests,
+    _urlopen,
     _vkey,
     artifact_exists,
     asset_sha256,
@@ -43,6 +46,8 @@ from bump_fetch import (  # noqa: F401  re-exported: tests and the spec modules 
     nvidia_redist_latest,
     sha256_of_gz_stream,
     sha256_of_url,
+    sha256_of_url_checked,
+    url_present,
 )
 from bump_images import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _CUDA_WINDOWS_ARM64_COMPONENTS,
@@ -100,8 +105,13 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
 )
 from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _LITERT_LM_GPU_DLL_PINS,
+    _VULKAN_WINDOWS_VERSIONS,
+    _first_lfs_pointer,
     _same_major_node,
+    android_cmdline_tools_builds,
     android_ndk_stable_versions,
+    binaryen_assets,
+    binaryen_release,
     derive_protoc_from_litert_lm,
     litecore_version_from_litert,
     litert_lm_gpu_pins,
@@ -114,6 +124,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_actionlint,
     spec_amf_headers,
     spec_android_ndk,
+    spec_android_sdk,
     spec_appimagetool,
     spec_binaryen,
     spec_cargo_c,
@@ -142,6 +153,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_rust,
     spec_sccache,
     spec_shellcheck,
+    spec_temurin_jdk_windows,
     spec_tvm_commit,
     spec_ubuntu_digest,
     spec_uv,
@@ -150,7 +162,10 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_wix,
     spec_wix_firewall,
     spec_wix_ui,
+    temurin_jdk_zip_url,
+    vulkan_rt_windows_version,
     vulkan_rt_windows_zip_sha256,
+    vulkan_rt_zip_url,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -302,6 +317,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("LIBVPX_MESON_COMMIT", spec_libvpx_meson_commit, "windows GStreamer media branch (with GSTREAMER_VERSION)"),
     ("FFMPEG_TAG_COMMIT", spec_ffmpeg_tag_commit, "linux media + windows media-core FFmpeg source builds (with FFMPEG_VERSION)"),
     ("ANDROID_NDK_VERSION", spec_android_ndk, "linux android stage (every android library)"),
+    ("ANDROID_SDK_VERSION", spec_android_sdk, "linux android stage (sdkmanager bootstrap) + package stage android layer"),
+    ("TEMURIN_JDK_WINDOWS_VERSION", spec_temurin_jdk_windows, "windows rocm media-builder LiteRT-LM bazel tool cache (same major only)"),
     ("LITECORE_VERSION", spec_litecore, "linux android litert stage"),
     ("QNN_SDK_VERSION", spec_qnn_sdk, "linux media arm64 (onnxruntime, genai, tvm, app wheelhouse)"),
     ("WIX_VERSION", spec_wix, "windows base scoop layer"),
@@ -309,7 +326,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("WIX_FIREWALL_EXT_VERSION", spec_wix_firewall, "windows final stage"),
     ("NSIS_VERSION", spec_nsis, "windows final stage"),
     ("PYTHON_VERSION", spec_python, "linux+windows toolchain CPython builds (same-minor only)"),
-    ("VULKAN_VERSION", spec_vulkan, "linux base/sdk + windows scoop layer + windows rocm sdk loader"),
+    ("VULKAN_VERSION", spec_vulkan, "linux base/sdk + windows scoop layer (+ both windows loader layers when VULKAN_RT_WINDOWS_VERSION moves)"),
     ("GSTREAMER_VERSION", spec_gstreamer, "linux media gstreamer stage (+ android universal)"),
     ("UBUNTU_DIGEST", spec_ubuntu_digest, "linux base (full chain)"),
     ("WINDOWS_BASE_DIGEST", spec_windows_digest, "windows base (full chain)"),
@@ -378,7 +395,7 @@ MANUAL = [
     # Windows rocm lane: slaved to MIGRAPHX_WINDOWS_COMMIT's requirements.txt, re-derived with it.
     "MIGRAPHX_WINDOWS_ABSEIL_VERSION", "MIGRAPHX_WINDOWS_PROTOBUF_VERSION",
     "MIGRAPHX_WINDOWS_MSGPACK_VERSION", "MIGRAPHX_WINDOWS_SQLITE_VERSION", "MIGRAPHX_WINDOWS_SQLITE_YEAR",
-    "ANDROID_SDK_VERSION", "ANDROID_COMPILE_SDK",
+    "ANDROID_COMPILE_SDK",
     "ANDROID_BUILD_TOOLS", "ANDROID_EXTRA_COMPILE_SDK", "ANDROID_EXTRA_BUILD_TOOLS",
     "ANDROID_CMAKE_VERSION", "ANDROID_API_LEVEL",
     "UBUNTU_VERSION", "UBUNTU_CODENAME", "WINDOWS_LTSC", "WINDOWS_SDK_BUILD",
@@ -407,9 +424,9 @@ MANUAL = [
     "TORCH_ROCM_WINDOWS_SDK_LIBRARIES_URL", "TORCH_ROCM_WINDOWS_SDK_LIBRARIES_SHA256",
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_SHA256",
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_SHA256",
-    # Build-LitertLmBazel.ps1's tools and their release digests, moved together by hand (recipe in versions.env, hub #185).
-    "LITERT_LM_BAZEL_WINDOWS_VERSION", "LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256", "TEMURIN_JDK_WINDOWS_VERSION",
-    "TEMURIN_JDK_WINDOWS_X64_SHA256", "GIT_LFS_WINDOWS_VERSION", "GIT_LFS_WINDOWS_AMD64_SHA256",
+    # Build-LitertLmBazel.ps1's bazel and git-lfs and their release digests, moved together by hand (recipe in versions.env, hub #185).
+    "LITERT_LM_BAZEL_WINDOWS_VERSION", "LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256",
+    "GIT_LFS_WINDOWS_VERSION", "GIT_LFS_WINDOWS_AMD64_SHA256",
     # The source-built ai-edge-litert's accelerator carrier: URL + PyPI's digest, and the DLL's own (recipe in versions.env).
     "LITERT_WINDOWS_ACCELERATOR_WHEEL_URL", "LITERT_WINDOWS_ACCELERATOR_WHEEL_SHA256", "LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256",
     # LITERT_VERSION's commit and its .bazelversion's bazel, moved with it; Build-LitertWheelBazel.ps1 throws on a mismatch.
@@ -449,8 +466,6 @@ SHA_PAIR_EXEMPT = {
     # Always-latest bootstrap installers: the hash is re-reviewed by hand on each deliberate update.
     "RUSTUP_INIT_SHA256",   # sh.rustup.rs
     "SCOOP_INSTALLER_SHA256",  # get.scoop.sh
-    # Paired with the MANUAL ANDROID_SDK_VERSION; recipe and sha1 cross-check beside the key.
-    "ANDROID_CMDLINE_TOOLS_SHA256",
     # Paired with the MANUAL ANDROID_EMULATOR_* pins; sha1 cross-check beside the keys.
     "ANDROID_EMULATOR_SHA256", "ANDROID_EMULATOR_SYSIMG_SHA256",
     # Slaved to the MANUAL LLVM_WINDOWS_VERSION (source tarball, aarch64 release archive), bumped together.
@@ -752,6 +767,8 @@ def main() -> int:
     print(f"{'KEY':32} {'CURRENT':22} {'LATEST':22} NOTE")
     print("-" * 100)
     lookup_failures = _sweep(SAFE, env, holds, only, updates, args, report=False)
+    # Only --write-all writes report-tier extras, so --write must not fetch (or fail on) them.
+    WRITE_MODE = args.write_all
     tier_label = "WRITTEN under --write-all" if args.write_all else "bump by hand, one at a time"
     print(f"\n-- report tier ({tier_label} - patches/build entanglement) --")
     lookup_failures += _sweep(REPORT, env, holds, only, updates, args, report=True)

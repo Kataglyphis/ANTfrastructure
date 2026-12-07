@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -31,18 +32,36 @@ def _headers(url: str, extra: dict | None = None) -> dict:
     return h
 
 
+class FetchError(OSError):
+    """A failed request that names its URL and HTTP status, which urllib's own message omits."""
+
+    def __init__(self, url: str, status: int | None, reason: object) -> None:
+        super().__init__(f"{f'HTTP {status}' if status else 'request failed'} ({reason}) for {url}")
+        self.url = url
+        self.status = status
+
+
+def _urlopen(req: urllib.request.Request, timeout: int) -> Any:
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        raise FetchError(req.full_url, e.code, e.reason) from None
+    except urllib.error.URLError as e:
+        raise FetchError(req.full_url, None, e.reason) from None
+
+
 def http_json(url: str) -> Any:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=bv._headers(url)), timeout=60) as r:
+    with bv._urlopen(urllib.request.Request(url, headers=bv._headers(url)), 60) as r:
         return json.load(r)
 
 
 def http_text(url: str) -> str:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=bv._headers(url)), timeout=60) as r:
+    with bv._urlopen(urllib.request.Request(url, headers=bv._headers(url)), 60) as r:
         return r.read().decode("utf-8", errors="replace")
 
 
 def http_bytes(url: str) -> bytes:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=bv._headers(url)), timeout=60) as r:
+    with bv._urlopen(urllib.request.Request(url, headers=bv._headers(url)), 60) as r:
         return r.read()
 
 
@@ -51,8 +70,22 @@ def http_header(url: str, header: str, accept: str, auth: str | None = None) -> 
     if auth:
         extra["Authorization"] = auth
     req = urllib.request.Request(url, headers=bv._headers(url, extra), method="HEAD")
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with bv._urlopen(req, 60) as r:
         return r.headers.get(header, "")
+
+
+def url_present(url: str, ranged_get: bool = False) -> bool:
+    """True for a 2xx, False for a 404; any other status or a network error raises, so a hiccup never reads as absent."""
+    # A ranged GET for GitHub release downloads: their CDN answers an authenticated HEAD with 401.
+    extra = {"Range": "bytes=0-0"} if ranged_get else None
+    req = urllib.request.Request(url, headers=bv._headers(url, extra), method="GET" if ranged_get else "HEAD")
+    try:
+        with bv._urlopen(req, 30) as r:
+            return 200 <= r.status < 300
+    except FetchError as e:
+        if e.status == 404:
+            return False
+        raise
 
 
 # sha256("") marks a silently empty download; committed as a pin it bricks the consuming stage.
@@ -63,25 +96,38 @@ def sha256_of_gz_stream(url: str) -> str:
     """Hash a .tar.gz's decompressed stream, which outlives GitHub's gzip stability pledge; pairs with download_verified_file()'s "stream" mode."""
     import gzip
     h = hashlib.sha256()
-    with urllib.request.urlopen(urllib.request.Request(url, headers=bv._headers(url)), timeout=600) as r, \
+    with bv._urlopen(urllib.request.Request(url, headers=bv._headers(url)), 600) as r, \
             gzip.GzipFile(fileobj=r) as gz:
         for chunk in iter(lambda: gz.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
 
 
+def _stream_digests(url: str, algorithms: tuple[str, ...]) -> dict[str, str]:
+    hashes = {a: hashlib.new(a) for a in algorithms}
+    n = 0
+    with bv._urlopen(urllib.request.Request(url, headers=bv._headers(url)), 600) as r:
+        for chunk in iter(lambda: r.read(1 << 20), b""):
+            for h in hashes.values():
+                h.update(chunk)
+            n += len(chunk)
+    digests = {a: h.hexdigest() for a, h in hashes.items()}
+    if n == 0 or digests.get("sha256") == bv._EMPTY_SHA256:
+        raise RuntimeError(f"empty download for {url} — refusing sha256('') as a pin (BT2)")
+    return digests
+
+
 def sha256_of_url(url: str) -> str:
     """Stream-download and hash (for artifacts without a published digest)."""
-    h = hashlib.sha256()
-    n = 0
-    with urllib.request.urlopen(urllib.request.Request(url, headers=bv._headers(url)), timeout=600) as r:
-        for chunk in iter(lambda: r.read(1 << 20), b""):
-            h.update(chunk)
-            n += len(chunk)
-    digest = h.hexdigest()
-    if n == 0 or digest == bv._EMPTY_SHA256:
-        raise RuntimeError(f"empty download for {url} — refusing sha256('') as a pin (BT2)")
-    return digest
+    return bv._stream_digests(url, ("sha256",))["sha256"]
+
+
+def sha256_of_url_checked(url: str, algorithm: str, expected: str) -> str:
+    """Stream-hash a download whose vendor publishes only a weaker digest; refuse it unless that digest matches."""
+    digests = bv._stream_digests(url, ("sha256", algorithm))
+    if digests[algorithm] != expected.lower():
+        raise RuntimeError(f"{url}: {algorithm} {digests[algorithm]} does not match the published {expected}")
+    return digests["sha256"]
 
 
 def artifact_exists(url: str) -> bool:
