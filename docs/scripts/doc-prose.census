@@ -404,7 +404,7 @@ windows/scripts/certificates/README.md | avg-sentence | 15.2
 windows/scripts/certificates/README.md | long-share | 0.0
 windows/scripts/certificates/README.md | ids-per-k | 0.0
 windows/scripts/certificates/README.md | bold-per-k | 3.0
-windows/scripts/patches/README.md | avg-sentence | 19.8
-windows/scripts/patches/README.md | long-share | 16.3
+windows/scripts/patches/README.md | avg-sentence | 19.5
+windows/scripts/patches/README.md | long-share | 15.9
 windows/scripts/patches/README.md | ids-per-k | 2.0
 windows/scripts/patches/README.md | bold-per-k | 11.0

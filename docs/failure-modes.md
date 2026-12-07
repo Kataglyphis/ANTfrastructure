@@ -272,7 +272,7 @@ The full NVIDIA run at `bd6bb3b2` exported ONNX, FFmpeg, OpenCV and Hailo,
 then failed the `microsoft/onnxruntime-genai` clone before configuration.
 Do not substitute a binary package or silently update GenAI. The Windows
 builder retains the original release commit and checks its `VERSION_INFO`;
-only a failed primary clone permits the exact commit from CodeLinaro.
+only a failed primary clone permits the exact commit from our mirror, then CodeLinaro.
 See [the source transport contract](windows-builds.md#genai-source-recovery-without-a-version-change).
 Transport recovery does not establish final-source producer or GPU acceptance.
 

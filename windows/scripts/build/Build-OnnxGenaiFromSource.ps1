@@ -342,7 +342,7 @@ Install-CpythonPipPin -Python $py -Name requests, setuptools, wheel, packaging -
 Initialize-ToolchainPythonEnvironment | Out-Null
 
 Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxGenAiVersion -ExpectedCommit $env:ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT `
-    -RepoUrl 'https://github.com/microsoft/onnxruntime-genai.git' -FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-genai.git' -VersionFile 'VERSION_INFO' | Out-Null
+    -RepoUrl 'https://github.com/microsoft/onnxruntime-genai.git' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-genai) -VersionFile 'VERSION_INFO' | Out-Null
 
 Set-Location $SourceDir
 

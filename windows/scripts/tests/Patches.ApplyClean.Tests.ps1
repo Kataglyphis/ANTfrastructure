@@ -175,10 +175,29 @@ Describe 'Verified sparse ONNX patch sources' {
         $refs = Get-PatchRefs -FileVersions @{ ONNXRUNTIME_VERSION = 'v1.31.1'; ONNXRUNTIME_WINDOWS_SOURCE_COMMIT = 'a' * 40 }
         $map = Get-PatchRepoMap -Refs $refs
         Assert-Equal ('a' * 40) $map.onnxruntime.ExpectedCommit
-        Assert-Equal 'https://github.com/ROCm/onnxruntime.git' $map.onnxruntime.FallbackUrl
+        Assert-Equal 'https://github.com/ROCm/onnxruntime.git' (@($map.onnxruntime.FallbackUrl) -join ' ') 'no mirror key leaves the fork alone'
+        $mirrored = Get-PatchRepoMap -Refs (Get-PatchRefs -FileVersions @{ ONNXRUNTIME_MIRROR_REPO = 'https://example.invalid/m.git' })
+        Assert-Equal 'https://example.invalid/m.git https://github.com/ROCm/onnxruntime.git' (@($mirrored.onnxruntime.FallbackUrl) -join ' ') 'our mirror before the fork'
         $refs = Get-PatchRefs -FileVersions @{ ONNXRUNTIME_WINDOWS_SOURCE_COMMIT = 'a' * 40 } -Versions @{ ONNXRUNTIME = 'v1.29.0'; ONNXRUNTIME_SOURCE_COMMIT = 'b' * 40 }
         Assert-Equal 'v1.29.0' $refs.ONNXRUNTIME
         Assert-Equal ('b' * 40) $refs.ONNXRUNTIME_SOURCE_COMMIT
+    }
+
+    It 'takes the mirror from tool-pins.env, the file the entry point merges' {
+        $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux/scripts/01-core/tool-pins.env')
+        $map = Get-PatchRepoMap -Refs (Get-PatchRefs -FileVersions $pins)
+        Assert-Match '^https://github\.com/Kataglyphis/onnxruntime\.git$' @($map.onnxruntime.FallbackUrl)[0] 'the pinned mirror is the first fallback'
+    }
+
+    It 'tries every fallback in order until one serves the pinned commit' {
+        Invoke-OrtPatchFixture {
+            param($fixture)
+            $fixture.Spec.Url = Join-Path $fixture.Root 'missing primary'
+            $fixture.Spec.FallbackUrl = @((Join-Path $fixture.Root 'missing mirror'), $fixture.Spec.FallbackUrl)
+            $checkout = Invoke-OrtPatchFixtureClone -Fixture $fixture 3>$null
+            Assert-Equal '' $checkout.Error 'the fork after a missing mirror still recovers the commit'
+            Assert-Equal $fixture.Commit (@(Invoke-TestGitCommand -Path $checkout.Path -ArgumentList @('rev-parse', 'HEAD'))[-1])
+        }
     }
 
     It 'uses the exact primary release and caches only a checked source' {

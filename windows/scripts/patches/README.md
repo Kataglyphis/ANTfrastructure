@@ -118,12 +118,13 @@ check every current static patch's mapping, source-pin selection and explicit ov
 precedence before any clone; they do not prove upstream application. CI runs the real check as the `patch-drift` job of
 `.github/workflows/windows-x64.yml`, on every change under `windows/` or to `versions.env`.
 
-ONNX first tries the configured Microsoft release, then the full original commit from the
-reviewed ROCm mirror only after clone failure. Both transports require the configured commit
+ONNX first tries the Microsoft release. Only after a failed clone does it fetch the pinned
+commit from our mirror (`ONNXRUNTIME_MIRROR_REPO`), then from the ROCm fork.
+Every transport requires the configured commit
 and `VERSION_NUMBER` before a clone enters the cache; a successful but wrong primary identity
 fails immediately. Sparse checkout, Git apply and GNU patch dry runs remain mandatory.
 If a clone still cannot be obtained, a confirmed HTTP 404 is reported as `NOT CHECKED` to
 distinguish unavailability from a reachable clone failure. Both statuses leave this required
-gate red: the diagnostic is not patch-application evidence. CON280 remains open for maintained
-private mirrors. Local fixtures cover identity, fallback and verdict accounting; the real
+gate red: the diagnostic is not patch-application evidence. CON280 stays open until our mirror
+exists. Local fixtures cover identity, fallback and verdict accounting; the real
 upstream check supplies separate network and patch-application evidence.

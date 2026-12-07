@@ -3057,8 +3057,10 @@ provide that commit too. Updating the version requires re-deriving the full
 original release commit; an unchanged commit with a new version refuses.
 
 `Invoke-OrtSourceClone` first uses the existing three-attempt Microsoft tag clone.
-If that clone fails, it fetches the exact commit from `ROCm/onnxruntime`, checks it
-out detached and initializes the recursively pinned submodules at depth one.
+If that clone fails, it fetches the exact commit from our mirror
+(`ONNXRUNTIME_MIRROR_REPO`, from `tool-pins.env`), then from `ROCm/onnxruntime`,
+checks it out detached and initializes the recursively pinned submodules at depth one
+([our mirrors](onnxruntime-single-source.md#our-mirrors)).
 The full HEAD commit and `VERSION_NUMBER` must match before any patch or build.
 A successful primary clone with a mismatched identity refuses immediately;
 the fallback cannot override that failure. Fetch, checkout and submodule failures
@@ -3066,7 +3068,7 @@ remain fatal. A mirror branch tip or a version string alone is never accepted.
 
 `Test-PatchesApplyClean.ps1` uses the same pin and identity validators with a
 sparse checkout. Its primary tag stays first; only a failed clone permits the
-same original commit from the mirror, without requiring a mirror tag. Clone
+same original commit from our mirror, then ROCm's, without requiring a tag. Clone
 errors and identity mismatches fail before caching or checking patches. The
 checkout retains `core.autocrlf=false`, target checks and both Git and GNU patch
 dry runs. A diagnostic `-Versions` release override also needs its matching
@@ -3091,7 +3093,8 @@ compiler success, GPU inference or final-image acceptance.
 The Windows GenAI builder uses the same identity-pinned clone helper, with
 `VERSION_INFO` instead of the core's `VERSION_NUMBER`. Its original Microsoft
 tag remains first. Only a failed clone permits fetching the exact
-`ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT` from `CodeLinaro/onnxruntime-genai`;
+`ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT` from our mirror
+(`ONNXRUNTIME_GENAI_MIRROR_REPO`), then `CodeLinaro/onnxruntime-genai`;
 the full commit and version must match before source patches or configuration.
 The compile-only pin belongs to the GenAI stage and never enters the merge.
 

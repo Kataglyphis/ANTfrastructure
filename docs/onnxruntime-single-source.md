@@ -712,10 +712,10 @@ builds therefore fetch every ORT-family source through
 - **The commit is the identity.** Each checkout must sit at the pinned commit, whichever
   repository served it. A Git commit hash covers the whole tree, so a fork that returns that
   commit returns Microsoft's bytes.
-- **Microsoft first, forks second.** The upstream tag is tried three times. Only when it
-  cannot be fetched at all does the helper fetch the pinned commit by hash from each fallback
-  and recreate the tag name locally. An upstream tag that resolves to another commit is fatal
-  and never falls back.
+- **Microsoft first, our mirror second, forks last.** The upstream tag is tried three times.
+  Only when it cannot be fetched at all does the helper fetch the pinned commit by hash from
+  each fallback in order and recreate the tag name locally. An upstream tag that resolves to
+  another commit is fatal and never falls back.
 - **A version bump needs a new pin.** A tag in `versions.env` that differs from its pin fails
   before any fetch. Take the new commit from a trusted record (Software Heritage's snapshot of
   `https://github.com/microsoft/onnxruntime`, or the restored upstream), never from a fork.
@@ -734,14 +734,36 @@ builds therefore fetch every ORT-family source through
   them (owner decision 2026-11-23). The ORT and GenAI rows are derived: `sync_versions.py
   --write` copies their tag and commit from `versions.env` (`ONNXRUNTIME_VERSION`,
   `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` and the GenAI pair), and `--check` fails on a row that
-  differs. A held commit therefore holds the Linux row too.
+  differs. A held commit therefore holds the Linux row too. The first fallback of each row is
+  copied from `tool-pins.env` the same way.
 
 The 2026-11-23 pins were taken from Software Heritage's 2026-11-14 snapshot, before the
 outage: ORT `v1.31.1` = `6af1a932…`, GenAI `v0.19.0` = `d01b2441…`, and the extensions commit
-GenAI's `deps.txt` names. The Windows lane still clones the Microsoft URLs
-(`Build-OnnxFromSource.ps1`, `Build-OnnxGenaiFromSource.ps1`) and fails until it adopts the
-same pins. The fixture suites prove selection and verification with local repositories; they
-do not prove that a fork keeps the commit.
+GenAI's `deps.txt` names. The Windows lane checks the same commits
+(`Invoke-OrtSourceClone`) and falls back in the same order: our mirror, then `ROCm/onnxruntime`
+or `CodeLinaro/onnxruntime-genai`. The fixture suites prove selection and verification with
+local repositories, not that a remote keeps the commit.
+
+### Our mirrors
+
+`tool-pins.env` names them: `ONNXRUNTIME_MIRROR_REPO` and `ONNXRUNTIME_GENAI_MIRROR_REPO`.
+`sync_versions.py --write` puts each in front of its row's forks in `source-pins.txt`. The
+Windows driver passes them to the ORT and GenAI stages as build arguments, and
+`Test-PatchesApplyClean.ps1` reads the ORT one. A stage solved without its key fails.
+
+The owner creates two repositories, public so that CI clones without a token:
+
+| Repository | Mirror of |
+|---|---|
+| `Kataglyphis/onnxruntime` | `microsoft/onnxruntime` |
+| `Kataglyphis/onnxruntime-genai` | `microsoft/onnxruntime-genai` |
+
+Create each with `git clone --mirror <source>` and `git push --mirror` into the empty repository,
+from upstream or, while upstream is gone, from a fork that holds the pinned commit. Keep them
+synced the same way: a scheduled job that runs `git fetch --prune` in the mirror clone and
+`git push --mirror`. Before a bump, check that the mirror has the new tag at the pinned commit:
+`git ls-remote <mirror> refs/tags/<tag>`. A mirror never decides the
+commit: the pin comes from upstream or Software Heritage.
 
 ## Failure messages
 

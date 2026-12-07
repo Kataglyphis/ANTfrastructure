@@ -2511,8 +2511,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON95 — finish ORT 1.31.0's ROCm rollout and consumer API update** [M, ★★].
       Every image carries chain ORT 1.31.0, `:latest-rocm` `05518138…` included (`ONNXRUNTIME_VERSION=v1.31.0` in its
       history; OrchestrANT run 41491524238 installed its MIGraphX wheel, census PASS). Left:
-      1. A real consumer session on the right device: the GPU core and provider on an AMD GPU, not the CPU twin's version.
-      2. Done 2026-11-20: OxidANT f76b7f9 pins `ort` 2.0.0-rc.15 (owner OK), its inference and observant tests green.
+      A real consumer session on the right device: the GPU core and provider on an AMD GPU, not the CPU twin's
+      version. Nothing in source is left; the consumer API update landed in OxidANT f76b7f9.
 
       ORT configure still builds onnx from source: v1.31.0 fails on a found ONNX package with a different protobuf.
 - [ ] **CON96 — the arm64 and riscv64 children without the x86_64 host payload** [S, ★★]. Owner request
@@ -2551,6 +2551,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       superbuild's wall time. The direct-consumption build is also the sharpest
       API-skew probe: if the pinned LiteRT lacks what litert-lm's sources use, the compile fails
       with the missing member visible. Repro: litertlm-harness runs 1-19, Oct 4 2026.
+      Still blocked 2026-12-07: upstream `main`'s `cmake/packages/litert/litert.cmake` still defines
+      `litert_external` unconditionally and has no installed-LiteRT switch.
 - [ ] **CON86 — find why a bind of a branch image opens none of its files** [M, ★]. Since
       2026-10-09 the media fan-in binds `media-core-view` and `media-tvm-view`, which add one
       empty `RUN` layer over each branch image ([failure mode](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
@@ -2935,20 +2937,18 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          mirror (`fill-asset-mirror.sh --apply` with both URLs and SHA256s) before slproweb deletes 4.1.1, and the
          rebuilt base.
 
-- [ ] **CON280 — github.com/microsoft/onnxruntime answers 404** [S, ★★]. Since about 2026-11-17 22:20Z the
-      repository, its API and its release assets are gone, with `onnxruntime-genai` and other Microsoft ONNX repos;
-      third-party reports only, no statement from Microsoft or GitHub; pip and NuGet still serve the packages. Seen in
-      the Windows lane's `patch-drift` job (`Test-PatchesApplyClean.ps1`, every ORT patch `FAIL (clone)`, on e48e46a1
-      and f529753c). Every source build that clones `https://github.com/microsoft/onnxruntime(-genai).git` fails the
-      same way until it returns: the cross chain, the Windows media stages. No local checkout of v1.31.1 exists on the
-      Pi dev host.
-      **Owner decisions 2026-11-18:** (1) once the repos are back, the family keeps private mirrors of the pinned ORT
-      and GenAI tags under Kataglyphis, which source builds try first; (2) until then `Test-PatchesApplyClean.ps1`
-      reports a patch whose upstream answers 404 as `NOT CHECKED`; the incoming warning-only verdict is retained
-      here as history, but required acceptance now fails when this evidence remains missing after exact-commit
-      fallback. The original ORT and GenAI commit/version identities are verified through reviewed ROCm and
-      CodeLinaro transports respectively; maintained private mirrors and independent final-source CI remain open.
-      Done when the mirrors exist and the builds read them.
+- [ ] **CON280 — github.com/microsoft/onnxruntime answers 404** [S, ★★]. Since about 2026-11-17 the repository,
+      its API and its release assets answer 404, with `onnxruntime-genai` and `onnxruntime-extensions`. Every ORT
+      source fetch checks the pinned commit and falls back by commit
+      ([§ Source pins and fork fallback](docs/onnxruntime-single-source.md#source-pins-and-fork-fallback)).
+      **In source (2026-12-07, owner decision):** `tool-pins.env` names our mirrors (`ONNXRUNTIME_MIRROR_REPO`,
+      `ONNXRUNTIME_GENAI_MIRROR_REPO`); they are tried after Microsoft and before the forks on Linux
+      (`source-pins.txt`, derived by `sync_versions.py`), on Windows (`Get-OrtSourceFallbackRepoUrl`, passed by the
+      driver) and in `Test-PatchesApplyClean.ps1`. Left: (1) the owner creates `Kataglyphis/onnxruntime` and
+      `Kataglyphis/onnxruntime-genai` as public mirrors and keeps them synced
+      ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); a private mirror needs a token the builds do
+      not have; (2) a chain and a `patch-drift` run that log `verified from https://github.com/Kataglyphis/…`.
+      Open question: mirror `onnxruntime-extensions` too (GenAI's dependency, now Liquid4All and CodeLinaro only).
 
 
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;

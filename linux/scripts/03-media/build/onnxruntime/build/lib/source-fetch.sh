@@ -54,7 +54,7 @@ _ort_source_by_commit() {
   rm -rf "$dir"
   git init -q "$dir" \
     && git -C "$dir" remote add origin "$url" \
-    && git -C "$dir" fetch -q --depth 1 origin "$commit" \
+    && GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch -q --depth 1 origin "$commit" \
     && git -C "$dir" checkout -q --detach FETCH_HEAD \
     || return 1
   if [ "$tag" != "-" ]; then

@@ -186,6 +186,21 @@ Owner decisions of 2026-12-07.
   `vulkan-dev` and riscv64 `slangc` cases of the runtime gates. Nine new mutation recipes; the stale
   `riscv64-slangc-exempt` one is replaced.
 
+## 2026-12-07 — ORT and GenAI sources fall back to our mirrors before the forks (CON280)
+
+- `tool-pins.env` names `ONNXRUNTIME_MIRROR_REPO` and `ONNXRUNTIME_GENAI_MIRROR_REPO`. `sync_versions.py`
+  puts each first among its `source-pins.txt` row's fallbacks, and `--check` fails a row without it.
+- Windows: `Invoke-PinnedSourceClone` tries a list of fallbacks in order. `Get-OrtSourceFallbackRepoUrl` gives
+  our mirror, then ROCm's or CodeLinaro's fork, and fails a stage solved without the key. The driver passes
+  each key to the stage that clones it; the QNN EP's ORT core takes the same list.
+- `Test-PatchesApplyClean.ps1` tries our mirror, then ROCm's fork, by the pinned commit.
+- Linux commit fetches run with `GIT_TERMINAL_PROMPT=0`, so a mirror that does not exist yet fails instead of
+  asking for a login.
+- This re-keys the Linux media ORT and GenAI build, every Android library stage (the pins sit in
+  `android-sdk`) and the Windows ORT and GenAI stages. The mirrors do not exist yet: the owner creates them
+  ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)).
+- Also in BACKLOG: CON54 re-checked upstream, still blocked; CON95's finished item removed.
+
 ## 2026-12-07 — the arm64 bundle gate decodes a JSON schema on the device (LAI-H2)
 
 - `Test-Arm64Bundle.ps1` gains the step "GenAI llguidance: schema-constrained generate() on the device". The bundle

@@ -88,7 +88,7 @@ for _line in "Generated version snapshot is up to date." \
              "Dependency table is up to date." \
              "Dockerfile ARG defaults match versions.env." \
              "Windows build-script -DefaultValue pins match versions.env." \
-             "ORT source pins match versions.env." \
+             "ORT source pins match the pin files." \
              "Doc version literals match versions.env pins." \
              "Consumer pins match versions.env:"; do
   t_assert_contains "${_ok_out}" "${_line}" "a sub-check that prints nothing green cannot be reddened on purpose"
@@ -159,8 +159,20 @@ t_assert_contains "$(cat "${_e}/windows/scripts/host/Install-Tensorrt.ps1")" \
 
 t_case "check_source_pins — a source-pins.txt commit drifting from versions.env"
 _PINS=linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt
-_red "ORT source pins differ from versions.env:" \
+_red "ORT source pins differ from the pin files:" \
   "${_PINS}" 's/^onnxruntime-genai|\([^|]*\)|[0-9a-f]*|/onnxruntime-genai|\1|0000000000000000000000000000000000000000|/'
+
+t_case "check_source_pins — our mirror must be the first fallback, before the forks"
+_red "ORT source pins differ from the pin files:" "${_PINS}" 's#https://github.com/Kataglyphis/onnxruntime.git ##'
+_red "ORT source pins differ from the pin files:" "${_PINS}" \
+  's#|\(https://github.com/Kataglyphis/onnxruntime-genai.git\) \(https://github.com/Liquid4All/onnxruntime-genai.git\)$#|\2 \1#'
+
+t_case "write_source_pins — puts the tool-pins.env mirror first and keeps every fork"
+_e="$(_farm "${_PINS}")"
+sed -i -e 's#https://github.com/Kataglyphis/onnxruntime.git ##' "${_e}/${_PINS}"
+python3 "${_e}/docs/scripts/sync_versions.py" --write >/dev/null 2>&1
+t_assert_eq "$(sed -n '/^onnxruntime|/p' "${REPO}/${_PINS}")" "$(sed -n '/^onnxruntime|/p' "${_e}/${_PINS}")" \
+  "--write restores the mirror in front of ROCm and Intel, not after them"
 
 t_case "check_source_pins — a missing row fails rather than passing over nothing"
 _red "has 0 rows named onnxruntime, not one" "${_PINS}" '/^onnxruntime|/d'

@@ -170,6 +170,8 @@ ARG ORT_WEBGPU_WINDOWS_DXC_ASSET
 ARG ORT_WEBGPU_WINDOWS_DXC_SHA256
 # tool-pins.env, through the driver; a move means ORT changed its DirectML and the new license needs a read.
 ARG DIRECTML_NUPKG_SHA256
+# tool-pins.env, through the driver: our mirror, the first fallback when Microsoft's repository is gone (CON280).
+ARG ONNXRUNTIME_MIRROR_REPO
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
 RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
@@ -355,6 +357,8 @@ ENV ONNXRUNTIME_GENAI_VERSION="${ONNXRUNTIME_GENAI_VERSION}" `
     ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT="${ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT}"
 # GenAI's .cu kernels through sccache; not SCCACHE_CUDA_LAUNCHER, for OPENCV_CUDA_LAUNCHER's reason.
 ARG GENAI_CUDA_LAUNCHER="1"
+# tool-pins.env, through the driver: our mirror, the first fallback when Microsoft's repository is gone (CON280).
+ARG ONNXRUNTIME_GENAI_MIRROR_REPO
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
 ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"

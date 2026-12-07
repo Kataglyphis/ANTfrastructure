@@ -215,9 +215,22 @@ function Assert-GitSourceCommit {
     if ($LASTEXITCODE -ne 0 -or $actual.Count -ne 1 -or $actual[0] -cne $ExpectedCommit) { throw "ONNX source commit mismatch: expected $ExpectedCommit, got $($actual -join ' ')." }
 }
 
+# Each fallback in order, by the pinned commit; the last failure is the one reported.
+function Invoke-PinnedSourceFallback {
+    param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string[]]$FallbackRepoUrl, [Parameter(Mandatory)][string]$ExpectedCommit)
+    $fallback = $null
+    foreach ($url in $FallbackRepoUrl) {
+        Write-Warning "Fetching the pinned commit $ExpectedCommit from $url."
+        Reset-SourceBuildDirectory -Path $SourceDir
+        $fallback = Get-GitPinnedFetchResult -RepoUrl $url -SourceDir $SourceDir -Commit $ExpectedCommit -Recursive
+        if ($fallback.ExitCode -eq 0) { return }
+    }
+    throw "Pinned ONNX fallback failed (exit $($fallback.ExitCode)): $(($fallback.Output | Select-Object -Last 10) -join [Environment]::NewLine)"
+}
+
 function Invoke-PinnedSourceClone {
     param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$RepoUrl,
-        [Parameter(Mandatory)][string]$FallbackRepoUrl, [Parameter(Mandatory)][string]$Ref,
+        [Parameter(Mandatory)][string[]]$FallbackRepoUrl, [Parameter(Mandatory)][string]$Ref,
         [Parameter(Mandatory)][AllowEmptyString()][string]$ExpectedCommit,
         [Parameter(Mandatory)][int]$MaxAttempts, [Parameter(Mandatory)][int]$InitialDelaySeconds)
     Assert-GitCommitPin -ExpectedCommit $ExpectedCommit
@@ -225,15 +238,23 @@ function Invoke-PinnedSourceClone {
         $null = Invoke-GitClone -RepoUrl $RepoUrl -Tag $Ref -SourceDir $SourceDir -Recursive `
             -MaxAttempts $MaxAttempts -InitialDelaySeconds $InitialDelaySeconds
     } catch {
-        Write-Warning "Primary ONNX clone failed; fetching the pinned commit from $FallbackRepoUrl. Original failure: $($_.Exception.Message)"
-        Reset-SourceBuildDirectory -Path $SourceDir
-        $fallback = Get-GitPinnedFetchResult -RepoUrl $FallbackRepoUrl -SourceDir $SourceDir -Commit $ExpectedCommit -Recursive
-        if ($fallback.ExitCode -ne 0) {
-            throw "Pinned ONNX fallback failed (exit $($fallback.ExitCode)): $(($fallback.Output | Select-Object -Last 10) -join [Environment]::NewLine)"
-        }
+        Write-Warning "Primary ONNX clone failed; trying $($FallbackRepoUrl.Count) fallback(s). Original failure: $($_.Exception.Message)"
+        Invoke-PinnedSourceFallback -SourceDir $SourceDir -FallbackRepoUrl $FallbackRepoUrl -ExpectedCommit $ExpectedCommit
     }
     Assert-GitSourceCommit -SourceDir $SourceDir -ExpectedCommit $ExpectedCommit
     return $true
+}
+
+# Our mirror from tool-pins.env first, then the fork that served the pin before it existed (CON280).
+function Get-OrtSourceFallbackRepoUrl {
+    param([ValidateSet('onnxruntime', 'onnxruntime-genai')][string]$Name = 'onnxruntime')
+    $spec = @{
+        'onnxruntime'       = @{ Key = 'ONNXRUNTIME_MIRROR_REPO'; Fork = 'https://github.com/ROCm/onnxruntime.git' }
+        'onnxruntime-genai' = @{ Key = 'ONNXRUNTIME_GENAI_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-genai.git' }
+    }[$Name]
+    $mirror = [Environment]::GetEnvironmentVariable($spec.Key)
+    if ([string]::IsNullOrWhiteSpace($mirror)) { throw "$($spec.Key) is unset: the driver passes it from tool-pins.env" }
+    return @($mirror, $spec.Fork)
 }
 
 function Assert-OrtSourcePin {
@@ -256,7 +277,7 @@ function Invoke-OrtSourceClone {
         [Parameter(Mandatory)][string]$Version,
         [Parameter(Mandatory)][AllowEmptyString()][string]$ExpectedCommit,
         [string]$RepoUrl = 'https://github.com/microsoft/onnxruntime.git',
-        [string]$FallbackRepoUrl = 'https://github.com/ROCm/onnxruntime.git',
+        [string[]]$FallbackRepoUrl = (Get-OrtSourceFallbackRepoUrl),
         [ValidateSet('VERSION_NUMBER', 'VERSION_INFO')][string]$VersionFile = 'VERSION_NUMBER',
         [int]$MaxAttempts = 3, [int]$InitialDelaySeconds = 10
     )
@@ -3069,6 +3090,7 @@ Export-ModuleMember -Function @(
     'Invoke-ShieldedNative',
     'Invoke-GitClone',
     'Invoke-OrtSourceClone',
+    'Get-OrtSourceFallbackRepoUrl',
     'Invoke-PinnedSourceClone',
     'Assert-OrtSourcePin',
     'Assert-OrtSourceIdentity',

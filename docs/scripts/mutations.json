@@ -64922,10 +64922,50 @@
  {
   "id": "windows-lane.ort-source-fallback-status",
   "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
-  "find": "$fallback.ExitCode -ne 0",
-  "replace": "$false",
+  "find": "if ($fallback.ExitCode -eq 0) { return }",
+  "replace": "if ($true) { return }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
   "why": "A failed recursive source transport cannot become a successful clone."
+ },
+ {
+  "id": "windows-lane.ort-source-fallback-loop",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "foreach ($url in $FallbackRepoUrl) {",
+  "replace": "foreach ($url in @($FallbackRepoUrl[0])) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A missing mirror must not end the recovery while a later fallback still serves the pinned commit."
+ },
+ {
+  "id": "windows-lane.ort-source-mirror-first",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "return @($mirror, $spec.Fork)",
+  "replace": "return @($spec.Fork)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "Our mirror from tool-pins.env is the first fallback; without it the build never tries it."
+ },
+ {
+  "id": "windows-lane.ort-source-mirror-required",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ([string]::IsNullOrWhiteSpace($mirror)) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A stage solved without the mirror key must fail, not clone with an empty URL."
+ },
+ {
+  "id": "windows-lane.genai-mirror-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": " + (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'ONNXRUNTIME_GENAI_MIRROR_REPO'))",
+  "replace": ")",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The GenAI stage reads its mirror only from the build argument the driver passes."
+ },
+ {
+  "id": "windows-lane.ort-mirror-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "-Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'))",
+  "replace": "-Name 'DIRECTML_NUPKG_SHA256'))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The ORT stage reads its mirror only from the build argument the driver passes."
  },
  {
   "id": "windows-lane.ort-source-native-status",
@@ -65250,10 +65290,26 @@
  {
   "id": "windows-lane.ort-patch-tagless-commit",
   "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
-  "find": "$fallback = @{ Url = $Spec.FallbackUrl; Ref = $Spec.ExpectedCommit }",
-  "replace": "$fallback = @{ Url = $Spec.FallbackUrl; Ref = $Spec.Ref }",
+  "find": "$fallback = @{ Url = $url; Ref = $Spec.ExpectedCommit }",
+  "replace": "$fallback = @{ Url = $url; Ref = $Spec.Ref }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
   "why": "The mirror is keyed by the original full commit and need not carry the upstream release tag."
+ },
+ {
+  "id": "windows-lane.ort-patch-fallback-loop",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "foreach ($url in @($Spec.FallbackUrl)) {",
+  "replace": "foreach ($url in @(@($Spec.FallbackUrl)[0])) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Patch drift must try the fork when our mirror does not answer."
+ },
+ {
+  "id": "windows-lane.ort-patch-mirror-first",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "@($Refs.ONNXRUNTIME_MIRROR, 'https://github.com/ROCm/onnxruntime.git')",
+  "replace": "@('https://github.com/ROCm/onnxruntime.git')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Patch drift reads the sources the build reads, our mirror first."
  },
  {
   "id": "windows-lane.ort-patch-sparse-input",
@@ -65282,8 +65338,8 @@
  {
   "id": "windows-lane.ort-patch-primary-first",
   "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
-  "find": "        if ($result.Error) {\n",
-  "replace": "        if ($true) {\n",
+  "find": "            if (-not $result.Error) { break }\n",
+  "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
   "why": "A healthy checked primary release must not depend on an unnecessary fallback."
  },
@@ -65338,16 +65394,16 @@
  {
   "id": "windows-lane.genai-source-unconditional",
   "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
-  "find": "Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxGenAiVersion -ExpectedCommit $env:ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT `\n    -RepoUrl 'https://github.com/microsoft/onnxruntime-genai.git' -FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-genai.git' -VersionFile 'VERSION_INFO' | Out-Null",
-  "replace": "if ($false) {\nInvoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxGenAiVersion -ExpectedCommit $env:ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT `\n    -RepoUrl 'https://github.com/microsoft/onnxruntime-genai.git' -FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-genai.git' -VersionFile 'VERSION_INFO' | Out-Null\n}",
+  "find": "Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxGenAiVersion -ExpectedCommit $env:ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT `\n    -RepoUrl 'https://github.com/microsoft/onnxruntime-genai.git' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-genai) -VersionFile 'VERSION_INFO' | Out-Null",
+  "replace": "if ($false) {\nInvoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxGenAiVersion -ExpectedCommit $env:ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT `\n    -RepoUrl 'https://github.com/microsoft/onnxruntime-genai.git' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-genai) -VersionFile 'VERSION_INFO' | Out-Null\n}",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
   "why": "The pinned clone must execute unconditionally before patches and configure."
  },
  {
   "id": "windows-lane.genai-source-mirror-owner",
-  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
-  "find": "https://github.com/CodeLinaro/onnxruntime-genai.git",
-  "replace": "https://github.com/microsoft/onnxruntime-genai.git",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Fork = 'https://github.com/CodeLinaro/onnxruntime-genai.git'",
+  "replace": "Fork = 'https://github.com/microsoft/onnxruntime-genai.git'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
   "why": "Recovery must use the reviewed reachable fork rather than repeat the unavailable primary transport."
  },
@@ -68730,10 +68786,18 @@
  {
   "id": "version-snapshot.source-pins-commit",
   "target": "docs/scripts/source_pins.py",
-  "find": "        want = [fields[0], versions[tag_key], versions[commit_key], *fields[3:]]",
-  "replace": "        want = [fields[0], versions[tag_key], fields[2], *fields[3:]]",
+  "find": "    return [fields[0], versions[tag_key], versions[commit_key], \" \".join([mirror, *forks]), *fields[4:]]",
+  "replace": "    return [fields[0], versions[tag_key], fields[2], \" \".join([mirror, *forks]), *fields[4:]]",
   "test": "bash linux/scripts/tests/test-version-snapshot.sh",
   "why": "the commit is the source's identity, so a row that checks only the tag can fetch other bytes"
+ },
+ {
+  "id": "version-snapshot.source-pins-mirror-first",
+  "target": "docs/scripts/source_pins.py",
+  "find": "    return [fields[0], versions[tag_key], versions[commit_key], \" \".join([mirror, *forks]), *fields[4:]]",
+  "replace": "    return [fields[0], versions[tag_key], versions[commit_key], fields[3], *fields[4:]]",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "our mirror is the first fallback only because the pin files put it there; a row without it never tries it"
  },
  {
   "id": "version-snapshot.source-pins-missing-row",
