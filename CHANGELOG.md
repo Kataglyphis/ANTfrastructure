@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — One C++ header turns a path into UTF-8 in every consumer
+
+- `shared/native/utf8_path.hpp` (asset `utf8-path-native`) holds BeschleunigerBallett's
+  `utf8PathText`, `utf8PathBytes` and `narrowPath`, which AccelerANTgine needs for GLib and its log.
+  `test-utf8-path.sh` compiles it as C++17 and C++23 and holds four mutations.
+
 ## 2026-12-07 — One C++ header finds a program's files in every consumer
 
 - `shared/native/install_paths.hpp` (asset `install-paths-native`) merges BeschleunigerBallett's

@@ -72270,5 +72270,37 @@
   "replace": "if (part == \"..\") { continue; }",
   "test": "bash linux/scripts/tests/test-install-paths.sh",
   "why": "A resource fragment with .. must not leave the install tree."
+ },
+ {
+  "id": "lib.utf8-path-text",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "    const auto text = path.u8string();\n    return std::string(text.begin(), text.end());",
+  "replace": "    return std::string();",
+  "test": "bash linux/scripts/tests/test-utf8-path.sh",
+  "why": "A path's text must be its UTF-8 spelling, never empty or truncated."
+ },
+ {
+  "id": "lib.utf8-path-bytes",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "for (const auto unit : text) { bytes.push_back(static_cast<std::uint8_t>(unit)); }",
+  "replace": "for (const auto unit : text) { bytes.insert(bytes.begin(), static_cast<std::uint8_t>(unit)); }",
+  "test": "bash linux/scripts/tests/test-utf8-path.sh",
+  "why": "The bytes a bridge receives must keep the path's order."
+ },
+ {
+  "id": "lib.utf8-path-generic",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "const auto text = path.generic_u8string();",
+  "replace": "const auto text = path.filename().u8string();",
+  "test": "bash linux/scripts/tests/test-utf8-path.sh",
+  "why": "The generic text names the whole path, not only its last part."
+ },
+ {
+  "id": "lib.utf8-path-narrow",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "#else\n    return path.string();",
+  "replace": "#else\n    return std::nullopt;",
+  "test": "bash linux/scripts/tests/test-utf8-path.sh",
+  "why": "On a UTF-8 platform every path has a narrow name; none would make every open fail."
  }
 ]

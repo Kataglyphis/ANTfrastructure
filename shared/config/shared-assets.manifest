@@ -36,6 +36,7 @@ flutter-web-htaccess | linux/webserver/templates/flutter-web.htaccess    | web/.
 ort-plugin-registration-python | shared/python/ort_plugin_eps.py | runtime_support/ort_plugin_eps.py | exact |
 ort-plugin-registration-native | shared/native/ort_plugin_eps.hpp | runtime_support/ort_plugin_eps.hpp | exact |
 install-paths-native | shared/native/install_paths.hpp | runtime_support/install_paths.hpp | exact |
+utf8-path-native | shared/native/utf8_path.hpp | runtime_support/utf8_path.hpp | exact |
 ort-plugin-registration-rust | shared/rust/ort_plugin_eps.rs | runtime_support/ort_plugin_eps.rs | exact |
 loaded-module-rust | shared/rust/loaded_module.rs | runtime_support/loaded_module.rs | exact |
 isolated-helper-rust | shared/rust/isolated_helper.rs | runtime_support/isolated_helper.rs | exact |

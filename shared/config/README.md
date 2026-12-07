@@ -356,3 +356,8 @@ folder and the install root beside it. The consumer names the marker folder, suc
 That root comes before the working directory. It also gives the per-user cache and log folders:
 `%LOCALAPPDATA%` on Windows, XDG elsewhere. A relative XDG value counts as unset. The consumer
 passes its app name. `test-install-paths.sh` checks it as C++17 with fatal warnings.
+
+`utf8-path-native` turns a path into UTF-8 text or bytes, for a log line, GLib or a Rust bridge.
+On Windows `path::string()` gives the ANSI code page instead, and without exceptions MSVC aborts on
+a name that code page cannot hold. `narrow_path` gives that ANSI name only when it exists, for an
+API that takes `char` only. `test-utf8-path.sh` checks it as C++17 and C++23.
