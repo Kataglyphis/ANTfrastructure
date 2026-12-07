@@ -2709,9 +2709,10 @@ The web output carries ORT's `LICENSE` and `ThirdPartyNotices.txt` from the sour
 The collector skips the `*.mjs.bak` copy each loader leaves. A site stages the output with
 [`stage-ort-web.py`](docs-sites.md#staging-ort-web-for-an-app).
 
-Each flavor's runtime JSON is itself hash-bound to the schema-2 receipt.
-Verification requires both complete flavors and the current five runtime/probe
-companions. `web-wasm-cache.sh` additionally binds the full payload and eleven direct
+Each flavor's runtime JSON is hash-bound to the schema-3 receipt. The CPU and
+JSEP passes add their own entries. Each holds its flags, its CMake cache hash, its
+wasm and its loader. Neither has a factory probe. Verify needs both core builds,
+both flavors when they are on, and the five runtime and probe files. `web-wasm-cache.sh` additionally binds the full payload and eleven direct
 recipe files, validates copied bytes and keeps internal cache markers out of the
 delivered output. Missing/altered receipts, changed recipes and old marker-only
 pools require a fresh build; nonregular trees fail before reset. These checks

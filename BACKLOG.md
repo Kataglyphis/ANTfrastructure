@@ -1823,7 +1823,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       WebGPU builds' hashes from `ort-webgpu-wasm.json` and refuses a mismatch
       ([docs-sites.md](docs/docs-sites.md#staging-ort-web-for-an-app)). In source for the next media build: the
       collector drops the loaders' `*.mjs.bak`, and ORT's `LICENSE` and `ThirdPartyNotices.txt` go beside the
-      wasm. The CPU and JSEP receipts are CON306. The real staging with the `ort.*.mjs` bundles runs in an amd64
+      wasm. The CPU and JSEP receipts are in source (CON306). The real staging with the `ort.*.mjs` bundles runs in an amd64
       job; the Pi run had none (`--no-js-bundles`).
       **Original handoff:** `rebuild-sequence-37` passed amd64 media/android, then exited 1 on
       arm64 at 2026-11-09T08:04:35Z; the repaired recovery below supersedes that failed run.
@@ -1903,12 +1903,12 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only `$ORIGIN` or nothing.
       Left: the next chain's `:latest` passes it on all three arches. `:latest-nvidia` and `:latest-rocm` were not
       probed, so a CUDA or ROCm library with such an entry would first show in their runtime smoke.
-- [ ] **CON306 — receipts for the CPU and JSEP web builds** [M, ★★]. `ort-webgpu-wasm.json` proves only the
-      two WebGPU flavors, so `stage-ort-web.py` hashes the CPU and JSEP bytes itself and writes `"receipt": null`.
-      Record each core pass's product, loader and configured flags at build time, in a receipt the cache seal
-      binds, and let the stager take its hashes from it. Not small: `ort-webgpu-wasm-proof.py`'s schema, its
-      complete-flavor rule, the cache identity and their suites change together, and the media stage re-keys.
-      Done when the stager's manifest has a receipt for every build it stages.
+- [ ] **CON306 — receipts for the CPU and JSEP web builds; prove them on a media build** [S, ★★]. In source since
+      2026-12-07: `40-build-wasm.sh` records the CPU and JSEP passes in the schema 3 `ort-webgpu-wasm.json` (flags,
+      CMake cache hash, wasm and loader, no factory probe), the proof and the cache seal require both, and
+      `stage-ort-web.py` refuses a build without its receipt ([docs-sites.md](docs/docs-sites.md#staging-ort-web-for-an-app)).
+      The media stage re-keys. Done when the next amd64 media build's web output passes `--verify-delivery` and the
+      stager stages all four builds from it.
 
 - [ ] **CON202 — investigate locked detector failure on WSL gfx1036 with MIGraphX** [L, ★★★].
       On 2026-10-31 the cached Linux x64 `:latest-rocm` image digest

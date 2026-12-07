@@ -44680,7 +44680,7 @@
  {
   "id": "lib.onnx-wasm-proof-receipt-identity",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
-  "find": "if (receipt.get(\"schema_version\") != 2 or receipt.get(\"source\") != source_identity(args)\n            or receipt.get(\"config\") != args.config):",
+  "find": "if (receipt.get(\"schema_version\") != SCHEMA or receipt.get(\"source\") != source_identity(args)\n            or receipt.get(\"config\") != args.config):",
   "replace": "if False:",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
   "why": "Both flavor records must belong to the requested source and configuration."
@@ -44688,7 +44688,7 @@
  {
   "id": "lib.onnx-wasm-proof-both-flavors",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
-  "find": "(complete and set(phases) != set(FLAVORS))",
+  "find": "(complete and set(phases) != set(required_builds(args)))",
   "replace": "False",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
   "why": "One successful flavor cannot complete the requested pair."
@@ -44736,26 +44736,18 @@
  {
   "id": "lib.onnx-wasm-proof-product-digest",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
-  "find": "return {\"path\": wasm.name, \"sha256\": digest,",
-  "replace": "return {\"path\": wasm.name, \"sha256\": \"0\" * 64,",
+  "find": "product = {\"path\": wasm.name, \"sha256\": digest,",
+  "replace": "product = {\"path\": wasm.name, \"sha256\": \"0\" * 64,",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
   "why": "Receipts retain the real compiled module digest."
  },
  {
   "id": "lib.onnx-wasm-proof-disabled-payload",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
-  "find": "if (args.prefix / RECEIPT).exists() or any(args.prefix.glob(\"ort-wasm-simd-threaded.asyncify.*\")) or any(args.prefix.glob(\"ort-wasm-simd-threaded.jspi.*\")):",
+  "find": "if args.flavors != \"true\" and any(any(args.prefix.glob(stem(flavor) + \".*\")) for flavor in FLAVORS):",
   "replace": "if False:",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
   "why": "Disabled flavors cannot retain an earlier plugin payload."
- },
- {
-  "id": "lib.onnx-wasm-proof-any-wasm",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
-  "find": "if not any(args.prefix.glob(\"*.wasm\")):",
-  "replace": "if False:",
-  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
-  "why": "A skipped empty output cannot seal a shared cache."
  },
  {
   "id": "lib.onnx-wasm-proof-roster",
@@ -49968,7 +49960,7 @@
  {
   "id": "probe.wasm-webgpu-loader-digest",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
-  "find": "\"loader\": {\"path\": loader.name, \"sha256\": loader_digest}",
+  "find": "\"loader\": {\"path\": loader.name, \"sha256\": file_digest(loader)}",
   "replace": "\"loader\": {\"path\": loader.name, \"sha256\": \"0\" * 64}",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
   "why": "The compiled receipt binds the exact MJS loader as well as the WASM bytes."
@@ -50032,8 +50024,8 @@
  {
   "id": "probe.wasm-webgpu-mit-product-binding",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
-  "find": "\"probe_license\": probe_license(prefix)",
-  "replace": "\"probe_license\": {}",
+  "find": "product[\"probe_license\"] = probe_license(prefix)",
+  "replace": "product[\"probe_license\"] = {}",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
   "why": "Both compiled flavor receipts bind the actual original notice bytes."
  },
@@ -67530,8 +67522,8 @@
  {
   "id": "docs-site.ort-web-receipt-required",
   "target": "linux/scripts/lib/stage-ort-web.py",
-  "find": "        if build in RECEIPT_REQUIRED:",
-  "replace": "        if False:",
+  "find": "    if phase is None:\n        raise StageError(f\"build {build}: the receipt has no {flavor} flavor\")",
+  "replace": "    if phase is None:\n        return {}, set()",
   "test": "bash linux/scripts/tests/test-stage-ort-web.sh",
   "why": "a WebGPU build without a receipt flavor is refused, not staged as receipt-less"
  },
@@ -73574,5 +73566,53 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
   "why": "without its per-file mount the CPU RUN cannot find the patch"
+ },
+ {
+  "id": "lib.onnx-wasm-proof-core-flags",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
+  "find": "jsep = \"ON\" if flavor == \"jsep\" else \"OFF\"",
+  "replace": "jsep = \"ON\"",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
+  "why": "a CPU pass configured with JSEP must not pass as the CPU build"
+ },
+ {
+  "id": "lib.onnx-wasm-proof-core-builds-required",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
+  "find": "return CORE + (FLAVORS if args.flavors == \"true\" else ())",
+  "replace": "return FLAVORS if args.flavors == \"true\" else ()",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
+  "why": "a complete receipt must name the CPU and JSEP builds, or the stager hashes them unproven"
+ },
+ {
+  "id": "lib.onnx-wasm-proof-core-no-runtime",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
+  "find": "            if \"runtime\" in phase:\n                raise",
+  "replace": "            if False:\n                raise",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
+  "why": "a core build has no factory probe, so a runtime claim on it is foreign"
+ },
+ {
+  "id": "lib.onnx-wasm-pass-cpu-receipt",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "record_wasm_receipt \"Pass 1: SIMD + Threads\" cpu\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the CPU pass must leave its receipt"
+ },
+ {
+  "id": "lib.onnx-wasm-pass-jsep-receipt",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "record_wasm_receipt \"Pass 2: JSEP (WebGPU/WebNN)\" jsep\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the JSEP pass must leave its receipt"
+ },
+ {
+  "id": "lib.onnx-wasm-pass-required-receipt",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "    if [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then return \"${status}\"; fi\n    warn \"$1: no valid compiled-product receipt",
+  "replace": "    warn \"$1: no valid compiled-product receipt",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "ORT_WEB_REQUIRED=1 must stop on a pass without a receipt, not warn"
  }
 ]

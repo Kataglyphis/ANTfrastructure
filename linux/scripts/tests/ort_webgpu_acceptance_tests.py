@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import ort_webgpu_media_tests as fixture
-from wasm_proof_fixture import create_flavor, install_node_fixture
+from wasm_proof_fixture import BUILDS, create_flavor, install_node_fixture
 
 acceptance = fixture.media.runtime.delivery.source_api("03-media/runtime/ort_webgpu_acceptance.py", ("prove_acceptance", "main"))
 wasm = fixture.media.runtime.delivery.source_api("03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-proof.py",
@@ -30,7 +30,7 @@ class AcceptanceTests(unittest.TestCase):
         self.args.wasm_prefix = self.native.root / "WASM products"
         node = install_node_fixture(self.native.root / "node bin")
         self.enterContext(patch.dict(os.environ, {"PATH": str(node) + os.pathsep + os.environ["PATH"]}))
-        for flavor in ("asyncify", "jspi"):
+        for flavor in BUILDS:
             cmake = self.native.root / flavor
             create_flavor(cmake, self.args.wasm_prefix, flavor)
             args = acceptance.wasm_arguments(self.args)
@@ -109,7 +109,7 @@ class AcceptanceTests(unittest.TestCase):
         receipt = json.loads(path.read_text())
         del receipt["flavors"]["jspi"]
         path.write_text(json.dumps(receipt))
-        with self.assertRaisesRegex(ValueError, "both requested flavors"):
+        with self.assertRaisesRegex(ValueError, "the requested builds"):
             acceptance.prove_acceptance(self.args)
         self.runner.assert_not_called()
         self.assertFalse(self.args.work_dir.exists())

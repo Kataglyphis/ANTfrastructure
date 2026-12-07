@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The CPU and JSEP web builds get receipts, and the stager takes every hash from one
+
+- `40-build-wasm.sh` records the CPU and JSEP passes in `ort-webgpu-wasm.json`, now schema 3: their six
+  configured flags, the CMake cache hash, the wasm and the loader. They run no factory probe, and a runtime
+  claim on one is refused. One `record_wasm_receipt` serves all four passes; `ORT_WEB_REQUIRED=1` stops on a
+  pass without a receipt, otherwise the shared cache stays unaccepted.
+- The proof, the cache seal and `--verify-delivery` require both core builds, plus both WebGPU flavors when
+  they are enabled. With them disabled the receipt names exactly CPU and JSEP.
+- `stage-ort-web.py` takes schema 3 only and refuses any build without its receipt (CON306). The media stage
+  re-keys; the next amd64 media build is the proof.
+
 ## 2026-12-07 — ORT's 4-bit MatMulNBits gets a null scale pointer on riscv64 RVV: patched
 
 - Root cause of CON219, read from the pinned v1.31.1 `matmul_nbits.cc`: `UseSharedPrePackedBuffers`
