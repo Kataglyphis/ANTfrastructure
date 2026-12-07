@@ -1465,9 +1465,14 @@ pinned to the version scoop served at the time: a no-op for the next rebuild, a 
 one after. **Bump deliberately**, then re-run
 `windows\scripts\tests\Test-PatchesApplyClean.ps1` against the rebuilt base.
 
-Everything else `Install-ScoopTools.ps1` installs (7zip, nano, cppcheck, nsis, uv, nuget, zlib,
-openssl, pkg-config, make, gawk) floats on purpose: the build only *invokes* those. Move a package
-into the pinned block the moment it starts linking into a shipped binary. sccache is the exception
+The tools the build only invokes are pinned too. `windows/scripts/host/scoop-pins.json` names
+each scoop package, its version key and one SHA256 key per file its manifest downloads.
+`Install-ScoopTools.ps1` installs `<app>@<version>`, then hashes what scoop left in its cache
+(`<app>#<version>#*`) and fails unless the set equals the pins. The driver forwards every key
+from the same file. OpenSSL alone follows scoop's manifest, which scoop hash-checks: slproweb
+deletes superseded installers, so a pin would 404. NSIS is not in base; the final stage installs
+the pinned one. `custom.scoop` moves a version and `bump_versions.py spec_scoop` its SHA256 keys,
+each after the manifest's own hash matches the download. sccache is the exception
 in a different direction: pinned (for a cache FEATURE, not output) and installed by
 `Install-RustToolchain.ps1` from the official released 0.18.0 zip into `CARGO_BIN`; the source
 build is retired ([`windows-build-resources.md`](windows-build-resources.md)
@@ -1476,7 +1481,8 @@ lanes move independently.
 
 Two things still float by design and cannot be pinned the same way: the **MSVC toolset** inside VS
 major 18 (Install-Vs.ps1 uses the `aka.ms/vs/18/release` channel, which refreshes within the major)
-and scoop's floating block. That is what the manifest is for:
+and OpenSSL. That is what the manifest is for, and its `scoopApps` lists every scoop app's
+installed version:
 
 ```pwsh
 # in any image built after 2026-08-07

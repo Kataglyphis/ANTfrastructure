@@ -72990,5 +72990,229 @@
   "replace": "cache_root=\"${!cache_name:-${TMPDIR:-/tmp}}/${tool}-${version}\"",
   "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
   "why": "a fetch into TMPDIR is a scratch leftover that failed three suites on every CI runner without the pinned ShellCheck"
+ },
+ {
+  "id": "lib.cpack-nsis-versionless-key",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY \"${PROJECT_NAME}\")",
+  "replace": "set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY \"${PROJECT_NAME}-${PROJECT_VERSION}\")",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "every version gets its own uninstall key, so an upgrade leaves the old install registered beside the new one"
+ },
+ {
+  "id": "lib.cpack-nsis-default-on",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "set(KGCPACK_NSIS_DEFAULT ON)",
+  "replace": "set(KGCPACK_NSIS_DEFAULT OFF)",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "a CMake repo that names no NSIS_DEFAULT silently stops shipping its setup"
+ },
+ {
+  "id": "lib.cpack-nsis-default-honoured",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "    if(ENABLE_NSIS_PACKAGING)\n      set(CPACK_GENERATOR \"NSIS;ZIP\")\n    endif()\n",
+  "replace": "    set(CPACK_GENERATOR \"NSIS;ZIP\")\n",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "NSIS_DEFAULT OFF still builds a setup, so the switch is decoration"
+ },
+ {
+  "id": "lib.cpack-nsis-license-page-used",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "set(CPACK_RESOURCE_FILE_LICENSE \"${_kgcpack_license_page}\")",
+  "replace": "set(CPACK_RESOURCE_FILE_LICENSE \"${KGCPACK_LICENSE_FILE}\")",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "the NSIS licence page drops the MSVC runtime notice the package carries"
+ },
+ {
+  "id": "lib.cpack-nsis-license-page-notice",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "file(WRITE \"${_page}\" \"${_license_text}\\n\\n${_notice_text}\")",
+  "replace": "file(WRITE \"${_page}\" \"${_license_text}\")",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "the combined page loses the runtime notice in both NSIS and WiX"
+ },
+ {
+  "id": "lib.cpack-nsis-path-check-wired",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "    list(APPEND CPACK_PRE_BUILD_SCRIPTS \"${_KATAGLYPHIS_NSIS_PATH_CHECK}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "makensis meets a long staged path with no name for it, mid-package"
+ },
+ {
+  "id": "lib.cpack-nsis-path-check-limit",
+  "target": "cmake/CPackNsisPathCheck.cmake",
+  "find": "GREATER_EQUAL 260",
+  "replace": "GREATER_EQUAL 261",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "a path of exactly 260 characters passes the check and fails makensis"
+ },
+ {
+  "id": "lib.cpack-nsis-path-check-nsis-only",
+  "target": "cmake/CPackNsisPathCheck.cmake",
+  "find": "if(NOT CPACK_GENERATOR STREQUAL \"NSIS\")\n  return()\nendif()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "the long-path refusal stops the ZIP and WiX packages too"
+ },
+ {
+  "id": "lib.cpack-nsis-sign-uninstaller",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "\\n!uninstfinalize '${_cmd}' = 0\\n\")",
+  "replace": "\\n\")",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "the uninstaller written into the setup ships unsigned"
+ },
+ {
+  "id": "lib.cpack-nsis-sign-stops",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "!finalize '${_cmd}' = 0\\n!uninstfinalize '${_cmd}' = 0\\n",
+  "replace": "!finalize '${_cmd}'\\n!uninstfinalize '${_cmd}'\\n",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "a failed signature no longer stops makensis, so an unsigned setup ships"
+ },
+ {
+  "id": "lib.cpack-nsis-sign-quotes",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "\"X\\\\\\\"!include '${_nsh}'\\\\\\\"\"",
+  "replace": "\"X\\\"!include '${_nsh}'\\\"\"",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "CPackConfig.cmake drops the quotes, so makensis splits the /X argument and never includes the signing header"
+ },
+ {
+  "id": "lib.cpack-nsis-sign-absolute",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "  if(NOT IS_ABSOLUTE \"${pfx}\")\n",
+  "replace": "  if(FALSE)\n",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "a relative PFX resolves against makensis's directory at package time, not the caller's"
+ },
+ {
+  "id": "windows-lane.download-user-agent-param",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "$wc = New-DownloadWebClient -UserAgent $UserAgent -Headers $Headers",
+  "replace": "$wc = New-DownloadWebClient -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -Headers $Headers",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.DownloadUserAgent.Tests.ps1",
+  "why": "-UserAgent is accepted and ignored, so SourceForge still serves its HTML page"
+ },
+ {
+  "id": "windows-lane.download-user-agent-header",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "$wc.Headers.Add('User-Agent', $UserAgent)",
+  "replace": "$wc.Headers.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.DownloadUserAgent.Tests.ps1",
+  "why": "the WebClient always sends the browser agent, whatever the caller asked for"
+ },
+ {
+  "id": "windows-lane.download-user-agent-default",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "[ValidateNotNullOrEmpty()][string]$UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'",
+  "replace": "[ValidateNotNullOrEmpty()][string]$UserAgent = 'kataglyphis-build'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.DownloadUserAgent.Tests.ps1",
+  "why": "every other download loses the browser agent the CDNs that sniff it expect"
+ },
+ {
+  "id": "windows-lane.nsis-install-user-agent",
+  "target": "windows/scripts/host/Install-Nsis.ps1",
+  "find": "-UserAgent 'kataglyphis-build' -ExpectSignature PK",
+  "replace": "-ExpectSignature PK",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Install.Tests.ps1",
+  "why": "SourceForge answers the browser agent with HTML, so the NSIS RUN fails on every try"
+ },
+ {
+  "id": "windows-lane.nsis-install-sha-in-download",
+  "target": "windows/scripts/host/Install-Nsis.ps1",
+  "find": "-ExpectSignature PK -ExpectedSha256 $ZipSha256",
+  "replace": "-ExpectSignature PK",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Install.Tests.ps1",
+  "why": "the NSIS zip is installed without its versions.env SHA256"
+ },
+ {
+  "id": "windows-lane.scoop-pin-hash-compared",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "if ($mismatch.Count -ne 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "a tool whose download changed under its pin installs without a word"
+ },
+ {
+  "id": "windows-lane.scoop-pin-hash-own-version",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "$_.Name.StartsWith(\"$App#$Version#\", [StringComparison]::Ordinal)",
+  "replace": "$_.Name.StartsWith(\"$App#\", [StringComparison]::Ordinal)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "another version's or app's cached download counts toward the pin"
+ },
+ {
+  "id": "windows-lane.scoop-pin-hash-needs-download",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "if ($files.Count -eq 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "an install that left nothing to hash passes as verified"
+ },
+ {
+  "id": "windows-lane.scoop-pin-sha-format",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "if ($value -notmatch '^[0-9a-fA-F]{64}$')",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "a truncated SHA256 pin reaches the comparison and fails as a mismatch, naming no key"
+ },
+ {
+  "id": "windows-lane.scoop-pin-version-required",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "if ([string]::IsNullOrWhiteSpace($version)) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "an ARG the driver forgot installs scoop's current manifest as app@ instead of failing"
+ },
+ {
+  "id": "windows-lane.scoop-pin-install-hashed",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "    Assert-ScoopDownloadSha256 -CacheDir $CacheDir -App $value.App -Version $value.Version -Expected $value.Sha256\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the pinned versions install, but no download is checked against its SHA256"
+ },
+ {
+  "id": "windows-lane.scoop-only-openssl-floats",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "Install-ScoopPackage -Package 'main/openssl'\n",
+  "replace": "Install-ScoopPackage -Package 'main/openssl'\nInstall-ScoopPackage -Package 'main/ripgrep'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "a tool slips back onto the floating manifest"
+ },
+ {
+  "id": "windows-lane.scoop-pins-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "-BuildArgs ($scoopPinArgs + @{",
+  "replace": "-BuildArgs (@{} + @{",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the base builds every scoop tool from its stale Dockerfile ARG default instead of versions.env"
+ },
+ {
+  "id": "windows-lane.scoop-pin-arg-declared",
+  "target": "windows/Dockerfile.base",
+  "find": "ARG GAWK_WINDOWS_LIBGCC_SHA256=27f7a72e1aa5d0bb894f84aa62da0200b3a4a334e85457bb1961fc341290f833\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the scoop RUN never sees that SHA256, so gawk's install fails on an empty pin"
+ },
+ {
+  "id": "lib.bump-scoop-published-hash",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "if hashlib.new(algo, data).hexdigest() != want.lower():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a download that differs from scoop's manifest becomes the pinned SHA256"
+ },
+ {
+  "id": "lib.bump-scoop-sha-audit",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "elif f'\"{key}\"' in src or key in scoop_sha:",
+  "replace": "elif f'\"{key}\"' in src:",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the SHA-pair audit reports every scoop pin's SHA256 as unspecced"
  }
 ]

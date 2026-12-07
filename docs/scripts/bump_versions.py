@@ -121,6 +121,9 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     nsis_zip_sha256,
     protoc_from_protobuf_cmake,
     qairt_version_from_litert,
+    scoop_asset_sha256,
+    scoop_manifest_assets,
+    scoop_pins,
     spec_abseil,
     spec_actionlint,
     spec_amf_headers,
@@ -153,6 +156,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_renovate_node,
     spec_rust,
     spec_sccache,
+    spec_scoop,
     spec_shellcheck,
     spec_temurin_jdk_windows,
     spec_tvm_commit,
@@ -288,8 +292,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("PSSCRIPTANALYZER_VERSION", spec_psscriptanalyzer, "linux package pwsh layer"),
     ("PESTER_VERSION", spec_pester, "linux package pwsh layer"),
     ("GIT_VERSION", spec_git, "windows base scoop layer"),
-    ("NUGET_VERSION", spec_nuget, "windows toolchain run (cheap)"),
-    ("UV_VERSION", spec_uv, "linux base uv layer + tail"),
+    ("NUGET_VERSION", spec_nuget, "windows base scoop layer + toolchain run"),
+    ("UV_VERSION", spec_uv, "linux base uv layer + tail + windows base scoop layer"),
     ("SCCACHE_LINUX_VERSION", spec_sccache, "every linux image (sccache is in base) + windows base; C/C++ cache entries miss once"),
     ("GARAGE_VERSION", spec_garage, "host only: garage.service, which linux/host-config/install-garage.sh moves; no image reads it"),
     ("NODE_VERSION", spec_node, "linux base node layer + tail (same-major only)"),
@@ -326,6 +330,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("WIX_UI_EXT_VERSION", spec_wix_ui, "windows base scoop layer"),
     ("WIX_FIREWALL_EXT_VERSION", spec_wix_firewall, "windows final stage"),
     ("NSIS_VERSION", spec_nsis, "windows final stage"),
+    *[(pin["version"], spec_scoop(pin["version"]), "windows base scoop layer")
+      for pin in scoop_pins() if pin["version"] not in ("UV_VERSION", "NUGET_VERSION")],
     ("PYTHON_VERSION", spec_python, "linux+windows toolchain CPython builds (same-minor only)"),
     ("VULKAN_VERSION", spec_vulkan, "linux base/sdk + windows scoop layer (+ both windows loader layers when VULKAN_RT_WINDOWS_VERSION moves)"),
     ("GSTREAMER_VERSION", spec_gstreamer, "linux media gstreamer stage (+ android universal)"),
@@ -521,6 +527,7 @@ def audit_sha_pairs() -> int:
     holds = read_holds()
     url_paired = url_paired_sha_keys(env)
     src = _spec_sources()
+    scoop_sha = {key for pin in scoop_pins() for key in pin["sha256"]}
     counts = {"specced": 0, "held": 0, "exempt": 0, "url-paired": 0}
     stray: list[str] = []
     for key in sorted(env):
@@ -532,7 +539,7 @@ def audit_sha_pairs() -> int:
             counts["held"] += 1
         elif key in url_paired:
             counts["url-paired"] += 1
-        elif f'"{key}"' in src:
+        elif f'"{key}"' in src or key in scoop_sha:
             counts["specced"] += 1  # a string literal, so a comment naming the key does not count
         else:
             stray.append(key)

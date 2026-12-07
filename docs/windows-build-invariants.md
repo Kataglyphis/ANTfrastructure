@@ -836,7 +836,9 @@ figure is for the `X86;AArch64;NVPTX` build; with AMDGPU it is unmeasured.
 `WindowsMeson.Common.psm1` since #134 — a merge-lane leaf module, NOT in the
 shared `buildmods` closure) — the Anubis anti-scraper in front of
 those hosts answers browser UAs without JS with an HTTP-200 HTML challenge
-page, which is exactly what the shared `Invoke-DownloadWithRetry` sends.
+page, which is exactly what the shared `Invoke-DownloadWithRetry` sends by default.
+SourceForge does the same to that agent, so `Install-Nsis.ps1` passes
+`-UserAgent 'kataglyphis-build'`; Anubis needs curl's own agent, so the wraps keep their helper.
 Also strip `.git` from GitLab `/-/archive/` URLs (with it, GitLab serves
 HTML even to curl). Both burned a merge run each on 2026-08-17; do not
 "unify" wrap fetching back onto the shared helper.

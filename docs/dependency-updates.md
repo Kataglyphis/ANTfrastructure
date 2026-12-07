@@ -2439,6 +2439,11 @@ regex manager's `currentDigest` capture:
   `3.13`. `bump_versions.py spec_nsis` reads the same tags, and before it pins
   `NSIS_WINDOWS_ZIP_SHA256` it checks the SourceForge zip against the SHA1
   SourceForge publishes, the only digest upstream gives.
+* **`custom.scoop`** reads a scoop bucket manifest (`depName=Main/7zip`) and
+  reports its version, the string the Windows base installs as `<app>@<version>`.
+  `bump_versions.py spec_scoop` downloads each file that manifest names, checks it
+  against the manifest's sha256 or sha1, and writes the SHA256 keys
+  `scoop-pins.json` lists for it, in url order.
 * **`versioning=regex:...` now covers every tag shape `extractVersion` cannot
   transform** -- FFmpeg's `n9.0`, Freetype's `VER-2-14-3`,
   gobject-introspection's `GOBJECT_INTROSPECTION_1_86_0`,

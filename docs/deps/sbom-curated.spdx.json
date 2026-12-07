@@ -2002,9 +2002,9 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-Git-LLVM-ninja-NAS-0ab2edca",
-      "name": "Scoop-installed tools (7-Zip, Git, LLVM, ninja, NASM, OpenSSL, NSIS, cppcheck, nano, uv, NuGet)",
-      "versionInfo": "latest (scoop)",
+      "SPDXID": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-innounp-LLVM-ninja-27cd0c3c",
+      "name": "Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL)",
+      "versionInfo": "pinned in versions.env, each download SHA256-checked (windows/scripts/host/scoop-pins.json); OpenSSL follows scoop's manifest",
       "downloadLocation": "https://scoop.sh/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -3234,7 +3234,7 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-Git-LLVM-ninja-NAS-0ab2edca"
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-innounp-LLVM-ninja-27cd0c3c"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

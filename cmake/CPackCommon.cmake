@@ -272,6 +272,55 @@ function(kataglyphis_install_msvc_runtime_notice out_var)
 endfunction()
 
 # Captured here: inside a function CMAKE_CURRENT_LIST_DIR is the caller's directory.
+set(_KATAGLYPHIS_NSIS_PATH_CHECK "${CMAKE_CURRENT_LIST_DIR}/CPackNsisPathCheck.cmake")
+set(_KATAGLYPHIS_NSIS_SIGN_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../windows/scripts/nsis/Invoke-NsisSign.ps1")
+
+# NSIS and WiX show one licence page: LICENSE, then the MSVC runtime notice when the package carries it.
+function(kataglyphis_write_license_page out_var license notice)
+  set(_page "${license}")
+  if(notice)
+    set(_page "${PROJECT_BINARY_DIR}/kataglyphis-license-page.txt")
+    file(READ "${license}" _license_text)
+    file(READ "${notice}" _notice_text)
+    file(WRITE "${_page}" "${_license_text}\n\n${_notice_text}")
+    set_property(
+      DIRECTORY
+      APPEND
+      PROPERTY CMAKE_CONFIGURE_DEPENDS "${license}" "${notice}")
+  endif()
+  set(${out_var}
+      "${_page}"
+      PARENT_SCOPE)
+endfunction()
+
+# makensis's !finalize signs setup and uninstaller; see docs/adopting-in-a-new-project.md#nsis-setups
+function(kataglyphis_nsis_sign_arguments out_var pfx)
+  if(NOT IS_ABSOLUTE "${pfx}")
+    message(FATAL_ERROR "kataglyphis_cpack_common: NSIS_SIGN_PFX must be an absolute path; got '${pfx}'")
+  endif()
+  if(NOT EXISTS "${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}")
+    message(FATAL_ERROR "kataglyphis_cpack_common: the hub's signing script is missing: ${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}")
+  endif()
+  find_program(KATAGLYPHIS_NSIS_SIGN_PWSH NAMES pwsh REQUIRED)
+  get_filename_component(_script "${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}" ABSOLUTE)
+  set(_nsh "${PROJECT_BINARY_DIR}/kataglyphis-nsis-sign.nsh")
+  set(_logs "${PROJECT_BINARY_DIR}/nsis-sign-logs")
+  foreach(_path IN ITEMS "${pfx}" "${_script}" "${KATAGLYPHIS_NSIS_SIGN_PWSH}" "${_nsh}" "${_logs}")
+    if(_path MATCHES "['\"$`]")
+      message(FATAL_ERROR "kataglyphis_cpack_common: an NSIS signing path may not hold a quote, \$ or backtick: ${_path}")
+    endif()
+  endforeach()
+  # The password stays in MSIX_PFX_PASSWORD or MSIX_CERT_PASSWORD, which the script inherits; never on this line.
+  string(CONCAT _cmd "\"${KATAGLYPHIS_NSIS_SIGN_PWSH}\" -NoProfile -NonInteractive -File \"${_script}\" "
+                "-Path \"%1\" -PfxPath \"${pfx}\" -LogDir \"${_logs}\"")
+  file(WRITE "${_nsh}" "!finalize '${_cmd}' = 0\n!uninstfinalize '${_cmd}' = 0\n")
+  # CPack splices it into makensis's command line unquoted, and CPackConfig.cmake reads it once more: escaped quotes.
+  set(${out_var}
+      "X\\\"!include '${_nsh}'\\\""
+      PARENT_SCOPE)
+endfunction()
+
+# Captured here: inside a function CMAKE_CURRENT_LIST_DIR is the caller's directory.
 set(_KATAGLYPHIS_ELF_CLOSURE "${CMAKE_CURRENT_LIST_DIR}/../linux/scripts/06-packaging/python-app-closure.sh")
 set(_KATAGLYPHIS_BUNDLE_LOADER "${CMAKE_CURRENT_LIST_DIR}/../linux/scripts/06-packaging/bundle-loader.sh")
 set(_KATAGLYPHIS_PATCHELF_KEEP_GLIBC "${CMAKE_CURRENT_LIST_DIR}/../linux/scripts/06-packaging/patchelf-keep-glibc.sh")
@@ -529,6 +578,8 @@ macro(kataglyphis_cpack_common)
       WIX_PRODUCT_ICON
       WIX_LICENSE_RTF
       WIX_DEFAULT
+      NSIS_DEFAULT
+      NSIS_SIGN_PFX
       APPIMAGE_DEFAULT
       APPIMAGE_DESKTOP_FILE
       APPIMAGE_ICON_NAME
@@ -588,6 +639,9 @@ macro(kataglyphis_cpack_common)
   endif()
   if(NOT DEFINED KGCPACK_WIX_DEFAULT)
     set(KGCPACK_WIX_DEFAULT OFF)
+  endif()
+  if(NOT DEFINED KGCPACK_NSIS_DEFAULT)
+    set(KGCPACK_NSIS_DEFAULT ON)
   endif()
   if(NOT DEFINED KGCPACK_APPIMAGE_DEFAULT)
     set(KGCPACK_APPIMAGE_DEFAULT ON)
@@ -700,6 +754,9 @@ macro(kataglyphis_cpack_common)
   set(ENABLE_WIX_PACKAGING
       ${KGCPACK_WIX_DEFAULT}
       CACHE BOOL "Enable WiX MSI package generation on Windows")
+  set(ENABLE_NSIS_PACKAGING
+      ${KGCPACK_NSIS_DEFAULT}
+      CACHE BOOL "Enable NSIS setup generation on Windows")
 
   if(WIN32)
     kataglyphis_install_package_dlls()
@@ -707,11 +764,16 @@ macro(kataglyphis_cpack_common)
       set(CPACK_PACKAGE_FILE_NAME "${PROJECT_NAME}-${PROJECT_VERSION}-${CMAKE_BUILD_TYPE}-${KATAGLYPHIS_CPACK_ARCH}")
     endif()
 
-    set(CPACK_GENERATOR "NSIS;ZIP")
+    set(CPACK_GENERATOR "ZIP")
+    if(ENABLE_NSIS_PACKAGING)
+      set(CPACK_GENERATOR "NSIS;ZIP")
+    endif()
     if(ENABLE_WIX_PACKAGING)
       set(CPACK_GENERATOR "${CPACK_GENERATOR};WIX")
     endif()
     set(CPACK_SOURCE_GENERATOR "ZIP")
+    kataglyphis_write_license_page(_kgcpack_license_page "${KGCPACK_LICENSE_FILE}" "${_kgcpack_msvc_notice}")
+    set(CPACK_RESOURCE_FILE_LICENSE "${_kgcpack_license_page}")
 
     # CPack's default lzma ships NSIS's CPL-1.0 LZMA stub, which needs a source notice: docs/third-party-licenses.md
     set(CPACK_NSIS_COMPRESSOR "zlib")
@@ -730,7 +792,15 @@ macro(kataglyphis_cpack_common)
     set(CPACK_NSIS_MENU_LINKS "${PROJECT_HOMEPAGE_URL}" "Homepage for ${PROJECT_NAME}")
     set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
     set(CPACK_NSIS_MODIFY_PATH "ON")
-    set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "${PROJECT_NAME}-${PROJECT_VERSION}")
+    # One key across versions, so an upgrade finds and removes the old install; a versioned key from before stays once.
+    set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "${PROJECT_NAME}")
+    # makensis 3.13 is not long-path aware; the check names the staged path before it fails mid-package.
+    list(APPEND CPACK_PRE_BUILD_SCRIPTS "${_KATAGLYPHIS_NSIS_PATH_CHECK}")
+    if(KGCPACK_NSIS_SIGN_PFX)
+      kataglyphis_nsis_sign_arguments(_kgcpack_sign_args "${KGCPACK_NSIS_SIGN_PFX}")
+      list(APPEND CPACK_NSIS_EXECUTABLE_PRE_ARGUMENTS "${_kgcpack_sign_args}")
+      unset(_kgcpack_sign_args)
+    endif()
     set(CPACK_CREATE_DESKTOP_LINKS "${KGCPACK_EXECUTABLE}")
     # Standard install location, under Program Files.
     set(CPACK_PACKAGE_INSTALL_DIRECTORY "${PROJECT_NAME}")
@@ -764,18 +834,7 @@ macro(kataglyphis_cpack_common)
           DIRECTORY
           APPEND
           PROPERTY CMAKE_CONFIGURE_DEPENDS "${KGCPACK_LICENSE_FILE}")
-        if(_kgcpack_msvc_notice)
-          # The licence page names the runtime's end-user terms too.
-          file(READ "${KGCPACK_LICENSE_FILE}" _kgcpack_page)
-          file(READ "${_kgcpack_msvc_notice}" _kgcpack_notice)
-          file(WRITE "${PROJECT_BINARY_DIR}/kataglyphis-license-page.txt" "${_kgcpack_page}\n\n${_kgcpack_notice}")
-          kataglyphis_write_license_rtf("${PROJECT_BINARY_DIR}/kataglyphis-license-page.txt"
-                                        "${KGCPACK_WIX_LICENSE_RTF}")
-          unset(_kgcpack_page)
-          unset(_kgcpack_notice)
-        else()
-          kataglyphis_write_license_rtf("${KGCPACK_LICENSE_FILE}" "${KGCPACK_WIX_LICENSE_RTF}")
-        endif()
+        kataglyphis_write_license_rtf("${_kgcpack_license_page}" "${KGCPACK_WIX_LICENSE_RTF}")
       elseif(NOT EXISTS "${KGCPACK_WIX_LICENSE_RTF}")
         message(FATAL_ERROR "kataglyphis_cpack_common: WIX_LICENSE_RTF does not exist: ${KGCPACK_WIX_LICENSE_RTF}")
       endif()
@@ -894,6 +953,7 @@ macro(kataglyphis_cpack_common)
   unset(_kgcpack_arch_lc)
   unset(_kgcpack_generate_license_rtf)
   unset(_kgcpack_msvc_notice)
+  unset(_kgcpack_license_page)
   unset(_kgcpack_flags)
   unset(_kgcpack_args)
   unset(KGCPACK_UNPARSED_ARGUMENTS)
@@ -913,6 +973,8 @@ macro(kataglyphis_cpack_common)
   unset(KGCPACK_WIX_PRODUCT_ICON)
   unset(KGCPACK_WIX_LICENSE_RTF)
   unset(KGCPACK_WIX_DEFAULT)
+  unset(KGCPACK_NSIS_DEFAULT)
+  unset(KGCPACK_NSIS_SIGN_PFX)
   unset(KGCPACK_APPIMAGE_DEFAULT)
   unset(KGCPACK_APPIMAGE_DESKTOP_FILE)
   unset(KGCPACK_APPIMAGE_ICON_NAME)

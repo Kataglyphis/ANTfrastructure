@@ -702,6 +702,47 @@ t_assert_contains "${_out}" "same ('3.14', {})" "an up-to-date pin drags no SHA"
 t_assert_contains "${_out}" "raised nsis-3.14.zip does not match SourceForge's SHA1" "a zip that differs from SourceForge's SHA1 raises instead of pinning its hash"
 t_assert_contains "${_out}" "raised nsis-dev/nsis has no v<major><minor> release tag" "no release tag raises"
 
+t_case "spec_scoop: the bucket manifest's version, and each download's SHA256 once its published hash matches (offline)"
+_out="$(_bv_offline <<'PY'
+import hashlib
+zip_bytes, dll_bytes = b"PK-gawk", b"xz-libgcc"
+manifest = {"version": "5.5.0", "architecture": {"64bit": {
+    "url": ["https://example.invalid/gawk.zip#/dl.zip", "https://example.invalid/libgcc.tar.xz"],
+    "hash": ["sha1:" + hashlib.sha1(zip_bytes).hexdigest(), hashlib.sha256(dll_bytes).hexdigest()]}}}
+asked = []
+bv.http_json = lambda url: asked.append(url) or manifest
+bv.http_bytes = lambda url: asked.append(url) or (zip_bytes if url.endswith("gawk.zip") else dll_bytes)
+spec = bv.spec_scoop("GAWK_WINDOWS_VERSION")
+print("report", spec("5.4.2"), asked)
+bv.WRITE_MODE = True
+print("bump", spec("5.4.2"))
+print("same", spec("5.5.0"))
+manifest["architecture"]["64bit"]["hash"][1] = "0" * 64
+try:
+    spec("5.4.2")
+except RuntimeError as e:
+    print("raised", e)
+manifest["architecture"]["64bit"] = {"url": "https://example.invalid/gawk.zip", "hash": "0" * 64}
+try:
+    spec("5.4.2")
+except RuntimeError as e:
+    print("raised", e)
+keys = {key for key, _, _ in bv.SAFE}
+print("unregistered", sorted(p["version"] for p in bv.scoop_pins() if p["version"] not in keys))
+PY
+)"
+_gawk_zip="$(printf 'PK-gawk' | sha256sum | cut -d' ' -f1)"
+_gawk_dll="$(printf 'xz-libgcc' | sha256sum | cut -d' ' -f1)"
+t_assert_contains "${_out}" "report ('5.5.0', {}) ['https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/gawk.json']" \
+  "a report run reads the Main bucket's manifest and downloads nothing"
+t_assert_contains "${_out}" "bump ('5.5.0', {'GAWK_WINDOWS_ZIP_SHA256': '${_gawk_zip}', 'GAWK_WINDOWS_LIBGCC_SHA256': '${_gawk_dll}'})" \
+  "--write moves every SHA256 key, in the manifest's url order, after a sha1 or sha256 check"
+t_assert_contains "${_out}" "same ('5.5.0', {})" "an up-to-date pin drags no SHA"
+t_assert_contains "${_out}" "raised https://example.invalid/libgcc.tar.xz does not match the scoop manifest's sha256" \
+  "a download that differs from the manifest's hash raises instead of pinning it"
+t_assert_contains "${_out}" "raised scoop gawk 5.5.0 downloads 1 file(s); scoop-pins.json names 2" "a changed download count raises"
+t_assert_contains "${_out}" "unregistered []" "every scoop pin's version has a spec, so its SHA256 keys move with it"
+
 t_case "LLVM_COMMIT, TVM_COMMIT and FFMPEG_TAG_COMMIT follow the tags Renovate wrote earlier in the same call (offline)"
 _out="$(_bv_offline <<'PY'
 bv.read_env = lambda: {"LLVM_RELEASE": "23.2.0", "TVM_REF": "v0.28.0", "FFMPEG_VERSION": "n9.1"}

@@ -39,7 +39,7 @@ ARG WIX_FIREWALL_EXT_VERSION=7.0.1
 RUN & 'C:\WiX\wix.exe' extension add --global "WixToolset.Firewall.wixext/$env:WIX_FIREWALL_EXT_VERSION"; `
     if ($LASTEXITCODE -ne 0) { throw "wix extension add WixToolset.Firewall.wixext/$env:WIX_FIREWALL_EXT_VERSION failed ($LASTEXITCODE)" }
 
-# The pinned NSIS precedes base's floating scoop copy on PATH, and NSISDIR keeps scoop's stubs out (BACKLOG CON302).
+# The image's only NSIS: base installs none, so a bump rebuilds this stage alone (BACKLOG CON302).
 ARG NSIS_VERSION=3.13
 ARG NSIS_WINDOWS_ZIP_SHA256=ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
 RUN --mount=type=bind,source=windows/scripts/host/Install-Nsis.ps1,target=C:\temp\nsis-install\Install-Nsis.ps1 `

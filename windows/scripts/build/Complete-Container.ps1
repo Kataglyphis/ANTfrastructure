@@ -108,6 +108,13 @@ $manifest = [ordered]@{
         openssl   = (Get-ToolBanner -Exe 'openssl' -Arguments @('version'))
         pkgConfig = (Get-ToolBanner -Exe 'pkg-config')
     }
+    # Every scoop app's installed version; Install-ScoopTools.ps1 already held the scoop-pins.json ones to their pins.
+    scoopApps = [ordered]@{}
+}
+foreach ($appsRoot in 'C:\Users\ContainerAdministrator\scoop\apps', 'C:\ProgramData\scoop\apps') {
+    foreach ($app in @(Get-ChildItem -LiteralPath $appsRoot -Directory -ErrorAction SilentlyContinue | Sort-Object Name)) {
+        $manifest.scoopApps[$app.Name] = Get-DirectoryVersion -Path $app.FullName
+    }
 }
 
 $manifestPath = 'C:\toolchain-manifest.json'

@@ -219,6 +219,8 @@ Configures the shared CPack variables; sets KATAGLYPHIS_CPACK_ARCH, the normalis
     [WIX_PRODUCT_ICON      <path.ico>]
     [WIX_LICENSE_RTF       <path.rtf>]       # default generated from LICENSE_FILE in the build directory
     [WIX_DEFAULT           ON|OFF]           # default OFF: initial ENABLE_WIX_PACKAGING
+    [NSIS_DEFAULT          ON|OFF]           # default ON:  initial ENABLE_NSIS_PACKAGING
+    [NSIS_SIGN_PFX         <abs path.pfx>]   # signs setup + uninstaller via !finalize; password from the environment
     [APPIMAGE_DEFAULT      ON|OFF]           # default ON:  initial CPACK_ENABLE_APPIMAGE
     [APPIMAGE_DESKTOP_FILE <name.desktop>]   # required once AppImage packaging can run
     [APPIMAGE_ICON_NAME    <name>]           # installed icon name, NOT a path
@@ -231,7 +233,9 @@ A Linux package that bundles libraries calls kataglyphis_install_linux_closure (
 ```
 
 Every CPack payload includes the original `LICENSE_FILE` under `share/licenses/<project>/LICENSE`.
-For WiX, the default RTF is generated from the full UTF-8 licence text and preserves Unicode.
+NSIS and WiX show one licence page: the licence, then the MSVC runtime notice when the package
+carries the runtime. NSIS setups: [NSIS setups](../docs/adopting-in-a-new-project.md#nsis-setups).
+For WiX, the default RTF is generated from that UTF-8 text and preserves Unicode.
 An explicit `WIX_LICENSE_RTF` remains supported and must name an existing RTF with the correct text.
 These settings cover the project licence; bundled third-party notices still need their own staging.
 

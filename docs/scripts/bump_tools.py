@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import bump_versions as bv  # tests patch names on bump_versions; every call reads them through it
 
@@ -163,6 +164,9 @@ def spec_uv(cur: str) -> SpecResult:
         ]:
             extras[env_key] = bv.asset_sha256("astral-sh/uv", tag, asset, sums=(f"{asset}.sha256",))
         extras["UV_INSTALL_SH_SHA256"] = bv.asset_sha256("astral-sh/uv", tag, "uv-installer.sh")
+        extras["UV_WINDOWS_ZIP_SHA256"] = bv.asset_sha256(
+            "astral-sh/uv", tag, "uv-x86_64-pc-windows-msvc.zip", sums=("uv-x86_64-pc-windows-msvc.zip.sha256",)
+        )
     return v, extras
 
 
@@ -473,6 +477,53 @@ def spec_nsis(cur: str) -> SpecResult:
     v = max(versions, key=bv._vkey)
     extras = {"NSIS_WINDOWS_ZIP_SHA256": nsis_zip_sha256(v)} if v != cur and bv.WRITE_MODE else {}
     return v, extras
+
+
+SCOOP_PINS_PATH = Path(__file__).resolve().parents[2] / "windows" / "scripts" / "host" / "scoop-pins.json"
+
+
+def scoop_pins() -> list[dict]:
+    """windows/scripts/host/scoop-pins.json: each scoop package, its version key and its SHA256 keys in url order."""
+    return json.loads(SCOOP_PINS_PATH.read_text(encoding="utf-8"))
+
+
+def scoop_manifest_assets(manifest: dict) -> list[tuple[str, str]]:
+    """The 64-bit (url, published hash) pairs of a scoop manifest, url fragments dropped, in manifest order."""
+    arch = manifest.get("architecture", {}).get("64bit", {})
+    urls, hashes = arch.get("url", manifest.get("url")), arch.get("hash", manifest.get("hash"))
+    urls, hashes = ([urls], [hashes]) if isinstance(urls, str) else (urls or [], hashes or [])
+    if len(urls) != len(hashes):
+        raise RuntimeError(f"scoop manifest {manifest.get('version')}: {len(urls)} url(s) but {len(hashes)} hash(es)")
+    return [(u.split("#")[0], h) for u, h in zip(urls, hashes, strict=True)]
+
+
+def scoop_asset_sha256(url: str, published: str) -> str:
+    """SHA256 of one download, after it matches the hash scoop's manifest publishes (sha256 unless prefixed)."""
+    algo, want = published.split(":", 1) if ":" in published else ("sha256", published)
+    data = bv.http_bytes(url)
+    if hashlib.new(algo, data).hexdigest() != want.lower():
+        raise RuntimeError(f"{url} does not match the scoop manifest's {algo} {want}")
+    return hashlib.sha256(data).hexdigest()
+
+
+def spec_scoop(version_key: str) -> Callable[[str], SpecResult]:
+    """The current scoop bucket manifest's version, and each download's SHA256 as the pin's extras."""
+    pin = next(p for p in scoop_pins() if p["version"] == version_key)
+    bucket, app = pin["package"].split("/")
+
+    def fn(cur: str) -> SpecResult:
+        manifest = bv.http_json(
+            f"https://raw.githubusercontent.com/ScoopInstaller/{bucket.capitalize()}/master/bucket/{app}.json"
+        )
+        v = manifest["version"]
+        if v == cur or not bv.WRITE_MODE:
+            return v, {}
+        assets = scoop_manifest_assets(manifest)
+        if len(assets) != len(pin["sha256"]):
+            raise RuntimeError(f"scoop {app} {v} downloads {len(assets)} file(s); scoop-pins.json names {len(pin['sha256'])}")
+        return v, {key: scoop_asset_sha256(url, h) for key, (url, h) in zip(pin["sha256"], assets, strict=True)}
+
+    return fn
 
 
 def spec_python(cur: str) -> SpecResult:

@@ -19,6 +19,25 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Windows base pins its scoop tools, and CPack's NSIS setup gets its defaults
+
+- CON305 item 5: the base's floating scoop tools are pinned. `scoop-pins.json` names 7-Zip,
+  innounp, nano, cppcheck, uv, NuGet, zlib, pkg-config, ripgrep, make and gawk, each with its
+  `versions.env` version and one SHA256 per download (14 keys, measured from the official files,
+  all equal to scoop's manifest hashes; make and gawk's manifests publish only SHA1).
+  `Install-ScoopTools.ps1` hashes what scoop cached and fails on any other set. The driver
+  forwards every key from the same file. OpenSSL stays on scoop's manifest, and base installs no
+  NSIS. `custom.scoop` and `spec_scoop` move the pins; `spec_uv` moves `UV_WINDOWS_ZIP_SHA256`.
+  Re-keys the base from the scoop layer down.
+- CON302 step 2: `Invoke-DownloadWithRetry -UserAgent` (default unchanged), and `Install-Nsis.ps1`
+  downloads through it with `kataglyphis-build`, the zip signature and its pin. Re-keys the base
+  from the Visual Studio layer down.
+- CON302 step 6: `kataglyphis_cpack_common` uses an uninstall key without a version, takes
+  `NSIS_DEFAULT` (ON) and `NSIS_SIGN_PFX`, shows LICENSE plus the MSVC notice on the NSIS and
+  WiX licence page, and runs `CPackNsisPathCheck.cmake` before makensis.
+  `test-cmake-cpack-nsis.sh`, `Scoop.PinnedTools.Tests.ps1`, `Shared.DownloadUserAgent.Tests.ps1`
+  and 28 mutation recipes.
+
 ## 2026-12-07 — The lint-tool fetch caches in the user cache, not TMPDIR
 
 - On a runner without ShellCheck 0.12, `lint-tool-release.sh` fetched it into `${TMPDIR}/shellcheck-v0.12.0`,

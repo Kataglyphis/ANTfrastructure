@@ -2730,9 +2730,10 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          `NSISDIR` set), the Test-Container check, `custom.nsis`, `spec_nsis`, the `deps.json` row with CPL-1.0 and
          bzip2-1.0.6. Two deviations: provenance is `C:\nsis\kataglyphis-provenance.json`, because the toolchain
          manifest is written in base; and base keeps scoop's floating `extras/nsis` until its next rebuild, since
-         removing it re-keys the whole chain. 7-Zip stays unpinned for now. At that base rebuild,
-         `Invoke-DownloadWithRetry` also takes a `-UserAgent` and `Install-Nsis.ps1` moves onto it: SourceForge serves
-         HTML to the helper's browser user agent, and both shared modules sit above base's Visual Studio layer.
+         removing it re-keys the whole chain.
+         **In source 2026-12-07, for the next base rebuild:** base installs no scoop NSIS and pins 7-Zip (CON305
+         item 5); `Invoke-DownloadWithRetry -UserAgent`, and `Install-Nsis.ps1` downloads through it with
+         `kataglyphis-build`. Left: the rebuilt base and final stage on Windows.
       3. The hub module `WindowsNsis.Common.psm1` with a template and `kataglyphis-common.nsh`: a stable uninstall
          key, the upgrade, the MSI guard and the architecture check. Pester tests go through an invoker seam, and
          `Invoke-PackagerTool` must be exported. `Resolve-MakensisExe` fails on any version but the pin, since
@@ -2769,6 +2770,10 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          so), `NSIS_DEFAULT ON|OFF` beside `WIX_DEFAULT`, the combined licence page, and a short file name or a path
          length check. CPack signs through `CPACK_NSIS_EXECUTABLE_PRE_ARGUMENTS`; a hub `NSIS.template.in` is needed
          only to change `.onInit` or the registry view.
+         **In source 2026-12-07:** all four, plus `NSIS_SIGN_PFX` (a generated `!finalize`/`!uninstfinalize`
+         header passed as `/X!include`) and `CPackNsisPathCheck.cmake` as a CPack pre-build script;
+         `test-cmake-cpack-nsis.sh` covers them on Linux. Left: a real CPack NSIS build on Windows (makensis
+         reads the `/X` argument, signs both, the check sees the staged tree) and the consumers' release notes.
       6a. The CPack setups that already ship: `cmake/CPackCommon.cmake` sets `CPACK_NSIS_COMPRESSOR` to zlib since
          2026-11-25 (above), so no LZMA stub ships at a pin that carries it.
       7. The pilot, OxidANT: `-SkipNsis` reaches `Invoke-WindowsLane.ps1` and `Build-GpuCandidate.ps1`, the payload
@@ -2841,6 +2846,11 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       4. Owner-decided pins (majors, WiX, CUDA architectures, Windows base) get an approval option inside the
          same call instead of a hand edit; they never move silently.
       5. Base's floating scoop tools get pins at the next base rebuild, which re-keys the Visual Studio layer.
+         **In source 2026-12-07:** `scoop-pins.json` pins eleven tools with a SHA256 per download, checked
+         against scoop's cache after each install; `custom.scoop` and `spec_scoop` move them. Left: the
+         rebuilt base on Windows, which proves scoop's cache naming and every hash. OpenSSL still follows
+         scoop's manifest, because slproweb deletes superseded installers: the owner decides whether a pin
+         that fails loudly then is wanted.
 
 - [ ] **CON280 — github.com/microsoft/onnxruntime answers 404** [S, ★★]. Since about 2026-11-17 22:20Z the
       repository, its API and its release assets are gone, with `onnxruntime-genai` and other Microsoft ONNX repos;
