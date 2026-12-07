@@ -745,23 +745,10 @@ Historical fixes and the canary bar before changing the pin:
 2026-08-18** (`SCCACHE_CUDA_LAUNCHER="1"` in the media-core-built-onnx stage),
 after a decision history worth keeping:
 
-- The 2026-08-10 miscompile (dropped instantiations, `lld-link: undefined
-  symbol`) was root-caused to sccache's Windows dryrun quote-collapse — `\"`
-  escapes flattened before tokenization packed ~30 `-D` pairs into one
-  493-char token, so the cpp4 preprocess lost `USE_CUDA` & friends. Fixed
-  upstream (mozilla/sccache#2811, MERGED 2026-08-19). The `--diag-suppress`
-  separated form (mozilla/sccache#2816) also merged upstream 2026-08-26; both
-  ship in the released 0.18.0 the lane now installs.
-- The three-canary bar passed on the evening of 2026-08-18: fused_moe compile
-  green, providers_cuda link green COLD (153 CUDA device writes), link green
-  on the HIT run at **100.00% CUDA/PTX/CUBIN hit rate** (207/816 hits) —
-  onnx's CUDA portion drops from ~60 to ~33 min warm. The canaries are
-  `Test-CudaCache.ps1` + a fused_moe compile + a full providers_cuda LINK —
-  the miscompile class is invisible until link, which is why all three are
-  required before trusting any new sccache with the launcher.
-- The #2808 DEADLOCK separately proved to be #99 collateral (gone under a
-  healthy backend). Patch 006 (bare fused_moe) was RETIRED 2026-08-18 (moe
-  compiles through the launcher, link green).
+- The upstream fixes and the canary bar are listed above. The bar passed on 2026-08-18: link green
+  cold (153 CUDA device writes) and on the hit run at 100.00% (207/816 hits). ONNX's CUDA portion
+  fell from ~60 to ~33 min warm.
+- The #2808 deadlock was #99 collateral, gone under a healthy backend.
 - Opt out per run with `-BuildArg SCCACHE_CUDA_LAUNCHER=`; **never flip the
   default off silently.**
 - **ORT's PTX-only targets keep the launcher too, since 2026-11-06 (CON229).** Before, from

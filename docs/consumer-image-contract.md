@@ -33,7 +33,7 @@ and no extra `-e`:
 | 8 | On amd64, `$ANDROID_HOME` holds the pinned emulator and one x86_64 system image with ARM translation, and `android-avd.sh` is on `PATH` ([why](#the-android-emulator-runs-on-amd64-with-kvm)) | an Android lane has no device: `adb` reports *"no devices/emulators found"* |
 | 9 | `pkg-config gtk4` is >= 4.10 and resolves every `Requires`, and `ldd -r` resolves every library and symbol of the `libgtk-4.so.1` it names (`gtk4-dev`, [why](#gtk-4-for-gtk4-rs)) | OxidANT's GTK GUI stops in a gtk4-rs build script: *"The system library `graphene-gobject-1.0` required by crate `graphene-sys` was not found"*; on riscv64 it builds and dies at start: *"symbol lookup error: /usr/lib/riscv64-linux-gnu/libgtk-4.so.1: undefined symbol: g_get_monotonic_time_ns"* |
 
-Row 6 is the one a consumer **cannot** repair at runtime. The directory sits in a
+Row 6 is the one a consumer cannot repair at runtime. The directory sits in a
 read-only overlay layer, so a non-owner can neither empty nor rename it — both
 were attempted and refused — and the only workaround is mounting a tmpfs with
 `mode=1777` over it. Rows 1–5 are merely expensive to work around, and the point
@@ -152,7 +152,7 @@ another row's fact, because `_consumer_exempt_fact` maps every row but
 `appimagetool` to it. A riscv64 image that gained Flatpak runtimes or an AppImage
 runtime would still read `EXEMPT`, which is the rot the next paragraph describes.
 
-`flutter-owner` **was** an arm too and is gone. The same probe measures
+`flutter-owner` was an arm too and is gone. The same probe measures
 `find /opt/flutter ! -uid 1001` as **0** on riscv64, which is the row *passing*,
 not a row to skip: an empty tree owned by the runtime uid satisfies the promise.
 Exempting it also hid the defect the row exists for — a root-written SDK would
@@ -161,7 +161,7 @@ have read as a documented exception on that arch. Until 2026-09-05 the
 fact, so a riscv64 appimagetool could never have been noticed; that is what
 `_consumer_exempt_fact` fixes.
 
-The Android SDK is **not** exempt anywhere. The parity table asserts the
+The Android SDK is not exempt anywhere. The parity table asserts the
 `android-sdk` prefix on every arch. The row is *skipped*, not exempted, only when the
 image says it ships no SDK, in `/opt/android/.android-payload-off`. Two writers put it
 there:
@@ -1298,10 +1298,9 @@ the legacy `OrtSessionOptionsAppendExecutionProvider_CUDA` bridge is gone with `
 |---|---|
 | `ORT_TENSORRT_EP_ROOT` | `/usr/local/lib/onnxruntime-ep-tensorrt`; empty in every other image |
 
-The library is `${ORT_TENSORRT_EP_ROOT}/lib/libonnxruntime_ep_tensorrt.so`. Register it under the
-name `TensorRTPluginExecutionProvider`, select the device it reports, and pass plain provider
-options; the calls are the ones under [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep) with this
-name and root. The in-tree `TensorrtExecutionProvider` left the GPU prefix and the wheel on
+Load `${ORT_TENSORRT_EP_ROOT}/lib/libonnxruntime_ep_tensorrt.so` as
+`TensorRTPluginExecutionProvider`, the way [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep)
+shows. The in-tree `TensorrtExecutionProvider` left the GPU prefix and the wheel on
 2026-11-08; under TensorRT ≥ 11.4 the FP16/INT8/BF16 options are ignored. The Python app bundles
 do not carry it: it is an image-root module a consumer registers by path.
 

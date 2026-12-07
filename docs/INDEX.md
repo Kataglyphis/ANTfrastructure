@@ -336,7 +336,7 @@ them.
   - `doc-links` — every relative link, deep-link anchor, `file.md § Heading` prose reference,
     and index coverage against BOTH `docs/INDEX.md` and the Sphinx toctree. **Rename a heading
     and this fails**, which is the point.
-  - `doc-dupes` — a passage copied into a second page. Deliberate rule-page / mechanism-page
+  - `doc-dupes` — a passage stated twice. Deliberate rule-page / mechanism-page
     overlap is budgeted in `docs/scripts/doc-dupes.allow`, which also fails on a stale entry, so
     it cannot decay into a blanket exemption. **Do not add an entry to silence a finding**; give
     the passage one owner and link to it. `docs/INDEX.md` decides which page owns what.

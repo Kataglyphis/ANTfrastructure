@@ -1106,11 +1106,8 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 ### FFmpeg — Windows Image
 
 - **Licence:** GPL-3.0-or-later
-- **Source:** <https://git.ffmpeg.org/ffmpeg.git>
-- **Revision:** n9.1
-- **Build configuration:** `--enable-gpl --enable-version3 --enable-libx264 --enable-libx265`
+- **Source, revision and build configuration:** as [FFmpeg — Linux Images](#ffmpeg--linux-images)
 - **Patches applied:** `windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch`
-- Those flags are what make the shipped binary GPLv3, rather than FFmpeg's default LGPL.
 
 ### Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL) — Windows Image
 

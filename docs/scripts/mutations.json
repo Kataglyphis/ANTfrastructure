@@ -5520,14 +5520,6 @@
   "why": "a phrase held by more paragraphs than MAX_OWNERS is shared vocabulary; without the cutoff the gate reports every stock sentence as a copy"
  },
  {
-  "id": "doc-dupes.cross-file-only",
-  "target": "docs/scripts/verify_doc_dupes.py",
-  "find": "                if a[0] != b[0]:",
-  "replace": "                if True:",
-  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
-  "why": "a page restating itself is not docs duplication; pairing same-file paragraphs makes every long page a finding"
- },
- {
   "id": "doc-dupes.badge-block-not-prose",
   "target": "docs/scripts/verify_doc_dupes.py",
   "find": "        if fence or block or line",
@@ -75006,5 +74998,37 @@
   "replace": "\n: genai_check_llguidance_lock \"${guidance_src}\" \"${UPSTREAM}\"\n",
   "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
   "why": "a lock the Android build rewrote to a refused crate would ship in the APK's GenAI"
+ },
+ {
+  "id": "doc-dupes.same-page-pairs",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "                shared[(a, b)] += 1",
+  "replace": "                shared[(a, b)] += a[0] != b[0]",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a passage stated twice on one page has two owners as surely as one copied to a second page"
+ },
+ {
+  "id": "doc-dupes.self-pair-allow-key",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        key = frozenset((a[0], b[0]))",
+  "replace": "        key = (a[0], b[0])",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a budget row names a same-page pair with the page twice, which folds to a one-path key; the lookup must fold the same way"
+ },
+ {
+  "id": "sbom.source-offer-folds-same-build",
+  "target": "docs/scripts/deps_table.py",
+  "find": "        if key[2] and key in seen:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-licence-source-offer.sh",
+  "why": "one build shipped in two images is one source; restating it twice is a copy that drifts"
+ },
+ {
+  "id": "sbom.source-offer-needs-flags",
+  "target": "docs/scripts/deps_table.py",
+  "find": "        if key[2] and key in seen:",
+  "replace": "        if key in seen:",
+  "test": "bash linux/scripts/tests/test-licence-source-offer.sh",
+  "why": "distro packages share the archive URL and no revision; folding them would point one package at another's source"
  }
 ]

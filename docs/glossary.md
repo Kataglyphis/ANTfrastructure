@@ -93,8 +93,7 @@ A lower bound that a check enforces.
 - Coverage floor: the lowest code coverage a test lane accepts. See
   [code-quality-tooling.md § The Dart coverage floor](code-quality-tooling.md#the-dart-coverage-floor).
 - Disk floor: the free disk a build host must keep. Below it the chain prunes cache or refuses to
-  start a stage. See [build-cache-tiers.md § 3.1](build-cache-tiers.md#31-preflight-trim-d4-and-the-salvage-disk-gate-d5)
-  and [windows-build-resources.md § The Windows cache, tier by tier](windows-build-resources.md#the-windows-cache-tier-by-tier).
+  start a stage. See chain storage admission above and [windows-build-resources.md § The Windows cache, tier by tier](windows-build-resources.md#the-windows-cache-tier-by-tier).
 - ISA floor: the oldest CPU the built binaries run on, set by the instruction-set baseline. On
   amd64 that is x86-64-v3, with AVX2. See [amd64-x86-64-v3-baseline.md](amd64-x86-64-v3-baseline.md).
 - Version floor: the lowest version of a tool or SDK that a project accepts, such as the

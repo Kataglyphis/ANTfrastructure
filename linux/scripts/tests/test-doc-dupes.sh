@@ -62,11 +62,22 @@ _reset
 for _i in 1 2 3 4 5 6; do _page "vocab${_i}" "${_PARA}"; done
 t_assert_eq "0" "$(_rc)" "over MAX_OWNERS the shingle is shared vocabulary and is dropped"
 
-t_case "the same passage twice in ONE page is not a finding"
+t_case "the same passage twice in ONE page fails, naming the page"
 _reset
 _page alpha "${_PARA}"
 printf '\n%s\n' "${_PARA}" >> "${_work}/${_D}/alpha.md"
-t_assert_eq "0" "$(_rc)" "cross-FILE pairs only; a page restating itself is a doc-links question"
+_page beta "Nothing here resembles the other page at all; it talks about kitchen
+utensils, the weather in a different hemisphere, and a recipe for bread."
+t_assert_eq "1" "$(_rc)" "a page restating itself has two owners for one passage"
+t_assert_contains "$(_gate)" "${_D}/alpha.md:  The runtime image"
+
+t_case "a same-page pair is budgeted with the page named twice"
+_shared="$(_gate | sed -n 's/.*[^0-9]\([0-9]\+\) shared shingles.*/\1/p' | head -1)"
+printf '%s/alpha.md | %s/alpha.md | %s | reviewed: fixture\n' "${_D}" "${_D}" "${_shared}" > "${_work}/${_D}/scripts/doc-dupes.allow"
+t_assert_eq "0" "$(_rc)" "the one-path key matches the self-pair"
+: > "${_work}/${_D}/scripts/doc-dupes.allow"
+_page alpha "${_PARA}"
+t_assert_eq "0" "$(_rc)" "one copy left: nothing to pair"
 
 t_case "a paragraph under the word floor is never indexed"
 _reset

@@ -1635,24 +1635,9 @@ below. The rules themselves:
 
 Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading and the relative links. The RULES stayed there; this is the reference behind them.
 
-The Qualcomm QAIRT SDK is login-gated (Qualcomm developer account + EULA). Stage
-the Windows zip in `windows/qnn-sdk/` (git-ignored except its README); pin it with
-`QNN_SDK_ZIP_SHA256` in `versions.env`. When staged, `Resolve-QnnSdk` extracts it
-and enables the QNN EP in **ONE framework**: ONNX Runtime
-(`onnxruntime_USE_QNN=ON`). ONNX GenAI inherits it at runtime through the ORT it
-links. LiteRT, TVM and IREE were passing INVENTED flags that CMake dropped
-silently while printing a success banner — removed 2026-08-31, see backlog #154.
-`Copy-QnnRuntime` still stages the per-arch backend DLLs beside all five installs,
-but only ORT loads them. No zip = QNN off with one notice on every
-framework. A version-mismatch (SDK too old for the framework) also falls back to
-QNN-off gracefully. The SDK is bind-mounted into the `onnx`, `genai`, `litert`,
-and `tvm` RUN stages at `C:\temp\qnn-sdk`. Full details:
-[`docs/windows-cross-builds.md`](windows-cross-builds.md) § QNN.
-**Windows #121 BUILD-TIME PATH PROVEN 2026-08-31** (staged QAIRT
-2.44.0.260225, full `:winarm64` chain: QNN EP ON with the
-`aarch64-windows-msvc` backend set, runtime staged beside all five frameworks,
-arch gate 1168/0, smoke 97/0/15); runtime execution still needs a Snapdragon
-host.
+The staging rules are in § QNN execution provider above; the in-tree `onnxruntime_USE_QNN` EP this
+text once described is gone. The build path was proven on 2026-08-31 (QAIRT 2.44.0.260225, a full
+`:winarm64` chain, arch gate 1168/0, smoke 97/0/15); runtime execution still needs a Snapdragon host.
 
 The **Linux ARM64 lane** mirrors this (backlog QNN-LINUX, **PROVEN 2026-08-30**
 on a staged QAIRT v2.49.0.260730 zip — arm64 media build GREEN): stage the
@@ -1684,7 +1669,7 @@ Components with no arm64 story, and what stands in their place.
 
 ### DirectML
 
-**No longer excluded — the "packaging gap" verdict recorded until 2026-08-23 was mistaken and is retracted.** That entry claimed the nuget ships no arm64 import library. Byte inspection refutes it: `Microsoft.AI.DirectML` 1.15.4 contains `bin/arm64-win/DirectML.lib`, machine `0xAA64`. The failure was an upper/lower-case mismatch when ONNX Runtime composes the redist path from `onnxruntime_target_platform`; see the portability table above. ONNX Runtime is therefore configured `USE_DML=ON` on **both** lanes as of backlog #113, and that build has now run (2026-08-24): the DML EP compiled and linked (`onnxruntime_providers_dml.lib` at ninja step 1116/1118), `DirectML.dll` was staged into `C:\runtime\lib\onnxruntime-source\bin`, and the merge-stage arch gate reported **390 binaries inspected, 0 violations** with no allowlist skips (the whole-image scan has since grown to **931/0** with the litert branch and the target CPython aboard) — since the gate's root is `C:\runtime`, `.dll` is in its extension set and the merge copies that whole tree, the shipped DirectML is necessarily arm64. #118 landed 2026-08-24: GenAI builds `USE_DML=ON` on both lanes (staging `D3D12Core.dll` through a target-derived filter) and OpenCV's `WITH_DIRECTML` is ON on both lanes, feeding contrib G-API's ONNX DirectML EP rather than `cv::dnn`. **The limit worth stating plainly:** this proves the right bytes ship, not that the EP runs — nothing arm64 executes on this x64 host, so only the `windows-11-arm` CI job can show that. Microsoft's Snapdragon guidance still points at the **QNN** provider for NPU work, which would pull in the Qualcomm AI Engine SDK this stack does not integrate; that part is unchanged.
+**No longer excluded.** The nuget does ship an arm64 import library; the failure was a case mismatch in ONNX Runtime's CMake ([§ Upstream portability fixes](#upstream-portability-fixes-this-lane-carries)). ORT, GenAI and OpenCV build with DirectML on both lanes. The first arm64 build (2026-08-24) linked the DML EP, staged `DirectML.dll` under `C:\runtime`, and the merge-stage arch gate passed it: the shipped DirectML is arm64. **The limit:** this proves the right bytes ship, not that the EP runs; only the `windows-11-arm` CI job can show that. Microsoft points Snapdragon NPU work at the **QNN** provider instead.
 
 ### LiteRT-LM
 

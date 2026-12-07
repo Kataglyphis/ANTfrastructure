@@ -509,30 +509,8 @@ These validate a built/pulled image and also run during the build to fail fast:
   cross arches**, runs real workloads *on-target*:
   - ML imports (`onnxruntime`, `numpy`, `torch`) + `ffmpeg -version` (pipefail-guarded
     so a missing `.so` can't pass silently); torch-less sentinel flagged.
-  - **ML version-pin assertion** (fail) — not just *importable* but the *correct
-    versions*. Delegates to `smoke-torch-venv.sh` (assert-only). Two authorities,
-    but since GENAI-DRIFT (2026-08-23) they are **no longer unioned** — whichever
-    one OWNS the package decides (`smoke-torch-venv.sh` `assert_pinned_versions`,
-    implemented as `allowed = pin_set(build_pin) if build_pin else set(from_lock)`). A
-    versions.env **build pin** wins outright for everything we build or
-    force-reinstall from a **local wheel** (riscv64 torch/vision, the source-built
-    onnxruntime, ai-edge-litert, onnxruntime-genai) on every arch that builds it;
-    the lock's opinion is printed (`[uv.lock says …; build pin wins]`) but not
-    accepted. uv.lock governs only what uv resolves and we do not build
-    (numpy/pillow/contourpy + the amd64/arm64 torch/vision/onnx wheels when
-    unpinned). The comparison uses each module's `__version__`, which for the
-    source-built onnxruntime intentionally differs from its pip dist metadata —
-    the build pin (`ONNXRUNTIME_VERSION` in `versions.env`) is what governs. The
-    old union is exactly how arm64 shipped onnxruntime-genai 0.14.0 (from the
-    lock) against a `v0.15.2` build pin and still printed OK. One carve-out
-    mechanism survives: `KNOWN_DRIFT` in `smoke-torch-venv.sh` holds dated, exact
-    `(dist, arch, installed, expected)` quadruples (with a reason), each printed as
-    a loud `!!` and counted in the summary; anything that is not such a quadruple
-    still FAILS, and a new version on either side re-arms the assert by itself. The
-    list is empty on 2026-09-25.
-    Also checks the `+cpu`/`+<PYTORCH_CUDA_INDEX>`/`+rocm<ROCM_VERSION>` build variant vs `PYTORCH_EXTRA` and the OpenCV
-    major. Catches a wrong version silently slipping in (lock drift, a stale local
-    wheel, a floated index) — the class a presence/import check can't see.
+  - **ML version-pin assertion** (fail): `smoke-torch-venv.sh` checks the versions, not only the
+    imports ([§ smoke-torch-venv](#smoke-torch-venv-what-the-venv-assertions-cover)).
   - **Native `/opt` `.so`-closure gate** — `ldd` over the ffmpeg/opencv5/libcamera/
     vulkan payload; any unresolved soname fails the gate. Generalises the ffmpeg
     check to the whole native stack (the class that shipped libopencore-amrwb.so.0-

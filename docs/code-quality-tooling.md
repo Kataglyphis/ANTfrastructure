@@ -2397,7 +2397,8 @@ with their approvals. Without `--write` it runs the same checks alone. `tests/te
 pages against every tracked page of the hub the script ships in, records excluded, by the plain
 mode's rule: a consumer paragraph and a hub paragraph sharing more than 12 eight-word shingles is a
 copy, and a shingle held by more than five paragraphs is vocabulary. Only consumer ↔ hub pairs
-count; pairs inside either tree are the plain mode's. In both modes a badge or image line is
+count; pairs inside either tree are the plain mode's, which also pairs two paragraphs of one page
+(a budget row names that page twice). In both modes a badge or image line is
 markup, not prose, so the badge row every family README opens with matches nothing; so is
 everything between the `readme-badges` markers, the table `readme_badge_table.py` writes.
 

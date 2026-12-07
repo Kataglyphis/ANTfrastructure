@@ -1095,11 +1095,8 @@ Development Kits* (v. September 14, 2021) with a *DeepStream Supplement*, as
 `LicenseAgreement.pdf`. The repository's README says all release assets fall under it. The
 passages that decide publishing on GHCR:
 
-- § 1.1 (iii): the licence to "Distribute those portions of the SDK that are identified in
-  this Agreement as distributable, as incorporated in object code format into a software
-  application that meets the distribution requirements".
-- § 1.2 (i): "Your application must have material additional functionality, beyond the
-  included portions of the SDK."
+- § 1.1 (iii) and § 1.2 (i): as in TensorRT's SLA ([§ Redistribution](#redistribution)):
+  distributable portions only, inside an application with material additional functionality.
 - § 2.2: "you may not distribute or sublicense the SDK as a stand-alone product."
 - Supplement § 1: "The following portions of the SDK are distributable under the Agreement:
   the runtime files ending with “.so” as part of your application".
@@ -1157,11 +1154,8 @@ nerdctl build -t local/kataglyphis:torch-amd64 -f linux/Dockerfile.torch .
 
 ## AMD GPU Build (Linux)
 
-> **Tag: `:latest-rocm`** (a manifest; per-arch wrapper `:latest-rocm-amd64`) —
-> spelled `rocm`, not `amd`, because a variant never reads like an architecture
-> (`:latest-amd-amd64`). **Published since 2026-10-09** (`BACKLOG.md`'s state line has its index). The old single-arch `:amd` (a
-> 2026-04-24 build on the Ubuntu 24.04 base) and its stage tags were deleted from
-> the registry on 2026-09-22.
+> **Tag: `:latest-rocm`** (per-arch wrapper `:latest-rocm-amd64`), never `amd`: a variant must
+> not read like an architecture. **Published since 2026-10-09.** The old `:amd` went with `:nvidia`.
 
 > **Requirements:**
 > - Host driver compatible with ROCm 10.1 (see the [compatibility matrix](https://rocm.docs.amd.com/en/latest/compatibility/compatibility-matrix.html)).

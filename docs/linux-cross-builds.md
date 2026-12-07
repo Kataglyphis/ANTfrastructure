@@ -395,20 +395,8 @@ Escape hatch when you knowingly accept a stale ancestor:
 A full `--from-stage base` run pays nothing for this: there are no prior stages
 that could be stale, so the check returns immediately.
 
-**The manual discipline this replaces** (still worth understanding, and still
-what the check tells you to do):
-
-- After replacing any base image (compiler, sdk, etc.), **rebuild from the
-  replaced stage** — not a later one. E.g. after a compiler push, start from
-  `--from-stage sdk`, not `--from-stage media`.
-- **Verify** downstream images contain the expected new content before relying on
-  them (e.g. check that `/opt/gcc-16.2.0-native-arm64` exists in the pinned sdk
-  digest with `nerdctl run --rm <repo>@<digest> ls -d /opt/gcc-16.2.0-native-arm64`).
-- **The `--from-stage` flag only controls where execution starts; it does NOT
-  update the base image of the first stage it runs.** If the stage just before
-  your `--from-stage` inherits from a stale upstream, so will your rebuild.
-- For partial runs after a compiler update, always use `--from-stage sdk` as the
-  minimum starting point.
+The manual discipline this replaces, and what the check's message asks for, is rules 1-4 of
+[§ The handoff rules](#the-handoff-rules-as-agentsmd-carried-them).
 
 > Note the division of labour: **digest pinning** keeps a *single* orchestrator
 > run internally consistent; the **ancestry check** is the cross-run half. Neither
@@ -1541,7 +1529,7 @@ To prevent regressions during updates, always preserve the following five vital 
 2. **Fix 2 (libcamera abseil):** `build-litert.sh` (`_install_manual_abseil`) must install the Abseil headers the TFLite headers include (`absl/types/span.h` among them) through the shared `install_abseil_headers` (`01-core/abseil-headers.sh`, which `build-libcamera.sh` uses too), to prevent downstream `libcamera` build errors.
 3. **Fix 3 (cross lib-dynload dangling symlinks):** In `build_python.sh` (`build_cross_target_python_payload()`), standard CPython build steps create standard cross-build library symlinks that end up dangling when packaged. We use `cp -a -L` to dereference those symlinks, copy the safety-net Modules, and enforce a hard-fail guard `find ... -xtype l` to ensure absolutely zero dangling symlinks remain in the target's `lib-dynload` subdirectory. This prevents C-extension import failures (e.g. `import _struct` failing under QEMU/binfmt). Since target-packaged Python is staged into the compiler-cross image, the compiler itself must be rebuilt if this helper logic is changed.
 4. **Fix 4 (cross GCC architecture guard):** In `Dockerfile.package`, GCC alternatives wire `/opt/gcc-16.2.0/bin/gcc` as `cc`/`c++`. On `amd64`, GCC is built natively. On `arm64`/`riscv64`, it is Canadian-cross-compiled; `Dockerfile.android` swaps the amd64-hosted GCC for the target-native binary. The build hard-fails with three layered guards: (a) `cc -dumpmachine` must match `TARGET_ARCH`; (b) `readelf -h` on the `cc` binary itself checks ELF machine type (the real discriminator — `-dumpmachine` only reports the *target* triple, not the host arch); and (c) a cc1 compile-to-object smoke plus ELF check on the produced object, run under the target platform (QEMU for foreign arches). `wrapper-smoke` (Dockerfile.package target) runs validate-compilers.sh, smoke-media.sh, smoke-torch-venv.sh and smoke-cross-all-arches.sh for end-to-end verification.
-5. **Fix 5 (OpenCV 5 GStreamer compat):** `patch-gstreamer-sources.sh` → `patch_gstreamer_sources()` patches the GStreamer `gst-plugins-bad` opencv plugin sources at build time for OpenCV 5.x compatibility. Three API changes are handled: (a) `contourArea`/`approxPolyDP`/`convexHull` moved to new `geometry` module → adds `#include <opencv2/geometry.hpp>` to `gstsegmentation.cpp`; (b) chessboard/circles-grid detection (`findChessboardCorners`/`findCirclesGrid`/`CALIB_CB_*`) moved to `objdetect` module → adds `#include <opencv2/objdetect.hpp>` to `gstcameracalibrate.cpp`; (c) `cv::CascadeClassifier` removed from OpenCV 5 → drops the three cascade-dependent GStreamer elements (`faceblur`, `facedetect`, `handdetect`) from the monolithic `libgstopencv.so`. Additionally, `build-opencv.sh` creates an `opencv4.pc` → `opencv5.pc` compatibility alias because GStreamer's meson dependency lookup queries `dependency('opencv4')`. All patches are idempotent (guarded with grep before applying). When changing OpenCV or GStreamer versions, verify the patch still applies correctly.
+5. **Fix 5 (OpenCV 5 GStreamer compat):** `patch-gstreamer-sources.sh` → `patch_gstreamer_sources()` patches the GStreamer `gst-plugins-bad` opencv plugin sources at build time for OpenCV 5.x compatibility ([§ OpenCV 5.x GStreamer compatibility](#opencv-5x-gstreamer-compatibility-applies-to-all-architectures)). All patches are idempotent (guarded with grep before applying). When changing OpenCV or GStreamer versions, verify the patch still applies correctly.
 
 ## Cross env contract
 

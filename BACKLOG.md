@@ -2909,10 +2909,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - Done 2026-11-24: `readme-length` holds every root README to 700 words and 160 characters a line (owner
         decision); badge lines and lines that are only a link are exempt. A README over them has census rows that
         may only fall. The hub README now fits both: 98 lines, 563 words, no line over 160 characters.
-      - Let `doc-dupes` also compare passages within one page; a doubled block in `code-quality-tooling.md` went
-        unseen.
-        Measured 2026-12-07: 19 same-page paragraph pairs share more than 12 shingles, the largest 44 in
-        `cross-build-verification.md`. The gate change waits until those passages have one owner each.
+      - Done 2026-12-07: `doc-dupes` also compares passages within one page. The 19 same-page pairs were
+        resolved to one owner each first, so the check went on with no allowlist row.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py

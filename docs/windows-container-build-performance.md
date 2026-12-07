@@ -535,12 +535,8 @@ its 5-second sampler saw.
   Symptoms if you forget: compilers "not found", or ASAN binaries failing to
   start because `clang_rt.asan*.dll` is not on `PATH`.
 
-- **Mount over a fresh path.** Mounting onto a directory baked into the image
-  (e.g. `C:\workspace`, until the image after 2026-09-26) fails at `CreateComputeSystem` when the host OS build
-  differs from the image base build. Use a path absent from the image — and if
-  you support both transports, make it the *same* path the tar-pipe extracts
-  to (`C:\ws`), not a separate one, or CMake rejects the cache on every switch.
-  See [Transports](#transports-how-to-set-up-both).
+- Mount over a fresh path, the same one for both transports
+  ([§ Mount both transports at the same path](#mount-both-transports-at-the-same-in-container-path)).
 
 ## Reusable implementation
 

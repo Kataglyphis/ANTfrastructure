@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — `doc-dupes` compares passages within one page
+
+- CON303: the 19 same-page paragraph pairs over the threshold now have one owner each; the other copy is a
+  link or is gone. The biggest cuts: the cache rules restated in `build-cache-tiers.md`, the ML pin bullet in
+  `cross-build-verification.md`, and the QNN and DirectML retellings in `windows-cross-builds.md`.
+- The licence page names a source, revision and build flags once; a second image with the same three links to
+  the first entry (FFmpeg on Windows). `tests/test-licence-source-offer.sh` pins it, distro packages excluded.
+- `verify_doc_dupes.py` pairs paragraphs of one page too, with no allowlist row. A budget row for such a pair
+  names the page twice. Mutations `doc-dupes.same-page-pairs` and `doc-dupes.self-pair-allow-key` replace
+  `doc-dupes.cross-file-only`.
+
 ## 2026-12-07 — The Android GenAI and arm64 gate copies shared; code-dupes and comment-size green again
 
 - `lib/llguidance-lock.sh` holds the llguidance lock patch, lock check and crate-licence staging that

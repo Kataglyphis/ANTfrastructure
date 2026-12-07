@@ -121,8 +121,8 @@ postconditions, without building OpenCV or proving compiler behavior.
    registers every `*.cmake` there under its basename, so nothing else may live in that directory
    (a test enforces it). A hook only adds to a target (today `opencv_gapi`'s `/DELAYLOAD`s for the
    G-API DirectML EP) and edits no upstream text, so it needs no drift assert;
-   `Get-OpencvOrtConfigureFinding` reads `build.ninja` to prove it took effect. See
-   [`onnxruntime-single-source.md` § OpenCV on Windows](onnxruntime-single-source.md#opencv-on-windows-the-shim-the-hook-and-the-gate).
+   `Get-OpencvOrtConfigureFinding` reads `build.ninja` to prove it took effect
+   ([§ OpenCV 5.x](#opencv-5x)).
 
 Every inline substitution in a build script carries a
 `# Inline patch (kept inline, NOT a .patch file):` block comment with its canonical-form rationale.

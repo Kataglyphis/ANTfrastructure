@@ -454,11 +454,9 @@ python3 linux/scripts/local-proof/media-oci-handoff.py launch --variant default 
   --context FRESH_PARENT/media-context-NAME --unit webgpu-normal-media-export-default-arm64-YYYYMMDD-N.service
 ```
 
-Rerun with `seal` after a successful export. Pass the resulting stopped receipt
-to `launch-normal-android.py --variant default --compiler-plan PLAN
---media-invocation MEDIA_INVOCATION --parent-proof MEDIA_OCI_STOPPED_PROOF
---output FRESH_OUTPUT --unit webgpu-normal-android-default-arm64-YYYYMMDD-N.service
---image-repo ant-local/webgpu-NAME`. After Android succeeds, run
+Rerun with `seal` after a successful export. Pass the resulting stopped receipt as
+`--parent-proof` to the `launch-normal-android.py` call above, adding `--variant default` and an
+arm64 unit name. After Android succeeds, run
 `android-oci-handoff.py launch|seal --variant default --compiler-plan PLAN
 --android-invocation ANDROID_INVOCATION --context FRESH_PARENT/android-context-NAME
 --unit webgpu-normal-android-export-default-arm64-YYYYMMDD-N.service`.
