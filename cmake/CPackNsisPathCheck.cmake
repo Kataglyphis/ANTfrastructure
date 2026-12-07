@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: MIT
 
 # A CPack pre-build script: makensis 3.13 cannot open a staged path of 260 characters, so name each one first.
-if(NOT CPACK_GENERATOR STREQUAL "NSIS")
+if(NOT
+   CPACK_GENERATOR
+   STREQUAL
+   "NSIS")
   return()
 endif()
 if(NOT IS_DIRECTORY "${CPACK_TEMPORARY_INSTALL_DIRECTORY}")
@@ -20,7 +23,11 @@ foreach(_kg_nsis_path IN LISTS _kg_nsis_paths)
   endif()
 endforeach()
 if(_kg_nsis_too_long)
-  list(JOIN _kg_nsis_too_long "\n  " _kg_nsis_lines)
+  list(
+    JOIN
+    _kg_nsis_too_long
+    "\n  "
+    _kg_nsis_lines)
   message(
     FATAL_ERROR
       "CPackNsisPathCheck: makensis cannot read these staged paths of 260 characters or more:\n  ${_kg_nsis_lines}\n"

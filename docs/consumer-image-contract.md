@@ -750,7 +750,7 @@ The Windows images do not carry it yet (BACKLOG CON335).
 
 ### AppImage inspection without running it
 
-`appimage-inspect` (`linux/scripts/lib/appimage-inspect.sh`) reads an AppImage's SquashFS
+`appimage-inspect` (`linux/scripts/06-packaging/appimage-inspect.sh`) reads an AppImage's SquashFS
 payload without executing the file. It finds the payload at the end of the ELF runtime's
 section headers, checks the `hsqs` magic, lists it with `unsquashfs -lln` and refuses device
 nodes, absolute symlinks, symlinks that leave the tree, `..` components and names it cannot

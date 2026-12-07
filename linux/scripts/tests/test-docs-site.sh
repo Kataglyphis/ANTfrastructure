@@ -57,7 +57,7 @@ done
 FAKE="${_tmp}/hub"
 mkdir -p "${FAKE}/linux/scripts/02-toolchain/rust" "${FAKE}/linux/scripts/02-toolchain/python" "${FAKE}/linux/scripts/lib"
 cp "${SCRIPTS}/docs-site.sh" "${FAKE}/linux/scripts/"
-cp "${SCRIPTS}/lib/data-lock-member.sh" "${FAKE}/linux/scripts/lib/"
+cp "${SCRIPTS}/lib/data-lock-member.sh" "${SCRIPTS}/lib/log-bootstrap.sh" "${FAKE}/linux/scripts/lib/"
 printf 'echo rustdoc-driver\n' > "${FAKE}/linux/scripts/02-toolchain/rust/cargo_build_doc.sh"
 printf 'echo python-driver\n' > "${FAKE}/linux/scripts/02-toolchain/python/ci_build_docs.sh"
 printf 'echo markdown-driver\n' > "${FAKE}/linux/scripts/build-markdown-site.sh"

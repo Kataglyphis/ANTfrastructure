@@ -26,6 +26,22 @@ def derive_protoc_from_litert_lm(litert_lm_version: str) -> str | None:
     return bv.protoc_from_protobuf_cmake(text)
 
 
+def protoc_held_note(cur: str, env: dict[str, str]) -> str:
+    """The held PROTOC_VERSION row's check against the protoc the pinned LiteRT-LM derives."""
+    derived = bv.derive_protoc_from_litert_lm(env.get("LITERT_LM_VERSION", ""))
+    if not derived:
+        return ""
+    ok = "matches" if derived == cur else f"MISMATCH — set PROTOC_VERSION={derived}"
+    return f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
+
+
+def litert_protoc_hint(latest: str) -> str:
+    """PROTOC_VERSION is slaved to LiteRT-LM; the note a newer LiteRT-LM row carries."""
+    hint = "PROTOC_VERSION is SLAVED to this pin (bump:hold) — re-derive when bumping"
+    derived = bv.derive_protoc_from_litert_lm(latest)
+    return hint + (f"; the new tag's protobuf.cmake wants protoc {derived}" if derived else "")
+
+
 def protoc_from_protobuf_cmake(text: str) -> str | None:
     """protoc for a protobuf.cmake: LITERTLM_PROTOBUF_TAG "v36.1" (0.18+) or GIT_TAG v35.1 is protoc itself; a 3-part runtime tag v6.31.1 maps to 31.1."""
     m = (re.search(r'LITERTLM_PROTOBUF_TAG\s+"v?(\d+)\.(\d+)(?:\.(\d+))?"', text)

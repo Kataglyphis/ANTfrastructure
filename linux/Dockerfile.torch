@@ -107,7 +107,7 @@ COPY --chmod=755 linux/scripts/04-runtime/libcamera-env.sh /usr/local/bin/libcam
 COPY --chmod=755 linux/scripts/04-runtime/start-webrtc-signalling.sh /usr/local/bin/start-webrtc-signalling.sh
 COPY --chmod=755 linux/scripts/04-runtime/android-avd.sh /usr/local/bin/android-avd.sh
 # Lists and extracts an AppImage without running it. docs/consumer-image-contract.md#appimage-inspection-without-running-it
-COPY --chmod=755 linux/scripts/lib/appimage-inspect.sh /usr/local/bin/appimage-inspect
+COPY --chmod=755 linux/scripts/06-packaging/appimage-inspect.sh /usr/local/bin/appimage-inspect
 
 WORKDIR ${WORKDIR}
 VOLUME ["${WORKDIR}"]

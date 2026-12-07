@@ -379,6 +379,29 @@ def navigate_page(job: PageJob) -> tuple[bool, bool]:
     return NAV_MARKER in after, FOOTER_MARKER in final
 
 
+def staged_guide(root: pathlib.Path, slug: str) -> str:
+    """The staged markdown of one guide."""
+    source = root / "md" / f"{slug}.md"
+    if not source.exists():
+        raise SystemExit(f"Staged guide is missing: {source}")
+    return source.read_text(encoding="utf-8", errors="ignore")
+
+
+def require_marks(root: pathlib.Path, pages: int, unlinked_guides: int, footer_unplaced: bool) -> None:
+    """Counted, not assumed: rendered guides or a footer that reached no page must fail."""
+    if unlinked_guides:
+        raise SystemExit(
+            f"{unlinked_guides} guide page(s) rendered but not one of the {pages} page(s) "
+            f"under {root} carries the guide navigation; the site would not link them."
+        )
+    # Fragments are skipped, so a footer attached to nothing would otherwise pass.
+    if footer_unplaced:
+        raise SystemExit(
+            f"a footer is configured but not one of the {pages} page(s) under {root} "
+            "received it; every page was skipped as a fragment, which cannot be right."
+        )
+
+
 def main(argv: Sequence[str]) -> int:
     if len(argv) != 3:
         raise SystemExit(f"usage: {argv[0]} <site dir> <config file>")
@@ -398,11 +421,7 @@ def main(argv: Sequence[str]) -> int:
     shell = shell_path.read_text(encoding="utf-8", errors="ignore") if guides else ""
 
     for slug, label in guides:
-        source = root / "md" / f"{slug}.md"
-        if not source.exists():
-            raise SystemExit(f"Staged guide is missing: {source}")
-        md_text = source.read_text(encoding="utf-8", errors="ignore")
-        page = render_guide_page(shell, label, config["title_suffix"], md_text, links, slug, sources[slug], flavor)
+        page = render_guide_page(shell, label, config["title_suffix"], staged_guide(root, slug), links, slug, sources[slug], flavor)
         (guide_dir / f"guide-{slug}.html").write_text(page, encoding="utf-8")
 
     footer_html = build_footer(config["footer_title"], config["footer"])
@@ -418,18 +437,7 @@ def main(argv: Sequence[str]) -> int:
         marks = [navigate_page(job) for job in work]
     navigated = sum(nav for nav, _ in marks)
     footered = sum(foot for _, foot in marks)
-    # Counted, not assumed: "Rendered N" over an untouched tree must fail.
-    if guides and not navigated:
-        raise SystemExit(
-            f"{len(guides)} guide page(s) rendered but not one of the {pages} page(s) "
-            f"under {root} carries the guide navigation; the site would not link them."
-        )
-    # Fragments are skipped, so a footer attached to nothing would otherwise pass.
-    if footer_html and not footered:
-        raise SystemExit(
-            f"a footer is configured but not one of the {pages} page(s) under {root} "
-            "received it; every page was skipped as a fragment, which cannot be right."
-        )
+    require_marks(root, pages, len(guides) if navigated == 0 else 0, bool(footer_html) and footered == 0)
     print(
         f"Rendered {len(guides)} guide page(s), navigated {navigated}/{pages} "
         f"and footered {footered}/{pages} under {root}"

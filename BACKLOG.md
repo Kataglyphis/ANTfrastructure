@@ -3065,7 +3065,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       entries, then extracts under `ulimit -f`, with a crafted-image test. This does not establish provenance or GPU
       readiness.
       **In source 2026-12-07, unproved in an image:** `squashfs-tools` on every arch, `appimage-inspect`
-      (`linux/scripts/lib/appimage-inspect.sh`, on `PATH`) with `test-appimage-inspect.sh` crafting good and hostile
+      (`linux/scripts/06-packaging/appimage-inspect.sh`, on `PATH`) with `test-appimage-inspect.sh` crafting good and hostile
       images, and contract row `appimage-inspect`. Left: the next chain's `OK appimage-inspect` on three arches.
 
 - [ ] **CON175 — prove Linux package system-library dependencies on a clean host** [M, ★★].

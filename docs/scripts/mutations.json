@@ -37619,8 +37619,8 @@
  {
   "id": "lib.deb-symbols-host-scope-lost",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                if soname in host:\n                    nodes.setdefault(soname, set()).update(wanted)\n",
-  "replace": "                nodes.setdefault(soname, set()).update(wanted)\n",
+  "find": "            if soname in host:\n                nodes.setdefault(soname, set()).update(wanted)\n",
+  "replace": "            nodes.setdefault(soname, set()).update(wanted)\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "an ELF that gets the soname from the bundle must not raise the host package's minimum"
  },
@@ -73194,7 +73194,7 @@
  {
   "id": "lib.cpack-nsis-path-check-nsis-only",
   "target": "cmake/CPackNsisPathCheck.cmake",
-  "find": "if(NOT CPACK_GENERATOR STREQUAL \"NSIS\")\n  return()\nendif()\n",
+  "find": "if(NOT\n   CPACK_GENERATOR\n   STREQUAL\n   \"NSIS\")\n  return()\nendif()\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
   "why": "the long-path refusal stops the ZIP and WiX packages too"
@@ -73530,8 +73530,8 @@
  {
   "id": "lib.deb-depends-refs-unwired",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                refs.setdefault(soname, set()).update(pairs)\n",
-  "replace": "                pass\n",
+  "find": "            refs.setdefault(soname, set()).update(pairs)\n",
+  "replace": "            pass\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "the scanner must hand each importer's symbol references to the bound"
  },
@@ -74017,7 +74017,7 @@
  },
  {
   "id": "packaging.appimage-inspect-refuses-absolute-symlink",
-  "target": "linux/scripts/lib/appimage-inspect.sh",
+  "target": "linux/scripts/06-packaging/appimage-inspect.sh",
   "find": "      /*) printf 'REFUSE absolute symlink: %s -> %s\\n' \"${name}\" \"${target}\"; bad=1; continue ;;",
   "replace": "      /*) continue ;;",
   "test": "bash linux/scripts/tests/test-appimage-inspect.sh",
@@ -74025,7 +74025,7 @@
  },
  {
   "id": "packaging.appimage-inspect-refuses-dot-components",
-  "target": "linux/scripts/lib/appimage-inspect.sh",
+  "target": "linux/scripts/06-packaging/appimage-inspect.sh",
   "find": "      */../*|*/./*) printf 'REFUSE path with a dot component: %s\\n' \"${name}\"; bad=1; continue ;;",
   "replace": "      */../*|*/./*) ;;",
   "test": "bash linux/scripts/tests/test-appimage-inspect.sh",

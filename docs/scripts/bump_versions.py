@@ -119,7 +119,9 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     litecore_version_from_litert,
     litert_lm_dawn_source_url,
     litert_lm_gpu_pins,
+    litert_protoc_hint,
     node_pins,
+    protoc_held_note,
     nsis_version_from_tag,
     nsis_zip_sha256,
     protoc_from_protobuf_cmake,
@@ -641,23 +643,13 @@ def _report_row(
         print(f"{key:32} {cur:22} {latest:22} up to date")
         return
     if key in holds:
-        note = "HELD (bump:hold in versions.env)"
-        if key == "PROTOC_VERSION":
-            derived = derive_protoc_from_litert_lm(env.get("LITERT_LM_VERSION", ""))
-            if derived:
-                ok = "matches" if derived == cur else f"MISMATCH — set PROTOC_VERSION={derived}"
-                note += f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
+        note = "HELD (bump:hold in versions.env)" + (protoc_held_note(cur, env) if key == "PROTOC_VERSION" else "")
         print(f"{key:32} {cur:22} {latest:22} {note}")
         return
     marker = "BUMP (--write-all)" if write_all else "BUMP (approved)" if approved(key) else "NEWER AVAILABLE"
     print(f"{key:32} {cur:22} {latest:22} {marker}")
     if key == "LITERT_LM_VERSION":
-        # PROTOC_VERSION is slaved to this pin; nudge with the new tag's derivation.
-        _derived = derive_protoc_from_litert_lm(latest)
-        _hint = "PROTOC_VERSION is SLAVED to this pin (bump:hold) — re-derive when bumping"
-        if _derived:
-            _hint += f"; the new tag's protobuf.cmake wants protoc {_derived}"
-        print(f"  NOTE: {_hint}")
+        print(f"  NOTE: {litert_protoc_hint(latest)}")
     if write_all or (WRITE_MODE and approved(key)):
         # Extras land with the version, or the download gate refuses the stale hash mid-build.
         _record(key, latest, extras, updates)

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# lib/appimage-inspect.sh on crafted AppImages; see docs/consumer-image-contract.md#appimage-inspection-without-running-it
+# 06-packaging/appimage-inspect.sh on crafted AppImages; see docs/consumer-image-contract.md#appimage-inspection-without-running-it
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-LIB="${TESTS_DIR}/../lib/appimage-inspect.sh"
-# shellcheck source=../lib/appimage-inspect.sh
+LIB="${TESTS_DIR}/../06-packaging/appimage-inspect.sh"
+# shellcheck source=../06-packaging/appimage-inspect.sh
 source "${LIB}"
 
 t_skip_unless "squashfs-tools (mksquashfs and unsquashfs)" command -v mksquashfs unsquashfs
