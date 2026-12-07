@@ -16,6 +16,8 @@ templates=(
   'Update Windows|playbooks/update-windows.yml|50 3 * * 0'
   'Update the fleet|playbooks/update.yml|30 4 * * 0'
   'Back up to the NAS|playbooks/backup.yml|0 7 * * 6'
+  # Daily, before the exporters; the playbook writes a set only once the newest is 3 days old.
+  'Back up the GitHub repositories|playbooks/backup-github.yml|15 1 * * *'
   'Report the Tasmota plugs|playbooks/report-tasmota.yml|'
   # Nightly, so a host added to the inventory is monitored the next morning; the server after the exporters, whose targets it writes.
   'Deploy the exporters|playbooks/monitoring-agents.yml|17 2 * * *'

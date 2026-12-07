@@ -118,8 +118,15 @@ groups:
 
       # Saturday's backup plus a day: a copy older than 8 days means at least one run did not reach it.
       - alert: BackupCopyStale
-        expr: time() - fleet_backup_newest_timestamp_seconds > 8 * 86400
+        expr: time() - fleet_backup_newest_timestamp_seconds{source!="github"} > 8 * 86400
         labels: {severity: warning}
         annotations:
           summary: "The newest copy of {{ $labels.source }} on the NAS is {{ $value | humanizeDuration }} old"
+
+      # The GitHub sets come every 3 days (playbooks/backup-github.yml); a day more means a run did not write one.
+      - alert: GitHubBackupStale
+        expr: time() - fleet_backup_newest_timestamp_seconds{source="github"} > 4 * 86400
+        labels: {severity: warning}
+        annotations:
+          summary: "The newest set of GitHub repositories on the NAS is {{ $value | humanizeDuration }} old"
 
