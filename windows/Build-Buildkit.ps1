@@ -674,16 +674,12 @@ foreach ($keyVariable in 'KATAGLYPHIS_SCCACHE_S3_ACCESS_KEY_ID', 'KATAGLYPHIS_SC
         [Environment]::SetEnvironmentVariable($keyVariable, (Get-HostSettingValue $keyVariable))
     }
 }
-$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint -S3Endpoint $SccacheS3Endpoint -S3Bucket $SccacheS3Bucket -S3Region $SccacheS3Region
+$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint -S3Endpoint $SccacheS3Endpoint -S3Bucket $SccacheS3Bucket -S3Region $SccacheS3Region `
+    -S3Enforce (Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3_ENFORCE')
 if ($sccacheConfig.Note) { Write-Warning "sccache: $($sccacheConfig.Note)" }
 # Level 1 is an accelerator, so an unreachable bucket costs its hits, never the build.
 if ($sccacheConfig.Levels -contains 's3' -and -not (Test-UrlPortOpen $SccacheS3Endpoint)) {
     Write-Warning 'sccache: the S3 level does not answer from the host (TCP); building on the WebDAV level alone'
-    $sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint
-}
-# A RUN sees only its fixed secret mounts, and a new one re-keys every sccache RUN, so the opt-out leaves the level out here.
-if ($sccacheConfig.Levels -contains 's3' -and (Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3_ENFORCE') -in @('0', 'off', 'false', 'no')) {
-    Write-Warning 'sccache: KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 cannot reach a RUN, so this run builds on the WebDAV level alone'
     $sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint
 }
 Write-Host ("sccache levels: " + $(if ($sccacheConfig.Levels.Count -gt 0) { $sccacheConfig.Levels -join ' -> ' } else { 'none' })) -ForegroundColor Cyan

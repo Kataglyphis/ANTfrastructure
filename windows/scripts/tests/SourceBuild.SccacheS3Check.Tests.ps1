@@ -102,9 +102,10 @@ Describe 'the S3 level check (Get-SccacheS3Check, Assert-SccacheS3Check)' {
         Assert-Match '(?s)function Start-SccacheServerSession.*?Remove-SccacheS3Level -Reason ''the server did not start with it''\)\) \{\s+#[^\n]*\n\s+\$env:KATAGLYPHIS_SCCACHE_S3_DROPPED = ''the server did not start with it''' $text
     }
 
-    It 'leaves the S3 level out of a BuildKit run whose host opts out, since no RUN can read the knob' {
-        $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/Build-Buildkit.ps1'))
-        Assert-Match '(?s)function Initialize-BkSccache.*?if \(\$sccacheConfig\.Levels -contains ''s3'' -and \(Get-HostSettingValue ''KATAGLYPHIS_SCCACHE_S3_ENFORCE''\) -in @\(''0'', ''off'', ''false'', ''no''\)\) \{\s+Write-Warning [^\n]+\n\s+\$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint \$SccacheEndpoint\s+\}.*?\$script:BkSecretArgs = \$sccacheConfig\.Secrets' $text
+    It 'hands a BuildKit run the host''s opt-out instead of dropping the level' {
+        $text = Get-RepoText 'windows/Build-Buildkit.ps1'
+        Assert-Match '(?s)function Initialize-BkSccache.*?Get-BkSccacheConfig [^\n]*`\r?\n\s+-S3Enforce \(Get-HostSettingValue ''KATAGLYPHIS_SCCACHE_S3_ENFORCE''\).*?\$script:BkSecretArgs = \$sccacheConfig\.Secrets' $text
+        Assert-False ($text -match 'cannot reach a RUN') 'the old fallback that built on WebDAV alone is gone'
     }
 
     It 'reads the counters before the stop and fails the session after its log dump' {

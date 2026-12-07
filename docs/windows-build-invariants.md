@@ -437,7 +437,7 @@ endpoint, so CMake reported clang-cl broken. Do not regress any of these:
 - **The cache's endpoints, bucket, region, chain and key are env secret mounts, never an
   ARG or ENV (2026-10-20).** BuildKit writes an ARG's value into the image history, so an
   ARG is a leak too; the static lint refuses one, and the history gate refuses an image
-  whose history names one. Every compiling RUN mounts all eight (`Get-BkSccacheSecretMount`),
+  whose history names one. Every compiling RUN mounts all nine (`Get-BkSccacheSecretMount`),
   the base's preseed RUN the WebDAV one as `VULKAN_PRESEED_ENDPOINT`. Never "restore" one
   as an empty ENV: that is the shape that leaked. `SCCACHE_FORCE_LOCAL`, which names no
   host, stays an ARG with no default.

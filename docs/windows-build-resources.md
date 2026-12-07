@@ -846,9 +846,10 @@ build host, so the shared level speaks S3 instead.
   and passes. A bucket without WebDAV is the only backend and keeps no level counters; the check
   notes `the S3 level is the only level; nothing to compare`.
 - **The opt-out is `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0`** (or `off`, `false`, `no`). In a RUN's
-  process environment it turns the failure into a `sccache-s3-check| WARN …` warning. The BuildKit
-  driver cannot hand it to a RUN: a new secret mount or ARG re-keys every sccache RUN of the lane.
-  So `Build-Buildkit.ps1` reads it as a host setting and builds that run on WebDAV alone.
+  process environment it turns the failure into a `sccache-s3-check| WARN …` warning.
+  `Build-Buildkit.ps1` reads it as a host setting and `Get-BkSccacheConfig` hands it to every
+  sccache RUN as one more env secret, only with the S3 level. A secret is no cache key, so flipping
+  it re-keys nothing; adding the mount re-keyed the 16 RUNs once.
 
 **Measured end to end on 2026-10-15** (BuildKit probe on `bk-windows-toolchain`, sccache 0.18.0,
 clang-cl, 20 fresh one-function C files, the real key as env secrets):
@@ -870,7 +871,7 @@ stored as the secret.
 **No setting enters an argument, a layer, a build record or the image history (2026-10-20).**
 `Get-BkSccacheConfig` turns each setting into an env-sourced BuildKit secret: the driver sets
 `KATAGLYPHIS_BK_<NAME>` in its own process and passes `--secret id=<name in lower case>,env=KATAGLYPHIS_BK_<NAME>`,
-the key as `id=sccache_s3_key_id` and `id=sccache_s3_secret`. Every sccache RUN mounts all eight
+the key as `id=sccache_s3_key_id` and `id=sccache_s3_secret`. Every sccache RUN mounts all nine
 as their sccache names (`--mount=type=secret,id=sccache_endpoint,env=SCCACHE_ENDPOINT`, …,
 `env=AWS_ACCESS_KEY_ID`); `Get-BkSccacheSecretMount` is the list. A setting this run leaves out
 is not passed, and its mount is skipped. Probed on this host:
@@ -975,7 +976,7 @@ every sccache stage once, and the chain after 2026-10-20 re-keys them again, fro
 scoop layer on. Those stages compile warm from level 0.
 
 Tests: `BuildDriver.SccacheLevels.Tests.ps1` (the config, the secrets, and every one of the
-16 sccache RUNs carrying all eight mounts and no ARG of them), `Build.SccacheEndpointProbe.Tests.ps1`
+16 sccache RUNs carrying all nine mounts and no ARG of them), `Build.SccacheEndpointProbe.Tests.ps1`
 (§ the S3 level), `SourceBuild.SccacheUploadDrain.Tests.ps1`, and the publish gate's
 credential cases.
 
@@ -1055,7 +1056,7 @@ now forwards it at run time:
 **Why each RUN mounts them.** A secret mount belongs to one RUN, so each of the 16
 compiling RUNs (the seven of `Dockerfile.media-builder`, the three of the merge stage,
 `patched-llvm`, two each in `rocm-migraphx` and `torch-rocm-wheels`, one in `rocm-llama`)
-mounts all eight; the litert wheel RUN, which compiles nothing, mounts the WebDAV one for
+mounts all nine; the litert wheel RUN, which compiles nothing, mounts the WebDAV one for
 Bazel's remote cache. A setting the driver does not pass is simply absent in the RUN,
 which is what the ARG without a default meant (sccache 0.18 ignores an empty value, and
 `Test-SccacheRemoteConfigured` treats one as unset). A missed RUN would compile uncached

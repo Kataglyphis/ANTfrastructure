@@ -2184,8 +2184,9 @@ every object on disk passes with zero level-1 reads.
 **The opt-out.** `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` (or `off`, `false`, `no`) prints the same reason
 as `sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): …` and exits 0. A BuildKit RUN sees
 no host environment, so the drain also reads the knob as a line of its secret: add
-`KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` to the host's `sccache-s3.env`. A secret is no cache key, so the
-opt-out re-keys nothing. The default is to enforce.
+`KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` to the host's `sccache-s3.env`. On Windows the driver passes the
+host setting as its own secret to every sccache RUN. A secret is no cache key, so the opt-out re-keys
+nothing. The default is to enforce.
 
 **What it does not cover.** Uploads still pending when `SCCACHE_S3_DRAIN_TIMEOUT` runs out only warn,
 as before. Read errors on level 1 count as misses in sccache's stats, so a bucket that fails every

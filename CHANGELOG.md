@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The Windows S3 opt-out reaches every RUN
+
+- `KATAGLYPHIS_SCCACHE_S3_ENFORCE` joins the sccache secrets: `Get-BkSccacheConfig -S3Enforce` passes
+  it with the S3 level, and all 16 sccache RUNs mount it. `Build-Buildkit.ps1` no longer drops the
+  S3 level on an opt-out host; the RUNs warn instead of failing, as on Linux. Adding the mount
+  re-keys the 16 RUNs once (owner-approved).
+- Three new mutations; 65 recipes that quote the secret block moved with it.
+
 ## 2026-12-07 — install_paths.hpp's doc comments are clean for Doxygen
 
 - Three `///` lines named `lib/<name>/` and `%LOCALAPPDATA%\<app>`, which Doxygen read as HTML tags and a
