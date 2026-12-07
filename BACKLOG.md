@@ -807,8 +807,9 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       **Consumer evidence 2026-11-12:** the published `:winamd64` answers a schema run. OxidANT 254b7ea and AccelerANTgine 2fb3ab7 turned their Windows schema tests from a refusal to an answer; the page's stale lines are CON237's.
 - [ ] **LAI-H6 — GenAI for Android** [L, ★★]. Milestone 1 is done, so nothing blocks it
       ([`docs/language-ai.md` § Roadmap](docs/language-ai.md#roadmap)). ORT is built for Android
-      (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`); GenAI is not. Left: build
-      GenAI against that ORT in the android stage. Proving it needs a chain.
+      (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`). Since 2026-12-07 the
+      android-onnx stage builds GenAI with llguidance against it (`build-genai-android.sh`). Left: a chain that builds
+      it, and OxidANT's decode on the emulator (OxidANT TP-W2.4).
 
 - [ ] **CON301 — ship GenieX in the ANTfrastructure ARM64 runtime images** [L, ★★]. Owner request
       2026-11-22. Install the [Qualcomm GenieX CLI](https://github.com/qualcomm/GenieX) in the existing

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# llguidance's lock bumps (CON333): the patch, the pin check and both lanes' wiring on fixtures; no build, container or network runs.
+# llguidance's lock bumps (CON333): the patch, the pin check and every lane's wiring (Linux, Android, Windows) on fixtures; no build, container or network runs.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -142,6 +142,27 @@ t_assert_grep "${ROOT}/linux/Dockerfile.media" 'source=shared/upstream/llguidanc
 for f in stage-cargo-licenses.py cargo_license_tree.py; do
   t_assert_grep "${ROOT}/linux/Dockerfile.media" "source=linux/scripts/06-packaging/${f},target=/opt/scripts/06-packaging/${f},readonly"
 done
+
+t_case "Android wiring (LAI-H6): the pins, patch before the build, the override, the check after, and every stage's mount"
+AND="${TESTS_DIR}/../03-media/build/onnxruntime/android"
+GA="${AND}/build-genai-android.sh"
+t_assert_grep "${GA}" 'ort_source_fetch llguidance - "\$\{guidance_url\}" "\$\{guidance_src\}"'
+t_assert_grep "${GA}" 'FETCHCONTENT_SOURCE_DIR_LLGUIDANCE=\$\{guidance_src\}'
+patch_line="$(grep -n 'cargo-lock-security-bumps.patch' "${GA}" | head -1 | cut -d: -f1)"
+build_line="$(grep -n 'build.py \\$' "${GA}" | head -1 | cut -d: -f1)"
+check_line="$(grep -n "the build rewrote llguidance's lock" "${GA}" | cut -d: -f1)"
+t_assert_eq ok "$([ "${patch_line:-0}" -lt "${build_line:-0}" ] && [ "${build_line:-0}" -lt "${check_line:-0}" ] && echo ok)" "android patch < build < check"
+genai_line="$(grep -n 'build-genai-android.sh" /opt/onnxruntime-android' "${AND}/build-android.sh" | cut -d: -f1)"
+rm_line="$(grep -n '^rm -rf onnxruntime-android$' "${AND}/build-android.sh" | cut -d: -f1)"
+t_assert_eq ok "$([ "${genai_line:-0}" -gt 0 ] && [ "${genai_line}" -lt "${rm_line:-0}" ] && echo ok)" "GenAI builds before the ORT source goes"
+t_assert_eq 5 "$(grep -c 'source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro' "${ROOT}/linux/Dockerfile.android")"
+t_assert_grep "${GA}" '--root-package llguidance --target "\$\{rust_target\}"'
+for f in stage-cargo-licenses.py cargo_license_tree.py; do
+  t_assert_eq 5 "$(grep -c "source=linux/scripts/06-packaging/${f},target=/opt/scripts/06-packaging/${f},ro" "${ROOT}/linux/Dockerfile.android")"
+done
+# OxidANT's verify_chain_build wants the desktop chain's build path embedded on Android too.
+t_assert_grep "${GA}" '^GENAI_SRC=/opt/onnxruntime-genai$'
+t_assert_fails env ANDROID_ABI=armeabi-v7a ANDROID_API_LEVEL=34 bash "${GA}" /nonexistent /nonexistent
 
 t_case "Windows wiring: the source override and the check after the build"
 WIN="${ROOT}/windows/scripts/build/Build-OnnxGenaiFromSource.ps1"

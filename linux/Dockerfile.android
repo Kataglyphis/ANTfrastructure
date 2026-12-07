@@ -112,6 +112,9 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-gstreamer
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -138,6 +141,9 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-onnx
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -164,6 +170,9 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-litert
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -190,6 +199,9 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-opencv
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -216,6 +228,9 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-iree
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
