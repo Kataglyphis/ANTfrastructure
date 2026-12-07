@@ -76,6 +76,14 @@ cp src/ort_genai.h src/ort_genai_c.h "${INSTALL_DIR}/include/"
 mkdir -p "${INSTALL_DIR}/licenses/onnxruntime-genai"
 cp LICENSE ThirdPartyNotices.txt "${INSTALL_DIR}/licenses/onnxruntime-genai/"
 cp "${guidance_src}/LICENSE" "${INSTALL_DIR}/licenses/onnxruntime-genai/llguidance-LICENSE"
+# The crates llguidance links in ship their own texts, staged as the desktop GenAI stages them (CON327).
+crate_home="$(mktemp -d)"
+(cd "${guidance_src}" && CARGO_HOME="${crate_home}" cargo fetch --locked) || die "cargo cannot fetch llguidance's locked crates"
+CARGO_HOME="${crate_home}" /usr/bin/python3 /opt/scripts/06-packaging/stage-cargo-licenses.py \
+  --workspace "${guidance_src}" --root-package llguidance --target "${rust_target}" \
+  --policy "${UPSTREAM}/crate-license-policy.json" --output-dir "${INSTALL_DIR}/licenses/onnxruntime-genai/llguidance-crates" \
+  || die "cannot stage the licence texts of llguidance's crates"
+rm -rf "${crate_home}"
 # llguidance links in statically, so the library names its entry points and no libllguidance ships beside it.
 "${toolchain}/llvm-nm" -D --defined-only "${INSTALL_DIR}/lib/libonnxruntime-genai.so" | grep -q ' OgaCreateModel$' \
   || die "libonnxruntime-genai.so exports no OgaCreateModel"

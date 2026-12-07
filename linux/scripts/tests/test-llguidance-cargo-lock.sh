@@ -156,6 +156,10 @@ genai_line="$(grep -n 'build-genai-android.sh" /opt/onnxruntime-android' "${AND}
 rm_line="$(grep -n '^rm -rf onnxruntime-android$' "${AND}/build-android.sh" | cut -d: -f1)"
 t_assert_eq ok "$([ "${genai_line:-0}" -gt 0 ] && [ "${genai_line}" -lt "${rm_line:-0}" ] && echo ok)" "GenAI builds before the ORT source goes"
 t_assert_eq 5 "$(grep -c 'source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro' "${ROOT}/linux/Dockerfile.android")"
+t_assert_grep "${GA}" '--root-package llguidance --target "\$\{rust_target\}"'
+for f in stage-cargo-licenses.py cargo_license_tree.py; do
+  t_assert_eq 5 "$(grep -c "source=linux/scripts/06-packaging/${f},target=/opt/scripts/06-packaging/${f},ro" "${ROOT}/linux/Dockerfile.android")"
+done
 t_assert_fails env ANDROID_ABI=armeabi-v7a ANDROID_API_LEVEL=34 bash "${GA}" /nonexistent /nonexistent
 
 t_case "Windows wiring: the source override and the check after the build"

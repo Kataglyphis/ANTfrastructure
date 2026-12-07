@@ -791,8 +791,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       ([`docs/language-ai.md` § Roadmap](docs/language-ai.md#roadmap)). ORT is built for Android
       (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`). Since 2026-12-07 the
       android-onnx stage builds GenAI with llguidance against it (`build-genai-android.sh`). Left: a chain that builds
-      it, the llguidance crates' licence texts as the desktop GenAI stages them (CON327), and OxidANT's decode on the
-      emulator (OxidANT TP-W2.4).
+      it, and OxidANT's decode on the emulator (OxidANT TP-W2.4).
 
 - [ ] **CON301 — ship GenieX in the ANTfrastructure ARM64 runtime images** [L, ★★]. Owner request
       2026-11-22. Install the [Qualcomm GenieX CLI](https://github.com/qualcomm/GenieX) in the existing
