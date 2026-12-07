@@ -1353,6 +1353,12 @@ each of these is loaded by element name at run time, so only a load probe sees o
   signaller failing in teardown (`send failed because receiver is gone`). That race hit 1 run in 30
   idle and 5 in 25 under load; the smoke test prints it as a `[WARN]`
   (`Get-GstLoopbackTeardownError`, CON68).
+- VP8 has its own two checks. A consumer's VP8 session decoded nothing while a plain
+  `vp8enc ! vp8dec` passed. `Assert-GstVp8RealtimeRoundTrip` encodes 640x480 with `webrtcsink`'s
+  own `vp8enc` and `rtpvp8pay` settings, payloads, decodes, and counts the frames `fakesink` took:
+  `vp8dec` drops a stream without a key frame silently, so exit 0 proves nothing. On failure it
+  reruns once per setting, each time without it, and prints the counts. A second loopback runs
+  with `video-caps=video/x-vp8`. Neither covers the arm64 bundle.
 
 ### libffi's type exports
 

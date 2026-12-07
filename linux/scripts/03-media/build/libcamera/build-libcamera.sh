@@ -135,6 +135,8 @@ fi
 
 MESON_SETUP_ARGS=(
   --prefix="${LIBCAMERA_PREFIX}"
+  # Native meson picks lib/<triplet>, cross picks lib; ld.so.conf, GST_PLUGIN_PATH and the app bundle read lib (CON179).
+  --libdir=lib
   --buildtype="${BUILD_TYPE_LOWER}"
   -Dgstreamer=enabled
   -Dpycamera=enabled

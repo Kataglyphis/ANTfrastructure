@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — VP8 gates in the Windows smoke, and libcamera installs under lib on every Linux lane
+
+- CON241: the Windows smoke runs `vp8enc` with `webrtcsink`'s own settings through RTP into `vp8dec` and
+  counts the decoded frames, then a VP8 WebRTC loopback (`-VideoCaps`). A failed round trip reruns once per
+  setting without it. `Gst.Vp8Realtime.Tests.ps1` and four recipes hold them. Expected red on today's image.
+- CON179: native meson put amd64's libcamera under `lib/x86_64-linux-gnu`, outside `GST_PLUGIN_PATH`,
+  `ld.so.conf` and the app bundle's plugin dirs. `build-libcamera.sh` passes `--libdir=lib`, and
+  `smoke-media.sh` fails an image without the plugin in `lib/gstreamer-1.0` (`test-libcamera-libdir.sh`,
+  three recipes).
+- CON198: BACKLOG records what the Linux source already gates for GStreamer inference.
+
 ## 2026-12-08 — the ESP32-S3 firmware toolchains in the package stage (CON309)
 
 - `install-esp32-toolchain.sh` installs the pinned espup with Xtensa Rust 1.97.0.0 (`/opt/esp32/rustup`), espflash,

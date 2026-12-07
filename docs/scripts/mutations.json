@@ -74414,5 +74414,61 @@
   "replace": "    if ($false) {\n        @{ Listing = '-encoders'; Expect = @('h264_qsv'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegLibvpl.Tests.ps1 -ResultFile logs/test-results/ffmpeg-libvpl-mutation.json",
   "why": "The smoke gate must check the QSV listings on every native lane."
+ },
+ {
+  "id": "gst.vp8-webrtcsink-keyframe-mode",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "'keyframe-max-dist' = '2000'; 'keyframe-mode' = 'disabled'",
+  "replace": "'keyframe-max-dist' = '2000'",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.Vp8Realtime.Tests.ps1 -ResultFile logs/code-quality/gst-vp8-realtime-mutation.json",
+  "why": "a round trip without one of webrtcsink's settings is the plain round trip that passed while VP8 sessions decoded nothing"
+ },
+ {
+  "id": "gst.vp8-decoded-frame-count",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "if ($run.ExitCode -eq 0 -and $decoded -eq $Frames) { return }",
+  "replace": "if ($run.ExitCode -eq 0) { return }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.Vp8Realtime.Tests.ps1 -ResultFile logs/code-quality/gst-vp8-realtime-mutation.json",
+  "why": "vp8dec drops a stream without a key frame silently and gst-launch still exits 0"
+ },
+ {
+  "id": "gst.vp8-webrtc-loopback-caps",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "video-caps=$VideoCaps meta=meta,name=smoke",
+  "replace": "video-caps=video/x-h264 meta=meta,name=smoke",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.Vp8Realtime.Tests.ps1 -ResultFile logs/code-quality/gst-vp8-realtime-mutation.json",
+  "why": "a loopback pinned to H.264 cannot see a VP8 session that decodes nothing"
+ },
+ {
+  "id": "gst.vp8-smoke-webrtc-session",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": " -VideoCaps 'video/x-vp8'",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.Vp8Realtime.Tests.ps1 -ResultFile logs/code-quality/gst-vp8-realtime-mutation.json",
+  "why": "the smoke gate must open a VP8 webrtcsink session, not only the H.264 one"
+ },
+ {
+  "id": "packaging.libcamera-libdir-lib",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "  --libdir=lib\n  --buildtype",
+  "replace": "  --buildtype",
+  "test": "bash linux/scripts/tests/test-libcamera-libdir.sh",
+  "why": "native meson installs under lib/<triplet>, outside GST_PLUGIN_PATH and ld.so.conf, so amd64 bundles found no libcamera plugin"
+ },
+ {
+  "id": "packaging.libcamera-smoke-plugin-path",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "  if [ -f \"$1/lib/gstreamer-1.0/libgstlibcamera.so\" ]; then",
+  "replace": "  if [ -n \"$(find \"$1\" -name libgstlibcamera.so)\" ]; then",
+  "test": "bash linux/scripts/tests/test-libcamera-libdir.sh",
+  "why": "a plugin anywhere under the prefix is not one GST_PLUGIN_PATH reaches"
+ },
+ {
+  "id": "packaging.libcamera-smoke-plugin-called",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "_smoke_libcamera_plugin \"${LIBCAMERA_PREFIX:-/opt/libcamera}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-libcamera-libdir.sh",
+  "why": "the media smoke must check the plugin, not only define the check"
  }
 ]

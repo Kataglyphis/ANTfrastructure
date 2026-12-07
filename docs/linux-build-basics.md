@@ -543,6 +543,13 @@ GStreamer sets them from an ELF constructor, each only when unset, so a user's v
 libraries come through the closure; the image reaches `/opt/gstreamer/lib`, `/opt/ffmpeg/lib` and
 `/opt/libcamera/lib` only through `ld.so.conf`, so the closure's search list must name them.
 
+libcamera installs under `lib` on every lane. Meson on Debian picks `lib/<triplet>` for a native
+build and `lib` for a cross build. So amd64 put `libgstlibcamera.so` under
+`/opt/libcamera/lib/x86_64-linux-gnu/gstreamer-1.0`, where neither `GST_PLUGIN_PATH`,
+`ld.so.conf` nor `gstreamer-bundle.sh` looks, and every amd64 bundle reported the optional plugin
+missing. `build-libcamera.sh` passes `--libdir=lib`, and `smoke-media.sh` fails an image whose
+plugin is not in `/opt/libcamera/lib/gstreamer-1.0`. It does not prove that a camera works.
+
 **A package with `webrtcsink` ships the scanner and names it in `GST_PLUGIN_SCANNER`, without the
 fork setting.** An in-process scan of a fresh registry can register `webrtcsink` before its encoders,
 so a filesystem listing that plugin first ends the stream with `No codec available`. Pass the scanner

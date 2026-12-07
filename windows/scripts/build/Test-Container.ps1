@@ -1148,6 +1148,16 @@ if (Test-Path $requiredGstModule) {
         if ($note) { Write-Host "  [WARN] $note" -ForegroundColor Yellow }
         $true
     } -FailMessage 'the WebRTC loopback did not pass'
+    # A plain vp8enc ! vp8dec passed while VP8 through webrtcsink decoded nothing (BACKLOG CON241): grade its settings and the real session.
+    Assert-Test -Name "GStreamer vp8enc with webrtcsink's settings -> RTP -> vp8dec decodes every frame" -Condition {
+        Assert-GstVp8RealtimeRoundTrip -GstLaunch (Get-Command gst-launch-1.0 -ErrorAction Stop).Source -Frames 60
+        $true
+    } -FailMessage "vp8dec does not decode what vp8enc makes with webrtcsink's settings"
+    Assert-Test -Name 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames' -Condition {
+        $note = Assert-GstWebRtcLoopback -Frames 60 -TimeoutSeconds 90 -LogDir (Join-Path $env:TEMP 'smoke-webrtc-vp8') -VideoCaps 'video/x-vp8'
+        if ($note) { Write-Host "  [WARN] $note" -ForegroundColor Yellow }
+        $true
+    } -FailMessage 'the VP8 WebRTC loopback did not pass'
     foreach ($codec in @(@{ Enc = 'vp8enc'; Dec = 'vp8dec' }, @{ Enc = 'vp9enc'; Dec = 'vp9dec' })) {
         Assert-Test -Name "GStreamer $($codec.Enc) -> $($codec.Dec) carries real frames" -Condition {
             $global:LASTEXITCODE = 0

@@ -424,7 +424,8 @@ function Invoke-GstWebRtcLoopback {
         [string]$GstLaunch = 'gst-launch-1.0',
         [int]$Frames = 60,
         [int]$TimeoutSeconds = 90,
-        [string]$LogDir = $env:TEMP
+        [string]$LogDir = $env:TEMP,
+        [string]$VideoCaps = 'video/x-h264'
     )
     $exe = (Get-Command $GstLaunch -ErrorAction Stop).Source
     $probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
@@ -432,7 +433,7 @@ function Invoke-GstWebRtcLoopback {
     $port = ([System.Net.IPEndPoint]$probe.LocalEndpoint).Port
     $probe.Stop()
     $producerArgs = 'videotestsrc is-live=true ! video/x-raw,format=I420,width=320,height=240,framerate=30/1 ! ' +
-        "webrtcsink run-signalling-server=true signalling-server-host=127.0.0.1 signalling-server-port=$port video-caps=video/x-h264 meta=meta,name=smoke"
+        "webrtcsink run-signalling-server=true signalling-server-host=127.0.0.1 signalling-server-port=$port video-caps=$VideoCaps meta=meta,name=smoke"
     # The capsfilter makes webrtcsrc depayload and decode; without it fakesink takes the RTP packets as they arrive.
     $consumerArgs = "-e webrtcsrc signaller::uri=ws://127.0.0.1:$port connect-to-first-producer=true ! video/x-raw ! queue ! identity eos-after=$Frames ! fakesink"
     New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -485,15 +486,54 @@ function Assert-GstWebRtcLoopback {
         [string]$GstLaunch = 'gst-launch-1.0',
         [int]$Frames = 60,
         [int]$TimeoutSeconds = 90,
-        [string]$LogDir = $env:TEMP
+        [string]$LogDir = $env:TEMP,
+        [string]$VideoCaps = 'video/x-h264'
     )
-    $r = Invoke-GstWebRtcLoopback -GstLaunch $GstLaunch -Frames $Frames -TimeoutSeconds $TimeoutSeconds -LogDir $LogDir
+    $r = Invoke-GstWebRtcLoopback -GstLaunch $GstLaunch -Frames $Frames -TimeoutSeconds $TimeoutSeconds -LogDir $LogDir -VideoCaps $VideoCaps
     if ($r.ExitCode -ne 0) {
-        throw ("webrtcsrc did not decode $Frames frames from webrtcsink (consumer exit $($r.ExitCode)$(if ($r.TimedOut) { ', timed out' })): " +
+        throw ("webrtcsrc did not decode $Frames $VideoCaps frames from webrtcsink (consumer exit $($r.ExitCode)$(if ($r.TimedOut) { ', timed out' })): " +
             (@($r.Detail) -join ' | '))
     }
     if (@($r.TeardownError).Count -eq 0) { return '' }
     return "the frames arrived, then webrtcsrc's signaller failed in teardown (BACKLOG CON68): $(@($r.TeardownError) -join ' | ')"
+}
+
+# webrtcsink's vp8enc and rtpvp8pay settings at its default start-bitrate (gst-plugins-rs net/webrtc/src/webrtcsink/imp.rs).
+$script:WebRtcSinkVp8EncSettings = [ordered]@{
+    'deadline' = '1'; 'target-bitrate' = '2048000'; 'cpu-used' = '-16'; 'keyframe-max-dist' = '2000'; 'keyframe-mode' = 'disabled'
+    'end-usage' = 'cbr'; 'buffer-initial-size' = '100'; 'buffer-optimal-size' = '120'; 'buffer-size' = '150'
+    'max-intra-bitrate' = '250'; 'error-resilient' = 'default'; 'lag-in-frames' = '0'
+}
+$script:WebRtcSinkVp8PaySettings = @('mtu=1200', 'picture-id-mode=15-bit')
+
+function Get-GstVp8RealtimePipeline {
+    # webrtcsink's VP8 path without the network; -Without drops one encoder setting, for the bisect.
+    [OutputType([string[]])]
+    param([int]$Frames = 60, [string]$Without = '')
+    $enc = foreach ($name in $script:WebRtcSinkVp8EncSettings.Keys) { if ($name -ne $Without) { "$name=$($script:WebRtcSinkVp8EncSettings[$name])" } }
+    return @("videotestsrc num-buffers=$Frames ! video/x-raw,format=I420,width=640,height=480,framerate=30/1 ! vp8enc" -split ' ') + @($enc) +
+        @('!', 'rtpvp8pay') + $script:WebRtcSinkVp8PaySettings + @('! rtpvp8depay ! vp8dec ! fakesink name=sink silent=false' -split ' ')
+}
+
+function Get-GstDecodedFrameCount {
+    # Exit 0 proves nothing: vp8dec drops a stream without a key frame silently, so count what fakesink took under gst-launch -v.
+    [OutputType([int])]
+    param([AllowEmptyString()][string]$Output)
+    return @([regex]::Matches($Output, '(?m)GstFakeSink:sink: last-message = chain')).Count
+}
+
+function Assert-GstVp8RealtimeRoundTrip {
+    # Throws unless vp8dec decodes every frame vp8enc made with webrtcsink's settings; a failure reruns with each setting dropped in turn.
+    param([Parameter(Mandatory)][string]$GstLaunch, [int]$Frames = 60)
+    $run = Invoke-GstLaunchProbe -GstLaunch $GstLaunch -Pipeline (@('-v') + (Get-GstVp8RealtimePipeline -Frames $Frames))
+    $decoded = Get-GstDecodedFrameCount -Output $run.Output
+    if ($run.ExitCode -eq 0 -and $decoded -eq $Frames) { return }
+    $bisect = foreach ($name in $script:WebRtcSinkVp8EncSettings.Keys) {
+        $probe = Invoke-GstLaunchProbe -GstLaunch $GstLaunch -Pipeline (@('-v') + (Get-GstVp8RealtimePipeline -Frames $Frames -Without $name))
+        "  without ${name}: exit $($probe.ExitCode), $(Get-GstDecodedFrameCount -Output $probe.Output) of $Frames frames decoded"
+    }
+    $tail = @($run.Output -split '\r?\n' | Where-Object { $_ -notmatch 'last-message' } | Select-Object -Last 8) -join "`n"
+    throw "vp8dec decoded $decoded of $Frames frames vp8enc made with webrtcsink's settings (exit $($run.ExitCode)):`n$tail`n$($bisect -join "`n")"
 }
 
 # Cast, then ReduceMean, on a 1x48x64x3 uint8 image, encoded so no onnx package or model file is needed.
@@ -555,4 +595,4 @@ function Get-GstOnnxInferenceDiagnosis {
 
 Export-ModuleMember -Function Assert-GstOnnxInferenceRun, Get-RequiredGstPlugin, Write-PkgConfigFile,
     Get-LibraryLinkName, Assert-PkgConfigModule, Get-GstRustCargoPlan, Get-GstRustSourceMirrorConfig, Invoke-GstWebRtcLoopback,
-    Assert-GstWebRtcLoopback, Get-GstLoopbackTeardownError
+    Assert-GstWebRtcLoopback, Get-GstLoopbackTeardownError, Get-GstVp8RealtimePipeline, Get-GstDecodedFrameCount, Assert-GstVp8RealtimeRoundTrip

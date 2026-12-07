@@ -984,20 +984,14 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       digest rather than assuming the cached image reflects the current registry tag.
 
 - [ ] **CON179 — check optional libcamera GStreamer plugin in consumer images** [S, ★★].
-      The cached amd64 `:latest-nvidia` (`0e9dec34…`) did not expose the optional
-      GStreamer `libcamera` plugin to an OrchestrANT bundle on 2026-10-30. Its required
-      GStreamer elements and CPU self-test passed; this is not evidence that all camera
-      paths work. Check the intended image contract and the current NVIDIA amd64/arm64
-      and ROCm amd64 children, restore the plugin if the contract requires it, and
-      record digest-specific plugin and camera-path results. The NVIDIA arm64 child
-      `sha256:6cc1a6744b88cb0e4e031c79e1a0e8bcf9d7e0277f8fac63686b5a59368f5d11`
-      supplied `/opt/libcamera/lib/gstreamer-1.0/libgstlibcamera.so` to an isolated
-      OrchestrANT bundle on 2026-10-30. File staging alone does not prove that the plugin
-      loads or that a camera works; retain the native ARM checks.
-      The cached x64 CPU `:latest` digest
-      `sha256:3c558d8828553ea2e3feedb97c99e15bb89a0820c6a056813876da4cd968d92c`
-      also reported that optional plugin missing during a fresh OrchestrANT bundle build;
-      this does not establish the status of any other GStreamer plugin or camera path.
+      The amd64 `:latest` (`3c558d88…`) and `:latest-nvidia` (`0e9dec34…`) gave an OrchestrANT bundle no
+      `libcamera` plugin; the cross-built NVIDIA arm64 child (`6cc1a674…`) did, from `/opt/libcamera/lib/gstreamer-1.0`.
+      **Cause, read from source 2026-12-07:** meson on Debian installs a native build under `lib/<triplet>` and a
+      cross build under `lib`, and `GST_PLUGIN_PATH`, `000-libcamera.conf` and `gstreamer-bundle.sh` read only `lib`.
+      **In source:** `build-libcamera.sh` passes `--libdir=lib`, and `smoke-media.sh` fails an image without
+      `/opt/libcamera/lib/gstreamer-1.0/libgstlibcamera.so` (`test-libcamera-libdir.sh`, three recipes).
+      Left: the next amd64 chain's smoke verdict, then an OrchestrANT bundle on the new `:latest`, `:latest-nvidia`
+      and `:latest-rocm` digests that copies the plugin. A copied plugin does not prove a camera works.
 
 - [ ] **CON190 — provide auditwheel for the Linux CPU image's Python wheels** [S, ★★].
       On 2026-10-30 the cached x64 CPU `:latest` registry digest
@@ -2170,6 +2164,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       **Consumer side, 2026-11-12:** AccelerANTgine keeps six exported `tensor_transform ! onnxruntime` pipeline
       builders that only two tests call, and its keep-or-delete answer waits on this row and CON185. On the
       day the elements arrive, its test that expects them missing skips, which the Linux no-skip rule fails.
+      **Read from source 2026-12-07:** Linux builds `onnx` (`onnxinference`) and `tflite` (`tfliteinference`) as
+      `=enabled`, and `smoke-media.sh` fails an image where either plugin does not load. The NNStreamer names stay
+      out, as on Windows ([contract](docs/consumer-image-contract.md)). Left: AccelerANTgine's move to `onnxinference`
+      (its `con185-gst-inference` branch), and a Linux smoke that runs real frames through it, as Windows does.
 
 - [ ] **CON181 — document and harmonize Windows GPU ORT provider paths** [S, ★★].
       **In source 2026-11-04, unproved in an image.** The ORT stage moves every provider DLL to `bin` beside the core, the smoke fails one left
@@ -2565,17 +2563,16 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       viewer from the same image negotiate VP8 (`encoding-name=VP8`). `rtpvp8depay` gives `video/x-vp8`
       640x480, `vp8dec` gets its sink caps and never sets src caps, neither side logs a warning, and the
       viewer gets no 60 frames in 90 s. With H.264 only, before the image had the plugin, the same test
-      passed nine times. The image's own checks cannot see it: the VP8 check is a plain `vp8enc ! vp8dec`
-      round trip, which passes (`windows/scripts/build/Test-Container.ps1:1136-1141`), and the WebRTC loopback
-      pins `video-caps=video/x-h264` (`Invoke-GstWebRtcLoopback`,
-      `windows/scripts/modules/WindowsGstPlugins.Common.psm1:431`). So the fault is in the realtime settings
-      `webrtcsink` gives `vp8enc`, or in key-frame requests, not in plain encode and decode. Consumer
-      workaround in work: OxidANT offers H.264 first on Windows.
-      First step: run the loopback in `:winamd64` with `video-caps=video/x-vp8`; then `vp8enc` with
-      `webrtcsink`'s own encoder settings into `vp8dec`, one setting at a time, to name the one that fails.
-      Done when the smoke gate proves VP8 with `webrtcsink`'s encoder settings and a `webrtcsrc` viewer, red
-      on today's image and green on a chain's `:winamd64`, and `SourceBuild.GstreamerWebRtc.Tests.ps1` holds
-      the VP8 call with a mutation recipe. The arm64 bundle was not checked.
+      passed nine times. Consumer workaround in work: OxidANT offers H.264 first on Windows.
+      **In source 2026-12-07, unproved in an image:** the smoke gate runs `Assert-GstVp8RealtimeRoundTrip`
+      (`webrtcsink`'s `vp8enc` and `rtpvp8pay` settings at 640x480, through RTP into `vp8dec`, counting decoded
+      frames; on failure it reruns once per setting without it and prints each count) and a second loopback with
+      `-VideoCaps 'video/x-vp8'`. `Gst.Vp8Realtime.Tests.ps1` holds both, four recipes. The settings round trip
+      decodes 60 of 60 on Linux GStreamer 1.28.2, and drops a lost first key frame only until the depayloader's
+      key-unit request, so the cause is Windows-only and not named yet.
+      Left: a `:winamd64` chain; its smoke is expected red, and the bisect lines name the setting, or show the
+      loss is past the encoder (then the loopback's logs). Then fix it, green on a chain. The arm64 bundle gate
+      does not run either check.
 
 ## Open — the Windows arm64 bundle and unpublished variants
 

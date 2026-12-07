@@ -148,9 +148,9 @@ docs/linux-accelerator-images.md | avg-sentence | 17.5
 docs/linux-accelerator-images.md | long-share | 8.4
 docs/linux-accelerator-images.md | ids-per-k | 4.7
 docs/linux-accelerator-images.md | bold-per-k | 4.4
-docs/linux-build-basics.md | avg-sentence | 19.2
-docs/linux-build-basics.md | long-share | 13.4
-docs/linux-build-basics.md | ids-per-k | 3.3
+docs/linux-build-basics.md | avg-sentence | 19.1
+docs/linux-build-basics.md | long-share | 13.1
+docs/linux-build-basics.md | ids-per-k | 3.2
 docs/linux-build-basics.md | bold-per-k | 5.3
 docs/linux-cross-builds.md | avg-sentence | 18.7
 docs/linux-cross-builds.md | long-share | 12.1
@@ -272,7 +272,7 @@ docs/windows-build-resources.md | avg-sentence | 20.8
 docs/windows-build-resources.md | long-share | 18.5
 docs/windows-build-resources.md | ids-per-k | 9.4
 docs/windows-build-resources.md | bold-per-k | 11.9
-docs/windows-builds.md | avg-sentence | 19.8
+docs/windows-builds.md | avg-sentence | 19.7
 docs/windows-builds.md | long-share | 15.0
 docs/windows-builds.md | ids-per-k | 5.0
 docs/windows-builds.md | bold-per-k | 9.6
