@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1.28.0
 
 ARG BASE_IMAGE=local/kataglyphis:compiler
+# hadolint ignore=DL3006
 FROM hub-scripts AS sdk-core-scripts
 FROM ${BASE_IMAGE}
 
@@ -97,7 +98,7 @@ ARG TVM_USE_VULKAN=1
 ARG TVM_USE_CUDA=0
 ARG TVM_USE_OPENCL=0
 ARG TVM_INSTALL_PYTHON=1
-ARG FLUTTER_VERSION=3.50.1
+ARG FLUTTER_VERSION=3.50.2
 
 ENV TVM_REF=${TVM_REF} \
     TVM_BUILD_TYPE=${TVM_BUILD_TYPE} \

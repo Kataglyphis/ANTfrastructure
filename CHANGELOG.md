@@ -19,6 +19,33 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Renovate round: ORT looks up on PyPI, FROM contexts count as checked
+
+- `github.com/microsoft/onnxruntime` and `onnxruntime-genai` return 404, and the CodeLinaro
+  mirrors stop at v1.10.0 and v0.9.1. Owner-authorized exception: both `versions.env` annotations
+  look up `datasource=pypi` until GitHub serves them again. The keys keep the `v`-prefixed source
+  tag, and PyPI proposes unprefixed values, so a bump stays a hand edit (packageRule #780).
+- `renovate_planner.py` counts a `FROM <context> AS <stage>` that has an adjacent
+  `# hadolint ignore=DL3006` proof as `named-build-context`. `Dockerfile.sdk`'s `hub-scripts`
+  stage carries that proof. Without one, a bare FROM stays NOT CHECKED (`test-renovate-skipped.sh`;
+  mutation `renovate.from-context-needs-its-dl3006-proof`).
+- Applied the tool-level pins that `bump_versions.py` moves with their checksums (CMake 4.5.1,
+  Node, uv, sccache 0.21.0, PowerShell 7.7.0, Pester, Flutter 3.50.2, Chrome for Testing 158, QNN
+  2.52.1, the Ubuntu and Server Core digests, …), plus the lock files and the DocumANTation
+  gitlink. Renovate's config leaves the heavy `versions.env` pins to a human: CUDA, LLVM, OpenCV,
+  FFmpeg, Torch, ORT, LiteRT and others are reported, not moved. ShellCheck stays at v0.11.0:
+  v0.12.0 adds SC2336/SC2337 findings across the build scripts, so it moves only together with
+  their fixes.
+- `linux/scripts/run-user-unit.sh` starts a bounded user unit that keeps the caller's `PATH`.
+  `chain-latest.sh` uses it, and the documented preflight recipe now does too. A bare
+  `systemd-run` unit lost `~/.local/bin`, so preflight lacked `uv` and failed 31 suites and three
+  gates. `preflight.sh` now refuses once with `uv is not on PATH` when a uv-backed gate is
+  selected (`test-run-user-unit.sh`, `test-preflight-host-tools.sh`).
+- `ruff` and `ty` in `quality/pyproject.toml` wait for approval like their `tool-pins.env`
+  twins. The apply had moved only the pyproject copy of `ty`, and `python-static` refused the
+  split pair. `test-renovate-annotations.sh` fails any quality dependency that is gated on one
+  side only.
+
 ## 2026-12-06 — Run it locally first names the image to pick
 
 - `docs/consumer-image-contract.md#run-it-locally-first` says which image a local run takes: the

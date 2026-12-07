@@ -5,12 +5,12 @@
 
 ARG WINDOWS_LTSC=2025
 # The :ltsc tag floats monthly; the digest makes OS revisions deliberate (the wcifs commit bug is version-skew-sensitive).
-ARG WINDOWS_BASE_DIGEST=sha256:4e5730bddf049d5dd9f758a3b4e6875ecf19b5bfeee5068e07aeeb5df9c63c55
+ARG WINDOWS_BASE_DIGEST=sha256:a43c2d41a3d6e940dec865731e2f5db5c3e03f705f5300ef0b5817d3e01ecfb1
 # The tag is cosmetic: a WINDOWS_LTSC bump without a digest bump changes nothing.
 FROM mcr.microsoft.com/windows/servercore:ltsc${WINDOWS_LTSC}@${WINDOWS_BASE_DIGEST}
 # The hash rides as an ARG: this bootstrap runs before any module or versions.env bake exists.
-ARG PWSH_VERSION=7.6.9
-ARG PWSH_ZIP_SHA256=ce7484804c0f0ad4dda10c958e71acdaf7eebfb22505c1b480f89e0e9f1da94d
+ARG PWSH_VERSION=7.7.0
+ARG PWSH_ZIP_SHA256=7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f
 
 # TEMP_DIR sits above the VS layer because the pwsh bootstrap RUN reads it.
 ENV TEMP_DIR="C:\temp"
@@ -41,20 +41,20 @@ RUN & 'C:\temp\scripts\Install-Vs.ps1' -TempDir $env:TEMP_DIR
 
 # Pins are ARGs declared right above their consumer: every RUN after an ARG keys its cache on it, and a Linux-only versions.env edit must not re-pay these layers.
 ARG VULKAN_VERSION=1.4.363.0
-ARG CMAKE_VERSION=4.4.5
+ARG CMAKE_VERSION=4.5.1
 ARG LLVM_WINDOWS_VERSION=23.1.5
 ARG NINJA_WINDOWS_VERSION=1.13.2
 ARG NASM_WINDOWS_VERSION=3.02
 # Pinned for a feature gate (below v0.16.0 the multilevel chain is silently ignored); see docs/windows-build-resources.md § Persistent compile cache (sccache).
-ARG SCCACHE_WINDOWS_VERSION=0.20.1
+ARG SCCACHE_WINDOWS_VERSION=0.21.0
 # Defaults mirror versions.env; the drivers pass the live values.
-ARG GIT_VERSION=2.56.0
-ARG GIT_WINDOWS_INSTALLER_SHA256=bfe94e7b419b16eee9fecbd1253a98e3d4f49ba8f029630549052278ffe286a6
+ARG GIT_VERSION=2.56.1
+ARG GIT_WINDOWS_INSTALLER_SHA256=c330c72e10b408cc39994bfefdb63542b0d93d21699325c3e0bd874af8a5a559
 ARG GIT_INSTALLER_URL=""
 ARG SCOOP_INSTALLER_SHA256=94f983b190438311e006b957db7c8422709e0ba62a6c2ac04e278164108f2512
 ARG WIX_VERSION=7.0.1
 ARG WIX_UI_EXT_VERSION=7.0.1
-ARG FLUTTER_VERSION=3.50.1
+ARG FLUTTER_VERSION=3.50.2
 # Empty = warn-only, since the base is shared with amd64; see docs/windows-cross-builds.md § Vulkan needs an optional component.
 ARG WINDOWS_ARM64_STRICT=""
 COPY windows\scripts\host\Install-ScoopTools.ps1 C:\temp\scripts\
@@ -92,7 +92,7 @@ ENV PATH=$PWSH_PATH;$CMAKE_BIN;$CARGO_BIN;$FLUTTER_BIN;$LLVM_USER_BIN;$WIX;$VULK
 ARG RUST_VERSION=1.100.1
 ARG FLUTTER_RUST_BRIDGE_VERSION=2.13.0
 ARG CXXBRIDGE_CMD_VERSION=1.0.205
-ARG SCCACHE_WINDOWS_ZIP_SHA256=ca500a01139e9af8d5f5a5e69b6a0dd941ed79ed3399a91cc35bba484fe732fa
+ARG SCCACHE_WINDOWS_ZIP_SHA256=1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
 ARG SCCACHE_DOWNLOAD_BASE=https://github.com/mozilla/sccache/releases/download/v
 COPY windows\scripts\host\Install-RustToolchain.ps1 C:\temp\scripts\
 RUN & 'C:\temp\scripts\Install-RustToolchain.ps1'

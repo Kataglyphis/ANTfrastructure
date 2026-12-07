@@ -144,11 +144,9 @@ temporarily writable report directory; cleanup restores mode 0755 and never chan
 Only containers bearing this invocation's random ownership label can be removed. Worker failures
 keep their raw status; an interruption leaves an unobserved command status null and records its
 signal exit separately. Missing container evidence or failed cleanup cannot pass. For a user unit,
-wrap the same command with `systemd-run --user --unit=ant-preflight-001
---property=RuntimeMaxSec=14400 --property=TimeoutStopSec=120`; the latter allows bounded cleanup.
-If argv contains literal shell expressions, such as a Bash array in `bash -c`, add
-`--expand-environment=no`. Host quoting preserves argv for systemd, whose own expansion
-otherwise runs before Bash; see [the observed failure](failure-modes.md#systemd-expands-a-bash-array-before-starting-a-detector).
+wrap the same command with `bash linux/scripts/run-user-unit.sh --unit ant-preflight-001 --max 4h --`.
+It keeps your PATH, so uv stays found. It sets a bounded stop timeout for cleanup. It also stops
+systemd from expanding a Bash expression in argv; see [the observed failure](failure-modes.md#systemd-expands-a-bash-array-before-starting-a-detector).
 Container payloads may live outside the starter unit; verify their owned IDs are stopped or absent.
 A native detector survived its starter timeout; preserve the failed evidence and use an owned-container
 cleanup runner before another long probe ([recovery](failure-modes.md#a-timed-out-container-starter-leaves-the-detector-running)).
@@ -1363,7 +1361,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8978 entries** over **1073 distinct test commands**; both digits are
+manifest holds **8983 entries** over **1076 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -4163,7 +4161,7 @@ and the gate is the authority for it, not this page.
 `linux/scripts/tests/test-env-knobs.sh` each copy their gate into
 a throwaway tree — the gates derive their root from their own path — and parse
 the measured overlap rather than hardcoding it, so the fixtures cannot rot.
-31 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
+32 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
 `docs/scripts/mutations.json` neuter one guarantee each and are proven to make
 those suites fail: the shrink and stale detections and their
 exit codes, the pre-threshold count, the stale wording, the duplicate-row exit,

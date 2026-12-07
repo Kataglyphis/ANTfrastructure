@@ -241,7 +241,8 @@ def collect(kind_of: Callable[[str], str | None] = file_kind) -> list[tuple[Path
 
     found: list[tuple[Path, str]] = []
     for base, dirs, names in os.walk(REPO_ROOT):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        # A nested checkout (an agent's git worktree) is another tree; its copies are not duplication here.
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not os.path.lexists(os.path.join(base, d, ".git")))
         for name in names:
             if any(m.lower() in name.lower() for m in SKIP_NAME_MARKERS):
                 continue

@@ -118,9 +118,9 @@ ARG ONNXRUNTIME_WINDOWS_SOURCE_COMMIT
 ARG CUDA_ARCHITECTURES="75;86;87;89;120"
 ARG PYTHON_VERSION=3.15.2
 # Declared in every stage that mounts windows/qnn-sdk, or that stage extracts the zip unverified; empty = no EP.
-ARG QNN_SDK_ZIP_SHA256="510b0067481c22d283a2db10cd520f0251df4aeea77a5afe4ff6428a4e40a7bc"
+ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 # The Community zip Resolve-QnnSdk fetches into the qnn-sdk cache mount when windows/qnn-sdk holds no zip; empty = no fetch.
-ARG QNN_SDK_VERSION="2.51.1.261002"
+ARG QNN_SDK_VERSION="2.52.1.261105"
 # Qualcomm's QNN plugin EP fork, built after ORT in this RUN (Build-OrtQnnEpFromSource.ps1).
 ARG ORT_QNN_EP_VERSION="2.7.0"
 ARG ORT_QNN_EP_SOURCE_SHA256="c389a1ea8aa0009b4781525c9168bd8d3d30ef21ca21e422206a46431981d8a3"
@@ -346,9 +346,9 @@ ARG ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT
 ENV ONNXRUNTIME_GENAI_VERSION="${ONNXRUNTIME_GENAI_VERSION}" `
     ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT="${ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT}"
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="510b0067481c22d283a2db10cd520f0251df4aeea77a5afe4ff6428a4e40a7bc"
+ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.51.1.261002"
+ARG QNN_SDK_VERSION="2.52.1.261105"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
@@ -380,9 +380,9 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
 # Direct module files avoid unreadable cached views without widening the closure.
 FROM media-litert-env AS media-litert-built
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="510b0067481c22d283a2db10cd520f0251df4aeea77a5afe4ff6428a4e40a7bc"
+ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.51.1.261002"
+ARG QNN_SDK_VERSION="2.52.1.261105"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
@@ -449,9 +449,9 @@ RUN --mount=type=cache,target=C:\bzl-repo-cache,id=bazel-litertlm-winamd64,shari
 # tvm: direct solve, same mount pattern.
 FROM media-tvm-env AS media-tvm-built
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="510b0067481c22d283a2db10cd520f0251df4aeea77a5afe4ff6428a4e40a7bc"
+ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.51.1.261002"
+ARG QNN_SDK_VERSION="2.52.1.261105"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # ARG only, no ENV: Build-TvmFromSource.ps1 reads it at RUN time and nothing downstream should.
 ARG TVM_ROCM=0

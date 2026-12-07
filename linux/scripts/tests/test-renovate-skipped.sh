@@ -6,7 +6,11 @@ source "${TESTS_DIR}/test-harness.sh"
 PLANNER="${TESTS_DIR}/../renovate_planner.py"
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
-printf '# hadolint ignore=DL3022\nCOPY --from=site / /site/\n' > "${WORK}/Dockerfile"
+write_contexts() {
+  printf '%s\n' '# hadolint ignore=DL3022' 'COPY --from=site / /site/' '# hadolint ignore=DL3006' \
+    'FROM hub-scripts AS core-scripts' 'FROM unproven-scripts AS other-scripts' > "${WORK}/Dockerfile"
+}
+write_contexts
 
 cp "${TESTS_DIR}/fixtures/renovate-semantic-skips.json" "${WORK}/report.json"
 
@@ -18,7 +22,7 @@ t_assert_contains "${OUT}" "$(printf 'DESIGN\tfloating-image-tag\t2')" "both flo
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tlocal-build-image\t2')" "both local image spellings are counted"
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tworkflow-output-expression\t1')" "a runtime Actions value is counted"
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tespup-toolchain-channel\t1')" "the named espup toolchain is counted"
-t_assert_contains "${OUT}" "$(printf 'DESIGN\tnamed-build-context\t1')" "the asserted COPY context is counted"
+t_assert_contains "${OUT}" "$(printf 'DESIGN\tnamed-build-context\t2')" "the asserted COPY and FROM contexts are counted"
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tfloating-git-source\t1')" "an unversioned Git source has no manifest version to edit"
 
 t_case "other invalid values, lookup failures and invalid config remain fatal rows"
@@ -26,6 +30,8 @@ t_assert_contains "${OUT}" "$(printf 'SKIP\tdocker-compose\tcompose.yaml\tghcr.i
   "an unrecognized moving tag is not silently cleared"
 t_assert_contains "${OUT}" "$(printf 'SKIP\tdockerfile\tDockerfile\tghcr.io/acme/base\tsdk\tinvalid-value')" \
   "a remote image named like a stage remains a finding"
+t_assert_contains "${OUT}" "$(printf 'SKIP\tdockerfile\tDockerfile\tunproven-scripts\t-\tinvalid-value')" \
+  "a FROM context without its adjacent assertion remains a finding"
 t_assert_contains "${OUT}" "lookup-failed: registry unreachable" "a failed lookup remains a finding even for a local image"
 t_assert_contains "${OUT}" "$(printf 'SKIP\tdockerfile\tDockerfile\tlocal/kataglyphis\tsdk\tinvalid-value')" \
   "an explicit invalid value with a warning cannot become DESIGN"
@@ -44,7 +50,14 @@ printf 'COPY --from=site / /site/\n' > "${WORK}/Dockerfile"
 MUTATED="$(run_skipped)"
 t_assert_contains "${MUTATED}" "$(printf 'SKIP\tdockerfile\tDockerfile\tsite\t-\tinvalid-value')" \
   "a bare from name is not assumed to be a build context"
-printf '# hadolint ignore=DL3022\nCOPY --from=site / /site/\n' > "${WORK}/Dockerfile"
+write_contexts
+
+t_case "removing the adjacent DL3006 context proof makes FROM visible as unchecked"
+sed '/DL3006/d' "${WORK}/Dockerfile" > "${WORK}/Dockerfile.bare" && mv "${WORK}/Dockerfile.bare" "${WORK}/Dockerfile"
+MUTATED="$(run_skipped)"
+t_assert_contains "${MUTATED}" "$(printf 'SKIP\tdockerfile\tDockerfile\thub-scripts\t-\tinvalid-value')" \
+  "a bare FROM name is not assumed to be a build context"
+write_contexts
 
 t_case "mutating the floating-tag rule makes its two cases fail as unchecked"
 sed 's/return "floating-image-tag"/return ""/' "${PLANNER}" > "${WORK}/mutated.py"

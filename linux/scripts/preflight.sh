@@ -85,6 +85,16 @@ check_selected() {  # check_selected slug -> 0 if this check should run
   return 0
 }
 
+# A systemd unit or cron job drops ~/.local/bin, which failed every uv-backed gate separately; refuse once, naming the cause.
+for _slug in cmake-format python-lint python-types script-tests; do
+  check_selected "${_slug}" || continue
+  command -v uv >/dev/null 2>&1 && break
+  printf "${RED}✗${NC} uv is not on PATH, and the %s gate needs it.\n   PATH=%s\n" "${_slug}" "${PATH}" >&2
+  printf "   From a user unit, start it with linux/scripts/run-user-unit.sh, which keeps the caller's PATH.\n" >&2
+  exit 1
+done
+unset _slug
+
 # shellcheck source=linux/scripts/lib-ordered-jobs.sh
 source linux/scripts/lib-ordered-jobs.sh
 # An interrupted preflight takes its running gates down with it (lib-ordered-jobs.sh's oj_reap).

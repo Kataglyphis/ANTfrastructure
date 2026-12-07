@@ -138,6 +138,7 @@ mutation-family:renovate
 # The shared preset's CMake matchStrings (default.json) and the CMake reader --apply audits with:
 # no slug owns either. Proof: linux/scripts/tests/test-renovate-cmake.sh.
 mutation-family:renovate-cmake
+mutation-family:run-user-unit
 
 mutation-family:native-gcc-san
 mutation-family:native-gcc-ma

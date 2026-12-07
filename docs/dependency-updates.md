@@ -1631,7 +1631,8 @@ Two guards keep it that way:
 The report's `skipped by design` count has semantic checks for values that are
 not versions: floating Compose aliases such as `latest` or `ubuntu-latest-full`,
 local Docker build handoffs, a `COPY --from` named context with an adjacent
-`# hadolint ignore=DL3022` proof, a GitHub Actions step output, espup's named
+`# hadolint ignore=DL3022` proof, a `FROM <context> AS <stage>` with an adjacent
+`# hadolint ignore=DL3006` proof, a GitHub Actions step output, espup's named
 `esp` Rust toolchain, and an unversioned `@ git+https://...git` Python source.
 The last one still needs the lock maintenance step to move its resolved commit.
 A tagged Git URL remains a version pin and stays NOT CHECKED unless a custom

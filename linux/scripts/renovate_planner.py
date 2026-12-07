@@ -237,7 +237,7 @@ def _skip_reason(dep: RenovateDependency) -> str:
 
 
 def _named_build_context(root: str, file: str, name: str) -> bool:
-    """A COPY source with the adjacent DL3022 context assertion is not a registry image."""
+    """A COPY or FROM source with its adjacent hadolint context assertion is not a registry image."""
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]*", name):
         return False
     base = os.path.realpath(root)
@@ -249,8 +249,12 @@ def _named_build_context(root: str, file: str, name: str) -> bool:
             lines = fh.read().splitlines()
     except (OSError, ValueError):
         return False
-    copy = re.compile(rf"^\s*COPY\b.*--from={re.escape(name)}(?=\s|$)", re.IGNORECASE)
-    return any(i > 0 and lines[i - 1].strip() == "# hadolint ignore=DL3022" and copy.search(line)
+    ref = re.escape(name)
+    proofs = {
+        "# hadolint ignore=DL3022": re.compile(rf"^\s*COPY\b.*--from={ref}(?=\s|$)", re.IGNORECASE),
+        "# hadolint ignore=DL3006": re.compile(rf"^\s*FROM\s+{ref}\s+AS\s+\S+\s*$", re.IGNORECASE),
+    }
+    return any(i > 0 and (shape := proofs.get(lines[i - 1].strip())) is not None and shape.search(line)
                for i, line in enumerate(lines))
 
 

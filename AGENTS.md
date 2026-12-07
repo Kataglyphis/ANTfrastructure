@@ -391,8 +391,8 @@ and trap, with its fix:
 
 ## Background jobs and test processes (no ghosts)
 
-No child may outlive what started it. Start a background job through `systemd-run --user` as a
-named unit with `RuntimeMaxSec`, never through `setsid nohup`.
+No child may outlive what started it. Start a background job with `linux/scripts/run-user-unit.sh`.
+It keeps your `PATH`. Never `setsid nohup` or a bare `systemd-run`.
 A test fixture ends on its own, tests run as process groups that are killed whole, and a wait
 loop waits on a PID or a file with a timeout. The four rules and the ghost-watch net:
 [`linux-host-setup.md` § B11](docs/linux-host-setup.md#b11-background-jobs-and-test-processes).

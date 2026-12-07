@@ -41,7 +41,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-CMake-9859bdff",
       "name": "CMake",
-      "versionInfo": "4.4.5",
+      "versionInfo": "4.5.1",
       "downloadLocation": "https://cmake.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -54,7 +54,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Node.js-2c735d35",
       "name": "Node.js",
-      "versionInfo": "26.13.0",
+      "versionInfo": "26.14.0",
       "downloadLocation": "https://nodejs.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -67,7 +67,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-uv-758d77ac",
       "name": "uv",
-      "versionInfo": "0.13.7",
+      "versionInfo": "0.13.13",
       "downloadLocation": "https://github.com/astral-sh/uv",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -223,7 +223,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Qualcomm-AI-Runtime-QAIRT-Community-SDK-arm64-t-fbe93356",
       "name": "Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends)",
-      "versionInfo": "2.51.1.261002",
+      "versionInfo": "2.52.1.261105",
       "downloadLocation": "https://softwarecenter.qualcomm.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -912,7 +912,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flutter-SDK-36007425",
       "name": "Flutter SDK",
-      "versionInfo": "3.50.1",
+      "versionInfo": "3.50.2",
       "downloadLocation": "https://flutter.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -977,7 +977,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Chrome-for-Testing-amd64-arm64-cbacc559",
       "name": "Chrome for Testing (amd64, arm64)",
-      "versionInfo": "157.0.8103.38",
+      "versionInfo": "158.0.8127.107",
       "downloadLocation": "https://googlechromelabs.github.io/chrome-for-testing/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -990,7 +990,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-chromedriver-amd64-arm64-25d99c2d",
       "name": "chromedriver (amd64, arm64)",
-      "versionInfo": "157.0.8103.38",
+      "versionInfo": "158.0.8127.107",
       "downloadLocation": "https://googlechromelabs.github.io/chrome-for-testing/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1055,7 +1055,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Ollama-229f7e80",
       "name": "Ollama",
-      "versionInfo": "0.40.14",
+      "versionInfo": "0.40.21",
       "downloadLocation": "https://github.com/ollama/ollama",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1250,7 +1250,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-CMake-5d133173",
       "name": "CMake",
-      "versionInfo": "4.4.5",
+      "versionInfo": "4.5.1",
       "downloadLocation": "https://cmake.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1302,7 +1302,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Flutter-SDK-0ac793ed",
       "name": "Flutter SDK",
-      "versionInfo": "3.50.1",
+      "versionInfo": "3.50.2",
       "downloadLocation": "https://flutter.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1445,7 +1445,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Mesa-lavapipe-the-CPU-Vulkan-ICD-lvp-icd.x86-6-b4888d1b",
       "name": "Mesa lavapipe (the CPU Vulkan ICD: lvp_icd.x86_64/aarch64.json + vulkan_lvp.dll in C:\\runtime\\lavapipe; mmozeiko/build-mesa, SHA256-pinned)",
-      "versionInfo": "26.3.0",
+      "versionInfo": "26.3.1",
       "downloadLocation": "https://github.com/mmozeiko/build-mesa",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2030,7 +2030,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-sccache-Windows-lane-16ab13cf",
       "name": "sccache (Windows lane)",
-      "versionInfo": "0.20.1",
+      "versionInfo": "0.21.0",
       "downloadLocation": "https://github.com/mozilla/sccache",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2082,7 +2082,7 @@
     {
       "SPDXID": "SPDXRef-Package-Documentation-Image-Pandoc-127df2cb",
       "name": "Pandoc",
-      "versionInfo": "3.13",
+      "versionInfo": "3.14",
       "downloadLocation": "https://github.com/jgm/pandoc",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2090,7 +2090,7 @@
       "licenseConcluded": "GPL-2.0-or-later",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Documentation Image / Document Toolchain (third_party/DocumANTation/Dockerfile)",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/jgm/pandoc at 3.13"
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/jgm/pandoc at 3.14"
     },
     {
       "SPDXID": "SPDXRef-Package-Documentation-Image-TeX-Live-texlive-full-543e12e7",
@@ -2160,7 +2160,7 @@
     {
       "SPDXID": "SPDXRef-Package-Documentation-Image-uv-53092da1",
       "name": "uv",
-      "versionInfo": "0.13.7",
+      "versionInfo": "0.13.13",
       "downloadLocation": "https://github.com/astral-sh/uv",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
