@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — the ESP32-S3 firmware toolchains in the package stage (CON309)
+
+- `install-esp32-toolchain.sh` installs the pinned espup with Xtensa Rust 1.97.0.0 (`/opt/esp32/rustup`), espflash,
+  ESP-IDF v5.5.6 at its commit with the esp32s3 tools, and ESP-WHO. `ESP32_ENV=/opt/esp32/env.sh` puts them on `PATH`.
+- The install, and the new `esp32` contract row, build ESP-IDF's `hello_world` for esp32s3 offline. riscv64 and cross
+  builds write `/opt/esp32/.esp32-off`.
+- `test-install-esp32-toolchain.sh` checks the arch and cross refusals, the clone at its pinned commit and the
+  `VERSION` line offline. The installer ran to its end in a container from `:latest` (amd64, about 5.9 GB).
+  ESP-IDF's `install.sh` runs on a `PATH` without the image's venvs.
+- CON308 is closed: OmniAccelerANT and OxidANT both replay `openai-tool-calls.json`.
+
 ## 2026-12-07 — the arm64 bundle gate decodes a JSON schema on the device (LAI-H2)
 
 - `Test-Arm64Bundle.ps1` gains the step "GenAI llguidance: schema-constrained generate() on the device". The bundle

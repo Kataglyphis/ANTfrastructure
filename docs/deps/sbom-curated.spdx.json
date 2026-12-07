@@ -1053,6 +1053,71 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-espup-opt-esp32-amd64-arm64-24c6d1ea",
+      "name": "espup (`/opt/esp32`, amd64, arm64)",
+      "versionInfo": "v0.19.0",
+      "downloadLocation": "https://github.com/esp-rs/espup",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-espflash-opt-esp32-bin-amd64-arm64-9b0f6136",
+      "name": "espflash (`/opt/esp32/bin`, amd64, arm64)",
+      "versionInfo": "v4.6.0",
+      "downloadLocation": "https://github.com/esp-rs/espflash",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Xtensa-Rust-the-esp-toolchain-with-its-LLVM-and-8068a12b",
+      "name": "Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`)",
+      "versionInfo": "1.97.0.0",
+      "downloadLocation": "https://github.com/esp-rs/rust-build",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1",
+      "licenseConcluded": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source, same-licence | Corresponding source required. Upstream: https://github.com/esp-rs/rust-build at 1.97.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-ESP-IDF-and-its-esp32s3-tools-opt-esp-idf-opt-e-053fc8f0",
+      "name": "ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`)",
+      "versionInfo": "v5.5.6",
+      "downloadLocation": "https://github.com/espressif/esp-idf",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 AND GPL-3.0-or-later WITH GCC-exception-3.1 AND GPL-2.0-or-later",
+      "licenseConcluded": "Apache-2.0 AND GPL-3.0-or-later WITH GCC-exception-3.1 AND GPL-2.0-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source, same-licence | Corresponding source required. Upstream: https://github.com/espressif/esp-idf at v5.5.6"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-ESP-WHO-opt-esp-who-fdfb2c2f",
+      "name": "ESP-WHO (`/opt/esp-who`)",
+      "versionInfo": "b6ac2be404f65027ff3a2bc231a946d2d475ba91",
+      "downloadLocation": "https://github.com/espressif/esp-who",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-cargo-expand-4c0de437",
       "name": "cargo-expand",
       "versionInfo": "1.0.129",
@@ -3021,6 +3086,31 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-googletest-source-GOOGLETEST-SOURCE-DIR-c5cdc8f2"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-espup-opt-esp32-amd64-arm64-24c6d1ea"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-espflash-opt-esp32-bin-amd64-arm64-9b0f6136"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Xtensa-Rust-the-esp-toolchain-with-its-LLVM-and-8068a12b"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ESP-IDF-and-its-esp32s3-tools-opt-esp-idf-opt-e-053fc8f0"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ESP-WHO-opt-esp-who-fdfb2c2f"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

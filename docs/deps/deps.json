@@ -745,6 +745,53 @@
               "spdx": "BSD-3-Clause"
             },
             {
+              "name": "espup (`/opt/esp32`, amd64, arm64)",
+              "var": "ESPUP_VERSION",
+              "url": "https://github.com/esp-rs/espup",
+              "license": "MIT or Apache 2.0",
+              "spdx": "MIT OR Apache-2.0"
+            },
+            {
+              "name": "espflash (`/opt/esp32/bin`, amd64, arm64)",
+              "var": "ESPFLASH_VERSION",
+              "url": "https://github.com/esp-rs/espflash",
+              "license": "MIT or Apache 2.0",
+              "spdx": "MIT OR Apache-2.0"
+            },
+            {
+              "name": "Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`)",
+              "var": "ESP_RUST_TOOLCHAIN_VERSION",
+              "url": "https://github.com/esp-rs/rust-build",
+              "license": "Rust under Apache 2.0 (or MIT); LLVM Apache 2.0 with LLVM exception; GCC GPL 3.0 with the GCC runtime exception",
+              "spdx": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1",
+              "source": {
+                "kind": "upstream-release",
+                "url": "https://github.com/esp-rs/rust-build",
+                "ref_var": "ESP_RUST_TOOLCHAIN_VERSION",
+                "note": "The release names its Rust, LLVM and GCC sources; the GCC is espressif/crosstool-NG at the esp-gcc tag espup installs."
+              }
+            },
+            {
+              "name": "ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`)",
+              "var": "ESP_IDF_VERSION",
+              "url": "https://github.com/espressif/esp-idf",
+              "license": "Apache 2.0; the GCC and OpenOCD tools GPL",
+              "spdx": "Apache-2.0 AND GPL-3.0-or-later WITH GCC-exception-3.1 AND GPL-2.0-or-later",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/espressif/esp-idf",
+                "ref_var": "ESP_IDF_VERSION",
+                "note": "tools/tools.json at the tag names each tool's version; GCC is espressif/crosstool-NG and OpenOCD espressif/openocd-esp32 at those versions."
+              }
+            },
+            {
+              "name": "ESP-WHO (`/opt/esp-who`)",
+              "var": "ESP_WHO_COMMIT",
+              "url": "https://github.com/espressif/esp-who",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
               "name": "cargo-expand",
               "var": "CARGO_EXPAND_VERSION",
               "url": "https://github.com/dtolnay/cargo-expand",
