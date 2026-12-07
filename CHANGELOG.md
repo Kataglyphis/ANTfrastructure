@@ -19,7 +19,7 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-07 — Chrome skips the desktop keyring; GCC's module alignment bug reduced
+## 2026-12-07 — Chrome skips the desktop keyring and runs before a push; GCC's module alignment bug reduced
 
 - CON144 solved: on a host with a locked GNOME keyring, headless Chrome waits forever for its cookie key, so every
   HTTP page stalls after `COMPUTED_PRIVACY_MODE`. `launch()` in `check-docs-sidebars.js` passes
@@ -27,6 +27,10 @@
   `test-docs-sidebars.sh` passes 60 of 60 on the host where it hung.
 - CON275 reduced: GCC 15.2 and 16.2 check an inlined `aligned(1)` vector load at 8 bytes only in a module importer;
   the headers are right. A failure-mode entry carries the reduction.
+- Owner decision: the commit and push hooks prove Chrome suites here. `--delegate-chrome` becomes `--delegate-webgpu`,
+  which sends to CI only a suite marked `# mutation-gate: needs a WebGPU adapter` (`test-ort-web-loader-chrome.sh`),
+  or a pwsh suite on a host without pwsh. `test-mutation-push.sh` asserts both sides; three recipes are new.
+- CON275's GCC Bugzilla report text, with the testcase, versions and commands, is in `failure-modes.md`.
 - CON336: sccache 0.19.0+965c019 misses correctly on a changed BMI under clang and clang-cl with CMake 4.4, so the
   stale object stays unexplained. CON27 and CON112 record what was checked.
 

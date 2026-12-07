@@ -7,6 +7,7 @@ CHECK="${TESTS_DIR}/../ort-web-loader-check.js"
 t_private_tmpdir
 w="$(t_mktemp -d)"
 
+# mutation-gate: needs a WebGPU adapter
 t_skip_unless_chrome
 site="$(t_mktemp -d)"
 printf 'a fake session reads no model' > "${w}/model.onnx"

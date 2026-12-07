@@ -645,7 +645,7 @@ Four places run the gates, deliberately not the same set.
 | when | what runs | cost |
 | --- | --- | --- |
 | every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 22 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) staged entries, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
-| every `git push` | `linux/host-config/git-hooks/pre-push` — refuses an unfetched remote tip, then doc numbers and comment size, `--stale-check` over the whole manifest, and the mutation gate over `--push-range` with Chrome suites delegated to CI and counted. `--no-verify` only with a by-hand `--changed` proof named in the report ([§ The pre-push hook](#the-pre-push-hook)) | 16 to 339 s over four replayed commits with 10 to 481 entries (measured 2026-11-04) |
+| every `git push` | `linux/host-config/git-hooks/pre-push` — refuses an unfetched remote tip, then doc numbers and comment size, `--stale-check` over the whole manifest, and the mutation gate over `--push-range`, with Chrome suites proved here and only WebGPU-adapter suites delegated to CI and counted. `--no-verify` only with a by-hand `--changed` proof named in the report ([§ The pre-push hook](#the-pre-push-hook)) | 16 to 339 s over four replayed commits with 10 to 481 entries (measured 2026-11-04) |
 | before a rebuild, by hand | `make preflight` — all slugs | minutes (the secret scan alone is ~170 s) |
 | every push | `.github/workflows/linux-x64.yml` — `preflight.sh` with `PREFLIGHT_SKIP=mutations`, a pinned WebDAV source type gate, plus the `mutations` slug as nine `PREFLIGHT_MUTATION_SHARD=K/9` jobs that together prove every entry, planned from `docs/scripts/mutation-costs.json` | CI |
 
@@ -1494,7 +1494,7 @@ nothing (the common commit) copies nothing at all.
 | *(none)* | every entry — CI, or before a release |
 | `--changed` | only entries whose target — or a file their `test` command names — is committed since `--base` (default `origin/main`), staged, or edited. The by-hand proof (the pre-push hook uses `--push-range`, CI runs every entry, sharded); the commit hook no longer uses it (see the cost budget below — those are push semantics, and a hook re-paid them once per commit). Until 2026-09-03 this took the FIRST non-empty of those three, so a staged file was never selected while unpushed commits existed: the hook let a stale mutation through and the next, unrelated commit tripped on it |
 | `--push-range <remote>...<local>` | only entries the committed range changes, plus recipes it adds or edits; repeatable. The pre-push hook's scope ([the pre-push hook](#the-pre-push-hook)) |
-| `--delegate-chrome` | count entries whose suite needs a real Chrome, or pwsh with Pester on a host without them, as CI's to prove, and print the count per suite. Refused with `--shard` |
+| `--delegate-webgpu` | count entries whose suite needs a real WebGPU adapter, or pwsh on a host without it, as CI's to prove, and print the count per suite. Chrome suites run here. Refused with `--shard` |
 | `--only <id>` | one entry, while writing it |
 | `--root <dir>` | which tree to copy and check. It is copied too — pointing the gate at a mirror is a second belt, not the isolation mechanism |
 | `--jobs <n>` | how many mutations to prove at once, one mirror each (default: the CPUs the process may use, capped at the entry count and at a quarter of the temp filesystem's free space). Every mutation is still applied, run and restored alone, inside its own shard's copy |
@@ -1724,7 +1724,8 @@ and plain; recipes `pre-commit.commit-a-reads-its-own-index` and
 (a Raspberry Pi dev host) failed every PowerShell sample with `pwsh is not on PATH, so ...`. When the gate's
 output says `is not on PATH, so` and the clone sets `git config kataglyphis.imageRunner "<command> --"`, the
 hook runs the same `--only` sample once more through that command, and that run decides; a surviving mutant
-or a clone without the setting stops the commit as before. It is the pre-push hook's CON277 rule.
+or a clone without the setting stops the commit as before. It is the pre-push hook's CON277 rule. The host
+part of that rerun passes `--delegate-webgpu`, so Chrome samples prove here and only a WebGPU-adapter sample leaves.
 
 **Cost.** Even staged-only, the mass is lopsided: the totals above spread over a
 handful of suites, and on 2026-09-04 `test-code-complexity.sh` alone owned more
@@ -1858,7 +1859,7 @@ the first red:
    two-line comment each reached `develop` that way.
 3. **`--stale-check` over the WHOLE manifest**, the only thing in the repo, outside CI,
    that reads every entry: under a second.
-4. **The mutation gate with `--push-range <remote>...<local> --delegate-chrome`**, one
+4. **The mutation gate with `--push-range <remote>...<local> --delegate-webgpu`**, one
    range per pushed ref. If its only failures are baselines already red on this host and
    the clone sets `kataglyphis.imageRunner`, the hook proves those ids again through that
    command, and that run decides (`linux/scripts/lib/hook-host-red.sh`). The pre-commit sample does the same.
@@ -1877,19 +1878,21 @@ push. The gate's `coverage:` line states the result: proved, selected, delegated
 skipped against the manifest total. Only a run that proved every entry says `the whole
 manifest`, and only that run closes on `every recorded mutation is caught`.
 
-**Chrome suites go to CI.** A Chrome a host cannot run fails the baseline, and the push
-with it. `--delegate-chrome` keeps
-entries out of this run when a script their command names carries
-`t_skip_unless_chrome` or `findChrome(`, prints one count per suite, and still checks
-that those mutants apply and parse. CI's Linux x64 `mutations` jobs prove them; Chrome is
-on that runner, and Linux treats a suite's exit 77 as a failed baseline, so a missing
-Chrome goes red there. The gate refuses `--delegate-chrome --shard`, and
+**Chrome suites run here; only a real WebGPU adapter goes to CI.** Since Chrome stopped
+waiting on the desktop keyring ([docs-sites.md](docs-sites.md#a-locked-keyring-stalls-every-http-page)),
+the sidebar, live-site and canvas suites pass on the build host, so a push proves them.
+A suite whose cases need a real adapter has no adapter here and would fail the push. It
+carries the line `# mutation-gate: needs a WebGPU adapter`, today only
+`test-ort-web-loader-chrome.sh`. `--delegate-webgpu` keeps entries out of this run when a
+script their command names carries that line, prints one count per suite, and still checks
+that those mutants apply and parse. CI's Linux x64 `mutations` jobs prove them, and Linux
+treats a suite's exit 77 as a failed baseline. The gate refuses `--delegate-webgpu --shard`, and
 `test-mutation-push.sh` fails if preflight or a CI workflow passes either push flag. To
 prove them before CI, run the gate in the image; it prints the line:
 `bash linux/scripts/run-in-ci-image.sh "$PWD" -- python3 docs/scripts/verify_mutations.py --only <id>`.
 
 **So do `pwsh` suites on a host without `pwsh`.** An arm64 dev host has none, so such a recipe
-could never bite there. With `--delegate-chrome`, an entry whose test command starts `pwsh`, or
+could never bite there. With `--delegate-webgpu`, an entry whose test command starts `pwsh`, or
 names a suite that demands it with `t_skip_unless "…" command -v pwsh`, goes to CI with the line
 `needs pwsh, which this host lacks` when `pwsh` is not on `PATH` (`mutation_push.host_has_pwsh`,
 asked only when such an entry is selected). It is set aside before the parse check, since parsing
@@ -1899,14 +1902,14 @@ refuses a Pester-style one, since the Linux shards would skip it); the Linux ima
 `PESTER_VERSION` for running a Pester-style suite by hand.
 
 **`git push --no-verify`** bypasses all of it. It is allowed only with a by-hand proof
-named in the report: `python3 docs/scripts/verify_mutations.py --changed --base origin/develop --delegate-chrome`
+named in the report: `python3 docs/scripts/verify_mutations.py --changed --base origin/develop --delegate-webgpu`
 plus `bash linux/scripts/tests/test-doc-numbers.sh` and
 `python3 linux/scripts/verify_comment_size.py`. `make hooks` installs both hooks.
 
 **What it does not cover.** The checks read the working tree, not the pushed commit, so
 the hook names any uncommitted paths. A change that reaches a suite only through a file
-its command does not name selects nothing; CI proves that. A suite that starts Chrome
-without either marker runs here and fails on its timeout. A push that lands during the
+its command does not name selects nothing; CI proves that. A suite that needs an adapter
+without the marker line runs here and fails the push. A push that lands during the
 proof still loses the race: git rejects, and the retry after a rebase pays again.
 
 Measured 2026-11-04 on 32 cores with load between 5 and 62 from parallel work. Each row

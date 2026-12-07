@@ -203,7 +203,7 @@ _out="$(HOOK_TEST_DELEGATED_RC=0 _run_hook_runner "fake-runner --" \
 t_assert_contains "${_out}" "pre-commit: OK"
 t_assert_eq "-- python3 docs/scripts/verify_mutations.py --only lib.one --only lib.two" "$(cat "${_RUNNER_ARGV}")" \
   "the image proves only the pwsh tests, so a test written for the host never runs where it cannot"
-t_assert_contains "$(cat "${_ARGV}")" "--delegate-chrome"
+t_assert_contains "$(cat "${_ARGV}")" "--delegate-webgpu"
 HOOK_TEST_DELEGATED_RC=1 t_assert_fails _run_hook_runner "fake-runner --" \
   "FAIL: pwsh is not on PATH, so 1 selected test(s) cannot run here: lib.one" 0
 t_assert_eq "-- python3 docs/scripts/verify_mutations.py --only lib.one" "$(cat "${_RUNNER_ARGV}")" \

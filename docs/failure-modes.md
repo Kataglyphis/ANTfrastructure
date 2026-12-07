@@ -1878,25 +1878,62 @@ module unit that includes `vulkan.hpp` parses at about 3.3 GB.
 
 ### UBSan calls `_mm_loadl_epi64` misaligned in a GCC module importer
 
-**Symptom.** `emmintrin.h:713: runtime error: load of misaligned address ... for type '__m64_u', which requires 8
-byte alignment`, under GCC with `-fsanitize=alignment`, from a SSE load that is unaligned by design (nlohmann's
-`copy_plain_halves` in AccelerANTgine's module build).
+**Symptom.** GCC with `-fsanitize=alignment` reports `load of misaligned address ... for type '__m64_u', which
+requires 8 byte alignment` at `emmintrin.h:713`. The load is unaligned by design: nlohmann's `copy_plain_halves`, in
+AccelerANTgine's module build.
 
 **Cause.** A GCC bug in C++ modules, not in the headers: `__m64_u` carries `__aligned__(1)`, and the same load passes
-in a plain translation unit. Inlined into an importer from a module's global module fragment, a whole-vector load
-through an `aligned(1)`, `may_alias` vector typedef is checked at the vector's natural 8 bytes. GCC 15.2 and 16.2 both
-do it; clang does not. The reduction, built with `g++ -std=c++20 -fmodules -fsanitize=alignment` and called on an odd
-address from an importer:
+in a plain translation unit. The header sits in a module's global module fragment and loads through a non-const
+pointer to an `aligned(1)` vector typedef. An importer that inlines that load checks it at 8 bytes. GCC 15.2 and
+16.2 both do it. The report below is ready to paste into GCC's Bugzilla (component `c++`, keyword `modules`).
 
-```cpp
-// r.h, included in the global module fragment of `export module m;`
-typedef int v2u __attribute__((vector_size(8), __may_alias__, aligned(1)));
-inline v2u hv(const void* p) { return *(v2u*)p; }
-// m: export inline int loadv(const char* p) { return hv(p)[0]; }
+#### GCC Bugzilla report text (CON275)
+
+```text
+Summary: [modules] aligned(1) on a vector typedef is lost in an importer: -fsanitize=alignment reports a misaligned load
+
+A function defined in a header in a module's global module fragment loads through a
+non-const pointer to a vector typedef with aligned(1). Inlined into an importer, UBSan
+checks the load at the vector's natural 8 bytes. The same header used without modules
+passes. x86's mmintrin.h has this shape (__m64_u, used by _mm_loadl_epi64), so any
+module importer of SSE code under UBSan reports it.
+
+Versions: GCC 16.2.0 (x86_64-pc-linux-gnu, configured --enable-languages=c,c++,fortran
+--disable-multilib --enable-checking=release --with-arch=x86-64-v3) and
+GCC 15.2.0 (Ubuntu 15.2.0-16ubuntu1).
+
+--- v.h
+typedef int v2u __attribute__((vector_size(8), aligned(1)));
+inline v2u load(const void *p) { return *(v2u *)p; }
+
+--- m.cc
+module;
+#include "v.h"
+export module m;
+export inline int first(const char *p) { return load(p)[0]; }
+
+--- main.cc
+import m;
+int main() {
+  alignas(8) char buf[16] = {};
+  return first(buf + 1);
+}
+
+--- commands
+g++ -std=c++20 -fmodules -fsanitize=alignment -fno-sanitize-recover=all -c m.cc
+g++ -std=c++20 -fmodules -fsanitize=alignment -fno-sanitize-recover=all -c main.cc
+g++ -fsanitize=alignment -fno-sanitize-recover=all m.o main.o -o a && ./a
+
+Actual:
+v.h:2:49: runtime error: load of misaligned address 0x7ffcf11b8421 for type 'v2u',
+which requires 8 byte alignment
+
+Expected: no report, since alignof(v2u) is 1. Without modules (main.cc includes v.h and
+calls load(buf + 1)[0]) there is none. With `*(const v2u *)p` there is none either.
 ```
 
-**Fix.** Build the consumer's nlohmann with `JSON_NO_SIMD` under GCC with UBSan (AccelerANTgine d66ef9d), or keep
-`-fsanitize=alignment` off for module importers of SSE code, until GCC fixes it.
+**Fix.** Until GCC fixes it, build the consumer's nlohmann with `JSON_NO_SIMD` under GCC with UBSan
+(AccelerANTgine d66ef9d). Or keep `-fsanitize=alignment` off for module importers of SSE code.
 
 ### Every ASan GPU test leaks under `setup_loader_term_phys_devs` on a new runner image
 
@@ -2629,8 +2666,8 @@ stack in the excerpt. CI is green on the same commit.
 and the suite's cases timed out. `launch()` now passes `--password-store=basic`
 ([docs-sites.md](docs-sites.md#a-locked-keyring-stalls-every-http-page)).
 
-**Fix.** The pre-push hook hands these recipes to CI with `--delegate-chrome` and prints
-the count; it does the same for a `pwsh` recipe on a host without `pwsh`. Run them here only
+**Fix.** Chrome suites now run before a push. Only a suite that needs a real WebGPU adapter goes to CI,
+through `--delegate-webgpu`, which prints the count. It does the same for a `pwsh` recipe on a host without `pwsh`. Run them here only
 through the image; see
 [the pre-push hook](code-quality-tooling.md#the-pre-push-hook).
 

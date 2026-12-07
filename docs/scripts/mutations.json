@@ -850,8 +850,8 @@
  {
   "id": "shellcheck.extensionless-arm",
   "target": "linux/scripts/lint-shell.sh",
-  "find": "    *)\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
-  "replace": "    *)\n      continue\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "find": "    *)\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "replace": "    *)\n      continue\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "without the extension-less arm the live commit hook is linted by nothing, and the scan reports 'no shell scripts to check' -- a miss that looks like a pass"
  },
@@ -1285,7 +1285,7 @@
   "find": "            if m.group(\"sec\") in have:\n                continue",
   "replace": "            if True:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "a bare (\u00a7 1a) pointing at no section must be caught, not merely counted"
+  "why": "a bare (§ 1a) pointing at no section must be caught, not merely counted"
  },
  {
   "id": "doc-links.git-free-floor",
@@ -3010,7 +3010,7 @@
  {
   "id": "pre-commit.fast-tier-aborts",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED \u2014 fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
+  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED — fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
   "replace": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || true",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "a failing fast gate must REFUSE the commit, not print and continue"
@@ -3626,7 +3626,7 @@
  {
   "id": "pre-commit.pinned-shellcheck-or-refuse",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck \u2014 see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
+  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck — see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
   "replace": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || _sc_bin=shellcheck",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "with no pinned binary the hook must REFUSE; falling back to whatever shellcheck PATH offers lints the commit against an unknown version and calls it green"
@@ -5090,8 +5090,8 @@
  {
   "id": "arg-consistency.gcc-literal-drift-fatal",
   "target": "linux/scripts/01-core/verify-arg-consistency.sh",
-  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
-  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"",
+  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
+  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"",
   "test": "bash linux/scripts/tests/test-arg-consistency.sh",
   "why": "these ~25 sites all name the same /opt/gcc-<ver> toolchain, so unlike the generic scan there is no legitimate divergence to be advisory about"
  },
@@ -5413,7 +5413,7 @@
   "find": "            if SECTION_SIGN in line:\n                continue",
   "replace": "            if False:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "`page.md \u00a7 Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
+  "why": "`page.md § Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
  },
  {
   "id": "doc-links.header-stale-row",
@@ -14046,8 +14046,8 @@
  {
   "id": "mutations.push-passes-base",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "\"${_ranges[@]}\" --delegate-chrome",
-  "replace": "--delegate-chrome",
+  "find": "\"${_ranges[@]}\" --delegate-webgpu",
+  "replace": "--delegate-webgpu",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "--push-range is the hook's scope; without it the gate selects nothing or the whole manifest"
  },
@@ -15905,7 +15905,7 @@
   "find": "    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head",
   "replace": "    return head",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
-  "why": "Linux x64 \u00b7 mutation gates is labelled by what it does, not where"
+  "why": "Linux x64 · mutation gates is labelled by what it does, not where"
  },
  {
   "id": "lint-gates.readme-badges-table-build-tail-dropped",
@@ -16902,8 +16902,8 @@
  {
   "id": "docs-site.publish-no-tolerance",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      - name: \ud83d\udcc2 Sync files to domain\n",
-  "replace": "      - name: \ud83d\udcc2 Sync files to domain\n        continue-on-error: true\n",
+  "find": "      - name: 📂 Sync files to domain\n",
+  "replace": "      - name: 📂 Sync files to domain\n        continue-on-error: true\n",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a publish that may fail is a site that stops updating while the lane stays green"
  },
@@ -34651,7 +34651,7 @@
  {
   "id": "packaging.gpu-receipt-windows-device-names",
   "target": "shared/python/gpu_artifact_receipt.py",
-  "find": "for digit in \"\u00b9\u00b2\u00b3\"",
+  "find": "for digit in \"¹²³\"",
   "replace": "for digit in \"\"",
   "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
   "why": "Windows COM and LPT aliases with superscript digits must not be accepted as portable names"
@@ -37849,12 +37849,12 @@
   "why": "a proof on develop opens a develop-red issue that blocks every hub push; this reads the file, not a real dispatch"
  },
  {
-  "id": "mutations.push-delegates-chrome",
+  "id": "mutations.push-delegates-webgpu",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "\"${_ranges[@]}\" --delegate-chrome ${PREPUSH",
+  "find": "\"${_ranges[@]}\" --delegate-webgpu ${PREPUSH",
   "replace": "\"${_ranges[@]}\" ${PREPUSH",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
-  "why": "Chrome suites stall on the build host until their 300 s timeout fails the push; CI proves them"
+  "why": "a pwsh suite on a host without pwsh, or a WebGPU-adapter suite, would fail the push; CI proves them"
  },
  {
   "id": "mutations.push-doc-numbers-run",
@@ -37931,7 +37931,7 @@
  {
   "id": "mutations.gate-shard-cannot-delegate",
   "target": "docs/scripts/verify_mutations.py",
-  "find": "    if args.delegate_chrome and args.shard:",
+  "find": "    if args.delegate_webgpu and args.shard:",
   "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "CI is the proof delegation points at; a delegating shard would shrink it silently"
@@ -37939,10 +37939,10 @@
  {
   "id": "mutations.gate-delegates-on-the-flag-only",
   "target": "docs/scripts/verify_mutations.py",
-  "find": "    if args.delegate_chrome:",
+  "find": "    if args.delegate_webgpu:",
   "replace": "    if True:",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
-  "why": "delegating without the flag would drop Chrome entries from CI, the only proof left"
+  "why": "delegating without the flag would drop WebGPU and pwsh entries from CI, the only proof left"
  },
  {
   "id": "mutations.gate-reports-coverage",
@@ -37964,7 +37964,7 @@
   "id": "mutations.preflight-never-delegates",
   "target": "linux/scripts/preflight.sh",
   "find": "docs/scripts/verify_mutations.py \\\n  ${PREFLIGHT_MUTATION_SHARD:+",
-  "replace": "docs/scripts/verify_mutations.py --delegate-chrome \\\n  ${PREFLIGHT_MUTATION_SHARD:+",
+  "replace": "docs/scripts/verify_mutations.py --delegate-webgpu \\\n  ${PREFLIGHT_MUTATION_SHARD:+",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "preflight is how CI proves every entry; a delegating slug would point the delegation at nothing"
  },
@@ -38001,20 +38001,28 @@
   "why": "an edited recipe proves a new mutant as much as an added one does"
  },
  {
-  "id": "mutations.push-chrome-marker-harness",
+  "id": "mutations.push-webgpu-marker-only",
   "target": "docs/scripts/mutation_push.py",
-  "find": "r\"\\bt_skip_unless_chrome\\b|\\bfindChrome\\(\"",
-  "replace": "r\"\\bfindChrome\\(\"",
+  "find": "r\"^# mutation-gate: needs a WebGPU adapter$\"",
+  "replace": "r\"\\bt_skip_unless_chrome\\b|\\bfindChrome\\(\"",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
-  "why": "suites asking through the harness are the common shape; missed, they stall the host"
+  "why": "Chrome suites run on the build host since the keyring fix; only a real WebGPU adapter is CI-only"
  },
  {
-  "id": "mutations.push-chrome-marker-node",
+  "id": "mutations.push-webgpu-marker-read",
   "target": "docs/scripts/mutation_push.py",
-  "find": "r\"\\bt_skip_unless_chrome\\b|\\bfindChrome\\(\"",
-  "replace": "r\"\\bt_skip_unless_chrome\\b\"",
+  "find": "r\"^# mutation-gate: needs a WebGPU adapter$\"",
+  "replace": "r\"^# no suite carries this$\"",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
-  "why": "the WebGPU suite asks through node's findChrome and stalls just the same"
+  "why": "a WebGPU-adapter suite missed runs here and fails the push on a host without an adapter"
+ },
+ {
+  "id": "docs-site.loader-suite-needs-webgpu-marker",
+  "target": "linux/scripts/tests/test-ort-web-loader-chrome.sh",
+  "find": "# mutation-gate: needs a WebGPU adapter\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "the loader's jspi and asyncify cases need a real adapter; unmarked, a push on a host without one goes red"
  },
  {
   "id": "mutations.push-delegated-count",
@@ -63325,7 +63333,7 @@
   "find": "assert invocation['GPU_layers_matched'] == parent['matched_GPU_layers_and_diffIDs'], 'NVIDIA Android GPU coverage differs'",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
-  "why": "The Android profile retains the Media receipt\u2019s matched GPU ancestry."
+  "why": "The Android profile retains the Media receipt’s matched GPU ancestry."
  },
  {
   "id": "compiler-llvm-tools.nvidia-android-disk",

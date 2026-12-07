@@ -194,7 +194,7 @@ if [ -n "${_staged_any}" ]; then
         echo "pre-commit: ${_ps} need pwsh; the rest here, those in the image through '${_runner}'"
         _again=()
         for _id in ${_ps}; do _again+=(--only "${_id}"); done
-        ${_PY} docs/scripts/verify_mutations.py "${_only[@]}" --delegate-chrome </dev/null > "${_mlog}" 2>&1 || _mrc=$?
+        ${_PY} docs/scripts/verify_mutations.py "${_only[@]}" --delegate-webgpu </dev/null > "${_mlog}" 2>&1 || _mrc=$?
         cat "${_mlog}"
         _vac="$(host_red_ids "${_mlog}" pre-commit)"
         if [ "${_mrc}" -ne 0 ] && [ -n "${_vac}" ]; then

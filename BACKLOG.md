@@ -2405,8 +2405,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       AccelerANTgine's GCC Debug lane (run 43707801504) in nlohmann's `copy_plain_halves`. Reduced 2026-12-07: the
       headers are right, and a plain TU passes; only a module importer that inlines the load is checked at 8 bytes,
       on GCC 15.2 and 16.2 alike ([failure mode](docs/failure-modes.md#ubsan-calls-_mm_loadl_epi64-misaligned-in-a-gcc-module-importer)).
-      AccelerANTgine d66ef9d keeps `JSON_NO_SIMD` under GCC with UBSan. Left: report the reduction to GCC's Bugzilla
-      (owner account), and drop the workaround once the image's GCC passes it.
+      AccelerANTgine d66ef9d keeps `JSON_NO_SIMD` under GCC with UBSan. Left: paste
+      [the report text](docs/failure-modes.md#gcc-bugzilla-report-text-con275) into GCC's Bugzilla (owner account),
+      and drop the workaround once the image's GCC passes it.
 
 - [ ] **CON281 — GCC 16.2 segfaults on a module unit's `std::span<const unsigned int>` members** [S, ★★]. Found
       2026-11-19 by BeschleunigerBallett's x64 and arm64 GCC jobs (runs 44628923878, 44634321158): an internal

@@ -65,7 +65,7 @@ docs/ci-build-triggers.md | long-share | 7.4
 docs/ci-build-triggers.md | ids-per-k | 5.0
 docs/ci-build-triggers.md | bold-per-k | 3.0
 docs/code-quality-tooling.md | avg-sentence | 20.7
-docs/code-quality-tooling.md | long-share | 17.9
+docs/code-quality-tooling.md | long-share | 17.8
 docs/code-quality-tooling.md | ids-per-k | 2.9
 docs/code-quality-tooling.md | bold-per-k | 6.1
 docs/consumer-image-contract.md | avg-sentence | 19.0
