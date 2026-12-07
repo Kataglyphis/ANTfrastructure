@@ -19,6 +19,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — install_paths.hpp's doc comments are clean for Doxygen
+
+- Three `///` lines named `lib/<name>/` and `%LOCALAPPDATA%\<app>`, which Doxygen read as HTML tags and a
+  command: four warnings that grew AccelerANTgine's warning census. They are code spans now.
+
 ## 2026-12-07 — ShellCheck 0.12.0, and the tree is clean under it
 
 - `tool-pins.env` moves `SHELLCHECK_VERSION` to `v0.12.0` with all four checksums.
