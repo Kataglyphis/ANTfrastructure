@@ -800,15 +800,19 @@ owner carries the breakage that costs.
 Owner goal 2026-10-30: text, LLM and speech apps in the four code repositories on the chain's
 GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs/language-ai.md).
 
-- [ ] **LAI-H2 — GenAI builds with llguidance on Windows** [M, ★★]. `Build-OnnxGenaiFromSource.ps1`
+- [x] **LAI-H2 — GenAI builds with llguidance on Windows** [M, ★★]. `Build-OnnxGenaiFromSource.ps1`
       passes `-DUSE_GUIDANCE=ON` since 2026-11-04. A local build of GenAI 0.19.0 passed the stage gate and the smoke, and the arm64 parser crate builds with cargo. The nvidia chain of 2026-11-05
       printed `GenAI llguidance gate OK` at the media-core stage. The `:winamd64` of 2026-11-25 (revision `58d00ec70`)
-      was published through a smoke whose Base group expects `genai-guidance-schema-ok 7`. Left: arm64's full link and a device run.
+      was published through a smoke whose Base group expects `genai-guidance-schema-ok 7`. **arm64, 2026-12-07:** the
+      `:winarm64` bundle of 2026-11-24 links llguidance into `onnxruntime-genai.dll` (no "Guidance is unavailable"
+      fallback), and its `onnxruntime_genai_directml` cp315 wheel printed `genai-guidance-schema-ok 7` on the owner's
+      Snapdragon. `Test-Arm64Bundle.ps1` now runs that schema step on `windows-11-arm` daily (floor 23).
       **Consumer evidence 2026-11-12:** the published `:winamd64` answers a schema run. OxidANT 254b7ea and AccelerANTgine 2fb3ab7 turned their Windows schema tests from a refusal to an answer; the page's stale lines are CON237's.
 - [ ] **LAI-H6 — GenAI for Android** [L, ★★]. Milestone 1 is done, so nothing blocks it
       ([`docs/language-ai.md` § Roadmap](docs/language-ai.md#roadmap)). ORT is built for Android
-      (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`); GenAI is not. Left: build
-      GenAI against that ORT in the android stage. Proving it needs a chain.
+      (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`). Since 2026-12-07 the
+      android-onnx stage builds GenAI with llguidance against it (`build-genai-android.sh`). Left: a chain that builds
+      it, and OxidANT's decode on the emulator (OxidANT TP-W2.4).
 
 - [ ] **CON301 — ship GenieX in the ANTfrastructure ARM64 runtime images** [L, ★★]. Owner request
       2026-11-22. Install the [Qualcomm GenieX CLI](https://github.com/qualcomm/GenieX) in the existing
