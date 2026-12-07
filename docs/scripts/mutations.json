@@ -75710,5 +75710,45 @@
   "replace": "    return \"PASS\"\n",
   "test": "bash linux/scripts/tests/test-intel-accel-probe.sh",
   "why": "The CPU provider standing in for a requested EP is a fallback, never a pass."
+ },
+ {
+  "id": "lib.msvc-runtime-subdirectory-recursion",
+  "target": "cmake/MsvcRuntime.cmake",
+  "find": "list(APPEND _found ${_sub_found})",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-msvc-runtime.sh",
+  "why": "a dependency's targets in a subdirectory must be pinned too, or the link refuses the mix"
+ },
+ {
+  "id": "lib.msvc-runtime-pin-value",
+  "target": "cmake/MsvcRuntime.cmake",
+  "find": "PROPERTY MSVC_RUNTIME_LIBRARY \"${CMAKE_MSVC_RUNTIME_LIBRARY}\")",
+  "replace": "PROPERTY MSVC_RUNTIME_LIBRARY \"MultiThreadedDebugDLL\")",
+  "test": "bash linux/scripts/tests/test-cmake-msvc-runtime.sh",
+  "why": "every target is pinned to the project's runtime, not to a fixed one"
+ },
+ {
+  "id": "lib.msvc-runtime-default-crt",
+  "target": "cmake/MsvcRuntime.cmake",
+  "find": "set(_runtime \"MultiThreaded$<$<CONFIG:Debug>:Debug>DLL\")",
+  "replace": "set(_runtime \"MultiThreadedDLL\")",
+  "test": "bash linux/scripts/tests/test-cmake-msvc-runtime.sh",
+  "why": "a target with no runtime set takes CMake's default, the Debug CRT in a Debug build"
+ },
+ {
+  "id": "lib.msvc-runtime-check-silent",
+  "target": "cmake/MsvcRuntime.cmake",
+  "find": "if(_bad)",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-cmake-msvc-runtime.sh",
+  "why": "a target that would link another runtime must fail the configure, not pass it silently"
+ },
+ {
+  "id": "lib.msvc-runtime-resolve-debug",
+  "target": "cmake/MsvcRuntime.cmake",
+  "find": "set(_debug \"Debug\")",
+  "replace": "set(_debug \"\")",
+  "test": "bash linux/scripts/tests/test-cmake-msvc-runtime.sh",
+  "why": "the Debug generator expression must resolve to the Debug CRT, or the two spellings compare unequal"
  }
 ]

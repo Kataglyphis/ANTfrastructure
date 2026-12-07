@@ -37,9 +37,6 @@ Earlier grooming's warning still applies: **re-derive; do not trust a number her
 Shared so far in `shared/native/`: `install_paths.hpp`, `utf8_path.hpp`, `usable_cpus.hpp`, `file_read.hpp`;
 `GTestDiscovery.cmake` took AccelerANTgine's `PATH` fix, and `EmbedTextFile.cmake` moved here. Re-derive before acting.
 
-- [ ] **SH2** [M ★★] One MSVC runtime for the whole build: AccelerANTgine's `cmake/MsvcRuntime.cmake` pins every
-      target under a directory, while BeschleunigerBallett sets `CMAKE_MSVC_RUNTIME_LIBRARY` in `ProjectOptions.cmake`.
-      Merge into one hub module beside the `/MDd` strip.
 - [ ] **SH4** [S ★] BeschleunigerBallett's `Test/commit/VulkanEngine/RepoFiles.hpp` reads with its own regular-file
       guard: take `file_read.hpp`. AccelerANTgine's test-only `kataglyphis_sha256.h` goes to `shared/native/` once a
       second consumer needs a digest.

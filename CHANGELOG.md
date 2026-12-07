@@ -187,6 +187,16 @@ Owner decisions of 2026-12-07.
   ESP-IDF's `install.sh` runs on a `PATH` without the image's venvs.
 - CON308 is closed: OmniAccelerANT and OxidANT both replay `openai-tool-calls.json`.
 
+## 2026-12-07 — One MSVC runtime per build: `cmake/MsvcRuntime.cmake`
+
+- `cmake/MsvcRuntime.cmake` (new) pins every compiled target under a directory to the project's
+  `CMAKE_MSVC_RUNTIME_LIBRARY` (`kataglyphis_force_msvc_runtime`) and fails the configure, naming each target, that would
+  still link another runtime (`kataglyphis_check_msvc_runtime`). It is AccelerANTgine's `cmake/MsvcRuntime.cmake` with the
+  names changed to the hub's `kataglyphis_` prefix. Each consumer still decides its runtime in its own `ProjectOptions`.
+- `linux/scripts/tests/test-cmake-msvc-runtime.sh` pins the resolver, the pinning, the MSVC guard and the check's pass and
+  refusal; the five new mutation recipes in `docs/scripts/mutations.json` each break it.
+- `docs/refactoring-backlog.md`: SH2 is done, so its entry leaves the open list.
+
 ## 2026-12-07 — riscv64 builds slangc from source, and a vulkan-dev contract row
 
 - Owner decision: riscv64 builds `slangc` at `SLANG_VERSION` from source. `slang-source.sh` runs in a new
