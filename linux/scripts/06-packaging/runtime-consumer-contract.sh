@@ -53,6 +53,7 @@ _consumer_contract_symptom() {
     [appimage-inspect]='an AppImage is inspected by running it with --appimage-extract, which executes the candidate'
     [libsecret]='Flet'"'"'s stock Linux client stops at start with "libsecret-1.so.0: cannot open shared object file"'
     [mingw]='OxidANT'"'"'s clippy-windows.sh apt-installs mingw and adds the target as root, which the uid-1001 lane container cannot'
+    [esp32]='OmniAccelerANT'"'"'s firmware build bootstraps espup'"'"'s Xtensa toolchain and espflash into a volume, and its ESP32-S3-EYE app builds in a separate espressif/idf image'
     [flet-build]='flet build apk pip-installs flet-cli into a read-only venv and fetches Flutter, a JDK and CPython for Android at build time'
   )
   printf '%s' "${symptoms[${1:-_unknown}]:-no symptom recorded for this row}"
@@ -421,6 +422,8 @@ _consumer_contract_exempt() {
     arm64:mingw|riscv64:mingw) return 0 ;;
     # The Android SDK, and with it Flet's Android build, ship on amd64 only.
     arm64:flet-build|riscv64:flet-build) return 0 ;;
+    # esp-rs publishes Xtensa toolchains for x86_64 and aarch64 Linux only.
+    riscv64:esp32) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -430,7 +433,7 @@ _consumer_exempt_fact() {
   case "$1" in
     appimagetool) printf '%s' 'appimagetool-readable' ;;
     chrome|android-emulator|cargo-qa-tools) printf '%s' "$1" ;;
-    slangc|playwright|mingw|flet-build) printf '%s' "$1-present" ;;
+    slangc|playwright|mingw|flet-build|esp32) printf '%s' "$1-present" ;;
     *)            printf '%s' 'flutter-sdk' ;;
   esac
 }
@@ -542,6 +545,16 @@ if command -v flet-build >/dev/null 2>&1 && [ ! -f /opt/android/.flet-build-off 
 else
   printf 'FACT flet-build-present no\nFACT flet-build none\n'
 fi
+# ESP-IDF's own hello_world for esp32s3, built offline with the image's toolchains (CON309).
+if [ -f /opt/esp32/env.sh ]; then
+  _eh=no
+  ( . /opt/esp32/env.sh && cp -R "${IDF_PATH}/examples/get-started/hello_world" "${_it}/esp" && cd "${_it}/esp" \
+      && timeout 1200 idf.py set-target esp32s3 && timeout 1200 idf.py build && [ -s build/hello_world.bin ] \
+      && rustc +esp --print target-list | grep -qx xtensa-esp32s3-none-elf ) >/dev/null 2>&1 && _eh=yes
+  printf 'FACT esp32-present yes\nFACT esp32 %s hello=%s\n' "$(cat /opt/esp32/VERSION 2>/dev/null)" "${_eh}"
+else
+  printf 'FACT esp32-present no\nFACT esp32 none\n'
+fi
 rm -rf "${_it}"
 PROBE
 }
@@ -558,6 +571,9 @@ _consumer_image_tool_want() {
     libsecret)    printf 'yes' ;;
     mingw)        printf 'pe=yes rust-std=yes' ;;
     flet-build)   printf '%s prereqs=ok' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" ;;
+    esp32)        printf 'espup=%s espflash=%s rust=%s idf=%s esp-who=%s hello=yes' "$(_rt_tool_pin ESPUP_VERSION | sed 's/^v//')" \
+                    "$(_rt_tool_pin ESPFLASH_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_RUST_TOOLCHAIN_VERSION)" \
+                    "$(_rt_tool_pin ESP_IDF_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_WHO_COMMIT | cut -c1-12)" ;;
   esac
 }
 
@@ -591,7 +607,7 @@ _consumer_contract_row_verdict() {
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
-        auditwheel|rust-codegen|slangc|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build)
+        auditwheel|rust-codegen|slangc|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|esp32)
                        line="$(_consumer_image_tool_verdict "${row}" "${probe}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;

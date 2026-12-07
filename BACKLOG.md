@@ -3182,15 +3182,23 @@ app's rows are in its `BACKLOG.md` § *Open — target parity*. Owner decisions 
 in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#milestone-0-groundwork-in-the-hub-and-modelant));
 no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
 
-- [ ] **CON308 — tool calls in the family text contract (TP-W6.1)** [S, ★★★]. The cases are in
+- [x] **CON308 — tool calls in the family text contract (TP-W6.1)** [S, ★★★]. The cases are in
       `shared/contracts/openai-tool-calls.json` and the tiny model's `tool_cases` (2026-12-01;
       `test-openai-stream-lines.sh` fails readers that drop, merge or reorder a call). OrchestrANT replays it
-      (`e6e1e38`, `test_tool_calls_contract.py`, `test_geniex_toolcall_shim.py`). Left: OmniAccelerANT's endpoint
-      reader replays the file; OxidANT's replay is TP-W6.2.
+      (`e6e1e38`, `test_tool_calls_contract.py`, `test_geniex_toolcall_shim.py`). Done 2026-12-08: OmniAccelerANT's endpoint
+      reader replays the file (`test-endpoint-tool-calls.sh`, its #83), and OxidANT replays it in `crates/text/tests/tool_calls.rs`.
 - [ ] **CON309 — espup and ESP-IDF in `:latest`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything
       in the image). Done when `:latest` builds all three firmware trees offline and a smoke gate builds one.
+      **In source 2026-12-08, unproved in an image:** `install-esp32-toolchain.sh` in `Dockerfile.package` installs
+      the pinned espup with Xtensa Rust 1.97.0.0, espflash, ESP-IDF v5.5.6 at its commit and ESP-WHO
+      at OmniAccelerANT's commit. `ESP32_ENV=/opt/esp32/env.sh` puts them on `PATH`. The install and the `esp32`
+      contract row build ESP-IDF's `hello_world` for esp32s3 offline. Crates and managed components still come from
+      their registries. The installer ran to its end in a container from `:latest` on amd64, `hello_world` included:
+      `/opt/esp32` 1.7 GB, `/opt/esp-idf` 0.7 GB, `/opt/esp-idf-tools` 3.4 GB, `/opt/esp-who` 60 MB. ESP-IDF's
+      `install.sh` runs on a `PATH` without the image's venvs, since it refuses to nest one. Left: the next chain's
+      `OK esp32` on amd64 and arm64, then the app's firmware lane (TP-W1.7).
 - [ ] **CON332 — GPU GenAI beside a GPU consumer's ORT: CUDA GenAI for NVIDIA, D3D12Core for DirectML** [M, ★★].
       Split from CON310 (done 2026-11-30): `Copy-ChainGenAiBeside` stages the CPU chain GenAI only. An NVIDIA package
       needs the image's CUDA GenAI build, and GenAI's DirectML path loads `D3D12Core.dll` from its own directory

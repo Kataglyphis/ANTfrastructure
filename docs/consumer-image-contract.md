@@ -724,6 +724,7 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE built by `x86_64-w64-mingw32-gcc`, and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
 | `flet-build` | Flet's Android build prerequisites: libpython and the PyO3 config per ABI, the Rust Android targets, writable caches, the template | `FLET_BUILD_VERSION` | amd64 |
+| `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` built for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | amd64, arm64 |
 
 The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
 ([below](#flet-builds-android-apks-offline)); the row is `SKIP` where the Android payload is off.
@@ -747,6 +748,32 @@ cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST="${GOOGLETEST_SOURCE_DI
 ```
 
 The Windows images do not carry it yet (BACKLOG CON335).
+
+### The ESP32-S3 firmware toolchains
+
+A firmware lane needs Espressif's Xtensa Rust, `espflash` and ESP-IDF. The package stage installs
+them with `install-esp32-toolchain.sh`, so no lane downloads a toolchain:
+
+- `espup` and `espflash` are the pinned esp-rs releases, checked against their SHA-256s.
+  `espup` installs Xtensa Rust `ESP_RUST_TOOLCHAIN_VERSION` as the `esp` toolchain into
+  `/opt/esp32/rustup`. The image's own rustup home stays as it was.
+- ESP-IDF is the commit of `ESP_IDF_VERSION` (`ESP_IDF_COMMIT`) in `/opt/esp-idf`. Its `install.sh`
+  puts the esp32s3 tools and the Python env in `/opt/esp-idf-tools`, each checked by ESP-IDF's
+  own SHA-256 list.
+- ESP-WHO is `ESP_WHO_COMMIT` in `/opt/esp-who`, with its submodules. A build that patches it
+  copies the tree first, since the image's copy is read-only.
+
+`ESP32_ENV=/opt/esp32/env.sh` puts both on `PATH`:
+
+```bash
+. "${ESP32_ENV}"
+cargo +esp build --release --locked   # a no_std Xtensa firmware crate
+idf.py set-target esp32s3 && idf.py build
+```
+
+The install fails unless ESP-IDF builds its `hello_world` for esp32s3 offline. Crates and ESP-IDF
+managed components still come from their registries. riscv64 has no esp-rs toolchain; there the
+step writes `/opt/esp32/.esp32-off`.
 
 ### AppImage inspection without running it
 

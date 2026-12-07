@@ -642,6 +642,11 @@ library. It can then check each text against the manifest.
 | Android 15 (API 35) system image, Google APIs x86_64 (amd64) | 9 | [developer.android.com/studio/run/managing-avds](https://developer.android.com/studio/run/managing-avds) | Android SDK License; AOSP components under their own licences (NOTICE.txt in the image), the kernel GPLv2 |
 | Slang (`slangc`, amd64, arm64) | 2026.23.1 | [github.com/shader-slang/slang](https://github.com/shader-slang/slang) | Apache 2.0 with LLVM exception |
 | googletest source (`GOOGLETEST_SOURCE_DIR`) | 1.18.0 | [github.com/google/googletest](https://github.com/google/googletest) | BSD 3-Clause |
+| espup (`/opt/esp32`, amd64, arm64) | v0.19.0 | [github.com/esp-rs/espup](https://github.com/esp-rs/espup) | MIT or Apache 2.0 |
+| espflash (`/opt/esp32/bin`, amd64, arm64) | v4.6.0 | [github.com/esp-rs/espflash](https://github.com/esp-rs/espflash) | MIT or Apache 2.0 |
+| Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`) | 1.97.0.0 | [github.com/esp-rs/rust-build](https://github.com/esp-rs/rust-build) | Rust under Apache 2.0 (or MIT); LLVM Apache 2.0 with LLVM exception; GCC GPL 3.0 with the GCC runtime exception |
+| ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
+| ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
 | cargo-expand | 1.0.129 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
 | cxxbridge (crate cxxbridge-cmd) | 1.0.205 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
@@ -989,6 +994,20 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://android.googlesource.com/platform/manifest>
 - **Revision:** android15-release
 - NOTICE.txt beside system.img maps each file to its licence; the goldfish kernel is in android.googlesource.com/kernel/common.
+
+### Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`) — Linux Images
+
+- **Licence:** Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1
+- **Source:** <https://github.com/esp-rs/rust-build>
+- **Revision:** 1.97.0.0
+- The release names its Rust, LLVM and GCC sources; the GCC is espressif/crosstool-NG at the esp-gcc tag espup installs.
+
+### ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) — Linux Images
+
+- **Licence:** Apache-2.0 AND GPL-3.0-or-later WITH GCC-exception-3.1 AND GPL-2.0-or-later
+- **Source:** <https://github.com/espressif/esp-idf>
+- **Revision:** v5.5.6
+- tools/tools.json at the tag names each tool's version; GCC is espressif/crosstool-NG and OpenOCD espressif/openocd-esp32 at those versions.
 
 ### squashfs-tools (`unsquashfs`, `appimage-inspect`) — Linux Images
 
