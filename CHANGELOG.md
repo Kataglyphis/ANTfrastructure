@@ -19,6 +19,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Chrome skips the desktop keyring; GCC's module alignment bug reduced
+
+- CON144 solved: on a host with a locked GNOME keyring, headless Chrome waits forever for its cookie key, so every
+  HTTP page stalls after `COMPUTED_PRIVACY_MODE`. `launch()` in `check-docs-sidebars.js` passes
+  `--password-store=basic`; `test-chrome-close.js` asserts it, mutation `docs-site.chrome-skips-the-keyring`.
+  `test-docs-sidebars.sh` passes 60 of 60 on the host where it hung.
+- CON275 reduced: GCC 15.2 and 16.2 check an inlined `aligned(1)` vector load at 8 bytes only in a module importer;
+  the headers are right. A failure-mode entry carries the reduction.
+- CON336: sccache 0.19.0+965c019 misses correctly on a changed BMI under clang and clang-cl with CMake 4.4, so the
+  stale object stays unexplained. CON27 and CON112 record what was checked.
+
 ## 2026-12-07 — `:latest-slim` in source, the x86-64-v3 go, and backlog housekeeping
 
 - CON223: `linux/Dockerfile.slim` and `build-slim-image.sh` build `:latest-slim`, the toolchain-free subset

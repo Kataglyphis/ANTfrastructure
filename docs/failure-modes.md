@@ -1876,6 +1876,28 @@ f7e9c7fc). To bisect on a small host, build one object with `ninja -j1 <object>`
 `--memory 4g --memory-swap 4g`, so an overrun kills the container only; a `ulimit -v` cap is no signal, since a
 module unit that includes `vulkan.hpp` parses at about 3.3 GB.
 
+### UBSan calls `_mm_loadl_epi64` misaligned in a GCC module importer
+
+**Symptom.** `emmintrin.h:713: runtime error: load of misaligned address ... for type '__m64_u', which requires 8
+byte alignment`, under GCC with `-fsanitize=alignment`, from a SSE load that is unaligned by design (nlohmann's
+`copy_plain_halves` in AccelerANTgine's module build).
+
+**Cause.** A GCC bug in C++ modules, not in the headers: `__m64_u` carries `__aligned__(1)`, and the same load passes
+in a plain translation unit. Inlined into an importer from a module's global module fragment, a whole-vector load
+through an `aligned(1)`, `may_alias` vector typedef is checked at the vector's natural 8 bytes. GCC 15.2 and 16.2 both
+do it; clang does not. The reduction, built with `g++ -std=c++20 -fmodules -fsanitize=alignment` and called on an odd
+address from an importer:
+
+```cpp
+// r.h, included in the global module fragment of `export module m;`
+typedef int v2u __attribute__((vector_size(8), __may_alias__, aligned(1)));
+inline v2u hv(const void* p) { return *(v2u*)p; }
+// m: export inline int loadv(const char* p) { return hv(p)[0]; }
+```
+
+**Fix.** Build the consumer's nlohmann with `JSON_NO_SIMD` under GCC with UBSan (AccelerANTgine d66ef9d), or keep
+`-fsanitize=alignment` off for module importers of SSE code, until GCC fixes it.
+
 ### Every ASan GPU test leaks under `setup_loader_term_phys_devs` on a new runner image
 
 **Symptom.** LeakSanitizer fails every Vulkan test of an ASan build on llvmpipe in the Linux image: one direct
@@ -2603,8 +2625,9 @@ variables as pre-commit, mutation-tested as `mutations.push-clears-git-env`.
 `test-check-live-site.sh` or `test-webgpu-canvas-readback.sh` recipe, with a node timer
 stack in the excerpt. CI is green on the same commit.
 
-**Cause.** Headless Chrome stalls on the build host, so the suite's cases time out. A
-single edit to a docs-site script selects such a recipe.
+**Cause.** Chrome waited on the host's locked GNOME keyring, so every page over HTTP stalled
+and the suite's cases timed out. `launch()` now passes `--password-store=basic`
+([docs-sites.md](docs-sites.md#a-locked-keyring-stalls-every-http-page)).
 
 **Fix.** The pre-push hook hands these recipes to CI with `--delegate-chrome` and prints
 the count; it does the same for a `pwsh` recipe on a host without `pwsh`. Run them here only

@@ -130,7 +130,7 @@ for (const phase of ['send', 'websocket', 'endpoint', 'page', 'cleanup']) {
     const proc = Object.assign(new EventEmitter(), { pid: 424242, exitCode: null, signalCode: null });
     const initial = new Error('initial DevTools transport failed');
     const cleanup = new Error('profile removal failed');
-    let kills = 0, removals = 0;
+    let kills = 0, removals = 0, spawnArgs = [];
     const fakeProcess = Object.assign(new EventEmitter(), {
       kill(pid) {
         assert.equal(pid, -proc.pid);
@@ -151,7 +151,7 @@ for (const phase of ['send', 'websocket', 'endpoint', 'page', 'cleanup']) {
     const filename = path.resolve(__dirname, '../check-docs-sidebars.js');
     const context = {
       module: { exports: {} },
-      require: (name) => name === 'node:fs' ? fakeFs : name === 'node:child_process' ? { spawn: () => proc } : require(name),
+      require: (name) => name === 'node:fs' ? fakeFs : name === 'node:child_process' ? { spawn: (_bin, args) => { spawnArgs = args; return proc; } } : require(name),
       process: fakeProcess, WebSocket: FakeSocket, clearTimeout,
       setTimeout: (fn, ms) => {
         if (ms === 100) { queueMicrotask(fn); return; }
@@ -171,6 +171,7 @@ for (const phase of ['send', 'websocket', 'endpoint', 'page', 'cleanup']) {
     });
     assert.equal(kills, 1);
     assert.equal(removals, 1);
+    assert.ok(spawnArgs.includes('--password-store=basic'), 'Chrome must not wait on the desktop keyring');
     assert.equal(fakeProcess.listenerCount('SIGINT'), 0);
     assert.equal(fakeProcess.listenerCount('SIGTERM'), 0);
   });

@@ -544,6 +544,11 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       OrchestrANT, OxidANT and AccelerANTgine. Left: why one export differed. Rebuild 41511367119 gave `0bf16e85…`, but
       candidate run 41431013995 gave `0c7b4141…`: the same graph, with 136 of 342 initializers differing in their bytes.
       The cause is unknown. The DirectML parity of 2026-11-02 passed on the candidate.
+      2026-12-07: `scripts/export_deim.py` and `onnx_compat.py` are identical at b28747ed and 15b5119d; only a test
+      hook moved. Both runs took the image by the mutable `:latest` tag (`CI_IMAGE_LINUX_TAG`), and their logs have
+      expired. Two candidates remain: a re-pushed `:latest` between 10:42 and 19:35, or a runner CPU whose kernels fold
+      the constants (`do_constant_folding=True`) to other bits. Next: record the image digest and `lscpu` in the release
+      log, then export twice on one digest on two CPUs.
 
 - [ ] **CON101 — the dartdoc guide renderer's parser comes from the image** [S, ★★]. Since
       2026-10-19 `dartdoc_build_prepare_python_env` (`linux/scripts/lib/dartdoc-build.sh`) uses
@@ -2396,14 +2401,12 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       **Smoke row in source 2026-12-07:** contract row `mingw` builds a PE with `x86_64-w64-mingw32-gcc` and runs
       `rustc --target x86_64-pc-windows-gnu` on amd64 (arm64 and riscv64 exempt). Left: the next chain's `OK mingw`.
 
-- [ ] **CON275 — GCC 16's `_mm_loadl_epi64` fails UBSan's alignment check** [S, ★]. Found 2026-11-15 by
-      AccelerANTgine's Linux x64 GCC Debug lane (run 43707801504): UBSan reported "load of misaligned address ... for
-      type '__m64_u', which requires 8 byte alignment" at `emmintrin.h:713` inside nlohmann's `copy_plain_halves`,
-      an unaligned 8-byte load by design (`_mm_loadl_epi64` takes `__m128i_u const*`). `__m64_u` should carry
-      `__aligned__(1)`; either the image's GCC 16.2.0 headers lost it or GCC's UBSan ignores it. AccelerANTgine
-      d66ef9d builds nlohmann with `JSON_NO_SIMD` under GCC with UBSan. Next: compile a three-line `_mm_loadl_epi64`
-      on an odd address with `-fsanitize=alignment` in the x86-64 image, read `mmintrin.h`'s `__m64_u`, and report
-      it to GCC if the typedef is right; any consumer with SSE intrinsics and UBSan meets the same report.
+- [ ] **CON275 — GCC's modules drop `__m64_u`'s `aligned(1)` under UBSan** [S, ★]. Found 2026-11-15 by
+      AccelerANTgine's GCC Debug lane (run 43707801504) in nlohmann's `copy_plain_halves`. Reduced 2026-12-07: the
+      headers are right, and a plain TU passes; only a module importer that inlines the load is checked at 8 bytes,
+      on GCC 15.2 and 16.2 alike ([failure mode](docs/failure-modes.md#ubsan-calls-_mm_loadl_epi64-misaligned-in-a-gcc-module-importer)).
+      AccelerANTgine d66ef9d keeps `JSON_NO_SIMD` under GCC with UBSan. Left: report the reduction to GCC's Bugzilla
+      (owner account), and drop the workaround once the image's GCC passes it.
 
 - [ ] **CON281 — GCC 16.2 segfaults on a module unit's `std::span<const unsigned int>` members** [S, ★★]. Found
       2026-11-19 by BeschleunigerBallett's x64 and arm64 GCC jobs (runs 44628923878, 44634321158): an internal
@@ -2518,7 +2521,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 
 - [b] **CON27 — MSVC STL 14.51 breaks `find`/`count`/`remove` on odd-sized structs
       under clang-cl** [S, ★]. Fixed upstream: microsoft/STL#6294 closed and its fix #6298 merged
-      on 2026-10-18. Nobody has checked whether a production toolset ships it.
+      on 2026-10-18. Checked 2026-12-07: STL's changelog lists it under MSVC Build Tools 14.53 Preview;
+      the newest GA, 14.52 (VS 18.12), lacks it.
       The toolset is VS 18's stable channel, not a pin that could move.
       BeschleunigerBallett's `find_if` stands (c2237c0f). Never set
       `_USE_STD_VECTOR_ALGORITHMS=0` image-wide: it turns every vectorized algorithm off.
@@ -3106,27 +3110,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       tvm-ffi wheels of the next arm64 and riscv64 media chain for a target tag; if one comes out
       host-tagged or withdrawn, give TVM the wheelhouse's copy-and-synthesise export.
 
-- [ ] **CON144 — explain the build host's Chrome HTTP stall** [M, ★★].
-      The 2026-10-22/23 Linux CI and immutable-image browser suites pass; that does not explain
-      the earlier failure on the other build host. Found 2026-10-21: `test-docs-sidebars.sh` passed 47
-      of 47 at 10:51 and hung from about 11:20 on; `test-webgpu-canvas-readback.sh` hung on
-      unmodified HEAD `b515b7ca`. At that time `run-tests.sh` had no per-suite timeout, so one hung
-      suite stopped preflight (27 min in `test-docs-sidebars.sh`), while the mutation baseline
-      timed out at 300 s and reported `vacuous bite`. Reproduced without the hub: `google-chrome` 156.0.8078.47
-      (apt, updated 08:31 that day) `--headless=new --no-sandbox --disable-gpu --dump-dom` loads
-      `data:` and `file:` URLs in 0 s but never returns on `http://127.0.0.1:<port>/`, not even on a
-      refused port 1 (curl refuses in 20 ms). The `--v=1` log shows `NotifyBeforeURLRequest:
-      http://127.0.0.1:1/` in the network service and nothing after it. Not the cause, each tried:
-      `--no-proxy-server`, `--disable-quic`, `--headless=old`, `--disable-background-networking`,
-      `--disable-component-update`, `--disable-extensions`, `--disable-field-trial-config`, and
-      `--disable-features=` `LocalNetworkAccessChecks`, `HttpsUpgrades` and `OptimizationHints`;
-      GNOME's proxy mode was `none`. Work: re-check that host and, if it still stalls, identify
-      what the network service waits for. The separate Chrome cleanup race is fixed: callers
-      await group termination, child exit and bounded profile cleanup, and startup failures
-      release their resources too. Suite timeouts reap process groups. Those regression-tested
-      fixes do not establish the cause of the HTTP stall
-      ([`docs-sites.md`](docs/docs-sites.md#the-sidebar-toggle-check)).
-
 - [ ] **CON142 — the resource monitor names every runtime-lane phase** [S, ★]. In source: `runtime_step_phase`
       and per-arch gate markers name every phase after the arch loop
       ([`build-resource-monitoring.md`](docs/build-resource-monitoring.md)). Left: read the next chain's
@@ -3357,6 +3340,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `Get-ModuleInterfaceBuster` (`docs/build-cache-tiers.md` § Module interfaces and the cache key). Left: each
       consumer's build driver exports `SCCACHE_C_CUSTOM_CACHE_BUSTER` from it (BeschleunigerBallett, OxidANT,
       OmniAccelerANT), and the v1 to v2 rebuild with the buster passes ASan. The stale entry is on the shared WebDAV level.
+      2026-12-07: not reproduced. On Linux, sccache 0.19.0+965c019 (the Windows lane's build that day) misses
+      correctly under clang and clang-cl with CMake 4.4's modmap, for direct, re-exported and interface-held imports,
+      direct mode off and on: it hashes every `-fmodule-file=` BMI. The key is not the cause; it needs the Windows run's
+      `SCCACHE_LOG` for `VulkanRenderer.cpp` ([§ Module interfaces](docs/build-cache-tiers.md#module-interfaces-and-the-cache-key-con336)).
+
 ## Monitoring, backups and the develop gates, 2026-12-02 and 03
 
 - [ ] **Saturday 2026-12-05: the first scheduled drift check and NAS backup** [S, ★★]. The drift check runs at 06:00 (Semaphore "Check for drift"), the NAS backup at 07:00 ("Back up to the NAS"). Done when the drift check reports no change, the backup bundle holds `prometheus.tar` and `loki.tar`, and its staging folder is gone.

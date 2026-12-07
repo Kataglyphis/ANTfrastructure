@@ -1283,8 +1283,11 @@ Cost: the buster is per tree, so after an interface edit every compile in the ne
 Proven: the rules (contents, not modification times; `*.ixx` only; `build*` and `.git` skipped) in
 `test-sccache-module-buster.sh` and `ModuleCacheKey.Tests.ps1`. In the CI image's sccache 0.19.0, an identical compile
 with the same buster is a hit and a changed buster is a miss. Not proven: the BeschleunigerBallett v1 to v2 rebuild
-with the buster set. A small CMake module project on Linux clang with sccache did not reproduce the stale object, so the
-incident is specific to the Windows clang-cl path. The buster does not depend on that difference.
+with the buster set. Nor is the stale object reproduced. sccache already hashes each BMI that the compile names, on
+the clang path and, since 0.19, on the clang-cl path too. The module map CMake 4.4 writes for clang-cl names every BMI
+the importer reads, transitive ones included. On Linux, the sccache build the Windows lane ran that day missed
+correctly on clang and on clang-cl. It did so for a direct import, a re-exported import and an implementation unit whose
+interface imports the changed module, with direct mode off and on. Every importer of the changed module missed, and every other compile hit. The cause is still open; the buster does not depend on it.
 
 ## Caching discipline
 

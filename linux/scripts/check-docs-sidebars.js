@@ -141,7 +141,8 @@ function cdpClient(ws, onEvent = null) {
 // launch(chrome, gpuFlags, onEvent): webgpu-canvas-readback.js passes SwiftShader's WebGPU flags, check-live-site.js an event sink.
 async function launch(chrome, gpuFlags = ['--disable-gpu'], onEvent = null) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-sidebars-'));
-  const proc = spawn(chrome, ['--headless=new', '--no-sandbox', ...gpuFlags, '--no-first-run',
+  // A locked desktop keyring stalls every cookie-bearing request; see docs/docs-sites.md#a-locked-keyring-stalls-every-http-page.
+  const proc = spawn(chrome, ['--headless=new', '--no-sandbox', ...gpuFlags, '--no-first-run', '--password-store=basic',
     '--disable-dev-shm-usage', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
   { stdio: 'ignore', detached: true });
   // Chrome's children share its process group: one group kill leaves no renderer behind.

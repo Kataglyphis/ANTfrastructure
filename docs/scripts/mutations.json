@@ -168,6 +168,14 @@
   "why": "an empty positional preset must retain its array entry and caller default instead of aborting on an empty associative-array key"
  },
  {
+  "id": "docs-site.chrome-skips-the-keyring",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "'--no-first-run', '--password-store=basic',",
+  "replace": "'--no-first-run',",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "a locked desktop keyring stalls every cookie-bearing request, so every HTTP page of a Chrome suite hangs (CON144)"
+ },
+ {
   "id": "docs-site.chrome-close-failed-initialization",
   "target": "linux/scripts/check-docs-sidebars.js",
   "find": "    try { await close(); }",

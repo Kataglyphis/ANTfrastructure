@@ -1877,8 +1877,8 @@ push. The gate's `coverage:` line states the result: proved, selected, delegated
 skipped against the manifest total. Only a run that proved every entry says `the whole
 manifest`, and only that run closes on `every recorded mutation is caught`.
 
-**Chrome suites go to CI.** Headless Chrome stalls on the build host: a suite waits out
-each case's timeout, and its baseline then fails the push. `--delegate-chrome` keeps
+**Chrome suites go to CI.** A Chrome a host cannot run fails the baseline, and the push
+with it. `--delegate-chrome` keeps
 entries out of this run when a script their command names carries
 `t_skip_unless_chrome` or `findChrome(`, prints one count per suite, and still checks
 that those mutants apply and parse. CI's Linux x64 `mutations` jobs prove them; Chrome is

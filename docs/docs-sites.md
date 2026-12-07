@@ -334,6 +334,14 @@ builds one; Exhale's own `CollapsibleLists.js` needs no jQuery.
 Suite `linux/scripts/tests/test-docs-sidebars.sh` (fixture sites, one per failure); the
 `docs-site.sidebars-*` and `docs-site.*-clicks-the-toggles` mutations prove it.
 
+### A locked keyring stalls every HTTP page
+
+On a desktop host with a locked GNOME keyring, headless Chrome waits forever for the
+key that encrypts its cookie store. Every request that may carry cookies waits on it, so
+any page served over HTTP hangs, while data and file URLs still load. The shared launcher
+passes `--password-store=basic`, which keeps the keyring out of it, and the cleanup suite
+asserts the flag.
+
 ## Proving a WebGPU page
 
 In the image's headless Chrome 155 a WebGPU canvas screenshots white even when the page renders
