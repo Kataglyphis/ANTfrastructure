@@ -36,10 +36,8 @@ def protoc_from_protobuf_cmake(text: str) -> str | None:
     return f"{m.group(1)}.{m.group(2)}"
 
 
-# The Windows rocm lane's LiteRT-LM GPU payload (Build-LitertLmBazel.ps1): key -> the tag paths it may sit at, in order.
+# Build-LitertLmBazel.ps1's prebuilt Dawn DLL: key -> the tag paths it may sit at, in order.
 _LITERT_LM_GPU_DLL_PINS = (
-    ("LITERT_LM_WEBGPU_ACCELERATOR_SHA256", ("prebuilt/windows_x86_64/libLiteRtWebGpuAccelerator.dll",)),
-    ("LITERT_LM_WEBGPU_SAMPLER_SHA256", ("prebuilt/windows_x86_64/libLiteRtTopKWebGpuSampler.dll",)),
     ("LITERT_LM_WEBGPU_DAWN_SHA256", ("prebuilt/windows_x86_64/webgpu_dawn.dll",)),
 )
 
@@ -57,8 +55,22 @@ def _first_lfs_pointer(tag_text: Callable[[str], str], paths: tuple[str, ...]) -
     raise RuntimeError("LiteRT-LM tag serves none of the known locations: " + "; ".join(missing))
 
 
-def litert_lm_gpu_pins(tag_text: Callable[[str], str]) -> dict[str, str]:
-    """The rocm lane's LiteRT-LM GPU pins at a tag: each DLL's git-LFS oid is its sha256, WORKSPACE pins the DXC zip."""
+def litert_lm_dawn_source_url(workspace: str, litert_text: Callable[[str, str], str]) -> str:
+    """The Dawn archive LiteRT's dawn repo rule fetches unhashed, at the LITERT_REF LiteRT-LM's WORKSPACE pins."""
+    ref = re.search(r'^LITERT_REF\s*=\s*"([0-9a-f]{40})"', workspace, re.MULTILINE)
+    if not ref:
+        raise RuntimeError("WORKSPACE has no LITERT_REF commit")
+    bzl = litert_text(ref.group(1), "third_party/dawn/workspace.bzl")
+    version = re.search(r'^_DAWN_VERSION\s*=\s*"([0-9.]+)"', bzl, re.MULTILINE)
+    if not version:
+        raise RuntimeError(f"LiteRT {ref.group(1)} third_party/dawn/workspace.bzl has no _DAWN_VERSION")
+    if '"https://github.com/google/dawn/archive/v%s.tar.gz" % _DAWN_VERSION' not in bzl:
+        raise RuntimeError(f"LiteRT {ref.group(1)} no longer fetches Dawn's GitHub archive: re-derive LITERT_LM_DAWN_SOURCE_SHA256 by hand")
+    return f"https://github.com/google/dawn/archive/v{version.group(1)}.tar.gz"
+
+
+def litert_lm_gpu_pins(tag_text: Callable[[str], str], litert_text: Callable[[str, str], str]) -> dict[str, str]:
+    """LiteRT-LM's GPU pins at a tag: the Dawn DLL's git-LFS oid, the Dawn source archive's sha256, WORKSPACE's DXC zip sha256."""
     pins = {}
     for key, paths in bv._LITERT_LM_GPU_DLL_PINS:
         path, text = _first_lfs_pointer(tag_text, paths)
@@ -66,20 +78,24 @@ def litert_lm_gpu_pins(tag_text: Callable[[str], str]) -> dict[str, str]:
         if not m:
             raise RuntimeError(f"no git-LFS pointer for {path}")
         pins[key] = m.group(1)
-    m = re.search(r'name\s*=\s*"directx_shader_compiler"[^)]*?sha256\s*=\s*"([0-9a-fA-F]{64})"', tag_text("WORKSPACE"))
+    workspace = tag_text("WORKSPACE")
+    m = re.search(r'name\s*=\s*"directx_shader_compiler"[^)]*?sha256\s*=\s*"([0-9a-fA-F]{64})"', workspace)
     if not m:
         raise RuntimeError("WORKSPACE has no sha256-pinned directx_shader_compiler http_archive")
     pins["LITERT_LM_DXC_ZIP_SHA256"] = m.group(1).lower()
+    pins["LITERT_LM_DAWN_SOURCE_SHA256"] = bv.sha256_of_url(litert_lm_dawn_source_url(workspace, litert_text))
     return pins
 
 
 def spec_litert_lm(cur: str) -> SpecResult:
-    """LITERT_LM_VERSION drags the four rocm-lane GPU payload pins with it (versions.env)."""
+    """LITERT_LM_VERSION drags its three Dawn and DXC pins with it (versions.env)."""
     v = bv.gh_latest("google-ai-edge/LiteRT-LM").lstrip("v")
     extras = {}
     if v != cur and bv.WRITE_MODE:
         base = f"https://raw.githubusercontent.com/google-ai-edge/LiteRT-LM/v{v}/"
-        extras = bv.litert_lm_gpu_pins(lambda path: bv.http_text(base + path))
+        extras = bv.litert_lm_gpu_pins(
+            lambda path: bv.http_text(base + path),
+            lambda ref, path: bv.http_text(f"https://raw.githubusercontent.com/google-ai-edge/LiteRT/{ref}/{path}"))
     return v, extras
 
 

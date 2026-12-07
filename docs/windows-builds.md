@@ -851,6 +851,9 @@ smoke-RUN gate.
   after the build throws on any action that is not clang-cl, lld-link or llvm-lib.
 - `OPENVINO_NATIVE_DIR` names an empty dir, so LiteRT-LM's WORKSPACE no longer downloads the
   unhashed 744 MB OpenVINO nightly, which `litert_lm_main` never uses.
+- Since 0.20 the exe links ML Drift's WebGPU accelerator and sampler, built from source on every
+  lane. LiteRT's Dawn source download is pinned by `LITERT_LM_DAWN_SOURCE_SHA256`
+  ([windows-rocm.md § LiteRT-LM GPU backend](windows-rocm.md#litert-lm-gpu-backend)).
 - `--output_user_root=C:\bzl-user` keeps bazel's install base out of the profile, so the cleanup
   removes it with the rest (CON92).
 - Probe LM2 (2026-10-13): 5244 actions in 539 s, all 3829 compile, link and archive actions on LLVM
@@ -889,7 +892,7 @@ Its actions are cached on the host's dufs
     WORKSPACE. Patch `003` adds a fix for rules_ml_toolchain to LiteRT's own
     `litert_workspace.bzl`.
 - **No floating fetch.** `@litert_prebuilts`, upstream's `latest` zip, is overridden with a local
-  repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is closed source and comes from the
+  repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is a prebuilt binary from the
   pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`), checked against
   `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256`. `OPENVINO_NATIVE_DIR` names an empty directory, so
   the unhashed OpenVINO nightly is never downloaded (744 MB, probe P5b). Patch `001` drops the two

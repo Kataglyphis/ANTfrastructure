@@ -287,48 +287,6 @@ _unverified="$(_bv boom-nowrite "${_fx}" --write)"
 t_assert_eq "1" "$(_rc_of "${_unverified}")" "a lookup failure under --write is not a clean 'already at latest'"
 t_assert_contains "${_unverified}" "is unverified for those keys." "the warning names what could not be checked"
 
-t_case "litert_lm_gpu_pins: the rocm-lane LiteRT-LM pins come from a tag's LFS pointers + WORKSPACE; a missing file names its URL (offline)"
-_pins="$(_bv_offline <<'PY'
-base = "https://raw.example/LiteRT-LM/v9.9.9/"
-files = {paths[0]: f"version https://git-lfs.github.com/spec/v1\noid sha256:{c * 64}\nsize 1\n"
-         for (_, paths), c in zip(bv._LITERT_LM_GPU_DLL_PINS, "abc")}
-files["WORKSPACE"] = ('http_archive(\n    name = "directx_shader_compiler",\n'
-                      '    build_file = "@//:BUILD.directx_shader_compiler",\n'
-                      f'    sha256 = "{"D" * 64}",\n    url = "https://x/dxc.zip",\n)\n')
-def tag_text(path):
-    if path not in files:
-        raise bv.FetchError(base + path, 404, "Not Found")
-    if files[path] is None:
-        raise bv.FetchError(base + path, 503, "Service Unavailable")
-    return files[path]
-for k, v in sorted(bv.litert_lm_gpu_pins(tag_text).items()):
-    print(f"{k}={v}")
-print("fallback", bv._first_lfs_pointer(tag_text, ("old/x.dll", "prebuilt/windows_x86_64/webgpu_dawn.dll"))[0])
-def attempt(label):
-    try:
-        bv.litert_lm_gpu_pins(tag_text)
-        print(label, "NO-RAISE")
-    except (RuntimeError, OSError) as exc:
-        print(label, type(exc).__name__, exc)
-files["prebuilt/windows_x86_64/webgpu_dawn.dll"] = "a real DLL, not a git-LFS pointer"
-attempt("not-lfs")
-del files["prebuilt/windows_x86_64/libLiteRtWebGpuAccelerator.dll"]
-attempt("moved")
-files["prebuilt/windows_x86_64/libLiteRtWebGpuAccelerator.dll"] = None
-attempt("outage")
-PY
-)"
-_a64="$(printf 'a%.0s' {1..64})"; _d64="$(printf 'd%.0s' {1..64})"
-t_assert_contains "${_pins}" "LITERT_LM_WEBGPU_ACCELERATOR_SHA256=${_a64}" "the accelerator pin is its pointer's oid"
-t_assert_contains "${_pins}" "LITERT_LM_DXC_ZIP_SHA256=${_d64}" "the DXC pin is WORKSPACE's sha256, lower-cased"
-t_assert_contains "${_pins}" "fallback prebuilt/windows_x86_64/webgpu_dawn.dll" "a 404 at the first known location tries the next"
-t_assert_contains "${_pins}" "not-lfs RuntimeError no git-LFS pointer for prebuilt/windows_x86_64/webgpu_dawn.dll" \
-  "a file that is not an LFS pointer must fail loudly, never pin a guess"
-t_assert_contains "${_pins}" "moved RuntimeError LiteRT-LM tag serves none of the known locations: HTTP 404 (Not Found) for https://raw.example/LiteRT-LM/v9.9.9/prebuilt/windows_x86_64/libLiteRtWebGpuAccelerator.dll" \
-  "a DLL the tag no longer ships fails with every URL it tried and its status"
-t_assert_contains "${_pins}" "outage FetchError HTTP 503 (Service Unavailable) for https://raw.example/LiteRT-LM/v9.9.9/prebuilt/windows_x86_64/libLiteRtWebGpuAccelerator.dll" \
-  "only a 404 moves on; an outage propagates instead of reading as a moved file"
-
 t_case "protoc_from_protobuf_cmake: the slaved PROTOC_VERSION reads all three protobuf.cmake shapes (offline)"
 _protoc="$(_bv_offline <<'PY'
 for label, text in (

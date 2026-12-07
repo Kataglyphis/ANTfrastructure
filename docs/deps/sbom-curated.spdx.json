@@ -1653,7 +1653,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-LiteRT-LM-52b13bdc",
       "name": "LiteRT-LM",
-      "versionInfo": "0.18.0",
+      "versionInfo": "0.20.1",
       "downloadLocation": "https://github.com/google-ai-edge/LiteRT-LM",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1703,21 +1703,21 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Windows-Image-LiteRT-LM-WebGPU-accelerator-TopK-sampler-preb-381634be",
-      "name": "LiteRT-LM WebGPU accelerator + TopK sampler (prebuilt libLiteRtWebGpuAccelerator.dll, libLiteRtTopKWebGpuSampler.dll)",
-      "versionInfo": "0.18.0",
-      "downloadLocation": "https://github.com/google-ai-edge/LiteRT-LM",
+      "SPDXID": "SPDXRef-Package-Windows-Image-LiteRT-LM-WebGPU-accelerator-TopK-sampler-buil-bdcaced8",
+      "name": "LiteRT-LM WebGPU accelerator + TopK sampler (built from source: ML Drift @1b18771f + LiteRT v2.4.1, linked into litert_lm_main.exe on every amd64 variant; rocm also ships libLiteRtWebGpuAccelerator.dll, libLiteRtTopKWebGpuSampler.dll and libLiteRt.dll)",
+      "versionInfo": "0.20.1",
+      "downloadLocation": "https://github.com/google-ai-edge/ml-drift",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
       "licenseDeclared": "Apache-2.0 AND BSD-3-Clause",
       "licenseConcluded": "Apache-2.0 AND BSD-3-Clause",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend (rocm variant only)",
+      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Windows-Image-Dawn-WebGPU-prebuilt-webgpu-dawn.dll-1bfaa62a",
-      "name": "Dawn WebGPU (prebuilt webgpu_dawn.dll)",
+      "SPDXID": "SPDXRef-Package-Windows-Image-Dawn-WebGPU-prebuilt-webgpu-dawn.dll-on-every--92a77ece",
+      "name": "Dawn WebGPU (prebuilt webgpu_dawn.dll, on every amd64 variant)",
       "versionInfo": "as prebuilt in LiteRT-LM (sha256-pinned)",
       "downloadLocation": "https://dawn.googlesource.com/dawn",
       "filesAnalyzed": false,
@@ -1725,12 +1725,12 @@
       "licenseDeclared": "BSD-3-Clause AND Apache-2.0",
       "licenseConcluded": "BSD-3-Clause AND Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend (rocm variant only)",
+      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Windows-Image-DirectX-Shader-Compiler-dxcompiler.dll-dxil.dl-190147dc",
-      "name": "DirectX Shader Compiler (dxcompiler.dll, dxil.dll)",
+      "SPDXID": "SPDXRef-Package-Windows-Image-DirectX-Shader-Compiler-dxcompiler.dll-dxil.dl-152912d6",
+      "name": "DirectX Shader Compiler (dxcompiler.dll, dxil.dll; rocm variant only)",
       "versionInfo": "per LiteRT-LM WORKSPACE (sha256-pinned)",
       "downloadLocation": "https://github.com/microsoft/DirectXShaderCompiler",
       "filesAnalyzed": false,
@@ -1738,7 +1738,7 @@
       "licenseDeclared": "NCSA AND LicenseRef-Proprietary-EULA",
       "licenseConcluded": "NCSA AND LicenseRef-Proprietary-EULA",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend (rocm variant only)",
+      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend",
       "licenseComments": "Obligations: keep-notice, include-text, eula-review"
     },
     {
@@ -3119,17 +3119,17 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-LiteRT-LM-WebGPU-accelerator-TopK-sampler-preb-381634be"
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-LiteRT-LM-WebGPU-accelerator-TopK-sampler-buil-bdcaced8"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Dawn-WebGPU-prebuilt-webgpu-dawn.dll-1bfaa62a"
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Dawn-WebGPU-prebuilt-webgpu-dawn.dll-on-every--92a77ece"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-DirectX-Shader-Compiler-dxcompiler.dll-dxil.dl-190147dc"
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-DirectX-Shader-Compiler-dxcompiler.dll-dxil.dl-152912d6"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

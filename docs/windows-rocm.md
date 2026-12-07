@@ -678,44 +678,49 @@ Until 2026-09-23 the minimal-LLVM branch ran only when PATH had no llvm-config. 
 
 Evidence: the research JSON (component "Apache TVM + IREE"). Pinned sources are IREE e4a3b04 (v3.11.0) and TVM 994e0216.
 
-## LiteRT-LM GPU backend (rocm lane only)
+## LiteRT-LM GPU backend
 
-**What it enables.** On `-Variant rocm`, `C:\runtime\lib\litert-lm\bin` also carries LiteRT-LM's Windows GPU runtime, so `litert_lm_main.exe --backend=gpu` can run:
-- `libLiteRtWebGpuAccelerator.dll` (LiteRT's WebGPU accelerator; a closed-source prebuilt from the Apache-2.0 LiteRT-LM repo);
-- `libLiteRtTopKWebGpuSampler.dll`;
-- `webgpu_dawn.dll` (Dawn, which runs on Direct3D 12);
-- DXC's `dxcompiler.dll` and `dxil.dll`.
+**What it enables.** Since LiteRT-LM 0.20, its WebGPU accelerator and TopK sampler are built from source. Both come from ML Drift (Apache-2.0, `google-ai-edge/ml-drift`) and LiteRT at `LITERT_REF`, at the commits LiteRT-LM's `WORKSPACE` pins. No closed Google binary is left in this backend.
+- **Every amd64 variant:** `litert_lm_main.exe` links the accelerator and the sampler statically (`//runtime/core:engine_advanced_impl`). It delay-loads Dawn, so `C:\runtime\lib\litert-lm\bin` carries the prebuilt `webgpu_dawn.dll`, checked against `LITERT_LM_WEBGPU_DAWN_SHA256`.
+- **`-Variant rocm` adds** the standalone DLLs other apps load, built from the same source, plus DXC:
+  - `libLiteRtWebGpuAccelerator.dll` (`@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator`);
+  - `libLiteRtTopKWebGpuSampler.dll` (`//runtime/components:libLiteRtTopKWebGpuSampler`);
+  - `libLiteRt.dll`, which the sampler imports;
+  - DXC's `dxcompiler.dll` and `dxil.dll`.
 
 DXC's licence texts go to `C:\runtime\lib\litert-lm\licenses\directx-shader-compiler\`.
 
-This feature does **not** use ROCm or HIP. For Windows, Google ships only the WebGPU accelerator: no HIP, Vulkan or OpenCL one (`litert/runtime/accelerators/gpu_registry.cc`). D3D12 is also the only GPU API that Windows containers accelerate. It is on the rocm lane by owner decision, but it works on any vendor's GPU.
+This feature does **not** use ROCm or HIP. For Windows, LiteRT has only the WebGPU accelerator: no HIP, Vulkan or OpenCL one (`litert/runtime/accelerators/gpu_registry.cc`). D3D12 is also the only GPU API that Windows containers accelerate. The standalone DLLs are on the rocm lane by owner decision, but they work on any vendor's GPU.
 
-**How.** `windows/scripts/build/Build-LitertLmBazel.ps1` gates on `GPU_TYPE=rocm`, the same test as `Get-GpuEnvironment`'s `HasRocm`:
-1. **[3/6]:** LiteRT-LM's `WORKSPACE` must pin the DXC zip at `LITERT_LM_DXC_ZIP_SHA256`.
-2. **[4/6]:** the ROCm tree is hidden from Bazel before its server starts. Every env entry under `ROCM_PATH`/`HIP_PATH` is unset or filtered out of list variables (PATH, `HIP_PATH`, `ROCM_PATH`, `HIP_DEVICE_LIB_PATH`, `LLVM_PATH`, and any list var). `HIP_PLATFORM` is unset too. The script restores all of it in its `finally` block. Bazel does not go through `Invoke-CmakeConfigure`, so this is its equivalent of `CMAKE_IGNORE_PREFIX_PATH`.
-3. **[5/6]:** one extra target, `@directx_shader_compiler//:dxc_dlls`. Bazel fetches it and checks it against LiteRT-LM's own `WORKSPACE` sha256.
+**How.** `windows/scripts/build/Build-LitertLmBazel.ps1` does it. The rocm steps gate on `GPU_TYPE=rocm`, like `Get-GpuEnvironment`'s `HasRocm`:
+1. **[3/6], every lane:** `Edit-LitertLmAndroidRepository` comments out a pre-0.20 tag's bare Android rules. It accepts 0.20's `maybe(android_sdk_repository, ...)` shape and throws on any other. `Set-LitertLmDawnSourcePin` adds a `patch_cmds` entry to `@litert`. LiteRT's `third_party/dawn/workspace.bzl` fetches the Dawn source unhashed. The entry writes `sha256 = LITERT_LM_DAWN_SOURCE_SHA256` into its `download_and_extract`. A `grep` then checks the line, so a moved anchor fails the fetch. On the rocm lane, LiteRT-LM's `WORKSPACE` must also pin the DXC zip at `LITERT_LM_DXC_ZIP_SHA256`.
+2. **[4/6]:** Every lane removes the five `ANDROID_*` variables `check_android_ndk_env` reads. `@androidsdk` is then rules_android's empty repository. On the rocm lane, the ROCm tree is hidden from Bazel before its server starts. Every env entry under `ROCM_PATH`/`HIP_PATH` is unset or filtered out of list variables. That covers PATH, `HIP_PATH`, `ROCM_PATH`, `HIP_DEVICE_LIB_PATH`, `LLVM_PATH`, and any list var. `HIP_PLATFORM` is unset too. The script restores the ROCm env in its `finally` block. Bazel does not go through `Invoke-CmakeConfigure`, so this is its equivalent of `CMAKE_IGNORE_PREFIX_PATH`.
+3. **[5/6]:** rocm adds three targets: `@directx_shader_compiler//:dxc_dlls` and the two DLL targets above. Bazel checks the DXC zip against LiteRT-LM's own `WORKSPACE` sha256. The clang-cl aquery gate covers every built target.
 4. **[6/6]:** the script copies these files into `C:\runtime\lib\litert-lm`:
-   - the three prebuilt DLLs from `C:\llm\prebuilt\windows_x86_64` (git-LFS), each checked against its versions.env SHA256 first;
-   - the DXC DLLs and licences from `C:\bzl\external\directx_shader_compiler`.
+   - on every lane, `webgpu_dawn.dll` from `C:\llm\prebuilt\windows_x86_64` (git-LFS), checked against its versions.env SHA256 first;
+   - on rocm, the three source-built DLLs from `C:\llm\bazel-bin`;
+   - on rocm, the DXC DLLs and licences from `C:\bzl\external\directx_shader_compiler`.
 
-On cpu and nvidia, the Bazel command stays `build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION=`, the env is not touched, and no file is added.
+On cpu and nvidia, the Bazel command stays `build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3`, and the ROCm env is not touched.
 
-**Pins.** Four keys in `linux/scripts/01-core/versions.env`, all tied to `LITERT_LM_VERSION`:
-- `LITERT_LM_WEBGPU_ACCELERATOR_SHA256`, `LITERT_LM_WEBGPU_SAMPLER_SHA256` and `LITERT_LM_WEBGPU_DAWN_SHA256`: the git-LFS oids of `prebuilt/windows_x86_64/*.dll` at the tag;
+**Pins.** Three keys in `linux/scripts/01-core/versions.env`, all tied to `LITERT_LM_VERSION`:
+- `LITERT_LM_WEBGPU_DAWN_SHA256`: the git-LFS oid of `prebuilt/windows_x86_64/webgpu_dawn.dll` at the tag;
+- `LITERT_LM_DAWN_SOURCE_SHA256`: the sha256 of `https://github.com/google/dawn/archive/v<_DAWN_VERSION>.tar.gz`, where `_DAWN_VERSION` is read from LiteRT's `third_party/dawn/workspace.bzl` at the tag's `LITERT_REF`;
 - `LITERT_LM_DXC_ZIP_SHA256`: equal to the GitHub release digest of `dxc_2026_02_20.zip` in DXC v1.9.2602.
 
-`bump_versions.py` (`spec_litert_lm`, under `--write-all`) refreshes all four together with the version. They reach the branch through `Get-MediaBranchVersionArg media-litert` and the ARG+ENV in `media-litert-env`. They never reach the merge stage.
+`bump_versions.py` (`spec_litert_lm`, under `--write-all`) refreshes all three together with the version. They reach the branch through `Get-MediaBranchVersionArg media-litert` and the ARG+ENV in `media-litert-env`. They never reach the merge stage.
 
 **Smoke.** `windows/scripts/build/rocm-checks/LiteRtLm.ps1` runs from `Test-RocmImage.ps1` with `EXPECT_ROCM=1` and needs no GPU. It checks:
 - the files are present;
-- each DLL loads in a child pwsh whose PATH is only the bin dir plus System32, and its entry export resolves (`LiteRtAcceleratorImpl`, `LiteRtTopKWebGpuSampler_Create`, `wgpuCreateInstance`, `DxcCreateInstance`);
+- each DLL loads in a child pwsh whose PATH is only the bin dir plus System32;
+- each DLL's entry export resolves (`LiteRtAcceleratorImpl`, `LiteRtTopKWebGpuSampler_Create`, `LiteRtCreateEnvironment`, `wgpuCreateInstance`, `DxcCreateInstance`);
 - `--help` lists `--backend`.
 
 **Limits.**
 - **No GPU run has been proven.** Microsoft requires a supported base, process isolation and the DirectX device class; Server Core and Nano Server are excluded. Those flags and matching build numbers do not prove this image can use a GPU ([windows-build-resources.md](windows-build-resources.md)).
 - On the bare host, any D3D12 driver (AMD, NVIDIA or Intel) should work; upstream supports that path.
 - It is unverified whether Dawn accepts the WARP adapter a container can see.
-- Upstream `--backend` defaults to `gpu`. On the cpu and nvidia images, pass `--backend=cpu`.
+- Upstream `--backend` defaults to `gpu`. The cpu and nvidia images carry the accelerator and Dawn but not DXC, and their GPU path is unproven; pass `--backend=cpu` there.
 - Microsoft's DXC licence terms apply to redistributing `dxil.dll` and `dxcompiler.dll`.
 
 **Evidence** (all at the pinned versions):
@@ -801,7 +806,7 @@ It never calls `torch.cuda`, and `torch.cuda.is_available()` is False in the con
 
 `ai-edge-litert` is LiteRT's Python package with its prebuilt WebGPU accelerator `libLiteRtWebGpuAccelerator.dll` (Dawn statically linked), so it works on any vendor's D3D12 GPU; it is on the rocm lane by owner decision, and `rocm-checks\Torch.ps1` requires it.
 - **Until 2026-10-12 it was a PyPI pin**, 2.2.0's cp314 wheel, installed `--no-deps` in `rocm-1`. PyPI has no cp315 wheel (2.3.0, the newest, stops at cp314), so the Python 3.15 pin ended that.
-- **It is built from source for the pinned Python** (owner decision 2026-10-12, BACKLOG CON91) into the chain's wheel store, and `Build-TorchApp.ps1` installs it on every amd64 variant with the other store wheels. The accelerator stays the 2.3.0 wheel's closed-source DLL (ML Drift has no public source), pinned as `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256` and taken from `LITERT_WINDOWS_ACCELERATOR_WHEEL_*`.
+- **It is built from source for the pinned Python** (owner decision 2026-10-12, BACKLOG CON91) into the chain's wheel store, and `Build-TorchApp.ps1` installs it on every amd64 variant with the other store wheels. The accelerator stays the 2.3.0 wheel's prebuilt DLL, pinned as `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256` and taken from `LITERT_WINDOWS_ACCELERATOR_WHEEL_*`. `LITERT_VERSION`'s WORKSPACE declares ML Drift with no URL; LiteRT-LM's copy is built from source (§ LiteRT-LM GPU backend).
 - **Until that wheel lands, the venv has none**: `Build-TorchApp.ps1` leaves the lock's ai-edge-litert out of `uv sync` with a warning when neither the store nor the lock has a wheel for the image's tag, and `rocm-1` fails on `Torch.ps1`'s LiteRT check. That red is on purpose; the check is not relaxed for the gap.
 - Its requirements are in the venv: the lock's own ai-edge-litert dependencies, plus `ml_dtypes`, which `Build-TorchApp.ps1` copies in from the base interpreter.
 - Its Dawn falls back to FXC when DXC is absent. Whether Dawn accepts the WARP adapter a container can see is unverified.

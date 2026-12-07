@@ -138,10 +138,9 @@ function Get-MediaBranchVersionArg {
                 # This branch mounts windows/qnn-sdk too; without the pin the SDK is extracted unverified.
                 QNN_SDK_ZIP_SHA256 = Get-VersionTableValue $VersionTable 'QNN_SDK_ZIP_SHA256'
                 QNN_SDK_VERSION    = Get-VersionTableValue $VersionTable 'QNN_SDK_VERSION'
-                # rocm lane's LiteRT-LM GPU payload pins (Build-LitertLmBazel.ps1); unused on cpu/nvidia.
-                LITERT_LM_WEBGPU_ACCELERATOR_SHA256 = Get-VersionTableValue $VersionTable 'LITERT_LM_WEBGPU_ACCELERATOR_SHA256'
-                LITERT_LM_WEBGPU_SAMPLER_SHA256     = Get-VersionTableValue $VersionTable 'LITERT_LM_WEBGPU_SAMPLER_SHA256'
+                # LiteRT-LM's Dawn pins on every lane, the DXC zip on the rocm lane (Build-LitertLmBazel.ps1).
                 LITERT_LM_WEBGPU_DAWN_SHA256        = Get-VersionTableValue $VersionTable 'LITERT_LM_WEBGPU_DAWN_SHA256'
+                LITERT_LM_DAWN_SOURCE_SHA256        = Get-VersionTableValue $VersionTable 'LITERT_LM_DAWN_SOURCE_SHA256'
                 LITERT_LM_DXC_ZIP_SHA256            = Get-VersionTableValue $VersionTable 'LITERT_LM_DXC_ZIP_SHA256'
                 # Build-LitertLmBazel.ps1's tools, refused unless their SHA256 matches (hub #185).
                 LITERT_LM_BAZEL_WINDOWS_VERSION       = Get-VersionTableValue $VersionTable 'LITERT_LM_BAZEL_WINDOWS_VERSION'
@@ -198,9 +197,8 @@ function Get-MediaMergeVersionArg {
         'ORT_TENSORRT_EP_ONNX_COMMIT', 'ORT_TENSORRT_EP_ONNX_SHA256', 'ORT_TENSORRT_EP_GSL_VERSION', 'ORT_TENSORRT_EP_GSL_SHA256',
         'ORT_TENSORRT_EP_FLATBUFFERS_VERSION', 'ORT_TENSORRT_EP_FLATBUFFERS_SHA256',
         'PROTOC_VERSION', 'JRE_VERSION',      # media-litert: litert-lm toolchain pins
-        # media-litert: the rocm lane's LiteRT-LM GPU payload pins, checked in-branch only.
-        'LITERT_LM_WEBGPU_ACCELERATOR_SHA256', 'LITERT_LM_WEBGPU_SAMPLER_SHA256',
-        'LITERT_LM_WEBGPU_DAWN_SHA256', 'LITERT_LM_DXC_ZIP_SHA256',
+        # media-litert: LiteRT-LM's Dawn and DXC pins, checked in-branch only.
+        'LITERT_LM_WEBGPU_DAWN_SHA256', 'LITERT_LM_DAWN_SOURCE_SHA256', 'LITERT_LM_DXC_ZIP_SHA256',
         # media-litert: the bazel tool pins (hub #185).
         'LITERT_LM_BAZEL_WINDOWS_VERSION', 'LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256', 'TEMURIN_JDK_WINDOWS_VERSION',
         'TEMURIN_JDK_WINDOWS_X64_SHA256', 'GIT_LFS_WINDOWS_VERSION', 'GIT_LFS_WINDOWS_AMD64_SHA256',

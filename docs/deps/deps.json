@@ -1241,18 +1241,18 @@
           ]
         },
         {
-          "title": "LiteRT-LM GPU Backend (rocm variant only)",
+          "title": "LiteRT-LM GPU Backend",
           "dockerfile": null,
           "entries": [
             {
-              "name": "LiteRT-LM WebGPU accelerator + TopK sampler (prebuilt libLiteRtWebGpuAccelerator.dll, libLiteRtTopKWebGpuSampler.dll)",
+              "name": "LiteRT-LM WebGPU accelerator + TopK sampler (built from source: ML Drift @1b18771f + LiteRT v2.4.1, linked into litert_lm_main.exe on every amd64 variant; rocm also ships libLiteRtWebGpuAccelerator.dll, libLiteRtTopKWebGpuSampler.dll and libLiteRt.dll)",
               "var": "LITERT_LM_VERSION",
-              "url": "https://github.com/google-ai-edge/LiteRT-LM",
-              "license": "Apache 2.0 (the LiteRT-LM repository's licence; closed-source Google binaries, no source published) + BSD 3-Clause (statically linked protobuf)",
+              "url": "https://github.com/google-ai-edge/ml-drift",
+              "license": "Apache 2.0 (ML Drift, LiteRT and LiteRT-LM, all built from source at the commits LiteRT-LM's WORKSPACE pins) + BSD 3-Clause (statically linked protobuf; Dawn's headers)",
               "spdx": "Apache-2.0 AND BSD-3-Clause"
             },
             {
-              "name": "Dawn WebGPU (prebuilt webgpu_dawn.dll)",
+              "name": "Dawn WebGPU (prebuilt webgpu_dawn.dll, on every amd64 variant)",
               "var": null,
               "version_fixed": "as prebuilt in LiteRT-LM (sha256-pinned)",
               "url": "https://dawn.googlesource.com/dawn",
@@ -1260,7 +1260,7 @@
               "spdx": "BSD-3-Clause AND Apache-2.0"
             },
             {
-              "name": "DirectX Shader Compiler (dxcompiler.dll, dxil.dll)",
+              "name": "DirectX Shader Compiler (dxcompiler.dll, dxil.dll; rocm variant only)",
               "var": null,
               "version_fixed": "per LiteRT-LM WORKSPACE (sha256-pinned)",
               "url": "https://github.com/microsoft/DirectXShaderCompiler",

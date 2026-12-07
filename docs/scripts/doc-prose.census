@@ -300,10 +300,10 @@ docs/windows-reference.md | avg-sentence | 14.0
 docs/windows-reference.md | long-share | 4.9
 docs/windows-reference.md | ids-per-k | 1.0
 docs/windows-reference.md | bold-per-k | 7.0
-docs/windows-rocm.md | avg-sentence | 15.4
-docs/windows-rocm.md | long-share | 5.6
-docs/windows-rocm.md | ids-per-k | 4.2
-docs/windows-rocm.md | bold-per-k | 12.7
+docs/windows-rocm.md | avg-sentence | 15.3
+docs/windows-rocm.md | long-share | 5.5
+docs/windows-rocm.md | ids-per-k | 4.1
+docs/windows-rocm.md | bold-per-k | 12.6
 docs/windows-stevedore-and-docker.md | avg-sentence | 14.6
 docs/windows-stevedore-and-docker.md | long-share | 2.6
 docs/windows-stevedore-and-docker.md | ids-per-k | 1.3

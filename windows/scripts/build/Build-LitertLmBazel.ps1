@@ -22,7 +22,7 @@ $sourceModule = Join-Path $assetRoot 'modules\WindowsSourceBuild.Common.psm1'
 if (-not (Get-Module -Name 'WindowsSourceBuild.Common')) { Import-Module $sourceModule }
 Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $PSScriptRoot -Name 'WindowsBazel.Common.psm1' -Directory @('bazelmods', 'modules', '..\modules')) -DisableNameChecking
 
-$LitertLmVersion = Get-SourceBuildVersion -Value $LitertLmVersion -EnvironmentVariables @('LITERT_LM_VERSION') -DefaultValue '0.18.0'
+$LitertLmVersion = Get-SourceBuildVersion -Value $LitertLmVersion -EnvironmentVariables @('LITERT_LM_VERSION') -DefaultValue '0.20.1'
 $tag = if ($LitertLmVersion -match '^v') { $LitertLmVersion } else { "v$LitertLmVersion" }
 
 # bazel itself (LiteRT-LM's .bazelversion), the JDK and git-lfs as release URLs from their versions.env pins, in install order.
@@ -44,13 +44,16 @@ function Get-LitertLmToolPin {
     )
 }
 
-# rocm adds the WebGPU (Dawn -> D3D12) backend; `$GpuType -eq 'rocm'` stands in for HasRocm. See docs/windows-builds.md § ROCm layer
+# The exe links the WebGPU accelerator and sampler on every lane; rocm also ships them as DLLs (`$GpuType -eq 'rocm'` stands in for HasRocm). See docs/windows-rocm.md
 
 function Get-LitertLmBazelArg {
-    # The bazel command after the startup options. cpu/nvidia get exactly the pre-rocm command.
+    # The bazel command after the startup options. cpu/nvidia build the exe alone.
     param([string]$GpuType)
     $targets = @('//runtime/engine:litert_lm_main')
-    if ($GpuType -eq 'rocm') { $targets += '@directx_shader_compiler//:dxc_dlls' }
+    if ($GpuType -eq 'rocm') {
+        $targets += @('@directx_shader_compiler//:dxc_dlls', '//runtime/components:libLiteRtTopKWebGpuSampler',
+            '@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator')
+    }
     # x64 only (bazel's windows-x86_64 build); the amd64 floor (CON265).
     return @('build') + $targets + @('--config=windows', '--repo_env=ANDROID_NDK_VERSION=', '--copt=/clang:-march=x86-64-v3')
 }
@@ -66,15 +69,54 @@ function Assert-LitertLmDxcPin {
     }
 }
 
+function Set-LitertLmDawnSourcePin {
+    # LiteRT's @dawn repo rule downloads the Dawn source without a sha256; a patch_cmd on @litert makes bazel verify it.
+    param([Parameter(Mandatory)][string]$Workspace, [string]$Expected)
+    if ($Expected -cnotmatch '^[0-9a-f]{64}$') { throw "LITERT_LM_DAWN_SOURCE_SHA256 is not a SHA256 ('$Expected'): refusing an unpinned Dawn download" }
+    $anchor = [regex]::Matches($Workspace, '(?m)^http_archive\(\r?\n\s*name = "litert",\r?\n\s*patch_cmds = \[\r?\n')
+    if ($anchor.Count -ne 1) { throw "LiteRT-LM WORKSPACE has $($anchor.Count) @litert http_archive with patch_cmds, not one: Dawn cannot be pinned" }
+    # grep fails the @litert fetch when LiteRT moved the line this sed anchors on.
+    $cmd = ('        "sed -i -e ''s|stripPrefix = \"dawn-\" + _DAWN_VERSION,|&\\n            sha256 = \"{0}\",|'' third_party/dawn/workspace.bzl' +
+        ' && grep -q ''sha256 = \"{0}\"'' third_party/dawn/workspace.bzl",') -f $Expected
+    $at = $anchor[0].Index + $anchor[0].Length
+    return $Workspace.Substring(0, $at) + $cmd + "`n" + $Workspace.Substring($at)
+}
+
+function Edit-LitertLmAndroidRepository {
+    # No Android targets: a pre-0.20 tag's bare rules are commented out, 0.20+'s maybe() rules resolve empty without ANDROID_*.
+    param([Parameter(Mandatory)][string]$Workspace)
+    $bare = @('android_ndk_repository(name = "androidndk")', 'android_sdk_repository(name = "androidsdk")')
+    $found = @($bare | Where-Object { $Workspace.Contains($_) })
+    $guarded = @('maybe\(\s*android_sdk_repository,\s*name = "androidsdk",\s*path = ANDROID_SDK_PATH,',
+        'maybe\(\s*android_ndk_repository,\s*name = "androidndk",\s*path = ANDROID_NDK_PATH,')
+    $foundGuarded = @($guarded | Where-Object { $Workspace -match $_ })
+    if ($found.Count -eq 2 -and $foundGuarded.Count -eq 0) {
+        foreach ($rule in $bare) { $Workspace = $Workspace.Replace($rule, "# [bazel-port] $rule disabled (no android targets)") }
+        return $Workspace
+    }
+    if ($found.Count -eq 0 -and $foundGuarded.Count -eq 2) { return $Workspace }
+    throw "LiteRT-LM WORKSPACE declares the Android repositories in a shape this script does not know ($($found.Count) bare, $($foundGuarded.Count) maybe())"
+}
+
+function Get-LitertLmAndroidEnvScrub {
+    # check_android_ndk_env reads these; unset, @androidsdk is rules_android's empty repository on every host.
+    $scrub = [ordered]@{}
+    foreach ($name in 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'ANDROID_SDK_HOME', 'ANDROID_NDK_HOME', 'ANDROID_NDK_ROOT') { $scrub[$name] = $null }
+    return $scrub
+}
+
 function Get-LitertLmGpuPayload {
-    # rocm lane: what --backend=gpu loads by bare name from the exe's dir, each with its versions.env pin key.
-    param([string]$GpuType, [Parameter(Mandatory)][string]$PrebuiltDir, [Parameter(Mandatory)][string]$DxcDir)
-    if ($GpuType -ne 'rocm') { return @() }
+    # What --backend=gpu loads by bare name from the exe's dir, each with its versions.env pin key; rocm adds the standalone DLLs.
+    param([string]$GpuType, [Parameter(Mandatory)][string]$PrebuiltDir, [Parameter(Mandatory)][string]$DxcDir,
+        [Parameter(Mandatory)][string]$BazelBin)
+    $dawn = @{ Source = Join-Path $PrebuiltDir 'webgpu_dawn.dll'; Dir = 'bin'; PinKey = 'LITERT_LM_WEBGPU_DAWN_SHA256' }
+    if ($GpuType -ne 'rocm') { return @($dawn) }
     $dxcLicenses = 'licenses\directx-shader-compiler'
     return @(
-        @{ Source = Join-Path $PrebuiltDir 'libLiteRtWebGpuAccelerator.dll'; Dir = 'bin'; PinKey = 'LITERT_LM_WEBGPU_ACCELERATOR_SHA256' }
-        @{ Source = Join-Path $PrebuiltDir 'libLiteRtTopKWebGpuSampler.dll'; Dir = 'bin'; PinKey = 'LITERT_LM_WEBGPU_SAMPLER_SHA256' }
-        @{ Source = Join-Path $PrebuiltDir 'webgpu_dawn.dll'; Dir = 'bin'; PinKey = 'LITERT_LM_WEBGPU_DAWN_SHA256' }
+        @{ Source = Join-Path $BazelBin 'external\litert\litert\runtime\accelerators\gpu\libLiteRtWebGpuAccelerator.dll'; Dir = 'bin'; PinKey = '' }
+        @{ Source = Join-Path $BazelBin 'runtime\components\libLiteRtTopKWebGpuSampler.dll'; Dir = 'bin'; PinKey = '' }
+        @{ Source = Join-Path $BazelBin 'external\litert\litert\c\libLiteRt.dll'; Dir = 'bin'; PinKey = '' }
+        $dawn
         @{ Source = Join-Path $DxcDir 'bin\x64\dxcompiler.dll'; Dir = 'bin'; PinKey = '' }
         @{ Source = Join-Path $DxcDir 'bin\x64\dxil.dll'; Dir = 'bin'; PinKey = '' }
         @{ Source = Join-Path $DxcDir 'LICENSE-MS.txt'; Dir = $dxcLicenses; PinKey = '' }
@@ -204,12 +246,11 @@ try {
         throw "LiteRT-LM $tag pins bazel $wantedBazel, LITERT_LM_BAZEL_WINDOWS_VERSION is $env:LITERT_LM_BAZEL_WINDOWS_VERSION"
     }
 
-    Write-Host '=== [3/6] neutralize the WORKSPACE Android repository rules ==='
+    Write-Host '=== [3/6] WORKSPACE: Android repository rules, Dawn source pin ==='
     $ws = Get-Content C:\llm\WORKSPACE -Raw
     if ($gpuType -eq 'rocm') { Assert-LitertLmDxcPin -Workspace $ws -Expected $env:LITERT_LM_DXC_ZIP_SHA256 }
-    # Commented out, not an emptied ANDROID_HOME, which makes android_sdk_repository resolve workspace-relative.
-    $ws = $ws.Replace('android_ndk_repository(name = "androidndk")', '# [bazel-port] android_ndk_repository disabled (no android targets)')
-    $ws = $ws.Replace('android_sdk_repository(name = "androidsdk")', '# [bazel-port] android_sdk_repository disabled (no android targets)')
+    $ws = Edit-LitertLmAndroidRepository -Workspace $ws
+    $ws = Set-LitertLmDawnSourcePin -Workspace $ws -Expected $env:LITERT_LM_DAWN_SOURCE_SHA256
     # zlib.net/fossils is flaky and @minizip re-fetches it every run; GitHub's release is the same tarball.
     $ws = $ws.Replace('https://zlib.net/fossils/zlib-1.3.1.tar.gz', 'https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz')
     Set-Content -Path C:\llm\WORKSPACE -Value $ws -NoNewline
@@ -233,6 +274,7 @@ try {
     $toolchain = Get-BazelClangClArg -Platform '@org_tensorflow//tensorflow/tools/toolchains/win:x64_windows-clang-cl' `
         -VcRoot 'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC' -BashPath 'C:\Program Files\Git\usr\bin\bash.exe'
     $null = Set-BazelProcessEnv -Values $toolchain.Env
+    $null = Set-BazelProcessEnv -Values (Get-LitertLmAndroidEnvScrub)
     # An empty dir instead of the unhashed OpenVINO nightly WORKSPACE:579-581 fetches; litert_lm_main never uses it (probe LM1).
     New-Item -ItemType Directory -Force -Path C:\bzl-openvino-absent | Out-Null
     $toolchainOpts = @($toolchain.Flags) + @('--repo_env=OPENVINO_NATIVE_DIR=C:/bzl-openvino-absent', '--linkopt=/DEBUG:NONE', '--host_linkopt=/DEBUG:NONE') +
@@ -252,7 +294,8 @@ try {
     }
     # The same options as the build, so no repo rule re-runs; a cl.exe, link.exe or lib.exe action throws.
     $aqueryOpts = @($bazelCmd | Where-Object { $_ -like '--*' }) + $toolchainOpts
-    $aquery = & C:\bzl-tools\bazel.exe @bazelArgs aquery @aqueryOpts "mnemonic('CppCompile|CppLink|CppArchive', deps(//runtime/engine:litert_lm_main))" --output=jsonproto 2>$null | Out-String
+    $built = @($bazelCmd | Where-Object { $_ -ne 'build' -and $_ -notlike '--*' }) -join ' '
+    $aquery = & C:\bzl-tools\bazel.exe @bazelArgs aquery @aqueryOpts "mnemonic('CppCompile|CppLink|CppArchive', deps(set($built)))" --output=jsonproto 2>$null | Out-String
     Write-Host "  $(Assert-BazelActionCompiler -AqueryJson $aquery) compile/link/archive actions, all clang-cl, lld-link or llvm-lib"
 
     Write-Host '=== [6/6] install exe + runtime DLLs, smoke-run ==='
@@ -263,11 +306,9 @@ try {
     Copy-Item $exe $binOut -Force
     Copy-LitertLmBazelRuntimeDll -BinOut $binOut
     $gpuPayload = @(Get-LitertLmGpuPayload -GpuType $gpuType -PrebuiltDir 'C:\llm\prebuilt\windows_x86_64' `
-            -DxcDir (Join-Path $outputBase 'external\directx_shader_compiler'))
-    if ($gpuPayload.Count -gt 0) {
-        Install-LitertLmGpuPayload -Payload $gpuPayload -Root (Join-Path $InstallDir 'lib\litert-lm')
-        Write-Host "  rocm lane: GPU backend staged ($($gpuPayload.Count) files: WebGPU accelerator, sampler, Dawn, DXC + licences)"
-    }
+            -DxcDir (Join-Path $outputBase 'external\directx_shader_compiler') -BazelBin 'C:\llm\bazel-bin')
+    Install-LitertLmGpuPayload -Payload $gpuPayload -Root (Join-Path $InstallDir 'lib\litert-lm')
+    Write-Host "  GPU backend staged: $(@($gpuPayload | ForEach-Object { Split-Path -Leaf $_.Source }) -join ', ')"
     # Count what landed: the runfiles repeat DLL names and the copies are SilentlyContinue.
     $dllCount = @(Get-ChildItem -LiteralPath $binOut -Filter '*.dll' -File -ErrorAction SilentlyContinue).Count
     $incOut = Join-Path $InstallDir 'lib\litert-lm\include'

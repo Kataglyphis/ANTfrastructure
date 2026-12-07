@@ -114,6 +114,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     binaryen_release,
     derive_protoc_from_litert_lm,
     litecore_version_from_litert,
+    litert_lm_dawn_source_url,
     litert_lm_gpu_pins,
     node_pins,
     nsis_version_from_tag,

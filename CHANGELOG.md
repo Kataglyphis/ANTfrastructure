@@ -19,6 +19,34 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — LiteRT-LM 0.20.1: the WebGPU accelerator and sampler are built from source
+
+- `LITERT_LM_VERSION` moves 0.18.0 → 0.20.1. 0.20 drops the prebuilt
+  `libLiteRtWebGpuAccelerator.dll` and `libLiteRtTopKWebGpuSampler.dll`. Both now come from ML
+  Drift (`google-ai-edge/ml-drift` @1b18771f, public and Apache-2.0) and LiteRT v2.4.1
+  (`LITERT_REF` 28e1e805). `litert_lm_main.exe` links them statically on every amd64 variant.
+  The rocm lane also builds `//runtime/components:libLiteRtTopKWebGpuSampler` and
+  `@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator`, and stages them with
+  the `libLiteRt.dll` the sampler imports. No closed binary is left in this backend.
+- LiteRT's `third_party/dawn/workspace.bzl` fetches the Dawn source without a sha256.
+  `Set-LitertLmDawnSourcePin` adds a `patch_cmds` entry to `@litert` that writes
+  `LITERT_LM_DAWN_SOURCE_SHA256` (new, the measured sha256 of `dawn v20260720.160313`) into that
+  rule. A `grep` then fails the fetch when the line it anchors on moves.
+- `webgpu_dawn.dll` is pinned on every lane now, not only rocm: the static accelerator delay-loads
+  it. `LITERT_LM_WEBGPU_DAWN_SHA256` is 0.20.1's git-LFS oid. `LITERT_LM_WEBGPU_ACCELERATOR_SHA256`
+  and `LITERT_LM_WEBGPU_SAMPLER_SHA256` are deleted everywhere.
+- 0.20 declares the Android repositories as `maybe(android_sdk_repository, path = ...)`, so the
+  old `.Replace` had silently become a no-op. `Edit-LitertLmAndroidRepository` accepts that shape,
+  still comments out the pre-0.20 one, and throws on anything else. `ANDROID_*` is removed from
+  bazel's env, so `@androidsdk` is rules_android's empty repository.
+- The clang-cl aquery gate covers every built target, not only the exe. `rocm-checks\LiteRtLm.ps1`
+  also loads `libLiteRt.dll` (`LiteRtCreateEnvironment`).
+- `bump_versions.py spec_litert_lm` derives the Dawn source pin: WORKSPACE's `LITERT_REF` →
+  LiteRT's `_DAWN_VERSION` → the archive's sha256. It fails loudly when the Dawn rule fetches
+  anything else. New `Build.LitertLmWorkspace.Tests.ps1` and ten mutation recipes, all biting.
+- The licence rows now name ML Drift and LiteRT as built from source, Apache-2.0. The "closed
+  source" claim about the ai-edge-litert wheel's accelerator now reads "prebuilt".
+
 ## 2026-12-07 — OpenCV 5.1.0, and the fixes upstream absorbed are gone
 
 - `OPENCV_VERSION` moves to 5.1.0 (opencv `e4f78fbcf1a7`, contrib `b67a855188a3`).
