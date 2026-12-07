@@ -19,6 +19,30 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — A RUN given the shared S3 level fails when it does not use it
+
+- The Linux drain (`sccache-s3-level.sh drain`) ends with `sccache_s3_check` and exits 1 for a
+  compiling RUN whose secret configured the S3 level when the server started without it, its stats
+  do not parse or show no per-level counters, level 1 saw nothing after level-0 misses, or failed
+  S3 writes survived the re-upload. Before, each only warned and the drain always exited 0.
+  `sccache_start_server` records its outcome for the drain in `$TMPDIR/sccache-s3-<uid>.state`.
+- Windows: `Complete-SccacheServerSession` reads the same verdict before the stop
+  (`Get-SccacheS3Check`) and throws after the log dump; any failed S3 write fails, since this lane
+  re-uploads none. `Start-SccacheServerSession` records a dropped level in
+  `KATAGLYPHIS_SCCACHE_S3_DROPPED`.
+- No secret, or an endpoint the driver or the RUN cannot reach, still builds on disk or WebDAV,
+  with a `sccache-s3-check|` note.
+- Opt-out: `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` turns the failure into a warning; a Linux RUN reads
+  it from its environment or its secret, and `Build-Buildkit.ps1` builds that run without the S3
+  level, since a Windows RUN has no channel for it that keeps the cache keys.
+- Tests: `test-sccache-s3-level.sh`, `SourceBuild.SccacheS3Check.Tests.ps1`; 24 new mutation
+  recipes and two re-anchored drain recipes. Docs:
+  [`build-cache-tiers.md` § The S3 level check](docs/build-cache-tiers.md#the-s3-level-check),
+  [`windows-build-resources.md` § Two cache levels](docs/windows-build-resources.md#two-cache-levels),
+  [`failure-modes.md`](docs/failure-modes.md#a-compiling-run-fails-with-sccache-s3-check-fail).
+- The sccache RUNs that mount `sccache-s3-level.sh` (Linux) and the Windows stages that copy
+  `WindowsSourceBuild.Common.psm1` re-key once.
+
 ## 2026-12-07 — The version sweep follows upstream layouts that moved
 
 - New pin `VULKAN_RT_WINDOWS_VERSION=1.4.363.0`. LunarG publishes no Runtime Components zip

@@ -41,8 +41,8 @@ docs/branch-and-release-strategy.md | long-share | 14.7
 docs/branch-and-release-strategy.md | ids-per-k | 3.2
 docs/branch-and-release-strategy.md | bold-per-k | 14.2
 docs/build-cache-tiers.md | avg-sentence | 21.5
-docs/build-cache-tiers.md | long-share | 21.4
-docs/build-cache-tiers.md | ids-per-k | 6.0
+docs/build-cache-tiers.md | long-share | 21.3
+docs/build-cache-tiers.md | ids-per-k | 5.8
 docs/build-cache-tiers.md | bold-per-k | 8.9
 docs/build-parallelism-memory-tuning.md | avg-sentence | 19.1
 docs/build-parallelism-memory-tuning.md | long-share | 17.3
@@ -92,8 +92,8 @@ docs/docs-sites.md | avg-sentence | 14.7
 docs/docs-sites.md | long-share | 6.2
 docs/docs-sites.md | ids-per-k | 1.7
 docs/docs-sites.md | bold-per-k | 1.7
-docs/failure-modes.md | avg-sentence | 18.3
-docs/failure-modes.md | long-share | 11.2
+docs/failure-modes.md | avg-sentence | 18.2
+docs/failure-modes.md | long-share | 11.1
 docs/failure-modes.md | ids-per-k | 5.0
 docs/failure-modes.md | bold-per-k | 18.1
 docs/fleet-health.md | avg-sentence | 17.5
@@ -268,10 +268,10 @@ docs/windows-build-lanes.md | avg-sentence | 26.7
 docs/windows-build-lanes.md | long-share | 33.0
 docs/windows-build-lanes.md | ids-per-k | 8.0
 docs/windows-build-lanes.md | bold-per-k | 15.6
-docs/windows-build-resources.md | avg-sentence | 21.0
-docs/windows-build-resources.md | long-share | 19.2
-docs/windows-build-resources.md | ids-per-k | 9.6
-docs/windows-build-resources.md | bold-per-k | 12.0
+docs/windows-build-resources.md | avg-sentence | 20.8
+docs/windows-build-resources.md | long-share | 18.7
+docs/windows-build-resources.md | ids-per-k | 9.4
+docs/windows-build-resources.md | bold-per-k | 11.9
 docs/windows-builds.md | avg-sentence | 19.9
 docs/windows-builds.md | long-share | 15.3
 docs/windows-builds.md | ids-per-k | 5.1

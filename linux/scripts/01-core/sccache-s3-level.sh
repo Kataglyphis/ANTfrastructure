@@ -24,17 +24,15 @@ sccache_s3_endpoint_reachable() {
   return 1
 }
 
-# <array-name>: fills it with NAME=value pairs for the server, or leaves it empty and says why.
-sccache_s3_env() {
-  local -n _s3_out="$1"
-  _s3_out=()
-  local file="${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" line name value
-  [ -e "${file}" ] || return 0
+# <assoc-name> [quiet]: the RUN's secret, whitelisted names only; 1 without one, 2 when it is unreadable, 3 when it lacks a name the level needs.
+_sccache_s3_secret_read() {
+  local -n _s3_kv="$1"
+  local file="${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" quiet="${2:-}" line name value
+  [ -e "${file}" ] || return 1
   if [ ! -r "${file}" ]; then
-    _sccache_s3_log "sccache: ${file} is not readable by uid $(id -u) -- no S3 level in this RUN"
-    return 0
+    [ -n "${quiet}" ] || _sccache_s3_log "sccache: ${file} is not readable by uid $(id -u) -- no S3 level in this RUN"
+    return 2
   fi
-  local -A _s3_kv=()
   while IFS= read -r line || [ -n "${line}" ]; do
     case "${line}" in ''|'#'*) continue ;; esac
     name="${line%%=*}"; value="${line#*=}"
@@ -42,16 +40,49 @@ sccache_s3_env() {
   done < "${file}"
   for name in SCCACHE_BUCKET SCCACHE_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
     if [ -z "${_s3_kv[${name}]:-}" ]; then
-      _sccache_s3_log "sccache: the S3 secret has no ${name} -- no S3 level in this RUN"
-      return 0
+      [ -n "${quiet}" ] || _sccache_s3_log "sccache: the S3 secret has no ${name} -- no S3 level in this RUN"
+      return 3
     fi
   done
-  if ! sccache_s3_endpoint_reachable "${_s3_kv[SCCACHE_ENDPOINT]}"; then
-    _sccache_s3_log "sccache: the S3 level (${_s3_kv[SCCACHE_ENDPOINT]}) takes no TCP connection within 2 s on ${SCCACHE_S3_PROBE_TRIES:-3} tries -- this RUN caches on disk alone"
+  return 0
+}
+
+# 0 when the RUN's secret configures the S3 level, judged without the TCP probe.
+_sccache_s3_secret_complete() {
+  # shellcheck disable=SC2034 # filled through _sccache_s3_secret_read's nameref
+  local -A _s3_seen=()
+  _sccache_s3_secret_read _s3_seen quiet
+}
+
+# <array-name> [<why-name>]: fills the array with NAME=value pairs for the server, or leaves it empty and says why; <why-name> gets "off <reason>" for a dead endpoint, "degraded <reason>" for a secret this uid cannot read.
+sccache_s3_env() {
+  local -n _s3_out="$1"
+  local _s3_why_sink="" name rc=0
+  local -n _s3_why="${2:-_s3_why_sink}"
+  _s3_out=()
+  _s3_why=""
+  local -A _s3_secret=()
+  _sccache_s3_secret_read _s3_secret || rc=$?
+  if [ "${rc}" -eq 2 ]; then
+    _s3_why="degraded the secret is not readable by uid $(id -u)"
+  fi
+  [ "${rc}" -eq 0 ] || return 0
+  if ! sccache_s3_endpoint_reachable "${_s3_secret[SCCACHE_ENDPOINT]}"; then
+    _sccache_s3_log "sccache: the S3 level (${_s3_secret[SCCACHE_ENDPOINT]}) takes no TCP connection within 2 s on ${SCCACHE_S3_PROBE_TRIES:-3} tries -- this RUN caches on disk alone"
+    _s3_why="off ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN"
     return 0
   fi
-  for name in "${!_s3_kv[@]}"; do _s3_out+=("${name}=${_s3_kv[${name}]}"); done
+  for name in "${!_s3_secret[@]}"; do _s3_out+=("${name}=${_s3_secret[${name}]}"); done
   _s3_out+=("SCCACHE_MULTILEVEL_CHAIN=disk,s3")
+}
+
+# The server starts in another process than the drain, so its S3 outcome travels in a file: "s3", "off <reason>" or "degraded <reason>".
+_sccache_s3_state_file() {
+  printf '%s/sccache-s3-%s.state\n' "${TMPDIR:-/tmp}" "$(id -u)"
+}
+
+_sccache_s3_set_state() {
+  printf '%s\n' "$*" > "$(_sccache_s3_state_file)" 2>/dev/null || true
 }
 
 # 0 when this sccache can chain levels: the chain was checked against 0.18's multilevel.rs only.
@@ -66,28 +97,43 @@ _sccache_s3_version_ok() {
 # Starts the server, with the S3 level when the RUN has its secret; the key stays out of the build's own environment.
 sccache_start_server() {
   local -a s3=()
+  local why="" out
   # Without a socket a running server cannot be told apart, and a second start must not replace it.
   if [ -z "${SCCACHE_SERVER_UDS:-}" ] || ! _sccache_s3_version_ok; then
+    if _sccache_s3_secret_complete; then
+      why="this server cannot chain levels (no SCCACHE_SERVER_UDS, or sccache older than 0.18)"
+      _sccache_s3_log "sccache: ${why} -- the configured S3 level is left out"
+      _sccache_s3_set_state "degraded ${why}"
+    fi
     sccache --start-server >/dev/null 2>&1 || true
     return 0
   fi
   if [ -S "${SCCACHE_SERVER_UDS}" ] && sccache --show-stats >/dev/null 2>&1; then
     return 0
   fi
-  sccache_s3_env s3
+  sccache_s3_env s3 why
   if [ "${#s3[@]}" -gt 0 ]; then
-    local out
     # The client can exit 0 after giving up on a server that is still checking its levels.
     if out="$(env "${s3[@]}" sccache --start-server 2>&1)" && ! grep -qE 'Timed out waiting for server startup|Server startup failed' <<<"${out}"; then
       _sccache_s3_log "sccache levels: disk ${SCCACHE_DIR:-} -> s3 $(printf '%s\n' "${s3[@]}" | sed -n 's/^SCCACHE_ENDPOINT=//p')"
+      _sccache_s3_set_state s3
       return 0
     fi
+    out="$(grep -m1 -E 'error|Timed out' <<<"${out}" || echo 'no reason given')"
     # One level that fails its startup check stops the whole server, so a refused key would leave every compile uncached.
-    _sccache_s3_log "sccache: the server did not start with the S3 level ($(printf '%s\n' "${out}" | grep -m1 -E 'error|Timed out' || echo 'no reason given')) -- starting it on disk alone"
+    _sccache_s3_log "sccache: the server did not start with the S3 level (${out}) -- starting it on disk alone"
+    why="degraded the server did not start with it (${out})"
     sccache --stop-server >/dev/null 2>&1 || true
   fi
+  if [ -n "${why}" ]; then _sccache_s3_set_state "${why}"; else rm -f "$(_sccache_s3_state_file)"; fi
   sccache --start-server >/dev/null 2>&1 || true
 }
+
+# sccache reports a count as an int or as per-language counts, so every reader sums it the same way.
+_sccache_py_count='def n(obj, key):
+    v = obj.get(key) or 0
+    return sum((v.get("counts") or {}).values()) if isinstance(v, dict) else int(v)
+'
 
 # <python>: runs it on the server's JSON stats, with `s` bound to their "stats" object.
 _sccache_stats_json() {
@@ -110,13 +156,10 @@ if len(levels) >= 2:
 
 # One line of the server's compile totals, so every sccache RUN's log measures whether its compiles reached the cache.
 _sccache_stats_line() {
-  _sccache_stats_json '
-def n(key):
-    v = s.get(key) or 0
-    return sum((v.get("counts") or {}).values()) if isinstance(v, dict) else int(v)
+  _sccache_stats_json "${_sccache_py_count}"'
 print("sccache-stats| %d requests, %d hits, %d misses, %d errors, %d not cacheable"
-      % (n("compile_requests"), n("cache_hits"), n("cache_misses"), n("cache_errors"),
-         n("requests_not_cacheable") + n("non_cacheable_compilations")))
+      % (n(s, "compile_requests"), n(s, "cache_hits"), n(s, "cache_misses"), n(s, "cache_errors"),
+         n(s, "requests_not_cacheable") + n(s, "non_cacheable_compilations")))
 ' >&2 || true
 }
 
@@ -212,13 +255,13 @@ sccache_s3_store() {
   _sccache_s3_transfer PUT "$@"
 }
 
-# A failed S3 write leaves the object on the disk level only (sccache does not retry); re-put each one the server log names, so every miss reaches the shared level.
+# A failed S3 write leaves the object on the disk level only (sccache does not retry); re-put each one the server log names, 1 when any stays on disk only.
 _sccache_s3_reupload_failed() {
   local log disk="${SCCACHE_DIR:-/var/cache/sccache}" path key file n=0 ok=0
   log="$(_sccache_error_log)"
   local -a env=()
   sccache_s3_env env
-  [ "${#env[@]}" -gt 0 ] || { _sccache_s3_log "sccache: no S3 level in this RUN, so nothing to re-upload"; return 0; }
+  [ "${#env[@]}" -gt 0 ] || { _sccache_s3_log "sccache: no S3 level in this RUN, so nothing to re-upload"; return 1; }
   while IFS= read -r path; do
     [ -n "${path}" ] || continue
     n=$((n + 1))
@@ -234,45 +277,135 @@ _sccache_s3_reupload_failed() {
     if _sccache_s3_put "${path}" "${file}" "${env[@]}"; then ok=$((ok + 1)); fi
   done < <(grep -oE 'service=s3 name=[^ ]+ path=[A-Za-z0-9_./-]+' "${log}" 2>/dev/null | sed 's/.*path=//' | sort -u)
   printf 'sccache-drain| re-uploaded %d of %d failed write(s) from the disk level\n' "${ok}" "${n}" >&2
+  # A log that names none of the failed writes leaves them all on disk.
+  if [ "${n}" -gt 0 ] && [ "${ok}" -eq "${n}" ]; then return 0; fi
+  return 1
+}
+
+# [timeout-s]: the RUN's end kills the server and drops its background uploads, so wait for them first; 1 when the S3 check fails.
+sccache_s3_drain() {
+  local limit="${1:-${SCCACHE_S3_DRAIN_TIMEOUT:-600}}" start now report=-30 pending failed tally state server=0 left=0
+  : "${SCCACHE_SERVER_UDS:=/tmp/sccache-$(id -u).sock}"
+  export SCCACHE_SERVER_UDS
+  state="$(cat "$(_sccache_s3_state_file)" 2>/dev/null || true)"
+  # The RUN's /tmp lands in its layer, so the next RUN must not read this one's outcome.
+  rm -f "$(_sccache_s3_state_file)"
+  # Asking a server that is not there would start one.
+  if [ -S "${SCCACHE_SERVER_UDS}" ] && command -v sccache >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    server=1
+    _sccache_stats_line
+    start="$(date +%s)"
+    while :; do
+      pending=""
+      read -r pending failed tally < <(_sccache_s3_pending) || true
+      [ -n "${pending:-}" ] || break
+      now=$(( $(date +%s) - start ))
+      if [ "${pending}" -le 0 ]; then
+        printf 'sccache-drain| every upload done after %d s (%s)\n' "${now}" "${tally}" >&2
+        if [ "${failed:-0}" -ne 0 ]; then
+          _sccache_s3_failure_reason
+          _sccache_s3_reupload_failed || left="${failed}"
+        fi
+        break
+      fi
+      if [ "${now}" -ge "${limit}" ]; then
+        _sccache_s3_log "sccache: ${pending} upload(s) still pending after ${limit} s (${tally}); the RUN's end drops them, and a later build uploads them again"
+        break
+      fi
+      if [ $(( now - report )) -ge 30 ]; then
+        printf 'sccache-drain| %d upload(s) pending after %d s (%s)\n' "${pending}" "${now}" "${tally}" >&2
+        report="${now}"
+      fi
+      sleep 2
+    done
+  fi
+  sccache_s3_check "${state}" "${server}" "${left}"
+}
+
+# 0 unless KATAGLYPHIS_SCCACHE_S3_ENFORCE, from the RUN's environment or else a line of its secret, turns the S3 check into a warning.
+_sccache_s3_enforced() {
+  local value="${KATAGLYPHIS_SCCACHE_S3_ENFORCE:-}"
+  [ -n "${value}" ] || value="$(sed -n 's/^KATAGLYPHIS_SCCACHE_S3_ENFORCE=//p' "${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" 2>/dev/null | tail -n 1)"
+  case "${value}" in 0|off|false|no) return 1 ;; esac
   return 0
 }
 
-# [timeout-s]: the RUN's end kills the server and drops its background uploads, so wait for them first.
-sccache_s3_drain() {
-  local limit="${1:-${SCCACHE_S3_DRAIN_TIMEOUT:-600}}" start now report=-30 pending failed tally
-  : "${SCCACHE_SERVER_UDS:=/tmp/sccache-$(id -u).sock}"
-  export SCCACHE_SERVER_UDS
-  # Asking a server that is not there would start one.
-  [ -S "${SCCACHE_SERVER_UDS}" ] && command -v sccache >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 0
-  _sccache_stats_line
-  start="$(date +%s)"
-  while :; do
-    read -r pending failed tally < <(_sccache_s3_pending) || true
-    [ -n "${pending:-}" ] || return 0
-    now=$(( $(date +%s) - start ))
-    if [ "${pending}" -le 0 ]; then
-      printf 'sccache-drain| every upload done after %d s (%s)\n' "${now}" "${tally}" >&2
-      if [ "${failed:-0}" -ne 0 ]; then
-        _sccache_s3_failure_reason
-        _sccache_s3_reupload_failed
+# Reads the server's raw JSON stats: "idle" without compiles, "ok <tally>", or "fail <reason>"; the same verdict as Windows' Get-SccacheS3Verdict.
+_sccache_s3_verdict() {
+  local json
+  json="$(sccache --show-stats --stats-format json 2>/dev/null)" || json=""
+  python3 -c 'import json
+import sys
+'"${_sccache_py_count}"'
+try:
+    s = json.loads(sys.stdin.read())["stats"]
+    requests = n(s, "compile_requests")
+    levels = s.get("multi_level")
+except (ValueError, KeyError, TypeError, AttributeError):
+    print("fail the server stats do not parse")
+    sys.exit(0)
+if not requests:
+    print("idle")
+    sys.exit(0)
+if not isinstance(levels, list) or len(levels) < 2:
+    print("fail the server reports no per-level stats (no multi-level chain)")
+    sys.exit(0)
+s3 = [lv for lv in levels[1:] if "(s3)" in str(lv.get("name"))]
+if not s3:
+    print("fail the server runs without the S3 level (levels: %s)" % ", ".join(str(lv.get("name")) for lv in levels))
+    sys.exit(0)
+l0, l1 = levels[0], s3[0]
+if n(l0, "misses") and not (n(l1, "hits") + n(l1, "misses") + n(l1, "writes") + n(l1, "write_failures")):
+    print("fail %s shows no reads and no writes after %d level-0 miss(es)" % (l1.get("name"), n(l0, "misses")))
+    sys.exit(0)
+print("ok %s: %d hit(s), %d miss(es), %d written, %d failed" % (l1.get("name"), n(l1, "hits"), n(l1, "misses"), n(l1, "writes"), n(l1, "write_failures")))
+' <<<"${json}" 2>/dev/null || printf 'fail the server stats do not parse\n'
+}
+
+# <state> <server: 0|1> <failed writes left>: a configured S3 level a compiling RUN did not use fails it. docs/build-cache-tiers.md#the-s3-level-check
+sccache_s3_check() {
+  local state="$1" server="$2" left="$3" verdict="" problem=""
+  case "${state}" in
+    off\ *)
+      [ "${server}" = 0 ] || printf 'sccache-s3-check| no S3 level in this RUN (%s); disk only\n' "${state#off }" >&2
+      return 0 ;;
+    s3|degraded\ *) ;;
+    *)
+      if ! _sccache_s3_secret_complete; then
+        [ "${server}" = 0 ] || printf 'sccache-s3-check| no S3 level configured for this RUN; disk only\n' >&2
+        return 0
+      fi ;;
+  esac
+  if [ "${server}" = 1 ]; then
+    verdict="$(_sccache_s3_verdict)"
+  elif [ "${state#degraded }" != "${state}" ]; then
+    verdict="fail the server cannot be asked"
+  else
+    return 0
+  fi
+  case "${verdict}" in
+    idle) printf 'sccache-s3-check| no compiles in this RUN; nothing to check\n' >&2; return 0 ;;
+    fail\ *)
+      problem="${verdict#fail }"
+      [ "${state#degraded }" = "${state}" ] || problem="the server runs without the S3 level: ${state#degraded } (${problem})" ;;
+    *)
+      if [ "${left:-0}" -eq 0 ]; then
+        printf 'sccache-s3-check| ok: %s\n' "${verdict#ok }" >&2
+        return 0
       fi
-      return 0
-    fi
-    if [ "${now}" -ge "${limit}" ]; then
-      _sccache_s3_log "sccache: ${pending} upload(s) still pending after ${limit} s (${tally}); the RUN's end drops them, and a later build uploads them again"
-      return 0
-    fi
-    if [ $(( now - report )) -ge 30 ]; then
-      printf 'sccache-drain| %d upload(s) pending after %d s (%s)\n' "${pending}" "${now}" "${tally}" >&2
-      report="${now}"
-    fi
-    sleep 2
-  done
+      problem="${left} write(s) to the S3 level failed and the re-upload did not recover them all" ;;
+  esac
+  if _sccache_s3_enforced; then
+    printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)\n' "${problem}" >&2
+    return 1
+  fi
+  printf 'sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): %s\n' "${problem}" >&2
+  return 0
 }
 
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   case "${1:-}" in
-    drain) sccache_s3_drain "${2:-}"; exit 0 ;;
+    drain) sccache_s3_drain "${2:-}"; exit $? ;;
     *) printf 'usage: %s drain [timeout-s]\n' "${0##*/}" >&2; exit 2 ;;
   esac
 fi

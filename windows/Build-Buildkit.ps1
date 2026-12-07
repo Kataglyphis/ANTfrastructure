@@ -681,6 +681,11 @@ if ($sccacheConfig.Levels -contains 's3' -and -not (Test-UrlPortOpen $SccacheS3E
     Write-Warning 'sccache: the S3 level does not answer from the host (TCP); building on the WebDAV level alone'
     $sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint
 }
+# A RUN sees only its fixed secret mounts, and a new one re-keys every sccache RUN, so the opt-out leaves the level out here.
+if ($sccacheConfig.Levels -contains 's3' -and (Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3_ENFORCE') -in @('0', 'off', 'false', 'no')) {
+    Write-Warning 'sccache: KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 cannot reach a RUN, so this run builds on the WebDAV level alone'
+    $sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint
+}
 Write-Host ("sccache levels: " + $(if ($sccacheConfig.Levels.Count -gt 0) { $sccacheConfig.Levels -join ' -> ' } else { 'none' })) -ForegroundColor Cyan
 # buildctl reads each secret's value from this process; $null removes one an earlier run in this session set.
 foreach ($name in $sccacheConfig.SecretEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $sccacheConfig.SecretEnv[$name]) }

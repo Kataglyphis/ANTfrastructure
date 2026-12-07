@@ -313,6 +313,24 @@ values, timings, subtotals and errors as activity. Retain raw stats failures.
 The fixture is not a real compiler-cache or image acceptance receipt; repeat the
 actual probe and check its container against the expected image.
 
+## A compiling RUN fails with `sccache-s3-check| FAIL`
+
+**Symptom.** A Linux RUN fails at its last command, `sccache-s3-level.sh drain`, or a Windows
+source build throws from `Complete-SccacheServerSession`, after its compiles succeeded:
+`sccache-s3-check| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)`.
+
+**Cause.** The RUN was given the shared S3 level, compiled, and did not use it. The reason names
+how. `AccessDenied` after `did not start with it` is a wrong or revoked key. `cannot chain levels`
+is sccache older than 0.18, or no `SCCACHE_SERVER_UDS`. The other reasons: stats without levels,
+stats that do not parse, a silent level 1, or failed S3 writes. Before, each only warned.
+
+**Fix.** Read the reason and the `sccache-log|` or `sccache-drain|` lines above it. Fix a key on
+the host, an old sccache by its pin in `versions.env`, failed writes at the bucket. To build while
+the bucket is broken, set `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0`. A Linux RUN reads it as a line of the
+host's `sccache-s3.env` secret. The Windows BuildKit driver reads it as a host setting and builds
+on WebDAV alone. Never delete the drain or the session call to get past it.
+See [build-cache-tiers.md § The S3 level check](build-cache-tiers.md#the-s3-level-check).
+
 ## A retained Linux image inspects successfully, but the parser unit says image not available
 
 The retained ROCm image in the 2026-11-12 parser build was inspectable through

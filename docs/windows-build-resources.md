@@ -832,6 +832,23 @@ build host, so the shared level speaks S3 instead.
   L1 (s3): …`. Hits on L1 are compiles another host paid for, so a fresh host's first chain proves
   the shared level by `grep 'sccache-levels|'` over its logs: L1 hits well above 0, and its misses
   close to the RUN's real misses.
+- **A RUN given the S3 level must use it.** `Complete-SccacheServerSession` reads the stats before
+  `--stop-server` (`Get-SccacheS3Check`). After the server log dump it throws
+  `sccache-s3-check| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)`.
+  That happens when a compiling RUN shows no level stats, no `(s3)` level, unparseable stats, a
+  silent level 1 after level-0 misses, or any failed level-1 write. This lane re-uploads no failed
+  write, so one is enough. A level the server would not start with is recorded in
+  `KATAGLYPHIS_SCCACHE_S3_DROPPED`, and the reason names it. The reasons match the Linux drain's:
+  [`build-cache-tiers.md` § The S3 level check](build-cache-tiers.md#the-s3-level-check).
+- **Configured means a bucket in the RUN.** The driver passes it only after its TCP probe.
+  `Clear-UnreachableSccacheEndpoint` removes one this RUN cannot reach or has no key for. Both are
+  decisions, so the check prints `sccache-s3-check| no S3 level configured for this RUN; webdav only`
+  and passes. A bucket without WebDAV is the only backend and keeps no level counters; the check
+  notes `the S3 level is the only level; nothing to compare`.
+- **The opt-out is `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0`** (or `off`, `false`, `no`). In a RUN's
+  process environment it turns the failure into a `sccache-s3-check| WARN …` warning. The BuildKit
+  driver cannot hand it to a RUN: a new secret mount or ARG re-keys every sccache RUN of the lane.
+  So `Build-Buildkit.ps1` reads it as a host setting and builds that run on WebDAV alone.
 
 **Measured end to end on 2026-10-15** (BuildKit probe on `bk-windows-toolchain`, sccache 0.18.0,
 clang-cl, 20 fresh one-function C files, the real key as env secrets):

@@ -31827,16 +31827,16 @@
  {
   "id": "lib.sccache-drain-prints-stats",
   "target": "linux/scripts/01-core/sccache-s3-level.sh",
-  "find": "  _sccache_stats_line\n  start=",
-  "replace": "  start=",
+  "find": "    _sccache_stats_line\n    start=",
+  "replace": "    start=",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "without per-RUN totals a bypassed cache is invisible, as ONNX Runtime's was"
  },
  {
   "id": "lib.sccache-drain-names-failed-writes",
   "target": "linux/scripts/01-core/sccache-s3-level.sh",
-  "find": "        _sccache_s3_failure_reason\n        _sccache_s3_reupload_failed",
-  "replace": "        :\n        _sccache_s3_reupload_failed",
+  "find": "          _sccache_s3_failure_reason\n          _sccache_s3_reupload_failed",
+  "replace": "          :\n          _sccache_s3_reupload_failed",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a drain that only counts failed S3 writes left 9 of 12 failures unexplained"
  },
@@ -72006,5 +72006,197 @@
   "replace": "        VulkanVersion = & $read 'VULKAN_VERSION'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json",
   "why": "VULKAN_VERSION can name a point release with no runtime zip; the lavapipe loader must take VULKAN_RT_WINDOWS_VERSION"
+ },
+ {
+  "id": "lib.sccache-s3-check-fails-enforced",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "(KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)\\n' \"${problem}\" >&2\n    return 1",
+  "replace": "(KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)\\n' \"${problem}\" >&2\n    return 0",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a failed S3 check that prints FAIL but returns 0 is the silent degradation the check exists to end"
+ },
+ {
+  "id": "lib.sccache-s3-check-drain-exit-status",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "drain) sccache_s3_drain \"${2:-}\"; exit $? ;;",
+  "replace": "drain) sccache_s3_drain \"${2:-}\"; exit 0 ;;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the drain is each RUN's last command, so only its exit status can fail the RUN"
+ },
+ {
+  "id": "lib.sccache-s3-check-no-per-level-stats",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "if not isinstance(levels, list) or len(levels) < 2:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a server without a multi-level chain never asked the S3 level, which looked like a healthy RUN"
+ },
+ {
+  "id": "lib.sccache-s3-check-unparseable-stats",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "    print(\"fail the server stats do not parse\")\n    sys.exit(0)",
+  "replace": "    print(\"idle\")\n    sys.exit(0)",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "stats that do not parse returned 0 from the drain, so a chain that never touched S3 looked fine"
+ },
+ {
+  "id": "lib.sccache-s3-check-level-without-s3",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "if not s3:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a chain without an S3 level must fail a RUN whose secret configured one"
+ },
+ {
+  "id": "lib.sccache-s3-check-silent-level-1",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "if n(l0, \"misses\") and not (",
+  "replace": "if False and not (",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "level-0 misses that never reached level 1 mean the S3 level was not consulted"
+ },
+ {
+  "id": "lib.sccache-s3-check-failed-writes-left",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "_sccache_s3_reupload_failed || left=\"${failed}\"",
+  "replace": "_sccache_s3_reupload_failed || :",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a write the re-upload could not recover stays on one host's disk, which the shared level exists to prevent"
+ },
+ {
+  "id": "lib.sccache-s3-check-start-failure-recorded",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "    why=\"degraded the server did not start with it (${out})\"",
+  "replace": "    why=\"\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the drain runs in another process, so only the state file tells it the server fell back to disk"
+ },
+ {
+  "id": "lib.sccache-s3-check-no-chain-recorded",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "      _sccache_s3_set_state \"degraded ${why}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a server without a socket or older than 0.18 cannot chain levels, and only the state file tells the drain"
+ },
+ {
+  "id": "lib.sccache-s3-check-state-consumed",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  rm -f \"$(_sccache_s3_state_file)\"\n  # Asking",
+  "replace": "  # Asking",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the RUN's /tmp lands in its layer, so a state the drain leaves behind would judge the next RUN"
+ },
+ {
+  "id": "lib.sccache-s3-check-unreachable-is-a-decision",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "    off\\ *)",
+  "replace": "    never-off\\ *)",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "an endpoint the RUN cannot reach leaves the level out by decision, which must keep passing with a note"
+ },
+ {
+  "id": "lib.sccache-s3-check-knob-in-secret",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "[ -n \"${value}\" ] || value=\"$(sed -n",
+  "replace": "[ -n \"${value}\" ] || value=\"$(true -n",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a BuildKit RUN sees no host environment, so the secret is the only way the opt-out reaches it"
+ },
+ {
+  "id": "sccache.s3-check-throws",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    throw \"sccache-s3-check| FAIL:",
+  "replace": "    Write-Warning \"sccache-s3-check| FAIL:",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a failed S3 check that only warns is the silent degradation the check exists to end"
+ },
+ {
+  "id": "sccache.s3-check-no-per-level-stats",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($levels.Count -lt 2) { return @{ Status = 'fail'",
+  "replace": "if ($false) { return @{ Status = 'fail'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a server without a multi-level chain never asked the S3 level, which looked like a healthy RUN"
+ },
+ {
+  "id": "sccache.s3-check-unparseable-stats",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "return @{ Status = 'fail'; Message = 'the server stats do not parse' }",
+  "replace": "return @{ Status = 'idle'; Message = 'the server stats do not parse' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "stats that do not parse cannot prove the S3 level was used"
+ },
+ {
+  "id": "sccache.s3-check-level-without-s3",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($s3.Count -eq 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a chain without an S3 level must fail a RUN that was given one"
+ },
+ {
+  "id": "sccache.s3-check-silent-level-1",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($misses -gt 0 -and $activity -eq 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "level-0 misses that never reached level 1 mean the S3 level was not consulted"
+ },
+ {
+  "id": "sccache.s3-check-failed-writes",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($failed -gt 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "this lane re-uploads no failed S3 write, so each one stays on one host"
+ },
+ {
+  "id": "sccache.s3-check-not-configured",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if (-not $env:SCCACHE_BUCKET -and -not $drop) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a RUN without an S3 level keeps building on WebDAV with a note"
+ },
+ {
+  "id": "sccache.s3-check-opt-out",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if (\"$env:KATAGLYPHIS_SCCACHE_S3_ENFORCE\" -in @('0', 'off', 'false', 'no')) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "the one documented opt-out must turn the failure into a warning"
+ },
+ {
+  "id": "sccache.s3-check-drop-reason",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        $verdict.Message = \"the server runs without the S3 level: $DropReason ($($verdict.Message))\"",
+  "replace": "        $verdict.Message = \"$($verdict.Message)\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a server the session restarted without its S3 level must say why it runs without it"
+ },
+ {
+  "id": "sccache.s3-check-drop-recorded",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "                $env:KATAGLYPHIS_SCCACHE_S3_DROPPED = 'the server did not start with it'",
+  "replace": "                $null = 'the server did not start with it'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "the dropped bucket is gone from the process, so only this record tells the check one was configured"
+ },
+ {
+  "id": "sccache.s3-check-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    Assert-SccacheS3Check -Check $s3Check\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a check the session never asserts fails nothing"
+ },
+ {
+  "id": "sccache.s3-check-driver-opt-out",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    Write-Warning 'sccache: KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 cannot reach a RUN, so this run builds on the WebDAV level alone'\n    $sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint\n",
+  "replace": "    Write-Warning 'sccache: KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 cannot reach a RUN, so this run builds on the WebDAV level alone'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a BuildKit RUN cannot read the host's opt-out, so the driver must leave the level out or the knob does nothing"
  }
 ]

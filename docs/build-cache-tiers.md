@@ -2114,8 +2114,8 @@ writes level 0 inside the compile and level 1 in a background task (`multilevel.
 policy `l0`), and the RUN's end kills the server with whatever is still queued. The drain polls
 `--show-stats --stats-format json` until level 1's writes plus failures reach level 0's
 writes, as `Wait-SccacheUploadDrain` does on Windows, and gives up after 600 s
-(`SCCACHE_S3_DRAIN_TIMEOUT`) with a warning; a later build uploads the rest. It always exits
-0, and without a socket it asks nothing, since asking would start a server.
+(`SCCACHE_S3_DRAIN_TIMEOUT`) with a warning; a later build uploads the rest. Without a socket it
+asks nothing, since asking would start a server. It exits 1 only when the S3 check below fails.
 
 **The drain is also each RUN's measurement** (2026-10-26). It first prints the server's totals,
 `sccache-stats| <n> requests, <n> hits, <n> misses, <n> errors, <n> not cacheable`, so a step
@@ -2143,6 +2143,55 @@ write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close 
 `sccache-drain| re-uploaded <n> of <m> failed write(s) from the disk level`. A key the disk level
 has already evicted is named, not invented. Without the secret in the RUN there is nothing to re-put.
 
+### The S3 level check
+
+A RUN given the S3 level must use it. Before, every way of losing the level only warned, and the
+drain returned 0 even on stats it could not read, so a chain that never touched the bucket looked
+healthy. The drain now ends with `sccache_s3_check`, and its last line is one of these:
+
+| Line | Meaning | Exit |
+|---|---|---|
+| `sccache-s3-check\| ok: L1 (s3): <h> hit(s), <m> miss(es), <w> written, <f> failed` | The level served this RUN | 0 |
+| `sccache-s3-check\| no compiles in this RUN; nothing to check` | The server saw no compile request | 0 |
+| `sccache-s3-check\| no S3 level configured for this RUN; disk only` | No complete secret in the RUN | 0 |
+| `sccache-s3-check\| no S3 level in this RUN (<endpoint> takes no TCP connection from this RUN); disk only` | The RUN's own probe left the level out | 0 |
+| `sccache-s3-check\| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)` | A configured level was not used | 1 |
+
+The reasons, the same on both lanes:
+
+- `the server runs without the S3 level: <why>`, where `<why>` says what the server start
+  recorded: `the server did not start with it (<error>)`, `this server cannot chain levels (no
+  SCCACHE_SERVER_UDS, or sccache older than 0.18)` or `the secret is not readable by uid <n>`.
+- `the server reports no per-level stats (no multi-level chain)`, and
+  `the server runs without the S3 level (levels: …)` for a chain without one.
+- `the server stats do not parse`.
+- `L1 (s3) shows no reads and no writes after <n> level-0 miss(es)`.
+- `<n> write(s) to the S3 level failed and the re-upload did not recover them all`.
+
+**What counts as configured.** The secret in the RUN names the bucket, the endpoint and both key
+halves. The driver passes it only after its own TCP probe, so a missing secret or a dead endpoint
+stays a decision, with a note and exit 0. The RUN's own probe counts the same way: a connection the
+RUN cannot open is the network's state, not a broken cache. `sccache_start_server` runs in another
+process than the drain, so it writes its outcome to `$TMPDIR/sccache-s3-<uid>.state` (`s3`,
+`off <reason>` or `degraded <reason>`). The drain reads and deletes it, since `/tmp` lands in the
+RUN's layer. A server started without that function, for example by the launcher on the first
+compile, leaves no state; the secret then decides, and its stats must show the level.
+
+**A compile step is one with a nonzero `compile_requests`.** The silence check compares level 1 with
+level 0's misses, not with the request count: a warm level 0 never asks level 1, so a RUN that hit
+every object on disk passes with zero level-1 reads.
+
+**The opt-out.** `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` (or `off`, `false`, `no`) prints the same reason
+as `sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): …` and exits 0. A BuildKit RUN sees
+no host environment, so the drain also reads the knob as a line of its secret: add
+`KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` to the host's `sccache-s3.env`. A secret is no cache key, so the
+opt-out re-keys nothing. The default is to enforce.
+
+**What it does not cover.** Uploads still pending when `SCCACHE_S3_DRAIN_TIMEOUT` runs out only warn,
+as before. Read errors on level 1 count as misses in sccache's stats, so a bucket that fails every
+GET still shows reads; its writes then fail and the write check catches it. A server on a TCP port
+cannot be asked; its start state alone fails the RUN.
+
 **What happens when the level is missing:**
 
 | Situation | Effect |
@@ -2150,9 +2199,9 @@ has already evicted is named, not invented. Without the secret in the RUN there 
 | No host file, or `KATAGLYPHIS_SCCACHE_S3=off` | No secret; disk alone, as before 2026-10-17 |
 | The file is readable by others, or lacks a name | The driver warns and passes no secret |
 | The endpoint takes no TCP connection from the host | The driver warns and passes no secret |
-| Inside a RUN: the endpoint unreachable | `sccache_s3_env` names it; the server starts on disk alone |
-| A wrong key, or a startup check that stalls | One level that fails its check stops the whole server, so `sccache_start_server` stops it and starts it again on disk alone, with the reason (`AccessDenied`, `Timed out waiting for server startup`) in the log |
-| sccache older than 0.18, or the TCP server address | The level is not tried: the chain was checked against 0.18 only, and without a socket a running server cannot be told from none |
+| Inside a RUN: the endpoint unreachable | `sccache_s3_env` names it; the server starts on disk alone, and the check notes it |
+| A wrong key, or a startup check that stalls | One level that fails its check stops the whole server, so `sccache_start_server` stops it and starts it again on disk alone, with the reason (`AccessDenied`, `Timed out waiting for server startup`) in the log; a compiling RUN then fails the S3 check |
+| sccache older than 0.18, or the TCP server address | The level is not tried, and a compiling RUN fails the S3 check: the chain was checked against 0.18 only, and without a socket a running server cannot be told from none |
 | An image without CA certificates | sccache's S3 client panics at startup (`No CA certificates were loaded from the system`); the fallback row above applies. The chain's images carry them |
 
 **Measured on 2026-10-17** (rootless BuildKit 0.33.0 on this host, the pinned sccache 0.18.0,
