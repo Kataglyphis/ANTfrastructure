@@ -16,6 +16,7 @@ CAPI = Path("runtime/lib/python3.15/site-packages/onnxruntime/capi")
 LIBS = ("libonnxruntime.so.1.31.0", "libonnxruntime_providers_shared.so", "libonnxruntime_providers_cuda.so")
 PLUGIN = "libmigraphx-ep.so"
 CORE = "libonnxruntime.so.1"
+NOTICES = Path("licenses/onnxruntime-ep-amdgpu")
 
 
 class FinishedPackageProof(unittest.TestCase):
@@ -57,6 +58,10 @@ class FinishedPackageProof(unittest.TestCase):
             (provider / CORE).write_bytes(b"altered")
         elif mutation == "core-missing":
             (provider / CORE).unlink()
+        elif mutation == "notice-altered":
+            (payload / NOTICES / "licenses/LICENSE").write_text("another text")
+        elif mutation == "notice-missing":
+            (payload / NOTICES / "provenance.txt").unlink()
         elif mutation == "linked":
             file = provider / "libonnxruntime_providers_cuda.so"
             file.unlink()
@@ -138,6 +143,12 @@ class PluginMigraphxPackageProof(FinishedPackageProof):
         (self.chain / "lib" / CORE).write_bytes(elf + b"\x0a")
         shutil.copy(self.chain / "lib" / CORE, self.bundle / CAPI / CORE)
         (self.bundle / "bundle.json").write_text(json.dumps({"required_provider": "MIGraphX", "host_gpu_sonames": ["libmigraphx_c.so.3"]}))
+        (self.ep_root / "licenses/third_party").mkdir(parents=True)
+        (self.ep_root / "licenses/LICENSE").write_text("MIT\n")
+        (self.ep_root / "licenses/third_party/half.txt").write_text("half\n")
+        (self.ep_root / "provenance.txt").write_text("commit abc\n")
+        shutil.copytree(self.ep_root / "licenses", self.bundle / NOTICES / "licenses")
+        shutil.copy(self.ep_root / "provenance.txt", self.bundle / NOTICES / "provenance.txt")
         with zipfile.ZipFile(self.wheels / "onnxruntime_gpu-1.0-py3-none-any.whl", "w") as wheel:
             wheel.write(self.bundle / CAPI / LIBS[0], f"onnxruntime/capi/{LIBS[0]}")
             wheel.writestr("onnxruntime/LICENSE", "test license")
@@ -151,7 +162,7 @@ class PluginMigraphxPackageProof(FinishedPackageProof):
 
     def test_valid_and_mutated_finished_formats(self) -> None:
         for kind in ("tar", "deb", "appimage"):
-            for mutation in ("valid", "metadata", "core-altered", "core-missing"):
+            for mutation in ("valid", "metadata", "core-altered", "core-missing", "notice-altered", "notice-missing"):
                 with self.subTest(kind=kind, mutation=mutation):
                     result = self.verify(kind, mutation)
                     self.assertEqual(result.returncode == 0, mutation == "valid", result.stdout + result.stderr)
@@ -167,6 +178,27 @@ class PluginMigraphxPackageProof(FinishedPackageProof):
         result = self.verify("tar", "valid")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"is not the chain's {self.chain / 'lib' / CORE}", result.stderr)
+
+    def test_plugin_notices_must_match_the_image_root(self) -> None:
+        cases = {"altered": lambda: (self.ep_root / "licenses/LICENSE").write_text("other build"),
+                 "extra": lambda: (self.ep_root / "licenses/NEW.txt").write_text("new"),
+                 "stale": lambda: (self.bundle / NOTICES / "licenses/STALE.txt").write_text("stale"),
+                 "beside": lambda: (self.bundle / NOTICES / "README").write_text("x"),
+                 "absent": lambda: shutil.rmtree(self.bundle / NOTICES)}
+        for name, change in cases.items():
+            with self.subTest(case=name):
+                self.tearDown()
+                self.setUp()
+                change()
+                result = self.verify("tar", "valid")
+                self.assertNotEqual(result.returncode, 0, name)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_linked_plugin_notice_rejected(self) -> None:
+        text = self.bundle / NOTICES / "licenses/LICENSE"
+        text.unlink()
+        text.symlink_to(self.ep_root / "licenses/LICENSE")
+        self.assertIn("linked", self.verify("tar", "valid").stderr)
 
     def test_missing_plugin_core_rejected(self) -> None:
         (self.bundle / CAPI / CORE).unlink()

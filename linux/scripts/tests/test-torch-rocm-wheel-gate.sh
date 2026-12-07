@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify-media-artifacts.sh torch-rocm-wheels over hand-made wheels: names, requirements and bundled libraries, not an import or a GPU.
+# verify-media-artifacts.sh torch-chain-wheels over hand-made rocm and openblas wheels: names, requirements and bundled libraries, not an import or a GPU.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -29,17 +29,30 @@ _tree() {
   _wheel "${d}" torchvision-0.29.2+rocm10.2-cp315-cp315-linux_x86_64.whl "numpy" "torch==2.15.0+rocm10.2"
   printf '%s\n' "${d}"
 }
-_verify() { env -u ROCM_VERSION ENABLE_AMD="${AMD:-true}" TARGET_ARCH="${ARCH:-amd64}" bash "${VERIFIER}" torch-rocm-wheels "$1" 10.2 2>&1; }
+_verify() { env -u ROCM_VERSION bash "${VERIFIER}" torch-chain-wheels "$1" "${TAG:-rocm10.2}" 2>&1; }
 
 t_case "the chain's two +rocm wheels, with torch's own HIP libraries, pass"
 _d="$(_tree)"
 _out="$(_verify "${_d}")"; _rc=$?
 t_assert_eq 0 "${_rc}" "${_out}"
-t_assert_contains "${_out}" "torch-2.15.0+rocm10.2-cp315-cp315-linux_x86_64.whl: no ROCm of its own"
+t_assert_contains "${_out}" "torch-2.15.0+rocm10.2-cp315-cp315-linux_x86_64.whl: no ROCm and no MKL of its own"
 
-t_case "a CPU, CUDA or arm64 image skips"
-t_assert_contains "$(AMD=false _verify "${W}/none")" "SKIP [torch-rocm-wheels]"
-t_assert_contains "$(ARCH=arm64 _verify "${W}/none")" "SKIP [torch-rocm-wheels]"
+t_case "CON263: the CPU image's two +openblas wheels pass, and MKL fails by name"
+_cpu() {
+  local d; d="$(mktemp -d -p "${W}")"
+  _wheel "${d}" torch-2.15.0+openblas-cp315-cp315-linux_x86_64.whl "filelock" "$@"
+  _wheel "${d}" torchvision-0.29.2+openblas-cp315-cp315-linux_x86_64.whl "numpy" "torch==2.15.0+openblas"
+  printf '%s\n' "${d}"
+}
+_out="$(TAG=openblas _verify "$(_cpu)")"; _rc=$?
+t_assert_eq 0 "${_rc}" "${_out}"
+t_assert_contains "${_out}" "torch-2.15.0+openblas-cp315-cp315-linux_x86_64.whl: no ROCm and no MKL of its own"
+t_assert_contains "$(TAG=openblas _verify "$(_tree)")" "want one torch-<v>+openblas-*.whl" "a ROCm torch is not the CPU image's"
+t_assert_contains "$(TAG=openblas _verify "$(_cpu "mkl==2024.2")")" "requires mkl==2024.2: MKL, which ignores AVX-512 on AMD"
+t_assert_contains "$(TAG=openblas _verify "$(_cpu "intel-openmp==2024.2")")" "requires intel-openmp==2024.2"
+_out="$(TAG=openblas _verify "$(_cpu "+lib/libmkl_core.so.2")")"; _rc=$?
+t_assert_eq 1 "${_rc}"
+t_assert_contains "${_out}" "bundles MKL, which ignores AVX-512 on AMD"
 
 t_case "each way back to a second ROCm fails by name"
 _d="$(_tree)"; rm "${_d}"/torchvision-*
@@ -62,18 +75,20 @@ _LOOP="$(awk '/^for wheel in "\$\{WHEELS_DIR\}"\/\*\.whl; do$/ {p = 1} p {print}
 t_assert_contains "${_LOOP}" 'auditwheel repair' "the loop was found"
 _r="$(mktemp -d -p "${W}")"; mkdir -p "${_r}/repaired"
 : > "${_r}/torch-2.15.0+rocm10.2-cp315-cp315-linux_x86_64.whl"; : > "${_r}/av-19.0.2-cp315-cp315-linux_x86_64.whl"
+: > "${_r}/torch-2.15.0+openblas-cp314-cp314-linux_x86_64.whl"
 _calls="$(WHEELS_DIR="${_r}" REPAIRED_WHEELS_DIR="${_r}/repaired" _aw_err="${_r}/err" \
   bash -c 'auditwheel() { echo "auditwheel $*"; }; _aw_retag_skipped=()'$'\n'"${_LOOP}")"
-t_assert_eq 0 "$(grep -c -e '+rocm' <<<"${_calls}")" "no auditwheel call names the +rocm wheel: ${_calls}"
+t_assert_eq 0 "$(grep -c -e '+rocm' -e '+openblas' <<<"${_calls}")" "no auditwheel call names a chain torch: ${_calls}"
 t_assert_contains "${_calls}" "auditwheel repair ${_r}/av-19.0.2" "every other wheel is still repaired"
 t_assert_ok test -f "${_r}/repaired/torch-2.15.0+rocm10.2-cp315-cp315-linux_x86_64.whl"
+t_assert_ok test -f "${_r}/repaired/torch-2.15.0+openblas-cp314-cp314-linux_x86_64.whl"
 
-t_case "the verifier takes the ROCm version from its caller, never from a default"
+t_case "the verifier takes the wheels' tag from its caller, never from a default"
 _d="$(_tree)"
-_out="$(env -u ROCM_VERSION ENABLE_AMD=true TARGET_ARCH=amd64 bash "${VERIFIER}" torch-rocm-wheels "${_d}" 2>&1; echo "rc=$?")"
-t_assert_contains "${_out}" "usage: torch-rocm-wheels <prefix> <rocm version>"
+_out="$(env -u ROCM_VERSION bash "${VERIFIER}" torch-chain-wheels "${_d}" 2>&1; echo "rc=$?")"
+t_assert_contains "${_out}" "usage: torch-chain-wheels <prefix> <local tag>"
 t_assert_contains "${_out}" "rc=1"
 _drv="$(t_fn_src "${TESTS_DIR}/../05-frameworks/torch/build-torch-rocm-wheels.sh" main)"
-t_assert_contains "${_drv}" 'verify-media-artifacts.sh" torch-rocm-wheels "${APP_WHEELHOUSE_DIR}" "${ROCM_VERSION:?}"' "the driver verifies what it built, with its loaded pin"
+t_assert_contains "${_drv}" 'verify-media-artifacts.sh" torch-chain-wheels "${APP_WHEELHOUSE_DIR}" "${tag}"' "the driver verifies what it built, with its loaded tag"
 
 t_summary

@@ -424,7 +424,7 @@ check_rust_toolchain() {
 }
 
 # Consumer contract. See docs/consumer-image-contract.md#the-contract
-_CONSUMER_CONTRACT_ROWS="ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time"
+_CONSUMER_CONTRACT_ROWS="ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc googletest playwright appimage-inspect libsecret mingw flet-build"
 
 # Staged-or-every-run-pays rows. See docs/consumer-image-contract.md#what-the-image-stages-so-a-run-does-not
 _consumer_present_verdict() {
@@ -436,35 +436,6 @@ _consumer_present_verdict() {
 }
 
 # Quotes each row's consumer-side symptom so a red run names the failure in the other repo.
-
-# Key <arch>:<row>; an arm that stops applying fails. docs/consumer-image-contract.md#per-arch-exemptions
-_consumer_contract_exempt() {
-  case "$1:$2" in
-    # No upstream riscv64 Flutter SDK, so there is no .dart_tool (flutter-owner still holds there).
-    riscv64:dart-tool) return 0 ;;
-    # No riscv64 AppImage build; packaging-deps.sh refuses the arch.
-    riscv64:appimagetool) return 0 ;;
-    # Flathub runtimes are x86_64/aarch64 only; the AppImage runtime comes from appimagetool.
-    riscv64:flatpak-runtimes) return 0 ;;
-    riscv64:appimage-runtime) return 0 ;;
-    # Chrome for Testing ships linux64 and linux-arm64 builds only.
-    riscv64:chrome) return 0 ;;
-    # Google ships the Linux emulator for x86_64 hosts only, and it needs KVM.
-    arm64:android-emulator|riscv64:android-emulator) return 0 ;;
-    # None of the three publishes a riscv64 binary, and the riscv64 lanes cross-build on amd64.
-    riscv64:cargo-qa-tools) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-# Each exemption is re-checked by its own row's fact; another row's fact never goes stale.
-_consumer_exempt_fact() {
-  case "$1" in
-    appimagetool) printf '%s' 'appimagetool-readable' ;;
-    chrome|android-emulator|cargo-qa-tools) printf '%s' "$1" ;;
-    *)            printf '%s' 'flutter-sdk' ;;
-  esac
-}
 
 # Real create+delete per dir: access(2) says yes for root and lies about a read-only layer.
 _consumer_contract_probe() {
@@ -545,7 +516,7 @@ else
   printf 'FACT web-lane-tools no\n'
 fi
 PROBE
-  _consumer_ort_env_probe; _consumer_test_runtimes_probe; _consumer_gnu_time_probe; printf '%s\n' 'echo CCPROBE_DONE'
+  _consumer_ort_env_probe; _consumer_test_runtimes_probe; _consumer_gnu_time_probe; _consumer_image_tools_probe; _consumer_app_tools_probe; printf '%s\n' 'echo CCPROBE_DONE'
 }
 
 # CON50's browser and emulator, run as the image user: docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing
@@ -1303,9 +1274,8 @@ for _l in /opt/opencv5/lib/libopencv_core.so* /opt/ffmpeg/lib/libavcodec.so* \
   printf 'RVARCH %s %s\n' "${_l##*/}" \
     "$(readelf -A "${_l}" 2>/dev/null | grep -oE 'rv64[a-z0-9_]*' | head -1)"
 done
-# Owner rule: OUR build must win over any distro rival exporting the same
-# soname. ldconfig -p lists the winner first.
-for _d in /opt/gstreamer/lib /opt/ffmpeg/lib /opt/opencv5/lib /opt/libcamera/lib /opt/armnn/lib /opt/acl/lib; do
+# Our build must beat any distro copy of a soname (ldconfig -p lists the winner first); multiarch is where amd64's GTK 4 sits.
+for _d in $(readlink -f /opt/gstreamer/lib /opt/gstreamer/lib/multiarch /opt/ffmpeg/lib /opt/opencv5/lib /opt/libcamera/lib /opt/armnn/lib /opt/acl/lib | sort -u); do
   [ -d "${_d}" ] || continue
   for _so in "${_d}"/*.so.*; do
     [ -e "${_so}" ] || continue

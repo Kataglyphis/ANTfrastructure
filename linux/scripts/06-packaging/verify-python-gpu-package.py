@@ -20,6 +20,8 @@ PLUGIN_MODULE = "libmigraphx-ep.so"
 # The module's DT_NEEDED core, the chain prefix's file beside it; no wheel holds it, so the chain proves it.
 PLUGIN_CORE = "libonnxruntime.so.1"
 REQUIRED = {"cuda": {"libonnxruntime_providers_shared.so", "libonnxruntime_providers_cuda.so"}, "migraphx": {PLUGIN_MODULE}}
+# Where stage_plugin_ep_notices put the plugin root's licence texts and provenance: docs/third-party-licenses.md#a-plugin-eps-own-texts
+PLUGIN_NOTICES = "licenses/onnxruntime-ep-amdgpu"
 
 
 def is_engine(name: str) -> bool:
@@ -27,8 +29,12 @@ def is_engine(name: str) -> bool:
     return name.startswith("libonnxruntime_providers_") or name == PLUGIN_MODULE
 
 
+def image_plugin_root() -> Path:
+    return Path(os.environ.get("ORT_AMDGPU_EP_ROOT") or "/usr/local/lib/onnxruntime-ep-amdgpu")
+
+
 def image_plugin_module() -> Path:
-    return Path(os.environ.get("ORT_AMDGPU_EP_ROOT") or "/usr/local/lib/onnxruntime-ep-amdgpu") / "lib" / PLUGIN_MODULE
+    return image_plugin_root() / "lib" / PLUGIN_MODULE
 
 
 def chain_core() -> Path:
@@ -79,6 +85,19 @@ def source_libraries(root: Path, kind: str) -> tuple[Path, list[Path], set[str]]
     return capi, cores + candidates, providers
 
 
+def notice_files(base: Path) -> dict[str, Path]:
+    """{relative name: path} of the plugin's provenance.txt and each licence text, with nothing else beside them."""
+    if not base.is_dir() or base.is_symlink() or not (base / "licenses").is_dir() or (base / "licenses").is_symlink():
+        raise ValueError(f"missing or linked plugin notice directory: {base}")
+    extra = sorted(p.name for p in base.iterdir() if p.name not in ("licenses", "provenance.txt"))
+    if extra:
+        raise ValueError(f"unexpected entry beside the plugin notices in {base}: {', '.join(extra)}")
+    files = [base / "provenance.txt", *(p for p in (base / "licenses").rglob("*") if p.is_symlink() or not p.is_dir())]
+    if len(files) < 2:
+        raise ValueError(f"no plugin licence text in {base / 'licenses'}")
+    return {p.relative_to(base).as_posix(): p for p in files}
+
+
 def source_inventory(bundle: Path) -> tuple[Path, dict[str, tuple[str, int]], set[str]]:
     root = bundle.resolve(strict=True)
     manifest_path = root / "bundle.json"
@@ -96,6 +115,8 @@ def source_inventory(bundle: Path) -> tuple[Path, dict[str, tuple[str, int]], se
         raise ValueError("host GPU bundle is missing its runtime requirements")
     if requirements.exists() or requirements.is_symlink():
         source.append(requirements)
+    if kind == "migraphx":
+        source.extend(notice_files(root / PLUGIN_NOTICES).values())
     source.append(manifest_path)
     for path in source:
         regular(path, root)
@@ -106,11 +127,26 @@ def source_inventory(bundle: Path) -> tuple[Path, dict[str, tuple[str, int]], se
     return capi, hashes, providers
 
 
-def prove_plugin(capi: Path) -> None:
+def prove_plugin_notices(bundle: Path) -> None:
+    """The bundle's plugin notices are the image root's licenses/ and provenance.txt, entry for entry and byte for byte."""
+    staged = notice_files(bundle / PLUGIN_NOTICES)
+    image = image_plugin_root()
+    wanted = {"provenance.txt": image / "provenance.txt",
+              **{p.relative_to(image).as_posix(): p for p in (image / "licenses").rglob("*") if not p.is_dir()}}
+    if staged.keys() != wanted.keys():
+        raise ValueError(f"{bundle / PLUGIN_NOTICES} holds other files than the image's plugin root {image}")
+    for name, path in staged.items():
+        with path.open("rb") as stream, wanted[name].open("rb") as source:
+            if sha(stream) != sha(source):
+                raise ValueError(f"{path} is not the image plugin root's {name}")
+
+
+def prove_plugin(bundle: Path, capi: Path) -> None:
     """The bundled plugin MIGraphX EP is byte for byte the image's module and its core the chain's; no wheel carries either."""
     bundled = capi / PLUGIN_MODULE
     if not bundled.exists():
         return
+    prove_plugin_notices(bundle)
     with bundled.open("rb") as stream, image_plugin_module().open("rb") as image:
         if sha(stream) != sha(image):
             raise ValueError(f"{bundled} is not the image's plugin MIGraphX EP")
@@ -232,7 +268,7 @@ def main() -> int:
         capi, hashes, providers = source_inventory(args.bundle)
         with tempfile.TemporaryDirectory(prefix="python-gpu-wheel-") as temporary:
             prove_wheel(capi, PLUGIN_MODULE in providers, args.wheel_dir, Path(temporary))
-        prove_plugin(capi)
+        prove_plugin(args.bundle.resolve(), capi)
         capi_relative = capi.relative_to(args.bundle.resolve()).as_posix()
         check_artifact(args.artifact, prefix, hashes, providers, capi_relative)
         _, after, after_providers = source_inventory(args.bundle)

@@ -1,7 +1,7 @@
 # Native DirectML adapter selection
 
 `dxgi_adapter.c` exposes a C ABI usable by C++ and Rust launchers. Pass a PCI
-vendor ID (`0x1002` AMD, `0x10de` NVIDIA) to `kg_dxgi_select_vendor`. It returns
+vendor ID to `kg_dxgi_select_vendor`. AMD is `0x1002`, NVIDIA `0x10de`, Intel `0x8086`. It returns
 the physical matching DXGI `EnumAdapters1` index with the largest dedicated
 video memory; ties keep the lowest index. It fails if enumeration is incomplete
 or more than 32 adapters are present. Compile the file into the application and

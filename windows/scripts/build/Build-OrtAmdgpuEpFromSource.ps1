@@ -141,6 +141,24 @@ function Install-OrtAmdgpuEpArtifacts {
     return $hipRuntime
 }
 
+function Save-OrtAmdgpuEpNotice {
+    # The contract's notices: MIGraphX's texts for the closure copied beside the EP, and Linux's two provenance lines.
+    param([Parameter(Mandatory)][string]$InstallDir, [Parameter(Mandatory)][string]$MigraphxDir,
+        [AllowEmptyString()][string]$Commit, [AllowEmptyString()][string]$SourceSha256)
+    if ($Commit -cnotmatch '^[0-9a-f]{40}$') { throw "ORT_AMDGPU_EP_COMMIT '$Commit' is not a 40-hex commit" }
+    if ($SourceSha256 -cnotmatch '^[0-9a-f]{64}$') { throw "ORT_AMDGPU_EP_SOURCE_SHA256 '$SourceSha256' is not a 64-hex SHA256" }
+    Copy-MigraphxLicenseFile -Name 'AMDMIGraphX' -SourceRoot $MigraphxDir -RelativePath @(Get-MigraphxStagedLicensePath -Set MigraphxDeps) -Destination $InstallDir
+    # LF, as the Linux root's printf writes it, so one reader serves both.
+    [IO.File]::WriteAllText((Join-Path $InstallDir 'provenance.txt'), "onnxruntime-ep-amdgpu $Commit`nsource-sha256 $SourceSha256`n")
+}
+
+function Get-OrtAmdgpuEpNoticeGap {
+    # The Save-OrtAmdgpuEpNotice files an install lacks.
+    param([Parameter(Mandatory)][string]$InstallDir)
+    $rel = @('provenance.txt') + @(Get-MigraphxStagedLicensePath -Set MigraphxDeps | ForEach-Object { "licenses\AMDMIGraphX\$_" })
+    return @(Get-MigraphxFileGap -Root $InstallDir -RelativePath $rel)
+}
+
 if (-not $PatchDir) { $PatchDir = Join-Path $PSScriptRoot '../../../linux/scripts/03-media/build/onnxruntime/build/patches' }
 
 try {
@@ -164,10 +182,11 @@ try {
 
     Switch-BuildPhase '4. stage'
     $hipRuntime = @(Install-OrtAmdgpuEpArtifacts -BuildDir $buildDir -EpRoot $epRoot -InstallDir $InstallDir -RocmRoot $rocmRoot -SeedRoots $seeds.SeedRoots)
+    Save-OrtAmdgpuEpNotice -InstallDir $InstallDir -MigraphxDir $MigraphxDir -Commit "$env:ORT_AMDGPU_EP_COMMIT".Trim() -SourceSha256 "$env:ORT_AMDGPU_EP_SOURCE_SHA256".Trim()
 
     Switch-BuildPhase '5. verify'
     $gap = @(Get-OrtAmdgpuEpStageGap -EpDir $InstallDir -HipRuntimeName @($hipRuntime | ForEach-Object Name)) +
-        @(Get-MigraphxLicenseGap -InstallDir $InstallDir -Set OrtAmdgpuEp)
+        @(Get-MigraphxLicenseGap -InstallDir $InstallDir -Set OrtAmdgpuEp) + @(Get-OrtAmdgpuEpNoticeGap -InstallDir $InstallDir)
     if ($gap.Count -gt 0) { throw "onnxruntime-ep-amdgpu stage is missing: $($gap -join ', ')" }
     $epStaged = Join-Path $InstallDir 'migraphx-ep.dll'
     $static = @(Get-PeImportNames -Path $epStaged)

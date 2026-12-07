@@ -77,6 +77,32 @@ _out="$(GCC_PREFIX="${_SB}/nogcc" _probe '_smoke_probe_cross_compilers nonesuch,
 t_assert_contains "${_out}" "Cannot determine triplet for nonesuch"
 t_assert_contains "${_out}" "Cross GCC for arm64 not found" "the arch after the bad one must still be probed"
 
+# ── CON329: the shipped cross GCCs and their C++ link ───────────────────
+mkdir -p "${_SB}/gcc/bin"
+for _t in aarch64-linux-gnu riscv64-linux-gnu x86_64-linux-gnu; do t_write_exec_stub "${_SB}/gcc/bin/${_t}-gcc"; done
+t_case "CON329: the package image names only its own arch, and every shipped foreign cross GCC joins the sweep"
+_out="$(GCC_PREFIX="${_SB}/gcc" _probe 'printf "[%s]\n" "$(_smoke_with_shipped_cross_arches amd64 amd64)"')"
+t_assert_contains "${_out}" "[amd64,arm64,riscv64]" "the wrapper-smoke's single arch hid both cross GCCs"
+_out="$(GCC_PREFIX="${_SB}/gcc" _probe 'printf "[%s]\n" "$(_smoke_with_shipped_cross_arches riscv64 amd64)"')"
+t_assert_contains "${_out}" "[riscv64,arm64]" "an arch already requested is not added twice"
+_out="$(GCC_PREFIX="${_SB}/nogcc" _probe 'printf "[%s]\n" "$(_smoke_with_shipped_cross_arches arm64 arm64)"')"
+t_assert_contains "${_out}" "[arm64]" "an image without cross GCCs keeps its request"
+
+# _fake_gpp <exit>: a g++ that reads its program and exits with the code given.
+_fake_gpp() {
+  printf '#!/bin/sh\ncat > /dev/null\nexit %s\n' "$1" > "${_SB}/bin/gpp"
+  chmod +x "${_SB}/bin/gpp"
+}
+t_case "CON329: a cross g++ that cannot link C++ FAILS, one that can PASSES"
+_fake_gpp 1
+_out="$(_probe "_smoke_cxx_link '${_SB}/bin/gpp' cross-g++")"
+t_assert_contains "${_out}" "C++ link smoke FAILED"
+t_assert_contains "${_out}" "FAILURES=1" "a C-only link proved nothing about libstdc++"
+_fake_gpp 0
+_out="$(_probe "_smoke_cxx_link '${_SB}/bin/gpp' cross-g++")"
+t_assert_contains "${_out}" "C++ link smoke OK"
+t_assert_contains "${_out}" "FAILURES=0"
+
 # ── the symlink chain ───────────────────────────────────────────────────
 t_case "every tool in the chain gets its own verdict"
 _out="$(_probe '_smoke_probe_symlink_chain')"
@@ -96,6 +122,8 @@ for _p in _smoke_probe_host_compilers _smoke_probe_cross_compilers \
           _smoke_probe_llvm_target_clang _smoke_probe_symlink_chain; do
   t_assert_contains "${_main}" "${_p}" "main no longer calls ${_p}"
 done
+t_assert_contains "${_main}" "_smoke_with_shipped_cross_arches" "main no longer adds the shipped cross GCCs"
+t_assert_contains "$(t_fn_src "${SMOKE}" _smoke_probe_cross_compilers)" "_smoke_cxx_link" "the cross sweep no longer links C++"
 t_assert_contains "${_main}" "smoke_summary" "without the summary the smoke exits 0 on any number of failures"
 
 t_summary

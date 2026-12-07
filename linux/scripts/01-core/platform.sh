@@ -187,6 +187,20 @@ arch_from_target_triple() {
   esac
 }
 
+# Debian ranks the pthread OpenBLAS first, whose own threads fight torch's OpenMP pool. docs/linux-accelerator-images.md#the-amd64-cpu-torch-runs-on-openmp-openblas
+openblas_select_openmp() {
+  local ml link
+  ml="/usr/lib/$(dpkg-architecture -q DEB_HOST_MULTIARCH)" || return 1
+  for link in libopenblas.so.0 libopenblas.so; do
+    [ -e "${ml}/openblas-openmp/${link}" ] || continue
+    update-alternatives --set "${link}-${ml##*/}" "${ml}/openblas-openmp/${link}" || return 1
+  done
+  [ "$(readlink -f "${ml}/libopenblas.so.0")" = "$(readlink -f "${ml}/openblas-openmp/libopenblas.so.0")" ] || {
+    printf 'ERROR: %s/libopenblas.so.0 does not resolve to the OpenMP OpenBLAS\n' "${ml}" >&2
+    return 1
+  }
+}
+
 # readelf "Machine:" substring per arch; unlike gcc -dumpmachine it tells a native compiler from a cross one.
 arch_elf_machine_grep_for() {
   case "$(arch_normalize "$1")" in

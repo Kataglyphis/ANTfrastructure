@@ -72,7 +72,8 @@ docs_build_run_generator() {
 docs_build_sphinx() {
   local docs_dir sphinxopts target
   docs_dir="$(_docs_build_docs_dir)"
-  sphinxopts="${DOCS_BUILD_SPHINXOPTS--W --keep-going}"
+  # -j auto: the family's extensions declare themselves parallel safe, and -W fails one that does not.
+  sphinxopts="${DOCS_BUILD_SPHINXOPTS--W --keep-going -j auto}"
 
   local targets=("${DOCS_BUILD_TARGETS[@]:-}")
   if [[ -z "${targets[0]:-}" ]]; then

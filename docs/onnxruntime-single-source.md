@@ -81,7 +81,7 @@ GPU variants, and its wheel.
 
 For a Windows DirectML hardware profile with an **explicit** device ID, run
 `python windows/scripts/diagnostics/verify-dxgi-adapter.py --vendor amd --index 0`
-(or `--vendor nvidia`) on the device. It checks that the selected `EnumAdapters1`
+(or `--vendor nvidia`, `--vendor intel`) on the device. It checks that the selected `EnumAdapters1`
 index is a physical GPU of that vendor. ONNX Runtime 1.31.0 uses that index when
 DirectML is registered with an explicit device ID; a preference-selected default
 is not proven by this check. Pair it with a model operator profile to prove execution.

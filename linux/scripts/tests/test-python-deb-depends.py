@@ -772,7 +772,9 @@ exec "$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "fixture"; 
         table = module.deb_symbols.parse_symbols(
             'libx.so.1 libx1 #MINVER#\n| libx1-alt\n* Build-Depends-Package: libx-dev\n# note\n'
             ' (c++)"f(int)@V1" 1.0\n (arch=amd64)g@V2 2.0 3\n h@Base 1\n', "fixture")
-        self.assertEqual({"V1": {"1.0"}, "V2": {"2.0"}}, table["libx.so.1"][1])
+        self.assertEqual({"V1": {"1.0"}, "V2": {"2.0"}}, table["libx.so.1"].nodes)
+        self.assertEqual({("g", "V2"): "2.0", ("h", "Base"): "1"}, table["libx.so.1"].symbols)
+        self.assertTrue(table["libx.so.1"].patterns, "a c++ name is a pattern, not a literal")
 
 
 if __name__ == "__main__":

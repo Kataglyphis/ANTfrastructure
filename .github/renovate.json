@@ -143,6 +143,14 @@
         "{ \"releases\": [ { \"version\": channels.Stable.version } ] }"
       ]
     },
+    "scoop": {
+      "description": "A scoop bucket manifest (depName Main/7zip): its version is what the Windows base installs as <app>@<version>; bump_versions.py spec_scoop moves the SHA256 pins after it.",
+      "defaultRegistryUrlTemplate": "https://raw.githubusercontent.com/ScoopInstaller/{{{replace '/' '/master/bucket/' packageName}}}.json",
+      "format": "json",
+      "transformTemplates": [
+        "{ \"releases\": [ { \"version\": version } ] }"
+      ]
+    },
     "nsis": {
       "description": "nsis-dev/nsis tags its releases v<major><two-digit minor> (v313); the transform keeps that shape only and writes it as NSIS_VERSION's 3.13.",
       "defaultRegistryUrlTemplate": "https://api.github.com/repos/nsis-dev/nsis/tags?per_page=100",

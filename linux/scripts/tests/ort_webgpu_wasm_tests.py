@@ -13,7 +13,12 @@ from types import ModuleType
 from typing import cast
 from unittest.mock import Mock, patch
 
-from wasm_proof_fixture import create_flavor, expected_flags, install_node_fixture
+from wasm_proof_fixture import (
+    BUILDS,
+    create_flavor,
+    expected_flags,
+    install_node_fixture,
+)
 
 g = cast(ModuleType, globals()["g"])
 
@@ -27,7 +32,7 @@ class WasmProofTests(unittest.TestCase):
         self.prefix.mkdir()
         self.args = argparse.Namespace(action="record", prefix=self.prefix, config="Release", source_ref="v1.31.1",
             source_revision="1" * 40, flavors="true", flavor="asyncify", cmake_dir=self.root / "asyncify", destination=None)
-        for flavor in ("asyncify", "jspi"):
+        for flavor in BUILDS:
             create_flavor(self.root / flavor, self.prefix, flavor)
 
     def record(self, flavor: str) -> None:
@@ -36,20 +41,44 @@ class WasmProofTests(unittest.TestCase):
         g.record(self.args)
 
     def both(self) -> None:
-        for flavor in ("asyncify", "jspi"):
+        for flavor in BUILDS:
             self.record(flavor)
 
-    def test_both_flavors_bind_six_typed_flags_source_configuration_and_bytes(self) -> None:
+    def test_every_build_binds_six_typed_flags_source_configuration_and_bytes(self) -> None:
         self.both()
         g.verify(self.args)
         receipt = json.loads((self.prefix / g.RECEIPT).read_text())
-        self.assertEqual(set(receipt["flavors"]), {"asyncify", "jspi"})
+        self.assertEqual(set(receipt["flavors"]), set(BUILDS))
         for flavor, phase in receipt["flavors"].items():
             self.assertEqual(len(phase["configured_flags"]), 6)
             self.assertEqual(phase["configured_flags"], expected_flags(flavor))
             self.assertEqual(phase["configured_flags"]["onnxruntime_ENABLE_WEBASSEMBLY_JSPI"], "ON" if flavor == "jspi" else "OFF")
             self.assertEqual(len(phase["cmake_cache_sha256"]), 64)
-            self.assertEqual(phase["product"]["path"], f"ort-wasm-simd-threaded.{flavor}.wasm")
+            stem = "ort-wasm-simd-threaded" + ("" if flavor == "cpu" else f".{flavor}")
+            self.assertEqual(phase["product"]["path"], f"{stem}.wasm")
+            self.assertEqual(phase["product"]["loader"]["path"], f"{stem}.mjs")
+
+    def test_core_builds_carry_no_factory_probe_and_refuse_a_claimed_one(self) -> None:
+        self.both()
+        path = self.prefix / g.RECEIPT
+        receipt = json.loads(path.read_text())
+        for flavor in ("cpu", "jsep"):
+            self.assertEqual(set(receipt["flavors"][flavor]), {"configured_flags", "cmake_cache_sha256", "product"})
+            self.assertNotIn("probe_license", receipt["flavors"][flavor]["product"])
+        receipt["flavors"]["cpu"]["runtime"] = receipt["flavors"]["jspi"]["runtime"]
+        path.write_text(json.dumps(receipt))
+        with self.assertRaisesRegex(ValueError, "core WASM build claims"):
+            g.verify(self.args)
+
+    def test_a_jsep_pass_without_jsep_or_a_cpu_pass_with_it_is_refused(self) -> None:
+        for flavor, wrong in (("jsep", "onnxruntime_USE_JSEP:BOOL=OFF"), ("cpu", "onnxruntime_USE_JSEP:BOOL=ON")):
+            cache = self.root / flavor / "CMakeCache.txt"
+            original = cache.read_text()
+            right = "onnxruntime_USE_JSEP:BOOL=" + ("ON" if flavor == "jsep" else "OFF")
+            cache.write_text(original.replace(right, wrong))
+            with self.subTest(flavor=flavor), self.assertRaisesRegex(ValueError, "onnxruntime_USE_JSEP"):
+                self.record(flavor)
+            cache.write_text(original)
 
     def test_raw_failed_factory_record_is_preserved_without_accepting_the_flavor(self) -> None:
         node = self.root / "bin/node"
@@ -93,8 +122,9 @@ class WasmProofTests(unittest.TestCase):
         self.both()
         self.assertEqual((self.prefix / g.PROBE_LICENSE).read_bytes(), original.read_bytes())
         receipt = json.loads((self.prefix / g.RECEIPT).read_text())
-        for phase in receipt["flavors"].values():
-            self.assertEqual(phase["product"]["probe_license"]["sha256"], hashlib.sha256(original.read_bytes()).hexdigest())
+        for flavor in g.FLAVORS:
+            self.assertEqual(receipt["flavors"][flavor]["product"]["probe_license"]["sha256"],
+                             hashlib.sha256(original.read_bytes()).hexdigest())
 
     def test_changed_missing_or_linked_mit_notice_cannot_be_accepted_or_overwritten(self) -> None:
         self.both()
@@ -121,11 +151,12 @@ class WasmProofTests(unittest.TestCase):
             g.stage_probe_license(self.prefix)
         self.assertFalse(absent.exists())
 
-    def test_one_flavor_is_not_a_complete_bundle(self) -> None:
-        self.record("asyncify")
-        with self.assertRaisesRegex(ValueError, "both"):
+    def test_a_missing_build_is_not_a_complete_bundle(self) -> None:
+        for flavor in BUILDS[:-1]:
+            self.record(flavor)
+        with self.assertRaisesRegex(ValueError, "requested builds"):
             g.verify(self.args)
-        with self.assertRaisesRegex(ValueError, "both"):
+        with self.assertRaisesRegex(ValueError, "requested builds"):
             g.seal_cache(self.args)
         self.assertFalse((self.prefix / ".complete").exists())
 
@@ -175,7 +206,7 @@ class WasmProofTests(unittest.TestCase):
         self.both()
         path = self.prefix / g.RECEIPT
         original = json.loads(path.read_text())
-        for field, value in (("source", {"ref": "foreign", "revision": "1" * 40}), ("config", "Debug"), ("schema_version", 1)):
+        for field, value in (("source", {"ref": "foreign", "revision": "1" * 40}), ("config", "Debug"), ("schema_version", 2)):
             changed = copy.deepcopy(original)
             changed[field] = value
             path.write_text(json.dumps(changed))
@@ -192,16 +223,24 @@ class WasmProofTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cache identity"):
             g.verify(self.args)
 
-    def test_disabled_flavors_refuse_leftover_plugin_payload(self) -> None:
+    def test_disabled_flavors_need_both_core_receipts_and_refuse_leftover_plugin_payload(self) -> None:
         self.args.flavors = "false"
+        with self.assertRaises(ValueError):
+            g.verify(self.args)
+        self.record("cpu")
+        with self.assertRaisesRegex(ValueError, "requested builds"):
+            g.verify(self.args)
+        self.record("jsep")
         with self.assertRaisesRegex(ValueError, "disabled"):
             g.verify(self.args)
-        for p in self.prefix.iterdir():
-            p.unlink()
-        with self.assertRaisesRegex(ValueError, "no WASM"):
-            g.verify(self.args)
-        (self.prefix / "ort-wasm-simd-threaded.wasm").write_bytes(b"\0asm\x01\0\0\0")
+        for p in self.prefix.glob("ort-wasm-simd-threaded.*"):
+            if p.name.split(".")[1] in g.FLAVORS:
+                p.unlink()
         g.verify(self.args)
+        create_flavor(self.root / "asyncify", self.prefix, "asyncify")
+        self.record("asyncify")
+        with self.assertRaisesRegex(ValueError, "requested builds"):
+            g.verify(self.args)
 
     def test_cache_marker_source_modes_and_every_payload_are_bound(self) -> None:
         self.both()
@@ -248,8 +287,10 @@ class WasmProofTests(unittest.TestCase):
 
     def test_disabled_cache_still_requires_the_matching_source_and_configuration(self) -> None:
         g.reset(self.args)
+        for flavor in ("cpu", "jsep"):
+            create_flavor(self.root / flavor, self.prefix, flavor)
+            self.record(flavor)
         self.args.flavors = "false"
-        (self.prefix / "core.wasm").write_bytes(b"\0asm\x01\0\0\0")
         g.seal_cache(self.args)
         for field, value in (("source_ref", "other"), ("config", "Debug")):
             with patch.object(self.args, field, value), self.assertRaisesRegex(ValueError, "shared-cache"):

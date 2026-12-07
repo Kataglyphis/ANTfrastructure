@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-live-site.js against fixture sites in headless Chrome: CSP blocks, third-party hosts, 404s, console errors, the file sweep, mirrored models, version.json and isolation. See docs/ftp-deploys.md#the-live-site-check
+# check-live-site.js against fixture sites in headless Chrome: CSP blocks, third-party hosts, 404s, console errors, the file sweep, mirrored models, version.json, isolation and the inference hook. See docs/ftp-deploys.md#the-live-site-check
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -204,6 +204,62 @@ t_case "a manifest whose path is not models/<its sha256>/, or no manifest, is a 
 t_assert_rc 2 node "${CHECK}" "${ISO}/models/" --models "${w}/odd.json"
 t_assert_contains "$(t_out node "${CHECK}" "${ISO}/models/" --models "${w}/odd.json")" "is no model manifest of schema 1"
 t_assert_rc 2 node "${CHECK}" "${ISO}/models/" --models "${w}/no-such.json"
+
+# The inference hook: two_cats.jpg as JPEG bytes and the tiny GenAI model, each request answered as the app's worker would.
+FX="${w}/fixtures"
+mkdir -p "${FX}"
+printf '\xff\xd8\xff\xe0jpeg' > "${FX}/two_cats.jpg"
+python3 -I "${SCRIPTS}/lib/tiny-genai-model.py" --out "${FX}/tiny-genai" >/dev/null
+printf '{"schema_version": 1, "tasks": ["detect", "decode"]}\n' > "${w}/live-check.json"
+# _hook <name> <detections js> <text js>: a page whose hook checks the bytes it got and answers with them.
+_hook() {
+  _page "$1" '' "self.kataglyphisLiveCheck = async (q) => {
+    if (q.task === 'detect') { if (!(q.image instanceof Uint8Array) || q.image[0] !== 0xff) throw new Error('no JPEG'); return { detections: $2 }; }
+    if (!(q.files['model.onnx'] instanceof Uint8Array) || !q.files['model.onnx'].length || q.prompt !== 'abc') throw new Error('no model');
+    return { text: $3 };
+  };"
+}
+CAT="{ label: 'cat', score: 0.9, box: [0, 0, 1, 1] }"
+_hook infer-ok "[${CAT}, ${CAT}]" "'defg'"
+_hook infer-onecat "[${CAT}, { label: 'cat', score: 0.3 }, { label: 'dog', score: 0.9 }]" "'defg'"
+_hook infer-text "[${CAT}, ${CAT}]" "'dddd'"
+_page infer-noort '' "self.kataglyphisLiveCheck = () => Promise.reject(new Error('ORT Web failed to load in the worker'));"
+_page infer-hang '' "self.kataglyphisLiveCheck = () => new Promise(() => {});"
+_infer() { _verdict "${BASE}/$1/" --inference "${w}/live-check.json" --fixtures "${FX}" "${@:2}"; }
+
+t_case "--inference passes an app whose hook finds two cats and decodes abc to defg"
+_infer infer-ok
+t_assert_eq 0 "${rc}"
+t_assert_contains "${out}" "ok   inference detect"
+t_assert_contains "${out}" "ok   inference decode"
+
+t_case "--inference fails an app whose worker cannot load ORT Web, with the hook's error"
+_infer infer-noort
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "detect: the hook failed: Error: ORT Web failed to load in the worker"
+t_assert_contains "${out}" "FAIL inference decode"
+
+t_case "--inference fails one cat at 0.4 or more, and a decode other than the fixture's"
+_infer infer-onecat
+t_assert_contains "${out}" "detect: 1 cat(s) at 0.4 or more in two_cats.jpg, want 2"
+_infer infer-text
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" 'decode: "dddd" after "abc", want "defg"'
+
+t_case "--inference fails an app without the hook, and a hook that never answers"
+_infer clean
+t_assert_contains "${out}" "no self.kataglyphisLiveCheck after 3000 ms"
+_infer infer-hang --infer-ms 500
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "detect: the hook failed: Error: no answer in 500 ms"
+
+t_case "--inference without --fixtures, an unknown task or a missing fixture is a usage error"
+t_assert_rc 2 node "${CHECK}" "${BASE}/clean/" --inference "${w}/live-check.json"
+printf '{"schema_version": 1, "tasks": ["detect", "detect"]}\n' > "${w}/twice.json"
+t_assert_contains "$(t_out node "${CHECK}" "${BASE}/clean/" --inference "${w}/twice.json" --fixtures "${FX}")" "is no live-check of schema 1"
+printf '{"schema_version": 1, "tasks": ["segment"]}\n' > "${w}/odd-task.json"
+t_assert_rc 2 node "${CHECK}" "${BASE}/clean/" --inference "${w}/odd-task.json" --fixtures "${FX}"
+t_assert_contains "$(t_out node "${CHECK}" "${BASE}/clean/" --inference "${w}/live-check.json" --fixtures "${w}/site")" "has no two_cats.jpg"
 
 t_case "a site that does not answer names each file's network error, not a status"
 # Chrome rejects port 9 before the request can report ECONNREFUSED.

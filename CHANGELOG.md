@@ -26,6 +26,231 @@
   Before, the module reported "unsupported on this target". It compiles for `aarch64-linux-android` with
   `-D warnings`.
 
+## 2026-12-07 — a bundle's ORT census matches ORT Web at its root
+
+- `check-ort-provenance.sh`: in bundle mode (G6), the default references were each `_ORT_CENSUS_REFS` entry's `lib/`.
+  `/usr/local/lib/onnxruntime-web` has no `lib/`; its wasm builds sit at its root. So a bundle that staged them
+  with `stage-ort-web.py` got STALE for byte-identical files: OmniAccelerANT's ObservANT package, which now serves
+  `/app/`'s ORT Web on the board (TP-W8.10). A reference without `lib/` is now taken at its root, and an absent one is
+  still no reference. `test-ort-census.sh` covers all three (180 passed). With this script, that package passes its
+  census.
+
+## 2026-12-07 — Windows media compiles through sccache at the CON229 sites, and FFmpeg gets Intel QSV
+
+- `New-SccacheCompilerShim` moves into the leaf module `WindowsSccacheShim.Build.psm1`, bound per file into
+  the GStreamer and FFmpeg RUNs. It takes `-ExeName` and `-Builder`, so it can stand in for `cl.exe` too.
+- dav1d and x264 hand meson the `clang-cl.exe` shim instead of `'sccache clang-cl'`, which meson dropped.
+  PyAV and its free-threaded twin build with a `cl.exe` shim first on `PATH` and `DISTUTILS_USE_SDK=1`.
+- apache-tvm-ffi and its twin configure with Ninja and the sccache launchers; scikit-build-core's Visual
+  Studio default ignored a launcher. llguidance's cargo runs with `RUSTC_WRAPPER=sccache`, restored after.
+- The GenAI RUN maps a new `GENAI_CUDA_LAUNCHER` ARG (on) to `SCCACHE_CUDA_LAUNCHER`, as OpenCV does.
+  The arm64 Vulkan validation layers start, report and drain their own sccache server.
+- Each site sets sccache only with a remote backend. New suite `SourceBuild.CompileCacheRouting.Tests.ps1`
+  and 14 mutation recipes prove the wiring; a chain's counters must still show the hits (CON229).
+- CON262, FFmpeg only: every native amd64 FFmpeg links Intel's libvpl 2.17.0, built static from the pinned
+  tag archive (`LIBVPL_VERSION`, `LIBVPL_SHA256`), and configures `--enable-libvpl`. The build requires the
+  QSV symbols in `config.mak`, and the smoke gate lists the QSV encoders and decoders. libvpl is MIT and
+  joins the source offer's licence texts. New suite `SourceBuild.FfmpegLibvpl.Tests.ps1`; an encode still
+  needs an Intel GPU.
+
+## 2026-12-07 — The live check runs inference, the runtime lane sizes its builds, docs build in parallel, owners approve pins in one call
+
+- CON311: `check-live-site.js --inference FILE --fixtures DIR` calls the app's `self.kataglyphisLiveCheck` hook: two
+  cats at 0.4 or more in `two_cats.jpg`, and `abc` decoded to `defg` by the tiny GenAI model, each in the app's own
+  worker. A missing hook, a rejection and a timeout fail. `docs-site.sh live` runs it for every app that publishes
+  `live-check.json`, with the photo from `ort-web-parity.lock` and the model from `tiny-genai-model.py`
+  ([the hook](docs/ftp-deploys.md#the-inference-hook)). No consumer publishes the hook yet. New
+  `lib/data-lock-member.sh` takes one file out of one locked archive, for the live check and the generation run.
+- CON126 (9): `RUNTIME_BUILD_JOBS` asks for concurrent wrapper builds; the runtime disk gate runs as many as fit,
+  each past the first needing another `CROSS_DISK_GUARD_GB`, and hands the helper `--parallel-archs
+  --max-parallel-archs`. Wrapper builds get `BUILD_MEM_DIVISOR`; `Dockerfile.torch` declares it before hailort, so
+  that step and the ones after it re-key once. Default `1`, so nothing changes until a chain asks. The gate
+  moves out of `build-cross-chain.sh` into `lib-chain-runtime-disk.sh`, outside every image.
+- CON126 (11): Sphinx runs with `-j auto` in `build-docs.sh` and `lib/docs-build.sh` (67.6 → 58.3 s on the hub's
+  docs, same HTML). `dartdoc-guides.py` rewrites the pages in forked processes (`DARTDOC_GUIDES_JOBS`; 6002 pages
+  2.20 → 1.12 s, same bytes).
+- CON305 (4): `bump_versions.py --approve KEY[,KEY]` and `renovate-local.sh --approve` lift an owner-decided lock
+  (Node, CPython minor, JDK, WiX majors) or write one report-tier key in the same call
+  ([owner-decided pins](docs/dependency-updates.md#owner-decided-pins)), from new `bump_approve.py`.
+
+## 2026-12-07 — The amd64 CPU image builds its torch on OpenMP OpenBLAS (CON263, source only)
+
+- `build-torch-rocm-wheels.sh` now has two flavors. `rocm` is unchanged. `openblas` runs on amd64
+  without a GPU stack and builds `torch` and `torchvision` `+openblas` with `BLAS=OpenBLAS`, oneDNN and
+  OpenMP, plus a free-threaded torch twin. Same stage, same per-file binds; `Dockerfile.media` stays 928 lines.
+- `openblas_select_openmp` (`platform.sh`) moves Debian's alternative off the pthread OpenBLAS and
+  fails if the link does not follow. The build stage and `setup-torch-venv.sh` both run it.
+- Gates: the configure cache must show OpenBLAS on libgomp and oneDNN. `verify-media-artifacts.sh
+  torch-chain-wheels` (was `torch-rocm-wheels`) also refuses MKL. `repair-wheels.sh` skips `+openblas`.
+  `smoke-torch-venv.sh assert_openblas_torch` checks the venv. The wrapper keeps the `pytorch-cpu`
+  extra with torch held out. New `test-openblas-torch.sh`; 13 new mutation recipes, 7 updated.
+- Not yet proven: a chain build, its cold time, the benchmark and the convolution check.
+
+## 2026-12-07 — The amd64 image's cross GCCs get their binutils and target libc (CON329)
+
+- Root cause, read in the local `:latest` `abb3030d`: the package stage starts from the base, so the
+  shipped `riscv64-linux-gnu-gcc` and `aarch64-linux-gnu-gcc` found no `/usr/bin/<triplet>-as` and ran
+  the x86 `as`. Distro binutils 2.46 accepts GCC 16's riscv64 `-march`; the ISA floor stays.
+- `select_dev_packages` installs `binutils-<triplet>`, `libc6-dev-<arch>-cross` and
+  `linux-libc-dev-<arch>-cross` by name for each foreign cross GCC under `GCC_PREFIX`.
+- `smoke-cross-all-arches.sh` adds the shipped cross GCCs to the wrapper-smoke's single arch and links a
+  C++ program with each `<triplet>-g++`. Six mutation recipes.
+
+## 2026-12-07 — Pinned consumer tools in the Linux `:latest`, each with its own contract row
+
+In source, unproved in an image; the next Linux chain's runtime smoke proves it.
+
+- Package stage: Slang `SLANG_VERSION` 2026.23.1 in `/opt/slang` (amd64, arm64; `SLANGC`), resolved
+  first by `slang-compile.sh` (CON287); googletest 1.18.0 source in `GOOGLETEST_SOURCE_DIR` (CON335,
+  Linux part); `squashfs-tools` and `libsecret-1-0` on every arch (CON214, CON105); `cargo-expand`
+  1.0.129 and `cxxbridge` (crate `cxxbridge-cmd`) built natively through the gated web-lane path on
+  every arch (CON197, CON145). New `install-pinned-dev-tools.sh`; the release sha256s were checked
+  against GitHub's asset digests.
+- Torch stage: `auditwheel` and `patchelf` in `/opt/venv` on every arch (CON190); Playwright 1.65.3
+  on amd64 and arm64 (CON137) and its Firefox 1572 in `/opt/ms-playwright`, sha-pinned, refused when
+  the wheel's `browsers.json` names another revision (CON312). WebKit is left out: its Ubuntu 26.04
+  dependencies pull the distro GStreamer runtime the image purges. Firefox rendered a page from
+  this installer on the host; WebKit failed there on missing system libraries.
+- Final stage: `appimage-inspect` lists and extracts an AppImage without running it. It refuses
+  device nodes, absolute or escaping symlinks and dot components, and caps the bytes written
+  (CON214). Its test crafts AppImages with `mksquashfs`.
+- Nine contract rows (`auditwheel rust-codegen slangc googletest playwright appimage-inspect
+  libsecret mingw flet-build`) run each tool on a real input as uid 1001. `mingw` covers CON239,
+  `flet-build` checks CON321's Android build prerequisites. Six reviewed exemption arms re-checked by
+  their own `*-present` fact. The exemption table moved from `smoke-runtime-image.sh` to
+  `runtime-consumer-contract.sh`; the smoke's frozen size falls 2361 → 2332.
+- 12 mutation recipes, each proven with `verify_mutations.py --only`.
+
+## 2026-12-07 — The Cargo licence stager's command comes from `cmake/CargoLicenseStager.cmake`
+
+- `cmake/CargoLicenseStager.cmake` (new) names the hub's `stage-cargo-licenses.py` (`kataglyphis_cargo_license_stager`)
+  and builds its command line from a consumer's workspace, root package, target, policy, output directory, forbidden
+  globs and runtime budget (`kataglyphis_cargo_license_command`). The lists stay in each consumer: BeschleunigerBallett's
+  `cmake/CargoLicenses.cmake`, and AccelerANTgine's `ThirdPartyNotices.cmake`, which takes the path only, because its
+  Python wrapper passes its own flags to the stager.
+- The stager's flags come in the order the consumers used before.
+- `linux/scripts/tests/test-cmake-cargo-license-stager.sh` pins the command's elements and the two refusals, and the
+  three new mutation recipes in `docs/scripts/mutations.json` each break it.
+- `docs/refactoring-backlog.md`: SH3 is done, so its entry leaves the open list.
+
+## 2026-12-07 — The log levels gain trace, and a debug build keeps every message
+
+- `log_level.hpp` has a `trace` level below `debug`. A debug build's default is now trace, which is what
+  BeschleunigerBallett's logger keeps today; a release build still defaults to warning.
+- The environment value takes `trace` too. `test-log-level.sh` checks it with two more mutations
+  (`lib.log-level-trace-name`, `lib.log-level-debug-keeps-trace`).
+
+## 2026-12-07 — A log's threshold policy, without a backend
+
+- `shared/native/log_level.hpp` (asset `log-level-native`) holds the level names, the case-insensitive
+  parse, the release default (warning) and the environment override. The backend stays with each consumer.
+  AccelerANTgine's `kataglyphis::log` takes these from it and writes through spdlog, with its line format
+  `[accelerantgine:<level>] <text>` unchanged.
+- `test-log-level.sh` checks it as C++17 with fatal warnings, with four mutations.
+
+## 2026-12-07 — Each GPU image records its vendor packages, and the smoke gate re-hashes the record
+
+- `gpu-runtime-provenance.py` reads the artifact's dpkg database in the package stage and writes
+  `/usr/share/doc/kataglyphis-gpu-runtime/<nvidia|amd>/`: each vendor package's version and source, the hash
+  of every shared object it owns that the image ships, and a copy of every notice text it owns. It fails without
+  a package, a shipped library or a notice. `copy-media-payloads.sh` runs it after the last copy.
+- `check-gpu-runtime.sh`'s `gpu_provenance_verdict` re-hashes the notices and every library recorded as shipped,
+  and needs at least one to match (CON204, CON203; both stay open for a chain run).
+- `_gpur_bad_each` gives the in-tree provider listing and the two new listings one owner.
+
+## 2026-12-07 — The CPU and JSEP web builds get receipts, and the stager takes every hash from one
+
+- `40-build-wasm.sh` records the CPU and JSEP passes in `ort-webgpu-wasm.json`, now schema 3: their six
+  configured flags, the CMake cache hash, the wasm and the loader. They run no factory probe, and a runtime
+  claim on one is refused. One `record_wasm_receipt` serves all four passes; `ORT_WEB_REQUIRED=1` stops on a
+  pass without a receipt, otherwise the shared cache stays unaccepted.
+- The proof, the cache seal and `--verify-delivery` require both core builds, plus both WebGPU flavors when
+  they are enabled. With them disabled the receipt names exactly CPU and JSEP.
+- `stage-ort-web.py` takes schema 3 only and refuses any build without its receipt (CON306). The media stage
+  re-keys; the next amd64 media build is the proof.
+
+## 2026-12-07 — ORT's 4-bit MatMulNBits gets a null scale pointer on riscv64 RVV: patched
+
+- Root cause of CON219, read from the pinned v1.31.1 `matmul_nbits.cc`: `UseSharedPrePackedBuffers`
+  guards its 4-bit scale fold with `MLAS_TARGET_ARM64`, `PrePack` with `!MLAS_TARGET_AMD64_IX86`. The
+  session prepack pass calls the first after every B prepack, so riscv64 marks unfolded scales packed and
+  the RVV kernel loads from `0 + n * BlockCountK * 4` (the `s10=0x1f80` of the fault).
+- `patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch` gives the shared path PrePack's guard.
+  `apply_ort_cpu_source_patches` applies it in the CPU build of every arch; x86 and ARM64 compile the same
+  code. The CPU RUN mounts the one patch file, so `Dockerfile.media` keeps its line count.
+- `test-onnx-mlas-scale-guard.sh` applies it to the pinned file through both backends, checks that all three
+  scale folds share one guard, and refuses drift; four mutations prove it. A riscv64 run is still owed.
+
+## 2026-12-07 — the Windows MIGraphX plugin EP gets a contract, the ROCm torch builds its free-threaded twin, DXGI names Intel
+
+- CON314, settling CON256 (e): the contract's AMD plugin section gains a Windows column. `:winamd64-rocm` names
+  `ORT_AMDGPU_EP_ROOT` = `C:\runtime\lib\onnxruntime-ep-amdgpu`, the module `<root>\migraphx-ep.dll` registered as
+  `MIGraphX`, and the notices `LICENSE`, `licenses\` and `provenance.txt`. `Build-OrtAmdgpuEpFromSource.ps1` now copies
+  the MIGraphX prefix's texts to `licenses\AMDMIGraphX\` and writes Linux's two LF provenance lines; its verify phase
+  fails without them. `Test-Container.ps1` holds the contract on every lane (`Get-OrtAmdgpuPluginFinding`): the
+  module, its exports and the notices where the lane args expect the plugin, an unset root elsewhere, and no in-tree
+  MIGraphX EP anywhere. Unproved until a rocm chain runs, and no Windows parity receipt yet.
+- CON79 item 3: `Build-TorchRocmFromSource.ps1` builds the `cp315t` twin after the GIL wheel in the warm tree,
+  while `Dockerfile.torch`'s new `ARG FT_TORCH_TWIN=1` is on. A deferred `CMAKE_PROJECT_INCLUDE` adds
+  `Py_GIL_DISABLED=1` to `Python::Module`, so only the Python targets recompile. The twin passes `BUILD_PYTHON`, the
+  `build.ninja` define, the cp3XYt tag and import gates, and `import torch` with the GIL off, then waits in
+  `C:\torch-rocm-wheels-free-threaded`; no stage ships it yet. The twin table is mounted per file in the torch RUN only.
+- CON262 item 1: the DXGI selector's README and C test, and `verify-dxgi-adapter.py --vendor intel`, name Intel
+  `0x8086`.
+
+## 2026-12-07 — Packaging scanners read what they missed: multiarch sonames, per-user sccache logs, plugin notices, build-host run paths, per-symbol Debian minimums
+
+- CON129: SHIPPED-TRUTH D also reads `/opt/gstreamer/lib/multiarch`, where amd64's GTK 4 sits, and
+  reads a tree reached twice only once. `test-soname-precedence.sh` runs the in-image probe on a
+  fixture tree with a fake `ldconfig`.
+- CON187: `capture-compiler-cache-log.py` finds the log by the drain's rule.
+  `capture-live-sccache-log.py` reads `/tmp/sccache-<uid>.log` when the process's uid fell back
+  to it, and maps that uid through the process's `uid_map`.
+- CON256 (c): `verify-python-gpu-package.py` proves `licenses/onnxruntime-ep-amdgpu/` against the
+  image's plugin root, file for file, and requires the finished package to carry each file unchanged.
+- CON194: `python-relocate.py scrub` drops python-build-standalone's non-`$ORIGIN` run path entries
+  (TCL/Tk's `/tools/deps/lib`) and keeps the DT_RPATH tag. The bundle builder runs it on a standalone
+  runtime. `elf-closure.sh --relocatable` drops dead entries from files it may patch and fails on a
+  dead DT_RPATH in a protected or `--no-runpath` file. `--check` refuses a dead entry.
+- CON188: the DEB scanner reads each strong undefined dynamic symbol (`python_app_deb_dynsym.py`). It
+  ties an unversioned reference to the first host library that exports it, and takes that symbol's own
+  line in the Debian symbols file as a minimum. GLib-style libraries get a bound, and so does a symbol
+  added inside a version node. Fixtures in `test-python-deb-symbols.py`, including the host's real GLib.
+
+## 2026-12-07 — Windows base pins its scoop tools, and CPack's NSIS setup gets its defaults
+
+- CON305 item 5: the base's floating scoop tools are pinned. `scoop-pins.json` names 7-Zip,
+  innounp, nano, cppcheck, uv, NuGet, zlib, pkg-config, ripgrep, make and gawk, each with its
+  `versions.env` version and one SHA256 per download (14 keys, measured from the official files,
+  all equal to scoop's manifest hashes; make and gawk's manifests publish only SHA1).
+  `Install-ScoopTools.ps1` hashes what scoop cached and fails on any other set. The driver
+  forwards every key from the same file. OpenSSL stays on scoop's manifest, and base installs no
+  NSIS. `custom.scoop` and `spec_scoop` move the pins; `spec_uv` moves `UV_WINDOWS_ZIP_SHA256`.
+  Re-keys the base from the scoop layer down.
+- CON302 step 2: `Invoke-DownloadWithRetry -UserAgent` (default unchanged), and `Install-Nsis.ps1`
+  downloads through it with `kataglyphis-build`, the zip signature and its pin. Re-keys the base
+  from the Visual Studio layer down.
+- CON302 step 6: `kataglyphis_cpack_common` uses an uninstall key without a version, takes
+  `NSIS_DEFAULT` (ON) and `NSIS_SIGN_PFX`, shows LICENSE plus the MSVC notice on the NSIS and
+  WiX licence page, and runs `CPackNsisPathCheck.cmake` before makensis.
+  `test-cmake-cpack-nsis.sh`, `Scoop.PinnedTools.Tests.ps1`, `Shared.DownloadUserAgent.Tests.ps1`
+  and 28 mutation recipes.
+
+## 2026-12-07 — The lint-tool fetch caches in the user cache, not TMPDIR
+
+- On a runner without ShellCheck 0.12, `lint-tool-release.sh` fetched it into `${TMPDIR}/shellcheck-v0.12.0`,
+  and the test harness counted that as a leftover in three suites (lint-shell-scope, shellcheck-warnings,
+  workflow-lint), turning preflight red. The default cache is now `${XDG_CACHE_HOME:-~/.cache}/kataglyphis/lint-tools`.
+- `test-torch-rocm-build.sh` runs the rocm `main()` with the ROCm pin and asserts it ends in the wheel gate;
+  it had aborted silently on the unset pin after its last checked line.
+
+## 2026-12-07 — BACKLOG: two source fetches done, one blocker gone
+
+- CON300 and CON317 are done: `github.com/microsoft/onnxruntime` and `-genai` still answer 404, and both lanes
+  fetch the pinned commits from forks that hold them (`ROCm/onnxruntime` 6af1a932, `Liquid4All/onnxruntime-genai`
+  d01b2441, fetched by commit today). CON280 keeps the outage itself.
+- CON136 is actionable again: the owner's actions are done; the Windows `-Gpu` read is left. CON319 is in source.
+
 ## 2026-12-07 — Windows ROCm takes the multiarch tarball, and the Linux ROCm torch layer binds its closure per file
 
 - Owner decision: `ROCM_WINDOWS_GFX_FAMILY` moves gfx120X-all → `multiarch` at 10.2.0
@@ -356,6 +581,7 @@
 - The five `dartdoc-build.sh` steps that need the generated tree now return when it is missing,
   even without `errexit`; before, they ran on with an empty path.
 - The Dart sites take it up when their hub pin moves past this commit.
+
 ## 2026-12-06 — The Flet install finds libpython in a full listing, not in a pipe that pipefail breaks
 
 - Fix: `install-flet-build.sh` looked for `libpython3.14.so` with `tar -tzf | grep -m1` under `set -o pipefail`.
@@ -396,6 +622,12 @@
   stack and DocumANTation's theme. `build-docs.sh` takes `DOCS_SOURCE_DIR` and `DOCS_HTML_DIR` for that.
 - `docs-pages.yml` deploys `build-docs.yml`'s checked site to GitHub Pages, for AssetANT and ModelANT
   (owner decision 2026-12-05). [docs-sites.md § GitHub Pages](docs/docs-sites.md#github-pages).
+
+## 2026-12-06 — sccache on Garage: a 100 GiB cap again, and objects unused for 60 days go
+
+- `sccache-s3-evict`: once a day it deletes every object no build read or wrote for `MAX_AGE_DAYS` (60). It starts only once the read records reach back that far, so an unrecorded read never looks like no use.
+- `CAP_GB` 100 (was 60), the bucket quota 110 GiB and the layout capacity 150 GB, now that the Nextcloud backups left the disk of srv-1.
+
 ## 2026-12-05 — README shape: highlights, intro paragraphs and extra sections may only fall
 
 - `verify_readme_length.py` also grades a README's shape: at most six `## Highlights` bullets, one
@@ -403,11 +635,13 @@
   2026-12-05: only improve. `docs/scripts/readme-structure.census` holds each repository's
   `develop` figures over a limit, so no consumer turns red; a figure may not grow past its row.
   [code-quality-tooling.md § README length](docs/code-quality-tooling.md#readme-length-readme-length).
+
 ## 2026-12-05 — one layout in every repository: BACKLOG.md, quality-report.toml, agents-drift
 
 - New: `shared/templates/BACKLOG.md.template` and `shared/templates/quality-report.toml.template`. Seven repositories had no `BACKLOG.md`; four had no `quality-report.toml`, so `agents-drift` could not run there.
 - Changed: [repository-family.md](docs/repository-family.md) § How a repository is laid out. Every repository but the profile page keeps all six files, runs `agents-drift`, and links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md` from its README. The Contributing line names both Renovate routes, the App and the local CLI.
 - Consumer PRs that apply it: BeschleunigerBallett#54, WebDavClient#44, ANThology#10, AssetANT#6, ModelANT#14, jotrockenmitlocken#82, DocumANTation#44. In ANThology the gate found `docs/chat-widgets.md`, a guide on no page of the site.
+
 ## 2026-12-05 — The dartdoc guide parser is back at markdown-it-py 4.2.0, the image's
 
 - #527 moved `quality/dartdoc` and `dartdoc-guides.requirements.txt` to markdown-it-py 4.3.0 while the
@@ -416,6 +650,12 @@
   Both files are back at 4.2.0; `quality/pyproject.toml` keeps 4.3.0, which the image does not hold.
 - A Renovate rule puts markdown-it-py and mdurl in `quality/dartdoc` behind dashboard approval, so they move
   with an image rebuild, as `check-python-runtime.sh` already requires.
+
+## 2026-12-05 — Nextcloud AIO backs up straight to the NAS; srv-1 keeps no copy
+
+- srv-1 mounts the share's `nextcloud/srv-1` and AIO writes its Borg repo there, keeping the newest 3 archives. The local repo (64 GB) is gone.
+- `backup_nextcloud_on_nas` (host_vars): the weekly run copies nothing for that host but still reads its repo back, so `BackupCopyStale` and the verified metric keep watching it.
+
 ## 2026-12-05 — The develop-red watch reads an open issue behind a newer closed one
 
 - Fix: `develop_red.latest_issues` kept only the newest issue per workflow. #508 (Linux x64 · preflight + mutation
@@ -429,6 +669,13 @@
   `white-space: pre-wrap` on every article section, so each source line break inside raw HTML showed as a
   blank line (the gaps in landing cards and README headers), and `overflow-wrap: anywhere` broke words in
   table cells. Every site built with the vendored theme picks the fix up on its next build.
+
+## 2026-12-05 — Every non-archived GitHub repository on the NAS every 3 days, the newest 3 sets kept
+
+- New: `linux/ansible/playbooks/backup-github.yml` copies a mirror of each non-archived GitHub repository of the gh login on pi-1 to the NAS as `github/<stamp>/<repository>.git`. Semaphore starts it daily (*Back up the GitHub repositories*, 01:15); it writes a set once the newest is 71 hours old and keeps the newest 3. [The Ansible README](linux/ansible/README.md#github-repositories-on-the-nas) says how to restore.
+- A set is renamed from `<stamp>.partial` only once every copy's branches and tags match the mirror's and each commit is in it.
+- `linux/ansible/tasks/backup-nas-mount.yml`: the NAS mount moved out of `backup.yml` unchanged, so both playbooks share it.
+- New alert `GitHubBackupStale` (newest set older than 4 days); `BackupCopyStale` leaves the GitHub source to it. Both have a case in `rules_test.yml`.
 
 ## 2026-12-05 — windows_exporter 0.32.2: the nightly exporters run no longer tries a downgrade on win-1
 
@@ -814,6 +1061,7 @@
   skips and the site stays as it was. Three failed job reads in a row fail it. The tip and job reads share one
   retry helper. Default empty, so no caller changes. `test-await-green-runs.sh` (71 assertions) and
   `test-docs-site.sh` hold it; five new mutation recipes bite, and three older ones follow the script.
+
 ## 2026-12-01 — the badge block is one README line; Build labels keep their platform
 
 - `verify_readme_length.py` counts the generated block between the `readme-badges` markers as one line and
@@ -1473,6 +1721,7 @@
   and `test-python-app-bundle-license.sh`. Twenty-two `packaging.*` recipes, each seen to bite under WSL.
   `docs/failure-modes.md` records the symptom. BACKLOG CON256 (i)/(j) is fixed in source, and (k) records the
   module's empty RUNPATH entry. Not yet run in a rocm image.
+
 ## 2026-11-27 — the backlog reads the published images: CON283 done, CON238, CON264, CON79 and CON99 advanced
 
 - `:latest` `abb3030d…` and `:latest-rocm` `4de019ad…` replace the backlog's digest baseline; both passed all six
@@ -1937,6 +2186,7 @@
   dlopens pass; OmniAccelerANT's NVIDIA AppImage failed on the missing `libonnxruntime.so.1` after its TAR and DEB
   passed. The versioned soname stays the default for every other caller, and only the two core names are accepted.
   A host-independent NVIDIA fixture and two packaging mutations hold it.
+
 ## 2026-11-25 — CPack's NSIS setups compress with zlib
 
 - The released NSIS setups of AccelerANTgine v0.0.3 and BeschleunigerBallett v1.6.0 carry NSIS's CPL-1.0 LZMA

@@ -18,6 +18,7 @@ type Spec = Callable[[str], tuple[str, dict[str, str]]]
 if __name__ == "__main__":
     sys.modules.setdefault("bump_versions", sys.modules[__name__])
 
+from bump_approve import approved, print_owner_decided, selection
 from bump_fetch import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _EMPTY_SHA256,
     _GITHUB_HOSTS,
@@ -82,17 +83,20 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_ffmpeg_tag_commit,
     spec_flutter_rust_bridge,
     spec_gitleaks,
+    spec_googletest,
     spec_hailo_cppzmq,
     spec_hailo_libzmq,
     spec_hailo_protobuf,
     spec_hailort,
     spec_lavapipe,
+    spec_libvpl,
     spec_libvpx_meson_commit,
     spec_llama_cpp_hip,
     spec_mold,
     spec_ort_webgpu_dxc,
     spec_pytorch_cuda_index,
     spec_rocm_windows,
+    spec_slang,
     spec_sqlite3_wasm,
     spec_tappas,
     spec_wasm_pack,
@@ -116,11 +120,16 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     litecore_version_from_litert,
     litert_lm_dawn_source_url,
     litert_lm_gpu_pins,
+    litert_protoc_hint,
     node_pins,
     nsis_version_from_tag,
     nsis_zip_sha256,
     protoc_from_protobuf_cmake,
+    protoc_held_note,
     qairt_version_from_litert,
+    scoop_asset_sha256,
+    scoop_manifest_assets,
+    scoop_pins,
     spec_abseil,
     spec_actionlint,
     spec_amf_headers,
@@ -153,6 +162,7 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_renovate_node,
     spec_rust,
     spec_sccache,
+    spec_scoop,
     spec_shellcheck,
     spec_temurin_jdk_windows,
     spec_tvm_commit,
@@ -288,8 +298,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("PSSCRIPTANALYZER_VERSION", spec_psscriptanalyzer, "linux package pwsh layer"),
     ("PESTER_VERSION", spec_pester, "linux package pwsh layer"),
     ("GIT_VERSION", spec_git, "windows base scoop layer"),
-    ("NUGET_VERSION", spec_nuget, "windows toolchain run (cheap)"),
-    ("UV_VERSION", spec_uv, "linux base uv layer + tail"),
+    ("NUGET_VERSION", spec_nuget, "windows base scoop layer + toolchain run"),
+    ("UV_VERSION", spec_uv, "linux base uv layer + tail + windows base scoop layer"),
     ("SCCACHE_LINUX_VERSION", spec_sccache, "every linux image (sccache is in base) + windows base; C/C++ cache entries miss once"),
     ("GARAGE_VERSION", spec_garage, "host only: garage.service, which linux/host-config/install-garage.sh moves; no image reads it"),
     ("NODE_VERSION", spec_node, "linux base node layer + tail (same-major only)"),
@@ -303,6 +313,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("SHELLCHECK_VERSION", spec_shellcheck, "torch stage (every arch) + host-side lint bootstrap; linux+windows"),
     ("GITLEAKS_VERSION", spec_gitleaks, "none (host-side secret-scan bootstrap; linux+windows)"),
     ("OSV_SCANNER_VERSION", spec_osv_scanner, "none (security-audit.sh bootstrap)"),
+    ("SLANG_VERSION", spec_slang, "linux package slang layer (amd64, arm64)"),
+    ("GOOGLETEST_VERSION", spec_googletest, "linux package googletest source layer"),
     ("MOLD_LINUX_VERSION", spec_mold, "none (opt-in linker, fetched on demand)"),
     ("RENOVATE_NODE_VERSION", spec_renovate_node, "none (renovate-local.sh bootstrap; same-major minimum, exact cache)"),
     ("CARGO_AUDIT_VERSION", spec_cargo_audit, "linux package image cargo QA layer"),
@@ -326,6 +338,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("WIX_UI_EXT_VERSION", spec_wix_ui, "windows base scoop layer"),
     ("WIX_FIREWALL_EXT_VERSION", spec_wix_firewall, "windows final stage"),
     ("NSIS_VERSION", spec_nsis, "windows final stage"),
+    *[(pin["version"], spec_scoop(pin["version"]), "windows base scoop layer")
+      for pin in scoop_pins() if pin["version"] not in ("UV_VERSION", "NUGET_VERSION")],
     ("PYTHON_VERSION", spec_python, "linux+windows toolchain CPython builds (same-minor only)"),
     ("VULKAN_VERSION", spec_vulkan, "linux base/sdk + windows scoop layer (+ both windows loader layers when VULKAN_RT_WINDOWS_VERSION moves)"),
     ("GSTREAMER_VERSION", spec_gstreamer, "linux media gstreamer stage (+ android universal)"),
@@ -366,6 +380,7 @@ REPORT: list[tuple[str, Spec]] = [
     ("SQLITE3_WASM_VERSION", spec_sqlite3_wasm),
     # Source builds whose tarball SHA moves with the version.
     ("X265_VERSION", spec_x265),
+    ("LIBVPL_VERSION", spec_libvpl),
     ("DAV1D_VERSION", spec_dav1d),
     ("X264_MESON_BRANCH", spec_x264_meson),
     ("PYTORCH_CUDA_INDEX", spec_pytorch_cuda_index),
@@ -521,6 +536,7 @@ def audit_sha_pairs() -> int:
     holds = read_holds()
     url_paired = url_paired_sha_keys(env)
     src = _spec_sources()
+    scoop_sha = {key for pin in scoop_pins() for key in pin["sha256"]}
     counts = {"specced": 0, "held": 0, "exempt": 0, "url-paired": 0}
     stray: list[str] = []
     for key in sorted(env):
@@ -532,7 +548,7 @@ def audit_sha_pairs() -> int:
             counts["held"] += 1
         elif key in url_paired:
             counts["url-paired"] += 1
-        elif f'"{key}"' in src:
+        elif f'"{key}"' in src or key in scoop_sha:
             counts["specced"] += 1  # a string literal, so a comment naming the key does not count
         else:
             stray.append(key)
@@ -560,6 +576,8 @@ def _parse_args() -> argparse.Namespace:
              "entanglement — expect to fix breakage per library. Deliberate use only.",
     )
     ap.add_argument("--only", default="", help="comma-separated safe keys to restrict --write to; with --write-all, report keys too")
+    ap.add_argument("--approve", default="", help="comma-separated keys the owner approves for this call: past "
+                    "an OWNER_DECIDED lock, or a report-tier key written by --write")
     ap.add_argument(
         "--audit-sha-pairs", action="store_true",
         help="Audit that every *_SHA256/*_SHA512 key in versions.env is either "
@@ -627,24 +645,14 @@ def _report_row(
         print(f"{key:32} {cur:22} {latest:22} up to date")
         return
     if key in holds:
-        note = "HELD (bump:hold in versions.env)"
-        if key == "PROTOC_VERSION":
-            derived = derive_protoc_from_litert_lm(env.get("LITERT_LM_VERSION", ""))
-            if derived:
-                ok = "matches" if derived == cur else f"MISMATCH — set PROTOC_VERSION={derived}"
-                note += f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
+        note = "HELD (bump:hold in versions.env)" + (protoc_held_note(cur, env) if key == "PROTOC_VERSION" else "")
         print(f"{key:32} {cur:22} {latest:22} {note}")
         return
-    marker = "BUMP (--write-all)" if write_all else "NEWER AVAILABLE"
+    marker = "BUMP (--write-all)" if write_all else "BUMP (approved)" if approved(key) else "NEWER AVAILABLE"
     print(f"{key:32} {cur:22} {latest:22} {marker}")
     if key == "LITERT_LM_VERSION":
-        # PROTOC_VERSION is slaved to this pin; nudge with the new tag's derivation.
-        _derived = derive_protoc_from_litert_lm(latest)
-        _hint = "PROTOC_VERSION is SLAVED to this pin (bump:hold) — re-derive when bumping"
-        if _derived:
-            _hint += f"; the new tag's protobuf.cmake wants protoc {_derived}"
-        print(f"  NOTE: {_hint}")
-    if write_all:
+        print(f"  NOTE: {litert_protoc_hint(latest)}")
+    if write_all or (WRITE_MODE and approved(key)):
         # Extras land with the version, or the download gate refuses the stale hash mid-build.
         _record(key, latest, extras, updates)
 
@@ -654,11 +662,15 @@ def _sweep(
     updates: dict[str, str], args: argparse.Namespace, *, report: bool,
 ) -> int:
     """One tier's loop (SAFE and REPORT differ only in row renderer and write switch); returns the lookup-failure count."""
+    global WRITE_MODE
     failures = 0
     for entry in entries:
         key, spec = entry[0], entry[1]
         if only and key not in only:
             continue
+        if report:
+            # A report key fetches its extras only where they are written: --write-all, or --write with its approval.
+            WRITE_MODE = args.write_all or (args.write and approved(key))
         cur = env.get(key, "")
         failed, latest, extras = _lookup(key, spec, cur)
         if failed:
@@ -672,6 +684,7 @@ def _sweep(
 
 
 def _print_manual(env: dict[str, str]) -> None:
+    print_owner_decided(env)
     print("\n-- manual (no reliable programmatic source / deliberate pins) --")
     for key in MANUAL:
         print(f"{key:32} {env.get(key, ''):22} {'-':22} check vendor release notes")
@@ -759,19 +772,15 @@ def main() -> int:
 
     env = read_env()
     holds = read_holds()
-    only = {k.strip() for k in args.only.split(",") if k.strip()}
-    # A report key is selectable only where it is writable, so one key moves without the tier's failures.
-    unknown = only - {k for k, _, _ in SAFE} - ({k for k, _ in REPORT} if args.write_all else set())
-    if unknown:
-        print(f"ERROR: --only keys not in the safe set: {', '.join(sorted(unknown))}", file=sys.stderr)
+    only, refused = selection(args, {k for k, _, _ in SAFE}, {k for k, _ in REPORT})
+    if refused:
+        print(f"ERROR: {refused}", file=sys.stderr)
         return 2
 
     updates: dict[str, str] = {}
     print(f"{'KEY':32} {'CURRENT':22} {'LATEST':22} NOTE")
     print("-" * 100)
     lookup_failures = _sweep(SAFE, env, holds, only, updates, args, report=False)
-    # Only --write-all writes report-tier extras, so --write must not fetch (or fail on) them.
-    WRITE_MODE = args.write_all
     tier_label = "WRITTEN under --write-all" if args.write_all else "bump by hand, one at a time"
     print(f"\n-- report tier ({tier_label} - patches/build entanglement) --")
     lookup_failures += _sweep(REPORT, env, holds, only, updates, args, report=True)

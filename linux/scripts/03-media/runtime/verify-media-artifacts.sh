@@ -11,7 +11,7 @@ case "${1:-}" in
     echo ""
     echo "Stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn,"
     echo "        onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core,"
-    echo "        ffmpeg, gstreamer, libcamera, app-wheels, torch-rocm-wheels, sizes, media-inputs"
+    echo "        ffmpeg, gstreamer, libcamera, app-wheels, torch-chain-wheels, sizes, media-inputs"
     exit 0
     ;;
 esac
@@ -30,7 +30,7 @@ pass_check() {
 
 FAILURES=0
 
-# <dir> <rocm>: one torch and one torchvision +rocm<rocm> wheel that bring no ROCm of their own. docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
+# <dir> <tag>: one torch and one torchvision +<tag> wheel that bring no ROCm and no MKL of their own. docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
 _torch_rocm_wheel_report() {
   python3 -I - "$1" "$2" <<'PY'
 import pathlib
@@ -38,13 +38,14 @@ import re
 import sys
 import zipfile
 
-prefix, rocm = pathlib.Path(sys.argv[1]), sys.argv[2]
+prefix, tag = pathlib.Path(sys.argv[1]), sys.argv[2]
+mkl = re.compile(r"/lib/lib(mkl_|iomp5)")
 bundled = re.compile(r"/lib/lib(amdhip64|hsa-runtime64|amd_comgr|rocblas|hipblas|hipblaslt|MIOpen|rccl|rocsolver|hipsolver|rocsparse|hipsparse|rocfft|hipfft|rocrand|hiprand|roctx64|rocm_smi64|amd_smi|hiprtc|hipfile)[.-]")
 bad = []
 for dist in ("torch", "torchvision"):
     wheels = sorted(prefix.glob(f"{dist}-*.whl"))
-    if len(wheels) != 1 or f"+rocm{rocm}-" not in wheels[0].name:
-        bad.append(f"want one {dist}-<v>+rocm{rocm}-*.whl in {prefix}, found {[w.name for w in wheels] or 'none'}")
+    if len(wheels) != 1 or f"+{tag}-" not in wheels[0].name:
+        bad.append(f"want one {dist}-<v>+{tag}-*.whl in {prefix}, found {[w.name for w in wheels] or 'none'}")
         continue
     with zipfile.ZipFile(wheels[0]) as z:
         names = z.namelist()
@@ -53,11 +54,15 @@ for dist in ("torch", "torchvision"):
     for req in reqs:
         if re.match(r"(rocm|triton|pytorch-triton)", req.lower()):
             bad.append(f"{wheels[0].name} requires {req}: a second ROCm at install time")
+        if re.match(r"(mkl|intel-openmp)", req.lower()):
+            bad.append(f"{wheels[0].name} requires {req}: MKL, which ignores AVX-512 on AMD")
     libs = sorted(n for n in names if bundled.search("/" + n.split("/", 1)[-1]) and n.startswith(f"{dist}/"))
     if libs:
         bad.append(f"{wheels[0].name} bundles {', '.join(libs[:4])}: the image's ROCm must serve them")
+    if any(mkl.search("/" + n.split("/", 1)[-1]) for n in names):
+        bad.append(f"{wheels[0].name} bundles MKL, which ignores AVX-512 on AMD")
     if not any(b.startswith(wheels[0].name) for b in bad):
-        print(f"{wheels[0].name}: no ROCm of its own")
+        print(f"{wheels[0].name}: no ROCm and no MKL of its own")
 for line in bad:
     print("BAD " + line)
 sys.exit(1 if bad else 0)
@@ -410,13 +415,9 @@ case "${STAGE}" in
     fi
     ;;
 
-  torch-rocm-wheels)
+  torch-chain-wheels)
     PREFIX="${PREFIX:-/opt/torch-rocm-wheels}"
-    if [ "${ENABLE_AMD:-false}" != "true" ] || [ "${TARGET_ARCH:-${TARGETARCH:-amd64}}" != "amd64" ]; then
-      echo "SKIP [${STAGE}]: the ROCm torch builds only in the amd64 rocm image"
-      exit 0
-    fi
-    verify_torch_rocm_wheels "${PREFIX}" "${3:?usage: torch-rocm-wheels <prefix> <rocm version>; build-torch-rocm-wheels.sh passes its pin}"
+    verify_torch_rocm_wheels "${PREFIX}" "${3:?usage: torch-chain-wheels <prefix> <local tag>; build-torch-rocm-wheels.sh passes rocm<ROCM_VERSION> or openblas}"
     ;;
 
   armnn)
@@ -460,7 +461,7 @@ case "${STAGE}" in
 
   *)
     echo "ERROR: Unknown verification stage: ${STAGE}" >&2
-    echo "Known stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn, onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core, ffmpeg, gstreamer, libcamera, app-wheels, torch-rocm-wheels, armnn, sizes, media-inputs" >&2
+    echo "Known stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn, onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core, ffmpeg, gstreamer, libcamera, app-wheels, torch-chain-wheels, armnn, sizes, media-inputs" >&2
     exit 1
     ;;
 esac

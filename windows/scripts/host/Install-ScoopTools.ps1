@@ -97,6 +97,52 @@ function Copy-PreseedToScoopCache {
     $global:LASTEXITCODE = 0
 }
 
+<#
+.SYNOPSIS
+    Fails unless the files scoop downloaded for App@Version (its cache, app#version#*) hash exactly to Expected.
+#>
+function Assert-ScoopDownloadSha256 {
+    param(
+        [Parameter(Mandatory)][string]$CacheDir,
+        [Parameter(Mandatory)][string]$App,
+        [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string[]]$Expected
+    )
+    $files = @(Get-ChildItem -LiteralPath $CacheDir -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name.StartsWith("$App#$Version#", [StringComparison]::Ordinal) })
+    if ($files.Count -eq 0) { throw "scoop $App@${Version}: no download in $CacheDir to verify; the pin needs the bytes scoop installed" }
+    $downloaded = foreach ($file in $files) { (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+    $mismatch = @(Compare-Object -ReferenceObject @($Expected.ToLowerInvariant()) -DifferenceObject @($downloaded))
+    if ($mismatch.Count -ne 0) {
+        throw "scoop $App@${Version}: downloaded SHA256 [$(@($downloaded) -join ', ')] is not the pinned [$($Expected -join ', ')] (versions.env)"
+    }
+    Write-Host "scoop $App@${Version}: $($files.Count) download(s) match the pinned SHA256"
+}
+
+<#
+.SYNOPSIS
+    The pins scoop-pins.json names for one entry, read from the environment; a missing or malformed value throws.
+#>
+function Get-ScoopPinValue {
+    param([Parameter(Mandatory)]$Pin)
+    $version = [Environment]::GetEnvironmentVariable($Pin.version)
+    if ([string]::IsNullOrWhiteSpace($version)) { throw "$($Pin.package): $($Pin.version) is empty; Dockerfile.base passes it from versions.env" }
+    $sha = @(foreach ($key in $Pin.sha256) {
+            $value = [string][Environment]::GetEnvironmentVariable($key)
+            if ($value -notmatch '^[0-9a-fA-F]{64}$') { throw "$($Pin.package): $key must be a 64-hex SHA256; got '$value'" }
+            $value
+        })
+    return [pscustomobject]@{ Package = $Pin.package; App = ($Pin.package -split '/')[-1]; Version = $version; Sha256 = $sha }
+}
+
+# Pinned with every download hashed: a floating tool changed under a cached base without a trace (BACKLOG CON305).
+function Install-ScoopPinnedTool {
+    param([Parameter(Mandatory)]$Pin, [Parameter(Mandatory)][string]$CacheDir)
+    $value = Get-ScoopPinValue -Pin $Pin
+    Install-ScoopPackage -Package $value.Package -Version $value.Version
+    Assert-ScoopDownloadSha256 -CacheDir $CacheDir -App $value.App -Version $value.Version -Expected $value.Sha256
+}
+
 # Shared assets sit one level up in the repo layout and beside the script in the flat container mounts.
 $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
 $sharedModulePath = Join-Path $scriptAssetRoot 'modules\WindowsContainerImage.Common.psm1'
@@ -125,6 +171,7 @@ $NinjaVersion = Resolve-ContainerImageValue -Value $NinjaVersion -EnvironmentVar
 $NasmVersion  = Resolve-ContainerImageValue -Value $NasmVersion  -EnvironmentVariable 'NASM_WINDOWS_VERSION'
 
 $TempDir = Initialize-ContainerImageTempDirectory -TempDir $TempDir
+$scoopPins = @(Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'scoop-pins.json') | ConvertFrom-Json)
 
 #region 1. Git (pinned installer)
 function Install-GitExecutable {
@@ -190,7 +237,7 @@ $scoopInstallScript = Join-Path $TempDir 'install-scoop.ps1'
 #endregion
 #region 3. scoop bootstrap + shims
 function Initialize-ScoopBootstrap {
-param([string]$ScoopInstallScript, [string]$ScoopRoot)
+param([string]$ScoopInstallScript, [string]$ScoopRoot, $SevenZipPin, [string]$CacheDir)
 # Hash-pinned because it is executed: a mismatch means scoop revved it, so re-review before bumping.
 $scoopSha = Resolve-ContainerImageValue -EnvironmentVariable 'SCOOP_INSTALLER_SHA256' -DefaultValue ''
 Invoke-DownloadWithRetry -Url 'https://get.scoop.sh' -DestinationPath $scoopInstallScript -Description 'scoop installer script' -ExpectedSha256 $scoopSha
@@ -209,7 +256,7 @@ foreach ($bucket in @('main', 'extras', 'versions')) {
     }
     Invoke-ScoopStep -Description "scoop bucket add $bucket" -Command { scoop bucket add $bucket }.GetNewClosure()
 }
-Install-ScoopPackage -Package 'main/7zip'
+Install-ScoopPinnedTool -Pin $SevenZipPin -CacheDir $CacheDir
 Invoke-ScoopStep -Description 'scoop config use_external_7zip true' -Command { scoop config use_external_7zip true }
 
 # No rust here: Install-RustToolchain.ps1's rustup is the single provider.
@@ -217,7 +264,9 @@ Invoke-ScoopStep -Description 'scoop config use_external_7zip true' -Command { s
 }
 
 $scoopRoot = if ($env:SCOOP) { $env:SCOOP } else { Join-Path $env:USERPROFILE 'scoop' }
-Initialize-ScoopBootstrap -ScoopInstallScript $scoopInstallScript -ScoopRoot $scoopRoot
+$scoopCache = if ($env:SCOOP_CACHE) { $env:SCOOP_CACHE } else { Join-Path $scoopRoot 'cache' }
+Initialize-ScoopBootstrap -ScoopInstallScript $scoopInstallScript -ScoopRoot $scoopRoot -CacheDir $scoopCache `
+    -SevenZipPin ($scoopPins | Where-Object package -eq 'main/7zip')
 #endregion
 #region 4. Vulkan LAN preseed + pinned installs (cmake/vulkan/flutter)
 function Install-PinnedVulkanAndFlutter {
@@ -352,10 +401,7 @@ if ($sslArm64Lib) {
         $global:LASTEXITCODE = 0
         $got = (Get-FileHash -LiteralPath $sslExe -Algorithm SHA256).Hash
         if ($got -ine $sslSha) { throw "sha256 mismatch: got $got, expected $sslSha (this is the hash scoop's own openssl manifest pins for the arm64 asset)" }
-        # Extract with innounp, never run the installer (a silent run exits 0 and installs nothing); declared, not order-dependent.
-        Install-ScoopPackage -Package 'main/innounp'
-
-        # @() and .Count: (Get-Command ...).Source on a null result throws under StrictMode.
+        # Extract with the pinned innounp, never run the installer: a silent run exits 0 and installs nothing.
         $innounp = Get-ScoopInnounpPath
         New-Item -Path $sslArm64Root -ItemType Directory -Force | Out-Null
         # Output logged, never swallowed: a silent failure here looks like success.
@@ -392,6 +438,11 @@ if ($sslArm64Lib) {
 
 }
 
+# Before openssl, whose innosetup manifest would otherwise pull an unpinned innounp.
+foreach ($pin in @($scoopPins | Where-Object package -ne 'main/7zip')) {
+    Install-ScoopPinnedTool -Pin $pin -CacheDir $scoopCache
+}
+
 Install-ScoopArm64OpenSsl -SslManifest $sslManifest -ArmStrict $armStrict
 
 # The x64 installer comes from the same throttled host: a 251 MB single stream ran 3.6 h and then failed (2026-09-30).
@@ -399,16 +450,10 @@ if ($sslManifest) {
     Copy-PreseedToScoopCache -App 'openssl' -Version $sslManifest.version -Url $sslManifest.architecture.'64bit'.url
 }
 
-# Floating: tools the build only invokes; pin one the moment it links into shipped binaries. One call each keeps the retry.
-foreach ($floatingPkg in @('nano', 'cppcheck', 'extras/nsis', 'main/uv', 'main/nuget', 'extras/zlib', 'main/openssl', 'main/pkg-config', 'main/ripgrep')) {
-    Install-ScoopPackage -Package $floatingPkg
-}
+# slproweb deletes superseded installers, so openssl follows the manifest scoop hash-checks; NSIS is the final stage's.
+Install-ScoopPackage -Package 'main/openssl'
 
 Install-ScoopPackage -Package 'main/cmake' -Version $CMakeVersion
-
-# Baked here: their SourceForge downloads flake, and a cached base pays that once instead of every ffmpeg stage.
-Install-ScoopPackage -Package 'main/make'
-Install-ScoopPackage -Package 'main/gawk'
 
 # The installers are already unpacked into the apps dir; the cache would only bloat this layer.
 Write-Host 'Clearing scoop download cache...'

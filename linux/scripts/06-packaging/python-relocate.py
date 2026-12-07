@@ -242,6 +242,35 @@ def elf_findings(tree: Path, exe: Path, readelf: str) -> list[str]:
     return findings
 
 
+def run_path(readelf: str, path: Path) -> tuple[str, list[str]]:
+    """The file's run path tag (RPATH, RUNPATH or empty) and its entries."""
+    done = subprocess.run([readelf, "-d", str(path)], capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        fail(f"readelf cannot read {path}")
+    found = re.findall(r"\((RUNPATH|RPATH)\)\s+Library r(?:un)?path: \[([^\]]*)\]", done.stdout)
+    return (found[0][0], [e for e in found[0][1].split(":") if e]) if found else ("", [])
+
+
+def scrub(args: argparse.Namespace) -> None:
+    """Drop every run path entry not anchored at $ORIGIN from --tree's ELF files; DT_RPATH stays DT_RPATH."""
+    tree = Path(args.tree).resolve()
+    for path in sorted(p for p in tree.rglob("*") if is_elf(p)):
+        tag, entries = run_path(args.readelf, path)
+        keep = [e for e in entries if e.startswith(("$ORIGIN", "${ORIGIN}"))]
+        if keep == entries:
+            continue
+        mode = path.stat().st_mode
+        path.chmod(mode | 0o200)
+        force = ["--force-rpath"] if tag == "RPATH" else []
+        edit = [*force, "--set-rpath", ":".join(keep)] if keep else ["--remove-rpath"]
+        subprocess.run([args.patchelf, *edit, str(path)], check=True)
+        path.chmod(mode)
+        after = run_path(args.readelf, path)
+        if after != ((tag, keep) if keep else ("", [])):
+            fail(f"{path.relative_to(tree)} reads {after} after patchelf, not {tag} {keep}")
+        print(f"scrubbed {path.relative_to(tree)}: {tag} {':'.join(entries)} -> {':'.join(keep) or 'none'}")
+
+
 def build_prefix_of(stdlib: Path) -> str:
     """The build prefix stage recorded in the relocated sysconfigdata."""
     for module in sorted(
@@ -324,7 +353,7 @@ def check(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    """Dispatch the two subcommands."""
+    """Dispatch the three subcommands."""
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     staging = sub.add_parser(
@@ -338,11 +367,12 @@ def main() -> None:
     checking = sub.add_parser("check", help="prove a moved copy of a staged tree runs")
     checking.add_argument("--tree", required=True)
     checking.add_argument("--readelf", default="readelf")
+    scrubbing = sub.add_parser("scrub", help="drop build-host run path entries from a downloaded CPython tree")
+    scrubbing.add_argument("--tree", required=True)
+    scrubbing.add_argument("--readelf", default="readelf")
+    scrubbing.add_argument("--patchelf", default=os.environ.get("KATAGLYPHIS_PATCHELF", "patchelf"))
     args = parser.parse_args()
-    if args.command == "stage":
-        stage(args)
-    else:
-        check(args)
+    {"stage": stage, "check": check, "scrub": scrub}[args.command](args)
 
 
 if __name__ == "__main__":

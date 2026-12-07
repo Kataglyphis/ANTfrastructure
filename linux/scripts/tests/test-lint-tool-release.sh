@@ -74,6 +74,9 @@ _resolve() {
 _resolve_subprocess() {
   ( _resolve "$@" )
 }
+t_case "the default cache is the user cache, never TMPDIR, so a suite's fetch leaves no scratch leftover"
+t_assert_eq "RESOLVED <${D}/xdg/kataglyphis/lint-tools/hadolint-v7.8.9/hadolint>" \
+  "$( (unset HADOLINT_CACHE_DIR; XDG_CACHE_HOME="${D}/xdg" TMPDIR="${D}/tmp" _resolve hadolint) )"
 export SHELLCHECK_CACHE_DIR="${D}/sc cache" ACTIONLINT_CACHE_DIR="${D}/al cache" HADOLINT_CACHE_DIR="${D}/hl cache"
 t_case "archive members and release URL prefixes stay tool-specific"
 for tool in shellcheck actionlint hadolint; do

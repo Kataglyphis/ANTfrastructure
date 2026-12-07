@@ -101,12 +101,12 @@ uv_venv_activate "${VENV_DIR}"
 if [ -n "${DOCS_SOURCE_DIR:-}" ]; then
   HTML_DIR="${DOCS_HTML_DIR:?DOCS_SOURCE_DIR needs DOCS_HTML_DIR, where the site goes}"
   # Warnings are errors: a staged tree starts strict, so a broken link fails the build, not the visitor.
-  "${VENV_DIR}/bin/python" -m sphinx -W --keep-going -b html "${DOCS_SOURCE_DIR}" "${HTML_DIR}"
+  "${VENV_DIR}/bin/python" -m sphinx -W --keep-going -j auto -b html "${DOCS_SOURCE_DIR}" "${HTML_DIR}"
 else
   HTML_DIR="${REPO_ROOT}/docs/_build/html"
   cd "${REPO_ROOT}/docs"
-  # The venv's own interpreter: the image's sphinx-build would run without the theme.
-  make html SPHINXBUILD="${VENV_DIR}/bin/python -m sphinx"
+  # The venv's own interpreter, since the image's sphinx-build lacks the theme; -j auto as its extensions are parallel safe.
+  make html SPHINXBUILD="${VENV_DIR}/bin/python -m sphinx" SPHINXOPTS="-j auto"
 fi
 
 # Without an index, a deploy would publish an empty directory over the live site.

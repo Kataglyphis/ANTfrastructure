@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import bump_versions as bv  # tests patch names on bump_versions; every call reads them through it
 
@@ -23,6 +24,22 @@ def derive_protoc_from_litert_lm(litert_lm_version: str) -> str | None:
     except Exception:  # noqa: BLE001 — advisory only, never abort the sweep
         return None
     return bv.protoc_from_protobuf_cmake(text)
+
+
+def protoc_held_note(cur: str, env: dict[str, str]) -> str:
+    """The held PROTOC_VERSION row's check against the protoc the pinned LiteRT-LM derives."""
+    derived = bv.derive_protoc_from_litert_lm(env.get("LITERT_LM_VERSION", ""))
+    if not derived:
+        return ""
+    ok = "matches" if derived == cur else f"MISMATCH — set PROTOC_VERSION={derived}"
+    return f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
+
+
+def litert_protoc_hint(latest: str) -> str:
+    """PROTOC_VERSION is slaved to LiteRT-LM; the note a newer LiteRT-LM row carries."""
+    hint = "PROTOC_VERSION is SLAVED to this pin (bump:hold) — re-derive when bumping"
+    derived = bv.derive_protoc_from_litert_lm(latest)
+    return hint + (f"; the new tag's protobuf.cmake wants protoc {derived}" if derived else "")
 
 
 def protoc_from_protobuf_cmake(text: str) -> str | None:
@@ -163,6 +180,9 @@ def spec_uv(cur: str) -> SpecResult:
         ]:
             extras[env_key] = bv.asset_sha256("astral-sh/uv", tag, asset, sums=(f"{asset}.sha256",))
         extras["UV_INSTALL_SH_SHA256"] = bv.asset_sha256("astral-sh/uv", tag, "uv-installer.sh")
+        extras["UV_WINDOWS_ZIP_SHA256"] = bv.asset_sha256(
+            "astral-sh/uv", tag, "uv-x86_64-pc-windows-msvc.zip", sums=("uv-x86_64-pc-windows-msvc.zip.sha256",)
+        )
     return v, extras
 
 
@@ -183,6 +203,13 @@ def _same_major_node(cur: str) -> str:
     major = cur.split(".")[0]
     idx = bv.http_json("https://nodejs.org/dist/index.json")
     return next(e["version"].lstrip("v") for e in idx if e["version"].lstrip("v").split(".")[0] == major)
+
+
+def _node_for(key: str, cur: str) -> str:
+    """Node's newest release once the owner approves key's new major, else the newest of the pinned major."""
+    if bv.approved(key):
+        return str(bv.http_json("https://nodejs.org/dist/index.json")[0]["version"]).lstrip("v")
+    return bv._same_major_node(cur)
 
 
 def spec_sccache(cur: str) -> SpecResult:
@@ -216,14 +243,14 @@ def spec_garage(cur: str) -> SpecResult:
 
 
 def spec_node(cur: str) -> SpecResult:
-    v = bv._same_major_node(cur)
+    v = _node_for("NODE_VERSION", cur)
     extras = bv.node_pins(v, ("NODE_AMD64_SHA256", "NODE_ARM64_SHA256")) if v != cur and bv.WRITE_MODE else {}
     return v, extras
 
 
 def spec_renovate_node(cur: str) -> SpecResult:
     """Renovate's own Node: same major only, since Renovate declares engines.node for one major (tool-pins.env)."""
-    v = bv._same_major_node(cur)
+    v = _node_for("RENOVATE_NODE_VERSION", cur)
     keys = ("RENOVATE_NODE_LINUX_X64_SHA256", "RENOVATE_NODE_LINUX_ARM64_SHA256")
     return v, (bv.node_pins(v, keys) if v != cur and bv.WRITE_MODE else {})
 
@@ -430,17 +457,21 @@ def spec_flutter(cur: str) -> SpecResult:
     return v, extras
 
 
+def _wix_latest(pkg: str, key: str, cur: str) -> str:
+    """Same major only unless approved: a WiX major changes the CLI, the authoring model and the licence."""
+    return bv._nuget_pkg_latest(pkg, same_major_as="" if bv.approved(key) else cur)
+
+
 def spec_wix(cur: str) -> SpecResult:
-    # Same major only: a WiX major changes the CLI and authoring model.
-    return bv._nuget_pkg_latest("wix", same_major_as=cur), {}
+    return _wix_latest("wix", "WIX_VERSION", cur), {}
 
 
 def spec_wix_ui(cur: str) -> SpecResult:
-    return bv._nuget_pkg_latest("WixToolset.UI.wixext", same_major_as=cur), {}
+    return _wix_latest("WixToolset.UI.wixext", "WIX_UI_EXT_VERSION", cur), {}
 
 
 def spec_wix_firewall(cur: str) -> SpecResult:
-    return bv._nuget_pkg_latest("WixToolset.Firewall.wixext", same_major_as=cur), {}
+    return _wix_latest("WixToolset.Firewall.wixext", "WIX_FIREWALL_EXT_VERSION", cur), {}
 
 
 def nsis_version_from_tag(tag: str) -> str | None:
@@ -475,10 +506,57 @@ def spec_nsis(cur: str) -> SpecResult:
     return v, extras
 
 
+SCOOP_PINS_PATH = Path(__file__).resolve().parents[2] / "windows" / "scripts" / "host" / "scoop-pins.json"
+
+
+def scoop_pins() -> list[dict]:
+    """windows/scripts/host/scoop-pins.json: each scoop package, its version key and its SHA256 keys in url order."""
+    return json.loads(SCOOP_PINS_PATH.read_text(encoding="utf-8"))
+
+
+def scoop_manifest_assets(manifest: dict) -> list[tuple[str, str]]:
+    """The 64-bit (url, published hash) pairs of a scoop manifest, url fragments dropped, in manifest order."""
+    arch = manifest.get("architecture", {}).get("64bit", {})
+    urls, hashes = arch.get("url", manifest.get("url")), arch.get("hash", manifest.get("hash"))
+    urls, hashes = ([urls], [hashes]) if isinstance(urls, str) else (urls or [], hashes or [])
+    if len(urls) != len(hashes):
+        raise RuntimeError(f"scoop manifest {manifest.get('version')}: {len(urls)} url(s) but {len(hashes)} hash(es)")
+    return [(u.split("#")[0], h) for u, h in zip(urls, hashes, strict=True)]
+
+
+def scoop_asset_sha256(url: str, published: str) -> str:
+    """SHA256 of one download, after it matches the hash scoop's manifest publishes (sha256 unless prefixed)."""
+    algo, want = published.split(":", 1) if ":" in published else ("sha256", published)
+    data = bv.http_bytes(url)
+    if hashlib.new(algo, data).hexdigest() != want.lower():
+        raise RuntimeError(f"{url} does not match the scoop manifest's {algo} {want}")
+    return hashlib.sha256(data).hexdigest()
+
+
+def spec_scoop(version_key: str) -> Callable[[str], SpecResult]:
+    """The current scoop bucket manifest's version, and each download's SHA256 as the pin's extras."""
+    pin = next(p for p in scoop_pins() if p["version"] == version_key)
+    bucket, app = pin["package"].split("/")
+
+    def fn(cur: str) -> SpecResult:
+        manifest = bv.http_json(
+            f"https://raw.githubusercontent.com/ScoopInstaller/{bucket.capitalize()}/master/bucket/{app}.json"
+        )
+        v = manifest["version"]
+        if v == cur or not bv.WRITE_MODE:
+            return v, {}
+        assets = scoop_manifest_assets(manifest)
+        if len(assets) != len(pin["sha256"]):
+            raise RuntimeError(f"scoop {app} {v} downloads {len(assets)} file(s); scoop-pins.json names {len(pin['sha256'])}")
+        return v, {key: scoop_asset_sha256(url, h) for key, (url, h) in zip(pin["sha256"], assets, strict=True)}
+
+    return fn
+
+
 def spec_python(cur: str) -> SpecResult:
-    # Patches only: a minor upgrade is a hand edit of PYTHON_VERSION, and this run then fills its checksum.
-    minor = ".".join(cur.split(".")[:2])
-    tag = bv.gh_latest("python/cpython", pattern=rf"^v{re.escape(minor)}\.\d+$")
+    # Patches only, unless the owner approves a new minor for this call.
+    minor = r"\d+\.\d+" if bv.approved("PYTHON_VERSION") else re.escape(".".join(cur.split(".")[:2]))
+    tag = bv.gh_latest("python/cpython", pattern=rf"^v{minor}\.\d+$")
     v = tag.lstrip("v")
     extras = {}
     if bv.WRITE_MODE:
@@ -640,6 +718,7 @@ def spec_android_sdk(cur: str) -> SpecResult:
     return v, extras
 
 
+_ADOPTIUM_RELEASES = "https://api.adoptium.net/v3/info/available_releases"
 _ADOPTIUM_LATEST = "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?os=windows&architecture=x64&image_type=jdk"
 
 
@@ -653,6 +732,8 @@ def temurin_jdk_zip_url(v: str) -> str:
 def spec_temurin_jdk_windows(cur: str) -> SpecResult:
     """Adoptium's newest GA JDK of the pinned major; the sha256 is the release's .sha256.txt, which must agree with the API."""
     major = cur.split(".")[0]
+    if bv.approved("TEMURIN_JDK_WINDOWS_VERSION"):
+        major = str(bv.http_json(_ADOPTIUM_RELEASES)["most_recent_feature_release"])
     url = _ADOPTIUM_LATEST.format(major=major)
     zips = [a for a in bv.http_json(url) if str(a.get("binary", {}).get("package", {}).get("name", "")).endswith(".zip")]
     if len(zips) != 1:
