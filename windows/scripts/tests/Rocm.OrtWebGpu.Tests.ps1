@@ -76,7 +76,7 @@ Describe 'Build-OnnxFromSource WebGPU: plan and pins (cpu/nvidia never enter the
         $pin = Get-OrtWebGpuPin -Source (Get-OrtWebGpuTestPin)
         $entry = Get-OrtDawnDepsEntry -DepsLine @('#Name;Url;SHA1', $script:OrtDawnRow) -DawnVersion $pin.DAWN_VERSION
         Assert-Equal '514e914f23a0787213c89eed879f74b5e275690d' $entry.Sha1 'ORT''s SHA1'
-        Assert-Equal 'dxc_2026_09_29.zip' $pin.DXC_ASSET 'DXC asset'
+        Assert-Equal 'dxc_2026_11_26.zip' $pin.DXC_ASSET 'DXC asset'
         Assert-Equal 'v1.31.1' (Get-OrtWebGpuTestPin)['ONNXRUNTIME_VERSION'] 'the row above is v1.31.1''s: re-capture it with ORT'
     }
 

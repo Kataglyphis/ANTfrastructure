@@ -45,7 +45,7 @@ Describe 'WindowsWasmOpt.Common' {
 
     It 'reads the repository tool-pins.env by default (single source of truth)' {
       $pin = Get-BinaryenPin -Platform 'linux'
-      $pin.Version | Should -Match '^version_\d+$'
+      $pin.Version | Should -Match '^version_\d+(\.[a-z]+)?$'
       $pin.Sha256 | Should -Match '^[0-9a-f]{64}$'
     }
 

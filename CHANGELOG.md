@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — develop green again: the round's fixtures follow their pins, and a held pin stays held
+
+- The MIGraphX pad-pooling specimen is bound to the Windows pin `92f34981`; its three files are
+  byte-identical to `95672916`'s, so the archive stands and only the manifest and name move.
+- `Rocm.OrtWebGpu` asserts the pinned DXC asset `dxc_2026_11_26.zip`; `Build-ToolchainAll.ps1`'s
+  NuGet fallback is the pin 8.0.0; the binaryen pin test accepts a lettered tag (`version_134.a`).
+- The dependency round moved `quality/dartdoc` to markdown-it-py 4.3.0 past its Renovate hold.
+  The published image carries 4.2.0 and docs render offline against it, so it is back at 4.2.0
+  and moves with the next image publish.
+
 ## 2026-12-07 — Scripts build the versions.env pin, never a literal of their own
 
 - `verify-arg-consistency.sh`'s script scan is fatal now (`01-core/verify_pin_fallbacks.py`):

@@ -1,8 +1,8 @@
 {
   "Repository": "ROCm/AMDMIGraphX",
-  "Commit": "95672916ed289d4be9d230a9be732e1bbad97e8c",
+  "Commit": "92f34981c5fdf2bb6ced168404193b216aab8afe",
   "License": "MIT",
-  "Source": "https://github.com/ROCm/AMDMIGraphX/tree/95672916ed289d4be9d230a9be732e1bbad97e8c",
+  "Source": "https://github.com/ROCm/AMDMIGraphX/tree/92f34981c5fdf2bb6ced168404193b216aab8afe",
   "Files": {
     "src/eliminate_pad.cpp": "4326061bdc6d40518ea3fa5d502d4e6c23961df034cf2af4317c996e29605236",
     "test/eliminate_pad_test.cpp": "31b3bab35d9397553857b4e8b72a872751d6d11cb1acc1ec1f62f0f6adb5b425",

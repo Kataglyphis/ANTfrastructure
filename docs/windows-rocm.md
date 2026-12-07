@@ -1065,7 +1065,8 @@ the host CPU control nor the SDK compilation proves a corrected MIGraphX binary.
 
 ### Explicit zero padding before MaxPool
 
-The pinned `95672916ed289d4be9d230a9be732e1bbad97e8c` optimization
+The pinned `92f34981c5fdf2bb6ced168404193b216aab8afe` optimization (its
+`eliminate_pad` sources are byte-identical to `95672916`'s, so the specimen still holds)
 `eliminate_pad` can fold explicit zero padding into MaxPool's implicit padding.
 For a negative input window, the explicit zero can win the maximum; removing it
 changes the result. Keep explicit pads before both average and max pooling while
