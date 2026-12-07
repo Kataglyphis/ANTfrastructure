@@ -364,6 +364,15 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       its OpenMP build, and consumers' locks must take the chain wheel. No cold build time is measured
       on this host. Done when the benchmark is repeated on a chain-built torch and convolutions do not
       regress.
+
+      **2026-12-07:** in source, not built. `build-torch-rocm-wheels.sh`'s `openblas` flavor builds
+      `torch`/`torchvision` `+openblas` on amd64 without a GPU stack: OpenMP OpenBLAS, oneDNN, OpenMP,
+      a free-threaded twin. Build, wheel and smoke gates guard it
+      (`docs/linux-accelerator-images.md` § The amd64 CPU torch runs on OpenMP OpenBLAS). Left:
+      1. A chain that builds it, with its cold time.
+      2. The benchmark above and a convolution check against the index torch.
+      3. Consumer locks outside the wrapper still take download.pytorch.org's torch.
+      4. CON264's after numbers would mix the new baseline with the new BLAS; measure them apart.
 - [ ] **CON264 — the amd64 baseline is `x86-64-v3`: prepared, not built** [S, ★]. Owner 2026-11-12: raise
       it, tune `generic`, and build nothing until he says go. In the tree: the GCC default on the native,
       cross and Canadian paths, OpenCV's `CPU_BASELINE=AVX2` with its configure check, the smoke's

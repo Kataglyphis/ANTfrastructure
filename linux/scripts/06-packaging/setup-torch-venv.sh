@@ -201,9 +201,17 @@ setup_torch_deps() {
   _install_cv2_runtime_apt
   _install_ffmpeg_runtime_codecs
   _assert_ffmpeg_so_closure
+  install_openblas_torch_runtime
 
   # A cache mount here: wiping it saves nothing and costs sibling arches a re-download.
   _torch_clear_unmounted_apt_lists
+}
+
+# The chain's +openblas torch is never auditwheel-repaired, so the image's libopenblas.so.0 must be the OpenMP build.
+install_openblas_torch_runtime() {
+  compgen -G "${LOCAL_WHEELS_DIR:-/opt/wheels}/torch-*+openblas-*.whl" >/dev/null || return 0
+  apt-get install -y --no-install-recommends libopenblas0-openmp
+  openblas_select_openmp || { echo "ERROR: the +openblas torch would load the pthread OpenBLAS" >&2; exit 1; }
 }
 
 install_riscv64_runtime_libs() {
@@ -295,7 +303,7 @@ setup_torch_app() {
   local host_arch
   host_arch="$(uname -m)"
 
-  # Only riscv64 torch is a local wheel; amd64/arm64 resolve it in uv sync, so gate only riscv64.
+  # Only riscv64 has no index torch to fall back to, so only it stops without a chain wheel.
   if [ "${host_arch}" = "riscv64" ]; then
     install_riscv64_runtime_libs
     if ! compgen -G "/opt/wheels/torch-*.whl" >/dev/null; then

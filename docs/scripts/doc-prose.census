@@ -145,7 +145,7 @@ docs/language-ai.md | long-share | 15.4
 docs/language-ai.md | ids-per-k | 11.9
 docs/language-ai.md | bold-per-k | 6.9
 docs/linux-accelerator-images.md | avg-sentence | 17.6
-docs/linux-accelerator-images.md | long-share | 8.5
+docs/linux-accelerator-images.md | long-share | 8.4
 docs/linux-accelerator-images.md | ids-per-k | 4.8
 docs/linux-accelerator-images.md | bold-per-k | 4.4
 docs/linux-build-basics.md | avg-sentence | 19.2

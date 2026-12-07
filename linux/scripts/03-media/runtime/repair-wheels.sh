@@ -193,8 +193,8 @@ for wheel in "${WHEELS_DIR}"/*.whl; do
     *none-any.whl)
       cp "${wheel}" "${REPAIRED_WHEELS_DIR}/"
       ;;
-    # A repair would graft the image's ROCm into the wheel, a second copy: docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
-    *+rocm*)
+    # A repair would graft the image's ROCm, or this stage's pthread OpenBLAS, into the wheel: docs/linux-accelerator-images.md#the-amd64-cpu-torch-runs-on-openmp-openblas
+    *+rocm* | *+openblas*)
       cp "${wheel}" "${REPAIRED_WHEELS_DIR}/"
       ;;
     *)

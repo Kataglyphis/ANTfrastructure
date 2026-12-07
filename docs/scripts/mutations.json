@@ -68002,8 +68002,8 @@
  {
   "id": "smoke.build-backends-assert-only",
   "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
-  "find": "    assert_tvm_codegen\n    assert_build_backends\n    assert_rocm_torch\n    smoke_summary\n",
-  "replace": "    assert_tvm_codegen\n    assert_rocm_torch\n    smoke_summary\n",
+  "find": "    assert_tvm_codegen\n    assert_build_backends\n    assert_rocm_torch\n    assert_openblas_torch\n    smoke_summary\n",
+  "replace": "    assert_tvm_codegen\n    assert_rocm_torch\n    assert_openblas_torch\n    smoke_summary\n",
   "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
   "why": "the runtime-image gate runs only the assert-only smoke, so without the call there the image can lose setuptools or wheel unseen"
  },
@@ -72690,7 +72690,7 @@
  {
   "id": "wheels.torch-rocm-gate-one-rocm-wheel",
   "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
-  "find": "    if len(wheels) != 1 or f\"+rocm{rocm}-\" not in wheels[0].name:\n",
+  "find": "    if len(wheels) != 1 or f\"+{tag}-\" not in wheels[0].name:\n",
   "replace": "    if not wheels:\n",
   "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
   "why": "a second torch, or one not built for the pinned ROCm, must fail the stage"
@@ -72698,7 +72698,7 @@
  {
   "id": "wheels.repair-skips-rocm",
   "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
-  "find": "    *+rocm*)\n      cp \"${wheel}\" \"${REPAIRED_WHEELS_DIR}/\"\n      ;;\n",
+  "find": "    *+rocm* | *+openblas*)\n      cp \"${wheel}\" \"${REPAIRED_WHEELS_DIR}/\"\n      ;;\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
   "why": "auditwheel repair copies /opt/rocm libraries into the torch wheel, a second ROCm"
@@ -72738,10 +72738,10 @@
  {
   "id": "wheels.torch-rocm-local-version",
   "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
-  "find": "export PYTORCH_BUILD_VERSION=\"${PYTORCH_VERSION}+rocm${ROCM_VERSION:?versions.env pins ROCm}\"",
-  "replace": "export PYTORCH_BUILD_VERSION=\"${PYTORCH_VERSION}\"",
+  "find": "export MAX_JOBS=\"${MAX_JOBS}\" USE_CUDA=0 PYTORCH_BUILD_VERSION=\"${PYTORCH_VERSION}+${tag}\" PYTORCH_BUILD_NUMBER=0",
+  "replace": "export MAX_JOBS=\"${MAX_JOBS}\" USE_CUDA=0 PYTORCH_BUILD_VERSION=\"${PYTORCH_VERSION}\" PYTORCH_BUILD_NUMBER=0",
   "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
-  "why": "without +rocm<ROCM_VERSION> the gates cannot tell the chain torch from a PyPI one"
+  "why": "without +rocm<ROCM_VERSION> or +openblas the gates cannot tell the chain torch from a PyPI one"
  },
  {
   "id": "wheels.torch-rocm-hip-launcher",
@@ -72754,10 +72754,10 @@
  {
   "id": "wheels.torch-rocm-amd64-only",
   "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
-  "find": "    if [ \"${ENABLE_AMD:-false}\" != true ] || [ \"${TARGET_ARCH:-${TARGETARCH:-}}\" != amd64 ]; then\n",
-  "replace": "    if [ \"${ENABLE_AMD:-false}\" != true ]; then\n",
+  "find": "    [ \"${TARGET_ARCH:-${TARGETARCH:-}}\" = amd64 ] || return 0\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
-  "why": "the rocm variant is amd64 only; any other arch must skip, not build"
+  "why": "the chain torch flavors are amd64 only; any other arch must skip, not build"
  },
  {
   "id": "wheels.rocm-gfx-targets-distinct",
@@ -72770,18 +72770,122 @@
  {
   "id": "packaging.rocm-extra-beside-chain-torch",
   "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
-  "find": " || [[ \"${PYTORCH_EXTRA:-}\" == pytorch-rocm* ]]; then\n",
+  "find": " || [ \"$(uname -m)\" != riscv64 ]; then\n",
   "replace": "; then\n",
   "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
-  "why": "the rocm extra's other packages (captum) must still install beside the chain torch"
+  "why": "the amd64 extras' other packages (captum) must still install beside the chain torch"
  },
  {
   "id": "wheels.torch-rocm-driver-verifies-its-build",
   "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
-  "find": "    bash \"$(dirname \"${BASH_SOURCE[0]}\")/../../03-media/runtime/verify-media-artifacts.sh\" torch-rocm-wheels \"${APP_WHEELHOUSE_DIR}\" \"${ROCM_VERSION:?}\"\n",
+  "find": "    bash \"$(dirname \"${BASH_SOURCE[0]}\")/../../03-media/runtime/verify-media-artifacts.sh\" torch-chain-wheels \"${APP_WHEELHOUSE_DIR}\" \"${tag}\"\n",
   "replace": "    true\n",
   "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
-  "why": "the Dockerfile no longer calls the wheel gate, so a driver that skips it ships an unchecked +rocm wheel"
+  "why": "the Dockerfile no longer calls the wheel gate, so a driver that skips it ships an unchecked chain torch"
+ },
+ {
+  "id": "wheels.torch-cpu-flavor-not-on-nvidia",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    elif [ \"${ENABLE_NVIDIA:-false}\" != true ]; then\n",
+  "replace": "    else\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "CON263: the nvidia image keeps download.pytorch.org's CUDA torch; a CPU chain torch there would replace it"
+ },
+ {
+  "id": "wheels.torch-cpu-openmp-openblas-env",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "export USE_ROCM=0 USE_XPU=0 USE_MKLDNN=1 USE_OPENMP=1 OpenBLAS_HOME=/usr/include/x86_64-linux-gnu/openblas-openmp ;;",
+  "replace": "export USE_ROCM=0 USE_XPU=0 ;;",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "CON263: without oneDNN the convolutions regress, and without OpenMP torch and OpenBLAS run two thread pools"
+ },
+ {
+  "id": "wheels.torch-cpu-configure-gate",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "        grep -qx -e \"${line}\" \"${cache}\" 2>/dev/null || { warn \"torch: ${cache} lacks ${line}\"; return 1; }\n",
+  "replace": "        :\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "CON263: a configure that found the pthread OpenBLAS or no oneDNN would ship green"
+ },
+ {
+  "id": "wheels.torch-cpu-build-selects-openmp",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "            openblas_select_openmp || err \"the build image cannot select the OpenMP OpenBLAS\" ;;\n",
+  "replace": "            : ;;\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "CON263: the import check would run the pthread OpenBLAS that Debian ranks first"
+ },
+ {
+  "id": "wheels.torch-chain-gate-mkl-requires",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "        if re.match(r\"(mkl|intel-openmp)\", req.lower()):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "CON263: a Requires-Dist on mkl brings back the BLAS that ignores AVX-512 on AMD"
+ },
+ {
+  "id": "wheels.torch-chain-gate-mkl-bundled",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    if any(mkl.search(\"/\" + n.split(\"/\", 1)[-1]) for n in names):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "CON263: an MKL inside the wheel is the same regression as one beside it"
+ },
+ {
+  "id": "smoke.openblas-torch-blas-info",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    (\"BLAS_INFO=open\" in config,",
+  "replace": "    (True or \"BLAS_INFO=open\" in config,",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "CON263: a torch on MKL is the bug this lane exists to fix"
+ },
+ {
+  "id": "smoke.openblas-torch-openmp-mapped",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    (bool(blas) and all(\"/openblas-openmp/\" in path for path in blas),",
+  "replace": "    (bool(blas),",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "CON263: the pthread OpenBLAS loads silently when the alternative is left at Debian's default"
+ },
+ {
+  "id": "smoke.openblas-torch-skips-all",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    *+openblas) ;;\n",
+  "replace": "    *+openblas-never) ;;\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a smoke that skips the chain torch it should check passes on any BLAS"
+ },
+ {
+  "id": "smoke.openblas-torch-dropped",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    assert_rocm_torch\n    assert_openblas_torch\n",
+  "replace": "    assert_rocm_torch\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "the probe still exists and parses, so a dropped call retires the check silently"
+ },
+ {
+  "id": "packaging.openblas-runtime-selected",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  openblas_select_openmp || { echo \"ERROR: the +openblas torch would load the pthread OpenBLAS\" >&2; exit 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "CON263: the image keeps Debian's pthread OpenBLAS ahead of the OpenMP one the torch was built for"
+ },
+ {
+  "id": "packaging.openblas-runtime-called",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  _assert_ffmpeg_so_closure\n  install_openblas_torch_runtime\n",
+  "replace": "  _assert_ffmpeg_so_closure\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "the helper still exists and parses, so a dropped call ships the pthread OpenBLAS silently"
+ },
+ {
+  "id": "packaging.openblas-select-verified",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  [ \"$(readlink -f \"${ml}/libopenblas.so.0\")\" = \"$(readlink -f \"${ml}/openblas-openmp/libopenblas.so.0\")\" ] || {\n",
+  "replace": "  true || {\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "an alternatives call that silently did nothing must fail, not leave the pthread build linked"
  },
  {
   "id": "lib.usable-cpus-native-quota-caps",

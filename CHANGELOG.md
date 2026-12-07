@@ -19,6 +19,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The amd64 CPU image builds its torch on OpenMP OpenBLAS (CON263, source only)
+
+- `build-torch-rocm-wheels.sh` now has two flavors. `rocm` is unchanged. `openblas` runs on amd64
+  without a GPU stack and builds `torch` and `torchvision` `+openblas` with `BLAS=OpenBLAS`, oneDNN and
+  OpenMP, plus a free-threaded torch twin. Same stage, same per-file binds; `Dockerfile.media` stays 928 lines.
+- `openblas_select_openmp` (`platform.sh`) moves Debian's alternative off the pthread OpenBLAS and
+  fails if the link does not follow. The build stage and `setup-torch-venv.sh` both run it.
+- Gates: the configure cache must show OpenBLAS on libgomp and oneDNN. `verify-media-artifacts.sh
+  torch-chain-wheels` (was `torch-rocm-wheels`) also refuses MKL. `repair-wheels.sh` skips `+openblas`.
+  `smoke-torch-venv.sh assert_openblas_torch` checks the venv. The wrapper keeps the `pytorch-cpu`
+  extra with torch held out. New `test-openblas-torch.sh`; 13 new mutation recipes, 7 updated.
+- Not yet proven: a chain build, its cold time, the benchmark and the convolution check.
+
 ## 2026-12-07 — The amd64 image's cross GCCs get their binutils and target libc (CON329)
 
 - Root cause, read in the local `:latest` `abb3030d`: the package stage starts from the base, so the
