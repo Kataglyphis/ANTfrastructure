@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Text compiled into a C++ program, from one module
+
+- `cmake/EmbedTextFile.cmake` moves here from AccelerANTgine: `kataglyphis_embed_text_file` writes a file as a
+  char array, since MSVC refuses a string literal over 16380 bytes, and embeds CRLF as LF.
+  `test-cmake-embed-text-file.sh` reads the include back byte for byte, with four mutations.
+
 ## 2026-12-07 — One file reader that neither throws nor hangs
 
 - `shared/native/file_read.hpp` (asset `file-read-native`) holds BeschleunigerBallett's fuzz-found guards: a

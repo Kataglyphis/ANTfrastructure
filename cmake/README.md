@@ -44,6 +44,7 @@ rather than an uninitialised checkout.
 | `CPackCommon.cmake` | `kataglyphis_cpack_common` — the CPack *wiring*: generator selection per platform, the architecture-normalised package name, and the NSIS, WiX, DEB and AppImage blocks. A **macro**, because CPack reads `CPACK_*` out of the scope that runs `include(CPack)`. Every per-product value is an argument; `VENDOR` and `WIX_UPGRADE_GUID` are mandatory, the latter because the two consumers it was hoisted from were carrying the *same* MSI upgrade code. On Windows it also installs the DLL closure a build script staged in `KATAGLYPHIS_PACKAGE_DLL_DIR` beside the executables (`kataglyphis_install_package_dlls`), and an arm64 package gets the VC++ runtime without the ARM64EC `vcruntime<ver>_1.dll` (`kataglyphis_arm64_system_runtime_libs`) — [`windows-cross-builds.md`](../docs/windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml). On Linux, `kataglyphis_install_linux_closure` bundles what a clean machine lacks into `lib/<PRIVATE_DIR>` — [`linux-build-basics.md`](../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image) |
 | `CrashDump.cmake` | `kataglyphis_add_crash_dump(<exe>)` — on Windows with cl or clang-cl, compiles a handler into the executable that, when `KATAGLYPHIS_CRASH_DUMP_DIR` is set at run time, writes `<exe>.<pid>.dmp` there for an unhandled exception on any thread, prints the exception and the faulting thread's `module+0xRVA` frames on stderr, and chains to the previous filter so the exit code stays. A Release link also writes a PDB (`/DEBUG /OPT:REF /OPT:ICF`). Not covered: a stack overflow, a crash under ASan (its own report wins) and a process that later replaces the filter — [`failure-modes.md`](../docs/failure-modes.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump) |
 | `Doxygen.cmake` | `enable_doxygen` — configures `Doxyfile.in` from the caller's source dir |
+| `EmbedTextFile.cmake` | `kataglyphis_embed_text_file` — a text file compiled in as `inline constexpr std::string_view`, written as a char array because MSVC refuses a string literal over 16380 bytes; CRLF embeds as LF |
 | `GTestDiscovery.cmake` | `kataglyphis_register_gtest_target` — the one way to register a GoogleTest binary with CTest: `gtest_discover_tests` normally, an `add_test` + explicit-`PATH` fallback where clang-cl discovery dies with `0xc0000135`, and opt-in `WORKING_DIRECTORY`. Includes `GoogleTest` itself |
 | `Hardening.cmake` | `myproject_enable_hardening`; under `MSVC` (which clang-cl sets) it leaves `/CETCOMPAT` off an ARM64 target, whose link refuses it; with GCC or Clang on Linux it turns on PIE and links with `-z relro -z now` (CON294), which `06-packaging/verify-elf-hardening.sh` checks in the package |
 | `InterproceduralOptimization.cmake` | `myproject_enable_ipo` — IPO on when `check_ipo_supported` passes |
@@ -159,6 +160,13 @@ Resolves the pinned appimagetool release for a host arch (the tool runs on the b
 ```text
 Returns a verified appimagetool: -DKATAGLYPHIS_APPIMAGETOOL, else PATH (unless NO_SYSTEM_SEARCH), else the pinned download.
   kataglyphis_provision_appimagetool(<out_var> [DESTINATION <dir>] [VERSIONS_ENV <file>] [NO_SYSTEM_SEARCH])
+```
+
+`cmake/EmbedTextFile.cmake`:
+
+```text
+Writes <variable>.inc into the target's generated include folder; a changed source re-runs the configure.
+  kataglyphis_embed_text_file(<target> <source file> <variable>)
 ```
 
 `cmake/GTestDiscovery.cmake`:

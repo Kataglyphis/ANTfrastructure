@@ -35,11 +35,8 @@ Earlier grooming's warning still applies: **re-derive; do not trust a number her
 ### SH. C++ code BeschleunigerBallett and AccelerANTgine still keep twice, 2026-12-07
 
 Shared so far in `shared/native/`: `install_paths.hpp`, `utf8_path.hpp`, `usable_cpus.hpp`, `file_read.hpp`;
-`GTestDiscovery.cmake` took AccelerANTgine's `PATH` fix. Re-derive before acting.
+`GTestDiscovery.cmake` took AccelerANTgine's `PATH` fix, and `EmbedTextFile.cmake` moved here. Re-derive before acting.
 
-- [ ] **SH1** [S ★★] AccelerANTgine's `cmake/EmbedTextFile.cmake` (`kataglyphis_embed_text_file`, a char array
-      because MSVC refuses a literal over 16380 bytes) is a mechanism in a policy folder. Move it to `cmake/` with
-      a fixture test; BeschleunigerBallett has no embed yet.
 - [ ] **SH2** [M ★★] One MSVC runtime for the whole build: AccelerANTgine's `cmake/MsvcRuntime.cmake` pins every
       target under a directory, while BeschleunigerBallett sets `CMAKE_MSVC_RUNTIME_LIBRARY` in `ProjectOptions.cmake`.
       Merge into one hub module beside the `/MDd` strip.

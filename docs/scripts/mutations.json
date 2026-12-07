@@ -72854,5 +72854,37 @@
   "replace": "    return std::filesystem::exists(path, error) && !error;",
   "test": "bash linux/scripts/tests/test-file-read.sh",
   "why": "A directory or a character device must never reach the open: one reads garbage, the other never ends."
+ },
+ {
+  "id": "lib.embed-text-string-literal",
+  "target": "cmake/EmbedTextFile.cmake",
+  "find": "    \"inline constexpr char @variable@_bytes[] = {\\n@_bytes@'\\\\0' };\\ninline constexpr std::string_view @variable@{ @variable@_bytes, sizeof(@variable@_bytes) - 1 };\\n\"",
+  "replace": "    \"inline constexpr char @variable@_bytes[] = \\\"@_bytes@\\\";\\ninline constexpr std::string_view @variable@{ @variable@_bytes, sizeof(@variable@_bytes) - 1 };\\n\"",
+  "test": "bash linux/scripts/tests/test-cmake-embed-text-file.sh",
+  "why": "MSVC refuses a string literal over 16380 bytes, so the embedded contract must not come back as one."
+ },
+ {
+  "id": "lib.embed-text-crlf",
+  "target": "cmake/EmbedTextFile.cmake",
+  "find": "    REPLACE \"'\\\\x0d','\\\\x0a',\"\n            \"'\\\\x0a',\"",
+  "replace": "    REPLACE \"'\\\\x0d','\\\\x0a',\"\n            \"'\\\\x0d','\\\\x0a',\"",
+  "test": "bash linux/scripts/tests/test-cmake-embed-text-file.sh",
+  "why": "A CRLF checkout must embed the LF text every other lane embeds."
+ },
+ {
+  "id": "lib.embed-text-terminator",
+  "target": "cmake/EmbedTextFile.cmake",
+  "find": "sizeof(@variable@_bytes) - 1 }",
+  "replace": "sizeof(@variable@_bytes) }",
+  "test": "bash linux/scripts/tests/test-cmake-embed-text-file.sh",
+  "why": "The view must end before the array's terminator, or every embedded text gains a NUL."
+ },
+ {
+  "id": "lib.embed-text-row",
+  "target": "cmake/EmbedTextFile.cmake",
+  "find": "    112\n",
+  "replace": "    111\n",
+  "test": "bash linux/scripts/tests/test-cmake-embed-text-file.sh",
+  "why": "A row that is no multiple of a byte's seven characters breaks a char in two."
  }
 ]
