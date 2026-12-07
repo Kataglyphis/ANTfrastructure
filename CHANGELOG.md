@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — a bundle's ORT census matches ORT Web at its root
+
+- `check-ort-provenance.sh`: in bundle mode (G6), the default references were each `_ORT_CENSUS_REFS` entry's `lib/`.
+  `/usr/local/lib/onnxruntime-web` has no `lib/`; its wasm builds sit at its root. So a bundle that staged them
+  with `stage-ort-web.py` got STALE for byte-identical files: OmniAccelerANT's ObservANT package, which now serves
+  `/app/`'s ORT Web on the board (TP-W8.10). A reference without `lib/` is now taken at its root, and an absent one is
+  still no reference. `test-ort-census.sh` covers all three (180 passed). With this script, that package passes its
+  census.
+
 ## 2026-12-07 — the Windows MIGraphX plugin EP gets a contract, the ROCm torch builds its free-threaded twin, DXGI names Intel
 
 - CON314, settling CON256 (e): the contract's AMD plugin section gains a Windows column. `:winamd64-rocm` names

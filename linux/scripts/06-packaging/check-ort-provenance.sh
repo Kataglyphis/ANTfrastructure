@@ -273,7 +273,10 @@ ort_bundle_library_dirs() {
 _ort_census_tree_args() {  # <root> <refs, one per line> <manifests, one per line> [library path, as _ort_census_library_path prints it]
   local d refs="$2" manifests="$3"
   if [ -z "${refs}" ]; then
-    for d in ${_ORT_CENSUS_REFS}; do [ ! -d "${d}/lib" ] || refs+="${d}/lib"$'\n'; done
+    # ORT Web keeps its builds at its root, not in lib/; a bundle that stages them, as a served web app does, matches them there.
+    for d in ${_ORT_CENSUS_REFS}; do
+      if [ -d "${d}/lib" ]; then refs+="${d}/lib"$'\n'; elif [ -d "${d}" ]; then refs+="${d}"$'\n'; fi
+    done
     for d in ${_ORT_CENSUS_MANIFESTS}; do [ ! -f "${d}" ] || manifests+="${d}"$'\n'; done
   fi
   printf '%s\n' --root "$(_ort_host_dir "$1")" --ref-root /
