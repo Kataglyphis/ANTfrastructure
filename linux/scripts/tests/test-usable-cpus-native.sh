@@ -14,8 +14,12 @@ t_native_driver_compile c++17 "${ROOT}/shared/native/tests/usable_cpus_test.cpp"
 
 # One tab-separated line a case, so the driver needs no JSON reader; a new contract case runs without an edit here.
 "${PREFLIGHT_PYTHON:-python3}" -I - "${ROOT}/shared/contracts/usable-cpus.json" >"${work}/cases.tsv" <<'PY'
-import json, sys
-for case in json.load(open(sys.argv[1], encoding="utf-8"))["cases"]:
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as contract:
+    cases = json.load(contract)["cases"]
+for case in cases:
     levels = ["-" if text is None else text for text in case["cpu_max"]]
     print("\t".join([case["name"], str(case["affinity"]), str(case["expect"]["usable"]), *levels]))
 PY
