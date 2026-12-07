@@ -24,7 +24,7 @@
 param(
     [string]$BundleRoot = 'C:\runtime',
     [string]$ZipPath = '',
-    [int]$MinPassed = 22,
+    [int]$MinPassed = 23,
     [switch]$AllowEmptyRun
 )
 
@@ -172,6 +172,15 @@ Invoke-BundleStep 'ORT inference: the Identity model returns its input (CPU EP)'
     Write-Host '   DirectML, printed only:'
     & $py -c $session DmlExecutionProvider 2>&1 | ForEach-Object { Write-Host "     $_" }
     & $py -c $session CPUExecutionProvider
+} $results
+# LAI-H2: the chain GenAI's arm64 wheel honours a JSON schema through llguidance; the tiny model never predicts the
+# schema's one answer, so only a live mask prints 7. Export-Arm64Bundle.ps1 puts both scripts beside this gate.
+Invoke-BundleStep 'GenAI llguidance: schema-constrained generate() on the device' {
+    $out = & $py (Join-Path $PSScriptRoot 'genai-guidance-smoke.py') --fixture (Join-Path $PSScriptRoot 'tiny-genai-model.py') 2>&1
+    $out | ForEach-Object { Write-Host "   $_" }
+    if ($LASTEXITCODE -ne 0 -or -not ($out -match '^genai-guidance-schema-ok 7$')) {
+        throw "GenAI did not honour the schema on the device (exit $LASTEXITCODE): built without USE_GUIDANCE, or the mask or the model load failed"
+    }
 } $results
 Invoke-BundleStep 'cv2 import' { & $py -c "import cv2; print('cv2', cv2.__version__)" } $results
 $ftPython = Join-Path $BundleRoot 'python-freethreaded\python3.*t.exe'

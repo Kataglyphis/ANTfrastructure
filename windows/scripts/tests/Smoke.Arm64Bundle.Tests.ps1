@@ -126,6 +126,12 @@ Describe 'Test-Arm64Bundle: the floor decides the verdict' {
         Assert-Match "& \`$exe -I -c `".*assert not g and d == 1 and 'ARM64' in sys\.version" $script:gateText 'sys._is_gil_enabled(), Py_GIL_DISABLED and the arch marker'
     }
 
+    It 'decodes a JSON schema with the bundle python and fails unless llguidance prints 7 (LAI-H2)' {
+        Assert-Match "Invoke-BundleStep 'GenAI llguidance: schema-constrained generate\(\) on the device' \{" $script:gateText 'a step every bundle runs'
+        Assert-Match "& \`$py \(Join-Path \`$PSScriptRoot 'genai-guidance-smoke\.py'\) --fixture \(Join-Path \`$PSScriptRoot 'tiny-genai-model\.py'\)" $script:gateText 'both scripts travel beside the gate'
+        Assert-Match "-not \(\`$out -match '\^genai-guidance-schema-ok 7\$'\)" $script:gateText 'the exact line, not any output'
+    }
+
     It 'proves every shipped cp3XYt twin with the helper Export-Arm64Bundle.ps1 puts beside it' {
         Assert-Match "Invoke-BundleStep 'free-threaded wheels: every twin loads with the GIL off' \{" $script:gateText 'a step every bundle runs'
         Assert-Match "Find-FirstPath -Root \`$BundleRoot -Name 'wheels-free-threaded', 'wheels-cp314t'" $script:gateText 'the CON91 name first, then the one older bundles carry'

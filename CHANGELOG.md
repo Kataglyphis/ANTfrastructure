@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — the arm64 bundle gate decodes a JSON schema on the device (LAI-H2)
+
+- `Test-Arm64Bundle.ps1` gains the step "GenAI llguidance: schema-constrained generate() on the device". The bundle
+  Python runs `genai-guidance-smoke.py` over the shared tiny model and must print exactly `genai-guidance-schema-ok 7`.
+  The floor rises from 22 to 23 steps. `Export-Arm64Bundle.ps1` puts the smoke script and `tiny-genai-model.py` beside
+  the gate, and the workflow's paths list both.
+- Device evidence: the published bundle (gate run 47818504825, image of 2026-11-24) passed the step on the owner's
+  Snapdragon (Windows 11 ARM64, Python 3.15.2, GenAI 0.19.0). LAI-H2 is done; `docs/language-ai.md` no longer says
+  arm64 has only a byte check.
+- Tests: `Smoke.Arm64Bundle.Tests.ps1` checks the step, the scripts beside the gate and the exact line.
+  `Build.ExportArm64Bundle.Tests.ps1` checks the copied bytes.
+
 ## 2026-12-07 — the Windows MIGraphX plugin EP gets a contract, the ROCm torch builds its free-threaded twin, DXGI names Intel
 
 - CON314, settling CON256 (e): the contract's AMD plugin section gains a Windows column. `:winamd64-rocm` names
