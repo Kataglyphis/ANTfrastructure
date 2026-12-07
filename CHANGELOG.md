@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — a bundle's ORT census matches ORT Web at its root
+
+- `check-ort-provenance.sh`: in bundle mode (G6), the default references were each `_ORT_CENSUS_REFS` entry's `lib/`.
+  `/usr/local/lib/onnxruntime-web` has no `lib/`; its wasm builds sit at its root. So a bundle that staged them
+  with `stage-ort-web.py` got STALE for byte-identical files: OmniAccelerANT's ObservANT package, which now serves
+  `/app/`'s ORT Web on the board (TP-W8.10). A reference without `lib/` is now taken at its root, and an absent one is
+  still no reference. `test-ort-census.sh` covers all three (180 passed). With this script, that package passes its
+  census.
+
 ## 2026-12-07 — Windows media compiles through sccache at the CON229 sites, and FFmpeg gets Intel QSV
 
 - `New-SccacheCompilerShim` moves into the leaf module `WindowsSccacheShim.Build.psm1`, bound per file into
@@ -565,6 +574,7 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
 - The five `dartdoc-build.sh` steps that need the generated tree now return when it is missing,
   even without `errexit`; before, they ran on with an empty path.
 - The Dart sites take it up when their hub pin moves past this commit.
+
 ## 2026-12-06 — The Flet install finds libpython in a full listing, not in a pipe that pipefail breaks
 
 - Fix: `install-flet-build.sh` looked for `libpython3.14.so` with `tar -tzf | grep -m1` under `set -o pipefail`.
@@ -618,11 +628,13 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
   2026-12-05: only improve. `docs/scripts/readme-structure.census` holds each repository's
   `develop` figures over a limit, so no consumer turns red; a figure may not grow past its row.
   [code-quality-tooling.md § README length](docs/code-quality-tooling.md#readme-length-readme-length).
+
 ## 2026-12-05 — one layout in every repository: BACKLOG.md, quality-report.toml, agents-drift
 
 - New: `shared/templates/BACKLOG.md.template` and `shared/templates/quality-report.toml.template`. Seven repositories had no `BACKLOG.md`; four had no `quality-report.toml`, so `agents-drift` could not run there.
 - Changed: [repository-family.md](docs/repository-family.md) § How a repository is laid out. Every repository but the profile page keeps all six files, runs `agents-drift`, and links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md` from its README. The Contributing line names both Renovate routes, the App and the local CLI.
 - Consumer PRs that apply it: BeschleunigerBallett#54, WebDavClient#44, ANThology#10, AssetANT#6, ModelANT#14, jotrockenmitlocken#82, DocumANTation#44. In ANThology the gate found `docs/chat-widgets.md`, a guide on no page of the site.
+
 ## 2026-12-05 — The dartdoc guide parser is back at markdown-it-py 4.2.0, the image's
 
 - #527 moved `quality/dartdoc` and `dartdoc-guides.requirements.txt` to markdown-it-py 4.3.0 while the
@@ -1042,6 +1054,7 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
   skips and the site stays as it was. Three failed job reads in a row fail it. The tip and job reads share one
   retry helper. Default empty, so no caller changes. `test-await-green-runs.sh` (71 assertions) and
   `test-docs-site.sh` hold it; five new mutation recipes bite, and three older ones follow the script.
+
 ## 2026-12-01 — the badge block is one README line; Build labels keep their platform
 
 - `verify_readme_length.py` counts the generated block between the `readme-badges` markers as one line and
@@ -1701,6 +1714,7 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
   and `test-python-app-bundle-license.sh`. Twenty-two `packaging.*` recipes, each seen to bite under WSL.
   `docs/failure-modes.md` records the symptom. BACKLOG CON256 (i)/(j) is fixed in source, and (k) records the
   module's empty RUNPATH entry. Not yet run in a rocm image.
+
 ## 2026-11-27 — the backlog reads the published images: CON283 done, CON238, CON264, CON79 and CON99 advanced
 
 - `:latest` `abb3030d…` and `:latest-rocm` `4de019ad…` replace the backlog's digest baseline; both passed all six
@@ -2165,6 +2179,7 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
   dlopens pass; OmniAccelerANT's NVIDIA AppImage failed on the missing `libonnxruntime.so.1` after its TAR and DEB
   passed. The versioned soname stays the default for every other caller, and only the two core names are accepted.
   A host-independent NVIDIA fixture and two packaging mutations hold it.
+
 ## 2026-11-25 — CPack's NSIS setups compress with zlib
 
 - The released NSIS setups of AccelerANTgine v0.0.3 and BeschleunigerBallett v1.6.0 carry NSIS's CPL-1.0 LZMA
