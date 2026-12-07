@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — GenAI for Android, built against the stage's ORT (LAI-H6)
+
+- The android-onnx stage builds GenAI with llguidance against the Android ORT it just built
+  (`03-media/build/onnxruntime/android/build-genai-android.sh`). It uses the desktop GenAI's pins, verified, and
+  llguidance's lock gets the hub's security bumps, checked again after the build. The library, its two headers and
+  its licence texts land in `ONNXRUNTIME_ROOT_ANDROID`, so the Android payload carries them. The stage fails when
+  the library exports no `OgaCreateModel`.
+- Every Android library stage mounts `shared/upstream/llguidance`, so the five stages stay identical.
+- No chain has built it yet; the next one proves it.
+
 ## 2026-12-07 — Windows ROCm takes the multiarch tarball, and the Linux ROCm torch layer binds its closure per file
 
 - Owner decision: `ROCM_WINDOWS_GFX_FAMILY` moves gfx120X-all → `multiarch` at 10.2.0
