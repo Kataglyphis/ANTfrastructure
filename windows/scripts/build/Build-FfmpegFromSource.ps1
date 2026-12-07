@@ -21,8 +21,8 @@ Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name '
 
 $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $PSScriptRoot
 
-$FfmpegVersion = Get-SourceBuildVersion -Value $FfmpegVersion -EnvironmentVariables @('FFMPEG_VERSION') -DefaultValue 'n9.0.2'
-$ffmpegSha256 = Get-SourceBuildVersion -EnvironmentVariables @('FFMPEG_SHA256') -DefaultValue 'cb3432eba99ce67f4ef6381c2fdbc0483d796f9e36d16c2b0cc0b7f9a71b46e8'
+$FfmpegVersion = Get-SourceBuildVersion -Value $FfmpegVersion -EnvironmentVariables @('FFMPEG_VERSION') -DefaultValue 'n9.1'
+$ffmpegSha256 = Get-SourceBuildVersion -EnvironmentVariables @('FFMPEG_SHA256') -DefaultValue '323e137b4e43ea88e7dd545105b7d48cdf76ff268633417a496aa297e1549cee'
 $prefix = Join-Path $InstallDir 'ffmpeg'
 $ffmpegDir = Join-Path $prefix 'bin'
 

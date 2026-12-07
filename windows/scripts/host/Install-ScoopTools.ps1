@@ -143,7 +143,7 @@ Sync-ContainerProcessPath -AdditionalPaths @(
 function Get-PinnedGitPlan {
 param([string]$TempDir, [string]$GitInstallerUrl)
 # Derived from GIT_VERSION so the pin cannot drift in a default; .windows.1 covers normal releases.
-$gitVer = Resolve-ContainerImageValue -EnvironmentVariable 'GIT_VERSION' -DefaultValue '2.56.0'
+$gitVer = Resolve-ContainerImageValue -EnvironmentVariable 'GIT_VERSION' -DefaultValue '2.56.1'
 $GitInstallerUrl = Resolve-ContainerImageValue -Value $GitInstallerUrl -EnvironmentVariable 'GIT_INSTALLER_URL' `
     -DefaultValue "https://github.com/git-for-windows/git/releases/download/v$gitVer.windows.1/Git-$gitVer-64-bit.exe"
 

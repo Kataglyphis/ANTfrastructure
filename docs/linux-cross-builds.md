@@ -1377,7 +1377,7 @@ untested while the dead knob had a suite of its own.
 
 ### IREE (Linux lane)
 
-IREE (`IREE_VERSION` in versions.env, currently v3.13.0) ships 3-arch in the
+IREE (`IREE_VERSION` in versions.env) ships 3-arch in the
 media image since 2026-07-14, with a deliberately split strategy per arch.
 
 No arch installs an upstream wheel: PyPI ships `iree-base-{compiler,runtime}`

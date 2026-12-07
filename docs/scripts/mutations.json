@@ -7498,7 +7498,7 @@
  },
  {
   "id": "version-snapshot.sync-unquotes-once",
-  "target": "docs/scripts/sync_versions.py",
+  "target": "docs/scripts/pin_rewrite.py",
   "find": "        return value[1:-1]",
   "replace": "        return value",
   "test": "bash linux/scripts/tests/test-version-snapshot.sh",
@@ -7506,7 +7506,7 @@
  },
  {
   "id": "version-snapshot.sync-writes-only-on-change",
-  "target": "docs/scripts/sync_versions.py",
+  "target": "docs/scripts/pin_rewrite.py",
   "find": "    if not dry_run and changed:",
   "replace": "    if not dry_run:",
   "test": "bash linux/scripts/tests/test-version-snapshot.sh",
@@ -72302,5 +72302,61 @@
   "replace": "#else\n    return std::nullopt;",
   "test": "bash linux/scripts/tests/test-utf8-path.sh",
   "why": "On a UTF-8 platform every path has a narrow name; none would make every open fail."
+ },
+ {
+  "id": "version-bump.only-selects-report-keys",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "        if only and key not in only:\n",
+  "replace": "        if only and (report or key not in only):\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "--only skipped every report key, so moving CUDA meant writing the whole tier, LiteRT-LM's failing lookup included"
+ },
+ {
+  "id": "version-bump.only-report-keys-need-write-all",
+  "target": "docs/scripts/bump_versions.py",
+  "find": " - ({k for k, _ in REPORT} if args.write_all else set())",
+  "replace": " - {k for k, _ in REPORT}",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a report key under --write would be silently skipped; it must be refused like any unknown key"
+ },
+ {
+  "id": "version-snapshot.resolve-value-fallback-is-a-pin",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "            return _resolve_value_default(line, versions)\n",
+  "replace": "            return None\n",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "Install-Tensorrt.ps1 kept CUDA 13.4 and Install-ScoopTools.ps1 git 2.56.0 after their pins moved; no gate read that shape"
+ },
+ {
+  "id": "version-snapshot.resolve-value-reads-windows-aliases",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "    pins = {**versions, **{alias: transform_value(versions[key], tf)\n                           for alias, (key, tf) in _ARG_NAME_ALIASES_WINDOWS.items() if key in versions}}\n",
+  "replace": "    pins = versions\n",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "CUDA_VERSION_MAJOR_MINOR is an alias, not a versions.env key; without it the TensorRT fallback is never checked"
+ },
+ {
+  "id": "version-snapshot.empty-fallback-stays-empty",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "    if not m.group(2) or m.group(1) not in pins:\n",
+  "replace": "    if m.group(1) not in pins:\n",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "an empty fallback makes the script demand the pin from the environment; filling it hides a missing build arg"
+ },
+ {
+  "id": "rocm-stack.rocmlir-pin-held-to-requirements",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "grep -F \"ROCm/rocmlirTriton@${MIGRAPHX_ROCMLIR_COMMIT} \" \"${work}/source/requirements.txt\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-requirement-pins.sh",
+  "why": "the rocMLIR pin was the one fetched dependency never compared with MIGraphX's requirements.txt, so a ROCm bump could pair a stale rocMLIR"
+ },
+ {
+  "id": "lib.walks-skip-agent-worktrees",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": " '*/.claude/worktrees/*'\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "an agent's git worktree under .claude/worktrees is another checkout; cmake-format graded its 11 files and failed the hub's preflight"
  }
 ]

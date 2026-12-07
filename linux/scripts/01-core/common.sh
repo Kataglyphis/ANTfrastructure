@@ -229,7 +229,7 @@ llvm_release_version() {
     return 0
   fi
   case "${version}" in
-    23) printf '%s' "23.1.5" ;;
+    23) printf '%s' "23.1.7" ;;
     22) printf '%s' "22.1.8" ;;
     *) printf '%s' "${version}.1.0" ;;
   esac

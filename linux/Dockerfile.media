@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 # Media libraries layer; cache-id keying: docs/build-cache-tiers.md#13-cache-mount-ids-and-source-checkouts
 
 # Safety-net defaults; the orchestrator passes versions.env values via append_version_build_args.
@@ -463,7 +463,7 @@ ARG TARGET_ARCH
 # Without these ARGs the source build ignores versions.env and riscv64 cannot follow a pin bump.
 ARG PYTORCH_VERSION=v2.14.1
 ARG TORCHVISION_VERSION=v0.29.1
-ARG IREE_VERSION=v3.13.0
+ARG IREE_VERSION=v3.14.0
 # 1 builds the riscv64 torch twin here; the final RUN's store check reads the same knob.
 ARG FT_TORCH_TWIN=1
 

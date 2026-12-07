@@ -180,10 +180,10 @@ This block is generated from the Dockerfiles and setup scripts by `python3 docs/
 
 | Target | Source-controlled defaults |
 | --- | --- |
-| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.5, GCC 16, CMake 4.5.1, Vulkan SDK 1.4.363.0 |
-| Android layer | Android SDK 15859902, NDK 30.0.16248370, CMake 4.1.2 |
+| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.7, GCC 16, CMake 4.5.1, Vulkan SDK 1.4.363.1 |
+| Android layer | Android SDK 17093898, NDK 30.0.16248370, CMake 4.1.2 |
 | Webserver image | Ubuntu 26.04 |
-| Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.363.0, GStreamer 1.29.2, CUDA 13.4.3, ONNX Runtime v1.31.1 |
+| Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.363.1, GStreamer 1.29.2, CUDA 13.5.0, ONNX Runtime v1.31.1 |
 <!-- generated:version-snapshot:end -->
 
 ## Tag naming
@@ -316,18 +316,18 @@ assembly in both native and cross flows.
 | Cross-build | Multi-arch cross toolchain (amd64, arm64, riscv64) | ✔️ |
 | Cross-build | Digest-pinned stage handoff | ✔️ |
 | Cross-build | Runtime packaging via QEMU/binfmt | ✔️ |
-| GPU acceleration | NVIDIA CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda -->, cuDNN, TensorRT | ✔️ |
+| GPU acceleration | NVIDIA CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, cuDNN, TensorRT | ✔️ |
 | GPU acceleration | DirectML (Windows, vendor-agnostic — ONNX Runtime + GenAI DML EP) | ✔️ |
 | GPU acceleration | AMD MIGraphX | ✔️ |
-| GPU acceleration | Vulkan SDK <!-- generated:vulkan -->1.4.363.0<!-- /generated:vulkan --> | ✔️ |
+| GPU acceleration | Vulkan SDK <!-- generated:vulkan -->1.4.363.1<!-- /generated:vulkan --> | ✔️ |
 | Media | ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
 | Media | GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer -->, OpenCV <!-- generated:opencv -->5.0.0<!-- /generated:opencv -->, LiteRT | ✔️ |
 | Media | libcamera, FFmpeg | ✔️ |
-| Compiler | GCC <!-- generated:gcc -->16.2.0<!-- /generated:gcc -->, LLVM/Clang <!-- generated:llvm -->23.1.5<!-- /generated:llvm --> | ✔️ |
+| Compiler | GCC <!-- generated:gcc -->16.2.0<!-- /generated:gcc -->, LLVM/Clang <!-- generated:llvm -->23.1.7<!-- /generated:llvm --> | ✔️ |
 | Language runtime | Python <!-- generated:python -->3.15.2<!-- /generated:python -->, Node.js <!-- generated:node -->26.14.0<!-- /generated:node --> | ✔️ |
-| Android | SDK <!-- generated:android_sdk -->15859902<!-- /generated:android_sdk -->, NDK <!-- generated:android_ndk -->30.0.16248370<!-- /generated:android_ndk --> | ✔️ |
-| Windows | MSVC Build Tools, CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda -->, GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer --> | ✔️ |
-| Windows | Vulkan SDK <!-- generated:vulkan -->1.4.363.0<!-- /generated:vulkan -->, ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
+| Android | SDK <!-- generated:android_sdk -->17093898<!-- /generated:android_sdk -->, NDK <!-- generated:android_ndk -->30.0.16248370<!-- /generated:android_ndk --> | ✔️ |
+| Windows | MSVC Build Tools, CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer --> | ✔️ |
+| Windows | Vulkan SDK <!-- generated:vulkan -->1.4.363.1<!-- /generated:vulkan -->, ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
 | Windows-on-ARM | Cross-built **artifact bundle** (`:winarm64` labels a `windows/amd64` image; publishing: [above](#the-architecture-summary-agentsmd-carried)): media + inference measured at runtime parity with amd64 on 2026-08-26 (statically verified only; HEAD carries unvalidated changes since). **CUDA/cuDNN and HailoRT cross-built since 2026-09-20/21 (#176 + Phase 3: arm64 toolkit payload, ORT CUDA EP, GenAI CUDA, OpenCV CUDA modules, TVM CUDA, `libhailort.dll` + `hailortcli`, all 0xAA64; running them needs an arm64 device).** Not included: classic TensorRT, TAPPAS, the pyhailort wheel, the TVM/IREE compilers, LiteRT-LM, the torch app. [Details](windows-cross-builds.md) | ✔️ |
 
 **Legend:** ✔️ completed · 🔶 in progress · ❌ not started

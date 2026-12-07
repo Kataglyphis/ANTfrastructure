@@ -40,9 +40,9 @@ COPY windows\scripts\host\Install-Vs.ps1 C:\temp\scripts\
 RUN & 'C:\temp\scripts\Install-Vs.ps1' -TempDir $env:TEMP_DIR
 
 # Pins are ARGs declared right above their consumer: every RUN after an ARG keys its cache on it, and a Linux-only versions.env edit must not re-pay these layers.
-ARG VULKAN_VERSION=1.4.363.0
+ARG VULKAN_VERSION=1.4.363.1
 ARG CMAKE_VERSION=4.5.1
-ARG LLVM_WINDOWS_VERSION=23.1.5
+ARG LLVM_WINDOWS_VERSION=23.1.7
 ARG NINJA_WINDOWS_VERSION=1.13.2
 ARG NASM_WINDOWS_VERSION=3.02
 # Pinned for a feature gate (below v0.16.0 the multilevel chain is silently ignored); see docs/windows-build-resources.md § Persistent compile cache (sccache).

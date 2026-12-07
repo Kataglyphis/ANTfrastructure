@@ -248,7 +248,7 @@ _set_answer "${ROOT}/linux/scripts/image_acceptance_local.py" "'wrong'"
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed"
 t_assert_contains "${out}" "image_acceptance_local.py"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 t_assert_contains "${out}" "rc=1"
 _set_answer "${ROOT}/linux/scripts/image_acceptance_local.py" 42
 
@@ -258,7 +258,7 @@ for storage_target in linux/scripts/preserve-consumer-sources.py linux/scripts/r
   out="$(_run)"
   t_assert_contains "${out}" "ty quality gate failed"
   t_assert_contains "${out}" "${storage_target}"
-  t_assert_contains "${out}" "invalid-return-type"
+  t_assert_contains "${out}" "invalid-explicit-return"
   t_assert_contains "${out}" "rc=1"
   _set_answer "${ROOT}/${storage_target}" 42
 done
@@ -305,7 +305,7 @@ printf 'from playwright.sync_api import Page\ndef title(page: Page) -> int:\n   
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
 t_assert_contains "${out}" "flutter_capture_console_errors.py"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 t_assert_contains "${out}" "rc=1"
 printf 'from playwright.sync_api import Page\ndef title(page: Page) -> str:\n    return page.title()\n' > "${ROOT}/linux/webserver/scripts/flutter_capture_console_errors.py"
 
@@ -313,7 +313,7 @@ t_case "a return type mismatch fails the strict gate"
 _set_answer "${ROOT}/docs/scripts/subject.py" '"wrong"'
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 t_assert_contains "${out}" "rc=1"
 
 t_case "a verifier type mismatch is inside the strict scope"
@@ -370,7 +370,7 @@ printf 'def answer(value: int) -> int:\n    return "wrong"\n' > "${ROOT}/linux/s
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
 t_assert_contains "${out}" "renovate_pep_git.py"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 t_assert_contains "${out}" "rc=1"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/renovate_pep_git.py"
 
@@ -387,7 +387,7 @@ printf 'def answer(value: int) -> int:\n    return "wrong"\n' > "${ROOT}/linux/s
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
 t_assert_contains "${out}" "renovate_uv_exports.py"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/renovate_uv_exports.py"
 
 t_case "native acceptance and Cargo helper staging remain in strict types and public annotations"
@@ -587,7 +587,7 @@ _set_answer "${ROOT}/windows/scripts/certificates/typed_subject.py" '"wrong"'
 out="$(_run)"
 t_assert_contains "${out}" "ty Windows gate failed (exit 1)"
 t_assert_contains "${out}" "rc=1"
-t_assert_grep "${ROOT}/logs/code-quality/ty-windows-gate.txt" 'invalid-return-type'
+t_assert_grep "${ROOT}/logs/code-quality/ty-windows-gate.txt" 'invalid-explicit-return'
 _set_answer "${ROOT}/windows/scripts/certificates/typed_subject.py" 42
 
 t_case "a missing public return annotation outside the focused list fails the full Ruff report"
@@ -611,7 +611,7 @@ printf 'def answer() -> int:\n    return "wrong"\n' > "${ROOT}/linux/scripts/new
 git -C "${ROOT}" add -- linux/scripts/new_unscoped_quality.py
 out="$(_run)"
 t_assert_contains "${out}" "Linux Python report failed (exit 1)"
-t_assert_grep "${ROOT}/logs/code-quality/ty-linux.txt" 'invalid-return-type'
+t_assert_grep "${ROOT}/logs/code-quality/ty-linux.txt" 'invalid-explicit-return'
 t_assert_contains "${out}" "rc=1"
 _set_answer "${ROOT}/linux/scripts/new_unscoped_quality.py" 42
 
@@ -620,7 +620,7 @@ printf 'def answer() -> int:\n    return "wrong"\n' > "${ROOT}/windows/scripts/n
 git -C "${ROOT}" add -- windows/scripts/new_unscoped_quality.py
 out="$(_run)"
 t_assert_contains "${out}" "Windows Python report failed (exit 1)"
-t_assert_grep "${ROOT}/logs/code-quality/ty-windows.txt" 'invalid-return-type'
+t_assert_grep "${ROOT}/logs/code-quality/ty-windows.txt" 'invalid-explicit-return'
 t_assert_contains "${out}" "rc=1"
 _set_answer "${ROOT}/windows/scripts/new_unscoped_quality.py" 42
 

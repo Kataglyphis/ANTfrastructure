@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 
 # The chain's only floating external base, pinned by manifest-list digest; refresh UBUNTU_DIGEST with UBUNTU_VERSION.
 ARG UBUNTU_VERSION=26.04
@@ -6,7 +6,7 @@ ARG UBUNTU_DIGEST=sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5
 FROM ubuntu:${UBUNTU_VERSION}@${UBUNTU_DIGEST}
 
 ARG TARGETARCH
-ARG VULKAN_VERSION=1.4.363.0
+ARG VULKAN_VERSION=1.4.363.1
 ARG USE_FAST_UBUNTU_MIRROR=false
 ARG FAST_UBUNTU_MIRROR_URL=https://archive.ubuntu.com/ubuntu/
 ARG FAST_UBUNTU_PORTS_MIRROR_URL

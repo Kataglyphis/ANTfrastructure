@@ -40,6 +40,7 @@ SCENARIOS = {
     "write": ([("BUMP_VERSION", spec("2.0.0", {"BUMP_SHA256": "b" * 64}), "fake layer"),
                ("HELD_VERSION", spec("3.0.0"), "fake layer")], [], []),
     "report": ([], [("REPORTED_VERSION", spec("5.0.0", {"REPORTED_SHA256": "r" * 64}))], []),
+    "report-only": ([], [("PICKED_VERSION", spec("5.0.0")), ("BROKEN_VERSION", spec("9.0.0", boom=True))], []),
     "unclassified": ([], [], ["MANUAL_VERSION"]),
     "nowrite": ([("UP_VERSION", spec("1.0.0"), "fake layer")], [], []),
     "boom-nowrite": ([("UP_VERSION", spec("1.0.0", boom=True), "fake layer")], [], []),
@@ -214,6 +215,19 @@ t_assert_contains "${_write_all}" "WRITTEN under --write-all" "and the tier head
 t_assert_contains "$(cat "${_fx}")" "REPORTED_VERSION=5.0.0" "the report key is written"
 t_assert_contains "$(cat "${_fx}")" "REPORTED_SHA256=rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" \
   "with its paired SHA in the same pass"
+
+t_case "--write-all --only writes the named report key and never looks up the others"
+_fx="$(_fixture report_only <<'ENV'
+PICKED_VERSION=1.0.0
+BROKEN_VERSION=1.0.0
+ENV
+)"
+_out="$(_bv report-only "${_fx}" --write-all --only PICKED_VERSION)"
+t_assert_eq "0" "$(_rc_of "${_out}")" "an unnamed report key that would fail its lookup must not fail the run: ${_out}"
+t_assert_contains "$(cat "${_fx}")" "PICKED_VERSION=5.0.0" "the named report key is written"
+t_assert_contains "$(cat "${_fx}")" "BROKEN_VERSION=1.0.0" "the unnamed one stays as it was"
+_out="$(_bv report-only "${_fx}" --write --only BROKEN_VERSION)"
+t_assert_eq "2" "$(_rc_of "${_out}")" "without --write-all a report key is still not a --only key"
 
 t_case "the coverage self-audit prints an untiered key under UNCLASSIFIED while SHA and renovate-annotated keys stay quiet"
 _fx="$(_fixture unclassified <<'ENV'

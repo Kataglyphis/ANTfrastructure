@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 
 ARG BASE_IMAGE=local/kataglyphis:compiler
 # hadolint ignore=DL3006
@@ -15,8 +15,8 @@ ARG BUILD_TYPE=Release
 ARG BUILD_MODE=native
 # Divides usable RAM so --parallel-archs builds don't collectively overcommit the host.
 ARG BUILD_MEM_DIVISOR=1
-ARG VULKAN_VERSION=1.4.363.0
-ARG LLVM_RELEASE=23.1.5
+ARG VULKAN_VERSION=1.4.363.1
+ARG LLVM_RELEASE=23.1.7
 ARG TARGET_ARCH
 ARG TARGETARCH
 ARG TARGETPLATFORM

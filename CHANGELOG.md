@@ -19,6 +19,32 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The heavy pins move: CUDA 13.5, TensorRT 11.5, LLVM 23.1.7, ROCm 10.2
+
+- CUDA 13.5.0 with cuDNN 9.29, TensorRT 11.5.0.63 and `TENSORRT_LINUX_CUDA=13.5`. Both apt
+  repos (x86_64, sbsa) serve `11.5.0.63-1+cuda13.5`; `TENSORRT_ZIP_SHA256` is measured from the
+  full 1,988,739,155-byte Windows zip. The stale "stage the zip by hand" comments now describe the
+  download that `Install-Tensorrt.ps1` already does.
+- LLVM 23.1.7 on both lanes; `LLVM_COMMIT` is the peeled tag, the Windows source and aarch64
+  archive digests come from the release assets, and both AArch64 patches still apply.
+- ROCm 10.2 with MIGraphX 2.19.0 (tag `rocm-10.2`) and the rocMLIR commit its requirements name;
+  the Windows `TORCH_ROCM_WINDOWS_*` wheels move to 10.2.0, self-measured.
+- FFmpeg n9.1, OpenVINO 2026.5.0, ArmNN v26.12 with ACL v53.3.3, IREE v3.14.0, vvdec v3.3.0,
+  ml-dtypes 0.7.0, cloudpickle 3.1.3, binaryen `version_134.a`, Vulkan 1.4.363.1, Temurin
+  21.0.13.1+2, Android cmdline-tools 17093898, DXC, llama.cpp b13043, sqlite3-wasm, WebDAV client.
+- Tools: ty 0.0.115 (one new finding fixed in code), Renovate CLI 44.264.1, nerdctl 2.4.3, the
+  Dockerfile frontend 1.29.0, blackbox-exporter v0.30.0, markdown-it-py 4.3.0, Python 3.15 in the
+  Ansible lane.
+- Held, with the reason: PyTorch 2.15 ships no `cu130` wheel and torchvision 0.29.2 no win_arm64
+  wheel; OpenCV 5.1.0 breaks seven of our patches on both lanes; DeepStream 9.2 has no SBSA
+  container on NGC yet; LiteRT-LM 0.20 dropped the WebGPU DLLs we ship; ORT and GenAI still have no
+  upstream source.
+- `bump_versions.py --write-all --only` may name report keys. `sync_versions.py` now holds
+  `Resolve-ContainerImageValue` fallbacks to the pins, aliases included, and leaves empty ones
+  empty; it found `GIT_VERSION` and the TensorRT CUDA line stale. The MIGraphX build checks the
+  rocMLIR commit against MIGraphX's requirements, and a suite fails any fetched dependency that
+  skips that check.
+
 ## 2026-12-07 — One C++ header turns a path into UTF-8 in every consumer
 
 - `shared/native/utf8_path.hpp` (asset `utf8-path-native`) holds BeschleunigerBallett's

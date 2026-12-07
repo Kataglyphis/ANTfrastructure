@@ -19,7 +19,7 @@ The three stage tags live in a separate, private package,
 ([§ Stage images](#stage-images-a-private-package)). `:latest-nvidia` and its
 `-<arch>` wrappers stay in the public package.
 
-- `linux/Dockerfile.nvidia`: CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda -->, cuDNN <!-- generated:cudnn -->9.27.0.42<!-- /generated:cudnn -->, TensorRT <!-- generated:tensorrt -->11.4.0.106<!-- /generated:tensorrt --> (amd64, [§ TensorRT 11](#tensorrt-11)), NCCL, cuBLAS/cuSPARSE/cuFFT, NVTX. The chain's `gpu` stage, after `:cross-sdk-<arch>`.
+- `linux/Dockerfile.nvidia`: CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, cuDNN <!-- generated:cudnn -->9.29.0.40<!-- /generated:cudnn -->, TensorRT <!-- generated:tensorrt -->11.5.0.63<!-- /generated:tensorrt --> (amd64, [§ TensorRT 11](#tensorrt-11)), NCCL, cuBLAS/cuSPARSE/cuFFT, NVTX. The chain's `gpu` stage, after `:cross-sdk-<arch>`.
 - `linux/Dockerfile.media`: Builds media stack with NVIDIA codec headers + ORT CUDA/TRT/cuDNN EPs when `ENABLE_NVIDIA=true`.
 - `linux/Dockerfile.android`: Android SDK/NDK on top of the NVIDIA media layer.
 - `linux/Dockerfile.torch`: Torch/Python add-on on top of the Android NVIDIA layer.
@@ -38,7 +38,7 @@ The three stage tags live in a separate, private package,
 > tags were deleted from the registry on 2026-09-22.
 
 > **Requirements:**
-> - Host driver >= 590.44 (for CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda -->).
+> - Host driver >= 590.44 (for CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->).
 > - `nvidia-container-toolkit` installed and configured on the host.
 > - `--runtime=nvidia` or `--gpus all` passed to `docker run`.
 
@@ -48,7 +48,7 @@ The NVIDIA variant chain inserts `Dockerfile.nvidia` as its `gpu` stage **after*
 
 | File | Purpose |
 | --- | --- |
-| `linux/Dockerfile.nvidia` | Installs CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda -->, cuDNN <!-- generated:cudnn -->9.27.0.42<!-- /generated:cudnn -->, TensorRT <!-- generated:tensorrt -->11.4.0.106<!-- /generated:tensorrt -->, NCCL, cuBLAS, cuSPARSE, cuFFT, NVTX |
+| `linux/Dockerfile.nvidia` | Installs CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, cuDNN <!-- generated:cudnn -->9.29.0.40<!-- /generated:cudnn -->, TensorRT <!-- generated:tensorrt -->11.5.0.63<!-- /generated:tensorrt -->, NCCL, cuBLAS, cuSPARSE, cuFFT, NVTX |
 | `linux/Dockerfile.media` | Media stack: conditionally builds ORT with CUDA/TRT/cuDNN EPs when `ENABLE_NVIDIA=true` |
 | `linux/Dockerfile.android` | Conditionally builds on top of the NVIDIA media image |
 | `linux/Dockerfile.torch` | Conditionally tags the final entrypoint image |
@@ -115,9 +115,9 @@ every stage as build-args. Change them there, not per command. The apt forms
 
 | Feature | Standard build | NVIDIA build |
 | --- | --- | --- |
-| CUDA Toolkit | Not installed | CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda --> |
+| CUDA Toolkit | Not installed | CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda --> |
 | cuDNN | Not installed | cuDNN 9 |
-| TensorRT | Not installed | TensorRT <!-- generated:tensorrt -->11.4.0.106<!-- /generated:tensorrt -->'s runtime `.so` files (amd64, [§ TensorRT 11](#tensorrt-11)) |
+| TensorRT | Not installed | TensorRT <!-- generated:tensorrt -->11.5.0.63<!-- /generated:tensorrt -->'s runtime `.so` files (amd64, [§ TensorRT 11](#tensorrt-11)) |
 | NCCL | Not installed | Installed |
 | cuBLAS/cuSPARSE/cuFFT | Not installed | Installed |
 | NVTX | Not installed | Installed |
@@ -138,7 +138,7 @@ owns the tag scheme). `:latest-cross` is its retired old name; details in
 > **On in every amd64 nvidia build** from the first chain after 2026-10-20 (owner decision,
 > CON31). `ENABLE_TENSORRT=false` opts one run out; an arm64 nvidia build gets no default.
 
-**What ships**: TensorRT <!-- generated:tensorrt -->11.4.0.106<!-- /generated:tensorrt -->'s runtime `.so` files in
+**What ships**: TensorRT <!-- generated:tensorrt -->11.5.0.63<!-- /generated:tensorrt -->'s runtime `.so` files in
 `/usr/lib/x86_64-linux-gnu`, and nothing else of its SDK ([§ Redistribution](#redistribution)):
 
 | Files | What |
@@ -405,8 +405,8 @@ A consumer's GPU package ships the chain ORT and its provider, never the vendor 
 
 | Package | The host needs |
 | --- | --- |
-| NVIDIA (`cuda`) | driver 590.44 or newer, CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda --> and cuDNN <!-- generated:cudnn -->9.27.0.42<!-- /generated:cudnn --> runtime libraries |
-| AMD (`migraphx`) | a driver ROCm <!-- generated:rocm -->10.1<!-- /generated:rocm --> supports ([matrix](https://rocm.docs.amd.com/en/latest/compatibility/compatibility-matrix.html)), ROCm <!-- generated:rocm -->10.1<!-- /generated:rocm --> with HIP and MIGraphX <!-- generated:migraphx -->2.18.0<!-- /generated:migraphx --> |
+| NVIDIA (`cuda`) | driver 590.44 or newer, CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda --> and cuDNN <!-- generated:cudnn -->9.29.0.40<!-- /generated:cudnn --> runtime libraries |
+| AMD (`migraphx`) | a driver ROCm <!-- generated:rocm -->10.2<!-- /generated:rocm --> supports ([matrix](https://rocm.docs.amd.com/en/latest/compatibility/compatibility-matrix.html)), ROCm <!-- generated:rocm -->10.2<!-- /generated:rocm --> with HIP and MIGraphX <!-- generated:migraphx -->2.19.0<!-- /generated:migraphx --> |
 
 Without them the package's own device is refused with the first library the loader cannot open
 (`libcublasLt.so.13: cannot open shared object file`); `cpu` still runs.
@@ -1373,8 +1373,9 @@ The corrected backend is being prepared separately from the existing apt SDK.
 `linux/scripts/03-media/build/migraphx/prepare-source-build.sh` takes
 `NEW_WORK MIGRAPHX_ARCHIVE ROCM_CMAKE_ARCHIVE MSGPACK_ARCHIVE ROCM_ROOT`. It checks the copied
 archives against the recorded SHA256 pins, retains the upstream notices and
-applies the canonical MaxPool patch. The rocm-cmake commit must also match
-MIGraphX's own requirements file. Its MIT build tools and the already pinned Boost-licensed msgpack headers are
+applies the canonical MaxPool patch. Every fetched dependency in `source-archives.txt`, rocMLIR
+included, must match MIGraphX's own requirements file; `test-migraphx-requirement-pins.sh` fails a new
+row that skips the check. Its MIT build tools and the already pinned Boost-licensed msgpack headers are
 installed into the new workspace; the original archives and system SDK are unchanged.
 
 The original msgpack release exports its CMake package only when its C library

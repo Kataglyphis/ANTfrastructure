@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 # Builds standalone, so these defaults are load-bearing; sync_versions.py keeps them equal to versions.env.
 ARG UBUNTU_VERSION=26.04
 ARG UBUNTU_DIGEST=sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd

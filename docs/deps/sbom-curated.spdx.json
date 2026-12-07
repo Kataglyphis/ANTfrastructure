@@ -80,7 +80,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Vulkan-SDK-8a2ee2bf",
       "name": "Vulkan SDK",
-      "versionInfo": "1.4.363.0",
+      "versionInfo": "1.4.363.1",
       "downloadLocation": "https://vulkan.lunarg.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -106,7 +106,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-LLVM-Clang-c755ff77",
       "name": "LLVM / Clang",
-      "versionInfo": "23.1.5",
+      "versionInfo": "23.1.7",
       "downloadLocation": "https://llvm.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -327,7 +327,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-FFmpeg-d47a4e0a",
       "name": "FFmpeg",
-      "versionInfo": "n9.0.2",
+      "versionInfo": "n9.1",
       "downloadLocation": "https://git.ffmpeg.org/ffmpeg.git",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -335,7 +335,7 @@
       "licenseConcluded": "GPL-3.0-or-later",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://git.ffmpeg.org/ffmpeg.git at n9.0.2 | Build configuration: --enable-gpl --enable-version3 --enable-libx264 --enable-libx265"
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://git.ffmpeg.org/ffmpeg.git at n9.1 | Build configuration: --enable-gpl --enable-version3 --enable-libx264 --enable-libx265"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-FFmpeg-codec-libraries-x264-x265-libvpx-aom-dav-f869ef9c",
@@ -353,7 +353,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-VVdeC-VVC-H.266-decoder-2ba0edbd",
       "name": "VVdeC (VVC/H.266 decoder)",
-      "versionInfo": "v3.2.1",
+      "versionInfo": "v3.3.0",
       "downloadLocation": "https://github.com/fraunhoferhhi/vvdec",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -366,7 +366,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-ArmNN-arm64-37e6a94d",
       "name": "ArmNN (arm64)",
-      "versionInfo": "v26.07",
+      "versionInfo": "v26.12",
       "downloadLocation": "https://github.com/ARM-software/armnn",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -379,7 +379,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Arm-Compute-Library-arm64-58a2fa34",
       "name": "Arm Compute Library (arm64)",
-      "versionInfo": "v53.3.1",
+      "versionInfo": "v53.3.3",
       "downloadLocation": "https://github.com/ARM-software/ComputeLibrary",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -457,7 +457,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-IREE-1a4ca4e3",
       "name": "IREE",
-      "versionInfo": "v3.13.0",
+      "versionInfo": "v3.14.0",
       "downloadLocation": "https://github.com/iree-org/iree",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -483,7 +483,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Android-SDK-88e6bae5",
       "name": "Android SDK",
-      "versionInfo": "15859902",
+      "versionInfo": "17093898",
       "downloadLocation": "https://developer.android.com/studio",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -561,7 +561,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-CUDA-Toolkit-9221b61d",
       "name": "CUDA Toolkit",
-      "versionInfo": "13.4.3",
+      "versionInfo": "13.5.0",
       "downloadLocation": "https://developer.nvidia.com/cuda-toolkit",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -574,7 +574,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-cuDNN-5abf555b",
       "name": "cuDNN",
-      "versionInfo": "9.27.0.42",
+      "versionInfo": "9.29.0.40",
       "downloadLocation": "https://developer.nvidia.com/cudnn",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -587,7 +587,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-TensorRT-49ee4087",
       "name": "TensorRT",
-      "versionInfo": "11.4.0.106",
+      "versionInfo": "11.5.0.63",
       "downloadLocation": "https://developer.nvidia.com/tensorrt",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -678,7 +678,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-ROCm-812b560b",
       "name": "ROCm",
-      "versionInfo": "10.1",
+      "versionInfo": "10.2",
       "downloadLocation": "https://rocm.docs.amd.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -691,7 +691,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-MIGraphX-34c80120",
       "name": "MIGraphX",
-      "versionInfo": "2.18.0",
+      "versionInfo": "2.19.0",
       "downloadLocation": "https://github.com/ROCm/AMDMIGraphX.git",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1263,7 +1263,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Vulkan-SDK-adb42f39",
       "name": "Vulkan SDK",
-      "versionInfo": "1.4.363.0",
+      "versionInfo": "1.4.363.1",
       "downloadLocation": "https://vulkan.lunarg.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1315,7 +1315,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-CUDA-9080d584",
       "name": "CUDA",
-      "versionInfo": "13.4.3",
+      "versionInfo": "13.5.0",
       "downloadLocation": "https://developer.nvidia.com/cuda-toolkit",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1328,7 +1328,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-cuDNN-e1729940",
       "name": "cuDNN",
-      "versionInfo": "9.27.0.42",
+      "versionInfo": "9.29.0.40",
       "downloadLocation": "https://developer.nvidia.com/cudnn",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1341,7 +1341,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-TensorRT-5571ddd1",
       "name": "TensorRT",
-      "versionInfo": "11.4.0.106",
+      "versionInfo": "11.5.0.63",
       "downloadLocation": "https://developer.nvidia.com/tensorrt",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1419,7 +1419,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-AMD-ROCm-for-Windows-TheRock-tarball-C-TheRock-f2cf0040",
       "name": "AMD ROCm for Windows (TheRock tarball, C:\\TheRock\\build; rocm variant only)",
-      "versionInfo": "10.1.0",
+      "versionInfo": "10.2.0",
       "downloadLocation": "https://github.com/ROCm/TheRock",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1627,7 +1627,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-FFmpeg-d6e7671b",
       "name": "FFmpeg",
-      "versionInfo": "n9.0.2",
+      "versionInfo": "n9.1",
       "downloadLocation": "https://git.ffmpeg.org/ffmpeg.git",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1635,7 +1635,7 @@
       "licenseConcluded": "GPL-3.0-or-later",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Windows Image / Media Layer",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://git.ffmpeg.org/ffmpeg.git at n9.0.2 | Build configuration: --enable-gpl --enable-version3 --enable-libx264 --enable-libx265 | Patched in this repository: windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch | MODIFIED before redistribution: The Windows build patches configure to allow MSYS2 builds."
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://git.ffmpeg.org/ffmpeg.git at n9.1 | Build configuration: --enable-gpl --enable-version3 --enable-libx264 --enable-libx265 | Patched in this repository: windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch | MODIFIED before redistribution: The Windows build patches configure to allow MSYS2 builds."
     },
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-LiteRT-TensorFlow-Lite-a0c4d270",
@@ -1692,7 +1692,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Vulkan-SDK-headers-glslc-FFmpeg---enable-vulka-3990d53f",
       "name": "Vulkan SDK headers + glslc (FFmpeg --enable-vulkan; rocm variant only)",
-      "versionInfo": "1.4.363.0",
+      "versionInfo": "1.4.363.1",
       "downloadLocation": "https://vulkan.lunarg.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1757,7 +1757,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-DirectX-Shader-Compiler-for-the-ORT-WebGPU-EP--069a157b",
       "name": "DirectX Shader Compiler for the ORT WebGPU EP (dxcompiler.dll beside the chain onnxruntime.dll and in onnxruntime\\capi of every chain wheel)",
-      "versionInfo": "v1.9.2609",
+      "versionInfo": "v1.10.2611",
       "downloadLocation": "https://github.com/microsoft/DirectXShaderCompiler",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1770,7 +1770,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llama.cpp-HIP-ggml-hip.dll-built-from-the-pinn-eeb95eb7",
       "name": "llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip)",
-      "versionInfo": "12102",
+      "versionInfo": "13043",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1783,7 +1783,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llama.cpp-official-prebuilt-Windows-Vulkan-rel-968cbee2",
       "name": "llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools)",
-      "versionInfo": "12102",
+      "versionInfo": "13043",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1809,7 +1809,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-AMD-MIGraphX-source-built-against-TheRock-C-ru-5600a1c7",
       "name": "AMD MIGraphX (source-built against TheRock, C:\\runtime\\lib\\migraphx)",
-      "versionInfo": "2.18.0",
+      "versionInfo": "2.19.0",
       "downloadLocation": "https://github.com/ROCm/AMDMIGraphX",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2368,7 +2368,7 @@
     {
       "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--ed347a45",
       "name": "ty",
-      "versionInfo": "0.0.97",
+      "versionInfo": "0.0.115",
       "downloadLocation": "https://github.com/astral-sh/ty",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

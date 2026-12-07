@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 # ARG defaults are safety nets for manual builds; build-runtime-manifest.sh passes versions.env values.
 
 # Keyed on TARGETARCH so a plain `docker build` uses its own platform's base, not the amd64-only cross tag.
@@ -14,20 +14,20 @@ ARG PACKAGE_BASE_STAGE=package-image
 ARG ENABLE_NVIDIA=false
 ARG ENABLE_AMD=false
 ARG ENABLE_TENSORRT=false
-ARG TENSORRT_VERSION=11.4.0.106
+ARG TENSORRT_VERSION=11.5.0.63
 ARG GSTREAMER_VERSION=1.29.2
 ARG OPENCV_OUTPUT_DIR=/opt/opencv5
 ARG ONNXRUNTIME_OUTPUT_DIR=/usr/local/lib/onnxruntime-cpu
 ARG ONNXRUNTIME_GENAI_OUTPUT_DIR=/usr/local/lib/onnxruntime-genai
 ARG GSTREAMER_PREFIX=/opt/gstreamer
-ARG ANDROID_SDK_VERSION=15859902
+ARG ANDROID_SDK_VERSION=17093898
 ARG ANDROID_NDK_VERSION=30.0.16248370
 ARG ANDROID_COMPILE_SDK=36
 ARG ANDROID_BUILD_TOOLS=36.0.0
 ARG ANDROID_CMAKE_VERSION=4.1.2
 ARG ANDROID_API_LEVEL=34
 ARG GCC_VERSION=16.2.0
-ARG LLVM_RELEASE=23.1.5
+ARG LLVM_RELEASE=23.1.7
 ARG PYTHON_VERSION=3.15.2
 # Derived: versions.env only defines PYTHON_VERSION.
 ARG PYTHON_MAJOR_MINOR=${PYTHON_VERSION%.*}
@@ -155,7 +155,7 @@ ENV NVIDIA_DRIVER_CAPABILITIES=all \
 # "yes" with DeepStream, else empty: its legacy nvstreammux fails on GStreamer >= 1.28. docs/linux-accelerator-images.md#nvstreammux-the-new-one-only
 ARG DS_NEW_MUX=${ENABLE_DEEPSTREAM/false/}
 ENV USE_NEW_NVSTREAMMUX=${DS_NEW_MUX/true/yes}
-ARG VULKAN_VERSION=1.4.363.0
+ARG VULKAN_VERSION=1.4.363.1
 ENV VULKAN_VERSION=${VULKAN_VERSION}
 # Mesa 26.0's lavapipe BVH sort needs 8-lane subgroups; 128-bit NEON/RVV gives 4 and SEGVs. docs/failure-modes.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64
 ENV LP_NATIVE_VECTOR_WIDTH=256
@@ -171,7 +171,7 @@ ARG OPENCV_VERSION=5.0.0
 ARG ONNXRUNTIME_VERSION=v1.31.1
 ARG ONNXRUNTIME_GENAI_VERSION=v0.19.0
 ARG PYAV_VERSION=19.0.2
-ARG IREE_VERSION=v3.13.0
+ARG IREE_VERSION=v3.14.0
 ARG LITERT_VERSION=v2.3.0
 ARG RUST_VERSION=1.100.1
 ENV UBUNTU_VERSION=${UBUNTU_VERSION} \

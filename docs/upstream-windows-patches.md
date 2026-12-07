@@ -34,8 +34,8 @@ why each fix is in the form it is:
 ## MIGraphX: explicit zero padding before MaxPool
 
 **Grade A, local source fix; upstream submission still needs a current-branch
-search and re-diff.** The Windows pin is
-`95672916ed289d4be9d230a9be732e1bbad97e8c` (2.18.0). The shared
+search and re-diff.** The pin is
+`MIGRAPHX_WINDOWS_COMMIT`, which both lanes build. The shared
 [`0001-preserve-zero-pad-maxpool.patch`](../shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch)
 keeps explicit zero pads before max pooling because zero wins over negative
 input values; it retains average-pooling behavior and LP-norm folding. It also

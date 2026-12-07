@@ -557,7 +557,7 @@ def _parse_args() -> argparse.Namespace:
              "stack listings). These carry source patches and multi-hour build "
              "entanglement — expect to fix breakage per library. Deliberate use only.",
     )
-    ap.add_argument("--only", default="", help="comma-separated safe keys to restrict --write to")
+    ap.add_argument("--only", default="", help="comma-separated safe keys to restrict --write to; with --write-all, report keys too")
     ap.add_argument(
         "--audit-sha-pairs", action="store_true",
         help="Audit that every *_SHA256/*_SHA512 key in versions.env is either "
@@ -655,7 +655,7 @@ def _sweep(
     failures = 0
     for entry in entries:
         key, spec = entry[0], entry[1]
-        if only and (report or key not in only):
+        if only and key not in only:
             continue
         cur = env.get(key, "")
         failed, latest, extras = _lookup(key, spec, cur)
@@ -758,7 +758,8 @@ def main() -> int:
     env = read_env()
     holds = read_holds()
     only = {k.strip() for k in args.only.split(",") if k.strip()}
-    unknown = only - {k for k, _, _ in SAFE}
+    # A report key is selectable only where it is writable, so one key moves without the tier's failures.
+    unknown = only - {k for k, _, _ in SAFE} - ({k for k, _ in REPORT} if args.write_all else set())
     if unknown:
         print(f"ERROR: --only keys not in the safe set: {', '.join(sorted(unknown))}", file=sys.stderr)
         return 2

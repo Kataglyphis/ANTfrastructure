@@ -46,12 +46,12 @@ ENV SCCACHE_DIR="${SCCACHE_DIR}" `
 ARG ROCM_WINDOWS_GFX_FAMILY=gfx120X-all
 ARG PYTORCH_VERSION=v2.14.1
 ARG TORCH_ROCM_WINDOWS_PYTORCH_COMMIT=5c4886908584029761b579af026dcfb627c84070
-ARG TORCH_ROCM_WINDOWS_ROCM_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm/rocm-10.1.0.tar.gz
-ARG TORCH_ROCM_WINDOWS_ROCM_SHA256=e6616e62ebd1324031681e6e59349d46ee4f143a8d8f4f901a91c35c993041fc
-ARG TORCH_ROCM_WINDOWS_SDK_CORE_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-core/rocm_sdk_core-10.1.0-py3-none-win_amd64.whl
-ARG TORCH_ROCM_WINDOWS_SDK_CORE_SHA256=b12f1c4cde14ed1cd8864006d17586c6b1e6a4e4695b9597cfe04ed7715e952f
-ARG TORCH_ROCM_WINDOWS_SDK_LIBRARIES_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-libraries/rocm_sdk_libraries-10.1.0-py3-none-win_amd64.whl
-ARG TORCH_ROCM_WINDOWS_SDK_LIBRARIES_SHA256=0c34bafbb4aa626cc710d8b130bb314f591194c3d79eeb5892b755ea0be06159
+ARG TORCH_ROCM_WINDOWS_ROCM_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm/rocm-10.2.0.tar.gz
+ARG TORCH_ROCM_WINDOWS_ROCM_SHA256=1ed367cf6fcaeb183ac2cb930605320c6486888881b7d523c998f521f328f027
+ARG TORCH_ROCM_WINDOWS_SDK_CORE_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-core/rocm_sdk_core-10.2.0-py3-none-win_amd64.whl
+ARG TORCH_ROCM_WINDOWS_SDK_CORE_SHA256=29bee175603f9fee6824027adf227a994be77e34d398f1700a817cbd17aa722f
+ARG TORCH_ROCM_WINDOWS_SDK_LIBRARIES_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-libraries/rocm_sdk_libraries-10.2.0-py3-none-win_amd64.whl
+ARG TORCH_ROCM_WINDOWS_SDK_LIBRARIES_SHA256=68371e193500750f3b6b5f441097457c15204dc6edccd6dc808e8aa40c9d0ca6
 RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_s3_key_id,env=AWS_ACCESS_KEY_ID --mount=type=secret,id=sccache_s3_secret,env=AWS_SECRET_ACCESS_KEY `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
@@ -97,16 +97,16 @@ FROM app AS rocm-0
 
 FROM app AS rocm-1
 # SHA256s are self-measured: AMD publishes none.
-ARG TORCH_ROCM_WINDOWS_ROCM_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm/rocm-10.1.0.tar.gz
-ARG TORCH_ROCM_WINDOWS_ROCM_SHA256=e6616e62ebd1324031681e6e59349d46ee4f143a8d8f4f901a91c35c993041fc
-ARG TORCH_ROCM_WINDOWS_SDK_CORE_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-core/rocm_sdk_core-10.1.0-py3-none-win_amd64.whl
-ARG TORCH_ROCM_WINDOWS_SDK_CORE_SHA256=b12f1c4cde14ed1cd8864006d17586c6b1e6a4e4695b9597cfe04ed7715e952f
-ARG TORCH_ROCM_WINDOWS_SDK_LIBRARIES_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-libraries/rocm_sdk_libraries-10.1.0-py3-none-win_amd64.whl
-ARG TORCH_ROCM_WINDOWS_SDK_LIBRARIES_SHA256=0c34bafbb4aa626cc710d8b130bb314f591194c3d79eeb5892b755ea0be06159
-ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1201/rocm_sdk_device_gfx1201-10.1.0-py3-none-win_amd64.whl
-ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_SHA256=56085e8f865b6b96c230fe8d1731074103553d0d958a31be13907d01e558fd0e
-ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1200/rocm_sdk_device_gfx1200-10.1.0-py3-none-win_amd64.whl
-ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_SHA256=8b670bee24ca4fc6c13c1eb58e9c6c39929913107ce00a8661c4db9d3e39d9fa
+ARG TORCH_ROCM_WINDOWS_ROCM_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm/rocm-10.2.0.tar.gz
+ARG TORCH_ROCM_WINDOWS_ROCM_SHA256=1ed367cf6fcaeb183ac2cb930605320c6486888881b7d523c998f521f328f027
+ARG TORCH_ROCM_WINDOWS_SDK_CORE_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-core/rocm_sdk_core-10.2.0-py3-none-win_amd64.whl
+ARG TORCH_ROCM_WINDOWS_SDK_CORE_SHA256=29bee175603f9fee6824027adf227a994be77e34d398f1700a817cbd17aa722f
+ARG TORCH_ROCM_WINDOWS_SDK_LIBRARIES_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-libraries/rocm_sdk_libraries-10.2.0-py3-none-win_amd64.whl
+ARG TORCH_ROCM_WINDOWS_SDK_LIBRARIES_SHA256=68371e193500750f3b6b5f441097457c15204dc6edccd6dc808e8aa40c9d0ca6
+ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1201/rocm_sdk_device_gfx1201-10.2.0-py3-none-win_amd64.whl
+ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_SHA256=1a002f3552287c49886f57afc8868db34603cd7189fd3431256dc7c724e57577
+ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm-sdk-device-gfx1200/rocm_sdk_device_gfx1200-10.2.0-py3-none-win_amd64.whl
+ARG TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_SHA256=7f1145898c2c7789c96696dcfa7fba2b94326e97fdbfb677ddc6ac6b11c4d3d0
 # -TorchRocm 1 is literal: an env read could fail open to CPU torch.
 RUN --mount=type=cache,target=C:\uvcache,id=uv-wheels-winamd64,sharing=locked `
     --mount=type=bind,from=torch-rocm-wheels,source=/torch-rocm-wheels,target=C:\bkmnt\torch-rocm-wheels `
