@@ -73778,8 +73778,8 @@
  {
   "id": "lib.log-level-release-default",
   "target": "shared/native/log_level.hpp",
-  "find": "{ return release_build ? Level::Warning : Level::Debug; }",
-  "replace": "{ return release_build ? Level::Debug : Level::Warning; }",
+  "find": "{ return release_build ? Level::Warning : Level::Trace; }",
+  "replace": "{ return release_build ? Level::Trace : Level::Warning; }",
   "test": "bash linux/scripts/tests/test-log-level.sh",
   "why": "A release build must drop debug and info by default; the reverse floods every shipped run."
  },
@@ -73790,5 +73790,21 @@
   "replace": "    if (false) {\n        if (const auto parsed",
   "test": "bash linux/scripts/tests/test-log-level.sh",
   "why": "A valid environment value must override the build default, or the variable does nothing."
+ },
+ {
+  "id": "lib.log-level-trace-name",
+  "target": "shared/native/log_level.hpp",
+  "find": "    case Level::Trace:\n        return \"trace\";",
+  "replace": "    case Level::Trace:\n        return \"trc\";",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "A trace threshold is written and parsed by its name; a renamed one stops matching its environment value."
+ },
+ {
+  "id": "lib.log-level-debug-keeps-trace",
+  "target": "shared/native/log_level.hpp",
+  "find": "{ return release_build ? Level::Warning : Level::Trace; }",
+  "replace": "{ return release_build ? Level::Warning : Level::Debug; }",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "A debug build keeps every message by default; a debug default drops the trace lines BeschleunigerBallett keeps today."
  }
 ]

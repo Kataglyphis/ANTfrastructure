@@ -12,12 +12,14 @@
 // A log's threshold policy: names, environment value and build default; each consumer owns its backend.
 namespace antfrastructure::log_level {
 
-enum class Level : std::uint8_t { Debug = 0, Info = 1, Warning = 2, Error = 3, Off = 4 };
+enum class Level : std::uint8_t { Trace = 0, Debug = 1, Info = 2, Warning = 3, Error = 4, Off = 5 };
 
-/// The lowercase name a level is written and parsed as: debug, info, warning, error or off.
+/// The lowercase name a level is written and parsed as: trace, debug, info, warning, error or off.
 [[nodiscard]] inline auto name(Level level) noexcept -> std::string_view
 {
     switch (level) {
+    case Level::Trace:
+        return "trace";
     case Level::Debug:
         return "debug";
     case Level::Info:
@@ -35,7 +37,8 @@ enum class Level : std::uint8_t { Debug = 0, Info = 1, Warning = 2, Error = 3, O
 /// The level `text` names, ignoring case; nothing for any other text.
 [[nodiscard]] inline auto parse(std::string_view text) noexcept -> std::optional<Level>
 {
-    for (const Level candidate : { Level::Debug, Level::Info, Level::Warning, Level::Error, Level::Off }) {
+    for (const Level candidate :
+      { Level::Trace, Level::Debug, Level::Info, Level::Warning, Level::Error, Level::Off }) {
         const std::string_view wanted = name(candidate);
         if (text.size() != wanted.size()) { continue; }
         bool same = true;
@@ -47,9 +50,9 @@ enum class Level : std::uint8_t { Debug = 0, Info = 1, Warning = 2, Error = 3, O
     return std::nullopt;
 }
 
-/// Warning in a release build, which drops debug and info, and Debug otherwise.
+/// Warning in a release build, which drops debug and info, and Trace otherwise, which keeps every message.
 [[nodiscard]] inline auto build_default(bool release_build) noexcept -> Level
-{ return release_build ? Level::Warning : Level::Debug; }
+{ return release_build ? Level::Warning : Level::Trace; }
 
 /// The level a valid environment value names, else the build default; an unset or unparsable value is no override.
 [[nodiscard]] inline auto from_environment(std::optional<std::string_view> value, bool release_build) noexcept -> Level

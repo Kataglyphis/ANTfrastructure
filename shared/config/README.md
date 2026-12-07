@@ -370,6 +370,7 @@ defines them. It reads the affinity mask and, on Linux, every cgroup v2 quota up
 on Windows, a name such as `con` that opens the console. `read_text` and `read_bytes` give the exact
 bytes. `test-file-read.sh` checks it.
 
-`log-level-native` is a log's threshold policy: the names `debug`, `info`, `warning`, `error` and `off`,
-the case-insensitive parse, the release default (warning) and the environment override. It holds no
-logger; each consumer wires its own backend, spdlog in both C++ repos. `test-log-level.sh` checks it.
+`log-level-native` is a log's threshold policy. It names the levels `trace`, `debug`, `info`, `warning`,
+`error` and `off`, and it parses them ignoring case. Its defaults are warning in a release build and trace
+otherwise, and a valid environment value overrides them. It holds no logger: each consumer wires its own
+backend, spdlog in both C++ repos. `test-log-level.sh` checks it.

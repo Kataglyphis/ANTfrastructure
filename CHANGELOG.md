@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The log levels gain trace, and a debug build keeps every message
+
+- `log_level.hpp` has a `trace` level below `debug`. A debug build's default is now trace, which is what
+  BeschleunigerBallett's logger keeps today; a release build still defaults to warning.
+- The environment value takes `trace` too. `test-log-level.sh` checks it with two more mutations
+  (`lib.log-level-trace-name`, `lib.log-level-debug-keeps-trace`).
+
 ## 2026-12-07 — A log's threshold policy, without a backend
 
 - `shared/native/log_level.hpp` (asset `log-level-native`) holds the level names, the case-insensitive
