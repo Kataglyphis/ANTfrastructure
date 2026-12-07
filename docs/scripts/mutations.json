@@ -71177,7 +71177,7 @@
  },
  {
   "id": "lib.llguidance-lock-apply-fatal",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh",
   "find": "|| err \"cannot apply llguidance's lock bumps to $1\"",
   "replace": "|| true",
   "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
@@ -71945,7 +71945,7 @@
  },
  {
   "id": "lib.genai-llguidance-crates-fetch",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh",
   "find": "(cd \"$1\" && CARGO_HOME=\"${home}\" \"${GENAI_CARGO:-cargo}\" fetch --locked)",
   "replace": "(cd \"$1\" && CARGO_HOME=\"${home}\" true)",
   "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
@@ -71953,7 +71953,7 @@
  },
  {
   "id": "lib.genai-llguidance-crates-fatal",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh",
   "find": "    || failed=\"cannot stage the licence texts of llguidance's crates from $1 into ${dest}\"",
   "replace": "    || true",
   "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
@@ -74982,5 +74982,29 @@
   "replace": "    if ($false) { return \"$EpRoot\" }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
   "why": "the arm64 smoke gate would grade the plugin's imports against an image that holds no arm64 TensorRT DLL"
+ },
+ {
+  "id": "lib.native-marker-check-needs-marker",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "if ($code -ne 0 -or -not ($output -match $Pattern)) {",
+  "replace": "if ($code -ne 0) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.NativeMarkerCheck.Tests.ps1 -ResultFile logs/code-quality/native-marker-check-mutation.json",
+  "why": "a device or wheel smoke that exits 0 without its marker line proved nothing and must still fail"
+ },
+ {
+  "id": "lib.native-marker-check-needs-exit",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "if ($code -ne 0 -or -not ($output -match $Pattern)) {",
+  "replace": "if (-not ($output -match $Pattern)) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.NativeMarkerCheck.Tests.ps1 -ResultFile logs/code-quality/native-marker-check-mutation.json",
+  "why": "a marker printed before a crash must not pass a run that exited non-zero"
+ },
+ {
+  "id": "lib.genai-android-lock-check-after",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "\ngenai_check_llguidance_lock \"${guidance_src}\" \"${UPSTREAM}\"\n",
+  "replace": "\n: genai_check_llguidance_lock \"${guidance_src}\" \"${UPSTREAM}\"\n",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "a lock the Android build rewrote to a refused crate would ship in the APK's GenAI"
  }
 ]

@@ -76,7 +76,7 @@ ls "${INSTALL_DIR}/java/"*.aar >/dev/null 2>&1 \
 
 # GenAI against this ORT before its source goes, so the APK can decode locally (LAI-H6).
 ANDROID_ABI="${ANDROID_ABI}" ANDROID_API_LEVEL="${ANDROID_API_LEVEL}" \
-  bash "$(dirname "${BASH_SOURCE[0]}")/build-genai-android.sh" /opt/onnxruntime-android "${INSTALL_DIR}"
+  bash "$(dirname "${BASH_SOURCE[0]}")/build-genai-android.sh" /opt/onnxruntime-android "${INSTALL_DIR}" "${_ort_source_fetch_lib}"
 
 cd /opt
 rm -rf onnxruntime-android

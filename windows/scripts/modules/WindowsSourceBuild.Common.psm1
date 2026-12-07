@@ -3169,6 +3169,7 @@ Export-ModuleMember -Function @(
     # Re-exported from WindowsScripts.Shared for the source-build callers.
     'Install-AArch64CompilerRt',
     'Find-FirstTreeFile',
+    'Invoke-NativeMarkerCheck',
     'Initialize-BuildDirectory',
     'Find-InstalledCompilerRtLibrary',
     'Resolve-LlvmMasm',

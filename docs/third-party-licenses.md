@@ -511,6 +511,9 @@ library. It can then check each text against the manifest.
   The Linux artifact gate fails a root that has `llguidance-LICENSE` but no `llguidance-crates/manifest.json`.
 - The graph is the conservative target-filtered normal graph, so it may list a crate the link drops. It is not
   proof of linkage, and a lock bump that adds an `AND` crate needs a policy entry.
+- Android's GenAI (`build-genai-android.sh`) patches, checks and stages through the Linux functions in
+  `lib/llguidance-lock.sh`. `Dockerfile.android`'s `android-genai-inputs` stage carries them, the upstream
+  directory and the stager, so each library stage mounts one narrow input.
 
 <!-- generated:deps-table:start -->
 

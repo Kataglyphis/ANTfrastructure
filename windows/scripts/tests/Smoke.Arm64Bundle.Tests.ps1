@@ -129,7 +129,8 @@ Describe 'Test-Arm64Bundle: the floor decides the verdict' {
     It 'decodes a JSON schema with the bundle python and fails unless llguidance prints 7 (LAI-H2)' {
         Assert-Match "Invoke-BundleStep 'GenAI llguidance: schema-constrained generate\(\) on the device' \{" $script:gateText 'a step every bundle runs'
         Assert-Match "& \`$py \(Join-Path \`$PSScriptRoot 'genai-guidance-smoke\.py'\) --fixture \(Join-Path \`$PSScriptRoot 'tiny-genai-model\.py'\)" $script:gateText 'both scripts travel beside the gate'
-        Assert-Match "-not \(\`$out -match '\^genai-guidance-schema-ok 7\$'\)" $script:gateText 'the exact line, not any output'
+        Assert-Match "-Pattern '\^genai-guidance-schema-ok 7\$'" $script:gateText 'the exact line, not any output'
+        Assert-Match "Import-GateModule 'WindowsScripts\.Shared\.psm1'\s+Invoke-NativeMarkerCheck -Command" $script:gateText 'the shared check, exit code and marker together'
     }
 
     It 'proves every shipped cp3XYt twin with the helper Export-Arm64Bundle.ps1 puts beside it' {

@@ -268,6 +268,36 @@ function Find-FirstTreeFile {
 
 Export-ModuleMember -Function Find-FirstTreeFile
 
+function Assert-RequiredPath {
+    <#
+    .SYNOPSIS
+        Throws "No <path>: <Reason>" for the first -Path that does not exist.
+    #>
+    param([Parameter(Mandatory)][string[]]$Path, [Parameter(Mandatory)][string]$Reason)
+    foreach ($required in $Path) {
+        if (-not (Test-Path -LiteralPath $required)) { throw "No ${required}: $Reason" }
+    }
+}
+
+Export-ModuleMember -Function Assert-RequiredPath
+
+function Invoke-NativeMarkerCheck {
+    <#
+    .SYNOPSIS
+        Runs -Command, echoes its output, and throws "<Failure> (exit N)" unless it exits 0 and a line matches -Pattern.
+    #>
+    param([Parameter(Mandatory)][scriptblock]$Command, [Parameter(Mandatory)][string]$Pattern,
+        [Parameter(Mandatory)][string]$Failure, [string]$Indent = '')
+    $global:LASTEXITCODE = 0
+    $output = @(& $Command 2>&1 | ForEach-Object { "$_" })
+    $code = $LASTEXITCODE
+    $output | ForEach-Object { "$Indent$_" } | Out-Host
+    # A zero exit without the marker is a run that proved nothing.
+    if ($code -ne 0 -or -not ($output -match $Pattern)) { throw "$Failure (exit $code)" }
+}
+
+Export-ModuleMember -Function Invoke-NativeMarkerCheck
+
 function Get-OpenSslPin {
     <#
     .SYNOPSIS

@@ -99,6 +99,12 @@ COPY --chmod=755 linux/scripts/03-media/android-dispatch.sh /opt/scripts/03-medi
 COPY --chmod=644 linux/scripts/03-media/build/onnxruntime/build/lib/source-fetch.sh /opt/scripts/03-media/onnxruntime/source-fetch.sh
 COPY --chmod=644 linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt /opt/scripts/03-media/onnxruntime/source-pins.txt
 
+# Only the Android GenAI build reads these; one stage keeps the five library RUNs to one narrow mount of them.
+FROM scratch AS android-genai-inputs
+COPY shared/upstream/llguidance/ /llguidance/
+COPY linux/scripts/06-packaging/stage-cargo-licenses.py linux/scripts/06-packaging/cargo_license_tree.py /cargo-licenses/
+COPY linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh /llguidance-lock.sh
+
 # android-gstreamer (parallel with the other library stages)
 FROM android-sdk AS android-gstreamer
 
@@ -112,9 +118,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-gstreamer
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
-    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -141,9 +145,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-onnx
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
-    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -170,9 +172,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-litert
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
-    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -199,9 +199,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-opencv
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
-    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -228,9 +226,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-iree
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
-    --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \

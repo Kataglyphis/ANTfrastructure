@@ -74,7 +74,7 @@ class DebianDependencies(unittest.TestCase):
     def test_gl_dispatch_libraries_stay_host_dependencies(self) -> None:
         cache = subprocess.run(["ldconfig", "-p"], text=True, capture_output=True, check=True).stdout
         names = {"libEGL.so.1": "libegl1", "libGL.so.1": "libgl1", "libGLX.so.0": "libglx0", "libOpenGL.so.0": "libopengl0"}
-        paths = [m.group(1) for name in names if (m := re.search(rf"^\s*{re.escape(name)} \(libc6,x86-64\) => (\S+)$", cache, re.M))]
+        paths = [m.group(1) for name in names if (m := re.search(rf"^\s*{re.escape(name)} \(libc6,x86-64\) => (\S+)$", cache, re.MULTILINE))]
         if len(paths) != len(names):
             self.skipTest("the host lacks an amd64 GL dispatch library")
         source = self.root / "gl.c"

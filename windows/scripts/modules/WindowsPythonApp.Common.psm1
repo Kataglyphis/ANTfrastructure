@@ -217,9 +217,7 @@ function New-PythonAppCrossRuntime {
         [Parameter(Mandatory)][string]$Destination
     )
 
-    foreach ($required in (Join-Path $TargetPython 'python.exe'), (Join-Path $SourceDir 'PC\layout')) {
-        if (-not (Test-Path -LiteralPath $required)) { throw "No ${required}: the image carries no target CPython for $Arch" }
-    }
+    Assert-RequiredPath -Path (Join-Path $TargetPython 'python.exe'), (Join-Path $SourceDir 'PC\layout') -Reason "the image carries no target CPython for $Arch"
     $flat = Join-Path $WorkDir "pcbuild-$Arch"
     Initialize-PythonAppDirectory -Path $flat -Empty
     $layoutParts = @(

@@ -92,7 +92,7 @@ the present value of `:latest` or the state of a later GPU image.
   startup failures and normal shutdown reap the process group before bounded profile
   removal; all callers await cleanup and failures remain fatal. The startup, cleanup
   and caller regressions passed in the full Hub suites and registered mutations.
-  The stall itself was a locked GNOME keyring, which Chrome waited on for the key to its cookies.
+  The stall itself was a locked GNOME keyring. Chrome waited on it for its cookie key.
   The mechanism is in [docs-sites.md](docs-sites.md#the-sidebar-toggle-check).
 
 ## Deliberate — not gaps

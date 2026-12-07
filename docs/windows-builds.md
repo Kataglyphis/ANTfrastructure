@@ -1863,7 +1863,8 @@ llguidance builds on both lanes through GenAI's pinned Corrosion and llguidance 
 stage fails unless `CMakeCache.txt` has guidance on and the lane's Rust target, and the DLL carries
 llguidance's C++ guard and a Rust source path. The amd64 smoke runs `genai-guidance-smoke.py`: over
 `tiny-genai-model.py`, whose rule never predicts the schema's one answer, only a live mask can pass. It does
-not cover a real model or a GPU, and arm64 has the byte check alone.
+not cover a real model or a GPU. On arm64, `Test-Arm64Bundle.ps1` runs the same script on the device, and
+`Export-Arm64Bundle.ps1` packs both scripts beside it.
 
 #### `Build-OpencvFromSource.ps1`
 

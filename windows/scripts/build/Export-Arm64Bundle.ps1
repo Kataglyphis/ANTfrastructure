@@ -59,15 +59,14 @@ try {
 if (-not (Test-Path $zip)) { throw "no $zip after packing" }
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-Arm64Bundle.ps1') -Destination $OutDir
-# The gate proves the cp3XYt twins with the helper the build lanes run; the bundle itself does not carry it.
-$helper = Join-Path $PSScriptRoot '..\..\..\linux\scripts\02-toolchain\python\free-threaded-wheel.py'
-if (-not (Test-Path -LiteralPath $helper)) { throw "no free-threaded-wheel.py at $helper; the device gate needs it to prove the cp3XYt twins" }
-Copy-Item -LiteralPath $helper -Destination $OutDir
-# LAI-H2: the gate decodes a JSON schema on the device with the shared tiny model, as Test-Container.ps1 does in the image.
-foreach ($companion in (Join-Path $PSScriptRoot 'genai-guidance-smoke.py'), (Join-Path $PSScriptRoot '..\..\..\linux\scripts\lib\tiny-genai-model.py')) {
-    if (-not (Test-Path -LiteralPath $companion)) { throw "no $companion; the device gate needs it for the llguidance schema run" }
-    Copy-Item -LiteralPath $companion -Destination $OutDir
-}
+# The bundle carries neither: the cp3XYt twin helper the build lanes run, and the LAI-H2 schema smoke with its tiny model.
+$companions = @(
+    (Join-Path $PSScriptRoot '..\..\..\linux\scripts\02-toolchain\python\free-threaded-wheel.py')
+    (Join-Path $PSScriptRoot 'genai-guidance-smoke.py')
+    (Join-Path $PSScriptRoot '..\..\..\linux\scripts\lib\tiny-genai-model.py')
+)
+Assert-RequiredPath -Path $companions -Reason 'the device gate runs it beside Test-Arm64Bundle.ps1'
+Copy-Item -LiteralPath $companions -Destination $OutDir
 # The gate's modules import their required siblings from beside themselves.
 foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsTargetArch.Common.psm1',
     'WindowsScripts.Shared.psm1', 'WindowsArm64Acceptance.Common.psm1', 'WindowsPythonWheel.Common.psm1', 'WindowsOrtDmlCheck.Common.psm1') {

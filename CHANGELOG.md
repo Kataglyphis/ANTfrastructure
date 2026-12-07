@@ -19,6 +19,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The Android GenAI and arm64 gate copies shared; code-dupes and comment-size green again
+
+- `lib/llguidance-lock.sh` holds the llguidance lock patch, lock check and crate-licence staging that
+  `60-build-genai.sh` and `build-genai-android.sh` (LAI-H6) both run. `Dockerfile.android`'s new
+  `android-genai-inputs` stage carries it with the upstream directory and the stager, so each library stage
+  mounts one input instead of three. `build-android.sh` resolves `source-fetch.sh` once and passes it on.
+- `Invoke-NativeMarkerCheck` and `Assert-RequiredPath` (`WindowsScripts.Shared`) replace the exit-and-marker
+  checks of the arm64 GenAI device step and the LiteRT wheel smoke, and the existence checks of
+  `Export-Arm64Bundle.ps1` and `New-PythonAppCrossRuntime`. New recipes mutate the marker check and the Android
+  lock check after the build.
+- `build-genai-android.sh` no longer pipes into `grep -q` under pipefail (SC2337); `test-python-deb-depends.py`
+  spells `re.MULTILINE` (FURB167); an `image-decisions.md` sentence is split back under its doc-prose row.
+
 ## 2026-12-07 — One copy of the arm64 TensorRT runtime, and both TensorRT zip hashes refreshed by bump_versions
 
 - `spec_tensorrt` moves `TENSORRT_VERSION` from MANUAL to the report tier. It takes PyPI's newest `tensorrt`
