@@ -72790,5 +72790,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-usable-cpus-native.sh",
   "why": "A level without cpu.max keeps its place, so the list stays own first, root last."
+ },
+ {
+  "id": "windows-lane.gtest-path-split",
+  "target": "cmake/GTestDiscovery.cmake",
+  "find": "    set_property(\n      TEST ${test_target}\n      PROPERTY ENVIRONMENT_MODIFICATION\n               \"PATH=path_list_prepend:${_kataglyphis_compiler_dir}\"\n               \"PATH=path_list_prepend:${CMAKE_BINARY_DIR}/lib\"\n               \"PATH=path_list_prepend:${CMAKE_BINARY_DIR}/bin\"\n               \"PATH=path_list_prepend:$<TARGET_FILE_DIR:${test_target}>\")",
+  "replace": "    set_tests_properties(${test_target} PROPERTIES ENVIRONMENT\n      \"PATH=$<TARGET_FILE_DIR:${test_target}>;${CMAKE_BINARY_DIR}/bin;${CMAKE_BINARY_DIR}/lib;${_kataglyphis_compiler_dir};$ENV{PATH}\")",
+  "test": "bash linux/scripts/tests/test-cmake-gtest-discovery.sh",
+  "why": "ENVIRONMENT's PATH=a;b splits at its semicolons, so the suite runs with PATH=<its folder> and finds neither bin's DLLs nor the ASan runtime."
+ },
+ {
+  "id": "windows-lane.gtest-path-asan-runtime",
+  "target": "cmake/GTestDiscovery.cmake",
+  "find": "               \"PATH=path_list_prepend:${_kataglyphis_compiler_dir}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-gtest-discovery.sh",
+  "why": "The clang-cl ASan runtime DLLs live beside the compiler; without that folder a suite dies with 0xc0000135."
  }
 ]
