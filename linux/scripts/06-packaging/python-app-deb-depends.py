@@ -12,6 +12,7 @@ from functools import cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_app_deb_dynsym as deb_dynsym
 import python_app_deb_symbols as deb_symbols
 
 VERSION_NEED = 0x6FFFFFFE
@@ -717,9 +718,8 @@ def package_owner(path: str) -> str:
     return ""
 
 
-def resolve_packages(imports: set[str], nodes: dict[str, set[str]]) -> set[str]:
-    """Owning packages of the host sonames, each at the newest minimum its needed version nodes prove."""
-    cache = ldconfig_cache()
+def resolve_packages(imports: set[str], nodes: dict[str, set[str]], cache: dict[str, str], refs: deb_dynsym.Refs) -> set[str]:
+    """Owning packages of the host sonames, each at the newest minimum its version nodes and symbols prove."""
     owners: dict[str, dict[str, set[str]]] = {}
     missing = []
     for name in sorted(imports):
@@ -733,9 +733,16 @@ def resolve_packages(imports: set[str], nodes: dict[str, set[str]]) -> set[str]:
     owners.pop("libc6", None)
     packages = set()
     for owner, needs in owners.items():
-        bound = deb_symbols.package_bound(owner, needs)
+        bound = deb_symbols.package_bound(owner, needs, {soname: refs.get(soname, set()) for soname in needs})
         packages.add(f"{owner} (>= {bound})" if bound else owner)
     return packages
+
+
+def is_elf_file(path: Path) -> bool:
+    if path.is_symlink():
+        return False
+    with path.open("rb") as stream:
+        return stream.read(4) == b"\x7fELF"
 
 
 def dependencies(bundle: Path) -> str:
@@ -747,17 +754,16 @@ def dependencies(bundle: Path) -> str:
     preloads = set(preload_file.read_text(encoding="utf-8").split()) if preload_file.is_file() else set()
     imports, glibc = set(), (2, 17)
     nodes: dict[str, set[str]] = {}
+    refs: deb_dynsym.Refs = {}
+    cache = ldconfig_cache()
     def walk_error(error: OSError) -> None:
         raise error
 
     for root, _, files in os.walk(bundle, onerror=walk_error):
         for name in files:
             path = Path(root) / name
-            if path.is_symlink():
+            if not is_elf_file(path):
                 continue
-            with path.open("rb") as stream:
-                if stream.read(4) != b"\x7fELF":
-                    continue
             direct = needed(path)
             search, rpath_before_environment = elf_search_paths(path, direct)
             host = {value for value in direct if value not in waived and
@@ -766,10 +772,13 @@ def dependencies(bundle: Path) -> str:
             for soname, wanted in version_needs(path).items():
                 if soname in host:
                     nodes.setdefault(soname, set()).update(wanted)
+            for soname, pairs in deb_dynsym.host_refs(path, direct, host, cache, ElfSections).items():
+                refs.setdefault(soname, set()).update(pairs)
+                nodes.setdefault(soname, set()).update(node for _, node in pairs if node)
             versions = glibc_versions(path, require_host=not manifest.get("glibc"))
             if not manifest.get("glibc"):
                 glibc = max([glibc, *versions])
-    packages = resolve_packages(imports, nodes)
+    packages = resolve_packages(imports, nodes, cache, refs)
     libc = "libc6" if manifest.get("glibc") else f"libc6 (>= {glibc[0]}.{glibc[1]})"
     return ", ".join([libc] + sorted(packages))
 

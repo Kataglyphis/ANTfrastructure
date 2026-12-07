@@ -22,7 +22,7 @@ usage: elf-closure.sh --bundle DIR --lib-dir DIR [options]
   --system SONAME-GLOB       the target provides it
   --exclude SONAME-GLOB      never bundled: the target's own copy is the one to load (libcamera)
   --no-default-system        drop the built-in glibc and desktop graphics list, for a bundle that carries its C runtime
-  --relocatable              a RUNPATH entry outside the bundle resolves nothing: it is dead on the target
+  --relocatable              a run path entry outside the bundle is dead on the target: dropped, or refused in a protected DT_RPATH
   --library-path DIR[:DIR...] bundle-relative directories every launcher hands the loader; a library there resolves
   --no-runpath               copy only; the caller sets the RUNPATHs or the loader's --library-path
   --protect GLOB             never patch such a file; its libraries are preloaded instead (preload.list)
@@ -273,6 +273,42 @@ add_origin_runpath() {
 unresolved=()
 copied=()
 
+# run_path_tag <file>: "RPATH <entries>" or "RUNPATH <entries>"; nothing when the file has neither.
+run_path_tag() {
+  readelf -d "$1" 2>/dev/null | awk '/\((RUNPATH|RPATH)\)/ { t = $2; gsub(/[()]/, "", t); v = $NF; gsub(/[][]/, "", v); print t, v; exit }'
+}
+
+set_run_path() {
+  local file="$1" tag="$2" keep="$3"
+  chmod u+w "${file}"
+  if [ -z "${keep}" ]; then patchelf --remove-rpath "${file}"; return; fi
+  if [ "${tag}" = RPATH ]; then patchelf --force-rpath --set-rpath "${keep}" "${file}"; return; fi
+  patchelf --set-rpath "${keep}" "${file}"
+}
+
+# --relocatable: only $ORIGIN inside the bundle survives a move, and a build host's DT_RPATH outranks the launcher's path. See docs/linux-build-basics.md#dead-run-path-entries
+drop_dead_run_path() {
+  local file="$1" rel="${1#"${BUNDLE}"/}" tag raw entry origin expanded keep="" dead=""
+  read -r tag raw < <(run_path_tag "${file}") || return 0
+  origin="$(dirname "$(realpath "${file}")")"
+  while IFS= read -r entry; do
+    [ -n "${entry}" ] || continue
+    expanded="${entry//\$\{ORIGIN\}/${origin}}"
+    expanded="${expanded//\$ORIGIN/${origin}}"
+    if [ "${expanded}" != "${entry}" ] && in_bundle "${expanded}"; then keep="${keep:+${keep}:}${entry}"; continue; fi
+    dead="${dead:+${dead} }${entry}"
+  done < <(tr ':' '\n' <<< "${raw}")
+  [ -n "${dead}" ] || return 0
+  if [ "${RUNPATH}" = false ] || is_protected "${file}"; then
+    # Such a file keeps its bytes; a dead DT_RUNPATH comes after the launcher's path, a dead DT_RPATH does not.
+    if [ "${tag}" = RPATH ]; then unresolved+=("${rel}: unpatched, and its DT_RPATH names ${dead} outside the bundle"); fi
+    return 0
+  fi
+  if [ "${CHECK_ONLY}" = true ]; then unresolved+=("${rel}: ${tag} entry outside the bundle: ${dead}"); return 0; fi
+  set_run_path "${file}" "${tag}" "${keep}"
+  info "  dropped ${tag} ${dead} from ${rel}"
+}
+
 # already_in_lib_dir <file> <soname>: the library is there; the file still has to reach it.
 already_in_lib_dir() {
   local file="$1" soname="$2" rel="${1#"${BUNDLE}"/}"
@@ -376,6 +412,7 @@ while [ "${#queue[@]}" -gt 0 ]; do
   [ -z "${seen[${file}]:-}" ] || continue
   seen[${file}]=1
   is_elf "${file}" || continue
+  if [ "${RELOCATABLE}" = true ]; then drop_dead_run_path "${file}"; fi
   direct="$(elf_dynamic_needed "${file}")" || exit 1
   if [ "${RELOCATABLE}" = true ] && [ "${USE_LDD}" = true ]; then
     while read -r soname; do

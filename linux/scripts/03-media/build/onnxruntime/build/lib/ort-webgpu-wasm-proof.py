@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bind WASM modes, bytes and executed factory controls; no adapter, browser or inference proof."""
+"""Bind every WASM build's modes and bytes, and the WebGPU factory controls; no adapter, browser or inference proof."""
 from __future__ import annotations
 
 import argparse
@@ -19,14 +19,30 @@ if not all(callable(BUILD.get(name)) for name in ("configured_mode", "write_rece
 RECEIPT = "ort-webgpu-wasm.json"
 CACHE = "ort-wasm-cache.json"
 FLAVORS = ("asyncify", "jspi")
+CORE = ("cpu", "jsep")
+SCHEMA = 3
 PROBE_LICENSE = "ort-webgpu-factory-probe.LICENSE"
 
 
+THREADED = {"onnxruntime_ENABLE_WEBASSEMBLY_THREADS": "ON"}
+
+
 def expected_flags(flavor: str) -> dict[str, str]:
-    return {"onnxruntime_USE_WEBGPU": "ON", "onnxruntime_USE_EP_API_ADAPTERS": "ON",
-            "onnxruntime_WEBGPU_STATIC_PLUGIN": "ON", "onnxruntime_USE_EXTERNAL_DAWN": "OFF",
-            "onnxruntime_ENABLE_WEBASSEMBLY_THREADS": "ON",
-            "onnxruntime_ENABLE_WEBASSEMBLY_JSPI": "ON" if flavor == "jspi" else "OFF"}
+    if flavor in CORE:
+        jsep = "ON" if flavor == "jsep" else "OFF"
+        return THREADED | {"onnxruntime_USE_JSEP": jsep, "onnxruntime_USE_WEBNN": jsep, "onnxruntime_USE_WEBGPU": "OFF",
+                           "onnxruntime_ENABLE_WEBASSEMBLY_JSPI": "OFF", "onnxruntime_ENABLE_WEBASSEMBLY_EXCEPTION_CATCHING": "OFF"}
+    return THREADED | {"onnxruntime_USE_WEBGPU": "ON", "onnxruntime_USE_EP_API_ADAPTERS": "ON",
+                       "onnxruntime_WEBGPU_STATIC_PLUGIN": "ON", "onnxruntime_USE_EXTERNAL_DAWN": "OFF",
+                       "onnxruntime_ENABLE_WEBASSEMBLY_JSPI": "ON" if flavor == "jspi" else "OFF"}
+
+
+def stem(flavor: str) -> str:
+    return "ort-wasm-simd-threaded" if flavor == "cpu" else f"ort-wasm-simd-threaded.{flavor}"
+
+
+def required_builds(args: argparse.Namespace) -> tuple[str, ...]:
+    return CORE + (FLAVORS if args.flavors == "true" else ())
 
 
 def regular_prefix(prefix: Path) -> None:
@@ -59,18 +75,18 @@ def stage_probe_license(prefix: Path) -> None:
 
 
 def wasm_product(prefix: Path, flavor: str, install_notice: bool = False) -> dict:
-    stem = f"ort-wasm-simd-threaded.{flavor}"
-    wasm = prefix / (stem + ".wasm")
+    wasm = prefix / (stem(flavor) + ".wasm")
     digest = file_digest(wasm)
     with wasm.open("rb") as stream:
         if stream.read(8) != b"\0asm\x01\0\0\0":
             raise ValueError(f"not a WebAssembly v1 module: {wasm}")
-    loader = prefix / (stem + ".mjs")
-    loader_digest = file_digest(loader)
-    if install_notice:
-        stage_probe_license(prefix)
-    return {"path": wasm.name, "sha256": digest,
-            "loader": {"path": loader.name, "sha256": loader_digest}, "probe_license": probe_license(prefix)}
+    loader = prefix / (stem(flavor) + ".mjs")
+    product = {"path": wasm.name, "sha256": digest, "loader": {"path": loader.name, "sha256": file_digest(loader)}}
+    if flavor in FLAVORS:
+        if install_notice:
+            stage_probe_license(prefix)
+        product["probe_license"] = probe_license(prefix)
+    return product
 
 
 def source_identity(args: argparse.Namespace) -> dict:
@@ -83,12 +99,12 @@ def checked_receipt(args: argparse.Namespace, complete: bool) -> dict:
     regular_prefix(args.prefix)
     file_digest(args.prefix / RECEIPT)
     receipt = json.loads((args.prefix / RECEIPT).read_text())
-    if (receipt.get("schema_version") != 2 or receipt.get("source") != source_identity(args)
+    if (receipt.get("schema_version") != SCHEMA or receipt.get("source") != source_identity(args)
             or receipt.get("config") != args.config):
         raise ValueError("WASM receipt source/configuration differs")
     phases = receipt["flavors"]
-    if (not set(phases) <= set(FLAVORS)) or (complete and set(phases) != set(FLAVORS)):
-        raise ValueError("WASM receipt lacks exactly both requested flavors")
+    if (not set(phases) <= set(required_builds(args))) or (complete and set(phases) != set(required_builds(args))):
+        raise ValueError("WASM receipt lacks exactly the requested builds")
     for flavor, phase in phases.items():
         if phase["configured_flags"] != expected_flags(flavor):
             raise ValueError("WASM receipt has a legacy or foreign configuration")
@@ -97,11 +113,27 @@ def checked_receipt(args: argparse.Namespace, complete: bool) -> dict:
         product = wasm_product(args.prefix, flavor)
         if phase["product"] != product:
             raise ValueError("compiled WASM bytes changed after their build proof")
+        if flavor in CORE:
+            if "runtime" in phase:
+                raise ValueError("a core WASM build claims a factory runtime receipt")
+            continue
         runtime_path = args.prefix / f"ort-webgpu-wasm.{flavor}.runtime.json"
         if phase["runtime"] != {"path": runtime_path.name, "sha256": file_digest(runtime_path)}:
             raise ValueError("WASM factory runtime receipt changed")
         RUNTIME["validate"](json.loads(runtime_path.read_text()), flavor, product, source_identity(args), file_digest)
     return receipt
+
+
+def factory_runtime(args: argparse.Namespace, product: dict, source: dict) -> dict:
+    """Run a WebGPU flavor's factory probe and name the runtime receipt it leaves."""
+    runtime = RUNTIME["run_probe"](args.prefix, args.flavor, product, source, file_digest)
+    runtime_name = f"ort-webgpu-wasm.{args.flavor}.runtime.json"
+    BUILD["write_receipt"](args.prefix, runtime, filename=runtime_name)
+    print("WASM-FACTORY-RECORD: " + json.dumps(runtime, sort_keys=True), file=sys.stderr)
+    RUNTIME["validate"](runtime, args.flavor, product, source, file_digest)
+    if product != wasm_product(args.prefix, args.flavor):
+        raise ValueError("WASM product changed during factory verification")
+    return {"path": runtime_name, "sha256": file_digest(args.prefix / runtime_name)}
 
 
 def record(args: argparse.Namespace) -> None:
@@ -114,32 +146,22 @@ def record(args: argparse.Namespace) -> None:
     if (args.prefix / RECEIPT).exists():
         receipt = checked_receipt(args, False)
     else:
-        receipt = {"schema_version": 2, "source": source, "config": args.config, "flavors": {}}
+        receipt = {"schema_version": SCHEMA, "source": source, "config": args.config, "flavors": {}}
     if args.flavor in receipt["flavors"]:
         raise ValueError("refusing to replace an already recorded WASM flavor")
     product = wasm_product(args.prefix, args.flavor, install_notice=True)
-    runtime = RUNTIME["run_probe"](args.prefix, args.flavor, product, source, file_digest)
-    runtime_name = f"ort-webgpu-wasm.{args.flavor}.runtime.json"
-    BUILD["write_receipt"](args.prefix, runtime, filename=runtime_name)
-    print("WASM-FACTORY-RECORD: " + json.dumps(runtime, sort_keys=True), file=sys.stderr)
-    RUNTIME["validate"](runtime, args.flavor, product, source, file_digest)
-    if product != wasm_product(args.prefix, args.flavor):
-        raise ValueError("WASM product changed during factory verification")
-    receipt["flavors"][args.flavor] = {"configured_flags": flags,
-        "cmake_cache_sha256": hashlib.sha256(cache.read_bytes()).hexdigest(), "product": product,
-        "runtime": {"path": runtime_name, "sha256": file_digest(args.prefix / runtime_name)}}
+    phase = {"configured_flags": flags, "cmake_cache_sha256": hashlib.sha256(cache.read_bytes()).hexdigest(),
+             "product": product}
+    if args.flavor in FLAVORS:
+        phase["runtime"] = factory_runtime(args, product, source)
+    receipt["flavors"][args.flavor] = phase
     BUILD["write_receipt"](args.prefix, receipt, filename=RECEIPT)
 
 
 def verify(args: argparse.Namespace) -> None:
-    if args.flavors == "true":
-        checked_receipt(args, True)
-    else:
-        regular_prefix(args.prefix)
-        if (args.prefix / RECEIPT).exists() or any(args.prefix.glob("ort-wasm-simd-threaded.asyncify.*")) or any(args.prefix.glob("ort-wasm-simd-threaded.jspi.*")):
-            raise ValueError("disabled WASM flavors retain unexpected plugin artifacts")
-    if not any(args.prefix.glob("*.wasm")):
-        raise ValueError("no WASM artifacts were built")
+    checked_receipt(args, True)
+    if args.flavors != "true" and any(any(args.prefix.glob(stem(flavor) + ".*")) for flavor in FLAVORS):
+        raise ValueError("disabled WASM flavors retain unexpected plugin artifacts")
 
 
 def replay(args: argparse.Namespace) -> None:
@@ -223,7 +245,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--config", choices=("Release", "RelWithDebInfo", "MinSizeRel", "Debug"), required=True)
     parser.add_argument("--flavors", choices=("true", "false"), default="true")
-    parser.add_argument("--flavor", choices=FLAVORS)
+    parser.add_argument("--flavor", choices=CORE + FLAVORS)
     parser.add_argument("--cmake-dir", type=Path)
     parser.add_argument("--destination", type=Path)
     return parser.parse_args()

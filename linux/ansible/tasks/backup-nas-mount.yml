@@ -1,0 +1,70 @@
+---
+# Mounts backup_nas_share at backup_target for one run, owned by the user ansible logs in as; the caller unmounts it in an always. Used by backup.yml and backup-github.yml.
+- name: Mount the NAS share
+  become: true
+  vars:
+    backup_credentials: "{{ backup_nas_credentials | default('/etc/ansible-backup/nas.credentials') }}"
+  block:
+    - name: Install the tools the run needs
+      ansible.builtin.apt:
+        name: [age, cifs-utils, rsync]
+        state: present
+
+    - name: Find the share's credentials file
+      ansible.builtin.stat:
+        path: "{{ backup_credentials }}"
+      register: backup_credentials_file
+
+    - name: The credentials file is root's alone
+      ansible.builtin.assert:
+        that:
+          - backup_credentials_file.stat.exists
+          - backup_credentials_file.stat.pw_name == 'root'
+          - backup_credentials_file.stat.mode == '0600'
+        fail_msg: "BACKUP: {{ backup_credentials }} must exist, owned by root, mode 0600 (README, Backups to the NAS)"
+        quiet: true
+
+    - name: Create the mount point
+      ansible.builtin.file:
+        path: "{{ backup_target }}"
+        state: directory
+        mode: "0755"
+
+    # Asked on the hub: a lookup would answer for the Semaphore container.
+    - name: Name the user ansible logs in as
+      ansible.builtin.command: id -u
+      become: false
+      register: backup_uid
+      changed_when: false
+
+    - name: Name that user's group
+      ansible.builtin.command: id -g
+      become: false
+      register: backup_gid
+      changed_when: false
+
+    - name: Mount it without touching fstab, owned by the user ansible runs as
+      ansible.posix.mount:
+        src: "{{ backup_nas_share }}"
+        path: "{{ backup_target }}"
+        fstype: cifs
+        # A deferred close lets the NAS stamp each file with its close time, over the time rsync set.
+        opts: "credentials={{ backup_credentials }},uid={{ backup_uid.stdout }},gid={{ backup_gid.stdout }},\
+          file_mode=0600,dir_mode=0700,closetimeo=0{{ (',' + backup_nas_mount_opts) if backup_nas_mount_opts is defined else '' }}"
+        state: ephemeral
+      register: backup_mount
+      # A NAS that is waking its disks closes the first connection.
+      retries: "{{ backup_nas_mount_retries | default(5) }}"
+      delay: "{{ backup_nas_mount_delay | default(30) }}"
+      until: backup_mount is succeeded
+
+    - name: The target is the NAS share, never the Pi's own disk
+      ansible.builtin.command: findmnt --noheadings --output FSTYPE --mountpoint {{ backup_target }}
+      register: backup_fstype
+      changed_when: false
+      failed_when: backup_fstype.rc != 0 or backup_fstype.stdout | trim != 'cifs'
+
+  rescue:
+    - name: Name the step that kept the share from mounting
+      ansible.builtin.fail:
+        msg: "BACKUP: FAILED the NAS share at: {{ ansible_failed_task.name }}; nothing was copied"

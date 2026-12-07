@@ -4,88 +4,8 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
 source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1
-
-
-# The real module on the fixture with one named fake scenario; prints rc, stdout and stderr as three blocks.
-_bv_prelude() {
-  cat <<'PY'
-import contextlib, io, os, sys
-from pathlib import Path
-repo, fixture = sys.argv[1], sys.argv[2]
-cli = sys.argv[3:]
-sys.path.insert(0, os.path.join(repo, "docs/scripts"))
-import bump_versions as bv
-bv.VERSIONS_ENV = Path(fixture)
-# The real tool prints VERSIONS_ENV relative to REPO_ROOT; keep the fixture
-# under the root it prints against rather than reach outside it.
-bv.REPO_ROOT = Path(fixture).parent
-
-
-def spec(latest, extras=None, boom=False):
-    """A deterministic replacement for one upstream lookup."""
-    def fn(cur):
-        if boom:
-            raise RuntimeError("boom-upstream")
-        return latest, dict(extras or {})
-    return fn
-
-
-SCENARIOS = {
-    "empty": ([], [], []),
-    "only": ([("UP_VERSION", spec("1.0.0"), "fake layer")], [], []),
-    "boom": ([("BOOM_VERSION", spec("2.0.0", boom=True), "fake layer"),
-              ("LATE_VERSION", spec("4.0.0"), "fake layer")], [], []),
-    "check": ([("UP_VERSION", spec("1.0.0"), "fake layer"),
-               ("BUMP_VERSION", spec("2.0.0"), "fake layer")], [], []),
-    "write": ([("BUMP_VERSION", spec("2.0.0", {"BUMP_SHA256": "b" * 64}), "fake layer"),
-               ("HELD_VERSION", spec("3.0.0"), "fake layer")], [], []),
-    "report": ([], [("REPORTED_VERSION", spec("5.0.0", {"REPORTED_SHA256": "r" * 64}))], []),
-    "report-only": ([], [("PICKED_VERSION", spec("5.0.0")), ("BROKEN_VERSION", spec("9.0.0", boom=True))], []),
-    "unclassified": ([], [], ["MANUAL_VERSION"]),
-    "nowrite": ([("UP_VERSION", spec("1.0.0"), "fake layer")], [], []),
-    "boom-nowrite": ([("UP_VERSION", spec("1.0.0", boom=True), "fake layer")], [], []),
-}
-
-
-def install(name):
-    bv.SAFE, bv.REPORT, bv.MANUAL = SCENARIOS[name]
-
-
-def run(argv):
-    sys.argv = ["bump_versions.py"] + list(argv)
-    out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        try:
-            rc = bv.main()
-        except SystemExit as exc:
-            rc = exc.code if isinstance(exc.code, int) else 1
-    print("__RC__", rc)
-    print(out.getvalue(), end="")
-    print("__STDERR__")
-    print(err.getvalue(), end="")
-PY
-}
-
-# _bv <scenario> <fixture> [cli args...] -- install the scenario, then run the real main().
-_bv() {
-  local scenario="$1" fixture="$2"; shift 2
-  { _bv_prelude; printf 'install("%s")\nrun(cli)\n' "${scenario}"; } \
-    | python3 - "${REPO}" "${fixture}" "$@"
-}
-
-_rc_of() { printf '%s\n' "$1" | sed -n 's/^__RC__ //p' | head -1; }
-
-# _after <text> <start-marker> -- marker to stderr, so an order-sensitive case cannot match elsewhere.
-_after() { printf '%s\n' "$1" | sed -n "/$2/,/^__STDERR__/p"; }
-
-# _fixture <name> <<'ENV' ... ENV -- a versions.env fixture, printed by path.
-_fixture() {
-  local f="${_WORK}/$1.env"
-  cat > "${f}"
-  printf '%s\n' "${f}"
-}
-
-
+# shellcheck source=linux/scripts/tests/bump-versions-scenarios.sh
+source "${TESTS_DIR}/bump-versions-scenarios.sh" || exit 1
 
 
 t_case "digest fallbacks handle network failures but expose implementation errors"
@@ -701,6 +621,47 @@ t_assert_contains "${_out}" "url https://downloads.sourceforge.net/project/nsis/
 t_assert_contains "${_out}" "same ('3.14', {})" "an up-to-date pin drags no SHA"
 t_assert_contains "${_out}" "raised nsis-3.14.zip does not match SourceForge's SHA1" "a zip that differs from SourceForge's SHA1 raises instead of pinning its hash"
 t_assert_contains "${_out}" "raised nsis-dev/nsis has no v<major><minor> release tag" "no release tag raises"
+
+t_case "spec_scoop: the bucket manifest's version, and each download's SHA256 once its published hash matches (offline)"
+_out="$(_bv_offline <<'PY'
+import hashlib
+zip_bytes, dll_bytes = b"PK-gawk", b"xz-libgcc"
+manifest = {"version": "5.5.0", "architecture": {"64bit": {
+    "url": ["https://example.invalid/gawk.zip#/dl.zip", "https://example.invalid/libgcc.tar.xz"],
+    "hash": ["sha1:" + hashlib.sha1(zip_bytes).hexdigest(), hashlib.sha256(dll_bytes).hexdigest()]}}}
+asked = []
+bv.http_json = lambda url: asked.append(url) or manifest
+bv.http_bytes = lambda url: asked.append(url) or (zip_bytes if url.endswith("gawk.zip") else dll_bytes)
+spec = bv.spec_scoop("GAWK_WINDOWS_VERSION")
+print("report", spec("5.4.2"), asked)
+bv.WRITE_MODE = True
+print("bump", spec("5.4.2"))
+print("same", spec("5.5.0"))
+manifest["architecture"]["64bit"]["hash"][1] = "0" * 64
+try:
+    spec("5.4.2")
+except RuntimeError as e:
+    print("raised", e)
+manifest["architecture"]["64bit"] = {"url": "https://example.invalid/gawk.zip", "hash": "0" * 64}
+try:
+    spec("5.4.2")
+except RuntimeError as e:
+    print("raised", e)
+keys = {key for key, _, _ in bv.SAFE}
+print("unregistered", sorted(p["version"] for p in bv.scoop_pins() if p["version"] not in keys))
+PY
+)"
+_gawk_zip="$(printf 'PK-gawk' | sha256sum | cut -d' ' -f1)"
+_gawk_dll="$(printf 'xz-libgcc' | sha256sum | cut -d' ' -f1)"
+t_assert_contains "${_out}" "report ('5.5.0', {}) ['https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/gawk.json']" \
+  "a report run reads the Main bucket's manifest and downloads nothing"
+t_assert_contains "${_out}" "bump ('5.5.0', {'GAWK_WINDOWS_ZIP_SHA256': '${_gawk_zip}', 'GAWK_WINDOWS_LIBGCC_SHA256': '${_gawk_dll}'})" \
+  "--write moves every SHA256 key, in the manifest's url order, after a sha1 or sha256 check"
+t_assert_contains "${_out}" "same ('5.5.0', {})" "an up-to-date pin drags no SHA"
+t_assert_contains "${_out}" "raised https://example.invalid/libgcc.tar.xz does not match the scoop manifest's sha256" \
+  "a download that differs from the manifest's hash raises instead of pinning it"
+t_assert_contains "${_out}" "raised scoop gawk 5.5.0 downloads 1 file(s); scoop-pins.json names 2" "a changed download count raises"
+t_assert_contains "${_out}" "unregistered []" "every scoop pin's version has a spec, so its SHA256 keys move with it"
 
 t_case "LLVM_COMMIT, TVM_COMMIT and FFMPEG_TAG_COMMIT follow the tags Renovate wrote earlier in the same call (offline)"
 _out="$(_bv_offline <<'PY'

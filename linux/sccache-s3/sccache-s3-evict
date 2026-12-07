@@ -1,5 +1,6 @@
 #!/bin/bash
 # Size cap for the sccache bucket: sccache never deletes, so the least recently used objects go until 90% of CAP_GB.
+# Once a day, objects unused for MAX_AGE_DAYS go too (0 turns that off).
 set -euo pipefail
 CAP=$(( ${CAP_GB:-60} * 1024**3 )); TARGET=$(( CAP * 9 / 10 ))
 KEYFILE=/etc/garage/evict-key.txt
@@ -47,7 +48,15 @@ if [ "$SHORT" -gt 0 ]; then
   QUEUE=$(garage -c /etc/garage/garage.toml stats | awk '/resync queue length/ {q = $NF} END {print q + 0}') || QUEUE=0
   [ "$QUEUE" -gt 1000 ] && SHORT=0
 fi
-[ "$BUCKET_SIZE" -le "$CAP" ] && { [ "$SHORT" -le 0 ] || [ "$BUCKET_SIZE" -le "$FLOOR" ]; } && exit 0
+# The age pass runs daily, and only once the read records reach back MAX_AGE_DAYS: before that an
+# object read but not recorded would look unused. reads-since holds the oldest recorded time.
+AGE_DUE=0; CUTOFF=""
+if [ "${MAX_AGE_DAYS:-0}" -gt 0 ] && [ -z "$(find "$STATE/age-pass" -mmin -1440 2>/dev/null)" ]; then
+  CUTOFF=$(date -u -d "-${MAX_AGE_DAYS} days" +%Y/%m/%dT%H:%M:%S)
+  [ -s "$STATE/reads-since" ] || awk 'NR == 1 || $1 < m { m = $1 } END { print m }' "$STATE/reads" > "$STATE/reads-since"
+  if [[ "$(cat "$STATE/reads-since")" < "$CUTOFF" ]]; then AGE_DUE=1; else CUTOFF=""; touch "$STATE/age-pass"; fi
+fi
+[ "$AGE_DUE" = 0 ] && [ "$BUCKET_SIZE" -le "$CAP" ] && { [ "$SHORT" -le 0 ] || [ "$BUCKET_SIZE" -le "$FLOOR" ]; } && exit 0
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 $S5 ls 's3://sccache/*' | awk '{print $1"T"$2, $3, $4}' > "$WORK/list"
 USED=$(awk '{s+=$2} END{print s+0}' "$WORK/list")
@@ -56,22 +65,24 @@ if [ "$SHORT" -gt 0 ]; then
   [ "$DISK_TARGET" -lt "$FLOOR" ] && DISK_TARGET=$FLOOR
   [ "$DISK_TARGET" -lt "$TARGET" ] && TARGET=$DISK_TARGET
 fi
-[ "$USED" -le "$TARGET" ] && exit 0
+[ "$USED" -le "$TARGET" ] && [ "$AGE_DUE" = 0 ] && exit 0
 READ_RECORDS=$(wc -l < "$STATE/reads")
 # FILENAME, not NR == FNR: with no reads recorded the listing itself would be taken for the reads.
 awk 'FILENAME == ARGV[1] { if ($1 > r[$2]) r[$2] = $1; next }
   { t = $1; s = "w"; if (r[$3] > t) { t = r[$3]; s = "r" } print t, $2, $3, s }' "$STATE/reads" "$WORK/list" > "$WORK/aged"
 : > "$WORK/cmds"; : > "$WORK/reads"
 # awk reads to the end: an early exit kills sort with SIGPIPE, and pipefail then ends the script before any delete.
-sort -k1,1 "$WORK/aged" | awk -v free=$(( USED - TARGET )) -v cmds="$WORK/cmds" -v kept="$WORK/reads" '
-  free > 0 { print "rm \"s3://sccache/" $3 "\"" > cmds; free -= $2; newest = $1; next }
+sort -k1,1 "$WORK/aged" | awk -v free=$(( USED - TARGET )) -v cutoff="$CUTOFF" -v cmds="$WORK/cmds" -v kept="$WORK/reads" '
+  free > 0 || $1 < cutoff { print "rm \"s3://sccache/" $3 "\"" > cmds; free -= $2; newest = $1; next }
   $4 == "r" { print $1, $3 > kept }
   END { print newest }' > "$WORK/newest"
-$S5 --numworkers 64 run "$WORK/cmds" >/dev/null
+[ -s "$WORK/cmds" ] && $S5 --numworkers 64 run "$WORK/cmds" >/dev/null
 mv "$WORK/reads" "$STATE/reads"
+[ "$AGE_DUE" = 1 ] && touch "$STATE/age-pass"
+[ -s "$WORK/cmds" ] || exit 0
 NEWEST=$(cat "$WORK/newest"); STAMP=${NEWEST//\//-}
 if SECS=$(date -u -d "${STAMP/T/ }" +%s); then AGE_H=$(( ( $(date -u +%s) - SECS ) / 3600 )); else AGE_H='?'; fi
-logger -t sccache-evict "garage: deleted $(wc -l < "$WORK/cmds") objects, was $USED bytes (cap ${CAP_GB:-60}G, ${SHORT} bytes short of free space); kept every object used since ${NEWEST} (${AGE_H} h); ${READ_RECORDS} read records"
+logger -t sccache-evict "garage: deleted $(wc -l < "$WORK/cmds") objects, was $USED bytes (cap ${CAP_GB:-60}G, ${SHORT} bytes short of free space, unused since ${CUTOFF:-no age pass}); kept every object used since ${NEWEST} (${AGE_H} h); ${READ_RECORDS} read records"
 if [ "$READ_RECORDS" -eq 0 ]; then
   logger -p user.warning -t sccache-evict "garage: no reads recorded from Garage's request log; eviction went by upload order (is RUST_LOG at info?)"
 fi

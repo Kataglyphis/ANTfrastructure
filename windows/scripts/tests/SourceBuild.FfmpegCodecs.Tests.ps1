@@ -5,7 +5,7 @@
 
 Describe 'Add-CodecPcSystemLib (x265 4.2 static lib needs advapi32)' {
     BeforeAll {
-        . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegCodecs.ps1' -FunctionName 'Add-CodecPcSystemLib')
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegCodecs.ps1' -FunctionName 'Get-CodecPcField', 'Add-CodecPcSystemLib')
         function Invoke-OnPc([string]$Text, [int]$Times = 1) {
             Invoke-InTestDir { param($root)
                 $pc = Join-Path $root 'x265.pc'
@@ -99,7 +99,7 @@ function meson {
             $mutationModule = @{ ScriptPath = 'windows\scripts\build\Build-FfmpegCodecs.ps1'; FunctionName = @('Invoke-CodecMeson'); FixtureState = $mutationState; Prelude = $script:MesonEnvironmentPrelude }
             Invoke-WithEnv @{ CC = $null; CXX = '' } {
                 Invoke-TestFunctionMutations -ModuleArguments $mutationModule `
-                    -Find 'Invoke-WithProcessEnvironment -Environment @{ CC = $cc; CXX = $cc; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {' -Replace '& {' `
+                    -Find 'Invoke-WithProcessEnvironment -Environment @{ CC = $Compiler; CXX = $Compiler; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {' -Replace '& {' `
                     -Expected 'expected \[clang-cl\] but got' -Body $exercise
             }
         }

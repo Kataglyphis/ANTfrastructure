@@ -281,9 +281,33 @@ app's deploy, in `:latest` (node and Chrome, no Playwright), and fails when:
 - with `--isolated`, a route's `crossOriginIsolated` is false, or the base URL's response does not carry
   `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. An app behind
   [the isolated-app template](docs-sites.md#an-isolated-apps-htaccess) passes it.
+- with `--inference FILE --fixtures DIR`, the app's inference hook fails a task: [The inference hook](#the-inference-hook).
 
 A docs site's isolated apps get it after every publish: `build-docs.yml` runs it from its `live-check` job when the
 caller passes `live-url` ([docs-sites.md § An isolated app's .htaccess](docs-sites.md#an-isolated-apps-htaccess)).
+
+### The inference hook
+
+The page checks prove the app boots, not that it detects or decodes. An app that publishes `live-check.json`
+beside its `index.html` gets its models run on the live origin, in its own worker:
+
+```json
+{"schema_version": 1, "tasks": ["detect", "decode"]}
+```
+
+The app exposes `self.kataglyphisLiveCheck(request)`, which returns a promise and runs the request in the worker
+the app uses for ORT Web:
+
+| task | request | answer that passes |
+|---|---|---|
+| `detect` | `{task, name, image}`: ModelANT's `two_cats.jpg` as a `Uint8Array` | `{detections: [{label, score, box}]}` with two `cat` at 0.4 or more |
+| `decode` | `{task, files, prompt, max_length}`: [the tiny GenAI model](language-ai.md#the-test-model), each file a `Uint8Array` | `{text: "defg"}` for `abc` |
+
+A missing hook, a rejected promise and no answer within `--infer-ms` (120000) fail the task with the hook's error.
+A worker that cannot load ORT Web therefore fails the docs job's live check. `docs-site.sh live` fetches the photo
+through `ort-web-parity.lock` and writes the model with `tiny-genai-model.py`, once per run, for every app whose
+published tree holds `live-check.json`. Suite `test-check-live-site.sh` covers the hook in Chrome and
+`test-docs-site.sh` the job's wiring.
 
 **It cannot roll back.** The FTP upload has already replaced the live site, so a red check means
 the site is broken now: fix forward, or redeploy the previous commit. Hash routes are passed as

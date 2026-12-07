@@ -148,7 +148,9 @@ These are recorded so nobody files them as gaps:
 - `wasm-bindgen-cli` is installed at lane time, because its version must match the
   consumer's own `Cargo.lock`. `cxxbridge` is baked into `:winamd64` at
   `CXXBRIDGE_CMD_VERSION`, the `cxx` OxidANT locks, which its consumers follow (CON145);
-  `:latest` still installs it at lane time until a Linux chain carries it.
+  `:latest` builds it from source at that pin.
+- riscv64 keeps the Vulkan SDK's `slangc`. Slang has no riscv64 release.
+- Playwright's WebKit is not shipped. It needs the distro GStreamer, which the image purges.
 - `:latest` is not pinned by digest.
 - No GPU inside a Windows container.
 - There is no ATL in the VS Build Tools. It affects only this hub's own builds.

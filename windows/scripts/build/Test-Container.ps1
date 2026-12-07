@@ -800,6 +800,10 @@ int main() {
         $qnnFinding = @(Get-OrtQnnPluginFinding -EpRoot $env:ORT_QNN_EP_ROOT -OrtRoot $OnnxRoot)
         Assert-Test -Name 'QNN plugin EP under ORT_QNN_EP_ROOT (exports, QAIRT backends, no in-tree QNN EP)' `
             -Finding $qnnFinding -FailMessage ($qnnFinding -join '; ')
+        $amdExpected = Test-OrtAmdgpuPluginExpected -ExpectRocm "$env:EXPECT_ROCM" -ExpectSpikes "$env:EXPECT_ROCM_SPIKES" -MigraphxRoot "$env:MIGRAPHX_ROOT"
+        $amdFinding = @(Get-OrtAmdgpuPluginFinding -EpRoot "$env:ORT_AMDGPU_EP_ROOT" -OrtRoot $OnnxRoot -Expected $amdExpected)
+        Assert-Test -Name "MIGraphX plugin EP contract (expected=${amdExpected}: ORT_AMDGPU_EP_ROOT, migraphx-ep.dll exports, notices)" `
+            -Finding $amdFinding -FailMessage ($amdFinding -join '; ')
 }
 
 $script:SmokeNativeSectionNames = @{

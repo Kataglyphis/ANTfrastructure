@@ -1027,6 +1027,97 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source, same-licence, eula-review | Corresponding source required. Upstream: https://android.googlesource.com/platform/manifest at android15-release"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Slang-slangc-amd64-arm64-e6f17582",
+      "name": "Slang (`slangc`, amd64, arm64)",
+      "versionInfo": "2026.23.1",
+      "downloadLocation": "https://github.com/shader-slang/slang",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0 WITH LLVM-exception",
+      "licenseConcluded": "Apache-2.0 WITH LLVM-exception",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-googletest-source-GOOGLETEST-SOURCE-DIR-c5cdc8f2",
+      "name": "googletest source (`GOOGLETEST_SOURCE_DIR`)",
+      "versionInfo": "1.18.0",
+      "downloadLocation": "https://github.com/google/googletest",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-cargo-expand-4c0de437",
+      "name": "cargo-expand",
+      "versionInfo": "1.0.129",
+      "downloadLocation": "https://github.com/dtolnay/cargo-expand",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-cxxbridge-crate-cxxbridge-cmd-228d62cd",
+      "name": "cxxbridge (crate cxxbridge-cmd)",
+      "versionInfo": "1.0.205",
+      "downloadLocation": "https://github.com/dtolnay/cxx",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-squashfs-tools-unsquashfs-appimage-inspect-fe309c96",
+      "name": "squashfs-tools (`unsquashfs`, `appimage-inspect`)",
+      "versionInfo": "Ubuntu apt",
+      "downloadLocation": "https://archive.ubuntu.com/ubuntu/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "GPL-2.0-or-later",
+      "licenseConcluded": "GPL-2.0-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://archive.ubuntu.com/ubuntu/"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-libsecret-libsecret-1-0-735cc7d7",
+      "name": "libsecret (`libsecret-1-0`)",
+      "versionInfo": "Ubuntu apt",
+      "downloadLocation": "https://archive.ubuntu.com/ubuntu/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "LGPL-2.1-or-later",
+      "licenseConcluded": "LGPL-2.1-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink | Corresponding source required. Upstream: https://archive.ubuntu.com/ubuntu/"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-mingw-w64-GCC-gcc-mingw-w64-x86-64-amd64-6dbd005b",
+      "name": "mingw-w64 GCC (`gcc-mingw-w64-x86-64`, amd64)",
+      "versionInfo": "Ubuntu apt",
+      "downloadLocation": "https://archive.ubuntu.com/ubuntu/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-or-later WITH GCC-exception-3.1 AND ZPL-2.1",
+      "licenseConcluded": "GPL-3.0-or-later WITH GCC-exception-3.1 AND ZPL-2.1",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://archive.ubuntu.com/ubuntu/"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-OrchestrANT-945e3a1a",
       "name": "OrchestrANT",
       "versionInfo": "develop",
@@ -1051,6 +1142,58 @@
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
       "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-auditwheel-opt-venv-d00ee457",
+      "name": "auditwheel (`/opt/venv`)",
+      "versionInfo": "6.8.2",
+      "downloadLocation": "https://github.com/pypa/auditwheel",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-patchelf-opt-venv-auditwheel-s-dependency-d95ac52e",
+      "name": "patchelf (`/opt/venv`, auditwheel's dependency)",
+      "versionInfo": "0.19.3.0",
+      "downloadLocation": "https://pypi.org/project/patchelf/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-or-later",
+      "licenseConcluded": "GPL-3.0-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://pypi.org/project/patchelf/ at 0.19.3.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Playwright-for-Python-opt-venv-amd64-arm64-5a1e8e35",
+      "name": "Playwright for Python (`/opt/venv`, amd64, arm64)",
+      "versionInfo": "1.65.3",
+      "downloadLocation": "https://github.com/microsoft/playwright-python",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Playwright-s-Firefox-build-opt-ms-playwright-am-039dae27",
+      "name": "Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64)",
+      "versionInfo": "1572",
+      "downloadLocation": "https://github.com/microsoft/playwright",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MPL-2.0",
+      "licenseConcluded": "MPL-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/playwright at 1.65.3"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Ollama-229f7e80",
@@ -1690,6 +1833,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Windows-Image-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl-fb018016",
+      "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Windows amd64)",
+      "versionInfo": "2.17.0",
+      "downloadLocation": "https://github.com/intel/libvpl",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Windows-Image-Vulkan-SDK-headers-glslc-FFmpeg---enable-vulka-3990d53f",
       "name": "Vulkan SDK headers + glslc (FFmpeg --enable-vulkan; rocm variant only)",
       "versionInfo": "1.4.363.1",
@@ -2002,9 +2158,9 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-Git-LLVM-ninja-NAS-0ab2edca",
-      "name": "Scoop-installed tools (7-Zip, Git, LLVM, ninja, NASM, OpenSSL, NSIS, cppcheck, nano, uv, NuGet)",
-      "versionInfo": "latest (scoop)",
+      "SPDXID": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-innounp-LLVM-ninja-27cd0c3c",
+      "name": "Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL)",
+      "versionInfo": "pinned in versions.env, each download SHA256-checked (windows/scripts/host/scoop-pins.json); OpenSSL follows scoop's manifest",
       "downloadLocation": "https://scoop.sh/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2859,12 +3015,67 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Slang-slangc-amd64-arm64-e6f17582"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-googletest-source-GOOGLETEST-SOURCE-DIR-c5cdc8f2"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-cargo-expand-4c0de437"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-cxxbridge-crate-cxxbridge-cmd-228d62cd"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-squashfs-tools-unsquashfs-appimage-inspect-fe309c96"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-libsecret-libsecret-1-0-735cc7d7"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-mingw-w64-GCC-gcc-mingw-w64-x86-64-amd64-6dbd005b"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-OrchestrANT-945e3a1a"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-NumPy-b40d0b64"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-auditwheel-opt-venv-d00ee457"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-patchelf-opt-venv-auditwheel-s-dependency-d95ac52e"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Playwright-for-Python-opt-venv-amd64-arm64-5a1e8e35"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Playwright-s-Firefox-build-opt-ms-playwright-am-039dae27"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -3114,6 +3325,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl-fb018016"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Vulkan-SDK-headers-glslc-FFmpeg---enable-vulka-3990d53f"
     },
     {
@@ -3234,7 +3450,7 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-Git-LLVM-ninja-NAS-0ab2edca"
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Scoop-installed-tools-7-Zip-innounp-LLVM-ninja-27cd0c3c"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

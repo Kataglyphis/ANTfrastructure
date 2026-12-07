@@ -29,7 +29,7 @@ Describe 'Vendored builds compile with warnings off (hub #183)' {
 
     It 'wraps <What> in CL=/w, which clang-cl reads before its own flags, never _CL_, and restores the caller''s CL' {
         foreach ($case in @(
-                @{ What = 'x265'; Path = 'windows\scripts\build\Build-FfmpegCodecs.ps1'; Inside = "Invoke-CmakeConfigure -SourceDir \(Join-Path \`$x265Root 'source'\)"; SharedScope = $false }
+                @{ What = 'x265'; Path = 'windows\scripts\build\Build-FfmpegCodecs.ps1'; Inside = "Invoke-CodecCmake -SourceDir \(Join-Path \`$x265Root 'source'\)"; SharedScope = $false }
                 @{ What = 'VVL and its dependencies'; Path = 'windows\scripts\build\Build-VulkanValidationLayers.ps1'; Inside = 'foreach \(\$dep in \$plan\)'; SharedScope = $true })) {
             $text = [IO.File]::ReadAllText((Join-Path $script:Root $case.Path))
             Assert-VendoredWarningScope -Text $text -What $case.What -Inside $case.Inside -SharedScope:$case.SharedScope

@@ -235,6 +235,27 @@ def spec_gitleaks(cur: str) -> SpecResult:
     return v, (bv.gitleaks_pins(v) if v != cur and bv.WRITE_MODE else {})
 
 
+def slang_pins(v: str) -> dict[str, str]:
+    return bv._asset_pins("shader-slang/slang", f"v{v}", [
+        ("SLANG_LINUX_X86_64_SHA256", f"slang-{v}-linux-x86_64.tar.gz"),
+        ("SLANG_LINUX_AARCH64_SHA256", f"slang-{v}-linux-aarch64.tar.gz"),
+    ])
+
+
+def spec_slang(cur: str) -> SpecResult:
+    v = bv.gh_latest("shader-slang/slang").lstrip("v")
+    return v, (slang_pins(v) if v != cur and bv.WRITE_MODE else {})
+
+
+def googletest_pins(v: str) -> dict[str, str]:
+    return bv._asset_pins("google/googletest", f"v{v}", [("GOOGLETEST_SHA256", f"googletest-{v}.tar.gz")])
+
+
+def spec_googletest(cur: str) -> SpecResult:
+    v = bv.gh_latest("google/googletest").lstrip("v")
+    return v, (googletest_pins(v) if v != cur and bv.WRITE_MODE else {})
+
+
 def mold_pins(v: str) -> dict[str, str]:
     return bv._asset_pins("rui314/mold", f"v{v}", [
         ("MOLD_LINUX_X86_64_SHA256", f"mold-{v}-x86_64-linux.tar.gz"),
@@ -283,6 +304,12 @@ def spec_x265(cur: str) -> SpecResult:
         raise RuntimeError("Bitbucket lists no x265_<version>.tar.gz download")
     v = max(found, key=bv._vkey)
     return v, (bv.x265_pin(v) if v != cur and bv.WRITE_MODE else {})
+
+
+def spec_libvpl(cur: str) -> SpecResult:
+    """The newest intel/libvpl release; Build-FfmpegCodecs.ps1 fetches its tag archive, whose SHA moves with it."""
+    v = bv.gh_latest("intel/libvpl").lstrip("v")
+    return v, ({"LIBVPL_SHA256": bv.gh_archive_sha256("intel/libvpl", f"v{v}")} if v != cur and bv.WRITE_MODE else {})
 
 
 def gstreamer_wrap_pin(gst_version: str, wrap: str) -> tuple[str, str]:

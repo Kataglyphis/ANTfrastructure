@@ -309,12 +309,20 @@ _wlt_from_artifact() {  # <mode> <keytext> <arch> <ceiling> <work>
   _wlt_install "${tool}" "${version}" cross "${work}/${tool}" "$(wlt_key "${keytext}")"
 }
 
+# <tool>: the crate that installs it; a tool is its binary's name, which the gates run.
+wlt_crate() {
+  case "$1" in
+    cxxbridge) printf '%s' cxxbridge-cmd ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 # The native build: rv64gc Rust and vendored C, into a scratch root so the gate sees it first.
 _wlt_cargo_native() {  # <tool> <version> <root>
   (
     unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
     wlt_c_env
-    "${CARGO_HOME:-/usr/local/cargo}/bin/cargo" install --locked "$1" --version "$2" --root "$3"
+    "${CARGO_HOME:-/usr/local/cargo}/bin/cargo" install --locked "$(wlt_crate "$1")" --version "$2" --root "$3"
   )
 }
 
@@ -346,7 +354,7 @@ _wlt_native() {  # <keytext> <arch> <ceiling> <work>
 
 # Legacy leg: plain cargo install, no gate, cache or provenance; a failure only warns.
 _wlt_legacy() {  # <tool> <version>
-  if "${CARGO_HOME:-/usr/local/cargo}/bin/cargo" install --locked "$1" --version "$2"; then
+  if "${CARGO_HOME:-/usr/local/cargo}/bin/cargo" install --locked "$(wlt_crate "$1")" --version "$2"; then
     echo "OK: $1 $2 installed"
     return 0
   fi
@@ -456,7 +464,7 @@ _wlt_sysroot_glibc() {  # <target> -> upstream glibc of the cross sysroot, or em
 _wlt_cross_build() {  # <tool> <version> <triple> <root>: bounded, so a hung fetch cannot stall android
   local log="$4.log" rc=0 started="${SECONDS}"
   timeout 1800 "${CARGO_HOME:-/usr/local/cargo}/bin/cargo" install --locked --root "$4" \
-    --target "$3" "$1" --version "$2" > "${log}" 2>&1 || rc=$?
+    --target "$3" "$(wlt_crate "$1")" --version "$2" > "${log}" 2>&1 || rc=$?
   cat "${log}" || true
   if [ "${rc}" -ne 0 ]; then
     _WLT_WHY="cargo install exited ${rc}: $(tail -n 1 "${log}" 2>/dev/null || true)"

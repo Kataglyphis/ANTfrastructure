@@ -15,7 +15,8 @@ source "$1"
 source "$2/disk-guard.sh"
 t_source_functions "$2/parallel-loop.sh" parallel_require_child_stop parallel_stop_child_advisory
 t_source_functions "$2/cross-stage-build.sh" _cross_salvage_disk_ok
-t_source_functions "$3" _chain_runtime_lane_disk_gate _chain_disk_watch_start _chain_is_live_other_pid
+t_source_functions "$3" _chain_disk_watch_start _chain_is_live_other_pid
+t_source_functions "$(dirname "$3")/lib-chain-runtime-disk.sh" _chain_runtime_lane_disk_gate _chain_runtime_build_jobs_cap _chain_runtime_build_jobs_fit
 kind="$4" threshold="$5" measured="$6" policy="$7" fixture="$8"
 _disk_guard_free_gb() { printf 'probe\n' >> "$fixture/probes"; printf '%s' "$measured"; }
 log() { printf 'LOG %s\n' "$*"; }
@@ -32,6 +33,7 @@ _disk_guard_release_stale_records() { printf 'RELEASE %s\n' "$*"; }
 _disk_guard_buildkit_fallback() { printf 'BUILDKIT %s\n' "$*"; }
 _disk_guard_image_store_fallback() { printf 'IMAGES %s\n' "$*"; }
 _disk_guard_reclaim_record() { printf 'RECORD %s\n' "$*"; }
+arch_list_to_words() { printf '%s\n' ${1//,/ }; }
 BUILDKIT_CACHE_DIR=cache SALVAGE_MIN_FREE_GB="$threshold" CROSS_RUNTIME_LANE_GB="$threshold" CROSS_DISK_GUARD_GB="$threshold"
 DISK_PREFLIGHT=1 CROSS_DISK_WATCH=1 CROSS_DISK_WATCH_SECS=120 CROSS_TRIM_KEEP_SLUGS=3 FORCE_LOW_DISK=0
 [ "$policy" != force ] || FORCE_LOW_DISK=1
@@ -41,7 +43,7 @@ case "$kind" in
   runtime) _chain_runtime_lane_disk_gate || rc=$? ;;
   watch) _chain_disk_watch_start fixture || rc=$?; [ -z "${_CHAIN_DISK_WATCH_PID:-}" ] || wait "$_CHAIN_DISK_WATCH_PID" ;;
 esac
-printf 'STATUS=%s\n' "$rc"
+printf 'JOBS=%s STATUS=%s\n' "${_CHAIN_RUNTIME_BUILD_JOBS:-unset}" "$rc"
 WORKER
 for kind in salvage runtime watch; do
   for threshold in invalid 0 10; do
@@ -73,5 +75,22 @@ for kind in salvage runtime watch; do
       done
     done
   done
+done
+# _jobs <measured> <policy> <RUNTIME_BUILD_JOBS> <arches>: the gate's sizing at a need and floor of 10 G each.
+_jobs() {
+  local out
+  out="$(RUNTIME_BUILD_JOBS="$3" TARGET_ARCHES="$4" t_run_fixture_worker "${WORK}/worker.sh" "${CORE}" "${CHAIN}" runtime 10 "$1" "$2" "${WORK}" 2>&1)"
+  printf '%s' "${out##*JOBS=}"
+}
+t_case "RUNTIME_BUILD_JOBS: each build past the first needs another CROSS_DISK_GUARD_GB, so the free space sizes the builds"
+t_assert_eq "2 STATUS=0" "$(_jobs 20 normal 3 amd64,arm64,riscv64)" "20 G free: 10 for the lane, 10 for a second build, none left for a third"
+t_assert_eq "3 STATUS=0" "$(_jobs 30 normal 3 amd64,arm64,riscv64)"
+t_assert_eq "1 STATUS=0" "$(_jobs 20 normal '' amd64,arm64,riscv64)" "unset is one at a time, as before"
+t_assert_eq "1 STATUS=0" "$(_jobs 30 normal 9 amd64)" "never more builds than arches"
+t_assert_eq "1 STATUS=0" "$(_jobs 5 force 3 amd64,arm64,riscv64)" "FORCE_LOW_DISK builds one at a time"
+t_assert_eq "3 STATUS=0" "$(_jobs '' normal 3 amd64,arm64,riscv64)" "no measurement leaves the cap"
+t_assert_contains "$(_jobs 5 normal 3 amd64,arm64,riscv64)" "STATUS=8" "short even after the reclaim: refused, as before"
+for bad in 0 x -1; do
+  t_assert_contains "$(_jobs 30 normal "${bad}" amd64)" "STATUS=2" "RUNTIME_BUILD_JOBS=${bad} is a typo, not a request"
 done
 t_summary

@@ -37,6 +37,25 @@ t_assert_contains "$(_soname_verdicts "")" "NONE"
 t_assert_contains "$(_soname_verdicts "PKG numpy")" "NONE" \
   "unrelated probe lines must not look like coverage"
 
+t_case "the probe reads /opt/gstreamer's multiarch dir, where amd64's GTK 4 sits (CON129)"
+_probe="$(eval "$(sed -n '/^_probe_elf_and_sonames()/,/^}/p' "${SMOKE}")"; _probe_elf_and_sonames)"
+_sb="$(mktemp -d)"
+mkdir -p "${_sb}/bin" "${_sb}/opt/gstreamer/lib/x86_64-linux-gnu"
+: > "${_sb}/opt/gstreamer/lib/${_GST}"
+: > "${_sb}/opt/gstreamer/lib/x86_64-linux-gnu/libgtk-4.so.1"
+ln -s x86_64-linux-gnu "${_sb}/opt/gstreamer/lib/multiarch"
+printf '#!/bin/sh\nprintf "\\t%%s (libc6,x86-64) => %%s\\n" %s %s libgtk-4.so.1 /usr/lib/x86_64-linux-gnu/libgtk-4.so.1\n' \
+  "${_GST}" "/opt/gstreamer/lib/${_GST}" > "${_sb}/bin/ldconfig"
+printf '#!/bin/sh\nexit 0\n' > "${_sb}/bin/gcc"
+chmod +x "${_sb}/bin/ldconfig" "${_sb}/bin/gcc"
+_run_probe() { PATH="${_sb}/bin:${PATH}" bash -c "${_probe//\/opt\//${_sb}/opt/}" 2>/dev/null; }
+_out="$(_soname_verdicts "$(_run_probe)")"
+t_assert_contains "${_out}" "BAD libgtk-4.so.1 /usr/lib/x86_64-linux-gnu/libgtk-4.so.1" "a distro GTK 4 beating ours in the multiarch dir"
+t_assert_contains "${_out}" "OK ${_GST}"
+rm "${_sb}/opt/gstreamer/lib/multiarch"; ln -s . "${_sb}/opt/gstreamer/lib/multiarch"
+t_assert_eq "1" "$(_run_probe | grep -c "^SONAME ${_GST} ")" "a multiarch link to lib itself is read once"
+rm -rf "${_sb}"
+
 t_case "the gate is wired into the smoke run"
 t_assert_contains "$(cat "${SMOKE}")" 'check_soname_precedence "${image_tag}" "${target_arch}"'
 

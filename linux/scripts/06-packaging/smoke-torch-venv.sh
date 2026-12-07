@@ -312,6 +312,44 @@ sys.exit(1 if fails else 0)
 STV_PY
 }
 
+# The amd64 image's chain torch runs on the OpenMP OpenBLAS and oneDNN, never MKL: docs/linux-accelerator-images.md#the-amd64-cpu-torch-runs-on-openmp-openblas
+assert_openblas_torch() {
+  local version
+  version="$("${PY}" - <<<'import importlib.metadata as md; print(md.version("torch"))' 2>/dev/null || true)"
+  case "${version}" in
+    *+openblas) ;;
+    *) printf '  SKIP openblas torch: torch %s is no chain +openblas build\n' "${version:-absent}"; return 0 ;;
+  esac
+  _stv_verdict "openblas torch: the chain build on the OpenMP OpenBLAS with oneDNN" \
+    "openblas torch: MKL, the pthread OpenBLAS or a foreign torchvision reached the venv (see the XX lines above)" _stv_probe_openblas_torch
+}
+
+_stv_probe_openblas_torch() {
+  "${PY}" - <<'STV_PY' 2>&1
+import importlib.metadata as md
+import os.path
+import sys
+from pathlib import Path
+
+import torch
+
+config = torch.__config__.show()
+vision = md.version("torchvision")
+blas = sorted({os.path.realpath(tok) for tok in Path("/proc/self/maps").read_text(encoding="utf-8").split() if "/libopenblas" in tok})
+checks = [
+    ("BLAS_INFO=open" in config, "torch's BLAS is OpenBLAS (BLAS_INFO=open)"),
+    ("USE_MKL=ON" not in config, "torch links no MKL"),
+    ("USE_MKLDNN=ON" in config, "oneDNN serves the convolutions (USE_MKLDNN=ON)"),
+    (torch.backends.openmp.is_available(), "torch runs on OpenMP"),
+    (bool(blas) and all("/openblas-openmp/" in path for path in blas), f"the OpenBLAS torch maps is the OpenMP build: {blas or 'none'}"),
+    (vision.endswith("+openblas"), f"torchvision {vision} is the chain's +openblas build"),
+]
+for ok, msg in checks:
+    print(("OK  " if ok else "XX  ") + msg)
+sys.exit(0 if all(ok for ok, _ in checks) else 1)
+STV_PY
+}
+
 _stv_compute_battery() {
   # numpy<->torch ABI sanity: torch must be able to bridge a numpy array.
   if "${PY}" -c "import torch,numpy; torch.from_numpy(numpy.zeros(1))" 2>/dev/null; then
@@ -385,6 +423,7 @@ main() {
     assert_tvm_codegen
     assert_build_backends
     assert_rocm_torch
+    assert_openblas_torch
     smoke_summary
     return 0
   fi
@@ -413,6 +452,7 @@ main() {
   assert_pinned_versions
   assert_app_venv_parity
   assert_rocm_torch
+  assert_openblas_torch
 
   smoke_summary
 }

@@ -112,10 +112,10 @@ Describe 'Smoke command and compilation operations' {
 
     It 'keeps every FFmpeg listing requirement observable for native, cross, NVIDIA and ROCm policies' {
         $checks = @(
-            @{ Cross = $false; Nvidia = $false; Rocm = $false; Expected = 'h264_nvenc,hevc_nvenc|h264_cuvid|h264_amf,hevc_amf' }
-            @{ Cross = $false; Nvidia = $true; Rocm = $false; Expected = 'h264_nvenc,hevc_nvenc|h264_cuvid|h264_amf,hevc_amf' }
-            @{ Cross = $false; Nvidia = $false; Rocm = $true; Expected = '' }
-            @{ Cross = $false; Nvidia = $true; Rocm = $true; Expected = 'h264_nvenc,hevc_nvenc|h264_cuvid' }
+            @{ Cross = $false; Nvidia = $false; Rocm = $false; Expected = 'h264_nvenc,hevc_nvenc|h264_cuvid|h264_amf,hevc_amf|h264_qsv,hevc_qsv,av1_qsv|h264_qsv,hevc_qsv' }
+            @{ Cross = $false; Nvidia = $true; Rocm = $false; Expected = 'h264_nvenc,hevc_nvenc|h264_cuvid|h264_amf,hevc_amf|h264_qsv,hevc_qsv,av1_qsv|h264_qsv,hevc_qsv' }
+            @{ Cross = $false; Nvidia = $false; Rocm = $true; Expected = 'h264_qsv,hevc_qsv,av1_qsv|h264_qsv,hevc_qsv' }
+            @{ Cross = $false; Nvidia = $true; Rocm = $true; Expected = 'h264_nvenc,hevc_nvenc|h264_cuvid|h264_qsv,hevc_qsv,av1_qsv|h264_qsv,hevc_qsv' }
             @{ Cross = $true; Nvidia = $false; Rocm = $false; Expected = '' }
             @{ Cross = $true; Nvidia = $true; Rocm = $false; Expected = 'h264_nvenc,hevc_nvenc|h264_cuvid' }
             @{ Cross = $true; Nvidia = $false; Rocm = $true; Expected = '' }
@@ -130,7 +130,10 @@ Describe 'Smoke command and compilation operations' {
             }
         }
         Invoke-WithFunctionModule -ScriptPath 'windows\scripts\modules\WindowsSmokeTest.Common.psm1' -FunctionName Get-FfmpegSmokeListingCheck -Find '$Nvidia -or $nativeDefault' -Replace '$Nvidia' -Body {
-            Assert-Throws { Assert-Equal 3 @(Get-MutFfmpegSmokeListingCheck).Count 'native default still requires NVIDIA codec tables' } -MessagePattern 'native default still requires NVIDIA codec tables'
+            Assert-Throws { Assert-Equal 5 @(Get-MutFfmpegSmokeListingCheck).Count 'native default still requires NVIDIA codec tables' } -MessagePattern 'native default still requires NVIDIA codec tables'
+        }
+        Invoke-WithFunctionModule -ScriptPath 'windows\scripts\modules\WindowsSmokeTest.Common.psm1' -FunctionName Get-FfmpegSmokeListingCheck -Find 'if (-not $CrossTarget) {' -Replace 'if ($nativeDefault) {' -Body {
+            Assert-Throws { Assert-Equal 2 @(Get-MutFfmpegSmokeListingCheck -Rocm).Count 'the rocm lane builds libvpl too, so it lists QSV' } -MessagePattern 'the rocm lane builds libvpl too'
         }
     }
 

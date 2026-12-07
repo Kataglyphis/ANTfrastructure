@@ -779,7 +779,11 @@ if (-not $NoResourceLog) {
 
 function Invoke-BkBaseStage {
 if ($Stages -contains 'base') {
-    Invoke-BkStage -Dockerfile 'windows/Dockerfile.base' -Tag (Get-BkTag 'windows-base') -BuildArgs @{
+    $scoopPinArgs = @{}
+    foreach ($pin in @(Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'windows\scripts\host\scoop-pins.json') | ConvertFrom-Json)) {
+        foreach ($key in @($pin.version) + @($pin.sha256)) { $scoopPinArgs[$key] = Get-Ver $key }
+    }
+    Invoke-BkStage -Dockerfile 'windows/Dockerfile.base' -Tag (Get-BkTag 'windows-base') -BuildArgs ($scoopPinArgs + @{
         WINDOWS_LTSC          = Get-Ver 'WINDOWS_LTSC'
         WINDOWS_BASE_DIGEST   = Get-Ver 'WINDOWS_BASE_DIGEST'
         VULKAN_VERSION        = Get-Ver 'VULKAN_VERSION'
@@ -803,7 +807,7 @@ if ($Stages -contains 'base') {
         SCCACHE_WINDOWS_VERSION      = Get-Ver 'SCCACHE_WINDOWS_VERSION'
         SCCACHE_WINDOWS_ZIP_SHA256   = Get-Ver 'SCCACHE_WINDOWS_ZIP_SHA256'
         SCCACHE_DOWNLOAD_BASE        = Get-Ver 'SCCACHE_DOWNLOAD_BASE'
-    }
+    })
 }
 
 }

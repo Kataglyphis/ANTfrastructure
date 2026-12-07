@@ -257,13 +257,20 @@ publish_cuda_ld_path() {
   [ -s /etc/ld.so.conf.d/000-cuda.conf ] || rm -f /etc/ld.so.conf.d/000-cuda.conf
 }
 
-
+# The artifact's dpkg database is the last one that names each GPU package: docs/third-party-licenses.md#gpu-runtime-provenance
+record_gpu_provenance() {
+  local gen
+  gen="$(dirname "${BASH_SOURCE[0]}")/gpu-runtime-provenance.py"
+  if [ "${ENABLE_NVIDIA:-false}" = true ]; then python3 -I "${gen}" nvidia --root "${SRCPREFIX:-/}" --dest "$(_dest /)" || return 1; fi
+  if [ "${ENABLE_AMD:-false}" = true ]; then python3 -I "${gen}" amd --root "${SRCPREFIX:-/}" --dest "$(_dest /)" || return 1; fi
+}
 
 main() {
   copy_media_payloads "${1:-}"
   publish_cuda_ld_path
   publish_rocm_ld_path
   publish_llvm_target_ld_path
+  record_gpu_provenance
 }
 
 main "$@"

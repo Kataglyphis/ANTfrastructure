@@ -86,9 +86,11 @@ def describe_adapter(index: int) -> AdapterDescription:
         _method(factory, 2, wintypes.ULONG)(factory)
 
 
+VENDORS = {"amd": 0x1002, "nvidia": 0x10DE, "intel": 0x8086}
+
+
 def require_vendor(desc: AdapterDescription, vendor: str) -> None:
-    expected = {"amd": 0x1002, "nvidia": 0x10DE}
-    if desc.flags & 2 or desc.vendor != expected[vendor]:
+    if desc.flags & 2 or desc.vendor != VENDORS[vendor]:
         raise ValueError(
             f"DXGI adapter is software or not {vendor}: vendor={desc.vendor:#06x}, flags={desc.flags:#x}"
         )
@@ -96,7 +98,7 @@ def require_vendor(desc: AdapterDescription, vendor: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vendor", choices=("amd", "nvidia"), required=True)
+    parser.add_argument("--vendor", choices=tuple(VENDORS), required=True)
     parser.add_argument("--index", type=int, required=True)
     args = parser.parse_args()
     if not 0 <= args.index <= 0x7FFFFFFF:

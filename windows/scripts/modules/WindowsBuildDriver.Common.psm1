@@ -108,7 +108,7 @@ function Get-MediaCoreVersionArg {
         'ORT_TENSORRT_EP_GSL_VERSION', 'ORT_TENSORRT_EP_GSL_SHA256', 'ORT_TENSORRT_EP_FLATBUFFERS_VERSION', 'ORT_TENSORRT_EP_FLATBUFFERS_SHA256',
         # AMF headers (fetched on the rocm lane only) and FFmpeg's static software codecs (Build-FfmpegCodecs.ps1, amd64).
         'NV_CODEC_HEADERS_REF', 'AMF_HEADERS_VERSION', 'AMF_HEADERS_SHA256', 'DAV1D_VERSION', 'DAV1D_SHA256',
-        'X264_MESON_BRANCH', 'X264_MESON_COMMIT', 'X265_VERSION', 'X265_SHA256',
+        'X264_MESON_BRANCH', 'X264_MESON_COMMIT', 'X265_VERSION', 'X265_SHA256', 'LIBVPL_VERSION', 'LIBVPL_SHA256',
         # build-opencv resolves the CPython it builds bindings against.
         'CUDA_ARCHITECTURES', 'PYTHON_VERSION'
     )
@@ -185,7 +185,7 @@ function Get-MediaMergeVersionArg {
         'NV_CODEC_HEADERS_REF', 'CUDA_ARCHITECTURES', 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT',
         'AMF_HEADERS_VERSION', 'AMF_HEADERS_SHA256',   # media-core: FFmpeg AMF headers
         'DAV1D_VERSION', 'DAV1D_SHA256', 'X264_MESON_BRANCH', 'X264_MESON_COMMIT',
-        'X265_VERSION', 'X265_SHA256',        # media-core: FFmpeg's static software codecs
+        'X265_VERSION', 'X265_SHA256', 'LIBVPL_VERSION', 'LIBVPL_SHA256', # media-core: FFmpeg's static codecs
         'FFMPEG_SHA256',                      # media-core: the FFmpeg tag's archive pin
         'PYTHON_VERSION', 'OPENCV_VERSION',   # media-core: OpenCV bindings target
         'PY_CYTHON_VERSION',                  # media-core + media-tvm: the Cython both branches install

@@ -171,6 +171,9 @@ tests:
       # Written at 0 s; evaluated at 9 days.
       - series: 'fleet_backup_newest_timestamp_seconds{job="node", instance="pi-1", host="pi-1", source="homeassistant"}'
         values: '0x240'
+      # The GitHub sets have their own, shorter threshold, and never the 8 days.
+      - series: 'fleet_backup_newest_timestamp_seconds{job="node", instance="pi-1", host="pi-1", source="github"}'
+        values: '0x240'
     alert_rule_test:
       - eval_time: 1h
         alertname: BackupCopyBroken
@@ -182,6 +185,14 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, job: node, instance: pi-1, host: pi-1, source: homeassistant}
             exp_annotations: {summary: "The newest copy of homeassistant on the NAS is 9d 0h 0m 0s old"}
+      - eval_time: 72h
+        alertname: GitHubBackupStale
+        exp_alerts: []
+      - eval_time: 120h
+        alertname: GitHubBackupStale
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node, instance: pi-1, host: pi-1, source: github}
+            exp_annotations: {summary: "The newest set of GitHub repositories on the NAS is 5d 0h 0m 0s old"}
 
   - name: the Watchdog fires from the first evaluation, with nothing fed to it
     interval: 1m

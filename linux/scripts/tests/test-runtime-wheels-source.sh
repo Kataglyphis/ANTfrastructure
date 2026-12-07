@@ -37,6 +37,7 @@ cross_android_tag() { printf "repo:cross-android%s-%s" "${INFIX:-}" "$1"; }
 runtime_artifact_image_ref() { printf "repo:cross-android-other-%s" "$1"; }
 runtime_wrapper_tag() { printf "repo:latest-%s" "$1"; }
 append_common_build_args() { :; }
+cross_build_mem_divisor() { printf "%s" "${DIV:-1}"; }
 append_runtime_accelerator_build_args() { :; }
 _runtime_resolve_parent_context() { printf -v "$3" "%s" "repo:latest-package-$2"; }
 append_runtime_image_output() { local -n _o=$1; _o+=(-t "$2"); }
@@ -125,6 +126,11 @@ for _v in image auto; do
   t_assert_eq "" "$(ls -A "${RUNTIME_CONTEXT_ROOT}" 2>/dev/null)" "nothing is staged"
 done
 _IMAGE_HEAD="$(_head)"
+t_assert_contains "${_IMAGE_HEAD}" "BUILD_MEM_DIVISOR=1" "one wrapper build at a time keeps the whole RAM"
+_fresh
+DIV=6 RUNTIME_WHEELS_SOURCE=image _run "${_LANE}" >/dev/null
+t_assert_contains "$(_head)" "BUILD_MEM_DIVISOR=6" "concurrent wrapper builds divide the RAM hailort's compile sizes its jobs by"
+t_assert_eq 1 "$(sed -n '/^ARG BUILD_MEM_DIVISOR=1$/,/bash \/opt\/scripts\/03-media\/build\/hailo\/build-hailort.sh/p' "${TORCH}" | grep -c -F 'BUILD_MEM_DIVISOR="${BUILD_MEM_DIVISOR}" \')" "Dockerfile.torch declares it before hailort and hands it to the build"
 _fresh
 RUNTIME_WHEELS_SOURCE=image _run "${_LANE}" >/dev/null
 t_assert_eq ". " "$(_wheels_tail)" "no pin, infix or variant: no WHEELS_IMAGE, Dockerfile.torch's default"
@@ -295,10 +301,25 @@ t_assert_eq "${_host}" "${_in}" "the in-RUN line and the host's [wheels] line ag
 t_assert_contains "${_in}" "files=2 bytes=3 sha256=" "and count what is there"
 _MAIN="$(t_fn_src "${STV}" main)" || exit 1
 t_assert_contains "${_MAIN}" $'  _stv_mark start\n  _stv_wheelhouse_line\n  setup_torch_venv\n' "the wheelhouse is described before anything prunes it"
-for _step in setup_torch_venv seed_opencv5_bindings setup_torch_deps setup_torch_app install_dartdoc_guide_parser stage_chain_ort_wheels bytecompile_venv cleanup_wheelhouse; do
+for _step in setup_torch_venv seed_opencv5_bindings setup_torch_deps setup_torch_app install_dartdoc_guide_parser install_image_python_tools stage_chain_ort_wheels bytecompile_venv cleanup_wheelhouse; do
   t_assert_contains "${_MAIN}" $'  '"${_step}"$'\n  _stv_mark '"${_step}" "${_step} is timed"
 done
 rm -rf "${_WH}"
+
+t_case "the venv gets auditwheel and patchelf on every arch and Playwright where it has a wheel, all at their pins"
+_IPT="$(t_fn_src "${STV}" cross_skip && t_fn_src "${STV}" _stv_pin && t_fn_src "${STV}" install_image_python_tools)" || exit 1
+# <machine>: the uv command install_image_python_tools runs on that machine, against the hub's own pin files.
+_ipt() {
+  BUILD_MODE=native FAKE_M="$1" STV_CORE_DIR="${SCRIPTS}/01-core" bash -c 'set -euo pipefail; eval "$1"; VENV=/opt/venv
+    uname() { printf "%s\n" "${FAKE_M}"; }; uv() { printf "UV %s\n" "$*"; }; mkdir() { :; }
+    install_image_python_tools' _ "${_IPT}" 2>&1 | grep '^UV '
+}
+_pin() { sed -n "s/^$1=//p" "${SCRIPTS}/01-core/$2"; }
+_aw="auditwheel==$(_pin PY_AUDITWHEEL_VERSION versions.env) patchelf==$(_pin PY_PATCHELF_VERSION versions.env)"
+for _m in x86_64 aarch64; do
+  t_assert_eq "UV pip install --python /opt/venv/bin/python ${_aw} playwright==$(_pin PY_PLAYWRIGHT_VERSION tool-pins.env)" "$(_ipt "${_m}")" "${_m}"
+done
+t_assert_eq "UV pip install --python /opt/venv/bin/python ${_aw}" "$(_ipt riscv64)" "riscv64: no Playwright wheel"
 
 rm -rf "${_LOGS}" "${_BIN}" "${ROOTFS}"
 t_summary

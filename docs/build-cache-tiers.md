@@ -447,6 +447,17 @@ on 2026-10-21 299 → 134 G (165 G), and the 2026-10-22 rerun, with every wrappe
 local, 289 → 93 G (196 G). A fresh 3-arch run needs 415 G, that rerun 265 G. The
 old gate asked for 120 G once and passed the 289 G entry.
 
+The same gate (`linux/scripts/lib-chain-runtime-disk.sh`) sizes the lane's concurrent wrapper builds. `RUNTIME_BUILD_JOBS` (default 1, in turn) asks for up
+to that many, never more than the arches. The sum above is the end state whatever the order, so concurrency adds
+only to the floor: k builds drain it k times as fast between two samples of the in-stage watch, so each build past
+the first needs another `CROSS_DISK_GUARD_GB`. The gate runs as many as fit and refuses only where one does not,
+as before. `FORCE_LOW_DISK=1` builds one at a time; a disabled gate or an unmeasured disk keeps the request. Over
+1, the chain hands `build-runtime-manifest.sh` `--parallel-archs --max-parallel-archs <k>`, and each wrapper build
+gets `BUILD_MEM_DIVISOR` from `cross_build_mem_divisor`, which hailort's compile sizes its jobs by
+([build-parallelism-memory-tuning.md](build-parallelism-memory-tuning.md)). Suites
+`test-disk-threshold-policies.sh` and `test-chain-lifecycle.sh` cover the sizing and its hand-off. Unproven on
+a chain: whether the builds outlast the uploads enough to pay (CON126).
+
 #### Pushed runtime images leave the host
 
 After the index is assembled (or after the gates with `--skip-manifest`),
@@ -1606,9 +1617,11 @@ bare `sccache --start-server`.
 The drain (`sccache-s3-level.sh drain`) finds the log by the same rule. If this uid
 cannot write the named log and `${TMPDIR:-/tmp}/sccache-<uid>.log` exists, it reads
 that file. It reports why a write failed from there and re-uploads the failed writes
-it names. The local-proof capture tools `capture-compiler-cache-log.py` and
-`capture-live-sccache-log.py` read only `/tmp/sccache.log`. That fits the root builds
-they watch, but they capture nothing from a uid that fell back.
+it names. The image-side capture worker `capture-compiler-cache-log.py` uses the drain's
+rule. `capture-live-sccache-log.py` watches a build from the host. It reads
+`/tmp/sccache-<uid>.log` under the process's root when that file exists, else
+`/tmp/sccache.log`. It maps the uid through the process's `uid_map`, because a rootless
+build's uid differs on the host. It does not read the process's `TMPDIR`.
 
 The runtime image removes `/tmp/sccache.log` in its last root step, before
 `USER kataglyphis`. Its build steps run sccache as root, and a root-owned log with

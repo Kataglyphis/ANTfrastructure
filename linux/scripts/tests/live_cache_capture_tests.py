@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -38,8 +39,10 @@ class CaptureTests(unittest.TestCase):
         self.output = self.work / 'capture'
         self.write_process()
 
-    def write_process(self, phase: str = 'migraphx', ticks: str = '17') -> None:
+    def write_process(self, phase: str = 'migraphx', ticks: str = '17', uid: int = 1000) -> None:
         (self.process / 'stat').write_text('123 (synthetic process) ' + ' '.join(['S',*['0'] * 18,ticks]))
+        (self.process / 'status').write_text(f'Name:\tsh\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n')
+        (self.process / 'uid_map').write_text('         0       1000          1\n         1     100000      65536\n')
         (self.process / 'cmdline').write_bytes((PROFILE['PHASE_MARKERS'][phase] + ' --synthetic').encode())
 
     def capture(self, *, pid: int = 123, phase: str = 'migraphx', timeout: int = 1) -> dict[str, Any]:
@@ -127,6 +130,43 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual((self.output / 'sccache-error.log').stat().st_mode & 0o777,0o600)
         self.assertEqual(json.loads((self.output / 'capture.json').read_text()),record)
 
+    def test_a_uid_that_fell_back_is_read_from_its_per_user_log(self) -> None:
+        self.write_process(uid=101000)
+        user = self.process / 'root/tmp/sccache-1001.log'
+        user.write_bytes(b'per-user\n')
+        with mock.patch.object(time,'monotonic',side_effect=[0,2]):
+            record = self.capture()
+        self.assertEqual(record['source'],str(user))
+        self.assertEqual((self.output / 'sccache-error.log').read_bytes(),b'per-user\n')
+
+    def test_root_without_a_per_user_log_keeps_the_named_one(self) -> None:
+        (self.process / 'root/tmp/sccache-1001.log').write_bytes(b'another uid\n')
+        with mock.patch.object(time,'monotonic',side_effect=[0,2]):
+            record = self.capture()
+        self.assertEqual(record['source'],str(self.source))
+        self.assertEqual((self.output / 'sccache-error.log').read_bytes(),b'original\n')
+
+    def test_an_unmapped_uid_refuses_before_output(self) -> None:
+        self.write_process(uid=7)
+        with self.assertRaisesRegex(AssertionError,'cannot map the process uid'):
+            self.capture()
+        self.assertFalse(self.output.exists())
+
+    def test_compiler_worker_reads_the_drains_log(self) -> None:
+        worker = runpy.run_path(str(TOOLS / 'capture-compiler-cache-log.py'))['error_log']
+        named = self.work / 'named.log'
+        user = self.work / f'sccache-{os.getuid()}.log'
+        with mock.patch.dict(os.environ,{'SCCACHE_ERROR_LOG':str(named),'TMPDIR':str(self.work)}):
+            self.assertEqual(worker(),named)
+            user.write_bytes(b'')
+            self.assertEqual(worker(),user)
+            named.write_bytes(b'')
+            self.assertEqual(worker(),named)
+            named.chmod(0o444)
+            self.assertEqual(worker(),user if os.getuid() else named)
+        with mock.patch.dict(os.environ,{'SCCACHE_ERROR_LOG':'','TMPDIR':str(self.work)}):
+            self.assertEqual(worker(),user)
+
     def test_phase_pid_and_lifetime_refusals_precede_output(self) -> None:
         self.write_process('llvm')
         with self.assertRaises(AssertionError):
@@ -178,9 +218,9 @@ class CaptureTests(unittest.TestCase):
 
     def test_pid_reuse_and_final_size_mismatch_remain_observable(self) -> None:
         with mock.patch.dict(READER['stream_log'].__globals__,{'start_ticks':mock.Mock(return_value='18')}), self.source.open('rb') as handle:
-            status = READER['stream_log'](handle,self.process,'17',self.work / 'reuse.log',1)
+            status = READER['stream_log'](handle,self.process,'17',self.work / 'reuse.log',1,self.source)
         self.assertEqual(status,'captured-after-phase-process-exit')
-        with mock.patch.dict(READER['capture_log'].__globals__,{'stream_log':mock.Mock(side_effect=lambda _handle,_process,_ticks,destination,_timeout: destination.write_bytes(b'short'))}), self.assertRaises(AssertionError):
+        with mock.patch.dict(READER['capture_log'].__globals__,{'stream_log':mock.Mock(side_effect=lambda _handle,_process,_ticks,destination,_timeout,_source: destination.write_bytes(b'short'))}), self.assertRaises(AssertionError):
             self.capture()
 
     def replay_fixture(self) -> tuple[list[str], Path]:
