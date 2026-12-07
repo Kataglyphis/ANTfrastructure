@@ -3232,14 +3232,17 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). In source
       since 2026-11-30: `60-build-genai.sh` removes it and the GenAI artifact gate fails on one. Left: a chain that
       publishes it. Done when the Linux install has no `libllguidance*` and the image smoke checks that.
-- [ ] **CON329 — `:latest`'s riscv64 cross GCC 16 assembles with binutils that reject its `-march`** [M, ★★].
-      Found 2026-11-30: in `:latest` (revision 8634dbd6) `riscv64-linux-gnu-gcc a.c` fails with
-      `Fatal error: invalid -march= option: 'rv64imafdcv_zicond_..._zvl64b'`. GCC 16.2.0 under
-      `/opt/gcc-16.2.0` drives the distro `/usr/bin/riscv64-linux-gnu-as`, which is older than the extensions GCC 16
-      enables by default. Its `libgcc_s_asneeded.so`/`libatomic_asneeded.so` linker scripts sit in
-      `/opt/gcc-16.2.0/riscv64-linux-gnu/lib`. Clang is the lanes' riscv64 compiler, so this hits only direct GCC
-      cross users. Done when a plain C and C++ cross compile with the image's riscv64 GCC links, and the toolchain
-      smoke covers it.
+- [ ] **CON329 — `:latest`'s cross GCCs run the x86 `as`: the package image lacks their binutils** [M, ★★].
+      Found 2026-11-30: in `:latest` `riscv64-linux-gnu-gcc a.c` fails with
+      `Fatal error: invalid -march= option: 'rv64imafdcv_zicond_..._zvl64b'`. Re-derived 2026-12-07 on the local
+      `:latest` `abb3030d`: the cause is not old binutils. `Dockerfile.package` starts from the base, so
+      `binutils-{riscv64,aarch64}-linux-gnu` and the `-cross` libc are absent, the tooldir links to
+      `/usr/bin/<triplet>-as` dangle, and GCC runs the x86 `as` (aarch64 fails too, on `-EL`). Distro binutils 2.46
+      assembles GCC 16's default `-march` (the cross-android-amd64 artifact links C and C++ for both). In source
+      since 2026-12-07: `append_cross_gcc_packages` installs the three packages per shipped foreign cross GCC, and
+      the wrapper-smoke's `smoke-cross-all-arches.sh` sweeps every shipped cross GCC and links C and C++ with it.
+      Proven by hand in a throwaway `:latest`: the smoke fails six checks, then passes after the install. Left: a
+      chain that publishes it. Done when the published `:latest`'s wrapper-smoke passes those checks.
 - [ ] **CON318 — publish a `:latest` with 08fd3314b (riscv64 GCC without LIBRARY_PATH)** [S, ★★]. The published
       `:latest` was built 2026-11-26 (revision 8634dbd6), before the fix of 2026-11-28, so OrchestrANT's riscv64
       on-request job still fails `fix_cmake_link` with `cannot find -lgcc_s_asneeded` (run 46169799489, hub issue

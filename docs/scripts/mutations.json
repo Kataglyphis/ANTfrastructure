@@ -6224,6 +6224,54 @@
   "why": "smoke_summary is what turns accumulated FAILURES into a non-zero exit; without it the smoke exits 0 no matter how many probes failed"
  },
  {
+  "id": "probe.smoke-cross-shipped-arches-dropped",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "  target_arches=\"$(_smoke_with_shipped_cross_arches \"${target_arches}\" \"${host_arch}\")\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "CON329: the wrapper-smoke names only the image's own arch, so without the shipped-arch union neither cross GCC of :latest is ever compiled with"
+ },
+ {
+  "id": "probe.smoke-cross-shipped-arches-unguarded",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "    [ -x \"${GCC_PREFIX}/bin/${triplet}-gcc\" ] || continue\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "an image without cross GCCs (arm64, riscv64) would sweep arches it never shipped and fail on every one"
+ },
+ {
+  "id": "probe.smoke-cross-cxx-link-passes",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "    fail \"${label}: C++ link smoke FAILED\"",
+  "replace": "    pass \"${label}: C++ link smoke FAILED\"",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "CON329: the C++ closure (libstdc++, crt files) is a separate link; a pass here ships a cross g++ that links nothing"
+ },
+ {
+  "id": "probe.smoke-cross-cxx-link-dropped",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "      _smoke_cxx_link \"${cross_gpp}\" \"${triplet}-g++ (cross-${arch})\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "the probe still exists and parses, so a dropped call retires the C++ link check silently"
+ },
+ {
+  "id": "packaging.cross-gcc-packages-dropped",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    append_cross_gcc_packages _sdp_out \"${GCC_PREFIX:-/opt/gcc-${GCC_VERSION:-}}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "CON329: without the call the package image ships the cross GCCs with dangling binutils links, and they run the x86 as"
+ },
+ {
+  "id": "packaging.cross-gcc-packages-native-too",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "        [ \"${arch}\" != \"${own}\" ] || continue\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the image's own triplet has no -cross libc package; asking for it fails the strict apt install of every image"
+ },
+ {
   "id": "sccache.media-launcher-env-after-resolve",
   "target": "linux/scripts/03-media/core/common.sh",
   "find": "    compiler_cache_launcher_env 2>/dev/null || true\n    _mcl_launcher=\"$(compiler_cache_launcher 2>/dev/null || true)\"",

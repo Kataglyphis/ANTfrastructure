@@ -628,4 +628,30 @@ t_case "a required rustup add that keeps failing fails the installer after three
 t_assert_eq "rc=1 calls=3" "$(_rr 9)" "three attempts, then the failure propagates"
 t_assert_eq "4" "$(grep -c '^rustup_required rustup ' "${_RR}")" "the four required adds go through the retry, the optional ones through try_rustup"
 
+# append_cross_gcc_packages; CON329: :latest's cross GCCs ran the x86 `as` because their binutils were absent.
+_acg_src="$(t_fn_src "${SUBJECT}" append_cross_gcc_packages)" || exit 1
+_plat_src="$(t_fn_src "${TESTS_DIR}/../01-core/platform.sh" arch_from_target_triple)" || exit 1
+# _acg <dpkg arch> <shipped gcc names...>: the packages it appends, one per line.
+_acg() {
+  local own="$1" prefix n; shift
+  prefix="$(t_mktemp -d)"; mkdir -p "${prefix}/bin"
+  for n in "$@"; do t_write_exec_stub "${prefix}/bin/${n}"; done
+  bash -c 'eval "$1"; eval "$2"; IMG_ARCH="$3"; dpkg() { printf "%s\n" "${IMG_ARCH}"; }; out=(kept); append_cross_gcc_packages out "$4"; printf "%s\n" "${out[@]}"' \
+    _ "${_acg_src}" "${_plat_src}" "${own}" "${prefix}" 2>&1
+}
+t_case "CON329: an amd64 image's riscv64 and aarch64 cross GCCs get their binutils and target libc by name"
+_out="$(_acg amd64 gcc x86_64-linux-gnu-gcc aarch64-linux-gnu-gcc riscv64-linux-gnu-gcc)"
+t_assert_eq "kept
+binutils-aarch64-linux-gnu
+libc6-dev-arm64-cross
+linux-libc-dev-arm64-cross
+binutils-riscv64-linux-gnu
+libc6-dev-riscv64-cross
+linux-libc-dev-riscv64-cross" "${_out}" "the caller's list is kept and only the foreign triplets add packages"
+t_case "CON329: a native-only prefix (arm64's swapped GCC) or none at all adds nothing"
+t_assert_eq "kept" "$(_acg arm64 gcc aarch64-linux-gnu-gcc)"
+t_assert_eq "kept" "$(_acg amd64)"
+t_assert_contains "$(t_fn_src "${SUBJECT}" select_dev_packages)" 'append_cross_gcc_packages _sdp_out "${GCC_PREFIX' \
+  "the strict apt set must carry the cross packages"
+
 t_summary

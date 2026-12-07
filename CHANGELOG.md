@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The amd64 image's cross GCCs get their binutils and target libc (CON329)
+
+- Root cause, read in the local `:latest` `abb3030d`: the package stage starts from the base, so the
+  shipped `riscv64-linux-gnu-gcc` and `aarch64-linux-gnu-gcc` found no `/usr/bin/<triplet>-as` and ran
+  the x86 `as`. Distro binutils 2.46 accepts GCC 16's riscv64 `-march`; the ISA floor stays.
+- `select_dev_packages` installs `binutils-<triplet>`, `libc6-dev-<arch>-cross` and
+  `linux-libc-dev-<arch>-cross` by name for each foreign cross GCC under `GCC_PREFIX`.
+- `smoke-cross-all-arches.sh` adds the shipped cross GCCs to the wrapper-smoke's single arch and links a
+  C++ program with each `<triplet>-g++`. Six mutation recipes.
+
 ## 2026-12-07 — Pinned consumer tools in the Linux `:latest`, each with its own contract row
 
 In source, unproved in an image; the next Linux chain's runtime smoke proves it.

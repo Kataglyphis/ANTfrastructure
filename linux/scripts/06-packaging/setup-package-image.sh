@@ -167,6 +167,24 @@ select_dev_packages() {
     if [ "$(dpkg --print-architecture)" = amd64 ]; then
         _sdp_out+=(gcc-mingw-w64-x86-64)
     fi
+
+    append_cross_gcc_packages _sdp_out "${GCC_PREFIX:-/opt/gcc-${GCC_VERSION:-}}"
+}
+
+# By name: a shipped cross GCC runs /usr/bin/<triplet>-as and links /usr/<triplet>, which the base lacks. docs/cross-build-verification.md#cross-compiler-multi-arch-smoke
+append_cross_gcc_packages() {
+    local -n _acg_out=$1
+    local own gcc triplet arch
+    own="$(dpkg --print-architecture)"
+    for gcc in "$2"/bin/*-linux-gnu-gcc; do
+        [ -x "${gcc}" ] || continue
+        triplet="${gcc##*/}"
+        triplet="${triplet%-gcc}"
+        arch="$(arch_from_target_triple "${triplet}")" || continue
+        [ "${arch}" != "${own}" ] || continue
+        _acg_out+=("binutils-${triplet//_/-}" "libc6-dev-${arch}-cross" "linux-libc-dev-${arch}-cross")
+    done
+    return 0
 }
 
 # A JAVA_HOME that survives JDK bumps. See docs/consumer-image-contract.md § The Android lane needs a JDK
