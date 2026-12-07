@@ -1924,6 +1924,9 @@ unchanged without them. arm64 and riscv64 cross-build GStreamer without GTK, so 
 `configure-runtime.sh` therefore writes `000-gstreamer.conf`,
 `000-ffmpeg.conf`, `000-opencv.conf`, `000-libcamera.conf`, `000-armnn.conf` and
 `000-onnxruntime.conf`, the same convention `000-llvm-target.conf` already used.
+The runtime smoke's SHIPPED-TRUTH D reads each of those trees, and also
+`/opt/gstreamer/lib/multiarch`, where amd64's GTK 4 sits. A tree it reaches twice
+through that link counts once.
 
 ONNX Runtime needed one more step. OpenCV's dnn install rule (opencv 5.0.0
 `modules/dnn/CMakeLists.txt:363-377`) copies the ORT it linked into

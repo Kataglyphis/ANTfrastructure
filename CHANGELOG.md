@@ -19,6 +19,25 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Packaging scanners read what they missed: multiarch sonames, per-user sccache logs, plugin notices, build-host run paths, per-symbol Debian minimums
+
+- CON129: SHIPPED-TRUTH D also reads `/opt/gstreamer/lib/multiarch`, where amd64's GTK 4 sits, and
+  reads a tree reached twice only once. `test-soname-precedence.sh` runs the in-image probe on a
+  fixture tree with a fake `ldconfig`.
+- CON187: `capture-compiler-cache-log.py` finds the log by the drain's rule.
+  `capture-live-sccache-log.py` reads `/tmp/sccache-<uid>.log` when the process's uid fell back
+  to it, and maps that uid through the process's `uid_map`.
+- CON256 (c): `verify-python-gpu-package.py` proves `licenses/onnxruntime-ep-amdgpu/` against the
+  image's plugin root, file for file, and requires the finished package to carry each file unchanged.
+- CON194: `python-relocate.py scrub` drops python-build-standalone's non-`$ORIGIN` run path entries
+  (TCL/Tk's `/tools/deps/lib`) and keeps the DT_RPATH tag. The bundle builder runs it on a standalone
+  runtime. `elf-closure.sh --relocatable` drops dead entries from files it may patch and fails on a
+  dead DT_RPATH in a protected or `--no-runpath` file. `--check` refuses a dead entry.
+- CON188: the DEB scanner reads each strong undefined dynamic symbol (`python_app_deb_dynsym.py`). It
+  ties an unversioned reference to the first host library that exports it, and takes that symbol's own
+  line in the Debian symbols file as a minimum. GLib-style libraries get a bound, and so does a symbol
+  added inside a version node. Fixtures in `test-python-deb-symbols.py`, including the host's real GLib.
+
 ## 2026-12-07 — Windows base pins its scoop tools, and CPack's NSIS setup gets its defaults
 
 - CON305 item 5: the base's floating scoop tools are pinned. `scoop-pins.json` names 7-Zip,

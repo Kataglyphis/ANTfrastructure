@@ -178,7 +178,8 @@ launcher. The finished-package check (`verify-python-gpu-package.py`) proves the
 chain core. It leaves the copy out of the wheel proof. The builder also copies the plugin root's licence
 texts and provenance to `licenses/onnxruntime-ep-amdgpu/`
 ([`stage_plugin_ep_notices`](third-party-licenses.md#a-plugin-eps-own-texts)). The finished-package check
-does not read them yet.
+proves them against the image's plugin root, file for file and byte for byte, with nothing extra.
+The package must carry each of them unchanged.
 
 The process then holds two ORT cores: the binding's static one and this copy. That is safe only while
 the module uses nothing but the `OrtApi` it is handed. The module AMD's source builds at
@@ -217,6 +218,13 @@ requires the corresponding provider and permits NVIDIA on x64/arm64 and AMD on x
 `standalone` when its image lacks a relocatable CPython. The standalone interpreter
 is downloaded for the image's Python version, so its native dependencies and license
 inventory must be checked from the resulting package.
+<a id="build-host-run-paths"></a>Its TCL and Tk libraries keep the build host's `/tools/deps/lib`
+as DT_RPATH, which `ld.so` searches before the launcher's library path. Right after the copy,
+`python-relocate.py scrub --tree <runtime>` drops every run path entry not anchored at `$ORIGIN`.
+It keeps the tag, and rereads each file to check the result. The GPU closure (`elf-closure.sh
+--relocatable`) also drops such an entry from any file it may patch. It refuses one in the DT_RPATH
+of a file it must not patch
+([linux-build-basics.md](linux-build-basics.md#dead-run-path-entries)).
 Before pulling the GPU image it requires `packaging/app.json` and a hub pin with the
 GPU bundle and package APIs. It skips docs publication, uses full runner cleanup and
 requires a vendor-matched tar, DEB and AppImage. Its uploads are named
@@ -477,9 +485,15 @@ carries them. The 0.5–0.7 GB of loose bundle files stay out of it.
     `GLIBCXX_3.4.32` → `libstdc++6 (>= 13.1)`. `python_app_deb_symbols.py` reads N from the package's
     installed `DEBIAN/symbols`: a node's first listed version, then the newest across nodes by dpkg's
     order. A needed node the file lacks or a malformed line fails the scan. A package with no symbols
-    file or no plain `<package> #MINVER#` template stays unversioned and says so on stderr. It does
-    not cover symbols without a version node (GLib, ICE, SM) or per-symbol minimums inside a node,
-    and those remain CON188.
+    file or no plain `<package> #MINVER#` template stays unversioned and says so on stderr.
+    Each strong undefined symbol counts too (`python_app_deb_dynsym.py`). A versioned one goes to the
+    library its version need names. An unversioned one goes to the first host library in the
+    importer's `DT_NEEDED` order that exports it, under that export's default node. Its own line in
+    the symbols file (`g_closefrom@Base 2.80.0`) then raises the bound. An unversioned symbol with no
+    line fails the scan, unless the file has `c++`, `regex` or `symver` patterns; that case is printed
+    on stderr. A versioned symbol with no line keeps its node's minimum. Weak references set no
+    bound. A bundled library earlier in the loader's scope is not modelled, which can only raise a
+    bound.
   - `Maintainer` comes from `app.json`'s `maintainer`. Without one it is
     `<publisher> <noreply@invalid>`, which says plainly that no address was given.
 - **AppImage:** `AppRun` starts `gui_script`. Started through a symlink named after another

@@ -933,7 +933,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `05518138…` and `:latest-nvidia` `70bc45db…`, without it, as uid 1001, `cargo build --locked -p kataglyphis_cli` links
       against `/opt/gstreamer`'s GTK 4, so OxidANT's GPU lanes dropped their install. Left: a GPU lane run of the owner's
       that proves those lanes, and the NVIDIA arm64 child's native GUI build: its `pkg-config --exists gtk4` passed only
-      under emulation. SHIPPED-TRUTH D reads `/opt/gstreamer/lib/*.so.*` and misses `multiarch`, where amd64's GTK 4 sits.
+      under emulation. SHIPPED-TRUTH D reads `/opt/gstreamer/lib/multiarch` too since 2026-12-07 (fixture-tested); the
+      next amd64 smoke records its verdict on GTK 4.
 
 - [ ] **CON176 — verify the Vulkan development surface in GPU consumer images** [S, ★★].
       On 2026-10-30 the cached amd64 `:latest-nvidia` (`0e9dec34…`) and `:latest-rocm`
@@ -997,6 +998,12 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`); the next `:latest` build has to show the proof above.
 
 - [ ] **CON194 — eliminate build-directory TCL RPATHs from Python runtimes used in GPU images** [M, ★★].
+      **In source 2026-12-07** ([python-app-bundles.md](docs/python-app-bundles.md#build-host-run-paths)):
+      `python-relocate.py scrub` drops every non-`$ORIGIN` run path entry from a standalone runtime right after
+      the copy, and `elf-closure.sh --relocatable` drops dead entries from patchable files and fails on a dead
+      DT_RPATH in a protected one. Compiled fixtures prove both. **Left:** fresh CPU and GPU bundles in both glibc
+      modes on native arches, showing no `/tools/deps/lib` and a green closure. The chain ORT wheel's protected
+      files must not carry a dead DT_RPATH, or the GPU closure now fails; that is unread on a real wheel.
       On 2026-10-30, retained OrchestrANT GPU x64 bundles built with cached NVIDIA index
       `sha256:0e9dec3401f012fe6a5e4e47798aacbd7c2447ba5d8f6308635a3238db79f5cc` and ROCm
       index `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
@@ -1018,8 +1025,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       removes `/tmp/sccache.log` before `USER kataglyphis`. Both modes passed as uid 1001 in the arm64 CI image with
       its real sccache and a root-owned log. **Left for the next chain:** run `:latest-rocm` and the other GPU
       digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
-      cache, and that a `SCCACHE_DISABLE=1` build starts no server. The drain reads the per-user log, but the
-      local-proof capture tools still read only `/tmp/sccache.log`.
+      cache, and that a `SCCACHE_DISABLE=1` build starts no server. The drain and, since 2026-12-07, both
+      local-proof capture tools read the per-user log; the live reader maps the uid through `uid_map`.
       On 2026-10-30, the cached `:latest-rocm` digest
       `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
       running as uid 1001 exported `SCCACHE_ERROR_LOG=/tmp/sccache.log`, but that file was
@@ -1034,8 +1041,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
 
 - [ ] **CON188 — derive versioned host-library dependencies for Python DEBs** [L, ★★★].
       **Version nodes are done** (2026-11-03, [`python-app-bundles.md`](docs/python-app-bundles.md#versioned-host-dependencies)):
-      `GLIBCXX_3.4.32` gives `libstdc++6 (>= 13.1)` from the installed symbols file. **Left:** symbols with no
-      version node, and per-symbol minimums inside a node. On 2026-10-30 the retained OrchestrANT AMD candidate's
+      `GLIBCXX_3.4.32` gives `libstdc++6 (>= 13.1)` from the installed symbols file. **Per-symbol minimums are in
+      source** (2026-12-07, `python_app_deb_dynsym.py`): unversioned references are tied to the first host library
+      that exports them, and each symbol's own symbols-file line raises the bound; compiled fixtures and the host's
+      real GLib prove it. **Left:** a fresh AMD and CPU package build that shows the GLib bound, and the loader's
+      global scope (a bundled exporter earlier in it is not modelled). On 2026-10-30 the retained OrchestrANT AMD candidate's
       bundled `libgstreamer-1.0.so.0` used the host's `libgobject-2.0.so.0` and `libglib-2.0.so.0`, whose exports are
       unversioned; Debian's symbol metadata derived `libglib2.0-0t64 (>= 2.81.1)` and the scanner still declares it
       unversioned. This needs the ELF's undefined symbols, the loader-visible export check and the scope findings
@@ -1621,7 +1631,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       link and nothing extra ([third-party-licenses.md](docs/third-party-licenses.md#a-plugin-eps-own-texts)). It is
       the layout `ort_package_verify_amdgpu` reads with its provenance argument. A native AMD package stages with
       that pair, which adds the module and containment checks; it has no consumer caller yet. `python-app-bundle.sh` stages the AMD texts to
-      `licenses/onnxruntime-ep-amdgpu/`, which `verify-python-gpu-package.py` does not read yet. The Linux module
+      `licenses/onnxruntime-ep-amdgpu/`, which `verify-python-gpu-package.py` proves against the image's root since 2026-12-07. The Linux module
       has its row in `docs/third-party-licenses.md`. Proved on a fixture root and on the real QNN root of the local
       `:latest` (`abb3030d…`); not run in a rocm image.
       (d) **What the card run records.** The two card records of CON231 name no placement check, and a tensor

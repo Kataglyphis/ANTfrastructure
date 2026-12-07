@@ -176,6 +176,8 @@ case "${PYTHON_RUNTIME}" in
     python_home="$(find "${WORK_DIR}/python" -mindepth 1 -maxdepth 1 -type d -name "cpython-${PYTHON_VERSION}-linux-*" | head -n 1)"
     [ -n "${python_home}" ] || err "uv installed no cpython-${PYTHON_VERSION} into ${WORK_DIR}/python"
     cp -a "${python_home}" "${RUNTIME}"
+    # Its TCL/Tk keep the build host's /tools/deps/lib as DT_RPATH, which ld.so reads before the launcher's path: docs/python-app-bundles.md#build-host-run-paths
+    python3 -I "${SCRIPT_DIR}/python-relocate.py" scrub --tree "${RUNTIME}" || err "could not drop python-build-standalone's build-host run paths"
     ;;
   *) err "--python-runtime is image or standalone, not '${PYTHON_RUNTIME}'" ;;
 esac

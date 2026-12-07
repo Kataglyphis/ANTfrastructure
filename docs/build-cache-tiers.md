@@ -1606,9 +1606,11 @@ bare `sccache --start-server`.
 The drain (`sccache-s3-level.sh drain`) finds the log by the same rule. If this uid
 cannot write the named log and `${TMPDIR:-/tmp}/sccache-<uid>.log` exists, it reads
 that file. It reports why a write failed from there and re-uploads the failed writes
-it names. The local-proof capture tools `capture-compiler-cache-log.py` and
-`capture-live-sccache-log.py` read only `/tmp/sccache.log`. That fits the root builds
-they watch, but they capture nothing from a uid that fell back.
+it names. The image-side capture worker `capture-compiler-cache-log.py` uses the drain's
+rule. `capture-live-sccache-log.py` watches a build from the host. It reads
+`/tmp/sccache-<uid>.log` under the process's root when that file exists, else
+`/tmp/sccache.log`. It maps the uid through the process's `uid_map`, because a rootless
+build's uid differs on the host. It does not read the process's `TMPDIR`.
 
 The runtime image removes `/tmp/sccache.log` in its last root step, before
 `USER kataglyphis`. Its build steps run sccache as root, and a root-owned log with

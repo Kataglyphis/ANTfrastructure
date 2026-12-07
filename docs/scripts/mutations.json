@@ -37539,7 +37539,7 @@
  {
   "id": "lib.deb-symbols-template-ignored",
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
-  "find": "    if entry is None or entry[0] != f\"{owner} #MINVER#\":\n",
+  "find": "    if entry is None or entry.template != f\"{owner} #MINVER#\":\n",
   "replace": "    if entry is None:\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "a custom template means this minimum is not the whole dependency"
@@ -37555,8 +37555,8 @@
  {
   "id": "lib.deb-symbols-version-zero-is-a-bound",
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
-  "find": "    return minimums - {\"0\"}\n",
-  "replace": "    return minimums\n",
+  "find": "    return (minimums | symbol_minimums(soname, refs, entry, origin)) - {\"0\"}\n",
+  "replace": "    return minimums | symbol_minimums(soname, refs, entry, origin)\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "version 0 is Debian's mark for no minimum"
  },
@@ -38795,7 +38795,7 @@
  {
   "id": "packaging.gpu-package-plugin-proof",
   "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
-  "find": "        prove_plugin(capi)\n",
+  "find": "        prove_plugin(args.bundle.resolve(), capi)\n",
   "replace": "",
   "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
   "why": "the wheel proof skips the plugin module; without its own proof a finished package could carry any bytes under its name"
@@ -73214,5 +73214,181 @@
   "replace": "elif f'\"{key}\"' in src:",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "the SHA-pair audit reports every scoop pin's SHA256 as unspecced"
+ },
+ {
+  "id": "runtime-smoke.soname-multiarch-dir",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " /opt/gstreamer/lib/multiarch /opt/ffmpeg/lib",
+  "replace": " /opt/ffmpeg/lib",
+  "test": "bash linux/scripts/tests/test-soname-precedence.sh",
+  "why": "amd64's GTK 4 sits in /opt/gstreamer's multiarch dir; a scan of lib alone never sees a distro copy beat it"
+ },
+ {
+  "id": "runtime-smoke.soname-multiarch-read-once",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " /opt/acl/lib | sort -u); do",
+  "replace": " /opt/acl/lib); do",
+  "test": "bash linux/scripts/tests/test-soname-precedence.sh",
+  "why": "where multiarch is lib itself, the same sonames would be counted twice"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-per-user-log",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "    return user if user.is_file() else process / 'root/tmp/sccache.log'\n",
+  "replace": "    return process / 'root/tmp/sccache.log'\n",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "a uid that cannot open /tmp/sccache.log writes its per-user log, which the reader must follow"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-namespace-uid",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "            return inside + host - outside\n",
+  "replace": "            return host\n",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "the host sees a rootless build's uid shifted; the log name carries the uid inside the namespace"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-worker-per-user-log",
+  "target": "linux/scripts/local-proof/capture-compiler-cache-log.py",
+  "find": "    if not named or (not (os.path.isfile(named) and os.access(named, os.W_OK)) and user.is_file()):\n",
+  "replace": "    if not named:\n",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "the image-side worker must read the log the drain reads, the per-user one after a fallback"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-notices-hashed",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "        source.extend(notice_files(root / PLUGIN_NOTICES).values())\n",
+  "replace": "        pass\n",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "a finished AMD package must carry the plugin's licence texts and provenance byte for byte"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-notices-proved",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "    prove_plugin_notices(bundle)\n",
+  "replace": "",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "the bundle's notices must be the image plugin root's, not any text under that name"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-notices-extra",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "    if extra:\n        raise ValueError(f\"unexpected entry beside the plugin notices in {base}: {', '.join(extra)}\")\n",
+  "replace": "",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "a stale or extra text beside the two would name a build the package does not carry"
+ },
+ {
+  "id": "packaging.elf-closure-dead-run-path-kept",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "  set_run_path \"${file}\" \"${tag}\" \"${keep}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "a build host's run path entry left in a bundle is searched on the target, a DT_RPATH before the launcher's path"
+ },
+ {
+  "id": "packaging.elf-closure-dead-rpath-tag",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "  if [ \"${tag}\" = RPATH ]; then patchelf --force-rpath --set-rpath \"${keep}\" \"${file}\"; return; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "patchelf turns a DT_RPATH into a DT_RUNPATH unless forced, which changes the search order of what is kept"
+ },
+ {
+  "id": "packaging.elf-closure-protected-dead-rpath",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "    if [ \"${tag}\" = RPATH ]; then unresolved+=(\"${rel}: unpatched, and its DT_RPATH names ${dead} outside the bundle\"); fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "an unpatched file's dead DT_RPATH outranks the launcher's path and must fail the closure"
+ },
+ {
+  "id": "packaging.elf-closure-dead-run-path-check",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "  if [ \"${CHECK_ONLY}\" = true ]; then unresolved+=(\"${rel}: ${tag} entry outside the bundle: ${dead}\"); return 0; fi\n",
+  "replace": "  if [ \"${CHECK_ONLY}\" = true ]; then return 0; fi\n",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "--check must refuse a finished bundle that still names a build host's directory"
+ },
+ {
+  "id": "packaging.python-relocate-scrub-keeps-build-path",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "        keep = [e for e in entries if e.startswith((\"$ORIGIN\", \"${ORIGIN}\"))]\n",
+  "replace": "        keep = entries\n",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "python-build-standalone's TCL/Tk keep /tools/deps/lib, which ld.so reads before the launcher's path"
+ },
+ {
+  "id": "packaging.python-relocate-scrub-rpath-tag",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "        force = [\"--force-rpath\"] if tag == \"RPATH\" else []\n",
+  "replace": "        force = []\n",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "the kept $ORIGIN entry must stay DT_RPATH, as the download built it"
+ },
+ {
+  "id": "packaging.python-app-bundle-standalone-scrub",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "    python3 -I \"${SCRIPT_DIR}/python-relocate.py\" scrub --tree \"${RUNTIME}\" || err \"could not drop python-build-standalone's build-host run paths\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "the standalone runtime must be scrubbed before anything is installed into it"
+ },
+ {
+  "id": "lib.deb-symbols-per-symbol-ignored",
+  "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
+  "find": "            minimums.add(version)\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "an unversioned GLib symbol has no node; only its own line in the symbols file gives a minimum"
+ },
+ {
+  "id": "lib.deb-symbols-missing-symbol-accepted",
+  "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
+  "find": "        elif not node:\n            raise ValueError(f\"{origin} lists no symbol {name} for {soname}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "an unversioned symbol the metadata lacks would leave the dependency unbounded without a word"
+ },
+ {
+  "id": "lib.deb-symbols-pattern-as-literal",
+  "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
+  "find": "        if PATTERN_TAGS & set((match.group(1) or \"\").split(\"|\")):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a c++ or regex name is a pattern; read as a literal it hides that the symbol has no line of its own"
+ },
+ {
+  "id": "lib.deb-dynsym-weak-raises-bound",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "        if defined or binding != 1 or not name:\n",
+  "replace": "        if defined or not name:\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a weak undefined symbol may stay missing, so it must not raise the minimum"
+ },
+ {
+  "id": "lib.deb-dynsym-default-version",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "                refs.setdefault(soname, set()).add((name, found))\n",
+  "replace": "                refs.setdefault(soname, set()).add((name, \"\"))\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "an unversioned reference binds to the exporter's default version, whose node decides the minimum"
+ },
+ {
+  "id": "lib.deb-dynsym-unversioned-unattributed",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "        for soname in order:\n            found = exports(cache_paths[soname], open_elf).get(name)\n",
+  "replace": "        for soname in []:\n            found = exports(cache_paths[soname], open_elf).get(name)\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "GLib exports carry no version, so only an export check ties a reference to its library"
+ },
+ {
+  "id": "lib.deb-depends-refs-unwired",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "                refs.setdefault(soname, set()).update(pairs)\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "the scanner must hand each importer's symbol references to the bound"
  }
 ]

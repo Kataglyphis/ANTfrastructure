@@ -141,6 +141,41 @@ t_assert_ok walk_host --relocatable
 t_assert_ok test -f "${b}/lib/libtop.so.1"
 t_assert_ok test -f "${b}/lib/libdep.so.1"
 
+t_case "--relocatable drops a build host's run path entries, keeps \$ORIGIN and the DT_RPATH tag, and --check refuses them (CON194)"
+rpath() { readelf -d "$1" | sed -n 's/.*(RPATH).*\[\(.*\)\]/\1/p'; }
+b="$(bundle dead-rpath)"
+patchelf --force-rpath --set-rpath "/tools/deps/lib:\$ORIGIN/../lib:${_work}/host" "${b}/bin/app"
+t_assert_fails walk_host --relocatable --check
+t_assert_contains "$(log)" "bin/app: RPATH entry outside the bundle: /tools/deps/lib ${_work}/host"
+t_assert_ok walk_host --relocatable
+t_assert_eq '$ORIGIN/../lib' "$(rpath "${b}/bin/app")" "the DT_RPATH loses only its dead entries"
+t_assert_contains "$(log)" "dropped RPATH /tools/deps/lib ${_work}/host from bin/app"
+t_assert_ok walk_host --relocatable --check
+b="$(bundle dead-runpath-only)"
+patchelf --set-rpath /tools/deps/lib "${b}/bin/app"
+t_assert_ok walk_host --relocatable
+t_assert_eq '$ORIGIN/../lib' "$(runpath "${b}/bin/app")" "a file left with no entry gets only the walker's own"
+t_assert_eq "closure 42" "$(env -i "${b}/bin/app" 2>&1)"
+
+t_case "--relocatable refuses a protected file's dead DT_RPATH and leaves its dead DT_RUNPATH, unpatched either way"
+b="$(bundle dead-protected)"
+cp "${_work}/host/libtop.so.1" "${_work}/host/libdep.so.1" "${b}/bin/"
+patchelf --force-rpath --set-rpath "/tools/deps/lib:\$ORIGIN" "${b}/bin/libtop.so.1"
+_before="$(sha256sum < "${b}/bin/libtop.so.1")"
+t_assert_fails walk_host --relocatable --protect 'bin/libtop.so.1'
+t_assert_contains "$(log)" "bin/libtop.so.1: unpatched, and its DT_RPATH names /tools/deps/lib outside the bundle"
+t_assert_eq "${_before}" "$(sha256sum < "${b}/bin/libtop.so.1")"
+patchelf --set-rpath "/tools/deps/lib:\$ORIGIN" "${b}/bin/libtop.so.1"
+_before="$(sha256sum < "${b}/bin/libtop.so.1")"
+t_assert_ok walk_host --relocatable --protect 'bin/libtop.so.1'
+t_assert_eq "${_before}" "$(sha256sum < "${b}/bin/libtop.so.1")"
+b="$(bundle dead-no-runpath)"
+patchelf --force-rpath --set-rpath /tools/deps/lib "${b}/bin/app"
+_before="$(sha256sum < "${b}/bin/app")"
+t_assert_fails walk_host --relocatable --no-runpath
+t_assert_contains "$(log)" "bin/app: unpatched, and its DT_RPATH names /tools/deps/lib outside the bundle"
+t_assert_eq "${_before}" "$(sha256sum < "${b}/bin/app")" "--no-runpath patches nothing"
+
 t_case "--ldd --relocatable rejects an absolute library path outside the bundle"
 b="$(bundle absolute-ldd)"
 patchelf --replace-needed libtop.so.1 "${_work}/host/libtop.so.1" "${b}/bin/app"
