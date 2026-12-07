@@ -25,6 +25,8 @@ source /opt/scripts/packaging/package-image-wiring.sh
 # install_pwsh's verified downloads.
 # shellcheck source=linux/scripts/01-core/downloads.sh
 source /opt/scripts/core/downloads.sh
+# shellcheck source=linux/scripts/06-packaging/intel-npu-driver.sh
+source /opt/scripts/packaging/intel-npu-driver.sh
 # The pins this stage reads: the build's own COPY of 01-core, under the orchestrator's forwarded ARG/ENV values.
 # shellcheck source=linux/scripts/01-core/load-versions-env.sh
 source /opt/scripts/core/load-versions-env.sh
@@ -694,6 +696,7 @@ main() {
     install_cargo_qa_tools
     install_rust_codegen_tools
     install_pwsh
+    install_intel_npu_driver
     install_free_threaded_python
     hand_root_created_paths_to_runtime_user "${RUSTUP_HOME:?}" "${CARGO_HOME:?}"
     create_runtime_venv "${python_mm}"

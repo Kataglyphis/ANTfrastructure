@@ -181,8 +181,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh,target=/opt/scripts/03-media/build/onnxruntime/build/20-fetch.sh,readonly \
     --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib,target=/opt/scripts/03-media/build/onnxruntime/build/lib,readonly \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-onnx \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-onnx \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-onnx --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
     --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
     set -euo pipefail; \
     SKIP_DEP_INSTALL=true bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step deps && \
@@ -197,11 +196,8 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly \
     --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly \
     --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step cpu; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
@@ -219,12 +215,9 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly \
     --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly \
     --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     if [ "${ENABLE_NVIDIA}" = "true" ]; then bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step gpu; \
         bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh onnxruntime-gpu; else echo "Skipping ONNX GPU build (ENABLE_NVIDIA=${ENABLE_NVIDIA:-false})"; fi; \
@@ -241,12 +234,9 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/patches/onnxruntime-genai,target=/opt/scripts/patches/onnxruntime-genai,readonly --mount=type=bind,source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,readonly \
     --mount=type=bind,source=linux/scripts/06-packaging/stage-cargo-licenses.py,target=/opt/scripts/06-packaging/stage-cargo-licenses.py,readonly --mount=type=bind,source=linux/scripts/06-packaging/cargo_license_tree.py,target=/opt/scripts/06-packaging/cargo_license_tree.py,readonly \
     --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime,target=/opt/scripts/03-media/build/onnxruntime,readonly \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step genai; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
@@ -275,13 +265,10 @@ ARG ORT_WASM_WEBGPU_FLAVORS=true
 LABEL kataglyphis.step=onnxruntime-web
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime,target=/opt/scripts/03-media/build/onnxruntime,readonly \
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
     --mount=type=cache,target=/var/cache/onnxruntime-web-shared,id=onnxruntime-web-shared-${ONNXRUNTIME_VERSION}-${ONNXRUNTIME_WASM_BUILD_TYPE}-${ORT_WASM_WEBGPU_FLAVORS}-wgpu4,sharing=locked \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" ORT_WASM_WEBGPU_FLAVORS="${ORT_WASM_WEBGPU_FLAVORS}" \
         bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh; \
@@ -290,8 +277,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 LABEL kataglyphis.step=onnxruntime-pkgconfig
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime,target=/opt/scripts/03-media/build/onnxruntime,readonly \
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
     set -euo pipefail; \
     ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step js; \
     if [ "${ORT_WEB_REQUIRED}" = 1 ]; then \
@@ -344,10 +330,8 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/patches/litert,target=/opt/scripts/patches/litert,readonly \
     --mount=type=bind,source=linux/scripts/03-media/build/litert,target=/opt/scripts/03-media/build/litert,readonly \
     --mount=type=bind,source=linux/qnn-sdk,target=/opt/scripts/qnn-sdk,readonly --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     bash /opt/scripts/03-media/build/litert/build-litert.sh "${LITERT_VERSION}"; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
@@ -384,12 +368,9 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
     --mount=type=bind,source=linux/qnn-sdk,target=/opt/scripts/qnn-sdk,readonly --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-tvm \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-tvm \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-tvm --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     mkdir -p /opt/tvm/wheels /opt/tvm/wheels-free-threaded /opt/tvm/lib; \
     # Best-effort: a failure ships without TVM; EXP_TVM=<ver> in the smoke is what makes it mandatory.
@@ -433,10 +414,8 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \
     --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \
     --mount=type=bind,from=onnxruntime,source=/usr/local/lib/onnxruntime-cpu,target=/usr/local/lib/onnxruntime-cpu,readonly \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     export OPENCV_COMMIT="${OPENCV_COMMIT}" OPENCV_CONTRIB_COMMIT="${OPENCV_CONTRIB_COMMIT}"; \
     bash /opt/scripts/03-media/build/opencv/build-opencv.sh \
@@ -526,11 +505,9 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 LABEL kataglyphis.step=armnn
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/armnn,target=/opt/scripts/03-media/build/armnn,readonly \
     --mount=type=bind,source=linux/scripts/03-media/runtime/verify-media-artifacts.sh,target=/opt/scripts/03-media/runtime/verify-media-artifacts.sh,readonly \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
     --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,readonly \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     case "${TARGET_ARCH:-${TARGETARCH:-}}" in \
         arm64|aarch64) \
@@ -541,6 +518,45 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
             echo "Skipping Arm NN build (arm64 only, got ${TARGET_ARCH:-${TARGETARCH:-}})"; \
             mkdir -p /opt/armnn /opt/acl ;; \
     esac; \
+    bash /opt/scripts/core/sccache-s3-level.sh drain
+
+# OpenVINO from source at OPENVINO_COMMIT, amd64 only, an empty /opt/openvino elsewhere: docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin
+FROM base AS openvino
+ARG TARGET_ARCH
+LABEL kataglyphis.step=openvino-deps
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/openvino/install-deps.sh,target=/opt/scripts/03-media/build/openvino/install-deps.sh,readonly \
+    --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-openvino \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-openvino \
+    set -euo pipefail; \
+    bash /opt/scripts/03-media/build/openvino/install-deps.sh
+
+# /var/tmp, not a tmpfs: the source with its submodules and the build tree outgrow one; the script removes both.
+LABEL kataglyphis.step=openvino
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/openvino/build-openvino.sh,target=/opt/scripts/03-media/build/openvino/build-openvino.sh,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/openvino/openvino-common.sh,target=/opt/scripts/03-media/build/openvino/openvino-common.sh,readonly \
+    --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    set -euo pipefail; \
+    bash /opt/scripts/03-media/build/openvino/build-openvino.sh; \
+    bash /opt/scripts/core/sccache-s3-level.sh drain
+
+# Intel's plugin OpenVINO EP over the chain ORT, here and not in the onnxruntime stage, so that stage never waits for OpenVINO.
+FROM openvino AS onnxruntime-ep-openvino
+ARG TARGET_ARCH
+LABEL kataglyphis.step=onnxruntime-ep-openvino
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime,target=/opt/scripts/03-media/build/onnxruntime,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/openvino/openvino-common.sh,target=/opt/scripts/03-media/build/openvino/openvino-common.sh,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/runtime/verify-media-artifacts.sh,target=/opt/scripts/03-media/runtime/verify-media-artifacts.sh,readonly \
+    --mount=type=bind,from=onnxruntime,source=/usr/local/lib/onnxruntime-cpu,target=/usr/local/lib/onnxruntime-cpu,readonly \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    set -euo pipefail; \
+    bash /opt/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh build; \
+    bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh onnxruntime-ep-openvino; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
 
 FROM base AS ffmpeg
@@ -574,12 +590,10 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \
     --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \
     --mount=type=bind,from=onnxruntime,source=/usr/local/lib/onnxruntime-cpu,target=/usr/local/lib/onnxruntime-cpu,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/var/cache/ffmpeg-sdks,id=ffmpeg-sdks-${TARGET_ARCH},sharing=shared \
+    --mount=type=bind,from=openvino,source=/opt/openvino,target=/opt/openvino,readonly \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=cache,target=/var/cache/ffmpeg-sdks,id=ffmpeg-sdks-${TARGET_ARCH},sharing=shared \
     --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     export PKG_CONFIG_PATH="/var/cache/ffmpeg-sdks:/usr/local/lib/onnxruntime-cpu/runtime/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"; \
@@ -610,14 +624,12 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly \
     --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly \
     --mount=type=bind,from=onnxruntime,source=/usr/local/lib/onnxruntime-cpu,target=/usr/local/lib/onnxruntime-cpu,readonly \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=bind,from=openvino,source=/opt/openvino,target=/opt/openvino,readonly \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
-    # libavfilter needs the chain ORT, which media-inputs puts on LD_LIBRARY_PATH; the free-threaded proof loads every module.
-    export LD_LIBRARY_PATH="/usr/local/lib/onnxruntime-cpu/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"; \
+    # libavfilter needs the chain ORT and, on amd64, OpenVINO, which media-inputs puts on LD_LIBRARY_PATH; the free-threaded proof loads every module.
+    export LD_LIBRARY_PATH="/usr/local/lib/onnxruntime-cpu/lib:/opt/openvino/runtime/lib/intel64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"; \
     bash /opt/scripts/03-media/build/pyav/build-pyav.sh; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
 
@@ -632,8 +644,8 @@ ARG OPENCV_OUTPUT_DIR=/opt/opencv5
 ENV NATIVE_CPU_OUTPUT_DIR=${ONNXRUNTIME_OUTPUT_DIR} \
     FFMPEG_PREFIX=/opt/ffmpeg \
     PKG_CONFIG_PATH="/opt/ffmpeg/lib/pkgconfig:${OPENCV_OUTPUT_DIR}/lib/pkgconfig:${LITERT_OUTPUT_DIR}/lib/pkgconfig:${ONNXRUNTIME_OUTPUT_DIR}/runtime/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}" \
-    LD_LIBRARY_PATH="/opt/ffmpeg/lib:${OPENCV_OUTPUT_DIR}/lib:${LITERT_OUTPUT_DIR}/lib:${ONNXRUNTIME_OUTPUT_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-    LIBRARY_PATH="/opt/ffmpeg/lib:${LITERT_OUTPUT_DIR}/lib:${OPENCV_OUTPUT_DIR}/lib:${ONNXRUNTIME_OUTPUT_DIR}/lib${LIBRARY_PATH:+:${LIBRARY_PATH}}"
+    LD_LIBRARY_PATH="/opt/ffmpeg/lib:${OPENCV_OUTPUT_DIR}/lib:${LITERT_OUTPUT_DIR}/lib:${ONNXRUNTIME_OUTPUT_DIR}/lib:/opt/openvino/runtime/lib/intel64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+    LIBRARY_PATH="/opt/ffmpeg/lib:${LITERT_OUTPUT_DIR}/lib:${OPENCV_OUTPUT_DIR}/lib:${ONNXRUNTIME_OUTPUT_DIR}/lib:/opt/openvino/runtime/lib/intel64${LIBRARY_PATH:+:${LIBRARY_PATH}}"
 
 COPY --link --from=onnxruntime ${ONNXRUNTIME_OUTPUT_DIR} ${ONNXRUNTIME_OUTPUT_DIR}
 COPY --link --from=onnxruntime ${ONNXRUNTIME_GENAI_OUTPUT_DIR} ${ONNXRUNTIME_GENAI_OUTPUT_DIR}
@@ -643,6 +655,8 @@ COPY --link --from=opencv ${OPENCV_OUTPUT_DIR} ${OPENCV_OUTPUT_DIR}
 COPY --link --from=ffmpeg /opt/ffmpeg /opt/ffmpeg
 COPY --link --from=armnn /opt/armnn /opt/armnn
 COPY --link --from=armnn /opt/acl /opt/acl
+# FFmpeg links it on amd64; empty elsewhere.
+COPY --link --from=openvino /opt/openvino /opt/openvino
 
 LABEL kataglyphis.step=media-inputs-verify
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=tmpfs,target=/tmp \
@@ -673,8 +687,7 @@ ENV GSTREAMER_PREFIX=${GSTREAMER_PREFIX} \
 LABEL kataglyphis.step=gstreamer-deps
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/gstreamer,target=/opt/scripts/03-media/build/gstreamer,readonly \
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     set -euo pipefail; \
     bash /opt/scripts/03-media/build/gstreamer/install-deps.sh
 
@@ -687,17 +700,12 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \
     --mount=type=bind,source=linux/scripts/01-core/source_originals.py,target=/opt/scripts/01-core/source_originals.py,readonly \
     --mount=type=bind,source=linux/scripts/04-runtime/gstreamer-env.sh,target=/usr/local/bin/gstreamer-env.sh,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     # Same ids as Dockerfile.toolchain: crate sources are arch-independent.
-    --mount=type=cache,target=/usr/local/cargo/registry,id=cargo-registry-${TARGETARCH} \
-    --mount=type=cache,target=/usr/local/cargo/git,id=cargo-git-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/usr/local/cargo/registry,id=cargo-registry-${TARGETARCH} --mount=type=cache,target=/usr/local/cargo/git,id=cargo-git-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     bash /opt/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh \
         "$GSTREAMER_VERSION" \
@@ -719,8 +727,7 @@ ARG TARGET_ARCH
 LABEL kataglyphis.step=libcamera-deps
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/libcamera,target=/opt/scripts/03-media/build/libcamera,readonly \
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     set -euo pipefail; \
     bash /opt/scripts/03-media/build/libcamera/install-deps.sh
 
@@ -731,14 +738,10 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/patches/libcamera,target=/opt/scripts/patches/libcamera,readonly \
     --mount=type=bind,source=linux/scripts/patches/libyuv,target=/opt/scripts/patches/libyuv,readonly \
     --mount=type=bind,source=linux/scripts/04-runtime/gstreamer-env.sh,target=/usr/local/bin/gstreamer-env.sh,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     bash /opt/scripts/03-media/build/libcamera/build-libcamera.sh; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
@@ -766,8 +769,7 @@ ENV OPENCV_PREFIX=${OPENCV_OUTPUT_DIR}
 LABEL kataglyphis.step=opencv-gst-deps
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/opencv,target=/opt/scripts/03-media/build/opencv,readonly \
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     set -euo pipefail; \
     bash /opt/scripts/03-media/build/opencv/install-deps.sh
 
@@ -776,10 +778,8 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/build/opencv,target=/opt/scripts/03-media/build/opencv,readonly \
     --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \
     --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     export OPENCV_COMMIT="${OPENCV_COMMIT}" OPENCV_CONTRIB_COMMIT="${OPENCV_CONTRIB_COMMIT}"; \
     export FORCE_REBUILD=1 OPENCV_GSTREAMER_PASS=2; \
@@ -815,11 +815,9 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/05-frameworks/deepstream-verify.sh,target=/opt/scripts/05-frameworks/deepstream-verify.sh,readonly \
     --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
     --mount=type=bind,source=linux/deepstream-sbsa,target=/opt/deepstream-sbsa,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/deepstream,sharing=locked,id=deepstream-downloads-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
     --mount=type=secret,id=sccache_s3,required=false \
     set -euo pipefail; \
     mkdir -p /opt/nvidia; \
@@ -866,6 +864,7 @@ COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-gpu /usr/local/lib/onn
 COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-ep-amdgpu /usr/local/lib/onnxruntime-ep-amdgpu
 COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-ep-qnn /usr/local/lib/onnxruntime-ep-qnn
 COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-ep-tensorrt /usr/local/lib/onnxruntime-ep-tensorrt
+COPY --link --from=onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-openvino
 COPY --link --from=litert ${LITERT_OUTPUT_DIR}/wheels /opt/litert-wheels
 COPY --link --from=litert /usr/local/lib/litert-web /usr/local/lib/litert-web
 COPY --link --from=litert /usr/local/lib/litert-lm-web /usr/local/lib/litert-lm-web
@@ -905,10 +904,8 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py,target=/opt/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py,readonly \
     --mount=type=bind,source=linux/scripts/06-packaging/python-app-deb-depends.py,target=/opt/scripts/06-packaging/python-app-deb-depends.py,readonly \
     --mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
     --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     bash /opt/scripts/03-media/runtime/finalize-media.sh

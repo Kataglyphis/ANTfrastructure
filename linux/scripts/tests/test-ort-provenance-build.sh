@@ -471,21 +471,22 @@ t_assert_contains "$(sed -n 's/^  local src=[^ ]* out=\([^ ]*\) .*/\1/p' "${SCRI
   "/usr/local/lib/onnxruntime-genai" "verify-genai-ort.sh's default --output-dir is the GenAI prefix"
 t_assert_eq 1 "$(ort_census_stamps_armed)" "the census arms its STAMP verdict on this helper"
 
-t_case "Dockerfile.media mounts G2 per file into exactly the six consumer RUNs and copies it nowhere (mutation)"
+t_case "Dockerfile.media mounts G2 per file into exactly the seven consumer RUNs and copies it nowhere (mutation)"
 # _runs <needle>: each joined Dockerfile.media RUN holding <needle>, skipping comment lines as BuildKit does.
 _runs() {
   awk -v needle="$1" '/^RUN / { buf = ""; inrun = 1 } inrun && /^[[:space:]]*#/ { next }
     inrun { buf = buf $0 " "; if ($0 !~ /\\$/) { inrun = 0; if (index(buf, needle)) print buf } }' "${DF}"
 }
 _mount='source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly'
-t_assert_eq 6 "$(_runs "${_mount}" | wc -l | tr -d ' ')" "six RUNs mount it"
+t_assert_eq 7 "$(_runs "${_mount}" | wc -l | tr -d ' ')" "seven RUNs mount it"
 for _consumer in "03-media/build/opencv/build-opencv.sh" "03-media/build/ffmpeg/build-ffmpeg.sh" \
-                 "build-gstreamer-stage.sh" "03-media/verify-genai-ort.sh --src-dir" "35-build-migraphx-plugin-ep.sh build" "37-build-tensorrt-plugin-ep.sh build"; do
+                 "build-gstreamer-stage.sh" "03-media/verify-genai-ort.sh --src-dir" "35-build-migraphx-plugin-ep.sh build" "37-build-tensorrt-plugin-ep.sh build" \
+                 "38-build-openvino-plugin-ep.sh build"; do
   _all="$(_runs "${_consumer}" | wc -l | tr -d ' ')"
   t_assert_eq "${_all}" "$(_runs "${_consumer}" | grep -c -F -e "${_mount}" || true)" "every ${_consumer} RUN mounts it"
 done
 _path_mount='source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly'
-t_assert_eq 6 "$(_runs "${_mount}" | grep -c -F -e "${_path_mount}" || true)" "every provenance RUN ships its repo-shaped companion"
+t_assert_eq 7 "$(_runs "${_mount}" | grep -c -F -e "${_path_mount}" || true)" "every provenance RUN ships its repo-shaped companion"
 t_assert_fails grep -q -E -e '^(COPY|ADD) .*ort-provenance\.sh' "${DF}"
 t_assert_fails grep -q -E -e 'source=linux/scripts/03-media(/core)?,' "${DF}"
 

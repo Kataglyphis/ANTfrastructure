@@ -16,7 +16,6 @@ KNOWN_UNMAPPED=(
   libsvtav1enc2
   libswresample6
   libswscale9
-  libtbb12
   libvdpau1
   libvpx12
 )

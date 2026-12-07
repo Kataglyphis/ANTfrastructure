@@ -2227,7 +2227,11 @@ Every amd64 image, the `nvidia` and `rocm` variants included, installs Ubuntu's 
 space in the package stage (owner decision 2026-11-12, CON258 and CON259): the VA driver
 `intel-media-va-driver`, the Quick Sync runtime `libmfx-gen1.2` and the OpenCL ICD
 `intel-opencl-icd`, about 0.3 GB installed. FFmpeg is built with `--enable-libvpl` there, for its own
-Quick Sync codecs. It is not a variant: an Intel GPU sits beside other
+Quick Sync codecs. It links Intel's oneVPL dispatcher at `LIBVPL_VERSION`, built by
+`build-libvpl.sh`, static and PIC, as on Windows. Ubuntu's `libvpl-dev` is a release behind and no
+longer installed. `so-package-map.txt` denies `libvpl.so.*`, so the validator cannot pull it back.
+Upstream leaves `CXX_LIB` unset, so a static `vpl.pc` lacks `-lstdc++` and FFmpeg's C check fails.
+The build passes `-DCXX_LIB=-lstdc++` and checks `vpl.pc` for it. It is not a variant: an Intel GPU sits beside other
 vendors' cards, and a tag names one variant only. Intel's Vulkan driver already ships with
 `mesa-vulkan-drivers`.
 
@@ -2248,8 +2252,8 @@ Intel's GPU user space is the free build, in every amd64 image. The package stag
   GPU is read from `vainfo` on the device (CON257).
 - **Running it.** The container needs the render node, `--device /dev/dri`, and a rootless engine
   needs that node accessible to its user. The host side is CON268.
-- **Not there yet.** OpenVINO, its ONNX Runtime provider and the NPU driver (CON260); PyTorch on
-  Intel GPUs (CON261, postponed).
+- **Not there yet.** PyTorch on Intel GPUs (CON261, postponed). OpenVINO, its ONNX Runtime plugin
+  and the NPU driver are in source, below.
 
 ### The Intel probe
 
@@ -2274,6 +2278,62 @@ nerdctl run --rm --device /dev/dri --device /dev/accel \
 - `--facts` grades a recorded run again. The suite's fixtures hold the AMD host of CON257, a run of
   the published image on an RTX 2080 host, and a synthetic Intel pass.
 - Not covered: it has never run on Intel hardware, and the Intel pass is synthetic.
+
+## OpenVINO and its ONNX Runtime plugin
+
+amd64 only, in every amd64 image (CON260). Three pieces, each pinned in `versions.env`:
+
+| Piece | Built by | Ships at |
+|---|---|---|
+| OpenVINO `OPENVINO_VERSION` at `OPENVINO_COMMIT` | `03-media/build/openvino/build-openvino.sh`, the `openvino` media stage | `/opt/openvino` (archive layout, `runtime/lib/intel64`) |
+| Intel's plugin EP `ORT_OPENVINO_EP_VERSION` | `38-build-openvino-plugin-ep.sh`, the `onnxruntime-ep-openvino` stage | `${ORT_OPENVINO_EP_ROOT}/lib/libonnxruntime_providers_openvino_plugin.so` |
+| FFmpeg's `--enable-libopenvino` | `build-ffmpeg.sh`, against `/opt/openvino` only | `/opt/ffmpeg` |
+
+Intel's binary EP bundles its own OpenVINO and TBB. The `openvino` wheels stop at cp314. So all of
+it is built here (decision CON260).
+
+- The stage fetches the pinned commit, never the tag, with its submodules.
+- Every CMake download is off. TBB is Ubuntu's, the prebuilt NPU compiler is off, and FetchContent
+  runs disconnected.
+- It installs the CPU, GPU and NPU plugins, the ONNX and IR frontends, the C API and `openvino.pc`.
+  The NPU plugin links Level Zero's loader statically, so no `libze_loader.so` ships.
+- The JAX frontend is off. 2026.5.0 builds it and names it in `openvino.pc`, but installs it only
+  with Python, so FFmpeg's link check would fail on it.
+- `openvino_verify_install` names each missing file, a wrong version in `openvino.pc`, and a
+  library `openvino.pc` links that the prefix does not hold.
+- Python bindings are not built yet.
+
+The plugin EP follows the TensorRT plugin's pattern. Its `cmake/deps.cmake` declares GSL,
+nlohmann_json and googletest by git tag. googletest is used even with the tests off. All three are
+`openvino` rows of `plugin-ep-seeds.txt`.
+
+- The ORT shim adds two things this plugin reads. It links the headers as `onnxruntime/<name>.h`. It
+  writes a ConfigVersion with the chain library's version, so `find_package(onnxruntime 1.30.0)`
+  refuses an older ORT.
+- It builds in its own stage `FROM openvino`, so the ORT stage never waits for OpenVINO.
+- G2 and the census contract (`openvino-ep`) grade it as an ORT consumer. To both guards, a provider
+  whose name ends `_plugin` is a consumer.
+
+Our build wins the loader. `000-openvino.conf` puts `/opt/openvino/runtime/lib/intel64` first, and
+`so-package-map.txt` denies `libopenvino.so.*`, `libopenvino_c.so.*` and `libze_loader.so.*`. The
+runtime smoke's `accel_openvino_plugin_verdict` checks the plugin under `ORT_OPENVINO_EP_ROOT`. It
+wants both exports, a resolved closure and `libopenvino.so` from `/opt/openvino`. Other arches must
+ship neither the plugin nor the variable.
+
+A host build of 2026.5.0 with the stage's CMake arguments installs and passes the verify. Not proven
+yet: the stages have not run in a chain, and nothing has run on an Intel GPU or NPU.
+
+### Intel's NPU user space
+
+The package stage installs two debs from Intel's `linux-npu-driver` release for Ubuntu 26.04
+(`06-packaging/intel-npu-driver.sh`). The tarball is checked against `INTEL_NPU_DRIVER_SHA256`.
+
+- `intel-level-zero-npu` holds `libze_intel_npu.so.1`, the Level Zero driver.
+- `intel-driver-compiler-npu` holds the compiler OpenVINO's NPU plugin loads. It is Intel's
+  prebuilt; building it means the MLIR NPU compiler, which is not done.
+- `intel-fw-npu` stays out. It is firmware the host kernel reads.
+
+The container needs `/dev/accel/accel0` and the host's `intel_vpu` driver with that firmware (CON268).
 
 ## Hailo (in the standard image)
 

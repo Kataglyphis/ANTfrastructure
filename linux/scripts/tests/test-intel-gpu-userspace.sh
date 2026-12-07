@@ -68,6 +68,7 @@ _hw_fn="$(t_fn_src "${FFMPEG}/build-ffmpeg.sh" _ffmpeg_hwaccel_args)" || exit 1
 _hw_args() {  # <arch> <probes that pass, space-separated>: the options, one per line
   CUDA_HOME=/nonexistent ENABLE_NVIDIA=false bash -c 'set -euo pipefail; _arch="$2"; _pass=" $3 "
     cross_target_arch() { printf "%s" "${_arch}"; }
+    die() { echo "DIE $*"; exit 1; }
     ffmpeg_probe_vdpau() { return 1; }
     ffmpeg_probe_pkg_config_feature() { echo "PROBE $*" >&2; case "${_pass}" in *" $1 "*) return 0 ;; esac; return 1; }
     eval "$1"; opts=(); _ffmpeg_hwaccel_args opts; printf "%s\n" "${opts[@]}"' _ "${_hw_fn}" "$1" "$2"
@@ -76,17 +77,56 @@ _hw_args() {  # <arch> <probes that pass, space-separated>: the options, one per
 t_case "amd64 enables libvpl when FFmpeg's own check would pass, and asks with its arguments"
 t_assert_contains "$(_hw_args amd64 'vaapi libvpl' 2>/dev/null)" "--enable-libvpl"
 t_assert_contains "$(_hw_args amd64 'vaapi libvpl' 2>&1)" "PROBE libvpl vpl >= 2.6 mfxvideo.h mfxdispatcher.h MFXLoad" \
-  "FFmpeg 9.0.2 configure: check_pkg_config libmfx \"vpl >= 2.6\" \"mfxvideo.h mfxdispatcher.h\" MFXLoad"
+  "FFmpeg n9.1 configure: check_pkg_config libmfx \"vpl >= 2.6\" \"mfxvideo.h mfxdispatcher.h\" MFXLoad"
 
-t_case "a failed probe or another arch leaves it off instead of failing configure"
-t_assert_eq "0" "$(_hw_args amd64 'vaapi' 2>/dev/null | grep -c -e '--enable-libvpl')" "the image gate reports the gap"
-t_assert_eq "0" "$(_hw_args arm64 'vaapi libvpl' 2>/dev/null | grep -c -e '--enable-libvpl')"
-t_assert_eq "0" "$(_hw_args riscv64 'vaapi libvpl' 2>/dev/null | grep -c -e '--enable-libvpl')"
+t_case "a failed probe fails amd64's configure; another arch never asks"
+t_assert_contains "$(_hw_args amd64 'vaapi' 2>/dev/null)" "DIE amd64 ships Quick Sync" "the pinned dispatcher is staged, so a miss is a build fault"
+t_assert_eq "0" "$(_hw_args arm64 'vaapi libvpl' 2>&1 | grep -c -e 'libvpl')"
+t_assert_eq "0" "$(_hw_args riscv64 'vaapi libvpl' 2>&1 | grep -c -e 'libvpl')"
 
-t_case "the dispatcher is installed for the build and mapped for the runtime"
-t_assert_contains "$(cat "${FFMPEG}/install-deps.sh")" "install_optional_target_packages libvpl-dev"
-t_assert_eq "1" "$(grep -c -e "^libvpl\.so\.2$(printf '\t')libvpl2$" "${TESTS_DIR}/../03-media/runtime/so-package-map.txt")" \
-  "FFmpeg's new NEEDED entry must resolve to a package in the runtime image"
+# ── libvpl: the pinned dispatcher, built static, never Ubuntu's ─────────────
+VPL="${FFMPEG}/build-libvpl.sh"
+_VPL_SHA="$(printf 'a%.0s' {1..64})"
+_vpl() {  # <arch> <cmake fault: none|install|nolib|nocxx> <code>: build-libvpl.sh with download and cmake stubbed
+  bash -c 'set -euo pipefail; _arch="$1"; _fail="$2"; source "$6"; source "$3"; LIBVPL_VERSION=2.17.0; LIBVPL_SHA256="$5"
+    cross_target_arch() { printf "%s" "${_arch}"; }
+    cross_build_is_active() { return 1; }
+    die() { echo "DIE $*"; exit 1; }
+    append_cmake_cache_linker_args() { :; }
+    run_cmake_build_with_fallback() { cmake --build "$1" -j"$2"; }
+    download_verified_file() { echo "GET $1 $2"; mkdir -p x/d; tar -czf "$3" -C x d; }
+    cmake() {
+      echo "CMAKE $*"
+      [ "$1" = --install ] || return 0
+      [ "${_fail}" != install ] || return 1
+      [ "${_fail}" = nolib ] || { mkdir -p "${PFX}/lib/pkgconfig"; : > "${PFX}/lib/libvpl.a"; printf "Libs: -lvpl -ldl %s\\n" "$([ "${_fail}" = nocxx ] || echo -lstdc++)" > "${PFX}/lib/pkgconfig/vpl.pc"; }
+    }
+    eval "$4"' _ "$1" "$2" "${VPL}" "$3" "${_VPL_SHA}" "${TESTS_DIR}/../01-core/downloads.sh"
+}
+_VT="$(t_mktemp -d)"
+_vpl_out="$(cd "${_VT}" && PFX="${_VT}/p" FFMPEG_LIBVPL_PREFIX="${_VT}/p" _vpl amd64 none 'ffmpeg_stage_libvpl; echo "PCP ${PKG_CONFIG_PATH}"' 2>&1)"
+
+t_case "amd64 fetches the pinned tag with its sha256 and builds it static and PIC"
+t_assert_contains "${_vpl_out}" "GET https://github.com/intel/libvpl/archive/refs/tags/v2.17.0.tar.gz ${_VPL_SHA}"
+t_assert_contains "${_vpl_out}" "-DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON" "a shared dispatcher adds a soname no package may provide"
+t_assert_contains "${_vpl_out}" "-DCXX_LIB=-lstdc++" "upstream's static vpl.pc otherwise leaves the C++ runtime out"
+t_assert_contains "${_vpl_out}" "PCP ${_VT}/p/lib/pkgconfig" "ours ahead of every other vpl.pc"
+
+t_case "a malformed pin, a failed install or a missing libvpl.a fails amd64 loudly"
+t_assert_contains "$(cd "${_VT}" && PFX="${_VT}/q" FFMPEG_LIBVPL_PREFIX="${_VT}/q" _vpl amd64 none 'LIBVPL_SHA256=abc; ffmpeg_stage_libvpl' 2>&1)" "LIBVPL_SHA256='abc' is not a 64-hex sha256"
+t_assert_contains "$(cd "${_VT}" && PFX="${_VT}/q" FFMPEG_LIBVPL_PREFIX="${_VT}/q" _vpl amd64 install 'ffmpeg_stage_libvpl' 2>&1)" "DIE amd64 ships Quick Sync, but the pinned libvpl did not build"
+t_assert_contains "$(cd "${_VT}" && PFX="${_VT}/q" FFMPEG_LIBVPL_PREFIX="${_VT}/q" _vpl amd64 nolib 'ffmpeg_stage_libvpl' 2>&1)" "installed no lib/libvpl.a"
+t_assert_contains "$(cd "${_VT}" && PFX="${_VT}/q" FFMPEG_LIBVPL_PREFIX="${_VT}/q" _vpl amd64 nocxx 'ffmpeg_stage_libvpl' 2>&1)" "does not link libstdc++"
+
+t_case "arm64 and riscv64 build no dispatcher"
+t_assert_eq "" "$(cd "${_VT}" && _vpl arm64 none 'ffmpeg_stage_libvpl' 2>&1)"
+t_assert_eq "" "$(cd "${_VT}" && _vpl riscv64 none 'ffmpeg_stage_libvpl' 2>&1)"
+
+t_case "the build stages it before configure, and Ubuntu's dispatcher is neither installed nor mapped"
+t_assert_contains "$(cat "${FFMPEG}/build-ffmpeg.sh")" $'    fetch_ffmpeg\n    ffmpeg_stage_libvpl\n    configure_ffmpeg'
+t_assert_eq "0" "$(grep -c -e 'libvpl-dev' "${FFMPEG}/install-deps.sh")"
+t_assert_eq "1" "$(grep -c -e "^libvpl\.so\.\*$(printf '\t')source-built$" "${TESTS_DIR}/../03-media/runtime/so-package-map.txt")" \
+  "a NEEDED libvpl.so.2 is a build fault, never repaired from apt"
 
 t_case "the grouped runtime platform contract keeps all checks, arguments and shared failure accounting"
 _platform_contract_fixture() (

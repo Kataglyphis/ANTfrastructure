@@ -219,6 +219,7 @@ case "${STAGE}" in
     verify_dir_not_empty "${PREFIX}/include" "ONNX Runtime CPU include dir"
     verify_file_exists "${PREFIX}/include/onnxruntime/core/session/onnxruntime_c_api.h" "ONNX Runtime C API header"
     refuse_in_tree_provider "${PREFIX}" 'libonnxruntime_providers_qnn.so*' /usr/local/lib/onnxruntime-ep-qnn
+    refuse_in_tree_provider "${PREFIX}" 'libonnxruntime_providers_openvino.so*' /usr/local/lib/onnxruntime-ep-openvino
     ;;
 
   onnxruntime-genai)
@@ -313,6 +314,16 @@ case "${STAGE}" in
     fi
     verify_plugin_ep_tree "${PREFIX}" libonnxruntime_ep_tensorrt.so "plugin TensorRT EP"
     verify_dir_not_empty "${PREFIX}/licenses/protobuf" "protobuf licence text beside the plugin"
+    ;;
+
+  onnxruntime-ep-openvino)
+    PREFIX="${PREFIX:-/usr/local/lib/onnxruntime-ep-openvino}"
+    case "${TARGET_ARCH:-${TARGETARCH:-}}" in
+      amd64|x86_64) ;;
+      *) echo "SKIP [${STAGE}]: no plugin OpenVINO EP (amd64-only)"; exit 0 ;;
+    esac
+    verify_plugin_ep_tree "${PREFIX}" libonnxruntime_providers_openvino_plugin.so "plugin OpenVINO EP"
+    verify_dir_not_empty "${PREFIX}/licenses/onnxruntime-ep-openvino" "the plugin's own licence text"
     ;;
 
   onnxruntime-pkgconfig)

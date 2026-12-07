@@ -97,7 +97,6 @@ libunwind-x86_64.so.8	libunwind8
 libunwind-aarch64.so.8	libunwind8
 libunwind-riscv.so.8	libunwind8
 libva.so.2	libva2
-libvpl.so.2	libvpl2
 libva-drm.so.2	libva-drm2
 libva-x11.so.2	libva-x11-2
 libdrm.so.2	libdrm2
@@ -193,5 +192,13 @@ libonnxruntime.so*	source-built
 libtvm.so.*	source-built
 libtvm_runtime.so.*	source-built
 libtvm_compiler.so.*	source-built
+# The amd64 Intel stack is the chain's: libvpl links static into FFmpeg at LIBVPL_VERSION, OpenVINO lives in /opt/openvino at OPENVINO_VERSION.
+libvpl.so.*	source-built
+libopenvino.so.*	source-built
+libopenvino_c.so.*	source-built
+libze_loader.so.*	source-built
+# What /opt/openvino links from Ubuntu: the TBB it was built against.
+libtbb.so.12	libtbb12
+libtbbmalloc.so.2	libtbbmalloc2
 libhdf5_serial.so.310	libhdf5-310
 libavif.so.16	libavif16

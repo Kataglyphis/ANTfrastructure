@@ -260,6 +260,58 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-OpenVINO-opt-openvino-built-from-source-with-th-84f50452",
+      "name": "OpenVINO (/opt/openvino, built from source with the CPU, GPU and NPU plugins; amd64)",
+      "versionInfo": "2026.5.0",
+      "downloadLocation": "https://github.com/openvinotoolkit/openvino",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-Intel-OpenVINO-libon-c6f62ee2",
+      "name": "ONNX Runtime plugin EP for Intel OpenVINO (libonnxruntime_providers_openvino_plugin.so, /usr/local/lib/onnxruntime-ep-openvino; amd64)",
+      "versionInfo": "1.8.1",
+      "downloadLocation": "https://github.com/onnxruntime/onnxruntime-ep-openvino",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl--c196f3f9",
+      "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64)",
+      "versionInfo": "2.17.0",
+      "downloadLocation": "https://github.com/intel/libvpl",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Intel-NPU-user-mode-driver-and-compiler-intel-l-548761a2",
+      "name": "Intel NPU user-mode driver and compiler (intel-level-zero-npu, intel-driver-compiler-npu; amd64)",
+      "versionInfo": "1.39.1",
+      "downloadLocation": "https://github.com/intel/linux-npu-driver",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT AND Apache-2.0",
+      "licenseConcluded": "MIT AND Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-AMD-GPUs-libmigraphx-9a80df8b",
       "name": "ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant)",
       "versionInfo": "58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc",
@@ -2794,6 +2846,26 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-NVIDIA-TensorRT-libo-5c1b8101"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-OpenVINO-opt-openvino-built-from-source-with-th-84f50452"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-Intel-OpenVINO-libon-c6f62ee2"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl--c196f3f9"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Intel-NPU-user-mode-driver-and-compiler-intel-l-548761a2"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

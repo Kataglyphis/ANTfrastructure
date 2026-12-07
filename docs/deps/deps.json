@@ -165,6 +165,34 @@
               "spdx": "MIT"
             },
             {
+              "name": "OpenVINO (/opt/openvino, built from source with the CPU, GPU and NPU plugins; amd64)",
+              "var": "OPENVINO_VERSION",
+              "url": "https://github.com/openvinotoolkit/openvino",
+              "license": "Apache 2.0; its third-party texts ship in /opt/openvino/licenses",
+              "spdx": "Apache-2.0"
+            },
+            {
+              "name": "ONNX Runtime plugin EP for Intel OpenVINO (libonnxruntime_providers_openvino_plugin.so, /usr/local/lib/onnxruntime-ep-openvino; amd64)",
+              "var": "ORT_OPENVINO_EP_VERSION",
+              "url": "https://github.com/onnxruntime/onnxruntime-ep-openvino",
+              "license": "MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-openvino/licenses",
+              "spdx": "MIT"
+            },
+            {
+              "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64)",
+              "var": "LIBVPL_VERSION",
+              "url": "https://github.com/intel/libvpl",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
+              "name": "Intel NPU user-mode driver and compiler (intel-level-zero-npu, intel-driver-compiler-npu; amd64)",
+              "var": "INTEL_NPU_DRIVER_VERSION",
+              "url": "https://github.com/intel/linux-npu-driver",
+              "license": "MIT (driver); Apache 2.0 (compiler)",
+              "spdx": "MIT AND Apache-2.0"
+            },
+            {
               "name": "ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant)",
               "var": "ORT_AMDGPU_EP_COMMIT",
               "url": "https://github.com/onnxruntime/onnxruntime-ep-amdgpu",

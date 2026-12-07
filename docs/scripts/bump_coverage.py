@@ -45,6 +45,8 @@ FOLLOWS: dict[str, str] = {
     "ORT_QNN_EP_CORE_COMMIT": "ORT_QNN_EP_VERSION",
     **{f"ORT_TENSORRT_EP_{dep}": "ORT_TENSORRT_EP_COMMIT"
        for dep in ("PROTOBUF_VERSION", "ONNX_COMMIT", "GSL_VERSION", "FLATBUFFERS_VERSION")},
+    **{f"ORT_OPENVINO_EP_{dep}_VERSION": "ORT_OPENVINO_EP_VERSION" for dep in ("GSL", "JSON", "GOOGLETEST")},
+    "INTEL_NPU_DRIVER_BUILD": "INTEL_NPU_DRIVER_VERSION",
 }
 
 # Pins with no feed a spec could read, each moved by hand on its own.
@@ -52,6 +54,8 @@ STANDALONE: dict[str, str] = {
     "ORT_AMDGPU_EP_COMMIT": "the plugin's main commit; upstream tags no releases",
     "ORT_TENSORRT_EP_COMMIT": "the plugin's newest main commit; upstream tags no releases",
     "ORT_QNN_EP_VERSION": "Qualcomm's fork tag, coupled to QAIRT and the chain ORT",
+    "ORT_OPENVINO_EP_VERSION": "the plugin's tag, coupled to OPENVINO_VERSION and the chain ORT",
+    "INTEL_NPU_DRIVER_VERSION": "the release asset name carries a build id no feed reports",
 }
 
 ONE_CALL = ("renovate", "bump", "bump extra")

@@ -85,6 +85,8 @@ write_conf /etc/ld.so.conf.d/000-libcamera.conf "/opt/libcamera/lib" "/opt/libca
 write_conf /etc/ld.so.conf.d/000-ffmpeg.conf "/opt/ffmpeg/lib"
 write_conf /etc/ld.so.conf.d/000-opencv.conf "/opt/opencv5/lib"
 write_conf /etc/ld.so.conf.d/000-armnn.conf "/opt/armnn/lib" "/opt/acl/lib"
+# Empty off amd64; the 000- prefix sorts it ahead of any distro OpenVINO a dependency pulls in.
+write_conf /etc/ld.so.conf.d/000-openvino.conf "/opt/openvino/runtime/lib/intel64"
 # 000- like the rest: the chain ORT is ours too, and sorts ahead of /opt/opencv5's forwarding links.
 rm -f /etc/ld.so.conf.d/onnxruntime.conf
 write_conf /etc/ld.so.conf.d/000-onnxruntime.conf "/usr/local/lib/onnxruntime-cpu/lib" "/usr/local/lib/onnxruntime-genai/lib"

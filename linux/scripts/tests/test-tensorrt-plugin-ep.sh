@@ -24,9 +24,7 @@ t_case "versions.env's pins seed exactly the repositories and tags upstream decl
 trtep_seed_rows > "${_T}/rows.txt" || t_fail "a pin is unset or odd"
 t_assert_eq 4 "$(wc -l < "${_T}/rows.txt")"
 t_assert_eq 4 "$(cut -d' ' -f4 "${_T}/rows.txt" | grep -cE '^https://github\.com/[^ ]+\.tar\.gz$')" "every seed is a release archive"
-t_assert_eq 4 "$(cut -d' ' -f5 "${_T}/rows.txt" | grep -cE '^[0-9a-f]{64}$')" "every seed is hash-pinned"
-cut -d' ' -f1-3 "${_T}/rows.txt" > "${_T}/seeded.txt"
-t_assert_ok plugin_ep_assert_seeded "${_T}/declared.txt" "${_T}/seeded.txt" "googletest"
+_seeds_cover "${_T}" 4 googletest
 t_assert_contains "$(plugin_ep_assert_seeded "${_T}/declared.txt" "${_T}/seeded.txt" "" 2>&1)" "googletest (https://github.com/google/googletest.git v1.14.0) has no hash-pinned seed" \
   "the inactive list is the only reason a declaration may go unseeded"
 t_assert_contains "$(ORT_TENSORRT_EP_GSL_SHA256=short trtep_seed_rows 2>&1)" "is not a 64-hex sha256" "an odd pin stops the rows before any fetch"

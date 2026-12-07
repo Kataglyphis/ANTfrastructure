@@ -220,6 +220,31 @@ Owner decisions of 2026-12-07.
   ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)).
 - Also in BACKLOG: CON54 re-checked upstream, still blocked; CON95's finished item removed.
 
+## 2026-12-07 — OpenVINO, its ONNX Runtime plugin and the NPU driver on Linux amd64; FFmpeg links a source-built libvpl
+
+- A new `openvino` media stage builds OpenVINO `OPENVINO_VERSION` at the new `OPENVINO_COMMIT` into `/opt/openvino`,
+  amd64 only, with system TBB and every CMake download off. `000-openvino.conf` puts it first for `ld.so`.
+- `38-build-openvino-plugin-ep.sh` builds Intel's plugin EP 1.8.1 over the chain CPU prefix in its own stage, with
+  GSL, nlohmann_json and googletest seeded from pinned archives. It ships under `ORT_OPENVINO_EP_ROOT`, graded by
+  G2, the census contract, the verify stage and a new runtime verdict. A provider named `*_plugin` is a consumer to
+  both ORT guards.
+- The git-seed helpers of the TensorRT plugin move into the shared plugin library, which all git-tag plugins use.
+  So do the shared configure (`plugin_ep_cmake_args`) and the link check (`plugin_ep_closure_links`). Pin formats
+  go through `pin_format_ok` in `downloads.sh`, and the runtime probe reads each plugin through one `ep_probe`.
+- `Dockerfile.media` pairs its cache, secret and tmpfs mounts per line, so the two stages fit and its budget
+  falls from 928 to 925 lines.
+- FFmpeg's `--enable-libopenvino` reads `/opt/openvino` only and is fatal on amd64. Its `--enable-libvpl` links
+  Intel's dispatcher at `LIBVPL_VERSION`, built from source, static and PIC, instead of Ubuntu's 2.16.
+- The package stage installs Intel's NPU user-mode driver and compiler debs from `linux-npu-driver` 1.39.1,
+  sha256-pinned, never the firmware.
+- A host build of OpenVINO 2026.5.0 with the stage's arguments installs and passes the verify, and a C program
+  links through its `openvino.pc`. It showed the JAX frontend named in `openvino.pc` but installed only with
+  Python, so the frontend is off and the verify fails any `-lopenvino*` the prefix does not hold.
+- OpenVINO's fetch goes through `clone_or_update_repo`, whose commit-pin path now returns each git step's
+  failure, so `retry` retries a missed fetch. libvpl builds through `run_cmake_build_with_fallback`.
+  `code-dupes` had paired both with code in the ESP32 and Slang installers.
+- Two suites, `test-openvino-stack.sh` and `test-openvino-plugin-ep.sh`, and mutation recipes for every new gate (CON258, CON260).
+
 ## 2026-12-07 — the arm64 bundle gate decodes a JSON schema on the device (LAI-H2)
 
 - `Test-Arm64Bundle.ps1` gains the step "GenAI llguidance: schema-constrained generate() on the device". The bundle

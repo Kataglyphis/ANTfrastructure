@@ -110,6 +110,8 @@ COPY --link --from=artifact-source /opt/libcamera /opt/libcamera
 # arm64 only; the media stage leaves empty dirs elsewhere, so the COPY is safe on every arch.
 COPY --link --from=artifact-source /opt/armnn /opt/armnn
 COPY --link --from=artifact-source /opt/acl /opt/acl
+# amd64 only, like the two above: docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin
+COPY --link --from=artifact-source /opt/openvino /opt/openvino
 # Runtime-user owned: `flutter` writes its own bin/cache. docs/artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage
 COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter
 # /opt/wheels is deliberately not baked here: Dockerfile.torch bind-mounts it into the one RUN that reads it.
@@ -287,6 +289,13 @@ ENV ORT_TENSORRT_EP_ROOT=${TRT_ON:+/usr/local/lib/onnxruntime-ep-tensorrt}
 ARG QNN_ON1=${TARGETARCH#amd64}
 ARG QNN_ON=${QNN_ON1#riscv64}
 ENV ORT_QNN_EP_ROOT=${QNN_ON:+/usr/local/lib/onnxruntime-ep-qnn}
+# amd64 alone builds OpenVINO and its plugin EP; a consumer registers ${ORT_OPENVINO_EP_ROOT}/lib/libonnxruntime_providers_openvino_plugin.so.
+ARG OV_ON1=${TARGETARCH#arm64}
+ARG OV_ON=${OV_ON1#riscv64}
+ENV ORT_OPENVINO_EP_ROOT=${OV_ON:+/usr/local/lib/onnxruntime-ep-openvino} \
+    INTEL_OPENVINO_DIR=${OV_ON:+/opt/openvino} \
+    PKG_CONFIG_PATH="${OV_ON:+/opt/openvino/runtime/lib/intel64/pkgconfig:}${PKG_CONFIG_PATH}" \
+    CMAKE_PREFIX_PATH="${OV_ON:+/opt/openvino/runtime/cmake:}${CMAKE_PREFIX_PATH:-}"
 # The corrected source prefix precedes the retained distro SDK.
 ENV PATH="${ROCM_ON:+/opt/rocm/migraphx/bin:}${PATH}${ROCM_ON:+:/opt/rocm/bin}" \
     PKG_CONFIG_PATH="${ROCM_ON:+/opt/rocm/migraphx/lib/pkgconfig:/opt/rocm/migraphx/lib64/pkgconfig:}${PKG_CONFIG_PATH}" \
@@ -325,6 +334,7 @@ COPY --chmod=755 linux/scripts/02-toolchain/python/build_python.sh /opt/scripts/
 COPY --chmod=755 linux/scripts/02-toolchain/python/fix-staged-python-pc.sh /opt/scripts/python/fix-staged-python-pc.sh
 COPY --chmod=755 linux/scripts/06-packaging/setup-package-image.sh /opt/scripts/packaging/setup-package-image.sh
 COPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts/packaging/package-image-wiring.sh
+COPY --chmod=755 linux/scripts/06-packaging/intel-npu-driver.sh /opt/scripts/packaging/intel-npu-driver.sh
 COPY --chmod=755 linux/scripts/06-packaging/validate-compilers.sh linux/scripts/06-packaging/media-payloads.sh /opt/scripts/packaging/
 COPY --chmod=755 linux/scripts/06-packaging/setup-vulkan-symlinks.sh /opt/scripts/packaging/setup-vulkan-symlinks.sh
 COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh /opt/scripts/packaging/smoke-common.sh

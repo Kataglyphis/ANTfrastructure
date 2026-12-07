@@ -2189,6 +2189,12 @@ success before refreshing submodules. TVM receives this helper through its
 existing `common.sh`/`downloads.sh` companions. Local fake-Git fixtures verify
 fetch order and checkout policy against both implementations without a network.
 
+A 40-hex ref is a commit pin, cloned shallow at exactly that commit. That path
+tolerates nothing: each git step returns its failure. Callers wrap it in `retry`,
+where errexit is off. A missed fetch that returned 0 would never be retried, and
+the build would start from an empty tree. OpenVINO clones its pinned commit
+this way, and OpenCV does when `OPENCV_COMMIT` is set.
+
 The orchestrator and runtime CLI parsers share named-option assignment through
 caller-specific destination maps. Aliases, raw empty and option-shaped values,
 consumed-argument counts and common flag precedence retain their policies.

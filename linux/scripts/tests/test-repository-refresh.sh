@@ -69,4 +69,19 @@ for driver in generic tvm; do
   t_case "$driver retains its checkout failure policy"
   _refresh_case "$driver" direct 1
 done
+
+_pin_case() {  # <git step that fails, or none>: a commit pin cloned where errexit is off, as under retry
+  REFRESH_LOG="$work/pin-$1.log" bash -c '
+    source "$REFRESH_DOWNLOADS"
+    git() { shift 2; printf "%s\n" "$*" >> "$REFRESH_LOG"; [ "$1" != "$PIN_FAIL" ]; }
+    if clone_or_update_repo https://example.invalid/repository "$1" 0123456789abcdef0123456789abcdef01234567; then echo rc=0; else echo rc=1; fi
+  ' _ "$work/pinned" 2>&1
+}
+t_case "a commit pin returns each step's failure, so retry retries it and nothing builds from an empty clone"
+t_assert_eq rc=0 "$(PIN_FAIL=none _pin_case none)"
+t_assert_eq 'checkout -q FETCH_HEAD' "$(tail -1 "$work/pin-none.log")"
+for step in init remote fetch checkout; do
+  t_assert_eq rc=1 "$(PIN_FAIL="$step" _pin_case "$step")" "a failed $step is the clone's failure"
+done
+t_assert_eq 0 "$(grep -c -e '^checkout' "$work/pin-fetch.log")" "a missed fetch never checks out"
 t_summary

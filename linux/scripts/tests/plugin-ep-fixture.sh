@@ -16,4 +16,10 @@ load_versions_env "${ENVF}"
 VERIFY="${TESTS_DIR}/../03-media/runtime/verify-media-artifacts.sh"
 # _verify <stage> <prefix>: the media verify stage over a fixture tree, its output in _out and its status in _rc.
 _out=""; _rc=0
+# <dir> <count> <inactive>: <dir>/rows.txt holds <count> hash-pinned seeds that cover <dir>/declared.txt; leaves <dir>/seeded.txt.
+_seeds_cover() {
+  t_assert_eq "$2" "$(cut -d' ' -f5 "$1/rows.txt" | grep -cE '^[0-9a-f]{64}$')" "every seed is hash-pinned"
+  cut -d' ' -f1-3 "$1/rows.txt" > "$1/seeded.txt"
+  t_assert_ok plugin_ep_assert_seeded "$1/declared.txt" "$1/seeded.txt" "$3"
+}
 _verify() { _out="$(bash "${VERIFY}" "$@" 2>&1)"; _rc=$?; }

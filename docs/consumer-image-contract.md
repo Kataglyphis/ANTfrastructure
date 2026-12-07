@@ -1548,6 +1548,22 @@ prefix (`qnn.perf_mode`). The Python, C++ and Rust calls are the ones under
 the same plugin as `onnxruntime_providers_qnn.dll` under its own `ORT_QNN_EP_ROOT`. The move per
 consumer is BACKLOG CON232; nothing in the fleet has run QNN on a Linux device yet.
 
+## Intel's plugin OpenVINO EP
+
+`:latest` and both variants on amd64 ship Intel's plugin OpenVINO execution provider over the chain's
+own OpenVINO ([linux-accelerator-images.md](linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin)).
+
+| Variable | Linux (`linux/Dockerfile.package`, amd64 only) |
+|---|---|
+| `ORT_OPENVINO_EP_ROOT` | `/usr/local/lib/onnxruntime-ep-openvino`; empty on arm64 and riscv64 |
+| `INTEL_OPENVINO_DIR` | `/opt/openvino`; empty on arm64 and riscv64 |
+
+The library is `${ORT_OPENVINO_EP_ROOT}/lib/libonnxruntime_providers_openvino_plugin.so`. Register
+it under the name `OpenVINOExecutionProvider` and select the device it reports (CPU, GPU or NPU).
+The calls are the ones under [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name
+and root. `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino` on amd64, so a C or C++
+build finds `openvino.pc` and `OpenVINOConfig.cmake` without a path of its own.
+
 ## The ort crate links the chain ONNX Runtime
 
 Both published images set the environment of the Rust `ort` / `ort-sys` crates,

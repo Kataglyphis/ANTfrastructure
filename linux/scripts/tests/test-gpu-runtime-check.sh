@@ -265,9 +265,16 @@ t_assert_contains "$(t_fn_src "${TESTS_DIR}/../06-packaging/check-gpu-runtime.sh
 
 t_case "the probe emits every fact the verdicts read"
 p="$(gpu_runtime_probe_script)"
-for k in ENABLE ROCM_PATH HIP_PATH PATHROCM ROCMDIR HIPVERSION HIPROCMPATH HIPCLANG HIPCC LDSO TRTVER TRTRES TRTHDR TRTDEV CUDAEP_SO CUDAEP_EXPORTS CUDAEP_BRIDGE ORTINTREE ORTBUILD TRTEP_ROOT TRTEP_SO TRTEP_EXPORTS TRTEP_UNRESOLVED TRTEP_DEP ARCH QNNEP_ROOT QNNEP_SO QNNEP_EXPORTS QNNEP_BACKENDS; do
+for k in ENABLE ROCM_PATH HIP_PATH PATHROCM ROCMDIR HIPVERSION HIPROCMPATH HIPCLANG HIPCC LDSO TRTVER TRTRES TRTHDR TRTDEV CUDAEP_SO CUDAEP_EXPORTS CUDAEP_BRIDGE ORTINTREE ORTBUILD TRTEP_ROOT TRTEP_DEP ARCH QNNEP_ROOT QNNEP_BACKENDS OVEP_ROOT OVEP_RUNTIME; do
   t_assert_contains "${p}" "GPUR ${k}" "the probe prints GPUR ${k}"
 done
+for k in MGXEP QNNEP OVEP TRTEP; do
+  t_assert_contains "${p}" "ep_probe ${k} " "the probe reads the ${k} module through ep_probe"
+done
+eval "$(printf '%s\n' "${p}" | sed -n '/^ep_exports()/p;/^ep_unresolved()/p;/^ep_probe()/,/^}/p')"
+_ep="$(t_mktemp)"
+t_assert_eq "GPUR K_SO ${_ep}|GPUR K_EXPORTS 0|GPUR K_UNRESOLVED " "$(ep_probe K "${_ep}" | paste -sd'|')" "ep_probe prints the module, its entry points and its unresolved needs"
+t_assert_eq "GPUR K_SO <absent>|1" "$({ ep_probe K "${_ep}.none"; echo $?; } | paste -sd"|")" "a missing module is <absent> and 1, so its extra line never runs"
 t_assert_eq 0 "$(printf '%s\n' "${p}" | grep -c 'bash -l' || true)" "no login shell resets PATH inside the probe"
 
 t_summary

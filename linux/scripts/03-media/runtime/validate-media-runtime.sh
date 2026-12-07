@@ -33,6 +33,7 @@ LIB_DIRS=(
   "${LIBCAMERA_PREFIX:-/opt/libcamera}/lib64"
   "${FFMPEG_PREFIX:-/opt/ffmpeg}/lib"
   "/opt/opencv5/lib"
+  "/opt/openvino/runtime/lib/intel64"
   "/usr/local/lib"
   "/usr/local/lib/onnxruntime-cpu/lib"
   # GEN1: genai prefix, a resolution root + arch sweep. docs/gen1-riscv64-genai.md

@@ -96,6 +96,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_llama_cpp_hip,
     spec_mold,
     spec_openssl_windows,
+    spec_openvino_commit,
     spec_ort_webgpu_dxc,
     spec_pytorch_cuda_index,
     spec_rocm_windows,
@@ -336,6 +337,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("LLVM_COMMIT", spec_llvm_commit, "linux toolchain LLVM source build (with LLVM_RELEASE)"),
     ("SLANG_SOURCE_COMMIT", spec_slang_commit, "linux android slang-source riscv64 build (with SLANG_VERSION)"),
     ("TVM_COMMIT", spec_tvm_commit, "linux sdk + windows TVM source builds (with TVM_REF)"),
+    ("OPENVINO_COMMIT", spec_openvino_commit, "linux media amd64 OpenVINO source build (with OPENVINO_VERSION)"),
     ("LIBVPX_MESON_COMMIT", spec_libvpx_meson_commit, "windows GStreamer media branch (with GSTREAMER_VERSION)"),
     ("FFMPEG_TAG_COMMIT", spec_ffmpeg_tag_commit, "linux media + windows media-core FFmpeg source builds (with FFMPEG_VERSION)"),
     ("ANDROID_NDK_VERSION", spec_android_ndk, "linux android stage (every android library)"),
@@ -497,11 +499,9 @@ SHA_PAIR_EXEMPT = {
     "ORT_AMDGPU_EP_JSON_SHA256", "ORT_AMDGPU_EP_ZLIB_SHA256", "ORT_AMDGPU_EP_PROTOBUF_SHA256",
     "ORT_AMDGPU_EP_ABSEIL_SHA256", "ORT_AMDGPU_EP_ONNX_SHA256", "ORT_AMDGPU_EP_FLATBUFFERS_SHA256",
     "ORT_AMDGPU_EP_RANGE_V3_SHA256",
-    # Slaved to the MANUAL ORT_QNN_EP_VERSION (the fork's tag tarball), re-measured by hand.
-    "ORT_QNN_EP_SOURCE_SHA256",
-    # Slaved to ORT_TENSORRT_EP_COMMIT (the plugin's commit tarball and its CMakeLists GIT_TAGs), re-measured by hand.
-    "ORT_TENSORRT_EP_SOURCE_SHA256", "ORT_TENSORRT_EP_PROTOBUF_SHA256", "ORT_TENSORRT_EP_ONNX_SHA256",
-    "ORT_TENSORRT_EP_GSL_SHA256", "ORT_TENSORRT_EP_FLATBUFFERS_SHA256",
+    # Slaved to ORT_QNN_EP_VERSION, ORT_TENSORRT_EP_COMMIT, ORT_OPENVINO_EP_VERSION or INTEL_NPU_DRIVER_VERSION: a tarball or its GIT_TAG seeds, re-measured by hand.
+    "ORT_QNN_EP_SOURCE_SHA256", "INTEL_NPU_DRIVER_SHA256", *(f"ORT_OPENVINO_EP_{d}_SHA256" for d in ("SOURCE", "GSL", "JSON", "GOOGLETEST")),
+    *(f"ORT_TENSORRT_EP_{d}_SHA256" for d in ("SOURCE", "PROTOBUF", "ONNX", "GSL", "FLATBUFFERS")),
     # Slaved to the Renovate-moved PY_PSUTIL_VERSION; Build-TargetSdistWheel.ps1 stops the arm64 merge until it moves too.
     "PY_PSUTIL_SDIST_SHA256",
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The GPU variants' runtime contract without a GPU: ROCm's roots and toolchain, TensorRT's runtime, the plugin EPs (CUDA, TensorRT, MIGraphX, QNN) that load them, and the vendor provenance record. docs/linux-accelerator-images.md#the-gpu-runtime-gate
+# The GPU variants' runtime contract without a GPU: ROCm's roots and toolchain, TensorRT's runtime, the plugin EPs (CUDA, TensorRT, MIGraphX, QNN, OpenVINO) that load them, and the vendor provenance record. docs/linux-accelerator-images.md#the-gpu-runtime-gate
 
 # Sourced by smoke-runtime-image.sh; sets no shell options.
 
@@ -10,24 +10,23 @@ set -uo pipefail
 # <module>: how many of ORT's two plugin entry points it exports (a version script may tag them).
 ep_exports() { readelf --dyn-syms -W "$1" 2>/dev/null | grep -cE ' (CreateEpFactories|ReleaseEpFactory)(@@[A-Za-z0-9_.]+)?$'; }
 ep_unresolved() { ldd "$1" 2>/dev/null | awk '$2 == "=>" && $3 == "not" {print $1}' | tr '\n' ' '; }
+# <key> <module>: the module's path, entry points and unresolved needs, or <absent> and 1.
+ep_probe() {
+  [ -f "$2" ] || { echo "GPUR $1_SO <absent>"; return 1; }
+  printf 'GPUR %s_SO %s\nGPUR %s_EXPORTS %s\nGPUR %s_UNRESOLVED %s\n' "$1" "$2" "$1" "$(ep_exports "$2")" "$1" "$(ep_unresolved "$2")"
+}
 printf 'GPUR ENABLE %s %s %s\n' "${ENABLE_NVIDIA:-false}" "${ENABLE_AMD:-false}" "${ENABLE_TENSORRT:-false}"
 printf 'GPUR ROCM_PATH %s\n' "${ROCM_PATH-<unset>}"
 printf 'GPUR HIP_PATH %s\n' "${HIP_PATH-<unset>}"
 printf 'GPUR MGXEP_ROOT %s\n' "${ORT_AMDGPU_EP_ROOT-<unset>}"
-mgxep="${ORT_AMDGPU_EP_ROOT:-/usr/local/lib/onnxruntime-ep-amdgpu}/lib/libmigraphx-ep.so"
-if [ -f "${mgxep}" ]; then
-  echo "GPUR MGXEP_SO ${mgxep}"
-  echo "GPUR MGXEP_EXPORTS $(ep_exports "${mgxep}")"
-  echo "GPUR MGXEP_UNRESOLVED $(ep_unresolved "${mgxep}")"
-else echo "GPUR MGXEP_SO <absent>"; fi
+ep_probe MGXEP "${ORT_AMDGPU_EP_ROOT:-/usr/local/lib/onnxruntime-ep-amdgpu}/lib/libmigraphx-ep.so"
 printf 'GPUR ARCH %s\n' "$(uname -m)"
 printf 'GPUR QNNEP_ROOT %s\n' "${ORT_QNN_EP_ROOT-<unset>}"
 qnnep="${ORT_QNN_EP_ROOT:-/usr/local/lib/onnxruntime-ep-qnn}/lib/libonnxruntime_providers_qnn.so"
-if [ -f "${qnnep}" ]; then
-  echo "GPUR QNNEP_SO ${qnnep}"
-  echo "GPUR QNNEP_EXPORTS $(ep_exports "${qnnep}")"
-  echo "GPUR QNNEP_BACKENDS $(find "${qnnep%/*}" -maxdepth 1 -name 'libQnn*.so' -type f 2>/dev/null | wc -l)"
-else echo "GPUR QNNEP_SO <absent>"; fi
+ep_probe QNNEP "${qnnep}" && echo "GPUR QNNEP_BACKENDS $(find "${qnnep%/*}" -maxdepth 1 -name 'libQnn*.so' -type f 2>/dev/null | wc -l)"
+printf 'GPUR OVEP_ROOT %s\n' "${ORT_OPENVINO_EP_ROOT-<unset>}"
+ovep="${ORT_OPENVINO_EP_ROOT:-/usr/local/lib/onnxruntime-ep-openvino}/lib/libonnxruntime_providers_openvino_plugin.so"
+ep_probe OVEP "${ovep}" && echo "GPUR OVEP_RUNTIME $(ldd "${ovep}" 2>/dev/null | awk '$1 ~ /^libopenvino\.so/ {print $3}')"
 case ":${PATH}:" in *:/opt/rocm/bin:*) echo "GPUR PATHROCM yes" ;; *) echo "GPUR PATHROCM no" ;; esac
 if [ -d /opt/rocm ]; then echo "GPUR ROCMDIR $(readlink -f /opt/rocm)"; else echo "GPUR ROCMDIR <absent>"; fi
 # Whatever hipconfig and hipcc PATH finds first must be /opt/rocm's: the image ships one ROCm.
@@ -70,12 +69,7 @@ done
 echo "GPUR ORTBUILD $(/opt/venv/bin/python -I -c 'import onnxruntime as o; print(o.get_build_info())' 2>/dev/null | grep -oE 'cuda-plugin-ep=1' || echo '-')"
 printf 'GPUR TRTEP_ROOT %s\n' "${ORT_TENSORRT_EP_ROOT-<unset>}"
 trtep="${ORT_TENSORRT_EP_ROOT:-/usr/local/lib/onnxruntime-ep-tensorrt}/lib/libonnxruntime_ep_tensorrt.so"
-if [ -f "${trtep}" ]; then
-  echo "GPUR TRTEP_SO ${trtep}"
-  echo "GPUR TRTEP_EXPORTS $(ep_exports "${trtep}")"
-  echo "GPUR TRTEP_UNRESOLVED $(ep_unresolved "${trtep}")"
-  ldd "${trtep}" 2>/dev/null | awk '$1 ~ /^lib(nvinfer|nvonnxparser|tensorrt)/ {print "GPUR TRTEP_DEP", $1, ($3 == "not" ? "NOTFOUND" : $3)}'
-else echo "GPUR TRTEP_SO <absent>"; fi
+ep_probe TRTEP "${trtep}" && ldd "${trtep}" 2>/dev/null | awk '$1 ~ /^lib(nvinfer|nvonnxparser|tensorrt)/ {print "GPUR TRTEP_DEP", $1, ($3 == "not" ? "NOTFOUND" : $3)}'
 PROBE
   gpu_provenance_probe_script
 }
@@ -207,19 +201,36 @@ gpu_tensorrt_plugin_verdict() {
   else echo "BAD the plugin TensorRT EP resolves: $(printf '%s' "${bad:-nothing}" | tr '\n' ';')"; fi
 }
 
+# <probe> <key> <machine> <lane> <root var> <label>: 0 on <machine>; elsewhere an advertised root or a shipped module is BAD, and 1.
+_plugin_ep_on_machine() {
+  local root so
+  [ "$(_gpur "$1" ARCH)" != "$3" ] || return 0
+  root="$(_gpur "$1" "$2_ROOT")"; so="$(_gpur "$1" "$2_SO")"
+  case "${root}" in ""|"<unset>") ;; *) echo "BAD a non-$4 image advertises $5='${root}'" ;; esac
+  case "${so}" in ""|"<absent>") ;; *) echo "BAD a non-$4 image ships the plugin $6 ${so}" ;; esac
+  return 1
+}
 # <probe>: arm64 ships Qualcomm's plugin QNN EP where ORT_QNN_EP_ROOT says, with its exports and QAIRT backends; every other arch neither advertises nor ships it.
 accel_qnn_plugin_verdict() {
-  local probe="$1" root so
-  root="$(_gpur "${probe}" QNNEP_ROOT)"; so="$(_gpur "${probe}" QNNEP_SO)"
-  if [ "$(_gpur "${probe}" ARCH)" != aarch64 ]; then
-    case "${root}" in ""|"<unset>") ;; *) echo "BAD a non-arm64 image advertises ORT_QNN_EP_ROOT='${root}'" ;; esac
-    case "${so}" in ""|"<absent>") ;; *) echo "BAD a non-arm64 image ships the plugin QNN EP ${so}" ;; esac
-    return 0
-  fi
+  local probe="$1"
+  _plugin_ep_on_machine "${probe}" QNNEP aarch64 arm64 ORT_QNN_EP_ROOT "QNN EP" || return 0
   _plugin_ep_verdict "${probe}" QNNEP /usr/local/lib/onnxruntime-ep-qnn libonnxruntime_providers_qnn.so ORT_QNN_EP_ROOT "QNN EP" || return 0
   case "$(_gpur "${probe}" QNNEP_BACKENDS)" in
     ""|0) echo "BAD no libQnn*.so beside the plugin QNN EP" ;;
     *) echo "OK $(_gpur "${probe}" QNNEP_BACKENDS) QAIRT backend libraries sit beside the plugin" ;;
+  esac
+}
+
+# <probe>: amd64 ships Intel's plugin OpenVINO EP where ORT_OPENVINO_EP_ROOT says, resolving the chain's /opt/openvino; every other arch neither advertises nor ships it.
+accel_openvino_plugin_verdict() {
+  local probe="$1" rt
+  _plugin_ep_on_machine "${probe}" OVEP x86_64 amd64 ORT_OPENVINO_EP_ROOT "OpenVINO EP" || return 0
+  _plugin_ep_verdict "${probe}" OVEP /usr/local/lib/onnxruntime-ep-openvino libonnxruntime_providers_openvino_plugin.so ORT_OPENVINO_EP_ROOT "OpenVINO EP" || return 0
+  _plugin_ep_closure_verdict "${probe}" OVEP libonnxruntime_providers_openvino_plugin.so
+  rt="$(_gpur "${probe}" OVEP_RUNTIME)"
+  case "${rt}" in
+    /opt/openvino/runtime/lib/intel64/*) echo "OK the plugin OpenVINO EP loads the chain's ${rt}" ;;
+    *) echo "BAD the plugin OpenVINO EP loads libopenvino.so from '${rt:-nowhere}', not /opt/openvino" ;;
   esac
 }
 
@@ -290,6 +301,7 @@ gpu_runtime_verdict() {
   _gpur "$1" ENABLE | grep -q . || { echo "BAD the GPU probe printed nothing; the container did not run it"; return 0; }
   gpu_rocm_verdict "$1"
   accel_qnn_plugin_verdict "$1"
+  accel_openvino_plugin_verdict "$1"
   gpu_cuda_plugin_verdict "$1"
   gpu_tensorrt_verdict "$1" "$2"
   gpu_tensorrt_sdk_verdict "$1"

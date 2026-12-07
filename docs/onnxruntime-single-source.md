@@ -42,6 +42,9 @@ GPU variants, and its wheel.
   apart. `assert_onnx_cuda_plugin_ep`, the GPU verify stage and `gpu_cuda_plugin_verdict` read it.
 - The nvidia variant's TensorRT EP is NVIDIA's plugin (`37-build-tensorrt-plugin-ep.sh`,
   `/usr/local/lib/onnxruntime-ep-tensorrt`, `ORT_TENSORRT_EP_ROOT`, G2 + census contract).
+- amd64's OpenVINO EP is Intel's plugin over the CPU prefix and `/opt/openvino`
+  (`38-build-openvino-plugin-ep.sh`, `ORT_OPENVINO_EP_ROOT`, G2 + census contract).
+- The ORT CPU verify stage refuses an in-tree `libonnxruntime_providers_openvino.so`.
 - The rocm variant's MIGraphX EP is AMD's plugin over the CPU prefix. The rocm variant has no ORT
   GPU build.
 - Never pass `--use_tensorrt` or `--use_migraphx` again. Never ship
@@ -527,7 +530,8 @@ The AMD plugin is different: it is a small consumer of ORT's C API with a non-OR
 the consumer route (G2 + contract). NVIDIA's TensorRT plugin takes the same route under an ORT-looking
 name: `libonnxruntime_ep_tensorrt.so` and its C# package `Microsoft.ML.OnnxRuntime.EP.TensorRT` are
 consumers, which `_ortg_component_name` and the census's `INSTANCE` pattern (`_providers_` only) both
-know; the first in-image build failed its own G2 before that
+know. Intel's OpenVINO plugin is a consumer too. Its name has the `_providers_` shape, so both
+guards read a provider name that ends `_plugin` as a consumer; the first in-image build failed its own G2 before that
 ([failure-modes](failure-modes.md#a-plugin-module-with-both-exports-fails-its-export-check)).
 
 ## The shared Windows glue

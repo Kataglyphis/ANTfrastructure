@@ -850,8 +850,8 @@
  {
   "id": "shellcheck.extensionless-arm",
   "target": "linux/scripts/lint-shell.sh",
-  "find": "    *)\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
-  "replace": "    *)\n      continue\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "find": "    *)\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "replace": "    *)\n      continue\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "without the extension-less arm the live commit hook is linted by nothing, and the scan reports 'no shell scripts to check' -- a miss that looks like a pass"
  },
@@ -1285,7 +1285,7 @@
   "find": "            if m.group(\"sec\") in have:\n                continue",
   "replace": "            if True:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "a bare (\u00a7 1a) pointing at no section must be caught, not merely counted"
+  "why": "a bare (§ 1a) pointing at no section must be caught, not merely counted"
  },
  {
   "id": "doc-links.git-free-floor",
@@ -3010,7 +3010,7 @@
  {
   "id": "pre-commit.fast-tier-aborts",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED \u2014 fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
+  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED — fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
   "replace": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || true",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "a failing fast gate must REFUSE the commit, not print and continue"
@@ -3626,7 +3626,7 @@
  {
   "id": "pre-commit.pinned-shellcheck-or-refuse",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck \u2014 see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
+  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck — see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
   "replace": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || _sc_bin=shellcheck",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "with no pinned binary the hook must REFUSE; falling back to whatever shellcheck PATH offers lints the commit against an unknown version and calls it green"
@@ -5090,8 +5090,8 @@
  {
   "id": "arg-consistency.gcc-literal-drift-fatal",
   "target": "linux/scripts/01-core/verify-arg-consistency.sh",
-  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
-  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"",
+  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
+  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"",
   "test": "bash linux/scripts/tests/test-arg-consistency.sh",
   "why": "these ~25 sites all name the same /opt/gcc-<ver> toolchain, so unlike the generic scan there is no legitimate divergence to be advisory about"
  },
@@ -5413,7 +5413,7 @@
   "find": "            if SECTION_SIGN in line:\n                continue",
   "replace": "            if False:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "`page.md \u00a7 Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
+  "why": "`page.md § Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
  },
  {
   "id": "doc-links.header-stale-row",
@@ -15897,7 +15897,7 @@
   "find": "    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head",
   "replace": "    return head",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
-  "why": "Linux x64 \u00b7 mutation gates is labelled by what it does, not where"
+  "why": "Linux x64 · mutation gates is labelled by what it does, not where"
  },
  {
   "id": "lint-gates.readme-badges-table-build-tail-dropped",
@@ -16894,8 +16894,8 @@
  {
   "id": "docs-site.publish-no-tolerance",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      - name: \ud83d\udcc2 Sync files to domain\n",
-  "replace": "      - name: \ud83d\udcc2 Sync files to domain\n        continue-on-error: true\n",
+  "find": "      - name: 📂 Sync files to domain\n",
+  "replace": "      - name: 📂 Sync files to domain\n        continue-on-error: true\n",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a publish that may fail is a site that stops updating while the lane stays green"
  },
@@ -18494,7 +18494,7 @@
  {
   "id": "gpu-runtime.qnn-plugin-root-only-on-arm64",
   "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
-  "find": "    case \"${root}\" in \"\"|\"<unset>\") ;; *) echo \"BAD a non-arm64 image advertises ORT_QNN_EP_ROOT='${root}'\" ;; esac\n",
+  "find": "  _plugin_ep_on_machine \"${probe}\" QNNEP aarch64 arm64 ORT_QNN_EP_ROOT \"QNN EP\" || return 0\n",
   "replace": "",
   "why": "an amd64 or riscv64 wrapper advertising a plugin it does not ship sends consumers to a missing library",
   "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh"
@@ -21042,6 +21042,22 @@
   "replace": "|| git -C \"$1\" fetch --depth 1 --tags 2>/dev/null || return 1",
   "test": "bash linux/scripts/tests/test-repository-refresh.sh",
   "why": "Both callers tolerate failed fetch attempts and retain their distinct checkout policies."
+ },
+ {
+  "id": "lib.repository-refresh-pin-fetch-fatal",
+  "target": "linux/scripts/01-core/downloads.sh",
+  "find": "  git -C \"${dest_dir}\" fetch --depth 1 origin \"${commit}\" || return 1\n",
+  "replace": "  git -C \"${dest_dir}\" fetch --depth 1 origin \"${commit}\"\n",
+  "test": "bash linux/scripts/tests/test-repository-refresh.sh",
+  "why": "under retry errexit is off: a missed commit fetch must fail the clone, or retry never retries and the build starts from an empty tree"
+ },
+ {
+  "id": "lib.repository-refresh-pin-status-returned",
+  "target": "linux/scripts/01-core/downloads.sh",
+  "find": "    _clone_repo_at_commit \"${repo_url}\" \"${dest_dir}\" \"${branch}\"\n    return\n",
+  "replace": "    _clone_repo_at_commit \"${repo_url}\" \"${dest_dir}\" \"${branch}\"\n    return 0\n",
+  "test": "bash linux/scripts/tests/test-repository-refresh.sh",
+  "why": "the commit-pin path must hand back the clone's status, or a failed clone passes and retry never retries"
  },
  {
   "id": "probe.cli-named-assignment",
@@ -26379,8 +26395,8 @@
  {
   "id": "lib.ort-component-name-exemption",
   "target": "linux/scripts/03-media/ort-provenance.sh",
-  "find": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]*) return 0 ;; esac",
-  "replace": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]*) return 1 ;; esac",
+  "find": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]* | *onnxruntime_providers_*_plugin.so*) return 0 ;; esac",
+  "replace": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]* | *onnxruntime_providers_*_plugin.so*) return 1 ;; esac",
   "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
   "why": "GenAI and extensions remain excluded from core binary and archive classifications while ordinary ORT names retain their findings."
  },
@@ -34643,7 +34659,7 @@
  {
   "id": "packaging.gpu-receipt-windows-device-names",
   "target": "shared/python/gpu_artifact_receipt.py",
-  "find": "for digit in \"\u00b9\u00b2\u00b3\"",
+  "find": "for digit in \"¹²³\"",
   "replace": "for digit in \"\"",
   "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
   "why": "Windows COM and LPT aliases with superscript digits must not be accepted as portable names"
@@ -38602,7 +38618,7 @@
  },
  {
   "id": "onnx-ep-tensorrt.declared-name-lowercased",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
   "find": "GIT_TAG[[:space:]]+\"?([^[:space:]\")]+).*/\\L\\1\\E \\2 \\3/p'",
   "replace": "GIT_TAG[[:space:]]+\"?([^[:space:]\")]+).*/\\L\\1 \\2 \\3/p'",
   "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
@@ -38618,9 +38634,9 @@
  },
  {
   "id": "onnx-ep-tensorrt.verify-needs-tensorrt-link",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
-  "find": "  readelf -d -W \"$1\" 2>/dev/null | grep -E \"NEEDED.*\\[libnvinfer\\.so\\.${major:-[0-9]+}\\]\" >/dev/null \\\n    || { printf 'ERROR: %s does not link libnvinfer.so.%s\\n' \"$1\" \"${major:-N}\" >&2; rc=1; }\n",
-  "replace": "  :\n",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "    || { printf 'ERROR: %s does not link %s\\n' \"$1\" \"$4\" >&2; rc=1; }\n",
+  "replace": "    || true\n",
   "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
   "why": "a module that does not link TensorRT is not the TensorRT EP, whatever it exports"
  },
@@ -38683,8 +38699,8 @@
  {
   "id": "onnx-ep-tensorrt.census-contract-entry",
   "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
-  "find": " \\\n    'tensorrt-ep|libonnxruntime_ep_tensorrt.so|/usr/local/lib/onnxruntime-ep-tensorrt/ort-provenance/tensorrt-ep.json'\n",
-  "replace": "\n",
+  "find": "    'tensorrt-ep|libonnxruntime_ep_tensorrt.so|/usr/local/lib/onnxruntime-ep-tensorrt/ort-provenance/tensorrt-ep.json' \\\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
   "why": "the plugin imports the chain ORT; without its contract entry the image census reports it UNREGISTERED"
  },
@@ -38739,7 +38755,7 @@
  {
   "id": "provenance.plugin-ep-module-is-a-consumer",
   "target": "linux/scripts/03-media/ort-provenance.sh",
-  "find": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]*) return 0 ;; esac\n",
+  "find": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]* | *onnxruntime_providers_*_plugin.so*) return 0 ;; esac\n",
   "replace": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions*) return 0 ;; esac\n",
   "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
   "why": "libonnxruntime_ep_tensorrt.so is a plugin that imports ORT; read as 'an ORT binary the chain does not build' it fails its own G2 (the third in-image run)"
@@ -40107,8 +40123,8 @@
  {
   "id": "lib.trt-closure-callback",
   "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
-  "find": "mgxep_closure_ok \"$1\" trtep_closure_report",
-  "replace": "mgxep_closure_ok \"$1\"",
+  "find": "plugin_ep_closure_links \"$1\" trtep_closure_report",
+  "replace": "plugin_ep_closure_links \"$1\" ldd",
   "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
   "why": "The actual TensorRT gate must select its target-loader callback."
  },
@@ -42579,8 +42595,8 @@
  {
   "id": "intel-gpu.ffmpeg-libvpl-amd64-only",
   "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
-  "find": "if [ \"$(cross_target_arch)\" = \"amd64\" ] \\\n        && ffmpeg_probe_pkg_config_feature \"libvpl\"",
-  "replace": "if ffmpeg_probe_pkg_config_feature \"libvpl\"",
+  "find": "if [ \"$(cross_target_arch)\" = \"amd64\" ]; then\n        ffmpeg_probe_pkg_config_feature \"libvpl\"",
+  "replace": "if true; then\n        ffmpeg_probe_pkg_config_feature \"libvpl\"",
   "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
   "why": "Quick Sync is an x86 GPU feature: no other arch asks for it"
  },
@@ -42595,10 +42611,10 @@
  {
   "id": "intel-gpu.ffmpeg-libvpl-runtime-map",
   "target": "linux/scripts/03-media/runtime/so-package-map.txt",
-  "find": "libvpl.so.2\tlibvpl2\n",
+  "find": "libvpl.so.*\tsource-built\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
-  "why": "FFmpeg's new NEEDED entry must resolve to a package in the runtime image"
+  "why": "a NEEDED libvpl.so.2 means the static link failed; apt must never repair it with Ubuntu's older dispatcher"
  },
  {
   "id": "intel-gpu.ffmpeg-qsv-probed",
@@ -42610,11 +42626,387 @@
  },
  {
   "id": "intel-gpu.ffmpeg-libvpl-dep",
-  "target": "linux/scripts/03-media/build/ffmpeg/install-deps.sh",
-  "find": "    install_optional_target_packages libvpl-dev\n",
-  "replace": "    :\n",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "    ffmpeg_stage_libvpl\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
-  "why": "without the dispatcher's headers the probe skips Quick Sync silently"
+  "why": "without the staged dispatcher configure has no vpl.pc, and Ubuntu's is no longer installed"
+ },
+ {
+  "id": "intel-gpu.ffmpeg-libvpl-probe-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "|| die \"amd64 ships Quick Sync, but the staged libvpl fails",
+  "replace": "|| true \"amd64 ships Quick Sync, but the staged libvpl fails",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "the dispatcher is pinned and staged, so a failed check is a build fault, never a silent image without Quick Sync"
+ },
+ {
+  "id": "intel-gpu.libvpl-static",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "-DBUILD_SHARED_LIBS=OFF",
+  "replace": "-DBUILD_SHARED_LIBS=ON",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a shared dispatcher adds libvpl.so.2, a soname the runtime denies"
+ },
+ {
+  "id": "intel-gpu.libvpl-sha-pin",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "pin_format_ok LIBVPL_SHA256 '^[0-9a-f]{64}$'",
+  "replace": "pin_format_ok LIBVPL_SHA256 '^[0-9a-f]*$'",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "an empty or odd sha256 would mean an unverified download"
+ },
+ {
+  "id": "intel-gpu.libvpl-installed-check",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "    [ -f \"${prefix}/lib/libvpl.a\" ] && [ -f \"${prefix}/lib/pkgconfig/vpl.pc\" ] \\\n        ||",
+  "replace": "    true \\\n        ||",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "an install that produced no archive must fail here, not at configure"
+ },
+ {
+  "id": "intel-gpu.libvpl-build-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "|| die \"amd64 ships Quick Sync, but the pinned libvpl",
+  "replace": "|| true \"amd64 ships Quick Sync, but the pinned libvpl",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a failed dispatcher build must stop the media stage"
+ },
+ {
+  "id": "intel-gpu.libvpl-amd64-only",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "    [ \"$(cross_target_arch)\" = amd64 ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "Quick Sync is x86 only; arm64 and riscv64 build no dispatcher"
+ },
+ {
+  "id": "intel-gpu.libvpl-pkgconfig-first",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "export PKG_CONFIG_PATH=\"${prefix}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}\"",
+  "replace": "export PKG_CONFIG_PATH=\"${PKG_CONFIG_PATH:-}\"",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "configure must find the pinned vpl.pc"
+ },
+ {
+  "id": "intel-gpu.libvpl-cxx-lib",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "\n        -DCXX_LIB=-lstdc++)",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "upstream's static vpl.pc leaves libstdc++ out, so FFmpeg's C link check of the dispatcher fails"
+ },
+ {
+  "id": "intel-gpu.libvpl-cxx-checked",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "    grep -E '^Libs:.* -lstdc\\+\\+' \"${prefix}/lib/pkgconfig/vpl.pc\" >/dev/null \\\n        ||",
+  "replace": "    true \\\n        ||",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a vpl.pc without libstdc++ must fail at the dispatcher, not as a vague configure miss"
+ },
+ {
+  "id": "intel-gpu.openvino-system-tbb",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DENABLE_SYSTEM_TBB=ON",
+  "replace": "-DENABLE_SYSTEM_TBB=OFF",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "OpenVINO's own TBB is a prebuilt download at configure time, unpinned"
+ },
+ {
+  "id": "intel-gpu.openvino-no-prebuilt-npu-compiler",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DENABLE_INTEL_NPU_COMPILER=OFF",
+  "replace": "-DENABLE_INTEL_NPU_COMPILER=ON",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the plugin's compiler switch fetches a prebuilt compiler; the image's comes from the pinned driver"
+ },
+ {
+  "id": "intel-gpu.openvino-fetch-disconnected",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+  "replace": "-DFETCHCONTENT_FULLY_DISCONNECTED=OFF",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a connected FetchContent pulls unpinned sources past the submodule pins"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-plugin-on",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DENABLE_INTEL_NPU=ON",
+  "replace": "-DENABLE_INTEL_NPU=OFF",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the owner's machine has an NPU; the plugin is the reason the driver ships"
+ },
+ {
+  "id": "intel-gpu.openvino-commit-full",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "pin_format_ok OPENVINO_COMMIT '^[0-9a-f]{40}$'",
+  "replace": "pin_format_ok OPENVINO_COMMIT '^[0-9a-f]+$'",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "an abbreviated commit is a guess, not a pin"
+ },
+ {
+  "id": "intel-gpu.openvino-head-is-pin",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "[ \"${head}\" = \"$2\" ] ||",
+  "replace": "[ -n \"${head}\" ] ||",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a fetch that served another commit must not build"
+ },
+ {
+  "id": "intel-gpu.openvino-version-checked",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "grep -Fx \"Version: ${OPENVINO_VERSION}\"",
+  "replace": "grep -F \"Version: \"",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "an install that reports another version is a stale cache, not the pin"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-plugin-required",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": " \"${lib}/libopenvino_intel_npu_plugin.so\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a lost NPU plugin would ship a driver nothing loads"
+ },
+ {
+  "id": "intel-gpu.openvino-stage-skips-off-amd64",
+  "target": "linux/scripts/03-media/build/openvino/build-openvino.sh",
+  "find": "  if [ \"$(cross_target_arch)\" != amd64 ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "OpenVINO's CPU and GPU plugins are x86-64; another arch keeps the empty prefix the COPYs need"
+ },
+ {
+  "id": "intel-gpu.openvino-ort-version-floor",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
+  "find": "if(PACKAGE_FIND_VERSION VERSION_GREATER PACKAGE_VERSION)",
+  "replace": "if(PACKAGE_FIND_VERSION VERSION_LESS PACKAGE_VERSION)",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "the plugin's find_package(onnxruntime 1.30.0) must refuse an older chain ORT"
+ },
+ {
+  "id": "intel-gpu.openvino-links-openvino",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
+  "find": "ovep_closure_report 'libopenvino\\.so\\.[0-9.]+' libopenvino.so",
+  "replace": "ovep_closure_report '.*' libopenvino.so",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "a module that does not link OpenVINO is not the plugin this stage built"
+ },
+ {
+  "id": "intel-gpu.openvino-ep-amd64-only",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
+  "find": "    amd64|x86_64) ;;\n    *) plugin_ep_skip",
+  "replace": "    amd64|x86_64|arm64) ;;\n    *) plugin_ep_skip",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "off amd64 the build must only leave the empty tree"
+ },
+ {
+  "id": "intel-gpu.openvino-googletest-seeded",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/plugin-ep-seeds.txt",
+  "find": "openvino|googletest|ORT_OPENVINO_EP_GOOGLETEST_VERSION|ORT_OPENVINO_EP_GOOGLETEST_SHA256|https://github.com/google/googletest/archive/refs/tags/v{0}.tar.gz|https://github.com/google/googletest.git|v{0}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "the plugin makes googletest available with its tests off; unseeded it fetches unpinned"
+ },
+ {
+  "id": "intel-gpu.openvino-verify-fatal-amd64",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "      amd64|x86_64) ;;\n      *) echo \"SKIP [${STAGE}]: no plugin OpenVINO EP",
+  "replace": "      *) echo \"SKIP [${STAGE}]: no plugin OpenVINO EP",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "amd64 without the plugin fails its stage instead of skipping"
+ },
+ {
+  "id": "intel-gpu.openvino-in-tree-refused",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    refuse_in_tree_provider \"${PREFIX}\" 'libonnxruntime_providers_openvino.so*' /usr/local/lib/onnxruntime-ep-openvino\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "the OpenVINO EP has a plugin, so an in-tree build in the chain ORT is a second source"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-no-firmware",
+  "target": "linux/scripts/06-packaging/intel-npu-driver.sh",
+  "find": "INTEL_NPU_DRIVER_DEBS=\"intel-level-zero-npu intel-driver-compiler-npu\"",
+  "replace": "INTEL_NPU_DRIVER_DEBS=\"intel-level-zero-npu intel-driver-compiler-npu intel-fw-npu\"",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the firmware is the host kernel's; in a container it only shadows the host's"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-files-checked",
+  "target": "linux/scripts/06-packaging/intel-npu-driver.sh",
+  "find": "[ -e \"${f}\" ] || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a deb that installs nothing the plugin loads must fail here, not at first inference"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-x86-only",
+  "target": "linux/scripts/06-packaging/intel-npu-driver.sh",
+  "find": "[ \"${machine}\" = x86_64 ] ||",
+  "replace": "[ \"${machine}\" != none ] ||",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "Intel publishes no NPU driver for another arch"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-build-pin",
+  "target": "linux/scripts/06-packaging/intel-npu-driver.sh",
+  "find": "^[0-9]{8}-[0-9]+$",
+  "replace": "^.*$",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the asset name carries the build id; an odd one fetches nothing or the wrong asset"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-installed",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    install_intel_npu_driver\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the package stage is the one that ships the driver"
+ },
+ {
+  "id": "intel-gpu.openvino-ffmpeg-ov-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "ffmpeg_probe_libopenvino || die \"amd64 ships OpenVINO",
+  "replace": "ffmpeg_probe_libopenvino || echo \"amd64 ships OpenVINO",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "amd64 ships OpenVINO, so FFmpeg without its backend is a regression, not a degrade"
+ },
+ {
+  "id": "intel-gpu.openvino-ffmpeg-ov-chain-only",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "[ -f \"${pc}/openvino.pc\" ] || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "without the chain prefix FFmpeg's check would find whatever OpenVINO pkg-config sees"
+ },
+ {
+  "id": "intel-gpu.openvino-ffmpeg-ov-symbol",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "\"openvino/c/openvino.h\" \"ov_core_create\"",
+  "replace": "\"openvino/c/openvino.h\" \"ov_get_openvino_version\"",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the probe passes only what FFmpeg's own configure check passes"
+ },
+ {
+  "id": "intel-gpu.openvino-ffmpeg-tbb",
+  "target": "linux/scripts/03-media/build/ffmpeg/install-deps.sh",
+  "find": "    install_target_packages libtbb-dev\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "libopenvino links TBB, so FFmpeg's link check needs it"
+ },
+ {
+  "id": "intel-gpu.openvino-ldconf-000",
+  "target": "linux/scripts/03-media/runtime/configure-runtime.sh",
+  "find": "write_conf /etc/ld.so.conf.d/000-openvino.conf",
+  "replace": "write_conf /etc/ld.so.conf.d/openvino.conf",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the 000- prefix makes ours win over a distro OpenVINO a dependency pulls in"
+ },
+ {
+  "id": "intel-gpu.openvino-verdict-chain-runtime",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    /opt/openvino/runtime/lib/intel64/*) echo \"OK the plugin OpenVINO EP loads",
+  "replace": "    */libopenvino.so*) echo \"OK the plugin OpenVINO EP loads",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the plugin must load the chain's OpenVINO, not a distro copy"
+ },
+ {
+  "id": "intel-gpu.openvino-verdict-runs",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  accel_openvino_plugin_verdict \"$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "an unwired verdict cannot fail"
+ },
+ {
+  "id": "intel-gpu.openvino-census-plugin-name",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "(?:_providers_[a-z0-9_]+(?<!_plugin))?",
+  "replace": "(?:_providers_[a-z0-9_]+)?",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the plugin's own file name must not read as an ORT the chain does not build"
+ },
+ {
+  "id": "intel-gpu.openvino-g2-plugin-name",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": " | *onnxruntime_providers_*_plugin.so*) return 0 ;; esac",
+  "replace": ") return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "G2 would refuse the plugin's own module in its build tree"
+ },
+ {
+  "id": "intel-gpu.openvino-census-contract",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": " \\\n    'openvino-ep|libonnxruntime_providers_openvino_plugin.so|/usr/local/lib/onnxruntime-ep-openvino/ort-provenance/openvino-ep.json'",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "an unregistered ORT consumer fails the census as UNREGISTERED"
+ },
+ {
+  "id": "intel-gpu.openvino-media-merge",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --link --from=onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-openvino\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "a plugin not merged into the media image never ships"
+ },
+ {
+  "id": "intel-gpu.openvino-package-env",
+  "target": "linux/Dockerfile.package",
+  "find": "ENV ORT_OPENVINO_EP_ROOT=${OV_ON:+/usr/local/lib/onnxruntime-ep-openvino}",
+  "replace": "ENV ORT_OPENVINO_EP_ROOT=",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "consumers register the plugin through this variable"
+ },
+ {
+  "id": "intel-gpu.pin-format-refuses",
+  "target": "linux/scripts/01-core/downloads.sh",
+  "find": "  [[ \"${!1:-}\" =~ $2 ]] && return 0\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a pin check that passes every value lets an unset or odd pin through to a download"
+ },
+ {
+  "id": "gpu-runtime.ep-probe-absent-is-1",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  [ -f \"$2\" ] || { echo \"GPUR $1_SO <absent>\"; return 1; }\n",
+  "replace": "  [ -f \"$2\" ] || { echo \"GPUR $1_SO <absent>\"; return 0; }\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the extra line after ep_probe must not run against a module that is not there"
+ },
+ {
+  "id": "intel-gpu.openvino-ep-provenance-from-prefix",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
+  "find": "\"source-sha256 ${OVEP_SHA}\" \"${ov}\"",
+  "replace": "\"source-sha256 ${OVEP_SHA}\" \"openvino\"",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "the plugin records the OpenVINO it was built against, read from that prefix, not a pin the stage never receives"
+ },
+ {
+  "id": "lib.plugin-ep-cmake-offline",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": " -DFETCHCONTENT_FULLY_DISCONNECTED=ON \"${@:4}\")",
+  "replace": " \"${@:4}\")",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "a plugin configure that may reach the network builds whatever upstream serves, not the hash-pinned seeds"
+ },
+ {
+  "id": "intel-gpu.openvino-pc-libs-installed",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "  openvino_pc_libs_ok \"${prefix}\" || rc=1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "an openvino.pc that links a library the prefix never installed breaks FFmpeg's link check after hours of build"
+ },
+ {
+  "id": "intel-gpu.openvino-jax-off",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DENABLE_OV_JAX_FRONTEND=OFF ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "without Python, 2026.5.0 names the JAX frontend in openvino.pc but never installs it"
  },
  {
   "id": "pre-commit.commit-a-reads-its-own-index",
@@ -63325,7 +63717,7 @@
   "find": "assert invocation['GPU_layers_matched'] == parent['matched_GPU_layers_and_diffIDs'], 'NVIDIA Android GPU coverage differs'",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
-  "why": "The Android profile retains the Media receipt\u2019s matched GPU ancestry."
+  "why": "The Android profile retains the Media receipt’s matched GPU ancestry."
  },
  {
   "id": "compiler-llvm-tools.nvidia-android-disk",

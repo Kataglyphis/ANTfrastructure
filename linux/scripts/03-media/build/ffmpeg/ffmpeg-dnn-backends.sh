@@ -256,44 +256,11 @@ ffmpeg_probe_libtensorflow() {
     return 1
 }
 
+# amd64's OpenVINO backend is the chain's /opt/openvino alone, never a distro or cached SDK; the arguments are FFmpeg's own libopenvino check.
 ffmpeg_probe_libopenvino() {
-    local ov_dir="${FFMPEG_SDK_CACHE:-/var/cache/ffmpeg-sdks}/openvino"
-    local ov_pkg="${ov_dir}/runtime/lib/pkgconfig"
-
-    # Export (not just inline) so FFmpeg's configure child resolves the same module.
-    if [ -d "${ov_pkg}" ]; then
-        export PKG_CONFIG_PATH="${ov_pkg}:${PKG_CONFIG_PATH:-}"
-        if ffmpeg_probe_pkg_config_feature "libopenvino" "openvino" \
-            "openvino/openvino.hpp openvino/c/openvino.h" "ov_get_openvino_version"; then
-            return 0
-        fi
-    fi
-
-    # If openvino is installed system-wide via apt, try pkg-config directly
-    if ffmpeg_probe_pkg_config_feature "libopenvino" "openvino" \
-        "openvino/openvino.hpp openvino/c/openvino.h" "ov_get_openvino_version"; then
-        return 0
-    fi
-
-    # Direct install without a usable .pc — synthesize one and re-probe.
-    local ov_base=""
-    for d in "${ov_dir}" /opt/intel/openvino /usr/local/openvino; do
-        if [ -f "${d}/runtime/lib/libopenvino.so" ] || [ -f "${d}/lib/libopenvino.so" ]; then
-            ov_base="${d}"
-            break
-        fi
-    done
-    [ -z "${ov_base}" ] && { echo "Skipping libopenvino: SDK not found."; return 1; }
-
-    local ov_lib_dir
-    # The pin from versions.env when the stage passes it; no literal of its own, which went stale (2026.2.1 against 2026.4.1).
-    [ -d "${ov_base}/runtime/lib" ] && ov_lib_dir="${ov_base}/runtime/lib" || ov_lib_dir="${ov_base}/lib"
-    if ffmpeg_enable_via_synth_pkgconfig "libopenvino" "openvino" \
-        "openvino/c/openvino.h" "ov_get_openvino_version" "${ov_base}" \
-        "-I${ov_base}/runtime/include" "-L${ov_lib_dir} -lopenvino" "${OPENVINO_VERSION:-}"; then
-        return 0
-    fi
-
-    echo "Skipping libopenvino: SDK not found or unusable."
-    return 1
+    local pc="${FFMPEG_OPENVINO_PREFIX:-/opt/openvino}/runtime/lib/intel64/pkgconfig"
+    [ -f "${pc}/openvino.pc" ] || { echo "No chain OpenVINO: ${pc}/openvino.pc is missing" >&2; return 1; }
+    # Exported, not inline, so FFmpeg's configure child resolves the same module.
+    export PKG_CONFIG_PATH="${pc}${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
+    ffmpeg_probe_pkg_config_feature "libopenvino" "openvino" "openvino/c/openvino.h" "ov_core_create"
 }

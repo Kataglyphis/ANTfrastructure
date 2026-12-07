@@ -290,20 +290,15 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       OpenCL absent; ORT 1.31.1's DNNL and WebGPU sessions fall back to the CPU provider. Left: run
       `--expect intel` on the owner's Intel device, record the baseline here, and add its facts as a
       fixture.
-- [ ] **CON258 — Intel video in `:latest` amd64: the VA driver and the QSV runtime** [S, ★★★]. The image
-      has FFmpeg with `--enable-vaapi`, `libgstva.so`, `libgstqsv.so` and `libvpl2`, but its VA drivers are
-      `radeonsi`, `r600`, `nouveau`, `d3d12` and `virtio_gpu` only, and no QSV runtime sits under the
-      dispatcher. Ubuntu 26.04 carries `intel-media-va-driver-non-free` and `libmfx-gen1.2` (both 26.1.2):
-      10.5 MB to fetch, 51.5 MB installed with `libigdgmm12`. Package stage only, amd64 only. Owner 2026-11-12:
-      the free `intel-media-va-driver` (universe, 16.6 MB installed against 40.7 MB), not the multiverse
-      build. In the tree since 2026-11-12, so in the published `:latest` `abb3030d…` (revision `8634dbd6`), not
-      read there: `setup-package-image.sh` installs it and
-      `libmfx-gen1.2`, which depends on no VA driver, and the smoke's `check_intel_gpu_userspace` fails an
-      amd64 image without their files or without FFmpeg's `h264_qsv` encoder. `build-ffmpeg.sh` passes
-      `--enable-libvpl` on amd64 behind FFmpeg 9.0.2's own check (`vpl >= 2.6`; `libvpl-dev` 2.16.0 is in
-      the index), which needs the media stage rebuilt. Open: what the free build cannot encode, read
-      from `vainfo` on the device. Done when, on an Intel GPU, the VA-API encode
-      passes and `qsv` registers elements, and a smoke fails an amd64 image without the driver.
+- [ ] **CON258 — Intel video in `:latest` amd64: the VA driver and the QSV runtime** [S, ★★★]. In source:
+      the package stage installs the free `intel-media-va-driver`, `libmfx-gen1.2` and
+      `intel-opencl-icd` (amd64, owner 2026-11-12), and the smoke's `check_intel_gpu_userspace` fails an
+      amd64 image without their files or FFmpeg's `h264_qsv`. Since 2026-12-07 FFmpeg links Intel's
+      oneVPL dispatcher at `LIBVPL_VERSION` (2.17.0), built from source, static and PIC (`build-libvpl.sh`),
+      instead of Ubuntu's 2.16 `libvpl-dev`; `libvpl.so.*` is denied in `so-package-map.txt`, and
+      `--enable-libvpl` is fatal on amd64 when FFmpeg's own check fails. Remaining: a media-stage
+      rebuild to ship it, then, on the owner's iGPU, a VA-API encode, `qsv` elements registered, and
+      what the free driver cannot encode, read from `vainfo`.
 - [ ] **CON259 — an OpenCL and Level Zero runtime for Intel GPUs in `:latest` amd64** [S, ★★]. OpenCV is
       built with OpenCL and `ocl-icd-libopencl1` is installed, but `/etc/OpenCL/vendors` does not exist:
       `cv2.ocl.haveOpenCL()` is False on the AMD host too. `intel-opencl-icd` 26.05.37020.3,
@@ -316,23 +311,25 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       76.6 MB to fetch and 299 MB installed. Done when a T-API operation runs on the Intel GPU
       on the owner's device and the measured image-size delta is recorded.
 - [ ] **CON260 — OpenVINO, its ORT provider as a chain-built plugin, and the NPU driver** [L, ★★★].
-      `OPENVINO_VERSION=2026.4.1` is pinned and Renovate-tracked, yet nothing fetches OpenVINO:
-      `ffmpeg_probe_libopenvino` always skips, the image's FFmpeg has no `--enable-libopenvino`, and the
-      probe had a fallback literal `2026.2.1` (gone 2026-11-20: it takes the passed pin or the synthetic
-      `.pc`'s default). Read 2026-11-10:
-      1. ORT v1.31.1's tree carries the provider's `OrtEpFactory` (`core/providers/openvino/ov_factory.cc`);
-         nobody built it here.
-      2. Intel's `onnxruntime-ep-openvino` 1.8.1 is binary-only (52.6 MB Linux, 75.8 MB Windows) and
-         bundles OpenVINO and TBB, which the chain-only rule excludes; `ort-provenance.sh` refuses
-         `libonnxruntime_providers_openvino.so` as a binary the chain does not build.
-      3. The `openvino` 2026.4.1 wheels stop at cp314 (59.1 MB), so Python 3.15 needs a source build.
-      4. `intel/linux-npu-driver` v1.38.0 has an `ubuntu2604` tarball (55 MB); Ubuntu 26.04 has no
-         package, and the driver follows the host's kernel and firmware.
+      In source since 2026-12-07, amd64 only
+      ([linux-accelerator-images.md](docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin)):
+      1. OpenVINO `OPENVINO_VERSION` 2026.5.0 at `OPENVINO_COMMIT`, from source into `/opt/openvino` in a
+         new `openvino` media stage, with system TBB and every CMake download off; `000-openvino.conf`.
+      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.8.1 (`38-build-openvino-plugin-ep.sh`) over the
+         chain CPU prefix, in its own stage, with seeded GSL, nlohmann_json and googletest, G2, the
+         census contract, the verify stage and `accel_openvino_plugin_verdict`; `ORT_OPENVINO_EP_ROOT`.
+      3. FFmpeg's `--enable-libopenvino` against `/opt/openvino` only, fatal on amd64.
+      4. The NPU user space: `linux-npu-driver` 1.39.1's `intel-level-zero-npu` and
+         `intel-driver-compiler-npu` debs, sha256-pinned, in the package stage.
 
-      Build OpenVINO at the pin and the provider as a plugin over the chain's CPU prefix, with QNN's
-      export, census and verify contracts; add the NPU user-space driver; then wire FFmpeg's
-      backend at the pin (owner 2026-11-12). amd64 only. Done when `verify_ort_profile.py` shows operators on the
-      OpenVINO provider on the owner's Intel GPU and NPU, and a device-less check reports registration only.
+      Verified here: the suites `test-openvino-stack.sh` and `test-openvino-plugin-ep.sh`, their mutation
+      recipes, and a host build of OpenVINO 2026.5.0 with the stage's CMake arguments (1h52 on 20 jobs)
+      that installs, passes `openvino_verify_install`, links a C program through `openvino.pc` and lists
+      CPU and GPU devices. That build found the JAX frontend named in `openvino.pc` but never installed;
+      it is off now. Remaining:
+      a chain run of the new stages (the plugin's `-Werror` under GCC 16 is unread), OpenVINO's Python
+      bindings for cp315 (not built), and on the owner's device `verify_ort_profile.py` showing
+      operators on the provider on the iGPU and the NPU.
 - [b] **CON261 — PyTorch on Intel GPUs: a torch-only `-intel` tag** [M, ★★]. **Postponed indefinitely**
       (owner 2026-11-12): the approach below is approved, and it is built only if he gets an Intel GPU. `torch` 2.14.1+xpu for cp315 is 861 MB on Linux and 768 MB on Windows,
       against 196 MB and 126 MB for `+cpu`, plus 21 Intel runtime wheels of 1,022 MB (`mkl` 224,
@@ -426,10 +423,14 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       read for it: after CON260, choose between OpenVINO GenAI and ONNX Runtime GenAI over the OpenVINO
       provider, and size the models against the device's memory. Done when one model answers from the
       iGPU and from the NPU on the owner's device, with provider evidence.
-- [ ] **CON267 — Intel DL Streamer** [M, ★]. Owner request 2026-11-12: Intel's counterpart to the nvidia
-      variant's DeepStream, GStreamer elements over OpenVINO. Nothing was read for it, and it needs
-      CON260 first. Done when its size, licence and build route are recorded and a pipeline runs on the
-      iGPU.
+- [ ] **CON267 — Intel DL Streamer** [M, ★]. Owner request 2026-11-12: Intel's counterpart to DeepStream,
+      GStreamer elements over OpenVINO. Read 2026-12-07: `open-edge-platform/dlstreamer` v2026.2.0, MIT
+      (repo 378 MB with history). Linux ships no binary; Intel's Ubuntu 24 Dockerfile builds its own
+      GStreamer 1.28.2 with patches, OpenCV 4.13.0 and OpenVINO 2026.2 under `/opt/intel/dlstreamer`.
+      Route here: build its `src/` against the chain's `/opt/gstreamer`, `/opt/opencv5` and
+      `/opt/openvino` in the gstreamer stage, after reading whether its GStreamer patches are required.
+      Needs CON260's stage in a chain first. Done when it builds against the chain and a pipeline runs
+      on the iGPU.
 - [ ] **CON268 — an Intel host: setup page, acceptance by hand, the Vulkan driver** [S, ★★]. Found
       2026-11-12:
       1. `docs/linux-host-setup.md` has no Intel section: kernel driver, GPU and NPU firmware on the

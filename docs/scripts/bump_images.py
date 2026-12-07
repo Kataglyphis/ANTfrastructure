@@ -377,6 +377,11 @@ def spec_ffmpeg_tag_commit(cur: str) -> SpecResult:
     return commit, extras
 
 
+def spec_openvino_commit(cur: str) -> SpecResult:
+    """OPENVINO_VERSION's tag commit; Renovate moves the release, the sweep in the same call moves this."""
+    return bv.ls_remote_tag_commit("openvinotoolkit/openvino", bv.read_env()["OPENVINO_VERSION"]), {}
+
+
 def spec_webdavclient(cur: str) -> SpecResult:
     """The owner's WebDavClient has no releases; report its default branch's head against the pinned commit."""
     out = subprocess.run(["git", "ls-remote", "https://github.com/Kataglyphis/WebDavClient.git", "HEAD"],

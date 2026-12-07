@@ -138,6 +138,13 @@ download_mirror_fetch() {
   return 1
 }
 
+# <pin name> <ERE> <what it must be>: an unset pin was never forwarded, and a malformed one would mean "no check" downstream.
+pin_format_ok() {
+  [[ "${!1:-}" =~ $2 ]] && return 0
+  printf "ERROR: %s='%s' is not %s\n" "$1" "${!1:-}" "$3" >&2
+  return 1
+}
+
 # $4=stream hashes the decompressed bytes: GitHub may re-encode codeload gzip, the stream stays stable.
 download_verified_file() {
   local url="$1"
@@ -235,6 +242,17 @@ fetch_repository_ref_best_effort() {
     || git -C "$1" fetch --depth 1 --tags 2>/dev/null || true
 }
 
+# <url> <dir> <commit>: a shallow clone at exactly <commit>; under retry errexit is off, so each step returns its failure.
+_clone_repo_at_commit() {
+  local repo_url="$1" dest_dir="$2" commit="$3"
+  rm -rf "${dest_dir}"
+  mkdir -p "${dest_dir}"
+  git -C "${dest_dir}" init -q || return 1
+  git -C "${dest_dir}" remote add origin "${repo_url}" || return 1
+  git -C "${dest_dir}" fetch --depth 1 origin "${commit}" || return 1
+  git -C "${dest_dir}" checkout -q FETCH_HEAD
+}
+
 clone_or_update_repo() {
   local repo_url="$1"
   local dest_dir="$2"
@@ -242,13 +260,8 @@ clone_or_update_repo() {
 
   # A 40-hex "branch" is a commit pin; --branch accepts only refs, so fetch that exact commit.
   if [[ "${branch}" =~ ^[0-9a-f]{40}$ ]]; then
-    rm -rf "${dest_dir}"
-    mkdir -p "${dest_dir}"
-    git -C "${dest_dir}" init -q
-    git -C "${dest_dir}" remote add origin "${repo_url}"
-    git -C "${dest_dir}" fetch --depth 1 origin "${branch}"
-    git -C "${dest_dir}" checkout -q FETCH_HEAD
-    return 0
+    _clone_repo_at_commit "${repo_url}" "${dest_dir}" "${branch}"
+    return
   fi
 
   if [ -d "${dest_dir}/.git" ]; then
