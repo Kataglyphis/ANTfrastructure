@@ -203,7 +203,7 @@ fi
 # NVIDIA
 NVIDIA_GPU="${NVIDIA_CODEC_HEADERS:-auto}"
 if [ "${NVIDIA_GPU}" = "auto" ]; then
-  if lspci 2>/dev/null | grep -qi nvidia; then NVIDIA_GPU="yes";
+  if PCI_DEVICES="$(lspci 2>/dev/null)" && grep -qi nvidia <<<"${PCI_DEVICES}"; then NVIDIA_GPU="yes";
   elif [ -d /sys/class/drm ] && grep -q '^0x10de$' /sys/class/drm/card*/device/vendor 2>/dev/null; then NVIDIA_GPU="yes";
   elif [ -n "${NVIDIA_DRIVER_CAPABILITIES:-}" ] || [ -n "${NVIDIA_VISIBLE_DEVICES:-}" ]; then NVIDIA_GPU="yes";
   else NVIDIA_GPU="no"; fi

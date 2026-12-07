@@ -19,6 +19,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — ShellCheck 0.12.0, and the tree is clean under it
+
+- `tool-pins.env` moves `SHELLCHECK_VERSION` to `v0.12.0` with all four checksums.
+- 0.12.0's SC2337 found 99 `grep -q`/`-m` calls fed by a pipe under `pipefail`, where an early
+  match can SIGPIPE the producer and turn a match into a failure. Each now reads a here-string or
+  `< <(cmd)`; where the producer's status counted, it is captured first
+  (`out="$(cmd)" && grep -q … <<<"${out}"`). Three workflow `run:` blocks got the same fix.
+  `free-threaded-store.sh` had a live case: a non-library `ERROR:` line could read as deferred.
+- SC2336 (`cp -r` to `cp -R`, 23 sites) and SC2115 (`${var:?}` before `/*`, 5 test sites) fixed.
+- New one-owner helpers keep the gates flat: `_ffmpeg_lists_filter`,
+  `_gst_prefix_has_libgstreamer`. The stale `media-env.sh` SC2034 freeze row is deleted (0.12.0
+  models `set -a`); no row was added.
+
 ## 2026-12-07 — The heavy pins move: CUDA 13.5, TensorRT 11.5, LLVM 23.1.7, ROCm 10.2
 
 - CUDA 13.5.0 with cuDNN 9.29, TensorRT 11.5.0.63 and `TENSORRT_LINUX_CUDA=13.5`. Both apt

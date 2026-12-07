@@ -283,9 +283,9 @@ STV_PY
     then _stv_rc=0
     else _stv_rc=$?
     fi
-    if ! printf '%s\n' "${_stv_onnx_out}" | grep -q 'ONNX-EP '; then
+    if ! grep -q 'ONNX-EP ' <<<"${_stv_onnx_out}"; then
       fail "onnxruntime InferenceSession check produced NO ONNX-EP sentinel (rc=${_stv_rc}) -- the generated program did not run: ${_stv_onnx_out}"
-    elif [ "${_stv_rc}" = "0" ] && printf '%s\n' "${_stv_onnx_out}" | grep -q 'ONNX-EP OK:'; then
+    elif [ "${_stv_rc}" = "0" ] && grep -q 'ONNX-EP OK:' <<<"${_stv_onnx_out}"; then
       pass "onnxruntime InferenceSession runs a real graph — ${_stv_onnx_out}"
     elif [ "${_stv_rc}" = "3" ]; then
       echo "  SKIP ${_stv_onnx_out}"

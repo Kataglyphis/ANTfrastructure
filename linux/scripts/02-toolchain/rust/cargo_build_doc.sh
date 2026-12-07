@@ -77,7 +77,7 @@ fi
 
 if [ -d "./images" ]; then
     info "Copying images to target/doc/$CRATE_DIR_NAME/ ..."
-    cp -r ./images "./target/doc/$CRATE_DIR_NAME/"
+    cp -R ./images "./target/doc/$CRATE_DIR_NAME/"
 fi
 
 info "Documentation built successfully."

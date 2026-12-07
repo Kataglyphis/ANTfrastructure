@@ -78,7 +78,7 @@ if [ -f "${_cuda_cross_env}" ]; then
     _cuda_cross_tmp="$(mktemp -d)"
     printf '__global__ void k(float *p) { p[threadIdx.x] *= 2.0f; }\nint main() { return 0; }\n' > "${_cuda_cross_tmp}/t.cu"
     if nvcc -allow-unsupported-compiler -ccbin "${_cuda_cross_cxx}" "--target-directory=${CUDA_CROSS_TARGET_DIR}" -c "${_cuda_cross_tmp}/t.cu" -o "${_cuda_cross_tmp}/t.o" \
-       && readelf -h "${_cuda_cross_tmp}/t.o" | grep -q 'AArch64'; then
+       && _cuda_cross_hdr="$(readelf -h "${_cuda_cross_tmp}/t.o")" && grep -q 'AArch64' <<<"${_cuda_cross_hdr}"; then
       echo "nvcc cross compile (-ccbin ${_cuda_cross_cxx} --target-directory=${CUDA_CROSS_TARGET_DIR}): AArch64 object"
     else
       _cuda_warn "nvcc could not cross-compile a kernel for ${CUDA_CROSS_TARGET_DIR} with ${_cuda_cross_cxx}"

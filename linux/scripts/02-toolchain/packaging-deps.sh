@@ -306,7 +306,8 @@ install_flatpak_runtime() {
     local runtime_version="${FLATPAK_RUNTIME_VERSION:-26.08}"
 
     info "Adding Flathub repository (if not present)"
-    if ! flatpak remote-list | grep -q flathub; then
+    local remotes
+    if ! { remotes="$(flatpak remote-list)" && grep -q flathub <<<"${remotes}"; }; then
         try_or_sudo flatpak remote-add --if-not-exists flathub \
             https://dl.flathub.org/repo/flathub.flatpakrepo
     fi

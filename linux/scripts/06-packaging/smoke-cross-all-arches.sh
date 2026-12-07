@@ -64,7 +64,7 @@ _smoke_clang_match_arch() {
   for arch in $(smoke_arch_words "${target_arches}"); do
     expected="$(smoke_uname_name "${arch}" 2>/dev/null || true)"
     [ -n "${expected}" ] || continue
-    if echo "${clang_dump}" | grep -q "^${expected}"; then
+    if grep -q "^${expected}" <<<"${clang_dump}"; then
       printf '%s' "${arch}"
       return 0
     fi

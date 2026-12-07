@@ -130,13 +130,14 @@ strip_cross_wheels() {
   command -v uv >/dev/null 2>&1 || return 0
   declare -F _resolve_media_strip_bin >/dev/null 2>&1 || return 0
   local strip_bin; strip_bin="$(_resolve_media_strip_bin 2>/dev/null || printf 'strip')"
-  local whl tmp unpacked packed
+  local whl tmp unpacked packed first_so
   for whl in "${WHEELS_DIR}"/*.whl; do
     [ -f "${whl}" ] || continue
     case "${whl}" in *-none-any.whl) continue ;; esac
     tmp="$(mktemp -d)"
     if wheel_archive_run unpack "${whl}" "${tmp}/u" _repair_wheel_uv run python \
-       && find "${tmp}/u" -type f \( -name '*.so' -o -name '*.so.*' \) -print -quit 2>/dev/null | grep -q .; then
+       && first_so="$(find "${tmp}/u" -type f \( -name '*.so' -o -name '*.so.*' \) -print -quit 2>/dev/null)" \
+       && [ -n "${first_so}" ]; then
       apply_shared_library_action "${tmp}/u" "" 2 '*.so' '*.so.*' "${strip_bin}" --strip-all
       unpacked="$(first_match "${tmp}/u" -mindepth 1 -maxdepth 1 -type d)"
       mkdir -p "${tmp}/p"   # `wheel pack -d` does NOT create its dest dir

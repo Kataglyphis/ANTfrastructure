@@ -330,7 +330,7 @@ _probe_submodule_pushed() {  # dir
   # Offline, no remote or an auth failure all yield nothing: stay silent.
   remote_tips="$(timeout 10 git -C "${dir}" ls-remote --heads --tags origin 2>/dev/null | awk '{print $1}' || true)"
   [ -n "${remote_tips}" ] || return 0
-  if printf '%s\n' "${remote_tips}" | grep -qxF "${recorded}"; then return 0; fi
+  if grep -qxF "${recorded}" <<<"${remote_tips}"; then return 0; fi
   # Ancestry works only for remote tips whose objects are already local; a stale ref shows up as a false alarm.
   for tip in ${remote_tips}; do
     if git -C "${dir}" cat-file -e "${tip}^{commit}" 2>/dev/null \

@@ -314,10 +314,10 @@ cross_allow_phased_updates() {
 }
 
 cross_prepare_foreign_arch() {
-  local target_arch
+  local target_arch foreign
   cross_build_enabled || return 0
   target_arch="$(cross_target_arch)"
-  if ! dpkg --print-foreign-architectures | grep -qx "${target_arch}"; then
+  if ! { foreign="$(dpkg --print-foreign-architectures)" && grep -qx "${target_arch}" <<<"${foreign}"; }; then
     dpkg --add-architecture "${target_arch}"
     _CROSS_ENV_APT_UPDATED=0
   fi
@@ -356,8 +356,10 @@ cross_resolve_target_package() {
 
 # A retry must never buy a package by removing the toolchain, e.g. gfortran:amd64 replacing gcc:arm64.
 _apt_install_would_remove() {
-  apt-get install -s -y --no-install-recommends "$1" 2>/dev/null \
-    | grep -q '^Remv '
+  local plan
+  plan="$(apt-get install -s -y --no-install-recommends "$1" 2>/dev/null)" || return 1
+  if grep -q '^Remv ' <<<"${plan}"; then return 0; fi
+  return 1
 }
 
 install_host_packages() {

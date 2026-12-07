@@ -175,7 +175,8 @@ check_opencv() {
   if [ -d "${opencv_prefix}" ]; then
     pass "OpenCV found at ${opencv_prefix}"
     # Built with BUILD_JAVA=OFF: Java wrappers here are JNI bindings nobody uses.
-    if find "${opencv_prefix}" -name "libopencv_java*.so" -type f 2>/dev/null | grep -q .; then
+    local java_libs
+    if java_libs="$(find "${opencv_prefix}" -name "libopencv_java*.so" -type f 2>/dev/null)" && [ -n "${java_libs}" ]; then
       fail "OpenCV Java wrappers FOUND (should be NO — build with -DBUILD_JAVA=OFF)"
     else
       pass "OpenCV Java wrappers: NO (as expected)"

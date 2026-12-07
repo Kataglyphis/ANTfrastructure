@@ -254,7 +254,7 @@ if [ -n "${PYCAMERA_DIR}" ] && [ -d "${PYCAMERA_DIR}" ]; then
   echo "Found pycamera at ${PYCAMERA_DIR}. Building wheel..."
   mkdir -p "${LIBCAMERA_PREFIX}/wheels"
   WHEEL_DIR=$(mktemp -d)
-  cp -r "${PYCAMERA_DIR}" "${WHEEL_DIR}/"
+  cp -R "${PYCAMERA_DIR}" "${WHEEL_DIR}/"
   
   # A branch or bare SHA is not a valid version, so it becomes the local part of 0.0.0+<ref>.
   _lc_wheel_version="${LIBCAMERA_VERSION:-}"

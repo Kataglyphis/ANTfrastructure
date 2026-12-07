@@ -457,7 +457,7 @@ else
 fi
 update-alternatives --set xauth /usr/bin/xauth 2>/dev/null || true
 # The GStreamer build disables Csound on arm64/riscv64; TARGET_ARCH catches them where the cross helpers are absent.
-if [ "${MEDIA_SKIP_CSOUND:-0}" = "1" ] || echo "${TARGET_ARCH:-${TARGETARCH:-}}" | grep -qE '^(arm64|riscv64)$'; then
+if [ "${MEDIA_SKIP_CSOUND:-0}" = "1" ] || grep -qE '^(arm64|riscv64)$' <<<"${TARGET_ARCH:-${TARGETARCH:-}}"; then
   echo "Skipping Csound pre-setup for $(cross_target_arch 2>/dev/null || echo target) cross builds because the Csound plugin is disabled on this target."
 else
   apt-get install -y --no-install-recommends \

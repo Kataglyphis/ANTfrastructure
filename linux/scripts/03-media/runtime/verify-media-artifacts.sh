@@ -147,7 +147,8 @@ verify_no_legacy_bridge() {
 
 # <prefix> <in-tree module glob> <plugin prefix>: an in-tree provider beside its plugin would be a second EP of the same kind.
 refuse_in_tree_provider() {
-  if find "$1/lib" -maxdepth 1 -name "$2" -print -quit 2>/dev/null | grep -q .; then
+  local found
+  if found="$(find "$1/lib" -maxdepth 1 -name "$2" -print -quit 2>/dev/null)" && [ -n "${found}" ]; then
     echo "FAIL [${STAGE}]: ${2%\**} in ${1##*/}: that EP ships as the plugin in $3"
     exit 1
   fi

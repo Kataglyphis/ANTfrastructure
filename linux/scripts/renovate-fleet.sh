@@ -421,7 +421,7 @@ ORDER_VENDORED=0
 order_vendored_in_place() {
   local id row rel
   for id in ${NO_OWN[@]+"${NO_OWN[@]}"}; do
-    row="$(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"} | grep -m1 -- "is ${id}\$" || true)"
+    row="$(grep -m1 -- "is ${id}\$" < <(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"}) || true)"
     [ -n "${row}" ] || continue
     rel="${row%%  is *}"
     selected "$(basename "${rel}")" || continue
@@ -505,7 +505,7 @@ summarise_no_own() {
   local id n first
   for id in ${NO_OWN[@]+"${NO_OWN[@]}"}; do
     n="$(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"} | grep -c -- "is ${id}\$" || true)"
-    first="$(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"} | grep -m1 -- "is ${id}\$" || true)"
+    first="$(grep -m1 -- "is ${id}\$" < <(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"}) || true)"
     NO_OWN_ROWS+=("${id}  (${n} vendored copy(ies), e.g. ${first%%  is *})")
   done
 }

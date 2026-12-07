@@ -730,24 +730,24 @@
  {
   "id": "boot.discriminating-assertion",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "  elif ! printf '%s' \"${out}\" | grep -q \"gstma=yes\"; then",
-  "replace": "  elif ! printf '%s' \"${out}\" | grep -q \"gst=set\"; then",
+  "find": "  elif ! grep -q \"gstma=yes\" <<<\"${out}\"; then",
+  "replace": "  elif ! grep -q \"gst=set\" <<<\"${out}\"; then",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the image ENV sets GST_PLUGIN_PATH, so gst=set answers yes without the entrypoint"
  },
  {
   "id": "boot.vulkan-arch-neutral",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "  elif ! printf '%s' \"${out}\" | grep -q \"vkarch=neutral\"; then",
-  "replace": "  elif ! printf '%s' \"${out}\" | grep -q \"vkarch=\"; then",
+  "find": "  elif ! grep -q \"vkarch=neutral\" <<<\"${out}\"; then",
+  "replace": "  elif ! grep -q \"vkarch=\" <<<\"${out}\"; then",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "setup-env.sh pins every Vulkan variable to /opt/vulkan/<ver>/<arch>, and the probe line exists either way (CON48)"
  },
  {
   "id": "boot.vulkan-sourced",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "  elif ! printf '%s' \"${out}\" | grep -q \"vkadd=yes\"; then",
-  "replace": "  elif ! printf '%s' \"${out}\" | grep -q \"vkadd=\"; then",
+  "find": "  elif ! grep -q \"vkadd=yes\" <<<\"${out}\"; then",
+  "replace": "  elif ! grep -q \"vkadd=\" <<<\"${out}\"; then",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the image ENV sets VULKAN_SDK, so only VK_ADD_LAYER_PATH proves the entrypoint sourced setup-env.sh"
  },
@@ -1202,7 +1202,7 @@
  {
   "id": "rust.smoke-host-triple",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "elif ! printf '%s\\n' \"${out}\" | grep -qF -- \"-${triple}\"; then",
+  "find": "elif ! grep -qF -- \"-${triple}\" <<<\"${out}\"; then",
   "replace": "elif false; then",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "without the host-triple read the smoke is the ADV/HAVE table again: a rustc that happens to run (QEMU host binaries, a future amd64 loader in the image) passes as native"
@@ -1234,7 +1234,7 @@
  {
   "id": "flutter.smoke-dart-arch",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "elif ! printf '%s\\n' \"${out}\" | grep -qF \"${machine}\"; then",
+  "find": "elif ! grep -qF \"${machine}\" <<<\"${out}\"; then",
   "replace": "elif false; then",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "an x86-64 Dart SDK in the arm64 image executes natively on this host, so running flutter proves nothing about the arch; only the ELF machine does"
@@ -4586,7 +4586,7 @@
  {
   "id": "patch-integrity.orphan-fails",
   "target": "linux/scripts/verify-patch-integrity.sh",
-  "find": "  if grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh' | grep -q .; then",
+  "find": "  if _refs=\"$(grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh')\" && [ -n \"${_refs}\" ]; then",
   "replace": "  if true; then",
   "test": "bash linux/scripts/tests/test-patch-integrity.sh",
   "why": "a patch no build script names has quietly stopped being applied, and its fix with it"
@@ -4594,15 +4594,15 @@
  {
   "id": "patch-integrity.corpus-is-shell-scripts",
   "target": "linux/scripts/verify-patch-integrity.sh",
-  "find": "  if grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh' | grep -q .; then",
-  "replace": "  if grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" | grep -q .; then",
+  "find": "  if _refs=\"$(grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh')\" && [ -n \"${_refs}\" ]; then",
+  "replace": "  if _refs=\"$(grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\")\" && [ -n \"${_refs}\" ]; then",
   "test": "bash linux/scripts/tests/test-patch-integrity.sh",
   "why": "a patch named only in a doc or a changelog is still applied by nothing; the corpus is *.sh on purpose"
  },
  {
   "id": "patch-integrity.helper-routing-reported",
   "target": "linux/scripts/verify-patch-integrity.sh",
-  "find": "    if grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh' \\\n         | xargs grep -lE 'apply-patch\\.sh|android_apply_patch' 2>/dev/null | grep -q .; then",
+  "find": "    if _helper_refs=\"$(grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh' \\\n         | xargs grep -lE 'apply-patch\\.sh|android_apply_patch' 2>/dev/null)\" && [ -n \"${_helper_refs}\" ]; then",
   "replace": "    if false; then",
   "test": "bash linux/scripts/tests/test-patch-integrity.sh",
   "why": "the advisory has to tell the two apply shapes apart, or every site reads as raw and the INFO line means nothing"
@@ -14086,7 +14086,7 @@
  {
   "id": "rust.cargo-safe-directory-once",
   "target": "linux/scripts/02-toolchain/rust/_cargo_wrapper.sh",
-  "find": "   && ! git config --global --get-all safe.directory 2>/dev/null | grep -qxF -- \"${_cargo_safe_dir}\"; then",
+  "find": "   && ! { _cargo_safe_dirs=\"$(git config --global --get-all safe.directory 2>/dev/null)\" \\\n          && grep -qxF -- \"${_cargo_safe_dir}\" <<<\"${_cargo_safe_dirs}\"; }; then",
   "replace": "   ; then",
   "test": "bash linux/scripts/tests/test-cargo-wrapper.sh",
   "why": "every driver run would append another copy to the global gitconfig"
@@ -18790,7 +18790,7 @@
  {
   "id": "web-smoke.local-engine",
   "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
-  "find": "  if curl -s \"$BASE_URL/flutter_bootstrap.js\" | grep -q '\"useLocalCanvasKit\":true'; then",
+  "find": "  if BOOTSTRAP_JS=$(curl -s \"$BASE_URL/flutter_bootstrap.js\") && grep -q '\"useLocalCanvasKit\":true' <<<\"$BOOTSTRAP_JS\"; then",
   "replace": "  if true; then",
   "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
   "why": "a build that loads its engine from Google's CDN must fail"
@@ -23366,8 +23366,8 @@
  {
   "id": "lib.smoke-compiler-elf-case-insensitive",
   "target": "linux/scripts/06-packaging/validate-compilers.sh",
-  "find": "  echo \"$1\" | grep -qi \"$2\"",
-  "replace": "  echo \"$1\" | grep -q \"$2\"",
+  "find": "  grep -qi \"$2\" <<<\"$1\"",
+  "replace": "  grep -q \"$2\" <<<\"$1\"",
   "test": "bash linux/scripts/tests/test-compiler-elf-policy.sh",
   "why": "The shared compiler header predicate retains case-insensitive regex matching."
  },
@@ -26483,16 +26483,16 @@
  {
   "id": "lib.validator-version-pattern",
   "target": "linux/scripts/06-packaging/validate-compilers.sh",
-  "find": "echo \"${_vc_version_result}\" | grep -q \"${GCC_VERSION:-16.2.0}\"",
-  "replace": "echo \"${_vc_version_result}\" | grep -Fq \"${GCC_VERSION:-16.2.0}\"",
+  "find": "grep -q \"${GCC_VERSION:-16.2.0}\" <<<\"${_vc_version_result}\"",
+  "replace": "grep -Fq \"${GCC_VERSION:-16.2.0}\" <<<\"${_vc_version_result}\"",
   "test": "bash linux/scripts/tests/test-validator-probes.sh",
   "why": "the original regex interpretation and invalid-pattern diagnostics remain unchanged"
  },
  {
   "id": "lib.validator-version-verdict",
   "target": "linux/scripts/06-packaging/validate-compilers.sh",
-  "find": "echo \"${_vc_version_result}\" | grep -q \"${GCC_VERSION:-16.2.0}\"",
-  "replace": "echo \"${_vc_version_result}\" | grep -q \"${GCC_VERSION:-16.2.0}\" || true",
+  "find": "grep -q \"${GCC_VERSION:-16.2.0}\" <<<\"${_vc_version_result}\"",
+  "replace": "grep -q \"${GCC_VERSION:-16.2.0}\" <<<\"${_vc_version_result}\" || true",
   "test": "bash linux/scripts/tests/test-validator-probes.sh",
   "why": "a mismatching version reaches the caller-specific ELF fallback instead of being accepted"
  },
@@ -33574,7 +33574,7 @@
   "find": "  [ \"${shellcheck_version}\" = \"${SHELLCHECK_VERSION#v}\" ] \\",
   "replace": "  [ \"${shellcheck_version}\" = \"${SHELLCHECK_VERSION}\" ] \\",
   "test": "bash linux/scripts/tests/test-wsl-quality.sh",
-  "why": "the shellcheck pin is a release tag (v0.11.0) while --version prints the bare number, so check must compare without the v"
+  "why": "the shellcheck pin is a release tag (v0.12.0) while --version prints the bare number, so check must compare without the v"
  },
  {
   "id": "sccache.level-hits-named",
@@ -38739,7 +38739,7 @@
  {
   "id": "onnx-ep-tensorrt.in-tree-refusal-reads-the-prefix",
   "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
-  "find": "  if find \"$1/lib\" -maxdepth 1 -name \"$2\" -print -quit 2>/dev/null | grep -q .; then\n",
+  "find": "  if found=\"$(find \"$1/lib\" -maxdepth 1 -name \"$2\" -print -quit 2>/dev/null)\" && [ -n \"${found}\" ]; then\n",
   "replace": "  if false; then\n",
   "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
   "why": "the shared refusal must look at the prefix; a helper that never finds anything lets an in-tree provider ship beside its plugin"

@@ -14,7 +14,7 @@ trap 'rm -rf "${_work}"' EXIT
 _tree() {
   local d name; d="$(mktemp -d "${_work}/tree.XXXXXX")"
   mkdir -p "${d}/linux/scripts" "${d}/linux"
-  cp -r "${CORE}" "${d}/linux/scripts/01-core"
+  cp -R "${CORE}" "${d}/linux/scripts/01-core"
   install -m 0755 "${GATE_SOURCE}" "${d}/linux/scripts/01-core/verify-ubuntu-mirror-consistency.sh"
   # base-image.sh's module framework reaches outside 01-core for exactly one file.
   install -D -m 0644 "${CORE}/../02-toolchain/cmake.sh" "${d}/linux/scripts/02-toolchain/cmake.sh"

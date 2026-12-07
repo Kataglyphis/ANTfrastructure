@@ -216,7 +216,9 @@ fix7_hardening_2026_07() {
     "Dockerfile.base re-introduced a whole-tree scripts bind mount (busts base cache)" quiet _critical_source_no_match \
     -qE -- '--mount=type=bind,source=linux/scripts,target' "${dbase}"
   # smoke-vulkan probes a full Vulkan SDK that build stages never install.
-  if grep -rlE 'bash .*smoke-vulkan\.sh' "${REPO_ROOT}"/linux/Dockerfile.* 2>/dev/null | grep -q .; then
+  local vulkan_runners
+  if vulkan_runners="$(grep -rlE 'bash .*smoke-vulkan\.sh' "${REPO_ROOT}"/linux/Dockerfile.* 2>/dev/null)" \
+     && [ -n "${vulkan_runners}" ]; then
     fail "a Dockerfile RUNs smoke-vulkan.sh (no full Vulkan SDK here -> always fails)"
   else
     pass "smoke-vulkan.sh is not invoked in any build stage"

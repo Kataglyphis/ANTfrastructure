@@ -431,7 +431,7 @@ bootstrap_flutter_sdk() {
         echo "ERROR: flutter --version failed while bootstrapping the ${arch} Dart SDK; the shipped Flutter would be unusable" >&2
         return 1
     fi
-    printf '%s\n' "${out}" | grep -m1 -E '^Flutter [0-9]'
+    grep -m1 -E '^Flutter [0-9]' <<<"${out}"
     assert_elf_arch /opt/flutter/bin/cache/dart-sdk/bin/dart "${arch}"
     hand_root_created_paths_to_runtime_user /opt/flutter
     echo "OK: Flutter bootstrapped for ${arch}"

@@ -75,7 +75,7 @@ for df in "${DOCKERFILES[@]}"; do
     # Remove variable substitutions for matching
     clean_path="$(echo "$path" | sed 's/\${[^}]*}//g' | sed 's/\/$//')"
     [ -n "$clean_path" ] || continue
-    if ! echo "$df_env_values" | grep -qF "$clean_path"; then
+    if ! grep -qF "$clean_path" <<<"$df_env_values"; then
       case "$clean_path" in
         /opt/*|/usr/local/*)
           echo "WARN: ${df} missing canonical path: ${clean_path}" >&2

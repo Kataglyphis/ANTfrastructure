@@ -57,7 +57,7 @@ android_apply_patch \
   --build
 
 mkdir -p "${INSTALL_DIR}/lib" "${INSTALL_DIR}/include" "${INSTALL_DIR}/java"
-cp -r include/* "${INSTALL_DIR}/include/"
+cp -R include/* "${INSTALL_DIR}/include/"
 # The build tree holds several copies of each .so/.aar, so keep the first of each basename.
 while IFS= read -r -d '' _artifact; do
   _base="$(basename "${_artifact}")"

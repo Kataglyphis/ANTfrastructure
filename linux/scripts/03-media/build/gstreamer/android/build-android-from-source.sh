@@ -475,9 +475,9 @@ cerbero_fetch_package_retry() {
 
 # Try to pass the job limit through Cerbero's CLI if supported (different Cerbero versions vary).
 CERBERO_JOBS_ARGS=()
-if uv run ./cerbero-uninstalled --help 2>&1 | grep -q -- '--jobs'; then
+if CERBERO_HELP="$(uv run ./cerbero-uninstalled --help 2>&1)" && grep -q -- '--jobs' <<<"${CERBERO_HELP}"; then
     CERBERO_JOBS_ARGS+=(--jobs "${JOBS}")
-elif uv run ./cerbero-uninstalled --help 2>&1 | grep -q -- '-j'; then
+elif CERBERO_HELP="$(uv run ./cerbero-uninstalled --help 2>&1)" && grep -q -- '-j' <<<"${CERBERO_HELP}"; then
     CERBERO_JOBS_ARGS+=(-j "${JOBS}")
 else
     echo "==> Note: Cerbero CLI has no --jobs/-j; relying on env (MAKEFLAGS/CMAKE_BUILD_PARALLEL_LEVEL/NINJAFLAGS)"

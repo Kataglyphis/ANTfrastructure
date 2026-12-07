@@ -56,7 +56,7 @@ sdkmanager_retry() {
     if [ "${mode}" = licenses ]; then
       out="$(printf 'y\n%.0s' {1..200} | "${sdkmanager_bin}" --sdk_root="${ANDROID_HOME}" --licenses 2>&1 || true)"
       # License acceptance is reported in text even when sdkmanager exits nonzero.
-      echo "${out}" | grep -q "All SDK package licenses accepted" || status=1
+      grep -q "All SDK package licenses accepted" <<<"${out}" || status=1
     else
       # A per-package Done message does not prove the entire install succeeded.
       out="$("${sdkmanager_bin}" --sdk_root="${ANDROID_HOME}" "$@" 2>&1)" || status=$?
@@ -111,7 +111,7 @@ export DEBCONF_NONINTERACTIVE_SEEN=true
 export ANDROID_SDK_ROOT="${ANDROID_HOME}"
 
 # 32-bit libs required by parts of the Android toolchain.
-if ! dpkg --print-foreign-architectures | grep -qx i386; then
+if ! { _foreign_arches="$(dpkg --print-foreign-architectures)" && grep -qx i386 <<<"${_foreign_arches}"; }; then
   dpkg --add-architecture i386
 fi
 ensure_host_apt_architectures

@@ -576,7 +576,7 @@ t_assert_contains "$(cat "${SCRIPTS}/preflight.sh")" \
 t_case "the SHIPPED allow file parses and its census is EXACT for this repo"
 # A fresh repo with this origin, because the mutation gate runs this suite from a copy with no .git.
 hub_probe="$(mktemp -d "${_work}/hubprobe.XXXXXX")"
-cp -r "${SCRIPTS}/../../.github" "${hub_probe}/.github"
+cp -R "${SCRIPTS}/../../.github" "${hub_probe}/.github"
 git -C "${hub_probe}" init -q
 git -C "${hub_probe}" remote add origin "https://github.com/Kataglyphis/ANTfrastructure.git"
 _out="$(t_out _conv "${hub_probe}")"

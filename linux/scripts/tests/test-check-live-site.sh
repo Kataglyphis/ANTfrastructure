@@ -85,7 +85,7 @@ t_case "a page without the app's view fails"
 t_assert_contains "$(t_out _check "${BASE}/blank/")" "the app never started"
 
 t_case "a built file the site does not serve fails; dotfiles are not swept"
-cp -r "${w}/site/clean" "${w}/build"
+cp -R "${w}/site/clean" "${w}/build"
 printf 'x' > "${w}/build/only-here.png"
 printf 'x' > "${w}/build/.htaccess"
 t_assert_rc 1 _check "${BASE}/clean/" --files "${w}/build"

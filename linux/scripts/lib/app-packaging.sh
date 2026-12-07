@@ -182,7 +182,7 @@ app_packaging_package_bundle_outputs_tar() {
   tar_name="${app_name}-linux-${matrix_arch}.tar.gz"
   rm -rf "out/${app_name}-bundle" || true
 
-  cp -r "$bundle_source_dir" "out/${app_name}-bundle"
+  cp -R "$bundle_source_dir" "out/${app_name}-bundle"
   if ! tar -C out -czf "out/${tar_name}" "${app_name}-bundle"; then
     echo "Error: tar failed for out/${tar_name}" >&2
     return 1

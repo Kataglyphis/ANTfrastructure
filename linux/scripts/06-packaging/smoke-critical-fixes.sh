@@ -126,7 +126,7 @@ fix4_cc_dumpmachine() {
   cc_bin="$(command -v cc)"
   elf_expected="$(smoke_elf_machine_grep "${arch}" 2>/dev/null || echo '')"
   elf_actual="$(smoke_elf_machine_of "${cc_bin}" 2>/dev/null || echo '')"
-  if [ -n "${elf_expected}" ] && echo "${elf_actual}" | grep -qF "${elf_expected}"; then
+  if [ -n "${elf_expected}" ] && grep -qF "${elf_expected}" <<<"${elf_actual}"; then
     pass "cc ELF machine matches expected ${elf_expected}"
   elif [ -n "${elf_actual}" ]; then
     fail "cc ELF machine is ${elf_actual} (expected ${elf_expected})"

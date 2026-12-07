@@ -102,13 +102,13 @@ run_as_root() {
 }
 
 install_os_packages() {
-  local package
+  local package status
   local -a packages=(ca-certificates curl git jq libgssapi-krb5-2 libicu-dev \
     python3 python3-venv ripgrep tar unzip xz-utils)
   local -a missing=()
   for package in "${packages[@]}"; do
-    dpkg-query -W -f='${db:Status-Status}' "${package}" 2>/dev/null | grep -qx installed \
-      || missing+=("${package}")
+    { status="$(dpkg-query -W -f='${db:Status-Status}' "${package}" 2>/dev/null)" \
+      && grep -qx installed <<<"${status}"; } || missing+=("${package}")
   done
   [ "${#missing[@]}" -gt 0 ] || { printf 'Ubuntu test packages are already installed.\n'; return 0; }
   run_as_root apt-get update -qq
@@ -129,7 +129,7 @@ ensure_shellcheck() {
   if command -v shellcheck >/dev/null 2>&1; then
     current="$(shellcheck --version | sed -n 's/^version: //p' | head -n 1)"
   fi
-  # The pin is the release tag (v0.11.0); --version prints the bare number.
+  # The pin is the release tag (v0.12.0); --version prints the bare number.
   if [ "${current}" != "${SHELLCHECK_VERSION#v}" ]; then
     pinned_bin="$(bash "${REPO_ROOT}/linux/scripts/lint-shell.sh" --print-bin)"
     install -d "${HOME}/.local/bin"

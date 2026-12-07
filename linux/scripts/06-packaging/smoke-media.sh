@@ -388,7 +388,8 @@ _smoke_ffmpeg_native() {
 }
 
 _smoke_cam_native() {
-  if "${_cam_bin}" --help 2>/dev/null | head -1 | grep -q .; then
+  local help
+  if help="$("${_cam_bin}" --help 2>/dev/null)" && [ -n "${help%%$'\n'*}" ]; then
     pass "cam binary functional"
   else
     echo "  INFO: cam binary found but --help failed (expected without camera hardware)"
