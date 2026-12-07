@@ -1305,6 +1305,14 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       independently. Until then that pipeline is unavailable in this image.
 
 - [ ] **CON204 — preserve Linux NVIDIA runtime provenance and notice handoff** [M, ★★★].
+      In source: the package stage records the NVIDIA packages from the artifact's dpkg
+      database (version, source, the hash of each shared object it ships, a copy of each notice
+      text) under `/usr/share/doc/kataglyphis-gpu-runtime/nvidia`, and the smoke gate re-hashes it
+      ([§ GPU runtime provenance](docs/third-party-licenses.md#gpu-runtime-provenance)). A run
+      against this host's CUDA 13.2 packages found 94 packages, 550 libraries and 88 notice texts.
+      Still to prove on an nvidia chain: the record in a shipped image, and the cross arm64 case,
+      whose staged sbsa runtime is outside dpkg and so outside the record. The deb hash is not
+      recorded. Runtime closure, driver boundary and redistribution rights stay open as below.
       On 2026-10-31, the cached Linux ARM NVIDIA image child
       `sha256:6cc1a6744b88cb0e4e031c79e1a0e8bcf9d7e0277f8fac63686b5a59368f5d11`
       contained CUDA 13.4 and cuDNN 9.27. Its chain CUDA ONNX Runtime provider directly
@@ -1351,6 +1359,13 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `_implementation/nvidia-linux-inventory-20261031/arm-inventory.log` and `probe.sh`.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].
+      In source: the package stage records the AMD packages from the artifact's dpkg database
+      under `/usr/share/doc/kataglyphis-gpu-runtime/amd`, and the smoke gate re-hashes it
+      ([§ GPU runtime provenance](docs/third-party-licenses.md#gpu-runtime-provenance)).
+      `pristine=no` marks a package file the MIGraphX build changed. Still to prove on a rocm
+      chain: that the amdrocm packages own notice texts (the package stage fails if not), and the
+      record's size. Files the MIGraphX source build adds belong to no package, so their notices
+      stay with that build's own source contract. Closure and rights stay open as below.
       On 2026-10-31, the cached Linux x64 `:latest-rocm` image digest
       `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
       identified ROCm 10.1.0 and MIGraphX 2.18.0. Its MIGraphX ONNX Runtime provider's

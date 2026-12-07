@@ -4322,8 +4322,8 @@
  {
   "id": "llvm-target.no-package-stage-copy",
   "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
-  "find": "  publish_llvm_target_ld_path\n}",
-  "replace": "  publish_llvm_target_ld_path\n  cp -a \"${_lib}\" \"/usr/local/llvm-target/lib/${_soname}\"\n}",
+  "find": "  publish_llvm_target_ld_path\n  record_gpu_provenance\n}",
+  "replace": "  publish_llvm_target_ld_path\n  record_gpu_provenance\n  cp -a \"${_lib}\" \"/usr/local/llvm-target/lib/${_soname}\"\n}",
   "test": "bash linux/scripts/tests/test-llvm-target-prefix.sh",
   "why": "the package stage held a second copy of the fill for months and its filename-only guard is what let the foreign arches take the builder's libs; one owner or the bug comes back"
  },
@@ -21814,8 +21814,8 @@
  {
   "id": "lib.media-payload-copy-companion",
   "target": "linux/Dockerfile.package",
-  "find": "linux/scripts/06-packaging/media-payloads.sh linux/scripts/lib/log-bootstrap.sh /tmp/",
-  "replace": "linux/scripts/lib/log-bootstrap.sh /tmp/",
+  "find": "linux/scripts/06-packaging/media-payloads.sh linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "replace": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
   "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
   "why": "the isolated payload copier must ship the shared inventory it sources"
  },
@@ -38651,7 +38651,7 @@
  {
   "id": "gpu-runtime.no-in-tree-provider",
   "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
-  "find": "  while IFS= read -r f; do [ -z \"${f}\" ] || echo \"BAD an in-tree ORT provider ships: ${f} (the TensorRT and MIGraphX EPs are plugins)\"; done <<< \"$(_gpur \"${probe}\" ORTINTREE)\"\n",
+  "find": "  _gpur_bad_each \"${probe}\" ORTINTREE \"an in-tree ORT provider ships: \" \" (the TensorRT and MIGraphX EPs are plugins)\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
   "why": "a shipped in-tree TensorRT or MIGraphX EP is a second EP the plugin move removed"
@@ -73614,5 +73614,149 @@
   "replace": "    warn \"$1: no valid compiled-product receipt",
   "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
   "why": "ORT_WEB_REQUIRED=1 must stop on a pass without a receipt, not warn"
+ },
+ {
+  "id": "gpu-runtime.provenance-needs-notices",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "    if not notices:\n        raise",
+  "replace": "    if False:\n        raise",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a vendor stack whose packages own no notice text must stop the package stage"
+ },
+ {
+  "id": "gpu-runtime.provenance-needs-shipped-lib",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "    if not any(line.split(\"\\t\")[2] == \"yes\" for line in libraries):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a record none of whose libraries ship as packaged describes nothing in the image"
+ },
+ {
+  "id": "gpu-runtime.provenance-installed-vendor-only",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "if status == \"installed\" and (",
+  "replace": "if (",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a removed package's leftover row is not something the image ships"
+ },
+ {
+  "id": "gpu-runtime.provenance-skips-links",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "if link or not path.is_file():",
+  "replace": "if not path.is_file():",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a soname link is the same bytes, not a second library"
+ },
+ {
+  "id": "gpu-runtime.provenance-links-under-root",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "real, link = inside(args.root, listed)",
+  "replace": "real, link = PurePosixPath(listed), False",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "an absolute link in the artifact must resolve under the artifact, not the build container"
+ },
+ {
+  "id": "gpu-runtime.provenance-admindir",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "command = [args.dpkg_query, f\"--admindir={args.root / 'var/lib/dpkg'}\", *rest]",
+  "replace": "command = [args.dpkg_query, *rest]",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the artifact's dpkg database, not the package image's, names the GPU packages"
+ },
+ {
+  "id": "gpu-runtime.provenance-replaced-said",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "state = \"yes\" if digest(shipped, \"sha256\") == sha else \"replaced\"",
+  "replace": "state = \"yes\"",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a copy the package stage replaced must not be recorded as the package's bytes"
+ },
+ {
+  "id": "gpu-runtime.provenance-probe-changed-lib",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "; else echo \"GPUR PROVCHANGED_${v} ${p}\"; fi",
+  "replace": "; fi",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a shipped library that differs from its recorded bytes must be reported"
+ },
+ {
+  "id": "gpu-runtime.provenance-probe-shipped-only",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    [ \"${shipped}\" = yes ] || continue\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a replaced library is not the package's and must not be held to its hash"
+ },
+ {
+  "id": "gpu-runtime.provenance-probe-notice-hash",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "|| echo \"GPUR PROVNOTICE_${v} ${s}\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "an edited notice copy must be reported"
+ },
+ {
+  "id": "gpu-runtime.provenance-some-lib-ships",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "if [ \"${libs:-0}\" -gt 0 ]",
+  "replace": "if true",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a record none of whose libraries ship describes nothing in the image"
+ },
+ {
+  "id": "gpu-runtime.provenance-record-required",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "[ -n \"${row}\" ] || { echo \"BAD no ${v} provenance record under /usr/share/doc/kataglyphis-gpu-runtime\"; return 0; }",
+  "replace": "[ -n \"${row}\" ] || return 0",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "an enabled GPU stack without its record must fail"
+ },
+ {
+  "id": "gpu-runtime.provenance-off-stack-record",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "if [ -n \"${row}\" ]; then echo \"BAD an image without",
+  "replace": "if false; then echo \"BAD an image without",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a record of a stack the image does not enable is foreign"
+ },
+ {
+  "id": "gpu-runtime.provenance-judged",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  gpu_provenance_verdict \"$1\"\n}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the smoke gate must run the provenance verdict"
+ },
+ {
+  "id": "gpu-runtime.provenance-bad-each",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    if [ -n \"${f}\" ]; then echo \"BAD $3${f}$4\"; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "each listed in-tree provider is a finding of its own"
+ },
+ {
+  "id": "gpu-runtime.provenance-recorded-amd",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "  if [ \"${ENABLE_AMD:-false}\" = true ]; then python3 -I \"${gen}\" amd",
+  "replace": "  if false; then python3 -I \"${gen}\" amd",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the rocm package must write its record"
+ },
+ {
+  "id": "gpu-runtime.provenance-recorded",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "  publish_llvm_target_ld_path\n  record_gpu_provenance\n",
+  "replace": "  publish_llvm_target_ld_path\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the package stage must write the record"
+ },
+ {
+  "id": "gpu-runtime.provenance-copy-companion",
+  "target": "linux/Dockerfile.package",
+  "find": "linux/scripts/06-packaging/gpu-runtime-provenance.py linux/scripts/lib/log-bootstrap.sh /tmp/",
+  "replace": "linux/scripts/lib/log-bootstrap.sh /tmp/",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the payload copier runs the generator, so the package stage must ship it beside it"
  }
 ]

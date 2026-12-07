@@ -452,6 +452,37 @@ and containment checks. [linux-build-basics.md](linux-build-basics.md#onnx-runti
 says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. Neither helper proves what the module
 links; the texts are what its build recorded.
 
+### GPU runtime provenance
+
+A shipped image keeps no dpkg record of CUDA, cuDNN, TensorRT or ROCm. The package stage copies the
+trees into a fresh base. The artifact it copies from still has the GPU layer's dpkg database. So
+`copy-media-payloads.sh` runs
+[`gpu-runtime-provenance.py`](../linux/scripts/06-packaging/gpu-runtime-provenance.py) after the
+last copy, once per enabled stack. It writes `/usr/share/doc/kataglyphis-gpu-runtime/<nvidia|amd>/`:
+
+- `packages.tsv`: each installed vendor package, by maintainer domain or name. It holds the
+  version, architecture, source package and maintainer.
+- `libraries.tsv`: each shared object those packages own that the image ships, with its SHA256.
+  `pristine` is `no` when a build step changed the file after dpkg, as the MIGraphX build does.
+  `shipped` is `replaced` when the image holds other bytes there, as a cross build's sbsa runtime does.
+- `notices.tsv` and `notices/<package>/`: a copy of each licence, EULA, notice and copyright file
+  the packages own, with its hash.
+
+Links are read under the artifact, so an alternatives link names the artifact's file. The generator
+fails without an installed vendor package, a library shipped as packaged, or a notice text. The
+smoke gate's `gpu_provenance_verdict` (`check-gpu-runtime.sh`) re-reads the record in the image:
+
+- an enabled stack without its record, or a record without a package or notice, fails;
+- a notice copy, or a library recorded as shipped, that differs from its hash fails;
+- at least one recorded library must still match;
+- a record of a stack the image does not enable fails.
+
+What it does not cover. It names the package version, not the deb's hash. The GPU layer's apt
+lists sit in a cache mount and are gone by then, so a consumer looks the version up in the vendor's
+signed index. Files a cross build stages outside dpkg are not in the record. The record says what
+the packages hold. It does not say which text applies to which binary. It grants no right to
+redistribute.
+
 ### GenAI's own texts
 
 The GenAI root carries `licenses/onnxruntime-genai/`. In `:latest` that root is `/usr/local/lib/onnxruntime-genai`;

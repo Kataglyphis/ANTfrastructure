@@ -19,6 +19,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — Each GPU image records its vendor packages, and the smoke gate re-hashes the record
+
+- `gpu-runtime-provenance.py` reads the artifact's dpkg database in the package stage and writes
+  `/usr/share/doc/kataglyphis-gpu-runtime/<nvidia|amd>/`: each vendor package's version and source, the hash
+  of every shared object it owns that the image ships, and a copy of every notice text it owns. It fails without
+  a package, a shipped library or a notice. `copy-media-payloads.sh` runs it after the last copy.
+- `check-gpu-runtime.sh`'s `gpu_provenance_verdict` re-hashes the notices and every library recorded as shipped,
+  and needs at least one to match (CON204, CON203; both stay open for a chain run).
+- `_gpur_bad_each` gives the in-tree provider listing and the two new listings one owner.
+
 ## 2026-12-07 — The CPU and JSEP web builds get receipts, and the stager takes every hash from one
 
 - `40-build-wasm.sh` records the CPU and JSEP passes in `ort-webgpu-wasm.json`, now schema 3: their six
