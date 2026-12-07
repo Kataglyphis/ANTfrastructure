@@ -72982,5 +72982,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-torch-rocm-mounts.sh",
   "why": "without its own versions.env bind the driver reads no pin, and verify_pin_fallbacks.py sees none reach it"
+ },
+ {
+  "id": "lint-tools.default-cache-not-tmpdir",
+  "target": "linux/scripts/01-core/lint-tool-release.sh",
+  "find": "cache_root=\"${!cache_name:-${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/kataglyphis/lint-tools}/${tool}-${version}\"",
+  "replace": "cache_root=\"${!cache_name:-${TMPDIR:-/tmp}}/${tool}-${version}\"",
+  "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
+  "why": "a fetch into TMPDIR is a scratch leftover that failed three suites on every CI runner without the pinned ShellCheck"
  }
 ]

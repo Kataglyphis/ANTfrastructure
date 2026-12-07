@@ -70,7 +70,8 @@ _lint_tool_install() {
   local tool="$1" output="$2" version="$3" asset="$4" expected_sha="$5"
   local cache_name cache_root binary member repo tag
   cache_name="${tool^^}_CACHE_DIR"
-  cache_root="${!cache_name:-${TMPDIR:-/tmp}}/${tool}-${version}"
+  # A user cache, not TMPDIR: a fetch survives the run, and a test suite leaves nothing in its scratch tree.
+  cache_root="${!cache_name:-${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/kataglyphis/lint-tools}/${tool}-${version}"
   binary="${tool}"
   case "${asset}" in *.zip|*.exe) binary="${tool}.exe" ;; esac
   printf -v "${output}" '%s' "${cache_root}/${binary}"

@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-07 — The lint-tool fetch caches in the user cache, not TMPDIR
+
+- On a runner without ShellCheck 0.12, `lint-tool-release.sh` fetched it into `${TMPDIR}/shellcheck-v0.12.0`,
+  and the test harness counted that as a leftover in three suites (lint-shell-scope, shellcheck-warnings,
+  workflow-lint), turning preflight red. The default cache is now `${XDG_CACHE_HOME:-~/.cache}/kataglyphis/lint-tools`.
+- `test-torch-rocm-build.sh` runs the rocm `main()` with the ROCm pin and asserts it ends in the wheel gate;
+  it had aborted silently on the unset pin after its last checked line.
+
 ## 2026-12-07 — BACKLOG: two source fetches done, one blocker gone
 
 - CON300 and CON317 are done: `github.com/microsoft/onnxruntime` and `-genai` still answer 404, and both lanes

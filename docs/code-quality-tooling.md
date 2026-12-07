@@ -1361,7 +1361,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **9112 entries** over **1097 distinct test commands**; both digits are
+manifest holds **9113 entries** over **1097 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -5018,6 +5018,8 @@ is the only one with no budget to seed.
 
 `01-core/lint-tool-release.sh` owns host asset selection, checksum refusal, versioned
 cache paths and verified installation for ShellCheck, actionlint and hadolint.
+The cache is `${XDG_CACHE_HOME:-~/.cache}/kataglyphis/lint-tools`, never TMPDIR, where a fetch would count as a
+test suite's leftover (`<TOOL>_CACHE_DIR` overrides it).
 ShellCheck accepts a PATH binary only at its pin. The other two keep their existing
 PATH preference. Archive members and release tag prefixes remain tool-specific.
 `test-lint-tool-release.sh` exercises the platform table, cache reuse, PATH policies,

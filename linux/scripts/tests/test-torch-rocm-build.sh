@@ -41,7 +41,8 @@ t_assert_eq "LOG Skipping the ROCm torch build: only the amd64 rocm image builds
 t_assert_contains "$(_main arm true arm64)" "Skipping"
 t_assert_ok test -d "${W}/cpu/w"
 t_assert_ok test -d "${W}/arm/ft"
-t_assert_eq "APT VENV TORCH VISION" "$(APP_WHEELHOUSE_BUILD_ROOT="${W}/root" _main rocm true amd64 | tr '\n' ' ' | sed 's/ $//')"
+_rc="$(bash() { echo "VERIFY ${*:2}"; }; APP_WHEELHOUSE_BUILD_ROOT="${W}/root" ROCM_VERSION=10.2 _main rocm true amd64 | tr '\n' ' ' | sed 's/ $//'; echo " rc=${PIPESTATUS[0]}")"
+t_assert_eq "APT VENV TORCH VISION VERIFY torch-rocm-wheels ${W}/rocm/w 10.2 rc=0" "${_rc}" "the build ends in the wheel gate, with the pin"
 t_assert_contains "$(rocm_gfx_targets_valid() { return 1; }; ROCM_GFX_TARGETS=gfx120X-all _main bad true amd64)" "ERR ROCM_GFX_TARGETS 'gfx120X-all'"
 
 t_case "the wheels reach /opt/wheels: final copies the stage's dir and collect-artifacts drains it"
