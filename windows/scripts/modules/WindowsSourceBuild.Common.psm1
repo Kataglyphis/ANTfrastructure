@@ -1268,6 +1268,22 @@ function Write-AbsentOnCrossMarker {
     return $marker
 }
 
+function Write-CompilerAbsentMarker {
+    <#
+    .SYNOPSIS
+        Names a cross-built ML compiler ABSENT on arm64; an empty -PythonShipped says the python packages were not built.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$Component,
+        [Parameter(Mandatory)][string]$CompilerReason,
+        [Parameter(Mandatory)][string]$Shipped,
+        [string]$PythonShipped = ''
+    )
+    $python = if ($PythonShipped) { $PythonShipped } else { 'The python packages were not built on this pass (no target CPython import lib or -SkipPython).' }
+    Write-AbsentOnCrossMarker -Root $Root -Component $Component -FileName 'COMPILER-ABSENT-ON-ARM64.txt' -Reason @($CompilerReason, $python, $Shipped)
+}
+
 <#
 .SYNOPSIS
     Composes the CMake FindPython hints per prefix: the host interpreter to run, the target import lib to link.
@@ -3104,6 +3120,7 @@ Export-ModuleMember -Function @(
     'Resolve-QnnSdk',
     'Copy-QnnRuntime',
     'Write-AbsentOnCrossMarker',
+    'Write-CompilerAbsentMarker',
     'Get-PythonCMakeHintArgs',
     'Invoke-HostToolCmakeBuild',
     'Assert-PeTargetMachine',

@@ -76,6 +76,21 @@ Describe 'Add-NinjaPerTuFlags' {
     }
 }
 
+Describe 'Write-CompilerAbsentMarker' {
+    BeforeAll { $script:ctmp = New-TestDir -Prefix 'wbt-compiler-absent-' }
+    AfterAll { Remove-TestDir -Path $script:ctmp }
+
+    It 'writes the compiler marker with the not-built python line unless a shipped one is given' {
+        Invoke-WithEnv @{ WINDOWS_TARGET_ARCH = 'arm64' } {
+            $bare = Write-CompilerAbsentMarker -Root (Join-Path $script:ctmp 'a') -Component 'x.dll' -CompilerReason 'needs LLVM' -Shipped 'lib\ ships'
+            $wheel = Write-CompilerAbsentMarker -Root (Join-Path $script:ctmp 'b') -Component 'x.dll' -CompilerReason 'needs LLVM' -Shipped 'lib\ ships' -PythonShipped 'wheels ship'
+            Assert-Equal 'COMPILER-ABSENT-ON-ARM64.txt' (Split-Path $bare -Leaf)
+            Assert-Equal 'needs LLVM|The python packages were not built on this pass (no target CPython import lib or -SkipPython).|lib\ ships' ((Get-Content $bare)[1..3] -join '|')
+            Assert-Equal 'wheels ship' (Get-Content $wheel)[2]
+        }
+    }
+}
+
 Describe 'Write-AbsentOnCrossMarker' {
     BeforeAll {
         $script:tmp = New-TestDir -Prefix 'wbt-absent-'

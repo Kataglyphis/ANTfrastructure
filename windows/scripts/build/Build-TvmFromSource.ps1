@@ -303,11 +303,10 @@ function Install-TvmCrossRuntime {
             -TvmVersion $TvmVersion -TargetPython $TargetPython -HostPython $HostPython -BuildType $BuildType
     }
     $absentComponent = if ($CrossPython) { 'tvm_compiler.dll (and with it every tvm codegen / relax build path)' } else { 'tvm_compiler.dll and the tvm python package' }
-    [void](Write-AbsentOnCrossMarker -Root $TvmInstallDir -Component $absentComponent -FileName 'COMPILER-ABSENT-ON-ARM64.txt' -Reason @(
-        'The compiler needs TARGET-arch LLVM libraries plus a HOST llvm-config at configure time (backlog #116/#133) -- not attempted.',
-        $(if ($CrossPython) { 'The tvm + tvm_ffi python packages ARE shipped as win_arm64 wheels in C:\runtime\wheels (#133), runtime-only: `import tvm` takes tvm/base.py''s _RUNTIME_ONLY path.' } else { 'The python packages were not built on this pass (no target CPython import lib or -SkipPython).' }),
-        'tvm_runtime.dll + tvm_ffi.dll (+ import libs) in lib\ and the headers in include\ are the shipped runtime.'
-    ))
+    [void](Write-CompilerAbsentMarker -Root $TvmInstallDir -Component $absentComponent `
+        -CompilerReason 'The compiler needs TARGET-arch LLVM libraries plus a HOST llvm-config at configure time (backlog #116/#133) -- not attempted.' `
+        -PythonShipped $(if ($CrossPython) { 'The tvm + tvm_ffi python packages ARE shipped as win_arm64 wheels in C:\runtime\wheels (#133), runtime-only: `import tvm` takes tvm/base.py''s _RUNTIME_ONLY path.' } else { '' }) `
+        -Shipped 'tvm_runtime.dll + tvm_ffi.dll (+ import libs) in lib\ and the headers in include\ are the shipped runtime.')
 }
 
 function Install-TvmNativePythonWheel {

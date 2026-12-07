@@ -374,11 +374,10 @@ func.func @abs(%input : tensor<f32>) -> (tensor<f32>) {
         # Static gate: a leaked host tool or an empty install shows in the PE headers; the run proof is the arm64 job's.
         $ireeBinCount = Assert-DirectoryTargetArch -Path (Join-Path $InstallDir 'bin') -Include @('*.exe', '*.dll') -MinCount 1 -Context 'IREE cross (a host tool leaked into the target install?)'
         $absentComponent = if ($PythonBindings -eq 'ON') { 'iree-compile.exe and the iree.compiler python package' } else { 'iree-compile.exe and the iree.compiler / iree.runtime python packages' }
-        [void](Write-AbsentOnCrossMarker -Root $InstallDir -Component $absentComponent -FileName 'COMPILER-ABSENT-ON-ARM64.txt' -Reason @(
-            'The compiler needs TARGET-arch LLVM libraries (an LLVM cross-built for aarch64-windows; backlog #116/#133) -- not attempted.',
-            $(if ($PythonBindings -eq 'ON') { 'The iree.runtime python package IS built for the target (#133) and staged as a win_arm64 wheel in C:\runtime\wheels; only iree.compiler is missing.' } else { 'The python packages were not built on this pass (no target CPython import lib or -SkipPython).' }),
-            'bin\ carries the runtime tools (iree-run-module & co.), lib\ the runtime libraries, include\ the headers.'
-        ))
+        [void](Write-CompilerAbsentMarker -Root $InstallDir -Component $absentComponent `
+            -CompilerReason 'The compiler needs TARGET-arch LLVM libraries (an LLVM cross-built for aarch64-windows; backlog #116/#133) -- not attempted.' `
+            -PythonShipped $(if ($PythonBindings -eq 'ON') { 'The iree.runtime python package IS built for the target (#133) and staged as a win_arm64 wheel in C:\runtime\wheels; only iree.compiler is missing.' } else { '' }) `
+            -Shipped 'bin\ carries the runtime tools (iree-run-module & co.), lib\ the runtime libraries, include\ the headers.')
         Write-Host ('iree static gate OK (cross lane): {0} target binaries under bin\, all PE machine 0x{1:X4}; iree-compile + python ABSENT by design (#116)' -f $ireeBinCount, (Get-PeMachineType))
     } else {
     $mlirPath = Join-Path $env:TEMP 'iree-gate.mlir'
