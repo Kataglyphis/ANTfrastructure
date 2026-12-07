@@ -3,9 +3,10 @@
 
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsScripts.Shared.psm1')
 
-Describe 'Shared native marker check' {
-    BeforeAll { $script:pwsh = (Get-Process -Id $PID).Path }
+# Top level, not BeforeAll: the Linux mutation shards carry no Pester and skip a suite that uses it.
+$script:pwsh = (Get-Process -Id $PID).Path
 
+Describe 'Shared native marker check' {
     It 'passes when the command exits 0 and prints the marker' {
         Invoke-NativeMarkerCheck -Command { & $script:pwsh -NoProfile -Command "'noise'; 'MARK ok'" } -Pattern '^MARK ok$' -Failure 'no mark'
     }

@@ -69,8 +69,8 @@ class Model(unittest.TestCase):
 
     def test_the_model_runs_where_onnxruntime_is_installed(self) -> None:
         try:
-            import numpy as np
-            import onnxruntime as ort
+            np = importlib.import_module("numpy")
+            ort = importlib.import_module("onnxruntime")
         except ImportError:
             self.skipTest("onnxruntime is not installed on this interpreter")
         sess = ort.InferenceSession(probe.tiny_model(), providers=["CPUExecutionProvider"])

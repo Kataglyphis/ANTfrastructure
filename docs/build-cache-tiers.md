@@ -62,10 +62,10 @@ This proves fixture isolation, not real daemon behavior or the amount of space r
 
 Two properties are worth internalising because they are counter-intuitive:
 
-- **T2 is not in the buildkit store.** `nerdctl system prune` does not touch
+- T2 is not in the buildkit store. `nerdctl system prune` does not touch
   `~/.cache/kata-buildcache`. The things that empty it are *ours*: the disk
   guard, its trims and the preflight hint.
-- **T0/T1 are in the same store**, so the one command that wipes layers also
+- T0/T1 are in the same store, so the one command that wipes layers also
   wipes the compiler caches. That is why Standing rule 3 exists.
 
 ### Selected script contexts
