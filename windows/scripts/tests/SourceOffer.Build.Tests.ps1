@@ -55,4 +55,21 @@ Describe 'Publish-NativeSourceOffer: texts, sources and a manifest beside the bi
             Assert-Throws { Publish-NativeSourceOffer @none } -MessagePattern 'owner must be lower-case kebab'
         }
     }
+
+    It 'ships a named extra notice beside the licence texts, and refuses one the tree lacks' {
+        Invoke-InTestDir { param($dir)
+            $offer = New-SourceOfferFixture -Dir $dir
+            $x264 = $offer.Component[1]
+            Set-Content -LiteralPath (Join-Path $x264.NoticeDir 'third-party-programs.txt') -Value 'third-party notices'
+            $x264.ExtraNotice = 'third-party-programs.txt'
+            $manifest = Publish-NativeSourceOffer @offer
+            $root = $offer.Root
+            Assert-True (Test-Path -LiteralPath (Join-Path $root 'licenses\x264\third-party-programs.txt') -PathType Leaf) 'the extra notice ships beside the licence text'
+            $listed = @((Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).entries[0].notices.path) | ForEach-Object { $_ -replace '/', '\' }
+            Assert-True ($listed -contains 'licenses\x264\third-party-programs.txt') 'the manifest lists the extra notice'
+            Assert-Equal 0 @(Get-NativeSourceOfferFinding -Root $root -Owner 'ffmpeg' -RequiredFile 'bin\avcodec-63.dll').Count 'an intact offer with an extra notice has no finding'
+            $x264.ExtraNotice = 'absent.txt'
+            Assert-Throws { Publish-NativeSourceOffer @offer } -MessagePattern 'names no notice file absent\.txt'
+        }
+    }
 }
