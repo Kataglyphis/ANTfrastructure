@@ -2944,7 +2944,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          `OWNER_DECIDED` lock (Node, Renovate's Node, CPython minor, JDK, the three WiX majors) or write one
          report-tier key; the report lists every lock. `WINDOWS_LTSC` follows MCR's `ltsc*` tags since 2026-12-07
          (owner decision that day): report tier, an `OWNER_DECIDED` lock, moved only by `--approve WINDOWS_LTSC`
-         together with `WINDOWS_BASE_DIGEST`. Open: `CUDA_ARCHITECTURES` has no spec. The owner named the arch policy on 2026-12-08: the list stays `75;86;87;89;120`.
+         together with `WINDOWS_BASE_DIGEST`. Done 2026-12-08: `CUDA_ARCHITECTURES` is an `OWNER_DECIDED` lock (the owner kept the list at `75;86;87;89;120`).
       5. Base's floating scoop tools get pins at the next base rebuild, which re-keys the Visual Studio layer.
          **In source 2026-12-07:** `scoop-pins.json` pins eleven tools with a SHA256 per download, checked
          against scoop's cache after each install; `custom.scoop` and `spec_scoop` move them. Left: the
