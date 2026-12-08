@@ -241,6 +241,7 @@ Common development targets:
 
    project-info
    third-party-licenses
+   licence-staging
    sbom
    vulnerability-scanning
    upstream-libstdcxx-c++23-nostdinc++
