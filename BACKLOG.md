@@ -2974,10 +2974,12 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       (`ONNXRUNTIME_MIRROR_REPO`, `ONNXRUNTIME_GENAI_MIRROR_REPO`, `ONNXRUNTIME_EXTENSIONS_MIRROR_REPO`). They are
       tried after Microsoft and before the forks on Linux (`source-pins.txt`, derived by `sync_versions.py`), on
       Windows (`Get-OrtSourceFallbackRepoUrl`, passed by the driver) and, for ORT, in `Test-PatchesApplyClean.ps1`.
-      Left: (1) the owner creates `Kataglyphis/onnxruntime`, `Kataglyphis/onnxruntime-genai` and
-      `Kataglyphis/onnxruntime-extensions` and keeps them synced
-      ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); (2) a chain and a `patch-drift` run that log
-      `verified from https://github.com/Kataglyphis/…`.
+      Left: (1) done 2026-12-08, on the owner's request. The three repositories are public and hold the pinned
+      commits. `Kataglyphis/onnxruntime-genai` has tag `v0.19.0` at its pin. `Kataglyphis/onnxruntime` has
+      `v1.31.1` at `6af1a932`: that tag was created by hand as a name for the pin, and the owner may object.
+      Without it, every ORT source fetch first retried the tag clone three times, 10 s apart. (2) Open: the sync
+      job that keeps the mirrors current is not set up ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)).
+      (3) A chain and a `patch-drift` run that log `verified from https://github.com/Kataglyphis/…`.
 
 
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
