@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Offline extracted caller blocks cover diagnostics and lazy probes, not package installation or target Python execution.
 set -euo pipefail
+# The image exports PYTHON_MAJOR_MINOR and PYTHON_VERSION; the fixtures below set the host and target versions themselves.
+unset PYTHON_MAJOR_MINOR PYTHON_VERSION
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 repo="${1:-$(cd "${TESTS_DIR}/../../.." && pwd)}"
