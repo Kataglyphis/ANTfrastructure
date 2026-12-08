@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — googletest's source in the Windows images (CON335)
+
+- `windows/Dockerfile` installs the pinned googletest source at `C:\opt\googletest` and sets `GOOGLETEST_SOURCE_DIR`,
+  in the NSIS step's RUN. `Install-PinnedGoogletest.ps1` downloads it and checks its SHA-256 against `tool-pins.env`.
+- `WindowsGoogletest.Common.Tests.ps1`: 4 Pester tests, offline, passing on the image's pwsh.
+
 ## 2026-12-08 — WebKit for Playwright in the image (CON312)
 
 - `install-playwright-browsers.sh` installs Playwright's WebKit build for Ubuntu 26.04 (revision 2388, pinned with
