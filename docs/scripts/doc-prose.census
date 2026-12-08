@@ -32,8 +32,8 @@ docs/amd64-x86-64-v3-baseline.md | avg-sentence | 15.8
 docs/amd64-x86-64-v3-baseline.md | long-share | 9.1
 docs/amd64-x86-64-v3-baseline.md | ids-per-k | 3.0
 docs/amd64-x86-64-v3-baseline.md | bold-per-k | 13.0
-docs/artifact-copy-completeness.md | avg-sentence | 24.6
-docs/artifact-copy-completeness.md | long-share | 30.4
+docs/artifact-copy-completeness.md | avg-sentence | 24.4
+docs/artifact-copy-completeness.md | long-share | 30.1
 docs/artifact-copy-completeness.md | ids-per-k | 4.5
 docs/artifact-copy-completeness.md | bold-per-k | 9.0
 docs/branch-and-release-strategy.md | avg-sentence | 18.8
