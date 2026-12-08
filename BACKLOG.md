@@ -725,6 +725,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
       of it builds the Linux app, so the gate is not wired there. OmniAccelerANT's `lane-native-linux.sh` runs the
       hub's gate. Keep both until a stable release exports no `_Unwind_*`; libgcc_s first stays harmless after that.
+  Owner 2026-12-08: beobachten. Ten live-check runs of `/#/landingPage` and `/#/error404` at 1280x800 showed no `postMessage` error (2026-12-08).
 
 - [ ] **CON236 — the Windows publish dispatches the consumers' lanes too** [S, ★★]. Owner decision 2026-11-13:
       after each publish every consumer's lanes run once on the new image. `build-runtime-manifest.sh`
@@ -807,6 +808,7 @@ owner carries the breakage that costs.
       4. Widgets tied to ANThology's app shell take those dependencies as arguments first:
          `AnthologyTable` calls `context.go`, `SkillTable` and `single_page` read
          `UserSettings`/`AppSettings`, and `open_button` needs `AnthologyLocalizations`.
+  Owner 2026-12-08: the Markdown page comes first. Status: not started.
 
 ## Open — language AI in the images
 
@@ -2410,6 +2412,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       without installing (it still calls apt when mingw is missing; its uid-1001 container has no apt).
       **Smoke row in source 2026-12-07:** contract row `mingw` builds a PE with `x86_64-w64-mingw32-gcc` and runs
       `rustc --target x86_64-pc-windows-gnu` on amd64 (arm64 and riscv64 exempt). Left: the next chain's `OK mingw`.
+  Owner 2026-12-08: umsetzen. In source since 2026-11-17 (`setup-package-image.sh` adds `gcc-mingw-w64-x86-64` to the amd64 image); proof is the next amd64 image build.
 
 - [ ] **CON275 — GCC's modules drop `__m64_u`'s `aligned(1)` under UBSan** [S, ★]. Found 2026-11-15 by
       AccelerANTgine's GCC Debug lane (run 43707801504) in nlohmann's `copy_plain_halves`. Reduced 2026-12-07: the
@@ -2494,6 +2497,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
          `install-flet-client.sh` on riscv64 (it records `.flet-client-off` today) and OmniAccelerANT's lane.
       3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
          and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
+      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge are withdrawn;
+      riscv64 media keeps sdk as its parent. PR #622 (open) carries this. The flutter engine itself has not been built.
 
 ## Open — Windows `:winamd64`
 
@@ -2707,6 +2712,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
         Their untagged predecessors go with the weekly `ghcr-cleanup.yml` prune once 14 days old.
       - Done (owner decision 2026-11-24): `ghcr-cleanup.yml` also prunes `-stages`, with `MIN_TAGS=3`. A local dry run
         planned 30 of 36 versions for deletion and kept the 6 tagged ones.
+  Owner 2026-12-08: automatisch, keine Datei von Hand. The pinned zip is public: anonymous HEAD returns 200 on `developer.download.nvidia.com` (checked 2026-12-08). `Install-Tensorrt.ps1` downloads it when none is staged, so the 'fails without it' line in `versions.env` is stale. Left: a real Windows `-Gpu` run without a staged zip.
 - [b] **CON42 — DeepStream in `:latest-nvidia`: what is left after the publish** [M, ★]. **Done:** DeepStream 9.1
       ships in every amd64 nvidia build (owner 2026-10-07, full TensorRT 10), published 2026-10-11 (`:latest-nvidia`
       index `810f36b3…`, amd64 `23e3cc9e…`). **The GPU run on the published image passed on 2026-10-12** (RTX 2080,
@@ -2888,6 +2894,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - ~~a PATH entry for Python apps~~: none for the pilot; a pinned EnVar plugin stays an option for later.
       - ~~the compressor~~: zlib until the CPL-1.0 notice exists.
       - ~~OxidANT's Start-menu argument `gui` in MSI and MSIX too~~: yes, in the same change.
+  Owner 2026-12-08: NSIS pilot in OxidANT starts now. Status: not started.
 
 - [ ] **CON303 — the remaining docs phases** [L, ★★]. Owner decisions 2026-11-24, after the docs audit. The first
       phase is in: the narrowed priority 4, `writing-docs.md`, `glossary.md`, `decisions.md` and the `doc-prose`
@@ -2916,6 +2923,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - Done 2026-12-07: `doc-dupes` also compares passages within one page. The 19 same-page pairs were
         resolved to one owner each first, so the check went on with no allowlist row.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
+      2026-12-08: the code-quality-tooling page is split into topic pages (PR #621). The failure-modes, windows-builds
+      and dependency-updates splits are PRs #625, #627 and #628 (open). The next docs phases follow their merge.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
       --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On
@@ -3007,6 +3016,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
       no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
       app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
+  Owner 2026-12-08: the owner wants the check done by the agent. Status: not started; the list of GPL parts that ship in the Windows installers comes next.
 - [ ] **CON229 — every Windows compile through a cache** [M, ★★★]. Owner requirement (2026-11-05: everything is cached). The hub's sccache build (0.19.0+965c019.pr2809) carries the #2862 fix, so ORT's `onnxruntime_providers_cuda_llm` no longer runs nvcc bare.
   Later measurement, 2026-11-15: the complete `d9f129af` CUDA repeat has 6,304
   primary hits, including 605 NVCC hits, zero misses/cache errors/compiler failures
@@ -3181,6 +3191,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `borg list` and the passphrase from the bundle's `configuration.json`.
       Done when each of the four restored or listed, the date is noted here, and the next date is set.
       Steps in `linux/ansible/README.md#restoring`.
+  Owner 2026-12-08: Zugriff prüfen. The NAS address is in neither the repo (`private.yml`) nor the family-hosts note; the owner has to supply it.
+      Owner decision 2026-12-08: the NAS address is not given yet, so the item stays open and deferred.
 - [ ] **CON326 — AccelerANTgine: split `bind_onnx`, which the C++ initialiser fix revealed** [S, ★★]. The fixed
       `lang_units.py` (2026-11-30, owner: fix the scanner, re-baseline once) stops taking `::` in a trailing return
       type for a member initialiser list. At develop 9339520b it reads AccelerANTgine's oversized C/C++ functions
@@ -3211,6 +3223,18 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       reader replays the file (`test-endpoint-tool-calls.sh`, its #83), and OxidANT replays it in `crates/text/tests/tool_calls.rs`.
 - [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`. In source 2026-12-08: `linux/Dockerfile.esp`, `build-addon-image.sh --addon esp`, `smoke-esp-image.sh`, `CROSS_ESP_IMAGE=1` (`docs/addon-images.md`). Left: the chain proof, the same as CON309.
 - [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. Not started: sequenced after the lean tag's chain proof (owner decision 2026-12-08).
+  Owner 2026-12-08: code preparation now, proof with the chain build. Status: not started.
+
+- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 (draft) ships
+      `Kataglyphis FuzzTest` as one CMake setup, its gate family and its changelog entry, from the hub branch
+      `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
+      pin hub commit `50f493435` from that branch and wait for #620; they conflict with develop until it merges.
+      Done when #620 is merged and both consumer PRs merge on develop.
+- [ ] **CON344 — the Dockerfile asset-mirror boilerplate, consolidated at the image build** [M, ★]. The `esp`,
+      `package`, `slim` and `nvidia` stages repeat the `asset_mirror` secret and the test-runtimes cache mount.
+      `code-dupes.allow` carries `esp`/`package` and `esp`/`slim` as a deliberate exception (owner decision
+      2026-12-08). Docker has no include, and removing the bind mount alone did not clear the pair. Verify the
+      consolidation on the image build. Done when those pairs leave the allowlist.
 - [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (the owner rule "everything in the image" is superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. In source 2026-12-08 the install is the add-on `Dockerfile.esp`, built by `build-addon-image.sh --addon esp` (`docs/addon-images.md`); `CROSS_ESP_IMAGE=1` builds it in the chain.
