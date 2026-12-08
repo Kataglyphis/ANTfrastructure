@@ -256,6 +256,13 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
       *) echo "Unsupported target arch for venv probe ty gate: ${TARGETARCH}" >&2; exit 2 ;; \
     esac
 
+# The CPU build, pinned and sha256-checked; amd64 gets none. docs/geniex-local-ai-setup.md#in-the-linux-arm64-image
+LABEL kataglyphis.step=geniex-cli
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-geniex-cli.sh,target=/tmp/gx/install-geniex-cli.sh,ro \
+    --mount=type=tmpfs,target=/tmp/gx-work \
+    set -euo pipefail; \
+    TMPDIR=/tmp/gx-work TR_CORE_DIR=/opt/scripts/core bash /tmp/gx/install-geniex-cli.sh
+
 USER kataglyphis
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# elf-closure.sh on real ELF fixtures: what it copies from where, what it patches, what it leaves to the target. See docs/linux-build-basics.md#the-elf-closure-walker
+# elf-closure.sh on real ELF fixtures: what it copies from where, what it patches, what it leaves to the target; not covered: GTK 3's dlopen'd modules, which no NEEDED entry names. See docs/linux-build-basics.md#the-elf-closure-walker
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -367,5 +367,31 @@ ln -s "${_work}/host/libtop.so.1" "${b}/stated/libtop.so.1"
 cp "${_work}/host/libdep.so.1" "${b}/stated/"
 t_assert_fails walk --protect 'bin/*' --library-path stated
 t_assert_contains "$(log)" "bin/app: libtop.so.1"
+
+t_case "a NEEDED GTK 3 travels with its transitive libraries: GTK is not in the default system list"
+t_needs "GTK 3 in the host's ld cache (libgtk-3.so.0)" sh -c 'ldconfig -p | grep -q "libgtk-3.so.0 ("'
+printf 'int main(void) { return 0; }\n' > "${_work}/src/empty.c"
+cc -o "${_work}/gtkapp" "${_work}/src/empty.c" -Wl,--no-as-needed -l:libgtk-3.so.0
+b="${_work}/gtk"
+rm -rf "${b}"
+mkdir -p "${b}/bin"
+cp "${_work}/gtkapp" "${b}/bin/gtkapp"
+walk --ldconfig
+for _so in libgtk-3.so.0 libgdk-3.so.0 libglib-2.0.so.0 libgobject-2.0.so.0 libgio-2.0.so.0 libpango-1.0.so.0 libcairo.so.2 libgdk_pixbuf-2.0.so.0; do
+  t_assert_ok test -f "${b}/lib/${_so}"
+done
+t_assert_contains "$(log)" "ELF closure: every NEEDED resolves"
+
+t_case "--copies writes a soname and source row for each library copied in"
+t_needs "GTK 3 in the host's ld cache (libgtk-3.so.0)" sh -c 'ldconfig -p | grep -q "libgtk-3.so.0 ("'
+b="${_work}/copies"
+mkdir -p "${b}/bin"
+printf 'int main(void) { return 0; }\n' > "${_work}/copies.c"
+cc -o "${b}/bin/copiesapp" "${_work}/copies.c" -Wl,--no-as-needed -l:libgtk-3.so.0
+walk --ldconfig --copies "${_work}/copies.tsv"
+tab=$'\t'
+t_assert_grep "${_work}/copies.tsv" "^libgtk-3\.so\.0${tab}/"
+t_assert_grep "${_work}/copies.tsv" "^libcairo\.so\.2${tab}/"
+t_assert_ok test -f "${b}/lib/libcairo.so.2"
 
 t_summary

@@ -3546,16 +3546,16 @@
  {
   "id": "pre-commit.doc-span-fast-slugs",
   "target": "docs/cross-build-verification.md",
-  "find": "`_FAST_SLUGS` (`:107-110`)",
-  "replace": "`_FAST_SLUGS` (`:107-111`)",
+  "find": "`_FAST_SLUGS` (`:151-154`)",
+  "replace": "`_FAST_SLUGS` (`:151-155`)",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "the _FAST_SLUGS offset quoted in prose is re-derived from the hook, not trusted"
  },
  {
   "id": "pre-commit.doc-span-staged-shell",
   "target": "docs/cross-build-verification.md",
-  "find": "(`:121-138`, the binary resolved",
-  "replace": "(`:121-137`, the binary resolved",
+  "find": "(`:165-182`, the binary resolved",
+  "replace": "(`:165-181`, the binary resolved",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "the staged-shell block offset quoted in prose is re-derived from the hook, not trusted"
  },
@@ -19520,7 +19520,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "    ...csp.map((c) => `csp-blocked: ${c}`),\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k csp",
   "why": "a fallback font the CSP blocks never reaches the network: only the page's securitypolicyviolation names its URL"
  },
  {
@@ -19528,7 +19528,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "    await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${cspProbe})()` });\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k csp",
   "why": "the probe must run before the page's scripts, or the violations of the boot are lost"
  },
  {
@@ -19536,7 +19536,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "const third = [...events.hosts].filter((x) => x !== base && !opts.allow.includes(x));",
   "replace": "const third = [];",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k third_party",
   "why": "the owner's rule: no visitor request leaves the site"
  },
  {
@@ -19544,7 +19544,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "  await send('Page.navigate', { url: 'about:blank' });\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k boot_afresh",
   "why": "a hash route is a same-document navigation: without about:blank only the first route boots the app"
  },
  {
@@ -19552,7 +19552,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "  for (let i = 0; i < opts.scrolls; i++) {",
   "replace": "  for (let i = 0; i < 0; i++) {",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k scroll_seen",
   "why": "Flutter lays out, and fetches fonts for, only what is on screen: the emoji on /books sat below the fold"
  },
  {
@@ -19560,7 +19560,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "    await browser.send('Network.enable');\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k not_found",
   "why": "without Network.enable no 404 reaches the check, and /icons/Icon-192.png looked served"
  },
  {
@@ -19568,7 +19568,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "    await browser.send('Log.enable');\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k not_found",
   "why": "the browser's own console lines (a failed load, a CSP refusal) come through the Log domain only"
  },
  {
@@ -19576,7 +19576,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "      if (got !== 200) bad.push(",
   "replace": "      if (false) bad.push(",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k files",
   "why": "the FTP sync state listed /icons/Icon-192.png as uploaded while Apache answered 404"
  },
  {
@@ -19584,7 +19584,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "      if (e.name.startsWith('.')) continue;\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k files",
   "why": "Apache never serves .htaccess, so sweeping it would fail every Apache site"
  },
  {
@@ -19592,7 +19592,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "    return got === want ? null :",
   "replace": "    return true ? null :",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k version_flag",
   "why": "a deploy that never replaced the site still serves the old version.json"
  },
  {
@@ -19600,7 +19600,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "  if (failed) fail(",
   "replace": "  if (false) fail(",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k files",
   "why": "a check that prints FAIL and exits 0 leaves the job green over a broken site"
  },
  {
@@ -19752,7 +19752,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "  const second = await checkRoute(browser, events, opts, route, vp);",
   "replace": "  const second = firstRun;",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k retry",
   "why": "a route that fails once must pass on its fresh retry: a retry that reruns nothing turns one flaky console error into a red deploy"
  },
  {
@@ -19760,7 +19760,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "  return { label: firstRun.label, problems: second.problems, first: firstRun.problems };",
   "replace": "  return { label: firstRun.label, problems: [], first: firstRun.problems };",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k retry_fails",
   "why": "a failure that repeats on the retry must fail the run: a verdict from the first attempt alone hides every real error"
  },
  {
@@ -19768,7 +19768,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "        for (const p of first) process.stdout.write(`flaky: ${label}: ${p}\n`);",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k retry",
   "why": "a first-attempt failure that passes on retry stays visible in the log, or the gate hides a flaky route for good"
  },
  {
@@ -68412,7 +68412,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "  const isolated = !opts.isolated || (await look('self.crossOriginIsolated === true'));\n",
   "replace": "  const isolated = true;\n",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k isolated_fails",
   "why": "COOP and COEP missing leave crossOriginIsolated false without any console error; only this probe sees it"
  },
  {
@@ -68420,7 +68420,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "      .filter(([name, want]) => res.headers[name] !== want)\n",
   "replace": "      .filter(([name, want]) => !res.headers[name])\n",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k credentialless",
   "why": "COEP credentialless isolates Chrome but not Safari; only the header's value tells it from require-corp"
  },
  {
@@ -68428,7 +68428,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "  if (headers.length) failed++;\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k credentialless",
   "why": "a header failure printed but not counted exits 0 and the deploy stays green"
  },
  {
@@ -68436,7 +68436,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "else if (got.sha256 !== f.sha256 || got.size !== f.size)",
   "replace": "else if (false)",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k models_bytes",
   "why": "a model answered with other bytes, a page among them, must fail the check"
  },
  {
@@ -68444,7 +68444,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "    if (wrong.length) failed++;\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k models_bytes",
   "why": "a model with the wrong bytes printed as FAIL must also fail the run"
  },
  {
@@ -68452,7 +68452,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "!/^models\\/[0-9a-f]{64}\\/([^/]+\\/)?[^/]+$/.test(f?.path) || !f.path.startsWith(f.prefix) || f.path.slice(f.prefix.length).includes('/')\n    || !/^[0-9a-f]{64}$/.test(f.sha256) || ",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k models_manifest_shape",
   "why": "a manifest entry outside models/<its sha256>/, or a GenAI file outside its archive's, is not what the mirror writes, and its check would prove nothing"
  },
  {
@@ -68780,7 +68780,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "m?.kind === 'genai' ?",
   "replace": "false ?",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k models_genai",
   "why": "a GenAI entry names no URL of its own; its directory's files are what the browser fetches and the check must hash"
  },
  {
@@ -68788,7 +68788,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": " || !f.path.startsWith(f.prefix)",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k models_genai_usage",
   "why": "a GenAI file must sit below its archive's models/<sha256>/<directory>/, the immutable path the mirror writes"
  },
  {
@@ -68796,7 +68796,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "m.files?.length ? m.files : [null]",
   "replace": "m.files || []",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k models_genai_usage",
   "why": "a GenAI entry without files would pass with nothing checked"
  },
  {
@@ -74812,7 +74812,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "return cats >= CATS ? null",
   "replace": "return cats >= 1 ? null",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k inference_cats",
   "why": "one cat is what a detector that lost its second box finds; the parity bar is two"
  },
  {
@@ -74820,7 +74820,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "const thrown = m.result?.exceptionDetails;",
   "replace": "const thrown = null;",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k inference_hook_error",
   "why": "a worker that cannot load ORT Web rejects the hook; its error is the one line that says why"
  },
  {
@@ -74828,7 +74828,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "return res?.text === task.want ? null",
   "replace": "return res?.text ? null",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k inference_decode",
   "why": "any text is not decoding: only defg proves the model ran on the live origin"
  },
  {
@@ -74836,7 +74836,7 @@
   "target": "linux/scripts/check-live-site.js",
   "find": "return await Promise.race([self[hook](req), late]);",
   "replace": "return await self[hook](req);",
-  "test": "bash linux/scripts/tests/test-check-live-site.sh",
+  "test": "bash linux/scripts/tests/test-check-live-site.sh -k inference_hang",
   "why": "a hook that never answers must fail its task, not stall the job until Chrome gives up"
  },
  {
@@ -75798,5 +75798,69 @@
   "replace": "for ($attempt = 1; $attempt -le 1; $attempt++) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
   "why": "a refused clone is often transient; one attempt turns a GitLab hiccup into a red Windows lane"
+ },
+ {
+  "id": "docs-site.ort-web-runtime-required",
+  "target": "linux/scripts/lib/stage-ort-web.py",
+  "find": "    if flavor in FACTORY_FLAVORS and runtime is None:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-stage-ort-web.sh",
+  "why": "an asyncify or jspi build without its runtime receipt is refused"
+ },
+ {
+  "id": "docs-site.ort-web-core-no-runtime",
+  "target": "linux/scripts/lib/stage-ort-web.py",
+  "find": "    if flavor not in FACTORY_FLAVORS and \"runtime\" in phase:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-stage-ort-web.sh",
+  "why": "a cpu or jsep build whose receipt names a runtime receipt is refused"
+ },
+ {
+  "id": "pre-commit.changed-line-selects",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "return any(line in changed for line in range(first, last + 1))",
+  "replace": "return True",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "an entry whose edit touches no changed line must not be sampled"
+ },
+ {
+  "id": "pre-commit.changed-line-not-the-whole-file",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "return any(line in changed for line in range(first, last + 1))",
+  "replace": "return bool(changed)",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a change elsewhere in a file must not sample every entry that file holds"
+ },
+ {
+  "id": "pre-commit.unplaceable-is-sampled",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "if len(hits) != 1:\n        return True",
+  "replace": "if len(hits) != 1:\n        return False",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "an entry the hook cannot place on one line is sampled, so the gate refuses it instead of passing it"
+ },
+ {
+  "id": "pre-commit.span-runs-to-the-last-line",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "last = text.count(\"\\n\", 0, hits[0] + len(find) - 1) + 1",
+  "replace": "last = first",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a multi-line find is placed on every line it spans, not only on its first"
+ },
+ {
+  "id": "pre-commit.plan-reads-the-commit-index",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "env[\"GIT_INDEX_FILE\"] = index",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "commit -a stages into a temporary index; the plan has to read the one GIT_INDEX_FILE names"
+ },
+ {
+  "id": "pre-commit.crlf-find-is-adjusted",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "find = find.replace(\"\\n\", \"\\r\\n\")",
+  "replace": "find = find",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a CRLF file holds its multi-line finds with CRLF ends; without the adjustment they never place"
  }
 ]
