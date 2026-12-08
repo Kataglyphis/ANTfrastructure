@@ -42,6 +42,9 @@
 - `python_app_deb_dynsym.py` is in the media and package images beside the DEB scanner. The scanner imported it
   from 2026-12-07 and no image copied it, so both stages failed on import. `test-image-script-imports.sh` now
   checks that every top-level sibling import of a copied or mounted script ships beside it.
+- The import test has no shebang: its wrapper runs it with python3, and ruff's EXE001 rejects a shebang on a file that is not executable.
+- The runtime repair profile pins the reviewed bytes of `linux/Dockerfile.package`. The dynsym COPY changed them, so the pin
+  is rebound to the reviewed bytes and `gpu-source-profile` passes on develop again.
 
 ## 2026-12-08 — Stager runtime receipts, the onnxinference smoke, GenieX, and two closures
 
@@ -50,6 +53,10 @@
 - CON301 (Linux part): GenieX CLI 0.12.2, CPU build, sha256-pinned in the arm64 wrapper image, with its licence record and a static install test.
 - CON280: the three ONNX Runtime mirror repositories exist and are public, and each holds its pinned commit. `onnxruntime-genai` also has tag `v0.19.0`. `onnxruntime` has `v1.31.1` at the pin, created by hand; its first push was rejected by the server, and a batched retry filled it.
 - CON263, harness in source (open): `linux/scripts/local-proof/bench-torch-cpu.py` times numpy and torch matmul and torch conv2d on pinned, idle cores, and refuses any torch but the `versions.env` pin. The reference run and the chain-torch run are open.
+- CON104, Linux part (open): `packaging/app.json`'s `flet_client` key bundles the image's Flet desktop client with its licence texts. The GTK 3 closure ships with its LGPL-2, LGPL-2.1 and LGPL-3 texts and the four GSettings schemas. The licence notes in the footers and `docs/third-party-licenses.md` now say so. Open: gdk-pixbuf loaders, a display start, an image build, the Windows side.
+- CON104, GCC libraries: the GTK closure's notices name the GPL-2 and GPL-3 texts and the GCC Runtime Library
+  Exception 3.1, cut from the copyright file. `verify` refuses a copyright that names the exception without its
+  text, and a bare GPL mention with no version.
 - CON345: the pre-commit mutation sample is chosen by the staged changed lines, not by target file. A mutant is sampled when its `find` lies on a changed line; the cap (16) and the newest-first order are unchanged. Six hook mutants added.
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
@@ -65,6 +72,16 @@
   the 27 as one 1635 s command on that shard; now they spread over six shards.
 - `mutation-costs.json` drops the whole-suite row and adds 19 measured rows (median of three runs). Refresh them from
   a green CI log ([the shard plan](docs/code-quality-tooling.md#the-shard-plan)).
+
+## 2026-12-08 — The riscv64 default refusal is withdrawn; media keeps sdk (CON70, owner decision)
+
+- `default_handoff_profile.py`, `default_media_launch.py`: no riscv64 refusal. riscv64 default Media selects on the
+  SDK parent, as amd64 and arm64 do; `webgpu_media_lanes.py` expects `sdk` for every default lane.
+- `stage-defs.sh`: `CROSS_STAGE_PARENT_ARCH_MAP` is empty again. riscv64 media's parent is `sdk`; `flutter` stands
+  beside media on riscv64.
+- `test-default-handoff.sh` asserts the default Media export parent on amd64, arm64 and riscv64, which is what the
+  `default-handoff-sdk-parent` mutant changes.
+- Not proven: no engine build and no chain run. The riscv64 default Media no longer waits for a flutter parent proof.
 
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 

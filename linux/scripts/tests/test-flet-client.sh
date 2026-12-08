@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CON102's Flet client: the source pin, the core-only trim, the committed pub lock, the installer and the image wiring.
+# CON102's Flet client: the source pin, the core-only trim, the committed pub lock, the installer, its licence record and the image wiring; not covered: the real flutter build's NOTICES.Z, which a fake writes here.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -111,6 +111,7 @@ t_assert_eq 0 "$(grep -cE '^  flet_(ads|audio|charts|map|video|webview|secure_st
 _FIX="${_W}/fix"
 mkdir -p "${_FIX}" "${_W}/src/flet-1.1.4/packages/flet" "${_W}/flutter/bin/cache"
 _client "${_W}/src/flet-1.1.4/client"
+printf 'Apache fixture\n' > "${_W}/src/flet-1.1.4/LICENSE"
 tar -czf "${_FIX}/v1.1.4.tar.gz" -C "${_W}/src" flet-1.1.4
 t_fake_curl "${_W}/fakebin"
 printf '{"frameworkVersion": "3.50.2"}\n' > "${_W}/flutter/bin/cache/flutter.version.json"
@@ -119,8 +120,8 @@ cat > "${_W}/flutter/bin/flutter" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${FAKE_FLUTTER_LOG}"
 case "$2 $3" in
-  "build linux") mkdir -p build/linux/x64/release/bundle/lib && cp "${FAKE_FLET_ELF}" build/linux/x64/release/bundle/flet ;;
-  "build web") mkdir -p build/web && printf wasm > build/web/main.dart.wasm && printf html > build/web/index.html ;;
+  "build linux") mkdir -p build/linux/x64/release/bundle/lib build/linux/x64/release/bundle/data/flutter_assets && cp "${FAKE_FLET_ELF}" build/linux/x64/release/bundle/flet && printf 'notices\n' > build/linux/x64/release/bundle/data/flutter_assets/NOTICES.Z ;;
+  "build web") mkdir -p build/web && { [ -n "${FAKE_NO_WASM:-}" ] || printf wasm > build/web/main.dart.wasm; } && printf html > build/web/index.html ;;
 esac
 EOF
 chmod +x "${_W}/flutter/bin/flutter"
@@ -132,7 +133,7 @@ chmod +x "${_W}/x86.elf"
 _fc_run() {
   rm -rf "${_W:?}/out" "${_W}/flutter.log"
   env -i PATH="${_W}/fakebin:/usr/bin:/bin" HOME="${_W}" FAKE_CURL_ROOT="${_FIX}" FAKE_CURL_KEY=basename \
-    FAKE_FLUTTER_LOG="${_W}/flutter.log" FAKE_FLET_ELF="${_W}/x86.elf" FC_ARCH="$1" RUNTIME_UID="$(id -u)" \
+    FAKE_FLUTTER_LOG="${_W}/flutter.log" FAKE_FLET_ELF="${_W}/x86.elf" FAKE_NO_WASM="${FAKE_NO_WASM:-}" FC_ARCH="$1" RUNTIME_UID="$(id -u)" \
     VERSIONS_ENV="${_W}/fc.env" FLUTTER_ROOT="${_W}/flutter" FLET_CLIENT_DIR="${_W}/out" bash "${FC}" 2>&1
   echo "RC=$?"
 }
@@ -144,11 +145,45 @@ t_assert_contains "${_OUT}" "RC=0"
 t_assert_contains "${_OUT}" "OK: Flet client flet=1.1.4 flutter=3.50.2 extensions=none on amd64"
 t_assert_eq "flet=1.1.4 flutter=3.50.2 extensions=none" "$(cat "${_W}/out/BUILD")"
 t_assert_ok test -x "${_W}/out/linux/flet"
+t_assert_eq "Apache fixture" "$(cat "${_W}/out/linux/licenses/flet-LICENSE")" "the install records Flet's LICENSE beside the client"
+t_assert_eq "notices" "$(cat "${_W}/out/linux/licenses/flutter-NOTICES.Z")" "the install records Flutter's NOTICES.Z beside it"
+t_assert_eq 2 "$(tail -n +2 "${_W}/out/linux/licenses/notices.tsv" | grep -c .)" "the manifest holds one row per text"
+t_assert_eq "$(sha256sum < "${_W}/out/linux/licenses/flet-LICENSE" | cut -d' ' -f1)" "$(head -n 2 "${_W}/out/linux/licenses/notices.tsv" | tail -n 1 | cut -f1)" "the manifest's first row is the LICENSE's sha256"
 t_assert_ok test -s "${_W}/out/web/main.dart.wasm"
 t_assert_ok cmp -s "${LOCK}" "${_W}/out/pubspec.lock"
 t_assert_eq "--suppress-analytics pub get --enforce-lockfile
 --suppress-analytics build linux --release
 --suppress-analytics build web --wasm --release" "$(cat "${_W}/flutter.log")" "pub may not re-resolve past the lock (mutation)"
+
+t_case "the licence record names the archive's LICENSE and the build's NOTICES.Z, and refuses either missing"
+_LR="${_W}/licrec"
+rm -rf "${_LR}"
+mkdir -p "${_LR}/work" "${_LR}/client/data/flutter_assets"
+printf 'notices\n' > "${_LR}/client/data/flutter_assets/NOTICES.Z"
+_OUT="$(bash -c 'source "$1" && fc_record_licenses "$2" "$3"' _ "${FC}" "${_LR}/work" "${_LR}/client" 2>&1)"; _RC=$?
+t_assert_eq 1 "${_RC}" "no LICENSE in the archive is refused"
+t_assert_contains "${_OUT}" "the Flet source archive has no LICENSE"
+t_assert_ok test ! -e "${_LR}/client/licenses/notices.tsv"
+printf 'Apache fixture\n' > "${_LR}/work/LICENSE"
+rm "${_LR}/client/data/flutter_assets/NOTICES.Z"
+_OUT="$(bash -c 'source "$1" && fc_record_licenses "$2" "$3"' _ "${FC}" "${_LR}/work" "${_LR}/client" 2>&1)"; _RC=$?
+t_assert_eq 1 "${_RC}" "no NOTICES.Z in the build is refused"
+t_assert_contains "${_OUT}" "flutter build linux left no flutter_assets/NOTICES.Z"
+: > "${_LR}/client/data/flutter_assets/NOTICES.Z"
+_OUT="$(bash -c 'source "$1" && fc_record_licenses "$2" "$3"' _ "${FC}" "${_LR}/work" "${_LR}/client" 2>&1)"; _RC=$?
+t_assert_eq 1 "${_RC}" "an empty NOTICES.Z is refused too"
+t_assert_contains "${_OUT}" "flutter build linux left no flutter_assets/NOTICES.Z"
+printf 'notices\n' > "${_LR}/client/data/flutter_assets/NOTICES.Z"
+_OUT="$(bash -c 'source "$1" && fc_record_licenses "$2" "$3"' _ "${FC}" "${_LR}/work" "${_LR}/client" 2>&1)"; _RC=$?
+t_assert_eq 0 "${_RC}" "both present: the record is written"
+t_assert_eq "Apache fixture" "$(cat "${_LR}/client/licenses/flet-LICENSE")" "Flet's LICENSE is copied beside the client"
+t_assert_eq 3 "$(grep -c . "${_LR}/client/licenses/notices.tsv")" "the manifest has a header and one row per text"
+
+t_case "a web build that leaves no main.dart.wasm fails the install before anything is recorded"
+_OUT="$(FAKE_NO_WASM=1 _fc_run amd64)"
+t_assert_contains "${_OUT}" "flutter build web left no main.dart.wasm"
+t_assert_contains "${_OUT}" "RC=1"
+t_assert_ok test ! -e "${_W}/out/BUILD"
 
 t_case "a desktop client of another arch fails the install (mutation)"
 _OUT="$(_fc_run arm64)"
