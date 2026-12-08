@@ -374,22 +374,22 @@ check_ffmpeg() {
 check_flutter() {
   local image_tag="$1"
   local target_arch="$2"
-  local pin machine out
+  local pin pinname machine out pin_ok=0
   echo "--- Functional: flutter SDK ---"
-  if [ "${target_arch}" = "riscv64" ]; then
-    if _rt_run bash -lc 'command -v flutter >/dev/null 2>&1'; then
-      fail "flutter present on riscv64 — upstream ships no riscv64 SDK; the image must not advertise it"
-    else
-      pass "flutter honestly absent on riscv64 (upstream unsupported)"
-    fi
-    echo ""
-    return 0
-  fi
-  pin="$(_rt_versions_env_pin FLUTTER_VERSION)"
+  # riscv64 has no release to pin: its SDK is the FLUTTER_RISCV64_MAIN_COMMIT checkout.
+  if [ "${target_arch}" = "riscv64" ]; then pinname=FLUTTER_RISCV64_MAIN_COMMIT; else pinname=FLUTTER_VERSION; fi
+  pin="$(_rt_versions_env_pin "${pinname}")"
   machine="$(smoke_elf_machine_grep "${target_arch}")"
-  out="$(_rt_run_optional --network none bash -lc 'flutter --suppress-analytics --version 2>&1 | grep -m1 -E "^Flutter "; LC_ALL=C readelf -h /opt/flutter/bin/cache/dart-sdk/bin/dart 2>&1 | grep -m1 Machine; for d in /opt/flutter/bin/cache /opt/flutter/packages/flutter_tools/.dart_tool; do [ -w "$d" ] || printf "UNWRITABLE %s\n" "$d"; done; find /opt/flutter ! -user "$(id -u)" -printf "FOREIGN %p\n" 2>/dev/null | head -3')"
-  if ! _smoke_runtime_pin_matches "${out}" Flutter "${pin}"; then
-    fail "flutter does not run offline as the image user, or is not FLUTTER_VERSION=${pin:-?} (${target_arch}): $(printf '%s' "${out}" | head -1)"
+  out="$(_rt_run_optional --network none bash -lc '[ -x /opt/flutter/bin/flutter ] || printf "MISSING %s\n" /opt/flutter/bin/flutter; /opt/flutter/bin/flutter --suppress-analytics --version 2>&1 | grep -m1 -E "^Flutter "; LC_ALL=C readelf -h /opt/flutter/bin/cache/dart-sdk/bin/dart 2>&1 | grep -m1 Machine; for d in /opt/flutter/bin/cache /opt/flutter/packages/flutter_tools/.dart_tool; do [ -w "$d" ] || printf "UNWRITABLE %s\n" "$d"; done; find /opt/flutter ! -user "$(id -u)" -printf "FOREIGN %p\n" 2>/dev/null | head -3; /opt/flutter/bin/flutter --suppress-analytics --version --machine 2>/dev/null | grep -m1 frameworkRevision')"
+  if [ "${target_arch}" = "riscv64" ]; then
+    if [ -n "${pin}" ] && grep -qF -- "${pin}" <<<"${out}"; then pin_ok=1; fi
+  elif _smoke_runtime_pin_matches "${out}" Flutter "${pin}"; then
+    pin_ok=1
+  fi
+  if grep -q '^MISSING ' <<<"${out}"; then
+    fail "flutter is missing from /opt/flutter on ${target_arch}: the image must ship the SDK"
+  elif [ "${pin_ok}" != 1 ]; then
+    fail "flutter does not run offline as the image user, or is not ${pinname}=${pin:-?} (${target_arch}): $(printf '%s' "${out}" | head -1)"
   elif ! grep -qF "${machine}" <<<"${out}"; then
     fail "the cached Dart SDK is not ${machine} on ${target_arch}: $(printf '%s\n' "${out}" | sed -n 2p) -- bootstrapped on the wrong arch"
   elif grep -q '^UNWRITABLE ' <<<"${out}"; then

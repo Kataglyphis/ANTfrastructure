@@ -14,7 +14,7 @@ where it matters. A fully emulated riscv64 build was rejected: QEMU riscv64 meas
 puts the C++ repos past GitHub's 6 h job limit.
 
 Consumers: OxidANT (the pilot), AccelerANTgine, BeschleunigerBallett. OmniAccelerANT waits:
-the riscv64 image carries no Flutter SDK.
+riscv64 Flutter is unproven.
 
 ## The pieces
 

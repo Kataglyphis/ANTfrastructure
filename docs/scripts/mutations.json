@@ -1234,8 +1234,8 @@
  {
   "id": "flutter.smoke-offline",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "out=\"$(_rt_run_optional --network none bash -lc 'flutter --suppress-analytics --version",
-  "replace": "out=\"$(_rt_run_optional bash -lc 'flutter --suppress-analytics --version",
+  "find": "out=\"$(_rt_run_optional --network none bash -lc '[ -x /opt/flutter/bin/flutter ]",
+  "replace": "out=\"$(_rt_run_optional bash -lc '[ -x /opt/flutter/bin/flutter ]",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "online, a bare SDK bootstraps itself during the smoke and passes; the shipped property is that it works without a network"
  },
@@ -4446,6 +4446,22 @@
   "replace": "    riscv64:esp32) return 0 ;;\n    riscv64:flutter-owner) return 0 ;;\n",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the riscv64 image measures 0 foreign-owned paths, so the row PASSES; exempting it would let CC1 defect 4 ship green on that arch"
+ },
+ {
+  "id": "smoke.check-flutter-riscv64-early-return",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  echo \"--- Functional: flutter SDK ---\"\n",
+  "replace": "  echo \"--- Functional: flutter SDK ---\"\n  if [ \"${target_arch}\" = \"riscv64\" ]; then\n    if _rt_run bash -lc 'command -v flutter >/dev/null 2>&1'; then\n      fail \"flutter present on riscv64: the image must not advertise it\"\n    else\n      pass \"flutter honestly absent on riscv64 (upstream unsupported)\"\n    fi\n    echo \"\"\n    return 0\n  fi\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the riscv64 arm returned early, so an SDK that was absent passed; the probe must fail it"
+ },
+ {
+  "id": "smoke.check-flutter-riscv64-pin-any-commit",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    if [ -n \"${pin}\" ] && grep -qF -- \"${pin}\" <<<\"${out}\"; then pin_ok=1; fi\n",
+  "replace": "    pin_ok=1\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an SDK at any commit passed the riscv64 pin, so a stale or foreign checkout would ship green"
  },
  {
   "id": "probe.contract-exempt-fact-per-row",

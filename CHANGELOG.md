@@ -122,6 +122,14 @@
   `default-handoff-sdk-parent` mutant changes.
 - Not proven: no engine build and no chain run. The riscv64 default Media no longer waits for a flutter parent proof.
 
+## 2026-12-08 — `check_flutter` probes the riscv64 SDK (CON70)
+
+- The riscv64 arm of `check_flutter` no longer returns early. It requires `/opt/flutter/bin/flutter`, runs it offline as the image user, and matches the `frameworkRevision` it reports to `FLUTTER_RISCV64_MAIN_COMMIT`. The Dart SDK must be RISC-V, and `bin/cache` and `.dart_tool` must be writable and not foreign-owned.
+- `FLUTTER_VERSION` does not apply on riscv64: it pins the 3.50.2 release for amd64 and arm64, while riscv64 builds the main commit (`versions.env`). There is no version exception.
+- The probe calls the SDK by path, because riscv64 gets no `/etc/profile.d/flutter.sh`.
+- Regression: `runtime-boot-cases.sh` stubs the riscv64 probe. Mutation rows `smoke.check-flutter-riscv64-early-return` and `smoke.check-flutter-riscv64-pin-any-commit` bite.
+- **Unproven:** no riscv64 image exists here. Only a chain run proves that `flutter --version --machine` reports the commit on that SDK, and that the probe passes.
+
 ## 2026-12-08 — The riscv64 flutter stage hands over the SDK; the engine DEPS gate (CON70, step 3)
 
 - `flutter-owner`: the riscv64 flutter stage runs `chown -R` on `/opt/flutter` in the RUN that builds it. The image was wrong, not the row.

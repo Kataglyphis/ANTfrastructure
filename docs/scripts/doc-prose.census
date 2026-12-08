@@ -32,8 +32,8 @@ docs/amd64-x86-64-v3-baseline.md | avg-sentence | 15.8
 docs/amd64-x86-64-v3-baseline.md | long-share | 9.1
 docs/amd64-x86-64-v3-baseline.md | ids-per-k | 3.0
 docs/amd64-x86-64-v3-baseline.md | bold-per-k | 13.0
-docs/artifact-copy-completeness.md | avg-sentence | 24.6
-docs/artifact-copy-completeness.md | long-share | 30.4
+docs/artifact-copy-completeness.md | avg-sentence | 24.3
+docs/artifact-copy-completeness.md | long-share | 30.0
 docs/artifact-copy-completeness.md | ids-per-k | 4.5
 docs/artifact-copy-completeness.md | bold-per-k | 9.0
 docs/branch-and-release-strategy.md | avg-sentence | 18.8
@@ -129,8 +129,8 @@ docs/image-acceptance.md | long-share | 2.6
 docs/image-acceptance.md | ids-per-k | 1.4
 docs/image-acceptance.md | bold-per-k | 0.0
 docs/image-decisions.md | avg-sentence | 18.2
-docs/image-decisions.md | long-share | 11.5
-docs/image-decisions.md | ids-per-k | 31.6
+docs/image-decisions.md | long-share | 11.4
+docs/image-decisions.md | ids-per-k | 31.5
 docs/image-decisions.md | bold-per-k | 6.3
 docs/index.rst | avg-sentence | 12.3
 docs/index.rst | long-share | 0.0
