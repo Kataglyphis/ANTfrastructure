@@ -159,6 +159,45 @@ No `sudo`; installs to `~/.local/share/geniex` with a launcher in
 `~/.local/bin`. Verify the installer's SHA256 sidecar is checked before use
 (it is — Qualcomm ships a `.sha256` and the installer verifies it).
 
+### Shipped in the ARM64 images (CON301)
+
+The arm64 runtime image installs one pinned GenieX release, `GENIEX_VERSION` in
+`linux/scripts/01-core/tool-pins.env` (v0.12.2 at this writing). The Windows ARM64
+setup is pinned in the same block. Each artifact is checked against its pinned SHA256
+before anything runs:
+
+| Artifact | Installed as | SHA256 |
+| --- | --- | --- |
+| `geniex-cli-linux-arm64-cpu-v0.12.2.tar.gz` | `/opt/geniex/v0.12.2`, launcher `/usr/local/bin/geniex` (`linux/scripts/06-packaging/install-geniex.sh`) | `c23d337d3e32185d42f60e3973bed82a5bf61bfb07cf50339800463af6ceaa10` |
+| `geniex-cli-setup-windows-arm64-v0.12.2.exe` | silent Inno Setup run (`windows/scripts/host/Install-GeniexCli.ps1`) | `41828083238102bba9758352b262959d672e8d420d982e527df484c2a585c82a` |
+
+**Why the CPU build.** The full `geniex-cli-linux-arm64-v0.12.2.tar.gz` (123 MB) adds
+`qairt/` (the QAIRT runtime and the Hexagon HTP libraries) and the `libggml-htp-*.so`
+plugins. Qualcomm's terms for those binaries are not in the release and are not recorded
+here. Shipping them in an image is the owner's decision.
+
+**Licence and notices.** The licence is BSD 3-Clause, `Copyright (c) 2024-2026, Qualcomm
+Technologies, Inc. and/or its subsidiaries`. The repository's `NOTICE` lists the third-party
+components, among them llama.cpp and ggml (MIT). Neither Linux release tarball carries a
+`LICENSE` or `NOTICE`. The image therefore copies both, pinned as `GENIEX_LICENSE_SHA256` and
+`GENIEX_NOTICE_SHA256` from the tag, into `/usr/local/share/doc/geniex/` and beside the
+binary. The BSD clause asks the distributor of the binary to reproduce the notice and the
+licence text. The Windows installer is Inno Setup 6.7.0. Its file list was not read here,
+because innoextract 1.9 cannot open that setup data version, so the notices it installs are
+unknown until a Windows host lists the installed tree.
+
+**Launcher.** The binary's RUNPATH has no `$ORIGIN` entry, so the launcher sets
+`LD_LIBRARY_PATH` to the install directory, as the release's own `install.sh` does. GenieX
+keeps its model cache under `$HOME/.cache/geniex`, so `HOME` must be set.
+
+**Bumping.** The version and its four digests move together, by hand: download each asset,
+run `sha256sum`, and compare the result with the digest the release lists. `bump_versions.py`
+lists `GENIEX_VERSION` as standalone, so no tool moves them for you.
+
+**Not proved yet.** No arm64 host has built the image or run `geniex --version`, so the arm64
+smoke is unverified. The Compose endpoint in `linux/llm-stack` and the NPU path need the owner's
+stack and hardware. This change does not touch either.
+
 ## First-run chipset (headless)
 
 `geniex pull` fails on a fresh install with

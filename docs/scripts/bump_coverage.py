@@ -58,6 +58,7 @@ STANDALONE: dict[str, str] = {
     "ORT_OPENVINO_EP_VERSION": "the plugin's tag, coupled to OPENVINO_VERSION and the chain ORT",
     "INTEL_NPU_DRIVER_VERSION": "the release asset name carries a build id no feed reports",
     "ESP_WHO_COMMIT": "ESP-WHO tags no releases; the owner picks the commit",
+    "GENIEX_VERSION": "GenieX release tag; its four SHA256s (CPU tarball, Windows setup, LICENSE, NOTICE) move with it by hand",
 }
 
 ONE_CALL = ("renovate", "bump", "bump extra")

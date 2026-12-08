@@ -191,6 +191,11 @@ COPY --chmod=755 linux/scripts/06-packaging/install-lint-tools.sh /opt/scripts/p
 LABEL kataglyphis.step=lint-tools
 RUN --mount=type=secret,id=asset_mirror,required=false bash /opt/scripts/packaging/install-lint-tools.sh
 
+# The GenieX CLI on arm64 (CON301): the pinned CPU build with its LICENSE and NOTICE, each SHA-verified; the other arches skip. docs/geniex-local-ai-setup.md#shipped-in-the-arm64-images-con301
+COPY --chmod=755 linux/scripts/06-packaging/install-geniex.sh /opt/scripts/packaging/install-geniex.sh
+LABEL kataglyphis.step=geniex
+RUN --mount=type=secret,id=asset_mirror,required=false bash /opt/scripts/packaging/install-geniex.sh
+
 # A cross-built X.Yt names the toolchain stage's <triplet>-ar, which this image has only on PATH. docs/consumer-image-contract.md#the-free-threaded-python
 COPY --chmod=755 linux/scripts/06-packaging/free-threaded-sysconfig-tools.py /opt/scripts/packaging/free-threaded-sysconfig-tools.py
 LABEL kataglyphis.step=free-threaded-sysconfig
