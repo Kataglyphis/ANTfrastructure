@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Does not cover imports inside functions, sys.path edits, or stages beyond the two Dockerfiles.
 """A copied or mounted script's top-level sibling imports must ship beside it in the image."""
 

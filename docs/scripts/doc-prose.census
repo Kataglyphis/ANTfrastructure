@@ -184,10 +184,10 @@ docs/project-info.md | avg-sentence | 18.8
 docs/project-info.md | long-share | 11.9
 docs/project-info.md | ids-per-k | 4.0
 docs/project-info.md | bold-per-k | 9.0
-docs/python-app-bundles.md | avg-sentence | 16.4
-docs/python-app-bundles.md | long-share | 4.6
-docs/python-app-bundles.md | ids-per-k | 2.8
-docs/python-app-bundles.md | bold-per-k | 6.4
+docs/python-app-bundles.md | avg-sentence | 16.1
+docs/python-app-bundles.md | long-share | 4.3
+docs/python-app-bundles.md | ids-per-k | 2.7
+docs/python-app-bundles.md | bold-per-k | 6.1
 docs/python-ci.md | avg-sentence | 19.3
 docs/python-ci.md | long-share | 13.1
 docs/python-ci.md | ids-per-k | 5.1
