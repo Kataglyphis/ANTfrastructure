@@ -513,6 +513,8 @@ requirements file whose hashes do not match, so the version is not moved on
 its own
 ```
 
+**Owner exception (recorded in CHANGELOG.md).** `linux/scripts/06-packaging/flet-build.requirements.txt` was re-locked once with uv 0.13.7 for flet-cli 1.1.4. The command is `uv pip compile --generate-hashes --universal --python-version 3.14 --no-header --no-annotate`. The lock has 39 entries, up from 37. Every other requirements file keeps the rule. This one keeps it after the next version move.
+
 ### What this costs
 
 **PyYAML is now required** to write a YAML manifest — a workflow, a pubspec, a

@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — flet-build.requirements.txt re-locked with uv 0.13.7 (owner exception, CON305)
+
+- The owner allowed one re-lock of `linux/scripts/06-packaging/flet-build.requirements.txt` outside the rule in
+  `docs/dependency-updates.md`. `uv pip compile --generate-hashes --universal --python-version 3.14
+  --no-header --no-annotate` on `flet-cli==1.1.4` gives 39 entries; the file had 37.
+- Changed: `idna` 3.20 to 3.21, `python-slugify` 9.2.0 to 9.2.1, `colorama` 0.4.6 and `typing-extensions` 4.16.0 added.
+- Gates: `test-flet-build.sh` (75 assertions), the bump suites and the doc gates.
+
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 
 - `stage-defs.sh`: `flutter` joins the default chain after `sdk` and runs on riscv64 only (`CROSS_STAGE_ARCHES`).
