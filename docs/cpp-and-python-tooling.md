@@ -409,8 +409,8 @@ The extractor's file list has TWO halves, and each is now pinned separately:
 `python-lint.embedded-file-discovery`, which NARROWS the find rather than deleting
 it) and `find linux/host-config/git-hooks -type f` (the git-hook cases plus
 `python-lint.hook-half-of-discovery`). The second half exists because a git hook
-cannot carry a `.sh` suffix; the pre-commit hook's `_mutation_plan` is ~15 lines of
-embedded Python that would silently leave the gate if that half were dropped.
+cannot carry a `.sh` suffix; the pre-commit hook's `_mutation_plan` embeds Python that would silently
+leave the gate if that half were dropped.
 `tests/test-python-lint-gate.sh` asserts on the mapped-back shell file and line
 (`linux/host-config/git-hooks/pre-commit:4:` = opener line 3 plus body line 1),
 not on the exit code, so

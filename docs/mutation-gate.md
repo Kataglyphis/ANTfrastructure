@@ -70,7 +70,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **9461 entries** over **1131 distinct test commands**; both digits are
+manifest holds **9469 entries** over **1149 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -415,19 +415,20 @@ Two things were wrong, and both are fixed in the hook, not in the gate:
 since `origin/main`*. Those are PUSH semantics. In a pre-commit hook they mean
 every commit of a batch re-pays for all the commits before it, so the tenth
 commit of a session is the most expensive one even if it touched one file. The
-hook now selects on the STAGED files alone — the same scoping it already applies
-to `shellcheck` (`--files`) and to the doc gates. `--changed` keeps its meaning
-for a by-hand proof; the pre-push hook uses `--push-range`.
+hook now selects on the STAGED changed lines, not on the staged files: an entry
+runs only when a changed line falls inside the lines its find occupies. The staged
+file list still scopes `shellcheck` (`--files`) and the doc gates. `--changed` keeps
+its meaning for a by-hand proof; the pre-push hook uses `--push-range`.
 
 **Which index.** The staged list is read once, from the index git names in
 `GIT_INDEX_FILE`. `git commit -a` and `git commit <path>` build the commit's index in a
 lock file (`index.lock`, `next-index-<pid>.lock`), and the plain index does not list
 their files yet: read from it, the staged `shellcheck`, the doc gates and the mutation
 sample saw no file and the hook said OK. The hook unsets the variable for everything it
-starts, so only that one `git diff --cached` gets the path. A list that cannot be read
-stops the commit. `tests/test-precommit-hook.sh` commits for real with `-a`, with a path
-and plain; recipes `pre-commit.commit-a-reads-its-own-index` and
-`pre-commit.unreadable-index-stops`.
+starts, so only the staged-list read and the plan's own `git` reads get the path. A
+list that cannot be read stops the commit. `tests/test-precommit-hook.sh` commits for
+real with `-a`, with a path and plain; recipes `pre-commit.commit-a-reads-its-own-index`,
+`pre-commit.plan-reads-the-commit-index` and `pre-commit.unreadable-index-stops`.
 
 **A host without a parser** (CON279). A mutant is parsed before its suite runs, so a host with no `pwsh`
 (a Raspberry Pi dev host) failed every PowerShell sample with `pwsh is not on PATH, so ...`. When the gate's
@@ -443,11 +444,13 @@ than a fifth of the manifest. Each entry costs one full run of its suite — 0.5
 own. No selection rule makes that both complete and fast. So the hook **samples**,
 and says so:
 
+- only entries whose find sits on a staged changed line: each is placed in the staged
+  blob, and one whose find does not occur exactly once is sampled, not skipped,
 - at most `PRECOMMIT_MUTATION_CAP` entries (default **16**; `0` = uncapped),
 - **newest first** — `mutations.json` is appended to, so the newest entries are
   the ones written in the commit being made, which are exactly the ones most
   likely never to have bitten,
-- and when it cut, it prints `SAMPLED <n> of <m> entries … NOT full coverage`.
+- and when it cut, it prints `SAMPLED <n> of <m> entries on changed lines … NOT full coverage`.
   A green hook must never imply coverage it did not pay for; that rule has cost
   this repo enough already (`## Proving a gate can go red`). `make preflight`
   and CI still run every entry.
@@ -464,6 +467,7 @@ separately.
 | mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
 | **hook, end to end** | **15.0 s** | **33.0 s** |
 
+Both columns predate the changed-line selection: they timed the by-file sample.
 Neither column is a worst case: the sample is newest-first, NOT cost-aware, so
 what it costs depends on which suite the newest matched entries belong to, not on
 how many files are staged. A one-file commit that happens to stage a *gate* script
@@ -488,10 +492,10 @@ without spending more of it. End to end the same commit is **33.0 s** at 16 and
 **29.0 s** at 6.
 
 `--print-mutation-plan <cap> <manifest> <file-of-staged-paths>` prints
-`plan <run> <matched>` and the ids, without running anything; it exists before the
-hook's `git rev-parse`, so `tests/test-precommit-hook.sh` can drive the selection
-off-target and inside the mutation gate's own throwaway copy. git never passes
-arguments to a `pre-commit` hook, so it cannot fire by accident.
+`plan <run> <matched>` and the ids, without running anything. It reads the staged
+lines from the repository it runs in, so `tests/test-precommit-hook.sh` drives it from
+a fixture repository. git never passes arguments to a `pre-commit` hook, so it cannot
+fire by accident.
 
 The suite also drives the hook END TO END — a stub `git` feeds it a staged-file
 list and a stub `verify_mutations.py` records the argv it is handed — so the

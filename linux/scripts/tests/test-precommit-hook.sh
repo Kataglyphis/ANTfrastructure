@@ -15,35 +15,119 @@ python3 - "${_work}/manifest.json" <<'PY'
 import json
 import sys
 
-hot = [{"id": f"hot.e{n:02d}", "target": "a/hot.conf", "find": "x", "replace": "y",
+hot = [{"id": f"hot.e{n:02d}", "target": "a/hot.conf", "find": f"line-{n:02d}", "replace": "x",
         "test": "true", "why": "fixture"} for n in range(10)]
-cold = [{"id": "cold.only", "target": "a/cold.conf", "find": "x", "replace": "y",
+cold = [{"id": "cold.only", "target": "a/cold.conf", "find": "cold-line", "replace": "x",
+         "test": "true", "why": "fixture"}]
+pair = [{"id": "pair.two", "target": "a/pair.conf", "find": "p-1\np-2", "replace": "x",
+         "test": "true", "why": "fixture"}]
+crlf = [{"id": "crlf.pair", "target": "a/crlf.conf", "find": "p-1\np-2", "replace": "x",
          "test": "true", "why": "fixture"}]
 with open(sys.argv[1], "w", encoding="utf-8") as fh:
-    json.dump(hot + cold, fh)
+    json.dump(hot + cold + pair + crlf, fh)
 PY
 printf 'a/hot.conf\n' > "${_work}/hot.txt"
 printf 'a/hot.conf\na/cold.conf\n' > "${_work}/both.txt"
 printf 'a/untracked-by-any-entry.conf\n' > "${_work}/none.txt"
 
-_plan() { bash "${HOOK}" --print-mutation-plan "$1" "${_work}/manifest.json" "$2"; }
+# The plan reads staged lines from a real repository, so the selection is tested on git's own diff.
+_prepo="${_work}/plan"
+_pgit() {
+  GIT_CONFIG_GLOBAL="${_work}/gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+    GIT_AUTHOR_NAME=fixture GIT_AUTHOR_EMAIL=fixture@example.invalid \
+    GIT_COMMITTER_NAME=fixture GIT_COMMITTER_EMAIL=fixture@example.invalid \
+    git -C "${_prepo}" "$@"
+}
+: > "${_work}/gitconfig"
+mkdir -p "${_prepo}/a"
+git init -q -b develop "${_prepo}"
+for _n in 00 01 02 03 04 05 06 07 08 09; do printf 'line-%s\n' "${_n}"; done > "${_prepo}/a/hot.conf"
+printf 'cold-line\n' > "${_prepo}/a/cold.conf"
+printf 'p-1\np-2\np-3\n' > "${_prepo}/a/pair.conf"
+printf 'p-1\r\np-2\r\np-3\r\n' > "${_prepo}/a/crlf.conf"
+_pgit add -A
+_pgit commit -q -m base
+t_assert_eq "base" "$(_pgit log -1 --format=%s)" "the plan repository must hold its base commit"
 
-t_case "the cap cuts the run: 10 matched entries, cap 3, three ids"
-t_assert_eq "plan 3 10" "$(_plan 3 "${_work}/hot.txt" | head -1)"
-t_assert_eq "3" "$(_plan 3 "${_work}/hot.txt" | tail -n +2 | grep -c .)"
+# <cap> <paths...>: stage the working copies, print the plan, then put the repository back.
+_plan_for() {
+  local _cap="$1"
+  shift
+  _pgit add -- "$@"
+  _pgit diff --cached --name-only --diff-filter=ACM > "${_work}/plan-staged.txt"
+  (cd "${_prepo}" && bash "${HOOK}" --print-mutation-plan "${_cap}" "${_work}/manifest.json" "${_work}/plan-staged.txt")
+  _pgit reset -q
+  _pgit checkout -q -- .
+  _pgit clean -fdq
+}
 
-t_case "the header reports MATCHED, not the cut size — the number the notice needs"
-t_assert_eq "plan 6 11" "$(_plan 6 "${_work}/both.txt" | head -1)"
+t_case "a changed line that holds an entry's find selects that entry, and only it"
+sed -i 's/^line-04$/line-04 edited/' "${_prepo}/a/hot.conf"
+_out="$(_plan_for 16 a/hot.conf)"
+t_assert_eq "plan 1 1" "$(head -1 <<<"${_out}")"
+t_assert_eq "hot.e04" "$(sed -n 2p <<<"${_out}")"
 
-t_case "newest first: the last manifest entry for a staged target runs first"
-t_assert_eq "cold.only" "$(_plan 3 "${_work}/both.txt" | sed -n '2p')"
-t_assert_eq "hot.e09" "$(_plan 3 "${_work}/both.txt" | sed -n '3p')"
+t_case "a line no entry edits selects nothing, though its file holds entries"
+sed -i '1i # a comment that edits no entry' "${_prepo}/a/hot.conf"
+_out="$(_plan_for 16 a/hot.conf)"
+t_assert_eq "plan 0 0" "$(head -1 <<<"${_out}")" "the entries moved down, and no changed line holds one"
 
-t_case "cap 0 is uncapped"
-t_assert_eq "plan 10 10" "$(_plan 0 "${_work}/hot.txt" | head -1)"
+t_case "the oldest entry of a file is sampled when its line changes, under a small cap"
+sed -i 's/^line-00$/line-00 edited/' "${_prepo}/a/hot.conf"
+_out="$(_plan_for 3 a/hot.conf)"
+t_assert_eq "plan 1 1" "$(head -1 <<<"${_out}")" "nine newer entries share the file and the cap is three"
+t_assert_eq "hot.e00" "$(sed -n 2p <<<"${_out}")"
+
+t_case "more changed-line entries than the cap: the newest are kept, newest first"
+sed -i 's/^line-0\([2-5]\)$/line-0\1 edited/' "${_prepo}/a/hot.conf"
+_out="$(_plan_for 2 a/hot.conf)"
+t_assert_eq "plan 2 4" "$(head -1 <<<"${_out}")"
+t_assert_eq "hot.e05" "$(sed -n 2p <<<"${_out}")"
+t_assert_eq "hot.e04" "$(sed -n 3p <<<"${_out}")"
+
+t_case "a multi-line find is placed on its whole span: a change to its last line selects it"
+sed -i 's/^p-2$/p-2 edited/' "${_prepo}/a/pair.conf"
+_out="$(_plan_for 16 a/pair.conf)"
+t_assert_eq "plan 1 1" "$(head -1 <<<"${_out}")"
+t_assert_eq "pair.two" "$(sed -n 2p <<<"${_out}")"
+
+t_case "a change below a multi-line find's span does not sample it"
+sed -i 's/^p-3$/p-3 edited/' "${_prepo}/a/pair.conf"
+_out="$(_plan_for 16 a/pair.conf)"
+t_assert_eq "plan 0 0" "$(head -1 <<<"${_out}")"
+
+t_case "a removed line takes its find with it: the entry is sampled, so the gate names it"
+sed -i '/^line-05$/d' "${_prepo}/a/hot.conf"
+_out="$(_plan_for 16 a/hot.conf)"
+t_assert_eq "plan 1 1" "$(head -1 <<<"${_out}")"
+t_assert_eq "hot.e05" "$(sed -n 2p <<<"${_out}")"
+
+t_case "an added line that repeats a find makes the entry ambiguous, and it is sampled"
+printf 'line-03\n' >> "${_prepo}/a/hot.conf"
+_out="$(_plan_for 16 a/hot.conf)"
+t_assert_eq "plan 1 1" "$(head -1 <<<"${_out}")"
+t_assert_eq "hot.e03" "$(sed -n 2p <<<"${_out}")"
+
+t_case "cap 0 is uncapped: every entry on a changed line runs"
+sed -i 's/^line-\(0[0-9]\)$/line-\1 edited/' "${_prepo}/a/hot.conf"
+_out="$(_plan_for 0 a/hot.conf)"
+t_assert_eq "plan 10 10" "$(head -1 <<<"${_out}")"
 
 t_case "a staged file no entry targets selects nothing"
-t_assert_eq "plan 0 0" "$(_plan 6 "${_work}/none.txt" | head -1)"
+printf 'x\n' > "${_prepo}/a/untargeted.conf"
+_out="$(_plan_for 16 a/untargeted.conf)"
+t_assert_eq "plan 0 0" "$(head -1 <<<"${_out}")"
+
+t_case "a CRLF file: a change below a multi-line find's span does not sample it"
+printf 'p-1\r\np-2\r\np-3 edited\r\n' > "${_prepo}/a/crlf.conf"
+_out="$(_plan_for 16 a/crlf.conf)"
+t_assert_eq "plan 0 0" "$(head -1 <<<"${_out}")" "an unadjusted find misses the CRLF text, so the entry would be sampled"
+
+t_case "a CRLF file: a change inside a multi-line find's span selects it"
+printf 'p-1\r\np-2 edited\r\np-3\r\n' > "${_prepo}/a/crlf.conf"
+_out="$(_plan_for 16 a/crlf.conf)"
+t_assert_eq "plan 1 1" "$(head -1 <<<"${_out}")"
+t_assert_eq "crlf.pair" "$(sed -n 2p <<<"${_out}")"
 
 _NOTICE_SRC="$(t_fn_src "${HOOK}" _mutation_notice)" || exit 1
 eval "${_NOTICE_SRC}"
@@ -241,9 +325,10 @@ cat > "${_work}/crlf-python" <<'STUB'
 python3 "$@" | sed 's/$/\r/'
 STUB
 chmod +x "${_work}/crlf-python"
-_crlf_plan="$(PREFLIGHT_PYTHON="${_work}/crlf-python" _plan 3 "${_work}/both.txt")"
+sed -i 's/^line-07$/line-07 edited/' "${_prepo}/a/hot.conf"
+_crlf_plan="$(PREFLIGHT_PYTHON="${_work}/crlf-python" _plan_for 3 a/hot.conf)"
 t_assert_eq "0" "$(printf '%s' "${_crlf_plan}" | tr -cd '\r' | wc -c | tr -d ' ')" "no carriage return survives the plan"
-t_assert_eq "plan 3 11" "$(printf '%s\n' "${_crlf_plan}" | head -1)"
+t_assert_eq "plan 1 1" "$(printf '%s\n' "${_crlf_plan}" | head -1)"
 PREFLIGHT_PYTHON="${_work}/crlf-python" _run_hook 3 "${_work}/both.txt" >/dev/null
 t_assert_eq "0" "$(tr -cd '\r' < "${_ARGV}" | wc -c | tr -d ' ')" "the gate receives ids without \r"
 
@@ -318,5 +403,15 @@ printf 'not an index\n' > "${_work}/broken-index"
 _out="$(cd "${_repo}" && GIT_INDEX_FILE="${_work}/broken-index" HOOK_TEST_ARGV="${_ARGV}" bash "${HOOK}" 2>&1 </dev/null)"
 t_assert_eq 1 "$?" "${_out}"
 t_assert_contains "${_out}" "cannot read this commit's staged files"
+
+t_case "git commit -a: a line the commit changes runs the entry that edits it, read through the commit's index"
+printf 'line-00\nline-01\nline-02\nline-03\nline-04\nline-05\nline-06\nline-07\nline-08\nline-09\n' > "${_repo}/a/hot.conf"
+_commit 0 -a -m lines
+t_assert_eq 0 "${_rc}" "${_out}"
+sed -i 's/^line-04$/line-04 edited/' "${_repo}/a/hot.conf"
+_commit 0 -a -m edit04
+t_assert_eq 0 "${_rc}" "${_out}"
+t_assert_eq "1" "$(_gate_ids)" "only the entry on the changed line runs"
+t_assert_contains "$(cat "${_ARGV}")" "hot.e04"
 
 t_summary
