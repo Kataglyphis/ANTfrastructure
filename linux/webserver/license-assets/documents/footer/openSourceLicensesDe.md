@@ -136,6 +136,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | Flutter SDK | 3.50.2 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
 | flet-cli (`flet-build`, amd64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
 | Flet desktop and web client (built from client/, amd64 and arm64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
+| GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
 | Flet's CPython for Android (amd64 image) | 3.14.10 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
 | dart-bridge for Android (amd64 image) | 1.11.0 | [github.com/flet-dev/dart-bridge](https://github.com/flet-dev/dart-bridge) | MIT |
 | python-build-standalone CPython (flet-build's host Python, amd64) | 20261026 | [github.com/astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) | PSF License (CPython) |
@@ -496,6 +497,13 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://pub.dev/>
 - **Revision:** —
 - Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
+
+### GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) — Linux Images
+
+- **Licence:** LGPL-2.1-or-later
+- **Source:** <https://archive.ubuntu.com/ubuntu/>
+- **Revision:** —
+- Unmodified Ubuntu package libgtk-3-0t64. Source: `apt-get source libgtk-3-0t64` on the matching release. Bundles copy it without its LGPL text (docs/python-app-bundles.md).
 
 ### Android Emulator (amd64) — Linux Images
 

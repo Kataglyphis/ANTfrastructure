@@ -86,9 +86,28 @@ case "${FLET_CLIENT}" in
   true|false) ;;
   *) err "app.json flet_client must be true or false" ;;
 esac
+# <dir>: the Flet client's texts, each matching its notices.tsv row, and the two the bundle must carry.
+flet_verify_licenses() {
+  local dir="$1" h s want
+  [ -f "${dir}/notices.tsv" ] || { echo "no Flet client notices at ${dir}/notices.tsv" >&2; return 1; }
+  [ -n "$(tail -n +2 "${dir}/notices.tsv")" ] || { echo "Flet client notices list no texts" >&2; return 1; }
+  while IFS=$'\t' read -r h _ _ s; do
+    if [ ! -s "${dir}/${s}" ] || [ "$(sha256sum < "${dir}/${s}" | cut -d' ' -f1)" != "${h}" ]; then
+      echo "Flet client notice ${s} does not match notices.tsv" >&2
+      return 1
+    fi
+  done < <(tail -n +2 "${dir}/notices.tsv")
+  for want in flet-LICENSE flutter-NOTICES.Z; do
+    if ! awk -F'\t' -v w="${want}" 'NR > 1 && $4 == w { found = 1 } END { exit !found }' "${dir}/notices.tsv"; then
+      echo "Flet client notices lack ${want}" >&2
+      return 1
+    fi
+  done
+}
 if [ "${FLET_CLIENT}" = true ]; then
   [ -n "${FLET_VIEW_PATH:-}" ] || err "flet_client needs FLET_VIEW_PATH, the image's Flet client (install-flet-client.sh)"
   [ -x "${FLET_VIEW_PATH}/flet" ] || err "no Flet client at ${FLET_VIEW_PATH}/flet"
+  flet_verify_licenses "${FLET_VIEW_PATH}/licenses" || err "the Flet client's licence texts do not verify"
 fi
 # One path for the bundled client: the copy, the launchers and the loader all name it.
 FLET_BUNDLE_DIR="flet-client/linux"
@@ -119,6 +138,8 @@ if [ "${FLET_CLIENT}" = true ]; then
   info "== Flet client: the image's desktop client, under ${FLET_BUNDLE_DIR}"
   mkdir -p "${BUNDLE}/${FLET_BUNDLE_DIR}"
   cp -a "${FLET_VIEW_PATH}/." "${BUNDLE}/${FLET_BUNDLE_DIR}/" || err "could not copy the Flet client from ${FLET_VIEW_PATH}"
+  flet_verify_licenses "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" || err "the copied Flet client's licence texts do not verify"
+  mkdir -p "${BUNDLE}/licenses" && mv "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" "${BUNDLE}/licenses/flet-client" || err "could not move the Flet client's licence texts to licenses/"
 fi
 
 # select_app_wheel <dir> <dist key> <arch> <abi>: the binary wheel for the runtime's ABI (or abi3), else the pure one; another ABI's binaries alone are an error.

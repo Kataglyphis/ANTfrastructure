@@ -1001,6 +1001,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://pub.dev/"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-GTK-3-libgtk-3-0t64-the-Flet-client-s-toolkit-b-f86a2890",
+      "name": "GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs)",
+      "versionInfo": "26.04",
+      "downloadLocation": "https://archive.ubuntu.com/ubuntu/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "LGPL-2.1-or-later",
+      "licenseConcluded": "LGPL-2.1-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink | Corresponding source required. Upstream: https://archive.ubuntu.com/ubuntu/"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab",
       "name": "Flet's CPython for Android (amd64 image)",
       "versionInfo": "3.14.10",
@@ -3144,6 +3157,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-a-94d73739"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-GTK-3-libgtk-3-0t64-the-Flet-client-s-toolkit-b-f86a2890"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

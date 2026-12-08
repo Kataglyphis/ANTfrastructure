@@ -72,11 +72,20 @@ flet_desktop still checks `<cwd>/build/linux` before `FLET_VIEW_PATH`. The bundl
 The loader wraps the client beside its `data/`. The ELF closure walks the client too, so the
 libraries it needs join `runtime/lib`.
 
-The value must be `true` or `false`. With `true`, an unset `FLET_VIEW_PATH`, or one without a
-`flet` executable, fails before the bundle is reset.
+The value must be `true` or `false`. With `true`, an unset `FLET_VIEW_PATH`, one without a
+`flet` executable, or licence texts that do not verify fails before the bundle is reset.
 
-Windows does not read the key yet. The bundle does not stage Flet's licence texts; see
-[third-party-licenses.md](third-party-licenses.md).
+The client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
+Flutter's `NOTICES.Z` (the pub packages' and the engine's notices) and `notices.tsv`. The manifest
+holds each text's sha256. The image writes them. The builder checks each text against its row before
+the reset and again after the copy. See [third-party-licenses.md](third-party-licenses.md).
+
+Windows refuses `"flet_client": true` before the reset. Its bundle does not carry the client.
+
+GTK 3 is a NEEDED library of the client. The ELF closure copies it and the libraries it needs into
+`runtime/lib`. At run time, GTK loads gdk-pixbuf loaders, GIO modules and GSettings schemas. No
+NEEDED entry names them, so the walk never copies them. Bundles do not yet carry the LGPL texts of
+this closure.
 
 What the app itself must do:
 

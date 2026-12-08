@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# python-app-bundle.sh's flet_client key: the copy and its refusals at the early gates, and the launcher and loader wiring; not covered: the ELF closure, bundle-loader's rewrite and a launcher's run.
+# python-app-bundle.sh's flet_client key: the copy, the licence texts and their refusals at the early gates, and the launcher and loader wiring; not covered: the ELF closure, bundle-loader's rewrite, a launcher's run, and the copy's licence check beyond its wiring.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -10,13 +10,20 @@ work="$(t_mktemp -d)"
 mkdir -p "${work}/wheels"
 : > "${work}/wheels/onnxruntime-1.0-cp315-cp315-manylinux_2_27_x86_64.whl"
 
-# _client: the image's desktop client's layout, a flet executable beside lib/ and data/.
+# _client: the image's desktop client's layout, a flet executable beside lib/ and data/, and the licence texts its manifest names.
 _client() {
-  mkdir -p "${work}/view/lib" "${work}/view/data"
+  mkdir -p "${work}/view/lib" "${work}/view/data" "${work}/view/licenses"
   printf '#!/bin/sh\n' > "${work}/view/flet"
   chmod 0755 "${work}/view/flet"
   printf 'engine\n' > "${work}/view/lib/libflutter_linux_gtk.so"
   printf 'icu\n' > "${work}/view/data/icudtl.dat"
+  printf 'Apache fixture\n' > "${work}/view/licenses/flet-LICENSE"
+  printf 'notices fixture\n' > "${work}/view/licenses/flutter-NOTICES.Z"
+  {
+    printf 'sha256\tpackage\tpath\tstored\n'
+    printf '%s\tflet\tLICENSE\tflet-LICENSE\n' "$(sha256sum < "${work}/view/licenses/flet-LICENSE" | cut -d' ' -f1)"
+    printf '%s\tflutter\tdata/flutter_assets/NOTICES.Z\tflutter-NOTICES.Z\n' "$(sha256sum < "${work}/view/licenses/flutter-NOTICES.Z" | cut -d' ' -f1)"
+  } > "${work}/view/licenses/notices.tsv"
 }
 
 # _project <extra app.json members>: a consumer project, and a bundle holding a sentinel that a refusal must leave alone.
@@ -102,5 +109,36 @@ t_case "the builder wires the export and the loader list into its launchers and 
 t_assert_grep "${SUBJECT}" '^\$\{flet_env\}$' "the launcher heredoc expands the export"
 t_assert_grep "${SUBJECT}" '^flet_env="\$\(flet_launcher_env "\$\{FLET_CLIENT\}"\)"$' "the export follows the key"
 t_assert_grep "${SUBJECT}" '"\$\{FLET_LOADER\[@\]\}"$' "bundle-loader wraps the client with the other executables"
+
+t_case "flet_client moves the client's licence texts to licenses/flet-client, once, with their manifest"
+_project ',"flet_client":true'
+_client
+_reaches_runtime "licences" FLET_VIEW_PATH="${work}/view"
+t_assert_eq "Apache fixture" "$(cat "${work}/bundle/licenses/flet-client/flet-LICENSE" 2>/dev/null)" "Flet's licence text is staged"
+t_assert_eq "notices fixture" "$(cat "${work}/bundle/licenses/flet-client/flutter-NOTICES.Z" 2>/dev/null)" "Flutter's notices are staged"
+t_assert_ok test -f "${work}/bundle/licenses/flet-client/notices.tsv"
+t_assert_ok test ! -e "${work}/bundle/flet-client/linux/licenses"
+
+t_case "a licence text that no longer matches notices.tsv is refused before the bundle is reset"
+_project ',"flet_client":true'
+_client
+printf 'tampered\n' >> "${work}/view/licenses/flet-LICENSE"
+_refused "Flet client notice flet-LICENSE does not match notices.tsv" "an altered licence text" FLET_VIEW_PATH="${work}/view"
+
+t_case "a client whose notices are missing, empty, or without a required text is refused before the bundle is reset"
+_project ',"flet_client":true'
+_client
+rm "${work}/view/licenses/notices.tsv"
+_refused "no Flet client notices at" "no manifest" FLET_VIEW_PATH="${work}/view"
+_client
+printf 'sha256\tpackage\tpath\tstored\n' > "${work}/view/licenses/notices.tsv"
+_refused "Flet client notices list no texts" "a manifest with no texts" FLET_VIEW_PATH="${work}/view"
+_client
+printf 'sha256\tpackage\tpath\tstored\n%s\tflet\tLICENSE\tflet-LICENSE\n' "$(sha256sum < "${work}/view/licenses/flet-LICENSE" | cut -d' ' -f1)" > "${work}/view/licenses/notices.tsv"
+_refused "Flet client notices lack flutter-NOTICES.Z" "a manifest without the notices" FLET_VIEW_PATH="${work}/view"
+
+t_case "the builder checks the licence texts twice: the source in the early gate, before the reset, and the copy after it"
+t_assert_grep "${SUBJECT}" '^  flet_verify_licenses "\$\{FLET_VIEW_PATH\}/licenses" \|\| err ' "the source is checked before the bundle is reset"
+t_assert_grep "${SUBJECT}" '^  flet_verify_licenses "\$\{BUNDLE\}/\$\{FLET_BUNDLE_DIR\}/licenses" \|\| err ' "the copy is checked after the copy"
 
 t_summary

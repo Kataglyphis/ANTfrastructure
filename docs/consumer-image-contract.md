@@ -1938,7 +1938,8 @@ and arm64:
 - Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
   `FLET_VIEW_PATH` set connected on Impeller.
 - An app bundle carries this client when its `packaging/app.json` sets `flet_client`
-  ([python-app-bundles.md](python-app-bundles.md#the-consumers-side-packagingappjson)).
+  ([python-app-bundles.md](python-app-bundles.md#the-consumers-side-packagingappjson)). The image's
+  `licenses/` beside the client holds Flet's LICENSE and Flutter's NOTICES.Z, with a sha256 manifest.
 
 ## The riscv64 Flutter engine
 
