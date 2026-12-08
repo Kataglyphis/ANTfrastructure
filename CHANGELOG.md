@@ -25,6 +25,7 @@
 - CON198 (CPU leg): `06-packaging/smoke-onnxinference.sh` runs real frames through the enabled `onnxinference` element on the local amd64 image, 3 of 3 frames out. It is not in a build gate yet.
 - CON301 (Linux part): GenieX CLI 0.12.2, CPU build, sha256-pinned in the arm64 wrapper image, with its licence record and a static install test.
 - CON280: the three ONNX Runtime mirror repositories exist and are public, and each holds its pinned commit. `onnxruntime-genai` also has tag `v0.19.0`. `onnxruntime` has `v1.31.1` at the pin, created by hand; its first push was rejected by the server, and a batched retry filled it.
+- CON345: the pre-commit mutation sample is chosen by the staged changed lines, not by target file. A mutant is sampled when its `find` lies on a changed line; the cap (16) and the newest-first order are unchanged. Six hook mutants added.
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
 

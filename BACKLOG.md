@@ -2990,6 +2990,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       (3) A chain and a `patch-drift` run that log `verified from https://github.com/Kataglyphis/…`.
 
 
+- [ ] **CON347 — `test-python-types.sh` runs past the pre-commit verify timeout on a loaded host** [S, ★★]. Found on
+      2026-12-08, when the changed-line sample (CON345) picked the one entry for a one-line edit to
+      `lint-python-types.sh`: the verify step ran past 300 s with no output, and the hook refused the commit. The same
+      suite passed in 357 s before that change. Left: find the stall (the suite's own time on an idle host, and whether
+      a child waits on a file or a port). Done when a one-line edit to `lint-python-types.sh` passes the hook on a loaded
+      host. The AGENTS.md rule applies: fix the suite, never raise its timeout.
+
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
       Left separately, before a release: the installer's licence wording for the end-user terms.
