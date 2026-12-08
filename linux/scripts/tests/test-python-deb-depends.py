@@ -281,6 +281,80 @@ esac''')
         subprocess.run(["patchelf", "--set-rpath", "$ORIGIN/unrelated", str(self.app)], check=True)
         self.assert_depends_on(owner, False)
 
+    def test_plugin_zlib_after_a_host_load_keeps_host_zlib(self) -> None:
+        """The program maps host zlib through a host library at startup; a plugin with a purely bundled RUNPATH then binds to that copy."""
+        real = module.ldconfig_cache()
+        zlib = real["libz.so.1"]
+        host = self.root / "host"
+        host.mkdir()
+        fixhost = host / "libfixhost.so.1"
+        source = self.root / "fixhost.c"
+        source.write_text('#include <zlib.h>\nint fixhost(void) { return zlibVersion() == 0; }\n')
+        subprocess.run(["cc", "-shared", "-fPIC", "-Wl,-soname,libfixhost.so.1", str(source), zlib, "-o", str(fixhost)], check=True)
+        plugin_source = self.root / "plugin.c"
+        plugin_source.write_text("int plugin(void) { return 1; }\n")
+        plugins = self.bundle / "plugins"
+        plugins.mkdir()
+        subprocess.run(["cc", "-shared", "-fPIC", str(plugin_source), zlib, "-Wl,-rpath,$ORIGIN/../lib",
+                        "-o", str(plugins / "libplugin.so")], check=True)
+        (self.bundle / "lib").mkdir()
+        shutil.copyfile(zlib, self.bundle / "lib/libz.so.1")
+        self.assertEqual(module.elf_search_paths(plugins / "libplugin.so", module.needed(plugins / "libplugin.so"))[0],
+                         ["$ORIGIN/../lib"], "the plugin's RUNPATH is purely bundled")
+        self.fake_tool("dpkg", f'[ "$1 $2" = "-S {fixhost}" ] && {{ echo "libfixhost1:amd64: {fixhost}"; exit 0; }}\n'
+                       f'exec "{shutil.which("dpkg")}" "$@"')
+        loaded_by_program = self.root / "loaded.c"
+        loaded_by_program.write_text("int fixhost(void); int main(void) { return fixhost(); }\n")
+        scanned = {"libfixhost.so.1": str(fixhost)}
+        info = self.root / "info"
+        info.mkdir()
+        (info / "libfixhost1.symbols").write_text("libfixhost.so.1 libfixhost1 #MINVER#\n fixhost@Base 1.0\n")
+
+        def depends() -> str:
+            module.deb_dynsym.exports.cache_clear()
+            with patch.object(module, "ldconfig_cache", return_value={**real, **scanned}), \
+                    patch.object(module.deb_symbols, "INFO_DIR", info), \
+                    patch.dict(os.environ, {"PATH": str(self.fake) + os.pathsep + os.environ["PATH"]}):
+                return module.dependencies(self.bundle)
+
+        subprocess.run(["cc", str(loaded_by_program), str(fixhost), "-o", str(self.app)], check=True)
+        self.assertIn("zlib1g", depends(), "the program maps host zlib before the bundled copy can be bound")
+        subprocess.run(["cc", str(self.root / "app.c"), "-o", str(self.app)], check=True)
+        self.assertNotIn("zlib1g", depends(), "without that load the bundled zlib is the only one a plugin binds")
+
+    def test_loader_binds_a_plugin_to_the_copy_already_mapped(self) -> None:
+        """The premise of the startup rule, with the real loader: a plugin's libz.so.1 binds to the mapped host copy, not its RUNPATH's."""
+        zlib = module.ldconfig_cache()["libz.so.1"]
+        host = self.root / "host"
+        host.mkdir()
+        fixhost = host / "libfixhost.so.1"
+        source = self.root / "fixhost.c"
+        source.write_text('#include <zlib.h>\nint fixhost(void) { return zlibVersion() == 0; }\n')
+        subprocess.run(["cc", "-shared", "-fPIC", "-Wl,-soname,libfixhost.so.1", str(source), zlib, "-o", str(fixhost)], check=True)
+        plugin_source = self.root / "plugin.c"
+        plugin_source.write_text("int plugin(void) { return 1; }\n")
+        plugin = self.root / "lib" / "libplugin.so"
+        plugin.parent.mkdir(parents=True)
+        bundled = self.bundle / "lib/libz.so.1"
+        bundled.parent.mkdir(parents=True)
+        shutil.copyfile(zlib, bundled)
+        subprocess.run(["cc", "-shared", "-fPIC", str(plugin_source), zlib, "-Wl,-rpath,$ORIGIN/../bundle/lib",
+                        "-o", str(plugin)], check=True)
+        driver = self.root / "driver.c"
+        driver.write_text('#include <dlfcn.h>\n#include <stdio.h>\n#include <string.h>\nint fixhost(void);\n'
+                          'int main(int argc, char **argv) { char line[4096]; if (fixhost() != 0 || argc != 2) return 1; '
+                          'if (!dlopen(argv[1], RTLD_NOW)) { fputs(dlerror(), stderr); return 1; } '
+                          'FILE *f = fopen("/proc/self/maps", "r"); if (!f) return 1; '
+                          'while (fgets(line, sizeof(line), f)) if (strstr(line, "libz.so")) fputs(line, stdout); return fclose(f); }\n')
+        program = self.root / "driver"
+        subprocess.run(["cc", str(driver), str(fixhost), "-ldl", f"-Wl,-rpath,{host}", "-o", str(program)], check=True)
+        environment = dict(os.environ)
+        environment.pop("LD_LIBRARY_PATH", None)
+        environment.pop("LD_PRELOAD", None)
+        mapped = subprocess.run([str(program), str(plugin)], env=environment, check=True, capture_output=True, text=True).stdout
+        self.assertIn(os.path.realpath(zlib), mapped)
+        self.assertNotIn(str(bundled), mapped, "the RUNPATH copy is never mapped: the loader matched the host SONAME")
+
     def test_untrusted_search_path_before_bundled_library_fails_closed(self) -> None:
         source = module.ldconfig_cache()["libz.so.1"]
         outside = self.root / "outside"

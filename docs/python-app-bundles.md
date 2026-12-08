@@ -486,6 +486,13 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     rather than assuming the candidate wins. A proven Python preload is already mapped; a proven
     GPU launcher path precedes RUNPATH, but an ELF's legacy RPATH precedes that environment path.
     This check does not resolve inherited RPATH or establish the owner of every external path.
+  - A host soname the process maps at startup also satisfies a later importer's copy of it, because the
+    loader matches a loaded SONAME whatever RUNPATH the importer searches (`test_loader_binds_a_plugin_to_the_copy_already_mapped`).
+    The startup set is the host needs of the bundle's executables and preloaded libraries, then each host
+    library's own needs. A non-executable bundled importer's copy of such a soname does not count, so its
+    host package is declared; the owner `libc6` is excluded because a bundled glibc is mapped first.
+    This ignores load order, which can only retain a package the bundle does not need, and it does not model
+    a host library that code loads by name with `dlopen`.
   - <a id="versioned-host-dependencies"></a>**Versioned host dependencies.** A host package gets
     `(>= N)` from the ELF version nodes that importers bound to the host need, such as
     `GLIBCXX_3.4.32` → `libstdc++6 (>= 13.1)`. `python_app_deb_symbols.py` reads N from the package's

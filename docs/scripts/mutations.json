@@ -34585,6 +34585,14 @@
   "why": "an ET_DYN position-independent executable cannot be loaded as a shared library"
  },
  {
+  "id": "packaging.python-deb-startup-soname-binds-host",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "            host = host | {soname for soname in bundled if soname in startup and soname in cache and",
+  "replace": "            host = host | {soname for soname in bundled if False and soname in startup and soname in cache and",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a plugin's bundled copy must not hide the host zlib that the program mapped at startup"
+ },
+ {
   "id": "python-ci.gpu-attempt-package-name",
   "target": ".github/workflows/python-ci-linux.yml",
   "find": "unverified-gpu-{0}-packages-linux-{1}-attempt-{2}",
@@ -37635,8 +37643,8 @@
  {
   "id": "lib.deb-symbols-host-scope-lost",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                if soname in host:\n                    nodes.setdefault(soname, set()).update(wanted)\n",
-  "replace": "                nodes.setdefault(soname, set()).update(wanted)\n",
+  "find": "            if soname in host:\n                nodes.setdefault(soname, set()).update(wanted)\n",
+  "replace": "            nodes.setdefault(soname, set()).update(wanted)\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "an ELF that gets the soname from the bundle must not raise the host package's minimum"
  },
@@ -74170,8 +74178,8 @@
  {
   "id": "lib.deb-depends-refs-unwired",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                refs.setdefault(soname, set()).update(pairs)\n",
-  "replace": "                pass\n",
+  "find": "            refs.setdefault(soname, set()).update(pairs)\n",
+  "replace": "            pass\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "the scanner must hand each importer's symbol references to the bound"
  },

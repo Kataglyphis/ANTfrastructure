@@ -745,6 +745,32 @@ def is_elf_file(path: Path) -> bool:
         return stream.read(4) == b"\x7fELF"
 
 
+def process_entry(path: Path) -> bool:
+    """A program the kernel starts (an interpreter or ET_EXEC): its DT_NEEDED entries map before any later dlopen."""
+    with path.open("rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            return False
+    elf = ElfSections(path)
+    try:
+        kind = elf.unpack("H", elf.read(16, 2))[0]
+        return elf.has_interpreter or kind == 2
+    finally:
+        elf.stream.close()
+
+
+def startup_sonames(seeds: set[str], cache: dict[str, str]) -> set[str]:
+    """Host sonames a process maps at startup: the seeds and, recursively, each host library's own DT_NEEDED entries."""
+    mapped: set[str] = set()
+    pending = list(seeds)
+    while pending:
+        soname = pending.pop()
+        if soname in mapped or soname not in cache:
+            continue
+        mapped.add(soname)
+        pending.extend(needed(Path(cache[soname])))
+    return mapped
+
+
 def dependencies(bundle: Path) -> str:
     bundle = bundle.resolve(strict=True)
     manifest = json.loads((bundle / "bundle.json").read_text(encoding="utf-8"))
@@ -759,6 +785,8 @@ def dependencies(bundle: Path) -> str:
     def walk_error(error: OSError) -> None:
         raise error
 
+    # Pass 1: each ELF's needs, split into those the loader resolves inside the bundle and those it leaves to the host.
+    records: list[tuple[Path, list[str], set[str], set[str], bool]] = []
     for root, _, files in os.walk(bundle, onerror=walk_error):
         for name in files:
             path = Path(root) / name
@@ -766,18 +794,31 @@ def dependencies(bundle: Path) -> str:
                 continue
             direct = needed(path)
             search, rpath_before_environment = elf_search_paths(path, direct)
-            host = {value for value in direct if value not in waived and
-                    not bundled_import(bundle, path, value, search, gpu_host, preloads, rpath_before_environment)}
-            imports.update(host)
-            for soname, wanted in version_needs(path).items():
-                if soname in host:
-                    nodes.setdefault(soname, set()).update(wanted)
-            for soname, pairs in deb_dynsym.host_refs(path, direct, host, cache, ElfSections).items():
-                refs.setdefault(soname, set()).update(pairs)
-                nodes.setdefault(soname, set()).update(node for _, node in pairs if node)
-            versions = glibc_versions(path, require_host=not manifest.get("glibc"))
-            if not manifest.get("glibc"):
-                glibc = max([glibc, *versions])
+            bundled = {value for value in direct if value not in waived and
+                       bundled_import(bundle, path, value, search, gpu_host, preloads, rpath_before_environment)}
+            host = {value for value in direct if value not in waived} - bundled
+            records.append((path, direct, host, bundled, process_entry(path)))
+    # Pass 2: a plugin's bundled copy never wins over a host copy that the process mapped at startup, since
+    # the loader matches an already loaded object by SONAME whatever RUNPATH a later importer searches.
+    startup_seeds: set[str] = set()
+    for path, _, host, _, entry in records:
+        if entry or (path.parent == bundle / "runtime/lib" and path.name in preloads):
+            startup_seeds |= host
+    startup = startup_sonames(startup_seeds, cache)
+    for path, direct, host, bundled, entry in records:
+        if not entry:
+            host = host | {soname for soname in bundled if soname in startup and soname in cache and
+                           package_owner(cache[soname]) != "libc6"}
+        imports.update(host)
+        for soname, wanted in version_needs(path).items():
+            if soname in host:
+                nodes.setdefault(soname, set()).update(wanted)
+        for soname, pairs in deb_dynsym.host_refs(path, direct, host, cache, ElfSections).items():
+            refs.setdefault(soname, set()).update(pairs)
+            nodes.setdefault(soname, set()).update(node for _, node in pairs if node)
+        versions = glibc_versions(path, require_host=not manifest.get("glibc"))
+        if not manifest.get("glibc"):
+            glibc = max([glibc, *versions])
     packages = resolve_packages(imports, nodes, cache, refs)
     libc = "libc6" if manifest.get("glibc") else f"libc6 (>= {glibc[0]}.{glibc[1]})"
     return ", ".join([libc] + sorted(packages))
