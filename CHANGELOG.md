@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — The media and package images ship the DEB scanner's dynsym module
+
+- `python_app_deb_dynsym.py` is in the media and package images beside the DEB scanner. The scanner imported it
+  from 2026-12-07 and no image copied it, so both stages failed on import. `test-image-script-imports.sh` now
+  checks that every top-level sibling import of a copied or mounted script ships beside it.
+
 ## 2026-12-08 — Stager runtime receipts, the onnxinference smoke, GenieX, and two closures
 
 - CON306: `stage-ort-web.py` refuses an asyncify or jspi build without its runtime receipt, and a cpu or jsep build whose receipt names one. Two mutants hold both rules.
