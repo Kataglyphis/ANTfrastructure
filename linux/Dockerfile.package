@@ -78,6 +78,11 @@ FROM artifact-source AS slang-source-src
 LABEL kataglyphis.step=slang-source-dir
 RUN mkdir -p /opt/slang-source
 
+# The empty engine store the other arches copy; riscv64 names its flutter stage instead (CON70).
+FROM artifact-source AS flutter-engine-none
+LABEL kataglyphis.step=flutter-engine-none-dir
+RUN mkdir -p /opt/flutter-engine
+
 
 FROM ${BASE_IMAGE} AS package-image
 
@@ -99,6 +104,9 @@ ARG ENABLE_ROCM_ASAN
 ARG ENABLE_DEEPSTREAM
 # Copies TensorRT's runtime .so files out of the artifact; false leaves them behind.
 ARG ENABLE_TENSORRT TENSORRT_VERSION
+# riscv64's chain passes its flutter stage for both (CON70); the other arches keep these defaults.
+ARG FLUTTER_SDK_FROM=artifact-source
+ARG FLUTTER_ENGINE_FROM=flutter-engine-none
 
 SHELL ["bash", "-lc"]
 
@@ -113,7 +121,9 @@ COPY --link --from=artifact-source /opt/acl /opt/acl
 # amd64 only, like the two above: docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin
 COPY --link --from=artifact-source /opt/openvino /opt/openvino
 # Runtime-user owned: `flutter` writes its own bin/cache. docs/artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage
-COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter
+COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=${FLUTTER_SDK_FROM} /opt/flutter /opt/flutter
+# The engine store the riscv64 Flet client builds against; empty elsewhere (install-flet-client.sh, CON70).
+COPY --link --from=${FLUTTER_ENGINE_FROM} /opt/flutter-engine /opt/flutter-engine
 # /opt/wheels is deliberately not baked here: Dockerfile.torch bind-mounts it into the one RUN that reads it.
 COPY --link --from=artifact-source /opt/vulkan /opt/vulkan
 COPY --link --from=artifact-source /opt/android-sdk /opt/android-sdk

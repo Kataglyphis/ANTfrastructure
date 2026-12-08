@@ -12,14 +12,48 @@ FC_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${FC_LOCK:=${FC_HERE}/flet-client.pubspec.lock}"
 : "${TEST_RUNTIMES_CACHE_DIR:=}"
 : "${RUNTIME_UID:=1001}"
+# The riscv64 engine store the flutter stage publishes; Google hosts no riscv64 artifacts (CON70).
+: "${FLET_ENGINE_STORE_ROOT:=/opt/flutter-engine}"
+
+# The pinned riscv64 engine's archives, under the store's flutter_infra_release/flutter/<pin>.
+fc_engine_store() { printf '%s' "${FLET_ENGINE_STORE_ROOT}/flutter_infra_release/flutter/${FLUTTER_RISCV64_MAIN_COMMIT:-}"; }
 
 # <arch>: why this image gets no client, or nothing when it gets one.
 fc_off_reason() {
-  if [ "$1" = riscv64 ]; then
-    echo "Flutter publishes no riscv64 engine (CON70)"
+  if [ "$1" = riscv64 ] && [ ! -f "$(fc_engine_store)/dart-sdk-linux-riscv64.zip" ]; then
+    echo "no riscv64 Flutter engine at $(fc_engine_store) (CON70)"
   elif [ ! -x "${FLUTTER_ROOT}/bin/flutter" ]; then
     echo "this image ships no Flutter at ${FLUTTER_ROOT}"
   fi
+}
+
+# <url>: succeeds once the mirror answers; the server binds a moment after it starts.
+fc_wait_http() {
+  local _
+  for _ in $(seq 1 50); do
+    python3 -I -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2).read()' "$1" >/dev/null 2>&1 && return 0
+    sleep 0.2
+  done
+  return 1
+}
+
+# <cmd...>: runs cmd with the riscv64 store served on loopback as the flutter tool's storage mirror at the pin.
+fc_with_engine() {
+  local port url pid rc=0
+  [ -n "${FLUTTER_RISCV64_MAIN_COMMIT:-}" ] || { echo "ERROR: no riscv64 engine pin" >&2; return 1; }
+  port="$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+  url="http://127.0.0.1:${port}"
+  python3 -I -m http.server --bind 127.0.0.1 --directory "${FLET_ENGINE_STORE_ROOT}" "${port}" >/dev/null 2>&1 &
+  pid=$!
+  if ! fc_wait_http "${url}"; then
+    kill "${pid}" 2>/dev/null || true
+    echo "ERROR: no engine mirror answered on ${url}" >&2
+    return 1
+  fi
+  ( export FLUTTER_STORAGE_BASE_URL="${url}" FLUTTER_PREBUILT_ENGINE_VERSION="${FLUTTER_RISCV64_MAIN_COMMIT}"; "$@" ) || rc=$?
+  kill "${pid}" 2>/dev/null || true
+  wait "${pid}" 2>/dev/null || true
+  return "${rc}"
 }
 
 # Both trees exist on every arch, so the image ENV never names a missing path.
@@ -109,7 +143,11 @@ main() {
   fi
   work="$(mktemp -d)"
   fc_source "${work}"
-  fc_build "${work}" "${arch}"
+  if [ "${arch}" = riscv64 ]; then
+    fc_with_engine fc_build "${work}" "${arch}"
+  else
+    fc_build "${work}" "${arch}"
+  fi
   rm -rf "${work:?}"
   # flutter fetched the Linux and web engine artifacts as root into the tree uid 1001 must own.
   find "${FLUTTER_ROOT}" ! -user "${RUNTIME_UID}" -exec chown -h "${RUNTIME_UID}:${RUNTIME_UID}" {} +

@@ -1926,10 +1926,10 @@ and arm64:
   `flet-client.pubspec.lock`, which carries a sha256 per package, and `pub get --enforce-lockfile`
   refuses anything else. When `FLET_BUILD_VERSION` or `FLUTTER_VERSION` moves, regenerate the lock
   in the image and review it: `bash install-flet-client.sh relock <out>`.
-- riscv64 builds nothing yet: both directories stay empty beside `.flet-client-off`, and the row
-  is exempt there. Flutter stable ships no riscv64 engine. Its main branch can cross-build one
-  from x64 (flutter/flutter#178712, config `ci/linux_release_riscv64`), but Google hosts no
-  artifacts, so riscv64 needs its own engine build (CON70).
+- riscv64 builds its client on the pinned engine (CON70): the package stage copies the flutter
+  stage's SDK and store, and `install-flet-client.sh` serves that store on loopback as the flutter
+  tool's mirror. Without the store both directories stay empty beside `.flet-client-off`, and the
+  row stays exempt until a riscv64 client is proved.
 - **Main until stable, riscv64 only** (owner decision). riscv64's Flutter is the main commit
   `FLUTTER_RISCV64_MAIN_COMMIT`, never a branch name; every other arch stays on `FLUTTER_VERSION`.
   The pin is `bump:hold`. `bump_versions.py`'s report row compares `FLUTTER_RISCV64_SUPPORT_COMMIT`
