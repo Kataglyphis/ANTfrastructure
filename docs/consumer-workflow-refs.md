@@ -9,7 +9,7 @@ A consumer repository gets its CI from two places. The submodule `third_party/AN
 
 ## What the fleet has decided
 
-The fleet tracks the hub at `develop`, by owner directive. The `sha-pin` convention exempts exactly `Kataglyphis/ANTfrastructure/...@develop`. Every other third-party `uses:` must pin a commit SHA. The rule and its exemption are written in [code-quality-tooling.md](code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint).
+The fleet tracks the hub at `develop`, by owner directive. The `sha-pin` convention exempts exactly `Kataglyphis/ANTfrastructure/...@develop`. Every other third-party `uses:` must pin a commit SHA. The rule and its exemption are written in [code-quality-tooling.md](gate-history.md#six-fleet-workflow-conventions-workflow-lint).
 
 ## What the exemption means
 

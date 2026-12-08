@@ -473,7 +473,7 @@ one-file commit (no sampling — all 5 matched entries ran) and **27.2 s** for t
 commit before the cap; those 132 entries uncapped are **322 s** on their own.
 `make preflight` and CI still run every entry.
 Why it samples rather than running `--changed` whole:
-[`code-quality-tooling.md`](code-quality-tooling.md#the-pre-commit-hooks-cost-budget).
+[`code-quality-tooling.md`](mutation-gate.md#the-pre-commit-hooks-cost-budget).
 `shellcheck-warnings` is deliberately NOT a fast slug: whole-tree it was 22 s
 against 0.2 s per staged file (measured 2026-09-04).
 

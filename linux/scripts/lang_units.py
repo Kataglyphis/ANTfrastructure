@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Report-only units (Rust, Dart, C/C++ function extents; Python duplicate units); blind to macros, #if-split headers, K&R C and Dart arrow bodies.
 
-docs/code-quality-tooling.md#extra-language-readers-report-only
+docs/gate-reports.md#extra-language-readers-report-only
 """
 from __future__ import annotations
 

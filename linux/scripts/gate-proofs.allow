@@ -15,7 +15,7 @@
 # reddened independently, and the seventh pinned as a KNOWN GAP: its glob
 # (windows/scripts/build-*-from-source.ps1) matches nothing, the scripts being one
 # directory deeper, so it prints green over an empty file list. Both stories are in
-# docs/code-quality-tooling.md#the-two-that-stay-frozen-with-better-reasons.
+# docs/gate-history.md#the-two-that-stay-frozen-with-better-reasons.
 # An empty namespace is not a finished one: the next NEW slug lands here.
 # The list only ratchets DOWN -- a NEW unproven slug fails gate-registry, and a
 # line that has gained a proof is STALE and must be deleted. The cheapest

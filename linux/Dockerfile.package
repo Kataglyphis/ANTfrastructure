@@ -144,7 +144,7 @@ FROM ${PACKAGE_BASE_STAGE} AS package
 SHELL ["bash", "-c"]
 
 ARG BUILD_MODE TARGET_ARCH TARGETARCH TARGETPLATFORM RUNTIME_UID
-# ARGs, not only ENV: the ENV below that uses them would read them as empty. docs/code-quality-tooling.md#env-instruction-ordering-dockerfile-lint
+# ARGs, not only ENV: the ENV below that uses them would read them as empty. docs/shell-and-container-gates.md#env-instruction-ordering-dockerfile-lint
 ARG FFMPEG_PREFIX=/opt/ffmpeg
 ARG LIBCAMERA_PREFIX=/opt/libcamera
 ARG GSTREAMER_VERSION OPENCV_OUTPUT_DIR ONNXRUNTIME_OUTPUT_DIR ONNXRUNTIME_GENAI_OUTPUT_DIR GSTREAMER_PREFIX

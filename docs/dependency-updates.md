@@ -1409,7 +1409,7 @@ After changing versions:
    (also enforces that every versions.env-named ARG has a safety-net default in its file).
    A script never carries a version of its own. It reads the pin as `${KEY:?…}`.
    The gate fails a literal fallback on a pin. It fails a RUN the pin does not reach.
-   See [the script pin checks](code-quality-tooling.md#version-arg-consistency-arg-consistency).
+   See [the script pin checks](gate-history.md#version-arg-consistency-arg-consistency).
 6. Rebuild affected stages (base→tooling, compiler→sdk, media→libs, android→SDK/NDK)
 
 Windows LLVM bump note: bumping `LLVM_WINDOWS_VERSION` needs the new version's

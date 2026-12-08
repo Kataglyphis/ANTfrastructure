@@ -5,7 +5,7 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${REPO_ROOT}" || exit 1
 
-# Safe loader, never source; `:?` not `:-`, since a fallback is a second pin. docs/code-quality-tooling.md#the-two-that-stay-frozen-with-better-reasons
+# Safe loader, never source; `:?` not `:-`, since a fallback is a second pin. docs/gate-history.md#the-two-that-stay-frozen-with-better-reasons
 _core="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/01-core"
 if [ ! -f "${_core}/tool-pins.env" ] || [ ! -f "${_core}/load-versions-env.sh" ]; then
   printf 'ERROR: %s\n' "01-core/tool-pins.env or 01-core/load-versions-env.sh is missing beside ${_core} -- the ruff pin has nowhere to come from." >&2

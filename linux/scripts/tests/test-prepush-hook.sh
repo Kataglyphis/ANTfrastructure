@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The hook's order, flags and abort paths over a stub git, with stub and real gates; test-mutation-push.sh pushes for real. See docs/code-quality-tooling.md#the-pre-push-hook
+# The hook's order, flags and abort paths over a stub git, with stub and real gates; test-mutation-push.sh pushes for real. See docs/mutation-gate.md#the-pre-push-hook
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The hook's mutation step is sampled, and a sample must never read as full coverage; see docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
+# The hook's mutation step is sampled, and a sample must never read as full coverage; see docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

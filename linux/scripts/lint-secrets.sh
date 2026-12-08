@@ -99,7 +99,7 @@ fi
 echo "== secret scan: gitleaks ${GITLEAKS_PIN} (working tree) =="
 echo "   scan root: ${SCAN_ROOT}"
 echo "   config:    ${CONFIG}"
-# Source and config spelled alike: only then does gitleaks match allowlist paths. docs/code-quality-tooling.md#the-secret-scan-scans-from-inside-the-tree
+# Source and config spelled alike: only then does gitleaks match allowlist paths. docs/readme-and-docs-gates.md#the-secret-scan-scans-from-inside-the-tree
 _CONFIG_ARG="${CONFIG}"
 [ "${CONFIG}" = "${SCAN_CONFIG_DIR}/.gitleaks.toml" ] && _CONFIG_ARG=".gitleaks.toml"
 # gitleaks must be entered from a directory, so a file target scans from its parent.

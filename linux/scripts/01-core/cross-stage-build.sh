@@ -34,7 +34,7 @@ cross_stage_log_redirect() {
   fi
 }
 
-# No log means transient; anchor every status: docs/code-quality-tooling.md#the-retry-classifier-anchor-every-status-and-dns-is-transient
+# No log means transient; anchor every status: docs/readme-and-docs-gates.md#the-retry-classifier-anchor-every-status-and-dns-is-transient
 _cross_stage_push_error_is_transient() {
   local log_file="${1:-}"
   [ -n "${log_file}" ] && [ -r "${log_file}" ] || return 0

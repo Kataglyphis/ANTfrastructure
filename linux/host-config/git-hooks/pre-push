@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What a commit hook cannot see: the rebased tree's cheap gates, then the mutation proof of this push; see docs/code-quality-tooling.md#the-pre-push-hook
+# What a commit hook cannot see: the rebased tree's cheap gates, then the mutation proof of this push; see docs/mutation-gate.md#the-pre-push-hook
 set -euo pipefail
 
 # See docs/failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense

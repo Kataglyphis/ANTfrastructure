@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Red on a malformed or orphaned patch, advisory about the apply site; see docs/code-quality-tooling.md#patch-integrity-patch-integrity
+# Red on a malformed or orphaned patch, advisory about the apply site; see docs/gate-history.md#patch-integrity-patch-integrity
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

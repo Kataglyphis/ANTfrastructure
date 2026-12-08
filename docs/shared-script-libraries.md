@@ -1590,7 +1590,7 @@ understand a scan root yet?") are gone by construction: this script ships in the
 same commit as the gates it calls.
 
 **Shell line endings** runs `verify-shell-eol.sh <consumer-root>`, the hub's own
-[`crlf-guard`](code-quality-tooling.md#crlf-guard-the-worked-example): no tracked shell script
+[`crlf-guard`](gate-reports.md#crlf-guard-the-worked-example): no tracked shell script
 (by `lint-shell.sh --list-files`, so a hook without a suffix counts) with `w/crlf`, `w/mixed` or
 `w/-text`. The staged checks run it with `--staged`, which reads the `i/` column of the staged
 scripts: the bytes the commit carries.
@@ -1652,7 +1652,7 @@ tracked shell files; the default still refuses an empty shell scope.
 The workflow's `workflow-conventions` input (default empty) sets
 `WORKFLOW_CONVENTIONS_GATE` for the run, so a consumer measured clean of a
 convention such as `sha-pin` arms it without changing any other caller's verdict
-([the conventions](code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint)).
+([the conventions](gate-history.md#six-fleet-workflow-conventions-workflow-lint)).
 
 The step also runs **`docs/scripts/verify_doc_links.py --root`** (2026-09-15),
 which is the ninth gate and the odd one out: it has no freeze file, so there is

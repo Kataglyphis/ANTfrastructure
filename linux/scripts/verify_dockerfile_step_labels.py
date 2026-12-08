@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Every RUN of a chain Dockerfile carries its own `LABEL kataglyphis.step=<name>`, so
 `nerdctl history` and layer-audit.py name the layer it makes.
-docs/code-quality-tooling.md#step-labels-dockerfile-lint"""
+docs/shell-and-container-gates.md#step-labels-dockerfile-lint"""
 import os
 import re
 import sys

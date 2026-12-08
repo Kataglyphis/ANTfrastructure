@@ -8,7 +8,7 @@ ARG or ENV, or a versions.env the RUN mounts or the file COPYs.
 Not covered: colon-less fallbacks, extensionless scripts, Dockerfile RUN text, PowerShell, Python defaults
 outside environ.get/getenv, ENV inherited from another Dockerfile's image, and pins a script reads through a
 file it sources or a child it runs. GCC_VERSION literals belong to the GCC literal gate.
-docs/code-quality-tooling.md#version-arg-consistency-arg-consistency
+docs/gate-history.md#version-arg-consistency-arg-consistency
 """
 import re
 import sys

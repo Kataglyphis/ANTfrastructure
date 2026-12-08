@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced core, so it sets no shell options. docs/code-quality-tooling.md#linuxscriptslibcode-qualitysh--the-shared-library
+# Sourced core, so it sets no shell options. docs/cpp-and-python-tooling.md#linuxscriptslibcode-qualitysh--the-shared-library
 
 [ -n "${_CODE_QUALITY_SH_LOADED:-}" ] && return 0
 _CODE_QUALITY_SH_LOADED=1
@@ -237,7 +237,7 @@ code_quality_require_pinned_clang_format() {
   err "No clang-format ${want} (the hub's LLVM_RELEASE) in ${CODE_QUALITY_CLANG_FORMAT_CANDIDATES:-/usr/local/llvm-target/bin/clang-format} or on PATH; another release formats differently."
 }
 
-# One invocation, unlike Windows. docs/code-quality-tooling.md#known-divergences-from-the-windows-path--read-before-unifying-the-two
+# One invocation, unlike Windows. docs/cpp-and-python-tooling.md#known-divergences-from-the-windows-path--read-before-unifying-the-two
 code_quality_run_clang_format() {
   [[ $# -gt 0 ]] || return 0
 

@@ -167,9 +167,17 @@ Wiring a new project: [Start here](#start-here).
 | **A Python app as a relocatable folder** — the input to its zip/MSI/MSIX/tar.gz/deb/AppImage packages: `packaging/app.json`, both builders, the import walk + G6 + self-test gates, and why Windows ships the image's OpenCV instead of PyPI's | [`python-app-bundles.md`](python-app-bundles.md) |
 | Python CI: the shared lanes, and the three `uv` traps (`--all-extras` vs declared conflicts, `UV_PYTHON` beating the venv, a synced venv's ONNX Runtime reconciled onto the chain wheels), and GIL vs free-threaded legs in one container | [`python-ci.md`](python-ci.md) |
 | Code quality: C++ formatter guidance + this repo's own gates (design notes per slug) | [`code-quality-tooling.md`](code-quality-tooling.md) |
+| Gate operations: where the gates run, the allowlist contract, proving a gate can go red | [`gate-operations.md`](gate-operations.md) |
+| Gate reports and the proof registry: the gate table, generated quality reports, measurements as JSON | [`gate-reports.md`](gate-reports.md) |
+| The mutation gate (`mutations`): sharded in CI, mutation ids and their proof | [`mutation-gate.md`](mutation-gate.md) |
+| Size and complexity gates: code size, comment size, shell complexity, dead functions, PowerShell complexity | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |
+| README and documentation gates: README length and badges, doc prose, doc links, AGENTS drift | [`readme-and-docs-gates.md`](readme-and-docs-gates.md) |
+| Shell and container gates: Dockerfile lint, the shellcheck ratchet, stdout returns, trailing conditionals | [`shell-and-container-gates.md`](shell-and-container-gates.md) |
+| Duplication and knob contracts: code-dupes and env-knobs, the 2026-09 tightening | [`duplication-and-knob-contracts.md`](duplication-and-knob-contracts.md) |
+| Gate history: the nine gates that left the unproven list (2026-09-05) | [`gate-history.md`](gate-history.md) |
 | Windows PowerShell complexity report, strict limits and current measurement policy | [`code-quality-tooling.md` § Windows PowerShell complexity](code-quality-tooling.md#windows-powershell-complexity) |
-| **`dart format`**: never `dart format .`; the `environment: sdk:` floor picks the style, for code generators too | [`code-quality-tooling.md`](code-quality-tooling.md#dart-format-the-tracked-files-in-the-floors-style) |
-| **A Flutter app's gates**: the Dart coverage floor, the web artefacts gate (title, sqlite3.wasm, 8-bit icons), the Linux runner's unwinder order (`KataglyphisFlutterUnwinder.cmake` and its gate), frame timings against earlier runs | [`code-quality-tooling.md`](code-quality-tooling.md#the-dart-coverage-floor) |
+| **`dart format`**: never `dart format .`; the `environment: sdk:` floor picks the style, for code generators too | [`code-quality-tooling.md`](cpp-and-python-tooling.md#dart-format-the-tracked-files-in-the-floors-style) |
+| **A Flutter app's gates**: the Dart coverage floor, the web artefacts gate (title, sqlite3.wasm, 8-bit icons), the Linux runner's unwinder order (`KataglyphisFlutterUnwinder.cmake` and its gate), frame timings against earlier runs | [`code-quality-tooling.md`](cpp-and-python-tooling.md#the-dart-coverage-floor) |
 | **The Flutter web shell** both apps copy into `web/`: loading screen, cookie notice, and the markup `index.html` must carry | [`../shared/web/README.md`](../shared/web/README.md) |
 | Which preflight gate has a test, a mutation, or neither — the derived table | [`code-quality-gates.md`](code-quality-gates.md) |
 | **Weekly fleet health** — `fleet-health.py` and `fleet-health.yml`: the AI repos' tree metrics and GitHub state graded against the previous run, exit codes, storage and the owner routine | [`fleet-health.md`](fleet-health.md) |
