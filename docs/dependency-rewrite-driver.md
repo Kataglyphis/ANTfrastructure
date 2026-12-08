@@ -55,7 +55,7 @@ existing fixture suites cover planning, fleet recursion and transactional writes
 
 ## The six things AGENTS.md warned about
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading, the relative links and the 2026-09-25 corrections. The RULES stayed there; this is the reference behind them.
+Moved out of `AGENTS.md` at the owner's decision, unedited except for this heading, the relative links and the corrections made after the move. The RULES stayed there; this is the reference behind them.
 
 The two owner directives that govern this -- local CLI everywhere, and report
 unless `--apply` was asked for in that turn -- are RULES and stayed in
@@ -91,7 +91,7 @@ agent must not rediscover the hard way:
   own lock tool -- `versions.env` and CMake have none this script runs:
   `versions.env`'s coupled checksums stay approval-gated and move with
   `bump_versions.py`, by hand.
-* **It DOES resolve `extends`** - measured 2026-09-09 on 44.71.0, against the
+* **It DOES resolve `extends`** - measured on 44.71.0, against the
   older claim in this repo's own docs. The shared preset and every
   `dependencyDashboardApproval` rule reachable through it are in force locally,
   and `--print-config` is how the script reads that resolved config back.
@@ -114,7 +114,7 @@ agent must not rediscover the hard way:
   file it wrote back and exits non-zero. There is no switch to tolerate a stale
   lock.
 
-The Renovate GitHub App runs on the family's repositories since 2026-12-02 (owner decision) and
+The Renovate GitHub App now runs on the family's repositories (owner decision) and
 opens its PRs whenever it runs. This CLI reports and is the only way to apply locally, and
 it is the reader of every `renovate.json` here alongside the App. Full rationale:
 [docs/dependency-updates.md](dependency-updates.md).
@@ -143,14 +143,14 @@ Every repo here carries a `.github/renovate.json` that extends the shared preset
 at this repository's [`default.json`](../default.json). That preset exists for one
 line — enabling the `git-submodules` manager, which Renovate **disables by
 default**, and which is why no gitlink in this family has ever been watched by
-anything. Since 2026-10-01 it also carries the CMake managers
-([CMake dependencies](dependency-fleet-and-sources.md#cmake-dependencies)). Since 2026-10-07 it also turns on
+anything. Now it also carries the CMake managers
+([CMake dependencies](dependency-fleet-and-sources.md#cmake-dependencies)). It also turns on
 [lock file maintenance](dependency-pins-and-lockfiles.md#lock-file-maintenance), and it reads a pubspec's
 `environment: flutter:` floor with npm versioning, which every Flutter consumer
 needs.
 
-The Renovate GitHub App runs on these repositories since 2026-12-02 (owner decision) and
-opens its PRs whenever it runs, merging none of them. The directive of 2026-09-09 that kept it
+The Renovate GitHub App now runs on these repositories (owner decision) and
+opens its PRs whenever it runs, merging none of them. The earlier directive that kept it
 out was "die renovate github app wird nicht installiert. benutze immer renovate cli"; that
 decision is superseded.
 
@@ -231,8 +231,7 @@ it is only ever confirmed on a line that was already located.**
 The Gradle wrapper reader refuses duplicate or malformed properties and a
 `distributionSha256Sum`: a new archive invalidates that checksum. It edits only
 `gradle-wrapper.properties`. The three wrapper files currently tracked by the
-consumer family have no wrapper JAR or `gradlew` script to synchronize; adding
-either companion requires extending this update path and its tests first.
+consumer family have no wrapper JAR or `gradlew` script to synchronize. Adding either companion requires extending this update path and its tests first.
 
 The `gradle` reader refuses a version held in a variable or a `$` template (the site has no
 value), and any other file the gradle manager reports, such as a version catalog, by name
@@ -241,12 +240,12 @@ value), and any other file the gradle manager reports, such as a version catalog
 locator's line patterns.
 
 The three "what counts" columns that read oddly are the ones that were wrong.
-A `uses:` is not a step's just because the line spells `uses:` — a `with:` input
+A `uses:` is not a step's just because the line spells `uses:`. A `with:` input
 named `uses`, and a `uses:` printed inside a `run: |` block, were both being
 rewritten. A cargo table is not a dependency table just because its last
 segment is `dependencies` — `[package.metadata.dependencies]` was read as one.
 And an npm key is not a dependency because the object above it is called
-`dependencies` — the finder popped its object stack on every `]` without ever
+`dependencies`. The finder popped its object stack on every `]` without ever
 pushing on `[`, so it could not say which object a key was in at all. All three
 now parse the document rather than the line.
 
@@ -257,14 +256,14 @@ holds a fixture for each:
 1. **The located line names the dep in that manager's syntax.** A comment
    declares nothing. `http` is not `http_parser`, `torch` is not `torchvision`,
    `actions/checkout` is not `actions/checkout-extra`, and a `"onnxruntime"`
-   sitting in `[project] keywords` is not a pin — that last one was a real false
+   sitting in `[project] keywords` is not a pin. That last one was a real false
    positive, found by running the locator over OrchestrANT's own
    `pyproject.toml`, and it is why `pep621` reads the TOML table first.
 2. **Exactly one line, or a refusal.** Zero matches is a refusal too, never a
    fallback to searching. So is a declaration written in a form the locator
-   cannot read: a pubspec spelling `http` as a `hosted:` map with the version
+   cannot read. A pubspec spelling `http` as a `hosted:` map with the version
    nested under it used to have its `dependency_overrides` entry rewritten
-   instead — the report's dependency, the wrong declaration of it. A line
+   instead. It was the report's dependency and the wrong declaration of it. A line
    carrying no value now refuses the whole group and prints `(no value)` beside
    its line number.
 3. **The value is confirmed on that line before anything is written.** A
@@ -303,7 +302,7 @@ count. Then:
   the ordinary case for a workflow that uses `actions/upload-artifact@v7.0.1` in
   two steps, which
   `.github/workflows/dart_on_native_linux.yml` in OmniAccelerANT did (split
-  into `linux-x64.yml` and `linux-arm64.yml` on 2026-09-24).
+  into `linux-x64.yml` and `linux-arm64.yml`).
 * **counts disagree** — one reported update, two pins in the file. Which line
   the row means is not knowable, so **nothing is written** and both line numbers
   are printed.
@@ -316,19 +315,18 @@ having to be right.
 Five waves of adversarial fixtures were run against
 [`renovate_locator.py`](../linux/scripts/renovate_locator.py). Each closed the
 cases it found; each was followed by a wave that found new ones. The last three,
-all measured on 2026-09-10, all legal syntax, all writing the **wrong**
+all measured, all legal syntax, all writing the **wrong**
 declaration at rc 0:
 
 * a YAML **anchor** on the dependencies key. `dependencies: &deps` puts a value
-  after the colon, so a line-level reader never opens the mapping under it —
-  the whole section disappears from its view, `dependency_overrides` becomes the
+  after the colon, so a line-level reader never opens the mapping under it. The whole section disappears from its view, `dependency_overrides` becomes the
   only `pub` section it can see, and that entry is what `--apply` rewrote.
 * a UTF-8 **BOM** before the first TOML table header. The BOM defeats the
   `[project]` match, so the table the reader thinks it is in is the one *before*
   it, and the `[dependency-groups]` entry is what got written.
 * the block scalar header spelled **`|2-`**. YAML 1.2 permits the indentation
   indicator on either side of the chomping indicator, `|-2` was recognised and
-  `|2-` was not, so the body of a `run:` block was read as document structure
+  `|2-` was not. So the body of a `run:` block was read as document structure
   and a workflow that was merely being *printed* had its `uses:` rewritten.
 
 The pattern is the point. A hand-rolled parser for YAML, TOML and JSON cannot be
@@ -360,7 +358,7 @@ The paths come from the parse and **never** from the locator. That is the whole
 point: the check does not verify that the locator was consistent with itself, it
 audits the result against an independent reading of the same file. A locator
 that picks the wrong line writes a change at a path the audit did not sanction,
-and is caught for that alone — whatever the reason it went wrong, including
+and is caught for that alone. Whatever the reason it went wrong, including
 reasons nobody has thought of yet.
 
 The comparison is of the **parsed structure**, not of text. PyYAML discards
@@ -405,7 +403,7 @@ grammars, and no construct can span it, so removing it cannot move a value —
 and removing it identically before and after keeps the diff honest.
 
 **Anchors and aliases are counted by path, not by node.** An alias makes one
-YAML node reachable at several paths, and a text edit cannot change it at one of
+YAML node reachable at several paths. A text edit cannot change it at one of
 them without changing it at all of them. So an aliased declaration reads as more
 than one changed leaf and the run refuses, rather than reporting a blast radius
 of one line when the real one is two. That is the conservative reading and it is
@@ -416,7 +414,7 @@ one and a line-level check for this format alone would be the exception that
 eats the rule. It is small and deliberately not line-shaped: comments and blanks
 are dropped, pip's backslash continuations are joined, and each requirement is
 split into name, extras, specifier, options and marker. Splitting is what makes
-the diff mean something — rewriting the version moves the `spec` field and
+the diff mean something. Rewriting the version moves the `spec` field and
 nothing else, so a write that also disturbed a marker or a `--hash` shows up as
 a second changed leaf.
 
@@ -432,7 +430,7 @@ That is the same verdict [lockfiles are part of the
 job](dependency-pins-and-lockfiles.md#lockfiles-are-part-of-the-job) reaches about an edited manifest beside a
 stale lock.
 
-Until 2026-09-10 that decision was argued here and **reachable by nothing.** The
+Previously that decision was argued here and **reachable by nothing.** The
 locator read `ruff==0.9.0 \` as the value `==0.9.0 \`, which matched no reported
 current value, so such a file was refused one step earlier and with the wrong
 reason — *"something moved, so nothing is written"*, about a pin that had not
@@ -454,7 +452,7 @@ its own
 **PyYAML is now required** to write a YAML manifest — a workflow, a pubspec, a
 pre-commit config — and to read back a YAML lockfile (`pnpm-lock.yaml`). Without
 it each such update is refused by name ("PyYAML is not installed for this
-python"): the run still applies its other files and exits 2 (a `pnpm-lock.yaml`
+python"). The run still applies its other files and exits 2 (a `pnpm-lock.yaml`
 refresh is refused in the pre-flight, rc 1). There is no fallback,
 because the only available fallback is the line-level reading this section
 exists to stop resting on. TOML and JSON need nothing that is not in the
@@ -466,19 +464,18 @@ standard library.
 carries the three cases above and, for each, asserts **two** things: that the
 run refused, and that the locator *alone* still picks the wrong line. A fixture
 that went green because the locator quietly started getting it right would prove
-nothing about this guarantee, so `_locator_says` runs the locator by itself and
+nothing about this guarantee. So `_locator_says` runs the locator by itself and
 the expected wrong answer is written down.
 
 The post-write half is proved where it can only be proved — by being wrong on
-purpose. A plan file naming the wrong line is handed straight to the apply half:
-every pre-flight passes (the file declares the dependency exactly once), the
+purpose. A plan file naming the wrong line is handed straight to the apply half. Every pre-flight passes (the file declares the dependency exactly once), the
 edit *is* written, and the audit catches where it landed and puts the file back.
 The same plan aimed at the right line still applies, so the check is not merely
 refusing everything.
 
 One case is not a fixture at all but a defect this found. `newValue` arrives
 from the report, which is JSON another program wrote, and it goes into the file
-as text: a value carrying a `"` closes the JSON string it lands in and opens a
+as text. A value carrying a `"` closes the JSON string it lands in and opens a
 second key. Nothing that reads the file *as it stands* can see that. The audit
 reads the file as it *ends*, sees a path that was not there before
 (`dependencies.evil`), and undoes the run.
@@ -486,8 +483,7 @@ reads the file as it *ends*, sees a path that was not there before
 ## The mechanics of a refusal
 
 Everything above is about *deciding* to refuse. This section is about what a
-refusal then costs, and every item in it is a defect measured on **2026-09-10**
-against a tool whose decisions were already right. They share a shape: the run
+refusal then costs, and every item in it is a defect measured **earlier** against a tool whose decisions were already right. They share a shape: the run
 printed the correct thing and then behaved as though it had not.
 
 ### What a caller branches on
@@ -554,8 +550,7 @@ was left declaring one dependency at two different values at rc 0.
 
 The asymmetry is what proved it an oversight rather than a policy: a plan aimed
 at the *shadowed* copy was already caught, because the winner never moves. So a
-repeated key is refused, in every format that lets one be written: PyYAML is
-driven through a loader that raises on one, `json` through an object hook that
+repeated key is refused, in every format that lets one be written. PyYAML is driven through a loader that raises on one, `json` through an object hook that
 does the same, and `tomllib` already refuses. A manifest that says two things
 about one dependency is not one this tool edits.
 
@@ -564,7 +559,7 @@ about one dependency is not one this tool edits.
 The audit is what *triggers* the rollback, so an audit that dies takes the
 rollback with it. Measured: a `newValue` nesting 1200 arrays — which `json`
 parses without complaint — made the recursive walk that compares the two
-documents hit python's recursion limit, and the `RecursionError` travelled out of
+documents hit python's recursion limit. The `RecursionError` travelled out of
 the audit, past `_put_back()`, and left the hostile write on disk at rc 1.
 
 Two fixes, because either alone would leave the hole:
@@ -660,7 +655,7 @@ is one.
 
 The report is JSON that another program wrote, and its `packageFile` is a path.
 Nothing used to check that the path stayed in the repository being applied to.
-Measured 2026-09-10: a report whose `packageFile` was **absolute** made `--apply`
+Measured: a report whose `packageFile` was **absolute** made `--apply`
 rewrite a file outside the checkout and exit **0**; a `../` path did the same.
 
 So every path is resolved against the target root, and one that does not land
@@ -681,7 +676,7 @@ check at each use is a check somebody eventually forgets.
 ## All of it, or none of it
 
 A run that writes half of what it planned is worse than one that writes nothing,
-and there were five ways to get one. All five were measured on 2026-09-10, and
+and there were five ways to get one. All five were measured, and
 all five are closed — the first three below, then [the gitlink
 half](#the-gitlink-half-is-part-of-the-unit) and [SIGPIPE](#a-signal-is-not-a-clean-exit):
 
@@ -708,12 +703,12 @@ half](#the-gitlink-half-is-part-of-the-unit) and [SIGPIPE](#a-signal-is-not-a-cl
 ### The gitlink half is part of the unit
 
 Running the manifest half **first** was supposed to make an undone run leave the
-whole tree where it started. It did not, and the reason is one line: `apply_files`
+whole tree where it started. It did not, and the reason is one line. `apply_files`
 ended by *settling* — declaring the tree the good copy and releasing the copies
 beside it — and settling happened one line before `apply_submodules` began.
 
 So the two halves were ordered such that the first threw away its safety net
-before the second ran. Measured on 2026-09-10, on a superproject with a manifest
+before the second ran. Measured on a superproject with a manifest
 and a branch-tracking submodule whose remote was unreachable:
 
 ```
@@ -728,7 +723,7 @@ rc 1 is documented as *the tree is where it started*. It was not.
 Two things were missing, and both are now there:
 
 * **A gitlink was never snapshotted.** The undo walks the list of copied files,
-  which holds manifests and lockfiles only — so a signal during the submodule
+  which holds manifests and lockfiles only. So a signal during the submodule
   half undid *nothing at all*, while the header, the docs and the report all
   promised otherwise. Each submodule the run would move now has its position
   recorded before anything is written: the commit **and** the ref it is attached
@@ -842,8 +837,7 @@ number"; it is **the same tree**:
 
 > whichever of the two you ran, the checkout is untouched.
 
-That is the property a reviewer actually needs, and it is what makes the
-differing code safe — rc 1 there means the run met a failure and put everything
+That is the property a reviewer actually needs, and it is what makes the differing code safe. Rc 1 there means the run met a failure and put everything
 back, which is what rc 1 means everywhere else. `(X15)` in
 [`test-renovate-exit.sh`](../linux/scripts/tests/test-renovate-exit.sh) runs both
 over identical fixtures and asserts that each leaves its manifest and its gitlink
@@ -876,7 +870,7 @@ Rules for the Renovate drivers and the update writers. Each item is one rule.
 - The riscv64 Torch wheelhouse uses the pinned source pair. Read Torch and TorchVision from `versions.env` or explicit build inputs.
 - Missing pins or a source-tag/version disagreement fail. A commit ref requires an explicit Torch package version.
 - The host `uv pip install` receives the package version without the source tag's `v`.
-- The default Renovate run covers every direct `.gitmodules` submodule (owner directive 2026-10-26).
+- The default Renovate run covers every direct `.gitmodules` submodule (owner directive).
 - Resolve each remote's current default branch, regardless of a local `branch =` override or a Renovate report row.
 - Report its exact tip. `--apply` initializes a missing checkout and checks out that commit even when it is many commits ahead.
 - Report and dry-run must not clone or alter a missing checkout.

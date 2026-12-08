@@ -10,20 +10,20 @@ Part of [Dependency updates](dependency-updates.md): the fleet of repositories, 
 ## Nothing else in the repo moved
 
 [`renovate_audit.py`](../linux/scripts/renovate_audit.py) proves **exactly one
-value changed in this file**. Until 2026-09-10 nothing proved **and nothing else
+value changed in this file**. Before this guard existed, nothing proved **and nothing else
 in the repo changed** — and an ecosystem updater touches more than the manifest
 and its lockfile.
 
 On OmniAccelerANT that day, `dart pub upgrade --major-versions` moved ONE
 constraint (`permission_handler ^12.0.1 -> ^13.0.2`), 204 lines of
-`pubspec.lock` with it, and **deleted three tracked files** —
+`pubspec.lock` with it. The same command also **deleted three tracked files** —
 `lib/l10n/app_localizations*.dart`, generated outputs whose `.arb` sources had
 not changed. Committing that would have removed three translation files under a
 message about `permission_handler`.
 
 Provenance, because a number nobody re-measured is how a page goes wrong: the
 constraint and the 204 lines are read off `599507a`, the commit that landed the
-bump. The three deletions are the **owner's report**, and the commit is
+bump. The three deletions are the **owner's report**. The commit is
 consistent with it — `599507a` touches `pubspec.yaml` and `pubspec.lock` and
 nothing else, so the deletion happened in the working tree and was caught before
 it was staged. Catching it is what this guard makes automatic.
@@ -33,12 +33,12 @@ it was staged. Catching it is what this guard makes automatic.
 Not a list of suspect directories. The boundary is **the rollback's own reach**:
 
 * **EXPECTED** — everything the run took a copy of (`BACKUP_PATHS`: every
-  manifest it edited and every lockfile a lock job named) plus every gitlink it
+  manifest it edited and every lockfile a lock job named). It also covers every gitlink it
   snapshotted (`APPLY_PATHS`).
 * **COLLATERAL** — every other path git reports as moved.
 
 Tying the guard to the undo means the two cannot drift apart: a path the tool can
-put back is a path it is allowed to have moved, and there is no third category to
+put back is a path it is allowed to have moved. There is no third category to
 keep in step by hand.
 
 **Not collateral: anything `.gitignore` covers.** Those paths cannot reach a
@@ -49,27 +49,23 @@ script. A file that is both ignored and **tracked** is still caught: git reports
 a tracked path under its real status whatever `.gitignore` says.
 
 **Silent is not the same as unmentioned.** That argument is about
-*committability*, and it says nothing about the human's loss. Measured
-2026-09-11: a lock tool deleted an ignored, untracked `secrets.env` with real
+*committability*, and it says nothing about the human's loss. Earlier, a lock tool deleted an ignored, untracked `secrets.env` with real
 content in it, and the run printed that everything had been put back without
 ever naming the file. So the ignored paths are listed before the run and again
-after it, and any that **vanished** are named — together with the fact that
-nothing here can put them back, because no copy of an ignored path is taken. It
+after it, and any that **vanished** are named. The report also states that nothing here can put them back, because no copy of an ignored path is taken. It
 is still not a refusal; (K18) pins that it is not silent either.
 
 That listing is `--ignored=traditional -unormal`, which collapses an ignored
 *directory* to one entry while still naming an ignored *file* individually. That
-is what keeps the second walk affordable, and it is exactly the resolution the
-report can honestly claim: a file deleted from **inside** an ignored directory is
-not visible to it, and the run says so where it prints the list.
+is what keeps the second walk affordable. It is exactly the resolution the
+report can honestly claim: a file deleted from **inside** an ignored directory is not visible to it. The run says so where it prints the list.
 
 **Ownership is an exact match, not a substring.** `tree_owned` tested
 `case " ${BACKUP_PATHS[*]} " in *" $1 "*`, a substring test over a space-joined
-list, and git C-quotes a path that needs it — a plain space is enough
-(` M "app one/pubspec.yaml"`). Measured 2026-09-11, both directions were wrong at
-once on one fixture: the run **refused over its own manifest**, because
-`"app one/pubspec.yaml"` never equals the plain path it copied aside, while the
-two tracked files the tool really deleted — `app` and `one/pubspec.lock`, each a
+list. Git also C-quotes a path that needs it — a plain space is enough
+(` M "app one/pubspec.yaml"`). Measured on one fixture, both directions were wrong at
+once: the run **refused over its own manifest**, because
+`"app one/pubspec.yaml"` never equals the plain path it copied aside. The two tracked files the tool really deleted — `app` and `one/pubspec.lock`, each a
 substring of an owned path — were neither named nor put back. The comparison is
 now element by element over the arrays, and git's quoting is undone before
 anything is compared. (K15) and (K16) hold the two directions apart.
@@ -102,7 +98,7 @@ OmniAccelerANT declares `flutter: generate: true` and an `l10n.yaml` with
 **tracked**. The `pub` lock command for a Flutter pubspec is `flutter pub get`,
 which regenerates exactly those three.
 
-Measured 2026-09-11 with the real toolchain
+Measured with the real toolchain
 (`ghcr.io/kataglyphis/kataglyphis_beschleuniger:winamd64`) over a copy of the
 repo, per file:
 
@@ -114,12 +110,12 @@ repo, per file:
 | identical once CR is removed | yes | no |
 
 `flutter pub get` writes LF; the checkout holds CRLF. The bytes moved and the
-**content** did not, and `--ignore-cr-at-eol` separates that from a real rewrite
-cleanly — it says 0 for the three generated files and 1 for the lockfile the run
+**content** did not. `--ignore-cr-at-eol` separates that from a real rewrite
+cleanly. It says 0 for the three generated files and 1 for the lockfile the run
 legitimately changed, in the same reading.
 
 Treated as ordinary collateral, that would refuse **every** `pub` update on this
-repo forever over a difference that is not one — and a guard that cries wolf on
+repo forever over a difference that is not one. A guard that cries wolf on
 every run is a guard somebody switches off. So such a path is:
 
 1. **named**, under its own heading, with what happened to it;
@@ -138,13 +134,13 @@ content moved **as well**, which still refuses.
 ### Putting it back, and the one case where this tool must not
 
 A collateral path that was **clean before the run** is put back with git, because
-git holds the bytes and no copy was taken: a tracked path is checked out, a file
+git holds the bytes and no copy was taken. A tracked path is checked out, a file
 the tool created is removed, and the result is **proven** by re-reading the same
 comparison.
 
 **From `HEAD`, never from the index.** It was `git checkout -- <path>`, which
 restores from the **index**, so any tool that stages what it did defeated the
-undo completely. Both shapes measured 2026-09-11:
+undo completely. Both shapes were measured:
 
 | what the tool did | `git checkout -- <path>` | left behind |
 |---|---|---|
@@ -152,27 +148,24 @@ undo completely. Both shapes measured 2026-09-11:
 | staged a **modification** | a **no-op** | the **tool's** bytes, `M  lib/gen.dart` |
 
 and in both the run then printed that the path had been put back. `git checkout
-HEAD -- <path>` rewrites the index as well as the working tree, so it unstages in
-the same move (measured: status clean afterwards). A file the tool *created* and
+HEAD -- <path>` rewrites the index as well as the working tree. It unstages in the same move (measured: status clean afterwards). A file the tool *created* and
 staged is removed from the index too, or it reads `AD` — which is not "as it
 started" by any reading. (K12) and (K13).
 
 **And the proof was dead code.** `restore_collateral` re-reads the tree
-afterwards and calls a path that still moved *stuck*, which is what keeps the
-copies beside the run and the in-flight marker in place. Under this file's
-`set -uo pipefail` that check could never fire: the set difference it ran ends
-with `grep -Fxv -f`, which exits **1 when it selects no lines** — that is, when
-no porcelain line *disappeared*, which is the normal case and always the case
+afterwards and calls a path that still moved *stuck*. This is what keeps the copies beside the run and the in-flight marker in place. Under this file's
+`set -uo pipefail` that check could never fire. The set difference it ran ends
+with `grep -Fxv -f`, which exits **1 when it selects no lines**. That is, when no porcelain line *disappeared*, which is the normal case and always the case
 over a tree that was clean before the run. The 1 propagated out of the pipeline,
-the condition was false for every path, `TREE_STUCK` stayed empty, and the run
+the condition was false for every path. `TREE_STUCK` stayed empty, and the run
 reported a full undo, cleared the wreckage marker and deleted the only copies of
 the bytes. Deterministic, 10 runs out of 10.
 
 The fix is that "no lines selected" is **data**, so the function that produces
-the answer says so with an explicit `return 0` — not a `|| true` sprinkled at
+the answer says so with an explicit `return 0`. It is not a `|| true` sprinkled at
 each call site, which would have hidden a genuine `grep` failure along with it.
 The one failure those greps can really have, an input they cannot read, is ruled
-out first in the main shell, where a refusal is still possible: inside a pipeline
+out first in the main shell, where a refusal is still possible. Inside a pipeline
 or a process substitution an `err` would end only the subshell and hand the
 caller a truncated answer to read as a whole one. (K11).
 
@@ -191,7 +184,7 @@ listing rather than joining it.
 
 That is not sufficient on its own, and (K3) in
 [`test-renovate-collateral.sh`](../linux/scripts/tests/test-renovate-collateral.sh)
-is the case that proved it: a path that was ` M` before and is ` M` after
+is the case that proved it. A path that was ` M` before and is ` M` after
 produces the **same porcelain line** whatever the tool did to its bytes. So the
 paths that were already listed are additionally **hashed** (`git hash-object
 --no-filters`) before and after. The cost of that is the size of the human's work
@@ -209,30 +202,27 @@ questions, and the tension is worth stating rather than resolving by copy:
 | `tree_status` (the guard) | what did the ecosystem **tool** touch? | differential | **no** — the same snapshot is taken before and after, so a nested submodule that read `-dirty` before still reads it after and cancels |
 
 The flag had been copied from the first into the second, where it means "do not
-look inside submodules". Measured 2026-09-11: a lock tool deleted a **tracked**
+look inside submodules". Earlier, a lock tool deleted a **tracked**
 file and created an untracked one inside a submodule, and the whole run exited
 **0** having reported nothing. Not hypothetical for this family — OmniAccelerANT's
 pubspec declares `anthology: path: third_party/ANThology`, that path **is** a
 submodule, and a superproject's `.gitignore` does not apply inside one.
 
-What the guard can then do about it is limited, and it says so: a gitlink reads
+What the guard can then do about it is limited, and it says so. A gitlink reads
 ` M` for anything at all inside it, and no checkout of that path reaches what
-moved. So it is named as a submodule, the run is undone and **refused**, and the
-path is reported under *could NOT be put back* with the copies kept — rather than
+moved. So it is named as a submodule, the run is undone and **refused**. The path is reported under *could NOT be put back* with the copies kept — rather than
 undone silently or, as before, not seen. (K14).
 
 ### What the guard does not watch
 
 The scope was never stated, and a passing run closed with `Nothing is staged or
 committed. Stage the paths you reviewed.` — which a human reading it just after
-an undo message will over-read. Measured 2026-09-11: a lock tool deleted a file
-in a **sibling** directory, created another there, and wrote into the home
-directory, and the run said not one word about any of it.
+an undo message will over-read. Earlier, a lock tool deleted a file
+in a **sibling** directory, created another there, and wrote into the home directory. The run said not one word about any of it.
 
-Watching outside the checkout is not the ask; every ecosystem tool writes to
+Watching outside the checkout is not the ask. Every ecosystem tool writes to
 `~/.pub-cache`, `~/.cargo/registry` and `~/.npm` as a matter of course, and a
-guard that refused over those would be useless. **Saying so** is the ask, so
-every `--apply` that gets as far as running an ecosystem tool now prints what it
+guard that refused over those would be useless. **Saying so** is the ask. Every `--apply` that gets as far as running an ecosystem tool now prints what it
 watched and what it did not, on the refusing path and the passing one alike.
 (K17).
 
@@ -249,9 +239,9 @@ run** and says which guarantee it voided.
 
 ### What can be said about a lockfile
 
-A lockfile is legitimately rewritten **wholesale** — one constraint bump moved 204
+A lockfile is legitimately rewritten **wholesale**. One constraint bump moved 204
 lines of OmniAccelerANT's `pubspec.lock`, 46 resolved versions across 48 packages
-(read off `599507a`, the commit that landed it) — so there is no "exactly
+(read off `599507a`, the commit that landed it). So there is no "exactly
 one leaf changed" to assert, and pretending otherwise would be the more dishonest
 of the two options. The claim is narrower, and it is printed rather than implied:
 
@@ -285,9 +275,8 @@ linux/scripts/renovate-fleet.sh --github-owned --apply  # apply in each eligible
 linux/scripts/renovate-fleet.sh --github-owned --checkout-dir logs/consumer-rollout  # direct clones elsewhere
 ```
 
-**Run it from WSL, not from Git Bash.** `renovate-local.sh` needs a python that
-runs, and on this machine both `python3` and `python` on the Git Bash `PATH` are
-the Microsoft Store app-execution-alias stub: measured 2026-09-11, `python3 -c
+**Run it from WSL, not from Git Bash.** `renovate-local.sh` needs a python that runs. On this machine both `python3` and `python` on the Git Bash `PATH` are
+the Microsoft Store app-execution-alias stub. When measured, `python3 -c
 pass` exits **49** and prints *"Python wurde nicht gefunden"*, and so does
 `python`. Its probe therefore fails and no fleet run is possible from Windows
 unless `PREFLIGHT_PYTHON` names a real interpreter. Every fleet measurement below
@@ -328,12 +317,11 @@ pull request; it never applies dependency updates.
 The root is climbed to the outermost superproject, so running this from inside
 `third_party/OxidANT` means the same thing as running it from the top. The
 members are the directories **beside** that superproject, one level deep, that
-are git checkouts whose remote has **the same owner as the root's** — read from
+are git checkouts whose remote has **the same owner as the root's**. The owner is read from
 the root's own `origin`, never from a name list here.
 
-One level deep, and not a recursive sweep. Measured 2026-09-11: eight checkouts
-under `D:\GitHub` carry the ANTfrastructure identity and **none** of them is under
-`_ratchet/` or `_hubgate_logs/` — but those two directories do hold **six**
+One level deep, and not a recursive sweep. On this machine, eight checkouts
+under `D:\GitHub` carry the ANTfrastructure identity and **none** of them is under `_ratchet/` or `_hubgate_logs/`. But those two directories do hold **six**
 throwaway checkouts (`_ratchet/scratch/gitlab/{fresh,fresh2,super,work}`,
 `_ratchet/scratch/tw/BB`, `_hubgate_logs/head1`), and a recursive sweep is what
 would reach them. A fleet that writes into a scratch clone is the accident this
@@ -346,8 +334,7 @@ already said.)
 That rule is deliberately wider than "the projects you were thinking of". On
 this machine it also finds `Kataglyphis` and `llvm-project`. `llvm-project` is
 the owner's own **fork** (`github.com/Kataglyphis/llvm-project`), so it really is
-a member by the rule above and hiding it would be a name list by another name;
-it is also 180,573 tracked files, which is why the per-repo budget below exists.
+a member by the rule above and hiding it would be a name list by another name. It is also 180,573 tracked files, which is why the per-repo budget below exists.
 The plan prints every member before anything runs, and `--skip llvm-project` (or
 `--only`) narrows it. A default that quietly dropped repos would be the same
 silence this whole page is about — which is also why the run now names what it
@@ -359,7 +346,7 @@ rather than a silence:
 * **a sibling with no `origin`.** Identity here *is* `remote.origin.url`, so a
   checkout without one has no owner to compare and cannot be placed. It used to
   be dropped by a bare `|| continue` and appeared in no plan, no summary and no
-  heading at all. Measured 2026-09-11 on this machine, that silently skipped a
+  heading at all. Measured on this machine, that silently skipped a
   real directory: `_flutter-probe`, a checkout with no remotes at all. Now it is
   named, with the remotes it *does* have, and `git -C <dir> remote add origin
   <url>` is the way to bring one in. A repo whose only remote is called
@@ -367,12 +354,9 @@ rather than a silence:
 * **a sibling belonging to somebody else**, named and not run.
 * **an uninitialised submodule** — see *Order* below.
 
-Measured over the real family, 2026-09-11 (report mode, injected report, no
+Measured over the real family (report mode, injected report, no
 network, 16s): seven members, ordered ANTfrastructure → Kataglyphis → llvm-project
-→ BeschleunigerBallett → OmniAccelerANT → OrchestrANT → jotrockenmitlocken, with
-seven vendored ANTfrastructure copies named and not touched, six repos of the
-owner's named as having no own checkout, twenty further vendored checkouts
-counted as somebody else's, and one unplaceable sibling named.
+→ BeschleunigerBallett → OmniAccelerANT → OrchestrANT → jotrockenmitlocken. Seven vendored ANTfrastructure copies were named and not touched. Six repos of the owner's were named as having no own checkout. Twenty further vendored checkouts were counted as somebody else's, and one unplaceable sibling was named.
 
 ### Order
 
@@ -381,22 +365,21 @@ at a commit that does not exist yet. So a repo runs **after** every fleet repo i
 vendors.
 
 The rank is the number of distinct fleet identities the repo vendors,
-transitively, and sorting on it **is** a valid topological order for one reason:
+transitively. Sorting on it **is** a valid topological order for one reason:
 if A vendors B then A's dependency set contains B's *and* B itself, so
 `|deps(A)| > |deps(B)|`, always. No topological sort, and the number it sorts on
 is a fact a reader can check by eye.
 
 **That proof assumes the walk can SEE deps(B), and an uninitialised submodule
-means it cannot.** Measured 2026-09-11 against the first version: `acon` vendors
-`zdep`, `zdep` vendors `hub`, and `acon`'s copy of `zdep` has `hub`
-de-initialised — everything beneath the missing checkout was invisible, both
+means it cannot.** Measured against the first version: `acon` vendors
+`zdep`, `zdep` vendors `hub`. And `acon`'s copy of `zdep` has `hub` de-initialised. Everything beneath the missing checkout was invisible, both
 ranks came out 1, and `acon` was ordered **before** the repo it vendors. A fresh
 clone that has not run `git submodule update --init --recursive` is exactly that
 state, and nothing said a word about it. Two things changed:
 
 * the walk no longer skips an uninitialised submodule. `.gitmodules` still
   carries its url, so the dependency **edge** is kept even though the subtree
-  under it is not readable, and every such hole is **named** in the plan with the
+  under it is not readable. Every such hole is **named** in the plan with the
   repo that declares it and the command that fills it;
 * the dependency sets are closed transitively over the fleet itself. When the
   invisible submodule is a repo the fleet already has its own checkout of, its
@@ -410,9 +393,9 @@ quietly being wrong.
 
 Equal ranks are **normal**, not a cycle — four consumers of one hub all rank 1
 and have no ordering constraint between them. A real cycle is A vendoring B while
-B vendors A, and that is checked for directly over the sets the walk produced
+B vendors A. That is checked for directly over the sets the walk produced
 (before the closure above, which would make a three-repo cycle look like a
-mutual pair it is not) and **reported**, because with a cycle there is no correct
+mutual pair it is not). It is **reported**, because with a cycle there is no correct
 order.
 
 **The honest limit, which no ordering can fix:** this tool commits nothing and
@@ -423,38 +406,33 @@ run prints it as exactly that.
 
 ### The same repo, checked out several times
 
-Measured on this machine by remote identity, re-measured 2026-09-11:
-ANTfrastructure has **eight** checkouts — its own, plus seven vendored inside the
-family (one each in BeschleunigerBallett, OrchestrANT and jotrockenmitlocken;
-three under OmniAccelerANT, via its own `third_party`, via OxidANT and via
-AccelerANTgine; one under BeschleunigerBallett's OxidANT). DocumANTation also has
+Measured on this machine by remote identity, and re-measured:
+ANTfrastructure has **eight** checkouts: its own, plus seven vendored inside the family. One each is in BeschleunigerBallett, OrchestrANT and jotrockenmitlocken;
+three are under OmniAccelerANT, via its own `third_party`, via OxidANT and via
+AccelerANTgine; one is under BeschleunigerBallett's OxidANT. DocumANTation also has
 eight, OxidANT two, ANThology two. (The brief for this work said six; eight is
 what the tree says.) A fleet that ran `--apply` in each would leave several
 divergent working trees of **one** repository and hand a human the job of
 deciding which to commit. That is how work got lost twice in one day.
 
-So: **a repo is updated where it lives as a repository, and the pointers to it
-are moved where it is vendored.** Those are two different jobs and both already
-exist — the second is the gitlink half of the vendoring repo's own run. A
+So: **a repo is updated where it lives as a repository, and its pointers are moved where it is vendored.** Those are two different jobs and both already exist. The second is the gitlink half of the vendoring repo's own run. A
 vendored checkout is therefore never a fleet member, and it is **named**, with
 the repo that owns the pointer to it.
 
 **"Named" is not "never written", and the heading used to claim it was.** No
 Renovate manifest update is *applied* inside a vendored copy. Moving its pointer
 still fetches and checks out a new commit **inside that working tree**. The
-former `git submodule update --remote` path demonstrated this on 2026-09-11: the
+former `git submodule update --remote` path demonstrated this: the
 vendored hub went `31a4445 → 256c4c6` and a new tracked file appeared in it.
 The current path takes the exact `origin` default-branch tip and retains the
 same visible worktree change.
 
 #### Two OWN checkouts of one repository
 
-A second clone beside the first, a `git worktree`, a `ANTfrastructure-2` kept for a
-bisect: all three carry the same `origin`, so all three used to be **members**,
-and `--apply` wrote the same update into every one of them. Measured 2026-09-11
+A second clone beside the first, a `git worktree`, a `ANTfrastructure-2` kept for a bisect. All three carry the same `origin`, so all three used to be **members**,
+and `--apply` wrote the same update into every one of them. Measured
 on a fixture: `hub` and `hub2` with one identity both appeared in the run order,
-both had `pubspec.yaml` rewritten, both rows said rc 0, and `hub2` was named
-nowhere — not even under the heading above, which is about *vendored* copies.
+both had `pubspec.yaml` rewritten, and both rows said rc 0. `hub2` was named nowhere — not even under the heading above, which is about *vendored* copies.
 That is precisely the accident the design exists to prevent.
 
 The fleet cannot know which of the two a human pushes from, and guessing is how
@@ -463,24 +441,22 @@ human answers with `--only` or `--skip <directory name>`. The check runs over th
 *selected* set, so `--skip hub2` really does settle it and the run goes ahead.
 
 A repo of the owner's with **no own checkout** — DocumANTation, awesome-beamer,
-smile, OxidANT, ANThology and AccelerANTgine, **six** of them on this machine
-(an earlier draft said four; six is what the tool prints and what a re-run on
-2026-09-11 measured) — gets its own heading: the fleet moves the pointers to it
+smile, OxidANT, ANThology and AccelerANTgine, **six** of them on this machine — gets its own heading. An earlier draft said four; six is what the tool prints and what a later re-run measured. The fleet moves the pointers to it
 and does not update it, and says to clone it beside the others to bring it in.
 Somebody else's upstreams (glm, imgui, fuzztest, …) are pointer targets and
-nothing else, so they are counted rather than listed: twenty of them, measured
-2026-09-11 over 56 vendored rows in all, 36 of which are the owner's.
+nothing else. They are counted rather than listed: twenty of them, measured
+over 56 vendored rows in all, 36 of which are the owner's.
 
 #### `--vendored`: the two cases where writing in place is right
 
 The default above is the answer to the accident, and it stays the default. But
-two situations are not that accident, and until 2026-09-15 a consumer had
-written its own submodule walker to deal with them — a second tool making the
+two situations are not that accident, and earlier a consumer had
+written its own submodule walker to deal with them. It was a second tool making the
 same decisions, with none of the refusals.
 
 1. **A repo of the owner's with no own checkout at all.** Its vendored copy is
    not a *second* working tree; it is the only one there is. Refusing to update
-   it is not protecting anything, and the alternative the tool suggested —
+   it is not protecting anything. The alternative the tool suggested —
    clone it beside the others — is a change to the machine, not to the run.
 2. **A container that mounts a single superproject.** Fleet discovery looks
    *beside* the top for the owner's other repos, and inside such a container
@@ -493,9 +469,9 @@ checkouts, and nothing else:
 * it appends them **after** the duplicate refusal has run, so two working trees
   a human pushes from are still refused, by name, before anything is written;
 * it takes only identities the tool already classified as having **no own
-  checkout**, so a second copy of a repo the fleet updates in its own tree is
+  checkout**. A second copy of a repo the fleet updates in its own tree is
   never a member;
-* it takes the **first** copy of each such identity — a second copy of the same
+* it takes the **first** copy of each such identity. A second copy of the same
   identity is the duplicate question again, and a run is not the place to
   choose between two of them;
 * and they go **last**, because a vendored copy is downstream of everything
@@ -506,10 +482,9 @@ out eight times" is to write in exactly one of them.
 
 ### Stopping it
 
-**Ctrl-C stops the fleet.** That is a fix, not a description: until 2026-09-11
-`renovate-fleet.sh` had no `INT`/`TERM`/`HUP`/`PIPE` trap at all, and the one
-trap it did have was `EXIT`. Measured on a six-repo fixture, SIGINT sent to the
-process **group** while repo 1 was mid-apply: the repo did the right thing, but
+**Ctrl-C stops the fleet.** That is a fix, not a description: before this change,
+`renovate-fleet.sh` had no `INT`/`TERM`/`HUP`/`PIPE` trap at all. The one trap it did have was `EXIT`. Measured on a six-repo fixture, SIGINT sent to the
+process **group** while repo 1 was mid-apply. The repo did the right thing, but
 the fleet then **applied the five remaining repositories** and exited on their
 composed rc. Nothing anywhere said "you interrupted this and I carried on".
 Writing to somebody's repositories after they have said stop is the worst thing
@@ -529,11 +504,9 @@ What happens now:
 * a repo that exits 129/130/143 on its own stops the fleet too, even when this
   shell was not signalled — somebody killing the child is still a stop request.
 
-One trap for the suite that tests this, worth knowing anywhere else: a
-background command in a **non-interactive** shell has SIGINT set to `SIG_IGN`,
-an ignored disposition survives `exec`, and a shell cannot trap a signal that was
+One trap for the suite that tests this, worth knowing anywhere else. A background command in a **non-interactive** shell has SIGINT set to `SIG_IGN`. An ignored disposition survives `exec`, and a shell cannot trap a signal that was
 ignored on entry. A test that launches the fleet with `cmd &` and no `set -m`
-therefore proves nothing — it passes against a fixed tool and a broken one alike
+therefore proves nothing. It passes against a fixed tool and a broken one alike
 (measured: `setsid` → rc 0 and "FINISHED WITHOUT INTERRUPT"; `set -m` → rc 130
 and the trap firing).
 
@@ -541,7 +514,7 @@ and the trap firing).
 
 Each repo runs in its own invocation and its rc is recorded. The summary is one
 row per repo — **which repo, which phase, what exit code, and what that code
-means for that phase** — because a report writes nothing and "every reported
+means for that phase**. This is because a report writes nothing and "every reported
 update is at its new value" would be a claim about an apply that never happened.
 
 Two phases have their own rcs: `preflight`, which the fleet itself runs, and then
@@ -551,8 +524,7 @@ Preflight refuses a repo when:
 * git will not name a git dir there;
 * an earlier `--apply` left its in-flight wreckage marker;
 * **a merge, cherry-pick, revert, rebase or bisect is still in progress.** HEAD
-  is on a branch and the git dir is nameable, so nothing else catches it — and
-  measured 2026-09-11 the fleet applied straight into a conflicted merge
+  is on a branch and the git dir is nameable, so nothing else catches it. In one measurement, the fleet applied straight into a conflicted merge
   (`MERGE_HEAD` present, `UU README.md`, HEAD on `main`), rc 0, merge still in
   progress afterwards. The next `git commit -a` finishes *that* merge and carries
   the renovate edit into it, under the merge's own message, where nobody will
@@ -566,28 +538,24 @@ Preflight refuses a repo when:
 
 Every repo runs under a wall clock, **600s by default**, and `--timeout <s>`
 changes it. A repo that runs out of time is TERMed (with 30s to put its tree back
-before the KILL), its row says it ran past the budget, and **the fleet goes on to
+before the KILL). Its row says it ran past the budget, and **the fleet goes on to
 the next one**.
 
-Why it exists: measured 2026-09-11, one
+Why it exists: measured once, one
 `git status --porcelain --ignore-submodules=dirty` over `llvm-project` did not
-finish in **300s** from WSL across the `/mnt/d` mount — the same command takes
+finish in **300s** from WSL across the `/mnt/d` mount. The same command takes
 **1s** natively in Git Bash on `D:`. So the cost is the mount, not the repo, and
-that is exactly the point: a fleet cannot know in advance which repo on which
-path will be slow, and before this a run that reached one could not be stopped
+that is exactly the point. A fleet cannot know in advance which repo on which
+path will be slow. Before this, a run that reached one could not be stopped
 from the keyboard either.
 
-`timeout --foreground` is load-bearing rather than decoration: without it,
-`timeout` puts the child in a **new process group**, and the Ctrl-C that signals
-*this* group would never reach `renovate-local.sh` — the repo would keep writing
-while the fleet was trying to stop. And a budget nothing can enforce is not a
-budget, so a run with `--timeout` above zero and no `timeout` on `PATH` is
-**refused**, naming `--timeout 0` as the thing a human can type to accept that
+`timeout --foreground` is load-bearing rather than decoration. Without it, `timeout` puts the child in a **new process group**, and the Ctrl-C that signals
+*this* group would never reach `renovate-local.sh`. The repo would keep writing
+while the fleet was trying to stop. And a budget nothing can enforce is not a budget. So a run with `--timeout` above zero and no `timeout` on `PATH` is **refused**. The refusal names `--timeout 0` as the thing a human can type to accept that
 one repo may hold the run for ever.
 
 The fleet's own exit code composes the per-repo ones: **1 beats 2 beats 0**.
-"Something is broken" is a different answer from "something needs a human", and
-any rc outside the contract at all — a crash, a budget kill — is the first, never
+"Something is broken" is a different answer from "something needs a human". Any rc outside the contract at all — a crash, a budget kill — is the first, never
 the second. An interrupt overrides all of them with 128 + the signal.
 
 `--dry-run` prints the whole plan, passes `--dry-run` down to every repo, and
@@ -596,8 +564,7 @@ writes nothing anywhere.
 ## The source of truth has to be visible too
 
 `RUFF_VERSION` in
-[`tool-pins.env`](../linux/scripts/01-core/tool-pins.env) (`versions.env` until
-2026-10-05) is the family's one pin
+[`tool-pins.env`](../linux/scripts/01-core/tool-pins.env) (formerly `versions.env`) is the family's one pin
 for ruff. It carried **no `# renovate:` annotation**, so Renovate could not see
 it — while the consumer copies that are *required to match it* were perfectly
 visible. Renovate reported `ruff ==0.16.4 -> ==0.16.6` against OrchestrANT's
@@ -615,9 +582,8 @@ here and in a file one of Renovate's own managers already reads:
 | `TORCHVISION_VERSION` | OrchestrANT `"torchvision==0.28.0"` |
 
 Every datasource was checked against the upstream's real tag shape
-(`git ls-remote`, 2026-09-10) before it was written: `pypi` for `RUFF_VERSION`,
-whose value is the bare `0.16.4` that PyPI and the consumer's `ruff==` pin both
-use, and `github-tags` for the four whose value is a `v`-prefixed tag carried
+(`git ls-remote`) before it was written. The `pypi` datasource is used for `RUFF_VERSION`,
+whose value is the bare `0.16.4` that PyPI and the consumer's `ruff==` pin both use. The `github-tags` datasource is used for the four whose value is a `v`-prefixed tag carried
 verbatim. A datasource returning a differently *shaped* string is worse than no
 annotation: it reports an "update" that is not the same kind of value.
 
@@ -625,32 +591,31 @@ annotation: it reports an "update" that is not the same kind of value.
 holds the shipped files to it: every `# renovate:` line in `versions.env` must be
 **matched** by the customManager regex in `.github/renovate.json`. An annotation
 the regex does not match — a stray blank line, a second comment between it and
-its key, a datasource carrying a character outside its class — is the same
-silence, and nothing checked for it before.
+its key, a datasource carrying a character outside its class. That is the same silence, and nothing checked for it before.
 
 ### 2026-09-11: the annotation pass, 18 -> 68
 
 `bump_versions.py` tracks **99 keys**; **68 now carry an annotation** (up from
 18) and a live local run proves the whole set resolves: `renovate-local.sh
 --managers custom.regex .` (with `GITHUB_COM_TOKEN`) printed 20 pending updates
-across the datasource families -- `uv 0.12.13`, LLVM `23.1.1`, LiteRT-LM
+across the datasource families: `uv 0.12.13`, LLVM `23.1.1`, LiteRT-LM
 `0.17.0`, ComputeLibrary `v53.3.0`, openh264 `2.6.0`, flutter `3.47.3`, syft
-`v1.51.1` -- with **zero lookup warnings**. The datasources in use are
+`v1.51.1`. There were **zero lookup warnings**. The datasources in use are
 `github-tags`/`github-releases` (most), `pypi` (the Python build executors),
 `npm` (the vendored web runtimes), `node-version`, `python-version`,
 `flutter-version`, and `crate`.
 
 Two details the pass needed:
 
-* **A `v`-prefixed tag carried verbatim uses no `extractVersion`; a bare value
+* **A `v`-prefixed tag carried verbatim uses no `extractVersion`. A bare value
   derived from a prefixed tag uses one.** Every tag shape was checked against
-  `git ls-remote` first, per the paragraph above -- a datasource returning a
+  `git ls-remote` first, per the paragraph above. A datasource returning a
   differently-*shaped* string reports an update that is not the same kind of
   value.
 * **`versioning=` is a new capture** in the customManager, with the standard
   `versioningTemplate`. It exists for the two tags whose numeric parts carry
   leading zeros (`ARM-software/armnn` `v26.07`, `microsoft/vcpkg`
-  `2026.07.29`), which strict semver rejects; the regex can capture the group
+  `2026.07.29`), which strict semver rejects. The regex can capture the group
   and still ignore it without the template. `test-renovate-annotations.sh`
   now asserts the two cannot drift apart.
 
@@ -664,10 +629,8 @@ The first pass stopped where a standard datasource stopped. The later ones
 closed most of that gap with `customDatasources`, `versioning=regex` and the
 regex manager's `currentDigest` capture:
 
-* **Three custom datasources** -- `custom.cuda` (the redist index is HTML: the
-  `html` fetcher turns every href into a candidate, and a JSONata transform
-  strips `redistrib_*.json` down to the version the key carries),
-  `custom.vulkan` (LunarG's `latest.json`, its WINDOWS value, because the
+* **Three custom datasources** -- `custom.cuda` (the redist index is HTML). The `html` fetcher turns every href into a candidate, and a JSONata transform
+  strips `redistrib_*.json` down to the version the key carries. `custom.vulkan` (LunarG's `latest.json`, its WINDOWS value, because the
   shared key must exist on the lagging lane) and `custom.nuget`
   (`dist.nuget.org/tools.json`, `ReleasedAndBlessed` only -- the same filter
   `bump_versions.py` applies).
@@ -684,22 +647,19 @@ regex manager's `currentDigest` capture:
 * **`versioning=regex:...` now covers every tag shape `extractVersion` cannot
   transform** -- FFmpeg's `n9.0`, Freetype's `VER-2-14-3`,
   gobject-introspection's `GOBJECT_INTROSPECTION_1_86_0`,
-  nv-codec-headers' `n13.1.15.0`, and the PyPI twins whose versions are
+  nv-codec-headers' `n13.1.15.0`. The PyPI twins whose versions are
   4-part (`nvidia-cudnn-cu13`, `tensorrt`). PROTOC's `31.1` needed a
   major.minor-only scheme, because strict semver wants three parts.
 * **`currentDigest` for the two registry digests** -- a second customManager
-  whose hint carries the tag and whose KEY= line carries the sha256
-  (`UBUNTU_DIGEST`, `WINDOWS_BASE_DIGEST`), so the docker datasource reports
+  whose hint carries the tag and whose KEY= line carries the sha256 (`UBUNTU_DIGEST`, `WINDOWS_BASE_DIGEST`). So the docker datasource reports
   when a tag's digest moves.
 * **Two more same-major/range guards** -- the WiX pair behind
-  `allowedVersions <8` (it was `<5` until the owner accepted the wix7 OSMF EULA on
-  2026-10-01; a new major is a new licence decision, and `Install-ScoopTools.ps1`
-  refuses one), and `PY_SETUPTOOLS_LT82_VERSION` behind
+  `allowedVersions <8` (it was `<5` until the owner accepted the wix7 OSMF EULA). A new major is a new licence decision, and `Install-ScoopTools.ps1` refuses one. `PY_SETUPTOOLS_LT82_VERSION` behind
   `allowedVersions <82` scoped with a slashed `matchCurrentValue` regex (both
   keys are `depName=setuptools`, which is why the scope needs one).
 * **Proven on the live report**: 29 pending updates with zero lookup
   warnings. Two iterations were measured, not guessed: `custom.cuda`, where
-  `format: plain` maps each LINE to a version, and a `skipReason:
+  `format: plain` maps each LINE to a version. A `skipReason:
   invalid-value` that named strict semver as the reason for the 4-part and
   major.minor-only pins.
 
@@ -713,13 +673,13 @@ in classes that are a reason rather than an omission:
   `MIGRAPHX_WINDOWS_*_VERSION`/`_SQLITE_YEAR` pins are re-derived from
   `MIGRAPHX_WINDOWS_COMMIT`.
 * **Feeds no datasource can serve** -- `MIGRAPHX_VERSION` (its GitHub tags are
-  test artifacts and PyPI has no package), `FLATPAK_RUNTIME_VERSION` (a
+  test artifacts and PyPI has no package). `FLATPAK_RUNTIME_VERSION` (a
   freedesktop branch, not a release), `JRE_VERSION` (a major-only selector;
-  every feed returns full versions), `LIBFFI_MESON_VERSION` (a GStreamer wrap
+  every feed returns full versions). `LIBFFI_MESON_VERSION` (a GStreamer wrap
   port), and the 28 `TORCH_ROCM_WINDOWS_*_URL`/`_SHA256` wheel pins (no feed,
   no published hashes).
 * **Base platform matrices with no version feed** -- the `ANDROID_*` keys
-  other than `ANDROID_NDK_VERSION` and `ANDROID_SDK_VERSION`, which follow Google's
+  other than `ANDROID_NDK_VERSION` and `ANDROID_SDK_VERSION`. These follow Google's
   repository XML in `bump_versions.py`, `WINDOWS_SDK_BUILD`, `VISUAL_STUDIO_VERSION`,
   `UBUNTU_CODENAME`.
 * **Per-arch archive values and a policy floor** -- `CMAKE_VERSION_RISCV64` and
@@ -738,45 +698,39 @@ in classes that are a reason rather than an omission:
 
 ## The annotated env manifest
 
-Renovate DETECTS every annotated `versions.env` key; since 2026-09-11 the local
-`--apply` half can also WRITE the self-contained ones. This is the arm that
+Renovate DETECTS every annotated `versions.env` key, and the local
+`--apply` half can now also WRITE the self-contained ones. This is the arm that
 retires the manual `bump_versions.py --check`/`--write` ritual where it was
 never needed -- and leaves the script exactly where it was needed.
 
 * **`regex` is a manager the locator knows.** The `customManager` reports rows
-  under manager `regex`; `renovate_locator.find_annotated_env` anchors on the
+  under manager `regex`. `renovate_locator.find_annotated_env` anchors on the
   hint's `depName` and returns the KEY= line under it (through the blank lines
-  and the optional `# noforward` the regex allows), and
-  `renovate_audit._parse_env` reads the file back independently. A KEY, not a
+  and the optional `# noforward` the regex allows). `renovate_audit._parse_env` reads the file back independently. A KEY, not a
   dep name, identifies a leaf: `NODE_VERSION` and `RENOVATE_NODE_VERSION` share
   `depName=node`, and the count rule decides which line a report row means. A
   hint with no readable KEY= line is a refusal, never a fallback.
 * **Which keys are writable is POLICY, not inference** -- the file-scoped
   `packageRules` in `.github/renovate.json`. The first sends every
-  `versions.env` key to a human (`dependencyDashboardApproval: true`); the
-  second clears it for the self-contained set: the Rust security-tool and
+  `versions.env` key to a human (`dependencyDashboardApproval: true`). The second clears it for the self-contained set: the Rust security-tool and
   Python build-executor installs, the npm web runtimes, `rust-lang/rust`,
-  `lu-zero/cargo-c`, `Kataglyphis/OrchestrANT` and `anchore/syft` -- versions
-  that move ALONE, because no paired `*_SHA256`/`*_COMMIT` goes stale and the
+  `lu-zero/cargo-c`, `Kataglyphis/OrchestrANT` and `anchore/syft`. These versions move ALONE, because no paired `*_SHA256`/`*_COMMIT` goes stale and the
   build consumes them at download/install time.
 * **Everything else still goes through `bump_versions.py`** -- coupled
   checksum/commit pins, source-patched libraries and the keys with no annotation
-  (106 in its tiers) --
-  so the script is now the LOCK TOOL and the detector-of-last-resort, not the
+  (106 in its tiers). So the script is now the LOCK TOOL and the detector-of-last-resort, not the
   only way to move a pin.
 
 [`test-renovate-env.sh`](../linux/scripts/tests/test-renovate-env.sh) holds the
-write, the file-scoped refusal and the unreadable-hint refusal; it deliberately
-does NOT cover which keys belong in the allowlist (that is the policy above)
+write, the file-scoped refusal and the unreadable-hint refusal. It deliberately does NOT cover which keys belong in the allowlist (that is the policy above)
 nor any `*_SHA256` refresh.
 
 ## CMake dependencies
 
-Renovate has no CMake manager, and until 2026-10-01 the shared preset had no
+Renovate has no CMake manager, and earlier the shared preset had no
 `customManagers` at all. So no `FetchContent_Declare` in the family was seen by
 anything, except where a consumer wrote its own regex manager (AccelerANTgine and
-BeschleunigerBallett did, for their `third_party/CMakeLists.txt`). Since CON46 the
-preset in [`default.json`](../default.json) carries two regex managers over every
+BeschleunigerBallett did, for their `third_party/CMakeLists.txt`). The preset in [`default.json`](../default.json) carries two regex managers over every
 `CMakeLists.txt` and `*.cmake`, and every consumer inherits them through its
 `extends` line.
 
@@ -869,16 +823,13 @@ Add `custom.regex` to an explicit `--managers` list the same way.
   one to recompute it. Move the URL and its hash together, by hand.
 - **No lockfile.** CMake has none, so nothing runs after the rewrite.
 
-Measured on 2026-10-01 with Renovate 44.82.0's own regex manager and its RE2
-engine: the real AccelerANTgine file reports abseil, GSL and cxxbridge-cmd once
-each, BeschleunigerBallett's reports abseil and GSL, and the googletest commit
+Measured with Renovate 44.82.0's own regex manager and its RE2 engine, the real AccelerANTgine file reports abseil, GSL and cxxbridge-cmd once each. BeschleunigerBallett's reports abseil and GSL, and the googletest commit
 archive, both `GIT_TAG master` and the vendored KTX `GIT_TAG main` report
 nothing. `renovate-config-validator --strict` accepts the preset. The CMake reader
 read all 671 tracked CMake files of the fleet's checkouts without a refusal.
 
 [`test-renovate-cmake.sh`](../linux/scripts/tests/test-renovate-cmake.sh) holds
-the detection of every form and every skip, the RE2 restriction (no lookaround,
-no backreference), each `--apply` form, the `URL_HASH` refusal, the commented
+the detection of every form and every skip. It also covers the RE2 restriction (no lookaround, no backreference). It also covers each `--apply` form, the `URL_HASH` refusal, the commented
 match, a mixed `versions.env` + CMake report, and a wrong-line plan put back.
 
 ## Where the moving parts live
@@ -916,10 +867,8 @@ match, a mixed `versions.env` + CMake report, and a wrong-line plan put back.
 | This repo's own config | [`.github/renovate.json`](../.github/renovate.json) |
 
 The suite runs Renovate not at all: it injects a measured report through
-`RENOVATE_LOCAL_REPORT` and a resolved config through `RENOVATE_LOCAL_CONFIG`,
-which is also how a human re-runs `--apply` over a report they already have.
+`RENOVATE_LOCAL_REPORT` and a resolved config through `RENOVATE_LOCAL_CONFIG`. This is also how a human re-runs `--apply` over a report they already have.
 Lock tools are proved by stub binaries that record the argv they were handed —
 all nine, `uv` included (`renovate-fixtures.sh`). `uv lock` was also run once for
 real against a copy of OrchestrANT's own `pyproject.toml` and `uv.lock` (278
-packages resolved, `ruff v0.16.4 -> v0.16.5`, 42 lines of `uv.lock` rewritten);
-no suite repeats that run.
+packages resolved, `ruff v0.16.4 -> v0.16.5`, 42 lines of `uv.lock` rewritten). No suite repeats that run.

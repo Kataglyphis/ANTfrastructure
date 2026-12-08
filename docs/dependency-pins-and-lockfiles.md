@@ -40,8 +40,7 @@ else. Moving every other entry to its newest in-range release is a separate job,
 The same bug class, on the other axis: there the *name* was resolved from a
 table, here the *directory* was. `lock_target` looked only in
 `dirname(<manifest>)`, and a workspace **member** has no lockfile of its own —
-cargo, npm, pub and uv all keep one at the workspace root. Measured 2026-09-11 on
-a cargo workspace: `crates/foo/Cargo.toml` rewritten `=1.0.100 -> =1.0.200`, the
+cargo, npm, pub and uv all keep one at the workspace root. Measured on a cargo workspace: `crates/foo/Cargo.toml` rewritten `=1.0.100 -> =1.0.200`, the
 root `Cargo.lock` byte-identical, rc **0** — and with no `cargo` on `PATH` at
 all, which is the worse half. A manifest with no lock job is a manifest with no
 tool to be *missing*, so the pre-flight's "a missing tool is a refusal" never
@@ -92,7 +91,7 @@ itself, byte for byte, for one reason — an edit is what registers the lockfile
 job, and the lock tool is the actual update.
 
 The read-back audit therefore sanctions a declaration that was never expected to
-move. Until 2026-09-11 it counted the no-op as "the declaration the report named
+move. Previously it counted the no-op as "the declaration the report named
 was left alone" and failed the whole run, which made `--apply` unusable in any
 cargo manifest with an in-range release available — measured on OxidANT, 20 of
 its 21 cargo rows were exactly this shape. `(G2)` in
@@ -118,11 +117,10 @@ case, not as a general fallback.
 
 ## Lock file maintenance
 
-**Owner rule 2026-10-07 ("bleeding edge"): every lockfile moves to the newest
+**Owner rule ("bleeding edge"): every lockfile moves to the newest
 release its manifest allows**, not only the entries an edit touches. The shared
 preset ([`default.json`](../default.json)) turns Renovate's
-`lockFileMaintenance` on. Before that, this drift showed up in no report. On
-2026-10-07 WebDavClient's `uv.lock` was 41 packages behind, DocumANTation's 19
+`lockFileMaintenance` on. Before that, this drift showed up in no report. WebDavClient's `uv.lock` had been 41 packages behind, DocumANTation's 19
 and OmniAccelerANT's `pubspec.lock` 17, while every manager called those repos up
 to date. Each of those releases fell inside the manifest's range, so no manifest
 line was behind.
@@ -180,9 +178,9 @@ succeeds, and the script runs as any user. A venv without them gets `setuptools<
 first, which needs write access, such as a throwaway container's root. The runtime-image smoke fails
 an image that loses either (`assert_build_backends` in `smoke-torch-venv.sh`). Arguments after `--`
 reach `uv lock`.
-Proven 2026-11-15 on a Pi 5: OrchestrANT with `tomli-w` added locked in 849 s, and the lock moved by
+Proven on a Pi 5: OrchestrANT with `tomli-w` added locked in 849 s, and the lock moved by
 that package alone. Keep a volume as `UV_CACHE_DIR`: the PyTorch checkout fills about 11 GB.
-`test-uv-lock-in-image.sh` covers the refusals and the order. CON272.
+`test-uv-lock-in-image.sh` covers the refusals and the order.
 
 ### Renovate builds it locally, and never says so
 
@@ -266,8 +264,7 @@ directory:
   web/package-lock.json              npm update --package-lock-only --ignore-scripts  (behind: unknown -- npm has no dry run that diffs the lock)
 ```
 
-Each command and its output were measured on 2026-10-08 against a lock held back on
-purpose:
+Each command and its output were measured against a lock held back on purpose:
 
 | Tool | Dry run | What is counted |
 |---|---|---|
@@ -279,7 +276,7 @@ purpose:
 | pdm 2.29.2 | none | `pdm update --dry-run` lists what it would install into the environment, not the lock change |
 | pnpm | none | not measured: no dry run is known for `pnpm update` |
 
-On 2026-11-03 GitHub code search found no tracked `yarn.lock`, `pnpm-lock.yaml`,
+GitHub code search found no tracked `yarn.lock`, `pnpm-lock.yaml`,
 `poetry.lock` or `pdm.lock` in the family, and one `package-lock.json`: the hub's
 `linux/scripts/renovate-npm/`, whose baseline moves with `tool-pins.env`.
 
@@ -295,7 +292,7 @@ registry indexes, as the report's Renovate lookup does. `--apply`, and
 `--apply --dry-run`, run no count: the upgrade itself moves the lock.
 
 The proof is [`test-renovate-lockmaint.sh`](../linux/scripts/tests/test-renovate-lockmaint.sh)
-(M1 to M16, the dry-run outputs replayed verbatim by stubs) and an end-to-end run on 2026-10-07. `renovate-local.sh` ran with real
+(M1 to M16, the dry-run outputs replayed verbatim by stubs) and an end-to-end run. `renovate-local.sh` ran with real
 Renovate 44.140.0 over DocumANTation at 4dfdd3e, with maintenance on. The report and
 `--dry-run` listed `uv.lock  uv lock --upgrade`, and `--apply` ran it and moved 19
 packages. The result was the same 45-package lock that `uv lock --upgrade` run by
@@ -320,7 +317,7 @@ pin includes the selector. `--submodule-path` is a local-driver option, not a
 fleet-wide repository filter. A real apply still requires the owner's explicit
 request in that turn, and applies the freshly queried remote default tip.
 
-The owner directive of 2026-10-26 makes each direct `.gitmodules` entry part of
+The owner directive makes each direct `.gitmodules` entry part of
 the default Renovate command's submodule scan, including a checkout that has not
 been initialized. The scan does not depend on a Renovate report row, a
 `branch =` setting, or dashboard approval. An explicit `--managers` list still
@@ -377,7 +374,7 @@ every text file as modified.
 
 That is not cosmetic. The former `git submodule update --remote` call over several
 paths was **not atomic**: one checkout could fail while earlier ones stayed moved.
-Observed on 2026-09-09:
+Observed:
 a run from WSL moved `third_party/IMGUI`, then failed on `third_party/NLOHMANN_JSON`,
 leaving BeschleunigerBallett half updated with a non-zero exit.
 
@@ -395,8 +392,7 @@ The report half is safe from anywhere; it only reads.
 
 ### The nested submodule that no end-of-line option can reach
 
-`--ignore-cr-at-eol` is only half of that separation, and until 2026-09-10 the
-missing half made `--apply` refuse in **five of seven** family repos over a
+`--ignore-cr-at-eol` is only half of that separation, and previously the missing half made `--apply` refuse in **five of seven** family repos over a
 difference of zero bytes.
 
 `third_party/DocumANTation` sits two levels down inside every ANTfrastructure
@@ -444,7 +440,7 @@ afterwards.
 
 ## Version bumping, as AGENTS.md carried it
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading, the relative links, the ONNX Runtime and Vulkan/llama.cpp notes added on 2026-09-23 and later corrections. The RULES stayed there; this is the reference behind them.
+Moved out of `AGENTS.md` at the owner's decision, unedited except for this heading, the relative links, the ONNX Runtime and Vulkan/llama.cpp notes added after the move, and later corrections. The RULES stayed there; this is the reference behind them.
 
 **Single source of truth: `linux/scripts/01-core/versions.env`.** Update it first.
 
@@ -454,7 +450,7 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
 
 `bump_fetch.py` keeps checksum fallbacks limited to expected failures: an unavailable sums file advances to the next candidate, and an unavailable or invalid-JSON release digest response falls back to hashing the asset. Unexpected Python errors propagate; they must not look like missing metadata or start a large fallback download.
 
-**`--audit-unclassified`** is that self-audit as a gate, offline (since 2026-10-09). Every key in either pin file must be one of these, or the audit fails and names it:
+**`--audit-unclassified`** is that self-audit as an offline gate. Every key in either pin file must be one of these, or the audit fails and names it:
 - **Tiered**: a SAFE or REPORT spec, or a MANUAL row (one comment line of reason per group).
 - **Derived**: a version a spec writes as an extra of its owner key, read from the table that spec walks (`derived_keys()`): the ten `CUDA_WINDOWS_ARM64_*_VERSION` from `CUDA_VERSION`'s redist manifest, and the three DeepStream open-source deps from `DEEPSTREAM_VERSION`'s `install_opensource_deps.sh`.
 - **A wheel-store URL**: a `*_URL` under a `WHEEL_URL_GROUPS` prefix with its `*_SHA256` beside it. Each group states why it is hand-moved.
@@ -478,7 +474,7 @@ source checksums carry explicit `bump:hold` ownership beside each pin; re-derive
 each complete version/commit/hash tuple when the owning requirements move.
 They add no checksum exemption and do not establish a successful library build.
 
-**`bump:hold` marker:** a comment line containing `bump:hold <reason>` directly above a `KEY=` in versions.env blocks every `bump_versions.py` write for that key (reported as `HELD`); Renovate's `--apply` does not read the marker and is kept off a held key only by `.github/renovate.json`'s approval rule. Use it for pins that are **slaved to another project's internals**, not independent software — e.g. `PROTOC_VERSION`/`PROTOBUF_VERSION` must match LiteRT-LM's internal `protobuf.cmake` pin (auto-bumping protoc to latest shipped gencode its runtime `#error`s on, 2026-08-03). Re-derive held keys manually when their master pin moves.
+**`bump:hold` marker:** a comment line containing `bump:hold <reason>` directly above a `KEY=` in versions.env blocks every `bump_versions.py` write for that key (reported as `HELD`); Renovate's `--apply` does not read the marker and is kept off a held key only by `.github/renovate.json`'s approval rule. Use it for pins that are **slaved to another project's internals**, not independent software — e.g. `PROTOC_VERSION`/`PROTOBUF_VERSION` must match LiteRT-LM's internal `protobuf.cmake` pin (auto-bumping protoc to latest shipped gencode its runtime `#error`s on). Re-derive held keys manually when their master pin moves.
 
 `common.sh` loads `versions.env` at load time through `load_versions_env` (`01-core/load-versions-env.sh`: parsed line by line and exported, never `source`d; a value already set in the environment wins), and `artifact-common.sh` gets it by sourcing `common.sh`. Per-Dockerfile ARG defaults are safety nets and should match.
 
@@ -517,7 +513,7 @@ invalidate `windows/scripts/patches/llvm/*.patch`, which are written against
 23.1.0's `AArch64InstrInfo.cpp` (they still apply to 23.1.5);
 `Invoke-SourcePatch` stops loudly on one that no longer applies.
 
-ONNX Runtime bump note (2026-09-23, 2026-10-13): five things follow `ONNXRUNTIME_VERSION`.
+ONNX Runtime bump note: five things follow `ONNXRUNTIME_VERSION`.
 - `ORT_WEBGPU_WINDOWS_DAWN_VERSION` and its SHA256 (`bump:hold`) are the Dawn tag
   ORT's own `cmake/deps.txt` names. Re-derive both from that `dawn` row; the rocm
   onnx stage refuses a deps.txt that names another tag, so a forgotten pair fails
@@ -536,9 +532,9 @@ ONNX Runtime bump note (2026-09-23, 2026-10-13): five things follow `ONNXRUNTIME
   the model-package entries into the stable `OrtModelPackageApi` table; GenAI v0.17.0 needed a
   patch for it, v0.19.0 reads the table itself ([`upstreamable-patches.md`](upstreamable-patches.md)
   entry 23). Before a chain, syntax-check GenAI's `src/models/onnxruntime_api.h` against the new
-  ORT's `include/onnxruntime/core/session` with GCC and clang, as CON95 did.
+  ORT's `include/onnxruntime/core/session` with GCC and clang, as an earlier change did.
 
-Vulkan and llama.cpp coupled pins (2026-09-23): `bump_versions.py` `spec_vulkan`
+Vulkan and llama.cpp coupled pins: `bump_versions.py` `spec_vulkan`
 moves `VULKAN_SDK_SHA256` with `VULKAN_VERSION`, and a `VULKAN_VERSION` bump also
 recompiles the rocm lane's FFmpeg against the new headers. The Windows loader layers
 download LunarG's Runtime Components zips. Not every SDK point release ships them
@@ -547,7 +543,7 @@ the newest release in LunarG's `windows.json`, at or below `VULKAN_VERSION`, who
 and ARM64 zips both exist. Both zip digests move with it. LunarG's published digest
 comes first; the hash of the downloaded zip is the fallback.
 `spec_llama_cpp_hip` picks the newest build that publishes both a win-cpu and a
-win-vulkan zip (ggml-hip builds from that tag's source since 2026-10-07) and refreshes
+win-vulkan zip (ggml-hip now builds from that tag's source) and refreshes
 the tag's commit, the source archive's SHA256, both zips' digests and the LICENSE with it.
 `ORT_WEBGPU_WINDOWS_DXC_*` is a report row (`spec_ort_webgpu_dxc`).
 
@@ -560,11 +556,11 @@ below the VS layer unless they are consumed above it. Same trap for modules:
 editing any of them re-pays the VS Build Tools layer, so batch such edits
 deliberately.
 
-GPU constraints: when bumping CUDA/ROCm/MIGraphX, verify driver requirements and that `UBUNTU_CODENAME` in `linux/scripts/01-core/versions.env` matches a supported Ubuntu codename (the ARG is declared in `Dockerfile.nvidia` and `Dockerfile.media`; `Dockerfile.amd` hardcodes its ROCm repo paths) (default `resolute`/26.04). ROCm 10.x (10.1 since 2026-10-07) uses AMD's TheRock distribution (`stable.repo.amd.com`) with deb822 `.sources` format; MIGraphX is in a separate repo path under `/rocm/migraphx/packages/ubuntu2604/`. Package names are `amdrocm-*` prefixed and carry the release (`amdrocm-core-dev10.1`; MIGraphX is `amdrocm10-migraphx` since 10.1), so a ROCm bump moves `ROCM_VERSION` and `MIGRAPHX_VERSION` together, and a release `rocm_packages` in `setup-rocm-repo.sh` does not know needs its MIGraphX name added there first ([`linux-accelerator-images.md`](linux-accelerator-images.md#the-rocm-release-is-in-every-package-name)).
+GPU constraints: when bumping CUDA/ROCm/MIGraphX, verify driver requirements and that `UBUNTU_CODENAME` in `linux/scripts/01-core/versions.env` matches a supported Ubuntu codename (the ARG is declared in `Dockerfile.nvidia` and `Dockerfile.media`; `Dockerfile.amd` hardcodes its ROCm repo paths) (default `resolute`/26.04). ROCm 10.x (now including 10.1) uses AMD's TheRock distribution (`stable.repo.amd.com`) with deb822 `.sources` format; MIGraphX is in a separate repo path under `/rocm/migraphx/packages/ubuntu2604/`. Package names are `amdrocm-*` prefixed and carry the release (`amdrocm-core-dev10.1`; MIGraphX is `amdrocm10-migraphx` since 10.1), so a ROCm bump moves `ROCM_VERSION` and `MIGRAPHX_VERSION` together, and a release `rocm_packages` in `setup-rocm-repo.sh` does not know needs its MIGraphX name added there first ([`linux-accelerator-images.md`](linux-accelerator-images.md#the-rocm-release-is-in-every-package-name)).
 
 ## The sweep rides the Renovate call
 
-Since 2026-11-05 a hub run of `renovate-local.sh` ends in `bump_versions.py`: the report runs
+A hub run of `renovate-local.sh` now ends in `bump_versions.py`: the report runs
 `--check` and fails when a lookup fails (a key it could not check is never "up to date"); `--apply`
 runs `--write` after Renovate's own apply, then `sync_versions.py --write`, and a sweep that does
 not complete exits 2 and leaves Renovate's writes in place (they are consistent on their own).
@@ -581,8 +577,7 @@ each with its oracle, since neither vendor lists versions. Two more joined later
 | `QNN_SDK_VERSION` | the Community zip LiteRT main's `third_party/qairt/workspace.bzl` fetches, refused unless the software center serves it | `QNN_SDK_ZIP_SHA256` |
 
 Following LiteRT main means "the newest the consumer that uses it has validated", not the newest
-Samsung or Qualcomm have uploaded (Samsung served v1.2.1 while LiteRT pinned v1.2.0 on
-2026-11-05); a hand pin ahead of the oracle is reported as behind until the oracle catches up.
+Samsung or Qualcomm have uploaded (Samsung once served v1.2.1 while LiteRT pinned v1.2.0); a hand pin ahead of the oracle is reported as behind until the oracle catches up.
 
 ### What one call does not move
 
@@ -632,7 +627,7 @@ report key is. A `bump:hold` still wins. `renovate-local.sh` passes the list to 
 refuses it under `--no-bump` or in a tree without the sweep, before Renovate starts. Suites
 `test-bump-versions.sh`, `test-bump-approve.sh` and `test-renovate-pin-sweep.sh` cover it.
 
-`WINDOWS_LTSC` is a report key behind a lock (owner decision 2026-12-07). `spec_windows_ltsc` reports the
+`WINDOWS_LTSC` is a report key behind a lock (an owner decision). `spec_windows_ltsc` reports the
 newest `ltsc<year>` tag of `windows/servercore` on MCR. Only `--approve WINDOWS_LTSC` writes it, with the new
 tag's `WINDOWS_BASE_DIGEST`. `--write-all` never does: every Windows build host must run that release first.
 `CUDA_ARCHITECTURES` is a policy list, not a version, so no spec writes it. The report lists it as a lock: the
@@ -642,8 +637,7 @@ owner kept it at `75;86;87;89;120` (see the backlog), and only an owner edit of 
 
 `RENOVATE_NODE_VERSION` and `RENOVATE_VERSION` live in
 [`linux/scripts/01-core/tool-pins.env`](../linux/scripts/01-core/tool-pins.env),
-like every other tool this repo bootstraps on demand (in `versions.env` until CON59
-moved the host-tool pins out of the image build's inputs, 2026-10-05). Both are marked
+like every other tool this repo bootstraps on demand (in `versions.env` until an earlier change moved the host-tool pins out of the image build's inputs). Both are marked
 `# noforward` — no image installs them. `RENOVATE_VERSION` defines the committed,
 reproducible baseline; the version used by a live scan can be newer.
 
@@ -683,7 +677,7 @@ lock that installs another Renovate than `RENOVATE_VERSION`. Its cache prefix is
 The [Renovate CLI is published through npm](https://docs.renovatebot.com/getting-started/running/),
 and [`npm ci` refuses a manifest/lock mismatch](https://docs.npmjs.com/cli/v11/commands/npm-ci/).
 
-**Why a lock (historical incident, 2026-10-19).** `npm install -g renovate@44.157.0` failed with `npm ETARGET
+**Why a lock (historical incident).** `npm install -g renovate@44.157.0` failed with `npm ETARGET
 @aws-sdk/credential-provider-http@^3.972.77`. Renovate pins its direct dependencies
 exactly and nothing below them, so each install resolved the registry of that minute:
 `@aws-sdk/credential-provider-node` 3.972.87, published 18:47:51Z, requires
@@ -703,8 +697,7 @@ transitive entries. A current CLI can therefore scan and update other repository
 dependencies without making report or dry-run modes mutate this baseline.
 
 `overrides` in that `package.json`, when present, holds security pins only: a dependency Renovate pins exactly
-at a vulnerable version (markdown-it 15.0.2 → 15.0.3, GHSA-gfr2-rv44-r23c and GHSA-vfgh-jcmw-g37q,
-2026-10-21). Drop an entry once a Renovate bump depends on the fixed version itself.
+at a vulnerable version (markdown-it 15.0.2 → 15.0.3, GHSA-gfr2-rv44-r23c and GHSA-vfgh-jcmw-g37q). Drop an entry once a Renovate bump depends on the fixed version itself.
 The current tracked Renovate release pins fixed markdown-it directly, so its former override is gone.
 Renovate 45.19.0 pins glob 14.0.7 itself but minimatch 11.0.9, so minimatch is overridden for its own dependency only
 (GHSA-3924-r96c-gp9w). `cacache` takes glob 14.0.7 and `gaxios` rimraf 6.1.4, which lift their glob and minimatch
@@ -732,8 +725,8 @@ versioning it is read with. A value that does not parse is **skipped**
 (`skipReason: invalid-value`), and a skipped dependency is never behind, so it
 used to drop out of the report without a word. The custom manager reads
 `versions.env` with `semver` unless the annotation names a `versioning=`, and
-semver needs three numbers. Until 2026-10-07 that hid eight pins, measured with
-the list below over that day's tree: `ROCM_VERSION=10.0` (so TheRock 10.1 went
+semver needs three numbers. Previously that hid eight pins, measured with
+the list below over the tree as it was then: `ROCM_VERSION=10.0` (so TheRock 10.1 went
 unreported), `VULKAN_VERSION=1.4.357.0`, `ABSEIL_VERSION=20260817.0`,
 `NASM_WINDOWS_VERSION=3.02`, `PANDOC_VERSION=3.11`, `PY_PATCHELF_VERSION=0.19.1.0`,
 `PY_PACKAGING_VERSION=26.3` and `BINARYEN_VERSION=version_132`. Each annotation now
@@ -751,7 +744,7 @@ Two guards keep it that way:
 - `lockfile-only` is one of those by-design skips. Renovate's uv processor adds
   every package that only `uv.lock` names, as `depType: uv.lock` with that reason;
   nothing in a manifest pins it, Renovate looks one up only for a vulnerability
-  alert, and lock maintenance is what moves it. Measured 2026-11-14 with Renovate
+  alert, and lock maintenance is what moves it. Measured with Renovate
   44.239.1 on BeschleunigerBallett: 41 such rows made the report exit 1 and
   `--apply` refuse all 13 of its real updates, until this skip was counted.
 - `test-renovate-annotations.sh` parses every annotated value with the scheme its
@@ -824,8 +817,7 @@ scope. To spell out the same selection, use `--managers pep621,custom.regex`.
 
 A pin with no annotation at all is a different gap: Renovate never sees it. Most
 of those are slaved to an annotated key (a SHA256, a commit, a URL, MIGraphX to
-ROCm), and their bump rides on that key's. Five were not, and were annotated on
-2026-10-07, each hiding a release that day: `X265_VERSION` (bitbucket-tags, 4.2),
+ROCm), and their bump rides on that key's. Five were not, and were annotated, each hiding a release at the time: `X265_VERSION` (bitbucket-tags, 4.2),
 `FLATPAK_RUNTIME_VERSION` (gitlab-tags on freedesktop-sdk, 25.08 and 26.08),
 `CHROME_FOR_TESTING_VERSION` (the `custom.chrome-for-testing` datasource, Stable
 only), `HAILORT_VERSION` and `TAPPAS_VERSION`. Still deliberately unannotated:
@@ -866,12 +858,12 @@ token for a public remote. A live local Renovate run still requires a token so
 other managers cannot silently leave dependencies NOT CHECKED. Supply
 `GITHUB_COM_TOKEN=$(gh auth token)` or use the shared driver's token resolution.
 `--platform=local` reads `GITHUB_COM_TOKEN` for GitHub-hosted dependencies;
-`RENOVATE_TOKEN` applies to `--platform=github` (measured 2026-09-09 on ANThology:
+`RENOVATE_TOKEN` applies to `--platform=github` (measured on ANThology:
 1 row with neither, 1 row with `RENOVATE_TOKEN`, 5 rows with `GITHUB_COM_TOKEN`).
 
 ## Full fidelity, when the report is not enough
 
-`--platform=local` does resolve `extends` (measured 2026-09-09 on 44.71.0; see
+`--platform=local` does resolve `extends` (measured on 44.71.0; see
 [The six things AGENTS.md warned about](dependency-rewrite-driver.md#the-six-things-agentsmd-warned-about)),
 but it only reports what is behind: it cannot show the branches the GitHub
 platform would open. That needs the GitHub platform in dry-run — which still
