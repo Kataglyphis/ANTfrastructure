@@ -12,6 +12,7 @@ OWNER_DECIDED: dict[str, str] = {
     "WIX_UI_EXT_VERSION": "a new WiX major, which is a new licence decision",
     "WIX_FIREWALL_EXT_VERSION": "a new WiX major, which is a new licence decision",
     "WINDOWS_LTSC": "a new Windows Server LTSC, which every Windows build host must run first",
+    "CUDA_ARCHITECTURES": "the arch policy, an owner edit of versions.env (the list stays 75;86;87;89;120, owner 2026-12-08)",
 }
 APPROVED: set[str] = set()
 

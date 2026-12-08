@@ -376,6 +376,18 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       2. The benchmark above and a convolution check against the index torch.
       3. Consumer locks outside the wrapper still take download.pytorch.org's torch.
       4. CON264's after numbers would mix the new baseline with the new BLAS; measure them apart.
+
+      **2026-12-08, owner:** measure torch 2.15.0 only, the version `versions.env` pins (`PYTORCH_VERSION`); the 2.14.1
+      reference is dropped. Thresholds: matmul at least 90 % of numpy's OpenBLAS on the same host, in float32 and
+      float64; convolutions within 5 % of the lock's torch, with matching outputs. The OpenBLAS switch is image-wide
+      and is accepted once TVM and LiteRT pass a runtime check on it. The cold amd64 chain run is approved in principle; it runs after the benchmark script and the 2.15.0 reference. Feature set: upstream CPU defaults. Free-threaded twin: kept. Order: CON264 first, then this item.
+      Windows and arm64 are out of scope until the owner says otherwise. The win-arm64 bundle stays on 2.14.1,
+      because upstream's torchvision 0.29.2 has no win_arm64 wheel.
+      **In source 2026-12-08:** the harness `linux/scripts/local-proof/bench-torch-cpu.py` (unit tests in
+      `linux/scripts/tests/bench_torch_cpu_guards_tests.py`) refuses a 1-minute load above 0.5, unpinned cores,
+      a thread count that is not the core count, and a torch that is not the pin; `--allow-busy-host` marks the
+      record. Left: (a) the reference run on an idle host with torch 2.15.0, (b) the chain-torch run under its
+      own label, (c) the compare step with the 90 % and 5 % thresholds.
 - [ ] **CON264 — the amd64 baseline is `x86-64-v3`: prepared, not built** [S, ★]. Owner 2026-11-12: raise
       it, tune `generic`, and build nothing until he says go. In the tree: the GCC default on the native,
       cross and Canadian paths, OpenCV's `CPU_BASELINE=AVX2` with its configure check, the smoke's
@@ -397,6 +409,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       clone, the `:latest` digest noted; the "after" run is the compare mode on the same commits once the chain published.
       **Owner 2026-12-07: go** for x86-64-v3 on both lanes, Linux and Windows (CON265). The docs say so. Left: the
       before and after numbers, which the next chain gives.
+      **Owner 2026-12-08:** CON264 goes before CON263 (the owner's order).
 
 - [ ] **CON265 — Windows x64: the source builds that get no CPU flag** [M, ★]. Read 2026-11-12, source only:
       the amd64 `SimdFlags` of `WindowsTargetArch.Common.psm1` (AVX2, FMA, SSE4.2) reach ONNX Runtime,
@@ -725,6 +738,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
       of it builds the Linux app, so the gate is not wired there. OmniAccelerANT's `lane-native-linux.sh` runs the
       hub's gate. Keep both until a stable release exports no `_Unwind_*`; libgcc_s first stays harmless after that.
+  Owner 2026-12-08: beobachten. Ten live-check runs of `/#/landingPage` and `/#/error404` at 1280x800 showed no `postMessage` error (2026-12-08).
 
 - [ ] **CON236 — the Windows publish dispatches the consumers' lanes too** [S, ★★]. Owner decision 2026-11-13:
       after each publish every consumer's lanes run once on the new image. `build-runtime-manifest.sh`
@@ -770,8 +784,18 @@ owner carries the breakage that costs.
       3. `Test-TargetArch.ps1` over the client in the Windows arm64 bundle (an x64 client would
          run there under emulation without a word), and a self-test line that the client is
          present, with no display.
-      4. The deb and AppImage runtime dependencies of the core-only client: GTK 3, and whether
-         `libsecret-1-0` is still needed once the secure-storage extension is gone (CON105).
+      4. The deb and AppImage runtime dependencies of the core-only client: GTK 3 ships in the
+         bundle (owner decision 2026-12-08), and whether `libsecret-1-0` is still needed once the
+         secure-storage extension is gone (CON105).
+         **In source 2026-12-08:** item 1, and the GTK 3 closure of item 4 with its LGPL-2, LGPL-2.1 and
+         LGPL-3 texts, its GPL-2 and GPL-3 texts, the GCC Runtime Library Exception 3.1 that libgcc_s and
+         libatomic name, and the four GSettings schemas. Open: gdk-pixbuf loaders (images decode only through
+         the target's own gdk-pixbuf), a GTK start under a display (none here), and an image build (the base
+         list's `libglib2.0-dev` supplies `glib-compile-schemas`; no build has run). Owner decision 2026-12-08:
+         a bare GPL mention with no version is refused, as a bare LGPL is. On this host that refuses `libao4`,
+         `libarchive13t64` and `libcrypt1`; a bundle that ships one of them stops until its version is decided.
+         Items 2 and 3 open: OrchestrANT's extra, and the arm64 check (Windows refuses `flet_client`
+         until its client ships).
 - [ ] **CON105 — `:latest` lacks the runtime library Flet's stock Linux client needs** [S, ★].
       Measured 2026-10-19 on `:latest` amd64: the client flet_desktop downloads (1.0.4, light)
       stops at start with `libsecret-1.so.0: cannot open shared object file`; with `libsecret-1-0`
@@ -807,6 +831,7 @@ owner carries the breakage that costs.
       4. Widgets tied to ANThology's app shell take those dependencies as arguments first:
          `AnthologyTable` calls `context.go`, `SkillTable` and `single_page` read
          `UserSettings`/`AppSettings`, and `open_button` needs `AnthologyLocalizations`.
+  Owner 2026-12-08: the Markdown page comes first. Status: not started.
 
 ## Open — language AI in the images
 
@@ -836,6 +861,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       endpoint returns a real model response, and any claimed NPU path is verified on supported
       hardware. Test the Windows image under its Windows container engine and record its
       Snapdragon device access separately. See [the current GenieX setup](docs/geniex-local-ai-setup.md).
+      **In source 2026-12-08, Linux part (CPU build):** GenieX CLI 0.12.2 is installed in the arm64 wrapper image
+      from a sha256-pinned release asset (`install-geniex-cli.sh`), with its licence record. Left: the arm64
+      rebuild, which must prove the `--version` format the installer expects (inferred from the binary, not
+      observed); the llama.cpp and ggml notice texts, which need an upstream pin; the owner's decision on the
+      full NPU build, which bundles Qualcomm QAIRT files; Windows ARM64; the Compose proof.
 ## Open — Linux image (all arches)
 
 - [b] **CON224 — run the GPU packages on the cards no hosted runner has** [M, ★★★]. Owner decision: the
@@ -1068,6 +1098,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       disabled modes as uid 1001. Check the other image digests and architectures separately.
 
 - [ ] **CON188 — derive versioned host-library dependencies for Python DEBs** [L, ★★★].
+      **2026-12-08, image:** the media and package stages did not ship `python_app_deb_dynsym.py`, so the scanner
+      failed on import there since 2026-12-07. Shipped now; `test-image-script-imports.sh` checks every sibling
+      import of a copied or mounted script. The loader-scope model (branch `wip/con188-interpreter`, commit
+      `c8812e4a8`) is not on develop: its refusal of a bundled module that a non-interpreter program loads also
+      refuses GStreamer's tools and the Flet client. Owner decision 2026-12-08: the rule stays off develop until GStreamer and the Flet client are modelled.
       **Version nodes are done** (2026-11-03, [`python-app-bundles.md`](docs/python-app-bundles.md#versioned-host-dependencies)):
       `GLIBCXX_3.4.32` gives `libstdc++6 (>= 13.1)` from the installed symbols file. **Per-symbol minimums are in
       source** (2026-12-07, `python_app_deb_dynsym.py`): unversioned references are tied to the first host library
@@ -1957,6 +1992,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `stage-ort-web.py` refuses a build without its receipt ([docs-sites.md](docs/docs-sites.md#staging-ort-web-for-an-app)).
       The media stage re-keys. Done when the next amd64 media build's web output passes `--verify-delivery` and the
       stager stages all four builds from it.
+      **In source 2026-12-08:** the stager also refuses an asyncify or jspi build without its runtime receipt,
+      and a cpu or jsep build whose receipt names one. The mutants `docs-site.ort-web-runtime-required` and
+      `docs-site.ort-web-core-no-runtime` hold both rules. Left: the amd64 media build above.
 
 - [ ] **CON202 — investigate locked detector failure on WSL gfx1036 with MIGraphX** [L, ★★★].
       On 2026-10-31 the cached Linux x64 `:latest-rocm` image digest
@@ -2176,6 +2214,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       pipeline or GPU support.
       These observations apply to the cached x64 digests only; inspect current image tags
       and ARM independently.
+      **In source 2026-12-08, CPU leg:** `06-packaging/smoke-onnxinference.sh` pushes real frames through the
+      enabled `onnxinference` element on the local amd64 `:latest`: 3 of 3 frames out. It proves model load and
+      frame flow, not tensor values. Left: the GPU vendor runs; AccelerANTgine's move to `onnxinference`
+      (consumer repo); the build-gate wiring, which waits for the chain run (owner decision 2026-12-08).
       **Consumer side, 2026-11-12:** AccelerANTgine keeps six exported `tensor_transform ! onnxruntime` pipeline
       builders that only two tests call, and its keep-or-delete answer waits on this row and CON185. On the
       day the elements arrive, its test that expects them missing skips, which the Linux no-skip rule fails.
@@ -2410,6 +2452,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       without installing (it still calls apt when mingw is missing; its uid-1001 container has no apt).
       **Smoke row in source 2026-12-07:** contract row `mingw` builds a PE with `x86_64-w64-mingw32-gcc` and runs
       `rustc --target x86_64-pc-windows-gnu` on amd64 (arm64 and riscv64 exempt). Left: the next chain's `OK mingw`.
+  Owner 2026-12-08: umsetzen. In source since 2026-11-17 (`setup-package-image.sh` adds `gcc-mingw-w64-x86-64` to the amd64 image); proof is the next amd64 image build.
 
 - [ ] **CON275 — GCC's modules drop `__m64_u`'s `aligned(1)` under UBSan** [S, ★]. Found 2026-11-15 by
       AccelerANTgine's GCC Debug lane (run 43707801504) in nlohmann's `copy_plain_halves`. Reduced 2026-12-07: the
@@ -2494,6 +2537,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
          `install-flet-client.sh` on riscv64 (it records `.flet-client-off` today) and OmniAccelerANT's lane.
       3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
          and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
+      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge are withdrawn;
+      riscv64 media keeps sdk as its parent. PR #622 (open) carries this. The flutter engine itself has not been built.
 
 ## Open — Windows `:winamd64`
 
@@ -2707,6 +2752,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
         Their untagged predecessors go with the weekly `ghcr-cleanup.yml` prune once 14 days old.
       - Done (owner decision 2026-11-24): `ghcr-cleanup.yml` also prunes `-stages`, with `MIN_TAGS=3`. A local dry run
         planned 30 of 36 versions for deletion and kept the 6 tagged ones.
+  Owner 2026-12-08: automatisch, keine Datei von Hand. The pinned zip is public: anonymous HEAD returns 200 on `developer.download.nvidia.com` (checked 2026-12-08). `Install-Tensorrt.ps1` downloads it when none is staged, so the 'fails without it' line in `versions.env` is stale. Left: a real Windows `-Gpu` run without a staged zip.
 - [b] **CON42 — DeepStream in `:latest-nvidia`: what is left after the publish** [M, ★]. **Done:** DeepStream 9.1
       ships in every amd64 nvidia build (owner 2026-10-07, full TensorRT 10), published 2026-10-11 (`:latest-nvidia`
       index `810f36b3…`, amd64 `23e3cc9e…`). **The GPU run on the published image passed on 2026-10-12** (RTX 2080,
@@ -2888,6 +2934,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - ~~a PATH entry for Python apps~~: none for the pilot; a pinned EnVar plugin stays an option for later.
       - ~~the compressor~~: zlib until the CPL-1.0 notice exists.
       - ~~OxidANT's Start-menu argument `gui` in MSI and MSIX too~~: yes, in the same change.
+  Owner 2026-12-08: NSIS pilot in OxidANT starts now. Status: not started.
 
 - [ ] **CON303 — the remaining docs phases** [L, ★★]. Owner decisions 2026-11-24, after the docs audit. The first
       phase is in: the narrowed priority 4, `writing-docs.md`, `glossary.md`, `decisions.md` and the `doc-prose`
@@ -2916,6 +2963,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - Done 2026-12-07: `doc-dupes` also compares passages within one page. The 19 same-page pairs were
         resolved to one owner each first, so the check went on with no allowlist row.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
+      2026-12-08: the code-quality-tooling page is split into topic pages (PR #621). The failure-modes, windows-builds
+      and dependency-updates splits are PRs #625, #627 and #628 (open). The next docs phases follow their merge.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
       --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On
@@ -2935,7 +2984,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          `OWNER_DECIDED` lock (Node, Renovate's Node, CPython minor, JDK, the three WiX majors) or write one
          report-tier key; the report lists every lock. `WINDOWS_LTSC` follows MCR's `ltsc*` tags since 2026-12-07
          (owner decision that day): report tier, an `OWNER_DECIDED` lock, moved only by `--approve WINDOWS_LTSC`
-         together with `WINDOWS_BASE_DIGEST`. Open: `CUDA_ARCHITECTURES` has no spec. The owner named the arch policy on 2026-12-08: the list stays `75;86;87;89;120`.
+         together with `WINDOWS_BASE_DIGEST`. Done 2026-12-08: `CUDA_ARCHITECTURES` is an `OWNER_DECIDED` lock (the owner kept the list at `75;86;87;89;120`).
       5. Base's floating scoop tools get pins at the next base rebuild, which re-keys the Visual Studio layer.
          **In source 2026-12-07:** `scoop-pins.json` pins eleven tools with a SHA256 per download, checked
          against scoop's cache after each install; `custom.scoop` and `spec_scoop` move them. Left: the
@@ -2953,11 +3002,20 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       (`ONNXRUNTIME_MIRROR_REPO`, `ONNXRUNTIME_GENAI_MIRROR_REPO`, `ONNXRUNTIME_EXTENSIONS_MIRROR_REPO`). They are
       tried after Microsoft and before the forks on Linux (`source-pins.txt`, derived by `sync_versions.py`), on
       Windows (`Get-OrtSourceFallbackRepoUrl`, passed by the driver) and, for ORT, in `Test-PatchesApplyClean.ps1`.
-      Left: (1) the owner creates `Kataglyphis/onnxruntime`, `Kataglyphis/onnxruntime-genai` and
-      `Kataglyphis/onnxruntime-extensions` and keeps them synced
-      ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); (2) a chain and a `patch-drift` run that log
-      `verified from https://github.com/Kataglyphis/…`.
+      Left: (1) done 2026-12-08, on the owner's request. The three repositories are public and hold the pinned
+      commits. `Kataglyphis/onnxruntime-genai` has tag `v0.19.0` at its pin. `Kataglyphis/onnxruntime` has
+      `v1.31.1` at `6af1a932`: that tag was created by hand as a name for the pin, and the owner may object.
+      Without it, every ORT source fetch first retried the tag clone three times, 10 s apart. (2) Open: the sync
+      job that keeps the mirrors current is not set up ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)).
+      (3) A chain and a `patch-drift` run that log `verified from https://github.com/Kataglyphis/…`.
 
+
+- [ ] **CON347 — `test-python-types.sh` runs past the pre-commit verify timeout on a loaded host** [S, ★★]. Found on
+      2026-12-08, when the changed-line sample (CON345) picked the one entry for a one-line edit to
+      `lint-python-types.sh`: the verify step ran past 300 s with no output, and the hook refused the commit. The same
+      suite passed in 357 s before that change. Left: find the stall (the suite's own time on an idle host, and whether
+      a child waits on a file or a port). Done when a one-line edit to `lint-python-types.sh` passes the hook on a loaded
+      host. The AGENTS.md rule applies: fix the suite, never raise its timeout.
 
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
@@ -3007,6 +3065,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
       no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
       app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
+  Owner 2026-12-08: the owner wants the check done by the agent. Status: not started; the list of GPL parts that ship in the Windows installers comes next.
 - [ ] **CON229 — every Windows compile through a cache** [M, ★★★]. Owner requirement (2026-11-05: everything is cached). The hub's sccache build (0.19.0+965c019.pr2809) carries the #2862 fix, so ORT's `onnxruntime_providers_cuda_llm` no longer runs nvcc bare.
   Later measurement, 2026-11-15: the complete `d9f129af` CUDA repeat has 6,304
   primary hits, including 605 NVCC hits, zero misses/cache errors/compiler failures
@@ -3181,6 +3240,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `borg list` and the passphrase from the bundle's `configuration.json`.
       Done when each of the four restored or listed, the date is noted here, and the next date is set.
       Steps in `linux/ansible/README.md#restoring`.
+  Owner 2026-12-08: Zugriff prüfen. The NAS address is in neither the repo (`private.yml`) nor the family-hosts note; the owner has to supply it.
+      Owner decision 2026-12-08: the NAS address is not given yet, so the item stays open and deferred.
 - [ ] **CON326 — AccelerANTgine: split `bind_onnx`, which the C++ initialiser fix revealed** [S, ★★]. The fixed
       `lang_units.py` (2026-11-30, owner: fix the scanner, re-baseline once) stops taking `::` in a trailing return
       type for a member initialiser list. At develop 9339520b it reads AccelerANTgine's oversized C/C++ functions
@@ -3211,6 +3272,13 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       reader replays the file (`test-endpoint-tool-calls.sh`, its #83), and OxidANT replays it in `crates/text/tests/tool_calls.rs`.
 - [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`. In source 2026-12-08: `linux/Dockerfile.esp`, `build-addon-image.sh --addon esp`, `smoke-esp-image.sh`, `CROSS_ESP_IMAGE=1` (`docs/addon-images.md`). Left: the chain proof, the same as CON309.
 - [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. Not started: sequenced after the lean tag's chain proof (owner decision 2026-12-08).
+  Owner 2026-12-08: code preparation now, proof with the chain build. Status: not started.
+
+- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 (draft) ships
+      `Kataglyphis FuzzTest` as one CMake setup, its gate family and its changelog entry, from the hub branch
+      `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
+      pin hub commit `50f493435` from that branch and wait for #620; they conflict with develop until it merges.
+      Done when #620 is merged and both consumer PRs merge on develop.
 - [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (the owner rule "everything in the image" is superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. In source 2026-12-08 the install is the add-on `Dockerfile.esp`, built by `build-addon-image.sh --addon esp` (`docs/addon-images.md`); `CROSS_ESP_IMAGE=1` builds it in the chain.
@@ -3376,7 +3444,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 ## Monitoring, backups and the develop gates, 2026-12-02 and 03
 
-- [ ] **Saturday 2026-12-05: the first scheduled drift check and NAS backup** [S, ★★]. The drift check runs at 06:00 (Semaphore "Check for drift"), the NAS backup at 07:00 ("Back up to the NAS"). Done when the drift check reports no change, the backup bundle holds `prometheus.tar` and `loki.tar`, and its staging folder is gone.
 - [ ] **Who merged #509, #520, #521 and #523?** [S, ★]. They were merged from the shared account `Kataglyphis` between 23:14 and 23:23 UTC on 2026-12-02, while their checks were still open or red. Four sessions on that account deny it. Check the account's GitHub activity, then decide how sessions on a shared account may merge. Read 2026-12-07: each timeline shows a plain `merged` by `Kataglyphis`, no GitHub App and no auto-merge event; the public events feed no longer reaches that hour. Owner decision 2026-12-08: sessions on the shared account merge only with every check green, enforced by GitHub rules that the owner sets. Left: the owner reads the account's security log (github.com/settings/security-log) for the token or session that merged.
 - [x] **SSH access for the live checkout** [S, ★★]. `origin` on the Pi is `git@github.com`, and no key is set up there. Fetches run from the local hub clone instead. Done when the live checkout fetches from GitHub itself, or the owner keeps the local path. Owner decision 2026-12-08: the owner keeps the local path, so it is done.
 - [ ] **#364 fleet-health regression** [S]. The weekly run of 2026-12-07 (47788242800) reported 18 rows, so it stays open. Rows whose count fell or held (OrchestrANT's `high_critical_ids` 3 -> 1, OxidANT's `unsafe_blocks` 68 -> 66) still regress by design: a new member appeared. Left: the consumers fix the rows (OrchestrANT has nine, OmniAccelerANT three, OxidANT three, AccelerANTgine one, the fleet two shared facts).

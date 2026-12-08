@@ -905,7 +905,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/06-packaging/python-app-deb-depends.py,target=/opt/scripts/06-packaging/python-app-deb-depends.py,readonly \
     --mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_dynsym.py,target=/opt/scripts/06-packaging/python_app_deb_dynsym.py,readonly \
     --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     bash /opt/scripts/03-media/runtime/finalize-media.sh
