@@ -350,8 +350,8 @@ the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
   toolchain, and amd64's, stays.
 
 The directories stay, so the COPYs, this page's manifest and the ARCH-PARITY table are
-unchanged. Until the add-on split the package stage set `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
-root variables to empty and appends nothing to `PATH`, the way `CHROME_EXECUTABLE` is empty
+unchanged. Until the add-on split, the package stage set `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
+root variables to empty. It appended nothing to `PATH`, the way `CHROME_EXECUTABLE` is empty
 on riscv64. `ANDROID_TARGET_ABI` stays: it is a pin, not a path.
 
 `runtime_host_payload` (`01-core/runtime-build-fns.sh`) passes `HOST_PAYLOAD` per arch.
@@ -374,8 +374,8 @@ chain publishes it.
 
 What holds it: `test-host-payload.sh` (the prune on fixture trees, its place in the
 Dockerfile, the per-arch resolver), the contract row `android-home`, which skips a
-payload-off image and fails one that still sets `ANDROID_HOME`, and, since the add-on split, the add-on's
-`android_abi_gate`, which fails one whose `/opt/android` still carries objects.
+payload-off image and fails one that still sets `ANDROID_HOME`. Since the add-on split, the add-on's
+`android_abi_gate` fails one whose `/opt/android` still carries objects.
 
 ### The llvm-target prefix fills what it needs, and nothing else
 
