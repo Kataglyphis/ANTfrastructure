@@ -34,11 +34,11 @@ BACKEND_REPAIR_HASHES = {
 }
 RUNTIME_REPAIR_HASHES = {
     **BACKEND_REPAIR_HASHES,
-    'linux/Dockerfile.package': '5f43c32a03a0618a3f9c4a22ca739c30f0a7219408908f82ce2201b4ef7ac7ba',
+    'linux/Dockerfile.package': '6e278dfd650078dcae01a3fd08c4f298ebc0bc8cae66644087b55cdb8d3a9d94',
     'linux/Dockerfile.amd': 'e07e08044eaa484cb9b78de4f9c1f2e19194737cf42d9bf1fdbc0190756d6fc2',
     'linux/scripts/local-proof/proof_profiles.py': 'd1887350ebff052ff8cae43be5d8dced431424279739f3ee643bfcaf6c4e6b5d',
     'linux/scripts/03-media/build/migraphx/stage-backend-install.py': 'fe1e27fdd1ae4e5679c9ec79f63d516d18fde2070063aa9725137cd70131e012',
-    'linux/scripts/06-packaging/media-payloads.sh': '1415852c08073e326751d88962ee0b4fa47b74a4ce04b2416fd8e84b1f2a892a',
+    'linux/scripts/06-packaging/media-payloads.sh': '70950e1c7457e20216d38efcf4dd52f3fe95a9aafcd221d310917c53d4dd6c0a',
     'linux/scripts/03-media/build/migraphx/build-image.sh': '63041115561be9f5e7c6276f339fc4ba9c6db564638ff30b696f13578c583955',
 }
 METADATA = {'AGENTS.md', 'README.md', 'CHANGELOG.md', 'BACKLOG.md', 'docs/code-quality-tooling.md', 'docs/failure-modes.md',
