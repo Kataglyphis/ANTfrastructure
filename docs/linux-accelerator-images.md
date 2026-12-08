@@ -2791,9 +2791,11 @@ set; completed Debug, Release and disabled-flavor assets cannot shadow each othe
 that preserves their original argument order and JSPI-only exception behavior.
 
 `ort-webgpu-wasm-proof.py record` checks each flavor before the next pass clears
-its CMake tree. Schema 2 binds the source ref/full revision, configuration, six
-typed mode flags, cache digest and exact WASM and MJS digests. It executes
-`webgpu-factory-probe/run-wasm.mjs` with the original bytes and one thread.
+its CMake tree. Schema 3 binds the source ref/full revision and the configuration.
+Per flavor it binds six typed mode flags, the cache digest and the exact WASM and MJS
+digests. Asyncify and JSPI also bind the probe license and their runtime receipt. For
+those two, `record` executes `webgpu-factory-probe/run-wasm.mjs` with the original bytes
+and one thread.
 The source-owned `wasm.cmake` hook defers binding the shared C probe to the real
 `onnxruntime_webassembly` target, so it uses that target's compiler and C API.
 An existing semicolon-separated `CMAKE_PROJECT_TOP_LEVEL_INCLUDES` value is

@@ -41,23 +41,67 @@ _PY="${PREFLIGHT_PYTHON}"
 _MUTATION_CAP="${PRECOMMIT_MUTATION_CAP:-16}"
 _MUTATION_MANIFEST="${PRECOMMIT_MUTATION_MANIFEST:-docs/scripts/mutations.json}"
 
-# <cap> <manifest> <file listing staged paths> -> "plan <run> <matched>" then the
-# ids to run: entries whose target is staged, newest first (the manifest is
-# appended to), cut to <cap>; 0 = uncapped. git passes no arguments to a
-# pre-commit hook, so --print-mutation-plan is a test entry point only.
-# docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
+# <cap> <manifest> <staged list> -> "plan <run> <matched>" then the ids; --print-mutation-plan is a test entry point only
 _mutation_plan() {
   # A Windows python prints CRLF; a kept \r makes every id unknown to verify_mutations.py.
   # shellcheck disable=SC2086  # a multi-word PREFLIGHT_PYTHON is a command line
-  ${_PY} - "$1" "$2" "$3" <<'PY' | tr -d '\r'
+  ${_PY} - "$1" "$2" "$3" "${_index}" <<'PY' | tr -d '\r'
 import json
+import os
+import re
+import subprocess
 import sys
 
-cap, manifest, staged_list = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+cap, manifest, staged_list, index = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+# commit -a and commit <path> stage into a temporary index that only GIT_INDEX_FILE names
+env = dict(os.environ)
+if index:
+    env["GIT_INDEX_FILE"] = index
+HUNK = re.compile(rb"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, env=env, check=False)
+
+
+def commit_side(target):
+    blob = git("cat-file", "blob", ":" + target)
+    text = blob.stdout.decode("utf-8", "replace") if blob.returncode == 0 else None
+    diff = git("--literal-pathspecs", "diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--", target)
+    changed = set()
+    for hunk in HUNK.finditer(diff.stdout):
+        start, count = int(hunk.group(1)), int(hunk.group(2) or 1)
+        changed.update(range(start, start + count))
+    return text, changed
+
+
+def sampled(entry, sides):
+    target = entry["target"]
+    if target not in sides:
+        sides[target] = commit_side(target)
+    text, changed = sides[target]
+    if text is None:
+        return True
+    find = entry["find"]
+    if "\r\n" in text:
+        find = find.replace("\n", "\r\n")
+    hits, at = [], text.find(find)
+    while at != -1:
+        hits.append(at)
+        at = text.find(find, at + len(find))
+    if len(hits) != 1:
+        return True
+    first = text.count("\n", 0, hits[0]) + 1
+    last = text.count("\n", 0, hits[0] + len(find) - 1) + 1
+    return any(line in changed for line in range(first, last + 1))
+
+
 with open(staged_list, encoding="utf-8") as fh:
     staged = {line.strip() for line in fh if line.strip()}
 with open(manifest, encoding="utf-8") as fh:
-    matched = [e["id"] for e in json.load(fh) if e["target"] in staged]
+    entries = json.load(fh)
+sides = {}
+matched = [e["id"] for e in entries if e["target"] in staged and sampled(e, sides)]
 matched.reverse()
 run = matched[:cap] if cap > 0 else matched
 print(f"plan {len(run)} {len(matched)}")
@@ -71,9 +115,9 @@ PY
 # docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
 _mutation_notice() {
   if [ "$1" -lt "$2" ]; then
-    echo "pre-commit: mutation gate — SAMPLED $1 of $2 entries (newest first), NOT full coverage; PRECOMMIT_MUTATION_CAP=0 or 'make preflight' runs the rest"
+    echo "pre-commit: mutation gate — SAMPLED $1 of $2 entries on changed lines (newest first), NOT full coverage; PRECOMMIT_MUTATION_CAP=0 or 'make preflight' runs the rest"
   else
-    echo "pre-commit: mutation gate — all $2 entries for the staged files…"
+    echo "pre-commit: mutation gate — all $2 entries on changed lines…"
   fi
 }
 
@@ -158,12 +202,8 @@ if [ -n "${_staged_dn}" ]; then
   }
 fi
 
-# Mutation gate, SAMPLED. Scope is the STAGED files, not `--changed` (which also
-# selects everything committed since origin/main, so every commit of a batch
-# re-paid for the ones before it: 132 entries / 5m22s for this session's 43-file
-# commit). Newest entries first, capped, and it PRINTS the sample size -- green
-# here never means full coverage. It answers the one question reading a test
-# cannot: can it fail? docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
+# Mutation gate, SAMPLED: only entries on staged changed lines, newest first, capped; make preflight runs the rest
+# docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
 if [ -n "${_staged_any}" ]; then
   _staged_list="$(mktemp)"
   printf '%s\n' "${_staged_any}" > "${_staged_list}"
