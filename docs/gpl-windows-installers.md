@@ -1,0 +1,81 @@
+<!--
+Copyright (c) 2026 Kataglyphis
+SPDX-License-Identifier: MIT
+-->
+
+# GPL-family parts in the Windows installers
+
+Facts for CON227 in BACKLOG.md. This page lists what the sources ship and where each file list is defined. It makes no licence judgement. Every licence point is marked for the owner in section 4.
+
+Sources read: the hub at `origin/develop` e929864d3, and the consumers at their develop refs, read with `git show` and `ls-tree`: OxidANT 211a658, AccelerANTgine ac983db, OmniAccelerANT 2518acd, OrchestrANT 69b6935, BeschleunigerBallett 2a29047e. ObservANT has no clone; its packaging is in `scripts/windows/observant/` of OmniAccelerANT. ANThology 6c7c442 has no Windows installer definition.
+
+No release payload is held locally, so no binary was scanned for this page. Binary evidence is cited from BACKLOG (scan of 2026-11-26) and from the [hub inventory](third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory) (2026-12-07), and is marked as cited.
+
+## 1. Where the installer file lists are defined
+
+Abbreviations: AG AccelerANTgine, Omni OmniAccelerANT, Orch OrchestrANT, Oxid OxidANT, BB BeschleunigerBallett, ObsA ObservANT. Paths without a repo name are in the hub.
+
+| Consumer | Installers | Files beside the MSVC runtime are set by |
+|---|---|---|
+| Orch | ZIP, WiX MSI, MSIX of the Python app | `windows/scripts/python/New-PythonAppBundle.ps1`: `cv2\bin` (l. 135-144, `chain_opencv` true in `packaging/app.json`) and the VC++ closure into `runtime\` (l. 152-160). `New-PythonAppPackage.ps1` builds the ZIP, MSI and MSIX. The MSI takes every bundle file (`windows/scripts/modules/WindowsPythonApp.Common.psm1` l. 655-689). |
+| AG | ZIP and WiX MSI on GPU (`cmake/CPackOptions.cmake` l. 49); NSIS and ZIP on CPU (CPack default, `cmake/CPackCommon.cmake` l. 656); MSIX | `scripts/windows/Build-Windows.ps1` l. 559-592 (`package-dlls`, passed as `KATAGLYPHIS_PACKAGE_DLL_DIR`, installed to `bin` by `CPackCommon.cmake` l. 195-206); l. 571; MSIX staging l. 686-702 |
+| Omni | WiX MSI and MSIX | `scripts/windows/Package-OmniAccelerANT.ps1`: the MSI payload is every file of the app folder (`WindowsAppInstallers.Common.psm1`). `scripts/windows/Build-Windows.ps1` l. 581-609 fills the folder. |
+| ObsA (in Omni) | WiX MSI and MSIX | `scripts/windows/observant/Package-ObservANT.ps1` l. 88-127 |
+| Oxid | WiX MSI (`wix/main.wxs`), NSIS, MSIX, portable bundle | `scripts/windows/Build-Windows.ps1` steps "Stage GStreamer Plugins" (l. 197) and "Stage DLL Closure" (l. 215); `scripts/windows/Build-Windows.config.psd1` l. 8-12 |
+| BB | NSIS, portable bundle, MSIX | `New-PortableBundle` (`windows/scripts/modules/WindowsCrossBundle.Common.psm1` l. 164-200): the PE import closure of the install tree. BB's CMake adds no DLL install rule. |
+
+## 2. GPL-family and LGPL-family entries (16)
+
+Six entries are GPL-family (rows 1-6) and ten are LGPL-family (rows 7-16). "Ships in" gives the paths the sources name. Texts written as `texts/native/...` are in Omni's `scripts/licenses/`. Every row is a licence question for the owner.
+
+| # | Component, licence as stated | Version | Ships in | Set by | Licence text shipped (per source) |
+|---|---|---|---|---|---|
+| 1 | FFmpeg DLLs (`av*`, `sw*`, `postproc*`). GPL-3.0-or-later: configured with `--enable-gpl --enable-version3`, without `--enable-nonfree` | Pin n9.1 (`linux/scripts/01-core/versions.env` l. 364). Payloads carry n9.0.2 (BACKLOG). | AG GPU: `bin\`, through `gstlibav.dll`. Orch: `runtime\Lib\site-packages\cv2\bin\`. | `windows/scripts/build/Build-FfmpegFromSource.ps1` l. 484-500; AG `Build-Windows.ps1` l. 579-590; `WindowsPythonApp.Common.psm1` l. 427-516 | AG GPU: GPL-3.0 text only, no source archive (inventory). Orch: the notice row links the GPL-3.0 text. The image's offer is copied when the image has it; otherwise the gate warns and passes (`WindowsSourceOffer.Common.psm1` l. 41-50). |
+| 2 | x264, linked into `avcodec`. GPL (hub docs: "x264 is GPL") | Branch 164.3108-meson, commit ecc833a3 (`versions.env` l. 487-488) | Inside the FFmpeg DLLs | `Build-FfmpegCodecs.ps1` l. 162-172 and 209 | None. No x264 row in AG `packaging/third-party/components.json` or Orch `packaging/THIRD-PARTY-NOTICES.txt`. |
+| 3 | x265, linked into `avcodec`. Upstream licence GPL-2.0-or-later, not stated in any repo here | 4.2 (`versions.env` l. 490) | Inside the FFmpeg DLLs | `Build-FfmpegCodecs.ps1` l. 174-192 | None, as row 2. |
+| 4 | GCC runtime (libstdc++, libgcc_s, libgomp). GPL-3.0-or-later WITH GCC-exception-3.1 | Not stated | Linux rows only in the Omni and Orch notices. AG lists it with no platform. Windows presence not shown. | AG `components.json`; Orch notice l. 325-328 | Exception text named in the notices. No Windows file found. |
+| 5 | FreeType, bundled in Pillow. FTL or GPL-2.0 choice (BACKLOG 2026-11-26) | Not stated | Orch Windows wheels (Pillow 13.0.0) | Not in `THIRD-PARTY-NOTICES.txt`; its Pillow row (l. 164) says MIT-CMU. | BACKLOG says a text is carried. Not seen in any repo. |
+| 6 | NumPy GCC runtime exception text (BACKLOG 2026-11-26) | numpy 2.5.4 | `runtime\Lib\site-packages\numpy-2.5.4.dist-info\licenses\` | Notice row l. 114-123 lists BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0, with no GPL term. | BACKLOG only. Not seen in the notices. |
+| 7 | GStreamer core and plugins, including `gstlibav.dll`. LGPL-2.0-or-later (AG; hub docs) or LGPL-2.1-or-later (Omni) | `GSTREAMER_VERSION` 1.29.2 (`versions.env` l. 362) | AG: `bin\` (every `*.dll` of `C:\runtime\bin`) and `lib\gstreamer-1.0\`. Omni: every `*.dll` of `C:\runtime\bin` except ORT, DirectML and gstopencv, and 10 plugins in `lib\gstreamer-1.0\`. ObsA: a plugin subset and `libexec\gstreamer-1.0\gst-plugin-scanner.exe`. Oxid: 7 plugins in `lib\gstreamer-1.0\` when the exe imports `gstreamer-1.0-0.dll`. | AG `Build-Windows.ps1` l. 222-237 and 553-600; Omni l. 581-609; ObsA l. 88-106; Oxid `Build-Windows.config.psd1` l. 8-12; `WindowsMediaRuntime.Common.psm1` l. 146-185 | Omni: `texts/native/gstreamer/COPYING` (GStreamer 1.29.2). AG: GPL and LGPL texts sit in its repo (`packaging/third-party/texts/`); the install rule was not read. Oxid: none copied (`Add-ThirdPartyLicenses`, l. 58-68). Orch: GStreamer rows are Linux only. |
+| 8 | GLib family (glib, gobject, gio, gmodule, gthread). LGPL-2.1-or-later | Not pinned separately (a GStreamer subproject) | Omni: a Windows pattern in `scripts/licenses/native-components.json`. AG: `bin\` if present in `C:\runtime\bin`. | GStreamer build subprojects (hub docs) | Omni: `texts/native/glib/LGPL-2.1-or-later.txt`. AG: none found in the shipping code. |
+| 9 | GNU gettext runtime (`intl-8.dll`, proxy-libintl). LGPL-2.1-or-later (AG) or LGPL-2.0-or-later (Omni) | Not stated | Omni: `intl-8.dll` pattern | GStreamer subproject | Omni: `texts/native/proxy-libintl/COPYING` |
+| 10 | libnice (`nice-10.dll`; gstnice plugin). MPL-1.1 OR LGPL-2.1-only, in both repos | Not stated | Omni: `nice-10.dll`. AG and ObsA: `gstnice.dll` in their plugin lists. | GStreamer subproject | Omni: COPYING, COPYING.LGPL and COPYING.MPL |
+| 11 | LAME (`mp3lame-0.dll`). LGPL-2.0-or-later | Not stated | Omni: pattern | Origin not in any hub `windows/` or `shared/` script (grep) | Omni: `lame/copyright`, a Debian copyright file |
+| 12 | libsoup (`soup-3.0-0.dll`). LGPL-2.0-or-later | Not stated | Omni: pattern | Origin not in any hub build script read | Omni: `libsoup/COPYING` |
+| 13 | libmicrodns (`microdns.dll`). LGPL-2.1-or-later | Not stated | Omni: pattern | Origin not in any hub build script read | Omni: `libmicrodns/COPYING` |
+| 14 | JSON-GLib (`json-glib-1.0-0.dll`). LGPL-2.1-or-later | Not stated | Omni: pattern | Origin not in any hub build script read | Omni: `json-glib/LGPL-2.1-or-later.txt` |
+| 15 | GdkPixbuf (`gdk_pixbuf-2.0-0.dll`). LGPL-2.1-or-later | Not stated | Omni: pattern | `Build-GstreamerFromSource.ps1` l. 122 (`gdk-pixbuf=enabled`) | Omni: `gdk-pixbuf/COPYING` |
+| 16 | GNU libiconv (`iconv*.dll`). LGPL-2.1-or-later | Not stated | Omni: pattern | Origin not in any hub build script read | Omni: `libiconv/COPYING.LIB` |
+
+Not counted, because not GPL-family: MPL-2.0 for the rswebrtc and rsrtp plugins (AG and ObsA lists) and for tqdm (Orch, Windows rows). NSIS's LZMA stub is CPL-1.0; the hub sets `CPACK_NSIS_COMPRESSOR` to zlib (`CPackCommon.cmake` l. 791). DirectML, CUDA, cuDNN, ONNX Runtime and OpenCV are not GPL-family.
+
+## 3. Facts about the staging
+
+- AG `Copy-BuildMediaRuntime` (`Build-Windows.ps1` l. 571) has no variant check. It copies every `*.dll` of the GStreamer bin and the chain ONNX Runtime directories, "by directory, not name list" (`WindowsMediaRuntime.Common.psm1` l. 146-185). Which DLLs those are depends on the image, and no repo holds the image.
+- AG FFmpeg DLLs reach `package-dlls` only through `gstlibav.dll` (`$search += $ffmpegBin`, l. 588). No step found copies FFmpeg DLLs into `C:\runtime\bin`. FFmpeg installs to `C:\runtime\ffmpeg\bin` (`Build-FfmpegFromSource.ps1` l. 26-27).
+- OpenCV is built with `WITH_FFMPEG=ON` and `WITH_GSTREAMER=ON` (`Build-OpencvFromSource.ps1` l. 153). The `cv2` closure search includes `C:\runtime\bin` (`WindowsPythonApp.Common.psm1` l. 449-456). Orch's notice names no Windows GStreamer or GLib file, so the sources do not settle whether `cv2\bin` holds GStreamer DLLs.
+- `Assert-PackageSourceOffer` is called only by `New-PythonAppPackage.ps1` (l. 98, 124, 184). No consumer repo references the source-offer gate, and `New-PortableBundle` does not call it.
+- FFmpeg version: `FFMPEG_VERSION` defaults to n9.1 in `Build-FfmpegFromSource.ps1` l. 24 and in `versions.env`. The script's own comments still say n9.0.2 (l. 156, 172). The payloads read on 2026-11-26 carry n9.0.2 (BACKLOG).
+- Arm64: `Build-FfmpegCodecs.ps1` l. 19 says dav1d, x264, x265 and libvpl are amd64-only, and that GStreamer's own dav1d and x264 plugins still ship on arm64. No arm64 plugin list read names them.
+- Record drift: BACKLOG gives BeschleunigerBallett 1.6.0 in one entry and 1.7.1 in another. The AG and BB checkouts are on `feat/hub-fuzztest-module`. AG's Windows paths there match develop. BB's Windows scripts differ, so develop was read.
+
+## 4. What the owner must judge
+
+1. **Owner:** whether GPL-family DLLs (rows 1-3) may sit beside the MSVC runtime in each installer type. BACKLOG keeps this open ("CON227 stays open for the legal question").
+2. **Owner:** the recorded decision of 2026-11-26 says every package carrying the image's FFmpeg ships the FFmpeg, x264 and x265 texts and a source offer for the exact revisions. The sources show: AG GPU carries FFmpeg's GPL-3.0 text only (inventory); neither notice has an x264 or x265 row; the offer gate runs only on the Python path.
+3. **Owner:** which FFmpeg revision the texts and the source offer must match. The pin is n9.1; the shipped payloads carry n9.0.2.
+4. **Owner:** whether the CPack, NSIS, portable and MSIX paths should get the same source-offer check as the Python path.
+5. **Owner:** rows 10 (libnice) and 5 (FreeType) are dual-licensed. Which option applies, and whether each option's text ships.
+6. **Owner:** the LGPL version conflicts (rows 7 and 9), and which LGPL texts each package carries. Only Omni lists texts.
+7. **Owner:** the origin of rows 11-14 and 16 (LAME, libsoup, libmicrodns, JSON-GLib, libiconv). They appear in Omni's Windows patterns but in no hub build script read. Confirm whether they ship.
+8. **Owner:** rows 4-6. Whether the GCC runtime, the FreeType text and the NumPy text ship on Windows. No Windows file was found in the sources read.
+9. **Owner:** which obligations the shipped LGPL DLLs (rows 7-16) carry beyond their texts.
+10. **Owner:** arm64, and whether GStreamer's own x264 plugin ships there (section 3).
+11. **Owner:** whether a carried MSVC runtime notice meets the terms. The hub docs say the "agree to terms" question is not settled (`third-party-licenses.md#the-msvc-runtime-notice`).
+12. **Owner:** whether the MPL-2.0 items listed under section 2 need the same review. They are outside the request and are listed only.
+
+## 5. Not checked
+
+- No binary was inspected. Binary evidence is cited from BACKLOG and the hub inventory, not re-read.
+- The contents of `C:\runtime` in the images are not in any repo.
+- ObservANT's own repository (not cloned), Linux packages and Android packages.
