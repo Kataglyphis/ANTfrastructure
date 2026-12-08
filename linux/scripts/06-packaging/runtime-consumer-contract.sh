@@ -403,8 +403,6 @@ _consumer_gnu_time_verdict() {
 # Key <arch>:<row>; an arm that stops applying fails. docs/consumer-image-contract.md#per-arch-exemptions
 _consumer_contract_exempt() {
   case "$1:$2" in
-    # No upstream riscv64 Flutter SDK, so there is no .dart_tool (flutter-owner still holds there).
-    riscv64:dart-tool) return 0 ;;
     # No riscv64 AppImage build; packaging-deps.sh refuses the arch.
     riscv64:appimagetool) return 0 ;;
     # Flathub runtimes are x86_64/aarch64 only; the AppImage runtime comes from appimagetool.

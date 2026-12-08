@@ -134,7 +134,7 @@ than argued from the build graph, the next three on the CON50 proof images of 20
 
 | arm | rot fact | what the image reports |
 |---|---|---|
-| `dart-tool` | `flutter-sdk` | `/opt/flutter` exists and is **empty**, so `packages/flutter_tools/.dart_tool` is absent and the row would read as unwritable. Upstream publishes no riscv64 SDK; `check_flutter` asserts that absence instead |
+| `dart-tool` | `flutter-sdk` | `packages/flutter_tools/.dart_tool` must exist and be writable. The riscv64 flutter stage creates it, owned by the runtime uid, so riscv64 is checked, not exempt |
 | `appimagetool` | `appimagetool-readable` | no `appimagetool` on `PATH` at all — `packaging-deps.sh`'s asset table covers x86_64/aarch64/armhf/i686 and refuses the rest |
 | `flatpak-runtimes` | `flutter-sdk` | no refs: Flathub builds the freedesktop runtimes for x86_64 and aarch64 only, and the installer skips every other arch |
 | `appimage-runtime` | `flutter-sdk` | no runtime: it is carved out of `appimagetool`, which riscv64 does not have |
@@ -1969,7 +1969,7 @@ Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes th
   stay pinned by commit hash and CIPD packages by tag. `linux/scripts/verify_engine_deps_pins.py` reads
   its row, `linux/scripts/engine-deps.allow`; it is not in preflight yet (see the CHANGELOG).
 - The stage hands `/opt/flutter` to the runtime uid in its own RUN, so `flutter-owner` (asserted on riscv64) is unproven
-  until a chain run. The `dart-tool` exemption assumes no riscv64 SDK; a chain run may read it STALE.
+  until a chain run. The riscv64 `dart-tool` row is checked, not exempt: the stage creates `.dart_tool`.
 
 ## DeepStream in `:latest-nvidia`
 

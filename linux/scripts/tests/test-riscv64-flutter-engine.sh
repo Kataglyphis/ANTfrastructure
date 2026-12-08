@@ -210,5 +210,6 @@ DF="${TESTS_DIR}/../../Dockerfile.flutter"
 t_case "the riscv64 stage hands /opt/flutter to the runtime uid in its own RUN"
 t_assert_grep "${DF}" '^ARG RUNTIME_UID=1001$'
 t_assert_grep "${DF}" 'chown -R .*RUNTIME_UID.* /opt/flutter;'
+t_assert_grep "${DF}" 'mkdir -p /opt/flutter/packages/flutter_tools/.dart_tool'
 
 t_summary

@@ -204,32 +204,37 @@ t_case "the android row asserts exactly the two PATH entries Dockerfile.package 
 t_assert_contains "$(_cc_android yes yes)" "OK android-home" \
   "platform-tools + cmdline-tools/latest/bin is the whole claim -- build-tools and the NDK are deliberately off PATH"
 
-# The riscv64 /opt/flutter is empty: .dart_tool is absent (exempt) but ownership still holds.
-t_case "the riscv64 flutter rows: dart-tool is exempt, flutter-owner is ASSERTED"
+# The riscv64 flutter stage creates .dart_tool owned by the runtime uid, so the row is checked, not exempt.
+t_case "the riscv64 flutter rows: dart-tool is checked, flutter-owner is ASSERTED"
 _CC_RV="$(_cc_verdicts 'WRITE ccache-dir yes
 ENV ccache-dir /var/cache/ccache
-WRITE dart-tool no
+WRITE dart-tool yes
 ENV dart-tool /opt/flutter/packages/flutter_tools/.dart_tool
-FACT flutter-sdk no
+FACT flutter-sdk yes
 FACT flutter-foreign 0
 CCPROBE_DONE' riscv64)"
-t_assert_contains "${_CC_RV}" "EXEMPT dart-tool" "upstream ships no riscv64 Flutter SDK"
+t_assert_contains "${_CC_RV}" "OK dart-tool" "the stage's writable .dart_tool passes the row"
 t_assert_contains "${_CC_RV}" "OK flutter-owner" \
-  "an empty tree owned by the runtime uid is the row PASSING, not a row to skip"
-t_assert_eq 0 "$(printf '%s\n' "${_CC_RV}" | grep -c '^BAD dart-tool')" \
-  "the unwritable .dart_tool of an EMPTY riscv64 tree is not a defect"
+  "an SDK owned by the runtime uid is the row PASSING, not a row to skip"
+t_assert_eq 0 "$(printf '%s\n' "${_CC_RV}" | grep -c '^EXEMPT dart-tool')" \
+  "no riscv64 exemption hides the dart-tool row"
+t_assert_eq 1 "$(_cc_verdicts 'WRITE dart-tool no
+ENV dart-tool /opt/flutter/packages/flutter_tools/.dart_tool
+FACT flutter-sdk yes
+CCPROBE_DONE' riscv64 dart-tool | grep -c '^BAD dart-tool')" \
+  "an absent riscv64 .dart_tool is a defect: flutter pub get dies without it"
 
 t_case "a root-owned riscv64 /opt/flutter is now a DEFECT there too"
-# The dart-tool exemption must not hide root-owned paths.
+# A root-owned riscv64 SDK is a defect whatever the dart-tool row says.
 t_assert_contains "$(_cc_verdicts 'FACT flutter-sdk no
 FACT flutter-foreign 37
 FACT flutter-foreign-examples /opt/flutter/bin
 CCPROBE_DONE' riscv64 flutter-owner)" "BAD flutter-owner 37 path(s)" \
   "the ownership row must be able to go red on every arch"
 
-t_case "the exemption fails the day a riscv64 Flutter SDK appears"
-t_assert_contains "$(_cc_verdicts 'FACT flutter-sdk yes
-CCPROBE_DONE' riscv64 dart-tool)" "STALE dart-tool FACT flutter-sdk says it IS present on riscv64" \
+t_case "the exemption fails the day a riscv64 ESP32 toolchain appears"
+t_assert_contains "$(_cc_verdicts 'FACT esp32-present yes
+CCPROBE_DONE' riscv64 esp32)" "STALE esp32 FACT esp32-present says it IS present on riscv64" \
   "a table that cannot rot: the arm names itself for deletion"
 
 t_case "each exemption is re-checked by its OWN fact, not by another row's"
