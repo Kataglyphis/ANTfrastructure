@@ -132,6 +132,8 @@ d="$(_copy)"; short="$(printf 'r%.0s' {1..40})"; printf '%s\n\n%s\n' "${short}" 
 t_assert_eq 0 "$(t_rc _grade "${d}")" "40 characters is not longer than 40"
 }
 
+# _page <text>: a fresh consumer whose guide page gains <text> as a last line, staged for the gate.
+_page() { local d; d="$(_copy)"; printf '%s\n' "$1" >> "${d}/guide/page.md"; _add "${d}"; printf '%s' "${d}"; }
 _group_docs() {
 t_case "a docs page the build list leaves out fails; toctree stems and includes are understood"
 d="$(_copy)"; printf '# new\n' > "${d}/guide/new.md"; _add "${d}"
@@ -147,9 +149,13 @@ sed -i 's/^   page$/   pages/' "${d}/index.rst"
 _red "${d}" docs-page "the docs build list leaves out guide/page.md"
 t_case "a nested toctree entry still lists its page where the path separator is a backslash"
 t_assert_eq True "$(PYTHONPATH="${SCRIPTS}" "${PY}" -c 'import ntpath, os, verify_agents_drift as v; os.path = ntpath; print(v._listed("guide/sub/two.rst", "guide", "   sub/two\n"))')" "tracked paths keep their forward slashes on Windows"
+t_case "a backtick path a docs page names must exist; directory, generated and extensionless paths are not checked"
+_red "$(_page 'Run `guide/gone.sh` first.')" docs-to-tree "\`guide/gone.sh\` names a path that is not in the tree"
+t_assert_eq 0 "$(t_rc _grade "$(_page 'Build `third_party/x/gone.c`, read `guide/` and `README`.')")" "exempt, directory and extensionless paths pass"
 t_case "a broken declaration is unusable, never a pass"
 d="$(_copy)"; rm "${d}/quality-report.toml"; _add "${d}"
 t_assert_eq 2 "$(t_rc _grade "${d}")" "no quality-report.toml"
+t_assert_contains "$(_grade "${d}" 2>&1)" "no quality-report.toml: it declares the docs build list this gate reads" "a missing declaration names itself"
 d="$(_copy)"; printf '[docs]\nbuild_list = "gone.txt"\nsource = "guide"\n' > "${d}/quality-report.toml"
 t_assert_eq 2 "$(t_rc _grade "${d}")" "a declared build list that does not exist"
 d="$(_copy)"; printf '[project\n' > "${d}/pyproject.toml"

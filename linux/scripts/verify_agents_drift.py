@@ -275,6 +275,28 @@ def check_docs(root: str) -> Iterator[Finding]:
             yield Finding("docs-page", listing, 1, f"the docs build list leaves out {page}")
 
 
+# Owner 2026-12-08: only backtick paths with a file extension are checked. Generated or other-repo paths are exempt.
+DOC_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*/[A-Za-z0-9_./-]*\.[A-Za-z0-9]+$")
+DOC_PATH_EXEMPT = ("third_party/", "build/", "logs/", "out/", "resources/", "web/pkg", "dist/")
+DOC_TOKEN = re.compile(r"`([^`\n]+)`")
+
+
+def check_docs_to_tree(root: str, source: str) -> Iterator[Finding]:
+    """A path a docs page names in backticks must exist in the tree: a deleted file the docs still name fails."""
+    pages = [AGENTS] + [p for p in docs_pages(root, source) if p != AGENTS]
+    for page in pages:
+        if not os.path.isfile(os.path.join(root, page)):
+            continue
+        for num, line in enumerate(read_text(root, page).splitlines(), 1):
+            if FENCE.match(line):
+                continue
+            for token in DOC_TOKEN.findall(line):
+                if not DOC_PATH.match(token) or token.startswith(DOC_PATH_EXEMPT) or ".." in token:
+                    continue
+                if not os.path.exists(os.path.join(root, token)):
+                    yield Finding("docs-to-tree", page, num, f"`{token}` names a path that is not in the tree")
+
+
 def open_lai_ids(language_ai: str) -> list[str]:
     """IDs whose own table row carries no `Done`; a mention in another row's prose opens nothing."""
     found = []
@@ -327,6 +349,7 @@ def grade(root: str, hub: str, duplicates_only: bool) -> list[Finding]:
     findings += check_section1(root, agents)
     findings += check_headings(agents, hub)
     findings += check_docs(root)
+    findings += check_docs_to_tree(root, toml_doc(root, CONFIG).get("docs", {}).get("source", "docs/source"))
     findings += check_backlog(root, hub)
     findings += check_parity(root)
     return findings
