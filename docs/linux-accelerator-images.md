@@ -249,7 +249,7 @@ separate proofs. See [CUDA option parsing](build-cache-tiers.md#nvcc--hipcc).
 
 Two traps the first in-image runs found, both now gates: the module's export check must not use
 `grep -q`, which closes the pipe at the first of its ~4000 dynamic symbols and lets `pipefail`
-fail `readelf` ([failure-modes](failure-modes.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
+fail `readelf` ([failure-modes](windows-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
 G2 must read `libonnxruntime_ep_*` modules and `Microsoft.ML.OnnxRuntime.EP.*` package
 directories as consumers of ORT, not as ORT (`_ortg_component_name`).
 
@@ -552,7 +552,7 @@ and fails when the toolkit is missing. The wrapper then resolves
 operator pinned them, and its own gates assert `torch.version.cuda` and
 `CUDAExecutionProvider`. A `--no-push` run hands the wrapper the android wheels
 as a directory context; why not an OCI one is in
-[`failure-modes.md`](failure-modes.md#a-no-push-wrapper-build-cannot-find-its-own-android-image).
+[`failure-modes.md`](linux-cross-failures.md#a-no-push-wrapper-build-cannot-find-its-own-android-image).
 
 ### Running it on a Jetson
 
@@ -588,7 +588,7 @@ CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-stage.sh
 The stage's apt caches are keyed by build arch AND target (`apt-lib-amd64-arm64`): under
 `--parallel-archs` the amd64 lane's `apt-get update` would otherwise erase the cross repo's lists from
 a shared cache between two RUNs
-([failure-modes.md](failure-modes.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install)).
+([failure-modes.md](linux-cross-failures.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install)).
 
 What the stage installs beside the host CUDA (`install-cuda-stack.sh`, `install-tensorrt.sh`),
 every step logged and gated:
@@ -820,7 +820,7 @@ Three defects surfaced, each fixed in the source: the builder-resource links, th
 plugin link, and the mux switch below. The published image carries all three, and the
 2026-10-12 run used each of them. A fourth, outside DeepStream, turned the first into a
 segfault:
-[`failure-modes.md` § An exception through std::call_once segfaults in libunwind](failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind).
+[`linux-cross-failures.md` § An exception through std::call_once segfaults in libunwind](linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind).
 
 ### The GPU run on the published image (2026-10-12)
 

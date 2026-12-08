@@ -7,7 +7,7 @@ t_private_tmpdir
 SUBJECT="${TESTS_DIR}/../06-packaging/setup-package-image.sh"
 t_export_pins RUST_NIGHTLY_TOOLCHAIN JDK_PACKAGE
 
-# ensure_native_rust_toolchain; see docs/failure-modes.md#the-copied-rust-toolchain-is-the-builders-arch
+# ensure_native_rust_toolchain; see docs/linux-cross-failures.md#the-copied-rust-toolchain-is-the-builders-arch
 _fn_src="$(t_fn_src "${SUBJECT}" ensure_native_rust_toolchain)" || exit 1
 
 # _rust <dpkg arch> [toolchain dirs...]: prints the output, the installer call and what survived.
@@ -614,7 +614,7 @@ _out="$( bash -c '
 t_assert_contains "${_out}" "WARN: no rustup/cargo under"
 t_assert_contains "${_out}" "EXIT 0"
 
-# rustup_required; see docs/failure-modes.md#rustup-component-add-aborts-under-qemu-user
+# rustup_required; see docs/linux-cross-failures.md#rustup-component-add-aborts-under-qemu-user
 _RR="${TESTS_DIR}/../02-toolchain/install-rust.sh"
 _rr_src="$(t_fn_src "${_RR}" rustup_required)" || exit 1
 # _rr <failures before success>: prints "rc=<n> calls=<n>" with the retry sleep stubbed out.

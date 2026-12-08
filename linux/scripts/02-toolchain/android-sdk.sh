@@ -115,7 +115,7 @@ if ! { _foreign_arches="$(dpkg --print-foreign-architectures)" && grep -qx i386 
   dpkg --add-architecture i386
 fi
 ensure_host_apt_architectures
-# Every foreign arch needs its own source. docs/failure-modes.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift
+# Every foreign arch needs its own source. docs/linux-cross-failures.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift
 cross_ensure_installed_foreign_arch_sources
 apt-get update
 apt-get install -y --no-install-recommends \

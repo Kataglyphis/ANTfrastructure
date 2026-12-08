@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SC2155 misses `${y:-$(cmd)}`, and lint-shell.sh fails only on errors; see docs/failure-modes.md#a-declaration-that-masks-its-commands-exit-status
+# SC2155 misses `${y:-$(cmd)}`, and lint-shell.sh fails only on errors; see docs/windows-failures.md#a-declaration-that-masks-its-commands-exit-status
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

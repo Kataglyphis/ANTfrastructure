@@ -477,7 +477,7 @@ Each rule links the page that explains it.
   `CUDA_ARCHITECTURES`
   ([§ NVIDIA on arm64 (SBSA)](docs/linux-accelerator-images.md#nvidia-on-arm64-sbsa-one-image-for-servers-and-jetson)).
 - Never give one nerdctl build two `oci-layout://` contexts
-  ([failure-modes.md](docs/failure-modes.md#a-no-push-wrapper-build-cannot-find-its-own-android-image)).
+  ([failure-modes.md](docs/linux-cross-failures.md#a-no-push-wrapper-build-cannot-find-its-own-android-image)).
 - riscv64 builds `onnxruntime-genai` itself; never re-add an arch guard.
 - riscv64 cross probes read only target pkg-config metadata; keep the native `PKG_CONFIG_PATH`
   out of `riscv64_cross_env`.
@@ -504,7 +504,7 @@ Each rule links the page that explains it.
 - `CHROME_EXECUTABLE` names the `/usr/local/bin/chrome` wrapper, never the binary
   ([§ Browser tests](docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing)).
 - Nothing under `/opt` or `/usr/local` may need `libunwind.so.8`
-  ([failure-modes.md](docs/failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind)).
+  ([failure-modes.md](docs/linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind)).
 - ONNX Runtime has exactly one source on both lanes, the chain build, and every EP that has a
   plugin is the plugin ([§ The rules on Linux](docs/onnxruntime-single-source.md#the-rules-on-linux);
   Windows: [windows-build-invariants.md](docs/windows-build-invariants.md#onnx-runtime-has-exactly-one-source-the-chain-owner-rule-2026-09-23)).

@@ -532,7 +532,7 @@ name: `libonnxruntime_ep_tensorrt.so` and its C# package `Microsoft.ML.OnnxRunti
 consumers, which `_ortg_component_name` and the census's `INSTANCE` pattern (`_providers_` only) both
 know. Intel's OpenVINO plugin is a consumer too. Its name has the `_providers_` shape, so both
 guards read a provider name that ends `_plugin` as a consumer; the first in-image build failed its own G2 before that
-([failure-modes](failure-modes.md#a-plugin-module-with-both-exports-fails-its-export-check)).
+([failure-modes](windows-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)).
 
 ## The shared Windows glue
 
@@ -785,7 +785,7 @@ commit: the pin comes from upstream or Software Heritage.
 | `FOREIGN`, `STALE`, `UNPROVEN`, `ELSEWHERE`, `UNRESOLVED`, `UNREGISTERED`, `DIST`, `NONE` | smoke § 25 / SHIPPED-TRUTH E | G1 verdicts, defined in [`cross-build-verification.md` § E](cross-build-verification.md#e-ort-single-source) |
 | `UNRESOLVED /lib/libmigraphx-ep.so -- no libonnxruntime.so.1 on its ld.so search path` | Linux, G6 over a package | the plugin module has no run path and must not get one; the census was not told the launcher's library path: [`consumer-image-contract.md`](consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime) |
 | `INBOX` | smoke § 25, `ORT in-box` (Windows amd64) | the base image now ships an ORT in its Windows directory: [§ The in-box ONNX Runtime](#the-in-box-onnx-runtime-windows-ml) |
-| `ORT-CENSUS FAIL ...` | torch stage | [`failure-modes.md`](failure-modes.md#the-torch-stage-fails-with-ort-census-fail) |
+| `ORT-CENSUS FAIL ...` | torch stage | [`failure-modes.md`](linux-cross-failures.md#the-torch-stage-fails-with-ort-census-fail) |
 | `uv.lock pins ... has no chain wheel of that family` | Windows torch stage, before `uv sync` | the store lacks that flavour's chain wheel: a media-stage problem |
 | `ERROR: chain ORT: ...` | a consumer's `uv sync` | [`python-ci.md` § Trap 3](python-ci.md#trap-3--onnx-runtime-comes-from-the-chain-not-pypi) |
 | `FAIL fix11: ...` | preflight `critical-fixes` | G4 found a re-armed download or a lost wiring row |

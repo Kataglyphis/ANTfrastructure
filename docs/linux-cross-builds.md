@@ -1249,7 +1249,7 @@ would fail every build while the file is absent.
 With the shared `libLLVM.so.23.1`, Torch-ROCm's own LLVM took over 117 of its data
 references. Torch loads that copy (`_rocm_sdk_core`) process-wide. `import tvm` then
 crashed in about two of three ROCm app smokes
-([failure mode](failure-modes.md#segfault-in-llvmaarch64resolvecpualias-during-import-tvm)).
+([failure mode](linux-cross-failures.md#segfault-in-llvmaarch64resolvecpualias-during-import-tvm)).
 
 An installed LLVM package maps the `all` component to nothing. TVM therefore fell
 back to the dylib. `tvm.sh` now does four things:
@@ -1933,7 +1933,7 @@ four steps in this order:
 3. **`enforce_torch_version_pins`.**
 4. **`assert_chain_wheels_installed`** fails the stage unless every staged wheel is
    what the venv has, by the `direct_url.json` uv records
-   ([`failure-modes.md`](failure-modes.md#the-torch-stage-fails-with-chain-wheel-fail)).
+   ([`failure-modes.md`](linux-cross-failures.md#the-torch-stage-fails-with-chain-wheel-fail)).
    `assert_ort_chain_only` then proves the ORT bytes.
 
 **Why the lock cannot name the store.** A `[tool.uv.sources]` entry routed to a flat

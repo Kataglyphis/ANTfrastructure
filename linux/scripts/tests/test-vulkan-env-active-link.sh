@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vulkan_env_prefer_active_link (CON48): setup-env.sh's arch dir goes back to <root>/active; docs/failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir
+# vulkan_env_prefer_active_link (CON48): setup-env.sh's arch dir goes back to <root>/active; docs/linux-cross-failures.md#vulkan-env-names-an-arch-specific-sdk-dir
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

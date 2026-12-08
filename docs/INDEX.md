@@ -42,6 +42,9 @@ The two halves of one topic often split:
 | Looking for | Read |
 |---|---|
 | **An error message** — symptom → cause → fix, both lanes | [`failure-modes.md`](failure-modes.md) |
+| Linux and cross-lane failures: the sessions, lanes and image builds that fail on Linux | [`linux-cross-failures.md`](linux-cross-failures.md) |
+| Windows failures: the layer store, networking, buildkitd, Stevedore and the Windows build | [`windows-failures.md`](windows-failures.md) |
+| Other failures: GPU, toolchain, CI and cache | [`other-failures.md`](other-failures.md) |
 | **Wiring a new project to this repo** | [`adopting-in-a-new-project.md`](adopting-in-a-new-project.md) |
 | **The family's repositories** — what each is and who vendors it, how one is laid out, **the README rule**, contributing, licence and contact | [`repository-family.md`](repository-family.md) |
 | Writing docs: where text goes, the style rules with a before and after each, and templates for a topic page, a failure entry and an `AGENTS.md` "Common tasks" block | [`writing-docs.md`](writing-docs.md) |

@@ -194,7 +194,7 @@ With `carry`, only the configure runs with another `HOME`: a new directory in th
   (`SCCACHE_LINUX_VERSION`, 0.17 when this was measured) in `/usr/local/bin`.
   Compiles between the two worked when tried, but the 0.13 client's stats requests
   fail against the 0.17 server, and with no server running it starts a 0.13 one on
-  the same socket ([symptom](failure-modes.md#hailorts-configure-is-slow-while-the-cache-looks-healthy)).
+  the same socket ([symptom](linux-cross-failures.md#hailorts-configure-is-slow-while-the-cache-looks-healthy)).
   Client and server are one binary now.
 
 Nothing else crosses: no compiler, no flag, no other `PATH` entry. One difference
@@ -230,7 +230,7 @@ against an `off` run's.
 network whether a nested build reaches the cache inside a given image. It builds a
 24-file project through the same `env -i` line three times, `off`, then `carry` cold
 and warm, and exits 0 when the warm pass hit on every object. Run it in a fresh
-container ([why](failure-modes.md#hailorts-configure-is-slow-while-the-cache-looks-healthy)).
+container ([why](linux-cross-failures.md#hailorts-configure-is-slow-while-the-cache-looks-healthy)).
 
 ### Cache caps in the Hailo RUN
 

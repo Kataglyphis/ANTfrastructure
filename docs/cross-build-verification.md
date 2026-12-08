@@ -273,7 +273,7 @@ failed this twice on 2026-08-31 before it passed:
    a success case. The pattern started with `--` and was passed positionally to
    `grep`, which here is **ugrep** and read it as an option. `grep -qE -e "$pat"`
    is the portable spelling; the symptom entry is in
-   [`failure-modes.md`](failure-modes.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
+   [`failure-modes.md`](linux-cross-failures.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
 2. With injection working, `rc == 1` STILL did not discriminate. Deleting
    `|| return 1` from a build-stage call site let execution fall through into
    `_iree_package_wheels`, which bailed at its own missing-project-directory
@@ -1026,7 +1026,7 @@ zstd layers alone, so a restart converts to the same manifest digest and the
 already-pushed check below still holds. A failed conversion pushes nothing.
 The second tag is load-bearing: nerdctl 2.4's in-place convert loses the source
 manifest of a wrapper built from an OCI layout
-([failure-modes.md](failure-modes.md#content-digest-sha256-not-found-when-the-runtime-lane-pushes-a-wrapper)).
+([failure-modes.md](windows-failures.md#content-digest-sha256-not-found-when-the-runtime-lane-pushes-a-wrapper)).
 
 A **permanent** failure is not retried. An unpushable `not found` — the build
 never created the tag — once burned all four attempts and buried the real cause
