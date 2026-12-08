@@ -5,10 +5,16 @@
 
 $script:QnnZipFunctions = @('Get-QnnCommunityZip', 'Get-QnnCommunityZipUrl', 'Test-FileSha256')
 
+# Test-FileSha256 lives in WindowsScripts.Shared.psm1, so the loader reads both modules.
+function Get-QnnSourceText {
+    (@('windows/scripts/modules/WindowsSourceBuild.Common.psm1', 'windows/scripts/modules/WindowsScripts.Shared.psm1') |
+        ForEach-Object { [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $_)) }) -join "`n"
+}
+
 # Invoke-QnnZipCase <body>: the three functions from the module under the Mut prefix, a pinned fake zip, a cache dir and a recording fetch.
 function Invoke-QnnZipCase {
     param([Parameter(Mandatory)][scriptblock]$Body)
-    Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsSourceBuild.Common.psm1' -FunctionName $script:QnnZipFunctions -BodyArgumentList @($Body) -Body {
+    Invoke-WithFunctionModule -Text (Get-QnnSourceText) -FunctionName $script:QnnZipFunctions -BodyArgumentList @($Body) -Body {
         param($Case)
         $root = New-TestDir -Prefix 'wbt-qnnzip-'
         try {

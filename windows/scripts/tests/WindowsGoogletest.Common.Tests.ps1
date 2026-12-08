@@ -43,15 +43,13 @@ Describe 'Install-PinnedGoogletestSource' {
         (Get-Content -LiteralPath (Join-Path $dest 'VERSION')).Trim() | Should -Be '9.9.9'
     }
 
-    It 'refuses an archive whose SHA-256 is not the pin (mutation)' {
-        $fixture = New-Fixture 'wrongsha' $true
-        { Install-PinnedGoogletestSource -Archive $fixture.Archive -Version '9.9.9' -Sha256 ('0' * 64) -Destination (Join-Path $script:work 'dest-sha') } |
-            Should -Throw '*SHA-256*'
-    }
-
-    It 'refuses an archive that holds no gtest.h (mutation)' {
-        $fixture = New-Fixture 'noheader' $false
-        { Install-PinnedGoogletestSource -Archive $fixture.Archive -Version '9.9.9' -Sha256 $fixture.Sha256 -Destination (Join-Path $script:work 'dest-header') } |
-            Should -Throw '*gtest.h*'
+    It '<Title>' -ForEach @(
+        @{ Title = 'refuses an archive whose SHA-256 is not the pin (mutation)'; Fixture = 'wrongsha'; Header = $true; Pin = ('0' * 64); Dest = 'dest-sha'; Message = '*SHA-256*' }
+        @{ Title = 'refuses an archive that holds no gtest.h (mutation)'; Fixture = 'noheader'; Header = $false; Pin = $null; Dest = 'dest-header'; Message = '*gtest.h*' }
+    ) {
+        $fixture = New-Fixture $Fixture $Header
+        $pin = if ($null -ne $Pin) { $Pin } else { $fixture.Sha256 }
+        { Install-PinnedGoogletestSource -Archive $fixture.Archive -Version '9.9.9' -Sha256 $pin -Destination (Join-Path $script:work $Dest) } |
+            Should -Throw $Message
     }
 }

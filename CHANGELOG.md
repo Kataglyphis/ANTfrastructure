@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — Copied blocks shared (code-dupes, 6 → 1)
+
+- The Googletest archive check and tar extraction, the recorded-shim check and the ROCm extraction share `Test-FileSha256` and `Invoke-SystemTarExtract` in `WindowsScripts.Shared.psm1`. Off Windows the extraction calls the PATH `tar`, as before.
+- The badge test's refusal checks go through one `_refused` helper; the Googletest case table is one `-ForEach` test.
+- The ESP add-on's smoke step copies its scripts into the gate stage and drops a mirror secret that the smoke never reads. Its install step drops variables the script already defaults.
+- One copied block stays as an owner-authorized exception (budget 17 in `code-dupes.allow`): the ESP install step and the package's flet-build step share their Dockerfile mount line. Docker cannot share a RUN across stages.
+
 ## 2026-12-08 — WebKit out of Playwright again (CON312)
 
 - The owner's answer in the prompts governs: WebKit is out, Firefox stays. This reverses the WebKit part of PR #608.

@@ -22,15 +22,14 @@ function Install-PinnedGoogletestSource {
         # <Destination>\src holds the project, <Destination>\VERSION its version, as on Linux.
         [Parameter(Mandatory)][string]$Destination
     )
-    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Archive).Hash
-    if ($actual -ne $Sha256.ToUpperInvariant()) {
+    if (-not (Test-FileSha256 -Path $Archive -Expected $Sha256)) {
+        $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Archive).Hash
         throw "googletest archive $Archive has SHA-256 $actual, the pin is $Sha256"
     }
     if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Recurse -Force }
     $src = Join-Path $Destination 'src'
     New-Item -ItemType Directory -Path $src -Force | Out-Null
-    tar -xzf $Archive -C $src --strip-components=1
-    if ($LASTEXITCODE -ne 0) { throw "tar could not unpack $Archive ($LASTEXITCODE)" }
+    Invoke-SystemTarExtract -Archive $Archive -Destination $src -StripComponents 1
     $cmake = Join-Path $src 'CMakeLists.txt'
     $header = Join-Path $src 'googletest\include\gtest\gtest.h'
     if (-not (Test-Path -LiteralPath $cmake) -or -not (Test-Path -LiteralPath $header)) {

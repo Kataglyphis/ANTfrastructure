@@ -1402,12 +1402,6 @@ function Get-QnnCommunityZip {
     return $dest
 }
 
-function Test-FileSha256 {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Expected)
-    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash
-    return [string]::Equals($actual, "$Expected".Trim(), [StringComparison]::OrdinalIgnoreCase)
-}
-
 <#
 .SYNOPSIS
     The staged zip in -DropDir, else the pinned Community zip; verified, extracted and anchored. $null = QNN off.
