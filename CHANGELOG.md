@@ -19,6 +19,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — The ESP toolchains move to the add-on `:latest-esp` (CON309)
+
+- `Dockerfile.package` no longer installs espup, Xtensa Rust, espflash or ESP-IDF. `Dockerfile.esp` installs them, FROM the published `:latest`.
+- `build-addon-image.sh --addon esp` builds amd64 and arm64, and `smoke-esp-image.sh` runs as uid 1001. `build-slim-image.sh` is the same builder under the slim name.
+- `CROSS_ESP_IMAGE=1` builds it in the chain, opt-in. `test-addon-image.sh` passes 7 assertions.
+- Not proved in an image yet: the next chain's `OK esp32` on amd64 and arm64.
+
 ## 2026-12-08 — googletest's source in the Windows images (CON335)
 
 - `windows/Dockerfile` installs the pinned googletest source at `C:\opt\googletest` and sets `GOOGLETEST_SOURCE_DIR`,

@@ -18,7 +18,7 @@ A rustdoc, dartdoc or browser lane stays on `:latest`; Flutter stays out by owne
 
 ## How it is built
 
-`linux/scripts/build-slim-image.sh` pins the published `:latest` index by digest and builds
+`linux/scripts/build-slim-image.sh` (`build-addon-image.sh --addon slim`) pins the published `:latest` index by digest and builds
 `linux/Dockerfile.slim` once per arch, from that arch's child of the index.
 
 1. The `source` stage runs in that child. `python-relocate.py stage` and `check` copy and prove the

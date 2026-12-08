@@ -3209,8 +3209,8 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`.
 - [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
-      ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything in the image, superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. Moving the install out of `Dockerfile.package` is the next code step.
-      **In source 2026-12-08, unproved in an image:** `install-esp32-toolchain.sh` in `Dockerfile.package` installs
+      ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (the owner rule "everything in the image" is superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. In source 2026-12-08 the install is the add-on `Dockerfile.esp`, built by `build-addon-image.sh --addon esp` (`docs/addon-images.md`); `CROSS_ESP_IMAGE=1` builds it in the chain.
+      **In source 2026-12-08, unproved in an image:** `install-esp32-toolchain.sh` in the add-on `Dockerfile.esp` installs
       the pinned espup with Xtensa Rust 1.97.0.0, espflash, ESP-IDF v5.5.6 at its commit and ESP-WHO
       at OmniAccelerANT's commit. `ESP32_ENV=/opt/esp32/env.sh` puts them on `PATH`. The install and the `esp32`
       contract row build ESP-IDF's `hello_world` for esp32s3 offline. Crates and managed components still come from

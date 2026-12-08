@@ -123,6 +123,7 @@ The two halves of one topic often split:
 | Failure classes seen in cross builds | [`cross-build-verification.md`](cross-build-verification.md) |
 | **GCC sanitizers in the Linux image** — which GCC ships libsanitizer on each arch, the three gates, and why a sanitized binary runs only natively | [`cross-build-verification.md`](cross-build-verification.md#the-native-gcc-ships-libsanitizer) |
 | **`:latest-slim`** — the toolchain-free subset of `:latest` for docs and pure-Python lanes: what it holds, how it is built from the published index, its smoke contract | [`slim-image.md`](slim-image.md) |
+| **`:latest-esp`** and the other feature add-ons — built FROM the published `:latest` by digest: how they are built, the ESP firmware add-on | [`addon-images.md`](addon-images.md) |
 | **What `:latest` promises a consuming repo** — the cache/rustup/ANDROID_HOME/`/opt/flutter`-ownership contract, its acceptance check, and the per-arch exemption table | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | **onnxruntime-genai on riscv64** (GEN1) — the self-built lane, its upstream patch, the `GENAI_ALLOW_RISCV64` escape hatch, the four-tier smoke, and the 2026-09-03 measurement that closed it | [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md) |
 | **QNN / QAIRT on Linux** — the arm64-only opt-in lane: staging the login-gated SDK, the `QAIRT_HEADERS_DIR` trap that must name the dir *holding* `Qnn*.h`, upstream's unhashed 1.5 GB download, and which framework switches are real | [`qnn-linux.md`](qnn-linux.md) |

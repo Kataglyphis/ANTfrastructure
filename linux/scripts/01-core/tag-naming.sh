@@ -57,7 +57,7 @@ cross_android_tag()           { printf '%s' "$(cross_android_tag_prefix)-${1}"; 
 # Same host infix, as wrappers push before the manifest gate; never the shared suffix, whose :latest-arm64 is taken.
 cross_final_image_tag()       { printf '%s' "${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}:latest$(cross_variant_infix)$(cross_build_host_infix)"; }
 # The toolchain-free subset of :latest; `slim` names the feature, so `:latest-slim-<arch>` parses like a variant.
-slim_image_tag()              { printf '%s:latest-slim%s' "${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}" "${1:+-$1}"; }
+addon_image_tag()             { printf '%s:latest-%s%s' "${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}" "$1" "${2:+-$2}"; }
 
 # Runtime tags
 runtime_require_image_prefix() {

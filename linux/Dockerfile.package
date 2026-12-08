@@ -464,16 +464,6 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 ENV SLANGC=/opt/slang/bin/slangc
 ENV GOOGLETEST_SOURCE_DIR=/opt/googletest/src
 
-# espup's Xtensa Rust, espflash, ESP-IDF and ESP-WHO, so a firmware lane downloads no toolchain (CON309). docs/consumer-image-contract.md#the-esp32-s3-firmware-toolchains
-LABEL kataglyphis.step=esp32-toolchain
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-esp32-toolchain.sh,target=/tmp/esp/install-esp32-toolchain.sh,ro \
-    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
-    --mount=type=tmpfs,target=/tmp/esp-work \
-    set -euo pipefail; \
-    TMPDIR=/tmp/esp-work BUILD_MODE="${BUILD_MODE:-native}" TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
-      bash /tmp/esp/install-esp32-toolchain.sh
-ENV ESP32_ENV=/opt/esp32/env.sh
-
 # Last, emulator first: a Chrome bump then re-runs one small layer. docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm
 LABEL kataglyphis.step=android-emulator
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-android-emulator.sh,target=/tmp/tr/install-android-emulator.sh,ro \

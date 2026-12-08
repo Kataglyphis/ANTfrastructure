@@ -764,7 +764,7 @@ installer offline (CON335).
 
 ### The ESP32-S3 firmware toolchains
 
-A firmware lane needs Espressif's Xtensa Rust, `espflash` and ESP-IDF. The package stage installs
+A firmware lane needs Espressif's Xtensa Rust, `espflash` and ESP-IDF. The `:latest-esp` add-on installs
 them with `install-esp32-toolchain.sh`, so no lane downloads a toolchain:
 
 - `espup` and `espflash` are the pinned esp-rs releases, checked against their SHA-256s.

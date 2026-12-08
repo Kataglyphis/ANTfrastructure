@@ -163,6 +163,7 @@ Common development targets:
    vulkan-foreign-arch-sdk
    consumer-image-contract
    slim-image
+   addon-images
    image-decisions
    gen1-riscv64-genai
    qnn-linux

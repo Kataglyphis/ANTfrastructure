@@ -75329,11 +75329,27 @@
  },
  {
   "id": "slim.variant-refused",
-  "target": "linux/scripts/build-slim-image.sh",
+  "target": "linux/scripts/build-addon-image.sh",
   "find": "  [ -z \"$(cross_variant)\" ] || err",
   "replace": "  true || err",
   "test": "bash linux/scripts/tests/test-slim-image.sh",
   "why": "The slim image derives from :latest only, never from a GPU variant."
+ },
+ {
+  "id": "packaging.esp-addon-arch-refused",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      amd64|arm64) ;;",
+  "replace": "      *) ;;",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "esp-rs publishes Linux builds for amd64 and arm64 only; another arch fails inside the install step, after hours."
+ },
+ {
+  "id": "packaging.esp-addon-smoke-runtime-user",
+  "target": "linux/Dockerfile.esp",
+  "find": "USER kataglyphis",
+  "replace": "USER root",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "A firmware lane runs its tools as the runtime user, so the smoke must prove that uid 1001 can run them."
  },
  {
   "id": "windows-lane.asset-mirror-hit-skips-its-hash",
