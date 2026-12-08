@@ -944,9 +944,9 @@ evening as step 2.
 
 **A free-threaded twin since 2026-10-07 (CON74).** The same stage builds the checkout again with
 `--disable-gil` and stages it into `C:\runtime\python-freethreaded` through the same staging
-function: [`windows-builds.md` § The free-threaded CPython](windows-builds.md#the-free-threaded-cpython).
+function: [`windows-build-matrix.md` § The free-threaded CPython](windows-build-matrix.md#the-free-threaded-cpython).
 Its `python3XYt.lib` links the `cp3XYt` twins of the chain wheels in `C:\runtime\wheels-free-threaded`
-(CON79): [`windows-builds.md` § The arm64 cross twins](windows-builds.md#the-arm64-cross-twins).
+(CON79): [`windows-build-matrix.md` § The arm64 cross twins](windows-build-matrix.md#the-arm64-cross-twins).
 
 **From 3.15 the free-threaded build also writes a `python.exe` and a `pythonw.exe`.** CPython's
 `CopyFreethreadedBinary` target then duplicates each to its `X.Yt` name. The staging drops the plain
@@ -1536,7 +1536,7 @@ load-bearing:
 - Pin it, and keep the copy. slproweb deletes an installer once its successor ships: a
   literal `Win64ARMOpenSSL-4_0_2.exe` answered 404 on 2026-09-30. Both installers are pinned in
   `versions.env` and fetched from the asset mirror first
-  ([windows-builds.md § The asset mirror on Windows](windows-builds.md#the-asset-mirror-on-windows)).
+  ([linux-cross-builds.md § The asset mirror on Windows](windows-build-matrix.md#the-asset-mirror-on-windows)).
 - **Take it from the LAN, not slproweb.** slproweb throttles each connection to ~20 KB/s. The
   x64 installer (251 MB) ran 3.6 h as one stream and then failed. `Build-Buildkit.ps1` downloads
   both installers host-side in 32 parallel ranges (`Save-ParallelRangeDownload`, about 1 MB/s
@@ -1615,7 +1615,7 @@ it finds one, without weakening the short-circuit for genuine errors.
 Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading and the relative links. The RULES stayed there; this is the reference behind them.
 
 The `-Gpu` lane **downloads TensorRT itself** since 2026-11-06 (CON230); a staged zip wins.
-[`docs/windows-builds.md`](windows-builds.md) § TensorRT setup owns the
+[`docs/windows-build-matrix.md`](windows-build-matrix.md) § TensorRT setup owns the
 staging procedure, the `current/` rationale and the reasoning behind each rule
 below. The rules themselves:
 

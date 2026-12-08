@@ -273,7 +273,7 @@ then failed the `microsoft/onnxruntime-genai` clone before configuration.
 Do not substitute a binary package or silently update GenAI. The Windows
 builder retains the original release commit and checks its `VERSION_INFO`;
 only a failed primary clone permits the exact commit from our mirror, then CodeLinaro.
-See [the source transport contract](windows-builds.md#genai-source-recovery-without-a-version-change).
+See [the source transport contract](windows-sources-and-smoke.md#genai-source-recovery-without-a-version-change).
 Transport recovery does not establish final-source producer or GPU acceptance.
 
 ## cuDNN link/run skips despite installed SDK files
@@ -3769,7 +3769,7 @@ The builder now fetches the exact extensions commit from upstream deps.txt,
 tries the original repository first and uses the same commit in CodeLinaro
 only after clone failure. Its explicit FetchContent source keeps the normal
 extensions build. Wrong or ambiguous pins and failed recursive fetches fail.
-See [the source contract](windows-builds.md#genai-source-recovery-without-a-version-change).
+See [the source contract](windows-sources-and-smoke.md#genai-source-recovery-without-a-version-change).
 
 ### A half-fetched dependency that every retry inherits
 
@@ -3838,7 +3838,7 @@ as zeros: `ffi_type_sint32 size=0 align=0 type=0`, so `ffi_prep_cif` failed and
 shows the cause as 60 `lld-link: warning: duplicate symbol: ffi_type_*` lines at
 `Linking target subprojects/libffi/src/ffi-7.dll`, a warning only because of
 `/FORCE:MULTIPLE`. Mechanism and fix:
-[`windows-builds.md` § libffi's type exports](windows-builds.md#libffis-type-exports).
+[`windows-build-matrix.md` § libffi's type exports](windows-build-matrix.md#libffis-type-exports).
 `Assert-LibffiTypeExport` now fails the build on it.
 
 ### `dtlsconnection ... unexpected eof while reading` at the first DTLS step
@@ -3848,7 +3848,7 @@ Signalling and ICE complete, then both peers fail with `ssl error:
 from `gst_dtls_enc_change_state`, and the consumer reports `Connection state
 failed`. OpenSSL 4.0 takes the empty read GStreamer 1.29.2's DTLS BIO returns as
 end of file:
-[`windows-builds.md` § DTLS with OpenSSL 4](windows-builds.md#dtls-with-openssl-4).
+[`windows-build-matrix.md` § DTLS with OpenSSL 4](windows-build-matrix.md#dtls-with-openssl-4).
 If it comes back after a `GSTREAMER_VERSION` bump, check that the build log still
 says the patch applied or that upstream carries it.
 
@@ -3943,7 +3943,7 @@ configured nanobind without free-threading. CMake 4.4.5's FindPython queries no 
 lane and sets `Python_SOABI` empty, which also hides a `-DPython_SOABI` cache value, so nanobind's
 `NB_ABI` had no trailing `t`. The twin now passes `SKBUILD_SOABI`, which nanobind reads first, and fails
 its configure without a `nanobind-static-*-ft` library
-([windows-builds.md](windows-builds.md#the-free-threaded-wheels) has the measurements).
+([windows-builds.md](consumer-image-contract.md#the-free-threaded-wheels) has the measurements).
 
 ### `Failed building wheel for iree-base-runtime`: `gcc: fatal error: no input files` on a Linux cross twin
 

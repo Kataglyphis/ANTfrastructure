@@ -186,6 +186,9 @@ Common development targets:
    :caption: Windows:
 
    windows-builds
+   windows-build-matrix
+   windows-script-reference
+   windows-sources-and-smoke
    windows-rocm
    windows-nvidia-runtime-evidence-2026-10-30
    windows-build-lanes

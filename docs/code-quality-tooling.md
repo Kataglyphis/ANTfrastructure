@@ -5047,7 +5047,7 @@ previous implementation. This does not establish cross-toolchain or codec suppor
 Windows app and test executable resolution share `Resolve-BuildExecutable` in
 `WindowsScripts.Shared`; their search orders and return-path forms stay distinct.
 The fixture suite and its runtime boundary are described in
-[Shared executable lookup](windows-builds.md#shared-executable-lookup).
+[Shared executable lookup](windows-script-reference.md#shared-executable-lookup).
 
 Shell app, CMake and CTest value parsing shares a cursor loop in
 `cli-value-options.sh`; [the library contract](shared-script-libraries.md#shared-cli-value-parsing)

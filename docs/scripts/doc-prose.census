@@ -272,10 +272,10 @@ docs/windows-build-resources.md | avg-sentence | 20.7
 docs/windows-build-resources.md | long-share | 18.2
 docs/windows-build-resources.md | ids-per-k | 9.1
 docs/windows-build-resources.md | bold-per-k | 11.9
-docs/windows-builds.md | avg-sentence | 19.7
-docs/windows-builds.md | long-share | 14.8
-docs/windows-builds.md | ids-per-k | 5.0
-docs/windows-builds.md | bold-per-k | 9.5
+docs/windows-builds.md | avg-sentence | 10.2
+docs/windows-builds.md | long-share | 0.0
+docs/windows-builds.md | ids-per-k | 1.0
+docs/windows-builds.md | bold-per-k | 1.0
 docs/windows-clang-cl-sanitizers.md | avg-sentence | 20.4
 docs/windows-clang-cl-sanitizers.md | long-share | 16.7
 docs/windows-clang-cl-sanitizers.md | ids-per-k | 2.0

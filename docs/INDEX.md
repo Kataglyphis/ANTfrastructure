@@ -68,6 +68,9 @@ The two halves of one topic often split:
 | Looking for | Read |
 |---|---|
 | The image itself: what is installed, entrypoint, known traps | [`windows-builds.md`](windows-builds.md) |
+| Windows build matrix and commands: the component matrix, build commands and prerequisites | [`windows-build-matrix.md`](windows-build-matrix.md) |
+| Windows script reference: the scripts, the pin suite and the structural test helpers | [`windows-script-reference.md`](windows-script-reference.md) |
+| Windows sources, smoke tests and lane notes: the patch policy, ONNX Runtime sources and smoke tests | [`windows-sources-and-smoke.md`](windows-sources-and-smoke.md) |
 | **ROCm on Windows** (`-Variant rocm`): the layer in the sdk slot, `-rocm` tags, what each media component enables, redistribution | [`windows-rocm.md`](windows-rocm.md) |
 | **NVIDIA runtime evidence** — cached Windows image DLLs, SDK provenance and remaining verification | [`windows-nvidia-runtime-evidence-2026-10-30.md`](windows-nvidia-runtime-evidence-2026-10-30.md) |
 | **Rules you must not regress** when editing the Windows chain, grouped | [`windows-build-invariants.md`](windows-build-invariants.md) |
