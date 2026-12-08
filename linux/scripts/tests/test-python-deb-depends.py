@@ -7,6 +7,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +18,19 @@ spec = importlib.util.spec_from_file_location("deb_depends", SUBJECT)
 assert spec is not None and spec.loader is not None
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+# The image's ld.so.conf lists /opt/gcc-16.2.0 first, so ldconfig's first match for these sonames is not dpkg-owned.
+# The tests pin the Debian copies, which dpkg owns; the scanner keeps failing closed on an unowned first match.
+DEBIAN_RUNTIME = ("libstdc++.so.6", "libgcc_s.so.1")
+
+
+def debian_runtime(cache: dict[str, str]) -> dict[str, str]:
+    """The ldconfig cache with the Debian copies of DEBIAN_RUNTIME as their first match, where they exist."""
+    pinned = dict(cache)
+    for soname in DEBIAN_RUNTIME:
+        path = f"/usr/lib/x86_64-linux-gnu/{soname}"
+        if Path(path).is_file():
+            pinned[soname] = path
+    return pinned
 
 
 class DebianDependencies(unittest.TestCase):
@@ -32,6 +46,28 @@ class DebianDependencies(unittest.TestCase):
         (self.bundle / "bundle.json").write_text(json.dumps({"glibc": False}))
         self.fake = self.root / "fake"
         self.fake.mkdir()
+        original = module.ldconfig_cache
+        patcher = patch.object(module, "ldconfig_cache", lambda: debian_runtime(original()))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def pin_debian_runtime_for_subprocesses(self) -> None:
+        """A fake ldconfig for the scanner subprocess, which lists the Debian runtime first as the in-process pin does."""
+        real = shutil.which("ldconfig")
+        assert real is not None
+        script = self.fake / "ldconfig"
+        script.write_text(
+            f"#!{sys.executable}\n"
+            "import subprocess, sys\n"
+            f"REAL = {real!r}\n"
+            f"DEBIAN = {DEBIAN_RUNTIME!r}\n"
+            "if sys.argv[1:] != ['-p']:\n"
+            "    sys.exit(subprocess.call([REAL, *sys.argv[1:]]))\n"
+            "lines = subprocess.run([REAL, '-p'], capture_output=True, text=True, check=True).stdout.splitlines()\n"
+            "first = [line for line in lines[1:] if any(f'=> /usr/lib/x86_64-linux-gnu/{name}' in line for name in DEBIAN)]\n"
+            "print('\\n'.join([lines[0], *first, *[line for line in lines[1:] if line not in first]]))\n"
+        )
+        script.chmod(0o755)
 
     def tearDown(self) -> None:
         self.temp.cleanup()
@@ -847,11 +883,24 @@ exec "$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "fixture"; 
             with self.assertRaisesRegex(ValueError, "cannot compare"):
                 module.deb_symbols.newest({"1", "2"})
 
+    def test_an_unowned_libstdcxx_copy_fails_the_scan(self) -> None:
+        """An ld.so cache's first match that no package owns (the image's /opt GCC) fails the scan; it never gets a Debian owner."""
+        self.cxx_app()
+        copy_dir = self.root / "unowned"
+        copy_dir.mkdir()
+        copy = copy_dir / "libstdc++.so.6"
+        shutil.copyfile(module.ldconfig_cache()["libstdc++.so.6"], copy)
+        pinned = {**module.ldconfig_cache(), "libstdc++.so.6": str(copy)}
+        with patch.object(module, "ldconfig_cache", return_value=pinned):
+            with self.assertRaisesRegex(ValueError, r"no installed package provides libstdc\+\+\.so\.6"):
+                module.dependencies(self.bundle)
+
     def test_host_metadata_end_to_end(self) -> None:
         self.cxx_app()
         real = module.deb_symbols.symbols_file("libstdc++6")
         if real is None:
             self.skipTest("this host has no libstdc++6 symbols file")
+        self.pin_debian_runtime_for_subprocesses()
         result = self.run_subject()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertRegex(result.stdout, r"libstdc\+\+6 \(>= [0-9]")
