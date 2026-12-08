@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — `prepare-linux-ci-host` refuses a runner below 110 GB free
+
+- `min-free-gb` defaults to 110, was 45 (owner decision). A runner that starts below it stops before the pull with the
+  `runner-disk-refusal` title, and `retry-disk-refusal` draws another runner. Every caller that does not pass its own
+  value takes the new floor.
+- The decision is a new row in `docs/decisions.md`; the 2026-11-03 row stays. The Windows performance page names the
+  new default. `test-select-disk-cleanup.sh` pins it, as it already does for `fast-floor-gb`.
+- Suites green: `test-select-disk-cleanup`, `test-prepare-linux-pull`, `test-retry-disk-refusal`. The mutation gate
+  bites `actions.disk-refusal-stops-before-pull`. Gates green: doc prose, doc links, doc dupes, workflow lint.
+- Not proven: a runner that starts between 45 and 110 GB free is now refused and redrawn. The 145 GB runner that the
+  Windows performance page measured at 88 GB free is one of them.
+
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 
 - `stage-defs.sh`: `flutter` joins the default chain after `sdk` and runs on riscv64 only (`CROSS_STAGE_ARCHES`).
