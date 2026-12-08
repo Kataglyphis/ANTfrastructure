@@ -515,6 +515,22 @@ library. It can then check each text against the manifest.
   `lib/llguidance-lock.sh`. `Dockerfile.android`'s `android-genai-inputs` stage carries them, the upstream
   directory and the stager, so each library stage mounts one narrow input.
 
+### GenieX's own texts
+
+The arm64 wrapper ships GenieX's CPU build, pinned as `GENIEX_VERSION` in `versions.env`. The release tarball
+holds no licence or notice file, so the image carries none. The texts at the pinned tag are:
+
+- `LICENSE`: BSD 3-Clause, copyright Qualcomm Technologies, Inc. and/or its subsidiaries.
+- `NOTICE`: the third-party libraries GenieX uses. Most are MIT, Apache 2.0 or BSD. llama.cpp and ggml are MIT.
+
+The NOTICE links `third-party/llama.cpp/LICENSE`, but that path is a submodule at the tag, so the text lives
+upstream in llama.cpp at the commit the tag pins. The image ships the llama.cpp and ggml libraries from
+`llama_cpp/`, so their MIT notices are owed too. Which other NOTICE libraries the CPU build links is not checked yet.
+
+A binary redistribution must carry these notices and texts (`keep-notice`, `include-text`). The CPU tarball
+holds no Qualcomm QAIRT files, so the `eula-review` question does not arise for it. Staging the texts needs a pin
+for each one, and the release publishes no checksum for them. Until then the image does not meet `include-text`.
+
 <!-- generated:deps-table:start -->
 
 ## Linux Images (`ghcr.io/kataglyphis/kataglyphis_beschleuniger`)
@@ -643,6 +659,7 @@ library. It can then check each text against the manifest.
 | Flutter SDK | 3.50.2 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
 | flet-cli (`flet-build`, amd64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
 | Flet desktop and web client (built from client/, amd64 and arm64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
+| GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
 | Flet's CPython for Android (amd64 image) | 3.14.10 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
 | dart-bridge for Android (amd64 image) | 1.11.0 | [github.com/flet-dev/dart-bridge](https://github.com/flet-dev/dart-bridge) | MIT |
 | python-build-standalone CPython (flet-build's host Python, amd64) | 20261026 | [github.com/astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) | PSF License (CPython) |
@@ -678,6 +695,7 @@ library. It can then check each text against the manifest.
 | patchelf (`/opt/venv`, auditwheel's dependency) | 0.19.3.0 | [github.com/NixOS/patchelf](https://github.com/NixOS/patchelf) | GPLv3+ |
 | Playwright for Python (`/opt/venv`, amd64, arm64) | 1.65.3 | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) | 1572 | [github.com/microsoft/playwright/tree/main/browser_patches/firefox](https://github.com/microsoft/playwright/tree/main/browser_patches/firefox) | MPL 2.0, with Playwright's patches |
+| GenieX CLI (Linux arm64 CPU build) | 0.12.2 | [github.com/qualcomm/GenieX](https://github.com/qualcomm/GenieX) | BSD 3-Clause |
 
 ### LLM Stack (`llm-stack/Dockerfile`)
 
@@ -1002,6 +1020,13 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://pub.dev/>
 - **Revision:** —
 - Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
+
+### GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) — Linux Images
+
+- **Licence:** LGPL-2.1-or-later
+- **Source:** <https://archive.ubuntu.com/ubuntu/>
+- **Revision:** —
+- Unmodified Ubuntu package libgtk-3-0t64. Source: `apt-get source libgtk-3-0t64` on the matching release. Bundles copy it with the licence texts its copyright names (docs/python-app-bundles.md).
 
 ### Android Emulator (amd64) — Linux Images
 

@@ -51,6 +51,7 @@ For an already closed direct owned-wrapper run, use `python3 linux/scripts/local
 | Snapshot rootless runtime identities and verify canonical cleanup | `linux/host-config/nerdctl-full-state.py`, `autonomous-safe-prune.py`, `verify-safe-prune.py` |
 | Install or upgrade rootless nerdctl-full | `linux/host-config/install-nerdctl-full.sh` |
 | Preview or remove explicitly reviewed unused QA environments | `linux/host-config/cleanup-qa-venvs.py`, `qa_venv_cleanup.py`, `qa_venv_usage.py`; reuse `relocate-quality-venv.py` validation |
+| Measure the pinned torch's CPU matmul and conv2d on an idle, pinned host | `linux/scripts/local-proof/bench-torch-cpu.py --label NAME --cores LIST`; it refuses a busy host, unpinned cores, a thread count off the core count, and a torch that is not the `versions.env` pin |
 
 `local-proof/` in this table means `linux/scripts/local-proof/`. Every launcher has explicit
 inputs and `--help`. `capture-compiler-cache-log.py` is an image-side worker: its sole positional
