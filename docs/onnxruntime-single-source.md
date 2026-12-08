@@ -738,8 +738,7 @@ builds therefore fetch every ORT-family source through
   them (owner decision 2026-11-23). The ORT and GenAI rows are derived: `sync_versions.py
   --write` copies their tag and commit from `versions.env` (`ONNXRUNTIME_VERSION`,
   `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` and the GenAI pair), and `--check` fails on a row that
-  differs. The sweep moves the commit in the call that moves its tag, so the Linux row moves
-  with it in that call. The first fallback of each row is
+  differs. A held commit therefore holds the Linux row too. The first fallback of each row is
   copied from `tool-pins.env` the same way.
 
 The 2026-11-23 pins were taken from Software Heritage's 2026-11-14 snapshot, before the

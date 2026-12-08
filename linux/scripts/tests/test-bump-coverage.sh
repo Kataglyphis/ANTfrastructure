@@ -13,7 +13,7 @@ t_assert_contains "${_real}" "FLET_DART_BRIDGE_VERSION" "a hand-moved pin whose 
 t_assert_contains "${_real}" "with FLET_BUILD_VERSION (renovate)" "with its owner and the owner's updater"
 t_assert_contains "${_real}" "with FLET_BUILD_VERSION (renovate), held" "a held drift pin says so"
 for _moved in LLVM_COMMIT TVM_COMMIT LIBVPX_MESON_COMMIT ONNXRUNTIME_WINDOWS_SOURCE_COMMIT ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT ORT_WEBGPU_WINDOWS_DAWN_VERSION ORT_DNNL_WINDOWS_VERSION ORT_DNNL_WINDOWS_COMMIT; do
-  t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e "${_moved} .*(renovate)" || true)" "${_moved}, which the sweep moves in the same call, is no drift"
+  t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e "${_moved} .*(renovate)" || true)" "${_moved}, a sweep row, is no drift"
 done
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OUTSIDE THE PIN FILES' || true)" "source-pins.txt follows versions.env through sync_versions.py, so nothing is listed outside"
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OPENCV_COMMIT .*(renovate)' || true)" "an empty commit pin follows its tag and is no drift"

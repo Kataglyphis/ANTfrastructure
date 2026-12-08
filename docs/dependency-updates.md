@@ -1425,17 +1425,15 @@ invalidate `windows/scripts/patches/llvm/*.patch`, which are written against
 `Invoke-SourcePatch` stops loudly on one that no longer applies.
 
 ONNX Runtime bump note (2026-09-23, 2026-10-13): five things follow `ONNXRUNTIME_VERSION`.
-- `ORT_WEBGPU_WINDOWS_DAWN_VERSION` and its SHA256 are the Dawn tag ORT's own
-  `cmake/deps.txt` names. `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` is the peeled commit of
-  the release tag. The sweep moves them in the call that moves `ONNXRUNTIME_VERSION`
-  (`spec_ort_webgpu_dawn`, `spec_onnxruntime_windows_commit`). The Dawn archive is
-  checked against the row's SHA1. The rocm onnx stage refuses a deps.txt that names
-  another tag, so a missed pair still fails loudly.
-- `ORT_DNNL_WINDOWS_VERSION` and `ORT_DNNL_WINDOWS_COMMIT` are the oneDNN tag ORT's
-  `cmake/external/dnnl.cmake` clones (`DNNL_TAG`) and that tag's commit. The sweep moves
-  both in the call that moves `ONNXRUNTIME_VERSION` (`spec_ort_dnnl`). The amd64 onnx stage
-  refuses a `DNNL_TAG` other than the pin before it builds, and a built checkout at another
-  commit before it stages `dnnl.dll`.
+- `ORT_WEBGPU_WINDOWS_DAWN_VERSION` and its SHA256 (`bump:hold`) are the Dawn tag
+  ORT's own `cmake/deps.txt` names. Re-derive both from that `dawn` row; the rocm
+  onnx stage refuses a deps.txt that names another tag, so a forgotten pair fails
+  loudly, never silently.
+- `ORT_DNNL_WINDOWS_VERSION` and `ORT_DNNL_WINDOWS_COMMIT` (`bump:hold`) are the oneDNN
+  tag ORT's `cmake/external/dnnl.cmake` clones (`DNNL_TAG`) and that tag's commit
+  (`git ls-remote https://github.com/uxlfoundation/oneDNN refs/tags/<tag>`). The amd64
+  onnx stage refuses a `DNNL_TAG` other than the pin before it builds, and a built
+  checkout at another commit before it stages `dnnl.dll`.
 - `Build-OpencvFromSource.ps1` and `Build-GstreamerFromSource.ps1` carry ORT
   defaults next to `Build-OnnxFromSource.ps1`'s. `sync_versions.py --write` moves
   all three, and `SourceBuild.PinParity` flags one left behind.

@@ -346,7 +346,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("LLVM_COMMIT", spec_llvm_commit, "linux toolchain LLVM source build (with LLVM_RELEASE)"),
     ("SLANG_SOURCE_COMMIT", spec_slang_commit, "linux android slang-source riscv64 build (with SLANG_VERSION)"),
     ("TVM_COMMIT", spec_tvm_commit, "linux sdk + windows TVM source builds (with TVM_REF)"),
-    # The ORT pins Renovate's ONNXRUNTIME_VERSION and ONNXRUNTIME_GENAI_VERSION move; the Dawn tag comes from ORT's deps.txt.
+    # Held by bump:hold in versions.env (owner decision): each row derives its pin from the ORT release it follows, and writes once its hold is lifted.
     ("ONNXRUNTIME_WINDOWS_SOURCE_COMMIT", spec_onnxruntime_windows_commit, "windows ORT source build (with ONNXRUNTIME_VERSION)"),
     ("ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT", spec_onnxruntime_genai_windows_commit, "windows GenAI source build (with ONNXRUNTIME_GENAI_VERSION)"),
     ("ORT_WEBGPU_WINDOWS_DAWN_VERSION", spec_ort_webgpu_dawn, "windows rocm WebGPU EP spike (with ONNXRUNTIME_VERSION; its SHA256 rides along)"),
