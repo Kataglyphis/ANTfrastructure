@@ -104,6 +104,19 @@ unreachable, endpoint HTTP status, and a prompt whose tokens plus the budget exc
 400. Greedy decoding (`temperature` 0) of one model on one execution provider yields the same tokens
 on every run; the tests rely on that.
 
+**The agent loop.** A binding runs tools in a loop over a model's calls. OxidANT's `crates/text/src/agent.rs`
+is the reference, and `endpoint-generate.mjs` follows it in the browser. Each rule below has its test in
+`crates/text/tests/agent.rs`:
+
+- Tools go out with the family's `acts` flag, which is never sent. A read tool answers at once; an acting tool waits
+  for an approval, or for a denial or a cancel.
+- A denied action never runs, and the model reads why.
+- Four budgets end a run: the steps (`max_steps`, 8 by default), the tokens (the last turn is capped), the time (each
+  generation gets the time left) and a tool that outlasts its timeout, which is a failure the model reads.
+- A call to no tool is answered with an error and never runs. A failed generation ends the run with its kind.
+- Thinking is off on every turn unless the host asks for it.
+- A cancel ends a run that waits for approval, also when it comes from another thread.
+
 ## Models and model packages
 
 ModelANT builds and releases every model ([`data-repositories.md`](data-repositories.md)). A
