@@ -176,6 +176,12 @@ Owner decisions of 2026-12-07.
   three recipes).
 - CON198: BACKLOG records what the Linux source already gates for GStreamer inference.
 
+## 2026-12-08 — readme badges can read a JSON the repository publishes
+
+- `readme-badges.json` takes `endpoints`: a shields.io endpoint badge for a JSON file the repository publishes
+  (its own results, not a workflow's). OmniAccelerANT's on-request lanes use it (TP-W10.7).
+- `test-readme-badge-table.sh` covers the new key: the image, its link and group, and the refusals.
+
 ## 2026-12-08 — the ESP32-S3 firmware toolchains in the package stage (CON309)
 
 - `install-esp32-toolchain.sh` installs the pinned espup with Xtensa Rust 1.97.0.0 (`/opt/esp32/rustup`), espflash,

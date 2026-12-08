@@ -2225,9 +2225,15 @@ The override file `.github/readme-badges.json` is optional:
 {
  "workflows": {"python-static.yml": {"label": "Python static", "group": "Quality", "branch": "main"}},
  "extra": [{"path": "github-code-scanning/codeql", "label": "CodeQL"}],
+ "endpoints": [{"url": "https://raw.githubusercontent.com/o/r/gh-pages/badges/web.json", "label": "Web", "group": "Release", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}],
  "community": false
 }
 ```
+
+An `endpoints` entry is a shields.io endpoint badge for a JSON file the repository publishes. Use it for
+results that are not a workflow's, such as a lane that runs on request. The file has shields' schema:
+`schemaVersion`, `label`, `message`, `color`. `url` must be `https://`. `label` is the alt text. `link`
+defaults to the file. `group` and `branch` work as for `extra`.
 
 `extra` badges GitHub's dynamic workflows, which have no file; they carry no `branch` unless one is
 given. An override for a workflow without a badge, an unknown key, or the group Community exits 2.
