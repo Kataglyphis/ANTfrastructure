@@ -2931,7 +2931,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          `OWNER_DECIDED` lock (Node, Renovate's Node, CPython minor, JDK, the three WiX majors) or write one
          report-tier key; the report lists every lock. `WINDOWS_LTSC` follows MCR's `ltsc*` tags since 2026-12-07
          (owner decision that day): report tier, an `OWNER_DECIDED` lock, moved only by `--approve WINDOWS_LTSC`
-         together with `WINDOWS_BASE_DIGEST`. Open: `CUDA_ARCHITECTURES` has no spec; the owner names the arch policy.
+         together with `WINDOWS_BASE_DIGEST`. Open: `CUDA_ARCHITECTURES` has no spec. The owner named the arch policy on 2026-12-08: the list stays `75;86;87;89;120`.
       5. Base's floating scoop tools get pins at the next base rebuild, which re-keys the Visual Studio layer.
          **In source 2026-12-07:** `scoop-pins.json` pins eleven tools with a SHA256 per download, checked
          against scoop's cache after each install; `custom.scoop` and `spec_scoop` move them. Left: the
@@ -3205,10 +3205,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `test-openai-stream-lines.sh` fails readers that drop, merge or reorder a call). OrchestrANT replays it
       (`e6e1e38`, `test_tool_calls_contract.py`, `test_geniex_toolcall_shim.py`). Done 2026-12-08: OmniAccelerANT's endpoint
       reader replays the file (`test-endpoint-tool-calls.sh`, its #83), and OxidANT replays it in `crates/text/tests/tool_calls.rs`.
-- [ ] **CON309 — espup and ESP-IDF in `:latest`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
+- [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`.
+- [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`.
+- [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
-      ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything
-      in the image). Done when `:latest` builds all three firmware trees offline and a smoke gate builds one.
+      ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (owner rule: everything in the image, superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. Moving the install out of `Dockerfile.package` is the next code step.
       **In source 2026-12-08, unproved in an image:** `install-esp32-toolchain.sh` in `Dockerfile.package` installs
       the pinned espup with Xtensa Rust 1.97.0.0, espflash, ESP-IDF v5.5.6 at its commit and ESP-WHO
       at OmniAccelerANT's commit. `ESP32_ENV=/opt/esp32/env.sh` puts them on `PATH`. The install and the `esp32`
@@ -3246,7 +3247,7 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `install-playwright-browsers.sh`, and `playwright install-deps webkit` puts the distro GStreamer beside the image's.
       Proved with the real installer in a container from `:latest` on amd64: both zips downloaded and verified, and WebKit
       and Firefox each rendered a page. The contract row `playwright` launches WebKit as well. Left: the next chain's
-      `OK playwright` on the image (Chromium, Firefox and WebKit).
+      `OK playwright` on the image (Chromium, Firefox and WebKit). **Open 2026-12-08:** a session answered "WebKit out" that day; PR #608 merged WebKit in, citing the owner's decision beside the distro GStreamer. The owner decides which holds before the chain proves it.
 - [b] **CON313 — the libhailort packaging contract (TP-W7.3)** [M, ★]. Which libhailort files a consumer ships with
       which licence texts; the host's `hailo_pci` DKMS and video group; the flatpak device argument; the Windows
       driver (never run on a device, [hailo-support.md](docs/hailo-support.md)). x64 ships it opt-in and unverified
@@ -3374,8 +3375,8 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 ## Monitoring, backups and the develop gates, 2026-12-02 and 03
 
 - [ ] **Saturday 2026-12-05: the first scheduled drift check and NAS backup** [S, ★★]. The drift check runs at 06:00 (Semaphore "Check for drift"), the NAS backup at 07:00 ("Back up to the NAS"). Done when the drift check reports no change, the backup bundle holds `prometheus.tar` and `loki.tar`, and its staging folder is gone.
-- [ ] **Who merged #509, #520, #521 and #523?** [S, ★]. They were merged from the shared account `Kataglyphis` between 23:14 and 23:23 UTC on 2026-12-02, while their checks were still open or red. Four sessions on that account deny it. Check the account's GitHub activity, then decide how sessions on a shared account may merge. Read 2026-12-07: each timeline shows a plain `merged` by `Kataglyphis`, no GitHub App and no auto-merge event; the public events feed no longer reaches that hour. Left: the owner reads the account's security log (github.com/settings/security-log) for the token or session that merged.
-- [ ] **SSH access for the live checkout** [S, ★★]. `origin` on the Pi is `git@github.com`, and no key is set up there. Fetches run from the local hub clone instead. Done when the live checkout fetches from GitHub itself, or the owner keeps the local path.
+- [ ] **Who merged #509, #520, #521 and #523?** [S, ★]. They were merged from the shared account `Kataglyphis` between 23:14 and 23:23 UTC on 2026-12-02, while their checks were still open or red. Four sessions on that account deny it. Check the account's GitHub activity, then decide how sessions on a shared account may merge. Read 2026-12-07: each timeline shows a plain `merged` by `Kataglyphis`, no GitHub App and no auto-merge event; the public events feed no longer reaches that hour. Owner decision 2026-12-08: sessions on the shared account merge only with every check green, enforced by GitHub rules that the owner sets. Left: the owner reads the account's security log (github.com/settings/security-log) for the token or session that merged.
+- [x] **SSH access for the live checkout** [S, ★★]. `origin` on the Pi is `git@github.com`, and no key is set up there. Fetches run from the local hub clone instead. Done when the live checkout fetches from GitHub itself, or the owner keeps the local path. Owner decision 2026-12-08: the owner keeps the local path, so it is done.
 - [ ] **#364 fleet-health regression** [S]. The weekly run of 2026-12-07 (47788242800) reported 18 rows, so it stays open. Rows whose count fell or held (OrchestrANT's `high_critical_ids` 3 -> 1, OxidANT's `unsafe_blocks` 68 -> 66) still regress by design: a new member appeared. Left: the consumers fix the rows (OrchestrANT has nine, OmniAccelerANT three, OxidANT three, AccelerANTgine one, the fleet two shared facts).
 - [ ] **Renovate dependency dashboards in 11 repos** [S]. Kept open on the owner's decision of 2026-12-03. Renovate recreates them when they are closed.
 

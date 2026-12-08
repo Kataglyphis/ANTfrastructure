@@ -3,7 +3,7 @@
 .github/actions/README.md | long-share | 21.9
 .github/actions/README.md | ids-per-k | 2.4
 .github/actions/README.md | bold-per-k | 3.5
-AGENTS.md | avg-sentence | 15.4
+AGENTS.md | avg-sentence | 15.3
 AGENTS.md | long-share | 5.6
 AGENTS.md | ids-per-k | 0.2
 AGENTS.md | bold-per-k | 0.6
@@ -120,10 +120,10 @@ docs/gpu-artifact-receipts.md | avg-sentence | 16.9
 docs/gpu-artifact-receipts.md | long-share | 7.3
 docs/gpu-artifact-receipts.md | ids-per-k | 0.9
 docs/gpu-artifact-receipts.md | bold-per-k | 0.5
-docs/hailo-support.md | avg-sentence | 18.9
-docs/hailo-support.md | long-share | 14.0
+docs/hailo-support.md | avg-sentence | 18.8
+docs/hailo-support.md | long-share | 13.9
 docs/hailo-support.md | ids-per-k | 6.8
-docs/hailo-support.md | bold-per-k | 10.1
+docs/hailo-support.md | bold-per-k | 10.0
 docs/image-acceptance.md | avg-sentence | 15.0
 docs/image-acceptance.md | long-share | 2.6
 docs/image-acceptance.md | ids-per-k | 1.4
@@ -176,10 +176,10 @@ docs/onnxruntime-single-source.md | avg-sentence | 16.8
 docs/onnxruntime-single-source.md | long-share | 7.9
 docs/onnxruntime-single-source.md | ids-per-k | 4.1
 docs/onnxruntime-single-source.md | bold-per-k | 6.8
-docs/overview.md | avg-sentence | 15.6
-docs/overview.md | long-share | 7.9
-docs/overview.md | ids-per-k | 9.0
-docs/overview.md | bold-per-k | 11.8
+docs/overview.md | avg-sentence | 15.5
+docs/overview.md | long-share | 7.7
+docs/overview.md | ids-per-k | 8.8
+docs/overview.md | bold-per-k | 11.5
 docs/project-info.md | avg-sentence | 18.8
 docs/project-info.md | long-share | 11.9
 docs/project-info.md | ids-per-k | 4.0

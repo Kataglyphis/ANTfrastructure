@@ -203,9 +203,11 @@ does, and Windows keeps its lane qualifier.
 - `<variant>` names what makes the image different (`nvidia`, `rocm`), never an architecture.
   `:latest-amd64` must stay unambiguous, which is why `amd` is spelled `rocm`. A new architecture
   adds an entry to a variant's manifest; a new variant adds a tag.
-- A variant exists only for a stack that cannot ship in `:latest`. CUDA and ROCm are multi-GB,
-  driver-bound and mutually exclusive. An accelerator whose runtime fits is built into the default
-  image: Hailo-10H (amd64/arm64, `Dockerfile.torch`) and QNN (arm64, from the pinned public QAIRT
+- A feature tag exists only for a stack most lanes do not need. Such a stack would push `:latest`
+  past what a 72 GB hosted runner can pull. CUDA and ROCm are multi-GB, driver-bound and mutually
+  exclusive, so they are variants. ESP-IDF (`-esp`) and the Android stack (`-android`) are add-ons
+  built FROM the published `:latest` by digest. `:latest-slim` is a profile. An accelerator whose
+  runtime fits is built into the default image: Hailo-10H (amd64/arm64, `Dockerfile.torch`) and QNN (arm64, from the pinned public QAIRT
   Community zip — [qnn-linux.md](qnn-linux.md)).
 - There is no `:latest-hailo` or `:latest-qnn`. The standalone `:hailo` variant and
   `Dockerfile.hailo` were retired as a duplicate of the standard build.

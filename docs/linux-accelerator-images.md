@@ -2343,8 +2343,7 @@ pyhailort are built into the **standard runtime** (`:latest`) for amd64 and
 arm64, for hosts with a Hailo-10H accelerator (Hailo-8 support was dropped
 2026-09-20; riscv64 has no HailoRT support). There is **no separate Hailo tag**:
 the standalone `:hailo` variant and `linux/Dockerfile.hailo` were retired on
-2026-09-22 as a duplicate of this build (owner directive: a variant exists only
-for a stack that cannot ship in `:latest`). Design, upstream matrix and pins:
+2026-09-22 as a duplicate of this build (see [overview.md § Tag naming](overview.md#tag-naming) for the current rule). Design, upstream matrix and pins:
 [`hailo-support.md`](hailo-support.md). The PCIe kernel driver is host-only
 (GPL-2.0, DKMS) — the image needs `--device=/dev/hailo0`.
 

@@ -92,10 +92,9 @@ One published tag is one manifest, carrying every architecture its variant suppo
 Linux owns the bare `:latest`; Windows keeps its lane qualifier (`:winamd64`). The tag table and
 the reasons: [overview.md § Tag naming](docs/overview.md#tag-naming).
 
-- Tags are `<version>[-<variant>][-<arch>]`, parsed by position. A variant names a feature
-  (`nvidia`, `rocm`), never an architecture.
-- A variant exists only for a stack that cannot ship in `:latest`. Build it with a variant chain,
-  never by flipping `ENABLE_*` on the default chain.
+- Tags are `<version>[-<variant>][-<arch>]`, parsed by position. A variant names a feature, never
+  an architecture. A profile (`slim`) is a subset of `:latest`.
+- A feature tag is for a stack most lanes skip. An add-on builds FROM the published `:latest`, pinned by digest.
 - `:latest-cross` is retired. Move a lane still at `@main` to `@develop`.
 - The Windows arm64 output is a bundle under its own `:winarm64` tag. Never publish it as
   `windows/arm64` or add it to `:winamd64`.
