@@ -6,20 +6,19 @@ set -euo pipefail
 : "${IDF_PATH:=/opt/esp-idf}"
 : "${IDF_TOOLS_PATH:=/opt/esp-idf-tools}"
 : "${ESP_WHO_DIR:=/opt/esp-who}"
-: "${TEST_RUNTIMES_CACHE_DIR:=}"
 : "${TR_CORE_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../01-core" 2>/dev/null && pwd || echo /opt/scripts/core)}"
-: "${TOOL_PINS_ENV:=${TR_CORE_DIR}/tool-pins.env}"
 export IDF_PATH IDF_TOOLS_PATH
 
 esp_die() { printf 'install-esp32-toolchain: ERROR: %s\n' "$*" >&2; exit 1; }
 
 # <dpkg arch>: "<rust host> <espup sha key> <espflash sha key>"; non-zero where esp-rs publishes no Linux build.
 esp_host() {
-  case "$1" in
-    amd64) printf 'x86_64-unknown-linux-gnu ESPUP_X86_64_SHA256 ESPFLASH_X86_64_SHA256\n' ;;
-    arm64) printf 'aarch64-unknown-linux-gnu ESPUP_AARCH64_SHA256 ESPFLASH_AARCH64_SHA256\n' ;;
-    *) return 1 ;;
-  esac
+  local triple key
+  case "$1" in amd64|arm64) ;; *) return 1 ;; esac
+  triple="$(arch_rust_target_triple_for "$1")"
+  key="${triple%%-*}"
+  key="${key^^}"
+  printf '%s ESPUP_%s_SHA256 ESPFLASH_%s_SHA256\n' "${triple}" "${key}" "${key}"
 }
 
 # <url> <sha key> <out>: a pinned esp-rs release asset, verified.
@@ -98,20 +97,21 @@ esp_verify() {
   cp -R "${IDF_PATH}/examples/get-started/hello_world" "${probe}/"
   # shellcheck source=/dev/null
   ( . "${ESP32_HOME}/env.sh"
-    rustc +esp --print target-list | grep -qx xtensa-esp32s3-none-elf || esp_die "rustc +esp lists no xtensa-esp32s3-none-elf"
+    targets="$(rustc +esp --print target-list)" && grep -qx xtensa-esp32s3-none-elf <<<"${targets}" || esp_die "rustc +esp lists no xtensa-esp32s3-none-elf"
     espflash --version >/dev/null || esp_die "espflash ${ESPFLASH_VERSION} does not run"
     cd "${probe}/hello_world"
-    idf.py set-target esp32s3 >/dev/null && idf.py build >/dev/null || esp_die "ESP-IDF ${ESP_IDF_VERSION} could not build hello_world for esp32s3"
+    { idf.py set-target esp32s3 && idf.py build; } >/dev/null || esp_die "ESP-IDF ${ESP_IDF_VERSION} could not build hello_world for esp32s3"
     [ -s build/hello_world.bin ] || esp_die "the hello_world build wrote no build/hello_world.bin" )
   rm -rf "${probe}"
 }
 
 main() {
   local lib host espup_key espflash_key arch
-  for lib in downloads.sh load-versions-env.sh; do
+  for lib in downloads.sh load-versions-env.sh platform.sh; do
     # shellcheck source=/dev/null
     source "${TR_CORE_DIR}/${lib}"
   done
+  installer_pin_defaults
   load_versions_env "${TOOL_PINS_ENV}"
   arch="${ESP_ARCH:-$(dpkg --print-architecture)}"
   rm -rf "${ESP32_HOME:?}"

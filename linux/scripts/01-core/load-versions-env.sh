@@ -28,6 +28,13 @@ load_versions_env() {
   done < "${_ve_file}"
 }
 
+# The pin files and the download cache a 06-packaging installer reads; a value its caller exported wins.
+installer_pin_defaults() {
+  : "${TEST_RUNTIMES_CACHE_DIR:=}"
+  : "${VERSIONS_ENV:=${TR_CORE_DIR}/versions.env}"
+  : "${TOOL_PINS_ENV:=${TR_CORE_DIR}/tool-pins.env}"
+}
+
 # Constructing the pattern without groups preserves callers' BASH_REMATCH shape.
 version_has_numeric_parts() {
   local value="$1" parts="$2" regex='^[0-9]+'

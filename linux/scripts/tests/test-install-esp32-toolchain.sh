@@ -11,9 +11,9 @@ trap 'rm -rf "${_work}"' EXIT
 
 # <snippet>: the installer's functions, a failure printed as DIE instead of exiting the test.
 _run() {
-  bash -c 'source "$1"
+  bash -c 'source "$4"; source "$1"
     esp_die() { printf "DIE %s\n" "$*"; exit 1; }
-    eval "$3"' _ "${SUBJECT}" "${_work}" "$1" 2>&1
+    eval "$3"' _ "${SUBJECT}" "${_work}" "$1" "${CORE}/platform.sh" 2>&1
 }
 
 t_case "amd64 and arm64 name their esp-rs host and pins; riscv64 has none"
@@ -31,7 +31,8 @@ done
 
 t_case "the clone lands at exactly the pinned commit, and a commit the remote lacks stops the build (mutation)"
 git init -q "${_work}/remote"
-git -C "${_work}/remote" -c user.name=t -c user.email=t@t commit -q --allow-empty -m one
+echo one > "${_work}/remote/README"
+t_git_commit "${_work}/remote"
 _head="$(git -C "${_work}/remote" rev-parse HEAD)"
 _out="$(_run "esp_clone_at file://\$2/remote \$2/clone ${_head} && git -C \$2/clone rev-parse HEAD")"
 t_assert_contains "${_out}" "${_head}"
