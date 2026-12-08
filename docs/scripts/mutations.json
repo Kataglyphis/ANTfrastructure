@@ -75774,5 +75774,21 @@
   "replace": "for ($attempt = 1; $attempt -le 1; $attempt++) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
   "why": "a refused clone is often transient; one attempt turns a GitLab hiccup into a red Windows lane"
+ },
+ {
+  "id": "docs-site.ort-web-runtime-required",
+  "target": "linux/scripts/lib/stage-ort-web.py",
+  "find": "    if flavor in FACTORY_FLAVORS and runtime is None:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-stage-ort-web.sh",
+  "why": "an asyncify or jspi build without its runtime receipt is refused"
+ },
+ {
+  "id": "docs-site.ort-web-core-no-runtime",
+  "target": "linux/scripts/lib/stage-ort-web.py",
+  "find": "    if flavor not in FACTORY_FLAVORS and \"runtime\" in phase:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-stage-ort-web.sh",
+  "why": "a cpu or jsep build whose receipt names a runtime receipt is refused"
  }
 ]

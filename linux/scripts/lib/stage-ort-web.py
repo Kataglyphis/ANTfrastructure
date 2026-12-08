@@ -93,6 +93,8 @@ def check_flavor(source: Path, receipt: dict[str, Any], build: str) -> tuple[dic
     runtime = phase.get("runtime")
     if flavor in FACTORY_FLAVORS and runtime is None:
         raise StageError(f"build {build}: the receipt has no {flavor} runtime receipt")
+    if flavor not in FACTORY_FLAVORS and "runtime" in phase:
+        raise StageError(f"build {build}: no factory probe ran, yet the receipt names a runtime receipt")
     if runtime is not None:
         check_named(source, runtime, runtime.get("path", ""), f"{flavor} runtime receipt")
         ran = read_json(source / runtime["path"])
