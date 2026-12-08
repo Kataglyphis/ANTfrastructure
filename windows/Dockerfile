@@ -49,12 +49,23 @@ RUN --mount=type=bind,source=windows/scripts/host/Install-Nsis.ps1,target=C:\tem
     --mount=type=bind,source=windows/scripts/modules/WindowsGoogletest.Common.psm1,target=C:\temp\googletest\modules\WindowsGoogletest.Common.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\googletest\modules\WindowsScripts.Shared.psm1 `
     --mount=type=bind,source=linux/scripts/01-core/tool-pins.env,target=C:\temp\googletest\tool-pins.env `
+    --mount=type=bind,source=windows/scripts/build/Install-FletClient.ps1,target=C:\temp\flet\scripts\build\Install-FletClient.ps1 `
+    --mount=type=bind,source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\flet\scripts\modules\WindowsScripts.Shared.psm1 `
+    --mount=type=bind,source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\temp\flet\scripts\modules\WindowsTargetArch.Common.psm1 `
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-client-trim.py,target=C:\temp\flet\flet-client-trim.py `
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=C:\temp\flet\flet-client.pubspec.lock `
+    --mount=type=cache,target=C:\flet-client-pub,id=flet-client-pub-winamd64,sharing=locked `
     & 'C:\temp\nsis-install\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\nsis'; `
-    & 'C:\temp\googletest\Install-PinnedGoogletest.ps1' -PinsPath 'C:\temp\googletest\tool-pins.env' -Destination 'C:\opt\googletest' -TempDir $env:TEMP_DIR
+    & 'C:\temp\googletest\Install-PinnedGoogletest.ps1' -PinsPath 'C:\temp\googletest\tool-pins.env' -Destination 'C:\opt\googletest' -TempDir $env:TEMP_DIR; `
+    $env:PUB_CACHE = 'C:\flet-client-pub'; `
+    & 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python 'C:\opt\OrchestrANT\.venv\Scripts\python.exe' -Destination 'C:\opt\flet-client' -TrimScript 'C:\temp\flet\flet-client-trim.py' -LockFile 'C:\temp\flet\flet-client.pubspec.lock'
 # googletest's pinned source for a consumer's offline FetchContent, as on Linux (CON335). It shares NSIS's RUN: the chain runs near the 125-layer cap.
 ENV GOOGLETEST_SOURCE_DIR=C:\opt\googletest\src
+# Flet's client trees, written by the RUN above (CON102).
 ENV NSIS_VERSION=${NSIS_VERSION} `
     NSISDIR=C:\nsis `
+    FLET_VIEW_PATH=C:\opt\flet-client\windows `
+    FLET_WEB_PATH=C:\opt\flet-client\web `
     PATH=C:\nsis\Bin;$PATH
 
 # One COPY (the chain runs near the 125-layer cap), in the last stage so script edits never invalidate earlier layers.

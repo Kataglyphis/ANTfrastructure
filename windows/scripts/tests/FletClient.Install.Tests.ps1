@@ -1,0 +1,248 @@
+#requires -Version 7.0
+# Copyright (c) 2026 Kataglyphis
+# SPDX-License-Identifier: MIT
+# The Windows Flet client builder offline: its helpers over fakes for the download, the trim and flutter, and the final RUN's wiring.
+# NOT covered: the script's own composition, flutter build windows and web on a Windows host; only an image build shows the client builds and runs.
+
+# The message a block throws, or '' when it does not throw: Should -Throw's wildcard rules differ across Pester majors.
+function script:Get-ErrorText([scriptblock]$Block) {
+    try { & $Block; return '' } catch { return $_.Exception.Message }
+}
+
+BeforeAll {
+    # In BeforeAll, not at file scope: Pester 6 discovery does not carry file-scope functions into the It blocks.
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
+            'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
+            'Invoke-FletFlutter', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
+    Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
+    Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
+    $script:work = New-TestDir -Prefix 'flet-client-'
+
+    # A PE header that names the machine and nothing else: enough for the check, not a program.
+    function script:New-FakePe([string]$Path, [uint16]$Machine) {
+        $bytes = [byte[]]::new(256)
+        $bytes[0] = 0x4D; $bytes[1] = 0x5A; $bytes[0x3C] = 0x80
+        $bytes[0x80] = 0x50; $bytes[0x81] = 0x45
+        $bytes[0x84] = [byte]($Machine -band 0xFF); $bytes[0x85] = [byte](($Machine -shr 8) -band 0xFF)
+        New-Item -ItemType Directory -Path (Split-Path -Parent $Path) -Force | Out-Null
+        [IO.File]::WriteAllBytes($Path, $bytes)
+    }
+
+    function script:New-FlutterBin([string]$Name, [string]$FrameworkVersion) {
+        $bin = Join-Path $script:work $Name
+        New-Item -ItemType Directory -Path (Join-Path $bin 'cache') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path (Join-Path $bin 'cache') 'flutter.version.json') -Value "{`"frameworkVersion`": `"$FrameworkVersion`"}"
+        return $bin
+    }
+
+    # What the real flutter leaves for the two builds the installer runs; the windows one carries the machine under test.
+    function script:Write-FakeFlutterOutput([string]$ClientDir, [string[]]$Arguments, [uint16]$Machine = 0x8664) {
+        $line = $Arguments -join ' '
+        if ($line -eq 'build windows --release') {
+            $rel = Join-Path $ClientDir 'build/windows/x64/runner/Release'
+            New-FakePe (Join-Path $rel 'flet.exe') $Machine
+            Set-Content -LiteralPath (Join-Path $rel 'flutter_windows.dll') -Value 'dll'
+        }
+        if ($line -eq 'build web --wasm --release') {
+            $web = Join-Path $ClientDir 'build/web'
+            New-Item -ItemType Directory -Path $web -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $web 'main.dart.wasm') -Value 'wasm'
+        }
+    }
+
+    function script:New-ScratchDir([string]$Name) {
+        $dir = Join-Path $script:work $Name
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        return $dir
+    }
+
+    # The release archive's shape: client/ and packages/ are what the build reads.
+    $src = Join-Path $script:work 'release-src'
+    foreach ($dir in 'flet-9.9.9/client/lib', 'flet-9.9.9/packages/flet') {
+        New-Item -ItemType Directory -Path (Join-Path $src $dir) -Force | Out-Null
+    }
+    Set-Content -LiteralPath (Join-Path $src 'flet-9.9.9/client/pubspec.yaml') -Value 'name: client'
+    Set-Content -LiteralPath (Join-Path $src 'flet-9.9.9/packages/flet/pubspec.yaml') -Value 'name: flet'
+    Push-Location $script:work
+    try { tar -czf 'flet-9.9.9.tar.gz' -C $src 'flet-9.9.9' } finally { Pop-Location }
+    $script:archive = Join-Path $script:work 'flet-9.9.9.tar.gz'
+    $script:sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $script:archive).Hash
+    $script:lock = Join-Path $script:work 'flet-client.pubspec.lock'
+    Set-Content -LiteralPath $script:lock -Value 'lock fixture'
+}
+
+AfterAll {
+    Remove-TestDir -Path $script:work
+}
+
+Describe 'Get-FletClientTarget' {
+    It 'maps amd64 and arm64 to their PE machine, on their own host' {
+        Mock Get-FletHostArchitecture { 'X64' }
+        $amd = Get-FletClientTarget -Arch amd64
+        $amd.PeMachine | Should -Be 0x8664
+        $amd.HostArchitecture | Should -Be 'X64'
+        Mock Get-FletHostArchitecture { 'Arm64' }
+        $arm = Get-FletClientTarget -Arch arm64
+        $arm.PeMachine | Should -Be 0xAA64
+        $arm.HostArchitecture | Should -Be 'Arm64'
+    }
+
+    It 'refuses an arch with no Windows client' {
+        Get-ErrorText { Get-FletClientTarget -Arch riscv64 } | Should -Match 'no Windows Flet client'
+    }
+
+    It 'refuses a target the running host cannot build, before anything is written' {
+        Mock Get-FletHostArchitecture { 'Arm64' }
+        Get-ErrorText { Get-FletClientTarget -Arch amd64 } | Should -Match 'builds only on a X64 host; this one is Arm64'
+    }
+}
+
+Describe 'Get-FletBuildInputs' {
+    It 'reads the version, the source pin and the Flutter root the image bakes into the environment' {
+        $bin = New-FlutterBin 'inputs-env' '3.50.2'
+        Invoke-WithEnv @{ FLET_BUILD_VERSION = '9.9.9'; FLET_CLIENT_SOURCE_SHA256 = $script:sha; FLUTTER_BIN = $bin } {
+            $inputs = Get-FletBuildInputs -VersionsEnvPath (Join-Path $script:work 'absent.env')
+            $inputs.Version | Should -Be '9.9.9'
+            $inputs.Sha256 | Should -Be $script:sha
+            $inputs.FlutterBin | Should -Be $bin
+        }
+    }
+
+    It 'reads the pins from versions.env when the environment has none' {
+        $envFile = Join-Path $script:work 'pins.env'
+        Set-Content -LiteralPath $envFile -Value @('FLET_BUILD_VERSION=8.8.8', "FLET_CLIENT_SOURCE_SHA256=$script:sha")
+        Invoke-WithEnv @{ FLET_BUILD_VERSION = $null; FLET_CLIENT_SOURCE_SHA256 = $null; FLUTTER_BIN = 'unused' } {
+            (Get-FletBuildInputs -VersionsEnvPath $envFile).Version | Should -Be '8.8.8'
+        }
+    }
+
+    It 'refuses a run without the Flutter root the base image bakes' {
+        Invoke-WithEnv @{ FLET_BUILD_VERSION = '9.9.9'; FLET_CLIENT_SOURCE_SHA256 = $script:sha; FLUTTER_BIN = $null } {
+            Get-ErrorText { Get-FletBuildInputs -VersionsEnvPath (Join-Path $script:work 'absent.env') } | Should -Match 'FLUTTER_BIN is not set'
+        }
+    }
+}
+
+Describe 'Get-FlutterFrameworkVersion' {
+    It 'reads frameworkVersion from the SDK record' {
+        $bin = New-FlutterBin 'sdk-record' '3.50.2'
+        Get-FlutterFrameworkVersion -FlutterBin $bin | Should -Be '3.50.2'
+    }
+}
+
+Describe 'Get-FletClientSource' {
+    BeforeAll {
+        Mock Invoke-DownloadWithRetry {
+            param($Url, $DestinationPath, $Description, $ExpectedSha256)
+            Copy-Item -LiteralPath $script:archive -Destination $DestinationPath
+        }
+    }
+
+    It 'unpacks the archive pinned by its SHA256 and removes it' {
+        $dest = New-TestDir -Prefix 'flet-src-'
+        try {
+            Get-FletClientSource -Version '9.9.9' -Sha256 $script:sha -WorkDir $dest
+            (Join-Path $dest 'client/pubspec.yaml') | Should -Exist
+            (Join-Path $dest 'packages/flet/pubspec.yaml') | Should -Exist
+            (Join-Path $dest 'flet.tar.gz') | Should -Not -Exist
+            Should -Invoke Invoke-DownloadWithRetry -Times 1 -Exactly -ParameterFilter { $ExpectedSha256 -eq $script:sha }
+        } finally { Remove-TestDir -Path $dest }
+    }
+
+    It 'refuses a pin that is not a SHA256 before anything is fetched' {
+        $dest = New-TestDir -Prefix 'flet-src-bad-'
+        try {
+            Get-ErrorText { Get-FletClientSource -Version '9.9.9' -Sha256 'not-a-sha' -WorkDir $dest } | Should -Match 'not a 64-hex SHA256'
+            Should -Invoke Invoke-DownloadWithRetry -Times 0 -Exactly -ParameterFilter { $ExpectedSha256 -eq 'not-a-sha' }
+        } finally { Remove-TestDir -Path $dest }
+    }
+}
+
+Describe 'Build-FletClient over fakes' {
+    BeforeAll {
+        Mock Invoke-FletTrim { param($Python, $TrimScript, $ClientDir) }
+        Mock Invoke-FletFlutter {
+            param($Flutter, $ClientDir, $Arguments)
+            $script:flutterCalls += ,($Arguments -join ' ')
+            Write-FakeFlutterOutput -ClientDir $ClientDir -Arguments $Arguments
+        }
+    }
+
+    BeforeEach { $script:flutterCalls = @() }
+
+    It 'trims, locks and builds both clients in order, and returns the Release folder' {
+        $client = New-ScratchDir 'client-ok'
+        $release = Build-FletClient -ClientDir $client -Flutter 'flutter.bat' -Python 'python3' -TrimScript 'trim-ok.py' -Lock $script:lock `
+            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' })
+        $release | Should -Match 'build[\\/]windows[\\/]x64[\\/]runner[\\/]Release$'
+        (Join-Path $release 'flet.exe') | Should -Exist
+        (Get-FileHash -LiteralPath (Join-Path $client 'pubspec.lock')).Hash | Should -Be (Get-FileHash -LiteralPath $script:lock).Hash
+        ($script:flutterCalls -join '|') | Should -Be 'pub get --enforce-lockfile|build windows --release|build web --wasm --release'
+        Should -Invoke Invoke-FletTrim -Times 1 -Exactly -ParameterFilter { $TrimScript -eq 'trim-ok.py' }
+    }
+
+    It 'refuses a flet.exe of the other machine, and says both machines' {
+        $client = New-ScratchDir 'client-mismatch'
+        Mock Invoke-FletFlutter {
+            param($Flutter, $ClientDir, $Arguments)
+            Write-FakeFlutterOutput -ClientDir $ClientDir -Arguments $Arguments -Machine 0x8664
+        }
+        $arm = [pscustomobject]@{ Arch = 'arm64'; PeMachine = [uint16]0xAA64; HostArchitecture = 'Arm64' }
+        Get-ErrorText { Build-FletClient -ClientDir $client -Flutter 'flutter.bat' -Python 'python3' -TrimScript 'trim-arm.py' -Lock $script:lock -Target $arm } |
+            Should -Match 'is PE machine 0x8664, not 0xAA64'
+    }
+}
+
+Describe 'Publish-FletClient' {
+    It 'replaces the destination with the desktop tree, the web build, the lock and the stamp' {
+        $client = Join-Path $script:work 'pub-client'
+        Write-FakeFlutterOutput -ClientDir $client -Arguments 'build', 'windows', '--release'
+        Write-FakeFlutterOutput -ClientDir $client -Arguments 'build', 'web', '--wasm', '--release'
+        Copy-Item -LiteralPath $script:lock -Destination (Join-Path $client 'pubspec.lock')
+        $release = Join-Path $client 'build/windows/x64/runner/Release'
+        $dest = New-ScratchDir 'pub-dest'
+        Set-Content -LiteralPath (Join-Path $dest 'stale.txt') -Value 'old'
+
+        Publish-FletClient -ReleaseDir $release -ClientDir $client -Destination $dest -Stamp 'flet=9.9.9 flutter=3.50.2 extensions=none'
+
+        (Join-Path $dest 'stale.txt') | Should -Not -Exist
+        foreach ($rel in 'windows/flet.exe', 'windows/flutter_windows.dll', 'web/main.dart.wasm', 'pubspec.lock') {
+            (Join-Path $dest $rel) | Should -Exist
+        }
+        (Get-FileHash -LiteralPath (Join-Path $dest 'pubspec.lock')).Hash | Should -Be (Get-FileHash -LiteralPath $script:lock).Hash
+        (Get-Content -Raw -LiteralPath (Join-Path $dest 'BUILD')).Trim() | Should -Be 'flet=9.9.9 flutter=3.50.2 extensions=none'
+    }
+}
+
+Describe 'windows/Dockerfile: the final RUN builds the amd64 client into the paths its ENV names' {
+    BeforeAll {
+        $script:dockerfile = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Dockerfile')
+    }
+
+    It 'mounts the builder, its two modules, the trim and the lock from the repo, and caches pub' {
+        $needles = @(
+            'source=windows/scripts/build/Install-FletClient.ps1,target=C:\temp\flet\scripts\build\Install-FletClient.ps1',
+            'source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\flet\scripts\modules\WindowsScripts.Shared.psm1',
+            'source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\temp\flet\scripts\modules\WindowsTargetArch.Common.psm1',
+            'source=linux/scripts/06-packaging/flet-client-trim.py,target=C:\temp\flet\flet-client-trim.py',
+            'source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=C:\temp\flet\flet-client.pubspec.lock',
+            'type=cache,target=C:\flet-client-pub,id=flet-client-pub-winamd64'
+        )
+        foreach ($needle in $needles) { $script:dockerfile.Contains($needle) | Should -BeTrue -Because $needle }
+    }
+
+    It 'runs the amd64 builder with the image venv python and the mounted trim and lock' {
+        $call = "& 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python 'C:\opt\OrchestrANT\.venv\Scripts\python.exe' " +
+            "-Destination 'C:\opt\flet-client' -TrimScript 'C:\temp\flet\flet-client-trim.py' " +
+            "-LockFile 'C:\temp\flet\flet-client.pubspec.lock'"
+        $script:dockerfile.Contains($call) | Should -BeTrue
+        $script:dockerfile.Contains("`$env:PUB_CACHE = 'C:\flet-client-pub'; ``") | Should -BeTrue
+    }
+
+    It 'names the client trees the builder writes, under the default destination' {
+        $script:dockerfile.Contains('FLET_VIEW_PATH=C:\opt\flet-client\windows') | Should -BeTrue
+        $script:dockerfile.Contains('FLET_WEB_PATH=C:\opt\flet-client\web') | Should -BeTrue
+        $builder = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/scripts/build/Install-FletClient.ps1')
+        $builder.Contains("[string]`$Destination = 'C:\opt\flet-client'") | Should -BeTrue
+    }
+}
