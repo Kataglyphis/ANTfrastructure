@@ -1937,6 +1937,8 @@ and arm64:
   says so: build riscv64 on `FLUTTER_VERSION` and delete both keys.
 - Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
   `FLET_VIEW_PATH` set connected on Impeller.
+- An app bundle carries this client when its `packaging/app.json` sets `flet_client`
+  ([python-app-bundles.md](python-app-bundles.md#the-consumers-side-packagingappjson)).
 
 ## The riscv64 Flutter engine
 

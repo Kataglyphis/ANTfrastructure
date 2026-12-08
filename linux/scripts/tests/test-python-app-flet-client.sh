@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# python-app-bundle.sh's flet_client key: the copy and its refusals at the early gates, and the launcher and loader wiring; not covered: the ELF closure, bundle-loader's rewrite and a launcher's run.
+set -u
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${TESTS_DIR}/test-harness.sh"
+SUBJECT="${TESTS_DIR}/../06-packaging/python-app-bundle.sh"
+# The builder's own path constant, so the functions below compose the one the copy writes.
+eval "$(grep '^FLET_BUNDLE_DIR=' "${SUBJECT}")"
+work="$(t_mktemp -d)"
+mkdir -p "${work}/wheels"
+: > "${work}/wheels/onnxruntime-1.0-cp315-cp315-manylinux_2_27_x86_64.whl"
+
+# _client: the image's desktop client's layout, a flet executable beside lib/ and data/.
+_client() {
+  mkdir -p "${work}/view/lib" "${work}/view/data"
+  printf '#!/bin/sh\n' > "${work}/view/flet"
+  chmod 0755 "${work}/view/flet"
+  printf 'engine\n' > "${work}/view/lib/libflutter_linux_gtk.so"
+  printf 'icu\n' > "${work}/view/data/icudtl.dat"
+}
+
+# _project <extra app.json members>: a consumer project, and a bundle holding a sentinel that a refusal must leave alone.
+_project() {
+  rm -rf "${work:?}/project" "${work}/bundle"
+  mkdir -p "${work}/project/packaging" "${work}/bundle"
+  printf 'Original project terms\n' > "${work}/project/LICENSE"
+  printf '{"id":"demo","name":"Demo","description":"Fixture","distribution":"demo","data_env":"DATA_DIR","data_dir":"data","license_file":"LICENSE","extras":[],"scripts":["demo"],"self_test":["demo"]%s}\n' "${1:-}" \
+    > "${work}/project/packaging/app.json"
+  printf 'keep existing bundle\n' > "${work}/bundle/sentinel"
+}
+
+# _build [VAR=value...]: the real builder on the fixture; it stops at the version gate, after every early stage.
+_build() {
+  env -u FLET_VIEW_PATH -u ENABLE_NVIDIA -u ENABLE_AMD -u PYTHON_APP_REQUIRE_PROVIDER -u PYTHON_APP_HOST_GPU_RUNTIME \
+    "$@" bash "${SUBJECT}" --repo-root "${work}/project" --out-dir "${work}/bundle" --work-dir "${work}/work" \
+    --ort-wheel-dir "${work}/wheels" --python-version 0.0.0 2>&1
+}
+
+# _reaches_runtime <label> [VAR=value...]: the build passes every early stage and stops at the version gate.
+_reaches_runtime() {
+  local label="$1" out rc
+  shift
+  out="$(_build "$@")"; rc=$?
+  t_assert_eq 1 "${rc}" "${label}: the fixture stops at the version gate"
+  t_assert_contains "${out}" "the image's python3 is" "${label}: the run reaches the runtime stage"
+}
+
+# _refused <message> <label> [VAR=value...]: the build stops with that message, and the existing bundle survives.
+_refused() {
+  local message="$1" label="$2" out rc
+  shift 2
+  out="$(_build "$@")"; rc=$?
+  t_assert_eq 1 "${rc}" "${label}: refused"
+  t_assert_contains "${out}" "${message}" "${label}: the reason is named"
+  t_assert_eq "keep existing bundle" "$(cat "${work}/bundle/sentinel" 2>/dev/null)" "${label}: the existing bundle survives"
+}
+
+t_case "flet_client copies the image's client into the bundle before the runtime stage"
+_project ',"flet_client":true'
+_client
+_reaches_runtime "copy" FLET_VIEW_PATH="${work}/view"
+t_assert_ok test -x "${work}/bundle/flet-client/linux/flet"
+t_assert_eq engine "$(cat "${work}/bundle/flet-client/linux/lib/libflutter_linux_gtk.so" 2>/dev/null)" "the engine library carries the same bytes"
+t_assert_eq icu "$(cat "${work}/bundle/flet-client/linux/data/icudtl.dat" 2>/dev/null)" "the client's data travels with it"
+
+t_case "flet_client without FLET_VIEW_PATH is refused before the bundle is reset"
+_project ',"flet_client":true'
+_refused "flet_client needs FLET_VIEW_PATH" "no FLET_VIEW_PATH"
+
+t_case "flet_client naming a directory with no flet executable is refused before the bundle is reset"
+_project ',"flet_client":true'
+mkdir -p "${work}/empty"
+_refused "no Flet client at ${work}/empty/flet" "an empty directory" FLET_VIEW_PATH="${work}/empty"
+
+t_case "flet_client must be true or false: a string, a number or null is refused, never read as false"
+for value in '"yes"' 1 null; do
+  _project ",\"flet_client\":${value}"
+  _client
+  _refused "flet_client must be true or false" "flet_client ${value}" FLET_VIEW_PATH="${work}/view"
+done
+
+t_case "without the key, or with it false, no client is copied and no FLET_VIEW_PATH is needed"
+for members in '' ',"flet_client":false'; do
+  _project "${members}"
+  _client
+  _reaches_runtime "${members:-no key}" FLET_VIEW_PATH="${work}/view"
+  t_assert_ok test ! -e "${work}/bundle/flet-client"
+  _reaches_runtime "${members:-no key}, no FLET_VIEW_PATH"
+done
+
+t_case "the launchers export FLET_VIEW_PATH to the bundle's own client, and nothing without the key"
+eval "$(t_fn_src "${SUBJECT}" flet_launcher_env)"
+t_assert_eq 'export FLET_VIEW_PATH="$root/flet-client/linux"' "$(flet_launcher_env true)" "the export names the client under the launcher's root"
+t_assert_eq "" "$(flet_launcher_env false)" "no export without the key"
+
+t_case "the client is started through the bundle loader, beside its data, and only with the key"
+eval "$(t_fn_src "${SUBJECT}" flet_loader_exes)"
+t_assert_eq "flet-client/linux/flet" "$(flet_loader_exes true)" "the desktop executable is the one the loader wraps"
+t_assert_eq "" "$(flet_loader_exes false)" "no wrapper without the key"
+
+t_case "the builder wires the export and the loader list into its launchers and loader call"
+t_assert_grep "${SUBJECT}" '^\$\{flet_env\}$' "the launcher heredoc expands the export"
+t_assert_grep "${SUBJECT}" '^flet_env="\$\(flet_launcher_env "\$\{FLET_CLIENT\}"\)"$' "the export follows the key"
+t_assert_grep "${SUBJECT}" '"\$\{FLET_LOADER\[@\]\}"$' "bundle-loader wraps the client with the other executables"
+
+t_summary

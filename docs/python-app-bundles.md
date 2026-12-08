@@ -61,6 +61,23 @@ a path or a named file the checkout lacks fails the build. Linux runs the rows t
 `New-PythonAppBundle.ps1` (`PythonApp.BundleLockData.Tests.ps1`).
 An app that runs GStreamer adds a `gstreamer` block (Linux; [below](#gstreamer)).
 
+An app that opens a Flet window adds `"flet_client": true` (Linux). The builder copies the
+image's desktop client ([consumer contract](consumer-image-contract.md#flets-desktop-and-web-client))
+from `$FLET_VIEW_PATH` to `flet-client/linux/`. Every launcher sets `FLET_VIEW_PATH` to that copy,
+and overrides a caller's value.
+
+The bundle does not rely on flet_desktop's own lookup, which unpacks an archive into `~/.flet/client`.
+flet_desktop still checks `<cwd>/build/linux` before `FLET_VIEW_PATH`. The bundle does not change that.
+
+The loader wraps the client beside its `data/`. The ELF closure walks the client too, so the
+libraries it needs join `runtime/lib`.
+
+The value must be `true` or `false`. With `true`, an unset `FLET_VIEW_PATH`, or one without a
+`flet` executable, fails before the bundle is reset.
+
+Windows does not read the key yet. The bundle does not stage Flet's licence texts; see
+[third-party-licenses.md](third-party-licenses.md).
+
 What the app itself must do:
 
 - **Find its data through `data_env`.** Each launcher sets that variable to `<bundle>/<data_dir>`,

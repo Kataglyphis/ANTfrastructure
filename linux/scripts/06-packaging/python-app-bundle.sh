@@ -80,6 +80,26 @@ DATA_ENV="$(cfg data_env)"
 DATA_DIR="$(cfg data_dir)"
 LICENSE_FILE="$(cfg license_file)"
 app_packaging_validate_project_license "${LICENSE_FILE}" || err "the Python app license is required"
+# app.json's optional flet_client: the image's Flet desktop client travels in the bundle (docs/python-app-bundles.md).
+FLET_CLIENT="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_client", False); print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
+case "${FLET_CLIENT}" in
+  true|false) ;;
+  *) err "app.json flet_client must be true or false" ;;
+esac
+if [ "${FLET_CLIENT}" = true ]; then
+  [ -n "${FLET_VIEW_PATH:-}" ] || err "flet_client needs FLET_VIEW_PATH, the image's Flet client (install-flet-client.sh)"
+  [ -x "${FLET_VIEW_PATH}/flet" ] || err "no Flet client at ${FLET_VIEW_PATH}/flet"
+fi
+# One path for the bundled client: the copy, the launchers and the loader all name it.
+FLET_BUNDLE_DIR="flet-client/linux"
+# The launchers override a caller's FLET_VIEW_PATH with the bundle's client, as data_env does for data.
+flet_launcher_env() {
+  if [ "$1" = true ]; then printf '%s\n' "export FLET_VIEW_PATH=\"\$root/${FLET_BUNDLE_DIR}\""; fi
+}
+# The Flutter client is the one executable the loader wraps in place.
+flet_loader_exes() {
+  if [ "$1" = true ]; then printf '%s\n' "${FLET_BUNDLE_DIR}/flet"; fi
+}
 mapfile -t EXTRAS < <(cfg extras)
 mapfile -t SCRIPTS < <(cfg scripts)
 mapfile -t SELF_TEST < <(cfg self_test)
@@ -95,6 +115,11 @@ RUNTIME="${BUNDLE}/runtime"
 rm -rf "${BUNDLE}"
 mkdir -p "${BUNDLE}/bin"
 app_packaging_stage_project_license "${LICENSE_FILE}" "${BUNDLE}" || err "could not stage the Python app license"
+if [ "${FLET_CLIENT}" = true ]; then
+  info "== Flet client: the image's desktop client, under ${FLET_BUNDLE_DIR}"
+  mkdir -p "${BUNDLE}/${FLET_BUNDLE_DIR}"
+  cp -a "${FLET_VIEW_PATH}/." "${BUNDLE}/${FLET_BUNDLE_DIR}/" || err "could not copy the Flet client from ${FLET_VIEW_PATH}"
+fi
 
 # select_app_wheel <dir> <dist key> <arch> <abi>: the binary wheel for the runtime's ABI (or abi3), else the pure one; another ABI's binaries alone are an error.
 select_app_wheel() {
@@ -201,6 +226,7 @@ copy=\$(printf %s \"\$root\" | cksum | cut -d' ' -f1)
 export GST_REGISTRY=\"\${XDG_CACHE_HOME:-\${HOME:-/tmp}/.cache}/${APP_ID}/gstreamer-\$copy.bin\"
 export PATH=\"\$root/runtime/libexec/gstreamer:\$PATH\""
 fi
+flet_env="$(flet_launcher_env "${FLET_CLIENT}")"
 entry_points="$("${PY}" -I -c 'import sys
 from importlib.metadata import distribution
 for ep in distribution(sys.argv[1]).entry_points.select(group="console_scripts"):
@@ -217,6 +243,7 @@ here=\$(dirname "\$(readlink -f "\$0")")
 root=\$(dirname "\$here")
 export ${DATA_ENV}="\$root/${DATA_DIR}"
 ${gst_env}
+${flet_env}
 exec "\$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "${script}"; from ${module} import ${func} as _entry; sys.exit(_entry())' "\$@"
 EOF
   chmod 0755 "${BUNDLE}/bin/${script}"
@@ -322,7 +349,9 @@ for tool in "${GST_TOOLS[@]}"; do gst_tools+=("runtime/libexec/gstreamer/${tool}
 loader_args=(--beside)
 if [ "${host_gpu_runtime}" = true ]; then loader_args+=(--external-library-path); fi
 if [ -n "${ort_library_path}" ]; then loader_args+=(--library-path "${ort_library_path}"); fi
-bash "${SCRIPT_DIR}/bundle-loader.sh" "${loader_args[@]}" "${BUNDLE}" "${RUNTIME}/lib" "runtime/bin/$(basename "$(readlink -f "${PY}")")" "${gst_tools[@]}"
+# A Flutter client finds its data/ beside the executable: the loader wraps it in place.
+mapfile -t FLET_LOADER < <(flet_loader_exes "${FLET_CLIENT}")
+bash "${SCRIPT_DIR}/bundle-loader.sh" "${loader_args[@]}" "${BUNDLE}" "${RUNTIME}/lib" "runtime/bin/$(basename "$(readlink -f "${PY}")")" "${gst_tools[@]}" "${FLET_LOADER[@]}"
 GLIBC_VERSION="$(getconf GNU_LIBC_VERSION | awk '{ print $2 }')"
 
 if [ "${#GST_ELEMENTS[@]}" -gt 0 ]; then
