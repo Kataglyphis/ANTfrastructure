@@ -82,6 +82,7 @@ Describe 'Get-BkConsumerDispatchProblem' {
 
     It 'is asked at launch for a -PushRef run, and only warns' {
         $driver = Get-Content -Raw (Join-Path (Get-RepoRoot) 'windows/Build-Buildkit.ps1')
-        Assert-Match 'if \(\$PushRef\) \{ foreach \(\$problem in @\(Get-BkConsumerDispatchProblem\)\) \{ Write-Warning ' $driver
+        Assert-Match '(?m)^Write-BkConsumerDispatchWarning\s*$' $driver
+        Assert-Match 'function Write-BkConsumerDispatchWarning \{\s*if \(-not \$PushRef\) \{ return \}\s*foreach \(\$problem in @\(Get-BkConsumerDispatchProblem\)\) \{ Write-Warning ' $driver
     }
 }

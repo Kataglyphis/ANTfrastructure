@@ -75474,8 +75474,8 @@
  {
   "id": "buildkit.dispatch-probe-not-at-launch",
   "target": "windows/Build-Buildkit.ps1",
-  "find": "if ($PushRef) { foreach ($problem in @(Get-BkConsumerDispatchProblem))",
-  "replace": "if ($false) { foreach ($problem in @(Get-BkConsumerDispatchProblem))",
+  "find": "if (-not $PushRef) { return }",
+  "replace": "if ($true) { return }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only BuildKit.ConsumerDispatch.Tests.ps1",
   "why": "the launch probe is never asked"
  },

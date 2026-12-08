@@ -364,7 +364,11 @@ if ($cniDrift) { throw $cniDrift }
 $cniForm = Get-CniConfFormIssue
 if ($cniForm) { throw $cniForm }
 # Warn, not throw: the publish stands without a dispatch, which can be sent by hand.
-if ($PushRef) { foreach ($problem in @(Get-BkConsumerDispatchProblem)) { Write-Warning "[bk] the consumer dispatch after this push will not run: $problem" } }
+function Write-BkConsumerDispatchWarning {
+    if (-not $PushRef) { return }
+    foreach ($problem in @(Get-BkConsumerDispatchProblem)) { Write-Warning "[bk] the consumer dispatch after this push will not run: $problem" }
+}
+Write-BkConsumerDispatchWarning
 
 # Retry only re-pays finalize; the reimport lookahead keeps a real ExportLayer 0x3 defect failing loudly.
 Initialize-BuildDriverContext -DriverLog $script:DriverLog -TransientPattern 'hcsshim::(Activate|Prepare)Layer.*0x20|ttrpc: closed|failed to create shim task|failed to create task for container|error during connect|rpc error: code = Unavailable|failed to reimport snapshot(?!.*ExportLayer)|failed to write compressed diff|failed to extract layer|failed to mount \{windows-layer|failed to calculate checksum of ref'
