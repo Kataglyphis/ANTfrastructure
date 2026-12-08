@@ -21,13 +21,13 @@
 
 ## 2026-12-08 — CON233: the WebGPU EP is the static plugin on every page
 
-- The WebGPU EP is ORT's static plugin (`onnxruntime_WEBGPU_STATIC_PLUGIN=ON`) in each build the scripts make: the
+- The WebGPU EP is ORT's static plugin (`onnxruntime_WEBGPU_STATIC_PLUGIN=ON`) in the
   Linux switch `ORT_ENABLE_WEBGPU`, the WASM Asyncify and JSPI flavors, and the Windows rocm spike, which links it into
   the chain `onnxruntime.dll`. Five texts still called it in-tree: `onnxruntime-single-source.md`, `windows-builds.md`,
   `windows-build-invariants.md`, `windows-rocm.md` and the `OrtWebGpu.ps1` synopsis. They now say static plugin.
 - CON233's other EPs (CUDA, TensorRT, MIGraphX, QNN, OpenVINO) were already plugins in source; their image and GPU
-  proofs stay open. Text only: no build, gate or image changes. The WASM JSEP path keeps its own route; it is built on
-  request and never ships.
+  proofs stay open. Text only: no build, gate or image changes. The one exception is the WASM JSEP web build: it has no
+  plugin, stays in-tree, is built on request and never ships.
 
 ## 2026-12-08 — The media and package images ship the DEB scanner's dynsym module
 
