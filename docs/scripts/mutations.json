@@ -3546,16 +3546,16 @@
  {
   "id": "pre-commit.doc-span-fast-slugs",
   "target": "docs/cross-build-verification.md",
-  "find": "`_FAST_SLUGS` (`:107-110`)",
-  "replace": "`_FAST_SLUGS` (`:107-111`)",
+  "find": "`_FAST_SLUGS` (`:151-154`)",
+  "replace": "`_FAST_SLUGS` (`:151-155`)",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "the _FAST_SLUGS offset quoted in prose is re-derived from the hook, not trusted"
  },
  {
   "id": "pre-commit.doc-span-staged-shell",
   "target": "docs/cross-build-verification.md",
-  "find": "(`:121-138`, the binary resolved",
-  "replace": "(`:121-137`, the binary resolved",
+  "find": "(`:165-182`, the binary resolved",
+  "replace": "(`:165-181`, the binary resolved",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "the staged-shell block offset quoted in prose is re-derived from the hook, not trusted"
  },
@@ -75790,5 +75790,53 @@
   "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-stage-ort-web.sh",
   "why": "a cpu or jsep build whose receipt names a runtime receipt is refused"
+ },
+ {
+  "id": "pre-commit.changed-line-selects",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "return any(line in changed for line in range(first, last + 1))",
+  "replace": "return True",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "an entry whose edit touches no changed line must not be sampled"
+ },
+ {
+  "id": "pre-commit.changed-line-not-the-whole-file",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "return any(line in changed for line in range(first, last + 1))",
+  "replace": "return bool(changed)",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a change elsewhere in a file must not sample every entry that file holds"
+ },
+ {
+  "id": "pre-commit.unplaceable-is-sampled",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "if len(hits) != 1:\n        return True",
+  "replace": "if len(hits) != 1:\n        return False",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "an entry the hook cannot place on one line is sampled, so the gate refuses it instead of passing it"
+ },
+ {
+  "id": "pre-commit.span-runs-to-the-last-line",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "last = text.count(\"\\n\", 0, hits[0] + len(find) - 1) + 1",
+  "replace": "last = first",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a multi-line find is placed on every line it spans, not only on its first"
+ },
+ {
+  "id": "pre-commit.plan-reads-the-commit-index",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "env[\"GIT_INDEX_FILE\"] = index",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "commit -a stages into a temporary index; the plan has to read the one GIT_INDEX_FILE names"
+ },
+ {
+  "id": "pre-commit.crlf-find-is-adjusted",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "find = find.replace(\"\\n\", \"\\r\\n\")",
+  "replace": "find = find",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a CRLF file holds its multi-line finds with CRLF ends; without the adjustment they never place"
  }
 ]
