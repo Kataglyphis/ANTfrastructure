@@ -1,0 +1,95 @@
+# syntax=docker/dockerfile:1.29.0
+# The Android add-on on amd64: the SDK, NDK and prebuilt Android libraries, the emulator and flet's Android build, on the published :latest. docs/addon-images.md#the-android-add-on-latest-android
+ARG SOURCE_IMAGE=ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest
+# The chain's cross-android-amd64 artifact carries /opt/android-sdk and /opt/android, which :latest no longer does.
+ARG ARTIFACT_IMAGE=ghcr.io/kataglyphis/kataglyphis_beschleuniger:cross-android-amd64
+# build-addon-image.sh --addon android pins both by digest: the amd64 child of :latest, and the amd64 artifact.
+FROM ${ARTIFACT_IMAGE} AS android-payload
+
+FROM ${SOURCE_IMAGE} AS android
+# Declared here, since a stage sees only the ARGs it names. No defaults: the builder forwards versions.env, and an unpassed pin expands empty.
+ARG TARGETARCH
+ARG ANDROID_SDK_VERSION
+ARG ANDROID_NDK_VERSION
+ARG ANDROID_COMPILE_SDK
+ARG ANDROID_BUILD_TOOLS
+ARG ANDROID_EXTRA_COMPILE_SDK
+ARG ANDROID_EXTRA_BUILD_TOOLS
+ARG ANDROID_CMAKE_VERSION
+ARG ANDROID_API_LEVEL
+ARG ANDROID_TARGET_ABI
+
+# The payload is root-owned, as the chain's artifact left it; the add-on's own RUNs below need root to write into it.
+COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk
+COPY --link --from=android-payload /opt/android /opt/android
+
+ENV ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    ANDROID_SDK_VERSION=${ANDROID_SDK_VERSION} \
+    ANDROID_NDK_VERSION=${ANDROID_NDK_VERSION} \
+    ANDROID_COMPILE_SDK=${ANDROID_COMPILE_SDK} \
+    ANDROID_BUILD_TOOLS=${ANDROID_BUILD_TOOLS} \
+    ANDROID_EXTRA_COMPILE_SDK=${ANDROID_EXTRA_COMPILE_SDK} \
+    ANDROID_EXTRA_BUILD_TOOLS=${ANDROID_EXTRA_BUILD_TOOLS} \
+    ANDROID_CMAKE_VERSION=${ANDROID_CMAKE_VERSION} \
+    ANDROID_API_LEVEL=${ANDROID_API_LEVEL} \
+    ANDROID_TARGET_ABI=${ANDROID_TARGET_ABI} \
+    ANDROID_NDK_HOME=/opt/android-sdk/ndk/${ANDROID_NDK_VERSION} \
+    ANDROID_NDK_ROOT=/opt/android-sdk/ndk/${ANDROID_NDK_VERSION} \
+    GSTREAMER_ROOT_ANDROID=/opt/android/gstreamer \
+    ONNXRUNTIME_ROOT_ANDROID=/opt/android/onnxruntime \
+    LITERT_ROOT_ANDROID=/opt/android/litert \
+    OPENCV_ROOT_ANDROID=/opt/android/opencv \
+    IREE_ROOT_ANDROID=/opt/android/iree \
+    OPENCV_ANDROID_JNI_DIR=/opt/android/opencv/sdk/native/jni
+
+# Appended: platform-tools' own mke2fs would otherwise shadow /usr/sbin/mke2fs. Its own instruction, since an ENV reads ${VAR} from before itself.
+ENV PATH="${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools"
+
+# The Android build scripts the package image used to carry, so a consumer still finds them where they were.
+COPY --chmod=755 linux/scripts/03-media/build/gstreamer/android/ /opt/scripts/03-media/gstreamer/android/
+COPY --chmod=755 linux/scripts/03-media/build/litert/android/ /opt/scripts/03-media/litert/android/
+COPY --chmod=755 linux/scripts/03-media/build/onnxruntime/android/ /opt/scripts/03-media/onnxruntime/android/
+COPY --chmod=755 linux/scripts/03-media/build/opencv/android/ /opt/scripts/03-media/opencv/android/
+
+USER root
+
+# Flet's Android build on the image's Flutter, JDK and SDK, its caches warm: docs/consumer-image-contract.md#flet-builds-android-apks-offline
+ENV FLET_CACHE_DIR=/opt/flet/cache \
+    GRADLE_USER_HOME=/opt/gradle \
+    PUB_CACHE=/opt/pub-cache
+LABEL kataglyphis.step=flet-build
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-build.sh,target=/tmp/fb/install-flet-build.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-toolchain.py,target=/tmp/fb/flet-build-toolchain.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-shim.py,target=/tmp/fb/flet-build-shim.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build.requirements.txt,target=/tmp/fb/flet-build.requirements.txt,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-android-wheels.requirements.txt,target=/tmp/fb/flet-build-android-wheels.requirements.txt,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    --mount=type=tmpfs,target=/tmp/fb-work \
+    set -euo pipefail; \
+    TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
+      bash /tmp/fb/install-flet-build.sh
+
+# The emulator and one x86_64 system image, amd64 only, with KVM: docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm
+LABEL kataglyphis.step=android-emulator
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-android-emulator.sh,target=/tmp/tr/install-android-emulator.sh,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    set -euo pipefail; \
+    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-android-emulator.sh
+
+# The runtime user of the base image, as :latest-android runs too.
+USER kataglyphis
+
+LABEL org.opencontainers.image.title="kataglyphis_beschleuniger android" \
+      org.opencontainers.image.description="The Android add-on on :latest (amd64): the Android SDK and NDK, prebuilt Android libraries, the emulator and flet's Android build" \
+      org.opencontainers.image.url="https://github.com/Kataglyphis/ANTfrastructure" \
+      org.opencontainers.image.source="https://github.com/Kataglyphis/ANTfrastructure" \
+      org.opencontainers.image.licenses="MIT"
+
+# The gate build-addon-image.sh runs before it tags or pushes the android target.
+FROM android AS android-smoke
+COPY --chmod=755 linux/scripts/06-packaging/smoke-android-image.sh linux/scripts/06-packaging/smoke-android.sh linux/scripts/06-packaging/smoke-common.sh /tmp/smoke/
+LABEL kataglyphis.step=android-smoke
+USER kataglyphis
+RUN bash /tmp/smoke/smoke-android-image.sh
