@@ -2482,9 +2482,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       and `FLUTTER_RISCV64_SUPPORT_COMMIT`, both `bump:hold`. `bump_versions.py`'s report row says
       when a stable release descends from the merge, the switch-back signal. Left:
       **In code 2026-12-08:** the builder (`05-frameworks/flutter/build-riscv64-engine.sh`), its static
-      smoke and a unit suite; the stage body in `linux/Dockerfile.flutter`. Held: the chain edge
-      `sdk → flutter → media`. The default media proofs name `sdk` as media's parent, so that edge needs
-      a proof design first. Not run: an engine build, a chain build, a QEMU run.
+      smoke and a unit suite; the stage body in `linux/Dockerfile.flutter`. The chain edge
+      `sdk → flutter → media` is in code for riscv64 only; the local default handoff refuses riscv64 until a
+      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run.
       1. The engine build: a gclient checkout of the pinned commit (DEPS fixes the rest), and
          `et build -c ci/linux_release_riscv64` on amd64. Its config asks for `--rbe`, which needs
          Google's remote build, so a local build drops it. The PR also names a SwiftShader patch for a

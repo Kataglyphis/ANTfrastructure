@@ -19,6 +19,25 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
+
+- `stage-defs.sh`: `flutter` joins the default chain after `sdk` and runs on riscv64 only (`CROSS_STAGE_ARCHES`).
+  riscv64 media's parent is `flutter` through `CROSS_STAGE_PARENT_ARCH_MAP`; `cross_stage_parent` takes an arch.
+  The nvidia and rocm variant graphs have no flutter stage and keep their parents.
+- The per-arch pipeline, verify, describe and ancestry walks take the arch, so the amd64 and arm64 lanes never
+  run a flutter stage. `cross_stage_run` refuses a stage on an arch it does not run on.
+- The local default handoff (`default_handoff_profile.py`, `default_media_launch.py`) refuses riscv64 Media until
+  a flutter parent proof exists. Its riscv64 export test is now that refusal, so the `passed-native-default-riscv64`
+  status is gone.
+- Proof: plan dumps at HEAD and in the tree agree byte for byte for amd64, arm64, nvidia and rocm. On amd64 and
+  arm64 the only difference is the raw `CROSS_STAGE_ORDER` array, which now lists `flutter`; the stages that run
+  are unchanged. riscv64 gains the flutter stage, and its media parent changes to it.
+- Suites green: `test-stage-defs`, `test-gpu-variant`, `test-ancestry`, `test-arch-pipeline`, `test-chain-lifecycle`,
+  `test-disk-guard`, `test-riscv64-flutter-engine`, `webgpu_media_lane_tests.py`, `default_handoff_tests.py`,
+  `script_context_tests.py`. Gates green: shellcheck ratchet, comment size, copy coverage, code dupes.
+- Not proven: no chain run has built the flutter stage, and no riscv64 media image built on it exists. The engine
+  build has not run.
+
 ## 2026-12-08 — The riscv64 engine builder, its static smoke and a unit suite (CON70, step 2)
 
 - `05-frameworks/flutter/build-riscv64-engine.sh` builds the engine from `FLUTTER_RISCV64_MAIN_COMMIT`:

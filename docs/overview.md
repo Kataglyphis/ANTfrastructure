@@ -294,7 +294,8 @@ linux/
 Three lanes:
 
 - **Cross** (`linux/amd64` host, cross-compiles every arch):
-  `base → compiler → sdk → media → android → runtime` (`CROSS_STAGE_ORDER`). The runtime stage
+  `base → compiler → sdk → media → android → runtime` (`CROSS_STAGE_ORDER`). On riscv64, `flutter` runs between
+  `sdk` and `media`. The runtime stage
   builds `package`/`wrapper` with the android image as their artifact source, so android is not
   optional.
 - **Runtime** (native or QEMU per arch): `base → package → wrapper`

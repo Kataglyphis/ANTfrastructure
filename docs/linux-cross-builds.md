@@ -290,7 +290,8 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
 
 The cross lane is a sequence of separate `nerdctl build` invocations where each
 stage does `FROM ${BASE_IMAGE}`: `base → compiler → sdk → media → android →
-package → torch → wrapper → manifest`. The base-image handoff MUST NOT rely on a
+package → torch → wrapper → manifest`. On riscv64, `flutter` sits between `sdk` and `media`. See
+[the riscv64 Flutter engine](consumer-image-contract.md#the-riscv64-flutter-engine). The base-image handoff MUST NOT rely on a
 bare mutable tag, or a stage can silently consume a STALE locally-cached image.
 
 `--output type=image,name=...` does not reliably refresh the local containerd
