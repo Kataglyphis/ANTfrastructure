@@ -83,9 +83,16 @@ the reset and again after the copy. See [third-party-licenses.md](third-party-li
 Windows refuses `"flet_client": true` before the reset. Its bundle does not carry the client.
 
 GTK 3 is a NEEDED library of the client. The ELF closure copies it and the libraries it needs into
-`runtime/lib`. At run time, GTK loads gdk-pixbuf loaders, GIO modules and GSettings schemas. No
-NEEDED entry names them, so the walk never copies them. Bundles do not yet carry the LGPL texts of
-this closure.
+`runtime/lib`. The walk copies no dlopen'd module, because no NEEDED entry names one.
+
+`gtk-runtime.py` adds two things. It stages the LGPL text of each copied LGPL library under
+`licenses/gtk-runtime/`. The build re-hashes the `notices.tsv` beside them. It compiles the four
+`org.gtk.Settings.*` schemas into `runtime/share/glib-2.0/schemas`. The launcher sets
+`GSETTINGS_SCHEMA_DIR` to that directory.
+
+The gdk-pixbuf loaders are not bundled. gdk-pixbuf 2.44 decodes PNG and JPEG in glycin loaders at
+absolute paths. The build host has no `gdk-pixbuf-query-loaders`, so no `loaders.cache` can be
+generated. The client decodes images only through the target's own gdk-pixbuf.
 
 What the app itself must do:
 

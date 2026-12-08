@@ -382,4 +382,16 @@ for _so in libgtk-3.so.0 libgdk-3.so.0 libglib-2.0.so.0 libgobject-2.0.so.0 libg
 done
 t_assert_contains "$(log)" "ELF closure: every NEEDED resolves"
 
+t_case "--copies writes a soname and source row for each library copied in"
+t_needs "GTK 3 in the host's ld cache (libgtk-3.so.0)" sh -c 'ldconfig -p | grep -q "libgtk-3.so.0 ("'
+b="${_work}/copies"
+mkdir -p "${b}/bin"
+printf 'int main(void) { return 0; }\n' > "${_work}/copies.c"
+cc -o "${b}/bin/copiesapp" "${_work}/copies.c" -Wl,--no-as-needed -l:libgtk-3.so.0
+walk --ldconfig --copies "${_work}/copies.tsv"
+tab=$'\t'
+t_assert_grep "${_work}/copies.tsv" "^libgtk-3\.so\.0${tab}/"
+t_assert_grep "${_work}/copies.tsv" "^libcairo\.so\.2${tab}/"
+t_assert_ok test -f "${b}/lib/libcairo.so.2"
+
 t_summary

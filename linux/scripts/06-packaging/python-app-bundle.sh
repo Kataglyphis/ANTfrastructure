@@ -113,7 +113,10 @@ fi
 FLET_BUNDLE_DIR="flet-client/linux"
 # The launchers override a caller's FLET_VIEW_PATH with the bundle's client, as data_env does for data.
 flet_launcher_env() {
-  if [ "$1" = true ]; then printf '%s\n' "export FLET_VIEW_PATH=\"\$root/${FLET_BUNDLE_DIR}\""; fi
+  if [ "$1" = true ]; then
+    printf '%s\n' "export FLET_VIEW_PATH=\"\$root/${FLET_BUNDLE_DIR}\""
+    printf '%s\n' "export GSETTINGS_SCHEMA_DIR=\"\$root/runtime/share/glib-2.0/schemas\""
+  fi
 }
 # The Flutter client is the one executable the loader wraps in place.
 flet_loader_exes() {
@@ -293,7 +296,7 @@ info "== ELF closure"
 # G6 needs the chain ORT byte-identical, so it is protected and preloaded; the DNNL wheel carries its libdnnl.so.3 (CON191).
 ALLOWED_UNRESOLVED=()
 HOST_GPU_SONAMES=()
-closure_args=()
+closure_args=(--copies "${WORK_DIR}/closure-copies.tsv")
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
 # An image built before CON191 has a DNNL EP without libdnnl.so.3; it stays unloaded unless asked for.
 if [ -e "${site_packages}/onnxruntime/capi/libonnxruntime_providers_dnnl.so" ] && [ ! -e "${site_packages}/onnxruntime/capi/libdnnl.so.3" ]; then
@@ -348,6 +351,10 @@ if [ "${host_gpu_runtime}" = true ]; then
     printf 'Install the matching vendor SDK runtime and make its libraries available to the dynamic loader.\n'
     printf 'Required direct host libraries: %s\n' "${HOST_GPU_SONAMES[*]}"
   } > "${BUNDLE}/REQUIRES-GPU-RUNTIME.txt"
+fi
+if [ "${FLET_CLIENT}" = true ]; then
+  info "== GTK runtime: LGPL texts for its closure, and the compiled GSettings schemas"
+  python3 -I "${SCRIPT_DIR}/gtk-runtime.py" stage --bundle "${BUNDLE}" --copies "${WORK_DIR}/closure-copies.tsv" || err "the GTK runtime's licence texts do not stage"
 fi
 cat > "${site_packages}/sitecustomize.py" <<'PY'
 # Written by python-app-bundle.sh: loads what the protected chain ORT needs from runtime/lib, so its sonames resolve.

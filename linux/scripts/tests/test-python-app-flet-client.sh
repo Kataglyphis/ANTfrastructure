@@ -95,10 +95,19 @@ for members in '' ',"flet_client":false'; do
   _reaches_runtime "${members:-no key}, no FLET_VIEW_PATH"
 done
 
-t_case "the launchers export FLET_VIEW_PATH to the bundle's own client, and nothing without the key"
+t_case "the launchers export FLET_VIEW_PATH and GSETTINGS_SCHEMA_DIR under the launcher's root, and nothing without the key"
 eval "$(t_fn_src "${SUBJECT}" flet_launcher_env)"
-t_assert_eq 'export FLET_VIEW_PATH="$root/flet-client/linux"' "$(flet_launcher_env true)" "the export names the client under the launcher's root"
+exports="$(flet_launcher_env true)"
+t_assert_eq 'export FLET_VIEW_PATH="$root/flet-client/linux"' "$(printf '%s\n' "${exports}" | sed -n 1p)" "the client export names the client under the launcher's root"
+t_assert_eq 'export GSETTINGS_SCHEMA_DIR="$root/runtime/share/glib-2.0/schemas"' "$(printf '%s\n' "${exports}" | sed -n 2p)" "the schema export names the GTK schemas under the launcher's root"
 t_assert_eq "" "$(flet_launcher_env false)" "no export without the key"
+
+t_case "the GTK runtime stage runs after the ELF closure that writes its copies list"
+closure_line="$(grep -n 'python-app-closure.sh" --bundle' "${SUBJECT}" | cut -d: -f1)"
+stage_line="$(grep -n 'gtk-runtime.py" stage' "${SUBJECT}" | cut -d: -f1)"
+t_assert_ok test -n "${closure_line}"
+t_assert_ok test "${closure_line:-0}" -lt "${stage_line:-0}"
+t_assert_grep "${SUBJECT}" 'closure_args=\(--copies "\$\{WORK_DIR\}/closure-copies.tsv"\)'
 
 t_case "the client is started through the bundle loader, beside its data, and only with the key"
 eval "$(t_fn_src "${SUBJECT}" flet_loader_exes)"
