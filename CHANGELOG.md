@@ -48,6 +48,16 @@
 - `mutation-costs.json` drops the whole-suite row and adds 19 measured rows (median of three runs). Refresh them from
   a green CI log ([the shard plan](docs/code-quality-tooling.md#the-shard-plan)).
 
+## 2026-12-08 — The riscv64 default refusal is withdrawn; media keeps sdk (CON70, owner decision)
+
+- `default_handoff_profile.py`, `default_media_launch.py`: no riscv64 refusal. riscv64 default Media selects on the
+  SDK parent, as amd64 and arm64 do; `webgpu_media_lanes.py` expects `sdk` for every default lane.
+- `stage-defs.sh`: `CROSS_STAGE_PARENT_ARCH_MAP` is empty again. riscv64 media's parent is `sdk`; `flutter` stands
+  beside media on riscv64.
+- `test-default-handoff.sh` asserts the default Media export parent on amd64, arm64 and riscv64, which is what the
+  `default-handoff-sdk-parent` mutant changes.
+- Not proven: no engine build and no chain run. The riscv64 default Media no longer waits for a flutter parent proof.
+
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 
 - `stage-defs.sh`: `flutter` joins the default chain after `sdk` and runs on riscv64 only (`CROSS_STAGE_ARCHES`).
