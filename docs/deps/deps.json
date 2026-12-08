@@ -712,7 +712,7 @@
               "source": {
                 "kind": "distro-archive",
                 "url": "https://archive.ubuntu.com/ubuntu/",
-                "note": "Unmodified Ubuntu package libgtk-3-0t64. Source: `apt-get source libgtk-3-0t64` on the matching release. Bundles copy it without its LGPL text (docs/python-app-bundles.md)."
+                "note": "Unmodified Ubuntu package libgtk-3-0t64. Source: `apt-get source libgtk-3-0t64` on the matching release. Bundles copy it with its LGPL text (docs/python-app-bundles.md)."
               }
             },
             {
