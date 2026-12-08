@@ -78,6 +78,11 @@ FROM artifact-source AS slang-source-src
 LABEL kataglyphis.step=slang-source-dir
 RUN mkdir -p /opt/slang-source
 
+# The empty engine store the other arches copy; riscv64 names its flutter stage instead (CON70).
+FROM artifact-source AS flutter-engine-none
+LABEL kataglyphis.step=flutter-engine-none-dir
+RUN mkdir -p /opt/flutter-engine
+
 
 FROM ${BASE_IMAGE} AS package-image
 
@@ -99,6 +104,8 @@ ARG ENABLE_ROCM_ASAN
 ARG ENABLE_DEEPSTREAM
 # Copies TensorRT's runtime .so files out of the artifact; false leaves them behind.
 ARG ENABLE_TENSORRT TENSORRT_VERSION
+# riscv64's chain passes its flutter stage for the engine store (CON70); other arches keep the empty default.
+ARG FLUTTER_ENGINE_FROM=flutter-engine-none
 
 SHELL ["bash", "-lc"]
 
@@ -114,6 +121,8 @@ COPY --link --from=artifact-source /opt/acl /opt/acl
 COPY --link --from=artifact-source /opt/openvino /opt/openvino
 # Runtime-user owned: `flutter` writes its own bin/cache. docs/artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage
 COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter
+# The engine store the riscv64 Flet client builds against; empty elsewhere (install-flet-client.sh, CON70).
+COPY --link --from=${FLUTTER_ENGINE_FROM} /opt/flutter-engine /opt/flutter-engine
 # /opt/wheels is deliberately not baked here: Dockerfile.torch bind-mounts it into the one RUN that reads it.
 COPY --link --from=artifact-source /opt/vulkan /opt/vulkan
 COPY --link --from=artifact-source /opt/android-sdk /opt/android-sdk
@@ -439,12 +448,13 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
       bash /tmp/fb/install-flet-build.sh
 
-# Both trees on every arch, riscv64's empty beside .flet-client-off. docs/consumer-image-contract.md#flets-desktop-and-web-client
+# Both trees on every arch; an arch that records .flet-client-off leaves them empty. docs/consumer-image-contract.md#flets-desktop-and-web-client
 ENV FLET_VIEW_PATH=/opt/flet-client/linux
 ENV FLET_WEB_PATH=/opt/flet-client/web
 LABEL kataglyphis.step=flet-client
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-client.sh,target=/tmp/fc/install-flet-client.sh,ro \
     --mount=type=bind,source=linux/scripts/06-packaging/flet-client-trim.py,target=/tmp/fc/flet-client-trim.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-engine-mirror.py,target=/tmp/fc/flet-engine-mirror.py,ro \
     --mount=type=bind,source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=/tmp/fc/flet-client.pubspec.lock,ro \
     --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
     --mount=type=cache,target=/var/cache/flet-client-pub,id=flet-client-pub-${TARGETARCH} \

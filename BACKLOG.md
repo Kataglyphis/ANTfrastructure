@@ -2530,7 +2530,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       **In code 2026-12-08:** the builder (`05-frameworks/flutter/build-riscv64-engine.sh`), its static
       smoke and a unit suite; the stage body in `linux/Dockerfile.flutter`. The chain edge
       `sdk → flutter → media` is in code for riscv64 only; the local default handoff refuses riscv64 until a
-      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run. The DEPS fetch exception is
+      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run. Step 2 in code:
+      riscv64 Flet is not exempt, and it is unproven until a chain run. The DEPS fetch exception is
       decided in docs/decisions.md; its row is `linux/scripts/engine-deps.allow`, read by
       `verify_engine_deps_pins.py`, which is not in preflight: nine CIPD entries are not tags (an owner
       decision is open). Open too: `check_flutter`'s riscv64 arm now probes the SDK like the other arches
@@ -2542,7 +2543,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
          build on riscv64 itself. Decided by the owner: its own chain stage, in `:latest` after smoke. Pin every
          fetch that DEPS does not.
       2. A riscv64 `flutter` tool on that commit, pointed at the local engine, then
-         `install-flet-client.sh` on riscv64 (it records `.flet-client-off` today) and OmniAccelerANT's lane.
+         `install-flet-client.sh` on riscv64 (in code since step 2: it builds from the store, and records `.flet-client-off` only without one) and OmniAccelerANT's lane.
       3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
          and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
       Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge stay;

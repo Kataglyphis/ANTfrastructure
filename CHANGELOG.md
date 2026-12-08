@@ -141,10 +141,14 @@
 - Open: `check_flutter`'s riscv64 arm asserts that flutter is absent. `/etc/profile.d/flutter.sh` puts it on PATH, so by reading, the next chain run fails it. `docs/decisions.md` says DEPS names commits and CIPD tags, which is false for the nine entries.
 - Not run: the engine build, a chain build, a QEMU run.
 
-## 2026-12-08 — the engine fetch exception is decided (CON70)
+## 2026-12-08 — riscv64 Flet is no longer exempt; the engine fetch exception is decided (CON70, step 2)
 
+- The installer builds riscv64's client on the pinned engine. The package stage copies the engine store from the flutter stage. `flet-engine-mirror.py` serves that store on loopback as the flutter tool's storage mirror, for that one build. The SDK comes from `artifact-source`, which riscv64's media stage builds on. It records `.flet-client-off` only when the image has no Flutter tool or no pinned engine in the store.
+- The consumer contract no longer exempts `riscv64:flet-client`, so a riscv64 image with no client fails that row. The frontend exemption stays; its reason is now the app's pyproject.
+- **Unproven:** that riscv64 Flet works. No riscv64 client has been built. The first chain run decides it.
 - **Unproven:** `flutter-owner` on riscv64. The engine stage leaves `/opt/flutter` root-owned. The `dart-tool` exemption assumes no riscv64 SDK, so a chain run may read it STALE.
 - Decision `CON70` in `docs/decisions.md`: the engine's fetch is the one exception to the sha256 rule. Git dependencies stay pinned by commit hash and CIPD packages by tag. The exception row is not in a gate yet, because the network-fetch gate that decision names is not in this repo. No row was added.
+- Full script-test run at `df4288148`: 9 suites red, 6 known and 3 new. The new three are fixed here. The graph validator is split into three helpers under the complexity limit. The riscv64 launch test expects the refusal. Two figures on the code-quality page follow the census: 1214 definitions and 484 masked.
 
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 

@@ -674,12 +674,14 @@ t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/hello=yes/hello=no}" amd64 esp32)"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/idf=5.5.6/idf=5.4.2}" amd64 esp32)" "BAD esp32" "ESP-IDF off its pin"
 t_assert_contains "$(_cc_tool 'FACT other yes' arm64 libsecret)" "NOFACT libsecret no FACT libsecret line"
 
-t_case "riscv64 exempts playwright, flet-client and esp32, arm64 and riscv64 exempt mingw and flet-build, each re-checked"
-for _c in riscv64:playwright riscv64:flet-client riscv64:esp32 arm64:mingw riscv64:mingw arm64:flet-build riscv64:flet-build; do
+t_case "riscv64 exempts playwright and esp32, arm64 and riscv64 exempt mingw and flet-build, each re-checked"
+for _c in riscv64:playwright riscv64:esp32 arm64:mingw riscv64:mingw arm64:flet-build riscv64:flet-build; do
   _row="${_c#*:}"
   t_assert_contains "$(_cc_tool "FACT ${_row}-present no" "${_c%%:*}" "${_row}")" "EXEMPT ${_row}" "${_c}"
   t_assert_contains "$(_cc_tool "FACT ${_row}-present yes" "${_c%%:*}" "${_row}")" "STALE ${_row}" "${_c}: present again"
 done
+t_case "riscv64 has no flet-client exemption: a missing client is read, not waived"
+t_assert_contains "$(_cc_tool "FACT flet-client none" riscv64 flet-client)" "BAD flet-client" "riscv64 reads its flet-client row"
 for _a in amd64 arm64 riscv64; do
   t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc-present yes/slangc-present no}" "${_a}" slangc)" "OK slangc" \
     "${_a} has no exemption: its row reads the slangc fact itself"

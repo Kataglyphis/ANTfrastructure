@@ -72336,12 +72336,52 @@
   "why": "the shipped image would carry no proof that its client is the pinned Flet on FLUTTER_VERSION"
  },
  {
+  "id": "flet-build.engine-mirror-storage-url",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "export FLUTTER_STORAGE_BASE_URL=\"http://127.0.0.1:${port}\" ",
+  "replace": "export ",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "without FLUTTER_STORAGE_BASE_URL the flutter tool fetches its engine from Google, which hosts no riscv64 artifacts"
+ },
+ {
+  "id": "flet-build.engine-store-gates-the-record",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  if [ \"$1\" = riscv64 ] && [ ! -f \"$(fc_engine_store)/dart-sdk-linux-riscv64.zip\" ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a riscv64 image without the pinned engine in its store would build a client against an engine it does not have"
+ },
+ {
+  "id": "flet-build.riscv64-client-on-the-mirror",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "    fc_with_engine \"${work}\" \"${arch}\"\n",
+  "replace": "    fc_build \"${work}\" \"${arch}\"\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a riscv64 client built outside the loopback mirror asks for an engine the image does not serve"
+ },
+ {
+  "id": "flet-build.package-copies-sdk-from-artifact-source",
+  "target": "linux/Dockerfile.package",
+  "find": "--from=artifact-source /opt/flutter /opt/flutter",
+  "replace": "--from=flutter-engine-none /opt/flutter /opt/flutter",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "riscv64's SDK reaches the package through artifact-source, which its media stage builds FROM flutter; an empty source ships none"
+ },
+ {
+  "id": "packaging.riscv64-flutter-engine-from",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  if [ \"${arch}\" = riscv64 ]; then\n    _apba_out+=(--build-arg \"FLUTTER_ENGINE_FROM=$(cross_flutter_tag \"${arch}\")\")\n  fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "without the riscv64 engine build arg the package stage copies no engine store, and the client has nothing to serve"
+ },
+ {
   "id": "flet-build.client-contract-riscv64-exempt",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "    riscv64:flet-client) return 0 ;;\n",
-  "replace": "",
+  "find": "    riscv64:esp32) return 0 ;;\n",
+  "replace": "    riscv64:flet-client) return 0 ;;\n    riscv64:esp32) return 0 ;;\n",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "riscv64 has no Flutter engine, so its smoke would go red on a client nobody can build"
+  "why": "a riscv64 exemption for the client would hide a missing client that riscv64 now builds"
  },
  {
   "id": "docs-site.endpoint-generate-acts-stays-home",
@@ -74722,7 +74762,7 @@
  {
   "id": "runtime-gates.consumer-tools-exempt-rechecked-by-own-fact",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "    playwright|mingw|flet-build|flet-client|esp32) printf '%s' \"$1-present\" ;;\n",
+  "find": "    playwright|mingw|flet-build|esp32) printf '%s' \"$1-present\" ;;\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "an exemption re-checked by another row's fact can never go STALE"

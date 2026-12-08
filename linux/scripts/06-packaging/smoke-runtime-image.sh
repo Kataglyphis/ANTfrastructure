@@ -1310,7 +1310,7 @@ PYTORCH_VERSION TORCHVISION_VERSION"
 # Mirrors assemble-torch-app.sh's uv sync; the pytorch-* extra comes from the image's PYTORCH_EXTRA.
 _VENV_CONTRACT_EXTRAS="ml-ai docs frontend"
 
-# Every frontend requirement is marked off riscv64 (Flet publishes no riscv64 client), so it would only NOREQ there.
+# Every frontend requirement is marked off riscv64 by the app's pyproject, so it would only NOREQ there.
 _venv_contract_extras() {
   case "$1" in
     riscv64) printf '%s\n' "${_VENV_CONTRACT_EXTRAS/ frontend/}" ;;

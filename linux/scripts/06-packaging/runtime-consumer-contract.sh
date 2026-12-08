@@ -420,8 +420,6 @@ _consumer_contract_exempt() {
     arm64:mingw|riscv64:mingw) return 0 ;;
     # The Android SDK, and with it Flet's Android build, ship on amd64 only.
     arm64:flet-build|riscv64:flet-build) return 0 ;;
-    # Flutter has no riscv64 engine (CON70), so the client is not built there.
-    riscv64:flet-client) return 0 ;;
     # esp-rs publishes Xtensa toolchains for x86_64 and aarch64 Linux only.
     riscv64:esp32) return 0 ;;
     *) return 1 ;;
@@ -433,7 +431,7 @@ _consumer_exempt_fact() {
   case "$1" in
     appimagetool) printf '%s' 'appimagetool-readable' ;;
     chrome|android-emulator|cargo-qa-tools) printf '%s' "$1" ;;
-    playwright|mingw|flet-build|flet-client|esp32) printf '%s' "$1-present" ;;
+    playwright|mingw|flet-build|esp32) printf '%s' "$1-present" ;;
     *)            printf '%s' 'flutter-sdk' ;;
   esac
 }
