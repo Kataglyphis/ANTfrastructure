@@ -5,11 +5,11 @@ SPDX-License-Identifier: MIT
 
 # GPL-family parts in the Windows installers
 
-Facts for CON227 in BACKLOG.md. This page lists what the sources ship and where each file list is defined. It makes no licence judgement. Every licence point is marked for the owner in section 4.
+Facts for the BACKLOG item on GPL parts beside the MSVC runtime. This page lists what the sources ship and where each file list is defined. It makes no licence judgement. Every licence point is marked for the owner in section 4.
 
 Sources read: the hub at `origin/develop` e929864d3, and the consumers at their develop refs, read with `git show` and `ls-tree`: OxidANT 211a658, AccelerANTgine ac983db, OmniAccelerANT 2518acd, OrchestrANT 69b6935, BeschleunigerBallett 2a29047e. ObservANT has no clone; its packaging is in `scripts/windows/observant/` of OmniAccelerANT. ANThology 6c7c442 has no Windows installer definition.
 
-No release payload is held locally, so no binary was scanned for this page. Binary evidence is cited from BACKLOG (scan of 2026-11-26) and from the [hub inventory](third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory) (2026-12-07), and is marked as cited.
+No release payload is held locally, so no binary was scanned for this page. Binary evidence is cited from BACKLOG (earlier scan) and from the [hub inventory](third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory), and is marked as cited.
 
 ## 1. Where the installer file lists are defined
 
@@ -34,8 +34,8 @@ Six entries are GPL-family (rows 1-6) and ten are LGPL-family (rows 7-16). "Ship
 | 2 | x264, linked into `avcodec`. GPL (hub docs: "x264 is GPL") | Branch 164.3108-meson, commit ecc833a3 (`versions.env` l. 487-488) | Inside the FFmpeg DLLs | `Build-FfmpegCodecs.ps1` l. 162-172 and 209 | None. No x264 row in AG `packaging/third-party/components.json` or Orch `packaging/THIRD-PARTY-NOTICES.txt`. |
 | 3 | x265, linked into `avcodec`. Upstream licence GPL-2.0-or-later, not stated in any repo here | 4.2 (`versions.env` l. 490) | Inside the FFmpeg DLLs | `Build-FfmpegCodecs.ps1` l. 174-192 | None, as row 2. |
 | 4 | GCC runtime (libstdc++, libgcc_s, libgomp). GPL-3.0-or-later WITH GCC-exception-3.1 | Not stated | Linux rows only in the Omni and Orch notices. AG lists it with no platform. Windows presence not shown. | AG `components.json`; Orch notice l. 325-328 | Exception text named in the notices. No Windows file found. |
-| 5 | FreeType, bundled in Pillow. FTL or GPL-2.0 choice (BACKLOG 2026-11-26) | Not stated | Orch Windows wheels (Pillow 13.0.0) | Not in `THIRD-PARTY-NOTICES.txt`; its Pillow row (l. 164) says MIT-CMU. | BACKLOG says a text is carried. Not seen in any repo. |
-| 6 | NumPy GCC runtime exception text (BACKLOG 2026-11-26) | numpy 2.5.4 | `runtime\Lib\site-packages\numpy-2.5.4.dist-info\licenses\` | Notice row l. 114-123 lists BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0, with no GPL term. | BACKLOG only. Not seen in the notices. |
+| 5 | FreeType, bundled in Pillow. FTL or GPL-2.0 choice (BACKLOG) | Not stated | Orch Windows wheels (Pillow 13.0.0) | Not in `THIRD-PARTY-NOTICES.txt`; its Pillow row (l. 164) says MIT-CMU. | BACKLOG says a text is carried. Not seen in any repo. |
+| 6 | NumPy GCC runtime exception text (BACKLOG) | numpy 2.5.4 | `runtime\Lib\site-packages\numpy-2.5.4.dist-info\licenses\` | Notice row l. 114-123 lists BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0, with no GPL term. | BACKLOG only. Not seen in the notices. |
 | 7 | GStreamer core and plugins, including `gstlibav.dll`. LGPL-2.0-or-later (AG; hub docs) or LGPL-2.1-or-later (Omni) | `GSTREAMER_VERSION` 1.29.2 (`versions.env` l. 362) | AG: `bin\` (every `*.dll` of `C:\runtime\bin`) and `lib\gstreamer-1.0\`. Omni: every `*.dll` of `C:\runtime\bin` except ORT, DirectML and gstopencv, and 10 plugins in `lib\gstreamer-1.0\`. ObsA: a plugin subset and `libexec\gstreamer-1.0\gst-plugin-scanner.exe`. Oxid: 7 plugins in `lib\gstreamer-1.0\` when the exe imports `gstreamer-1.0-0.dll`. | AG `Build-Windows.ps1` l. 222-237 and 553-600; Omni l. 581-609; ObsA l. 88-106; Oxid `Build-Windows.config.psd1` l. 8-12; `WindowsMediaRuntime.Common.psm1` l. 146-185 | Omni: `texts/native/gstreamer/COPYING` (GStreamer 1.29.2). AG: GPL and LGPL texts sit in its repo (`packaging/third-party/texts/`); the install rule was not read. Oxid: none copied (`Add-ThirdPartyLicenses`, l. 58-68). Orch: GStreamer rows are Linux only. |
 | 8 | GLib family (glib, gobject, gio, gmodule, gthread). LGPL-2.1-or-later | Not pinned separately (a GStreamer subproject) | Omni: a Windows pattern in `scripts/licenses/native-components.json`. AG: `bin\` if present in `C:\runtime\bin`. | GStreamer build subprojects (hub docs) | Omni: `texts/native/glib/LGPL-2.1-or-later.txt`. AG: none found in the shipping code. |
 | 9 | GNU gettext runtime (`intl-8.dll`, proxy-libintl). LGPL-2.1-or-later (AG) or LGPL-2.0-or-later (Omni) | Not stated | Omni: `intl-8.dll` pattern | GStreamer subproject | Omni: `texts/native/proxy-libintl/COPYING` |
@@ -55,14 +55,14 @@ Not counted, because not GPL-family: MPL-2.0 for the rswebrtc and rsrtp plugins 
 - AG FFmpeg DLLs reach `package-dlls` only through `gstlibav.dll` (`$search += $ffmpegBin`, l. 588). No step found copies FFmpeg DLLs into `C:\runtime\bin`. FFmpeg installs to `C:\runtime\ffmpeg\bin` (`Build-FfmpegFromSource.ps1` l. 26-27).
 - OpenCV is built with `WITH_FFMPEG=ON` and `WITH_GSTREAMER=ON` (`Build-OpencvFromSource.ps1` l. 153). The `cv2` closure search includes `C:\runtime\bin` (`WindowsPythonApp.Common.psm1` l. 449-456). Orch's notice names no Windows GStreamer or GLib file, so the sources do not settle whether `cv2\bin` holds GStreamer DLLs.
 - `Assert-PackageSourceOffer` is called only by `New-PythonAppPackage.ps1` (l. 98, 124, 184). No consumer repo references the source-offer gate, and `New-PortableBundle` does not call it.
-- FFmpeg version: `FFMPEG_VERSION` defaults to n9.1 in `Build-FfmpegFromSource.ps1` l. 24 and in `versions.env`. The script's own comments still say n9.0.2 (l. 156, 172). The payloads read on 2026-11-26 carry n9.0.2 (BACKLOG).
+- FFmpeg version: `FFMPEG_VERSION` defaults to n9.1 in `Build-FfmpegFromSource.ps1` l. 24 and in `versions.env`. The script's own comments still say n9.0.2 (l. 156, 172). The earlier scan's payloads carry n9.0.2 (BACKLOG).
 - Arm64: `Build-FfmpegCodecs.ps1` l. 19 says dav1d, x264, x265 and libvpl are amd64-only, and that GStreamer's own dav1d and x264 plugins still ship on arm64. No arm64 plugin list read names them.
 - Record drift: BACKLOG gives BeschleunigerBallett 1.6.0 in one entry and 1.7.1 in another. The AG and BB checkouts are on `feat/hub-fuzztest-module`. AG's Windows paths there match develop. BB's Windows scripts differ, so develop was read.
 
 ## 4. What the owner must judge
 
-1. **Owner:** whether GPL-family DLLs (rows 1-3) may sit beside the MSVC runtime in each installer type. BACKLOG keeps this open ("CON227 stays open for the legal question").
-2. **Owner:** the recorded decision of 2026-11-26 says every package carrying the image's FFmpeg ships the FFmpeg, x264 and x265 texts and a source offer for the exact revisions. The sources show: AG GPU carries FFmpeg's GPL-3.0 text only (inventory); neither notice has an x264 or x265 row; the offer gate runs only on the Python path.
+1. **Owner:** whether GPL-family DLLs (rows 1-3) may sit beside the MSVC runtime in each installer type. BACKLOG keeps the legal question open.
+2. **Owner:** the recorded owner decision says every package carrying the image's FFmpeg ships the FFmpeg, x264 and x265 texts and a source offer for the exact revisions. The sources show: AG GPU carries FFmpeg's GPL-3.0 text only (inventory); neither notice has an x264 or x265 row; the offer gate runs only on the Python path.
 3. **Owner:** which FFmpeg revision the texts and the source offer must match. The pin is n9.1; the shipped payloads carry n9.0.2.
 4. **Owner:** whether the CPack, NSIS, portable and MSIX paths should get the same source-offer check as the Python path.
 5. **Owner:** rows 10 (libnice) and 5 (FreeType) are dual-licensed. Which option applies, and whether each option's text ships.

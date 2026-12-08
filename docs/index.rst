@@ -200,6 +200,7 @@ Common development targets:
    windows-container-build-performance
    windows-reference
    upstream-windows-patches
+   gpl-windows-installers
 
 .. toctree::
    :maxdepth: 1

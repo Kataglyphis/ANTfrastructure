@@ -101,6 +101,7 @@ The two halves of one topic often split:
 | Defender performance mode, `ExecutionPolicy`, PATH reload, VS/winget updates, `bcdedit` one-time boot | [`windows-host-setup.md`](windows-host-setup.md#appendix--host-odds-and-ends) |
 | **General Windows / PowerShell commands** — disk, exe debugging, SSH server, WoL, media capture. Not repo-specific | [`windows-reference.md`](windows-reference.md) |
 | Build matrix and sanitizer env for the loop | [`agentic-loop-build-matrix.md`](agentic-loop-build-matrix.md) |
+| GPL and LGPL parts in the Windows installers: which files ship, where each file list is set, which texts come with them | [`gpl-windows-installers.md`](gpl-windows-installers.md) |
 
 ### Linux
 
