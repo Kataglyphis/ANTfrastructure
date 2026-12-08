@@ -1087,7 +1087,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       failed on import there since 2026-12-07. Shipped now; `test-image-script-imports.sh` checks every sibling
       import of a copied or mounted script. The loader-scope model (branch `wip/con188-interpreter`, commit
       `c8812e4a8`) is not on develop: its refusal of a bundled module that a non-interpreter program loads also
-      refuses GStreamer's tools and the Flet client. Owner decision open.
+      refuses GStreamer's tools and the Flet client. Owner decision 2026-12-08: the rule stays off develop until GStreamer and the Flet client are modelled.
       **Version nodes are done** (2026-11-03, [`python-app-bundles.md`](docs/python-app-bundles.md#versioned-host-dependencies)):
       `GLIBCXX_3.4.32` gives `libstdc++6 (>= 13.1)` from the installed symbols file. **Per-symbol minimums are in
       source** (2026-12-07, `python_app_deb_dynsym.py`): unversioned references are tied to the first host library
