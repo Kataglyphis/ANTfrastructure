@@ -2545,8 +2545,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
          `install-flet-client.sh` on riscv64 (it records `.flet-client-off` today) and OmniAccelerANT's lane.
       3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
          and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
-      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge are withdrawn;
-      riscv64 media keeps sdk as its parent. PR #622 (open) carries this. The flutter engine itself has not been built.
+      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge stay;
+      riscv64 media is built FROM flutter. PR #622 (open, not merged) would withdraw both, so it does not
+      carry this decision. The flutter engine itself has not been built.
 
 ## Open — Windows `:winamd64`
 
