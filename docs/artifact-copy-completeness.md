@@ -244,12 +244,12 @@ image sees it — and it reads bytes, not behaviour:
 
 ### What is exempt, and why the arm names the tree
 
-`_RT_TREE_ARCH_EXEMPT` holds two trees. `/opt/android-sdk` is one linux-x86_64 SDK,
+`_RT_TREE_ARCH_EXEMPT` held two trees until CON342, and it is empty now. `/opt/android-sdk` was one linux-x86_64 SDK,
 copied unchanged into every image whose `HOST_PAYLOAD` is on (amd64 by default,
 [below](#the-host-payload-stays-with-the-host-that-runs-it)), so its arch says nothing
 about this image either way. `/opt/android` carries the Android target's ABI (`ANDROID_TARGET_ABI`,
-default `arm64-v8a`), not the image's, so `check_android_abi` judges it against the
-ABI the image advertises instead
+default `arm64-v8a`), not the image's, so the add-on's `android_abi_gate` judges it against
+the ABI the image advertises instead
 ([`linux-cross-builds.md` § The Android ABI is a target, not the build host](linux-cross-builds.md#the-android-abi-is-a-target-not-the-build-host)).
 The arm names the **tree**, never an arch — so a newly host-installed tree
 fails by default instead of inheriting somebody's exemption. A tree that is present
@@ -350,7 +350,7 @@ the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
   toolchain, and amd64's, stays.
 
 The directories stay, so the COPYs, this page's manifest and the ARCH-PARITY table are
-unchanged. The package stage sets `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
+unchanged. Until CON342 the package stage set `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
 root variables to empty and appends nothing to `PATH`, the way `CHROME_EXECUTABLE` is empty
 on riscv64. `ANDROID_TARGET_ABI` stays: it is a pin, not a path.
 
@@ -374,8 +374,8 @@ chain publishes it.
 
 What holds it: `test-host-payload.sh` (the prune on fixture trees, its place in the
 Dockerfile, the per-arch resolver), the contract row `android-home`, which skips a
-payload-off image and fails one that still sets `ANDROID_HOME`, and `check_android_abi`,
-which skips it and fails one whose `/opt/android` still carries objects.
+payload-off image and fails one that still sets `ANDROID_HOME`, and, since CON342, the add-on's
+`android_abi_gate`, which fails one whose `/opt/android` still carries objects.
 
 ### The llvm-target prefix fills what it needs, and nothing else
 

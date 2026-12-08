@@ -4424,14 +4424,6 @@
   "why": "the episode owner must actually restore the credit; an empty body makes both call sites decorative"
  },
  {
-  "id": "tree-arch.android-exempt-is-handed-over",
-  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_RT_TREE_ARCH_EXEMPT=\"/opt/android-sdk /opt/android\"",
-  "replace": "_RT_TREE_ARCH_EXEMPT=\"/opt/android-sdk\"",
-  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "/opt/android leaves tree-arch because an Android payload's arch is the ANDROID target's, never the image's -- arm64-v8a is legitimately AArch64 inside the amd64 image. Putting it back asks the wrong question and reds every lane; the tree is not unasserted, check_android_abi judges it against the ABI the image advertises, which is stricter than 'matches the image'"
- },
- {
   "id": "tree-arch.machine-label-one-word",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
   "find": "EM = {3: \"Intel-80386\"",
@@ -15389,19 +15381,11 @@
  },
  {
   "id": "packaging.host-payload-abi-off-marker-honest",
-  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "      elif [ \"${total}\" -gt 0 ]; then\n        fail \"/opt/android/.android-payload-off says",
-  "replace": "      elif false; then\n        fail \"/opt/android/.android-payload-off says",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "test ! -e \"${ANDROID_PAYLOAD_DIR}/.android-payload-off\"",
+  "replace": "true",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "the ABI gate skips a payload-off image, so a marker left over a real payload would skip the one gate that judges /opt/android"
- },
- {
-  "id": "packaging.host-payload-amd64-must-carry",
-  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "      if [ \"${target_arch}\" = amd64 ]; then\n        fail \"the amd64 image carries no Android payload",
-  "replace": "      if false; then\n        fail \"the amd64 image carries no Android payload",
-  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "a HOST_PAYLOAD_ARCHES without amd64 would publish an amd64 image with every Android gate skipped, and the Android lane breaks after the publish"
+  "why": "the add-on carries the Android stack, so a payload-off marker in it would lie, and the row that refuses it would pass vacuously"
  },
  {
   "id": "packaging.host-payload-chain-checks-early",

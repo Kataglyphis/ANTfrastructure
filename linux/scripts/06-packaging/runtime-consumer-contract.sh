@@ -181,7 +181,7 @@ _consumer_tooling_verdict() {
 
 _consumer_android_verdict() {
   local row="$1" val root dir onpath off required_verdict
-  # The NDK is linux-x86_64 only; prune-host-payload.sh (or android-sdk.sh on a foreign host) writes the marker.
+  # CON342: an image with no /opt/android ships no Android payload, and the probe reports that as payload-off too.
   _consumer_collect_required_facts "$2" required_verdict "${row}" 'no FACT android-payload-off line' \
     off FACT android-payload-off required
   _consumer_required_facts_continue "${required_verdict}" || return 0
@@ -193,7 +193,7 @@ _consumer_android_verdict() {
       printf 'BAD %s ANDROID_HOME=%s / ANDROID_SDK_ROOT=%s while /opt/android/.android-payload-off says the image ships no SDK' \
         "${row}" "${val:-<unset>}" "${root:-<unset>}"
     else
-      printf 'SKIP %s the android payload is off for this image (/opt/android/.android-payload-off)' "${row}"
+      printf 'SKIP %s the Android stack is not in this image: :latest-android carries it (CON342)' "${row}"
     fi
     return 0
   fi
@@ -536,21 +536,10 @@ else
   printf 'FACT appimage-inspect none\n'
 fi
 printf 'FACT libsecret %s\n' "$(_yn python3 -c 'import ctypes; ctypes.CDLL("libsecret-1.so.0")')"
-if command -v flet-build >/dev/null 2>&1 && [ ! -f /opt/android/.flet-build-off ]; then
-  _fm=""
-  for _abi in arm64-v8a x86_64; do
-    compgen -G "/opt/android/python/${_abi}/lib/libpython3.*.so" >/dev/null || _fm="${_fm} ${_abi}:libpython"
-    [ -s "/opt/android/python/${_abi}/pyo3-config.txt" ] || _fm="${_fm} ${_abi}:pyo3-config"
-  done
-  _tl="$(rustup target list --installed 2>/dev/null)"
-  for _t in aarch64-linux-android x86_64-linux-android; do grep -qx "${_t}" <<< "${_tl}" || _fm="${_fm} rust:${_t}"; done
-  for _d in "${FLET_CACHE_DIR:-}" "${GRADLE_USER_HOME:-}" "${PUB_CACHE:-}"; do
-    if [ -n "${_d}" ] && : > "${_d}/.contract-probe.$$" 2>/dev/null; then rm -f "${_d}/.contract-probe.$$"; else _fm="${_fm} unwritable:${_d:-unset}"; fi
-  done
-  compgen -G "${FLET_CACHE_DIR:-/nonexistent}/build-template/*/flet-build-template.zip" >/dev/null || _fm="${_fm} template"
-  _fm="${_fm# }"
-  printf 'FACT flet-build-present yes\nFACT flet-build %s prereqs=%s\n' \
-    "$(flet-build --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" "${_fm:-ok}"
+# CON342: flet-build and its Android prerequisites live in :latest-android; smoke-android-image.sh checks them there.
+if command -v flet-build >/dev/null 2>&1; then
+  printf 'FACT flet-build-present yes\nFACT flet-build %s prereqs=add-on\n' \
+    "$(flet-build --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 else
   printf 'FACT flet-build-present no\nFACT flet-build none\n'
 fi
@@ -603,7 +592,7 @@ _consumer_image_tool_want() {
 _consumer_image_tool_verdict() {
   local row="$1" probe="$2" want have
   if [ "${row}" = flet-build ] && [ "$(_consumer_contract_fact "${probe}" FACT android-payload-off)" = yes ]; then
-    printf 'SKIP %s the android payload is off for this image' "${row}"
+    printf 'SKIP %s the Android stack is not in this image: :latest-android carries it (CON342)' "${row}"
     return 0
   fi
   want="$(_consumer_image_tool_want "${row}")"

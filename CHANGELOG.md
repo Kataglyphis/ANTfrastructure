@@ -64,6 +64,13 @@
 - The installer, its test, `PLAYWRIGHT_WEBKIT_*` in `tool-pins.env`, the `playwright` contract probe and `flutter_capture_console_errors.py --engine webkit` drop WebKit. A caller that passes `--engine webkit` now fails at argument parsing.
 - Not proved in an image yet: the next chain's `OK playwright` on amd64 and arm64.
 
+## 2026-12-08 — The Android gates leave `:latest` (CON342)
+
+- `smoke-runtime-image.sh` no longer runs the Android ABI gate, and `_RT_TREE_ARCH_EXEMPT` is empty. The ABI gate, its table and its probe are `android_abi_gate` in `smoke-android-image.sh`, which runs in `:latest-android`.
+- `runtime-consumer-contract.sh` skips the Android rows on `:latest`: `android-payload-off` reads `yes` where `/opt/android` is absent. Its flet probe no longer reads `/opt/android`; the flet prerequisites are checked in `smoke-android-image.sh`.
+- The consumer contract, `linux-cross-builds.md` and `artifact-copy-completeness.md` name the add-on for the Android SDK, emulator and flet rows.
+- `runtime-artifacts.manifest` lists no Android tree, since the package stage copies none. The tests pinning the old gates now pin the add-on's.
+
 ## 2026-12-08 — The Android stack moves to the add-on `:latest-android` (CON342)
 
 - `Dockerfile.package` no longer copies `/opt/android-sdk` or `/opt/android`, and no longer runs the Android emulator or flet's Android build. `Dockerfile.android-addon` installs them FROM the published `:latest`, amd64 only.

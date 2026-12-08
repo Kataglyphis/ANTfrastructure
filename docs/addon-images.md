@@ -49,4 +49,4 @@ To check a consumer: search its lanes for the names above and for `/opt/android`
 ## Not yet
 
 - The chain proof of `:latest-esp`: the next chain's `OK esp32` on amd64 and arm64 (CON309).
-- The chain proof of `:latest-android` and of `:latest` without `/opt/android` (CON342): the next chain run with `CROSS_ANDROID_IMAGE=1` publishes the add-on. The chain's own gates still read the Android payload from `:latest`, so that run must change them with it: `smoke-runtime-image.sh` (the `android-payload-off` fact and the ABI gate over `/opt/android`) and `runtime-consumer-contract.sh` (the android and flet-build rows).
+- The chain proof of `:latest-android` and of `:latest` without `/opt/android` (CON342): the next chain run with `CROSS_ANDROID_IMAGE=1` publishes the add-on. The chain's gates no longer read the Android stack from `:latest`: `smoke-runtime-image.sh` and `runtime-consumer-contract.sh` skip its rows, and `smoke-android-image.sh` judges the ABI and the flet prerequisites in the add-on.
