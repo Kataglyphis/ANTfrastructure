@@ -1876,7 +1876,40 @@ f7e9c7fc). To bisect on a small host, build one object with `ninja -j1 <object>`
 `--memory 4g --memory-swap 4g`, so an overrun kills the container only; a `ulimit -v` cap is no signal, since a
 module unit that includes `vulkan.hpp` parses at about 3.3 GB.
 
-**Reduction attempt: not reproduced.** The image's GCC 16.2.0 compiles this unit with exit 0. Its 21 module interfaces build in order first. The span-form trees 2b1c2b13 and 81e7d4d6 pass, and so does the fixed tree f7e9c7fc, which is the control. The flags were the Debug set, then AddressSanitizer, `-fno-exceptions` with `SPDLOG_NO_EXCEPTIONS` and `VULKAN_HPP_NO_EXCEPTIONS`, `-D_GLIBCXX_ASSERTIONS`, the stack-protector and CET flags, and `-std=gnu++23`. A repeat of 2b1c2b13 in a new directory also passes. Each build used a fresh directory under a 4 GB limit. With no crash there is nothing to reduce yet. Next: take the compile line of the failing object from its run log, and reproduce that exact build before reducing.
+**Reproduced in the image, and reduced inside the tree.** The failing CI command for `GltfLoader.cpp` fails the same way under the image's `g++` at BeschleunigerBallett 81e7d4d6. The fixed tree f7e9c7fc compiles with the same flags, so it is the control. The reduced case below keeps the real `device` and `model` modules. Its span members are the trigger: pointer members compile.
+
+```cpp
+// GltfLoader.ixx, after the module header
+import kataglyphis.vulkan.device;
+import kataglyphis.vulkan.model;
+export namespace Kataglyphis {
+class GltfLoader {
+  public:
+    GltfLoader(std::shared_ptr<VulkanDevice> device, vk::CommandPool command_pool);
+    GltfLoader() = default;
+    std::shared_ptr<Model> uploadParsed();
+  private:
+    std::shared_ptr<VulkanDevice> device;
+    vk::CommandPool command_pool;
+    std::span<const unsigned int> indices;
+    std::span<const unsigned int> materialIndex;
+};
+}
+```
+
+```cpp
+// GltfLoader.cpp
+module kataglyphis.vulkan.gltf_loader;
+import kataglyphis.vulkan.device;
+import kataglyphis.vulkan.model;
+namespace Kataglyphis {
+GltfLoader::GltfLoader(std::shared_ptr<VulkanDevice> device, vk::CommandPool command_pool)
+  : device(std::move(device)), command_pool(command_pool)
+{}
+}
+```
+
+Compile the interface, then the unit, each with the standard and Vulkan headers in its global module fragment, and with `-std=gnu++23 -O0 -g -fmodules-ts -fno-exceptions -D_GLIBCXX_ASSERTIONS -DSPDLOG_NO_EXCEPTIONS -DVULKAN_HPP_NO_EXCEPTIONS -DVULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1` and the Vulkan and spdlog include paths. The ICE stays with warnings suppressed, with or without `--coverage`, and without the optimisation and hardening flags. The `device` and `model` modules were built with the CI flags. Next: a standalone case needs stubs for those two imports. A simple stub of `Model` did not reproduce, so the stub must keep more of `Model`'s real interface.
 
 ### UBSan calls `_mm_loadl_epi64` misaligned in a GCC module importer
 
