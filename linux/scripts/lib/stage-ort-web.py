@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Stage the image's ORT Web builds under ort/<version>-<build hash>/ with a manifest. See docs/docs-sites.md#staging-ort-web-for-an-app"""
+# Trusts a receipt's runtime fields; the factory probe that wrote them runs in the proof script, not here.
 
 from __future__ import annotations
 
