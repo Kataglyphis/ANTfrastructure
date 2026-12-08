@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 06-packaging/install-playwright-browsers.sh offline, with a fake wheel and zip; see docs/consumer-image-contract.md#playwright-runs-chromium-and-firefox
+# 06-packaging/install-playwright-browsers.sh offline, with a fake wheel and zip; see docs/consumer-image-contract.md#playwright-runs-chromium-firefox-and-webkit
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Playwright's Firefox at the wheel's own revision, SHA-verified: docs/consumer-image-contract.md#playwright-runs-chromium-and-firefox
+# Playwright's Firefox at the wheel's own revision, SHA-verified: docs/consumer-image-contract.md#playwright-runs-chromium-firefox-and-webkit
 set -euo pipefail
 
 PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}"

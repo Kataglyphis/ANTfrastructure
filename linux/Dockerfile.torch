@@ -67,7 +67,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
     rm -rf /root/.cache/uv/git-v0/locks/ 2>/dev/null || true; \
     bash /opt/scripts/packaging/setup-torch-venv.sh
 
-# Its own layer, so a Playwright bump re-runs no venv. docs/consumer-image-contract.md#playwright-runs-chromium-and-firefox
+# Its own layer, so a Playwright bump re-runs no venv. docs/consumer-image-contract.md#playwright-runs-chromium-firefox-and-webkit
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 LABEL kataglyphis.step=playwright-browsers
 RUN --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/tmp/pwb/core/downloads.sh,ro \
