@@ -19,6 +19,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — The riscv64 engine builder, its static smoke and a unit suite (CON70, step 2)
+
+- `05-frameworks/flutter/build-riscv64-engine.sh` builds the engine from `FLUTTER_RISCV64_MAIN_COMMIT`:
+  a checkout at that commit, depot_tools at the DEPS pin, gn with upstream's riscv64 arguments minus
+  `--rbe`, and ninja on the targets that produce the archives. It publishes them in the layout the flutter tool reads.
+- `linux/Dockerfile.flutter`: the riscv64 branch runs the builder and the smoke check. amd64 and arm64
+  take a no-op branch; the scripts are bind-mounted, not copied, so no image gains a file.
+- `test-riscv64-flutter-engine.sh`: the pin parser, the gn arguments, the target lists, the archive
+  layout, the install guard and the smoke check. Six broken guards each turn it red.
+- Held: the chain edge `sdk → flutter → media`. The default media proofs name `sdk` as media's parent,
+  and that edge needs a proof design first. Not verified: the engine build, the smoke on a real build,
+  image size.
+
 ## 2026-12-08 — Copied blocks shared (code-dupes, 6 → 1)
 
 - The Googletest archive check and tar extraction, the recorded-shim check and the ROCm extraction share `Test-FileSha256` and `Invoke-SystemTarExtract` in `WindowsScripts.Shared.psm1`. Off Windows the extraction calls the PATH `tar`, as before.

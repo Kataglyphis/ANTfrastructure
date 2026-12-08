@@ -1938,6 +1938,22 @@ and arm64:
 - Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
   `FLET_VIEW_PATH` set connected on Impeller.
 
+## The riscv64 Flutter engine
+
+Google hosts no riscv64 Flutter artifacts at the pinned commit, so `linux/Dockerfile.flutter` builds them.
+Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes the other arches through.
+
+- The builder is `05-frameworks/flutter/build-riscv64-engine.sh`; its functions are in
+  `riscv64-engine-lib.sh`. It runs gn with upstream's riscv64 arguments, then ninja on the targets
+  that produce the archives.
+- Its gn arguments are upstream's riscv64 set without `--rbe`, since a local build has no RBE.
+- The debug build also names the patched SDK and web SDK archive targets, which the store layout needs.
+- The archives go to `/opt/flutter-engine/flutter_infra_release/flutter/<commit>/`, the layout the
+  flutter tool reads. The SDK goes to `/opt/flutter`, with its `.git`.
+- `smoke-riscv64-flutter.sh` checks the layout only. It checks the pin, each zip and the riscv64
+  ELF of the Dart SDK's `bin/dart`. It runs no riscv64 binary.
+- The chain does not build this stage yet; see BACKLOG CON70. No engine build has run.
+
 ## DeepStream in `:latest-nvidia`
 
 `:latest-nvidia` (amd64) carries NVIDIA DeepStream 9.1 (CON42). What a consumer can rely on was
