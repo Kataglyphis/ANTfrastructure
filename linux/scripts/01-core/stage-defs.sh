@@ -335,25 +335,20 @@ cross_stage_init_pins() {
 }
 
 # Graph self-check: known parents, non-empty tags, no cycles; errors go to stderr.
-cross_stage_validate_graph() {
-  local stage parent ok=0
-  local -A seen=()
-
-  for stage in "${CROSS_STAGE_ORDER[@]}"; do
-    seen["${stage}"]=1
-  done
-
+# Helpers for cross_stage_validate_graph: each prints its own findings and returns 1 when it finds one.
+_cross_stage_check_stages() {
+  local -n _seen=$1
+  local stage parent test_tag probe_arch ok=0
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
     [ "${stage}" = "runtime" ] && continue  # runtime is a sentinel
 
     parent="$(cross_stage_parent "${stage}")"
-
-    if [ -n "${parent}" ] && [ -z "${seen[${parent}]:-}" ]; then
+    if [ -n "${parent}" ] && [ -z "${_seen[${parent}]:-}" ]; then
       printf '[ERROR] Stage "%s" references unknown parent "%s"\n' "${stage}" "${parent}" >&2
       ok=1
     fi
 
-    local test_tag probe_arch="testarch"
+    probe_arch="testarch"
     if [ -n "${CROSS_STAGE_ARCHES[${stage}]+set}" ]; then probe_arch="${CROSS_STAGE_ARCHES[${stage}]%% *}"; fi
     if cross_stage_is_per_arch "${stage}"; then
       test_tag="$(cross_stage_tag "${stage}" "${probe_arch}" 2>/dev/null || true)"
@@ -365,22 +360,30 @@ cross_stage_validate_graph() {
       ok=1
     fi
   done
+  return "${ok}"
+}
 
-  # A per-arch parent edge must name stages of this chain.
-  local key
+# A per-arch parent edge must name stages of this chain.
+_cross_stage_check_arch_edges() {
+  local -n _seen=$1
+  local key parent ok=0
   for key in "${!CROSS_STAGE_PARENT_ARCH_MAP[@]}"; do
     parent="${CROSS_STAGE_PARENT_ARCH_MAP[${key}]}"
-    if [ -z "${seen[${parent}]:-}" ] || [ -z "${seen[${key#*/}]:-}" ]; then
+    if [ -z "${_seen[${parent}]:-}" ] || [ -z "${_seen[${key#*/}]:-}" ]; then
       printf '[ERROR] Per-arch parent edge "%s" names a stage outside the chain\n' "${key}" >&2
       ok=1
     fi
   done
+  return "${ok}"
+}
 
-  # Cycle check: a parent walk longer than the stage list must loop.
+# Cycle check: a parent walk longer than the stage list must loop.
+_cross_stage_check_cycles() {
+  local stage current depth ok=0
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
     [ "${stage}" = "runtime" ] && continue
-    local current="${stage}"
-    local depth=0
+    current="${stage}"
+    depth=0
     while [ -n "${current}" ]; do
       current="$(cross_stage_parent "${current}")"
       if [ -z "${current}" ]; then
@@ -394,7 +397,18 @@ cross_stage_validate_graph() {
       fi
     done
   done
+  return "${ok}"
+}
 
+cross_stage_validate_graph() {
+  local -A seen=()
+  local stage ok=0
+  for stage in "${CROSS_STAGE_ORDER[@]}"; do
+    seen["${stage}"]=1
+  done
+  _cross_stage_check_stages seen || ok=1
+  _cross_stage_check_arch_edges seen || ok=1
+  _cross_stage_check_cycles || ok=1
   return "${ok}"
 }
 

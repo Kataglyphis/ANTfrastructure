@@ -175,7 +175,7 @@ class DefaultMediaTests(unittest.TestCase):
         launch.assert_called_once_with(self.plan_path, self.sdk_path, self.proof_path, self.output, self.unit, self.repo, arch='amd64')
 
     def test_foreign_default_lanes_require_matching_qualified_sdk_target(self) -> None:
-        for arch in ('arm64', 'riscv64'):
+        for arch in ('arm64',):
             self.sdk.update(target_arch=arch, image='ant-local/webgpu-sdk:cross-sdk-' + arch)
             self.save_sdk()
             unit = f'webgpu-normal-media-default-{arch}-99999999-1.service'
@@ -195,6 +195,15 @@ class DefaultMediaTests(unittest.TestCase):
             with mock.patch.object(MODULE, 'sdk_media_parent') as parent, self.assertRaisesRegex(ValueError, 'Explicit default'):
                 MODULE.launch(self.plan_path, self.sdk_path, self.proof_path, self.output, self.unit, self.repo, arch=arch)
             parent.assert_not_called()
+
+    def test_riscv64_default_media_refuses_until_a_flutter_parent_proof_exists(self) -> None:
+        self.sdk.update(target_arch='riscv64', image='ant-local/webgpu-sdk:cross-sdk-riscv64')
+        self.save_sdk()
+        unit = 'webgpu-normal-media-default-riscv64-99999999-1.service'
+        with mock.patch.object(MODULE, 'sdk_media_parent') as parent, \
+                self.assertRaisesRegex(ValueError, 'built FROM flutter'):
+            MODULE.launch(self.plan_path, self.sdk_path, self.proof_path, self.output, unit, self.repo, arch='riscv64')
+        parent.assert_not_called()
 
     def test_optimized_python_cannot_remove_shared_parent_guards(self) -> None:
         code = ('from pathlib import Path; import default_media_launch as module; '
