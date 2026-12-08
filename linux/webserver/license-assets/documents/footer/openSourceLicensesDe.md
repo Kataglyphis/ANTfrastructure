@@ -171,6 +171,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | patchelf (`/opt/venv`, auditwheel's dependency) | 0.19.3.0 | [github.com/NixOS/patchelf](https://github.com/NixOS/patchelf) | GPLv3+ |
 | Playwright for Python (`/opt/venv`, amd64, arm64) | 1.65.3 | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) | 1572 | [github.com/microsoft/playwright/tree/main/browser_patches/firefox](https://github.com/microsoft/playwright/tree/main/browser_patches/firefox) | MPL 2.0, with Playwright's patches |
+| GenieX CLI (Linux arm64 CPU build) | 0.12.2 | [github.com/qualcomm/GenieX](https://github.com/qualcomm/GenieX) | BSD 3-Clause |
 
 ### LLM Stack (`llm-stack/Dockerfile`)
 

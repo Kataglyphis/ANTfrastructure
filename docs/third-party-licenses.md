@@ -515,6 +515,22 @@ library. It can then check each text against the manifest.
   `lib/llguidance-lock.sh`. `Dockerfile.android`'s `android-genai-inputs` stage carries them, the upstream
   directory and the stager, so each library stage mounts one narrow input.
 
+### GenieX's own texts
+
+The arm64 wrapper ships GenieX's CPU build, pinned as `GENIEX_VERSION` in `versions.env`. The release tarball
+holds no licence or notice file, so the image carries none. The texts at the pinned tag are:
+
+- `LICENSE`: BSD 3-Clause, copyright Qualcomm Technologies, Inc. and/or its subsidiaries.
+- `NOTICE`: the third-party libraries GenieX uses. Most are MIT, Apache 2.0 or BSD. llama.cpp and ggml are MIT.
+
+The NOTICE links `third-party/llama.cpp/LICENSE`, but that path is a submodule at the tag, so the text lives
+upstream in llama.cpp at the commit the tag pins. The image ships the llama.cpp and ggml libraries from
+`llama_cpp/`, so their MIT notices are owed too. Which other NOTICE libraries the CPU build links is not checked yet.
+
+A binary redistribution must carry these notices and texts (`keep-notice`, `include-text`). The CPU tarball
+holds no Qualcomm QAIRT files, so the `eula-review` question does not arise for it. Staging the texts needs a pin
+for each one, and the release publishes no checksum for them. Until then the image does not meet `include-text`.
+
 <!-- generated:deps-table:start -->
 
 ## Linux Images (`ghcr.io/kataglyphis/kataglyphis_beschleuniger`)
@@ -678,6 +694,7 @@ library. It can then check each text against the manifest.
 | patchelf (`/opt/venv`, auditwheel's dependency) | 0.19.3.0 | [github.com/NixOS/patchelf](https://github.com/NixOS/patchelf) | GPLv3+ |
 | Playwright for Python (`/opt/venv`, amd64, arm64) | 1.65.3 | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) | 1572 | [github.com/microsoft/playwright/tree/main/browser_patches/firefox](https://github.com/microsoft/playwright/tree/main/browser_patches/firefox) | MPL 2.0, with Playwright's patches |
+| GenieX CLI (Linux arm64 CPU build) | 0.12.2 | [github.com/qualcomm/GenieX](https://github.com/qualcomm/GenieX) | BSD 3-Clause |
 
 ### LLM Stack (`llm-stack/Dockerfile`)
 

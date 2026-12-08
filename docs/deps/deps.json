@@ -943,6 +943,13 @@
                 "ref_var": "PY_PLAYWRIGHT_VERSION",
                 "note": "browser_patches/firefox/UPSTREAM_CONFIG.sh at the release tag names the Firefox commit; the directory holds Playwright's patches on it."
               }
+            },
+            {
+              "name": "GenieX CLI (Linux arm64 CPU build)",
+              "var": "GENIEX_VERSION",
+              "url": "https://github.com/qualcomm/GenieX",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
             }
           ]
         },

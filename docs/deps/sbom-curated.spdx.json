@@ -1326,6 +1326,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/playwright at 1.65.3"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-GenieX-CLI-Linux-arm64-CPU-build-75766066",
+      "name": "GenieX CLI (Linux arm64 CPU build)",
+      "versionInfo": "0.12.2",
+      "downloadLocation": "https://github.com/qualcomm/GenieX",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-Ollama-229f7e80",
       "name": "Ollama",
       "versionInfo": "0.40.21",
@@ -3256,6 +3269,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Playwright-s-Firefox-build-opt-ms-playwright-am-039dae27"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-GenieX-CLI-Linux-arm64-CPU-build-75766066"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
