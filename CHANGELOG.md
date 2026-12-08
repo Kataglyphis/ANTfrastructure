@@ -122,6 +122,17 @@
   `default-handoff-sdk-parent` mutant changes.
 - Not proven: no engine build and no chain run. The riscv64 default Media no longer waits for a flutter parent proof.
 
+## 2026-12-08 — The riscv64 flutter stage hands over the SDK; the engine DEPS gate (CON70, step 3)
+
+- `flutter-owner`: the riscv64 flutter stage runs `chown -R` on `/opt/flutter` in the RUN that builds it. The image was wrong, not the row.
+- `dart-tool`: the riscv64 exemption is gone. The chain edge ships an SDK, so the STALE rule would fail the arm. The stage creates `packages/flutter_tools/.dart_tool`, owned by the runtime uid, so the probe passes.
+- `linux/scripts/verify_engine_deps_pins.py` reads the one exception row in `linux/scripts/engine-deps.allow` and checks a byte-exact snapshot of the engine DEPS: 82 git dependencies pinned by commit, 28 of 37 CIPD packages pinned by tag. It is not in preflight. Nine CIPD entries are not tags (four bare `0.19.5` esbuild versions, five digest-shaped IDs), so wiring it would turn preflight red.
+- The mutation test ran on scratch copies. An empty row, `@main` and `latest` each go red, and each restores green.
+- The network-fetch gate that the decision names is not in this repo, so the row's reader is this gate.
+- The full Python ruleset was red on develop from this lane: an unused name and a heredoc import order. Both are fixed.
+- Open: `check_flutter`'s riscv64 arm asserts that flutter is absent. `/etc/profile.d/flutter.sh` puts it on PATH, so by reading, the next chain run fails it. `docs/decisions.md` says DEPS names commits and CIPD tags, which is false for the nine entries.
+- Not run: the engine build, a chain build, a QEMU run.
+
 ## 2026-12-08 — the engine fetch exception is decided (CON70)
 
 - **Unproven:** `flutter-owner` on riscv64. The engine stage leaves `/opt/flutter` root-owned. The `dart-tool` exemption assumes no riscv64 SDK, so a chain run may read it STALE.
