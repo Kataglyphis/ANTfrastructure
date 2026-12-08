@@ -193,7 +193,7 @@ t_assert_eq "1" "$(_rc_of "${_out}")" "a SHA pin outside the refresh net must fa
 t_assert_contains "${_out}" "SHA pins with NO refresh spec, NO bump:hold, NO allowlist entry" \
   "the audit names the hazard class"
 t_assert_contains "${_out}" "STRAY_UNKNOWN_SHA256" "and the key itself"
-t_assert_contains "${_out}" "allowlist it here WITH a justification." "and the fix"
+t_assert_contains "${_out}" "allowlist it in SHA_PAIR_EXEMPT (bump_audit.py) WITH a justification." "and the fix"
 
 t_case "--write with nothing to write says so and exits 0; a failed lookup makes that same run exit 1 'unverified'"
 _fx="$(_fixture nowrite <<'ENV'
@@ -478,6 +478,25 @@ t_assert_contains "${_out}" "SHELLCHECK_LINUX_AARCH64_SHA256 shellcheck-v0.12.0.
   "the arm64-host asset moves with the version"
 t_assert_contains "${_out}" "SHELLCHECK_LINUX_X86_64_SHA256 shellcheck-v0.12.0.linux.x86_64.tar.xz" "so does x86_64"
 t_assert_contains "${_out}" "SHELLCHECK_WINDOWS_SHA256 shellcheck-v0.12.0.zip" "and the Windows zip"
+
+t_case "spec_espup and spec_espflash: the tag keeps its v, and each host asset's digest moves with it (offline)"
+_out="$(_bv_offline <<'PY'
+bv.gh_latest = lambda repo, pattern=None: "v0.20.0"
+bv.gh_asset_digest = lambda repo, tag, asset: f"{repo}/{asset}"
+bv.WRITE_MODE = False
+print("report", bv.spec_espup("v0.19.0"))
+bv.WRITE_MODE = True
+print("bump", bv.spec_espup("v0.19.0"))
+print("flash", bv.spec_espflash("v4.5.0"))
+print("same", bv.spec_espup("v0.20.0"))
+PY
+)"
+t_assert_contains "${_out}" "report ('v0.20.0', {})" "a report run names the tag and downloads nothing"
+t_assert_contains "${_out}" "bump ('v0.20.0', {'ESPUP_X86_64_SHA256': 'esp-rs/espup/espup-x86_64-unknown-linux-gnu', 'ESPUP_AARCH64_SHA256': 'esp-rs/espup/espup-aarch64-unknown-linux-gnu'})" \
+  "--write moves both espup digests with the tag, under the names install-esp32-toolchain.sh downloads"
+t_assert_contains "${_out}" "flash ('v0.20.0', {'ESPFLASH_X86_64_SHA256': 'esp-rs/espflash/espflash-x86_64-unknown-linux-gnu.zip', 'ESPFLASH_AARCH64_SHA256': 'esp-rs/espflash/espflash-aarch64-unknown-linux-gnu.zip'})" \
+  "and espflash's two zips"
+t_assert_contains "${_out}" "same ('v0.20.0', {})" "an up-to-date pin drags no digest"
 
 t_case "the manifest-derived pins: CUDA arm64 redists, cuDNN arm64, TensorRT debs, a GStreamer wrap, HailoRT's protobuf (offline)"
 _out="$(_bv_offline <<'PY'

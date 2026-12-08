@@ -91,7 +91,7 @@ mapfile -d '' -t parameter_return_files < <(git ls-files -z -- \
   'linux/llm-stack/gateway/render_apisix.py' 'linux/llm-stack/tests/test_gateway_render.py' \
   'linux/llm-stack/tests/test_gateway_logtail.py' \
   'docs/scripts/verify_code_dupes.py' 'docs/scripts/verify_doc_dupes.py' \
-  'docs/scripts/sync_versions.py' 'docs/scripts/bump_tools.py' 'docs/scripts/bump_fetch.py' 'docs/scripts/bump_images.py' \
+  'docs/scripts/sync_versions.py' 'docs/scripts/bump_tools.py' 'docs/scripts/bump_specs_esp.py' 'docs/scripts/bump_fetch.py' 'docs/scripts/bump_images.py' \
   'linux/host-config/ghcr_metadata.py' \
   'linux/scripts/01-core/manifest-base-layer.py' 'linux/scripts/01-core/registry-config-label.py' \
   'linux/scripts/01-core/registry-digest.py' 'linux/scripts/02-toolchain/oci-layers-extract.py' \
@@ -121,6 +121,7 @@ mapfile -d '' -t parameter_return_files < <(git ls-files -z -- \
   'linux/scripts/tests/guarded_link_tests.py' \
   'linux/scripts/tests/test-image-acceptance.py' \
   'docs/scripts/bump_versions.py' \
+  'docs/scripts/bump_audit.py' \
   'linux/webserver/scripts/flutter_capture_console_errors.py' \
   'linux/scripts/tests/header_discovery_tests.py' \
   'linux/scripts/tests/qnn_query_tests.py' \

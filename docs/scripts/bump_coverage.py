@@ -47,6 +47,7 @@ FOLLOWS: dict[str, str] = {
        for dep in ("PROTOBUF_VERSION", "ONNX_COMMIT", "GSL_VERSION", "FLATBUFFERS_VERSION")},
     **{f"ORT_OPENVINO_EP_{dep}_VERSION": "ORT_OPENVINO_EP_VERSION" for dep in ("GSL", "JSON", "GOOGLETEST")},
     "INTEL_NPU_DRIVER_BUILD": "INTEL_NPU_DRIVER_VERSION",
+    "ESP_IDF_COMMIT": "ESP_IDF_VERSION",
 }
 
 # Pins with no feed a spec could read, each moved by hand on its own.
@@ -56,6 +57,7 @@ STANDALONE: dict[str, str] = {
     "ORT_QNN_EP_VERSION": "Qualcomm's fork tag, coupled to QAIRT and the chain ORT",
     "ORT_OPENVINO_EP_VERSION": "the plugin's tag, coupled to OPENVINO_VERSION and the chain ORT",
     "INTEL_NPU_DRIVER_VERSION": "the release asset name carries a build id no feed reports",
+    "ESP_WHO_COMMIT": "ESP-WHO tags no releases; the owner picks the commit",
 }
 
 ONE_CALL = ("renovate", "bump", "bump extra")

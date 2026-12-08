@@ -18,6 +18,12 @@ done
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OUTSIDE THE PIN FILES' || true)" "source-pins.txt follows versions.env through sync_versions.py, so nothing is listed outside"
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OPENCV_COMMIT .*(renovate)' || true)" "an empty commit pin follows its tag and is no drift"
 
+t_case "the ESP32 pins: each digest is a bump extra of its espup or espflash version; ESP-IDF and ESP-WHO are hand pins"
+t_needs "a POSIX Python that can read the fixture paths" t_posix_python
+_esp="$(_audit_expr "' | '.join(k + ': ' + ' '.join(bump_coverage.classify(bv.read_env())[k]) for k in ('ESPUP_X86_64_SHA256', 'ESPUP_AARCH64_SHA256', 'ESPFLASH_X86_64_SHA256', 'ESPFLASH_AARCH64_SHA256', 'ESP_IDF_VERSION', 'ESP_IDF_COMMIT', 'ESP_WHO_COMMIT'))")"
+t_assert_contains "${_esp}" "ESPUP_X86_64_SHA256: bump extra with ESPUP_VERSION | ESPUP_AARCH64_SHA256: bump extra with ESPUP_VERSION | ESPFLASH_X86_64_SHA256: bump extra with ESPFLASH_VERSION | ESPFLASH_AARCH64_SHA256: bump extra with ESPFLASH_VERSION | ESP_IDF_VERSION: hand MANUAL | ESP_IDF_COMMIT: hand with ESP_IDF_VERSION | ESP_WHO_COMMIT: hand ESP-WHO tags no releases; the owner picks the commit" \
+  "a digest with no spec row would be a checksum, and a hand pin needs MANUAL, a FOLLOWS row or a STANDALONE row"
+
 t_case "a new commit or asset pin no longer hides behind the non-version filter"
 t_needs "a POSIX Python that can read the fixture paths" t_posix_python
 _mut="$(_audit_pins audit_unclassified versions.env NEWLIB_COMMIT=0123456789abcdef0123456789abcdef01234567 versions.env NEWLIB_ASSET=newlib.zip)"
