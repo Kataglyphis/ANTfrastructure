@@ -45,7 +45,14 @@ ARG NSIS_WINDOWS_ZIP_SHA256=ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156
 RUN --mount=type=bind,source=windows/scripts/host/Install-Nsis.ps1,target=C:\temp\nsis-install\Install-Nsis.ps1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsContainerImage.Common.psm1,target=C:\temp\nsis-install\modules\WindowsContainerImage.Common.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\nsis-install\modules\WindowsScripts.Shared.psm1 `
-    & 'C:\temp\nsis-install\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\nsis'
+    --mount=type=bind,source=windows/scripts/build/Install-PinnedGoogletest.ps1,target=C:\temp\googletest\Install-PinnedGoogletest.ps1 `
+    --mount=type=bind,source=windows/scripts/modules/WindowsGoogletest.Common.psm1,target=C:\temp\googletest\modules\WindowsGoogletest.Common.psm1 `
+    --mount=type=bind,source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\googletest\modules\WindowsScripts.Shared.psm1 `
+    --mount=type=bind,source=linux/scripts/01-core/tool-pins.env,target=C:\temp\googletest\tool-pins.env `
+    & 'C:\temp\nsis-install\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\nsis'; `
+    & 'C:\temp\googletest\Install-PinnedGoogletest.ps1' -PinsPath 'C:\temp\googletest\tool-pins.env' -Destination 'C:\opt\googletest' -TempDir $env:TEMP_DIR
+# googletest's pinned source for a consumer's offline FetchContent, as on Linux (CON335). It shares NSIS's RUN: the chain runs near the 125-layer cap.
+ENV GOOGLETEST_SOURCE_DIR=C:\opt\googletest\src
 ENV NSIS_VERSION=${NSIS_VERSION} `
     NSISDIR=C:\nsis `
     PATH=C:\nsis\Bin;$PATH

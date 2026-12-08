@@ -758,7 +758,9 @@ downloads nothing:
 cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST="${GOOGLETEST_SOURCE_DIR}"
 ```
 
-The Windows images do not carry it yet (BACKLOG CON335).
+The Windows images carry the same source at `C:\opt\googletest\src` (`GOOGLETEST_SOURCE_DIR`), installed by
+`windows/scripts/build/Install-PinnedGoogletest.ps1` from the same pins; `WindowsGoogletest.Common.Tests.ps1` checks the
+installer offline (CON335).
 
 ### The ESP32-S3 firmware toolchains
 

@@ -3353,6 +3353,10 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `googletest` configures a `FetchContent` project offline with it. Left: the next chain's `OK googletest`, and the
       Windows part: no Windows stage fetches a source tarball for consumers yet, and `:winarm64` is a bundle, so it
       needs its own step and Pester test in the Windows final stage.
+      **Windows in source 2026-12-08:** `windows/Dockerfile` installs the pinned source at `C:\opt\googletest` and sets
+      `GOOGLETEST_SOURCE_DIR` (`Install-PinnedGoogletest.ps1`, shared with NSIS's RUN to stay under the layer cap). The
+      Pester test passes on the image's pwsh, offline. Left: the next Windows chain's `OK googletest` on :winamd64 and
+      :winarm64, and the plugin gtest configuring offline there.
 - [ ] **CON336 — sccache serves a C++-module consumer's stale object after an imported module's layout changes** [M, ★★★].
       Found 2026-12-01 on BeschleunigerBallett `ci/claude-uploads-v2` (130a51e0): after a build of its v1, a
       `Build-Windows-Container.ps1 -FreshContainer` build had 25 C/C++ cache misses and crashed every engine start
