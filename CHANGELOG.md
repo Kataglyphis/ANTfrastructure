@@ -24,6 +24,7 @@
 - `python_app_deb_dynsym.py` is in the media and package images beside the DEB scanner. The scanner imported it
   from 2026-12-07 and no image copied it, so both stages failed on import. `test-image-script-imports.sh` now
   checks that every top-level sibling import of a copied or mounted script ships beside it.
+- The import test has no shebang: its wrapper runs it with python3, and ruff's EXE001 rejects a shebang on a file that is not executable.
 - The runtime repair profile pins the reviewed bytes of `linux/Dockerfile.package`. The dynsym COPY changed them, so the pin
   is rebound to the reviewed bytes and `gpu-source-profile` passes on develop again.
 
