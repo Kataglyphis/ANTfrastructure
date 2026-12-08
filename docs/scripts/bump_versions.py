@@ -444,6 +444,8 @@ MANUAL = [
     "ANDROID_CMAKE_VERSION", "ANDROID_API_LEVEL",
     "UBUNTU_VERSION", "UBUNTU_CODENAME", "WINDOWS_SDK_BUILD",
     "VISUAL_STUDIO_VERSION", "RUST_NIGHTLY_TOOLCHAIN",
+    # The uv that writes flet-build.requirements.txt: a hand pin; the lock step refuses any other uv (CON305).
+    "FLET_LOCK_UV_VERSION",
     "OPENCV_VERSION", "FFMPEG_VERSION",
     "JRE_VERSION", "LIBFFI_MESON_VERSION",
     # The libvpx release GStreamer's vpx.wrap ports at LIBVPX_MESON_COMMIT, moved with GSTREAMER_VERSION.

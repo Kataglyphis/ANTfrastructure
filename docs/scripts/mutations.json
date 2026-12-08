@@ -37099,8 +37099,8 @@
  {
   "id": "renovate.pin-sweep-rides-the-report",
   "target": "linux/scripts/renovate-local.sh",
-  "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_pin_coverage ;;\n",
-  "replace": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_coverage ;;\n",
+  "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;\n",
+  "replace": "  report) run_report; report_default_submodules; report_lock_maintenance; report_flet_lock; report_pin_coverage ;;\n",
   "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
   "why": "a report that skips the sweep calls a stale vendor pin current"
  },
@@ -69090,8 +69090,8 @@
  {
   "id": "lib.renovate-apply-coverage-summary",
   "target": "linux/scripts/renovate-local.sh",
-  "find": "run_apply; apply_pin_sweep; report_pin_coverage ;;",
-  "replace": "run_apply; apply_pin_sweep ;;",
+  "find": "run_apply; apply_pin_sweep; apply_flet_lock; report_pin_coverage ;;",
+  "replace": "run_apply; apply_pin_sweep; apply_flet_lock ;;",
   "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
   "why": "An apply run must name the pins it did not move."
  },

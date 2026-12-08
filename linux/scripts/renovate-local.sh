@@ -484,6 +484,31 @@ report_pin_coverage() {
 }
 
 # After run_apply, outside its rollback: a failed sweep leaves the Renovate half applied and exits 2, as a refused update does.
+flet_lock_tool() {
+  [ -f "${TARGET}/docs/scripts/flet_lock.py" ] || return 1
+  printf '%s\n' "${TARGET}/docs/scripts/flet_lock.py"
+}
+# The Flet lock follows FLET_BUILD_VERSION: report names a stale lock, apply re-locks it with the pinned uv (CON305).
+report_flet_lock() {
+  local tool
+  tool="$(flet_lock_tool)" || return 0
+  note ""
+  note "flet-build.requirements.txt against FLET_BUILD_VERSION (flet_lock.py --check):"
+  "${PY_BIN}" "${tool}" --check || note "the Flet lock is stale; apply re-locks it with the pinned uv"
+}
+apply_flet_lock() {
+  local tool
+  tool="$(flet_lock_tool)" || return 0
+  [ "${DRY_RUN}" = 0 ] || { note ""; note "dry run: flet_lock.py --write would follow"; return 0; }
+  note ""
+  note "flet-build.requirements.txt (flet_lock.py --write, uv pinned by FLET_LOCK_UV_VERSION):"
+  if "${PY_BIN}" "${tool}" --write --uv uv; then
+    return 0
+  fi
+  note "the Flet lock was not re-locked (above); Renovate's updates stay applied"
+  EXIT_CODE=${EXIT_REFUSED}
+  return 0
+}
 apply_pin_sweep() {
   local tool
   tool="$(pin_sweep_tool)" || return 0
@@ -776,8 +801,8 @@ detect_managers
 run_renovate
 scan_default_submodules
 case "${MODE}" in
-  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_pin_coverage ;;
-  apply)  run_report; report_default_submodules; report_lock_maintenance; run_apply; apply_pin_sweep; report_pin_coverage ;;
+  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;
+  apply)  run_report; report_default_submodules; report_lock_maintenance; run_apply; apply_pin_sweep; apply_flet_lock; report_pin_coverage ;;
   *)      err "unreachable mode ${MODE}" ;;
 esac
 # Explicit: the status of that case's last command is no contract.

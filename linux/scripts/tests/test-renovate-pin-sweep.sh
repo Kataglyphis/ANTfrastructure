@@ -7,8 +7,8 @@ _local="$(cat "${TESTS_DIR}/../renovate-local.sh")"
 _cli="$(cat "${TESTS_DIR}/../renovate-cli.sh")"
 
 t_case "both modes end in the sweep, after Renovate's own halves"
-t_assert_contains "${_local}" '  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_pin_coverage ;;' "report ends in --check, then the coverage summary"
-t_assert_contains "${_local}" '  apply)  run_report; report_default_submodules; report_lock_maintenance; run_apply; apply_pin_sweep; report_pin_coverage ;;' "apply writes after run_apply, then the coverage summary"
+t_assert_contains "${_local}" '  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;' "report ends in --check, then the coverage summary"
+t_assert_contains "${_local}" '  apply)  run_report; report_default_submodules; report_lock_maintenance; run_apply; apply_pin_sweep; apply_flet_lock; report_pin_coverage ;;' "apply writes after run_apply, then the coverage summary"
 
 t_case "the report half fails loudly on an incomplete check; the apply half exits 2 and keeps Renovate's writes"
 t_assert_contains "${_local}" '"${PY_BIN}" "${tool}" --check ${APPROVE:+--approve "${APPROVE}"} || err "the versions.env sweep could not check every key' "a failed lookup is never 'up to date'"

@@ -25,7 +25,10 @@
   `docs/dependency-updates.md`. `uv pip compile --generate-hashes --universal --python-version 3.14
   --no-header --no-annotate` on `flet-cli==1.1.4` gives 39 entries; the file had 37.
 - Changed: `idna` 3.20 to 3.21, `python-slugify` 9.2.0 to 9.2.1, `colorama` 0.4.6 and `typing-extensions` 4.16.0 added.
-- Gates: `test-flet-build.sh` (75 assertions), the bump suites and the doc gates.
+- The sweep's lock step (`docs/scripts/flet_lock.py`, run by `renovate-local.sh` after the versions.env sweep) re-locks
+  this file when FLET_BUILD_VERSION names another flet-cli. It uses the uv that `FLET_LOCK_UV_VERSION` pins (0.13.7);
+  any other uv is refused, and a lock with comment lines or unhashed entries is not written.
+- Gates: `test-flet-build.sh` (75 assertions), `test-flet-lock.sh` (20), the bump suites and the doc gates.
 
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 
