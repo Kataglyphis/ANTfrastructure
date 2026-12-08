@@ -7,6 +7,15 @@ source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1
 # shellcheck source=linux/scripts/tests/bump-versions-scenarios.sh
 source "${TESTS_DIR}/bump-versions-scenarios.sh" || exit 1
 
+t_case "CUDA_ARCHITECTURES is an owner-decided lock, and the list the owner kept is unchanged (2026-12-08)"
+_out="$(_bv_offline <<'PY'
+import bump_approve
+print("lock", "CUDA_ARCHITECTURES" in bump_approve.OWNER_DECIDED)
+PY
+)"
+t_assert_contains "${_out}" "lock True"
+t_assert_ok grep -qx 'CUDA_ARCHITECTURES="75;86;87;89;120"' "${TESTS_DIR}/../01-core/versions.env"
+
 t_case "an approval lifts each owner-decided lock, and only for the key it names (offline)"
 _out="$(_bv_offline <<'PY'
 import bump_approve

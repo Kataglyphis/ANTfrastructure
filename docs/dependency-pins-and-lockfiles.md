@@ -635,7 +635,8 @@ refuses it under `--no-bump` or in a tree without the sweep, before Renovate sta
 `WINDOWS_LTSC` is a report key behind a lock (owner decision 2026-12-07). `spec_windows_ltsc` reports the
 newest `ltsc<year>` tag of `windows/servercore` on MCR. Only `--approve WINDOWS_LTSC` writes it, with the new
 tag's `WINDOWS_BASE_DIGEST`. `--write-all` never does: every Windows build host must run that release first.
-Not yet approvable: `CUDA_ARCHITECTURES` has no spec, so it stays a non-version.
+`CUDA_ARCHITECTURES` is a policy list, not a version, so no spec writes it. The report lists it as a lock: the
+owner kept it at `75;86;87;89;120` (see the backlog), and only an owner edit of `versions.env` changes it.
 
 ## Pins, and why Node is one of them
 
