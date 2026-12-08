@@ -30,8 +30,7 @@ p = pathlib.Path(playwright.__file__).parent / "driver" / "package" / "browsers.
 print(next(b["revision"] for b in json.loads(p.read_text())["browsers"] if b["name"] == sys.argv[1]))' "$1"
 }
 
-# <engine> <revision> <arch> <asset> <launcher> <label>: one Playwright browser build, unpacked where the driver looks,
-# with the marker it reads as installed. <asset> names the function that pins the zip for an arch.
+# One builder for both engines: the driver accepts a build only with its INSTALLATION_COMPLETE marker, so the steps must match.
 pwb_install_build() {
   local engine="$1" revision="$2" arch="$3" asset="$4" launcher="$5" label="$6"
   local zip key sha tmp dir="${PLAYWRIGHT_BROWSERS_PATH}/${engine}-${revision}"
