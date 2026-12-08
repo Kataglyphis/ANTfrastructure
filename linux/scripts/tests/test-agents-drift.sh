@@ -155,6 +155,7 @@ t_assert_eq 0 "$(t_rc _grade "$(_page 'Build `third_party/x/gone.c`, read `guide
 t_case "a broken declaration is unusable, never a pass"
 d="$(_copy)"; rm "${d}/quality-report.toml"; _add "${d}"
 t_assert_eq 2 "$(t_rc _grade "${d}")" "no quality-report.toml"
+t_assert_contains "$(_grade "${d}" 2>&1)" "no quality-report.toml: it declares the docs build list this gate reads" "a missing declaration names itself"
 d="$(_copy)"; printf '[docs]\nbuild_list = "gone.txt"\nsource = "guide"\n' > "${d}/quality-report.toml"
 t_assert_eq 2 "$(t_rc _grade "${d}")" "a declared build list that does not exist"
 d="$(_copy)"; printf '[project\n' > "${d}/pyproject.toml"
