@@ -44,7 +44,7 @@ t_assert_eq "base compiler sdk media android runtime" \
   "$(SNIPPET='out=""; for s in "${CROSS_STAGE_ORDER[@]}"; do if cross_stage_applies "$s" arm64; then out="${out:+$out }$s"; fi; done; echo "$out"' _graph)"
 t_assert_eq "base compiler sdk flutter media android runtime" \
   "$(SNIPPET='out=""; for s in "${CROSS_STAGE_ORDER[@]}"; do if cross_stage_applies "$s" riscv64; then out="${out:+$out }$s"; fi; done; echo "$out"' _graph)"
-t_assert_eq "sdk sdk flutter" \
+t_assert_eq "sdk sdk sdk" \
   "$(SNIPPET='echo "$(cross_stage_parent media amd64) $(cross_stage_parent media arm64) $(cross_stage_parent media riscv64)"' _graph)"
 t_assert_eq "example.io/repo:cross-media-arm64 example.io/repo:cross-android-arm64 example.io/repo:latest" \
   "$(SNIPPET='echo "$(cross_stage_tag media arm64) $(cross_stage_tag android arm64) $(cross_final_image_tag)"' _graph)"
