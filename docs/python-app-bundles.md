@@ -85,8 +85,8 @@ Windows refuses `"flet_client": true` before the reset. Its bundle does not carr
 GTK 3 is a NEEDED library of the client. The ELF closure copies it and the libraries it needs into
 `runtime/lib`. The walk copies no dlopen'd module, because no NEEDED entry names one.
 
-`gtk-runtime.py` adds two things. It stages the LGPL text of each copied LGPL library under
-`licenses/gtk-runtime/`. The build re-hashes the `notices.tsv` beside them. It compiles the four
+`gtk-runtime.py` adds two things. It stages the licence texts that each copied library's copyright names (LGPL,
+GPL, the GCC Runtime Library Exception) under `licenses/gtk-runtime/`. The build re-hashes the `notices.tsv` beside them. It compiles the four
 `org.gtk.Settings.*` schemas into `runtime/share/glib-2.0/schemas`. The launcher sets
 `GSETTINGS_SCHEMA_DIR` to that directory.
 

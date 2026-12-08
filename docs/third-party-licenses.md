@@ -1026,7 +1026,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Licence:** LGPL-2.1-or-later
 - **Source:** <https://archive.ubuntu.com/ubuntu/>
 - **Revision:** —
-- Unmodified Ubuntu package libgtk-3-0t64. Source: `apt-get source libgtk-3-0t64` on the matching release. Bundles copy it with its LGPL text (docs/python-app-bundles.md).
+- Unmodified Ubuntu package libgtk-3-0t64. Source: `apt-get source libgtk-3-0t64` on the matching release. Bundles copy it with the licence texts its copyright names (docs/python-app-bundles.md).
 
 ### Android Emulator (amd64) — Linux Images
 

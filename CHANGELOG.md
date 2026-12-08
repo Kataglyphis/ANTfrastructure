@@ -36,6 +36,9 @@
 - CON280: the three ONNX Runtime mirror repositories exist and are public, and each holds its pinned commit. `onnxruntime-genai` also has tag `v0.19.0`. `onnxruntime` has `v1.31.1` at the pin, created by hand; its first push was rejected by the server, and a batched retry filled it.
 - CON263, harness in source (open): `linux/scripts/local-proof/bench-torch-cpu.py` times numpy and torch matmul and torch conv2d on pinned, idle cores, and refuses any torch but the `versions.env` pin. The reference run and the chain-torch run are open.
 - CON104, Linux part (open): `packaging/app.json`'s `flet_client` key bundles the image's Flet desktop client with its licence texts. The GTK 3 closure ships with its LGPL-2, LGPL-2.1 and LGPL-3 texts and the four GSettings schemas. The licence notes in the footers and `docs/third-party-licenses.md` now say so. Open: gdk-pixbuf loaders, a display start, an image build, the Windows side.
+- CON104, GCC libraries: the GTK closure's notices name the GPL-2 and GPL-3 texts and the GCC Runtime Library
+  Exception 3.1, cut from the copyright file. `verify` refuses a copyright that names the exception without its
+  text, and a bare GPL mention with no version.
 - CON345: the pre-commit mutation sample is chosen by the staged changed lines, not by target file. A mutant is sampled when its `find` lies on a changed line; the cap (16) and the newest-first order are unchanged. Six hook mutants added.
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.

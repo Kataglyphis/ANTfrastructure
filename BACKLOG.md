@@ -788,10 +788,12 @@ owner carries the breakage that costs.
          bundle (owner decision 2026-12-08), and whether `libsecret-1-0` is still needed once the
          secure-storage extension is gone (CON105).
          **In source 2026-12-08:** item 1, and the GTK 3 closure of item 4 with its LGPL-2, LGPL-2.1 and
-         LGPL-3 texts and the four GSettings schemas. Open: gdk-pixbuf loaders (images decode only through
-         the target's own gdk-pixbuf), a GTK start under a display (none here), an image build (the base
-         list's `libglib2.0-dev` supplies `glib-compile-schemas`; no build has run), and libgcc_s and
-         libatomic, which carry the LGPL-2.1 text, not their GPL-3 texts with the runtime exception.
+         LGPL-3 texts, its GPL-2 and GPL-3 texts, the GCC Runtime Library Exception 3.1 that libgcc_s and
+         libatomic name, and the four GSettings schemas. Open: gdk-pixbuf loaders (images decode only through
+         the target's own gdk-pixbuf), a GTK start under a display (none here), and an image build (the base
+         list's `libglib2.0-dev` supplies `glib-compile-schemas`; no build has run). Owner decision: a bare
+         GPL mention with no version is refused, as a bare LGPL is. On this host that refuses `libao4`,
+         `libarchive13t64` and `libcrypt1`, so a bundle that ships one of them stops until you decide.
          Items 2 and 3 open: OrchestrANT's extra, and the arm64 check (Windows refuses `flet_client`
          until its client ships).
 - [ ] **CON105 — `:latest` lacks the runtime library Flet's stock Linux client needs** [S, ★].
