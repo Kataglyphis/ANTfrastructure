@@ -620,7 +620,7 @@ FACT slangc 2026.23.1 wgsl=yes
 FACT vulkan-dev 1.4.363 pc=ours compile=yes
 FACT googletest 1.18.0 configure=yes
 FACT playwright-present yes
-FACT playwright 1.65.3 chromium=pw-42 firefox=pw-42
+FACT playwright 1.65.3 chromium=pw-42 firefox=pw-42 webkit=pw-42
 FACT appimage-inspect list=yes refuse=yes extract=yes
 FACT libsecret yes
 FACT mingw-present yes

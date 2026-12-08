@@ -24,6 +24,30 @@ p = pathlib.Path(playwright.__file__).parent / "driver" / "package" / "browsers.
 print(next(b["revision"] for b in json.loads(p.read_text())["browsers"] if b["name"] == sys.argv[1]))' "$1"
 }
 
+# <dpkg arch>: "<zip name> <sha key>" for WebKit; Playwright builds it for Ubuntu 26.04 itself, so it needs no 24.04 libraries (CON312).
+pwb_webkit_asset() {
+  [[ "$1" == amd64 || "$1" == arm64 ]] || return 1
+  local suffix="-$1" key="${1/#amd64/x64}"
+  printf 'webkit-ubuntu-26.04%s.zip PLAYWRIGHT_WEBKIT_LINUX_%s_SHA256\n' "${suffix/#-amd64/}" "${key^^}"
+}
+
+# <revision> <arch>: WebKit's build unpacked where the driver looks; pw_run.sh is its launcher.
+pwb_install_webkit() {
+  local revision="$1" zip key sha tmp dir="${PLAYWRIGHT_BROWSERS_PATH}/webkit-$1"
+  read -r zip key < <(pwb_webkit_asset "$2") || pwb_die "no WebKit build is pinned for $2"
+  sha="${!key:?${key} is not pinned in tool-pins.env}"
+  tmp="$(mktemp -d)"
+  download_verified_cached "${PWB_CDN}/webkit/${revision}/${zip}" "${sha}" "${tmp}/${zip}" "${TEST_RUNTIMES_CACHE_DIR}" \
+    || pwb_die "the verified WebKit ${revision} download failed"
+  rm -rf "${dir}"
+  mkdir -p "${dir}"
+  unzip -q "${tmp}/${zip}" -d "${dir}"
+  rm -rf "${tmp}"
+  [ -x "${dir}/pw_run.sh" ] || pwb_die "${zip} holds no pw_run.sh"
+  : > "${dir}/INSTALLATION_COMPLETE"
+  echo "OK: WebKit ${revision} in ${dir}"
+}
+
 # <revision> <arch>: unpacked where the driver looks, with the marker it reads as installed.
 pwb_install_firefox() {
   local revision="$1" zip key sha tmp dir="${PLAYWRIGHT_BROWSERS_PATH}/firefox-$1"
@@ -66,6 +90,12 @@ main() {
   # Playwright's own Ubuntu 26.04 list for Firefox; apt verifies what it installs.
   [ "${PWB_SKIP_APT}" = 1 ] || "${PWB_VENV}/bin/playwright" install-deps firefox
   pwb_install_firefox "${want}" "${arch}"
+  want_webkit="${PLAYWRIGHT_WEBKIT_REVISION:?PLAYWRIGHT_WEBKIT_REVISION is not pinned in tool-pins.env}"
+  got_webkit="$(pwb_wheel_revision webkit)" || pwb_die "the ${PWB_VENV} playwright wheel has no browsers.json entry for webkit"
+  [ "${got_webkit}" = "${want_webkit}" ] || pwb_die "playwright ${PY_PLAYWRIGHT_VERSION:-?} wants WebKit ${got_webkit}, PLAYWRIGHT_WEBKIT_REVISION pins ${want_webkit}; re-pin it and both sha256s"
+  # WebKit's libraries and GStreamer from Ubuntu's archive, beside the image's own GStreamer in /opt/gstreamer (CON312, owner 2026-12-08).
+  [ "${PWB_SKIP_APT}" = 1 ] || "${PWB_VENV}/bin/playwright" install-deps webkit
+  pwb_install_webkit "${want_webkit}" "${arch}"
   chmod -R a+rX "${PLAYWRIGHT_BROWSERS_PATH}"
 }
 
