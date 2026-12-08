@@ -460,12 +460,12 @@ Every check with a script is runnable standalone (same command); `crlf-guard`
 and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
 whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 22 fast slugs in
-`_FAST_SLUGS` (`:107-110`), 6.4 s combined — and then three blocks scoped to the
+`_FAST_SLUGS` (`:151-154`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:121-138`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`:165-182`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
-target is staged — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
+find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
 it prints `SAMPLED n of m` whenever it cut, because a green hook must not imply
 coverage it did not pay for. Measured end to end 2026-09-04: **8.0 s** for a
 one-file commit (no sampling — all 5 matched entries ran) and **27.2 s** for the
@@ -503,6 +503,12 @@ These validate a built/pulled image and also run during the build to fail fast:
   numpy/torch/torchvision/PIL/cv2/contourpy (+ torch↔numpy ABI bridge) from
   `/opt/venv` (class 5). Wired into the `wrapper-smoke` target's smoke set (`validate-compilers.sh`, `smoke-media.sh`, `smoke-torch-venv.sh`, `smoke-cross-all-arches.sh`); skips cleanly if no venv.
   Run standalone: `VENV=/opt/venv smoke-torch-venv.sh`.
+- **GStreamer `onnxinference` frames** — `06-packaging/smoke-onnxinference.sh`.
+  It checks that the `onnx` plugin loads and the element registers.
+  Then real frames run through a CPU pipeline over a tiny model.
+  No build stage runs it yet. Run it against an image:
+  `nerdctl run --rm --pull never -v <repo>/linux/scripts/06-packaging:/smoke:ro <image> bash /smoke/smoke-onnxinference.sh`.
+  It does not cover GPU execution providers or a consumer's own model.
 - **Runtime-image boot + functional smoke** — `06-packaging/smoke-runtime-image.sh
   <image> <arch>`, run per-arch by `build-runtime-manifest.sh` against the freshly
   built wrapper. Boots the actual published image and, under **binfmt/qemu for the
