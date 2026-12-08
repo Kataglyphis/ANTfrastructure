@@ -163,13 +163,13 @@ No `sudo`; installs to `~/.local/share/geniex` with a launcher in
 
 The arm64 runtime image installs one pinned GenieX release, `GENIEX_VERSION` in
 `linux/scripts/01-core/tool-pins.env` (v0.12.2 at this writing). The Windows ARM64
-setup is pinned in the same block. Each artifact is checked against its pinned SHA256
-before anything runs:
+setup is pinned in the same block, and `windows/scripts/build/Install-GeniexCli.ps1` installs
+it on an arm64 device. Each artifact is checked against its pinned SHA256 before anything runs:
 
 | Artifact | Installed as | SHA256 |
 | --- | --- | --- |
 | `geniex-cli-linux-arm64-cpu-v0.12.2.tar.gz` | `/opt/geniex/v0.12.2`, launcher `/usr/local/bin/geniex` (`linux/scripts/06-packaging/install-geniex.sh`) | `c23d337d3e32185d42f60e3973bed82a5bf61bfb07cf50339800463af6ceaa10` |
-| `geniex-cli-setup-windows-arm64-v0.12.2.exe` | silent Inno Setup run (`windows/scripts/host/Install-GeniexCli.ps1`) | `41828083238102bba9758352b262959d672e8d420d982e527df484c2a585c82a` |
+| `geniex-cli-setup-windows-arm64-v0.12.2.exe` | silent Inno Setup run (`windows/scripts/build/Install-GeniexCli.ps1`) | `41828083238102bba9758352b262959d672e8d420d982e527df484c2a585c82a` |
 
 **Why the CPU build.** The full `geniex-cli-linux-arm64-v0.12.2.tar.gz` (123 MB) adds
 `qairt/` (the QAIRT runtime and the Hexagon HTP libraries) and the `libggml-htp-*.so`
@@ -195,7 +195,9 @@ run `sha256sum`, and compare the result with the digest the release lists. `bump
 lists `GENIEX_VERSION` as standalone, so no tool moves them for you.
 
 **Not proved yet.** No arm64 host has built the image or run `geniex --version`, so the arm64
-smoke is unverified. The Compose endpoint in `linux/llm-stack` and the NPU path need the owner's
+smoke is unverified. The Windows script has not run on a Windows ARM64 device, and the Windows
+bundle does not stage the setup yet: `windows/Dockerfile.media-merge-builder` and
+`Export-Arm64Bundle.ps1` are unchanged. The Compose endpoint in `linux/llm-stack` and the NPU path need the owner's
 stack and hardware. This change does not touch either.
 
 ## First-run chipset (headless)
