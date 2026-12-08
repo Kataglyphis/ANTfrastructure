@@ -34593,6 +34593,22 @@
   "why": "a plugin's bundled copy must not hide the host zlib that the program mapped at startup"
  },
  {
+  "id": "lib.deb-dynsym-unreachable-export-kept",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if unreachable:\n        raise ValueError",
+  "replace": "    if False and unreachable:\n        raise ValueError",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a host export the loader's hash lookup cannot reach must not count as one"
+ },
+ {
+  "id": "lib.deb-dynsym-gnu-chain-count-ignored",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if len(chains) != count - symoffset:",
+  "replace": "    if False and len(chains) != count - symoffset:",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a GNU hash chain that disagrees with the dynamic symbols must fail the scan"
+ },
+ {
   "id": "python-ci.gpu-attempt-package-name",
   "target": ".github/workflows/python-ci-linux.yml",
   "find": "unverified-gpu-{0}-packages-linux-{1}-attempt-{2}",

@@ -509,6 +509,10 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     the soname. A versioned symbol with no line keeps its node's minimum. Weak references set no
     bound. A bundled library earlier in the loader's scope is not modelled, which can only raise a
     bound.
+    A host library's exports are only those its own hash table reaches: the GNU or SysV table must
+    cover exactly the dynamic symbols, and each defined export must be found by the loader's lookup
+    (bloom filter, bucket, chain). A damaged table fails the scan rather than adding an unreachable
+    export (`python_app_deb_dynsym.py`, `test-python-deb-symbols.py`).
   - `Maintainer` comes from `app.json`'s `maintainer`. Without one it is
     `<publisher> <noreply@invalid>`, which says plainly that no address was given.
 - **AppImage:** `AppRun` starts `gui_script`. Started through a symlink named after another
