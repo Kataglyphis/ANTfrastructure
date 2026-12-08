@@ -19708,6 +19708,30 @@
   "why": "the smoke test asks the site for <base><family>/<version>/<file>, so a full gstatic URL there 404s every font"
  },
  {
+  "id": "fallback-fonts.store-first",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "        if held is not None and lock.matches(held, sha):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a store the fetcher never reads sends every font through the download, so a web build with fonts.gstatic.com unreachable places none"
+ },
+ {
+  "id": "fallback-fonts.store-verified",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "        if held is not None and lock.matches(held, sha):",
+  "replace": "        if held is not None and held.is_file():",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a store file placed without its SHA-256 checked ships a damaged font under the lock's name"
+ },
+ {
+  "id": "fallback-fonts.no-cache-when-stored",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "    if not pending:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a build that places every file from the read-only store still makes the cache and takes its lock, which the image's read-only layer refuses"
+ },
+ {
   "id": "docs-site.sidebars-browsers-side-by-side",
   "target": "linux/scripts/check-docs-sidebars.js",
   "find": "for (let i = 0; i < Math.min(Number(askedJobs), jobs.length); i++)",

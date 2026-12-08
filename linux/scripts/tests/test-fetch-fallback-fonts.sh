@@ -83,6 +83,49 @@ t_case "--print-generations lists the lock's font paths, each after the lock's n
 t_assert_eq "$(printf 'fonts.lock\temoji/v1/e.0.woff2\nfonts.lock\temoji/v1/e.1.woff2\nfonts.lock\tsym/v2/s.woff2')" "$("${PY}" -I "${FONTS}" --engine-data "${w}/none.dart" --lock "${w}/fonts.lock" --print-generations)"
 t_assert_rc 2 "${PY}" -I "${FONTS}" --lock "${w}/none.lock" --print-generations
 
+# _stored <root> <rel>...: a fixture font per <rel> in <root>/store, its bytes naming it; prints the lock lines for them.
+_stored() {
+  local root="$1" rel
+  shift
+  for rel in "$@"; do
+    mkdir -p "${root}/store/${rel%/*}"
+    printf 'bytes of %s' "${rel}" > "${root}/store/${rel}"
+    printf '%s  %s  %s/%s\n' "$(sha256sum "${root}/store/${rel}" | cut -d' ' -f1)" "${rel##*/}" "${G}" "${rel}"
+  done
+}
+
+# The Flutter 3.50.1 lock's shape (CON147): 10 chunks of one family, 6 of another, all in the store.
+big="${w}/big"
+mkdir -p "${big}"
+paths=()
+for i in 0 1 2 3 4 5 6 7 8 9; do paths+=("emoji/v39/e.${i}.woff2"); done
+for i in 0 1 2 3 4 5; do paths+=("sym/v25/s.${i}.woff2"); done
+{ printf '# sha256 file url\n'; _stored "${big}" "${paths[@]}"; } > "${big}/fonts.lock"
+_engine "${big}/engine.dart" "${paths[@]}"
+mkdir -p "${big}/ro"
+chmod 555 "${big}/ro"
+
+t_case "16 locked fonts, all in the store, place with no download and no cache, from a read-only cache parent"
+chmod -R a-w "${big}/store"
+rc=0
+out="$(env HTTPS_PROXY=http://127.0.0.1:9 "${PY}" -I "${FONTS}" --engine-data "${big}/engine.dart" --lock "${big}/fonts.lock" --store "${big}/store" --cache "${big}/ro/cache" --dest "${big}/web/fallback-fonts" 2>&1)" || rc=$?
+t_assert_eq 0 "${rc}" "a fetch with every file stored, and every download refused, must succeed"
+t_assert_contains "${out}" "16 fallback fonts of 2 families in ${big}/web/fallback-fonts"
+t_assert_eq 16 "$(find "${big}/web/fallback-fonts" -type f | wc -l | tr -d ' ')"
+t_assert_eq "bytes of sym/v25/s.5.woff2" "$(cat "${big}/web/fallback-fonts/sym/v25/s.5.woff2" 2>&1)"
+t_assert_ok test ! -e "${big}/ro/cache"
+chmod -R u+w "${big}/store" "${big}/ro"
+
+t_case "a store file whose SHA-256 is wrong is not placed: the verified cache copy is"
+printf 'corrupt store copy' > "${big}/store/sym/v25/s.3.woff2"
+mkdir -p "${big}/cache"
+right="$(printf 'bytes of sym/v25/s.3.woff2' | sha256sum | cut -d' ' -f1)"
+printf 'bytes of sym/v25/s.3.woff2' > "${big}/cache/${right}-s.3.woff2"
+t_assert_ok env HTTPS_PROXY=http://127.0.0.1:9 "${PY}" -I "${FONTS}" --engine-data "${big}/engine.dart" --lock "${big}/fonts.lock" --store "${big}/store" --cache "${big}/cache" --dest "${big}/mixed"
+t_assert_eq "bytes of sym/v25/s.3.woff2" "$(cat "${big}/mixed/sym/v25/s.3.woff2" 2>&1)"
+t_assert_eq 16 "$(find "${big}/mixed" -type f | wc -l | tr -d ' ')"
+chmod -R u+w "${big}/store" 2>/dev/null || true
+
 # In the family image the hub's own lock is graded against the SDK the lanes build with.
 ENGINE_LIST=/opt/flutter/engine/src/flutter/lib/web_ui/lib/src/engine/font_fallback_data.dart
 if [ -f "${ENGINE_LIST}" ]; then
