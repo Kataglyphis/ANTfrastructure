@@ -35,6 +35,7 @@ if (-not (Test-Path $sharedModulePath)) {
     throw "Required module not found: $sharedModulePath"
 }
 Import-Module $sharedModulePath -Force
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsScripts.Shared.psm1') -Force
 
 <#
 .SYNOPSIS
@@ -209,10 +210,7 @@ $tar = [System.IO.Path]::Combine($env:SystemRoot, 'System32', 'tar.exe')
 if (-not [System.IO.File]::Exists($tar)) { throw "Install-Rocm: $tar not found" }
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Write-Host "Extracting into $InstallDir ..."
-& $tar -xzf $tarball -C $InstallDir --strip-components=1
-if ($LASTEXITCODE -ne 0) {
-    throw "Install-Rocm: tar exited $LASTEXITCODE extracting $tarball (left in place for analysis)"
-}
+Expand-TarGzStripped -Archive $tarball -Destination $InstallDir -Context 'Install-Rocm' -TarExe $tar -FailureNote ' (left in place for analysis)'
 Remove-Item -LiteralPath $tarball -Force -ErrorAction SilentlyContinue
 Clear-PendingFileHandle
 

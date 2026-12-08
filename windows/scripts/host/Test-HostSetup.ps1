@@ -167,10 +167,11 @@ if (-not (Test-Path $shim)) {
         Write-Check WARN 'could not read the recorded shim hash' $_.Exception.Message
     }
     if ($shimState -and $shimState.sha256 -and $shimState.shimPath -eq $shim) {
-        $liveHash = (Get-FileHash -Algorithm SHA256 -Path $shim).Hash
-        if ($liveHash -eq $shimState.sha256) {
+        $verdict = Get-ShimHashVerdict -ShimPath $shim -State $shimState
+        $liveHash = $verdict.Live
+        if ($verdict.Verdict -eq 'Match') {
             Write-Check PASS ('runhcs shim matches the deployed patch (SHA256 {0}…, deployed {1})' -f $liveHash.Substring(0, 12), $shimState.deployedAt)
-        } elseif ($shimState.stockSha256 -and $liveHash -eq $shimState.stockSha256) {
+        } elseif ($verdict.Verdict -eq 'Reverted') {
             Write-Check FAIL 'runhcs shim was REVERTED TO STOCK - the teardown-timeout patch is gone' `
                 'heavy media layers WILL fail with hcsshim::ExportLayer 0x3, hours into a build' $shimFix
         } else {

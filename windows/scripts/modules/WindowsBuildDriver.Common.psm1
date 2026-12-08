@@ -560,16 +560,26 @@ function Read-ShimPatchState {
     return $state
 }
 
+# The verdict on a runhcs shim against the state recorded when its patch was deployed: Match, Reverted (the stock binary is back) or Changed.
+function Get-ShimHashVerdict {
+    param([Parameter(Mandatory)][string]$ShimPath, [Parameter(Mandatory)][pscustomobject]$State)
+    $live = (Get-FileHash -Algorithm SHA256 -LiteralPath $ShimPath).Hash
+    $verdict = 'Changed'
+    if ($live -eq $State.sha256) { $verdict = 'Match' } elseif ($State.stockSha256 -and $live -eq $State.stockSha256) { $verdict = 'Reverted' }
+    return [pscustomobject]@{ Verdict = $verdict; Live = $live }
+}
+
 function Assert-ShimHashVerdict {
     param([string]$ShimPath, [pscustomobject]$State, [long]$Size, [string]$Advice, [switch]$Force)
     if ($state -and $State.sha256) {
-        $live = (Get-FileHash -Algorithm SHA256 -Path $ShimPath).Hash
-        if ($live -eq $State.sha256) {
+        $verdict = Get-ShimHashVerdict -ShimPath $ShimPath -State $State
+        $live = $verdict.Live
+        if ($verdict.Verdict -eq 'Match') {
             $variant = if ($State.variant) { ", variant $($State.variant)" } else { '' }
             Write-Host "runhcs shim: hash matches the deployed patch (deployed $($State.deployedAt)$variant)" -ForegroundColor Cyan
             return $true
         }
-        $what = if ($State.stockSha256 -and $live -eq $State.stockSha256) {
+        $what = if ($verdict.Verdict -eq 'Reverted') {
             'has been REVERTED TO THE STOCK BINARY'
         } else {
             'has CHANGED since the patch was deployed'
@@ -878,7 +888,7 @@ function Publish-PreseedFile {
     Write-Host "preseed: $Name staged at $onDav"
 }
 
-Export-ModuleMember -Function Initialize-BuildDriverContext, Write-DriverRecord, Get-BkSccacheConfig, Get-BkAssetMirrorConfig,
+Export-ModuleMember -Function Get-ShimHashVerdict, Initialize-BuildDriverContext, Write-DriverRecord, Get-BkSccacheConfig, Get-BkAssetMirrorConfig,
     Get-BkSccacheSecretMount, Get-BkHistoryGateValue,
     Test-TransientDockerFailure, Invoke-TransientCooldown,
     Get-VersionTableValue, Get-MediaBranchVersionArg, Get-MediaMergeVersionArg,

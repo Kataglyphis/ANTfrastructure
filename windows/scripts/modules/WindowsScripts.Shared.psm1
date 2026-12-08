@@ -238,6 +238,27 @@ function Invoke-DownloadWithRetry {
 .PARAMETER PinName
     The versions.env key the pin belongs to, named in the messages.
 #>
+# The SHA-256 of a file as upper-case hex, the form Get-FileHash returns.
+function Get-FileSha256Hex {
+    param([Parameter(Mandatory)][string]$Path)
+    return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash
+}
+
+# A .tar.gz unpacked into <Destination> with its one top folder stripped. <TarExe> is bsdtar by full path where a caller needs it.
+function Expand-TarGzStripped {
+    param(
+        [Parameter(Mandatory)][string]$Archive,
+        [Parameter(Mandatory)][string]$Destination,
+        [Parameter(Mandatory)][string]$Context,
+        [string]$TarExe = 'tar',
+        [string]$FailureNote = ''
+    )
+    & $TarExe -xzf $Archive -C $Destination --strip-components=1
+    if ($LASTEXITCODE -ne 0) {
+        throw "${Context}: tar exited $LASTEXITCODE extracting $Archive$FailureNote"
+    }
+}
+
 function Assert-FileSha256 {
     param(
         [Parameter(Mandatory)][string]$Path,
@@ -253,7 +274,7 @@ function Assert-FileSha256 {
         Write-Warning "$what SHA256 is empty$pinRef - using it UNVERIFIED (pin it in versions.env)."
         return
     }
-    $actual = (Get-FileHash -Algorithm SHA256 -Path $Path).Hash
+    $actual = Get-FileSha256Hex -Path $Path
     if (-not [string]::Equals($actual, $expectedSha, [StringComparison]::OrdinalIgnoreCase)) {
         throw "$what SHA256 mismatch: expected $expectedSha, got $actual"
     }
@@ -1033,6 +1054,8 @@ Export-ModuleMember -Function @(
     'ConvertTo-ParameterList',
     'Invoke-DownloadWithRetry',
     'Assert-FileSha256',
+    'Expand-TarGzStripped',
+    'Get-FileSha256Hex',
     'ConvertFrom-VersionsEnv',
     # OxidANT's Build-Windows.ps1 pins cargo-audit and cargo-deny with it (CON55).
     'Get-ANTfrastructurePin',

@@ -19,6 +19,13 @@ BeforeAll {
         tar -czf $archive -C (Split-Path $tree -Parent) 'googletest-9.9.9'
         [pscustomobject]@{ Archive = $archive; Sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash }
     }
+
+    # <name> <withHeader> <sha> <message>: the installer refuses the fixture, and the message names the cause. An empty sha takes the fixture's own.
+    function script:Assert-Refused([string]$name, [bool]$withHeader, [string]$sha, [string]$message) {
+        $fixture = New-Fixture $name $withHeader
+        $pin = if ($sha) { $sha } else { $fixture.Sha256 }
+        { Install-PinnedGoogletestSource -Archive $fixture.Archive -Version '9.9.9' -Sha256 $pin -Destination (Join-Path $script:work "dest-$name") } | Should -Throw $message
+    }
 }
 
 AfterAll {
@@ -43,15 +50,6 @@ Describe 'Install-PinnedGoogletestSource' {
         (Get-Content -LiteralPath (Join-Path $dest 'VERSION')).Trim() | Should -Be '9.9.9'
     }
 
-    It 'refuses an archive whose SHA-256 is not the pin (mutation)' {
-        $fixture = New-Fixture 'wrongsha' $true
-        { Install-PinnedGoogletestSource -Archive $fixture.Archive -Version '9.9.9' -Sha256 ('0' * 64) -Destination (Join-Path $script:work 'dest-sha') } |
-            Should -Throw '*SHA-256*'
-    }
-
-    It 'refuses an archive that holds no gtest.h (mutation)' {
-        $fixture = New-Fixture 'noheader' $false
-        { Install-PinnedGoogletestSource -Archive $fixture.Archive -Version '9.9.9' -Sha256 $fixture.Sha256 -Destination (Join-Path $script:work 'dest-header') } |
-            Should -Throw '*gtest.h*'
-    }
+    It 'refuses an archive whose SHA-256 is not the pin (mutation)' { Assert-Refused 'wrongsha' $true ('0' * 64) '*SHA-256*' }
+    It 'refuses an archive that holds no gtest.h (mutation)' { Assert-Refused 'noheader' $false '' '*gtest.h*' }
 }
