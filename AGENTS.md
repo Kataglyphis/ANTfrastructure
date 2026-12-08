@@ -166,9 +166,8 @@ only through `scripts/serve-stack.sh`, which validates before it swaps:
 
 ### GenieX on Snapdragon (on-device OpenAI server)
 
-The Kataglyphis coding agents run fully on-device on Snapdragon (Adreno GPU or Hexagon NPU)
-through an OpenAI-compatible server, with WSL2 clients pointing at the Windows host. Setup, model
-matrix, measurements and the debugging trail:
+Coding agents run on-device on Snapdragon (Adreno GPU or Hexagon NPU) through an
+OpenAI-compatible server; WSL2 clients point at the Windows host. Setup and measurements:
 [`geniex-local-ai-setup.md`](docs/geniex-local-ai-setup.md).
 
 ### Branches, CI rounds and releases
@@ -182,16 +181,15 @@ tells to in that turn ([strategy](docs/branch-and-release-strategy.md),
 
 ### Reading CI status with the GitHub CLI
 
-A skipped job is not a passed job. `gh run view` prints both as a tick, and reading a required
-lane's skip as success is how a red push looked green here. Check each job's conclusion, not the
-run's summary glyph. Commands, and which jobs are still gated:
+A skipped job is not a passed job: `gh run view` prints both as a tick. Check each job's
+conclusion, not the run's summary glyph. Commands, and which jobs are still gated:
 [`github-cli-pipeline-monitoring.md`](docs/github-cli-pipeline-monitoring.md) and
 [`ci-build-triggers.md`](docs/ci-build-triggers.md).
 
 ### Searching the tree: ripgrep (`rg`)
 
 Owner rule for every repo of the family. Search with `rg`, not `grep -r` or
-`findstr`. It honours `.gitignore` and skips binaries.
+`findstr`.
 
 - Install: Windows `winget install --id BurntSushi.ripgrep.MSVC -e --scope user` (no admin), Linux
   `apt install ripgrep`. The `:latest` and `:winamd64` images carry it from their next chain.
@@ -467,7 +465,8 @@ Each rule links the page that explains it.
   must ship libsanitizer
   ([§ The native GCC ships libsanitizer](docs/cross-build-verification.md#the-native-gcc-ships-libsanitizer)).
 - Verify every network fetch against a sha256 in `versions.env`, pin every Python build executor,
-  and never `curl | sh`.
+  and never `curl | sh`. The riscv64 Flutter engine is the one exception. Its DEPS pins git
+  by commit and CIPD by tag ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
 - Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`.
 - Read the call site before you escalate a miss from `install_target_packages`: a guarded miss is
   information, an unguarded one a missing library.
