@@ -1849,7 +1849,7 @@ the driver.
 #### `Build-OnnxFromSource.ps1`
 
 Ninja+clang-cl build with build.ninja patching and VsDevCmd wrapper (§ ONNX Runtime). On the rocm
-spike it also builds the in-tree WebGPU EP
+spike it also builds the WebGPU static plugin into the chain ORT
 ([`windows-rocm.md` § ONNX Runtime WebGPU EP](windows-rocm.md#onnx-runtime-webgpu-ep-rocm-lane-spike)).
 
 #### `Build-OnnxGenaiFromSource.ps1`
