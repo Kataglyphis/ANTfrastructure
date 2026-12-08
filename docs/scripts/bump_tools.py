@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -462,6 +464,89 @@ def spec_onnxruntime_windows_commit(cur: str) -> SpecResult:
 def spec_onnxruntime_genai_windows_commit(cur: str) -> SpecResult:
     """ONNXRUNTIME_GENAI_VERSION's peeled tag on microsoft/onnxruntime-genai, the commit the Windows source build checks out (CON305)."""
     return bv.ls_remote_tag_commit("microsoft/onnxruntime-genai", bv.read_env()["ONNXRUNTIME_GENAI_VERSION"]), {}
+
+
+# Flet's build pins follow one flet-cli release: its wheel names a python-build date, whose manifest names the rest (CON305).
+PLAYWRIGHT_FIREFOX_CDN = "https://cdn.playwright.dev/builds/firefox/{revision}/{zip}"
+
+
+def flet_release_date(flet_version: str) -> str:
+    """PYTHON_BUILD_RELEASE_DATE in flet-cli's wheel at that version (flet_cli/utils/python_versions.py)."""
+    meta = bv.http_json(f"https://pypi.org/pypi/flet-cli/{flet_version}/json")
+    wheels = [u["url"] for u in meta["urls"] if u["filename"].endswith("-py3-none-any.whl")]
+    if len(wheels) != 1:
+        raise RuntimeError(f"flet-cli {flet_version} has {len(wheels)} py3-none-any wheels, not one")
+    with zipfile.ZipFile(io.BytesIO(bv.http_bytes(wheels[0]))) as wheel:
+        text = wheel.read("flet_cli/utils/python_versions.py").decode("utf-8")
+    m = re.search(r'^PYTHON_BUILD_RELEASE_DATE = "(\d{8})"$', text, re.M)
+    if not m:
+        raise RuntimeError(f"flet-cli {flet_version} names no PYTHON_BUILD_RELEASE_DATE")
+    return m.group(1)
+
+
+def flet_manifest_extras(date: str) -> dict[str, str]:
+    """What one python-build release date pins: its manifest, the Python and dart bridge it names, the host CPython and the Android digests."""
+    android_keys = {  # the ABIs python-build publishes, and the versions.env key each digest pins
+        "arm64-v8a": "FLET_PYTHON_ANDROID_ARM64_V8A_SHA256",
+        "x86_64": "FLET_PYTHON_ANDROID_X86_64_SHA256",
+        "armeabi-v7a": "FLET_PYTHON_ANDROID_ARMEABI_V7A_SHA256",
+    }
+    bridge_keys = {
+        "arm64-v8a": "FLET_DART_BRIDGE_ARM64_V8A_SHA256",
+        "x86_64": "FLET_DART_BRIDGE_X86_64_SHA256",
+        "armeabi-v7a": "FLET_DART_BRIDGE_ARMEABI_V7A_SHA256",
+    }
+    raw = bv.http_bytes(f"https://github.com/flet-dev/python-build/releases/download/{date}/manifest.json")
+    manifest = json.loads(raw)
+    minor = manifest["default_python_version"]
+    py = manifest["pythons"][minor]
+    full, host_date, bridge = py["full_version"], py["standalone_release_date"], manifest["dart_bridge_version"]
+    missing = sorted(set(android_keys) - set(py["android_abis"]))
+    if missing:
+        raise RuntimeError(f"python-build {date} lists no Android ABI {missing} for Python {minor}")
+    extras = {
+        "FLET_PYTHON_BUILD_MANIFEST_SHA256": hashlib.sha256(raw).hexdigest(),
+        "FLET_PYTHON_VERSION": full,
+        "FLET_DART_BRIDGE_VERSION": bridge,
+        "FLET_HOST_PYTHON_BUILD_DATE": host_date,
+        "FLET_HOST_PYTHON_SHA256": bv.gh_asset_digest(
+            "astral-sh/python-build-standalone", host_date,
+            f"cpython-{full}+{host_date}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"),
+    }
+    for abi, key in android_keys.items():
+        extras[key] = bv.gh_asset_digest("flet-dev/python-build", date, f"python-android-dart-{full}-{abi}.tar.gz")
+    for abi, key in bridge_keys.items():
+        extras[key] = bv.gh_asset_digest("flet-dev/dart-bridge", f"v{bridge}", f"libdart_bridge-android-{abi}-py{minor}.so")
+    return extras
+
+
+def spec_flet_python_build(cur: str) -> SpecResult:
+    """flet-cli's PYTHON_BUILD_RELEASE_DATE at FLET_BUILD_VERSION; that release's manifest sets the Python, dart bridge and host CPython (CON305)."""
+    date = flet_release_date(bv.read_env()["FLET_BUILD_VERSION"])
+    return date, (flet_manifest_extras(date) if date != cur and bv.WRITE_MODE else {})
+
+
+def playwright_firefox_revision(playwright_version: str) -> str:
+    """Firefox's revision in the playwright wheel's driver/package/browsers.json, the list the installer checks the pin against."""
+    meta = bv.http_json(f"https://pypi.org/pypi/playwright/{playwright_version}/json")
+    wheels = [u["url"] for u in meta["urls"] if u["filename"].endswith("-py3-none-manylinux1_x86_64.whl")]
+    if len(wheels) != 1:
+        raise RuntimeError(f"playwright {playwright_version} has {len(wheels)} manylinux1 x86_64 wheels, not one")
+    with zipfile.ZipFile(io.BytesIO(bv.http_bytes(wheels[0]))) as wheel:
+        browsers = json.loads(wheel.read("playwright/driver/package/browsers.json"))
+    return str(next(b["revision"] for b in browsers["browsers"] if b["name"] == "firefox"))
+
+
+def spec_playwright_firefox(cur: str) -> SpecResult:
+    """Firefox's revision for PY_PLAYWRIGHT_VERSION; both Linux zips the installer fetches ride along, hashed from the CDN (CON305)."""
+    revision = playwright_firefox_revision(bv.read_env()["PY_PLAYWRIGHT_VERSION"])
+    extras = {}
+    if revision != cur and bv.WRITE_MODE:
+        extras["PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256"] = bv.sha256_of_url(
+            PLAYWRIGHT_FIREFOX_CDN.format(revision=revision, zip="firefox-ubuntu-24.04.zip"))
+        extras["PLAYWRIGHT_FIREFOX_LINUX_ARM64_SHA256"] = bv.sha256_of_url(
+            PLAYWRIGHT_FIREFOX_CDN.format(revision=revision, zip="firefox-ubuntu-24.04-arm64.zip"))
+    return revision, extras
 
 
 def spec_flutter(cur: str) -> SpecResult:
