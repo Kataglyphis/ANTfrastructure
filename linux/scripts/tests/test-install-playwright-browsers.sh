@@ -33,13 +33,19 @@ _main() {
       main; echo "rc=$?"' _ "${SUBJECT}" "${_work}" 2>&1
 }
 
+# _unpack_case <label> <dir> <launcher> <revision>: both arches unpack the build where the driver looks, with its marker.
+_unpack_case() {
+  local label="$1" dir="$2" launcher="$3" rev="$4" _a _out
+  for _a in amd64 arm64; do
+    _out="$(_main "${_a}" 1572)"
+    t_assert_contains "${_out}" "OK: ${label} ${rev} in ${_work}/msp/${dir}" "${_a}"
+    t_assert_ok test -x "${_work}/msp/${dir}/${launcher}"
+    t_assert_ok test -f "${_work}/msp/${dir}/INSTALLATION_COMPLETE"
+  done
+}
+
 t_case "amd64 and arm64 unpack Firefox where the driver looks, with its INSTALLATION_COMPLETE marker"
-for _a in amd64 arm64; do
-  _out="$(_main "${_a}" 1572)"
-  t_assert_contains "${_out}" "OK: Firefox 1572 in ${_work}/msp/firefox-1572" "${_a}"
-  t_assert_ok test -x "${_work}/msp/firefox-1572/firefox/firefox"
-  t_assert_ok test -f "${_work}/msp/firefox-1572/INSTALLATION_COMPLETE"
-done
+_unpack_case Firefox firefox-1572 firefox/firefox 1572
 
 t_case "a wheel that wants another Firefox revision stops the build before any download (mutation)"
 _out="$(_main amd64 1573)"
@@ -47,12 +53,7 @@ t_assert_contains "${_out}" "wants Firefox 1573, PLAYWRIGHT_FIREFOX_REVISION pin
 t_assert_fails test -e "${_work}/msp/firefox-1572"
 
 t_case "amd64 and arm64 unpack WebKit beside Firefox, with its launcher and marker"
-for _a in amd64 arm64; do
-  _out="$(_main "${_a}" 1572)"
-  t_assert_contains "${_out}" "OK: WebKit 2388 in ${_work}/msp/webkit-2388" "${_a}"
-  t_assert_ok test -x "${_work}/msp/webkit-2388/pw_run.sh"
-  t_assert_ok test -f "${_work}/msp/webkit-2388/INSTALLATION_COMPLETE"
-done
+_unpack_case WebKit webkit-2388 pw_run.sh 2388
 
 t_case "a wheel that wants another WebKit revision stops before the download (mutation)"
 _out="$(_main amd64 1572 2389)"

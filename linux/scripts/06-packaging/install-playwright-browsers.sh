@@ -10,12 +10,18 @@ PWB_CDN=https://cdn.playwright.dev/builds
 
 pwb_die() { printf 'install-playwright-browsers: ERROR: %s\n' "$*" >&2; exit 1; }
 
-# <dpkg arch>: "<zip name> <sha key>"; Playwright serves Ubuntu 26.04 its 24.04 Firefox build.
-pwb_firefox_asset() {
-  [[ "$1" == amd64 || "$1" == arm64 ]] || return 1
-  local suffix="-$1" key="${1/#amd64/x64}"
-  printf 'firefox-ubuntu-24.04%s.zip PLAYWRIGHT_FIREFOX_LINUX_%s_SHA256\n' "${suffix/#-amd64/}" "${key^^}"
+# <zip stem> <key stem> <dpkg arch>: "<zip name> <sha key>" for one Playwright build; the stem is the file name without its arch.
+pwb_asset() {
+  [[ "$3" == amd64 || "$3" == arm64 ]] || return 1
+  local suffix="-$3" key="${3/#amd64/x64}"
+  printf '%s%s.zip %s_%s_SHA256\n' "$1" "${suffix/#-amd64/}" "$2" "${key^^}"
 }
+
+# <dpkg arch>: Firefox's 24.04 build (Playwright serves it to Ubuntu 26.04).
+pwb_firefox_asset() { pwb_asset firefox-ubuntu-24.04 PLAYWRIGHT_FIREFOX_LINUX "$1"; }
+
+# <dpkg arch>: WebKit's build for Ubuntu 26.04 itself, so it needs no 24.04 libraries (CON312).
+pwb_webkit_asset() { pwb_asset webkit-ubuntu-26.04 PLAYWRIGHT_WEBKIT_LINUX "$1"; }
 
 # The revision the installed wheel's driver expects, so a pin that drifted from it fails here, not at launch.
 pwb_wheel_revision() {
@@ -24,46 +30,30 @@ p = pathlib.Path(playwright.__file__).parent / "driver" / "package" / "browsers.
 print(next(b["revision"] for b in json.loads(p.read_text())["browsers"] if b["name"] == sys.argv[1]))' "$1"
 }
 
-# <dpkg arch>: "<zip name> <sha key>" for WebKit; Playwright builds it for Ubuntu 26.04 itself, so it needs no 24.04 libraries (CON312).
-pwb_webkit_asset() {
-  [[ "$1" == amd64 || "$1" == arm64 ]] || return 1
-  local suffix="-$1" key="${1/#amd64/x64}"
-  printf 'webkit-ubuntu-26.04%s.zip PLAYWRIGHT_WEBKIT_LINUX_%s_SHA256\n' "${suffix/#-amd64/}" "${key^^}"
-}
-
-# <revision> <arch>: WebKit's build unpacked where the driver looks; pw_run.sh is its launcher.
-pwb_install_webkit() {
-  local revision="$1" zip key sha tmp dir="${PLAYWRIGHT_BROWSERS_PATH}/webkit-$1"
-  read -r zip key < <(pwb_webkit_asset "$2") || pwb_die "no WebKit build is pinned for $2"
+# <engine> <revision> <arch> <asset> <launcher> <label>: one Playwright browser build, unpacked where the driver looks,
+# with the marker it reads as installed. <asset> names the function that pins the zip for an arch.
+pwb_install_build() {
+  local engine="$1" revision="$2" arch="$3" asset="$4" launcher="$5" label="$6"
+  local zip key sha tmp dir="${PLAYWRIGHT_BROWSERS_PATH}/${engine}-${revision}"
+  read -r zip key < <("${asset}" "${arch}") || pwb_die "no ${label} build is pinned for ${arch}"
   sha="${!key:?${key} is not pinned in tool-pins.env}"
   tmp="$(mktemp -d)"
-  download_verified_cached "${PWB_CDN}/webkit/${revision}/${zip}" "${sha}" "${tmp}/${zip}" "${TEST_RUNTIMES_CACHE_DIR}" \
-    || pwb_die "the verified WebKit ${revision} download failed"
+  download_verified_cached "${PWB_CDN}/${engine}/${revision}/${zip}" "${sha}" "${tmp}/${zip}" "${TEST_RUNTIMES_CACHE_DIR}" \
+    || pwb_die "the verified ${label} ${revision} download failed"
   rm -rf "${dir}"
   mkdir -p "${dir}"
   unzip -q "${tmp}/${zip}" -d "${dir}"
   rm -rf "${tmp}"
-  [ -x "${dir}/pw_run.sh" ] || pwb_die "${zip} holds no pw_run.sh"
+  [ -x "${dir}/${launcher}" ] || pwb_die "${zip} holds no ${launcher}"
   : > "${dir}/INSTALLATION_COMPLETE"
-  echo "OK: WebKit ${revision} in ${dir}"
+  echo "OK: ${label} ${revision} in ${dir}"
 }
 
-# <revision> <arch>: unpacked where the driver looks, with the marker it reads as installed.
-pwb_install_firefox() {
-  local revision="$1" zip key sha tmp dir="${PLAYWRIGHT_BROWSERS_PATH}/firefox-$1"
-  read -r zip key < <(pwb_firefox_asset "$2") || pwb_die "no Firefox build is pinned for $2"
-  sha="${!key:?${key} is not pinned in tool-pins.env}"
-  tmp="$(mktemp -d)"
-  download_verified_cached "${PWB_CDN}/firefox/${revision}/${zip}" "${sha}" "${tmp}/${zip}" "${TEST_RUNTIMES_CACHE_DIR}" \
-    || pwb_die "the verified Firefox ${revision} download failed"
-  rm -rf "${dir}"
-  mkdir -p "${dir}"
-  unzip -q "${tmp}/${zip}" -d "${dir}"
-  rm -rf "${tmp}"
-  [ -x "${dir}/firefox/firefox" ] || pwb_die "${zip} holds no firefox/firefox"
-  : > "${dir}/INSTALLATION_COMPLETE"
-  echo "OK: Firefox ${revision} in ${dir}"
-}
+# <revision> <arch>: WebKit's build (CON312); pw_run.sh is its launcher.
+pwb_install_webkit() { pwb_install_build webkit "$1" "$2" pwb_webkit_asset pw_run.sh WebKit; }
+
+# <revision> <arch>: Firefox's build, unpacked with the marker it reads as installed.
+pwb_install_firefox() { pwb_install_build firefox "$1" "$2" pwb_firefox_asset firefox/firefox Firefox; }
 
 main() {
   local arch want got lib

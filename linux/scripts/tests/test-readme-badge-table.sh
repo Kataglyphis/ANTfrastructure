@@ -140,6 +140,13 @@ _section_label() {
   t_assert_contains "$(_row "${d}" Release)" "release.yml?branch=develop&amp;"
 }
 
+# _refuses <repo> <json> <message>: the override file is refused with exit 2, and the message names the entry.
+_refuses() {
+  _json "$1" "$2"
+  t_assert_rc 2 _gen "$1"
+  t_assert_contains "$(_gen "$1" 2>&1)" "$3"
+}
+
 _section_override() {
   local d
   t_case "the override file sets a workflow's label, group and branch"
@@ -179,9 +186,7 @@ _section_extra() {
   t_case "an extra takes a group and a branch; one without a label is refused"
   _json "${d}" '{"extra": [{"path": "a/b", "label": "Pages", "group": "Tools", "branch": "gh"}]}'
   t_assert_contains "$(_row "${d}" Tools)" 'a/b?branch=gh&amp;label=Pages'
-  _json "${d}" '{"extra": [{"path": "a/b"}]}'
-  t_assert_rc 2 _gen "${d}"
-  t_assert_contains "$(_gen "${d}" 2>&1)" "extra[0] needs a path and a label"
+  _refuses "${d}" '{"extra": [{"path": "a/b"}]}' "extra[0] needs a path and a label"
 }
 
 # An endpoint badge reads a JSON file the repository publishes, so its image is shields' endpoint, not a workflow's.
@@ -195,9 +200,7 @@ _section_endpoints() {
   t_assert_eq "" "$(_row "${d}" Tools)" "no other row"
 
   t_case "an endpoint without an https url or a label is refused"
-  _json "${d}" '{"endpoints": [{"url": "http://insecure/x.json", "label": "Web"}]}'
-  t_assert_rc 2 _gen "${d}"
-  t_assert_contains "$(_gen "${d}" 2>&1)" "endpoints[0] needs an https url and a label"
+  _refuses "${d}" '{"endpoints": [{"url": "http://insecure/x.json", "label": "Web"}]}' "endpoints[0] needs an https url and a label"
   _json "${d}" '{"endpoints": [{"url": "'"${url}"'"}]}'
   t_assert_rc 2 _gen "${d}"
 }
