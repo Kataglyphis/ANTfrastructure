@@ -1909,7 +1909,7 @@ GltfLoader::GltfLoader(std::shared_ptr<VulkanDevice> device, vk::CommandPool com
 }
 ```
 
-Compile the interface, then the unit, each with the standard and Vulkan headers in its global module fragment, and with `-std=gnu++23 -O0 -g -fmodules-ts -fno-exceptions -D_GLIBCXX_ASSERTIONS -DSPDLOG_NO_EXCEPTIONS -DVULKAN_HPP_NO_EXCEPTIONS -DVULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1` and the Vulkan and spdlog include paths. The ICE stays with warnings suppressed, with or without `--coverage`, and without the optimisation and hardening flags. The `device` and `model` modules were built with the CI flags. Next: a standalone case needs stubs for those two imports. Stubs with the same declarations of `Model` and `Mesh` did not reproduce it, while the real `Mesh` module does.
+Compile the interface, then the unit, each with the standard and Vulkan headers in its global module fragment, and with `-std=gnu++23 -O0 -g -fmodules-ts -fno-exceptions -D_GLIBCXX_ASSERTIONS -DSPDLOG_NO_EXCEPTIONS -DVULKAN_HPP_NO_EXCEPTIONS -DVULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1` and the Vulkan and spdlog include paths. The ICE stays with warnings suppressed, with or without `--coverage`, and without the optimisation and hardening flags. The `device` and `model` modules were built with the CI flags. Standalone: the trigger is the span-taking `vertex` functions, reached through `Mesh`. The real `Mesh`, `ObjectDescription` and `Model` class bodies, with stubs for the other modules, reproduce it. A pointer-typed `vertex` does not.
 
 ### UBSan calls `_mm_loadl_epi64` misaligned in a GCC module importer
 
