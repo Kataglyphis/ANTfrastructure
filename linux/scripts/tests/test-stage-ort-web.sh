@@ -188,6 +188,15 @@ case_tree failed-probe
 t_assert_fails stage
 t_assert_contains "$(log)" "failed probe"
 
+t_case "an asyncify or jspi build without its runtime receipt is refused, as the proof requires"
+for flavor in asyncify jspi; do
+  case_tree "no-runtime-${flavor}"
+  "${PY}" -I -c 'import json, sys; p = sys.argv[1]; r = json.load(open(p)); del r["flavors"][sys.argv[2]]["runtime"]; json.dump(r, open(p, "w"))' "${t}/web/ort-webgpu-wasm.json" "${flavor}"
+  t_assert_fails stage
+  t_assert_contains "$(log)" "the receipt has no ${flavor} runtime receipt"
+  t_assert_eq 0 "$(find "${t}" -path '*/out/*' | wc -l | tr -d ' ')" "a refusal leaves no half tree behind"
+done
+
 t_case "the wheel's license texts are taken only when the wheel is the receipt's ORT version"
 case_tree wheel-old 1.30.0
 t_assert_fails stage

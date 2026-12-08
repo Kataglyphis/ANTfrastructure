@@ -26,6 +26,8 @@ BUILDS: dict[str, tuple[str, str, str]] = {
     "jsep": ("jsep", f"{STEM}.jsep", "ort"),
 }
 DEFAULT_BUILDS = ("jspi", "asyncify", "cpu")
+# the factory probe runs for these and writes their runtime receipt; cpu and jsep run no probe
+FACTORY_FLAVORS = ("asyncify", "jspi")
 SCHEMA = 3
 HASH_LENGTH = 16
 WASM_MAGIC = b"\0asm\x01\0\0\0"
@@ -89,6 +91,8 @@ def check_flavor(source: Path, receipt: dict[str, Any], build: str) -> tuple[dic
         check_named(source, product["probe_license"], PROBE_LICENSE, f"{flavor} probe license")
         named.add(PROBE_LICENSE)
     runtime = phase.get("runtime")
+    if flavor in FACTORY_FLAVORS and runtime is None:
+        raise StageError(f"build {build}: the receipt has no {flavor} runtime receipt")
     if runtime is not None:
         check_named(source, runtime, runtime.get("path", ""), f"{flavor} runtime receipt")
         ran = read_json(source / runtime["path"])
