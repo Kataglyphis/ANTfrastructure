@@ -2493,6 +2493,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
          `install-flet-client.sh` on riscv64 (it records `.flet-client-off` today) and OmniAccelerANT's lane.
       3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
          and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
+      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge are withdrawn;
+      riscv64 media keeps sdk as its parent. PR #622 (open) carries this. The flutter engine itself has not been built.
 
 ## Open — Windows `:winamd64`
 
@@ -2917,6 +2919,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - Done 2026-12-07: `doc-dupes` also compares passages within one page. The 19 same-page pairs were
         resolved to one owner each first, so the check went on with no allowlist row.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
+      2026-12-08: the code-quality-tooling page is split into topic pages (PR #621). The failure-modes, windows-builds
+      and dependency-updates splits are PRs #625, #627 and #628 (open). The next docs phases follow their merge.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
       --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On
@@ -3184,6 +3188,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       Done when each of the four restored or listed, the date is noted here, and the next date is set.
       Steps in `linux/ansible/README.md#restoring`.
   Owner 2026-12-08: Zugriff prüfen. The NAS address is in neither the repo (`private.yml`) nor the family-hosts note; the owner has to supply it.
+      Owner decision 2026-12-08: the NAS address is not given yet, so the item stays open and deferred.
 - [ ] **CON326 — AccelerANTgine: split `bind_onnx`, which the C++ initialiser fix revealed** [S, ★★]. The fixed
       `lang_units.py` (2026-11-30, owner: fix the scanner, re-baseline once) stops taking `::` in a trailing return
       type for a member initialiser list. At develop 9339520b it reads AccelerANTgine's oversized C/C++ functions
