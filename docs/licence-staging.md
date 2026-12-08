@@ -27,7 +27,7 @@ Licence texts are copied verbatim from the top of each tree. The build's rule pi
 - FFmpeg: `COPYING.GPLv2`, `COPYING.GPLv3`, `COPYING.LGPLv2.1`, `COPYING.LGPLv3`, `LICENSE.md`.
 - x264 and x265: `COPYING` each, the GPL v2 text.
 - dav1d: `COPYING`, the two-clause BSD text.
-- libvpl: `LICENSE`, the MIT text.
+- libvpl: `LICENSE`, the MIT text, and `third-party-programs.txt`: two third-party programs, Googletest (BSD-3-Clause) and OpenVINO Open Model Zoo. Shipped by owner decision, on branch `feat/libvpl-third-party-notice`.
 
 ## Licence identifiers as the build uses them
 
@@ -62,6 +62,7 @@ b327887de263238deaa80c34cdd2ff3e0ba1d35db585ce14a37ce3e74ee389e9  COPYING
 8bfa3fd2153a79c1db70593e0cfbfd7cb506ffde7eb75807dda557868af8dfdd  dav1d-1.4.1-git-archive.tar.gz
 libvpl-2.17.0/
 bf1cfac2e2792b6e1e995ce103d70796aecaf2ec7e4c5fe5474f7acec7b4a677  LICENSE
+e3c92992b1df02b467ac086d7d3730f4c1fc2c2a1f2c520657c4c9f2085305a3  third-party-programs.txt
 4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec  v2.17.0.tar.gz
 f7c3f4c59d5c728db79055456e3a9f2fd334a35bb14f6cdaa2bb33c603069180  libvpl-2.17.0-git-archive.tar.gz
 ```
@@ -73,4 +74,3 @@ f7c3f4c59d5c728db79055456e3a9f2fd334a35bb14f6cdaa2bb33c603069180  libvpl-2.17.0-
 3. Whether GPL parts may sit beside the MSVC runtime. The contract still lists this as open.
 4. Hub pages: the Windows FFmpeg rows reuse the Linux build flags, which omit `--enable-libdav1d` and `--enable-libvpl` (both set in `Build-FfmpegCodecs.ps1`). They cite `git.ffmpeg.org`, not the GitHub tarball the Windows build downloads. The FFmpeg rows do not name the Windows x264 source.
 5. x265 is also offered under a commercial licence. The build takes the GPL route.
-6. libvpl's top level also holds `third-party-programs.txt` (253 lines, two third-party programs: Googletest under BSD-3-Clause, and OpenVINO Open Model Zoo). The build's rule does not copy it; the staged archive still contains it.
