@@ -838,6 +838,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       endpoint returns a real model response, and any claimed NPU path is verified on supported
       hardware. Test the Windows image under its Windows container engine and record its
       Snapdragon device access separately. See [the current GenieX setup](docs/geniex-local-ai-setup.md).
+      **In source 2026-12-08, Linux part (CPU build):** GenieX CLI 0.12.2 is installed in the arm64 wrapper image
+      from a sha256-pinned release asset (`install-geniex-cli.sh`), with its licence record. Left: the arm64
+      rebuild, which must prove the `--version` format the installer expects (inferred from the binary, not
+      observed); the llama.cpp and ggml notice texts, which need an upstream pin; the owner's decision on the
+      full NPU build, which bundles Qualcomm QAIRT files; Windows ARM64; the Compose proof.
 ## Open — Linux image (all arches)
 
 - [b] **CON224 — run the GPU packages on the cards no hosted runner has** [M, ★★★]. Owner decision: the
@@ -1959,6 +1964,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `stage-ort-web.py` refuses a build without its receipt ([docs-sites.md](docs/docs-sites.md#staging-ort-web-for-an-app)).
       The media stage re-keys. Done when the next amd64 media build's web output passes `--verify-delivery` and the
       stager stages all four builds from it.
+      **In source 2026-12-08:** the stager also refuses an asyncify or jspi build without its runtime receipt,
+      and a cpu or jsep build whose receipt names one. The mutants `docs-site.ort-web-runtime-required` and
+      `docs-site.ort-web-core-no-runtime` hold both rules. Left: the amd64 media build above.
 
 - [ ] **CON202 — investigate locked detector failure on WSL gfx1036 with MIGraphX** [L, ★★★].
       On 2026-10-31 the cached Linux x64 `:latest-rocm` image digest
@@ -2178,6 +2186,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       pipeline or GPU support.
       These observations apply to the cached x64 digests only; inspect current image tags
       and ARM independently.
+      **In source 2026-12-08, CPU leg:** `06-packaging/smoke-onnxinference.sh` pushes real frames through the
+      enabled `onnxinference` element on the local amd64 `:latest`: 3 of 3 frames out. It proves model load and
+      frame flow, not tensor values. Left: the GPU vendor runs; AccelerANTgine's move to `onnxinference`
+      (consumer repo); the build-gate wiring, which waits for the chain run (owner decision 2026-12-08).
       **Consumer side, 2026-11-12:** AccelerANTgine keeps six exported `tensor_transform ! onnxruntime` pipeline
       builders that only two tests call, and its keep-or-delete answer waits on this row and CON185. On the
       day the elements arrive, its test that expects them missing skips, which the Linux no-skip rule fails.
@@ -3230,11 +3242,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
       pin hub commit `50f493435` from that branch and wait for #620; they conflict with develop until it merges.
       Done when #620 is merged and both consumer PRs merge on develop.
-- [ ] **CON344 — the Dockerfile asset-mirror boilerplate, consolidated at the image build** [M, ★]. The `esp`,
-      `package`, `slim` and `nvidia` stages repeat the `asset_mirror` secret and the test-runtimes cache mount.
-      `code-dupes.allow` carries `esp`/`package` and `esp`/`slim` as a deliberate exception (owner decision
-      2026-12-08). Docker has no include, and removing the bind mount alone did not clear the pair. Verify the
-      consolidation on the image build. Done when those pairs leave the allowlist.
 - [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (the owner rule "everything in the image" is superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. In source 2026-12-08 the install is the add-on `Dockerfile.esp`, built by `build-addon-image.sh --addon esp` (`docs/addon-images.md`); `CROSS_ESP_IMAGE=1` builds it in the chain.
@@ -3400,7 +3407,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 ## Monitoring, backups and the develop gates, 2026-12-02 and 03
 
-- [ ] **Saturday 2026-12-05: the first scheduled drift check and NAS backup** [S, ★★]. The drift check runs at 06:00 (Semaphore "Check for drift"), the NAS backup at 07:00 ("Back up to the NAS"). Done when the drift check reports no change, the backup bundle holds `prometheus.tar` and `loki.tar`, and its staging folder is gone.
 - [ ] **Who merged #509, #520, #521 and #523?** [S, ★]. They were merged from the shared account `Kataglyphis` between 23:14 and 23:23 UTC on 2026-12-02, while their checks were still open or red. Four sessions on that account deny it. Check the account's GitHub activity, then decide how sessions on a shared account may merge. Read 2026-12-07: each timeline shows a plain `merged` by `Kataglyphis`, no GitHub App and no auto-merge event; the public events feed no longer reaches that hour. Owner decision 2026-12-08: sessions on the shared account merge only with every check green, enforced by GitHub rules that the owner sets. Left: the owner reads the account's security log (github.com/settings/security-log) for the token or session that merged.
 - [x] **SSH access for the live checkout** [S, ★★]. `origin` on the Pi is `git@github.com`, and no key is set up there. Fetches run from the local hub clone instead. Done when the live checkout fetches from GitHub itself, or the owner keeps the local path. Owner decision 2026-12-08: the owner keeps the local path, so it is done.
 - [ ] **#364 fleet-health regression** [S]. The weekly run of 2026-12-07 (47788242800) reported 18 rows, so it stays open. Rows whose count fell or held (OrchestrANT's `high_critical_ids` 3 -> 1, OxidANT's `unsafe_blocks` 68 -> 66) still regress by design: a new member appeared. Left: the consumers fix the rows (OrchestrANT has nine, OmniAccelerANT three, OxidANT three, AccelerANTgine one, the fleet two shared facts).

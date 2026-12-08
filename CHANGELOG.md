@@ -19,6 +19,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — Stager runtime receipts, the onnxinference smoke, GenieX, and two closures
+
+- CON306: `stage-ort-web.py` refuses an asyncify or jspi build without its runtime receipt, and a cpu or jsep build whose receipt names one. Two mutants hold both rules.
+- CON198 (CPU leg): `06-packaging/smoke-onnxinference.sh` runs real frames through the enabled `onnxinference` element on the local amd64 image, 3 of 3 frames out. It is not in a build gate yet.
+- CON301 (Linux part): GenieX CLI 0.12.2, CPU build, sha256-pinned in the arm64 wrapper image, with its licence record and a static install test.
+- CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
+- The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
+
 ## 2026-12-08 — Live-site mutants run only the section that kills them
 
 - `test-check-live-site.sh` is 34 `_section_<name>` functions, picked with `-k <name>`. The unfiltered run is
