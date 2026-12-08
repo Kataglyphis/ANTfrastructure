@@ -374,6 +374,7 @@ _chain_run_build_loop() {
   local stage
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
     stage_enabled "${stage}" || continue
+    if cross_stage_is_per_arch "${stage}" && [ -z "$(cross_stage_applicable_arches "${stage}" "${TARGET_ARCHES}")" ]; then continue; fi
     if chain_arch_pipeline_takes "${stage}"; then continue; fi
     # Explicit || err per stage: set -e is off under run_parallel_arch_loop's `if !`.
     _chain_status_emit "${stage}" "running"
@@ -390,7 +391,7 @@ _chain_run_build_loop() {
           # Demote to sequential when PARALLEL_STAGES excludes this stage; later stages decide independently.
           _par_saved="${PARALLEL_ARCHS:-0}"
           _stage_parallel_allowed "${stage}" || PARALLEL_ARCHS=0
-          run_parallel_arch_loop _cross_per_arch_build "$(arch_loop_flag_prefix cross-loop-flags)" "${MAX_PARALLEL_ARCHS}" $(arch_list_to_words "${TARGET_ARCHES}") \
+          run_parallel_arch_loop _cross_per_arch_build "$(arch_loop_flag_prefix cross-loop-flags)" "${MAX_PARALLEL_ARCHS}" $(cross_stage_applicable_arches "${stage}" "${TARGET_ARCHES}") \
             || { _chain_status_emit "${stage}" "failed"; err "stage ${stage} failed for one or more arches"; }
           PARALLEL_ARCHS="${_par_saved}"
         else

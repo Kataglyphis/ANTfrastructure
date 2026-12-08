@@ -47,6 +47,8 @@ cross_stage_repo() {
   printf '%s' "${repo}"
 }
 cross_media_tag()             { printf '%s' "$(cross_stage_repo):cross-media$(cross_variant_infix)-${1}"; }
+# The riscv64 Flutter engine stage; cross_stage_tag refuses the arches it does not run on.
+cross_flutter_tag()           { printf '%s' "$(cross_stage_repo):cross-flutter-${1}"; }
 # The variant chain's GPU library layer between sdk and media.
 cross_gpu_tag()               { printf '%s' "$(cross_stage_repo):cross-toolchain$(cross_variant_infix)-${1}"; }
 # Android lacks the NDK off amd64, so a non-amd64 host tags -host<arch> rather than overwrite the amd64 artifact.

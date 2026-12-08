@@ -10,10 +10,15 @@ source "${TESTS_DIR}/test-harness.sh"
 log()  { printf '[INFO] %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*" >&2; }
 
-CROSS_STAGE_ORDER=(base compiler sdk media android runtime)
-declare -A _PARENT=( [compiler]=base [sdk]=compiler [media]=sdk [android]=media )
-cross_stage_parent()      { printf '%s' "${_PARENT[$1]:-}"; }
-cross_stage_is_per_arch() { case "$1" in sdk|media|android) return 0 ;; *) return 1 ;; esac; }
+CROSS_STAGE_ORDER=(base compiler sdk flutter media android runtime)
+declare -A _PARENT=( [compiler]=base [sdk]=compiler [flutter]=sdk [media]=sdk [android]=media )
+declare -A _PARENT_ARCH=( [riscv64/media]=flutter )
+cross_stage_parent() {
+  if [ -n "${2:-}" ] && [ -n "${_PARENT_ARCH[${2}/$1]+set}" ]; then printf '%s' "${_PARENT_ARCH[${2}/$1]}"; return 0; fi
+  printf '%s' "${_PARENT[$1]:-}"
+}
+cross_stage_is_per_arch() { case "$1" in sdk|flutter|media|android) return 0 ;; *) return 1 ;; esac; }
+cross_stage_applicable_arches() { arch_list_to_words "${2:-}"; }
 cross_stage_tag() {
   if cross_stage_is_per_arch "$1"; then printf 'repo/img:cross-%s-%s' "$1" "${2:-}"
   else printf 'repo/img:%s' "$1"; fi
@@ -121,6 +126,24 @@ t_assert_fails ancestry_assert_chain "media" "amd64"
 t_case "a partial run passes when every ancestor is current"
 RECORDED="repo/img@sha256:same"; CURRENT="repo/img@sha256:same"
 t_assert_ok ancestry_assert_chain "media" "amd64,arm64"
+
+# Links are labelled parent->child; media's riscv64 edge is flutter, amd64's is sdk.
+_link_count() { ancestry_assert_chain android "$1" 2>&1 | grep -c -F "$2"; }
+
+t_case "a riscv64 partial run from android walks media's flutter edge"
+RECORDED="repo/img@sha256:same"; CURRENT="repo/img@sha256:same"
+t_assert_eq "1" "$(_link_count riscv64 'flutter→media (riscv64)')"
+t_assert_eq "0" "$(_link_count riscv64 'sdk→media (riscv64)')"
+
+t_case "a stale riscv64 flutter link fails the walk and names that link"
+RECORDED="repo/img@sha256:old"; CURRENT="repo/img@sha256:new"
+t_assert_fails ancestry_assert_chain android riscv64
+t_assert_eq "1" "$(_link_count riscv64 'flutter→media (riscv64)')"
+
+t_case "an amd64 partial run from android keeps media on sdk"
+RECORDED="repo/img@sha256:same"; CURRENT="repo/img@sha256:same"
+t_assert_eq "1" "$(_link_count amd64 'sdk→media (amd64)')"
+t_assert_eq "0" "$(_link_count amd64 'flutter')"
 
 # XC3: run-id annotation + generation coherence
 t_case "ancestry_run_id_annotation emits the run-id annotation fragment"

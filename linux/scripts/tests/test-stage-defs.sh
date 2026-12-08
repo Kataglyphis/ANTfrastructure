@@ -156,4 +156,36 @@ _args=()
 ORT_WEB_REQUIRED=1 cross_stage_build_args _args compiler
 t_assert_rc 1 grep -F -q ORT_WEB_REQUIRED <<<"${_args[*]}"
 
+# riscv64 is the only arch the Flutter engine stage runs on; media on riscv64 sits on it.
+t_case "flutter is a riscv64-only stage: its tag resolves there and is refused on amd64 and arm64"
+t_assert_eq "example.io/repo:cross-flutter-riscv64" "$(cross_stage_tag flutter riscv64)"
+t_assert_fails cross_stage_tag flutter amd64
+t_assert_fails cross_stage_tag flutter arm64
+
+t_case "riscv64 media sits on flutter; amd64 and arm64 media keep sdk"
+t_assert_eq "sdk sdk flutter" "$(cross_stage_parent media amd64) $(cross_stage_parent media arm64) $(cross_stage_parent media riscv64)"
+
+t_case "cross_stage_applicable_arches keeps riscv64 for flutter and every arch for sdk"
+t_assert_eq "riscv64" "$(cross_stage_applicable_arches flutter amd64,arm64,riscv64)"
+t_assert_eq "" "$(cross_stage_applicable_arches flutter amd64,arm64)"
+t_assert_eq "amd64 arm64" "$(cross_stage_applicable_arches sdk amd64,arm64)"
+
+t_case "the graph validator accepts the real graph and refuses a per-arch edge to an unknown stage"
+t_assert_ok cross_stage_validate_graph
+t_assert_fails bash -c 'source "$1/platform.sh"; source "$1/build-helpers.sh"; source "$1/tag-naming.sh"; source "$1/stage-defs.sh"; CROSS_STAGE_PARENT_ARCH_MAP[riscv64/media]=ghost; cross_stage_validate_graph' _ "${TESTS_DIR}/../01-core"
+
+_graph_sub() {
+  bash -c 'set -u; CORE="$1"; LIB="$2"; source "$CORE/platform.sh"; source "$CORE/build-helpers.sh"; source "$CORE/tag-naming.sh"; source "$CORE/stage-defs.sh"; source "$LIB/lib-chain-arch-pipeline.sh"; stage_enabled() { return 0; }; eval "$3"' _ "${TESTS_DIR}/../01-core" "${TESTS_DIR}/.." "$1"
+}
+
+t_case "the per-arch pipeline lane for riscv64 runs flutter; the amd64 lane does not"
+t_assert_eq "sdk flutter media android" "$(_graph_sub 'TARGET_ARCHES=amd64,arm64,riscv64; _chain_arch_pipeline_stages riscv64 | paste -sd " " -')"
+t_assert_eq "sdk media android" "$(_graph_sub 'TARGET_ARCHES=amd64,arm64,riscv64; _chain_arch_pipeline_stages amd64 | paste -sd " " -')"
+t_assert_eq "sdk flutter media android" "$(_graph_sub 'TARGET_ARCHES=amd64,arm64,riscv64; _chain_arch_pipeline_stages | paste -sd " " -')"
+t_assert_eq "sdk media android" "$(_graph_sub 'TARGET_ARCHES=amd64,arm64; _chain_arch_pipeline_stages | paste -sd " " -')"
+
+t_case "a failed parent pull fails cross_stage_ensure_parent_available; a good pull passes"
+t_assert_fails _graph_sub 'log() { :; }; warn() { :; }; run() { return 1; }; cross_stage_ensure_parent_available runtime amd64'
+t_assert_ok _graph_sub 'log() { :; }; warn() { :; }; run() { return 0; }; cross_stage_ensure_parent_available runtime amd64'
+
 t_summary

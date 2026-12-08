@@ -28,10 +28,13 @@ _chain_pipeline_lists() {
   mapfile -t arches < <(arch_list_to_words "${TARGET_ARCHES}")
 }
 
+# The per-arch stages this chain runs; with <arch>, only those that arch runs.
 _chain_arch_pipeline_stages() {
   local stage
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
-    if stage_enabled "${stage}" && cross_stage_is_per_arch "${stage}"; then
+    if stage_enabled "${stage}" && cross_stage_is_per_arch "${stage}" \
+       && [ -n "$(cross_stage_applicable_arches "${stage}" "${TARGET_ARCHES}")" ]; then
+      if [ -n "${1:-}" ] && ! cross_stage_applies "${stage}" "$1"; then continue; fi
       printf '%s\n' "${stage}"
     fi
   done
@@ -113,7 +116,7 @@ _chain_lane_disk_guard() {
 _chain_arch_lane() {
   local arch="$1" stage
   local -a stages=()
-  mapfile -t stages < <(_chain_arch_pipeline_stages)
+  mapfile -t stages < <(_chain_arch_pipeline_stages "${arch}")
   for stage in "${stages[@]}"; do
     log "[arch-pipeline] arch=${arch} stage=${stage} start"
     cross_stage_run "${stage}" "${arch}" || { warn "[arch-pipeline] arch=${arch} stage=${stage} failed"; return 1; }
@@ -132,6 +135,7 @@ _chain_arch_pipeline_report() {
   for stage in "${stages[@]}"; do
     status=ok
     for arch in "${arches[@]}"; do
+      cross_stage_applies "${stage}" "${arch}" || continue
       [ -f "${state}/done.${stage}.${arch}" ] || status=failed
     done
     _chain_status_emit "${stage}" "${status}"

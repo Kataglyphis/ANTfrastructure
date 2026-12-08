@@ -18,7 +18,7 @@ LANES = (('default', 'amd64'), ('default', 'arm64'), ('default', 'riscv64'),
 def media_inputs(source: Path, output: Path, repo: str, variant: str, arch: str,
                  parent_stage: str, context: Path, reference: str) -> Json:
     assert (variant, arch) in LANES, 'Unreviewed WebGPU Media lane'
-    expected_parent = 'sdk' if variant == 'default' else 'gpu'
+    expected_parent = ('flutter' if arch == 'riscv64' else 'sdk') if variant == 'default' else 'gpu'
     assert parent_stage == expected_parent, 'Media parent stage differs from its variant'
     assert re.fullmatch(r'ant-local/webgpu-[a-z0-9][a-z0-9._/-]*', repo), 'Local Media candidate repository required'
     assert re.fullmatch(r'ant-local/webgpu-[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}', reference), 'Immutable local Media parent required'

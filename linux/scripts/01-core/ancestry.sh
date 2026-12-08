@@ -204,7 +204,7 @@ _ancestry_assert_branch() {
   local depth=0
 
   while [ -n "${child}" ]; do
-    parent="$(cross_stage_parent "${child}")"
+    parent="$(cross_stage_parent "${child}" "${arch}")"
     [ -z "${parent}" ] && break   # reached base: no parent to compare against
     _ANCESTRY_LINKS_FOUND=$((_ANCESTRY_LINKS_FOUND + 1))
 
@@ -232,14 +232,14 @@ ancestry_assert_chain() {
   local from_stage="$1" arches_csv="$2"
   local start_parent arch rc=0
 
-  start_parent="$(cross_stage_parent "${from_stage}")"
-  [ -z "${start_parent}" ] && return 0   # from base: no prior stages to verify
+  [ -z "$(cross_stage_parent "${from_stage}")" ] && return 0   # from base: no prior stages to verify
 
   log "[ancestry] verifying the ancestor chain feeding stage '${from_stage}' (arches: ${arches_csv})"
   _ANCESTRY_LINKS_CHECKED=0
   _ANCESTRY_LINKS_FOUND=0
 
-  for arch in $(arch_list_to_words "${arches_csv}"); do
+  for arch in $(cross_stage_applicable_arches "${from_stage}" "${arches_csv}"); do
+    start_parent="$(cross_stage_parent "${from_stage}" "${arch}")"
     _ancestry_assert_branch "${start_parent}" "${arch}" || rc=1
   done
 

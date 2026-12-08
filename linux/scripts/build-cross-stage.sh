@@ -22,8 +22,8 @@ Usage: build-cross-stage.sh --stage STAGE [--arch ARCH] [options]
 
 Build a single cross-lane stage by name using the declarative stage graph.
 
-Stages: base, compiler, sdk, media, android
-(Per-arch stages sdk/media/android require --arch.)
+Stages: base, compiler, sdk, flutter, media, android
+(Per-arch stages sdk/flutter/media/android require --arch; flutter builds only riscv64.)
 
 Options:
   --stage STAGE        Stage name to build (required)
