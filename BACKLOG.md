@@ -376,6 +376,13 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       2. The benchmark above and a convolution check against the index torch.
       3. Consumer locks outside the wrapper still take download.pytorch.org's torch.
       4. CON264's after numbers would mix the new baseline with the new BLAS; measure them apart.
+
+      **2026-12-08, owner:** measure torch 2.15.0 only, the version `versions.env` pins (`PYTORCH_VERSION`); the 2.14.1
+      reference is dropped. Thresholds: matmul at least 90 % of numpy's OpenBLAS on the same host, in float32 and
+      float64; convolutions within 5 % of the lock's torch, with matching outputs. The OpenBLAS switch is image-wide
+      and is accepted once TVM and LiteRT pass a runtime check on it. The cold amd64 chain run is not approved yet.
+      Windows and arm64 are out of scope until the owner says otherwise. The win-arm64 bundle stays on 2.14.1,
+      because upstream's torchvision 0.29.2 has no win_arm64 wheel.
 - [ ] **CON264 — the amd64 baseline is `x86-64-v3`: prepared, not built** [S, ★]. Owner 2026-11-12: raise
       it, tune `generic`, and build nothing until he says go. In the tree: the GCC default on the native,
       cross and Canadian paths, OpenCV's `CPU_BASELINE=AVX2` with its configure check, the smoke's
