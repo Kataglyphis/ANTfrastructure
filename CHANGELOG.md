@@ -27,7 +27,7 @@
 - `bench-torch-cpu.py` refuses a 1-minute load above 1.0; it was 0.5. Its guard test asserts the ceiling (`2b7c04a41`).
 - `gpu_source_profile_tests.py` drops the `json` import that ruff F401 flagged on develop (`f7df03ece`).
 
-## 2026-12-08 — Three completed backlog items: LAI-H2, CON308, SSH access for the live checkout
+## 2026-12-08 — Four closed backlog items: LAI-H2, CON281, CON308, SSH access for the live checkout
 
 - LAI-H2, GenAI builds with llguidance on Windows. Evidence: the `:winamd64` of 2026-11-25 (revision `58d00ec70`) was
   published through a smoke whose Base group expects `genai-guidance-schema-ok 7`. Arm64 evidence of 2026-12-07: the
@@ -43,6 +43,13 @@
 - SSH access for the live checkout. `origin` on the Pi is `git@github.com`, and no key is set up there; fetches run
   from the local hub clone instead. Done when the live checkout fetches from GitHub itself, or the owner keeps the
   local path. Owner decision 2026-12-08: the owner keeps the local path, so it is done.
+- CON281, GCC 16.2 segfaults on a module unit's `std::span<const unsigned int>` members [S, ★★]. Found
+  2026-11-19 by BeschleunigerBallett's x64 and arm64 GCC jobs (runs 44628923878, 44634321158): an internal
+  compiler error at the end of `GltfLoader.cpp`'s first mem-initializer list; clang builds the tree. Bisected
+  in the image under a 4 GB cgroup (one object, `-j1`): only the two `std::span<const unsigned int>` data
+  members bring it back, and smaller module graphs of the same shape compile. BB f7e9c7fc holds them as a
+  pointer and a count; `docs/failure-modes.md` has the entry. Closed 2026-12-08 by the owner: not reproducible, so no GCC report is filed. The pointer-and-count
+  workaround and its note in `docs/failure-modes.md` stay.
 
 ## 2026-12-08 — The media and package images ship the DEB scanner's dynsym module
 

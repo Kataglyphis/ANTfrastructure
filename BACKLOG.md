@@ -2464,13 +2464,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       [the report text](docs/failure-modes.md#gcc-bugzilla-report-text-con275) into GCC's Bugzilla (owner account),
       and drop the workaround once the image's GCC passes it.
 
-- [x] **CON281 — GCC 16.2 segfaults on a module unit's `std::span<const unsigned int>` members** [S, ★★]. Found
-      2026-11-19 by BeschleunigerBallett's x64 and arm64 GCC jobs (runs 44628923878, 44634321158): an internal
-      compiler error at the end of `GltfLoader.cpp`'s first mem-initializer list; clang builds the tree. Bisected
-      in the image under a 4 GB cgroup (one object, `-j1`): only the two `std::span<const unsigned int>` data
-      members bring it back, and smaller module graphs of the same shape compile. BB f7e9c7fc holds them as a
-      pointer and a count; `docs/failure-modes.md` has the entry. Closed 2026-12-08 by the owner: not reproducible, so no GCC report is filed. The pointer-and-count
-      workaround and its note in `docs/failure-modes.md` stay.
 
 - [ ] **CON282 — GNU `time` in the Linux image** [S, ★]. `/usr/bin/time` is missing on every arch, so a peak-RSS
       measurement inside the image needs a Python `getrusage(RUSAGE_CHILDREN)` wrapper (BB's I13 measurement,
