@@ -1876,6 +1876,8 @@ f7e9c7fc). To bisect on a small host, build one object with `ninja -j1 <object>`
 `--memory 4g --memory-swap 4g`, so an overrun kills the container only; a `ulimit -v` cap is no signal, since a
 module unit that includes `vulkan.hpp` parses at about 3.3 GB.
 
+**Reduction attempt: not reproduced.** The image's GCC 16.2.0 compiles this unit with exit 0. Its 21 module interfaces build in order first. The span-form trees 2b1c2b13 and 81e7d4d6 pass, and so does the fixed tree f7e9c7fc, which is the control. The flags were the Debug set, then AddressSanitizer, `-fno-exceptions` with `SPDLOG_NO_EXCEPTIONS` and `VULKAN_HPP_NO_EXCEPTIONS`, `-D_GLIBCXX_ASSERTIONS`, the stack-protector and CET flags, and `-std=gnu++23`. A repeat of 2b1c2b13 in a new directory also passes. Each build used a fresh directory under a 4 GB limit. With no crash there is nothing to reduce yet. Next: take the compile line of the failing object from its run log, and reproduce that exact build before reducing.
+
 ### UBSan calls `_mm_loadl_epi64` misaligned in a GCC module importer
 
 **Symptom.** GCC with `-fsanitize=alignment` reports `load of misaligned address ... for type '__m64_u', which
