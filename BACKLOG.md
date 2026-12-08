@@ -2520,6 +2520,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       linker scripts and the image has none. The fix is in the image, and only a rebuild proves it.
 
 - [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
+      **Local state 2026-12-08:** hold `f61227dac` sits on the local stack, nothing is pushed. The push waits for a green `develop` and the chain proof. The chain run starts when the BACKLOG's code items are done (owner rule, 2026-12-08). The installer keeps the peer's design with its own mirror, `flet-engine-mirror.py`, and `FLUTTER_SDK_FROM` is replaced by an artifact-source copy (owner decision, 2026-12-08).
       Owner decision 2026-12-07 lifts the block: Flutter main cross-builds a riscv64 Linux engine from
       x64 (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`; the tool side is #178711). Stable
       3.50.2 lacks it, and Google hosts no riscv64 artifacts. riscv64 uses main until stable holds it;
@@ -2534,7 +2535,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       riscv64 Flet is not exempt, and it is unproven until a chain run. The DEPS fetch exception is
       decided in docs/decisions.md; its row is `linux/scripts/engine-deps.allow`, read by
       `verify_engine_deps_pins.py`, which is not in preflight: nine CIPD entries are not tags (an owner
-      decision is open). Open too: `check_flutter`'s riscv64 arm now probes the SDK like the other arches
+      decision is open). Fixed locally in `a3891b3c7`: `check_flutter`'s riscv64 arm now probes the SDK like the other arches
       (commit pin, offline, RISC-V Dart SDK, ownership), unproven until a chain run. It calls
       `/opt/flutter/bin/flutter` by path: riscv64 gets no `/etc/profile.d/flutter.sh`.
       1. The engine build: a gclient checkout of the pinned commit (DEPS fixes the rest), and
@@ -3287,6 +3288,7 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
       pin hub commit `50f493435` from that branch and wait for #620; they conflict with develop until it merges.
       Done when #620 is merged and both consumer PRs merge on develop.
+- [ ] **CON346 — the live-site cost rows come from one host, not from CI** [S, ★]. `docs/scripts/mutation-costs.json` has the rows for `test-check-live-site.sh` as local measurements from one machine (PR #631). Done when a green CI round supplies them.
 - [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (the owner rule "everything in the image" is superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. In source 2026-12-08 the install is the add-on `Dockerfile.esp`, built by `build-addon-image.sh --addon esp` (`docs/addon-images.md`); `CROSS_ESP_IMAGE=1` builds it in the chain.
