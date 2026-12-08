@@ -163,6 +163,9 @@ app that ships the model carry them out.
 | image and text | Phi-4-multimodal-instruct or Qwen3-VL-4B | MIT, Apache-2.0 |
 
 German and English are required, which is why the chat and embedding models are multilingual.
+
+The image's GenAI (0.19, checked 2026-12-08) has a Whisper model builder, so the speech row needs no new runtime
+to export. The app's microphone path still needs the export, the package and the app's capture.
 Each licence and each model's support in the pinned GenAI release is checked before its export.
 The two embedding models are BERT and XLM-Roberta, which the model builder of GenAI 0.17 does not
 export, so today they reach an app through an endpoint only.
