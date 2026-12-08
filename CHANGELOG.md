@@ -19,6 +19,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — WebKit for Playwright in the image (CON312)
+
+- `install-playwright-browsers.sh` installs Playwright's WebKit build for Ubuntu 26.04 (revision 2388, pinned with
+  its SHA-256s in `tool-pins.env`) beside Firefox; `playwright install-deps webkit` puts the distro GStreamer beside
+  the image's own GStreamer. The contract row `playwright` launches WebKit too.
+- Proof: the installer ran unmodified in a container from `:latest` on amd64 with live downloads; WebKit and Firefox
+  each rendered a page. `test-install-playwright-browsers.sh` covers the WebKit asset names, the unpacking and a
+  wheel that wants another revision (20 assertions).
+
 ## 2026-12-07 — The Linux images build Flet's desktop and web client on FLUTTER_VERSION (CON102)
 
 - `06-packaging/install-flet-client.sh` builds Flet's `client/` at `FLET_BUILD_VERSION` in the package stage,

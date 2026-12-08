@@ -504,7 +504,7 @@ import os
 from playwright.sync_api import sync_playwright
 out = []
 with sync_playwright() as p:
-    for name in ("chromium", "firefox"):
+    for name in ("chromium", "firefox", "webkit"):
         try:
             kw = {"executable_path": os.environ["CHROME_EXECUTABLE"]} if name == "chromium" else {}
             browser = getattr(p, name).launch(**kw)
@@ -586,7 +586,7 @@ _consumer_image_tool_want() {
     slangc)       printf '%s wgsl=yes' "$(_rt_versions_env_pin SLANG_VERSION)" ;;
     vulkan-dev)   _v="$(_rt_versions_env_pin VULKAN_VERSION)"; printf '%s pc=ours compile=yes' "${_v%.*}" ;;
     googletest)   printf '%s configure=yes' "$(_rt_tool_pin GOOGLETEST_VERSION)" ;;
-    playwright)   printf '%s chromium=pw-42 firefox=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
+    playwright)   printf '%s chromium=pw-42 firefox=pw-42 webkit=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
     appimage-inspect) printf 'list=yes refuse=yes extract=yes' ;;
     libsecret)    printf 'yes' ;;
     mingw)        printf 'pe=yes rust-std=yes' ;;

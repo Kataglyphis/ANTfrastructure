@@ -720,7 +720,7 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `slangc` | `$SLANGC`, compiling a compute shader to WGSL (CON287) | `SLANG_VERSION`, `SLANG_SOURCE_COMMIT` | all |
 | `vulkan-dev` | `pkg-config vulkan` from the SDK under `/opt/vulkan`, not Ubuntu's, and a `vulkan.h` program linked with its flags (CON176) | `VULKAN_VERSION` | all |
 | `googletest` | `$GOOGLETEST_SOURCE_DIR`, configured offline through `FetchContent` (CON335) | `GOOGLETEST_VERSION` | all |
-| `playwright` | Playwright for Python, rendering a page in Chromium and Firefox (CON137, CON312) | `PY_PLAYWRIGHT_VERSION`, `PLAYWRIGHT_FIREFOX_*` | amd64, arm64 |
+| `playwright` | Playwright for Python, rendering a page in Chromium, Firefox and WebKit (CON137, CON312) | `PY_PLAYWRIGHT_VERSION`, `PLAYWRIGHT_FIREFOX_*`, `PLAYWRIGHT_WEBKIT_*` | amd64, arm64 |
 | `appimage-inspect` | `unsquashfs` and `appimage-inspect` (CON214) | `squashfs-tools` from Ubuntu | all |
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE built by `x86_64-w64-mingw32-gcc`, and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
@@ -802,21 +802,22 @@ appimage-inspect extract MyApp.AppImage ./out 2048
 
 It is a structural check, not a malware scan. An extracted binary is still untrusted.
 
-### Playwright runs Chromium and Firefox
+### Playwright runs Chromium, Firefox and WebKit
 
 `/opt/venv` carries Playwright for Python at `PY_PLAYWRIGHT_VERSION` on amd64 and arm64.
 Chromium is the image's Chrome for Testing: pass `executable_path=os.environ["CHROME_EXECUTABLE"]`
-([§ Browser tests](#browser-tests-run-in-chrome-for-testing)). Firefox is Playwright's own build,
-installed by `install-playwright-browsers.sh` into `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`,
+([§ Browser tests](#browser-tests-run-in-chrome-for-testing)). Firefox and WebKit are Playwright's own
+builds, installed by `install-playwright-browsers.sh` into `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright`,
 readable by every user:
 
-- The revision is the one the wheel's `browsers.json` names. The step fails if
-  `PLAYWRIGHT_FIREFOX_REVISION` differs, so a Playwright bump must re-pin the revision and both
-  `PLAYWRIGHT_FIREFOX_LINUX_{X64,ARM64}_SHA256`.
-- Its system libraries come from `playwright install-deps firefox`, Playwright's own list for
-  Ubuntu 26.04.
-- **WebKit is not shipped.** Its Ubuntu 26.04 dependencies include the distro GStreamer runtime,
-  which the image purges in favour of its own build. Shipping it is an owner decision (BACKLOG CON312).
+- The revisions are the ones the wheel's `browsers.json` names. The step fails if
+  `PLAYWRIGHT_FIREFOX_REVISION` or `PLAYWRIGHT_WEBKIT_REVISION` differs, so a Playwright bump must re-pin
+  each revision and its `PLAYWRIGHT_{FIREFOX,WEBKIT}_LINUX_{X64,ARM64}_SHA256`.
+- WebKit is Playwright's build for Ubuntu 26.04 (`webkit-ubuntu-26.04.zip`), so it links the distro's own
+  libraries and needs no 24.04 compatibility set. Its launcher is `pw_run.sh`.
+- The system libraries come from `playwright install-deps firefox` and `playwright install-deps webkit`,
+  Playwright's lists for Ubuntu 26.04. WebKit's list includes the distro GStreamer runtime and plugins,
+  installed beside the image's own GStreamer in `/opt/gstreamer` (the owner's decision of 2026-12-08).
 
 riscv64 has neither the wheel nor a browser; `/opt/ms-playwright/.playwright-off` says why.
 
