@@ -3058,9 +3058,9 @@ original release commit; an unchanged commit with a new version refuses.
 
 `Invoke-OrtSourceClone` first uses the existing three-attempt Microsoft tag clone.
 If that clone fails, it fetches the exact commit from our mirror
-(`ONNXRUNTIME_MIRROR_REPO`, from `tool-pins.env`), then from `ROCm/onnxruntime`,
-checks it out detached and initializes the recursively pinned submodules at depth one
-([our mirrors](onnxruntime-single-source.md#our-mirrors)).
+(`ONNXRUNTIME_MIRROR_REPO`, from `tool-pins.env`), then from `ROCm/onnxruntime`
+([our mirrors](onnxruntime-single-source.md#our-mirrors)). It checks the commit out
+detached and initializes the recursively pinned submodules at depth one.
 The full HEAD commit and `VERSION_NUMBER` must match before any patch or build.
 A successful primary clone with a mismatched identity refuses immediately;
 the fallback cannot override that failure. Fetch, checkout and submodule failures
