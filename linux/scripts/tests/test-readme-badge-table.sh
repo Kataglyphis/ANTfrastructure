@@ -184,6 +184,24 @@ _section_extra() {
   t_assert_contains "$(_gen "${d}" 2>&1)" "extra[0] needs a path and a label"
 }
 
+# An endpoint badge reads a JSON file the repository publishes, so its image is shields' endpoint, not a workflow's.
+_section_endpoints() {
+  local d url
+  url='https://raw.githubusercontent.com/o/r/gh-pages/badges/web.json'
+  t_case "an endpoint badge names its json and its link, in the group it is given"
+  d="$(_repo)"
+  _json "${d}" '{"endpoints": [{"url": "'"${url}"'", "label": "Web", "group": "Release", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}]}'
+  t_assert_contains "$(_row "${d}" Release)" '<a href="https://github.com/o/r/actions/workflows/on-request.yml"><img alt="Web" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fgh-pages%2Fbadges%2Fweb.json&amp;style=flat-square">'
+  t_assert_eq "" "$(_row "${d}" Tools)" "no other row"
+
+  t_case "an endpoint without an https url or a label is refused"
+  _json "${d}" '{"endpoints": [{"url": "http://insecure/x.json", "label": "Web"}]}'
+  t_assert_rc 2 _gen "${d}"
+  t_assert_contains "$(_gen "${d}" 2>&1)" "endpoints[0] needs an https url and a label"
+  _json "${d}" '{"endpoints": [{"url": "'"${url}"'"}]}'
+  t_assert_rc 2 _gen "${d}"
+}
+
 _section_order() {
   local d out
   t_case "a group keeps the rule table's order, then the file name, run after run"
@@ -306,6 +324,6 @@ _section_gate() {
   t_assert_rc 0 "${PY}" "${GATE}" --root "${d}"
 }
 
-t_sections _section_group _section_label _section_override _section_extra _section_order _section_check \
+t_sections _section_group _section_label _section_override _section_extra _section_endpoints _section_order _section_check \
   _section_markers _section_gate -- "$@"
 t_summary
