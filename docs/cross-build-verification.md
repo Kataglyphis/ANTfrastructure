@@ -503,6 +503,12 @@ These validate a built/pulled image and also run during the build to fail fast:
   numpy/torch/torchvision/PIL/cv2/contourpy (+ torch↔numpy ABI bridge) from
   `/opt/venv` (class 5). Wired into the `wrapper-smoke` target's smoke set (`validate-compilers.sh`, `smoke-media.sh`, `smoke-torch-venv.sh`, `smoke-cross-all-arches.sh`); skips cleanly if no venv.
   Run standalone: `VENV=/opt/venv smoke-torch-venv.sh`.
+- **GStreamer `onnxinference` frames** — `06-packaging/smoke-onnxinference.sh`.
+  It checks that the `onnx` plugin loads and the element registers.
+  Then real frames run through a CPU pipeline over a tiny model.
+  No build stage runs it yet. Run it against an image:
+  `nerdctl run --rm --pull never -v <repo>/linux/scripts/06-packaging:/smoke:ro <image> bash /smoke/smoke-onnxinference.sh`.
+  It does not cover GPU execution providers or a consumer's own model.
 - **Runtime-image boot + functional smoke** — `06-packaging/smoke-runtime-image.sh
   <image> <arch>`, run per-arch by `build-runtime-manifest.sh` against the freshly
   built wrapper. Boots the actual published image and, under **binfmt/qemu for the
