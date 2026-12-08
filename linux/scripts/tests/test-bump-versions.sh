@@ -759,6 +759,93 @@ t_assert_contains "${_out}" "moved ('${_d40}', {'LIBVPX_MESON_GSTREAMER_VERSION'
   "a new GStreamer version takes its wrap's branch head, records the version and hashes that archive"
 t_assert_contains "${_out}" "raised GStreamer 1.30.0's vpx.wrap moved libvpx to https://gitlab.example/libvpx.git" "a wrap naming another repository refuses"
 
+t_case "the ORT source commits follow ONNXRUNTIME_VERSION and GENAI_VERSION, and the Dawn tag follows deps.txt, in the same call (offline, CON305)"
+_out="$(_bv_offline <<'PY'
+pins = {"ONNXRUNTIME_VERSION": "v1.31.2", "ONNXRUNTIME_GENAI_VERSION": "v0.19.1"}
+bv.read_env = lambda: pins
+pulled = []
+bv.ls_remote_tag_commit = lambda repo, tag: pulled.append((repo, tag)) or "e" * 40
+print("ort", bv.spec_onnxruntime_windows_commit("a" * 40))
+print("genai", bv.spec_onnxruntime_genai_windows_commit("b" * 40))
+fetched = []
+deps = "dawn;https://github.com/google/dawn/archive/refs/tags/v20260920.100000.zip;" + "5" * 40 + "\n"
+def get_text(url):
+    fetched.append(url)
+    return deps
+bv.http_text = get_text
+hashed = []
+bv.sha256_of_url_checked = lambda *args: hashed.append(args) or "6" * 64
+bv.WRITE_MODE = False
+print("dawn report", bv.spec_ort_webgpu_dawn("v20260916.214021"))
+bv.WRITE_MODE = True
+print("dawn bump", bv.spec_ort_webgpu_dawn("v20260916.214021"))
+print("dawn same", bv.spec_ort_webgpu_dawn("v20260920.100000"))
+print("hashed", hashed)
+print("fetched", fetched)
+print("pulled", pulled)
+deps = "dawn;https://example.invalid/dawn.zip;" + "5" * 40 + "\n"
+try:
+    bv.spec_ort_webgpu_dawn("v20260916.214021")
+except RuntimeError as e:
+    print("raised", e)
+deps = "onnx;x;y\n"
+try:
+    bv.spec_ort_webgpu_dawn("v20260916.214021")
+except RuntimeError as e:
+    print("raised", e)
+PY
+)"
+_e40="$(printf 'e%.0s' {1..40})"; _5_40="$(printf '5%.0s' {1..40})"; _6_64="$(printf '6%.0s' {1..64})"
+t_assert_contains "${_out}" "ort ('${_e40}', {})" "the release's peeled tag is ONNXRUNTIME_WINDOWS_SOURCE_COMMIT"
+t_assert_contains "${_out}" "genai ('${_e40}', {})" "and the GenAI tag's peeled commit is ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT"
+t_assert_contains "${_out}" "pulled [('microsoft/onnxruntime', 'v1.31.2'), ('microsoft/onnxruntime-genai', 'v0.19.1')]" "each reads the tag the pin files name, after Renovate wrote it"
+t_assert_contains "${_out}" "dawn report ('v20260920.100000', {})" "a report run hashes no Dawn archive"
+t_assert_contains "${_out}" "dawn bump ('v20260920.100000', {'ORT_WEBGPU_WINDOWS_DAWN_SHA256': '${_6_64}'})" "--write pins the archive's SHA256 once its tag moves"
+t_assert_contains "${_out}" "dawn same ('v20260920.100000', {})" "an unmoved Dawn tag drags no hash"
+t_assert_contains "${_out}" "hashed [('https://github.com/google/dawn/archive/refs/tags/v20260920.100000.zip', 'sha1', '${_5_40}')]" "the archive is checked against deps.txt's SHA1"
+t_assert_contains "${_out}" "fetched ['https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.2/cmake/deps.txt'" "the dawn row is read from ORT's deps.txt at the release tag"
+t_assert_contains "${_out}" "raised ORT's deps.txt dawn row names https://example.invalid/dawn.zip, not a google/dawn tag archive" "a dawn row naming another archive refuses"
+t_assert_contains "${_out}" "raised ORT's cmake/deps.txt has 0 dawn row(s), not one name;url;sha1 row" "a deps.txt without a dawn row refuses"
+
+t_case "ORT_DNNL_WINDOWS_VERSION is the DNNL_TAG of ORT's dnnl.cmake at the release tag, and its commit follows the tag (offline, CON305)"
+_out="$(_bv_offline <<'PY'
+bv.read_env = lambda: {"ONNXRUNTIME_VERSION": "v1.31.2"}
+urls = []
+cmake = 'set(DNNL_URL https://github.com/oneapi-src/onednn.git)\nset(DNNL_TAG v3.1.0)\n'
+def http_text(url):
+    urls.append(url)
+    return cmake
+bv.http_text = http_text
+asked = []
+bv.ls_remote_tag_commit = lambda repo, tag: asked.append((repo, tag)) or "f" * 40
+bv.WRITE_MODE = False
+print("dnnl report", bv.spec_ort_dnnl("v3.0.1"))
+bv.WRITE_MODE = True
+print("dnnl bump", bv.spec_ort_dnnl("v3.0.1"))
+print("dnnl same", bv.spec_ort_dnnl("v3.1.0"))
+print("urls", urls)
+print("asked", asked)
+cmake = 'set(DNNL_URL https://example.invalid/onednn.git)\nset(DNNL_TAG v3.1.0)\n'
+try:
+    bv.spec_ort_dnnl("v3.0.1")
+except RuntimeError as e:
+    print("raised", e)
+cmake = 'set(DNNL_URL https://github.com/oneapi-src/onednn.git)\n'
+try:
+    bv.spec_ort_dnnl("v3.0.1")
+except RuntimeError as e:
+    print("raised", e)
+PY
+)"
+_f40="$(printf 'f%.0s' {1..40})"
+t_assert_contains "${_out}" "dnnl report ('v3.1.0', {})" "a report run names the tag and clones nothing"
+t_assert_contains "${_out}" "dnnl bump ('v3.1.0', {'ORT_DNNL_WINDOWS_COMMIT': '${_f40}'})" "--write takes the commit of the new DNNL_TAG from oneapi-src/onednn"
+t_assert_contains "${_out}" "dnnl same ('v3.1.0', {})" "an unmoved DNNL_TAG drags no commit"
+t_assert_contains "${_out}" "urls ['https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.2/cmake/external/dnnl.cmake'" "the tag is read from ORT's dnnl.cmake at the release tag"
+t_assert_contains "${_out}" "asked [('oneapi-src/onednn', 'v3.1.0')" "the commit is that tag's on the repository ORT clones"
+t_assert_contains "${_out}" "raised ORT's cmake/external/dnnl.cmake does not clone https://github.com/oneapi-src/onednn.git" "a DNNL_URL on another repository refuses"
+t_assert_contains "${_out}" "raised ORT's cmake/external/dnnl.cmake names no DNNL_TAG" "a dnnl.cmake without a DNNL_TAG refuses"
+
 t_case "OPENSSL_WINDOWS_VERSION takes slproweb's newest full x64 installer and both SHA256 (offline)"
 _out="$(_bv_offline <<'PY'
 row = lambda arch, v, sha, **kw: {"arch": arch, "bits": 64, "light": False, "installer": "exe", "subver": "", "basever": v, "sha256": sha, **kw}

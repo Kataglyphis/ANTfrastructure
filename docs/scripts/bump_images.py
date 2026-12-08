@@ -142,6 +142,45 @@ def spec_ort_webgpu_dxc(cur: str) -> SpecResult:
     return tag, extras
 
 
+ORT_RAW = "https://raw.githubusercontent.com/microsoft/onnxruntime/{tag}/"
+
+
+def ort_dawn_row(deps_txt: str) -> tuple[str, str]:
+    """ORT's cmake/deps.txt `dawn;<url>;<sha1>` row: (archive URL, the SHA1 ORT verifies the archive with)."""
+    rows = [line.split(";") for line in deps_txt.splitlines() if line.startswith("dawn;")]
+    if len(rows) != 1 or len(rows[0]) != 3:
+        raise RuntimeError(f"ORT's cmake/deps.txt has {len(rows)} dawn row(s), not one name;url;sha1 row")
+    return rows[0][1], rows[0][2]
+
+
+def spec_ort_webgpu_dawn(cur: str) -> SpecResult:
+    """The Dawn tag ORT's deps.txt names at ONNXRUNTIME_VERSION; the archive's SHA256 moves with it, checked against deps.txt's SHA1 (CON305)."""
+    url, sha1 = ort_dawn_row(bv.http_text(ORT_RAW.format(tag=bv.read_env()["ONNXRUNTIME_VERSION"]) + "cmake/deps.txt"))
+    m = re.fullmatch(r"https://github\.com/google/dawn/archive/refs/tags/(v[0-9.]+)\.zip", url)
+    if not m:
+        raise RuntimeError(f"ORT's deps.txt dawn row names {url}, not a google/dawn tag archive")
+    tag = m.group(1)
+    extras = {}
+    if tag != cur and bv.WRITE_MODE:
+        extras["ORT_WEBGPU_WINDOWS_DAWN_SHA256"] = bv.sha256_of_url_checked(url, "sha1", sha1)
+    return tag, extras
+
+
+def spec_ort_dnnl(cur: str) -> SpecResult:
+    """The oneDNN tag ORT's cmake/external/dnnl.cmake clones at ONNXRUNTIME_VERSION; that tag's commit moves with it (CON305)."""
+    text = bv.http_text(ORT_RAW.format(tag=bv.read_env()["ONNXRUNTIME_VERSION"]) + "cmake/external/dnnl.cmake")
+    clone = re.search(r"^set\(DNNL_URL (\S+)\)$", text, re.M)
+    if not clone or clone.group(1) != "https://github.com/oneapi-src/onednn.git":
+        raise RuntimeError("ORT's cmake/external/dnnl.cmake does not clone https://github.com/oneapi-src/onednn.git")
+    tag = re.search(r"^set\(DNNL_TAG (\S+)\)$", text, re.M)
+    if not tag:
+        raise RuntimeError("ORT's cmake/external/dnnl.cmake names no DNNL_TAG")
+    extras = {}
+    if tag.group(1) != cur and bv.WRITE_MODE:
+        extras["ORT_DNNL_WINDOWS_COMMIT"] = bv.ls_remote_tag_commit("oneapi-src/onednn", tag.group(1))
+    return tag.group(1), extras
+
+
 def _asset_pins(repo: str, tag: str, pairs: Sequence[tuple[str, str]],
                 sums: tuple[str, ...] = ()) -> dict[str, str]:
     return {key: bv.asset_sha256(repo, tag, asset, sums=sums) for key, asset in pairs}

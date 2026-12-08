@@ -454,6 +454,16 @@ def spec_slang_commit(cur: str) -> SpecResult:
     return bv.ls_remote_tag_commit("shader-slang/slang", f"v{bv.read_env()['SLANG_VERSION']}"), {}
 
 
+def spec_onnxruntime_windows_commit(cur: str) -> SpecResult:
+    """ONNXRUNTIME_VERSION's peeled tag on microsoft/onnxruntime, the commit the Windows source build checks out (CON305)."""
+    return bv.ls_remote_tag_commit("microsoft/onnxruntime", bv.read_env()["ONNXRUNTIME_VERSION"]), {}
+
+
+def spec_onnxruntime_genai_windows_commit(cur: str) -> SpecResult:
+    """ONNXRUNTIME_GENAI_VERSION's peeled tag on microsoft/onnxruntime-genai, the commit the Windows source build checks out (CON305)."""
+    return bv.ls_remote_tag_commit("microsoft/onnxruntime-genai", bv.read_env()["ONNXRUNTIME_GENAI_VERSION"]), {}
+
+
 def spec_flutter(cur: str) -> SpecResult:
     # GitHub's "latest release" is stale; flutter_infra_release is the authoritative stable pointer.
     data = bv.http_json("https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json")
