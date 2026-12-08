@@ -122,6 +122,11 @@
   `default-handoff-sdk-parent` mutant changes.
 - Not proven: no engine build and no chain run. The riscv64 default Media no longer waits for a flutter parent proof.
 
+## 2026-12-08 — the engine fetch exception is decided (CON70)
+
+- **Unproven:** `flutter-owner` on riscv64. The engine stage leaves `/opt/flutter` root-owned. The `dart-tool` exemption assumes no riscv64 SDK, so a chain run may read it STALE.
+- Decision `CON70` in `docs/decisions.md`: the engine's fetch is the one exception to the sha256 rule. Git dependencies stay pinned by commit hash and CIPD packages by tag. The exception row is not in a gate yet, because the network-fetch gate that decision names is not in this repo. No row was added.
+
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 
 - `stage-defs.sh`: `flutter` joins the default chain after `sdk` and runs on riscv64 only (`CROSS_STAGE_ARCHES`).

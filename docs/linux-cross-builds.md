@@ -1477,7 +1477,8 @@ Compilers:
 Supply chain:
 
 - Every network fetch is verified. `download_verified_file` is the default, `download_file` needs
-  a reason, and the sha256 sits in `versions.env`.
+  a reason, and the sha256 sits in `versions.env`. The riscv64 Flutter engine's DEPS fetch is the one
+  exception: [the riscv64 Flutter engine](consumer-image-contract.md#the-riscv64-flutter-engine).
 - Python build executors are anything that runs code at build time or rewrites shipped binaries.
   They are pinned through the `PY_*_VERSION` family and bumped together, deliberately, with a real
   build. Never let an install site float back to `-U pkg`.

@@ -1965,6 +1965,11 @@ Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes th
 - `smoke-riscv64-flutter.sh` checks the layout only. It checks the pin, each zip and the riscv64
   ELF of the Dart SDK's `bin/dart`. It runs no riscv64 binary.
 - The chain builds it on riscv64 only, beside `media` on `sdk`: riscv64 media keeps `sdk` as its parent, as amd64 and arm64 do. The local default handoff does not refuse riscv64 Media and checks no flutter parent proof. No chain run has built it. See BACKLOG CON70. No engine build has run.
+- The engine's fetch is the one exception to the sha256 rule (see [decisions](decisions.md)): git dependencies
+  stay pinned by commit hash and CIPD packages by tag. The exception row is not in a gate yet; see
+  the CHANGELOG.
+- The stage leaves `/opt/flutter` root-owned, so `flutter-owner` (asserted on riscv64) is unproven
+  until a chain run. The `dart-tool` exemption assumes no riscv64 SDK; a chain run may read it STALE.
 
 ## DeepStream in `:latest-nvidia`
 
