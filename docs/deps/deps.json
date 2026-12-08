@@ -704,6 +704,18 @@
               }
             },
             {
+              "name": "GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs)",
+              "var": "UBUNTU_VERSION",
+              "url": "https://www.gtk.org/",
+              "license": "LGPLv2.1+",
+              "spdx": "LGPL-2.1-or-later",
+              "source": {
+                "kind": "distro-archive",
+                "url": "https://archive.ubuntu.com/ubuntu/",
+                "note": "Unmodified Ubuntu package libgtk-3-0t64. Source: `apt-get source libgtk-3-0t64` on the matching release. Bundles copy it with the licence texts its copyright names (docs/python-app-bundles.md)."
+              }
+            },
+            {
               "name": "Flet's CPython for Android (amd64 image)",
               "var": "FLET_PYTHON_VERSION",
               "url": "https://github.com/flet-dev/python-build",
@@ -943,6 +955,13 @@
                 "ref_var": "PY_PLAYWRIGHT_VERSION",
                 "note": "browser_patches/firefox/UPSTREAM_CONFIG.sh at the release tag names the Firefox commit; the directory holds Playwright's patches on it."
               }
+            },
+            {
+              "name": "GenieX CLI (Linux arm64 CPU build)",
+              "var": "GENIEX_VERSION",
+              "url": "https://github.com/qualcomm/GenieX",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
             }
           ]
         },

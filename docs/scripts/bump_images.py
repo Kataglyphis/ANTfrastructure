@@ -247,6 +247,17 @@ def spec_slang(cur: str) -> SpecResult:
     return v, (slang_pins(v) if v != cur and bv.WRITE_MODE else {})
 
 
+def geniex_pins(v: str) -> dict[str, str]:
+    asset = f"geniex-cli-linux-arm64-cpu-v{v}.tar.gz"
+    return bv._asset_pins("qualcomm/GenieX", f"v{v}", [("GENIEX_LINUX_ARM64_CPU_SHA256", asset)],
+                          sums=(f"{asset}.sha256",))
+
+
+def spec_geniex(cur: str) -> SpecResult:
+    v = bv.gh_latest("qualcomm/GenieX").lstrip("v")
+    return v, (geniex_pins(v) if v != cur and bv.WRITE_MODE else {})
+
+
 def googletest_pins(v: str) -> dict[str, str]:
     return bv._asset_pins("google/googletest", f"v{v}", [("GOOGLETEST_SHA256", f"googletest-{v}.tar.gz")])
 
