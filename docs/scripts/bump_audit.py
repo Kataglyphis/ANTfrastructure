@@ -5,7 +5,6 @@ from pathlib import Path
 
 import bump_versions as bv  # tests patch names on bump_versions; every call reads them through it
 
-
 # SHA pins no spec refreshes, each for a stated reason; a *_URL-paired pin needs no entry (url_paired_sha_keys).
 SHA_PAIR_EXEMPT = {
     # Slaved to the DirectML nuget ORT's packages.config names; a mismatch is the signal to re-read its licence.

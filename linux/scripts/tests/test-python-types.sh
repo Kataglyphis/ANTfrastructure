@@ -42,9 +42,9 @@ _set_sibling_client() {
 }
 
 _assert_clean_quality() {
-  t_assert_contains "$1" "ty quality gate: clean (160 files)"
+  t_assert_contains "$1" "ty quality gate: clean (162 files)"
   t_assert_contains "$1" "ty Windows gate: clean (1 files)"
-  t_assert_contains "$1" "Linux Python report: clean (160 files)"
+  t_assert_contains "$1" "Linux Python report: clean (162 files)"
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
@@ -54,6 +54,8 @@ _set_answer "${ROOT}/docs/scripts/subject.py" 42
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_tools.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_fetch.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_images.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_audit.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_specs_esp.py"
 printf 'from sphinx_kataglyphis import value\nRESULT: int = value()\n' > "${ROOT}/docs/conf.py"
 _set_answer "${ROOT}/windows/scripts/subject.py" 42
 _set_answer "${ROOT}/linux/scripts/verify_subject.py" 42
@@ -235,9 +237,9 @@ t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-private-returns-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-parameters-returns-gate.txt"
-  t_assert_contains "${out}" "Ruff signature annotation gate: clean (167 files)"
-  t_assert_contains "${out}" "Ruff private return gate: clean (167 files)"
-  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (154 files)"
+  t_assert_contains "${out}" "Ruff signature annotation gate: clean (169 files)"
+  t_assert_contains "${out}" "Ruff private return gate: clean (169 files)"
+  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (156 files)"
 
 for sibling in "${sibling_clients[@]}"; do
   _set_answer "${ROOT}/${sibling%%:*}" 42

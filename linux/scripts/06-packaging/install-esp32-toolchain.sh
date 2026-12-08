@@ -7,6 +7,7 @@ set -euo pipefail
 : "${IDF_TOOLS_PATH:=/opt/esp-idf-tools}"
 : "${ESP_WHO_DIR:=/opt/esp-who}"
 : "${TR_CORE_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../01-core" 2>/dev/null && pwd || echo /opt/scripts/core)}"
+: "${TOOL_PINS_ENV:=${TR_CORE_DIR}/tool-pins.env}"
 export IDF_PATH IDF_TOOLS_PATH
 
 esp_die() { printf 'install-esp32-toolchain: ERROR: %s\n' "$*" >&2; exit 1; }
