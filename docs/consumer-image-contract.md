@@ -1937,6 +1937,9 @@ and arm64:
   says so: build riscv64 on `FLUTTER_VERSION` and delete both keys.
 - Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
   `FLET_VIEW_PATH` set connected on Impeller.
+- An app bundle carries this client when its `packaging/app.json` sets `flet_client`
+  ([python-app-bundles.md](python-app-bundles.md#the-consumers-side-packagingappjson)). The image's
+  `licenses/` beside the client holds Flet's LICENSE and Flutter's NOTICES.Z, with a sha256 manifest.
 
 ## The riscv64 Flutter engine
 
@@ -1952,9 +1955,7 @@ Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes th
   flutter tool reads. The SDK goes to `/opt/flutter`, with its `.git`.
 - `smoke-riscv64-flutter.sh` checks the layout only. It checks the pin, each zip and the riscv64
   ELF of the Dart SDK's `bin/dart`. It runs no riscv64 binary.
-- The chain builds it on riscv64 only, between `sdk` and `media`: riscv64 media is built FROM flutter, and
-  amd64 and arm64 media keep `sdk`. The local default handoff refuses riscv64 Media until a flutter parent
-  proof exists. Wired in code; no chain run has built it. See BACKLOG CON70. No engine build has run.
+- The chain builds it on riscv64 only, beside `media` on `sdk`: riscv64 media keeps `sdk` as its parent, as amd64 and arm64 do. The local default handoff does not refuse riscv64 Media and checks no flutter parent proof. No chain run has built it. See BACKLOG CON70. No engine build has run.
 
 ## DeepStream in `:latest-nvidia`
 
