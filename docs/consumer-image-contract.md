@@ -154,7 +154,7 @@ runtime would still read `EXEMPT`, which is the rot the next paragraph describes
 
 `flutter-owner` was an arm too and is gone. The same probe measures
 `find /opt/flutter ! -uid 1001` as **0** on riscv64, which is the row *passing*,
-not a row to skip: an empty tree owned by the runtime uid satisfies the promise.
+not a row to skip: the riscv64 SDK is handed to the runtime uid.
 Exempting it also hid the defect the row exists for — a root-written SDK would
 have read as a documented exception on that arch. Until 2026-09-05 the
 `appimagetool` arm was re-checked with `FACT flutter-sdk`, i.e. by another row's
@@ -1968,7 +1968,7 @@ Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes th
 - The engine's fetch is the one exception to the sha256 rule (see [decisions](decisions.md)): git dependencies
   stay pinned by commit hash and CIPD packages by tag. The exception row is not in a gate yet; see
   the CHANGELOG.
-- The stage leaves `/opt/flutter` root-owned, so `flutter-owner` (asserted on riscv64) is unproven
+- The stage hands `/opt/flutter` to the runtime uid in its own RUN, so `flutter-owner` (asserted on riscv64) is unproven
   until a chain run. The `dart-tool` exemption assumes no riscv64 SDK; a chain run may read it STALE.
 
 ## DeepStream in `:latest-nvidia`
