@@ -3237,17 +3237,15 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       ([the hook](docs/ftp-deploys.md#the-inference-hook)). Proved in Chrome against fixture pages, one of whose
       workers rejects as ORT Web would. Open: no app exposes the hook. Done when a consumer's published app does, and
       its docs job's live check fails on a build whose worker cannot load ORT Web.
-- [ ] **CON312 — Firefox and WebKit for Playwright in `:latest` (TP-W8.2)** [M, ★★]. WebKit in source 2026-12-08. After CON137 (the Python
-      package without its browser download): Playwright's Firefox and WebKit builds, pinned and in the image, so the
-      app's browser suites run in all three engines. Done when the image smoke opens a page in each.
+- [ ] **CON312 — Firefox for Playwright in `:latest` (TP-W8.2)** [M, ★★]. WebKit out 2026-12-08 (the owner's answer in the prompts). After CON137 (the Python
+      package without its browser download): Playwright's Firefox build, pinned and in the image, so the
+      app's browser suites run in Chromium and Firefox. Done when the image smoke opens a page in each.
       **Firefox in source 2026-12-07, unproved in an image:** revision 1572 with both SHA256s (`tool-pins.env`), installed
       into `/opt/ms-playwright` by `install-playwright-browsers.sh`, refused when the wheel names another revision.
-      Rendered a page on the host. **WebKit in source 2026-12-08 (owner's decision: the distro GStreamer beside ours):** Playwright's own WebKit build
-      for Ubuntu 26.04 (`webkit-ubuntu-26.04.zip`, revision 2388, both zips' SHA-256s in `tool-pins.env`) is installed by
-      `install-playwright-browsers.sh`, and `playwright install-deps webkit` puts the distro GStreamer beside the image's.
-      Proved with the real installer in a container from `:latest` on amd64: both zips downloaded and verified, and WebKit
-      and Firefox each rendered a page. The contract row `playwright` launches WebKit as well. Left: the next chain's
-      `OK playwright` on the image (Chromium, Firefox and WebKit). **Open 2026-12-08:** a session answered "WebKit out" that day; PR #608 merged WebKit in, citing the owner's decision beside the distro GStreamer. The owner decides which holds before the chain proves it.
+      Rendered a page on the host. **WebKit removed 2026-12-08 (the owner's answer, WebKit out):** the installer, its pins,
+      the test cases and the contract's `playwright` probe drop it. PR #608 had merged WebKit beside the distro GStreamer.
+      The earlier amd64 proof in a container covered WebKit too. Left: the next chain's `OK playwright` on the image
+      (Chromium and Firefox).
 - [b] **CON313 — the libhailort packaging contract (TP-W7.3)** [M, ★]. Which libhailort files a consumer ships with
       which licence texts; the host's `hailo_pci` DKMS and video group; the flatpak device argument; the Windows
       driver (never run on a device, [hailo-support.md](docs/hailo-support.md)). x64 ships it opt-in and unverified

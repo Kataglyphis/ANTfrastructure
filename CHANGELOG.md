@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — WebKit out of Playwright again (CON312)
+
+- The owner's answer in the prompts governs: WebKit is out, Firefox stays. This reverses the WebKit part of PR #608.
+- The installer, its test, `PLAYWRIGHT_WEBKIT_*` in `tool-pins.env`, the `playwright` contract probe and `flutter_capture_console_errors.py --engine webkit` drop WebKit. A caller that passes `--engine webkit` now fails at argument parsing.
+- Not proved in an image yet: the next chain's `OK playwright` on amd64 and arm64.
+
 ## 2026-12-08 — The ESP toolchains move to the add-on `:latest-esp` (CON309)
 
 - `Dockerfile.package` no longer installs espup, Xtensa Rust, espflash or ESP-IDF. `Dockerfile.esp` installs them, FROM the published `:latest`.

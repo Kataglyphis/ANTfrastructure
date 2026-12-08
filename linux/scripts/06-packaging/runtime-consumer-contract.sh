@@ -50,7 +50,7 @@ _consumer_contract_symptom() {
     [vulkan-dev]='a Vulkan consumer build stops at "fatal error: vulkan/vulkan.h: No such file or directory" or "Package vulkan was not found", and uid 1001 cannot apt-get libvulkan-dev'
     [slangc]='the Vulkan SDK'"'"'s slangc emits Texture2D t[64] as array<texture_2d<f32>, 64>, which WGSL forbids, and refuses NonUniformResourceIndex'
     [googletest]='a gtest configure fetches googletest-1.18.0.tar.gz from GitHub'"'"'s release assets, and three Windows jobs failed on it with HTTP 618'
-    [playwright]='flutter_capture_console_errors.py stops at "No module named playwright", so the web lanes run no console capture and no Firefox or WebKit suite'
+    [playwright]='flutter_capture_console_errors.py stops at "No module named playwright", so the web lanes run no console capture and no Firefox suite'
     [appimage-inspect]='an AppImage is inspected by running it with --appimage-extract, which executes the candidate'
     [libsecret]='Flet'"'"'s stock Linux client stops at start with "libsecret-1.so.0: cannot open shared object file"'
     [mingw]='OxidANT'"'"'s clippy-windows.sh apt-installs mingw and adds the target as root, which the uid-1001 lane container cannot'
@@ -504,7 +504,7 @@ import os
 from playwright.sync_api import sync_playwright
 out = []
 with sync_playwright() as p:
-    for name in ("chromium", "firefox", "webkit"):
+    for name in ("chromium", "firefox"):
         try:
             kw = {"executable_path": os.environ["CHROME_EXECUTABLE"]} if name == "chromium" else {}
             browser = getattr(p, name).launch(**kw)
@@ -586,7 +586,7 @@ _consumer_image_tool_want() {
     slangc)       printf '%s wgsl=yes' "$(_rt_versions_env_pin SLANG_VERSION)" ;;
     vulkan-dev)   _v="$(_rt_versions_env_pin VULKAN_VERSION)"; printf '%s pc=ours compile=yes' "${_v%.*}" ;;
     googletest)   printf '%s configure=yes' "$(_rt_tool_pin GOOGLETEST_VERSION)" ;;
-    playwright)   printf '%s chromium=pw-42 firefox=pw-42 webkit=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
+    playwright)   printf '%s chromium=pw-42 firefox=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
     appimage-inspect) printf 'list=yes refuse=yes extract=yes' ;;
     libsecret)    printf 'yes' ;;
     mingw)        printf 'pe=yes rust-std=yes' ;;

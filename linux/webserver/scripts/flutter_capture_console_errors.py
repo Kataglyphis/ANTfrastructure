@@ -33,9 +33,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--engine",
-        choices=("chromium", "firefox", "webkit"),
+        choices=("chromium", "firefox"),
         default="chromium",
-        help="The browser to drive: Chromium through --chromium-bin, or Playwright's own Firefox or WebKit build (CON312)",
+        help="The browser to drive: Chromium through --chromium-bin, or Playwright's own Firefox build",
     )
     parser.add_argument(
         "--chromium-bin",
@@ -515,7 +515,7 @@ class E2ETestSuite:
                         args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
                     )
                 else:
-                    # Firefox and WebKit are Playwright's own builds, installed beside the image's (CON312).
+                    # Firefox is Playwright's own build, installed beside the image's.
                     browser = launcher.launch(headless=True)
 
                 page = browser.new_page()
