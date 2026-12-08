@@ -167,8 +167,7 @@ only through `scripts/serve-stack.sh`, which validates before it swaps:
 ### GenieX on Snapdragon (on-device OpenAI server)
 
 The Kataglyphis coding agents run fully on-device on Snapdragon (Adreno GPU or Hexagon NPU)
-through an OpenAI-compatible server, with WSL2 clients pointing at the Windows host. Setup, model
-matrix, measurements and the debugging trail:
+through an OpenAI-compatible server, with WSL2 clients pointing at the Windows host. Setup, troubleshooting and the measurement pointers:
 [`geniex-local-ai-setup.md`](docs/geniex-local-ai-setup.md).
 
 ### Branches, CI rounds and releases

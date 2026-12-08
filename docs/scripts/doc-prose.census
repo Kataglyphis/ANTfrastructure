@@ -7,7 +7,7 @@ AGENTS.md | avg-sentence | 15.3
 AGENTS.md | long-share | 5.6
 AGENTS.md | ids-per-k | 0.2
 AGENTS.md | bold-per-k | 0.6
-AGENTS.md | words | 5123
+AGENTS.md | words | 5121
 README.md | avg-sentence | 13.5
 README.md | long-share | 0.0
 README.md | ids-per-k | 0.0
@@ -108,10 +108,10 @@ docs/gen1-riscv64-genai.md | avg-sentence | 19.1
 docs/gen1-riscv64-genai.md | long-share | 13.2
 docs/gen1-riscv64-genai.md | ids-per-k | 4.3
 docs/gen1-riscv64-genai.md | bold-per-k | 20.3
-docs/geniex-local-ai-setup.md | avg-sentence | 20.0
-docs/geniex-local-ai-setup.md | long-share | 17.9
-docs/geniex-local-ai-setup.md | ids-per-k | 2.3
-docs/geniex-local-ai-setup.md | bold-per-k | 21.8
+docs/geniex-local-ai-setup.md | avg-sentence | 15.7
+docs/geniex-local-ai-setup.md | long-share | 9.2
+docs/geniex-local-ai-setup.md | ids-per-k | 0.0
+docs/geniex-local-ai-setup.md | bold-per-k | 21.4
 docs/github-cli-pipeline-monitoring.md | avg-sentence | 17.6
 docs/github-cli-pipeline-monitoring.md | long-share | 12.1
 docs/github-cli-pipeline-monitoring.md | ids-per-k | 2.5
