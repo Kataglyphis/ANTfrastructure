@@ -1,6 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# NOT covered: a real New-PythonAppBundle.ps1 run (it needs CPython and the wheels); the Flet refusal is tested as a function and by its call order.
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsPythonApp.Common.psm1') -DisableNameChecking -ErrorAction Stop
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsMsix.Common.psm1') -DisableNameChecking -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.NativeArgs.psm1') -DisableNameChecking -ErrorAction Stop
@@ -120,5 +121,22 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
             Assert-True (Test-Path (Join-Path $bundle 'share/data.txt'))
             Assert-Equal 'payload' (Get-Content -LiteralPath (Join-Path $bundle 'share/data.txt') -Raw).Trim()
         }
+    }
+
+    It 'refuses a Flet client on Windows and any flet_client that is not a boolean' {
+        $fn = Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Assert-PythonAppFletClient')
+        . $fn
+        Assert-PythonAppFletClient -App @{ name = 'fixture' }
+        Assert-PythonAppFletClient -App @{ flet_client = $false }
+        Assert-Throws { Assert-PythonAppFletClient -App @{ flet_client = $true } } -MessagePattern 'Linux-only'
+        Assert-Throws { Assert-PythonAppFletClient -App @{ flet_client = 'yes' } } -MessagePattern 'true or false'
+    }
+
+    It 'checks flet_client unconditionally, before the bundle workspace is reset' {
+        $commands = Get-TestScriptCommandMap -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' `
+            -Name @('Assert-PythonAppFletClient', 'Initialize-PythonAppBundleWorkspace') `
+            -Order @('Assert-PythonAppFletClient', 'Initialize-PythonAppBundleWorkspace') `
+            -UnconditionalText @{ 'Assert-PythonAppFletClient' = 'Assert-PythonAppFletClient -App $app' }
+        Assert-True ($commands.ContainsKey('Assert-PythonAppFletClient')) 'the refusal must be a call in the driver'
     }
 }

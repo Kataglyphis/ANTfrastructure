@@ -61,6 +61,39 @@ a path or a named file the checkout lacks fails the build. Linux runs the rows t
 `New-PythonAppBundle.ps1` (`PythonApp.BundleLockData.Tests.ps1`).
 An app that runs GStreamer adds a `gstreamer` block (Linux; [below](#gstreamer)).
 
+An app that opens a Flet window adds `"flet_client": true` (Linux). The builder copies the
+image's desktop client ([consumer contract](consumer-image-contract.md#flets-desktop-and-web-client))
+from `$FLET_VIEW_PATH` to `flet-client/linux/`. Every launcher sets `FLET_VIEW_PATH` to that copy,
+and overrides a caller's value.
+
+The bundle does not rely on flet_desktop's own lookup, which unpacks an archive into `~/.flet/client`.
+flet_desktop still checks `<cwd>/build/linux` before `FLET_VIEW_PATH`. The bundle does not change that.
+
+The loader wraps the client beside its `data/`. The ELF closure walks the client too, so the
+libraries it needs join `runtime/lib`.
+
+The value must be `true` or `false`. With `true`, an unset `FLET_VIEW_PATH`, one without a
+`flet` executable, or licence texts that do not verify fails before the bundle is reset.
+
+The client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
+Flutter's `NOTICES.Z` (the pub packages' and the engine's notices) and `notices.tsv`. The manifest
+holds each text's sha256. The image writes them. The builder checks each text against its row before
+the reset and again after the copy. See [third-party-licenses.md](third-party-licenses.md).
+
+Windows refuses `"flet_client": true` before the reset. Its bundle does not carry the client.
+
+GTK 3 is a NEEDED library of the client. The ELF closure copies it and the libraries it needs into
+`runtime/lib`. The walk copies no dlopen'd module, because no NEEDED entry names one.
+
+`gtk-runtime.py` adds two things. It stages the licence texts that each copied library's copyright names (LGPL,
+GPL, the GCC Runtime Library Exception) under `licenses/gtk-runtime/`. The build re-hashes the `notices.tsv` beside them. It compiles the four
+`org.gtk.Settings.*` schemas into `runtime/share/glib-2.0/schemas`. The launcher sets
+`GSETTINGS_SCHEMA_DIR` to that directory.
+
+The gdk-pixbuf loaders are not bundled. gdk-pixbuf 2.44 decodes PNG and JPEG in glycin loaders at
+absolute paths. The build host has no `gdk-pixbuf-query-loaders`, so no `loaders.cache` can be
+generated. The client decodes images only through the target's own gdk-pixbuf.
+
 What the app itself must do:
 
 - **Find its data through `data_env`.** Each launcher sets that variable to `<bundle>/<data_dir>`,
