@@ -19,6 +19,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — Live-site mutants run only the section that kills them
+
+- `test-check-live-site.sh` is 34 `_section_<name>` functions, picked with `-k <name>`. The unfiltered run is
+  unchanged: 73 assertions, and the same 44 distinct node invocations as before (repeated identical runs now happen once).
+- `mutations.json`: each of the 27 `live-site.*` mutants names the section that catches it (19 picks). A pick that
+  misses survives, so a wrong name turns the gate red.
+- On one shared host with `--jobs 1`, the 27 took 2187 s before and 172 to 173 s after (three runs), with the same
+  verdicts: all 27 bite. Shard 0 of 9, predicted serial load: 4136.5 s before, 3975.9 s after. The old table costed
+  the 27 as one 1635 s command on that shard; now they spread over six shards.
+- `mutation-costs.json` drops the whole-suite row and adds 19 measured rows (median of three runs). Refresh them from
+  a green CI log ([the shard plan](docs/code-quality-tooling.md#the-shard-plan)).
+
 ## 2026-12-08 — The riscv64 default refusal is withdrawn; media keeps sdk (CON70, owner decision)
 
 - `default_handoff_profile.py`, `default_media_launch.py`: no riscv64 refusal. riscv64 default Media selects on the
