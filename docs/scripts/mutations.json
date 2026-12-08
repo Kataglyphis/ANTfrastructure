@@ -5458,8 +5458,8 @@
  {
   "id": "stage-graph.validate-graph-verdict",
   "target": "linux/scripts/01-core/stage-defs.sh",
-  "find": "  return \"${ok}\"",
-  "replace": "  return 0",
+  "find": "  _cross_stage_check_cycles || ok=1\n  return \"${ok}\"",
+  "replace": "  _cross_stage_check_cycles || ok=1\n  return 0",
   "test": "bash linux/scripts/tests/test-stage-defs.sh",
   "why": "a graph error must be the function's exit status; build-cross-chain.sh and preflight's stage-graph slug read nothing else"
  },

@@ -20,7 +20,10 @@ re_lib() { bash -c 'source "$1"; shift; "$@"' _ "${LIB}" "$@"; }
 dart_zip() {
   mkdir -p "$(dirname "$1")"
   python3 - "$1" "$2" <<'PY'
-import struct, sys, zipfile
+import struct
+import sys
+import zipfile
+
 elf = b"\x7fELF" + bytes([2, 1, 1]) + bytes(9) + struct.pack("<HH", 2, int(sys.argv[2])) + bytes(44)
 with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("dart-sdk/bin/dart", elf)
