@@ -3220,6 +3220,17 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`. In source 2026-12-08: `linux/Dockerfile.esp`, `build-addon-image.sh --addon esp`, `smoke-esp-image.sh`, `CROSS_ESP_IMAGE=1` (`docs/addon-images.md`). Left: the chain proof, the same as CON309.
 - [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. Not started: sequenced after the lean tag's chain proof (owner decision 2026-12-08).
   Owner 2026-12-08: code preparation now, proof with the chain build. Status: not started.
+
+- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 (draft) ships
+      `Kataglyphis FuzzTest` as one CMake setup, its gate family and its changelog entry, from the hub branch
+      `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
+      pin hub commit `50f493435` from that branch and wait for #620; they conflict with develop until it merges.
+      Done when #620 is merged and both consumer PRs merge on develop.
+- [ ] **CON344 — the Dockerfile asset-mirror boilerplate, consolidated at the image build** [M, ★]. The `esp`,
+      `package`, `slim` and `nvidia` stages repeat the `asset_mirror` secret and the test-runtimes cache mount.
+      `code-dupes.allow` carries `esp`/`package` and `esp`/`slim` as a deliberate exception (owner decision
+      2026-12-08). Docker has no include, and removing the bind mount alone did not clear the pair. Verify the
+      consolidation on the image build. Done when those pairs leave the allowlist.
 - [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (the owner rule "everything in the image" is superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. In source 2026-12-08 the install is the add-on `Dockerfile.esp`, built by `build-addon-image.sh --addon esp` (`docs/addon-images.md`); `CROSS_ESP_IMAGE=1` builds it in the chain.
