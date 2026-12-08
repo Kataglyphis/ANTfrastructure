@@ -4442,8 +4442,8 @@
  {
   "id": "probe.contract-flutter-owner-asserted",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "    riscv64:dart-tool) return 0 ;;",
-  "replace": "    riscv64:dart-tool|riscv64:flutter-owner) return 0 ;;",
+  "find": "    riscv64:esp32) return 0 ;;\n",
+  "replace": "    riscv64:esp32) return 0 ;;\n    riscv64:flutter-owner) return 0 ;;\n",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the riscv64 image measures 0 foreign-owned paths, so the row PASSES; exempting it would let CC1 defect 4 ship green on that arch"
  },
