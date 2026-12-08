@@ -244,7 +244,7 @@ image sees it — and it reads bytes, not behaviour:
 
 ### What is exempt, and why the arm names the tree
 
-`_RT_TREE_ARCH_EXEMPT` held two trees until CON342, and it is empty now. `/opt/android-sdk` was one linux-x86_64 SDK,
+`_RT_TREE_ARCH_EXEMPT` held two trees until the add-on split, and it is empty now. `/opt/android-sdk` was one linux-x86_64 SDK,
 copied unchanged into every image whose `HOST_PAYLOAD` is on (amd64 by default,
 [below](#the-host-payload-stays-with-the-host-that-runs-it)), so its arch says nothing
 about this image either way. `/opt/android` carries the Android target's ABI (`ANDROID_TARGET_ABI`,
@@ -350,7 +350,7 @@ the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
   toolchain, and amd64's, stays.
 
 The directories stay, so the COPYs, this page's manifest and the ARCH-PARITY table are
-unchanged. Until CON342 the package stage set `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
+unchanged. Until the add-on split the package stage set `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
 root variables to empty and appends nothing to `PATH`, the way `CHROME_EXECUTABLE` is empty
 on riscv64. `ANDROID_TARGET_ABI` stays: it is a pin, not a path.
 
@@ -374,7 +374,7 @@ chain publishes it.
 
 What holds it: `test-host-payload.sh` (the prune on fixture trees, its place in the
 Dockerfile, the per-arch resolver), the contract row `android-home`, which skips a
-payload-off image and fails one that still sets `ANDROID_HOME`, and, since CON342, the add-on's
+payload-off image and fails one that still sets `ANDROID_HOME`, and, since the add-on split, the add-on's
 `android_abi_gate`, which fails one whose `/opt/android` still carries objects.
 
 ### The llvm-target prefix fills what it needs, and nothing else

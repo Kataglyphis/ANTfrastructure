@@ -1768,7 +1768,7 @@ The image used to carry the SDK and no Java at all:
 [`consumer-image-contract.md` § The Android lane needs a JDK](consumer-image-contract.md#the-android-lane-needs-a-jdk).
 
 The JDK is asserted by `smoke-runtime-image.sh`'s `jdk` consumer-contract row. The SDK is
-asserted by `smoke-android-image.sh` in `:latest-android` (CON342), and `Dockerfile.android-addon`
+asserted by `smoke-android-image.sh` in `:latest-android`, and `Dockerfile.android-addon`
 sets `ANDROID_HOME` and appends rather than fronts, as `tests/test-dockerfile-env-order.sh` asserts.
 
 ### Cross Python wheels (setuptools knobs)
@@ -2050,7 +2050,7 @@ CROSS_VARIANT=nvidia PUSH_MAX_ATTEMPTS=8 \
 
 ## The Android ABI is a target, not the build host
 
-`/opt/android`, in `:latest-android` since CON342, holds five prebuilt Android SDKs — GStreamer, ONNX Runtime,
+`/opt/android`, in `:latest-android`, holds five prebuilt Android SDKs — GStreamer, ONNX Runtime,
 LiteRT, OpenCV, IREE. Each is compiled for exactly one Android ABI, and until
 2026-09-05 that ABI was derived from `arch_oci`: the architecture of the machine
 doing the build. Every cross stage builds on `linux/amd64`, so the answer was
