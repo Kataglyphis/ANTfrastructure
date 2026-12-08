@@ -380,7 +380,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       **2026-12-08, owner:** measure torch 2.15.0 only, the version `versions.env` pins (`PYTORCH_VERSION`); the 2.14.1
       reference is dropped. Thresholds: matmul at least 90 % of numpy's OpenBLAS on the same host, in float32 and
       float64; convolutions within 5 % of the lock's torch, with matching outputs. The OpenBLAS switch is image-wide
-      and is accepted once TVM and LiteRT pass a runtime check on it. The cold amd64 chain run is not approved yet.
+      and is accepted once TVM and LiteRT pass a runtime check on it. The cold amd64 chain run is approved in principle; it runs after the benchmark script and the 2.15.0 reference. Feature set: upstream CPU defaults. Free-threaded twin: kept. Order: CON264 first, then this item.
       Windows and arm64 are out of scope until the owner says otherwise. The win-arm64 bundle stays on 2.14.1,
       because upstream's torchvision 0.29.2 has no win_arm64 wheel.
 - [ ] **CON264 — the amd64 baseline is `x86-64-v3`: prepared, not built** [S, ★]. Owner 2026-11-12: raise
@@ -404,6 +404,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       clone, the `:latest` digest noted; the "after" run is the compare mode on the same commits once the chain published.
       **Owner 2026-12-07: go** for x86-64-v3 on both lanes, Linux and Windows (CON265). The docs say so. Left: the
       before and after numbers, which the next chain gives.
+      **Owner 2026-12-08:** CON264 goes before CON263 (the owner's order).
 
 - [ ] **CON265 — Windows x64: the source builds that get no CPU flag** [M, ★]. Read 2026-11-12, source only:
       the amd64 `SimdFlags` of `WindowsTargetArch.Common.psm1` (AVX2, FMA, SSE4.2) reach ONNX Runtime,
