@@ -25,7 +25,7 @@ class MediaLaneTests(unittest.TestCase):
     def test_exact_six_lanes_and_canonical_commands(self) -> None:
         cases = [('default', 'amd64', 'sdk', 'cross-media-amd64'),
                  ('default', 'arm64', 'sdk', 'cross-media-arm64'),
-                 ('default', 'riscv64', 'sdk', 'cross-media-riscv64'),
+                 ('default', 'riscv64', 'flutter', 'cross-media-riscv64'),
                  ('rocm', 'amd64', 'gpu', 'cross-media-rocm-amd64'),
                  ('nvidia', 'amd64', 'gpu', 'cross-media-nvidia-amd64'),
                  ('nvidia', 'arm64', 'gpu', 'cross-media-nvidia-arm64')]
@@ -70,7 +70,7 @@ class MediaLaneTests(unittest.TestCase):
                    ('source "$1/platform.sh"; source "$1/build-helpers.sh"; source "$1/tag-naming.sh"; '
                    'source "$1/stage-defs.sh"; source "$1/version-forwarding.sh"; IMAGE_REPO="$2"; '
                    'test -z "$(cross_variant_refusal media "$3" media)"; '
-                   'printf "%s\\n" "$(cross_stage_parent media)" "$(cross_stage_tag media "$3")"; '
+                   'printf "%s\\n" "$(cross_stage_parent media "$3")" "$(cross_stage_tag media "$3")"; '
                    'args=(); cross_stage_build_args args media "$3"; append_version_build_args args "$3"; '
                    'printf "%s\\n" "${args[@]}"'),
                    'media-lane-graph', str(ROOT / 'linux/scripts/01-core'), 'ant-local/webgpu-fixture', record['target_arch']]
@@ -90,7 +90,8 @@ class MediaLaneTests(unittest.TestCase):
     def test_foreign_lane_and_wrong_parent_refuse(self) -> None:
         for variant, arch, parent in [('default', 'ppc64le', 'sdk'), ('rocm', 'arm64', 'gpu'),
                                      ('nvidia', 'riscv64', 'gpu'), ('cuda', 'amd64', 'gpu'),
-                                     ('default', 'amd64', 'gpu'), ('nvidia', 'amd64', 'sdk')]:
+                                     ('default', 'amd64', 'gpu'), ('nvidia', 'amd64', 'sdk'),
+                                     ('default', 'amd64', 'flutter'), ('default', 'riscv64', 'sdk')]:
             with self.subTest(variant=variant, arch=arch, parent=parent), self.assertRaises(AssertionError):
                 self.inputs(variant, arch, parent)
 

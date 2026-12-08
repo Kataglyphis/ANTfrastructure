@@ -260,6 +260,29 @@ function Assert-FileSha256 {
     Write-Host "$what SHA256 verified$pinRef."
 }
 
+function Test-FileSha256 {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Expected)
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash
+    return [string]::Equals($actual, "$Expected".Trim(), [StringComparison]::OrdinalIgnoreCase)
+}
+
+Export-ModuleMember -Function Test-FileSha256
+
+# Windows' own bsdtar by full path: Git's GNU tar is also on PATH and misreads `C:\` paths.
+function Invoke-SystemTarExtract {
+    <#
+    .SYNOPSIS
+        Extracts a .tar.gz with Windows' own tar, and throws when it exits non-zero.
+    #>
+    param([Parameter(Mandatory)][string]$Archive, [Parameter(Mandatory)][string]$Destination, [int]$StripComponents = 0)
+    $tar = if ($IsWindows) { [System.IO.Path]::Combine($env:SystemRoot, 'System32', 'tar.exe') } else { 'tar' }
+    if ($IsWindows -and -not [System.IO.File]::Exists($tar)) { throw "$tar not found" }
+    & $tar -xzf $Archive -C $Destination "--strip-components=$StripComponents"
+    if ($LASTEXITCODE -ne 0) { throw "tar exited $LASTEXITCODE extracting $Archive" }
+}
+
+Export-ModuleMember -Function Invoke-SystemTarExtract
+
 function Find-FirstTreeFile {
     param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$Filter,
         [Management.Automation.ActionPreference]$ScanErrorAction = 'SilentlyContinue')

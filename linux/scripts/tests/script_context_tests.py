@@ -29,6 +29,7 @@ if [[ "$WIRED" == 1 ]]; then
   source "$HARNESS"
   t_source_functions "$CROSS_STAGE" cross_stage_run || exit "$?"
   cross_stage_is_per_arch() { return 0; }
+  cross_stage_applies() { return 0; }
   cross_stage_dockerfile() { printf '%s' "$DOCKERFILE"; }
   cross_stage_tag() { printf 'repo/context:test'; }
   cross_stage_parent() { :; }

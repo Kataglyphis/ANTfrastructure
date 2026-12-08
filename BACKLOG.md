@@ -2481,10 +2481,14 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       **In source 2026-12-07:** `FLUTTER_RISCV64_MAIN_COMMIT` (main `d2ed487e`, which contains the merge)
       and `FLUTTER_RISCV64_SUPPORT_COMMIT`, both `bump:hold`. `bump_versions.py`'s report row says
       when a stable release descends from the merge, the switch-back signal. Left:
+      **In code 2026-12-08:** the builder (`05-frameworks/flutter/build-riscv64-engine.sh`), its static
+      smoke and a unit suite; the stage body in `linux/Dockerfile.flutter`. The chain edge
+      `sdk → flutter → media` is in code for riscv64 only; the local default handoff refuses riscv64 until a
+      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run.
       1. The engine build: a gclient checkout of the pinned commit (DEPS fixes the rest), and
          `et build -c ci/linux_release_riscv64` on amd64. Its config asks for `--rbe`, which needs
          Google's remote build, so a local build drops it. The PR also names a SwiftShader patch for a
-         build on riscv64 itself. Decide where the engine lives (its own stage or a cache), and pin every
+         build on riscv64 itself. Decided by the owner: its own chain stage, in `:latest` after smoke. Pin every
          fetch that DEPS does not.
       2. A riscv64 `flutter` tool on that commit, pointed at the local engine, then
          `install-flet-client.sh` on riscv64 (it records `.flet-client-off` today) and OmniAccelerANT's lane.
@@ -3237,17 +3241,15 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       ([the hook](docs/ftp-deploys.md#the-inference-hook)). Proved in Chrome against fixture pages, one of whose
       workers rejects as ORT Web would. Open: no app exposes the hook. Done when a consumer's published app does, and
       its docs job's live check fails on a build whose worker cannot load ORT Web.
-- [ ] **CON312 — Firefox and WebKit for Playwright in `:latest` (TP-W8.2)** [M, ★★]. WebKit in source 2026-12-08. After CON137 (the Python
-      package without its browser download): Playwright's Firefox and WebKit builds, pinned and in the image, so the
-      app's browser suites run in all three engines. Done when the image smoke opens a page in each.
+- [ ] **CON312 — Firefox for Playwright in `:latest` (TP-W8.2)** [M, ★★]. WebKit out 2026-12-08 (the owner's answer in the prompts). After CON137 (the Python
+      package without its browser download): Playwright's Firefox build, pinned and in the image, so the
+      app's browser suites run in Chromium and Firefox. Done when the image smoke opens a page in each.
       **Firefox in source 2026-12-07, unproved in an image:** revision 1572 with both SHA256s (`tool-pins.env`), installed
       into `/opt/ms-playwright` by `install-playwright-browsers.sh`, refused when the wheel names another revision.
-      Rendered a page on the host. **WebKit in source 2026-12-08 (owner's decision: the distro GStreamer beside ours):** Playwright's own WebKit build
-      for Ubuntu 26.04 (`webkit-ubuntu-26.04.zip`, revision 2388, both zips' SHA-256s in `tool-pins.env`) is installed by
-      `install-playwright-browsers.sh`, and `playwright install-deps webkit` puts the distro GStreamer beside the image's.
-      Proved with the real installer in a container from `:latest` on amd64: both zips downloaded and verified, and WebKit
-      and Firefox each rendered a page. The contract row `playwright` launches WebKit as well. Left: the next chain's
-      `OK playwright` on the image (Chromium, Firefox and WebKit). **Open 2026-12-08:** a session answered "WebKit out" that day; PR #608 merged WebKit in, citing the owner's decision beside the distro GStreamer. The owner decides which holds before the chain proves it.
+      Rendered a page on the host. **WebKit removed 2026-12-08 (the owner's answer, WebKit out):** the installer, its pins,
+      the test cases and the contract's `playwright` probe drop it. PR #608 had merged WebKit beside the distro GStreamer.
+      The earlier amd64 proof in a container covered WebKit too. Left: the next chain's `OK playwright` on the image
+      (Chromium and Firefox).
 - [b] **CON313 — the libhailort packaging contract (TP-W7.3)** [M, ★]. Which libhailort files a consumer ships with
       which licence texts; the host's `hailo_pci` DKMS and video group; the flatpak device argument; the Windows
       driver (never run on a device, [hailo-support.md](docs/hailo-support.md)). x64 ships it opt-in and unverified

@@ -49,6 +49,7 @@ def sdk_media_parent(plan_path: Path, invocation_path: Path, proof_path: Path, *
 def launch(plan_path: Path, invocation_path: Path, proof_path: Path, output: Path, unit: str, repo: str, *, arch: str = 'amd64') -> int:
     require(arch in SDK_TARGETS and re.fullmatch(rf'webgpu-normal-media-default-{arch}-[0-9-]+\.service', unit) is not None,
             f'Explicit default {arch} Media unit required')
+    require(arch != 'riscv64', 'riscv64 default Media is built FROM flutter; no local flutter parent proof exists')
     plan, invocation, parent, context = sdk_media_parent(plan_path, invocation_path, proof_path, arch=arch)
     source = Path(invocation['source'])
     reference = invocation['image'].rsplit(':', 1)[0] + '@' + parent['manifest']

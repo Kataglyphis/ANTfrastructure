@@ -9,8 +9,7 @@ LABEL kataglyphis.step=esp32-toolchain
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-esp32-toolchain.sh,target=/tmp/esp/install-esp32-toolchain.sh,ro \
     --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
     --mount=type=tmpfs,target=/tmp/esp-work \
-    set -euo pipefail; \
-    TMPDIR=/tmp/esp-work BUILD_MODE="${BUILD_MODE:-native}" TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
+    TMPDIR=/tmp/esp-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes \
       bash /tmp/esp/install-esp32-toolchain.sh
 ENV ESP32_ENV=/opt/esp32/env.sh
 
@@ -22,8 +21,8 @@ LABEL org.opencontainers.image.title="kataglyphis_beschleuniger esp" \
 
 # The gate build-addon-image.sh runs before it tags or pushes the esp target.
 FROM esp AS esp-smoke
+# COPY, not a bind: this stage is the gate's and is never pushed, so the smoke scripts may sit in its layers.
+COPY --chmod=755 linux/scripts/06-packaging/smoke-esp-image.sh linux/scripts/06-packaging/smoke-common.sh /tmp/smoke/
 LABEL kataglyphis.step=esp-smoke
 USER kataglyphis
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/smoke-esp-image.sh,target=/tmp/smoke-esp-image.sh,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/smoke-common.sh,target=/tmp/smoke-common.sh,ro \
-    bash /tmp/smoke-esp-image.sh
+RUN bash /tmp/smoke/smoke-esp-image.sh

@@ -326,7 +326,7 @@ cross_stage_resolve_parent_pin() {
   local stage="$1" arch="${2:-}"
   local parent parent_tag parent_pin_varname captured
 
-  parent="$(cross_stage_parent "${stage}")"
+  parent="$(cross_stage_parent "${stage}" "${arch}")"
   [ -z "${parent}" ] && return 0  # base has no parent
 
   parent_tag="$(cross_stage_tag "${parent}" "${arch}")"
@@ -525,10 +525,11 @@ cross_stage_run() {
   [ -z "${dockerfile}" ] && {
     err "Stage '${stage}' has no Dockerfile (it delegates to another script — use a different entry point)"
   }
+  cross_stage_applies "${stage}" "${arch}" || err "Stage '${stage}' does not run on '${arch}' (its arches: ${CROSS_STAGE_ARCHES[${stage}]:-all})"
   tag="$(cross_stage_tag "${stage}" "${arch}")"
   [ -z "${tag}" ] && { err "No tag for stage: ${stage} ${arch:+arch=${arch}}"; }
 
-  parent="$(cross_stage_parent "${stage}")"
+  parent="$(cross_stage_parent "${stage}" "${arch}")"
 
   # Call directly, never via $(...): it mutates the build_args nameref.
   _cross_stage_run_resolve_parent build_args "${stage}" "${arch}" "${push_flag}" "${parent}"

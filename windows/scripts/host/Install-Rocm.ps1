@@ -204,15 +204,9 @@ $tarball = Join-Path $TempDir ([System.IO.Path]::GetFileName($url))
 Write-Host "Downloading ROCm $RocmRelease ($GfxFamily) for Windows: $url"
 Invoke-DownloadWithRetry -Url $url -DestinationPath $tarball -Description "ROCm $RocmRelease ($GfxFamily) Windows tarball" -ExpectedSha256 $TarballSha256
 
-# Windows' own bsdtar by full path: Git's GNU tar is also on PATH and misreads `C:\` paths.
-$tar = [System.IO.Path]::Combine($env:SystemRoot, 'System32', 'tar.exe')
-if (-not [System.IO.File]::Exists($tar)) { throw "Install-Rocm: $tar not found" }
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Write-Host "Extracting into $InstallDir ..."
-& $tar -xzf $tarball -C $InstallDir --strip-components=1
-if ($LASTEXITCODE -ne 0) {
-    throw "Install-Rocm: tar exited $LASTEXITCODE extracting $tarball (left in place for analysis)"
-}
+Invoke-SystemTarExtract -Archive $tarball -Destination $InstallDir -StripComponents 1
 Remove-Item -LiteralPath $tarball -Force -ErrorAction SilentlyContinue
 Clear-PendingFileHandle
 

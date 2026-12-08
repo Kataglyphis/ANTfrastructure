@@ -498,6 +498,7 @@ Export-ModuleMember -Function @(
     'Install-LavapipeRuntime',
     # Re-exported from WindowsScripts.Shared, so one Import-Module suffices.
     'Find-FirstTreeFile',
+    'Invoke-SystemTarExtract',
     'Resolve-DirectoryPath',
     'New-Timestamp',
     'ConvertTo-ParameterList',

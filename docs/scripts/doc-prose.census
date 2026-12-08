@@ -68,8 +68,8 @@ docs/code-quality-tooling.md | avg-sentence | 20.7
 docs/code-quality-tooling.md | long-share | 17.8
 docs/code-quality-tooling.md | ids-per-k | 2.9
 docs/code-quality-tooling.md | bold-per-k | 6.1
-docs/consumer-image-contract.md | avg-sentence | 18.9
-docs/consumer-image-contract.md | long-share | 12.9
+docs/consumer-image-contract.md | avg-sentence | 18.7
+docs/consumer-image-contract.md | long-share | 12.7
 docs/consumer-image-contract.md | ids-per-k | 5.8
 docs/consumer-image-contract.md | bold-per-k | 6.0
 docs/consumer-inventory.md | avg-sentence | 17.3
@@ -177,8 +177,8 @@ docs/onnxruntime-single-source.md | long-share | 7.9
 docs/onnxruntime-single-source.md | ids-per-k | 4.1
 docs/onnxruntime-single-source.md | bold-per-k | 6.8
 docs/overview.md | avg-sentence | 15.5
-docs/overview.md | long-share | 7.7
-docs/overview.md | ids-per-k | 8.8
+docs/overview.md | long-share | 7.6
+docs/overview.md | ids-per-k | 8.7
 docs/overview.md | bold-per-k | 11.5
 docs/project-info.md | avg-sentence | 18.8
 docs/project-info.md | long-share | 11.9

@@ -64,6 +64,7 @@ def validate_default_command(invocation: Json, parent: Json, previous: Json, sta
     assert re.fullmatch(r'ant-local/webgpu-[a-z0-9][a-z0-9._/-]*', repo), 'Local default candidate repository required'
     reference = stage_parent_reference(previous['image'], parent)
     if stage == 'media':
+        assert arch != 'riscv64', 'riscv64 default Media is built FROM flutter; no local flutter parent proof exists'
         selected = media_inputs(source, output, repo, 'default', arch, 'sdk', context, reference)
         image, environment, driver = selected['image'], selected['environment'], selected['driver']
     else:
