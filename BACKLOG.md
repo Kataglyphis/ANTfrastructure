@@ -791,9 +791,9 @@ owner carries the breakage that costs.
          LGPL-3 texts, its GPL-2 and GPL-3 texts, the GCC Runtime Library Exception 3.1 that libgcc_s and
          libatomic name, and the four GSettings schemas. Open: gdk-pixbuf loaders (images decode only through
          the target's own gdk-pixbuf), a GTK start under a display (none here), and an image build (the base
-         list's `libglib2.0-dev` supplies `glib-compile-schemas`; no build has run). Owner decision: a bare
-         GPL mention with no version is refused, as a bare LGPL is. On this host that refuses `libao4`,
-         `libarchive13t64` and `libcrypt1`, so a bundle that ships one of them stops until you decide.
+         list's `libglib2.0-dev` supplies `glib-compile-schemas`; no build has run). Owner decision 2026-12-08:
+         a bare GPL mention with no version is refused, as a bare LGPL is. On this host that refuses `libao4`,
+         `libarchive13t64` and `libcrypt1`; a bundle that ships one of them stops until its version is decided.
          Items 2 and 3 open: OrchestrANT's extra, and the arm64 check (Windows refuses `flet_client`
          until its client ships).
 - [ ] **CON105 — `:latest` lacks the runtime library Flet's stock Linux client needs** [S, ★].
