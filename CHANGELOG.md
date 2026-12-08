@@ -19,6 +19,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-08 — The Windows `-Gpu` lane needs no staged zip (CON136)
+
+- `Install-Tensorrt.ps1` already fetches the pinned TensorRT zip when `windows/downloads/` holds none. The owner decided no zip is staged by hand (2026-12-08). The stale "fails without it" line in `versions.env` and the "no zip staged" and "Re-stage the zip" messages in `Set-TensorrtTree.ps1` and `Copy-TensorrtRuntime.ps1` now say the lane downloads it.
+- `Host.TensorRtAcquisition.Tests.ps1` pins that wording; each stale phrase was re-added once to see the gate go red.
+- Still open: a real Windows `-Gpu` run without a staged zip, on the owner's host.
+
 ## 2026-12-08 — Live-site mutants run only the section that kills them
 
 - `test-check-live-site.sh` is 34 `_section_<name>` functions, picked with `-k <name>`. The unfiltered run is
