@@ -144,12 +144,16 @@ function Resolve-GnuPatchExe {
 function Get-PatchCheckout {
     param([hashtable]$Spec, [string]$Clone)
     $refArgs = @(if ($Spec.Ref -match '^[0-9a-f]{40}$') { "--revision=$($Spec.Ref)" } else { '--branch', $Spec.Ref })
-    & git clone --config core.autocrlf=false --depth 1 @refArgs --filter=blob:none --sparse $Spec.Url $Clone 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        $failure = if (Test-UpstreamGone -Url $Spec.Url) { 'NOT CHECKED (upstream answers 404)' } else { 'FAIL (clone)' }
-        return [pscustomobject]@{ Path = ''; Error = $failure }
+    # Three tries: a refused clone is often transient, and the warning keeps git's last line.
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        if (Test-Path -LiteralPath $Clone) { Remove-Item -LiteralPath $Clone -Recurse -Force }
+        $output = @(& git clone --config core.autocrlf=false --depth 1 @refArgs --filter=blob:none --sparse $Spec.Url $Clone 2>&1)
+        if ($LASTEXITCODE -eq 0) { return [pscustomobject]@{ Path = $Clone; Error = '' } }
     }
-    return [pscustomobject]@{ Path = $Clone; Error = '' }
+    $gitLine = $output | ForEach-Object { "$_".Trim() } | Where-Object { $_ } | Select-Object -Last 1
+    Write-Warning "clone of $($Spec.Url) at $($Spec.Ref) failed three times; last git line: $gitLine"
+    $failure = if (Test-UpstreamGone -Url $Spec.Url) { 'NOT CHECKED (upstream answers 404)' } else { 'FAIL (clone)' }
+    return [pscustomobject]@{ Path = ''; Error = $failure }
 }
 
 function Get-OrtPatchCheckout {
