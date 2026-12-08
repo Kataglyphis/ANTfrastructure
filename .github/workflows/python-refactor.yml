@@ -61,6 +61,11 @@ jobs:
         if: ${{ github.repository == 'Kataglyphis/ANTfrastructure' }}
         run: pip install --quiet pytest pyyaml
 
+      # The hub's script-tests run test-elf-closure, which reads these GL dispatch libraries from the host.
+      - name: Install the host GL dispatch libraries
+        if: ${{ github.repository == 'Kataglyphis/ANTfrastructure' }}
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libglx0 libopengl0
+
       - name: Apply pinned safe Ruff edits
         shell: bash
         run: |

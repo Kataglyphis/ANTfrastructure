@@ -32,6 +32,9 @@ jobs:
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       - name: Prepare mandatory native worker tests
         uses: ./.github/actions/native-worker-test-tools
+      # The native worker step refreshed the apt index; test-elf-closure and test-python-deb-depends read these from the host.
+      - name: Install the host GL dispatch libraries
+        run: sudo apt-get install -y --no-install-recommends libegl1 libgl1 libglx0 libopengl0
       # The runner image ships no pytest, and without it every mutation baseline fails unmutated.
       - name: Install pytest (mutation-gate baselines)
         run: pip install --quiet pytest
@@ -77,6 +80,9 @@ jobs:
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       - name: Prepare mandatory native worker tests
         uses: ./.github/actions/native-worker-test-tools
+      # The native worker step refreshed the apt index; the shard's ELF and deb tests read these from the host.
+      - name: Install the host GL dispatch libraries
+        run: sudo apt-get install -y --no-install-recommends libegl1 libgl1 libglx0 libopengl0
       - name: Install pytest (mutation-gate baselines)
         run: pip install --quiet pytest
       - name: Install PyYAML (renovate_audit.py's real YAML parser)

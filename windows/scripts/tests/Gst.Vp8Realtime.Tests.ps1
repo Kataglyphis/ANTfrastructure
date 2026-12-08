@@ -46,7 +46,8 @@ Describe 'VP8 with webrtcsink''s encoder settings' {
     It 'the smoke gate runs the settings round trip and a VP8 WebRTC session (mutation)' {
         $smoke = (Get-TestRepoText 'windows\scripts\build\Test-Container.ps1').Replace("`r", '')
         Assert-Match 'Assert-GstVp8RealtimeRoundTrip -GstLaunch ' $smoke 'the settings round trip'
-        Assert-Match "Assert-GstWebRtcLoopback [^\n]*-VideoCaps 'video/x-vp8'" $smoke 'the VP8 session'
+        Assert-Match "Assert-WebRtcLoopbackSmoke [^\n]*-VideoCaps 'video/x-vp8'" $smoke 'the VP8 session'
+        Assert-Match '\$loopback\.VideoCaps = \$VideoCaps' $smoke 'the helper hands the caps to the loopback'
         $module = (Get-TestRepoText 'windows\scripts\modules\WindowsGstPlugins.Common.psm1').Replace("`r", '')
         Assert-Match 'video-caps=\$VideoCaps ' $module 'webrtcsink is offered the caps the caller asks for'
         Assert-Match '-LogDir \$LogDir -VideoCaps \$VideoCaps' $module 'the assert hands its caps to the loopback'

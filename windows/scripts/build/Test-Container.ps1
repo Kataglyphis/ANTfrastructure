@@ -1091,17 +1091,25 @@ function Invoke-SmokeNativeProvenance {
     }
 }
 
+# One loopback check for the smoke gate: 60 frames in 90 s, and the module's note is printed as a WARN.
+function Assert-WebRtcLoopbackSmoke {
+    param([string]$Name, [string]$LogDir, [string]$FailMessage, [string]$VideoCaps)
+    Assert-Test -Name $Name -Condition {
+        $loopback = @{ Frames = 60; TimeoutSeconds = 90; LogDir = $LogDir }
+        if ($VideoCaps) { $loopback.VideoCaps = $VideoCaps }
+        $note = Assert-GstWebRtcLoopback @loopback
+        if ($note) { Write-Host "  [WARN] $note" -ForegroundColor Yellow }
+        $true
+    } -FailMessage $FailMessage
+}
+
 # A plain vp8enc ! vp8dec passed while VP8 through webrtcsink decoded nothing (BACKLOG CON241).
 function Assert-Vp8WebRtcSmoke {
     Assert-Test -Name "GStreamer vp8enc with webrtcsink's settings -> RTP -> vp8dec decodes every frame" -Condition {
         Assert-GstVp8RealtimeRoundTrip -GstLaunch (Get-Command gst-launch-1.0 -ErrorAction Stop).Source -Frames 60
         $true
     } -FailMessage "vp8dec does not decode what vp8enc makes with webrtcsink's settings"
-    Assert-Test -Name 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames' -Condition {
-        $note = Assert-GstWebRtcLoopback -Frames 60 -TimeoutSeconds 90 -LogDir (Join-Path $env:TEMP 'smoke-webrtc-vp8') -VideoCaps 'video/x-vp8'
-        if ($note) { Write-Host "  [WARN] $note" -ForegroundColor Yellow }
-        $true
-    } -FailMessage 'the VP8 WebRTC loopback did not pass'
+    Assert-WebRtcLoopbackSmoke -Name 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames' -LogDir (Join-Path $env:TEMP 'smoke-webrtc-vp8') -VideoCaps 'video/x-vp8' -FailMessage 'the VP8 WebRTC loopback did not pass'
 }
 
 function Invoke-SmokeSection11 {
@@ -1156,11 +1164,7 @@ if (Test-Path $requiredGstModule) {
             "Needs pkg-config: $($plugin.NeedsPc -join ', ') at GStreamer build time.")
     }
     # Signals, DTLS, SRTP and H.264 in one pipeline pair: a zeroed libffi and OpenSSL 4's BIO EOF each passed every check above.
-    Assert-Test -Name 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 frames over DTLS-SRTP' -Condition {
-        $note = Assert-GstWebRtcLoopback -Frames 60 -TimeoutSeconds 90 -LogDir (Join-Path $env:TEMP 'smoke-webrtc')
-        if ($note) { Write-Host "  [WARN] $note" -ForegroundColor Yellow }
-        $true
-    } -FailMessage 'the WebRTC loopback did not pass'
+    Assert-WebRtcLoopbackSmoke -Name 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 frames over DTLS-SRTP' -LogDir (Join-Path $env:TEMP 'smoke-webrtc') -FailMessage 'the WebRTC loopback did not pass'
     Assert-Vp8WebRtcSmoke
     foreach ($codec in @(@{ Enc = 'vp8enc'; Dec = 'vp8dec' }, @{ Enc = 'vp9enc'; Dec = 'vp9dec' })) {
         Assert-Test -Name "GStreamer $($codec.Enc) -> $($codec.Dec) carries real frames" -Condition {
