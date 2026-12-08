@@ -32,6 +32,12 @@ def parse_args() -> argparse.Namespace:
         help="Port for the temporary HTTP server",
     )
     parser.add_argument(
+        "--engine",
+        choices=("chromium", "firefox", "webkit"),
+        default="chromium",
+        help="The browser to drive: Chromium through --chromium-bin, or Playwright's own Firefox or WebKit build (CON312)",
+    )
+    parser.add_argument(
         "--chromium-bin",
         default=str(
             Path.home() / ".local/share/flatpak/exports/bin/org.chromium.Chromium"
@@ -83,6 +89,7 @@ class E2ETestSuite:
     build_dir: Path
     port: int
     chromium_bin: str
+    engine: str
     screenshot_path: str
     results: dict[str, int]
     console_logs: list[dict[str, str]]
@@ -96,6 +103,7 @@ class E2ETestSuite:
         port: int,
         chromium_bin: str,
         screenshot_path: str,
+        engine: str = "chromium",
         routes: list[str] | None = None,
         forbidden_hosts: list[str] | None = None,
     ) -> None:
@@ -107,6 +115,7 @@ class E2ETestSuite:
         self.build_dir = build_dir
         self.port = port
         self.chromium_bin = chromium_bin
+        self.engine = engine
         self.screenshot_path = screenshot_path
         self.results = {"passed": 0, "failed": 0, "skipped": 0, "warnings": 0}
         self.console_logs = []
@@ -497,12 +506,17 @@ class E2ETestSuite:
 
         with sync_playwright() as playwright:
             try:
-                print("\nLaunching Chromium headless...")
-                browser = playwright.chromium.launch(
-                    executable_path=self.chromium_bin,
-                    headless=True,
-                    args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
-                )
+                print(f"\nLaunching {self.engine} headless...")
+                launcher = getattr(playwright, self.engine)
+                if self.engine == "chromium":
+                    browser = launcher.launch(
+                        executable_path=self.chromium_bin,
+                        headless=True,
+                        args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
+                    )
+                else:
+                    # Firefox and WebKit are Playwright's own builds, installed beside the image's (CON312).
+                    browser = launcher.launch(headless=True)
 
                 page = browser.new_page()
                 self.setup_page(page)
@@ -562,6 +576,7 @@ if __name__ == "__main__":
         build_dir=build_dir,
         port=arguments.port,
         chromium_bin=arguments.chromium_bin,
+        engine=arguments.engine,
         screenshot_path=arguments.screenshot_path,
         routes=arguments.routes,
         forbidden_hosts=arguments.forbidden_hosts,
