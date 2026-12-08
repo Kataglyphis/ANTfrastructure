@@ -72,7 +72,8 @@ Describe 'Install-Nsis: final-stage wiring' {
         foreach ($source in 'windows/scripts/host/Install-Nsis.ps1', 'windows/scripts/modules/WindowsContainerImage.Common.psm1', 'windows/scripts/modules/WindowsScripts.Shared.psm1') {
             Assert-Match ([regex]::Escape("--mount=type=bind,source=$source,")) $run "the NSIS RUN mounts $source"
         }
-        Assert-Match "-InstallDir 'C:\\nsis'\s*$" $run
+        # The googletest step follows NSIS's install in the same RUN (CON335), so the install dir need not end the RUN.
+        Assert-Match "-InstallDir 'C:\\nsis'" $run
     }
 
     It 'puts the pinned makensis first on PATH and points NSISDIR at its stubs' {
