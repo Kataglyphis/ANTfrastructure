@@ -189,9 +189,19 @@ class DefaultHandoffTests(unittest.TestCase):
     def test_riscv64_default_media_refuses_until_a_flutter_parent_proof_exists(self) -> None:
         with self.assertRaisesRegex(ValueError, 'FROM flutter'):
             self.selected_media('riscv64')
-        path, media, sdk, parent = self.selected_media('arm64')
+        _path, media, sdk, parent = self.selected_media('arm64')
         with self.assertRaisesRegex(AssertionError, 'FROM flutter'):
             profile.validate_default_command(dict(media, target_arch='riscv64'), parent, dict(sdk, target_arch='riscv64'), 'media')
+
+    def test_export_seals_same_target_and_reuses_all_sdk_layers(self) -> None:
+        path, media, _, parent = self.selected_media('arm64')
+        proof_path, proof, _ = self.native_media(path, media, parent)
+        args = Namespace(context=Path(proof['context']), media_invocation=path, unit='webgpu-normal-media-export-default-arm64-99999999-1.service')
+        proof_path.unlink()
+        stopped = self.seal_export(args, path, media, proof, self.fixture.proof_path, parent, 'Media')
+        self.assertEqual(stopped['status'], 'passed-native-default-arm64-Media-OCI-and-SDK-ancestry-only')
+        self.assertEqual(stopped['matched_SDK_layers_and_diffIDs'], 29)
+        self.assertFalse(stopped['GPU_or_FINAL_acceptance'])
 
     def seal_export(self, args: Namespace, path: Path, invocation: Json, child: Json, parent_path: Path,
                     parent: Json, label: str, *, variant: str = 'default') -> Json:
