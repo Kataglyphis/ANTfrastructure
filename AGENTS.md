@@ -2,8 +2,7 @@
 
 **This file is the rulebook, not the manual**: what an agent must and must not do to keep the
 build from regressing, plus the canonical build commands. A RULE an agent must not break belongs
-here. The MECHANISM behind it, and reference data (what is in an image, per-component build
-matrices, script tables), belong to the `docs/` page that owns the topic.
+here. The MECHANISM behind it, and reference data (image contents, build matrices, script tables), belong to the `docs/` page that owns the topic.
 [`docs/INDEX.md`](docs/INDEX.md) maps topic → page.
 
 | Before you… | Read |
@@ -23,6 +22,7 @@ Rules — never regress these. [Project priorities](#project-priorities-owner-di
 [Stage handoff](#cross-chain-stage-handoff-do-not-regress) ·
 [Five critical fixes](#five-critical-fixes-to-maintain) ·
 [Linux build rules](#linux-build-rules) ·
+[Local first](#local-first) ·
 [Push and publish](#push-and-publish-rules) ·
 [Development rules](#development-rules) ·
 [`.dockerignore`](#dockerignore-guardrail) ·
@@ -79,10 +79,10 @@ The one-line invariants under each priority live on the page that owns their top
 
 One Dockerfile per stage, chained base → toolchain → sdk → media → android → package → torch,
 with an optional `gpu` layer (`nvidia` or `amd`) between sdk and media in a variant chain. Each
-stage is built and pushed on its own and pinned into its child by digest, which is what makes a
+stage is built and pushed alone and pinned into its child by digest, which makes a
 single-stage rebuild possible.
 
-Stage graph, tags, platforms and what each stage contains: [`overview.md`](docs/overview.md) and
+Stage graph, tags, platforms and per-stage contents: [`overview.md`](docs/overview.md) and
 [`linux-cross-builds.md`](docs/linux-cross-builds.md). Naming rules that must not drift:
 § Windows-Specific Naming below and [`consumer-image-contract.md`](docs/consumer-image-contract.md).
 
@@ -110,7 +110,7 @@ the `-<variant>` infix, so a variant run never overwrites a default image
 ## Quick Reference
 
 Commands, knob tables and per-stage recipes:
-[`linux-cross-builds.md` § The command reference AGENTS.md used to carry](docs/linux-cross-builds.md#the-command-reference-agentsmd-used-to-carry).
+[`linux-cross-builds.md` § The command reference](docs/linux-cross-builds.md#the-command-reference-agentsmd-used-to-carry).
 The rules below stay here:
 
 - Stop a chain with `bash linux/scripts/stop-cross-chain.sh`, never `pkill`: a `pkill` orphans the
@@ -128,7 +128,7 @@ The rules below stay here:
   monitoring or probe driver in scratch space
   ([operational toolkit](docs/local-proof-workflows.md#run-artifacts-and-operational-scripts)).
 - Generated run artifacts belong under the ignored `logs/`; live `chain-status*.json` stays at the
-  repo root ([§ Run artifacts and operational scripts](docs/local-proof-workflows.md#run-artifacts-and-operational-scripts)).
+  repo root ([§ Run artifacts](docs/local-proof-workflows.md#run-artifacts-and-operational-scripts)).
 - Pin a verified hub SHA in a consumer with `linux/scripts/pin-antfrastructure-submodule.py`, after
   the hub commit is published and green
   ([dependency-updates.md](docs/dependency-updates.md)).
@@ -141,7 +141,7 @@ The rules below stay here:
 
 Build non-admin with `windows\Build-Buildkit.ps1`, inspect `bk-*` images from an admin shell, and
 set up a fresh machine with [`windows-host-setup.md`](docs/windows-host-setup.md). The lane:
-[`windows-builds.md` § The Windows lane as AGENTS.md carried it](docs/windows-builds.md#the-windows-lane-as-agentsmd-carried-it)
+[`windows-builds.md` § The Windows lane](docs/windows-builds.md#the-windows-lane-as-agentsmd-carried-it)
 and [`windows-build-lanes.md`](docs/windows-build-lanes.md).
 
 ### Running Linux containers (Rancher Desktop)
@@ -153,8 +153,7 @@ WSL2 quality checks: [`windows-host-setup.md`](docs/windows-host-setup.md).
 ### LLM Stack (Ollama + Open WebUI)
 
 [`linux/llm-stack/`](linux/llm-stack/README.md) is a standalone serving stack, CPU-only by default,
-GPU by opt-in override; it is the family's reference server, and the benchmark suite that points
-at it lives in OrchestrANT. Two rules: never put a key in `backends.json`, only the NAME of the
+GPU by opt-in override. It is the family's reference server; its benchmark suite lives in OrchestrANT. Two rules: never put a key in `backends.json`, only the NAME of the
 environment variable that holds it, and the context Ollama lists is the model's maximum, not
 what fits. Size it against real VRAM before claiming a context length.
 
@@ -183,8 +182,8 @@ tells to in that turn ([strategy](docs/branch-and-release-strategy.md),
 ### Reading CI status with the GitHub CLI
 
 A skipped job is not a passed job. `gh run view` prints both as a tick, and reading a required
-lane's skip as success is how a red push looked green here. Check each job's conclusion, not the
-run's summary glyph. Commands, and which jobs are still gated:
+lane's skip as success made a red push look green. Check each job's conclusion, not the
+run's summary glyph. Commands, and which jobs stay gated:
 [`github-cli-pipeline-monitoring.md`](docs/github-cli-pipeline-monitoring.md) and
 [`ci-build-triggers.md`](docs/ci-build-triggers.md).
 
@@ -195,8 +194,7 @@ Owner rule for every repo of the family. Search with `rg`, not `grep -r` or
 
 - Install: Windows `winget install --id BurntSushi.ripgrep.MSVC -e --scope user` (no admin), Linux
   `apt install ripgrep`. The `:latest` and `:winamd64` images carry it from their next chain.
-- `rg -n PATTERN`, `rg -l PATTERN`, `rg --files -g '*.ps1'`; add `-uu` when the ignored trees are
-  what you are looking for.
+- `rg -n PATTERN`, `rg -l PATTERN`, `rg --files -g '*.ps1'`; add `-uu` to search ignored trees.
 - A script that may run where `rg` is absent keeps `grep`, or checks
   `command -v rg` first.
 
@@ -223,8 +221,7 @@ Owner rule for every repo of the family. Comment like an experienced developer:
 
 The comment-size gate (`linux/scripts/verify_comment_size.py`) holds every tracked source file, in
 every language, to this:
-[`code-quality-tooling.md`](docs/code-quality-tooling.md#comment-size-comment-size). Older text
-around it is no excuse; hold the line. Prose for the owner follows the same rule: short sentences,
+[`code-quality-tooling.md`](docs/code-quality-tooling.md#comment-size-comment-size). Older text is no excuse; hold the line. Prose for the owner follows the same rule: short sentences,
 plain words.
 
 ### Contributing Reusable Work Here
@@ -257,8 +254,7 @@ What to mount where, and the measured envelope:
 
 ### Windows Build Invariants (do not regress)
 
-The load-bearing rules — pwsh discipline, the gates that must stay armed, probe and log
-discipline, layer/scratch rules, lane and CNI rules, the build-input invariants — live grouped and
+The load-bearing rules — pwsh, gates, probe and log discipline, layers and scratch, lanes and CNI, build inputs — live grouped and
 individually linkable in
 [`docs/windows-build-invariants.md`](docs/windows-build-invariants.md). Read it before editing
 anything under `windows/`. Each entry carries the incident that produced it; a rule whose
@@ -307,7 +303,7 @@ Wrapper builds, manifest publishing and manifest repair:
 
 ### GPU architecture coverage (how to turn an arch on or off)
 
-`CUDA_ARCHITECTURES` in `versions.env` is the one source of truth for the CUDA arches, and changing
+`CUDA_ARCHITECTURES` in `versions.env` is the one source of truth for CUDA arches, and changing
 the set is an owner decision, never a speed lever. How to add or remove one, and which number you
 need: [`linux-accelerator-images.md` § GPU architecture coverage](docs/linux-accelerator-images.md#gpu-architecture-coverage).
 
@@ -323,7 +319,7 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
 ```
 
 A variant chain is the only way to build a GPU image. Set `CROSS_VARIANT=nvidia` or `rocm` in the
-environment, and run chains strictly one at a time
+environment, and run chains one at a time
 ([§ A variant chain](docs/linux-cross-builds.md#a-variant-chain-starts-at-gpu--and-inherits-the-shared-sdk)).
 Each stage's registry digest is pinned into the next; the full pipeline is
 [`linux-cross-builds.md`](docs/linux-cross-builds.md).
@@ -334,7 +330,7 @@ The Windows lane is a separate staged build driven by `windows/Build-Buildkit.ps
 ### Prerequisites
 
 A Linux host needs the rootless container stack, the GPU driver stack for the lane it builds, and
-disk for the chain spine. What to install, in what order, and how to verify each piece:
+disk for the chain spine. What to install and how to verify each piece:
 [`linux-host-setup.md`](docs/linux-host-setup.md). Re-register QEMU/binfmt after a host reboot or
 a containerd restart, or an emulated leg fails with `exec format error`.
 
@@ -359,8 +355,7 @@ platform not on this list is not "probably fine": [`overview.md`](docs/overview.
 
 ### Expected Outputs
 
-What a finished chain leaves behind, per stage and arch, and which of it is pushed rather than
-local: [`overview.md`](docs/overview.md) and
+What a finished chain leaves behind, per stage and arch, and which of it is pushed: [`overview.md`](docs/overview.md) and
 [`cross-build-verification.md`](docs/cross-build-verification.md).
 
 ## Repo Map
@@ -374,7 +369,7 @@ the consumer inventory first; consumers call those trees more than this repo doe
 
 ## Shell safety conventions (five bug classes, all found live 2026-08-08)
 
-Write and review bash against five bug classes, each of which broke a real build:
+Write and review bash against five bug classes, each of which broke a build:
 
 - no `trap … RETURN` in a function;
 - `|| true` on a pipeline whose empty result is legitimate;
@@ -413,8 +408,7 @@ tiers and failure classes: [`build-cache-tiers.md`](docs/build-cache-tiers.md).
 
 ## Code Organization (key shared utilities)
 
-A new environment knob takes the prefix of whoever owns the DECISION, not of the file that
-happens to read it. The four prefixes:
+A new environment knob takes the prefix of whoever owns the DECISION, not of the file that reads it. The four prefixes:
 [`adopting-in-a-new-project.md` § 8](docs/adopting-in-a-new-project.md); the `env-knobs` gate
 grades this repo's own surface against them.
 
@@ -437,14 +431,13 @@ order. The dependency order and the one known wart:
   that finished**; never a prune with a lane in flight
   ([one pipeline per arch](docs/linux-cross-builds.md#one-pipeline-per-arch)).
 
-- A stage's parent is pinned by DIGEST, never by tag. A tag can move between the moment a
-  child resolves it and the moment it builds; that is how a chain built on a stale parent and
+- A stage's parent is pinned by DIGEST, never by tag. A tag can move between a child's resolution
+  and its build; that is how a chain built on a stale parent and
   shipped it green.
 - Every image carries its ancestry annotation (`org.kataglyphis.parent-digest`), which lets
   `--verify-chain` answer FRESH/STALE instead of guessing from timestamps.
 - A partial run asserts its ancestors before building and REFUSES a stale one.
-  `--no-verify-ancestry` / `CROSS_VERIFY_ANCESTRY=0` is a deliberate override, not a workaround to
-  reach for.
+  `--no-verify-ancestry` / `CROSS_VERIFY_ANCESTRY=0` is a deliberate override, not a workaround.
 
 How the handoff is built, why the digest pin is load-bearing, and the stale-base propagation trap:
 [`linux-cross-builds.md` § Why the handoff must be pinned by digest](docs/linux-cross-builds.md#why-the-handoff-must-be-pinned-by-digest).
@@ -456,11 +449,9 @@ CI validates them through `linux/scripts/verify-critical-fixes.sh`.
 
 ## Linux Build Rules
 
-Each rule links the page that explains it.
-
 - Build with `nerdctl`, and keep both the QEMU multi-platform lane and the cross-build lane
   working ([§ Rules for the Linux lane](docs/linux-cross-builds.md#rules-for-the-linux-lane)).
-  The other rules without a link of their own are explained there too.
+  Rules without a link of their own are explained there too.
 - Never remove LLVM or Clang features to make a foreign-arch build pass, and never swap the
   source-built clang or GCC for the distro copy.
 - Never trim `build-gcc.sh`'s target list back to libgcc, libstdc++ and libatomic: the native GCC
@@ -523,6 +514,10 @@ fan-out or widens a branch's mount costs hours per run. Read the strategy before
 Dockerfile: [`linux-accelerator-images.md`](docs/linux-accelerator-images.md) and
 [`build-parallelism-memory-tuning.md`](docs/build-parallelism-memory-tuning.md).
 
+## Local first
+
+Run as much as possible locally before you push: gates, tests and image-bound steps, in the family image (`ghcr.io/kataglyphis/kataglyphis_beschleuniger`, pulled with `nerdctl pull --platform linux/amd64`). GitHub runners are the bottleneck: they queue for hours. Push only what is green locally. Keep GitHub runs for what the host lacks (GPU, secrets, Pages) and for the develop-red issues that only a GitHub run closes. Merges still need green GitHub checks and the owner's approval. Superseded queued runs may be cancelled; current heads and open pull requests stay.
+
 ## Push And Publish Rules
 
 Fix a red `develop` first: before you push to any family repository, look for an open
@@ -537,7 +532,7 @@ Check locally before GitHub runners: [run it locally first](docs/consumer-image-
 
 Four places run the gates, each its own set: the commit hook, the push hook,
 `make preflight` by hand and CI on every push. Install the hooks once with `make hooks`. What each
-runs and what it costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
+runs and costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
 and [§ The pre-push hook](docs/code-quality-tooling.md#the-pre-push-hook).
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report. After
@@ -584,10 +579,10 @@ The rules; the mechanism is documented once in
 - A run REPORTS. `--apply` only when the owner asked for it in that turn (owner directive). `linux/scripts/renovate-local.sh .` reports; `--apply --dry-run` prints the plan;
   `--apply` writes gitlinks, manifests and locks, for every ecosystem the repo has.
 - Gitlink pins, the CLI self-check, owner-wide runs, custom regex managers, the riscv64 Torch pair, the
-  default submodule sweep and consumer bootstraps each have their rules in
+  default submodule sweep and consumer bootstraps have their rules in
   [`dependency-updates.md` § Renovate driver invariants](docs/dependency-updates.md#renovate-driver-invariants).
 - `linux/scripts/git-sync-branches.sh` is not that command. It puts working trees on their
-  branch tip for local work, fast-forward only, third-party submodules included unless
+  branch tip locally, fast-forward only, third-party submodules included unless
   `--owned-only`, and commits no gitlink:
   [`adopting-in-a-new-project.md` § Putting every checkout on its branch](docs/adopting-in-a-new-project.md#putting-every-checkout-on-its-branch).
 
@@ -596,16 +591,15 @@ apply half, and what a stale lockfile does: [`dependency-updates.md`](docs/depen
 
 ## Common Failure Modes
 
-Every failure this repository diagnosed twice is written up once, with the symptom that
+Every failure diagnosed twice is written up once, with the symptom that
 identifies it and the fix that worked: [`failure-modes.md`](docs/failure-modes.md). Read it before
 theorising: the expensive ones here all looked like something else first (a cache miss that was a
-GC floor, a stale image that was a push-not-content check, an `fchmod` error that was a host
+GC floor, an `fchmod` error that was a host
 mount).
 
 ## Version Bumping
 
-- **`linux/scripts/01-core/versions.env` is the single source of every version in this
-  repository.** A literal anywhere else is a second source that will disagree. The ARG-consistency
+- **`linux/scripts/01-core/versions.env` is the single source of every version.** A literal anywhere else is a second source that will disagree. The ARG-consistency
   and advertised-key gates exist because it did.
 - Host-tool pins go in `01-core/tool-pins.env` instead: shellcheck,
   gitleaks, hadolint, actionlint, mold, binaryen, ruff, syft, Renovate, dartdoc. `Dockerfile.base`
