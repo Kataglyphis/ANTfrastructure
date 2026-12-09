@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import struct
 import subprocess
 import sys
 from functools import cache
@@ -14,13 +13,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import python_app_deb_dynsym as deb_dynsym
 import python_app_deb_symbols as deb_symbols
+from python_app_deb_elf import (
+    ElfSections,
+    dynamic_entries,
+    glibc_versions,
+    needed,
+    version_name,
+    version_needs,
+)
 
-VERSION_NEED = 0x6FFFFFFE
-VERSION_NEED_NUM = 0x6FFFFFFF
-SECTION_NEED = 0x6FFFFFFE
-SECTION_DYNAMIC = 6
-SECTION_STRTAB = 3
-LIMIT = 128 * 1024 * 1024
 SITE_CUSTOMIZE = '''# Written by python-app-bundle.sh: loads what the protected chain ORT needs from runtime/lib, so its sonames resolve.
 import ctypes
 import os
@@ -33,274 +34,6 @@ if os.path.exists(_list):
         for _name in _f.read().split():
             ctypes.CDLL(os.path.join(_lib, _name), mode=ctypes.RTLD_GLOBAL)
 '''
-
-
-class ElfSections:
-    """Read bounded ELF section data, including both ELF classes and byte orders."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self.size = path.stat().st_size
-        self.stream = path.open("rb")
-        ident = self.read(0, 16)
-        if ident[:4] != b"\x7fELF" or ident[4] not in (1, 2) or ident[5] not in (1, 2):
-            raise ValueError(f"invalid ELF identity: {path}")
-        self.bits = ident[4]
-        self.endian = "<" if ident[5] == 1 else ">"
-        header = self.read(0, 64 if self.bits == 2 else 52)
-        if self.bits == 2:
-            offset = self.unpack("Q", header, 40)[0]
-            entry_size, count = self.unpack("HH", header, 58)
-            program_offset = self.unpack("Q", header, 32)[0]
-            program_size, program_count = self.unpack("HH", header, 54)
-            minimum = 64
-        else:
-            offset = self.unpack("I", header, 32)[0]
-            entry_size, count = self.unpack("HH", header, 46)
-            program_offset = self.unpack("I", header, 28)[0]
-            program_size, program_count = self.unpack("HH", header, 42)
-            minimum = 40
-        if not offset or entry_size < minimum:
-            raise ValueError(f"ELF section headers missing or invalid: {path}")
-        first = self.section(offset, entry_size)
-        count = count or first[2]  # ELF extended section count in section zero.
-        if not count or count > 65536:
-            raise ValueError(f"invalid ELF section count: {path}")
-        self.sections = [self.section(offset + i * entry_size, entry_size) for i in range(count)]
-        if program_count == 0xFFFF:
-            program_count = first[4]
-        self.section_table = offset
-        self.section_size = entry_size
-        self.load_segments: list[tuple[int, int, int]] = []
-        self.dynamic_addresses: list[int] = []
-        self.has_interpreter = False
-        self.dynamic_segments = self.program_dynamic(program_offset, program_size, program_count)
-
-    def program_dynamic(self, offset: int, size: int, count: int) -> list[tuple[int, int]]:
-        minimum = 56 if self.bits == 2 else 32
-        if count and (not offset or size < minimum or count > 65536):
-            raise ValueError(f"invalid ELF program table: {self.path}")
-        segments = []
-        for index in range(count):
-            data = self.read(offset + index * size, size)
-            kind = self.unpack("I", data)[0]
-            if self.bits == 2:
-                start = self.unpack("Q", data, 8)[0]
-                length = self.unpack("Q", data, 32)[0]
-                address, memory = self.unpack("Q", data, 16)[0], self.unpack("Q", data, 40)[0]
-            else:
-                start = self.unpack("I", data, 4)[0]
-                length = self.unpack("I", data, 16)[0]
-                address, memory = self.unpack("I", data, 8)[0], self.unpack("I", data, 20)[0]
-            if kind == 1:  # PT_LOAD
-                if length > memory or start + length > self.size:
-                    raise ValueError(f"invalid ELF load segment: {self.path}")
-                self.load_segments.append((address, address + length, start))
-            if kind == 2:  # PT_DYNAMIC
-                segments.append((start, length))
-                self.dynamic_addresses.append(address)
-            if kind == 3:  # PT_INTERP
-                self.register_interpreter(start, length)
-        return segments
-
-    def register_interpreter(self, offset: int, length: int) -> None:
-        if self.has_interpreter or not length or length > 4096:
-            raise ValueError(f"invalid ELF interpreter: {self.path}")
-        value = self.read(offset, length)
-        if not value.endswith(b"\0") or b"\0" in value[:-1]:
-            raise ValueError(f"invalid ELF interpreter path: {self.path}")
-        self.has_interpreter = True
-
-    def read(self, offset: int, size: int) -> bytes:
-        if offset < 0 or size < 0 or size > LIMIT or offset + size > self.size:
-            raise ValueError(f"invalid ELF bounds: {self.path}")
-        self.stream.seek(offset)
-        result = self.stream.read(size)
-        if len(result) != size:
-            raise ValueError(f"short ELF read: {self.path}")
-        return result
-
-    def unpack(self, fmt: str, data: bytes, offset: int = 0) -> tuple:
-        try:
-            return struct.unpack_from(self.endian + fmt, data, offset)
-        except struct.error as error:
-            raise ValueError(f"truncated ELF structure: {self.path}") from error
-
-    def section(self, offset: int, size: int) -> tuple[int, int, int, int, int]:
-        data = self.read(offset, size)
-        kind = self.unpack("I", data, 4)[0]
-        if self.bits == 2:
-            start, length = self.unpack("QQ", data, 24)
-            link, info = self.unpack("II", data, 40)
-        else:
-            start, length, link, info = self.unpack("IIII", data, 16)
-        return kind, start, length, link, info
-
-    def data(self, section: tuple[int, int, int, int, int]) -> bytes:
-        return self.read(section[1], section[2])
-
-    def section_address(self, index: int) -> int:
-        header = self.read(self.section_table + index * self.section_size, self.section_size)
-        return self.unpack("Q" if self.bits == 2 else "I", header, 16 if self.bits == 2 else 12)[0]
-
-    def loader_bytes(self, address: int, size: int) -> bytes:
-        if size > LIMIT:
-            raise ValueError(f"oversized ELF loader data: {self.path}")
-        result = bytearray()
-        while len(result) < size:
-            cursor = address + len(result)
-            matches = [segment for segment in self.load_segments if segment[0] <= cursor < segment[1]]
-            if len(matches) != 1:
-                raise ValueError(f"ambiguous ELF loader mapping: {self.path}")
-            begin, end, offset = matches[0]
-            length = min(end - cursor, size - len(result))
-            for start, _, _ in self.load_segments:
-                if cursor < start < cursor + length:
-                    length = start - cursor
-            result.extend(self.read(offset + cursor - begin, length))
-        return bytes(result)
-
-
-def checked_dynamic_strings(elf: ElfSections, entries: list[tuple[int, int]], section: tuple[int, int, int, int, int]) -> bytes:
-    strings = elf.data(elf.sections[section[3]])
-    address = [value for tag, value in entries if tag == 5]
-    sizes = [value for tag, value in entries if tag == 10]
-    if len(address) != 1 or sizes != [len(strings)] or address[0] != elf.section_address(section[3]):
-        raise ValueError(f"invalid ELF dynamic string table: {elf.path}")
-    if elf.loader_bytes(address[0], len(strings)) != strings:
-        raise ValueError(f"ELF dynamic strings differ from loader mapping: {elf.path}")
-    return strings
-
-
-def dynamic_entries(elf: ElfSections) -> tuple[list[tuple[int, int]], bytes]:
-    sections = [item for item in elf.sections if item[0] == SECTION_DYNAMIC]
-    if len(sections) > 1 or [(item[1], item[2]) for item in sections] != elf.dynamic_segments:
-        raise ValueError(f"ELF dynamic sections do not match program headers: {elf.path}")
-    if not sections:
-        return [], b""
-    section = sections[0]
-    if (len(elf.dynamic_addresses) != 1 or elf.dynamic_addresses[0] != elf.section_address(elf.sections.index(section)) or
-            elf.loader_bytes(elf.dynamic_addresses[0], section[2]) != elf.data(section)):
-        raise ValueError(f"ELF dynamic entries differ from loader mapping: {elf.path}")
-    if section[3] >= len(elf.sections) or elf.sections[section[3]][0] != SECTION_STRTAB:
-        raise ValueError(f"invalid ELF dynamic string table: {elf.path}")
-    data = elf.data(section)
-    fmt = "qQ" if elf.bits == 2 else "iI"
-    size = struct.calcsize(fmt)
-    if len(data) % size:
-        raise ValueError(f"invalid ELF dynamic entries: {elf.path}")
-    entries = []
-    for offset in range(0, len(data), size):
-        tag, value = elf.unpack(fmt, data, offset)
-        if tag == 0:
-            return entries, checked_dynamic_strings(elf, entries, section)
-        entries.append((tag, value))
-    raise ValueError(f"ELF dynamic section is missing DT_NULL: {elf.path}")
-
-
-def dynamic_version_count(elf: ElfSections) -> int:
-    tags: dict[int, int] = {}
-    entries, _ = dynamic_entries(elf)
-    for tag, value in entries:
-        if tag in (VERSION_NEED, VERSION_NEED_NUM):
-            if tag in tags:
-                raise ValueError(f"duplicate ELF version tag: {elf.path}")
-            tags[tag] = value
-    if bool(VERSION_NEED in tags) != bool(VERSION_NEED_NUM in tags):
-        raise ValueError(f"incomplete ELF version tags: {elf.path}")
-    return tags.get(VERSION_NEED_NUM, 0)
-
-
-def version_name(elf: ElfSections, strings: bytes, offset: int) -> str:
-    if offset >= len(strings) or (end := strings.find(b"\0", offset)) < 0:
-        raise ValueError(f"invalid ELF version name: {elf.path}")
-    return strings[offset:end].decode("utf-8")
-
-
-def needed_version_pairs(elf: ElfSections, section: tuple[int, int, int, int, int]) -> list[tuple[str, str]]:
-    """(needed file, version node) per version-needs record."""
-    _, _, _, link, count = section
-    if link >= len(elf.sections) or elf.sections[link][0] != SECTION_STRTAB:
-        raise ValueError(f"invalid ELF version string table: {elf.path}")
-    strings = elf.data(elf.sections[link])
-    data = elf.data(section)
-    versions: list[tuple[str, str]] = []
-    offset = 0
-    for index in range(count):
-        version, aux_count, file_name, aux, following = elf.unpack("HHIII", data, offset)
-        if version != 1 or not aux_count or not aux:
-            raise ValueError(f"invalid ELF version needs record: {elf.path}")
-        needed_file = version_name(elf, strings, file_name)
-        aux_offset = offset + aux
-        for aux_index in range(aux_count):
-            _, _, _, name, next_aux = elf.unpack("IHHII", data, aux_offset)
-            versions.append((needed_file, version_name(elf, strings, name)))
-            if (aux_index + 1 < aux_count) != bool(next_aux) or (next_aux and next_aux < 16):
-                raise ValueError(f"incomplete ELF version auxiliary records: {elf.path}")
-            aux_offset += next_aux
-        if (index + 1 < count) != bool(following) or (following and following < 16):
-            raise ValueError(f"incomplete ELF version needs records: {elf.path}")
-        offset += following
-    return versions
-
-
-def checked_version_needs(path: Path) -> tuple[list[tuple[str, str]], list[tuple[int, int]]]:
-    """Version-needs pairs that match the loader-mapped bytes, and the dynamic entries."""
-    elf = ElfSections(path)
-    try:
-        sections = [item for item in elf.sections if item[0] == SECTION_NEED]
-        if sum(item[4] for item in sections) != dynamic_version_count(elf):
-            raise ValueError(f"ELF version sections do not match dynamic tags: {path}")
-        entries, strings = dynamic_entries(elf)
-        if sections:
-            address = [value for tag, value in entries if tag == VERSION_NEED]
-            if (len(sections) != 1 or len(address) != 1 or
-                    address[0] != elf.section_address(elf.sections.index(sections[0])) or
-                    elf.loader_bytes(address[0], sections[0][2]) != elf.data(sections[0])):
-                raise ValueError(f"ELF version needs differ from loader mapping: {path}")
-            if sections[0][3] >= len(elf.sections) or elf.data(elf.sections[sections[0][3]]) != strings:
-                raise ValueError(f"ELF version needs use different strings: {path}")
-        return [pair for item in sections for pair in needed_version_pairs(elf, item)], entries
-    finally:
-        elf.stream.close()
-
-
-def glibc_versions(path: Path, *, require_host: bool = True) -> list[tuple[int, int]]:
-    pairs, entries = checked_version_needs(path)
-    return glibc_requirements(path, [name for _, name in pairs], entries, require_host=require_host)
-
-
-def version_needs(path: Path) -> dict[str, set[str]]:
-    """{needed soname: version nodes} of one ELF."""
-    needs: dict[str, set[str]] = {}
-    for soname, node in checked_version_needs(path)[0]:
-        needs.setdefault(soname, set()).add(node)
-    return needs
-
-
-def glibc_requirements(path: Path, versions: list[str], entries: list[tuple[int, int]], *, require_host: bool = True) -> list[tuple[int, int]]:
-    result = [(int(match.group(1)), int(match.group(2))) for name in versions
-              if (match := re.fullmatch(r"GLIBC_(\d+)\.(\d+)(?:\.\d+)*", name))]
-    for name in versions:
-        if name.startswith("GLIBC_ABI_"):
-            if name != "GLIBC_ABI_DT_RELR" and require_host:
-                raise ValueError(f"unknown glibc ABI version {name}: {path}")
-            if name == "GLIBC_ABI_DT_RELR":
-                result.append((2, 36))
-    relr = [tag for tag, _ in entries if tag in (35, 36, 37)]
-    if relr:
-        if sorted(relr) != [35, 36, 37]:
-            raise ValueError(f"invalid ELF DT_RELR entries: {path}")
-        result.append((2, 36))
-    return result
-
-
-def needed(path: Path) -> list[str]:
-    helper = Path(__file__).with_name("elf-needed.sh")
-    command = 'source "$1"; elf_dynamic_needed "$2"'
-    result = subprocess.run(["bash", "-c", command, "_", str(helper), str(path)],
-                            text=True, capture_output=True, check=True)
-    return result.stdout.splitlines()
 
 
 def elf_search_paths(path: Path, expected: list[str]) -> tuple[list[str], bool]:
@@ -745,20 +478,48 @@ def is_elf_file(path: Path) -> bool:
         return stream.read(4) == b"\x7fELF"
 
 
-def dependencies(bundle: Path) -> str:
-    bundle = bundle.resolve(strict=True)
-    manifest = json.loads((bundle / "bundle.json").read_text(encoding="utf-8"))
-    waived = set(manifest.get("unresolved_allowed", []))
+def process_entry(path: Path) -> bool:
+    """A program the kernel starts (an interpreter or ET_EXEC): its DT_NEEDED entries map before any later dlopen."""
+    with path.open("rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            return False
+    elf = ElfSections(path)
+    try:
+        kind = elf.unpack("H", elf.read(16, 2))[0]
+        return elf.has_interpreter or kind == 2
+    finally:
+        elf.stream.close()
+
+
+def startup_sonames(seeds: set[str], cache: dict[str, str]) -> set[str]:
+    """Host sonames a process maps at startup: the seeds and, recursively, each host library's own DT_NEEDED entries."""
+    mapped: set[str] = set()
+    pending = list(seeds)
+    while pending:
+        soname = pending.pop()
+        if soname in mapped or soname not in cache:
+            continue
+        mapped.add(soname)
+        pending.extend(needed(Path(cache[soname])))
+    return mapped
+
+
+Record = tuple[Path, list[str], set[str], set[str], bool]  # (path, direct needs, host, bundled, entry)
+
+
+def loader_inputs(bundle: Path, manifest: dict[str, object]) -> tuple[bool, set[str]]:
     gpu_host = bool(manifest.get("host_gpu_sonames")) and gpu_launcher_ready(bundle)
     preload_file = bundle / "runtime/lib/preload.list"
     preloads = set(preload_file.read_text(encoding="utf-8").split()) if preload_file.is_file() else set()
-    imports, glibc = set(), (2, 17)
-    nodes: dict[str, set[str]] = {}
-    refs: deb_dynsym.Refs = {}
-    cache = ldconfig_cache()
+    return gpu_host, preloads
+
+
+def bundle_records(bundle: Path, waived: set[str], gpu_host: bool, preloads: set[str]) -> list[Record]:
+    """Pass 1: each ELF's needs, split into those the loader resolves inside the bundle and those it leaves to the host."""
     def walk_error(error: OSError) -> None:
         raise error
 
+    records: list[Record] = []
     for root, _, files in os.walk(bundle, onerror=walk_error):
         for name in files:
             path = Path(root) / name
@@ -766,18 +527,48 @@ def dependencies(bundle: Path) -> str:
                 continue
             direct = needed(path)
             search, rpath_before_environment = elf_search_paths(path, direct)
-            host = {value for value in direct if value not in waived and
-                    not bundled_import(bundle, path, value, search, gpu_host, preloads, rpath_before_environment)}
-            imports.update(host)
-            for soname, wanted in version_needs(path).items():
-                if soname in host:
-                    nodes.setdefault(soname, set()).update(wanted)
-            for soname, pairs in deb_dynsym.host_refs(path, direct, host, cache, ElfSections).items():
-                refs.setdefault(soname, set()).update(pairs)
-                nodes.setdefault(soname, set()).update(node for _, node in pairs if node)
-            versions = glibc_versions(path, require_host=not manifest.get("glibc"))
-            if not manifest.get("glibc"):
-                glibc = max([glibc, *versions])
+            bundled = {value for value in direct if value not in waived and
+                       bundled_import(bundle, path, value, search, gpu_host, preloads, rpath_before_environment)}
+            host = {value for value in direct if value not in waived} - bundled
+            records.append((path, direct, host, bundled, process_entry(path)))
+    return records
+
+
+def startup_seeds(records: list[Record], bundle: Path, preloads: set[str]) -> set[str]:
+    """Pass 2 seeds: the host needs of each entry program and of each preloaded bundle library."""
+    seeds: set[str] = set()
+    for path, _, host, _, entry in records:
+        if entry or (path.parent == bundle / "runtime/lib" and path.name in preloads):
+            seeds |= host
+    return seeds
+
+
+def dependencies(bundle: Path) -> str:
+    bundle = bundle.resolve(strict=True)
+    manifest = json.loads((bundle / "bundle.json").read_text(encoding="utf-8"))
+    waived = set(manifest.get("unresolved_allowed", []))
+    gpu_host, preloads = loader_inputs(bundle, manifest)
+    imports, glibc = set(), (2, 17)
+    nodes: dict[str, set[str]] = {}
+    refs: deb_dynsym.Refs = {}
+    cache = ldconfig_cache()
+    records = bundle_records(bundle, waived, gpu_host, preloads)
+    # Pass 2: the loader matches a loaded SONAME whatever RUNPATH a later importer searches, so a startup host copy wins.
+    startup = startup_sonames(startup_seeds(records, bundle, preloads), cache)
+    for path, direct, host, bundled, entry in records:
+        if not entry:
+            host = host | {soname for soname in bundled if soname in startup and soname in cache and
+                           package_owner(cache[soname]) != "libc6"}
+        imports.update(host)
+        for soname, wanted in version_needs(path).items():
+            if soname in host:
+                nodes.setdefault(soname, set()).update(wanted)
+        for soname, pairs in deb_dynsym.host_refs(path, direct, host, cache, ElfSections).items():
+            refs.setdefault(soname, set()).update(pairs)
+            nodes.setdefault(soname, set()).update(node for _, node in pairs if node)
+        versions = glibc_versions(path, require_host=not manifest.get("glibc"))
+        if not manifest.get("glibc"):
+            glibc = max([glibc, *versions])
     packages = resolve_packages(imports, nodes, cache, refs)
     libc = "libc6" if manifest.get("glibc") else f"libc6 (>= {glibc[0]}.{glibc[1]})"
     return ", ".join([libc] + sorted(packages))

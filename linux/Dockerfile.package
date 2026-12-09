@@ -304,7 +304,7 @@ COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-tool
 COPY --chmod=755 linux/scripts/03-media/runtime/ /opt/scripts/03-media/final/
 COPY --chmod=755 linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py /opt/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py
 COPY --chmod=644 linux/scripts/06-packaging/python-app-deb-depends.py linux/scripts/06-packaging/python_app_deb_symbols.py /opt/scripts/06-packaging/
-COPY --chmod=644 linux/scripts/06-packaging/python_app_deb_dynsym.py /opt/scripts/06-packaging/
+COPY --chmod=644 linux/scripts/06-packaging/python_app_deb_dynsym.py linux/scripts/06-packaging/python_app_deb_elf.py /opt/scripts/06-packaging/
 # The final install-deps.sh sources media_load_arch_flags from here.
 COPY --chmod=755 linux/scripts/03-media/core/ /opt/scripts/03-media/core/
 COPY --chmod=755 linux/scripts/05-frameworks/tvm.sh /opt/scripts/frameworks/tvm.sh

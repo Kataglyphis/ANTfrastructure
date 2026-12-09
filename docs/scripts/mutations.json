@@ -34577,6 +34577,30 @@
   "why": "an ET_DYN position-independent executable cannot be loaded as a shared library"
  },
  {
+  "id": "packaging.python-deb-startup-soname-binds-host",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "            host = host | {soname for soname in bundled if soname in startup and soname in cache and",
+  "replace": "            host = host | {soname for soname in bundled if False and soname in startup and soname in cache and",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a plugin's bundled copy must not hide the host zlib that the program mapped at startup"
+ },
+ {
+  "id": "lib.deb-dynsym-unreachable-export-kept",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if unreachable:\n        raise ValueError",
+  "replace": "    if False and unreachable:\n        raise ValueError",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a host export the loader's hash lookup cannot reach must not count as one"
+ },
+ {
+  "id": "lib.deb-dynsym-gnu-chain-count-ignored",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if len(chains) != count - symoffset:",
+  "replace": "    if False and len(chains) != count - symoffset:",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a GNU hash chain that disagrees with the dynamic symbols must fail the scan"
+ },
+ {
   "id": "python-ci.gpu-attempt-package-name",
   "target": ".github/workflows/python-ci-linux.yml",
   "find": "unverified-gpu-{0}-packages-linux-{1}-attempt-{2}",
@@ -37627,8 +37651,8 @@
  {
   "id": "lib.deb-symbols-host-scope-lost",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                if soname in host:\n                    nodes.setdefault(soname, set()).update(wanted)\n",
-  "replace": "                nodes.setdefault(soname, set()).update(wanted)\n",
+  "find": "            if soname in host:\n                nodes.setdefault(soname, set()).update(wanted)\n",
+  "replace": "            nodes.setdefault(soname, set()).update(wanted)\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "an ELF that gets the soname from the bundle must not raise the host package's minimum"
  },
@@ -41235,7 +41259,7 @@
  {
   "id": "ort-census.webgpu-delivery-mount-symbols",
   "target": "linux/Dockerfile.media",
-  "find": "    --mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly \\\n",
+  "find": "--mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly ",
   "replace": "",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
   "why": "Every required canonical companion must reach the media rewrite RUN."
@@ -74346,8 +74370,8 @@
  {
   "id": "lib.deb-depends-refs-unwired",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                refs.setdefault(soname, set()).update(pairs)\n",
-  "replace": "                pass\n",
+  "find": "            refs.setdefault(soname, set()).update(pairs)\n",
+  "replace": "            pass\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "the scanner must hand each importer's symbol references to the bound"
  },
