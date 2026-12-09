@@ -20,6 +20,15 @@ BeforeAll {
         tar -czf $archive -C (Split-Path $tree -Parent) 'googletest-9.9.9'
         [pscustomobject]@{ Archive = $archive; Sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash }
     }
+
+    function script:Assert-InstalledSource([string]$Dest) {
+        Test-Path -LiteralPath (Join-Path $Dest 'src/CMakeLists.txt') | Should -BeTrue
+        (Get-Content -LiteralPath (Join-Path $Dest 'VERSION')).Trim() | Should -Be '9.9.9'
+    }
+
+    function script:Copy-FromRepo([string]$Relative, [string]$Into) {
+        Copy-Item -LiteralPath (Join-Path $script:repoRoot $Relative) -Destination $Into
+    }
 }
 
 AfterAll {
@@ -39,9 +48,8 @@ Describe 'Install-PinnedGoogletestSource' {
         $fixture = New-Fixture 'good' $true
         $dest = Join-Path $script:work 'dest-good'
         $src = Install-PinnedGoogletestSource -Archive $fixture.Archive -Version '9.9.9' -Sha256 $fixture.Sha256 -Destination $dest
-        Test-Path -LiteralPath (Join-Path $src 'CMakeLists.txt') | Should -BeTrue
+        Assert-InstalledSource -Dest $dest
         Test-Path -LiteralPath (Join-Path $src 'googletest/include/gtest/gtest.h') | Should -BeTrue
-        (Get-Content -LiteralPath (Join-Path $dest 'VERSION')).Trim() | Should -Be '9.9.9'
     }
 
     It '<Title>' -ForEach @(
@@ -62,16 +70,15 @@ Describe 'Install-PinnedGoogletest.ps1 in the image layout (CON335)' {
         # windows/Dockerfile mounts the installer at the root of C:\temp\googletest, its modules under modules\, the pins beside them.
         $root = Join-Path $script:work 'image/googletest'
         New-Item -ItemType Directory -Path (Join-Path $root 'modules') -Force | Out-Null
-        Copy-Item -LiteralPath (Join-Path $script:repoRoot 'windows/scripts/build/Install-PinnedGoogletest.ps1') -Destination $root
-        Copy-Item -LiteralPath (Join-Path $script:repoRoot 'windows/scripts/modules/WindowsGoogletest.Common.psm1') -Destination (Join-Path $root 'modules')
-        Copy-Item -LiteralPath (Join-Path $script:repoRoot 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Destination (Join-Path $root 'modules')
+        Copy-FromRepo 'windows/scripts/build/Install-PinnedGoogletest.ps1' $root
+        Copy-FromRepo 'windows/scripts/modules/WindowsGoogletest.Common.psm1' (Join-Path $root 'modules')
+        Copy-FromRepo 'windows/scripts/modules/WindowsScripts.Shared.psm1' (Join-Path $root 'modules')
         Set-Content -LiteralPath (Join-Path $root 'tool-pins.env') -Value @('GOOGLETEST_VERSION=9.9.9', "GOOGLETEST_SHA256=$($fixture.Sha256)")
         # The release download is the only network step; the fixture stands in for it. GetNewClosure keeps $flatArchive visible to the mock.
         Mock Invoke-WebRequest ({ param($Uri, $OutFile, [switch]$UseBasicParsing) Copy-Item -LiteralPath $flatArchive -Destination $OutFile }.GetNewClosure())
         $dest = Join-Path $script:work 'opt-flat'
         & (Join-Path $root 'Install-PinnedGoogletest.ps1') -PinsPath (Join-Path $root 'tool-pins.env') -Destination $dest -TempDir $script:work
-        Test-Path -LiteralPath (Join-Path $dest 'src/CMakeLists.txt') | Should -BeTrue
-        (Get-Content -LiteralPath (Join-Path $dest 'VERSION')).Trim() | Should -Be '9.9.9'
+        Assert-InstalledSource -Dest $dest
     }
 
     It 'is the layout that windows/Dockerfile''s final RUN mounts (mutation: any other target)' {
