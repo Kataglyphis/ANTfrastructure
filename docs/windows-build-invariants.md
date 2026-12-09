@@ -417,8 +417,8 @@ Do not regress any of these:
   [§ An ORT under another name](onnxruntime-single-source.md#an-ort-under-another-name).
 - **Section 19's crate-env row and section 21's DirectML and chain-wheel checks** run on
   every amd64 lane, with no lane condition above them.
-- **`WindowsOnnx.Common` refuses NuGet ORT**, and the WebGPU EP is built in-tree, never
-  installed as a plugin wheel.
+- **`WindowsOnnx.Common` refuses NuGet ORT**, and the WebGPU EP is the static plugin in the chain
+  onnxruntime.dll, never installed as a plugin wheel.
 - **ORT provider DLLs stay in `ONNX_ROOT\bin` beside `onnxruntime.dll`**, where the core loads
   them from. `Move-OrtProviderBesideCore` moves each `onnxruntime_providers_*` out of `lib` after
   the install, and the image smoke (`Test-Container.ps1`) fails any left there. Import libraries
