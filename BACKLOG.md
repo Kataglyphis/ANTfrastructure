@@ -1086,7 +1086,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)).
       **Left for the next chain (a chain build and the GPU digests; not run here):** run `:latest-rocm` and the other
       GPU digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
-      cache, and that a `SCCACHE_DISABLE=1` build starts no server.
+      cache, and that a `USE_SCCACHE=0` build starts no server. Owner decision 2026-12-09: the GPU build sets `USE_SCCACHE=0`; `SCCACHE_DISABLE=1` stays the resolver guard only.
 
 - [ ] **CON188 — derive versioned host-library dependencies for Python DEBs** [L, ★★★].
       **2026-12-08, image:** the media and package stages did not ship `python_app_deb_dynsym.py`, so the scanner
