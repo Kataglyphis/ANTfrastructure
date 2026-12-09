@@ -116,7 +116,8 @@ setup_tools() {
   load_versions_env "$SCRIPT_DIR/01-core/tool-pins.env"
   [[ -n "${RUFF_VERSION:-}" && -n "${TY_VERSION:-}" ]] || die "Ruff or ty pin is missing"
   export UV_PROJECT_ENVIRONMENT="$REPORT_DIR/.venv"
-  uv sync --project "$HUB_ROOT/quality" --locked --python 3.14 > "$REPORT_DIR/setup.txt" 2>&1 \
+  . "$SCRIPT_DIR/01-core/pinned-python.sh"
+  uv sync --project "$HUB_ROOT/quality" --locked --python "$(pinned_python_major_minor "$SCRIPT_DIR/01-core/versions.env")" > "$REPORT_DIR/setup.txt" 2>&1 \
     || { cat "$REPORT_DIR/setup.txt" >&2; die "locked quality setup failed"; }
   resolve_tool_bins
   check_tool_versions

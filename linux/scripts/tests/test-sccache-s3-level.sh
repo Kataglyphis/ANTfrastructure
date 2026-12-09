@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sccache-s3-level.sh: the secret becomes the server's S3 level, never the build's env; a dead level falls back; the drain waits.
+# sccache-s3-level.sh: the secret becomes the server's S3 level, never the build's env; a dead level falls back; the drain waits. Not a live bucket, BuildKit's secret mount, real connect timing or the probe's RUN form.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -13,23 +13,7 @@ STATE="${WORK}/tmp/sccache-s3-$(id -u).state"
 
 # _fake_sccache <start: ok|fail-with-s3> <json>: records each start with whether it carried a key.
 _fake_sccache() {
-  mkdir -p "${WORK}/bin"
-  cat > "${WORK}/bin/sccache" <<EOF
-#!/bin/bash
-case "\$1" in
-  --version) echo "sccache 0.18.0" ;;
-  --start-server)
-    echo "start key=\${AWS_ACCESS_KEY_ID:-none} chain=\${SCCACHE_MULTILEVEL_CHAIN:-none}" >> "${WORK}/calls"
-    if [ "$1" = fail-with-s3 ] && [ -n "\${AWS_ACCESS_KEY_ID:-}" ]; then
-      echo "sccache: error: Server startup failed: AccessDenied" >&2; exit 2
-    fi ;;
-  --stop-server) echo stop >> "${WORK}/calls" ;;
-  --show-stats) [ "\${2:-}" = --stats-format ] && cat "${WORK}/stats.json" ;;
-esac
-EOF
-  chmod +x "${WORK}/bin/sccache"
-  printf '%s' "$2" > "${WORK}/stats.json"
-  : > "${WORK}/calls"
+  t_fake_sccache "${WORK}" "$2" "$1"
 }
 
 _secret() {
@@ -51,7 +35,7 @@ t_assert_contains "${out}" "SCCACHE_MULTILEVEL_CHAIN=disk,s3"
 t_assert_contains "${out}" "AWS_SECRET_ACCESS_KEY=s3cret"
 t_assert_eq "" "$(printf '%s\n' "${out}" | grep -E '^(PATH|LD_PRELOAD)=' || true)" "a name off the whitelist reached the server"
 
-t_case "no secret, a partial one, or a dead endpoint means no S3 level, each with its reason"
+t_case "no secret or a partial one means no S3 level; a dead endpoint names its reason"
 t_assert_eq "" "$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" _env_of 0)" "a RUN without the secret must stay silent"
 _secret SCCACHE_BUCKET=sccache SCCACHE_ENDPOINT=http://127.0.0.1:1
 t_assert_contains "$(SCCACHE_S3_SECRET_FILE="${WORK}/secret" _env_of 0)" "has no AWS_ACCESS_KEY_ID -- no S3 level"
@@ -65,13 +49,16 @@ t_assert_contains "$(t_fn_src "${LIB}" sccache_s3_endpoint_reachable)" 'for try 
   "one 2 s connect lost a stage's level during a WireGuard re-handshake (2026-10-28)"
 
 t_case "the TCP probe tells a listening port from a closed one"
-port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
-python3 -c 'import socket,sys,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",int(sys.argv[1]))); s.listen(4); time.sleep(20)' "${port}" &
-listener=$!
-for _ in 1 2 3 4 5 6 7 8 9 10; do bash -c ': >"/dev/tcp/127.0.0.1/$1"' _ "${port}" 2>/dev/null && break; sleep 0.2; done
+t_listen_tcp
+port="${T_PORT}"
 t_assert_ok bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0.0.1:$2/"' _ "${LIB}" "${port}"
-kill "${listener}" 2>/dev/null; wait "${listener}" 2>/dev/null
+kill "${T_LISTENER}" 2>/dev/null; wait "${T_LISTENER}" 2>/dev/null
 t_assert_fails bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0.0.1:$2"' _ "${LIB}" "${port}"
+
+# _drain_out <socket>: the real drain on this case's state, with its output and rc=<status>.
+_drain_out() {
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="$1" bash "${LIB}" drain 2>&1; echo "rc=$?"
+}
 
 # _start <fake mode>: runs sccache_start_server with a reachable level; prints the log, then the build shell's key.
 _start() {
@@ -85,19 +72,22 @@ t_case "the server gets the key; the build shell never does"
 out="$(_start ok)"
 t_assert_contains "${out}" "sccache levels: disk"
 t_assert_contains "${out}" "shell key=none"
-t_assert_eq "start key=GKtest chain=disk,s3" "$(cat "${WORK}/calls")"
+t_assert_eq "start uds=${WORK}/no.sock key=GKtest chain=disk,s3" "$(cat "${WORK}/calls")"
 t_assert_eq "s3" "$(cat "${STATE}" 2>/dev/null)" "the drain learns the server took the S3 level"
 
 t_case "a server that will not start with the S3 level is restarted on disk alone"
 out="$(_start fail-with-s3)"
 t_assert_contains "${out}" "did not start with the S3 level (sccache: error: Server startup failed: AccessDenied) -- starting it on disk alone"
-t_assert_eq "start key=GKtest chain=disk,s3|stop|start key=none chain=none" "$(paste -sd'|' "${WORK}/calls")"
+t_assert_eq "start uds=${WORK}/no.sock key=GKtest chain=disk,s3|stop|start uds=${WORK}/no.sock key=none chain=none" "$(paste -sd'|' "${WORK}/calls")"
 t_assert_eq "degraded the server did not start with it (sccache: error: Server startup failed: AccessDenied)" "$(cat "${STATE}" 2>/dev/null)" \
   "the drain learns why the server runs without its configured S3 level"
 
-t_case "an endpoint this RUN cannot reach leaves the level out as a decision, not a degradation"
+t_case "an endpoint this RUN cannot reach degrades the level, and the drain fails the RUN with its reason"
 _start ok 1 >/dev/null
-t_assert_eq "off http://127.0.0.1:1 takes no TCP connection from this RUN" "$(cat "${STATE}" 2>/dev/null)"
+t_assert_eq "degraded http://127.0.0.1:1 takes no TCP connection from this RUN" "$(cat "${STATE}" 2>/dev/null)"
+out="$(_drain_out "${WORK}/no.sock")"
+t_assert_contains "${out}" "FAIL: the server runs without the S3 level: http://127.0.0.1:1 takes no TCP connection from this RUN"
+t_assert_contains "${out}" "rc=1" "a RUN whose configured S3 level it cannot reach passed its drain"
 
 t_case "without a socket (sccache < 0.14's TCP mode) the S3 level is never tried, and the drain learns it was left out"
 _fake_sccache ok '{}'
@@ -168,29 +158,29 @@ t_assert_contains "${out}" "FAIL: the server runs without the S3 level: the serv
 t_assert_contains "${out}" "rc=1"
 rm -f "${WORK}/s.sock"
 printf '%s\n' 'degraded this server cannot chain levels' > "${STATE}"
-out="$(PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="${WORK}/s.sock" bash "${LIB}" drain 2>&1; echo "rc=$?")"
+out="$(_drain_out "${WORK}/s.sock")"
 t_assert_contains "${out}" "FAIL: the server runs without the S3 level: this server cannot chain levels (the server cannot be asked)"
 t_assert_contains "${out}" "rc=1" "a server off the socket still fails the RUN the start left without its level"
 
-t_case "S3 check: no compiles, an unreachable endpoint or no secret pass with a note"
+t_case "S3 check: no compiles or no secret pass with a note; a degraded level fails"
 out="$(_check '{"stats":{"compile_requests":0,"multi_level":null}}')"
 t_assert_contains "${out}" "sccache-s3-check| no compiles in this RUN; nothing to check"
 t_assert_contains "${out}" "rc=0"
-out="$(_check '{"stats":{"compile_requests":9,"multi_level":null}}' 'off http://x:1 takes no TCP connection from this RUN')"
-t_assert_contains "${out}" "sccache-s3-check| no S3 level in this RUN (http://x:1 takes no TCP connection from this RUN); disk only"
-t_assert_contains "${out}" "rc=0"
+out="$(_check '{"stats":{"compile_requests":9,"multi_level":null}}' 'degraded http://x:1 takes no TCP connection from this RUN')"
+t_assert_contains "${out}" "FAIL: the server runs without the S3 level: http://x:1 takes no TCP connection from this RUN"
+t_assert_contains "${out}" "rc=1"
 out="$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" _drain '{"stats":{"compile_requests":9,"multi_level":null}}'; echo "rc=$?")"
 t_assert_contains "${out}" "sccache-s3-check| no S3 level configured for this RUN; disk only"
 t_assert_contains "${out}" "rc=0"
 
-t_case "S3 check: KATAGLYPHIS_SCCACHE_S3_ENFORCE=0, from the environment or the secret, turns the failure into a warning"
+t_case "S3 check: a former opt-out, in the environment or the secret, leaves the failure a failure"
 out="$(KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 _check '{"stats":{"compile_requests":9,"multi_level":null}}')"
-t_assert_contains "${out}" "sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): the server reports no per-level stats"
-t_assert_contains "${out}" "rc=0"
+t_assert_contains "${out}" "sccache-s3-check| FAIL: the server reports no per-level stats"
+t_assert_contains "${out}" "rc=1" "KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 is no opt-out"
 _secret "${FULL[@]}" KATAGLYPHIS_SCCACHE_S3_ENFORCE=off
 out="$(rm -f "${STATE}"; SCCACHE_S3_SECRET_FILE="${WORK}/secret" _drain '{"stats":{"compile_requests":9,"multi_level":null}}'; echo "rc=$?")"
-t_assert_contains "${out}" "WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0)" "the secret is how the knob reaches a BuildKit RUN"
-t_assert_contains "${out}" "rc=0"
+t_assert_contains "${out}" "sccache-s3-check| FAIL: the server reports no per-level stats" "a secret line names no opt-out either"
+t_assert_contains "${out}" "rc=1"
 
 t_case "S3 check: write failures the re-upload cannot recover fail a configured RUN"
 out="$(SCCACHE_S3_PROBE_TRIES=1 SCCACHE_ERROR_LOG="${WORK}/none.log" _check "{\"stats\":{\"compile_requests\":9,\"multi_level\":[$(lv 'L0 (disk)' 0 3 3 0),$(lv 'L1 (s3)' 0 3 1 2)]}}" s3)"
@@ -305,25 +295,50 @@ t_case "the runtime lane's wrapper build hands the secret over, since Dockerfile
 wrap="$(t_fn_src "${TESTS_DIR}/../01-core/runtime-build-fns.sh" _runtime_build_wrapper)" || wrap=""
 t_assert_contains "${wrap}" "_cross_build_append_sccache_s3_secret _wrapper_build_args_out"
 
-t_case "the chain hands the host file over as one secret only when it is private, complete and reachable"
+# _drv <ok_at>: the chain's secret step against a host file; the endpoint answers from poll <ok_at> (0: never). Prints argv and the poll count.
 _drv() {
   local fn
   fn="$(t_fn_src "${TESTS_DIR}/../01-core/cross-stage-build.sh" _cross_build_append_sccache_s3_secret)" || return 1
-  fn+=$'\n'"$(t_fn_src "${TESTS_DIR}/../01-core/build-helpers.sh" host_secret_file_ready)" || return 1
-  KATAGLYPHIS_SCCACHE_S3_FILE="${WORK}/host.env" bash -c 'eval "$1"; _rc="$2"
-    warn() { echo "WARN $*"; }; info() { echo "INFO $*"; }
-    sccache_s3_endpoint_reachable() { return "${_rc}"; }
-    cmd=(build); _cross_build_append_sccache_s3_secret cmd; echo "argv=${cmd[*]}"' _ "${fn}" "$1" 2>&1
+  fn+=$'\n'"$(t_fn_src "${TESTS_DIR}/../01-core/build-helpers.sh" host_secret_file_problem)" || return 1
+  KATAGLYPHIS_SCCACHE_S3_FILE="${_FILE:-${WORK}/host.env}" bash -c 'source "$3"; source "$4"; eval "$1"; _ok_at="$2"; polls=0
+    warn() { echo "WARN $*"; }; info() { echo "INFO $*"; }; sleep() { :; }
+    sccache_s3_endpoint_reachable() { polls=$((polls + 1)); [ "${_ok_at}" -gt 0 ] && [ "${polls}" -ge "${_ok_at}" ]; }
+    cmd=(build); _cross_build_append_sccache_s3_secret cmd; echo "argv=${cmd[*]} polls=${polls}"' _ "${fn}" "$1" \
+    "${TESTS_DIR}/../01-core/sccache-s3-level.sh" "${TESTS_DIR}/../01-core/logging.sh" 2>&1
 }
 printf '%s\n' "${FULL[@]}" > "${WORK}/host.env"; chmod 600 "${WORK}/host.env"
-t_assert_contains "$(_drv 0)" "argv=build --secret id=sccache_s3,src=${WORK}/host.env"
-t_assert_contains "$(_drv 1)" "argv=build"
-t_assert_contains "$(_drv 1)" "takes no TCP connection from this host"
-t_assert_contains "$(KATAGLYPHIS_SCCACHE_S3=off _drv 0)" "argv=build"
-t_assert_eq "" "$(KATAGLYPHIS_SCCACHE_S3=off _drv 0 | grep -e '--secret' || true)" "KATAGLYPHIS_SCCACHE_S3=off still passed the secret"
+
+t_case "a host file whose endpoint answers hands its secret to the build, also when the answer comes on a later poll"
+t_assert_contains "$(_drv 1)" "argv=build --secret id=sccache_s3,src=${WORK}/host.env polls=1"
+t_assert_contains "$(KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=120 _drv 2)" "argv=build --secret id=sccache_s3,src=${WORK}/host.env polls=2" \
+  "a level that answers on poll 2 must still get the secret"
+
+t_case "a host file whose endpoint never answers stops the build: host:port, the wait, the opt-out, no build call, no key or URL"
+out="$(KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=0 _drv 0; echo "rc=$?")"
+t_assert_contains "${out}" "rc=1"
+t_assert_contains "${out}" "[ERROR] sccache S3: 127.0.0.1:1 takes no TCP connection from this host after 0 s (KATAGLYPHIS_SCCACHE_S3_HOST_WAIT). KATAGLYPHIS_SCCACHE_S3=off builds on disk alone."
+t_assert_eq "" "$(grep -e 'argv=' <<<"${out}" || true)" "the build was called although its level never answered"
+t_assert_eq "" "$(grep -e 'GKtest' -e 's3cret' -e 'http://' <<<"${out}" || true)" "a key or the full endpoint reached the output"
+
+t_case "no host file is CI and every other host: no secret, no wait, no failure"
+out="$(_FILE="${WORK}/absent.env" _drv 0; echo "rc=$?")"
+t_assert_contains "${out}" "argv=build polls=0"
+t_assert_contains "${out}" "rc=0"
+
+t_case "a host file readable by others, or lacking a name, stops the build and names the fix"
 chmod 644 "${WORK}/host.env"
-t_assert_contains "$(_drv 0)" "is readable by others (chmod 600 it)"
+out="$(_drv 1; echo "rc=$?")"
+t_assert_contains "${out}" "rc=1"
+t_assert_contains "${out}" "is readable by others (chmod 600 it); re-run linux/host-config/set-sccache-s3-level.sh to rewrite it"
 printf '%s\n' SCCACHE_BUCKET=sccache SCCACHE_ENDPOINT=http://x:1 > "${WORK}/host.env"; chmod 600 "${WORK}/host.env"
-t_assert_contains "$(_drv 0)" "has no AWS_ACCESS_KEY_ID"
+out="$(_drv 1; echo "rc=$?")"
+t_assert_contains "${out}" "rc=1"
+t_assert_contains "${out}" "has no AWS_ACCESS_KEY_ID; re-run linux/host-config/set-sccache-s3-level.sh to rewrite it"
+
+t_case "KATAGLYPHIS_SCCACHE_S3=off is the only opt-out: no secret, no wait, no failure, even with an endpoint that never answers"
+printf '%s\n' "${FULL[@]}" > "${WORK}/host.env"; chmod 600 "${WORK}/host.env"
+out="$(KATAGLYPHIS_SCCACHE_S3=off KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=0 _drv 0; echo "rc=$?")"
+t_assert_contains "${out}" "argv=build polls=0"
+t_assert_contains "${out}" "rc=0"
 
 t_summary
