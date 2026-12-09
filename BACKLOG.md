@@ -2230,8 +2230,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 
 - [ ] **CON181 — document and harmonize Windows GPU ORT provider paths** [S, ★★].
       **In source 2026-11-04, unproved in an image.** The ORT stage moves every provider DLL to `bin` beside the core, the smoke fails one left
-      in `lib`, and `docs/consumer-image-contract.md` states the layout. `:winamd64-nvidia` `ae107fbf…` (2026-11-25) is
-      built from that source. Left: a consumer session on it.
+      in `lib`, `docs/consumer-image-contract.md` states the layout, and `docs/windows-build-invariants.md` makes it a rule (2026-12-09). `:winamd64-nvidia` `ae107fbf…` (2026-11-25) is
+      built from that source. Left, both waiting for the next image rebuild: a consumer session on it (Windows GPU host), and proof that `Assert-OrtWheelProviders` passes on it.
       The published `:winamd64-nvidia` image digest `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777`
       was inspected locally on 2026-10-30: `onnxruntime.dll` and its shared provider bridge
       are in `ONNX_ROOT\bin`, while `onnxruntime_providers_cuda.dll` is in `ONNX_ROOT\lib`.

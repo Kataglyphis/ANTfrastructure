@@ -419,6 +419,11 @@ Do not regress any of these:
   every amd64 lane, with no lane condition above them.
 - **`WindowsOnnx.Common` refuses NuGet ORT**, and the WebGPU EP is built in-tree, never
   installed as a plugin wheel.
+- **ORT provider DLLs stay in `ONNX_ROOT\bin` beside `onnxruntime.dll`**, where the core loads
+  them from. `Move-OrtProviderBesideCore` moves each `onnxruntime_providers_*` out of `lib` after
+  the install, and the image smoke (`Test-Container.ps1`) fails any left there. Import libraries
+  stay in `lib`. Consumer layout:
+  [consumer-image-contract.md](consumer-image-contract.md#native-dll-provenance).
 - **Renaming a gate function** means updating `F11_GATE_CALLS` in
   `linux/scripts/verify-critical-fixes.sh` in the same change. fix11 also greps this
   heading verbatim, so do not reword it.
