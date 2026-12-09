@@ -1018,7 +1018,7 @@ as zeros: `ffi_type_sint32 size=0 align=0 type=0`, so `ffi_prep_cif` failed and
 shows the cause as 60 `lld-link: warning: duplicate symbol: ffi_type_*` lines at
 `Linking target subprojects/libffi/src/ffi-7.dll`, a warning only because of
 `/FORCE:MULTIPLE`. Mechanism and fix:
-[`windows-builds.md` § libffi's type exports](windows-build-matrix.md#libffis-type-exports).
+[`windows-build-matrix.md` § libffi's type exports](windows-build-matrix.md#libffis-type-exports).
 `Assert-LibffiTypeExport` now fails the build on it.
 
 ### `dtlsconnection ... unexpected eof while reading` at the first DTLS step
@@ -1028,7 +1028,7 @@ Signalling and ICE complete, then both peers fail with `ssl error:
 from `gst_dtls_enc_change_state`, and the consumer reports `Connection state
 failed`. OpenSSL 4.0 takes the empty read GStreamer 1.29.2's DTLS BIO returns as
 end of file:
-[`windows-builds.md` § DTLS with OpenSSL 4](windows-build-matrix.md#dtls-with-openssl-4).
+[`windows-build-matrix.md` § DTLS with OpenSSL 4](windows-build-matrix.md#dtls-with-openssl-4).
 If it comes back after a `GSTREAMER_VERSION` bump, check that the build log still
 says the patch applied or that upstream carries it.
 
