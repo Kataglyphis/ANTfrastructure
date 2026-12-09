@@ -20,6 +20,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — libsecret-1.so.0 ships with the Flet client (CON104)
+
+- `python-app-bundle.sh` copies the image's `libsecret-1.so.0` into `runtime/lib` before the ELF closure, beside the GTK libraries. No bundled ELF NEEDs it, so the closure would never copy it. The closure adds what it needs: `libgcrypt.so.20` and `libgpg-error.so.0`. Its copies row joins `closure-copies.tsv` after the closure, so `gtk-runtime.py` stages its LGPL-2.1 text, as for GTK. The launchers set no library path for it.
+- `test-python-app-flet-client.sh` (71 assertions, was 61): the staging runs before the closure and its row after it, before the GTK runtime stage. The function copies a fixture byte for byte and refuses a directory without the library. `test-gtk-runtime.sh` (54, was 48): a libsecret row gets its LGPL-2.1 text, and a bundle without the row gets none.
+- Checked on this host with the real `elf-closure.sh --copies`, `gtk-runtime.py` stage and verify: 13 libraries beside libsecret, notice rows for libsecret-1-0, libgcrypt20 and libgpg-error0, verify passes. `readelf` and `ldd` resolve libsecret's non-base libraries from the bundle.
+- Not proven: the closure inside a built image, the deb's `Depends`, and a launch of the Flet client with libsecret present.
+
 ## 2026-12-09 — A RUN with an unreachable S3 level fails
 
 - A RUN whose secret configures the S3 level now fails at its drain when the endpoint takes no TCP connection. It used to build on disk alone. The owner chose the failure, the same rule the host already follows.
