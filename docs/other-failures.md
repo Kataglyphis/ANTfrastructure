@@ -378,7 +378,7 @@ Before another long probe, install `cleanup-owned-containers.py` as the unit's i
 `ExecStopPost` hook, using the invocation's fresh label/token and CID file. It shares ownership
 checks with `run-isolated-preflight.py`, verifies absence or stopped/PID0 and can retain a failed
 filesystem. A unit bound alone is insufficient; real GPU inference still requires separate proof.
-See [preserved tools](code-quality-tooling.md#preserved-local-proof-workflows).
+See [preserved tools](gate-operations.md#preserved-local-proof-workflows).
 
 ## ARM64 onnxinference crashes after requesting an unavailable ORT API
 

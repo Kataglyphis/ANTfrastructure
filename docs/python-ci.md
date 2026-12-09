@@ -279,7 +279,7 @@ consumer's `uv.lock` selects ty's exact version; the hub's separate preflight us
 `TY_VERSION` from `tool-pins.env`. Ty uses type annotations where present and infers
 other types, but does not require annotations. The hub audits missing parameter and return
 annotations with Ruff's `ANN001`–`ANN003`, `ANN201`, `ANN202` and `ANN204`–`ANN206` rules; see
-[Python type analysis](code-quality-tooling.md#python-type-analysis).
+[Python type analysis](cpp-and-python-tooling.md#python-type-analysis).
 
 ## The static-analysis knobs, and the bandit trap between them
 

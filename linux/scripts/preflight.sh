@@ -140,7 +140,7 @@ run_check() {
   fi
 }
 
-# 0. Only git's w/ column counts: buildkit snapshots the worktree. See docs/code-quality-tooling.md#crlf-guard-the-worked-example
+# 0. Only git's w/ column counts: buildkit snapshots the worktree. See docs/gate-reports.md#crlf-guard-the-worked-example
 check_crlf_guard() {
   bash linux/scripts/verify-shell-eol.sh .
 }
@@ -236,7 +236,7 @@ run_check consumer-lanes "consumer lanes" ${PREFLIGHT_PYTHON} linux/scripts/veri
 # Over the hub this is only the duplicate-line check. See docs/code-quality-tooling.md#agents-drift-agents-drift
 run_check agents-drift "AGENTS.md repeated lines" ${PREFLIGHT_PYTHON} linux/scripts/verify_agents_drift.py
 run_check shellcheck-warnings "shellcheck warning ratchet" ${PREFLIGHT_PYTHON} linux/scripts/verify_shellcheck_warnings.py
-# See docs/code-quality-tooling.md#the-mutation-gate-in-ci-sharded
+# See docs/mutation-gate.md#the-mutation-gate-in-ci-sharded
 : "${PREFLIGHT_MUTATION_SHARD:=}"
 : "${PREFLIGHT_MUTATION_COSTS:=}"
 run_check mutations "mutation gate (can the tests fail?)" ${PREFLIGHT_PYTHON} docs/scripts/verify_mutations.py \

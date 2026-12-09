@@ -390,7 +390,7 @@ wrapper inherited through PATH. Keep the user's credential and context files
 unchanged. Start a new client after the failed preparatory pull has ended; verify
 its exact PID/command and that no build/container started before cancelling it.
 Active builds and exports remain protected. Private registries still require their
-normal authenticated configuration. See the [local proof workflow](code-quality-tooling.md#preserved-local-proof-workflows).
+normal authenticated configuration. See the [local proof workflow](gate-operations.md#preserved-local-proof-workflows).
 
 ### `failed to extract layer ... failed to find link target` pulling servercore
 

@@ -76,7 +76,7 @@ jobs:
             logs/code-quality/ruff-parameters-returns-gate.txt
           if-no-files-found: error
 
-  # The mutations slug (docs/scripts/verify_mutations.py) in nine shards. See docs/code-quality-tooling.md#the-mutation-gate-in-ci-sharded
+  # The mutations slug (docs/scripts/verify_mutations.py) in nine shards. See docs/mutation-gate.md#the-mutation-gate-in-ci-sharded
   mutations:
     runs-on: ubuntu-26.04
     timeout-minutes: 30

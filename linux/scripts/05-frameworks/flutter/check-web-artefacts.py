@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A Flutter web app's committed artefacts against their pins: title and manifest name, sqlite3.wasm, 8-bit icons, icon paths.
 
-docs/code-quality-tooling.md#the-flutter-web-artefacts-gate
+docs/cpp-and-python-tooling.md#the-flutter-web-artefacts-gate
 """
 import argparse
 import hashlib

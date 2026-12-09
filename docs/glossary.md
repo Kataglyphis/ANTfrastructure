@@ -36,15 +36,15 @@ separate tools.
   See [onnxruntime-single-source.md § The guards](onnxruntime-single-source.md#the-guards).
 - Warning census: a committed file with the number of compiler warnings in the repository's own
   code, per CI lane and warning flag. A count that rises fails the lane. A count that falls fails
-  until its row is lowered. See [code-quality-tooling.md § The warning census](code-quality-tooling.md#the-warning-census).
+  until its row is lowered. See [gate-history.md § The warning census](gate-history.md#the-warning-census).
 - Doc-prose census: the committed prose rates of each page. It works like the warning census. See
-  [code-quality-tooling.md § Doc prose](code-quality-tooling.md#doc-prose-doc-prose).
+  [code-quality-tooling.md § Doc prose](readme-and-docs-gates.md#doc-prose-doc-prose).
 - Dead-function census: `verify_dead_functions.py --census` lists the shell functions whose "dead"
   verdict cannot be trusted. It is a watch list and always exits 0. See
-  [code-quality-tooling.md § --census](code-quality-tooling.md#--census-the-per-file-pass-and-why-it-is-advisory).
+  [size-and-complexity-gates.md § --census](size-and-complexity-gates.md#--census-the-per-file-pass-and-why-it-is-advisory).
 - Workflow census rows: `CENSUS | <repo> | <check> | <count> | <reason>` rows freeze the findings of
   a workflow check that is not enforced yet. See
-  [code-quality-tooling.md § Six fleet workflow conventions](code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint).
+  [gate-history.md § Six fleet workflow conventions](gate-history.md#six-fleet-workflow-conventions-workflow-lint).
 
 ## chain
 
@@ -91,7 +91,7 @@ A lower bound that a check enforces.
   silently does nothing then fails instead of passing. See
   [windows-builds.md § Smoke Testing](windows-sources-and-smoke.md#smoke-testing).
 - Coverage floor: the lowest code coverage a test lane accepts. See
-  [code-quality-tooling.md § The Dart coverage floor](code-quality-tooling.md#the-dart-coverage-floor).
+  [cpp-and-python-tooling.md § The Dart coverage floor](cpp-and-python-tooling.md#the-dart-coverage-floor).
 - Disk floor: the free disk a build host must keep. Below it the chain prunes cache or refuses to
   start a stage. See chain storage admission above and [windows-build-resources.md § The Windows cache, tier by tier](windows-build-resources.md#the-windows-cache-tier-by-tier).
 - ISA floor: the oldest CPU the built binaries run on, set by the instruction-set baseline. On
@@ -138,10 +138,10 @@ Evidence that a claim holds. A page says what a check leaves open with "does not
   [local-proof-workflows.md](local-proof-workflows.md).
 - Mutation proof: evidence that a test guards something. The mutation gate breaks one guarantee,
   and the named test must then fail. See
-  [code-quality-tooling.md § The mutation gate](code-quality-tooling.md#the-mutation-gate-mutations).
+  [code-quality-tooling.md § The mutation gate](mutation-gate.md#the-mutation-gate-mutations).
 - Gate proof: a test suite or mutation that shows a preflight gate can fail. The gate registry
   needs one for every gate. See
-  [code-quality-tooling.md § Gate proof registry](code-quality-tooling.md#gate-proof-registry-gate-registry).
+  [code-quality-tooling.md § Gate proof registry](gate-reports.md#gate-proof-registry-gate-registry).
 - Local proof: a bounded run on a local build host whose command, logs and receipts are kept. Its
   drivers live in `linux/scripts/local-proof/`. See [local-proof-workflows.md](local-proof-workflows.md).
 
@@ -152,7 +152,7 @@ A limit that moves only one way.
 - Downward ratchet: a committed file freezes today's count of findings, and the count may only
   fall. A higher count fails. A lower count also fails until its row is lowered in the same commit,
   so the file always matches the tree. See
-  [code-quality-tooling.md § The allowlist contract](code-quality-tooling.md#the-allowlist-contract).
+  [code-quality-tooling.md § The allowlist contract](gate-operations.md#the-allowlist-contract).
 - `--ratchets`: the switch of `run-lint-gates.sh` that adds the measurement gates, each with its own
   freeze file in the consumer. See
   [shared-script-libraries.md § run-lint-gates.sh](shared-script-libraries.md#run-lint-gatessh--the-gates-over-a-consumer-tree-plus-the-opt-in-ratchets).

@@ -536,13 +536,13 @@ Run checks here first, not on a runner: in the family image or on this host ([me
 
 Four places run the gates: the commit hook, the push hook,
 `make preflight` by hand and CI on every push. Install the hooks once with `make hooks`. What each
-costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
-and [§ The pre-push hook](docs/code-quality-tooling.md#the-pre-push-hook).
+costs: [mutation-gate.md § The pre-commit hook's cost budget](docs/mutation-gate.md#the-pre-commit-hooks-cost-budget)
+and [§ The pre-push hook](docs/mutation-gate.md#the-pre-push-hook).
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report. After
   `git commit --no-verify`, run `make preflight` before pushing.
 - CI never samples the mutation gate; fix a slow suite, never raise its timeout
-  ([§ The mutation gate in CI, sharded](docs/code-quality-tooling.md#the-mutation-gate-in-ci-sharded)).
+  ([§ The mutation gate in CI, sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded)).
 - Keep the hub workflow's ref-scoped concurrency, so an active `develop` preflight finishes
   ([ci-build-triggers.md § This repository's lanes](docs/ci-build-triggers.md#this-repositorys-lanes)).
 - Never close, reopen or edit a develop-red issue to make a push go through
@@ -550,7 +550,7 @@ and [§ The pre-push hook](docs/code-quality-tooling.md#the-pre-push-hook).
 - Never retype a number a gate can measure
   ([§ Doc numbers are derived](docs/code-quality-tooling.md#doc-numbers-are-derived)).
 - `linux/scripts/preflight.sh` is the single source of the gate list. Never copy its slugs into a
-  page or a new caller ([§ The gates run side by side](docs/code-quality-tooling.md#the-gates-run-side-by-side)).
+  page or a new caller ([§ The gates run side by side](docs/gate-operations.md#the-gates-run-side-by-side)).
 - Keep new Ansible shell scripts in the default ShellCheck scan
   ([ShellCheck warning ratchet](docs/code-quality-tooling.md#shellcheck-warning-ratchet-shellcheck-warnings)).
 - Linux host config is code: reconcile drift through `linux/host-config/`, never by editing

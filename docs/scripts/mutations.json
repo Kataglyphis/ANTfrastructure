@@ -3546,16 +3546,16 @@
  {
   "id": "pre-commit.doc-span-fast-slugs",
   "target": "docs/cross-build-verification.md",
-  "find": "`_FAST_SLUGS` (`:151-154`)",
-  "replace": "`_FAST_SLUGS` (`:151-155`)",
+  "find": "`_FAST_SLUGS` (`:155-158`)",
+  "replace": "`_FAST_SLUGS` (`:155-159`)",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "the _FAST_SLUGS offset quoted in prose is re-derived from the hook, not trusted"
  },
  {
   "id": "pre-commit.doc-span-staged-shell",
   "target": "docs/cross-build-verification.md",
-  "find": "(`:165-182`, the binary resolved",
-  "replace": "(`:165-181`, the binary resolved",
+  "find": "(`:169-186`, the binary resolved",
+  "replace": "(`:169-185`, the binary resolved",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "the staged-shell block offset quoted in prose is re-derived from the hook, not trusted"
  },

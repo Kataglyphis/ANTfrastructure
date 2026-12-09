@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify-runtime-paths.sh: a missing tracked file fails hard, path mismatches only WARN; see docs/code-quality-tooling.md#runtime-path-consistency-runtime-paths
+# verify-runtime-paths.sh: a missing tracked file fails hard, path mismatches only WARN; see docs/gate-history.md#runtime-path-consistency-runtime-paths
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

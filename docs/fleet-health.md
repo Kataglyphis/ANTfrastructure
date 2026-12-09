@@ -13,9 +13,9 @@ earlier record and stores it. `.github/workflows/fleet-health.yml` runs it every
 
 | Tool | What it measures | Owning page |
 | --- | --- | --- |
-| `quality-report.sh` | One checkout's tree metrics (Ruff, ty, duplication, size, complexity, allow rows, suppressions) and its lane artifacts | [`code-quality-tooling.md` § quality-report](code-quality-tooling.md#quality-report) |
+| `quality-report.sh` | One checkout's tree metrics (Ruff, ty, duplication, size, complexity, allow rows, suppressions) and its lane artifacts | [`code-quality-tooling.md` § quality-report](gate-reports.md#quality-report) |
 | `security-audit.sh` | Lockfile advisories with osv-scanner; artifact `security-audit` | [`vulnerability-scanning.md`](vulnerability-scanning.md#lockfile-audit-security-auditsh) |
-| `bench-history` | A benchmark result against earlier default-branch results; artifact `bench-history-<key>` | [`code-quality-tooling.md` § Benchmark history](code-quality-tooling.md#benchmark-history) |
+| `bench-history` | A benchmark result against earlier default-branch results; artifact `bench-history-<key>` | [`cpp-and-python-tooling.md` § Benchmark history](cpp-and-python-tooling.md#benchmark-history) |
 | `quality-report.sh --perf-host` | The latency commands a repo declares in `quality-report.toml`, run in the CI image on a quiet host, against a tracked per-CPU baseline | [§ perf-host](#perf-host) |
 | `fleet-health.py` | All of the above for the four repos, plus GitHub state | this page |
 

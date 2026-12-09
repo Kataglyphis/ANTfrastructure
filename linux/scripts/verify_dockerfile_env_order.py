@@ -5,7 +5,7 @@
 set two lines up in the SAME instruction expands EMPTY. Dockerfile.android shipped
 PATH=/cmdline-tools/latest/bin:/platform-tools:/build-tools/36.0.0:: that way -- three
 dead entries and an empty one, which POSIX reads as the working directory.
-docs/code-quality-tooling.md#env-instruction-ordering-dockerfile-lint"""
+docs/shell-and-container-gates.md#env-instruction-ordering-dockerfile-lint"""
 import os
 import re
 import sys

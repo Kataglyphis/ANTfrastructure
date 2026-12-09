@@ -122,7 +122,7 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
 
 ## 2026-11-04 — The pre-push hook is usable under parallel pushes
 
-- [`code-quality-tooling.md`](code-quality-tooling.md#the-pre-push-hook): the hook refuses an
+- [`code-quality-tooling.md`](mutation-gate.md#the-pre-push-hook): the hook refuses an
   unfetched remote tip before any proof, runs doc numbers and comment size over the rebased tree,
   and grades `--push-range`: committed files and recipes the push changes, every pushed ref.
 - `--delegate-chrome` hands Chrome suites to CI with a printed count instead of stalling the host;
@@ -244,7 +244,7 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
 
 - `verify_knob_order.py` (preflight slug and commit hook `knob-order`) follows call order and
   fails on a bare read ahead of an in-file `${X:=...}` default. Recipes move both GStreamer defaults
-  back and the gate goes red ([the page](code-quality-tooling.md#knob-default-order-knob-order)).
+  back and the gate goes red ([the page](shell-and-container-gates.md#knob-default-order-knob-order)).
 - `build-clang.sh` defaults `CLANG_NUM_JOBS` and `CLANG_BUILD_MB_PER_JOB` above the job selection:
   an unset override takes the memory mapper instead of stopping under `set -u`. Its numeric check
   runs in the C locale, so a UTF-8 host no longer accepts non-ASCII digits and
@@ -280,7 +280,7 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
 - `linux/scripts/verify_agents_drift.py` fails on a workflow or console script section 5 does not
   name, a package, crate or `Src` module section 1 does not name, missing template headings, a
   repeated long line, a docs page outside the build list and an open `LAI-` ID missing from
-  `BACKLOG.md` ([`code-quality-tooling.md`](code-quality-tooling.md#agents-drift-agents-drift)).
+  `BACKLOG.md` ([`code-quality-tooling.md`](readme-and-docs-gates.md#agents-drift-agents-drift)).
 - `run-lint-gates.sh --agents-drift` and `lint-gates.yml`'s `agents-drift` input run it, off by
   default; the slug `agents-drift` runs only the duplicate-line check over the hub.
   `quality-report.sh` now collects `agents_drift_findings`. New suite `test-agents-drift.sh`,
@@ -470,7 +470,7 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
   functions over the size limit, and Python duplicate blocks. They never change the exit status.
 - `linux/scripts/lang_units.py` holds the standard-library readers; `test-scanner-json.sh` and
   `test-lang-units.sh` prove the totals and the hand-counted units. See
-  [Measurements as JSON](code-quality-tooling.md#measurements-as-json).
+  [Measurements as JSON](gate-reports.md#measurements-as-json).
 
 ## 2026-10-31 — Consumer inventory sees namesake callers
 
@@ -534,13 +534,13 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
   `dead-functions.allow` keeps only `command_not_found_handle`. Four defects they found are
   CON208 to CON211.
 - `verify_mutations.py` refuses a recipe whose target parses and whose mutant does not, and
-  `--parse-check` runs that check alone ([Mutants must parse](code-quality-tooling.md#mutants-must-parse)).
+  `--parse-check` runs that check alone ([Mutants must parse](mutation-gate.md#mutants-must-parse)).
   Five recipes that bit only on a syntax error now keep their edit valid.
 - The gate prints each test command's wall and baseline seconds to stderr when its last entry
   ends, as input for a cost-based shard plan.
 - The hub's eight mutation shards follow a cost plan (`mutation_shards.py`,
   `docs/scripts/mutation-costs.json`) that keeps each test command on one shard, so its baseline
-  runs once per round instead of once per shard ([the shard plan](code-quality-tooling.md#the-shard-plan)).
+  runs once per round instead of once per shard ([the shard plan](mutation-gate.md#the-shard-plan)).
   Without `--shard-costs`, consumers keep `entries[K::N]`.
 - `develop_red.py` retires a red job that two newer green runs no longer have (a nested job only
   when its caller ran), closes the issue of a deleted or disabled workflow, reads an open issue's

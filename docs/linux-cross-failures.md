@@ -55,7 +55,7 @@ bind; it does not model every host ACL or replace checking the real worker's wri
 
 A previously green, unmodified suite may exit 134 at PowerShell startup with
 `System.IO.FileLoadException`, while the same direct command passes. Parallel Unix processes can
-share a corrupt .NET startup profile; see [the evidence, scope and permanent cache guard](code-quality-tooling.md#preserved-local-proof-workflows).
+share a corrupt .NET startup profile; see [the evidence, scope and permanent cache guard](gate-operations.md#preserved-local-proof-workflows).
 Preserve the failed output and profile if present. Use the versioned mutation runner's per-command
 XDG cache isolation and repeat the complete proof from a new committed snapshot. A direct replay
 or targeted pass does not convert the failed full run into a pass.
@@ -73,7 +73,7 @@ shutdown paths can also interrupt a nested runner's exit cleanup.
 path. Reproduce with `test-run-tests-reaping.sh`; its publication barrier exposes
 the race without relying on machine load. Keep the child-death assertions and
 verify nested runners as well as the outer job; see
-[parallel gate workers](code-quality-tooling.md#the-gates-run-side-by-side).
+[parallel gate workers](gate-operations.md#the-gates-run-side-by-side).
 
 If this suite passes in preflight but a mutation baseline times out after 300
 seconds, inspect children that inherited the mutation transport's stdout or stderr
@@ -835,7 +835,7 @@ two apart, so the gate that landed for it, preflight slug `trailing-conditional`
 (`linux/scripts/verify_trailing_conditional.py`), flags every function that ends
 on a conditional and freezes the reviewed predicates in
 `linux/scripts/trailing-conditional.allow`:
-[code-quality-tooling.md § Trailing-conditional returns](code-quality-tooling.md#trailing-conditional-returns-trailing-conditional).
+[code-quality-tooling.md § Trailing-conditional returns](shell-and-container-gates.md#trailing-conditional-returns-trailing-conditional).
 It cannot see call sites, so a function-level test must still assert the exit
 status on the "nothing to do" path, not only the calls it makes.
 
@@ -1364,7 +1364,7 @@ before `target_link_libraries(${BINARY_NAME} PRIVATE flutter)`. It adds `gcc_s` 
 `--push-state,--no-as-needed`, so `libgcc_s.so.1` leads the NEEDED list. A call after `flutter`
 fails the configure. Then run `05-frameworks/flutter/check-flutter-unwinder-order.sh` on the built
 runner: it fails when anything defines `_Unwind_RaiseException` ahead of libgcc_s in `ldd`'s load
-order. Both are described with [the Flutter gates](code-quality-tooling.md#the-flutter-linux-unwinder-order).
+order. Both are described with [the Flutter gates](cpp-and-python-tooling.md#the-flutter-linux-unwinder-order).
 With the module, the same ten lines catch against the real 3.50.1 engine. OmniAccelerANT carried
 the fix first.
 
@@ -1903,7 +1903,7 @@ and the suite's cases timed out. `launch()` now passes `--password-store=basic`
 **Fix.** Chrome suites now run before a push. Only a suite that needs a real WebGPU adapter goes to CI,
 through `--delegate-webgpu`, which prints the count. It does the same for a `pwsh` recipe on a host without `pwsh`. Run them here only
 through the image; see
-[the pre-push hook](code-quality-tooling.md#the-pre-push-hook).
+[the pre-push hook](mutation-gate.md#the-pre-push-hook).
 
 ### A cross-built Rust tool links the build host's libbz2
 
@@ -2115,7 +2115,7 @@ The hub's `crlf-guard` gate fails a tracked shell script whose working-tree byte
 
 ### A Flutter web app's `/icons/` 404 on Apache
 
-**Symptom.** `manifest.json`'s `icons/Icon-192.png` answers 404 on the live site while the deploy lists it as uploaded, and `/icons/apache_pb.png` answers 200. **Cause.** Apache's default `Alias /icons/` serves its own directory, and `.htaccess` cannot undo it. **Fix.** Keep the icons in another directory (`web/app-icons/`); the web artefacts gate fails `web/icons/` on a site with a `web/.htaccess` ([`code-quality-tooling.md`](code-quality-tooling.md#the-flutter-web-artefacts-gate)).
+**Symptom.** `manifest.json`'s `icons/Icon-192.png` answers 404 on the live site while the deploy lists it as uploaded, and `/icons/apache_pb.png` answers 200. **Cause.** Apache's default `Alias /icons/` serves its own directory, and `.htaccess` cannot undo it. **Fix.** Keep the icons in another directory (`web/app-icons/`); the web artefacts gate fails `web/icons/` on a site with a `web/.htaccess` ([`code-quality-tooling.md`](cpp-and-python-tooling.md#the-flutter-web-artefacts-gate)).
 
 ### Emoji draw as empty boxes on a self-hosted Flutter web app
 

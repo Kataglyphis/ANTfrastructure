@@ -644,7 +644,7 @@ leaves behind,
 duplicate key, the raising audit, the dry-run prediction and the mtime.
 
 Each guarantee also has an entry in the [mutation
-gate](code-quality-tooling.md#the-mutation-gate-mutations) that neuters it — the
+gate](mutation-gate.md#the-mutation-gate-mutations) that neuters it — the
 exit code set back to 0, the traps removed (SIGPIPE among them), the gitlink
 snapshot skipped, the settle moved back between the two halves, the marker never
 written, the refusal that reads it deleted, the duplicate-key raise removed, the

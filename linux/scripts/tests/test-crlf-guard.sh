@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify-shell-eol.sh judges working-tree bytes, or with --staged the index's; see docs/code-quality-tooling.md#crlf-guard-the-worked-example
+# verify-shell-eol.sh judges working-tree bytes, or with --staged the index's; see docs/gate-reports.md#crlf-guard-the-worked-example
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh

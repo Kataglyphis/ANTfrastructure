@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real pushes into a local bare remote through the real hook and gate: scope, Chrome delegation, coverage line, refusals. Does not start Chrome. See docs/code-quality-tooling.md#the-pre-push-hook
+# Real pushes into a local bare remote through the real hook and gate: scope, Chrome delegation, coverage line, refusals. Does not start Chrome. See docs/mutation-gate.md#the-pre-push-hook
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

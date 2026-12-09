@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lint-secrets.sh against the real gitleaks; see docs/code-quality-tooling.md#secret-scan-secret-scan
+# lint-secrets.sh against the real gitleaks; see docs/gate-history.md#secret-scan-secret-scan
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

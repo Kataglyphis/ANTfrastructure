@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ENV ordering gate, its lint wiring and the runtime image's Android env; see docs/code-quality-tooling.md#env-instruction-ordering-dockerfile-lint
+# ENV ordering gate, its lint wiring and the runtime image's Android env; see docs/shell-and-container-gates.md#env-instruction-ordering-dockerfile-lint
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
