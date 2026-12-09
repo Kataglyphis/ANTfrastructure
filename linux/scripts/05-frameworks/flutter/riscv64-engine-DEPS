@@ -45,7 +45,7 @@ vars = {
 
   'gcloud_version': 'version:3@591.0.0.chromium.4',
 
-  'esbuild_version': '0.19.5',
+  'esbuild_version': 'version:0.19.5',
 
   # When updating the Dart revision, ensure that all entries that are
   # dependencies of Dart are also updated to match the entries in the
@@ -196,11 +196,11 @@ vars = {
   # The version / instance id of the cipd:chromium/fuchsia/test-scripts which
   # will be used altogether with fuchsia-sdk to setup the build / test
   # environment.
-  'fuchsia_test_scripts_version': 'fegtBW4gSOFmgluK6ce-I7ayLW35x9xYJAEC7x0rntMC',
+  'fuchsia_test_scripts_version': 'build_id:8663056219583335841',
 
   # The version / instance id of the cipd:chromium/fuchsia/gn-sdk which will be
   # used altogether with fuchsia-sdk to generate gn based build rules.
-  'fuchsia_gn_sdk_version': 'kFdyRnojbVy0cxvRZueVcnyi4XuxGnAiSK0YOvpzOG8C',
+  'fuchsia_gn_sdk_version': 'build_id:8662920319324284993',
 }
 
 gclient_gn_args_file = 'engine/src/flutter/third_party/dart/build/config/gclient_args.gni'
@@ -839,7 +839,7 @@ deps = {
      'packages': [
        {
         'package': 'fuchsia/sdk/core/linux-amd64',
-        'version': 'ZSzNVewpYqPN3lhIVHVFrJEJ41t27c5IlAAO1hC9MXEC'
+        'version': 'git_revision:06710ed01c440286faed6cb1e43f43e3f2f63f47'
        }
      ],
      'condition': 'download_fuchsia_deps and not download_fuchsia_sdk',
@@ -872,7 +872,7 @@ deps = {
       'packages': [
         {
           'package': 'flutter/flutter_font_fallbacks',
-          'version': 'eafae0f49fbf9af7858049ad666b7223bdd7588162d8a687ec7870eb5952055d'
+          'version': 'version:eafae0f49fbf9af7858049ad666b7223bdd7588162d8a687ec7870eb5952055d'
         }
       ],
       'dep_type': 'cipd',
