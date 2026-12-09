@@ -1067,9 +1067,20 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       **In source 2026-12-07** ([python-app-bundles.md](docs/python-app-bundles.md#build-host-run-paths)):
       `python-relocate.py scrub` drops every non-`$ORIGIN` run path entry from a standalone runtime right after
       the copy, and `elf-closure.sh --relocatable` drops dead entries from patchable files and fails on a dead
-      DT_RPATH in a protected one. Compiled fixtures prove both. **Left:** fresh CPU and GPU bundles in both glibc
-      modes on native arches, showing no `/tools/deps/lib` and a green closure. The chain ORT wheel's protected
-      files must not carry a dead DT_RPATH, or the GPU closure now fails; that is unread on a real wheel.
+      DT_RPATH in a protected one. Compiled fixtures prove both.
+      **Local 2026-12-09, in the family images, no source change:** the two CON194 suites pass in `:latest`. `scrub`
+      on a copy of a real uv-managed python-build-standalone 3.15.2 tree removes the RUNPATH `/tools/deps/lib` from
+      `libtcl9.0.so` and `libtcl9tk9.0.so`; no ELF in it names `/tools/deps` afterwards, and `_tkinter` still imports.
+      No ELF under `/opt`, `/usr/local`, `/usr/lib` or `/lib` names `/tools/deps` in `:latest` or `:latest-rocm` (the
+      one text hit is a copied BACKLOG.md), so the image's CPython does not supply the path; the standalone download
+      does. The chain ORT wheels (the DNNL CPU wheel and the CUDA GPU wheel in the NVIDIA stage image) and the ROCm
+      MIGraphX plugin carry no DT_RPATH, so the protected-file refusal does not fire on them. Their dead DT_RUNPATH
+      entries stay as shipped.
+      **Owner decision 2026-12-09:** the proof counts run paths in the libraries only, not plain-text mentions of `/tools/deps` (PBS sysconfigdata, terminfo).
+      **Left, for the next image rebuild:** fresh CPU and GPU bundles in both glibc modes on native arches, showing no
+      `/tools/deps/lib` run path and a green closure, and proof that no external build-directory RPATH remains. The GPU
+      bundle needs the rebuilt GPU image; arm64 needs an arm64 host. The check counts run paths (`readelf -d`); plain-text
+      `/tools/deps` mentions in the standalone tree (sysconfigdata, Makefile, terminfo) are not run paths.
       On 2026-10-30, retained OrchestrANT GPU x64 bundles built with cached NVIDIA index
       `sha256:0e9dec3401f012fe6a5e4e47798aacbd7c2447ba5d8f6308635a3238db79f5cc` and ROCm
       index `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
@@ -1077,11 +1088,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `/tools/deps/lib` RPATH. Their builds downloaded python-build-standalone 3.15.0 and
       3.14.4 respectively; the provenance of those individual libraries is not yet proven.
       Legacy RPATH can take precedence over a bundle's `LD_LIBRARY_PATH` and affect inherited
-      dependency lookup. Determine whether the image, Python distribution or packaging stage
-      supplies the paths; remove or replace build-only paths without disturbing legitimate
-      local dependencies or protected wheel bytes. Verify fresh CPU and supported GPU bundles,
-      both glibc modes and native architectures, and prove no external build-directory RPATH
-      remains. Removing just these two paths in disposable GPU copies allowed their dependency
+      dependency lookup. Removing just these two paths in disposable GPU copies allowed their dependency
       scans to pass, but is not a fresh image or application build proof.
 
 - [ ] **CON187 — make the Linux GPU image's sccache log writable and honor disabled caching** [S, ★★].
