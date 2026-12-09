@@ -25,6 +25,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
+      - name: Read pinned Python version
+        id: python
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
+          [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Install pinned Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python.outputs.version }}
       # The Python lint and type gates resolve their pinned Ruff and ty through uvx.
       - name: Install uv (provides uvx for the python-lint gate)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -38,9 +50,12 @@ jobs:
       # The runner image ships no pytest, and without it every mutation baseline fails unmutated.
       - name: Install pytest (mutation-gate baselines)
         run: pip install --quiet pytest
-      # Unpinned runner convenience, owned by no image: docs/dependency-updates.md#what-this-costs
+      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         run: pip install --quiet pyyaml
+      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      - name: Install markdown-it-py (dartdoc-guides' parser)
+        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
       - name: Verify locked compatibility exports
         run: bash linux/scripts/verify-uv-exports.sh
       - name: Check WebDAV downloader types against the pinned client source
@@ -73,6 +88,18 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
+      - name: Read pinned Python version
+        id: python
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
+          [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Install pinned Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python.outputs.version }}
       # Same setup as preflight: without pytest and PyYAML the baselines fail unmutated.
       - name: Install uv (provides uvx for the python-lint gate)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -87,6 +114,9 @@ jobs:
         run: pip install --quiet pytest
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         run: pip install --quiet pyyaml
+      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      - name: Install markdown-it-py (dartdoc-guides' parser)
+        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
       - name: Mutation gate, shard ${{ matrix.shard }} of 9
         run: PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD="${{ matrix.shard }}/9" PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh
 

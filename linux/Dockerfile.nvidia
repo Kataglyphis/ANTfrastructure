@@ -24,7 +24,7 @@ ARG TARGETARCH
 # A foreign TARGET_ARCH installs NVIDIA's cross target (sbsa-linux) beside the host one; empty means native.
 ARG TARGET_ARCH
 ARG UBUNTU_CODENAME=resolute
-# Update with the codename: docs/failure-modes.md#the-nvidia-apt-keyring-404s-on-ubunturesolute
+# Update with the codename: docs/linux-cross-failures.md#the-nvidia-apt-keyring-404s-on-ubunturesolute
 ARG UBUNTU_VERSION=26.04
 ARG USE_FAST_UBUNTU_MIRROR=false
 ARG FAST_UBUNTU_MIRROR_URL=https://archive.ubuntu.com/ubuntu/
@@ -33,7 +33,7 @@ ARG FAST_UBUNTU_PORTS_MIRROR_URL
 
 SHELL ["bash", "-lc"]
 
-# The apt caches carry the target too: a parallel lane's apt-get update cleans a sibling's cross lists out of a shared /var/lib/apt. docs/failure-modes.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install
+# The apt caches carry the target too: a parallel lane's apt-get update cleans a sibling's cross lists out of a shared /var/lib/apt. docs/linux-cross-failures.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install
 LABEL kataglyphis.step=cuda-repo
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/tmp/core-scripts,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH}-${TARGET_ARCH} \
@@ -94,7 +94,7 @@ RUN set -euo pipefail; \
         echo "WARNING: $(( ${#_trt_staged[@]} - ${#_trt_debs[@]} )) of ${#_trt_staged[@]} deb(s) in linux/nvidia-local-debs/ do NOT match tensorrt-local-repo*.deb and were IGNORED (staged: ${_trt_staged[*]##*/}). NVIDIA ships this artifact as nv-tensorrt-local-repo-<os>-<ver>_1.0-1_<arch>.deb — rename it to match, or widen the glob here." >&2; \
     fi; \
     rm -rf /tmp/tensorrt-staging; \
-    # The COPY --link above reset /tmp to 0755: docs/failure-modes.md#apt-gpgv-exits-111-after-a-copy---link-into-tmp
+    # The COPY --link above reset /tmp to 0755: docs/linux-cross-failures.md#apt-gpgv-exits-111-after-a-copy---link-into-tmp
     chmod 1777 /tmp
 LABEL kataglyphis.step=tensorrt
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/tmp/core-scripts,ro \
@@ -127,7 +127,7 @@ ENV CUDA_HOME=/usr/local/cuda \
 
 # Separate ENV: ${VAR} reads the value from before its instruction. docs/code-quality-tooling.md#env-instruction-ordering-dockerfile-lint
 ENV PATH="${CUDA_HOME}/bin:${PATH}" \
-    LD_LIBRARY_PATH="${CUDA_HOME}/lib64:${CUDA_HOME}/lib64/stubs:${TENSORRT_HOME}/lib:${LD_LIBRARY_PATH:-}" \
+    LD_LIBRARY_PATH="${CUDA_HOME}/lib64:${CUDA_HOME}/lib64/stubs:${TENSORRT_HOME}/lib${LD_LIBRARY_PATH:+:}${LD_LIBRARY_PATH:-}" \
     PKG_CONFIG_PATH="${CUDA_HOME}/lib64/pkgconfig:${PKG_CONFIG_PATH:-}" \
     LIBRARY_PATH="${CUDA_HOME}/lib64/stubs:${LIBRARY_PATH:-}"
 

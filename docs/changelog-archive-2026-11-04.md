@@ -709,7 +709,7 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
   IREE reads ocml/ockl from TheRock. The edit re-keys the Windows base and the Linux compiler image.
 - Windows: LiteRT prefetches Eigen at tflite's pinned commit with eight clone attempts and points
   FetchContent at it; HailoRT's externals take the same budget
-  ([failure-modes.md](failure-modes.md#gitlab-is-currently-unable-to-handle-this-request-due-to-load-clones-eigen)).
+  ([failure-modes.md](windows-failures.md#gitlab-is-currently-unable-to-handle-this-request-due-to-load-clones-eigen)).
 
 ## 2026-10-30 — three backlog items closed at the source: re-put layout, acceptance checkouts, Vulkan runtime links
 
@@ -1163,7 +1163,7 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
 - The foreign-arch Vulkan SDK build was uncached: `sdk-arm64` and `sdk-riscv64` compiled 7768 objects in 79 min each. Its RUN now has both cache mounts, the S3 secret and the drain; `vulkan.sh` exports the launcher for `./vulkansdk` and pins it on each target component.
 - Each sccache RUN's drain prints `sccache-stats|` (requests, hits, misses, errors), and names the server log's reason when an S3 write failed.
 - The runtime input preflight (CON140) checked `astral.sh/uv/install.sh`, which no runtime stage runs (the base ships uv's release binary), and refused the 2026-10-27 lane when Astral rotated it. It now re-hashes only `sh.rustup.rs`, which the package stage does run on foreign arches.
-- A single error page under HTTP 200 (sqlite.org, riscv64 only) failed a Cerbero checksum, which Cerbero neither retries nor sends to its mirrors. `cerbero_fetch_package_retry` runs `fetch-package` up to three times before `package`, so only downloads repeat ([failure mode](failure-modes.md#cerbero-a-checksum-fails-once)).
+- A single error page under HTTP 200 (sqlite.org, riscv64 only) failed a Cerbero checksum, which Cerbero neither retries nor sends to its mirrors. `cerbero_fetch_package_retry` runs `fetch-package` up to three times before `package`, so only downloads repeat ([failure mode](linux-cross-failures.md#cerbero-a-checksum-fails-once)).
 - Cerbero's spandsp source host `www.soft-switch.org` now redirects to an unrelated site and serves HTML, so the recipe's checksum stopped android-gstreamer on every arch. `cerbero_redirect_source_host` points that recipe at GStreamer's mirror, which serves the 2014 tarball with the recipe's own checksum; the pkg-config override uses the same helper.
 - The Android GStreamer and IREE builds looked for `01-core` four levels up, which in the image is `/opt` (`/opt/core/modules.sh: No such file or directory`): `Dockerfile.android` copies `<lib>/android/` one level shallower than the repo. Both now fall back to `/opt/scripts/core`, and `test-android-image-core-paths.sh` fails a relative-only core source.
 - GStreamer's setup died under `set -u` at its first top-level line (`GSTREAMER_DEBUG_LOGS: unbound variable`): the 2026-10-22 knob move had put the default inside `save_logs`. The default now sits beside that reader; `GSTREAMER_CARGO_HOST_TOOLCHAIN_DIR`, from the same move, had its default in the linker wrapper while the C++ wrapper ran first, and is now set at top level. Both are covered by `test-gstreamer-debug-logs-knob.sh`.

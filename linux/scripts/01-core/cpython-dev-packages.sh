@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The one table of CPython extension modules and their -dev packages: docs/failure-modes.md#a-from-source-cpython-silently-drops-an-extension-module
+# The one table of CPython extension modules and their -dev packages: docs/linux-cross-failures.md#a-from-source-cpython-silently-drops-an-extension-module
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   echo "This script is meant to be sourced, not executed" >&2
