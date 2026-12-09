@@ -263,6 +263,13 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     set -euo pipefail; \
     TMPDIR=/tmp/gx-work TR_CORE_DIR=/opt/scripts/core bash /tmp/gx/install-geniex-cli.sh
 
+# CON307: one run-path pass over the gate's ORT roots, after the venv and the package copies exist.
+LABEL kataglyphis.step=ort-run-paths
+RUN --mount=type=bind,source=linux/scripts/06-packaging/normalize-ort-run-paths.sh,target=/tmp/ort-run-paths/normalize-ort-run-paths.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/check-ort-runtime.sh,target=/tmp/ort-run-paths/check-ort-runtime.sh,ro \
+    set -euo pipefail; \
+    bash /tmp/ort-run-paths/normalize-ort-run-paths.sh
+
 USER kataglyphis
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
