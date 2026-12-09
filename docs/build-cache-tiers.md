@@ -2140,3 +2140,7 @@ Rules for the compiler-cache launchers, probes and fixtures. Each item is one ru
 - Torchvision ROCm wires only its build-venv host CXX through the reviewed PyTorch patch and an explicit launcher path. Keep CC/CXX as real compilers for ABI probes, leave the HIP compiler separate, and mount the patch only in the torchvision RUN.
 - Retained cache-log exports never use `--no-cache`, including read-only mounts: BuildKit can reset their cache associations before the copy. Consume a per-run ARG nonce instead. The standalone OpenCV GStreamer plugin reports its own sccache counters and completes the server before deleting its source. Do not start a truncating session over the preceding GStreamer log.
 - OpenCV's classic FindCUDA uses `opencv-cuda-cache.sh` through its executable and environment APIs. Keep the companion and reject a configured cache or generated CUDA object rule that bypasses it. Name the toolkit root through `CUDA_TOOLKIT_ROOT`, never `-DCUDA_TOOLKIT_ROOT_DIR`, and preserve the libcuda stub, the target host compiler and the architecture list.
+
+## The CPython sysconfig names no launcher
+
+`build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. The gate then fails the native build if a name survives there, because downstream C builds read these values.

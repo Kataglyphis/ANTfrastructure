@@ -41,7 +41,7 @@ docs/branch-and-release-strategy.md | long-share | 14.7
 docs/branch-and-release-strategy.md | ids-per-k | 3.2
 docs/branch-and-release-strategy.md | bold-per-k | 14.2
 docs/build-cache-tiers.md | avg-sentence | 21.1
-docs/build-cache-tiers.md | long-share | 20.4
+docs/build-cache-tiers.md | long-share | 20.3
 docs/build-cache-tiers.md | ids-per-k | 5.8
 docs/build-cache-tiers.md | bold-per-k | 8.6
 docs/build-parallelism-memory-tuning.md | avg-sentence | 19.1

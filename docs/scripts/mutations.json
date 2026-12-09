@@ -76022,5 +76022,37 @@
   "replace": "find = find",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "a CRLF file holds its multi-line finds with CRLF ends; without the adjustment they never place"
+ },
+ {
+  "id": "python.sysconfig-scrub-is-a-no-op",
+  "target": "linux/scripts/02-toolchain/python/sysconfig-scrub.sh",
+  "find": "sed -E -i -e",
+  "replace": "true -e",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "the scrub restores the compiler in the shipped sysconfig; without it every downstream C build inherits the cache launcher"
+ },
+ {
+  "id": "python.sysconfig-gate-recognises-no-launcher",
+  "target": "linux/scripts/02-toolchain/python/sysconfig-scrub.sh",
+  "find": "s?ccache([[:space:]",
+  "replace": "s?ccache(NEVER[[:space:]",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "a gate that matches no launcher passes a leaked sysconfig; the text-file check must fail on a name alone"
+ },
+ {
+  "id": "python.sysconfig-call-site-drops-the-scrub",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "python_scrub_sysconfig_cache ",
+  "replace": ": ",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "the native install must scrub before it gates; a build that skips the scrub ships the launcher"
+ },
+ {
+  "id": "python.sysconfig-call-site-drops-the-gate",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "python_verify_sysconfig_clean ",
+  "replace": ": ",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "the build must fail loudly when a cache name survives the scrub, so the gate runs in the native install"
  }
 ]
