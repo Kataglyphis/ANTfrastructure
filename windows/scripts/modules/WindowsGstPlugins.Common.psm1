@@ -298,7 +298,9 @@ function Get-GstRustCargoPlan {
         [Parameter(Mandatory)][string]$TargetDir,
         [Parameter(Mandatory)][string]$PkgConfigDir,
         [string]$Arch = '',
-        [int]$Jobs = 0
+        [int]$Jobs = 0,
+        [string]$RustcWrapper = '',
+        [string]$ClangCl = ''
     )
     $cargoPlugins = @($Plugin | Where-Object { $_.Detection -eq 'cargo' })
     if ($cargoPlugins.Count -eq 0) { throw 'Get-GstRustCargoPlan: no contract entry has Detection cargo, so there is nothing to build' }
@@ -307,13 +309,21 @@ function Get-GstRustCargoPlan {
     $cargoArgs = @('build', '--release', '--locked', '--target-dir', $TargetDir)
     foreach ($p in $cargoPlugins) { $cargoArgs += @('-p', $p.CargoPackage) }
     if ($Jobs -gt 0) { $cargoArgs += @('--jobs', "$Jobs") }
-    # No RUSTC_WRAPPER: 99 % Rust hits saved nothing, the plugin cdylibs are the step (docs/windows-builds.md § gst-plugins-rs on Windows).
+    # The cache wrapper as the other Rust builds take it (owner 2026-12-09); docs/windows-builds.md § gst-plugins-rs on Windows.
     $cargoEnv = [ordered]@{ PKG_CONFIG_PATH = $PkgConfigDir }
     $outDir = Join-Path $TargetDir 'release'
     # The target's ISA floor (CON265): amd64 compiles for x86-64-v3, arm64 adds nothing.
     $rustFlags = Get-WindowsTargetRustFlags -Arch $gstArch
     # Target-scoped, not RUSTFLAGS, which would replace any rustflags upstream's cargo config sets.
     if ($rustFlags) { $cargoEnv["CARGO_TARGET_$((Get-RustTargetTriple -Arch $gstArch).ToUpperInvariant() -replace '-', '_')_RUSTFLAGS"] = $rustFlags }
+    if ($RustcWrapper) {
+        # cc-rs wraps CC in the wrapper, so CC must be the real clang-cl: meson's shim there is refused by sccache.
+        if (-not $ClangCl) { throw 'Get-GstRustCargoPlan: a RUSTC_WRAPPER needs the real clang-cl for CC and CXX' }
+        $cargoEnv['RUSTC_WRAPPER'] = $RustcWrapper
+        $cargoEnv['CC'] = $ClangCl
+        $cargoEnv['CXX'] = $ClangCl
+        $cargoEnv['CARGO_INCREMENTAL'] = '0'
+    }
     if (Test-WindowsCrossTarget -Arch $gstArch) {
         $triple = Get-RustTargetTriple -Arch $gstArch
         $cargoArgs += @('--target', $triple)

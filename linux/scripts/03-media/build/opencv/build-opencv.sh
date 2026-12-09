@@ -200,7 +200,7 @@ target_machine() {
 
 # Configure OpenCV build
 
-# CMake's -isystem /usr/include shadows libstdc++'s <complex.h>: docs/failure-modes.md#opencv-stdcomplex-breaks-on-a-shadowed-complexh
+# CMake's -isystem /usr/include shadows libstdc++'s <complex.h>: docs/linux-cross-failures.md#opencv-stdcomplex-breaks-on-a-shadowed-complexh
 _opencv_write_cxx_compat_shim() {
   local dir="${1:?shim dir is required}"
 
