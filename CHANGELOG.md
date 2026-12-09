@@ -20,6 +20,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — The DL3022 ignore for the engine store COPY (develop red, preflight)
+
+- `linux/Dockerfile.package` puts `# hadolint ignore=DL3022` above the `FLUTTER_ENGINE_FROM` COPY: the stage is an ARG, which hadolint cannot resolve (its default, `flutter-engine-none`, is defined above). A comment only, so the build is unchanged; `dockerfile-lint` passes.
+- The reviewed-bytes pin for `linux/Dockerfile.package` in `linux/scripts/local-proof/gpu_source_profile.py` follows the change; the owner approved the new value on 2026-12-09.
+
 ## 2026-12-09 — The reviewed hash of `Dockerfile.package` follows the Android add-on (CON342)
 
 - `Dockerfile.package` lost its Android block when the stack moved to `:latest-android`. The reviewed-bytes table in
