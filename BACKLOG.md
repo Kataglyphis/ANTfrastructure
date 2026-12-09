@@ -1900,7 +1900,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       OpenCV FindCUDA cache repair: its bounded SBSA replay records twelve forced-repeat hits and no misses;
       the complete stage, non-x86 Torch wrapper policy and consumer Rust cache wiring remain follow-ups
       ([cache scope](docs/build-cache-tiers.md#nvcc--hipcc)).
-      Windows is this hub's Windows session. DirectML has no plugin and stays. The evidence, with links to every
+      Windows is this hub's Windows session. DirectML has no plugin and stays. The WASM JSEP web build of WebGPU
+      has no plugin, never ships and stays in-tree (exception recorded 2026-12-08). The evidence, with links to every
       plugin: the 2026-11-08 deep research.
       **ORT Web for OmniAccelerANT's browser port, 2026-11-27:** `linux/scripts/lib/stage-ort-web.py` stages
       JSPI, Asyncify and CPU (JSEP on request) under `ort/<version>-<build hash>/` with a manifest; it takes the
