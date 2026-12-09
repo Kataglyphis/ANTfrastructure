@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Child shells cover ERR-trap frames and statuses, not compiler execution; see docs/failure-modes.md#loggingsh-line-nnn-action-unbound-variable-instead-of-the-real-error
+# Child shells cover ERR-trap frames and statuses, not compiler execution; see docs/linux-cross-failures.md#loggingsh-line-nnn-action-unbound-variable-instead-of-the-real-error
 set -uo pipefail
 
 _TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -102,6 +102,16 @@ for _pc_fix in \
   fi
 done
 
+for _sc_scrub in \
+  "/opt/scripts/python/sysconfig-scrub.sh" \
+  "${SCRIPT_DIR}/sysconfig-scrub.sh"; do
+  if [ -f "${_sc_scrub}" ]; then
+    # shellcheck source=linux/scripts/02-toolchain/python/sysconfig-scrub.sh
+    source "${_sc_scrub}"
+    break
+  fi
+done
+
 python_stage_finalize() {
   local target_arch="$1"
   local stage_root="$2"
@@ -561,6 +571,9 @@ python_build_native_variant() {
   ./configure --enable-shared "${_pgo_args[@]}" "${_lto_args[@]}" "${PY_CONFIGURE_EXTRA[@]}" --prefix="${PY_PREFIX}"
   make -j"$(compute_jobs_with_mem_cap "" 2500)"
   make altinstall
+  # The scrub restores the compiler; the gate fails the build if a cache name survives it.
+  python_scrub_sysconfig_cache "${PY_PREFIX}/lib/python${PY_LDVERSION}"
+  python_verify_sysconfig_clean "${PY_PREFIX}/lib/python${PY_LDVERSION}"
 
   if [ "${PY_VARIANT}" = freethreaded ]; then
     # The contract path; its prefix stays off PATH, so python3 and pip3 remain the GIL build's.

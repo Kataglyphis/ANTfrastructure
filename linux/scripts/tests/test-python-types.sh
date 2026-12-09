@@ -4,6 +4,8 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 t_private_tmpdir
+# Mutation runs get an empty XDG cache, and ~/.cache/uv is locked by other uv users: keep a persistent private cache.
+export UV_CACHE_DIR="${UV_CACHE_DIR:-${HOME:-/tmp}/.cache/kataglyphis/python-types-uv}"
 S="$(cd "${TESTS_DIR}/.." && pwd)"
 ROOT="$(mktemp -d)"
 trap 'rm -rf -- "${ROOT}"' EXIT
@@ -24,6 +26,8 @@ cp "${S}/01-core/load-versions-env.sh" "${ROOT}/linux/scripts/01-core/"
 cp "${S}/01-core/load-ty-tool.sh" "${ROOT}/linux/scripts/01-core/"
 cp "${S}/../../quality/pyproject.toml" "${S}/../../quality/uv.lock" "${ROOT}/quality/"
 sed -n '/^\(TY\|RUFF\)_VERSION=/p' "${S}/01-core/tool-pins.env" > "${ROOT}/linux/scripts/01-core/tool-pins.env"
+cp "${S}/01-core/pinned-python.sh" "${ROOT}/linux/scripts/01-core/"
+sed -n '/^PYTHON_VERSION=/p' "${S}/01-core/versions.env" > "${ROOT}/linux/scripts/01-core/versions.env"
 git -C "${ROOT}" init -q
 
 _run() {
@@ -48,6 +52,9 @@ _assert_clean_quality() {
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
+
+t_case "uv keeps the suite cache under an empty XDG cache, so no mutation run re-fetches the quality env"
+t_assert_eq "${UV_CACHE_DIR:-}" "$(XDG_CACHE_HOME="${ROOT}/xdg" uv cache dir)" "the pinned cache wins over XDG_CACHE_HOME"
 
 t_case "the pinned ty checks tracked quality scripts and writes all reports under logs"
 _set_answer "${ROOT}/docs/scripts/subject.py" 42
@@ -661,5 +668,12 @@ out="$(_run)"
 t_assert_contains "${out}" "Ruff signature annotation gate failed (exit 1)"
 t_assert_contains "${out}" "ANN003"
 t_assert_contains "${out}" "rc=1"
+
+t_case "the quality report reads its Python minor from the versions.env it is given, not a literal"
+pin_root="$(mktemp -d)"; mkdir -p "${pin_root}/linux/scripts/01-core"
+printf 'PYTHON_VERSION=3.99.1\n' > "${pin_root}/linux/scripts/01-core/versions.env"
+got="$(cd "${S}" && python3 -c "import quality_report_tree as q; print(q._pinned_python_minor('${pin_root}'))")"
+rm -rf -- "${pin_root}"
+t_assert_eq 3.99 "${got}"
 
 t_summary

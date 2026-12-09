@@ -90,6 +90,11 @@ GPL, the GCC Runtime Library Exception) under `licenses/gtk-runtime/`. The build
 `org.gtk.Settings.*` schemas into `runtime/share/glib-2.0/schemas`. The launcher sets
 `GSETTINGS_SCHEMA_DIR` to that directory.
 
+libsecret-1.so.0 travels too, beside the GTK libraries. No bundled ELF NEEDs it, so the builder copies it before the ELF closure.
+The closure then adds what it needs: libgcrypt and libgpg-error. The builder adds its row to the copies list after the closure,
+so `gtk-runtime.py` stages its LGPL text. The launchers set no library path for it, as they set none for the GTK libraries.
+A program that loads it by name finds the copy only through the bundled loader.
+
 The gdk-pixbuf loaders are not bundled. gdk-pixbuf 2.44 decodes PNG and JPEG in glycin loaders at
 absolute paths. The build host has no `gdk-pixbuf-query-loaders`, so no `loaders.cache` can be
 generated. The client decodes images only through the target's own gdk-pixbuf.
@@ -363,7 +368,7 @@ directory on `PATH`. Then it rewrites the loader config:
 | bundle | `LOADER_DIR\bin`, with the closure copied there (54 DLLs), then `..\onnxruntime\capi` | the bundle must not name image paths, and must carry one chain ORT |
 | CI venv (`-ReferenceImage`) | the image dirs the closure came from: OpenCV's `bin`, `onnxruntime-source\bin`, `ffmpeg\bin` | nothing to copy; the venv lives inside the image |
 
-`config-3.14.py` points at the copied `.pyd` through `LOADER_DIR` in both cases. Linux keeps
+`config-3.15.py` points at the copied `.pyd` through `LOADER_DIR` in both cases. Linux keeps
 PyPI's opencv-python, which works there.
 
 In a bundle the walk searches the bundle's own `onnxruntime\capi` first (`-SharedDirectory`).
@@ -519,6 +524,13 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     rather than assuming the candidate wins. A proven Python preload is already mapped; a proven
     GPU launcher path precedes RUNPATH, but an ELF's legacy RPATH precedes that environment path.
     This check does not resolve inherited RPATH or establish the owner of every external path.
+  - A host soname the process maps at startup also satisfies a later importer's copy of it. That is because the
+    loader matches a loaded SONAME whatever RUNPATH the importer searches (`test_loader_binds_a_plugin_to_the_copy_already_mapped`).
+    The startup set is the host needs of the bundle's executables and preloaded libraries, then each host
+    library's own needs. A non-executable bundled importer's copy of such a soname does not count, so its
+    host package is declared. The owner `libc6` is excluded because a bundled glibc is mapped first.
+    This ignores load order, which can only retain a package the bundle does not need. It does not model
+    a host library that code loads by name with `dlopen`.
   - <a id="versioned-host-dependencies"></a>**Versioned host dependencies.** A host package gets
     `(>= N)` from the ELF version nodes that importers bound to the host need, such as
     `GLIBCXX_3.4.32` → `libstdc++6 (>= 13.1)`. `python_app_deb_symbols.py` reads N from the package's
@@ -535,6 +547,10 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     the soname. A versioned symbol with no line keeps its node's minimum. Weak references set no
     bound. A bundled library earlier in the loader's scope is not modelled, which can only raise a
     bound.
+    A host library's exports are only those its own hash table reaches. The GNU or SysV table must
+    cover exactly the dynamic symbols, and each defined export must be found by the loader's lookup
+    (bloom filter, bucket, chain). A damaged table fails the scan rather than adding an unreachable
+    export (`python_app_deb_dynsym.py`, `test-python-deb-symbols.py`).
   - `Maintainer` comes from `app.json`'s `maintainer`. Without one it is
     `<publisher> <noreply@invalid>`, which says plainly that no address was given.
 - **AppImage:** `AppRun` starts `gui_script`. Started through a symlink named after another

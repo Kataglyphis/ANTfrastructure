@@ -249,7 +249,7 @@ separate proofs. See [CUDA option parsing](build-cache-tiers.md#nvcc--hipcc).
 
 Two traps the first in-image runs found, both now gates: the module's export check must not use
 `grep -q`, which closes the pipe at the first of its ~4000 dynamic symbols and lets `pipefail`
-fail `readelf` ([failure-modes](failure-modes.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
+fail `readelf` ([failure-modes](windows-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
 G2 must read `libonnxruntime_ep_*` modules and `Microsoft.ML.OnnxRuntime.EP.*` package
 directories as consumers of ORT, not as ORT (`_ortg_component_name`).
 
@@ -552,7 +552,7 @@ and fails when the toolkit is missing. The wrapper then resolves
 operator pinned them, and its own gates assert `torch.version.cuda` and
 `CUDAExecutionProvider`. A `--no-push` run hands the wrapper the android wheels
 as a directory context; why not an OCI one is in
-[`failure-modes.md`](failure-modes.md#a-no-push-wrapper-build-cannot-find-its-own-android-image).
+[`failure-modes.md`](linux-cross-failures.md#a-no-push-wrapper-build-cannot-find-its-own-android-image).
 
 ### Running it on a Jetson
 
@@ -588,7 +588,7 @@ CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-stage.sh
 The stage's apt caches are keyed by build arch AND target (`apt-lib-amd64-arm64`): under
 `--parallel-archs` the amd64 lane's `apt-get update` would otherwise erase the cross repo's lists from
 a shared cache between two RUNs
-([failure-modes.md](failure-modes.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install)).
+([failure-modes.md](linux-cross-failures.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install)).
 
 What the stage installs beside the host CUDA (`install-cuda-stack.sh`, `install-tensorrt.sh`),
 every step logged and gated:
@@ -820,7 +820,7 @@ Three defects surfaced, each fixed in the source: the builder-resource links, th
 plugin link, and the mux switch below. The published image carries all three, and the
 2026-10-12 run used each of them. A fourth, outside DeepStream, turned the first into a
 segfault:
-[`failure-modes.md` § An exception through std::call_once segfaults in libunwind](failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind).
+[`linux-cross-failures.md` § An exception through std::call_once segfaults in libunwind](linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind).
 
 ### The GPU run on the published image (2026-10-12)
 
@@ -2594,8 +2594,8 @@ evidence for a built prefix. The default-amd64 media solve exposed this distinct
 on 2026-11-11. This exception does not prove required CPU output or final acceptance.
 
 `runtime/ort_webgpu_delivery.py` uses the canonical build-proof API and the shared
-bounded `ElfSections` parser, carried with `python_app_deb_symbols.py` in every
-mounted/copied closure. Code, data, architecture, symbol names/types/values and
+bounded `ElfSections` parser in `python_app_deb_elf.py`, shipped beside `python-app-deb-depends.py`
+in every mounted/copied closure. Code, data, architecture, symbol names/types/values and
 section-to-loader correspondence remain protected. Stripping removes unallocated
 metadata; patchelf may relocate typed note/hash/symbol tables and rewrite dynamic
 string offsets, so fingerprints normalize those addresses and symbol section
@@ -2883,7 +2883,7 @@ Rules for the AMD source stack: MIGraphX, rocMLIR, CK and the ROCm paths. Each i
 - MIGraphX CK host builds use the requirements-pinned codegen subdirectory, C++20, static/PIC output and original CK license. Generic MLIR does not replace rocmlirTriton.
 - CK host consumer probes select the exact installed package and library, compare original header bytes and retain child failures. Metadata alone does not prove linkage or GPU inference.
 - Native MIGraphX CMake plans share caller-array initialization and NUL argument recording. Copied CK verification entries carry their CMake/C++ project and existing shared companions.
-- Carry `ort_webgpu_delivery.py`, the canonical build-proof module and `python-app-deb-depends.py` with `python_app_deb_symbols.py` through media/runtime copies.
+- Carry `ort_webgpu_delivery.py`, the canonical build-proof module and `python-app-deb-depends.py` with `python_app_deb_symbols.py` and `python_app_deb_elf.py` through media/runtime copies.
 - MIGraphX licence copying uses its existing file-gap helper. Keep empty-list behavior and missing-file failures visible.
 - Explicit zero padding contributes to MaxPool on negative inputs. Preserve that padding and a valid CPU baseline when testing compiler folds. A pass-disable or preload diagnostic is not a shipping compiler fix. Compile original and patched passes successfully before accepting a numerical regression control.
 - MIGraphX source preparation uses its requirements-pinned rocm-cmake API and absolute source-built LLVM paths. Keep all selected GPU features and reject a configuration-only receipt as image acceptance.

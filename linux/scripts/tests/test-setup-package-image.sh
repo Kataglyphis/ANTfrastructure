@@ -7,7 +7,7 @@ t_private_tmpdir
 SUBJECT="${TESTS_DIR}/../06-packaging/setup-package-image.sh"
 t_export_pins RUST_NIGHTLY_TOOLCHAIN JDK_PACKAGE
 
-# ensure_native_rust_toolchain; see docs/failure-modes.md#the-copied-rust-toolchain-is-the-builders-arch
+# ensure_native_rust_toolchain; see docs/linux-cross-failures.md#the-copied-rust-toolchain-is-the-builders-arch
 _fn_src="$(t_fn_src "${SUBJECT}" ensure_native_rust_toolchain)" || exit 1
 
 # _rust <dpkg arch> [toolchain dirs...]: prints the output, the installer call and what survived.
@@ -614,7 +614,7 @@ _out="$( bash -c '
 t_assert_contains "${_out}" "WARN: no rustup/cargo under"
 t_assert_contains "${_out}" "EXIT 0"
 
-# rustup_required; see docs/failure-modes.md#rustup-component-add-aborts-under-qemu-user
+# rustup_required; see docs/linux-cross-failures.md#rustup-component-add-aborts-under-qemu-user
 _RR="${TESTS_DIR}/../02-toolchain/install-rust.sh"
 _rr_src="$(t_fn_src "${_RR}" rustup_required)" || exit 1
 # _rr <failures before success>: prints "rc=<n> calls=<n>" with the retry sleep stubbed out.
@@ -627,6 +627,15 @@ t_assert_eq "rc=0 calls=2" "$(_rr 1)" "second attempt succeeds"
 t_case "a required rustup add that keeps failing fails the installer after three attempts"
 t_assert_eq "rc=1 calls=3" "$(_rr 9)" "three attempts, then the failure propagates"
 t_assert_eq "4" "$(grep -c '^rustup_required rustup ' "${_RR}")" "the four required adds go through the retry, the optional ones through try_rustup"
+
+# CON239: the GNU target is one more required add, under the amd64 host gate; the gate's own lines run here with rustup_required stubbed.
+t_case "CON239: the windows-gnu Rust target is added on amd64 only, through the retry"
+_win_gate="$(sed -n '/^# Required on amd64 (CON239)/,/^fi$/p' "${_RR}")"
+# _win <host rust target>: the rustup_required calls the gate makes, one per line.
+_win() { bash -c 'rustup_required() { printf "%s\n" "$*"; }; host_rust_target="$1"; eval "$2"' _ "$1" "${_win_gate}"; }
+t_assert_contains "$(_win x86_64-unknown-linux-gnu)" "rustup target add x86_64-pc-windows-gnu" "amd64 adds the GNU target through rustup_required"
+t_assert_eq "" "$(_win aarch64-unknown-linux-gnu)" "arm64 adds no windows target"
+t_assert_eq "" "$(_win riscv64gc-unknown-linux-gnu)" "riscv64 adds no windows target"
 
 # append_cross_gcc_packages; CON329: :latest's cross GCCs ran the x86 `as` because their binutils were absent.
 _acg_src="$(t_fn_src "${SUBJECT}" append_cross_gcc_packages)" || exit 1

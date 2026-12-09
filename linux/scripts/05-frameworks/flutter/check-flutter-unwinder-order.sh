@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-flutter-unwinder-order.sh <executable>...: libgcc_s must define _Unwind_RaiseException first; a library dlopen()ed later is not seen. See docs/failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception
+# check-flutter-unwinder-order.sh <executable>...: libgcc_s must define _Unwind_RaiseException first; a library dlopen()ed later is not seen. See docs/linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception
 set -euo pipefail
 
 usage() {

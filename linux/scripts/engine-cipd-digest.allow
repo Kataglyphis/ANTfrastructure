@@ -1,0 +1,3 @@
+# CIPD packages the riscv64 engine DEPS may pin by instance digest: docs/consumer-image-contract.md#the-riscv64-flutter-engine
+# package | instance digest | reason
+flutter_internal/rbe/reclient_cfgs | Vk7WiSKwQdBHbCrZ9PtRl3po2WpRFQZSag9M6-sxF_0C | internal: anonymous CIPD reads return 403, so no tag can be checked; remove once one can

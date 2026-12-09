@@ -459,7 +459,9 @@ although the runner starts with 91 GB (x64) or 112 GB (arm64) free against an im
 that needs about 49 GB. Since 2026-10-13 it logs in, starts the pull in the
 background, runs the cleanup and the checkout beside it and waits for the pull last
 (`pull-first`), and the cleanup keeps only its quick part (`free-disk-space: fast`:
-.NET, Haskell, swap). Run 38425248553:
+.NET, Haskell, swap). The cleanup now runs before the free-disk check and the pull, so the
+pull overlaps only the checkout (the action's README has the trade-off; CHANGELOG.md has the change).
+The table is measured under the overlapped order. Run 38425248553:
 
 | Runner | old order, full cleanup | pull first, full | pull first, fast |
 |---|---|---|---|
@@ -483,7 +485,7 @@ estimate and says nothing about what a job's own build trees need. The action's 
 the full cleanup ran and the pull finished, but a job then ran out of disk writing its venv. No
 cleanup mode fixes that size (`BACKLOG.md` CON216).
 
-So `min-free-gb` (default 45) stops such a job before the pull. A 145 GB runner has shown 88 GB and
+So `min-free-gb` (default 110) stops such a job after the cleanup and before the pull. A 145 GB runner has shown 88 GB and
 more at that point, and that size's cleanup cannot lift 19 GB to the image's 72 GB. GitHub offers no
 job-level retry: see [`retry-disk-refusal`](../.github/actions/README.md#retry-disk-refusal).
 
@@ -491,7 +493,7 @@ The full cleanup left 78.4 (x64) and 90.6 GB (arm64) free after the pull in the 
 whose build trees need more than the fast tier leaves passes
 `free-disk-space: 'true'`, as the riscv64 lanes do while they pull the riscv64 child as
 a second image (`container-ci-riscv64.yml` with `sysroot-mode: export`, the riscv64 row
-of `python-ci-linux.yml`). `pull-first: 'false'` restores the old order.
+of `python-ci-linux.yml`). `pull-first: 'false'` runs the steps one after another.
 
 `.github/workflows/ci-host-speed-probe.yml` times every combination side by side on
 the hosted runners and prints one `TIMING` line per job, with the lowest free space

@@ -206,4 +206,10 @@ t_assert_contains "$(bash "${SMOKE}" "${pin_args[@]}" 2>&1)" "FAIL SDK checkout 
 
 smoke_refuses 243 corrupt "FAIL store has a valid linux-riscv64/artifacts.zip" "a corrupt archive is refused"
 
+DF="${TESTS_DIR}/../../Dockerfile.flutter"
+t_case "the riscv64 stage hands /opt/flutter to the runtime uid in its own RUN"
+t_assert_grep "${DF}" '^ARG RUNTIME_UID=1001$'
+t_assert_grep "${DF}" 'chown -R .*RUNTIME_UID.* /opt/flutter;'
+t_assert_grep "${DF}" 'mkdir -p /opt/flutter/packages/flutter_tools/.dart_tool'
+
 t_summary

@@ -166,9 +166,8 @@ only through `scripts/serve-stack.sh`, which validates before it swaps:
 
 ### GenieX on Snapdragon (on-device OpenAI server)
 
-The Kataglyphis coding agents run fully on-device on Snapdragon (Adreno GPU or Hexagon NPU)
-through an OpenAI-compatible server, with WSL2 clients pointing at the Windows host. Setup, model
-matrix, measurements and the debugging trail:
+Coding agents run on-device on Snapdragon (Adreno GPU or Hexagon NPU) through an
+OpenAI-compatible server; WSL2 clients point at the Windows host. Setup and measurements:
 [`geniex-local-ai-setup.md`](docs/geniex-local-ai-setup.md).
 
 ### Branches, CI rounds and releases
@@ -182,16 +181,15 @@ tells to in that turn ([strategy](docs/branch-and-release-strategy.md),
 
 ### Reading CI status with the GitHub CLI
 
-A skipped job is not a passed job. `gh run view` prints both as a tick, and reading a required
-lane's skip as success is how a red push looked green here. Check each job's conclusion, not the
-run's summary glyph. Commands, and which jobs are still gated:
+A skipped job is not a passed job: `gh run view` prints both as a tick. Check each job's
+conclusion, not the run's summary glyph. Commands, and which jobs are still gated:
 [`github-cli-pipeline-monitoring.md`](docs/github-cli-pipeline-monitoring.md) and
 [`ci-build-triggers.md`](docs/ci-build-triggers.md).
 
 ### Searching the tree: ripgrep (`rg`)
 
 Owner rule for every repo of the family. Search with `rg`, not `grep -r` or
-`findstr`. It honours `.gitignore` and skips binaries.
+`findstr`.
 
 - Install: Windows `winget install --id BurntSushi.ripgrep.MSVC -e --scope user` (no admin), Linux
   `apt install ripgrep`. The `:latest` and `:winamd64` images carry it from their next chain.
@@ -403,13 +401,12 @@ policy. Every rule, and how a new host gets them:
 
 ## Caching discipline (do not regress)
 
-Freeze the base and toolchain closure between runs that should hit the cache, and keep
-`buildkitd.toml`'s GC budget. Restart buildkitd only between runs. One resolver,
+Freeze the closure between cache-hitting runs, and keep `buildkitd.toml`'s GC budget. Mount
+files, not directories: the named exceptions are in [§ 1](docs/build-cache-tiers.md#14-whole-directory-mounts-the-named-exceptions). Restart buildkitd only between runs. One resolver,
 `compiler_cache_launcher()`, decides the compiler cache: never name a cache tool at a call site,
 never copy the decision, and keep both cache mounts on every RUN that compiles. Never edit a
-running orchestrator's main script. Windows caches on other mechanisms. The five rules:
-[`build-cache-tiers.md` § Caching discipline](docs/build-cache-tiers.md#caching-discipline);
-tiers and failure classes: [`build-cache-tiers.md`](docs/build-cache-tiers.md).
+running orchestrator's main script. Windows caches on other mechanisms. A host with the S3 file fails its build when the level is unreachable, and `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out. The five rules:
+[`build-cache-tiers.md` § Caching discipline](docs/build-cache-tiers.md#caching-discipline).
 
 ## Code Organization (key shared utilities)
 
@@ -456,7 +453,7 @@ CI validates them through `linux/scripts/verify-critical-fixes.sh`.
 
 ## Linux Build Rules
 
-Each rule links the page that explains it.
+Rules link their pages.
 
 - Build with `nerdctl`, and keep both the QEMU multi-platform lane and the cross-build lane
   working ([§ Rules for the Linux lane](docs/linux-cross-builds.md#rules-for-the-linux-lane)).
@@ -467,8 +464,10 @@ Each rule links the page that explains it.
   must ship libsanitizer
   ([§ The native GCC ships libsanitizer](docs/cross-build-verification.md#the-native-gcc-ships-libsanitizer)).
 - Verify every network fetch against a sha256 in `versions.env`, pin every Python build executor,
-  and never `curl | sh`.
-- Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`.
+  and never `curl | sh`. Two named exceptions: a git source pinned by its full commit (`<NAME>_COMMIT`,
+  checked after checkout, [rule](docs/dependency-updates.md#version-bumping-as-agentsmd-carried-it)), and the
+  riscv64 Flutter engine ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
+- Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`, except Android, which ships as the `:latest-android` add-on ([tag naming](docs/overview.md#tag-naming)).
 - Read the call site before you escalate a miss from `install_target_packages`: a guarded miss is
   information, an unguarded one a missing library.
 - Our source-built prefixes must win the include path: put `-I${PREFIX}/include` ahead of the
@@ -477,7 +476,7 @@ Each rule links the page that explains it.
   `CUDA_ARCHITECTURES`
   ([§ NVIDIA on arm64 (SBSA)](docs/linux-accelerator-images.md#nvidia-on-arm64-sbsa-one-image-for-servers-and-jetson)).
 - Never give one nerdctl build two `oci-layout://` contexts
-  ([failure-modes.md](docs/failure-modes.md#a-no-push-wrapper-build-cannot-find-its-own-android-image)).
+  ([failure-modes.md](docs/linux-cross-failures.md#a-no-push-wrapper-build-cannot-find-its-own-android-image)).
 - riscv64 builds `onnxruntime-genai` itself; never re-add an arch guard.
 - riscv64 cross probes read only target pkg-config metadata; keep the native `PKG_CONFIG_PATH`
   out of `riscv64_cross_env`.
@@ -504,7 +503,7 @@ Each rule links the page that explains it.
 - `CHROME_EXECUTABLE` names the `/usr/local/bin/chrome` wrapper, never the binary
   ([§ Browser tests](docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing)).
 - Nothing under `/opt` or `/usr/local` may need `libunwind.so.8`
-  ([failure-modes.md](docs/failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind)).
+  ([failure-modes.md](docs/linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind)).
 - ONNX Runtime has exactly one source on both lanes, the chain build, and every EP that has a
   plugin is the plugin ([§ The rules on Linux](docs/onnxruntime-single-source.md#the-rules-on-linux);
   Windows: [windows-build-invariants.md](docs/windows-build-invariants.md#onnx-runtime-has-exactly-one-source-the-chain-owner-rule-2026-09-23)).
@@ -533,11 +532,11 @@ index, and a published image's environment names nothing outside the container. 
 
 ## Validation
 
-Check locally before GitHub runners: [run it locally first](docs/consumer-image-contract.md#run-it-locally-first).
+Run checks here first, not on a runner: in the family image or on this host ([mechanism](docs/consumer-image-contract.md#run-it-locally-first)).
 
-Four places run the gates, each its own set: the commit hook, the push hook,
+Four places run the gates: the commit hook, the push hook,
 `make preflight` by hand and CI on every push. Install the hooks once with `make hooks`. What each
-runs and what it costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
+costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
 and [§ The pre-push hook](docs/code-quality-tooling.md#the-pre-push-hook).
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report. After
@@ -591,16 +590,11 @@ The rules; the mechanism is documented once in
   `--owned-only`, and commits no gitlink:
   [`adopting-in-a-new-project.md` § Putting every checkout on its branch](docs/adopting-in-a-new-project.md#putting-every-checkout-on-its-branch).
 
-What `--platform=local` cannot do, why `--enabled-managers` is not enough, which git must run the
-apply half, and what a stale lockfile does: [`dependency-updates.md`](docs/dependency-updates.md).
-
 ## Common Failure Modes
 
 Every failure this repository diagnosed twice is written up once, with the symptom that
 identifies it and the fix that worked: [`failure-modes.md`](docs/failure-modes.md). Read it before
-theorising: the expensive ones here all looked like something else first (a cache miss that was a
-GC floor, a stale image that was a push-not-content check, an `fchmod` error that was a host
-mount).
+theorising: the expensive ones here all looked like something else first.
 
 ## Version Bumping
 

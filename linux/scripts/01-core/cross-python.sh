@@ -75,6 +75,46 @@ cross_target_sysconfigdata_dir() {
   printf '%s' "${dir}"
 }
 
+# <target arch> <root>: an export that gives a cross wheel build the target's sysconfig, copied or synthesised into <root>/sysconfigdata-<triplet>.
+cross_target_sysconfig_export() {
+  local target_arch="${1:-}" root="${2:-}" target_triplet="" machine="" name="" stage_root="" dir="" sysdir=""
+  [ -n "${target_arch}" ] || return 0
+  target_triplet="$(cross_target_triplet_for_arch "${target_arch}" 2>/dev/null || true)"
+  [ -n "${target_triplet}" ] || return 0
+  machine="${target_triplet%%-*}"
+  name="_sysconfigdata__linux_${target_triplet}"
+
+  stage_root="$(cross_target_python_root "${target_arch}" 2>/dev/null || true)"
+  dir="$(cross_target_sysconfigdata_dir "${target_triplet}" "${stage_root}" || true)"
+
+  # A dir of its own: the target stdlib beside the module must not shadow the pinned interpreter's.
+  sysdir="${root}/sysconfigdata-${target_triplet}"
+  mkdir -p "${sysdir}" || return 1
+  if [ -n "${dir}" ]; then
+    cp -f "${dir}/${name}.py" "${sysdir}/" || return 1
+  else
+    "${BUILD_PYTHON:-${MEDIA_HOST_PYTHON:-python3}}" - "${sysdir}/${name}.py" "${target_triplet}" <<'PY' || return 1
+import pprint
+import sys
+import sysconfig
+
+out, triplet = sys.argv[1], sys.argv[2]
+mm = "".join(str(part) for part in sys.version_info[:2])
+data = dict(sysconfig.get_config_vars())
+data["SOABI"] = f"cpython-{mm}-{triplet}"
+data["EXT_SUFFIX"] = "." + data["SOABI"] + ".so"
+data["MULTIARCH"] = triplet
+with open(out, "w") as fh:
+    fh.write("build_time_vars = ")
+    fh.write(pprint.pformat(data, width=1000))
+    fh.write("\n")
+PY
+  fi
+
+  printf 'export _PYTHON_SYSCONFIGDATA_NAME=%q; export _PYTHON_HOST_PLATFORM=%q; export PYTHONPATH=%q${PYTHONPATH:+:${PYTHONPATH}}' \
+    "${name}" "linux_${machine}" "${sysdir}"
+}
+
 cross_target_python_major_minor() {
   if [ -n "${TARGET_PYTHON_MAJOR_MINOR:-}" ]; then
     printf '%s' "${TARGET_PYTHON_MAJOR_MINOR}"
