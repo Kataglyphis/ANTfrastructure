@@ -1027,6 +1027,71 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-bzip2-CPython-for-Android-build-05e99410",
+      "name": "bzip2 (CPython for Android build)",
+      "versionInfo": "bzip2-1.0.8-2",
+      "downloadLocation": "https://sourceware.org/bzip2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "bzip2-1.0.6",
+      "licenseConcluded": "bzip2-1.0.6",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-libffi-CPython-for-Android-build-5738a1e8",
+      "name": "libffi (CPython for Android build)",
+      "versionInfo": "libffi-3.4.4-3",
+      "downloadLocation": "https://sourceware.org/libffi/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-SQLite-CPython-for-Android-build-41211dba",
+      "name": "SQLite (CPython for Android build)",
+      "versionInfo": "sqlite-3.45.3-3",
+      "downloadLocation": "https://www.sqlite.org/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "blessing",
+      "licenseConcluded": "blessing",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: none"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-xz-liblzma-CPython-for-Android-build-f62bcf0c",
+      "name": "xz / liblzma (CPython for Android build)",
+      "versionInfo": "xz-5.4.6-1",
+      "downloadLocation": "https://tukaani.org/xz/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "0BSD",
+      "licenseConcluded": "0BSD",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: none"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-OpenSSL-CPython-for-Android-build-0a861177",
+      "name": "OpenSSL (CPython for Android build)",
+      "versionInfo": "openssl-3.0.15-4",
+      "downloadLocation": "https://www.openssl.org/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2",
       "name": "dart-bridge for Android (amd64 image)",
       "versionInfo": "1.11.0",
@@ -3167,6 +3232,31 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-bzip2-CPython-for-Android-build-05e99410"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-libffi-CPython-for-Android-build-5738a1e8"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-SQLite-CPython-for-Android-build-41211dba"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-xz-liblzma-CPython-for-Android-build-f62bcf0c"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-OpenSSL-CPython-for-Android-build-0a861177"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

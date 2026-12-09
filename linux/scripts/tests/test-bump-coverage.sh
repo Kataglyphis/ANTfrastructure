@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bump_coverage.py: who moves each pin, drift and stale table rows; it does not look up upstream versions. See docs/dependency-updates.md#what-one-call-does-not-move
+# bump_coverage.py: who moves each pin, drift and stale table rows; it does not look up upstream versions. See docs/dependency-pins-and-lockfiles.md#what-one-call-does-not-move
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
@@ -9,14 +9,22 @@ t_case "--audit-coverage on the REAL pin files: who updates each pin, the drift 
 t_needs "a POSIX Python that can read the fixture paths" t_posix_python
 _real="$(_audit_expr "bump_coverage.audit_coverage()")"
 t_assert_contains "${_real}" "rc 0" "every committed pin has a class and no table row is stale"
-t_assert_contains "${_real}" "ORT_WEBGPU_WINDOWS_DAWN_VERSION" "a hand-moved pin whose owner Renovate moves is named as drift"
-t_assert_contains "${_real}" "with ONNXRUNTIME_VERSION (renovate)" "with its owner and the owner's updater"
-t_assert_contains "${_real}" "with ONNXRUNTIME_VERSION (renovate), held" "a held drift pin says so"
-for _moved in LLVM_COMMIT TVM_COMMIT LIBVPX_MESON_COMMIT; do
-  t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e "${_moved} .*(renovate)" || true)" "${_moved}, which the sweep moves in the same call, is no drift"
+t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e '^DRIFT (' || true)" "no pin is hand-moved while its owner one call moves: the Flet and Playwright pins are sweep rows"
+for _moved in LLVM_COMMIT TVM_COMMIT LIBVPX_MESON_COMMIT ONNXRUNTIME_WINDOWS_SOURCE_COMMIT ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT ORT_WEBGPU_WINDOWS_DAWN_VERSION ORT_DNNL_WINDOWS_VERSION ORT_DNNL_WINDOWS_COMMIT; do
+  t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e "${_moved} .*(renovate)" || true)" "${_moved}, a sweep row, is no drift"
 done
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OUTSIDE THE PIN FILES' || true)" "source-pins.txt follows versions.env through sync_versions.py, so nothing is listed outside"
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OPENCV_COMMIT .*(renovate)' || true)" "an empty commit pin follows its tag and is no drift"
+
+_audit_rows "the ORT source commits, the Dawn tag and the oneDNN tag are sweep rows; the Dawn SHA256 and the oneDNN commit are their extras (CON305)" \
+  "'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT', 'ORT_WEBGPU_WINDOWS_DAWN_VERSION', 'ORT_WEBGPU_WINDOWS_DAWN_SHA256', 'ORT_DNNL_WINDOWS_VERSION', 'ORT_DNNL_WINDOWS_COMMIT'" \
+  "[('bump', ''), ('bump', ''), ('bump', ''), ('bump extra', 'with ORT_WEBGPU_WINDOWS_DAWN_VERSION'), ('bump', ''), ('bump extra', 'with ORT_DNNL_WINDOWS_VERSION')]" \
+  "the two commits and the tag are safe rows, the SHA256 rides along with the tag"
+
+_audit_rows "the Flet and Playwright pins are sweep rows: the build date and the Firefox revision own their extras (CON305)" \
+  "'FLET_PYTHON_BUILD_DATE', 'FLET_PYTHON_VERSION', 'FLET_DART_BRIDGE_VERSION', 'FLET_HOST_PYTHON_BUILD_DATE', 'FLET_PYTHON_ANDROID_ARM64_V8A_SHA256', 'FLET_DART_BRIDGE_X86_64_SHA256', 'FLET_HOST_PYTHON_SHA256', 'FLET_BUILD_TEMPLATE_SHA256', 'PLAYWRIGHT_FIREFOX_REVISION', 'PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256'" \
+  "[('bump', ''), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('checksum', ''), ('bump', ''), ('bump extra', 'with PLAYWRIGHT_FIREFOX_REVISION')]" \
+  "the build date is a row, its Python, bridge, host and digests are its extras; the template digest stays a checksum"
 
 t_case "the ESP32 pins: each digest is a bump extra of its espup or espflash version; ESP-IDF and ESP-WHO are hand pins"
 t_needs "a POSIX Python that can read the fixture paths" t_posix_python
@@ -34,7 +42,7 @@ _cov="$(_audit_expr "bump_coverage.audit_coverage(brief=True)" versions.env NEWL
 t_assert_contains "${_cov}" "rc 1" "--audit-coverage fails on the same pin, so the Renovate run refuses"
 t_assert_contains "${_cov}" "  NEWLIB_COMMIT" "and names it"
 
-t_case "a stale FOLLOWS row fails, and drift needs a set pin and a one-call owner (offline)"
+t_case "a stale FOLLOWS row fails, drift needs a set pin and a one-call owner, and a held pin says so (offline)"
 _out="$(_bv_offline <<'PY'
 import bump_coverage as cov
 cov.FOLLOWS.update(NOPE_COMMIT="LLVM_RELEASE", FLUTTER_COMMIT="FLUTTER_VERSION")
@@ -44,6 +52,8 @@ classes = dict(A_COMMIT=("hand", "with A_VERSION"), A_VERSION=("renovate", ""),
 cov.FOLLOWS = dict(A_COMMIT="A_VERSION", B_COMMIT="B_VERSION")
 print("drift", cov.drift(dict(A_COMMIT="abc", B_COMMIT="def", A_VERSION="1", B_VERSION="2"), classes))
 print("empty", cov.drift(dict(A_COMMIT="", A_VERSION="1"), classes))
+cov.bv.read_holds = lambda: {"A_COMMIT"}
+cov._print_report(dict(A_COMMIT="abc", A_VERSION="1"), classes, True)
 PY
 )"
 t_assert_contains "${_out}" "rc 1" "a stale row fails the audit"
@@ -51,5 +61,6 @@ t_assert_contains "${_out}" "FOLLOWS NOPE_COMMIT -> LLVM_RELEASE: no such pin" "
 t_assert_contains "${_out}" "FOLLOWS FLUTTER_COMMIT: already bump extra, delete the row" "a row another class covers is reported"
 t_assert_contains "${_out}" "drift [('A_COMMIT', 'A_VERSION', 'renovate')]" "only a set pin whose owner one call moves is drift"
 t_assert_contains "${_out}" "empty []" "an empty pin follows its tag"
+t_assert_contains "${_out}" "with A_VERSION (renovate), held" "a held drift pin says so (stubbed holds)"
 
 t_summary

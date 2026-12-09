@@ -401,7 +401,7 @@ fetch_gcc_tarball() {
   fi
 }
 
-# Explicit timeout for both proofs. docs/failure-modes.md#a-checksum-probe-that-cannot-reach-the-server-reads-as-nothing-to-verify
+# Explicit timeout for both proofs. docs/linux-cross-failures.md#a-checksum-probe-that-cannot-reach-the-server-reads-as-nothing-to-verify
 _gcc_probe_url() { wget -q --timeout=20 -t 3 --spider "$1"; }
 
 _gcc_sha_unverified_or_die() {

@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# The Android add-on's tools, run as its runtime user (uid 1001, not root); see docs/addon-images.md#the-android-add-on-latest-android
+set -euo pipefail
+
+_SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
+# shellcheck source=linux/scripts/06-packaging/smoke-common.sh
+source "${_SCRIPT_DIR}/smoke-common.sh"
+
+: "${ANDROID_HOME:?ANDROID_HOME names the SDK the image sets}"
+: "${ANDROID_PAYLOAD_DIR:=/opt/android}"
+_android_ok=0
+
+_android_row() {
+  local name="$1"; shift
+  if "$@" >/dev/null 2>&1; then
+    pass "${name}"
+    _android_ok=$((_android_ok + 1))
+  else
+    fail "${name}"
+  fi
+}
+
+# The SDK, NDK, build tools and platforms, as the chain's android-smoke checks them.
+bash "${_SCRIPT_DIR}/smoke-android.sh"
+
+_android_row "the add-on carries no payload-off marker" test ! -e "${ANDROID_PAYLOAD_DIR}/.android-payload-off"
+_android_row "the emulator binary is present" test -x "${ANDROID_HOME}/emulator/emulator"
+_android_row "one x86_64 system image is present" compgen -G "${ANDROID_HOME}/system-images/android-*/google_apis/x86_64"
+
+# Judges /opt/android's ABI here, since :latest no longer carries it: docs/linux-cross-builds.md#the-android-abi-is-a-target-not-the-build-host
+_ANDROID_ABI_MACHINE="arm64-v8a:183 x86_64:62 x86:3 riscv64:243"
+
+_android_abi_want() {
+  local row
+  for row in ${_ANDROID_ABI_MACHINE}; do
+    [ "${row%%:*}" = "$1" ] && { printf '%s' "${row#*:}"; return 0; }
+  done
+  return 1
+}
+
+# Scans .a members too: `file` on an archive does not report its members' machine.
+_android_abi_py() {
+  cat <<'PY'
+import collections
+import os
+import struct
+
+
+def machine(b):
+    return struct.unpack_from("<H", b, 18)[0] if b[:4] == b"\x7fELF" else None
+
+def archive_machine(path):
+    with open(path, "rb") as fh:
+        if fh.read(8) != b"!<arch>\n":
+            return None
+        for _ in range(6):                      # skip "/" and "//" bookkeeping members
+            head = fh.read(60)
+            if len(head) < 60:
+                return None
+            size = int(head[48:58].decode("ascii", "replace").strip() or 0)
+            body = fh.read(min(size, 20))
+            fh.seek(size - len(body) + (size % 2), 1)
+            got = machine(body)
+            if got:
+                return got
+    return None
+
+seen, sample = collections.Counter(), {}
+for root, _dirs, files in os.walk("/opt/android"):
+    for name in files:
+        path = os.path.join(root, name)
+        try:
+            if name.endswith(".a"):
+                got = archive_machine(path)
+            elif name.endswith(".so") or ".so." in name:
+                with open(path, "rb") as fh:
+                    got = machine(fh.read(20))
+            else:
+                continue
+        except OSError:
+            continue
+        if got:
+            seen[got] += 1
+            sample.setdefault(got, path)
+for got, count in seen.most_common():
+    print(f"MACH {got} {count} {sample[got]}")
+PY
+}
+
+# <probe text>: the advertised ABI, then the MACH lines of _android_abi_py. Judges it; a missing claim fails.
+android_abi_gate() {
+  local out="$1" abi want mach count path total=0 bad=0
+  abi="$(printf '%s' "${out}" | sed -n 's/^ABI //p' | head -1)"
+  if [ -z "${abi}" ] || [ "${abi}" = unset ]; then
+    fail "the add-on does not advertise ANDROID_TARGET_ABI -- a consumer cannot tell which Android ABI /opt/android was built for"
+    return 0
+  fi
+  if ! want="$(_android_abi_want "${abi}")"; then
+    fail "ANDROID_TARGET_ABI=${abi} in the add-on is not an ABI this gate knows (${_ANDROID_ABI_MACHINE})"
+    return 0
+  fi
+  while read -r _tag mach count path; do
+    [ "${_tag}" = MACH ] || continue
+    total=$((total + count))
+    if [ "${mach}" != "${want}" ]; then
+      fail "/opt/android carries ${count} object(s) of ELF machine ${mach} but the image advertises ANDROID_TARGET_ABI=${abi} (machine ${want}) -- e.g. ${path}; a consumer linking for ${abi} gets \"is incompatible\" at link time"
+      bad=$((bad + 1))
+    fi
+  done <<EOF
+$(printf '%s' "${out}")
+EOF
+  if [ "${total}" -eq 0 ]; then
+    echo "  WARN no Android ELF objects found under /opt/android -- non-fatal"
+  elif [ "${bad}" -eq 0 ]; then
+    echo "  OK  ${total} Android object(s) are all ${abi}"
+  fi
+}
+
+# What the add-on says and holds: the advertised ABI, then one MACH line per ELF machine under /opt/android.
+android_abi_probe() {
+  printf 'ABI %s\n' "${ANDROID_TARGET_ABI:-unset}"
+  _android_abi_py | python3 -
+}
+
+# flet's Android Python, for the two ABIs flet-build targets.
+for _abi in arm64-v8a x86_64; do
+  _android_row "flet's libpython for ${_abi}" compgen -G "${ANDROID_PAYLOAD_DIR}/python/${_abi}/lib/libpython3.*.so"
+  _android_row "flet's pyo3-config for ${_abi}" test -s "${ANDROID_PAYLOAD_DIR}/python/${_abi}/pyo3-config.txt"
+done
+
+_android_row "the GStreamer tree is present" test -d "${GSTREAMER_ROOT_ANDROID:-/nonexistent}"
+_android_row "the ONNX Runtime tree is present" test -d "${ONNXRUNTIME_ROOT_ANDROID:-/nonexistent}"
+_android_row "the LiteRT tree is present" test -d "${LITERT_ROOT_ANDROID:-/nonexistent}"
+_android_row "the OpenCV tree is present" test -d "${OPENCV_ROOT_ANDROID:-/nonexistent}"
+
+# flet-build's prerequisites: the Android Rust targets, writable caches and the cached build template. CON342 moved them here.
+_android_row "flet-build is on PATH" command -v flet-build
+for _t in aarch64-linux-android x86_64-linux-android; do
+  _android_row "rustup has ${_t}" sh -c 'rustup target list --installed | grep -qx "$1"' _ "${_t}"
+done
+for _d in "${FLET_CACHE_DIR:-/nonexistent}" "${GRADLE_USER_HOME:-/nonexistent}" "${PUB_CACHE:-/nonexistent}"; do
+  _android_row "${_d} is writable by the runtime user" sh -c ': > "$1/.smoke-probe.$$" && rm -f "$1/.smoke-probe.$$"' _ "${_d}"
+done
+_android_row "flet's build template is cached" compgen -G "${FLET_CACHE_DIR:-/nonexistent}/build-template/*/flet-build-template.zip"
+
+# The ABI of the payload, judged last so its verdict sits beside the trees it reads.
+android_abi_gate "$(android_abi_probe)"
+
+[ "${_android_ok}" -gt 0 ] || { printf 'android-smoke: asserted nothing\n' >&2; exit 1; }
+smoke_summary

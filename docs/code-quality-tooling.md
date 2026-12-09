@@ -182,7 +182,7 @@ base is public and pinned; this avoids a Windows credential helper inherited fro
 the user's Docker configuration. Select the native Linux CLI and wait for the
 existing rootless daemon to become ready. Preserve the user's authentication and
 context files. A hanging preparatory pull is not a started preflight; retain its
-failure before a fresh invocation ([observed failure](failure-modes.md#error-getting-credentials---err-exit-status-1)).
+failure before a fresh invocation ([observed failure](windows-failures.md#error-getting-credentials---err-exit-status-1)).
 
 ```bash
 python3 linux/scripts/watch-build-units.py --unit rebuild-sequence-37.service \
@@ -248,7 +248,7 @@ retry turns a failed baseline green.
 Shell fixtures pass environment assignments as individual quoted arguments. The QNN Community
 fixture exercises plain and spaced PATH/cache/extract values with fake archive bytes. Its three
 unquoting mutations must fail the planted spaced case even on a clean Linux PATH; these checks
-do not prove a real SDK transfer or hardware inference. See [the failure](failure-modes.md#qnn-community-test-fails-with-a-spaced-path).
+do not prove a real SDK transfer or hardware inference. See [the failure](other-failures.md#qnn-community-test-fails-with-a-spaced-path).
 
 ## C++ formatters and linters (clang-format, clang-tidy, cmake-format)
 
@@ -513,7 +513,7 @@ It came out of OmniAccelerANT's `pinned_artefacts_test.dart`. Test: `tests/test-
 #### The Flutter Linux unwinder order
 
 A Flutter 3.50 runner aborts at its first C++ exception unless `libgcc_s.so.1` loads before the
-engine ([the failure](failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
+engine ([the failure](linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
 Two pieces keep that order:
 
 - `kataglyphis_flutter_unwinder_first(<runner>)` from
@@ -1047,7 +1047,7 @@ locked environment are checked in their real workflow or build environments:
 app, and `litert-wheel-smoke.py`. The common Linux and Windows reports scan the
 remaining files whose imports resolve in the locked environment.
 `quality/pyproject.toml` and the committed `quality/uv.lock` supply pytest,
-PyYAML, markdown-it-py and Playwright to a Python 3.14 environment; the gate
+PyYAML, markdown-it-py and Playwright to the pinned Python environment; the gate
 syncs it with `uv sync --project quality --locked` and passes that interpreter
 to ty. The Linux and Windows strict results have separate ignored reports. The local FINAL
 acceptance companion belongs to both strict ty and ANN001/ANN201 scopes; the isolated
@@ -1361,7 +1361,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **9472 entries** over **1149 distinct test commands**; both digits are
+manifest holds **9512 entries** over **1154 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -1584,6 +1584,8 @@ that name, `CARGO_TARGET_DIR="${RUNNER_TEMP:-/tmp}/<name>-${MUTATION_MIRROR}"`: 
 artefacts without its absolute path, so two mirrors on one target directory overwrite each other's fingerprints
 and a mutant runs the other mirror's unmutated binary. OxidANT's text recipes survived that way in CI while they
 bit with `--jobs 1`. `test-mutation-shards.sh` holds two jobs to two names; recipe `mutations.mirror-name-unset`.
+
+Each test run also starts with an empty `XDG_CACHE_HOME`, so a suite that runs `uv` pins `UV_CACHE_DIR` to a persistent cache of its own: a cold cache downloads from PyPI on every run, and the shared `~/.cache/uv` lock is held by other uv users (`test-python-types.sh`).
 
 ### The shard plan
 
@@ -1840,7 +1842,7 @@ the rule landed (2026-09-03).
 ### The pre-push hook
 
 Like pre-commit, it first clears the `GIT_DIR` family git exports to hooks; the
-gate's fixtures otherwise act on this repository ([failure-modes.md](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
+gate's fixtures otherwise act on this repository ([failure-modes.md](linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
 
 The commit hook samples and CI runs everything. The push hook catches recipes that stopped
 applying: `--stale-check` runs `applicable()` over every entry and runs no test, so it costs one
@@ -2952,7 +2954,7 @@ a new run. Pass `coverage-min` to `python-ci-linux.yml` to require a percentage;
 default `0` still rejects zero covered lines. The check accepts skipped tests when
 another test passed. Experimental legs annotate failures. Run it separately with
 `python3 linux/scripts/02-toolchain/python/verify-test-reports.py --junit
-logs/test-results/report-3.14.xml --coverage logs/test-results/coverage-3.14.xml
+logs/test-results/report-3.15.xml --coverage logs/test-results/coverage-3.15.xml
 --min-coverage 70`. The fixture suite checks missing, malformed, empty and low reports;
 it cannot prove that test assertions cover important behavior.
 
@@ -3557,7 +3559,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1214 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1234 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
@@ -3568,7 +3570,7 @@ false-positive machine; a gate on the filtered set would be inert.
 is keyed on `(file, name)` rather than on the file's reachability: a candidate
 whose name a **second file also defines**. That is exactly the surface where the
 gate's live/dead verdict comes from a name it does not own — the same-name masking
-under "The limitation: same-name masking" — and it reports **484** rows today where the reachability
+under "The limitation: same-name masking" — and it reports **487** rows today where the reachability
 tier reports 0. The header also carries the slice of that list the unlinked-definer
 arm can decide: the arm reaches **0** of them today, and the arm, not the census, is
 what fails it. `--census` prints all four counts, lists both sets, and always exits 0.
@@ -5248,6 +5250,6 @@ Rules for the test harnesses, the lint lanes and the mutation tooling. Each item
 - Runtime dry runs start no heartbeat. A live heartbeat kills its current timer child with SIGKILL and waits for it. TERM can be lost while the timer starts, and a separate PID assignment leaves a signal window that leaks output pipes.
 - Shared Chrome cleanup is asynchronous: callers await child exit and profile cleanup. An immediate process-exit hook only kills. Cleanup failures remain fatal, and every browser finishes cleanup before one peer's failure is reported ([docs-sites.md](docs-sites.md#the-sidebar-toggle-check)). The launcher owns cleanup until it returns: endpoint/page discovery, WebSocket connection and initial DevTools failures must release the group, profile and hooks.
 - Register ownership before suite work starts. Cancellation covers pending launches and joins owned supervisors and watchdogs. Supervisors and watchdogs write to job logs, never to a caller's captured pipe. Commands append so earlier diagnostics survive. Cleanup in a signal or EXIT trap checks group disappearance without reentering Bash's `wait`. A trapped wait can hang after a watchdog timeout. Supervisors retry an interrupted command wait before recording its status, including when the child has just exited.
-- Rootless nerdctl QA for a pinned public base uses a per-run empty `DOCKER_CONFIG` and the native Linux CLI. Retain the user's authentication/context files and distinguish a failed preparatory pull from a started build ([failure](failure-modes.md#error-getting-credentials---err-exit-status-1)).
+- Rootless nerdctl QA for a pinned public base uses a per-run empty `DOCKER_CONFIG` and the native Linux CLI. Retain the user's authentication/context files and distinguish a failed preparatory pull from a started build ([failure](windows-failures.md#error-getting-credentials---err-exit-status-1)).
 - Unix mutation test commands get private `XDG_CACHE_HOME` directories, removed only after child reaping. Preserve caller `HOME`, raw statuses and the Windows environment policy. Mutation test children get closed stdin so caller input cannot stall a proof.
 - Git Bash fixtures need real symlinks. Denied creation remains a missing prerequisite.

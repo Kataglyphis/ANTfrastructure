@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
-# The lockfile half of renovate-local.sh, sourced by it. See docs/dependency-updates.md#the-gitlink-half-is-part-of-the-unit
+# The lockfile half of renovate-local.sh, sourced by it. See docs/dependency-rewrite-driver.md#the-gitlink-half-is-part-of-the-unit
 [ -n "${_RENOVATE_LOCKS_SH_LOADED:-}" ] && return 0
 _RENOVATE_LOCKS_SH_LOADED=1
 
@@ -11,7 +11,7 @@ LOCK_JOBS=(); LOCK_MISSING=(); LOCK_PLANNED=(); LOCK_DONE=()
 # The dep of a lock file maintenance job: every entry moves (renovate_planner.py LOCK_ALL).
 LOCK_ALL='*'
 
-# The job for_each_lock is on, for a callback that must keep it (renovate-local.sh maint_plan_one).
+# The job for_each_lock is on, for a callback that must keep it (renovate-lockmaint.sh maint_plan_one).
 LOCK_JOB_NOW=""
 LOCK_AMBIGUOUS=(); LOCK_FAILED=""
 BACKUP_DIR=""; BACKUP_PATHS=(); RESTORE_FAILED=()
@@ -19,7 +19,7 @@ BACKUP_DIR=""; BACKUP_PATHS=(); RESTORE_FAILED=()
 # ""|taken|applied|restored|stuck: what the copies are worth now, the only thing letting discard_backups() delete them.
 BACKUP_STATE=""
 
-# "<path>\t<sha>\t<ref>" per submodule; the ref restores the attachment --remote detaches. See docs/dependency-updates.md#the-gitlink-half-is-part-of-the-unit
+# "<path>\t<sha>\t<ref>" per submodule; the ref restores the attachment --remote detaches. See docs/dependency-rewrite-driver.md#the-gitlink-half-is-part-of-the-unit
 BACKUP_LINKS=()
 BACKUP_CONFIG_PATH=""; BACKUP_CONFIG_FILE=""
 
@@ -54,7 +54,7 @@ rl_has() {
   return 1
 }
 
-# Only an ancestor that declares a workspace owns a member's lock. See docs/dependency-updates.md#a-workspace-members-lock-is-at-the-root
+# Only an ancestor that declares a workspace owns a member's lock. See docs/dependency-pins-and-lockfiles.md#a-workspace-members-lock-is-at-the-root
 lock_workspace_root() {
   local mgr="$1" d="$2" f pat p
   case "${mgr}" in
@@ -143,7 +143,7 @@ maint_argv() {
   esac
 }
 
-# The dry run of maint_argv that diffs the LOCK; rc 1 = none. See docs/dependency-updates.md#how-far-behind-a-maintained-lock-is
+# The dry run of maint_argv that diffs the LOCK; rc 1 = none. See docs/dependency-pins-and-lockfiles.md#how-far-behind-a-maintained-lock-is
 maint_dry_argv() {
   case "$1" in
     cargo)        printf '%s\n' cargo update --dry-run ;;
@@ -251,7 +251,7 @@ for_each_lock() {
       continue
     fi
     IFS=' ' read -r lock tool dir <<<"${found}"
-    # shellcheck disable=SC2034  # read by the callback, renovate-local.sh maint_plan_one
+    # shellcheck disable=SC2034  # read by the callback, renovate-lockmaint.sh maint_plan_one
     LOCK_JOB_NOW="${job}"
     "${fn}" "${tool}" "${dep}" "${dir}" "$(lock_label "${dir}" "${lock}")" "${cur}"
   done
@@ -320,7 +320,7 @@ ecosystem with --managers <csv>." \
   fi
 }
 
-# Lockfiles are rewritten wholesale. See docs/dependency-updates.md#what-can-be-said-about-a-lockfile
+# Lockfiles are rewritten wholesale. See docs/dependency-fleet-and-sources.md#what-can-be-said-about-a-lockfile
 LOCK_UNREADABLE=(); LOCK_SAID=()
 
 # Unreadable before the first byte is the tree's problem (refuse); after, the tool's (undo).
@@ -586,7 +586,7 @@ undo_run() {
   err "$1 -- nothing was applied"
 }
 
-# The same undo for a signal. See docs/dependency-updates.md#a-signal-is-not-a-clean-exit
+# The same undo for a signal. See docs/dependency-rewrite-driver.md#a-signal-is-not-a-clean-exit
 on_signal() {
   local name="$1" code="$2"
   trap - INT TERM HUP PIPE   # a second signal must not re-enter the undo
