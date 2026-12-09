@@ -29,6 +29,10 @@
 - `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
 - The validation rule: checks run in the family image or on this host before a GitHub runner is
   awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
+- CON187: the shared resolver starts no sccache server under `SCCACHE_DISABLE=1`: `compiler_cache_sccache_ready` and
+  `setup_sccache` return before `--start-server`. `test-compiler-cache-launcher.sh` pins both, and two of its cases fail
+  with the guards removed. The launcher, resolver, drain and capture suites pass as root and uid 1001 in the family
+  image. The GPU-digest proof stays open for the next chain.
 
 ## 2026-12-08 — Four closed backlog items: LAI-H2, CON281, CON308, SSH access for the live checkout
 
