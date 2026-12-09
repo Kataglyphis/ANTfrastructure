@@ -37814,7 +37814,7 @@
   "find": "if [ \"${free_gb}\" -lt \"${min_free}\" ]; then",
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
-  "why": "a runner that cannot fit the image must stop before the pull; does not prove 45 still fits the image"
+  "why": "a runner that cannot fit the image must stop before the pull; does not prove 110 still fits the image"
  },
  {
   "id": "actions.disk-refusal-names-free-and-floor",

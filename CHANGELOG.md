@@ -138,6 +138,18 @@
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
 
+## 2026-12-08 — `prepare-linux-ci-host` refuses a runner below 110 GB free
+
+- `min-free-gb` defaults to 110, was 45 (owner decision). A runner that starts below it stops before the pull with the
+  `runner-disk-refusal` title, and `retry-disk-refusal` draws another runner. Every caller that does not pass its own
+  value takes the new floor.
+- The decision is a new row in `docs/decisions.md`; the 2026-11-03 row stays. The Windows performance page names the
+  new default. `test-select-disk-cleanup.sh` pins it, as it already does for `fast-floor-gb`.
+- Suites green: `test-select-disk-cleanup`, `test-prepare-linux-pull`, `test-retry-disk-refusal`. The mutation gate
+  bites `actions.disk-refusal-stops-before-pull`. Gates green: doc prose, doc links, doc dupes, workflow lint.
+- Not proven: a runner that starts between 45 and 110 GB free is now refused and redrawn. The 145 GB runner that the
+  Windows performance page measured at 88 GB free is one of them.
+
 ## 2026-12-08 — Live-site mutants run only the section that kills them
 
 - `test-check-live-site.sh` is 34 `_section_<name>` functions, picked with `-k <name>`. The unfiltered run is
