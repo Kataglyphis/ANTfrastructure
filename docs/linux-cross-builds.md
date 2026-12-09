@@ -1374,7 +1374,7 @@ media image since 2026-07-14, with a deliberately split strategy per arch.
 
 No arch installs an upstream wheel: PyPI ships `iree-base-{compiler,runtime}`
 as `cp312-abi3` for x86_64+aarch64 only, riscv64 has none, and we need
-version-specific `cp314` everywhere — so every arch source-builds, with IREE's
+version-specific `cp315` everywhere — so every arch source-builds, with IREE's
 abi3 tagging patched out (`_iree_patch_setup_py_abi3` in
 `build-app-wheelhouse.sh`). What differs is *which* wheels come out:
 
@@ -1409,7 +1409,7 @@ escalates to `ON` only when a required tool is missing.
 `${IREE_LIBBACKTRACE_TARGET}`, before `build_tools/third_party/libbacktrace` (line 1236)
 caches that variable. So only a second configure gives every object that sees `iree::base`
 `IREE_HAVE_LIBBACKTRACE=1`: 1187 of the amd64 compiler tree's 6700 compile lines, 757 of
-them compiler sources. Any later reconfigure, such as the cp314t twin's, would otherwise
+them compiler sources. Any later reconfigure, such as the cp315t twin's, would otherwise
 recompile all of them and relink `libIREECompiler.so`. The order is IREE's, not the
 toolchain's: an aarch64 cross configure of the runtime moves 377 of its 474 compile lines the
 same way, so the arm64 and riscv64 target trees settle too.
@@ -1477,7 +1477,8 @@ Compilers:
 Supply chain:
 
 - Every network fetch is verified. `download_verified_file` is the default, `download_file` needs
-  a reason, and the sha256 sits in `versions.env`.
+  a reason, and the sha256 sits in `versions.env`. The riscv64 Flutter engine's DEPS fetch is the one
+  exception: [the riscv64 Flutter engine](consumer-image-contract.md#the-riscv64-flutter-engine).
 - Python build executors are anything that runs code at build time or rewrites shipped binaries.
   They are pinned through the `PY_*_VERSION` family and bumped together, deliberately, with a real
   build. Never let an install site float back to `-U pkg`.

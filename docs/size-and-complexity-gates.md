@@ -525,7 +525,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking defeats:
 a definition whose **own file** never names it again. It cannot be a gate on this tree,
-and the numbers say why. Nearly all of the 1214 definitions that qualify are alive. They
+and the numbers say why. Nearly all of the 1222 definitions that qualify are alive. They
 are library helpers called by whoever sources the file, stubs a suite defines for the
 code under test, and `"check_${name}"` dispatch. Filter to files that are
 self-contained: they source nothing, and no other corpus file names them by basename.
@@ -536,7 +536,7 @@ gate on the filtered set would be inert.
 `(file, name)` rather than on the file's reachability. A candidate qualifies when a
 **second file also defines** its name. That is exactly the surface where the gate's
 live/dead verdict comes from a name it does not own. That is the same-name masking under
-"The limitation: same-name masking". This tier reports **484** rows today, where the
+"The limitation: same-name masking". This tier reports **487** rows today, where the
 reachability tier reports 0. The header also carries the slice of that list the
 unlinked-definer arm can decide. The arm reaches **0** of them today, and the arm, not
 the census, is what fails it. `--census` prints all four counts, lists both sets, and

@@ -127,7 +127,7 @@ ENV CUDA_HOME=/usr/local/cuda \
 
 # Separate ENV: ${VAR} reads the value from before its instruction. docs/shell-and-container-gates.md#env-instruction-ordering-dockerfile-lint
 ENV PATH="${CUDA_HOME}/bin:${PATH}" \
-    LD_LIBRARY_PATH="${CUDA_HOME}/lib64:${CUDA_HOME}/lib64/stubs:${TENSORRT_HOME}/lib:${LD_LIBRARY_PATH:-}" \
+    LD_LIBRARY_PATH="${CUDA_HOME}/lib64:${CUDA_HOME}/lib64/stubs:${TENSORRT_HOME}/lib${LD_LIBRARY_PATH:+:}${LD_LIBRARY_PATH:-}" \
     PKG_CONFIG_PATH="${CUDA_HOME}/lib64/pkgconfig:${PKG_CONFIG_PATH:-}" \
     LIBRARY_PATH="${CUDA_HOME}/lib64/stubs:${LIBRARY_PATH:-}"
 

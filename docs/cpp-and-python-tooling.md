@@ -546,7 +546,7 @@ locked environment are checked in their real workflow or build environments:
 app, and `litert-wheel-smoke.py`. The common Linux and Windows reports scan the
 remaining files whose imports resolve in the locked environment.
 `quality/pyproject.toml` and the committed `quality/uv.lock` supply pytest,
-PyYAML, markdown-it-py and Playwright to a Python 3.14 environment; the gate
+PyYAML, markdown-it-py and Playwright to the pinned Python environment; the gate
 syncs it with `uv sync --project quality --locked` and passes that interpreter
 to ty. The Linux and Windows strict results have separate ignored reports. The local FINAL
 acceptance companion belongs to both strict ty and ANN001/ANN201 scopes; the isolated
