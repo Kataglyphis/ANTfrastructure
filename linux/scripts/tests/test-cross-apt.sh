@@ -393,7 +393,7 @@ t_case "an amd64 build host prunes exactly as before"
 t_assert_eq "1 0" "$(_prune_case amd64 arm64 riscv64 "${_PRUNE_DIR}/ubuntu-ports-arm64.sources")" \
   "the explicit keep-source still wins, and no ports source declares amd64 -- amd64 hosts see no behaviour change"
 
-# See docs/failure-modes.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift
+# See docs/linux-cross-failures.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift
 _ENSURE_DIR="${FAKE_DIR}/ensure-sources.list.d"
 mkdir -p "${_ENSURE_DIR}"
 _CROSS_APT_SOURCES_DIR="${_ENSURE_DIR}"

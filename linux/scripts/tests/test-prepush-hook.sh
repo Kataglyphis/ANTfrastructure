@@ -145,7 +145,7 @@ printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/b bbb refs/heads/b 22
 t_assert_contains "$(_call 2)" "--push-range 1282f76d...aaa --push-range 2222bbbb...bbb" "the first ref alone would leave the second unproved"
 
 t_case "git's hook environment never reaches a gate"
-# See docs/failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
+# See docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
 cat > "${_root}/docs/scripts/verify_mutations.py" <<'STUB'
 import os
 import pathlib

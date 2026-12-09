@@ -289,7 +289,7 @@ echo $CR_PAT | docker login ghcr.io -u USERNAME --password-stdin
 Two ways through. First, the credential helper is often the real culprit — open
 `$env:USERPROFILE\.docker\config.json` and clear `credsStore` (typically
 `wincred` or `desktop`), then retry an interactive `docker login`. See also
-[`error getting credentials - err: exit status 1`](failure-modes.md#error-getting-credentials---err-exit-status-1)
+[`error getting credentials - err: exit status 1`](windows-failures.md#error-getting-credentials---err-exit-status-1)
 in `failure-modes.md`, which is the same helper failing for dockerd-as-SYSTEM.
 
 If that is not an option, write the auth entry directly:

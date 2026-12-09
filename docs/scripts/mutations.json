@@ -48374,6 +48374,14 @@
   "why": "The controlled plugin fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
  },
  {
+  "id": "onnx-ep-amdgpu.build-tree-rpath-options",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON\n",
+  "replace": "",
+  "why": "without the build-tree options CMake pads the module's RUNPATH with an empty entry, which glibc reads as the current directory",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
   "id": "lib.mgx-stack-pins-before-network",
   "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
   "find": "[[ \"${revision}\" =~ ^[A-Za-z0-9._+-]+$ && \"${digest}\" =~ ^[0-9a-f]{64}$ ]]",

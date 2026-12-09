@@ -87,7 +87,7 @@ _out="$(_uv_calls_env x86_64 "" "numpy-2.5.2-cp314-cp314-linux_x86_64.whl")"
 t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -e '^uv pip install --no-deps ' | grep -v -e '\.whl' | grep -v -e 'ml_dtypes')"
 
 t_case "a non-torch wheel set returns 0 under set -e (the amd64/arm64 path)"
-# See docs/failure-modes.md#a-trailing-conditional-fails-the-whole-script
+# See docs/linux-cross-failures.md#a-trailing-conditional-fails-the-whole-script
 _uv_calls_env x86_64 "" "numpy-2.5.2-cp314-cp314-linux_x86_64.whl" >/dev/null
 t_assert_eq 0 "$?" "reconcile_local_wheels must exit 0 when there is nothing to backfill"
 
