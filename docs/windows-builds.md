@@ -20,7 +20,7 @@ mechanics, resource budgets and host fixes moved to their own pages on 2026-08-2
 (especially CMake FetchContent and cargo builds) and fails them intermittently with "Failed to
 remove directory" or "(os error 32)".
 
-Each section below moved to a topic page. Its heading stays here as a pointer, so every link to it still resolves.
+The sections below moved to topic pages. Each heading stays here as a pointer, so links still resolve.
 
 ## Source Patch Policy
 
