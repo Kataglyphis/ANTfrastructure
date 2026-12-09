@@ -669,4 +669,11 @@ t_assert_contains "${out}" "Ruff signature annotation gate failed (exit 1)"
 t_assert_contains "${out}" "ANN003"
 t_assert_contains "${out}" "rc=1"
 
+t_case "the quality report reads its Python minor from the versions.env it is given, not a literal"
+pin_root="$(mktemp -d)"; mkdir -p "${pin_root}/linux/scripts/01-core"
+printf 'PYTHON_VERSION=3.99.1\n' > "${pin_root}/linux/scripts/01-core/versions.env"
+got="$(cd "${S}" && python3 -c "import quality_report_tree as q; print(q._pinned_python_minor('${pin_root}'))")"
+rm -rf -- "${pin_root}"
+t_assert_eq 3.99 "${got}"
+
 t_summary
