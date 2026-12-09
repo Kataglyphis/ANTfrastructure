@@ -893,7 +893,7 @@ Its actions are cached on the host's dufs
     `litert_workspace.bzl`.
 - **No floating fetch.** `@litert_prebuilts`, upstream's `latest` zip, is overridden with a local
   repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is a prebuilt binary from the
-  pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`), checked against
+  pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`, a cp314 wheel: an open exception to the 3.15 pin), checked against
   `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256`. `OPENVINO_NATIVE_DIR` names an empty directory, so
   the unhashed OpenVINO nightly is never downloaded (744 MB, probe P5b). Patch `001` drops the two
   OpenVINO plugins, which the wheel cannot ship. Every other external comes from upstream's
@@ -1300,7 +1300,7 @@ stage.
 through `subprojects/vpx.wrap`'s `[provide]`. Wrap provisioning deletes each git wrap it extracts, so `auto`
 skipped the plugin silently. `Install-GstVpxWrap` replaces the wrap with a hash-pinned wrap-file
 (`LIBVPX_MESON_COMMIT`, `LIBVPX_MESON_SHA256` in `tool-pins.env`; the bump sweep moves both when
-`GSTREAMER_VERSION` moves: [what one call does not move](dependency-updates.md#what-one-call-does-not-move)), and
+`GSTREAMER_VERSION` moves: [what one call does not move](dependency-pins-and-lockfiles.md#what-one-call-does-not-move)), and
 `-Dvpx:default_library=static` answers the port's refusal of a shared build off ELF and Darwin.
 `002-libvpx-clangcl-simd-flags.patch` keeps the per-file SIMD flags under clang-cl; without it SSSE3 and SSE4.1 files fail with
 `always_inline function ... requires target feature`.

@@ -611,7 +611,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
 
       Done when those wheels install and import on the Pi's Debian 13 and in the clean-host job.
 
-- [ ] **CON79 — the cp314t chain twins reach the published images, and phase 2** [L, ★★]. Linux native
+- [ ] **CON79 — the cp315t chain twins reach the published images, and phase 2** [L, ★★]. Linux native
       **riscv64 torch twin, 2026-11-27:** proved in the published `:latest` `abb3030d…`: the cp315t torch wheel loads
       its `_C` with the GIL off under qemu-riscv64, and FT-STORE passed on all three arches. It had shipped without
       `_C` since the CMake 4.4.5 bump, because scikit-build-core's `Python_FIND_ABI` made the cross FindPython miss
@@ -851,6 +851,13 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`). Since 2026-12-07 the
       android-onnx stage builds GenAI with llguidance against it (`build-genai-android.sh`). Left: a chain that builds
       it, and OxidANT's decode on the emulator (OxidANT TP-W2.4).
+- [ ] **LAI-F4 — speech to text with Whisper base, CPU proof of concept first** [L, ★★★]. Owner 2026-12-09:
+      the engine is candle (pure Rust, one codebase for native and WASM). The core is a crate in OxidANT; the app
+      integration is in OmniAccelerANT, with the Flutter package `record` for the microphone. Targets in order:
+      Linux (proof of concept on this host, CPU), Windows, Web, Android. Done when the owner's dictated sentence is
+      transcribed correctly on Linux, then on each further target. Left: the owner's recording; the Windows, Web
+      and Android runs.
+
 
 - [ ] **CON301 — ship GenieX in the ANTfrastructure ARM64 runtime images** [L, ★★]. Owner request
       2026-11-22. Install the [Qualcomm GenieX CLI](https://github.com/qualcomm/GenieX) in the existing
@@ -1060,9 +1067,20 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       **In source 2026-12-07** ([python-app-bundles.md](docs/python-app-bundles.md#build-host-run-paths)):
       `python-relocate.py scrub` drops every non-`$ORIGIN` run path entry from a standalone runtime right after
       the copy, and `elf-closure.sh --relocatable` drops dead entries from patchable files and fails on a dead
-      DT_RPATH in a protected one. Compiled fixtures prove both. **Left:** fresh CPU and GPU bundles in both glibc
-      modes on native arches, showing no `/tools/deps/lib` and a green closure. The chain ORT wheel's protected
-      files must not carry a dead DT_RPATH, or the GPU closure now fails; that is unread on a real wheel.
+      DT_RPATH in a protected one. Compiled fixtures prove both.
+      **Local 2026-12-09, in the family images, no source change:** the two CON194 suites pass in `:latest`. `scrub`
+      on a copy of a real uv-managed python-build-standalone 3.15.2 tree removes the RUNPATH `/tools/deps/lib` from
+      `libtcl9.0.so` and `libtcl9tk9.0.so`; no ELF in it names `/tools/deps` afterwards, and `_tkinter` still imports.
+      No ELF under `/opt`, `/usr/local`, `/usr/lib` or `/lib` names `/tools/deps` in `:latest` or `:latest-rocm` (the
+      one text hit is a copied BACKLOG.md), so the image's CPython does not supply the path; the standalone download
+      does. The chain ORT wheels (the DNNL CPU wheel and the CUDA GPU wheel in the NVIDIA stage image) and the ROCm
+      MIGraphX plugin carry no DT_RPATH, so the protected-file refusal does not fire on them. Their dead DT_RUNPATH
+      entries stay as shipped.
+      **Owner decision 2026-12-09:** the proof counts run paths in the libraries only, not plain-text mentions of `/tools/deps` (PBS sysconfigdata, terminfo).
+      **Left, for the next image rebuild:** fresh CPU and GPU bundles in both glibc modes on native arches, showing no
+      `/tools/deps/lib` run path and a green closure, and proof that no external build-directory RPATH remains. The GPU
+      bundle needs the rebuilt GPU image; arm64 needs an arm64 host. The check counts run paths (`readelf -d`); plain-text
+      `/tools/deps` mentions in the standalone tree (sysconfigdata, Makefile, terminfo) are not run paths.
       On 2026-10-30, retained OrchestrANT GPU x64 bundles built with cached NVIDIA index
       `sha256:0e9dec3401f012fe6a5e4e47798aacbd7c2447ba5d8f6308635a3238db79f5cc` and ROCm
       index `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
@@ -1070,33 +1088,19 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `/tools/deps/lib` RPATH. Their builds downloaded python-build-standalone 3.15.0 and
       3.14.4 respectively; the provenance of those individual libraries is not yet proven.
       Legacy RPATH can take precedence over a bundle's `LD_LIBRARY_PATH` and affect inherited
-      dependency lookup. Determine whether the image, Python distribution or packaging stage
-      supplies the paths; remove or replace build-only paths without disturbing legitimate
-      local dependencies or protected wheel bytes. Verify fresh CPU and supported GPU bundles,
-      both glibc modes and native architectures, and prove no external build-directory RPATH
-      remains. Removing just these two paths in disposable GPU copies allowed their dependency
+      dependency lookup. Removing just these two paths in disposable GPU copies allowed their dependency
       scans to pass, but is not a fresh image or application build proof.
 
 - [ ] **CON187 — make the Linux GPU image's sccache log writable and honor disabled caching** [S, ★★].
-      Done 2026-11-28 in the source: `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1`, and
-      a log it cannot open becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`, else none
-      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)). `Dockerfile.torch`
-      removes `/tmp/sccache.log` before `USER kataglyphis`. Both modes passed as uid 1001 in the arm64 CI image with
-      its real sccache and a root-owned log. **Left for the next chain:** run `:latest-rocm` and the other GPU
-      digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
-      cache, and that a `SCCACHE_DISABLE=1` build starts no server. The drain and, since 2026-12-07, both
-      local-proof capture tools read the per-user log; the live reader maps the uid through `uid_map`.
-      On 2026-10-30, the cached `:latest-rocm` digest
-      `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
-      running as uid 1001 exported `SCCACHE_ERROR_LOG=/tmp/sccache.log`, but that file was
-      owned by root with mode 0644. During an isolated AccelerANTgine amd64 build with
-      `SCCACHE_DISABLE=1`, the shared launcher nevertheless retried a failed sccache server
-      twice, reporting that it could not write the log, before falling back to direct
-      compilation. For the local test only, the copied launcher was changed to honor the
-      existing disabled-cache setting; no packaging or license checks were bypassed. Before
-      the next image build, arrange a writable per-user log or remove the stale image log,
-      define the disabled-cache contract in the shared launcher, and verify both enabled and
-      disabled modes as uid 1001. Check the other image digests and architectures separately.
+      Source done. `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1` and falls back to
+      `${TMPDIR:-/tmp}/sccache-<uid>.log`; `Dockerfile.torch` removes `/tmp/sccache.log` before `USER kataglyphis`;
+      the drain and both local-proof capture tools read the per-user log. Since 2026-12-09 the shared resolver starts
+      no server under `SCCACHE_DISABLE=1` (`compiler_cache_sccache_ready`, `setup_sccache`). The launcher, resolver,
+      drain and capture suites pass as root and uid 1001 in the family image
+      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)).
+      **Left for the next chain (a chain build and the GPU digests; not run here):** run `:latest-rocm` and the other
+      GPU digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
+      cache, and that a `USE_SCCACHE=0` build starts no server. Owner decision 2026-12-09: the GPU build sets `USE_SCCACHE=0`; `SCCACHE_DISABLE=1` stays the resolver guard only.
 
 - [ ] **CON188 — derive versioned host-library dependencies for Python DEBs** [L, ★★★].
       **2026-12-08, image:** the media and package stages did not ship `python_app_deb_dynsym.py`, so the scanner
@@ -2517,6 +2521,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       linker scripts and the image has none. The fix is in the image, and only a rebuild proves it.
 
 - [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
+      **Local state 2026-12-08:** hold `f61227dac` sits on the local stack, nothing is pushed. The push waits for a green `develop` and the chain proof. The chain run starts when the BACKLOG's code items are done (owner rule, 2026-12-08). The installer keeps the peer's design with its own mirror, `flet-engine-mirror.py`, and `FLUTTER_SDK_FROM` is replaced by an artifact-source copy (owner decision, 2026-12-08).
       Owner decision 2026-12-07 lifts the block: Flutter main cross-builds a riscv64 Linux engine from
       x64 (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`; the tool side is #178711). Stable
       3.50.2 lacks it, and Google hosts no riscv64 artifacts. riscv64 uses main until stable holds it;
@@ -2527,18 +2532,25 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       **In code 2026-12-08:** the builder (`05-frameworks/flutter/build-riscv64-engine.sh`), its static
       smoke and a unit suite; the stage body in `linux/Dockerfile.flutter`. The chain edge
       `sdk → flutter → media` is in code for riscv64 only; the local default handoff refuses riscv64 until a
-      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run.
+      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run. Step 2 in code:
+      riscv64 Flet is not exempt, and it is unproven until a chain run. The DEPS fetch exception is
+      decided in docs/decisions.md; its row is `linux/scripts/engine-deps.allow`, read by
+      `verify_engine_deps_pins.py`, which is not in preflight: nine CIPD entries are not tags (an owner
+      decision is open). Fixed locally in `a3891b3c7`: `check_flutter`'s riscv64 arm now probes the SDK like the other arches
+      (commit pin, offline, RISC-V Dart SDK, ownership), unproven until a chain run. It calls
+      `/opt/flutter/bin/flutter` by path: riscv64 gets no `/etc/profile.d/flutter.sh`.
       1. The engine build: a gclient checkout of the pinned commit (DEPS fixes the rest), and
          `et build -c ci/linux_release_riscv64` on amd64. Its config asks for `--rbe`, which needs
          Google's remote build, so a local build drops it. The PR also names a SwiftShader patch for a
          build on riscv64 itself. Decided by the owner: its own chain stage, in `:latest` after smoke. Pin every
          fetch that DEPS does not.
       2. A riscv64 `flutter` tool on that commit, pointed at the local engine, then
-         `install-flet-client.sh` on riscv64 (it records `.flet-client-off` today) and OmniAccelerANT's lane.
+         `install-flet-client.sh` on riscv64 (in code since step 2: it builds from the store, and records `.flet-client-off` only without one) and OmniAccelerANT's lane.
       3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
          and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
-      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge are withdrawn;
-      riscv64 media keeps sdk as its parent. PR #622 (open) carries this. The flutter engine itself has not been built.
+      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge stay;
+      riscv64 media is built FROM flutter. PR #622 (open, not merged) would withdraw both, so it does not
+      carry this decision. The flutter engine itself has not been built.
 
 ## Open — Windows `:winamd64`
 
@@ -3277,6 +3289,7 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
       pin hub commit `50f493435` from that branch and wait for #620; they conflict with develop until it merges.
       Done when #620 is merged and both consumer PRs merge on develop.
+- [ ] **CON346 — the live-site cost rows come from one host, not from CI** [S, ★]. `docs/scripts/mutation-costs.json` has the rows for `test-check-live-site.sh` as local measurements from one machine (PR #631). Done when a green CI round supplies them.
 - [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (the owner rule "everything in the image" is superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. In source 2026-12-08 the install is the add-on `Dockerfile.esp`, built by `build-addon-image.sh --addon esp` (`docs/addon-images.md`); `CROSS_ESP_IMAGE=1` builds it in the chain.
@@ -3447,3 +3460,19 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **Renovate dependency dashboards in 11 repos** [S]. Kept open on the owner's decision of 2026-12-03. Renovate recreates them when they are closed.
 
 **Done 2026-12-02 and 03:** the NAS copies retry three times, a minute apart (#520). The probes of the Caddy pages check Caddy's root (#521; live, all five pages verify). The Prometheus and Loki copies join the weekly backup (#498). The arm64 gate fixture no longer depends on the host's loader (#523). The duplicate sccache test helper is gone (#509).
+
+## Flet Android runtime on Python 3.15 (owner choice, 2026-12-09)
+
+Upstream python-build has no 3.15 row yet, neither in release 20261027 nor on main, so no date is known. The owner chose an own stack over waiting. Nothing here is built yet: container builds wait until the open tasks are done or blocked. Flet switches to the `versions.env` Python with this build; 3.14.10 stays until then.
+
+- [ ] **Own CPython 3.15.2 Android runtime, three ABIs** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins. Recipe: python-build `android/build.sh`, `package-for-dart.sh` and the two mobile-forge scripts; output `python-android-dart-3.15.2-<abi>.tar.gz`. NDK: try our pin first; CPython's tooling pins 27.3.13750724, so fall back to it only if the build fails.
+- [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `88a09156741509583bfdce5b155329aa90b88c7b` (tag v1.11.0). serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
+- [ ] **Version table** [S]. A local manifest with a 3.15 row, fed to `serious_python:gen_version_tables --manifest` and to flet-cli through `FLET_PYTHON_BUILD_MANIFEST`. The pyodide fields are placeholders: only web builds read them.
+- [ ] **Gradle runtime download** [S]. `downloadDistArchive_<abi>` always requests the upstream URL, so a cached 3.15 tarball would fail on a 404. Patch the cached copy so an existing tarball skips the request. Verify this in the first APK build.
+- [ ] **Build and check** [M]. Static checks on the APK: the 3.15 libpython, and the bridge's DT_NEEDED naming it.
+- [ ] **Runtime test** [S]. Boot the amd64 emulator lane and install the APK with `--abi arm64-v8a`: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). The image build never boots the emulator, because its build host has no KVM. Until this runs, the stack is verified only statically.
+- [ ] **Pins, licenses and docs** [M]. After the build passes: versions.env keys for the own artifacts, the Flet row in `docs/third-party-licenses.md`, and the Flet section of `docs/consumer-image-contract.md`.
+
+## Directory mounts (closure rule, 2026-12-09)
+
+- [ ] **Decide each named directory mount** [owner]. `docs/build-cache-tiers.md` § 1 names every directory a RUN mounts whole. For each one, keep it as a named exception or split it into per-file lists. A split re-keys its layer, so it waits for a planned rebuild boundary.

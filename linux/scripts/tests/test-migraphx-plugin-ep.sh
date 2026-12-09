@@ -4,6 +4,8 @@ set -u
 EP_SCRIPT=35-build-migraphx-plugin-ep.sh
 # shellcheck source=linux/scripts/tests/plugin-ep-fixture.sh
 source "$(dirname "${BASH_SOURCE[0]}")/plugin-ep-fixture.sh"
+# The EP script loads this only inside its build function; the RUNPATH helper needs it here.
+source "$(dirname "${BASH_SOURCE[0]}")/../01-core/cmake-cache-linker.sh"
 
 # src/CMakeLists.txt of onnxruntime-ep-amdgpu at 58afd43b (2026-11-02), recorded: the eleven declarations, eigen/d3dx12/boost under if(USE_DML).
 cp "${TESTS_DIR}/fixtures/onnxruntime-ep-amdgpu-CMakeLists.txt" "${_T}/CMakeLists.txt"
@@ -238,8 +240,7 @@ add_library(migraphx-ep MODULE ep.cc)
 target_link_libraries(migraphx-ep PRIVATE "${DEP_LIB}")
 install(TARGETS migraphx-ep DESTINATION bin)
 CM
-  cmake -S "${dir}/src" -B "${dir}/build" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release "-DDEP_LIB=${dir}/dep/libdep.so.1" "$@" > "${dir}/configure.log" 2>&1 \
-    && cmake --build "${dir}/build" >> "${dir}/configure.log" 2>&1 || return 1
+  cmake_configure_build "${dir}/src" "${dir}/build" "${dir}/configure.log" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release "-DDEP_LIB=${dir}/dep/libdep.so.1" "$@" || return 1
   readelf -d -W "${dir}/build/libmigraphx-ep.so" | sed -nE 's/.*\((RUNPATH|RPATH)\).*\[(.*)\].*/\2/p'
 }
 

@@ -220,6 +220,9 @@ Common development targets:
    fleet-health
    consumer-inventory
    dependency-updates
+   dependency-rewrite-driver
+   dependency-pins-and-lockfiles
+   dependency-fleet-and-sources
    renovate-scheduled-report
    shared-script-libraries
    slang-shader-compilation
