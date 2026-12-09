@@ -109,7 +109,10 @@ _probe_run_form() {
       'AWS_ACCESS_KEY_ID=GKtest' 'AWS_SECRET_ACCESS_KEY=s3cret' > "${dir}/secret"
   fi
   t_fake_sccache "${dir}" "${stats}"
-  out="$(env -u SCCACHE_SERVER_UDS -u SCCACHE_SERVER_PORT PATH="${dir}/bin:${PATH}" TMPDIR="${dir}/tmp" PROBE_STRICT="${strict}" \
+  # A socket in the case's own dir: a socket at the host's /tmp path makes the start look already running.
+  local -a socket=(SCCACHE_SERVER_UDS="${dir}/sccache.sock")
+  if [ "${4:-}" = absent ]; then socket=(); fi
+  out="$(env -u SCCACHE_SERVER_UDS -u SCCACHE_SERVER_PORT "${socket[@]}" PATH="${dir}/bin:${PATH}" TMPDIR="${dir}/tmp" PROBE_STRICT="${strict}" \
     SCCACHE_S3_PROBE_TRIES=1 SCCACHE_S3_SECRET_FILE="${dir}/secret" SCCACHE_ERROR_LOG="${dir}/probe.log" bash "${PROBE}" gcc 2>&1)"
   rc=$?
   printf '%s\nrc=%s\n' "${out}" "${rc}"
@@ -120,7 +123,7 @@ run="$(_probe_run_form "${RUN_WORK}/ok" 1 "${OK_STATS}")"
 t_assert_contains "${run}" "S3 level: ok L1 (s3): 0 hit(s), 1 miss(es), 1 written, 0 failed"
 t_assert_contains "${run}" "this RUN caches on disk alone" "the S3-aware start never ran"
 t_assert_contains "${run}" "rc=0"
-t_assert_contains "$(cat "${RUN_WORK}/ok/calls")" "start uds=/tmp/sccache-$(id -u).sock key=none"
+t_assert_contains "$(cat "${RUN_WORK}/ok/calls")" "start uds=${RUN_WORK}/ok/sccache.sock key=none"
 
 t_case 'RUN form: a level that serves no compile fails PROBE_STRICT=1, and only reports without it'
 run="$(_probe_run_form "${RUN_WORK}/dead" 1 "${DEAD_STATS}")"
