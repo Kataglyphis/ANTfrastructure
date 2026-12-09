@@ -165,6 +165,7 @@ Common development targets:
    artifact-copy-completeness
    vulkan-foreign-arch-sdk
    consumer-image-contract
+   gitleaks-offline-evaluation
    slim-image
    addon-images
    image-decisions

@@ -883,7 +883,7 @@ does not report its pin.
 - **gitleaks** (owner decision 2026-11-20, CON222): the secret scan's `GITLEAKS_VERSION` on amd64 and arm64, so
   `lint-secrets.sh` finds it on `PATH` and the gate runs without network. The install fails unless the binary reports
   the pin and finds a GitHub-shaped token it plants at run time. gitleaks publishes no riscv64 build, so the riscv64
-  image ships none and its secret scan still bootstraps online.
+  image ships none, and `lint-secrets.sh` refuses to run there.
 - The pins live in `tool-pins.env`, not `versions.env`: only the torch stage reads them,
   so a lint-tool bump rebuilds the torch stage, never the compiler.
 
