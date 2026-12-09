@@ -454,7 +454,7 @@ CI validates them through `linux/scripts/verify-critical-fixes.sh`.
 
 ## Linux Build Rules
 
-Each rule links the page that explains it.
+Rules link their pages.
 
 - Build with `nerdctl`, and keep both the QEMU multi-platform lane and the cross-build lane
   working ([§ Rules for the Linux lane](docs/linux-cross-builds.md#rules-for-the-linux-lane)).
@@ -465,8 +465,7 @@ Each rule links the page that explains it.
   must ship libsanitizer
   ([§ The native GCC ships libsanitizer](docs/cross-build-verification.md#the-native-gcc-ships-libsanitizer)).
 - Verify every network fetch against a sha256 in `versions.env`, pin every Python build executor,
-  and never `curl | sh`. The riscv64 Flutter engine is the one exception. Its DEPS pins git
-  by commit and CIPD by tag ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
+  and never `curl | sh`. The riscv64 Flutter engine is the one exception. Its DEPS pins git by commit, CIPD by tag, one package by digest ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
 - Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`.
 - Read the call site before you escalate a miss from `install_target_packages`: a guarded miss is
   information, an unguarded one a missing library.

@@ -1968,6 +1968,9 @@ Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes th
 - The engine's fetch is the one exception to the sha256 rule (see [decisions](decisions.md)): git dependencies
   stay pinned by commit hash and CIPD packages by tag. `linux/scripts/verify_engine_deps_pins.py` reads
   its row, `linux/scripts/engine-deps.allow`; it is not in preflight yet (see the CHANGELOG).
+- One CIPD package is internal, so no tag can be read from outside. `linux/scripts/engine-cipd-digest.allow` lists
+  it by instance digest; the gate accepts a digest only for the package its row names, and fails a row the
+  DEPS no longer pins.
 - The stage hands `/opt/flutter` to the runtime uid in its own RUN, so `flutter-owner` (asserted on riscv64) is unproven
   until a chain run. The riscv64 `dart-tool` row is checked, not exempt: the stage creates `.dart_tool`.
 

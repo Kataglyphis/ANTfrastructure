@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Pins the riscv64 engine DEPS snapshot: git by commit, CIPD by tag. Not covered: live fetch, provenance, hooks, tag re-pointing."""
+"""Pins the riscv64 engine DEPS: git by commit, CIPD by tag or by a listed digest. Not covered: live fetch, provenance, tag re-pointing."""
 import argparse
 import ast
 import os
@@ -19,6 +19,8 @@ GIT_PIN = re.compile(r"@[0-9a-f]{40}$")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 TAG = re.compile(r"[a-z][a-z_]*:\S+")
 DIGEST_ID = re.compile(r"[A-Za-z0-9_-]{43,44}|[0-9a-f]{64}")
+DIGEST_ALLOW_REL = "linux/scripts/engine-cipd-digest.allow"
+PACKAGE = re.compile(r"[a-z0-9_.-]+(?:/[a-z0-9_.-]+)+")
 COMMIT_LINE = re.compile(r"^FLUTTER_RISCV64_MAIN_COMMIT=([0-9a-f]{40})$", re.MULTILINE)
 
 
@@ -117,18 +119,22 @@ def _tag_problem(version: Any) -> str:
     return "not a key:value tag"
 
 
-def _cipd_errors(path: str, spec: dict[str, Any]) -> list[str]:
+def _cipd_errors(path: str, spec: dict[str, Any], allowed: dict[str, str]) -> tuple[list[str], list[str]]:
     packages = spec.get("packages")
     if not isinstance(packages, list) or not packages:
-        return [f"{path}: CIPD entry lists no packages"]
-    out = []
+        return [f"{path}: CIPD entry lists no packages"], []
+    out: list[str] = []
+    exempt: list[str] = []
     for pkg in packages:
         name = pkg.get("package", "?") if isinstance(pkg, dict) else "?"
         version = pkg.get("version") if isinstance(pkg, dict) else None
+        if isinstance(name, str) and isinstance(version, str) and allowed.get(name) == version:
+            exempt.append(name)
+            continue
         why = _tag_problem(version)
         if why:
             out.append(f"{path}: CIPD {name} version {version!r} is {why}")
-    return out
+    return out, exempt
 
 
 def _dep_kind(spec: Any) -> str:
@@ -141,31 +147,61 @@ def _dep_kind(spec: Any) -> str:
     return "unknown"
 
 
-def _entry(path: str, spec: Any) -> tuple[str, list[str]]:
+def _entry(path: str, spec: Any, allowed: dict[str, str]) -> tuple[str, list[str], list[str]]:
     kind = _dep_kind(spec)
     if kind == "git":
         url = spec if isinstance(spec, str) else spec["url"]
-        return kind, [] if GIT_PIN.search(url) else [f"{path}: git dependency is not pinned by a 40-hex commit"]
+        bad = [] if GIT_PIN.search(url) else [f"{path}: git dependency is not pinned by a 40-hex commit"]
+        return kind, bad, []
     if kind == "cipd":
-        return kind, _cipd_errors(path, spec)
-    return kind, [f"{path}: unknown dep_type or shape {spec!r:.60}"]
+        bad, exempt = _cipd_errors(path, spec, allowed)
+        return kind, bad, exempt
+    return kind, [f"{path}: unknown dep_type or shape {spec!r:.60}"], []
 
 
-def _check_deps(text: str, errors: list[str]) -> tuple[int, int]:
+def _digest_allow(root: str, errors: list[str]) -> dict[str, str]:
+    path = os.path.join(root, DIGEST_ALLOW_REL)
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        rows = [ln.strip() for ln in fh if ln.strip() and not ln.lstrip().startswith("#")]
+    out: dict[str, str] = {}
+    for row in rows:
+        fields = [f.strip() for f in row.split("|")]
+        if len(fields) != 3 or not all(fields):
+            errors.append(f"{DIGEST_ALLOW_REL}: a row is 'package | instance digest | reason' ({row[:60]!r})")
+        elif not (PACKAGE.fullmatch(fields[0]) and DIGEST_ID.fullmatch(fields[1])):
+            errors.append(f"{DIGEST_ALLOW_REL}: row {fields[0]!r} needs a CIPD package name and an instance digest")
+        elif fields[0] in out:
+            errors.append(f"{DIGEST_ALLOW_REL}: package {fields[0]!r} is listed twice")
+        else:
+            out[fields[0]] = fields[1]
+    return out
+
+
+def _check_deps(text: str, errors: list[str], allowed: dict[str, str]) -> dict[str, int]:
+    counts = {"git": 0, "cipd": 0, "digest": 0}
     try:
         deps = _load_deps(text)
     except (SyntaxError, DepsError) as exc:
         errors.append(f"snapshot is not evaluable: {exc}")
-        return 0, 0
-    counts = {"git": 0, "cipd": 0}
+        return counts
+    used: set[str] = set()
     for path, spec in deps.items():
-        kind, bad = _entry(path, spec)
+        kind, bad, exempt = _entry(path, spec, allowed)
         errors.extend(bad)
-        if kind in counts and not bad:
+        used.update(exempt)
+        if bad:
+            continue
+        if exempt:
+            counts["digest"] += 1
+        elif kind in counts:
             counts[kind] += 1
+    for name in sorted(set(allowed) - used):
+        errors.append(f"{DIGEST_ALLOW_REL}: {name} is listed, but the DEPS does not pin it by that digest (stale row)")
     if not any(counts.values()):
         errors.append("DEPS names no dependency; the gate would assert nothing")
-    return counts["git"], counts["cipd"]
+    return counts
 
 
 def _versions_commit(root: str) -> str:
@@ -215,30 +251,34 @@ def _row_checks(root: str, fields: list[str], errors: list[str]) -> str | None:
         return fh.read()
 
 
-def run(root: str) -> tuple[list[str], int, int, str]:
+def run(root: str) -> tuple[list[str], dict[str, int], str]:
     errors: list[str] = []
+    empty = {"git": 0, "cipd": 0, "digest": 0}
     fields = _row(root, errors)
     if fields is None:
-        return errors, 0, 0, ""
+        return errors, empty, ""
     text = _row_checks(root, fields, errors)
+    allowed = _digest_allow(root, errors)
     if text is None:
-        return errors, 0, 0, fields[2]
-    git, cipd = _check_deps(text, errors)
-    return errors, git, cipd, fields[2]
+        return errors, empty, fields[2]
+    return errors, _check_deps(text, errors, allowed), fields[2]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=ROOT, help="the checkout to read (default: this one)")
     args = parser.parse_args(argv)
-    errors, git, cipd, commit = run(os.path.abspath(args.root))
+    errors, counts, commit = run(os.path.abspath(args.root))
     if errors:
         for msg in errors:
             print(f"FAIL: {msg}", file=sys.stderr)
         print(f"FAIL: riscv64 engine DEPS: {len(errors)} problem(s)", file=sys.stderr)
         return 1
-    print(f"OK: riscv64 engine DEPS at {commit[:12]}: {git} git dependencies pinned by commit, "
-          f"{cipd} CIPD packages pinned by tag")
+    line = (f"OK: riscv64 engine DEPS at {commit[:12]}: {counts['git']} git dependencies pinned by commit, "
+            f"{counts['cipd']} CIPD packages pinned by tag")
+    if counts["digest"]:
+        line += f", {counts['digest']} CIPD packages pinned by a digest {DIGEST_ALLOW_REL} lists"
+    print(line)
     return 0
 
 

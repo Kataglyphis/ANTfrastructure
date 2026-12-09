@@ -14,7 +14,13 @@ deps_with() {
     "  'src/b': {'packages': [{'package': 'flutter/x', 'version': $2}], 'dep_type': 'cipd'}," "}"
 }
 
-# make_root <deps> <allow-text> <versions-commit>: a checkout the gate reads, with its three inputs.
+# cipd_with <package> <version>: a snapshot whose one CIPD dependency is <package> at <version>.
+cipd_with() {
+  printf '%s\n' "vars = {" "  'rev': '${SHA}'," "}" "deps = {" "  'src/a': 'https://h.example/a.git@' + Var('rev')," \
+    "  'src/b': {'packages': [{'package': '$1', 'version': '$2'}], 'dep_type': 'cipd'}," "}"
+}
+
+# make_root <deps> <allow-text> <versions-commit> [digest-allow-text]: a checkout the gate reads; the digest file exists only when a 4th argument is given.
 make_root() {
   local d
   d="$(t_mktemp -d)"
@@ -22,14 +28,15 @@ make_root() {
   printf '%s\n' "$1" > "${d}/linux/scripts/05-frameworks/flutter/riscv64-engine-DEPS"
   printf '%s\n' "$2" > "${d}/linux/scripts/engine-deps.allow"
   printf 'FLUTTER_RISCV64_MAIN_COMMIT=%s\n' "$3" > "${d}/linux/scripts/01-core/versions.env"
+  if [ "$#" -ge 4 ]; then printf '%s\n' "$4" > "${d}/linux/scripts/engine-cipd-digest.allow"; fi
   printf '%s\n' "${d}"
 }
 
-# expect_fail <case> <needle> <deps> <allow-text> [versions-commit]: the gate exits 1 and names the problem.
+# expect_fail <case> <needle> <deps> <allow-text> [versions-commit] [digest-allow-text]: the gate exits 1 and names the problem.
 expect_fail() {
   local root out rc=0
   t_case "$1"
-  root="$(make_root "$3" "$4" "${5:-${COMMIT}}")"
+  root="$(make_root "$3" "$4" "${5:-${COMMIT}}" "${6:-}")"
   out="$(python3 "${GATE}" --root "${root}" 2>&1)" || rc=$?
   t_assert_eq 1 "${rc}" "$1: exits 1"
   t_assert_contains "${out}" "$2" "$1: names the problem"
@@ -80,5 +87,31 @@ expect_fail "a row commit that drifted from versions.env fails" "drifted from" \
   "1111111111111111111111111111111111111111"
 expect_fail "a row naming a missing snapshot fails" "is missing" \
   "$(deps_with "'https://h.example/a.git@' + Var('rev')" "'version:1.2'")" "${GOOD_ROW/riscv64-engine-DEPS/nope}"
+
+RECLIENT="flutter_internal/rbe/reclient_cfgs"
+DIG="Vk7WiSKwQdBHbCrZ9PtRl3po2WpRFQZSag9M6-sxF_0C"
+OTHER="ZSzNVewpYqPN3lhIVHVFrJEJ41t27c5IlAAO1hC9MXEC"
+DIGEST_ROW="${RECLIENT} | ${DIG} | fixture"
+
+t_case "a digest listed for its own package passes and is reported"
+DIG_ROOT="$(make_root "$(cipd_with "${RECLIENT}" "${DIG}")" "${GOOD_ROW}" "${COMMIT}" "${DIGEST_ROW}")"
+t_assert_rc 0 python3 "${GATE}" --root "${DIG_ROOT}"
+t_assert_contains "$(python3 "${GATE}" --root "${DIG_ROOT}" 2>&1)" "1 CIPD packages pinned by a digest" \
+  "the OK line counts the listed digest"
+
+expect_fail "a digest with no listing fails" "a digest-shaped ID, not a tag" \
+  "$(cipd_with "${RECLIENT}" "${DIG}")" "${GOOD_ROW}" "${COMMIT}" ""
+expect_fail "a listing for another package does not cover a digest" "a digest-shaped ID, not a tag" \
+  "$(cipd_with "${RECLIENT}" "${DIG}")" "${GOOD_ROW}" "${COMMIT}" "flutter/x | ${DIG} | fixture"
+expect_fail "a listed package at another digest fails" "does not pin it by that digest" \
+  "$(cipd_with "${RECLIENT}" "${OTHER}")" "${GOOD_ROW}" "${COMMIT}" "${DIGEST_ROW}"
+expect_fail "a listing the DEPS no longer pins is stale" "does not pin it by that digest" \
+  "$(cipd_with "flutter/x" "version:1.2")" "${GOOD_ROW}" "${COMMIT}" "${DIGEST_ROW}"
+expect_fail "a row whose digest is not a digest fails" "needs a CIPD package name and an instance digest" \
+  "$(cipd_with "${RECLIENT}" "${DIG}")" "${GOOD_ROW}" "${COMMIT}" "${RECLIENT} | not-a-digest | fixture"
+expect_fail "a row with no reason fails" "a row is 'package | instance digest | reason'" \
+  "$(cipd_with "${RECLIENT}" "${DIG}")" "${GOOD_ROW}" "${COMMIT}" "${RECLIENT} | ${DIG} |"
+expect_fail "a package listed twice fails" "is listed twice" \
+  "$(cipd_with "${RECLIENT}" "${DIG}")" "${GOOD_ROW}" "${COMMIT}" "${DIGEST_ROW}"$'\n'"${DIGEST_ROW}"
 
 t_summary
