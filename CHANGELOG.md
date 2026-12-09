@@ -1119,3 +1119,17 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
   twins. The apply had moved only the pyproject copy of `ty`, and `python-static` refused the
   split pair. `test-renovate-annotations.sh` fails any quality dependency that is gated on one
   side only.
+
+## 2026-12-06 — One FuzzTest setup for the C++ consumers
+
+- `cmake/KataglyphisFuzzTest.cmake`: AccelerANTgine and BeschleunigerBallett build FuzzTest, its
+  options (`KATAGLYPHIS_FUZZING_MODE`, `KATAGLYPHIS_RELEASE_TESTS`) and one ctest-registered fuzz
+  suite the same way. Neither abseil workaround (A's header overlay, BB's force-include) is needed at
+  FuzzTest `main` + abseil `20260817.0`; the tree's ASan now goes onto abseil and FuzzTest. Consumers
+  track FuzzTest `main`: `release_2026-06-29` reads an empty `std::vector<uint8_t>` corpus entry past its
+  buffer in fuzzing mode (fixed upstream in `39e5d58`).
+- `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the
+  coverage-guided tree from a kept, minimised corpus (from AccelerANTgine's `ci-fuzz.sh`).
+- `cmake/GTestDiscovery.cmake`: the clang-cl `add_test` fallback set `ENVIRONMENT "PATH=a;b"`, which
+  CMake split at its semicolons, so only the first directory reached the test; it uses
+  `ENVIRONMENT_MODIFICATION` now.

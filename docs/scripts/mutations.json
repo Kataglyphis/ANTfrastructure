@@ -76118,5 +76118,50 @@
   "replace": "  [ \"${KATAGLYPHIS_SCCACHE_S3_ENFORCE:-}\" = 0 ] && return 0\n  printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3=off",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a former opt-out that skips the FAIL would let a RUN finish without the level it was given"
+ },
+ {
+  "id": "fuzztest-run.duration-pattern",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "[[ \"${duration}\" =~ ^[0-9]+[smh]$ ]]",
+  "replace": "[[ \"${duration}\" =~ ^[0-9]+[smhd]?$ ]]",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "FuzzTest's --fuzz_for takes s, m or h; a bare number or a day count must stop before a 3-hour build.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.finding-fails",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "--fuzz=\"${target}\" --fuzz_for=\"${duration}\" || failed+=(\"${target}\")",
+  "replace": "--fuzz=\"${target}\" --fuzz_for=\"${duration}\" || true",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "A finding must fail the run, or a release passes the fuzz gate with a crash in it.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.per-target-corpus",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "FUZZTEST_TESTSUITE_IN_DIR=\"${corpus}/${target}\" FUZZTEST_TESTSUITE_OUT_DIR=\"${corpus}/${target}\"",
+  "replace": "FUZZTEST_TESTSUITE_IN_DIR=\"${corpus}\" FUZZTEST_TESTSUITE_OUT_DIR=\"${corpus}\"",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "Targets take different input types; one shared corpus feeds each target the others' inputs.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.minimise",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "    minimize_corpus \"${target}\" \"${corpus}/${target}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "Without minimising, the cached corpus grows with run time instead of coverage.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.caller-reproducers-win",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "FUZZTEST_REPRODUCERS_OUT_DIR=\"${FUZZTEST_REPRODUCERS_OUT_DIR:-$(cd \"${reproducers}\" && pwd)}\"",
+  "replace": "FUZZTEST_REPRODUCERS_OUT_DIR=\"$(cd \"${reproducers}\" && pwd)\"",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "A caller that sets its own reproducer directory must find the finding there.",
+  "timeout": 45
  }
 ]
