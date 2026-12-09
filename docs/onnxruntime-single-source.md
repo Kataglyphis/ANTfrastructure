@@ -708,7 +708,8 @@ the first run is still the real test. The likeliest first reds, all fail-closed:
 ## Source pins and fork fallback
 
 Since about 2026-11-17, `github.com/microsoft/onnxruntime`, `onnxruntime-genai` and
-`onnxruntime-extensions` answer 404 without an announcement. The Linux Media and Android
+`onnxruntime-extensions` answered 404 without an announcement. The latest check found them
+answering 200 again; the fallback stays. The Linux Media and Android
 builds therefore fetch every ORT-family source through
 `03-media/build/onnxruntime/build/lib/source-fetch.sh`, which reads one row per source from
 `source-pins.txt` beside it: name, tag, full commit and fallback repositories.
@@ -769,6 +770,9 @@ synced the same way: a scheduled job that runs `git fetch --prune` in the mirror
 `git push --mirror`. Before a bump, check that the mirror has the new tag at the pinned commit:
 `git ls-remote <mirror> refs/tags/<tag>`. A mirror never decides the
 commit: the pin comes from upstream or Software Heritage.
+
+The ORT mirror did not carry tag `v1.29.0` at the latest check. While upstream is down, the QNN
+plugin's `ort_core` commit comes from ROCm or intel.
 
 ## Failure messages
 

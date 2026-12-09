@@ -3021,20 +3021,26 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          mirror (`fill-asset-mirror.sh --apply` with both URLs and SHA256s) before slproweb deletes 4.1.1, and the
          rebuilt base.
 
-- [ ] **CON280 — github.com/microsoft/onnxruntime answers 404** [S, ★★]. Since about 2026-11-17 the repository,
-      its API and its release assets answer 404, with `onnxruntime-genai` and `onnxruntime-extensions`. Every ORT
+- [ ] **CON280 — the ORT-family source fetch when github.com/microsoft answers 404** [S, ★★]. From about 2026-11-17
+      the repositories `onnxruntime`, `onnxruntime-genai` and `onnxruntime-extensions` answered 404. Every ORT
       source fetch checks the pinned commit and falls back by commit
       ([§ Source pins and fork fallback](docs/onnxruntime-single-source.md#source-pins-and-fork-fallback)).
       **In source (2026-12-07, owner decision):** `tool-pins.env` names three public mirrors
       (`ONNXRUNTIME_MIRROR_REPO`, `ONNXRUNTIME_GENAI_MIRROR_REPO`, `ONNXRUNTIME_EXTENSIONS_MIRROR_REPO`). They are
       tried after Microsoft and before the forks on Linux (`source-pins.txt`, derived by `sync_versions.py`), on
       Windows (`Get-OrtSourceFallbackRepoUrl`, passed by the driver) and, for ORT, in `Test-PatchesApplyClean.ps1`.
-      Left: (1) done 2026-12-08, on the owner's request. The three repositories are public and hold the pinned
-      commits. `Kataglyphis/onnxruntime-genai` has tag `v0.19.0` at its pin. `Kataglyphis/onnxruntime` has
-      `v1.31.1` at `6af1a932`: that tag was created by hand as a name for the pin; the owner kept it.
-      Without it, every ORT source fetch first retried the tag clone three times, 10 s apart. (2) Open: the sync
-      job that keeps the mirrors current is not set up ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)).
-      (3) A chain and a `patch-drift` run that log `verified from https://github.com/Kataglyphis/…`.
+      Done 2026-12-08, on the owner's request: the three mirrors hold their pins; `Kataglyphis/onnxruntime` has
+      `v1.31.1` at `6af1a932`, a tag made by hand that the owner kept.
+      **Checked 2026-12-09 from this host (no build):** all three upstreams answer 200 again and serve their pins.
+      A live run of `ort_source_fetch` with a missing primary fell back to the mirror for ORT, GenAI and extensions
+      and verified each commit. Two gaps: the ORT mirror lacks tag `v1.29.0`, so the QNN `ort_core` commit
+      `2e2543fb` (ROCm and intel serve it) is not in it; and the Windows probe
+      `windows/scripts/diagnostics/Test-OnnxTuReplay.ps1` still clones upstream by tag, with no commit check and no
+      fallback. Left: (a) an owner decision: whether to refresh the mirrors with `git push --mirror` from upstream,
+      and whether a sync job runs (its source while upstream is down, the token that may push the mirrors, its
+      schedule; [§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); (b) a Windows host: port the probe
+      to `Invoke-OrtSourceClone` and run it in the probe image; (c) a chain and a `patch-drift` run that log
+      `verified from https://github.com/Kataglyphis/…`.
 
 
 - [ ] **CON347 — `test-python-types.sh` runs past the pre-commit verify timeout on a loaded host** [S, ★★]. Found on
