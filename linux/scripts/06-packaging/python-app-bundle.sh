@@ -122,6 +122,13 @@ flet_launcher_env() {
 flet_loader_exes() {
   if [ "$1" = true ]; then printf '%s\n' "${FLET_BUNDLE_DIR}/flet"; fi
 }
+# <lib dir> <system lib dir>: copies the image's libsecret-1.so.0 beside the GTK libraries (CON104). No bundled ELF NEEDs it, so the ELF closure never copies it; the closure then adds the libraries it needs (libgcrypt, libgpg-error).
+flet_secret_stage() {
+  local lib="$1" system="$2"
+  [ -f "${system}/libsecret-1.so.0" ] || err "no libsecret-1.so.0 in ${system}: the image ships none (CON105)"
+  mkdir -p "${lib}" || err "could not create ${lib}"
+  cp -L "${system}/libsecret-1.so.0" "${lib}/libsecret-1.so.0" || err "could not copy libsecret-1.so.0 from ${system}"
+}
 mapfile -t EXTRAS < <(cfg extras)
 mapfile -t SCRIPTS < <(cfg scripts)
 mapfile -t SELF_TEST < <(cfg self_test)
@@ -143,6 +150,7 @@ if [ "${FLET_CLIENT}" = true ]; then
   cp -a "${FLET_VIEW_PATH}/." "${BUNDLE}/${FLET_BUNDLE_DIR}/" || err "could not copy the Flet client from ${FLET_VIEW_PATH}"
   flet_verify_licenses "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" || err "the copied Flet client's licence texts do not verify"
   mkdir -p "${BUNDLE}/licenses" && mv "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" "${BUNDLE}/licenses/flet-client" || err "could not move the Flet client's licence texts to licenses/"
+  flet_secret_stage "${RUNTIME}/lib" "/usr/lib/${MULTIARCH}"
 fi
 
 # select_app_wheel <dir> <dist key> <arch> <abi>: the binary wheel for the runtime's ABI (or abi3), else the pure one; another ABI's binaries alone are an error.
@@ -353,6 +361,8 @@ if [ "${host_gpu_runtime}" = true ]; then
   } > "${BUNDLE}/REQUIRES-GPU-RUNTIME.txt"
 fi
 if [ "${FLET_CLIENT}" = true ]; then
+  # The closure truncates its copies list and never copied libsecret, which was staged before it: its row joins the list here.
+  printf 'libsecret-1.so.0\t%s\n' "/usr/lib/${MULTIARCH}/libsecret-1.so.0" >> "${WORK_DIR}/closure-copies.tsv"
   info "== GTK runtime: LGPL texts for its closure, and the compiled GSettings schemas"
   python3 -I "${SCRIPT_DIR}/gtk-runtime.py" stage --bundle "${BUNDLE}" --copies "${WORK_DIR}/closure-copies.tsv" || err "the GTK runtime's licence texts do not stage"
 fi

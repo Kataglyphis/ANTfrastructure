@@ -150,4 +150,27 @@ t_case "the builder checks the licence texts twice: the source in the early gate
 t_assert_grep "${SUBJECT}" '^  flet_verify_licenses "\$\{FLET_VIEW_PATH\}/licenses" \|\| err ' "the source is checked before the bundle is reset"
 t_assert_grep "${SUBJECT}" '^  flet_verify_licenses "\$\{BUNDLE\}/\$\{FLET_BUNDLE_DIR\}/licenses" \|\| err ' "the copy is checked after the copy"
 
+t_case "libsecret-1.so.0 is staged before the ELF closure, and its copies row joins the list after the closure and before the GTK runtime stage"
+stage_line="$(grep -n 'flet_secret_stage "${RUNTIME}/lib"' "${SUBJECT}" | head -n 1 | cut -d: -f1)"
+closure_line="$(grep -n 'python-app-closure.sh" --bundle' "${SUBJECT}" | cut -d: -f1)"
+row_line="$(grep -n "printf 'libsecret-1.so.0" "${SUBJECT}" | head -n 1 | cut -d: -f1)"
+gtk_line="$(grep -n 'gtk-runtime.py" stage' "${SUBJECT}" | cut -d: -f1)"
+t_assert_ok test -n "${stage_line}"
+t_assert_ok test -n "${row_line}"
+t_assert_ok test "${stage_line:-0}" -lt "${closure_line:-0}"
+t_assert_ok test "${closure_line:-0}" -lt "${row_line:-0}"
+t_assert_ok test "${row_line:-0}" -lt "${gtk_line:-0}"
+
+t_case "flet_secret_stage copies the system's libsecret-1.so.0 byte for byte beside the GTK libraries, and refuses a system directory without it"
+SYSTEM_LIB="${work}/system-lib"; mkdir -p "${SYSTEM_LIB}"; printf 'libsecret fixture\n' > "${SYSTEM_LIB}/libsecret-1.so.0"
+FN_SRC="$(t_fn_src "${SUBJECT}" flet_secret_stage)"
+out="$(err() { printf '%s\n' "$*" >&2; exit 1; }; eval "${FN_SRC}"; flet_secret_stage "${work}/stage/runtime/lib" "${SYSTEM_LIB}" 2>&1)"; rc=$?
+t_assert_eq "0" "${rc}" "the staging succeeds: ${out}"
+t_assert_ok cmp -s "${SYSTEM_LIB}/libsecret-1.so.0" "${work}/stage/runtime/lib/libsecret-1.so.0"
+EMPTY_LIB="${work}/empty-lib"; mkdir -p "${EMPTY_LIB}"
+out="$(err() { printf '%s\n' "$*" >&2; exit 1; }; eval "${FN_SRC}"; flet_secret_stage "${work}/refused/runtime/lib" "${EMPTY_LIB}" 2>&1)"; rc=$?
+t_assert_eq "1" "${rc}" "a system directory without libsecret is refused"
+t_assert_contains "${out}" "ships none" "the refusal says the image ships none"
+t_assert_fails test -e "${work}/refused/runtime/lib/libsecret-1.so.0"
+
 t_summary
