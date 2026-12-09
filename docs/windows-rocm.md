@@ -25,7 +25,7 @@ checks described here still need the bare host.
 | IREE | HIP HAL driver, `rocm` compiler target (gfx1201) | ROCm/HIP | at run time |
 | TVM | OpenCL runtime; ROCm codegen + runtime as a **spike** (`TVM_ROCM=1`), on a minimal LLVM of its own that carries AMDGPU | OpenCL, ROCm/HIP | spike: yes |
 | LiteRT-LM | GPU backend (WebGPU over Dawn on D3D12) | D3D12 | no |
-| ONNX Runtime | CPU + DirectML, plus the in-tree WebGPU EP as a **spike** (`ORT_WEBGPU=1`). ORT >= 1.23 has no ROCm EP | DirectML, WebGPU (Dawn on D3D12) | no |
+| ONNX Runtime | CPU + DirectML, plus the WebGPU static plugin as a **spike** (`ORT_WEBGPU=1`). ORT >= 1.23 has no ROCm EP | DirectML, WebGPU (Dawn on D3D12) | no |
 | PyTorch | torch 2.15.0+rocm10.2.0, torchvision 0.29.2+rocm10.2.0, built from source here for `ROCM_GFX_TARGETS` (gfx1200, gfx1201, gfx1036) | ROCm/HIP (AMD's runtime wheels) | no |
 | App venv LiteRT | `ai-edge-litert` with its WebGPU accelerator, built from source for the pinned Python (CON91; absent until that lands) | WebGPU (Dawn on D3D12) | no |
 | llama.cpp HIP | `ggml-hip` built from source at b11583 against the image's TheRock (gfx1200, gfx1201), with the same tag's official CPU tools, `C:\runtime\opt\llama.cpp-hip` | ROCm/HIP | yes: TheRock's clang, HIP runtime, hipBLAS/rocBLAS |

@@ -20,17 +20,26 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — CON198: the Linux GStreamer tensor-inference assessment
+
+- `docs/gstreamer-tensor-inference.md` records which inference elements the Linux images carry, what the CPU smoke proves, the GPU route, what is missing and the options. Nothing is installed and no image changed.
+- Upstream NNStreamer's ONNX Runtime `tensor_filter` backend is CPU-only. The pinned GStreamer 1.29.2 has no GPU provider on `onnxinference`: the `hip`, `migraphx` and `dml` values exist only on GStreamer main.
+- Choosing an integration stays open with the consumer and the owner.
+
 ## 2026-12-09 — The GPU pins, the header-discovery locale, the CON263 load limit, and a lint fix
 
-- `test-header-discovery.sh` exports `LC_ALL=C`: the golden receipts record glob order, which follows the locale collation, and `en_US.UTF-8` failed some of them (`1d6fd7ebb`).
+- `test-header-discovery.sh` pins `LC_ALL=C` (C collation), so its golden receipts hold under any locale (`1d6fd7ebb`).
 - The five backend repair pins in `gpu_source_profile.py` match the live bytes, and their production-hash test binds each pin to its file (`c137bb9c6`).
 - `bench-torch-cpu.py` refuses a 1-minute load above 1.0; it was 0.5. Its guard test asserts the ceiling (`2b7c04a41`).
 - `gpu_source_profile_tests.py` drops the `json` import that ruff F401 flagged on develop (`f7df03ece`).
 - CON265: GenAI's llguidance crates take the Windows x64 Rust floor (`-C target-cpu=x86-64-v3` through the target-scoped `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`), as gst-plugins-rs does. Not built.
 - CON265: LiteRT-LM's Rust crates take the amd64 floor through rules_rust's `--@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3` in the target configuration (owner decision 2026-12-09). Not built.
 - CON229: the gst-plugins-rs cargo build takes the cache wrapper (`RUSTC_WRAPPER`, `CARGO_INCREMENTAL=0`) with the real clang-cl in CC and CXX, as the other Rust builds do (owner decision 2026-12-09). The cdylibs stay uncached. Not built.
+- `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
+- The validation rule: checks run in the family image or on this host before a GitHub runner is
+  awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
 
-## 2026-12-08 — Three completed backlog items: LAI-H2, CON308, SSH access for the live checkout
+## 2026-12-08 — Four closed backlog items: LAI-H2, CON281, CON308, SSH access for the live checkout
 
 - LAI-H2, GenAI builds with llguidance on Windows. Evidence: the `:winamd64` of 2026-11-25 (revision `58d00ec70`) was
   published through a smoke whose Base group expects `genai-guidance-schema-ok 7`. Arm64 evidence of 2026-12-07: the
@@ -46,6 +55,23 @@
 - SSH access for the live checkout. `origin` on the Pi is `git@github.com`, and no key is set up there; fetches run
   from the local hub clone instead. Done when the live checkout fetches from GitHub itself, or the owner keeps the
   local path. Owner decision 2026-12-08: the owner keeps the local path, so it is done.
+- CON281, GCC 16.2 segfaults on a module unit's `std::span<const unsigned int>` members [S, ★★]. Found
+  2026-11-19 by BeschleunigerBallett's x64 and arm64 GCC jobs (runs 44628923878, 44634321158): an internal
+  compiler error at the end of `GltfLoader.cpp`'s first mem-initializer list; clang builds the tree. Bisected
+  in the image under a 4 GB cgroup (one object, `-j1`): only the two `std::span<const unsigned int>` data
+  members bring it back, and smaller module graphs of the same shape compile. BB f7e9c7fc holds them as a
+  pointer and a count; `docs/failure-modes.md` has the entry. Closed 2026-12-08 by the owner: not reproducible, so no GCC report is filed. The pointer-and-count
+  workaround and its note in `docs/failure-modes.md` stay.
+
+## 2026-12-08 — CON233: the WebGPU EP is the static plugin on every page
+
+- The WebGPU EP is ORT's static plugin (`onnxruntime_WEBGPU_STATIC_PLUGIN=ON`) in the
+  Linux switch `ORT_ENABLE_WEBGPU`, the WASM Asyncify and JSPI flavors, and the Windows rocm spike, which links it into
+  the chain `onnxruntime.dll`. Five texts still called it in-tree: `onnxruntime-single-source.md`, `windows-builds.md`,
+  `windows-build-invariants.md`, `windows-rocm.md` and the `OrtWebGpu.ps1` synopsis. They now say static plugin.
+- CON233's other EPs (CUDA, TensorRT, MIGraphX, QNN, OpenVINO) were already plugins in source; their image and GPU
+  proofs stay open. Text only: no build, gate or image changes. The one exception is the WASM JSEP web build: it has no
+  plugin, stays in-tree, is built on request and never ships.
 
 ## 2026-12-08 — The media and package images ship the DEB scanner's dynsym module
 
