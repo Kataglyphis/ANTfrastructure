@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Runs before the Android and Rust COPYs. See docs/artifact-copy-completeness.md § The host payload stays with the host that runs it
+# Runs before the Rust COPYs. See docs/artifact-copy-completeness.md § The host payload stays with the host that runs it
 
-# Read by smoke-android.sh, install-android-emulator.sh and the contract gate; android-sdk.sh writes the same file.
+# Read by smoke-android.sh, install-android-emulator.sh and the contract gate; written by android-sdk.sh and, on amd64, here.
 ANDROID_PAYLOAD_OFF_MARKER=".android-payload-off"
 
 # Beside the script in the Dockerfile's bind mount, in 01-core from a checkout.
@@ -57,6 +57,8 @@ prune_android_payload() {
     return 0
   fi
   _empty_dir "${payload}"
+  # CON342: arm64 and riscv64 record no marker, since their :latest carries no /opt/android.
+  case "${target_arch}" in arm64|riscv64) return 0 ;; esac
   mkdir -p "${payload}"
   {
     printf 'reason=the x86_64-host Android SDK and its payloads stay out of the %s image (HOST_PAYLOAD=off)\n' "${target_arch}"

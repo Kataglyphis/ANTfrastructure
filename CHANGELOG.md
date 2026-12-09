@@ -20,6 +20,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — The reviewed hash of `Dockerfile.package` follows the Android add-on (CON342)
+
+- `Dockerfile.package` lost its Android block when the stack moved to `:latest-android`. The reviewed-bytes table in
+  `gpu_source_profile.py` takes the new hash, so `test-gpu-source-profile.sh` is green on develop again.
+
+## 2026-12-09 — The preflight and mutation jobs run under the pinned Python (follow-up to #651)
+
+- `linux-x64.yml` sets up the `versions.env` Python with `actions/setup-python` in its preflight and mutation jobs, as `mutation-gates.yml` does. `preflight.sh` accepts only that minor, and the runner image has none on `PATH`, so after #651 merged every mutation shard and the preflight step stopped with "no working Python found".
+
+## 2026-12-09 — CON256 (k): the AMD module's empty RUNPATH entry is fixed in the plugin build
+
+- `35-build-migraphx-plugin-ep.sh` configures the MIGraphX plugin with `CMAKE_BUILD_WITH_INSTALL_RPATH=ON` and `CMAKE_INSTALL_RPATH_USE_LINK_PATH=ON`. CMake no longer pads the build-tree RUNPATH with an empty entry, which glibc reads as the current directory; the same directories stay.
+- Proved on a fixture through the script's real `mgxep_compile` in the family image, with CMake 4.4.5 (the image) and 4.5.1 (the pin): the unmodified step ends its RUNPATH with `:`, the fixed step does not. `test-migraphx-plugin-ep.sh` asserts the flags and the RUNPATH and goes red on the old script.
+- Not proved: a ROCm build and the chain. The next `:latest-rocm` module's RUNPATH is the proof, and CON256 stays open for it.
+
 ## 2026-12-09 — libsecret-1.so.0 ships with the Flet client (CON104)
 
 - `python-app-bundle.sh` copies the image's `libsecret-1.so.0` into `runtime/lib` before the ELF closure, beside the GTK libraries. No bundled ELF NEEDs it, so the closure would never copy it. The closure adds what it needs: `libgcrypt.so.20` and `libgpg-error.so.0`. Its copies row joins `closure-copies.tsv` after the closure, so `gtk-runtime.py` stages its LGPL-2.1 text, as for GTK. The launchers set no library path for it.
@@ -53,6 +68,8 @@
 
 ## 2026-12-09 — The GPU pins, the header-discovery locale, the CON263 load limit, and a lint fix
 
+- CON307: `normalize-ort-run-paths.sh` is the packaging pass that drops the empty run path entries of ORT's libraries once, as the last RUN of `Dockerfile.torch`'s final stage (owner decision of 2026-12-09). Local proof on copies of the amd64 `:latest`: the run-path gate fails 2 (the GenAI copies) instead of 6. The chain proof and the G1 stamp decision stay open (BACKLOG CON307).
+
 - The gate scripts take the Python minor from `versions.env` (`PYTHON_VERSION`) and name no other: `preflight.sh` refuses an older interpreter instead of falling back to it, and the quality environment syncs to the pin.
 - The pin change had left two preflight suites red: `test-python-ci-defaults.sh` extracted the old block, and `cross-build-verification.md` cited its old lines. Both follow the new block now (`preflight.sh:30-51`).
 - The repair pins for `Dockerfile.amd` and `Dockerfile.package` follow the CON256 change, as the owner approved. The gpu-source-profile suites and their 17 mutants pass.
@@ -64,6 +81,11 @@
 - The five backend repair pins in `gpu_source_profile.py` match the live bytes, and their production-hash test binds each pin to its file (`c137bb9c6`).
 - `bench-torch-cpu.py` refuses a 1-minute load above 1.0; it was 0.5. Its guard test asserts the ceiling (`2b7c04a41`).
 - `gpu_source_profile_tests.py` drops the `json` import that ruff F401 flagged on develop (`f7df03ece`).
+- The runtime smoke refuses a shared `libllguidance*` in the GenAI install: `check_genai_llguidance_absent` (`check-ort-runtime.sh`) runs after the run-path check, and `test-genai-llguidance-absent.sh` covers it. A chain build proves the shipped install (CON328).
+
+- CON265: GenAI's llguidance crates take the Windows x64 Rust floor (`-C target-cpu=x86-64-v3` through the target-scoped `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`), as gst-plugins-rs does. Not built.
+- CON265: LiteRT-LM's Rust crates take the amd64 floor through rules_rust's `--@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3` in the target configuration (owner decision 2026-12-09). Not built.
+- CON229: the gst-plugins-rs cargo build takes the cache wrapper (`RUSTC_WRAPPER`, `CARGO_INCREMENTAL=0`) with the real clang-cl in CC and CXX, as the other Rust builds do (owner decision 2026-12-09). The cdylibs stay uncached. Not built.
 - `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
 - The validation rule: checks run in the family image or on this host before a GitHub runner is
   awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
@@ -249,6 +271,21 @@
 - The owner's answer in the prompts governs: WebKit is out, Firefox stays. This reverses the WebKit part of PR #608.
 - The installer, its test, `PLAYWRIGHT_WEBKIT_*` in `tool-pins.env`, the `playwright` contract probe and `flutter_capture_console_errors.py --engine webkit` drop WebKit. A caller that passes `--engine webkit` now fails at argument parsing.
 - Not proved in an image yet: the next chain's `OK playwright` on amd64 and arm64.
+
+## 2026-12-08 — The Android gates leave `:latest` (CON342)
+
+- `smoke-runtime-image.sh` no longer runs the Android ABI gate, and `_RT_TREE_ARCH_EXEMPT` is empty. The ABI gate, its table and its probe are `android_abi_gate` in `smoke-android-image.sh`, which runs in `:latest-android`.
+- `runtime-consumer-contract.sh` skips the Android rows on `:latest`: `android-payload-off` reads `yes` where `/opt/android` is absent. Its flet probe no longer reads `/opt/android`; the flet prerequisites are checked in `smoke-android-image.sh`.
+- The consumer contract, `linux-cross-builds.md` and `artifact-copy-completeness.md` name the add-on for the Android SDK, emulator and flet rows.
+- `runtime-artifacts.manifest` lists no Android tree, since the package stage copies none. The tests pinning the old gates now pin the add-on's.
+
+## 2026-12-08 — The Android stack moves to the add-on `:latest-android` (CON342)
+
+- `Dockerfile.package` no longer copies `/opt/android-sdk` or `/opt/android`, and no longer runs the Android emulator or flet's Android build. `Dockerfile.android-addon` installs them FROM the published `:latest`, amd64 only.
+- `build-addon-image.sh --addon android` pins the chain's `cross-android-amd64` artifact and gates it with `smoke-android-image.sh` as uid 1001. `CROSS_ANDROID_IMAGE=1` builds it in the chain, opt-in. `test-addon-image.sh` passes 12 assertions.
+- The lanes that read the Android stack from `:latest`, and the switch to `:latest-android`, are listed in [docs/addon-images.md](docs/addon-images.md#migration-the-lanes-that-read-the-android-stack-from-latest).
+- Not proved in an image yet: the chain run that publishes `:latest-android`, and the chain's smoke gates that still read `/opt/android` from `:latest`.
+- `prune-host-payload.sh` writes no payload-off marker on arm64 or riscv64 (owner decision, CON342). amd64 still writes it.
 
 ## 2026-12-08 — The ESP toolchains move to the add-on `:latest-esp` (CON309)
 

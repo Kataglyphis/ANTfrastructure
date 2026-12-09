@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Codec baseline vs SONAME map convergence. See docs/failure-modes.md#a-soname-with-no-map-entry-is-resolved-by-an-apt-cache-prefix-guess
+# Codec baseline vs SONAME map convergence. See docs/linux-cross-failures.md#a-soname-with-no-map-entry-is-resolved-by-an-apt-cache-prefix-guess
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

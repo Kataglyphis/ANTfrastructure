@@ -25,12 +25,12 @@ and no extra `-e`:
 |---|---|---|
 | 1 | `CCACHE_DIR` and `SCCACHE_DIR` point **outside** `/workspace` and are writable | the cache is written into the consumer's bind-mounted checkout, pollutes their working tree, can be swept into CI artifacts, and on a non-ext4 host mount `flatpak-builder` aborts: *"Can't initialize ccache use: Failed to set permissions of /workspace/.ccache/disabled/ccache.conf: Operation not permitted"* |
 | 2 | `$RUSTUP_HOME/tmp` and `$CARGO_HOME` are writable | *"could not create temp file …: Permission denied (os error 13)"* — Corrosion, cargokit and `flutter_rust_bridge_codegen` cannot run. Not workaroundable by redirecting the variable: the toolchains live in that tree, and `rustup toolchain install` (fRB asks for the `nightly` channel, the image pins a dated nightly) writes there too |
-| 3 | `ANDROID_HOME` and `ANDROID_SDK_ROOT` are set, `$ANDROID_HOME/platform-tools` exists, and the SDK's `cmdline-tools/latest/bin` + `platform-tools` are on `PATH` (amd64; arm64 and riscv64 ship no SDK and leave both empty, [why](#per-arch-exemptions)) | `flutter build apk` stops with *"[!] No Android SDK found"*. Under CodeQL's `database create --command=…` the exit 1 aborts before the database is finalised, so the lane reports *"bundle source directory not found: build/app/outputs/flutter-apk"* — three steps from the cause |
+| 3 | `ANDROID_HOME` and `ANDROID_SDK_ROOT` are set, `$ANDROID_HOME/platform-tools` exists, and the SDK's `cmdline-tools/latest/bin` + `platform-tools` are on `PATH` (`:latest-android`, amd64; `:latest` has none since the add-on split, [why](#per-arch-exemptions)) | `flutter build apk` stops with *"[!] No Android SDK found"*. Under CodeQL's `database create --command=…` the exit 1 aborts before the database is finalised, so the lane reports *"bundle source directory not found: build/app/outputs/flutter-apk"* — three steps from the cause |
 | 4 | `java` is on `PATH` and `JAVA_HOME` names a JDK with `bin/javac` | Gradle stops the Android lane with *"JAVA_HOME is not set and no 'java' command could be found in your PATH"*, and `flutter doctor` reports *"No Java Development Kit (JDK) found"* |
 | 5 | `appimagetool` is READABLE by the image user, not merely executable | it is an AppImage and reads `/proc/self/exe` for its own squashfs offset, so mode 711 gives *"Cannot open /proc/self/exe: Permission denied"* and produces no `.AppImage` |
 | 6 | Every path under `/opt/flutter` is owned by uid 1001, `packages/flutter_tools/.dart_tool` included | `flutter pub get` fails with *"Cannot open file … package_config.json (OS Error: Permission denied, errno = 13)"* |
 | 7 | `CHROME_EXECUTABLE` names Chrome for Testing, which renders a page headless as uid 1001, and `chromedriver` of the same version is on `PATH` (amd64, arm64; [why](#browser-tests-run-in-chrome-for-testing)) | `flutter doctor` reports *"Cannot find Chrome executable at google-chrome"*, and `flutter test --platform chrome` has no browser |
-| 8 | On amd64, `$ANDROID_HOME` holds the pinned emulator and one x86_64 system image with ARM translation, and `android-avd.sh` is on `PATH` ([why](#the-android-emulator-runs-on-amd64-with-kvm)) | an Android lane has no device: `adb` reports *"no devices/emulators found"* |
+| 8 | On `:latest-android` (amd64), `$ANDROID_HOME` holds the pinned emulator and one x86_64 system image with ARM translation, and `android-avd.sh` is on `PATH` ([why](#the-android-emulator-runs-on-amd64-with-kvm)) | an Android lane has no device: `adb` reports *"no devices/emulators found"* |
 | 9 | `pkg-config gtk4` is >= 4.10 and resolves every `Requires`, and `ldd -r` resolves every library and symbol of the `libgtk-4.so.1` it names (`gtk4-dev`, [why](#gtk-4-for-gtk4-rs)) | OxidANT's GTK GUI stops in a gtk4-rs build script: *"The system library `graphene-gobject-1.0` required by crate `graphene-sys` was not found"*; on riscv64 it builds and dies at start: *"symbol lookup error: /usr/lib/riscv64-linux-gnu/libgtk-4.so.1: undefined symbol: g_get_monotonic_time_ns"* |
 
 Row 6 is the one a consumer cannot repair at runtime. The directory sits in a
@@ -60,7 +60,7 @@ consumer's working tree.
 ### The Android lane needs a JDK
 
 `02-toolchain/android-sdk.sh` installs the full `openjdk-21-jdk` in the stage
-that BUILDS the SDK, but `Dockerfile.package` copies only `/opt/android-sdk` —
+that BUILDS the SDK, but `Dockerfile.package` copied only `/opt/android-sdk` until the add-on split —
 apt had put the JDK in `/usr/lib/jvm`, which is not part of that COPY. The
 runtime image therefore carried a complete Android SDK and no Java at all, and
 the failure surfaces in Gradle rather than in Flutter, one layer below where a
@@ -163,13 +163,14 @@ fact, so a riscv64 appimagetool could never have been noticed; that is what
 
 The Android SDK is not exempt anywhere. The parity table asserts the
 `android-sdk` prefix on every arch. The row is *skipped*, not exempted, only when the
-image says it ships no SDK, in `/opt/android/.android-payload-off`. Two writers put it
+image says it ships no SDK. Every `:latest` since the add-on split has no `/opt/android`
+at all, which skips the row too. Two writers put the marker `/opt/android/.android-payload-off`
 there:
 
 - `android-sdk.sh`, when the android stage runs on a non-amd64 host. Upstream ships the
   NDK for `linux-x86_64` only, so there is nothing to install.
-- `prune-host-payload.sh`, for every arch whose `HOST_PAYLOAD` is off. That is arm64 and
-  riscv64 by default since 2026-10-13
+- `prune-host-payload.sh` writes the marker on amd64 only, when `HOST_PAYLOAD` is off. arm64
+  and riscv64 write none (CON342). They are off by default since 2026-10-13
   ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)).
   Until then `/opt/android-sdk/platform-tools` was in all three shipped arches, as
   measured on 2026-09-04, though only amd64 can run it.
@@ -334,7 +335,7 @@ RVV flags (`-C target-feature=+v,+zvl128b`; a test pins the copy); the native ke
 carries none, as the old build never set any. Both force vendored static bzip2,
 xz and zstd, because under `PKG_CONFIG_ALLOW_CROSS` those `-sys` crates link the
 build host's library
-([failure-modes.md](failure-modes.md#a-cross-built-rust-tool-links-the-build-hosts-libbz2)).
+([failure-modes.md](linux-cross-failures.md#a-cross-built-rust-tool-links-the-build-hosts-libbz2)).
 `legacy` has no key: it caches nothing.
 
 **The gate** (`wlt_assert_binary`) reads the staged bytes before anything is
@@ -430,13 +431,13 @@ lane runs on the next `:latest`.
 | A window on arm64/riscv64 Vulkan (CON41) | the loader lists no `VK_KHR_{xcb,xlib,wayland}_surface`, so a windowed test aborts and only amd64 renders under `xvfb-run` | all three arches list them; the image smoke fails an arch that does not ([why](vulkan-foreign-arch-sdk.md#the-loader-carries-the-window-systems)) |
 | clang-tidy on a compile database naming `/usr/bin/clang++` (CON39) | selects the distro GCC 16; BeschleunigerBallett passes `--extra-arg=--gcc-toolchain=${GCC_PREFIX}` | `/usr/bin` carries the cfg pair too, so it selects `${GCC_PREFIX}` ([`linux-cross-builds.md` § Clang cross wrappers](linux-cross-builds.md#clang-cross-wrappers)) |
 | An atheris source build (CON38) | `Failed to find libFuzzer`: its `find_libfuzzer.sh` probes only `lib/linux/libclang_rt.fuzzer_no_main-<arch>.a` | the fuzzer, asan and ubsan archives are linked under that name as well; riscv64 still needs `LIBFUZZER_LIB`, since atheris' probe knows no riscv64 |
-| lavapipe on arm64/riscv64 (CON44) | 4-lane subgroups: a draw that builds an acceleration structure SEGVs; BeschleunigerBallett exports `LP_NATIVE_VECTOR_WIDTH=256` itself | the image sets `LP_NATIVE_VECTOR_WIDTH=256` on every arch, and the smoke fails a lavapipe whose `subgroupSize` is not 8 ([why](failure-modes.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64)) |
-| A C host that loads GStreamer or libcamera first | `libunwind.so.8` from `libgstreamer-1.0`/`libcamera-base` turns a C++ exception through `std::call_once` into a SIGSEGV | both build without libunwind ([why](failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind)) |
-| `gst-inspect-1.0 -b` on amd64 (CON47) | lists `libgstvalidatessim.so` | lists nothing; the SSIM plugin still works under `gst-validate-1.0` ([why](failure-modes.md#the-core-registry-blacklists-libgstvalidatessimso)) |
+| lavapipe on arm64/riscv64 (CON44) | 4-lane subgroups: a draw that builds an acceleration structure SEGVs; BeschleunigerBallett exports `LP_NATIVE_VECTOR_WIDTH=256` itself | the image sets `LP_NATIVE_VECTOR_WIDTH=256` on every arch, and the smoke fails a lavapipe whose `subgroupSize` is not 8 ([why](linux-cross-failures.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64)) |
+| A C host that loads GStreamer or libcamera first | `libunwind.so.8` from `libgstreamer-1.0`/`libcamera-base` turns a C++ exception through `std::call_once` into a SIGSEGV | both build without libunwind ([why](linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind)) |
+| `gst-inspect-1.0 -b` on amd64 (CON47) | lists `libgstvalidatessim.so` | lists nothing; the SSIM plugin still works under `gst-validate-1.0` ([why](linux-cross-failures.md#the-core-registry-blacklists-libgstvalidatessimso)) |
 | A browser for `flutter test --platform chrome` (CON50) | none; `flutter doctor` reports *"Cannot find Chrome executable"* | Chrome for Testing and its chromedriver on amd64 and arm64, `CHROME_EXECUTABLE` set ([how](#browser-tests-run-in-chrome-for-testing)) |
 | An Android device on amd64 (CON50) | none; Android tests ran on the x64 VM only | the emulator and an x86_64 system image with ARM translation, booted by `android-avd.sh` on `/dev/kvm` ([how](#the-android-emulator-runs-on-amd64-with-kvm)) |
 | The Android SDK on arm64 and riscv64 (CON96) | `/opt/android-sdk`, `/opt/android` and the builder's x86_64 rustup ship in both, 3.41 GB of layers no arm64 or riscv64 host can run; `ANDROID_HOME` points at x86_64 tools | both trees empty, with `/opt/android/.android-payload-off`; `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android roots empty, nothing Android on `PATH`. Build Android from the amd64 image, as before. `HOST_PAYLOAD_ARCHES=amd64,arm64,riscv64` builds the old shape ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)) |
-| `VULKAN_SDK` and the variables `setup-env.sh` derives from it, after the entrypoint (CON48) | `/opt/vulkan/<version>/<arch>`; a riscv64 lane under QEMU in the amd64 image overrides `VULKAN_SDK` and `VK_ADD_LAYER_PATH` (`riscv64_cross_env`) | `/opt/vulkan/active` on every arch; the boot smoke fails an arch dir ([why](failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir)) |
+| `VULKAN_SDK` and the variables `setup-env.sh` derives from it, after the entrypoint (CON48) | `/opt/vulkan/<version>/<arch>`; a riscv64 lane under QEMU in the amd64 image overrides `VULKAN_SDK` and `VK_ADD_LAYER_PATH` (`riscv64_cross_env`) | `/opt/vulkan/active` on every arch; the boot smoke fails an arch dir ([why](linux-cross-failures.md#vulkan-env-names-an-arch-specific-sdk-dir)) |
 
 ## amd64 needs an x86-64-v3 CPU
 
@@ -452,8 +453,8 @@ level from them passes it: [`amd64-x86-64-v3-baseline.md`](amd64-x86-64-v3-basel
 COPYs the payload those names point at but, until 2026-09-05, never re-declared the
 names. A consumer that found `/opt/android` in the runtime image therefore still had
 no way to be told where anything inside it was, and every Android lane hardcoded the
-paths or re-downloaded the SDKs. The runtime image now re-declares all six. They are
-empty on arm64 and riscv64, which ship no Android payload
+paths or re-downloaded the SDKs. The Android add-on, `:latest-android`, re-declares all six. `:latest` declares
+none, and arm64 and riscv64 ship no Android payload in either tag
 ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)):
 
 | variable | value |
@@ -550,8 +551,8 @@ retires a workaround a consumer carries today; drop it once your lane runs on th
 
 `Dockerfile.android` sets `GSTREAMER_ROOT_ANDROID`, `ONNXRUNTIME_ROOT_ANDROID`,
 `LITERT_ROOT_ANDROID`, `OPENCV_ROOT_ANDROID` and `IREE_ROOT_ANDROID`, but that is
-the *build* stage. `Dockerfile.package` COPYs the payload those names point at and
-used to stop there, so a consumer of the shipped image found `/opt/android`
+the *build* stage. Until the add-on split, `Dockerfile.package` COPYed the payload those names point at
+and used to stop there, so a consumer of the shipped image found `/opt/android`
 populated and no name telling it what was where. The reported symptom:
 
 ```
@@ -733,12 +734,12 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `appimage-inspect` | `unsquashfs` and `appimage-inspect` (CON214) | `squashfs-tools` from Ubuntu | all |
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE built by `x86_64-w64-mingw32-gcc`, and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
-| `flet-build` | Flet's Android build prerequisites: libpython and the PyO3 config per ABI, the Rust Android targets, writable caches, the template | `FLET_BUILD_VERSION` | amd64 |
+| `flet-build` | Flet's Android build prerequisites: libpython and the PyO3 config per ABI, the Rust Android targets, writable caches, the template | `FLET_BUILD_VERSION` | `:latest-android`, amd64 |
 | `flet-client` | Flet's desktop and web client built on the image's Flutter, its libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64; riscv64 unproven (CON70) |
 | `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` built for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | amd64, arm64 |
 
 The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
-([below](#flet-builds-android-apks-offline)); the row is `SKIP` where the Android payload is off.
+([below](#flet-builds-android-apks-offline)). On `:latest` the row is `SKIP`: that image ships no Android payload.
 
 ### slangc and googletest
 
@@ -1394,7 +1395,7 @@ requires.
 
 `MIGraphXExecutionProvider` no longer exists in the image: the built-in provider was unmaintained
 upstream and bound a strided partition output onto ORT's dense buffer on MIGraphX ≤ 2.18
-([failure-modes](failure-modes.md#a-linux-amd-package-returns-fewer-drifting-detections-on-migraphx)); the plugin
+([failure-modes](linux-cross-failures.md#a-linux-amd-package-returns-fewer-drifting-detections-on-migraphx)); the plugin
 refuses that case loudly and supports every op MIGraphX parses. The rocm image's ORT is the CPU build
 (`onnxruntime`, not `onnxruntime-migraphx`). Do not use `get_available_providers()` to discover an
 unregistered plugin; register its module and select a matching device. The reported available list
@@ -1687,8 +1688,9 @@ the probe resolves it: [`cross-build-verification.md` § E](cross-build-verifica
 
 The text bindings of [`language-ai.md`](language-ai.md) compile against the chain GenAI, never a
 download. On Linux it is `/usr/local/lib/onnxruntime-genai`: `lib/libonnxruntime-genai.so`,
-`lib/libllguidance.so`, `include/ort_genai.h` (C++) and `include/ort_genai_c.h` (C, the Rust
-binding's input). On Windows it is `ONNX_GENAI_ROOT`.
+`include/ort_genai.h` (C++) and `include/ort_genai_c.h` (C, the Rust
+binding's input). llguidance links in statically, so the install has no `libllguidance*`.
+On Windows it is `ONNX_GENAI_ROOT`.
 
 **How it is proven.** Since 2026-10-30 the media stage's `onnxruntime-genai` artifact check fails
 without the library or either header, and the producer stops when a header is missing
@@ -1815,7 +1817,7 @@ Point `CHROME_EXECUTABLE` at it, never at the binary.
 
 ## The Android emulator runs on amd64 with KVM
 
-The amd64 image ships the Android emulator and one x86_64 system image with ARM
+The amd64 add-on ships the Android emulator and one x86_64 system image with ARM
 translation, so an arm64-v8a APK installs and runs (CON50). Both come from Google's
 zips, each SHA256-pinned, and their SHA-1 equals Google's repository XML:
 
@@ -1827,7 +1829,7 @@ zips, each SHA256-pinned, and their SHA-1 equals Google's repository XML:
 
 - **amd64 only.** Google publishes the Linux emulator for x86_64 hosts only, and
   GitHub's arm64 runners have no KVM. arm64 and riscv64 record that in
-  `/opt/android/.android-emulator-off`. It adds 4.66 GB to the amd64 image (+2.1 GB
+  `/opt/android/.android-emulator-off`. It adds 4.66 GB to the `:latest-android` image (+2.1 GB
   compressed); the system image is 3.5 GB of it.
 - **API 35, not 30.** API 30's translator (`ndk_translation` 0.2.2) stops
   OmniAccelerANT's release APK right after the Flutter engine starts:
@@ -1866,9 +1868,9 @@ docker run --device /dev/kvm --group-add "$(stat -c %g /dev/kvm)" \
 
 ## Flet builds Android APKs offline
 
-The amd64 image builds a Flet app's APK for arm64-v8a and x86_64 with its own Flutter, JDK 21 and
+The amd64 add-on builds a Flet app's APK for arm64-v8a and x86_64 with its own Flutter, JDK 21 and
 SDK, and downloads nothing for the toolchain (CON321). `06-packaging/install-flet-build.sh` sets
-it up in the package stage:
+it up in the add-on's stage:
 
 | what | where | pin |
 | --- | --- | --- |

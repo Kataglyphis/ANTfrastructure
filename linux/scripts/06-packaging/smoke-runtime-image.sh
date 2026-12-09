@@ -118,7 +118,7 @@ _boot_verdict() {
     # VK_ADD_LAYER_PATH, not VULKAN_SDK: the image ENV sets VULKAN_SDK, only setup-env.sh sets this one.
     fail "the entrypoint did not source the Vulkan SDK's setup-env.sh (${target_arch}): ${out} -- VK_ADD_LAYER_PATH is unset"
   elif ! grep -q "vkarch=neutral" <<<"${out}"; then
-    fail "the entrypoint left a Vulkan variable on an arch-specific SDK dir (${target_arch}): ${out} -- a foreign-arch process (riscv64 under QEMU in the amd64 image) then loads this arch's layers; docs/failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir"
+    fail "the entrypoint left a Vulkan variable on an arch-specific SDK dir (${target_arch}): ${out} -- a foreign-arch process (riscv64 under QEMU in the amd64 image) then loads this arch's layers; docs/linux-cross-failures.md#vulkan-env-names-an-arch-specific-sdk-dir"
   else
     pass "default ENTRYPOINT+CMD boot: ${out} (exit status propagated)"
   fi
@@ -402,7 +402,7 @@ check_flutter() {
   echo ""
 }
 
-# Runs rustc for its host triple; the ADV/HAVE table only SKIPs an unreadable one. docs/failure-modes.md#the-copied-rust-toolchain-is-the-builders-arch
+# Runs rustc for its host triple; the ADV/HAVE table only SKIPs an unreadable one. docs/linux-cross-failures.md#the-copied-rust-toolchain-is-the-builders-arch
 check_rust_toolchain() {
   local image_tag="$1"
   local target_arch="$2"
@@ -465,7 +465,7 @@ if [ -d "${ANDROID_HOME:-/nonexistent}/platform-tools" ]; then
 else
   printf 'DIR android-platform-tools no\n'
 fi
-printf 'FACT android-payload-off %s\n' "$(if [ -f /opt/android/.android-payload-off ]; then echo yes; else echo no; fi)"
+printf 'FACT android-payload-off %s\n' "$(if [ -f /opt/android/.android-payload-off ] || [ ! -e /opt/android ]; then echo yes; else echo no; fi)"
 _on_path() { case ":${PATH}:" in *":$1:"*) return 0 ;; *) return 1 ;; esac; }
 if [ -n "${ANDROID_HOME:-}" ] && _on_path "${ANDROID_HOME}/platform-tools" \
    && _on_path "${ANDROID_HOME}/cmdline-tools/latest/bin"; then
@@ -625,7 +625,7 @@ _consumer_chrome_verdict() {
 _consumer_emulator_verdict() {
   local row="$1" p="$2" want="$3" img="$4" have got
   case "$(_consumer_contract_fact "${p}" FACT android-payload-off)" in
-    yes) printf 'SKIP %s the android payload is off for this image' "${row}"; return 0 ;;
+    yes) printf 'SKIP %s the Android stack is not in this image: :latest-android carries it (CON342)' "${row}"; return 0 ;;
     no) ;;
     *)  printf 'NOFACT %s no FACT android-payload-off line' "${row}"; return 0 ;;
   esac
@@ -708,8 +708,8 @@ the sdk stage resolved them against the BUILDER's ldconfig cache (see BROKEN lin
 
 # Shipped trees must carry this image's arch. See docs/artifact-copy-completeness.md#the-shipped-trees-must-carry-the-images-own-arch
 
-# Foreign by design: the x86_64 SDK tree, and /opt/android (check_android_abi judges it). docs/artifact-copy-completeness.md#what-the-exemptions-are-worth
-_RT_TREE_ARCH_EXEMPT="/opt/android-sdk /opt/android"
+# No tree is foreign by design: the Android trees left :latest with CON342, and smoke-android-image.sh judges their ABI in :latest-android. docs/artifact-copy-completeness.md#what-the-exemptions-are-worth
+_RT_TREE_ARCH_EXEMPT=""
 
 # Known builder-arch defects as <arch>:<tree>:<machine>:<count>; ratchets down only, never a waiver.
 _RT_TREE_ARCH_FROZEN=""
@@ -1688,7 +1688,7 @@ _gst_blacklist_documented() {
   case " ${_GST_BLACKLIST_DOCUMENTED} " in *" $1:$2 "*) return 0 ;; *) return 1 ;; esac
 }
 
-# The registry blacklists a plugin whose dlopen or plugin_init failed, with no scanner line; docs/failure-modes.md#the-core-registry-blacklists-libgstvalidatessimso
+# The registry blacklists a plugin whose dlopen or plugin_init failed, with no scanner line; docs/linux-cross-failures.md#the-core-registry-blacklists-libgstvalidatessimso
 _gst_check_blacklist() {
   local target_arch="$1" out p undocumented=""
   out="$(_rt_run bash -lc 'gi="$(command -v gst-inspect-1.0 || echo /opt/gstreamer/bin/gst-inspect-1.0)"
@@ -1750,7 +1750,7 @@ echo "SSIM_FRAMES $(find "${d}" -name "*.png" | wc -l)"' 2>/dev/null)" || true
     echo ""
 }
 
-# libunwind.so.8 ahead of libgcc_s turns an exception through std::call_once into a segfault: docs/failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind
+# libunwind.so.8 ahead of libgcc_s turns an exception through std::call_once into a segfault: docs/linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind
 check_no_libunwind_closure() {
   local image_tag="$1"
   local target_arch="$2"
@@ -1777,7 +1777,7 @@ echo "UNWIND_SCAN_DONE"' 2>/dev/null)" || true
     echo ""
 }
 
-# Mesa 26.0's lavapipe BVH sort needs 8-lane subgroups: docs/failure-modes.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64
+# Mesa 26.0's lavapipe BVH sort needs 8-lane subgroups: docs/linux-cross-failures.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64
 check_lavapipe_subgroup() {
   local image_tag="$1"
   local target_arch="$2"
@@ -2019,122 +2019,6 @@ the target SDK only ratchets up (docs/vulkan-foreign-arch-sdk.md#the-toolset-flo
   fi
 }
 
-# /opt/android is tree-arch exempt, so only this catches a wrong-ABI payload. docs/linux-cross-builds.md#the-android-abi-is-a-target-not-the-build-host
-_ANDROID_ABI_MACHINE="arm64-v8a:183 x86_64:62 x86:3 riscv64:243"
-
-_android_abi_want() {
-  local row
-  for row in ${_ANDROID_ABI_MACHINE}; do
-    [ "${row%%:*}" = "$1" ] && { printf '%s' "${row#*:}"; return 0; }
-  done
-  return 1
-}
-
-# Scans .a members too: `file` on an archive does not report its members' machine.
-_android_abi_py() {
-  cat <<'PY'
-import collections
-import os
-import struct
-
-
-def machine(b):
-    return struct.unpack_from("<H", b, 18)[0] if b[:4] == b"\x7fELF" else None
-
-def archive_machine(path):
-    with open(path, "rb") as fh:
-        if fh.read(8) != b"!<arch>\n":
-            return None
-        for _ in range(6):                      # skip "/" and "//" bookkeeping members
-            head = fh.read(60)
-            if len(head) < 60:
-                return None
-            size = int(head[48:58].decode("ascii", "replace").strip() or 0)
-            body = fh.read(min(size, 20))
-            fh.seek(size - len(body) + (size % 2), 1)
-            got = machine(body)
-            if got:
-                return got
-    return None
-
-seen, sample = collections.Counter(), {}
-for root, _dirs, files in os.walk("/opt/android"):
-    for name in files:
-        path = os.path.join(root, name)
-        try:
-            if name.endswith(".a"):
-                got = archive_machine(path)
-            elif name.endswith(".so") or ".so." in name:
-                with open(path, "rb") as fh:
-                    got = machine(fh.read(20))
-            else:
-                continue
-        except OSError:
-            continue
-        if got:
-            seen[got] += 1
-            sample.setdefault(got, path)
-for got, count in seen.most_common():
-    print(f"MACH {got} {count} {sample[got]}")
-PY
-}
-
-check_android_abi() {
-  local image_tag="$1"
-  local target_arch="$2"
-  local out abi want mach count path bad=0 total=0
-
-    echo "--- Functional: Android SDK ABI ---"
-    out="$(_rt_run /bin/sh -c "echo \"ABI \${ANDROID_TARGET_ABI:-unset}\"; \
-      [ ! -f /opt/android/.android-payload-off ] || echo OFF; \
-      /opt/venv/bin/python -c \"$(_android_abi_py | sed 's/"/\\"/g')\"" 2>&1)" || true
-
-    # A payload-off image has no ABI to judge, but an object under /opt/android makes the marker a lie.
-    if grep -qx OFF <<<"${out}"; then
-      total="$(printf '%s\n' "${out}" | awk '$1 == "MACH" {n += $3} END {print n + 0}')"
-      # The Android lane builds only on amd64, so an amd64 image without the payload breaks it after the publish.
-      if [ "${target_arch}" = amd64 ]; then
-        fail "the amd64 image carries no Android payload (/opt/android/.android-payload-off): the Android lane runs on amd64, so HOST_PAYLOAD_ARCHES must keep amd64"
-      elif [ "${total}" -gt 0 ]; then
-        fail "/opt/android/.android-payload-off says the ${target_arch} image ships no Android payload, yet /opt/android carries ${total} ELF object(s)"
-      else
-        echo "  SKIP the Android payload is off for this image (/opt/android/.android-payload-off)"
-      fi
-      echo ""
-      return 0
-    fi
-
-    abi="$(printf '%s' "${out}" | sed -n 's/^ABI //p' | head -1)"
-    if [ -z "${abi}" ] || [ "${abi}" = unset ]; then
-      fail "the ${target_arch} image does not advertise ANDROID_TARGET_ABI -- a consumer cannot tell which Android ABI /opt/android was built for"
-      echo ""
-      return 0
-    fi
-    if ! want="$(_android_abi_want "${abi}")"; then
-      fail "ANDROID_TARGET_ABI=${abi} in the ${target_arch} image is not an ABI this gate knows (${_ANDROID_ABI_MACHINE})"
-      echo ""
-      return 0
-    fi
-
-    while read -r _tag mach count path; do
-      [ "${_tag}" = MACH ] || continue
-      total=$((total + count))
-      if [ "${mach}" != "${want}" ]; then
-        fail "/opt/android carries ${count} object(s) of ELF machine ${mach} but the image advertises ANDROID_TARGET_ABI=${abi} (machine ${want}) -- e.g. ${path}; a consumer linking for ${abi} gets \"is incompatible\" at link time"
-        bad=$((bad + 1))
-      fi
-    done <<EOF
-$(printf '%s' "${out}")
-EOF
-
-    if [ "${total}" -eq 0 ]; then
-      echo "  WARN no Android ELF objects found under /opt/android (${target_arch}) -- non-fatal"
-    elif [ "${bad}" -eq 0 ]; then
-      echo "  OK  ${total} Android object(s) are all ${abi} (${target_arch})"
-    fi
-    echo ""
-}
-
 # Runtime feature flags share one gate and heading path.
 _run_optional_runtime_smoke() {
   local enabled="$1" heading="$2" arch="$3" runner="$4"; shift 4
@@ -2266,7 +2150,6 @@ main() {
   fi
 
   printf '=== Runtime Image Smoke Test ===\nImage: %s\nArch: %s\n\n' "${image_tag}" "${target_arch}"
-
   check_image_availability "${image_tag}" "${target_arch}"
   check_trivial_command "${image_tag}" "${target_arch}"
   check_entrypoint "${image_tag}" "${target_arch}"
@@ -2286,6 +2169,7 @@ main() {
     check_ml_version_pins "${image_tag}" "${target_arch}"
     check_genai_binding "${image_tag}" "${target_arch}"
     check_ort_run_paths "${image_tag}" "${target_arch}"
+    check_genai_llguidance_absent "${image_tag}" "${target_arch}"
     check_iree_native "${image_tag}" "${target_arch}"
     check_ffmpeg "${image_tag}" "${target_arch}"
     check_flutter "${image_tag}" "${target_arch}"
@@ -2318,7 +2202,6 @@ main() {
     check_vulkan_loader "${image_tag}" "${target_arch}"
     check_lavapipe_subgroup "${image_tag}" "${target_arch}"
     check_vulkan_toolset "${image_tag}" "${target_arch}"
-    check_android_abi "${image_tag}" "${target_arch}"
     check_native_compiler_battery "${image_tag}" "${target_arch}"
     check_clang_llvm_release "${image_tag}" "${target_arch}"
   else
