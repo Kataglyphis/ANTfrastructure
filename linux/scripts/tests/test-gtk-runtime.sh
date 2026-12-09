@@ -162,4 +162,18 @@ t_assert_fails sh -c "grep liblgplonly1 '${N}' | grep -q '${TAB}GPL-'"
 t_assert_grep "${N}" "${TAB}liblgplonly1${TAB}runtime/lib/liblgplonly.so.1${TAB}LGPL-2\.1\$"
 t_assert_grep "${N}" "${TAB}liblgplonly1${TAB}runtime/lib/liblgplonly.so.1${TAB}LGPL-3\$"
 
+t_case "a libsecret row beside the GTK libraries gets the LGPL-2.1 text its copyright names, and a bundle with no row gets none"
+F="$(t_mktemp -d)"; fixture "${F}"
+add_lib "${F}" libsecret-1.so.0 libsecret-1-0 'License: LGPL-2.1+'
+staged "${F}"
+t_assert_grep "${N}" "${TAB}libsecret-1-0${TAB}runtime/lib/libsecret-1.so.0${TAB}LGPL-2\.1\$"
+t_assert_ok cmp -s "${F}/common/LGPL-2.1" "${L}/LGPL-2.1"
+t_assert_rc 0 runtime_cli "${F}" verify
+G="$(t_mktemp -d)"; fixture "${G}"
+printf 'libsecret-1.so.0\n' > "${G}/bundle/runtime/lib/libsecret-1.so.0"
+add_owner "${G}" "/fake/usr/lib/libsecret-1.so.0" libsecret-1-0
+add_copyright "${G}" libsecret-1-0 'License: LGPL-2.1+'
+staged "${G}"
+t_assert_no_grep "${G}/bundle/licenses/gtk-runtime/notices.tsv" "libsecret-1-0"
+
 t_summary
