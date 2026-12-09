@@ -169,8 +169,8 @@ there:
 
 - `android-sdk.sh`, when the android stage runs on a non-amd64 host. Upstream ships the
   NDK for `linux-x86_64` only, so there is nothing to install.
-- `prune-host-payload.sh`, for every arch whose `HOST_PAYLOAD` is off. That is arm64 and
-  riscv64 by default since 2026-10-13
+- `prune-host-payload.sh` writes the marker on amd64 only, when `HOST_PAYLOAD` is off. arm64
+  and riscv64 write none (CON342). They are off by default since 2026-10-13
   ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)).
   Until then `/opt/android-sdk/platform-tools` was in all three shipped arches, as
   measured on 2026-09-04, though only amd64 can run it.

@@ -15345,7 +15345,7 @@
   "find": "  } > \"${payload}/${ANDROID_PAYLOAD_OFF_MARKER}\"",
   "replace": "  } > /dev/null",
   "test": "bash linux/scripts/tests/test-host-payload.sh",
-  "why": "smoke-android.sh, the emulator installer and the contract gate read the marker; an emptied /opt/android without it reads as a lost SDK, and the arm64 smoke goes red on its own pruning"
+  "why": "smoke-android.sh, the emulator installer and the contract gate read the marker; an emptied /opt/android without it reads as a lost SDK, and the amd64 smoke goes red on its own pruning"
  },
  {
   "id": "packaging.host-payload-runs-before-the-copies",

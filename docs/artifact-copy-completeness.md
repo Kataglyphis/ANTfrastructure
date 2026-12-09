@@ -339,9 +339,9 @@ arm64 child's 10.11 GB and of riscv64's 8.51 GB. None of it runs on those arches
 `prune-host-payload.sh` runs in `Dockerfile.package`'s `artifact-source` stage, ahead of
 the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
 
-* empties `/opt/android-sdk` and `/opt/android`, and writes
+* empties `/opt/android-sdk` and `/opt/android`, and on amd64 writes
   `/opt/android/.android-payload-off`, the marker `smoke-android.sh`, the emulator
-  installer and the contract gate already read. A marker the android stage wrote on a
+  installer and the contract gate already read. arm64 and riscv64 write none. A marker the android stage wrote on a
   non-amd64 build host is kept as it is.
 * empties `/usr/local/rustup`, and `/usr/local/cargo` but its `registry`, when the
   toolchain is not the target's. That is `ensure_native_rust_toolchain`'s own rule, one
