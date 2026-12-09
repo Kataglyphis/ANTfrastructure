@@ -850,8 +850,8 @@
  {
   "id": "shellcheck.extensionless-arm",
   "target": "linux/scripts/lint-shell.sh",
-  "find": "    *)\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
-  "replace": "    *)\n      continue\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "find": "    *)\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "replace": "    *)\n      continue\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "without the extension-less arm the live commit hook is linted by nothing, and the scan reports 'no shell scripts to check' -- a miss that looks like a pass"
  },
@@ -1285,7 +1285,7 @@
   "find": "            if m.group(\"sec\") in have:\n                continue",
   "replace": "            if True:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "a bare (\u00a7 1a) pointing at no section must be caught, not merely counted"
+  "why": "a bare (§ 1a) pointing at no section must be caught, not merely counted"
  },
  {
   "id": "doc-links.git-free-floor",
@@ -3010,7 +3010,7 @@
  {
   "id": "pre-commit.fast-tier-aborts",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED \u2014 fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
+  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED — fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
   "replace": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || true",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "a failing fast gate must REFUSE the commit, not print and continue"
@@ -3626,7 +3626,7 @@
  {
   "id": "pre-commit.pinned-shellcheck-or-refuse",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck \u2014 see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
+  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck — see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
   "replace": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || _sc_bin=shellcheck",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "with no pinned binary the hook must REFUSE; falling back to whatever shellcheck PATH offers lints the commit against an unknown version and calls it green"
@@ -5098,8 +5098,8 @@
  {
   "id": "arg-consistency.gcc-literal-drift-fatal",
   "target": "linux/scripts/01-core/verify-arg-consistency.sh",
-  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
-  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"",
+  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
+  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"",
   "test": "bash linux/scripts/tests/test-arg-consistency.sh",
   "why": "these ~25 sites all name the same /opt/gcc-<ver> toolchain, so unlike the generic scan there is no legitimate divergence to be advisory about"
  },
@@ -5421,7 +5421,7 @@
   "find": "            if SECTION_SIGN in line:\n                continue",
   "replace": "            if False:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "`page.md \u00a7 Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
+  "why": "`page.md § Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
  },
  {
   "id": "doc-links.header-stale-row",
@@ -15889,7 +15889,7 @@
   "find": "    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head",
   "replace": "    return head",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
-  "why": "Linux x64 \u00b7 mutation gates is labelled by what it does, not where"
+  "why": "Linux x64 · mutation gates is labelled by what it does, not where"
  },
  {
   "id": "lint-gates.readme-badges-table-build-tail-dropped",
@@ -16886,8 +16886,8 @@
  {
   "id": "docs-site.publish-no-tolerance",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      - name: \ud83d\udcc2 Sync files to domain\n",
-  "replace": "      - name: \ud83d\udcc2 Sync files to domain\n        continue-on-error: true\n",
+  "find": "      - name: 📂 Sync files to domain\n",
+  "replace": "      - name: 📂 Sync files to domain\n        continue-on-error: true\n",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a publish that may fail is a site that stops updating while the lane stays green"
  },
@@ -34577,6 +34577,30 @@
   "why": "an ET_DYN position-independent executable cannot be loaded as a shared library"
  },
  {
+  "id": "packaging.python-deb-startup-soname-binds-host",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "            host = host | {soname for soname in bundled if soname in startup and soname in cache and",
+  "replace": "            host = host | {soname for soname in bundled if False and soname in startup and soname in cache and",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a plugin's bundled copy must not hide the host zlib that the program mapped at startup"
+ },
+ {
+  "id": "lib.deb-dynsym-unreachable-export-kept",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if unreachable:\n        raise ValueError",
+  "replace": "    if False and unreachable:\n        raise ValueError",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a host export the loader's hash lookup cannot reach must not count as one"
+ },
+ {
+  "id": "lib.deb-dynsym-gnu-chain-count-ignored",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if len(chains) != count - symoffset:",
+  "replace": "    if False and len(chains) != count - symoffset:",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a GNU hash chain that disagrees with the dynamic symbols must fail the scan"
+ },
+ {
   "id": "python-ci.gpu-attempt-package-name",
   "target": ".github/workflows/python-ci-linux.yml",
   "find": "unverified-gpu-{0}-packages-linux-{1}-attempt-{2}",
@@ -34651,7 +34675,7 @@
  {
   "id": "packaging.gpu-receipt-windows-device-names",
   "target": "shared/python/gpu_artifact_receipt.py",
-  "find": "for digit in \"\u00b9\u00b2\u00b3\"",
+  "find": "for digit in \"¹²³\"",
   "replace": "for digit in \"\"",
   "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
   "why": "Windows COM and LPT aliases with superscript digits must not be accepted as portable names"
@@ -37466,8 +37490,8 @@
  },
  {
   "id": "actions.disk-cleanup-unreadable",
-  "target": ".github/actions/prepare-linux-ci-host/select-disk-cleanup.sh",
-  "find": "[ -n \"${free_gb}\" ] || { printf '::error::cannot read the free space of %s\\n' \"${path}\" >&2; exit 1; }",
+  "target": ".github/actions/prepare-linux-ci-host/disk-floor-lib.sh",
+  "find": "[ -n \"${free_gb}\" ] || { printf '::error::cannot read the free space of %s\\n' \"$1\" >&2; exit 1; }",
   "replace": "[ -n \"${free_gb}\" ] || free_gb=999",
   "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
   "why": "an unreadable disk must not pass as plenty"
@@ -37627,8 +37651,8 @@
  {
   "id": "lib.deb-symbols-host-scope-lost",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                if soname in host:\n                    nodes.setdefault(soname, set()).update(wanted)\n",
-  "replace": "                nodes.setdefault(soname, set()).update(wanted)\n",
+  "find": "            if soname in host:\n                nodes.setdefault(soname, set()).update(wanted)\n",
+  "replace": "            nodes.setdefault(soname, set()).update(wanted)\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "an ELF that gets the soname from the bundle must not raise the host package's minimum"
  },
@@ -37786,27 +37810,27 @@
  },
  {
   "id": "actions.disk-refusal-stops-before-pull",
-  "target": ".github/actions/prepare-linux-ci-host/select-disk-cleanup.sh",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
   "find": "if [ \"${free_gb}\" -lt \"${min_free}\" ]; then",
   "replace": "if false; then",
-  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
   "why": "a runner that cannot fit the image must stop before the pull; does not prove 110 still fits the image"
  },
  {
   "id": "actions.disk-refusal-names-free-and-floor",
-  "target": ".github/actions/prepare-linux-ci-host/select-disk-cleanup.sh",
-  "find": "::error title=runner-disk-refusal::%sG free on this runner, floor %sG (min-free-gb)",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "::error title=runner-disk-refusal::%sG free on this runner after the cleanup, floor %sG (min-free-gb)",
   "replace": "::error title=runner-disk-refusal::too little disk %s %s",
-  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
   "why": "the message must name the free space and the floor"
  },
  {
   "id": "actions.disk-refusal-keeps-status",
   "target": ".github/actions/prepare-linux-ci-host/action.yml",
-  "find": "        mode=\"$(bash \"${GITHUB_ACTION_PATH}/select-disk-cleanup.sh\" \"${FREE_DISK_SPACE}\" \"${FAST_FLOOR_GB}\" \"${MIN_FREE_GB}\")\"\n        echo \"mode=${mode}\" >> \"${GITHUB_OUTPUT}\"\n",
-  "replace": "        echo \"mode=$(bash \"${GITHUB_ACTION_PATH}/select-disk-cleanup.sh\" \"${FREE_DISK_SPACE}\" \"${FAST_FLOOR_GB}\" \"${MIN_FREE_GB}\")\" >> \"${GITHUB_OUTPUT}\"\n",
+  "find": "        mode=\"$(bash \"${GITHUB_ACTION_PATH}/select-disk-cleanup.sh\" \"${FREE_DISK_SPACE}\" \"${FAST_FLOOR_GB}\")\"\n        echo \"mode=${mode}\" >> \"${GITHUB_OUTPUT}\"\n",
+  "replace": "        echo \"mode=$(bash \"${GITHUB_ACTION_PATH}/select-disk-cleanup.sh\" \"${FREE_DISK_SPACE}\" \"${FAST_FLOOR_GB}\")\" >> \"${GITHUB_OUTPUT}\"\n",
   "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
-  "why": "inside echo's substitution a refusal's exit status is lost and the pull goes on"
+  "why": "inside echo's substitution a failed selection's exit status is lost and the cleanup goes on"
  },
  {
   "id": "actions.disk-refusal-marker-exact",
@@ -38223,22 +38247,6 @@
   "replace": "    '-DUSE_GUIDANCE=OFF'\n",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
   "why": "json_schema answers unsupported on Windows when GenAI builds without llguidance"
- },
- {
-  "id": "lib.genai-rust-floor-setter-off",
-  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
-  "find": "if ($genaiRustFloor) { [Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFloor) }\n",
-  "replace": "",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
-  "why": "llguidance's crates ship inside the GenAI DLL, so they take the lane's Rust floor (CON265)"
- },
- {
-  "id": "lib.genai-rust-floor-not-restored",
-  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
-  "find": "[Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFlagsBefore)\n",
-  "replace": "",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
-  "why": "the Rust floor must not leak past the GenAI build into later cargo calls (CON265)"
  },
  {
   "id": "lib.genai-guidance-marker-dropped",
@@ -41235,7 +41243,7 @@
  {
   "id": "ort-census.webgpu-delivery-mount-symbols",
   "target": "linux/Dockerfile.media",
-  "find": "    --mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly \\\n",
+  "find": "--mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly ",
   "replace": "",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
   "why": "Every required canonical companion must reach the media rewrite RUN."
@@ -63733,7 +63741,7 @@
   "find": "assert invocation['GPU_layers_matched'] == parent['matched_GPU_layers_and_diffIDs'], 'NVIDIA Android GPU coverage differs'",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
-  "why": "The Android profile retains the Media receipt\u2019s matched GPU ancestry."
+  "why": "The Android profile retains the Media receipt’s matched GPU ancestry."
  },
  {
   "id": "compiler-llvm-tools.nvidia-android-disk",
@@ -70696,22 +70704,6 @@
   "why": "the runtime smoke must run the run-path check"
  },
  {
-  "id": "probe.genai-llguidance-wired",
-  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "    check_genai_llguidance_absent \"${image_tag}\" \"${target_arch}\"\n",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
-  "why": "the runtime smoke must refuse a shared llguidance in the GenAI install"
- },
- {
-  "id": "probe.genai-llguidance-verdict",
-  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
-  "find": "  elif [ -n \"${shared}\" ]; then",
-  "replace": "  elif false; then",
-  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
-  "why": "a GenAI install that ships a shared llguidance must go red, since GenAI links it statically"
- },
- {
   "id": "ort-chain.genai-run-path-slash",
   "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
   "find": "      *) entry=\"/${entry}\" ;;",
@@ -74346,8 +74338,8 @@
  {
   "id": "lib.deb-depends-refs-unwired",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                refs.setdefault(soname, set()).update(pairs)\n",
-  "replace": "                pass\n",
+  "find": "            refs.setdefault(soname, set()).update(pairs)\n",
+  "replace": "            pass\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "the scanner must hand each importer's symbol references to the bound"
  },
@@ -75528,22 +75520,6 @@
   "why": "A firmware lane runs its tools as the runtime user, so the smoke must prove that uid 1001 can run them."
  },
  {
-  "id": "packaging.android-addon-arch-refused",
-  "target": "linux/scripts/build-addon-image.sh",
-  "find": "      android:*) err \"[android] the Android SDK and NDK run on linux-x86_64 only, not ${arch}\" ;;",
-  "replace": "      android:*) ;;",
-  "test": "bash linux/scripts/tests/test-addon-image.sh",
-  "why": "The Android SDK and NDK run on linux-x86_64 only; an arm64 add-on would plan a payload the host cannot run, and fail after hours."
- },
- {
-  "id": "packaging.android-addon-smoke-runtime-user",
-  "target": "linux/Dockerfile.android-addon",
-  "find": "USER kataglyphis\nRUN bash /tmp/smoke/smoke-android-image.sh",
-  "replace": "USER root\nRUN bash /tmp/smoke/smoke-android-image.sh",
-  "test": "bash linux/scripts/tests/test-addon-image.sh",
-  "why": "The Android smoke must prove that uid 1001 can run the Android tools, as an Android lane runs them."
- },
- {
   "id": "windows-lane.asset-mirror-hit-skips-its-hash",
   "target": "windows/scripts/modules/WindowsInstaller.Common.psm1",
   "find": "if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ieq $Sha256) {",
@@ -76118,6 +76094,126 @@
   "replace": "  [ \"${KATAGLYPHIS_SCCACHE_S3_ENFORCE:-}\" = 0 ] && return 0\n  printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3=off",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a former opt-out that skips the FAIL would let a RUN finish without the level it was given"
+ },
+ {
+  "id": "actions.disk-check-wired",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n",
+  "replace": "      run: echo \"free-disk check skipped\"\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "the refusal must run after the cleanup, or a runner too small for the image is pulled anyway"
+ },
+ {
+  "id": "actions.disk-check-keeps-status",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n",
+  "replace": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\" || true\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "a refusal that a wrapper swallows lets the pull go on"
+ },
+ {
+  "id": "actions.disk-check-every-mode",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "    - name: Check the free disk against min-free-gb\n      shell: bash\n",
+  "replace": "    - name: Check the free disk against min-free-gb\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "with free-disk-space false no cleanup runs, so the check is then the only refusal"
+ },
+ {
+  "id": "actions.disk-check-before-cleanup",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "    - name: Mark the cleanup start\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n      run: date +%s > \"${RUNNER_TEMP}/prologue-cleanup.start\"\n\n    - name: Free disk space on host\n      if: steps.disk-cleanup.outputs.mode == 'true'\n      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08\n      with:\n        tool-cache: true\n        android: true\n        dotnet: true\n        haskell: true\n        large-packages: true\n        # Before the pull, so the prune cannot race it; layers left local by an earlier run are pulled again.\n        docker-images: true\n        swap-storage: true\n\n    # The three removals that take seconds; Android, the large apt packages and the tool cache take minutes.\n    - name: Free disk space on host (fast)\n      if: steps.disk-cleanup.outputs.mode == 'fast'\n      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08\n      with:\n        tool-cache: false\n        android: false\n        dotnet: true\n        haskell: true\n        large-packages: false\n        docker-images: false\n        swap-storage: true\n\n    - name: Mark the cleanup end\n      id: cleanup-end\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n      run: |\n        seconds=$(( $(date +%s) - $(cat \"${RUNNER_TEMP}/prologue-cleanup.start\") ))\n        echo \"disk cleanup (${{ inputs.free-disk-space }}): ${seconds} s\"\n        echo \"seconds=${seconds}\" >> \"${GITHUB_OUTPUT}\"\n\n    # Runs for every free-disk-space mode: a refusal must count the space the cleanup freed.\n    - name: Check the free disk against min-free-gb\n      shell: bash\n      env:\n        MIN_FREE_GB: ${{ inputs.min-free-gb }}\n      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n\n    - name: Log in to the container registry (before the pull)\n      if: inputs.pull-first == 'true' && inputs.registry-password != ''\n      shell: bash\n      # Secret via env keeps it out of the composed script file.\n      env:\n        REGISTRY: ${{ inputs.registry }}\n        REGISTRY_USERNAME: ${{ inputs.registry-username }}\n        REGISTRY_PASSWORD: ${{ inputs.registry-password }}\n      run: printf '%s' \"${REGISTRY_PASSWORD}\" | docker login \"${REGISTRY}\" -u \"${REGISTRY_USERNAME}\" --password-stdin\n\n    # Its unpack is disk-bound, so the checkout runs beside it; the cleanup and the check come first.\n    - name: Start the image pull in the background\n      if: inputs.pull-first == 'true'\n      shell: bash\n      env:\n        IMAGE: ${{ inputs.image }}\n        ATTEMPTS: ${{ inputs.pull-attempts }}\n        TIMEOUT: ${{ inputs.pull-timeout-seconds }}\n      run: |\n        state=\"${RUNNER_TEMP}/prologue-pull\"\n        rm -f \"${state}.rc\" \"${state}.seconds\" \"${state}.log\" \"${state}.pid\"\n        nohup bash \"${GITHUB_ACTION_PATH}/pull-image.sh\" \"${IMAGE}\" \"${ATTEMPTS}\" \"${TIMEOUT}\" \"${state}\" \\\n          > \"${state}.log\" 2>&1 < /dev/null &\n        echo \"$!\" > \"${state}.pid\"\n        echo \"Pulling ${IMAGE} in the background (pid $!); a later step of this action waits for it.\"\n\n",
+  "replace": "    - name: Check the free disk against min-free-gb\n      shell: bash\n      env:\n        MIN_FREE_GB: ${{ inputs.min-free-gb }}\n      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n\n    - name: Mark the cleanup start\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n      run: date +%s > \"${RUNNER_TEMP}/prologue-cleanup.start\"\n\n    - name: Free disk space on host\n      if: steps.disk-cleanup.outputs.mode == 'true'\n      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08\n      with:\n        tool-cache: true\n        android: true\n        dotnet: true\n        haskell: true\n        large-packages: true\n        # Before the pull, so the prune cannot race it; layers left local by an earlier run are pulled again.\n        docker-images: true\n        swap-storage: true\n\n    # The three removals that take seconds; Android, the large apt packages and the tool cache take minutes.\n    - name: Free disk space on host (fast)\n      if: steps.disk-cleanup.outputs.mode == 'fast'\n      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08\n      with:\n        tool-cache: false\n        android: false\n        dotnet: true\n        haskell: true\n        large-packages: false\n        docker-images: false\n        swap-storage: true\n\n    - name: Mark the cleanup end\n      id: cleanup-end\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n      run: |\n        seconds=$(( $(date +%s) - $(cat \"${RUNNER_TEMP}/prologue-cleanup.start\") ))\n        echo \"disk cleanup (${{ inputs.free-disk-space }}): ${seconds} s\"\n        echo \"seconds=${seconds}\" >> \"${GITHUB_OUTPUT}\"\n\n    # Runs for every free-disk-space mode: a refusal must count the space the cleanup freed.\n    - name: Log in to the container registry (before the pull)\n      if: inputs.pull-first == 'true' && inputs.registry-password != ''\n      shell: bash\n      # Secret via env keeps it out of the composed script file.\n      env:\n        REGISTRY: ${{ inputs.registry }}\n        REGISTRY_USERNAME: ${{ inputs.registry-username }}\n        REGISTRY_PASSWORD: ${{ inputs.registry-password }}\n      run: printf '%s' \"${REGISTRY_PASSWORD}\" | docker login \"${REGISTRY}\" -u \"${REGISTRY_USERNAME}\" --password-stdin\n\n    # Its unpack is disk-bound, so the checkout runs beside it; the cleanup and the check come first.\n    - name: Start the image pull in the background\n      if: inputs.pull-first == 'true'\n      shell: bash\n      env:\n        IMAGE: ${{ inputs.image }}\n        ATTEMPTS: ${{ inputs.pull-attempts }}\n        TIMEOUT: ${{ inputs.pull-timeout-seconds }}\n      run: |\n        state=\"${RUNNER_TEMP}/prologue-pull\"\n        rm -f \"${state}.rc\" \"${state}.seconds\" \"${state}.log\" \"${state}.pid\"\n        nohup bash \"${GITHUB_ACTION_PATH}/pull-image.sh\" \"${IMAGE}\" \"${ATTEMPTS}\" \"${TIMEOUT}\" \"${state}\" \\\n          > \"${state}.log\" 2>&1 < /dev/null &\n        echo \"$!\" > \"${state}.pid\"\n        echo \"Pulling ${IMAGE} in the background (pid $!); a later step of this action waits for it.\"\n\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "the check must read the space after the cleanup, not before it lifts a runner"
+ },
+ {
+  "id": "actions.disk-check-title-exact",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "::error title=runner-disk-refusal::",
+  "replace": "::error title=runner-refusal::",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "retry-disk-refusal re-runs only this exact title"
+ },
+ {
+  "id": "actions.disk-check-exit-3",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "  exit 3\n",
+  "replace": "  exit 1\n",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "a refusal has its own status, apart from a failed read"
+ },
+ {
+  "id": "actions.disk-check-at-floor-passes",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "if [ \"${free_gb}\" -lt \"${min_free}\" ]; then",
+  "replace": "if [ \"${free_gb}\" -le \"${min_free}\" ]; then",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "a runner at exactly min-free-gb is not refused"
+ },
+ {
+  "id": "actions.disk-full-docker-images",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "        docker-images: true\n",
+  "replace": "        docker-images: false\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "the full cleanup prunes the runner's images before the pull, so the pull is not raced"
+ },
+ {
+  "id": "actions.disk-fast-docker-images-kept",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "        docker-images: false\n",
+  "replace": "        docker-images: true\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "the fast cleanup keeps its settings: the prune stays with the full cleanup"
+ },
+ {
+  "id": "lib.genai-rust-floor-setter-off",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "if ($genaiRustFloor) { [Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFloor) }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "llguidance's crates ship inside the GenAI DLL, so they take the lane's Rust floor (CON265)"
+ },
+ {
+  "id": "lib.genai-rust-floor-not-restored",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "[Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFlagsBefore)\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "the Rust floor must not leak past the GenAI build into later cargo calls (CON265)"
+ },
+ {
+  "id": "probe.genai-llguidance-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_genai_llguidance_absent \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "the runtime smoke must refuse a shared llguidance in the GenAI install"
+ },
+ {
+  "id": "probe.genai-llguidance-verdict",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  elif [ -n \"${shared}\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "a GenAI install that ships a shared llguidance must go red, since GenAI links it statically"
+ },
+ {
+  "id": "packaging.android-addon-arch-refused",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      android:*) err \"[android] the Android SDK and NDK run on linux-x86_64 only, not ${arch}\" ;;",
+  "replace": "      android:*) ;;",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "The Android SDK and NDK run on linux-x86_64 only; an arm64 add-on would plan a payload the host cannot run, and fail after hours."
+ },
+ {
+  "id": "packaging.android-addon-smoke-runtime-user",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "USER kataglyphis\nRUN bash /tmp/smoke/smoke-android-image.sh",
+  "replace": "USER root\nRUN bash /tmp/smoke/smoke-android-image.sh",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "The Android smoke must prove that uid 1001 can run the Android tools, as an Android lane runs them."
  },
  {
   "id": "fuzztest-run.duration-pattern",
