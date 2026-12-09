@@ -61,10 +61,11 @@ BMI1/2, LZCNT, MOVBE and F16C. Where it lands:
   OpenCV, GenAI and TVM. LLVM, which calls cmake itself, passes the `_INIT` pair.
 - GStreamer's meson `c_args`/`cpp_args`, FFmpeg's `--extra-cflags` (`/arch:AVX2` on the `FFMPEG_TOOLCHAIN=msvc`
   path, where cl.exe has no `-march`), the codecs' meson `CFLAGS`, CPython's `Directory.Build.props` (x64 only),
-  LiteRT's and LiteRT-LM's Bazel `--copt`, LiteRT-LM's clang++ `CXXFLAGS`, and LiteRT-LM's Rust crates through
-  rules_rust's target-configuration `extra_rustc_flag`.
-- gst-plugins-rs and GenAI's llguidance get `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`, target-scoped so
-  upstream's cargo config keeps its own rustflags.
+  LiteRT's and LiteRT-LM's Bazel `--copt` and LiteRT-LM's clang++ `CXXFLAGS`.
+- gst-plugins-rs gets `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`, target-scoped so upstream's cargo
+  config keeps its own rustflags.
+- GenAI's llguidance gets the same target-scoped variable.
+- LiteRT-LM's Rust crates take the amd64 floor through rules_rust's target-configuration `extra_rustc_flag`.
 - nvcc's MSVC host compiler and MLAS's ml64 assembly get nothing; AVX-512 and AMX stay on MLAS's
   dispatched kernels.
 
