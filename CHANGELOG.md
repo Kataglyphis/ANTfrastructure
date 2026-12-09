@@ -46,6 +46,12 @@
 - The runtime repair profile pins the reviewed bytes of `linux/Dockerfile.package`. The dynsym COPY changed them, so the pin
   is rebound to the reviewed bytes and `gpu-source-profile` passes on develop again.
 
+## 2026-12-08 — The Windows `-Gpu` lane needs no staged zip (CON136)
+
+- `Install-Tensorrt.ps1` already fetches the pinned TensorRT zip when `windows/downloads/` holds none. The owner decided no zip is staged by hand (2026-12-08). The stale "fails without it" line in `versions.env` and the "no zip staged" and "Re-stage the zip" messages in `Set-TensorrtTree.ps1` and `Copy-TensorrtRuntime.ps1` now say the lane downloads it.
+- `Host.TensorRtAcquisition.Tests.ps1` pins that wording; each stale phrase was re-added once to see the gate go red.
+- Still open: a real Windows `-Gpu` run without a staged zip, on the owner's host.
+
 ## 2026-12-08 — Stager runtime receipts, the onnxinference smoke, GenieX, and two closures
 
 - CON306: `stage-ort-web.py` refuses an asyncify or jspi build without its runtime receipt, and a cpu or jsep build whose receipt names one. Two mutants hold both rules.
