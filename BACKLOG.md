@@ -1067,9 +1067,20 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       **In source 2026-12-07** ([python-app-bundles.md](docs/python-app-bundles.md#build-host-run-paths)):
       `python-relocate.py scrub` drops every non-`$ORIGIN` run path entry from a standalone runtime right after
       the copy, and `elf-closure.sh --relocatable` drops dead entries from patchable files and fails on a dead
-      DT_RPATH in a protected one. Compiled fixtures prove both. **Left:** fresh CPU and GPU bundles in both glibc
-      modes on native arches, showing no `/tools/deps/lib` and a green closure. The chain ORT wheel's protected
-      files must not carry a dead DT_RPATH, or the GPU closure now fails; that is unread on a real wheel.
+      DT_RPATH in a protected one. Compiled fixtures prove both.
+      **Local 2026-12-09, in the family images, no source change:** the two CON194 suites pass in `:latest`. `scrub`
+      on a copy of a real uv-managed python-build-standalone 3.15.2 tree removes the RUNPATH `/tools/deps/lib` from
+      `libtcl9.0.so` and `libtcl9tk9.0.so`; no ELF in it names `/tools/deps` afterwards, and `_tkinter` still imports.
+      No ELF under `/opt`, `/usr/local`, `/usr/lib` or `/lib` names `/tools/deps` in `:latest` or `:latest-rocm` (the
+      one text hit is a copied BACKLOG.md), so the image's CPython does not supply the path; the standalone download
+      does. The chain ORT wheels (the DNNL CPU wheel and the CUDA GPU wheel in the NVIDIA stage image) and the ROCm
+      MIGraphX plugin carry no DT_RPATH, so the protected-file refusal does not fire on them. Their dead DT_RUNPATH
+      entries stay as shipped.
+      **Owner decision 2026-12-09:** the proof counts run paths in the libraries only, not plain-text mentions of `/tools/deps` (PBS sysconfigdata, terminfo).
+      **Left, for the next image rebuild:** fresh CPU and GPU bundles in both glibc modes on native arches, showing no
+      `/tools/deps/lib` run path and a green closure, and proof that no external build-directory RPATH remains. The GPU
+      bundle needs the rebuilt GPU image; arm64 needs an arm64 host. The check counts run paths (`readelf -d`); plain-text
+      `/tools/deps` mentions in the standalone tree (sysconfigdata, Makefile, terminfo) are not run paths.
       On 2026-10-30, retained OrchestrANT GPU x64 bundles built with cached NVIDIA index
       `sha256:0e9dec3401f012fe6a5e4e47798aacbd7c2447ba5d8f6308635a3238db79f5cc` and ROCm
       index `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
@@ -1077,33 +1088,19 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `/tools/deps/lib` RPATH. Their builds downloaded python-build-standalone 3.15.0 and
       3.14.4 respectively; the provenance of those individual libraries is not yet proven.
       Legacy RPATH can take precedence over a bundle's `LD_LIBRARY_PATH` and affect inherited
-      dependency lookup. Determine whether the image, Python distribution or packaging stage
-      supplies the paths; remove or replace build-only paths without disturbing legitimate
-      local dependencies or protected wheel bytes. Verify fresh CPU and supported GPU bundles,
-      both glibc modes and native architectures, and prove no external build-directory RPATH
-      remains. Removing just these two paths in disposable GPU copies allowed their dependency
+      dependency lookup. Removing just these two paths in disposable GPU copies allowed their dependency
       scans to pass, but is not a fresh image or application build proof.
 
 - [ ] **CON187 — make the Linux GPU image's sccache log writable and honor disabled caching** [S, ★★].
-      Done 2026-11-28 in the source: `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1`, and
-      a log it cannot open becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`, else none
-      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)). `Dockerfile.torch`
-      removes `/tmp/sccache.log` before `USER kataglyphis`. Both modes passed as uid 1001 in the arm64 CI image with
-      its real sccache and a root-owned log. **Left for the next chain:** run `:latest-rocm` and the other GPU
-      digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
-      cache, and that a `SCCACHE_DISABLE=1` build starts no server. The drain and, since 2026-12-07, both
-      local-proof capture tools read the per-user log; the live reader maps the uid through `uid_map`.
-      On 2026-10-30, the cached `:latest-rocm` digest
-      `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
-      running as uid 1001 exported `SCCACHE_ERROR_LOG=/tmp/sccache.log`, but that file was
-      owned by root with mode 0644. During an isolated AccelerANTgine amd64 build with
-      `SCCACHE_DISABLE=1`, the shared launcher nevertheless retried a failed sccache server
-      twice, reporting that it could not write the log, before falling back to direct
-      compilation. For the local test only, the copied launcher was changed to honor the
-      existing disabled-cache setting; no packaging or license checks were bypassed. Before
-      the next image build, arrange a writable per-user log or remove the stale image log,
-      define the disabled-cache contract in the shared launcher, and verify both enabled and
-      disabled modes as uid 1001. Check the other image digests and architectures separately.
+      Source done. `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1` and falls back to
+      `${TMPDIR:-/tmp}/sccache-<uid>.log`; `Dockerfile.torch` removes `/tmp/sccache.log` before `USER kataglyphis`;
+      the drain and both local-proof capture tools read the per-user log. Since 2026-12-09 the shared resolver starts
+      no server under `SCCACHE_DISABLE=1` (`compiler_cache_sccache_ready`, `setup_sccache`). The launcher, resolver,
+      drain and capture suites pass as root and uid 1001 in the family image
+      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)).
+      **Left for the next chain (a chain build and the GPU digests; not run here):** run `:latest-rocm` and the other
+      GPU digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
+      cache, and that a `USE_SCCACHE=0` build starts no server. Owner decision 2026-12-09: the GPU build sets `USE_SCCACHE=0`; `SCCACHE_DISABLE=1` stays the resolver guard only.
 
 - [ ] **CON188 — derive versioned host-library dependencies for Python DEBs** [L, ★★★].
       **2026-12-08, image:** the media and package stages did not ship `python_app_deb_dynsym.py`, so the scanner
@@ -1799,8 +1796,12 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is
-      not under the named paths. A package may not patch the module, so the fix belongs in the plugin build
-      (`35-build-migraphx-plugin-ep.sh`). Owner to decide; not changed here.
+      not under the named paths. **Owner decision 2026-12-09: fix it in the plugin build.** A package may not patch
+      the module. **Fixed in source 2026-12-09:** `35-build-migraphx-plugin-ep.sh` configures the build tree with
+      `CMAKE_BUILD_WITH_INSTALL_RPATH=ON` and `CMAKE_INSTALL_RPATH_USE_LINK_PATH=ON`, which keeps the same directories
+      without CMake's install padding; proved on fixtures through the real `mgxep_compile` with CMake 4.4.5 and 4.5.1,
+      and by `test-migraphx-plugin-ep.sh`, with no ROCm build. **Open, the chain proof only:** the next
+      `:latest-rocm` module's RUNPATH (`readelf -d`) has no empty entry.
       First step: (a), in the rocm image on a machine without a card: register the module from Python and write
       the result into `docs/failure-modes.md`, then make the two pages agree and settle the gate. Done when each
       letter is fixed or decided and one consumer's AMD package passes parity with `MIGraphX` nodes in its profile.
@@ -1993,8 +1994,21 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       runtime smoke's `check_ort_run_paths` refuses a relative or empty entry on every library under
       `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages. On `abb3030d` (arm64) it fails four
       entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only `$ORIGIN` or nothing.
-      Left: the next chain's `:latest` passes it on all three arches. `:latest-nvidia` and `:latest-rocm` were not
-      probed, so a CUDA or ROCm library with such an entry would first show in their runtime smoke.
+      Probed 2026-12-09 on the amd64 platform of that index (the gate's own function, run through `nerdctl run`):
+      six entries fail. The two GenAI copies are the ones the 2026-11-28 fix clears. Four are ORT's own libraries,
+      `libonnxruntime.so.1.31.1` and `libonnxruntime_providers_dnnl.so`, in `/usr/local/lib/onnxruntime-cpu/lib` and
+      the venv's `onnxruntime/capi`. Their `$ORIGIN:<oneDNN build dir>:` ends in an empty entry, and no fix reaches
+      them. `:latest-rocm` (built 2026-11-27) fails seven, adding `libmigraphx-ep.so`.
+      **Left:** (1) the packaging pass is in source 2026-12-09, one pass as the owner decided, not one per build step:
+      `normalize-ort-run-paths.sh`, the last RUN of `Dockerfile.torch`'s final stage, over the gate's roots
+      (`/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*`). It drops empty entries from ORT's libraries
+      only, keeps RPATH or RUNPATH, and is idempotent. Local proof on copies of amd64 `:latest`: the gate fails 2
+      (the GenAI copies) instead of 6, and the two DNNL copies stop loading `libdnnl.so.3` from the working directory.
+      Two owner decisions before the chain: the pass rewrites the chain core `libonnxruntime.so.1.31.1`, so the four
+      consumer stamps that name its sha (opencv, gstreamer, ffmpeg, genai) fail the G1 census (SHIPPED-TRUTH E); and
+      `libdnnl.so.3` is absent from the image, so the DNNL EP stays `not found` in `ldd` with or without this pass.
+      (2) Prove on the next chain's `:latest` on all three arches and on `:latest-nvidia`, which was not probed. The
+      local arm64 and riscv64 tags of 2026-12-05 include the fix, but they cannot run here (no binfmt).
 - [ ] **CON306 — receipts for the CPU and JSEP web builds; prove them on a media build** [S, ★★]. In source since
       2026-12-07: `40-build-wasm.sh` records the CPU and JSEP passes in the schema 3 `ort-webgpu-wasm.json` (flags,
       CMake cache hash, wasm and loader, no factory probe), the proof and the cache seal require both, and
