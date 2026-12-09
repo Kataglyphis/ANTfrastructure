@@ -464,7 +464,9 @@ Rules link their pages.
   must ship libsanitizer
   ([§ The native GCC ships libsanitizer](docs/cross-build-verification.md#the-native-gcc-ships-libsanitizer)).
 - Verify every network fetch against a sha256 in `versions.env`, pin every Python build executor,
-  and never `curl | sh`. The riscv64 Flutter engine is the one exception. Its DEPS pins git by commit, CIPD by tag, one package by digest ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
+  and never `curl | sh`. Two named exceptions: a git source pinned by its full commit (`<NAME>_COMMIT`,
+  checked after checkout, [rule](docs/dependency-updates.md#version-bumping-as-agentsmd-carried-it)), and the
+  riscv64 Flutter engine ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
 - Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`.
 - Read the call site before you escalate a miss from `install_target_packages`: a guarded miss is
   information, an unguarded one a missing library.
