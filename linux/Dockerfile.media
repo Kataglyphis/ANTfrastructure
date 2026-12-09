@@ -489,7 +489,7 @@ FROM base AS armnn
 ARG TARGET_ARCH
 ARG BUILD_MODE
 ARG ARMNN_VERSION=v26.12
-ARG ACL_VERSION=v53.3.3
+ARG ACL_VERSION=v53.3.3 ACL_COMMIT=fdd4fee36056e76a31179128f4ccf168194d8a73
 # Own apt ids: on other lanes this RUN only echoes, yet it queued for the locked lane-wide store.
 LABEL kataglyphis.step=armnn-deps
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/armnn,target=/opt/scripts/03-media/build/armnn,readonly \

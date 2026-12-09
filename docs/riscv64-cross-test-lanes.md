@@ -14,7 +14,7 @@ where it matters. A fully emulated riscv64 build was rejected: QEMU riscv64 meas
 puts the C++ repos past GitHub's 6 h job limit.
 
 Consumers: OxidANT (the pilot), AccelerANTgine, BeschleunigerBallett. OmniAccelerANT waits:
-the riscv64 image carries no Flutter SDK.
+riscv64 Flutter is unproven.
 
 ## The pieces
 
@@ -206,7 +206,7 @@ The copy ran slower than in the probe because three jobs fetched the same blobs 
   `/usr/local/lib/onnxruntime-cpu` and the like, so a riscv64 process reading them lands on
   riscv64 files. Two variables were arch-specific until the `:latest` of 2026-10-03: the
   entrypoint sourcing LunarG's `setup-env.sh` pinned them, not the image ENV (CON48,
-  [why](failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir)). It now leaves them on
+  [why](linux-cross-failures.md#vulkan-env-names-an-arch-specific-sdk-dir)). It now leaves them on
   `/opt/vulkan/active`, so `riscv64_cross_env` no longer overrides them. An older image
   fails like this:
   - `VK_ADD_LAYER_PATH` names `/opt/vulkan/1.4.357.0/x86_64/...`. A riscv64 loader then
@@ -265,7 +265,7 @@ The copy ran slower than in the probe because three jobs fetched the same blobs 
 | OxidANT | `linux-riscv64.yml` | `cargo test --workspace`: 358 tests (local 2 min 52 s) | GPU rendering (skips without an adapter; `RISCV64_GPU_TESTS=1`) |
 | AccelerANTgine | `linux-riscv64.yml` | Debug ctest (commit, compile, FuzzTest unit mode) + `first_fuzz_test` | sanitizers, coverage, TSan build, perf |
 | BeschleunigerBallett | `linux-riscv64.yml` | Debug ctest on every push; `GoldenRender` and `Integration` (GPU, lavapipe) weekly in eleven shards, four path-traced tests in their light variant | sanitizers, coverage |
-| OrchestrANT | `linux-riscv64.yml` | pytest + the arch-specific Cython wheel through `python-ci-linux.yml`'s `arches: riscv64` row with `package-emulated` (the riscv64 image under QEMU, `test` extra): 139 min tests-only on 2026-10-02, the 300-minute budget since 2026-10-03 | static analysis, docs, the `3.14t` leg, the amd64-arm64 app packages |
+| OrchestrANT | `linux-riscv64.yml` | pytest + the arch-specific Cython wheel through `python-ci-linux.yml`'s `arches: riscv64` row with `package-emulated` (the riscv64 image under QEMU, `test` extra): 139 min tests-only on 2026-10-02, the 300-minute budget since 2026-10-03 | static analysis, docs, the `3.15t` leg, the amd64-arm64 app packages |
 | OmniAccelerANT | none | — | waits for Flutter in the riscv64 image |
 
 **Not covered.** A riscv64 *product* build (packages, AppImage) — these lanes test, they do

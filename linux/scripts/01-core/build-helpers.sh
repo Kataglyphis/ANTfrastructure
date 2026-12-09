@@ -115,21 +115,32 @@ append_runtime_accelerator_build_args() {
   append_optional_build_arg "$1" ENABLE_TENSORRT "${ENABLE_TENSORRT:-}"
 }
 
-# <file> <what> <hint> <NAME...>: 0 when a host secret file is private and sets every NAME; otherwise says why and returns 1.
-host_secret_file_ready() {
-  local file="$1" what="$2" hint="$3" name
-  shift 3
-  [ -f "${file}" ] || return 1
+# <file> <NAME...>: 0 when the file is private and sets every NAME; otherwise prints the problem on stdout and returns 1.
+host_secret_file_problem() {
+  local file="$1" name
+  shift
   if [ -n "$(find "${file}" -perm /077 2>/dev/null)" ]; then
-    printf '[WARN] %s: %s is readable by others (chmod 600 it) -- building without it\n' "${what}" "${file}" >&2
+    printf 'is readable by others (chmod 600 it)\n'
     return 1
   fi
   for name in "$@"; do
     if ! grep -q "^${name}=." "${file}"; then
-      printf '[WARN] %s: %s has no %s%s -- building without it\n' "${what}" "${file}" "${name}" "${hint:+ (${hint})}" >&2
+      printf 'has no %s\n' "${name}"
       return 1
     fi
   done
+  return 0
+}
+
+# <file> <what> <hint> <NAME...>: 0 when a host secret file is private and sets every NAME; otherwise says why and returns 1.
+host_secret_file_ready() {
+  local file="$1" what="$2" hint="$3" problem
+  shift 3
+  [ -f "${file}" ] || return 1
+  if ! problem="$(host_secret_file_problem "${file}" "$@")"; then
+    printf '[WARN] %s: %s %s%s -- building without it\n' "${what}" "${file}" "${problem}" "${hint:+ (${hint})}" >&2
+    return 1
+  fi
   return 0
 }
 

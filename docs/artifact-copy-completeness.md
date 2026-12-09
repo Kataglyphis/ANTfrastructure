@@ -118,8 +118,8 @@ happen:
   flutter's own output if that fails, prints the version line, and
   `assert_elf_arch`s `bin/cache/dart-sdk/bin/dart` against
   `dpkg --print-architecture`. Under QEMU on arm64 this costs about 3 minutes
-  (measured 2026-09-03: Dart SDK download + snapshot compile); amd64 ~30 s;
-  riscv64 has no `flutter` and the function is a no-op.
+  (measured 2026-09-03: Dart SDK download + snapshot compile); amd64 ~30 s.
+  On riscv64 the sdk stage has no `flutter` and the function is a no-op. `linux/Dockerfile.flutter` builds that SDK.
 * **The runtime user must own the tree — all of it.** `Dockerfile.torch` runs the
   image as `kataglyphis` (uid 1001) and `flutter` writes into `$FLUTTER_ROOT`
   on every call. With a root-owned SDK the runtime user got
@@ -244,12 +244,12 @@ image sees it — and it reads bytes, not behaviour:
 
 ### What is exempt, and why the arm names the tree
 
-`_RT_TREE_ARCH_EXEMPT` holds two trees. `/opt/android-sdk` is one linux-x86_64 SDK,
+`_RT_TREE_ARCH_EXEMPT` held two trees until the add-on split, and it is empty now. `/opt/android-sdk` was one linux-x86_64 SDK,
 copied unchanged into every image whose `HOST_PAYLOAD` is on (amd64 by default,
 [below](#the-host-payload-stays-with-the-host-that-runs-it)), so its arch says nothing
 about this image either way. `/opt/android` carries the Android target's ABI (`ANDROID_TARGET_ABI`,
-default `arm64-v8a`), not the image's, so `check_android_abi` judges it against the
-ABI the image advertises instead
+default `arm64-v8a`), not the image's, so the add-on's `android_abi_gate` judges it against
+the ABI the image advertises instead
 ([`linux-cross-builds.md` § The Android ABI is a target, not the build host](linux-cross-builds.md#the-android-abi-is-a-target-not-the-build-host)).
 The arm names the **tree**, never an arch — so a newly host-installed tree
 fails by default instead of inheriting somebody's exemption. A tree that is present
@@ -266,7 +266,7 @@ with the gate's own scanner, and the reasons did not all survive.
 | exemption | measured, per image | verdict |
 |---|---|---|
 | `/opt/android-sdk` | the same 40 644-file tree in all three: 582 X86-64, 417 Intel-80386, 414 ARM, 414 AArch64, 33 RISC-V | **KEEP.** Without it arm64 and riscv64 red on 1 446 foreign objects that are the SDK's host toolchain and device libs |
-| `/opt/android` | amd64 37 X86-64, arm64 37 AArch64, riscv64 34 RISC-V — and nothing else | **DELETED.** The reason ("device `.so`, arch says nothing") is false: `arch_android_abi_for` maps each build arch to the ABI with the SAME ELF machine (`amd64→x86_64`, `arm64→arm64-v8a`, `riscv64→riscv64`), and each image carries exactly one ABI directory. The gate asserted it for free — until `ANDROID_TARGET_ABI` stopped following the build arch; `/opt/android` is exempt again, and `check_android_abi` asserts it (above) |
+| `/opt/android` | amd64 37 X86-64, arm64 37 AArch64, riscv64 34 RISC-V — and nothing else | **DELETED.** The reason ("device `.so`, arch says nothing") is false: `arch_android_abi_for` maps each build arch to the ABI with the SAME ELF machine (`amd64→x86_64`, `arm64→arm64-v8a`, `riscv64→riscv64`), and each image carries exactly one ABI directory. The gate asserted it for free — until `ANDROID_TARGET_ABI` stopped following the build arch; `/opt/android` is exempt again, and `android_abi_gate` asserts it (above) |
 | `/opt/vulkan` probed at `/opt/vulkan/active` | `active/` is 122 files, 3 objects, all target. The rest of `/opt/vulkan` on arm64/riscv64 was **1 317 X86-64 + 2 Intel-80386 objects across 33 926 files — 1.8 GB of `x86_64/` plus 3.9 GB of `source/`** | **DELETED 2026-09-05.** The narrowing was hiding a packaging defect, not a legitimate host tree. Both subtrees are pruned before the COPY now and the gate asserts the WHOLE tree on all three arches — [the section below](#the-vulkan-tree-ships-only-what-the-image-runs) |
 | the cross-payload filter (`/lib/rustlib/`, `/lib/clang/`, `/lib/gcc/`, `gcc-*/​<triple>/`) | on amd64 it hides exactly the target payload: rustup's AArch64+RISC-V `libstd`, gcc's per-triple crt objects, clang's i386 multilib runtimes. On the foreign images it hides only own-arch objects | **KEEP.** It also does **not** hide the five X86-64 `libLLVM`/`libclang` in `/usr/local/llvm-target` on either foreign arch, which is how the frozen count of 5 was confirmed exact |
 | the DSP-payload filter (`hexagon-v<nn>/`) | on arm64 `onnxruntime-cpu/lib/` holds 107 QDSP6 objects, QNN's HTP skeletons (2026-11-06) | **KEEP.** The DSP runs them, the image's loader never maps them; a QDSP6 object outside those dirs is still named ([qnn-linux.md](qnn-linux.md#the-hexagon-skeletons-are-dsp-payload)) |
@@ -334,14 +334,14 @@ arm64 child's 10.11 GB and of riscv64's 8.51 GB. None of it runs on those arches
 |---|---|
 | `/opt/android-sdk` (1 816 MB) | `adb`, `aapt2` and the NDK's only prebuilt toolchain are linux-x86_64 ([why](linux-cross-builds.md#android-sdk-environment-in-the-runtime-image)) |
 | `/opt/android` (850 MB) | arm64-v8a libraries for an Android app, which only that NDK links |
-| `/usr/local/rustup` (745 MB) | the cross builder's x86_64 toolchain, deleted again one layer later by `ensure_native_rust_toolchain` ([why](failure-modes.md#the-copied-rust-toolchain-is-the-builders-arch)) |
+| `/usr/local/rustup` (745 MB) | the cross builder's x86_64 toolchain, deleted again one layer later by `ensure_native_rust_toolchain` ([why](linux-cross-failures.md#the-copied-rust-toolchain-is-the-builders-arch)) |
 
 `prune-host-payload.sh` runs in `Dockerfile.package`'s `artifact-source` stage, ahead of
 the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
 
-* empties `/opt/android-sdk` and `/opt/android`, and writes
+* empties `/opt/android-sdk` and `/opt/android`, and on amd64 writes
   `/opt/android/.android-payload-off`, the marker `smoke-android.sh`, the emulator
-  installer and the contract gate already read. A marker the android stage wrote on a
+  installer and the contract gate already read. arm64 and riscv64 write none. A marker the android stage wrote on a
   non-amd64 build host is kept as it is.
 * empties `/usr/local/rustup`, and `/usr/local/cargo` but its `registry`, when the
   toolchain is not the target's. That is `ensure_native_rust_toolchain`'s own rule, one
@@ -350,8 +350,8 @@ the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
   toolchain, and amd64's, stays.
 
 The directories stay, so the COPYs, this page's manifest and the ARCH-PARITY table are
-unchanged. The package stage sets `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
-root variables to empty and appends nothing to `PATH`, the way `CHROME_EXECUTABLE` is empty
+unchanged. Until the add-on split, the package stage set `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
+root variables to empty. It appended nothing to `PATH`, the way `CHROME_EXECUTABLE` is empty
 on riscv64. `ANDROID_TARGET_ABI` stays: it is a pin, not a path.
 
 `runtime_host_payload` (`01-core/runtime-build-fns.sh`) passes `HOST_PAYLOAD` per arch.
@@ -374,8 +374,8 @@ chain publishes it.
 
 What holds it: `test-host-payload.sh` (the prune on fixture trees, its place in the
 Dockerfile, the per-arch resolver), the contract row `android-home`, which skips a
-payload-off image and fails one that still sets `ANDROID_HOME`, and `check_android_abi`,
-which skips it and fails one whose `/opt/android` still carries objects.
+payload-off image and fails one that still sets `ANDROID_HOME`. Since the add-on split, the add-on's
+`android_abi_gate` fails one whose `/opt/android` still carries objects.
 
 ### The llvm-target prefix fills what it needs, and nothing else
 
@@ -525,7 +525,7 @@ the image user, with `--network none`**: on amd64/arm64 `flutter --version`
 must report `FLUTTER_VERSION` from `versions.env`, and the cached
 `dart-sdk/bin/dart` must have the target arch's ELF machine (an x86-64 dart in
 the arm64 image would execute natively on this host and pass a run-only
-check); on riscv64 flutter must be honestly absent. The static gate proves the
+check). On riscv64, flutter must be the `FLUTTER_RISCV64_MAIN_COMMIT` checkout, with a RISC-V dart. The static gate proves the
 COPY is wired; the smoke proves the result actually runs in the image,
 offline. Both are needed — the gate cannot execute the binary, and the smoke
 needs a built image.

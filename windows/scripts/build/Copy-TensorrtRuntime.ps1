@@ -27,7 +27,7 @@ $dlls = @(foreach ($dir in 'bin', 'lib') {
         Get-ChildItem -LiteralPath (Join-Path $sdk $dir) -Filter '*.dll' -File -ErrorAction SilentlyContinue
     })
 if ($dlls.Count -eq 0) {
-    Write-Host "TensorRT: no runtime DLLs under '$sdk' -> nothing ships (no zip staged)."
+    Write-Host "TensorRT: no runtime DLLs under '$sdk' -> nothing ships."
     return
 }
 $major = @($dlls | ForEach-Object { if ($_.Name -match '^nvinfer_(\d+)\.dll$') { [int]$Matches[1] } } | Sort-Object -Descending)
