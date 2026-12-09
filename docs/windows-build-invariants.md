@@ -417,8 +417,8 @@ Do not regress any of these:
   [§ An ORT under another name](onnxruntime-single-source.md#an-ort-under-another-name).
 - **Section 19's crate-env row and section 21's DirectML and chain-wheel checks** run on
   every amd64 lane, with no lane condition above them.
-- **`WindowsOnnx.Common` refuses NuGet ORT**, and the WebGPU EP is built in-tree, never
-  installed as a plugin wheel.
+- **`WindowsOnnx.Common` refuses NuGet ORT**, and the WebGPU EP is the static plugin in the chain
+  onnxruntime.dll, never installed as a plugin wheel.
 - **Renaming a gate function** means updating `F11_GATE_CALLS` in
   `linux/scripts/verify-critical-fixes.sh` in the same change. fix11 also greps this
   heading verbatim, so do not reword it.

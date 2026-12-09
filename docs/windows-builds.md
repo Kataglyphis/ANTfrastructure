@@ -1300,7 +1300,7 @@ stage.
 through `subprojects/vpx.wrap`'s `[provide]`. Wrap provisioning deletes each git wrap it extracts, so `auto`
 skipped the plugin silently. `Install-GstVpxWrap` replaces the wrap with a hash-pinned wrap-file
 (`LIBVPX_MESON_COMMIT`, `LIBVPX_MESON_SHA256` in `tool-pins.env`; the bump sweep moves both when
-`GSTREAMER_VERSION` moves: [what one call does not move](dependency-updates.md#what-one-call-does-not-move)), and
+`GSTREAMER_VERSION` moves: [what one call does not move](dependency-pins-and-lockfiles.md#what-one-call-does-not-move)), and
 `-Dvpx:default_library=static` answers the port's refusal of a shared build off ELF and Darwin.
 `002-libvpx-clangcl-simd-flags.patch` keeps the per-file SIMD flags under clang-cl; without it SSSE3 and SSE4.1 files fail with
 `always_inline function ... requires target feature`.
@@ -1849,7 +1849,7 @@ the driver.
 #### `Build-OnnxFromSource.ps1`
 
 Ninja+clang-cl build with build.ninja patching and VsDevCmd wrapper (§ ONNX Runtime). On the rocm
-spike it also builds the in-tree WebGPU EP
+spike it also builds the WebGPU static plugin into the chain ORT
 ([`windows-rocm.md` § ONNX Runtime WebGPU EP](windows-rocm.md#onnx-runtime-webgpu-ep-rocm-lane-spike)).
 
 #### `Build-OnnxGenaiFromSource.ps1`

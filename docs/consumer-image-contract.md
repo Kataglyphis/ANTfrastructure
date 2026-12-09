@@ -1282,7 +1282,7 @@ check. The prebuilt BtbN fallback (`FFMPEG_ALLOW_PREBUILT=1`) writes no offer, s
 FFmpeg's archive is pinned on both lanes. Each hashes the tag's GitHub archive by its decompressed stream against
 `FFMPEG_SHA256`, because GitHub may re-gzip the same tar. Linux's git fallback must land on `FFMPEG_TAG_COMMIT`.
 Renovate moves the tag and `spec_ffmpeg_tag_commit` the other two
-([what one call moves](dependency-updates.md#what-one-call-does-not-move)).
+([what one call moves](dependency-pins-and-lockfiles.md#what-one-call-does-not-move)).
 Whether GPL parts may sit beside the MSVC runtime is still open.
 
 A package that carries the DLLs carries the texts and the offer, and its release the archives.

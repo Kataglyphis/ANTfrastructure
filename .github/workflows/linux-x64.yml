@@ -38,7 +38,7 @@ jobs:
       # The runner image ships no pytest, and without it every mutation baseline fails unmutated.
       - name: Install pytest (mutation-gate baselines)
         run: pip install --quiet pytest
-      # Unpinned runner convenience, owned by no image: docs/dependency-updates.md#what-this-costs
+      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         run: pip install --quiet pyyaml
       - name: Verify locked compatibility exports
