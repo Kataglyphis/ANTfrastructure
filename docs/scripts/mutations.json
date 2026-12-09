@@ -850,8 +850,8 @@
  {
   "id": "shellcheck.extensionless-arm",
   "target": "linux/scripts/lint-shell.sh",
-  "find": "    *)\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
-  "replace": "    *)\n      continue\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "find": "    *)\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "replace": "    *)\n      continue\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "without the extension-less arm the live commit hook is linted by nothing, and the scan reports 'no shell scripts to check' -- a miss that looks like a pass"
  },
@@ -1285,7 +1285,7 @@
   "find": "            if m.group(\"sec\") in have:\n                continue",
   "replace": "            if True:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "a bare (\u00a7 1a) pointing at no section must be caught, not merely counted"
+  "why": "a bare (§ 1a) pointing at no section must be caught, not merely counted"
  },
  {
   "id": "doc-links.git-free-floor",
@@ -3010,7 +3010,7 @@
  {
   "id": "pre-commit.fast-tier-aborts",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED \u2014 fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
+  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED — fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
   "replace": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || true",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "a failing fast gate must REFUSE the commit, not print and continue"
@@ -3626,7 +3626,7 @@
  {
   "id": "pre-commit.pinned-shellcheck-or-refuse",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck \u2014 see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
+  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck — see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
   "replace": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || _sc_bin=shellcheck",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "with no pinned binary the hook must REFUSE; falling back to whatever shellcheck PATH offers lints the commit against an unknown version and calls it green"
@@ -4057,33 +4057,33 @@
  },
  {
   "id": "android-env.home-unset",
-  "target": "linux/Dockerfile.package",
-  "find": "ENV ANDROID_HOME=${ANDROID_PAYLOAD_ON:+/opt/android-sdk} \\\n    ANDROID_SDK_ROOT=${ANDROID_PAYLOAD_ON:+/opt/android-sdk}",
-  "replace": "ENV ANDROID_SDK_ROOT=${ANDROID_PAYLOAD_ON:+/opt/android-sdk}",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "ENV ANDROID_HOME=/opt/android-sdk \\\n    ANDROID_SDK_ROOT=/opt/android-sdk",
+  "replace": "ENV ANDROID_SDK_ROOT=/opt/android-sdk",
   "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
   "why": "the shipped defect exactly: the SDK is in the image and nothing advertises it, so flutter reports '[!] No Android SDK found' three steps from the visible error"
  },
  {
   "id": "android-env.path-fronted",
-  "target": "linux/Dockerfile.package",
-  "find": "ENV PATH=\"${PATH}${ANDROID_HOME:+:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools}\"",
-  "replace": "ENV PATH=\"${ANDROID_HOME:+${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:}${PATH}\"",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "ENV PATH=\"${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools\"",
+  "replace": "ENV PATH=\"${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}\"",
   "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
   "why": "platform-tools ships its own mke2fs/make_f2fs/sqlite3; fronting PATH with it shadows /usr/sbin/mke2fs on all three arches with an x86-64 binary"
  },
  {
   "id": "android-env.build-tools-on-path",
-  "target": "linux/Dockerfile.package",
-  "find": "ENV PATH=\"${PATH}${ANDROID_HOME:+:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools}\"",
-  "replace": "ENV PATH=\"${PATH}${ANDROID_HOME:+:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS}}\"",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "ENV PATH=\"${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools\"",
+  "replace": "ENV PATH=\"${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS}\"",
   "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
   "why": "build-tools/36.0.0 carries a renderscript-era lld; on a compiler image that name must keep resolving to /usr/bin/lld"
  },
  {
   "id": "android-env.root-not-copied",
-  "target": "linux/Dockerfile.package",
-  "find": "COPY --link --from=artifact-source /opt/android-sdk /opt/android-sdk",
-  "replace": "COPY --link --from=artifact-source /opt/android /opt/android-sdk-unused",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk",
+  "replace": "COPY --link --from=android-payload /opt/android /opt/android-sdk-unused",
   "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
   "why": "ANDROID_HOME must name a tree this Dockerfile actually stages; an ENV pointing at a path no COPY creates is the lie class the repo keeps re-fixing"
  },
@@ -4422,14 +4422,6 @@
   "replace": "_disk_guard_reclaim_begin() {\n  :",
   "test": "bash linux/scripts/tests/test-disk-guard.sh",
   "why": "the episode owner must actually restore the credit; an empty body makes both call sites decorative"
- },
- {
-  "id": "tree-arch.android-exempt-is-handed-over",
-  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "_RT_TREE_ARCH_EXEMPT=\"/opt/android-sdk /opt/android\"",
-  "replace": "_RT_TREE_ARCH_EXEMPT=\"/opt/android-sdk\"",
-  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "/opt/android leaves tree-arch because an Android payload's arch is the ANDROID target's, never the image's -- arm64-v8a is legitimately AArch64 inside the amd64 image. Putting it back asks the wrong question and reds every lane; the tree is not unasserted, check_android_abi judges it against the ABI the image advertises, which is stricter than 'matches the image'"
  },
  {
   "id": "tree-arch.machine-label-one-word",
@@ -5106,8 +5098,8 @@
  {
   "id": "arg-consistency.gcc-literal-drift-fatal",
   "target": "linux/scripts/01-core/verify-arg-consistency.sh",
-  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
-  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"",
+  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
+  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"",
   "test": "bash linux/scripts/tests/test-arg-consistency.sh",
   "why": "these ~25 sites all name the same /opt/gcc-<ver> toolchain, so unlike the generic scan there is no legitimate divergence to be advisory about"
  },
@@ -5429,7 +5421,7 @@
   "find": "            if SECTION_SIGN in line:\n                continue",
   "replace": "            if False:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "`page.md \u00a7 Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
+  "why": "`page.md § Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
  },
  {
   "id": "doc-links.header-stale-row",
@@ -11990,8 +11982,8 @@
  {
   "id": "mutations.ci-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      - name: Mutation gate,",
-  "replace": "      - name: Mutation gate,",
+  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
+  "replace": "      # Pinned by hash:",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "without pytest and PyYAML the baselines fail unmutated and every entry under them reads vacuous (2026-09-07)"
  },
@@ -15117,8 +15109,8 @@
  },
  {
   "id": "wheels.staged-sysconfigdata-wins",
-  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
-  "find": "    dir=\"$(cross_target_sysconfigdata_dir \"${target_triplet}\" \"${stage_root}\" || true)\"\n",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  dir=\"$(cross_target_sysconfigdata_dir \"${target_triplet}\" \"${stage_root}\" || true)\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-wheelhouse-sysconfig-env.sh",
   "why": "the staged target's own sysconfigdata must win over the one synthesised from the pinned interpreter (CON114)"
@@ -15369,7 +15361,7 @@
   "find": "  } > \"${payload}/${ANDROID_PAYLOAD_OFF_MARKER}\"",
   "replace": "  } > /dev/null",
   "test": "bash linux/scripts/tests/test-host-payload.sh",
-  "why": "smoke-android.sh, the emulator installer and the contract gate read the marker; an emptied /opt/android without it reads as a lost SDK, and the arm64 smoke goes red on its own pruning"
+  "why": "smoke-android.sh, the emulator installer and the contract gate read the marker; an emptied /opt/android without it reads as a lost SDK, and the amd64 smoke goes red on its own pruning"
  },
  {
   "id": "packaging.host-payload-runs-before-the-copies",
@@ -15378,14 +15370,6 @@
   "replace": "    true",
   "test": "bash linux/scripts/tests/test-host-payload.sh",
   "why": "a prune that no stage runs saves nothing; it must run in artifact-source before the four COPYs, since after them the 3.4 GB are already layers of every arm64 and riscv64 image"
- },
- {
-  "id": "packaging.host-payload-env-follows-the-payload",
-  "target": "linux/Dockerfile.package",
-  "find": "ARG ANDROID_PAYLOAD_ON=${HOST_PAYLOAD/off/}",
-  "replace": "ARG ANDROID_PAYLOAD_ON=on",
-  "test": "bash linux/scripts/tests/test-host-payload.sh",
-  "why": "an arm64 image with an emptied /opt/android-sdk would still advertise ANDROID_HOME, the 'No Android SDK found' class the contract row exists for"
  },
  {
   "id": "packaging.host-payload-amd64-alone-by-default",
@@ -15413,19 +15397,11 @@
  },
  {
   "id": "packaging.host-payload-abi-off-marker-honest",
-  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "      elif [ \"${total}\" -gt 0 ]; then\n        fail \"/opt/android/.android-payload-off says",
-  "replace": "      elif false; then\n        fail \"/opt/android/.android-payload-off says",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "test ! -e \"${ANDROID_PAYLOAD_DIR}/.android-payload-off\"",
+  "replace": "true",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "the ABI gate skips a payload-off image, so a marker left over a real payload would skip the one gate that judges /opt/android"
- },
- {
-  "id": "packaging.host-payload-amd64-must-carry",
-  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "      if [ \"${target_arch}\" = amd64 ]; then\n        fail \"the amd64 image carries no Android payload",
-  "replace": "      if false; then\n        fail \"the amd64 image carries no Android payload",
-  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "a HOST_PAYLOAD_ARCHES without amd64 would publish an amd64 image with every Android gate skipped, and the Android lane breaks after the publish"
+  "why": "the add-on carries the Android stack, so a payload-off marker in it would lie, and the row that refuses it would pass vacuously"
  },
  {
   "id": "packaging.host-payload-chain-checks-early",
@@ -15913,7 +15889,7 @@
   "find": "    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head",
   "replace": "    return head",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
-  "why": "Linux x64 \u00b7 mutation gates is labelled by what it does, not where"
+  "why": "Linux x64 · mutation gates is labelled by what it does, not where"
  },
  {
   "id": "lint-gates.readme-badges-table-build-tail-dropped",
@@ -16910,8 +16886,8 @@
  {
   "id": "docs-site.publish-no-tolerance",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      - name: \ud83d\udcc2 Sync files to domain\n",
-  "replace": "      - name: \ud83d\udcc2 Sync files to domain\n        continue-on-error: true\n",
+  "find": "      - name: 📂 Sync files to domain\n",
+  "replace": "      - name: 📂 Sync files to domain\n        continue-on-error: true\n",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a publish that may fail is a site that stops updating while the lane stays green"
  },
@@ -34675,7 +34651,7 @@
  {
   "id": "packaging.gpu-receipt-windows-device-names",
   "target": "shared/python/gpu_artifact_receipt.py",
-  "find": "for digit in \"\u00b9\u00b2\u00b3\"",
+  "find": "for digit in \"¹²³\"",
   "replace": "for digit in \"\"",
   "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
   "why": "Windows COM and LPT aliases with superscript digits must not be accepted as portable names"
@@ -63741,7 +63717,7 @@
   "find": "assert invocation['GPU_layers_matched'] == parent['matched_GPU_layers_and_diffIDs'], 'NVIDIA Android GPU coverage differs'",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
-  "why": "The Android profile retains the Media receipt\u2019s matched GPU ancestry."
+  "why": "The Android profile retains the Media receipt’s matched GPU ancestry."
  },
  {
   "id": "compiler-llvm-tools.nvidia-android-disk",
@@ -75506,7 +75482,7 @@
  {
   "id": "packaging.esp-addon-arch-refused",
   "target": "linux/scripts/build-addon-image.sh",
-  "find": "      amd64|arm64) ;;",
+  "find": "      esp:amd64|esp:arm64|android:amd64) ;;",
   "replace": "      *) ;;",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "esp-rs publishes Linux builds for amd64 and arm64 only; another arch fails inside the install step, after hours."
@@ -76074,7 +76050,7 @@
  {
   "id": "python.report-uv-literal-minor",
   "target": "linux/scripts/quality_report_tree.py",
-  "find": "return re.search(r\"^PYTHON_VERSION=(\\d+\\.\\d+)\\.\", f.read(), re.M).group(1)",
+  "find": "return pin.group(1)",
   "replace": "return \"3.14\"",
   "test": "bash linux/scripts/tests/test-python-types.sh",
   "why": "the report's uv count reads the versions.env minor, not a literal"
@@ -76166,5 +76142,98 @@
   "replace": "        docker-images: true\n",
   "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
   "why": "the fast cleanup keeps its settings: the prune stays with the full cleanup"
+ },
+ {
+  "id": "lib.genai-rust-floor-setter-off",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "if ($genaiRustFloor) { [Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFloor) }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "llguidance's crates ship inside the GenAI DLL, so they take the lane's Rust floor (CON265)"
+ },
+ {
+  "id": "lib.genai-rust-floor-not-restored",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "[Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFlagsBefore)\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "the Rust floor must not leak past the GenAI build into later cargo calls (CON265)"
+ },
+ {
+  "id": "probe.genai-llguidance-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_genai_llguidance_absent \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "the runtime smoke must refuse a shared llguidance in the GenAI install"
+ },
+ {
+  "id": "probe.genai-llguidance-verdict",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  elif [ -n \"${shared}\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "a GenAI install that ships a shared llguidance must go red, since GenAI links it statically"
+ },
+ {
+  "id": "packaging.android-addon-arch-refused",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      android:*) err \"[android] the Android SDK and NDK run on linux-x86_64 only, not ${arch}\" ;;",
+  "replace": "      android:*) ;;",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "The Android SDK and NDK run on linux-x86_64 only; an arm64 add-on would plan a payload the host cannot run, and fail after hours."
+ },
+ {
+  "id": "packaging.android-addon-smoke-runtime-user",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "USER kataglyphis\nRUN bash /tmp/smoke/smoke-android-image.sh",
+  "replace": "USER root\nRUN bash /tmp/smoke/smoke-android-image.sh",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "The Android smoke must prove that uid 1001 can run the Android tools, as an Android lane runs them."
+ },
+ {
+  "id": "fuzztest-run.duration-pattern",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "[[ \"${duration}\" =~ ^[0-9]+[smh]$ ]]",
+  "replace": "[[ \"${duration}\" =~ ^[0-9]+[smhd]?$ ]]",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "FuzzTest's --fuzz_for takes s, m or h; a bare number or a day count must stop before a 3-hour build.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.finding-fails",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "--fuzz=\"${target}\" --fuzz_for=\"${duration}\" || failed+=(\"${target}\")",
+  "replace": "--fuzz=\"${target}\" --fuzz_for=\"${duration}\" || true",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "A finding must fail the run, or a release passes the fuzz gate with a crash in it.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.per-target-corpus",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "FUZZTEST_TESTSUITE_IN_DIR=\"${corpus}/${target}\" FUZZTEST_TESTSUITE_OUT_DIR=\"${corpus}/${target}\"",
+  "replace": "FUZZTEST_TESTSUITE_IN_DIR=\"${corpus}\" FUZZTEST_TESTSUITE_OUT_DIR=\"${corpus}\"",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "Targets take different input types; one shared corpus feeds each target the others' inputs.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.minimise",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "    minimize_corpus \"${target}\" \"${corpus}/${target}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "Without minimising, the cached corpus grows with run time instead of coverage.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.caller-reproducers-win",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "FUZZTEST_REPRODUCERS_OUT_DIR=\"${FUZZTEST_REPRODUCERS_OUT_DIR:-$(cd \"${reproducers}\" && pwd)}\"",
+  "replace": "FUZZTEST_REPRODUCERS_OUT_DIR=\"$(cd \"${reproducers}\" && pwd)\"",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "A caller that sets its own reproducer directory must find the finding there.",
+  "timeout": 45
  }
 ]

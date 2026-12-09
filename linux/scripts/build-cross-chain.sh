@@ -185,6 +185,7 @@ run_runtime_stage() {
   _chain_disk_watch_stop
   [ "${_rt_rc}" -ne 0 ] || _chain_slim_image || _rt_rc=$?
   [ "${_rt_rc}" -ne 0 ] || _chain_esp_image || _rt_rc=$?
+  [ "${_rt_rc}" -ne 0 ] || _chain_android_image || _rt_rc=$?
   return "${_rt_rc}"
 }
 
@@ -204,6 +205,7 @@ _chain_addon_image() {
 
 _chain_slim_image() { _chain_addon_image slim CROSS_SLIM_IMAGE --arches "${TARGET_ARCHES}"; }
 _chain_esp_image() { _chain_addon_image esp CROSS_ESP_IMAGE; }
+_chain_android_image() { _chain_addon_image android CROSS_ANDROID_IMAGE; }
 
 # Defined once: bash functions are global, so redefining one in the stage loop races live workers.
 _cross_per_arch_build() {

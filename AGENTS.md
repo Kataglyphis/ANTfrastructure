@@ -467,7 +467,7 @@ Rules link their pages.
   and never `curl | sh`. Two named exceptions: a git source pinned by its full commit (`<NAME>_COMMIT`,
   checked after checkout, [rule](docs/dependency-updates.md#version-bumping-as-agentsmd-carried-it)), and the
   riscv64 Flutter engine ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
-- Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`.
+- Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`, except Android, which ships as the `:latest-android` add-on ([tag naming](docs/overview.md#tag-naming)).
 - Read the call site before you escalate a miss from `install_target_packages`: a guarded miss is
   information, an unguarded one a missing library.
 - Our source-built prefixes must win the include path: put `-I${PREFIX}/include` ahead of the
@@ -589,9 +589,6 @@ The rules; the mechanism is documented once in
   branch tip for local work, fast-forward only, third-party submodules included unless
   `--owned-only`, and commits no gitlink:
   [`adopting-in-a-new-project.md` § Putting every checkout on its branch](docs/adopting-in-a-new-project.md#putting-every-checkout-on-its-branch).
-
-What `--platform=local` cannot do, why `--enabled-managers` is not enough, which git must run the
-apply half, and what a stale lockfile does: [`dependency-updates.md`](docs/dependency-updates.md).
 
 ## Common Failure Modes
 

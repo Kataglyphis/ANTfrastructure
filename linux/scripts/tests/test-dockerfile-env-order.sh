@@ -8,7 +8,7 @@ declare REPO_ROOT
 t_fixture_workspace_init '' REPO_ROOT
 GATE="${REPO_ROOT}/linux/scripts/verify_dockerfile_env_order.py"
 LINTER="${REPO_ROOT}/linux/scripts/lint-dockerfiles.sh"
-PKG="${REPO_ROOT}/linux/Dockerfile.package"
+ADDON="${REPO_ROOT}/linux/Dockerfile.android-addon"
 PY="${PREFLIGHT_PYTHON:-python3}"
 
 _fixture() {
@@ -96,22 +96,21 @@ t_assert_ok test "${#_all[@]}" -ge 20
 t_assert_ok "${PY}" "${GATE}" "${_all[@]}"
 
 # The smoke checks ANDROID_HOME in the built image; only this can check the Dockerfile sets it.
-t_case "Dockerfile.package advertises ANDROID_HOME and ANDROID_SDK_ROOT"
-# Empty only where HOST_PAYLOAD=off prunes the SDK (test-host-payload.sh).
-t_assert_ok grep -qE '^ENV ANDROID_HOME=\$\{ANDROID_PAYLOAD_ON:\+/opt/android-sdk\} ' "${PKG}"
-t_assert_ok grep -qE '^ +ANDROID_SDK_ROOT=\$\{ANDROID_PAYLOAD_ON:\+/opt/android-sdk\}$' "${PKG}"
+t_case "Dockerfile.android-addon advertises ANDROID_HOME and ANDROID_SDK_ROOT"
+t_assert_ok grep -qE '^ENV ANDROID_HOME=/opt/android-sdk \\$' "${ADDON}"
+t_assert_ok grep -qE '^    ANDROID_SDK_ROOT=/opt/android-sdk \\$' "${ADDON}"
 
 t_case "the advertised root is a tree this Dockerfile actually copies in"
-t_assert_ok grep -qE '^COPY .*--from=artifact-source /opt/android-sdk /opt/android-sdk$' "${PKG}"
+t_assert_ok grep -qE '^COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk$' "${ADDON}"
 
 t_case "the android PATH entries are APPENDED, never fronted"
-_p="$(grep -E '^ENV PATH="\$\{PATH\}.*ANDROID_HOME' "${PKG}")"
+_p="$(grep -E '^ENV PATH="\$\{PATH\}.*ANDROID_HOME' "${ADDON}")"
 t_assert_contains "${_p}" '${ANDROID_HOME}/cmdline-tools/latest/bin'
 t_assert_contains "${_p}" '${ANDROID_HOME}/platform-tools'
 t_assert_eq 'ENV PATH="${PATH}' "$(printf '%s' "${_p}" | cut -c1-17)"
 
 t_case "build-tools stays off PATH: it ships an lld that would front /usr/bin/lld"
-t_assert_fails grep -q 'ANDROID_HOME}/build-tools' "${PKG}"
+t_assert_fails grep -q 'ANDROID_HOME}/build-tools' "${ADDON}"
 
 # --root, as for lint-shell.sh, lint-python.sh and lint-workflows.sh: in a consumer the default root is the hub.
 # shellcheck source=linux/scripts/tests/lint-consumer-fixture.sh

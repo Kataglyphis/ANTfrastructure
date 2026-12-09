@@ -35,6 +35,15 @@
   how much later a job starts, until a CI run measures it. The mutation gate bites the 13 entries this change
   adds or moves. Gates green: doc prose, doc links, doc dupes, code dupes, readme length, gate registry. Not
   run here: workflow lint, because actionlint is not in the family image.
+## 2026-12-09 — The DL3022 ignore for the engine store COPY (develop red, preflight)
+
+- `linux/Dockerfile.package` puts `# hadolint ignore=DL3022` above the `FLUTTER_ENGINE_FROM` COPY: the stage is an ARG, which hadolint cannot resolve (its default, `flutter-engine-none`, is defined above). A comment only, so the build is unchanged; `dockerfile-lint` passes.
+- The reviewed-bytes pin for `linux/Dockerfile.package` in `linux/scripts/local-proof/gpu_source_profile.py` follows the change; the owner approved the new value on 2026-12-09.
+
+## 2026-12-09 — The reviewed hash of `Dockerfile.package` follows the Android add-on (CON342)
+
+- `Dockerfile.package` lost its Android block when the stack moved to `:latest-android`. The reviewed-bytes table in
+  `gpu_source_profile.py` takes the new hash, so `test-gpu-source-profile.sh` is green on develop again.
 
 ## 2026-12-09 — The preflight and mutation jobs run under the pinned Python (follow-up to #651)
 
@@ -89,12 +98,20 @@
 - The cap of the shared S3 level (`CAP_GB`) goes from 100 to 300 GiB, with the bucket quota at 310 GiB and the layout capacity above it. The VPS has about 130 GB free, so the free-space floor (`MIN_FREE_GB` 25) bounds the bucket before the cap does. Owner step on the VPS: [README § 4](linux/sccache-s3/README.md#4-the-size-cap).
 - The ORT Web probe asks `requestAdapter()` a second time when the first call finds no adapter. A fresh page's first call answers `null`, which sent the host to the CPU. `test-ort-web-loader-chrome.sh` went from 6 of 29 assertions failing to 29 of 29 on the host.
 - `test-header-discovery.sh` pins `LC_ALL=C` (C collation), so its golden receipts hold under any locale (`1d6fd7ebb`).
+- The secret scan without network, per image arch: [`docs/gitleaks-offline-evaluation.md`](docs/gitleaks-offline-evaluation.md) (CON222). riscv64 has no gitleaks and no pinned asset, so `lint-secrets.sh` refuses to run there; the contract line that said it bootstraps online is corrected.
 - The five backend repair pins in `gpu_source_profile.py` match the live bytes, and their production-hash test binds each pin to its file (`c137bb9c6`).
 - `bench-torch-cpu.py` refuses a 1-minute load above 1.0; it was 0.5. Its guard test asserts the ceiling (`2b7c04a41`).
 - `gpu_source_profile_tests.py` drops the `json` import that ruff F401 flagged on develop (`f7df03ece`).
+- The runtime smoke refuses a shared `libllguidance*` in the GenAI install: `check_genai_llguidance_absent` (`check-ort-runtime.sh`) runs after the run-path check, and `test-genai-llguidance-absent.sh` covers it. A chain build proves the shipped install (CON328).
+
+- CON265: GenAI's llguidance crates take the Windows x64 Rust floor (`-C target-cpu=x86-64-v3` through the target-scoped `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`), as gst-plugins-rs does. Not built.
+- CON265: LiteRT-LM's Rust crates take the amd64 floor through rules_rust's `--@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3` in the target configuration (owner decision 2026-12-09). Not built.
+- CON229: the gst-plugins-rs cargo build takes the cache wrapper (`RUSTC_WRAPPER`, `CARGO_INCREMENTAL=0`) with the real clang-cl in CC and CXX, as the other Rust builds do (owner decision 2026-12-09). The cdylibs stay uncached. Not built.
 - `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
 - The validation rule: checks run in the family image or on this host before a GitHub runner is
   awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
+- TVM's cross sysconfig export uses the wheelhouse's copy-and-synthesise helper, `cross_target_sysconfig_export`, in its own dir under `tvm_dir`; the staged stdlib no longer shadows the pinned interpreter's on `PYTHONPATH` (CON146).
+
 - CON194, local proof in the family images, no source change: the two CON194 suites pass in `:latest`, and
   `python-relocate.py scrub` on a copy of a real uv-managed python-build-standalone 3.15.2 tree drops
   `/tools/deps/lib` from both TCL libraries. The fresh-bundle proof waits for the next image rebuild.
@@ -277,6 +294,21 @@
 - The owner's answer in the prompts governs: WebKit is out, Firefox stays. This reverses the WebKit part of PR #608.
 - The installer, its test, `PLAYWRIGHT_WEBKIT_*` in `tool-pins.env`, the `playwright` contract probe and `flutter_capture_console_errors.py --engine webkit` drop WebKit. A caller that passes `--engine webkit` now fails at argument parsing.
 - Not proved in an image yet: the next chain's `OK playwright` on amd64 and arm64.
+
+## 2026-12-08 — The Android gates leave `:latest` (CON342)
+
+- `smoke-runtime-image.sh` no longer runs the Android ABI gate, and `_RT_TREE_ARCH_EXEMPT` is empty. The ABI gate, its table and its probe are `android_abi_gate` in `smoke-android-image.sh`, which runs in `:latest-android`.
+- `runtime-consumer-contract.sh` skips the Android rows on `:latest`: `android-payload-off` reads `yes` where `/opt/android` is absent. Its flet probe no longer reads `/opt/android`; the flet prerequisites are checked in `smoke-android-image.sh`.
+- The consumer contract, `linux-cross-builds.md` and `artifact-copy-completeness.md` name the add-on for the Android SDK, emulator and flet rows.
+- `runtime-artifacts.manifest` lists no Android tree, since the package stage copies none. The tests pinning the old gates now pin the add-on's.
+
+## 2026-12-08 — The Android stack moves to the add-on `:latest-android` (CON342)
+
+- `Dockerfile.package` no longer copies `/opt/android-sdk` or `/opt/android`, and no longer runs the Android emulator or flet's Android build. `Dockerfile.android-addon` installs them FROM the published `:latest`, amd64 only.
+- `build-addon-image.sh --addon android` pins the chain's `cross-android-amd64` artifact and gates it with `smoke-android-image.sh` as uid 1001. `CROSS_ANDROID_IMAGE=1` builds it in the chain, opt-in. `test-addon-image.sh` passes 12 assertions.
+- The lanes that read the Android stack from `:latest`, and the switch to `:latest-android`, are listed in [docs/addon-images.md](docs/addon-images.md#migration-the-lanes-that-read-the-android-stack-from-latest).
+- Not proved in an image yet: the chain run that publishes `:latest-android`, and the chain's smoke gates that still read `/opt/android` from `:latest`.
+- `prune-host-payload.sh` writes no payload-off marker on arm64 or riscv64 (owner decision, CON342). amd64 still writes it.
 
 ## 2026-12-08 — The ESP toolchains move to the add-on `:latest-esp` (CON309)
 
@@ -1109,3 +1141,17 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
   twins. The apply had moved only the pyproject copy of `ty`, and `python-static` refused the
   split pair. `test-renovate-annotations.sh` fails any quality dependency that is gated on one
   side only.
+
+## 2026-12-06 — One FuzzTest setup for the C++ consumers
+
+- `cmake/KataglyphisFuzzTest.cmake`: AccelerANTgine and BeschleunigerBallett build FuzzTest, its
+  options (`KATAGLYPHIS_FUZZING_MODE`, `KATAGLYPHIS_RELEASE_TESTS`) and one ctest-registered fuzz
+  suite the same way. Neither abseil workaround (A's header overlay, BB's force-include) is needed at
+  FuzzTest `main` + abseil `20260817.0`; the tree's ASan now goes onto abseil and FuzzTest. Consumers
+  track FuzzTest `main`: `release_2026-06-29` reads an empty `std::vector<uint8_t>` corpus entry past its
+  buffer in fuzzing mode (fixed upstream in `39e5d58`).
+- `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the
+  coverage-guided tree from a kept, minimised corpus (from AccelerANTgine's `ci-fuzz.sh`).
+- `cmake/GTestDiscovery.cmake`: the clang-cl `add_test` fallback set `ENVIRONMENT "PATH=a;b"`, which
+  CMake split at its semicolons, so only the first directory reached the test; it uses
+  `ENVIRONMENT_MODIFICATION` now.
