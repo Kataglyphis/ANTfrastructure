@@ -20,6 +20,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — CON256 (k): the AMD module's empty RUNPATH entry is fixed in the plugin build
+
+- `35-build-migraphx-plugin-ep.sh` configures the MIGraphX plugin with `CMAKE_BUILD_WITH_INSTALL_RPATH=ON` and `CMAKE_INSTALL_RPATH_USE_LINK_PATH=ON`. CMake no longer pads the build-tree RUNPATH with an empty entry, which glibc reads as the current directory; the same directories stay.
+- Proved on a fixture through the script's real `mgxep_compile` in the family image, with CMake 4.4.5 (the image) and 4.5.1 (the pin): the unmodified step ends its RUNPATH with `:`, the fixed step does not. `test-migraphx-plugin-ep.sh` asserts the flags and the RUNPATH and goes red on the old script.
+- Not proved: a ROCm build and the chain. The next `:latest-rocm` module's RUNPATH is the proof, and CON256 stays open for it.
+
 ## 2026-12-09 — libsecret-1.so.0 ships with the Flet client (CON104)
 
 - `python-app-bundle.sh` copies the image's `libsecret-1.so.0` into `runtime/lib` before the ELF closure, beside the GTK libraries. No bundled ELF NEEDs it, so the closure would never copy it. The closure adds what it needs: `libgcrypt.so.20` and `libgpg-error.so.0`. Its copies row joins `closure-copies.tsv` after the closure, so `gtk-runtime.py` stages its LGPL-2.1 text, as for GTK. The launchers set no library path for it.
@@ -53,6 +59,8 @@
 
 ## 2026-12-09 — The GPU pins, the header-discovery locale, the CON263 load limit, and a lint fix
 
+- CON307: `normalize-ort-run-paths.sh` is the packaging pass that drops the empty run path entries of ORT's libraries once, as the last RUN of `Dockerfile.torch`'s final stage (owner decision of 2026-12-09). Local proof on copies of the amd64 `:latest`: the run-path gate fails 2 (the GenAI copies) instead of 6. The chain proof and the G1 stamp decision stay open (BACKLOG CON307).
+
 - The gate scripts take the Python minor from `versions.env` (`PYTHON_VERSION`) and name no other: `preflight.sh` refuses an older interpreter instead of falling back to it, and the quality environment syncs to the pin.
 - The pin change had left two preflight suites red: `test-python-ci-defaults.sh` extracted the old block, and `cross-build-verification.md` cited its old lines. Both follow the new block now (`preflight.sh:30-51`).
 - The repair pins for `Dockerfile.amd` and `Dockerfile.package` follow the CON256 change, as the owner approved. The gpu-source-profile suites and their 17 mutants pass.
@@ -67,6 +75,14 @@
 - `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
 - The validation rule: checks run in the family image or on this host before a GitHub runner is
   awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
+- CON194, local proof in the family images, no source change: the two CON194 suites pass in `:latest`, and
+  `python-relocate.py scrub` on a copy of a real uv-managed python-build-standalone 3.15.2 tree drops
+  `/tools/deps/lib` from both TCL libraries. The fresh-bundle proof waits for the next image rebuild.
+
+- CON187: the shared resolver starts no sccache server under `SCCACHE_DISABLE=1`: `compiler_cache_sccache_ready` and
+  `setup_sccache` return before `--start-server`. `test-compiler-cache-launcher.sh` pins both, and two of its cases fail
+  with the guards removed. The launcher, resolver, drain and capture suites pass as root and uid 1001 in the family
+  image. The GPU-digest proof stays open for the next chain.
 - A host with the shared S3 file builds only with its S3 level. The build polls the endpoint every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` (120 s by default), then stops and names the host:port and the opt-out `KATAGLYPHIS_SCCACHE_S3=off`; a file with a bad mode or a missing name stops it too. A probe in a RUN starts its server through the S3-aware start, and `PROBE_STRICT=1` fails unless its S3 verdict is ok.
 - The `LD_LIBRARY_PATH` lines in `Dockerfile.amd`, `Dockerfile.nvidia` and `Dockerfile.package` add their separating colon only when the inherited value is set. An empty entry means the working directory to `ld.so`, so it must never appear (CON256).
 - `build_python.sh` restores the compiler in the CPython sysconfig after `make altinstall`, and fails the native build when a cache launcher name survives there (`sysconfig-scrub.sh`). A host build with `CC='sccache gcc'` had named the launcher in the sysconfig module, its JSON twin and the config Makefile.
@@ -134,6 +150,18 @@
 - CON345: the pre-commit mutation sample is chosen by the staged changed lines, not by target file. A mutant is sampled when its `find` lies on a changed line; the cap (16) and the newest-first order are unchanged. Six hook mutants added.
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
+
+## 2026-12-08 — `prepare-linux-ci-host` refuses a runner below 110 GB free
+
+- `min-free-gb` defaults to 110, was 45 (owner decision). A runner that starts below it stops before the pull with the
+  `runner-disk-refusal` title, and `retry-disk-refusal` draws another runner. Every caller that does not pass its own
+  value takes the new floor.
+- The decision is a new row in `docs/decisions.md`; the 2026-11-03 row stays. The Windows performance page names the
+  new default. `test-select-disk-cleanup.sh` pins it, as it already does for `fast-floor-gb`.
+- Suites green: `test-select-disk-cleanup`, `test-prepare-linux-pull`, `test-retry-disk-refusal`. The mutation gate
+  bites `actions.disk-refusal-stops-before-pull`. Gates green: doc prose, doc links, doc dupes, workflow lint.
+- Not proven: a runner that starts between 45 and 110 GB free is now refused and redrawn. The 145 GB runner that the
+  Windows performance page measured at 88 GB free is one of them.
 
 ## 2026-12-08 — Live-site mutants run only the section that kills them
 
