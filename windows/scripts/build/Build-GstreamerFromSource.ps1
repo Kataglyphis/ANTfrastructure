@@ -512,7 +512,7 @@ function Get-GstCompilerRtLinkPath {
             # SELF-HEAL: the source-built toolchain ships host builtins only, when the toolchain stage has not staged them.
             $rtHostLib = @(Find-InstalledCompilerRtLibrary -LlvmRoot $llvmRoot -LibraryName 'clang_rt.builtins-x86_64.lib')
             if ($rtHostLib.Count -gt 0) {
-                $rtVer = Get-SourceBuildVersion -EnvironmentVariables @('LLVM_WINDOWS_VERSION') -DefaultValue '23.1.7'
+                $rtVer = Get-SourceBuildVersion -EnvironmentVariables @('LLVM_WINDOWS_VERSION') -DefaultValue '23.1.6'
                 $rtUrl = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$rtVer/clang%2Bllvm-$rtVer-aarch64-pc-windows-msvc.tar.xz"
                 try {
                     log "Fetching aarch64 compiler-rt (LLVM $rtVer) - the patched toolchain ships x86_64 builtins only"

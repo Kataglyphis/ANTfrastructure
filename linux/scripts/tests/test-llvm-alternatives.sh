@@ -57,7 +57,7 @@ export LLVM_ALT_FAIL=''
 _smoke_llvm() {
   bash -c '
     source "$1"
-    check_clang_version "$2" 23.1.5 fixture
+    check_clang_version "$2" 23.1.6 fixture
     smoke_summary
   ' _ "${TESTS_DIR}/../06-packaging/smoke-common.sh" "${fixture}/compiler"
 }
@@ -67,25 +67,25 @@ printf '%s\n' "${CLANG_BANNER}"
 exit "${CLANG_STATUS}"
 STUB
 chmod +x "${fixture}/compiler"
-export CLANG_STATUS=0 CLANG_BANNER='clang version 23.1.5'
+export CLANG_STATUS=0 CLANG_BANNER='clang version 23.1.6'
 t_case "only the complete successful first-line clang version matches"
 t_assert_ok _smoke_llvm
-export CLANG_BANNER='Ubuntu clang version 23.1.5 (fixture)'
+export CLANG_BANNER='Ubuntu clang version 23.1.6 (fixture)'
 t_assert_ok _smoke_llvm
-for banner in '' 'clang version 23.1.6' 'clang version 23.1.50' 'clang version 23.1.5-rc1' 'clang version 23.10.5' $'noise\nclang version 23.1.5' $'clang version 23.1.6\nInstalledDir: /opt/llvm-23.1.5'; do
+for banner in '' 'clang version 23.1.5' 'clang version 23.1.50' 'clang version 23.1.6-rc1' 'clang version 23.10.5' $'noise\nclang version 23.1.6' $'clang version 23.1.5\nInstalledDir: /opt/llvm-23.1.6'; do
   export CLANG_BANNER="${banner}"
   t_assert_fails _smoke_llvm
 done
-export CLANG_BANNER='clang version 23.1.5' CLANG_STATUS=47
+export CLANG_BANNER='clang version 23.1.6' CLANG_STATUS=47
 t_assert_fails _smoke_llvm
 
 t_case "the real toolchain clang and clang++ checks both reject a wrong patch"
 t_source_functions "${TESTS_DIR}/../06-packaging/smoke-toolchain.sh" check_llvm_clang || exit 1
 source "${TESTS_DIR}/../06-packaging/smoke-common.sh"
 check_dumpmachine() { return 0; }
-clang() { printf 'clang version 23.1.6\n'; }
-clang++() { printf 'clang version 23.1.6\n'; }
-LLVM_RELEASE=23.1.5 check_llvm_clang
+clang() { printf 'clang version 23.1.5\n'; }
+clang++() { printf 'clang version 23.1.5\n'; }
+LLVM_RELEASE=23.1.6 check_llvm_clang
 t_assert_eq 2 "${FAILURES}"
 t_case "native LLVM PATH follows GNU and reaches every source utility"
 t_assert_contains "$(cat "${TESTS_DIR}/../../Dockerfile.toolchain")" 'PATH=/opt/python/.venv/bin:/opt/gcc-${GCC_VERSION}/bin:/opt/llvm-target-${TARGETARCH}/bin:${PATH}'
@@ -102,8 +102,8 @@ python3() {
 }
 for native_status in 0 47; do
   FAILURES=0
-  LLVM_RELEASE=23.1.5 check_native_llvm_tools
+  LLVM_RELEASE=23.1.6 check_native_llvm_tools
   t_assert_eq "$(( native_status != 0 ))" "${FAILURES}"
-  t_assert_eq $'/fixture/probe-compiler-defaults.py\n--llvm-version\n23.1.5\n--native-llvm-prefix\n/opt/llvm-target-arm64' "$(cat "${LLVM_ALT_CALLS}")"
+  t_assert_eq $'/fixture/probe-compiler-defaults.py\n--llvm-version\n23.1.6\n--native-llvm-prefix\n/opt/llvm-target-arm64' "$(cat "${LLVM_ALT_CALLS}")"
 done
 t_summary

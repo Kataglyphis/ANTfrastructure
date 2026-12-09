@@ -35,7 +35,7 @@ class MigraphxSourcePlanTests(unittest.TestCase):
         self.gcc = self.root / "gcc with spaces"
         self.source = WORKER.read_text()
         self.env = dict(os.environ, USE_CCACHE="0", USE_SCCACHE="0", USE_LLD="0",
-                        LLVM_RELEASE="23.1.5", MIGRAPHX_CLANG_PREFIX=str(self.clang),
+                        LLVM_RELEASE="23.1.6", MIGRAPHX_CLANG_PREFIX=str(self.clang),
                         MIGRAPHX_SOURCE_PREFIX=str(self.root / "install prefix"))
         cache = [f"{feature}:BOOL=ON" for feature in FEATURES]
         cache += [
@@ -141,8 +141,8 @@ class MigraphxSourcePlanTests(unittest.TestCase):
     def test_llvm_version_gate_rejects_distro_drift(self) -> None:
         (self.clang / "bin").mkdir(parents=True)
         compiler = self.clang / "bin/clang++"
-        for version, expected in (("clang version 23.1.5 (fixture)", 0),
-                                  ("Ubuntu clang version 23.1.6 (fixture)", 1)):
+        for version, expected in (("clang version 23.1.6 (fixture)", 0),
+                                  ("Ubuntu clang version 23.1.5 (fixture)", 1)):
             with self.subTest(version=version):
                 compiler.write_text("#!/bin/sh\nprintf '%s\\\n' " + shlex.quote(version) + "\n")
                 compiler.chmod(0o755)
@@ -157,7 +157,7 @@ class MigraphxSourcePlanTests(unittest.TestCase):
     def test_compiler_setup_publishes_slots_and_preserves_failures(self) -> None:
         (self.clang / "bin").mkdir(parents=True)
         compiler = self.clang / "bin/clang++"
-        compiler.write_text("#!/bin/sh\nprintf '%s\\n' 'clang version 23.1.5 (fixture)'\n")
+        compiler.write_text("#!/bin/sh\nprintf '%s\\n' 'clang version 23.1.6 (fixture)'\n")
         compiler.chmod(0o755)
         prelude = f"source {shlex.quote(str(COMMON))}\n"
         call = shlex.join(["migraphx_compiler_setup", "clang_root", "gcc_root",

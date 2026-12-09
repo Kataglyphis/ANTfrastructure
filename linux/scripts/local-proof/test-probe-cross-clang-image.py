@@ -33,20 +33,20 @@ for arch, triplet, sysroot, machine, qemu in [
         name = driver + '-' + arch
         wrappers[name] = {'selected':'/usr/local/bin/' + name,
                           'script':f'#!/usr/bin/env bash\nexec "/opt/llvm-target-amd64/bin/{driver}" --target={triplet} --sysroot={sysroot} --gcc-toolchain=/opt/gcc-16.2.0 "$@"\n',
-                          'version':child('clang version 23.1.5 (fixture-only)\n')}
+                          'version':child('clang version 23.1.6 (fixture-only)\n')}
         label = f'{driver} ({arch} wrapper)'
         smoke += [f'  PASS {label}: cc1 compile-to-object smoke OK\n',
                   f'  PASS {label}: object ELF machine={machine}\n', f'  PASS {label}: link smoke OK\n']
         if qemu:
             smoke += [f'  PASS {label}: static binary RUNS under {qemu} (exit 42)\n']
 smoke += ['=== Results: 0 failure(s) ===\n']
-payload = {'schema_version':1, 'gcc_pin':'16.2.0', 'llvm_pin':'23.1.5', 'backends':child('X86 AArch64 RISCV AMDGPU\n'),
+payload = {'schema_version':1, 'gcc_pin':'16.2.0', 'llvm_pin':'23.1.6', 'backends':child('X86 AArch64 RISCV AMDGPU\n'),
            'wrappers':wrappers, 'smoke':child(''.join(smoke)), 'environment':{'LD_PRELOAD':None},
            'native_programs':{language:{'build':child(''), 'execution':child('42\n'), 'elf':child('  Machine: Advanced Micro Devices X86-64\n')}
                               for language in ['c','cxx']}}
 
 def validate(data: Json) -> Json:
-    return probe['validate'](data,'16.2.0','23.1.5',helpers)
+    return probe['validate'](data,'16.2.0','23.1.6',helpers)
 
 assert validate(payload)['wrapper_count'] == 6
 cases = []
@@ -72,7 +72,7 @@ for arch, triplet in [('arm64','aarch64-linux-gnu'), ('riscv64','riscv64-linux-g
     for driver in ['clang','clang++']:
         name = driver + '-' + arch
         reject('double-root-' + name, lambda p, name=name, triplet=triplet:p['wrappers'][name].update(script=p['wrappers'][name]['script'].replace('--sysroot=/','--sysroot=/usr/' + triplet)))
-reject('stale-full-pin', lambda p:p['wrappers']['clang++-amd64']['version'].update(stdout='clang version 23.1.6\n'))
+reject('stale-full-pin', lambda p:p['wrappers']['clang++-amd64']['version'].update(stdout='clang version 23.1.5\n'))
 reject('failed-version-child', lambda p:p['wrappers']['clang++-riscv64']['version'].update(returncode=47))
 reject('failed-smoke', lambda p:p['smoke'].update(returncode=47))
 reject('missing-summary', lambda p:p['smoke'].update(stdout=p['smoke']['stdout'].replace('=== Results: 0 failure(s) ===\n','')))
@@ -86,5 +86,5 @@ reject('wrong-native-result', lambda p:p['native_programs']['c']['execution'].up
 reject('wrong-native-ELF', lambda p:p['native_programs']['cxx']['elf'].update(stdout='  Machine: AArch64\n'))
 reject('preload', lambda p:p['environment'].update(LD_PRELOAD='/diagnostic.so'))
 reject('schema', lambda p:p.update(schema_version=0))
-reject('receipt-pin-drift', lambda p:p.update(llvm_pin='23.1.6'))
+reject('receipt-pin-drift', lambda p:p.update(llvm_pin='23.1.5'))
 print(json.dumps({'status':'passed-independent-qualification-receipt-fixtures-only','positive_controls':1,'refusal_controls':len(cases),'cases':cases}))

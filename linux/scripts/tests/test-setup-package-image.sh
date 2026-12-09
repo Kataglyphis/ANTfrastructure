@@ -231,7 +231,7 @@ _sdp_run() {
     dpkg() { printf '%s\n' "${FAKE_ARCH}"; }
     eval "${_sdp}"
     local -a picked=()
-    LLVM_RELEASE=23.1.5 JDK_PACKAGE=openjdk-21-jdk-headless select_dev_packages picked 3.15 16
+    LLVM_RELEASE=23.1.6 JDK_PACKAGE=openjdk-21-jdk-headless select_dev_packages picked 3.15 16
     printf '%s\n' "${picked[@]}"
   )
 }

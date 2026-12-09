@@ -16,7 +16,7 @@ ARG BUILD_MODE=native
 # Divides usable RAM so --parallel-archs builds don't collectively overcommit the host.
 ARG BUILD_MEM_DIVISOR=1
 ARG VULKAN_VERSION=1.4.363.1
-ARG LLVM_RELEASE=23.1.7
+ARG LLVM_RELEASE=23.1.6
 ARG TARGET_ARCH
 ARG TARGETARCH
 ARG TARGETPLATFORM

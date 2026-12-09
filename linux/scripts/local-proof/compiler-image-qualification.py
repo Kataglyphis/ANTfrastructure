@@ -170,7 +170,7 @@ for prefix in ("", "login-"):
     assert native["status"] == "passed-native-llvm-tool-and-loader-selection-only"
     assert native["schema_version"] == 2
     assert native["facts"] == {"native_prefix": subject['native_prefix'], "native_tool_count": 157,
-                               "llvm_config_version": "23.1.5", "native_library_sonames": ["libLLVM.so.23.1"]}
+                               "llvm_config_version": "23.1.6", "native_library_sonames": ["libLLVM.so.23.1"]}
     assert all(row["dynamic"]["returncode"] == 0 and row["soname"] == "libLLVM.so.23.1" and row["cache_winner"] == row["source"] for row in native["libraries"])
     assert defaults["status"] == "passed-installed-amd64-compiler-defaults-only"
     assert set(defaults["facts"]) == {"gcc", "g++", "cc", "c++", "clang", "clang++"}
@@ -178,7 +178,7 @@ for prefix in ("", "login-"):
         facts = defaults["facts"][name]
         assert facts["version"] == "16.2.0" and facts["march"] == "x86-64-v3" and facts["mtune"] == "generic"
         assert facts["v3_defines"] == ["AVX2", "FMA", "BMI2"]
-    assert all(defaults["facts"][name]["version"] == "23.1.5" for name in ("clang", "clang++"))
+    assert all(defaults["facts"][name]["version"] == "23.1.6" for name in ("clang", "clang++"))
     assert loaded["status"] == "passed-bare-soname-mapping-only" and len(loaded["loaded"]) == 1
     assert loaded["loaded"][0]["path"].startswith(subject['native_prefix'] + '/lib/')
     source_sha, source_path = (results / f"{prefix}source-library-sha256.txt").read_text().split(maxsplit=1)

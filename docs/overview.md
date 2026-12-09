@@ -180,7 +180,7 @@ This block is generated from the Dockerfiles and setup scripts by `python3 docs/
 
 | Target | Source-controlled defaults |
 | --- | --- |
-| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.7, GCC 16, CMake 4.5.1, Vulkan SDK 1.4.363.1 |
+| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.6, GCC 16, CMake 4.5.1, Vulkan SDK 1.4.363.1 |
 | Android layer | Android SDK 17093898, NDK 30.0.16248370, CMake 4.1.2 |
 | Webserver image | Ubuntu 26.04 |
 | Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.363.1, GStreamer 1.29.2, CUDA 13.5.0, ONNX Runtime v1.31.1 |
@@ -328,7 +328,7 @@ assembly in both native and cross flows.
 | Media | ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
 | Media | GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer -->, OpenCV <!-- generated:opencv -->5.1.0<!-- /generated:opencv -->, LiteRT | ✔️ |
 | Media | libcamera, FFmpeg | ✔️ |
-| Compiler | GCC <!-- generated:gcc -->16.2.0<!-- /generated:gcc -->, LLVM/Clang <!-- generated:llvm -->23.1.7<!-- /generated:llvm --> | ✔️ |
+| Compiler | GCC <!-- generated:gcc -->16.2.0<!-- /generated:gcc -->, LLVM/Clang <!-- generated:llvm -->23.1.6<!-- /generated:llvm --> | ✔️ |
 | Language runtime | Python <!-- generated:python -->3.15.2<!-- /generated:python -->, Node.js <!-- generated:node -->26.14.0<!-- /generated:node --> | ✔️ |
 | Android | SDK <!-- generated:android_sdk -->17093898<!-- /generated:android_sdk -->, NDK <!-- generated:android_ndk -->30.0.16248370<!-- /generated:android_ndk --> | ✔️ |
 | Windows | MSVC Build Tools, CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer --> | ✔️ |

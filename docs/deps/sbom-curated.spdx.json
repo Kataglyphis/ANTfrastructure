@@ -106,7 +106,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-LLVM-Clang-c755ff77",
       "name": "LLVM / Clang",
-      "versionInfo": "23.1.7",
+      "versionInfo": "23.1.6",
       "downloadLocation": "https://llvm.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

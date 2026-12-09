@@ -43,10 +43,10 @@ original, native, defaults, old_load, new_load = [json.loads((results / name).re
 assert (results / "original-native-status.txt").read_bytes() == b"1\n"
 assert original["status"] == "failed" and original["error"].startswith("native LLVM shared library loses default loader lookup:")
 assert native["status"] == "passed-native-llvm-tool-and-loader-selection-only"
-assert native["facts"] == {"native_prefix": "/opt/llvm-target-amd64", "native_tool_count": 157, "llvm_config_version": "23.1.5", "native_library_sonames": ["libLLVM.so.23.1"]}
+assert native["facts"] == {"native_prefix": "/opt/llvm-target-amd64", "native_tool_count": 157, "llvm_config_version": "23.1.6", "native_library_sonames": ["libLLVM.so.23.1"]}
 assert all(row["dynamic"]["returncode"] == 0 and row["soname"] == "libLLVM.so.23.1" and row["cache_winner"] == row["source"] for row in native["libraries"])
 assert all(defaults["facts"][name]["version"] == "16.2.0" and defaults["facts"][name]["march"] == "x86-64-v3" and defaults["facts"][name]["mtune"] == "generic" and defaults["facts"][name]["v3_defines"] == ["AVX2", "FMA", "BMI2"] for name in ("cc", "c++", "gcc", "g++"))
-assert all(defaults["facts"][name]["version"] == "23.1.5" for name in ("clang", "clang++"))
+assert all(defaults["facts"][name]["version"] == "23.1.6" for name in ("clang", "clang++"))
 assert old_load["status"] == new_load["status"] == "passed-bare-soname-mapping-only"
 assert len(old_load["loaded"]) == len(new_load["loaded"]) == 1
 assert Path(old_load["loaded"][0]["path"]).is_relative_to("/usr/lib")

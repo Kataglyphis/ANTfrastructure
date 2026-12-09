@@ -279,7 +279,7 @@ class ImageWiringTests(unittest.TestCase):
                         paths["source MIGraphX"] / "migraphx-driver", paths["ROCm"] / "hipcc"]
             script = 'PATH="$1"\nPATH="' + expression + '"\nprintf "%s\\n" "$PATH"\n'
             script += 'for tool in gcc g++ cc c++ clang clang++ llvm-config migraphx-driver hipcc; do command -v "$tool"; done\n'
-            environment = dict(os.environ, LLVM_RELEASE="23.1.5", TEST_MGX_BIN=str(paths["source MIGraphX"]),
+            environment = dict(os.environ, LLVM_RELEASE="23.1.6", TEST_MGX_BIN=str(paths["source MIGraphX"]),
                                TEST_DISTRO_BIN=str(paths["distro LLVM"]), TEST_ROCM_BIN=str(paths["ROCm"]))
             result = subprocess.run(["bash", "-c", script, "_", initial], env=environment,
                                     capture_output=True, text=True, check=False, timeout=10)

@@ -52,7 +52,7 @@ The baked smoke carries the permanent probe and checks this selection on its
 actual host architecture:
 
 ```bash
-python3 /opt/scripts/packaging/probe-compiler-defaults.py --llvm-version 23.1.5 --native-llvm-prefix /opt/llvm-target-amd64
+python3 /opt/scripts/packaging/probe-compiler-defaults.py --llvm-version 23.1.6 --native-llvm-prefix /opt/llvm-target-amd64
 ```
 
 Native schema 2 requires a nonempty, unique inventory with the core compiler,
@@ -95,7 +95,7 @@ For an amd64 image, run the reusable installed-defaults probe through the normal
 image entrypoint with explicit pins from the producer's `versions.env`:
 
 ```bash
-python3 /opt/scripts/packaging/probe-compiler-defaults.py --gcc-version 16.2.0 --llvm-version 23.1.5
+python3 /opt/scripts/packaging/probe-compiler-defaults.py --gcc-version 16.2.0 --llvm-version 23.1.6
 ```
 
 Mount the source-owned probe at that path read-only when the image does not carry it.

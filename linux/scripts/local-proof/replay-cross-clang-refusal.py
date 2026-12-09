@@ -27,7 +27,7 @@ def save(name: str, value: object) -> None:
     (out / name).write_text(json.dumps(value,indent=2)+'\n')
 
 if args.action == 'worker':
-    command = ['python3','-B','/cross-probe.py','--evidence',str(out),'--mode','default','--gcc-pin','16.2.0','--llvm-pin','23.1.5']
+    command = ['python3','-B','/cross-probe.py','--evidence',str(out),'--mode','default','--gcc-pin','16.2.0','--llvm-pin','23.1.6']
     result = subprocess.run(command, capture_output=True, text=True, timeout=300, check=False)
     (out / 'probe.stdout').write_text(result.stdout)
     (out / 'probe.stderr').write_text(result.stderr)

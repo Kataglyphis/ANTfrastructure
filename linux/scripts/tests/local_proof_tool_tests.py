@@ -164,7 +164,7 @@ class ToolTests(unittest.TestCase):
     def sdk_transport_fixture(self) -> dict:
         self.fake_systemd()
         data = runpy.run_path(str(TOOLS / 'sdk_profile_fixture.py'))['producer_fixture']()
-        data['plan'].update(source=str(ROOT), expected_pins={'GCC_VERSION':'16.2.0','LLVM_RELEASE':'23.1.5'})
+        data['plan'].update(source=str(ROOT), expected_pins={'GCC_VERSION':'16.2.0','LLVM_RELEASE':'23.1.6'})
         data['invocation'].update(source=str(ROOT), output=str(self.work))
         data['invocation']['command'][-9] = str(ROOT / 'linux/scripts/build-cross-stage.sh')
         data['invocation']['command'][-1] = str(self.work / 'logs')

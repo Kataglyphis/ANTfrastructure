@@ -33,7 +33,7 @@ payload.update(profile='sdk-amd64', wrappers={name:payload['wrappers'][name] for
 
 
 def validate(data: Json) -> Json:
-    return fixture['probe']['validate'](data, '16.2.0', '23.1.5', fixture['helpers'], profile='sdk-amd64')
+    return fixture['probe']['validate'](data, '16.2.0', '23.1.6', fixture['helpers'], profile='sdk-amd64')
 
 
 baseline = validate(payload)
@@ -72,7 +72,7 @@ reject('preload', lambda p:p['environment'].update(LD_PRELOAD='/fixture-only.so'
 
 
 def validate_unknown_profile(data: Json) -> Json:
-    return fixture['probe']['validate'](data,'16.2.0','23.1.5',fixture['helpers'],profile='invented-fixture')
+    return fixture['probe']['validate'](data,'16.2.0','23.1.6',fixture['helpers'],profile='invented-fixture')
 
 
 reject('unknown-profile',lambda p:p.update(profile='invented-fixture'),check=validate_unknown_profile,facts=fixture['payload'])
@@ -200,7 +200,7 @@ for arch, machine in (('arm64','AArch64'), ('riscv64','RISC-V')):
     foreign = target_fixture(arch, machine)
     profile = 'sdk-' + arch
     def validate_target(data: Json, selected: str = profile) -> Json:
-        return fixture['probe']['validate'](data, '16.2.0', '23.1.5', fixture['helpers'], profile=selected)
+        return fixture['probe']['validate'](data, '16.2.0', '23.1.6', fixture['helpers'], profile=selected)
     foreign_result = validate_target(foreign)
     assert foreign_result['cross_targets'] == [arch] and foreign_result['foreign_static_executions_required'] == 2
     assert foreign_result['wrapper_count'] == 2

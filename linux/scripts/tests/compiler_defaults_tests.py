@@ -18,7 +18,7 @@ from unittest.mock import patch
 g = cast(ModuleType, globals()["g"])
 GNU = ("gcc", "g++", "cc", "c++")
 LLVM = ("clang", "clang++")
-EXPECTED = {"gcc": "16.2.0", "llvm": "23.1.5"}
+EXPECTED = {"gcc": "16.2.0", "llvm": "23.1.6"}
 
 
 def response(stdout: str) -> dict:
@@ -34,7 +34,7 @@ def payload() -> dict:
                        "macros": response("#define __AVX2__ 1\n#define __FMA__ 1\n#define __BMI2__ 1\n")}
     for name in LLVM:
         tools[name] = {"binary": "/fixture/" + name, "resolved_binary": "/fixture/" + name,
-                       "version": response("clang version 23.1.5\nInstalledDir: /fixture/llvm-23.1.5/bin\n")}
+                       "version": response("clang version 23.1.6\nInstalledDir: /fixture/llvm-23.1.6/bin\n")}
     return {"schema_version": 1, "expected": EXPECTED, "host": {"system": "Linux", "machine": "x86_64"}, "tools": tools}
 
 
@@ -48,7 +48,7 @@ def native_reply(prefix: Path, binary: str, arguments: list[str]) -> dict:
     if binary == "llvm-config" and arguments == ["--link-shared", "--libnames"]:
         return response("libLLVM-23.so\n")
     if binary == "llvm-config" and arguments == ["--version"]:
-        return response("23.1.5\n")
+        return response("23.1.6\n")
     if binary == "readelf" and arguments == ["-d", str(prefix / "lib/libLLVM-23.so")]:
         return response(" 0x000000000000000e (SONAME) Library soname: [libLLVM.so.23.1]\n")
     raise AssertionError((binary, arguments))
@@ -81,7 +81,7 @@ class CompilerDefaultsTests(unittest.TestCase):
             self.assertEqual(result[name]["mtune"], "generic")
             self.assertEqual(result[name]["v3_defines"], ["AVX2", "FMA", "BMI2"])
         for name in LLVM:
-            self.assertEqual(result[name]["version"], "23.1.5")
+            self.assertEqual(result[name]["version"], "23.1.6")
 
     def test_source_schema_host_and_complete_alias_set_are_required(self) -> None:
         for key, value in (("schema_version", 2), ("schema_version", True), ("expected", {}),
@@ -109,9 +109,9 @@ class CompilerDefaultsTests(unittest.TestCase):
                 with self.subTest(name=name, version=version), self.assertRaises(ValueError):
                     g.validate(subject, EXPECTED)
         for name in LLVM:
-            for version in ("", "clang version 23.1.3", "Ubuntu clang version 23.1.6", "clang version 23.10.5",
-                            "clang version 23.1.50", "clang version 23.1.5-rc1",
-                            "clang version 23.1.3\nInstalledDir: /fixture/llvm-23.1.5/bin"):
+            for version in ("", "clang version 23.1.3", "Ubuntu clang version 23.1.5", "clang version 23.10.5",
+                            "clang version 23.1.50", "clang version 23.1.6-rc1",
+                            "clang version 23.1.3\nInstalledDir: /fixture/llvm-23.1.6/bin"):
                 subject = payload()
                 subject["tools"][name]["version"]["stdout"] = version
                 with self.subTest(name=name, version=version), self.assertRaises(ValueError):
@@ -191,13 +191,13 @@ class CompilerDefaultsTests(unittest.TestCase):
         subject = payload()
         subject["tools"]["clang"]["version"]["returncode"] = 47
         buffer = io.StringIO()
-        with (patch.object(sys, "argv", ["probe", "--gcc-version", "16.2.0", "--llvm-version", "23.1.5"]),
+        with (patch.object(sys, "argv", ["probe", "--gcc-version", "16.2.0", "--llvm-version", "23.1.6"]),
               patch.object(g, "collect", return_value=subject), contextlib.redirect_stdout(buffer)):
             self.assertEqual(g.main(), 1)
         data = json.loads(buffer.getvalue())
         self.assertEqual(data["status"], "failed")
         self.assertEqual(data["tools"]["clang"]["version"]["returncode"], 47)
-        for value in ("23.1", "v23.1.5", "23.1.5-rc1"):
+        for value in ("23.1", "v23.1.6", "23.1.6-rc1"):
             with self.subTest(value=value), self.assertRaises(argparse.ArgumentTypeError):
                 g.pin(value)
 
@@ -205,9 +205,9 @@ class CompilerDefaultsTests(unittest.TestCase):
 class NativeLlvmTests(unittest.TestCase):
     def test_every_executable_source_tool_wins_and_gnu_aliases_are_excluded(self) -> None:
         with native_fixture() as prefix:
-            record = g.collect_native_llvm(prefix, "23.1.5")
-            facts = g.validate_native_llvm(record, prefix, "23.1.5")
-            self.assertEqual({"native_prefix": str(prefix), "native_tool_count": 9, "llvm_config_version": "23.1.5",
+            record = g.collect_native_llvm(prefix, "23.1.6")
+            facts = g.validate_native_llvm(record, prefix, "23.1.6")
+            self.assertEqual({"native_prefix": str(prefix), "native_tool_count": 9, "llvm_config_version": "23.1.6",
                               "native_library_sonames": ["libLLVM.so.23.1"]}, facts)
             self.assertEqual(set(NATIVE_TOOLS), {row["name"] for row in record["tools"]})
             for row in record["tools"]:
@@ -220,51 +220,51 @@ class NativeLlvmTests(unittest.TestCase):
         with native_fixture() as prefix:
             for name in NATIVE_TOOLS:
                 for selected in (None, "/usr/lib/llvm-23/bin/" + name):
-                    record = g.collect_native_llvm(prefix, "23.1.5")
+                    record = g.collect_native_llvm(prefix, "23.1.6")
                     row = next(row for row in record["tools"] if row["name"] == name)
                     row["selected"] = selected
                     with self.subTest(name=name, selected=selected), self.assertRaises(ValueError):
-                        g.validate_native_llvm(record, prefix, "23.1.5")
+                        g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_source_symlinks_cannot_escape_the_owning_prefix(self) -> None:
         with native_fixture() as prefix:
-            record = g.collect_native_llvm(prefix, "23.1.5")
+            record = g.collect_native_llvm(prefix, "23.1.6")
             record["tools"][0].update(source="/usr/lib/llvm-23/bin/clang", selected="/usr/lib/llvm-23/bin/clang")
             with self.assertRaises(ValueError):
-                g.validate_native_llvm(record, prefix, "23.1.5")
+                g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_required_inventory_and_unique_names_are_mandatory(self) -> None:
         with native_fixture() as prefix:
             for name in NATIVE_TOOLS:
-                record = g.collect_native_llvm(prefix, "23.1.5")
+                record = g.collect_native_llvm(prefix, "23.1.6")
                 record["tools"] = [row for row in record["tools"] if row["name"] != name]
                 with self.subTest(missing=name), self.assertRaises(ValueError):
-                    g.validate_native_llvm(record, prefix, "23.1.5")
-            record = g.collect_native_llvm(prefix, "23.1.5")
+                    g.validate_native_llvm(record, prefix, "23.1.6")
+            record = g.collect_native_llvm(prefix, "23.1.6")
             record["tools"].append(record["tools"][0])
             with self.assertRaises(ValueError):
-                g.validate_native_llvm(record, prefix, "23.1.5")
+                g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_native_scope_and_full_config_pin_are_required(self) -> None:
         with native_fixture() as prefix:
             for key, value in (("schema_version", True), ("schema_version", 3),
-                               ("prefix", str(prefix / "other")), ("expected", "23.1.6")):
-                record = g.collect_native_llvm(prefix, "23.1.5")
+                               ("prefix", str(prefix / "other")), ("expected", "23.1.5")):
+                record = g.collect_native_llvm(prefix, "23.1.6")
                 record[key] = value
                 with self.subTest(key=key), self.assertRaises(ValueError):
-                    g.validate_native_llvm(record, prefix, "23.1.5")
-            for version in ("23.1.6", "23.1.50", "23.1.5-rc1", ""):
-                record = g.collect_native_llvm(prefix, "23.1.5")
+                    g.validate_native_llvm(record, prefix, "23.1.6")
+            for version in ("23.1.5", "23.1.50", "23.1.6-rc1", ""):
+                record = g.collect_native_llvm(prefix, "23.1.6")
                 record["version"]["stdout"] = version
                 with self.subTest(version=version), self.assertRaises(ValueError):
-                    g.validate_native_llvm(record, prefix, "23.1.5")
+                    g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_native_cli_retains_failed_child_and_separate_scope(self) -> None:
         with native_fixture() as prefix:
             for status in (0, 47):
                 with (patch.object(g, "command", side_effect=lambda binary, args, child_status=status: {**native_reply(prefix, binary, args),
                                                                                                      "returncode": child_status if args == ["--version"] else 0}),
-                      patch.object(sys, "argv", ["probe", "--llvm-version", "23.1.5", "--native-llvm-prefix", str(prefix)]),
+                      patch.object(sys, "argv", ["probe", "--llvm-version", "23.1.6", "--native-llvm-prefix", str(prefix)]),
                       contextlib.redirect_stdout(io.StringIO()) as buffer):
                     self.assertEqual(0 if status == 0 else 1, g.main())
                 result = json.loads(buffer.getvalue())
@@ -279,15 +279,15 @@ class NativeLlvmTests(unittest.TestCase):
         with native_fixture() as prefix:
             for key, value in (("cache_winner", None), ("cache_winner", "/usr/lib/libLLVM.so.23.1"),
                                ("source_exists", False), ("source_exists", 1)):
-                record = g.collect_native_llvm(prefix, "23.1.5")
+                record = g.collect_native_llvm(prefix, "23.1.6")
                 record["libraries"][0][key] = value
                 with self.subTest(key=key, value=value), self.assertRaises(ValueError):
-                    g.validate_native_llvm(record, prefix, "23.1.5")
-            record = g.collect_native_llvm(prefix, "23.1.5")
+                    g.validate_native_llvm(record, prefix, "23.1.6")
+            record = g.collect_native_llvm(prefix, "23.1.6")
             record["libraries"][0].update(source="/usr/lib/libLLVM.so.23.1", cache_winner="/usr/lib/libLLVM.so.23.1")
             record["loader_cache"]["stdout"] = "libLLVM.so.23.1 (libc6,x86-64) => /usr/lib/libLLVM.so.23.1\n"
             with self.assertRaises(ValueError):
-                g.validate_native_llvm(record, prefix, "23.1.5")
+                g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_loader_first_match_wins_and_distro_first_fails(self) -> None:
         with native_fixture() as prefix:
@@ -297,34 +297,34 @@ class NativeLlvmTests(unittest.TestCase):
                 def reply(binary: str, args: list[str], cache_text: str = text) -> dict:
                     return response(cache_text) if binary == "ldconfig" else native_reply(prefix, binary, args)
                 with patch.object(g, "command", side_effect=reply):
-                    record = g.collect_native_llvm(prefix, "23.1.5")
+                    record = g.collect_native_llvm(prefix, "23.1.6")
                 if valid:
-                    self.assertEqual(["libLLVM.so.23.1"], g.validate_native_llvm(record, prefix, "23.1.5")["native_library_sonames"])
+                    self.assertEqual(["libLLVM.so.23.1"], g.validate_native_llvm(record, prefix, "23.1.6")["native_library_sonames"])
                 else:
                     with self.assertRaises(ValueError):
-                        g.validate_native_llvm(record, prefix, "23.1.5")
+                        g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_shared_names_inventory_and_raw_child_failures_are_required(self) -> None:
         with native_fixture() as prefix:
             for name in ("", "libLLVM.so.23.1 libLLVM.so.23.1", "/usr/lib/libLLVM.so.23.1", "libLLVM.dll"):
-                record = g.collect_native_llvm(prefix, "23.1.5")
+                record = g.collect_native_llvm(prefix, "23.1.6")
                 record["shared_names"]["stdout"] = name
                 with self.subTest(name=name), self.assertRaises(ValueError):
-                    g.validate_native_llvm(record, prefix, "23.1.5")
-            record = g.collect_native_llvm(prefix, "23.1.5")
+                    g.validate_native_llvm(record, prefix, "23.1.6")
+            record = g.collect_native_llvm(prefix, "23.1.6")
             record["shared_names"]["stdout"] = ""
             record["libraries"] = []
             with self.assertRaises(ValueError):
-                g.validate_native_llvm(record, prefix, "23.1.5")
+                g.validate_native_llvm(record, prefix, "23.1.6")
             for field in ("shared_names", "loader_cache"):
-                record = g.collect_native_llvm(prefix, "23.1.5")
+                record = g.collect_native_llvm(prefix, "23.1.6")
                 record[field]["returncode"] = 47
                 with self.subTest(field=field), self.assertRaises(ValueError):
-                    g.validate_native_llvm(record, prefix, "23.1.5")
-            record = g.collect_native_llvm(prefix, "23.1.5")
+                    g.validate_native_llvm(record, prefix, "23.1.6")
+            record = g.collect_native_llvm(prefix, "23.1.6")
             record["libraries"] = []
             with self.assertRaises(ValueError):
-                g.validate_native_llvm(record, prefix, "23.1.5")
+                g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_real_soname_must_be_unique_and_match_bounded_successful_readelf(self) -> None:
         valid = "0x000e (SONAME) Library soname: [libLLVM.so.23.1]\n"
@@ -334,29 +334,29 @@ class NativeLlvmTests(unittest.TestCase):
         with native_fixture() as prefix:
             for text in ("", valid + valid, valid.replace("libLLVM.so.23.1", "/usr/lib/libLLVM.so.23.1"),
                          valid.replace("libLLVM.so.23.1", "libLLVM.dll")):
-                record = g.collect_native_llvm(prefix, "23.1.5")
+                record = g.collect_native_llvm(prefix, "23.1.6")
                 record["libraries"][0]["dynamic"]["stdout"] = text
                 with self.subTest(text=text), self.assertRaises(ValueError):
-                    g.validate_native_llvm(record, prefix, "23.1.5")
-            record = g.collect_native_llvm(prefix, "23.1.5")
+                    g.validate_native_llvm(record, prefix, "23.1.6")
+            record = g.collect_native_llvm(prefix, "23.1.6")
             record["libraries"][0]["dynamic"]["returncode"] = 47
             with self.assertRaises(ValueError):
-                g.validate_native_llvm(record, prefix, "23.1.5")
-            record = g.collect_native_llvm(prefix, "23.1.5")
+                g.validate_native_llvm(record, prefix, "23.1.6")
+            record = g.collect_native_llvm(prefix, "23.1.6")
             record["libraries"][0]["soname"] = "libLLVM-23.so"
             with self.assertRaises(ValueError):
-                g.validate_native_llvm(record, prefix, "23.1.5")
+                g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_raw_cache_must_support_the_recorded_winner(self) -> None:
         with native_fixture() as prefix:
-            record = g.collect_native_llvm(prefix, "23.1.5")
+            record = g.collect_native_llvm(prefix, "23.1.6")
             record["loader_cache"]["stdout"] = "libLLVM.so.23.1 (libc6,x86-64) => /usr/lib/libLLVM.so.23.1\n"
             with self.assertRaises(ValueError):
-                g.validate_native_llvm(record, prefix, "23.1.5")
+                g.validate_native_llvm(record, prefix, "23.1.6")
 
     def test_native_cli_rejects_mixed_relative_or_missing_modes(self) -> None:
-        for args in (["--llvm-version", "23.1.5"], ["--llvm-version", "23.1.5", "--native-llvm-prefix", "relative"],
-                     ["--llvm-version", "23.1.5", "--gcc-version", "16.2.0", "--native-llvm-prefix", "/fixture"]):
+        for args in (["--llvm-version", "23.1.6"], ["--llvm-version", "23.1.6", "--native-llvm-prefix", "relative"],
+                     ["--llvm-version", "23.1.6", "--gcc-version", "16.2.0", "--native-llvm-prefix", "/fixture"]):
             with (self.subTest(args=args), patch.object(sys, "argv", ["probe", *args]),
                   contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error):
                 g.main()
