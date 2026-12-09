@@ -49216,7 +49216,7 @@
  {
   "id": "lib.mgx-image-gpu-loader",
   "target": "linux/Dockerfile.amd",
-  "find": "LD_LIBRARY_PATH=\"/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64:",
+  "find": "LD_LIBRARY_PATH=\"/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64${LD_LIBRARY_PATH:+:}",
   "replace": "LD_LIBRARY_PATH=\"",
   "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
   "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
@@ -49264,7 +49264,7 @@
  {
   "id": "lib.mgx-image-runtime-loader",
   "target": "linux/Dockerfile.package",
-  "find": "${ROCM_ON:+/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64:}",
+  "find": "${ROCM_ON:+/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64}",
   "replace": "",
   "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
   "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
@@ -53736,16 +53736,16 @@
  {
   "id": "lib.mgx-install-gpu-private-environment",
   "target": "linux/Dockerfile.amd",
-  "find": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64:",
-  "replace": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib64:",
+  "find": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64${LD_LIBRARY_PATH:+:}",
+  "replace": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib64${LD_LIBRARY_PATH:+:}",
   "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
   "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
  },
  {
   "id": "lib.mgx-install-runtime-private-environment",
   "target": "linux/Dockerfile.package",
-  "find": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64:",
-  "replace": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib64:",
+  "find": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64}",
+  "replace": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib64}",
   "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
   "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
  },
