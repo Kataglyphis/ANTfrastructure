@@ -37490,8 +37490,8 @@
  },
  {
   "id": "actions.disk-cleanup-unreadable",
-  "target": ".github/actions/prepare-linux-ci-host/select-disk-cleanup.sh",
-  "find": "[ -n \"${free_gb}\" ] || { printf '::error::cannot read the free space of %s\\n' \"${path}\" >&2; exit 1; }",
+  "target": ".github/actions/prepare-linux-ci-host/disk-floor-lib.sh",
+  "find": "[ -n \"${free_gb}\" ] || { printf '::error::cannot read the free space of %s\\n' \"$1\" >&2; exit 1; }",
   "replace": "[ -n \"${free_gb}\" ] || free_gb=999",
   "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
   "why": "an unreadable disk must not pass as plenty"
@@ -37810,27 +37810,27 @@
  },
  {
   "id": "actions.disk-refusal-stops-before-pull",
-  "target": ".github/actions/prepare-linux-ci-host/select-disk-cleanup.sh",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
   "find": "if [ \"${free_gb}\" -lt \"${min_free}\" ]; then",
   "replace": "if false; then",
-  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
   "why": "a runner that cannot fit the image must stop before the pull; does not prove 110 still fits the image"
  },
  {
   "id": "actions.disk-refusal-names-free-and-floor",
-  "target": ".github/actions/prepare-linux-ci-host/select-disk-cleanup.sh",
-  "find": "::error title=runner-disk-refusal::%sG free on this runner, floor %sG (min-free-gb)",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "::error title=runner-disk-refusal::%sG free on this runner after the cleanup, floor %sG (min-free-gb)",
   "replace": "::error title=runner-disk-refusal::too little disk %s %s",
-  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
   "why": "the message must name the free space and the floor"
  },
  {
   "id": "actions.disk-refusal-keeps-status",
   "target": ".github/actions/prepare-linux-ci-host/action.yml",
-  "find": "        mode=\"$(bash \"${GITHUB_ACTION_PATH}/select-disk-cleanup.sh\" \"${FREE_DISK_SPACE}\" \"${FAST_FLOOR_GB}\" \"${MIN_FREE_GB}\")\"\n        echo \"mode=${mode}\" >> \"${GITHUB_OUTPUT}\"\n",
-  "replace": "        echo \"mode=$(bash \"${GITHUB_ACTION_PATH}/select-disk-cleanup.sh\" \"${FREE_DISK_SPACE}\" \"${FAST_FLOOR_GB}\" \"${MIN_FREE_GB}\")\" >> \"${GITHUB_OUTPUT}\"\n",
+  "find": "        mode=\"$(bash \"${GITHUB_ACTION_PATH}/select-disk-cleanup.sh\" \"${FREE_DISK_SPACE}\" \"${FAST_FLOOR_GB}\")\"\n        echo \"mode=${mode}\" >> \"${GITHUB_OUTPUT}\"\n",
+  "replace": "        echo \"mode=$(bash \"${GITHUB_ACTION_PATH}/select-disk-cleanup.sh\" \"${FREE_DISK_SPACE}\" \"${FAST_FLOOR_GB}\")\" >> \"${GITHUB_OUTPUT}\"\n",
   "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
-  "why": "inside echo's substitution a refusal's exit status is lost and the pull goes on"
+  "why": "inside echo's substitution a failed selection's exit status is lost and the cleanup goes on"
  },
  {
   "id": "actions.disk-refusal-marker-exact",
@@ -76086,5 +76086,77 @@
   "replace": "  [ \"${KATAGLYPHIS_SCCACHE_S3_ENFORCE:-}\" = 0 ] && return 0\n  printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3=off",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a former opt-out that skips the FAIL would let a RUN finish without the level it was given"
+ },
+ {
+  "id": "actions.disk-check-wired",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n",
+  "replace": "      run: echo \"free-disk check skipped\"\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "the refusal must run after the cleanup, or a runner too small for the image is pulled anyway"
+ },
+ {
+  "id": "actions.disk-check-keeps-status",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n",
+  "replace": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\" || true\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "a refusal that a wrapper swallows lets the pull go on"
+ },
+ {
+  "id": "actions.disk-check-every-mode",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "    - name: Check the free disk against min-free-gb\n      shell: bash\n",
+  "replace": "    - name: Check the free disk against min-free-gb\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "with free-disk-space false no cleanup runs, so the check is then the only refusal"
+ },
+ {
+  "id": "actions.disk-check-before-cleanup",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "    - name: Mark the cleanup start\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n      run: date +%s > \"${RUNNER_TEMP}/prologue-cleanup.start\"\n\n    - name: Free disk space on host\n      if: steps.disk-cleanup.outputs.mode == 'true'\n      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08\n      with:\n        tool-cache: true\n        android: true\n        dotnet: true\n        haskell: true\n        large-packages: true\n        # Before the pull, so the prune cannot race it; layers left local by an earlier run are pulled again.\n        docker-images: true\n        swap-storage: true\n\n    # The three removals that take seconds; Android, the large apt packages and the tool cache take minutes.\n    - name: Free disk space on host (fast)\n      if: steps.disk-cleanup.outputs.mode == 'fast'\n      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08\n      with:\n        tool-cache: false\n        android: false\n        dotnet: true\n        haskell: true\n        large-packages: false\n        docker-images: false\n        swap-storage: true\n\n    - name: Mark the cleanup end\n      id: cleanup-end\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n      run: |\n        seconds=$(( $(date +%s) - $(cat \"${RUNNER_TEMP}/prologue-cleanup.start\") ))\n        echo \"disk cleanup (${{ inputs.free-disk-space }}): ${seconds} s\"\n        echo \"seconds=${seconds}\" >> \"${GITHUB_OUTPUT}\"\n\n    # Runs for every free-disk-space mode: a refusal must count the space the cleanup freed.\n    - name: Check the free disk against min-free-gb\n      shell: bash\n      env:\n        MIN_FREE_GB: ${{ inputs.min-free-gb }}\n      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n\n    - name: Log in to the container registry (before the pull)\n      if: inputs.pull-first == 'true' && inputs.registry-password != ''\n      shell: bash\n      # Secret via env keeps it out of the composed script file.\n      env:\n        REGISTRY: ${{ inputs.registry }}\n        REGISTRY_USERNAME: ${{ inputs.registry-username }}\n        REGISTRY_PASSWORD: ${{ inputs.registry-password }}\n      run: printf '%s' \"${REGISTRY_PASSWORD}\" | docker login \"${REGISTRY}\" -u \"${REGISTRY_USERNAME}\" --password-stdin\n\n    # Its unpack is disk-bound, so the checkout runs beside it; the cleanup and the check come first.\n    - name: Start the image pull in the background\n      if: inputs.pull-first == 'true'\n      shell: bash\n      env:\n        IMAGE: ${{ inputs.image }}\n        ATTEMPTS: ${{ inputs.pull-attempts }}\n        TIMEOUT: ${{ inputs.pull-timeout-seconds }}\n      run: |\n        state=\"${RUNNER_TEMP}/prologue-pull\"\n        rm -f \"${state}.rc\" \"${state}.seconds\" \"${state}.log\" \"${state}.pid\"\n        nohup bash \"${GITHUB_ACTION_PATH}/pull-image.sh\" \"${IMAGE}\" \"${ATTEMPTS}\" \"${TIMEOUT}\" \"${state}\" \\\n          > \"${state}.log\" 2>&1 < /dev/null &\n        echo \"$!\" > \"${state}.pid\"\n        echo \"Pulling ${IMAGE} in the background (pid $!); a later step of this action waits for it.\"\n\n",
+  "replace": "    - name: Check the free disk against min-free-gb\n      shell: bash\n      env:\n        MIN_FREE_GB: ${{ inputs.min-free-gb }}\n      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n\n    - name: Mark the cleanup start\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n      run: date +%s > \"${RUNNER_TEMP}/prologue-cleanup.start\"\n\n    - name: Free disk space on host\n      if: steps.disk-cleanup.outputs.mode == 'true'\n      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08\n      with:\n        tool-cache: true\n        android: true\n        dotnet: true\n        haskell: true\n        large-packages: true\n        # Before the pull, so the prune cannot race it; layers left local by an earlier run are pulled again.\n        docker-images: true\n        swap-storage: true\n\n    # The three removals that take seconds; Android, the large apt packages and the tool cache take minutes.\n    - name: Free disk space on host (fast)\n      if: steps.disk-cleanup.outputs.mode == 'fast'\n      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # main 2026-08-08\n      with:\n        tool-cache: false\n        android: false\n        dotnet: true\n        haskell: true\n        large-packages: false\n        docker-images: false\n        swap-storage: true\n\n    - name: Mark the cleanup end\n      id: cleanup-end\n      if: inputs.free-disk-space != 'false'\n      shell: bash\n      run: |\n        seconds=$(( $(date +%s) - $(cat \"${RUNNER_TEMP}/prologue-cleanup.start\") ))\n        echo \"disk cleanup (${{ inputs.free-disk-space }}): ${seconds} s\"\n        echo \"seconds=${seconds}\" >> \"${GITHUB_OUTPUT}\"\n\n    # Runs for every free-disk-space mode: a refusal must count the space the cleanup freed.\n    - name: Log in to the container registry (before the pull)\n      if: inputs.pull-first == 'true' && inputs.registry-password != ''\n      shell: bash\n      # Secret via env keeps it out of the composed script file.\n      env:\n        REGISTRY: ${{ inputs.registry }}\n        REGISTRY_USERNAME: ${{ inputs.registry-username }}\n        REGISTRY_PASSWORD: ${{ inputs.registry-password }}\n      run: printf '%s' \"${REGISTRY_PASSWORD}\" | docker login \"${REGISTRY}\" -u \"${REGISTRY_USERNAME}\" --password-stdin\n\n    # Its unpack is disk-bound, so the checkout runs beside it; the cleanup and the check come first.\n    - name: Start the image pull in the background\n      if: inputs.pull-first == 'true'\n      shell: bash\n      env:\n        IMAGE: ${{ inputs.image }}\n        ATTEMPTS: ${{ inputs.pull-attempts }}\n        TIMEOUT: ${{ inputs.pull-timeout-seconds }}\n      run: |\n        state=\"${RUNNER_TEMP}/prologue-pull\"\n        rm -f \"${state}.rc\" \"${state}.seconds\" \"${state}.log\" \"${state}.pid\"\n        nohup bash \"${GITHUB_ACTION_PATH}/pull-image.sh\" \"${IMAGE}\" \"${ATTEMPTS}\" \"${TIMEOUT}\" \"${state}\" \\\n          > \"${state}.log\" 2>&1 < /dev/null &\n        echo \"$!\" > \"${state}.pid\"\n        echo \"Pulling ${IMAGE} in the background (pid $!); a later step of this action waits for it.\"\n\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "the check must read the space after the cleanup, not before it lifts a runner"
+ },
+ {
+  "id": "actions.disk-check-title-exact",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "::error title=runner-disk-refusal::",
+  "replace": "::error title=runner-refusal::",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "retry-disk-refusal re-runs only this exact title"
+ },
+ {
+  "id": "actions.disk-check-exit-3",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "  exit 3\n",
+  "replace": "  exit 1\n",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "a refusal has its own status, apart from a failed read"
+ },
+ {
+  "id": "actions.disk-check-at-floor-passes",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "if [ \"${free_gb}\" -lt \"${min_free}\" ]; then",
+  "replace": "if [ \"${free_gb}\" -le \"${min_free}\" ]; then",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "a runner at exactly min-free-gb is not refused"
+ },
+ {
+  "id": "actions.disk-full-docker-images",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "        docker-images: true\n",
+  "replace": "        docker-images: false\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "the full cleanup prunes the runner's images before the pull, so the pull is not raced"
+ },
+ {
+  "id": "actions.disk-fast-docker-images-kept",
+  "target": ".github/actions/prepare-linux-ci-host/action.yml",
+  "find": "        docker-images: false\n",
+  "replace": "        docker-images: true\n",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "the fast cleanup keeps its settings: the prune stays with the full cleanup"
  }
 ]

@@ -20,6 +20,22 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — `prepare-linux-ci-host` cleans up before its free-disk check and the pull
+
+- Owner decision (option A): the disk cleanup runs first, then the `min-free-gb` check, then the background
+  pull, which now overlaps only the checkout. The 110 GB default is unchanged.
+- The refusal left `select-disk-cleanup.sh`, which only picks the mode now. `check-disk-floor.sh` refuses after
+  the cleanup, in every `free-disk-space` mode, with the same `runner-disk-refusal` title and exit 3, so
+  `retry-disk-refusal` reads it unchanged. Both share `disk-floor-lib.sh`. On the public runner the refusal
+  fired at 87 GB free, before the cleanup that could lift it.
+- The full cleanup takes `docker-images: true`, which runs `docker image prune --all` before the pull. The fast
+  cleanup keeps its settings.
+- Suites green in the family image: `test-select-disk-cleanup` (29), `test-check-disk-floor` (10, new),
+  `test-retry-disk-refusal` (16), `test-prepare-linux-pull` (11). Not proven: the GitHub runner's behaviour, and
+  how much later a job starts, until a CI run measures it. The mutation gate bites the 13 entries this change
+  adds or moves. Gates green: doc prose, doc links, doc dupes, code dupes, readme length, gate registry. Not
+  run here: workflow lint, because actionlint is not in the family image.
+
 ## 2026-12-09 — libsecret-1.so.0 ships with the Flet client (CON104)
 
 - `python-app-bundle.sh` copies the image's `libsecret-1.so.0` into `runtime/lib` before the ELF closure, beside the GTK libraries. No bundled ELF NEEDs it, so the closure would never copy it. The closure adds what it needs: `libgcrypt.so.20` and `libgpg-error.so.0`. Its copies row joins `closure-copies.tsv` after the closure, so `gtk-runtime.py` stages its LGPL-2.1 text, as for GTK. The launchers set no library path for it.

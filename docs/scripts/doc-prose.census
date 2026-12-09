@@ -1,8 +1,8 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
 .github/actions/README.md | avg-sentence | 22.0
-.github/actions/README.md | long-share | 21.9
-.github/actions/README.md | ids-per-k | 2.4
-.github/actions/README.md | bold-per-k | 3.5
+.github/actions/README.md | long-share | 21.5
+.github/actions/README.md | ids-per-k | 2.3
+.github/actions/README.md | bold-per-k | 3.4
 AGENTS.md | avg-sentence | 15.2
 AGENTS.md | long-share | 5.2
 AGENTS.md | ids-per-k | 0.2
@@ -281,9 +281,9 @@ docs/windows-clang-cl-sanitizers.md | long-share | 16.7
 docs/windows-clang-cl-sanitizers.md | ids-per-k | 2.0
 docs/windows-clang-cl-sanitizers.md | bold-per-k | 6.0
 docs/windows-container-build-performance.md | avg-sentence | 19.5
-docs/windows-container-build-performance.md | long-share | 14.3
+docs/windows-container-build-performance.md | long-share | 14.2
 docs/windows-container-build-performance.md | ids-per-k | 2.3
-docs/windows-container-build-performance.md | bold-per-k | 13.1
+docs/windows-container-build-performance.md | bold-per-k | 13.0
 docs/windows-cross-builds.md | avg-sentence | 22.0
 docs/windows-cross-builds.md | long-share | 21.8
 docs/windows-cross-builds.md | ids-per-k | 7.8
