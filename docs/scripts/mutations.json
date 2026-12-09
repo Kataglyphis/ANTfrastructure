@@ -70696,6 +70696,22 @@
   "why": "the runtime smoke must run the run-path check"
  },
  {
+  "id": "probe.genai-llguidance-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_genai_llguidance_absent \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "the runtime smoke must refuse a shared llguidance in the GenAI install"
+ },
+ {
+  "id": "probe.genai-llguidance-verdict",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  elif [ -n \"${shared}\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "a GenAI install that ships a shared llguidance must go red, since GenAI links it statically"
+ },
+ {
   "id": "ort-chain.genai-run-path-slash",
   "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
   "find": "      *) entry=\"/${entry}\" ;;",
