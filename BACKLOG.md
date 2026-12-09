@@ -66,19 +66,21 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
 
 ## Windows host maintenance portability
 
-- [ ] Accept the repaired real-host v2 inventory and hidden-task lookup. The
+- [b] Accept the repaired real-host v2 inventory and hidden-task lookup. The
   original setup installed both tasks but failed the post-install image-name
   query; its normal-user preview refused an unknown hidden instance before any
   inventory or removal. Preserve both failures, install the reviewed correction
   and require a fresh preview/Apply GUID, raw scheduler/worker exits, identity
   preservation and measured capacity. Synthetic controls do not prove deployment.
+      Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
-- [ ] Replay whole qualification with the isolated worker's pinned FT runtime.
+- [b] Replay whole qualification with the isolated worker's pinned FT runtime.
   The `cc284e79` script command returned zero but its real free-threaded extension
   case printed a missing-interpreter skip. Preserve that limitation; prerequisite
   fixtures do not replace the completed native and Windows successor results.
+      Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
-- [ ] Accept the complete successor qualification after the QNN fixture ordering
+- [b] Accept the complete successor qualification after the QNN fixture ordering
   correction. The `121e2b86` rootless script gate failed its unchanged 120-case
   receipt comparison on directory enumeration; its successful Windows quality
   proof remains scoped to that commit and platform. Preserve the original
@@ -87,19 +89,22 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   Integrating newer develop changes requires complete native and Windows
   qualification of the resulting commit, including the isolated consumer-hook
   fixtures; no predecessor result transfers to that merged source.
+      Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
-- [ ] Accept the versioned delegation on the current host: actual UAC setup,
+- [b] Accept the versioned delegation on the current host: actual UAC setup,
   ordinary-user preview and Apply, scheduler/ACL readback, retained identities
   and measured free bytes. The earlier local pilot does not prove v2 acceptance.
-- [ ] Preserve an independent fresh-machine acceptance: real administrator
+      Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
+- [b] Preserve an independent fresh-machine acceptance: real administrator
   setup, non-admin invocation, ACL/task readback, idle refusal, interrupted
   setup recovery, before/after identities and actual capacity. Cover an empty
   initial store and different mount counts. Existing-host success and synthetic
   task/daemon tests do not prove these facts for another machine.
+      Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
 ## Windows resume after completed media branches
 
-- [ ] Verify the explicit `media-merge` boundary in a complete source-bound
+- [b] Verify the explicit `media-merge` boundary in a complete source-bound
   producer and retain its full ancestry and smoke receipts. At `859eb3b4`, the
   third CPU request completed all seven media exports, including TVM/IREE, then
   stopped before merge at 30.7 GiB against its unchanged 45-GiB floor. Replaying
@@ -114,10 +119,11 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   do not complete producer,
   hardware, hosted CI or publication acceptance. Preserve all earlier raw1
   outcomes and keep CON228 open.
+      Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
 ## Windows copied-module bind mounts
 
-- [ ] Verify the module source-view correction in complete Windows lanes and
+- [b] Verify the module source-view correction in complete Windows lanes and
   after normal regular-cache maintenance. At private `b10ebe57`, four CPU
   requests ended raw `[1,1,1,1]`: two storage stops before merge and two
   required-module import failures before compilation. The latter recurred
@@ -126,6 +132,7 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   view layer. Structural/mutation checks and isolated reads do not complete
   producer, hardware, hosted CI or publication acceptance. Keep CON228 open
   and retain the historical source-specific evidence. See the [diagnosis](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none).
+      Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
 ## Next image build — GPU consumer findings
 
@@ -277,7 +284,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
   raised to `x86-64-v3`. The owner's Intel machine is a CPU with integrated GPU and NPU, no Arc card:
   "the owner's device" below proves the iGPU and the NPU, and an Arc card stays unproven.
 
-- [ ] **CON257 — an Intel host baseline, and the probe as a preserved proof** [S, ★★]. **The probe is
+- [b] **CON257 — an Intel host baseline, and the probe as a preserved proof** [S, ★★]. **The probe is
       tracked and tested since 2026-12-07:** `linux/scripts/intel_accel_probe.py`, suite
       `test-intel-accel-probe.sh`, five mutation recipes
       ([§ The Intel probe](docs/linux-accelerator-images.md#the-intel-probe)). The scratch original was
@@ -290,6 +297,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       OpenCL absent; ORT 1.31.1's DNNL and WebGPU sessions fall back to the CPU provider. Left: run
       `--expect intel` on the owner's Intel device, record the baseline here, and add its facts as a
       fixture.
+      Blocked 2026-12-08: the baseline needs the owner's Intel device (`--expect intel`). The probe is in source.
 - [ ] **CON258 — Intel video in `:latest` amd64: the VA driver and the QSV runtime** [S, ★★★]. In source:
       the package stage installs the free `intel-media-va-driver`, `libmfx-gen1.2` and
       `intel-opencl-icd` (amd64, owner 2026-11-12), and the smoke's `check_intel_gpu_userspace` fails an
@@ -299,7 +307,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       `--enable-libvpl` is fatal on amd64 when FFmpeg's own check fails. Remaining: a media-stage
       rebuild to ship it, then, on the owner's iGPU, a VA-API encode, `qsv` elements registered, and
       what the free driver cannot encode, read from `vainfo`.
-- [ ] **CON259 — an OpenCL and Level Zero runtime for Intel GPUs in `:latest` amd64** [S, ★★]. OpenCV is
+- [b] **CON259 — an OpenCL and Level Zero runtime for Intel GPUs in `:latest` amd64** [S, ★★]. OpenCV is
       built with OpenCL and `ocl-icd-libopencl1` is installed, but `/etc/OpenCL/vendors` does not exist:
       `cv2.ocl.haveOpenCL()` is False on the AMD host too. `intel-opencl-icd` 26.05.37020.3,
       `libze-intel-gpu1` and `libze1` 1.28.2 are 73.8 MB to fetch and 322 MB installed, with `libigc2`
@@ -310,6 +318,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       `libze-intel-gpu1` for CON261. Simulated with `libze1`, the free set of CON258 and this entry is
       76.6 MB to fetch and 299 MB installed. Done when a T-API operation runs on the Intel GPU
       on the owner's device and the measured image-size delta is recorded.
+      Blocked 2026-12-08: the T-API proof needs the Intel GPU on the owner's device. The Intel packages are in source.
 - [ ] **CON260 — OpenVINO, its ORT provider as a chain-built plugin, and the NPU driver** [L, ★★★].
       In source since 2026-12-07, amd64 only
       ([linux-accelerator-images.md](docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin)):
@@ -384,7 +393,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       Windows and arm64 are out of scope until the owner says otherwise. The win-arm64 bundle stays on 2.14.1,
       because upstream's torchvision 0.29.2 has no win_arm64 wheel.
       **In source 2026-12-08:** the harness `linux/scripts/local-proof/bench-torch-cpu.py` (unit tests in
-      `linux/scripts/tests/bench_torch_cpu_guards_tests.py`) refuses a 1-minute load above 0.5, unpinned cores,
+      `linux/scripts/tests/bench_torch_cpu_guards_tests.py`) refuses a 1-minute load above 1.0 (owner 2026-12-09, was 0.5), unpinned cores,
       a thread count that is not the core count, and a torch that is not the pin; `--allow-busy-host` marks the
       record. Left: (a) the reference run on an idle host with torch 2.15.0, (b) the chain-torch run under its
       own label, (c) the compare step with the 90 % and 5 % thresholds.
@@ -814,8 +823,7 @@ owner carries the breakage that costs.
       and FastAPI on amd64 and arm64, absent by decision on riscv64. The published `:winamd64` (`3189832e…`, revision
       c9ef6ccc) predates the gate. Done when a default-lane torch stage prints `frontend extra installed: flet …,
       flet-desktop …`.
-- [b] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Blocked on a UI that needs a
-      widget Flet lacks (owner, 2026-10-19); CON102's client build is in source. OrchestrANT's Flet UIs take
+- [ ] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Owner 2026-12-08: the first extension is the Markdown page, so the 2026-10-19 block (a widget Flet lacks) does not apply to it. CON102's client build is in source. OrchestrANT's Flet UIs take
       ANThology's look from Python alone (Material 3, `color_scheme_seed` green accent) and use
       only core controls, so nothing wraps ANThology yet. When something does (its markdown page,
       openable image or pie chart are the likely first):
@@ -838,14 +846,6 @@ owner carries the breakage that costs.
 Owner goal 2026-10-30: text, LLM and speech apps in the four code repositories on the chain's
 GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs/language-ai.md).
 
-- [x] **LAI-H2 — GenAI builds with llguidance on Windows** [M, ★★]. `Build-OnnxGenaiFromSource.ps1`
-      passes `-DUSE_GUIDANCE=ON` since 2026-11-04. A local build of GenAI 0.19.0 passed the stage gate and the smoke, and the arm64 parser crate builds with cargo. The nvidia chain of 2026-11-05
-      printed `GenAI llguidance gate OK` at the media-core stage. The `:winamd64` of 2026-11-25 (revision `58d00ec70`)
-      was published through a smoke whose Base group expects `genai-guidance-schema-ok 7`. **arm64, 2026-12-07:** the
-      `:winarm64` bundle of 2026-11-24 links llguidance into `onnxruntime-genai.dll` (no "Guidance is unavailable"
-      fallback), and its `onnxruntime_genai_directml` cp315 wheel printed `genai-guidance-schema-ok 7` on the owner's
-      Snapdragon. `Test-Arm64Bundle.ps1` now runs that schema step on `windows-11-arm` daily (floor 23).
-      **Consumer evidence 2026-11-12:** the published `:winamd64` answers a schema run. OxidANT 254b7ea and AccelerANTgine 2fb3ab7 turned their Windows schema tests from a refusal to an answer; the page's stale lines are CON237's.
 - [ ] **LAI-H6 — GenAI for Android** [L, ★★]. Milestone 1 is done, so nothing blocks it
       ([`docs/language-ai.md` § Roadmap](docs/language-ai.md#roadmap)). ORT is built for Android
       (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`). Since 2026-12-07 the
@@ -986,7 +986,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
 - [ ] **CON171 — a stopped chain leaves BuildKit records in use** [S, ★]. In source (CHANGELOG 2026-11-03,
       `_disk_guard_release_stale_records`), tested with stubs only. Done when the next chain resumed after a stop
       logs `left by a stopped chain: restarting buildkitd` and reclaims without a hand restart.
-- [ ] **CON129 — finish GTK 4 validation on foreign arches and GPU variants** [M, ★★★].
+- [b] **CON129 — finish GTK 4 validation on foreign arches and GPU variants** [M, ★★★].
       The mandatory `gui_unix` feature is enabled in OxidANT. On the recorded `3c558d88` index,
       its x64 run `39865676735` passed 728 normal and 728 instrumented tests with real Xvfb/GTK;
       all GUI coverage floors passed. That closes the x64 consumer blocker, not every image lane.
@@ -1002,6 +1002,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       that proves those lanes, and the NVIDIA arm64 child's native GUI build: its `pkg-config --exists gtk4` passed only
       under emulation. SHIPPED-TRUTH D reads `/opt/gstreamer/lib/multiarch` too since 2026-12-07 (fixture-tested); the
       next amd64 smoke records its verdict on GTK 4.
+      Blocked 2026-12-08: the GPU lane runs and the arm64 native GUI build need the owner's hardware; the `libgtk-4-dev` decision for the GPU images is the owner's.
 
 - [ ] **CON176 — verify the Vulkan development surface in GPU consumer images** [S, ★★].
       The cached `:latest-nvidia` and `:latest-rocm` of 2026-10-30 seemed to lack `vulkan.h` and `pkg-config vulkan`.
@@ -1101,7 +1102,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       **2026-12-08, image:** the media and package stages did not ship `python_app_deb_dynsym.py`, so the scanner
       failed on import there since 2026-12-07. Shipped now; `test-image-script-imports.sh` checks every sibling
       import of a copied or mounted script. The loader-scope model (branch `wip/con188-interpreter`, commit
-      `c8812e4a8`) is not on develop: its refusal of a bundled module that a non-interpreter program loads also
+      `d10659271`) is not on develop: its refusal of a bundled module that a non-interpreter program loads also
       refuses GStreamer's tools and the Flet client. Owner decision 2026-12-08: the rule stays off develop until GStreamer and the Flet client are modelled.
       **Version nodes are done** (2026-11-03, [`python-app-bundles.md`](docs/python-app-bundles.md#versioned-host-dependencies)):
       `GLIBCXX_3.4.32` gives `libstdc++6 (>= 13.1)` from the installed symbols file. **Per-symbol minimums are in
@@ -1995,9 +1996,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       stager stages all four builds from it.
       **In source 2026-12-08:** the stager also refuses an asyncify or jspi build without its runtime receipt,
       and a cpu or jsep build whose receipt names one. The mutants `docs-site.ort-web-runtime-required` and
-      `docs-site.ort-web-core-no-runtime` hold both rules. Left: the amd64 media build above.
+      `docs-site.ort-web-core-no-runtime` hold both rules. Left: the amd64 media build above. Develop-red #592 (ORT Web parity) clears when `:latest` is republished with the schema 3 receipt.
 
-- [ ] **CON202 — investigate locked detector failure on WSL gfx1036 with MIGraphX** [L, ★★★].
+- [b] **CON202 — investigate locked detector failure on WSL gfx1036 with MIGraphX** [L, ★★★].
       On 2026-10-31 the cached Linux x64 `:latest-rocm` image digest
       `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
       exposed the WSL integrated Radeon `gfx1036` through `/dev/dxg` and a render node.
@@ -2186,6 +2187,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `libmigraphx_gpu.so`. The owner runs the packages under Ubuntu on this machine.
       Inside the image, `ORT_DYLIB_PATH` points at `/usr/local/lib/onnxruntime-cpu`, which a package then loads instead
       of its own (`MIGraphXExecutionProvider is absent`). Unset it for any package check in the image.
+      Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON201 — check Media Foundation in the next Windows image** [M, ★★]. Owner decision 2026-11-03.
       **In source 2026-11-04.** `ServerMediaFoundation` is disabled, not removed, in Server Core. Enabling it in a throwaway `:winamd64` took 60 s
@@ -2437,7 +2439,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       left: `layer-audit.py` on `:latest` and the `CACHED` check.
 
 - [ ] **CON239 — mingw and the `x86_64-pc-windows-gnu` target in `:latest`, for a Windows type check on a push** [S, ★].
-      Blocked on the owner: `gcc-mingw-w64-x86-64` was declined on 2026-11-03, as about 600 MB in every image
+      `gcc-mingw-w64-x86-64` was declined on 2026-11-03, as about 600 MB in every image
       for one lint step ([`image-decisions.md` § Deliberate — not gaps](docs/image-decisions.md#deliberate--not-gaps)).
       New since then, from the audit of 2026-11-12: OxidANT's `scripts/linux/clippy-windows.sh` is no
       drop-in lane step, because it installs mingw with apt and adds the target as root, and the lane
@@ -2561,13 +2563,14 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       - **Left:** the x64 consumer lanes (`Invoke-PythonCiBuild.ps1` since 2026-10-19, `Invoke-CiPackaging.ps1`)
         still build third-party sdists with VS's `cl` (`Invoke-PythonTestLegs.ps1` went with CON113). OrchestrANT's own `setup.py` switches to clang-cl but links with
         `link.exe`, so moving those lanes onto the shim changes its linker too and needs its own proof.
-- [ ] **CON95 — finish ORT 1.31.0's ROCm rollout and consumer API update** [M, ★★].
+- [b] **CON95 — finish ORT 1.31.0's ROCm rollout and consumer API update** [M, ★★].
       Every image carries chain ORT 1.31.0, `:latest-rocm` `05518138…` included (`ONNXRUNTIME_VERSION=v1.31.0` in its
       history; OrchestrANT run 41491524238 installed its MIGraphX wheel, census PASS). Left:
       A real consumer session on the right device: the GPU core and provider on an AMD GPU, not the CPU twin's
       version. Nothing in source is left; the consumer API update landed in OxidANT f76b7f9.
 
       ORT configure still builds onnx from source: v1.31.0 fails on a found ONNX package with a different protobuf.
+      Blocked 2026-12-08: needs a real consumer session on the AMD device.
 - [ ] **CON96 — the arm64 and riscv64 children without the x86_64 host payload** [S, ★★]. Owner request
       2026-10-13 (CI prologue measures, item 5). `prune-host-payload.sh` empties `/opt/android-sdk`, `/opt/android` and
       the builder's rustup in `artifact-source` for every arch outside `HOST_PAYLOAD_ARCHES` (default `amd64`). Index
@@ -2606,7 +2609,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       with the missing member visible. Repro: litertlm-harness runs 1-19, Oct 4 2026.
       Still blocked 2026-12-07: upstream `main`'s `cmake/packages/litert/litert.cmake` still defines
       `litert_external` unconditionally and has no installed-LiteRT switch.
-- [ ] **CON86 — find why a bind of a branch image opens none of its files** [M, ★]. Since
+- [b] **CON86 — find why a bind of a branch image opens none of its files** [M, ★]. Since
       2026-10-09 the media fan-in binds `media-core-view` and `media-tvm-view`, which add one
       empty `RUN` layer over each branch image ([failure mode](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
       A `RUN --mount=type=bind,from=<media-tvm image>` lists the image's site-packages, but
@@ -2625,6 +2628,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
         directory of particular images, reproducible on every run, which argues against Defender.
       - Next, admin only: compare that directory's node in the top layers of the default and the nvidia
         `media-tvm` (`ctr -n buildkit`, then its reparse and attribute flags).
+      Blocked 2026-12-08: needs Windows administrator checks of the image layers on the Windows build host.
 
 - [ ] **CON241 — VP8 through `webrtcsink` does not decode in `:winamd64`** [M, ★★★]. Found 2026-11-12 in
       OmniAccelerANT run 43214335515, job 131178764652 ("web / ObservANT package (windows x64)"), on an
@@ -2663,13 +2667,14 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       supported route, prove its architecture, provider and dependency closure, and record
       inference on suitable hardware; keep CPU images and tags independent.
 
-- [ ] **CON108 — the Windows arm64 device runs OrchestrANT's Flet tests** [S, ★].
+- [b] **CON108 — the Windows arm64 device runs OrchestrANT's Flet tests** [S, ★].
       `test_view.py`, `test_flet_viewer.py` and `test_streaming.py` skipped on the device because `:winarm64`'s
       `PYTHON_WHEELS` had no Flet. The store carries the closure as `PYTEST_WINDOWS_ARM64_*`: `:winarm64` `f0a860fa…`
       (revision `946c1637e`) has flet and flet-desktop 1.0.5 and msgpack 1.2.4. OrchestrANT's `Stage-Arm64Tests.ps1`
       installs `flet flet-desktop`. **Pins moved 2026-12-02** to flet 1.1.4 (CON321), the version OrchestrANT's lock
       holds. `test-flet-client.sh` holds the store's flet wheels at `FLET_VERSION`, the release the
       image's client is built from. Left: a `:winarm64` carrying 1.1.4 and a device run without those skips.
+      Blocked 2026-12-08: needs the Windows arm64 device.
 - [b] **CON30 — The `:winarm64` bundle** [L, ★]. Blocked on hardware and owner
       decisions.
       - The aarch64 ASan runtime ships in the bundle since 2026-10-03: VS 2026's MSVC
@@ -2730,7 +2735,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON136 — the GPU images ship TensorRT's runtime files only** [M, ★★]. Owner decision
       2026-10-21 ("Rausnehmen"). The Linux nvidia and rocm chains ran on 2026-10-28/29 with the gates in the revision
       (`check-gpu-runtime.sh:135`, `deepstream-verify.sh:155`). The owner's actions are done (tags deleted 2026-11-24). Left:
-      - Windows `-Gpu` with a zip staged in `windows/downloads/`, not yet read on `:winamd64-nvidia` `b472f91b…` (revision
+      - Windows `-Gpu` without a staged zip (owner decision 2026-12-08), not yet read on `:winamd64-nvidia` `b472f91b…` (revision
         0aef805d): `Copy-TensorrtRuntime.ps1`'s `ships 11 runtime DLLs` line, `bk-windows-tensorrt-sdk-nvidia` tagged, the
         ORT RUN's `TensorRT detected at C:\tensorrt-sdk\current`, and the smoke's `TensorRT ships only its runtime DLLs`
         and `ORT TensorRT EP finds every TensorRT DLL it loads` passing with `cuda=1 trt=1`; zip-less, both pass on the
@@ -3005,7 +3010,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       Windows (`Get-OrtSourceFallbackRepoUrl`, passed by the driver) and, for ORT, in `Test-PatchesApplyClean.ps1`.
       Left: (1) done 2026-12-08, on the owner's request. The three repositories are public and hold the pinned
       commits. `Kataglyphis/onnxruntime-genai` has tag `v0.19.0` at its pin. `Kataglyphis/onnxruntime` has
-      `v1.31.1` at `6af1a932`: that tag was created by hand as a name for the pin, and the owner may object.
+      `v1.31.1` at `6af1a932`: that tag was created by hand as a name for the pin; the owner kept it (2026-12-08).
       Without it, every ORT source fetch first retried the tag clone three times, 10 s apart. (2) Open: the sync
       job that keeps the mirrors current is not set up ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)).
       (3) A chain and a `patch-drift` run that log `verified from https://github.com/Kataglyphis/…`.
@@ -3266,11 +3271,6 @@ app's rows are in its `BACKLOG.md` § *Open — target parity*. Owner decisions 
 in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#milestone-0-groundwork-in-the-hub-and-modelant));
 no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
 
-- [x] **CON308 — tool calls in the family text contract (TP-W6.1)** [S, ★★★]. The cases are in
-      `shared/contracts/openai-tool-calls.json` and the tiny model's `tool_cases` (2026-12-01;
-      `test-openai-stream-lines.sh` fails readers that drop, merge or reorder a call). OrchestrANT replays it
-      (`e6e1e38`, `test_tool_calls_contract.py`, `test_geniex_toolcall_shim.py`). Done 2026-12-08: OmniAccelerANT's endpoint
-      reader replays the file (`test-endpoint-tool-calls.sh`, its #83), and OxidANT replays it in `crates/text/tests/tool_calls.rs`.
 - [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`. In source 2026-12-08: `linux/Dockerfile.esp`, `build-addon-image.sh --addon esp`, `smoke-esp-image.sh`, `CROSS_ESP_IMAGE=1` (`docs/addon-images.md`). Left: the chain proof, the same as CON309.
 - [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. Not started: sequenced after the lean tag's chain proof (owner decision 2026-12-08).
   Owner 2026-12-08: code preparation now, proof with the chain build. Status: not started.
@@ -3446,7 +3446,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 ## Monitoring, backups and the develop gates, 2026-12-02 and 03
 
 - [ ] **Who merged #509, #520, #521 and #523?** [S, ★]. They were merged from the shared account `Kataglyphis` between 23:14 and 23:23 UTC on 2026-12-02, while their checks were still open or red. Four sessions on that account deny it. Check the account's GitHub activity, then decide how sessions on a shared account may merge. Read 2026-12-07: each timeline shows a plain `merged` by `Kataglyphis`, no GitHub App and no auto-merge event; the public events feed no longer reaches that hour. Owner decision 2026-12-08: sessions on the shared account merge only with every check green, enforced by GitHub rules that the owner sets. Left: the owner reads the account's security log (github.com/settings/security-log) for the token or session that merged.
-- [x] **SSH access for the live checkout** [S, ★★]. `origin` on the Pi is `git@github.com`, and no key is set up there. Fetches run from the local hub clone instead. Done when the live checkout fetches from GitHub itself, or the owner keeps the local path. Owner decision 2026-12-08: the owner keeps the local path, so it is done.
 - [ ] **#364 fleet-health regression** [S]. The weekly run of 2026-12-07 (47788242800) reported 18 rows, so it stays open. Rows whose count fell or held (OrchestrANT's `high_critical_ids` 3 -> 1, OxidANT's `unsafe_blocks` 68 -> 66) still regress by design: a new member appeared. Left: the consumers fix the rows (OrchestrANT has nine, OmniAccelerANT three, OxidANT three, AccelerANTgine one, the fleet two shared facts).
 - [ ] **Renovate dependency dashboards in 11 repos** [S]. Kept open on the owner's decision of 2026-12-03. Renovate recreates them when they are closed.
 

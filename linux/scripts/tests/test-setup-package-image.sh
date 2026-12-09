@@ -628,6 +628,15 @@ t_case "a required rustup add that keeps failing fails the installer after three
 t_assert_eq "rc=1 calls=3" "$(_rr 9)" "three attempts, then the failure propagates"
 t_assert_eq "4" "$(grep -c '^rustup_required rustup ' "${_RR}")" "the four required adds go through the retry, the optional ones through try_rustup"
 
+# CON239: the GNU target is one more required add, under the amd64 host gate; the gate's own lines run here with rustup_required stubbed.
+t_case "CON239: the windows-gnu Rust target is added on amd64 only, through the retry"
+_win_gate="$(sed -n '/^# Required on amd64 (CON239)/,/^fi$/p' "${_RR}")"
+# _win <host rust target>: the rustup_required calls the gate makes, one per line.
+_win() { bash -c 'rustup_required() { printf "%s\n" "$*"; }; host_rust_target="$1"; eval "$2"' _ "$1" "${_win_gate}"; }
+t_assert_contains "$(_win x86_64-unknown-linux-gnu)" "rustup target add x86_64-pc-windows-gnu" "amd64 adds the GNU target through rustup_required"
+t_assert_eq "" "$(_win aarch64-unknown-linux-gnu)" "arm64 adds no windows target"
+t_assert_eq "" "$(_win riscv64gc-unknown-linux-gnu)" "riscv64 adds no windows target"
+
 # append_cross_gcc_packages; CON329: :latest's cross GCCs ran the x86 `as` because their binutils were absent.
 _acg_src="$(t_fn_src "${SUBJECT}" append_cross_gcc_packages)" || exit 1
 _plat_src="$(t_fn_src "${TESTS_DIR}/../01-core/platform.sh" arch_from_target_triple)" || exit 1
