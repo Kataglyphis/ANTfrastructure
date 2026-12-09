@@ -180,6 +180,9 @@ Wiring a new project: [Start here](#start-here).
 | Prose that may only get better: the `doc-prose` ratchet, its census, the limits for a new page and the `AGENTS.md` word budget | [`code-quality-tooling.md`](code-quality-tooling.md#doc-prose-doc-prose) |
 | Which repos consume this hub, and which entry points they actually reach | [`consumer-inventory.md`](consumer-inventory.md) |
 | **Upgrading dependencies** — Renovate as a local CLI, direct submodules initialized on apply and moved to each remote default branch tip, and lock file maintenance (every lock to its newest in-range release) | [`dependency-updates.md`](dependency-updates.md) |
+| Dependency rewrite driver: how the Renovate driver edits and audits a value, and when it refuses | [`dependency-rewrite-driver.md`](dependency-rewrite-driver.md) |
+| Dependency pins and lockfiles: the pins, the lockfile maintenance and the version bumps | [`dependency-pins-and-lockfiles.md`](dependency-pins-and-lockfiles.md) |
+| Dependency fleet and sources: the fleet of repositories, the source of truth and the CMake dependencies | [`dependency-fleet-and-sources.md`](dependency-fleet-and-sources.md) |
 | A scheduled Renovate report: every third day, report only, on the Snapdragon through WSL and Windows Task Scheduler, with its exit codes, log and one-time setup | [`renovate-scheduled-report.md`](renovate-scheduled-report.md) |
 | Compiling a Slang shader tree to SPIR-V and WGSL | [`slang-shader-compilation.md`](slang-shader-compilation.md) |
 | The sourceable cores in `linux/scripts/lib/` — cmake-build, ctest-run, docs-build, app-packaging, compiler-llvm-tools, linker-select (`KATAGLYPHIS_LINKER`, lld or mold) and the rest — and the consumer entry points beside them (`run-lint-gates.sh`, `run-in-ci-image.sh`, `ci-image-ref.sh`) | [`shared-script-libraries.md`](shared-script-libraries.md) |
