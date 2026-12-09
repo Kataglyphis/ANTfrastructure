@@ -150,7 +150,7 @@ if [ "${FLET_CLIENT}" = true ]; then
   cp -a "${FLET_VIEW_PATH}/." "${BUNDLE}/${FLET_BUNDLE_DIR}/" || err "could not copy the Flet client from ${FLET_VIEW_PATH}"
   flet_verify_licenses "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" || err "the copied Flet client's licence texts do not verify"
   mkdir -p "${BUNDLE}/licenses" && mv "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" "${BUNDLE}/licenses/flet-client" || err "could not move the Flet client's licence texts to licenses/"
-  flet_secret_stage "${RUNTIME}/lib" "/usr/lib/${MULTIARCH}"
+  flet_secret_stage "${RUNTIME}/lib" "${FLET_SECRET_LIBDIR:-/usr/lib/${MULTIARCH}}"
 fi
 
 # select_app_wheel <dir> <dist key> <arch> <abi>: the binary wheel for the runtime's ABI (or abi3), else the pure one; another ABI's binaries alone are an error.
