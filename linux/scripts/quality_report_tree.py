@@ -247,7 +247,8 @@ def python_static(ctx: Context) -> list[Metric]:
                 for name, unit, klass in names]
     log = os.path.join(ctx.work, "python-static.log")
     empty = os.path.join(ctx.work, "ty-env")
-    py_minor = _pinned_python_minor(ctx.root)
+    # The hub's pin: the hub's python-static.sh runs, and a checkout may carry no versions.env.
+    py_minor = _pinned_python_minor(ctx.tools)
     rc, reason = run(["uv", "venv", "--clear", "--quiet", "--no-project", "--python", py_minor, empty],
                      ctx.root, log)
     if rc == 0:
