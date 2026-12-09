@@ -864,8 +864,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       **In source 2026-12-08, Linux part (CPU build):** GenieX CLI 0.12.2 is installed in the arm64 wrapper image
       from a sha256-pinned release asset (`install-geniex-cli.sh`), with its licence record. Left: the arm64
       rebuild, which must prove the `--version` format the installer expects (inferred from the binary, not
-      observed); the llama.cpp and ggml notice texts, which need an upstream pin; the owner's decision on the
-      full NPU build, which bundles Qualcomm QAIRT files; Windows ARM64; the Compose proof.
+      observed); the llama.cpp and ggml notice texts, which need an upstream pin; the full NPU build, which bundles Qualcomm QAIRT files (owner decision 2026-12-09: ship it, with its licence record and notices); Windows ARM64; the Compose proof.
 ## Open — Linux image (all arches)
 
 - [b] **CON224 — run the GPU packages on the cards no hosted runner has** [M, ★★★]. Owner decision: the
@@ -1793,7 +1792,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is
       not under the named paths. A package may not patch the module, so the fix belongs in the plugin build
-      (`35-build-migraphx-plugin-ep.sh`). Owner to decide; not changed here.
+      (`35-build-migraphx-plugin-ep.sh`). Owner decision 2026-12-09: fix it in the plugin build, since a package may not patch the module. Not yet changed.
       First step: (a), in the rocm image on a machine without a card: register the module from Python and write
       the result into `docs/failure-modes.md`, then make the two pages agree and settle the gate. Done when each
       letter is fixed or decided and one consumer's AMD package passes parity with `MIGraphX` nodes in its profile.
@@ -3016,54 +3015,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       a child waits on a file or a port). Done when a one-line edit to `lint-python-types.sh` passes the hook on a loaded
       host. The AGENTS.md rule applies: fix the suite, never raise its timeout.
 
-- [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
-      the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
-      Left separately, before a release: the installer's licence wording for the end-user terms.
-      **Read 2026-11-26** from the latest x64 release payloads (byte scan of every `.dll`/`.exe`/`.pyd`):
-      AccelerANTgine v0.0.3, OxidANT v2.3.4, OmniAccelerANT and ObservANT v2.2.1 and BeschleunigerBallett v1.6.0 ship
-      no GPL binary. OrchestrANT v0.0.32 ships the image's FFmpeg n9.0.2 in `runtime/Lib/site-packages/cv2/bin`
-      (`avcodec-63` … `swscale-10`, `av_license()` = `GPL version 3 or later`; configured `--enable-gpl
-      --enable-version3 --enable-libx264 --enable-libx265`, x264 linked into `avcodec`) beside `msvcp140.dll` and
-      `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
-      other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
-      exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
-      **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
-      texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
-      MSVC runtime still needs someone who can judge it; until then the question stays open here.
-      **Owner decisions 2026-11-26 (how):** the texts come from the image, copied from the exact source trees into
-      `C:\runtime\licenses\{ffmpeg,x264,x265}`, and the packager carries them; a package gate refuses `avcodec-*.dll`
-      without them, armed for a consumer when its hub pin and the image both carry the change. The source offer is the
-      exact source archives attached to every release that ships the image's FFmpeg, named with their sha256 in the
-      package, not a written offer and not upstream links.
-      Steps: 1. the image ships texts and sources; 2. the Python app bundle carries them beside `cv2\bin`'s FFmpeg
-      DLLs, and a package gate refuses `avcodec-*.dll` without them; 3. `release-publish` attaches the archives.
-      **Step 1 in source 2026-11-26, not in an image (the owner holds the Windows rebuild):**
-      `Publish-NativeSourceOffer` (`WindowsSourceOffer.Build.psm1`, a leaf only the FFmpeg RUN mounts, so the ONNX RUN
-      keeps its key) writes `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d}`, `share\sources\ffmpeg\` (the exact
-      archives, x264 as `git archive` of the pinned commit, the build scripts and patches, `sources.json`,
-      `SOURCE-OFFER.txt`) and `provenance\ffmpeg.json`; the smoke gate checks it with `Get-NativeSourceOfferFinding`.
-      The BtbN fallback writes none, so the gate refuses that image. Found on the way: the FFmpeg tarball is a GitHub
-      tag archive with no pinned SHA-256 (`download_verified_file`'s rule), now recorded in the offer but still unpinned.
-      **Step 2 in source 2026-11-26:** `WindowsSourceOffer.Common.psm1` (`Copy-NativeSourceOffer`,
-      `Assert-PackageSourceOffer`); `New-PythonAppBundle.ps1` copies the offer after cv2's closure through
-      `Copy-PythonAppFfmpegOffer`, and `New-PythonAppPackage.ps1` checks the ZIP, MSI and MSIX against the image's bytes.
-      An image without the manifest warns and passes, so OrchestrANT stays green until the rebuild; the smoke gate keeps
-      a newer image from losing it. Not run: an MSI or MSIX build and a real image. Left: step 3, the release archives.
-      **Step 3 in source 2026-11-26:** `Export-NativeSourceArchive` writes the archives, build scripts, patches and
-      `ffmpeg-sources.json` to `packages/source-offer/`, which OrchestrANT's `*/packages/*` already collects. The
-      collector ships a byte-identical copy from several lanes once and proves each index complete with
-      `check-source-offer.py`; `Publish-NativeSourceOffer` refuses one name twice. No consumer change. Not run: a real
-      release.
-      **FFmpeg pin in source 2026-11-27:** `FFMPEG_SHA256` (the tag archive's stream hash) and `FFMPEG_TAG_COMMIT`
-      in `versions.env`. Linux's `fetch-ffmpeg.sh` and Windows' `Assert-FfmpegTarballStream` check the archive, and
-      Linux's git fallback must land on the commit; `spec_ffmpeg_tag_commit` moves both after Renovate. It re-keys
-      the Linux compiler image and the Windows FFmpeg stage, so it landed with a rebuild. Not run: a real FFmpeg build
-      on either lane. CON227 stays open for the legal question beside the MSVC runtime.
-      **Inventory 2026-12-07** ([third-party-licenses.md § GPL parts beside the MSVC runtime](docs/third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory)):
-      AccelerANTgine v0.0.4's x64 GPU ZIPs ship FFmpeg n9.0.2's GPLv3 DLLs in `bin/` beside the MSVC
-      runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
-      no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
-      app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
   Owner 2026-12-08: the owner wants the check done by the agent. Status: not started; the list of GPL parts that ship in the Windows installers comes next.
 - [ ] **CON229 — every Windows compile through a cache** [M, ★★★]. Owner requirement (2026-11-05: everything is cached). The hub's sccache build (0.19.0+965c019.pr2809) carries the #2862 fix, so ORT's `onnxruntime_providers_cuda_llm` no longer runs nvcc bare.
   Later measurement, 2026-11-15: the complete `d9f129af` CUDA repeat has 6,304
@@ -3443,3 +3394,56 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **Renovate dependency dashboards in 11 repos** [S]. Kept open on the owner's decision of 2026-12-03. Renovate recreates them when they are closed.
 
 **Done 2026-12-02 and 03:** the NAS copies retry three times, a minute apart (#520). The probes of the Caddy pages check Caddy's root (#521; live, all five pages verify). The Prometheus and Loki copies join the weekly backup (#498). The arm64 gate fixture no longer depends on the host's loader (#523). The duplicate sccache test helper is gone (#509).
+
+## Optional and later
+
+Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
+
+- [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
+      the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
+      Left separately, before a release: the installer's licence wording for the end-user terms.
+      **Read 2026-11-26** from the latest x64 release payloads (byte scan of every `.dll`/`.exe`/`.pyd`):
+      AccelerANTgine v0.0.3, OxidANT v2.3.4, OmniAccelerANT and ObservANT v2.2.1 and BeschleunigerBallett v1.6.0 ship
+      no GPL binary. OrchestrANT v0.0.32 ships the image's FFmpeg n9.0.2 in `runtime/Lib/site-packages/cv2/bin`
+      (`avcodec-63` … `swscale-10`, `av_license()` = `GPL version 3 or later`; configured `--enable-gpl
+      --enable-version3 --enable-libx264 --enable-libx265`, x264 linked into `avcodec`) beside `msvcp140.dll` and
+      `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
+      other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
+      exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
+      **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
+      texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
+      MSVC runtime still needs someone who can judge it; until then the question stays open here.
+      **Owner decisions 2026-11-26 (how):** the texts come from the image, copied from the exact source trees into
+      `C:\runtime\licenses\{ffmpeg,x264,x265}`, and the packager carries them; a package gate refuses `avcodec-*.dll`
+      without them, armed for a consumer when its hub pin and the image both carry the change. The source offer is the
+      exact source archives attached to every release that ships the image's FFmpeg, named with their sha256 in the
+      package, not a written offer and not upstream links.
+      Steps: 1. the image ships texts and sources; 2. the Python app bundle carries them beside `cv2\bin`'s FFmpeg
+      DLLs, and a package gate refuses `avcodec-*.dll` without them; 3. `release-publish` attaches the archives.
+      **Step 1 in source 2026-11-26, not in an image (the owner holds the Windows rebuild):**
+      `Publish-NativeSourceOffer` (`WindowsSourceOffer.Build.psm1`, a leaf only the FFmpeg RUN mounts, so the ONNX RUN
+      keeps its key) writes `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d}`, `share\sources\ffmpeg\` (the exact
+      archives, x264 as `git archive` of the pinned commit, the build scripts and patches, `sources.json`,
+      `SOURCE-OFFER.txt`) and `provenance\ffmpeg.json`; the smoke gate checks it with `Get-NativeSourceOfferFinding`.
+      The BtbN fallback writes none, so the gate refuses that image. Found on the way: the FFmpeg tarball is a GitHub
+      tag archive with no pinned SHA-256 (`download_verified_file`'s rule), now recorded in the offer but still unpinned.
+      **Step 2 in source 2026-11-26:** `WindowsSourceOffer.Common.psm1` (`Copy-NativeSourceOffer`,
+      `Assert-PackageSourceOffer`); `New-PythonAppBundle.ps1` copies the offer after cv2's closure through
+      `Copy-PythonAppFfmpegOffer`, and `New-PythonAppPackage.ps1` checks the ZIP, MSI and MSIX against the image's bytes.
+      An image without the manifest warns and passes, so OrchestrANT stays green until the rebuild; the smoke gate keeps
+      a newer image from losing it. Not run: an MSI or MSIX build and a real image. Left: step 3, the release archives.
+      **Step 3 in source 2026-11-26:** `Export-NativeSourceArchive` writes the archives, build scripts, patches and
+      `ffmpeg-sources.json` to `packages/source-offer/`, which OrchestrANT's `*/packages/*` already collects. The
+      collector ships a byte-identical copy from several lanes once and proves each index complete with
+      `check-source-offer.py`; `Publish-NativeSourceOffer` refuses one name twice. No consumer change. Not run: a real
+      release.
+      **FFmpeg pin in source 2026-11-27:** `FFMPEG_SHA256` (the tag archive's stream hash) and `FFMPEG_TAG_COMMIT`
+      in `versions.env`. Linux's `fetch-ffmpeg.sh` and Windows' `Assert-FfmpegTarballStream` check the archive, and
+      Linux's git fallback must land on the commit; `spec_ffmpeg_tag_commit` moves both after Renovate. It re-keys
+      the Linux compiler image and the Windows FFmpeg stage, so it landed with a rebuild. Not run: a real FFmpeg build
+      on either lane. CON227 stays open for the legal question beside the MSVC runtime.
+      **Inventory 2026-12-07** ([third-party-licenses.md § GPL parts beside the MSVC runtime](docs/third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory)):
+      AccelerANTgine v0.0.4's x64 GPU ZIPs ship FFmpeg n9.0.2's GPLv3 DLLs in `bin/` beside the MSVC
+      runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
+      no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
+      app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
