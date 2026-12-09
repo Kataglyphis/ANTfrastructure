@@ -1,8 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# The googletest pins and the installer, offline: a fixture archive stands in for the release (CON335).
-# Paths use forward slashes, which Windows and the image's Linux pwsh both read, so the suite runs in both.
+# Offline: a fixture archive stands in for the release; forward slashes run under Windows and the image's Linux pwsh (CON335).
 
 BeforeAll {
     $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
