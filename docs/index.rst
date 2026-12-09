@@ -178,6 +178,7 @@ Common development targets:
    hailo-support
    linux-host-setup
    runtime-services
+   gstreamer-tensor-inference
    rancher-desktop-linux-containers
    linux-reference
 
