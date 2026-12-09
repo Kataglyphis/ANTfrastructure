@@ -483,17 +483,13 @@ _RELOC="$(sed -n 's/^  "\/[^ ]* \(\/[^"]*\)"$/\1/p' "${TESTS_DIR}/../verify-arti
 _t_all_present "${_TREES}" "${_RELOC}" "/" "every ALLOWED_RELOCATIONS destination must be the path the gate probes"
 
 t_case "every arch-exempt tree is still a declared artifact"
-# An exemption for a tree nobody ships any more silently narrows the gate.
+# An exemption for a tree nobody ships any more silently narrows the gate. CON342: the Android trees left :latest.
 eval "$(sed -n '/^_RT_TREE_ARCH_EXEMPT=/p' "${SMOKE}")"
-_t_all_present "${_TREES}" "$(printf '%s\n' ${_RT_TREE_ARCH_EXEMPT})" "/opt/" \
-  "every arch-exempt tree must still be a declared artifact"
+t_case "the arch-exempt table is empty: the Android trees left :latest (CON342), and the add-on's smoke judges their ABI"
+t_assert_eq "" "${_RT_TREE_ARCH_EXEMPT}" "a tree named here would narrow the tree-arch gate on every image"
 
-t_case "the arch-exempt table is what the images MEASURED, not what the graph suggested"
+t_case "the mapping the ABI gate rests on: one ABI per arch, same machine"
 # See docs/linux-cross-builds.md#the-android-abi-is-a-target-not-the-build-host
-t_assert_contains " ${_RT_TREE_ARCH_EXEMPT} " " /opt/android-sdk " \
-  "the SDK's host toolchain is genuinely not this image's to assert"
-t_assert_contains " ${_RT_TREE_ARCH_EXEMPT} " " /opt/android " \
-  "an Android payload's arch is the ANDROID target's, and check_android_abi owns it"
 t_assert_contains "$(sed -n '/^arch_android_abi_for() {$/,/^}$/p' "${TESTS_DIR}/../01-core/platform.sh")" \
   'arm64) printf '"'"'%s'"'"' "arm64-v8a"' "the mapping the deletion rests on: one ABI per arch, same machine"
 

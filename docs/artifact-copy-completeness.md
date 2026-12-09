@@ -244,12 +244,12 @@ image sees it — and it reads bytes, not behaviour:
 
 ### What is exempt, and why the arm names the tree
 
-`_RT_TREE_ARCH_EXEMPT` holds two trees. `/opt/android-sdk` is one linux-x86_64 SDK,
+`_RT_TREE_ARCH_EXEMPT` held two trees until the add-on split, and it is empty now. `/opt/android-sdk` was one linux-x86_64 SDK,
 copied unchanged into every image whose `HOST_PAYLOAD` is on (amd64 by default,
 [below](#the-host-payload-stays-with-the-host-that-runs-it)), so its arch says nothing
 about this image either way. `/opt/android` carries the Android target's ABI (`ANDROID_TARGET_ABI`,
-default `arm64-v8a`), not the image's, so `check_android_abi` judges it against the
-ABI the image advertises instead
+default `arm64-v8a`), not the image's, so the add-on's `android_abi_gate` judges it against
+the ABI the image advertises instead
 ([`linux-cross-builds.md` § The Android ABI is a target, not the build host](linux-cross-builds.md#the-android-abi-is-a-target-not-the-build-host)).
 The arm names the **tree**, never an arch — so a newly host-installed tree
 fails by default instead of inheriting somebody's exemption. A tree that is present
@@ -266,7 +266,7 @@ with the gate's own scanner, and the reasons did not all survive.
 | exemption | measured, per image | verdict |
 |---|---|---|
 | `/opt/android-sdk` | the same 40 644-file tree in all three: 582 X86-64, 417 Intel-80386, 414 ARM, 414 AArch64, 33 RISC-V | **KEEP.** Without it arm64 and riscv64 red on 1 446 foreign objects that are the SDK's host toolchain and device libs |
-| `/opt/android` | amd64 37 X86-64, arm64 37 AArch64, riscv64 34 RISC-V — and nothing else | **DELETED.** The reason ("device `.so`, arch says nothing") is false: `arch_android_abi_for` maps each build arch to the ABI with the SAME ELF machine (`amd64→x86_64`, `arm64→arm64-v8a`, `riscv64→riscv64`), and each image carries exactly one ABI directory. The gate asserted it for free — until `ANDROID_TARGET_ABI` stopped following the build arch; `/opt/android` is exempt again, and `check_android_abi` asserts it (above) |
+| `/opt/android` | amd64 37 X86-64, arm64 37 AArch64, riscv64 34 RISC-V — and nothing else | **DELETED.** The reason ("device `.so`, arch says nothing") is false: `arch_android_abi_for` maps each build arch to the ABI with the SAME ELF machine (`amd64→x86_64`, `arm64→arm64-v8a`, `riscv64→riscv64`), and each image carries exactly one ABI directory. The gate asserted it for free — until `ANDROID_TARGET_ABI` stopped following the build arch; `/opt/android` is exempt again, and `android_abi_gate` asserts it (above) |
 | `/opt/vulkan` probed at `/opt/vulkan/active` | `active/` is 122 files, 3 objects, all target. The rest of `/opt/vulkan` on arm64/riscv64 was **1 317 X86-64 + 2 Intel-80386 objects across 33 926 files — 1.8 GB of `x86_64/` plus 3.9 GB of `source/`** | **DELETED 2026-09-05.** The narrowing was hiding a packaging defect, not a legitimate host tree. Both subtrees are pruned before the COPY now and the gate asserts the WHOLE tree on all three arches — [the section below](#the-vulkan-tree-ships-only-what-the-image-runs) |
 | the cross-payload filter (`/lib/rustlib/`, `/lib/clang/`, `/lib/gcc/`, `gcc-*/​<triple>/`) | on amd64 it hides exactly the target payload: rustup's AArch64+RISC-V `libstd`, gcc's per-triple crt objects, clang's i386 multilib runtimes. On the foreign images it hides only own-arch objects | **KEEP.** It also does **not** hide the five X86-64 `libLLVM`/`libclang` in `/usr/local/llvm-target` on either foreign arch, which is how the frozen count of 5 was confirmed exact |
 | the DSP-payload filter (`hexagon-v<nn>/`) | on arm64 `onnxruntime-cpu/lib/` holds 107 QDSP6 objects, QNN's HTP skeletons (2026-11-06) | **KEEP.** The DSP runs them, the image's loader never maps them; a QDSP6 object outside those dirs is still named ([qnn-linux.md](qnn-linux.md#the-hexagon-skeletons-are-dsp-payload)) |
@@ -350,8 +350,8 @@ the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
   toolchain, and amd64's, stays.
 
 The directories stay, so the COPYs, this page's manifest and the ARCH-PARITY table are
-unchanged. The package stage sets `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
-root variables to empty and appends nothing to `PATH`, the way `CHROME_EXECUTABLE` is empty
+unchanged. Until the add-on split, the package stage set `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android
+root variables to empty. It appended nothing to `PATH`, the way `CHROME_EXECUTABLE` is empty
 on riscv64. `ANDROID_TARGET_ABI` stays: it is a pin, not a path.
 
 `runtime_host_payload` (`01-core/runtime-build-fns.sh`) passes `HOST_PAYLOAD` per arch.
@@ -374,8 +374,8 @@ chain publishes it.
 
 What holds it: `test-host-payload.sh` (the prune on fixture trees, its place in the
 Dockerfile, the per-arch resolver), the contract row `android-home`, which skips a
-payload-off image and fails one that still sets `ANDROID_HOME`, and `check_android_abi`,
-which skips it and fails one whose `/opt/android` still carries objects.
+payload-off image and fails one that still sets `ANDROID_HOME`. Since the add-on split, the add-on's
+`android_abi_gate` fails one whose `/opt/android` still carries objects.
 
 ### The llvm-target prefix fills what it needs, and nothing else
 

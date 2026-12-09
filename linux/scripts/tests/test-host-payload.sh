@@ -105,21 +105,17 @@ t_case "Dockerfile.package runs it in artifact-source, ahead of every COPY it pr
 _RUN_LINE="$(grep -n -e 'prune-host-payload.sh "${TARGET_ARCH' "${DF}" | cut -d: -f1)"
 t_assert_ok test -n "${_RUN_LINE}"
 t_assert_contains "$(sed -n "1,${_RUN_LINE}p" "${DF}" | grep -E '^FROM ' | tail -1)" "AS artifact-source"
-for _src in /opt/android-sdk /opt/android /usr/local/rustup /usr/local/cargo; do
+for _src in /usr/local/rustup /usr/local/cargo; do
   _copy="$(grep -n -e "--from=artifact-source ${_src} ${_src}\$" "${DF}" | cut -d: -f1)"
   t_assert_ok test -n "${_copy}"
   t_assert_ok test "${_RUN_LINE}" -lt "${_copy:-0}"
 done
 t_assert_ok grep -qx 'ARG HOST_PAYLOAD=on' "${DF}"
 
-t_case "the package stage's Android variables are empty where the payload is pruned"
-_PKG="$(sed -n '/^FROM \${PACKAGE_BASE_STAGE} AS package$/,/^FROM /p' "${DF}")"
-t_assert_contains "${_PKG}" 'ARG ANDROID_PAYLOAD_ON=${HOST_PAYLOAD/off/}'
-for _var in ANDROID_HOME ANDROID_SDK_ROOT GSTREAMER_ROOT_ANDROID ONNXRUNTIME_ROOT_ANDROID LITERT_ROOT_ANDROID \
-            OPENCV_ROOT_ANDROID IREE_ROOT_ANDROID OPENCV_ANDROID_JNI_DIR; do
-  t_assert_ok grep -qE "^(ENV | +)${_var}=\\$\\{ANDROID_PAYLOAD_ON:\\+/opt/android" <<<"${_PKG}"
-done
-t_assert_contains "${_PKG}" 'ENV PATH="${PATH}${ANDROID_HOME:+:' "no /cmdline-tools/latest/bin entry from an empty ANDROID_HOME"
+# CON342: the Android payload left :latest. The add-on copies it from the chain's amd64 artifact, unconditionally.
+t_case "the package stage copies no Android tree and names no Android variable"
+t_assert_no_grep "${DF}" '^COPY .*--from=artifact-source /opt/android'
+t_assert_fails grep -q 'ANDROID_' "${DF}"
 
 # The resolver as the runtime lane runs it, with the real platform helpers.
 _RES="$(t_fn_src "${RBF}" runtime_host_payload_arches)
