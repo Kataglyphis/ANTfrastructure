@@ -3173,11 +3173,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       host ([python-app-bundles.md § Packages](docs/python-app-bundles.md#packages)).
 
 - [ ] **CON146 — TVM's cross sysconfig export lags the wheelhouse's** [S, ★]. Found 2026-10-21 with
-      CON114: `_tvm_target_python_sysconfig_export` (`tvm-python.sh`) still takes its triplet from
-      `cross_target_triplet` and puts the module's own dir on `PYTHONPATH`, the two things ab61b9e0 and
-      fc5386eb took out of the wheelhouse's export (a host-shaped tag; the target stdlib shadowing the
-      pinned interpreter's when the module sits in `lib/python3.X/`, not `lib-dynload/`). Check the
-      tvm-ffi wheels of the next arm64 and riscv64 media chain for a target tag; if one comes out
+      CON114: `_tvm_target_python_sysconfig_export` (`tvm-python.sh`) took its triplet from `cross_target_triplet` and put the module's own dir on `PYTHONPATH`, the two things ab61b9e0 and fc5386eb took out of the wheelhouse's export. PR #656 (2026-12-09) ports those fixes; the sysconfig suite passes 25/25. (a host-shaped tag; the target stdlib shadowing the
+      pinned interpreter's when the module sits in `lib/python3.X/`, not `lib-dynload/`). Left: check the tvm-ffi wheels of the next arm64 and riscv64 media chain for a target tag; if one comes out
       host-tagged or withdrawn, give TVM the wheelhouse's copy-and-synthesise export.
 
 - [ ] **CON142 — the resource monitor names every runtime-lane phase** [S, ★]. In source: `runtime_step_phase`
@@ -3249,8 +3246,8 @@ in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#miles
 no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
 
 - [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`. In source 2026-12-08: `linux/Dockerfile.esp`, `build-addon-image.sh --addon esp`, `smoke-esp-image.sh`, `CROSS_ESP_IMAGE=1` (`docs/addon-images.md`). Left: the chain proof, the same as CON309.
-- [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. Not started: sequenced after the lean tag's chain proof (owner decision 2026-12-08).
-  Owner 2026-12-08: code preparation now, proof with the chain build. Status: not started.
+- [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. In source 2026-12-09. The chain proof waits for the lean tag's (owner decision 2026-12-08).
+  Owner 2026-12-08: code preparation now, proof with the chain build. Status: in source 2026-12-09 (PR #650, reviewed hash PR #677). Open: the chain build, and the owner decision on `/opt/android/.android-payload-off` in the arm64 and riscv64 `:latest` (`prune-host-payload.sh`).
 
 - [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 (draft) ships
       `Kataglyphis FuzzTest` as one CMake setup, its gate family and its changelog entry, from the hub branch
