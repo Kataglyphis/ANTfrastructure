@@ -10,7 +10,7 @@ Part of [Code quality tooling](code-quality-tooling.md). The sections below move
 ## C++ formatters and linters (clang-format, clang-tidy, cmake-format)
 
 The commands, the traps and the cadence — everything that is true for any
-Kataglyphis C++ project. Adopted here 2026-08-07 from a consumer that had it all
+Kataglyphis C++ project. Adopted here from a consumer that had it all
 in its own `docs/code-quality.md`; what stayed behind there is that project's
 measured drift figures and its own build-script wiring.
 
@@ -146,7 +146,7 @@ module files: a unit that declares or imports a module fails with "PCH file uses
 `myproject_options`, which reaches no compile. Instead `code_quality_find_iwyu_files <root>...` lists the units
 without a module declaration or import, and `code_quality_run_iwyu <compile-db-dir> <log> <file>...` runs
 `iwyu_tool` from `PATH` over them (`CODE_QUALITY_IWYU_ARGS`) and prints how many files have suggestions. It is a
-report: suggestions stay green, and only a unit IWYU did not grade is red (owner, CON295 (a), 2026-11-23). The
+report: suggestions stay green, and only a unit IWYU did not grade is red (owner, CON295 (a)). The
 driver's exit status cannot say which, so each requested unit must appear in the log with an include list or as
 correct; a missing driver, a driver that stopped early and a unit absent from the compile DB all fail that count.
 
@@ -217,7 +217,7 @@ app's own `lib/` falls below the floor. It reads the lcov `flutter_checks.sh --c
 or runs `flutter test --coverage` itself without `--lcov`. `lib/l10n/` never counts; an app adds
 its own generated trees with `--exclude <prefix>` (OmniAccelerANT: `lib/src/rust/`). It prints the
 five least covered files. Set the floor a point or two under what the app measures, and raise
-it as tests land. Moved here from OmniAccelerANT on 2026-10-21, when jotrockenmitlocken took it
+it as tests land. Moved here from OmniAccelerANT when jotrockenmitlocken took it
 too. Test: `tests/test-check-dart-coverage.sh`.
 
 #### The Flutter web artefacts gate
@@ -238,7 +238,7 @@ build step checks:
   and the manifest's lie in `web/<--icons-dir>/` (default `icons`);
 - with a `web/.htaccess`, so Apache serves the site, nothing is under `web/icons/` or named at
   `/icons/`: Apache's default `Alias /icons/` answers that path from its own directory, and
-  jonasheinle.de's app icons 404ed there until 2026-10-21. jotrockenmitlocken passes
+  jonasheinle.de's app icons 404ed there until that was fixed. jotrockenmitlocken passes
   `--icons-dir app-icons`.
 
 It came out of OmniAccelerANT's `pinned_artefacts_test.dart`. Test: `tests/test-check-web-artefacts.sh`.
@@ -274,7 +274,7 @@ runs in `<history-dir>`. Over +25 % it warns. When the average or 90th-percentil
 doubles, it fails, but only once 3 earlier runs exist.
 `flutter-trace-summary.py <timeline.json>` lists a timeline's slowest frames and the slowest UI
 frame's self time per event, per widget with `debugProfileBuildsEnabled`. Both moved here from
-OmniAccelerANT on 2026-10-21. Test: `tests/test-perf-reports.sh`. In CI the
+OmniAccelerANT. Test: `tests/test-perf-reports.sh`. In CI the
 `frontend-perf-report` action delegates to the `bench-history` action (format `flutter-frame`,
 artifact `bench-history-<key>`), which gates the same two build times
 ([§ Benchmark history](#benchmark-history)). Its default timing input is
@@ -330,10 +330,10 @@ that fails every time). Recipes: `bench-history.*`.
 **Never `dart format .`, in a lane or by hand.** The recursive walk reaches every
 directory under the root, `third_party/` and `build/` included, and the analyzer's
 `exclude:` list in `analysis_options.yaml` does not stop it (Dart 3.13.5 in `:latest`
-formats a file under an excluded `vendor/`, checked 2026-10-19). The Linux lanes
+formats a file under an excluded `vendor/`). The Linux lanes
 used to install the Flutter SDK inside the mounted workspace
 (`flutter_dir: /workspace/flutter`), so the walk reformatted the SDK. Measured
-2026-09-03 on OmniAccelerANT: `Formatted 7404 files (627 changed)`, 604 of them
+on OmniAccelerANT: `Formatted 7404 files (627 changed)`, 604 of them
 under `flutter/` — by itself enough to fail `--set-exit-if-changed`. The lanes
 now take the image's SDK at `/opt/flutter` (`flutter_lane_prepare_env`,
 `05-frameworks/flutter/lane-prologue.sh`), but a leftover `flutter/` checkout in
@@ -373,7 +373,7 @@ these were "fixed" during the extraction.
 
 ## Python that lives in shell heredocs
 
-775 lines of Python sat inside `linux/scripts/**/*.sh` heredocs as of 2026-09-01
+775 lines of Python had sat inside `linux/scripts/**/*.sh` heredocs
 — invisible to `lint-python.sh`, which only globbed `*.py`. A syntax error or an
 undefined name in one of those blocks would have shipped silently.
 
@@ -453,7 +453,7 @@ relevant quality gates before committing. This tool does not refactor
 PowerShell, Bash, embedded Python or generated code, and a Ruff fix is not a substitute
 for tests.
 
-The first whole-tree formatter audit on 2026-10-25 found 123 of 147 tracked Python
+The first whole-tree formatter audit found 123 of 147 tracked Python
 files would change. That is existing formatting debt; the ordinary preflight still
 enforces Ruff lint and ty, not whole-tree `ruff format --check`. The on-demand and
 reusable `workflow_call` `.github/workflows/python-refactor.yml` accepts one tracked

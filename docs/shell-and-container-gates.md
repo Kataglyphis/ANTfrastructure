@@ -11,12 +11,12 @@ Part of [Code quality tooling](code-quality-tooling.md). The sections below move
 
 Windows Dockerfiles are PowerShell (`# escape=`` + SHELL ["pwsh",...]), but
 hadolint's embedded shellcheck still parses RUN bodies as sh wherever it
-cannot see the inherited SHELL — e.g. stages whose base is an ARG image
-(`FROM ${MEDIA_CORE_FFMPEG_IMAGE} AS ...`), where the SHELL set back in
-`common` is invisible to a static linter. PowerShell that happens to parse as
-sh slips through; PowerShell that does not (`...; & 'C:\x.ps1'` in
-`windows/Dockerfile.media-builder`) raises a shellcheck PARSE error, which is
-error-severity and so fails the gate on a pure false positive.
+cannot see the inherited SHELL. That happens, for example, in stages whose base
+is an ARG image (`FROM ${MEDIA_CORE_FFMPEG_IMAGE} AS ...`), where the SHELL set
+back in `common` is invisible to a static linter. PowerShell that happens to
+parse as sh slips through. PowerShell that does not (`...; & 'C:\x.ps1'` in
+`windows/Dockerfile.media-builder`) raises a shellcheck PARSE error. That error
+has error severity, so it fails the gate on a pure false positive.
 
 Suppress the "shellcheck could not parse this at all" family, and only for
 windows/*: those diagnostics can never be true for a PowerShell RUN. The Linux
@@ -25,7 +25,7 @@ fail. Style/semantic shellcheck rules stay on everywhere.
 
 The list is the whole parse-error family on purpose, not the codes observed so
 far. The first version of this fix listed only the ones that had actually
-fired (SC1070 on Dockerfile.media-builder); the very next Windows Dockerfile
+fired (SC1070 on Dockerfile.media-builder). The very next Windows Dockerfile
 added to the repo tripped SC1088 instead and broke main again. Which parse
 error PowerShell happens to provoke is arbitrary — enumerating them one
 outage at a time is not a policy.
@@ -34,11 +34,11 @@ outage at a time is not a policy.
 
 A `${VAR}` inside an `ENV` instruction expands to the value `VAR` held *before*
 that instruction. A key set two lines up in the same `ENV` therefore expands
-**empty**, and nothing says so: BuildKit emits no warning, hadolint has no rule
-for it, and the `UndefinedVar` frontend check only runs in the advisory
+**empty**, and nothing says so. BuildKit emits no warning, and hadolint has no rule
+for it. The `UndefinedVar` frontend check only runs in the advisory
 `docker buildx build --check` pass, which is skipped on every nerdctl-only host.
 
-Two Dockerfiles shipped that way, both found on 2026-09-04 by reading the ENV of
+Two Dockerfiles shipped that way. Both were found by reading the ENV of
 an image already on the host:
 
 | file | written | what the image actually got |
@@ -68,7 +68,7 @@ defect again.
 
 ### No build-host setting in an ENV (`dockerfile-lint`)
 
-Pass 0b (2026-09-23), `verify_image_env.py`, the same script whose `--env-file` mode
+Pass 0b, `verify_image_env.py`, is the same script whose `--env-file` mode
 grades a built wrapper. What it refuses and why:
 [`build-cache-tiers.md` § The shipped image carries no build-host setting](build-cache-tiers.md#the-shipped-image-carries-no-build-host-setting).
 It parses Windows Dockerfiles by their own `# escape=` backtick, which the ENV-order
@@ -86,7 +86,7 @@ Every RUN therefore carries its own `LABEL kataglyphis.step=<name>` before it:
 
 * the name is lowercase kebab-case and unique in its Dockerfile;
 * only instructions that make no layer (`ARG`, `ENV`, `SHELL`, `USER`, another
-  `LABEL`) may sit between the label and its RUN; a `COPY`, `ADD`, `WORKDIR` or
+  `LABEL`) may sit between the label and its RUN. A `COPY`, `ADD`, `WORKDIR` or
   `FROM` there would take the name instead, so the gate refuses it;
 * a heredoc's body is not read as instructions.
 
@@ -129,15 +129,17 @@ In the hub, a lane is called when its own workflow file runs on push and pull re
 pull-request workflow calls it as `./.github/workflows/<lane>.yml`.
 
 `<root>/consumer-lanes.allow` exempts a lane: one `<lane> | <reason>` a line, `#` starts a comment
-line. It is two-way: a row fails when a workflow calls its lane on push and pull request now, when
-the tree does not require its lane, when it has no reason, when it names no lane, or when it repeats.
+line. It is two-way. A row fails when a workflow calls its lane on push and pull request now, or when
+the tree does not require its lane. It also fails when it has no reason, when it names no lane, or
+when it repeats.
 Without the file the gate is on: unlike `readme-badges`, the point is no gap in any repository. The
 hub's file names what runs instead of four lanes (preflight slugs, the Windows lane's PowerShell lint).
 
-A missing lane prints the caller workflow to add, shaped like BeschleunigerBallett's: `push` and
-`pull_request` on `main` and `develop`, `workflow_dispatch`, `contents: read`, one job per lane, one
-`mutation-gates` job per manifest, `lint-path` set to the folder that holds the PowerShell, and
-`hub-checkout: true` when `.gitmodules` has no `third_party/ANTfrastructure`.
+A missing lane prints the caller workflow to add. The workflow is shaped like BeschleunigerBallett's.
+It runs on `push` and `pull_request` for `main` and `develop`, and on `workflow_dispatch`, and it sets
+`contents: read`. It has one job per lane and one `mutation-gates` job per manifest. Its `lint-path` is
+set to the folder that holds the PowerShell, and `hub-checkout: true` is set when `.gitmodules` has no
+`third_party/ANTfrastructure`.
 
 Where it runs: in every consumer through `run-lint-gates.sh`, after README badges, and here as a
 preflight slug.
@@ -169,15 +171,15 @@ max = 0
   pre-push template run it. A repo without `quality-report.toml`, or without a row that has `max`,
   prints one line and passes.
 - **Malformed.** A `max` that is not a whole number of zero or more (`true`, `-1`, `"0"`), a broken
-  regex or a malformed TOML fails the gate; it is never read as no limit.
+  regex or a malformed TOML fails the gate. It is never read as no limit.
 - **Not covered.** A match in an untracked file, and `kind = "ruff"` rows: Ruff's own gate binds those.
 - **A recipe: exception-free filesystem calls** (CON295). A C++ tree built without exceptions aborts in a
-  throwing `std::filesystem` overload on any OS error other than not-found (a 300-byte path component
-  gives ENAMETOOLONG even as root). The row catches the one-argument throwing overloads, the iterator
-  declaration (`recursive_directory_iterator it(root)`) and a bare `current_path()`; `current_path(ec)`, the
-  non-throwing getter, passes, and a two-argument throwing call such as `copy(from, to)` is not caught.
-  AccelerANTgine and BeschleunigerBallett bind their `Src/` with it (2026-11-21), each with a planted-tree test
-  and a recipe; BeschleunigerBallett's BuildIntegrity check for the same rule could not fire on
+  throwing `std::filesystem` overload on any OS error other than not-found. A 300-byte path component
+  gives ENAMETOOLONG even as root. The row catches the one-argument throwing overloads, the iterator
+  declaration (`recursive_directory_iterator it(root)`) and a bare `current_path()`. `current_path(ec)`, the
+  non-throwing getter, passes. A two-argument throwing call such as `copy(from, to)` is not caught.
+  AccelerANTgine and BeschleunigerBallett bind their `Src/` with it, each with a planted-tree test
+  and a recipe. BeschleunigerBallett's BuildIntegrity check for the same rule could not fire on
   `create_directories(` or `directory_iterator(`, as both names contain "ec":
 
   ```toml
@@ -196,28 +198,28 @@ the limit, the malformed `max`, and that `run-lint-gates.sh` registers the gate.
 ## Stdout-return gate (`stdout-returns`)
 
 A shell function whose STDOUT *is* its return value cannot log on fd 1.
-`logging.sh` routes `log()`/`info()` to fd 1 and `warn()`/`err()`/`die()` to fd 2,
-so the moment someone adds a `log()` to such a function every `x="$(f)"` caller
-captures the log line together with the value. It shipped twice — the
-`compiler_cache_launcher()` leak that configured GCC with an `[INFO]` line glued
-to `sccache gcc`, and `normalize_llvm_cmake_dir()` logging into three call sites
+`logging.sh` routes `log()`/`info()` to fd 1 and `warn()`/`err()`/`die()` to fd 2.
+So the moment someone adds a `log()` to such a function, every `x="$(f)"` caller
+captures the log line together with the value. It shipped twice. The first was the
+`compiler_cache_launcher()` leak, which configured GCC with an `[INFO]` line glued to
+`sccache gcc`. The second was `normalize_llvm_cmake_dir()`, which logged into three call sites
 that consumed its stdout as a path.
 
-`verify_stdout_returns.py` pins the CLASS rather than either instance: it collects
-every name used in a `$( … )` anywhere under `linux/scripts`, then reports each
+`verify_stdout_returns.py` pins the CLASS rather than either instance. It collects
+every name used in a `$( … )` anywhere under `linux/scripts`. It then reports each
 definition of one of those names that opens a line with `log` or `info` and does
 not redirect it. Both halves are load-bearing and both are mutated: dropping the
 consumed-set filter reports functions whose stdout nobody reads, and dropping the
 `>&2` check reports the documented fix. The logger must OPEN the line — matching
 mid-line would flag every message that merely mentions a log file.
 
-**Proof (2026-09-04).** `tests/test-stdout-returns.sh`, over
+**Proof.** `tests/test-stdout-returns.sh`, over
 throwaway trees at the gate's own depth (it derives its root from `parents[2]`),
-plus 6 mutations (`stdout-returns.*`), every one proven to bite (the fifth,
-`root-argument-is-the-tree`, arrived 2026-09-15 with `--root`). This was the
+plus 6 mutations (`stdout-returns.*`), every one proven to bite. The fifth,
+`root-argument-is-the-tree`, came with `--root`. This was the
 first of the fourteen `gate-proofs.allow` slugs to be closed rather than
-re-frozen; the shape generalised to the tree-consistency checkers listed above,
-all proven since 2026-09-05.
+re-frozen. The shape generalised to the tree-consistency checkers listed above,
+and they are all proven.
 
 ## Shellcheck warning ratchet (`shellcheck-warnings`)
 
@@ -229,47 +231,45 @@ all proven since 2026-09-05.
 `lint-shell.sh --list-files` prints, counted per `(file, SCxxxx)` and checked
 against the frozen rows with the shared four-way rule. Windows runs split that
 set into commands below 24,000 characters and merge their JSON findings; `-x`
-keeps sourced-file analysis enabled in every batch. On 2026-09-04, after the
-row review below: **319 files in scope, 174 warning-level findings in 72 files, 92
-frozen rows** — SC2034 (84), SC2155 (19), SC2154 (16), SC2178 (12), SC2046 (11),
-SC1090 (9), SC2163 (8).
+keeps sourced-file analysis enabled in every batch. After the row review below, the counts
+stood at **319 files in scope, 174 warning-level findings in 72 files, 92 frozen rows**. Most of the
+findings were SC2034 (84), SC2155 (19), SC2154 (16), SC2178 (12), SC2046 (11), SC1090 (9) and SC2163 (8).
 
-**Every row carries a verdict (2026-09-04).** The 95 rows the baseline
-froze on 2026-09-03 all read `not yet reviewed`; each has now been read against the
-finding in its file and the reason column says why the code is right, or names the
+**Every row carries a verdict.** The 95 rows the baseline
+froze all read `not yet reviewed`. Each has now been read against the
+finding in its file. The reason column says why the code is right, or names the
 defect and why it is not being fixed without a build. Three rows were closed by
-fixing the code instead: an unguarded `cd` before `exec` in `lib/app-runner.sh` and
-another in `ctest_run_execute` (both libraries set no `-e`, so a failed `cd` ran the
-app or the suite in the caller's directory — `test-lib-modules.sh` now asserts no
-bare `cd` survives anywhere under `lib/`), and a dead `arch` local in
-`lint-dockerfiles.sh`. Four families account for most of what remains and none of
-them is a defect: `local -n` namerefs SC2178/SC2034 cannot see, associative-array
+fixing the code instead. One was an unguarded `cd` before `exec` in `lib/app-runner.sh`,
+and another was in `ctest_run_execute`. Both libraries set no `-e`, so a failed `cd` ran the
+app or the suite in the caller's directory. `test-lib-modules.sh` now asserts that no
+bare `cd` survives anywhere under `lib/`. The third was a dead `arch` local in
+`lint-dockerfiles.sh`. Four families account for most of what remains, and none of
+them is a defect. They are: `local -n` namerefs SC2178/SC2034 cannot see, associative-array
 subscripts SC2154 misreads as variable references, `export "${__varname}"` indirect
 exports SC2163 misreads, and variables a *sourced* consumer reads. Two verdicts are
-worth reading before anyone "cleans up" the rest: `verify.sh`'s SC2155 is
-load-bearing (`version_major` returns 1 on an empty version, so splitting the
-declaration would turn a tolerated empty `GCC_WANTED` into a `set -e` abort), and
-the SC2034 rows that CL6 held open were dead code in build-closure files, kept
-only because nothing static can prove a chain still runs. Four are **closed on
-2026-09-05** — `stage-defs.sh` and `python_uv.sh` lost their rows entirely,
+worth reading before anyone "cleans up" the rest. `verify.sh`'s SC2155 is
+load-bearing: `version_major` returns 1 on an empty version, so splitting the
+declaration would turn a tolerated empty `GCC_WANTED` into a `set -e` abort. The SC2034 rows that
+CL6 held open were dead code in build-closure files, kept
+only because nothing static can prove a chain still runs. Four are **closed**: `stage-defs.sh` and
+`python_uv.sh` lost their rows entirely,
 `pre-setup.sh` and `gstreamer-env.sh` their SC2034 rows, and `build-runtime-manifest.sh`
-re-baselined 3 → 2 — each deletion landing with a suite that executes what
+re-baselined 3 → 2. Each deletion came with a suite that executes what
 survives it, not with a grep. `package_archive.sh` stays at 4 by DECISION, not
-by inertia: nothing in this repo invokes it and no stage copies it, so its three
-parsed-and-ignored flags are a CLI contract for callers outside this repo — one
-exists (OxidANT's Linux lane runs the hub path directly, found 2026-09-18)
-— and no build can rule on them either. The last frozen `SC2206` row, in
-`cross-env.sh`, closed on 2026-10-25: its operator-provided CMake policy value
-now stays one argument, proven by `test-cross-cmake-argv.sh` and a mutation that
+by inertia. Nothing in this repo invokes it and no stage copies it, so its three
+parsed-and-ignored flags are a CLI contract for callers outside this repo. One such caller
+exists: OxidANT's Linux lane runs the hub path directly. No build can rule on those flags either.
+The last frozen `SC2206` row, in `cross-env.sh`, is now closed. Its operator-provided CMake
+policy value stays one argument, as proven by `test-cross-cmake-argv.sh` and a mutation that
 restores the unsafe split. This does not exercise a cross compiler build.
 
 **Why it exists.** `lint-shell.sh` gates at `-S error` and prints warnings as
-advisory noise (only with `--warning`), so those 177 findings were watched by nothing: the 178th was
+advisory noise (only with `--warning`). Those 177 findings were watched by nothing: the 178th was
 free, and a fix nobody recorded left no trace. That the advisory tier is not
-harmless is already written into `lint-shell.sh` itself — SC2215 (a `\`
-followed by a comment, so the command runs with no arguments) is warning-level,
-and on 2026-08-28 it dropped every flag from an android ONNX Runtime build and
-cost four hours of chain time. SC2215 got its own hard-fail arm there; this gate
+harmless is already written into `lint-shell.sh` itself. SC2215 (a `\`
+followed by a comment, so the command runs with no arguments) is warning-level.
+It once dropped every flag from an android ONNX Runtime build, which cost four hours of chain time.
+SC2215 got its own hard-fail arm there; this gate
 is the general form.
 
 **One owner per input.** The gate computes neither its scope nor its binary:
@@ -291,30 +291,29 @@ the gate's own `shutil.which` lookup is gone.
 
 **Version pinning, and why CI stopped installing shellcheck.**
 `shellcheck_ensure` used to take any `shellcheck` on `PATH`. CI apt-installed
-0.9.0 on noble while the baseline was frozen with the pin (then in `versions.env`,
-in `tool-pins.env` since CON59)
-`SHELLCHECK_VERSION=v0.11.0`, so CI would have gone red on counts that are
-correct locally. It now accepts a `PATH` copy **only** when its reported version
-equals the pin, and otherwise falls through to the bootstrap it already had — the
+0.9.0 on noble while the baseline was frozen with the pin. The pin was then in `versions.env`,
+and it now lives in `tool-pins.env`: `SHELLCHECK_VERSION=v0.11.0`. So CI would have gone red
+on counts that are correct locally. It now accepts a `PATH` copy **only** when its reported version
+equals the pin. Otherwise it falls through to the bootstrap it already had: the
 pinned release, downloaded once into a version-keyed cache and SHA256-verified.
 The `Install shellcheck` step in `.github/workflows/linux-x64.yml` is therefore
 removed: the gate brings its own, verified.
 
-**One rename, since 2026-10-05.** shellcheck, gitleaks, hadolint and actionlint
+**One rename.** shellcheck, gitleaks, hadolint and actionlint
 install through `download_verified_install` (`01-core/downloads.sh`). It downloads,
 verifies and unpacks in a stage beside the cache, then moves the binary into place
 in one rename. Before that, each tool wrote straight into its version-keyed cache.
 Parallel mutation jobs share that cache, so one job could run the binary another
 was still writing, and a clean secret scan failed (hub CI run 37329252097).
 
-**The commit hook is inside the scope (2026-09-04).** `lint-shell.sh` admitted
-extension-less shebang scripts for EXPLICITLY passed paths only, so
-`git ls-files -z | xargs lint-shell.sh --list-files` answered 319 files (hook
-included — that is how `crlf-guard` reached it) while the argument-less default
-sweep answered 312 `*.sh` and this ratchet asked *that* one. The one file every
+**The commit hook is inside the scope.** `lint-shell.sh` admitted
+extension-less shebang scripts for EXPLICITLY passed paths only. So
+`git ls-files -z | xargs lint-shell.sh --list-files` answered 319 files, hook included, which is how
+`crlf-guard` reached it. The argument-less default
+sweep answered 312 `*.sh`, and this ratchet asked *that* one. The one file every
 commit runs was therefore linted at `-S error` and watched at warning level by
 nothing. The default `find` now takes `\( -name '*.sh' -o -path
-'…/linux/host-config/git-hooks/*' \)`; the shebang test downstream still decides
+'…/linux/host-config/git-hooks/*' \)`. The shebang test downstream still decides
 what is a shell script, so a non-shell hook is not swept in. The hook carries
 zero warning-level findings, so the baseline gained no rows — the hole was
 coverage, not debt.
@@ -322,8 +321,8 @@ coverage, not debt.
 **The set-dependence bug this gate was born with.** Without `-x`, shellcheck
 follows a `# shellcheck source=…` directive only when the sourced file is *also*
 a command-line input. The 300-plus-file run therefore saw a variable consumed by
-a sourced sibling as used, while `--files linux/scripts/lib-orchestrator.sh`
-alone reported SC2034 — the same file, two verdicts, decided by who else was on
+a sourced sibling as used. `--files linux/scripts/lib-orchestrator.sh` alone, however,
+reported SC2034 for the same file: two verdicts, decided by who else was on
 the command line. Worse, `--write-baseline --files` then wrote a row the next
 whole-set run rejected as STALE. `-x` makes both modes see the same thing;
 whole-set counts are unchanged by it (177 findings, the same 95 rows). A
@@ -337,34 +336,34 @@ recovery is `--write-baseline --files A`.
 | `--files f…` | only these files against only their own rows, ~0.2 s — the pre-commit hook's staged mode. Counts are filtered to the listed files, so a finding the tool attributes elsewhere is not a staged file's problem, and other files' rows are not read as STALE. A path outside the scope is skipped with a visible `note:`, never silently |
 | `--write-baseline [--files f…]` | freeze the current counts. Existing reasons are kept verbatim; a new row gets `baseline <date>, not yet reviewed`. With `--files`, unchecked files' rows are left alone |
 
-**Exit 2 is never a pass.** Three ways this gate can be unable to answer, and all
-three are exit 2 with a message rather than zero findings: `--list-files` fails
-(an empty scope would check nothing and pass), `--print-bin` cannot produce a
+**Exit 2 is never a pass.** This gate can be unable to answer in three ways, and each one exits 2
+with a message rather than zero findings.
+`--list-files` fails (an empty scope would check nothing and pass), `--print-bin` cannot produce a
 binary, or shellcheck emits something that is not json1. Each has a suite case
 and a mutation.
 
-**A reason may contain `|` and `#`.** `quality_allow.iter_rows` — the reader
-every counted gate shares through `load_rows` and `load_counts` — takes the number
-of key columns from the caller; this gate passes 2, so the count is always the
-third field and the rest of the line, `|` and inline `#` included, is the reason
-(only `keys=None` counts from the right). A row that fits neither shape stops the
+**A reason may contain `|` and `#`.** `quality_allow.iter_rows` is the reader
+every counted gate shares through `load_rows` and `load_counts`. It takes the number
+of key columns from the caller. This gate passes 2, so the count is always the
+third field. The rest of the line, `|` and inline `#` included, is the reason.
+Only `keys=None` counts from the right. A row that fits neither shape stops the
 gate with exit 2, naming the file, the line and the expected format.
 `--write-baseline` reads the existing reasons through `load_rows`, the shared
 `(count, reason)` reader, and writes them back verbatim.
 
 **Coverage.** `tests/test-shellcheck-warnings.sh`, over throwaway trees whose subjects provoke SC2034,
 SC2155 and a source-directive pair, plus stub binaries for the paths a real
-shellcheck cannot produce; 22 mutations (`shellcheck-warnings.*`), every one
-proven to bite. `tests/test-shellcheck-batching.sh` simulates Windows' process
+shellcheck cannot produce. There are 22 mutations (`shellcheck-warnings.*`), and every one
+is proven to bite. `tests/test-shellcheck-batching.sh` simulates Windows' process
 limit and proves each input is checked once and every batch's findings are merged.
 The suite's
-last case runs the gate against the live tree, and `SKIP_REAL_TREE=1` drops it —
-which is what every mutation `test` command sets, so no mutation can be recorded
-as biting because the tree drifted rather than because the guarantee was removed.
+last case runs the gate against the live tree. `SKIP_REAL_TREE=1` drops that case, which is what
+every mutation `test` command sets. So no mutation can be recorded as biting because the tree
+drifted rather than because the guarantee was removed.
 
 **The rows are reviewed, not just frozen.** No row carries `not yet reviewed` any
-more (see *Every row carries a verdict* above), and SC2034 is still the largest
-family and where the real bugs are: a variable that is
+more (see *Every row carries a verdict* above). SC2034 is still the largest
+family, and it is where the real bugs are: a variable that is
 genuinely unused is usually a typo'd reference somewhere else. Triage belongs in
 `docs/refactoring-backlog.md`; what this gate guarantees is only that the number
 matches reality, so a change lands in the diff with a reason next to it.
@@ -372,8 +371,8 @@ matches reality, so a change lands in the diff with a reason next to it.
 ## Knob default order (`knob-order`)
 
 `linux/scripts/verify_knob_order.py` fails on a bare read of a knob where its in-file
-`${X:=...}` default has not run on every path. Under `set -u` that read stops the stage: two
-GStreamer stops had this shape, one read at top level before the function holding the default, one
+`${X:=...}` default has not run on every path. Under `set -u`, that read stops the stage. Two
+GStreamer stops had this shape. One read was at top level before the function holding the default, and one
 in a callback that ran before the sibling callback holding it.
 
 The gate walks each `.sh` file under `linux/scripts`, `tests/` excluded, in execution order:
@@ -385,8 +384,9 @@ argument is walked where it is named. `return` with a nonzero status counts as a
 
 **The fix is to put the default at the top level, above the first reader.** There is no allow file.
 
-Not covered: a read of a variable with no `:=` default in the same file; definitions from a sourced
-file, a Dockerfile `ENV` or a caller in another file; a same-line read ahead of the default; heredoc
+Not covered: a read of a variable with no `:=` default in the same file. Also not covered are
+definitions from a sourced
+file, a Dockerfile `ENV` or a caller in another file, a same-line read ahead of the default, and heredoc
 bodies. A read after a `-n`/`-z` test of `${X:-}` counts as handled for the rest of that function,
 whichever way the test went. `tests/test-knob-order.sh` plants each shape and moves both GStreamer
 defaults back in a copy of the real script.
@@ -394,11 +394,11 @@ defaults back in a copy of the real script.
 ## Trailing-conditional returns (`trailing-conditional`)
 
 A shell function returns the status of its **last** command. So a function whose
-last statement is `cond && action` returns 1 whenever `cond` is false — on the
-path where there was *nothing to do* — and a caller under `set -e` dies there
+last statement is `cond && action` returns 1 whenever `cond` is false. That is the
+path where there was *nothing to do*. A caller under `set -e` dies there
 with no message at all. Two silent build deaths in two days had exactly this
-shape: `reconcile_local_wheels` on 2026-09-03, and the `logging.sh` ERR-trap case
-on 2026-09-02, which is the same bug seen from the trap side.
+shape: `reconcile_local_wheels`, and the `logging.sh` ERR-trap case,
+which is the same bug seen from the trap side.
 
 shellcheck has no check for it. SC2015 is about `a && b || c` precedence and says
 nothing about a function's exit status; `-S error`, which `lint-shell.sh` gates
@@ -408,12 +408,12 @@ closes that hole over every `.sh` file under `linux/`.
 ### The rule
 
 For each function the gate takes the **last statement** of the body and asks what
-its status is. The statement is the last non-empty line of stripped code, joined
+its status is. The statement is the last non-empty line of stripped code. It is joined
 backwards over continuations (a line ending in `\`, `&&`, `||`, `|`, `(`,
-`then`, `do` or `else` continues into the next), then cut at its last top-level
-`;`. Stripping is `verify_code_size.code_lines` — the one tokenizer the size,
-complexity and dead-function gates already share — so comments, quoted text and
-heredoc bodies are invisible and a `&&` inside `"…"` or `$( … )` is not an
+`then`, `do` or `else` continues into the next). It is then cut at its last top-level
+`;`. Stripping is `verify_code_size.code_lines`, the one tokenizer the size,
+complexity and dead-function gates already share. Comments, quoted text and
+heredoc bodies are therefore invisible, and a `&&` inside `"…"` or `$( … )` is not an
 operator.
 
 Given that statement, in this order:
@@ -428,23 +428,23 @@ Given that statement, in this order:
 | a bare call to a function this FILE defines that is itself a finding | **finding** |
 | anything else | not a finding |
 
-"Top level" means at paren depth 0 and outside `[[ … ]]`, so `[[ -n "${a}" \|\|
--n "${b}" ]]` is read as one test — its `||` is an operator of the test, not a
-fallback arm — and `x="$(a && b)"` returns the assignment, not the inner list.
+"Top level" means at paren depth 0 and outside `[[ … ]]`. So `[[ -n "${a}" \|\|
+-n "${b}" ]]` is read as one test: its `||` is an operator of the test, not a
+fallback arm. `x="$(a && b)"` returns the assignment, not the inner list.
 `&&` and `||` bind looser than `|`, which is why the presence of `&&` is decided
 before anything is said about pipelines.
 
-The first and last rows are the 2026-09-05 sharpening (backlog GH3), and each has
+The first and last rows are the sharpening (backlog GH3), and each has
 a limit built in on purpose:
 
 * **A closer is stepped through only when it is bare.** `done | sort -u` returns
-  the pipeline, not the loop body, so a closer carrying any top-level operator is
-  judged as the ordinary statement it is. Inside the block the last live line is
-  taken as the block's last statement — for an `if` that is the last branch, for a
-  `case` the last arm, and a `;;`-only line is skipped rather than read as empty.
+  the pipeline, not the loop body. A closer carrying any top-level operator is
+  judged as the ordinary statement it is. Inside the block, the last live line is
+  taken as the block's last statement. For an `if`, that is the last branch. For a
+  `case`, it is the last arm. A `;;`-only line is skipped rather than read as empty.
   The other branches are not examined: one hop, not a path enumeration.
 * **The delegate hop stays inside one file.** A trailing bare call is credited to a
-  definition in the SAME file, iterated to a fixed point, so `is_cross` and
+  definition in the SAME file, iterated to a fixed point. So `is_cross` and
   `cross_build_enabled` inherit `cross_build_is_active`'s verdict, which inherits
   `cross_target_is_foreign`'s. Reaching across files would resurrect the same-name
   masking GH6 describes: one `log()` anywhere would decide every `log()`.
@@ -470,8 +470,8 @@ condition. The gate cannot see call sites, so it cannot tell those from a defect
 — and it does not try. The predicates that remain frozen, all in image closures
 (`01-core/` and `03-media/`), sit in
 `trailing-conditional.allow` under the two-way rule of
-[the allowlist contract](gate-operations.md#the-allowlist-contract): a key that is not frozen is
-NEW, a frozen function that stops ending on a conditional is STALE. The key is
+[the allowlist contract](gate-operations.md#the-allowlist-contract). A key that is not frozen is
+NEW. A frozen function that stops ending on a conditional is STALE. The key is
 `<file>\t<function>` — never a line number, which would re-flag every site
 whenever something above it moved. Each group carries the reason it was kept.
 
@@ -486,10 +486,10 @@ conditional.
 ### Known limits
 
 The four false negatives this section used to list — last-statement-only, the
-block closer, the trusted `||`, and the one-line definition — were closed on
-2026-09-05. A one-line `f() { …; }` now presents the same body as a multi-line
-one: the definition head comes off the first line and the closing brace off the
-last, which is the only thing that trim is for — a `}` on its own line is already
+block closer, the trusted `||`, and the one-line definition — were closed in one wave.
+A one-line `f() { …; }` now presents the same body as a multi-line
+one. The definition head comes off the first line and the closing brace off the
+last. That trim is the only thing it is for, since a `}` on its own line is already
 handled as a block closer. What remains:
 
 * **One hop, one file.** The delegate rule does not follow a call into another
@@ -499,7 +499,7 @@ handled as a block closer. What remains:
   an `if` with no matching branch returns 0. Only a bare closer on its own line
   opens the block.
 * **A definition indented inside a block is not scanned at all.** `DEF` is
-  column-anchored, shared with the size and dead-function gates, so the
+  column-anchored, and the size and dead-function gates share it. So the
   `cross_build_is_active` fallbacks defined inside `if ! command -v …` blocks in
   `01-core/common.sh` and `03-media/build/gstreamer/common/build-gstreamer-monorepo.sh`
   are invisible here.
@@ -508,7 +508,7 @@ handled as a block closer. What remains:
   conditional is not what the function returns. `invoke_agent`
   (`lib/agentic-engines.sh`) is the one such FALSE POSITIVE in the tree today. It was
   normalised to an `if` rather than allow-listed, because a `break` added later
-  would make it a real defect — and the behavioural half of that one is honestly
+  would make it a real defect. The behavioural half of that one is honestly
   unproven: reverting it fails the gate, not a suite.
 
 Every remaining limit but the last is a false NEGATIVE. The gate is deliberately
@@ -533,28 +533,28 @@ old shape and a case that catches it:
   the last of its `[ -f … ] && bash apply_patch …` lines. Both call sites invoke
   it bare under `set -euo pipefail`, so a tree without `subprojects/gst-libav`
   would abort the GStreamer build. Only the last guarded apply (006) is converted
-  to an `if`; the six `[ -f … ] && …` lines before it are not the function's
-  status, and the gate now guards the end of the list against another patch
+  to an `if`. The six `[ -f … ] && …` lines before it are not the function's
+  status. The gate now guards the end of the list against another patch
   being appended.
 
 ### The five the sharpening found
 
 Four are the same defect the gate was built for, one file deeper than the old
-rule could see; each is now an `if` whose false path returns 0, and each has a
+rule could see. Each is now an `if` whose false path returns 0, and each has a
 case in part B that runs the function off-target under `set -e`.
 
 * `csv_each` (`01-core/guard-helpers.sh`) looped `[ -n "${_item}" ] && "${_fn}"
-  …`, so a CSV with a trailing comma — `a,b,` — made the loop's last iteration
-  the empty one and the helper returned 1, against its own documented contract
+  …`, so a CSV with a trailing comma (`a,b,`) made the loop's last iteration
+  the empty one. The helper then returned 1, against its own documented contract
   that empty elements are *skipped*.
 * `append_version_build_args` (`01-core/version-forwarding.sh`) did the same over
-  the tracked-version list, and `append_common_build_args` ends on a call to it,
-  so an empty value in the LAST versions.env key would have taken the
+  the tracked-version list, and `append_common_build_args` ends on a call to it.
+  So an empty value in the LAST versions.env key would have taken the
   orchestrator's build-arg assembly down with it. Latent today only because every
   tracked key currently has a value.
 * `_dump_gst_build_logs` (`03-media/…/build-gstreamer-stage.sh`) is the GStreamer
-  stage's ERR trap and ended on the last of four `[ -f … ] && echo && cat` lines
-  — the same shape, from the trap side, as the `logging.sh` death of 2026-09-02.
+  stage's ERR trap and ended on the last of four `[ -f … ] && echo && cat` lines.
+  It is the same shape, seen from the trap side, as the `logging.sh` death.
 * `wasm_opt_load_pin` (`lib/wasm-opt.sh`) returned 1 whenever the last
   `BINARYEN_*` key was already exported, which is its documented normal path
   ("unless they are already set").
@@ -562,29 +562,30 @@ case in part B that runs the function off-target under `set -e`.
   Known limits.
 
 The delegate hop and the one-line rule also made three predicates in
-`01-core/cross-env.sh` visible for the first time (`cross_build_is_active` and
-its two aliases), plus `is_amd64_arch` and one-line stub predicates in suites.
-Since 2026-10-31 a predicate outside the image closures ends on explicit
+`01-core/cross-env.sh` visible for the first time.
+They are `cross_build_is_active` and its two aliases, plus `is_amd64_arch` and one-line stub
+predicates in suites.
+A predicate outside the image closures now ends on explicit
 `return 0` / `return 1` branches instead of a frozen row, so the gate tells intent
-from a defect; the stubs and `build-cross-chain.sh`'s `stage_enabled` were rewritten
-that way and their rows deleted. The rows left are in files an image build mounts,
+from a defect. The stubs and `build-cross-chain.sh`'s `stage_enabled` were rewritten
+that way, and their rows were deleted. The rows left are in files an image build mounts,
 where an edit re-keys the build.
 
 ### Proof
 
 `linux/scripts/tests/test-trailing-conditional.sh` plants one
-`subject.sh` per rule in a throwaway tree — the gate derives its root from its
-own path — and then lifts each of the fixed functions out of its file with `sed`
-and runs it under `set -eu`, because none of those three files can be sourced
+`subject.sh` per rule in a throwaway tree. The gate derives its root from its
+own path. The test then lifts each of the fixed functions out of its file with `sed`
+and runs it under `set -eu`. The reason is that none of those three files can be sourced
 whole. The mutation entries neuter the `||` escape hatch, the `[[ … ]]` bracket
 tracking, the `;` cut and the continuation join, plus one per fix.
 
-The 2026-09-05 wave added a case per new shape (one-line body, each of the three
+The sharpening added a case per new shape (one-line body, each of the three
 block closers plus the two shapes a closer must NOT open, the `||` last arm, the
-delegate hop and its cross-file refusal) and one part-B case per fix. It also
-retired one assertion: `a || b \\` + `&& c` was the old proof that continuations
-are joined, and that shape is now a finding on its own, so the join is proven
-instead by `out="$(a \\` + `&& b)"` — a bare `&&` list read alone, an assignment
+delegate hop and its cross-file refusal). It added one part-B case per fix. It also
+retired one assertion. `a || b \\` + `&& c` was the old proof that continuations
+are joined. That shape is now a finding on its own, so the join is proven
+instead by `out="$(a \\` + `&& b)"`. It is a bare `&&` list read alone, and an assignment
 once joined.
 
 `test-renovate-template-bootstrap.sh` also checks the copied bootstrap at a
