@@ -90,6 +90,11 @@ GPL, the GCC Runtime Library Exception) under `licenses/gtk-runtime/`. The build
 `org.gtk.Settings.*` schemas into `runtime/share/glib-2.0/schemas`. The launcher sets
 `GSETTINGS_SCHEMA_DIR` to that directory.
 
+libsecret-1.so.0 travels too, beside the GTK libraries. No bundled ELF NEEDs it, so the builder copies it before the ELF closure.
+The closure then adds what it needs: libgcrypt and libgpg-error. The builder adds its row to the copies list after the closure,
+so `gtk-runtime.py` stages its LGPL text. The launchers set no library path for it, as they set none for the GTK libraries.
+A program that loads it by name finds the copy only through the bundled loader.
+
 The gdk-pixbuf loaders are not bundled. gdk-pixbuf 2.44 decodes PNG and JPEG in glycin loaders at
 absolute paths. The build host has no `gdk-pixbuf-query-loaders`, so no `loaders.cache` can be
 generated. The client decodes images only through the target's own gdk-pixbuf.
