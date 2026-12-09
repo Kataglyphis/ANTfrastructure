@@ -26,6 +26,7 @@
 - The five backend repair pins in `gpu_source_profile.py` match the live bytes, and their production-hash test binds each pin to its file (`c137bb9c6`).
 - `bench-torch-cpu.py` refuses a 1-minute load above 1.0; it was 0.5. Its guard test asserts the ceiling (`2b7c04a41`).
 - `gpu_source_profile_tests.py` drops the `json` import that ruff F401 flagged on develop (`f7df03ece`).
+- The runtime smoke refuses a shared `libllguidance*` in the GenAI install: `check_genai_llguidance_absent` (`check-ort-runtime.sh`) runs after the run-path check, and `test-genai-llguidance-absent.sh` covers it. A chain build proves the shipped install (CON328).
 
 ## 2026-12-08 — Three completed backlog items: LAI-H2, CON308, SSH access for the live checkout
 

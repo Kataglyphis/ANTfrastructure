@@ -1678,8 +1678,9 @@ the probe resolves it: [`cross-build-verification.md` § E](cross-build-verifica
 
 The text bindings of [`language-ai.md`](language-ai.md) compile against the chain GenAI, never a
 download. On Linux it is `/usr/local/lib/onnxruntime-genai`: `lib/libonnxruntime-genai.so`,
-`lib/libllguidance.so`, `include/ort_genai.h` (C++) and `include/ort_genai_c.h` (C, the Rust
-binding's input). On Windows it is `ONNX_GENAI_ROOT`.
+`include/ort_genai.h` (C++) and `include/ort_genai_c.h` (C, the Rust
+binding's input). llguidance links in statically, so the install has no `libllguidance*`.
+On Windows it is `ONNX_GENAI_ROOT`.
 
 **How it is proven.** Since 2026-10-30 the media stage's `onnxruntime-genai` artifact check fails
 without the library or either header, and the producer stops when a header is missing

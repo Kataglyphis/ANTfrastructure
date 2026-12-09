@@ -2286,6 +2286,7 @@ main() {
     check_ml_version_pins "${image_tag}" "${target_arch}"
     check_genai_binding "${image_tag}" "${target_arch}"
     check_ort_run_paths "${image_tag}" "${target_arch}"
+    check_genai_llguidance_absent "${image_tag}" "${target_arch}"
     check_iree_native "${image_tag}" "${target_arch}"
     check_ffmpeg "${image_tag}" "${target_arch}"
     check_flutter "${image_tag}" "${target_arch}"
