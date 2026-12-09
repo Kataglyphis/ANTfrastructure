@@ -21,7 +21,7 @@ Describe 'Build-TargetSdistWheel: pinned sdists, clang-cl for the target' {
     It 'compiles for the target through the clang-cl shim and refuses an MSVC-linked member (mutation)' {
         $text = Get-Content -LiteralPath $script:tsPath -Raw
         foreach ($needle in @('$env:CL = "--target=$((Get-WindowsTargetArchInfo).ClangTriple) /clang:-fcommon"',
-                "(Join-Path `$LlvmBin 'clang-cl.exe') -Destination (Join-Path `$shim 'cl.exe')", "carry MSVC's Rich header", '-ExpectedSha256 $sha')) {
+                "(Join-Path `$LlvmBin 'clang-cl.exe') -Destination (Join-Path `$shim 'cl.exe')", "carry MSVC's Rich header", '-Sha256 $sha')) {
             Assert-True $text.Contains($needle) "the script holds $needle"
         }
     }
@@ -31,5 +31,12 @@ Describe 'Build-TargetSdistWheel: pinned sdists, clang-cl for the target' {
         $build = $merge.IndexOf("& 'C:\bkmnt\Build-TargetSdistWheel.ps1'")
         $gate = $merge.IndexOf("& 'C:\bkmnt\Copy-TargetPythonDeps.ps1'")
         Assert-True ($build -gt 0 -and $gate -gt $build) 'Build-TargetSdistWheel.ps1 runs before Copy-TargetPythonDeps.ps1'
+    }
+
+    It 'downloads through the shared helper, which the merge mounts beside the script' {
+        $text = Get-Content -LiteralPath $script:tsPath -Raw
+        Assert-True ($text.Contains('. (Join-Path $PSScriptRoot ''Save-PinnedTarball.ps1'')') -and $text.Contains('Save-PinnedTarball -Url')) 'the sdist downloads through Save-PinnedTarball'
+        $merge = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\Dockerfile.media-merge-builder'))
+        Assert-True $merge.Contains('source=windows/scripts/build/Save-PinnedTarball.ps1,target=C:\bkmnt\Save-PinnedTarball.ps1') 'the merge mounts the helper beside the script'
     }
 }

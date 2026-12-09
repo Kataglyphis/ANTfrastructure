@@ -1940,6 +1940,12 @@ and arm64:
   `flet-client.pubspec.lock`, which carries a sha256 per package, and `pub get --enforce-lockfile`
   refuses anything else. When `FLET_BUILD_VERSION` or `FLUTTER_VERSION` moves, regenerate the lock
   in the image and review it: `bash install-flet-client.sh relock <out>`.
+- Windows x64 builds the same client in `:winamd64`. The final RUN of `windows/Dockerfile` runs
+  `windows/scripts/build/Install-FletClient.ps1 -Arch amd64` with the same pins, trim and lock, and
+  writes `C:\opt\flet-client\windows` (`FLET_VIEW_PATH`) and `C:\opt\flet-client\web`
+  (`FLET_WEB_PATH`). Only an image build on a Windows host proves it.
+- Windows arm64 has no client in its image. Flutter cannot cross-build Windows arm64, so its client
+  is built on a `windows-11-arm` runner, not in the cross-built `:winarm64` image.
 - riscv64 builds its client on the pinned engine. The package stage copies the engine store from
   the flutter stage. `flet-engine-mirror.py` serves that store on loopback as the flutter tool's
   mirror, for one build. Without the store, both directories stay empty beside `.flet-client-off`,
