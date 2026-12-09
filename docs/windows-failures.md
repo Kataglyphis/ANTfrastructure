@@ -65,7 +65,7 @@ then failed the `microsoft/onnxruntime-genai` clone before configuration.
 Do not substitute a binary package or silently update GenAI. The Windows
 builder retains the original release commit and checks its `VERSION_INFO`;
 only a failed primary clone permits the exact commit from our mirror, then CodeLinaro.
-See [the source transport contract](windows-builds.md#genai-source-recovery-without-a-version-change).
+See [the source transport contract](windows-sources-and-smoke.md#genai-source-recovery-without-a-version-change).
 Transport recovery does not establish final-source producer or GPU acceptance.
 
 ## Windows: the layer store (hcsshim)
@@ -250,7 +250,7 @@ An inaccessible repository is not evidence of broken container DNS or a deleted
 project. Check the exact URL and retain the failure. The Windows core pairs its
 release with a full original commit; its bounded fallback checks the same commit,
 version and recursive submodules from the maintained mirror before any patch.
-See [pinned source recovery](windows-builds.md#pinned-windows-onnx-runtime-sources).
+See [pinned source recovery](windows-sources-and-smoke.md#pinned-windows-onnx-runtime-sources).
 QNN separately needs its older header release; its verified local archive retains
 CMake population and all original patches, with a SHA256 transport check.
 See [the QNN header transport](windows-cross-builds.md#the-qnn-plugin-ep).
@@ -390,7 +390,7 @@ wrapper inherited through PATH. Keep the user's credential and context files
 unchanged. Start a new client after the failed preparatory pull has ended; verify
 its exact PID/command and that no build/container started before cancelling it.
 Active builds and exports remain protected. Private registries still require their
-normal authenticated configuration. See the [local proof workflow](code-quality-tooling.md#preserved-local-proof-workflows).
+normal authenticated configuration. See the [local proof workflow](gate-operations.md#preserved-local-proof-workflows).
 
 ### `failed to extract layer ... failed to find link target` pulling servercore
 
@@ -949,7 +949,7 @@ The builder now fetches the exact extensions commit from upstream deps.txt,
 tries the original repository first and uses the same commit in CodeLinaro
 only after clone failure. Its explicit FetchContent source keeps the normal
 extensions build. Wrong or ambiguous pins and failed recursive fetches fail.
-See [the source contract](windows-builds.md#genai-source-recovery-without-a-version-change).
+See [the source contract](windows-sources-and-smoke.md#genai-source-recovery-without-a-version-change).
 
 ### A half-fetched dependency that every retry inherits
 
@@ -1018,7 +1018,7 @@ as zeros: `ffi_type_sint32 size=0 align=0 type=0`, so `ffi_prep_cif` failed and
 shows the cause as 60 `lld-link: warning: duplicate symbol: ffi_type_*` lines at
 `Linking target subprojects/libffi/src/ffi-7.dll`, a warning only because of
 `/FORCE:MULTIPLE`. Mechanism and fix:
-[`windows-builds.md` § libffi's type exports](windows-builds.md#libffis-type-exports).
+[`windows-build-matrix.md` § libffi's type exports](windows-build-matrix.md#libffis-type-exports).
 `Assert-LibffiTypeExport` now fails the build on it.
 
 ### `dtlsconnection ... unexpected eof while reading` at the first DTLS step
@@ -1028,7 +1028,7 @@ Signalling and ICE complete, then both peers fail with `ssl error:
 from `gst_dtls_enc_change_state`, and the consumer reports `Connection state
 failed`. OpenSSL 4.0 takes the empty read GStreamer 1.29.2's DTLS BIO returns as
 end of file:
-[`windows-builds.md` § DTLS with OpenSSL 4](windows-builds.md#dtls-with-openssl-4).
+[`windows-build-matrix.md` § DTLS with OpenSSL 4](windows-build-matrix.md#dtls-with-openssl-4).
 If it comes back after a `GSTREAMER_VERSION` bump, check that the build log still
 says the patch applied or that upstream carries it.
 
@@ -1053,7 +1053,7 @@ fix.
 `CrashDump.Native.Tests.ps1` uses `-A x64` for its real MSVC fixture. If CMake
 selects NMake on a host without Visual Studio, configuration fails before the
 fixture is compiled. Check the installed compiler and selected CMake generator;
-run the full suite in the [required host environment](windows-builds.md#prerequisites).
+run the full suite in the [required host environment](mistral-vibe-glm-setup.md#prerequisites).
 Retain the failed local result until the real fixture passes there or in CI.
 
 ### A Windows test exits `0xC0000005` with no gtest line and no dump
@@ -1123,7 +1123,7 @@ configured nanobind without free-threading. CMake 4.4.5's FindPython queries no 
 lane and sets `Python_SOABI` empty, which also hides a `-DPython_SOABI` cache value, so nanobind's
 `NB_ABI` had no trailing `t`. The twin now passes `SKBUILD_SOABI`, which nanobind reads first, and fails
 its configure without a `nanobind-static-*-ft` library
-([windows-builds.md](windows-builds.md#the-free-threaded-wheels) has the measurements).
+([windows-builds.md](consumer-image-contract.md#the-free-threaded-wheels) has the measurements).
 
 ### `Failed building wheel for iree-base-runtime`: `gcc: fatal error: no input files` on a Linux cross twin
 

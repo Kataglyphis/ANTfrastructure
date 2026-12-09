@@ -307,7 +307,7 @@ ship; a gate fails an image that carries one.
   `nvdsinfer_custom_impl.h`, which includes `NvInfer.h`: build one in a stage that installs
   `libnvinfer-headers-dev` 10.16.1.11. No family repo builds one (searched 2026-10-21).
 - **Windows** (`:winamd64-nvidia`; `:winamd64` is CPU and has no TensorRT): the DLLs ORT's TensorRT
-  EP loads ([`windows-builds.md` § TensorRT setup](windows-builds.md#tensorrt-setup-gpu-lane)).
+  EP loads ([`windows-build-matrix.md` § TensorRT setup](windows-build-matrix.md#tensorrt-setup-gpu-lane)).
   Images published before the download fix (CON230, 2026-11-06) carry none.
 
 #### Stage images: a private package
@@ -2594,8 +2594,8 @@ evidence for a built prefix. The default-amd64 media solve exposed this distinct
 on 2026-11-11. This exception does not prove required CPU output or final acceptance.
 
 `runtime/ort_webgpu_delivery.py` uses the canonical build-proof API and the shared
-bounded `ElfSections` parser, carried with `python_app_deb_symbols.py` in every
-mounted/copied closure. Code, data, architecture, symbol names/types/values and
+bounded `ElfSections` parser in `python_app_deb_elf.py`, shipped beside `python-app-deb-depends.py`
+in every mounted/copied closure. Code, data, architecture, symbol names/types/values and
 section-to-loader correspondence remain protected. Stripping removes unallocated
 metadata; patchelf may relocate typed note/hash/symbol tables and rewrite dynamic
 string offsets, so fingerprints normalize those addresses and symbol section
@@ -2883,7 +2883,7 @@ Rules for the AMD source stack: MIGraphX, rocMLIR, CK and the ROCm paths. Each i
 - MIGraphX CK host builds use the requirements-pinned codegen subdirectory, C++20, static/PIC output and original CK license. Generic MLIR does not replace rocmlirTriton.
 - CK host consumer probes select the exact installed package and library, compare original header bytes and retain child failures. Metadata alone does not prove linkage or GPU inference.
 - Native MIGraphX CMake plans share caller-array initialization and NUL argument recording. Copied CK verification entries carry their CMake/C++ project and existing shared companions.
-- Carry `ort_webgpu_delivery.py`, the canonical build-proof module and `python-app-deb-depends.py` with `python_app_deb_symbols.py` through media/runtime copies.
+- Carry `ort_webgpu_delivery.py`, the canonical build-proof module and `python-app-deb-depends.py` with `python_app_deb_symbols.py` and `python_app_deb_elf.py` through media/runtime copies.
 - MIGraphX licence copying uses its existing file-gap helper. Keep empty-list behavior and missing-file failures visible.
 - Explicit zero padding contributes to MaxPool on negative inputs. Preserve that padding and a valid CPU baseline when testing compiler folds. A pass-disable or preload diagnostic is not a shipping compiler fix. Compile original and patched passes successfully before accepting a numerical regression control.
 - MIGraphX source preparation uses its requirements-pinned rocm-cmake API and absolute source-built LLVM paths. Keep all selected GPU features and reject a configuration-only receipt as image acceptance.

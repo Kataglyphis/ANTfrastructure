@@ -462,9 +462,9 @@ Every check with a script is runnable standalone (same command); `crlf-guard`
 and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
 whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 22 fast slugs in
-`_FAST_SLUGS` (`:151-154`), 6.4 s combined — and then three blocks scoped to the
+`_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:165-182`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`:169-186`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
 find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
@@ -475,7 +475,7 @@ one-file commit (no sampling — all 5 matched entries ran) and **27.2 s** for t
 commit before the cap; those 132 entries uncapped are **322 s** on their own.
 `make preflight` and CI still run every entry.
 Why it samples rather than running `--changed` whole:
-[`code-quality-tooling.md`](code-quality-tooling.md#the-pre-commit-hooks-cost-budget).
+[`code-quality-tooling.md`](mutation-gate.md#the-pre-commit-hooks-cost-budget).
 `shellcheck-warnings` is deliberately NOT a fast slug: whole-tree it was 22 s
 against 0.2 s per staged file (measured 2026-09-04).
 

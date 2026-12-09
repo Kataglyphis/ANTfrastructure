@@ -418,7 +418,7 @@ git config core.longpaths true                          # deep vendored trees; h
 
 Verify: `git config core.hooksPath` prints `linux/host-config/git-hooks`;
 `git status` is clean. The hook set and what each hook runs:
-[the gate list](code-quality-tooling.md#where-the-gates-run).
+[the gate list](gate-operations.md#where-the-gates-run).
 
 ### B2. PowerShell 7 (pwsh)
 
@@ -536,7 +536,7 @@ processes (default 4), since PSScriptAnalyzer's caches break across runspaces of
 Verify: all three exit 0. Preflight's `KNOWN_SLUGS` array is the single
 source of the no-build gate list (don't enumerate it in docs — enumerations
 drift; `tests/test-preflight-slugs.sh` keeps the array honest) — see
-[the gate list](code-quality-tooling.md#where-the-gates-run).
+[the gate list](gate-operations.md#where-the-gates-run).
 
 ### B7. ripgrep, s5cmd and the Linux suites in WSL
 
@@ -915,7 +915,7 @@ Run these before every chain launch (30 seconds; each one has cost a real run):
   checks it against `versions.env`'s `TENSORRT_ZIP_SHA256`; a zip staged in
   `windows\downloads\` saves the download. Without network access to NVIDIA
   and without a staged zip the nvidia lane fails
-  ([`windows-builds.md`](windows-builds.md) § TensorRT setup (GPU lane)).
+  ([`windows-build-matrix.md`](windows-build-matrix.md) § TensorRT setup (GPU lane)).
 - **Cost:** cold full chain ≈ 5–6 h (≈ 2.5 h in the media fan-out); hot
   rebuild of the whole BK chain ≈ 44 min. Parallelism is memory-bound —
   ~35–45 % average CPU during compiles is the expected signature, not a

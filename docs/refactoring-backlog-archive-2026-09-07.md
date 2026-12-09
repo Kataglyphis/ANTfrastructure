@@ -709,7 +709,7 @@ wave. The options, in the order I would take them:
 Not option 4: leaving it. A gate whose scope nobody stated is the shape this repo
 has been bitten by twice — the `file-size.allow` header that said "Shell files" while
 scanning Python, and the doc-links floor that only applied when git was absent.
-[`code-quality-tooling.md`](code-quality-tooling.md#code-size--functions-and-files-code-size)
+[`code-quality-tooling.md`](size-and-complexity-gates.md#code-size--functions-and-files-code-size)
 
 **CLOSED the same day it was opened, with option 1.** `SCAN` in
 `verify_code_size.py:38` now carries `linux/llm-stack`, and `verify_code_complexity.py`

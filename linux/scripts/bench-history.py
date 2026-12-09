@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 """Benchmark results against the median of earlier default-branch results; a gated metric that doubles fails.
-It does not judge noise below a doubling, compare across runners or arches, or prove a stored result came from a green run; see docs/code-quality-tooling.md#benchmark-history"""
+It does not judge noise below a doubling, compare across runners or arches, or prove a stored result came from a green run; see docs/cpp-and-python-tooling.md#benchmark-history"""
 
 from __future__ import annotations
 

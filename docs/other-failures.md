@@ -225,7 +225,7 @@ control while reporting 318 passed/0 failed/3 skipped. The broad artifact
 checks passed, but their helper returns assertions, not file lists. Resolve
 the exact main files directly with `Find-FirstTreeFile` and fail on missing
 inputs. `cudnnGetVersion` needs no GPU, so absent container GPU access does
-not justify this skip. See [the smoke contract](windows-builds.md#smoke-testing).
+not justify this skip. See [the smoke contract](windows-sources-and-smoke.md#smoke-testing).
 
 ## Doc-link mutation baselines fail when host TMPDIR sits under repository logs
 
@@ -378,7 +378,7 @@ Before another long probe, install `cleanup-owned-containers.py` as the unit's i
 `ExecStopPost` hook, using the invocation's fresh label/token and CID file. It shares ownership
 checks with `run-isolated-preflight.py`, verifies absence or stopped/PID0 and can retain a failed
 filesystem. A unit bound alone is insufficient; real GPU inference still requires separate proof.
-See [preserved tools](code-quality-tooling.md#preserved-local-proof-workflows).
+See [preserved tools](gate-operations.md#preserved-local-proof-workflows).
 
 ## ARM64 onnxinference crashes after requesting an unavailable ORT API
 

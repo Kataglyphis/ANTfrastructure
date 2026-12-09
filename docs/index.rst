@@ -191,6 +191,9 @@ Common development targets:
    :caption: Windows:
 
    windows-builds
+   windows-build-matrix
+   windows-script-reference
+   windows-sources-and-smoke
    windows-rocm
    windows-nvidia-runtime-evidence-2026-10-30
    windows-build-lanes
@@ -218,6 +221,15 @@ Common development targets:
    cross-build-verification
    image-acceptance
    code-quality-tooling
+   gate-operations
+   gate-reports
+   mutation-gate
+   cpp-and-python-tooling
+   size-and-complexity-gates
+   readme-and-docs-gates
+   shell-and-container-gates
+   duplication-and-knob-contracts
+   gate-history
    consumer-workflow-refs
    local-proof-workflows
    code-quality-gates

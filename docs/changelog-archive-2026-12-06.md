@@ -78,7 +78,7 @@ The preceding history is in [the 2026-11-15 … 2026-11-17 archive](changelog-ar
   paragraph before the first section, and no section beyond the template's four. Owner decision
   2026-12-05: only improve. `docs/scripts/readme-structure.census` holds each repository's
   `develop` figures over a limit, so no consumer turns red; a figure may not grow past its row.
-  [code-quality-tooling.md § README length](code-quality-tooling.md#readme-length-readme-length).
+  [code-quality-tooling.md § README length](readme-and-docs-gates.md#readme-length-readme-length).
 
 ## 2026-12-05 — one layout in every repository: BACKLOG.md, quality-report.toml, agents-drift
 
@@ -486,7 +486,7 @@ The preceding history is in [the 2026-11-15 … 2026-11-17 archive](changelog-ar
   workflow that calls it on both push and pull request, and prints the caller to add. It is on without any file;
   `consumer-lanes.allow` holds `<lane> | <reason>` rows, two-way. It runs in `run-lint-gates.sh` after README
   badges and as the `consumer-lanes` preflight slug
-  ([`code-quality-tooling.md` § Consumer lanes](code-quality-tooling.md#consumer-lanes-consumer-lanes)).
+  ([`code-quality-tooling.md` § Consumer lanes](shell-and-container-gates.md#consumer-lanes-consumer-lanes)).
 - At the develop tips: DocumANTation, ModelANT and WebDavClient lack `security-audit` (`uv.lock`),
   jotrockenmitlocken lacks it (`pubspec.lock`) and calls `lint-gates` on push only. BeschleunigerBallett passes.
 
@@ -515,7 +515,7 @@ The preceding history is in [the 2026-11-15 … 2026-11-17 archive](changelog-ar
   (`Windows arm64 · test + wheels` is `Windows arm64`). A workflow moved by a group override ranks by the
   first rule its label or name matches instead of last. A name says Release only at its head, so
   `Fuzz · before a release` is no release; a file name still says it anywhere. Eight new mutation recipes
-  bite ([`code-quality-tooling.md` § README badge table](code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
+  bite ([`code-quality-tooling.md` § README badge table](readme-and-docs-gates.md#readme-badge-table-readme_badge_tablepy)).
 
 ## 2026-12-01 — `readme_badge_table.py` writes a README's badge block as a grouped table
 
@@ -530,7 +530,7 @@ The preceding history is in [the 2026-11-15 … 2026-11-17 archive](changelog-ar
 - The `readme-badges` gate holds a marked block to `--check` once `readme-badges.allow` exists. The README
   template carries the markers. `test-readme-badge-table.sh` covers it, and 24
   `lint-gates.readme-badges-table-*` recipes bite
-  ([`code-quality-tooling.md` § README badge table](code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
+  ([`code-quality-tooling.md` § README badge table](readme-and-docs-gates.md#readme-badge-table-readme_badge_tablepy)).
 
 ## 2026-12-01 — `readme-badges`: a README badges every workflow, and names no other
 
@@ -543,7 +543,7 @@ The preceding history is in [the 2026-11-15 … 2026-11-17 archive](changelog-ar
   passes. The file is two-way: a row whose workflow is badged, gone, call-only or repeated fails.
 - `run-lint-gates.sh` runs it beside README length, 12 always-on gates now. `test-readme-badges.sh` covers both
   directions and every exemption, 17 `lint-gates.readme-badges-*` recipes prove it, and `test-consumer-hooks.sh`
-  counts the new gate ([`code-quality-tooling.md` § README badges](code-quality-tooling.md#readme-badges-readme-badges)).
+  counts the new gate ([`code-quality-tooling.md` § README badges](readme-and-docs-gates.md#readme-badges-readme-badges)).
 
 ## 2026-12-01 — the ORT census follows a dlopen user's RUNPATH, and #451's gates are green again
 
@@ -2861,14 +2861,14 @@ The preceding history is in [the 2026-11-15 … 2026-11-17 archive](changelog-ar
   (`lang_units.is_test_body`) is counted apart as `oversized_test_bodies`: about 22 of the 76 oversized functions in
   OxidANT, AccelerANTgine and OmniAccelerANT were such bodies, whose length is the number of tests. The scanner's own
   exit status does not change. See
-  [extra-language readers](code-quality-tooling.md#extra-language-readers-report-only).
+  [extra-language readers](gate-reports.md#extra-language-readers-report-only).
 
 ## 2026-11-18 — a `quality-report.toml` pattern row with `max` fails the lint gates (CON245)
 
 - A `kind = "pattern"` row was counted and reported only, so an AGENTS.md rule that is one pattern held by habit.
   `verify_pattern_limits.py` fails when a row with `max` matches more often and prints `file:line` of each match;
   `run-lint-gates.sh` runs it as its ninth gate. A `max` that is no whole number of zero or more fails too.
-  See [pattern limits](code-quality-tooling.md#pattern-limits-pattern-limits).
+  See [pattern limits](shell-and-container-gates.md#pattern-limits-pattern-limits).
 - The two sampled consumer rules bind: OxidANT `ef2cad1` (no `[features]` table) and
   AccelerANTgine `bee101b` (no direct stdout diagnostic in `Src/`), each with a row, a planted-tree test and a recipe.
 

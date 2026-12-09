@@ -72,6 +72,9 @@ The two halves of one topic often split:
 | Looking for | Read |
 |---|---|
 | The image itself: what is installed, entrypoint, known traps | [`windows-builds.md`](windows-builds.md) |
+| Windows build matrix and commands: the component matrix, build commands and prerequisites | [`windows-build-matrix.md`](windows-build-matrix.md) |
+| Windows script reference: the scripts, the pin suite and the structural test helpers | [`windows-script-reference.md`](windows-script-reference.md) |
+| Windows sources, smoke tests and lane notes: the patch policy, ONNX Runtime sources and smoke tests | [`windows-sources-and-smoke.md`](windows-sources-and-smoke.md) |
 | **ROCm on Windows** (`-Variant rocm`): the layer in the sdk slot, `-rocm` tags, what each media component enables, redistribution | [`windows-rocm.md`](windows-rocm.md) |
 | **NVIDIA runtime evidence** — cached Windows image DLLs, SDK provenance and remaining verification | [`windows-nvidia-runtime-evidence-2026-10-30.md`](windows-nvidia-runtime-evidence-2026-10-30.md) |
 | **Rules you must not regress** when editing the Windows chain, grouped | [`windows-build-invariants.md`](windows-build-invariants.md) |
@@ -174,14 +177,22 @@ Wiring a new project: [Start here](#start-here).
 | **A Python app as a relocatable folder** — the input to its zip/MSI/MSIX/tar.gz/deb/AppImage packages: `packaging/app.json`, both builders, the import walk + G6 + self-test gates, and why Windows ships the image's OpenCV instead of PyPI's | [`python-app-bundles.md`](python-app-bundles.md) |
 | Python CI: the shared lanes, and the three `uv` traps (`--all-extras` vs declared conflicts, `UV_PYTHON` beating the venv, a synced venv's ONNX Runtime reconciled onto the chain wheels), and GIL vs free-threaded legs in one container | [`python-ci.md`](python-ci.md) |
 | Code quality: C++ formatter guidance + this repo's own gates (design notes per slug) | [`code-quality-tooling.md`](code-quality-tooling.md) |
-| Windows PowerShell complexity report, strict limits and current measurement policy | [`code-quality-tooling.md` § Windows PowerShell complexity](code-quality-tooling.md#windows-powershell-complexity) |
-| **`dart format`**: never `dart format .`; the `environment: sdk:` floor picks the style, for code generators too | [`code-quality-tooling.md`](code-quality-tooling.md#dart-format-the-tracked-files-in-the-floors-style) |
-| **A Flutter app's gates**: the Dart coverage floor, the web artefacts gate (title, sqlite3.wasm, 8-bit icons), the Linux runner's unwinder order (`KataglyphisFlutterUnwinder.cmake` and its gate), frame timings against earlier runs | [`code-quality-tooling.md`](code-quality-tooling.md#the-dart-coverage-floor) |
+| Gate operations: where the gates run, the allowlist contract, proving a gate can go red | [`gate-operations.md`](gate-operations.md) |
+| Gate reports and the proof registry: the gate table, generated quality reports, measurements as JSON | [`gate-reports.md`](gate-reports.md) |
+| The mutation gate (`mutations`): sharded in CI, mutation ids and their proof | [`mutation-gate.md`](mutation-gate.md) |
+| Size and complexity gates: code size, comment size, shell complexity, dead functions, PowerShell complexity | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |
+| README and documentation gates: README length and badges, doc prose, doc links, AGENTS drift | [`readme-and-docs-gates.md`](readme-and-docs-gates.md) |
+| Shell and container gates: Dockerfile lint, the shellcheck ratchet, stdout returns, trailing conditionals | [`shell-and-container-gates.md`](shell-and-container-gates.md) |
+| Duplication and knob contracts: code-dupes and env-knobs, the 2026-09 tightening | [`duplication-and-knob-contracts.md`](duplication-and-knob-contracts.md) |
+| Gate history: the nine gates that left the unproven list (2026-09-05) | [`gate-history.md`](gate-history.md) |
+| Windows PowerShell complexity report, strict limits and current measurement policy | [`code-quality-tooling.md` § Windows PowerShell complexity](size-and-complexity-gates.md#windows-powershell-complexity) |
+| **`dart format`**: never `dart format .`; the `environment: sdk:` floor picks the style, for code generators too | [`code-quality-tooling.md`](cpp-and-python-tooling.md#dart-format-the-tracked-files-in-the-floors-style) |
+| **A Flutter app's gates**: the Dart coverage floor, the web artefacts gate (title, sqlite3.wasm, 8-bit icons), the Linux runner's unwinder order (`KataglyphisFlutterUnwinder.cmake` and its gate), frame timings against earlier runs | [`code-quality-tooling.md`](cpp-and-python-tooling.md#the-dart-coverage-floor) |
 | **The Flutter web shell** both apps copy into `web/`: loading screen, cookie notice, and the markup `index.html` must carry | [`../shared/web/README.md`](../shared/web/README.md) |
 | Which preflight gate has a test, a mutation, or neither — the derived table | [`code-quality-gates.md`](code-quality-gates.md) |
 | **Weekly fleet health** — `fleet-health.py` and `fleet-health.yml`: the AI repos' tree metrics and GitHub state graded against the previous run, exit codes, storage and the owner routine | [`fleet-health.md`](fleet-health.md) |
-| **A consumer page that restates a hub page** — `doc-dupes --against-hub` in `run-lint-gates.sh --ratchets`, off until the consumer seeds `doc-dupes-hub.allow` | [`code-quality-tooling.md`](code-quality-tooling.md#consumer-pages-against-the-hub-doc-dupes---against-hub) |
-| Prose that may only get better: the `doc-prose` ratchet, its census, the limits for a new page and the `AGENTS.md` word budget | [`code-quality-tooling.md`](code-quality-tooling.md#doc-prose-doc-prose) |
+| **A consumer page that restates a hub page** — `doc-dupes --against-hub` in `run-lint-gates.sh --ratchets`, off until the consumer seeds `doc-dupes-hub.allow` | [`code-quality-tooling.md`](readme-and-docs-gates.md#consumer-pages-against-the-hub-doc-dupes---against-hub) |
+| Prose that may only get better: the `doc-prose` ratchet, its census, the limits for a new page and the `AGENTS.md` word budget | [`code-quality-tooling.md`](readme-and-docs-gates.md#doc-prose-doc-prose) |
 | Which repos consume this hub, and which entry points they actually reach | [`consumer-inventory.md`](consumer-inventory.md) |
 | **Upgrading dependencies** — Renovate as a local CLI, direct submodules initialized on apply and moved to each remote default branch tip, and lock file maintenance (every lock to its newest in-range release) | [`dependency-updates.md`](dependency-updates.md) |
 | Dependency rewrite driver: how the Renovate driver edits and audits a value, and when it refuses | [`dependency-rewrite-driver.md`](dependency-rewrite-driver.md) |
@@ -294,7 +305,7 @@ The one-line rules that used to sit in `AGENTS.md` live on these pages.
 | [shared-script-libraries.md § Companion files a copied helper needs](shared-script-libraries.md#companion-files-a-copied-helper-needs) |
 | [shared-script-libraries.md § Shell helper invariants](shared-script-libraries.md#shell-helper-invariants) |
 | [onnxruntime-single-source.md § Build, plugin and WebGPU invariants](onnxruntime-single-source.md#build-plugin-and-webgpu-invariants) |
-| [code-quality-tooling.md § Test harness and lint invariants](code-quality-tooling.md#test-harness-and-lint-invariants) |
+| [code-quality-tooling.md § Test harness and lint invariants](gate-operations.md#test-harness-and-lint-invariants) |
 | [python-app-bundles.md § Packaging and licence invariants](python-app-bundles.md#packaging-and-licence-invariants) |
 | [linux-accelerator-images.md § AMD source-stack invariants](linux-accelerator-images.md#amd-source-stack-invariants) |
 | [image-acceptance.md § Acceptance invariants](image-acceptance.md#acceptance-invariants) |
@@ -341,7 +352,7 @@ relative links; shortened on 2026-10-19. The RULES stayed there; this is the ref
 them.
 
 - **Pre-commit hooks:** run **`make hooks`** once after clone; it points `core.hooksPath` at
-  `linux/host-config/git-hooks`. What they run: [the gate list](code-quality-tooling.md#where-the-gates-run).
+  `linux/host-config/git-hooks`. What they run: [the gate list](gate-operations.md#where-the-gates-run).
 - **These gates guard the docs; none is optional.** They exist because this tree lost a licence
   page, a doc index and ~50 cross-references to silent drift on a single day. Run them with
   `PREFLIGHT_ONLY=doc-links,doc-dupes,doc-prose,sbom,version-snapshot,readme-length bash linux/scripts/preflight.sh`.
@@ -381,7 +392,7 @@ them.
   page. Budgets live in `docs/scripts/*.allow` with a reason, and a stale row fails.
 - A consumer page that restates a hub page fails too, once the consumer seeds
   `doc-dupes-hub.allow`: `doc-dupes --against-hub` in `run-lint-gates.sh --ratchets`
-  ([`code-quality-tooling.md`](code-quality-tooling.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
+  ([`code-quality-tooling.md`](readme-and-docs-gates.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
 - A README's procedures go to `docs/`, family facts to this hub, and the README links to both.
   The `readme-length` gate checks it.
 - Keep the docs lock current. Local docs builds sync `docs/uv.lock` through Astral uv; the image

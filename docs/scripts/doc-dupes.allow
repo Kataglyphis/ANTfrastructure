@@ -12,7 +12,7 @@
 # RULE page and a MECHANISM page naming the same script, flag or failure -- that
 # repetition is unavoidable, and each side says something the other does not.
 
-docs/windows-build-invariants.md | docs/windows-builds.md      | 15 | the smoke-gate rule vs the smoke-gate mechanism; both must name the gate, its flags and its floors
+docs/windows-build-invariants.md | docs/windows-sources-and-smoke.md      | 15 | the smoke-gate rule vs the smoke-gate mechanism; both must name the gate, its flags and its floors
 docs/windows-build-invariants.md | docs/windows-cross-builds.md| 15 | the same gate rules restated for the arm64 lane, where the floors and skips differ
 docs/windows-build-invariants.md | docs/windows-build-lanes.md | 17 | rule ("always commit with --change CMD") vs mechanism (what `docker commit` captures and why)
 docs/windows-failures.md | docs/windows-host-setup.md | 14 | the RDNA4 triage entry and the host FIRST-CHECK box: two entry points, same three actions, on purpose

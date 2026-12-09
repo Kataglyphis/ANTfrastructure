@@ -216,7 +216,7 @@ fragments are injected into other pages, so their links are relative to those.
 **Known exceptions** go into an allow file, one key per line, `#` comments allowed.
 The keys are what the gate prints: `missing<TAB><path>`,
 `anchor<TAB><page>#<fragment>` and `unresolved<TAB><link>`, paths relative to the site root. It follows the
-two-way rule of [the allowlist contract](code-quality-tooling.md#the-allowlist-contract):
+two-way rule of [the allowlist contract](gate-operations.md#the-allowlist-contract):
 a finding not frozen fails, and a frozen key that resolves now is STALE and fails.
 `--print-keys` prints the current findings in that shape, to seed the file. A
 missing allow file is a usage error (exit 2), not an empty freeze.

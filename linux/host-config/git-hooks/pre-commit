@@ -5,7 +5,7 @@
 # and this hook's own mutation step measured 5m26s on a 43-file commit until it
 # was capped, so it SAMPLES. The gate shards its own run since 2026-09-04 (one
 # mirror per job), which is what pays for a sample of 16 rather than 6 in the
-# same seconds. docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
+# same seconds. docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
 #
 # Install: make hooks    (sets core.hooksPath, so the hook is version-controlled)
 # Bypass:  git commit --no-verify   — then run `make preflight` before pushing.
@@ -41,7 +41,11 @@ _PY="${PREFLIGHT_PYTHON}"
 _MUTATION_CAP="${PRECOMMIT_MUTATION_CAP:-16}"
 _MUTATION_MANIFEST="${PRECOMMIT_MUTATION_MANIFEST:-docs/scripts/mutations.json}"
 
-# <cap> <manifest> <staged list> -> "plan <run> <matched>" then the ids; --print-mutation-plan is a test entry point only
+# <cap> <manifest> <file listing staged paths> -> "plan <run> <matched>" then the
+# ids to run: entries whose find sits on a staged changed line, newest first (the
+# manifest is appended to), cut to <cap>; 0 = uncapped. git passes no arguments to a
+# pre-commit hook, so --print-mutation-plan is a test entry point only.
+# docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
 _mutation_plan() {
   # A Windows python prints CRLF; a kept \r makes every id unknown to verify_mutations.py.
   # shellcheck disable=SC2086  # a multi-word PREFLIGHT_PYTHON is a command line
@@ -112,7 +116,7 @@ PY
 
 # <run> <matched> -> the one line the mutation step prints about its own coverage.
 # A sample must never read as full coverage.
-# docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
+# docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
 _mutation_notice() {
   if [ "$1" -lt "$2" ]; then
     echo "pre-commit: mutation gate — SAMPLED $1 of $2 entries on changed lines (newest first), NOT full coverage; PRECOMMIT_MUTATION_CAP=0 or 'make preflight' runs the rest"
@@ -202,8 +206,12 @@ if [ -n "${_staged_dn}" ]; then
   }
 fi
 
-# Mutation gate, SAMPLED: only entries on staged changed lines, newest first, capped; make preflight runs the rest
-# docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget
+# Mutation gate, SAMPLED. Scope is the STAGED changed lines (an entry runs only when its find
+# sits on one), not `--changed` (which also selects everything committed since origin/main, so
+# every commit of a batch re-paid for the ones before it: 132 entries / 5m22s for this session's
+# 43-file commit). Newest entries first, capped, and it PRINTS the sample size -- green here
+# never means full coverage; make preflight runs the rest. It answers the one question reading
+# a test cannot: can it fail? docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
 if [ -n "${_staged_any}" ]; then
   _staged_list="$(mktemp)"
   printf '%s\n' "${_staged_any}" > "${_staged_list}"

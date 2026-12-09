@@ -87,7 +87,7 @@ FAILED=0
 # Pass 0: ENV instruction ordering (enforced, no download)
 # hadolint has no rule for it and BuildKit's UndefinedVar check only runs in the
 # advisory pass, which is skipped on every nerdctl-only host.
-# docs/code-quality-tooling.md#env-instruction-ordering-dockerfile-lint
+# docs/shell-and-container-gates.md#env-instruction-ordering-dockerfile-lint
 # ---------------------------------------------------------------------------
 printf '== ENV instruction ordering on %d Dockerfile(s) ==\n' "${#DOCKERFILES[@]}"
 python3 linux/scripts/verify_dockerfile_env_order.py "${DOCKERFILES[@]}" || FAILED=1
@@ -98,7 +98,7 @@ printf '== image env: no build-host setting on %d Dockerfile(s) ==\n' "${#DOCKER
 python3 linux/scripts/verify_image_env.py --dockerfile "${DOCKERFILES[@]}" || FAILED=1
 
 # Pass 0c: every RUN of the hub's chain Dockerfiles names its layer; a consumer's are not graded.
-# docs/code-quality-tooling.md#step-labels-dockerfile-lint
+# docs/shell-and-container-gates.md#step-labels-dockerfile-lint
 CHAIN_DOCKERFILES=()
 if [ "${LINT_ROOT_GIVEN}" -eq 0 ]; then
   for df in "${DOCKERFILES[@]}"; do

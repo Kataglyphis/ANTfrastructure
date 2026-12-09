@@ -20,6 +20,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — `prepare-linux-ci-host` cleans up before its free-disk check and the pull
+
+- Owner decision (option A): the disk cleanup runs first, then the `min-free-gb` check, then the background
+  pull, which now overlaps only the checkout. The 110 GB default is unchanged.
+- The refusal left `select-disk-cleanup.sh`, which only picks the mode now. `check-disk-floor.sh` refuses after
+  the cleanup, in every `free-disk-space` mode, with the same `runner-disk-refusal` title and exit 3, so
+  `retry-disk-refusal` reads it unchanged. Both share `disk-floor-lib.sh`. On the public runner the refusal
+  fired at 87 GB free, before the cleanup that could lift it.
+- The full cleanup takes `docker-images: true`, which runs `docker image prune --all` before the pull. The fast
+  cleanup keeps its settings.
+- Suites green in the family image: `test-select-disk-cleanup` (29), `test-check-disk-floor` (10, new),
+  `test-retry-disk-refusal` (16), `test-prepare-linux-pull` (11). Not proven: the GitHub runner's behaviour, and
+  how much later a job starts, until a CI run measures it. The mutation gate bites the 13 entries this change
+  adds or moves. Gates green: doc prose, doc links, doc dupes, code dupes, readme length, gate registry. Not
+  run here: workflow lint, because actionlint is not in the family image.
 ## 2026-12-09 — The DL3022 ignore for the engine store COPY (develop red, preflight)
 
 - `linux/Dockerfile.package` puts `# hadolint ignore=DL3022` above the `FLUTTER_ENGINE_FROM` COPY: the stage is an ARG, which hadolint cannot resolve (its default, `flutter-engine-none`, is defined above). A comment only, so the build is unchanged; `dockerfile-lint` passes.
@@ -152,6 +167,13 @@
 - The runtime repair profile pins the reviewed bytes of `linux/Dockerfile.package`. The dynsym COPY changed them, so the pin
   is rebound to the reviewed bytes and `gpu-source-profile` passes on develop again.
 
+## 2026-12-08 — Flet's desktop and web client builds in the Windows x64 image
+
+- CON102: `windows/scripts/build/Install-FletClient.ps1` builds Flet's `client/` on the image's Flutter, the Windows twin of `install-flet-client.sh`: the pinned source, the shared core-only trim and lock, `flutter build windows` and `web`, and a PE check of `flet.exe`. The final RUN of `windows/Dockerfile` runs it for amd64 and sets `FLET_VIEW_PATH` and `FLET_WEB_PATH`; it shares the NSIS RUN, so the image gains no layer.
+- `FletClient.Install.Tests.ps1` covers the builder's helpers offline: the target and host check, the pins, the pinned source, the build over fakes with its PE check, the publish step and the RUN's wiring. Removing the PE guard fails it. The Windows build itself is unproven here: the dev host has no Visual Studio and no image was built.
+- `Save-PinnedTarball.ps1` is the one download, pin check and tar unpack of `Build-TargetSdistWheel.ps1` and `Install-FletClient.ps1`. The sdist keeps its tar extraction.
+- Open: the windows-11-arm client, and its path into `:winarm64`; the riscv64 client waits on the riscv64 engine (CON70).
+
 ## 2026-12-08 — The Windows `-Gpu` lane needs no staged zip (CON136)
 
 - `Install-Tensorrt.ps1` already fetches the pinned TensorRT zip when `windows/downloads/` holds none. The owner decided no zip is staged by hand (2026-12-08). The stale "fails without it" line in `versions.env` and the "no zip staged" and "Re-stage the zip" messages in `Set-TensorrtTree.ps1` and `Copy-TensorrtRuntime.ps1` now say the lane downloads it.
@@ -172,6 +194,17 @@
 - CON345: the pre-commit mutation sample is chosen by the staged changed lines, not by target file. A mutant is sampled when its `find` lies on a changed line; the cap (16) and the newest-first order are unchanged. Six hook mutants added.
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
+
+## 2026-12-08 — flet-build.requirements.txt re-locked with uv 0.13.7 (owner exception, CON305)
+
+- The owner allowed one re-lock of `linux/scripts/06-packaging/flet-build.requirements.txt` outside the rule in
+  `docs/dependency-updates.md`. `uv pip compile --generate-hashes --universal --python-version 3.14
+  --no-header --no-annotate` on `flet-cli==1.1.4` gives 39 entries; the file had 37.
+- Changed: `idna` 3.20 to 3.21, `python-slugify` 9.2.0 to 9.2.1, `colorama` 0.4.6 and `typing-extensions` 4.16.0 added.
+- The sweep's lock step (`docs/scripts/flet_lock.py`, run by `renovate-local.sh` after the versions.env sweep) re-locks
+  this file when FLET_BUILD_VERSION names another flet-cli. It uses the uv that `FLET_LOCK_UV_VERSION` pins (0.13.7);
+  any other uv is refused, and a lock with comment lines or unhashed entries is not written.
+- Gates: `test-flet-build.sh` (75 assertions), `test-flet-lock.sh` (20), the bump suites and the doc gates.
 
 ## 2026-12-08 — `prepare-linux-ci-host` refuses a runner below 110 GB free
 

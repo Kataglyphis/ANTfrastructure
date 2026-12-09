@@ -1555,10 +1555,10 @@ bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratche
 
 shellcheck, actionlint (+ the CI image-ref check), gitleaks, ruff (error tier),
 the shared-config drift check, the consumer pin-forwarding check, the
-[README length](code-quality-tooling.md#readme-length-readme-length), the
-[README badges](code-quality-tooling.md#readme-badges-readme-badges), the
-[consumer lanes](code-quality-tooling.md#consumer-lanes-consumer-lanes), the
-[doc prose](code-quality-tooling.md#doc-prose-doc-prose), the [pattern limits](code-quality-tooling.md#pattern-limits-pattern-limits) and mutation
+[README length](readme-and-docs-gates.md#readme-length-readme-length), the
+[README badges](readme-and-docs-gates.md#readme-badges-readme-badges), the
+[consumer lanes](shell-and-container-gates.md#consumer-lanes-consumer-lanes), the
+[doc prose](readme-and-docs-gates.md#doc-prose-doc-prose), the [pattern limits](shell-and-container-gates.md#pattern-limits-pattern-limits) and mutation
 staleness, in one command, every gate running even after one fails. Three consumers had grown their own copy
 — two of them as `run:` blocks inside a workflow, so the gate blocking their
 deploy could not be reproduced locally at all.
@@ -1590,7 +1590,7 @@ understand a scan root yet?") are gone by construction: this script ships in the
 same commit as the gates it calls.
 
 **Shell line endings** runs `verify-shell-eol.sh <consumer-root>`, the hub's own
-[`crlf-guard`](code-quality-tooling.md#crlf-guard-the-worked-example): no tracked shell script
+[`crlf-guard`](gate-reports.md#crlf-guard-the-worked-example): no tracked shell script
 (by `lint-shell.sh --list-files`, so a hook without a suffix counts) with `w/crlf`, `w/mixed` or
 `w/-text`. The staged checks run it with `--staged`, which reads the `i/` column of the staged
 scripts: the bytes the commit carries.
@@ -1626,7 +1626,7 @@ checkout and `CI` is not set: it names the config line of
 [the git hooks](adopting-in-a-new-project.md#the-git-hooks-by-reference).
 
 **`--agents-drift`** (opt-in) adds
-[`verify_agents_drift.py`](code-quality-tooling.md#agents-drift-agents-drift) over the consumer:
+[`verify_agents_drift.py`](readme-and-docs-gates.md#agents-drift-agents-drift) over the consumer:
 only a repo with the six-section `AGENTS.md` and a `quality-report.toml` passes it, so only the
 four AI consumers turn it on.
 
@@ -1634,7 +1634,7 @@ four AI consumers turn it on.
 `--root` — `verify_code_size`, `verify_code_complexity`, `verify_dead_functions`,
 `verify_comment_size`, `verify_stdout_returns`, `verify_masked_assignments`,
 `verify_trailing_conditional` and `verify_shellcheck_warnings` — over the
-consumer tree, exactly as [the scan-root contract](code-quality-tooling.md#the-scan-root-contract)
+consumer tree, exactly as [the scan-root contract](gate-operations.md#the-scan-root-contract)
 describes: the freeze files are read from `<consumer-root>/<gate>.allow`
 (`function-size.allow`, `file-size.allow`, `code-complexity.allow`,
 `dead-functions.allow`, `comment-size.allow`, `masked-assignments.allow`,
@@ -1652,7 +1652,7 @@ tracked shell files; the default still refuses an empty shell scope.
 The workflow's `workflow-conventions` input (default empty) sets
 `WORKFLOW_CONVENTIONS_GATE` for the run, so a consumer measured clean of a
 convention such as `sha-pin` arms it without changing any other caller's verdict
-([the conventions](code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint)).
+([the conventions](gate-history.md#six-fleet-workflow-conventions-workflow-lint)).
 
 The step also runs **`docs/scripts/verify_doc_links.py --root`** (2026-09-15),
 which is the ninth gate and the odd one out: it has no freeze file, so there is
@@ -1662,7 +1662,7 @@ own `README.md` into the cross-reference graph at all — and it runs even when
 the tree carries no shell, because a Dart or Python repo still has pages.
 **`verify_doc_dupes.py --against-hub --root`** (2026-10-19) runs beside it: a consumer
 page that restates a hub page fails, once the consumer seeds `doc-dupes-hub.allow`
-([how it decides](code-quality-tooling.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
+([how it decides](readme-and-docs-gates.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
 
 A consumer with **no tracked shell at all** — a pure Dart or Python repo — may
 still pass the flag: the step asks `gate_scope.assert_non_empty` once with

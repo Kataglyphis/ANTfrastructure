@@ -31,7 +31,7 @@ Automated validation in this repository is the no-build gate suite; no workflow 
 
 ## Windows Image Chain
 
-Windows container builds run on a `windows/amd64` host, on `windows/servercore:ltsc2025`. `windows/Build-Buildkit.ps1` is the only driver; the full build commands and prerequisites are in [`windows-builds.md` § Build Commands](windows-builds.md#build-commands). A run builds into the local store, and `-PushRef` publishes the final image: `ghcr.io/kataglyphis/kataglyphis_beschleuniger:winamd64` by default, `:winarm64` from `-TargetArch arm64` (a `windows/amd64` image carrying the aarch64 bundle), `:winamd64-rocm` from `-Variant rocm`.
+Windows container builds run on a `windows/amd64` host, on `windows/servercore:ltsc2025`. `windows/Build-Buildkit.ps1` is the only driver; the full build commands and prerequisites are in [`windows-builds.md` § Build Commands](windows-build-matrix.md#build-commands). A run builds into the local store, and `-PushRef` publishes the final image: `ghcr.io/kataglyphis/kataglyphis_beschleuniger:winamd64` by default, `:winarm64` from `-TargetArch arm64` (a `windows/amd64` image carrying the aarch64 bundle), `:winamd64-rocm` from `-Variant rocm`.
 
 Stage chain (each `FROM` the previous stage's local tag, `docker.io/local/kataglyphis:bk-<name>`):
 

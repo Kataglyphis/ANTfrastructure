@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# No real-tree case: the mutation mirror lacks linux/webserver/dist; see docs/code-quality-tooling.md#dockerfile-context-paths-context-paths
+# No real-tree case: the mutation mirror lacks linux/webserver/dist; see docs/gate-history.md#dockerfile-context-paths-context-paths
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

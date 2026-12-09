@@ -695,7 +695,7 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | The version to stamp a package with: `VERSION.txt`, or `-VersionFile` (a `Cargo.toml`, `pubspec.yaml`, `pyproject.toml` or `CMakeLists.txt`, read as `version_util.sh --file-version` does); `-Required` throws instead of the `0.0.1.0` fallback | `Get-PackageVersion` | same file | reading a version file inline, with a different fallback per step |
 | SDK tools (makeappx, signtool) | `Resolve-WindowsSdkToolPath` | same file | `Get-ChildItem -Recurse` over the Kits tree |
 | Manifest tokens, XML escaping, placeholder PNGs | `Expand-XmlTemplateTokens`, `ConvertTo-XmlSafeText`, `New-TransparentPng` | same file | `-replace`, or a local redefinition |
-| A clang-format of the pinned LLVM, or a refusal | `code_quality_require_pinned_clang_format` (bash), `Invoke-ClangFormatCheck` (its default `-ExpectedVersion`) | [`code-quality-tooling.md` § The pinned clang-format](code-quality-tooling.md#the-pinned-clang-format) | a `clang-format --version` grep per script |
+| A clang-format of the pinned LLVM, or a refusal | `code_quality_require_pinned_clang_format` (bash), `Invoke-ClangFormatCheck` (its default `-ExpectedVersion`) | [`cpp-and-python-tooling.md` § The pinned clang-format](cpp-and-python-tooling.md#the-pinned-clang-format) | a `clang-format --version` grep per script |
 | Config access | `Get-OrDefault`, `Get-ConfigValue` | [`WindowsConfig.Common.psm1`](../windows/scripts/modules/WindowsConfig.Common.psm1) | copies |
 | A PE file's machine and the target's expected machine | `Get-PeFileMachine`, `Get-PeMachineType` | [`WindowsTargetArch.Common.psm1`](../windows/scripts/modules/WindowsTargetArch.Common.psm1) | reading `e_lfanew` and keeping a local architecture map |
 | Installer and runtime smoke checks with counted failures | `Initialize-SmokeTestRun`, `Assert-Test`, `Get-SmokeTestSummary` | [`WindowsSmokeTest.Common.psm1`](../windows/scripts/modules/WindowsSmokeTest.Common.psm1) | a local `Test-Check` function and failure counter |
@@ -763,7 +763,7 @@ Small decisions that were folklore until 2026-09-15, one line each.
   repo, `ANTFRASTRUCTURE_*` for knobs that configure this hub's own machinery (the pin suite, the
   shared-config sync), `AGENTIC_*` for the agentic loop, and the repo's own name for
   consumer-private knobs (`ORCHESTRANT_*`). The hub's registry gate
-  ([`code-quality-tooling.md` § `env-knobs`](code-quality-tooling.md#env-knobs--a-stale-allow-row-always-fails))
+  ([`code-quality-tooling.md` § `env-knobs`](duplication-and-knob-contracts.md#env-knobs--a-stale-allow-row-always-fails))
   grades the hub's own knobs against that vocabulary.
 - **Workflow files.** Kebab-case, one per platform and arch, display names
   `<Platform> <Arch> · <what>`: § 6,
@@ -842,7 +842,7 @@ repository's internals, and stay hub-only.
 
 Every gate the hub runs over itself has a consumer-facing half; a consumer wires the items below
 and gets all of it. The lanes below are required. The
-[consumer lanes](code-quality-tooling.md#consumer-lanes-consumer-lanes) gate fails a repository
+[consumer lanes](shell-and-container-gates.md#consumer-lanes-consumer-lanes) gate fails a repository
 that does not call one its tree needs:
 
 1. **The shared-asset manifest.** `.antfrastructure-shared.manifest` at the consumer root declares

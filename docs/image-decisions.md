@@ -194,7 +194,7 @@ These are recorded so nobody files them as gaps:
   OmniAccelerANT's WebRTC stream needs gst-plugins-rs's `webrtcsink`/`webrtcsrc` there too, so the image builds
   `rswebrtc` and `rsrtp` itself, with a plain `cargo build` whose cdylibs are the plugin DLLs; cargo-c
   makes C-ABI libraries and `.pc` files, which neither plugin needs
-  ([`windows-builds.md` § gst-plugins-rs on Windows](windows-builds.md#gst-plugins-rs-on-windows)); opus SIMD off on
+  ([`windows-build-matrix.md` § gst-plugins-rs on Windows](windows-build-matrix.md#gst-plugins-rs-on-windows)); opus SIMD off on
   both lanes, performance only (arm64's RTCD passes `-mfpu=neon` and `__emit`, which
   clang-cl rejects, and opus's meson gives clang-cl no per-file SSE4.1/AVX2 flags); no
   Windows pyhailort wheel or `hailonet` (no Windows consumer and no Hailo device); no

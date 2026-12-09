@@ -70,7 +70,7 @@ ENV ANDROID_HOME=/opt/android-sdk \
     BUILDARCH=${BUILDARCH} \
     BUILDPLATFORM=${BUILDPLATFORM}
 
-# Its own instruction, since an ENV reads ${VAR} from before itself: docs/code-quality-tooling.md#env-instruction-ordering-dockerfile-lint
+# Its own instruction, since an ENV reads ${VAR} from before itself: docs/shell-and-container-gates.md#env-instruction-ordering-dockerfile-lint
 ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS}:${ANDROID_NDK_HOME}:${PATH}"
 
 COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh /opt/scripts/

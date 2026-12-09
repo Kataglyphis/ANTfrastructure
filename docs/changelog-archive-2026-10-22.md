@@ -427,7 +427,7 @@ holding 22 GB, each left behind by an interrupted test run, and a watcher an age
   runtime lane's parallel gates.
 - **Proof.** `test-run-tests.sh`, `test-preflight-parallel.sh` and `test-lint-shell-parallel.sh`
   compare each parallel run with its serial twin (same report, less time), and 14 new mutations
-  bite. [code-quality-tooling.md § The gates run side by side](code-quality-tooling.md#the-gates-run-side-by-side).
+  bite. [code-quality-tooling.md § The gates run side by side](gate-operations.md#the-gates-run-side-by-side).
 
 ## 2026-10-21 — One lookup for the target's sysconfigdata (CON114)
 
@@ -638,7 +638,7 @@ Found by reading the last nine `:latest` chain logs and their resource samples.
   tree shape on 13 files and passes the subset; the published `:winamd64-nvidia` passes with its
   empty `C:\tensorrt`.
   [linux-accelerator-images.md § Redistribution](linux-accelerator-images.md#redistribution),
-  [windows-builds.md § TensorRT setup](windows-builds.md#tensorrt-setup-gpu-lane).
+  [windows-builds.md § TensorRT setup](windows-build-matrix.md#tensorrt-setup-gpu-lane).
 
 ## 2026-10-21 — TensorRT 11 and its ORT EP in `:latest-nvidia`; `:latest-rocm` finds its ROCm (CON31)
 
@@ -862,7 +862,7 @@ Found by reading the last nine `:latest` chain logs and their resource samples.
   so `verify_doc_links.py --root` called both images `no such file`. `<root>/doc-link-roots.allow`
   declares such a root per page glob (`data/book/* | .`); a row no link needs is `STALE`, a missing
   directory a finding. Three cases in `test-doc-links.sh`, mutations `doc-links.link-roots-*`
-  ([`code-quality-tooling.md` § Links a build resolves from another directory](code-quality-tooling.md#links-a-build-resolves-from-another-directory)).
+  ([`code-quality-tooling.md` § Links a build resolves from another directory](readme-and-docs-gates.md#links-a-build-resolves-from-another-directory)).
 
 ## 2026-10-20 — The wxPython plumbing is gone (CON107)
 
