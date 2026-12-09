@@ -38233,6 +38233,22 @@
   "why": "json_schema answers unsupported on Windows when GenAI builds without llguidance"
  },
  {
+  "id": "lib.genai-rust-floor-setter-off",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "if ($genaiRustFloor) { [Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFloor) }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "llguidance's crates ship inside the GenAI DLL, so they take the lane's Rust floor (CON265)"
+ },
+ {
+  "id": "lib.genai-rust-floor-not-restored",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "[Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFlagsBefore)\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "the Rust floor must not leak past the GenAI build into later cargo calls (CON265)"
+ },
+ {
   "id": "lib.genai-guidance-marker-dropped",
   "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
   "find": "foreach ($mark in 'Error creating llg_tokenizer', 'toktrie') {",
