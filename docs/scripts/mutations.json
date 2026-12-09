@@ -15101,8 +15101,8 @@
  },
  {
   "id": "wheels.staged-sysconfigdata-wins",
-  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
-  "find": "    dir=\"$(cross_target_sysconfigdata_dir \"${target_triplet}\" \"${stage_root}\" || true)\"\n",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  dir=\"$(cross_target_sysconfigdata_dir \"${target_triplet}\" \"${stage_root}\" || true)\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-wheelhouse-sysconfig-env.sh",
   "why": "the staged target's own sysconfigdata must win over the one synthesised from the pinned interpreter (CON114)"
