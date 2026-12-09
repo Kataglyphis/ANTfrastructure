@@ -42,6 +42,8 @@ compiler_cache_guarded_launcher() {
 }
 
 compiler_cache_sccache_ready() {
+  # SCCACHE_DISABLE=1 bypasses the server: the launcher execs the compiler alone.
+  if [ "${SCCACHE_DISABLE:-0}" = 1 ]; then return 0; fi
   if [ "$1" = hook ]; then
     sccache_start_server || sccache --start-server >/dev/null 2>&1 || true
   else

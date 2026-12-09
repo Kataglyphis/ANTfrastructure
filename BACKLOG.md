@@ -1085,25 +1085,15 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       scans to pass, but is not a fresh image or application build proof.
 
 - [ ] **CON187 — make the Linux GPU image's sccache log writable and honor disabled caching** [S, ★★].
-      Done 2026-11-28 in the source: `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1`, and
-      a log it cannot open becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`, else none
-      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)). `Dockerfile.torch`
-      removes `/tmp/sccache.log` before `USER kataglyphis`. Both modes passed as uid 1001 in the arm64 CI image with
-      its real sccache and a root-owned log. **Left for the next chain:** run `:latest-rocm` and the other GPU
-      digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
-      cache, and that a `SCCACHE_DISABLE=1` build starts no server. The drain and, since 2026-12-07, both
-      local-proof capture tools read the per-user log; the live reader maps the uid through `uid_map`.
-      On 2026-10-30, the cached `:latest-rocm` digest
-      `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
-      running as uid 1001 exported `SCCACHE_ERROR_LOG=/tmp/sccache.log`, but that file was
-      owned by root with mode 0644. During an isolated AccelerANTgine amd64 build with
-      `SCCACHE_DISABLE=1`, the shared launcher nevertheless retried a failed sccache server
-      twice, reporting that it could not write the log, before falling back to direct
-      compilation. For the local test only, the copied launcher was changed to honor the
-      existing disabled-cache setting; no packaging or license checks were bypassed. Before
-      the next image build, arrange a writable per-user log or remove the stale image log,
-      define the disabled-cache contract in the shared launcher, and verify both enabled and
-      disabled modes as uid 1001. Check the other image digests and architectures separately.
+      Source done. `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1` and falls back to
+      `${TMPDIR:-/tmp}/sccache-<uid>.log`; `Dockerfile.torch` removes `/tmp/sccache.log` before `USER kataglyphis`;
+      the drain and both local-proof capture tools read the per-user log. Since 2026-12-09 the shared resolver starts
+      no server under `SCCACHE_DISABLE=1` (`compiler_cache_sccache_ready`, `setup_sccache`). The launcher, resolver,
+      drain and capture suites pass as root and uid 1001 in the family image
+      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)).
+      **Left for the next chain (a chain build and the GPU digests; not run here):** run `:latest-rocm` and the other
+      GPU digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
+      cache, and that a `USE_SCCACHE=0` build starts no server. Owner decision 2026-12-09: the GPU build sets `USE_SCCACHE=0`; `SCCACHE_DISABLE=1` stays the resolver guard only.
 
 - [ ] **CON188 — derive versioned host-library dependencies for Python DEBs** [L, ★★★].
       **2026-12-08, image:** the media and package stages did not ship `python_app_deb_dynsym.py`, so the scanner
