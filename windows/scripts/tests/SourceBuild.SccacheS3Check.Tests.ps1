@@ -2,7 +2,7 @@
 # Harness-style so the Linux mutation shards, which carry no Pester, can prove that a configured S3 level a compile skipped fails the RUN.
 
 $checkFunctions = @('Get-SccacheStatCount', 'Get-SccacheS3StatsVerdict', 'Get-SccacheS3Verdict', 'Get-SccacheS3Check', 'Assert-SccacheS3Check')
-$configured = @{ SCCACHE_BUCKET = 'sccache'; SCCACHE_MULTILEVEL_CHAIN = 'webdav,s3'; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null; KATAGLYPHIS_SCCACHE_S3_ENFORCE = $null }
+$configured = @{ SCCACHE_BUCKET = 'sccache'; SCCACHE_MULTILEVEL_CHAIN = 'webdav,s3'; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null }
 $noLevels = '{"stats":{"compile_requests":9,"multi_level":null}}'
 
 function Get-LevelJson {
@@ -70,7 +70,7 @@ Describe 'the S3 level check (Get-SccacheS3Check, Assert-SccacheS3Check)' {
     }
 
     It 'names why the server runs without a level this process dropped' {
-        $dropped = @{ SCCACHE_BUCKET = $null; SCCACHE_MULTILEVEL_CHAIN = $null; KATAGLYPHIS_SCCACHE_S3_DROPPED = 'the server did not start with it'; KATAGLYPHIS_SCCACHE_S3_ENFORCE = $null }
+        $dropped = @{ SCCACHE_BUCKET = $null; SCCACHE_MULTILEVEL_CHAIN = $null; KATAGLYPHIS_SCCACHE_S3_DROPPED = 'the server did not start with it' }
         Invoke-S3Check -Json $noLevels -Environment $dropped -Body { param($stub)
             $check = Get-MutSccacheS3Check -SccachePath $stub
             Assert-Throws -MessagePattern 'FAIL: the server runs without the S3 level: the server did not start with it \(the server reports no per-level stats' {
@@ -81,18 +81,19 @@ Describe 'the S3 level check (Get-SccacheS3Check, Assert-SccacheS3Check)' {
 
     It 'passes without compiles, and without a configured level, with a note' {
         Assert-S3CheckPasses -Json '{"stats":{"compile_requests":0,"multi_level":null}}' -Environment $configured -Status 'idle' -Message 'no compiles in this RUN; nothing to check'
-        $none = @{ SCCACHE_BUCKET = $null; SCCACHE_MULTILEVEL_CHAIN = $null; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null; KATAGLYPHIS_SCCACHE_S3_ENFORCE = $null }
+        $none = @{ SCCACHE_BUCKET = $null; SCCACHE_MULTILEVEL_CHAIN = $null; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null }
         Assert-S3CheckPasses -Json $noLevels -Environment $none -Status 'off' -Message 'no S3 level configured for this RUN; webdav only'
     }
 
     foreach ($value in '0', 'off') {
-        It "turns a failure into a warning under KATAGLYPHIS_SCCACHE_S3_ENFORCE=$value" {
+        It "fails the RUN under KATAGLYPHIS_SCCACHE_S3_ENFORCE=$value, which is no opt-out" {
             $optOut = $configured.Clone()
             $optOut.KATAGLYPHIS_SCCACHE_S3_ENFORCE = $value
             Invoke-S3Check -Json $noLevels -Environment $optOut -Body { param($stub)
                 $check = Get-MutSccacheS3Check -SccachePath $stub
-                Assert-MutSccacheS3Check -Check $check -WarningVariable warned -WarningAction SilentlyContinue
-                Assert-Match 'WARN \(KATAGLYPHIS_SCCACHE_S3_ENFORCE=0\): the server reports no per-level stats' "$warned"
+                Assert-Throws -MessagePattern 'FAIL: the server reports no per-level stats' {
+                    Assert-MutSccacheS3Check -Check $check
+                }
             }
         }
     }
@@ -102,9 +103,11 @@ Describe 'the S3 level check (Get-SccacheS3Check, Assert-SccacheS3Check)' {
         Assert-Match '(?s)function Start-SccacheServerSession.*?Remove-SccacheS3Level -Reason ''the server did not start with it''\)\) \{\s+#[^\n]*\n\s+\$env:KATAGLYPHIS_SCCACHE_S3_DROPPED = ''the server did not start with it''' $text
     }
 
-    It 'hands a BuildKit run the host''s opt-out instead of dropping the level' {
+    It 'hands a BuildKit run the host''s one opt-out: the off switch leaves the S3 level out' {
         $text = Get-RepoText 'windows/Build-Buildkit.ps1'
-        Assert-Match '(?s)function Initialize-BkSccache.*?Get-BkSccacheConfig [^\n]*`\r?\n\s+-S3Enforce \(Get-HostSettingValue ''KATAGLYPHIS_SCCACHE_S3_ENFORCE''\).*?\$script:BkSecretArgs = \$sccacheConfig\.Secrets' $text
+        $optOut = "if ((Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3') -in @('0', 'off', 'false', 'no')) { `$SccacheS3Endpoint = '' }"
+        Assert-True $text.Contains($optOut) 'the host switch leaves the S3 endpoint empty'
+        Assert-True ($text.IndexOf($optOut) -lt $text.IndexOf('$sccacheConfig = Get-BkSccacheConfig')) 'and it is read before the config is built'
         Assert-False ($text -match 'cannot reach a RUN') 'the old fallback that built on WebDAV alone is gone'
     }
 

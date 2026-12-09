@@ -264,6 +264,41 @@ pinned version through an `ARG` declared in the same stage above the RUN (an
 out-of-scope variable expands to nothing and collapses every version onto one
 store), and still serves a frozen tip whenever the ref is a branch.
 
+### 1.4 Whole-directory mounts: the named exceptions
+
+The default is one named file per mount. A directory mount re-keys its RUN on any file inside it, so each one is named here by Dockerfile, stage and source, and a new one needs a row before it merges. A mounted file lands where `source_module` (`01-core/modules.sh`) resolves it, in the repo and under `/opt/scripts`, so the closure follows that resolver's layout. `from` names the stage a mount reads, and `/` is that stage's whole root. A source from another stage counts as a directory unless its last part has a dot.
+
+| Dockerfile | Stage | Directories mounted whole |
+|---|---|---|
+| `Dockerfile.amd` | `${BASE_IMAGE}` | `linux/scripts/01-core`; `/${HUB_SCRIPTS_KEY}/files` from `hub-scripts` |
+| `Dockerfile.android` | `android-gstreamer` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.android` | `android-onnx` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.android` | `android-litert` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.android` | `android-opencv` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.android` | `android-iree` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.base` | `ubuntu:${UBUNTU_VERSION}@${UBUNTU_DIGEST}` | `linux/vulkan` |
+| `Dockerfile.media` | `onnxruntime` | `linux/scripts/01-core`; `linux/scripts/03-media/build/onnxruntime/build/lib`; `linux/scripts/03-media/build/onnxruntime`; `linux/scripts/patches/onnxruntime`; `linux/qnn-sdk`; `linux/scripts/patches/onnxruntime-genai`; `shared/upstream/llguidance` |
+| `Dockerfile.media` | `litert` | `linux/scripts/03-media/build/litert`; `linux/scripts/01-core`; `linux/scripts/patches/litert`; `linux/qnn-sdk` |
+| `Dockerfile.media` | `tvm` | `linux/scripts/01-core`; `linux/qnn-sdk` |
+| `Dockerfile.media` | `opencv` | `linux/scripts/03-media/build/opencv`; `linux/scripts/01-core`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime` |
+| `Dockerfile.media` | `app-wheelhouse` | `linux/scripts/05-frameworks/torch`; `linux/scripts/01-core`; `linux/scripts/patches/torchvision`; `linux/qnn-sdk` |
+| `Dockerfile.media` | `torch-rocm-wheelhouse` | `/opt/scripts/core` from `torch-rocm-core` |
+| `Dockerfile.media` | `armnn` | `linux/scripts/03-media/build/armnn`; `linux/scripts/01-core` |
+| `Dockerfile.media` | `openvino` | `linux/scripts/01-core` |
+| `Dockerfile.media` | `onnxruntime-ep-openvino` | `linux/scripts/01-core`; `linux/scripts/03-media/build/onnxruntime`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime` |
+| `Dockerfile.media` | `ffmpeg` | `linux/scripts/03-media/build/ffmpeg`; `linux/scripts/01-core`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
+| `Dockerfile.media` | `pyav` | `linux/scripts/01-core`; `linux/scripts/03-media/build/pyav`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
+| `Dockerfile.media` | `gstreamer` | `linux/scripts/03-media/build/gstreamer`; `linux/scripts/01-core`; `linux/scripts/patches/gstreamer` |
+| `Dockerfile.media` | `libcamera` | `linux/scripts/03-media/build/libcamera`; `linux/scripts/01-core`; `linux/scripts/patches/libcamera`; `linux/scripts/patches/libyuv` |
+| `Dockerfile.media` | `opencv-gst` | `linux/scripts/03-media/build/opencv`; `linux/scripts/01-core` |
+| `Dockerfile.media` | `deepstream` | `linux/scripts/01-core`; `linux/deepstream-sbsa` |
+| `Dockerfile.media` | `final` | `linux/scripts/03-media/runtime`; `linux/scripts/01-core` |
+| `Dockerfile.nvidia` | `${BASE_IMAGE}` | `linux/scripts/01-core` |
+| `Dockerfile.package` | `package-image` | `/` from `artifact-source` |
+| `Dockerfile.package` | `package` | `/opt/web-lane-tools` from `web-lane-tools-src`; `/opt/python-cross/${TARGET_ARCH:-${TARGETARCH}}` from `artifact-source`; `linux/scripts/05-frameworks`; `/opt/slang-source` from `slang-source-src` |
+| `Dockerfile.toolchain` | `${BASE_IMAGE}` | `linux/scripts/01-core`; `linux/scripts/02-toolchain` |
+| `Dockerfile.torch` | `torch` | `/opt/wheels` from `wheels-source` |
+
 ---
 
 ## 2. The blind spot: what `type=inline` cannot carry
@@ -1303,11 +1338,11 @@ the server: [`linux/sccache-s3/README.md`](../linux/sccache-s3/README.md)).
 The rules:
 
 1. Freeze the closure. A touched file inside it re-keys the compiler image, and everything
-   downstream of that image recompiles. `Dockerfile.base` mounts named files rather than
-   directories, so most edits are free; but a file a base RUN newly needs (what it execs, not only
-   what it sources) has to join those lists. Batch such edits into one commit at a planned
-   rebuild boundary. Lists, costs and the one layer that still mounts whole directories:
-   [§ 1](#1-the-tiers).
+   downstream of that image recompiles. A RUN mounts named files, not directories, so most edits
+   are free. Each directory mount is a named exception, listed in
+   [§ 1](#14-whole-directory-mounts-the-named-exceptions). A file a base RUN newly needs (what it
+   execs, not only what it sources) has to join those lists. Batch such edits into one commit at a
+   planned rebuild boundary.
 2. `~/.config/buildkit/buildkitd.toml` pins the GC budget (`gckeepstorage`) so the multi-hour
    layers survive between runs. Do not delete it; restart buildkitd only between runs
    (`systemctl --user restart buildkit`), never while a build solves.
@@ -1983,10 +2018,13 @@ layer:
   `~/.config/kataglyphis/sccache-s3.env` as `--secret id=sccache_s3,src=…` when it is mode 600,
   names the bucket, the endpoint and both key halves, and the endpoint takes a TCP connection
   within 2 s on one of `SCCACHE_S3_PROBE_TRIES` (3) tries, a second apart; one try lost a whole
-  stage's level to a WireGuard re-handshake on 2026-10-28. Otherwise it warns, names why, and
-  the stage builds on disk alone. Each stage's
-  log says `sccache levels: disk -> s3 <endpoint>`. `KATAGLYPHIS_SCCACHE_S3=off` turns it off
-  for a run, and `KATAGLYPHIS_SCCACHE_S3_FILE` names another file. The runtime lane's wrapper
+  stage's level to a WireGuard re-handshake on 2026-10-28. An endpoint that still takes no
+  connection is polled every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` seconds (120 by default). Then the
+  build stops and names the endpoint's host:port, the wait and the opt-out. A file that is
+  readable by others or lacks a name stops the build too, and names the fix. With no host file
+  (CI, other hosts) the stage builds on disk alone. Each stage's log says
+  `sccache levels: disk -> s3 <host:port>`. `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out, for
+  a run, and `KATAGLYPHIS_SCCACHE_S3_FILE` names another file. The runtime lane's wrapper
   build (`_runtime_build_wrapper`, `runtime-build-fns.sh`) calls it too, since 2026-10-21: before,
   `Dockerfile.torch`'s HailoRT RUN had only its cachemount, which a `buildctl prune` between runs
   empties, and arm64 recompiled HailoRT under QEMU with 0 hits, about 32 minutes a run.
@@ -1997,6 +2035,10 @@ layer:
   and `.torch`) carries `--mount=type=secret,id=sccache_s3,required=false`. A build without
   the secret (CI, a host without the file) runs exactly as before. `Dockerfile.base`'s cache
   RUN compiles nothing and has no mount.
+- In a RUN with the secret at its path, the probe (`probe-sccache.sh`) starts its server through
+  `sccache_start_server`, as the build does, so a dead level shows in its S3 verdict. Under
+  `PROBE_STRICT=1` the probe fails unless that verdict starts with `ok`. A degraded level
+  also fails the RUN at its drain.
 - **The key never enters the build's environment.** `sccache_start_server`
   (`01-core/sccache-s3-level.sh`, called by `ensure_sccache_env` and `compiler-cache.sh`)
   reads the secret file and hands the six whitelisted names (`SCCACHE_BUCKET`,
@@ -2056,14 +2098,13 @@ healthy. The drain now ends with `sccache_s3_check`, and its last line is one of
 | `sccache-s3-check\| ok: L1 (s3): <h> hit(s), <m> miss(es), <w> written, <f> failed` | The level served this RUN | 0 |
 | `sccache-s3-check\| no compiles in this RUN; nothing to check` | The server saw no compile request | 0 |
 | `sccache-s3-check\| no S3 level configured for this RUN; disk only` | No complete secret in the RUN | 0 |
-| `sccache-s3-check\| no S3 level in this RUN (<endpoint> takes no TCP connection from this RUN); disk only` | The RUN's own probe left the level out | 0 |
-| `sccache-s3-check\| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)` | A configured level was not used | 1 |
+| `sccache-s3-check\| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3=off on the host leaves the S3 level out)` | A configured level was not used | 1 |
 
 The reasons, the same on both lanes:
 
 - `the server runs without the S3 level: <why>`, where `<why>` says what the server start
   recorded: `the server did not start with it (<error>)`, `this server cannot chain levels (no
-  SCCACHE_SERVER_UDS, or sccache older than 0.18)` or `the secret is not readable by uid <n>`.
+  SCCACHE_SERVER_UDS, or sccache older than 0.18)` `the secret is not readable by uid <n>` or `<endpoint> takes no TCP connection from this RUN`.
 - `the server reports no per-level stats (no multi-level chain)`, and
   `the server runs without the S3 level (levels: …)` for a chain without one.
 - `the server stats do not parse`.
@@ -2071,24 +2112,23 @@ The reasons, the same on both lanes:
 - `<n> write(s) to the S3 level failed and the re-upload did not recover them all`.
 
 **What counts as configured.** The secret in the RUN names the bucket, the endpoint and both key
-halves. The driver passes it only after its own TCP probe, so a missing secret or a dead endpoint
-stays a decision, with a note and exit 0. The RUN's own probe counts the same way: a connection the
-RUN cannot open is the network's state, not a broken cache. `sccache_start_server` runs in another
-process than the drain, so it writes its outcome to `$TMPDIR/sccache-s3-<uid>.state` (`s3`,
-`off <reason>` or `degraded <reason>`). The drain reads and deletes it, since `/tmp` lands in the
-RUN's layer. A server started without that function, for example by the launcher on the first
-compile, leaves no state; the secret then decides, and its stats must show the level.
+halves. The host passes it only after its own TCP probe, so a missing secret stays a decision, with
+a note and exit 0. A RUN that cannot open the connection the host opened fails: its server start
+records `degraded <reason>`, and the drain fails the RUN with that reason. `sccache_start_server`
+runs in another process than the drain, so it writes its outcome to
+`$TMPDIR/sccache-s3-<uid>.state` (`s3` or `degraded <reason>`). The drain reads and deletes it,
+since `/tmp` lands in the RUN's layer. A server started without that function, for example by the
+launcher on the first compile, leaves no state; the secret then decides, and its stats must show
+the level.
 
 **A compile step is one with a nonzero `compile_requests`.** The silence check compares level 1 with
 level 0's misses, not with the request count: a warm level 0 never asks level 1, so a RUN that hit
 every object on disk passes with zero level-1 reads.
 
-**The opt-out.** `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` (or `off`, `false`, `no`) prints the same reason
-as `sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): …` and exits 0. A BuildKit RUN sees
-no host environment, so the drain also reads the knob as a line of its secret: add
-`KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` to the host's `sccache-s3.env`. On Windows the driver passes the
-host setting as its own secret to every sccache RUN. A secret is no cache key, so the opt-out re-keys
-nothing. The default is to enforce.
+**The one opt-out.** `KATAGLYPHIS_SCCACHE_S3=off` (or `0`, `false`, `no`) on the host leaves the S3
+level out of every RUN, so the check has no level to fail. No other setting turns a failure into a
+warning. The Linux host driver sends no S3 secret for it; on Windows `Initialize-BkSccache` leaves
+the endpoint empty.
 
 **What it does not cover.** Uploads still pending when `SCCACHE_S3_DRAIN_TIMEOUT` runs out only warn,
 as before. Read errors on level 1 count as misses in sccache's stats, so a bucket that fails every
@@ -2099,10 +2139,11 @@ cannot be asked; its start state alone fails the RUN.
 
 | Situation | Effect |
 |---|---|
-| No host file, or `KATAGLYPHIS_SCCACHE_S3=off` | No secret; disk alone, as before 2026-10-17 |
-| The file is readable by others, or lacks a name | The driver warns and passes no secret |
-| The endpoint takes no TCP connection from the host | The driver warns and passes no secret |
-| Inside a RUN: the endpoint unreachable | `sccache_s3_env` names it; the server starts on disk alone, and the check notes it |
+| No host file (CI, other hosts) | No secret; disk alone, as before 2026-10-17 |
+| `KATAGLYPHIS_SCCACHE_S3=off` | The only opt-out: no secret and no wait, so disk alone by decision |
+| The file is readable by others, or lacks a name | The driver stops the build and names the fix: `chmod 600`, or re-run `linux/host-config/set-sccache-s3-level.sh` |
+| The endpoint takes no TCP connection from the host | The driver polls every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` (120 s), then stops the build, naming the host:port, the wait and `KATAGLYPHIS_SCCACHE_S3=off` |
+| Inside a RUN: the endpoint unreachable | `sccache_s3_env` names it; the server starts on disk alone, and the drain fails the RUN (`sccache-s3-check\| FAIL`) |
 | A wrong key, or a startup check that stalls | One level that fails its check stops the whole server, so `sccache_start_server` stops it and starts it again on disk alone, with the reason (`AccessDenied`, `Timed out waiting for server startup`) in the log; a compiling RUN then fails the S3 check |
 | sccache older than 0.18, or the TCP server address | The level is not tried, and a compiling RUN fails the S3 check: the chain was checked against 0.18 only, and without a socket a running server cannot be told from none |
 | An image without CA certificates | sccache's S3 client panics at startup (`No CA certificates were loaded from the system`); the fallback row above applies. The chain's images carry them |
@@ -2133,3 +2174,7 @@ Rules for the compiler-cache launchers, probes and fixtures. Each item is one ru
 - Torchvision ROCm wires only its build-venv host CXX through the reviewed PyTorch patch and an explicit launcher path. Keep CC/CXX as real compilers for ABI probes, leave the HIP compiler separate, and mount the patch only in the torchvision RUN.
 - Retained cache-log exports never use `--no-cache`, including read-only mounts: BuildKit can reset their cache associations before the copy. Consume a per-run ARG nonce instead. The standalone OpenCV GStreamer plugin reports its own sccache counters and completes the server before deleting its source. Do not start a truncating session over the preceding GStreamer log.
 - OpenCV's classic FindCUDA uses `opencv-cuda-cache.sh` through its executable and environment APIs. Keep the companion and reject a configured cache or generated CUDA object rule that bypasses it. Name the toolkit root through `CUDA_TOOLKIT_ROOT`, never `-DCUDA_TOOLKIT_ROOT_DIR`, and preserve the libcuda stub, the target host compiler and the architecture list.
+
+## The CPython sysconfig names no launcher
+
+`build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. The gate then fails the native build if a name survives there, because downstream C builds read these values.

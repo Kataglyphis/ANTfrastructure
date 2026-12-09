@@ -404,7 +404,7 @@ non-root user `kataglyphis`. **uv honours `UV_PYTHON` over the activated virtual
 alone is not enough: the sync targets `/opt/venv` and dies:
 
 ```
-error: failed to remove file `/opt/venv/lib/python3.14/site-packages/...`:
+error: failed to remove file `/opt/venv/lib/python3.15/site-packages/...`:
        Permission denied (os error 13)
 ```
 
@@ -462,7 +462,7 @@ venv it synced:
    those three packages imports; an ORT package no distribution owns (copied files, a
    `pip --target` leftover) fails the sync. **Outside our images:** a loud `NOTICE` that names the
    distributions, and the venv stays as uv resolved it.
-4. **The ABI check comes first.** The chain wheels are built for the image interpreter (cp314
+4. **The ABI check comes first.** The chain wheels are built for the image interpreter (cp315
    today), and uv installs a path wheel of another ABI tag without complaint. So before the venv is
    touched, each store ORT wheel's tag must fit the venv's own (`abi3` and `none` fit any), or the
    sync fails naming the misfits. A `cp3XYt` venv gets the image's twins instead, when
@@ -737,17 +737,17 @@ Tests: `PythonArm64Stage.Tests.ps1`, `PythonApp.Cross.Tests.ps1` (`Install-Pytho
 
 ## Free-threaded and GIL legs in one container
 
-Since CON66 the image ships the free-threaded interpreter itself, at `/usr/local/bin/python3.14t`,
-outside uv's store, so a `3.14t` leg downloads nothing. Since 2026-10-07 it is the toolchain stage's
+Since CON66 the image ships the free-threaded interpreter itself, at `/usr/local/bin/python3.15t`,
+outside uv's store, so a `3.15t` leg downloads nothing. Since 2026-10-07 it is the toolchain stage's
 `--disable-gil` source build of `PYTHON_VERSION`, no longer uv's python-build-standalone download
 ([`consumer-image-contract.md` § The free-threaded Python](consumer-image-contract.md#the-free-threaded-python)).
 
 Since 2026-10-11 the leg also cannot download one. In the shipped image, whose ENV names
 `PYTHON_MAJOR_MINOR` and `PYTHON_CROSS_ACTIVE_ROOT`, `uv_venv_create` runs `uv venv` for
 `PYTHON_MAJOR_MINOR` and its `t` twin with `UV_PYTHON_DOWNLOADS=never` and logs the interpreter it
-took (`the image's own interpreter, UV_PYTHON_DOWNLOADS=never (/opt/python-freethreaded 3.14.8)`).
+took (`the image's own interpreter, UV_PYTHON_DOWNLOADS=never (/opt/python-freethreaded 3.15.2)`).
 When the image lacks that interpreter, the leg fails with
-`python3.14t is missing, though this image ships it` instead of downloading one. Other versions and
+`python3.15t is missing, though this image ships it` instead of downloading one. Other versions and
 runs outside the image still let uv download, and a caller's own `UV_PYTHON_DOWNLOADS` wins.
 Measured in the `:latest` amd64 child on 2026-10-11 with `python3.14t` hidden from `PATH`: the old
 code downloaded a free-threaded CPython and WebDavClient's `3.14t` leg passed, 23 tests green; the
@@ -760,7 +760,7 @@ picks it over the image's GIL `3.14.4` (WebDavClient, 2026-09-29, BACKLOG CON40)
 `uv_ensure_python_available` also stripped the `t`, so `python3.14` counted as having `3.14t`.
 
 So `uv_venv_create` hands uv `uv_python_request`'s form: a bare `X.Y[.Z]` becomes `X.Y[.Z]+gil`;
-`3.14t`, paths and explicit variants pass unchanged. Only discovery takes `+gil`:
+`3.15t`, paths and explicit variants pass unchanged. Only discovery takes `+gil`:
 `uv python install 3.14+gil` fails with `No download found`, so the install step passes the bare
 version, which installs the GIL build. Measured in `:latest` on 2026-09-30: legs 3.14t, 3.14, 3.13,
 3.15, 3.14t, 3.14 in one container each got the interpreter they named. Test, for both fixes:
@@ -770,17 +770,17 @@ Windows has the same trap and the same cure: `New-UvProjectEnvironment` asks uv 
 `Get-UvPythonRequest`'s form. OrchestrANT's 3.14 leg took a free-threaded 3.14.7, which has no wheel
 for one of its locked packages (2026-09-30). Test: `windows/scripts/tests/Uv.PythonRequest.Tests.ps1`.
 
-A Windows `3.14t` leg gets the image's interpreter too: a `:winamd64` built after 2026-10-07 ships
-`C:\python-freethreaded\python3.14t.exe`, source-built beside the GIL build and last on `PATH`
+A Windows `3.15t` leg gets the image's interpreter too: the `:winamd64` image ships
+`C:\python-freethreaded\python3.15t.exe`, source-built beside the GIL build and last on `PATH`
 ([`windows-build-matrix.md` § The free-threaded CPython](windows-build-matrix.md#the-free-threaded-cpython)).
-`uv venv --python 3.14t` and `uv build --python 3.14t` resolve to it with
+`uv venv --python 3.15t` and `uv build --python 3.15t` resolve to it with
 `UV_PYTHON_DOWNLOADS=never`. An older image still has uv download one.
 
 **The chain's own twins.** The same `:winamd64` ships `cp3XY-cp3XYt` builds of the chain wheels whose
 code declares free-threading (ONNX Runtime, PyAV, apache-tvm-ffi and the two IREE packages) in
 `PYTHON_WHEELS_FREE_THREADED` (`C:\runtime\wheels-free-threaded`), apart from the GIL store
 ([`consumer-image-contract.md` § The free-threaded wheels](consumer-image-contract.md#the-free-threaded-wheels)).
-`Sync-UvChainOnnxRuntime` reads that store for a venv whose ABI tag is `cp3XYt`, so a Windows `3.14t`
+`Sync-UvChainOnnxRuntime` reads that store for a venv whose ABI tag is `cp3XYt`, so a Windows `3.15t`
 leg of an ORT project gets the chain ORT like its GIL legs; without the store it fails on the ABI as
 before. The arm64 bundle carries the same store with `win_arm64` twins, minus the IREE compiler
 ([`windows-build-matrix.md` § The arm64 cross twins](windows-build-matrix.md#the-arm64-cross-twins)).
@@ -806,7 +806,7 @@ that flag, OrchestrANT's only Windows binary wheel was `cp3XY-cp3XYt` (2026-10-0
 bundle's GIL runtime could not install.
 
 The GIL interpreter `uv build` then finds is the image's in-tree build
-(`C:\temp\cpython\PCbuild\amd64`). Its `python314.lib` sits beside `python.exe`, not in a `libs\`
+(`C:\temp\cpython\PCbuild\amd64`). Its `python315.lib` sits beside `python.exe`, not in a `libs\`
 directory, the only place setuptools looks: the Cython link failed with `LNK1104: python314.lib`.
 The free-threaded download had hidden this, because it is a regular install. So the binaries step
 puts the interpreter's directory on `LIB` whenever a `python3*.lib` sits there.
@@ -922,24 +922,24 @@ OrchestrANT runs its thread-safety tests this way, WebDavClient its whole suite.
 
 ### The arm64 cross lane's free-threaded wheel
 
-Since 2026-10-12 (CON75) the Windows arm64 cross lane ships `cp314-cp314t-win_arm64`. The
+The Windows arm64 cross lane ships `cp315-cp315t-win_arm64` (CON75). The
 `:winarm64` image carries both halves: the host's x64 `C:\python-freethreaded` runs the build, and
-the target tree `C:\runtime\python-freethreaded` (CON74) supplies `python314t.lib`.
+the target tree `C:\runtime\python-freethreaded` (CON74) supplies `python315t.lib`.
 `Invoke-CiPackaging.ps1` starts `New-CrossFreeThreadedWheel.ps1` as a child process, so the VS
 environment it enters ends with it:
 
 1. **The plan.** The classifier decides, as natively. The step is skipped when the image has no
    target tree.
-2. **The environment.** The script enters VS's x64_arm64 environment. A uv venv of the host's 3.14t
+2. **The environment.** The script enters VS's x64_arm64 environment. A uv venv of the host's 3.15t
    holds `[build-system].requires` as declared. Its `sitecustomize` pins `EXT_SUFFIX` to
-   `.cp314t-win_arm64.pyd` (`New-FreeThreadedBuildPython`).
+   `.cp315t-win_arm64.pyd` (`New-FreeThreadedBuildPython`).
 3. **The target, for every `build_ext`.** `DIST_EXTRA_CONFIG` sets `plat_name = win-arm64` and the
    target's `libs\` as `library_dirs` for `build_ext`, and the platform for `bdist_wheel`.
    - A command-line `build_ext -L` reaches only the first instance.
    - OrchestrANT's `CleanBuildPy` wipes `build\lib`, so `bdist_wheel` relinks. With `-L` on the
      command line, that relink took the host's x64 `python314t.lib`.
 4. **The build and the gates.** `uv build --wheel --no-build-isolation` runs with that venv. Then the
-   static gates check the tags, the imports (`python314t.dll` only) and `Assert-WheelTargetArch`.
+   static gates check the tags, the imports (`python315t.dll` only) and `Assert-WheelTargetArch`.
 5. **The kit.** The wheel goes to `dist\windows-arm64\free-threaded\`, never `dist\`, because
    `Select-PythonAppWheel` refuses a binary wheel of another ABI. Beside it go the target tree as
    `python\`, `free-threaded-wheel.py`, `WindowsPythonWheel.Common.psm1` and
@@ -947,7 +947,7 @@ environment it enters ends with it:
 
 **The device.** `container-ci-windows.yml`'s arm64 run job starts `Test-FreeThreadedWheel.ps1` from
 the downloaded product. It runs `Invoke-TwinDeviceProof`, the bundle gate's own proof:
-- the wheel installs offline into a venv of the packed `python3.14t.exe`;
+- the wheel installs offline into a venv of the packed `python3.15t.exe`;
 - then `free-threaded-wheel.py prove` runs on it.
 
 A product without the directory logs one line and passes.
@@ -967,7 +967,7 @@ otherwise compiles for the host.
   because setuptools 84 never calls one.
 
 **The app bundles pick by their runtime's ABI.** `python-app-bundle.sh` and `Select-PythonAppWheel`
-take the `cp314` wheel for their GIL runtime. A binary built for another ABI alone is an error, not
+take the `cp315` wheel for their GIL runtime. A binary built for another ABI alone is an error, not
 a fallback to the pure wheel.
 
 **auditwheel on Linux** is PATH's, else the binary packaging venv's (OrchestrANT's `packaging` extra
