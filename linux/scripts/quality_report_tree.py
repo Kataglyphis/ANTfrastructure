@@ -233,7 +233,10 @@ def complex_functions(root: str, rels: list[str], limit: int) -> Iterator[Item]:
 def _pinned_python_minor(root: str) -> str:
     # The pin, not a literal, so the count is taken with the interpreter the image runs.
     with open(os.path.join(root, "linux/scripts/01-core/versions.env"), encoding="utf-8") as f:
-        return re.search(r"^PYTHON_VERSION=(\d+\.\d+)\.", f.read(), re.M).group(1)
+        pin = re.search(r"^PYTHON_VERSION=(\d+\.\d+)\.", f.read(), re.MULTILINE)
+    if pin is None:
+        raise ValueError("linux/scripts/01-core/versions.env has no PYTHON_VERSION=X.Y.Z pin")
+    return pin.group(1)
 
 
 def python_static(ctx: Context) -> list[Metric]:
