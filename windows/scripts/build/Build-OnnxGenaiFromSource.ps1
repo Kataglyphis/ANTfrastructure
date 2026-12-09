@@ -149,6 +149,11 @@ function Get-GenaiRustWrapper($Sccache) {
     return ''
 }
 
+# The lane's Rust floor, target-scoped: an arm64 lane has none and sets nothing (CON265).
+function Set-GenaiRustFloor($genaiRustFlagsVar, $genaiRustFloor) {
+    if ($genaiRustFloor) { [Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFloor) }
+}
+
 # Cross only: the image's rustup holds the host std, and the cached manifest names the target's; a missing target fails the stage.
 function Install-GenaiRustTarget {
     param([Parameter(Mandatory)][string]$TargetArch, [Parameter(Mandatory)][string]$AssetRoot)
@@ -517,7 +522,7 @@ $env:RUSTC_WRAPPER = Get-GenaiRustWrapper -Sccache (Get-SourceBuildSccache)
 $genaiRustFlagsVar = "CARGO_TARGET_$((Get-RustTargetTriple -Arch $genaiTargetArch).ToUpperInvariant() -replace '-', '_')_RUSTFLAGS"
 $genaiRustFlagsBefore = [Environment]::GetEnvironmentVariable($genaiRustFlagsVar)
 $genaiRustFloor = Get-WindowsTargetRustFlags -Arch $genaiTargetArch
-if ($genaiRustFloor) { [Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFloor) }
+Set-GenaiRustFloor $genaiRustFlagsVar $genaiRustFloor
 
 $genaiOrtRoot = Join-Path $InstallDir 'lib\onnxruntime-source'
 $genaiOrtHome = New-GenaiOrtHome -OrtRoot $genaiOrtRoot -ShimRoot (Join-Path $SourceDir 'ort-home')
