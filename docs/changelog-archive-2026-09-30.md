@@ -2452,7 +2452,7 @@ that `setup-rocm-repo.sh` installs on Linux. The driver does not build it yet.
 - `Rocm.Install.Tests.ps1` covers the URL guard, the amd64 refusal, the layout gate
   (each required file removed in turn must fail it) and the PATH rules.
 - Why, the measured hashes and sizes, and the licence inventory:
-  [`docs/windows-builds.md` § ROCm layer](windows-builds.md#rocm-layer-dockerfilerocm).
+  [`docs/windows-builds.md` § ROCm layer](windows-build-matrix.md#rocm-layer-dockerfilerocm).
 
 
 ## 2026-09-22 - ROCm ASAN is optional and OFF; the plan for the first `:latest-rocm` run
