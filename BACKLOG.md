@@ -3033,12 +3033,12 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `v1.31.1` at `6af1a932`, a tag made by hand that the owner kept.
       **Checked 2026-12-09 from this host (no build):** all three upstreams answer 200 again and serve their pins.
       A live run of `ort_source_fetch` with a missing primary fell back to the mirror for ORT, GenAI and extensions
-      and verified each commit. Two gaps: the ORT mirror lacks tag `v1.29.0`, so the QNN `ort_core` commit
-      `2e2543fb` (ROCm and intel serve it) is not in it; and the Windows probe
+      and verified each commit. Two gaps: the ORT mirror now has tag `v1.29.0` (pushed 2026-12-09; the QNN `ort_core` commit
+      `2e2543fb` that ROCm and intel serve is in it); and the Windows probe
       `windows/scripts/diagnostics/Test-OnnxTuReplay.ps1` still clones upstream by tag, with no commit check and no
-      fallback. Left: (a) an owner decision: whether to refresh the mirrors with `git push --mirror` from upstream,
-      and whether a sync job runs (its source while upstream is down, the token that may push the mirrors, its
-      schedule; [§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); (b) a Windows host: port the probe
+      fallback. Left: (a) done 2026-12-09 on the owner's decision: the mirror has `v1.29.0`, and a weekly sync job that pushes
+      missing upstream tags is in PR #10 of `Kataglyphis/onnxruntime` (not merged yet; the token and the source while
+      upstream is down are not yet proven; [§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); (b) a Windows host: port the probe
       to `Invoke-OrtSourceClone` and run it in the probe image; (c) a chain and a `patch-drift` run that log
       `verified from https://github.com/Kataglyphis/…`.
 
