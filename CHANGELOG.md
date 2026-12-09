@@ -20,6 +20,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — The reviewed hash of `Dockerfile.package` follows the Android add-on (CON342)
+
+- `Dockerfile.package` lost its Android block when the stack moved to `:latest-android`. The reviewed-bytes table in
+  `gpu_source_profile.py` takes the new hash, so `test-gpu-source-profile.sh` is green on develop again.
+
 ## 2026-12-09 — The preflight and mutation jobs run under the pinned Python (follow-up to #651)
 
 - `linux-x64.yml` sets up the `versions.env` Python with `actions/setup-python` in its preflight and mutation jobs, as `mutation-gates.yml` does. `preflight.sh` accepts only that minor, and the runner image has none on `PATH`, so after #651 merged every mutation shard and the preflight step stopped with "no working Python found".
