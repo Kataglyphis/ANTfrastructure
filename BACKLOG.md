@@ -851,10 +851,12 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`). Since 2026-12-07 the
       android-onnx stage builds GenAI with llguidance against it (`build-genai-android.sh`). Left: a chain that builds
       it, and OxidANT's decode on the emulator (OxidANT TP-W2.4).
-- [ ] **LAI-F4 — speech to text with Whisper base in OxidANT, CPU proof of concept first** [M, ★★].
-      Owner 2026-12-09: Whisper base, CPU first, as a proof of concept. Done when the owner's dictated sentence
-      is transcribed correctly by the OxidANT tool on this host, the same kind of input as dictation in Claude
-      Code. Left: the owner's recording and the test run; the GPU path is not part of this item.
+- [ ] **LAI-F4 — speech to text with Whisper base, CPU proof of concept first** [L, ★★★]. Owner 2026-12-09:
+      the engine is candle (pure Rust, one codebase for native and WASM). The core is a crate in OxidANT; the app
+      integration is in OmniAccelerANT, with the Flutter package `record` for the microphone. Targets in order:
+      Linux (proof of concept on this host, CPU), Windows, Web, Android. Done when the owner's dictated sentence is
+      transcribed correctly on Linux, then on each further target. Left: the owner's recording; the Windows, Web
+      and Android runs.
 
 
 - [ ] **CON301 — ship GenieX in the ANTfrastructure ARM64 runtime images** [L, ★★]. Owner request
