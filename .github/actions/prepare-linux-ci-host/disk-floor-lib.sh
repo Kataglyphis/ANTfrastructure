@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# disk-floor-lib.sh: the helpers select-disk-cleanup.sh and check-disk-floor.sh share. Sourced, so it sets no shell options.
-# whole_number_or_die <name> <value>: a floor that is not a whole number fails the step; nothing is guessed.
+# Sourced by two steps, so it sets no shell options; a bad floor fails the step, nothing is guessed.
 whole_number_or_die() {
   case "$2" in ''|*[!0-9]*) printf '::error::%s must be a whole number, not %s\n' "$1" "$2" >&2; exit 1 ;; esac
 }
