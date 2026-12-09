@@ -33,7 +33,7 @@ claims only what a subject line supports.
   took git away in the mutation mirror. Neither side could see the other, and the
   scan silently grew from 566 files to 5,467. Fixed the same day, and the reason the
   `UNTRACKED_OUTPUT` floor exists at all — see
-  [`code-quality-tooling.md`](code-quality-tooling.md#generated-data-is-not-source-and-git-alone-cannot-say-so),
+  [`code-quality-tooling.md`](readme-and-docs-gates.md#generated-data-is-not-source-and-git-alone-cannot-say-so),
   which records the second half of that story, found 2026-09-07.
 * **Backlog waves 1 and 2.** Every open defect closed while the closure was
   editable, then every frozen allow row given a verdict instead of a bare baseline —

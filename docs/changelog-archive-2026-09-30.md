@@ -413,7 +413,7 @@ force-installs `PYTORCH_VERSION` and `TORCHVISION_VERSION` over the app lock, so
 - **Rollout:** a consumer's `lint-gates.yml` runs this from `develop`, so a lagging consumer goes
   red on its next push. OrchestrANT moved first (`eae460c`: torch 2.14.0 / torchvision 0.29.0),
   so its lane stays green.
-  [`code-quality-tooling.md`](code-quality-tooling.md#the-two-that-stay-frozen-with-better-reasons).
+  [`code-quality-tooling.md`](gate-history.md#the-two-that-stay-frozen-with-better-reasons).
 - **OrchestrANT's ROCm extra is now `pytorch-rocm10`** (the `rocm7.14` wheel line, as
   `PYTORCH_ROCM_INDEX`). The ROCm wrapper keeps passing `pytorch-rocm71`, which the pinned
   `APP_REF=v0.0.28` defines; the change that moves `APP_REF` must switch
@@ -1865,7 +1865,7 @@ killed job printed nothing the gate had found, because the report was buffered.
   `smoke-runtime-image.sh` now sources (39 assertions read empty). The 20 entries of the
   first two suites had been vacuous.
 
-Docs: [`code-quality-tooling.md` § The mutation gate in CI, sharded](code-quality-tooling.md#the-mutation-gate-in-ci-sharded),
+Docs: [`code-quality-tooling.md` § The mutation gate in CI, sharded](mutation-gate.md#the-mutation-gate-in-ci-sharded),
 [`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass).
 Unverified until CI runs: the per-shard wall time on the runner (projected at about 10-16 of
 its 30 minutes, slice 1 up to 4 more, scaled from `2943b70d`'s measured CI gate time) and the

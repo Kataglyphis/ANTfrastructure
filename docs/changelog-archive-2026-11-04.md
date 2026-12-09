@@ -122,7 +122,7 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
 
 ## 2026-11-04 — The pre-push hook is usable under parallel pushes
 
-- [`code-quality-tooling.md`](code-quality-tooling.md#the-pre-push-hook): the hook refuses an
+- [`code-quality-tooling.md`](mutation-gate.md#the-pre-push-hook): the hook refuses an
   unfetched remote tip before any proof, runs doc numbers and comment size over the rebased tree,
   and grades `--push-range`: committed files and recipes the push changes, every pushed ref.
 - `--delegate-chrome` hands Chrome suites to CI with a printed count instead of stalling the host;
@@ -534,13 +534,13 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
   `dead-functions.allow` keeps only `command_not_found_handle`. Four defects they found are
   CON208 to CON211.
 - `verify_mutations.py` refuses a recipe whose target parses and whose mutant does not, and
-  `--parse-check` runs that check alone ([Mutants must parse](code-quality-tooling.md#mutants-must-parse)).
+  `--parse-check` runs that check alone ([Mutants must parse](mutation-gate.md#mutants-must-parse)).
   Five recipes that bit only on a syntax error now keep their edit valid.
 - The gate prints each test command's wall and baseline seconds to stderr when its last entry
   ends, as input for a cost-based shard plan.
 - The hub's eight mutation shards follow a cost plan (`mutation_shards.py`,
   `docs/scripts/mutation-costs.json`) that keeps each test command on one shard, so its baseline
-  runs once per round instead of once per shard ([the shard plan](code-quality-tooling.md#the-shard-plan)).
+  runs once per round instead of once per shard ([the shard plan](mutation-gate.md#the-shard-plan)).
   Without `--shard-costs`, consumers keep `entries[K::N]`.
 - `develop_red.py` retires a red job that two newer green runs no longer have (a nested job only
   when its caller ran), closes the issue of a deleted or disabled workflow, reads an open issue's
