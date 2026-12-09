@@ -373,13 +373,13 @@ flow mappings, plain and quoted scalars, and block scalars kept as one opaque
 string. Everything else RAISES. A file that raises is reported under a `parse`
 pseudo-check that never ramps and cannot be excused. That covers anchors,
 aliases, merge keys and multi-document files. It also covers a flow collection
-that spans lines or holds a collection as a key, a top level that is not a
-mapping, and a file that is empty or all comments. Any line the walk did not
-consume is refused too. That last one is the truncation guard, because whatever
-is left over was graded by nothing. The parser was validated against PyYAML
-over all **49** workflow and composite-action files of the declared fleet (37
-workflows, 12 actions). The result was the same findings, file for file, with
-no file unreadable.
+that spans lines or holds a collection as a key. It covers a top level that is
+not a mapping, and a file that is empty or all comments. Any line the walk did
+not consume is refused too. That last one is the truncation guard, because
+whatever is left over was graded by nothing. The parser was validated against
+PyYAML over all **49** workflow and composite-action files of the declared
+fleet (37 workflows, 12 actions). The result was the same findings, file for
+file, with no file unreadable.
 
 ### Secret scan (`secret-scan`)
 
