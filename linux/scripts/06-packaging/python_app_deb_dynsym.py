@@ -5,16 +5,22 @@ it. A bundled exporter earlier in the loader's scope is not modelled, which can 
 docs/python-app-bundles.md#versioned-host-dependencies"""
 from __future__ import annotations
 
+import struct
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 SECTION_STRTAB = 3
+SECTION_DYNAMIC = 6
+SECTION_HASH = 5
 SECTION_DYNSYM = 11
+SECTION_GNU_HASH = 0x6FFFFFF6
 SECTION_VERDEF = 0x6FFFFFFD
 SECTION_VERNEED = 0x6FFFFFFE
 SECTION_VERSYM = 0x6FFFFFFF
+DT_HASH = 4
+DT_GNU_HASH = 0x6FFFFEF5
 HIDDEN = 0x8000
 Symbol = tuple[str, bool, int, int]
 Refs = dict[str, set[tuple[str, str]]]
@@ -105,12 +111,140 @@ def _read(open_elf: Callable[[Path], Any], path: Path) -> tuple[dict[int, tuple[
         elf.stream.close()
 
 
+def elf_hash(name: bytes) -> int:
+    value = 0
+    for byte in name:
+        value = ((value << 4) + byte) & 0xFFFFFFFF
+        high = value & 0xF0000000
+        if high:
+            value ^= high >> 24
+        value &= ~high & 0xFFFFFFFF
+    return value
+
+
+def gnu_hash(name: bytes) -> int:
+    value = 5381
+    for byte in name:
+        value = (value * 33 + byte) & 0xFFFFFFFF
+    return value
+
+
+def _dynamic_tags(elf: Any) -> dict[int, int]:
+    """{tag: value} of the dynamic section's first entry per tag, read from the section bytes."""
+    tables = [item for item in elf.sections if item[0] == SECTION_DYNAMIC]
+    if len(tables) != 1:
+        raise ValueError(f"ELF needs one dynamic section for its hash table: {elf.path}")
+    fmt = "qQ" if elf.bits == 2 else "iI"
+    data = elf.data(tables[0])
+    tags: dict[int, int] = {}
+    for offset in range(0, len(data), struct.calcsize(fmt)):
+        tag, value = elf.unpack(fmt, data, offset)
+        if tag == 0:
+            break
+        tags.setdefault(tag, value)
+    return tags
+
+
+def _gnu_chain_hit(elf: Any, name: str, value: int, index: int, chains: tuple[int, ...], symoffset: int,
+                   count: int, names: list[str]) -> bool:
+    if index and not symoffset <= index < count:
+        raise ValueError(f"ELF GNU hash bucket outside the dynamic symbols: {elf.path}")
+    while index:
+        if index >= count:
+            raise ValueError(f"ELF GNU hash chain runs past the dynamic symbols: {elf.path}")
+        chain = chains[index - symoffset]
+        if (chain | 1) == (value | 1) and names[index - 1] == name:
+            return True
+        if chain & 1:
+            return False
+        index += 1
+    return False
+
+
+def _gnu_lookup(elf: Any, data: bytes, count: int, names: list[str]) -> set[str]:
+    """Names glibc's GNU hash lookup reaches: the bloom filter, the bucket, then the chain, as ld.so walks them."""
+    nbuckets, symoffset, bloom_size, bloom_shift = elf.unpack("IIII", data, 0)
+    word = 8 if elf.bits == 2 else 4
+    bits = 8 * word
+    chains_start = 16 + bloom_size * word + 4 * nbuckets
+    if not nbuckets or not bloom_size or not 1 <= symoffset <= count or chains_start > len(data) or (len(data) - chains_start) % 4:
+        raise ValueError(f"invalid ELF GNU hash table: {elf.path}")
+    chains = elf.unpack(f"{(len(data) - chains_start) // 4}I", data, chains_start)
+    if len(chains) != count - symoffset:
+        raise ValueError(f"ELF GNU hash chains do not match the dynamic symbols: {elf.path}")
+    blooms = elf.unpack(f"{bloom_size}{'Q' if word == 8 else 'I'}", data, 16)
+    buckets = elf.unpack(f"{nbuckets}I", data, 16 + bloom_size * word)
+    reachable: set[str] = set()
+    for name in names:
+        value = gnu_hash(name.encode("utf-8"))
+        mask = (1 << (value % bits)) | (1 << ((value >> bloom_shift) % bits))
+        if blooms[(value // bits) % bloom_size] & mask != mask:
+            continue
+        if _gnu_chain_hit(elf, name, value, buckets[value % nbuckets], chains, symoffset, count, names):
+            reachable.add(name)
+    return reachable
+
+
+def _sysv_lookup(elf: Any, data: bytes, count: int, names: list[str]) -> set[str]:
+    """Names the SysV hash lookup reaches; its chain count is the dynamic symbol count, so that must match too."""
+    nbucket, nchain = elf.unpack("II", data, 0)
+    if nchain != count or not nbucket or len(data) != 8 + 4 * (nbucket + nchain):
+        raise ValueError(f"ELF SysV hash count does not match the dynamic symbols: {elf.path}")
+    buckets = elf.unpack(f"{nbucket}I", data, 8)
+    chains = elf.unpack(f"{nchain}I", data, 8 + 4 * nbucket)
+    reachable: set[str] = set()
+    for name in names:
+        index = buckets[elf_hash(name.encode("utf-8")) % nbucket]
+        for _ in range(count):
+            if not index:
+                break
+            if index >= count:
+                raise ValueError(f"ELF SysV hash chain runs past the dynamic symbols: {elf.path}")
+            if names[index - 1] == name:
+                reachable.add(name)
+                break
+            index = chains[index]
+    return reachable
+
+
+def loader_names(elf: Any, symbols: list[Symbol]) -> set[str]:
+    """Dynamic symbol names the loader's own hash lookup reaches; a table that disagrees with the symbols or the loader's bytes fails."""
+    if not symbols:
+        return set()
+    tags = _dynamic_tags(elf)
+    gnu = tags.get(DT_GNU_HASH)
+    address = gnu if gnu is not None else tags.get(DT_HASH)
+    if address is None:
+        raise ValueError(f"ELF has dynamic symbols but no hash table: {elf.path}")
+    kind = SECTION_GNU_HASH if gnu is not None else SECTION_HASH
+    matches = [index for index, item in enumerate(elf.sections) if item[0] == kind and elf.section_address(index) == address]
+    if len(matches) != 1:
+        raise ValueError(f"ELF hash table has no single section at its address: {elf.path}")
+    section = elf.sections[matches[0]]
+    data = elf.data(section)
+    if elf.loader_bytes(address, section[2]) != data:
+        raise ValueError(f"ELF hash table differs from loader mapping: {elf.path}")
+    names = [name for name, _, _, _ in symbols]
+    if gnu is not None:
+        return _gnu_lookup(elf, data, len(symbols) + 1, names)
+    return _sysv_lookup(elf, data, len(symbols) + 1, names)
+
+
 @cache
 def exports(path: str, open_elf: Callable[[Path], Any]) -> dict[str, str]:
-    """{name: default version node, empty when unversioned} of a host library's global definitions."""
-    names, symbols = _read(open_elf, Path(path))
-    return {name: names.get(index, ("", ""))[1] for name, defined, binding, index in symbols
-            if defined and binding in (1, 2, 10) and not index & HIDDEN}
+    """{name: default version node, empty when unversioned} of a host library's global definitions, each one the loader can look up."""
+    elf = open_elf(Path(path))
+    try:
+        names, symbols = version_names(elf), dynamic_symbols(elf)
+        reachable = loader_names(elf, symbols)
+    finally:
+        elf.stream.close()
+    found = {name: names.get(index, ("", ""))[1] for name, defined, binding, index in symbols
+             if defined and binding in (1, 2, 10) and not index & HIDDEN}
+    unreachable = sorted(set(found) - reachable)
+    if unreachable:
+        raise ValueError(f"{path} exports {unreachable[0]}, which its hash table cannot look up")
+    return found
 
 
 def host_refs(path: Path, direct: list[str], host: set[str], cache_paths: dict[str, str],
