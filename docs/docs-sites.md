@@ -707,10 +707,11 @@ The choice, first match wins:
 | any | the caller passes `build` | `requested` |
 | CPU | `isSecureContext` is false: the page has no WebGPU | `no-secure-context` |
 | CPU | no `navigator.gpu` | `no-webgpu` |
-| CPU | `requestAdapter()` does not answer in 5 s, throws, or answers `null` | `adapter-timeout`, `adapter-error`, `no-adapter` |
+| CPU | no adapter after two `requestAdapter()` tries: each answers `null`, throws, or does not answer in 5 s | `adapter-timeout`, `adapter-error`, `no-adapter` |
 | JSPI | `WebAssembly.Suspending` and `WebAssembly.promising` exist | `jspi-webgpu` |
 | Asyncify | JSPI is missing | `no-jspi` |
 
+- A fresh page's first `requestAdapter()` can answer `null`. The probe asks once more, never a third time.
 - `planOrtWeb` reads `<base>/ort/manifest.json` and fetches nothing of the build. Its provenance has
   `"verified": false` and `"ort_web": null`.
 - `loadOrtWeb` fetches the build's bundle, loader and wasm. It checks each SHA-256 against the manifest with
@@ -742,8 +743,9 @@ The provenance is plain JSON:
 - `build_hash`, `path`, `ort_version`, `ort_revision`, `ort_web`.
 - `files`: `bundle`, `loader` and `wasm`, each with `file`, `sha256` and `size`.
 - `verified`, `threads`, `threads_note`.
-- `capabilities`: `secure_context`, `cross_origin_isolated`, `jspi`, `webgpu`, `adapter_error`,
+- `capabilities`: `secure_context`, `cross_origin_isolated`, `jspi`, `webgpu`, `adapter_error`, `adapter_tries`,
   `hardware_concurrency`, and `adapter` with `vendor`, `architecture`, `device`, `description`, `is_fallback`.
+  `adapter_tries` counts the `requestAdapter()` calls, 0 when none was made.
 - `manifest`: `url`, `image_receipt_sha256`.
 - `session`, after `createSession`.
 
