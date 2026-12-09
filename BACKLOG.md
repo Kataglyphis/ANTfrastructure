@@ -564,7 +564,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       the same for arm64, builds riscv64 only, gates all three, and publishes a 3-child `:latest` that
       passes freshness.
 
-- [ ] **CON112 — why one ModelANT export differed: an investigation (owner, 2026-11-04)** [M, ★★].
+- [b] **CON112 — why one ModelANT export differed: an investigation (owner, 2026-11-04)** [M, ★★].
       In ModelANT since 2026-10-20 (038ca50): `build.sh` runs only in the image and the hub's ORT census must pass first.
       Tag `deim_dfine_n_coco-v2` was released by run 41498847541 with `SHA256SUMS`; its log shows CPython 3.15.0 and
       `ORT-CENSUS PASS` on `onnxruntime_dnnl-1.31.0-cp315`. The `.onnx` hash `0bf16e85…` is in the `models.lock` of
@@ -575,7 +575,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       hook moved. Both runs took the image by the mutable `:latest` tag (`CI_IMAGE_LINUX_TAG`), and their logs have
       expired. Two candidates remain: a re-pushed `:latest` between 10:42 and 19:35, or a runner CPU whose kernels fold
       the constants (`do_constant_folding=True`) to other bits. Next: record the image digest and `lscpu` in the release
-      log, then export twice on one digest on two CPUs.
+      log, then export twice on one digest on two CPUs. Blocked: the second CPU is needed.
 
 - [ ] **CON101 — the dartdoc guide renderer's parser comes from the image** [S, ★★]. Since
       2026-10-19 `dartdoc_build_prepare_python_env` (`linux/scripts/lib/dartdoc-build.sh`) uses
@@ -776,7 +776,7 @@ owner carries the breakage that costs.
       contract row `flet-client` checks it. Run by hand on `:latest` amd64 (Flutter 3.50.1): both builds,
       a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. Left:
       1. A chain: row `flet-client` OK on amd64 and arm64, and the time arm64's two builds take under QEMU.
-      2. Windows x64 in `:winamd64`, Windows arm64 natively on `windows-11-arm` (Flutter cannot
+      2. Windows x64 in `:winamd64` (builder in #640, open), Windows arm64 natively on `windows-11-arm` (open; Flutter cannot
          cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same).
          Never run yet: the dev host has no Visual Studio.
       3. riscv64 waits on CON70's engine, built from the pinned Flutter main commit.
@@ -813,7 +813,7 @@ owner carries the breakage that costs.
       Building Flet's full client needs `libsecret-1-dev` and `libmpv-dev` too, and
       `audioplayers_linux` links `-lgstreamer-1.0` without pkg-config's `-L`, so
       `/opt/gstreamer/lib/x86_64-linux-gnu` has to be on `LIBRARY_PATH` (or the plugin's CMake
-      **In source 2026-12-07, unproved in an image:** `select_dev_packages` asks for `libsecret-1-0` by name on every
+      **In source 2026-12-07 (origin/develop 8e316ba42), unproved in an image:** `select_dev_packages` (`setup-package-image.sh:166`) asks for `libsecret-1-0` by name on every
       arch, and contract row `libsecret` loads `libsecret-1.so.0` as uid 1001. Left: the next chain's runtime smoke prints
       `OK libsecret` on all three arches.
 - [ ] **CON106 — the app venv's `frontend` extra in `:winamd64`** [S, ★]. Owner decision 2026-10-26.
@@ -1041,8 +1041,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       unrepaired; the app bundle build continued. Add a compatible pinned auditwheel to
       the image, then verify wheel repair and its resulting platform tags and dependencies
       with a real consumer build. This observation does not establish that the app bundle
-      **In source 2026-12-07, unproved in an image:** `install_image_python_tools` (`setup-torch-venv.sh`) puts
-      `auditwheel` `PY_AUDITWHEEL_VERSION` and `patchelf` `PY_PATCHELF_VERSION` into `/opt/venv` on every arch; contract
+      **In source 2026-12-07 (origin/develop 8e316ba42), unproved in an image:** `install_image_python_tools` (`setup-torch-venv.sh:382`) puts
+      `auditwheel` `PY_AUDITWHEEL_VERSION=6.8.2` and `patchelf` `PY_PATCHELF_VERSION=0.19.3.0` (`versions.env:1480`, `:1483`) into `/opt/venv` on every arch; contract
       row `auditwheel` checks both versions and runs both CLIs. Left: the next chain's `OK auditwheel`, then an
       OrchestrANT bundle build that repairs its wheel (platform tag and grafted libraries).
 
@@ -1820,7 +1820,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON233 — move every EP with a plugin to it, CUDA and TensorRT included** [L, ★★].
   - The LLVM/FT source descendant `a4741df7` retains the original historical GPU-profile hashes and validates the later package fixture; targeted20/all26/normal2 pass, and its complete6573/all42 source run remains open. The separate GNU_UNIQUE compiler-planning profile checks this exact lineage, compiler6 reference fingerprints, all seven input deltas and unchanged GNU closure. New and earlier profile controls and actual mutations pass; HOST qualification, actual compiler/SDK/descendant rebuilds, all lanes/full FINAL/Rust-first finished GPU and complete licences remain required.
   - The isolated host selector now targets runtime `2aa1a778` and its own 6,512-entry/all-default-groups source proof; an older wheel-context receipt cannot qualify the smoke-export repair. Original Android8c/native108/Media86, exact app, normal disk admission and cleanup remain required. A targeted host receipt proves no runtime/FINAL or finished GPU result. Runtime6 and Runtime7 failed on final unpack after base/package/serial smoke passed; retain both failures and E30. The successor host profile requires max(300 GiB, parent plan bytes) before allocation and records that selected requirement; qualification and sufficient fresh headroom remain necessary before another attempt. All six lanes, Rust-first finished GPU checks, other consumers and full binary licences remain open.
-  - **Runtime5, 2026-11-15:** Base 244 s/status 0 and package 938 s/status 0; concurrent smoke and wrapper both failed after 310 s with explicit ENOSPC in separate native context materialization. Six actual autonomous keep-100 receipts survive; the third recovered 63,756,185,600 bytes while the producer was live, before package completion. All actual cleanup/query verdicts and resource logs remain preserved. Terminal idle cleanup recovered 93,190,426,624 bytes with every cachemount and image held. The next host profile adds the existing full serial-smoke choice and fixes failed/PID0 guardian sealing; a bounded complete FINAL consumer launcher and persistent recipe generator have independent source controls, with exact source qualification/normal hooks still required before use. The failed old seal remains failed evidence. No Runtime6 or actual FINAL receipt yet; all six lanes, finished Rust-first four-app parity/profiles, original 0.05 tolerance and complete binary licence closure remain required.
+  - **Runtime5, 2026-11-15:** Base 244 s/status 0 and package 938 s/status 0; concurrent smoke and wrapper: gelaufen, ENOSPC nach 310 s, in separate native context materialization. Six actual autonomous keep-100 receipts survive; the third recovered 63,756,185,600 bytes while the producer was live, before package completion. All actual cleanup/query verdicts and resource logs remain preserved. Terminal idle cleanup recovered 93,190,426,624 bytes with every cachemount and image held. The next host profile adds the existing full serial-smoke choice and fixes failed/PID0 guardian sealing; a bounded complete FINAL consumer launcher and persistent recipe generator have independent source controls, with exact source qualification/normal hooks still required before use. The failed old seal remains failed evidence. No Runtime6 or actual FINAL receipt yet; all six lanes, finished Rust-first four-app parity/profiles, original 0.05 tolerance and complete binary licence closure remain required.
   - **2026-11-15:** Actual Runtime4 completed base (251 s, status 0), then package import failed (762 s, status 1) with explicit `no space left on device` extracting the GCC AArch64 `lto-dump`; the final wrapper never started. Full logs, resource samples and successful invocation-owned cleanup/independent absence are retained. Large regular-layer reclamation occurred after failure and proves no successful import. A new bounded storage guardian has synthetic lifecycle/type-scope controls and actual gate mutations; source qualification and a real later run must establish its operational result. Authorized idle cleanup of two obsolete published Android copies reclaimed 32,855,150,592 bytes with every cachemount and unselected image preserved, restoring the normal reserve. Runtime5 has not started. Fresh admission, actual FINAL six-consumer receipts for all six lanes, finished Rust-first application parity/profiles and complete binary licence closure remain open.
   - Repair `ec3be185` passes its complete 6,507-mutation/all-42-group/623-suite source proof. Actual Runtime3 through qualified host `cab2d209` completed base (280 s, status 0), then failed package import (791 s, status 1) during layer extraction; the clipped error does not prove ENOSPC. Its wrapper never started. Producer cleanup and an independent absence query passed; terminal idle cleanup restored the normal disk reserve while retaining all 42 compiler/source cachemounts and 49 image identities. The prepared local FINAL mode retains all six canonical consumers and exact completed-producer/image bindings; its fixtures are not actual acceptance. Runtime/FINAL, the other Linux lanes, finished GPU apps and complete binary licences remain open.
   - Runtime2 from original `8c4e13b0` completed base/package but failed because the digest-qualified wheel-context key reached the registry. The qualified runtime-source selector requires repair `ec3be185` and its own complete source proof, preserving original Android source and native ancestry separately. Both tiny real BuildKit comparisons remain unaccepted because their original-source controls hit mirror HTTP429; candidate marker copies do not close runtime/FINAL acceptance. An ordinary runtime independently grades the actual wheel delivery through all normal gates.
@@ -1860,6 +1860,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       [contract](docs/consumer-image-contract.md#nvidias-plugin-tensorrt-ep)). **Open on Linux:** the WebGPU EP as
       `onnxruntime_WEBGPU_STATIC_PLUGIN` (re-keys every CPU ORT build, so every media stage on three arches: its own
       chain), and detector parity on `TensorRTPluginExecutionProvider` on a card.
+      PR #641 (open) describes every WebGPU build as ORT's static plugin, text only; the JSEP web build has no plugin and stays in-tree. Proof open.
       **Source preparation 2026-11-10:** native CPU/NVIDIA and their free-threaded wheels select the pinned
       `--use_webgpu static_plugin` mode with external Dawn and require the actual configured flags. Asyncify
       and JSPI select the same plugin ABI with Emscripten's integrated Dawn, check their configured modes
@@ -2255,8 +2256,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       platforms. When that failed, it failed silently and the generated Dart loader stem became
       `UNKNOWN`, breaking normal application startup even though Linux compilation succeeded.
       OxidANT's `scripts/linux/verify-frb-bindings.py` now rejects such a stem.
-      **In source 2026-12-07, unproved in an image:** `CARGO_EXPAND_VERSION=1.0.129` (`tool-pins.env`), built natively on
-      every arch by `install_rust_codegen_tools` through the gated, cached web-lane path (no upstream binary exists).
+      **In source 2026-12-07 (origin/develop 8e316ba42), unproved in an image:** `CARGO_EXPAND_VERSION=1.0.129` (`tool-pins.env:282`), built natively on
+      every arch by `install_rust_codegen_tools` (`setup-package-image.sh:533`) through the gated, cached web-lane path (no upstream binary exists).
       Contract row `rust-codegen` runs `cargo expand` on a crate. Left: the next chain's `OK rust-codegen` on three arches
       (riscv64 compiles under QEMU once, then hits the cache), an FRB generation run in the image, and the variants.
 
@@ -2297,7 +2298,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       OxidANT 41502007839). AccelerANTgine's Linux x64 job in the first failed during the image pull,
       apparently out of disk (the log message was cut off), and passed on rerun. OmniAccelerANT's AMD
       job hit the 180-minute timeout once (41417020203); it did not recur and its cause is unknown.
-      The `:latest-rocm` pull took about 9 minutes (41517659698). Peak disk use is still not measured.
+      The `:latest-rocm` pull took about 9 minutes (41517659698). The `:latest-rocm` image takes 105.9 GB on disk (measured locally on 2026-12-08); the floor is 110 GB in #642, open. Peak disk use is still not measured.
 
 - [ ] **CON99 — measure, then maybe publish `:latest` with zstd layers** [M, ★★]. Every Linux CI
       job pulls the whole image: `:latest` amd64 is 72 layers, 12.84 GB, all `tar+gzip`
@@ -2412,20 +2413,20 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       jotrockenmitlocken's wasm build over 21 routes gave 38 passed, 0 failed, no console errors.
       Next: the image installs `playwright` into its venv, without its browser download (the
       script launches `CHROME_EXECUTABLE`). Then jotrockenmitlocken's `web.yml` smoke step and
-      **In source 2026-12-07, unproved in an image:** `PY_PLAYWRIGHT_VERSION=1.65.3` in `/opt/venv` on amd64 and arm64
+      **In source 2026-12-07 (origin/develop 8e316ba42), unproved in an image:** `PY_PLAYWRIGHT_VERSION=1.65.3` (`tool-pins.env:320`) in `/opt/venv` on amd64 and arm64 (`setup-torch-venv.sh:390`)
       (no riscv64 wheel, exempt). Contract row `playwright` launches Chromium through `CHROME_EXECUTABLE` and Firefox.
       Left: the next chain's `OK playwright`, then the two web lanes' capture steps.
 
 - [ ] **CON147 — the web engine's fallback fonts in `:latest`, so a web build downloads none** [S, ★].
-      Found 2026-10-21 with jotrockenmitlocken's emoji fix. `fetch-fallback-fonts.py` puts the 18
+      Found 2026-10-21 with jotrockenmitlocken's emoji fix. `fetch-fallback-fonts.py` puts the 16
       files of `fallback-fonts.lock` (Noto Color Emoji and Noto Sans Symbols 2, 2.3 MiB) into each
       web build, from fonts.gstatic.com through a cache that dies with the container, so every CI
       build downloads them. Next: the SDK stage fetches them into a read-only directory beside
       Flutter, and the fetcher reads it before its writable cache (today `cache_lock` opens
       `<cache>/.lock`, which a read-only layer refuses). Done when a build with fonts.gstatic.com
-      unreachable places all 18, and a Flutter bump re-pins the lock in the same change.
+      unreachable places all 16, and a Flutter bump re-pins the lock in the same change.
       Status 2026-10-21: implemented (store in `linux/Dockerfile.sdk`, read-first in the fetcher, 21 test
-      assertions under WSL); open until a family image build shows the 18 placed without a download.
+      assertions under WSL); open until a family image build shows the 16 placed without a download.
 
 
 
@@ -2454,7 +2455,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       without installing (it still calls apt when mingw is missing; its uid-1001 container has no apt).
       **Smoke row in source 2026-12-07:** contract row `mingw` builds a PE with `x86_64-w64-mingw32-gcc` and runs
       `rustc --target x86_64-pc-windows-gnu` on amd64 (arm64 and riscv64 exempt). Left: the next chain's `OK mingw`.
-  Owner 2026-12-08: umsetzen. In source since 2026-11-17 (`setup-package-image.sh` adds `gcc-mingw-w64-x86-64` to the amd64 image); proof is the next amd64 image build.
+  Owner 2026-12-08: umsetzen. In source since 2026-11-17 in f1f5753e4 (`setup-package-image.sh` adds `gcc-mingw-w64-x86-64` to the amd64 image); the guard test is merged in #638; proof is the next amd64 image build.
 
 - [ ] **CON275 — GCC's modules drop `__m64_u`'s `aligned(1)` under UBSan** [S, ★]. Found 2026-11-15 by
       AccelerANTgine's GCC Debug lane (run 43707801504) in nlohmann's `copy_plain_halves`. Reduced 2026-12-07: the
@@ -2475,7 +2476,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON282 — GNU `time` in the Linux image** [S, ★]. `/usr/bin/time` is missing on every arch, so a peak-RSS
       measurement inside the image needs a Python `getrusage(RUSAGE_CHILDREN)` wrapper (BB's I13 measurement,
       2026-11-19). Done when `/usr/bin/time -v true` prints `Maximum resident set size` in `:latest`.
-      **In source 2026-11-28, unproved in an image.** `select_dev_packages` asks for `time` by name on every arch,
+      **In source 2026-11-28 (origin/develop 8e316ba42), unproved in an image.** `select_dev_packages` (`setup-package-image.sh:164`) asks for `time` by name on every arch,
       and contract row `gnu-time` runs `/usr/bin/time -v true` as uid 1001
       ([§ GNU time measures peak RSS](docs/consumer-image-contract.md#gnu-time-measures-peak-rss)). The row is red in
       local `:latest` `abb3030d` and green in the same container once `time` is installed (CHANGELOG 2026-11-28).
@@ -2501,9 +2502,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
         fresh Linux or riscv64 BB build directory compiles `cxxbridge` 1.0.205 through Corrosion. An AccelerANTgine GPU
         package check had to compile it in its container, and an OmniAccelerANT CUDA build failed installing it from an
         incomplete offline Cargo cache. Verify the pinned binary before publication.
-        **In source 2026-12-07, unproved in an image:** `install_rust_codegen_tools` builds `cxxbridge` from crate
-        `cxxbridge-cmd` `CXXBRIDGE_CMD_VERSION` on every arch through the gated web-lane path; contract row
-        `rust-codegen` runs `cxxbridge --header` on a bridge. Left: the next chain's `OK rust-codegen` and the variants.
+        **In source 2026-12-07 (origin/develop 8e316ba42), unproved in an image:** `install_rust_codegen_tools` (`setup-package-image.sh:533`) builds `cxxbridge` from crate
+        `cxxbridge-cmd` `CXXBRIDGE_CMD_VERSION=1.0.205` (`versions.env:938`) on every arch through the gated web-lane path; contract row
+        `rust-codegen` runs `cxxbridge --header` on a bridge. Windows: `windows/Dockerfile.base:125` pins it, and `windows/scripts/host/Install-RustToolchain.ps1:189` installs `cxxbridge-cmd` at that pin. Left: the next chain's `OK rust-codegen` and the variants.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`
@@ -2734,7 +2735,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON136 — the GPU images ship TensorRT's runtime files only** [M, ★★]. Owner decision
       2026-10-21 ("Rausnehmen"). The Linux nvidia and rocm chains ran on 2026-10-28/29 with the gates in the revision
       (`check-gpu-runtime.sh:135`, `deepstream-verify.sh:155`). The owner's actions are done (tags deleted 2026-11-24). Left:
-      - Windows `-Gpu` without a staged zip (owner decision 2026-12-08), not yet read on `:winamd64-nvidia` `b472f91b…` (revision
+      - Merged in #639: the `-Gpu` lane downloads the pinned zip itself (owner decision 2026-12-08). Open: a real Windows `-Gpu` run, not yet read on `:winamd64-nvidia` `b472f91b…` (revision
         0aef805d): `Copy-TensorrtRuntime.ps1`'s `ships 11 runtime DLLs` line, `bk-windows-tensorrt-sdk-nvidia` tagged, the
         ORT RUN's `TensorRT detected at C:\tensorrt-sdk\current`, and the smoke's `TensorRT ships only its runtime DLLs`
         and `ORT TensorRT EP finds every TensorRT DLL it loads` passing with `cuda=1 trt=1`; zip-less, both pass on the
@@ -2939,7 +2940,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - ~~a PATH entry for Python apps~~: none for the pilot; a pinned EnVar plugin stays an option for later.
       - ~~the compressor~~: zlib until the CPL-1.0 notice exists.
       - ~~OxidANT's Start-menu argument `gui` in MSI and MSIX too~~: yes, in the same change.
-  Owner 2026-12-08: NSIS pilot in OxidANT starts now. Status: not started.
+  Owner 2026-12-08: NSIS pilot in OxidANT starts now. Status: the NSIS code is on develop; open: the Windows proof (makensis compile, signing, install, upgrade, uninstall, arm64).
 
 - [ ] **CON303 — the remaining docs phases** [L, ★★]. Owner decisions 2026-11-24, after the docs audit. The first
       phase is in: the narrowed priority 4, `writing-docs.md`, `glossary.md`, `decisions.md` and the `doc-prose`
@@ -2968,7 +2969,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - Done 2026-12-07: `doc-dupes` also compares passages within one page. The 19 same-page pairs were
         resolved to one owner each first, so the check went on with no allowlist row.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
-      2026-12-08: the code-quality-tooling page is split into topic pages (PR #621). The failure-modes, windows-builds
+      2026-12-08: the code-quality-tooling page is split into topic pages in open PR #621. The failure-modes, windows-builds
       and dependency-updates splits are PRs #625, #627 and #628 (open). The next docs phases follow their merge.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
@@ -2998,6 +2999,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          `versions.env`, fetched through the asset mirror, then the LAN preseed, then slproweb. Left: fill the
          mirror (`fill-asset-mirror.sh --apply` with both URLs and SHA256s) before slproweb deletes 4.1.1, and the
          rebuilt base.
+      PR #643 (open): the Renovate sweep re-locks `flet-build.requirements.txt` with a pinned uv.
 
 - [ ] **CON280 — github.com/microsoft/onnxruntime answers 404** [S, ★★]. Since about 2026-11-17 the repository,
       its API and its release assets answer 404, with `onnxruntime-genai` and `onnxruntime-extensions`. Every ORT
@@ -3070,7 +3072,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
       no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
       app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
-  Owner 2026-12-08: the owner wants the check done by the agent. Status: not started; the list of GPL parts that ship in the Windows installers comes next.
+  Owner 2026-12-08: the owner wants the check done by the agent. Status: the inventory is merged in #635 and the licence texts in #634; the legal question stays open for the owner.
 - [ ] **CON229 — every Windows compile through a cache** [M, ★★★]. Owner requirement (2026-11-05: everything is cached). The hub's sccache build (0.19.0+965c019.pr2809) carries the #2862 fix, so ORT's `onnxruntime_providers_cuda_llm` no longer runs nvcc bare.
   Later measurement, 2026-11-15: the complete `d9f129af` CUDA repeat has 6,304
   primary hits, including 605 NVCC hits, zero misses/cache errors/compiler failures
@@ -3175,8 +3177,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       package stage; a shared helper that finds the offset, lists first, refuses absolute, `..` and escaping symlink
       entries, then extracts under `ulimit -f`, with a crafted-image test. This does not establish provenance or GPU
       readiness.
-      **In source 2026-12-07, unproved in an image:** `squashfs-tools` on every arch, `appimage-inspect`
-      (`linux/scripts/06-packaging/appimage-inspect.sh`, on `PATH`) with `test-appimage-inspect.sh` crafting good and hostile
+      **In source 2026-12-07 (origin/develop 8e316ba42), unproved in an image:** `squashfs-tools` (`setup-package-image.sh:166`) on every arch, `appimage-inspect`
+      (`linux/scripts/06-packaging/appimage-inspect.sh`, on `PATH` via `linux/Dockerfile.torch:110`) with `test-appimage-inspect.sh` crafting good and hostile
       images, and contract row `appimage-inspect`. Left: the next chain's `OK appimage-inspect` on three arches.
 
 - [ ] **CON175 — prove Linux package system-library dependencies on a clean host** [M, ★★].
