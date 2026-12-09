@@ -8,7 +8,6 @@ FB="${SCRIPTS}/06-packaging/install-flet-build.sh"
 TOOL="${SCRIPTS}/06-packaging/flet-build-toolchain.py"
 SHIM="${SCRIPTS}/06-packaging/flet-build-shim.py"
 VENV="${SCRIPTS}/01-core/versions.env"
-PKGF="${SCRIPTS}/../Dockerfile.package"
 ADDONF="${SCRIPTS}/../Dockerfile.android-addon"
 PY="${PREFLIGHT_PYTHON:-python3}"
 
