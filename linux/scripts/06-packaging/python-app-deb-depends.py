@@ -798,8 +798,7 @@ def dependencies(bundle: Path) -> str:
                        bundled_import(bundle, path, value, search, gpu_host, preloads, rpath_before_environment)}
             host = {value for value in direct if value not in waived} - bundled
             records.append((path, direct, host, bundled, process_entry(path)))
-    # Pass 2: a plugin's bundled copy never wins over a host copy that the process mapped at startup, since
-    # the loader matches an already loaded object by SONAME whatever RUNPATH a later importer searches.
+    # Pass 2: the loader matches a loaded SONAME whatever RUNPATH a later importer searches, so a startup host copy wins.
     startup_seeds: set[str] = set()
     for path, _, host, _, entry in records:
         if entry or (path.parent == bundle / "runtime/lib" and path.name in preloads):

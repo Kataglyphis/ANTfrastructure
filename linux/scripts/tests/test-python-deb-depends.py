@@ -18,8 +18,7 @@ spec = importlib.util.spec_from_file_location("deb_depends", SUBJECT)
 assert spec is not None and spec.loader is not None
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-# The image's ld.so.conf lists /opt/gcc-16.2.0 first, so ldconfig's first match for these sonames is not dpkg-owned.
-# The tests pin the Debian copies, which dpkg owns; the scanner keeps failing closed on an unowned first match.
+# ld.so.conf lists /opt/gcc-16.2.0 first, so these tests pin the dpkg-owned Debian copies (the scanner fails closed otherwise).
 DEBIAN_RUNTIME = ("libstdc++.so.6", "libgcc_s.so.1")
 
 
@@ -891,9 +890,9 @@ exec "$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "fixture"; 
         copy = copy_dir / "libstdc++.so.6"
         shutil.copyfile(module.ldconfig_cache()["libstdc++.so.6"], copy)
         pinned = {**module.ldconfig_cache(), "libstdc++.so.6": str(copy)}
-        with patch.object(module, "ldconfig_cache", return_value=pinned):
-            with self.assertRaisesRegex(ValueError, r"no installed package provides libstdc\+\+\.so\.6"):
-                module.dependencies(self.bundle)
+        with patch.object(module, "ldconfig_cache", return_value=pinned), self.assertRaisesRegex(
+            ValueError, r"no installed package provides libstdc\+\+\.so\.6"):
+            module.dependencies(self.bundle)
 
     def test_host_metadata_end_to_end(self) -> None:
         self.cxx_app()
