@@ -173,6 +173,17 @@
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
 
+## 2026-12-08 — flet-build.requirements.txt re-locked with uv 0.13.7 (owner exception, CON305)
+
+- The owner allowed one re-lock of `linux/scripts/06-packaging/flet-build.requirements.txt` outside the rule in
+  `docs/dependency-updates.md`. `uv pip compile --generate-hashes --universal --python-version 3.14
+  --no-header --no-annotate` on `flet-cli==1.1.4` gives 39 entries; the file had 37.
+- Changed: `idna` 3.20 to 3.21, `python-slugify` 9.2.0 to 9.2.1, `colorama` 0.4.6 and `typing-extensions` 4.16.0 added.
+- The sweep's lock step (`docs/scripts/flet_lock.py`, run by `renovate-local.sh` after the versions.env sweep) re-locks
+  this file when FLET_BUILD_VERSION names another flet-cli. It uses the uv that `FLET_LOCK_UV_VERSION` pins (0.13.7);
+  any other uv is refused, and a lock with comment lines or unhashed entries is not written.
+- Gates: `test-flet-build.sh` (75 assertions), `test-flet-lock.sh` (20), the bump suites and the doc gates.
+
 ## 2026-12-08 — `prepare-linux-ci-host` refuses a runner below 110 GB free
 
 - `min-free-gb` defaults to 110, was 45 (owner decision). A runner that starts below it stops before the pull with the
