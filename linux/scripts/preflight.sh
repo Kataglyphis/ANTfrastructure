@@ -29,7 +29,7 @@ export PYTHONUTF8=1
 
 KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths critical-fixes patch-integrity code-dupes artifact-parity \
              arg-consistency version-snapshot mirror-consistency runtime-paths env-knobs \
-             dockerfile-lint workflow-lint python-lint python-types secret-scan android-parity script-tests stage-graph \
+             dockerfile-lint workflow-lint python-lint python-types secret-scan android-parity script-tests acl-pin stage-graph \
              pkg-names \
              advert-keys \
              masked-decls \
@@ -301,6 +301,9 @@ run_check android-parity "android stage parity" bash linux/scripts/01-core/verif
 
 # 11. Unit tests for the tag/build-arg/disk-guard logic in linux/scripts.
 run_check script-tests "linux script unit tests" bash linux/scripts/tests/run-tests.sh
+
+# The ACL commit check: its suite runs the helper as a program, so the gate owns that file.
+run_check acl-pin "ACL commit pin" bash linux/scripts/tests/test-acl-commit-pin.sh
 
 # Stage-graph self-consistency (parent refs, dockerfiles, tags, cycles).
 run_check stage-graph "cross stage graph validation" bash -c '

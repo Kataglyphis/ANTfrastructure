@@ -76054,5 +76054,21 @@
   "replace": ": ",
   "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
   "why": "the build must fail loudly when a cache name survives the scrub, so the gate runs in the native install"
+ },
+ {
+  "id": "acl-pin.acl-commit-compare",
+  "target": "linux/scripts/03-media/build/armnn/acl-commit.sh",
+  "find": "if [ \"${head}\" != \"${pinned}\" ]; then",
+  "replace": "if [ \"${head}\" = \"${pinned}\" ]; then",
+  "test": "bash linux/scripts/tests/test-acl-commit-pin.sh",
+  "why": "a moved tag must fail the build before it compiles the wrong ACL"
+ },
+ {
+  "id": "acl-pin.acl-clone-verified",
+  "target": "linux/scripts/03-media/build/armnn/acl-commit.sh",
+  "find": "acl_verify_commit \"$2\" \"$4\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-acl-commit-pin.sh",
+  "why": "the clone wrapper must check the commit it fetched, or a moved tag builds silently"
  }
 ]
