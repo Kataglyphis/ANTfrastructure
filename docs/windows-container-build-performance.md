@@ -483,7 +483,7 @@ estimate and says nothing about what a job's own build trees need. The action's 
 the full cleanup ran and the pull finished, but a job then ran out of disk writing its venv. No
 cleanup mode fixes that size (`BACKLOG.md` CON216).
 
-So `min-free-gb` (default 45) stops such a job before the pull. A 145 GB runner has shown 88 GB and
+So `min-free-gb` (default 110) stops such a job before the pull. A 145 GB runner has shown 88 GB and
 more at that point, and that size's cleanup cannot lift 19 GB to the image's 72 GB. GitHub offers no
 job-level retry: see [`retry-disk-refusal`](../.github/actions/README.md#retry-disk-refusal).
 
