@@ -1790,7 +1790,7 @@ and it is just as load-bearing here: uv honours UV_PYTHON OVER the activated
 venv. The CI images export UV_PYTHON=/opt/venv/bin/python and run as the
 non-root user `kataglyphis`, so `--active` alone still resolves to that
 root-owned system venv and the sync dies with
-error: failed to remove file `/opt/venv/lib/python3.14/site-packages/...`:
+error: failed to remove file `/opt/venv/lib/python3.15/site-packages/...`:
 Permission denied (os error 13)
 Observed on both arches in OrchestrANT's lane on 2026-08-11, right after
 the extras fix let the resolve get this far. --python forces the writable

@@ -620,7 +620,7 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 | `appimage-runtime` | `appimagetool` refetches `runtime-<arch>` from GitHub, so packaging hangs on GitHub being reachable |
 | `web-lane-tools` | `wasm-pack` (258 crates) and `flutter_rust_bridge_codegen` (174) are `cargo install`ed from source in every run |
 | `cargo-qa-tools` | `cargo-audit`, `cargo-deny` and `cargo-tarpaulin` are `cargo install`ed from crates.io before every OxidANT security and coverage step |
-| `free-threaded-python` | every `3.14t` leg has uv download a free-threaded CPython first, its patch version unpinned |
+| `free-threaded-python` | every `3.15t` leg has uv download a free-threaded CPython first, its patch version unpinned |
 | `lint-tools` | `shellcheck` and `hadolint` are not on `PATH`, so OrchestrANT's coding bench grades every bash and Dockerfile answer with `[shellcheck SKIPPED: not on PATH]` |
 | `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job |
 | `gnu-time` | `/usr/bin/time` is missing, so a lane that measures peak RSS wraps its command in a Python `getrusage(RUSAGE_CHILDREN)` script ([why](#gnu-time-measures-peak-rss)) |
@@ -946,9 +946,9 @@ ships no hadolint.
 - **How it is proved.** At build, a fresh copy syncs the same lock into a fresh venv per
   interpreter, and the stage fails when uv prints a `Built` line or adds a wheel under `sdists-v*/`.
   `seed-record.txt` names the arch, the app commit, the extras, uv, both Pythons, every
-  built wheel by its ABI tag (`built numpy 2.5.1 cp314t`), and one proof per Python.
+  built wheel by its ABI tag (`built numpy 2.5.1 cp315t`), and one proof per Python.
   `uv-cache-seed.sh verify` checks that record, both passes and their proofs, and that
-  every listed wheel is in the cache under its own ABI tag (`cp314` and `cp314t` share the
+  every listed wheel is in the cache under its own ABI tag (`cp315` and `cp315t` share the
   python tag); the `uv-cache-seed` contract row runs it. On
   riscv64 it wants `seeded for riscv64`, elsewhere a `not seeded` record.
 - **What it costs.** Measured 2026-10-09 in `:latest`'s riscv64 child under QEMU on the
@@ -974,8 +974,8 @@ it as a movable tree instead of downloading python-build-standalone. Keep it
 
 ### The free-threaded Python
 
-The image ships the free-threaded twin of `PYTHON_VERSION` (`3.14.8t` today) on every
-arch, riscv64 included (CON66), so a `3.14t` leg downloads no interpreter. Since 2026-10-11 the hub's
+The image ships the free-threaded twin of `PYTHON_VERSION` (`3.15.2t` today) on every
+arch, riscv64 included (CON66), so a `3.15t` leg downloads no interpreter. Since 2026-10-11 the hub's
 Python legs refuse to: a missing one fails the leg ([`python-ci.md` § Free-threaded and GIL legs](python-ci.md#free-threaded-and-gil-legs-in-one-container)).
 
 - **It is built from source in the toolchain stage**, from the same SHA256-pinned
@@ -988,27 +988,27 @@ Python legs refuse to: a missing one fails the leg ([`python-ci.md` § Free-thre
   2026-10-07: 6.5 minutes natively, 4.7 of them the PGO profile run, and under 2 minutes
   per cross arch. The shipped trees are 138 MB (amd64), 120 MB (arm64) and 233 MB
   (riscv64).
-- **It lives in `/opt/python-freethreaded`**, with `/usr/local/bin/python3.14t` linked
+- **It lives in `/opt/python-freethreaded`**, with `/usr/local/bin/python3.15t` linked
   to it, so it never shadows the GIL `/usr/local`: `python3`, `pip3` and `python3.pc`
-  stay the GIL build's. A `3.14t` request finds it on `PATH`. A plain `3.14` request
+  stay the GIL build's. A `3.15t` request finds it on `PATH`. A plain `3.15` request
   never takes it ([`python-ci.md` § Free-threaded and GIL legs](python-ci.md#free-threaded-and-gil-legs-in-one-container)).
-  The binary finds `libpython3.14t.so` through its own RUNPATH, set with `LDFLAGS_NODIST`
+  The binary finds `libpython3.15t.so` through its own RUNPATH, set with `LDFLAGS_NODIST`
   so that it stays out of sysconfig: a `cp3XYt` wheel built against it inherits none.
 - **Every artifact stages one tree per arch**, at
   `/opt/python-cross-ft/<arch>/opt/python-freethreaded`, the build arch's included and in
   either build mode, so `Dockerfile.package` takes the target arch's with one COPY.
-  - A cross arch's tree is a real `make altinstall`, with its bytecode, `python3.14t-config`
+  - A cross arch's tree is a real `make altinstall`, with its bytecode, `python3.15t-config`
     and config dir. The GIL cross trees are copies of the build tree.
   - It keeps `_ctypes`, which the GIL cross trees build without (`ac_cv_header_ffi_h=no`),
     because it ships as the runtime interpreter.
-  - No tree carries the static `libpython3.14t.a` (`--without-static-libpython`): its fat
+  - No tree carries the static `libpython3.15t.a` (`--without-static-libpython`): its fat
     LTO objects were 155 MB on amd64 and 435 MB on riscv64, and nothing links them.
   - No staged tree carries the test suite. The cross trees are built `--disable-test-modules`,
-    and the build arch's stage drops `lib/python3.14t/test` to match.
+    and the build arch's stage drops `lib/python3.15t/test` to match.
   - `pip` is in the build arch's tree only; the cross builds run `--without-ensurepip`.
 - **The build stages keep it too**, for the `cp3XYt` wheel builds: toolchain, media and
   android carry the build arch's interpreter at `/opt/python-freethreaded` and
-  `/usr/local/bin/python3.14t`, and each `CROSS_TARGETS` arch's tree under
+  `/usr/local/bin/python3.15t`, and each `CROSS_TARGETS` arch's tree under
   `/opt/python-cross-ft/`. The media stage builds its twins with it
   ([§ The free-threaded wheels](#the-free-threaded-wheels)).
 - **Each stage checks it.**
@@ -1062,7 +1062,7 @@ The rules for the twins:
   | `iree-base-compiler` | twin | MLIR's `nanobind_add_module(... FREE_THREADED ...)` |
   | `torch` | twin while `FT_TORCH_TWIN=1` | `torch/csrc/Module.cpp`: `PyUnstable_Module_SetGIL(module, Py_MOD_GIL_NOT_USED)`; the chain builds torch on riscv64 and for the amd64 rocm image |
   | `numpy` | twin while `FT_TORCH_TWIN=1` | `multiarraymodule.c`: `{Py_mod_gil, Py_MOD_GIL_NOT_USED}`; no chain build ships a numpy wheel, so the row only classifies one |
-  | `apache-tvm` | none needed | `wheel.py-api = "py3"`: its one `py3` wheel installs on `3.14t` |
+  | `apache-tvm` | none needed | `wheel.py-api = "py3"`: its one `py3` wheel installs on `3.15t` |
   | `torchvision` | none needed | `setup.py`: `bdist_wheel` tags `py3-none` and both extensions build with `py_limited_api=True`, one wheel for every CPython |
   | `onnxruntime-genai`, `ai-edge-litert`, `hailort` | GIL only | no free-threading marker |
   | libcamera's pycamera, OpenCV's `cv2` | GIL only | no marker, and they ship in the tree, not as wheels |
@@ -1072,7 +1072,7 @@ The rules for the twins:
   app-wheelhouse RUN, which builds the twin, and in the final RUN, whose store check expects
   it. On Windows only the rocm image has one. It ships the torch twin in its free-threaded store while the knob is on
   (an owner decision, [windows-rocm.md](windows-rocm.md#the-free-threaded-torch-twin)).
-- **How a twin is built.** Each build runs a second pass on a `3.14t` venv whose build
+- **How a twin is built.** Each build runs a second pass on a `3.15t` venv whose build
   executors are pinned to the GIL build venv's own versions, in the GIL pass's tree, so
   only what sees Python rebuilds. Measured in `:latest` on 32 cores (2026-10-07):
 
@@ -1088,7 +1088,7 @@ The rules for the twins:
   The GPU rows are chain runs, not the 32-core measurement: nvidia 20261010-125556 (first) and
   20261010-202726 (warm), rocm 20261009-152508. Each GPU build hands the pass its own
   `BUILD_ARGS` and build dir, and the pass appends only `Python_EXECUTABLE`, as the last define. No GPU script passes a Python include dir, so FindPython
-  re-resolves the `3.14t` headers, NumPy include and SOABI in the warm cache (CMake 4.4.4, checked
+  re-resolves the `3.15t` headers, NumPy include and SOABI in the warm cache (CMake 4.4.4, checked
   on a scratch project). A carried GIL `Python_INCLUDE_DIR` would survive that reconfigure, which
   is the riscv64 torch twin's bug below. `test-free-threaded-wheels.sh` holds both GPU flavours
   to that.
@@ -1109,18 +1109,18 @@ The rules for the twins:
     the twin), plus `WHEEL` and `RECORD`. Everything else is byte-identical, including
     `libIREECompiler.so` and the ten runtime tools.
 
-- **How a cross twin is built.** The amd64 build host's own `3.14t` (`/opt/python-freethreaded`)
+- **How a cross twin is built.** The amd64 build host's own `3.15t` (`/opt/python-freethreaded`)
   runs the build tooling, and `ft_target_resolve` reads the target's tree, which the toolchain
   stages at `/opt/python-cross-ft/<arch>` (CON66). That gives the target's headers, its
-  `libpython3.14t.so`, its `EXT_SUFFIX` (`.cpython-314t-riscv64-linux-gnu.so`, read from the
+  `libpython3.15t.so`, its `EXT_SUFFIX` (`.cpython-315t-riscv64-linux-gnu.so`, read from the
   tree's `_sysconfigdata_t_*.py` without running it) and the wheel platform (`linux_riscv64`).
   `ft_target_env` then points the build's sysconfig at a private copy of that file, the way the
   GIL cross pass points it at the target's GIL one:
   - PyAV compiles against the target headers with that suffix.
   - tvm-ffi's scikit-build-core reruns in the cross pass's build dir.
-  - IREE reconfigures its runtime tree with the target `3.14t` include dir and library.
+  - IREE reconfigures its runtime tree with the target `3.15t` include dir and library.
   - ORT passes `Python_INCLUDE_DIR` to `build.sh`.
-  - The riscv64 torch reruns its warm scikit-build tree with the target `3.14t` on the
+  - The riscv64 torch reruns its warm scikit-build tree with the target `3.15t` on the
     command line, where the toolchain file's cache entries cannot reach. Its `CMAKE_ARGS` are
     built afresh rather than appended to the GIL pass's: that pass's `-DPYTHON_INCLUDE_DIR` heads
     `torch_python`'s include path, so a twin that kept it compiled against the GIL `pyconfig.h`.
@@ -1132,9 +1132,9 @@ The rules for the twins:
 - **How a twin is proved.** Before it is stored, `ft_soabi_gate` wants a `cp3XY-cp3XYt` name
   whose platform tag names the suffix's machine, and the free-threaded SOABI on every
   version-tagged module. A cross build gates against the target's suffix. Natively, a fresh
-  `3.14t` venv takes the wheel alone, where `free-threaded-wheel.py prove` loads every compiled
+  `3.15t` venv takes the wheel alone, where `free-threaded-wheel.py prove` loads every compiled
   module and fails when the GIL comes back on. A cross twin is unpacked instead and proved by
-  the target's own `3.14t` under qemu-user (`ft_prove_wheel_on_target`): `-L` names the root
+  the target's own `3.15t` under qemu-user (`ft_prove_wheel_on_target`): `-L` names the root
   holding the target's loader, and the target tree's `lib` leads `LD_LIBRARY_PATH`. A bare `.so` counts as a module only when it exports
   `PyInit_<name>`, so ORT's bundled `libonnxruntime_providers_shared.so` is not loaded as one.
   Before a module loads, its enclosing package is imported. A package whose body cannot run in a
@@ -1167,7 +1167,7 @@ The rules for the twins:
   on every arch.
   On every arch, native or cross-built, the store holds exactly the twin families of
   `/opt/venv` that the record wants, the installed ORT flavour's own twin included. Each twin
-  loads every compiled module on `/usr/local/bin/python3.14t` with the GIL off, under QEMU on
+  loads every compiled module on `/usr/local/bin/python3.15t` with the GIL off, under QEMU on
   a foreign arch. A `/opt/venv` package whose family the record does not want gets an `OK`
   line naming it: PyPI's torch on amd64 and arm64, and PyPI's IREE compiler on a cross arch,
   whose chain builds the IREE runtime only.
@@ -1873,7 +1873,7 @@ it up in the package stage:
 | what | where | pin |
 | --- | --- | --- |
 | `flet-build`, flet-cli in its own venv | `/usr/local/bin`, `/opt/flet/venv` | `FLET_BUILD_VERSION`, `flet-build.requirements.txt` |
-| the patched build template, Flet's CPython and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
+| the patched build template, Flet's CPython (3.14 by exception: upstream publishes only 3.14 Android artifacts; it moves when 3.15 ones appear) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
 | flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt` |
 | warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
 | `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |

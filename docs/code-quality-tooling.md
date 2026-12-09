@@ -2954,7 +2954,7 @@ a new run. Pass `coverage-min` to `python-ci-linux.yml` to require a percentage;
 default `0` still rejects zero covered lines. The check accepts skipped tests when
 another test passed. Experimental legs annotate failures. Run it separately with
 `python3 linux/scripts/02-toolchain/python/verify-test-reports.py --junit
-logs/test-results/report-3.14.xml --coverage logs/test-results/coverage-3.14.xml
+logs/test-results/report-3.15.xml --coverage logs/test-results/coverage-3.15.xml
 --min-coverage 70`. The fixture suite checks missing, malformed, empty and low reports;
 it cannot prove that test assertions cover important behavior.
 

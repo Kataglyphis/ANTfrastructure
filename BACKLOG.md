@@ -611,7 +611,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
 
       Done when those wheels install and import on the Pi's Debian 13 and in the clean-host job.
 
-- [ ] **CON79 — the cp314t chain twins reach the published images, and phase 2** [L, ★★]. Linux native
+- [ ] **CON79 — the cp315t chain twins reach the published images, and phase 2** [L, ★★]. Linux native
       **riscv64 torch twin, 2026-11-27:** proved in the published `:latest` `abb3030d…`: the cp315t torch wheel loads
       its `_C` with the GIL off under qemu-riscv64, and FT-STORE passed on all three arches. It had shipped without
       `_C` since the CMake 4.4.5 bump, because scikit-build-core's `Python_FIND_ABI` made the cross FindPython miss
