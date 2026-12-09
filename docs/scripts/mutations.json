@@ -22502,8 +22502,8 @@
  {
   "id": "lib.bump-offline-fixture-module",
   "target": "linux/scripts/tests/bump-versions-fixture.sh",
-  "find": "import bump_versions as bv\\n'; cat;",
-  "replace": "import bump_versions as absent_module\\n'; cat;",
+  "find": "import bump_versions as bv",
+  "replace": "import bump_versions as absent_module",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "Shared offline snippets must execute the real bump module with every fixture argument while preserving all pin and error assertions."
  },

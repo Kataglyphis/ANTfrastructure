@@ -16,16 +16,14 @@ done
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OUTSIDE THE PIN FILES' || true)" "source-pins.txt follows versions.env through sync_versions.py, so nothing is listed outside"
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OPENCV_COMMIT .*(renovate)' || true)" "an empty commit pin follows its tag and is no drift"
 
-t_case "the ORT source commits, the Dawn tag and the oneDNN tag are sweep rows; the Dawn SHA256 and the oneDNN commit are their extras (CON305)"
-t_needs "a POSIX Python that can read the fixture paths" t_posix_python
-_ort="$(_audit_expr "repr([bump_coverage.classify(bv.read_env())[k] for k in ('ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT', 'ORT_WEBGPU_WINDOWS_DAWN_VERSION', 'ORT_WEBGPU_WINDOWS_DAWN_SHA256', 'ORT_DNNL_WINDOWS_VERSION', 'ORT_DNNL_WINDOWS_COMMIT')])")"
-t_assert_contains "${_ort}" "[('bump', ''), ('bump', ''), ('bump', ''), ('bump extra', 'with ORT_WEBGPU_WINDOWS_DAWN_VERSION'), ('bump', ''), ('bump extra', 'with ORT_DNNL_WINDOWS_VERSION')]" \
+_audit_rows "the ORT source commits, the Dawn tag and the oneDNN tag are sweep rows; the Dawn SHA256 and the oneDNN commit are their extras (CON305)" \
+  "'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT', 'ORT_WEBGPU_WINDOWS_DAWN_VERSION', 'ORT_WEBGPU_WINDOWS_DAWN_SHA256', 'ORT_DNNL_WINDOWS_VERSION', 'ORT_DNNL_WINDOWS_COMMIT'" \
+  "[('bump', ''), ('bump', ''), ('bump', ''), ('bump extra', 'with ORT_WEBGPU_WINDOWS_DAWN_VERSION'), ('bump', ''), ('bump extra', 'with ORT_DNNL_WINDOWS_VERSION')]" \
   "the two commits and the tag are safe rows, the SHA256 rides along with the tag"
 
-t_case "the Flet and Playwright pins are sweep rows: the build date and the Firefox revision own their extras (CON305)"
-t_needs "a POSIX Python that can read the fixture paths" t_posix_python
-_flet="$(_audit_expr "repr([bump_coverage.classify(bv.read_env())[k] for k in ('FLET_PYTHON_BUILD_DATE', 'FLET_PYTHON_VERSION', 'FLET_DART_BRIDGE_VERSION', 'FLET_HOST_PYTHON_BUILD_DATE', 'FLET_PYTHON_ANDROID_ARM64_V8A_SHA256', 'FLET_DART_BRIDGE_X86_64_SHA256', 'FLET_HOST_PYTHON_SHA256', 'FLET_BUILD_TEMPLATE_SHA256', 'PLAYWRIGHT_FIREFOX_REVISION', 'PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256')])")"
-t_assert_contains "${_flet}" "[('bump', ''), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('checksum', ''), ('bump', ''), ('bump extra', 'with PLAYWRIGHT_FIREFOX_REVISION')]" \
+_audit_rows "the Flet and Playwright pins are sweep rows: the build date and the Firefox revision own their extras (CON305)" \
+  "'FLET_PYTHON_BUILD_DATE', 'FLET_PYTHON_VERSION', 'FLET_DART_BRIDGE_VERSION', 'FLET_HOST_PYTHON_BUILD_DATE', 'FLET_PYTHON_ANDROID_ARM64_V8A_SHA256', 'FLET_DART_BRIDGE_X86_64_SHA256', 'FLET_HOST_PYTHON_SHA256', 'FLET_BUILD_TEMPLATE_SHA256', 'PLAYWRIGHT_FIREFOX_REVISION', 'PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256'" \
+  "[('bump', ''), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('checksum', ''), ('bump', ''), ('bump extra', 'with PLAYWRIGHT_FIREFOX_REVISION')]" \
   "the build date is a row, its Python, bridge, host and digests are its extras; the template digest stays a checksum"
 
 t_case "the ESP32 pins: each digest is a bump extra of its espup or espflash version; ESP-IDF and ESP-WHO are hand pins"

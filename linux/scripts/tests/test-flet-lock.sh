@@ -44,6 +44,12 @@ sys.exit(fl.main(["--uv", sys.argv[4]] + sys.argv[5:]))
 PY
 }
 
+# A --write over the committed lock: the lock is copied back first; the run's output and status land in _out and _rc.
+_write_over_original() {
+  cp "${_w}/original.txt" "${_lock}"
+  _out="$(_run "${_env_new}" "${_lock}" "${_fake}" --write 2>&1)"; _rc=$?
+}
+
 _lock="${_w}/flet-build.requirements.txt"
 cp "${_lock_src}" "${_lock}"
 cp "${_lock_src}" "${_w}/original.txt"
@@ -75,9 +81,8 @@ t_assert_eq 0 "${_rc}" "a second --write finds the lock current"
 t_assert_contains "${_out}" "flet lock: current, flet-cli 1.2.0" "after a write the lock is current"
 
 t_case "a uv other than the pinned one is refused before any lock is written"
-cp "${_w}/original.txt" "${_lock}"
 export FAKE_UV_VERSION=0.13.5
-_out="$(_run "${_env_new}" "${_lock}" "${_fake}" --write 2>&1)"; _rc=$?
+_write_over_original
 t_assert_eq 2 "${_rc}" "a wrong uv exits 2"
 t_assert_contains "${_out}" "refusing: ${_fake} is uv 0.13.5, FLET_LOCK_UV_VERSION pins 0.13.7" "the refusal names both uv versions"
 t_assert_eq "" "$(cmp -s "${_lock}" "${_w}/original.txt" || echo changed)" "the committed lock is untouched"
@@ -87,8 +92,7 @@ t_case "a relocked file with comment lines or unhashed entries is refused and th
 _bad="${_w}/bad.txt"
 { echo "# uv pip compile"; cat "${_w}/relocked.txt"; } > "${_bad}"
 export FAKE_LOCK="${_bad}"
-cp "${_w}/original.txt" "${_lock}"
-_out="$(_run "${_env_new}" "${_lock}" "${_fake}" --write 2>&1)"; _rc=$?
+_write_over_original
 t_assert_eq 1 "${_rc}" "a file with comment lines exits 1"
 t_assert_contains "${_out}" "the lock carries comment lines" "the refusal names the comment lines"
 t_assert_eq "" "$(cmp -s "${_lock}" "${_w}/original.txt" || echo changed)" "the lock is kept"

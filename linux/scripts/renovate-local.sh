@@ -496,31 +496,40 @@ report_flet_lock() {
   note "flet-build.requirements.txt against FLET_BUILD_VERSION (flet_lock.py --check):"
   "${PY_BIN}" "${tool}" --check || note "the Flet lock is stale; apply re-locks it with the pinned uv"
 }
+# One skeleton for both sweeps, so their dry-run and refusal contract cannot drift apart.
+_apply_step() {
+  local dry="$1" header="$2" failed="$3"
+  shift 3
+  [ "${DRY_RUN}" = 0 ] || { note ""; note "${dry}"; return 0; }
+  note ""
+  note "${header}"
+  if "$@"; then
+    return 0
+  fi
+  note "${failed}"
+  EXIT_CODE=${EXIT_REFUSED}
+  return 0
+}
+_flet_lock_write() { "${PY_BIN}" "$1" --write --uv uv; }
 apply_flet_lock() {
   local tool
   tool="$(flet_lock_tool)" || return 0
-  [ "${DRY_RUN}" = 0 ] || { note ""; note "dry run: flet_lock.py --write would follow"; return 0; }
-  note ""
-  note "flet-build.requirements.txt (flet_lock.py --write, uv pinned by FLET_LOCK_UV_VERSION):"
-  if "${PY_BIN}" "${tool}" --write --uv uv; then
-    return 0
-  fi
-  note "the Flet lock was not re-locked (above); Renovate's updates stay applied"
-  EXIT_CODE=${EXIT_REFUSED}
-  return 0
+  _apply_step "dry run: flet_lock.py --write would follow" \
+    "flet-build.requirements.txt (flet_lock.py --write, uv pinned by FLET_LOCK_UV_VERSION):" \
+    "the Flet lock was not re-locked (above); Renovate's updates stay applied" \
+    _flet_lock_write "${tool}"
+}
+_pin_sweep_write() {
+  "${PY_BIN}" "$1" --write ${APPROVE:+--approve "${APPROVE}"} || return $?
+  "${PY_BIN}" "${TARGET}/docs/scripts/sync_versions.py" --write
 }
 apply_pin_sweep() {
   local tool
   tool="$(pin_sweep_tool)" || return 0
-  [ "${DRY_RUN}" = 0 ] || { note ""; note "dry run: bump_versions.py --write and sync_versions.py --write would follow"; return 0; }
-  note ""
-  note "versions.env sweep (bump_versions.py --write, then sync_versions.py --write):"
-  if "${PY_BIN}" "${tool}" --write ${APPROVE:+--approve "${APPROVE}"} && "${PY_BIN}" "${TARGET}/docs/scripts/sync_versions.py" --write; then
-    return 0
-  fi
-  note "the versions.env sweep did not complete (above); Renovate's updates stay applied"
-  EXIT_CODE=${EXIT_REFUSED}
-  return 0
+  _apply_step "dry run: bump_versions.py --write and sync_versions.py --write would follow" \
+    "versions.env sweep (bump_versions.py --write, then sync_versions.py --write):" \
+    "the versions.env sweep did not complete (above); Renovate's updates stay applied" \
+    _pin_sweep_write "${tool}"
 }
 
 # A skipped dep is never "behind", so without this list an unreadable pin (ROCm's 10.0 under semver) reads as up to date.

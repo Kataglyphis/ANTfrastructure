@@ -12,9 +12,12 @@ t_assert_contains "${_local}" '  apply)  run_report; report_default_submodules; 
 
 t_case "the report half fails loudly on an incomplete check; the apply half exits 2 and keeps Renovate's writes"
 t_assert_contains "${_local}" '"${PY_BIN}" "${tool}" --check ${APPROVE:+--approve "${APPROVE}"} || err "the versions.env sweep could not check every key' "a failed lookup is never 'up to date'"
-t_assert_contains "${_local}" 'if "${PY_BIN}" "${tool}" --write ${APPROVE:+--approve "${APPROVE}"} && "${PY_BIN}" "${TARGET}/docs/scripts/sync_versions.py" --write; then' "write, then sync the derived files"
+t_assert_contains "${_local}" '"${PY_BIN}" "$1" --write ${APPROVE:+--approve "${APPROVE}"} || return $?' "a failed write stops before the derived files sync"
+t_assert_contains "${_local}" '"${PY_BIN}" "${TARGET}/docs/scripts/sync_versions.py" --write' "then sync the derived files"
 t_assert_contains "${_local}" '  EXIT_CODE=${EXIT_REFUSED}' "a failed sweep is a refused update, not a rolled-back run"
-t_assert_contains "${_local}" '[ "${DRY_RUN}" = 0 ] || { note ""; note "dry run: bump_versions.py --write and sync_versions.py --write would follow"; return 0; }' "a dry run writes nothing"
+t_assert_contains "${_local}" '[ "${DRY_RUN}" = 0 ] || { note ""; note "${dry}"; return 0; }' "a dry run writes nothing: the one guard in the apply step, before any command"
+t_assert_contains "${_local}" '_apply_step "dry run: bump_versions.py --write and sync_versions.py --write would follow"' "the sweep names its dry run and hands its write to that guard"
+t_assert_contains "${_local}" '_pin_sweep_write "${tool}"' "the sweep's write is the command that guard runs"
 
 t_case "the coverage summary names what the call cannot move, and an unclassified pin refuses the run"
 t_assert_contains "${_local}" '"${PY_BIN}" "${tool}" --audit-coverage --coverage-brief && return 0' "the brief audit runs on the swept tree"

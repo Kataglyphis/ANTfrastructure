@@ -848,24 +848,19 @@ t_assert_contains "${_out}" "raised ORT's cmake/external/dnnl.cmake names no DNN
 
 t_case "the Flet build pins come from flet-cli's wheel and its python-build manifest, digests from GitHub (offline, CON305)"
 _out="$(_bv_offline <<'PY'
-import hashlib, io, json, zipfile
-def zip_bytes(name, text):
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr(name, text)
-    return buf.getvalue()
+import hashlib, json
 manifest = {"default_python_version": "3.14", "dart_bridge_version": "1.12.0", "release": "20261101",
             "pythons": {"3.13": {"full_version": "3.13.19", "standalone_release_date": "20261001", "android_abis": ["x86_64"]},
                         "3.14": {"full_version": "3.14.11", "standalone_release_date": "20261030",
                                  "android_abis": ["arm64-v8a", "x86_64", "armeabi-v7a"]}}}
 raw = {"manifest": json.dumps(manifest).encode()}
-wheels = {"flet": zip_bytes("flet_cli/utils/python_versions.py", 'PYTHON_BUILD_RELEASE_DATE = "20261101"\n')}
+wheels = {"flet": one_member_zip("flet_cli/utils/python_versions.py", 'PYTHON_BUILD_RELEASE_DATE = "20261101"\n')}
 env = {"FLET_BUILD_VERSION": "1.2.0", "PY_PLAYWRIGHT_VERSION": "1.66.0"}
 bv.read_env = lambda: env
 def http_json(url):
     if url.endswith("/flet-cli/1.2.0/json"):
-        return {"urls": [{"filename": "flet_cli-1.2.0.tar.gz", "url": "https://files.example/sdist"},
-                         {"filename": "flet_cli-1.2.0-py3-none-any.whl", "url": "https://files.example/flet.whl"}]}
+        return pypi_urls(("flet_cli-1.2.0.tar.gz", "https://files.example/sdist"),
+                         ("flet_cli-1.2.0-py3-none-any.whl", "https://files.example/flet.whl"))
     raise AssertionError(url)
 def http_bytes(url):
     if url.endswith("manifest.json"):
@@ -893,8 +888,8 @@ try:
     bv.flet_manifest_extras("20261101")
 except RuntimeError as e:
     print("raised", e)
-wheels["flet"] = zip_bytes("flet_cli/utils/python_versions.py", 'PYTHON_BUILD_RELEASE_DATE = "20261101"\n')
-http_json = lambda url: {"urls": [{"filename": "flet_cli-1.2.0.tar.gz", "url": "https://files.example/sdist"}]}
+wheels["flet"] = one_member_zip("flet_cli/utils/python_versions.py", 'PYTHON_BUILD_RELEASE_DATE = "20261101"\n')
+http_json = lambda url: pypi_urls(("flet_cli-1.2.0.tar.gz", "https://files.example/sdist"))
 bv.http_json = http_json
 try:
     bv.flet_release_date("1.2.0")
@@ -916,14 +911,11 @@ t_assert_contains "${_out}" "raised flet-cli 1.2.0 has 0 py3-none-any wheels, no
 
 t_case "PLAYWRIGHT_FIREFOX_REVISION is Firefox in the playwright wheel's browsers.json, both Linux zips hashed from the CDN (offline, CON305)"
 _out="$(_bv_offline <<'PY'
-import io, json, zipfile
-buf = io.BytesIO()
-with zipfile.ZipFile(buf, "w") as z:
-    z.writestr("playwright/driver/package/browsers.json", json.dumps({"browsers": [{"name": "chromium", "revision": "1200"}, {"name": "firefox", "revision": "1600"}]}))
-wheel = buf.getvalue()
+import json
+wheel = one_member_zip("playwright/driver/package/browsers.json", json.dumps({"browsers": [{"name": "chromium", "revision": "1200"}, {"name": "firefox", "revision": "1600"}]}))
 env = {"PY_PLAYWRIGHT_VERSION": "1.66.0"}
 bv.read_env = lambda: env
-bv.http_json = lambda url: {"urls": [{"filename": "playwright-1.66.0-py3-none-manylinux1_x86_64.whl", "url": "https://files.example/pw.whl"}]}
+bv.http_json = lambda url: pypi_urls(("playwright-1.66.0-py3-none-manylinux1_x86_64.whl", "https://files.example/pw.whl"))
 bv.http_bytes = lambda url: wheel
 hashed = []
 bv.sha256_of_url = lambda url: hashed.append(url) or "sha:" + url.rsplit("/", 1)[1]
