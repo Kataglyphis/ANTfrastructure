@@ -76070,5 +76070,29 @@
   "replace": "true",
   "test": "bash linux/scripts/tests/test-acl-commit-pin.sh",
   "why": "the clone wrapper must check the commit it fetched, or a moved tag builds silently"
+ },
+ {
+  "id": "python.webdav-ty-literal-minor",
+  "target": "linux/scripts/01-core/check-webdav-types.sh",
+  "find": "--python-version \"$(pinned_python_major_minor \"${core_dir}/versions.env\")\"",
+  "replace": "--python-version 3.14",
+  "test": "bash linux/scripts/tests/test-webdav-types.sh",
+  "why": "the WebDAV type gate checks against the versions.env Python, not a literal minor"
+ },
+ {
+  "id": "python.static-uv-literal-minor",
+  "target": "linux/scripts/python-static.sh",
+  "find": "--locked --python \"$(pinned_python_major_minor \"$SCRIPT_DIR/01-core/versions.env\")\"",
+  "replace": "--locked --python 3.14",
+  "test": "bash linux/scripts/tests/test-python-static.sh",
+  "why": "the static Python gate syncs its environment with the versions.env minor, not a literal"
+ },
+ {
+  "id": "python.report-uv-literal-minor",
+  "target": "linux/scripts/quality_report_tree.py",
+  "find": "return re.search(r\"^PYTHON_VERSION=(\\d+\\.\\d+)\\.\", f.read(), re.M).group(1)",
+  "replace": "return \"3.14\"",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "the report's uv count reads the versions.env minor, not a literal"
  }
 ]
