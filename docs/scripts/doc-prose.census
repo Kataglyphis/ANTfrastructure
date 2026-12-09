@@ -84,10 +84,10 @@ docs/data-repositories.md | avg-sentence | 18.9
 docs/data-repositories.md | long-share | 10.5
 docs/data-repositories.md | ids-per-k | 7.4
 docs/data-repositories.md | bold-per-k | 13.9
-docs/dependency-updates.md | avg-sentence | 20.3
-docs/dependency-updates.md | long-share | 17.7
-docs/dependency-updates.md | ids-per-k | 3.6
-docs/dependency-updates.md | bold-per-k | 12.6
+docs/dependency-updates.md | avg-sentence | 12.2
+docs/dependency-updates.md | long-share | 6.6
+docs/dependency-updates.md | ids-per-k | 3.0
+docs/dependency-updates.md | bold-per-k | 5.0
 docs/docs-sites.md | avg-sentence | 14.7
 docs/docs-sites.md | long-share | 6.2
 docs/docs-sites.md | ids-per-k | 1.6
