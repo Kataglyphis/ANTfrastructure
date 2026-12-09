@@ -5,17 +5,16 @@
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSourceOffer.Build.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'WindowsSourceOffer.Fixture.psm1') -Force -DisableNameChecking
 
-BeforeAll {
-    function script:Invoke-WithSourceOffer([scriptblock]$Body) {
-        Invoke-InTestDir { param($dir)
-            $offer = New-SourceOfferFixture -Dir $dir
-            & $Body $offer $offer.Root $dir
-        }
+# TestHarness has no BeforeAll: a helper inside one never loads and the suite counts 0 tests.
+function script:Invoke-WithSourceOffer([scriptblock]$Body) {
+    Invoke-InTestDir { param($dir)
+        $offer = New-SourceOfferFixture -Dir $dir
+        & $Body $offer $offer.Root $dir
     }
+}
 
-    function script:Assert-IntactOffer([string]$Root, [string]$Because) {
-        Assert-Equal 0 @(Get-NativeSourceOfferFinding -Root $Root -Owner 'ffmpeg' -RequiredFile 'bin\avcodec-63.dll').Count $Because
-    }
+function script:Assert-IntactOffer([string]$Root, [string]$Because) {
+    Assert-Equal 0 @(Get-NativeSourceOfferFinding -Root $Root -Owner 'ffmpeg' -RequiredFile 'bin\avcodec-63.dll').Count $Because
 }
 
 Describe 'Publish-NativeSourceOffer: texts, sources and a manifest beside the binaries' {
