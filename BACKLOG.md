@@ -2727,7 +2727,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON136 — the GPU images ship TensorRT's runtime files only** [M, ★★]. Owner decision
       2026-10-21 ("Rausnehmen"). The Linux nvidia and rocm chains ran on 2026-10-28/29 with the gates in the revision
       (`check-gpu-runtime.sh:135`, `deepstream-verify.sh:155`). The owner's actions are done (tags deleted 2026-11-24). Left:
-      - Windows `-Gpu` without a staged zip (owner decision 2026-12-08), not yet read on `:winamd64-nvidia` `b472f91b…` (revision
+      - Windows `-Gpu` with a zip staged in `windows/downloads/`, not yet read on `:winamd64-nvidia` `b472f91b…` (revision
         0aef805d): `Copy-TensorrtRuntime.ps1`'s `ships 11 runtime DLLs` line, `bk-windows-tensorrt-sdk-nvidia` tagged, the
         ORT RUN's `TensorRT detected at C:\tensorrt-sdk\current`, and the smoke's `TensorRT ships only its runtime DLLs`
         and `ORT TensorRT EP finds every TensorRT DLL it loads` passing with `cuda=1 trt=1`; zip-less, both pass on the
@@ -3002,7 +3002,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       Windows (`Get-OrtSourceFallbackRepoUrl`, passed by the driver) and, for ORT, in `Test-PatchesApplyClean.ps1`.
       Left: (1) done 2026-12-08, on the owner's request. The three repositories are public and hold the pinned
       commits. `Kataglyphis/onnxruntime-genai` has tag `v0.19.0` at its pin. `Kataglyphis/onnxruntime` has
-      `v1.31.1` at `6af1a932`: that tag was created by hand as a name for the pin; the owner kept it (2026-12-08).
+      `v1.31.1` at `6af1a932`: that tag was created by hand as a name for the pin; the owner kept it.
       Without it, every ORT source fetch first retried the tag clone three times, 10 s apart. (2) Open: the sync
       job that keeps the mirrors current is not set up ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)).
       (3) A chain and a `patch-drift` run that log `verified from https://github.com/Kataglyphis/…`.
