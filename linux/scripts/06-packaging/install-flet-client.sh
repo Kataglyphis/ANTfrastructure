@@ -12,14 +12,31 @@ FC_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${FC_LOCK:=${FC_HERE}/flet-client.pubspec.lock}"
 : "${TEST_RUNTIMES_CACHE_DIR:=}"
 : "${RUNTIME_UID:=1001}"
+# The riscv64 engine store the flutter stage publishes; Google hosts no riscv64 artifacts (CON70).
+: "${FLET_ENGINE_STORE_ROOT:=/opt/flutter-engine}"
+
+# The pinned riscv64 engine's archives, under the store's flutter_infra_release/flutter/<pin>.
+fc_engine_store() { printf '%s' "${FLET_ENGINE_STORE_ROOT}/flutter_infra_release/flutter/${FLUTTER_RISCV64_MAIN_COMMIT:-}"; }
 
 # <arch>: why this image gets no client, or nothing when it gets one.
 fc_off_reason() {
-  if [ "$1" = riscv64 ]; then
-    echo "Flutter publishes no riscv64 engine (CON70)"
+  if [ "$1" = riscv64 ] && [ ! -f "$(fc_engine_store)/dart-sdk-linux-riscv64.zip" ]; then
+    echo "no riscv64 Flutter engine at $(fc_engine_store) (CON70)"
   elif [ ! -x "${FLUTTER_ROOT}/bin/flutter" ]; then
     echo "this image ships no Flutter at ${FLUTTER_ROOT}"
   fi
+}
+
+# <work> <arch>: fc_build with the riscv64 store served on loopback as the flutter tool's storage mirror, for that one build.
+fc_with_engine() {
+  local port
+  [ -n "${FLUTTER_RISCV64_MAIN_COMMIT:-}" ] || { echo "ERROR: no riscv64 engine pin" >&2; return 1; }
+  # Picked here, so the export can name the URL before the mirror binds it.
+  port="$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+  (
+    export FLUTTER_STORAGE_BASE_URL="http://127.0.0.1:${port}" FLUTTER_PREBUILT_ENGINE_VERSION="${FLUTTER_RISCV64_MAIN_COMMIT}"
+    python3 -I "${FC_HERE}/flet-engine-mirror.py" "${port}" "${FLET_ENGINE_STORE_ROOT}" -- bash "${FC_HERE}/install-flet-client.sh" build "$@"
+  )
 }
 
 # Both trees exist on every arch, so the image ENV never names a missing path.
@@ -123,6 +140,10 @@ main() {
     fc_relock "${2:?relock needs an output path}"
     return 0
   fi
+  if [ "${1:-}" = build ]; then
+    fc_build "${2:?build needs a work dir}" "${3:?build needs an arch}"
+    return 0
+  fi
   arch="${FC_ARCH:-$(dpkg --print-architecture)}"
   off="$(fc_off_reason "${arch}")"
   if [ -n "${off}" ]; then
@@ -132,7 +153,11 @@ main() {
   fi
   work="$(mktemp -d)"
   fc_source "${work}"
-  fc_build "${work}" "${arch}"
+  if [ "${arch}" = riscv64 ]; then
+    fc_with_engine "${work}" "${arch}"
+  else
+    fc_build "${work}" "${arch}"
+  fi
   rm -rf "${work:?}"
   # flutter fetched the Linux and web engine artifacts as root into the tree uid 1001 must own.
   find "${FLUTTER_ROOT}" ! -user "${RUNTIME_UID}" -exec chown -h "${RUNTIME_UID}:${RUNTIME_UID}" {} +

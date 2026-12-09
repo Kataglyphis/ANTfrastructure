@@ -893,7 +893,7 @@ Its actions are cached on the host's dufs
     `litert_workspace.bzl`.
 - **No floating fetch.** `@litert_prebuilts`, upstream's `latest` zip, is overridden with a local
   repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is a prebuilt binary from the
-  pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`), checked against
+  pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`, a cp314 wheel: an open exception to the 3.15 pin), checked against
   `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256`. `OPENVINO_NATIVE_DIR` names an empty directory, so
   the unhashed OpenVINO nightly is never downloaded (744 MB, probe P5b). Patch `001` drops the two
   OpenVINO plugins, which the wheel cannot ship. Every other external comes from upstream's
