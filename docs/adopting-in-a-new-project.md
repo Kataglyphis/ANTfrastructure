@@ -842,7 +842,7 @@ repository's internals, and stay hub-only.
 
 Every gate the hub runs over itself has a consumer-facing half; a consumer wires the items below
 and gets all of it. The lanes below are required. The
-[consumer lanes](code-quality-tooling.md#consumer-lanes-consumer-lanes) gate fails a repository
+[consumer lanes](shell-and-container-gates.md#consumer-lanes-consumer-lanes) gate fails a repository
 that does not call one its tree needs:
 
 1. **The shared-asset manifest.** `.antfrastructure-shared.manifest` at the consumer root declares

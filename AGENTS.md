@@ -467,7 +467,7 @@ Rules link their pages.
   and never `curl | sh`. Two named exceptions: a git source pinned by its full commit (`<NAME>_COMMIT`,
   checked after checkout, [rule](docs/dependency-updates.md#version-bumping-as-agentsmd-carried-it)), and the
   riscv64 Flutter engine ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
-- Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`.
+- Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`, except Android, which ships as the `:latest-android` add-on ([tag naming](docs/overview.md#tag-naming)).
 - Read the call site before you escalate a miss from `install_target_packages`: a guarded miss is
   information, an unguarded one a missing library.
 - Our source-built prefixes must win the include path: put `-I${PREFIX}/include` ahead of the
@@ -476,7 +476,7 @@ Rules link their pages.
   `CUDA_ARCHITECTURES`
   ([§ NVIDIA on arm64 (SBSA)](docs/linux-accelerator-images.md#nvidia-on-arm64-sbsa-one-image-for-servers-and-jetson)).
 - Never give one nerdctl build two `oci-layout://` contexts
-  ([failure-modes.md](docs/failure-modes.md#a-no-push-wrapper-build-cannot-find-its-own-android-image)).
+  ([failure-modes.md](docs/linux-cross-failures.md#a-no-push-wrapper-build-cannot-find-its-own-android-image)).
 - riscv64 builds `onnxruntime-genai` itself; never re-add an arch guard.
 - riscv64 cross probes read only target pkg-config metadata; keep the native `PKG_CONFIG_PATH`
   out of `riscv64_cross_env`.
@@ -503,7 +503,7 @@ Rules link their pages.
 - `CHROME_EXECUTABLE` names the `/usr/local/bin/chrome` wrapper, never the binary
   ([§ Browser tests](docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing)).
 - Nothing under `/opt` or `/usr/local` may need `libunwind.so.8`
-  ([failure-modes.md](docs/failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind)).
+  ([failure-modes.md](docs/linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind)).
 - ONNX Runtime has exactly one source on both lanes, the chain build, and every EP that has a
   plugin is the plugin ([§ The rules on Linux](docs/onnxruntime-single-source.md#the-rules-on-linux);
   Windows: [windows-build-invariants.md](docs/windows-build-invariants.md#onnx-runtime-has-exactly-one-source-the-chain-owner-rule-2026-09-23)).
@@ -589,9 +589,6 @@ The rules; the mechanism is documented once in
   branch tip for local work, fast-forward only, third-party submodules included unless
   `--owned-only`, and commits no gitlink:
   [`adopting-in-a-new-project.md` § Putting every checkout on its branch](docs/adopting-in-a-new-project.md#putting-every-checkout-on-its-branch).
-
-What `--platform=local` cannot do, why `--enabled-managers` is not enough, which git must run the
-apply half, and what a stale lockfile does: [`dependency-updates.md`](docs/dependency-updates.md).
 
 ## Common Failure Modes
 

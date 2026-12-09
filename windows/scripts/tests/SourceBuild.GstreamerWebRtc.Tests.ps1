@@ -127,13 +127,24 @@ Describe 'Get-GstRustCargoPlan' {
         Assert-Equal 'C:\t\aarch64-pc-windows-msvc\release\gstrswebrtc.dll' @($plan.Dlls)[0].Path
     }
 
-    It 'sets no RUSTC_WRAPPER: measured without gain, and cc-rs would wrap meson''s shim in it' {
+    It 'sets no RUSTC_WRAPPER unless the caller passes one' {
         foreach ($arch in 'amd64', 'arm64') {
             $plan = Get-GstRustCargoPlan -Plugin @(Get-RequiredGstPlugin -Arch $arch) -Arch $arch -TargetDir 'C:\t' -PkgConfigDir 'C:\p'
             Assert-False ($plan.Env.Contains('RUSTC_WRAPPER')) "no wrapper on $arch"
         }
     }
 
+    It 'wraps cargo in the cache wrapper with the real clang-cl as CC and CXX, as the other Rust builds are (owner 2026-12-09)' {
+        $plan = Get-GstRustCargoPlan -Plugin $contract -Arch 'amd64' -TargetDir 't' -PkgConfigDir 'p' -RustcWrapper 'C:\sccache.exe' -ClangCl 'C:\llvm\bin\clang-cl.exe'
+        Assert-Equal 'C:\sccache.exe' $plan.Env['RUSTC_WRAPPER']
+        Assert-Equal 'C:\llvm\bin\clang-cl.exe' $plan.Env['CC'] 'never meson''s shim'
+        Assert-Equal 'C:\llvm\bin\clang-cl.exe' $plan.Env['CXX']
+        Assert-Equal '0' $plan.Env['CARGO_INCREMENTAL']
+        Assert-Equal 6 $plan.Env.Count 'the wrapper adds four names to the native pair'
+    }
+    It 'refuses a wrapper without the real clang-cl, so CC never falls back to the shim' {
+        Assert-Throws { Get-GstRustCargoPlan -Plugin $contract -TargetDir 't' -PkgConfigDir 'p' -RustcWrapper 'C:\sccache.exe' } -MessagePattern 'real clang-cl'
+    }
     It 'refuses a contract without cargo entries, so the step cannot pass by building nothing' {
         $cOnly = @($contract | Where-Object { $_.Detection -ne 'cargo' })
         Assert-Throws { Get-GstRustCargoPlan -Plugin $cOnly -TargetDir 'C:\t' -PkgConfigDir 'C:\p' } -MessagePattern 'nothing to build'

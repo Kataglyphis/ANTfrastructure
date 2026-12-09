@@ -146,7 +146,7 @@ rewording: relative links are re-based on this directory.
   (`COMMENT_SIZE_LIMIT`). Heredocs, here-strings and multi-line strings are data; licence headers,
   tool directives and `///` / `//!` / `/** */` API docs are exempt. The 32 blocks it still finds
   (the guard hooks, CMake function docs, help texts, scripts inside strings) are frozen in
-  `comment-size.allow` ([`code-quality-tooling.md`](code-quality-tooling.md#comment-size-comment-size)).
+  `comment-size.allow` ([`code-quality-tooling.md`](size-and-complexity-gates.md#comment-size-comment-size)).
 - **What leaned on comments.** `test-cuda-cross-sbsa.sh` sliced the script at a comment and now
   slices at `cuda_cross_packages()`. The gate registry credits a mutation by the target naming
   its gate, so `lint-root.sh`, `lint-workflows.sh` and `linux-x64.yml` keep one line naming
@@ -2410,7 +2410,7 @@ branches and the index stayed untouched.
   none reaches a gate. Mutation `mutations.push-clears-git-env` turns the `unset` into a
   no-op, and the test goes red.
 - Recovery and the symptom text:
-  [`docs/failure-modes.md`](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense).
+  [`docs/failure-modes.md`](linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense).
 
 **The shellcheck warning ratchet never graded a file on a Windows host.** Two bugs:
 - A bare `bash` in `subprocess` resolves to System32's WSL launcher before PATH. That

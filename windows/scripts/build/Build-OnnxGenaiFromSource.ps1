@@ -149,6 +149,11 @@ function Get-GenaiRustWrapper($Sccache) {
     return ''
 }
 
+# The lane's Rust floor, target-scoped: an arm64 lane has none and sets nothing (CON265).
+function Set-GenaiRustFloor($genaiRustFlagsVar, $genaiRustFloor) {
+    if ($genaiRustFloor) { [Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFloor) }
+}
+
 # Cross only: the image's rustup holds the host std, and the cached manifest names the target's; a missing target fails the stage.
 function Install-GenaiRustTarget {
     param([Parameter(Mandatory)][string]$TargetArch, [Parameter(Mandatory)][string]$AssetRoot)
@@ -513,6 +518,11 @@ $genaiCargoHomeBefore = $env:CARGO_HOME
 $genaiRustWrapperBefore = $env:RUSTC_WRAPPER
 $env:CARGO_HOME = Join-Path $SourceDir 'cargo-home'
 $env:RUSTC_WRAPPER = Get-GenaiRustWrapper -Sccache (Get-SourceBuildSccache)
+# llguidance links into the shipped GenAI DLL, so its crates take the lane's Rust floor, target-scoped as gst-plugins-rs does (CON265).
+$genaiRustFlagsVar = "CARGO_TARGET_$((Get-RustTargetTriple -Arch $genaiTargetArch).ToUpperInvariant() -replace '-', '_')_RUSTFLAGS"
+$genaiRustFlagsBefore = [Environment]::GetEnvironmentVariable($genaiRustFlagsVar)
+$genaiRustFloor = Get-WindowsTargetRustFlags -Arch $genaiTargetArch
+Set-GenaiRustFloor $genaiRustFlagsVar $genaiRustFloor
 
 $genaiOrtRoot = Join-Path $InstallDir 'lib\onnxruntime-source'
 $genaiOrtHome = New-GenaiOrtHome -OrtRoot $genaiOrtRoot -ShimRoot (Join-Path $SourceDir 'ort-home')
@@ -575,6 +585,7 @@ Assert-ChainOrtOnly -Consumer 'genai' -OrtRoot $genaiOrtRoot -TreeRoot $SourceDi
 
 $env:CARGO_HOME = $genaiCargoHomeBefore
 $env:RUSTC_WRAPPER = $genaiRustWrapperBefore
+[Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFlagsBefore)
 Remove-SourceBuildTree -Path $SourceDir
 
 Write-Host '=== ONNX Runtime GenAI source build completed ==='

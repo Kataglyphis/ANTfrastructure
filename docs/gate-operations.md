@@ -173,7 +173,7 @@ base is public and pinned; this avoids a Windows credential helper inherited fro
 the user's Docker configuration. Select the native Linux CLI and wait for the
 existing rootless daemon to become ready. Preserve the user's authentication and
 context files. A hanging preparatory pull is not a started preflight; retain its
-failure before a fresh invocation ([observed failure](failure-modes.md#error-getting-credentials---err-exit-status-1)).
+failure before a fresh invocation ([observed failure](windows-failures.md#error-getting-credentials---err-exit-status-1)).
 
 ```bash
 python3 linux/scripts/watch-build-units.py --unit rebuild-sequence-37.service \
@@ -239,7 +239,7 @@ retry turns a failed baseline green.
 Shell fixtures pass environment assignments as individual quoted arguments. The QNN Community
 fixture exercises plain and spaced PATH/cache/extract values with fake archive bytes. Its three
 unquoting mutations must fail the planted spaced case even on a clean Linux PATH; these checks
-do not prove a real SDK transfer or hardware inference. See [the failure](failure-modes.md#qnn-community-test-fails-with-a-spaced-path).
+do not prove a real SDK transfer or hardware inference. See [the failure](other-failures.md#qnn-community-test-fails-with-a-spaced-path).
 
 ## Where the gates run
 
@@ -838,6 +838,6 @@ Rules for the test harnesses, the lint lanes and the mutation tooling. Each item
 - Runtime dry runs start no heartbeat. A live heartbeat kills its current timer child with SIGKILL and waits for it. TERM can be lost while the timer starts, and a separate PID assignment leaves a signal window that leaks output pipes.
 - Shared Chrome cleanup is asynchronous: callers await child exit and profile cleanup. An immediate process-exit hook only kills. Cleanup failures remain fatal, and every browser finishes cleanup before one peer's failure is reported ([docs-sites.md](docs-sites.md#the-sidebar-toggle-check)). The launcher owns cleanup until it returns: endpoint/page discovery, WebSocket connection and initial DevTools failures must release the group, profile and hooks.
 - Register ownership before suite work starts. Cancellation covers pending launches and joins owned supervisors and watchdogs. Supervisors and watchdogs write to job logs, never to a caller's captured pipe. Commands append so earlier diagnostics survive. Cleanup in a signal or EXIT trap checks group disappearance without reentering Bash's `wait`. A trapped wait can hang after a watchdog timeout. Supervisors retry an interrupted command wait before recording its status, including when the child has just exited.
-- Rootless nerdctl QA for a pinned public base uses a per-run empty `DOCKER_CONFIG` and the native Linux CLI. Retain the user's authentication/context files and distinguish a failed preparatory pull from a started build ([failure](failure-modes.md#error-getting-credentials---err-exit-status-1)).
+- Rootless nerdctl QA for a pinned public base uses a per-run empty `DOCKER_CONFIG` and the native Linux CLI. Retain the user's authentication/context files and distinguish a failed preparatory pull from a started build ([failure](windows-failures.md#error-getting-credentials---err-exit-status-1)).
 - Unix mutation test commands get private `XDG_CACHE_HOME` directories, removed only after child reaping. Preserve caller `HOME`, raw statuses and the Windows environment policy. Mutation test children get closed stdin so caller input cannot stall a proof.
 - Git Bash fixtures need real symlinks. Denied creation remains a missing prerequisite.

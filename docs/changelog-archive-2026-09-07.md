@@ -580,7 +580,7 @@ assertions). Scope, as the gate's header warns: actionlint reads the config
 from the project it lints, so a consumer calling `lint-workflows.sh <root>`
 (BeschleunigerBallett does, with `github.workspace`) needs its own copy once
 it adopts the labels; this file covers ANTfrastructure alone. Registered in
-`docs/code-quality-tooling.md#workflow-lint-workflow-lint`.
+`docs/gate-history.md#workflow-lint-workflow-lint`.
 
 ## 2026-09-07 — housekeeping after the round: dupes scanner learns third_party/, two registries stop lying
 

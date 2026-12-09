@@ -74,8 +74,8 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **9500 entries**
-over **1152 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **9509 entries**
+over **1154 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -552,7 +552,7 @@ rule landed.
 ### The pre-push hook
 
 Like pre-commit, it first clears the `GIT_DIR` family git exports to hooks; the
-gate's fixtures otherwise act on this repository ([failure-modes.md](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
+gate's fixtures otherwise act on this repository ([failure-modes.md](linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
 
 The commit hook samples and CI runs everything. The push hook catches recipes that stopped
 applying. `--stale-check` runs `applicable()` over every entry without running any test.

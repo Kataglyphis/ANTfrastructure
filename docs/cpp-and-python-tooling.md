@@ -246,7 +246,7 @@ It came out of OmniAccelerANT's `pinned_artefacts_test.dart`. Test: `tests/test-
 #### The Flutter Linux unwinder order
 
 A Flutter 3.50 runner aborts at its first C++ exception unless `libgcc_s.so.1` loads before the
-engine ([the failure](failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
+engine ([the failure](linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
 Two pieces keep that order:
 
 - `kataglyphis_flutter_unwinder_first(<runner>)` from

@@ -38,7 +38,7 @@ separate tools.
   code, per CI lane and warning flag. A count that rises fails the lane. A count that falls fails
   until its row is lowered. See [gate-history.md § The warning census](gate-history.md#the-warning-census).
 - Doc-prose census: the committed prose rates of each page. It works like the warning census. See
-  [code-quality-tooling.md § Doc prose](code-quality-tooling.md#doc-prose-doc-prose).
+  [code-quality-tooling.md § Doc prose](readme-and-docs-gates.md#doc-prose-doc-prose).
 - Dead-function census: `verify_dead_functions.py --census` lists the shell functions whose "dead"
   verdict cannot be trusted. It is a watch list and always exits 0. See
   [size-and-complexity-gates.md § --census](size-and-complexity-gates.md#--census-the-per-file-pass-and-why-it-is-advisory).
@@ -138,10 +138,10 @@ Evidence that a claim holds. A page says what a check leaves open with "does not
   [local-proof-workflows.md](local-proof-workflows.md).
 - Mutation proof: evidence that a test guards something. The mutation gate breaks one guarantee,
   and the named test must then fail. See
-  [code-quality-tooling.md § The mutation gate](code-quality-tooling.md#the-mutation-gate-mutations).
+  [code-quality-tooling.md § The mutation gate](mutation-gate.md#the-mutation-gate-mutations).
 - Gate proof: a test suite or mutation that shows a preflight gate can fail. The gate registry
   needs one for every gate. See
-  [code-quality-tooling.md § Gate proof registry](code-quality-tooling.md#gate-proof-registry-gate-registry).
+  [code-quality-tooling.md § Gate proof registry](gate-reports.md#gate-proof-registry-gate-registry).
 - Local proof: a bounded run on a local build host whose command, logs and receipts are kept. Its
   drivers live in `linux/scripts/local-proof/`. See [local-proof-workflows.md](local-proof-workflows.md).
 
@@ -152,7 +152,7 @@ A limit that moves only one way.
 - Downward ratchet: a committed file freezes today's count of findings, and the count may only
   fall. A higher count fails. A lower count also fails until its row is lowered in the same commit,
   so the file always matches the tree. See
-  [code-quality-tooling.md § The allowlist contract](code-quality-tooling.md#the-allowlist-contract).
+  [code-quality-tooling.md § The allowlist contract](gate-operations.md#the-allowlist-contract).
 - `--ratchets`: the switch of `run-lint-gates.sh` that adds the measurement gates, each with its own
   freeze file in the consumer. See
   [shared-script-libraries.md § run-lint-gates.sh](shared-script-libraries.md#run-lint-gatessh--the-gates-over-a-consumer-tree-plus-the-opt-in-ratchets).

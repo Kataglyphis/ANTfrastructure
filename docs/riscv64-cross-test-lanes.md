@@ -206,7 +206,7 @@ The copy ran slower than in the probe because three jobs fetched the same blobs 
   `/usr/local/lib/onnxruntime-cpu` and the like, so a riscv64 process reading them lands on
   riscv64 files. Two variables were arch-specific until the `:latest` of 2026-10-03: the
   entrypoint sourcing LunarG's `setup-env.sh` pinned them, not the image ENV (CON48,
-  [why](failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir)). It now leaves them on
+  [why](linux-cross-failures.md#vulkan-env-names-an-arch-specific-sdk-dir)). It now leaves them on
   `/opt/vulkan/active`, so `riscv64_cross_env` no longer overrides them. An older image
   fails like this:
   - `VK_ADD_LAYER_PATH` names `/opt/vulkan/1.4.357.0/x86_64/...`. A riscv64 loader then

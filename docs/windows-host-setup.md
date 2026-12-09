@@ -418,7 +418,7 @@ git config core.longpaths true                          # deep vendored trees; h
 
 Verify: `git config core.hooksPath` prints `linux/host-config/git-hooks`;
 `git status` is clean. The hook set and what each hook runs:
-[the gate list](code-quality-tooling.md#where-the-gates-run).
+[the gate list](gate-operations.md#where-the-gates-run).
 
 ### B2. PowerShell 7 (pwsh)
 
@@ -536,7 +536,7 @@ processes (default 4), since PSScriptAnalyzer's caches break across runspaces of
 Verify: all three exit 0. Preflight's `KNOWN_SLUGS` array is the single
 source of the no-build gate list (don't enumerate it in docs — enumerations
 drift; `tests/test-preflight-slugs.sh` keeps the array honest) — see
-[the gate list](code-quality-tooling.md#where-the-gates-run).
+[the gate list](gate-operations.md#where-the-gates-run).
 
 ### B7. ripgrep, s5cmd and the Linux suites in WSL
 
@@ -786,7 +786,7 @@ both, `Test-HostSetup.ps1` checks both, and a from-base chain measured both:
   a RUN that started an sccache server reaches DONE ~30 s after its last line, not ~120 s.
 
 A RUN's tail names the missing one: ~120 s after an sccache RUN is the TIME_WAIT; ~180, ~450 and
-~2841 s are the shim. `docs/failure-modes.md` § Every RUN step reports `DONE 2841.2s` decodes them.
+~2841 s are the shim. `docs/windows-failures.md` § Every RUN step reports `DONE 2841.2s` decodes them.
 
 ### C6. `TcpTimedWaitDelay` = 30 s (REQUIRED for a chain without idle tails)
 
@@ -930,7 +930,7 @@ Run these before every chain launch (30 seconds; each one has cost a real run):
 - **Transient retries are automatic:** the driver retries the known flake
   families (ActivateLayer 0x20, hcs-temp finalize/export). On any OTHER weird
   hcsshim failure: check free disk first
-  ([`failure-modes.md`](failure-modes.md#exportlayer-0x3-spawn-flakes-exportlayer-0x70--disk-exhaustion-in-costume)).
+  ([`failure-modes.md`](windows-failures.md#exportlayer-0x3-spawn-flakes-exportlayer-0x70--disk-exhaustion-in-costume)).
 
 ### E2. Launch (non-admin)
 
@@ -1198,7 +1198,7 @@ Verify with `-ReportOnly`: the gate hash must match the live binary and the
 env line must show the knob. (The pre-2026-09-01 recipe — `microsoft/hcsshim`
 @ `81e2e01` + `local-45min-deployed.patch` — is retired: under the
 lost-notification regression the fixed 45 min taxed every RUN with 2841.2 s;
-see `docs/failure-modes.md` § "Every RUN step reports DONE 2841.2s".)
+see `docs/windows-failures.md` § "Every RUN step reports DONE 2841.2s".)
 
 **The other `Publish-ShimPatch.ps1` modes:**
 

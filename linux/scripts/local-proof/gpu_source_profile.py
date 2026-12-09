@@ -30,7 +30,7 @@ BACKEND_REPAIR_HASHES = {
     'linux/scripts/03-media/build/migraphx/stage-backend-install.py': 'fe1e27fdd1ae4e5679c9ec79f63d516d18fde2070063aa9725137cd70131e012',
     'linux/scripts/06-packaging/media-payloads.sh': '70950e1c7457e20216d38efcf4dd52f3fe95a9aafcd221d310917c53d4dd6c0a',
     'linux/Dockerfile.amd': '631090abcfb3b4d265dea81499ddd0867a4d925be58a48be0e44c6eb4a16ef91',
-    'linux/Dockerfile.package': '260716624f1d563d199ac38c2220a44d70a5692dabf6f71567889c6fbcb283b3',
+    'linux/Dockerfile.package': '5de719697af0c345eacd1cc25b3594df18f91addb4507627942097bde3578872',
 }
 RUNTIME_REPAIR_HASHES = {
     **BACKEND_REPAIR_HASHES,

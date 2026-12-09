@@ -447,6 +447,8 @@ requirements file whose hashes do not match, so the version is not moved on
 its own
 ```
 
+**Owner exception (recorded in CHANGELOG.md).** `linux/scripts/06-packaging/flet-build.requirements.txt` is the one requirements lock the sweep re-locks. `docs/scripts/flet_lock.py` runs `uv pip compile --generate-hashes --universal --python-version 3.14 --no-header --no-annotate` on `flet-cli==FLET_BUILD_VERSION`. It uses only the uv that `FLET_LOCK_UV_VERSION` pins (0.13.7), and it writes the lock only when the result verifies. Every other requirements file keeps the rule.
+
 ### What this costs
 
 **PyYAML is now required** to write a YAML manifest — a workflow, a pubspec, a
@@ -642,7 +644,7 @@ leaves behind,
 duplicate key, the raising audit, the dry-run prediction and the mtime.
 
 Each guarantee also has an entry in the [mutation
-gate](code-quality-tooling.md#the-mutation-gate-mutations) that neuters it — the
+gate](mutation-gate.md#the-mutation-gate-mutations) that neuters it — the
 exit code set back to 0, the traps removed (SIGPIPE among them), the gitlink
 snapshot skipped, the settle moved back between the two halves, the marker never
 written, the refusal that reads it deleted, the duplicate-key raise removed, the

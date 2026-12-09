@@ -9,6 +9,7 @@ EMU="${SCRIPTS}/06-packaging/install-android-emulator.sh"
 AVD="${SCRIPTS}/04-runtime/android-avd.sh"
 VENV="${SCRIPTS}/01-core/versions.env"
 PKGF="${SCRIPTS}/../Dockerfile.package"
+ADDONF="${SCRIPTS}/../Dockerfile.android-addon"
 TORCHF="${SCRIPTS}/../Dockerfile.torch"
 
 _W="$(mktemp -d)"
@@ -245,13 +246,14 @@ t_assert_eq 2 "$(t_rc env ANDROID_HOME="${_W}/avdsdk" bash "${AVD}" bogus)" "an 
 # --- image wiring ---
 _PKG_STAGE="$(sed -n '/^FROM \${PACKAGE_BASE_STAGE} AS package$/,/^FROM /p' "${PKGF}")"
 
-t_case "the package stage installs both, last, with the emulator first"
+t_case "the package stage installs Chrome last, after DeepStream; the emulator is the Android add-on's"
 _RUNS=()
 while IFS=: read -r _n _; do _RUNS+=("${_n}"); done < <(printf '%s\n' "${_PKG_STAGE}" | grep -n \
-  -e 'deepstream.sh assert-absent' -e 'install-android-emulator.sh,target' -e 'install-chrome-for-testing.sh,target')
-t_assert_eq 3 "${#_RUNS[@]}" "the DeepStream RUN and both installer RUNs are found"
+  -e 'deepstream.sh assert-absent' -e 'install-chrome-for-testing.sh,target')
+t_assert_eq 2 "${#_RUNS[@]}" "the DeepStream RUN and the Chrome RUN are found"
 t_assert_ok test "${_RUNS[0]:-0}" -lt "${_RUNS[1]:-0}"
-t_assert_ok test "${_RUNS[1]:-0}" -lt "${_RUNS[2]:-0}"
+t_assert_fails grep -q 'install-android-emulator.sh' <<< "${_PKG_STAGE}"
+t_assert_contains "$(cat "${ADDONF}")" "install-android-emulator.sh,target"
 
 t_case "CHROME_EXECUTABLE names the wrapper and is empty on riscv64"
 t_assert_contains "${_PKG_STAGE}" $'ARG CHROME_ON=${CHROME_ARCH/riscv64/}\nENV CHROME_EXECUTABLE=${CHROME_ON:+/usr/local/bin/chrome}'

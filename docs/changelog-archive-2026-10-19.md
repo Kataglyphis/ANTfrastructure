@@ -481,7 +481,7 @@ rewording: relative links are re-based on this directory.
 - **Badge and image lines are markup, not prose**, in both modes: every family README's badge
   row matched the hub's. The hub's own run scans one paragraph fewer and keeps every budget.
 - `tests/test-doc-dupes.sh` drives the mode against a fixture hub and the aggregator call; ten new
-  `doc-dupes.*` mutations prove it ([`code-quality-tooling.md`](code-quality-tooling.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
+  `doc-dupes.*` mutations prove it ([`code-quality-tooling.md`](readme-and-docs-gates.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
   No consumer is seeded yet; on 2026-10-19 nine of the twelve family repositories had a finding, 23 in all.
 
 ## 2026-10-19 — the hub stops restating its neighbours, and one wrong credit
@@ -567,7 +567,7 @@ Each was written out in one or more consumers; the hub now owns it and the consu
   and `run-lint-gates.sh` runs it over every consumer, so `lint-gates.yml` and the consumers'
   pre-commit hook enforce it. `tests/test-readme-length.sh` drives both halves; five
   `readme-length.*` mutations prove the limit, the unterminated last line, the missing file and
-  the consumer wiring ([`code-quality-tooling.md` § README length](code-quality-tooling.md#readme-length-readme-length)).
+  the consumer wiring ([`code-quality-tooling.md` § README length](readme-and-docs-gates.md#readme-length-readme-length)).
 - **The hub's README is 100 lines, down from 103**: the failure-modes pointer already in the
   documentation table left the quick start, and two paragraphs were rewrapped. Every consumer
   README was at most 89 lines when the gate went in.
