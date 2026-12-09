@@ -2972,6 +2972,7 @@ The helper to use for each recurring job in the build scripts, instead of a loca
 | Architecture list resolution | `artifact-common.sh` → `resolve_arch_list()`. Normalizes `TARGET_ARCHES` from the canonical name + aliases with fallback; use it instead of 4-level fallback chains. |
 | Dry-run guard | `build-helpers.sh` → `is_dry_run()`, `_bool_truthy()`, instead of `[ "${DRY_RUN:-0}" -eq 1 ]`. |
 | Module loading | `modules.sh` → `source_modules_framework()`, the bootstrap for sourcing 01-core. |
+| Pinned Python | `01-core/pinned-python.sh` → `resolve_pinned_python <versions.env>` returns the interpreter at the `PYTHON_VERSION` minor, never an older one; `pinned_python_major_minor` reads the pin. |
 | Media bootstrap | `03-media/core/common.sh` → `media_common_init <script_dir>`: the one entry that sources the 01-core module framework; every media build script sources it instead of copying a preamble block. (The old `media_build_preamble_init` alias is gone: zero callers, no definition.) |
 | Media file selection | `03-media/core/common.sh` → `_media_first_existing_file <caller-slot> <argc> <argv...> <candidates...>`; callers keep their own `source` command so dynamic bindings stay visible. |
 | CC validation | `validate-compilers.sh` → `_validate_cc_target()` (dumpmachine/ELF/cc1/link smoke). |

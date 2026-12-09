@@ -174,7 +174,7 @@ annotated. The code now carries a pointer to this page.
 IREE (iree.dev) compiler + runtime wheels — REQUIRED on every arch (see main()).
 
 PyPI ships iree-base-{compiler,runtime} cp312-abi3 wheels for x86_64+aarch64
-only; riscv64 has none, and we need version-specific cp314 everywhere, so we
+only; riscv64 has none, and we need version-specific cp315 everywhere, so we
 source-build both wheels here. IREE cross-builds in two stages
 (https://iree.dev/building-from-source/riscv/):
 1. a HOST build producing the tools referenced via IREE_HOST_BIN_DIR, and
