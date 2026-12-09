@@ -2098,7 +2098,7 @@ healthy. The drain now ends with `sccache_s3_check`, and its last line is one of
 | `sccache-s3-check\| no compiles in this RUN; nothing to check` | The server saw no compile request | 0 |
 | `sccache-s3-check\| no S3 level configured for this RUN; disk only` | No complete secret in the RUN | 0 |
 | `sccache-s3-check\| no S3 level in this RUN (<endpoint> takes no TCP connection from this RUN); disk only` | The RUN's own probe left the level out | 0 |
-| `sccache-s3-check\| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)` | A configured level was not used | 1 |
+| `sccache-s3-check\| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3=off on the host leaves the S3 level out)` | A configured level was not used | 1 |
 
 The reasons, the same on both lanes:
 
@@ -2124,12 +2124,10 @@ compile, leaves no state; the secret then decides, and its stats must show the l
 level 0's misses, not with the request count: a warm level 0 never asks level 1, so a RUN that hit
 every object on disk passes with zero level-1 reads.
 
-**The opt-out.** `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` (or `off`, `false`, `no`) prints the same reason
-as `sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): …` and exits 0. A BuildKit RUN sees
-no host environment, so the drain also reads the knob as a line of its secret: add
-`KATAGLYPHIS_SCCACHE_S3_ENFORCE=0` to the host's `sccache-s3.env`. On Windows the driver passes the
-host setting as its own secret to every sccache RUN. A secret is no cache key, so the opt-out re-keys
-nothing. The default is to enforce.
+**The one opt-out.** `KATAGLYPHIS_SCCACHE_S3=off` (or `0`, `false`, `no`) on the host leaves the S3
+level out of every RUN, so the check has no level to fail. No other setting turns a failure into a
+warning. The Linux host driver sends no S3 secret for it; on Windows `Initialize-BkSccache` leaves
+the endpoint empty.
 
 **What it does not cover.** Uploads still pending when `SCCACHE_S3_DRAIN_TIMEOUT` runs out only warn,
 as before. Read errors on level 1 count as misses in sccache's stats, so a bucket that fails every

@@ -167,14 +167,14 @@ out="$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" _drain '{"stats":{"compile_reques
 t_assert_contains "${out}" "sccache-s3-check| no S3 level configured for this RUN; disk only"
 t_assert_contains "${out}" "rc=0"
 
-t_case "S3 check: KATAGLYPHIS_SCCACHE_S3_ENFORCE=0, from the environment or the secret, turns the failure into a warning"
+t_case "S3 check: a former opt-out, in the environment or the secret, leaves the failure a failure"
 out="$(KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 _check '{"stats":{"compile_requests":9,"multi_level":null}}')"
-t_assert_contains "${out}" "sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): the server reports no per-level stats"
-t_assert_contains "${out}" "rc=0"
+t_assert_contains "${out}" "sccache-s3-check| FAIL: the server reports no per-level stats"
+t_assert_contains "${out}" "rc=1" "KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 is no opt-out"
 _secret "${FULL[@]}" KATAGLYPHIS_SCCACHE_S3_ENFORCE=off
 out="$(rm -f "${STATE}"; SCCACHE_S3_SECRET_FILE="${WORK}/secret" _drain '{"stats":{"compile_requests":9,"multi_level":null}}'; echo "rc=$?")"
-t_assert_contains "${out}" "WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0)" "the secret is how the knob reaches a BuildKit RUN"
-t_assert_contains "${out}" "rc=0"
+t_assert_contains "${out}" "sccache-s3-check| FAIL: the server reports no per-level stats" "a secret line names no opt-out either"
+t_assert_contains "${out}" "rc=1"
 
 t_case "S3 check: write failures the re-upload cannot recover fail a configured RUN"
 out="$(SCCACHE_S3_PROBE_TRIES=1 SCCACHE_ERROR_LOG="${WORK}/none.log" _check "{\"stats\":{\"compile_requests\":9,\"multi_level\":[$(lv 'L0 (disk)' 0 3 3 0),$(lv 'L1 (s3)' 0 3 1 2)]}}" s3)"

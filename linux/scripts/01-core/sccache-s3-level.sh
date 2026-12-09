@@ -331,14 +331,6 @@ sccache_s3_drain() {
   sccache_s3_check "${state}" "${server}" "${left}"
 }
 
-# 0 unless KATAGLYPHIS_SCCACHE_S3_ENFORCE, from the RUN's environment or else a line of its secret, turns the S3 check into a warning.
-_sccache_s3_enforced() {
-  local value="${KATAGLYPHIS_SCCACHE_S3_ENFORCE:-}"
-  [ -n "${value}" ] || value="$(sed -n 's/^KATAGLYPHIS_SCCACHE_S3_ENFORCE=//p' "${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" 2>/dev/null | tail -n 1)"
-  case "${value}" in 0|off|false|no) return 1 ;; esac
-  return 0
-}
-
 # Reads the server's raw JSON stats: "idle" without compiles, "ok <tally>", or "fail <reason>"; the same verdict as Windows' Get-SccacheS3Verdict.
 _sccache_s3_verdict() {
   local json
@@ -404,12 +396,8 @@ sccache_s3_check() {
       fi
       problem="${left} write(s) to the S3 level failed and the re-upload did not recover them all" ;;
   esac
-  if _sccache_s3_enforced; then
-    printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)\n' "${problem}" >&2
-    return 1
-  fi
-  printf 'sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): %s\n' "${problem}" >&2
-  return 0
+  printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3=off on the host leaves the S3 level out)\n' "${problem}" >&2
+  return 1
 }
 
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
