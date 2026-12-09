@@ -53,6 +53,8 @@
 
 ## 2026-12-09 — The GPU pins, the header-discovery locale, the CON263 load limit, and a lint fix
 
+- CON307: `normalize-ort-run-paths.sh` is the packaging pass that drops the empty run path entries of ORT's libraries once, as the last RUN of `Dockerfile.torch`'s final stage (owner decision of 2026-12-09). Local proof on copies of the amd64 `:latest`: the run-path gate fails 2 (the GenAI copies) instead of 6. The chain proof and the G1 stamp decision stay open (BACKLOG CON307).
+
 - The gate scripts take the Python minor from `versions.env` (`PYTHON_VERSION`) and name no other: `preflight.sh` refuses an older interpreter instead of falling back to it, and the quality environment syncs to the pin.
 - The pin change had left two preflight suites red: `test-python-ci-defaults.sh` extracted the old block, and `cross-build-verification.md` cited its old lines. Both follow the new block now (`preflight.sh:30-51`).
 - The repair pins for `Dockerfile.amd` and `Dockerfile.package` follow the CON256 change, as the owner approved. The gpu-source-profile suites and their 17 mutants pass.

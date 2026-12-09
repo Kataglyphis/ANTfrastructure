@@ -1990,8 +1990,21 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       runtime smoke's `check_ort_run_paths` refuses a relative or empty entry on every library under
       `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages. On `abb3030d` (arm64) it fails four
       entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only `$ORIGIN` or nothing.
-      Left: the next chain's `:latest` passes it on all three arches. `:latest-nvidia` and `:latest-rocm` were not
-      probed, so a CUDA or ROCm library with such an entry would first show in their runtime smoke.
+      Probed 2026-12-09 on the amd64 platform of that index (the gate's own function, run through `nerdctl run`):
+      six entries fail. The two GenAI copies are the ones the 2026-11-28 fix clears. Four are ORT's own libraries,
+      `libonnxruntime.so.1.31.1` and `libonnxruntime_providers_dnnl.so`, in `/usr/local/lib/onnxruntime-cpu/lib` and
+      the venv's `onnxruntime/capi`. Their `$ORIGIN:<oneDNN build dir>:` ends in an empty entry, and no fix reaches
+      them. `:latest-rocm` (built 2026-11-27) fails seven, adding `libmigraphx-ep.so`.
+      **Left:** (1) the packaging pass is in source 2026-12-09, one pass as the owner decided, not one per build step:
+      `normalize-ort-run-paths.sh`, the last RUN of `Dockerfile.torch`'s final stage, over the gate's roots
+      (`/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*`). It drops empty entries from ORT's libraries
+      only, keeps RPATH or RUNPATH, and is idempotent. Local proof on copies of amd64 `:latest`: the gate fails 2
+      (the GenAI copies) instead of 6, and the two DNNL copies stop loading `libdnnl.so.3` from the working directory.
+      Two owner decisions before the chain: the pass rewrites the chain core `libonnxruntime.so.1.31.1`, so the four
+      consumer stamps that name its sha (opencv, gstreamer, ffmpeg, genai) fail the G1 census (SHIPPED-TRUTH E); and
+      `libdnnl.so.3` is absent from the image, so the DNNL EP stays `not found` in `ldd` with or without this pass.
+      (2) Prove on the next chain's `:latest` on all three arches and on `:latest-nvidia`, which was not probed. The
+      local arm64 and riscv64 tags of 2026-12-05 include the fix, but they cannot run here (no binfmt).
 - [ ] **CON306 — receipts for the CPU and JSEP web builds; prove them on a media build** [S, ★★]. In source since
       2026-12-07: `40-build-wasm.sh` records the CPU and JSEP passes in the schema 3 `ort-webgpu-wasm.json` (flags,
       CMake cache hash, wasm and loader, no factory probe), the proof and the cache seal require both, and
