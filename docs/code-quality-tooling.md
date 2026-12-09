@@ -182,7 +182,7 @@ base is public and pinned; this avoids a Windows credential helper inherited fro
 the user's Docker configuration. Select the native Linux CLI and wait for the
 existing rootless daemon to become ready. Preserve the user's authentication and
 context files. A hanging preparatory pull is not a started preflight; retain its
-failure before a fresh invocation ([observed failure](failure-modes.md#error-getting-credentials---err-exit-status-1)).
+failure before a fresh invocation ([observed failure](windows-failures.md#error-getting-credentials---err-exit-status-1)).
 
 ```bash
 python3 linux/scripts/watch-build-units.py --unit rebuild-sequence-37.service \
@@ -248,7 +248,7 @@ retry turns a failed baseline green.
 Shell fixtures pass environment assignments as individual quoted arguments. The QNN Community
 fixture exercises plain and spaced PATH/cache/extract values with fake archive bytes. Its three
 unquoting mutations must fail the planted spaced case even on a clean Linux PATH; these checks
-do not prove a real SDK transfer or hardware inference. See [the failure](failure-modes.md#qnn-community-test-fails-with-a-spaced-path).
+do not prove a real SDK transfer or hardware inference. See [the failure](other-failures.md#qnn-community-test-fails-with-a-spaced-path).
 
 ## C++ formatters and linters (clang-format, clang-tidy, cmake-format)
 
@@ -513,7 +513,7 @@ It came out of OmniAccelerANT's `pinned_artefacts_test.dart`. Test: `tests/test-
 #### The Flutter Linux unwinder order
 
 A Flutter 3.50 runner aborts at its first C++ exception unless `libgcc_s.so.1` loads before the
-engine ([the failure](failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
+engine ([the failure](linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
 Two pieces keep that order:
 
 - `kataglyphis_flutter_unwinder_first(<runner>)` from
@@ -1361,7 +1361,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **9500 entries** over **1152 distinct test commands**; both digits are
+manifest holds **9509 entries** over **1154 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -1842,7 +1842,7 @@ the rule landed (2026-09-03).
 ### The pre-push hook
 
 Like pre-commit, it first clears the `GIT_DIR` family git exports to hooks; the
-gate's fixtures otherwise act on this repository ([failure-modes.md](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
+gate's fixtures otherwise act on this repository ([failure-modes.md](linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
 
 The commit hook samples and CI runs everything. The push hook catches recipes that stopped
 applying: `--stale-check` runs `applicable()` over every entry and runs no test, so it costs one
@@ -3559,7 +3559,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1222 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1234 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
@@ -5074,7 +5074,7 @@ ELF stripping has one [shared leaf](shared-script-libraries.md#elf-stripping-in-
 for media, minimal toolchain setup and GCC. Selection policies remain at their callers.
 
 Windows source patchers share file reads and write/no-change verdicts. Their
-[file-content assertion](windows-builds.md#source-patch-policy) checks the written
+[file-content assertion](windows-sources-and-smoke.md#source-patch-policy) checks the written
 source; OpenCV's ARM postconditions retain separate predicates and diagnostics.
 Source-patch fixtures pass before and after extraction. Mutations disabling writes,
 required-file checks, remaining-pattern checks and content-verdict rejection must
@@ -5101,7 +5101,7 @@ pair exemption is removed. See the [project environment contract](shared-script-
 for hook precedence, optional Git configuration and fixture coverage.
 
 Windows structural suites also share command queries and static parameter binding
-in the [AST harness](windows-builds.md#structural-test-ast-helpers). Moving their
+in the [AST harness](windows-script-reference.md#structural-test-ast-helpers). Moving their
 parsing to that harness rejects malformed source before declaration checks.
 SIMD and MLAS facts now use the existing per-target record; global and dispatched
 kernel settings remain distinct. Tests keep independent flag literals and verify
@@ -5111,7 +5111,7 @@ budget reductions.
 
 Windows archive, ORT index, Flutter and sccache probe refactors retain caller
 policies while sharing their repeated lifecycle. Python CI test drivers share
-transport and fake-tool fixtures. Their [contracts and coverage limits](windows-builds.md#shared-windows-behavior)
+transport and fake-tool fixtures. Their [contracts and coverage limits](windows-sources-and-smoke.md#shared-windows-behavior)
 separate stubbed regressions from image-build and runtime validation. Existing
 exceptions shrink to the measured remainder; no threshold or scope changes apply.
 
@@ -5121,7 +5121,7 @@ and consumer helpers. Scoped function fakes, call state, fixture trees and AST
 ancestry also use the harness. Existing suites retain their independent inputs
 and expected results. Cold nested imports check visibility, and deliberate faults
 check failed exits, empty artifacts, cleanup, counters and guards. The
-[Windows helper contract](windows-builds.md#shared-windows-behavior) lists companion
+[Windows helper contract](windows-sources-and-smoke.md#shared-windows-behavior) lists companion
 requirements and the limits of stubbed coverage. Resolved rows are removed and
 remaining budgets follow measured reductions; no exceptions are added.
 
@@ -5129,7 +5129,7 @@ The next Windows pass shares Meson and ARM source plans, patch lifecycle, compil
 wrapper variables, packaging cleanup, host guards and diagnostic evidence. Test
 fixtures share batch tools, child imports, literal checks and mutation lifetime.
 Cold and warm visibility cases also check required companion failures. The
-[shared behavior reference](windows-builds.md#shared-windows-behavior) records
+[shared behavior reference](windows-sources-and-smoke.md#shared-windows-behavior) records
 caller differences and coverage limits; independent test expectations remain local.
 ROCm suites also share source reading and script workspace lifetime. Build logging
 and Rust packaging use the existing rooted-path resolver. Compiler identity
@@ -5139,7 +5139,7 @@ Windows acquisition, disk readings, artifact copy and test environment scopes
 also share existing module companions. Source tree copies and patch sweeps retain
 their caller filters and fatal verdicts. Download and location fixtures reuse the
 harness while keeping independent expected values and fault controls; see the
-[Windows behavior contract](windows-builds.md#shared-windows-behavior) for coverage
+[Windows behavior contract](windows-sources-and-smoke.md#shared-windows-behavior) for coverage
 limits. Measured debt reductions never authorize a higher budget or narrower scan.
 
 ### Workflow fixture builders
@@ -5250,6 +5250,6 @@ Rules for the test harnesses, the lint lanes and the mutation tooling. Each item
 - Runtime dry runs start no heartbeat. A live heartbeat kills its current timer child with SIGKILL and waits for it. TERM can be lost while the timer starts, and a separate PID assignment leaves a signal window that leaks output pipes.
 - Shared Chrome cleanup is asynchronous: callers await child exit and profile cleanup. An immediate process-exit hook only kills. Cleanup failures remain fatal, and every browser finishes cleanup before one peer's failure is reported ([docs-sites.md](docs-sites.md#the-sidebar-toggle-check)). The launcher owns cleanup until it returns: endpoint/page discovery, WebSocket connection and initial DevTools failures must release the group, profile and hooks.
 - Register ownership before suite work starts. Cancellation covers pending launches and joins owned supervisors and watchdogs. Supervisors and watchdogs write to job logs, never to a caller's captured pipe. Commands append so earlier diagnostics survive. Cleanup in a signal or EXIT trap checks group disappearance without reentering Bash's `wait`. A trapped wait can hang after a watchdog timeout. Supervisors retry an interrupted command wait before recording its status, including when the child has just exited.
-- Rootless nerdctl QA for a pinned public base uses a per-run empty `DOCKER_CONFIG` and the native Linux CLI. Retain the user's authentication/context files and distinguish a failed preparatory pull from a started build ([failure](failure-modes.md#error-getting-credentials---err-exit-status-1)).
+- Rootless nerdctl QA for a pinned public base uses a per-run empty `DOCKER_CONFIG` and the native Linux CLI. Retain the user's authentication/context files and distinguish a failed preparatory pull from a started build ([failure](windows-failures.md#error-getting-credentials---err-exit-status-1)).
 - Unix mutation test commands get private `XDG_CACHE_HOME` directories, removed only after child reaping. Preserve caller `HOME`, raw statuses and the Windows environment policy. Mutation test children get closed stdin so caller input cannot stall a proof.
 - Git Bash fixtures need real symlinks. Denied creation remains a missing prerequisite.

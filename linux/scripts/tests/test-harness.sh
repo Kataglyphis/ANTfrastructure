@@ -37,6 +37,13 @@ command_not_found_handle() {
 # Trees t_mktemp made, in a file because callers run it inside $(...).
 _T_TMP_REGISTRY="${TMPDIR:-/tmp}/.t-harness-tmp.$$"
 
+# Built with json.dumps, so a fixture never hand-quotes its JSON.
+t_records_json() {
+  python3 -c 'import json, sys
+key, f1, f2, *vals = sys.argv[1:]
+sys.stdout.write(json.dumps({key: [{f1: vals[i], f2: vals[i + 1]} for i in range(0, len(vals), 2)]}))' "$@"
+}
+
 # t_mktemp [mktemp args]: mktemp, with the result removed at the suite's exit.
 t_mktemp() {
   local path

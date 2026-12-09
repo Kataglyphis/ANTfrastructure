@@ -2410,7 +2410,7 @@ branches and the index stayed untouched.
   none reaches a gate. Mutation `mutations.push-clears-git-env` turns the `unset` into a
   no-op, and the test goes red.
 - Recovery and the symptom text:
-  [`docs/failure-modes.md`](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense).
+  [`docs/failure-modes.md`](linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense).
 
 **The shellcheck warning ratchet never graded a file on a Windows host.** Two bugs:
 - A bare `bash` in `subprocess` resolves to System32's WSL launcher before PATH. That

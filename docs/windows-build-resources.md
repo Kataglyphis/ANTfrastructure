@@ -450,10 +450,10 @@ the patched clang-cl, hands it to meson as `CC`/`CXX`, and fails the stage when 
 fewer than 100 compile requests. FFmpeg (clang-cl +
 make) is cached since 2026-08-20 (#100): the launcher goes in at make time
 (`make CC='sccache clang-cl'`), never into configure's `--cc`, and
-`FFMPEG_SCCACHE=0` opts out. gst-plugins-rs (cargo, phase `8b` of the GStreamer build) does not
-go through sccache. Measured 2026-10-16: 99 % Rust hits left the step at 131 s against 125 s
-bare, because its two plugin crates are cdylibs
-([`windows-build-matrix.md` § gst-plugins-rs on Windows](windows-build-matrix.md#gst-plugins-rs-on-windows)).
+`FFMPEG_SCCACHE=0` opts out. gst-plugins-rs (cargo, phase `8b` of the GStreamer build) takes the
+wrapper, and its two cdylibs stay uncached. Measured 2026-10-16: 99 % Rust hits left the step at 131 s
+against 125 s bare, because its two plugin crates are cdylibs
+([`windows-builds.md` § gst-plugins-rs on Windows](windows-build-matrix.md#gst-plugins-rs-on-windows)).
 The first build populates the cache; subsequent `--no-cache` rebuilds and
 version bumps reuse unchanged object files.
 
@@ -467,6 +467,7 @@ RUNs mount it, so no other media RUN rebuilds when it changes. Each site:
 | apache-tvm-ffi and its twin (scikit-build-core) | the Ninja generator, as a Visual Studio one ignores a launcher, and the compiler launchers |
 | GenAI's CUDA files | `GENAI_CUDA_LAUNCHER`, mapped inside that RUN only, as OpenCV's is |
 | llguidance (cargo) | sccache as the rustc wrapper; the crates are cached, its own cdylib is not |
+| gst-plugins-rs (cargo) | sccache as the rustc wrapper, with the real clang-cl in CC and CXX; the two cdylibs are not cached |
 | arm64 Vulkan validation layers | the dependencies' RUN now starts, reports and drains its own server |
 
 Each sccache use needs a remote backend, like the rest. tvm-ffi's Ninja does not, so both cases build alike.

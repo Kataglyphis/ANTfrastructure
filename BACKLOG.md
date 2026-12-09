@@ -871,8 +871,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       **In source 2026-12-08, Linux part (CPU build):** GenieX CLI 0.12.2 is installed in the arm64 wrapper image
       from a sha256-pinned release asset (`install-geniex-cli.sh`), with its licence record. Left: the arm64
       rebuild, which must prove the `--version` format the installer expects (inferred from the binary, not
-      observed); the llama.cpp and ggml notice texts, which need an upstream pin; the owner's decision on the
-      full NPU build, which bundles Qualcomm QAIRT files; Windows ARM64; the Compose proof.
+      observed); the llama.cpp and ggml notice texts, which need an upstream pin; the full NPU build, which bundles Qualcomm QAIRT files (owner decision 2026-12-09: ship it, with its licence record and notices); Windows ARM64; the Compose proof.
 ## Open — Linux image (all arches)
 
 - [b] **CON224 — run the GPU packages on the cards no hosted runner has** [M, ★★★]. Owner decision: the
@@ -1067,9 +1066,20 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       **In source 2026-12-07** ([python-app-bundles.md](docs/python-app-bundles.md#build-host-run-paths)):
       `python-relocate.py scrub` drops every non-`$ORIGIN` run path entry from a standalone runtime right after
       the copy, and `elf-closure.sh --relocatable` drops dead entries from patchable files and fails on a dead
-      DT_RPATH in a protected one. Compiled fixtures prove both. **Left:** fresh CPU and GPU bundles in both glibc
-      modes on native arches, showing no `/tools/deps/lib` and a green closure. The chain ORT wheel's protected
-      files must not carry a dead DT_RPATH, or the GPU closure now fails; that is unread on a real wheel.
+      DT_RPATH in a protected one. Compiled fixtures prove both.
+      **Local 2026-12-09, in the family images, no source change:** the two CON194 suites pass in `:latest`. `scrub`
+      on a copy of a real uv-managed python-build-standalone 3.15.2 tree removes the RUNPATH `/tools/deps/lib` from
+      `libtcl9.0.so` and `libtcl9tk9.0.so`; no ELF in it names `/tools/deps` afterwards, and `_tkinter` still imports.
+      No ELF under `/opt`, `/usr/local`, `/usr/lib` or `/lib` names `/tools/deps` in `:latest` or `:latest-rocm` (the
+      one text hit is a copied BACKLOG.md), so the image's CPython does not supply the path; the standalone download
+      does. The chain ORT wheels (the DNNL CPU wheel and the CUDA GPU wheel in the NVIDIA stage image) and the ROCm
+      MIGraphX plugin carry no DT_RPATH, so the protected-file refusal does not fire on them. Their dead DT_RUNPATH
+      entries stay as shipped.
+      **Owner decision 2026-12-09:** the proof counts run paths in the libraries only, not plain-text mentions of `/tools/deps` (PBS sysconfigdata, terminfo).
+      **Left, for the next image rebuild:** fresh CPU and GPU bundles in both glibc modes on native arches, showing no
+      `/tools/deps/lib` run path and a green closure, and proof that no external build-directory RPATH remains. The GPU
+      bundle needs the rebuilt GPU image; arm64 needs an arm64 host. The check counts run paths (`readelf -d`); plain-text
+      `/tools/deps` mentions in the standalone tree (sysconfigdata, Makefile, terminfo) are not run paths.
       On 2026-10-30, retained OrchestrANT GPU x64 bundles built with cached NVIDIA index
       `sha256:0e9dec3401f012fe6a5e4e47798aacbd7c2447ba5d8f6308635a3238db79f5cc` and ROCm
       index `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
@@ -1077,33 +1087,19 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `/tools/deps/lib` RPATH. Their builds downloaded python-build-standalone 3.15.0 and
       3.14.4 respectively; the provenance of those individual libraries is not yet proven.
       Legacy RPATH can take precedence over a bundle's `LD_LIBRARY_PATH` and affect inherited
-      dependency lookup. Determine whether the image, Python distribution or packaging stage
-      supplies the paths; remove or replace build-only paths without disturbing legitimate
-      local dependencies or protected wheel bytes. Verify fresh CPU and supported GPU bundles,
-      both glibc modes and native architectures, and prove no external build-directory RPATH
-      remains. Removing just these two paths in disposable GPU copies allowed their dependency
+      dependency lookup. Removing just these two paths in disposable GPU copies allowed their dependency
       scans to pass, but is not a fresh image or application build proof.
 
 - [ ] **CON187 — make the Linux GPU image's sccache log writable and honor disabled caching** [S, ★★].
-      Done 2026-11-28 in the source: `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1`, and
-      a log it cannot open becomes `${TMPDIR:-/tmp}/sccache-<uid>.log`, else none
-      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)). `Dockerfile.torch`
-      removes `/tmp/sccache.log` before `USER kataglyphis`. Both modes passed as uid 1001 in the arm64 CI image with
-      its real sccache and a root-owned log. **Left for the next chain:** run `:latest-rocm` and the other GPU
-      digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
-      cache, and that a `SCCACHE_DISABLE=1` build starts no server. The drain and, since 2026-12-07, both
-      local-proof capture tools read the per-user log; the live reader maps the uid through `uid_map`.
-      On 2026-10-30, the cached `:latest-rocm` digest
-      `sha256:a5d68fbe64e579de09473290489b6953b5bce9aeb7644c18b86d6969bf37ace8`
-      running as uid 1001 exported `SCCACHE_ERROR_LOG=/tmp/sccache.log`, but that file was
-      owned by root with mode 0644. During an isolated AccelerANTgine amd64 build with
-      `SCCACHE_DISABLE=1`, the shared launcher nevertheless retried a failed sccache server
-      twice, reporting that it could not write the log, before falling back to direct
-      compilation. For the local test only, the copied launcher was changed to honor the
-      existing disabled-cache setting; no packaging or license checks were bypassed. Before
-      the next image build, arrange a writable per-user log or remove the stale image log,
-      define the disabled-cache contract in the shared launcher, and verify both enabled and
-      disabled modes as uid 1001. Check the other image digests and architectures separately.
+      Source done. `sccache-launcher.sh` runs the compiler alone under `SCCACHE_DISABLE=1` and falls back to
+      `${TMPDIR:-/tmp}/sccache-<uid>.log`; `Dockerfile.torch` removes `/tmp/sccache.log` before `USER kataglyphis`;
+      the drain and both local-proof capture tools read the per-user log. Since 2026-12-09 the shared resolver starts
+      no server under `SCCACHE_DISABLE=1` (`compiler_cache_sccache_ready`, `setup_sccache`). The launcher, resolver,
+      drain and capture suites pass as root and uid 1001 in the family image
+      ([`build-cache-tiers.md`](docs/build-cache-tiers.md#disabled-caching-and-the-error-log)).
+      **Left for the next chain (a chain build and the GPU digests; not run here):** run `:latest-rocm` and the other
+      GPU digests and arches as uid 1001. Check that none ships `/tmp/sccache.log`, that an enabled build reaches the
+      cache, and that a `USE_SCCACHE=0` build starts no server. Owner decision 2026-12-09: the GPU build sets `USE_SCCACHE=0`; `SCCACHE_DISABLE=1` stays the resolver guard only.
 
 - [ ] **CON188 — derive versioned host-library dependencies for Python DEBs** [L, ★★★].
       **2026-12-08, image:** the media and package stages did not ship `python_app_deb_dynsym.py`, so the scanner
@@ -1799,8 +1795,12 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is
-      not under the named paths. A package may not patch the module, so the fix belongs in the plugin build
-      (`35-build-migraphx-plugin-ep.sh`). Owner to decide; not changed here.
+      not under the named paths. **Owner decision 2026-12-09: fix it in the plugin build.** A package may not patch
+      the module. **Fixed in source 2026-12-09:** `35-build-migraphx-plugin-ep.sh` configures the build tree with
+      `CMAKE_BUILD_WITH_INSTALL_RPATH=ON` and `CMAKE_INSTALL_RPATH_USE_LINK_PATH=ON`, which keeps the same directories
+      without CMake's install padding; proved on fixtures through the real `mgxep_compile` with CMake 4.4.5 and 4.5.1,
+      and by `test-migraphx-plugin-ep.sh`, with no ROCm build. **Open, the chain proof only:** the next
+      `:latest-rocm` module's RUNPATH (`readelf -d`) has no empty entry.
       First step: (a), in the rocm image on a machine without a card: register the module from Python and write
       the result into `docs/failure-modes.md`, then make the two pages agree and settle the gate. Done when each
       letter is fixed or decided and one consumer's AMD package passes parity with `MIGraphX` nodes in its profile.
@@ -1993,8 +1993,21 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       runtime smoke's `check_ort_run_paths` refuses a relative or empty entry on every library under
       `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages. On `abb3030d` (arm64) it fails four
       entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only `$ORIGIN` or nothing.
-      Left: the next chain's `:latest` passes it on all three arches. `:latest-nvidia` and `:latest-rocm` were not
-      probed, so a CUDA or ROCm library with such an entry would first show in their runtime smoke.
+      Probed 2026-12-09 on the amd64 platform of that index (the gate's own function, run through `nerdctl run`):
+      six entries fail. The two GenAI copies are the ones the 2026-11-28 fix clears. Four are ORT's own libraries,
+      `libonnxruntime.so.1.31.1` and `libonnxruntime_providers_dnnl.so`, in `/usr/local/lib/onnxruntime-cpu/lib` and
+      the venv's `onnxruntime/capi`. Their `$ORIGIN:<oneDNN build dir>:` ends in an empty entry, and no fix reaches
+      them. `:latest-rocm` (built 2026-11-27) fails seven, adding `libmigraphx-ep.so`.
+      **Left:** (1) the packaging pass is in source 2026-12-09, one pass as the owner decided, not one per build step:
+      `normalize-ort-run-paths.sh`, the last RUN of `Dockerfile.torch`'s final stage, over the gate's roots
+      (`/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*`). It drops empty entries from ORT's libraries
+      only, keeps RPATH or RUNPATH, and is idempotent. Local proof on copies of amd64 `:latest`: the gate fails 2
+      (the GenAI copies) instead of 6, and the two DNNL copies stop loading `libdnnl.so.3` from the working directory.
+      Two owner decisions before the chain: the pass rewrites the chain core `libonnxruntime.so.1.31.1`, so the four
+      consumer stamps that name its sha (opencv, gstreamer, ffmpeg, genai) fail the G1 census (SHIPPED-TRUTH E); and
+      `libdnnl.so.3` is absent from the image, so the DNNL EP stays `not found` in `ldd` with or without this pass.
+      (2) Prove on the next chain's `:latest` on all three arches and on `:latest-nvidia`, which was not probed. The
+      local arm64 and riscv64 tags of 2026-12-05 include the fix, but they cannot run here (no binfmt).
 - [ ] **CON306 — receipts for the CPU and JSEP web builds; prove them on a media build** [S, ★★]. In source since
       2026-12-07: `40-build-wasm.sh` records the CPU and JSEP passes in the schema 3 `ort-webgpu-wasm.json` (flags,
       CMake cache hash, wasm and loader, no factory probe), the proof and the cache seal require both, and
@@ -2238,8 +2251,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 
 - [ ] **CON181 — document and harmonize Windows GPU ORT provider paths** [S, ★★].
       **In source 2026-11-04, unproved in an image.** The ORT stage moves every provider DLL to `bin` beside the core, the smoke fails one left
-      in `lib`, and `docs/consumer-image-contract.md` states the layout. `:winamd64-nvidia` `ae107fbf…` (2026-11-25) is
-      built from that source. Left: a consumer session on it.
+      in `lib`, `docs/consumer-image-contract.md` states the layout, and `docs/windows-build-invariants.md` makes it a rule (2026-12-09). `:winamd64-nvidia` `ae107fbf…` (2026-11-25) is
+      built from that source. Left, both waiting for the next image rebuild: a consumer session on it (Windows GPU host), and proof that `Assert-OrtWheelProviders` passes on it.
       The published `:winamd64-nvidia` image digest `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777`
       was inspected locally on 2026-10-30: `onnxruntime.dll` and its shared provider bridge
       are in `ONNX_ROOT\bin`, while `onnxruntime_providers_cuda.dll` is in `ONNX_ROOT\lib`.
@@ -3031,54 +3044,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       a child waits on a file or a port). Done when a one-line edit to `lint-python-types.sh` passes the hook on a loaded
       host. The AGENTS.md rule applies: fix the suite, never raise its timeout.
 
-- [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
-      the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
-      Left separately, before a release: the installer's licence wording for the end-user terms.
-      **Read 2026-11-26** from the latest x64 release payloads (byte scan of every `.dll`/`.exe`/`.pyd`):
-      AccelerANTgine v0.0.3, OxidANT v2.3.4, OmniAccelerANT and ObservANT v2.2.1 and BeschleunigerBallett v1.6.0 ship
-      no GPL binary. OrchestrANT v0.0.32 ships the image's FFmpeg n9.0.2 in `runtime/Lib/site-packages/cv2/bin`
-      (`avcodec-63` … `swscale-10`, `av_license()` = `GPL version 3 or later`; configured `--enable-gpl
-      --enable-version3 --enable-libx264 --enable-libx265`, x264 linked into `avcodec`) beside `msvcp140.dll` and
-      `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
-      other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
-      exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
-      **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
-      texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
-      MSVC runtime still needs someone who can judge it; until then the question stays open here.
-      **Owner decisions 2026-11-26 (how):** the texts come from the image, copied from the exact source trees into
-      `C:\runtime\licenses\{ffmpeg,x264,x265}`, and the packager carries them; a package gate refuses `avcodec-*.dll`
-      without them, armed for a consumer when its hub pin and the image both carry the change. The source offer is the
-      exact source archives attached to every release that ships the image's FFmpeg, named with their sha256 in the
-      package, not a written offer and not upstream links.
-      Steps: 1. the image ships texts and sources; 2. the Python app bundle carries them beside `cv2\bin`'s FFmpeg
-      DLLs, and a package gate refuses `avcodec-*.dll` without them; 3. `release-publish` attaches the archives.
-      **Step 1 in source 2026-11-26, not in an image (the owner holds the Windows rebuild):**
-      `Publish-NativeSourceOffer` (`WindowsSourceOffer.Build.psm1`, a leaf only the FFmpeg RUN mounts, so the ONNX RUN
-      keeps its key) writes `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d}`, `share\sources\ffmpeg\` (the exact
-      archives, x264 as `git archive` of the pinned commit, the build scripts and patches, `sources.json`,
-      `SOURCE-OFFER.txt`) and `provenance\ffmpeg.json`; the smoke gate checks it with `Get-NativeSourceOfferFinding`.
-      The BtbN fallback writes none, so the gate refuses that image. Found on the way: the FFmpeg tarball is a GitHub
-      tag archive with no pinned SHA-256 (`download_verified_file`'s rule), now recorded in the offer but still unpinned.
-      **Step 2 in source 2026-11-26:** `WindowsSourceOffer.Common.psm1` (`Copy-NativeSourceOffer`,
-      `Assert-PackageSourceOffer`); `New-PythonAppBundle.ps1` copies the offer after cv2's closure through
-      `Copy-PythonAppFfmpegOffer`, and `New-PythonAppPackage.ps1` checks the ZIP, MSI and MSIX against the image's bytes.
-      An image without the manifest warns and passes, so OrchestrANT stays green until the rebuild; the smoke gate keeps
-      a newer image from losing it. Not run: an MSI or MSIX build and a real image. Left: step 3, the release archives.
-      **Step 3 in source 2026-11-26:** `Export-NativeSourceArchive` writes the archives, build scripts, patches and
-      `ffmpeg-sources.json` to `packages/source-offer/`, which OrchestrANT's `*/packages/*` already collects. The
-      collector ships a byte-identical copy from several lanes once and proves each index complete with
-      `check-source-offer.py`; `Publish-NativeSourceOffer` refuses one name twice. No consumer change. Not run: a real
-      release.
-      **FFmpeg pin in source 2026-11-27:** `FFMPEG_SHA256` (the tag archive's stream hash) and `FFMPEG_TAG_COMMIT`
-      in `versions.env`. Linux's `fetch-ffmpeg.sh` and Windows' `Assert-FfmpegTarballStream` check the archive, and
-      Linux's git fallback must land on the commit; `spec_ffmpeg_tag_commit` moves both after Renovate. It re-keys
-      the Linux compiler image and the Windows FFmpeg stage, so it landed with a rebuild. Not run: a real FFmpeg build
-      on either lane. CON227 stays open for the legal question beside the MSVC runtime.
-      **Inventory 2026-12-07** ([third-party-licenses.md § GPL parts beside the MSVC runtime](docs/third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory)):
-      AccelerANTgine v0.0.4's x64 GPU ZIPs ship FFmpeg n9.0.2's GPLv3 DLLs in `bin/` beside the MSVC
-      runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
-      no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
-      app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
   Owner 2026-12-08: the owner wants the check done by the agent. Status: not started; the list of GPL parts that ship in the Windows installers comes next.
 - [ ] **CON229 — every Windows compile through a cache** [M, ★★★]. Owner requirement (2026-11-05: everything is cached). The hub's sccache build (0.19.0+965c019.pr2809) carries the #2862 fix, so ORT's `onnxruntime_providers_cuda_llm` no longer runs nvcc bare.
   Later measurement, 2026-11-15: the complete `d9f129af` CUDA repeat has 6,304
@@ -3475,3 +3440,56 @@ Upstream python-build has no 3.15 row yet, neither in release 20261027 nor on ma
 ## Directory mounts (closure rule, 2026-12-09)
 
 - [ ] **Decide each named directory mount** [owner]. `docs/build-cache-tiers.md` § 1 names every directory a RUN mounts whole. For each one, keep it as a named exception or split it into per-file lists. A split re-keys its layer, so it waits for a planned rebuild boundary.
+
+## Optional and later
+
+Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
+
+- [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
+      the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
+      Left separately, before a release: the installer's licence wording for the end-user terms.
+      **Read 2026-11-26** from the latest x64 release payloads (byte scan of every `.dll`/`.exe`/`.pyd`):
+      AccelerANTgine v0.0.3, OxidANT v2.3.4, OmniAccelerANT and ObservANT v2.2.1 and BeschleunigerBallett v1.6.0 ship
+      no GPL binary. OrchestrANT v0.0.32 ships the image's FFmpeg n9.0.2 in `runtime/Lib/site-packages/cv2/bin`
+      (`avcodec-63` … `swscale-10`, `av_license()` = `GPL version 3 or later`; configured `--enable-gpl
+      --enable-version3 --enable-libx264 --enable-libx265`, x264 linked into `avcodec`) beside `msvcp140.dll` and
+      `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
+      other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
+      exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
+      **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
+      texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
+      MSVC runtime still needs someone who can judge it; until then the question stays open here.
+      **Owner decisions 2026-11-26 (how):** the texts come from the image, copied from the exact source trees into
+      `C:\runtime\licenses\{ffmpeg,x264,x265}`, and the packager carries them; a package gate refuses `avcodec-*.dll`
+      without them, armed for a consumer when its hub pin and the image both carry the change. The source offer is the
+      exact source archives attached to every release that ships the image's FFmpeg, named with their sha256 in the
+      package, not a written offer and not upstream links.
+      Steps: 1. the image ships texts and sources; 2. the Python app bundle carries them beside `cv2\bin`'s FFmpeg
+      DLLs, and a package gate refuses `avcodec-*.dll` without them; 3. `release-publish` attaches the archives.
+      **Step 1 in source 2026-11-26, not in an image (the owner holds the Windows rebuild):**
+      `Publish-NativeSourceOffer` (`WindowsSourceOffer.Build.psm1`, a leaf only the FFmpeg RUN mounts, so the ONNX RUN
+      keeps its key) writes `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d}`, `share\sources\ffmpeg\` (the exact
+      archives, x264 as `git archive` of the pinned commit, the build scripts and patches, `sources.json`,
+      `SOURCE-OFFER.txt`) and `provenance\ffmpeg.json`; the smoke gate checks it with `Get-NativeSourceOfferFinding`.
+      The BtbN fallback writes none, so the gate refuses that image. Found on the way: the FFmpeg tarball is a GitHub
+      tag archive with no pinned SHA-256 (`download_verified_file`'s rule), now recorded in the offer but still unpinned.
+      **Step 2 in source 2026-11-26:** `WindowsSourceOffer.Common.psm1` (`Copy-NativeSourceOffer`,
+      `Assert-PackageSourceOffer`); `New-PythonAppBundle.ps1` copies the offer after cv2's closure through
+      `Copy-PythonAppFfmpegOffer`, and `New-PythonAppPackage.ps1` checks the ZIP, MSI and MSIX against the image's bytes.
+      An image without the manifest warns and passes, so OrchestrANT stays green until the rebuild; the smoke gate keeps
+      a newer image from losing it. Not run: an MSI or MSIX build and a real image. Left: step 3, the release archives.
+      **Step 3 in source 2026-11-26:** `Export-NativeSourceArchive` writes the archives, build scripts, patches and
+      `ffmpeg-sources.json` to `packages/source-offer/`, which OrchestrANT's `*/packages/*` already collects. The
+      collector ships a byte-identical copy from several lanes once and proves each index complete with
+      `check-source-offer.py`; `Publish-NativeSourceOffer` refuses one name twice. No consumer change. Not run: a real
+      release.
+      **FFmpeg pin in source 2026-11-27:** `FFMPEG_SHA256` (the tag archive's stream hash) and `FFMPEG_TAG_COMMIT`
+      in `versions.env`. Linux's `fetch-ffmpeg.sh` and Windows' `Assert-FfmpegTarballStream` check the archive, and
+      Linux's git fallback must land on the commit; `spec_ffmpeg_tag_commit` moves both after Renovate. It re-keys
+      the Linux compiler image and the Windows FFmpeg stage, so it landed with a rebuild. Not run: a real FFmpeg build
+      on either lane. CON227 stays open for the legal question beside the MSVC runtime.
+      **Inventory 2026-12-07** ([third-party-licenses.md § GPL parts beside the MSVC runtime](docs/third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory)):
+      AccelerANTgine v0.0.4's x64 GPU ZIPs ship FFmpeg n9.0.2's GPLv3 DLLs in `bin/` beside the MSVC
+      runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
+      no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
+      app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.

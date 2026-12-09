@@ -1052,13 +1052,13 @@ own `.pc` files. The cdylibs are the plugin DLLs, so no `cargo-c` is involved.
 `PKG_CONFIG_ALLOW_CROSS=1`, `lld-link` as the target linker and `clang-cl --target=…` for the C
 that `ring` compiles.
 
-**cargo does not go through sccache, on measurement.** With `RUSTC_WRAPPER`, the step
-took 125 s bare, 153 s on the first fill, and 131 s warm at 99 % Rust hits (230 of
-250). Its time is the two plugin crates, which are cdylibs that sccache cannot cache (57
-`crate-type` calls). The wrapper also has a trap: cc-rs wraps whatever `CC` names in it, and phase 3
-leaves meson's sccache shim in `CC`. ring's build script then ran `sccache <shim>`, which sccache
-refused (`Compiler not supported: ""`). The real `clang-cl` in `CC` fixed that, but the time did not
-move, so the wrapper was taken out. The crates' C compiles still go through the shim.
+**cargo takes the cache wrapper again (owner decision 2026-12-09).** On the 2026-10-16 measurement the
+wrapper saved no time: 125 s bare (2026-10-14), 131 s warm at 99 % Rust hits (230 of 250), because the
+two plugin crates are cdylibs, which sccache cannot cache (57 `crate-type` calls). The owner wants the Rust
+builds behind the wrapper alike, so `Get-GstRustCargoPlan` sets `RUSTC_WRAPPER`, `CARGO_INCREMENTAL=0`
+and CC and CXX to the real `clang-cl` (`-RustcWrapper`, `-ClangCl`). The trap stays: cc-rs wraps whatever
+`CC` names in the wrapper, and phase 3 leaves meson's sccache shim in `CC`, which sccache refuses
+(`Compiler not supported: ""`). ring's C compiles now reach `sccache clang-cl` directly, not the shim.
 
 - **Default features**, as on Linux: `janus`, `whip`, `web_server`, `whep`, `pixelstreaming`. TLS
   is rustls with `ring`; no AWS or LiveKit SDK, so no aws-lc and no OpenSSL in the crate graph.

@@ -451,7 +451,7 @@ holding 22 GB, each left behind by an interrupted test run, and a watcher an age
 - **Fix.** `vulkan_env_source_script` and the entrypoint put the caller's `ARCH` back after
   sourcing, or unset it when there was none. No family consumer read the uname value: only
   OxidANT exports `ARCH` into the image, and it accepts both since 134e46e. Lands with the next
-  image. [failure-modes.md](failure-modes.md#a-lanes-arch-arrives-as-x86_64).
+  image. [failure-modes.md](linux-cross-failures.md#a-lanes-arch-arrives-as-x86_64).
 - **Proof.** Two cases in `test-vulkan-env-active-link.sh` (the helper, with and without a caller
   `ARCH`; the entrypoint's own fallback); `vulkan.env-keeps-callers-arch` and
   `vulkan.entrypoint-keeps-callers-arch` bite.
