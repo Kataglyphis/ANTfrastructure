@@ -95,6 +95,8 @@
 - `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
 - The validation rule: checks run in the family image or on this host before a GitHub runner is
   awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
+- TVM's cross sysconfig export uses the wheelhouse's copy-and-synthesise helper, `cross_target_sysconfig_export`, in its own dir under `tvm_dir`; the staged stdlib no longer shadows the pinned interpreter's on `PYTHONPATH` (CON146).
+
 - CON194, local proof in the family images, no source change: the two CON194 suites pass in `:latest`, and
   `python-relocate.py scrub` on a copy of a real uv-managed python-build-standalone 3.15.2 tree drops
   `/tools/deps/lib` from both TCL libraries. The fresh-bundle proof waits for the next image rebuild.

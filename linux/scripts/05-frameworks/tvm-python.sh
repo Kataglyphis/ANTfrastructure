@@ -22,30 +22,10 @@ require_toolchain_python() {
   printf '%s' "$python_bin"
 }
 
-# tvm-ffi's Cython core takes the build venv's SOABI, so point sysconfig at the target's; echoes an eval-able export.
+# tvm-ffi's Cython core takes the build venv's SOABI: give sysconfig the target's, in a dir of its own (CON146).
 _tvm_target_python_sysconfig_export() {
     cross_build_is_active || return 0
-
-    local triplet="" name="" stage_root="" dir="" search_root=""
-
-    triplet="$(cross_target_triplet 2>/dev/null || true)"
-    [ -n "${triplet}" ] || return 0
-    name="_sysconfigdata__linux_${triplet}"
-    stage_root="$(cross_target_python_root 2>/dev/null || true)"
-
-    for search_root in ${stage_root:+"${stage_root}"} "/usr"; do
-      dir="$(cross_target_sysconfigdata_dir "${triplet}" "${search_root}" || true)"
-      [ -n "${dir}" ] && break
-    done
-
-    if [ -z "${dir}" ]; then
-      # >&2: this function's stdout is eval'd.
-      warn "Target Python sysconfigdata ${name}.py not found under ${stage_root:-<no staged target python>}/lib or /usr/lib; the apache-tvm-ffi extension would be stamped with the amd64 host SOABI and the staged wheels will be withdrawn below" >&2
-      return 0
-    fi
-
-    printf 'export _PYTHON_SYSCONFIGDATA_NAME=%q; export PYTHONPATH=%q${PYTHONPATH:+:${PYTHONPATH}}' \
-      "${name}" "${dir}"
+    cross_target_sysconfig_export "${TARGET_ARCH:-${TARGETARCH:-}}" "${tvm_dir}"
 }
 
 # Sets tvm_build_wheel's venv_python/TVM_WHEEL_DIR/wheel_cmake_args_string by dynamic scope.
