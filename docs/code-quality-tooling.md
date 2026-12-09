@@ -16,7 +16,7 @@ suite can fail, a `preflight.sh` slug, and a section below. The table of all
 slugs with their proof status is generated, not hand-written — see
 `docs/code-quality-gates.md`.
 
-Each gate section below moved to a topic page. Its heading stays here as a pointer, so every link to it still resolves.
+The gate sections below moved to topic pages. Each heading stays here as a pointer, so links still resolve.
 
 ## Installer import fixture scope
 
