@@ -70400,6 +70400,54 @@
   "why": "JSPI is preferred whenever the browser has it"
  },
  {
+  "id": "docs-site.ort-web-loader-retry-needs-second-call",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "tries <= ADAPTER_TRIES; tries++",
+  "replace": "tries <= 1; tries++",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "a fresh page's first call answers null, and only the second call gets the adapter"
+ },
+ {
+  "id": "docs-site.ort-web-loader-retry-bounded-to-two",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "tries <= ADAPTER_TRIES; tries++",
+  "replace": "tries <= ADAPTER_TRIES + 1; tries++",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "a third try would wait longer than the one retry the owner approved"
+ },
+ {
+  "id": "docs-site.ort-web-loader-retry-stops-at-adapter",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "    if (answer.adapter) break;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "a page whose first call has its adapter must not ask again"
+ },
+ {
+  "id": "docs-site.ort-web-loader-retry-after-null",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "    if (answer.adapter) break;\n",
+  "replace": "    if (answer.adapter || answer.adapter_error !== 'timeout') break;\n",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "a null first call is the race the retry exists for, not only a timeout"
+ },
+ {
+  "id": "docs-site.ort-web-loader-retry-same-bound",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "answer = { ...(await requestAdapter(gpu, scope, timeoutMs)), adapter_tries: tries };",
+  "replace": "answer = { ...(await requestAdapter(gpu, scope, timeoutMs * tries)), adapter_tries: tries };",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "each try waits the same bound, so the retry adds one bound at most"
+ },
+ {
+  "id": "docs-site.ort-web-loader-retry-records-tries",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": ", adapter_tries: tries };",
+  "replace": " };",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "the provenance says how many tries the adapter took"
+ },
+ {
   "id": "docs-site.ort-web-loader-requested-build-known",
   "target": "shared/web/javascript/ort-web-loader.mjs",
   "find": "if (!BUILD_ORDER.includes(build)) throw",
