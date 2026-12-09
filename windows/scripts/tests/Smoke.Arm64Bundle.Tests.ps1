@@ -67,6 +67,11 @@ Describe 'Test-Arm64Bundle: the floor decides the verdict' {
             Assert-BundleTorchWheelStack -BundleRoot $d
             Remove-Item -LiteralPath (Join-Path $wheelDir 'torch-1-cp313-cp313-win_arm64.whl')
             Assert-Throws { Assert-BundleTorchWheelStack -BundleRoot $d } 'torch itself is mandatory' -MessagePattern 'torch-\*-cp313-cp313-win_arm64.whl'
+            $null = New-Item -ItemType File -Path (Join-Path $wheelDir 'torch-1-cp313-cp313-win_arm64.whl')
+            Remove-Item -LiteralPath (Join-Path $wheelDir 'torchvision-1-cp313-cp313-win_arm64.whl')
+            Assert-Throws { Assert-BundleTorchWheelStack -BundleRoot $d } 'torchvision is mandatory' -MessagePattern 'torchvision-\*-cp313-cp313-win_arm64.whl or torchvision-\*-py3-none-win_arm64.whl'
+            $null = New-Item -ItemType File -Path (Join-Path $wheelDir 'torchvision-0.29.2-py3-none-win_arm64.whl')
+            Assert-BundleTorchWheelStack -BundleRoot $d
         }
     }
 
@@ -119,6 +124,13 @@ Describe 'Test-Arm64Bundle: the floor decides the verdict' {
     It 'runs the free-threaded interpreter isolated, and fails it unless the GIL is off on ARM64' {
         Assert-Match "Join-Path \`$BundleRoot 'python-freethreaded\\python3\.\*t\.exe'" $script:gateText 'found by pattern, not by a pinned version'
         Assert-Match "& \`$exe -I -c `".*assert not g and d == 1 and 'ARM64' in sys\.version" $script:gateText 'sys._is_gil_enabled(), Py_GIL_DISABLED and the arch marker'
+    }
+
+    It 'decodes a JSON schema with the bundle python and fails unless llguidance prints 7 (LAI-H2)' {
+        Assert-Match "Invoke-BundleStep 'GenAI llguidance: schema-constrained generate\(\) on the device' \{" $script:gateText 'a step every bundle runs'
+        Assert-Match "& \`$py \(Join-Path \`$PSScriptRoot 'genai-guidance-smoke\.py'\) --fixture \(Join-Path \`$PSScriptRoot 'tiny-genai-model\.py'\)" $script:gateText 'both scripts travel beside the gate'
+        Assert-Match "-Pattern '\^genai-guidance-schema-ok 7\$'" $script:gateText 'the exact line, not any output'
+        Assert-Match "Import-GateModule 'WindowsScripts\.Shared\.psm1'\s+Invoke-NativeMarkerCheck -Command" $script:gateText 'the shared check, exit code and marker together'
     }
 
     It 'proves every shipped cp3XYt twin with the helper Export-Arm64Bundle.ps1 puts beside it' {

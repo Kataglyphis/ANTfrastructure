@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index d6812aa..8d6ec9d 100644
+index 7698d21..de99c45 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -25,11 +25,11 @@ if(POLICY CMP0091)
@@ -15,7 +15,7 @@ index d6812aa..8d6ec9d 100644
 +  cmake_policy(SET CMP0148 NEW)  # CMake 3.27+: use CMake FindPythonInterp and FindPythonLib if available.
  endif()
  
- #
+ if(POLICY CMP0218)
 diff --git a/cmake/FindONNX.cmake b/cmake/FindONNX.cmake
 index e162cde..2a1937b 100644
 --- a/cmake/FindONNX.cmake
@@ -30,7 +30,7 @@ index e162cde..2a1937b 100644
  
    if(WIN32)
 diff --git a/cmake/OpenCVDetectCUDALanguage.cmake b/cmake/OpenCVDetectCUDALanguage.cmake
-index bc40134..6e92a1e 100644
+index 044972c..0a77896 100644
 --- a/cmake/OpenCVDetectCUDALanguage.cmake
 +++ b/cmake/OpenCVDetectCUDALanguage.cmake
 @@ -20,7 +20,7 @@ if((WIN32 AND NOT MSVC) OR OPENCV_CMAKE_FORCE_CUDA)
@@ -43,7 +43,7 @@ index bc40134..6e92a1e 100644
    return()
  endif()
 diff --git a/cmake/OpenCVDetectCUDAUtils.cmake b/cmake/OpenCVDetectCUDAUtils.cmake
-index fce31f6..12a4eab 100644
+index 508ec79..b3b2e1b 100644
 --- a/cmake/OpenCVDetectCUDAUtils.cmake
 +++ b/cmake/OpenCVDetectCUDAUtils.cmake
 @@ -334,6 +334,13 @@ macro(ocv_cuda_filter_options)

@@ -13,13 +13,14 @@ Describe 'Install-TorchRocm: offline install inputs' {
         $pins = $set.Pins
         $built = @(Get-TorchRocmBuiltWheelFact)
         $lines = @(Get-TorchRocmRequirement -Wheels ($built + @($set.Wheels)) -CacheDir 'C:\uvcache\torch-rocm')
-        Assert-Equal 7 $lines.Count 'requirement lines (2 built, 5 AMD runtime)'
+        Assert-True (@($set.GfxTargets) -contains 'gfx1036') 'the pins carry the RDNA2 iGPU device wheel'
+        Assert-Equal (5 + @($set.GfxTargets).Count) $lines.Count 'requirement lines: 2 built, rocm, sdk-core, libraries, one device wheel per GPU'
         foreach ($l in @($lines | Select-Object -Skip 2)) { Assert-Match '^[a-z0-9-]+ @ file:///C:/uvcache/torch-rocm/[0-9a-f]{64}/\S+ --hash=sha256:[0-9a-f]{64}$' $l 'pinned requirement shape' }
         Assert-Equal "torch @ file:///C:/bkmnt/torch-rocm-wheels/$($script:TorchRocmBuiltName[0]) --hash=sha256:$('a' * 64)" $lines[0] 'the built torch, from its mount'
         Assert-Equal "torchvision @ file:///C:/bkmnt/torch-rocm-wheels/$($script:TorchRocmBuiltName[1]) --hash=sha256:$('a' * 64)" $lines[1] 'the built torchvision'
         $core = @($lines | Where-Object { $_ -like 'rocm-sdk-core @ *' })[0]
         Assert-True $core.EndsWith("--hash=sha256:$($pins['TORCH_ROCM_WINDOWS_SDK_CORE_SHA256'])") 'rocm-sdk-core hash'
-        foreach ($dist in 'rocm', 'rocm-sdk-libraries', 'rocm-sdk-device-gfx1200', 'rocm-sdk-device-gfx1201') {
+        foreach ($dist in @('rocm', 'rocm-sdk-libraries') + @($set.GfxTargets | ForEach-Object { "rocm-sdk-device-$_" })) {
             Assert-Equal 1 @($lines | Where-Object { $_ -like "$dist @ *" }).Count "one line for $dist"
         }
     }

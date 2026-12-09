@@ -37,7 +37,7 @@ for t in "${tools[@]}"; do
   if [ -z "${machine}" ]; then
     echo "check-target-toolchain: ${t} is not an ELF file we can read" >&2
     bad=$((bad + 1))
-  elif [ "${machine}" != "${want}" ] && ! printf '%s' "${machine}" | grep -qi -e "${want}"; then
+  elif [ "${machine}" != "${want}" ] && ! grep -qi -e "${want}" <<<"${machine}"; then
     echo "check-target-toolchain: ${t} is '${machine}', the ${arch} runtime needs ${want}" >&2
     bad=$((bad + 1))
   fi

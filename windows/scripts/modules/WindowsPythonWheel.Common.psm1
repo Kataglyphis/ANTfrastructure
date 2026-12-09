@@ -352,7 +352,7 @@ function Invoke-TwinDeviceProof {
 function Get-FreeThreadedTwinTable {
     <#
     .SYNOPSIS
-        The image's wheels and whether each gets a cp3XYt twin (twin), stays GIL-only (gil) or needs none (none); twin:<KNOB> is a Linux-only switch, no twin here.
+        The image's wheels and whether each gets a cp3XYt twin (twin), only while a versions.env knob is 1 (twin:<KNOB>), stays GIL-only (gil) or needs none (none).
     .DESCRIPTION
         The rows of linux/scripts/03-media/free-threaded-twins.txt, which the Linux lane's ft_wheel_table reads too. Pin is the
         versions.env key=value the evidence was read at; PythonWheel.FreeThreadedTwin.Tests.ps1 fails when it moves.
@@ -368,6 +368,36 @@ function Get-FreeThreadedTwinTable {
     foreach ($row in @(Get-Content -LiteralPath $Path | Where-Object { $_ -notmatch '^\s*(#|$)' })) {
         $dist, $verdict, $pin, $evidence = $row -split '\|', 4
         [pscustomobject]@{ Distribution = $dist; Verdict = $verdict; Pin = $pin; Evidence = $evidence }
+    }
+}
+
+function Get-FreeThreadedExpectedTwin {
+    <#
+    .SYNOPSIS
+        The distributions an image's free-threaded store must hold: every twin row, and a twin:<KNOB> row while the image's KNOB is 1 and ChainBuilt names it.
+    .DESCRIPTION
+        ChainBuilt is what the image installed from a chain wheel (Get-LocalWheelDistribution), as Linux pairs a knob twin with a GIL wheel it ships.
+    #>
+    [OutputType([string])]
+    param([Parameter(Mandatory)][object[]]$Rows, [string[]]$ChainBuilt = @())
+    foreach ($row in $Rows) {
+        if ($row.Verdict -ceq 'twin') { $row.Distribution; continue }
+        if ($row.Verdict -notlike 'twin:*' -or [Environment]::GetEnvironmentVariable($row.Verdict.Substring(5)) -ne '1') { continue }
+        if ($ChainBuilt -ccontains $row.Distribution) { $row.Distribution }
+    }
+}
+
+function Get-LocalWheelDistribution {
+    <#
+    .SYNOPSIS
+        The distributions in SitePackages that were installed from a local file (PEP 610 direct_url.json with a file: url), in PEP 503 form.
+    #>
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$SitePackages)
+    $records = @(Get-ChildItem -Path (Join-Path ([WildcardPattern]::Escape($SitePackages)) '*.dist-info/direct_url.json') -File -ErrorAction SilentlyContinue)
+    foreach ($record in $records) {
+        $url = [string](Get-Content -Raw -LiteralPath $record.FullName | ConvertFrom-Json).url
+        if ($url.StartsWith('file:', [StringComparison]::OrdinalIgnoreCase)) { ConvertTo-PythonDistributionName -Name ($record.Directory.Name -split '-')[0] }
     }
 }
 
@@ -453,5 +483,5 @@ Export-ModuleMember -Function Resolve-SharedLinuxScriptFile, Resolve-FreeThreade
     Invoke-PythonAbiProbe,
     Resolve-PythonLegList, Get-NativeWheelCheck,
     Get-FreeThreadedWheelPlan, Select-FreeThreadedWheel, Add-PythonLibPath, Invoke-FreeThreadedWheelProof,
-    Invoke-FreeThreadedWheelVenvProof, Get-TwinInstallArgument, Invoke-TwinDeviceProof, Get-FreeThreadedTwinTable, ConvertTo-PythonDistributionName, Get-FreeThreadedTwinRow, Get-FreeThreadedWheelFinding,
+    Invoke-FreeThreadedWheelVenvProof, Get-TwinInstallArgument, Invoke-TwinDeviceProof, Get-FreeThreadedTwinTable, Get-FreeThreadedExpectedTwin, Get-LocalWheelDistribution, ConvertTo-PythonDistributionName, Get-FreeThreadedTwinRow, Get-FreeThreadedWheelFinding,
     Get-WheelMemberDifference, Get-WheelEntryHash

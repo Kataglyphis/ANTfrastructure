@@ -43,6 +43,7 @@ Describe 'GenAI extensions source identity' {
                 GIT_CONFIG_COUNT = '1'
                 GIT_CONFIG_KEY_0 = "url.$url.insteadOf"
                 GIT_CONFIG_VALUE_0 = $script:ExtensionsUrl
+                ONNXRUNTIME_EXTENSIONS_MIRROR_REPO = "$url-unused-mirror"
             } {
                 $arguments = @(Get-GenaiExtensionsCmakeArgs -SourceDir $fixture.Options.SourceDir)
                 $source = Join-Path $fixture.Options.SourceDir 'extensions-source'

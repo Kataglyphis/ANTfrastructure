@@ -57,6 +57,7 @@ done
 FAKE="${_tmp}/hub"
 mkdir -p "${FAKE}/linux/scripts/02-toolchain/rust" "${FAKE}/linux/scripts/02-toolchain/python" "${FAKE}/linux/scripts/lib"
 cp "${SCRIPTS}/docs-site.sh" "${FAKE}/linux/scripts/"
+cp "${SCRIPTS}/lib/data-lock-member.sh" "${SCRIPTS}/lib/log-bootstrap.sh" "${FAKE}/linux/scripts/lib/"
 printf 'echo rustdoc-driver\n' > "${FAKE}/linux/scripts/02-toolchain/rust/cargo_build_doc.sh"
 printf 'echo python-driver\n' > "${FAKE}/linux/scripts/02-toolchain/python/ci_build_docs.sh"
 printf 'echo markdown-driver\n' > "${FAKE}/linux/scripts/build-markdown-site.sh"
@@ -158,8 +159,26 @@ t_assert_contains "$(t_out _stage "${SITE}" --isolated-app ../isolated --no-htac
 
 # A node on PATH that prints its arguments and fails for a URL with "broken" in it, so live's calls are visible without Chrome.
 mkdir -p "${_tmp}/fake-bin" "${_tmp}/live/app" "${_tmp}/live/demo"
-printf '#!/usr/bin/env bash\necho "node $*"\ncase "$2" in *broken*) exit 1 ;; esac\n' > "${_tmp}/fake-bin/node"
+cat > "${_tmp}/fake-bin/node" <<'EOF'
+#!/usr/bin/env bash
+echo "node $*"
+url="$2"
+while [ "$#" -gt 1 ]; do if [ "$1" = --fixtures ]; then (cd "$2" && find . -type f | LC_ALL=C sort); fi; shift; done
+case "${url}" in *broken*) exit 1 ;; esac
+EOF
 chmod +x "${_tmp}/fake-bin/node"
+# The fetcher writes the contract archive with the photo and logs its lock; the model writer leaves its fixture.
+cat > "${FAKE}/linux/scripts/lib/fetch-data-lock.py" <<EOF
+import io, sys, tarfile
+a = sys.argv
+open("${_tmp}/fetches", "a").write(" ".join(a[a.index("--lock") + 1:a.index("--lock") + 2] + a[a.index("--only"):]) + "\n")
+dest = a[a.index("--dest") + 1]
+import os; os.makedirs(dest, exist_ok=True)
+with tarfile.open(dest + "/deim_dfine_n_coco.contract.tar.gz", "w:gz") as t:
+    info = tarfile.TarInfo("contracts/fixtures/two_cats.jpg"); info.size = 4; t.addfile(info, io.BytesIO(b"jpeg"))
+EOF
+printf 'import os, sys\nout = sys.argv[sys.argv.index("--out") + 1]\nos.makedirs(out)\nopen(out + "/fixture.json", "w").write("{}")\n' \
+  > "${FAKE}/linux/scripts/lib/tiny-genai-model.py"
 _live() { (cd "${_tmp}" && env -u DOCS_LIVE_URL -u DOCS_ISOLATED_APPS PATH="${_tmp}/fake-bin:${PATH}" "$@" bash "${FAKE}/linux/scripts/docs-site.sh" live live); }
 _checked() { printf 'node %s/linux/scripts/check-live-site.js https://docs.example.org/%s/ --files live/%s --isolated' "${FAKE}" "$1" "$1"; }
 
@@ -172,6 +191,19 @@ mkdir -p "${_tmp}/live/models-app/models"
 printf '{}' > "${_tmp}/live/models-app/models/manifest.json"
 t_assert_eq "node ${FAKE}/linux/scripts/check-live-site.js https://docs.example.org/models-app/ --models live/models-app/models/manifest.json --files live/models-app --isolated" \
   "$(_live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS=models-app)"
+
+t_case "live: an app published with live-check.json runs its inference hook on two_cats.jpg and the tiny model, fetched once"
+mkdir -p "${_tmp}/live/infer-app" "${_tmp}/live/infer-two"
+printf '{}' > "${_tmp}/live/infer-app/live-check.json"
+printf '{}' > "${_tmp}/live/infer-two/live-check.json"
+out="$(_live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS='infer-app app infer-two')"
+t_assert_contains "${out}" "--files live/infer-app --isolated --inference live/infer-app/live-check.json --fixtures "
+t_assert_contains "${out}" "--inference live/infer-two/live-check.json --fixtures "
+t_assert_contains "${out}" "$(_checked app)"
+t_assert_contains "${out}" "./tiny-genai/fixture.json"
+t_assert_contains "${out}" "./two_cats.jpg"
+t_assert_eq "${FAKE}/linux/scripts/lib/ort-web-parity.lock --only deim_dfine_n_coco.contract.tar.gz" "$(cat "${_tmp}/fetches")" "one fetch for both apps"
+t_assert_eq 0 "$(grep -c -e '--inference' <<< "$(_live DOCS_LIVE_URL=https://docs.example.org/ DOCS_ISOLATED_APPS=app)")" "no live-check.json, no inference"
 
 t_case "live: a red app fails the job, and the apps after it are still checked"
 mkdir -p "${_tmp}/live/broken"

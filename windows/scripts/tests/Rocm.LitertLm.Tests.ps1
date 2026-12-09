@@ -1,5 +1,5 @@
 #requires -Version 7.0
-# The rocm lane's LiteRT-LM GPU backend leaves cpu/nvidia's bazel command untouched; no bazel build, real DLLs or GPU.
+# LiteRT-LM's WebGPU backend per lane: the bazel command, the WORKSPACE edits and the payload; no bazel build, real DLLs or GPU.
 
 Import-Module (Join-Path $PSScriptRoot 'WindowsMedia.WiringFixture.psm1') -DisableNameChecking
 
@@ -10,15 +10,16 @@ $script:PreRocmCmd = 'build //runtime/engine:litert_lm_main --config=windows --r
 Describe 'Build-LitertLmBazel: the bazel command per lane' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:LlmBazel -FunctionName 'Get-LitertLmBazelArg')
 
-    It 'cpu and nvidia keep the pre-rocm command, byte for byte' {
+    It 'cpu and nvidia build the exe alone, byte for byte' {
         foreach ($t in @($null, '', 'cpu', 'nvidia')) {
             Assert-Equal $script:PreRocmCmd ((Get-LitertLmBazelArg -GpuType $t) -join ' ') "GPU_TYPE='$t'"
         }
     }
 
-    It 'rocm adds only the DXC dlls target, whatever the casing' {
+    It 'rocm adds the DXC dlls and the two source-built GPU DLL targets, whatever the casing' {
         foreach ($t in 'rocm', 'ROCm') {
-            Assert-Equal 'build //runtime/engine:litert_lm_main @directx_shader_compiler//:dxc_dlls --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3' `
+            Assert-Equal ('build //runtime/engine:litert_lm_main @directx_shader_compiler//:dxc_dlls //runtime/components:libLiteRtTopKWebGpuSampler ' +
+                '@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3') `
                 ((Get-LitertLmBazelArg -GpuType $t) -join ' ') "GPU_TYPE='$t'"
         }
     }
@@ -115,10 +116,10 @@ Describe 'Build-LitertLmBazel: the script body wires the rocm gate' {
         $null = Get-LlmWiredCall -Command @(Get-LlmCall 'Assert-LitertLmDxcPin') -Text 'Assert-LitertLmDxcPin -Workspace $ws -Expected $env:LITERT_LM_DXC_ZIP_SHA256' -Condition "`$gpuType -eq 'rocm'" -BazelPosition Before
     }
 
-    It 'installs the lane''s GPU payload after the build' {
-        $null = Get-LlmWiredCall -Command @(Get-LlmCall 'Get-LitertLmGpuPayload') -Text "Get-LitertLmGpuPayload -GpuType `$gpuType -PrebuiltDir 'C:\llm\prebuilt\windows_x86_64' -DxcDir (Join-Path `$outputBase 'external\directx_shader_compiler')" -Assignment '$gpuPayload' -BazelPosition After
-        $null = Get-LlmWiredCall -Command @(Get-LlmCall 'Install-LitertLmGpuPayload') -Text "Install-LitertLmGpuPayload -Payload `$gpuPayload -Root (Join-Path `$InstallDir 'lib\litert-lm')" -Condition '$gpuPayload.Count -gt 0'
-
+    It 'installs the lane''s GPU payload after the build, on every lane' {
+        $null = Get-LlmWiredCall -Command @(Get-LlmCall 'Get-LitertLmGpuPayload') -Text "Get-LitertLmGpuPayload -GpuType `$gpuType -PrebuiltDir 'C:\llm\prebuilt\windows_x86_64' -DxcDir (Join-Path `$outputBase 'external\directx_shader_compiler') -BazelBin 'C:\llm\bazel-bin'" -Assignment '$gpuPayload' -BazelPosition After
+        $install = Get-LlmWiredCall -Command @(Get-LlmCall 'Install-LitertLmGpuPayload') -Text "Install-LitertLmGpuPayload -Payload `$gpuPayload -Root (Join-Path `$InstallDir 'lib\litert-lm')" -BazelPosition After
+        Assert-Equal '' (Get-LlmIfChain $install $script:LlmTry.Body) 'no lane condition: cpu and nvidia verify Dawn too'
     }
 }
 
@@ -202,14 +203,17 @@ Describe 'Build-LitertLmBazel: the GPU payload' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:LlmBazel -FunctionName 'Get-LitertLmGpuPayload', 'Install-LitertLmGpuPayload')
     . (Get-ScriptFunctionDefinition -ScriptPath $script:LlmCheck -FunctionName 'Get-LiteRtLmGpuExport')
 
-    It 'is empty on the cpu and nvidia lanes' {
-        foreach ($t in @($null, '', 'cpu', 'nvidia')) {
-            Assert-Equal 0 @(Get-LitertLmGpuPayload -GpuType $t -PrebuiltDir 'C:\p' -DxcDir 'C:\d').Count "GPU_TYPE='$t'"
+    It 'takes the accelerator, sampler and libLiteRt from bazel-bin, never from a prebuilt' {
+        $entries = @(Get-LitertLmGpuPayload -GpuType 'rocm' -PrebuiltDir 'p' -DxcDir 'd' -BazelBin 'b')
+        foreach ($dll in 'libLiteRtWebGpuAccelerator.dll', 'libLiteRtTopKWebGpuSampler.dll', 'libLiteRt.dll') {
+            $e = @($entries | Where-Object { (Split-Path -Leaf $_.Source) -eq $dll })
+            Assert-Equal 1 $e.Count $dll
+            Assert-Match '^b[\\/]' $e[0].Source "$dll comes from bazel-bin"
         }
     }
 
     function Get-LlmPayloadFixture {
-        $entries = @(Get-LitertLmGpuPayload -GpuType 'rocm' -PrebuiltDir 'C:\p' -DxcDir 'C:\d')
+        $entries = @(Get-LitertLmGpuPayload -GpuType 'rocm' -PrebuiltDir 'p' -DxcDir 'd' -BazelBin 'b')
         return @{ Entries = $entries
             Dlls = @($entries | Where-Object { $_.Dir -eq 'bin' } | ForEach-Object { Split-Path -Leaf $_.Source })
             PinKeys = @($entries | Where-Object { $_.PinKey } | ForEach-Object { $_.PinKey }) }
@@ -227,18 +231,18 @@ Describe 'Build-LitertLmBazel: the GPU payload' {
         $rows = @(@($deps.sections | Where-Object { $_.title -eq 'Windows Image' }).subsections.entries | Where-Object { $_.spdx })
         $names = @($rows | ForEach-Object { $_.name }) -join "`n"
         $dlls = (Get-LlmPayloadFixture).Dlls
-        Assert-Equal 5 $dlls.Count 'the payload DLLs'
+        Assert-Equal 6 $dlls.Count 'the payload DLLs'
         foreach ($dll in $dlls) { Assert-True $names.Contains($dll) "$dll has a deps.json row with an spdx id" }
     }
 
-    It 'pins every prebuilt DLL through versions.env, the media-litert branch args and the stage ARG' {
+    It 'pins the prebuilt Dawn DLL, the Dawn source and the DXC zip through versions.env, the media-litert branch args and the stage ARG' {
         $pinContext = Get-TestMediaPinContext -Branch 'media-litert'
         $v = $pinContext.Versions
         $branch = $pinContext.Branch
         $merge = $pinContext.Merge
         $dockerfile = Get-Content -LiteralPath (Join-Path (Get-RepoRoot) 'windows\Dockerfile.media-builder') -Raw
-        $keys = (Get-LlmPayloadFixture).PinKeys + 'LITERT_LM_DXC_ZIP_SHA256'
-        Assert-Equal 4 $keys.Count 'three DLL pins + the DXC zip pin'
+        $keys = (Get-LlmPayloadFixture).PinKeys + 'LITERT_LM_DAWN_SOURCE_SHA256' + 'LITERT_LM_DXC_ZIP_SHA256'
+        Assert-Equal 3 $keys.Count 'the Dawn DLL pin, the Dawn source pin, the DXC zip pin'
         foreach ($k in $keys) {
             Assert-Match '^[0-9a-f]{64}$' $v[$k] "versions.env $k"
             Assert-Equal $v[$k] $branch[$k] "media-litert forwards $k"
@@ -299,7 +303,7 @@ Describe 'rocm-checks\LiteRtLm.ps1' {
         Invoke-InTestDir { param($dir)
             Invoke-WithEnv @{ LITERT_LM_ROOT = $dir } {
                 $f = @(& (Join-Path (Get-RepoRoot) $script:LlmCheck))
-                Assert-Equal 7 $f.Count "exe + 5 DLLs + DXC licence: $($f -join ' | ')"
+                Assert-Equal 8 $f.Count "exe + 6 DLLs + DXC licence: $($f -join ' | ')"
                 Assert-Equal 0 $LASTEXITCODE 'leaves no exit code behind'
             }
         }

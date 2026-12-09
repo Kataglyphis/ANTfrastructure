@@ -47,10 +47,6 @@ All paths are `-p1`, applied to the root of the named upstream checkout. Pinned 
 | `onnxruntime/006-dml-matmul-1d-rhs.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `DmlOperatorMatMul.cpp`: give a 1-D right-hand input its padded physical shape. Upstream broadcasts from the unpadded `[n]`, which sets the `n` axis stride to 0, so every row reads `B[0]` and the result is wrong with no error (CON220). Fatal when it stops applying. | ✅ `index` |
 | `onnxruntime/007-pybind-free-threaded-define.patch` | microsoft/onnxruntime **`ONNXRUNTIME_VERSION`** | `onnxruntime_python.cmake`: define `Py_GIL_DISABLED=1` on the pybind target where upstream only prints that it enables free-threading. The arm64 twin failed `Assert-NinjaFreeThreadedDefine` without it; the target-scoped define recompiles no other object. Fatal when it stops applying. | ✅ `index` |
 | `opencv/001-cmake-clang-cl-compat.patch` | opencv/opencv **`OPENCV_VERSION`** | root `CMakeLists.txt` (CMP0146/CMP0148 OLD→NEW) + `cmake/FindONNX.cmake` + `cmake/OpenCVDetectCUDA{Language,Utils}.cmake` for clang-cl/CUDA compat. | ✅ `index` |
-| `opencv/002-mlas-clangcl-force-include.patch` | opencv/opencv **`OPENCV_VERSION`** | `3rdparty/mlas/CMakeLists.txt`: an MSVC-frontend branch that force-includes `<cstring>` as `/FIcstring` instead of the GNU `-include cstring` pair. | ✅ `index` |
-| `opencv/003-mlas-windows-skip.patch` | opencv/opencv **`OPENCV_VERSION`** | `3rdparty/mlas/CMakeLists.txt`: skip the GAS-only MLAS on `WIN32`. The reviewable form only: the build inserts the same guard inline, because `002` already edits that file. | ✅ `index` |
-| `opencv/004-dnn-ort-profiling-wchar.patch` | opencv/opencv **`OPENCV_VERSION`** | `net_impl_backend.cpp`: widen the ORT profiling path to `ORTCHAR_T` on Windows. Fixed upstream on `5.x` after the pinned tag. | ✅ `index` |
-| `opencv_contrib/001-cudev-windows-llp64.patch` | opencv/opencv_contrib **`OPENCV_VERSION`** | `cudev/.../common.hpp` + `util/vec_traits.hpp`: add `ulong`/`longlong`/`ulonglong` typedefs for Windows LLP64. | ✅ `index` |
 | `opencv_contrib/002-arm64-cudafilters-popcount.patch` | opencv/opencv_contrib **`OPENCV_VERSION`** | `wavelet_matrix_2d.cuh`: a software popcount under `_M_ARM64`, where the x86 `_mm_popcnt_u64` does not exist (#176). | ✅ `index` |
 | `opencv_contrib/003-gapi-fluid-clangcl-setr-epi64x.patch` | opencv/opencv_contrib **`OPENCV_VERSION`** | `gfluidcore_simd_sse41.hpp`: the five `_mm_setr_epi64x` branches only for real MSVC (`!defined(__clang__)`). clang-cl defines `_MSC_VER` but has no such intrinsic, and it takes the portable `_mm_setr_epi64` branch instead. It first broke the default `:winamd64` build (`CPU_BASELINE=AVX2`) on 2026-09-30. | ✅ `index` |
 | `llvm/001-aarch64-ehlabel-size.patch`, `llvm/002-aarch64-seh-pseudo-size.patch` | llvm/llvm-project **`llvmorg-<LLVM_WINDOWS_VERSION>`** | `AArch64InstrInfo.cpp`: the instruction-size fixes of the patched toolchain (llvm#219275, llvm#219276). Applied by `Build-LlvmFromSource.ps1`. | ✅ `index` |
@@ -73,6 +69,11 @@ whole-file swap, not a diff).
 
 GenAI needs no ORT 1.31 patch since v0.19.0 (`upstreamable-patches.md` entry 23, retired).
 
+OpenCV 5.1.0 absorbed five fixes. Their patches went with the bump.
+Upstream builds MLAS on Windows only for MSVC on arm64. So clang-cl never compiles it.
+That retired the MLAS force-include and the WIN32 MLAS skip.
+The ORT profiling path, the cudev LLP64 traits and the FFmpeg 9 port are upstream too.
+
 ## Deliberately kept inline (NOT `.patch` files) — and why
 
 These are documented here so a reviewer knows the omission is intentional, not an oversight:
@@ -81,7 +82,6 @@ These are documented here so a reviewer knows the omission is intentional, not a
 |-----|-------|--------------------|
 | `onnxruntime.rc` non-ASCII strip | `Build-OnnxFromSource.ps1` | Binary byte-filter (`byte -le 127`) — **not a textual diff**. |
 | CUTLASS `_udiv128` | `Build-OnnxFromSource.ps1` | Targets onnxruntime's `cutlass-src` **ExternalProject SHA** — a fixed diff would rot. |
-| mlas `<cstring>` include | `Build-OpencvFromSource.ps1` | **Per-file conditional** loop over every `3rdparty/mlas/*.cpp` (add only if absent) — a static diff can't express the guard. |
 | GenAI `RESTORE_PACKAGES` drop | `Build-OnnxGenaiFromSource.ps1` | Small guarded regex on genai's `CMakeLists.txt`; kept as drift-tolerant `Invoke-InlineRegexPatch`. |
 | MSVC STL `yvals_core.h` `_EMIT_STL_ERROR` no-op | `Build-OnnxGenaiFromSource.ps1` | Patches an **installed MSVC toolset header**, not an upstream repo — version-specific, floats with the toolchain. Wrapping the one `_EMIT_STL_ERROR` define in `#ifdef __clang__` no-ops **every** STL error code (STL1009/1010/1011) under clang-cl, so no per-header (e.g. `<experimental/coroutine>`) patch is needed. Guarded by a loud drift-assertion that fails fast if a future toolset changes the macro's format. |
 | ~30 LiteRT-LM CMake/source edits | `Build-LitertLmFromSource.ps1` | Target **ExternalProject-fetched trees** (protobuf / sentencepiece / tflite / re2 / tokenizers) and LiteRT-LM's own `*_patcher.cmake` hooks; the tags float and the anchors move between releases. Applied via `Edit-SourceFile` / `Invoke-InlineRegexPatch` / `Add-FileBlockOnce`, each guarded + warn-on-miss. |
@@ -118,12 +118,13 @@ check every current static patch's mapping, source-pin selection and explicit ov
 precedence before any clone; they do not prove upstream application. CI runs the real check as the `patch-drift` job of
 `.github/workflows/windows-x64.yml`, on every change under `windows/` or to `versions.env`.
 
-ONNX first tries the configured Microsoft release, then the full original commit from the
-reviewed ROCm mirror only after clone failure. Both transports require the configured commit
+ONNX first tries the Microsoft release. Only after a failed clone does it fetch the pinned
+commit from our mirror (`ONNXRUNTIME_MIRROR_REPO`), then from the ROCm fork.
+Every transport requires the configured commit
 and `VERSION_NUMBER` before a clone enters the cache; a successful but wrong primary identity
 fails immediately. Sparse checkout, Git apply and GNU patch dry runs remain mandatory.
 If a clone still cannot be obtained, a confirmed HTTP 404 is reported as `NOT CHECKED` to
 distinguish unavailability from a reachable clone failure. Both statuses leave this required
-gate red: the diagnostic is not patch-application evidence. CON280 remains open for maintained
-private mirrors. Local fixtures cover identity, fallback and verdict accounting; the real
+gate red: the diagnostic is not patch-application evidence. CON280 stays open until our mirror
+exists. Local fixtures cover identity, fallback and verdict accounting; the real
 upstream check supplies separate network and patch-application evidence.

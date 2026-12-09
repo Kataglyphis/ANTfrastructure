@@ -182,8 +182,7 @@ function Test-RecordedShimLive {
     # Under Set-StrictMode a missing property throws, so the record is asked for its sha256 rather than read.
     $recorded = if ($null -ne $record) { $record.PSObject.Properties['sha256'] } else { $null }
     if ($null -eq $recorded -or -not $recorded.Value) { return $false }
-    $live = (Get-FileHash -Algorithm SHA256 -LiteralPath $ShimExe).Hash
-    return ($live -eq ([string]$recorded.Value).ToUpperInvariant())
+    return (Test-FileSha256 -Path $ShimExe -Expected ([string]$recorded.Value))
 }
 
 function Invoke-StepShim {

@@ -61,8 +61,10 @@ OTHER = "Tools"
 PLATFORM = re.compile(r"(?i)^(linux|windows|macos|android|ios|web|ci)\b")
 BUILD_TAIL = re.compile(r"(?i)^(cross )?(build|tests?)( (\+|and) tests?)?$")
 SHIELD = "https://img.shields.io/github/actions/workflow/status"
-KEYS = {"repo", "branch", "community", "workflows", "extra"}
+ENDPOINT = "https://img.shields.io/endpoint"
+KEYS = {"repo", "branch", "community", "workflows", "extra", "endpoints"}
 ENTRY_KEYS = {"label", "group", "branch"}
+ENDPOINT_KEYS = ENTRY_KEYS | {"url", "link"}
 
 
 class TableError(Exception):
@@ -208,6 +210,24 @@ def extra_badges(slug: str, config: dict) -> list[Badge]:
     return badges
 
 
+def endpoint_badges(config: dict) -> list[Badge]:
+    """A shields.io endpoint badge for a JSON file the repository publishes (its own results, not a workflow's).
+
+    The file is shields' schema: schemaVersion, label, message and color. `link` is where the badge goes.
+    """
+    badges = []
+    for num, raw in enumerate(config.get("endpoints", [])):
+        entry = checked(raw, f"endpoints[{num}]", ENDPOINT_KEYS)
+        url, label = entry.get("url"), entry.get("label")
+        if not isinstance(url, str) or not url.startswith("https://") or not label:
+            raise TableError(f"{OVERRIDES}: endpoints[{num}] needs an https url and a label")
+        group = group_of(entry, label, url)
+        src = f"{ENDPOINT}?url={quote(url, safe='')}&style=flat-square"
+        badges.append(Badge(group, rank_of(entry, group, label, url, label), url,
+                            link(entry.get("link") or url, label, src)))
+    return badges
+
+
 def community_badges(slug: str, config: dict) -> list[Badge]:
     if config.get("community") is False:
         return []
@@ -222,7 +242,7 @@ def table(root: Path, repo: str | None = None, branch: str | None = None) -> str
     config = load_config(root)
     slug = repo_slug(root, repo, config)
     badges = (workflow_badges(root, slug, default_branch(root, branch, config), config)
-              + extra_badges(slug, config) + community_badges(slug, config))
+              + extra_badges(slug, config) + endpoint_badges(config) + community_badges(slug, config))
     rows = ['<table align="center">']
     for group in GROUPS:
         cells = [b.html for b in sorted((b for b in badges if b.group == group), key=lambda b: (b.rank, b.key))]

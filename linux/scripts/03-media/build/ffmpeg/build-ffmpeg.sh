@@ -25,6 +25,8 @@ source "${SCRIPT_DIR}/ffmpeg-probes-codecs.sh"
 source "${SCRIPT_DIR}/ffmpeg-dnn-backends.sh"
 # shellcheck disable=SC1091
 source "${SCRIPT_DIR}/fetch-ffmpeg.sh"
+# shellcheck disable=SC1091
+source "${SCRIPT_DIR}/build-libvpl.sh"
 # G2 lives beside 03-media/, mounted per file (never inside the ffmpeg dir mount).
 # shellcheck source=../../ort-provenance.sh
 source "${SCRIPT_DIR}/../../ort-provenance.sh"
@@ -166,7 +168,9 @@ _ffmpeg_probe_dnn_backends() {
         [ -n "${_FFMPEG_TF_EXTRA_LIBS:-}" ] && _ffpdb_out+=("--extra-libs=${_FFMPEG_TF_EXTRA_LIBS}")
     fi
 
-    if ffmpeg_probe_libopenvino; then
+    # amd64 ships OpenVINO, so its DNN backend is never optional there; no other arch builds it.
+    if [ "$(cross_target_arch)" = "amd64" ]; then
+        ffmpeg_probe_libopenvino || die "amd64 ships OpenVINO, but /opt/openvino fails FFmpeg's own libopenvino check"
         _ffpdb_out+=("--enable-libopenvino")
     fi
 }
@@ -227,9 +231,10 @@ _ffmpeg_hwaccel_args() {
         _ffha_out+=("--enable-vaapi")
     fi
 
-    # Quick Sync, amd64 only; the arguments are FFmpeg's own libvpl check, so a pass here passes there.
-    if [ "$(cross_target_arch)" = "amd64" ] \
-        && ffmpeg_probe_pkg_config_feature "libvpl" "vpl >= 2.6" "mfxvideo.h mfxdispatcher.h" "MFXLoad"; then
+    # Quick Sync, amd64 only and never optional there; the arguments are FFmpeg's own libvpl check, so a pass here passes there.
+    if [ "$(cross_target_arch)" = "amd64" ]; then
+        ffmpeg_probe_pkg_config_feature "libvpl" "vpl >= 2.6" "mfxvideo.h mfxdispatcher.h" "MFXLoad" \
+            || die "amd64 ships Quick Sync, but the staged libvpl fails FFmpeg's own check"
         _ffha_out+=("--enable-libvpl")
     fi
 
@@ -450,6 +455,15 @@ emit_runtime_apt_manifest() {
     rm -f "${tmp}"
 }
 
+# <ffmpeg> <pattern> [args...]: captured, not piped into grep -q, so pipefail cannot race grep's early exit.
+_ffmpeg_lists_filter() {
+    local bin="$1" pattern="$2" filters
+    shift 2
+    filters="$("${bin}" "$@" -filters 2>/dev/null)" || return 1
+    if grep -q -- "${pattern}" <<<"${filters}"; then return 0; fi
+    return 1
+}
+
 # Smoke test
 smoke_test_ffmpeg() {
     echo ""
@@ -483,7 +497,7 @@ smoke_test_ffmpeg() {
 
     # Check DNN module is compiled in
     echo -n "  DNN filter: "
-    if "${ffmpeg_bin}" -filters 2>/dev/null | grep -q "dnn"; then
+    if _ffmpeg_lists_filter "${ffmpeg_bin}" "dnn"; then
         echo "FOUND"
     else
         echo "FAIL: DNN filter NOT FOUND (check --enable-dnn or native DNN backend)"
@@ -495,7 +509,7 @@ smoke_test_ffmpeg() {
     local buildconf feat linked=0
     buildconf="$("${ffmpeg_bin}" -hide_banner -buildconf 2>/dev/null || true)"
     for feat in libonnxruntime libtensorflow libopenvino libwebp libvmaf nvenc nvdec cuda cuvid; do
-        if printf '%s\n' "${buildconf}" | grep -q -- "--enable-${feat}"; then
+        if grep -q -- "--enable-${feat}" <<<"${buildconf}"; then
             echo "    ${feat}: YES"
             linked=$((linked + 1))
         else
@@ -508,7 +522,7 @@ smoke_test_ffmpeg() {
     fi
 
     echo -n "  dnn_processing filter available: "
-    if "${ffmpeg_bin}" -hide_banner -filters 2>/dev/null | grep -q "dnn_processing"; then
+    if _ffmpeg_lists_filter "${ffmpeg_bin}" "dnn_processing" -hide_banner; then
         echo "YES"
     else
         echo "FAIL: dnn_processing filter NOT available"
@@ -548,6 +562,7 @@ main() {
     fi
 
     fetch_ffmpeg
+    ffmpeg_stage_libvpl
     configure_ffmpeg
     build_ffmpeg
     install_ffmpeg

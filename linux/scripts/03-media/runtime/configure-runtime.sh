@@ -69,7 +69,7 @@ mkdir -p "${gst_libdir}"
 ln -snf "${gst_libdir}" "/opt/gstreamer/lib/multiarch" || true
 
 # Warn only: repair_gstreamer_multiarch_link runs later and verify_consumer_dev_surface is the hard gate.
-if find /opt/gstreamer/lib -name gstreamer-1.0.pc -type f 2>/dev/null | grep -q .; then
+if gst_pc_files="$(find /opt/gstreamer/lib -name gstreamer-1.0.pc -type f 2>/dev/null)" && [ -n "${gst_pc_files}" ]; then
   if [ ! -f /opt/gstreamer/lib/multiarch/pkgconfig/gstreamer-1.0.pc ]; then
     echo "WARN: gstreamer-1.0.pc under /opt/gstreamer/lib does not yet resolve via" >&2
     echo "      lib/multiarch/pkgconfig (multiarch -> $(readlink /opt/gstreamer/lib/multiarch 2>/dev/null || echo '?')) —" >&2
@@ -85,6 +85,8 @@ write_conf /etc/ld.so.conf.d/000-libcamera.conf "/opt/libcamera/lib" "/opt/libca
 write_conf /etc/ld.so.conf.d/000-ffmpeg.conf "/opt/ffmpeg/lib"
 write_conf /etc/ld.so.conf.d/000-opencv.conf "/opt/opencv5/lib"
 write_conf /etc/ld.so.conf.d/000-armnn.conf "/opt/armnn/lib" "/opt/acl/lib"
+# Empty off amd64; the 000- prefix sorts it ahead of any distro OpenVINO a dependency pulls in.
+write_conf /etc/ld.so.conf.d/000-openvino.conf "/opt/openvino/runtime/lib/intel64"
 # 000- like the rest: the chain ORT is ours too, and sorts ahead of /opt/opencv5's forwarding links.
 rm -f /etc/ld.so.conf.d/onnxruntime.conf
 write_conf /etc/ld.so.conf.d/000-onnxruntime.conf "/usr/local/lib/onnxruntime-cpu/lib" "/usr/local/lib/onnxruntime-genai/lib"

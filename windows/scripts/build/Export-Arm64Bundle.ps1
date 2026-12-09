@@ -59,13 +59,17 @@ try {
 if (-not (Test-Path $zip)) { throw "no $zip after packing" }
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-Arm64Bundle.ps1') -Destination $OutDir
-# The gate proves the cp3XYt twins with the helper the build lanes run; the bundle itself does not carry it.
-$helper = Join-Path $PSScriptRoot '..\..\..\linux\scripts\02-toolchain\python\free-threaded-wheel.py'
-if (-not (Test-Path -LiteralPath $helper)) { throw "no free-threaded-wheel.py at $helper; the device gate needs it to prove the cp3XYt twins" }
-Copy-Item -LiteralPath $helper -Destination $OutDir
+# The bundle carries neither: the cp3XYt twin helper the build lanes run, and the LAI-H2 schema smoke with its tiny model.
+$companions = @(
+    (Join-Path $PSScriptRoot '..\..\..\linux\scripts\02-toolchain\python\free-threaded-wheel.py')
+    (Join-Path $PSScriptRoot 'genai-guidance-smoke.py')
+    (Join-Path $PSScriptRoot '..\..\..\linux\scripts\lib\tiny-genai-model.py')
+)
+Assert-RequiredPath -Path $companions -Reason 'the device gate runs it beside Test-Arm64Bundle.ps1'
+Copy-Item -LiteralPath $companions -Destination $OutDir
 # The gate's modules import their required siblings from beside themselves.
 foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsTargetArch.Common.psm1',
     'WindowsScripts.Shared.psm1', 'WindowsArm64Acceptance.Common.psm1', 'WindowsPythonWheel.Common.psm1', 'WindowsOrtDmlCheck.Common.psm1') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\modules\$module") -Destination $OutDir
 }
-Write-Host ("bundle zip: {0} ({1:N2} GB), gate script, free-threaded-wheel.py and the GStreamer test modules beside it" -f $zip, ((Get-Item $zip).Length / 1GB))
+Write-Host ("bundle zip: {0} ({1:N2} GB), gate script, free-threaded-wheel.py, the GenAI schema smoke and the GStreamer test modules beside it" -f $zip, ((Get-Item $zip).Length / 1GB))

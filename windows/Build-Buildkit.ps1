@@ -286,8 +286,8 @@ function Get-BkRocmStageArg {
         'smoke-gate' { return @{ EXPECT_ROCM_SPIKES = $(if ($NoRocmSpikes) { '0' } else { '1' }) } }
         'torch' {
             $torchArgs = Add-BkVersionPins -Target @{ TORCH_ROCM = '1' } -VersionTable $VersionTable -Prefix 'TORCH_ROCM_WINDOWS_'
-            # The torch-rocm-wheels stage's source build: its versions and GPU family (docs/windows-rocm.md).
-            foreach ($k in 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_WINDOWS_GFX_FAMILY') {
+            # The torch-rocm-wheels stage's source build: its versions and GPU targets (docs/windows-rocm.md).
+            foreach ($k in 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_GFX_TARGETS') {
                 if ($VersionTable.ContainsKey($k)) { $torchArgs[$k] = $VersionTable[$k] }
             }
             return $torchArgs
@@ -363,6 +363,12 @@ if ($cniDrift) { throw $cniDrift }
 # The drift guard stays green when the .conf was renamed to .conflist, yet containers get no adapter.
 $cniForm = Get-CniConfFormIssue
 if ($cniForm) { throw $cniForm }
+# Warn, not throw: the publish stands without a dispatch, which can be sent by hand.
+function Write-BkConsumerDispatchWarning {
+    if (-not $PushRef) { return }
+    foreach ($problem in @(Get-BkConsumerDispatchProblem)) { Write-Warning "[bk] the consumer dispatch after this push will not run: $problem" }
+}
+Write-BkConsumerDispatchWarning
 
 # Retry only re-pays finalize; the reimport lookahead keeps a real ExportLayer 0x3 defect failing loudly.
 Initialize-BuildDriverContext -DriverLog $script:DriverLog -TransientPattern 'hcsshim::(Activate|Prepare)Layer.*0x20|ttrpc: closed|failed to create shim task|failed to create task for container|error during connect|rpc error: code = Unavailable|failed to reimport snapshot(?!.*ExportLayer)|failed to write compressed diff|failed to extract layer|failed to mount \{windows-layer|failed to calculate checksum of ref'
@@ -674,7 +680,8 @@ foreach ($keyVariable in 'KATAGLYPHIS_SCCACHE_S3_ACCESS_KEY_ID', 'KATAGLYPHIS_SC
         [Environment]::SetEnvironmentVariable($keyVariable, (Get-HostSettingValue $keyVariable))
     }
 }
-$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint -S3Endpoint $SccacheS3Endpoint -S3Bucket $SccacheS3Bucket -S3Region $SccacheS3Region
+$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint -S3Endpoint $SccacheS3Endpoint -S3Bucket $SccacheS3Bucket -S3Region $SccacheS3Region `
+    -S3Enforce (Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3_ENFORCE')
 if ($sccacheConfig.Note) { Write-Warning "sccache: $($sccacheConfig.Note)" }
 # Level 1 is an accelerator, so an unreachable bucket costs its hits, never the build.
 if ($sccacheConfig.Levels -contains 's3' -and -not (Test-UrlPortOpen $SccacheS3Endpoint)) {
@@ -683,10 +690,16 @@ if ($sccacheConfig.Levels -contains 's3' -and -not (Test-UrlPortOpen $SccacheS3E
 }
 Write-Host ("sccache levels: " + $(if ($sccacheConfig.Levels.Count -gt 0) { $sccacheConfig.Levels -join ' -> ' } else { 'none' })) -ForegroundColor Cyan
 # buildctl reads each secret's value from this process; $null removes one an earlier run in this session set.
-foreach ($name in $sccacheConfig.SecretEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $sccacheConfig.SecretEnv[$name]) }
-$script:BkSecretArgs = $sccacheConfig.Secrets
+$mirrorFile = Get-HostSettingValue 'KATAGLYPHIS_ASSET_MIRROR_FILE'
+if (-not $mirrorFile) { $mirrorFile = Join-Path $HOME '.config\kataglyphis\asset-mirror.env' }
+$mirror = Get-BkAssetMirrorConfig -File $mirrorFile -Switch (Get-HostSettingValue 'KATAGLYPHIS_ASSET_MIRROR')
+Write-Host ("asset mirror: " + $(if ($mirror.Url) { $mirror.Url } else { "none ($mirrorFile)" })) -ForegroundColor Cyan
+foreach ($secretEnv in $sccacheConfig.SecretEnv, $mirror.SecretEnv) {
+    foreach ($name in $secretEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $secretEnv[$name]) }
+}
+$script:BkSecretArgs = $sccacheConfig.Secrets + $mirror.Secrets
 # Refused in every exported image's history, also when this run leaves the S3 level out.
-$script:BkHistoryGateValue = Get-BkHistoryGateValue -Url $SccacheEndpoint, $SccacheS3Endpoint -Bucket $SccacheS3Bucket -Region $SccacheS3Region
+$script:BkHistoryGateValue = Get-BkHistoryGateValue -Url $SccacheEndpoint, $SccacheS3Endpoint, $mirror.Url -Bucket $SccacheS3Bucket -Region $SccacheS3Region
 
 }
 Initialize-BkSccache
@@ -723,14 +736,14 @@ function Publish-BkHostPreseed {
     }
     $global:LASTEXITCODE = 0
 
-    # Both OpenSSL installers too: slproweb throttles each connection, and one 251 MB stream ran 3.6 h and failed (2026-09-30).
+    # Both pinned OpenSSL installers too: slproweb throttles each connection, and one 251 MB stream ran 3.6 h and failed (2026-09-30).
     try {
-        $sslManifest = Invoke-RestMethod -TimeoutSec 60 -Uri 'https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/openssl.json'
-        foreach ($sslArch in '64bit', 'arm64') {
-            $sslAsset = $sslManifest.architecture.$sslArch
-            Publish-PreseedFile -Endpoint $SccacheEndpoint -Name (Split-Path -Leaf $sslAsset.url) -LocalDir $preseedDir -Fetch {
+        $sslPin = Get-OpenSslPin -Version (Get-Ver 'OPENSSL_WINDOWS_VERSION') -X64Sha256 (Get-Ver 'OPENSSL_WINDOWS_X64_EXE_SHA256') `
+            -Arm64Sha256 (Get-Ver 'OPENSSL_WINDOWS_ARM64_EXE_SHA256')
+        foreach ($sslAsset in $sslPin.Assets.Values) {
+            Publish-PreseedFile -Endpoint $SccacheEndpoint -Name (Split-Path -Leaf $sslAsset.Url) -LocalDir $preseedDir -Fetch {
                 param($to)
-                Save-ParallelRangeDownload -Url $sslAsset.url -Destination $to -ExpectedSha256 $sslAsset.hash
+                Save-ParallelRangeDownload -Url $sslAsset.Url -Destination $to -ExpectedSha256 $sslAsset.Sha256
             }
         }
     } catch {
@@ -778,7 +791,12 @@ if (-not $NoResourceLog) {
 
 function Invoke-BkBaseStage {
 if ($Stages -contains 'base') {
-    Invoke-BkStage -Dockerfile 'windows/Dockerfile.base' -Tag (Get-BkTag 'windows-base') -BuildArgs @{
+    $scoopPinArgs = @{}
+    foreach ($pin in @(Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'windows\scripts\host\scoop-pins.json') | ConvertFrom-Json)) {
+        foreach ($key in @($pin.version) + @($pin.sha256)) { $scoopPinArgs[$key] = Get-Ver $key }
+    }
+    foreach ($key in 'OPENSSL_WINDOWS_VERSION', 'OPENSSL_WINDOWS_X64_EXE_SHA256', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256') { $scoopPinArgs[$key] = Get-Ver $key }
+    Invoke-BkStage -Dockerfile 'windows/Dockerfile.base' -Tag (Get-BkTag 'windows-base') -BuildArgs ($scoopPinArgs + @{
         WINDOWS_LTSC          = Get-Ver 'WINDOWS_LTSC'
         WINDOWS_BASE_DIGEST   = Get-Ver 'WINDOWS_BASE_DIGEST'
         VULKAN_VERSION        = Get-Ver 'VULKAN_VERSION'
@@ -802,7 +820,7 @@ if ($Stages -contains 'base') {
         SCCACHE_WINDOWS_VERSION      = Get-Ver 'SCCACHE_WINDOWS_VERSION'
         SCCACHE_WINDOWS_ZIP_SHA256   = Get-Ver 'SCCACHE_WINDOWS_ZIP_SHA256'
         SCCACHE_DOWNLOAD_BASE        = Get-Ver 'SCCACHE_DOWNLOAD_BASE'
-    }
+    })
 }
 
 }
@@ -821,6 +839,7 @@ if ($Stages -contains 'sdk') {
             CUDA_INSTALLER_SHA256    = Get-Ver 'CUDA_INSTALLER_SHA256'
             CUDNN_ZIP_SHA256         = Get-Ver 'CUDNN_ZIP_SHA256'
             TENSORRT_ZIP_SHA256      = Get-Ver 'TENSORRT_ZIP_SHA256'
+            TENSORRT_WINDOWS_ARM64_ZIP_SHA256    = Get-Ver 'TENSORRT_WINDOWS_ARM64_ZIP_SHA256'
             WINDOWS_TARGET_ARCH      = $TargetArch
             CUDA_WINDOWS_ARM64_CUDART_VERSION    = Get-Ver 'CUDA_WINDOWS_ARM64_CUDART_VERSION'
             CUDA_WINDOWS_ARM64_CUDART_SHA256     = Get-Ver 'CUDA_WINDOWS_ARM64_CUDART_SHA256'
@@ -854,7 +873,8 @@ if ($Stages -contains 'sdk') {
             ROCM_WINDOWS_RELEASE        = Get-Ver 'ROCM_WINDOWS_RELEASE'
             ROCM_WINDOWS_GFX_FAMILY     = Get-Ver 'ROCM_WINDOWS_GFX_FAMILY'
             ROCM_WINDOWS_TARBALL_SHA256 = Get-Ver 'ROCM_WINDOWS_TARBALL_SHA256'
-            VULKAN_VERSION              = Get-Ver 'VULKAN_VERSION'
+            ROCM_GFX_TARGETS            = Get-Ver 'ROCM_GFX_TARGETS'
+            VULKAN_RT_WINDOWS_VERSION   = Get-Ver 'VULKAN_RT_WINDOWS_VERSION'
             VULKAN_RT_WINDOWS_ZIP_SHA256 = Get-Ver 'VULKAN_RT_WINDOWS_ZIP_SHA256'
         }
     } else {
@@ -1031,7 +1051,7 @@ function Invoke-BkMediaBranches {
             # Without it the trt-sdk stage mounts the toolchain's (absent) C:\tensorrt and ORT builds no TensorRT EP.
             $trtSdkArg = if ($isNvidia) { @{ TENSORRT_SDK_IMAGE = Get-BkTag 'windows-tensorrt-sdk' } } else { @{} }
             # Direct solves rely on the patched runhcs shim (see docs/windows-build-lanes.md § Traps); one solve per library for caching.
-            Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target 'media-core-built-onnx' -Tag (Get-BkTag 'windows-media-core-onnx') -BuildArgs ($branchBuildArgs + $trtSdkArg + (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'DIRECTML_NUPKG_SHA256'))
+            Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target 'media-core-built-onnx' -Tag (Get-BkTag 'windows-media-core-onnx') -BuildArgs ($branchBuildArgs + $trtSdkArg + (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'))
             $onnxArg   = @{ MEDIA_CORE_ONNX_IMAGE = Get-BkTag 'windows-media-core-onnx' }
             $opencvArg = @{ MEDIA_CORE_OPENCV_IMAGE = Get-BkTag 'windows-media-core-opencv' }
             $ffmpegArg = @{ MEDIA_CORE_FFMPEG_IMAGE = Get-BkTag 'windows-media-core-ffmpeg' }
@@ -1046,7 +1066,7 @@ function Invoke-BkMediaBranches {
                 HAILO_PROTOBUF_VERSION = Get-Ver 'HAILO_PROTOBUF_VERSION'
                 HAILO_PROTOBUF_SHA256  = Get-Ver 'HAILO_PROTOBUF_SHA256'
             })
-            Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target 'media-core-built' -Tag (Get-BkTag 'windows-media-core') -BuildArgs ($branchBuildArgs + $hailoArg)
+            Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target 'media-core-built' -Tag (Get-BkTag 'windows-media-core') -BuildArgs ($branchBuildArgs + $hailoArg + (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'ONNXRUNTIME_GENAI_MIRROR_REPO', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'))
         } else {
             Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target "$branch-built" -Tag (Get-BkTag "windows-$branch") -BuildArgs $branchBuildArgs
         }
@@ -1103,7 +1123,7 @@ $migraphxTag = Get-BkTag 'windows-media-migraphx'
 $llamaTag = Get-BkTag 'windows-media-llama'
 function Invoke-BkRocmStageHandoffs {
 if ($Stages -contains 'migraphx') {
-    # Its pins (MIGRAPHX_*, ORT_AMDGPU_EP_*, the gfx family) come from the shared version map.
+    # Its pins (MIGRAPHX_*, ORT_AMDGPU_EP_*, the gfx targets) come from the shared version map.
     $migraphxArgs = @{
         BASE_IMAGE = Get-BkTag 'windows-media'
     } + (Get-MediaBranchVersionArg -Branch 'rocm-migraphx' -VersionTable $versions)
@@ -1113,7 +1133,7 @@ if ($Stages -contains 'llama') {
     # -NoRocmSpikes skips migraphx, so llama then builds straight on the merged media.
     $llamaArgs = @{
         BASE_IMAGE           = $(if ($NoRocmSpikes) { Get-BkTag 'windows-media' } else { $migraphxTag })
-        ROCM_WINDOWS_GFX_FAMILY = Get-Ver 'ROCM_WINDOWS_GFX_FAMILY'
+        ROCM_GFX_TARGETS     = Get-Ver 'ROCM_GFX_TARGETS'
         LLAMA_CPP_HIP_BUILD  = Get-Ver 'LLAMA_CPP_HIP_BUILD'
         LLAMA_CPP_HIP_COMMIT = Get-Ver 'LLAMA_CPP_HIP_COMMIT'
         LLAMA_CPP_HIP_SOURCE_SHA256 = Get-Ver 'LLAMA_CPP_HIP_SOURCE_SHA256'
@@ -1141,7 +1161,7 @@ if ($Stages -contains 'torch') {
         BASE_IMAGE = $(if ($Variant -eq 'rocm') { $llamaTag } else { Get-BkTag 'windows-media' })
         APP_REF    = Resolve-TorchAppRef -VersionTable $versions -LatestApp:$LatestApp
         # Without it a -Gpu chain ships CPU torch; rocm keeps the cpu extra and TORCH_ROCM swaps torch later.
-        PYTORCH_EXTRA = $(if ($isNvidia) { 'pytorch-cu130' } else { 'pytorch-cpu' })
+        PYTORCH_EXTRA = $(if ($isNvidia) { "pytorch-$(Get-Ver 'PYTORCH_CUDA_INDEX')" } else { 'pytorch-cpu' })
     } + (Get-BkRocmStageArg -Variant $Variant -Stage 'torch' -VersionTable $versions))
 }
 
@@ -1199,7 +1219,7 @@ if ($Stages -contains 'final') {
     # The Vulkan loader's pins (BACKLOG CON25), the WiX firewall extension's and NSIS's: the final stage installs all three.
     $finalArgs = $stampArgs + @{
         BASE_IMAGE                   = $finalBase
-        VULKAN_VERSION               = Get-Ver 'VULKAN_VERSION'
+        VULKAN_RT_WINDOWS_VERSION    = Get-Ver 'VULKAN_RT_WINDOWS_VERSION'
         VULKAN_RT_WINDOWS_ZIP_SHA256 = Get-Ver 'VULKAN_RT_WINDOWS_ZIP_SHA256'
         WIX_FIREWALL_EXT_VERSION     = Get-Ver 'WIX_FIREWALL_EXT_VERSION'
         NSIS_VERSION                 = Get-Ver 'NSIS_VERSION'

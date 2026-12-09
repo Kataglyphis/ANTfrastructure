@@ -1,0 +1,72 @@
+# syntax=docker/dockerfile:1.29.0
+# The toolchain-free subset of :latest for docs and pure-Python lanes: docs/slim-image.md
+ARG UBUNTU_VERSION=26.04
+ARG UBUNTU_DIGEST=sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+# build-slim-image.sh pins it to one child of the published :latest index, by digest.
+ARG SOURCE_IMAGE=ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest
+FROM ${SOURCE_IMAGE} AS source
+
+# The bytes :latest ships, relocated by its own uid 1001 into its home; the package list is what they load from the distro.
+LABEL kataglyphis.step=slim-closure
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/python-relocate.py,target=/tmp/slim-src/python-relocate.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/slim-closure.py,target=/tmp/slim-src/slim-closure.py,ro \
+    set -eu; \
+    /usr/local/bin/python3 -I /tmp/slim-src/python-relocate.py stage --python /usr/local/bin/python3 --dest /home/kataglyphis/slim/python; \
+    /usr/local/bin/python3 -I /tmp/slim-src/python-relocate.py check --tree /home/kataglyphis/slim/python; \
+    install -D -m 0755 /usr/local/bin/uv /home/kataglyphis/slim/bin/uv; \
+    install -m 0755 /usr/local/bin/uvx /home/kataglyphis/slim/bin/uvx; \
+    /usr/local/bin/python3 -I /tmp/slim-src/slim-closure.py --tree /home/kataglyphis/slim/python --tree /home/kataglyphis/slim/bin \
+      --libdir /home/kataglyphis/slim/python/lib --packages /home/kataglyphis/slim/packages.txt
+
+FROM ubuntu:${UBUNTU_VERSION}@${UBUNTU_DIGEST} AS slim
+ARG TARGETARCH
+# Must equal Dockerfile.package's RUNTIME_UID: docs/artifact-copy-completeness.md#the-runtime-uid-is-a-contract
+ARG RUNTIME_UID=1001
+ARG WORKDIR=/workspace
+ENV DEBIAN_FRONTEND=noninteractive
+
+COPY --link --from=source /home/kataglyphis/slim/packages.txt /usr/share/kataglyphis/slim-packages.txt
+# No apt cache mount: the lists and debs leave the layer, and a slim image is about that layer's size.
+LABEL kataglyphis.step=slim-packages
+RUN set -eu; \
+    apt-get update; \
+    xargs -a /usr/share/kataglyphis/slim-packages.txt apt-get install -y --no-install-recommends \
+      ca-certificates curl git make unzip xz-utils; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --link --from=source /home/kataglyphis/slim/python /opt/python
+COPY --link --from=source /home/kataglyphis/slim/bin/ /usr/local/bin/
+
+# Our libraries win the lookup for every extension module, as in :latest; the 000- name sorts first.
+LABEL kataglyphis.step=slim-user
+RUN set -eu; \
+    printf '/opt/python/lib\n' > /etc/ld.so.conf.d/000-kataglyphis-python.conf; \
+    ldconfig; \
+    [ -e /opt/python/bin/python ] || ln -s python3 /opt/python/bin/python; \
+    useradd -m -l -u "${RUNTIME_UID}" -s /bin/bash kataglyphis; \
+    mkdir -p "${WORKDIR}"; \
+    chown kataglyphis:kataglyphis "${WORKDIR}"
+
+ENV PATH=/opt/python/bin:${PATH} \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_LINK_MODE=copy
+WORKDIR ${WORKDIR}
+VOLUME ["${WORKDIR}"]
+USER kataglyphis
+CMD ["/bin/bash"]
+
+LABEL org.opencontainers.image.title="kataglyphis_beschleuniger slim" \
+      org.opencontainers.image.description="The toolchain-free subset of :latest: CPython, uv and git" \
+      org.opencontainers.image.url="https://github.com/Kataglyphis/ANTfrastructure" \
+      org.opencontainers.image.source="https://github.com/Kataglyphis/ANTfrastructure" \
+      org.opencontainers.image.licenses="MIT"
+
+# The gate build-slim-image.sh runs before it tags or pushes the slim target.
+FROM slim AS slim-smoke
+ARG PYTHON_VERSION=3.15.2
+ARG UV_VERSION=0.13.13
+LABEL kataglyphis.step=slim-smoke
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/smoke-slim-image.sh,target=/tmp/smoke-slim-image.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/smoke-common.sh,target=/tmp/smoke-common.sh,ro \
+    PYTHON_VERSION="${PYTHON_VERSION}" UV_VERSION="${UV_VERSION}" bash /tmp/smoke-slim-image.sh /opt/python /workspace

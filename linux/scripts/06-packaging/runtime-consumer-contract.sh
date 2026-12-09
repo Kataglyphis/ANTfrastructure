@@ -45,6 +45,18 @@ _consumer_contract_symptom() {
     [uv-cache-seed]='the riscv64 Python lane'"'"'s uv sync of the test extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job'
     [gtk4-dev]='OxidANT'"'"'s GTK GUI stops in a gtk4-rs -sys build script ("The system library `graphene-gobject-1.0` required by crate `graphene-sys` was not found" on amd64, `gtk4` elsewhere), and uid 1001 cannot apt-get the dev package'
     [gnu-time]='a peak-RSS measurement stops at "/usr/bin/time: No such file or directory" and needs a Python getrusage(RUSAGE_CHILDREN) wrapper instead, as BeschleunigerBallett'"'"'s module-build measurement did'
+    [auditwheel]='the packaging driver warns "no auditwheel on PATH" and ships a linux_x86_64 wheel unrepaired, its host libraries ungrafted'
+    [rust-codegen]='flutter_rust_bridge_codegen generate cargo-installs cargo-expand from crates.io, and a cxx build compiles cxxbridge-cmd through Corrosion, or fails offline'
+    [vulkan-dev]='a Vulkan consumer build stops at "fatal error: vulkan/vulkan.h: No such file or directory" or "Package vulkan was not found", and uid 1001 cannot apt-get libvulkan-dev'
+    [slangc]='the Vulkan SDK'"'"'s slangc emits Texture2D t[64] as array<texture_2d<f32>, 64>, which WGSL forbids, and refuses NonUniformResourceIndex'
+    [googletest]='a gtest configure fetches googletest-1.18.0.tar.gz from GitHub'"'"'s release assets, and three Windows jobs failed on it with HTTP 618'
+    [playwright]='flutter_capture_console_errors.py stops at "No module named playwright", so the web lanes run no console capture and no Firefox suite'
+    [appimage-inspect]='an AppImage is inspected by running it with --appimage-extract, which executes the candidate'
+    [libsecret]='Flet'"'"'s stock Linux client stops at start with "libsecret-1.so.0: cannot open shared object file"'
+    [mingw]='OxidANT'"'"'s clippy-windows.sh apt-installs mingw and adds the target as root, which the uid-1001 lane container cannot'
+    [esp32]='OmniAccelerANT'"'"'s firmware build bootstraps espup'"'"'s Xtensa toolchain and espflash into a volume, and its ESP32-S3-EYE app builds in a separate espressif/idf image'
+    [flet-build]='flet build apk pip-installs flet-cli into a read-only venv and fetches Flutter, a JDK and CPython for Android at build time'
+    [flet-client]='flet_desktop downloads Flet'"'"'s stock client, built on Flet'"'"'s own Flutter with all its extensions, and flet-web serves the client in its wheel'
   )
   printf '%s' "${symptoms[${1:-_unknown}]:-no symptom recorded for this row}"
 }
@@ -388,6 +400,223 @@ _consumer_gnu_time_verdict() {
   printf 'OK %s /usr/bin/time -v reports %s' "$1" "${peak}"
 }
 
+# Key <arch>:<row>; an arm that stops applying fails. docs/consumer-image-contract.md#per-arch-exemptions
+_consumer_contract_exempt() {
+  case "$1:$2" in
+    # No upstream riscv64 Flutter SDK, so there is no .dart_tool (flutter-owner still holds there).
+    riscv64:dart-tool) return 0 ;;
+    # No riscv64 AppImage build; packaging-deps.sh refuses the arch.
+    riscv64:appimagetool) return 0 ;;
+    # Flathub runtimes are x86_64/aarch64 only; the AppImage runtime comes from appimagetool.
+    riscv64:flatpak-runtimes) return 0 ;;
+    riscv64:appimage-runtime) return 0 ;;
+    # Chrome for Testing ships linux64 and linux-arm64 builds only.
+    riscv64:chrome) return 0 ;;
+    # Google ships the Linux emulator for x86_64 hosts only, and it needs KVM.
+    arm64:android-emulator|riscv64:android-emulator) return 0 ;;
+    # None of the three publishes a riscv64 binary, and the riscv64 lanes cross-build on amd64.
+    riscv64:cargo-qa-tools) return 0 ;;
+    # Playwright publishes no riscv64 wheel or browser build.
+    riscv64:playwright) return 0 ;;
+    # OxidANT's Windows type check runs on amd64 only (owner, CON239).
+    arm64:mingw|riscv64:mingw) return 0 ;;
+    # The Android SDK, and with it Flet's Android build, ship on amd64 only.
+    arm64:flet-build|riscv64:flet-build) return 0 ;;
+    # Flutter has no riscv64 engine (CON70), so the client is not built there.
+    riscv64:flet-client) return 0 ;;
+    # esp-rs publishes Xtensa toolchains for x86_64 and aarch64 Linux only.
+    riscv64:esp32) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Each exemption is re-checked by its own row's fact; another row's fact never goes stale.
+_consumer_exempt_fact() {
+  case "$1" in
+    appimagetool) printf '%s' 'appimagetool-readable' ;;
+    chrome|android-emulator|cargo-qa-tools) printf '%s' "$1" ;;
+    playwright|mingw|flet-build|flet-client|esp32) printf '%s' "$1-present" ;;
+    *)            printf '%s' 'flutter-sdk' ;;
+  esac
+}
+
+# Each tool is run on a small real input as the image user; a row's facts are one line, compared whole.
+_consumer_image_tools_probe() {
+  cat <<'PROBE'
+_it="$(mktemp -d)"
+_yn() { local r=no; "$@" &>/dev/null && r=yes; printf '%s\n' "${r}"; }
+_pyv() { python3 -c 'import sys; from importlib.metadata import version; print(version(sys.argv[1]))' "$1" 2>/dev/null; }
+printf 'FACT auditwheel auditwheel=%s patchelf=%s cli=%s\n' "$(_pyv auditwheel)" "$(_pyv patchelf)" \
+  "$(_yn sh -c 'auditwheel --version && patchelf --version')"
+_ex=no; _br=no
+if type -P cargo >/dev/null; then
+  mkdir -p "${_it}/c/src"
+  printf '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n' > "${_it}/c/Cargo.toml"
+  printf 'fn main() { println!("probe"); }\n' > "${_it}/c/src/main.rs"
+  (cd "${_it}/c" && CARGO_TARGET_DIR="${_it}/t" timeout 300 cargo expand 2>/dev/null) | grep -q '_print' && _ex=yes
+  printf '#[cxx::bridge]\nmod ffi {\n    extern "Rust" {\n        fn probe() -> i32;\n    }\n}\n' > "${_it}/b.rs"
+  timeout 60 cxxbridge "${_it}/b.rs" --header 2>/dev/null | grep -q 'probe()' && _br=yes
+fi
+printf 'FACT rust-codegen cargo-expand=%s cxxbridge=%s expand=%s bridge=%s\n' \
+  "$(cargo expand --version 2>/dev/null | sed -n 's/^cargo-expand //p')" "$(cxxbridge --version 2>/dev/null | sed -n 's/^cxxbridge //p')" "${_ex}" "${_br}"
+if [ -n "${SLANGC:-}" ] && [ -x "${SLANGC}" ]; then
+  printf '%s\n' 'RWStructuredBuffer<float> o;' \
+    '[shader("compute")] [numthreads(1,1,1)] void main(uint3 i : SV_DispatchThreadID) { o[i.x] = 42.0; }' > "${_it}/p.slang"
+  printf 'FACT slangc-present yes\nFACT slangc %s wgsl=%s\n' "$("${SLANGC}" -version 2>&1 | head -1)" \
+    "$(_yn sh -c '"$1" -target wgsl -entry main -stage compute -o "$2/p.wgsl" "$2/p.slang" && grep -q @compute "$2/p.wgsl"' _ "${SLANGC}" "${_it}")"
+else
+  printf 'FACT slangc-present no\nFACT slangc none\n'
+fi
+_vc=no; _vpc="$(pkg-config --variable=pcfiledir vulkan 2>/dev/null)"
+if [ -n "${_vpc}" ] && command -v cc >/dev/null 2>&1; then
+  printf '%s\n' '#include <vulkan/vulkan.h>' 'int main(void) { uint32_t v = 0; return vkEnumerateInstanceVersion(&v) == VK_SUCCESS ? 0 : 1; }' > "${_it}/vk.c"
+  _vc="$(_yn sh -c 'cc "$1/vk.c" -o "$1/vk" $(pkg-config --cflags --libs vulkan)' _ "${_it}")"
+fi
+case "${_vpc}" in /opt/vulkan/*) _vpc=ours ;; '') _vpc=none ;; esac
+printf 'FACT vulkan-dev %s pc=%s compile=%s\n' "$(pkg-config --modversion vulkan 2>/dev/null || echo none)" "${_vpc}" "${_vc}"
+_gc=no
+if [ -f "${GOOGLETEST_SOURCE_DIR:-/nonexistent}/CMakeLists.txt" ] && command -v cmake >/dev/null 2>&1; then
+  mkdir -p "${_it}/gt"
+  printf '%s\n' 'cmake_minimum_required(VERSION 3.24)' 'project(gtest_probe CXX)' 'include(FetchContent)' \
+    'FetchContent_Declare(googletest URL https://invalid.invalid/googletest.tar.gz)' 'FetchContent_MakeAvailable(googletest)' \
+    'if(NOT TARGET GTest::gtest_main)' '  message(FATAL_ERROR "no GTest::gtest_main")' 'endif()' > "${_it}/gt/CMakeLists.txt"
+  _gc="$(_yn timeout 300 cmake -S "${_it}/gt" -B "${_it}/gt/b" -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST="${GOOGLETEST_SOURCE_DIR}")"
+fi
+printf 'FACT googletest %s configure=%s\n' "$(cat "${GOOGLETEST_SOURCE_DIR:-/nonexistent}/../VERSION" 2>/dev/null || echo none)" "${_gc}"
+if command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
+  printf 'int main(void) { return 0; }\n' > "${_it}/m.c"
+  printf 'pub fn probe() {}\n' > "${_it}/m.rs"
+  printf 'FACT mingw-present yes\nFACT mingw pe=%s rust-std=%s\n' \
+    "$(_yn sh -c 'x86_64-w64-mingw32-gcc -o "$1/m.exe" "$1/m.c" && [ "$(head -c 2 "$1/m.exe")" = MZ ]' _ "${_it}")" \
+    "$(_yn rustc --target x86_64-pc-windows-gnu --crate-type rlib --emit metadata -o "${_it}/libm.rmeta" "${_it}/m.rs")"
+else
+  printf 'FACT mingw-present no\nFACT mingw none\n'
+fi
+PROBE
+}
+
+# The app-side tools, after _consumer_image_tools_probe, whose scratch dir and helpers it reuses and removes.
+_consumer_app_tools_probe() {
+  cat <<'PROBE'
+if python3 -c 'import playwright' >/dev/null 2>&1; then
+  printf 'FACT playwright-present yes\nFACT playwright %s %s\n' "$(_pyv playwright)" "$(timeout 600 python3 - 2>/dev/null <<'PW'
+import os
+from playwright.sync_api import sync_playwright
+out = []
+with sync_playwright() as p:
+    for name in ("chromium", "firefox"):
+        try:
+            kw = {"executable_path": os.environ["CHROME_EXECUTABLE"]} if name == "chromium" else {}
+            browser = getattr(p, name).launch(**kw)
+            page = browser.new_page()
+            page.set_content("<body><script>document.write('pw-' + 6 * 7)</script></body>")
+            out.append(f"{name}={page.inner_text('body')}")
+            browser.close()
+        except Exception as e:
+            out.append(f"{name}=error:{type(e).__name__}")
+print(" ".join(out))
+PW
+)"
+else
+  printf 'FACT playwright-present no\nFACT playwright none\n'
+fi
+if command -v appimage-inspect >/dev/null 2>&1 && command -v mksquashfs >/dev/null 2>&1; then
+  mkdir -p "${_it}/ai/usr/bin"
+  printf 'payload\n' > "${_it}/ai/usr/bin/app"
+  mksquashfs "${_it}/ai" "${_it}/ok.sqfs" -quiet -noappend -all-root -no-progress >/dev/null 2>&1
+  ln -s /etc/passwd "${_it}/ai/abs"
+  mksquashfs "${_it}/ai" "${_it}/bad.sqfs" -quiet -noappend -all-root -no-progress >/dev/null 2>&1
+  cat "$(type -P true)" "${_it}/ok.sqfs" > "${_it}/ok.AppImage"
+  cat "$(type -P true)" "${_it}/bad.sqfs" > "${_it}/bad.AppImage"
+  printf 'FACT appimage-inspect list=%s refuse=%s extract=%s\n' \
+    "$(_yn sh -c 'appimage-inspect list "$1" | grep -q squashfs-root/usr/bin/app' _ "${_it}/ok.AppImage")" \
+    "$(if appimage-inspect extract "${_it}/bad.AppImage" "${_it}/bad-out" >/dev/null 2>&1; then echo no; else echo yes; fi)" \
+    "$(_yn sh -c 'appimage-inspect extract "$1" "$2" && grep -qx payload "$2/usr/bin/app"' _ "${_it}/ok.AppImage" "${_it}/ok-out")"
+else
+  printf 'FACT appimage-inspect none\n'
+fi
+printf 'FACT libsecret %s\n' "$(_yn python3 -c 'import ctypes; ctypes.CDLL("libsecret-1.so.0")')"
+if command -v flet-build >/dev/null 2>&1 && [ ! -f /opt/android/.flet-build-off ]; then
+  _fm=""
+  for _abi in arm64-v8a x86_64; do
+    compgen -G "/opt/android/python/${_abi}/lib/libpython3.*.so" >/dev/null || _fm="${_fm} ${_abi}:libpython"
+    [ -s "/opt/android/python/${_abi}/pyo3-config.txt" ] || _fm="${_fm} ${_abi}:pyo3-config"
+  done
+  _tl="$(rustup target list --installed 2>/dev/null)"
+  for _t in aarch64-linux-android x86_64-linux-android; do grep -qx "${_t}" <<< "${_tl}" || _fm="${_fm} rust:${_t}"; done
+  for _d in "${FLET_CACHE_DIR:-}" "${GRADLE_USER_HOME:-}" "${PUB_CACHE:-}"; do
+    if [ -n "${_d}" ] && : > "${_d}/.contract-probe.$$" 2>/dev/null; then rm -f "${_d}/.contract-probe.$$"; else _fm="${_fm} unwritable:${_d:-unset}"; fi
+  done
+  compgen -G "${FLET_CACHE_DIR:-/nonexistent}/build-template/*/flet-build-template.zip" >/dev/null || _fm="${_fm} template"
+  _fm="${_fm# }"
+  printf 'FACT flet-build-present yes\nFACT flet-build %s prereqs=%s\n' \
+    "$(flet-build --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" "${_fm:-ok}"
+else
+  printf 'FACT flet-build-present no\nFACT flet-build none\n'
+fi
+_fv=no
+[ -x "${FLET_VIEW_PATH:-/nonexistent}/flet" ] && _fv=yes
+printf 'FACT flet-client-present %s\n' "${_fv}"
+case "${_fv}" in
+  yes) printf 'FACT flet-client %s ldd=%s web=%s\n' "$(cat "${FLET_VIEW_PATH}/../BUILD" 2>/dev/null)" \
+         "$(_yn sh -c 'l="$(ldd "$1" 2>&1)" && ! printf "%s" "${l}" | grep -q "not found"' _ "${FLET_VIEW_PATH}/flet")" \
+         "$(_yn sh -c '[ -s "$1/main.dart.wasm" ] && [ -s "$1/index.html" ]' _ "${FLET_WEB_PATH:-/nonexistent}")" ;;
+  *) printf 'FACT flet-client none\n' ;;
+esac
+# ESP-IDF's own hello_world for esp32s3, built offline with the image's toolchains (CON309).
+if [ -f /opt/esp32/env.sh ]; then
+  _eh=no
+  ( . /opt/esp32/env.sh && cp -R "${IDF_PATH}/examples/get-started/hello_world" "${_it}/esp" && cd "${_it}/esp" \
+      && timeout 1200 idf.py set-target esp32s3 && timeout 1200 idf.py build && [ -s build/hello_world.bin ] \
+      && rustc +esp --print target-list | grep -qx xtensa-esp32s3-none-elf ) >/dev/null 2>&1 && _eh=yes
+  printf 'FACT esp32-present yes\nFACT esp32 %s hello=%s\n' "$(cat /opt/esp32/VERSION 2>/dev/null)" "${_eh}"
+else
+  printf 'FACT esp32-present no\nFACT esp32 none\n'
+fi
+rm -rf "${_it}"
+PROBE
+}
+
+# <row>: the FACT line the shipped image must print for it, built from its pins.
+_consumer_image_tool_want() {
+  local _v
+  case "$1" in
+    auditwheel)   printf 'auditwheel=%s patchelf=%s cli=yes' "$(_rt_versions_env_pin PY_AUDITWHEEL_VERSION)" "$(_rt_versions_env_pin PY_PATCHELF_VERSION)" ;;
+    rust-codegen) printf 'cargo-expand=%s cxxbridge=%s expand=yes bridge=yes' "$(_rt_tool_pin CARGO_EXPAND_VERSION)" "$(_rt_versions_env_pin CXXBRIDGE_CMD_VERSION)" ;;
+    slangc)       printf '%s wgsl=yes' "$(_rt_versions_env_pin SLANG_VERSION)" ;;
+    vulkan-dev)   _v="$(_rt_versions_env_pin VULKAN_VERSION)"; printf '%s pc=ours compile=yes' "${_v%.*}" ;;
+    googletest)   printf '%s configure=yes' "$(_rt_tool_pin GOOGLETEST_VERSION)" ;;
+    playwright)   printf '%s chromium=pw-42 firefox=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
+    appimage-inspect) printf 'list=yes refuse=yes extract=yes' ;;
+    libsecret)    printf 'yes' ;;
+    mingw)        printf 'pe=yes rust-std=yes' ;;
+    flet-build)   printf '%s prereqs=ok' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" ;;
+    flet-client)  printf 'flet=%s flutter=%s extensions=none ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
+                    "$(_rt_versions_env_pin FLUTTER_VERSION)" ;;
+    esp32)        printf 'espup=%s espflash=%s rust=%s idf=%s esp-who=%s hello=yes' "$(_rt_tool_pin ESPUP_VERSION | sed 's/^v//')" \
+                    "$(_rt_tool_pin ESPFLASH_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_RUST_TOOLCHAIN_VERSION)" \
+                    "$(_rt_tool_pin ESP_IDF_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_WHO_COMMIT | cut -c1-12)" ;;
+  esac
+}
+
+# The pinned consumer tools: docs/consumer-image-contract.md#the-pinned-consumer-tools
+_consumer_image_tool_verdict() {
+  local row="$1" probe="$2" want have
+  if [ "${row}" = flet-build ] && [ "$(_consumer_contract_fact "${probe}" FACT android-payload-off)" = yes ]; then
+    printf 'SKIP %s the android payload is off for this image' "${row}"
+    return 0
+  fi
+  want="$(_consumer_image_tool_want "${row}")"
+  have="$(_consumer_contract_fact "${probe}" FACT "${row}")"
+  if [ -z "${have}" ]; then
+    printf 'NOFACT %s no FACT %s line' "${row}" "${row}"
+  elif [ "${have}" = "${want}" ]; then
+    printf 'OK %s %s' "${row}" "${have}"
+  else
+    printf 'BAD %s the image reports "%s", the contract is "%s"' "${row}" "${have}" "${want}"
+  fi
+}
+
 # Pure verdicts from probe text, so every failure path is testable. docs/consumer-image-contract.md#how-the-gate-proves-it
 
 
@@ -400,6 +629,8 @@ _consumer_contract_row_verdict() {
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
+        auditwheel|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|flet-client|esp32)
+                       line="$(_consumer_image_tool_verdict "${row}" "${probe}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;
         flatpak-runtimes|appimage-runtime|web-lane-tools)

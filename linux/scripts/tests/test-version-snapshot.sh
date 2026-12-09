@@ -88,7 +88,7 @@ for _line in "Generated version snapshot is up to date." \
              "Dependency table is up to date." \
              "Dockerfile ARG defaults match versions.env." \
              "Windows build-script -DefaultValue pins match versions.env." \
-             "ORT source pins match versions.env." \
+             "ORT source pins match the pin files." \
              "Doc version literals match versions.env pins." \
              "Consumer pins match versions.env:"; do
   t_assert_contains "${_ok_out}" "${_line}" "a sub-check that prints nothing green cannot be reddened on purpose"
@@ -139,10 +139,41 @@ t_assert_contains "$(cat "${REPO}/windows/scripts/build/Build-TvmFromSource.ps1"
   "-DefaultValue 'v0.27.0'" \
   "the commit override must leave the TAG fallback alone, not rewrite it to the hash"
 
+t_case "6/8 a Resolve-ContainerImageValue fallback is a pin too, aliases included"
+# A host script's fallback drifted at every bump: CUDA_VERSION_MAJOR_MINOR stayed 13.4 under CUDA 13.5.
+_red "Windows build-script -DefaultValue pins are stale:" \
+  windows/scripts/host/Install-Tensorrt.ps1 "s|'CUDA_VERSION_MAJOR_MINOR' -DefaultValue '[^']*'|'CUDA_VERSION_MAJOR_MINOR' -DefaultValue '0.0'|"
+_red "Windows build-script -DefaultValue pins are stale:" \
+  windows/scripts/host/Install-ScoopTools.ps1 "s|'GIT_VERSION' -DefaultValue '[^']*'|'GIT_VERSION' -DefaultValue '0.0.0'|"
+
+t_case "6/8 --write leaves an empty fallback empty: the environment must supply that value"
+_e="$(_farm windows/scripts/host/Install-Tensorrt.ps1)"
+sed -i -e "s|'CUDA_VERSION_MAJOR_MINOR' -DefaultValue '[^']*'|'CUDA_VERSION_MAJOR_MINOR' -DefaultValue '0.0'|" \
+  "${_e}/windows/scripts/host/Install-Tensorrt.ps1"
+python3 "${_e}/docs/scripts/sync_versions.py" --write >/dev/null 2>&1
+t_assert_contains "$(cat "${_e}/windows/scripts/host/Install-Tensorrt.ps1")" "'TENSORRT_VERSION' -DefaultValue ''" \
+  "an empty fallback is a contract that the build passes the pin, not a gap to fill"
+t_assert_contains "$(cat "${_e}/windows/scripts/host/Install-Tensorrt.ps1")" \
+  "'CUDA_VERSION_MAJOR_MINOR' -DefaultValue '$(sed -n 's/^CUDA_VERSION=\([0-9]*\.[0-9]*\).*/\1/p' "${REPO}/linux/scripts/01-core/versions.env")'" \
+  "while a literal fallback is repaired from its alias"
+
 t_case "check_source_pins — a source-pins.txt commit drifting from versions.env"
 _PINS=linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt
-_red "ORT source pins differ from versions.env:" \
+_red "ORT source pins differ from the pin files:" \
   "${_PINS}" 's/^onnxruntime-genai|\([^|]*\)|[0-9a-f]*|/onnxruntime-genai|\1|0000000000000000000000000000000000000000|/'
+
+t_case "check_source_pins — our mirror must be the first fallback, before the forks"
+_red "ORT source pins differ from the pin files:" "${_PINS}" 's#https://github.com/Kataglyphis/onnxruntime.git ##'
+_red "ORT source pins differ from the pin files:" "${_PINS}" \
+  's#|\(https://github.com/Kataglyphis/onnxruntime-genai.git\) \(https://github.com/Liquid4All/onnxruntime-genai.git\)$#|\2 \1#'
+_red "ORT source pins differ from the pin files:" "${_PINS}" 's#https://github.com/Kataglyphis/onnxruntime-extensions.git ##'
+
+t_case "write_source_pins — puts the tool-pins.env mirror first and keeps every fork"
+_e="$(_farm "${_PINS}")"
+sed -i -e 's#https://github.com/Kataglyphis/onnxruntime.git ##' "${_e}/${_PINS}"
+python3 "${_e}/docs/scripts/sync_versions.py" --write >/dev/null 2>&1
+t_assert_eq "$(sed -n '/^onnxruntime|/p' "${REPO}/${_PINS}")" "$(sed -n '/^onnxruntime|/p' "${_e}/${_PINS}")" \
+  "--write restores the mirror in front of ROCm and Intel, not after them"
 
 t_case "check_source_pins — a missing row fails rather than passing over nothing"
 _red "has 0 rows named onnxruntime, not one" "${_PINS}" '/^onnxruntime|/d'

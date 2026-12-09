@@ -39,7 +39,7 @@ t_case "the runtime lane's markers name every active arch and step, joined witho
 : > "${steps}/arm64.package"
 t_assert_eq "amd64/push+arm64/package" "$(_rm_stage "${WORK}/stage.log" lbl "${steps}")"
 t_case "a marker directory without markers falls back"
-rm -f "${steps}"/*
+rm -f "${steps:?}"/*
 t_assert_eq stage-x "$(_rm_stage "${WORK}/stage.log" lbl "${steps}")"
 
 exit_handler="$(t_fn_src "${MONITOR}" _rm_on_exit)"

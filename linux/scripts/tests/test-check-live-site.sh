@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-live-site.js against fixture sites in headless Chrome: CSP blocks, third-party hosts, 404s, console errors, the file sweep, mirrored models, version.json and isolation. See docs/ftp-deploys.md#the-live-site-check
+# check-live-site.js against fixture sites in headless Chrome: CSP blocks, third-party hosts, 404s, console errors, the file sweep, mirrored models, version.json, isolation and the inference hook; -k <section> picks cases. See docs/ftp-deploys.md#the-live-site-check
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -55,66 +55,114 @@ _page always '' "setTimeout(() => { throw new Error('always'); });"
 _page third '' "fetch('http://localhost:${PORT}/clean/version.json', { mode: 'no-cors' }).catch(() => {});"
 _check() { node "${CHECK}" "$@" --scrolls 0 --settle-ms 300 --ready-ms 3000; }
 
-t_case "a clean site passes: its routes, every file of the build and its version.json"
-t_assert_rc 0 _check "${BASE}/clean/" / /#/about --files "${w}/site/clean"
-t_assert_contains "$(t_out _check "${BASE}/clean/" /#/about --files "${w}/site/clean")" "ok   /#/about 800x600"
-t_assert_contains "$(t_out _check "${BASE}/clean/" --files "${w}/site/clean")" "ok   3 files of ${w}/site/clean, 0 not served with 200"
+_section_clean() {
+  t_case "a clean site passes: its routes, every file of the build and its version.json"
+  t_assert_rc 0 _check "${BASE}/clean/" / /#/about --files "${w}/site/clean"
+  t_assert_contains "$(t_out _check "${BASE}/clean/" /#/about --files "${w}/site/clean")" "ok   /#/about 800x600"
+  t_assert_contains "$(t_out _check "${BASE}/clean/" --files "${w}/site/clean")" "ok   3 files of ${w}/site/clean, 0 not served with 200"
+}
 
-t_case "a fetch the CSP blocks fails, with its full URL"
-t_assert_rc 1 _check "${BASE}/csp/"
-t_assert_contains "$(t_out _check "${BASE}/csp/")" "csp-blocked: connect-src https://fonts.gstatic.com/s/notocoloremoji/v32/x.0.woff2"
+_section_csp() {
+  t_case "a fetch the CSP blocks fails, with its full URL"
+  _verdict "${BASE}/csp/"
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "csp-blocked: connect-src https://fonts.gstatic.com/s/notocoloremoji/v32/x.0.woff2"
+}
 
-t_case "a request a scroll triggers is seen only with --scrolls"
-t_assert_rc 0 _check "${BASE}/scroll/"
-t_assert_contains "$(t_out node "${CHECK}" "${BASE}/scroll/" --scrolls 1 --settle-ms 300 --ready-ms 3000)" "csp-blocked: connect-src https://fonts.gstatic.com/s/after-scroll.woff2"
+_section_scroll_unseen() {
+  t_case "a request a scroll triggers is not seen without --scrolls"
+  t_assert_rc 0 _check "${BASE}/scroll/"
+}
 
-t_case "a host other than the site's fails unless --allow-host admits it"
-t_assert_contains "$(t_out _check "${BASE}/third/")" "third-party host: localhost:${PORT}"
-t_assert_rc 0 _check "${BASE}/third/" --allow-host "localhost:${PORT}"
+_section_scroll_seen() {
+  t_case "a request a scroll triggers is seen with --scrolls"
+  t_assert_contains "$(t_out node "${CHECK}" "${BASE}/scroll/" --scrolls 1 --settle-ms 300 --ready-ms 3000)" "csp-blocked: connect-src https://fonts.gstatic.com/s/after-scroll.woff2"
+}
 
-t_case "a console error and an uncaught exception fail, on every route: each one boots the app afresh"
-t_assert_contains "$(t_out _check "${BASE}/broken/")" "console.error: boom"
-t_assert_contains "$(t_out _check "${BASE}/broken/")" "exception: Error: kaput"
-t_assert_contains "$(t_out _check "${BASE}/broken/" / /#/other)" "FAIL /#/other 800x600"
+_section_third_party() {
+  t_case "a host other than the site's fails"
+  t_assert_contains "$(t_out _check "${BASE}/third/")" "third-party host: localhost:${PORT}"
+}
 
-t_case "a resource that answers 404 fails, naming it, and so does the console line it logs"
-t_assert_contains "$(t_out _check "${BASE}/missing/")" "HTTP 404: ${BASE}/missing/missing.png"
-t_assert_contains "$(t_out _check "${BASE}/missing/")" "console: Failed to load resource: the server responded with a status of 404"
+_section_allow_host() {
+  t_case "--allow-host admits a host other than the site's"
+  t_assert_rc 0 _check "${BASE}/third/" --allow-host "localhost:${PORT}"
+}
 
-t_case "a page without the app's view fails"
-t_assert_contains "$(t_out _check "${BASE}/blank/")" "the app never started"
+_section_console_error() {
+  t_case "a console error and an uncaught exception fail"
+  _verdict "${BASE}/broken/"
+  t_assert_contains "${out}" "console.error: boom"
+  t_assert_contains "${out}" "exception: Error: kaput"
+}
 
-t_case "a built file the site does not serve fails; dotfiles are not swept"
-cp -r "${w}/site/clean" "${w}/build"
-printf 'x' > "${w}/build/only-here.png"
-printf 'x' > "${w}/build/.htaccess"
-t_assert_rc 1 _check "${BASE}/clean/" --files "${w}/build"
-t_assert_contains "$(t_out _check "${BASE}/clean/" --files "${w}/build")" "404 only-here.png"
-t_assert_contains "$(t_out _check "${BASE}/clean/" --files "${w}/build")" "FAIL 4 files of ${w}/build, 1 not served with 200"
+_section_boot_afresh() {
+  t_case "a failing app fails on every route: each one boots the app afresh"
+  t_assert_contains "$(t_out _check "${BASE}/broken/" / /#/other)" "FAIL /#/other 800x600"
+}
 
-t_case "version.json must be the build's, or --version's"
-printf '{"version":"1.0.1","build_number":"3"}\n' > "${w}/build/version.json"
-rm "${w}/build/only-here.png"
-t_assert_contains "$(t_out _check "${BASE}/clean/" --files "${w}/build")" "FAIL version.json: 1.0.0+3, want 1.0.1+3"
-t_assert_contains "$(t_out _check "${BASE}/clean/" --version 2.0.0)" "FAIL version.json: 1.0.0+3, want 2.0.0"
-t_assert_rc 0 _check "${BASE}/clean/" --version 1.0.0+3
+_section_not_found() {
+  t_case "a resource that answers 404 fails, naming it, and so does the console line it logs"
+  out="$(t_out _check "${BASE}/missing/")"
+  t_assert_contains "${out}" "HTTP 404: ${BASE}/missing/missing.png"
+  t_assert_contains "${out}" "console: Failed to load resource: the server responded with a status of 404"
+}
 
-t_case "a route that fails once and passes on the retry passes, its first failure logged as flaky"
-t_assert_rc 0 _check "${BASE}/" flaky/
-t_assert_contains "$(t_out _check "${BASE}/" flaky/)" "flaky: flaky/ 800x600: exception: Error: once"
-t_assert_contains "$(t_out _check "${BASE}/" flaky/)" "ok   (after a retry) flaky/ 800x600"
+_section_blank() {
+  t_case "a page without the app's view fails"
+  t_assert_contains "$(t_out _check "${BASE}/blank/")" "the app never started"
+}
 
-t_case "a route that fails on the retry too fails, with the retry's failure"
-t_assert_rc 1 _check "${BASE}/" always/
-t_assert_contains "$(t_out _check "${BASE}/" always/)" "FAIL always/ 800x600"
-t_assert_contains "$(t_out _check "${BASE}/" always/)" "flaky: always/ 800x600: exception: Error: always"
+_section_files() {
+  t_case "a built file the site does not serve fails; dotfiles are not swept"
+  rm -rf "${w}/build"
+  cp -R "${w}/site/clean" "${w}/build"
+  printf 'x' > "${w}/build/only-here.png"
+  printf 'x' > "${w}/build/.htaccess"
+  _verdict "${BASE}/clean/" --files "${w}/build"
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "404 only-here.png"
+  t_assert_contains "${out}" "FAIL 4 files of ${w}/build, 1 not served with 200"
+}
 
-t_case "--isolated fails a page served without COOP and COEP, naming both headers"
-t_assert_rc 1 _check "${BASE}/clean/" --isolated
-out="$(t_out _check "${BASE}/clean/" --isolated)"
-t_assert_contains "${out}" "not cross-origin isolated: crossOriginIsolated is false"
-t_assert_contains "${out}" "cross-origin-opener-policy: missing, want same-origin"
-t_assert_contains "${out}" "cross-origin-embedder-policy: missing, want require-corp"
+_section_version_build() {
+  t_case "version.json must be the build's"
+  rm -rf "${w}/build"
+  cp -R "${w}/site/clean" "${w}/build"
+  printf '{"version":"1.0.1","build_number":"3"}\n' > "${w}/build/version.json"
+  t_assert_contains "$(t_out _check "${BASE}/clean/" --files "${w}/build")" "FAIL version.json: 1.0.0+3, want 1.0.1+3"
+}
+
+_section_version_flag() {
+  t_case "version.json must be --version's"
+  t_assert_contains "$(t_out _check "${BASE}/clean/" --version 2.0.0)" "FAIL version.json: 1.0.0+3, want 2.0.0"
+  t_assert_rc 0 _check "${BASE}/clean/" --version 1.0.0+3
+}
+
+_section_retry() {
+  t_case "a route that fails once and passes on the retry passes, its first failure logged as flaky"
+  _verdict "${BASE}/" flaky/
+  t_assert_eq 0 "${rc}"
+  t_assert_contains "${out}" "flaky: flaky/ 800x600: exception: Error: once"
+  t_assert_contains "${out}" "ok   (after a retry) flaky/ 800x600"
+}
+
+_section_retry_fails() {
+  t_case "a route that fails on the retry too fails, with the retry's failure"
+  _verdict "${BASE}/" always/
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "FAIL always/ 800x600"
+  t_assert_contains "${out}" "flaky: always/ 800x600: exception: Error: always"
+}
+
+_section_isolated_fails() {
+  t_case "--isolated fails a page served without COOP and COEP, naming both headers"
+  _verdict "${BASE}/clean/" --isolated
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "not cross-origin isolated: crossOriginIsolated is false"
+  t_assert_contains "${out}" "cross-origin-opener-policy: missing, want same-origin"
+  t_assert_contains "${out}" "cross-origin-embedder-policy: missing, want require-corp"
+}
 
 # The isolated-app headers; credentialless/ isolates but is not the template's, and fallback/ answers any path with a page and 200.
 _page credentialless '' ''
@@ -124,15 +172,20 @@ _serve "${w}/iso-port" "r.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
 iso=$!
 ISO="http://127.0.0.1:$(cat "${w}/iso-port" 2>/dev/null)"
 
-t_case "--isolated passes a page with COOP same-origin and COEP require-corp"
-t_assert_rc 0 _check "${ISO}/clean/" --isolated
-t_assert_contains "$(t_out _check "${ISO}/clean/" --isolated)" "ok   isolation headers of ${ISO}/clean/"
+_section_isolated_passes() {
+  t_case "--isolated passes a page with COOP same-origin and COEP require-corp"
+  _verdict "${ISO}/clean/" --isolated
+  t_assert_eq 0 "${rc}"
+  t_assert_contains "${out}" "ok   isolation headers of ${ISO}/clean/"
+}
 
-t_case "--isolated fails COEP credentialless, which isolates Chrome but not Safari"
-out="$(t_out _check "${ISO}/credentialless/" --isolated)"
-t_assert_rc 1 _check "${ISO}/credentialless/" --isolated
-t_assert_contains "${out}" "cross-origin-embedder-policy: credentialless, want require-corp"
-t_assert_eq 0 "$(grep -c "not cross-origin isolated" <<< "${out}")" "credentialless isolates in Chrome; only the header check tells it apart"
+_section_credentialless() {
+  t_case "--isolated fails COEP credentialless, which isolates Chrome but not Safari"
+  _verdict "${ISO}/credentialless/" --isolated
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "cross-origin-embedder-policy: credentialless, want require-corp"
+  t_assert_eq 0 "$(grep -c "not cross-origin isolated" <<< "${out}")" "credentialless isolates in Chrome; only the header check tells it apart"
+}
 
 # A mirrored tree as mirror-app-models.py writes it: each file at models/<sha256 of its bytes>/<name>.
 _page models '' ''
@@ -165,54 +218,153 @@ _manifest "$(_genai "${A}" '')" > "${w}/genai-empty.json"
 # _verdict <args...>: one run of _check, its output in out and its exit code in rc, so each case starts Chrome once.
 _verdict() { out="$(_check "$@" 2>&1)"; rc=$?; }
 
-t_case "--models passes when every model and license text answers with its manifest's bytes"
-_verdict "${ISO}/models/" --models "${w}/ok.json"
-t_assert_eq 0 "${rc}"
-t_assert_contains "${out}" "ok   3 model files of ${w}/ok.json, 0 not their manifest's bytes"
+_section_models_ok() {
+  t_case "--models passes when every model and license text answers with its manifest's bytes"
+  _verdict "${ISO}/models/" --models "${w}/ok.json"
+  t_assert_eq 0 "${rc}"
+  t_assert_contains "${out}" "ok   3 model files of ${w}/ok.json, 0 not their manifest's bytes"
+}
 
-t_case "--models checks each file of a GenAI directory below its archive's hash, and its license text"
-_verdict "${ISO}/models/" --models "${w}/genai.json"
-t_assert_eq 0 "${rc}"
-t_assert_contains "${out}" "ok   3 model files of ${w}/genai.json, 0 not their manifest's bytes"
-printf 'swapped' > "${M}/models/${A}/chat-web/model.onnx.data"
-_verdict "${ISO}/models/" --models "${w}/genai.json"
-t_assert_eq 1 "${rc}"
-t_assert_contains "${out}" "models/${A}/chat-web/model.onnx.data: 7 bytes, sha256 $(_sha swapped); want 7 bytes, sha256 $(_sha weights)"
+_section_models_genai() {
+  t_case "--models checks each file of a GenAI directory below its archive's hash, and its license text"
+  _verdict "${ISO}/models/" --models "${w}/genai.json"
+  t_assert_eq 0 "${rc}"
+  t_assert_contains "${out}" "ok   3 model files of ${w}/genai.json, 0 not their manifest's bytes"
+  printf 'swapped' > "${M}/models/${A}/chat-web/model.onnx.data"
+  _verdict "${ISO}/models/" --models "${w}/genai.json"
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "models/${A}/chat-web/model.onnx.data: 7 bytes, sha256 $(_sha swapped); want 7 bytes, sha256 $(_sha weights)"
+}
 
-t_case "a GenAI file outside its archive's models/<sha256>/<directory>/, or a GenAI entry without files, is a usage error"
-for odd in genai-odd genai-empty; do
-  t_assert_eq 2 "$(t_rc node "${CHECK}" "${ISO}/models/" --models "${w}/${odd}.json")" "${odd}"
-done
+_section_models_genai_usage() {
+  t_case "a GenAI file outside its archive's models/<sha256>/<directory>/, or a GenAI entry without files, is a usage error"
+  for odd in genai-odd genai-empty; do
+    t_assert_eq 2 "$(t_rc node "${CHECK}" "${ISO}/models/" --models "${w}/${odd}.json")" "${odd}"
+  done
+}
 
-t_case "--models fails a model whose served bytes differ, naming what came and what the manifest wants"
-_verdict "${ISO}/models/" --models "${w}/wrong.json"
-t_assert_eq 1 "${rc}"
-t_assert_contains "${out}" "models/$(_sha original)/t.onnx: 8 bytes, sha256 $(_sha tampered); want 8 bytes, sha256 $(_sha original)"
+_section_models_bytes() {
+  t_case "--models fails a model whose served bytes differ, naming what came and what the manifest wants"
+  _verdict "${ISO}/models/" --models "${w}/wrong.json"
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "models/$(_sha original)/t.onnx: 8 bytes, sha256 $(_sha tampered); want 8 bytes, sha256 $(_sha original)"
+}
 
-t_case "--models fails a host that answers a model with a page and 200, and says so"
-_verdict "${ISO}/fallback/" --models "${w}/ok.json"
-t_assert_eq 1 "${rc}"
-t_assert_contains "${out}" "FAIL 3 model files of ${w}/ok.json, 3 not their manifest's bytes"
-t_assert_contains "${out}" "an HTML page in its place"
+_section_models_fallback() {
+  t_case "--models fails a host that answers a model with a page and 200, and says so"
+  _verdict "${ISO}/fallback/" --models "${w}/ok.json"
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "FAIL 3 model files of ${w}/ok.json, 3 not their manifest's bytes"
+  t_assert_contains "${out}" "an HTML page in its place"
+}
 
-t_case "--models fails a model the host does not serve, by its status"
-_verdict "${ISO}/models/" --models "${w}/missing.json"
-t_assert_eq 1 "${rc}"
-t_assert_contains "${out}" "HTTP 404 models/$(_sha gone)/gone.onnx"
+_section_models_missing() {
+  t_case "--models fails a model the host does not serve, by its status"
+  _verdict "${ISO}/models/" --models "${w}/missing.json"
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "HTTP 404 models/$(_sha gone)/gone.onnx"
+}
 
-t_case "a manifest whose path is not models/<its sha256>/, or no manifest, is a usage error"
-t_assert_rc 2 node "${CHECK}" "${ISO}/models/" --models "${w}/odd.json"
-t_assert_contains "$(t_out node "${CHECK}" "${ISO}/models/" --models "${w}/odd.json")" "is no model manifest of schema 1"
-t_assert_rc 2 node "${CHECK}" "${ISO}/models/" --models "${w}/no-such.json"
+_section_models_manifest_shape() {
+  t_case "a manifest whose path is not models/<its sha256>/, or no manifest, is a usage error"
+  t_assert_rc 2 node "${CHECK}" "${ISO}/models/" --models "${w}/odd.json"
+  t_assert_contains "$(t_out node "${CHECK}" "${ISO}/models/" --models "${w}/odd.json")" "is no model manifest of schema 1"
+  t_assert_rc 2 node "${CHECK}" "${ISO}/models/" --models "${w}/no-such.json"
+}
 
-t_case "a site that does not answer names each file's network error, not a status"
-# Chrome rejects port 9 before the request can report ECONNREFUSED.
-t_stop_children "${srv}"
-srv=""
-t_assert_contains "$(t_out node "${CHECK}" "${BASE}/" --files "${w}/site/clean" --scrolls 0 --settle-ms 0 --ready-ms 500)" "ECONNREFUSED index.html"
+# The inference hook: two_cats.jpg as JPEG bytes and the tiny GenAI model, each request answered as the app's worker would.
+FX="${w}/fixtures"
+mkdir -p "${FX}"
+printf '\xff\xd8\xff\xe0jpeg' > "${FX}/two_cats.jpg"
+python3 -I "${SCRIPTS}/lib/tiny-genai-model.py" --out "${FX}/tiny-genai" >/dev/null
+printf '{"schema_version": 1, "tasks": ["detect", "decode"]}\n' > "${w}/live-check.json"
+# _hook <name> <detections js> <text js>: a page whose hook checks the bytes it got and answers with them.
+_hook() {
+  _page "$1" '' "self.kataglyphisLiveCheck = async (q) => {
+    if (q.task === 'detect') { if (!(q.image instanceof Uint8Array) || q.image[0] !== 0xff) throw new Error('no JPEG'); return { detections: $2 }; }
+    if (!(q.files['model.onnx'] instanceof Uint8Array) || !q.files['model.onnx'].length || q.prompt !== 'abc') throw new Error('no model');
+    return { text: $3 };
+  };"
+}
+CAT="{ label: 'cat', score: 0.9, box: [0, 0, 1, 1] }"
+_hook infer-ok "[${CAT}, ${CAT}]" "'defg'"
+_hook infer-onecat "[${CAT}, { label: 'cat', score: 0.3 }, { label: 'dog', score: 0.9 }]" "'defg'"
+_hook infer-text "[${CAT}, ${CAT}]" "'dddd'"
+_page infer-noort '' "self.kataglyphisLiveCheck = () => Promise.reject(new Error('ORT Web failed to load in the worker'));"
+_page infer-hang '' "self.kataglyphisLiveCheck = () => new Promise(() => {});"
+_infer() { _verdict "${BASE}/$1/" --inference "${w}/live-check.json" --fixtures "${FX}" "${@:2}"; }
 
-t_case "no base URL is a usage error"
-t_assert_rc 2 node "${CHECK}"
-t_assert_rc 2 node "${CHECK}" "${BASE}/clean/" --scrolls many
+_section_inference_ok() {
+  t_case "--inference passes an app whose hook finds two cats and decodes abc to defg"
+  _infer infer-ok
+  t_assert_eq 0 "${rc}"
+  t_assert_contains "${out}" "ok   inference detect"
+  t_assert_contains "${out}" "ok   inference decode"
+}
 
+_section_inference_hook_error() {
+  t_case "--inference fails an app whose worker cannot load ORT Web, with the hook's error"
+  _infer infer-noort
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "detect: the hook failed: Error: ORT Web failed to load in the worker"
+  t_assert_contains "${out}" "FAIL inference decode"
+}
+
+_section_inference_cats() {
+  t_case "--inference fails one cat at 0.4 or more"
+  _infer infer-onecat
+  t_assert_contains "${out}" "detect: 1 cat(s) at 0.4 or more in two_cats.jpg, want 2"
+}
+
+_section_inference_decode() {
+  t_case "--inference fails a decode other than the fixture's"
+  _infer infer-text
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" 'decode: "dddd" after "abc", want "defg"'
+}
+
+_section_inference_no_hook() {
+  t_case "--inference fails an app without the hook"
+  _infer clean
+  t_assert_contains "${out}" "no self.kataglyphisLiveCheck after 3000 ms"
+}
+
+_section_inference_hang() {
+  t_case "--inference fails a hook that never answers"
+  _infer infer-hang --infer-ms 500
+  t_assert_eq 1 "${rc}"
+  t_assert_contains "${out}" "detect: the hook failed: Error: no answer in 500 ms"
+}
+
+_section_inference_usage() {
+  t_case "--inference without --fixtures, an unknown task or a missing fixture is a usage error"
+  t_assert_rc 2 node "${CHECK}" "${BASE}/clean/" --inference "${w}/live-check.json"
+  printf '{"schema_version": 1, "tasks": ["detect", "detect"]}\n' > "${w}/twice.json"
+  t_assert_contains "$(t_out node "${CHECK}" "${BASE}/clean/" --inference "${w}/twice.json" --fixtures "${FX}")" "is no live-check of schema 1"
+  printf '{"schema_version": 1, "tasks": ["segment"]}\n' > "${w}/odd-task.json"
+  t_assert_rc 2 node "${CHECK}" "${BASE}/clean/" --inference "${w}/odd-task.json" --fixtures "${FX}"
+  t_assert_contains "$(t_out node "${CHECK}" "${BASE}/clean/" --inference "${w}/live-check.json" --fixtures "${w}/site")" "has no two_cats.jpg"
+}
+
+_section_dead_site() {
+  t_case "a site that does not answer names each file's network error, not a status"
+  # Chrome rejects port 9 before the request can report ECONNREFUSED.
+  t_stop_children "${srv}"
+  srv=""
+  t_assert_contains "$(t_out node "${CHECK}" "${BASE}/" --files "${w}/site/clean" --scrolls 0 --settle-ms 0 --ready-ms 500)" "ECONNREFUSED index.html"
+}
+
+_section_usage() {
+  t_case "no base URL is a usage error"
+  t_assert_rc 2 node "${CHECK}"
+  t_assert_rc 2 node "${CHECK}" "${BASE}/clean/" --scrolls many
+}
+
+t_sections _section_clean _section_csp _section_scroll_unseen _section_scroll_seen _section_third_party _section_allow_host \
+  _section_console_error _section_boot_afresh _section_not_found _section_blank _section_files _section_version_build \
+  _section_version_flag _section_retry _section_retry_fails _section_isolated_fails _section_isolated_passes \
+  _section_credentialless _section_models_ok _section_models_genai _section_models_genai_usage _section_models_bytes \
+  _section_models_fallback _section_models_missing _section_models_manifest_shape _section_inference_ok \
+  _section_inference_hook_error _section_inference_cats _section_inference_decode _section_inference_no_hook \
+  _section_inference_hang _section_inference_usage _section_dead_site _section_usage -- "$@"
 t_summary

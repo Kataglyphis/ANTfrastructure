@@ -1,0 +1,17 @@
+[
+  { "package": "main/7zip", "version": "SEVENZIP_WINDOWS_VERSION", "sha256": ["SEVENZIP_WINDOWS_MSI_SHA256"] },
+  { "package": "main/innounp", "version": "INNOUNP_WINDOWS_VERSION", "sha256": ["INNOUNP_WINDOWS_ZIP_SHA256"] },
+  { "package": "main/nano", "version": "NANO_WINDOWS_VERSION", "sha256": ["NANO_WINDOWS_ZIP_SHA256"] },
+  { "package": "main/cppcheck", "version": "CPPCHECK_WINDOWS_VERSION", "sha256": ["CPPCHECK_WINDOWS_MSI_SHA256"] },
+  { "package": "main/uv", "version": "UV_VERSION", "sha256": ["UV_WINDOWS_ZIP_SHA256"] },
+  { "package": "main/nuget", "version": "NUGET_VERSION", "sha256": ["NUGET_EXE_SHA256"] },
+  { "package": "extras/zlib", "version": "ZLIB_WINDOWS_VERSION", "sha256": ["ZLIB_WINDOWS_7Z_SHA256"] },
+  {
+    "package": "main/pkg-config",
+    "version": "PKG_CONFIG_WINDOWS_VERSION",
+    "sha256": ["PKG_CONFIG_WINDOWS_ZIP_SHA256", "PKG_CONFIG_WINDOWS_GLIB_ZIP_SHA256", "PKG_CONFIG_WINDOWS_GETTEXT_ZIP_SHA256"]
+  },
+  { "package": "main/ripgrep", "version": "RIPGREP_WINDOWS_VERSION", "sha256": ["RIPGREP_WINDOWS_ZIP_SHA256"] },
+  { "package": "main/make", "version": "MAKE_WINDOWS_VERSION", "sha256": ["MAKE_WINDOWS_ZIP_SHA256"] },
+  { "package": "main/gawk", "version": "GAWK_WINDOWS_VERSION", "sha256": ["GAWK_WINDOWS_ZIP_SHA256", "GAWK_WINDOWS_LIBGCC_SHA256"] }
+]

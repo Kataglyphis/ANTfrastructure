@@ -46,7 +46,8 @@ function Get-PatchRefs {
     $refs = @{
         ONNXRUNTIME = 'v1.27.0'
         ONNXRUNTIME_SOURCE_COMMIT = ''
-        OPENCV      = '5.x'
+        ONNXRUNTIME_MIRROR = ''
+        OPENCV      = ''
         FFMPEG      = 'master'
         GSTREAMER   = '1.29.2'
         LLVM        = 'llvmorg-23.1.0'
@@ -59,6 +60,7 @@ function Get-PatchRefs {
     foreach ($entry in @(
             @{ Ref = 'ONNXRUNTIME'; Key = 'ONNXRUNTIME_VERSION' },
             @{ Ref = 'ONNXRUNTIME_SOURCE_COMMIT'; Key = 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT' },
+            @{ Ref = 'ONNXRUNTIME_MIRROR'; Key = 'ONNXRUNTIME_MIRROR_REPO' },
             @{ Ref = 'OPENCV';      Key = 'OPENCV_VERSION' },
             @{ Ref = 'FFMPEG';      Key = 'FFMPEG_VERSION' },
             @{ Ref = 'GSTREAMER';   Key = 'GSTREAMER_VERSION' },
@@ -86,7 +88,9 @@ function Get-PatchRefs {
 function Get-PatchRepoMap {
     param([Parameter(Mandatory)][hashtable]$Refs)
     return @{
-        'onnxruntime'    = @{ Url = 'https://github.com/microsoft/onnxruntime.git'; Ref = $Refs.ONNXRUNTIME; ExpectedCommit = $Refs.ONNXRUNTIME_SOURCE_COMMIT; FallbackUrl = 'https://github.com/ROCm/onnxruntime.git' }
+        # Our mirror first, then ROCm's fork; each must serve the pinned commit (CON280).
+        'onnxruntime'    = @{ Url = 'https://github.com/microsoft/onnxruntime.git'; Ref = $Refs.ONNXRUNTIME; ExpectedCommit = $Refs.ONNXRUNTIME_SOURCE_COMMIT
+            FallbackUrl = @(@($Refs.ONNXRUNTIME_MIRROR, 'https://github.com/ROCm/onnxruntime.git') | Where-Object { $_ }) }
         'opencv'         = @{ Url = 'https://github.com/opencv/opencv.git';           Ref = $Refs.OPENCV }
         'opencv_contrib' = @{ Url = 'https://github.com/opencv/opencv_contrib.git';   Ref = $Refs.OPENCV }
         'ffmpeg'         = @{ Url = 'https://github.com/FFmpeg/FFmpeg.git';           Ref = $Refs.FFMPEG }
@@ -140,12 +144,16 @@ function Resolve-GnuPatchExe {
 function Get-PatchCheckout {
     param([hashtable]$Spec, [string]$Clone)
     $refArgs = @(if ($Spec.Ref -match '^[0-9a-f]{40}$') { "--revision=$($Spec.Ref)" } else { '--branch', $Spec.Ref })
-    & git clone --config core.autocrlf=false --depth 1 @refArgs --filter=blob:none --sparse $Spec.Url $Clone 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        $failure = if (Test-UpstreamGone -Url $Spec.Url) { 'NOT CHECKED (upstream answers 404)' } else { 'FAIL (clone)' }
-        return [pscustomobject]@{ Path = ''; Error = $failure }
+    # Three tries: a refused clone is often transient, and the warning keeps git's last line.
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        if (Test-Path -LiteralPath $Clone) { Remove-Item -LiteralPath $Clone -Recurse -Force }
+        $output = @(& git clone --config core.autocrlf=false --depth 1 @refArgs --filter=blob:none --sparse $Spec.Url $Clone 2>&1)
+        if ($LASTEXITCODE -eq 0) { return [pscustomobject]@{ Path = $Clone; Error = '' } }
     }
-    return [pscustomobject]@{ Path = $Clone; Error = '' }
+    $gitLine = $output | ForEach-Object { "$_".Trim() } | Where-Object { $_ } | Select-Object -Last 1
+    Write-Warning "clone of $($Spec.Url) at $($Spec.Ref) failed three times; last git line: $gitLine"
+    $failure = if (Test-UpstreamGone -Url $Spec.Url) { 'NOT CHECKED (upstream answers 404)' } else { 'FAIL (clone)' }
+    return [pscustomobject]@{ Path = ''; Error = $failure }
 }
 
 function Get-OrtPatchCheckout {
@@ -154,10 +162,11 @@ function Get-OrtPatchCheckout {
         $version = $Spec.Ref -replace '^v', ''
         Assert-OrtSourcePin -Version $version -ExpectedCommit $Spec.ExpectedCommit
         $result = Get-PatchCheckout -Spec $Spec -Clone $Clone
-        if ($result.Error) {
-            Write-Warning "Primary ONNX patch source failed; fetching the pinned commit from $($Spec.FallbackUrl)."
+        foreach ($url in @($Spec.FallbackUrl)) {
+            if (-not $result.Error) { break }
+            Write-Warning "ONNX patch source failed ($($result.Error)); fetching the pinned commit from $url."
             Reset-SourceBuildDirectory -Path $Clone
-            $fallback = @{ Url = $Spec.FallbackUrl; Ref = $Spec.ExpectedCommit }
+            $fallback = @{ Url = $url; Ref = $Spec.ExpectedCommit }
             $result = Get-PatchCheckout -Spec $fallback -Clone $Clone
         }
         if ($result.Error) { return $result }

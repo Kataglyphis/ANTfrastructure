@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Toolchain image smoke, run by Dockerfile.toolchain's bundle step; optional arg: comma-separated arches.
 
-# versions.env beats the fallback literals below; orchestrator env values still win.
+# Orchestrator env values win over versions.env.
 for _sve in /opt/scripts/core/load-versions-env.sh \
             "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/load-versions-env.sh"; do
   if [ -f "${_sve}" ]; then
@@ -16,7 +16,7 @@ for _sve in /opt/scripts/core/load-versions-env.sh \
 done
 unset _sve
 : "${GCC_VERSION:=16.2.0}"
-: "${LLVM_RELEASE:=23.1.5}"   # was 22.1.8 — a whole MAJOR stale, uncovered by any gate
+: "${LLVM_RELEASE:?smoke-toolchain.sh: LLVM_RELEASE unset}"
 : "${PYTHON_VERSION:?versions.env carries PYTHON_VERSION; no fallback, so an upgrade is one line}"
 : "${PYTHON_MAJOR_MINOR:=${PYTHON_VERSION%.*}}"
 : "${GCC_PREFIX:=/opt/gcc-${GCC_VERSION}}"
@@ -118,7 +118,7 @@ check_native_llvm_tools() {
 }
 
 check_rust() {
-  local target_arches="$1"
+  local target_arches="$1" installed_targets
 
   # Rust
   echo "--- Rust/Cargo ---"
@@ -144,7 +144,8 @@ check_rust() {
     # An empty rust_target would make `grep -q ""` match every line.
     if [ -z "${rust_target}" ]; then
       fail "Rust target unknown for arch ${target} (no triple mapping)"
-    elif rustup target list --installed 2>/dev/null | grep -q "${rust_target}"; then
+    elif installed_targets="$(rustup target list --installed 2>/dev/null)" \
+         && grep -q "${rust_target}" <<<"${installed_targets}"; then
       # --installed lists a target without its std rlibs; emit-obj proves std works without running.
       printf 'pub fn f(x:i32)->i32{x*2}\n' > "${_rs_tmp}/l.rs"
       if rustc --target "${rust_target}" --crate-type=lib --emit=obj \
@@ -159,7 +160,8 @@ check_rust() {
   done
   # install-rust.sh adds it for Android lanes, whatever the image's arch.
   printf 'pub fn f(x:i32)->i32{x*2}\n' > "${_rs_tmp}/a.rs"
-  if rustup target list --installed 2>/dev/null | grep -qx 'aarch64-linux-android' \
+  if installed_targets="$(rustup target list --installed 2>/dev/null)" \
+     && grep -qx 'aarch64-linux-android' <<<"${installed_targets}" \
      && rustc --target aarch64-linux-android --crate-type=lib --emit=obj \
           "${_rs_tmp}/a.rs" -o "${_rs_tmp}/a.o" 2>/dev/null; then
     pass "Rust target aarch64-linux-android installed and usable (emit-obj OK)"
@@ -207,7 +209,7 @@ check_python() {
   check_version "${_py} --version" "${PYTHON_VERSION}" "python${PYTHON_MAJOR_MINOR}"
   local py_sysver
   py_sysver="$(/usr/local/bin/python${PYTHON_MAJOR_MINOR} -c "import sys; print(sys.version)" 2>/dev/null | head -1 || true)"
-  if echo "${py_sysver}" | grep -q "${PYTHON_VERSION}"; then
+  if grep -q "${PYTHON_VERSION}" <<<"${py_sysver}"; then
     pass "python${PYTHON_MAJOR_MINOR} sys.version: ${py_sysver}"
   else
     fail "python${PYTHON_MAJOR_MINOR} sys.version: ${py_sysver:-MISSING} (expected ${PYTHON_VERSION})"

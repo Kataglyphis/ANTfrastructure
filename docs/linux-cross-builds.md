@@ -290,7 +290,8 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
 
 The cross lane is a sequence of separate `nerdctl build` invocations where each
 stage does `FROM ${BASE_IMAGE}`: `base → compiler → sdk → media → android →
-package → torch → wrapper → manifest`. The base-image handoff MUST NOT rely on a
+package → torch → wrapper → manifest`. On riscv64, `flutter` sits between `sdk` and `media`. See
+[the riscv64 Flutter engine](consumer-image-contract.md#the-riscv64-flutter-engine). The base-image handoff MUST NOT rely on a
 bare mutable tag, or a stage can silently consume a STALE locally-cached image.
 
 `--output type=image,name=...` does not reliably refresh the local containerd
@@ -395,20 +396,8 @@ Escape hatch when you knowingly accept a stale ancestor:
 A full `--from-stage base` run pays nothing for this: there are no prior stages
 that could be stale, so the check returns immediately.
 
-**The manual discipline this replaces** (still worth understanding, and still
-what the check tells you to do):
-
-- After replacing any base image (compiler, sdk, etc.), **rebuild from the
-  replaced stage** — not a later one. E.g. after a compiler push, start from
-  `--from-stage sdk`, not `--from-stage media`.
-- **Verify** downstream images contain the expected new content before relying on
-  them (e.g. check that `/opt/gcc-16.2.0-native-arm64` exists in the pinned sdk
-  digest with `nerdctl run --rm <repo>@<digest> ls -d /opt/gcc-16.2.0-native-arm64`).
-- **The `--from-stage` flag only controls where execution starts; it does NOT
-  update the base image of the first stage it runs.** If the stage just before
-  your `--from-stage` inherits from a stale upstream, so will your rebuild.
-- For partial runs after a compiler update, always use `--from-stage sdk` as the
-  minimum starting point.
+The manual discipline this replaces, and what the check's message asks for, is rules 1-4 of
+[§ The handoff rules](#the-handoff-rules-as-agentsmd-carried-them).
 
 > Note the division of labour: **digest pinning** keeps a *single* orchestrator
 > run internally consistent; the **ancestry check** is the cross-run half. Neither
@@ -971,7 +960,9 @@ lines three facts make the install non-obvious (rocm lane 2026-09-27):
    to CPU, and `--no-deps` would keep the old torch's pinned
    nvidia-cudnn/nccl/triton (they move between torch minors).
 
-CUDA resolves the same way (`+cu130`), so one code path serves both GPU lanes.
+CUDA resolves the same way (`+<PYTORCH_CUDA_INDEX>`). The ROCm line no longer reaches this install:
+its torch is the chain's own build, and `_torch_pin_gpu_index` refuses `pytorch-rocm*`
+([§ The rocm image ships one ROCm, ours](linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours)).
 
 ### The wrapper's wheelhouse: two deliveries
 
@@ -1289,6 +1280,7 @@ destroys it, and what replacing it costs is in
 | `RUNTIME_WHEELS_SOURCE=auto\|image\|export` | Where the wrapper's torch RUN gets `/opt/wheels`: a bind mount of the android image (`image`; `auto`, the default, means `image`), or a sealed directory exported from that same image before each package build (`export`). [Both paths](#the-wrappers-wheelhouse-two-deliveries). |
 | `RUNTIME_ASYNC_PUSH=1\|0` | Each wrapper uploads in a background queue while the next arch builds (`1`, default), or inline as before 2026-10-21 (`0`). [The pusher](#the-wrapper-push-runs-beside-the-next-build). |
 | `RUNTIME_GATE_JOBS=N` | Arches whose content gate and smoke run at once (default: all); `1` gates them in turn. |
+| `RUNTIME_BUILD_JOBS=N` | Wrapper builds at once, as many of N as the disk gate fits (default `1`, in turn); [the gate](build-cache-tiers.md#the-lane-entry-gate-sums-the-arches). |
 | `RUNTIME_INPUT_PREFLIGHT=1\|0` | The runtime lane simulates each arch's package-stage apt set and re-hashes the pinned installers before it builds (`1`, default), or skips the check (`0`). [What it checks](#the-runtime-lane-input-preflight). |
 | `RUNTIME_REUSE_CHILDREN=1\|0` | A published child outside `--target-arches` whose build key matches joins the index (`1`, default), or every child must come from this run (`0`). [How](#a-failed-arch-re-runs-alone). |
 | `RUNTIME_SMOKE_OVERLAP=1\|0` | The wrapper-smoke gate runs beside the wrapper build (`1`, default) or before it (`0`). [Why](#the-wrapper-smoke-gate-runs-beside-the-wrapper-build). |
@@ -1377,7 +1369,7 @@ untested while the dead knob had a suite of its own.
 
 ### IREE (Linux lane)
 
-IREE (`IREE_VERSION` in versions.env, currently v3.13.0) ships 3-arch in the
+IREE (`IREE_VERSION` in versions.env) ships 3-arch in the
 media image since 2026-07-14, with a deliberately split strategy per arch.
 
 No arch installs an upstream wheel: PyPI ships `iree-base-{compiler,runtime}`
@@ -1438,8 +1430,8 @@ real rebuilds — treat first-failure there as expected tuning, not regression.
 For riscv64, the wheelhouse reads the Torch and TorchVision source tags from
 `versions.env` or explicit build arguments. A missing pin or disagreement
 between a source tag and its release version stops the build. The host Torch
-install strips the tag's `v` because `uv pip install` needs `2.14.1+cpu`, not
-`v2.14.1+cpu`. There are no embedded older fallback releases. Copies of
+install strips the tag's `v` because `uv pip install` needs `2.15.0+cpu`, not
+`v2.15.0+cpu`. There are no embedded older fallback releases. Copies of
 `build-app-wheelhouse.sh` require `torch-source-pins.sh` beside the driver.
 Numeric tags with or without `v` must agree with the package version; a commit
 ref needs an explicit package version for the host wheel installation.
@@ -1538,7 +1530,7 @@ To prevent regressions during updates, always preserve the following five vital 
 2. **Fix 2 (libcamera abseil):** `build-litert.sh` (`_install_manual_abseil`) must install the Abseil headers the TFLite headers include (`absl/types/span.h` among them) through the shared `install_abseil_headers` (`01-core/abseil-headers.sh`, which `build-libcamera.sh` uses too), to prevent downstream `libcamera` build errors.
 3. **Fix 3 (cross lib-dynload dangling symlinks):** In `build_python.sh` (`build_cross_target_python_payload()`), standard CPython build steps create standard cross-build library symlinks that end up dangling when packaged. We use `cp -a -L` to dereference those symlinks, copy the safety-net Modules, and enforce a hard-fail guard `find ... -xtype l` to ensure absolutely zero dangling symlinks remain in the target's `lib-dynload` subdirectory. This prevents C-extension import failures (e.g. `import _struct` failing under QEMU/binfmt). Since target-packaged Python is staged into the compiler-cross image, the compiler itself must be rebuilt if this helper logic is changed.
 4. **Fix 4 (cross GCC architecture guard):** In `Dockerfile.package`, GCC alternatives wire `/opt/gcc-16.2.0/bin/gcc` as `cc`/`c++`. On `amd64`, GCC is built natively. On `arm64`/`riscv64`, it is Canadian-cross-compiled; `Dockerfile.android` swaps the amd64-hosted GCC for the target-native binary. The build hard-fails with three layered guards: (a) `cc -dumpmachine` must match `TARGET_ARCH`; (b) `readelf -h` on the `cc` binary itself checks ELF machine type (the real discriminator — `-dumpmachine` only reports the *target* triple, not the host arch); and (c) a cc1 compile-to-object smoke plus ELF check on the produced object, run under the target platform (QEMU for foreign arches). `wrapper-smoke` (Dockerfile.package target) runs validate-compilers.sh, smoke-media.sh, smoke-torch-venv.sh and smoke-cross-all-arches.sh for end-to-end verification.
-5. **Fix 5 (OpenCV 5 GStreamer compat):** `patch-gstreamer-sources.sh` → `patch_gstreamer_sources()` patches the GStreamer `gst-plugins-bad` opencv plugin sources at build time for OpenCV 5.x compatibility. Three API changes are handled: (a) `contourArea`/`approxPolyDP`/`convexHull` moved to new `geometry` module → adds `#include <opencv2/geometry.hpp>` to `gstsegmentation.cpp`; (b) chessboard/circles-grid detection (`findChessboardCorners`/`findCirclesGrid`/`CALIB_CB_*`) moved to `objdetect` module → adds `#include <opencv2/objdetect.hpp>` to `gstcameracalibrate.cpp`; (c) `cv::CascadeClassifier` removed from OpenCV 5 → drops the three cascade-dependent GStreamer elements (`faceblur`, `facedetect`, `handdetect`) from the monolithic `libgstopencv.so`. Additionally, `build-opencv.sh` creates an `opencv4.pc` → `opencv5.pc` compatibility alias because GStreamer's meson dependency lookup queries `dependency('opencv4')`. All patches are idempotent (guarded with grep before applying). When changing OpenCV or GStreamer versions, verify the patch still applies correctly.
+5. **Fix 5 (OpenCV 5 GStreamer compat):** `patch-gstreamer-sources.sh` → `patch_gstreamer_sources()` patches the GStreamer `gst-plugins-bad` opencv plugin sources at build time for OpenCV 5.x compatibility ([§ OpenCV 5.x GStreamer compatibility](#opencv-5x-gstreamer-compatibility-applies-to-all-architectures)). All patches are idempotent (guarded with grep before applying). When changing OpenCV or GStreamer versions, verify the patch still applies correctly.
 
 ## Cross env contract
 

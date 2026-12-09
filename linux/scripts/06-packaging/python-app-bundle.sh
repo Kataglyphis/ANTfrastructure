@@ -80,6 +80,48 @@ DATA_ENV="$(cfg data_env)"
 DATA_DIR="$(cfg data_dir)"
 LICENSE_FILE="$(cfg license_file)"
 app_packaging_validate_project_license "${LICENSE_FILE}" || err "the Python app license is required"
+# app.json's optional flet_client: the image's Flet desktop client travels in the bundle (docs/python-app-bundles.md).
+FLET_CLIENT="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_client", False); print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
+case "${FLET_CLIENT}" in
+  true|false) ;;
+  *) err "app.json flet_client must be true or false" ;;
+esac
+# <dir>: the Flet client's texts, each matching its notices.tsv row, and the two the bundle must carry.
+flet_verify_licenses() {
+  local dir="$1" h s want
+  [ -f "${dir}/notices.tsv" ] || { echo "no Flet client notices at ${dir}/notices.tsv" >&2; return 1; }
+  [ -n "$(tail -n +2 "${dir}/notices.tsv")" ] || { echo "Flet client notices list no texts" >&2; return 1; }
+  while IFS=$'\t' read -r h _ _ s; do
+    if [ ! -s "${dir}/${s}" ] || [ "$(sha256sum < "${dir}/${s}" | cut -d' ' -f1)" != "${h}" ]; then
+      echo "Flet client notice ${s} does not match notices.tsv" >&2
+      return 1
+    fi
+  done < <(tail -n +2 "${dir}/notices.tsv")
+  for want in flet-LICENSE flutter-NOTICES.Z; do
+    if ! awk -F'\t' -v w="${want}" 'NR > 1 && $4 == w { found = 1 } END { exit !found }' "${dir}/notices.tsv"; then
+      echo "Flet client notices lack ${want}" >&2
+      return 1
+    fi
+  done
+}
+if [ "${FLET_CLIENT}" = true ]; then
+  [ -n "${FLET_VIEW_PATH:-}" ] || err "flet_client needs FLET_VIEW_PATH, the image's Flet client (install-flet-client.sh)"
+  [ -x "${FLET_VIEW_PATH}/flet" ] || err "no Flet client at ${FLET_VIEW_PATH}/flet"
+  flet_verify_licenses "${FLET_VIEW_PATH}/licenses" || err "the Flet client's licence texts do not verify"
+fi
+# One path for the bundled client: the copy, the launchers and the loader all name it.
+FLET_BUNDLE_DIR="flet-client/linux"
+# The launchers override a caller's FLET_VIEW_PATH with the bundle's client, as data_env does for data.
+flet_launcher_env() {
+  if [ "$1" = true ]; then
+    printf '%s\n' "export FLET_VIEW_PATH=\"\$root/${FLET_BUNDLE_DIR}\""
+    printf '%s\n' "export GSETTINGS_SCHEMA_DIR=\"\$root/runtime/share/glib-2.0/schemas\""
+  fi
+}
+# The Flutter client is the one executable the loader wraps in place.
+flet_loader_exes() {
+  if [ "$1" = true ]; then printf '%s\n' "${FLET_BUNDLE_DIR}/flet"; fi
+}
 mapfile -t EXTRAS < <(cfg extras)
 mapfile -t SCRIPTS < <(cfg scripts)
 mapfile -t SELF_TEST < <(cfg self_test)
@@ -95,6 +137,13 @@ RUNTIME="${BUNDLE}/runtime"
 rm -rf "${BUNDLE}"
 mkdir -p "${BUNDLE}/bin"
 app_packaging_stage_project_license "${LICENSE_FILE}" "${BUNDLE}" || err "could not stage the Python app license"
+if [ "${FLET_CLIENT}" = true ]; then
+  info "== Flet client: the image's desktop client, under ${FLET_BUNDLE_DIR}"
+  mkdir -p "${BUNDLE}/${FLET_BUNDLE_DIR}"
+  cp -a "${FLET_VIEW_PATH}/." "${BUNDLE}/${FLET_BUNDLE_DIR}/" || err "could not copy the Flet client from ${FLET_VIEW_PATH}"
+  flet_verify_licenses "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" || err "the copied Flet client's licence texts do not verify"
+  mkdir -p "${BUNDLE}/licenses" && mv "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" "${BUNDLE}/licenses/flet-client" || err "could not move the Flet client's licence texts to licenses/"
+fi
 
 # select_app_wheel <dir> <dist key> <arch> <abi>: the binary wheel for the runtime's ABI (or abi3), else the pure one; another ABI's binaries alone are an error.
 select_app_wheel() {
@@ -176,6 +225,8 @@ case "${PYTHON_RUNTIME}" in
     python_home="$(find "${WORK_DIR}/python" -mindepth 1 -maxdepth 1 -type d -name "cpython-${PYTHON_VERSION}-linux-*" | head -n 1)"
     [ -n "${python_home}" ] || err "uv installed no cpython-${PYTHON_VERSION} into ${WORK_DIR}/python"
     cp -a "${python_home}" "${RUNTIME}"
+    # Its TCL/Tk keep the build host's /tools/deps/lib as DT_RPATH, which ld.so reads before the launcher's path: docs/python-app-bundles.md#build-host-run-paths
+    python3 -I "${SCRIPT_DIR}/python-relocate.py" scrub --tree "${RUNTIME}" || err "could not drop python-build-standalone's build-host run paths"
     ;;
   *) err "--python-runtime is image or standalone, not '${PYTHON_RUNTIME}'" ;;
 esac
@@ -199,6 +250,7 @@ copy=\$(printf %s \"\$root\" | cksum | cut -d' ' -f1)
 export GST_REGISTRY=\"\${XDG_CACHE_HOME:-\${HOME:-/tmp}/.cache}/${APP_ID}/gstreamer-\$copy.bin\"
 export PATH=\"\$root/runtime/libexec/gstreamer:\$PATH\""
 fi
+flet_env="$(flet_launcher_env "${FLET_CLIENT}")"
 entry_points="$("${PY}" -I -c 'import sys
 from importlib.metadata import distribution
 for ep in distribution(sys.argv[1]).entry_points.select(group="console_scripts"):
@@ -215,6 +267,7 @@ here=\$(dirname "\$(readlink -f "\$0")")
 root=\$(dirname "\$here")
 export ${DATA_ENV}="\$root/${DATA_DIR}"
 ${gst_env}
+${flet_env}
 exec "\$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "${script}"; from ${module} import ${func} as _entry; sys.exit(_entry())' "\$@"
 EOF
   chmod 0755 "${BUNDLE}/bin/${script}"
@@ -243,7 +296,7 @@ info "== ELF closure"
 # G6 needs the chain ORT byte-identical, so it is protected and preloaded; the DNNL wheel carries its libdnnl.so.3 (CON191).
 ALLOWED_UNRESOLVED=()
 HOST_GPU_SONAMES=()
-closure_args=()
+closure_args=(--copies "${WORK_DIR}/closure-copies.tsv")
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
 # An image built before CON191 has a DNNL EP without libdnnl.so.3; it stays unloaded unless asked for.
 if [ -e "${site_packages}/onnxruntime/capi/libonnxruntime_providers_dnnl.so" ] && [ ! -e "${site_packages}/onnxruntime/capi/libdnnl.so.3" ]; then
@@ -299,6 +352,10 @@ if [ "${host_gpu_runtime}" = true ]; then
     printf 'Required direct host libraries: %s\n' "${HOST_GPU_SONAMES[*]}"
   } > "${BUNDLE}/REQUIRES-GPU-RUNTIME.txt"
 fi
+if [ "${FLET_CLIENT}" = true ]; then
+  info "== GTK runtime: LGPL texts for its closure, and the compiled GSettings schemas"
+  python3 -I "${SCRIPT_DIR}/gtk-runtime.py" stage --bundle "${BUNDLE}" --copies "${WORK_DIR}/closure-copies.tsv" || err "the GTK runtime's licence texts do not stage"
+fi
 cat > "${site_packages}/sitecustomize.py" <<'PY'
 # Written by python-app-bundle.sh: loads what the protected chain ORT needs from runtime/lib, so its sonames resolve.
 import ctypes
@@ -320,7 +377,9 @@ for tool in "${GST_TOOLS[@]}"; do gst_tools+=("runtime/libexec/gstreamer/${tool}
 loader_args=(--beside)
 if [ "${host_gpu_runtime}" = true ]; then loader_args+=(--external-library-path); fi
 if [ -n "${ort_library_path}" ]; then loader_args+=(--library-path "${ort_library_path}"); fi
-bash "${SCRIPT_DIR}/bundle-loader.sh" "${loader_args[@]}" "${BUNDLE}" "${RUNTIME}/lib" "runtime/bin/$(basename "$(readlink -f "${PY}")")" "${gst_tools[@]}"
+# A Flutter client finds its data/ beside the executable: the loader wraps it in place.
+mapfile -t FLET_LOADER < <(flet_loader_exes "${FLET_CLIENT}")
+bash "${SCRIPT_DIR}/bundle-loader.sh" "${loader_args[@]}" "${BUNDLE}" "${RUNTIME}/lib" "runtime/bin/$(basename "$(readlink -f "${PY}")")" "${gst_tools[@]}" "${FLET_LOADER[@]}"
 GLIBC_VERSION="$(getconf GNU_LIBC_VERSION | awk '{ print $2 }')"
 
 if [ "${#GST_ELEMENTS[@]}" -gt 0 ]; then

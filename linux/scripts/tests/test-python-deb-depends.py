@@ -71,6 +71,20 @@ class DebianDependencies(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "libc6")
 
+    def test_gl_dispatch_libraries_stay_host_dependencies(self) -> None:
+        cache = subprocess.run(["ldconfig", "-p"], text=True, capture_output=True, check=True).stdout
+        names = {"libEGL.so.1": "libegl1", "libGL.so.1": "libgl1", "libGLX.so.0": "libglx0", "libOpenGL.so.0": "libopengl0"}
+        paths = [m.group(1) for name in names if (m := re.search(rf"^\s*{re.escape(name)} \(libc6,x86-64\) => (\S+)$", cache, re.MULTILINE))]
+        if len(paths) != len(names):
+            self.fail("prerequisite missing: the amd64 GL dispatch libraries in the ld.so cache")
+        source = self.root / "gl.c"
+        source.write_text("int main(void) { return 0; }\n")
+        subprocess.run(["cc", str(source), "-o", str(self.app), "-Wl,--no-as-needed", *paths], check=True)
+        result = self.run_subject()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for package in names.values():
+            self.assertRegex(result.stdout, rf"(^|, ){package}( \(|,|$)", f"the .deb must declare {package}")
+
     def test_ambiguous_dpkg_owners_fail_closed(self) -> None:
         source = self.root / "zlib.c"
         source.write_text('#include <zlib.h>\nint main(void) { return zlibVersion() == 0; }\n')
@@ -772,7 +786,9 @@ exec "$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "fixture"; 
         table = module.deb_symbols.parse_symbols(
             'libx.so.1 libx1 #MINVER#\n| libx1-alt\n* Build-Depends-Package: libx-dev\n# note\n'
             ' (c++)"f(int)@V1" 1.0\n (arch=amd64)g@V2 2.0 3\n h@Base 1\n', "fixture")
-        self.assertEqual({"V1": {"1.0"}, "V2": {"2.0"}}, table["libx.so.1"][1])
+        self.assertEqual({"V1": {"1.0"}, "V2": {"2.0"}}, table["libx.so.1"].nodes)
+        self.assertEqual({("g", "V2"): "2.0", ("h", "Base"): "1"}, table["libx.so.1"].symbols)
+        self.assertTrue(table["libx.so.1"].patterns, "a c++ name is a pattern, not a literal")
 
 
 if __name__ == "__main__":

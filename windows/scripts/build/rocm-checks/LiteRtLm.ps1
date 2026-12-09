@@ -4,7 +4,7 @@
 
 <#
 .SYNOPSIS
-    rocm-lane smoke: LiteRT-LM's GPU backend (WebGPU over Dawn -> D3D12) ships next to litert_lm_main.exe.
+    rocm-lane smoke: LiteRT-LM's source-built GPU DLLs (WebGPU over Dawn -> D3D12) ship next to litert_lm_main.exe.
 .DESCRIPTION
     Writes one finding per defect (none = pass). GPU-free: file presence, a load of each DLL
     in a child pwsh whose search path is only the bin dir + System32 (so TheRock's bin cannot
@@ -17,12 +17,13 @@ Set-StrictMode -Version Latest
 
 <#
 .SYNOPSIS
-    DLL -> the export litert_lm_main looks up in it (gpu_registry.cc, sampler_factory.cc, Dawn's DXC loader).
+    DLL -> the export a loader looks up in it (gpu_registry.cc, sampler_factory.cc, the sampler's import, Dawn's DXC loader).
 #>
 function Get-LiteRtLmGpuExport {
     return [ordered]@{
         'libLiteRtWebGpuAccelerator.dll' = 'LiteRtAcceleratorImpl'
         'libLiteRtTopKWebGpuSampler.dll' = 'LiteRtTopKWebGpuSampler_Create'
+        'libLiteRt.dll'                  = 'LiteRtCreateEnvironment'
         'webgpu_dawn.dll'                = 'wgpuCreateInstance'
         'dxcompiler.dll'                 = 'DxcCreateInstance'
         'dxil.dll'                       = 'DxcCreateInstance'

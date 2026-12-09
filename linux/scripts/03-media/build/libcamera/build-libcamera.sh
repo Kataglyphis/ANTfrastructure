@@ -111,12 +111,12 @@ setup_host_python_environment
 
 # Build tools are pinned for the supply chain; inline defaults mirror versions.env.
 uv pip install --upgrade pip \
-  "setuptools==${PY_SETUPTOOLS_VERSION:-83.0.0}" \
-  "wheel==${PY_WHEEL_VERSION:-0.47.0}" \
-  "meson==${PY_MESON_VERSION:-1.11.2}" \
-  "ninja==${PY_NINJA_VERSION:-1.13.0}" \
+  "setuptools==${PY_SETUPTOOLS_VERSION:?build-libcamera.sh: PY_SETUPTOOLS_VERSION unset}" \
+  "wheel==${PY_WHEEL_VERSION:?build-libcamera.sh: PY_WHEEL_VERSION unset}" \
+  "meson==${PY_MESON_VERSION:?build-libcamera.sh: PY_MESON_VERSION unset}" \
+  "ninja==${PY_NINJA_VERSION:?build-libcamera.sh: PY_NINJA_VERSION unset}" \
   jinja2 pyyaml ply \
-  "pybind11==${PY_PYBIND11_VERSION:-3.1.0}"
+  "pybind11==${PY_PYBIND11_VERSION:?build-libcamera.sh: PY_PYBIND11_VERSION unset}"
 UV_RUN_PREFIX=(uv run --)
 
 if [ ! -f /usr/include/gtest/gtest.h ]; then
@@ -135,6 +135,8 @@ fi
 
 MESON_SETUP_ARGS=(
   --prefix="${LIBCAMERA_PREFIX}"
+  # Native meson picks lib/<triplet>, cross picks lib; ld.so.conf, GST_PLUGIN_PATH and the app bundle read lib (CON179).
+  --libdir=lib
   --buildtype="${BUILD_TYPE_LOWER}"
   -Dgstreamer=enabled
   -Dpycamera=enabled
@@ -254,7 +256,7 @@ if [ -n "${PYCAMERA_DIR}" ] && [ -d "${PYCAMERA_DIR}" ]; then
   echo "Found pycamera at ${PYCAMERA_DIR}. Building wheel..."
   mkdir -p "${LIBCAMERA_PREFIX}/wheels"
   WHEEL_DIR=$(mktemp -d)
-  cp -r "${PYCAMERA_DIR}" "${WHEEL_DIR}/"
+  cp -R "${PYCAMERA_DIR}" "${WHEEL_DIR}/"
   
   # A branch or bare SHA is not a valid version, so it becomes the local part of 0.0.0+<ref>.
   _lc_wheel_version="${LIBCAMERA_VERSION:-}"

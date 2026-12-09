@@ -11,8 +11,8 @@ Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSourceBu
 $script:PadPatchRelative = 'shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch'
 $script:PadPatch = Join-Path (Get-RepoRoot) $script:PadPatchRelative
 $script:PadBuilder = 'windows/scripts/build/Build-MigraphxFromSource.ps1'
-$script:PadFixture = Join-Path $PSScriptRoot 'fixtures/migraphx-95672916-source.zip'
-$script:PadManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixtures/migraphx-95672916-source.json') -Raw | ConvertFrom-Json -AsHashtable
+$script:PadFixture = Join-Path $PSScriptRoot 'fixtures/migraphx-92f34981-source.zip'
+$script:PadManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixtures/migraphx-92f34981-source.json') -Raw | ConvertFrom-Json -AsHashtable
 $script:PadExpected = @{
     'src/eliminate_pad.cpp' = 'dbd4862fd03e28e04daa13b30490d7b6e1c29191bc8153201e97d44a34c879b6'
     'test/eliminate_pad_test.cpp' = 'bc392ecec9c465d6de2af610a8162debcddf99c6f15135a155bcc09fc2b964d7'

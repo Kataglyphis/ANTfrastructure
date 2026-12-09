@@ -5,12 +5,12 @@
 
 ARG WINDOWS_LTSC=2025
 # The :ltsc tag floats monthly; the digest makes OS revisions deliberate (the wcifs commit bug is version-skew-sensitive).
-ARG WINDOWS_BASE_DIGEST=sha256:4e5730bddf049d5dd9f758a3b4e6875ecf19b5bfeee5068e07aeeb5df9c63c55
+ARG WINDOWS_BASE_DIGEST=sha256:a43c2d41a3d6e940dec865731e2f5db5c3e03f705f5300ef0b5817d3e01ecfb1
 # The tag is cosmetic: a WINDOWS_LTSC bump without a digest bump changes nothing.
 FROM mcr.microsoft.com/windows/servercore:ltsc${WINDOWS_LTSC}@${WINDOWS_BASE_DIGEST}
 # The hash rides as an ARG: this bootstrap runs before any module or versions.env bake exists.
-ARG PWSH_VERSION=7.6.9
-ARG PWSH_ZIP_SHA256=ce7484804c0f0ad4dda10c958e71acdaf7eebfb22505c1b480f89e0e9f1da94d
+ARG PWSH_VERSION=7.7.0
+ARG PWSH_ZIP_SHA256=7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f
 
 # TEMP_DIR sits above the VS layer because the pwsh bootstrap RUN reads it.
 ENV TEMP_DIR="C:\temp"
@@ -40,26 +40,57 @@ COPY windows\scripts\host\Install-Vs.ps1 C:\temp\scripts\
 RUN & 'C:\temp\scripts\Install-Vs.ps1' -TempDir $env:TEMP_DIR
 
 # Pins are ARGs declared right above their consumer: every RUN after an ARG keys its cache on it, and a Linux-only versions.env edit must not re-pay these layers.
-ARG VULKAN_VERSION=1.4.363.0
-ARG CMAKE_VERSION=4.4.5
-ARG LLVM_WINDOWS_VERSION=23.1.5
+ARG VULKAN_VERSION=1.4.363.1
+ARG CMAKE_VERSION=4.5.1
+ARG LLVM_WINDOWS_VERSION=23.1.7
 ARG NINJA_WINDOWS_VERSION=1.13.2
 ARG NASM_WINDOWS_VERSION=3.02
 # Pinned for a feature gate (below v0.16.0 the multilevel chain is silently ignored); see docs/windows-build-resources.md § Persistent compile cache (sccache).
-ARG SCCACHE_WINDOWS_VERSION=0.20.1
+ARG SCCACHE_WINDOWS_VERSION=0.21.0
 # Defaults mirror versions.env; the drivers pass the live values.
-ARG GIT_VERSION=2.56.0
-ARG GIT_WINDOWS_INSTALLER_SHA256=bfe94e7b419b16eee9fecbd1253a98e3d4f49ba8f029630549052278ffe286a6
+ARG GIT_VERSION=2.56.1
+ARG GIT_WINDOWS_INSTALLER_SHA256=c330c72e10b408cc39994bfefdb63542b0d93d21699325c3e0bd874af8a5a559
 ARG GIT_INSTALLER_URL=""
 ARG SCOOP_INSTALLER_SHA256=94f983b190438311e006b957db7c8422709e0ba62a6c2ac04e278164108f2512
 ARG WIX_VERSION=7.0.1
 ARG WIX_UI_EXT_VERSION=7.0.1
-ARG FLUTTER_VERSION=3.50.1
+ARG FLUTTER_VERSION=3.50.2
+# The tools scoop-pins.json names, each with the SHA256 of every file scoop downloads for it.
+ARG SEVENZIP_WINDOWS_VERSION=26.06
+ARG SEVENZIP_WINDOWS_MSI_SHA256=6dc822569e777d9a3ecd5ffcbc22b55600af87e6c5d9810a64e8566cf5a4af9f
+ARG INNOUNP_WINDOWS_VERSION=2.72.0
+ARG INNOUNP_WINDOWS_ZIP_SHA256=d987918fa192bd05c775492be3f49b73cba526d74102c6bf7d81839c6ca445fa
+ARG NANO_WINDOWS_VERSION=7.2-22.1
+ARG NANO_WINDOWS_ZIP_SHA256=ce50a799a5fae37ac36ff2d7f3680968ca4af11a808edad96bcce746c13ccd20
+ARG CPPCHECK_WINDOWS_VERSION=2.22.0
+ARG CPPCHECK_WINDOWS_MSI_SHA256=3929162bab7e71d1b9b18708ec054fb0188bfc8ea1660979ed95837f5a9f547b
+ARG UV_VERSION=0.13.13
+ARG UV_WINDOWS_ZIP_SHA256=b656d0fee47bfac6d2656743c74131b248aaadcfa7359fa0b0c05b07d8ed576a
+ARG NUGET_VERSION=8.0.0
+ARG NUGET_EXE_SHA256=d4ddb222cb8fca8200b59e82286c0cba9c29b4fce6f9835fdfa54e67c9483d07
+ARG ZLIB_WINDOWS_VERSION=1.2.12
+ARG ZLIB_WINDOWS_7Z_SHA256=0d7245a2e499320cb4803b3889df8a9051d2dfc0c53d2908a3d99b687943c68b
+ARG PKG_CONFIG_WINDOWS_VERSION=0.26-1
+ARG PKG_CONFIG_WINDOWS_ZIP_SHA256=e919821da1a61af45ac9d924914bb72d92ba9ead956c82b9d89128b1b90d37c3
+ARG PKG_CONFIG_WINDOWS_GLIB_ZIP_SHA256=0d485a8dd57494944128ac19b5b8dd52d6140eb16f102a43c835f060aaa49a19
+ARG PKG_CONFIG_WINDOWS_GETTEXT_ZIP_SHA256=4c313b74dd63b81604168f1a8e714e1292e778f1ec0cb5bb85a2bcd9e8842cba
+ARG RIPGREP_WINDOWS_VERSION=16.0.0
+ARG RIPGREP_WINDOWS_ZIP_SHA256=f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931
+ARG MAKE_WINDOWS_VERSION=4.4.1
+ARG MAKE_WINDOWS_ZIP_SHA256=fb66a02b530f7466f6222ce53c0b602c5288e601547a034e4156a512dd895ee7
+ARG GAWK_WINDOWS_VERSION=5.4.2
+ARG GAWK_WINDOWS_ZIP_SHA256=a8f83b7af0589c0a0bf8e00e12ffe390d59afd12f3dcb9955bdf0044732279f6
+ARG GAWK_WINDOWS_LIBGCC_SHA256=27f7a72e1aa5d0bb894f84aa62da0200b3a4a334e85457bb1961fc341290f833
+ARG OPENSSL_WINDOWS_VERSION=4.1.1
+ARG OPENSSL_WINDOWS_X64_EXE_SHA256=e3a54837735bdab319ab46de7a3473dca6ad1d8efcec12065b48034557ee6f79
+ARG OPENSSL_WINDOWS_ARM64_EXE_SHA256=dd5c4cfd54935e93b4f5f17c1aab3fa174c42bf71580dcf8d8dbafc08c55d57d
 # Empty = warn-only, since the base is shared with amd64; see docs/windows-cross-builds.md § Vulkan needs an optional component.
 ARG WINDOWS_ARM64_STRICT=""
-COPY windows\scripts\host\Install-ScoopTools.ps1 C:\temp\scripts\
-# sdk.lunarg.com stalls inside containers, so the installers come from the LAN WebDAV, a secret the history never records; none = vendor download.
+COPY windows\scripts\host\Install-ScoopTools.ps1 windows\scripts\host\scoop-pins.json C:\temp\scripts\
+# sdk.lunarg.com stalls inside containers, so the installers come from the LAN WebDAV or the asset mirror, secrets the history never records; none = vendor download.
 RUN --mount=type=secret,id=sccache_webdav_endpoint,env=VULKAN_PRESEED_ENDPOINT `
+    --mount=type=secret,id=asset_mirror_url,env=KATAGLYPHIS_ASSET_MIRROR_URL --mount=type=secret,id=asset_mirror_key_id,env=KATAGLYPHIS_ASSET_MIRROR_KEY_ID `
+    --mount=type=secret,id=asset_mirror_secret,env=KATAGLYPHIS_ASSET_MIRROR_SECRET --mount=type=secret,id=asset_mirror_region,env=KATAGLYPHIS_ASSET_MIRROR_REGION `
     & 'C:\temp\scripts\Install-ScoopTools.ps1' -TempDir $env:TEMP_DIR -VulkanVersion $env:VULKAN_VERSION -CMakeVersion $env:CMAKE_VERSION `
     -LlvmVersion $env:LLVM_WINDOWS_VERSION -NinjaVersion $env:NINJA_WINDOWS_VERSION -NasmVersion $env:NASM_WINDOWS_VERSION `
     -WindowsArm64Strict $env:WINDOWS_ARM64_STRICT
@@ -92,7 +123,7 @@ ENV PATH=$PWSH_PATH;$CMAKE_BIN;$CARGO_BIN;$FLUTTER_BIN;$LLVM_USER_BIN;$WIX;$VULK
 ARG RUST_VERSION=1.100.1
 ARG FLUTTER_RUST_BRIDGE_VERSION=2.13.0
 ARG CXXBRIDGE_CMD_VERSION=1.0.205
-ARG SCCACHE_WINDOWS_ZIP_SHA256=ca500a01139e9af8d5f5a5e69b6a0dd941ed79ed3399a91cc35bba484fe732fa
+ARG SCCACHE_WINDOWS_ZIP_SHA256=1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
 ARG SCCACHE_DOWNLOAD_BASE=https://github.com/mozilla/sccache/releases/download/v
 COPY windows\scripts\host\Install-RustToolchain.ps1 C:\temp\scripts\
 RUN & 'C:\temp\scripts\Install-RustToolchain.ps1'

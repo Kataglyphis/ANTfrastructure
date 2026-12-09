@@ -43,7 +43,12 @@ for flavor in ("asyncify", "jspi"):
     flavors[flavor] = {"configured_flags": {"onnxruntime_ENABLE_WEBASSEMBLY_JSPI": "ON" if flavor == "jspi" else "OFF"},
                        "cmake_cache_sha256": "c" * 64, "product": product,
                        "runtime": {"path": runtime.name, "sha256": sha(runtime)}}
-(web / "ort-webgpu-wasm.json").write_text(json.dumps({"schema_version": 2, "source": source, "config": "Release", "flavors": flavors}))
+for flavor, suffix in (("cpu", ""), ("jsep", ".jsep")):
+    product = {"path": f"{stem}{suffix}.wasm", "sha256": sha(web / f"{stem}{suffix}.wasm"),
+               "loader": {"path": f"{stem}{suffix}.mjs", "sha256": sha(web / f"{stem}{suffix}.mjs")}}
+    flavors[flavor] = {"configured_flags": {"onnxruntime_USE_JSEP": "ON" if suffix else "OFF"},
+                       "cmake_cache_sha256": "d" * 64, "product": product}
+(web / "ort-webgpu-wasm.json").write_text(json.dumps({"schema_version": 3, "source": source, "config": "Release", "flavors": flavors}))
 (site / "LICENSE").write_text("MIT ORT")
 (site / "ThirdPartyNotices.txt").write_text("third parties")
 info = root / "site" / f"onnxruntime_webgpu-{wheel}.dist-info"
@@ -72,6 +77,8 @@ import sys
 web = pathlib.Path(sys.argv[1]); receipt = json.loads((web / "ort-webgpu-wasm.json").read_text())
 for phase in receipt["flavors"].values():
     phase["product"]["sha256"] = hashlib.sha256((web / phase["product"]["path"]).read_bytes()).hexdigest()
+    if "runtime" not in phase:
+        continue
     runtime = web / phase["runtime"]["path"]
     ran = json.loads(runtime.read_text()); ran["product"] = phase["product"]; runtime.write_text(json.dumps(ran))
     phase["runtime"]["sha256"] = hashlib.sha256(runtime.read_bytes()).hexdigest()
@@ -116,12 +123,13 @@ for b in m["builds"]:
 PY
 )"
 
-t_case "a build with a receipt records it; CPU, which has none, says so with receipt null"
+t_case "every staged build records its receipt, and takes its wasm and loader hashes from it"
 t_assert_eq "jspi ON" "$(mf "m['builds'][0]['receipt']['flavor'], m['builds'][0]['receipt']['configured_flags']['onnxruntime_ENABLE_WEBASSEMBLY_JSPI']")"
 t_assert_eq "ort-webgpu-wasm.asyncify.runtime.json" "$(mf "m['builds'][1]['receipt']['runtime']['path']")"
-t_assert_eq None "$(mf "m['builds'][2]['receipt']")"
+t_assert_eq "cpu OFF None" "$(mf "m['builds'][2]['receipt']['flavor'], m['builds'][2]['receipt']['configured_flags']['onnxruntime_USE_JSEP'], m['builds'][2]['receipt']['runtime']")"
 t_assert_eq "receipt receipt receipt" "$(field 0 hash_from "f['role'] in ('wasm', 'loader') or f['file'].startswith('ort-webgpu')")"
-t_assert_eq "bytes bytes bytes bytes bytes bytes bytes" "$(field 2 hash_from)"
+t_assert_eq "receipt receipt" "$(field 2 hash_from "f['role'] in ('wasm', 'loader')")"
+t_assert_eq "bytes bytes bytes bytes bytes" "$(field 2 hash_from "f['role'] not in ('wasm', 'loader')")"
 t_assert_eq "wheel onnxruntime-webgpu 1.31.1" "$(keys licenses from distribution version)"
 
 t_case "--jsep adds the JSEP build last, with ort.min.mjs, the bundle that loads it"
@@ -159,11 +167,17 @@ case_tree mismatch-runtime
 printf ' ' >> "${t}/web/ort-webgpu-wasm.jspi.runtime.json"
 t_assert_fails stage
 
-t_case "a WebGPU build the receipt does not prove is refused"
-case_tree no-flavor
-"${PY}" -I -c 'import json, sys; p = sys.argv[1]; r = json.load(open(p)); del r["flavors"]["jspi"]; json.dump(r, open(p, "w"))' "${t}/web/ort-webgpu-wasm.json"
+t_case "a build the receipt does not prove is refused, core or WebGPU"
+for flavor in jspi cpu jsep; do
+  case_tree "no-flavor-${flavor}"
+  "${PY}" -I -c 'import json, sys; p = sys.argv[1]; r = json.load(open(p)); del r["flavors"][sys.argv[2]]; json.dump(r, open(p, "w"))' "${t}/web/ort-webgpu-wasm.json" "${flavor}"
+  t_assert_fails stage --jsep
+  t_assert_contains "$(log)" "no ${flavor} flavor"
+done
+case_tree old-schema
+"${PY}" -I -c 'import json, sys; p = sys.argv[1]; r = json.load(open(p)); r["schema_version"] = 2; json.dump(r, open(p, "w"))' "${t}/web/ort-webgpu-wasm.json"
 t_assert_fails stage
-t_assert_contains "$(log)" "no jspi flavor"
+t_assert_contains "$(log)" "not a schema 3 receipt"
 case_tree no-receipt
 rm "${t}/web/ort-webgpu-wasm.json"
 t_assert_fails stage
@@ -173,6 +187,24 @@ case_tree failed-probe
   "${t}/web/ort-webgpu-wasm.json" "${t}/web/ort-webgpu-wasm.asyncify.runtime.json"
 t_assert_fails stage
 t_assert_contains "$(log)" "failed probe"
+
+t_case "an asyncify or jspi build without its runtime receipt is refused, as the proof requires"
+for flavor in asyncify jspi; do
+  case_tree "no-runtime-${flavor}"
+  "${PY}" -I -c 'import json, sys; p = sys.argv[1]; r = json.load(open(p)); del r["flavors"][sys.argv[2]]["runtime"]; json.dump(r, open(p, "w"))' "${t}/web/ort-webgpu-wasm.json" "${flavor}"
+  t_assert_fails stage
+  t_assert_contains "$(log)" "the receipt has no ${flavor} runtime receipt"
+  t_assert_eq 0 "$(find "${t}" -path '*/out/*' | wc -l | tr -d ' ')" "a refusal leaves no half tree behind"
+done
+
+for flavor in cpu jsep; do
+  t_case "a ${flavor} receipt that names a runtime receipt is refused for that alone: no probe ran"
+  case_tree "runtime-on-${flavor}"
+  "${PY}" -I -c 'import json, sys; p = sys.argv[1]; r = json.load(open(p)); r["flavors"][sys.argv[2]]["runtime"] = {"path": sys.argv[3], "sha256": "0" * 64}; json.dump(r, open(p, "w"))' "${t}/web/ort-webgpu-wasm.json" "${flavor}" "ort-webgpu-wasm.${flavor}.runtime.json"
+  t_assert_fails stage --jsep
+  t_assert_contains "$(log)" "build ${flavor}: no factory probe ran, yet the receipt names a runtime receipt"
+  t_assert_eq 0 "$(find "${t}" -path '*/out/*' | wc -l | tr -d ' ')" "a refusal leaves no half tree behind"
+done
 
 t_case "the wheel's license texts are taken only when the wheel is the receipt's ORT version"
 case_tree wheel-old 1.30.0
@@ -228,6 +260,9 @@ case_tree rehash
 t_assert_ok stage
 before="$(builds path)"
 printf 'y' >> "${t}/web/ort-wasm-simd-threaded.wasm"
+t_assert_fails stage --no-js-bundles
+t_assert_contains "$(log)" "differs from the receipt"
+rehash
 rm -rf "${t}/out"
 t_assert_ok stage
 after="$(builds path)"

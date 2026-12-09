@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1.29.0
+# The firmware add-on: espup's Xtensa Rust, espflash and ESP-IDF on the published :latest, docs/addon-images.md#the-esp-add-on-latest-esp
+ARG SOURCE_IMAGE=ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest
+# build-addon-image.sh --addon esp pins it to one child of the published :latest index, by digest.
+FROM ${SOURCE_IMAGE} AS esp
+
+# espup's Xtensa Rust, espflash, ESP-IDF and ESP-WHO, so a firmware lane downloads no toolchain (CON309).
+LABEL kataglyphis.step=esp32-toolchain
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-esp32-toolchain.sh,target=/tmp/esp/install-esp32-toolchain.sh,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    --mount=type=tmpfs,target=/tmp/esp-work \
+    TMPDIR=/tmp/esp-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes \
+      bash /tmp/esp/install-esp32-toolchain.sh
+ENV ESP32_ENV=/opt/esp32/env.sh
+
+LABEL org.opencontainers.image.title="kataglyphis_beschleuniger esp" \
+      org.opencontainers.image.description="The ESP32-S3 firmware toolchains on :latest: espup's Xtensa Rust, espflash and ESP-IDF" \
+      org.opencontainers.image.url="https://github.com/Kataglyphis/ANTfrastructure" \
+      org.opencontainers.image.source="https://github.com/Kataglyphis/ANTfrastructure" \
+      org.opencontainers.image.licenses="MIT"
+
+# The gate build-addon-image.sh runs before it tags or pushes the esp target.
+FROM esp AS esp-smoke
+# COPY, not a bind: this stage is the gate's and is never pushed, so the smoke scripts may sit in its layers.
+COPY --chmod=755 linux/scripts/06-packaging/smoke-esp-image.sh linux/scripts/06-packaging/smoke-common.sh /tmp/smoke/
+LABEL kataglyphis.step=esp-smoke
+USER kataglyphis
+RUN bash /tmp/smoke/smoke-esp-image.sh

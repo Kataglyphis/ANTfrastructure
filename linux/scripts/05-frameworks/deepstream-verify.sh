@@ -250,7 +250,7 @@ dsv_check_elements() {
   dsv_driver_stubs "${tmp}/stubs"
   mapfile -t genv < <(dsv_gst_env "${tmp}/stubs")
   out="$(env "${genv[@]}" gst-inspect-1.0 -b 2>&1)"
-  if printf '%s' "${out}" | grep -q 'segmentation fault'; then dsv_bad "the registry scan crashed: $(printf '%s' "${out}" | grep -A1 'segmentation fault' | tr '\n' ' ')"; fi
+  if grep -q 'segmentation fault' <<<"${out}"; then dsv_bad "the registry scan crashed: $(printf '%s' "${out}" | grep -A1 'segmentation fault' | tr '\n' ' ')"; fi
   while IFS= read -r e; do
     file="$(env "${genv[@]}" gst-inspect-1.0 "${e}" 2>/dev/null | awk '/^  Filename/{print $2}')"
     file="$(readlink -f "${file:-/nonexistent}" 2>/dev/null || true)"

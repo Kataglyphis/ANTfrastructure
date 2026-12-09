@@ -4,6 +4,8 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 t_private_tmpdir
+# Mutation runs get an empty XDG cache, and ~/.cache/uv is locked by other uv users: keep a persistent private cache.
+export UV_CACHE_DIR="${UV_CACHE_DIR:-${HOME:-/tmp}/.cache/kataglyphis/python-types-uv}"
 S="$(cd "${TESTS_DIR}/.." && pwd)"
 ROOT="$(mktemp -d)"
 trap 'rm -rf -- "${ROOT}"' EXIT
@@ -42,18 +44,23 @@ _set_sibling_client() {
 }
 
 _assert_clean_quality() {
-  t_assert_contains "$1" "ty quality gate: clean (160 files)"
+  t_assert_contains "$1" "ty quality gate: clean (162 files)"
   t_assert_contains "$1" "ty Windows gate: clean (1 files)"
-  t_assert_contains "$1" "Linux Python report: clean (160 files)"
+  t_assert_contains "$1" "Linux Python report: clean (162 files)"
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
+
+t_case "uv keeps the suite cache under an empty XDG cache, so no mutation run re-fetches the quality env"
+t_assert_eq "${UV_CACHE_DIR:-}" "$(XDG_CACHE_HOME="${ROOT}/xdg" uv cache dir)" "the pinned cache wins over XDG_CACHE_HOME"
 
 t_case "the pinned ty checks tracked quality scripts and writes all reports under logs"
 _set_answer "${ROOT}/docs/scripts/subject.py" 42
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_tools.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_fetch.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_images.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_audit.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/docs/scripts/bump_specs_esp.py"
 printf 'from sphinx_kataglyphis import value\nRESULT: int = value()\n' > "${ROOT}/docs/conf.py"
 _set_answer "${ROOT}/windows/scripts/subject.py" 42
 _set_answer "${ROOT}/linux/scripts/verify_subject.py" 42
@@ -235,9 +242,9 @@ t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-private-returns-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-parameters-returns-gate.txt"
-  t_assert_contains "${out}" "Ruff signature annotation gate: clean (167 files)"
-  t_assert_contains "${out}" "Ruff private return gate: clean (167 files)"
-  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (154 files)"
+  t_assert_contains "${out}" "Ruff signature annotation gate: clean (169 files)"
+  t_assert_contains "${out}" "Ruff private return gate: clean (169 files)"
+  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (156 files)"
 
 for sibling in "${sibling_clients[@]}"; do
   _set_answer "${ROOT}/${sibling%%:*}" 42
@@ -248,7 +255,7 @@ _set_answer "${ROOT}/linux/scripts/image_acceptance_local.py" "'wrong'"
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed"
 t_assert_contains "${out}" "image_acceptance_local.py"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 t_assert_contains "${out}" "rc=1"
 _set_answer "${ROOT}/linux/scripts/image_acceptance_local.py" 42
 
@@ -258,7 +265,7 @@ for storage_target in linux/scripts/preserve-consumer-sources.py linux/scripts/r
   out="$(_run)"
   t_assert_contains "${out}" "ty quality gate failed"
   t_assert_contains "${out}" "${storage_target}"
-  t_assert_contains "${out}" "invalid-return-type"
+  t_assert_contains "${out}" "invalid-explicit-return"
   t_assert_contains "${out}" "rc=1"
   _set_answer "${ROOT}/${storage_target}" 42
 done
@@ -305,7 +312,7 @@ printf 'from playwright.sync_api import Page\ndef title(page: Page) -> int:\n   
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
 t_assert_contains "${out}" "flutter_capture_console_errors.py"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 t_assert_contains "${out}" "rc=1"
 printf 'from playwright.sync_api import Page\ndef title(page: Page) -> str:\n    return page.title()\n' > "${ROOT}/linux/webserver/scripts/flutter_capture_console_errors.py"
 
@@ -313,7 +320,7 @@ t_case "a return type mismatch fails the strict gate"
 _set_answer "${ROOT}/docs/scripts/subject.py" '"wrong"'
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 t_assert_contains "${out}" "rc=1"
 
 t_case "a verifier type mismatch is inside the strict scope"
@@ -370,7 +377,7 @@ printf 'def answer(value: int) -> int:\n    return "wrong"\n' > "${ROOT}/linux/s
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
 t_assert_contains "${out}" "renovate_pep_git.py"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 t_assert_contains "${out}" "rc=1"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/renovate_pep_git.py"
 
@@ -387,7 +394,7 @@ printf 'def answer(value: int) -> int:\n    return "wrong"\n' > "${ROOT}/linux/s
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
 t_assert_contains "${out}" "renovate_uv_exports.py"
-t_assert_contains "${out}" "invalid-return-type"
+t_assert_contains "${out}" "invalid-explicit-return"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/renovate_uv_exports.py"
 
 t_case "native acceptance and Cargo helper staging remain in strict types and public annotations"
@@ -495,6 +502,7 @@ parameter_targets=(
   linux/scripts/tests/guarded_link_tests.py \
   linux/scripts/tests/test-image-acceptance.py \
   docs/scripts/bump_versions.py \
+  docs/scripts/bump_audit.py \
   linux/webserver/scripts/flutter_capture_console_errors.py \
   linux/scripts/tests/header_discovery_tests.py \
   linux/scripts/tests/qnn_query_tests.py \
@@ -512,7 +520,7 @@ parameter_targets=(
   linux/scripts/verify_site_links.py \
   linux/scripts/quality_allow.py \
   docs/scripts/verify_code_dupes.py docs/scripts/verify_doc_dupes.py \
-  docs/scripts/sync_versions.py docs/scripts/bump_tools.py docs/scripts/bump_fetch.py docs/scripts/bump_images.py \
+  docs/scripts/sync_versions.py docs/scripts/bump_tools.py docs/scripts/bump_specs_esp.py docs/scripts/bump_fetch.py docs/scripts/bump_images.py \
   linux/host-config/ghcr_metadata.py \
   linux/scripts/01-core/manifest-base-layer.py linux/scripts/01-core/manifest-annotation.py \
   linux/scripts/01-core/registry-config-label.py \
@@ -587,7 +595,7 @@ _set_answer "${ROOT}/windows/scripts/certificates/typed_subject.py" '"wrong"'
 out="$(_run)"
 t_assert_contains "${out}" "ty Windows gate failed (exit 1)"
 t_assert_contains "${out}" "rc=1"
-t_assert_grep "${ROOT}/logs/code-quality/ty-windows-gate.txt" 'invalid-return-type'
+t_assert_grep "${ROOT}/logs/code-quality/ty-windows-gate.txt" 'invalid-explicit-return'
 _set_answer "${ROOT}/windows/scripts/certificates/typed_subject.py" 42
 
 t_case "a missing public return annotation outside the focused list fails the full Ruff report"
@@ -611,7 +619,7 @@ printf 'def answer() -> int:\n    return "wrong"\n' > "${ROOT}/linux/scripts/new
 git -C "${ROOT}" add -- linux/scripts/new_unscoped_quality.py
 out="$(_run)"
 t_assert_contains "${out}" "Linux Python report failed (exit 1)"
-t_assert_grep "${ROOT}/logs/code-quality/ty-linux.txt" 'invalid-return-type'
+t_assert_grep "${ROOT}/logs/code-quality/ty-linux.txt" 'invalid-explicit-return'
 t_assert_contains "${out}" "rc=1"
 _set_answer "${ROOT}/linux/scripts/new_unscoped_quality.py" 42
 
@@ -620,7 +628,7 @@ printf 'def answer() -> int:\n    return "wrong"\n' > "${ROOT}/windows/scripts/n
 git -C "${ROOT}" add -- windows/scripts/new_unscoped_quality.py
 out="$(_run)"
 t_assert_contains "${out}" "Windows Python report failed (exit 1)"
-t_assert_grep "${ROOT}/logs/code-quality/ty-windows.txt" 'invalid-return-type'
+t_assert_grep "${ROOT}/logs/code-quality/ty-windows.txt" 'invalid-explicit-return'
 t_assert_contains "${out}" "rc=1"
 _set_answer "${ROOT}/windows/scripts/new_unscoped_quality.py" 42
 

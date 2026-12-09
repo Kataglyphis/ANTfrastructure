@@ -54,7 +54,7 @@ Describe 'rocm-checks\Torch.ps1: findings' {
             @{ Release = '10.0.0'; O = @{ hip = '' }; P = 'hip is empty' }
             @{ Release = '10.0.0'; O = @{ rocm = '10.0.1' }; P = 'torch\.version\.rocm' }
             @{ Release = '10.0.0'; O = @{ rocm_sdk = '9.9.9' }; P = 'rocm_sdk is' }
-            @{ Release = '10.0.0'; O = @{ arch = 'gfx1201' }; P = 'torch was built for gfx1201, not gfx1200' }
+            @{ Release = '10.0.0'; O = @{ arch = 'gfx1201 gfx1100' }; P = 'torch was built for gfx1100, which ROCm''s rocBLAS has no kernels for' }
             @{ Release = '10.0.0'; O = @{ arch = '' }; P = 'no compiled GPU arch' }
             @{ Release = ''; O = @{}; P = 'ROCM_WINDOWS_RELEASE is not set' }
         )
@@ -79,18 +79,19 @@ Describe 'rocm-checks\Torch.ps1: findings' {
         }
     }
 
-    It 'every GPU ROCm''s rocBLAS serves needs torch kernels compiled for it and its rocm-sdk device dist' {
+    It 'every GPU torch was built for needs rocBLAS kernels and its rocm-sdk device dist; rocBLAS may serve more' {
         $r = New-TorchRocmReport
         $r.dists.Remove('rocm-sdk-device-gfx1200')
         $f = @(Get-TorchRocmFinding -Report $r -Release '10.0.0' -RocmGpu $script:TorchRocmGpu)
         Assert-Equal 1 $f.Count "dropping rocm-sdk-device-gfx1200; findings: $($f -join ' | ')"
-        Assert-Match "no rocm-sdk-device-gfx1200 dist: ROCm's rocBLAS serves gfx1200" $f[0] 'library kernels'
-        $f = @(Get-TorchRocmFinding -Report (New-TorchRocmReport -Override @{ arch = 'gfx1201;gfx1100' }) -Release '10.0.0' -RocmGpu $script:TorchRocmGpu)
-        Assert-Equal 1 $f.Count "torch without gfx1200 kernels; findings: $($f -join ' | ')"
-        Assert-Match 'torch was built for gfx1201, gfx1100, not gfx1200' $f[0] 'torch kernels, any separator'
+        Assert-Match 'no rocm-sdk-device-gfx1200 dist: torch was built for gfx1200' $f[0] 'library kernels'
+        $f = @(Get-TorchRocmFinding -Report (New-TorchRocmReport -Override @{ arch = 'gfx1201;gfx1100' }) -Release '10.0.0' -RocmGpu $script:TorchRocmGpu) -join "`n"
+        Assert-Match 'torch was built for gfx1100, which ROCm''s rocBLAS has no kernels for' $f 'torch kernels, any separator'
+        Assert-Match 'no rocm-sdk-device-gfx1100 dist' $f 'and no device dist'
+        $f = @(Get-TorchRocmFinding -Report (New-TorchRocmReport) -Release '10.0.0' -RocmGpu @('gfx1030', 'gfx1036', 'gfx1200', 'gfx1201'))
+        Assert-Equal 0 $f.Count "a multiarch rocBLAS serving more GPUs than torch passes; findings: $($f -join ' | ')"
         $f = @(Get-TorchRocmFinding -Report (New-TorchRocmReport) -Release '10.0.0' -RocmGpu @('gfx1036', 'gfx1201')) -join "`n"
-        Assert-Match 'no rocm-sdk-device-gfx1036 dist' $f 'a GPU rocBLAS serves: library kernels'
-        Assert-Match 'not gfx1036' $f 'a GPU rocBLAS serves: torch kernels'
+        Assert-Match 'torch was built for gfx1200, which ROCm''s rocBLAS has no kernels for' $f 'a torch GPU rocBLAS lacks'
         Assert-Match "names no GPU" (@(Get-TorchRocmFinding -Report (New-TorchRocmReport) -Release '10.0.0') -join "`n") 'no rocBLAS set given'
     }
 
@@ -110,11 +111,14 @@ Describe 'rocm-checks\Torch.ps1: findings' {
     It 'the script body reads the GPU set from <ROCm root>\bin\rocblas\library, one GPU or several' {
         Invoke-InTestDir { param($dir)
             Write-TestFileTree -Root $dir -Files @{ 'bin/rocblas/library/TensileLibrary_lazy_gfx1201.dat' = 'x' }
-            $f = @(Get-TorchRocmImageFinding -Report (New-TorchRocmReport) -Release '10.0.0' -RocmRoot $dir 6>$null)
+            $f = @(Get-TorchRocmImageFinding -Report (New-TorchRocmReport -Override @{ arch = 'gfx1201' }) -Release '10.0.0' -RocmRoot $dir 6>$null)
             Assert-Equal 0 $f.Count "gfx1201 alone (a one-GPU set unwraps to a string); findings: $($f -join ' | ')"
             Write-TestFileTree -Root $dir -Files @{ 'bin/rocblas/library/TensileLibrary_lazy_gfx1036.dat' = 'x' }
             $f = @(Get-TorchRocmImageFinding -Report (New-TorchRocmReport) -Release '10.0.0' -RocmRoot $dir 6>$null) -join "`n"
-            Assert-Match 'no rocm-sdk-device-gfx1036 dist' $f 'a GPU rocBLAS serves that the venv lacks'
+            Assert-Match 'torch was built for gfx1200, which ROCm' $f 'a torch GPU the rocBLAS dir lacks'
+            Write-TestFileTree -Root $dir -Files @{ 'bin/rocblas/library/TensileLibrary_lazy_gfx1200.dat' = 'x' }
+            $f = @(Get-TorchRocmImageFinding -Report (New-TorchRocmReport) -Release '10.0.0' -RocmRoot $dir 6>$null)
+            Assert-Equal 0 $f.Count "rocBLAS serving more GPUs than torch passes; findings: $($f -join ' | ')"
         }
     }
 
@@ -275,14 +279,14 @@ Describe 'rocm-checks\Torch.ps1: the one venv probe, shared with Install-TorchRo
         }
     }
 
-    It 'Install-TorchRocm refuses, before any download, a rocBLAS GPU the device pins miss, and a missing ROCm root' {
+    It 'Install-TorchRocm refuses, before any download, a device-pinned GPU rocBLAS misses, and a missing ROCm root' {
         Invoke-InTestDir { param($dir)
             $venv = "@{ tag = '$($script:TorchRocmVenvTag)'; torch = '2.14.0+cpu'; torchvision = '0.29.0+cpu'; setuptools = '83.0.0'; onnxruntime_record = 'x' }"
             $lib = Join-Path $dir 'rocm\bin\rocblas\library'
             New-Item -ItemType Directory -Force -Path $lib | Out-Null
-            foreach ($gfx in 'gfx1036', 'gfx1200', 'gfx1201') { [System.IO.File]::WriteAllText((Join-Path $lib "TensileLibrary_lazy_$gfx.dat"), 'x') }
+            foreach ($gfx in 'gfx1030', 'gfx1036', 'gfx1201') { [System.IO.File]::WriteAllText((Join-Path $lib "TensileLibrary_lazy_$gfx.dat"), 'x') }
             $r = Invoke-TorchRocmInstallerTo -Dir $dir -Venv $venv -Env @{ HIP_PATH = (Join-Path $dir 'rocm') }
-            Assert-TorchRocmInstallRefused $r "rocBLAS serves gfx1036, the device pins cover only gfx1201, gfx1200" 'coverage refusal'
+            Assert-TorchRocmInstallRefused $r "the device pins name gfx1200, which ROCm's rocBLAS has no kernels for" 'coverage refusal'
             $r = Invoke-TorchRocmInstallerTo -Dir $dir -Venv $venv
             Assert-TorchRocmInstallRefused $r 'neither HIP_PATH nor ROCM_PATH is set' 'no ROCm root'
         }

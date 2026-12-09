@@ -196,7 +196,7 @@ def cold_closures(docker_root: pathlib.Path) -> list[tuple[str, int, str, dict[s
                 readonly = f'source={leaf},target={target_leaf},ro'
                 assert readonly in text, (docker, line, 'owner mount must remain read-only')
             rows.append((docker, line, entry, mapping))
-    assert len(rows) == 10, ('expected six base, two toolchain and two fresh-copy closures', rows)
+    assert len(rows) == 11, ('expected six base, two toolchain and three fresh-copy closures', rows)
     return rows
 
 

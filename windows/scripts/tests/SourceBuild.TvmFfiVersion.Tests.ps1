@@ -16,9 +16,11 @@ function Assert-TvmFfiPackageVersion {
     $script:ffiState.Checks.Add(@($Python.Exe, $ExpectedVersion, $WheelPath))
     if ($script:ffiState.FailCheck) { throw 'fixture metadata refusal' }
 }
+function Test-SccacheRemoteConfigured { $script:ffiState.Remote }
+function Get-Command { [CmdletBinding()] param([string]$Name) [pscustomobject]@{ Source = "C:\fake\$Name" } }
 '@
-    $state = [pscustomobject]@{ Source = ''; Checks = [Collections.Generic.List[object]]::new(); FailCheck = $false }
-    Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsTvm.Common.psm1' -FunctionName Invoke-TvmFfiPythonBuild -Prelude $prelude -ArgumentList @($state) `
+    $state = [pscustomobject]@{ Source = ''; Checks = [Collections.Generic.List[object]]::new(); FailCheck = $false; Remote = $false }
+    Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsTvm.Common.psm1' -FunctionName Invoke-TvmFfiPythonBuild, Get-TvmFfiCompilerEnvironment -Prelude $prelude -ArgumentList @($state) `
         -Body $Body -BodyArgumentList @($state)
 }
 
@@ -53,6 +55,25 @@ Describe 'TVM-FFI source version and process environment' {
                 Assert-Equal 2 $state.Checks.Count
                 Assert-TestSequence -Actual $state.Checks[0] -Expected @('fixture-python', '0.1.14.post0', '')
                 Assert-TestSequence -Actual $state.Checks[1] -Expected @('fixture-python', '0.1.14.post0', 'fixture twin.whl')
+            }
+        }
+    }
+
+    It 'builds with Ninja, through sccache only with a remote backend, and restores the caller''s generator (mutation)' {
+        Invoke-WithProcessEnvironment -Environment @{ CMAKE_GENERATOR = 'Visual Studio 18 2026'; CMAKE_C_COMPILER_LAUNCHER = 'prior' } -ScriptBlock {
+            Invoke-TvmFfiVersionFixture -Body { param($state)
+                foreach ($remote in $false, $true) {
+                    $state.Remote = $remote
+                    $seen = Invoke-MutTvmFfiPythonBuild -Python @{ Exe = 'p' } -SourceDir s -Wheel -Build {
+                        [pscustomobject]@{ Generator = $env:CMAKE_GENERATOR; C = $env:CMAKE_C_COMPILER_LAUNCHER; Cxx = $env:CMAKE_CXX_COMPILER_LAUNCHER }
+                    }
+                    Assert-Equal 'Ninja' $seen.Generator 'a launcher reaches Ninja, never a Visual Studio generator'
+                    $want = if ($remote) { 'C:\fake\sccache.exe' } else { 'prior' }
+                    Assert-Equal $want $seen.C 'the C compiles go through sccache with a remote backend'
+                    Assert-Equal $(if ($remote) { 'C:\fake\sccache.exe' } else { $null }) $seen.Cxx 'and the C++ ones'
+                    Assert-Equal 'Visual Studio 18 2026' $env:CMAKE_GENERATOR 'the caller''s generator is back'
+                    Assert-Equal 'prior' $env:CMAKE_C_COMPILER_LAUNCHER
+                }
             }
         }
     }

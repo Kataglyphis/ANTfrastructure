@@ -74,6 +74,21 @@ def render_obligations_lines() -> list[str]:
     return lines
 
 
+def _anchor(heading: str) -> str:
+    """The GitHub-style anchor of a heading: lower case, punctuation dropped, spaces as hyphens."""
+    kept = "".join(c for c in heading.lower() if c.isalnum() or c in " -_")
+    return kept.replace(" ", "-")
+
+
+def _source_lines(lines: list[str], url: str, ref: str, flags: str) -> None:
+    """The source, revision and flags rows of one corresponding-source entry."""
+    if url:
+        lines.append(f"- **Source:** <{url}>")
+    lines.append(f"- **Revision:** {ref}")
+    if flags:
+        lines.append(f"- **Build configuration:** `{flags}`")
+
+
 def render_source_offer_lines(versions: dict[str, str]) -> list[str]:
     """Corresponding-source pointers for every copyleft component, generated from the build's own pins."""
     import license_obligations as lo
@@ -95,17 +110,20 @@ def render_source_offer_lines(versions: dict[str, str]) -> list[str]:
               "the licence — the flags used."), "",
              ("If a link ever fails to resolve, the obligation stands: request the corresponding "
               "source and it will be provided."), ""]
+    seen: dict[tuple[str, str, str], str] = {}
     for name, spdx, src in rows:
         ref = _resolve_ref(src, versions)
         url = src.get("url", "")
         lines.append(f"### {name}")
         lines.append("")
         lines.append(f"- **Licence:** {spdx}")
-        if url:
-            lines.append(f"- **Source:** <{url}>")
-        lines.append(f"- **Revision:** {ref}")
-        if src.get("build_flags"):
-            lines.append(f"- **Build configuration:** `{src['build_flags']}`")
+        # The same upstream at the same revision and flags in a second image points at the first entry.
+        key = (url, ref, src.get("build_flags", ""))
+        if key[2] and key in seen:
+            lines.append(f"- **Source, revision and build configuration:** as [{seen[key]}](#{_anchor(seen[key])})")
+        else:
+            seen[key] = name
+            _source_lines(lines, url, ref, src.get("build_flags", ""))
         if src.get("patches"):
             lines.append(f"- **Patches applied:** {', '.join(f'`{p}`' for p in src['patches'])}")
         if src.get("note"):

@@ -32,6 +32,17 @@ Earlier grooming's warning still applies: **re-derive; do not trust a number her
 
 ## OPEN
 
+### SH. C++ code BeschleunigerBallett and AccelerANTgine still keep twice, 2026-12-07
+
+Shared so far in `shared/native/`: `install_paths.hpp`, `utf8_path.hpp`, `usable_cpus.hpp`, `file_read.hpp`;
+`GTestDiscovery.cmake` took AccelerANTgine's `PATH` fix, and `EmbedTextFile.cmake` moved here. Re-derive before acting.
+
+- [ ] **SH4** [S ★] BeschleunigerBallett's `Test/commit/VulkanEngine/RepoFiles.hpp` reads with its own regular-file
+      guard: take `file_read.hpp`. AccelerANTgine's test-only `kataglyphis_sha256.h` goes to `shared/native/` once a
+      second consumer needs a digest.
+- **Not shared, by decision 2026-12-07:** the logging setup. AccelerANTgine's is a library logger with a sink and a
+  C ABI, BeschleunigerBallett's an application's spdlog setup; they share no code worth one owner.
+
 ### RV. Review of the Linux chain, 2026-10-22 (re-derive before acting)
 
 Found while the 3-arch `:latest` chain ran, from the stage logs and the layer audit. Evidence:

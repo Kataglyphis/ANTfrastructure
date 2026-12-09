@@ -17,6 +17,7 @@ ${GSTREAMER_PREFIX} | GStreamer + the source-built plugins
 /opt/libcamera | libcamera runtime
 /opt/armnn | ArmNN (arm64; empty dir elsewhere) — shipped since F7 2026-09-01
 /opt/acl | ARM Compute Library, ArmNN's backend
+/opt/openvino | OpenVINO with its CPU, GPU and NPU plugins, which FFmpeg and the plugin OpenVINO EP link (amd64; empty dir elsewhere)
 /opt/flutter | Flutter SDK (amd64/arm64; empty dir on riscv64) — added 2026-09-03
 /opt/vulkan | Vulkan SDK + loader/layers
 /opt/android-sdk | Android SDK (empty where HOST_PAYLOAD=off: arm64/riscv64 by default)

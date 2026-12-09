@@ -30,12 +30,15 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Ensure PE icon test tools
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
+      # test-elf-closure and test-python-deb-depends read these GL dispatch libraries from the host.
+      - name: Install the host GL dispatch libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libglx0 libopengl0
       - name: Prepare mandatory native worker tests
         uses: ./.github/actions/native-worker-test-tools
       # The runner image ships no pytest, and without it every mutation baseline fails unmutated.
       - name: Install pytest (mutation-gate baselines)
         run: pip install --quiet pytest
-      # Unpinned runner convenience, owned by no image: docs/dependency-updates.md#what-this-costs
+      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         run: pip install --quiet pyyaml
       - name: Verify locked compatibility exports
@@ -75,6 +78,9 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Ensure PE icon test tools
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
+      # The shard's ELF and deb tests read these GL dispatch libraries from the host.
+      - name: Install the host GL dispatch libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libglx0 libopengl0
       - name: Prepare mandatory native worker tests
         uses: ./.github/actions/native-worker-test-tools
       - name: Install pytest (mutation-gate baselines)

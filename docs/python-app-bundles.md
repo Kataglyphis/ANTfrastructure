@@ -61,6 +61,39 @@ a path or a named file the checkout lacks fails the build. Linux runs the rows t
 `New-PythonAppBundle.ps1` (`PythonApp.BundleLockData.Tests.ps1`).
 An app that runs GStreamer adds a `gstreamer` block (Linux; [below](#gstreamer)).
 
+An app that opens a Flet window adds `"flet_client": true` (Linux). The builder copies the
+image's desktop client ([consumer contract](consumer-image-contract.md#flets-desktop-and-web-client))
+from `$FLET_VIEW_PATH` to `flet-client/linux/`. Every launcher sets `FLET_VIEW_PATH` to that copy,
+and overrides a caller's value.
+
+The bundle does not rely on flet_desktop's own lookup, which unpacks an archive into `~/.flet/client`.
+flet_desktop still checks `<cwd>/build/linux` before `FLET_VIEW_PATH`. The bundle does not change that.
+
+The loader wraps the client beside its `data/`. The ELF closure walks the client too, so the
+libraries it needs join `runtime/lib`.
+
+The value must be `true` or `false`. With `true`, an unset `FLET_VIEW_PATH`, one without a
+`flet` executable, or licence texts that do not verify fails before the bundle is reset.
+
+The client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
+Flutter's `NOTICES.Z` (the pub packages' and the engine's notices) and `notices.tsv`. The manifest
+holds each text's sha256. The image writes them. The builder checks each text against its row before
+the reset and again after the copy. See [third-party-licenses.md](third-party-licenses.md).
+
+Windows refuses `"flet_client": true` before the reset. Its bundle does not carry the client.
+
+GTK 3 is a NEEDED library of the client. The ELF closure copies it and the libraries it needs into
+`runtime/lib`. The walk copies no dlopen'd module, because no NEEDED entry names one.
+
+`gtk-runtime.py` adds two things. It stages the licence texts that each copied library's copyright names (LGPL,
+GPL, the GCC Runtime Library Exception) under `licenses/gtk-runtime/`. The build re-hashes the `notices.tsv` beside them. It compiles the four
+`org.gtk.Settings.*` schemas into `runtime/share/glib-2.0/schemas`. The launcher sets
+`GSETTINGS_SCHEMA_DIR` to that directory.
+
+The gdk-pixbuf loaders are not bundled. gdk-pixbuf 2.44 decodes PNG and JPEG in glycin loaders at
+absolute paths. The build host has no `gdk-pixbuf-query-loaders`, so no `loaders.cache` can be
+generated. The client decodes images only through the target's own gdk-pixbuf.
+
 What the app itself must do:
 
 - **Find its data through `data_env`.** Each launcher sets that variable to `<bundle>/<data_dir>`,
@@ -118,7 +151,7 @@ Both run in the family image, from a built app wheel (`--wheel-dir`, default `di
 6. **Native closure.**
    - Windows: the VC++ runtime goes beside `python.exe`, with its notice under
      `licenses/msvc-runtime/` ([`third-party-licenses.md` § The MSVC runtime notice](third-party-licenses.md#the-msvc-runtime-notice)).
-   - Windows: the image's GPL FFmpeg in `cv2\bin` brings its texts under `licenses/{ffmpeg,x264,x265,dav1d}/`.
+   - Windows: the image's GPL FFmpeg in `cv2\bin` brings its texts under `licenses/{ffmpeg,x264,x265,dav1d,libvpl}/`.
      Its source offer goes to `licenses/ffmpeg-source/`. Every package is checked for both
      ([`consumer-image-contract.md` § The FFmpeg source offer](consumer-image-contract.md#the-ffmpeg-source-offer)).
    - Linux: `python-app-closure.sh` copies every missing shared library into `runtime/lib` and
@@ -178,7 +211,8 @@ launcher. The finished-package check (`verify-python-gpu-package.py`) proves the
 chain core. It leaves the copy out of the wheel proof. The builder also copies the plugin root's licence
 texts and provenance to `licenses/onnxruntime-ep-amdgpu/`
 ([`stage_plugin_ep_notices`](third-party-licenses.md#a-plugin-eps-own-texts)). The finished-package check
-does not read them yet.
+proves them against the image's plugin root, file for file and byte for byte, with nothing extra.
+The package must carry each of them unchanged.
 
 The process then holds two ORT cores: the binding's static one and this copy. That is safe only while
 the module uses nothing but the `OrtApi` it is handed. The module AMD's source builds at
@@ -217,6 +251,13 @@ requires the corresponding provider and permits NVIDIA on x64/arm64 and AMD on x
 `standalone` when its image lacks a relocatable CPython. The standalone interpreter
 is downloaded for the image's Python version, so its native dependencies and license
 inventory must be checked from the resulting package.
+<a id="build-host-run-paths"></a>Its TCL and Tk libraries keep the build host's `/tools/deps/lib`
+as DT_RPATH, which `ld.so` searches before the launcher's library path. Right after the copy,
+`python-relocate.py scrub --tree <runtime>` drops every run path entry not anchored at `$ORIGIN`.
+It keeps the tag, and rereads each file to check the result. The GPU closure (`elf-closure.sh
+--relocatable`) also drops such an entry from any file it may patch. It refuses one in the DT_RPATH
+of a file it must not patch
+([linux-build-basics.md](linux-build-basics.md#dead-run-path-entries)).
 Before pulling the GPU image it requires `packaging/app.json` and a hub pin with the
 GPU bundle and package APIs. It skips docs publication, uses full runner cleanup and
 requires a vendor-matched tar, DEB and AppImage. Its uploads are named
@@ -376,7 +417,8 @@ built this way in `:latest` (2026-10-18): the tarball's and the AppImage's
 `yolo-monitor --self-test` passed, ONNX Runtime 1.30, OpenCV 5.0 and numpy imported, `spawn` and
 `forkserver` children imported ORT through the bundled loader, and `apt-get install --simulate`
 took the `.deb`, whose `Depends` is `libc6, libgl1, libglib2.0-0t64, libice6, libsm6, libx11-6,
-libxext6`.
+libxext6`. GLib, ICE, SM and X11 now travel in the bundle
+([the default system list](linux-build-basics.md#the-default-system-list)), so they leave `Depends`.
 
 ## GStreamer
 
@@ -431,6 +473,11 @@ carries them. The 0.5–0.7 GB of loose bundle files stay out of it.
 | `<id>-<version>-windows-<x64\|arm64>.msi` | `New-PythonAppPackage.ps1` | inside an elevated Windows container only: installed, the installed `<script>.exe` started, the system `PATH` checked, removed again, and the install folder must then be gone. Anywhere else (a developer's machine), an administrative unpack (`msiexec /a`) proves the payload without touching the machine |
 | `<id>-<version>-windows-<x64\|arm64>.msix` + `…-test-signing.cer` | `New-PythonAppPackage.ps1` | unpacked with `makeappx unpack`, then `<script>.exe`. Inside an elevated Windows container, the `.cer` is also trusted for a moment, `signtool verify /pa` must pass, and the root is removed again. Server Core cannot install an MSIX at all |
 
+Besides glibc, a Linux package takes only the GL dispatch libraries (`libGL`, `libEGL`, `libGLX`,
+`libOpenGL`) from the host, and a GPU package also the driver. The GL libraries stay with the host on purpose: the host's GPU driver plugs into
+them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libopengl0`) in
+`Depends`. A tarball or AppImage cannot declare anything, so its host must have them installed.
+
 - **deb:** the bundle goes to `/opt/<id>`, with one `/usr/bin` symlink per script; the
   launchers resolve themselves with `readlink -f`. There is also a desktop file for
   `gui_script` and the icon at its real size.
@@ -477,9 +524,17 @@ carries them. The 0.5–0.7 GB of loose bundle files stay out of it.
     `GLIBCXX_3.4.32` → `libstdc++6 (>= 13.1)`. `python_app_deb_symbols.py` reads N from the package's
     installed `DEBIAN/symbols`: a node's first listed version, then the newest across nodes by dpkg's
     order. A needed node the file lacks or a malformed line fails the scan. A package with no symbols
-    file or no plain `<package> #MINVER#` template stays unversioned and says so on stderr. It does
-    not cover symbols without a version node (GLib, ICE, SM) or per-symbol minimums inside a node,
-    and those remain CON188.
+    file or no plain `<package> #MINVER#` template stays unversioned and says so on stderr, unless an
+    unversioned symbol needs a line there (below).
+    Each strong undefined symbol counts too (`python_app_deb_dynsym.py`). A versioned one goes to the
+    library its version need names. An unversioned one goes to the first host library in the
+    importer's `DT_NEEDED` order that exports it, under that export's default node. Its own line in
+    the symbols file (`g_closefrom@Base 2.80.0`) then raises the bound. A regex pattern, or a C++
+    pattern that names the demangled symbol, counts as its line, as in dpkg. An unversioned symbol
+    with no line fails the scan, and so does one whose package has no symbols file or no entry for
+    the soname. A versioned symbol with no line keeps its node's minimum. Weak references set no
+    bound. A bundled library earlier in the loader's scope is not modelled, which can only raise a
+    bound.
   - `Maintainer` comes from `app.json`'s `maintainer`. Without one it is
     `<publisher> <noreply@invalid>`, which says plainly that no address was given.
 - **AppImage:** `AppRun` starts `gui_script`. Started through a symlink named after another
@@ -597,7 +652,8 @@ Rules for the app bundles, DEBs, AppImages and the licence texts they ship. Each
 - Python DEB ELF dynamic entries, strings and version-needs records must match the loader's file-backed segments, including split segments. Reject ambiguous mappings and section-only mutations.
 - Python DEB discovery must not treat a bundled dependency as resolved when its ELF class, byte order or machine differs from its importer. Host scope and ABI-version limits remain open in the BACKLOG item on versioned DEB host-library dependencies.
 - Python DEB discovery rejects an unproven earlier external search path before a bundled candidate. Legacy RPATH precedes GPU launcher library paths, while RUNPATH follows them.
-- Python DEB version-node minimums come from the host package's symbols file. A missing node or malformed line fails, and unversioned symbols remain open in the BACKLOG item on versioned DEB host-library dependencies.
+- Python DEB version-node minimums come from the host package's symbols file. A missing node, a malformed line or an unversioned symbol without a line fails.
+- The GL dispatch libraries stay with the host, never bundled. A DEB declares their packages; a tarball or AppImage needs them on the host.
 - Python DEBs without bundled glibc require libc6 >= 2.36 for DT_RELR or its GLIBC_ABI_DT_RELR marker. Reject unrecognized GLIBC_ABI markers rather than understate the host requirement.
 - Bundle packagers share scoped facts, bundle copying, desktop/icon staging and artifact verdicts. Invoke renderers unconditionally so Bash errexit remains active.
 - Bundles with executable helpers set APP_PACKAGING_BINARY_NAME to their actual application. A declared missing, linked or nonexecutable entry refuses instead of selecting another file.

@@ -206,5 +206,21 @@ function Invoke-BkConsumerDispatch {
     return $true
 }
 
+function Get-BkConsumerDispatchProblem {
+    # Asked at launch, so a -PushRef run learns of a dispatch that cannot run before its hours of build, not after.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([string]$BashPath = 'C:\Program Files\Git\usr\bin\bash.exe')
+    if (-not (Test-Path -LiteralPath $BashPath)) { return "no Git Bash at '$BashPath'" }
+    $probes = [ordered]@{
+        'command -v python3 >/dev/null'  = "python3 is not on Git Bash's login PATH (dispatch-consumer-lanes.sh reads its plan with it)"
+        'gh auth status >/dev/null 2>&1' = 'gh is missing from Git Bash''s login PATH or not logged in (gh auth login)'
+    }
+    foreach ($probe in $probes.Keys) {
+        & $BashPath -lc $probe *> $null
+        if ($LASTEXITCODE -ne 0) { $probes[$probe] }
+    }
+}
+
 Export-ModuleMember -Function Test-IpInSubnet, Get-CniNatAdapterIp, Get-CniNatSubnetDrift, Get-CniConfFormIssue,
-    ConvertFrom-CniConfList, ConvertTo-CanonicalJson, Get-BkPushTag, Invoke-BkConsumerDispatch
+    ConvertFrom-CniConfList, ConvertTo-CanonicalJson, Get-BkPushTag, Invoke-BkConsumerDispatch, Get-BkConsumerDispatchProblem

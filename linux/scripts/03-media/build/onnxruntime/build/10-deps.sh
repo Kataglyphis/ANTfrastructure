@@ -35,7 +35,7 @@ if [ "${SKIP_DEP_INSTALL}" != "true" ]; then
       warn "npm not found after installing nodejs"
     }
   else
-    err "node missing on ${ARCH} — the base image should ship the pinned Node ${NODE_VERSION:-26.x}; refusing the unpinned NodeSource fallback (supply-chain policy)"
+    err "node missing on ${ARCH} — the base image should ship the pinned Node ${NODE_VERSION:?10-deps.sh: NODE_VERSION unset}; refusing the unpinned NodeSource fallback (supply-chain policy)"
   fi
 else
   info "Skipping apt deps install (SKIP_DEP_INSTALL=true)"

@@ -61,12 +61,12 @@ _tvm_wheel_setup() {
 
     # Pinned build executors, plus mlc-z3-static: --no-isolation installs no build-requires.
     uv pip install -U pip \
-      "setuptools==${PY_SETUPTOOLS_VERSION:-84.2.1}" \
-      "wheel==${PY_WHEEL_VERSION:-0.48.0}" \
+      "setuptools==${PY_SETUPTOOLS_VERSION:?tvm-python.sh: PY_SETUPTOOLS_VERSION unset}" \
+      "wheel==${PY_WHEEL_VERSION:?tvm-python.sh: PY_WHEEL_VERSION unset}" \
       build \
-      "scikit-build-core==${PY_SCIKIT_BUILD_CORE_VERSION:-1.1.1}" \
-      "cython==${PY_CYTHON_VERSION:-3.2.9}" \
-      "setuptools-scm==${PY_SETUPTOOLS_SCM_VERSION:-10.3.4}" \
+      "scikit-build-core==${PY_SCIKIT_BUILD_CORE_VERSION:?tvm-python.sh: PY_SCIKIT_BUILD_CORE_VERSION unset}" \
+      "cython==${PY_CYTHON_VERSION:?tvm-python.sh: PY_CYTHON_VERSION unset}" \
+      "setuptools-scm==${PY_SETUPTOOLS_SCM_VERSION:?tvm-python.sh: PY_SETUPTOOLS_SCM_VERSION unset}" \
       "mlc-z3-static==${PY_MLC_Z3_STATIC_VERSION:-4.16.0}"
     uv pip install -U numpy cloudpickle decorator psutil scipy attrs
 

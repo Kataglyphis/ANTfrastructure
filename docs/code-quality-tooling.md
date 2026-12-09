@@ -144,11 +144,9 @@ temporarily writable report directory; cleanup restores mode 0755 and never chan
 Only containers bearing this invocation's random ownership label can be removed. Worker failures
 keep their raw status; an interruption leaves an unobserved command status null and records its
 signal exit separately. Missing container evidence or failed cleanup cannot pass. For a user unit,
-wrap the same command with `systemd-run --user --unit=ant-preflight-001
---property=RuntimeMaxSec=14400 --property=TimeoutStopSec=120`; the latter allows bounded cleanup.
-If argv contains literal shell expressions, such as a Bash array in `bash -c`, add
-`--expand-environment=no`. Host quoting preserves argv for systemd, whose own expansion
-otherwise runs before Bash; see [the observed failure](failure-modes.md#systemd-expands-a-bash-array-before-starting-a-detector).
+wrap the same command with `bash linux/scripts/run-user-unit.sh --unit ant-preflight-001 --max 4h --`.
+It keeps your PATH, so uv stays found. It sets a bounded stop timeout for cleanup. It also stops
+systemd from expanding a Bash expression in argv; see [the observed failure](failure-modes.md#systemd-expands-a-bash-array-before-starting-a-detector).
 Container payloads may live outside the starter unit; verify their owned IDs are stopped or absent.
 A native detector survived its starter timeout; preserve the failed evidence and use an owned-container
 cleanup runner before another long probe ([recovery](failure-modes.md#a-timed-out-container-starter-leaves-the-detector-running)).
@@ -646,8 +644,8 @@ Four places run the gates, deliberately not the same set.
 
 | when | what runs | cost |
 | --- | --- | --- |
-| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 22 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) staged entries, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
-| every `git push` | `linux/host-config/git-hooks/pre-push` — refuses an unfetched remote tip, then doc numbers and comment size, `--stale-check` over the whole manifest, and the mutation gate over `--push-range` with Chrome suites delegated to CI and counted. `--no-verify` only with a by-hand `--changed` proof named in the report ([§ The pre-push hook](#the-pre-push-hook)) | 16 to 339 s over four replayed commits with 10 to 481 entries (measured 2026-11-04) |
+| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 22 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) entries whose find sits on a changed staged line, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
+| every `git push` | `linux/host-config/git-hooks/pre-push` — refuses an unfetched remote tip, then doc numbers and comment size, `--stale-check` over the whole manifest, and the mutation gate over `--push-range`, with Chrome suites proved here and only WebGPU-adapter suites delegated to CI and counted. `--no-verify` only with a by-hand `--changed` proof named in the report ([§ The pre-push hook](#the-pre-push-hook)) | 16 to 339 s over four replayed commits with 10 to 481 entries (measured 2026-11-04) |
 | before a rebuild, by hand | `make preflight` — all slugs | minutes (the secret scan alone is ~170 s) |
 | every push | `.github/workflows/linux-x64.yml` — `preflight.sh` with `PREFLIGHT_SKIP=mutations`, a pinned WebDAV source type gate, plus the `mutations` slug as nine `PREFLIGHT_MUTATION_SHARD=K/9` jobs that together prove every entry, planned from `docs/scripts/mutation-costs.json` | CI |
 
@@ -830,8 +828,8 @@ The extractor's file list has TWO halves, and each is now pinned separately:
 `python-lint.embedded-file-discovery`, which NARROWS the find rather than deleting
 it) and `find linux/host-config/git-hooks -type f` (the git-hook cases plus
 `python-lint.hook-half-of-discovery`). The second half exists because a git hook
-cannot carry a `.sh` suffix; the pre-commit hook's `_mutation_plan` is ~15 lines of
-embedded Python that would silently leave the gate if that half were dropped.
+cannot carry a `.sh` suffix; the pre-commit hook's `_mutation_plan` embeds Python that would silently
+leave the gate if that half were dropped.
 `tests/test-python-lint-gate.sh` asserts on the mapped-back shell file and line
 (`linux/host-config/git-hooks/pre-commit:4:` = opener line 3 plus body line 1),
 not on the exit code, so
@@ -1363,7 +1361,7 @@ using it is applied; if that baseline fails, the entry is reported as
 `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per
 distinct command, and it is paid once per command, not once per entry. The
-manifest holds **8978 entries** over **1073 distinct test commands**; both digits are
+manifest holds **9469 entries** over **1149 distinct test commands**; both digits are
 derived, not typed (`## Doc numbers are derived`). A full uncapped run took 5m58s
 on 2026-09-03, when the manifest held 180 entries — a one-off measurement that
 scales with the manifest, not a current figure.
@@ -1496,7 +1494,7 @@ nothing (the common commit) copies nothing at all.
 | *(none)* | every entry — CI, or before a release |
 | `--changed` | only entries whose target — or a file their `test` command names — is committed since `--base` (default `origin/main`), staged, or edited. The by-hand proof (the pre-push hook uses `--push-range`, CI runs every entry, sharded); the commit hook no longer uses it (see the cost budget below — those are push semantics, and a hook re-paid them once per commit). Until 2026-09-03 this took the FIRST non-empty of those three, so a staged file was never selected while unpushed commits existed: the hook let a stale mutation through and the next, unrelated commit tripped on it |
 | `--push-range <remote>...<local>` | only entries the committed range changes, plus recipes it adds or edits; repeatable. The pre-push hook's scope ([the pre-push hook](#the-pre-push-hook)) |
-| `--delegate-chrome` | count entries whose suite needs a real Chrome, or pwsh with Pester on a host without them, as CI's to prove, and print the count per suite. Refused with `--shard` |
+| `--delegate-webgpu` | count entries whose suite needs a real WebGPU adapter, or pwsh on a host without it, as CI's to prove, and print the count per suite. Chrome suites run here. Refused with `--shard` |
 | `--only <id>` | one entry, while writing it |
 | `--root <dir>` | which tree to copy and check. It is copied too — pointing the gate at a mirror is a second belt, not the isolation mechanism |
 | `--jobs <n>` | how many mutations to prove at once, one mirror each (default: the CPUs the process may use, capped at the entry count and at a quarter of the temp filesystem's free space). Every mutation is still applied, run and restored alone, inside its own shard's copy |
@@ -1586,6 +1584,8 @@ that name, `CARGO_TARGET_DIR="${RUNNER_TEMP:-/tmp}/<name>-${MUTATION_MIRROR}"`: 
 artefacts without its absolute path, so two mirrors on one target directory overwrite each other's fingerprints
 and a mutant runs the other mirror's unmutated binary. OxidANT's text recipes survived that way in CI while they
 bit with `--jobs 1`. `test-mutation-shards.sh` holds two jobs to two names; recipe `mutations.mirror-name-unset`.
+
+Each test run also starts with an empty `XDG_CACHE_HOME`, so a suite that runs `uv` pins `UV_CACHE_DIR` to a persistent cache of its own: a cold cache downloads from PyPI on every run, and the shared `~/.cache/uv` lock is held by other uv users (`test-python-types.sh`).
 
 ### The shard plan
 
@@ -1708,25 +1708,27 @@ Two things were wrong, and both are fixed in the hook, not in the gate:
 since `origin/main`*. Those are PUSH semantics. In a pre-commit hook they mean
 every commit of a batch re-pays for all the commits before it, so the tenth
 commit of a session is the most expensive one even if it touched one file. The
-hook now selects on the STAGED files alone — the same scoping it already applies
-to `shellcheck` (`--files`) and to the doc gates. `--changed` keeps its meaning
-for a by-hand proof; the pre-push hook uses `--push-range`.
+hook now selects on the STAGED changed lines, not on the staged files: an entry
+runs only when a changed line falls inside the lines its find occupies. The staged
+file list still scopes `shellcheck` (`--files`) and the doc gates. `--changed` keeps
+its meaning for a by-hand proof; the pre-push hook uses `--push-range`.
 
 **Which index.** The staged list is read once, from the index git names in
 `GIT_INDEX_FILE`. `git commit -a` and `git commit <path>` build the commit's index in a
 lock file (`index.lock`, `next-index-<pid>.lock`), and the plain index does not list
 their files yet: read from it, the staged `shellcheck`, the doc gates and the mutation
 sample saw no file and the hook said OK. The hook unsets the variable for everything it
-starts, so only that one `git diff --cached` gets the path. A list that cannot be read
-stops the commit. `tests/test-precommit-hook.sh` commits for real with `-a`, with a path
-and plain; recipes `pre-commit.commit-a-reads-its-own-index` and
-`pre-commit.unreadable-index-stops`.
+starts, so only the staged-list read and the plan's own `git` reads get the path. A
+list that cannot be read stops the commit. `tests/test-precommit-hook.sh` commits for
+real with `-a`, with a path and plain; recipes `pre-commit.commit-a-reads-its-own-index`,
+`pre-commit.plan-reads-the-commit-index` and `pre-commit.unreadable-index-stops`.
 
 **A host without a parser** (CON279). A mutant is parsed before its suite runs, so a host with no `pwsh`
 (a Raspberry Pi dev host) failed every PowerShell sample with `pwsh is not on PATH, so ...`. When the gate's
 output says `is not on PATH, so` and the clone sets `git config kataglyphis.imageRunner "<command> --"`, the
 hook runs the same `--only` sample once more through that command, and that run decides; a surviving mutant
-or a clone without the setting stops the commit as before. It is the pre-push hook's CON277 rule.
+or a clone without the setting stops the commit as before. It is the pre-push hook's CON277 rule. The host
+part of that rerun passes `--delegate-webgpu`, so Chrome samples prove here and only a WebGPU-adapter sample leaves.
 
 **Cost.** Even staged-only, the mass is lopsided: the totals above spread over a
 handful of suites, and on 2026-09-04 `test-code-complexity.sh` alone owned more
@@ -1735,11 +1737,13 @@ than a fifth of the manifest. Each entry costs one full run of its suite — 0.5
 own. No selection rule makes that both complete and fast. So the hook **samples**,
 and says so:
 
+- only entries whose find sits on a staged changed line: each is placed in the staged
+  blob, and one whose find does not occur exactly once is sampled, not skipped,
 - at most `PRECOMMIT_MUTATION_CAP` entries (default **16**; `0` = uncapped),
 - **newest first** — `mutations.json` is appended to, so the newest entries are
   the ones written in the commit being made, which are exactly the ones most
   likely never to have bitten,
-- and when it cut, it prints `SAMPLED <n> of <m> entries … NOT full coverage`.
+- and when it cut, it prints `SAMPLED <n> of <m> entries on changed lines … NOT full coverage`.
   A green hook must never imply coverage it did not pay for; that rule has cost
   this repo enough already (`## Proving a gate can go red`). `make preflight`
   and CI still run every entry.
@@ -1756,6 +1760,7 @@ separately.
 | mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
 | **hook, end to end** | **15.0 s** | **33.0 s** |
 
+Both columns predate the changed-line selection: they timed the by-file sample.
 Neither column is a worst case: the sample is newest-first, NOT cost-aware, so
 what it costs depends on which suite the newest matched entries belong to, not on
 how many files are staged. A one-file commit that happens to stage a *gate* script
@@ -1780,10 +1785,10 @@ without spending more of it. End to end the same commit is **33.0 s** at 16 and
 **29.0 s** at 6.
 
 `--print-mutation-plan <cap> <manifest> <file-of-staged-paths>` prints
-`plan <run> <matched>` and the ids, without running anything; it exists before the
-hook's `git rev-parse`, so `tests/test-precommit-hook.sh` can drive the selection
-off-target and inside the mutation gate's own throwaway copy. git never passes
-arguments to a `pre-commit` hook, so it cannot fire by accident.
+`plan <run> <matched>` and the ids, without running anything. It reads the staged
+lines from the repository it runs in, so `tests/test-precommit-hook.sh` drives it from
+a fixture repository. git never passes arguments to a `pre-commit` hook, so it cannot
+fire by accident.
 
 The suite also drives the hook END TO END — a stub `git` feeds it a staged-file
 list and a stub `verify_mutations.py` records the argv it is handed — so the
@@ -1860,7 +1865,7 @@ the first red:
    two-line comment each reached `develop` that way.
 3. **`--stale-check` over the WHOLE manifest**, the only thing in the repo, outside CI,
    that reads every entry: under a second.
-4. **The mutation gate with `--push-range <remote>...<local> --delegate-chrome`**, one
+4. **The mutation gate with `--push-range <remote>...<local> --delegate-webgpu`**, one
    range per pushed ref. If its only failures are baselines already red on this host and
    the clone sets `kataglyphis.imageRunner`, the hook proves those ids again through that
    command, and that run decides (`linux/scripts/lib/hook-host-red.sh`). The pre-commit sample does the same.
@@ -1879,19 +1884,21 @@ push. The gate's `coverage:` line states the result: proved, selected, delegated
 skipped against the manifest total. Only a run that proved every entry says `the whole
 manifest`, and only that run closes on `every recorded mutation is caught`.
 
-**Chrome suites go to CI.** Headless Chrome stalls on the build host: a suite waits out
-each case's timeout, and its baseline then fails the push. `--delegate-chrome` keeps
-entries out of this run when a script their command names carries
-`t_skip_unless_chrome` or `findChrome(`, prints one count per suite, and still checks
-that those mutants apply and parse. CI's Linux x64 `mutations` jobs prove them; Chrome is
-on that runner, and Linux treats a suite's exit 77 as a failed baseline, so a missing
-Chrome goes red there. The gate refuses `--delegate-chrome --shard`, and
+**Chrome suites run here; only a real WebGPU adapter goes to CI.** Since Chrome stopped
+waiting on the desktop keyring ([docs-sites.md](docs-sites.md#a-locked-keyring-stalls-every-http-page)),
+the sidebar, live-site and canvas suites pass on the build host, so a push proves them.
+A suite whose cases need a real adapter has no adapter here and would fail the push. It
+carries the line `# mutation-gate: needs a WebGPU adapter`, today only
+`test-ort-web-loader-chrome.sh`. `--delegate-webgpu` keeps entries out of this run when a
+script their command names carries that line, prints one count per suite, and still checks
+that those mutants apply and parse. CI's Linux x64 `mutations` jobs prove them, and Linux
+treats a suite's exit 77 as a failed baseline. The gate refuses `--delegate-webgpu --shard`, and
 `test-mutation-push.sh` fails if preflight or a CI workflow passes either push flag. To
 prove them before CI, run the gate in the image; it prints the line:
 `bash linux/scripts/run-in-ci-image.sh "$PWD" -- python3 docs/scripts/verify_mutations.py --only <id>`.
 
 **So do `pwsh` suites on a host without `pwsh`.** An arm64 dev host has none, so such a recipe
-could never bite there. With `--delegate-chrome`, an entry whose test command starts `pwsh`, or
+could never bite there. With `--delegate-webgpu`, an entry whose test command starts `pwsh`, or
 names a suite that demands it with `t_skip_unless "…" command -v pwsh`, goes to CI with the line
 `needs pwsh, which this host lacks` when `pwsh` is not on `PATH` (`mutation_push.host_has_pwsh`,
 asked only when such an entry is selected). It is set aside before the parse check, since parsing
@@ -1901,14 +1908,14 @@ refuses a Pester-style one, since the Linux shards would skip it); the Linux ima
 `PESTER_VERSION` for running a Pester-style suite by hand.
 
 **`git push --no-verify`** bypasses all of it. It is allowed only with a by-hand proof
-named in the report: `python3 docs/scripts/verify_mutations.py --changed --base origin/develop --delegate-chrome`
+named in the report: `python3 docs/scripts/verify_mutations.py --changed --base origin/develop --delegate-webgpu`
 plus `bash linux/scripts/tests/test-doc-numbers.sh` and
 `python3 linux/scripts/verify_comment_size.py`. `make hooks` installs both hooks.
 
 **What it does not cover.** The checks read the working tree, not the pushed commit, so
 the hook names any uncommitted paths. A change that reaches a suite only through a file
-its command does not name selects nothing; CI proves that. A suite that starts Chrome
-without either marker runs here and fails on its timeout. A push that lands during the
+its command does not name selects nothing; CI proves that. A suite that needs an adapter
+without the marker line runs here and fails the push. A push that lands during the
 proof still loses the race: git rejects, and the retry after a rebase pays again.
 
 Measured 2026-11-04 on 32 cores with load between 5 and 62 from parallel work. Each row
@@ -2224,9 +2231,15 @@ The override file `.github/readme-badges.json` is optional:
 {
  "workflows": {"python-static.yml": {"label": "Python static", "group": "Quality", "branch": "main"}},
  "extra": [{"path": "github-code-scanning/codeql", "label": "CodeQL"}],
+ "endpoints": [{"url": "https://raw.githubusercontent.com/o/r/gh-pages/badges/web.json", "label": "Web", "group": "Release", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}],
  "community": false
 }
 ```
+
+An `endpoints` entry is a shields.io endpoint badge for a JSON file the repository publishes. Use it for
+results that are not a workflow's, such as a lane that runs on request. The file has shields' schema:
+`schemaVersion`, `label`, `message`, `color`. `url` must be `https://`. `label` is the alt text. `link`
+defaults to the file. `group` and `branch` work as for `extra`.
 
 `extra` badges GitHub's dynamic workflows, which have no file; they carry no `branch` unless one is
 given. An override for a workflow without a badge, an unknown key, or the group Community exits 2.
@@ -2396,7 +2409,8 @@ with their approvals. Without `--write` it runs the same checks alone. `tests/te
 pages against every tracked page of the hub the script ships in, records excluded, by the plain
 mode's rule: a consumer paragraph and a hub paragraph sharing more than 12 eight-word shingles is a
 copy, and a shingle held by more than five paragraphs is vocabulary. Only consumer ↔ hub pairs
-count; pairs inside either tree are the plain mode's. In both modes a badge or image line is
+count; pairs inside either tree are the plain mode's, which also pairs two paragraphs of one page
+(a budget row names that page twice). In both modes a badge or image line is
 markup, not prose, so the badge row every family README opens with matches nothing; so is
 everything between the `readme-badges` markers, the table `readme_badge_table.py` writes.
 
@@ -3545,7 +3559,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1159 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1214 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
@@ -3556,7 +3570,7 @@ false-positive machine; a gate on the filtered set would be inert.
 is keyed on `(file, name)` rather than on the file's reachability: a candidate
 whose name a **second file also defines**. That is exactly the surface where the
 gate's live/dead verdict comes from a name it does not own — the same-name masking
-under "The limitation: same-name masking" — and it reports **468** rows today where the reachability
+under "The limitation: same-name masking" — and it reports **484** rows today where the reachability
 tier reports 0. The header also carries the slice of that list the unlinked-definer
 arm can decide: the arm reaches **0** of them today, and the arm, not the census, is
 what fails it. `--census` prints all four counts, lists both sets, and always exits 0.
@@ -4163,7 +4177,7 @@ and the gate is the authority for it, not this page.
 `linux/scripts/tests/test-env-knobs.sh` each copy their gate into
 a throwaway tree — the gates derive their root from their own path — and parse
 the measured overlap rather than hardcoding it, so the fixtures cannot rot.
-31 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
+32 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
 `docs/scripts/mutations.json` neuter one guarantee each and are proven to make
 those suites fail: the shrink and stale detections and their
 exit codes, the pre-threshold count, the stale wording, the duplicate-row exit,
@@ -4542,14 +4556,38 @@ well-meaning tightening from making the gate unusable.
 
 ### Version ARG consistency (`arg-consistency`)
 
-`01-core/verify-arg-consistency.sh` is seven checks and they are not all fatal.
-Fatal: an ARG default that drifts from `versions.env` (it wins silently on a plain
-`docker build`), a default-LESS ARG naming a `versions.env` variable (the
-LITERTJS_VERSION class — an empty value), the two case-mapped literals in
-`gcc.sh` and `common.sh`, the inline GCC fallbacks (the gate prints how many it
-scanned — 33 today), and a hand-forward
-duplicating the auto-forward (XC7). Advisory: the `# noforward` coverage warning,
-and the generic `${VAR:-literal}` scan, whose divergence is often deliberate.
+`01-core/verify-arg-consistency.sh` is eight checks. Only one is advisory: the
+`# noforward` coverage warning. Fatal: an ARG default that drifts from `versions.env`
+(it wins silently on a plain `docker build`), a default-LESS ARG naming a
+`versions.env` variable (the LITERTJS_VERSION class — an empty value), the script pin
+checks below, the two case-mapped literals in `gcc.sh` and `common.sh`, the inline
+GCC fallbacks (the gate prints how many it scanned — 33 today), and a hand-forward
+duplicating the auto-forward (XC7).
+
+The script pin checks live in `01-core/verify_pin_fallbacks.py`, whose header names
+what they do not cover.
+
+- **No literal fallback on a pin.** A pin key is a `versions.env` name ending in
+  `_VERSION`, `_SHA256`, `_COMMIT`, `_REF`, `_RELEASE`, `_TOOLCHAIN`, `_TOOLS`,
+  `_INDEX`, `_TAG`, `_DIGEST` or `_REV`. Any `:-` or `:=` literal on one fails.
+  A matching one fails too. It is a second source, and it stays behind at the next bump.
+  The scan sees nested expansions. It also sees Python `os.environ.get` and
+  `os.getenv` defaults. It covers `linux/scripts` and `docs/scripts`.
+  Other keys (paths, switches, arch lists) may keep a literal equal to `versions.env`.
+  Two exceptions: the 'unset' log sentinel, and the switches in
+  `SCRIPT_DEFAULT_DRIFT_ALLOW`. That set may only shrink.
+  `GCC_VERSION` stays with the GCC literal check.
+- **The pin reaches the RUN.** Take each script a `linux/Dockerfile*` RUN names.
+  Each `${KEY:?…}` read of a `versions.env` key needs one route. The stage's ARG works;
+  ARGs end at `FROM`. An ENV from the stage or a parent stage in the file works.
+  So does a `versions.env` the RUN bind-mounts or the stage COPYs.
+  A baked snapshot does not count. The sdk image carries the `versions.env` of its own
+  build, and a media-only rebuild never refreshes it.
+  Pins read through a sourced file are not graded.
+
+The fix: read `${KEY:?<script>: KEY unset}`, and give the pin a route. A stage ARG
+needs the key forwarded, so no `# noforward`. `sync_versions.py` holds its default.
+A versions.env mount works when the script loads it.
 
 The case worth naming is `arg-consistency.scan-vacuity-floor`. The GCC literal
 scan refuses to report OK when it matched fewer than ten sites, because a refactor
@@ -4996,6 +5034,8 @@ is the only one with no budget to seed.
 
 `01-core/lint-tool-release.sh` owns host asset selection, checksum refusal, versioned
 cache paths and verified installation for ShellCheck, actionlint and hadolint.
+The cache is `${XDG_CACHE_HOME:-~/.cache}/kataglyphis/lint-tools`, never TMPDIR, where a fetch would count as a
+test suite's leftover (`<TOOL>_CACHE_DIR` overrides it).
 ShellCheck accepts a PATH binary only at its pin. The other two keep their existing
 PATH preference. Archive members and release tag prefixes remain tool-specific.
 `test-lint-tool-release.sh` exercises the platform table, cache reuse, PATH policies,

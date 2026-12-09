@@ -33,7 +33,7 @@ function Get-GenaiDepsCommit {
 # GenAI's FetchContent would clone a deps.txt row itself; this copy is checked out at that row's exact commit.
 function Copy-GenaiPinnedDep {
     param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Leaf,
-        [Parameter(Mandatory)][string]$RepoUrl, [Parameter(Mandatory)][string]$FallbackRepoUrl, [Parameter(Mandatory)][string]$Label)
+        [Parameter(Mandatory)][string]$RepoUrl, [Parameter(Mandatory)][string[]]$FallbackRepoUrl, [Parameter(Mandatory)][string]$Label)
     $commit = Get-GenaiDepsCommit -DepsLine @(Get-Content -LiteralPath (Join-Path $SourceDir 'cmake/deps.txt')) -Name $Name -RepoUrl $RepoUrl -Label $Label
     $dir = Join-Path $SourceDir $Leaf
     $null = Invoke-PinnedSourceClone -SourceDir $dir -RepoUrl $RepoUrl -FallbackRepoUrl $FallbackRepoUrl -Ref $commit -ExpectedCommit $commit -MaxAttempts 3 -InitialDelaySeconds 10
@@ -91,7 +91,7 @@ function Install-GenaiLlguidanceCrateLicense {
 function Get-GenaiExtensionsCmakeArgs {
     param([Parameter(Mandatory)][string]$SourceDir)
     $extensions = Copy-GenaiPinnedDep -SourceDir $SourceDir -Name onnxruntime_extensions -Leaf 'extensions-source' `
-        -RepoUrl 'https://github.com/microsoft/onnxruntime-extensions.git' -FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-extensions.git' -Label extensions
+        -RepoUrl 'https://github.com/microsoft/onnxruntime-extensions.git' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-extensions) -Label extensions
     return "-DFETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS:PATH=$($extensions.Replace('\', '/'))"
 }
 
@@ -141,6 +141,12 @@ function Get-GenaiGuidanceCmakeArgs {
     param([Parameter(Mandatory)][string]$TargetArch)
     '-DUSE_GUIDANCE=ON'
     "-DRust_CARGO_TARGET=$(Get-RustTargetTriple -Arch $TargetArch)"
+}
+
+# llguidance's cargo build through sccache with a remote backend: its cdylib is not cacheable, the crates it links are.
+function Get-GenaiRustWrapper($Sccache) {
+    if ($Sccache) { return $Sccache.Source }
+    return ''
 }
 
 # Cross only: the image's rustup holds the host std, and the cached manifest names the target's; a missing target fails the stage.
@@ -336,7 +342,7 @@ Install-CpythonPipPin -Python $py -Name requests, setuptools, wheel, packaging -
 Initialize-ToolchainPythonEnvironment | Out-Null
 
 Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxGenAiVersion -ExpectedCommit $env:ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT `
-    -RepoUrl 'https://github.com/microsoft/onnxruntime-genai.git' -FallbackRepoUrl 'https://github.com/CodeLinaro/onnxruntime-genai.git' -VersionFile 'VERSION_INFO' | Out-Null
+    -RepoUrl 'https://github.com/microsoft/onnxruntime-genai.git' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-genai) -VersionFile 'VERSION_INFO' | Out-Null
 
 Set-Location $SourceDir
 
@@ -504,7 +510,9 @@ function Get-GenaiOrtTreeFinding {
 Install-GenaiRustTarget -TargetArch $genaiTargetArch -AssetRoot $scriptAssetRoot
 # Inside the source tree, so the fetched crates leave with it and never reach a committed layer.
 $genaiCargoHomeBefore = $env:CARGO_HOME
+$genaiRustWrapperBefore = $env:RUSTC_WRAPPER
 $env:CARGO_HOME = Join-Path $SourceDir 'cargo-home'
+$env:RUSTC_WRAPPER = Get-GenaiRustWrapper -Sccache (Get-SourceBuildSccache)
 
 $genaiOrtRoot = Join-Path $InstallDir 'lib\onnxruntime-source'
 $genaiOrtHome = New-GenaiOrtHome -OrtRoot $genaiOrtRoot -ShimRoot (Join-Path $SourceDir 'ort-home')
@@ -566,6 +574,7 @@ $genaiOrtPost = @(Get-GenaiOrtTreeFinding -TreeRoot $SourceDir -OrtRoot $genaiOr
 Assert-ChainOrtOnly -Consumer 'genai' -OrtRoot $genaiOrtRoot -TreeRoot $SourceDir -Shim $genaiOrtHome -Log $genaiCfgLog -Finding $genaiOrtPost -CmakeBuildDir $genaiBuildDir
 
 $env:CARGO_HOME = $genaiCargoHomeBefore
+$env:RUSTC_WRAPPER = $genaiRustWrapperBefore
 Remove-SourceBuildTree -Path $SourceDir
 
 Write-Host '=== ONNX Runtime GenAI source build completed ==='

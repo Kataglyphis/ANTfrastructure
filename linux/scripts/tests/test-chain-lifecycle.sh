@@ -370,9 +370,7 @@ unset CROSS_CHAIN_STATUS_FILE
 
 # B2: the lane-entry disk gate, the only one that can refuse, so it must be able to go red
 source "${CORE_DIR}/disk-guard.sh"
-eval "$(sed -n '/^_chain_runtime_arch_gb() {$/,/^}$/p' "${CHAIN_SH}")"
-eval "$(sed -n '/^_chain_runtime_lane_need_gb() {$/,/^}$/p' "${CHAIN_SH}")"
-eval "$(sed -n '/^_chain_runtime_lane_disk_gate() {$/,/^}$/p' "${CHAIN_SH}")"
+source "${TESTS_DIR}/../lib-chain-runtime-disk.sh"
 log()  { printf '[INFO] %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*"; }
 err()  { printf '[ERROR] %s\n' "$*"; exit 1; }
@@ -690,12 +688,17 @@ unset CROSS_CHAIN_STATUS_FILE
 
 # Wiring: every function above stays green if its call site is deleted, so assert the calls
 t_case "run_runtime_stage gates on disk, then samples ACROSS the helper call"
-t_assert_eq \
-  "_chain_runtime_lane_disk_gate,_chain_disk_watch_start,_chain_disk_watch_stop" \
-  "$(sed -n '/^run_runtime_stage() {$/,/^}$/p' "${CHAIN_SH}" \
-      | grep -oE '_chain_runtime_lane_disk_gate|_chain_disk_watch_start|_chain_disk_watch_stop' \
-      | paste -sd, -)" \
+# _calls_in <function> <ERE> [sed script]: what of ERE the function's body names, in order, comma-joined.
+_calls_in() { sed -n "/^$1() {\$/,/^}\$/p" "${CHAIN_SH}" | grep -oE "$2" | sed "${3:-}" | paste -sd, -; }
+t_assert_eq "_chain_runtime_lane_disk_gate,_chain_disk_watch_start,_chain_disk_watch_stop" \
+  "$(_calls_in run_runtime_stage '_chain_runtime_lane_disk_gate|_chain_disk_watch_start|_chain_disk_watch_stop')" \
   "a watchdog that is never started (or never stopped) is worse than none"
+
+t_case "run_runtime_stage hands the helper the builds the disk gate sized, after the gate ran"
+t_assert_eq "_chain_runtime_lane_disk_gate,--parallel-archs --max-parallel-archs" \
+  "$(_calls_in run_runtime_stage '_chain_runtime_lane_disk_gate|--parallel-archs --max-parallel-archs "\$\{_CHAIN_RUNTIME_BUILD_JOBS\}"' \
+      's/ "\${_CHAIN_RUNTIME_BUILD_JOBS}"//')" \
+  "the helper's loop runs in turn unless the chain asks for more"
 
 t_case "the runtime failure path reports BEFORE it records and dies"
 t_assert_eq \
@@ -717,11 +720,9 @@ t_assert_eq "" \
   "nerdctl/builder prune wipes the ccache+sccache exec cachemounts (hours to rebuild)"
 
 t_case "main() calls the log-hygiene guards, in order, before the build loop"
-t_assert_eq \
-  "_chain_prepare_log_dir,_chain_archive_prev_logs,_chain_prune_archived_logs,_chain_run_build_loop" \
-  "$(sed -n '/^main() {$/,/^}$/p' "${CHAIN_SH}" \
-      | grep -oE '^[[:space:]]+(_chain_prepare_log_dir|_chain_archive_prev_logs|_chain_prune_archived_logs|_chain_run_build_loop)([[:space:]]|$)' \
-      | sed 's/[[:space:]]//g' | paste -sd, -)" \
+t_assert_eq "_chain_prepare_log_dir,_chain_archive_prev_logs,_chain_prune_archived_logs,_chain_run_build_loop" \
+  "$(_calls_in main '^[[:space:]]+(_chain_prepare_log_dir|_chain_archive_prev_logs|_chain_prune_archived_logs|_chain_run_build_loop)([[:space:]]|$)' \
+      's/[[:space:]]//g')" \
   "a guard whose call is missing from main() is inert, whatever its unit tests say"
 
 

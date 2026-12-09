@@ -21,13 +21,14 @@ usage: elf-closure.sh --bundle DIR --lib-dir DIR [options]
   --reject-source-root DIR   fail rather than copy a library from this source tree
   --system SONAME-GLOB       the target provides it
   --exclude SONAME-GLOB      never bundled: the target's own copy is the one to load (libcamera)
-  --no-default-system        drop the built-in glibc and desktop graphics list, for a bundle that carries its C runtime
-  --relocatable              a RUNPATH entry outside the bundle resolves nothing: it is dead on the target
+  --no-default-system        drop the built-in glibc and GL dispatch list, for a bundle that carries its C runtime
+  --relocatable              a run path entry outside the bundle is dead on the target: dropped, or refused in an unpatched file
   --library-path DIR[:DIR...] bundle-relative directories every launcher hands the loader; a library there resolves
   --no-runpath               copy only; the caller sets the RUNPATHs or the loader's --library-path
   --protect GLOB             never patch such a file; its libraries are preloaded instead (preload.list)
   --allow-unresolved SONAME  a library that may stay missing
   --check                    copy and patch nothing; fail on what would be needed
+  --copies FILE              write "<soname><TAB><source>" for each library copied in
 USAGE
 }
 
@@ -46,6 +47,7 @@ DIRECT_ONLY=()
 REJECT_SOURCE_ROOTS=()
 EXTRA_SYSTEM=()
 LIBRARY_PATH=""
+COPIES_FILE=""
 declare -A ALLOWED_UNRESOLVED=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -63,6 +65,7 @@ while [ $# -gt 0 ]; do
     --no-default-system) DEFAULT_SYSTEM=false; shift ;;
     --relocatable) RELOCATABLE=true; shift ;;
     --library-path) LIBRARY_PATH="${2:?}"; shift 2 ;;
+    --copies) COPIES_FILE="$(realpath -m "${2:?}")"; shift 2 ;;
     --no-runpath) RUNPATH=false; shift ;;
     --check) CHECK_ONLY=true; shift ;;
     -h | --help) usage; exit 0 ;;
@@ -76,15 +79,15 @@ for rule in "${FROM[@]}"; do
   case "${rule}" in ?*=?*) ;; *) err "--from needs SONAME-GLOB=DIR: ${rule}" ;; esac
 done
 mkdir -p "${LIB_DIR}"
+[ -z "${COPIES_FILE}" ] || : > "${COPIES_FILE}"
 
 SYSTEM_SONAMES=()
-# glibc and the desktop graphics stack: what manylinux lets a wheel take from the system.
+# glibc and the GL dispatch libraries the host's driver plugs into; a clean host lacks GLib and X11, so they travel. See docs/linux-build-basics.md#the-default-system-list
 if [ "${DEFAULT_SYSTEM}" = true ]; then
   SYSTEM_SONAMES=(
     'libc.so.6' 'libm.so.6' 'libpthread.so.0' 'libdl.so.2' 'librt.so.1' 'libresolv.so.2' 'libutil.so.1'
     'libanl.so.1' 'libnsl.so.1' 'ld-linux*.so*'
-    'libGL.so.1' 'libEGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0' 'libX11.so.6' 'libXext.so.6' 'libXrender.so.1'
-    'libICE.so.6' 'libSM.so.6' 'libglib-2.0.so.0' 'libgobject-2.0.so.0' 'libgthread-2.0.so.0'
+    'libGL.so.1' 'libEGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0'
   )
 fi
 # --system and --exclude: what the package's own Depends bring (a distro's GStreamer), or what must stay the target's.
@@ -273,6 +276,46 @@ add_origin_runpath() {
 unresolved=()
 copied=()
 
+# run_path_tag <file>: "RPATH <entries>" or "RUNPATH <entries>"; nothing when the file has neither.
+run_path_tag() {
+  readelf -d "$1" 2>/dev/null | awk '/\((RUNPATH|RPATH)\)/ { t = $2; gsub(/[()]/, "", t); v = $NF; gsub(/[][]/, "", v); print t, v; exit }'
+}
+
+set_run_path() {
+  local file="$1" tag="$2" keep="$3"
+  chmod u+w "${file}"
+  if [ -z "${keep}" ]; then patchelf --remove-rpath "${file}"; return; fi
+  if [ "${tag}" = RPATH ]; then patchelf --force-rpath --set-rpath "${keep}" "${file}"; return; fi
+  patchelf --set-rpath "${keep}" "${file}"
+}
+
+# --relocatable: only $ORIGIN inside the bundle survives a move, and a build host's DT_RPATH outranks the launcher's path. See docs/linux-build-basics.md#dead-run-path-entries
+drop_dead_run_path() {
+  local file="$1" rel="${1#"${BUNDLE}"/}" tag raw entry origin expanded keep="" dead=""
+  read -r tag raw < <(run_path_tag "${file}") || return 0
+  origin="$(dirname "$(realpath "${file}")")"
+  while IFS= read -r entry; do
+    [ -n "${entry}" ] || continue
+    expanded="${entry//\$\{ORIGIN\}/${origin}}"
+    expanded="${expanded//\$ORIGIN/${origin}}"
+    if [ "${expanded}" != "${entry}" ] && in_bundle "${expanded}"; then keep="${keep:+${keep}:}${entry}"; continue; fi
+    dead="${dead:+${dead} }${entry}"
+  done < <(tr ':' '\n' <<< "${raw}")
+  [ -n "${dead}" ] || return 0
+  if is_protected "${file}"; then
+    unresolved+=("${rel}: protected, and its DT_${tag} names ${dead} outside the bundle")
+    return 0
+  fi
+  if [ "${RUNPATH}" = false ]; then
+    # Such a file keeps its bytes; a dead DT_RUNPATH comes after the launcher's path, a dead DT_RPATH does not.
+    if [ "${tag}" = RPATH ]; then unresolved+=("${rel}: unpatched, and its DT_RPATH names ${dead} outside the bundle"); fi
+    return 0
+  fi
+  if [ "${CHECK_ONLY}" = true ]; then unresolved+=("${rel}: ${tag} entry outside the bundle: ${dead}"); return 0; fi
+  set_run_path "${file}" "${tag}" "${keep}"
+  info "  dropped ${tag} ${dead} from ${rel}"
+}
+
 # already_in_lib_dir <file> <soname>: the library is there; the file still has to reach it.
 already_in_lib_dir() {
   local file="$1" soname="$2" rel="${1#"${BUNDLE}"/}"
@@ -364,6 +407,7 @@ close_needed() {
   cp -L -- "${found}" "${LIB_DIR}/${soname}"
   chmod 0644 "${LIB_DIR}/${soname}"
   copied+=("${soname} <- ${found}")
+  [ -z "${COPIES_FILE}" ] || printf '%s\t%s\n' "${soname}" "${found}" >> "${COPIES_FILE}"
   queue+=("${LIB_DIR}/${soname}")
   if [ "${RUNPATH}" = true ]; then link_to_lib_dir "${file}" "${soname}"; fi
 }
@@ -376,6 +420,7 @@ while [ "${#queue[@]}" -gt 0 ]; do
   [ -z "${seen[${file}]:-}" ] || continue
   seen[${file}]=1
   is_elf "${file}" || continue
+  if [ "${RELOCATABLE}" = true ]; then drop_dead_run_path "${file}"; fi
   direct="$(elf_dynamic_needed "${file}")" || exit 1
   if [ "${RELOCATABLE}" = true ] && [ "${USE_LDD}" = true ]; then
     while read -r soname; do

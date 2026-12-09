@@ -74,9 +74,9 @@ function Install-Nsis {
     $zipPath = Join-Path $TempDir "nsis-$NsisVersion.zip"
     $staging = Join-Path $TempDir "nsis-$NsisVersion-staging"
     Write-Host "Downloading NSIS ${NsisVersion}: $url"
-    # SourceForge answers the shared helper's browser user agent with an HTML page; a non-browser one gets the zip.
-    Invoke-WebRequest -Uri $url -OutFile $zipPath -UserAgent 'kataglyphis-build' -MaximumRetryCount 4 -RetryIntervalSec 5
-    Assert-FileSha256 -Path $zipPath -Expected $ZipSha256 -Label "NSIS $NsisVersion" -PinName 'NSIS_WINDOWS_ZIP_SHA256'
+    # SourceForge answers the helper's default browser user agent with an HTML page; a non-browser one gets the zip.
+    Invoke-DownloadWithRetry -Url $url -DestinationPath $zipPath -Description "NSIS $NsisVersion (NSIS_WINDOWS_ZIP_SHA256)" `
+        -UserAgent 'kataglyphis-build' -ExpectSignature PK -ExpectedSha256 $ZipSha256
     Expand-Archive -LiteralPath $zipPath -DestinationPath $staging
     Move-Item -LiteralPath (Get-NsisExtractedRoot -StagingDir $staging -Version $NsisVersion) -Destination $InstallDir
     Remove-Item -LiteralPath $zipPath, $staging -Recurse -Force -ErrorAction SilentlyContinue

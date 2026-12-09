@@ -140,6 +140,13 @@ _section_label() {
   t_assert_contains "$(_row "${d}" Release)" "release.yml?branch=develop&amp;"
 }
 
+# A refused override exits 2; the message $3 is checked when the case names one.
+_refused() {
+  _json "$1" "$2"
+  t_assert_rc 2 _gen "$1"
+  if [ -n "${3:-}" ]; then t_assert_contains "$(_gen "$1" 2>&1)" "$3"; fi
+}
+
 _section_override() {
   local d
   t_case "the override file sets a workflow's label, group and branch"
@@ -156,15 +163,10 @@ _section_override() {
   t_assert_contains "$(_row "${d}" Community)" 'href="https://github.com/o/r"><img alt="Top language" src="https://img.shields.io/github/languages/top/o/r?style=flat-square"'
 
   t_case "an override for no badged workflow, an unknown key or group is refused"
-  _json "${d}" '{"workflows": {"gone.yml": {"label": "x"}}}'
-  t_assert_rc 2 _gen "${d}"
-  t_assert_contains "$(_gen "${d}" 2>&1)" "workflows.gone.yml names no badged workflow"
-  _json "${d}" '{"workflows": {"ci.yml": {"colour": "red"}}}'
-  t_assert_rc 2 _gen "${d}"
-  _json "${d}" '{"workflows": {"ci.yml": {"group": "Community"}}}'
-  t_assert_rc 2 _gen "${d}"
-  _json "${d}" '{"badges": []}'
-  t_assert_rc 2 _gen "${d}"
+  _refused "${d}" '{"workflows": {"gone.yml": {"label": "x"}}}' "workflows.gone.yml names no badged workflow"
+  _refused "${d}" '{"workflows": {"ci.yml": {"colour": "red"}}}'
+  _refused "${d}" '{"workflows": {"ci.yml": {"group": "Community"}}}'
+  _refused "${d}" '{"badges": []}'
   _json "${d}" '{"workflows": {"ci.yml": {"group": "Release"}}}'
   t_assert_rc 0 _gen "${d}"
 }
@@ -179,9 +181,23 @@ _section_extra() {
   t_case "an extra takes a group and a branch; one without a label is refused"
   _json "${d}" '{"extra": [{"path": "a/b", "label": "Pages", "group": "Tools", "branch": "gh"}]}'
   t_assert_contains "$(_row "${d}" Tools)" 'a/b?branch=gh&amp;label=Pages'
-  _json "${d}" '{"extra": [{"path": "a/b"}]}'
+  _refused "${d}" '{"extra": [{"path": "a/b"}]}' "extra[0] needs a path and a label"
+}
+
+# An endpoint badge reads a JSON file the repository publishes, so its image is shields' endpoint, not a workflow's.
+_section_endpoints() {
+  local d url
+  url='https://raw.githubusercontent.com/o/r/gh-pages/badges/web.json'
+  t_case "an endpoint badge names its json and its link, in the group it is given"
+  d="$(_repo)"
+  _json "${d}" '{"endpoints": [{"url": "'"${url}"'", "label": "Web", "group": "Release", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}]}'
+  t_assert_contains "$(_row "${d}" Release)" '<a href="https://github.com/o/r/actions/workflows/on-request.yml"><img alt="Web" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fgh-pages%2Fbadges%2Fweb.json&amp;style=flat-square">'
+  t_assert_eq "" "$(_row "${d}" Tools)" "no other row"
+
+  t_case "an endpoint without an https url or a label is refused"
+  _refused "${d}" '{"endpoints": [{"url": "http://insecure/x.json", "label": "Web"}]}' "endpoints[0] needs an https url and a label"
+  _json "${d}" '{"endpoints": [{"url": "'"${url}"'"}]}'
   t_assert_rc 2 _gen "${d}"
-  t_assert_contains "$(_gen "${d}" 2>&1)" "extra[0] needs a path and a label"
 }
 
 _section_order() {
@@ -306,6 +322,6 @@ _section_gate() {
   t_assert_rc 0 "${PY}" "${GATE}" --root "${d}"
 }
 
-t_sections _section_group _section_label _section_override _section_extra _section_order _section_check \
+t_sections _section_group _section_label _section_override _section_extra _section_endpoints _section_order _section_check \
   _section_markers _section_gate -- "$@"
 t_summary

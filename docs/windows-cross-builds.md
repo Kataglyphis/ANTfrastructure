@@ -46,7 +46,8 @@ produce, and which gates keep it honest.
 > `FETCHCONTENT_SOURCE_DIR_KLEIDIAI`. Proven in `:winamd64`: 178/178 objects, SME2 kernels in
 > `kleidiai.lib`. **Not available at the pinned versions, checked against their sources:**
 > - XNNPACK in LiteRT v2.3.0 (`d89ef666`) forces `XNNPACK_ENABLE_KLEIDIAI` OFF on Windows with a plain `SET`.
-> - OpenCV 5.0.0 offers `WITH_KLEIDICV` only for `ANDROID OR UNIX`.
+> - OpenCV 5.0.0 offered `WITH_KLEIDICV` only for `ANDROID OR UNIX`. 5.1.0 adds clang-cl (`CV_CLANG_CL`), default ON on
+>   AArch64, so the arm64 cross lane may now configure KleidiCV; no arm64 build has proved it yet.
 > - Arm NN v26.07 has no Windows support, and ACL v53.3.0 calls Windows builds experimental and
 >   native-only.
 > - llama.cpp is not built from source here.
@@ -64,8 +65,7 @@ produce, and which gates keep it honest.
 > an LLVM cross-built for aarch64-windows, with no upstream precedent (PyPI ships `win_amd64`
 > only); **LiteRT-LM**, whose active Bazel path has no windows-arm64 config and default-links an
 > x86_64-only prebuilt (upstream's CMake path with its constraint-provider stub is an unattempted
-> port, backlog #133(d)); **classic TensorRT** (x64-only; TensorRT-RTX is the arm64 successor and
-> is not wired — CUDA/cuDNN **are** cross-built since #176); and the **torch app stage**, because
+> port, backlog #133(d)); and the **torch app stage**, because
 > `uv sync` must execute the target interpreter. The optional
 > `gdkpixbuf` GStreamer plugin is absent on arm64 only since 2026-09-26: gdk-pixbuf runs
 > `glib-compile-resources` at build time, and a cross build has only the target's (amd64 lost
@@ -284,7 +284,8 @@ proves the bundle's device, and `:winamd64` carries it since the 2026-10-04 repu
 `Install-LavapipeRuntime` in `WindowsContainerImage.Common.psm1` owns the image
 and host installers' pin lookup, Mesa download/extraction, loader download/extraction
 and successful archive cleanup. Both archives retain their architecture-specific
-SHA256 pins; the loader also requires a ZIP signature and the correct binary
+SHA256 pins; the loader zip is LunarG's Runtime Components at `VULKAN_RT_WINDOWS_VERSION`,
+not `VULKAN_VERSION`, because some SDK point releases ship no runtime zip. The loader also requires a ZIP signature and the correct binary
 prefix. Any download or extraction failure stops before later work and keeps its
 downloaded evidence. The image caller retains PE-machine and ICD checks plus amd64
 registration. The host caller retains its environment settings and elevated-only
@@ -730,12 +731,12 @@ None of these are configuration mistakes — they are code paths that **only com
 no amount of amd64 testing could have surfaced them. Each is scoped to the cross branch so the
 amd64 command line stays byte-identical. All were measured on 2026-08-23 against LLVM 22.1.8.
 
-Of the OpenCV patches, **four are live and one is dead** (audited 2026-08-24): the `mlasi.h`
-intrinsic remap below never compiles, because patch `003`'s `WIN32`-gated `return()` removes MLAS
-from the OpenCV build before that header is ever reached. Its row stays as a record of a real
-collision, flagged dead where it appears.
+OpenCV 5.1.0 retired the two MLAS rows this list carried, the `WIN32` skip (patch `003`) and the
+`mlasi.h` NEON-alias guard: upstream builds bundled MLAS on Windows only for MSVC on arm64
+(opencv#29343, opencv#30332), so the clang-cl lanes never compile it. The
+[softfloat row](#softfloatcpp-typedef--macro-opencv) and the NEON probe edit stay.
 
-- [`/D_USE_MATH_DEFINES` (OpenCV)](#d_use_math_defines-opencv) · [`softfloat.cpp` typedef → macro (OpenCV)](#softfloatcpp-typedef--macro-opencv) · [`WITH_IPP=OFF`, `BUILD_IPP_IW=OFF` (OpenCV)](#with_ippoff-build_ipp_iwoff-opencv) · [`USE_DML=ON` (ONNX Runtime, and GenAI since #118), `WITH_DIRECTML=ON` (OpenCV) — all three initially OFF on this lane](#use_dmlon-onnx-runtime-and-genai-since-118-with_directmlon-opencv--all-three-initially-off-on-this-lane) · [`USE_CUDA=OFF` forced by **target**, not host (GenAI, and every CUDA consumer)](#use_cudaoff-forced-by-target-not-host-genai-and-every-cuda-consumer) · [Python bindings **ON** everywhere since #120 step 2 (2026-08-24 evening): ORT wheel, GenAI wheel, `cv2`, PyAV — built for the target, staged here, imported on the device](#python-bindings-on-everywhere-since-120-step-2-2026-08-24-evening-ort-wheel-genai-wheel-cv2-pyav--built-for-the-target-staged-here-imported-on-the-device) · [`-mllvm -aarch64-enable-compress-jump-tables=false` (OpenCV)](#-mllvm--aarch64-enable-compress-jump-tablesfalse-opencv) · [MLAS skip re-gated on `WIN32` alone (OpenCV, patch `003`)](#mlas-skip-re-gated-on-win32-alone-opencv-patch-003) · [`mlasi.h` MSVC intrinsic remap guarded by `!defined(__clang__)` (OpenCV)](#mlasih-msvc-intrinsic-remap-guarded-by-defined__clang__-opencv) · [`have_sse`/`have_sse2` gated on `cpu_family` (gst-plugins-base)](#have_ssehave_sse2-gated-on-cpu_family-gst-plugins-base) · [Vulkan lib dir follows `host_machine` (gst-plugins-bad)](#vulkan-lib-dir-follows-host_machine-gst-plugins-bad) · [`-FIio.h` → assembly-safe shim (GStreamer)](#-fiioh--assembly-safe-shim-gstreamer) · [`--as=clang --target=aarch64-pc-windows-msvc` (FFmpeg)](#--asclang---targetaarch64-pc-windows-msvc-ffmpeg)
+- [`/D_USE_MATH_DEFINES` (OpenCV)](#d_use_math_defines-opencv) · [`softfloat.cpp` typedef → macro (OpenCV)](#softfloatcpp-typedef--macro-opencv) · [`WITH_IPP=OFF`, `BUILD_IPP_IW=OFF` (OpenCV)](#with_ippoff-build_ipp_iwoff-opencv) · [`USE_DML=ON` (ONNX Runtime, and GenAI since #118), `WITH_DIRECTML=ON` (OpenCV) — all three initially OFF on this lane](#use_dmlon-onnx-runtime-and-genai-since-118-with_directmlon-opencv--all-three-initially-off-on-this-lane) · [`USE_CUDA=OFF` forced by **target**, not host (GenAI, and every CUDA consumer)](#use_cudaoff-forced-by-target-not-host-genai-and-every-cuda-consumer) · [Python bindings **ON** everywhere since #120 step 2 (2026-08-24 evening): ORT wheel, GenAI wheel, `cv2`, PyAV — built for the target, staged here, imported on the device](#python-bindings-on-everywhere-since-120-step-2-2026-08-24-evening-ort-wheel-genai-wheel-cv2-pyav--built-for-the-target-staged-here-imported-on-the-device) · [`-mllvm -aarch64-enable-compress-jump-tables=false` (OpenCV)](#-mllvm--aarch64-enable-compress-jump-tablesfalse-opencv) · [`have_sse`/`have_sse2` gated on `cpu_family` (gst-plugins-base)](#have_ssehave_sse2-gated-on-cpu_family-gst-plugins-base) · [Vulkan lib dir follows `host_machine` (gst-plugins-bad)](#vulkan-lib-dir-follows-host_machine-gst-plugins-bad) · [`-FIio.h` → assembly-safe shim (GStreamer)](#-fiioh--assembly-safe-shim-gstreamer) · [`--as=clang --target=aarch64-pc-windows-msvc` (FFmpeg)](#--asclang---targetaarch64-pc-windows-msvc-ffmpeg)
 
 ### `/D_USE_MATH_DEFINES` (OpenCV)
 
@@ -766,16 +767,6 @@ Every wheel links the **target** CPython (`C:\runtime\python`, #120 step 1) whil
 ### `-mllvm -aarch64-enable-compress-jump-tables=false` (OpenCV)
 
 An **LLVM AArch64 codegen limitation**, not a bug in any of the affected libraries. Switch-heavy TUs overflow a one-byte compressed jump-table entry. **REPLACED on LLVM 23.1.0 (2026-08-26)** by `-Xclang -target-feature -Xclang +force-32bit-jump-tables`, the subtarget feature the pass itself consults. It **disables the compression pass exactly as this flag does** — byte-identical output, verified 2026-08-27 — and was preferred only because a target feature is a supported spelling where `-mllvm` is a debug knob. The separate branch-range failure in `median_blur.dispatch.cpp` was handled per-TU with `/Ob1` and by no jump-table setting at all. **Both workarounds were REMOVED on 2026-08-29**, when the patched toolchain below became the default (`Build-OpencvFromSource.ps1` carries neither). Heading kept as a live anchor target; see below and `failure-modes.md` § AArch64 cross compile aborts. **ROOT CAUSE, corrected 2026-08-28 — the two failures are ONE defect, not two.** An earlier version of this paragraph claimed they were unrelated and that a toolchain move to LLVM `main` would retire `/Ob1`; **both halves were wrong**, and the correction is recorded rather than deleted because the wrong story was acted on. `AsmPrinter` emits a NOP after an `EH_LABEL` under async EH (`/EHa`, which OpenCV passes) while `getInstSizeInBytes` reports `EH_LABEL` as a zero-size meta-instruction, so every MIR-level block-size estimate is 4 bytes short per label. The two consumers of that estimate then each pick an encoding the assembler rejects: `AArch64CompressJumpTables` (`value evaluated as <N>`) and `BranchRelaxation` (`fixup value out of range`). That is the under-counted instruction this paragraph used to say was unidentified. Fixed by `windows/scripts/patches/llvm/001-aarch64-ehlabel-size.patch` (+ `002` for SEH pseudos) on the **pinned LLVM** (23.1.0 then, 23.1.1 since 2026-09-18; both patches still apply), filed upstream as [llvm#219275](https://github.com/llvm/llvm-project/pull/219275) (merged 2026-09-16, but not in `llvmorg-23.1.1`) and [llvm#219276](https://github.com/llvm/llvm-project/pull/219276) (still open). **Claimed but unlogged:** a `NINJA_KEEP_GOING=1` census is recorded as having built all **1,869** objects green with BOTH `OPENCV_NO_JUMPTABLE_WORKAROUND=1` and `OPENCV_NO_OB1_WORKAROUND=1` on a compiler containing no llvm#202716 — but it ran by hand in the container and left no log, and no file in `out/windows-build-logs/` mentions either knob. Both knobs went with the workarounds, so it can no longer be re-run as it was. #202716 remains a real upstream defect either way; the evidence that it is not this lane's cause is the patch set that DID fix the lane, not this census. **There is no stock-toolchain fallback any more**: `Dockerfile.toolchain-builder` ships `ARG BUILD_PATCHED_LLVM=1` (patched is the DEFAULT since #135), and `-StockLlvm` builds with the stock scoop clang-cl, which still has the bug and is for patch debugging only ([`failure-modes.md` § AArch64 cross compile aborts](failure-modes.md)). Full evidence: [`windows-refactor-backlog.md`](windows-refactor-backlog.md), backlog item #135.
-
-### MLAS skip re-gated on `WIN32` alone (OpenCV, patch `003`)
-
-The existing Windows skip was gated on `WIN32 AND _MLAS_REQUIRES_ASM`, and upstream derives that flag from `MLAS_X86_64` / `MLAS_ARM64` / … — whose detection does **not** fire for a `CMAKE_SYSTEM_PROCESSOR=ARM64` cross configure. The skip silently did nothing on the arm64 lane, MLAS built a C++-only subset whose objects still referenced the GAS-only assembly kernels, and it failed at **link** with `undefined symbol: MlasGemvFloatKernel` / `MlasHGemmSupported`. amd64 is unchanged — `_MLAS_REQUIRES_ASM` is TRUE there, so both forms of the condition fire identically, and that lane already skipped MLAS.
-
-### `mlasi.h` MSVC intrinsic remap guarded by `!defined(__clang__)` (OpenCV)
-
-Its shared file-content gate accepts an absent remap or a clang guard and rejects an unguarded remap.
-
-Bundled MLAS assumes *"`_M_ARM64` implies the MSVC compiler"* and remaps two ACLE reduction intrinsics onto MSVC's private spellings: `#define vmaxvq_f32(src) neon_fmaxv(src)`. clang-cl defines `_M_ARM64` too, but implements the ACLE names and has no `neon_fmaxv` at all. The upstream `#ifndef vmaxvq_f32` guard does not help — clang provides it as a *function*, not a macro, so the guard is true and MLAS shadows the real intrinsic. The condition being corrected is *which compiler*, not *which architecture*, so each `#define` is wrapped rather than deleted. **Dead code (audited 2026-08-24):** patch `003`'s `WIN32` `return()` fires first, so OpenCV never compiles MLAS — or this header — on either lane; the patch is retained as documentation of the collision, not as a live fix.
 
 ### `have_sse`/`have_sse2` gated on `cpu_family` (gst-plugins-base)
 
@@ -1292,8 +1283,8 @@ Owner decision 2026-11-08 (BACKLOG CON233): the nvidia lane builds no in-tree CU
   `RegisterExecutionProviderLibrary`. `GetAvailableProviders` still lists `CUDAExecutionProvider`,
   because `USE_CUDA` stays defined for the core, so it proves nothing about the plugin.
 - **TensorRT** is `onnxruntime/onnxruntime-ep-tensorrt` at `ORT_TENSORRT_EP_COMMIT`, built by
-  `Build-OrtTensorRtEpFromSource.ps1` as the `TensorRT plugin EP` stage of the ORT RUN, amd64
-  only (NVIDIA ships no Windows arm64 TensorRT). `ORT_HOME` is a shim of the chain's flat headers
+  `Build-OrtTensorRtEpFromSource.ps1` as the `TensorRT plugin EP` stage of the ORT RUN, on amd64
+  and on the arm64 cross lane (see below). `ORT_HOME` is a shim of the chain's flat headers
   and `onnxruntime.lib`, `TENSORRT_HOME` the SDK mount, the major the SDK's `nvinfer_<major>.lib`.
   Its four FetchContent dependencies are SHA256-pinned seeds (`ORT_TENSORRT_EP_*`): the build
   refuses a declaration that is not a seed of the same repository and tag, and
@@ -1314,9 +1305,21 @@ Owner decision 2026-11-08 (BACKLOG CON233): the nvidia lane builds no in-tree CU
   establish the complete TensorRT plugin or GPU execution.
 - The stage ships `C:\runtime\lib\onnxruntime-ep-tensorrt` (`ORT_TENSORRT_EP_ROOT`): the DLL,
   `licenses\` with the plugin's and each statically linked seed's texts, and
-  `provenance\onnxruntime-ep-tensorrt.json`. No TensorRT DLL is copied beside it: the plugin's
+  `provenance\onnxruntime-ep-tensorrt.json`. On amd64 no TensorRT DLL is copied beside it: the plugin's
   loader falls back to the normal search order, which finds `TENSORRT_ROOT\current\bin` on PATH.
   It is a G2 consumer, `tensorrt-ep`.
+- **TensorRT on the arm64 bundle.** The owner chose it on 2026-12-07. The installer takes the
+  target arch and fetches NVIDIA's arm64 zip, graded by its own pin. A staged zip counts only
+  for the arch its name carries. The plugin builds against the arm64 CUDA runtime and throws
+  when that payload is missing. The bundle ships the runtime tree alone, so the TensorRT
+  DLLs and their notice are copied beside the plugin, with their own provenance. The plugin
+  loads TensorRT from its own directory first. The arm64 DLLs import nothing but Windows.
+- **One copy of the arm64 TensorRT runtime.** The x64 image cannot load arm64 DLLs. So
+  `trt-extract` writes them to `C:\tensorrt-bundle`, not to the image. The image's `C:\tensorrt`
+  keeps the notice. The ORT RUN mounts the bundle, and the plugin build copies it beside the
+  plugin. That copy is the one a device loads. amd64 is unchanged: its DLLs stay on `PATH`. The
+  smoke gate checks the plugin's imports where the DLLs are.
+  Not proved here: the cross link, and a session on an arm64 NVIDIA device.
 - **What the smoke proves without an NVIDIA GPU**: the file contract
   (`Get-OrtNvidiaPluginFinding`: the plugin ABI only, every TensorRT DLL the plugin delay-loads in
   the runtime set, no in-tree TensorRT EP) and `cuda-plugin-ep=1` in the build info. Both
@@ -1512,9 +1515,9 @@ scoop installs **one architecture per app**, and that is the host's — so the i
 failed identically: `ext/hls` (HTTP Live Streaming), `ext/dtls` (WebRTC), `ext/aes`, and
 glib-networking's OpenSSL TLS backend.
 
-`Install-ScoopTools.ps1` now installs the arm64 build **beside** the x64 one, using the same
-upstream artifact and the same SHA256 that scoop's own `openssl` manifest pins for its `arm64`
-entry. Three things about that step are load-bearing:
+`Install-ScoopTools.ps1` now installs the arm64 build **beside** the x64 one, at the same
+`OPENSSL_WINDOWS_VERSION` and with its own pinned SHA256. These things about that step are
+load-bearing:
 
 - **Extract, never run.** The manifest is marked `"innosetup": true`, which is exactly how scoop
   installs it — with `innounp`. Running the installer silently was tried first and is what *not*
@@ -1523,23 +1526,22 @@ entry. Three things about that step are load-bearing:
   gate against, and it was only caught because the step searches for `libcrypto.lib` afterwards
   instead of trusting the exit code.
 - **Declare the dependency, don't inherit it from order.** `innounp` reaches this image only as a
-  side effect of scoop installing some innosetup package, and `scoop install main/openssl` runs
+  side effect of scoop installing some innosetup package, and the x64 openssl install runs
   *later* in the same file (measured: this block at 349 s, openssl at 406 s). The block installs
   `main/innounp` explicitly so it is position-independent.
 - **Find the layout, never compose it.** innounp extracts InnoSetup payloads under a literal
   `{app}` directory, so the real paths are `…\{app}\lib\VC\arm64\MD\libcrypto.lib` and
   `…\{app}\include\openssl\opensslv.h`. Both the lib dir and the include dir are located by
   searching for a known file; a `Join-Path $root 'include'` would silently point at nothing.
-- **Read the URL and hash, never pin them.** slproweb deletes an installer once its successor
-  ships. A literal `Win64ARMOpenSSL-4_0_2.exe` answered 404 on 2026-09-30, and a base built that
-  day came out without aarch64 OpenSSL, because this step only warns. The step now reads
-  `architecture.arm64` from `buckets\main\bucket\openssl.json`, the manifest the x64 install
-  resolves as well. The two architectures therefore move together, and the hash is still checked.
-- **Take it from the LAN preseed first.** slproweb throttles each connection to ~20 KB/s. The
+- Pin it, and keep the copy. slproweb deletes an installer once its successor ships: a
+  literal `Win64ARMOpenSSL-4_0_2.exe` answered 404 on 2026-09-30. Both installers are pinned in
+  `versions.env` and fetched from the asset mirror first
+  ([windows-builds.md § The asset mirror on Windows](windows-builds.md#the-asset-mirror-on-windows)).
+- **Take it from the LAN, not slproweb.** slproweb throttles each connection to ~20 KB/s. The
   x64 installer (251 MB) ran 3.6 h as one stream and then failed. `Build-Buildkit.ps1` downloads
   both installers host-side in 32 parallel ranges (`Save-ParallelRangeDownload`, about 1 MB/s
-  in total), checks their SHA256 against the same manifest, and puts them on the WebDAV under
-  `preseed/`. This step fetches from there first and falls back to slproweb. The x64 installer
+  in total), checks their pinned SHA256, and puts them on the WebDAV under `preseed/`. This step
+  tries the asset mirror, then the preseed, then slproweb. The x64 installer
   lands in scoop's cache under scoop's own name, like the Vulkan SDK.
 
 The package ships **no** `.pc` files, so the GStreamer build authors `libcrypto`, `libssl` and
@@ -1620,8 +1622,9 @@ below. The rules themselves:
 - **OWNER DIRECTIVE: always take the NEWEST release.** Never resolve a
   pin-vs-zip mismatch by lowering `TENSORRT_VERSION` — stage a newer zip and
   delete the superseded one.
-- Set `TENSORRT_ZIP_SHA256` in `versions.env` for the new zip. A stale hash
-  failing the build loudly is intended.
+- Set `TENSORRT_ZIP_SHA256` and `TENSORRT_WINDOWS_ARM64_ZIP_SHA256` in `versions.env` for the new
+  zips; `bump_versions.py --write-all` hashes both with the version. A stale hash failing the build
+  loudly is intended.
 - `TENSORRT_VERSION` must never derive a **filesystem** path or the runtime
   PATH; the tree is resolved from disk and normalised to `current`.
 - **No TensorRT fails the nvidia lane** (owner, 2026-11-06). The graceful skip
@@ -1632,24 +1635,9 @@ below. The rules themselves:
 
 Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading and the relative links. The RULES stayed there; this is the reference behind them.
 
-The Qualcomm QAIRT SDK is login-gated (Qualcomm developer account + EULA). Stage
-the Windows zip in `windows/qnn-sdk/` (git-ignored except its README); pin it with
-`QNN_SDK_ZIP_SHA256` in `versions.env`. When staged, `Resolve-QnnSdk` extracts it
-and enables the QNN EP in **ONE framework**: ONNX Runtime
-(`onnxruntime_USE_QNN=ON`). ONNX GenAI inherits it at runtime through the ORT it
-links. LiteRT, TVM and IREE were passing INVENTED flags that CMake dropped
-silently while printing a success banner — removed 2026-08-31, see backlog #154.
-`Copy-QnnRuntime` still stages the per-arch backend DLLs beside all five installs,
-but only ORT loads them. No zip = QNN off with one notice on every
-framework. A version-mismatch (SDK too old for the framework) also falls back to
-QNN-off gracefully. The SDK is bind-mounted into the `onnx`, `genai`, `litert`,
-and `tvm` RUN stages at `C:\temp\qnn-sdk`. Full details:
-[`docs/windows-cross-builds.md`](windows-cross-builds.md) § QNN.
-**Windows #121 BUILD-TIME PATH PROVEN 2026-08-31** (staged QAIRT
-2.44.0.260225, full `:winarm64` chain: QNN EP ON with the
-`aarch64-windows-msvc` backend set, runtime staged beside all five frameworks,
-arch gate 1168/0, smoke 97/0/15); runtime execution still needs a Snapdragon
-host.
+The staging rules are in § QNN execution provider above; the in-tree `onnxruntime_USE_QNN` EP this
+text once described is gone. The build path was proven on 2026-08-31 (QAIRT 2.44.0.260225, a full
+`:winarm64` chain, arch gate 1168/0, smoke 97/0/15); runtime execution still needs a Snapdragon host.
 
 The **Linux ARM64 lane** mirrors this (backlog QNN-LINUX, **PROVEN 2026-08-30**
 on a staged QAIRT v2.49.0.260730 zip — arm64 media build GREEN): stage the
@@ -1675,13 +1663,13 @@ Components with no arm64 story, and what stands in their place.
 - **The payload**: `Install-Cuda.ps1 -TargetArch arm64` installs the x64 toolkit as before (headers + nvcc, the host tools) and stages the arm64 redist components (`cuda_cudart`, `libcublas`, `libcufft`, `libcurand`, `libnvjitlink`) into the same root as `lib\arm64` / `bin\arm64`; cuDNN comes from `cudnn-windows-arm64-<pin>_cuda13.4-archive.zip`. All SHA-pinned in `versions.env` from `redistrib_13.4.2.json` / `redistrib_9.26.0.json`. `Dockerfile.nvidia` takes `WINDOWS_TARGET_ARCH` and appends `bin\arm64` AFTER the x64 dirs (cudart64_13.dll exists under both arches). Since 2026-10-03 the payload also carries `cuda_nvrtc` and `cuda_cupti` (13.4.92, SHA-pinned) for consumers that compile kernels at run time or profile; `cuda_nvtx`'s windows-arm64 archive is header-only, so there is nothing to stage for it.
 - **The build**: `Get-NvccCudaCmakeArgs` drives `Hostx64\arm64\cl.exe` + `--use-local-env` on the cross lane, and `Get-CudnnLibraryDir` picks `lib\arm64`. `Build-OnnxFromSource.ps1` enables `USE_CUDA` on cross only when `Test-CudaWindowsArm64Payload` finds `lib\arm64\cudart.lib` + `cudadevrt.lib` — a positive payload signal, never a host GPU probe. Result (2026-09-20, `bk-20260920-031232`): `onnxruntime_providers_cuda.dll` **0xAA64** in the `win_arm64` wheel, 2065-object ORT build, arch gate 1011/0.
 - **Phase 2 landed the same day: OpenCV, GenAI and TVM build their CUDA paths for arm64 too.** OpenCV's CUDA modules link NPP/cusolver/cusparse, so the arm64 payload gained `libnpp`, `libcusolver` and `libcusparse`; its one x86 intrinsic (`_mm_popcnt_u64` in cudafilters' `wavelet_matrix_2d.cuh`) is patched to a software popcount (`patches/opencv_contrib/002-arm64-cudafilters-popcount.patch`, probe-proven in `out/probe-arm64-popcount`). GenAI produces `onnxruntime-genai-cuda.dll` **0xAA64**. TVM's legacy `FindCUDA` hardcodes `lib\x64` on WIN32, so the cross branch names `CUDA_CUDART_LIBRARY`/`CUDA_CUBLAS_LIBRARY`/`CUDA_CUDA_LIBRARY` (`lib\arm64`), `CUDA_HOST_COMPILER` (the Hostx64\arm64 cl) and `CUDA_NVCC_FLAGS=--use-local-env`. Result (2026-09-20, `bk-20260920-203631`): smoke **120/0/15**, arch gate **1047/0**, OpenCV's `opencv_cuda*500.dll` installed under `lib\opencv5\arm64\vc18\bin`.
-- **Still OFF**: TensorRT (x64-only; the TensorRT plugin stage exits on this lane, and TensorRT-RTX, the arm64 successor, is not wired). DirectML stays ON beside CUDA, as on amd64. Since 2026-11-08 the CUDA EP is the plugin build on this lane too ([§ The CUDA and TensorRT plugin EPs](#the-cuda-and-tensorrt-plugin-eps)).
+- **TensorRT** is the plugin EP too ([§ The CUDA and TensorRT plugin EPs](#the-cuda-and-tensorrt-plugin-eps)). DirectML stays ON beside CUDA, as on amd64. Since 2026-11-08 the CUDA EP is the plugin build on this lane too ([§ The CUDA and TensorRT plugin EPs](#the-cuda-and-tensorrt-plugin-eps)).
 - **The smoke** runs its host-toolchain §7 on this lane (nvcc is x64) with the cuDNN run-probe replaced by a link + PE-machine assert (`Assert-NativeLinkRun -CrossLinkOnly`), because the arm64 DLL cannot execute here. The payload sections still skip in-suite; the payload's presence and arch are gated by the merge-stage wheel/arch checks and the whole-image arch gate instead.
 - **What no gate here proves**: that the arm64 CUDA EP *runs*. That needs an RTX Spark / N1x-class device.
 
 ### DirectML
 
-**No longer excluded — the "packaging gap" verdict recorded until 2026-08-23 was mistaken and is retracted.** That entry claimed the nuget ships no arm64 import library. Byte inspection refutes it: `Microsoft.AI.DirectML` 1.15.4 contains `bin/arm64-win/DirectML.lib`, machine `0xAA64`. The failure was an upper/lower-case mismatch when ONNX Runtime composes the redist path from `onnxruntime_target_platform`; see the portability table above. ONNX Runtime is therefore configured `USE_DML=ON` on **both** lanes as of backlog #113, and that build has now run (2026-08-24): the DML EP compiled and linked (`onnxruntime_providers_dml.lib` at ninja step 1116/1118), `DirectML.dll` was staged into `C:\runtime\lib\onnxruntime-source\bin`, and the merge-stage arch gate reported **390 binaries inspected, 0 violations** with no allowlist skips (the whole-image scan has since grown to **931/0** with the litert branch and the target CPython aboard) — since the gate's root is `C:\runtime`, `.dll` is in its extension set and the merge copies that whole tree, the shipped DirectML is necessarily arm64. #118 landed 2026-08-24: GenAI builds `USE_DML=ON` on both lanes (staging `D3D12Core.dll` through a target-derived filter) and OpenCV's `WITH_DIRECTML` is ON on both lanes, feeding contrib G-API's ONNX DirectML EP rather than `cv::dnn`. **The limit worth stating plainly:** this proves the right bytes ship, not that the EP runs — nothing arm64 executes on this x64 host, so only the `windows-11-arm` CI job can show that. Microsoft's Snapdragon guidance still points at the **QNN** provider for NPU work, which would pull in the Qualcomm AI Engine SDK this stack does not integrate; that part is unchanged.
+**No longer excluded.** The nuget does ship an arm64 import library; the failure was a case mismatch in ONNX Runtime's CMake ([§ Upstream portability fixes](#upstream-portability-fixes-this-lane-carries)). ORT, GenAI and OpenCV build with DirectML on both lanes. The first arm64 build (2026-08-24) linked the DML EP, staged `DirectML.dll` under `C:\runtime`, and the merge-stage arch gate passed it: the shipped DirectML is arm64. **The limit:** this proves the right bytes ship, not that the EP runs; only the `windows-11-arm` CI job can show that. Microsoft points Snapdragon NPU work at the **QNN** provider instead.
 
 ### LiteRT-LM
 
@@ -1693,7 +1681,7 @@ Components with no arm64 story, and what stands in their place.
 
 ### PyTorch / the torch app stage
 
-**Still dropped — the binding constraint is the cp314 pin, re-checked 2026-10-03.** `download.pytorch.org` publishes `win_arm64` `+cpu` wheels for cp311-cp313 (torch 2.14.1+cpu matches `PYTORCH_VERSION`; nightly is at 2.15.0.dev) and none for cp314 on any channel (stable, test, nightly). Its cp313 TorchVision wheel is `0.29.1a0+cpu`, the upstream arm64 build for the `v0.29.1` source release. `uv sync` proper must execute the target interpreter, so the stage stays dropped. What ships instead: the merge stage stages the cp313 stack (torch, torchvision, pillow, MarkupSafe and the pure-python first-touch deps) into the bundle's wheel store, SHA-pinned, for a device that brings its own cp313 interpreter.
+**Still dropped — the binding constraint is the cp314 pin, re-checked 2026-10-03.** `download.pytorch.org` publishes `win_arm64` `+cpu` wheels for cp311-cp313 (torch 2.14.1+cpu, held below `PYTORCH_VERSION` 2.15.0, which has no win_arm64 wheel) and none for cp314 on any channel (stable, test, nightly). Its cp313 TorchVision wheel is `0.29.1a0+cpu`, the upstream arm64 build for the `v0.29.1` source release. `uv sync` proper must execute the target interpreter, so the stage stays dropped. What ships instead: the merge stage stages the cp313 stack (torch, torchvision, pillow, MarkupSafe and the pure-python first-touch deps) into the bundle's wheel store, SHA-pinned, for a device that brings its own cp313 interpreter.
 
 Everything in that table is a **product gap to document, not an engineering problem to route
 around**. Where a coverage floor can encode it (CUDA sections in the smoke floors), encode it, so

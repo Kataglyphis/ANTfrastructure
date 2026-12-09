@@ -206,6 +206,7 @@ t_assert_eq "${GST_PREFIX}/custom" "$(_opencv_gstreamer_libdir "${GST_PREFIX}")"
 rm "${GST_PREFIX}/custom/libgstreamer-1.0.so"
 t_assert_eq '' "$(_opencv_gstreamer_libdir "${GST_PREFIX}")"
 
+t_export_pins ONNXRUNTIME_VERSION ONNXRUNTIME_GENAI_VERSION
 for fn in init_defaults parse_common_args validate_build_type; do
   eval "$(t_fn_src "${TESTS_DIR}/../03-media/build/onnxruntime/build/lib/common.sh" "${fn}")"
 done

@@ -6,9 +6,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../android-build-preamble.sh"
 
 # Arguments
-GST_VERSION="${GSTREAMER_VERSION:-1.29.2}"
+GST_VERSION="${GSTREAMER_VERSION:?build-android-from-source.sh: GSTREAMER_VERSION unset}"
 ANDROID_SDK="${ANDROID_HOME:-/opt/android-sdk}"
-ANDROID_NDK="${ANDROID_NDK_HOME:-${ANDROID_HOME:-/opt/android-sdk}/ndk/${ANDROID_NDK_VERSION:-30.0.16248370}}"
+ANDROID_NDK="${ANDROID_NDK_HOME:-${ANDROID_HOME:-/opt/android-sdk}/ndk/${ANDROID_NDK_VERSION:?build-android-from-source.sh: ANDROID_NDK_VERSION unset}}"
 INSTALL_PATH="${GSTREAMER_ROOT_ANDROID:-/opt/android/gstreamer}"
 TARGET_ARCH="${TARGET_ARCH:-${TARGETARCH:-arm64}}"
 
@@ -475,9 +475,9 @@ cerbero_fetch_package_retry() {
 
 # Try to pass the job limit through Cerbero's CLI if supported (different Cerbero versions vary).
 CERBERO_JOBS_ARGS=()
-if uv run ./cerbero-uninstalled --help 2>&1 | grep -q -- '--jobs'; then
+if CERBERO_HELP="$(uv run ./cerbero-uninstalled --help 2>&1)" && grep -q -- '--jobs' <<<"${CERBERO_HELP}"; then
     CERBERO_JOBS_ARGS+=(--jobs "${JOBS}")
-elif uv run ./cerbero-uninstalled --help 2>&1 | grep -q -- '-j'; then
+elif CERBERO_HELP="$(uv run ./cerbero-uninstalled --help 2>&1)" && grep -q -- '-j' <<<"${CERBERO_HELP}"; then
     CERBERO_JOBS_ARGS+=(-j "${JOBS}")
 else
     echo "==> Note: Cerbero CLI has no --jobs/-j; relying on env (MAKEFLAGS/CMAKE_BUILD_PARALLEL_LEVEL/NINJAFLAGS)"

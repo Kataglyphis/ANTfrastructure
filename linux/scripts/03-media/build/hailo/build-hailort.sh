@@ -291,7 +291,7 @@ fetch_tappas() {
     clone_pinned_repository "${url}" "${src}" "${commit}" \
       || die "TAPPAS external ${name} is not ${commit}"
     mkdir -p "${TAPPAS_SRC}/core/open_source/${dest}"
-    cp -r "${src}/${subdir}/." "${TAPPAS_SRC}/core/open_source/${dest}/"
+    cp -R "${src}/${subdir}/." "${TAPPAS_SRC}/core/open_source/${dest}/"
   done
 }
 

@@ -75,6 +75,7 @@ _SMOKE_DIR="$(mktemp -d)"
 trap 'rm -rf "${_SMOKE_DIR}"' EXIT
 cp "${SMOKE_COMMON}" "${_SMOKE_DIR}/smoke-common.sh"
 sed "s|${MARKER_PATH}|${_SMOKE_DIR}/marker|g" "${SMOKE_ANDROID}" > "${_SMOKE_DIR}/smoke-android.sh"
+t_export_pins ANDROID_NDK_VERSION ANDROID_API_LEVEL ANDROID_BUILD_TOOLS
 
 t_case "smoke-android runs every check when no marker is present"
 rm -f "${_SMOKE_DIR}/marker"
@@ -131,9 +132,9 @@ t_case "the pin is set, peeled, and matches LLVM_RELEASE's tag"
 # Read, not sourced: sourcing versions.env under this suite's `set -u` can trip on its references.
 _VERS="${_CORE}/versions.env"
 _vers_val() { sed -n "s/^$1=//p" "${_VERS}" | head -1; }
-t_assert_eq "23.1.5" "$(_vers_val LLVM_RELEASE)"
-t_assert_eq "392dfff97d29b59d77e5cac6d4b6ef2585fe7117" "$(_vers_val LLVM_COMMIT)" \
-  "refs/tags/llvmorg-23.1.5^{} — the PEELED sha, per the convention above the key"
+t_assert_eq "23.1.7" "$(_vers_val LLVM_RELEASE)"
+t_assert_eq "6532c21545b74e8dbc62183785d397da73e2442e" "$(_vers_val LLVM_COMMIT)" \
+  "refs/tags/llvmorg-23.1.7^{} — the PEELED sha, per the convention above the key"
 t_assert_eq "40" "$(printf '%s' "$(_vers_val LLVM_COMMIT)" | wc -c | tr -d ' ')"
 
 t_case "llvm_assert_commit_pin fails on a mismatch and is quiet when unset"

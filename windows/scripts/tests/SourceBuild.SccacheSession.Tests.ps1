@@ -33,7 +33,7 @@ function Invoke-SccacheLoggedSession {
         $null = New-Item -ItemType Directory -Force -Path (Split-Path $ErrorLog)
         Set-Content -LiteralPath $ErrorLog -Value $InitialLogLines -Encoding ASCII
     }
-    $output = Invoke-WithEnv @{ WBT_SCC_LOG = $callLog; SCCACHE_ERROR_LOG = $ErrorLog } {
+    $output = Invoke-WithEnv @{ WBT_SCC_LOG = $callLog; SCCACHE_ERROR_LOG = $ErrorLog; SCCACHE_BUCKET = $null; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null } {
         if ($Session -eq 'Start') { Start-SccacheServerSession -SccachePath $fake 6>$null }
         else { Complete-SccacheServerSession -SccachePath $fake 6>&1 | Out-String }
     }.GetNewClosure()
@@ -68,10 +68,11 @@ Describe 'Start-SccacheServerSession' {
             $fake = & $newRefusingSccache $dir
             $callLog = Join-Path $dir 'calls.log'
             Invoke-WithEnv @{ WBT_SCC_LOG = $callLog; SCCACHE_ERROR_LOG = ''; SCCACHE_BUCKET = 'sccache'; SCCACHE_ENDPOINT = 'http://192.0.2.1:3900'
-                SCCACHE_REGION = 'garage'; SCCACHE_S3_USE_SSL = 'false'; SCCACHE_MULTILEVEL_CHAIN = 'webdav,s3' } {
+                SCCACHE_REGION = 'garage'; SCCACHE_S3_USE_SSL = 'false'; SCCACHE_MULTILEVEL_CHAIN = 'webdav,s3'; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null } {
                 Start-SccacheServerSession -SccachePath $fake -WarningVariable w -WarningAction SilentlyContinue 6>$null
                 Assert-Null $env:SCCACHE_BUCKET 'the bucket is gone for this RUN'
                 Assert-Null $env:SCCACHE_MULTILEVEL_CHAIN 'WebDAV alone needs no chain'
+                Assert-Equal 'the server did not start with it' "$env:KATAGLYPHIS_SCCACHE_S3_DROPPED" 'the S3 check learns the bucket was configured'
                 Assert-Match 'did not start with it' "$($w[0])"
             }.GetNewClosure()
             $calls = @(Get-Content -LiteralPath $callLog)

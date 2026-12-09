@@ -24,6 +24,7 @@ _manifest() {  # <entry json...>
 
 # The marker is split so this suite is not classified as a Chrome suite itself.
 _chrome_marker="t_skip_unless_""chrome"
+_webgpu_marker="# mutation-gate: needs a WebGPU ""adapter"
 _rig() {
   rm -rf "${_work}/repo" "${_work}/remote.git"
   git init -q --bare -b develop "${_work}/remote.git"
@@ -39,17 +40,20 @@ _rig() {
   echo 'GUARD=on' > "${r}/other.sh"
   echo 'grep -q GUARD=on plain.sh' > "${r}/plain-test.sh"
   # A suite that fails unmutated: a run of it would fail the gate, which is how these prove it never ran.
-  printf '%s\nexit 1\n' "${_chrome_marker}" > "${r}/chrome-test.sh"
+  printf '%s\n%s\nexit 1\n' "${_webgpu_marker}" "${_chrome_marker}" > "${r}/chrome-test.sh"
+  echo 'GUARD=on' > "${r}/browser.sh"
+  printf '%s\ngrep -q GUARD=on browser.sh\n' "${_chrome_marker}" > "${r}/browser-test.sh"
   echo 'exit 1' > "${r}/other-test.sh"
   _manifest "$(_entry probe.plain plain.sh GUARD=on GUARD=off 'bash plain-test.sh')" \
             "$(_entry probe.chrome chrome.sh GUARD=on GUARD=off 'bash chrome-test.sh')" \
-            "$(_entry probe.other other.sh GUARD=on GUARD=off 'bash other-test.sh')"
+            "$(_entry probe.other other.sh GUARD=on GUARD=off 'bash other-test.sh')" \
+            "$(_entry probe.browser browser.sh GUARD=on GUARD=off 'bash browser-test.sh')"
   _g add -A
   _g commit -qm base
   _g push -q origin develop
 }
 
-t_case "a push proves what it changes and hands Chrome suites to CI, with the count"
+t_case "a push proves what it changes and hands WebGPU-adapter suites to CI, with the count"
 _rig
 echo '# edit' >> "${_work}/repo/plain.sh"
 echo '# edit' >> "${_work}/repo/chrome.sh"
@@ -57,14 +61,18 @@ _g commit -qam change
 _out="$(_push)"; _rc=$?
 t_assert_eq "0" "${_rc}" "the push went through: ${_out}"
 t_assert_eq "$(_g rev-parse HEAD)" "$(_tip)"
-t_assert_contains "${_out}" "delegated 1 entr(ies) to CI, needs Chrome: bash chrome-test.sh"
-t_assert_contains "${_out}" "coverage: proved 1 of 2 selected; 1 delegated to CI, 0 skipped by this host; the manifest holds 3"
+t_assert_contains "${_out}" "delegated 1 entr(ies) to CI, needs a WebGPU adapter: bash chrome-test.sh"
+t_assert_contains "${_out}" "coverage: proved 1 of 2 selected; 1 delegated to CI, 0 skipped by this host; the manifest holds 4"
 t_assert_contains "${_out}" "bites   probe.plain"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -e ': the whole manifest' -e 'every recorded mutation is caught')" "a push scope never claims full coverage"
 t_assert_contains "${_out}" "run-in-ci-image.sh" "the delegated proof can be run by hand"
 
-t_case "without the flag the same Chrome suite runs: delegation is what kept it off the host"
+t_case "without the flag the same WebGPU suite runs: delegation is what kept it off the host"
 t_assert_eq "1" "$(t_rc _gate --push-range HEAD~1...HEAD)"
+
+t_case "a Chrome suite without the WebGPU marker is proved here, delegation flag or not"
+_out="$(_gate --delegate-webgpu --only probe.browser 2>&1)"
+t_assert_contains "${_out}" "coverage: proved 1 of 1 selected; 0 delegated to CI" "the keyring fix lets Chrome run on the build host"
 
 t_case "a push that changes no recipe's files runs no suite, and says proved 0"
 _rig
@@ -146,11 +154,11 @@ _g commit -qm pwsh
 # A PATH with python3 and nothing else is a host without pwsh, even on a runner that has one.
 mkdir -p "${_work}/nopwsh" "${_work}/bin"
 ln -sf "$(command -v python3)" "${_work}/nopwsh/python3"
-_out="$(PATH="${_work}/nopwsh" _gate --delegate-chrome --only probe.ps --only probe.psm)"
+_out="$(PATH="${_work}/nopwsh" _gate --delegate-webgpu --only probe.ps --only probe.psm)"
 t_assert_contains "${_out}" "delegated 2 entr(ies) to CI, needs pwsh, which this host lacks: pwsh -NoProfile -File ps-test.ps1"
 t_assert_contains "${_out}" "2 delegated to CI"
 t_assert_eq "0" "$(grep -c 'cannot be checked to parse' <<< "${_out}")" "a PowerShell mutant is parsed where it is proved"
-t_case "without --delegate-chrome, a pwsh test on a host without pwsh is named on the line the commit hook reruns in the image on"
+t_case "without --delegate-webgpu, a pwsh test on a host without pwsh is named on the line the commit hook reruns in the image on"
 _out="$(PATH="${_work}/nopwsh" _gate --only probe.ps)"
 t_assert_contains "${_out}" "FAIL: pwsh is not on PATH, so 1 selected test(s) cannot run here: probe.ps" \
   "its exit 127 would read as a vacuous bite, which the hook cannot tell from a weak test"
@@ -159,7 +167,7 @@ t_assert_eq 1 "$(PATH="${_work}/nopwsh" t_rc _gate --only probe.ps)"
 # A stand-in pwsh that runs the suite: the recipe is proved here.
 printf '%s\n' '#!/usr/bin/env bash' 'grep -q GUARD=on ps.sh' > "${_work}/bin/pwsh"
 chmod +x "${_work}/bin/pwsh"
-_out="$(PATH="${_work}/bin:${PATH}" _gate --delegate-chrome --only probe.ps)"
+_out="$(PATH="${_work}/bin:${PATH}" _gate --delegate-webgpu --only probe.ps)"
 t_assert_contains "${_out}" "coverage: proved 1 of 1 selected; 0 delegated to CI"
 t_assert_eq "True False False True" "$(cd "${_work}/repo/docs/scripts" && python3 -c '
 import mutation_push as m
@@ -186,19 +194,19 @@ _out="$(_gate --only probe.two)"
 t_assert_contains "${_out}" "coverage: proved 1 of 1 selected; 0 delegated to CI, 0 skipped by this host; the manifest holds 2"
 t_assert_contains "${_out}" "that is not the whole manifest"
 _g commit -qam two
-t_assert_eq "2" "$(t_rc _gate --delegate-chrome --shard 0/2)" "a shard that delegates would shrink the only full proof"
+t_assert_eq "2" "$(t_rc _gate --delegate-webgpu --shard 0/2)" "a shard that delegates would shrink the only full proof"
 t_assert_eq "2" "$(t_rc _gate --push-range nosuchref...HEAD)" "a failed diff is not an empty push"
 t_assert_eq "2" "$(t_rc _gate --push-range HEAD)" "a range without its two ends is refused"
 
-t_case "the real tree: the Chrome suites are classified, and CI's calls do not delegate"
-_chrome_suites="$(cd "${REPO}/docs/scripts" && python3 -c '
+t_case "the real tree: only the WebGPU-adapter suite is delegated, and CI's calls do not delegate"
+_webgpu_suites="$(cd "${REPO}/docs/scripts" && python3 -c '
 import json, mutation_push, sys
 root = sys.argv[1]
 cmds = {e["test"] for e in json.load(open("mutations.json"))}
-print(" ".join(sorted({c.rsplit("/", 1)[-1].split()[0] for c in cmds if mutation_push.needs_chrome(c, root)})))' "${REPO}")"
-t_assert_eq "test-check-live-site.sh test-docs-sidebars.sh test-ort-web-loader-chrome.sh test-webgpu-canvas-readback.sh" "${_chrome_suites}"
+print(" ".join(sorted({c.rsplit("/", 1)[-1].split()[0] for c in cmds if mutation_push.needs_webgpu(c, root)})))' "${REPO}")"
+t_assert_eq "test-ort-web-loader-chrome.sh" "${_webgpu_suites}" "the other Chrome suites run here before a push"
 for _f in linux/scripts/preflight.sh .github/workflows/linux-x64.yml .github/workflows/mutation-gates.yml; do
-  t_assert_eq "0" "$(grep -c -e '--delegate-chrome' -e '--push-range' "${REPO}/${_f}")" "${_f} proves every entry"
+  t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' -e '--push-range' "${REPO}/${_f}")" "${_f} proves every entry"
 done
 
 _external_gate() {

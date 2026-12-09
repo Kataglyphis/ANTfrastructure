@@ -67,6 +67,7 @@ parse_renovate_options() {
   shift 4
   local option variable
   local -A values=([--managers]=MANAGERS)
+  [ "${flavor}" != local ] || values[--approve]=APPROVE
   if [ "${flavor}" = fleet ]; then
     values[--only]=ONLY
     values[--skip]=SKIP

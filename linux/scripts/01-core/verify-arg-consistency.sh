@@ -35,7 +35,7 @@ _verify_dockerfile_args() {
       "$checker" "$df" "$df_path" "$var" "$val_raw" "${_version_values[$var]}"
     done < <(
       if [ "$declaration" = defaulted ]; then
-        pattern='^\s*ARG\s+\K[A-Z_]+=("[^"]*"|\S+)'
+        pattern='^\s*ARG\s+\K[A-Z][A-Z0-9_]*=("[^"]*"|\S+)'
         grep -oP "$pattern" "$df_path" || true
       else
         pattern='^\s*ARG\s+\K[A-Z][A-Z0-9_]*\s*$'
@@ -134,37 +134,10 @@ _finish_fatal_check "${DEFAULTLESS_ERRORS}" \
   "ERROR: ${DEFAULTLESS_ERRORS} versions.env-named ARG(s) lack a safety-net default"
 
 echo ""
-echo "=== Script :- default drift check (advisory) ==="
-# Advisory: standalone script defaults may differ on purpose (TVM_REF=main, features off); allow those here.
-declare -A SCRIPT_DEFAULT_DRIFT_ALLOW=(
-  [TVM_REF]=1 [PYTHON_VERSION]=1
-  [FFMPEG_ENABLE_X265]=1 [ORT_ENABLE_WEBGPU]=1 [ORT_WEBGPU_ALLOW_CROSS]=1
-  [GENAI_ALLOW_RISCV64]=1
-)
-DRIFT_WARN=0
-while IFS= read -r hit; do
-  # := fallbacks drift as silently as :- ones, so both separators are gated.
-  file="${hit%%:*}"; match="${hit#*:}"
-  var="${match#\$\{}"; var="${var%%:[-=]*}"
-  lit="${match#*:[-=]}"; lit="${lit%\}}"
-  # Only versions.env variables with a non-empty value are comparable.
-  env_val="${_version_values[$var]:-}"
-  [ -n "$env_val" ] || continue
-  [ -n "${SCRIPT_DEFAULT_DRIFT_ALLOW[$var]:-}" ] && continue
-  # Skip non-literal fallbacks: empty, the 'unset' sentinel, expansions and command substitutions.
-  case "$lit" in ''|unset|*'$'*|*'('*|*'`'*) continue ;; esac
-  env_val="${env_val%\"}"; env_val="${env_val#\"}"   # strip surrounding quotes
-  if [ "$lit" != "$env_val" ]; then
-    echo "  WARN drift: ${file}  ${match}  ≠  versions.env ${var}=${env_val}"
-    DRIFT_WARN=$((DRIFT_WARN + 1))
-  fi
-done < <(grep -rloP '\$\{[A-Z][A-Z0-9_]*:[-=][^}]*\}' "${REPO_ROOT}/linux/scripts" --include='*.sh' 2>/dev/null \
-         | while read -r f; do grep -oP '\$\{[A-Z][A-Z0-9_]*:[-=][^}]*\}' "$f" | sed "s|^|${f}:|"; done)
-if [ "$DRIFT_WARN" -gt 0 ]; then
-  echo "NOTE: ${DRIFT_WARN} script default(s) differ from versions.env (advisory only)."
-  echo "If intentional, add the variable to SCRIPT_DEFAULT_DRIFT_ALLOW in this script."
-else
-  echo "No script :- default drift detected"
+echo "=== Script pin fallback and reachability check ==="
+# Fatal: a literal fallback is a second pin source, and a RUN that never receives the pin builds it.
+if ! (cd "${REPO_ROOT}" && python3 linux/scripts/01-core/verify_pin_fallbacks.py "${REPO_ROOT}"); then
+  _fail_arg_consistency "Replace the literal by \${KEY:?<script>: KEY unset}, and give the RUN the pin (stage ARG or a versions.env mount)"
 fi
 
 echo ""

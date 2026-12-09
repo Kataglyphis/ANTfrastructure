@@ -47,6 +47,8 @@ cross_stage_repo() {
   printf '%s' "${repo}"
 }
 cross_media_tag()             { printf '%s' "$(cross_stage_repo):cross-media$(cross_variant_infix)-${1}"; }
+# The riscv64 Flutter engine stage; cross_stage_tag refuses the arches it does not run on.
+cross_flutter_tag()           { printf '%s' "$(cross_stage_repo):cross-flutter-${1}"; }
 # The variant chain's GPU library layer between sdk and media.
 cross_gpu_tag()               { printf '%s' "$(cross_stage_repo):cross-toolchain$(cross_variant_infix)-${1}"; }
 # Android lacks the NDK off amd64, so a non-amd64 host tags -host<arch> rather than overwrite the amd64 artifact.
@@ -56,6 +58,8 @@ cross_android_tag_prefix()    { printf '%s' "$(cross_stage_repo):cross-android$(
 cross_android_tag()           { printf '%s' "$(cross_android_tag_prefix)-${1}"; }
 # Same host infix, as wrappers push before the manifest gate; never the shared suffix, whose :latest-arm64 is taken.
 cross_final_image_tag()       { printf '%s' "${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}:latest$(cross_variant_infix)$(cross_build_host_infix)"; }
+# The toolchain-free subset of :latest; `slim` names the feature, so `:latest-slim-<arch>` parses like a variant.
+addon_image_tag()             { printf '%s:latest-%s%s' "${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}" "$1" "${2:+-$2}"; }
 
 # Runtime tags
 runtime_require_image_prefix() {

@@ -88,4 +88,8 @@ t_assert_contains "$(needs 'h4a-present>=1' 'h4a-not-a-package>=1')" "h4a-not-a-
 t_assert_contains "$(needs 'h4a-present>=9999')" "h4a-present>=9999 (the image has"
 t_assert_eq met "$(needs 'h4a-present>=1' 'h4a-not-a-package; extra == "dev"')"
 
+t_case "both Sphinx paths read and write on every core"
+t_assert_contains "$(cat "${SUBJECT}")" 'make html SPHINXBUILD="${VENV_DIR}/bin/python -m sphinx" SPHINXOPTS="-j auto"' "the hub's own site"
+t_assert_contains "$(cat "${SUBJECT}")" '-m sphinx -W --keep-going -j auto -b html "${DOCS_SOURCE_DIR}"' "a staged tree"
+
 t_summary

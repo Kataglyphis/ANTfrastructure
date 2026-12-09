@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+# Unit checks for the riscv64 Flutter engine functions and the static smoke; no network, no engine build, no riscv64 execution (CON70).
+set -u
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${TESTS_DIR}/test-harness.sh"
+FLUTTER_DIR="${TESTS_DIR}/../05-frameworks/flutter"
+LIB="${FLUTTER_DIR}/riscv64-engine-lib.sh"
+SMOKE="${FLUTTER_DIR}/smoke-riscv64-flutter.sh"
+GOOD="d2ed487e5b1552fb14459160f83229151411779a"
+DEPOT_PIN="580b4ff3f5cd0dcaa2eacda28cefe0f45320e8f7"
+STORE_FILES="linux-riscv64/artifacts.zip linux-riscv64/font-subset.zip linux-riscv64/impeller_sdk.zip
+linux-riscv64/linux-riscv64-embedder.zip linux-riscv64-debug/linux-riscv64-flutter-gtk.zip
+linux-riscv64-profile/linux-riscv64-flutter-gtk.zip linux-riscv64-release/linux-riscv64-flutter-gtk.zip
+dart-sdk-linux-riscv64.zip flutter-web-sdk.zip common/flutter_patched_sdk.zip common/flutter_patched_sdk_product.zip"
+
+# Each call runs in its own bash, so a die exits that process and the library's options never reach this suite.
+re_lib() { bash -c 'source "$1"; shift; "$@"' _ "${LIB}" "$@"; }
+
+# <path> <e_machine>: a zip holding bin/dart with a 64-bit little-endian ELF header for that machine.
+dart_zip() {
+  mkdir -p "$(dirname "$1")"
+  python3 - "$1" "$2" <<'PY'
+import struct
+import sys
+import zipfile
+
+elf = b"\x7fELF" + bytes([2, 1, 1]) + bytes(9) + struct.pack("<HH", 2, int(sys.argv[2])) + bytes(44)
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("dart-sdk/bin/dart", elf)
+PY
+}
+
+# <root>: a fake engine build tree with one file per archive the flutter tool requests, each holding its own path.
+fake_out_tree() {
+  local root="$1" rel
+  for rel in linux_debug_riscv64/zip_archives/linux-riscv64/artifacts.zip \
+    linux_debug_riscv64/zip_archives/linux-riscv64/font-subset.zip \
+    linux_debug_riscv64/zip_archives/linux-riscv64/impeller_sdk.zip \
+    linux_debug_riscv64/zip_archives/linux-riscv64/linux-riscv64-embedder.zip \
+    linux_debug_riscv64/zip_archives/linux-riscv64-debug/linux-riscv64-flutter-gtk.zip \
+    linux_debug_riscv64/zip_archives/dart-sdk-linux-riscv64.zip \
+    linux_debug_riscv64/zip_archives/flutter_patched_sdk.zip \
+    linux_debug_riscv64/zip_archives/flutter-web-sdk.zip \
+    linux_profile_riscv64/zip_archives/linux-riscv64-profile/linux-riscv64-flutter-gtk.zip \
+    linux_release_riscv64/zip_archives/linux-riscv64-release/linux-riscv64-flutter-gtk.zip \
+    linux_release_riscv64/zip_archives/flutter_patched_sdk_product/flutter_patched_sdk_product.zip; do
+    mkdir -p "${root}/engine/src/out/ci/$(dirname "${rel}")"
+    printf '%s\n' "${rel}" > "${root}/engine/src/out/ci/${rel}"
+  done
+}
+
+# <dir> <e_machine> [corrupt]: a complete SDK, store and profile file that the static smoke should accept.
+smoke_fixture() {
+  local dir="$1" machine="$2" name commit
+  mkdir -p "${dir}/sdk/bin" "${dir}/store"
+  printf '#!/bin/sh\n' > "${dir}/sdk/bin/flutter"
+  chmod +x "${dir}/sdk/bin/flutter"
+  git -C "${dir}/sdk" init -q
+  git -C "${dir}/sdk" add bin/flutter
+  git -C "${dir}/sdk" -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m fixture
+  commit="$(git -C "${dir}/sdk" rev-parse HEAD)"
+  for name in ${STORE_FILES}; do
+    if [ "${name}" = dart-sdk-linux-riscv64.zip ]; then
+      dart_zip "${dir}/store/${name}" "${machine}"
+    else
+      t_zip "${dir}/store/${name}" placeholder
+    fi
+  done
+  if [ "${3:-}" = corrupt ]; then
+    printf 'not a zip' > "${dir}/store/linux-riscv64/artifacts.zip"
+  fi
+  printf 'export FLUTTER_PREBUILT_ENGINE_VERSION=%s\n' "${commit}" > "${dir}/flutter-engine.sh"
+  printf '%s\n' "${commit}"
+}
+
+t_case "re_valid_commit accepts only a full lowercase hash"
+t_assert_ok re_lib re_valid_commit "${GOOD}"
+t_assert_fails re_lib re_valid_commit "d2ed487e"
+t_assert_fails re_lib re_valid_commit "D2ED487E5B1552FB14459160F83229151411779A"
+t_assert_fails re_lib re_valid_commit "main"
+t_assert_fails re_lib re_valid_commit ""
+
+t_case "re_depot_tools_pin reads the one depot_tools commit the DEPS file pins"
+deps_dir="$(t_mktemp -d)"
+cat > "${deps_dir}/DEPS" <<EOF
+  'engine/src/flutter/third_party/depot_tools':
+    Var('chromium_git') + '/chromium/tools/depot_tools.git' + '@' + '${DEPOT_PIN}',
+EOF
+t_assert_eq "${DEPOT_PIN}" "$(re_lib re_depot_tools_pin "${deps_dir}/DEPS")" "depot_tools pin"
+cat > "${deps_dir}/two.DEPS" <<EOF
+  'engine/src/flutter/third_party/depot_tools':
+    Var('chromium_git') + '/chromium/tools/depot_tools.git' + '@' + '${DEPOT_PIN}',
+  'engine/src/flutter/third_party/depot_tools':
+    Var('chromium_git') + '/chromium/tools/depot_tools.git' + '@' + '${GOOD}',
+EOF
+t_assert_fails re_lib re_depot_tools_pin "${deps_dir}/two.DEPS"
+printf 'deps = {}\n' > "${deps_dir}/none.DEPS"
+t_assert_fails re_lib re_depot_tools_pin "${deps_dir}/none.DEPS"
+t_assert_fails re_lib re_depot_tools_pin "${deps_dir}/missing.DEPS"
+
+t_case "re_gn_args gives each build the upstream flags and never --rbe"
+debug_args="$(re_lib re_gn_args linux_debug_riscv64 debug --no-lto)"
+t_assert_contains "${debug_args}" "ci/linux_debug_riscv64" "debug target dir"
+t_assert_contains "${debug_args}" "--linux-cpu=riscv64" "riscv64 cpu"
+t_assert_contains "${debug_args}" "--no-prebuilt-dart-sdk" "Dart SDK built from source"
+t_assert_contains "${debug_args}" "--no-lto" "debug has no LTO"
+t_assert_eq "no" "$(case "${debug_args}" in *--rbe*) echo yes ;; *) echo no ;; esac)" "no RBE in debug"
+release_args="$(re_lib re_gn_args linux_release_riscv64 release --thin-lto)"
+t_assert_contains "${release_args}" "--thin-lto" "release uses thin LTO"
+t_assert_eq "no" "$(case "${release_args}" in *--rbe*) echo yes ;; *) echo no ;; esac)" "no RBE in release"
+t_assert_fails re_lib re_gn_args linux_debug_riscv64 debug --rbe
+
+t_case "re_ninja_targets lists the upstream targets for each config and refuses an unknown one"
+t_assert_eq "flutter/build/archives:artifacts flutter/build/archives:dart_sdk_archive flutter/tools/font_subset flutter/shell/platform/linux:flutter_gtk flutter/impeller/toolkit/interop:sdk flutter/build/archives:embedder flutter/build/archives:flutter_patched_sdk flutter/web_sdk:flutter_web_sdk_archive" \
+  "$(re_lib re_ninja_targets linux_debug_riscv64 | tr '\n' ' ' | sed 's/ $//')" "debug targets"
+t_assert_eq "flutter/shell/platform/linux:flutter_gtk" "$(re_lib re_ninja_targets linux_profile_riscv64 | tr '\n' ' ' | sed 's/ $//')" "profile targets"
+t_assert_eq "flutter/shell/platform/linux:flutter_gtk flutter/build/archives:flutter_patched_sdk" \
+  "$(re_lib re_ninja_targets linux_release_riscv64 | tr '\n' ' ' | sed 's/ $//')" "release targets"
+t_assert_fails re_lib re_ninja_targets linux_everything_riscv64
+
+t_case "re_gclient_spec turns off the Android, JDK and RBE downloads the local build cannot use"
+gclient_dir="$(t_mktemp -d)"
+re_lib re_gclient_spec "${gclient_dir}"
+t_assert_grep "${gclient_dir}/.gclient" '"download_android_deps": False'
+t_assert_grep "${gclient_dir}/.gclient" '"download_jdk": False'
+t_assert_grep "${gclient_dir}/.gclient" '"use_rbe": False'
+t_assert_no_grep "${gclient_dir}/.gclient" 'True'
+
+t_case "re_publish copies each archive to the path the flutter tool requests it from"
+out_root="$(t_mktemp -d)"
+fake_out_tree "${out_root}"
+store="$(t_mktemp -d)/store"
+t_assert_ok re_lib re_publish "${out_root}" "${store}"
+published=0
+for name in ${STORE_FILES}; do
+  if [ -f "${store}/${name}" ]; then published=$((published + 1)); fi
+done
+t_assert_eq "11" "${published}" "archives published"
+t_assert_eq "linux_debug_riscv64/zip_archives/flutter_patched_sdk.zip" "$(cat "${store}/common/flutter_patched_sdk.zip")" "debug patched SDK under common/"
+t_assert_eq "linux_release_riscv64/zip_archives/flutter_patched_sdk_product/flutter_patched_sdk_product.zip" \
+  "$(cat "${store}/common/flutter_patched_sdk_product.zip")" "release patched SDK is the product one"
+
+t_case "re_publish fails loudly on a missing archive and on an ambiguous one"
+missing_root="$(t_mktemp -d)"
+fake_out_tree "${missing_root}"
+rm -f "${missing_root}/engine/src/out/ci/linux_debug_riscv64/zip_archives/dart-sdk-linux-riscv64.zip"
+t_assert_fails re_lib re_publish "${missing_root}" "$(t_mktemp -d)/store"
+dup_root="$(t_mktemp -d)"
+fake_out_tree "${dup_root}"
+mkdir -p "${dup_root}/engine/src/out/ci/linux_debug_riscv64/zip_archives/copy"
+printf 'second\n' > "${dup_root}/engine/src/out/ci/linux_debug_riscv64/zip_archives/copy/flutter_patched_sdk.zip"
+t_assert_fails re_lib re_publish "${dup_root}" "$(t_mktemp -d)/store"
+
+t_case "re_install puts the SDK in place with its .git and no engine tree, and writes the profile lines"
+sdk_root="$(t_mktemp -d)"
+mkdir -p "${sdk_root}/bin" "${sdk_root}/.git" "${sdk_root}/engine/src" "${sdk_root}/third_party/ninja"
+printf '#!/bin/sh\n' > "${sdk_root}/bin/flutter"
+chmod +x "${sdk_root}/bin/flutter"
+printf 'ref\n' > "${sdk_root}/.git/HEAD"
+printf 'x\n' > "${sdk_root}/engine/src/file"
+printf 'solutions = []\n' > "${sdk_root}/.gclient"
+dest="$(t_mktemp -d)/opt-flutter"
+profile_dir="$(t_mktemp -d)"
+t_assert_ok re_lib re_install "${sdk_root}" "${dest}" "${profile_dir}" "${GOOD}"
+t_assert_ok test -x "${dest}/bin/flutter"
+t_assert_ok test -f "${dest}/.git/HEAD"
+t_assert_fails test -e "${dest}/engine"
+t_assert_fails test -e "${dest}/.gclient"
+t_assert_grep "${profile_dir}/flutter-engine.sh" "^export FLUTTER_PREBUILT_ENGINE_VERSION=${GOOD}\$"
+t_assert_grep "${profile_dir}/flutter.sh" "^export FLUTTER_ROOT=/opt/flutter\$"
+t_assert_grep "${profile_dir}/flutter.sh" '^export PATH="/opt/flutter/bin:\$\{PATH\}"$'
+t_assert_fails re_lib re_install "${sdk_root}" "" "${profile_dir}" "${GOOD}"
+# rm, tar and mkdir are stubbed: if the guard for "/" were gone, the real calls would delete and write under /.
+dangerous_log="$(t_mktemp)"
+t_assert_fails env DANGER_LOG="${dangerous_log}" bash -s "${LIB}" "${sdk_root}" "/" "${profile_dir}" "${GOOD}" <<'SH'
+source "$1"; shift
+  rm() { printf "rm %s\n" "$*" >> "$DANGER_LOG"; }; tar() { printf "tar %s\n" "$*" >> "$DANGER_LOG"; return 0; }
+  mkdir() { printf "mkdir %s\n" "$*" >> "$DANGER_LOG"; return 0; }
+re_install "$@"
+SH
+t_assert_eq "" "$(cat "${dangerous_log}")" "no rm, tar or mkdir for /"
+t_assert_fails re_lib re_install "$(t_mktemp -d)" "$(t_mktemp -d)/opt-flutter" "${profile_dir}" "${GOOD}"
+
+t_case "the static smoke passes a riscv64 SDK and store and fails a wrong machine, a wrong pin and a corrupt archive"
+good_dir="$(t_mktemp -d)"
+good_commit="$(smoke_fixture "${good_dir}" 243)"
+smoke_args=(--commit "${good_commit}" --sdk "${good_dir}/sdk" --store "${good_dir}/store" --profile-file "${good_dir}/flutter-engine.sh")
+t_assert_rc 0 bash "${SMOKE}" "${smoke_args[@]}"
+t_assert_contains "$(bash "${SMOKE}" "${smoke_args[@]}" 2>&1)" "riscv64 Flutter static smoke: 15 of 15 checks passed" "all checks"
+
+# <machine> <corrupt-or-empty> <needle> <label>: a smoke fixture the check must refuse, with the needle in its output.
+smoke_refuses() {
+  local dir commit out rc=0
+  dir="$(t_mktemp -d)"
+  commit="$(smoke_fixture "${dir}" "$1" ${2:+"$2"})"
+  out="$(bash "${SMOKE}" --commit "${commit}" --sdk "${dir}/sdk" --store "${dir}/store" \
+    --profile-file "${dir}/flutter-engine.sh" 2>&1)" || rc=$?
+  t_assert_contains "${out}" "$3" "$4"
+  t_assert_eq 1 "${rc}" "$4 exits 1"
+}
+smoke_refuses 62 "" "FAIL dart in the Dart SDK is riscv64" "x86-64 dart is refused"
+
+pin_args=("${smoke_args[@]}")
+pin_args[1]="${GOOD}"
+t_assert_contains "$(bash "${SMOKE}" "${pin_args[@]}" 2>&1)" "FAIL SDK checkout is the pinned commit" "a different pin is refused"
+
+smoke_refuses 243 corrupt "FAIL store has a valid linux-riscv64/artifacts.zip" "a corrupt archive is refused"
+
+t_summary

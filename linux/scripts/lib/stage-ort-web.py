@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Stage the image's ORT Web builds under ort/<version>-<build hash>/ with a manifest. See docs/docs-sites.md#staging-ort-web-for-an-app"""
+# Trusts a receipt's runtime fields; the factory probe that wrote them runs in the proof script, not here.
 
 from __future__ import annotations
 
@@ -26,8 +27,9 @@ BUILDS: dict[str, tuple[str, str, str]] = {
     "jsep": ("jsep", f"{STEM}.jsep", "ort"),
 }
 DEFAULT_BUILDS = ("jspi", "asyncify", "cpu")
-# The WebGPU builds are only ever proven by the factory receipt, so one without it is refused.
-RECEIPT_REQUIRED = ("jspi", "asyncify")
+# the factory probe runs for these and writes their runtime receipt; cpu and jsep run no probe
+FACTORY_FLAVORS = ("asyncify", "jspi")
+SCHEMA = 3
 HASH_LENGTH = 16
 WASM_MAGIC = b"\0asm\x01\0\0\0"
 
@@ -51,7 +53,7 @@ def read_json(path: Path) -> dict[str, Any]:
 
 
 def load_receipt(source: Path) -> tuple[dict[str, Any], str]:
-    """The image's schema 2 receipt and the ORT version its source ref names."""
+    """The image's schema 3 receipt and the ORT version its source ref names."""
     path = source / RECEIPT
     if not path.is_file():
         raise StageError(f"{path} is missing: the WebGPU builds have no proof")
@@ -59,8 +61,8 @@ def load_receipt(source: Path) -> tuple[dict[str, Any], str]:
     ref = receipt.get("source", {}).get("ref", "")
     revision = receipt.get("source", {}).get("revision", "")
     match = re.fullmatch(r"v?(\d+\.\d+\.\d+)", ref)
-    if receipt.get("schema_version") != 2 or match is None or not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise StageError(f"{path}: not a schema 2 receipt with a release ref and a full revision")
+    if receipt.get("schema_version") != SCHEMA or match is None or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise StageError(f"{path}: not a schema {SCHEMA} receipt with a release ref and a full revision")
     if not isinstance(receipt.get("flavors"), dict):
         raise StageError(f"{path}: no flavors")
     return receipt, match.group(1)
@@ -76,14 +78,12 @@ def check_named(source: Path, entry: Any, name: str, what: str) -> str:
     return actual
 
 
-def check_flavor(source: Path, receipt: dict[str, Any], build: str) -> tuple[dict[str, Any] | None, set[str]]:
-    """The receipt's proof of one build and the files it names, after their bytes are checked; None where it has none."""
+def check_flavor(source: Path, receipt: dict[str, Any], build: str) -> tuple[dict[str, Any], set[str]]:
+    """The receipt's proof of one build and the files it names, after their bytes are checked."""
     flavor, stem, _ = BUILDS[build]
     phase = receipt["flavors"].get(flavor)
     if phase is None:
-        if build in RECEIPT_REQUIRED:
-            raise StageError(f"build {build}: the receipt has no {flavor} flavor")
-        return None, set()
+        raise StageError(f"build {build}: the receipt has no {flavor} flavor")
     product = phase.get("product", {})
     check_named(source, product, f"{stem}.wasm", f"{flavor} product")
     check_named(source, product.get("loader"), f"{stem}.mjs", f"{flavor} loader")
@@ -92,6 +92,10 @@ def check_flavor(source: Path, receipt: dict[str, Any], build: str) -> tuple[dic
         check_named(source, product["probe_license"], PROBE_LICENSE, f"{flavor} probe license")
         named.add(PROBE_LICENSE)
     runtime = phase.get("runtime")
+    if flavor in FACTORY_FLAVORS and runtime is None:
+        raise StageError(f"build {build}: the receipt has no {flavor} runtime receipt")
+    if flavor not in FACTORY_FLAVORS and "runtime" in phase:
+        raise StageError(f"build {build}: no factory probe ran, yet the receipt names a runtime receipt")
     if runtime is not None:
         check_named(source, runtime, runtime.get("path", ""), f"{flavor} runtime receipt")
         ran = read_json(source / runtime["path"])

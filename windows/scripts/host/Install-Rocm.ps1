@@ -20,6 +20,7 @@ param(
     [string]$RocmRelease = '',
     [string]$GfxFamily = '',
     [string]$TarballSha256 = '',
+    [string]$GfxTargets = '',
     [string]$InstallDir = 'C:\TheRock\build',
     [string]$TargetArch = ''
 )
@@ -87,6 +88,70 @@ function Get-RocmWindowsTarballUrl {
 
 <#
 .SYNOPSIS
+    The GPUs a TheRock Windows family's rocBLAS has kernels for; multiarch is every family, as its 10.2.0 tarball lists.
+#>
+function Get-RocmWindowsFamilyGpu {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$GfxFamily)
+    $ranges = [ordered]@{ 'gfx101X-dgpu' = 1010..1012; 'gfx103X-all' = 1030..1036; 'gfx110X-all' = 1100..1103; 'gfx120X-all' = 1200..1201 }
+    $families = @{}
+    foreach ($name in $ranges.Keys) { $families[$name] = @($ranges[$name] | ForEach-Object { "gfx$_" }) }
+    foreach ($single in @(1150..1153 | ForEach-Object { "gfx$_" }) + 'gfx908', 'gfx90a') { $families[$single] = @($single) }
+    if ($GfxFamily -ceq 'multiarch') { return @($families.Values | ForEach-Object { $_ } | Sort-Object -Unique) }
+    $known = @($families.Keys | Where-Object { $_ -ceq $GfxFamily })
+    if ($known.Count -eq 1) { return @($families[$known[0]]) }
+    throw "Install-Rocm: ROCM_WINDOWS_GFX_FAMILY '$GfxFamily' has no known GPU list: list its tarball's bin\rocblas\library\TensileLibrary_lazy_gfx*.dat and add it"
+}
+
+<#
+.SYNOPSIS
+    ROCM_GFX_TARGETS as a list; an empty pin fails, since nothing could then be checked.
+#>
+function Get-RocmWindowsTargetList {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Targets)
+    $list = @("$Targets" -split ';' | Where-Object { $_ })
+    if ($list.Count -eq 0) { throw 'Install-Rocm: ROCM_GFX_TARGETS is empty: versions.env pins the GPUs the tarball must serve' }
+    return $list
+}
+
+<#
+.SYNOPSIS
+    Before the download: refuses a family whose rocBLAS misses a ROCM_GFX_TARGETS GPU.
+#>
+function Assert-RocmWindowsFamilyCoverage {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$GfxFamily, [Parameter(Mandatory)][AllowEmptyString()][string]$Targets)
+    $served = @(Get-RocmWindowsFamilyGpu -GfxFamily $GfxFamily)
+    $missing = @(Get-RocmWindowsTargetList -Targets $Targets | Where-Object { $served -cnotcontains $_ })
+    if ($missing.Count -gt 0) {
+        throw "Install-Rocm: the $GfxFamily tarball's rocBLAS has no kernels for $($missing -join ', ') (ROCM_GFX_TARGETS=$Targets): pin a family that covers them, such as multiarch"
+    }
+}
+
+<#
+.SYNOPSIS
+    The relative paths under Root that are not files.
+#>
+function Get-RocmWindowsMissingFile {
+    param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string[]]$RelativePath)
+    return @($RelativePath | Where-Object { -not [System.IO.File]::Exists([System.IO.Path]::Combine($Root, $_)) })
+}
+
+<#
+.SYNOPSIS
+    After the extraction: every ROCM_GFX_TARGETS GPU has its rocBLAS kernel index, the file rocm-checks reads too.
+#>
+function Assert-RocmWindowsTargetKernel {
+    param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][AllowEmptyString()][string]$Targets)
+    $library = [System.IO.Path]::Combine($Root, 'bin', 'rocblas', 'library')
+    $targetList = @(Get-RocmWindowsTargetList -Targets $Targets)
+    $absent = @(Get-RocmWindowsMissingFile -Root $library -RelativePath @($targetList | ForEach-Object { "TensileLibrary_lazy_$_.dat" }))
+    if ($absent.Count -gt 0) {
+        $gpus = @($absent | ForEach-Object { $_ -replace '^TensileLibrary_lazy_(.+)\.dat$', '$1' })
+        throw "Install-Rocm: $library has no TensileLibrary_lazy_<gfx>.dat for $($gpus -join ', '): this ROCm serves no rocBLAS on those ROCM_GFX_TARGETS GPUs"
+    }
+}
+
+<#
+.SYNOPSIS
     Fails with every missing piece listed when the extracted tree is not a usable HIP SDK.
 #>
 function Assert-RocmWindowsLayout {
@@ -96,7 +161,7 @@ function Assert-RocmWindowsLayout {
     )
     $files = 'bin\hipcc.exe', 'bin\hipconfig.exe', 'bin\hipInfo.exe', 'bin\OpenCL.dll', 'bin\amdocl64.dll',
         'include\hip\hip_runtime.h', 'lib\llvm\bin\clang.exe'
-    $missing = @($files | Where-Object { -not [System.IO.File]::Exists([System.IO.Path]::Combine($Root, $_)) })
+    $missing = @(Get-RocmWindowsMissingFile -Root $Root -RelativePath $files)
     # Globs, because the file names carry versions (amdhip64_7.dll) or vary by family.
     $globs = [ordered]@{ 'bin\amdhip64_*.dll (HIP runtime)' = 'bin|amdhip64_*.dll'; 'lib\llvm\amdgcn\bitcode\*.bc (HIP_DEVICE_LIB_PATH)' = 'lib\llvm\amdgcn\bitcode|*.bc' }
     foreach ($label in $globs.Keys) {
@@ -122,6 +187,7 @@ function Assert-RocmWindowsLayout {
 $RocmRelease = Resolve-ContainerImageValue -Value $RocmRelease -EnvironmentVariable 'ROCM_WINDOWS_RELEASE'
 $GfxFamily = Resolve-ContainerImageValue -Value $GfxFamily -EnvironmentVariable 'ROCM_WINDOWS_GFX_FAMILY'
 $TarballSha256 = Resolve-ContainerImageValue -Value $TarballSha256 -EnvironmentVariable 'ROCM_WINDOWS_TARBALL_SHA256'
+$GfxTargets = Resolve-ContainerImageValue -Value $GfxTargets -EnvironmentVariable 'ROCM_GFX_TARGETS'
 $TargetArch = Resolve-ContainerImageValue -Value $TargetArch -EnvironmentVariable 'WINDOWS_TARGET_ARCH' -DefaultValue 'amd64'
 
 Assert-RocmTargetArch -TargetArch $TargetArch
@@ -131,24 +197,20 @@ if ($TarballSha256 -notmatch '^[0-9a-fA-F]{64}$') {
     throw "Install-Rocm: ROCM_WINDOWS_TARBALL_SHA256 must be a 64-hex SHA256 (AMD publishes none; see versions.env); got '$TarballSha256'"
 }
 $url = Get-RocmWindowsTarballUrl -Release $RocmRelease -GfxFamily $GfxFamily
+Assert-RocmWindowsFamilyCoverage -GfxFamily $GfxFamily -Targets $GfxTargets
 
 $TempDir = Initialize-ContainerImageTempDirectory -TempDir $TempDir
 $tarball = Join-Path $TempDir ([System.IO.Path]::GetFileName($url))
 Write-Host "Downloading ROCm $RocmRelease ($GfxFamily) for Windows: $url"
 Invoke-DownloadWithRetry -Url $url -DestinationPath $tarball -Description "ROCm $RocmRelease ($GfxFamily) Windows tarball" -ExpectedSha256 $TarballSha256
 
-# Windows' own bsdtar by full path: Git's GNU tar is also on PATH and misreads `C:\` paths.
-$tar = [System.IO.Path]::Combine($env:SystemRoot, 'System32', 'tar.exe')
-if (-not [System.IO.File]::Exists($tar)) { throw "Install-Rocm: $tar not found" }
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Write-Host "Extracting into $InstallDir ..."
-& $tar -xzf $tarball -C $InstallDir --strip-components=1
-if ($LASTEXITCODE -ne 0) {
-    throw "Install-Rocm: tar exited $LASTEXITCODE extracting $tarball (left in place for analysis)"
-}
+Invoke-SystemTarExtract -Archive $tarball -Destination $InstallDir -StripComponents 1
 Remove-Item -LiteralPath $tarball -Force -ErrorAction SilentlyContinue
 Clear-PendingFileHandle
 
+Assert-RocmWindowsTargetKernel -Root $InstallDir -Targets $GfxTargets
 Assert-RocmWindowsLayout -Root $InstallDir -Release $RocmRelease
 $icd = Join-Path $InstallDir 'bin\amdocl64.dll'
 Register-OpenClIcd -IcdPath $icd

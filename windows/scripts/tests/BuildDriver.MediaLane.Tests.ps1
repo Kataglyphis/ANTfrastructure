@@ -6,6 +6,7 @@ $script:WbtCodecPins = @{
     FFMPEG_SHA256 = 'ffsha-19'
     DAV1D_VERSION = 'dav1d-20'; DAV1D_SHA256 = 'dav1dsha-21'; X264_MESON_BRANCH = 'x264b-22'
     X264_MESON_COMMIT = 'x264c-23'; X265_VERSION = 'x265-24'; X265_SHA256 = 'x265sha-25'
+    LIBVPL_VERSION = 'vpl-56'; LIBVPL_SHA256 = 'vplsha-57'
 }
 # The bazel builds' pins (LiteRT-LM tools, hub #185; the ai-edge-litert wheel, CON91): media-litert keys, never the merge's.
 $script:WbtBazelToolPins = @{
@@ -59,10 +60,9 @@ function New-WbtFakeMediaVersionTable {
         PYTHON_VERSION            = 'py-12'
         PROTOC_VERSION            = 'protoc-13'
         JRE_VERSION               = 'jre-14'
-        # The rocm lane's LiteRT-LM GPU payload pins (media-litert only, never the merge).
-        LITERT_LM_WEBGPU_ACCELERATOR_SHA256 = 'lmacc-15'
-        LITERT_LM_WEBGPU_SAMPLER_SHA256     = 'lmsmp-16'
+        # LiteRT-LM's Dawn and DXC pins (media-litert only, never the merge).
         LITERT_LM_WEBGPU_DAWN_SHA256        = 'lmdawn-17'
+        LITERT_LM_DAWN_SOURCE_SHA256        = 'lmdawnsrc-16'
         LITERT_LM_DXC_ZIP_SHA256            = 'lmdxc-18'
         # The one Cython both branches install into the host CPython (CON80).
         PY_CYTHON_VERSION                   = 'cy-26'
@@ -104,9 +104,8 @@ Describe 'Get-MediaBranchVersionArg' {
                     # This branch mounts windows/qnn-sdk, so without the pin Resolve-QnnSdk extracts unverified.
                     QNN_SDK_ZIP_SHA256 = 'qnnsha-13'
                     QNN_SDK_VERSION    = 'qnnver-27'
-                    LITERT_LM_WEBGPU_ACCELERATOR_SHA256 = 'lmacc-15'
-                    LITERT_LM_WEBGPU_SAMPLER_SHA256     = 'lmsmp-16'
                     LITERT_LM_WEBGPU_DAWN_SHA256        = 'lmdawn-17'
+                    LITERT_LM_DAWN_SOURCE_SHA256        = 'lmdawnsrc-16'
                     LITERT_LM_DXC_ZIP_SHA256            = 'lmdxc-18'
                 }
             }

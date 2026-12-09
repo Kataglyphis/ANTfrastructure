@@ -333,6 +333,9 @@ was fixed. The full stories:
    handles the empty case. `find | head -1` also dies of SIGPIPE (rc 141) on multiple matches.
    A large captured result must not flow through `printf | grep -q` under `pipefail`.
    An early match can close the pipe and turn a valid marker into `UNKNOWN`.
+   ShellCheck's SC2337 flags every `grep -q`/`-m` fed by a pipe under `pipefail`. Give grep a
+   here-string (`grep -q -e PAT <<<"${out}"`); keep the producer's status with
+   `out="$(cmd)" && grep -q -e PAT <<<"${out}"`, or use `< <(cmd)` when it does not matter.
 3. Split comma lists with `IFS=',' read -r -a arr <<< "$list"`, never `${list//,/ }` or
    `$(... tr ',' ' ')`. Under a script's `IFS=$'\n\t'` those do not split, and the loop runs once
    with the whole list as one bogus item. Sourced 01-core functions run under the caller's IFS.
@@ -1010,7 +1013,7 @@ C++/Rust build.
 | `DOCS_BUILD_SVG_SOURCE_DIR` | directory whose `*.svg` are copied into the static dir before the build; empty skips | — |
 | `DOCS_BUILD_GENERATOR_SCRIPT` | Python script run with the source dir as cwd before Sphinx; empty skips | — |
 | `DOCS_BUILD_PYTHON` | interpreter for that script | `python` |
-| `DOCS_BUILD_SPHINXOPTS` | `SPHINXOPTS` for every target | `-W --keep-going` — warnings are errors, but the build reports all of them |
+| `DOCS_BUILD_SPHINXOPTS` | `SPHINXOPTS` for every target | `-W --keep-going -j auto` — warnings are errors, but the build reports all of them, on every core. An extension that does not declare itself parallel safe warns, so `-W` fails it by name; `-W --keep-going` runs in turn |
 | `DOCS_BUILD_TARGETS` | array of make targets | `html linkcheck` |
 
 Both `UV_*` scripts run with the project root as cwd — the same contract as
@@ -1085,6 +1088,8 @@ cannot attach a footer to, rather than aborting the run on the first one, and th
 END of the run is where vacuity is caught instead: a run that navigated no page,
 or that configured a footer and footered no page, fails. It prints both numbers
 (`navigated X/N and footered Y/N`) so "it worked" is a measurement.
+Each page is read and written alone, so the pages split across forked processes and come out byte for byte as one
+process writes them. Measured on 6002 synthetic 23 KB pages and 32 cores: 2.20 s in turn, 1.12 s at once.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -1106,6 +1111,7 @@ or that configured a footer and footered no page, fails. It prints both numbers
 | `DARTDOC_BUILD_VENV_DIR` | the renderer's venv, on a workstation without the image only | `${TMPDIR:-/tmp}/kataglyphis-dartdoc-venv` |
 | `DARTDOC_BUILD_REQUIREMENTS` | the file that pins `markdown-it-py==X.Y.Z` | `lib/dartdoc-guides.requirements.txt` |
 | `DARTDOC_BUILD_PYTHON` | interpreter for the renderer | `python3`, when it imports the pinned parser |
+| `DARTDOC_GUIDES_JOBS` | processes that add the guide nav and footer to the pages; `1` rewrites them in turn | one per CPU |
 
 **A configured input that is missing is fatal.** An absent
 `DARTDOC_BUILD_IMAGES_DIR`, guide source or theme sheet fails the build instead
@@ -2182,6 +2188,12 @@ failed checkout and reports stale or missing HEAD; TVM still requires checkout
 success before refreshing submodules. TVM receives this helper through its
 existing `common.sh`/`downloads.sh` companions. Local fake-Git fixtures verify
 fetch order and checkout policy against both implementations without a network.
+
+A 40-hex ref is a commit pin, cloned shallow at exactly that commit. That path
+tolerates nothing: each git step returns its failure. Callers wrap it in `retry`,
+where errexit is off. A missed fetch that returned 0 would never be retried, and
+the build would start from an empty tree. OpenVINO clones its pinned commit
+this way, and OpenCV does when `OPENCV_COMMIT` is set.
 
 The orchestrator and runtime CLI parsers share named-option assignment through
 caller-specific destination maps. Aliases, raw empty and option-shaped values,

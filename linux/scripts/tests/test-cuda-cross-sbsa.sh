@@ -141,7 +141,7 @@ t_case "verify-cuda-stack.sh checks the target half, including a device-less nvc
 _verify="$(cat "${CORE}/verify-cuda-stack.sh")"
 t_assert_contains "${_verify}" 'nvcc -allow-unsupported-compiler -ccbin "${_cuda_cross_cxx}" "--target-directory=${CUDA_CROSS_TARGET_DIR}" -c' \
   "the flags every media consumer will need, proven in the gpu stage"
-t_assert_contains "${_verify}" "readelf -h \"\${_cuda_cross_tmp}/t.o\" | grep -q 'AArch64'" "and the object must be AArch64"
+t_assert_contains "${_verify}" "grep -q 'AArch64' <<<\"\${_cuda_cross_hdr}\"" "and the object must be AArch64"
 t_assert_contains "${_verify}" 'libnccl.so.2" ] || _cuda_warn' "the staging root is part of the stack"
 t_assert_contains "${_verify}" 'stubs/libcublas.so" ] && [ -e "${_cuda_cross_lib}/stubs/libnppc.so" ]' "cuBLAS/NPP cross = link stubs, so the verifier looks there, not for dev links (strict gate 2026-10-29)"
 t_assert_contains "${_verify}" "-name 'libcublas.so.*' -type f" "and the staged shared runtime is required"

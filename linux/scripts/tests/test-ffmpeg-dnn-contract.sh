@@ -11,6 +11,7 @@ t_case "ffmpeg-dnn-backends.sh exists and parses"
 t_assert_ok test -f "${DNN}"
 t_assert_ok bash -n "${DNN}"
 
+t_export_pins TENSORFLOW_C_VERSION
 # Fake SDK layout so ensure_tensorflow_c_sdk short-circuits (cached-SDK check).
 _sdk="$(mktemp -d)"
 mkdir -p "${_sdk}/tensorflow-c/lib" "${_sdk}/tensorflow-c/include/tensorflow/c"

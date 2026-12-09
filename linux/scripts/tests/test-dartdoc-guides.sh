@@ -24,6 +24,7 @@ import sys
 sys.path.insert(0, ".")
 spec = importlib.util.spec_from_file_location("guides", sys.argv[1])
 guides = importlib.util.module_from_spec(spec)
+sys.modules["guides"] = guides
 spec.loader.exec_module(guides)
 args = sys.argv[3:]
 print(eval(sys.argv[2], {"guides": guides, "args": args}))
@@ -129,6 +130,19 @@ t_assert_contains "$(cat "${rs}/crate/inner/index.html")" '<li><a href="../guide
 t_assert_eq 0 "$(grep -c 'kg-md-nav' "${rs}/src/crate/lib.rs.html")" "a source page has no sidebar items to hang it on"
 t_assert_ok _call 'guides.main(["x", args[0], args[1]])' "${rs}" "${_work}/rust.tsv"
 t_assert_eq 1 "$(grep -o 'kg-md-nav-section' "${rs}/crate/index.html" | wc -l)" "a second run adds no second block"
+
+t_case "the pages split across processes and come out byte for byte as one process writes them; DARTDOC_GUIDES_JOBS is checked"
+for n in 1 4; do
+  rm -rf "${_work}/jobs-${n}"
+  mkdir -p "${_work}/jobs-${n}/md"
+  cp "${rs}/md/x.md" "${_work}/jobs-${n}/md/"
+  for i in $(seq 1 40); do mkdir -p "${_work}/jobs-${n}/crate/m${i}"; _rust_page "${_work}/jobs-${n}/crate/m${i}/index.html" "m${i}"; done
+  _rust_page "${_work}/jobs-${n}/crate/index.html" crate
+  t_assert_contains "$(cd "${_work}/stub" && DARTDOC_GUIDES_JOBS="${n}" "${PY}" "${LIB}/dartdoc-guides.py" "${_work}/jobs-${n}" "${_work}/rust.tsv" 2>&1)" "navigated 42/42"
+done
+t_assert_eq "" "$(diff -r "${_work}/jobs-1" "${_work}/jobs-4" 2>&1)" "four processes write what one does"
+t_assert_contains "$(cd "${_work}/stub" && DARTDOC_GUIDES_JOBS=0 "${PY}" "${LIB}/dartdoc-guides.py" "${_work}/jobs-4" "${_work}/rust.tsv" 2>&1)" "DARTDOC_GUIDES_JOBS=0 is not a positive integer"
+
 rm "${rs}/crate/index.html"
 t_assert_contains "$(t_out _call 'guides.main(["x", args[0], args[1]])' "${rs}" "${_work}/rust.tsv")" "No page shell at"
 

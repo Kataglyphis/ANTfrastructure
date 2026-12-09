@@ -37,9 +37,15 @@ _graph() {
     eval "${SNIPPET}"' 2>&1
 }
 
-t_case "the default chain's graph and tags are unchanged"
+t_case "the default chain is per arch: amd64 and arm64 unchanged, riscv64 adds flutter"
 t_assert_eq "base compiler sdk media android runtime" \
-  "$(SNIPPET='echo "${CROSS_STAGE_ORDER[*]}"' _graph)"
+  "$(SNIPPET='out=""; for s in "${CROSS_STAGE_ORDER[@]}"; do if cross_stage_applies "$s" amd64; then out="${out:+$out }$s"; fi; done; echo "$out"' _graph)"
+t_assert_eq "base compiler sdk media android runtime" \
+  "$(SNIPPET='out=""; for s in "${CROSS_STAGE_ORDER[@]}"; do if cross_stage_applies "$s" arm64; then out="${out:+$out }$s"; fi; done; echo "$out"' _graph)"
+t_assert_eq "base compiler sdk flutter media android runtime" \
+  "$(SNIPPET='out=""; for s in "${CROSS_STAGE_ORDER[@]}"; do if cross_stage_applies "$s" riscv64; then out="${out:+$out }$s"; fi; done; echo "$out"' _graph)"
+t_assert_eq "sdk sdk sdk" \
+  "$(SNIPPET='echo "$(cross_stage_parent media amd64) $(cross_stage_parent media arm64) $(cross_stage_parent media riscv64)"' _graph)"
 t_assert_eq "example.io/repo:cross-media-arm64 example.io/repo:cross-android-arm64 example.io/repo:latest" \
   "$(SNIPPET='echo "$(cross_stage_tag media arm64) $(cross_stage_tag android arm64) $(cross_final_image_tag)"' _graph)"
 t_assert_eq "1" "$(SNIPPET='cross_stage_tag gpu amd64 >/dev/null; echo $?' _graph)" \
@@ -221,7 +227,12 @@ t_assert_contains "$(_chain CROSS_VARIANT=nvidia ENABLE_DEEPSTREAM=true CROSS_NO
 
 t_case "the runtime lane refuses to write default tags under a variant"
 RFNS="${CORE}/runtime-build-fns.sh"
-t_assert_eq "onnxruntime-gpu pytorch-cu130" "$(ENABLE_NVIDIA=true bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair')"
+_cuda_index="$(sed -n 's/^PYTORCH_CUDA_INDEX=//p' "${CORE}/versions.env")"
+t_assert_eq "onnxruntime-gpu pytorch-${_cuda_index}" "$(ENABLE_NVIDIA=true PYTORCH_CUDA_INDEX="${_cuda_index}" bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair')" \
+  "the nvidia wrapper's torch extra is pytorch-<PYTORCH_CUDA_INDEX>"
+_out="$(env -u PYTORCH_CUDA_INDEX ENABLE_NVIDIA=true bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair; echo "rc=$?"' 2>&1)"
+t_assert_contains "${_out}" "PYTORCH_CUDA_INDEX is unset" "an unset pin fails loudly instead of naming a stale line"
+t_assert_contains "${_out}" "rc=1" "with a failing exit status"
 t_assert_eq "onnxruntime pytorch-rocm10" "$(ENABLE_AMD=true bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair')" "a rocm wrapper runs the CPU ORT beside the plugin MIGraphX EP"
 t_assert_eq "" "$(bash -c "$(t_fn_src "${RFNS}" runtime_gpu_backend_pair)"$'\nruntime_gpu_backend_pair')" "a CPU image keeps the Dockerfile defaults"
 # --dry-run is a flag here (DRY_RUN is not read); the timeout keeps a regression from starting a real build.

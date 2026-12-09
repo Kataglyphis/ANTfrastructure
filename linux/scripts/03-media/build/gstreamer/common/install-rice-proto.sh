@@ -15,7 +15,7 @@ if [ "${GST_RS_BUILD_ALL:-true}" != "true" ]; then
 fi
 
 # Keep in sync with webrtcbin2's librice pin in gst-plugins-rs (meson requires rice-proto >= 0.4.2).
-RICE_VERSION="${RICE_VERSION:-v0.4.3}"
+RICE_VERSION="${RICE_VERSION:?install-rice-proto.sh: RICE_VERSION unset}"
 PREFIX="/usr/local"
 LIBDIR="${PREFIX}/lib"
 TMPDIR="/tmp/librice-$$"

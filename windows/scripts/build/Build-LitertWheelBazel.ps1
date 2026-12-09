@@ -277,9 +277,8 @@ function Invoke-LitertWheelSmoke {
         if ($LASTEXITCODE -ne 0) { throw "pip install of the smoke set exited $LASTEXITCODE" }
         $env:PYTHONPATH = $Target
         Assert-LitertWheelSmokeTypes -Python $Python -Target $Target -SmokeScript $SmokeScript -TyVersion $TyVersion
-        $out = @(& $Python $SmokeScript $Model 2>&1 | ForEach-Object { "$_" })
-        $out | Out-Host
-        if ($LASTEXITCODE -ne 0 -or -not ($out -match '^LITERT-WHEEL-SMOKE PASS')) { throw 'the ai_edge_litert CPU smoke failed (output above)' }
+        Invoke-NativeMarkerCheck -Command { & $Python $SmokeScript $Model } -Pattern '^LITERT-WHEEL-SMOKE PASS' `
+            -Failure 'the ai_edge_litert CPU smoke failed (output above)'
     } finally { $env:PYTHONPATH = $saved }
 }
 

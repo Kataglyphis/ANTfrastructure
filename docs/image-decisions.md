@@ -92,7 +92,7 @@ the present value of `:latest` or the state of a later GPU image.
   startup failures and normal shutdown reap the process group before bounded profile
   removal; all callers await cleanup and failures remain fatal. The startup, cleanup
   and caller regressions passed in the full Hub suites and registered mutations.
-  This does not explain the other build host's earlier HTTP-network-service stall.
+  The stall itself was a locked GNOME keyring. Chrome waited on it for its cookie key.
   The mechanism is in [docs-sites.md](docs-sites.md#the-sidebar-toggle-check).
 
 ## Deliberate — not gaps
@@ -130,8 +130,8 @@ These are recorded so nobody files them as gaps:
 - The CUDA arch set is `75;86;87;89;120`, with no PTX.
 - riscv64 is built for the RVA23 baseline.
 - amd64 is built for `x86-64-v3` with `generic` tuning (owner, 2026-11-12, CON264): CPUs without AVX2 are
-  out, AVX-512 is never baseline. Windows x64 follows (CON265). No image carries it yet and the before and
-  after measurement is open: [`amd64-x86-64-v3-baseline.md`](amd64-x86-64-v3-baseline.md).
+  out, AVX-512 is never baseline. Windows x64 follows (CON265). The Linux images carry it; the Windows
+  image and the before and after measurement are open: [`amd64-x86-64-v3-baseline.md`](amd64-x86-64-v3-baseline.md).
 - riscv64 uses the distro CMake 4.2.3.
 - riscv64's GStreamer runs on Ubuntu's GLib: `yield_older_prefix_glib` drops the prefix's GLib when it is
   older than the distro's (2.86.3 vs 2.88.0), which GTK 4 4.22.4 and PyGObject need, as amd64 and arm64
@@ -148,7 +148,9 @@ These are recorded so nobody files them as gaps:
 - `wasm-bindgen-cli` is installed at lane time, because its version must match the
   consumer's own `Cargo.lock`. `cxxbridge` is baked into `:winamd64` at
   `CXXBRIDGE_CMD_VERSION`, the `cxx` OxidANT locks, which its consumers follow (CON145);
-  `:latest` still installs it at lane time until a Linux chain carries it.
+  `:latest` builds it from source at that pin.
+- riscv64 builds its own `slangc`. Slang has no riscv64 release.
+- Playwright's WebKit is not shipped. It needs the distro GStreamer, which the image purges.
 - `:latest` is not pinned by digest.
 - No GPU inside a Windows container.
 - There is no ATL in the VS Build Tools. It affects only this hub's own builds.

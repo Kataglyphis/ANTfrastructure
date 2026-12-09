@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 
 ARG BASE_IMAGE=local/kataglyphis:base
 FROM ${BASE_IMAGE}
@@ -7,7 +7,7 @@ SHELL ["bash", "-lc"]
 
 # Heavy RUNs bind-mount only their entrypoint's source closure: mount content is in the cache key.
 
-ARG LLVM_RELEASE=23.1.5
+ARG LLVM_RELEASE=23.1.7
 ARG GCC_VERSION=16.2.0
 ARG TARGETARCH
 ARG TARGETPLATFORM

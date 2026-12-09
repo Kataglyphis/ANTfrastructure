@@ -19,6 +19,9 @@ cross_stage_is_per_arch() { stage_enabled "$1"; }
 cross_stage_tag() { printf 'repo:cross-%s-%s' "$1" "$2"; }
 cross_stage_pin_varname() { printf '%s_PIN' "${1^^}"; }
 arch_list_to_words() { printf '%s\n' amd64 arm64; }
+# No stage is arch-restricted in this fixture; the riscv64 edge is tested in test-stage-defs.sh.
+cross_stage_applies() { return 0; }
+cross_stage_applicable_arches() { arch_list_to_words "${2:-}"; }
 _chain_status_emit() { printf '%s=%s\n' "$1" "$2" >> "${W}/status"; }
 _disk_guard_free_gb() { cat "${W}/free" 2>/dev/null || echo 500; }
 _disk_guard_positive_integer() { return 0; }

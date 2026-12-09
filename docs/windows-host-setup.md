@@ -59,7 +59,7 @@ Phases:
 > steps are done (A1 Stevedore+reboot, A2 docker-users + a new shell, A3
 > services, B0 SSH/B1 Git + repo), a single elevated run of
 > `windows\scripts\host\Install-NewHost.ps1` does the *entire* scriptable half — CNI
-> `.conflist` authored from the **live** `vEthernet (nat)` subnet (magic
+> `.conflist` authored from the live `vEthernet (nat)` subnet (magic
 > constants removed: it derives `network/prefix` + gateway at runtime), then
 > `Set-ContainerdConfig.ps1` (debug flags, teardown env var, Defender
 > exclusions, `.conf` derive), `Set-BuildkitdGcpolicy.ps1` + the step-log
@@ -174,7 +174,7 @@ Verify: `& "$env:ProgramFiles\Stevedore\bin\docker.exe" info` succeeds.
 ### A5. CNI nat conf (required — RUN steps have NO network without it)
 
 `nat.exe` already ships in `C:\Program Files\containerd\cni\bin`; only the
-conf is missing on a fresh host. Install it as a **`.conflist`** (plugin-list
+conf is missing on a fresh host. Install it as a `.conflist` (plugin-list
 form), NOT a bare `.conf` — see the format note below — using the live
 adapter's subnet (derived below, as in
 [`windows-build-lanes.md`](windows-build-lanes.md) § Getting it going, step 2). The
@@ -210,10 +210,6 @@ automatically; to do it by hand:
 $n = Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -eq 'vEthernet (nat)' }
 $n.IPAddress, $n.PrefixLength     # adapter IP + prefix -> GW + subnet (e.g. 172.21.32.1 / 20 -> subnet 172.21.32.0/20)
 ```
-
-The `ipam.subnet`/`GW` MUST match that live `vEthernet (nat)` adapter
-(`ipconfig`), and dockerd restarts can silently re-create that network on a
-new subnet (the driver's preflight fail-fasts on drift with the exact fix).
 
 **Install BOTH forms — conf AND conflist (corrected 2026-08-07, same day, after
 the conflist-only state cost a launched chain).** One network, two files: the

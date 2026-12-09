@@ -4,7 +4,7 @@
 
 <#
 .SYNOPSIS
-    rocm image: the chain ORT carries its in-tree WebGPU EP exactly when the spike ran, in the base python and the app venv.
+    rocm image: the chain ORT carries the WebGPU static plugin exactly when the spike ran, in the base python and the app venv.
 .DESCRIPTION
     GPU-less: providers, a WebGPU session and a GenAI model that may fail only for want of an adapter, DXC bytes and loads.
     NOT covered: a WebGPU kernel running. Built by Build-OnnxFromSource.ps1; docs/windows-rocm.md § ONNX Runtime WebGPU EP.

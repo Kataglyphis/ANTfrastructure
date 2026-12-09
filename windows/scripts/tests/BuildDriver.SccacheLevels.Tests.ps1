@@ -34,6 +34,26 @@ Describe 'Get-BkSccacheConfig' {
         }
     }
 
+    It 'hands the S3 opt-out to every RUN as a secret, with the level it relaxes' {
+        Invoke-WithEnv $script:keyEnv {
+            $c = Get-BkSccacheConfig -WebdavEndpoint 'http://h:5000' -S3Endpoint 'http://10.255.255.26:3900' -S3Bucket 'sccache' -S3Enforce '0'
+            Assert-Equal 'webdav,s3' ($c.Levels -join ',') 'the opt-out keeps the level, it only relaxes the check'
+            Assert-True ((Get-SecretId $c) -contains 'kataglyphis_sccache_s3_enforce')
+            Assert-Equal '0' $c.SecretEnv['KATAGLYPHIS_BK_KATAGLYPHIS_SCCACHE_S3_ENFORCE']
+            Assert-False (($c.Secrets -join ' ').Contains('=0')) 'no argument carries the value'
+        }
+    }
+
+    It 'passes no opt-out without the S3 level, and none when the host sets none' {
+        Invoke-WithEnv $script:keyEnv {
+            $webdav = Get-BkSccacheConfig -WebdavEndpoint 'http://h:5000' -S3Enforce '0'
+            Assert-False ((Get-SecretId $webdav) -contains 'kataglyphis_sccache_s3_enforce')
+            $unset = Get-BkSccacheConfig -WebdavEndpoint 'http://h:5000' -S3Endpoint 'http://10.255.255.26:3900' -S3Bucket 'sccache'
+            Assert-False ((Get-SecretId $unset) -contains 'kataglyphis_sccache_s3_enforce')
+            Assert-Null $unset.SecretEnv['KATAGLYPHIS_BK_KATAGLYPHIS_SCCACHE_S3_ENFORCE'] 'a stale opt-out from an earlier run in the session is cleared'
+        }
+    }
+
     It 'asks for TLS on an https endpoint' {
         Invoke-WithEnv $script:keyEnv {
             Assert-Equal 'true' (Get-BkSccacheConfig -WebdavEndpoint 'http://h:5000' -S3Endpoint 'https://s3.example.com' -S3Bucket 'b').SecretEnv['KATAGLYPHIS_BK_SCCACHE_S3_USE_SSL']
@@ -115,8 +135,8 @@ Describe 'the sccache stages carry the levels as secrets' {
     }
 
     It 'gives the base''s preseed RUN and the litert wheel''s Bazel cache the WebDAV secret, and the base no ARG for it' {
-        $base = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\Dockerfile.base'))
-        Assert-Match 'RUN --mount=type=secret,id=sccache_webdav_endpoint,env=VULKAN_PRESEED_ENDPOINT `\r?\n\s+& ''C:\\temp\\scripts\\Install-ScoopTools\.ps1''' $base
+        $base = Get-RepoText 'windows\Dockerfile.base'
+        Assert-Match 'RUN --mount=type=secret,id=sccache_webdav_endpoint,env=VULKAN_PRESEED_ENDPOINT `\r?\n(?:\s+--mount=[^\r\n]*`\r?\n)*\s+& ''C:\\temp\\scripts\\Install-ScoopTools\.ps1''' $base
         Assert-False ($base -match '(?m)^ARG VULKAN_PRESEED_ENDPOINT') 'the base records the endpoint again'
         $media = ($script:dockerfiles | Where-Object { $_.Name -eq 'media-builder' }).Text
         Assert-Match 'id=bazel-litertlm-winamd64,sharing=locked `\n\s+--mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT `\n(?:.*`\n)*.*Build-LitertWheelBazel\.ps1' $media

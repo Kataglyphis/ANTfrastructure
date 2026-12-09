@@ -71,9 +71,9 @@ else
     install_target_packages libsvtav1enc-dev || install_target_packages libsvtav1-dev || true
 fi
 
-# Quick Sync's dispatcher exists in Ubuntu for amd64 only; the image gate fails an amd64 FFmpeg built without it.
-if [ "$(cross_target_arch)" = "amd64" ]; then
-    install_optional_target_packages libvpl-dev
+# The TBB /opt/openvino was built against; FFmpeg's libopenvino check links through it.
+if [ "$(cross_target_arch)" = amd64 ]; then
+    install_target_packages libtbb-dev
 fi
 
 if [ "${#optional_cross_target_packages[@]}" -gt 0 ]; then
@@ -130,7 +130,7 @@ _ffmpeg_ensure_vidstab_linkable
 
 if [ "${ENABLE_NVIDIA:-false}" = "true" ]; then
     echo "Installing nv-codec-headers for FFmpeg NVIDIA acceleration..."
-    nv_codec_ref="${NV_CODEC_HEADERS_REF:-n13.1.15.0}"
+    nv_codec_ref="${NV_CODEC_HEADERS_REF:?ffmpeg install-deps.sh: NV_CODEC_HEADERS_REF unset}"
     # Fall back to the GitHub mirror when videolan is unreachable.
     git clone --branch "${nv_codec_ref}" --depth 1 https://git.videolan.org/git/ffmpeg/nv-codec-headers.git /tmp/nv-codec-headers \
       || { rm -rf /tmp/nv-codec-headers

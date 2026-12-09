@@ -181,7 +181,7 @@ ensure_appimagetool() {
 
     local arch asset url tmpfile sha256 version
     # A versioned tag, never `continuous`, which re-uploads assets in place; bump the version and all four SHAs together.
-    version="${APPIMAGETOOL_VERSION:-1.9.1}"
+    version="${APPIMAGETOOL_VERSION:?packaging-deps.sh: APPIMAGETOOL_VERSION unset}"
     arch="$(uname -m)"
     case "$arch" in
         x86_64|amd64)
@@ -303,10 +303,11 @@ install_flatpak_runtime() {
             ;;
     esac
 
-    local runtime_version="${FLATPAK_RUNTIME_VERSION:-26.08}"
+    local runtime_version="${FLATPAK_RUNTIME_VERSION:?packaging-deps.sh: FLATPAK_RUNTIME_VERSION unset}"
 
     info "Adding Flathub repository (if not present)"
-    if ! flatpak remote-list | grep -q flathub; then
+    local remotes
+    if ! { remotes="$(flatpak remote-list)" && grep -q flathub <<<"${remotes}"; }; then
         try_or_sudo flatpak remote-add --if-not-exists flathub \
             https://dl.flathub.org/repo/flathub.flatpakrepo
     fi

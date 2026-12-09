@@ -39,13 +39,13 @@ _vc_elf_machine_header() {
 }
 
 _vc_elf_header_matches() {
-  echo "$1" | grep -qi "$2"
+  grep -qi "$2" <<<"$1"
 }
 
 _vc_gcc_version_matches() {
   local -n _vc_version_result="$2"
   _vc_version_result="$("$1" --version 2>/dev/null | head -1 || true)"
-  echo "${_vc_version_result}" | grep -q "${GCC_VERSION:-16.2.0}"
+  grep -q "${GCC_VERSION:-16.2.0}" <<<"${_vc_version_result}"
 }
 
 _artifact_source_check_host_gcc() {
@@ -91,7 +91,7 @@ _artifact_source_check_cross_compilers() {
     if [ -x "${cross_gcc}" ]; then
       if [ "${target_arch}" = "amd64" ]; then
         cross_ver="$("${cross_gcc}" --version 2>/dev/null | head -1 || true)"
-        if echo "${cross_ver}" | grep -q "${GCC_VERSION:-16.2.0}"; then
+        if grep -q "${GCC_VERSION:-16.2.0}" <<<"${cross_ver}"; then
           echo "OK: cross ${cross_gcc} reports ${cross_ver}"
         else
           validate_fail "cross-gcc-${cross_arch}" "${cross_gcc} --version: ${cross_ver:-MISSING}"
@@ -173,7 +173,7 @@ _artifact_source_check_llvm() {
   if [ -x "${llvm_target}" ]; then
     local clang_ver
     clang_ver="$(_vc_clang_embedded_version "${llvm_target}")"
-    if printf '%s' "${clang_ver}" | grep -qxF "${LLVM_RELEASE:?LLVM_RELEASE must be set (versions.env)}"; then
+    if grep -qxF "${LLVM_RELEASE:?LLVM_RELEASE must be set (versions.env)}" <<<"${clang_ver}"; then
       echo "OK: target clang ${llvm_target} reports ${clang_ver}"
     else
       # A cross-built clang cannot run here and has no DEB metadata, so check its ELF arch.
@@ -281,7 +281,7 @@ _cc_target_dumpmachine() {
   fi
 
   if [ -n "${expected_pattern}" ]; then
-    if ! echo "${cc_dump}" | grep -q "^${expected_pattern}"; then
+    if ! grep -q "^${expected_pattern}" <<<"${cc_dump}"; then
       _cc_target_failure cc-arch \
         "/usr/bin/cc (${cc_path}) dumpmachine '${cc_dump}' != expected ${expected_pattern} for ${target_arch}" \
         "/usr/bin/cc dumpmachine '${cc_dump}' does not match target arch ${target_arch}"
@@ -422,7 +422,7 @@ _smoke_compiler_versions() {
   local gcc_ver_out clang_ver_out
   # GCC version
   gcc_ver_out="$(gcc --version 2>/dev/null | head -1 || true)"
-  if echo "${gcc_ver_out}" | grep -q "${gcc_ver}"; then
+  if grep -q "${gcc_ver}" <<<"${gcc_ver_out}"; then
     echo "SMOKE OK: gcc reports ${gcc_ver_out}"
   else
     validate_fail "gcc-version" "gcc --version: ${gcc_ver_out:-MISSING} (expected ${gcc_ver})"
@@ -432,7 +432,7 @@ _smoke_compiler_versions() {
   local _clang_real
   _clang_real="$(readlink -f "$(command -v clang 2>/dev/null)" 2>/dev/null || true)"
   clang_ver_out="$(_vc_clang_embedded_version "${_clang_real}")"
-  if printf '%s' "${clang_ver_out}" | grep -qxF "${llvm_ver}"; then
+  if grep -qxF "${llvm_ver}" <<<"${clang_ver_out}"; then
     echo "SMOKE OK: clang reports ${clang_ver_out}"
   else
     validate_fail "clang-version" "clang --version: ${clang_ver_out:-MISSING} (expected ${llvm_ver})"
@@ -460,7 +460,7 @@ _smoke_compiler_signatures() {
     while IFS= read -r lib; do
       [ -f "${lib}" ] || continue
       comment="$(readelf -p .comment "${lib}" 2>/dev/null || true)"
-      if echo "${comment}" | grep -q "${pattern}"; then
+      if grep -q "${pattern}" <<<"${comment}"; then
         echo "SMOKE OK: ${lib} compiled with ${compiler} ${version}"
         return 0
       fi
@@ -535,9 +535,9 @@ _smoke_optimization_level() {
     echo "SMOKE NOTE: could not read CPython OPT from sysconfig"
     return 0
   fi
-  if echo "${opt_str}" | grep -q -- '-O0'; then
+  if grep -q -- '-O0' <<<"${opt_str}"; then
     validate_fail "opt-level" "CPython OPT contains -O0 (unoptimized): ${opt_str}"
-  elif ! echo "${opt_str}" | grep -q -- '-O[1-3]'; then
+  elif ! grep -q -- '-O[1-3]' <<<"${opt_str}"; then
     validate_fail "opt-level" "CPython OPT has no -O flag at all: ${opt_str}"
   else
     echo "SMOKE OK: CPython OPT = ${opt_str}"

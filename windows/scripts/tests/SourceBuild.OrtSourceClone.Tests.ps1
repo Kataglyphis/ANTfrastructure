@@ -47,6 +47,49 @@ Describe 'Pinned ONNX source clone' {
             Assert-OrtSourceFixtureCheckout -Fixture $fixture -Shallow
         }
     }
+    It 'tries each fallback in order and takes the first that serves the pinned commit' {
+        Invoke-OrtSourceVariantFixture -IncludePinnedOnly {
+            param($fixture)
+            $fixture.Options.RepoUrl = Join-Path $fixture.Directory 'missing primary'
+            $fixture.Options.FallbackRepoUrl = @((Join-Path $fixture.Directory 'missing mirror'), $fixture.Repo)
+            Assert-Equal $true (Invoke-OrtFixtureClone -Fixture $fixture) 'the fork after a missing mirror recovers the commit'
+            Assert-OrtSourceFixtureCheckout -Fixture $fixture -Shallow
+        }
+    }
+    It 'puts the tool-pins.env mirror before each fork and refuses a build without it' {
+        $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux/scripts/01-core/tool-pins.env')
+        $cases = @(
+            @{ Name = 'onnxruntime'; Key = 'ONNXRUNTIME_MIRROR_REPO'; Fork = 'https://github.com/ROCm/onnxruntime.git' },
+            @{ Name = 'onnxruntime-genai'; Key = 'ONNXRUNTIME_GENAI_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-genai.git' },
+            @{ Name = 'onnxruntime-extensions'; Key = 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'; Fork = 'https://github.com/CodeLinaro/onnxruntime-extensions.git' }
+        )
+        foreach ($case in $cases) {
+            Assert-Match "^https://github\.com/Kataglyphis/$($case.Name)\.git$" $pins[$case.Key] "$($case.Key) names our mirror"
+            $urls = Invoke-WithEnv @{ $case.Key = $pins[$case.Key] } { Get-OrtSourceFallbackRepoUrl -Name $case.Name }.GetNewClosure()
+            Assert-Equal "$($pins[$case.Key]) $($case.Fork)" (@($urls) -join ' ') "$($case.Name): mirror first, fork kept"
+            Invoke-WithEnv @{ $case.Key = $null } {
+                Assert-Throws { Get-OrtSourceFallbackRepoUrl -Name $case.Name } -MessagePattern "$($case.Key) is unset"
+            }.GetNewClosure()
+        }
+    }
+    It 'forwards each mirror key from tool-pins.env to the stage that clones it' {
+        $root = Get-RepoRoot
+        $driver = Get-Content -LiteralPath (Join-Path $root 'windows/Build-Buildkit.ps1') -Raw
+        Assert-Match "-Target 'media-core-built-onnx'[^\n]*-Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'" $driver 'ORT and its QNN core clone'
+        Assert-Match "-Target 'media-core-built' [^\n]*-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'" $driver 'GenAI and extensions clones'
+        $genaiBuild = Get-Content -LiteralPath (Join-Path $root 'windows/scripts/build/Build-OnnxGenaiFromSource.ps1') -Raw
+        Assert-Match "onnxruntime-extensions\.git' -FallbackRepoUrl \(Get-OrtSourceFallbackRepoUrl -Name onnxruntime-extensions\)" $genaiBuild 'extensions clone tries our mirror'
+        $declared = Get-TestDockerfileStageFacts -Path (Join-Path $root 'windows/Dockerfile.media-builder')
+        $forwarded = [regex]::Matches($driver, "-Target '(?<stage>[^']+)'[^\n]*?-Name (?<keys>'[A-Z0-9_]+'(?:, '[A-Z0-9_]+')*)")
+        $checked = foreach ($stage in $forwarded) {
+            foreach ($key in [regex]::Matches($stage.Groups['keys'].Value, '[A-Z0-9_]+_MIRROR_REPO').Value) {
+                Assert-Equal 1 @($declared[$stage.Groups['stage'].Value].Args | Where-Object { $_ -ceq $key }).Count "$($stage.Groups['stage'].Value) declares $key for its clone"
+                $key
+            }
+        }
+        $mirrors = (ConvertFrom-VersionsEnv -Path (Join-Path $root 'linux/scripts/01-core/tool-pins.env')).Keys | Where-Object { $_ -like '*_MIRROR_REPO' }
+        Assert-Equal ((@($mirrors) | Sort-Object) -join ',') ((@($checked) | Sort-Object) -join ',') 'every tool-pins.env mirror reaches a stage that declares it'
+    }
     It 'retains three primary attempts before using the pinned fallback' {
         Invoke-OrtSourceFixture {
             param($fixture)
@@ -55,8 +98,9 @@ Describe 'Pinned ONNX source clone' {
             $cloneArguments.RepoUrl = Join-Path $fixture.Directory 'missing primary'
             $warnings = @()
             $null = Invoke-OrtSourceClone @cloneArguments -WarningVariable warnings 3>$null
-            Assert-Equal 3 $warnings.Count 'two retry diagnostics and the final bounded-fallback diagnostic'
-            Assert-Match 'after 3 attempts' $warnings[-1].ToString() 'original primary failure retained'
+            Assert-Equal 4 $warnings.Count 'two retry diagnostics, the primary failure and the one fallback fetch'
+            Assert-Match 'after 3 attempts' $warnings[2].ToString() 'original primary failure retained'
+            Assert-Match ([regex]::Escape($fixture.Repo)) $warnings[3].ToString() 'the fallback that was tried is named'
         }
     }
     It 'refuses invalid commit, release and version-file selectors before changing an existing destination' {
@@ -122,7 +166,7 @@ Describe 'Pinned ONNX source clone' {
     }
     It 'checks each original source unconditionally before its own patch entry point' {
         $genai = 'Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxGenAiVersion -ExpectedCommit $env:ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT' +
-            ' -RepoUrl ''https://github.com/microsoft/onnxruntime-genai.git'' -FallbackRepoUrl ''https://github.com/CodeLinaro/onnxruntime-genai.git'' -VersionFile ''VERSION_INFO'''
+            ' -RepoUrl ''https://github.com/microsoft/onnxruntime-genai.git'' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-genai) -VersionFile ''VERSION_INFO'''
         $scripts = @(
             @{ Path = 'windows/scripts/build/Build-OnnxFromSource.ps1'; Patch = 'Invoke-OrtSourcePatches'
                 Clone = 'Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxVersion -ExpectedCommit $env:ONNXRUNTIME_WINDOWS_SOURCE_COMMIT' },

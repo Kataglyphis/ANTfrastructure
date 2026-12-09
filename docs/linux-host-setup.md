@@ -151,6 +151,19 @@ The kernel side stays the in-tree or DKMS `amdgpu`; TheRock's repo ships no driv
 Then follow [`gpu-artifact-receipts.md` § On Linux](gpu-artifact-receipts.md#on-linux) for `gh`,
 the clones and the four package scripts.
 
+### A5. Intel
+
+The amd64 image build installs Intel's free GPU user space: the VA driver, the Quick Sync runtime and the OpenCL ICD. The list is in [Intel GPU user space](linux-accelerator-images.md#intel-gpu-user-space). The image ships user space only, so the host supplies the kernel side.
+
+- GPU driver and firmware: not recorded for an Intel host yet. The probe prints the kernel driver bound to each node.
+- NPU: the host needs the `intel_vpu` driver and its firmware, `intel-fw-npu`. That firmware comes in Intel's `linux-npu-driver` release, and the image leaves it out. Installing it on a host is not written up yet.
+- Device flags: `--device /dev/dri` for the render nodes, `--device /dev/accel` for the NPU.
+- Node modes: a rootless engine needs each render and accel node at mode `0666`. `--group-add` does not reach a rootless engine. Set the mode with a udev rule, as the [AMD section](linux-accelerator-images.md#running-it-on-an-amd-gpu) does, or run rootful.
+- Vulkan: the image ships Intel's Vulkan driver from `mesa-vulkan-drivers`. Not shown yet: a WebGPU session reaching it on Intel hardware.
+- Acceptance: no Intel machine runs in CI, so acceptance is by hand, on the owner's Intel device. The probe has never run on Intel hardware.
+
+Verify: run the probe with `--expect intel`, as in [The Intel probe](linux-accelerator-images.md#the-intel-probe).
+
 ---
 
 ## The prerequisites list AGENTS.md carried
@@ -262,7 +275,7 @@ Each flag answers one failure, in the order they appear:
 [`linux/jetson-webcam/`](../linux/jetson-webcam/README.md) wraps this call
 around a USB-camera detection demo.
 
-The official PyTorch `cu130` wheels warn that they do not support
+The PyTorch CUDA wheels warn that they do not support
 compute capability 8.7 (Orin). A matmul and the elementwise kernels it needed
 still ran correctly, but a kernel that exists only as SASS for other
 architectures will fail. The libraries this repo builds (ORT, OpenCV, TVM)
@@ -809,8 +822,9 @@ This host once carried a test fixture spinning at 100 % for 2.8 days and 24 head
 Chromes holding 22 GB, plus a watcher an agent had detached and another agent had to find in its
 transcript. Each was a child that outlived whatever started it. So:
 
-1. An agent starts a background job as a named user unit, never `setsid nohup … &`. Use `systemd-run
-   --user --unit=<name> -p RuntimeMaxSec=<bound> bash <script>`. Then `systemctl --user list-units
+1. An agent starts a background job as a named user unit, never `setsid nohup … &`. Use
+   `bash linux/scripts/run-user-unit.sh --unit <name> --max <bound> -- bash <script>`. It keeps
+   your PATH. A bare unit starts without the user's tool directory, so preflight lost uv. Then `systemctl --user list-units
    '<prefix>*'` shows what runs, `systemctl --user stop <name>` ends it with every child, and
    nothing outlives its bound. A job meant to outlive the session (a chain, a watcher) says so in
    its handoff, by unit name.

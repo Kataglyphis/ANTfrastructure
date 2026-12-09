@@ -67,22 +67,33 @@ ort_cuda_standard_options_ok() {
   return 0
 }
 
-# ORT's CUDA source fixes; the MIGraphX patches left with the in-tree EP (docs/upstreamable-patches.md entries 24 and 25).
-apply_ort_gpu_source_patches() {
-  local dir="${1:-/opt/scripts/patches/onnxruntime}" patch
-  local applier="${2:-/opt/scripts/core/apply-patch.sh}"
-  local -a patches=(002-cuda-dynamic-sparse-attention-cstdint.patch 003-cuda-standard-sccache.patch)
-  for patch in "${patches[@]}"; do
-    [ -f "${dir}/${patch}" ] || err "ORT patch ${dir}/${patch} not found -- is linux/scripts/patches/onnxruntime bind-mounted into the GPU RUN (Dockerfile.media)?"
+# Usage: <patch dir> <applier> <patch>...; a missing or stale patch fails the build.
+_apply_ort_source_patches() {
+  local dir="$1" applier="$2" patch
+  shift 2
+  for patch in "$@"; do
+    [ -f "${dir}/${patch}" ] || err "ORT patch ${dir}/${patch} not found -- is it bind-mounted into this RUN (Dockerfile.media)?"
     bash "${applier}" "${dir}/${patch}" "${ORT_SRC_DIR}" "ORT ${patch}" \
       || err "ORT patch ${patch} does not apply to ${ORT_SRC_DIR}"
   done
+}
+
+# ORT's CUDA source fixes; the MIGraphX patches left with the in-tree EP (docs/upstreamable-patches.md entries 24 and 25).
+apply_ort_gpu_source_patches() {
+  _apply_ort_source_patches "${1:-/opt/scripts/patches/onnxruntime}" "${2:-/opt/scripts/core/apply-patch.sh}" \
+    002-cuda-dynamic-sparse-attention-cstdint.patch 003-cuda-standard-sccache.patch
   ort_cuda_standard_options_ok "${ORT_SRC_DIR}/cmake/onnxruntime_providers_cuda_plugin.cmake" \
     || err "ORT CUDA plugin standard options are not verified"
 }
 
+# The CPU fixes every arch compiles (docs/upstreamable-patches.md entry 27).
+apply_ort_cpu_source_patches() {
+  _apply_ort_source_patches "${1:-/opt/scripts/patches/onnxruntime}" "${2:-/opt/scripts/core/apply-patch.sh}" \
+    004-mlas-shared-prepack-scales-guard.patch
+}
+
 init_defaults() {
-  ORT_VERSION="${ORT_VERSION:-${ONNXRUNTIME_VERSION:-v1.28.0}}"
+  ORT_VERSION="${ORT_VERSION:-${ONNXRUNTIME_VERSION:?onnxruntime lib/common.sh: ONNXRUNTIME_VERSION unset}}"
   ORT_REPO="${ORT_REPO:-https://github.com/microsoft/onnxruntime.git}"
   ORT_SRC_DIR="${ORT_SRC_DIR:-/opt/onnxruntime}"
 
@@ -100,7 +111,7 @@ init_defaults() {
   BUILD_XNNPACK_EP="${BUILD_XNNPACK_EP:-true}"
 
   BUILD_GENAI="${BUILD_GENAI:-true}"
-  GENAI_VERSION="${GENAI_VERSION:-${ONNXRUNTIME_GENAI_VERSION:-v0.19.0}}"
+  GENAI_VERSION="${GENAI_VERSION:-${ONNXRUNTIME_GENAI_VERSION:?onnxruntime lib/common.sh: ONNXRUNTIME_GENAI_VERSION unset}}"
   GENAI_REPO="${GENAI_REPO:-https://github.com/microsoft/onnxruntime-genai.git}"
   GENAI_SRC_DIR="${GENAI_SRC_DIR:-${ORT_SRC_DIR}-genai}"
   GENAI_BUILD_DIR="${GENAI_BUILD_DIR:-${GENAI_SRC_DIR}/build}"
@@ -698,19 +709,12 @@ _onnx_compiler_cache_launcher() {
   return 0
 }
 
-# ccache cannot wrap either GPU compiler; these launchers must resolve to sccache.
+# The GPU launcher as build.py's define; compiler_cache_gpu_launcher (01-core/common.sh) decides it.
 append_onnx_gpu_cache_args() {
   local -n _onnx_gpu_cache_result="$1"
-  local language="$2" enabled="ENABLE_SCCACHE_$2" launcher
-  local -A compiler=([CUDA]=nvcc [HIP]=HIP)
-  [ "${!enabled:-0}" = 1 ] || return 0
-  _onnx_compiler_cache_launcher launcher
-  case "${launcher}" in
-    *sccache*)
-      info "sccache: wrapping ${compiler[${language}]} via CMAKE_${language}_COMPILER_LAUNCHER (${launcher})"
-      _onnx_gpu_cache_result+=(--cmake_extra_defines "CMAKE_${language}_COMPILER_LAUNCHER=${launcher}") ;;
-    *) warn "sccache unavailable for ${language} caching — building uncached" ;;
-  esac
+  local launcher=''
+  compiler_cache_gpu_launcher launcher "$2"
+  [ -z "${launcher}" ] || _onnx_gpu_cache_result+=(--cmake_extra_defines "CMAKE_$2_COMPILER_LAUNCHER=${launcher}")
 }
 
 append_onnx_ccache_build_args() {

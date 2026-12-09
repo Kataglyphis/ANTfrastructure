@@ -6,8 +6,8 @@ set -euo pipefail
 info() { echo "[INFO] $*"; }
 warn() { echo "[WARN] $*" >&2; }
 
-LITERTJS_VERSION="${LITERTJS_VERSION:-2.5.3}"
-MEDIAPIPE_GENAI_VERSION="${MEDIAPIPE_GENAI_VERSION:-0.10.29}"
+LITERTJS_VERSION="${LITERTJS_VERSION:?install-litert-web.sh: LITERTJS_VERSION unset}"
+MEDIAPIPE_GENAI_VERSION="${MEDIAPIPE_GENAI_VERSION:?install-litert-web.sh: MEDIAPIPE_GENAI_VERSION unset}"
 LITERT_WEB_OUTPUT_DIR="${LITERT_WEB_OUTPUT_DIR:-/usr/local/lib/litert-web}"
 LITERT_LM_WEB_OUTPUT_DIR="${LITERT_LM_WEB_OUTPUT_DIR:-/usr/local/lib/litert-lm-web}"
 REGISTRY="${NPM_REGISTRY:-https://registry.npmjs.org}"

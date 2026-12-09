@@ -5,10 +5,10 @@ _STAGE_DEFS_SH_LOADED=1
 
 # Stage order; runtime is a sentinel (no Dockerfile, tag or pin) delegated to build-runtime-manifest.sh.
 # shellcheck disable=SC2034
-CROSS_STAGE_ORDER=(base compiler sdk media android runtime)
+CROSS_STAGE_ORDER=(base compiler sdk flutter media android runtime)
 
 # Built once per target arch on CROSS_BUILD_PLATFORM with cross-compilers.
-CROSS_PER_ARCH_STAGES=(sdk media android)
+CROSS_PER_ARCH_STAGES=(sdk flutter media android)
 
 # A GPU variant inserts a gpu stage after sdk; decided at source time, so it is an environment knob only.
 CROSS_GPU_VARIANT="$(cross_variant)" || return 1
@@ -114,6 +114,7 @@ declare -A CROSS_STAGE_DOCKERFILE=(
   [base]="linux/Dockerfile.base"
   [compiler]="linux/Dockerfile.toolchain"
   [sdk]="linux/Dockerfile.sdk"
+  [flutter]="linux/Dockerfile.flutter"
   [media]="linux/Dockerfile.media"
   [android]="linux/Dockerfile.android"
   [runtime]=""   # delegates to build-runtime-manifest.sh, not a single Dockerfile
@@ -122,6 +123,7 @@ declare -A CROSS_STAGE_DOCKERFILE=(
 declare -A CROSS_STAGE_PARENT_MAP=(
   [compiler]="base"
   [sdk]="compiler"
+  [flutter]="sdk"
   [media]="sdk"
   [android]="media"
   [runtime]="android"
@@ -131,15 +133,23 @@ declare -A CROSS_STAGE_PIN_VARNAME_MAP=(
   [base]="BASE_PIN"
   [compiler]="COMPILER_PIN"
   [sdk]="SDK_PIN"
+  [flutter]="FLUTTER_PIN"
   [media]="MEDIA_PIN"
   [android]="ANDROID_PIN"
 )
+# A stage with no entry runs on every arch; flutter is riscv64's engine.
+declare -A CROSS_STAGE_ARCHES=(
+  [flutter]="riscv64"
+)
+# Per-arch parent edges: none. Every arch keeps sdk as media's parent; flutter stands beside media on riscv64.
+declare -A CROSS_STAGE_PARENT_ARCH_MAP=()
 # The variant's gpu stage: its Dockerfile, its edges, its pin.
 case "${CROSS_GPU_VARIANT}" in
   nvidia) CROSS_STAGE_DOCKERFILE[gpu]="linux/Dockerfile.nvidia" ;;
   rocm)   CROSS_STAGE_DOCKERFILE[gpu]="linux/Dockerfile.amd" ;;
 esac
 if [ -n "${CROSS_GPU_VARIANT}" ]; then
+  CROSS_STAGE_PARENT_ARCH_MAP=()
   CROSS_STAGE_PARENT_MAP[gpu]="sdk"
   CROSS_STAGE_PARENT_MAP[media]="gpu"
   CROSS_STAGE_PIN_VARNAME_MAP[gpu]="GPU_PIN"
@@ -151,9 +161,14 @@ cross_stage_dockerfile() {
   printf '%s' "${CROSS_STAGE_DOCKERFILE[$1]}"
 }
 
-# Parent stage; empty for base.
+# Parent stage; empty for base. An <arch> picks its per-arch edge (riscv64's media sits on flutter).
 cross_stage_parent() {
-  printf '%s' "${CROSS_STAGE_PARENT_MAP[$1]:-}"
+  local stage="$1" arch="${2:-}"
+  if [ -n "${arch}" ] && [ -n "${CROSS_STAGE_PARENT_ARCH_MAP[${arch}/${stage}]+set}" ]; then
+    printf '%s' "${CROSS_STAGE_PARENT_ARCH_MAP[${arch}/${stage}]}"
+    return 0
+  fi
+  printf '%s' "${CROSS_STAGE_PARENT_MAP[${stage}]:-}"
 }
 
 cross_stage_is_per_arch() {
@@ -165,6 +180,26 @@ cross_stage_is_per_arch() {
   return 1
 }
 
+# True when <stage> runs on <arch>; a stage with no CROSS_STAGE_ARCHES entry runs on every arch.
+cross_stage_applies() {
+  local stage="$1" arch="${2:-}" a
+  [ -n "${CROSS_STAGE_ARCHES[${stage}]+set}" ] || return 0
+  for a in ${CROSS_STAGE_ARCHES[${stage}]}; do
+    [ "${a}" = "${arch}" ] && return 0
+  done
+  return 1
+}
+
+# The arches of <arches_csv> that <stage> runs on, space-separated.
+cross_stage_applicable_arches() {
+  local stage="$1" a out=""
+  for a in $(arch_list_to_words "${2:-}"); do
+    cross_stage_applies "${stage}" "${a}" || continue
+    out="${out:+${out} }${a}"
+  done
+  printf '%s' "${out}"
+}
+
 # Per-arch stages need the arch argument; shared ones ignore it.
 cross_stage_tag() {
   local stage="$1" arch="${2:-}"
@@ -172,6 +207,7 @@ cross_stage_tag() {
     base)      cross_base_tag ;;
     compiler)  cross_compiler_tag ;;
     sdk)       cross_sdk_tag "${arch}" ;;
+    flutter)   cross_stage_applies flutter "${arch}" || return 1; cross_flutter_tag "${arch}" ;;
     gpu)       [ -n "${CROSS_GPU_VARIANT}" ] || return 1; cross_gpu_tag "${arch}" ;;
     media)     cross_media_tag "${arch}" ;;
     android)   cross_android_tag "${arch}" ;;
@@ -239,6 +275,11 @@ cross_stage_build_args() {
       # VULKAN_VERSION is auto-forwarded with every non-noforward versions.env variable.
       append_cross_per_arch_build_args _csba_out "${arch}"
       ;;
+    flutter)
+      append_cross_per_arch_build_args _csba_out "${arch}"
+      # noforward pins never reach a build arg on their own; the riscv64 engine build reads this one.
+      append_optional_build_arg _csba_out FLUTTER_RISCV64_MAIN_COMMIT "${FLUTTER_RISCV64_MAIN_COMMIT:-}"
+      ;;
     gpu)
       append_cross_per_arch_build_args _csba_out "${arch}"
       # Dockerfile.nvidia's knobs (Dockerfile.amd has none beyond the pins).
@@ -291,28 +332,29 @@ cross_stage_init_pins() {
   done
 }
 
-# Graph self-check: known parents, non-empty tags, no cycles; errors go to stderr.
-cross_stage_validate_graph() {
-  local stage parent ok=0
-  local -A seen=()
-
+# Membership by loop, so an empty name is simply absent from the chain.
+_cross_stage_in_chain() {
+  local stage
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
-    seen["${stage}"]=1
+    if [ "${stage}" = "$1" ]; then return 0; fi
   done
+  return 1
+}
 
+# Each stage's parent names a stage of the chain, and each stage has a non-empty tag.
+_cross_stage_check_stages() {
+  local stage parent probe_arch test_tag ok=0
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
     [ "${stage}" = "runtime" ] && continue  # runtime is a sentinel
-
     parent="$(cross_stage_parent "${stage}")"
-
-    if [ -n "${parent}" ] && [ -z "${seen[${parent}]:-}" ]; then
+    if [ -n "${parent}" ] && ! _cross_stage_in_chain "${parent}"; then
       printf '[ERROR] Stage "%s" references unknown parent "%s"\n' "${stage}" "${parent}" >&2
       ok=1
     fi
-
-    local test_tag
+    probe_arch="testarch"
+    if [ -n "${CROSS_STAGE_ARCHES[${stage}]+set}" ]; then probe_arch="${CROSS_STAGE_ARCHES[${stage}]%% *}"; fi
     if cross_stage_is_per_arch "${stage}"; then
-      test_tag="$(cross_stage_tag "${stage}" "testarch" 2>/dev/null || true)"
+      test_tag="$(cross_stage_tag "${stage}" "${probe_arch}" 2>/dev/null || true)"
     else
       test_tag="$(cross_stage_tag "${stage}" 2>/dev/null || true)"
     fi
@@ -321,12 +363,28 @@ cross_stage_validate_graph() {
       ok=1
     fi
   done
+  return "${ok}"
+}
 
-  # Cycle check: a parent walk longer than the stage list must loop.
+# A per-arch parent edge must name stages of this chain.
+_cross_stage_check_arch_edges() {
+  local key ok=0
+  for key in "${!CROSS_STAGE_PARENT_ARCH_MAP[@]}"; do
+    if ! _cross_stage_in_chain "${CROSS_STAGE_PARENT_ARCH_MAP[${key}]}" || ! _cross_stage_in_chain "${key#*/}"; then
+      printf '[ERROR] Per-arch parent edge "%s" names a stage outside the chain\n' "${key}" >&2
+      ok=1
+    fi
+  done
+  return "${ok}"
+}
+
+# A parent walk longer than the stage list must loop.
+_cross_stage_check_cycles() {
+  local stage current depth ok=0
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
     [ "${stage}" = "runtime" ] && continue
-    local current="${stage}"
-    local depth=0
+    current="${stage}"
+    depth=0
     while [ -n "${current}" ]; do
       current="$(cross_stage_parent "${current}")"
       if [ -z "${current}" ]; then
@@ -340,7 +398,15 @@ cross_stage_validate_graph() {
       fi
     done
   done
+  return "${ok}"
+}
 
+# Graph self-check: known parents, non-empty tags, no cycles; errors go to stderr.
+cross_stage_validate_graph() {
+  local ok=0
+  _cross_stage_check_stages || ok=1
+  _cross_stage_check_arch_edges || ok=1
+  _cross_stage_check_cycles || ok=1
   return "${ok}"
 }
 
@@ -349,10 +415,10 @@ cross_stage_ensure_parent_available() {
   local stage="$1" arches_csv="$2"
   local parent arch parent_tag
 
-  parent="$(cross_stage_parent "${stage}")"
-  [ -z "${parent}" ] && return 0
+  [ -z "$(cross_stage_parent "${stage}")" ] && return 0
 
   for arch in $(arch_list_to_words "${arches_csv}"); do
+    parent="$(cross_stage_parent "${stage}" "${arch}")"
     parent_tag="$(cross_stage_tag "${parent}" "${arch}")"
     [ -z "${parent_tag}" ] && { warn "No tag for parent stage '${parent}' arch ${arch}"; continue; }
 

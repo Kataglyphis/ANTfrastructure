@@ -87,13 +87,13 @@ function(kataglyphis_register_gtest_target test_target)
   if(WIN32)
     # The loader searches PATH; the ASan runtime DLLs ship next to clang-cl.exe.
     get_filename_component(_kataglyphis_compiler_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
-    # Not ENVIRONMENT "PATH=a;b": CMake splits that value at its own semicolons and keeps only PATH=a.
+    # One entry a directory: ENVIRONMENT's "PATH=a;b" splits at its own semicolons and leaves PATH=a alone.
     set_property(
       TEST ${test_target}
       PROPERTY ENVIRONMENT_MODIFICATION
+               "PATH=path_list_prepend:${_kataglyphis_compiler_dir}"
                "PATH=path_list_prepend:${CMAKE_BINARY_DIR}/lib"
                "PATH=path_list_prepend:${CMAKE_BINARY_DIR}/bin"
-               "PATH=path_list_prepend:$<TARGET_FILE_DIR:${test_target}>"
-               "PATH=path_list_append:${_kataglyphis_compiler_dir}")
+               "PATH=path_list_prepend:$<TARGET_FILE_DIR:${test_target}>")
   endif()
 endfunction()

@@ -460,12 +460,12 @@ Every check with a script is runnable standalone (same command); `crlf-guard`
 and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
 whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 22 fast slugs in
-`_FAST_SLUGS` (`:107-110`), 6.4 s combined — and then three blocks scoped to the
+`_FAST_SLUGS` (`:151-154`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:121-138`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`:165-182`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
-target is staged — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
+find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
 it prints `SAMPLED n of m` whenever it cut, because a green hook must not imply
 coverage it did not pay for. Measured end to end 2026-09-04: **8.0 s** for a
 one-file commit (no sampling — all 5 matched entries ran) and **27.2 s** for the
@@ -503,36 +503,20 @@ These validate a built/pulled image and also run during the build to fail fast:
   numpy/torch/torchvision/PIL/cv2/contourpy (+ torch↔numpy ABI bridge) from
   `/opt/venv` (class 5). Wired into the `wrapper-smoke` target's smoke set (`validate-compilers.sh`, `smoke-media.sh`, `smoke-torch-venv.sh`, `smoke-cross-all-arches.sh`); skips cleanly if no venv.
   Run standalone: `VENV=/opt/venv smoke-torch-venv.sh`.
+- **GStreamer `onnxinference` frames** — `06-packaging/smoke-onnxinference.sh`.
+  It checks that the `onnx` plugin loads and the element registers.
+  Then real frames run through a CPU pipeline over a tiny model.
+  No build stage runs it yet. Run it against an image:
+  `nerdctl run --rm --pull never -v <repo>/linux/scripts/06-packaging:/smoke:ro <image> bash /smoke/smoke-onnxinference.sh`.
+  It does not cover GPU execution providers or a consumer's own model.
 - **Runtime-image boot + functional smoke** — `06-packaging/smoke-runtime-image.sh
   <image> <arch>`, run per-arch by `build-runtime-manifest.sh` against the freshly
   built wrapper. Boots the actual published image and, under **binfmt/qemu for the
   cross arches**, runs real workloads *on-target*:
   - ML imports (`onnxruntime`, `numpy`, `torch`) + `ffmpeg -version` (pipefail-guarded
     so a missing `.so` can't pass silently); torch-less sentinel flagged.
-  - **ML version-pin assertion** (fail) — not just *importable* but the *correct
-    versions*. Delegates to `smoke-torch-venv.sh` (assert-only). Two authorities,
-    but since GENAI-DRIFT (2026-08-23) they are **no longer unioned** — whichever
-    one OWNS the package decides (`smoke-torch-venv.sh` `assert_pinned_versions`,
-    implemented as `allowed = pin_set(build_pin) if build_pin else set(from_lock)`). A
-    versions.env **build pin** wins outright for everything we build or
-    force-reinstall from a **local wheel** (riscv64 torch/vision, the source-built
-    onnxruntime, ai-edge-litert, onnxruntime-genai) on every arch that builds it;
-    the lock's opinion is printed (`[uv.lock says …; build pin wins]`) but not
-    accepted. uv.lock governs only what uv resolves and we do not build
-    (numpy/pillow/contourpy + the amd64/arm64 torch/vision/onnx wheels when
-    unpinned). The comparison uses each module's `__version__`, which for the
-    source-built onnxruntime intentionally differs from its pip dist metadata —
-    the build pin (`ONNXRUNTIME_VERSION` in `versions.env`) is what governs. The
-    old union is exactly how arm64 shipped onnxruntime-genai 0.14.0 (from the
-    lock) against a `v0.15.2` build pin and still printed OK. One carve-out
-    mechanism survives: `KNOWN_DRIFT` in `smoke-torch-venv.sh` holds dated, exact
-    `(dist, arch, installed, expected)` quadruples (with a reason), each printed as
-    a loud `!!` and counted in the summary; anything that is not such a quadruple
-    still FAILS, and a new version on either side re-arms the assert by itself. The
-    list is empty on 2026-09-25.
-    Also checks the `+cpu`/`+cu130` build variant vs `PYTORCH_EXTRA` and the OpenCV
-    major. Catches a wrong version silently slipping in (lock drift, a stale local
-    wheel, a floated index) — the class a presence/import check can't see.
+  - **ML version-pin assertion** (fail): `smoke-torch-venv.sh` checks the versions, not only the
+    imports ([§ smoke-torch-venv](#smoke-torch-venv-what-the-venv-assertions-cover)).
   - **Native `/opt` `.so`-closure gate** — `ldd` over the ffmpeg/opencv5/libcamera/
     vulkan payload; any unresolved soname fails the gate. Generalises the ffmpeg
     check to the whole native stack (the class that shipped libopencore-amrwb.so.0-
@@ -1308,7 +1292,7 @@ counted in the summary. Anything that is not that exact quadruple still
 FAILS. (KNOWN_DRIFT is empty on 2026-09-25: no case is tolerated.) It uses each module's __version__ (the actual runtime
 version) -- which for onnxruntime intentionally differs from its pip dist
 metadata (source-built lib vs locked wheel; the build pin governs). Also
-asserts the torch/vision build VARIANT (+cpu/+cu130/+rocm7.1) matches
+asserts the torch/vision build VARIANT (+cpu/+<PYTORCH_CUDA_INDEX>/+rocm<ROCM_VERSION>) matches
 PYTORCH_EXTRA and that OpenCV's major matches OPENCV_VERSION, and runs the
 cv2 media backends for real (SMOKE-DEPTH a).
 TVM codegen skips only when the module import is absent; unexpected initialization errors fail the smoke.
@@ -1924,6 +1908,9 @@ unchanged without them. arm64 and riscv64 cross-build GStreamer without GTK, so 
 `configure-runtime.sh` therefore writes `000-gstreamer.conf`,
 `000-ffmpeg.conf`, `000-opencv.conf`, `000-libcamera.conf`, `000-armnn.conf` and
 `000-onnxruntime.conf`, the same convention `000-llvm-target.conf` already used.
+The runtime smoke's SHIPPED-TRUTH D reads each of those trees, and also
+`/opt/gstreamer/lib/multiarch`, where amd64's GTK 4 sits. A tree it reaches twice
+through that link counts once.
 
 ONNX Runtime needed one more step. OpenCV's dnn install rule (opencv 5.0.0
 `modules/dnn/CMakeLists.txt:363-377`) copies the ORT it linked into
@@ -2080,7 +2067,7 @@ suite can drive it without a built image
 | Probe | Asserts |
 |-------|---------|
 | `_smoke_probe_host_compilers` | `cc` exists and is the host arch; the same for `${GCC_PREFIX}/bin/gcc` when it is present |
-| `_smoke_probe_cross_compilers` | for every requested arch that is not the host: `<triplet>-gcc` exists and produces target objects, and `<triplet>-g++ -dumpmachine` names the target |
+| `_smoke_probe_cross_compilers` | for every requested arch that is not the host: `<triplet>-gcc` exists, produces target objects and links, and `<triplet>-g++` names the target and links a C++ program |
 | `_smoke_probe_llvm_target_clang` | `${SMOKE_TARGET_CLANG}` (default `/usr/local/llvm-target/bin/clang`) reports a triple matching one of the requested arches |
 | `_smoke_probe_symlink_chain` | `cc`, `c++`, `gcc`, `g++` all resolve to something |
 
@@ -2097,6 +2084,14 @@ silently: an image without `llvm-target` is not a defect.
 `SMOKE_TARGET_CLANG` exists so the probe can be pointed at a clang the suite
 controls. It defaults to the shipped path in the script itself, so nothing in
 the image or the Dockerfiles needs to set it.
+
+The wrapper-smoke passes only the image's own arch, so `main` adds every
+foreign `<triplet>-gcc` under `GCC_PREFIX`. Only the amd64 image ships them.
+They run `/usr/bin/<triplet>-as` and link against `/usr/<triplet>`, and the
+package image starts from the base, which has neither. So `select_dev_packages`
+installs `binutils-<triplet>`, `libc6-dev-<arch>-cross` and
+`linux-libc-dev-<arch>-cross` by name for each one. Without them GCC runs the
+x86 `as`, which rejects the riscv64 `-march` and aarch64's `-EL`.
 
 ### The media compile-cache launcher
 

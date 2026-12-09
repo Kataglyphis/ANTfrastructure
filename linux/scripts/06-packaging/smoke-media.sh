@@ -387,8 +387,18 @@ _smoke_ffmpeg_native() {
   rm -rf "${tmpdir}"
 }
 
+# GST_PLUGIN_PATH, ld.so.conf and the app bundle read lib only; a native build once installed under lib/<triplet> (CON179).
+_smoke_libcamera_plugin() {
+  if [ -f "$1/lib/gstreamer-1.0/libgstlibcamera.so" ]; then
+    pass "libcamera GStreamer plugin in $1/lib/gstreamer-1.0"
+  else
+    fail "libcamera GStreamer plugin missing from $1/lib/gstreamer-1.0, the only libcamera dir on GST_PLUGIN_PATH"
+  fi
+}
+
 _smoke_cam_native() {
-  if "${_cam_bin}" --help 2>/dev/null | head -1 | grep -q .; then
+  local help
+  if help="$("${_cam_bin}" --help 2>/dev/null)" && [ -n "${help%%$'\n'*}" ]; then
     pass "cam binary functional"
   else
     echo "  INFO: cam binary found but --help failed (expected without camera hardware)"
@@ -405,6 +415,9 @@ _smoke_gst_version() {
       "gst-inspect-1.0 present but not executable in build sandbox — functional gate is the runtime smoke"
   fi
 }
+
+# libcamera: its GStreamer plugin, outside the native-dispatch receipts section below
+_smoke_libcamera_plugin "${LIBCAMERA_PREFIX:-/opt/libcamera}"
 
 # GStreamer: version and pipeline smoke
 echo "--- GStreamer ---"

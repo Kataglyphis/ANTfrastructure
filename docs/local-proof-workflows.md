@@ -51,6 +51,7 @@ For an already closed direct owned-wrapper run, use `python3 linux/scripts/local
 | Snapshot rootless runtime identities and verify canonical cleanup | `linux/host-config/nerdctl-full-state.py`, `autonomous-safe-prune.py`, `verify-safe-prune.py` |
 | Install or upgrade rootless nerdctl-full | `linux/host-config/install-nerdctl-full.sh` |
 | Preview or remove explicitly reviewed unused QA environments | `linux/host-config/cleanup-qa-venvs.py`, `qa_venv_cleanup.py`, `qa_venv_usage.py`; reuse `relocate-quality-venv.py` validation |
+| Measure the pinned torch's CPU matmul and conv2d on an idle, pinned host | `linux/scripts/local-proof/bench-torch-cpu.py --label NAME --cores LIST`; it refuses a busy host, unpinned cores, a thread count off the core count, and a torch that is not the `versions.env` pin |
 
 `local-proof/` in this table means `linux/scripts/local-proof/`. Every launcher has explicit
 inputs and `--help`. `capture-compiler-cache-log.py` is an image-side worker: its sole positional
@@ -454,11 +455,9 @@ python3 linux/scripts/local-proof/media-oci-handoff.py launch --variant default 
   --context FRESH_PARENT/media-context-NAME --unit webgpu-normal-media-export-default-arm64-YYYYMMDD-N.service
 ```
 
-Rerun with `seal` after a successful export. Pass the resulting stopped receipt
-to `launch-normal-android.py --variant default --compiler-plan PLAN
---media-invocation MEDIA_INVOCATION --parent-proof MEDIA_OCI_STOPPED_PROOF
---output FRESH_OUTPUT --unit webgpu-normal-android-default-arm64-YYYYMMDD-N.service
---image-repo ant-local/webgpu-NAME`. After Android succeeds, run
+Rerun with `seal` after a successful export. Pass the resulting stopped receipt as
+`--parent-proof` to the `launch-normal-android.py` call above, adding `--variant default` and an
+arm64 unit name. After Android succeeds, run
 `android-oci-handoff.py launch|seal --variant default --compiler-plan PLAN
 --android-invocation ANDROID_INVOCATION --context FRESH_PARENT/android-context-NAME
 --unit webgpu-normal-android-export-default-arm64-YYYYMMDD-N.service`.
@@ -653,7 +652,7 @@ python3 linux/scripts/local-proof/launch-normal-runtime.py --variant nvidia \
 ```
 
 The launcher rehashes the Android export and its Media ancestry before
-admission. Both lanes use `onnxruntime-gpu` and `pytorch-cu130` with TensorRT
+admission. Both lanes use `onnxruntime-gpu` and `pytorch-<PYTORCH_CUDA_INDEX>` with TensorRT
 enabled. Only arm64 selects SBSA, and DeepStream is enabled on amd64. The
 wheelhouse export uses the amd64 build-host platform. The base, package, smoke
 and wrapper use the target platform. Launch requires at least 300 GiB available

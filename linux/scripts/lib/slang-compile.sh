@@ -120,8 +120,12 @@ slang_compile_version_at_least() {
   ((have_minor >= want_minor))
 }
 
-# $VULKAN_SDK/bin/slangc, then PATH; returns 1 when neither exists, which the caller maps to exit 2.
+# $SLANGC (the image's pinned slangc), $VULKAN_SDK/bin/slangc, then PATH; 1 when none exists, which the caller maps to exit 2.
 slang_compile_resolve_slangc() {
+  if [[ -n "${SLANGC:-}" && -x "${SLANGC}" ]]; then
+    printf '%s\n' "${SLANGC}"
+    return 0
+  fi
   if [[ -n "${VULKAN_SDK:-}" && -f "${VULKAN_SDK}/bin/slangc" ]]; then
     printf '%s\n' "${VULKAN_SDK}/bin/slangc"
     return 0

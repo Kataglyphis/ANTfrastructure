@@ -16,17 +16,14 @@ upstream has already fixed — is
 `hcsshim-teardown-timeout/` is older and different: that PR **is** filed
 (microsoft/hcsshim#2855). Its own README carries the status.
 
-## Ready to send (12)
+## Ready to send (9)
 
 | Directory | Upstream | Branch | Where it goes | Grade |
 |---|---|---|---|---|
 | [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | `main` | GitHub PR | A |
 | [`onnxruntime-tunable-error-macro`](onnxruntime-tunable-error-macro/PR.md) | microsoft/onnxruntime | `main` | GitHub PR | B |
-| [`opencv-mlas-clangcl-forced-include`](opencv-mlas-clangcl-forced-include/PR.md) | opencv/opencv | `5.x` | GitHub PR | A |
-| [`opencv-mlas-neon-clang`](opencv-mlas-neon-clang/PR.md) | opencv/opencv | `5.x` | GitHub PR | A |
 | [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | A |
 | [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | B |
-| [`opencv-contrib-cudev-ulong-windows`](opencv-contrib-cudev-ulong-windows/PR.md) | opencv/opencv_contrib | `5.x` | GitHub PR | A |
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-vulkan-host-libdir`](gstreamer-vulkan-host-libdir/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
@@ -36,6 +33,11 @@ upstream has already fixed — is
 Grades match `docs/upstreamable-patches.md`: **A** = file as it stands, **B** =
 genuine defect but a maintainer has a design call to make first (each `PR.md`
 says what the call is).
+
+OpenCV 5.1.0 made three former submissions moot, so their directories are gone: the
+cudev `ulong` fix merged as opencv_contrib#4144, and upstream stopped building
+bundled MLAS under clang-cl on Windows (opencv#29343, opencv#30332), which retired the
+MLAS force-include and NEON-alias fixes.
 
 ## Superseded — do NOT file (2)
 
@@ -55,7 +57,7 @@ carries and when it can be retired. The useful action there is a comment on
    <https://gitlab.freedesktop.org/gstreamer/gstreamer>.
 2. **OpenCV wants the maintenance branch.** A defect present on `4.x` is fixed on
    `4.x` and merged forward; `5.x` is only correct when the code does not exist
-   on `4.x` (which is the case for bundled MLAS and for the 5.x cudev). The PR
+   on `4.x`. The PR
    template has a "The PR is proposed to the proper branch" checkbox, and the
    wiki FAQ is mostly about people getting it wrong.
 3. **OpenCV asks automated agents to mark the PR title with 🤖🤖🤖.** Its PR
@@ -96,4 +98,4 @@ curl -fsSL "https://gitlab.freedesktop.org/api/v4/projects/gstreamer%2Fgstreamer
 git apply --check -p1 <the .patch>
 ```
 
-All 12 sendable submissions passed all three on 2026-09-02.
+The sendable submissions passed all three on 2026-09-02.

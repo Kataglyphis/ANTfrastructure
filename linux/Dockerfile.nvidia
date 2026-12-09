@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 
 # Optional NVIDIA layer (:sdk -> :toolchain-nvidia), used only by the -nvidia variants.
 
@@ -6,11 +6,11 @@ ARG BASE_IMAGE=local/kataglyphis:sdk
 FROM ${BASE_IMAGE}
 
 # Pins come from versions.env and are shared with windows/Dockerfile.nvidia.
-ARG CUDA_VERSION=13.4.3
-ARG CUDNN_VERSION=9.27.0.42
-ARG TENSORRT_VERSION=11.4.0.106
+ARG CUDA_VERSION=13.5.0
+ARG CUDNN_VERSION=9.29.0.40
+ARG TENSORRT_VERSION=11.5.0.63
 # The "+cudaX.Y" of the TensorRT debs; install-tensorrt.sh installs exactly that build.
-ARG TENSORRT_LINUX_CUDA=13.4
+ARG TENSORRT_LINUX_CUDA=13.5
 # false = CUDA + cuDNN without TensorRT (Jetson); gates both the install and the strict verify.
 ARG ENABLE_TENSORRT=true
 # 0 on Jetson, whose host-injected libcuda the datacenter compat driver would shadow; must be an ARG to reach the script.
@@ -107,9 +107,13 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
         bash /tmp/core-scripts/install-tensorrt.sh; \
     fi
 
-# No later stage apt-installs CUDA, so drop the NVIDIA repos; the keyring package stays to keep dpkg consistent.
+# Record each NVIDIA .deb's hash from fresh lists before dropping the repos no later stage needs. docs/third-party-licenses.md#gpu-runtime-provenance
 LABEL kataglyphis.step=cuda-repo-cleanup
-RUN set -euo pipefail; \
+RUN --mount=type=secret,id=asset_mirror,required=false \
+    --mount=type=bind,source=linux/scripts/06-packaging/gpu_vendor_debs.py,target=/tmp/gpu_vendor_debs.py,ro \
+    set -euo pipefail; \
+    apt-get update -qq; \
+    python3 -I /tmp/gpu_vendor_debs.py nvidia --deb /tmp/tensorrt-local-repo.deb; \
     rm -f /etc/apt/sources.list.d/cuda*.list /etc/apt/sources.list.d/nv-tensorrt-local*.list; \
     rm -rf /var/nv-tensorrt-local-repo* 2>/dev/null || true; \
     rm -rf /var/lib/apt/lists/*; \

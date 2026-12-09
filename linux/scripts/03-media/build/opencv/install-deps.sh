@@ -121,7 +121,7 @@ if is_cross && [ "$(cross_target_arch)" != "amd64" ]; then
     fi
     # If still not installed (package not available), cross-compile freetype from source.
     _ft_triplet="$(cross_target_triplet 2>/dev/null || true)"
-    _ft_ver="${FREETYPE_VERSION:-2.15.0}"
+    _ft_ver="${FREETYPE_VERSION:?opencv install-deps.sh: FREETYPE_VERSION unset}"
     if [ -n "${_ft_triplet}" ]; then
         cross_compile_cmake_lib_from_source freetype \
           "https://github.com/freetype/freetype/archive/refs/tags/VER-${_ft_ver//./-}.tar.gz" \
@@ -180,7 +180,7 @@ fi
 # riscv64 OpenCV's vendored libpng fails its RVV probe; a PIC static one links into imgcodecs with no extra runtime .so.
 if is_cross && [ "$(cross_target_arch 2>/dev/null || true)" = "riscv64" ]; then
     _png_triplet="$(cross_target_triplet 2>/dev/null || true)"
-    _png_ver="${LIBPNG_VERSION:-1.6.59}"
+    _png_ver="${LIBPNG_VERSION:?opencv install-deps.sh: LIBPNG_VERSION unset}"
     if [ -n "${_png_triplet}" ]; then
         # git+ leads: curl to codeload/sourceforge fails inside the buildkit RUN where git clone works.
         cross_compile_cmake_lib_from_source libpng \

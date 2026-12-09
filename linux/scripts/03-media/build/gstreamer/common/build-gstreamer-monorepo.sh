@@ -31,7 +31,7 @@ prebuild_gstreamer_riscv_targets() {
     return 0
   fi
   # Without introspection the Graphene-1.0.gir target does not exist and `meson compile` dies "not found".
-  if printf '%s\n' "${MESON_FLAGS[@]}" | grep -q '^-Dintrospection=disabled$'; then
+  if grep -q '^-Dintrospection=disabled$' < <(printf '%s\n' "${MESON_FLAGS[@]}"); then
     echo "Skipping glib/graphene GIR prebuild: introspection is disabled for this cross build"
     return 0
   fi
@@ -546,6 +546,14 @@ _gst_monorepo_compile() {
   exit 1
 }
 
+# Captured, not piped into grep -q: under pipefail grep's early exit can fail find with SIGPIPE.
+_gst_prefix_has_libgstreamer() {
+  local libs
+  libs="$(find "${GSTREAMER_PREFIX}" -name "libgstreamer*.so*" 2>/dev/null)" || return 1
+  if [ -n "${libs}" ]; then return 0; fi
+  return 1
+}
+
 # For a cross DESTDIR install that produced no libraries.
 _gst_install_fallback_copy() {
   if [ -d "builddir/subprojects/gstreamer/libs/gst" ]; then
@@ -557,7 +565,7 @@ _gst_install_fallback_copy() {
   find builddir -name "*.so" -path "*/gstreamer-1.0/*" -exec cp -aL {} "${GSTREAMER_PREFIX}/lib/multiarch/gstreamer-1.0/" \; 2>/dev/null || true
   find builddir \( -name "gst-launch-1.0" -o -name "gst-inspect-1.0" \) -exec cp -aL {} "${GSTREAMER_PREFIX}/bin/" \; 2>/dev/null || true
   ldconfig 2>/dev/null || true
-  if ! find "${GSTREAMER_PREFIX}" -name "libgstreamer*.so*" 2>/dev/null | grep -q .; then
+  if ! _gst_prefix_has_libgstreamer; then
     echo "ERROR: GStreamer cross-install produced no libgstreamer libraries" >&2
     exit 1
   fi
@@ -589,7 +597,7 @@ _gst_monorepo_install() {
       cp -a "${gst_stage}/usr/local/"* /usr/local/ 2>/dev/null || true
     fi
     rm -rf "${gst_stage}"
-    if ! find "${GSTREAMER_PREFIX}" -name "libgstreamer*.so*" 2>/dev/null | grep -q .; then
+    if ! _gst_prefix_has_libgstreamer; then
       echo "WARNING: DESTDIR install produced no libraries; falling back to builddir copy"
       _gst_install_fallback_copy
     fi

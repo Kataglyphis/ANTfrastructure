@@ -43,6 +43,24 @@ Describe 'Install-Nsis: the pinned release zip' {
             Assert-Equal 0 @(Get-ChildItem -LiteralPath $dir).Count 'nothing was downloaded or staged'
         } finally { Remove-TestDir -Path $dir }
     }
+
+    It 'downloads through the shared helper with a non-browser user agent, the zip signature and the pin' {
+        $dir = New-TestDir -Prefix 'nsis-download-'
+        $script:nsisDownload = $null
+        function Invoke-DownloadWithRetry {
+            param($Url, $DestinationPath, $Description, $UserAgent, $ExpectSignature, $ExpectedSha256)
+            $script:nsisDownload = $PSBoundParameters
+            throw 'stub: no network'
+        }
+        try {
+            Assert-Throws { Install-Nsis -TempDir $dir -NsisVersion '3.13' -ZipSha256 ('b' * 64) -InstallDir (Join-Path $dir 'n') } -MessagePattern 'stub: no network'
+            $call = $script:nsisDownload
+            Assert-Equal 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip' $call.Url
+            Assert-Equal 'kataglyphis-build' $call.UserAgent 'SourceForge serves the zip, not its HTML page'
+            Assert-Equal 'PK' $call.ExpectSignature
+            Assert-Equal ('b' * 64) $call.ExpectedSha256 'the pin is checked inside the retry loop'
+        } finally { Remove-Item Function:\Invoke-DownloadWithRetry; Remove-TestDir -Path $dir }
+    }
 }
 
 Describe 'Install-Nsis: final-stage wiring' {
@@ -54,7 +72,8 @@ Describe 'Install-Nsis: final-stage wiring' {
         foreach ($source in 'windows/scripts/host/Install-Nsis.ps1', 'windows/scripts/modules/WindowsContainerImage.Common.psm1', 'windows/scripts/modules/WindowsScripts.Shared.psm1') {
             Assert-Match ([regex]::Escape("--mount=type=bind,source=$source,")) $run "the NSIS RUN mounts $source"
         }
-        Assert-Match "-InstallDir 'C:\\nsis'\s*$" $run
+        # The googletest step follows NSIS's install in the same RUN (CON335), so the install dir need not end the RUN.
+        Assert-Match "-InstallDir 'C:\\nsis'" $run
     }
 
     It 'puts the pinned makensis first on PATH and points NSISDIR at its stubs' {

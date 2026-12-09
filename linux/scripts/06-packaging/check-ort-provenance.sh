@@ -18,7 +18,8 @@ ort_census_contract() {
     'ffmpeg|libavfilter.so*|/opt/ffmpeg/ort-provenance/ffmpeg.json' \
     'genai|libonnxruntime-genai.so*,onnxruntime_genai*.so|/usr/local/lib/onnxruntime-genai/ort-provenance/genai.json' \
     'amdgpu-ep|libmigraphx-ep.so|/usr/local/lib/onnxruntime-ep-amdgpu/ort-provenance/amdgpu-ep.json' \
-    'tensorrt-ep|libonnxruntime_ep_tensorrt.so|/usr/local/lib/onnxruntime-ep-tensorrt/ort-provenance/tensorrt-ep.json'
+    'tensorrt-ep|libonnxruntime_ep_tensorrt.so|/usr/local/lib/onnxruntime-ep-tensorrt/ort-provenance/tensorrt-ep.json' \
+    'openvino-ep|libonnxruntime_providers_openvino_plugin.so|/usr/local/lib/onnxruntime-ep-openvino/ort-provenance/openvino-ep.json'
 }
 
 # The chain ORT of a Linux image, onnxruntime-ep-qnn included (the chain's build of Qualcomm's ORT fork, a root, not a consumer): docs/onnxruntime-single-source.md#a-plugin-ep-built-from-an-ort-fork-is-a-chain-root
@@ -273,7 +274,10 @@ ort_bundle_library_dirs() {
 _ort_census_tree_args() {  # <root> <refs, one per line> <manifests, one per line> [library path, as _ort_census_library_path prints it]
   local d refs="$2" manifests="$3"
   if [ -z "${refs}" ]; then
-    for d in ${_ORT_CENSUS_REFS}; do [ ! -d "${d}/lib" ] || refs+="${d}/lib"$'\n'; done
+    # ORT Web keeps its builds at its root, not in lib/; a bundle that stages them, as a served web app does, matches them there.
+    for d in ${_ORT_CENSUS_REFS}; do
+      if [ -d "${d}/lib" ]; then refs+="${d}/lib"$'\n'; elif [ -d "${d}" ]; then refs+="${d}"$'\n'; fi
+    done
     for d in ${_ORT_CENSUS_MANIFESTS}; do [ ! -f "${d}" ] || manifests+="${d}"$'\n'; done
   fi
   printf '%s\n' --root "$(_ort_host_dir "$1")" --ref-root /

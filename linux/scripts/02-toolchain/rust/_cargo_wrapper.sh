@@ -17,7 +17,8 @@ source "$_CARGO_WRAPPER_DIR/_rust_toolchain_guard.sh"
 # Uid 1001 does not own a bind-mounted checkout, so git refuses it as dubious ownership; an empty value opts out, as in lib/cmake-build.sh.
 _cargo_safe_dir="${CARGO_SAFE_DIRECTORY-/workspace}"
 if [ -n "${_cargo_safe_dir}" ] \
-   && ! git config --global --get-all safe.directory 2>/dev/null | grep -qxF -- "${_cargo_safe_dir}"; then
+   && ! { _cargo_safe_dirs="$(git config --global --get-all safe.directory 2>/dev/null)" \
+          && grep -qxF -- "${_cargo_safe_dir}" <<<"${_cargo_safe_dirs}"; }; then
   git config --global --add safe.directory "${_cargo_safe_dir}" || true
 fi
 

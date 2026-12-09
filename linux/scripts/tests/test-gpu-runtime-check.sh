@@ -63,6 +63,8 @@ GPUR TRTEP_UNRESOLVED
 GPUR TRTEP_DEP libnvinfer.so.11 ${LIB}/libnvinfer.so.11
 GPUR TRTEP_DEP libnvinfer_plugin.so.11 ${LIB}/libnvinfer_plugin.so.11
 GPUR TRTEP_DEP libnvonnxparser.so.11 ${LIB}/libnvonnxparser.so.11
+GPUR PROV_nvidia 41 12 41
+GPUR PROVLIBS_nvidia 310
 GPUR ORTEP TensorrtExecutionProvider,CUDAExecutionProvider,CPUExecutionProvider"
 # The published :latest-nvidia (2026-10-19): DeepStream's TensorRT 10 only, the legacy in-tree CUDA EP in a wheel without the plugin.
 TRT_NONE="GPUR ENABLE true false false
@@ -219,7 +221,7 @@ GPUR TRTDEV ${DS}/libnvinfer.so
 GPUR TRTDEV ${DS}/libnvinfer_plugin.so
 GPUR TRTDEV ${DS}/libnvonnxparser.so"
 t_assert_contains "$(_sdk "${TRT_DS_SHIPPED}")" "BAD the SLA lets only the runtime .so files ship, but the image has: /opt/nvidia/deepstream/tensorrt-10.16.1.11/include/NvInferRuntimePlugin.h"
-t_assert_eq 3 "$(_bad "$(gpu_runtime_verdict "${TRT_DS_SHIPPED}" 11.4.0.106)")" "an image without ENABLE_TENSORRT is judged too: the SDK finding plus the legacy CUDA EP's two"
+t_assert_eq 4 "$(_bad "$(gpu_runtime_verdict "${TRT_DS_SHIPPED}" 11.4.0.106)")" "an image without ENABLE_TENSORRT is judged too: the SDK finding, the legacy CUDA EP's two and no provenance record"
 _PROBE="$(gpu_runtime_probe_script)"
 t_assert_contains "${_PROBE}" "/opt/nvidia/deepstream/tensorrt-*/lib/*.so; do" "the probe lists DeepStream's dev links"
 t_assert_contains "${_PROBE}" "/usr/local/tensorrt /opt/nvidia \\( -name 'NvInfer*.h'" "and its headers"
@@ -232,7 +234,7 @@ t_assert_contains "${_PROBE}" 'trtep="${ORT_TENSORRT_EP_ROOT:-/usr/local/lib/onn
 t_case "a probe that never ran fails once, never reads as an image without a GPU stack"
 t_assert_eq "BAD the GPU probe printed nothing; the container did not run it" "$(gpu_runtime_verdict "" 11.4.0.106)"
 t_assert_eq 0 "$(_bad "$(gpu_runtime_verdict "${TRT_GOOD}" 11.4.0.106)")" "a real probe goes through every verdict"
-t_assert_eq 8 "$(_bad "$(gpu_runtime_verdict "${ROCM_SHIPPED}" 11.4.0.106)")" "six roots and tools plus the two plugin EP findings"
+t_assert_eq 9 "$(_bad "$(gpu_runtime_verdict "${ROCM_SHIPPED}" 11.4.0.106)")" "six roots and tools, the two plugin EP findings and no provenance record"
 t_assert_contains "$(declare -f check_gpu_runtime)" "gpu_runtime_verdict" "the smoke check uses it"
 
 t_case "the wrapper's ROCm environment exists only in a rocm image"
@@ -263,9 +265,16 @@ t_assert_contains "$(t_fn_src "${TESTS_DIR}/../06-packaging/check-gpu-runtime.sh
 
 t_case "the probe emits every fact the verdicts read"
 p="$(gpu_runtime_probe_script)"
-for k in ENABLE ROCM_PATH HIP_PATH PATHROCM ROCMDIR HIPVERSION HIPROCMPATH HIPCLANG HIPCC LDSO TRTVER TRTRES TRTHDR TRTDEV CUDAEP_SO CUDAEP_EXPORTS CUDAEP_BRIDGE ORTINTREE ORTBUILD TRTEP_ROOT TRTEP_SO TRTEP_EXPORTS TRTEP_UNRESOLVED TRTEP_DEP ARCH QNNEP_ROOT QNNEP_SO QNNEP_EXPORTS QNNEP_BACKENDS; do
+for k in ENABLE ROCM_PATH HIP_PATH PATHROCM ROCMDIR HIPVERSION HIPROCMPATH HIPCLANG HIPCC LDSO TRTVER TRTRES TRTHDR TRTDEV CUDAEP_SO CUDAEP_EXPORTS CUDAEP_BRIDGE ORTINTREE ORTBUILD TRTEP_ROOT TRTEP_DEP ARCH QNNEP_ROOT QNNEP_BACKENDS OVEP_ROOT OVEP_RUNTIME; do
   t_assert_contains "${p}" "GPUR ${k}" "the probe prints GPUR ${k}"
 done
+for k in MGXEP QNNEP OVEP TRTEP; do
+  t_assert_contains "${p}" "ep_probe ${k} " "the probe reads the ${k} module through ep_probe"
+done
+eval "$(printf '%s\n' "${p}" | sed -n '/^ep_exports()/p;/^ep_unresolved()/p;/^ep_probe()/,/^}/p')"
+_ep="$(t_mktemp)"
+t_assert_eq "GPUR K_SO ${_ep}|GPUR K_EXPORTS 0|GPUR K_UNRESOLVED " "$(ep_probe K "${_ep}" | paste -sd'|')" "ep_probe prints the module, its entry points and its unresolved needs"
+t_assert_eq "GPUR K_SO <absent>|1" "$({ ep_probe K "${_ep}.none"; echo $?; } | paste -sd"|")" "a missing module is <absent> and 1, so its extra line never runs"
 t_assert_eq 0 "$(printf '%s\n' "${p}" | grep -c 'bash -l' || true)" "no login shell resets PATH inside the probe"
 
 t_summary

@@ -26,6 +26,7 @@ int main(void) {
   uint32_t index = 99;
   assert(kg_dxgi_select(enumerate, &fake, 0x1002, &index) == KG_DXGI_OK && index == 3);
   assert(kg_dxgi_select(enumerate, &fake, 0x10de, &index) == KG_DXGI_OK && index == 5);
+  assert(kg_dxgi_select(enumerate, &fake, 0x8086, &index) == KG_DXGI_OK && index == 0);
   index = 99;
   assert(kg_dxgi_select(enumerate, &fake, 0x1234, &index) == KG_DXGI_NO_MATCH && index == 99);
   fake.fail_at = 5;

@@ -29,9 +29,14 @@ Describe 'Patch drift gate accounting' {
     function Test-UpstreamGone { param([string]$Url) return $false }
 
     function Invoke-WithPatchGit {
-        param([int]$Code, [Parameter(Mandatory)][scriptblock]$Body)
+        param([int]$Code, [scriptblock]$Implementation = {}, [Parameter(Mandatory)][scriptblock]$Body)
         $state = New-TestCallState -Properties @{ Code = $Code }
-        Invoke-WithTestNativeCommand -Name git -FixtureState $state -Implementation {} -Body $Body
+        Invoke-WithTestNativeCommand -Name git -FixtureState $state -Implementation $Implementation -Body $Body
+    }
+
+    function Get-PatchCheckoutAt {
+        param([string]$Root)
+        Get-PatchCheckout -Spec @{ Url = 'unused'; Ref = 'v1' } -Clone (Join-Path $Root 'clone')
     }
 
     It 'maps every current static patch before attempting an upstream clone' {
@@ -103,7 +108,7 @@ Describe 'Patch drift gate accounting' {
                         -RepoMap @{ mapped = @{ Url = 'unused'; Ref = 'v1' } } -Clones $cache -WorkDir $root -PatchExe 'unused'
                     Assert-Equal 'FAIL (clone)' $result.Status
                     Assert-Equal 0 $cache.Count 'a failed clone cannot be reused'
-                    Assert-Equal 1 $state.Calls.Count 'one clone attempt'
+                    Assert-Equal 3 $state.Calls.Count 'three clone attempts before the failure stands'
                 }
             } },
         @{ Name = 'refuses a successful primary tag that names a different commit'; Files = @{}; Change = @{ 'next.txt' = 'next' }; MissingPrimary = $false; Pattern = 'FAIL.*source commit mismatch'; Exercise = $identityExercise },
@@ -136,6 +141,30 @@ Describe 'Patch drift gate accounting' {
         Assert-Equal 1 (Get-PatchDriftExitCode -Results @((& $row 'NOT CHECKED (upstream answers 404)'), (& $row 'FAIL (clone)'))) 'a FAIL still fails'
         Assert-Equal 1 (Get-PatchDriftExitCode -Results @((& $row 'FAIL (clone)'))) 'a reachable clone failure fails independently'
         Assert-Equal 0 (Get-PatchDriftExitCode -Results @((& $row 'OK'), (& $row 'SKIP (no +++ b/ headers)'))) 'clean'
+    }
+
+    It 'retries a clone that fails twice, then keeps the attempt that succeeds' {
+        Invoke-InTestDir { param($root)
+            Invoke-WithPatchGit -Code 0 -Implementation { param($state) $state.Code = $(if ($state.Calls.Count -le 2) { 128 } else { 0 }) } -Body { param($state)
+                $checkout = Get-PatchCheckoutAt $root
+                Assert-Equal '' $checkout.Error 'the third attempt succeeds'
+                Assert-Equal 3 $state.Calls.Count 'two retries after the first failure'
+            }
+        }
+    }
+
+    It 'names the last git line in a warning when all three clone attempts fail' {
+        Invoke-InTestDir { param($root)
+            Invoke-WithPatchGit -Code 128 -Implementation { 'fatal: unable to access the fixture' } -Body { param($state)
+                $records = @(Get-PatchCheckoutAt $root 3>&1)
+                $warnings = @($records | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                $result = @($records | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[-1]
+                Assert-Equal 3 $state.Calls.Count 'three clone attempts'
+                Assert-Equal 'FAIL (clone)' $result.Error
+                Assert-Equal 1 $warnings.Count 'one warning for the failed clone'
+                Assert-Match 'last git line: fatal: unable to access the fixture' $warnings[0].Message 'the warning names the last git line'
+            }
+        }
     }
 
     It 'reports a sparse checkout that returned success but omitted its target' {
@@ -175,10 +204,29 @@ Describe 'Verified sparse ONNX patch sources' {
         $refs = Get-PatchRefs -FileVersions @{ ONNXRUNTIME_VERSION = 'v1.31.1'; ONNXRUNTIME_WINDOWS_SOURCE_COMMIT = 'a' * 40 }
         $map = Get-PatchRepoMap -Refs $refs
         Assert-Equal ('a' * 40) $map.onnxruntime.ExpectedCommit
-        Assert-Equal 'https://github.com/ROCm/onnxruntime.git' $map.onnxruntime.FallbackUrl
+        Assert-Equal 'https://github.com/ROCm/onnxruntime.git' (@($map.onnxruntime.FallbackUrl) -join ' ') 'no mirror key leaves the fork alone'
+        $mirrored = Get-PatchRepoMap -Refs (Get-PatchRefs -FileVersions @{ ONNXRUNTIME_MIRROR_REPO = 'https://example.invalid/m.git' })
+        Assert-Equal 'https://example.invalid/m.git https://github.com/ROCm/onnxruntime.git' (@($mirrored.onnxruntime.FallbackUrl) -join ' ') 'our mirror before the fork'
         $refs = Get-PatchRefs -FileVersions @{ ONNXRUNTIME_WINDOWS_SOURCE_COMMIT = 'a' * 40 } -Versions @{ ONNXRUNTIME = 'v1.29.0'; ONNXRUNTIME_SOURCE_COMMIT = 'b' * 40 }
         Assert-Equal 'v1.29.0' $refs.ONNXRUNTIME
         Assert-Equal ('b' * 40) $refs.ONNXRUNTIME_SOURCE_COMMIT
+    }
+
+    It 'takes the mirror from tool-pins.env, the file the entry point merges' {
+        $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux/scripts/01-core/tool-pins.env')
+        $map = Get-PatchRepoMap -Refs (Get-PatchRefs -FileVersions $pins)
+        Assert-Match '^https://github\.com/Kataglyphis/onnxruntime\.git$' @($map.onnxruntime.FallbackUrl)[0] 'the pinned mirror is the first fallback'
+    }
+
+    It 'tries every fallback in order until one serves the pinned commit' {
+        Invoke-OrtPatchFixture {
+            param($fixture)
+            $fixture.Spec.Url = Join-Path $fixture.Root 'missing primary'
+            $fixture.Spec.FallbackUrl = @((Join-Path $fixture.Root 'missing mirror'), $fixture.Spec.FallbackUrl)
+            $checkout = Invoke-OrtPatchFixtureClone -Fixture $fixture 3>$null
+            Assert-Equal '' $checkout.Error 'the fork after a missing mirror still recovers the commit'
+            Assert-Equal $fixture.Commit (@(Invoke-TestGitCommand -Path $checkout.Path -ArgumentList @('rev-parse', 'HEAD'))[-1])
+        }
     }
 
     It 'uses the exact primary release and caches only a checked source' {

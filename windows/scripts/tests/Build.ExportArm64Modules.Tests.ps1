@@ -14,6 +14,8 @@ Describe 'ARM64 exported module transport' {
             Assert-Equal 0 $result.ExitCode $result.Output
             $acceptance = Test-ColdModuleCommands -ModulePath (Join-Path $stage 'WindowsArm64Acceptance.Common.psm1') -CommandName Read-Arm64AcceptanceBundle, Invoke-Arm64AcceptanceGate
             Assert-Equal 0 $acceptance.ExitCode $acceptance.Output
+            $shared = Test-ColdModuleCommands -ModulePath (Join-Path $stage 'WindowsScripts.Shared.psm1') -CommandName Invoke-NativeMarkerCheck
+            Assert-Equal 0 $shared.ExitCode $shared.Output
         }
     }
 }

@@ -228,28 +228,28 @@ _gst_rs_exclude() {
 _gst_rs_apply_exclusions() {
   local arch_probes="$1"
   [ "${build_all_rs}" != "true" ] || return 0
-  if echo "${arch_probes}" | grep -qi -E 'riscv|riscv64|aarch64|arm64|arm'; then
+  if grep -qi -E 'riscv|riscv64|aarch64|arm64|arm' <<<"${arch_probes}"; then
     _gst_rs_exclude "Host arch detected in (${arch_probes}): excluding csound-related workspace crates from cargo build" \
       "" csound gst-plugin-csound csound csound-sys
   fi
 
-  if echo " ${EXTRA_MESON_ARGS} ${MESON_ARGS:-} " | grep -q -E 'skia=disabled'; then
+  if grep -q -E 'skia=disabled' <<<" ${EXTRA_MESON_ARGS} ${MESON_ARGS:-} "; then
     _gst_rs_exclude "skia disabled via Meson args: excluding skia-related workspace crates from cargo build" \
       video/skia skia gst-plugin-skia gst-plugin-skia-sys
   fi
 
-  if [ "${BUILD_TYPE_LOWER}" = "release" ] && echo "${arch_probes}" | grep -qi -E 'riscv|riscv64|aarch64|arm64|arm|armv7l'; then
+  if [ "${BUILD_TYPE_LOWER}" = "release" ] && grep -qi -E 'riscv|riscv64|aarch64|arm64|arm|armv7l' <<<"${arch_probes}"; then
     _gst_rs_exclude "Release build on ARM/RISC-V detected in (${arch_probes}): excluding whisper-related workspace crates from cargo build" \
       audio/whisper whisper gst-plugin-whisper
   fi
 
-  if { cross_build_is_active || echo "${arch_probes}" | grep -qi -E 'riscv|riscv64'; }; then
+  if { cross_build_is_active || grep -qi -E 'riscv|riscv64' <<<"${arch_probes}"; }; then
     echo "Cross/RISC-V build detected: devtools is disabled, gstreamer-validate-1.0.pc not available"
     _gst_rs_exclude "Excluding validate cargo plugin that requires gstreamer-validate pkg-config dep" \
       utils/validate validate gst-plugin-validate
   fi
 
-  if echo "${arch_probes}" | grep -qi -E 'riscv|riscv64'; then
+  if grep -qi -E 'riscv|riscv64' <<<"${arch_probes}"; then
     _gst_rs_exclude "RISC-V detected in (${arch_probes}): excluding dav1d cargo plugin" \
       video/dav1d dav1d gst-plugin-dav1d
   fi
@@ -266,7 +266,7 @@ _gst_rs_build_plugins() {
   fi
 
   arch_for_excludes="${TARGET_MACHINE_ARCH} ${TARGETARCH:-} ${TARGET_ARCH:-} $(dpkg-architecture -q DEB_HOST_ARCH 2>/dev/null || true) $(dpkg-architecture -q DEB_HOST_MULTIARCH 2>/dev/null || true) $(uname -m 2>/dev/null || true)"
-  if [ "${build_all_rs}" != "true" ] && echo "${arch_for_excludes}" | grep -qi -E 'riscv|riscv64|aarch64|arm64|arm'; then
+  if [ "${build_all_rs}" != "true" ] && grep -qi -E 'riscv|riscv64|aarch64|arm64|arm' <<<"${arch_for_excludes}"; then
     default_excludes+=(--exclude gst-plugin-csound --exclude csound --exclude csound-sys)
     prune_gst_plugins_rs_workspace_member "${standalone_cargo_toml}" "audio/csound"
     echo "Host arch detected in (${arch_for_excludes}): added csound-related excludes to DEFAULT_EXCLUDES"

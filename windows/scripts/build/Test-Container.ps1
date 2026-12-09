@@ -734,7 +734,7 @@ function Assert-OrtNvidiaPluginSmoke {
     param([string]$OnnxRoot, [hashtable]$OnnxLink, [string]$OnnxEpProbeSource)
     # Both plugins replace in-tree EPs; the runtime subset must hold what the TensorRT plugin delay-loads, or it fails at session creation.
     $finding = @(Get-OrtNvidiaPluginFinding -OrtRoot $OnnxRoot -TensorRtEpRoot $env:ORT_TENSORRT_EP_ROOT `
-            -TensorRtBinDir $(if ($env:TENSORRT_ROOT) { Join-Path $env:TENSORRT_ROOT 'current\bin' } else { '' }) -TensorRtStaged $script:tensorRtStaged)
+            -TensorRtBinDir (Get-TensorRtEpBinDir -Cross:$smokeCross) -TensorRtStaged $script:tensorRtStaged)
     Assert-Test -Name 'NVIDIA plugin EPs: CUDA plugin beside the core, TensorRT plugin under ORT_TENSORRT_EP_ROOT, no in-tree TensorRT EP' `
         -Finding $finding -FailMessage ($finding -join '; ')
     # USE_CUDA still lists CUDA in GetAvailableProviders, so only the build info tells the plugin build from a provider-bridge one.
@@ -800,6 +800,10 @@ int main() {
         $qnnFinding = @(Get-OrtQnnPluginFinding -EpRoot $env:ORT_QNN_EP_ROOT -OrtRoot $OnnxRoot)
         Assert-Test -Name 'QNN plugin EP under ORT_QNN_EP_ROOT (exports, QAIRT backends, no in-tree QNN EP)' `
             -Finding $qnnFinding -FailMessage ($qnnFinding -join '; ')
+        $amdExpected = Test-OrtAmdgpuPluginExpected -ExpectRocm "$env:EXPECT_ROCM" -ExpectSpikes "$env:EXPECT_ROCM_SPIKES" -MigraphxRoot "$env:MIGRAPHX_ROOT"
+        $amdFinding = @(Get-OrtAmdgpuPluginFinding -EpRoot "$env:ORT_AMDGPU_EP_ROOT" -OrtRoot $OnnxRoot -Expected $amdExpected)
+        Assert-Test -Name "MIGraphX plugin EP contract (expected=${amdExpected}: ORT_AMDGPU_EP_ROOT, migraphx-ep.dll exports, notices)" `
+            -Finding $amdFinding -FailMessage ($amdFinding -join '; ')
 }
 
 $script:SmokeNativeSectionNames = @{
@@ -1087,6 +1091,27 @@ function Invoke-SmokeNativeProvenance {
     }
 }
 
+# One loopback check for the smoke gate: 60 frames in 90 s, and the module's note is printed as a WARN.
+function Assert-WebRtcLoopbackSmoke {
+    param([string]$Name, [string]$LogDir, [string]$FailMessage, [string]$VideoCaps)
+    Assert-Test -Name $Name -Condition {
+        $loopback = @{ Frames = 60; TimeoutSeconds = 90; LogDir = $LogDir }
+        if ($VideoCaps) { $loopback.VideoCaps = $VideoCaps }
+        $note = Assert-GstWebRtcLoopback @loopback
+        if ($note) { Write-Host "  [WARN] $note" -ForegroundColor Yellow }
+        $true
+    } -FailMessage $FailMessage
+}
+
+# A plain vp8enc ! vp8dec passed while VP8 through webrtcsink decoded nothing (BACKLOG CON241).
+function Assert-Vp8WebRtcSmoke {
+    Assert-Test -Name "GStreamer vp8enc with webrtcsink's settings -> RTP -> vp8dec decodes every frame" -Condition {
+        Assert-GstVp8RealtimeRoundTrip -GstLaunch (Get-Command gst-launch-1.0 -ErrorAction Stop).Source -Frames 60
+        $true
+    } -FailMessage "vp8dec does not decode what vp8enc makes with webrtcsink's settings"
+    Assert-WebRtcLoopbackSmoke -Name 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames' -LogDir (Join-Path $env:TEMP 'smoke-webrtc-vp8') -VideoCaps 'video/x-vp8' -FailMessage 'the VP8 WebRTC loopback did not pass'
+}
+
 function Invoke-SmokeSection11 {
 Invoke-SmokeNativeSectionBody -Section 11 -Body {
 Assert-CommandExists 'gst-launch-1.0'
@@ -1139,11 +1164,8 @@ if (Test-Path $requiredGstModule) {
             "Needs pkg-config: $($plugin.NeedsPc -join ', ') at GStreamer build time.")
     }
     # Signals, DTLS, SRTP and H.264 in one pipeline pair: a zeroed libffi and OpenSSL 4's BIO EOF each passed every check above.
-    Assert-Test -Name 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 frames over DTLS-SRTP' -Condition {
-        $note = Assert-GstWebRtcLoopback -Frames 60 -TimeoutSeconds 90 -LogDir (Join-Path $env:TEMP 'smoke-webrtc')
-        if ($note) { Write-Host "  [WARN] $note" -ForegroundColor Yellow }
-        $true
-    } -FailMessage 'the WebRTC loopback did not pass'
+    Assert-WebRtcLoopbackSmoke -Name 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 frames over DTLS-SRTP' -LogDir (Join-Path $env:TEMP 'smoke-webrtc') -FailMessage 'the WebRTC loopback did not pass'
+    Assert-Vp8WebRtcSmoke
     foreach ($codec in @(@{ Enc = 'vp8enc'; Dec = 'vp8dec' }, @{ Enc = 'vp9enc'; Dec = 'vp9dec' })) {
         Assert-Test -Name "GStreamer $($codec.Enc) -> $($codec.Dec) carries real frames" -Condition {
             $global:LASTEXITCODE = 0
@@ -1789,7 +1811,10 @@ function Invoke-FreeThreadedWheelSmoke {
         $ftTable = Resolve-SmokeCompanion -ScriptRoot $scriptAssetRoot -Name 'free-threaded-twins.txt'
         Assert-Test -Name 'the twin table is baked beside the helper (free-threaded-twins.txt)' -Condition { [bool]$ftTable }.GetNewClosure() `
             -FailMessage 'free-threaded-twins.txt is in neither the script mount nor C:\temp\scripts'
-        $ftTwins = @(if ($ftTable) { Get-FreeThreadedTwinTable -Path $ftTable | Where-Object Verdict -ceq 'twin' | ForEach-Object Distribution | Sort-Object })
+        # A twin:<KNOB> row counts while the image's knob is 1 and the app venv took that distribution from a chain wheel (the rocm torch).
+        $ftAppSite = Join-Path "$env:TORCH_APP_DIR" '.venv\Lib\site-packages'
+        $ftChain = @(if ($env:TORCH_APP_DIR) { Get-LocalWheelDistribution -SitePackages $ftAppSite })
+        $ftTwins = @(if ($ftTable) { Get-FreeThreadedExpectedTwin -Rows @(Get-FreeThreadedTwinTable -Path $ftTable) -ChainBuilt $ftChain | Sort-Object })
         $ftHeld = @($ftWheels | ForEach-Object { ConvertTo-PythonDistributionName -Name ($_.Name -split '-')[0] } | Sort-Object)
         Assert-Test -Name "free-threaded store holds one wheel per twin: $($ftTwins -join ', ')" -Condition { ($ftHeld -join ',') -ceq ($ftTwins -join ',') }.GetNewClosure() `
             -FailMessage "$ftStore holds [$($ftHeld -join ', ')], the twin table names [$($ftTwins -join ', ')]"
@@ -1804,7 +1829,9 @@ function Invoke-FreeThreadedWheelSmoke {
             -FailMessage "it holds $($ftSite -join ', ')"
         # The image's own copy of the helper; this script may run from a mount that lacks it.
         $ftHelper = Resolve-SmokeCompanion -ScriptRoot $scriptAssetRoot -Name 'free-threaded-wheel.py'
-        $ftDllHomes = @($env:PATH -split ';' | Where-Object { $_ -like 'C:\runtime\*' })
+        # The rocm torch twin's modules import the ROCm runtime the app venv's rocm-sdk wheels carry.
+        $ftDllHomes = @($env:PATH -split ';' | Where-Object { $_ -like 'C:\runtime\*' }) +
+            @(Get-ChildItem -LiteralPath $ftAppSite -Directory -Filter '_rocm_sdk*' -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'bin' } | Where-Object { Test-Path -LiteralPath $_ })
         foreach ($ftWheel in $ftWheels) {
             $ftDist = ConvertTo-PythonDistributionName -Name ($ftWheel.Name -split '-')[0]
             $ftProof = ''

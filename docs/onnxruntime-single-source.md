@@ -42,6 +42,9 @@ GPU variants, and its wheel.
   apart. `assert_onnx_cuda_plugin_ep`, the GPU verify stage and `gpu_cuda_plugin_verdict` read it.
 - The nvidia variant's TensorRT EP is NVIDIA's plugin (`37-build-tensorrt-plugin-ep.sh`,
   `/usr/local/lib/onnxruntime-ep-tensorrt`, `ORT_TENSORRT_EP_ROOT`, G2 + census contract).
+- amd64's OpenVINO EP is Intel's plugin over the CPU prefix and `/opt/openvino`
+  (`38-build-openvino-plugin-ep.sh`, `ORT_OPENVINO_EP_ROOT`, G2 + census contract).
+- The ORT CPU verify stage refuses an in-tree `libonnxruntime_providers_openvino.so`.
 - The rocm variant's MIGraphX EP is AMD's plugin over the CPU prefix. The rocm variant has no ORT
   GPU build.
 - Never pass `--use_tensorrt` or `--use_migraphx` again. Never ship
@@ -81,7 +84,7 @@ GPU variants, and its wheel.
 
 For a Windows DirectML hardware profile with an **explicit** device ID, run
 `python windows/scripts/diagnostics/verify-dxgi-adapter.py --vendor amd --index 0`
-(or `--vendor nvidia`) on the device. It checks that the selected `EnumAdapters1`
+(or `--vendor nvidia`, `--vendor intel`) on the device. It checks that the selected `EnumAdapters1`
 index is a physical GPU of that vendor. ONNX Runtime 1.31.0 uses that index when
 DirectML is registered with an explicit device ID; a preference-selected default
 is not proven by this check. Pair it with a model operator profile to prove execution.
@@ -243,7 +246,7 @@ selector and `_deps` pruning. Directory-name sharing does not widen exemptions.
 | AMD GPU plugin EP (`libmigraphx-ep.so`) | Linux rocm variant | `35-build-migraphx-plugin-ep.sh`: an imported `onnxruntime::onnxruntime` over the chain's CPU library (the rocm variant has no ORT GPU build), every FetchContent seeded from a pinned archive, offline | G2 over the work tree, `CMakeCache.txt`, `build.ninja` and the configure log; census entry `amdgpu-ep` |
 | CUDA plugin EP (`libonnxruntime_providers_cuda.so`) | Linux nvidia variant | the ORT GPU build itself, with `onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON`: chain bytes under the in-tree module's name, told apart by its exports | `assert_onnx_cuda_plugin_ep` after the build, the GPU verify stage, `gpu_cuda_plugin_verdict` in the runtime smoke |
 | TensorRT plugin EP (`libonnxruntime_ep_tensorrt.so`) | Linux nvidia variant with TensorRT | `37-build-tensorrt-plugin-ep.sh`: `ORT_HOME` over the chain GPU prefix, four git dependencies seeded from pinned release archives | G2 (`tensorrt-ep`, both chain prefixes), the census contract row `tensorrt-ep`, `gpu_tensorrt_plugin_verdict` |
-| WebGPU EP | Windows rocm spike | built in-tree into the chain `onnxruntime.dll`, not as a plugin | configure and wheel gates in `Build-OnnxFromSource.ps1` ([`windows-rocm.md` § ONNX Runtime WebGPU EP](windows-rocm.md#onnx-runtime-webgpu-ep-rocm-lane-spike)) |
+| WebGPU EP | Windows rocm spike | the static plugin, linked into the chain `onnxruntime.dll` | configure and wheel gates in `Build-OnnxFromSource.ps1` ([`windows-rocm.md` § ONNX Runtime WebGPU EP](windows-rocm.md#onnx-runtime-webgpu-ep-rocm-lane-spike)) |
 | App venv (OrchestrANT) | both | purge every ORT distribution the census names, force-install the chain wheels, then the census check | `ort-venv-census.py` |
 | Consumer CI venvs | both, inside our images | `uv_reconcile_chain_ort` / `Sync-UvChainOnnxRuntime` | census check plus an import proof ([`python-ci.md` § Trap 3](python-ci.md#trap-3--onnx-runtime-comes-from-the-chain-not-pypi)) |
 | Rust `ort` / `ort-sys` built in our images | both | G3: the image ENV names the chain ORT | Test-Container § 19, contract row `ort-crate-env` |
@@ -263,11 +266,11 @@ anyway, one step later: `ffmpeg_ort_link_findings` requires
 
 ### OpenCV on Windows: the shim, the hook and the gate
 
-OpenCV 5.0.0 had two defects on every Windows lane:
+Line numbers below are at the 5.1.0 tag. OpenCV 5 has two defects on every Windows lane:
 
-- `modules/dnn/CMakeLists.txt:141` tests `HAVE_ONNXRUNTIME`, which `FindONNX`
+- `modules/dnn/CMakeLists.txt:136` tests `HAVE_ONNXRUNTIME`, which `FindONNX`
   never sets. dnn then downloaded its own ORT, FORCE-rewrote `ONNXRT_ROOT_DIR`
-  (`:279`) and re-ran FindONNX (`:287`). Evidence:
+  (`:274`) and re-ran FindONNX (`:282`). Evidence from the 5.0.0 build:
   `out/build-logs/rebuild-push-amd64-20260922-034439.log` lines 307666, 308144
   and 308502.
 - G-API's `dml_ep.cpp` compiled to a stub that throws. `FindONNX.cmake:93` looks
@@ -527,7 +530,8 @@ The AMD plugin is different: it is a small consumer of ORT's C API with a non-OR
 the consumer route (G2 + contract). NVIDIA's TensorRT plugin takes the same route under an ORT-looking
 name: `libonnxruntime_ep_tensorrt.so` and its C# package `Microsoft.ML.OnnxRuntime.EP.TensorRT` are
 consumers, which `_ortg_component_name` and the census's `INSTANCE` pattern (`_providers_` only) both
-know; the first in-image build failed its own G2 before that
+know. Intel's OpenVINO plugin is a consumer too. Its name has the `_providers_` shape, so both
+guards read a provider name that ends `_plugin` as a consumer; the first in-image build failed its own G2 before that
 ([failure-modes](failure-modes.md#a-plugin-module-with-both-exports-fails-its-export-check)).
 
 ## The shared Windows glue
@@ -552,7 +556,10 @@ it under their own names until 2026-09-25.
   copies the chain's `onnxruntime-genai.dll` there; llguidance is linked into it. It runs
   after `Copy-ChainOrtBeside`, which removes GenAI as an ORT-family DLL, and refuses a
   destination without `onnxruntime.dll`. `Get-OrtPayloadFinding` admits the copy when
-  `ONNX_GENAI_ROOT` names the same install.
+  `ONNX_GENAI_ROOT` names the same install. `-Provider cuda` adds `onnxruntime-genai-cuda.dll`
+  and `-Provider dml` adds the `D3D12Core.dll` GenAI loads from its own directory. A GenAI
+  without the one asked for throws. On Linux, `ort-package-proof.sh` skips
+  `libonnxruntime-genai-*.so`, the GPU flavour, as it skips GenAI's own library.
 - `Copy-OrtWheelLicenses -ProviderDll <paths>` additionally checks each selected
   provider's exact bytes in the same uniquely matched wheel as the core before copying
   notices. A missing, duplicate, empty or different provider fails the match. This is
@@ -593,7 +600,8 @@ The **usable CPUs** are `max(1, floor(min(affinity, quota)))`:
 
 [`shared/contracts/usable-cpus.json`](../shared/contracts/usable-cpus.json) holds the cases, and
 `test-usable-cpus.sh` replays them through a reference rule. Each binding replays the same file:
-`genai-model-threads.py` in the hub (`usable_cpus`), and the consumers below at their next pin.
+`genai-model-threads.py` in the hub (`usable_cpus`), `shared/native/usable_cpus.hpp` for C++
+(`test-usable-cpus-native.sh`), and the consumers below at their next pin.
 
 | Consumer | Where | Since |
 | --- | --- | --- |
@@ -708,10 +716,10 @@ builds therefore fetch every ORT-family source through
 - **The commit is the identity.** Each checkout must sit at the pinned commit, whichever
   repository served it. A Git commit hash covers the whole tree, so a fork that returns that
   commit returns Microsoft's bytes.
-- **Microsoft first, forks second.** The upstream tag is tried three times. Only when it
-  cannot be fetched at all does the helper fetch the pinned commit by hash from each fallback
-  and recreate the tag name locally. An upstream tag that resolves to another commit is fatal
-  and never falls back.
+- **Microsoft first, our mirror second, forks last.** The upstream tag is tried three times.
+  Only when it cannot be fetched at all does the helper fetch the pinned commit by hash from
+  each fallback in order and recreate the tag name locally. An upstream tag that resolves to
+  another commit is fatal and never falls back.
 - **A version bump needs a new pin.** A tag in `versions.env` that differs from its pin fails
   before any fetch. Take the new commit from a trusted record (Software Heritage's snapshot of
   `https://github.com/microsoft/onnxruntime`, or the restored upstream), never from a fork.
@@ -730,14 +738,37 @@ builds therefore fetch every ORT-family source through
   them (owner decision 2026-11-23). The ORT and GenAI rows are derived: `sync_versions.py
   --write` copies their tag and commit from `versions.env` (`ONNXRUNTIME_VERSION`,
   `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` and the GenAI pair), and `--check` fails on a row that
-  differs. A held commit therefore holds the Linux row too.
+  differs. A held commit therefore holds the Linux row too. The first fallback of each row is
+  copied from `tool-pins.env` the same way.
 
 The 2026-11-23 pins were taken from Software Heritage's 2026-11-14 snapshot, before the
 outage: ORT `v1.31.1` = `6af1a932…`, GenAI `v0.19.0` = `d01b2441…`, and the extensions commit
-GenAI's `deps.txt` names. The Windows lane still clones the Microsoft URLs
-(`Build-OnnxFromSource.ps1`, `Build-OnnxGenaiFromSource.ps1`) and fails until it adopts the
-same pins. The fixture suites prove selection and verification with local repositories; they
-do not prove that a fork keeps the commit.
+GenAI's `deps.txt` names. The Windows lane checks the same commits
+(`Invoke-OrtSourceClone`) and falls back in the same order: our mirror, then `ROCm/onnxruntime`
+or `CodeLinaro/onnxruntime-genai` and `-extensions`. The fixture suites prove selection and verification with
+local repositories, not that a remote keeps the commit.
+
+### Our mirrors
+
+`tool-pins.env` names them: `ONNXRUNTIME_MIRROR_REPO`, `ONNXRUNTIME_GENAI_MIRROR_REPO` and
+`ONNXRUNTIME_EXTENSIONS_MIRROR_REPO`. `sync_versions.py --write` puts each in front of its
+row's forks in `source-pins.txt`. The Windows driver passes them to the stages that clone, and
+`Test-PatchesApplyClean.ps1` reads the ORT one. A stage solved without its key fails.
+
+The owner creates three repositories. They are public (owner decision), so CI clones without a token:
+
+| Repository | Mirror of |
+|---|---|
+| `Kataglyphis/onnxruntime` | `microsoft/onnxruntime` |
+| `Kataglyphis/onnxruntime-genai` | `microsoft/onnxruntime-genai` |
+| `Kataglyphis/onnxruntime-extensions` | `microsoft/onnxruntime-extensions` |
+
+Create each with `git clone --mirror <source>` and `git push --mirror` into the empty repository,
+from upstream or, while upstream is gone, from a fork that holds the pinned commit. Keep them
+synced the same way: a scheduled job that runs `git fetch --prune` in the mirror clone and
+`git push --mirror`. Before a bump, check that the mirror has the new tag at the pinned commit:
+`git ls-remote <mirror> refs/tags/<tag>`. A mirror never decides the
+commit: the pin comes from upstream or Software Heritage.
 
 ## Failure messages
 

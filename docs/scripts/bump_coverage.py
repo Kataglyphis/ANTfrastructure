@@ -16,8 +16,9 @@ NONVERSION = re.compile(
     r"|^CROSS_DEFAULT_ARCHES$|^VENV_PATH$|_OUTPUT_DIR$|^GSTREAMER_PREFIX$"
     r"|^CUDA_ARCHITECTURES$|^WINDOWS_TARGET_ARCH(ES)?$"
     r"|^CI_IMAGE_|^ANDROID_TARGET_ABI$|^GENAI_ALLOW_RISCV64$|^FT_TORCH_TWIN$|^JDK_PACKAGE$"
-    r"|^ROCM_WINDOWS_GFX_FAMILY$"  # a GPU target set, like CUDA_ARCHITECTURES
-    r"|^APP_REF$)"  # a tracked branch, resolved to a commit per run
+    r"|^ROCM_WINDOWS_GFX_FAMILY$|^ROCM_GFX_TARGETS$"  # GPU target sets, like CUDA_ARCHITECTURES
+    r"|^APP_REF$"  # a tracked branch, resolved to a commit per run
+    r"|_MIRROR_REPO$)"  # our source mirrors; the pinned commit beside them is the version
 )
 
 # Commit, asset and sub-dependency pins no spec writes, each with the pin it is moved with by hand.
@@ -31,6 +32,7 @@ FOLLOWS: dict[str, str] = {
     "FLET_PYTHON_VERSION": "FLET_BUILD_VERSION",
     "FLET_DART_BRIDGE_VERSION": "FLET_BUILD_VERSION",
     "FLET_HOST_PYTHON_BUILD_DATE": "FLET_BUILD_VERSION",
+    "PLAYWRIGHT_FIREFOX_REVISION": "PY_PLAYWRIGHT_VERSION",
     "OPENCV_COMMIT": "OPENCV_VERSION",
     "OPENCV_CONTRIB_COMMIT": "OPENCV_VERSION",
     "FFMPEG_COMMIT": "FFMPEG_VERSION",
@@ -43,6 +45,9 @@ FOLLOWS: dict[str, str] = {
     "ORT_QNN_EP_CORE_COMMIT": "ORT_QNN_EP_VERSION",
     **{f"ORT_TENSORRT_EP_{dep}": "ORT_TENSORRT_EP_COMMIT"
        for dep in ("PROTOBUF_VERSION", "ONNX_COMMIT", "GSL_VERSION", "FLATBUFFERS_VERSION")},
+    **{f"ORT_OPENVINO_EP_{dep}_VERSION": "ORT_OPENVINO_EP_VERSION" for dep in ("GSL", "JSON", "GOOGLETEST")},
+    "INTEL_NPU_DRIVER_BUILD": "INTEL_NPU_DRIVER_VERSION",
+    "ESP_IDF_COMMIT": "ESP_IDF_VERSION",
 }
 
 # Pins with no feed a spec could read, each moved by hand on its own.
@@ -50,6 +55,9 @@ STANDALONE: dict[str, str] = {
     "ORT_AMDGPU_EP_COMMIT": "the plugin's main commit; upstream tags no releases",
     "ORT_TENSORRT_EP_COMMIT": "the plugin's newest main commit; upstream tags no releases",
     "ORT_QNN_EP_VERSION": "Qualcomm's fork tag, coupled to QAIRT and the chain ORT",
+    "ORT_OPENVINO_EP_VERSION": "the plugin's tag, coupled to OPENVINO_VERSION and the chain ORT",
+    "INTEL_NPU_DRIVER_VERSION": "the release asset name carries a build id no feed reports",
+    "ESP_WHO_COMMIT": "ESP-WHO tags no releases; the owner picks the commit",
 }
 
 ONE_CALL = ("renovate", "bump", "bump extra")

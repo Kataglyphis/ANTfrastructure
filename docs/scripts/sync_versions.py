@@ -7,10 +7,18 @@ import argparse
 import re
 import subprocess
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 from consumer_pins import check_consumer_pins
+from pin_rewrite import (
+    _ARG_NAME_ALIASES,
+    _ARG_NAME_ALIASES_WINDOWS,
+    _rewrite_lines,
+    _unquote,
+    check_script_defaults,
+    transform_value,
+    write_script_defaults,
+)
 from source_pins import check_source_pins, write_source_pins
 
 START_MARKER = "<!-- generated:version-snapshot:start -->"
@@ -56,19 +64,6 @@ INLINE_MARKER_MAP: dict[str, tuple[str, str]] = {
 INLINE_MARKER_RE = re.compile(
     r"<!-- generated:(\w+) -->(.*?)<!-- /generated:\1 -->", re.DOTALL
 )
-
-
-def transform_value(value: str, transform: str) -> str:
-    if transform == "raw":
-        return value
-    if transform == "no_v":
-        return value.lstrip("v")
-    if transform == "major":
-        return value.split(".")[0]
-    if transform == "major_minor":
-        parts = value.split(".")
-        return ".".join(parts[:2]) if len(parts) >= 2 else value
-    return value
 
 
 def resolve_inline_marker_value(
@@ -448,41 +443,6 @@ def dockerfile_target_files() -> list[Path]:
     return result
 
 
-# ARGs carrying a versions.env value under another name (inline-marker transforms); unaliased, they drift silently.
-_ARG_NAME_ALIASES: dict[str, tuple[str, str]] = {
-    "OPENCV_SOURCE_VERSION": ("OPENCV_VERSION", "raw"),
-}
-# Windows only: linux/Dockerfile.nvidia derives these names by shell expansion, which a literal would clobber.
-_ARG_NAME_ALIASES_WINDOWS: dict[str, tuple[str, str]] = {
-    "CUDA_VERSION_MAJOR_MINOR": ("CUDA_VERSION", "major_minor"),
-}
-
-
-def _unquote(value: str) -> str:
-    """Strip one surrounding quote pair, or a quoted versions.env value is re-quoted on every run."""
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-        return value[1:-1]
-    return value
-
-
-def _rewrite_lines(file_path: Path, dry_run: bool, rewrite: Callable[[str], str | None]) -> bool:
-    """Rewrite lines for which rewrite(line) returns one, keeping each file's frozen EOL (newline=''); True if anything changed."""
-    with open(file_path, encoding="utf-8", newline="") as fh:
-        lines = fh.read().splitlines(keepends=True)
-    changed = False
-    for i, line in enumerate(lines):
-        new_line = rewrite(line)
-        if new_line is None:
-            continue
-        changed = True
-        if not dry_run:
-            lines[i] = new_line
-    if not dry_run and changed:
-        with open(file_path, "w", encoding="utf-8", newline="") as fh:
-            fh.write("".join(lines))
-    return changed
-
-
 def _update_dockerfile_args_inner(file_path: Path, versions: dict[str, str], dry_run: bool) -> bool:
     """Return True if file needs updating (or was updated when not dry_run)."""
     aliases = dict(_ARG_NAME_ALIASES)
@@ -548,74 +508,6 @@ def write_dockerfile_args(versions: dict[str, str]) -> int:
             print(f"- {p}")
     else:
         print("Dockerfile ARG defaults already match versions.env.")
-    return 0
-
-
-# Windows build-script -DefaultValue syncing: a fallback the container env normally shadows, so it drifts silently.
-
-_SCRIPT_DEFAULT_RE = re.compile(r"-DefaultValue '([^']*)'")
-_SCRIPT_ENVVARS_RE = re.compile(r"-EnvironmentVariables @\(([^)]*)\)")
-# A commit override listed first while -DefaultValue is the tag; PinParity carries the same exception, keep them in step.
-_SCRIPT_DEFAULT_KEY_OVERRIDES = {"Build-TvmFromSource.ps1|TVM_COMMIT": "TVM_REF"}
-
-
-def script_default_target_files() -> list[Path]:
-    # A glob that matches nothing silently drops every script from the gate.
-    return sorted(REPO_ROOT.glob("windows/scripts/**/Build-*FromSource.ps1"))
-
-
-def _update_script_defaults_inner(file_path: Path, versions: dict[str, str], dry_run: bool) -> bool:
-    """Return True if file needs updating (or was updated when not dry_run)."""
-    def rewrite(line: str) -> str | None:
-        if "Get-SourceBuildVersion" not in line:
-            return None
-        m_def = _SCRIPT_DEFAULT_RE.search(line)
-        m_env = _SCRIPT_ENVVARS_RE.search(line)
-        if not m_def or not m_env:
-            return None
-        env_names = re.findall(r"'([^']+)'", m_env.group(1))
-        # The first listed env var that versions.env defines is the canonical pin.
-        key = next((n for n in env_names if n in versions), None)
-        if key is None:
-            return None
-        key = _SCRIPT_DEFAULT_KEY_OVERRIDES.get(f"{file_path.name}|{key}", key)
-        expected = _unquote(versions[key])
-        # Mirror Get-SourceBuildVersion's -StripVPrefix (-replace '^v', '').
-        if "-StripVPrefix" in line and expected.startswith("v"):
-            expected = expected[1:]
-        if m_def.group(1) == expected:
-            return None
-        return line[: m_def.start(1)] + expected + line[m_def.end(1):]
-
-    return _rewrite_lines(file_path, dry_run, rewrite)
-
-
-def check_script_defaults(versions: dict[str, str]) -> int:
-    stale = []
-    for path in script_default_target_files():
-        if _update_script_defaults_inner(path, versions, dry_run=True):
-            stale.append(str(path.relative_to(REPO_ROOT)))
-    if stale:
-        print("Windows build-script -DefaultValue pins are stale:", file=sys.stderr)
-        for p in stale:
-            print(f"- {p}", file=sys.stderr)
-        print("Run: python3 docs/scripts/sync_versions.py --write", file=sys.stderr)
-        return 1
-    print("Windows build-script -DefaultValue pins match versions.env.")
-    return 0
-
-
-def write_script_defaults(versions: dict[str, str]) -> int:
-    changed = []
-    for path in script_default_target_files():
-        if _update_script_defaults_inner(path, versions, dry_run=False):
-            changed.append(str(path.relative_to(REPO_ROOT)))
-    if changed:
-        print("Synced Windows build-script -DefaultValue pins in:")
-        for p in changed:
-            print(f"- {p}")
-    else:
-        print("Windows build-script -DefaultValue pins already match versions.env.")
     return 0
 
 
@@ -774,7 +666,7 @@ def main() -> int:
         result |= check_inline_markers(versions)
         result |= check_deps_table(versions)
         result |= check_dockerfile_args(versions)
-        result |= check_script_defaults(versions)
+        result |= check_script_defaults(REPO_ROOT, versions)
         result |= check_source_pins(REPO_ROOT, versions)
         result |= check_doc_literals(versions)
         result |= check_consumer_pins(versions, args.consumer_root, REPO_ROOT)
@@ -782,7 +674,7 @@ def main() -> int:
 
     # Dockerfile ARGs first: the snapshot reads its versions back out of the Dockerfiles.
     result = write_dockerfile_args(versions)
-    result |= write_script_defaults(versions)
+    result |= write_script_defaults(REPO_ROOT, versions)
     result |= write_source_pins(REPO_ROOT, versions)
     result |= write_snapshot(render_snapshot())
     # A malformed marker must fail --write too, since the updater silently skips it.

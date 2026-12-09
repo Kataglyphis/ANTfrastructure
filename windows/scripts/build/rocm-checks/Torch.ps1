@@ -125,7 +125,7 @@ function Get-TorchRocmKernelFinding {
         [Parameter(Mandatory)][string]$Release,
         [AllowEmptyCollection()][string[]]$RocmGpu = @()
     )
-    # Both torch and the ROCm device wheels must carry kernels for every rocBLAS GPU.
+    # rocBLAS may serve more GPUs than torch targets (multiarch); every GPU torch was built for needs rocBLAS and device kernels.
     $arch = @(ConvertFrom-DelimitedTargetList -Text $ArchText -SeparatorPattern '[\s;,]+')
     if ($arch.Count -eq 0) { 'Torch: torch reports no compiled GPU arch (torch._C._cuda_getArchFlags): it carries no kernels' }
     $sdkDevice = @($Dists.Keys | Where-Object { $_.StartsWith('rocm-sdk-device-') })
@@ -133,9 +133,9 @@ function Get-TorchRocmKernelFinding {
     foreach ($name in $sdkDevice) {
         if ("$($Dists[$name])" -ne $Release) { "Torch: dist $name is '$($Dists[$name])', expected '$Release'" }
     }
-    foreach ($gfx in $RocmGpu) {
-        if ($arch.Count -gt 0 -and $arch -notcontains $gfx) { "Torch: torch was built for $($arch -join ', '), not $gfx, which ROCm's rocBLAS serves" }
-        if (-not $Dists.Contains("rocm-sdk-device-$gfx")) { "Torch: no rocm-sdk-device-$gfx dist: ROCm's rocBLAS serves $gfx, the venv has no library kernels for it" }
+    foreach ($gfx in $arch) {
+        if ($RocmGpu -and $RocmGpu -notcontains $gfx) { "Torch: torch was built for $gfx, which ROCm's rocBLAS has no kernels for (it serves $($RocmGpu -join ', '))" }
+        if (-not $Dists.Contains("rocm-sdk-device-$gfx")) { "Torch: no rocm-sdk-device-$gfx dist: torch was built for $gfx, the venv has no library kernels for it" }
     }
     # A null GPU set must not use .Count under StrictMode.
     if (-not $RocmGpu) { "Torch: ROCm's rocBLAS names no GPU (no TensileLibrary_lazy_gfx*.dat): cannot tell which device wheels the venv needs" }

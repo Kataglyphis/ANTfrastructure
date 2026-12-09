@@ -231,6 +231,14 @@ function Get-OrtTreeDll {
     return @(Get-ChildItem -LiteralPath $OrtRoot -Recurse -Filter $Name -File -ErrorAction SilentlyContinue)
 }
 
+function Get-TensorRtEpBinDir {
+    # The arm64 bundle carries TensorRT beside the plugin EP; the x64 image puts it on PATH under TENSORRT_ROOT.
+    param([switch]$Cross, [string]$TensorRtRoot = $env:TENSORRT_ROOT, [string]$EpRoot = $env:ORT_TENSORRT_EP_ROOT)
+    if ($Cross) { return "$EpRoot" }
+    if ($TensorRtRoot) { return Join-Path $TensorRtRoot 'current\bin' }
+    return ''
+}
+
 function Get-OrtPluginDll {
     param([AllowEmptyString()][string]$EpRoot, [Parameter(Mandatory)][string]$Name)
     if ($EpRoot) { return Get-Item -LiteralPath (Join-Path $EpRoot $Name) -ErrorAction SilentlyContinue }
@@ -266,6 +274,46 @@ function Get-OrtQnnPluginFinding {
     )
 }
 
+function Test-OrtAmdgpuPluginExpected {
+    # The gate's lane args decide; a run outside the gate takes MIGRAPHX_ROOT, which Test-RocmImage grades against them.
+    param([AllowEmptyString()][string]$ExpectRocm, [AllowEmptyString()][string]$ExpectSpikes, [AllowEmptyString()][string]$MigraphxRoot)
+    if ($ExpectRocm -eq '1') { return $ExpectSpikes -eq '1' }
+    if ($ExpectRocm -eq '0') { return $false }
+    return [bool]$MigraphxRoot
+}
+
+function Get-OrtAmdgpuProvenanceFinding {
+    # provenance.txt as the Linux plugin roots write it: the EP commit, then the source archive's SHA256.
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return , "$Path is missing" }
+    $lines = @([IO.File]::ReadAllLines($Path))
+    if ($lines.Count -ne 2 -or $lines[0] -cnotmatch '^onnxruntime-ep-amdgpu [0-9a-f]{40}$' -or $lines[1] -cnotmatch '^source-sha256 [0-9a-f]{64}$') {
+        return , "$Path holds [$($lines -join ' | ')], not 'onnxruntime-ep-amdgpu <commit>' and 'source-sha256 <sha256>'"
+    }
+}
+
+function Get-OrtAmdgpuPluginFinding {
+    # AMD's plugin MIGraphX EP under its Windows contract (docs/consumer-image-contract.md § AMD's plugin MIGraphX EP); no in-tree MIGraphX EP anywhere.
+    param([AllowEmptyString()][string]$EpRoot, [Parameter(Mandatory)][string]$OrtRoot, [bool]$Expected)
+    $inTree = @(Get-OrtTreeDll -OrtRoot $OrtRoot -Name 'onnxruntime_providers_migraphx.dll' | ForEach-Object { "$($_.FullName) is an in-tree MIGraphX EP in the chain ORT" })
+    if (-not $Expected) {
+        return @($inTree + @(if ($EpRoot) { "ORT_AMDGPU_EP_ROOT='$EpRoot' is set, but this image carries no MIGraphX plugin EP" }))
+    }
+    if (-not $EpRoot -or -not [IO.Path]::IsPathFullyQualified($EpRoot)) {
+        return @($inTree + "ORT_AMDGPU_EP_ROOT='$EpRoot' is not an absolute directory, but this rocm image carries the MIGraphX plugin EP")
+    }
+    $plugin = Get-OrtPluginDll -EpRoot $EpRoot -Name 'migraphx-ep.dll'
+    return @(
+        $inTree
+        if (-not $plugin) { "no migraphx-ep.dll under ORT_AMDGPU_EP_ROOT='$EpRoot' (Windows keeps it at the root, not under lib\)" }
+        else { Get-OrtPluginEpExportFinding -Path $plugin.FullName -ForbidProviderBridge }
+        foreach ($rel in 'LICENSE', 'licenses\AMDMIGraphX\LICENSE') {
+            if (-not (Test-Path -LiteralPath (Join-Path $EpRoot $rel) -PathType Leaf)) { "$rel is missing under $EpRoot" }
+        }
+        Get-OrtAmdgpuProvenanceFinding -Path (Join-Path $EpRoot 'provenance.txt')
+    )
+}
+
 function Get-FfmpegSmokeListingCheck {
     param([switch]$Nvidia, [switch]$CrossTarget, [switch]$Rocm)
     $nativeDefault = -not $CrossTarget -and -not $Rocm
@@ -275,6 +323,11 @@ function Get-FfmpegSmokeListingCheck {
     }
     if ($nativeDefault) {
         @{ Listing = '-encoders'; Expect = @('h264_amf', 'hevc_amf'); Name = 'ffmpeg AMF encoders present (h264_amf + hevc_amf)'; Failure = 'ffmpeg -encoders did not list h264_amf/hevc_amf (AMF headers not fetched, or --enable-amf dropped)' }
+    }
+    # libvpl is one of Build-FfmpegCodecs.ps1's static codecs, built on every native amd64 lane, rocm included.
+    if (-not $CrossTarget) {
+        @{ Listing = '-encoders'; Expect = @('h264_qsv', 'hevc_qsv', 'av1_qsv'); Name = 'ffmpeg Intel QSV encoders present (h264_qsv + hevc_qsv + av1_qsv)'; Failure = 'ffmpeg -encoders did not list the QSV encoders (libvpl not built, or --enable-libvpl dropped)' }
+        @{ Listing = '-decoders'; Expect = @('h264_qsv', 'hevc_qsv'); Name = 'ffmpeg Intel QSV decoders present (h264_qsv + hevc_qsv)'; Failure = 'ffmpeg -decoders did not list h264_qsv/hevc_qsv (libvpl not built, or --enable-libvpl dropped)' }
     }
 }
 
@@ -556,9 +609,12 @@ Export-ModuleMember -Function @(
     'Test-TensorRtTreeStaged'
     'Get-TensorRtShipViolation'
     'Get-TensorRtEpGap'
+    'Get-TensorRtEpBinDir'
     'Get-OrtPluginEpExportFinding'
     'Get-OrtNvidiaPluginFinding'
     'Get-OrtQnnPluginFinding'
+    'Test-OrtAmdgpuPluginExpected'
+    'Get-OrtAmdgpuPluginFinding'
     'Get-FfmpegSmokeListingCheck'
     'Get-SmokeInstallRoot'
     'Get-SmokeExistingInstallRoot'

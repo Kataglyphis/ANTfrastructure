@@ -10,6 +10,14 @@ _T_CASE=""
 _T_WAIVED=0
 _T_WAIVED_CASE=""
 t_case() { _T_CASE="$1"; _T_WAIVED_CASE=""; }
+# t_export_pins <KEY...>: export each versions.env value, as the build hands it to a subject that reads it with :?.
+t_export_pins() {
+  local key value
+  for key in "$@"; do
+    value="$(sed -n "s/^${key}=//p" "$(dirname "${BASH_SOURCE[0]}")/../01-core/versions.env" | head -n 1)"
+    export "${key}=${value}"
+  done
+}
 
 # A mistyped t_* counts as a failure; the handler runs in a separate environment, so it records on disk.
 _T_UNKNOWN_MARK="${TMPDIR:-/tmp}/.t-harness-unknown.$$"

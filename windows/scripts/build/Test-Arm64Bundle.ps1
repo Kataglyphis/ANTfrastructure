@@ -24,7 +24,7 @@
 param(
     [string]$BundleRoot = 'C:\runtime',
     [string]$ZipPath = '',
-    [int]$MinPassed = 22,
+    [int]$MinPassed = 23,
     [switch]$AllowEmptyRun
 )
 
@@ -99,7 +99,8 @@ function Assert-BundleTorchWheelStack {
 
     $expected = @(
         'torch-*-cp313-cp313-win_arm64.whl'
-        'torchvision-*-cp313-cp313-win_arm64.whl'
+        # torchvision tags py3-none from 0.29.2 on: one wheel serves every CPython.
+        , @('torchvision-*-cp313-cp313-win_arm64.whl', 'torchvision-*-py3-none-win_arm64.whl')
         'markupsafe-*-cp313-cp313-win_arm64.whl'
         'pillow-*-cp313-cp313-win_arm64.whl'
         'filelock-*.whl'
@@ -110,7 +111,9 @@ function Assert-BundleTorchWheelStack {
         'jinja2-*.whl'
         'fsspec-*.whl'
     )
-    $missing = @($expected | Where-Object { @(Get-ChildItem (Join-Path $BundleRoot 'wheels') -Filter $_ -File).Count -lt 1 })
+    $wheelDir = Join-Path $BundleRoot 'wheels'
+    $missing = @($expected | Where-Object { -not @(@($_) | Where-Object { @(Get-ChildItem $wheelDir -Filter $_ -File).Count -ge 1 }) } |
+        ForEach-Object { @($_) -join ' or ' })
     if ($missing.Count -gt 0) { throw "wheel store misses $($missing.Count) torch-stack wheel(s): $($missing -join ', ')" }
 }
 
@@ -169,6 +172,13 @@ Invoke-BundleStep 'ORT inference: the Identity model returns its input (CPU EP)'
     Write-Host '   DirectML, printed only:'
     & $py -c $session DmlExecutionProvider 2>&1 | ForEach-Object { Write-Host "     $_" }
     & $py -c $session CPUExecutionProvider
+} $results
+# LAI-H2: the tiny model never predicts the schema's one answer, so only a live llguidance mask prints 7.
+Invoke-BundleStep 'GenAI llguidance: schema-constrained generate() on the device' {
+    Import-GateModule 'WindowsScripts.Shared.psm1'
+    Invoke-NativeMarkerCheck -Command { & $py (Join-Path $PSScriptRoot 'genai-guidance-smoke.py') --fixture (Join-Path $PSScriptRoot 'tiny-genai-model.py') } `
+        -Pattern '^genai-guidance-schema-ok 7$' -Indent '   ' `
+        -Failure 'GenAI did not honour the schema on the device: built without USE_GUIDANCE, or the mask or the model load failed'
 } $results
 Invoke-BundleStep 'cv2 import' { & $py -c "import cv2; print('cv2', cv2.__version__)" } $results
 $ftPython = Join-Path $BundleRoot 'python-freethreaded\python3.*t.exe'

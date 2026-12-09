@@ -29,7 +29,7 @@ _ortg_under() {
 }
 
 _ortg_component_name() {
-  case "${1,,}" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]*) return 0 ;; esac
+  case "${1,,}" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]* | *onnxruntime_providers_*_plugin.so*) return 0 ;; esac
   return 1
 }
 

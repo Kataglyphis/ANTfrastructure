@@ -68,10 +68,9 @@ verify_cross_chain_staleness() {
     [ "${stage}" = "base" ] && continue    # no parent to verify
     [ "${stage}" = "runtime" ] && continue # delegates to runtime helper, not a cross stage
 
-    parent="$(cross_stage_parent "${stage}")"
-
     if cross_stage_is_per_arch "${stage}"; then
-      for arch in $(arch_list_to_words "${arches_csv}"); do
+      for arch in $(cross_stage_applicable_arches "${stage}" "${arches_csv}"); do
+        parent="$(cross_stage_parent "${stage}" "${arch}")"
         if cross_stage_is_per_arch "${parent}"; then
           parent_tag="$(cross_stage_tag "${parent}" "${arch}")"
         else
@@ -82,6 +81,7 @@ verify_cross_chain_staleness() {
         _verify_link "${label}" "${parent_tag}" "${child_tag}"
       done
     else
+      parent="$(cross_stage_parent "${stage}")"
       parent_tag="$(cross_stage_tag "${parent}")"
       child_tag="$(cross_stage_tag "${stage}")"
       label="${parent}->${stage}"
@@ -98,7 +98,7 @@ verify_cross_chain_staleness() {
 
 describe_cross_chain() {
   local arches_csv="$1"
-  local stage parent dockerfile tag
+  local stage parent dockerfile tag applicable arch arch_parent
 
   printf '\nCross-lane stage chain (arches: %s)\n' "${arches_csv}"
   printf '========================================\n'
@@ -108,6 +108,8 @@ describe_cross_chain() {
     dockerfile="$(cross_stage_dockerfile "${stage}" 2>/dev/null || printf 'N/A')"
 
     if cross_stage_is_per_arch "${stage}"; then
+      applicable="$(cross_stage_applicable_arches "${stage}" "${arches_csv}")"
+      [ -n "${applicable}" ] || continue
       printf '\n[%s]  ← %s\n' "${stage}" "${parent:-ubuntu:26.04}"
       printf '  Dockerfile: %s\n' "${dockerfile}"
       # Say before the run that android's payload will be empty on this host.
@@ -117,9 +119,14 @@ describe_cross_chain() {
         printf '  Payload:    SKIPPED (Android NDK is prebuilt/linux-x86_64 only; build host is %s)\n' \
           "$(build_arch_oci)"
       fi
-      for arch in $(arch_list_to_words "${arches_csv}"); do
+      for arch in ${applicable}; do
         tag="$(cross_stage_tag "${stage}" "${arch}")"
-        printf '  %-6s → %s\n' "${arch}" "${tag}"
+        arch_parent="$(cross_stage_parent "${stage}" "${arch}")"
+        if [ "${arch_parent}" = "${parent}" ]; then
+          printf '  %-6s → %s\n' "${arch}" "${tag}"
+        else
+          printf '  %-6s → %s  (← %s)\n' "${arch}" "${tag}" "${arch_parent}"
+        fi
       done
     elif [ "${stage}" = "runtime" ]; then
       printf '\n[%s]  ← %s\n' "${stage}" "${parent:-N/A}"

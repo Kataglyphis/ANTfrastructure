@@ -51,6 +51,7 @@ class FakeChromium:
 class FakePlaywright:
     def __init__(self, error: Exception) -> None:
         self.chromium = FakeChromium(error)
+        self.firefox = FakeChromium(error)
 
     def __enter__(self) -> Self:
         return self
@@ -84,6 +85,34 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertEqual(1, result)
         self.assertEqual(1, suite.results["failed"])
         self.assertTrue(suite.failures[0].startswith("Browser run:"))
+
+    def test_the_engine_option_drives_that_browser_only(self) -> None:
+        # --engine firefox launches Playwright's Firefox without the Chromium binary, and leaves Chromium alone.
+        launched: list[tuple[str, dict[str, object]]] = []
+
+        class Recording:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def launch(self, **kwargs: object) -> object:
+                launched.append((self.name, kwargs))
+                raise PlaywrightError("stop after the launch")
+
+        class RecordingPlaywright(FakePlaywright):
+            def __init__(self) -> None:
+                super().__init__(PlaywrightError("unused"))
+                self.chromium = Recording("chromium")
+                self.firefox = Recording("firefox")
+
+        suite = self.make_suite()
+        suite.engine = "firefox"
+        with (
+            patch.object(smoke, "sync_playwright", return_value=RecordingPlaywright()),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            result = suite.run_all()
+        self.assertEqual(1, result)
+        self.assertEqual([("firefox", {"headless": True})], launched)
 
     def test_unexpected_error_escapes_the_smoke(self) -> None:
         with self.assertRaisesRegex(AssertionError, "bug"):

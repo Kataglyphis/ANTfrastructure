@@ -16,7 +16,7 @@ retired on 2026-09-22** (`Dockerfile.hailo` deleted, no `:latest-hailo`): it
 built the same payload a second time, and the published `:hailo` was already a
 generation behind `:latest`. Per
 [`AGENTS.md` § Image and tag naming](../AGENTS.md#image-and-tag-naming-published-tags),
-a variant exists only for a stack that cannot ship in the default image. The
+a stack whose runtime fits ships in the default image. It gets no feature tag, because every `:latest` wrapper already carries it. The
 build's own checks run before the
 payload is accepted, so a broken element fails the build rather than shipping.
 **pyhailort is built from source** (scikit-build-core, the `platform/`

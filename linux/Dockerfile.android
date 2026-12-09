@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 
 ARG BASE_IMAGE=local/kataglyphis:media
 
@@ -18,7 +18,7 @@ ARG BUILDPLATFORM
 ARG ENABLE_NVIDIA=false
 ARG ENABLE_AMD=false
 
-ARG ANDROID_SDK_VERSION=15859902
+ARG ANDROID_SDK_VERSION=17093898
 ARG ANDROID_NDK_VERSION=30.0.16248370
 ARG ANDROID_COMPILE_SDK=36
 ARG ANDROID_BUILD_TOOLS=36.0.0
@@ -33,6 +33,7 @@ ARG LITERT_VERSION
 ARG LITECORE_VERSION=1.2.0
 ARG LITECORE_SHA256=a107f154bfa9bfafa0e26789919d89aa4062dd22e24292c66fd4f912d9a3498f
 ARG IREE_VERSION
+ARG OPENCV_VERSION=5.1.0
 ARG USE_FAST_UBUNTU_MIRROR=false
 ARG FAST_UBUNTU_MIRROR_URL=https://archive.ubuntu.com/ubuntu/
 ARG FAST_UBUNTU_PORTS_MIRROR_URL
@@ -53,6 +54,7 @@ ENV ANDROID_HOME=/opt/android-sdk \
     LITECORE_VERSION=${LITECORE_VERSION} \
     LITECORE_SHA256=${LITECORE_SHA256} \
     IREE_VERSION=${IREE_VERSION} \
+    OPENCV_VERSION=${OPENCV_VERSION} \
     ANDROID_NDK_HOME=/opt/android-sdk/ndk/${ANDROID_NDK_VERSION} \
     ANDROID_NDK_ROOT=/opt/android-sdk/ndk/${ANDROID_NDK_VERSION} \
     GSTREAMER_ROOT_ANDROID=/opt/android/gstreamer \
@@ -97,6 +99,12 @@ COPY --chmod=755 linux/scripts/03-media/android-dispatch.sh /opt/scripts/03-medi
 COPY --chmod=644 linux/scripts/03-media/build/onnxruntime/build/lib/source-fetch.sh /opt/scripts/03-media/onnxruntime/source-fetch.sh
 COPY --chmod=644 linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt /opt/scripts/03-media/onnxruntime/source-pins.txt
 
+# Only the Android GenAI build reads these; one stage keeps the five library RUNs to one narrow mount of them.
+FROM scratch AS android-genai-inputs
+COPY shared/upstream/llguidance/ /llguidance/
+COPY linux/scripts/06-packaging/stage-cargo-licenses.py linux/scripts/06-packaging/cargo_license_tree.py /cargo-licenses/
+COPY linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh /llguidance-lock.sh
+
 # android-gstreamer (parallel with the other library stages)
 FROM android-sdk AS android-gstreamer
 
@@ -110,6 +118,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-gstreamer
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -136,6 +145,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-onnx
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -162,6 +172,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-litert
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -188,6 +199,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-opencv
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -214,6 +226,7 @@ COPY --chmod=755 linux/scripts/03-media/build/${ANDROID_LIB}/android/ /opt/scrip
 LABEL kataglyphis.step=android-iree
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,ro \
     --mount=type=bind,source=linux/scripts/patches,target=/opt/scripts/patches,ro \
+    --mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
@@ -251,6 +264,24 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=tmpfs,target=/tmp/wlt-build \
     set -euo pipefail; \
     TMPDIR=/tmp/wlt-build bash /tmp/wlt/06-packaging/web-lane-tools.sh produce /opt/web-lane-tools
+
+# slang-source: riscv64's slangc at SLANG_VERSION, cross-built while the amd64-hosted cross GCC is here. docs/consumer-image-contract.md#slangc-and-googletest
+FROM android-sdk AS slang-source
+
+ARG TARGET_ARCH
+ARG TARGETARCH
+
+# Copied, not mounted: android-sdk's /opt/scripts/core predates these, and only /opt/slang-source leaves the stage.
+COPY --chmod=755 linux/scripts/01-core/cross-env.sh linux/scripts/01-core/cross-gcc.sh linux/scripts/01-core/cross-python.sh linux/scripts/01-core/cross-meson.sh linux/scripts/01-core/cmake-cache-linker.sh /opt/scripts/core/
+COPY linux/scripts/06-packaging/slang-source.sh linux/scripts/01-core/versions.env /opt/sls/
+LABEL kataglyphis.step=slang-source
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=secret,id=sccache_s3,required=false \
+    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \
+    set -euo pipefail; \
+    SLS_VERSIONS_ENV=/opt/sls/versions.env bash /opt/sls/slang-source.sh /opt/slang-source; \
+    bash /opt/scripts/core/sccache-s3-level.sh drain
 
 # final: aggregate the parallel stage outputs and swap in the native GCC
 FROM android-sdk AS final
@@ -290,6 +321,7 @@ LABEL kataglyphis.step=llvm-target-dir
 RUN mkdir -p /opt/llvm-target
 
 # Last: above the GCC swap, a changed producer output would re-run that prefix-sized copy.
+COPY --link --from=slang-source /opt/slang-source /opt/slang-source
 COPY --link --from=web-lane-tools /opt/web-lane-tools /opt/web-lane-tools
 
 LABEL org.opencontainers.image.title="Kataglyphis Android" \

@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28.0
+# syntax=docker/dockerfile:1.29.0
 # ARG defaults are safety nets for manual builds; build-runtime-manifest.sh passes versions.env values.
 
 # Keyed on TARGETARCH so a plain `docker build` uses its own platform's base, not the amd64-only cross tag.
@@ -14,20 +14,20 @@ ARG PACKAGE_BASE_STAGE=package-image
 ARG ENABLE_NVIDIA=false
 ARG ENABLE_AMD=false
 ARG ENABLE_TENSORRT=false
-ARG TENSORRT_VERSION=11.4.0.106
+ARG TENSORRT_VERSION=11.5.0.63
 ARG GSTREAMER_VERSION=1.29.2
 ARG OPENCV_OUTPUT_DIR=/opt/opencv5
 ARG ONNXRUNTIME_OUTPUT_DIR=/usr/local/lib/onnxruntime-cpu
 ARG ONNXRUNTIME_GENAI_OUTPUT_DIR=/usr/local/lib/onnxruntime-genai
 ARG GSTREAMER_PREFIX=/opt/gstreamer
-ARG ANDROID_SDK_VERSION=15859902
+ARG ANDROID_SDK_VERSION=17093898
 ARG ANDROID_NDK_VERSION=30.0.16248370
 ARG ANDROID_COMPILE_SDK=36
 ARG ANDROID_BUILD_TOOLS=36.0.0
 ARG ANDROID_CMAKE_VERSION=4.1.2
 ARG ANDROID_API_LEVEL=34
 ARG GCC_VERSION=16.2.0
-ARG LLVM_RELEASE=23.1.5
+ARG LLVM_RELEASE=23.1.7
 ARG PYTHON_VERSION=3.15.2
 # Derived: versions.env only defines PYTHON_VERSION.
 ARG PYTHON_MAJOR_MINOR=${PYTHON_VERSION%.*}
@@ -73,6 +73,11 @@ FROM artifact-source AS web-lane-tools-src
 LABEL kataglyphis.step=web-lane-tools-dir
 RUN mkdir -p /opt/web-lane-tools
 
+# The same for riscv64's source-built slangc: docs/consumer-image-contract.md#slangc-and-googletest
+FROM artifact-source AS slang-source-src
+LABEL kataglyphis.step=slang-source-dir
+RUN mkdir -p /opt/slang-source
+
 
 FROM ${BASE_IMAGE} AS package-image
 
@@ -105,6 +110,8 @@ COPY --link --from=artifact-source /opt/libcamera /opt/libcamera
 # arm64 only; the media stage leaves empty dirs elsewhere, so the COPY is safe on every arch.
 COPY --link --from=artifact-source /opt/armnn /opt/armnn
 COPY --link --from=artifact-source /opt/acl /opt/acl
+# amd64 only, like the two above: docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin
+COPY --link --from=artifact-source /opt/openvino /opt/openvino
 # Runtime-user owned: `flutter` writes its own bin/cache. docs/artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage
 COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter
 # /opt/wheels is deliberately not baked here: Dockerfile.torch bind-mounts it into the one RUN that reads it.
@@ -121,7 +128,7 @@ COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /usr/lo
 # docs/artifact-copy-completeness.md#the-llvm-target-prefix-fills-what-it-needs-and-nothing-else
 COPY --link --from=artifact-source /opt/llvm-target /usr/local/llvm-target
 # Tolerant per-path copies: variant payloads such as onnxruntime-gpu may be absent.
-COPY --chmod=755 linux/scripts/06-packaging/copy-media-payloads.sh linux/scripts/06-packaging/llvm-loader-path.sh linux/scripts/06-packaging/media-payloads.sh linux/scripts/lib/log-bootstrap.sh /tmp/
+COPY --chmod=755 linux/scripts/06-packaging/copy-media-payloads.sh linux/scripts/06-packaging/llvm-loader-path.sh linux/scripts/06-packaging/media-payloads.sh linux/scripts/06-packaging/gpu-runtime-provenance.py linux/scripts/06-packaging/gpu_vendor_debs.py linux/scripts/lib/log-bootstrap.sh /tmp/
 LABEL kataglyphis.step=media-payloads
 RUN --mount=type=bind,from=artifact-source,source=/,target=/artifact-src \
     set -euo pipefail; \
@@ -129,7 +136,7 @@ RUN --mount=type=bind,from=artifact-source,source=/,target=/artifact-src \
     ENABLE_NVIDIA="${ENABLE_NVIDIA:-false}" ENABLE_AMD="${ENABLE_AMD:-false}" \
       ENABLE_ROCM_ASAN="${ENABLE_ROCM_ASAN:-false}" ENABLE_DEEPSTREAM="${ENABLE_DEEPSTREAM:-false}" \
       ENABLE_TENSORRT="${ENABLE_TENSORRT:-false}" TARGET_ARCH="${TARGET_ARCH:-${TARGETARCH}}" SRCPREFIX=/artifact-src bash /tmp/copy-media-payloads.sh; \
-    rm -f /tmp/copy-media-payloads.sh /tmp/media-payloads.sh /tmp/log-bootstrap.sh /tmp/llvm-loader-path.sh
+    rm -f /tmp/copy-media-payloads.sh /tmp/media-payloads.sh /tmp/log-bootstrap.sh /tmp/llvm-loader-path.sh /tmp/gpu-runtime-provenance.py /tmp/gpu_vendor_debs.py
 
 FROM ${PACKAGE_BASE_STAGE} AS package
 
@@ -155,7 +162,7 @@ ENV NVIDIA_DRIVER_CAPABILITIES=all \
 # "yes" with DeepStream, else empty: its legacy nvstreammux fails on GStreamer >= 1.28. docs/linux-accelerator-images.md#nvstreammux-the-new-one-only
 ARG DS_NEW_MUX=${ENABLE_DEEPSTREAM/false/}
 ENV USE_NEW_NVSTREAMMUX=${DS_NEW_MUX/true/yes}
-ARG VULKAN_VERSION=1.4.363.0
+ARG VULKAN_VERSION=1.4.363.1
 ENV VULKAN_VERSION=${VULKAN_VERSION}
 # Mesa 26.0's lavapipe BVH sort needs 8-lane subgroups; 128-bit NEON/RVV gives 4 and SEGVs. docs/failure-modes.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64
 ENV LP_NATIVE_VECTOR_WIDTH=256
@@ -164,14 +171,14 @@ ENV WASM_PACK_VERSION=${WASM_PACK_VERSION}
 ENV FLUTTER_RUST_BRIDGE_VERSION=${FLUTTER_RUST_BRIDGE_VERSION}
 # Advertised as ENV (ARG never reaches the image config) for consumers and the advertised-vs-actual smoke.
 ARG UBUNTU_VERSION=26.04
-ARG CMAKE_VERSION=4.4.5
-ARG NODE_VERSION=26.13.0
-ARG UV_VERSION=0.13.7
-ARG OPENCV_VERSION=5.0.0
+ARG CMAKE_VERSION=4.5.1
+ARG NODE_VERSION=26.14.0
+ARG UV_VERSION=0.13.13
+ARG OPENCV_VERSION=5.1.0
 ARG ONNXRUNTIME_VERSION=v1.31.1
 ARG ONNXRUNTIME_GENAI_VERSION=v0.19.0
 ARG PYAV_VERSION=19.0.2
-ARG IREE_VERSION=v3.13.0
+ARG IREE_VERSION=v3.14.0
 ARG LITERT_VERSION=v2.3.0
 ARG RUST_VERSION=1.100.1
 ENV UBUNTU_VERSION=${UBUNTU_VERSION} \
@@ -282,6 +289,13 @@ ENV ORT_TENSORRT_EP_ROOT=${TRT_ON:+/usr/local/lib/onnxruntime-ep-tensorrt}
 ARG QNN_ON1=${TARGETARCH#amd64}
 ARG QNN_ON=${QNN_ON1#riscv64}
 ENV ORT_QNN_EP_ROOT=${QNN_ON:+/usr/local/lib/onnxruntime-ep-qnn}
+# amd64 alone builds OpenVINO and its plugin EP; a consumer registers ${ORT_OPENVINO_EP_ROOT}/lib/libonnxruntime_providers_openvino_plugin.so.
+ARG OV_ON1=${TARGETARCH#arm64}
+ARG OV_ON=${OV_ON1#riscv64}
+ENV ORT_OPENVINO_EP_ROOT=${OV_ON:+/usr/local/lib/onnxruntime-ep-openvino} \
+    INTEL_OPENVINO_DIR=${OV_ON:+/opt/openvino} \
+    PKG_CONFIG_PATH="${OV_ON:+/opt/openvino/runtime/lib/intel64/pkgconfig:}${PKG_CONFIG_PATH}" \
+    CMAKE_PREFIX_PATH="${OV_ON:+/opt/openvino/runtime/cmake:}${CMAKE_PREFIX_PATH:-}"
 # The corrected source prefix precedes the retained distro SDK.
 ENV PATH="${ROCM_ON:+/opt/rocm/migraphx/bin:}${PATH}${ROCM_ON:+:/opt/rocm/bin}" \
     PKG_CONFIG_PATH="${ROCM_ON:+/opt/rocm/migraphx/lib/pkgconfig:/opt/rocm/migraphx/lib64/pkgconfig:}${PKG_CONFIG_PATH}" \
@@ -308,6 +322,7 @@ COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-tool
 COPY --chmod=755 linux/scripts/03-media/runtime/ /opt/scripts/03-media/final/
 COPY --chmod=755 linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py /opt/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py
 COPY --chmod=644 linux/scripts/06-packaging/python-app-deb-depends.py linux/scripts/06-packaging/python_app_deb_symbols.py /opt/scripts/06-packaging/
+COPY --chmod=644 linux/scripts/06-packaging/python_app_deb_dynsym.py /opt/scripts/06-packaging/
 # The final install-deps.sh sources media_load_arch_flags from here.
 COPY --chmod=755 linux/scripts/03-media/core/ /opt/scripts/03-media/core/
 COPY --chmod=755 linux/scripts/03-media/build/gstreamer/android/ /opt/scripts/03-media/gstreamer/android/
@@ -320,6 +335,7 @@ COPY --chmod=755 linux/scripts/02-toolchain/python/build_python.sh /opt/scripts/
 COPY --chmod=755 linux/scripts/02-toolchain/python/fix-staged-python-pc.sh /opt/scripts/python/fix-staged-python-pc.sh
 COPY --chmod=755 linux/scripts/06-packaging/setup-package-image.sh /opt/scripts/packaging/setup-package-image.sh
 COPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts/packaging/package-image-wiring.sh
+COPY --chmod=755 linux/scripts/06-packaging/intel-npu-driver.sh /opt/scripts/packaging/intel-npu-driver.sh
 COPY --chmod=755 linux/scripts/06-packaging/validate-compilers.sh linux/scripts/06-packaging/media-payloads.sh /opt/scripts/packaging/
 COPY --chmod=755 linux/scripts/06-packaging/setup-vulkan-symlinks.sh /opt/scripts/packaging/setup-vulkan-symlinks.sh
 COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh /opt/scripts/packaging/smoke-common.sh
@@ -422,6 +438,32 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     set -euo pipefail; \
     TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
       bash /tmp/fb/install-flet-build.sh
+
+# Both trees on every arch, riscv64's empty beside .flet-client-off. docs/consumer-image-contract.md#flets-desktop-and-web-client
+ENV FLET_VIEW_PATH=/opt/flet-client/linux
+ENV FLET_WEB_PATH=/opt/flet-client/web
+LABEL kataglyphis.step=flet-client
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-client.sh,target=/tmp/fc/install-flet-client.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-client-trim.py,target=/tmp/fc/flet-client-trim.py,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=/tmp/fc/flet-client.pubspec.lock,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    --mount=type=cache,target=/var/cache/flet-client-pub,id=flet-client-pub-${TARGETARCH} \
+    --mount=type=tmpfs,target=/tmp/fc-work \
+    set -euo pipefail; \
+    TMPDIR=/tmp/fc-work PUB_CACHE=/var/cache/flet-client-pub TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
+      bash /tmp/fc/install-flet-client.sh
+
+# Slang newer than the Vulkan SDK's (riscv64's from the android stage), and googletest's source. docs/consumer-image-contract.md#slangc-and-googletest
+LABEL kataglyphis.step=pinned-dev-tools
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-pinned-dev-tools.sh,target=/tmp/pdt/install-pinned-dev-tools.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/slang-source.sh,target=/tmp/pdt/slang-source.sh,ro \
+    --mount=type=bind,from=slang-source-src,source=/opt/slang-source,target=/tmp/pdt/slang-source,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    set -euo pipefail; \
+    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core PDT_SLANG_SOURCE=/tmp/pdt/slang-source \
+      bash /tmp/pdt/install-pinned-dev-tools.sh
+ENV SLANGC=/opt/slang/bin/slangc
+ENV GOOGLETEST_SOURCE_DIR=/opt/googletest/src
 
 # Last, emulator first: a Chrome bump then re-runs one small layer. docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm
 LABEL kataglyphis.step=android-emulator

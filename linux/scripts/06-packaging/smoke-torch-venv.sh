@@ -82,6 +82,8 @@ assert_pinned_versions() {
       EXP_OPENCV_MAJOR="${opencv_major}" \
       UVLOCK="${uvlock}" \
       PYTORCH_EXTRA="${PYTORCH_EXTRA:-}" \
+      PYTORCH_CUDA_INDEX="$(_stv_vpin "${versions_env}" PYTORCH_CUDA_INDEX)" \
+      ROCM_VERSION="$(_stv_vpin "${versions_env}" ROCM_VERSION)" \
       "${PY}" "${_SCRIPT_DIR}/venv-version-probe.py"
   )"; then rc=0; else rc=$?; fi
   printf '%s\n' "${out}" | sed 's/^/  /'
@@ -187,15 +189,17 @@ assert_app_venv_parity() {
     return 0
   fi
 
-  local out rc
-  if out="$(_stv_probe_app_venv_parity
-  )"; then rc=0; else rc=$?; fi
+  _stv_verdict "app venv carries the uv sync extras (documented exemptions aside)" \
+    "app venv is MISSING packages the uv sync extras must deliver (see XX lines above)" _stv_probe_app_venv_parity
+}
+
+# <pass message> <fail message> <probe...>: the probe's lines indented, then one verdict on its status.
+_stv_verdict() {
+  local pass_msg="$1" fail_msg="$2" out rc=0
+  shift 2
+  out="$("$@")" || rc=$?
   printf '%s\n' "${out}" | sed 's/^/  /'
-  if [ "${rc}" -eq 0 ]; then
-    pass "app venv carries the uv sync extras (documented exemptions aside)"
-  else
-    fail "app venv is MISSING packages the uv sync extras must deliver (see XX lines above)"
-  fi
+  if [ "${rc}" -eq 0 ]; then pass "${pass_msg}"; else fail "${fail_msg}"; fi
 }
 
 # import tvm silently falls back to runtime-only when libtvm_compiler.so fails to load; a pass needs the OK sentinel.
@@ -243,6 +247,109 @@ PYEOF
   esac
 }
 
+# The rocm image's torch is the chain's build over the one ROCm, ours: docs/linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours
+assert_rocm_torch() {
+  case "${PYTORCH_EXTRA:-}" in
+    pytorch-rocm*) ;;
+    *) printf '  SKIP rocm torch: PYTORCH_EXTRA=%s is no ROCm extra\n' "${PYTORCH_EXTRA:-<unset>}"; return 0 ;;
+  esac
+  _stv_verdict "rocm torch: the chain's +rocm build over the image's one ROCm" \
+    "rocm torch: a second ROCm or a foreign torch reached the venv (see the XX lines above)" _stv_probe_rocm_torch
+}
+
+# The rocm torch's facts against versions.env and the image's ROCm root; XX lines name each failure.
+_stv_probe_rocm_torch() {
+  local versions_env="${VERSIONS_ENV:-/opt/scripts/core/versions.env}" rocm_root="${STV_ROCM_ROOT:-/opt/rocm}"
+  [ -f "${versions_env}" ] || versions_env="${_SCRIPT_DIR}/../01-core/versions.env"
+  ROCM_VERSION="$(_stv_vpin "${versions_env}" ROCM_VERSION)" \
+    ROCM_GFX_TARGETS="$(_stv_vpin "${versions_env}" ROCM_GFX_TARGETS)" \
+    STV_HIPCONFIG="$("${rocm_root}/bin/hipconfig" --version 2>/dev/null || true)" \
+    STV_ROCM_ROOT="${rocm_root}" STV_SCAN_ROOTS="${STV_SCAN_ROOTS:-/opt /usr /root /home}" \
+    "${PY}" - <<'STV_PY' 2>&1
+import importlib.metadata as md
+import os
+import re
+import sys
+
+rocm, targets, hipconfig = os.environ["ROCM_VERSION"], os.environ["ROCM_GFX_TARGETS"], os.environ["STV_HIPCONFIG"].strip()
+root = os.path.realpath(os.environ["STV_ROCM_ROOT"]) + "/"
+fails = []
+if not rocm or not targets:
+    sys.exit("XX versions.env gives no ROCM_VERSION or ROCM_GFX_TARGETS to check the rocm torch against")
+import torch
+
+
+def want(ok, msg):
+    print(("OK  " if ok else "XX  ") + msg)
+    if not ok:
+        fails.append(msg)
+
+hip = torch.version.hip or ""
+want(bool(hipconfig) and hip == hipconfig.split("-", 1)[0], f"torch.version.hip {hip or None} is the image's HIP ({hipconfig or 'no hipconfig'})")
+want((torch.version.rocm or "").startswith(rocm + "."), f"torch.version.rocm {torch.version.rocm} is ROCm {rocm}")
+for dist in ("torch", "torchvision"):
+    version = md.version(dist)
+    want(version.endswith(f"+rocm{rocm}"), f"{dist} {version} is the chain's +rocm{rocm} build")
+flags = set(torch._C._cuda_getArchFlags().split())
+missing = [t for t in targets.split(";") if t not in flags]
+want(not missing, f"torch's kernels cover ROCM_GFX_TARGETS {targets} (built for {' '.join(sorted(flags)) or 'nothing'})")
+core = re.compile(r"/lib(amdhip64|hsa-runtime64|amd_comgr|rocblas|hipblaslt|MIOpen)\.so")
+with open("/proc/self/maps", encoding="utf-8") as maps:
+    mapped = {line.split(None, 5)[5].strip() for line in maps if len(line.split(None, 5)) == 6}
+rocm_maps = sorted(path for path in mapped if core.search(path))
+want(any("libamdhip64" in path for path in rocm_maps), "import torch maps libamdhip64")
+foreign = [path for path in rocm_maps if not os.path.realpath(path).startswith(root)]
+want(not foreign, f"every ROCm library torch maps is under {root}: {foreign or 'yes'}")
+second = sorted(d.metadata["Name"] for d in md.distributions() if re.match(r"(rocm|triton|pytorch-triton-rocm)([-_]|$)", (d.metadata["Name"] or "").lower()))
+want(not second, f"no AMD runtime distribution in the venv: {second or 'none'}")
+copies = []
+for scan in os.environ["STV_SCAN_ROOTS"].split():
+    for base, dirs, files in os.walk(scan):
+        dirs[:] = [d for d in dirs if not os.path.realpath(os.path.join(base, d)).startswith(root)]
+        copies += [os.path.join(base, f) for f in files if core.search("/" + f)]
+want(not copies, f"no ROCm core library outside {root}: {copies[:5] or 'none'}")
+sys.exit(1 if fails else 0)
+STV_PY
+}
+
+# The amd64 image's chain torch runs on the OpenMP OpenBLAS and oneDNN, never MKL: docs/linux-accelerator-images.md#the-amd64-cpu-torch-runs-on-openmp-openblas
+assert_openblas_torch() {
+  local version
+  version="$("${PY}" - <<<'import importlib.metadata as md; print(md.version("torch"))' 2>/dev/null || true)"
+  case "${version}" in
+    *+openblas) ;;
+    *) printf '  SKIP openblas torch: torch %s is no chain +openblas build\n' "${version:-absent}"; return 0 ;;
+  esac
+  _stv_verdict "openblas torch: the chain build on the OpenMP OpenBLAS with oneDNN" \
+    "openblas torch: MKL, the pthread OpenBLAS or a foreign torchvision reached the venv (see the XX lines above)" _stv_probe_openblas_torch
+}
+
+_stv_probe_openblas_torch() {
+  "${PY}" - <<'STV_PY' 2>&1
+import importlib.metadata as md
+import os.path
+import sys
+from pathlib import Path
+
+import torch
+
+config = torch.__config__.show()
+vision = md.version("torchvision")
+blas = sorted({os.path.realpath(tok) for tok in Path("/proc/self/maps").read_text(encoding="utf-8").split() if "/libopenblas" in tok})
+checks = [
+    ("BLAS_INFO=open" in config, "torch's BLAS is OpenBLAS (BLAS_INFO=open)"),
+    ("USE_MKL=ON" not in config, "torch links no MKL"),
+    ("USE_MKLDNN=ON" in config, "oneDNN serves the convolutions (USE_MKLDNN=ON)"),
+    (torch.backends.openmp.is_available(), "torch runs on OpenMP"),
+    (bool(blas) and all("/openblas-openmp/" in path for path in blas), f"the OpenBLAS torch maps is the OpenMP build: {blas or 'none'}"),
+    (vision.endswith("+openblas"), f"torchvision {vision} is the chain's +openblas build"),
+]
+for ok, msg in checks:
+    print(("OK  " if ok else "XX  ") + msg)
+sys.exit(0 if all(ok for ok, _ in checks) else 1)
+STV_PY
+}
+
 _stv_compute_battery() {
   # numpy<->torch ABI sanity: torch must be able to bridge a numpy array.
   if "${PY}" -c "import torch,numpy; torch.from_numpy(numpy.zeros(1))" 2>/dev/null; then
@@ -283,9 +390,9 @@ STV_PY
     then _stv_rc=0
     else _stv_rc=$?
     fi
-    if ! printf '%s\n' "${_stv_onnx_out}" | grep -q 'ONNX-EP '; then
+    if ! grep -q 'ONNX-EP ' <<<"${_stv_onnx_out}"; then
       fail "onnxruntime InferenceSession check produced NO ONNX-EP sentinel (rc=${_stv_rc}) -- the generated program did not run: ${_stv_onnx_out}"
-    elif [ "${_stv_rc}" = "0" ] && printf '%s\n' "${_stv_onnx_out}" | grep -q 'ONNX-EP OK:'; then
+    elif [ "${_stv_rc}" = "0" ] && grep -q 'ONNX-EP OK:' <<<"${_stv_onnx_out}"; then
       pass "onnxruntime InferenceSession runs a real graph — ${_stv_onnx_out}"
     elif [ "${_stv_rc}" = "3" ]; then
       echo "  SKIP ${_stv_onnx_out}"
@@ -315,6 +422,8 @@ main() {
     assert_app_venv_parity
     assert_tvm_codegen
     assert_build_backends
+    assert_rocm_torch
+    assert_openblas_torch
     smoke_summary
     return 0
   fi
@@ -342,6 +451,8 @@ main() {
   # Pins: uv.lock for resolved packages, versions.env for the ones we build or force-reinstall.
   assert_pinned_versions
   assert_app_venv_parity
+  assert_rocm_torch
+  assert_openblas_torch
 
   smoke_summary
 }

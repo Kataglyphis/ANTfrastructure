@@ -364,7 +364,7 @@ own_index() {
   return 1
 }
 
-# Order: rank by transitive fleet deps, topological since vendoring makes deps a superset. See docs/dependency-updates.md#order
+# Order: rank by transitive fleet deps, topological since vendoring makes deps a superset. See docs/dependency-fleet-and-sources.md#order
 
 # Union in each member's own deps to a fixpoint: an uninit submodule hides its subtree from the walk.
 close_deps() {
@@ -416,12 +416,12 @@ order_fleet() {
   rm -f "${sorted}"
 }
 
-# Appended last: a vendored copy is downstream of all. See docs/dependency-updates.md#the-same-repo-checked-out-several-times
+# Appended last: a vendored copy is downstream of all. See docs/dependency-fleet-and-sources.md#the-same-repo-checked-out-several-times
 ORDER_VENDORED=0
 order_vendored_in_place() {
   local id row rel
   for id in ${NO_OWN[@]+"${NO_OWN[@]}"}; do
-    row="$(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"} | grep -m1 -- "is ${id}\$" || true)"
+    row="$(grep -m1 -- "is ${id}\$" < <(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"}) || true)"
     [ -n "${row}" ] || continue
     rel="${row%%  is *}"
     selected "$(basename "${rel}")" || continue
@@ -446,7 +446,7 @@ selected() {
   return 1
 }
 
-# Which of two own checkouts is pushed from is unknowable, so refuse. See docs/dependency-updates.md#the-same-repo-checked-out-several-times
+# Which of two own checkouts is pushed from is unknowable, so refuse. See docs/dependency-fleet-and-sources.md#the-same-repo-checked-out-several-times
 refuse_duplicate_own() {
   local i j
   local -a dups=()
@@ -505,12 +505,12 @@ summarise_no_own() {
   local id n first
   for id in ${NO_OWN[@]+"${NO_OWN[@]}"}; do
     n="$(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"} | grep -c -- "is ${id}\$" || true)"
-    first="$(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"} | grep -m1 -- "is ${id}\$" || true)"
+    first="$(grep -m1 -- "is ${id}\$" < <(printf '%s\n' ${VENDORED[@]+"${VENDORED[@]}"}) || true)"
     NO_OWN_ROWS+=("${id}  (${n} vendored copy(ies), e.g. ${first%%  is *})")
   done
 }
 
-# Update a repo where it lives, move only pointers where it is vendored. See docs/dependency-updates.md#the-same-repo-checked-out-several-times
+# Update a repo where it lives, move only pointers where it is vendored. See docs/dependency-fleet-and-sources.md#the-same-repo-checked-out-several-times
 print_duplicates() {
   summarise_no_own
   # The local driver checks out each direct gitlink inside its declared copy.

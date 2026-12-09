@@ -14,38 +14,10 @@ TRTEP_SO=libonnxruntime_ep_tensorrt.so
 # Declared only under onnxruntime_ep_tensorrt_BUILD_TESTS, which stays OFF; a seed for it would pin bytes the build never reads.
 TRTEP_INACTIVE_SEEDS="${TRTEP_INACTIVE_SEEDS:-googletest}"
 
-# name|pin key|SHA256 key|archive URL with {0}|GIT_REPOSITORY as upstream declares it|GIT_TAG with {0}: the tensorrt rows of plugin-ep-seeds.txt.
-trtep_seed_table() { plugin_ep_seed_table tensorrt; }
-
 trtep_source_url() { printf 'https://github.com/onnxruntime/onnxruntime-ep-tensorrt/archive/%s.tar.gz' "$1"; }
 
-# "name repository tag" per git FetchContent_Declare of a CMake file, lower-cased name (the plugin declares every dependency by git tag).
-trtep_declared_git() {
-  tr '\n' ' ' < "$1" | grep -oE 'FetchContent_Declare\([[:space:]]*[A-Za-z0-9_.+-]+[^)]*' \
-    | sed -nE 's/FetchContent_Declare\([[:space:]]*([A-Za-z0-9_.+-]+).*GIT_REPOSITORY[[:space:]]+"?([^[:space:]")]+).*GIT_TAG[[:space:]]+"?([^[:space:]")]+).*/\L\1\E \2 \3/p'
-}
-
-# "name repository tag archive-URL sha256" per table row, every pin resolved and checked.
-trtep_seed_rows() {
-  local name vkey skey fmt repo tagfmt version sha
-  while IFS='|' read -r name vkey skey fmt repo tagfmt; do
-    version="$(mgxep_pin "${vkey}")" || return 1
-    sha="$(plugin_ep_sha_pin "${skey}")" || return 1
-    printf '%s %s %s %s %s\n' "${name}" "${repo}" "${tagfmt//\{0\}/${version}}" "${fmt//\{0\}/${version}}" "${sha}"
-  done < <(trtep_seed_table)
-}
-
-# <work> <seeded-file> <defines-array-name>: fetch every pinned seed as its release archive and point FetchContent at it.
-trtep_seed_all() {
-  local work="$1" seeded="$2" name repo tag url sha dir
-  local -n _trtep_defines="$3"
-  : > "${seeded}"
-  while IFS=' ' read -r name repo tag url sha; do
-    printf '%s %s %s\n' "${name}" "${repo}" "${tag}" >> "${seeded}"
-    dir="$(mgxep_fetch_seed "${name}" "${url}" "${sha}" "${work}")"
-    _trtep_defines+=("-D$(mgxep_seed_define "${name}"):PATH=${dir}")
-  done < <(trtep_seed_rows)
-}
+trtep_declared_git() { plugin_ep_declared_git "$@"; }
+trtep_seed_rows() { plugin_ep_git_seed_rows tensorrt; }
 
 # <name> <dir>...: the first directory holding <name>, or a named failure.
 trtep_first_file() {
@@ -117,11 +89,8 @@ trtep_closure_report() {
 
 # Both closure resolution and TensorRT's declared major must pass; neither initializes a factory or proves inference.
 trtep_closure_ok() {
-  local major="${TENSORRT_VERSION:-}" rc=0; major="${major%%.*}"
-  mgxep_closure_ok "$1" trtep_closure_report || rc=1
-  readelf -d -W "$1" 2>/dev/null | grep -E "NEEDED.*\[libnvinfer\.so\.${major:-[0-9]+}\]" >/dev/null \
-    || { printf 'ERROR: %s does not link libnvinfer.so.%s\n' "$1" "${major:-N}" >&2; rc=1; }
-  return "${rc}"
+  local major="${TENSORRT_VERSION:-}"; major="${major%%.*}"
+  plugin_ep_closure_links "$1" trtep_closure_report "libnvinfer\.so\.${major:-[0-9]+}" "libnvinfer.so.${major:-N}"
 }
 
 trtep_verify_library() { plugin_ep_verify_library "$1" trtep_closure_ok; }
@@ -135,7 +104,7 @@ trtep_sources() {
   declared="${work}/declared.txt"; seeded="${work}/seeded.txt"
   trtep_declared_git "${TRTEP_SRC}/CMakeLists.txt" > "${declared}"
   TRTEP_DEFINES=()
-  trtep_seed_all "${work}" "${seeded}" TRTEP_DEFINES
+  plugin_ep_git_seed_all tensorrt "${work}" "${seeded}" TRTEP_DEFINES
   plugin_ep_assert_seeded "${declared}" "${seeded}" "${TRTEP_INACTIVE_SEEDS}"
 }
 
@@ -172,15 +141,13 @@ trtep_compile() {
   trtep_enter_cross_env
   ort_prefix="$(mgxep_ort_prefix "${TRTEP_ORT_DIR}" "${work}/ort")"
   trt_home="$(trtep_tensorrt_home)"
-  # shellcheck disable=SC2034  # read through the nameref in plugin_ep_configure_and_build
-  local -a cmake_args=(
-    -S "${TRTEP_SRC}" -B "${work}/build" -G Ninja -DCMAKE_BUILD_TYPE=Release
-    "-DORT_HOME=${ort_prefix}" "-DTENSORRT_HOME=${trt_home}" "-DTRT_MAJOR_VERSION=${TENSORRT_VERSION%%.*}"
-    "-DCMAKE_CUDA_COMPILER=${CUDA_HOME:-/usr/local/cuda}/bin/nvcc" "-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHITECTURES:-75;86;87;89;120}"
-    -Donnxruntime_ep_tensorrt_INSTALL=OFF -Donnxruntime_ep_tensorrt_BUILD_TESTS=OFF -Donnxruntime_ep_tensorrt_OBJECT_CACHE=OFF
-    -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-  )
-  append_cmake_cache_linker_args cmake_args
+  # shellcheck disable=SC2034  # filled and read through namerefs
+  local -a cmake_args=()
+  plugin_ep_cmake_args cmake_args "${TRTEP_SRC}" "${work}" \
+    "-DORT_HOME=${ort_prefix}" "-DTENSORRT_HOME=${trt_home}" "-DTRT_MAJOR_VERSION=${TENSORRT_VERSION%%.*}" \
+    "-DCMAKE_CUDA_COMPILER=${CUDA_HOME:-/usr/local/cuda}/bin/nvcc" "-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHITECTURES:-75;86;87;89;120}" \
+    -Donnxruntime_ep_tensorrt_INSTALL=OFF -Donnxruntime_ep_tensorrt_BUILD_TESTS=OFF -Donnxruntime_ep_tensorrt_OBJECT_CACHE=OFF \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5
   trtep_cuda_cache_args cmake_args
   trtep_cross_args cmake_args
   info ">>> TensorRT plugin EP ${TRTEP_COMMIT:0:12}: ${#TRTEP_DEFINES[@]} pinned seeds, ${JOBS} jobs, TensorRT ${TENSORRT_VERSION} at ${trt_home}"

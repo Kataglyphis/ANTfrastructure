@@ -11,7 +11,8 @@ trap 'rm -rf "${w}"' EXIT
 for f in src/app.cpp src/app.h src/CMakeLists.txt windows/flutter/generated_plugin_registrant.cc \
          .opencode/node_modules/msgpackr-extract/src/extract.cpp node_modules/addon/CMakeLists.txt \
          .pub-cache/hosted/fl_chart/example/linux/main.cc .dart_tool/gen.h android/app/.cxx/gen.cpp \
-         android/.gradle/gen.c .cargo/registry/src/cc/x.c windows/flutter/ephemeral/cpp_client_wrapper/core.cc; do
+         android/.gradle/gen.c .cargo/registry/src/cc/x.c windows/flutter/ephemeral/cpp_client_wrapper/core.cc \
+         .claude/worktrees/agent-x/src/CMakeLists.txt .claude/worktrees/agent-x/src/copy.cpp; do
   mkdir -p "${w}/$(dirname "${f}")"
   : > "${w}/${f}"
 done

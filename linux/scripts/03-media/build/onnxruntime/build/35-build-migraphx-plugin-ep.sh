@@ -20,6 +20,34 @@ plugin_ep_seed_table() {
 }
 mgxep_seed_table() { plugin_ep_seed_table amdgpu; }
 
+# "name repository tag" per git FetchContent_Declare of a CMake file, lower-cased name (the tensorrt and openvino plugins declare every dependency by git tag).
+plugin_ep_declared_git() {
+  tr '\n' ' ' < "$1" | grep -oE 'FetchContent_Declare\([[:space:]]*[A-Za-z0-9_.+-]+[^)]*' \
+    | sed -nE 's/FetchContent_Declare\([[:space:]]*([A-Za-z0-9_.+-]+).*GIT_REPOSITORY[[:space:]]+"?([^[:space:]")]+).*GIT_TAG[[:space:]]+"?([^[:space:]")]+).*/\L\1\E \2 \3/p'
+}
+
+# <plugin>: "name repository tag archive-URL sha256" per git row of its seed table, every pin resolved and checked.
+plugin_ep_git_seed_rows() {
+  local name vkey skey fmt repo tagfmt version sha
+  while IFS='|' read -r name vkey skey fmt repo tagfmt; do
+    version="$(mgxep_pin "${vkey}")" || return 1
+    sha="$(plugin_ep_sha_pin "${skey}")" || return 1
+    printf '%s %s %s %s %s\n' "${name}" "${repo}" "${tagfmt//\{0\}/${version}}" "${fmt//\{0\}/${version}}" "${sha}"
+  done < <(plugin_ep_seed_table "$1")
+}
+
+# <plugin> <work> <seeded-file> <defines-array-name>: fetch every pinned seed as its release archive and point FetchContent at it.
+plugin_ep_git_seed_all() {
+  local plugin="$1" work="$2" seeded="$3" name repo tag url sha dir
+  local -n _pegsa_defines="$4"
+  : > "${seeded}"
+  while IFS=' ' read -r name repo tag url sha; do
+    printf '%s %s %s\n' "${name}" "${repo}" "${tag}" >> "${seeded}"
+    dir="$(mgxep_fetch_seed "${name}" "${url}" "${sha}" "${work}")"
+    _pegsa_defines+=("-D$(mgxep_seed_define "${name}"):PATH=${dir}")
+  done < <(plugin_ep_git_seed_rows "${plugin}")
+}
+
 mgxep_source_url() { printf 'https://github.com/onnxruntime/onnxruntime-ep-amdgpu/archive/%s.tar.gz' "$1"; }
 
 # <key>: the pin's value, refused when empty or not a plain token, since an empty sha256 would mean "no check" downstream.
@@ -154,6 +182,22 @@ mgxep_seed_all() {
     dir="$(mgxep_fetch_seed "${name}" "${url}" "${sha}" "${work}")"
     _mgxep_defines+=("-D$(mgxep_seed_define "${name}"):PATH=${dir}")
   done < <(mgxep_seed_table)
+}
+
+# <array name> <source> <work> <arg>...: the configure every plugin shares (Ninja, Release, FetchContent offline, the cache linker), then its own <arg>s.
+plugin_ep_cmake_args() {
+  local -n _pca_out="$1"
+  _pca_out=(-S "$2" -B "$3/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_FULLY_DISCONNECTED=ON "${@:4}")
+  append_cmake_cache_linker_args "$1"
+}
+
+# <so> <closure report> <NEEDED ERE> <name>: the closure resolves and the module links <name>; neither initializes a factory or proves inference.
+plugin_ep_closure_links() {
+  local rc=0
+  mgxep_closure_ok "$1" "$2" || rc=1
+  readelf -d -W "$1" 2>/dev/null | grep -E "NEEDED.*\[$3\]" >/dev/null \
+    || { printf 'ERROR: %s does not link %s\n' "$1" "$4" >&2; rc=1; }
+  return "${rc}"
 }
 
 # <output dir> <message>: a chain that does not build this plugin leaves the empty tree the media merge COPYs.

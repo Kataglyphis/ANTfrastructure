@@ -25,7 +25,7 @@ the text API, the model packages and the order of work. Owner goal of 2026-10-30
 | Piece | Where | Gap |
 |---|---|---|
 | GenAI at `ONNXRUNTIME_GENAI_VERSION` | Linux `/usr/local/lib/onnxruntime-genai` on amd64, arm64 and riscv64 (CPU; CUDA in the nvidia variant); Windows `ONNX_GENAI_ROOT` (DirectML; CUDA in the nvidia variant); the `:winarm64` bundle | no Android build, no web build |
-| llguidance: JSON schema and grammars | Linux, `--use_guidance` in `60-build-genai.sh`; Windows, `-DUSE_GUIDANCE=ON` in `Build-OnnxGenaiFromSource.ps1` | `:winamd64` ships it: its smoke gate (`Test-Container.ps1`) runs `genai-guidance-smoke.py`, a schema-constrained `generate()` over the [test model](#the-test-model); arm64 has only the build's byte check |
+| llguidance: JSON schema and grammars | Linux, `--use_guidance` in `60-build-genai.sh`; Windows, `-DUSE_GUIDANCE=ON` in `Build-OnnxGenaiFromSource.ps1` | `:winamd64` ships it: its smoke gate (`Test-Container.ps1`) runs `genai-guidance-smoke.py`, a schema-constrained `generate()` over the [test model](#the-test-model); the `:winarm64` bundle gate (`Test-Arm64Bundle.ps1`) runs the same script on a Windows arm64 device |
 | `ort_genai.h`, `ort_genai_c.h` | GenAI's `include/` | required by the Linux artifact check since LAI-H1 ([contract](consumer-image-contract.md#genais-library-and-headers)) |
 | Ollama, Open WebUI, the APISIX gateway | [`linux/llm-stack/`](../linux/llm-stack/README.md) | none |
 | GenieX on Snapdragon | [`geniex-local-ai-setup.md`](geniex-local-ai-setup.md) | HTTP only |
@@ -104,6 +104,19 @@ unreachable, endpoint HTTP status, and a prompt whose tokens plus the budget exc
 400. Greedy decoding (`temperature` 0) of one model on one execution provider yields the same tokens
 on every run; the tests rely on that.
 
+**The agent loop.** A binding runs tools in a loop over a model's calls. OxidANT's `crates/text/src/agent.rs`
+is the reference, and `endpoint-generate.mjs` follows it in the browser. Each rule below has its test in
+`crates/text/tests/agent.rs`:
+
+- Tools go out with the family's `acts` flag, which is never sent. A read tool answers at once; an acting tool waits
+  for an approval, or for a denial or a cancel.
+- A denied action never runs, and the model reads why.
+- Four budgets end a run: the steps (`max_steps`, 8 by default), the tokens (the last turn is capped), the time (each
+  generation gets the time left) and a tool that outlasts its timeout, which is a failure the model reads.
+- A call to no tool is answered with an error and never runs. A failed generation ends the run with its kind.
+- Thinking is off on every turn unless the host asks for it.
+- A cancel ends a run that waits for approval, also when it comes from another thread.
+
 ## Models and model packages
 
 ModelANT builds and releases every model ([`data-repositories.md`](data-repositories.md)). A
@@ -150,6 +163,9 @@ app that ships the model carry them out.
 | image and text | Phi-4-multimodal-instruct or Qwen3-VL-4B | MIT, Apache-2.0 |
 
 German and English are required, which is why the chat and embedding models are multilingual.
+
+The image's GenAI (0.19, checked 2026-12-08) has a Whisper model builder, so the speech row needs no new runtime
+to export. The app's microphone path still needs the export, the package and the app's capture.
 Each licence and each model's support in the pinned GenAI release is checked before its export.
 The two embedding models are BERT and XLM-Roberta, which the model builder of GenAI 0.17 does not
 export, so today they reach an app through an endpoint only.

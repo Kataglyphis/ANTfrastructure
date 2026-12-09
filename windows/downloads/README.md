@@ -8,6 +8,8 @@ here wins and saves the ~1.9 GB download:
 - Version pin: `TENSORRT_VERSION` in `linux/scripts/01-core/versions.env`
 - Get it from https://developer.nvidia.com/tensorrt; `Install-Tensorrt.ps1`
   (`Get-TensorRtZipUrl`) names the URL the lane downloads.
+- Arch: a name with `-Windows-arm64-` serves arm64 only. Its pin is
+  `TENSORRT_WINDOWS_ARM64_ZIP_SHA256`. Any other name serves amd64.
 - Integrity pin: `TENSORRT_ZIP_SHA256` in versions.env is set, so
   `Install-Tensorrt.ps1` refuses a staged zip whose hash differs. Update it to
   `(Get-FileHash .\TensorRT-*.zip).Hash` together with the zip; a stale hash

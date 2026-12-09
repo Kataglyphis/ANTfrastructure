@@ -5,7 +5,7 @@
 
 <#
 .SYNOPSIS
-    Builds the TensorRT plugin EP (onnxruntime_ep_tensorrt.dll) from its pinned commit against the chain's ORT (nvidia lane, amd64).
+    Builds the TensorRT plugin EP (onnxruntime_ep_tensorrt.dll) from its pinned commit against the chain's ORT (nvidia lane, amd64 and the arm64 cross bundle).
 .DESCRIPTION
     ORT_HOME is a shim over the chain's headers and import library, and every FetchContent is a hash-pinned seed;
     see docs/windows-cross-builds.md § The TensorRT plugin EP.
@@ -197,6 +197,23 @@ function Install-OrtTensorRtEpArtifact {
     }
 }
 
+function Install-OrtTensorRtRuntimeBeside {
+    # The arm64 bundle ships C:\runtime alone, so TensorRT goes where the plugin's EP-relative loader looks first.
+    param([Parameter(Mandatory)][string]$EpDir, [Parameter(Mandatory)][AllowEmptyString()][string]$RuntimeRoot, [Parameter(Mandatory)][AllowEmptyString()][string]$Version)
+    $dlls = @(if ($RuntimeRoot) { Get-ChildItem -LiteralPath (Join-Path $RuntimeRoot 'bin') -Filter '*.dll' -File -ErrorAction SilentlyContinue })
+    if ($dlls.Count -eq 0) { throw "TensorRT plugin EP: no TensorRT runtime DLLs under TENSORRT_BUNDLE_ROOT='$RuntimeRoot' to bundle beside the plugin" }
+    $texts = @(Get-ChildItem -LiteralPath (Join-Path $RuntimeRoot 'licenses') -File -ErrorAction SilentlyContinue)
+    if ($texts.Count -eq 0) { throw "TensorRT plugin EP: no TensorRT licence text under $RuntimeRoot, which the runtime DLLs must travel with" }
+    $notices = Copy-NativeNotice -Root $EpDir -NoticeDir 'licenses' -Name 'tensorrt' -File @($texts.FullName)
+    $source = @{ Name = 'NVIDIA TensorRT'; Version = $Version; Url = 'https://developer.nvidia.com/tensorrt' }
+    $entries = foreach ($dll in $dlls) {
+        Copy-Item -LiteralPath $dll.FullName -Destination $EpDir -Force
+        New-NativeProvenanceEntry -Root $EpDir -File $dll.Name -Source $source -Notice $notices
+    }
+    Write-NativeProvenanceManifest -Path (Join-Path $EpDir 'provenance\tensorrt-runtime.json') -Owner 'tensorrt-runtime' -Entry @($entries) -Root $EpDir -RequiredFile @($dlls.Name)
+    return $EpDir
+}
+
 $epDir = Join-Path $InstallDir 'lib\onnxruntime-ep-tensorrt'
 $ortPrefix = Join-Path $InstallDir 'lib\onnxruntime-source'
 trap { Complete-SourceBuildFailure -Label 'onnxruntime-ep-tensorrt' -ErrorRecord $_; break }
@@ -207,9 +224,9 @@ if (-not $gpuEnv.HasCuda) {
     Write-Host 'TensorRT plugin EP: off -- not the nvidia lane'
     exit 0
 }
-if (Test-WindowsCrossTarget) {
-    Write-Host 'TensorRT plugin EP: off -- NVIDIA ships no Windows arm64 TensorRT'
-    exit 0
+# The cross lane links the arm64 cudart, so a missing target payload is a broken sdk stage, never a reason to skip.
+if (-not (Test-CudaTargetUsable -GpuEnvironment $gpuEnv -CrossTarget (Test-WindowsCrossTarget))) {
+    throw "TensorRT plugin EP: the $(Get-WindowsTargetArch) CUDA payload (lib\arm64\cudart.lib, cudadevrt.lib) is missing under $($gpuEnv.CudaRoot)"
 }
 $trtSdk = $gpuEnv.TensorRtRoot
 if (-not $trtSdk) { throw 'TensorRT plugin EP: the nvidia lane mounts no TensorRT SDK at TENSORRT_SDK_ROOT (Dockerfile.nvidia trt-extract)' }
@@ -240,7 +257,8 @@ Write-SccacheStatsToStderr
 
 Switch-BuildPhase '4. stage + verify'
 $staged = Install-OrtTensorRtEpArtifact -BuildDir $buildDir -SourceRoot $roots -EpDir $epDir -Pin $pins[0]
-$findings = @(Get-OrtTensorRtEpModuleFinding -Dll $staged -TrtMajor $trtMajor -TensorRtBin (Join-Path $trtSdk 'bin'))
+$runtimeBin = if (Test-WindowsCrossTarget) { Install-OrtTensorRtRuntimeBeside -EpDir $epDir -RuntimeRoot "$env:TENSORRT_BUNDLE_ROOT" -Version "$env:TENSORRT_VERSION" } else { Join-Path $trtSdk 'bin' }
+$findings = @(Get-OrtTensorRtEpModuleFinding -Dll $staged -TrtMajor $trtMajor -TensorRtBin $runtimeBin)
 if ($findings.Count -gt 0) { throw "TensorRT plugin EP check:`n  $($findings -join "`n  ")" }
 # The plugin compiles against the shim's copies of the chain headers; a pass stamps it for the image census.
 Assert-ChainOrtOnly -Consumer 'tensorrt-ep' -OrtRoot $ortPrefix -TreeRoot $SourceDir -Shim $ortHome -Log $cfgLog -CmakeBuildDir $buildDir

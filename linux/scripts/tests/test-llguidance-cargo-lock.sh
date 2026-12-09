@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# llguidance's lock bumps (CON333): the patch, the pin check and both lanes' wiring on fixtures; no build, container or network runs.
+# llguidance's lock bumps (CON333): the patch, the pin check and every lane's wiring (Linux, Android, Windows) on fixtures; no build, container or network runs.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 ROOT="$(cd "${_T_SCRIPTS}/../.." && pwd)"
 UPSTREAM="${1:-${ROOT}/shared/upstream/llguidance}"
 PRODUCER="${2:-${TESTS_DIR}/../03-media/build/onnxruntime/build/60-build-genai.sh}"
+LOCK_LIB="${3:-$(dirname "${PRODUCER}")/lib/llguidance-lock.sh}"
 PATCH="${UPSTREAM}/patches/0001-cargo-lock-security-bumps.patch"
 CHECK="${UPSTREAM}/check-cargo-lock.py"
 PINS="${UPSTREAM}/security-pins.txt"
@@ -61,8 +62,8 @@ printf 'anyhow|1.0.103\n' > "${WORK}/short.txt"
 t_assert_fails _check "${WORK}/ok.lock" "${WORK}/short.txt"
 
 t_case "producer: the lock is patched and checked, and a lock the patch does not fit stops the build"
-eval "$(t_fn_src "${PRODUCER}" genai_patch_llguidance_lock)" || exit 1
-eval "$(t_fn_src "${PRODUCER}" genai_check_llguidance_lock)" || exit 1
+eval "$(t_fn_src "${LOCK_LIB}" genai_patch_llguidance_lock)" || exit 1
+eval "$(t_fn_src "${LOCK_LIB}" genai_check_llguidance_lock)" || exit 1
 err() { printf 'ERR:%s\n' "$*"; exit 1; }
 _producer() {
   bash -c "$(declare -f err genai_patch_llguidance_lock genai_check_llguidance_lock)
@@ -87,7 +88,7 @@ cp "${WORK}/gsrc/.pinned-deps/llguidance/LICENSE" "${WORK}/gsrc/.pinned-deps/llg
 t_assert_eq 'MIT pinned llguidance' "$(cat "${WORK}/gout/licenses/onnxruntime-genai/llguidance-LICENSE" 2>/dev/null)"
 
 t_case "producer: llguidance's crate texts come from the hub's stager, the pinned source and the upstream policy"
-eval "$(t_fn_src "${PRODUCER}" genai_install_llguidance_crate_licenses)" || exit 1
+eval "$(t_fn_src "${LOCK_LIB}" genai_install_llguidance_crate_licenses)" || exit 1
 printf 'import pathlib, sys
 a = sys.argv[1:]
 out = pathlib.Path(a[a.index("--output-dir") + 1])
@@ -127,21 +128,49 @@ t_assert_eq x86_64-unknown-linux-gnu "$(GENAI_CROSS_BUILD=false CROSS_RUST_TARGE
 unset -f rustc
 t_assert_grep "${PRODUCER}" '^  genai_install_llguidance_crate_licenses "\$\{_genai_llguidance_src\}" "\$\{GENAI_OUTPUT_DIR\}" '
 
+# <script> <label>: the shared lock functions patch before build.py and check after it, with the pinned copy as FetchContent's source.
+_assert_lock_wiring() {
+  local patch_line build_line check_line
+  t_assert_grep "$1" 'FETCHCONTENT_SOURCE_DIR_LLGUIDANCE=\$\{_?g[a-z_]*_src\}'
+  patch_line="$(grep -nE '^ *genai_patch_llguidance_lock "' "$1" | head -1 | cut -d: -f1)"
+  build_line="$(grep -n 'build.py \\$' "$1" | head -1 | cut -d: -f1)"
+  check_line="$(grep -nE '^(genai_check_llguidance_lock|.* \|\| genai_check_llguidance_lock) "' "$1" | tail -1 | cut -d: -f1)"
+  t_assert_eq ok "$([ "${patch_line:-0}" -gt 0 ] && [ "${patch_line}" -lt "${build_line:-0}" ] && [ "${build_line:-0}" -lt "${check_line:-0}" ] && echo ok)" "$2 patch < build < check"
+}
+
 t_case "Linux wiring: fetch, patch before the build, the FetchContent override, the check after, and the mount"
 ORT="${TESTS_DIR}/../03-media/build/onnxruntime/build"
 t_assert_grep "${ORT}/lib/source-pins.txt" '^llguidance\|-\|94fa39128ef184ffeda33845f6d333f332a34b4d\|'
 t_assert_grep "${ORT}/20-fetch.sh" 'llguidance - "\$\{_genai_llguidance_url\}" "\$\(genai_llguidance_src_dir\)"$'
+t_assert_grep "${PRODUCER}" '^source "\$\{SCRIPT_DIR\}/lib/llguidance-lock\.sh"$'
 t_assert_grep "${PRODUCER}" '^  genai_patch_llguidance_lock "\$\{_genai_llguidance_src\}" '
-t_assert_grep "${PRODUCER}" 'FETCHCONTENT_SOURCE_DIR_LLGUIDANCE=\$\{_genai_llguidance_src\}'
 t_assert_grep "${PRODUCER}" '^\[ -z "\$\{_genai_llguidance_src\}" \] \|\| genai_check_llguidance_lock '
-patch_line="$(grep -n '^  genai_patch_llguidance_lock ' "${PRODUCER}" | cut -d: -f1)"
-build_line="$(grep -n 'build.py \\$' "${PRODUCER}" | head -1 | cut -d: -f1)"
-check_line="$(grep -n '|| genai_check_llguidance_lock ' "${PRODUCER}" | cut -d: -f1)"
-t_assert_eq ok "$([ "${patch_line:-0}" -lt "${build_line:-0}" ] && [ "${build_line:-0}" -lt "${check_line:-0}" ] && echo ok)" "patch < build < check"
+_assert_lock_wiring "${PRODUCER}" linux
 t_assert_grep "${ROOT}/linux/Dockerfile.media" 'source=shared/upstream/llguidance,target=/opt/scripts/upstream/llguidance,readonly'
 for f in stage-cargo-licenses.py cargo_license_tree.py; do
   t_assert_grep "${ROOT}/linux/Dockerfile.media" "source=linux/scripts/06-packaging/${f},target=/opt/scripts/06-packaging/${f},readonly"
 done
+
+t_case "Android wiring (LAI-H6): the pins, patch before the build, the override, the check after, and every stage's mount"
+AND="${TESTS_DIR}/../03-media/build/onnxruntime/android"
+GA="${AND}/build-genai-android.sh"
+t_assert_grep "${GA}" 'ort_source_fetch llguidance - "\$\{guidance_url\}" "\$\{guidance_src\}"'
+t_assert_grep "${GA}" '^source "\$\{GENAI_INPUTS\}/llguidance-lock\.sh"$'
+_assert_lock_wiring "${GA}" android
+genai_line="$(grep -n 'build-genai-android.sh" /opt/onnxruntime-android' "${AND}/build-android.sh" | cut -d: -f1)"
+rm_line="$(grep -n '^rm -rf onnxruntime-android$' "${AND}/build-android.sh" | cut -d: -f1)"
+t_assert_eq ok "$([ "${genai_line:-0}" -gt 0 ] && [ "${genai_line}" -lt "${rm_line:-0}" ] && echo ok)" "GenAI builds before the ORT source goes"
+t_assert_eq 5 "$(grep -c -- '--mount=type=bind,from=android-genai-inputs,target=/opt/scripts/genai,ro' "${ROOT}/linux/Dockerfile.android")"
+t_assert_grep "${ROOT}/linux/Dockerfile.android" '^COPY shared/upstream/llguidance/ /llguidance/$'
+t_assert_grep "${ROOT}/linux/Dockerfile.android" '^COPY linux/scripts/06-packaging/stage-cargo-licenses\.py linux/scripts/06-packaging/cargo_license_tree\.py /cargo-licenses/$'
+t_assert_grep "${ROOT}/linux/Dockerfile.android" '^COPY linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock\.sh /llguidance-lock\.sh$'
+t_assert_grep "${GA}" '^genai_install_llguidance_crate_licenses "\$\{guidance_src\}" "\$\{INSTALL_DIR\}" "\$\{UPSTREAM\}" "\$\{rust_target\}"$'
+t_assert_grep "${GA}" 'GENAI_CARGO_LICENSE_STAGER="\$\{GENAI_INPUTS\}/cargo-licenses/stage-cargo-licenses\.py"'
+# OxidANT's verify_chain_build wants the desktop chain's build path embedded on Android too.
+t_assert_grep "${GA}" '^GENAI_SRC=/opt/onnxruntime-genai$'
+t_assert_contains "$(ANDROID_ABI=armeabi-v7a ANDROID_API_LEVEL=34 bash "${GA}" /nonexistent /nonexistent /nonexistent 2>&1)" "no GenAI build wired for Android ABI armeabi-v7a"
+t_assert_fails env ANDROID_ABI=armeabi-v7a ANDROID_API_LEVEL=34 bash "${GA}" /nonexistent /nonexistent /nonexistent
+t_assert_grep "${AND}/build-android.sh" 'build-genai-android\.sh" /opt/onnxruntime-android "\$\{INSTALL_DIR\}" "\$\{_ort_source_fetch_lib\}"$'
 
 t_case "Windows wiring: the source override and the check after the build"
 WIN="${ROOT}/windows/scripts/build/Build-OnnxGenaiFromSource.ps1"

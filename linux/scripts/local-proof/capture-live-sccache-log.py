@@ -27,6 +27,22 @@ def start_ticks(process: Path) -> str:
     return (process / 'stat').read_text().rsplit(') ', 1)[1].split()[19]
 
 
+def process_uid(process: Path) -> int:
+    """The effective uid inside the process's own user namespace, the one its launcher put in the per-user log name."""
+    host = int(next(line.split()[2] for line in (process / 'status').read_text().splitlines() if line.startswith('Uid:')))
+    for line in (process / 'uid_map').read_text().splitlines():
+        inside, outside, count = map(int, line.split())
+        if outside <= host < outside + count:
+            return inside + host - outside
+    raise AssertionError('Cache reader cannot map the process uid into its namespace')
+
+
+def live_log(process: Path) -> Path:
+    """The per-user log a uid that cannot open /tmp/sccache.log falls back to, else that file: docs/build-cache-tiers.md#disabled-caching-and-the-error-log."""
+    user = process / f'root/tmp/sccache-{process_uid(process)}.log'
+    return user if user.is_file() else process / 'root/tmp/sccache.log'
+
+
 def copy_pending(handle: BinaryIO, output: BinaryIO) -> None:
     chunk = handle.read(MAX_LOG + 1)
     assert output.tell() + len(chunk) <= MAX_LOG, 'Cache log exceeds the reader bound'
@@ -34,7 +50,7 @@ def copy_pending(handle: BinaryIO, output: BinaryIO) -> None:
     output.flush()
 
 
-def stream_log(handle: BinaryIO, process: Path, ticks: str, destination: Path, timeout: int) -> str:
+def stream_log(handle: BinaryIO, process: Path, ticks: str, destination: Path, timeout: int, source: Path) -> str:
     deadline = time.monotonic() + timeout
     identity = os.fstat(handle.fileno())
     with destination.open('xb') as output:
@@ -48,7 +64,7 @@ def stream_log(handle: BinaryIO, process: Path, ticks: str, destination: Path, t
             if not live:
                 copy_pending(handle, output)
                 return 'captured-after-phase-process-exit'
-            current = (process / 'root/tmp/sccache.log').stat()
+            current = source.stat()
             assert (current.st_dev, current.st_ino) == (identity.st_dev, identity.st_ino), 'Live cache log inode changed'
             if time.monotonic() >= deadline:
                 return 'captured-partial-observation-timeout'
@@ -65,7 +81,7 @@ def capture_log(pid: int, phase: str, output: Path, timeout: int, process: Path 
         args = command.partition(PHASE_MARKERS[phase])[2]
         drain = args.partition(';')[2].strip()
         assert drain == 'bash /opt/scripts/core/sccache-s3-level.sh drain', 'OpenCV requires the outer RUN through its final drain'
-    source = process / 'root/tmp/sccache.log'
+    source = live_log(process)
     assert stat.S_ISREG(source.lstat().st_mode), 'Existing cache log must be a regular file'
     with source.open('rb') as handle:
         initial = os.fstat(handle.fileno())
@@ -77,7 +93,7 @@ def capture_log(pid: int, phase: str, output: Path, timeout: int, process: Path 
                   'scope':__doc__, 'producer_changed':False, 'old_error_classification_claimed':False}
         (output / 'run.json').write_text(json.dumps(record, indent=2) + '\n')
         destination = output / 'sccache-error.log'
-        status = stream_log(handle, process, ticks, destination, timeout)
+        status = stream_log(handle, process, ticks, destination, timeout, source)
         final = os.fstat(handle.fileno())
     raw = destination.read_bytes()
     record.update(status=status, finished_at=datetime.datetime.now(datetime.UTC).isoformat(), size=len(raw),

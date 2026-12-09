@@ -115,13 +115,13 @@ printf 'Metadata-Version: 2.1\nName: onnxruntime-genai\nVersion: 0.15.2\n' \
   > "${BROKEN}/onnxruntime_genai-0.15.2.dist-info/METADATA"
 # The nvidia shape: $1's package, installed under the flavour name $3 only, into the new site $2.
 _flavoured_site() {
-  mkdir -p "$2/onnxruntime_genai_$3-0.15.2.dist-info"; cp -r "$1/onnxruntime_genai" "$2/"
+  mkdir -p "$2/onnxruntime_genai_$3-0.15.2.dist-info"; cp -R "$1/onnxruntime_genai" "$2/"
   printf 'Metadata-Version: 2.1\nName: onnxruntime-genai-%s\nVersion: 0.15.2\n' "${3//_/-}" \
     > "$2/onnxruntime_genai_$3-0.15.2.dist-info/METADATA"
 }
 BROKEN_FLAVOUR="${_WORK}/broken-flavour"; _flavoured_site "${BROKEN}" "${BROKEN_FLAVOUR}" trt_rtx
 STUB_FLAVOUR="${_WORK}/stub-flavour"; _flavoured_site "${STUB}" "${STUB_FLAVOUR}" cuda
-cp -r "${STUB}/numpy" "${STUB_FLAVOUR}/"
+cp -R "${STUB}/numpy" "${STUB_FLAVOUR}/"
 
 # Piped into `python -` as in the image; -S keeps host site-packages out.
 _run() {  # $1 = PYTHONPATH, rest = VAR=VAL ...
@@ -141,7 +141,7 @@ _run_stub_binding() {
 _prepare_config_fixture() {
   local destination="$1" init="$2"
   mkdir -p "${destination}"
-  cp -r "${STUB}/onnxruntime_genai" "${STUB}/numpy" "${destination}/"
+  cp -R "${STUB}/onnxruntime_genai" "${STUB}/numpy" "${destination}/"
   printf '\nclass Config:\n%s\n' "${init}" >> "${destination}/onnxruntime_genai/__init__.py"
 }
 

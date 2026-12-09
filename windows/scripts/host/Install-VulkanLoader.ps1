@@ -10,7 +10,7 @@
     Server Core ships no vulkan-1.dll, so every Vulkan-linked binary in the image fails to load.
     This puts LunarG's signed x64 loader into System32, where VulkanRT.exe puts it on a real host and
     the only place FFmpeg's dlopen and Python's DLL search look besides the app dir (neither reads PATH),
-    and the verified copy plus its licence into InstallDir. The zip is the base SDK's VULKAN_VERSION,
+    and the verified copy plus its licence into InstallDir. The zip is VULKAN_RT_WINDOWS_VERSION's,
     verified against the pinned SHA256. No ICD in the container: the loader reports zero devices.
     An empty -SystemDir makes no System32 copy: the final stage of the default and nvidia images
     puts InstallDir on PATH instead (BACKLOG CON25). amd64 only. docs/windows-rocm.md § The ROCm layer.
@@ -45,7 +45,7 @@ function Get-VulkanRuntimeZipUrl {
         [string]$BaseUrl = 'https://sdk.lunarg.com/sdk/download'
     )
     if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
-        throw "Install-VulkanLoader: VULKAN_VERSION must be a four-part LunarG SDK version like 1.4.357.0; got '$Version'"
+        throw "Install-VulkanLoader: VULKAN_RT_WINDOWS_VERSION must be a four-part LunarG SDK version like 1.4.357.0; got '$Version'"
     }
     return ('{0}/{1}/windows/VulkanRT-X64-{1}-Components.zip' -f $BaseUrl.TrimEnd('/'), $Version)
 }
@@ -93,7 +93,7 @@ function Install-VulkanLoader {
         [string]$SystemDir = [System.Environment]::SystemDirectory,
         [string]$BaseUrl = 'https://sdk.lunarg.com/sdk/download'
     )
-    $VulkanVersion = Resolve-ContainerImageValue -Value $VulkanVersion -EnvironmentVariable 'VULKAN_VERSION'
+    $VulkanVersion = Resolve-ContainerImageValue -Value $VulkanVersion -EnvironmentVariable 'VULKAN_RT_WINDOWS_VERSION'
     $ZipSha256 = Resolve-ContainerImageValue -Value $ZipSha256 -EnvironmentVariable 'VULKAN_RT_WINDOWS_ZIP_SHA256'
     $TargetArch = Resolve-ContainerImageValue -Value $TargetArch -EnvironmentVariable 'WINDOWS_TARGET_ARCH' -DefaultValue 'amd64'
     if ($TargetArch -ne 'amd64') {
@@ -115,7 +115,7 @@ function Install-VulkanLoader {
     $loader = Join-Path $InstallDir 'vulkan-1.dll'
     $shipped = Get-PeFileVersionNumber -Path $loader
     if ($shipped -ne $VulkanVersion) {
-        throw "Install-VulkanLoader: $loader reports version '$shipped', expected VULKAN_VERSION '$VulkanVersion'"
+        throw "Install-VulkanLoader: $loader reports version '$shipped', expected VULKAN_RT_WINDOWS_VERSION '$VulkanVersion'"
     }
     if ([string]::IsNullOrEmpty($SystemDir)) {
         Write-Host "Vulkan loader $VulkanVersion installed in $InstallDir with its licence (no System32 copy: callers find it on PATH)"

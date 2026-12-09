@@ -162,6 +162,8 @@ Common development targets:
    artifact-copy-completeness
    vulkan-foreign-arch-sdk
    consumer-image-contract
+   slim-image
+   addon-images
    image-decisions
    gen1-riscv64-genai
    qnn-linux
@@ -176,6 +178,7 @@ Common development targets:
    hailo-support
    linux-host-setup
    runtime-services
+   gstreamer-tensor-inference
    rancher-desktop-linux-containers
    linux-reference
 
@@ -198,6 +201,7 @@ Common development targets:
    windows-container-build-performance
    windows-reference
    upstream-windows-patches
+   gpl-windows-installers
 
 .. toctree::
    :maxdepth: 1
@@ -216,6 +220,9 @@ Common development targets:
    fleet-health
    consumer-inventory
    dependency-updates
+   dependency-rewrite-driver
+   dependency-pins-and-lockfiles
+   dependency-fleet-and-sources
    renovate-scheduled-report
    shared-script-libraries
    slang-shader-compilation
@@ -239,6 +246,7 @@ Common development targets:
 
    project-info
    third-party-licenses
+   licence-staging
    sbom
    vulnerability-scanning
    upstream-libstdcxx-c++23-nostdinc++
@@ -252,6 +260,7 @@ Common development targets:
    refactoring-backlog
    build-watch-list
    windows-refactor-backlog
+   changelog-archive-2026-12-06
    changelog-archive-2026-11-17
    changelog-archive-2026-11-14
    changelog-archive-2026-11-12

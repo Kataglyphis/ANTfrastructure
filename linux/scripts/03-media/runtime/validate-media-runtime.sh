@@ -33,6 +33,7 @@ LIB_DIRS=(
   "${LIBCAMERA_PREFIX:-/opt/libcamera}/lib64"
   "${FFMPEG_PREFIX:-/opt/ffmpeg}/lib"
   "/opt/opencv5/lib"
+  "/opt/openvino/runtime/lib/intel64"
   "/usr/local/lib"
   "/usr/local/lib/onnxruntime-cpu/lib"
   # GEN1: genai prefix, a resolution root + arch sweep. docs/gen1-riscv64-genai.md
@@ -145,7 +146,8 @@ resolve_package_for_so() {
   fi
 
   local base_lib="${so_name%%.so*}"
-  if apt-cache search "^${base_lib}[0-9]" 2>/dev/null | head -1 | grep -q .; then
+  local hits
+  if hits="$(apt-cache search "^${base_lib}[0-9]" 2>/dev/null)" && [ -n "${hits}" ]; then
     pkg="$(apt-cache search "^${base_lib}[0-9]" 2>/dev/null | head -1 | awk '{print $1}')"
     if [ -n "${pkg}" ]; then
       echo "${pkg}"

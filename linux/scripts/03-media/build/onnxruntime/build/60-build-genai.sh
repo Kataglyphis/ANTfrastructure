@@ -3,6 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/common.sh"
+# shellcheck source=lib/llguidance-lock.sh
+source "${SCRIPT_DIR}/lib/llguidance-lock.sh"
 
 # <src_dir> <out_dir>: both headers or no build, since the C, C++ and Rust bindings compile against them.
 genai_copy_headers() {
@@ -12,19 +14,6 @@ genai_copy_headers() {
     cp "$1/src/${hdr}" "$2/include/" || err "cannot copy GenAI header ${hdr} to $2/include"
   done
   info "Copied GenAI headers to $2/include/"
-}
-
-# <llguidance src> <upstream dir>: llguidance's lock pins crates with advisories; the hub's bumps go in before Corrosion builds (CON333).
-genai_patch_llguidance_lock() {
-  bash "${GENAI_APPLY_PATCH:-/opt/scripts/core/apply-patch.sh}" "$2/patches/0001-cargo-lock-security-bumps.patch" "$1" \
-    "llguidance Cargo.lock: the security pins of $2/security-pins.txt" || err "cannot apply llguidance's lock bumps to $1"
-  genai_check_llguidance_lock "$1" "$2"
-}
-
-# <llguidance src> <upstream dir>: after the build too, so a lock cargo rewrote cannot ship a refused version.
-genai_check_llguidance_lock() {
-  "${HOST_PYTHON:-python3}" -I "$2/check-cargo-lock.py" --lock "$1/Cargo.lock" --pins "$2/security-pins.txt" \
-    || err "llguidance at $1 locks a crate its security pin refuses"
 }
 
 # <src_dir> <out_dir>: consumers ship GenAI and its static llguidance, so the install carries their original texts (CON327).
@@ -53,23 +42,6 @@ genai_rust_target() {
   else
     rustc -vV | sed -n 's/^host: //p'
   fi
-}
-
-# <llguidance src> <out_dir> <upstream dir> <rust target>: the crates llguidance links in ship their own texts too (CON327).
-genai_install_llguidance_crate_licenses() {
-  local dest="$2/licenses/onnxruntime-genai/llguidance-crates" home
-  rm -rf "${dest}" || err "cannot clear ${dest}"
-  # A scratch CARGO_HOME, so the whole lock's crates never land in the image's /usr/local/cargo layer.
-  home="$(mktemp -d "${TMPDIR:-/tmp}/genai-crate-licenses.XXXXXX")" || err "cannot create a scratch CARGO_HOME"
-  # The build downloads only what it compiles; cargo metadata reads every locked crate, the host's too.
-  local failed=""
-  (cd "$1" && CARGO_HOME="${home}" "${GENAI_CARGO:-cargo}" fetch --locked) || failed="cargo cannot fetch llguidance's locked crates into ${home}"
-  [ -n "${failed}" ] || CARGO_HOME="${home}" "${HOST_PYTHON:-python3}" "${GENAI_CARGO_LICENSE_STAGER:-/opt/scripts/06-packaging/stage-cargo-licenses.py}" \
-    --workspace "$1" --root-package llguidance --target "$4" --policy "$3/crate-license-policy.json" --output-dir "${dest}" \
-    || failed="cannot stage the licence texts of llguidance's crates from $1 into ${dest}"
-  # The scratch CARGO_HOME goes before a refusal, so a failed stage leaves nothing in TMPDIR.
-  rm -rf "${home}"
-  [ -z "${failed}" ] || err "${failed}"
 }
 
 # <file>: its RUNPATH or RPATH as readelf prints it, empty when it has none.
@@ -256,7 +228,7 @@ if [ "${ARCH}" = "riscv64" ]; then
   if [ -n "${_genai_rust_target}" ] && command -v rustup >/dev/null 2>&1 \
      && _genai_rust_installed="$(rustup target list --installed 2>/dev/null)" \
      && [ -n "${_genai_rust_installed}" ] \
-     && ! printf '%s\n' "${_genai_rust_installed}" | grep -qx -- "${_genai_rust_target}"; then
+     && ! grep -qx -- "${_genai_rust_target}" <<<"${_genai_rust_installed}"; then
     warn "GEN1: rustup has no std for ${_genai_rust_target} — dropping --use_guidance for ${ARCH} so Corrosion cannot abort the stage (the wheel ships WITHOUT llguidance; fix install-rust.sh/CROSS_TARGETS and rebuild to restore parity)"
     GENAI_GUIDANCE_ARGS=()
   fi
@@ -373,7 +345,8 @@ if [ "${GENAI_CROSS_BUILD}" = "true" ]; then
   _genai_tmp="$(mktemp -d)"
   "${HOST_PYTHON}" -m zipfile -e "${_genai_whl}" "${_genai_tmp}/" \
     || err "cannot unpack ${_genai_whl} for verification"
-  find "${_genai_tmp}" -type f -name "onnxruntime_genai${_GENAI_MODULE_EXT}" 2>/dev/null | grep -q . \
+  { _genai_module="$(find "${_genai_tmp}" -type f -name "onnxruntime_genai${_GENAI_MODULE_EXT}" 2>/dev/null)" \
+    && [ -n "${_genai_module}" ]; } \
     || err "GenAI wheel's python module is not named onnxruntime_genai${_GENAI_MODULE_EXT} (host EXT_SUFFIX leaked in?): $(find "${_genai_tmp}" -name '*.so*' -printf '%f ' 2>/dev/null)"
   if command -v assert_elf_arch >/dev/null 2>&1; then
     while IFS= read -r _genai_so; do

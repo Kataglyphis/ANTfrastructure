@@ -180,7 +180,7 @@ Describe 'Get-BkRocmStageArg (rocm-only build-args)' {
 
     It 'sends Dockerfile.torch and the onnx stage exactly the pins each declares' {
         # A pin two torch stages declare (rocm-1 and torch-rocm-wheels) is still one build-arg.
-        foreach ($c in @(@{ Stage = 'torch'; Df = 'windows\Dockerfile.torch'; Pin = 'TORCH_ROCM_WINDOWS_\w+|PYTORCH_VERSION|TORCHVISION_VERSION|ROCM_WINDOWS_GFX_FAMILY'; Switch = 'TORCH_ROCM' }
+        foreach ($c in @(@{ Stage = 'torch'; Df = 'windows\Dockerfile.torch'; Pin = 'TORCH_ROCM_WINDOWS_\w+|PYTORCH_VERSION|TORCHVISION_VERSION|ROCM_GFX_TARGETS'; Switch = 'TORCH_ROCM' }
                 @{ Stage = 'media-core'; Df = 'windows\Dockerfile.media-builder'; Pin = 'ORT_WEBGPU_WINDOWS_\w+'; Switch = 'ORT_WEBGPU' })) {
             $sent = @((Get-BkRocmStageArg -Variant 'rocm' -Stage $c.Stage -VersionTable (Get-DriverVariantPin)).Keys | Where-Object { $_ -ne $c.Switch })
             $declared = @(Get-DriverVariantDeclaredArg $c.Df $c.Pin | Sort-Object -Unique)

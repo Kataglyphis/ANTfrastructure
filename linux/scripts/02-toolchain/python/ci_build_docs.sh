@@ -34,19 +34,19 @@ mkdir -p "$COVERAGE_DST" "$TEST_RESULTS_DST"
 
 info "Looking for coverage HTML in $SRC ..."
 if [ -d "$SRC/coverage-html-${COVERAGE_VERSION}" ]; then
-  cp -r "$SRC/coverage-html-${COVERAGE_VERSION}/." "$COVERAGE_DST/"
+  cp -R "$SRC/coverage-html-${COVERAGE_VERSION}/." "$COVERAGE_DST/"
   info "Copied $SRC/coverage-html-${COVERAGE_VERSION} -> $COVERAGE_DST/"
 elif [ -d "$SRC/coverage" ]; then
-  cp -r "$SRC/coverage/." "$COVERAGE_DST/"
+  cp -R "$SRC/coverage/." "$COVERAGE_DST/"
   info "Copied $SRC/coverage -> $COVERAGE_DST/"
 elif [ -d "$SRC/htmlcov" ]; then
-  cp -r "$SRC/htmlcov/." "$COVERAGE_DST/"
+  cp -R "$SRC/htmlcov/." "$COVERAGE_DST/"
   info "Copied $SRC/htmlcov -> $COVERAGE_DST/"
 else
   found=$(find "$SRC" -maxdepth 3 -type f -name index.html | grep -v pytest-report | head -n1 || true)
   if [ -n "$found" ]; then
     base=$(dirname "$found")
-    cp -r "$base/." "$COVERAGE_DST/"
+    cp -R "$base/." "$COVERAGE_DST/"
     info "Copied discovered coverage HTML from $base -> $COVERAGE_DST/"
   else
     warn "No coverage HTML folder found in $SRC."

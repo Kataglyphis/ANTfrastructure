@@ -276,9 +276,12 @@ t_case "torch twin: its CMAKE_ARGS name only the target 3.14t, never the GIL pas
 # The GIL pass's -DPYTHON_INCLUDE_DIR heads torch_python's include path, so a twin that kept it was GIL code named cp314t.
 # shellcheck disable=SC2034  # the globals below are read by the eval'd build-app-wheelhouse.sh functions
 _twin_args() (
-  _wh="${SCRIPTS}/05-frameworks/torch/build-app-wheelhouse.sh"
-  for _f in _wheelhouse_start_twin _wheelhouse_resolve_target_python append_common_cross_cmake_args _torch_cmake_args _torch_build_free_threaded_wheel; do
+  _wh="${SCRIPTS}/05-frameworks/torch/build-app-wheelhouse.sh" _twl="${SCRIPTS}/05-frameworks/torch/torch-build-lib.sh"
+  for _f in _wheelhouse_resolve_target_python append_common_cross_cmake_args _torch_cmake_args; do
     eval "$(t_fn_src "${_wh}" "${_f}" 2>/dev/null)"
+  done
+  for _f in _wheelhouse_start_twin torch_append_compiler_cache_args _torch_build_free_threaded_wheel; do
+    eval "$(t_fn_src "${_twl}" "${_f}" 2>/dev/null)"
   done
   eval "$(t_fn_src "${SCRIPTS}/01-core/common.sh" shell_quote_args)"
   eval "$(t_fn_src "${SCRIPTS}/01-core/cmake-cache-linker.sh" append_cmake_compiler_cache_pin)"
@@ -291,7 +294,7 @@ _twin_args() (
   _torch_run_setup_py() { printf '%s\n' "${cmake_args_string}"; [ -n "${TWIN_CACHE:-}" ] || return 1; mkdir -p "${src_dir}/build"; printf '%s\n' "${TWIN_CACHE}" > "${src_dir}/build/CMakeCache.txt"; }
   warn() { printf 'WARN %s\n' "$*"; }; _torch_ensure_c_extension() { :; }; retag_directory_wheels() { :; }; ft_twin_store_built() { echo STORED; }
   BUILD_PYTHON=/gil/bin/python3; APP_WHEELHOUSE_BUILD_ROOT="${_work}/awh"; src_dir="${_work}/awh/pytorch"; wheel_platform=linux_riscv64; APP_WHEELHOUSE_FT_DIR="${_work}/awh-ft"
-  FT_TARGET_INCLUDE=/ft/include/python3.14t; FT_TARGET_LIBRARY=/ft/lib/libpython3.14t.so
+  FT_TARGET_INCLUDE=/ft/include/python3.14t; FT_TARGET_LIBRARY="${TWIN_LIBRARY-/ft/lib/libpython3.14t.so}"
   # The GIL pass's string, as build_torch_wheel leaves it in the twin's dynamic scope.
   cmake_args=(); append_common_cross_cmake_args cmake_args; cmake_args+=("-DBLAS=OpenBLAS")
   cmake_args_string="$(shell_quote_args "${cmake_args[@]}")"
@@ -313,6 +316,8 @@ t_assert_eq 1 "${_rc}" "torch only warns, so the gate is the CMake cache"
 t_assert_contains "${_out}" "WARN torch: the free-threaded configure turned BUILD_PYTHON off"
 t_assert_eq 0 "$(grep -c -e STORED <<<"${_out}")" "nothing is stored"
 t_assert_contains "$(TWIN_CACHE='BUILD_PYTHON:BOOL=ON' _twin_args)" "STORED" "BUILD_PYTHON on: the twin is stored"
+t_assert_contains "$(_twin_args)" "-DPython_LIBRARY=/ft/lib/libpython3.14t.so" "a cross twin names the target library"
+t_assert_eq 0 "$(TWIN_LIBRARY='' _twin_args | grep -c -e '-DPython_LIBRARY')" "a native twin (the rocm torch) names none, so FindPython takes the venv's"
 
 t_case "ft_twin_start: 0 with a venv for a twin, 1 for a package without one, 2 for an error"
 _start() { PATH="${_work}/bin:${PATH}" PYTHON_FT_PREFIX="${_work}/gilpy" bash -c 'source "$1"; shift; ft_twin_start "$@"' _ "${LIB}" "$@"; }
@@ -349,9 +354,9 @@ collect_wheels_from_tree "${_work}/tree" "${_work}/out" >/dev/null
 t_assert_eq "onnxruntime-1.30.0-cp314-cp314-linux_x86_64.whl" "$(ls "${_work}/out/wheels")"
 
 t_case "wiring: every RUN that builds or stores a twin mounts the library and the helper, each per file"
-t_assert_eq 6 "$(grep -c -e '--mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly' "${MEDIA}")" "ORT cpu, ORT gpu, TVM, app-wheelhouse, PyAV, final"
-t_assert_eq 6 "$(grep -c -e '--mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly' "${MEDIA}")"
-t_assert_eq 6 "$(grep -c -e '--mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly' "${MEDIA}")" \
+t_assert_eq 7 "$(grep -c -e '--mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly' "${MEDIA}")" "ORT cpu, ORT gpu, TVM, app-wheelhouse, torch-rocm-wheelhouse, PyAV, final"
+t_assert_eq 7 "$(grep -c -e '--mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly' "${MEDIA}")"
+t_assert_eq 7 "$(grep -c -e '--mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly' "${MEDIA}")" \
   "the twin table beside the library in each of them"
 t_assert_eq "" "$(compgen -G "${SCRIPTS}/03-media/core/*free-threaded*"; compgen -G "${SCRIPTS}/01-core/*free-threaded*")" "never under core/, which re-keys every media RUN"
 
@@ -374,6 +379,9 @@ t_assert_eq 2 "${_ort_steps}" "the CPU build and the CUDA GPU build (the rocm im
 t_assert_contains "$(cat "${MEDIA}")" "COPY --link --from=pyav /opt/pyav/wheels-free-threaded /opt/wheels-free-threaded"
 t_assert_contains "$(cat "${MEDIA}")" "COPY --link --from=tvm /opt/tvm/wheels-free-threaded /opt/tvm-wheels-free-threaded"
 t_assert_contains "$(cat "${MEDIA}")" "COPY --link --from=app-wheelhouse /opt/app-wheels-free-threaded /opt/app-wheels-free-threaded"
+t_assert_contains "$(cat "${MEDIA}")" "COPY --link --from=torch-rocm-wheelhouse /opt/torch-rocm-wheels-free-threaded /opt/torch-rocm-wheels-free-threaded"
+t_assert_contains "$(t_fn_src "${SCRIPTS}/05-frameworks/torch/build-torch-rocm-wheels.sh" build_torch)" '_torch_build_free_threaded_wheel' "the rocm torch builds its twin"
+t_assert_contains "$(sed -n '/^ft_wheel_source_dirs=(/,/^)/p' "${SCRIPTS}/03-media/runtime/collect-artifacts.sh")" '/opt/torch-rocm-wheels-free-threaded' "and final collects it"
 
 t_case "the ORT twin pass: each GPU flavour's GIL args again over its warm tree, then the 3.14t venv's interpreter, never a GIL include"
 _oft="${_work}/oft"; mkdir -p "${_oft}/a/b/c/lib" "${_oft}/ort" "${_oft}/tmp"

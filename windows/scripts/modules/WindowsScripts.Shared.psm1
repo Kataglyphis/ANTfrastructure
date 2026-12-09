@@ -145,6 +145,18 @@ function Assert-DownloadedFile {
     if ($ExpectedSha256) { Assert-FileSha256 -Path $DestinationPath -Expected $ExpectedSha256 -Label $Label }
 }
 
+<#
+.SYNOPSIS
+    The WebClient Invoke-DownloadWithRetry downloads with: the User-Agent, then the caller's extra headers.
+#>
+function New-DownloadWebClient {
+    param([Parameter(Mandatory)][string]$UserAgent, [hashtable]$Headers = @{})
+    $wc = New-Object System.Net.WebClient
+    $wc.Headers.Add('User-Agent', $UserAgent)
+    foreach ($k in $Headers.Keys) { $wc.Headers.Add($k, $Headers[$k]) }
+    return $wc
+}
+
 function Invoke-DownloadWithRetry {
     <#
     .SYNOPSIS
@@ -167,6 +179,8 @@ function Invoke-DownloadWithRetry {
         'MZ' or 'PK' magic bytes; an HTML error page served in place of the binary is retried like a blip.
     .PARAMETER ExpectedSha256
         Optional SHA256 pin from versions.env; a mismatch is retried (CDN truncation is transient), fatal on the last try.
+    .PARAMETER UserAgent
+        The User-Agent header; SourceForge answers the default browser one with an HTML page instead of the file.
     #>
     param(
         [Parameter(Mandatory)][string]$Url,
@@ -176,7 +190,8 @@ function Invoke-DownloadWithRetry {
         [hashtable]$Headers = @{},
         [string]$Description = '',
         [ValidateSet('', 'MZ', 'PK')][string]$ExpectSignature = '',
-        [string]$ExpectedSha256 = ''
+        [string]$ExpectedSha256 = '',
+        [ValidateNotNullOrEmpty()][string]$UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
     )
     $label = if ([string]::IsNullOrWhiteSpace($Description)) { $Url } else { $Description }
     $destDir = Split-Path -Parent $DestinationPath
@@ -185,10 +200,8 @@ function Invoke-DownloadWithRetry {
     for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
         try {
             [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-            $wc = New-Object System.Net.WebClient
+            $wc = New-DownloadWebClient -UserAgent $UserAgent -Headers $Headers
             try {
-                $wc.Headers.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
-                foreach ($k in $Headers.Keys) { $wc.Headers.Add($k, $Headers[$k]) }
                 $wc.DownloadFile($Url, $DestinationPath)
             } finally { $wc.Dispose() }
             Assert-DownloadedFile -DestinationPath $DestinationPath -ExpectSignature $ExpectSignature `
@@ -247,6 +260,29 @@ function Assert-FileSha256 {
     Write-Host "$what SHA256 verified$pinRef."
 }
 
+function Test-FileSha256 {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Expected)
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash
+    return [string]::Equals($actual, "$Expected".Trim(), [StringComparison]::OrdinalIgnoreCase)
+}
+
+Export-ModuleMember -Function Test-FileSha256
+
+# Windows' own bsdtar by full path: Git's GNU tar is also on PATH and misreads `C:\` paths.
+function Invoke-SystemTarExtract {
+    <#
+    .SYNOPSIS
+        Extracts a .tar.gz with Windows' own tar, and throws when it exits non-zero.
+    #>
+    param([Parameter(Mandatory)][string]$Archive, [Parameter(Mandatory)][string]$Destination, [int]$StripComponents = 0)
+    $tar = if ($IsWindows) { [System.IO.Path]::Combine($env:SystemRoot, 'System32', 'tar.exe') } else { 'tar' }
+    if ($IsWindows -and -not [System.IO.File]::Exists($tar)) { throw "$tar not found" }
+    & $tar -xzf $Archive -C $Destination "--strip-components=$StripComponents"
+    if ($LASTEXITCODE -ne 0) { throw "tar exited $LASTEXITCODE extracting $Archive" }
+}
+
+Export-ModuleMember -Function Invoke-SystemTarExtract
+
 function Find-FirstTreeFile {
     param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$Filter,
         [Management.Automation.ActionPreference]$ScanErrorAction = 'SilentlyContinue')
@@ -254,6 +290,54 @@ function Find-FirstTreeFile {
 }
 
 Export-ModuleMember -Function Find-FirstTreeFile
+
+function Assert-RequiredPath {
+    <#
+    .SYNOPSIS
+        Throws "No <path>: <Reason>" for the first -Path that does not exist.
+    #>
+    param([Parameter(Mandatory)][string[]]$Path, [Parameter(Mandatory)][string]$Reason)
+    foreach ($required in $Path) {
+        if (-not (Test-Path -LiteralPath $required)) { throw "No ${required}: $Reason" }
+    }
+}
+
+Export-ModuleMember -Function Assert-RequiredPath
+
+function Invoke-NativeMarkerCheck {
+    <#
+    .SYNOPSIS
+        Runs -Command, echoes its output, and throws "<Failure> (exit N)" unless it exits 0 and a line matches -Pattern.
+    #>
+    param([Parameter(Mandatory)][scriptblock]$Command, [Parameter(Mandatory)][string]$Pattern,
+        [Parameter(Mandatory)][string]$Failure, [string]$Indent = '')
+    $global:LASTEXITCODE = 0
+    $output = @(& $Command 2>&1 | ForEach-Object { "$_" })
+    $code = $LASTEXITCODE
+    $output | ForEach-Object { "$Indent$_" } | Out-Host
+    # A zero exit without the marker is a run that proved nothing.
+    if ($code -ne 0 -or -not ($output -match $Pattern)) { throw "$Failure (exit $code)" }
+}
+
+Export-ModuleMember -Function Invoke-NativeMarkerCheck
+
+function Get-OpenSslPin {
+    <#
+    .SYNOPSIS
+        The pinned slproweb OpenSSL installers (versions.env OPENSSL_WINDOWS_*): Version, and per scoop architecture its Url and Sha256.
+    #>
+    param([string]$Version, [string]$X64Sha256, [string]$Arm64Sha256)
+    if ($Version -notmatch '^\d+(\.\d+)+$') { throw "OPENSSL_WINDOWS_VERSION must be a dotted version; got '$Version'" }
+    $assets = [ordered]@{}
+    foreach ($row in @(@('64bit', 'Win64OpenSSL', $X64Sha256, 'OPENSSL_WINDOWS_X64_EXE_SHA256'),
+            @('arm64', 'Win64ARMOpenSSL', $Arm64Sha256, 'OPENSSL_WINDOWS_ARM64_EXE_SHA256'))) {
+        if ($row[2] -notmatch '^[0-9a-fA-F]{64}$') { throw "$($row[3]) must be a 64-hex SHA256; got '$($row[2])'" }
+        $assets[$row[0]] = [pscustomobject]@{ Url = "https://slproweb.com/download/$($row[1])-$($Version.Replace('.', '_')).exe"; Sha256 = $row[2].ToLowerInvariant() }
+    }
+    [pscustomobject]@{ Version = $Version; Assets = $assets }
+}
+
+Export-ModuleMember -Function Get-OpenSslPin
 
 function Find-InstalledCompilerRtLibrary {
     param([Parameter(Mandatory)][string]$LlvmRoot, [string]$LibraryName = 'clang_rt.builtins-aarch64.lib')

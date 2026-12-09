@@ -61,13 +61,11 @@ refresh_worktree() {
 start_unit() {
   local log
   log="${CHAIN_WORKTREE}/logs/chain-latest-$(date +%Y%m%d-%H%M)-${CHAIN_FROM_STAGE}.log" || return 1
-  systemctl --user reset-failed "${CHAIN_UNIT}" 2>/dev/null || true
-  systemd-run --user --unit="${CHAIN_UNIT}" -p "RuntimeMaxSec=${CHAIN_RUNTIME_MAX}" \
-    --working-directory="${CHAIN_WORKTREE}" \
-    -E "PATH=${PATH}" -E "CHAIN_LOG=${log}" -E "CHAIN_ARCHES=${CHAIN_ARCHES}" -E "CHAIN_FROM_STAGE=${CHAIN_FROM_STAGE}" \
-    -E "MAX_PARALLEL_ARCHS=${MAX_PARALLEL_ARCHS}" -E "PAR_INTRA_STEP_BUDGET=${PAR_INTRA_STEP_BUDGET}" \
-    -E "PUSH_MAX_ATTEMPTS=${PUSH_MAX_ATTEMPTS}" -E "RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}" \
-    bash -c 'exec bash linux/scripts/chain-latest.sh --run' || return 1
+  bash "${REPO_ROOT}/linux/scripts/run-user-unit.sh" --unit "${CHAIN_UNIT}" --max "${CHAIN_RUNTIME_MAX}" \
+    --dir "${CHAIN_WORKTREE}" --env "CHAIN_LOG=${log}" --env "CHAIN_ARCHES=${CHAIN_ARCHES}" \
+    --env "CHAIN_FROM_STAGE=${CHAIN_FROM_STAGE}" --env "MAX_PARALLEL_ARCHS=${MAX_PARALLEL_ARCHS}" \
+    --env "PAR_INTRA_STEP_BUDGET=${PAR_INTRA_STEP_BUDGET}" --env "PUSH_MAX_ATTEMPTS=${PUSH_MAX_ATTEMPTS}" \
+    --env "RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}" -- bash -c 'exec bash linux/scripts/chain-latest.sh --run' || return 1
   echo "chain-latest: started ${CHAIN_UNIT}; log ${log}"
 }
 

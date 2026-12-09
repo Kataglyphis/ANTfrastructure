@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Docs duplication gate (docs/INDEX.md: one owner per passage): cross-file paragraphs sharing too many 8-word shingles; --against-hub grades a consumer's pages against the hub's."""
+"""Docs duplication gate (docs/INDEX.md: one owner per passage): paragraphs, on one page or two, sharing too many 8-word shingles; --against-hub grades a consumer's pages against the hub's."""
 
 from __future__ import annotations
 
@@ -136,13 +136,12 @@ def _index_paragraphs(
 
 
 def _collect_shared(owners: Owners) -> Counter[DocPair]:
-    """Cross-file paragraph-pair counts, skipping vocabulary shingles and same-file pairs."""
+    """Paragraph-pair counts, same page included, skipping vocabulary shingles."""
     shared: Counter[DocPair] = Counter()
     for holders in owners.values():
         if 1 < len(holders) <= MAX_OWNERS:
             for a, b in itertools.combinations(sorted(holders), 2):
-                if a[0] != b[0]:
-                    shared[(a, b)] += 1
+                shared[(a, b)] += 1
     return shared
 
 

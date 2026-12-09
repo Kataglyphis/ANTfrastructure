@@ -324,7 +324,8 @@ the consumers, which the publishing host's login is. The Windows images (`:winam
 their GPU tags) are published by `windows/Build-Buildkit.ps1 -PushRef`, which calls the same script
 after its final push through `Invoke-BkConsumerDispatch` (`WindowsBuildKit.Common.psm1`): Git Bash
 at `C:\Program Files\Git\usr\bin\bash.exe` as a login shell, so that host's `gh` and `python3` must be on
-its `PATH`. No Git Bash, a ref without a tag or a refused dispatch only warns with the command to
+its `PATH`. A `-PushRef` run asks for both at launch (`Get-BkConsumerDispatchProblem`) and warns
+before the build, not hours later. No Git Bash, a ref without a tag or a refused dispatch only warns with the command to
 run by hand; the push stands. Tests: `linux/scripts/tests/test-dispatch-consumer-lanes.sh`, recipes
 `dispatch-lanes.*`; the Windows call `windows/scripts/tests/BuildKit.ConsumerDispatch.Tests.ps1`.
 

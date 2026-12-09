@@ -235,6 +235,38 @@ def spec_gitleaks(cur: str) -> SpecResult:
     return v, (bv.gitleaks_pins(v) if v != cur and bv.WRITE_MODE else {})
 
 
+def slang_pins(v: str) -> dict[str, str]:
+    return bv._asset_pins("shader-slang/slang", f"v{v}", [
+        ("SLANG_LINUX_X86_64_SHA256", f"slang-{v}-linux-x86_64.tar.gz"),
+        ("SLANG_LINUX_AARCH64_SHA256", f"slang-{v}-linux-aarch64.tar.gz"),
+    ])
+
+
+def spec_slang(cur: str) -> SpecResult:
+    v = bv.gh_latest("shader-slang/slang").lstrip("v")
+    return v, (slang_pins(v) if v != cur and bv.WRITE_MODE else {})
+
+
+def geniex_pins(v: str) -> dict[str, str]:
+    asset = f"geniex-cli-linux-arm64-cpu-v{v}.tar.gz"
+    return bv._asset_pins("qualcomm/GenieX", f"v{v}", [("GENIEX_LINUX_ARM64_CPU_SHA256", asset)],
+                          sums=(f"{asset}.sha256",))
+
+
+def spec_geniex(cur: str) -> SpecResult:
+    v = bv.gh_latest("qualcomm/GenieX").lstrip("v")
+    return v, (geniex_pins(v) if v != cur and bv.WRITE_MODE else {})
+
+
+def googletest_pins(v: str) -> dict[str, str]:
+    return bv._asset_pins("google/googletest", f"v{v}", [("GOOGLETEST_SHA256", f"googletest-{v}.tar.gz")])
+
+
+def spec_googletest(cur: str) -> SpecResult:
+    v = bv.gh_latest("google/googletest").lstrip("v")
+    return v, (googletest_pins(v) if v != cur and bv.WRITE_MODE else {})
+
+
 def mold_pins(v: str) -> dict[str, str]:
     return bv._asset_pins("rui314/mold", f"v{v}", [
         ("MOLD_LINUX_X86_64_SHA256", f"mold-{v}-x86_64-linux.tar.gz"),
@@ -283,6 +315,12 @@ def spec_x265(cur: str) -> SpecResult:
         raise RuntimeError("Bitbucket lists no x265_<version>.tar.gz download")
     v = max(found, key=bv._vkey)
     return v, (bv.x265_pin(v) if v != cur and bv.WRITE_MODE else {})
+
+
+def spec_libvpl(cur: str) -> SpecResult:
+    """The newest intel/libvpl release; Build-FfmpegCodecs.ps1 fetches its tag archive, whose SHA moves with it."""
+    v = bv.gh_latest("intel/libvpl").lstrip("v")
+    return v, ({"LIBVPL_SHA256": bv.gh_archive_sha256("intel/libvpl", f"v{v}")} if v != cur and bv.WRITE_MODE else {})
 
 
 def gstreamer_wrap_pin(gst_version: str, wrap: str) -> tuple[str, str]:
@@ -350,6 +388,11 @@ def spec_ffmpeg_tag_commit(cur: str) -> SpecResult:
     return commit, extras
 
 
+def spec_openvino_commit(cur: str) -> SpecResult:
+    """OPENVINO_VERSION's tag commit; Renovate moves the release, the sweep in the same call moves this."""
+    return bv.ls_remote_tag_commit("openvinotoolkit/openvino", bv.read_env()["OPENVINO_VERSION"]), {}
+
+
 def spec_webdavclient(cur: str) -> SpecResult:
     """The owner's WebDavClient has no releases; report its default branch's head against the pinned commit."""
     out = subprocess.run(["git", "ls-remote", "https://github.com/Kataglyphis/WebDavClient.git", "HEAD"],
@@ -360,17 +403,26 @@ def spec_webdavclient(cur: str) -> SpecResult:
     return m.group(1), {}
 
 
-def spec_pytorch_rocm_index(cur: str) -> SpecResult:
-    """The newest download.pytorch.org rocmX.Y line carrying an x86_64 torch at PYTORCH_VERSION for PYTHON_VERSION's tag."""
+# The platforms an nvidia lane installs CUDA torch on: Linux amd64, Linux arm64 (SBSA) and Windows amd64.
+_CUDA_TORCH_PLATFORMS = (r"manylinux[\w.]*_x86_64", r"manylinux[\w.]*_aarch64", r"win_amd64")
+
+
+def pytorch_cuda_lines(html: str, torch: str, cp: str) -> set[str]:
+    """The cuXYZ lines whose index serves torch at `torch` for `cp` on every _CUDA_TORCH_PLATFORMS entry."""
+    per_platform = [set(re.findall(rf"torch-{re.escape(torch)}(?:\+|%2B)(cu\d+)-{cp}-{cp}-{plat}\.whl", html))
+                    for plat in _CUDA_TORCH_PLATFORMS]
+    return set.intersection(*per_platform)
+
+
+def spec_pytorch_cuda_index(cur: str) -> SpecResult:
+    """The newest download.pytorch.org cuXYZ line serving torch at PYTORCH_VERSION for PYTHON_VERSION on all three platforms."""
     env = bv.read_env()
     torch = env["PYTORCH_VERSION"].lstrip("v")
     cp = "cp" + "".join(env["PYTHON_VERSION"].split(".")[:2])
-    html = bv.http_text("https://download.pytorch.org/whl/torch/")
-    found = set(re.findall(
-        rf"torch-{re.escape(torch)}(?:\+|%2B)(rocm\d+(?:\.\d+)+)-{cp}-{cp}-manylinux[\w.]*_x86_64\.whl", html))
+    found = pytorch_cuda_lines(bv.http_text("https://download.pytorch.org/whl/torch/"), torch, cp)
     if not found:
-        raise RuntimeError(f"download.pytorch.org lists no rocm {cp} x86_64 wheel of torch {torch}")
-    return max(found, key=bv._vkey), {}
+        raise RuntimeError(f"download.pytorch.org serves no cuXYZ line with torch {torch} {cp} for x86_64, aarch64 and win_amd64")
+    return max(found, key=lambda line: int(line[2:])), {}
 
 
 # install_opensource_deps.sh's nvds_rest_server dependencies: version key, commit key, GitHub repo.
@@ -518,12 +570,33 @@ def spec_hailo_cppzmq(cur: str) -> SpecResult:
 _ROCM_TARBALL_BASE = "https://stable.repo.amd.com/rocm/core/tarball"
 
 
+# Install-Tensorrt.ps1's -TargetArch -> the versions.env key that pins that arch's zip.
+TENSORRT_WINDOWS_ZIP_SHA_KEYS = {"amd64": "TENSORRT_ZIP_SHA256", "arm64": "TENSORRT_WINDOWS_ARM64_ZIP_SHA256"}
+
+
+def tensorrt_windows_zip_url(version: str, cuda: str, arch: str) -> str:
+    """The zip Get-TensorRtZipUrl (Install-Tensorrt.ps1) downloads for one arch and CUDA major.minor."""
+    release = ".".join(version.split(".")[:3])
+    return (f"https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/{release}/zip/"
+            f"TensorRT-Enterprise-{version}-Windows-{arch}-cuda-{cuda}-Release-external.zip")
+
+
+def spec_tensorrt(cur: str) -> SpecResult:
+    """PyPI's newest tensorrt once NVIDIA serves both Windows zips for CUDA_VERSION; NVIDIA publishes no checksum, so a bump hashes both."""
+    cuda = ".".join(bv.read_env()["CUDA_VERSION"].split(".")[:2])
+    v = bv.http_json("https://pypi.org/pypi/tensorrt/json")["info"]["version"]
+    urls = {key: bv.tensorrt_windows_zip_url(v, cuda, arch) for arch, key in bv.TENSORRT_WINDOWS_ZIP_SHA_KEYS.items()}
+    if v == cur or not all(bv.url_present(url) for url in urls.values()):
+        return cur, {}
+    return v, {key: bv.sha256_of_url(url) for key, url in urls.items()} if bv.WRITE_MODE else {}
+
+
 def rocm_windows_tarball_url(family: str, release: str) -> str:
     return f"{bv._ROCM_TARBALL_BASE}/therock-dist-windows-{family}-{release}.tar.gz"
 
 
 def spec_rocm_windows(cur: str) -> SpecResult:
-    """TheRock's newest Windows tarball for ROCM_WINDOWS_GFX_FAMILY; AMD publishes no checksum, so a bump hashes ~2.2 GB."""
+    """TheRock's newest Windows tarball for ROCM_WINDOWS_GFX_FAMILY; AMD publishes no checksum, so a bump hashes ~5.6 GB (multiarch)."""
     family = bv.read_env()["ROCM_WINDOWS_GFX_FAMILY"]
     html = bv.http_text(f"{bv._ROCM_TARBALL_BASE}/")
     found = re.findall(rf"therock-dist-windows-{re.escape(family)}-(\d+\.\d+\.\d+)\.tar\.gz", html)
@@ -534,3 +607,70 @@ def spec_rocm_windows(cur: str) -> SpecResult:
     if v != cur and bv.WRITE_MODE:
         extras["ROCM_WINDOWS_TARBALL_SHA256"] = bv.sha256_of_url(bv.rocm_windows_tarball_url(family, v))
     return v, extras
+
+
+
+def spec_tensorflow_c(cur: str) -> SpecResult:
+    tag = bv.gh_latest("tensorflow/tensorflow").lstrip("v")
+    if not bv.artifact_exists(
+        f"https://storage.googleapis.com/tensorflow/versions/{tag}/libtensorflow-cpu-linux-x86_64.tar.gz"
+    ):
+        tag = cur
+    return tag, {}
+
+
+_SLPROWEB_HASHES = "https://raw.githubusercontent.com/slproweb/opensslhashes/master/win32_openssl_hashes.json"
+
+
+def openssl_windows_pins(files: Mapping[str, Mapping[str, object]], cur: str) -> SpecResult:
+    """slproweb's newest full x64 OpenSSL in its published hash list, and both installers' SHA256 from that list."""
+    versions = [str(f["basever"]) for f in files.values()
+                if (f.get("arch"), f.get("bits"), f.get("light"), f.get("installer"), f.get("subver")) == ("INTEL", 64, False, "exe", "")]
+    if not versions:
+        raise RuntimeError("slproweb's hash list names no full 64-bit OpenSSL installer")
+    v = max(versions, key=bv._vkey)
+    if v == cur:
+        return v, {}
+    u = v.replace(".", "_")
+    extras = {}
+    for key, name in (("OPENSSL_WINDOWS_X64_EXE_SHA256", f"Win64OpenSSL-{u}.exe"),
+                      ("OPENSSL_WINDOWS_ARM64_EXE_SHA256", f"Win64ARMOpenSSL-{u}.exe")):
+        sha = str(files.get(name, {}).get("sha256", ""))
+        if not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise RuntimeError(f"slproweb's hash list has no sha256 for {name}")
+        extras[key] = sha
+    return v, extras
+
+
+def spec_openssl_windows(cur: str) -> SpecResult:
+    # slproweb publishes the hashes; its per-connection throttle makes re-hashing two 300 MB installers take hours.
+    return openssl_windows_pins(bv.http_json(_SLPROWEB_HASHES)["files"], cur)
+
+
+def windows_ltsc_newest(tags: Sequence[str]) -> str:
+    """The newest ltsc<year> tag of an MCR tag list, as the year."""
+    years = [m.group(1) for t in tags if (m := re.fullmatch(r"ltsc(\d{4})", t))]
+    if not years:
+        raise RuntimeError("MCR lists no ltsc<year> tag for windows/servercore")
+    return max(years)
+
+
+def spec_windows_ltsc(cur: str) -> SpecResult:
+    # A new LTSC needs build hosts on that Windows release (process isolation), so only --approve moves it.
+    newest = windows_ltsc_newest(bv.http_json("https://mcr.microsoft.com/v2/windows/servercore/tags/list")["tags"])
+    if newest == cur or not bv.approved("WINDOWS_LTSC"):
+        if newest != cur:
+            print(f"  note: MCR serves ltsc{newest}; --approve WINDOWS_LTSC moves it with WINDOWS_BASE_DIGEST")
+        return cur, {}
+    return newest, {"WINDOWS_BASE_DIGEST": bv.mcr_manifest_digest("windows/servercore", f"ltsc{newest}")}
+
+
+def spec_flutter_riscv64_main(cur: str) -> SpecResult:
+    """The pinned Flutter main commit, or "stable-<FLUTTER_VERSION>" once that stable holds the riscv64 engine commit."""
+    env = bv.read_env()
+    support, stable = env["FLUTTER_RISCV64_SUPPORT_COMMIT"], env["FLUTTER_COMMIT"]
+    cmp = bv.http_json(f"https://api.github.com/repos/flutter/flutter/compare/{support}...{stable}")
+    # ahead or identical: the stable commit descends from the riscv64 engine commit.
+    if cmp.get("status") in ("ahead", "identical"):
+        return f"stable-{env['FLUTTER_VERSION']}", {}
+    return cur, {}

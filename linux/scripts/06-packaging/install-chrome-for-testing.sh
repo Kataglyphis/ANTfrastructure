@@ -5,10 +5,8 @@ set -euo pipefail
 
 : "${CFT_PREFIX:=/opt/chrome-for-testing}"
 : "${CFT_BIN_DIR:=/usr/local/bin}"
-: "${TEST_RUNTIMES_CACHE_DIR:=}"
 : "${CFT_SKIP_APT:=0}"
 : "${TR_CORE_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../01-core" 2>/dev/null && pwd || echo /opt/scripts/core)}"
-: "${VERSIONS_ENV:=${TR_CORE_DIR}/versions.env}"
 
 # Ubuntu 26.04 names for the zip's deb.deps, minus wget and xdg-utils, which a test browser never calls.
 CFT_RUNTIME_PACKAGES=(
@@ -105,6 +103,7 @@ main() {
     # shellcheck source=/dev/null
     source "${TR_CORE_DIR}/${lib}"
   done
+  installer_pin_defaults
   load_versions_env "${VERSIONS_ENV}"
   : "${CFT_ARCH:=$(dpkg --print-architecture)}"
   arch="${CFT_ARCH}"

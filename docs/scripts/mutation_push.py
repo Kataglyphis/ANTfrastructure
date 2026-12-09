@@ -1,7 +1,7 @@
-"""A push's scope for the mutation gate: the files and recipes its ranges change, which entries need Chrome or pwsh, and the coverage line.
+"""A push's scope for the mutation gate: the files and recipes its ranges change, which entries need a WebGPU adapter or pwsh, and the coverage line.
 
-Does NOT cover a change that reaches a suite only through a file its command does not name, or a suite that starts
-Chrome without the harness's markers: that suite runs here and its timeout fails the push.
+Does NOT cover a change that reaches a suite only through a file its command does not name, or a suite that needs a
+WebGPU adapter without the marker line: that suite runs here and fails the push on a host without one.
 See docs/code-quality-tooling.md#the-pre-push-hook
 """
 from __future__ import annotations
@@ -17,11 +17,11 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TypeVar
 
 E = TypeVar("E", bound=Mapping[str, object])
-_CHROME_MARKER = re.compile(r"\bt_skip_unless_chrome\b|\bfindChrome\(")
+_WEBGPU_MARKER = re.compile(r"^# mutation-gate: needs a WebGPU adapter$", re.MULTILINE)
 # pwsh as its own word, bare or quoted in an argv list; a script named like test-pwsh.sh is not it.
 _PWSH_WORD = re.compile(r"(?<![\w./-])pwsh(?![\w.-])")
 _PWSH_MARKER = re.compile(r"\bt_skip_unless\b[^\n]*\bcommand -v pwsh\b")
-NEEDS_CHROME = "needs Chrome"
+NEEDS_WEBGPU = "needs a WebGPU adapter"
 NEEDS_PWSH = "needs pwsh, which this host lacks"
 _RANGE = re.compile(r"[^\s.]+(?:\.[^\s.]+)*\.\.\.[^\s.]+(?:\.[^\s.]+)*")
 
@@ -88,14 +88,14 @@ def _names_marked(test: str, root: str, marker: re.Pattern[str]) -> bool:
     return False
 
 
-def needs_chrome(test: str, root: str) -> bool:
-    """Whether a script the test command names asks for a real Chrome."""
-    return _names_marked(test, root, _CHROME_MARKER)
+def needs_webgpu(test: str, root: str) -> bool:
+    """Whether a script the test command names carries the marker line for a real WebGPU adapter."""
+    return _names_marked(test, root, _WEBGPU_MARKER)
 
 
-def split_chrome(entries: Sequence[E], root: str) -> tuple[list[E], list[E]]:
+def split_webgpu(entries: Sequence[E], root: str) -> tuple[list[E], list[E]]:
     """(entries to prove here, entries CI proves), keeping manifest order."""
-    verdict = {cmd: needs_chrome(cmd, root) for cmd in {str(e["test"]) for e in entries}}
+    verdict = {cmd: needs_webgpu(cmd, root) for cmd in {str(e["test"]) for e in entries}}
     return ([e for e in entries if not verdict[str(e["test"])]],
             [e for e in entries if verdict[str(e["test"])]])
 
@@ -140,13 +140,13 @@ def set_aside(entries: Sequence[E], root: str, refuse: Callable[[list[E]], tuple
     """(entries to prove here, entries CI proves, refuse's code); pwsh ones leave before the parse check, which needs pwsh."""
     here, pwsh = split_pwsh(entries, root, host_has_pwsh)
     runnable, refused_rc = refuse(here)
-    runnable, chrome = split_chrome(runnable, root)
-    for line in delegated_lines(chrome, NEEDS_CHROME) + delegated_lines(pwsh, NEEDS_PWSH):
+    runnable, webgpu = split_webgpu(runnable, root)
+    for line in delegated_lines(webgpu, NEEDS_WEBGPU) + delegated_lines(pwsh, NEEDS_PWSH):
         say(line)
-    return runnable, chrome + pwsh, refused_rc
+    return runnable, webgpu + pwsh, refused_rc
 
 
-def delegated_lines(delegated: Sequence[E], why: str = NEEDS_CHROME) -> list[str]:
+def delegated_lines(delegated: Sequence[E], why: str = NEEDS_WEBGPU) -> list[str]:
     """One line per suite handed to CI, and the by-hand proof of the same entries."""
     if not delegated:
         return []

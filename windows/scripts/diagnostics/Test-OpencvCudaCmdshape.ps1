@@ -17,7 +17,7 @@ Write-Host "=== opencv CUDA command-shape probe nonce=$Nonce ==="
 Import-Module 'C:\bkmnt\modules\WindowsSourceBuild.Common.psm1' -Force
 Enter-VsDevCmdEnvironment
 
-$ver = Get-SourceBuildVersion -EnvironmentVariables @('OPENCV_VERSION') -DefaultValue '5.0.0'
+$ver = Get-SourceBuildVersion -EnvironmentVariables @('OPENCV_VERSION') -DefaultValue '5.1.0'
 $null = New-Item -ItemType Directory -Force -Path $WorkDir
 Set-Location $WorkDir
 if (-not (Test-Path 'ocv\.git')) {

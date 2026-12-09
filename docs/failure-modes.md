@@ -272,7 +272,7 @@ The full NVIDIA run at `bd6bb3b2` exported ONNX, FFmpeg, OpenCV and Hailo,
 then failed the `microsoft/onnxruntime-genai` clone before configuration.
 Do not substitute a binary package or silently update GenAI. The Windows
 builder retains the original release commit and checks its `VERSION_INFO`;
-only a failed primary clone permits the exact commit from CodeLinaro.
+only a failed primary clone permits the exact commit from our mirror, then CodeLinaro.
 See [the source transport contract](windows-builds.md#genai-source-recovery-without-a-version-change).
 Transport recovery does not establish final-source producer or GPU acceptance.
 
@@ -312,6 +312,24 @@ fixtures preserve the original failure and reject percentages, fractional
 values, timings, subtotals and errors as activity. Retain raw stats failures.
 The fixture is not a real compiler-cache or image acceptance receipt; repeat the
 actual probe and check its container against the expected image.
+
+## A compiling RUN fails with `sccache-s3-check| FAIL`
+
+**Symptom.** A Linux RUN fails at its last command, `sccache-s3-level.sh drain`, or a Windows
+source build throws from `Complete-SccacheServerSession`, after its compiles succeeded:
+`sccache-s3-check| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)`.
+
+**Cause.** The RUN was given the shared S3 level, compiled, and did not use it. The reason names
+how. `AccessDenied` after `did not start with it` is a wrong or revoked key. `cannot chain levels`
+is sccache older than 0.18, or no `SCCACHE_SERVER_UDS`. The other reasons: stats without levels,
+stats that do not parse, a silent level 1, or failed S3 writes. Before, each only warned.
+
+**Fix.** Read the reason and the `sccache-log|` or `sccache-drain|` lines above it. Fix a key on
+the host, an old sccache by its pin in `versions.env`, failed writes at the bucket. To build while
+the bucket is broken, set `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0`. A Linux RUN reads it as a line of the
+host's `sccache-s3.env` secret. The Windows BuildKit driver reads it as a host setting and hands it
+to every sccache RUN as a secret. Never delete the drain or the session call to get past it.
+See [build-cache-tiers.md § The S3 level check](build-cache-tiers.md#the-s3-level-check).
 
 ## A retained Linux image inspects successfully, but the parser unit says image not available
 
@@ -515,6 +533,15 @@ Keep both source branches joined through `003-cuda-standard-sccache.patch` and
 retain the source-drift postcondition. A private real replay proves the old
 refusal and 12 corrected subcompilation hits; one internal step stays uncached.
 See [cache measurements and limits](build-cache-tiers.md#nvcc--hipcc).
+
+## The rocm torch sees the GPU, then fails with `hipErrorInvalidImage`
+
+download.pytorch.org's `rocm7.x` torch brought its own ROCm (`rocm-sdk` in the venv)
+and no gfx1036 kernels, so the iGPU enumerated and every kernel launch failed. The
+torch is now the chain's build against `/opt/rocm` for `ROCM_GFX_TARGETS`.
+`assert_rocm_torch` fails a torch whose arch list misses a target or that loads a
+ROCm from outside `/opt/rocm`. See
+[the one-ROCm rule](linux-accelerator-images.md#the-rocm-image-ships-one-rocm-ours).
 
 ## A cross-built plugin passes closure despite `ldd: not a dynamic executable`
 
@@ -1849,6 +1876,65 @@ f7e9c7fc). To bisect on a small host, build one object with `ninja -j1 <object>`
 `--memory 4g --memory-swap 4g`, so an overrun kills the container only; a `ulimit -v` cap is no signal, since a
 module unit that includes `vulkan.hpp` parses at about 3.3 GB.
 
+### UBSan calls `_mm_loadl_epi64` misaligned in a GCC module importer
+
+**Symptom.** GCC with `-fsanitize=alignment` reports `load of misaligned address ... for type '__m64_u', which
+requires 8 byte alignment` at `emmintrin.h:713`. The load is unaligned by design: nlohmann's `copy_plain_halves`, in
+AccelerANTgine's module build.
+
+**Cause.** A GCC bug in C++ modules, not in the headers: `__m64_u` carries `__aligned__(1)`, and the same load passes
+in a plain translation unit. The header sits in a module's global module fragment and loads through a non-const
+pointer to an `aligned(1)` vector typedef. An importer that inlines that load checks it at 8 bytes. GCC 15.2 and
+16.2 both do it. The report below is ready to paste into GCC's Bugzilla (component `c++`, keyword `modules`).
+
+#### GCC Bugzilla report text (CON275)
+
+```text
+Summary: [modules] aligned(1) on a vector typedef is lost in an importer: -fsanitize=alignment reports a misaligned load
+
+A function defined in a header in a module's global module fragment loads through a
+non-const pointer to a vector typedef with aligned(1). Inlined into an importer, UBSan
+checks the load at the vector's natural 8 bytes. The same header used without modules
+passes. x86's mmintrin.h has this shape (__m64_u, used by _mm_loadl_epi64), so any
+module importer of SSE code under UBSan reports it.
+
+Versions: GCC 16.2.0 (x86_64-pc-linux-gnu, configured --enable-languages=c,c++,fortran
+--disable-multilib --enable-checking=release --with-arch=x86-64-v3) and
+GCC 15.2.0 (Ubuntu 15.2.0-16ubuntu1).
+
+--- v.h
+typedef int v2u __attribute__((vector_size(8), aligned(1)));
+inline v2u load(const void *p) { return *(v2u *)p; }
+
+--- m.cc
+module;
+#include "v.h"
+export module m;
+export inline int first(const char *p) { return load(p)[0]; }
+
+--- main.cc
+import m;
+int main() {
+  alignas(8) char buf[16] = {};
+  return first(buf + 1);
+}
+
+--- commands
+g++ -std=c++20 -fmodules -fsanitize=alignment -fno-sanitize-recover=all -c m.cc
+g++ -std=c++20 -fmodules -fsanitize=alignment -fno-sanitize-recover=all -c main.cc
+g++ -fsanitize=alignment -fno-sanitize-recover=all m.o main.o -o a && ./a
+
+Actual:
+v.h:2:49: runtime error: load of misaligned address 0x7ffcf11b8421 for type 'v2u',
+which requires 8 byte alignment
+
+Expected: no report, since alignof(v2u) is 1. Without modules (main.cc includes v.h and
+calls load(buf + 1)[0]) there is none. With `*(const v2u *)p` there is none either.
+```
+
+**Fix.** Until GCC fixes it, build the consumer's nlohmann with `JSON_NO_SIMD` under GCC with UBSan
+(AccelerANTgine d66ef9d). Or keep `-fsanitize=alignment` off for module importers of SSE code.
+
 ### Every ASan GPU test leaks under `setup_loader_term_phys_devs` on a new runner image
 
 **Symptom.** LeakSanitizer fails every Vulkan test of an ASan build on llvmpipe in the Linux image: one direct
@@ -1985,8 +2071,8 @@ hazard back. The runtime smoke's `check_no_libunwind_closure` fails any shipped 
 or `/usr/local` that needs it, and `tests/test-no-libunwind.sh` pins both flags and that verdict.
 `libunwind-dev` stays installed (several `install-deps.sh` and the runtime image ship it), so
 the flags are the guard: do not set them back to `auto` to "get better backtraces".
-A Flutter 3.50 runner has the same class, with the engine as the second unwinder:
-[A Flutter 3.50 Linux app aborts at its first C++ exception](#a-flutter-350-linux-app-aborts-at-its-first-c-exception).
+A Flutter 3.50 runner has the same class, with the engine as the second unwinder
+([its entry](#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
 
 ### A Flutter app on ROCm aborts with filesystem_error
 
@@ -2576,11 +2662,12 @@ variables as pre-commit, mutation-tested as `mutations.push-clears-git-env`.
 `test-check-live-site.sh` or `test-webgpu-canvas-readback.sh` recipe, with a node timer
 stack in the excerpt. CI is green on the same commit.
 
-**Cause.** Headless Chrome stalls on the build host, so the suite's cases time out. A
-single edit to a docs-site script selects such a recipe.
+**Cause.** Chrome waited on the host's locked GNOME keyring, so every page over HTTP stalled
+and the suite's cases timed out. `launch()` now passes `--password-store=basic`
+([docs-sites.md](docs-sites.md#a-locked-keyring-stalls-every-http-page)).
 
-**Fix.** The pre-push hook hands these recipes to CI with `--delegate-chrome` and prints
-the count; it does the same for a `pwsh` recipe on a host without `pwsh`. Run them here only
+**Fix.** Chrome suites now run before a push. Only a suite that needs a real WebGPU adapter goes to CI,
+through `--delegate-webgpu`, which prints the count. It does the same for a `pwsh` recipe on a host without `pwsh`. Run them here only
 through the image; see
 [the pre-push hook](code-quality-tooling.md#the-pre-push-hook).
 
@@ -3231,7 +3318,7 @@ and [Python CI setup](python-ci.md#the-windows-build-driver).
 
 **Cause.** Three meson bugs around "build-only" subprojects (1.12.0 and `master`, checked 2026-08-26). Nothing in the monorepo asks for a build-machine glib; meson's gnome module does (`mkenums_simple` → `find_tool` → `dependency('glib-2.0', native: true, required: false)`), so under forcefallback glib's `meson.build` runs a second time for the build machine. (1) `Interpreter.summary` is keyed by NAME and shared across interpreters → the second run throws at its `summary({'host cpu': …})`. (2) `do_subproject`'s failure paths call `disabled_subproject(subp_name, exception=e)` without `for_machine` (default HOST) → the failed build-machine holder **overwrites the healthy host glib holder** — that is the poison: libnice's anonymous `dependency('', fallback: ['glib', 'libglib_dep'])` reaches glib by NAME and inherits the failure (the `gio-2.0` lookup survives through the override table), and every later `native: true` request re-runs the whole failing configure because the BUILD key never got the disabled entry. (3) `configure_file` writes to the unprefixed `self.subdir` while targets/include dirs of a build-only subproject live under `build.<subdir>` → the build machine's `glibconfig.h`/`config.h`/`fficonfig.h` overwrite the host's, and a build-machine compile cannot find them (run 27). Not a toolchain problem — the build-machine sanity checks link x64 via `/vctoolsdir`+`/winsdkdir` and its libffi assembles with the x64 `cl`/`ml64` named in the native file (backlog #128 runs 23–27 for the earlier costumes of this chain).
 
-**Fix.** `Invoke-MesonBuildSubprojectPatch` (in `WindowsMeson.Common.psm1` since #134, 2026-08-26 — a merge-lane leaf module mounted by `Dockerfile.media-merge-builder` only, so editing it costs the GStreamer layer and not the whole media chain; it lived inside `Build-GstreamerFromSource.ps1` until then because the only module home was the shared `buildmods` six) patches the pip-installed `mesonbuild/interpreter/interpreter.py` before `meson setup`: `for_machine=for_machine` at both `disabled_subproject` failure sites, and the project prefix on `configure_file`'s output path and returned File. Bug (1) is deliberately left alone — a build-machine glib that configures is one that compiles (5772 targets) into more unprefixed paths, and nothing consumes it; with (2) fixed its failure is recorded under BUILD only, with (3) fixed it clobbers nothing, gnome's `find_tool` falls through to the host override as designed, and libnice/webrtc configure against the host glib. Idempotent by marker; THROWS when a site count is off so a newer meson cannot silently skip it and resurface as the libnice error two hours later. Fixture test `SourceBuild.MesonBuildSubprojectPatch.Tests.ps1`; upstream draft `out/upstream-issue-meson-summary-build-subproject.md` (all three). If you see this on a meson newer than 1.12.0, check whether upstream fixed it before re-anchoring the regexes.
+**Fix.** `Invoke-MesonBuildSubprojectPatch` (in `WindowsMeson.Common.psm1`, the merge-lane leaf above) patches the pip-installed `mesonbuild/interpreter/interpreter.py` before `meson setup`: `for_machine=for_machine` at both `disabled_subproject` failure sites, and the project prefix on `configure_file`'s output path and returned File. Bug (1) is deliberately left alone — a build-machine glib that configures is one that compiles (5772 targets) into more unprefixed paths, and nothing consumes it; with (2) fixed its failure is recorded under BUILD only, with (3) fixed it clobbers nothing, gnome's `find_tool` falls through to the host override as designed, and libnice/webrtc configure against the host glib. Idempotent by marker; THROWS when a site count is off so a newer meson cannot silently skip it and resurface as the libnice error two hours later. Fixture test `SourceBuild.MesonBuildSubprojectPatch.Tests.ps1`; upstream draft `out/upstream-issue-meson-summary-build-subproject.md` (all three). If you see this on a meson newer than 1.12.0, check whether upstream fixed it before re-anchoring the regexes.
 
 ### Windows base: scoop cannot install a pinned tool, 404 on the installer
 

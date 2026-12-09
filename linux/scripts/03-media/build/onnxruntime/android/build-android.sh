@@ -17,7 +17,7 @@ ORT_VERSION="${1:-${ONNXRUNTIME_VERSION:?ONNXRUNTIME_VERSION not forwarded into 
 INSTALL_DIR="${ONNXRUNTIME_ROOT_ANDROID:-/opt/android/onnxruntime}"
 
 apt-get update && apt-get install -y --no-install-recommends \
-    git cmake ninja-build python3 python3-pip openjdk-21-jdk curl
+    git cmake ninja-build python3 python3-pip python3-requests openjdk-21-jdk curl
 
 PARALLEL_JOBS="$(media_jobs)"
 
@@ -57,7 +57,7 @@ android_apply_patch \
   --build
 
 mkdir -p "${INSTALL_DIR}/lib" "${INSTALL_DIR}/include" "${INSTALL_DIR}/java"
-cp -r include/* "${INSTALL_DIR}/include/"
+cp -R include/* "${INSTALL_DIR}/include/"
 # The build tree holds several copies of each .so/.aar, so keep the first of each basename.
 while IFS= read -r -d '' _artifact; do
   _base="$(basename "${_artifact}")"
@@ -73,6 +73,10 @@ ls "${INSTALL_DIR}/lib/"libonnxruntime*.so >/dev/null 2>&1 \
   || { echo "ERROR: no libonnxruntime*.so under ${INSTALL_DIR}/lib after build (--build_shared_lib output missing)" >&2; exit 1; }
 ls "${INSTALL_DIR}/java/"*.aar >/dev/null 2>&1 \
   || { echo "ERROR: no .aar under ${INSTALL_DIR}/java after build (--build_java output missing)" >&2; exit 1; }
+
+# GenAI against this ORT before its source goes, so the APK can decode locally (LAI-H6).
+ANDROID_ABI="${ANDROID_ABI}" ANDROID_API_LEVEL="${ANDROID_API_LEVEL}" \
+  bash "$(dirname "${BASH_SOURCE[0]}")/build-genai-android.sh" /opt/onnxruntime-android "${INSTALL_DIR}" "${_ort_source_fetch_lib}"
 
 cd /opt
 rm -rf onnxruntime-android

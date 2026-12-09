@@ -356,12 +356,26 @@ for, and by default an `$ORIGIN` RUNPATH to them.
 - **Host SDK dependencies:** `--direct-only GLOB` limits matching bundle files to their direct
   NEEDED entries; `--reject-source-root DIR` refuses to copy from a host-runtime source tree.
   Only use these with explicitly declared host dependencies and a clean-host package test.
-- **Never copied:** the built-in glibc and desktop graphics list (`--no-default-system` drops it, for a
-  bundle that carries its C runtime), `--system` (the package's `Depends` bring it) and `--exclude`
-  (the target's own copy has to load: libcamera, whose IPA and tuning match the target's kernel).
+- **Never copied:** the built-in system list (`--no-default-system` drops it, for a bundle that
+  carries its C runtime), `--system` (the package's `Depends` bring it) and `--exclude` (the
+  target's own copy has to load: libcamera, whose IPA and tuning match the target's kernel).
+- <a id="the-default-system-list"></a>The default system list is glibc and the GL dispatch
+  libraries (`libGL`, `libEGL`, `libGLX`, `libOpenGL`). The host's driver plugs into those. GLib,
+  GObject, X11, ICE and SM travel, since a clean Ubuntu 26.04 has none of them. An AMD package that
+  left GLib to the host did not start there. The bundled copies come from the image, which is never
+  older than the target. A package whose `Depends` brings one names it with `--system`. A tarball
+  or AppImage needs the GL dispatch libraries on the host; a `.deb` declares their packages.
 - **`--relocatable`** counts a RUNPATH entry only inside the bundle: an image path such as
   `/opt/gstreamer/lib` resolves in the image and is dead on the target. **`--no-runpath`** copies
   and patches nothing else; **`--check`** copies nothing and fails on what a finished bundle lacks.
+- <a id="dead-run-path-entries"></a>Dead run path entries: under `--relocatable`, only an
+  `$ORIGIN` entry that stays inside the bundle is kept. The walker drops any other entry, such as a
+  build host's `/tools/deps/lib`, and keeps DT_RPATH as DT_RPATH. A protected file, or any file under
+  `--no-runpath`, stays unpatched. Any dead entry in a protected file fails the walk: it ships as is,
+  and a target that has that directory serves the file from it. Under `--no-runpath`, a dead DT_RPATH
+  fails, because it outranks the launcher's library path; a dead DT_RUNPATH is left, because it comes
+  after that path.
+  `--check` fails on a dead entry in any file it would patch.
 - **`--library-path DIR[:DIR...]`** names bundle directories that every launcher hands the loader.
   A library there resolves ahead of any RUNPATH, as `ld.so` searches it; a link out of the bundle
   does not count. The entries follow the census's rules: relative, physical, inside the bundle.
@@ -536,6 +550,13 @@ GStreamer sets them from an ELF constructor, each only when unset, so a user's v
 (AccelerANTgine's `bundled_gstreamer.cpp`, OmniAccelerANT's `runtime_paths.cc`). The plugins'
 libraries come through the closure; the image reaches `/opt/gstreamer/lib`, `/opt/ffmpeg/lib` and
 `/opt/libcamera/lib` only through `ld.so.conf`, so the closure's search list must name them.
+
+libcamera installs under `lib` on every lane. Meson on Debian picks `lib/<triplet>` for a native
+build and `lib` for a cross build. So amd64 put `libgstlibcamera.so` under
+`/opt/libcamera/lib/x86_64-linux-gnu/gstreamer-1.0`, where neither `GST_PLUGIN_PATH`,
+`ld.so.conf` nor `gstreamer-bundle.sh` looks, and every amd64 bundle reported the optional plugin
+missing. `build-libcamera.sh` passes `--libdir=lib`, and `smoke-media.sh` fails an image whose
+plugin is not in `/opt/libcamera/lib/gstreamer-1.0`. It does not prove that a camera works.
 
 **A package with `webrtcsink` ships the scanner and names it in `GST_PLUGIN_SCANNER`, without the
 fork setting.** An in-process scan of a fresh registry can register `webrtcsink` before its encoders,

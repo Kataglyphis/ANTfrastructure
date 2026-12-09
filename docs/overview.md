@@ -180,10 +180,10 @@ This block is generated from the Dockerfiles and setup scripts by `python3 docs/
 
 | Target | Source-controlled defaults |
 | --- | --- |
-| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.5, GCC 16, CMake 4.4.5, Vulkan SDK 1.4.363.0 |
-| Android layer | Android SDK 15859902, NDK 30.0.16248370, CMake 4.1.2 |
+| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.7, GCC 16, CMake 4.5.1, Vulkan SDK 1.4.363.1 |
+| Android layer | Android SDK 17093898, NDK 30.0.16248370, CMake 4.1.2 |
 | Webserver image | Ubuntu 26.04 |
-| Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.363.0, GStreamer 1.29.2, CUDA 13.4.3, ONNX Runtime v1.31.1 |
+| Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.363.1, GStreamer 1.29.2, CUDA 13.5.0, ONNX Runtime v1.31.1 |
 <!-- generated:version-snapshot:end -->
 
 ## Tag naming
@@ -203,9 +203,11 @@ does, and Windows keeps its lane qualifier.
 - `<variant>` names what makes the image different (`nvidia`, `rocm`), never an architecture.
   `:latest-amd64` must stay unambiguous, which is why `amd` is spelled `rocm`. A new architecture
   adds an entry to a variant's manifest; a new variant adds a tag.
-- A variant exists only for a stack that cannot ship in `:latest`. CUDA and ROCm are multi-GB,
-  driver-bound and mutually exclusive. An accelerator whose runtime fits is built into the default
-  image: Hailo-10H (amd64/arm64, `Dockerfile.torch`) and QNN (arm64, from the pinned public QAIRT
+- A feature tag exists only for a stack most lanes do not need. Such a stack would push `:latest`
+  past what a 72 GB hosted runner can pull. CUDA and ROCm are multi-GB, driver-bound and mutually
+  exclusive, so they are variants. ESP-IDF (`-esp`) and the Android stack (`-android`) are add-ons
+  built FROM the published `:latest` by digest. `:latest-slim` is a profile. An accelerator whose
+  runtime fits is built into the default image: Hailo-10H (amd64/arm64, `Dockerfile.torch`) and QNN (arm64, from the pinned public QAIRT
   Community zip — [qnn-linux.md](qnn-linux.md)).
 - There is no `:latest-hailo` or `:latest-qnn`. The standalone `:hailo` variant and
   `Dockerfile.hailo` were retired as a duplicate of the standard build.
@@ -225,6 +227,8 @@ does, and Windows keeps its lane qualifier.
 - The `:latest-cross` registry tags are gone. Republishing `:latest` left `:latest-cross` alone on
   the old index, and `ghcr-delete-tags.sh` deleted it and the three `:latest-cross-<arch>` wrappers.
   A lane still at `@main` fails at `docker pull`; move it to `@develop`.
+- `:latest-slim` is a subset of `:latest`. It is built only from the published index
+  ([`slim-image.md`](slim-image.md)).
 - A new variant = a new manifest tag. The manifest lane refuses to shrink a published index
   (`AGENTS.md` § Push and Publish Rules), so a partial run cannot drop an architecture from one.
 - Windows follows the variant rule for CUDA too. `Build-Buildkit.ps1 -Gpu` (`-Variant nvidia`)
@@ -290,7 +294,8 @@ linux/
 Three lanes:
 
 - **Cross** (`linux/amd64` host, cross-compiles every arch):
-  `base → compiler → sdk → media → android → runtime` (`CROSS_STAGE_ORDER`). The runtime stage
+  `base → compiler → sdk → media → android → runtime` (`CROSS_STAGE_ORDER`). On riscv64, `flutter` runs between
+  `sdk` and `media`. The runtime stage
   builds `package`/`wrapper` with the android image as their artifact source, so android is not
   optional.
 - **Runtime** (native or QEMU per arch): `base → package → wrapper`
@@ -316,19 +321,19 @@ assembly in both native and cross flows.
 | Cross-build | Multi-arch cross toolchain (amd64, arm64, riscv64) | ✔️ |
 | Cross-build | Digest-pinned stage handoff | ✔️ |
 | Cross-build | Runtime packaging via QEMU/binfmt | ✔️ |
-| GPU acceleration | NVIDIA CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda -->, cuDNN, TensorRT | ✔️ |
+| GPU acceleration | NVIDIA CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, cuDNN, TensorRT | ✔️ |
 | GPU acceleration | DirectML (Windows, vendor-agnostic — ONNX Runtime + GenAI DML EP) | ✔️ |
 | GPU acceleration | AMD MIGraphX | ✔️ |
-| GPU acceleration | Vulkan SDK <!-- generated:vulkan -->1.4.363.0<!-- /generated:vulkan --> | ✔️ |
+| GPU acceleration | Vulkan SDK <!-- generated:vulkan -->1.4.363.1<!-- /generated:vulkan --> | ✔️ |
 | Media | ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
-| Media | GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer -->, OpenCV <!-- generated:opencv -->5.0.0<!-- /generated:opencv -->, LiteRT | ✔️ |
+| Media | GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer -->, OpenCV <!-- generated:opencv -->5.1.0<!-- /generated:opencv -->, LiteRT | ✔️ |
 | Media | libcamera, FFmpeg | ✔️ |
-| Compiler | GCC <!-- generated:gcc -->16.2.0<!-- /generated:gcc -->, LLVM/Clang <!-- generated:llvm -->23.1.5<!-- /generated:llvm --> | ✔️ |
-| Language runtime | Python <!-- generated:python -->3.15.2<!-- /generated:python -->, Node.js <!-- generated:node -->26.13.0<!-- /generated:node --> | ✔️ |
-| Android | SDK <!-- generated:android_sdk -->15859902<!-- /generated:android_sdk -->, NDK <!-- generated:android_ndk -->30.0.16248370<!-- /generated:android_ndk --> | ✔️ |
-| Windows | MSVC Build Tools, CUDA <!-- generated:cuda -->13.4<!-- /generated:cuda -->, GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer --> | ✔️ |
-| Windows | Vulkan SDK <!-- generated:vulkan -->1.4.363.0<!-- /generated:vulkan -->, ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
-| Windows-on-ARM | Cross-built **artifact bundle** (`:winarm64` labels a `windows/amd64` image; publishing: [above](#the-architecture-summary-agentsmd-carried)): media + inference measured at runtime parity with amd64 on 2026-08-26 (statically verified only; HEAD carries unvalidated changes since). **CUDA/cuDNN and HailoRT cross-built since 2026-09-20/21 (#176 + Phase 3: arm64 toolkit payload, ORT CUDA EP, GenAI CUDA, OpenCV CUDA modules, TVM CUDA, `libhailort.dll` + `hailortcli`, all 0xAA64; running them needs an arm64 device).** Not included: classic TensorRT, TAPPAS, the pyhailort wheel, the TVM/IREE compilers, LiteRT-LM, the torch app. [Details](windows-cross-builds.md) | ✔️ |
+| Compiler | GCC <!-- generated:gcc -->16.2.0<!-- /generated:gcc -->, LLVM/Clang <!-- generated:llvm -->23.1.7<!-- /generated:llvm --> | ✔️ |
+| Language runtime | Python <!-- generated:python -->3.15.2<!-- /generated:python -->, Node.js <!-- generated:node -->26.14.0<!-- /generated:node --> | ✔️ |
+| Android | SDK <!-- generated:android_sdk -->17093898<!-- /generated:android_sdk -->, NDK <!-- generated:android_ndk -->30.0.16248370<!-- /generated:android_ndk --> | ✔️ |
+| Windows | MSVC Build Tools, CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer --> | ✔️ |
+| Windows | Vulkan SDK <!-- generated:vulkan -->1.4.363.1<!-- /generated:vulkan -->, ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
+| Windows-on-ARM | Cross-built **artifact bundle** (`:winarm64` labels a `windows/amd64` image; publishing: [above](#the-architecture-summary-agentsmd-carried)): media + inference measured at runtime parity with amd64 on 2026-08-26 (statically verified only; HEAD carries unvalidated changes since). **CUDA/cuDNN and HailoRT cross-built since 2026-09-20/21 (#176 + Phase 3: arm64 toolkit payload, ORT CUDA EP, GenAI CUDA, OpenCV CUDA modules, TVM CUDA, `libhailort.dll` + `hailortcli`, all 0xAA64; running them needs an arm64 device).** TensorRT ships as the plugin EP in `:winarm64-nvidia`, not yet proved by a chain. Not included: TAPPAS, the pyhailort wheel, the TVM/IREE compilers, LiteRT-LM, the torch app. [Details](windows-cross-builds.md) | ✔️ |
 
 **Legend:** ✔️ completed · 🔶 in progress · ❌ not started
 

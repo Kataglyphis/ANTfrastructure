@@ -142,9 +142,7 @@ CROSS TARGET IS RUNTIME-ONLY (2026-08-27, restored). IREE_BUILD_COMPILER
 is OFF here, and that is not a preference -- it is the only configuration
 upstream supports for a cross target.
 
-IREE imports host tools only under
-if(IREE_HOST_BIN_DIR AND NOT IREE_BUILD_COMPILER)  (tools/CMakeLists.txt)
-so with COMPILER=ON the target IGNORES IREE_HOST_BIN_DIR entirely, builds
+The host-tool import branch named above is skipped under COMPILER=ON, so the target IGNORES IREE_HOST_BIN_DIR entirely, builds
 its own iree-tblgen FOR THE TARGET ARCH, and then runs it during the build:
 /.../iree-build-target/tools/iree-tblgen: Exec format error
 FAILED: [code=126] .../Dialect/VM/IR/VMOpEncoder.cpp.inc

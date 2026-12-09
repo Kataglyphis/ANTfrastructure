@@ -17,7 +17,8 @@ from typing import Literal, TypeAlias
 ABI = (b"OrtGetApiBase", b"CreateEpFactories", b"RegisterCustomOps")
 # An ORT source path plus NUL, as __FILE__ embeds it; a bare chain dir is not ORT. See docs/onnxruntime-single-source.md
 MARK = re.compile(rb"onnxruntime[\\/](?:core|contrib_ops)[\\/][\w.+\\/-]*?\.(?:cc|cpp|cxx|c|h|hpp|inc|cu|cuh)(?:\x00|\Z)")
-INSTANCE = re.compile(r"^(?:lib)?onnxruntime(?:_providers_[a-z0-9_]+)?\.(?:dll|so(?:\.[0-9]+)*)$"
+# A provider named *_plugin is an out-of-tree plugin EP, an ORT consumer the contract grades, not ORT itself.
+INSTANCE = re.compile(r"^(?:lib)?onnxruntime(?:_providers_[a-z0-9_]+(?<!_plugin))?\.(?:dll|so(?:\.[0-9]+)*)$"
                       r"|^onnxruntime_pybind11_state[^/]*\.(?:pyd|so)$", re.IGNORECASE)
 ARCHIVE_EXT = (".whl", ".aar", ".jar", ".zip", ".nupkg", ".apk")
 MEMBER = re.compile(r"(?:\.so(?:\.[0-9]+)*|\.dll|\.pyd|\.wasm|\.node)$", re.IGNORECASE)
