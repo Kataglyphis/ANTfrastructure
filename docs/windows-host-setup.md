@@ -915,7 +915,7 @@ Run these before every chain launch (30 seconds; each one has cost a real run):
   checks it against `versions.env`'s `TENSORRT_ZIP_SHA256`; a zip staged in
   `windows\downloads\` saves the download. Without network access to NVIDIA
   and without a staged zip the nvidia lane fails
-  ([`windows-builds.md`](windows-builds.md) § TensorRT setup (GPU lane)).
+  ([`windows-build-matrix.md`](windows-build-matrix.md) § TensorRT setup (GPU lane)).
 - **Cost:** cold full chain ≈ 5–6 h (≈ 2.5 h in the media fan-out); hot
   rebuild of the whole BK chain ≈ 44 min. Parallelism is memory-bound —
   ~35–45 % average CPU during compiles is the expected signature, not a

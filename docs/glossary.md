@@ -89,7 +89,7 @@ A lower bound that a check enforces.
 
 - Count floor: the fewest passed tests, inspected files or found matches a gate accepts. A step that
   silently does nothing then fails instead of passing. See
-  [windows-builds.md § Smoke Testing](windows-builds.md#smoke-testing).
+  [windows-builds.md § Smoke Testing](windows-sources-and-smoke.md#smoke-testing).
 - Coverage floor: the lowest code coverage a test lane accepts. See
   [code-quality-tooling.md § The Dart coverage floor](code-quality-tooling.md#the-dart-coverage-floor).
 - Disk floor: the free disk a build host must keep. Below it the chain prunes cache or refuses to

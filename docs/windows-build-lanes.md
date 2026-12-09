@@ -564,7 +564,7 @@ Housekeeping and sharing:
      then add `-Apply`; no daemon GC, TEMP, logs or checkout scratch),
      never a command composed on the spot: that day an improvised delete took
      a host's installed programs with it
-     ([`windows-builds.md`](windows-builds.md#clear-diskspaceps1)). What this
+     ([`windows-builds.md`](windows-script-reference.md#clear-diskspaceps1)). What this
      run measured about the trees: `takeown /R` + `icacls /T` meant three full
      walks over millions of windowsfilter files (hours); robocopy in backup
      mode (`/B`, 32-way parallel) bypassed the SYSTEM/TrustedInstaller ACLs and

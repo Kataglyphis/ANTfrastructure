@@ -772,18 +772,18 @@ for one of its locked packages (2026-09-30). Test: `windows/scripts/tests/Uv.Pyt
 
 A Windows `3.15t` leg gets the image's interpreter too: the `:winamd64` image ships
 `C:\python-freethreaded\python3.15t.exe`, source-built beside the GIL build and last on `PATH`
-([`windows-builds.md` § The free-threaded CPython](windows-builds.md#the-free-threaded-cpython)).
+([`windows-build-matrix.md` § The free-threaded CPython](windows-build-matrix.md#the-free-threaded-cpython)).
 `uv venv --python 3.15t` and `uv build --python 3.15t` resolve to it with
 `UV_PYTHON_DOWNLOADS=never`. An older image still has uv download one.
 
 **The chain's own twins.** The same `:winamd64` ships `cp3XY-cp3XYt` builds of the chain wheels whose
 code declares free-threading (ONNX Runtime, PyAV, apache-tvm-ffi and the two IREE packages) in
 `PYTHON_WHEELS_FREE_THREADED` (`C:\runtime\wheels-free-threaded`), apart from the GIL store
-([`windows-builds.md` § The free-threaded wheels](windows-builds.md#the-free-threaded-wheels)).
+([`consumer-image-contract.md` § The free-threaded wheels](consumer-image-contract.md#the-free-threaded-wheels)).
 `Sync-UvChainOnnxRuntime` reads that store for a venv whose ABI tag is `cp3XYt`, so a Windows `3.15t`
 leg of an ORT project gets the chain ORT like its GIL legs; without the store it fails on the ABI as
 before. The arm64 bundle carries the same store with `win_arm64` twins, minus the IREE compiler
-([`windows-builds.md` § The arm64 cross twins](windows-builds.md#the-arm64-cross-twins)).
+([`windows-build-matrix.md` § The arm64 cross twins](windows-build-matrix.md#the-arm64-cross-twins)).
 
 Linux does the same since 2026-10-07: `:latest` names its twin store, `/opt/wheels-free-threaded`, in
 `PYTHON_WHEELS_FREE_THREADED` (a name with no version, which Windows reads first as well), and

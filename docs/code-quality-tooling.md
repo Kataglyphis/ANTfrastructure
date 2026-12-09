@@ -5053,7 +5053,7 @@ previous implementation. This does not establish cross-toolchain or codec suppor
 Windows app and test executable resolution share `Resolve-BuildExecutable` in
 `WindowsScripts.Shared`; their search orders and return-path forms stay distinct.
 The fixture suite and its runtime boundary are described in
-[Shared executable lookup](windows-builds.md#shared-executable-lookup).
+[Shared executable lookup](windows-script-reference.md#shared-executable-lookup).
 
 Shell app, CMake and CTest value parsing shares a cursor loop in
 `cli-value-options.sh`; [the library contract](shared-script-libraries.md#shared-cli-value-parsing)
@@ -5074,7 +5074,7 @@ ELF stripping has one [shared leaf](shared-script-libraries.md#elf-stripping-in-
 for media, minimal toolchain setup and GCC. Selection policies remain at their callers.
 
 Windows source patchers share file reads and write/no-change verdicts. Their
-[file-content assertion](windows-builds.md#source-patch-policy) checks the written
+[file-content assertion](windows-sources-and-smoke.md#source-patch-policy) checks the written
 source; OpenCV's ARM postconditions retain separate predicates and diagnostics.
 Source-patch fixtures pass before and after extraction. Mutations disabling writes,
 required-file checks, remaining-pattern checks and content-verdict rejection must
@@ -5101,7 +5101,7 @@ pair exemption is removed. See the [project environment contract](shared-script-
 for hook precedence, optional Git configuration and fixture coverage.
 
 Windows structural suites also share command queries and static parameter binding
-in the [AST harness](windows-builds.md#structural-test-ast-helpers). Moving their
+in the [AST harness](windows-script-reference.md#structural-test-ast-helpers). Moving their
 parsing to that harness rejects malformed source before declaration checks.
 SIMD and MLAS facts now use the existing per-target record; global and dispatched
 kernel settings remain distinct. Tests keep independent flag literals and verify
@@ -5111,7 +5111,7 @@ budget reductions.
 
 Windows archive, ORT index, Flutter and sccache probe refactors retain caller
 policies while sharing their repeated lifecycle. Python CI test drivers share
-transport and fake-tool fixtures. Their [contracts and coverage limits](windows-builds.md#shared-windows-behavior)
+transport and fake-tool fixtures. Their [contracts and coverage limits](windows-sources-and-smoke.md#shared-windows-behavior)
 separate stubbed regressions from image-build and runtime validation. Existing
 exceptions shrink to the measured remainder; no threshold or scope changes apply.
 
@@ -5121,7 +5121,7 @@ and consumer helpers. Scoped function fakes, call state, fixture trees and AST
 ancestry also use the harness. Existing suites retain their independent inputs
 and expected results. Cold nested imports check visibility, and deliberate faults
 check failed exits, empty artifacts, cleanup, counters and guards. The
-[Windows helper contract](windows-builds.md#shared-windows-behavior) lists companion
+[Windows helper contract](windows-sources-and-smoke.md#shared-windows-behavior) lists companion
 requirements and the limits of stubbed coverage. Resolved rows are removed and
 remaining budgets follow measured reductions; no exceptions are added.
 
@@ -5129,7 +5129,7 @@ The next Windows pass shares Meson and ARM source plans, patch lifecycle, compil
 wrapper variables, packaging cleanup, host guards and diagnostic evidence. Test
 fixtures share batch tools, child imports, literal checks and mutation lifetime.
 Cold and warm visibility cases also check required companion failures. The
-[shared behavior reference](windows-builds.md#shared-windows-behavior) records
+[shared behavior reference](windows-sources-and-smoke.md#shared-windows-behavior) records
 caller differences and coverage limits; independent test expectations remain local.
 ROCm suites also share source reading and script workspace lifetime. Build logging
 and Rust packaging use the existing rooted-path resolver. Compiler identity
@@ -5139,7 +5139,7 @@ Windows acquisition, disk readings, artifact copy and test environment scopes
 also share existing module companions. Source tree copies and patch sweeps retain
 their caller filters and fatal verdicts. Download and location fixtures reuse the
 harness while keeping independent expected values and fault controls; see the
-[Windows behavior contract](windows-builds.md#shared-windows-behavior) for coverage
+[Windows behavior contract](windows-sources-and-smoke.md#shared-windows-behavior) for coverage
 limits. Measured debt reductions never authorize a higher budget or narrower scan.
 
 ### Workflow fixture builders
