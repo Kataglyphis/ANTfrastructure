@@ -16,7 +16,7 @@ linkable, and a refusal condition or a trap gets its own paragraph, not a table 
 - **Diagnostics and probes — `windows/scripts/diagnostics/`**: [`Measure-BuildWarnings.ps1`](#measure-buildwarningsps1) · [`Test-BuildCopy.ps1`](#test-buildcopyps1) · [`Find-LsmEventHolder.ps1`](#find-lsmeventholderps1) · [`Test-Rdna4LayerLock.ps1`](#test-rdna4layerlockps1) · [`Test-CudaCache.ps1`](#test-cudacacheps1) · [`Invoke-SccacheCudaLlmDeadlock.ps1`](#invoke-sccachecudallmdeadlockps1) · [`Test-GeniexNpuDriver.ps1`](#test-geniexnpudriverps1)
 - **Reusable modules — `windows/scripts/modules/`**: [`WindowsSourceBuild.Common.psm1`](#windowssourcebuildcommonpsm1) · [`WindowsSmokeTest.Common.psm1`](#windowssmoketestcommonpsm1) · [`WindowsGstPlugins.Common.psm1`](#windowsgstpluginscommonpsm1)
 - **Drivers and entry points**: [`Dockerfile.smoke-gate`](#dockerfilesmoke-gate) · [`Dockerfile.publish-gate`](#dockerfilepublish-gate) · [`patches/litert-lm/patch-assert.cmake`](#patcheslitert-lmpatch-assertcmake) · [`Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`](#test-sccachewriteps1--invoke-sccachewriteprobeps1--dockerfilesccache-write-probe) · [`Test-OpencvVideoBackends.ps1` + `Invoke-OpencvVideoProbe.ps1` + `Dockerfile.opencv-video-probe`](#test-opencvvideobackendsps1--invoke-opencvvideoprobeps1--dockerfileopencv-video-probe)
-- **No entry here yet** (counted 2026-09-25; the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`; `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
+- **No entry here yet** (counted 2026-09-25; the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`. `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
 
 ### Chain components — `windows/scripts/build/`
 
@@ -80,7 +80,7 @@ TFLite C-API `tensorflowlite_c` shared lib (`WINDOWS_EXPORT_ALL_SYMBOLS` +
 #### `Build-LitertLmBazel.ps1`
 
 **PRIMARY LiteRT-LM builder**: self-installs the pinned bazel + Temurin JDK, builds on Bazel's own
-clang-cl toolchain behind an aquery gate (CON92), smoke-runs `litert_lm_main.exe` (§ LiteRT-LM).
+clang-cl toolchain behind an aquery gate, smoke-runs `litert_lm_main.exe` (§ LiteRT-LM).
 Neutralizes the base image's Android env/WORKSPACE pollution; patches the WORKSPACE zlib URL to the
 GitHub release mirror (zlib.net is flaky). `output_base` stays container-local (wcifs rename
 hazard).
@@ -98,7 +98,7 @@ export-bridge patch stack, gated on the breakage so it self-retires when upstrea
 
 #### `Copy-CudaRuntime.ps1`
 
-Runs in the merge's `cuda-runtime-stage`, derived from the toolchain image since #134 (2026-08-26),
+Runs in the merge's `cuda-runtime-stage`, derived from the toolchain image since #134,
 so it re-runs only when the toolchain does. Recursively FLATTENS the CUDA_ROOT/CUDNN_ROOT DLLs into
 one dir COPY'd to `C:\runtime\cuda-runtime\bin` on PATH (cuDNN 9 buries DLLs in a CUDA-major
 subdir; `bin\arm64` on the cross GPU lane, #176). Hard-gates on `cudnn64_9.dll`; stages an empty dir
@@ -130,7 +130,7 @@ Reads `C:\temp\versions.env` and sets matching process env vars, so Windows buil
 the same canonical versions as Linux.
 
 - **The file** is `windows/generated/versions.env`, which `Build-Buildkit.ps1` writes from
-  `linux/scripts/01-core/versions.env` on every run (`Write-WindowsVersionsEnv`, CON87): the same
+  `linux/scripts/01-core/versions.env` on every run (`Write-WindowsVersionsEnv`): the same
   keys in the same order, minus comments and the Linux-only keys nothing under `windows/` names, so
   a riscv64 or Android pin bump no longer re-keys the base and every stage above it. A Linux-only
   key is one `$script:LinuxOnlyVersionKeyPattern` matches; a key that also says `WINDOWS`, or that a
@@ -146,7 +146,7 @@ the same canonical versions as Linux.
 #### `Complete-Container.ps1`
 
 Enables git long paths and sets `core.longpaths` in the final image. Writes the **toolchain
-provenance manifest** `C:\toolchain-manifest.json` (2026-08-07; why:
+provenance manifest** `C:\toolchain-manifest.json` (why:
 § Toolchain pins and the provenance manifest): pinned inputs with pin-vs-resolved pairs (LLVM,
 ninja, nasm, sccache, CMake, Vulkan, Git, Flutter, VS→MSVC toolset, SDK build) plus the floating
 ones (lld-link, rustc/cargo, uv, pwsh, openssl, pkg-config) and the OS base digest. Every probe is
@@ -202,14 +202,13 @@ then via Scoop: 7zip, Vulkan SDK (plus its optional ARM64 component), Flutter, L
 aarch64 compiler-rt builtins from the matching release archive), ninja, nasm, cppcheck, nano, nsis,
 uv, nuget, zlib, openssl (plus the arm64 build beside it), pkg-config, CMake, make, gawk.
 
-- Installs **no** Rust (rustup via `Install-RustToolchain.ps1` is the sole provider) and, since
-  2026-09-18, **no** sccache (`Install-RustToolchain.ps1` installs the pinned released zip).
-- **PINNED from versions.env (2026-08-07): LLVM/ninja/nasm** (`LLVM_WINDOWS_VERSION`/
+- Installs **no** Rust (rustup via `Install-RustToolchain.ps1` is the sole provider) and **no** sccache (`Install-RustToolchain.ps1` installs the pinned released zip).
+- **PINNED from versions.env: LLVM/ninja/nasm** (`LLVM_WINDOWS_VERSION`/
   `NINJA_WINDOWS_VERSION`/`NASM_WINDOWS_VERSION`, forwarded as Dockerfile ARGs), on top of the
   existing CMake/Vulkan/Flutter/Git pins: an unpinned clang-cl made the base image unreproducible in
   its most load-bearing component. `Test-Toolchain.ps1` asserts all three at base-build time. Why
   pinned, and why the rest float: § Toolchain pins and the provenance manifest.
-- **The 2026-08-08 caveat that the floating rule stops holding for `sccache` once multi-tier caching
+- **The caveat that the floating rule stops holding for `sccache` once multi-tier caching
   is wired is settled:** sccache is pinned (`SCCACHE_WINDOWS_VERSION`, recorded pin-vs-resolved in
   the toolchain manifest) and no longer comes from scoop.
 
@@ -286,8 +285,7 @@ process window and retains its arguments.
 
 HOST maintenance (admin): enable/disable the RDNA4 dGPU in Device Manager. `-GpuName` overrides the
 RX 9070 XT default; the gate fires for ALL RX 9xxx/R9700 SKUs, so the remedy must reach them too
-(added 2026-08-10 W1). **RE-INSTATED 2026-08-10 as the RDNA4 build-window workaround** (the
-2026-08-09 "obsolete" verdict is superseded): an enabled RDNA4 dGPU kills every process-isolated
+(added W1). **RE-INSTATED as the RDNA4 build-window workaround** (the "obsolete" verdict is superseded): an enabled RDNA4 dGPU kills every process-isolated
 RUN-layer finalize (`ActivateLayer 0x20`, docker/for-win#14977; A/B-proven). Workflow: `-Disable` →
 build (display falls back to the iGPU) → default action re-enables. `Build-Buildkit.ps1`'s
 `Assert-NoActiveRdna4Gpu` preflight refuses while the dGPU is enabled.
@@ -388,7 +386,7 @@ REBUILDING it around its live data, the only reliable reclaim on ReFS guests, wh
   verifies file count AND byte totals before anything is swapped.
 - TWO PHASES on purpose: `-CopyOnly` touches nothing live and is safe with editors/agents still on
   the volume. The swap DETACHES the volume and so requires that no process holds a handle on it (a
-  stray detach on 2026-08-06 pulled D: out from under a running session and killed it); it REFUSES
+  stray detach pulled D: out from under a running session and killed it). It REFUSES
   rather than forces, keeping the verified copy for a later `-SwapOnly`.
 - Old disk kept as `.old` unless `-RetireOld`; **no space is reclaimed until it is deleted.** Failed
   swaps roll back to the original disk automatically.
@@ -532,7 +530,7 @@ value rests on this property.
 **Obsolete since 2026-08-18.** It reproduced the sccache nvcc server deadlock for
 mozilla/sccache#2808 by setting `SCCACHE_REPRO_CUDA_LLM=1`, which made `Build-OnnxFromSource.ps1`
 skip patch 006 so the sccache CUDA launcher stayed on for `onnxruntime_providers_cuda_llm`. Patch 006
-and that knob were retired on 2026-08-18: the fused_moe family goes through the launcher on every
+and that knob were retired: the fused_moe family goes through the launcher on every
 build, and the ARG stays declared in `Dockerfile.media-builder` only so old commands do not silently
 no-op; nothing reads it. #2808 is closed, fixed in the sccache 0.18.0 release this lane pins
 ([`upstream-windows-patches.md`](upstream-windows-patches.md)). A run today is an ordinary `-Gpu`
@@ -565,7 +563,7 @@ patch.exe fallback), `Edit-CppKeywordAlternatives`, `Update-NinjaFile`,
 arch-agnostic pair that replaced `Get-WindowsX86SimdFlags`/`Get-WindowsX86Avx512Flags`, deleted
 2026-08-26). This facade is mounted into all 11 media RUNs, so single-consumer helpers live on the
 leaf modules instead: `Write-AssembledWheelDistInfo` and `Get-PyprojectDependencies` moved to
-`WindowsTvm.Common.psm1` (2026-08-31), their only caller being `Build-TvmFromSource.ps1`.
+`WindowsTvm.Common.psm1`, their only caller being `Build-TvmFromSource.ps1`.
 `Invoke-CmakeConfigure` assembles base, optional CUDA and cross/ROCm arguments in
 separate phases; caller definitions retain their final override position.
 
@@ -620,7 +618,7 @@ script + modules; why both: § Smoke Testing. Knobs: `-SkipSmokeGate`, `-SmokeMi
 
 *`windows/`*
 
-Not a script: the publish gate (2026-09-23). `Invoke-BkPublishGate` solves it `-NoOutput` at three
+Not a script: the publish gate. `Invoke-BkPublishGate` solves it `-NoOutput` at three
 points of every lane, the last one before any export or push, and **`-SkipSmokeGate` skips none of
 them**. Its one RUN bind-mounts `WindowsImageEnv.Common.psm1` and runs `Assert-ImageEnvPublishable`,
 which fails when the image's environment (the config ENV plus the Machine and User registry scopes)
@@ -674,7 +672,7 @@ them. ~4 s against a built media-core image, versus a full chain rebuild. Pass
 `-ffmpeg` intermediate, has carried no OpenCV since #94 moved OpenCV after FFmpeg, which is what let
 the #95 guards be watched FAILING on the real artifact before the fixes landed. Same two safeguards
 as the sccache probe: `PROBE_NONCE` (a re-run with an unchanged script otherwise gives `CACHED` and
-replays an old verdict) and a `probe complete` marker check; `--no-cache` is not the alternative, it
+replays an old verdict) and a `probe complete` marker check. `--no-cache` is not the alternative, it
 empties cache mounts (#96).
 
 ## Why the pin suite runs on a Windows runner, under Pester 3.4.0
@@ -748,7 +746,7 @@ exit code) the instant it exits.
   `docker exec` is classified against the container's state instead, so "the container died under
   the build" is no longer reported as a build error to hunt in the log.
 
-**Docker's output goes to the host, never into a function's result (2026-09-23).** Consumers call
+**Docker's output goes to the host, never into a function's result.** Consumers call
 `$null = Invoke-ContainerBuild ...`, and the build's `docker exec` (tar pipe) and `docker run` (bind
 mount) wrote their stdout into the function's output, so that one `$null =` swallowed every line of
 a failing CI build, including the sccache failure that made CMake call clang-cl broken. Every docker
@@ -758,7 +756,7 @@ client's exit code after the pipe, and the function returns its result object al
 `& $DockerExe` pipeline in the module) and a child-session check that a discarded result still
 prints the build.
 
-**The host's sccache remote tier is forwarded at run time (2026-09-24).** The image no longer
+**The host's sccache remote tier is forwarded at run time.** The image no longer
 carries `SCCACHE_WEBDAV_ENDPOINT`, so `Invoke-ContainerBuild` adds this host's endpoint and chain to
 `-CacheEnv` as `-e` entries unless the caller set them (`''` opts out):
 [`windows-build-resources.md` § The build host's remote tier, at run time](windows-build-resources.md#the-build-hosts-remote-tier-at-run-time).

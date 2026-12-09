@@ -33,7 +33,7 @@ in `linux/scripts/01-core/versions.env`.
 | ONNX GenAI (pin: `ONNXRUNTIME_GENAI_VERSION`) | CMake (Ninja) | clang-cl, lld-link | [details](#onnx-genai-pin-onnxruntime_genai_version) |
 | OpenCV 5.x | Ninja | clang-cl, lld-link | [details](#opencv-5x) |
 | LiteRT (pin: `LITERT_VERSION`) | Ninja | clang-cl, lld-link | [details](#litert-pin-litert_version) |
-| LiteRT-LM (pin: `LITERT_LM_VERSION`) | **Bazel** | clang-cl, lld-link, llvm-lib: Bazel 7's own clang-cl toolchain, proven by an aquery gate (CON92) | [details](#litert-lm-pin-litert_lm_version) |
+| LiteRT-LM (pin: `LITERT_LM_VERSION`) | **Bazel** | clang-cl, lld-link, llvm-lib: Bazel 7's own clang-cl toolchain, proven by an aquery gate | [details](#litert-lm-pin-litert_lm_version) |
 | ai-edge-litert wheel (pins: `LITERT_VERSION`, `LITERT_WINDOWS_SOURCE_COMMIT`, `LITERT_BAZEL_WINDOWS_*`) | **Bazel** | clang-cl, lld-link, llvm-lib: Bazel 7's own clang-cl toolchain, proven by an aquery gate | [details](#the-ai-edge-litert-wheel) |
 | TVM (pin: `TVM_REF`) | Ninja | clang-cl, lld-link | [details](#tvm-pin-tvm_ref) |
 | IREE (pin: `IREE_VERSION`) | Ninja | clang-cl, lld-link | Two configures on the arm64 cross lane (§ TVM and IREE in [`windows-cross-builds.md`](windows-cross-builds.md)) |
@@ -49,8 +49,7 @@ Notes too long for a table cell, one linkable heading each.
 #### The free-threaded CPython
 
 The toolchain stage builds `PYTHON_VERSION` twice from one checkout with `PCbuild\build.bat` and the
-ClangCL toolset: the GIL build in place, then the same command plus `--disable-gil` (owner request
-2026-10-07). Before that, every Windows `3.14t` leg had uv download a python-build-standalone
+ClangCL toolset: the GIL build in place, then the same command plus `--disable-gil` (owner request). Before that, every Windows `3.14t` leg had uv download a python-build-standalone
 interpreter.
 
 - **Own trees and prefix.** The free-threaded build writes `PCbuild\freethreaded\amd64` and
@@ -63,7 +62,7 @@ interpreter.
 - **PATH order picks the build.** `PYTHON_FREETHREADED_BIN` is last on `PATH` and holds no
   `python.exe`: a bare `python`, a `3.15` and a `3.15+gil` request stay on
   `C:\temp\cpython\PCbuild\amd64\python.exe`; only a `3.15t` request finds `python3.15t.exe`.
-- **Measured in `:winamd64` on 2026-10-07** (`Build-ToolchainAll.ps1 -SourceDir` on a fresh v3.14.8
+- **Measured in `:winamd64`** (`Build-ToolchainAll.ps1 -SourceDir` on a fresh v3.14.8
   checkout, `UV_PYTHON_DOWNLOADS=never`, two runs, 32 CPUs): the GIL build took 120-207 s with the
   externals download, the free-threaded one 104-124 s. `uv python find 3.14t`,
   `uv venv --python 3.14t` and `New-UvProjectEnvironment -PythonVersion 3.14t` all took
@@ -76,20 +75,20 @@ interpreter.
   `Py_GIL_DISABLED` itself, so an extension built against the install must pass
   `Py_GIL_DISABLED=1`: setuptools does, a hand-written CMake or clang-cl build must too. A clang-cl
   extension built that way imported with the GIL still off.
-- **The GIL tree links extensions like an install** (CON93). Right after the GIL build,
+- **The GIL tree links extensions like an install**. Right after the GIL build,
   `Install-CpythonInTreeImportLib` copies `python3XY.lib` and `python3.lib` from `PCbuild\amd64`
   into `C:\temp\cpython\libs`. setuptools links an extension against `sys.base_exec_prefix\libs`,
   and its `PCbuild\<arch>` entry follows a venv's prefix, not the tree's. Without the copy, every
-  sdist with a C extension failed `LNK1104 python315.lib` in a venv of the image's Python, uv's
-  isolated build environments included (probe P13, 2026-10-12); under 3.14 every locked package had
+  sdist with a C extension failed `LNK1104 python315.lib` in a venv of the image's Python. Uv's
+  isolated build environments included (probe P13); under 3.14 every locked package had
   a cp314 wheel, so nothing hit it. Smoke section 2 checks both files.
 - **Checked twice.** `Build-ToolchainAll.ps1` stops unless both interpreters report
   `PYTHON_VERSION`, the `AMD64` marker and their GIL state after the scrub
-  (`Assert-CpythonInterpreter`); smoke section 2 checks the free-threaded one again and uv's
+  (`Assert-CpythonInterpreter`). Smoke section 2 checks the free-threaded one again and uv's
   resolution with downloads off. Tests: `SourceBuild.FreeThreadedCpython.Tests.ps1`.
 - **The arm64 bundle carries one too.** In media-core, `Build-TargetCpython.ps1` builds the target
   interpreter twice (`Invoke-CpythonPcbuild -Platform ARM64`, `-FreeThreaded`, both with
-  `/p:PreferredToolArchitecture=x64`); `Install-CpythonTargetTree` stages each tree
+  `/p:PreferredToolArchitecture=x64`). `Install-CpythonTargetTree` stages each tree
   right after its own build through PE validation, executable copy, redist repair,
   stdlib/launcher and CRT phases (tests: `SourceBuild.TargetCpythonTree.Tests.ps1`):
   - **`C:\runtime\python`**: the GIL build, unchanged.
@@ -103,7 +102,7 @@ interpreter.
   - **media-tvm builds both trees too.** The merge takes only media-core's, but TVM's and IREE's
     cross twins link the free-threaded tree's `python315t.lib`
     ([§ The arm64 cross twins](#the-arm64-cross-twins)).
-- **Measured in `:winamd64` on 2026-10-07** on a fresh v3.14.8 checkout:
+- **Measured in `:winamd64`** on a fresh v3.14.8 checkout:
   - The ARM64 GIL build took 65-96 s with the externals fetch, the free-threaded one 67 s.
   - The GIL tree was byte-identical to the old staging code's on the same build output (2792 files
     plus 9 in `bin`).
@@ -120,7 +119,7 @@ interpreter.
 
 Every wheel the media stages build, on `:winamd64` and on the arm64 cross lane, gets a
 `cp3XY-cp3XYt` twin beside its unchanged `cp3XY` wheel, but only when the package's own code
-declares free-threading (owner request 2026-10-07). The twins are built with the interpreter of
+declares free-threading (owner request). The twins are built with the interpreter of
 [§ The free-threaded CPython](#the-free-threaded-cpython), on the image's VS 2026 and clang-cl.
 
 - **The list is data, shared with Linux.** `Get-FreeThreadedTwinTable` reads
@@ -138,7 +137,7 @@ declares free-threading (owner request 2026-10-07). The twins are built with the
     bakes it into `C:\temp\scripts`, where section 20 reads it. A missing table throws, never reads
     as an empty list.
 - **A separate store.** The twins go to `C:\runtime\wheels-free-threaded`
-  (`PYTHON_WHEELS_FREE_THREADED`, as on Linux; images before CON91 named it `wheels-cp314t` /
+  (`PYTHON_WHEELS_FREE_THREADED`, as on Linux. Earlier images named it `wheels-cp314t` /
   `PYTHON_WHEELS_CP314T`, which every reader still takes), never into `PYTHON_WHEELS`, and
   `Save-PythonWheel` refuses a `cp3XYt` wheel there. An X.Yt venv can be given both stores: pip and
   uv take only `cp3XYt` and `py3-none` wheels on that interpreter. `Sync-UvChainOnnxRuntime` reads
@@ -170,13 +169,13 @@ declares free-threading (owner request 2026-10-07). The twins are built with the
   `Assert-NinjaFreeThreadedDefine` checks `build.ninja` before the ORT and IREE twins compile.
 - **No `win32` tag.** The clang-built X.Yt keeps the `AMD64` marker in `sys.version`, so
   `sysconfig`, setuptools and `packaging` all report `win-amd64` without the GIL tree's platform
-  shim (measured on 3.14t 2026-10-07; `sys.version` and `sysconfig` on 3.15t 2026-10-19). The tag
+  shim (measured on 3.14t; `sys.version` and `sysconfig` on 3.15t). The tag
   check still refuses any other platform.
 
 How each twin is built:
 
 - **A re-configured tree must settle first.** CMake 4.4's Ninja generator writes `\` paths into
-  `build.ninja` on a tree's first configure and `/` on every later one, so a twin that re-configured
+  `build.ninja` on a tree's first configure and `/` on every later one. So a twin that re-configured
   the GIL tree changed every command line and ninja recompiled all 1474 ORT edges.
   `Invoke-CmakeConfigure -Settle` configures the GIL pass twice when a twin will follow, so both
   passes compile with one spelling.
@@ -215,7 +214,7 @@ store, each with the right tags, no `cp3XYt` wheel in `PYTHON_WHEELS` and an emp
 `C:\temp\scripts`. Tests: `SourceBuild.FreeThreadedTwin.Tests.ps1`,
 `PythonWheel.FreeThreadedTwin.Tests.ps1` and the twin cases of `Smoke.OrtCensus.Tests.ps1`.
 
-**Measured in `:winamd64` on 2026-10-07**, the published image of 2026-10-04 with a
+**Measured in `:winamd64`**, the published image with a
 `C:\python-freethreaded` built by `Build-ToolchainAll.ps1` from v3.14.8 (213 s for both CPython
 builds):
 
@@ -258,7 +257,7 @@ builds):
 
 #### The arm64 cross twins
 
-The arm64 cross lane builds the same twins for `win_arm64` since 2026-10-07 (CON79): `onnxruntime`,
+The arm64 cross lane builds the same twins for `win_arm64`: `onnxruntime`,
 `av`, `apache-tvm-ffi` and `iree-base-runtime`; with no IREE compiler built, there is no
 `iree-base-compiler` wheel to pair. The host's x64 3.15t runs every build, and each module links the
 target tree's `C:\runtime\python-freethreaded\libs\python315t.lib`
@@ -273,8 +272,7 @@ target tree's `C:\runtime\python-freethreaded\libs\python315t.lib`
   on a cross lane, as `-CrossStage` does for the GIL wheel. The IREE twin packs with
   `setup.py bdist_wheel` there, since `pip wheel` takes no platform.
 - **PyAV links with `-L <target libs>`.** setuptools puts `C:\python-freethreaded\libs` on the link
-  line too, and its x64 `python314t.lib` came first: `LNK2001: __imp_PyModuleDef_Init` (measured
-  2026-10-07). `build_ext -L` puts the target's first.
+  line too, and its x64 `python314t.lib` came first: `LNK2001: __imp_PyModuleDef_Init` (measured). `build_ext -L` puts the target's first.
 - **ORT and IREE re-apply the lane's `build.ninja` edits** after the twin's re-configure (ORT's
   per-TU MLAS flags with `-Cross`, IREE's arm_64 ukernel flags, `Update-IreeCrossNinjaFile`). A
   configure drops them; without them the twin would recompile those objects and ORT would relink
@@ -293,7 +291,7 @@ three static gates instead: the tags (`cp3XY-cp3XYt`, `win_arm64`, every tagged 
 
 - **The merge** checks the store twice. `Write-BundleManifest.ps1` refuses a cross bundle unless
   every twin-verdict GIL wheel in `C:\runtime\wheels` has exactly one tag-clean twin of its version,
-  and no twin lacks its GIL wheel (`Get-FreeThreadedStoreFinding`); smoke section 20, which checks
+  and no twin lacks its GIL wheel (`Get-FreeThreadedStoreFinding`). Smoke section 20, which checks
   that on `:winamd64`, cannot run a cross bundle. `Test-TargetArch.ps1 -ImportWalk` machine-checks
   every wheel's native members, which it only walked before, and fails a `cp3XYt` wheel module that
   imports a GIL runtime. The bundle ships both runtimes, so the walk alone resolves either.
@@ -301,10 +299,10 @@ three static gates instead: the tags (`cp3XY-cp3XYt`, `win_arm64`, every tagged 
   `Test-Arm64Bundle.ps1`. The gate installs each twin offline into a `python3XYt.exe -m venv`, with
   its dependencies from `deps\` (below), and runs `free-threaded-wheel.py prove`, with the bundle's
   DLL homes registered in the venv's `sitecustomize.py`. A bundle without `deps\` gets each twin
-  alone (`--no-deps`), as before 2026-10-11.
+  alone (`--no-deps`), as before.
 - **What only the device proves:** that the ARM64 modules load and keep the GIL off. A module that
   declares nothing passes every static gate and fails only there.
-- **Their dependencies sit in `wheels-free-threaded\deps`** (CON79, in source since 2026-10-11).
+- **Their dependencies sit in `wheels-free-threaded\deps`** (in source).
   After the GIL store, `Copy-TargetPythonDeps.ps1` reads each twin's `Requires-Dist` and downloads
   the requirements for the target as `cp3XYt` or ABI-free wheels, never `abi3`, which the
   free-threaded ABI cannot load. Today: numpy and ml_dtypes as `cp315t-win_arm64`, plus flatbuffers,
@@ -312,7 +310,7 @@ three static gates instead: the tags (`cp3XY-cp3XYt`, `win_arm64`, every tagged 
   another ABI, or when a twin's or a dependency's requirement resolves in neither directory. The
   store's top keeps the twins alone, which the mirror gate reads; a consumer installs a twin offline
   with `--find-links` on both directories.
-- **`deps\` also holds the `cp3XYt` wheels PyPI lacks for the target** (CON111): psutil 7.2.2 ships
+- **`deps\` also holds the `cp3XYt` wheels PyPI lacks for the target**: psutil 7.2.2 ships
   `cp313t`/`cp314t` `win_arm64` wheels and no `cp315t` one, and OrchestrANT's and WebDavClient's
   free-threaded device legs lock it. `Build-TargetSdistWheel.ps1` builds it in the merge, before the
   gate above, from the sdist pinned by `PY_PSUTIL_SDIST_SHA256`. setuptools' compiler runs copies
@@ -321,7 +319,7 @@ three static gates instead: the tags (`cp3XY-cp3XYt`, `win_arm64`, every tagged 
   their function pointers in every object, which `cl` merges and clang rejects as duplicates. The
   wheel passes the twins' three static gates, and fails when a member carries MSVC's Rich header.
 
-**Measured in `:winarm64` on 2026-10-07**, the published image of 2026-10-04 with an x64 3.14t built
+**Measured in `:winarm64`**, the published image with an x64 3.14t built
 from v3.14.7 (104 s) and the ARM64 trees of this checkout's `Build-TargetCpython.ps1` (212 s for
 both). Each script ran unmodified with `versions.env`'s pins; PyAV ran its script's own wheel section
 against the image's ARM64 FFmpeg. The twin pass is the time from the GIL wheel to the stored twin:
@@ -333,19 +331,16 @@ against the image's ARM64 FFmpeg. The twin pass is the time from the GIL wheel t
 - **IREE v3.12.0 runtime**: 36 s over 68 ninja edges, none of them an arm_64 ukernel;
   `_runtime.cp314t-win_arm64.pyd`. The first run stopped at configure
   (`Could NOT find Python3 (missing: Python3_SABI_LIBRARIES)`): the target tree held no
-  `python3t.lib`, which `Install-CpythonTargetTree` stages now. The same message returned on
-  2026-11-05 with the library staged (present in the image, checked); isolated FindPython runs on
+  `python3t.lib`, which `Install-CpythonTargetTree` stages now. The same message returned on a later run with the library staged (present in the image, checked); isolated FindPython runs on
   CMake 4.4.4 found it every time, so the cause stays unknown, and the twin now names it through
   `Python3_SABI_LIBRARY` and `Python_SABI_LIBRARY`. That configure then gave the bindings no
   `Py_GIL_DISABLED=1`, though the same isolated runs reported `Python_DEFINITIONS` correctly, with no
   compiler in them; `Add-IreeTwinFreeThreadedDefine` sets it per object, `Assert-NinjaFreeThreadedDefine` still gates it.
   The same missing interpreter query left `Python_SOABI` empty, from which nanobind reads free-threading (a trailing
-  `t` in `NB_ABI`): it built its GIL library and a module without `Py_mod_gil`, and the ARM64 device gate of
-  2026-11-08 reported `the GIL was re-enabled, first by iree._runtime_libs._runtime`. The cause is CMake 4.4.5:
+  `t` in `NB_ABI`): it built its GIL library and a module without `Py_mod_gil`, and the ARM64 device gate reported `the GIL was re-enabled, first by iree._runtime_libs._runtime`. The cause is CMake 4.4.5:
   under IREE's policy range (CMP0190 unset) a cross configure queries no interpreter, and FindPython sets
   `Python_SOABI` to an empty normal variable, which hides a `-DPython_SOABI` cache value. 4.4.4 still queried the
-  host interpreter, so an isolated 4.4.4 run looks healthy. A first fix passed `-DPython_SOABI`, and the chain of
-  2026-11-08 stopped on the gate below. The cross twin now passes `SKBUILD_SOABI=cp3XYt-<tag>`
+  host interpreter, so an isolated 4.4.4 run looks healthy. A first fix passed `-DPython_SOABI`, and the chain stopped on the gate below. The cross twin now passes `SKBUILD_SOABI=cp3XYt-<tag>`
   (`Get-IreeTwinSoabi`, from the target's `python3XYt.lib`), which nanobind 2.9.0 reads before `Python_SOABI`.
   A two-pass configure with 4.4.5's FindPython gives `NB_ABI=cp315t-win_arm64` that way, and an empty one with
   the `Python_SOABI` spelling. `Assert-IreeTwinFreeThreadedNanobind` fails a twin configure without a
@@ -366,7 +361,7 @@ against the image's ARM64 FFmpeg. The twin pass is the time from the GIL wheel t
 #### ONNX Runtime (pin: `ONNXRUNTIME_VERSION`)
 
 **Both lanes.** On `-TargetArch arm64`: CUDA is ON only when the image carries the
-arm64 CUDA payload (`-Gpu`, #176, 2026-09-20), the TensorRT plugin EP builds beside it, the Python bindings are ON since #120 step 2, and
+arm64 CUDA payload (`-Gpu`, #176), the TensorRT plugin EP builds beside it, the Python bindings are ON since #120 step 2, and
 DirectML is **ON** as of backlog #113 ([`windows-cross-builds.md`](windows-cross-builds.md)).
 
 - **DirectML EP enabled** (`USE_DML=ON`) via the 3-part clang-cl source patch
@@ -392,8 +387,8 @@ DirectML is **ON** as of backlog #113 ([`windows-cross-builds.md`](windows-cross
 - **AVX-512/AMX: per-TU only.** Global flags stay OFF: they crashed protoc AND ort's own DLL init at
   runtime on AVX2 hosts. The build script appends them post-configure to MLAS's runtime-dispatched
   arch TUs in build.ninja (`Get-WindowsTargetKernelSimdFlags -Arch`) and logs the tagged count. The
-  old `Get-WindowsX86Avx512Flags` compat shim was deleted 2026-08-26; the amd64 TU pattern was
-  extended 2026-08-24 after under-matching broke the lane, and the tagged-count floor raised 4→8.
+  old `Get-WindowsX86Avx512Flags` compat shim was deleted; the amd64 TU pattern was
+  extended after under-matching broke the lane, and the tagged-count floor raised 4→8.
   Don't "simplify" in either direction (AGENTS.md § Windows Build Invariants).
 - 1.28's `ScopedResource<INVALID_HANDLE_VALUE,...>` template arg (rejected by clang-cl) is bridged
   by an inline post-configure dep patch.
@@ -403,7 +398,7 @@ DirectML is **ON** as of backlog #113 ([`windows-cross-builds.md`](windows-cross
 
 Source-built directly via CMake, bypassing `build.py` (which always builds examples).
 
-- **DirectML enabled** (`USE_DML=ON`, on **both lanes** since #118, 2026-08-24), compiled straight
+- **DirectML enabled** (`USE_DML=ON`, on **both lanes** since #118), compiled straight
   into `onnxruntime-genai.dll` with 0 source patches (`src/dml` is clang-clean). The
   `D3D12Core.dll` staged beside the DLL is resolved through a **target-derived** filter (x64 on
   amd64, arm64 on the cross lane), not a hardcoded x64.
@@ -413,13 +408,13 @@ Source-built directly via CMake, bypassing `build.py` (which always builds examp
   clang-cl under -Werror.
 - VsDevCmd environment loaded for MSVC STL headers.
 
-**ONNX Runtime: the chain's, never NuGet's (owner rule 2026-09-23).** Upstream `cmake/ortlib.cmake`
+**ONNX Runtime: the chain's, never NuGet's (owner rule).** Upstream `cmake/ortlib.cmake`
 has two branches:
 
 - **No `ORT_HOME`**: it downloads an ORT NuGet package with no hash
   (`Microsoft.ML.OnnxRuntime.DirectML` 1.24.4 from the aiinfra ORT-Nightly feed at v0.15.2, a NuGet
   restore into `__nuget` since v0.17.0) and compiles GenAI and onnxruntime-extensions against it.
-  The image built that way until 2026-09-23.
+  The image built that way until the rule changed.
 - **With `ORT_HOME`**: it takes the headers and library from there. `ortlib.cmake` wants
   `ORT_HOME\include\onnxruntime_c_api.h` and `ORT_HOME\lib\onnxruntime.dll`, while the chain
   installs its headers flat under `include\onnxruntime\` and its DLL under `bin\`.
@@ -490,8 +485,8 @@ smoke-RUN gate.
   lane. LiteRT's Dawn source download is pinned by `LITERT_LM_DAWN_SOURCE_SHA256`
   ([windows-rocm.md § LiteRT-LM GPU backend](windows-rocm.md#litert-lm-gpu-backend)).
 - `--output_user_root=C:\bzl-user` keeps bazel's install base out of the profile, so the cleanup
-  removes it with the rest (CON92).
-- Probe LM2 (2026-10-13): 5244 actions in 539 s, all 3829 compile, link and archive actions on LLVM
+  removes it with the rest.
+- Probe LM2: 5244 actions in 539 s, all 3829 compile, link and archive actions on LLVM
   tools, `--help` OK.
 - Bazel is the only path Google CI-tests, so it survives version bumps. Its actions are cached on
   the host's dufs, as the wheel's are (§ The ai-edge-litert wheel).
@@ -502,7 +497,7 @@ smoke-RUN gate.
 #### The ai-edge-litert wheel
 
 PyPI has no `ai-edge-litert` wheel or sdist for cp315, so the media-litert stage builds it for the
-pinned Python (owner decision 2026-10-12, CON91): upstream's own target
+pinned Python (owner decision): upstream's own target
 `//ci/tools/python/wheel:litert_wheel` at `LITERT_VERSION`, by `Build-LitertWheelBazel.ps1` in the
 stage's second RUN. That RUN follows the LiteRT/LiteRT-LM one, so a wheel edit never re-runs them.
 Its actions are cached on the host's dufs
@@ -540,10 +535,10 @@ Its actions are cached on the host's dufs
   `backports.strenum` behind `python_version<"3.11"`, where it is imported. snappy takes
   `_bzhi_u32` whenever `_MSC_VER` is set, and clang-cl wants the target feature, so snappy alone
   gets `-mbmi2`; the AVX2 floor already implies BMI2.
-- **Measured (probe P12, 2026-10-12, 32 CPUs):** the production driver on the 3.15 toolchain image.
+- **Measured (probe P12, 32 CPUs):** the production driver on the 3.15 toolchain image.
   The bazel build took 272 s from 5619 actions, all 4522 compile, link and archive actions on LLVM
   tools. The whole RUN took 530 s, and the work tree reached 6.0 GB before the cleanup removed it.
-- **Measured at v2.3.0 (probe `probe-litert-230`, 2026-10-13):** the same driver, with the Pester
+- **Measured at v2.3.0 (probe `probe-litert-230`):** the same driver, with the Pester
   suite running beside it. The bazel build took 390 s from 5655 actions, all 4545 compile, link and
   archive actions on LLVM tools, and the rewrites moved 21 `HH_ALIGNAS` lines. The whole RUN took
   799 s and peaked at 6.2 GB. v2.3.0 brings its own absl 20260526.0 and protobuf 6.31.1 (v2.2.0
@@ -574,20 +569,19 @@ Auto-detects CUDA/Vulkan. Builds a Python wheel. VsDevCmd environment loaded for
   xml2/zlib/zstd, `USE_LLVM=<path>/llvm-config.exe`, SHA from `Get-LlvmSourceSha256` /
   `LLVM_WINDOWS_SRC_SHA256`). It runs in two cases only: when PATH has no llvm-config
   (`-StockLlvm`: `X86;AArch64;NVPTX`, ~6 min sccache-warm), and on the rocm lane's `TVM_ROCM=1`
-  spike, whose PATH LLVM lacks AMDGPU (`X86;AArch64;NVPTX;AMDGPU`; built on the 2026-09-25 rocm
+  spike, whose PATH LLVM lacks AMDGPU (`X86;AArch64;NVPTX;AMDGPU`; built on the rocm
   run, inside a 2:55:07 media-tvm stage, its own share unmeasured;
   [`windows-rocm.md` § IREE and TVM](windows-rocm.md#iree-and-tvm-on-the-rocm-lane)).
 - The arm64 cross lane builds runtime-only with no LLVM (#116).
 
 #### FFmpeg (pin: `FFMPEG_VERSION`)
 
-Source build from the pinned release tag (`FFMPEG_VERSION` in `versions.env`; a release TAG since
-2026-08-04, previously tracked `master`).
+Source build from the pinned release tag (`FFMPEG_VERSION` in `versions.env`; a release TAG, previously tracked `master`).
 
 - `--enable-libonnxruntime` links FFmpeg's DNN filter against the source-built ONNX Runtime, so ONNX
   models can run inside `ffmpeg` filters. DNN filters ship with the backend; there is no separate
   `--enable-dnn` flag.
-- **x86asm ENABLED on amd64 since 2026-08-24** (#119): nasm-assembled x86 SIMD via `--x86asmexe`.
+- **x86asm ENABLED on amd64** (#119): nasm-assembled x86 SIMD via `--x86asmexe`.
   The old unconditional `--disable-x86asm` had no recorded reason. Proven the same evening:
   configure names nasm as the x86 assembler, 154 `X86ASM` objects linked under lld-link.
 - The arm64 cross lane keeps `--disable-x86asm` explicitly (an x86-only knob) and assembles its
@@ -637,7 +631,7 @@ Reboot after installation: it enables the Windows Containers feature and adds yo
 `docker-users` group.
 
 **Tool roles on this host.** Stevedore's bundled `docker.exe` publishes, inspects and runs images;
-Docker Engine provides NAT networking natively, no CNI plugin needed. Since 2026-08-03 the CNI `nat`
+Docker Engine provides NAT networking natively, no CNI plugin needed. The CNI `nat`
 **conf** (`C:\Program Files\containerd\cni\conf\0-containerd-nat.conf`; the `nat.exe` binary always
 shipped in `...\cni\bin`) is installed on this host
 ([`windows-build-lanes.md`](windows-build-lanes.md) § Getting it going, step 2, including the
@@ -647,9 +641,9 @@ subnet-drift trap), so containerd-side networking works too and `nerdctl` (admin
 
 | Tool | Build | Run |
 |------|-------|-----|
-| `"D:\Stevedore\bin\docker.exe"` (non-admin) | — (the classic lane, retired 2026-08-26) | ✅ Works (NAT + DNS + process isolation) |
+| `"D:\Stevedore\bin\docker.exe"` (non-admin) | — (the classic lane, retired) | ✅ Works (NAT + DNS + process isolation) |
 | `buildctl` via `windows\Build-Buildkit.ps1` (non-admin) | ✅ preferred lane | n/a |
-| `nerdctl` (**admin shell only**) | ✅ Works (verified 2026-08-07) — but the chain still uses `buildctl` on purpose, see [`windows-build-lanes.md`](windows-build-lanes.md) § nerdctl lane | ✅ Works — needs the CNI nat **conflist**, see [`windows-build-lanes.md`](windows-build-lanes.md) § nerdctl lane |
+| `nerdctl` (**admin shell only**) | ✅ Works (verified) — but the chain still uses `buildctl` on purpose, see [`windows-build-lanes.md`](windows-build-lanes.md) § nerdctl lane | ✅ Works — needs the CNI nat **conflist**, see [`windows-build-lanes.md`](windows-build-lanes.md) § nerdctl lane |
 
 ## Build Commands
 
@@ -775,7 +769,7 @@ and links here). Update THIS section, never a copy.
 
 **The `-Gpu` lane downloads TensorRT itself** (since 2026-11-06, CON230). `Install-Tensorrt.ps1`
 fetches `https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/<x.y.z>/zip/TensorRT-Enterprise-<TENSORRT_VERSION>-Windows-amd64-cuda-<CUDA_VERSION_MAJOR_MINOR>-Release-external.zip`
-(`Get-TensorRtZipUrl`), which answered a plain request with the zip on 2026-11-05, no login.
+(`Get-TensorRtZipUrl`), which answered a plain request with the zip, no login.
 NVIDIA's web page asks you to accept the TensorRT licence before downloading; the owner reviewed
 it, and the image ships only the runtime DLLs it names distributable. Only the image's CUDA line
 is tried: a zip for another CUDA major links a cudart the image does not carry. Before 11.x the
@@ -783,7 +777,7 @@ script guessed `tensorrt-<ver>.Windows10.x86_64.cuda-<x.y>.zip`, which 404s for 
 nvidia image until then shipped without TensorRT while the log read "Continuing WITHOUT TensorRT".
 
 A zip staged in `windows/downloads/` still wins and saves the ~1.9 GB download on a cold
-`trt-extract` layer. To stage or bump one:
+`trt-extract` layer. Staging is optional: a GPU run fetches the zip itself. To stage or bump one:
 
 1. Take the newest release (owner directive: never lower the pin to match a zip,
    [`../AGENTS.md`](../AGENTS.md) § TensorRT Setup).
@@ -800,26 +794,26 @@ A zip staged in `windows/downloads/` still wins and saves the ~1.9 GB download o
    path (the tree is resolved from disk and normalized to `current`) and is otherwise used for
    drift REPORTING. One exception: `Install-Tensorrt.ps1` builds its download URL out of the pin.
 
-**No TensorRT fails the nvidia lane** (owner, 2026-11-06). `Install-Tensorrt.ps1` throws when no
+**No TensorRT fails the nvidia lane** (owner). `Install-Tensorrt.ps1` throws when no
 zip is staged and the download fails, `Set-TensorrtTree.ps1` throws on an absent root, and the
 smoke gate's §7 fails an `-ExpectGpu` image whose `TENSORRT_ROOT` is empty. The graceful skip of
 2026-08-05 existed because nothing could fetch the zip; with the download it only hid a missing
 TensorRT. `Build-OrtTensorRtEpFromSource.ps1` builds the TensorRT plugin EP against the SDK mount
 ([windows-cross-builds.md](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
 
-**The smoke's TensorRT assertions follow the staged state (2026-09-20, plugins since 2026-11-08).**
+**The smoke's TensorRT assertions follow the staged state (plugins since 2026-11-08).**
 With a tree staged they require the TensorRT plugin under `ORT_TENSORRT_EP_ROOT` and every TensorRT
 DLL it delay-loads; without one they require the plugin's absence. Either way no in-tree
 `onnxruntime_providers_tensorrt.dll` may remain. The key is `Test-TensorRtTreeStaged`, the same
 presence rule `Resolve-TensorRtRoot` applies at build time; under `-ExpectGpu` an empty tree reds
-(2026-11-06).
+.
 
 **A PRESENT zip fails CLOSED.** `Set-TensorrtTree.ps1` (bind-mounted into the `trt-extract` stage)
 renames the extracted `TensorRT-<version>` tree to a stable **`current`** and throws if it carries
 no runtime DLLs. Absent zip = supported; half-extracted tree = build failure. `Resolve-TensorRtRoot`
 prefers `current` and falls back to the versioned glob for older images.
 
-**Only the runtime DLLs ship (owner, 2026-10-21).** TensorRT's SLA names "the runtime files .so
+**Only the runtime DLLs ship (owner).** TensorRT's SLA names "the runtime files .so
 and .dll" distributable ([`linux-accelerator-images.md` § Redistribution](linux-accelerator-images.md#redistribution)).
 `Copy-TensorrtRuntime.ps1` copies the DLLs the TensorRT EP loads into `C:\tensorrt-runtime\current\bin`:
 `nvinfer_<M>.dll`, `nvonnxparser_<M>.dll` and `nvinfer_plugin_<M>.dll` (the plugin delay-loads all
@@ -848,9 +842,9 @@ backlog #38).** `Dockerfile.nvidia` used to build the runtime PATH as
    link-time `.lib` import libraries** (measured: 14 DLLs vs 6 `.lib`). So even a correctly pinned
    image could never load the EP.
 
-Neither failed a build: ORT resolves its BUILD-time root with a glob and compiles the EP fine; only
+Neither failed a build: ORT resolves its BUILD-time root with a glob and compiles the EP fine. Only
 the RUNTIME lookup broke, and ORT drops an EP with unreachable DLLs **silently**. PATH now carries
-`current\bin` only, where `Copy-TensorrtRuntime.ps1` puts the DLLs of either layout (2026-10-21).
+`current\bin` only, where `Copy-TensorrtRuntime.ps1` puts the DLLs of either layout.
 **Never derive that PATH from the pin again.** A Machine-PATH write inside a RUN cannot substitute: `Dockerfile.base` sets
 `ENV PATH=` and the image config wins.
 
@@ -897,7 +891,7 @@ Four unrelated root causes, diagnosed against gstreamer 1.29.2 sources, one mech
 - **onnx**: `ext/onnx/meson.build` resolves `dependency('libonnxruntime', '>=
   1.16.1')` then calls `subdir_done()`. ORT ships no `.pc` on any platform.
 - **libav**: nothing to do with `.pc` files. `subprojects/FFmpeg.wrap` *provides* the four `libav*`
-  modules pinned to **FFmpeg 7.1.1**, and `-Dwrap_mode=forcefallback` **forces** meson to use it, so
+  modules pinned to **FFmpeg 7.1.1**, and `-Dwrap_mode=forcefallback` **forces** meson to use it. So
   pkg-config was never consulted: the build fetched and compiled a second, older FFmpeg instead of
   the `n9.0` it had just built. Even succeeding would have shipped gst-libav linked against a
   different FFmpeg than the image's own `ffmpeg.exe`. The wrap is now moved aside before configure.
@@ -915,12 +909,12 @@ Four unrelated root causes, diagnosed against gstreamer 1.29.2 sources, one mech
   staged if neither candidate exists), and puts the LiteRT include/lib dirs on `INCLUDE`/`LIB` (the
   only mechanism `cc.find_library` and `cc.has_header` consult) as well as into
   `c_args`/`cpp_args` and the link args, so the plugin's own compile and link succeed. Both
-  candidate names stay listed in upstream's order because on 2026-08-07 only the FALLBACK
+  candidate names stay listed in upstream's order because only the FALLBACK
   (`tensorflow-lite`) existed; `Build-LitertFromSource.ps1` injects a real `tensorflowlite_c`
   target since, and asserts its import lib after install.
 
 Both `.pc` files are authored by the **merge** stage, not by the OpenCV/ONNX builds: those are the
-two most expensive layers in the chain (~30 and ~75 minutes), and emitting a text file is not worth
+two most expensive layers in the chain (~30 and ~75 minutes). Emitting a text file is not worth
 invalidating them. The emitter reads the canonical env contract (`OPENCV_ROOT`, `OPENCV_LIB`,
 `ONNX_ROOT`, `ONNX_VERSION`) that the merge image already defines, finds the header root rather than
 assuming it, and enumerates link names from the actual `lib` directory, so an OpenCV module-list
@@ -931,7 +925,7 @@ build NNStreamer; it appeared in the old probe lists only because the lying heal
 Requiring it would fail every build forever. Wanting it means adding an NNStreamer source-build
 stage.
 
-**`vpx` joined the contract on 2026-11-04 (CON183), fourteen entries.** gst-plugins-good reaches libvpx only
+**`vpx` joined the contract, fourteen entries.** gst-plugins-good reaches libvpx only
 through `subprojects/vpx.wrap`'s `[provide]`. Wrap provisioning deletes each git wrap it extracts, so `auto`
 skipped the plugin silently. `Install-GstVpxWrap` replaces the wrap with a hash-pinned wrap-file
 (`LIBVPX_MESON_COMMIT`, `LIBVPX_MESON_SHA256` in `tool-pins.env`; the bump sweep moves both when
@@ -940,7 +934,7 @@ skipped the plugin silently. `Install-GstVpxWrap` replaces the wrap with a hash-
 `002-libvpx-clangcl-simd-flags.patch` keeps the per-file SIMD flags under clang-cl; without it SSSE3 and SSE4.1 files fail with
 `always_inline function ... requires target feature`.
 
-**Media Foundation is enabled in the final image (CON201).** Server Core lists `ServerMediaFoundation` as disabled,
+**Media Foundation is enabled in the final image.** Server Core lists `ServerMediaFoundation` as disabled,
 not removed, and `gstmediafoundation.dll` imports `MFPlat.dll`, `MF.dll` and `MFReadWrite.dll`. `windows/Dockerfile`
 enables it on the amd64 payload, and the smoke gate requires `mfvideosrc` to register. That proves the plugin loads,
 not that a container can reach a camera.
@@ -949,7 +943,7 @@ not that a container can reach a camera.
 
 `MatMul` of a matrix by a 1-D vector returns a wrong result with no error on upstream ONNX Runtime's DirectML
 provider: `A[4,3]` times `[1, 10, 100]` gives `[6, 15, 24, 33]`, where the CPU gives `[321, 654, 987, 1320]`.
-Seen on an RX 9070 XT and, on 2026-11-04, an RTX 2080, so it is not one vendor's driver.
+Seen on an RX 9070 XT and an RTX 2080, so it is not one vendor's driver.
 
 `MatMulShapeMapping` pads the vector to `[n, 1]`, while `CreateTensorDescFromInput` broadcasts from the unpadded
 `[n]`. The `n` axis then gets stride 0, so every row reads `B[0]`. `006-dml-matmul-1d-rhs.patch` gives that input
@@ -971,11 +965,11 @@ shippable.
 **Six entries since 2026-08-25 (#128):** `webrtc` (gst-plugins-bad) and `nice` (libnice's GStreamer
 plugin) joined the contract on both lanes as meson-native entries: the build passes their meson
 options as `=enabled`, the gate proves the DLL and (natively) the load. Proven on the arm64 lane on
-run 28 (2026-08-26) after three meson build-only-subproject defects were patched around
+run 28 after three meson build-only-subproject defects were patched around
 (`docs/windows-refactor-backlog.md` #128), and on amd64 the same day (run 7: `gst-inspect` loads
 `webrtcbin` and `nicesrc`/`nicesink`, smoke 222/0/0).
 
-**Thirteen entries since 2026-10-05 (CON28):** WebRTC needs more than `webrtcbin` and `nice`, and
+**Thirteen entries since 2026-10-05:** WebRTC needs more than `webrtcbin` and `nice`, and
 each of these is loaded by element name at run time, so only a load probe sees one missing:
 
 - `dtls`, `srtp`, `sctp`, `rtpmanager` and `openh264`: meson entries, passed as `=enabled`.
@@ -1042,7 +1036,7 @@ surfaced that as a `SSL_ERROR_SYSCALL` the plugin ignores; 4.0 makes it fatal.
 `Build-GstreamerFromSource.ps1` carries it through `Edit-SourceFile`. The build fails when the hunk
 neither applies nor is already upstream, and logs a retirement note when upstream carries it.
 **Retire the patch once `GSTREAMER_VERSION` moves past 1.29.2** to a release that contains the
-commit. The OpenSSL DLLs gstdtls imports are staged into `<prefix>\bin` on both lanes; on amd64 they
+commit. The OpenSSL DLLs gstdtls imports are staged into `<prefix>\bin` on both lanes. On amd64 they
 used to load only when scoop's `openssl\current\bin` happened to be on `PATH`, which the image's
 `PATH` does not carry.
 
@@ -1058,8 +1052,8 @@ own `.pc` files. The cdylibs are the plugin DLLs, so no `cargo-c` is involved.
 `PKG_CONFIG_ALLOW_CROSS=1`, `lld-link` as the target linker and `clang-cl --target=…` for the C
 that `ring` compiles.
 
-**cargo does not go through sccache, on measurement (2026-10-16).** With `RUSTC_WRAPPER`, the step
-took 125 s bare (2026-10-14), 153 s on the first fill, and 131 s warm at 99 % Rust hits (230 of
+**cargo does not go through sccache, on measurement.** With `RUSTC_WRAPPER`, the step
+took 125 s bare, 153 s on the first fill, and 131 s warm at 99 % Rust hits (230 of
 250). Its time is the two plugin crates, which are cdylibs that sccache cannot cache (57
 `crate-type` calls). The wrapper also has a trap: cc-rs wraps whatever `CC` names in it, and phase 3
 leaves meson's sccache shim in `CC`. ring's build script then ran `sccache <shim>`, which sccache
@@ -1071,7 +1065,7 @@ move, so the wrapper was taken out. The crates' C compiles still go through the 
 - **`--locked`**, because upstream's `Cargo.lock` pins every crate and the two git dependencies
   (gstreamer-rs on gitlab.freedesktop.org, gtk-rs-core on GitHub) to commits.
 - **gstreamer-rs comes from its GitHub mirror.** gitlab.freedesktop.org served the gstreamer-rs
-  clone at 10-15 KiB/s on 2026-10-05, from the host and from the container alike, and cargo was
+  clone at 10-15 KiB/s. From the host and from the container alike, and cargo was
   still on it when the run was stopped after 20 minutes. `Get-GstRustSourceMirrorConfig` reads the
   lock's `gitlab.freedesktop.org/gstreamer/*` sources and writes a cargo `[source]` replacement onto
   `github.com/GStreamer/<repo>`, the official mirror with the same commits; the script passes it as
@@ -1094,9 +1088,9 @@ base-build time by `Test-Toolchain.ps1`:
 
 | Pin | Installs | Why it is pinned |
 |---|---|---|
-| `LLVM_WINDOWS_VERSION` | scoop `main/llvm` in the base; since #135 (2026-08-29) the toolchain stage also builds the patched clang/LLVM from the same pinned source into `C:\llvm-patched`, ahead on PATH | clang-cl + lld-link compile the entire media chain, and five patches under `windows/scripts/patches/` are written against a specific clang-cl's diagnostics |
+| `LLVM_WINDOWS_VERSION` | scoop `main/llvm` in the base; since #135 the toolchain stage also builds the patched clang/LLVM from the same pinned source into `C:\llvm-patched`, ahead on PATH | clang-cl + lld-link compile the entire media chain, and five patches under `windows/scripts/patches/` are written against a specific clang-cl's diagnostics |
 | `NINJA_WINDOWS_VERSION` | scoop `main/ninja` | build-graph executor for every CMake source build |
-| `NASM_WINDOWS_VERSION` | scoop `main/nasm` | assembles the x86 SIMD of GStreamer subprojects that ship `.asm` (openh264 — see `Build-GstreamerFromSource.ps1:482`) **and, since #119 (2026-08-24), FFmpeg's hand-written x86 kernels on the amd64 lane** (`--x86asmexe=<nasm>`; before that day FFmpeg passed an unconditional `--disable-x86asm` and nasm assembled nothing for it) — a bump changes shipped object code in both |
+| `NASM_WINDOWS_VERSION` | scoop `main/nasm` | assembles the x86 SIMD of GStreamer subprojects that ship `.asm` (openh264 — see `Build-GstreamerFromSource.ps1:482`) **and, since #119, FFmpeg's hand-written x86 kernels on the amd64 lane** (`--x86asmexe=<nasm>`; before that day FFmpeg passed an unconditional `--disable-x86asm` and nasm assembled nothing for it) — a bump changes shipped object code in both |
 | `CMAKE_VERSION`, `VULKAN_VERSION`, `FLUTTER_VERSION`, `GIT_VERSION` | scoop / installer | pre-existing pins, unchanged |
 
 The LLVM pin landed **2026-08-07** and closed a real hole: the OS base is digest-pinned
@@ -1169,7 +1163,7 @@ Rust is provisioned **exclusively via rustup**: `Install-RustToolchain.ps1` runs
 `flutter_rust_bridge_codegen` at `FLUTTER_RUST_BRIDGE_VERSION` and `cxxbridge` at
 `CXXBRIDGE_CMD_VERSION` alongside, so Flutter+Rust and cxx consumers skip a minutes-long cold
 `cargo install` per fresh container. `CXXBRIDGE_CMD_VERSION` must equal the `cxx` OxidANT's
-`kataglyphis_cxx_bridge` locks: the generated bridge and the `cxx` runtime are one ABI (CON145).
+`kataglyphis_cxx_bridge` locks: the generated bridge and the `cxx` runtime are one ABI.
 
 - **rustup is required**, not merely tolerated. Flutter's **Cargokit** (the build glue of
   `flutter_rust_bridge`-style plugins, e.g. `rust_builder/cargokit` in OmniAccelerANT) enumerates

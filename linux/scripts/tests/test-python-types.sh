@@ -4,6 +4,8 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 t_private_tmpdir
+# Mutation runs get an empty XDG cache, and ~/.cache/uv is locked by other uv users: keep a persistent private cache.
+export UV_CACHE_DIR="${UV_CACHE_DIR:-${HOME:-/tmp}/.cache/kataglyphis/python-types-uv}"
 S="$(cd "${TESTS_DIR}/.." && pwd)"
 ROOT="$(mktemp -d)"
 trap 'rm -rf -- "${ROOT}"' EXIT
@@ -48,6 +50,9 @@ _assert_clean_quality() {
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
+
+t_case "uv keeps the suite cache under an empty XDG cache, so no mutation run re-fetches the quality env"
+t_assert_eq "${UV_CACHE_DIR:-}" "$(XDG_CACHE_HOME="${ROOT}/xdg" uv cache dir)" "the pinned cache wins over XDG_CACHE_HOME"
 
 t_case "the pinned ty checks tracked quality scripts and writes all reports under logs"
 _set_answer "${ROOT}/docs/scripts/subject.py" 42

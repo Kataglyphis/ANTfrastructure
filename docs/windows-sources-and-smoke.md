@@ -75,7 +75,7 @@ postconditions, without building OpenCV or proving compiler behavior.
    filter, not expressible as a unified diff.
 
 6. **Single-file regex edits on aggressively-changing generated-as-schema upstream files**: none
-   left (checked 2026-09-25). The last one, an inline removal of OpenCV's
+   left (checked). The last one, an inline removal of OpenCV's
    `add_extra_compiler_option(-include cstring)` from `cmake/OpenCVCompilerOptions.cmake`, is gone;
    no build script edits that file. `Build-OpencvFromSource.ps1` passes `/FIcstring` in
    `CMAKE_CXX_FLAGS` on the configure line instead.
@@ -122,7 +122,7 @@ The `.patch` inventory:
 | ONNX Runtime | ~~`006-cuda-llm-bare-nvcc.patch`~~ RETIRED 2026-08-18 | `cmake/onnxruntime_providers_cuda.cmake` | [details](#006-cuda-llm-bare-nvccpatch-retired-2026-08-18) |
 | OpenCV | `001-cmake-clang-cl-compat.patch` | `CMakeLists.txt` + `cmake/FindONNX.cmake` + `cmake/OpenCVDetectCUDA{Language,Utils}.cmake` | [details](#001-cmake-clang-cl-compatpatch) |
 | OpenCV | `cmake-hooks/POST_CREATE_MODULE_LIBRARY_opencv_gapi.cmake` (a hook, not a patch) | `opencv_gapi` link options | Delay-load dxcore/d3d12/dxgi/DirectML for the now-compiled G-API DirectML EP (§ Source Patch Policy, item 8) |
-| OpenCV (contrib) | `002-arm64-cudafilters-popcount.patch` | `modules/cudafilters/src/cuda/wavelet_matrix_2d.cuh` | Software popcount under `_M_ARM64`: `_mm_popcnt_u64` is x86-only and nvcc's device front-end rejects `__builtin_popcountll` (#176, 2026-09-20) |
+| OpenCV (contrib) | `002-arm64-cudafilters-popcount.patch` | `modules/cudafilters/src/cuda/wavelet_matrix_2d.cuh` | Software popcount under `_M_ARM64`: `_mm_popcnt_u64` is x86-only and nvcc's device front-end rejects `__builtin_popcountll` (#176) |
 | LLVM | `001-aarch64-ehlabel-size.patch`, `002-aarch64-seh-pseudo-size.patch` | `llvm/lib/Target/AArch64/AArch64InstrInfo.cpp` | The AArch64 instruction-size fixes of the patched toolchain (llvm#219275, llvm#219276), applied by `Build-LlvmFromSource.ps1` |
 | HailoRT | `001-quantization-msvc-guard.patch` | `hailort/libhailort/include/hailo/quantization.hpp` | The x86 rounding intrinsics only under MSVC on x86/x64, never under clang-cl or on ARM64 |
 | HailoRT | `002-ioctl-nullptr-template-specialization.patch` | `hailort/libhailort/src/vdma/driver/os/windows/driver_os_specific.cpp` | The missing `template<>` on the two `nullptr_t` specialisations |
@@ -161,8 +161,8 @@ upstreamable as-is (pre-sm80-only builds would regress).
 sccache's nvcc decomposition crashed its server deterministically on the fused_moe_gemm generated
 launchers (two chain runs died at ~4910 s, `os error 10054` on every client). The launchers all
 live in the `onnxruntime_providers_cuda_llm` OBJECT library, so the patch cleared that ONE target's
-`CUDA_COMPILER_LAUNCHER` property: bare nvcc there. History: CUDA went opt-in-bare on 2026-08-10,
-then back to launcher-ON by DEFAULT on 2026-08-18 once mozilla/sccache#2811 fixed the dryrun
+`CUDA_COMPILER_LAUNCHER` property: bare nvcc there. History: CUDA went opt-in-bare,
+then back to launcher-ON by DEFAULT once mozilla/sccache#2811 fixed the dryrun
 quote-collapse, so the launcher is on for every normal build; opt out with
 `-BuildArg SCCACHE_CUDA_LAUNCHER=`. Hit rates per run: the `sccache-stats|` stderr block after the
 ONNX build.
@@ -249,7 +249,7 @@ pipe ACL allows. Build non-admin with `windows\Build-Buildkit.ps1`, inspect `bk-
 admin shell. A fresh machine follows [`windows-host-setup.md`](windows-host-setup.md), not a
 reconstructed sequence.
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10). The RULES stayed there; this is the
+Moved out of `AGENTS.md` (owner decision). The RULES stayed there; this is the
 reference behind them.
 
 All stages use **Ninja + clang-cl + lld-link**. The container toolchain is
@@ -272,8 +272,7 @@ BuildKit/containerd lane, the nerdctl lane, the classic lane's run+commit path (
 mid-chain failure recovery, and the RDNA4 A/B history. Four things an agent gets wrong without it:
 
 - **Several variants in one run: `windows\Invoke-BkVariantChain.ps1`** (see [below](windows-build-matrix.md#several-variants-in-one-run)).
-- **There is ONE Windows driver, `Build-Buildkit.ps1`.** The classic lane was retired 2026-08-26
-  and `build.ps1` DELETED 2026-08-31, for two independent structural defects, both verified;
+- **There is ONE Windows driver, `Build-Buildkit.ps1`.** The classic lane was retired and `build.ps1` DELETED, for two independent structural defects, both verified;
   reviving it is a redesign, not a target-pin change. A `.\windows\build.ps1` recipe from an older
   page or from shell history has nothing left to run. Reasons and the cut list:
   [windows-build-lanes.md](windows-build-lanes.md) § The classic lane was retired, which owns the
@@ -282,7 +281,7 @@ mid-chain failure recovery, and the RDNA4 A/B history. Four things an agent gets
   `--group` equivalent. No pipe-ACL hacks; do not re-litigate it.
 - **Every Stevedore/containerd update reverts the patched runhcs shim.** Put
   `windows/scripts/host/Publish-ShimPatch.ps1 -ReportOnly` in your post-update routine.
-  - Since 2026-09-01 the deployed shim is the **`upstream-env` variant built from the owner's
+  - The deployed shim is the **`upstream-env` variant built from the owner's
     fork** (`Kataglyphis/hcsshim@feature/configurable-teardown-timeout`). It is patched in effect
     only while the **containerd** service `Environment` carries
     `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m`, a **Go duration string**; a bare number
@@ -305,8 +304,8 @@ Fresh machine: § Prerequisites. Full build sequence: § Build Commands.
 
 ## The build notes AGENTS.md carried
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10); the media-core order and the
-per-script pointer were corrected on 2026-09-25. The RULES stayed there; this is the reference
+Moved out of `AGENTS.md` (owner decision); the media-core order and the
+per-script pointer were corrected. The RULES stayed there; this is the reference
 behind them.
 
 The Windows lane source-builds the media stack with Ninja + clang-cl + lld-link; the exceptions
@@ -317,10 +316,10 @@ The Windows lane source-builds the media stack with Ninja + clang-cl + lld-link;
   OpenCV's video backend links what FFmpeg installed. The authority is the `media-core-built-*`
   stage chain in `Dockerfile.media-builder`, which `Build-Buildkit.ps1` solves in that order, not
   this page.
-- **arm64** (`-TargetArch arm64`): all three media branches build since 2026-08-24 (TVM/IREE
+- **arm64** (`-TargetArch arm64`): all three media branches build (TVM/IREE
   runtime-only). What a branch cannot build for the target is decided INSIDE the branch and shipped
   as an empty, marker-carrying tree; the driver-level `$crossBlockedBranches` refusal list was
-  removed on 2026-08-25. What each branch skips or names ABSENT inside the bundle (LiteRT-LM, the
+  removed. What each branch skips or names ABSENT inside the bundle (LiteRT-LM, the
   TVM/IREE compilers, the python packages that need the compilers) is owned by the status banner of
   `docs/windows-cross-builds.md`; do not restate it here, it moves.
 - **Assemblers are the one place the "clang-cl everywhere" rule does not hold on amd64.**
@@ -351,13 +350,13 @@ Invariants are agent-behavioral rules, not reference data, so they are not here
 
 ## Smoke Testing
 
-**Automatic since 2026-08-14 (backlog #44): the last step of every amd64 BK chain.**
+**Automatic (backlog #44): the last step of every amd64 BK chain.**
 `Build-Buildkit.ps1` solves `windows/Dockerfile.smoke-gate` against the freshly built `winamd64`
 image after `final`, and a failure fails the chain. Before that, neither driver invoked the smoke
 test at all: a multi-hour build ended with "Done" and zero evidence the image worked, in a repo whose
 defect history is dominated by "builds fine, fails to LOAD".
 
-**On `-TargetArch arm64` the gate RUNS since 2026-08-24.** The 2026-08-23 blanket "inapplicable"
+**On `-TargetArch arm64` the gate RUNS.** The 2026-08-23 blanket "inapplicable"
 verdict was over-broad: roughly half the suite never touches the payload.
 
 - The host-toolchain and static sections (1-6, 14-16, 19 arch-filtered, 23 and 25; 7 too on the
@@ -372,7 +371,7 @@ verdict was over-broad: roughly half the suite never touches the payload.
   in the merge stage.
 
 **HISTORICAL: the CLASSIC driver (`build.ps1`) gated from 2026-08-21 until the lane's retirement**
-(2026-08-14 to 2026-08-21 only the BK driver gated, so a classic chain then still ended
+(only the BK driver gated, so a classic chain then still ended
 unverified). It ran a `docker run` with a DIRECTORY mount of
 `windows\scripts`: its dockerd has no BuildKit `RUN --mount`, and Windows containers reject
 single-FILE bind mounts outright; `docker run` enters through the ENTRYPOINT naturally (no
@@ -430,11 +429,11 @@ environment-pointer integrity, and Python bindings.
 **Baselines.** Record the new figure here from each green run; a HIGHER count is growth, not a
 regression.
 
-- **Current (2026-09-22, `bk-20260922-034440`, the GPU lane with Hailo, zip-less): 236 passed /
+- **Current (`bk-20260922-034440`, the GPU lane with Hailo, zip-less): 236 passed /
   0 failed / 0 skipped.** The TensorRT asserts are conditional on the staged state
   (§ TensorRT setup), and Hailo section 24 adds six host-runnable assertions plus the two
   `HAILO_*` pointers, so the zip-less GPU run is a full pass.
-- The CPU-lane figure remains 222/0/0 (2026-08-26, `bk-20260826-130136`, via the automatic gate),
+- The CPU-lane figure remains 222/0/0 (`bk-20260826-130136`, via the automatic gate),
   matching the arm64 parity table.
 - It supersedes 184/0/1 (2026-08-14; the one skip was GPU device passthrough) and the long-stale
   2026-07-14 figure of 167/0/1, which predated the mandatory-plugin assertions, the
@@ -540,7 +539,7 @@ image builds FROM:
   (`clone --branch` takes names only). A 40-hex `APP_REF` is built as given, with no lookup; an
   unreachable remote stops the stage. `-LatestApp` tracks the newest release tag instead. The Linux
   lane does the same: [`linux-cross-builds.md`](linux-cross-builds.md#the-app-the-wrapper-builds).
-- **Sdists compile with clang-cl** (CON93). Under 3.15, line-profiler 5.0.2 and pyyaml 6.0.3 have no
+- **Sdists compile with clang-cl**. Under 3.15, line-profiler 5.0.2 and pyyaml 6.0.3 have no
   cp315 wheel, so uv builds them, and setuptools takes VS's `cl.exe` and `link.exe`. For both syncs,
   `Enable-ClangClSdistShim` (`WindowsSdistCompiler.Common.psm1`) puts copies of `clang-cl`, `lld-link`
   and `llvm-lib` first on `PATH`, named `cl`, `link` and `lib`, with `DISTUTILS_USE_SDK=1` and `MSSdk=1`.
@@ -1015,7 +1014,7 @@ fork. A mismatched successful primary checkout refuses without fallback.
 `FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS` points to that verified tree;
 no dependency is omitted and no runtime binary is substituted. Version 0.19.0
 pins `e2e119c08b4379d038bcb5c75d9111328a9b86c1`; a real shallow recursive fetch
-and Git object check passed on 2026-11-19. Disposable Git and metadata tests
+and Git object check passed. Disposable Git and metadata tests
 do not establish CMake compilation, a complete lane or inference acceptance.
 
 Version 0.19.0 retains original commit
