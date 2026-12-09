@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 35-build-migraphx-plugin-ep.sh's pins, seed gate, archive handling and library verdict; no download, no compiler, no GPU.
+# 35-build-migraphx-plugin-ep.sh's pins, seed gate, archive handling, library verdict and RUNPATH options; no download, no GPU (the RUNPATH case builds a fixture with CMake and a C++ compiler).
 set -u
 EP_SCRIPT=35-build-migraphx-plugin-ep.sh
 # shellcheck source=linux/scripts/tests/plugin-ep-fixture.sh
@@ -216,5 +216,41 @@ _mgx_prefix_error="$(_mgx_separate_prefix_fixture missing 2>&1)"; _mgx_prefix_st
 t_assert_eq 1 "${_mgx_prefix_status}" "missing HIP must fail before configure"
 t_assert_contains "${_mgx_prefix_error}" "no hip-config.cmake"
 t_assert_ok test ! -e "${_T}/separate-missing/actual-arguments"
+
+t_case "the configure asks for a build-tree RUNPATH without CMake's padding (an empty entry reads as the cwd)"
+t_assert_contains "$(cat "${_T}/separate-core/actual-arguments")" "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON" "the build links the install RPATH, so there is no install rewrite to pad for"
+t_assert_contains "$(cat "${_T}/separate-core/actual-arguments")" "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON" "the install RPATH keeps the link directories"
+
+# <empty RUNPATH entries>: how many ":"-separated fields of a RUNPATH are empty.
+_rp_empty_entries() { awk -F: -v s="$1" 'BEGIN { n = split(s, f, ":"); for (i = 1; i <= n; i++) if (f[i] == "") e++; print e + 0 }'; }
+# <name> [cmake option...]: the RUNPATH of a fixture module with an install rule, linked against one shared library in its own directory.
+_rp_module() {
+  local dir="${_T}/rpath-$1"
+  shift
+  mkdir -p "${dir}/src" "${dir}/dep" || return 1
+  printf 'extern "C" int dep_fn(void) { return 1; }\n' > "${dir}/dep/dep.cc"
+  c++ -shared -fPIC -Wl,-soname,libdep.so.1 -o "${dir}/dep/libdep.so.1" "${dir}/dep/dep.cc" || return 1
+  printf 'extern "C" int ep_fn(void) { return 2; }\n' > "${dir}/src/ep.cc"
+  cat > "${dir}/src/CMakeLists.txt" <<'CM'
+cmake_minimum_required(VERSION 3.25)
+project(rpath-fixture CXX)
+add_library(migraphx-ep MODULE ep.cc)
+target_link_libraries(migraphx-ep PRIVATE "${DEP_LIB}")
+install(TARGETS migraphx-ep DESTINATION bin)
+CM
+  cmake -S "${dir}/src" -B "${dir}/build" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release "-DDEP_LIB=${dir}/dep/libdep.so.1" "$@" > "${dir}/configure.log" 2>&1 \
+    && cmake --build "${dir}/build" >> "${dir}/configure.log" 2>&1 || return 1
+  readelf -d -W "${dir}/build/libmigraphx-ep.so" | sed -nE 's/.*\((RUNPATH|RPATH)\).*\[(.*)\].*/\2/p'
+}
+
+t_case "a module with an install rule keeps its RUNPATH directories and carries no empty entry under the plugin's options"
+t_needs cmake command -v cmake
+t_needs c++ command -v c++
+t_needs readelf command -v readelf
+rp_fixed="$(_rp_module fixed -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON)"
+t_assert_eq 0 "$(_rp_empty_entries "${rp_fixed}")" "no empty RUNPATH entry (an empty one is read as the cwd)"
+t_assert_contains "${rp_fixed}" "${_T}/rpath-fixed/dep" "the dependency's directory stays on the RUNPATH"
+rp_default="$(_rp_module default)"
+t_assert_eq 1 "$(_rp_empty_entries "${rp_default}")" "control: a default build pads the RUNPATH with one empty entry, so the fixture reaches the padding"
 
 t_summary
