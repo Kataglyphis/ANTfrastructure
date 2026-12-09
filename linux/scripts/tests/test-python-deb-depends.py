@@ -255,7 +255,8 @@ esac''')
         plugin_source.write_text("int plugin(void) { return 1; }\n")
         plugins = self.bundle / "plugins"
         plugins.mkdir()
-        subprocess.run(["cc", "-shared", "-fPIC", str(plugin_source), zlib, "-Wl,-rpath,$ORIGIN/../lib",
+        # As-needed would drop libz.so.1 from a plugin that calls no zlib symbol.
+        subprocess.run(["cc", "-shared", "-fPIC", str(plugin_source), "-Wl,--no-as-needed", zlib, "-Wl,-rpath,$ORIGIN/../lib",
                         "-o", str(plugins / "libplugin.so")], check=True)
         (self.bundle / "lib").mkdir()
         shutil.copyfile(zlib, self.bundle / "lib/libz.so.1")
@@ -298,7 +299,8 @@ esac''')
         bundled = self.bundle / "lib/libz.so.1"
         bundled.parent.mkdir(parents=True)
         shutil.copyfile(zlib, bundled)
-        subprocess.run(["cc", "-shared", "-fPIC", str(plugin_source), zlib, "-Wl,-rpath,$ORIGIN/../bundle/lib",
+        # As-needed would drop libz.so.1 from a plugin that calls no zlib symbol.
+        subprocess.run(["cc", "-shared", "-fPIC", str(plugin_source), "-Wl,--no-as-needed", zlib, "-Wl,-rpath,$ORIGIN/../bundle/lib",
                         "-o", str(plugin)], check=True)
         driver = self.root / "driver.c"
         driver.write_text('#include <dlfcn.h>\n#include <stdio.h>\n#include <string.h>\nint fixhost(void);\n'
