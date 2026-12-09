@@ -121,9 +121,25 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     x265_pin,
 )
 from bump_specs_esp import spec_espflash, spec_espup
+from bump_specs_windows import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
+    _VULKAN_WINDOWS_VERSIONS,
+    nsis_version_from_tag,
+    nsis_zip_sha256,
+    scoop_asset_sha256,
+    scoop_manifest_assets,
+    scoop_pins,
+    spec_nsis,
+    spec_scoop,
+    spec_vulkan,
+    spec_wix,
+    spec_wix_firewall,
+    spec_wix_ui,
+    vulkan_rt_windows_version,
+    vulkan_rt_windows_zip_sha256,
+    vulkan_rt_zip_url,
+)
 from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _LITERT_LM_GPU_DLL_PINS,
-    _VULKAN_WINDOWS_VERSIONS,
     _first_lfs_pointer,
     _same_major_node,
     android_cmdline_tools_builds,
@@ -139,14 +155,9 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     litert_lm_gpu_pins,
     litert_protoc_hint,
     node_pins,
-    nsis_version_from_tag,
-    nsis_zip_sha256,
     playwright_firefox_revision,
     protoc_from_protobuf_cmake,
     qairt_version_from_litert,
-    scoop_asset_sha256,
-    scoop_manifest_assets,
-    scoop_pins,
     spec_abseil,
     spec_actionlint,
     spec_amf_headers,
@@ -167,7 +178,6 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_litert_lm,
     spec_llvm_commit,
     spec_node,
-    spec_nsis,
     spec_nuget,
     spec_ollama,
     spec_onnxruntime_genai_windows_commit,
@@ -183,22 +193,14 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_renovate_node,
     spec_rust,
     spec_sccache,
-    spec_scoop,
     spec_shellcheck,
     spec_slang_commit,
     spec_temurin_jdk_windows,
     spec_tvm_commit,
     spec_ubuntu_digest,
     spec_uv,
-    spec_vulkan,
     spec_windows_digest,
-    spec_wix,
-    spec_wix_firewall,
-    spec_wix_ui,
     temurin_jdk_zip_url,
-    vulkan_rt_windows_version,
-    vulkan_rt_windows_zip_sha256,
-    vulkan_rt_zip_url,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -427,6 +429,11 @@ REPORT: list[tuple[str, Spec]] = [
 
 
 MANUAL = [
+    # beeware's CPython Android deps: each tag moves by hand, with its ABI digests (bump:hold).
+    "CPYTHON_ANDROID_DEP_BZIP2_TAG", "CPYTHON_ANDROID_DEP_LIBFFI_TAG", "CPYTHON_ANDROID_DEP_OPENSSL_TAG",
+    "CPYTHON_ANDROID_DEP_SQLITE_TAG", "CPYTHON_ANDROID_DEP_XZ_TAG",
+    # Moves with ACL_VERSION by hand; the build refuses any other commit.
+    "ACL_COMMIT",
     # The hub's sccache build, no longer installed (shared/upstream/sccache); the download base moves by hand.
     "SCCACHE_SOURCE_REPO", "SCCACHE_SOURCE_REV", "SCCACHE_BUILD_ID", "SCCACHE_DOWNLOAD_BASE",
     # Garage's release host; the installer checks each download against the pinned digest.

@@ -2,10 +2,11 @@
 # LiteRT-LM's WebGPU backend per lane: the bazel command, the WORKSPACE edits and the payload; no bazel build, real DLLs or GPU.
 
 Import-Module (Join-Path $PSScriptRoot 'WindowsMedia.WiringFixture.psm1') -DisableNameChecking
+Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsTargetArch.Common.psm1') -Force -DisableNameChecking
 
 $script:LlmBazel = 'windows\scripts\build\Build-LitertLmBazel.ps1'
 $script:LlmCheck = 'windows\scripts\build\rocm-checks\LiteRtLm.ps1'
-$script:PreRocmCmd = 'build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3'
+$script:PreRocmCmd = 'build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3'
 
 Describe 'Build-LitertLmBazel: the bazel command per lane' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:LlmBazel -FunctionName 'Get-LitertLmBazelArg')
@@ -19,9 +20,16 @@ Describe 'Build-LitertLmBazel: the bazel command per lane' {
     It 'rocm adds the DXC dlls and the two source-built GPU DLL targets, whatever the casing' {
         foreach ($t in 'rocm', 'ROCm') {
             Assert-Equal ('build //runtime/engine:litert_lm_main @directx_shader_compiler//:dxc_dlls //runtime/components:libLiteRtTopKWebGpuSampler ' +
-                '@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3') `
+                '@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3') `
                 ((Get-LitertLmBazelArg -GpuType $t) -join ' ') "GPU_TYPE='$t'"
         }
+    }
+
+    It 'hands the amd64 Rust floor to rules_rust for the target configuration only (CON265)' {
+        $flag = '--@rules_rust//rust/settings:extra_rustc_flag=' + ((Get-WindowsTargetRustFlags -Arch 'amd64') -replace ' ', '')
+        $cmd = @(Get-LitertLmBazelArg -GpuType 'cpu')
+        Assert-Equal 1 @($cmd | Where-Object { $_ -ceq $flag }).Count 'the floor, spelled for rustc, once'
+        Assert-Equal 0 @($cmd -match 'extra_exec_rustc').Count 'exec-config Rust keeps its defaults'
     }
 
     It 'the script launches bazel once, through that function, with the unchanged startup option' {

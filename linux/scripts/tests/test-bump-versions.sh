@@ -6,6 +6,10 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1
 # shellcheck source=linux/scripts/tests/bump-versions-scenarios.sh
 source "${TESTS_DIR}/bump-versions-scenarios.sh" || exit 1
+# shellcheck source=linux/scripts/tests/bump-versions-host-cases.sh
+source "${TESTS_DIR}/bump-versions-host-cases.sh" || exit 1
+# shellcheck source=linux/scripts/tests/bump-versions-wheel-cases.sh
+source "${TESTS_DIR}/bump-versions-wheel-cases.sh" || exit 1
 
 
 t_case "digest fallbacks handle network failures but expose implementation errors"
@@ -623,87 +627,9 @@ t_assert_contains "${_out}" "raised LiteRT main's qairt workspace names no" "a w
 t_assert_contains "${_out}" "raised no stable ndk;* package" "an index without a stable NDK raises instead of reporting the current pin as newest"
 t_assert_contains "${_out}" "raised QAIRT 2.51.1.261002 is not served at ${_qurl}" "a version the software center does not serve raises"
 
-t_case "spec_nsis: v<major><minor> tags become NSIS_VERSION, and the zip's SHA256 waits for SourceForge's SHA1 (offline)"
-_out="$(_bv_offline <<'PY'
-import hashlib
-zip_bytes = b"PK-nsis-3.14"
-good_sha1 = hashlib.sha1(zip_bytes).hexdigest()
-page = {"sha1": good_sha1}
-bv.ls_remote_tags = lambda repo: ["v3061", "v313", "v314", "v2051", "list", "v40"]
-bv.http_text = lambda url: '"nsis-3.14.zip" ... "sha1":"%s"' % page["sha1"] if "/3.14/" in url else ""
-fetched = []
-def http_bytes(url):
-    fetched.append(url)
-    return zip_bytes
-bv.http_bytes = http_bytes
-print("tag", bv.nsis_version_from_tag("v309"), bv.nsis_version_from_tag("v3061"), bv.nsis_version_from_tag("v40"))
-bv.WRITE_MODE = False
-print("report", bv.spec_nsis("3.13"), fetched)
-bv.WRITE_MODE = True
-print("bump", bv.spec_nsis("3.13"))
-print("url", fetched[-1])
-print("same", bv.spec_nsis("3.14"))
-page["sha1"] = "0" * 40
-try:
-    bv.spec_nsis("3.13")
-except RuntimeError as e:
-    print("raised", e)
-bv.ls_remote_tags = lambda repo: ["v3061", "list"]
-try:
-    bv.spec_nsis("3.13")
-except RuntimeError as e:
-    print("raised", e)
-PY
-)"
-_nsis_sha="$(printf 'PK-nsis-3.14' | sha256sum | cut -d' ' -f1)"
-t_assert_contains "${_out}" "tag 3.09 None None" "v309 is 3.09; four-digit and one-digit tags are not releases"
-t_assert_contains "${_out}" "report ('3.14', {}) []" "a report run downloads nothing"
-t_assert_contains "${_out}" "bump ('3.14', {'NSIS_WINDOWS_ZIP_SHA256': '${_nsis_sha}'})" "--write moves NSIS_WINDOWS_ZIP_SHA256 with the version"
-t_assert_contains "${_out}" "url https://downloads.sourceforge.net/project/nsis/NSIS%203/3.14/nsis-3.14.zip" "the zip comes from SourceForge's release folder"
-t_assert_contains "${_out}" "same ('3.14', {})" "an up-to-date pin drags no SHA"
-t_assert_contains "${_out}" "raised nsis-3.14.zip does not match SourceForge's SHA1" "a zip that differs from SourceForge's SHA1 raises instead of pinning its hash"
-t_assert_contains "${_out}" "raised nsis-dev/nsis has no v<major><minor> release tag" "no release tag raises"
+bv_case_nsis
 
-t_case "spec_scoop: the bucket manifest's version, and each download's SHA256 once its published hash matches (offline)"
-_out="$(_bv_offline <<'PY'
-import hashlib
-zip_bytes, dll_bytes = b"PK-gawk", b"xz-libgcc"
-manifest = {"version": "5.5.0", "architecture": {"64bit": {
-    "url": ["https://example.invalid/gawk.zip#/dl.zip", "https://example.invalid/libgcc.tar.xz"],
-    "hash": ["sha1:" + hashlib.sha1(zip_bytes).hexdigest(), hashlib.sha256(dll_bytes).hexdigest()]}}}
-asked = []
-bv.http_json = lambda url: asked.append(url) or manifest
-bv.http_bytes = lambda url: asked.append(url) or (zip_bytes if url.endswith("gawk.zip") else dll_bytes)
-spec = bv.spec_scoop("GAWK_WINDOWS_VERSION")
-print("report", spec("5.4.2"), asked)
-bv.WRITE_MODE = True
-print("bump", spec("5.4.2"))
-print("same", spec("5.5.0"))
-manifest["architecture"]["64bit"]["hash"][1] = "0" * 64
-try:
-    spec("5.4.2")
-except RuntimeError as e:
-    print("raised", e)
-manifest["architecture"]["64bit"] = {"url": "https://example.invalid/gawk.zip", "hash": "0" * 64}
-try:
-    spec("5.4.2")
-except RuntimeError as e:
-    print("raised", e)
-keys = {key for key, _, _ in bv.SAFE}
-print("unregistered", sorted(p["version"] for p in bv.scoop_pins() if p["version"] not in keys))
-PY
-)"
-_gawk_zip="$(printf 'PK-gawk' | sha256sum | cut -d' ' -f1)"
-_gawk_dll="$(printf 'xz-libgcc' | sha256sum | cut -d' ' -f1)"
-t_assert_contains "${_out}" "report ('5.5.0', {}) ['https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/gawk.json']" \
-  "a report run reads the Main bucket's manifest and downloads nothing"
-t_assert_contains "${_out}" "bump ('5.5.0', {'GAWK_WINDOWS_ZIP_SHA256': '${_gawk_zip}', 'GAWK_WINDOWS_LIBGCC_SHA256': '${_gawk_dll}'})" \
-  "--write moves every SHA256 key, in the manifest's url order, after a sha1 or sha256 check"
-t_assert_contains "${_out}" "same ('5.5.0', {})" "an up-to-date pin drags no SHA"
-t_assert_contains "${_out}" "raised https://example.invalid/libgcc.tar.xz does not match the scoop manifest's sha256" \
-  "a download that differs from the manifest's hash raises instead of pinning it"
-t_assert_contains "${_out}" "raised scoop gawk 5.5.0 downloads 1 file(s); scoop-pins.json names 2" "a changed download count raises"
-t_assert_contains "${_out}" "unregistered []" "every scoop pin's version has a spec, so its SHA256 keys move with it"
+bv_case_scoop
 
 t_case "LLVM_COMMIT, TVM_COMMIT and FFMPEG_TAG_COMMIT follow the tags Renovate wrote earlier in the same call (offline)"
 _out="$(_bv_offline <<'PY'
@@ -846,124 +772,12 @@ t_assert_contains "${_out}" "asked [('oneapi-src/onednn', 'v3.1.0')" "the commit
 t_assert_contains "${_out}" "raised ORT's cmake/external/dnnl.cmake does not clone https://github.com/oneapi-src/onednn.git" "a DNNL_URL on another repository refuses"
 t_assert_contains "${_out}" "raised ORT's cmake/external/dnnl.cmake names no DNNL_TAG" "a dnnl.cmake without a DNNL_TAG refuses"
 
-t_case "the Flet build pins come from flet-cli's wheel and its python-build manifest, digests from GitHub (offline, CON305)"
-_out="$(_bv_offline <<'PY'
-import hashlib, json
-manifest = {"default_python_version": "3.14", "dart_bridge_version": "1.12.0", "release": "20261101",
-            "pythons": {"3.13": {"full_version": "3.13.19", "standalone_release_date": "20261001", "android_abis": ["x86_64"]},
-                        "3.14": {"full_version": "3.14.11", "standalone_release_date": "20261030",
-                                 "android_abis": ["arm64-v8a", "x86_64", "armeabi-v7a"]}}}
-raw = {"manifest": json.dumps(manifest).encode()}
-wheels = {"flet": one_member_zip("flet_cli/utils/python_versions.py", 'PYTHON_BUILD_RELEASE_DATE = "20261101"\n')}
-env = {"FLET_BUILD_VERSION": "1.2.0", "PY_PLAYWRIGHT_VERSION": "1.66.0"}
-bv.read_env = lambda: env
-def http_json(url):
-    if url.endswith("/flet-cli/1.2.0/json"):
-        return pypi_urls(("flet_cli-1.2.0.tar.gz", "https://files.example/sdist"),
-                         ("flet_cli-1.2.0-py3-none-any.whl", "https://files.example/flet.whl"))
-    raise AssertionError(url)
-def http_bytes(url):
-    if url.endswith("manifest.json"):
-        return raw["manifest"]
-    if url.endswith("flet.whl"):
-        return wheels["flet"]
-    raise AssertionError(url)
-digests = []
-bv.http_json = http_json
-bv.http_bytes = http_bytes
-bv.gh_asset_digest = lambda repo, tag, asset: digests.append((repo, tag, asset)) or "d" * 64
-print("date", bv.flet_release_date("1.2.0"))
-ex = bv.flet_manifest_extras("20261101")
-print("keys", len(ex), sorted(ex)[0])
-print("pins", ex["FLET_PYTHON_VERSION"], ex["FLET_DART_BRIDGE_VERSION"], ex["FLET_HOST_PYTHON_BUILD_DATE"],
-      ex["FLET_PYTHON_BUILD_MANIFEST_SHA256"] == hashlib.sha256(raw["manifest"]).hexdigest())
-print("digests", digests)
-bv.WRITE_MODE = False
-print("report", bv.spec_flet_python_build("20261027"))
-bv.WRITE_MODE = True
-print("bump", bv.spec_flet_python_build("20261027")[0], bv.spec_flet_python_build("20261027")[1]["FLET_HOST_PYTHON_SHA256"])
-print("same", bv.spec_flet_python_build("20261101"))
-raw["manifest"] = json.dumps({**manifest, "pythons": {"3.14": {**manifest["pythons"]["3.14"], "android_abis": ["x86_64"]}}}).encode()
-try:
-    bv.flet_manifest_extras("20261101")
-except RuntimeError as e:
-    print("raised", e)
-wheels["flet"] = one_member_zip("flet_cli/utils/python_versions.py", 'PYTHON_BUILD_RELEASE_DATE = "20261101"\n')
-http_json = lambda url: pypi_urls(("flet_cli-1.2.0.tar.gz", "https://files.example/sdist"))
-bv.http_json = http_json
-try:
-    bv.flet_release_date("1.2.0")
-except RuntimeError as e:
-    print("raised", e)
-PY
-)"
-_d="$(printf 'd%.0s' {1..64})"
-t_assert_contains "${_out}" "date 20261101" "flet-cli's PYTHON_BUILD_RELEASE_DATE names the python-build release"
-t_assert_contains "${_out}" "pins 3.14.11 1.12.0 20261030 True" "the manifest's default Python, dart bridge, host CPython and manifest SHA256 come from that release"
-t_assert_contains "${_out}" "('flet-dev/python-build', '20261101', 'python-android-dart-3.14.11-x86_64.tar.gz')" "each Android digest is the release asset of the default Python"
-t_assert_contains "${_out}" "('flet-dev/dart-bridge', 'v1.12.0', 'libdart_bridge-android-armeabi-v7a-py3.14.so')" "the dart bridge digests come from the bridge version the manifest names"
-t_assert_contains "${_out}" "('astral-sh/python-build-standalone', '20261030', 'cpython-3.14.11+20261030-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz')" "the host CPython is the standalone release the manifest names"
-t_assert_contains "${_out}" "report ('20261101', {})" "a report run downloads no manifest and no digest"
-t_assert_contains "${_out}" "bump 20261101 ${_d}" "--write takes the new date and the host CPython digest"
-t_assert_contains "${_out}" "same ('20261101', {})" "an unmoved release date drags nothing"
-t_assert_contains "${_out}" "raised python-build 20261101 lists no Android ABI ['arm64-v8a', 'armeabi-v7a'] for Python 3.14" "a manifest missing a shipped ABI refuses"
-t_assert_contains "${_out}" "raised flet-cli 1.2.0 has 0 py3-none-any wheels, not one" "a flet-cli release without its wheel refuses"
+bv_case_flet
 
-t_case "PLAYWRIGHT_FIREFOX_REVISION is Firefox in the playwright wheel's browsers.json, both Linux zips hashed from the CDN (offline, CON305)"
-_out="$(_bv_offline <<'PY'
-import json
-wheel = one_member_zip("playwright/driver/package/browsers.json", json.dumps({"browsers": [{"name": "chromium", "revision": "1200"}, {"name": "firefox", "revision": "1600"}]}))
-env = {"PY_PLAYWRIGHT_VERSION": "1.66.0"}
-bv.read_env = lambda: env
-bv.http_json = lambda url: pypi_urls(("playwright-1.66.0-py3-none-manylinux1_x86_64.whl", "https://files.example/pw.whl"))
-bv.http_bytes = lambda url: wheel
-hashed = []
-bv.sha256_of_url = lambda url: hashed.append(url) or "sha:" + url.rsplit("/", 1)[1]
-print("revision", bv.playwright_firefox_revision("1.66.0"))
-print("report", bv.spec_playwright_firefox("1572"))
-bv.WRITE_MODE = True
-print("bump", bv.spec_playwright_firefox("1572"))
-print("same", bv.spec_playwright_firefox("1600"))
-print("hashed", hashed)
-PY
-)"
-t_assert_contains "${_out}" "revision 1600" "the Firefox revision is the one browsers.json names for it"
-t_assert_contains "${_out}" "report ('1600', {})" "a report run hashes no zip"
-t_assert_contains "${_out}" "bump ('1600', {'PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256': 'sha:firefox-ubuntu-24.04.zip', 'PLAYWRIGHT_FIREFOX_LINUX_ARM64_SHA256': 'sha:firefox-ubuntu-24.04-arm64.zip'})" "--write hashes the x64 and arm64 zips the installer fetches"
-t_assert_contains "${_out}" "same ('1600', {})" "an unmoved revision drags nothing"
-t_assert_contains "${_out}" "hashed ['https://cdn.playwright.dev/builds/firefox/1600/firefox-ubuntu-24.04.zip', 'https://cdn.playwright.dev/builds/firefox/1600/firefox-ubuntu-24.04-arm64.zip']" "from the CDN path the installer downloads"
+bv_case_playwright
 
-t_case "OPENSSL_WINDOWS_VERSION takes slproweb's newest full x64 installer and both SHA256 (offline)"
-_out="$(_bv_offline <<'PY'
-row = lambda arch, v, sha, **kw: {"arch": arch, "bits": 64, "light": False, "installer": "exe", "subver": "", "basever": v, "sha256": sha, **kw}
-files = {"Win64OpenSSL-4_1_1.exe": row("INTEL", "4.1.1", "1" * 64), "Win64ARMOpenSSL-4_1_1.exe": row("ARM", "4.1.1", "2" * 64),
-         "Win64OpenSSL_Light-4_2_0.exe": row("INTEL", "4.2.0", "3" * 64, light=True), "Win64OpenSSL-4_0_4.exe": row("INTEL", "4.0.4", "4" * 64)}
-bv.http_json = lambda url: {"files": files}
-print("bump", bv.spec_openssl_windows("4.0.4"))
-print("same", bv.spec_openssl_windows("4.1.1"))
-files["Win64ARMOpenSSL-4_1_1.exe"]["sha256"] = "md5-only"
-try:
-    bv.spec_openssl_windows("4.0.4")
-except RuntimeError as e:
-    print("raised", e)
-PY
-)"
-t_assert_contains "${_out}" "bump ('4.1.1', {'OPENSSL_WINDOWS_X64_EXE_SHA256': '$(printf '1%.0s' {1..64})', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256': '$(printf '2%.0s' {1..64})'})" \
-  "the newest full installer moves with both architectures' published SHA256; a newer Light build does not count"
-t_assert_contains "${_out}" "same ('4.1.1', {})" "an unmoved version drags no hash"
-t_assert_contains "${_out}" "raised slproweb's hash list has no sha256 for Win64ARMOpenSSL-4_1_1.exe" "a missing arm64 SHA256 refuses the bump"
+bv_case_openssl
 
-t_case "WINDOWS_LTSC reports MCR's newest ltsc<year> tag and moves only with --approve, with WINDOWS_BASE_DIGEST (offline)"
-_out="$(_bv_offline <<'PY'
-bv.http_json = lambda url: {"tags": ["ltsc2019", "ltsc2022-KB5005039", "ltsc2028", "ltsc2028-amd64", "ltsc2025"]}
-bv.mcr_manifest_digest = lambda repo, tag: f"sha256:{repo}:{tag}"
-print("held", bv.spec_windows_ltsc("2025"))
-bv.approved = lambda key: key == "WINDOWS_LTSC"
-print("approved", bv.spec_windows_ltsc("2025"))
-PY
-)"
-t_assert_contains "${_out}" "note: MCR serves ltsc2028; --approve WINDOWS_LTSC moves it" "the report names the newer LTSC"
-t_assert_contains "${_out}" "held ('2025', {})" "without --approve the pin stays, so --write-all cannot move it"
-t_assert_contains "${_out}" "approved ('2028', {'WINDOWS_BASE_DIGEST': 'sha256:windows/servercore:ltsc2028'})" "--approve moves it with the new tag's digest"
+bv_case_windows_ltsc
 
 t_summary

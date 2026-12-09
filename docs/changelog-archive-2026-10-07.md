@@ -1431,7 +1431,7 @@ rewording: relative links are re-based on this directory.
   so the next chain cannot ship the old shape.
 - Suite `test-vulkan-env-active-link.sh`, probe cases in `test-runtime-image-gates.sh`, nine
   mutations (`vulkan.env-*`, `lib.*-vulkan-script-on-link`, `boot.vulkan-*`). Docs:
-  [`failure-modes.md`](failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir).
+  [`failure-modes.md`](linux-cross-failures.md#vulkan-env-names-an-arch-specific-sdk-dir).
   Ships with the next chain; `riscv64_cross_env` keeps its override until consumers run on it.
 
 

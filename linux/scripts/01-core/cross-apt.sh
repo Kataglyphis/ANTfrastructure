@@ -276,7 +276,7 @@ cross_configure_foreign_arch_apt_sources() {
   ubuntu_write_deb822_source "${target_sources}" "${target_url}" "${distro}" "${target_arch}" 1
 }
 
-# Every installed foreign arch keeps a source: docs/failure-modes.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift
+# Every installed foreign arch keeps a source: docs/linux-cross-failures.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift
 cross_ensure_installed_foreign_arch_sources() {
   local build_arch arch file url distro
 

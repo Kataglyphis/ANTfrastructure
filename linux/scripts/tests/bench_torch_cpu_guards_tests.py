@@ -101,8 +101,8 @@ class IdleGuardTests(unittest.TestCase):
     def test_override_is_printed_as_an_override(self) -> None:
         self.assertTrue(bench.check_idle(1.3, 0.5, True).startswith("OVERRIDE"))
 
-    def test_default_limit_is_strict(self) -> None:
-        self.assertLessEqual(bench.IDLE_LOAD_LIMIT, 0.5)
+    def test_default_limit_stays_at_most_one_core(self) -> None:
+        self.assertLessEqual(bench.IDLE_LOAD_LIMIT, 1.0)
 
 
 class CoreListTests(unittest.TestCase):

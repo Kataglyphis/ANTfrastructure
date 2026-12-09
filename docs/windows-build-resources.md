@@ -450,9 +450,9 @@ the patched clang-cl, hands it to meson as `CC`/`CXX`, and fails the stage when 
 fewer than 100 compile requests. FFmpeg (clang-cl +
 make) is cached since 2026-08-20 (#100): the launcher goes in at make time
 (`make CC='sccache clang-cl'`), never into configure's `--cc`, and
-`FFMPEG_SCCACHE=0` opts out. gst-plugins-rs (cargo, phase `8b` of the GStreamer build) does not
-go through sccache. Measured 2026-10-16: 99 % Rust hits left the step at 131 s against 125 s
-bare, because its two plugin crates are cdylibs
+`FFMPEG_SCCACHE=0` opts out. gst-plugins-rs (cargo, phase `8b` of the GStreamer build) takes the
+wrapper, and its two cdylibs stay uncached. Measured 2026-10-16: 99 % Rust hits left the step at 131 s
+against 125 s bare, because its two plugin crates are cdylibs
 ([`windows-builds.md` § gst-plugins-rs on Windows](windows-builds.md#gst-plugins-rs-on-windows)).
 The first build populates the cache; subsequent `--no-cache` rebuilds and
 version bumps reuse unchanged object files.
@@ -467,6 +467,7 @@ RUNs mount it, so no other media RUN rebuilds when it changes. Each site:
 | apache-tvm-ffi and its twin (scikit-build-core) | the Ninja generator, as a Visual Studio one ignores a launcher, and the compiler launchers |
 | GenAI's CUDA files | `GENAI_CUDA_LAUNCHER`, mapped inside that RUN only, as OpenCV's is |
 | llguidance (cargo) | sccache as the rustc wrapper; the crates are cached, its own cdylib is not |
+| gst-plugins-rs (cargo) | sccache as the rustc wrapper, with the real clang-cl in CC and CXX; the two cdylibs are not cached |
 | arm64 Vulkan validation layers | the dependencies' RUN now starts, reports and drains its own server |
 
 Each sccache use needs a remote backend, like the rest. tvm-ffi's Ninja does not, so both cases build alike.
@@ -837,7 +838,7 @@ build host, so the shared level speaks S3 instead.
   close to the RUN's real misses.
 - **A RUN given the S3 level must use it.** `Complete-SccacheServerSession` reads the stats before
   `--stop-server` (`Get-SccacheS3Check`). After the server log dump it throws
-  `sccache-s3-check| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)`.
+  `sccache-s3-check| FAIL: <reason> (KATAGLYPHIS_SCCACHE_S3=off on the host leaves the S3 level out)`.
   That happens when a compiling RUN shows no level stats, no `(s3)` level, unparseable stats, a
   silent level 1 after level-0 misses, or any failed level-1 write. This lane re-uploads no failed
   write, so one is enough. A level the server would not start with is recorded in
@@ -848,11 +849,9 @@ build host, so the shared level speaks S3 instead.
   decisions, so the check prints `sccache-s3-check| no S3 level configured for this RUN; webdav only`
   and passes. A bucket without WebDAV is the only backend and keeps no level counters; the check
   notes `the S3 level is the only level; nothing to compare`.
-- **The opt-out is `KATAGLYPHIS_SCCACHE_S3_ENFORCE=0`** (or `off`, `false`, `no`). In a RUN's
-  process environment it turns the failure into a `sccache-s3-check| WARN …` warning.
-  `Build-Buildkit.ps1` reads it as a host setting and `Get-BkSccacheConfig` hands it to every
-  sccache RUN as one more env secret, only with the S3 level. A secret is no cache key, so flipping
-  it re-keys nothing; adding the mount re-keyed the 16 RUNs once.
+- The one opt-out is `KATAGLYPHIS_SCCACHE_S3=off` on the host. `Initialize-BkSccache` reads it
+  with `Get-HostSettingValue` and leaves the S3 endpoint empty, so no RUN gets the level. No value
+  turns a failed check into a warning. On Linux the host driver reads the same switch, so both lanes name one knob, and no other setting leaves the level out. The retired mount's removal re-keys its 16 RUNs once.
 
 **Measured end to end on 2026-10-15** (BuildKit probe on `bk-windows-toolchain`, sccache 0.18.0,
 clang-cl, 20 fresh one-function C files, the real key as env secrets):
