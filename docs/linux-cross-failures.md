@@ -98,7 +98,7 @@ until its 90- or 300-second limit.
 
 **Cause.** QEMU/binfmt not registered after host reboot
 
-**Fix.** `linux/scripts/setup-rootless-binfmt.sh` — NOT the tonistiigi container: that installs into the wrong namespace under rootless nerdctl (see *Host prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`; this row prescribed exactly that dead-end until 2026-08-24)
+**Fix.** `linux/scripts/setup-rootless-binfmt.sh` — NOT the tonistiigi container: that installs into the wrong namespace under rootless nerdctl (see *Host prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`; this row once prescribed exactly that dead-end)
 
 ### `no space left on device`
 
@@ -131,7 +131,7 @@ tens of GB free on the build drive.
 
 **Symptom.** `no active session` / `grpc: the client connection is closing` / `DeadlineExceeded` mid-chain (cache reads, layer export, pushes)
 
-**Cause.** buildkitd session rot after ~1-2 h of parallel load (BKD1, bit 6× on 2026-08-19/20)
+**Cause.** buildkitd session rot after ~1-2 h of parallel load (BKD1, bit 6×)
 
 **Fix.** Let the worker retries absorb one-offs; on a repeat: stop chain → `systemctl --user restart buildkit.service` → relaunch (cache mounts provably survive; builds fast-forward)
 
@@ -153,7 +153,7 @@ tens of GB free on the build drive.
 
 ### LiteRT configure: `fatal: expected flush after ref listing`
 
-**Symptom.** Every LiteRT/TFLite cmake configure fails cloning eigen; all three android lanes down inside one window (2026-08-21)
+**Symptom.** Every LiteRT/TFLite cmake configure fails cloning eigen; all three android lanes down inside one window
 
 **Cause.** `tools/cmake/modules/eigen.cmake` declares a single `GIT_REPOSITORY` (`gitlab.com/libeigen/eigen`), so a momentary gitlab outage is a total outage
 
@@ -162,13 +162,13 @@ tens of GB free on the build drive.
 - `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* pinned commit — how the C-API/wheel configure paths already fetch it;
 - `<content>_MATCH`/`_REPLACE` rewrite that archive URL. A `;` in the replacement makes it a cmake **list**, which `ExternalProject` downloads "in turn until one succeeds".
 
-The second URL is TensorFlow's own mirror of the same gitlab path (the `tf_mirror_urls()` rule in `third_party/eigen3/workspace.bzl`), verified byte-identical on 2026-08-23: both URLs for commit `ea13a98d…` returned sha256 `35c6126e…`, 2870994 bytes. It degrades safely — if the regex ever stops matching, the URL is left untouched and the fetch behaves as it does today.
+The second URL is TensorFlow's own mirror of the same gitlab path (the `tf_mirror_urls()` rule in `third_party/eigen3/workspace.bzl`), verified byte-identical: both URLs for commit `ea13a98d…` returned sha256 `35c6126e…`, 2870994 bytes. It degrades safely — if the regex ever stops matching, the URL is left untouched and the fetch behaves as it does today.
 
 ### `logging.sh: line NNN: action: unbound variable` instead of the real error
 
 **Symptom.** A build stage dies and the only diagnostic in the log is
 `.../01-core/logging.sh: line 119: action: unbound variable`. The command that
-actually failed is nowhere. Hit on 2026-08-30, where it stood in for a
+actually failed is nowhere. Hit where it stood in for a
 parallel-GCC apt-lock failure.
 
 **Cause.** `_install_trap` defined `on_err` as a NESTED function that read its
@@ -181,7 +181,7 @@ it existed to run never ran — `install_err_trap` never exited 1 and
 `install_warn_trap` never printed. Every script that sources `logging.sh`
 inherited it.
 
-**Fix.** Fixed 2026-08-31. `on_err` is a top-level function, and `_install_trap`
+**Fix.** Fixed. `on_err` is a top-level function, and `_install_trap`
 bakes the resolved action into the trap string with `printf -v '%q'` so it is
 expanded AT INSTALL TIME, while `LINENO` and `BASH_COMMAND` stay escaped and
 expand AT FIRE TIME (reverse that escaping and every failure is reported at the
@@ -201,7 +201,7 @@ nothing looks exactly like a run with no fault injected.
 
 **Cause.** The pattern began with `--` and was handed to `grep` positionally.
 `grep` on this host is **ugrep**, which parses a leading-`--` pattern as a
-command-line option instead of as the pattern. Found 2026-08-31 in
+command-line option instead of as the pattern. Found in
 `linux/scripts/tests/test-iree-wheelhouse-stages.sh`, whose header claimed five
 `|| return 1` call sites were covered when two were.
 
@@ -268,7 +268,7 @@ only dist-info directory names. A riscv64 binding with an unresolved
 lane this was found on is written up in
 [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md).
 
-**Fix.** Fixed 2026-08-31 in `smoke_genai_py` (`06-packaging/smoke-common.sh`):
+**Fix.** Fixed in `smoke_genai_py` (`06-packaging/smoke-common.sh`):
 on an import failure the program asks `importlib.metadata` whether the
 DISTRIBUTION is present. Present → exit 1 with
 `GENAI-BIND FAIL: … is INSTALLED but not importable`, pointing at the `.so`'s
@@ -293,7 +293,7 @@ as unset every time and took its default arm: the escape hatch the docs promised
 had never once worked. Depth on this particular toggle:
 [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md).
 
-**Fix.** Fixed 2026-08-31: `smoke-runtime-image.sh` reads the value host-side
+**Fix.** Fixed: `smoke-runtime-image.sh` reads the value host-side
 out of `versions.env` (`_rt_versions_env_pin`, empty on a miss = "not asserted")
 and forwards it with an explicit `-e` on the `nerdctl run`, so the smoke asserts
 the policy the build was configured with. **A new toggle has to be checked on
@@ -312,13 +312,13 @@ as an import or `dlopen` error on the target.
 `NEEDED` entries over `ARTIFACTS` (the gst / libcamera / ffmpeg binaries) plus
 the GStreamer plugin directory. Its `LIB_DIRS` sweep is a DIFFERENT check — ELF
 **machine** only, and advisory. An install prefix in neither list is scanned by
-nobody; `/usr/local/lib/onnxruntime-genai/lib` was in neither until 2026-08-31.
+nobody; `/usr/local/lib/onnxruntime-genai/lib` was in neither before the fix.
 The concrete thing that hid behind it: GenAI's CMake, unlike upstream
 onnxruntime's, carries no libatomic probe, so a riscv64 build can need
 `-latomic` and only say so at load time. That lane:
 [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md).
 
-**Fix.** Fixed 2026-08-31 — the prefix joined `LIB_DIRS` (resolution root plus
+**Fix.** Fixed — the prefix joined `LIB_DIRS` (resolution root plus
 the advisory arch sweep) AND its `lib/` is now walked by `scan_plugin_directory`
 (misnamed but generic, so it was reused rather than copied), feeding the
 existing missing-soname machinery. A `[ -d ]` guard makes it a no-op when the
@@ -345,7 +345,7 @@ because `/opt/wheels` happens to be mounted read-only, so the removal errored an
 all three architectures at once. Full narrative:
 [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md).
 
-**Fix.** Fixed 2026-08-31 by narrowing the glob to the GPU-flavoured variants
+**Fix.** Fixed by narrowing the glob to the GPU-flavoured variants
 the arm actually means (`*genai_cuda-*`, `*genai_rocm-*`, `*genai_directml-*`),
 beside its `*_gpu-*` / `*_migraphx-*` neighbours. **The lesson is about `|| true`
 on a destructive step:** it hides the failure AND the fact that the step was
@@ -356,7 +356,7 @@ read-only mount becoming writable.
 
 **Symptom.** The chain prunes at 40G free between stages, reports success, and the
 NEXT stage refuses anyway: `[ERROR] runtime lane refused: 56G free, ~120G needed`
-(2026-09-02: six manual prunes; 2026-09-03: the Flutter ship build, attempt 1).
+(six manual prunes; the Flutter ship build, attempt 1).
 
 **Cause.** Two different numbers. `CROSS_DISK_GUARD_GB` (40) is a floor for *this*
 stage; the runtime lane needs the sum of every arch's growth ([`build-cache-tiers.md` § 3.2](build-cache-tiers.md#the-lane-entry-gate-sums-the-arches)), and
@@ -370,18 +370,18 @@ when the run will enter the lane with less than stage cost + lane need.
 
 **When the guard reclaims nothing.** `buildctl du` showing every regular record
 `Reclaimable: false` is not a full cache — it is killed chains' leaked *leases*
-(2026-09-03: 351 records / 251 GB pinned, `prune-safe.sh` freed 0). Leases die
+(351 records / 251 GB pinned, `prune-safe.sh` freed 0). Leases die
 with the daemon: `systemctl --user restart buildkit.service` (no build running),
 then `PRUNE_KEEP_GB=<N> linux/host-config/prune-safe.sh`. `--keep-storage` bounds
 the WHOLE store, and the non-candidates (cache mounts ~166G + `source.local` ~10G)
-count toward it; since CON53 (2026-10-01) the script and the chain's fallback add
+count toward it; now the script and the chain's fallback add
 them, so `<N>` is GB of layer cache, not of the store. Local
 `:latest-<arch>` images are re-pullable and not build inputs; `nerdctl rmi`
 them last. Restarting the daemon is the BKD1 remedy above wearing a disk costume.
 
 ### `BROKEN lib/gst-plugins/libgstnvvideoconvert.so -> libnvbufsurface.so.1.0.0` on the arm64 package stage
 
-The second arm64 package stage of the nvidia chain (2026-11-06) failed DeepStream's soname
+The second arm64 package stage of the nvidia chain failed DeepStream's soname
 closure with 105 rows and `FOREIGN-TRT … libnvinfer.so.11`. Two causes, both the Jetson route's:
 the Jetson `.deb`'s libraries carry no RUNPATH, because L4T puts `/usr/lib/aarch64-linux-gnu/tegra`
 on `ld.so.conf`, while the amd64 `.deb`'s carry `RUNPATH=…/deepstream-9.1/lib:/usr/local/cuda/lib64`
@@ -393,7 +393,7 @@ word. `ds_sbsa_runpaths` now sets the RUNPATH on every file without one and rewr
 excused on arm64 only. A file list from an L4T package is built for an `ld.so.conf` the SBSA image
 does not have: check RUNPATHs before trusting the closure.
 
-The third stage (2026-11-06) left 24 rows, most `-> libnvdsbufferpool.so.1.0.0`, and four elements
+The third stage left 24 rows, most `-> libnvdsbufferpool.so.1.0.0`, and four elements
 (`nvstreammux`, `nvvideoconvert`, `nvmultistreamtiler`, `nvstreamdemux`) reported
 `does not register … (got '/nonexistent')`: the SBSA container ships `libnvdsbufferpool.so` under
 its bare name, so the staged copy resolved for nothing that NEEDs its SONAME. Three more rows were
@@ -405,7 +405,7 @@ keeps the amd64-only excuses off arm64 (`deepstream.sbsa-bufferpool-soname`,
 "does not register" with `/nonexistent` as its origin has an unresolved NEEDED; read the closure
 rows above it first.
 
-The fourth stage (2026-11-06) left 15 rows and every element registering: nine were
+The fourth stage left 15 rows and every element registering: nine were
 `libnvdsgst_deepstream_bins.so -> libnvdsgst_<plugin>.so`, its siblings in `gst-plugins/`, which a
 RUNPATH naming `lib/` alone cannot reach (the amd64 Makefiles write `-rpath=$ORIGIN:…/lib`); the
 other six were still bare `libcufft.so`, `libcublas.so`, `libnppial.so` and `libnppist.so`, because
@@ -417,7 +417,7 @@ itself: a filter on `ok` matched `msgbr**ok**er` and hid fourteen of the fifteen
 
 ### `no GStreamer plugin directory at /opt/gstreamer/lib/aarch64-linux-gnu/gstreamer-1.0`
 
-The first arm64 package stage of the nvidia chain (2026-11-05) died in the DeepStream step after
+The first arm64 package stage of the nvidia chain died in the DeepStream step after
 media had passed. `ds_stage_runtime` derived the plugin directory from
 `dpkg-architecture -qDEB_HOST_MULTIARCH`, amd64's layout, where the native GStreamer installs
 into `lib/x86_64-linux-gnu`. The cross-built arm64 GStreamer installs into `lib/` and has no
@@ -574,7 +574,7 @@ arm64 one, both on amd64.
 **Cause.** Two facts combine. The compiler base installs `libc6` for BOTH
 foreign arches, but `Dockerfile.media`'s apt reset wipes all sources and writes
 only the build host's and the current target's. When archive.ubuntu.com
-publishes a libc6 update before ports.ubuntu.com (measured 2026-09-11: i386 2.4
+publishes a libc6 update before ports.ubuntu.com (measured: i386 2.4
 on archive, arm64/riscv64 still 2.3 on ports), the freshly installed
 `libc6:i386` Breaks the frozen foreign copies — and apt cannot upgrade an arch
 it has no source for. The mirrors were back in sync minutes later; the failure
@@ -636,7 +636,7 @@ open rather than being smuggled in with a refactor. The free-threaded trees are 
 exception: they ship as the image's runtime interpreter, so a missing `_ssl`,
 `_hashlib`, `_sqlite3`, `zlib`, `_bz2`, `_lzma` or `_ctypes` is fatal there
 ([`consumer-image-contract.md` § The free-threaded Python](consumer-image-contract.md#the-free-threaded-python)).
-Until 2026-09-05 the audit
+Earlier the audit
 carried its own hand-written array instead — seven modules that had never gained
 `readline` after LOG23 added it to the table, which is the same desync in
 miniature.
@@ -649,8 +649,7 @@ file pins `IFS=' '` on its `read` for exactly that reason, and
 `tests/test-cpython-ext-table.sh` runs `cpython_ext_modules` and
 `cpython_ext_dev_packages` under both values of `IFS`.
 
-**What only a real build shows.** Whether the five modules the audit gained on
-2026-09-05 (`_zstd`, `readline`, `_curses`, `_uuid`, `_decimal`) actually land in
+**What only a real build shows.** Whether the five modules the audit gained (`_zstd`, `readline`, `_curses`, `_uuid`, `_decimal`) actually land in
 `lib-dynload` on arm64 and riscv64. Four of them are `optional` rows and
 `readline` is `required`, which makes its package fatal at the install step, not
 its `.so`. The audit warns on every row, so a warning there is information, not
@@ -667,8 +666,8 @@ deleted something harmless and merely *mentioned* a system path was denied:
 rm -rf scratch && cc -o x /opt/gcc-16.2.0/bin/gcc     # denied: "a system directory"
 ```
 
-The `/opt` here is a compiler, not a delete target. This fired five times on
-2026-09-02 against a scratch directory under the job tmpdir, each time costing a
+The `/opt` here is a compiler, not a delete target. This fired five times
+against a scratch directory under the job tmpdir, each time costing a
 tool call and a rewrite. Two earlier variants of the same shape are recorded in
 the file's own header: `--rm` matching `\brm\b`, and `sed 's/^/  /'` reading as
 the filesystem root.
@@ -776,7 +775,7 @@ Three things were wrong with it at once, and each alone would have been enough:
 Final score before removal: **7 failures, 0 passes**, across arm64 and riscv64
 in one run.
 
-**Removed rather than repaired, 2026-09-02.** Repairing it needs a multi-hour
+**Removed rather than repaired.** Repairing it needs a multi-hour
 media build to prove the sysroot prefix actually works, and shipping an
 unproven-but-now-fatal gate is how you lose the next run. Functional coverage
 already exists where it belongs: the runtime-image smoke boots the real per-arch
@@ -794,7 +793,7 @@ real coverage lives.
 
 ### A trailing conditional fails the whole script
 
-The 2026-09-03 runtime build died on amd64 in `setup-torch-venv.sh` with
+The runtime build died on amd64 in `setup-torch-venv.sh` with
 `exit code: 1` and no error text — the last lines were a healthy
 `uv pip install --no-deps ml_dtypes` / `Checked 1 package in 2ms`. The cause was
 one line at the END of `reconcile_local_wheels` in `assemble-torch-app.sh`:
@@ -844,8 +843,7 @@ status on the "nothing to do" path, not only the calls it makes.
 
 **Symptom.** The arm64 package stage dies with `exit code: 127` and *no*
 `command not found` line — the last output is `Keeping existing
-/usr/local/cargo/bin/rustup (rustup toolchain wins over PATH lookup)`
-(2026-09-03). In the shipped `:latest-cross-arm64` of 2026-09-01:
+/usr/local/cargo/bin/rustup (rustup toolchain wins over PATH lookup)`. In the shipped `:latest-cross-arm64` of 2026-09-01:
 
 ```
 $ rustc --version
@@ -870,12 +868,11 @@ falling back to Ubuntu's.
 
 - `wire_cargo_symlinks` checked `-x` (true for a foreign ELF) and kept the shims.
 - `report_rust_provenance`'s hard gate reads `RUST_VERSION`, which did not reach
-  the script until 497fd319 (2026-09-03) — the day it started running was the
+  the script until 497fd319 — the day it started running was the
   day it failed. Before that: `NOTE: RUST_VERSION unset; cannot verify`.
 - The runtime smoke's ADV/HAVE table (`_advert_verdicts`) turned an *unreadable*
   actual value into `SKIP`, so `rustc --version` failing under `2>/dev/null` was
-  reported as "could not read", not as a mismatch. That arm is fatal since
-  2026-09-04 (`UNREAD`); see docs/cross-build-verification.md, gate A.
+  reported as "could not read", not as a mismatch. That arm is fatal now (`UNREAD`); see docs/cross-build-verification.md, gate A.
 
 **Why 127 with no message.** `_got="$("${CARGO_HOME}/bin/rustc" --version
 2>/dev/null | awk …)"`: the loader's `cannot execute` goes to `/dev/null`,
@@ -893,7 +890,7 @@ what `wire_cargo_symlinks` links in that case — one minor version behind the
 pin, an accepted skew). amd64 is a no-op: the copied toolchain *is* native
 there. The native install downloads the pinned stable + clippy + rustfmt +
 `wasm32-unknown-unknown` and the pinned nightly, same set as amd64, so the
-three arches ship the same toolchain surface. Since 2026-10-13 `prune-host-payload.sh`
+three arches ship the same toolchain surface. Now `prune-host-payload.sh`
 empties the foreign toolchain in `artifact-source`, before the COPY, so the 745 MB
 x86_64 layer no longer ships only to be deleted; this function then installs over
 an empty tree ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)).
@@ -901,7 +898,7 @@ an empty tree ([why](artifact-copy-completeness.md#the-host-payload-stays-with-t
 **Guards.** `check_rust_toolchain` in `smoke-runtime-image.sh` executes
 `rustc --version` in the shipped image, requires the `RUST_VERSION` pin, reads
 the active toolchain's host triple (`rustup show active-toolchain`) and requires
-`cargo-cbuild` — it fails on the 2026-09-01 image
+`cargo-cbuild` — it fails on the affected image
 (`tests/test-runtime-image-gates.sh`). The same class applies to any *host*
 tree copied from artifact-source: `/opt/flutter` ships bare from the amd64 sdk
 stage, and `bootstrap_flutter_sdk` (`setup-package-image.sh`) caches the
@@ -919,7 +916,7 @@ docs/artifact-copy-completeness.md#the-shipped-trees-must-carry-the-images-own-a
 **Symptom.** A `Dockerfile.package` / `Dockerfile.torch` RUN ends with
 `did not complete successfully: exit code: N` and the last line of output is an
 ordinary progress line. Nothing names a command, a line, or a reason. Seen
-twice in the 2026-09-03 18:13 run: the arm64 package stage (`exit code: 127`,
+twice in one run: the arm64 package stage (`exit code: 127`,
 last line `Keeping existing /usr/local/cargo/bin/rustup`) and the amd64 torch
 stage (`exit code: 1`, last line `Checked 1 package in 2ms`).
 
@@ -1061,12 +1058,12 @@ checkable convergence of (1) and (2): the map is well-formed
 (`SONAME<TAB>package`, `*` family keys allowed), no soname maps to two different
 packages, and every versioned runtime lib package hardcoded in the baseline
 appears as a mapping target. `KNOWN_UNMAPPED` is a **ratchet**, not an excuse
-list — it records the divergence that already existed on 2026-08-24, because
+list — it records the divergence that already existed, because
 inventing map entries would mean inventing sonames, and it fails in both
 directions so the list can only shrink honestly. Truth (3) stays out of a static
 test's reach; that is stated rather than papered over. ONNX Runtime is denied in
 code (`ort_is_denied_soname`, `ort-runtime-gate.sh`), so a missing or edited map
-cannot reopen the 2026-08-27 path, where the guess pulled a distro
+cannot reopen the path where the guess pulled a distro
 `libonnxruntime1.x`.
 
 ### The NVIDIA apt keyring 404s on `ubunturesolute`
@@ -1193,29 +1190,27 @@ the loader has unloaded it by then, so LSan names no module and a module suppres
 (BeschleunigerBallett 712ed01d, its `run-ctest.sh --virtual-display`; run 44784592908 passed 899 of 899 on that
 runner with no leak). A suppression of the loader frame (`leak:setup_loader_term_phys_devs`, ef6503a3) removes
 only the direct block: the threads' blocks it holds are still reported as indirect leaks (run 44770349057).
-The hub's `ctest-run.sh` and `cargo_test.sh` now set that default where no GPU device node exists (CON284,
-[`ctest-run.sh`](shared-script-libraries.md#ctest-runsh--run-a-cmake-projects-test-suite-in-a-container)).
+The hub's `ctest-run.sh` and `cargo_test.sh` now set that default where no GPU device node exists ([`ctest-run.sh`](shared-script-libraries.md#ctest-runsh--run-a-cmake-projects-test-suite-in-a-container)).
 
 ### A Linux AMD package returns fewer, drifting detections on MIGraphX
 
 **Symptom.** `compare_detector_parity.py` fails with `detection counts differ`; the MIGraphX run's top score is
 far below the CPU's, and a second run in the same session gives other numbers again. `migraphx-driver verify`
-and the MIGraphX Python binding give correct, repeatable results for the same model. Seen 2026-11-04 on an
+and the MIGraphX Python binding give correct, repeatable results for the same model. Seen on an
 RX 9070 XT with ORT v1.31.0 and MIGraphX 2.18.0.
 
 **Cause.** ORT's MIGraphX provider binds a partition output whose MIGraphX shape is a strided view onto ORT's
 dense buffer (BACKLOG CON225). It needs a partition that ends in a `Slice`/`Reshape` view, which this model
 gets because the EP leaves `GridSample` on the CPU.
 
-**Fix.** The EP patches `003-migraphx-gridsample.patch` and `004-migraphx-refuse-nonstandard-output.patch`
-(CON225), in the rocm image since its 2026-11-05 media build and proven on 2026-11-07: every Linux AMD package
+**Fix.** The EP patches `003-migraphx-gridsample.patch` and `004-migraphx-refuse-nonstandard-output.patch`, in the rocm image since its media build and proven: every Linux AMD package
 built on that image passes `compare_detector_parity.py` on the RX 9070 XT. Before blaming the provider, put `/opt/rocm/core-10.1/lib` and `extras-10/lib`
 on the loader path: a missing `libmigraphx_c.so.3` fails at provider load, not with wrong numbers.
 
 ### A chain passes every gate and then stops at `image-acceptance: commit the hub tooling before creating an acceptance receipt`
 
 **Symptom.** The runtime lane's smoke reports `0 failure(s)`, the candidate index is pushed, and the run ends
-with that one line and `runtime stage failed`; the public tag does not move. Seen 2026-11-08 on a rocm chain
+with that one line and `runtime stage failed`; the public tag does not move. Seen on a rocm chain
 that had run three hours.
 
 **Cause.** The acceptance receipt records the clean hub SHA the image was accepted with, so
@@ -1231,7 +1226,7 @@ checkout or worktree while a chain runs here.
 ### A media artifact is built and verified, and the merged image does not carry it
 
 **Symptom.** A new output of a `Dockerfile.media` fan-out branch (first seen with the plugin MIGraphX EP,
-`/usr/local/lib/onnxruntime-ep-amdgpu`, 2026-11-07) passes its own `verify-media-artifacts.sh` stage, the
+`/usr/local/lib/onnxruntime-ep-amdgpu`) passes its own `verify-media-artifacts.sh` stage, the
 media stage goes green, and the pinned media image has no such directory. The chain then finds out hours
 later, in the wrapper's runtime gate, or not at all when the path is only `observe`d.
 
@@ -1264,7 +1259,7 @@ execution does not prove the installed DEB wrapper or AppRun target.
 
 **Symptom.** OmniAccelerANT's `profile-gpu-packages.sh` passes the tarball and the DEB, then stops without
 a message after the AppImage's CPU profile; its `appimage/gpu-profile_*.json` is 0 bytes and `timeout`
-returned 124. Seen 2026-11-07 on an RX 9070 XT (ROCm 10.1, MIGraphX 2.18.0) with bytes identical to the DEB's.
+returned 124. Seen on an RX 9070 XT (ROCm 10.1, MIGraphX 2.18.0) with bytes identical to the DEB's.
 
 **Cause.** comgr keys its kernel cache (`~/.cache/comgr`) on `TMPDIR`, and the AppImage lane launches with a
 fresh `TMPDIR` for its isolated extraction, so every AppImage run compiles the detector's kernels again.
@@ -1278,8 +1273,7 @@ that wants the cache has to keep `TMPDIR` stable between runs; the isolation sta
 
 **Symptom.** A process dies with SIGSEGV where a library should have reported an error. The
 backtrace runs `pthread_once` → `_Unwind_Resume` (GCC's `libgcc_s`) → `__gcc_personality_v0`
-→ `__libunwind_Unwind_GetLanguageSpecificData` (`libunwind.so.8`) → address 0. Seen
-2026-10-01 in `nvinfer`, whose TensorRT engine build threw inside `std::call_once`.
+→ `__libunwind_Unwind_GetLanguageSpecificData` (`libunwind.so.8`) → address 0. Seen in `nvinfer`, whose TensorRT engine build threw inside `std::call_once`.
 
 **Cause.** Two unwinders in one process. `libunwind.so.8` exports the `_Unwind_*` symbols
 too, and it was ahead of `libgcc_s.so.1` in the lookup scope: `libgstreamer-1.0` and
@@ -1292,12 +1286,12 @@ throws and catches: it crashes when `libunwind.so.8` is loaded first (also when
 
 **Fix.** GStreamer core and libcamera build without libunwind
 (`-Dgstreamer:libunwind=disabled`, libcamera's `-Dlibunwind=disabled`), in every variant (owner
-decision 2026-10-01: everywhere, not only where DeepStream runs). Their backtraces fall back
+decision: everywhere, not only where DeepStream runs). Their backtraces fall back
 to glibc's `backtrace()`. Both halves are measured:
 
 - **GStreamer.** GStreamer 1.29.2 core rebuilt that way: the same `nvinfer` failure reports
   TensorRT's error and an element error instead of a segfault.
-- **libcamera** (2026-10-01, `build-libcamera.sh` run twice in a container FROM the published
+- **libcamera** (`build-libcamera.sh` run twice in a container FROM the published
   `:latest` amd64, v0.7.2, GCC 16.2). Without the flag meson finds `libunwind 1.8.3` and
   `libcamera-base.so.0.7.2` NEEDs `libunwind.so.8`; a C host that `dlopen()`s it first (either
   `RTLD_GLOBAL` or `RTLD_LOCAL`) and then a C++ library whose `std::call_once` throws dies with
@@ -1305,8 +1299,7 @@ to glibc's `backtrace()`. Both halves are measured:
   is caught. A C++ executable that loads it later passes either way: its own `libgcc_s` is
   already first.
 
-What else in the image needs `libunwind.so.8` (readelf over every ELF, all three arches,
-2026-10-01): under `/opt` and `/usr/local` only those two libraries, directly or through them.
+What else in the image needs `libunwind.so.8` (readelf over every ELF, all three arches): under `/opt` and `/usr/local` only those two libraries, directly or through them.
 Outside it, distro packages only: `Xvfb` (amd64, arm64) and gperftools' `libprofiler` and
 `libtcmalloc*` (amd64). Those are Ubuntu's builds; a C host that preloads `libprofiler` brings the
 hazard back. The runtime smoke's `check_no_libunwind_closure` fails any shipped file under `/opt`
@@ -1389,13 +1382,13 @@ arm64 in BeschleunigerBallett run 36746313937; amd64 passes.
 **Cause.** Mesa 26.0.8's lavapipe compiles its BVH radix sort (`lvp_acceleration_structure.c`,
 `subgroup_size_log2 = 3`) for 8-lane subgroups. llvmpipe's subgroup is its vector width / 32:
 256 bits (8 lanes) on AVX2, but 128 (4 lanes) on arm64 NEON and on riscv64. The scatter then
-writes through garbage addresses. Measured 2026-10-01 with `vulkaninfo` in the published
+writes through garbage addresses. Measured with `vulkaninfo` in the published
 `:latest`: `subgroupSize` 8 on amd64, 4 on arm64 and riscv64, and 8 on all three with
 `LP_NATIVE_VECTOR_WIDTH=256`.
 
-**Fix.** The package image sets `ENV LP_NATIVE_VECTOR_WIDTH=256` on every arch (CON44), and the
+**Fix.** The package image sets `ENV LP_NATIVE_VECTOR_WIDTH=256` on every arch, and the
 runtime smoke's `check_lavapipe_subgroup` fails an image whose variable or lavapipe subgroup is
-anything else. Retire both once the image's Mesa carries upstream ebcfbe60 (2026-08-22), which
+anything else. Retire both once the image's Mesa carries upstream ebcfbe60, which
 deletes that sort.
 
 ### llvmpipe segfaults at one vector width on a shader cache another width wrote
@@ -1417,8 +1410,7 @@ or none (`MESA_SHADER_CACHE_DISABLE=true`). Either ended the crash. Beschleunige
 ### `tree-arch: /usr/local/lib/onnxruntime-cpu ships 107 EM164 object(s)` on arm64
 
 **Symptom.** The nvidia runtime-image smoke fails arm64 with one row, `e.g.
-…/onnxruntime-cpu/lib/hexagon-v66/unsigned/libCalculator_skel.so`, after every build gate passed
-(2026-11-06). amd64 is green: QNN is arm64-only.
+…/onnxruntime-cpu/lib/hexagon-v66/unsigned/libCalculator_skel.so`, after every build gate passed. amd64 is green: QNN is arm64-only.
 
 **Cause.** The QNN EP stages the HTP backend's Hexagon skeletons (QDSP6, ELF machine 164) beside
 the backend libraries, and the tree-arch scanner read them as builder-arch objects.
@@ -1434,7 +1426,7 @@ nvidia-container-toolkit injects on a GPU host; the five are recorded per arch i
 **Symptom.** The arm64 package stage dies in `setup-package-image.sh` with
 `qemu: uncaught target signal 6 (Aborted) - core dumped` and
 `install-rust.sh: line 82: … Aborted (core dumped) rustup component add rustfmt`, right after
-`info: downloading component rustfmt`; the same step passed in the three runs before (2026-11-06).
+`info: downloading component rustfmt`; the same step passed in the three runs before.
 
 **Cause.** rustup downloads and unpacks on several threads, and a qemu-user process can abort
 mid-download; nothing in the image or the pins changed between the green and the red run.
@@ -1450,7 +1442,7 @@ nothing and exits 134; stderr shows `qemu: uncaught target signal 5 (Trace/break
 - core dumped`. The package stage's Chrome check fails this way when it builds arm64 under QEMU.
 
 **Cause.** Chrome forks its renderers from a zygote, and the forked children die under
-qemu-user. Measured 2026-10-01 with Chrome for Testing 154: `--no-zygote` renders the page in
+qemu-user. Measured with Chrome for Testing 154: `--no-zygote` renders the page in
 21 s.
 
 **Fix.** Start Chrome through `/usr/local/bin/chrome` (`$CHROME_EXECUTABLE`), which passes
@@ -1463,7 +1455,7 @@ qemu-user. Measured 2026-10-01 with Chrome for Testing 154: `--no-zygote` render
 sandbox! If you are running on Ubuntu 23.10+ …`, exit 134, as uid 1001 in a container.
 
 **Cause.** The renderer sandbox needs user namespaces or a setuid-root helper. The image ships
-no setuid helper, and the host decides about user namespaces. Measured 2026-10-01: the bare
+no setuid helper, and the host decides about user namespaces. Measured: the bare
 binary started on amd64 under Rancher Desktop and died this way on arm64 under qemu-user.
 
 **Fix.** The same wrapper passes `--no-sandbox`:
@@ -1477,7 +1469,7 @@ instruction 0x7ee1b800`, and the tombstone ends in `libndk_translation.so`
 `DecodeSimdScalarTwoRegMisc`.
 
 **Cause.** API 30's ARM translator (`ndk_translation` 0.2.2) lacks some ARMv8.0 instructions;
-`0x7ee1b800` is scalar `FCVTZU`. Seen 2026-10-01 with OmniAccelerANT's release APK.
+`0x7ee1b800` is scalar `FCVTZU`. Seen with OmniAccelerANT's release APK.
 
 **Fix.** An API 35 system image, whose translator runs the same APK. The image pins it:
 [`consumer-image-contract.md`](consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm).
@@ -1493,18 +1485,18 @@ the amd64 image then loses Vulkan, both in CMake and in the loader
 sets `VULKAN_SDK` to `$(readlink -f <its dir>)/$(uname -m)`, so in the amd64 image every
 variable derived from it names `/opt/vulkan/<version>/x86_64`: `VULKAN_SDK`,
 `VK_ADD_LAYER_PATH`, `PATH`, `LD_LIBRARY_PATH`, `PKG_CONFIG_PATH`, `CMAKE_PREFIX_PATH`.
-Measured 2026-10-01 in the published `:latest` amd64 child; with `--entrypoint bash` the
+Measured in the published `:latest` amd64 child; with `--entrypoint bash` the
 image ENV's `/opt/vulkan/active` survives. Under `QEMU_LD_PREFIX` a riscv64 process re-roots
 an absolute path into the riscv64 sysroot, which has no `x86_64` dir, so it falls through to
 the amd64 files. `/opt/vulkan/active` exists in both and names each one's own SDK.
 
 **Fix.** `vulkan_env_prefer_active_link` (`01-core/vulkan-env.sh`) rewrites every component
 under the link's target back to `<root>/active`, without duplicates; `vulkan_env_source` and
-the entrypoint call it (CON48). Native runs are unchanged, since the link resolves to the same
+the entrypoint call it. Native runs are unchanged, since the link resolves to the same
 dir. The runtime smoke's boot probe fails an image that still prints a `/opt/vulkan/<version>/`
 component (`vkarch=`), and requires `VK_ADD_LAYER_PATH` (`vkadd=yes`) as its proof that the
-entrypoint sourced `setup-env.sh`. The `:latest` of 2026-10-03 carries the fix: after its
-entrypoint every Vulkan variable names `/opt/vulkan/active` (checked 2026-10-06), so
+entrypoint sourced `setup-env.sh`. The current `:latest` carries the fix: after its
+entrypoint every Vulkan variable names `/opt/vulkan/active` (checked), so
 `riscv64_cross_env` no longer sets `VULKAN_SDK` and `VK_ADD_LAYER_PATH` itself.
 
 ### A lane's `ARCH` arrives as `x86_64`
@@ -1516,7 +1508,7 @@ entrypoint every Vulkan variable names `/opt/vulkan/active` (checked 2026-10-06)
 is `ARCH="$(uname -m)"`. An `ARCH` already in the environment stays exported with the new value.
 
 **Fix.** `vulkan_env_source_script` and the entrypoint put the caller's `ARCH` back after
-sourcing, or unset it when the caller had none (CON133, 2026-10-21; lands with the next image).
+sourcing, or unset it when the caller had none (CON133; lands with the next image).
 
 ### A command dies with `Illegal instruction` on amd64
 
@@ -1524,7 +1516,7 @@ sourcing, or unset it when the caller had none (CON133, 2026-10-21; lands with t
 `Illegal instruction` (SIGILL, exit 132) on one machine and runs on another. Through the entrypoint
 the message is `this image is built for x86-64-v3 (AVX2, FMA, BMI2) and this CPU does not provide it`.
 
-**Cause.** The image is compiled for `x86-64-v3` (CON264). The CPU lacks AVX2, FMA or BMI2: Intel
+**Cause.** The image is compiled for `x86-64-v3`. The CPU lacks AVX2, FMA or BMI2: Intel
 before Haswell, AMD before Excavator, older Celeron, Pentium and Atom parts, or an emulator without
 AVX2.
 
@@ -1615,11 +1607,11 @@ neither compiler reuse nor image/GPU acceptance.
 
 **Cause.** The android tag exists only in containerd's store, which BuildKit's OCI worker cannot see. nerdctl maps every `oci-layout://` context onto one store id (`parent-image-key`), so a second one beside `runtime_package` makes one of them unresolvable. Rootless nerdctl refuses `cp` from a stopped container.
 
-**Fix.** `runtime_wheels_context_dir` extracts `/opt/wheels` with `nerdctl export | tar` into a directory context. The context keeps the stage name `runtime_wheels`; a digest-pinned image reference as its key reaches the registry resolver and fails with `<repo>@sha256:...: not found`. Never pass two `oci-layout://` contexts to one nerdctl build. Since 2026-09-24 `RUNTIME_WHEELS_SOURCE=export` is the other way: its own export build reads the android OCI layout (the only `oci-layout://` context of that build), after proving it is the same image ([both deliveries](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+**Fix.** `runtime_wheels_context_dir` extracts `/opt/wheels` with `nerdctl export | tar` into a directory context. The context keeps the stage name `runtime_wheels`; a digest-pinned image reference as its key reaches the registry resolver and fails with `<repo>@sha256:...: not found`. Never pass two `oci-layout://` contexts to one nerdctl build. Now `RUNTIME_WHEELS_SOURCE=export` is the other way: its own export build reads the android OCI layout (the only `oci-layout://` context of that build), after proving it is the same image ([both deliveries](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
 
 ### The torch RUN idles for minutes before `uv venv`
 
-**Symptom.** The wrapper's torch RUN (the one that mounts `wheels-source`) writes nothing for minutes. The first `/opt/venv` file is dated 161 / 565 / 661 s (amd64 / arm64 / riscv64) after the `COPY setup-torch-venv.sh` layer (2026-09-22 lane), where the day before it was 96 / 1 / 2 s with the same scripts.
+**Symptom.** The wrapper's torch RUN (the one that mounts `wheels-source`) writes nothing for minutes. The first `/opt/venv` file is dated 161 / 565 / 661 s (amd64 / arm64 / riscv64) after the `COPY setup-torch-venv.sh` layer, where the lane the day before was 96 / 1 / 2 s with the same scripts.
 
 **Cause.** Likely, not proven: to bind-mount `/opt/wheels` (about 0.1 GB), BuildKit must hold and checksum the whole android snapshot (about 12.7 GB in 96 layers). When a prune or GC evicted that snapshot after the package build, the wrapper pulls and extracts it again first. A lock on the `sharing=locked` apt cache mounts would look the same from inside the RUN.
 
@@ -1637,7 +1629,7 @@ neither compiler reuse nor image/GPU acceptance.
 
 **Cause.** Export mode refuses anything that would change where the wheels come from, or mount bytes it did not seal. In order: a typo; a `--no-push` artifact layout that is not the image image mode would mount, which is every `--no-push` chain whose android tag is published (every default or variant one on the amd64 cross host): such a chain threads no pin, so the lane names the registry's digest (`<ref>` is `<repo>@sha256:...`) while the layout holds this run's android; a directory artifact with no digest to compare; an android image without a wheelhouse; a staged directory changed or removed between the export and the wrapper; a `--wrapper-dockerfile` without the export stage.
 
-**Fix.** `RUNTIME_WHEELS_SOURCE=image` is the pre-2026-09-24 delivery and needs none of these. Nothing falls back on its own. For a digest mismatch, use it too: rebuilding android in the same run is exactly the published-tag case above. Never re-export the layout from the ref the error names, because the package build copies from that layout and would switch to the published android too ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+**Fix.** `RUNTIME_WHEELS_SOURCE=image` is the older delivery and needs none of these. Nothing falls back on its own. For a digest mismatch, use it too: rebuilding android in the same run is exactly the published-tag case above. Never re-export the layout from the ref the error names, because the package build copies from that layout and would switch to the published android too ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
 
 ### A GPU venv ships two onnxruntime distributions
 
@@ -1645,7 +1637,7 @@ neither compiler reuse nor image/GPU acceptance.
 
 **Cause.** `/opt/wheels` is a bind mount, read-only by default, and the variant prune's `rm -f ... || true` swallowed the error.
 
-**Fix.** `Dockerfile.torch` mounts it `rw` (BuildKit discards the writes after the RUN) and the prune has no `|| true`. CPU images never showed this because they carry no `_gpu` wheel. Since 2026-09-23 the ORT census at the end of `install_project_environment` fails the torch stage on two owners, before any smoke runs.
+**Fix.** `Dockerfile.torch` mounts it `rw` (BuildKit discards the writes after the RUN) and the prune has no `|| true`. CPU images never showed this because they carry no `_gpu` wheel. Now the ORT census at the end of `install_project_environment` fails the torch stage on two owners, before any smoke runs.
 
 ### The torch stage fails with `ORT-CENSUS FAIL`
 
@@ -1690,7 +1682,7 @@ Known filesystem, ZIP and metadata errors become `ORT-CENSUS FAIL` findings. Une
 - Linux OpenCV after cmake: `configure log: ... DNN: Downloading ONNX Runtime`, `ONNXRT_ROOT_DIR=...3rdparty/onnxruntime...`, or `no 'ONNX Runtime: YES (ver X)'`; before cmake, `OpenCV must build against the chain ONNX Runtime at /usr/local/lib/onnxruntime-cpu`.
 - Linux apt or loader: `FAIL: this apt install would pull a distro ONNX Runtime`, `FAIL: a distro ONNX Runtime is installed beside the chain build`, `FAIL: a loader path reaches an ONNX Runtime that is not the chain build`.
 
-**Cause.** A consumer compiled, linked, fetched or loaded an ORT that is not the chain build. An upstream bump that re-enabled a download is the usual source. The STAMP case means the consumer's layer predates the build gate or ran against another ORT build. On Linux, Ubuntu's `gstreamer1.0-plugins-bad` depends on `libonnxruntime1.x`, which is how apt pulled a distro ORT on 2026-08-27 (12 packages, 62.9 MB).
+**Cause.** A consumer compiled, linked, fetched or loaded an ORT that is not the chain build. An upstream bump that re-enabled a download is the usual source. The STAMP case means the consumer's layer predates the build gate or ran against another ORT build. On Linux, Ubuntu's `gstreamer1.0-plugins-bad` depends on `libonnxruntime1.x`, which is how apt once pulled a distro ORT (12 packages, 62.9 MB).
 
 **Fix.** Remove the source, never loosen the gate: restore the pre-set, `ORT_HOME` or fetch block the consumer lost; drop the package that drags a distro ORT in; replace a stray copy with a link to the chain file. For STAMP, rebuild that consumer's stage. Which gate sits where, and what each message means: [`onnxruntime-single-source.md` § Failure messages](onnxruntime-single-source.md#failure-messages).
 
@@ -1846,7 +1838,7 @@ separate from the passing six-compiler check; see
 
 **Symptom.** A `-fsanitize=address` build in the arm64 or riscv64 image stops on that
 header (abseil's `dynamic_annotations.h` includes it). Past it, the link cannot find
-`libasan`/`libubsan`. The same build passes in the amd64 image. Since 2026-09-23 the
+`libasan`/`libubsan`. The same build passes in the amd64 image. Now the
 chain stops earlier instead, with one of `libsanitizer installed no headers/libasan
 for <triplet>` (compiler stage), `ERROR: /opt/gcc-16.2.0 lacks the sanitizer
 runtime: ...` (android swap) or `COMPILER FAIL [gcc-sanitizers]` (wrapper smoke).
@@ -1890,7 +1882,7 @@ to hooks. The pre-push hook ran the mutation gate, whose fixtures call
 gitdir instead of the temp one. For a gitdir whose path does not end in `/.git` —
 every submodule's `.git/modules/<name>` — git guesses "bare" and writes
 `core.bare = true`. The pre-commit hook already cleared these variables; pre-push did
-not. Seen 2026-09-22 on this repo checked out as a submodule: the config changed
+not. Seen on this repo checked out as a submodule: the config changed
 mid-push, while the branches and the index stayed untouched.
 
 **Fix.** `git config --file <gitdir>/config core.bare false`, where `<gitdir>` is the
@@ -1917,7 +1909,7 @@ through the image; see
 
 **Symptom.** A `cargo install --target riscv64gc-unknown-linux-gnu` of wasm-pack dies
 at the link: `riscv64-linux-gnu-ld.bfd: cannot find -lbz2`, after `skipping
-incompatible /usr/lib/x86_64-linux-gnu/libbz2.so`. Reproduced in the 2026-09-22
+incompatible /usr/lib/x86_64-linux-gnu/libbz2.so`. Reproduced in the
 probe for the cross-built web-lane tools; `lzma-sys` fails the same way.
 
 **Cause.** `setup_linux_cross_env` exports `PKG_CONFIG_ALLOW_CROSS=1`. The build
@@ -1959,9 +1951,9 @@ not daemon health, cache performance or application inference.
 ### HailoRT's configure is slow while the cache looks healthy
 
 **Symptom.** arm64's Hailo `RUN` spends most of its time before CMake generates
-(384 s of 595 s in the 2026-09-22 lane), yet every compile the cache counts is a
+(384 s of 595 s in one lane), yet every compile the cache counts is a
 hit. The nested `external/protobuf-build/CMakeCache.txt` has no
-`CMAKE_CXX_COMPILER_LAUNCHER`. Since 2026-09-24 a build can stop instead, with
+`CMAKE_CXX_COMPILER_LAUNCHER`. Now a build can stop instead, with
 `[hailo] ERROR: the nested build compiled N objects and the cache saw R requests`
 or `... no longer spawns its nested build through 'env -i HOME=$ENV{HOME} ...'`.
 
@@ -1980,8 +1972,7 @@ build, whatever the resolver decides. Two shapes seen while fixing it:
 
 **Fix.** `HAILO_NESTED_CACHE=carry`, the default, carries the cache environment
 and the parent's own `sccache` into that build, and its gate stops a `carry`
-build the cache did not reach. `HAILO_NESTED_CACHE=off` is the build as it was
-before 2026-09-24. Run the probe in a fresh container, or give each user its own
+build the cache did not reach. `HAILO_NESTED_CACHE=off` is the pre-carry build. Run the probe in a fresh container, or give each user its own
 `SCCACHE_ERROR_LOG`.
 [The carrier and its gate](hailo-support.md#the-nested-build-cache-and-pyhailort-two-switches).
 
@@ -2002,7 +1993,7 @@ never edit the checksum to match what came back.
 ### Cerbero: a fetch hangs for hours on a stalled mirror
 
 The amd64 android stage of the nvidia chain sat at `[(55/88 @ 63%) mpg123 -> fetch]` for 80
-minutes on 2026-11-05 while the arm64 lane finished the same step. Inside the container one
+minutes while the arm64 lane finished the same step. Inside the container one
 `curl` to `download.sourceforge.net` held an open socket with 225 KB of a 1 MB tarball and no
 further byte. Cerbero's curl line has `--connect-timeout 20` and `--retry 2` but no stall
 timeout, so a mirror that stops sending never fails and nothing retries or falls over to the
@@ -2017,7 +2008,7 @@ cerbero's own retry and mirror list then handle. A hung fetch in a running build
 ### Cerbero: a checksum fails once
 
 **Symptom.** One arch's `android-gstreamer` stops at `Recipe '<name>' failed at the build step 'fetch'`
-with a wrong checksum, while the other arches fetched the same file. On 2026-10-27 riscv64 got
+with a wrong checksum, while the other arches fetched the same file. Once, riscv64 got
 `41516c51…` for `sqlite-amalgamation-3490100.zip`. Fetched again by hand, the file had the recipe's
 checksum, with and without Cerbero's user agent.
 
@@ -2032,7 +2023,7 @@ fails all three tries; see the spandsp entry above for that case.
 ### `sccache-evict.service` fails with `sort: write failed: 'standard output': Broken pipe`
 
 **Symptom.** The hourly size cap fails after about two minutes, `journalctl -t sccache-evict` shows no
-`deleted … objects` line, and the bucket stays over `CAP_GB` and keeps growing (2026-11-04, the first time the
+`deleted … objects` line, and the bucket stays over `CAP_GB` and keeps growing (the first time the
 bucket passed 100 GiB).
 
 **Cause.** The `awk` that picks the objects left with `exit` once it had enough. `sort` then died of SIGPIPE, and
@@ -2061,7 +2052,7 @@ or `journalctl` failed.
 
 **Symptom.** A CMake step prints `-- Using ccache: /usr/bin/ccache` while the log says
 `[CACHE] CMAKE_C_COMPILER_LAUNCHER=/opt/scripts/core/sccache-launcher.sh`, and the step's
-`sccache-stats|` line counts far fewer requests than it compiled. Since 2026-10-26 the build
+`sccache-stats|` line counts far fewer requests than it compiled. Now the build
 stops instead: `ERROR: [CACHE] <build dir>: CMAKE_CXX_COMPILER_LAUNCHER is /usr/bin/ccache, not
 /opt/scripts/core/sccache-launcher.sh; a subproject replaced the compiler cache`.
 
@@ -2099,7 +2090,7 @@ Error: @2,13: Unrecognized "version" field
 ```
 
 **Cause.** BeschleunigerBallett's `CMakePresets.json` is `"version": 10`, which CMake reads
-from 4.1 on; the host's CMake is older (3.29 on the dev box, 2026-10-19).
+from 4.1 on; the host's CMake is older (3.29 on the dev box).
 
 **Fix.** Configure in the family image, whose CMake is the `versions.env` pin, or on Windows
 through the repository's `Build-Windows-Container.ps1`. The presets themselves can still be

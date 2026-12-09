@@ -72,9 +72,9 @@ authenticate the source or establish workflow acceptance. See
 ## Torch stage: `verify_ort_profile.py is missing ... check out the hub submodule before building`
 
 **Symptom.** `uv sync` of the app fails in `Dockerfile.torch` with that message from OrchestrANT's
-`setup.py` (2026-11-24, Windows amd64).
+`setup.py` (Windows amd64).
 
-**Cause.** Since OrchestrANT `3abd84e` (hub CON288/CON289) its build copies hub modules from
+**Cause.** Since OrchestrANT `3abd84e` its build copies hub modules from
 `third_party/ANTfrastructure`; the torch stage cloned the app without submodules.
 
 **Fix.** `New-TorchAppCheckout` runs `submodule update --init --depth 1 third_party/ANTfrastructure`
@@ -83,7 +83,7 @@ lane's `fetch_app_tree` (`assemble-torch-app.sh`) clones the same way.
 
 ## Local Docker-loaded GPU image does not resolve by repository@digest
 
-**Symptom.** The 2026-11-14 GPU4 image is loaded and visible under its local tag,
+**Symptom.** The GPU4 image is loaded and visible under its local tag,
 but `nerdctl run` or `image inspect` on its reported repository@manifest fails
 resolution. Inspection of its config ID as an image selector also fails.
 
@@ -124,7 +124,7 @@ remain required. The next build still needs fresh unchanged 180-GiB admission. S
 
 ## MIGraphX install refused: Repeated normalized install path
 
-The ordinary ROCm GPU3 run on 2026-11-14 completed all rocMLIR and MIGraphX
+The ordinary ROCm GPU3 run completed all rocMLIR and MIGraphX
 backend build targets, installed them, then failed `stage-backend-install.py`
 with `MIGraphX install refused: Repeated normalized install path`. CMake can
 record one exact installed filename more than once; that is not a second payload.
@@ -164,7 +164,7 @@ requires a new complete source proof and never changes a running producer.
 
 When the own source Clang reports `Unknown command line argument
 '-amdgpu-internalize-symbols'` at the first MIGraphX HIP object, inspect its
-`llvm-config --targets-built`. The ordinary build on 2026-11-14 had only the
+`llvm-config --targets-built`. The ordinary build had only the
 three CPU backends. Native LLVM must include AMDGPU; preserve the own pinned
 compiler and rebuild/qualify the compiler, SDK and GPU stages. The required
 [early HIP check](linux-accelerator-images.md#early-hip-device-compiler-check)
@@ -245,7 +245,7 @@ the test, narrow the gate or change global Git configuration.
 The older activity sampler added every row containing cache hits or writes,
 including hit percentages, timing averages, error counts and per-language
 subtotals. A falling hit percentage could outweigh a successful cacheable miss
-and report no activity. The isolated 2026-11-13 base probe retained four actual
+and report no activity. The isolated base probe retained four actual
 compiles, two hits and two misses alongside that contradictory advisory.
 
 Count only aggregate integer executed-request, hit and write rows. Independent
@@ -274,7 +274,7 @@ See [build-cache-tiers.md § The S3 level check](build-cache-tiers.md#the-s3-lev
 
 ## A retained Linux image inspects successfully, but the parser unit says image not available
 
-The retained ROCm image in the 2026-11-12 parser build was inspectable through
+The retained ROCm image in the parser build was inspectable through
 its local tag, RepoDigest and config ID. The RepoDigest and prefixed config-ID
 spellings nevertheless failed at `nerdctl run --pull never` before a container
 started; both failed units and successful cleanup receipts are retained.
@@ -293,7 +293,7 @@ acceptance.
 
 **Cause.** The optional GPU build was skipped, but its pre-created wheel directories
 still produced empty GIL/FT census files. Delivery treated those placeholders as
-evidence of a built prefix. Seen 2026-11-11; the first solve remains failed.
+evidence of a built prefix. The first solve remains failed.
 
 **Fix.** The shared delivery API recognizes only directories and empty top-level
 census files as an unbuilt prefix, without creating a receipt. Payloads, unknown
@@ -305,7 +305,7 @@ describes the boundary; a successful fixture is not final-image acceptance.
 ## A native child returns ECHILD while running under Dart
 
 **Symptom.** A Rust child runner succeeds alone but loses the native child's exit status when
-called through Dart FFI. On 2026-11-11, the actual Dart3.13.7/Rust1.99.1 Linux probe lost all
+called through Dart FFI. The actual Dart3.13.7/Rust1.99.1 Linux probe lost all
 64 statuses; its required-success invocation exited1. A separate failure-control invocation
 reproduced the same64 ECHILD errors. In the final matrix the idle-reaper control retained all64
 statuses, while the active reaper again lost all64. None exercised HIP or a finished app.
@@ -368,7 +368,7 @@ the corrected native CPU detector completed both runs and its per-run operator p
 
 **Symptom.** The native DEIM GPU user unit reached its 900-second RuntimeMax, reported `Result=timeout`
 and `MainPID=0`, but its exact container and detector process continued. Neither detections nor a
-complete profile had been written. Seen 2026-11-11; this failed source probe proves no GPU parity.
+complete profile had been written. This failed source probe proves no GPU parity.
 
 **Cause.** The engine placed its payload outside the nerdctl starter's systemd unit. Terminating
 the starter therefore did not terminate the container, even though the unit was terminal.
@@ -399,7 +399,7 @@ failure is the older published IREE twin. Use the digest acceptance input in
 
 ## ARM64 CTest discovery ends with `LeakSanitizer has encountered a fatal error`
 
-The 2026-11-10 NVIDIA ARM consumer attempt finished its C++ build, then
+The NVIDIA ARM consumer attempt finished its C++ build, then
 `commitTestSuite --gtest_list_tests` listed tests and exited 1 under qemu-user.
 CTest returned 8 before executing tests; its 300-second discovery timeout did not
 expire. The failed receipt and log are retained under
@@ -543,7 +543,7 @@ themselves or a complete preflight result.
 ### QNN query receipts differ between filesystems
 
 `test-qnn-runtime-query.sh` can fail its original 120-case receipt comparison
-while the other QNN assertions pass. In the 2026-11-20 rootless preflight,
+while the other QNN assertions pass. In the rootless preflight,
 40 cases selected `target/lib` instead of the recorded `target/deep` after an
 injected query failure. Both contained matching files, and the fixture inherited
 the filesystem's unsorted enumeration before the production fallback took its
