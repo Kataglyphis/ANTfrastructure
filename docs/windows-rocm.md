@@ -715,7 +715,7 @@ This feature does **not** use ROCm or HIP. For Windows, LiteRT has only the WebG
    - on rocm, the three source-built DLLs from `C:\llm\bazel-bin`;
    - on rocm, the DXC DLLs and licences from `C:\bzl\external\directx_shader_compiler`.
 
-On cpu and nvidia, the Bazel command stays `build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3`, and the ROCm env is not touched.
+On cpu and nvidia, the Bazel command is `build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3`, and the ROCm env is not touched. The rules_rust flag reaches LiteRT-LM's Rust crates in the target configuration only.
 
 **Pins.** Three keys in `linux/scripts/01-core/versions.env`, all tied to `LITERT_LM_VERSION`:
 - `LITERT_LM_WEBGPU_DAWN_SHA256`: the git-LFS oid of `prebuilt/windows_x86_64/webgpu_dawn.dll` at the tag;

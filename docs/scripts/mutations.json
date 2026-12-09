@@ -11982,8 +11982,8 @@
  {
   "id": "mutations.ci-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      - name: Mutation gate,",
-  "replace": "      - name: Mutation gate,",
+  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
+  "replace": "      # Pinned by hash:",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "without pytest and PyYAML the baselines fail unmutated and every entry under them reads vacuous (2026-09-07)"
  },
@@ -38223,6 +38223,22 @@
   "replace": "    '-DUSE_GUIDANCE=OFF'\n",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
   "why": "json_schema answers unsupported on Windows when GenAI builds without llguidance"
+ },
+ {
+  "id": "lib.genai-rust-floor-setter-off",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "if ($genaiRustFloor) { [Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFloor) }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "llguidance's crates ship inside the GenAI DLL, so they take the lane's Rust floor (CON265)"
+ },
+ {
+  "id": "lib.genai-rust-floor-not-restored",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "[Environment]::SetEnvironmentVariable($genaiRustFlagsVar, $genaiRustFlagsBefore)\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "the Rust floor must not leak past the GenAI build into later cargo calls (CON265)"
  },
  {
   "id": "lib.genai-guidance-marker-dropped",
@@ -70680,6 +70696,22 @@
   "why": "the runtime smoke must run the run-path check"
  },
  {
+  "id": "probe.genai-llguidance-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_genai_llguidance_absent \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "the runtime smoke must refuse a shared llguidance in the GenAI install"
+ },
+ {
+  "id": "probe.genai-llguidance-verdict",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  elif [ -n \"${shared}\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "a GenAI install that ships a shared llguidance must go red, since GenAI links it statically"
+ },
+ {
   "id": "ort-chain.genai-run-path-slash",
   "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
   "find": "      *) entry=\"/${entry}\" ;;",
@@ -76066,7 +76098,7 @@
  {
   "id": "python.report-uv-literal-minor",
   "target": "linux/scripts/quality_report_tree.py",
-  "find": "return re.search(r\"^PYTHON_VERSION=(\\d+\\.\\d+)\\.\", f.read(), re.M).group(1)",
+  "find": "return pin.group(1)",
   "replace": "return \"3.14\"",
   "test": "bash linux/scripts/tests/test-python-types.sh",
   "why": "the report's uv count reads the versions.env minor, not a literal"
@@ -76086,5 +76118,50 @@
   "replace": "  [ \"${KATAGLYPHIS_SCCACHE_S3_ENFORCE:-}\" = 0 ] && return 0\n  printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3=off",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a former opt-out that skips the FAIL would let a RUN finish without the level it was given"
+ },
+ {
+  "id": "fuzztest-run.duration-pattern",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "[[ \"${duration}\" =~ ^[0-9]+[smh]$ ]]",
+  "replace": "[[ \"${duration}\" =~ ^[0-9]+[smhd]?$ ]]",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "FuzzTest's --fuzz_for takes s, m or h; a bare number or a day count must stop before a 3-hour build.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.finding-fails",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "--fuzz=\"${target}\" --fuzz_for=\"${duration}\" || failed+=(\"${target}\")",
+  "replace": "--fuzz=\"${target}\" --fuzz_for=\"${duration}\" || true",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "A finding must fail the run, or a release passes the fuzz gate with a crash in it.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.per-target-corpus",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "FUZZTEST_TESTSUITE_IN_DIR=\"${corpus}/${target}\" FUZZTEST_TESTSUITE_OUT_DIR=\"${corpus}/${target}\"",
+  "replace": "FUZZTEST_TESTSUITE_IN_DIR=\"${corpus}\" FUZZTEST_TESTSUITE_OUT_DIR=\"${corpus}\"",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "Targets take different input types; one shared corpus feeds each target the others' inputs.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.minimise",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "    minimize_corpus \"${target}\" \"${corpus}/${target}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "Without minimising, the cached corpus grows with run time instead of coverage.",
+  "timeout": 45
+ },
+ {
+  "id": "fuzztest-run.caller-reproducers-win",
+  "target": "linux/scripts/fuzztest-run.sh",
+  "find": "FUZZTEST_REPRODUCERS_OUT_DIR=\"${FUZZTEST_REPRODUCERS_OUT_DIR:-$(cd \"${reproducers}\" && pwd)}\"",
+  "replace": "FUZZTEST_REPRODUCERS_OUT_DIR=\"$(cd \"${reproducers}\" && pwd)\"",
+  "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
+  "why": "A caller that sets its own reproducer directory must find the finding there.",
+  "timeout": 45
  }
 ]

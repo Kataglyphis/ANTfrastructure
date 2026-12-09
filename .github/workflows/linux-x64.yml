@@ -53,6 +53,9 @@ jobs:
       # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         run: pip install --quiet pyyaml
+      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      - name: Install markdown-it-py (dartdoc-guides' parser)
+        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
       - name: Verify locked compatibility exports
         run: bash linux/scripts/verify-uv-exports.sh
       - name: Check WebDAV downloader types against the pinned client source
@@ -111,6 +114,9 @@ jobs:
         run: pip install --quiet pytest
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         run: pip install --quiet pyyaml
+      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      - name: Install markdown-it-py (dartdoc-guides' parser)
+        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
       - name: Mutation gate, shard ${{ matrix.shard }} of 9
         run: PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD="${{ matrix.shard }}/9" PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh
 

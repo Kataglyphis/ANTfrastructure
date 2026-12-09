@@ -883,7 +883,7 @@ does not report its pin.
 - **gitleaks** (owner decision 2026-11-20, CON222): the secret scan's `GITLEAKS_VERSION` on amd64 and arm64, so
   `lint-secrets.sh` finds it on `PATH` and the gate runs without network. The install fails unless the binary reports
   the pin and finds a GitHub-shaped token it plants at run time. gitleaks publishes no riscv64 build, so the riscv64
-  image ships none and its secret scan still bootstraps online.
+  image ships none, and `lint-secrets.sh` refuses to run there.
 - The pins live in `tool-pins.env`, not `versions.env`: only the torch stage reads them,
   so a lint-tool bump rebuilds the torch stage, never the compiler.
 
@@ -1688,8 +1688,9 @@ the probe resolves it: [`cross-build-verification.md` § E](cross-build-verifica
 
 The text bindings of [`language-ai.md`](language-ai.md) compile against the chain GenAI, never a
 download. On Linux it is `/usr/local/lib/onnxruntime-genai`: `lib/libonnxruntime-genai.so`,
-`lib/libllguidance.so`, `include/ort_genai.h` (C++) and `include/ort_genai_c.h` (C, the Rust
-binding's input). On Windows it is `ONNX_GENAI_ROOT`.
+`include/ort_genai.h` (C++) and `include/ort_genai_c.h` (C, the Rust
+binding's input). llguidance links in statically, so the install has no `libllguidance*`.
+On Windows it is `ONNX_GENAI_ROOT`.
 
 **How it is proven.** Since 2026-10-30 the media stage's `onnxruntime-genai` artifact check fails
 without the library or either header, and the producer stops when a header is missing

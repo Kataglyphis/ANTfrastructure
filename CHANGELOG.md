@@ -23,7 +23,12 @@
 ## 2026-12-09 — The DL3022 ignore for the engine store COPY (develop red, preflight)
 
 - `linux/Dockerfile.package` puts `# hadolint ignore=DL3022` above the `FLUTTER_ENGINE_FROM` COPY: the stage is an ARG, which hadolint cannot resolve (its default, `flutter-engine-none`, is defined above). A comment only, so the build is unchanged; `dockerfile-lint` passes.
-- The reviewed-bytes pin for `linux/Dockerfile.package` in `linux/scripts/local-proof/gpu_source_profile.py` is not updated here: the owner reviews that census value.
+- The reviewed-bytes pin for `linux/Dockerfile.package` in `linux/scripts/local-proof/gpu_source_profile.py` follows the change; the owner approved the new value on 2026-12-09.
+
+## 2026-12-09 — The reviewed hash of `Dockerfile.package` follows the Android add-on (CON342)
+
+- `Dockerfile.package` lost its Android block when the stack moved to `:latest-android`. The reviewed-bytes table in
+  `gpu_source_profile.py` takes the new hash, so `test-gpu-source-profile.sh` is green on develop again.
 
 ## 2026-12-09 — The preflight and mutation jobs run under the pinned Python (follow-up to #651)
 
@@ -78,9 +83,15 @@
 - The cap of the shared S3 level (`CAP_GB`) goes from 100 to 300 GiB, with the bucket quota at 310 GiB and the layout capacity above it. The VPS has about 130 GB free, so the free-space floor (`MIN_FREE_GB` 25) bounds the bucket before the cap does. Owner step on the VPS: [README § 4](linux/sccache-s3/README.md#4-the-size-cap).
 - The ORT Web probe asks `requestAdapter()` a second time when the first call finds no adapter. A fresh page's first call answers `null`, which sent the host to the CPU. `test-ort-web-loader-chrome.sh` went from 6 of 29 assertions failing to 29 of 29 on the host.
 - `test-header-discovery.sh` pins `LC_ALL=C` (C collation), so its golden receipts hold under any locale (`1d6fd7ebb`).
+- The secret scan without network, per image arch: [`docs/gitleaks-offline-evaluation.md`](docs/gitleaks-offline-evaluation.md) (CON222). riscv64 has no gitleaks and no pinned asset, so `lint-secrets.sh` refuses to run there; the contract line that said it bootstraps online is corrected.
 - The five backend repair pins in `gpu_source_profile.py` match the live bytes, and their production-hash test binds each pin to its file (`c137bb9c6`).
 - `bench-torch-cpu.py` refuses a 1-minute load above 1.0; it was 0.5. Its guard test asserts the ceiling (`2b7c04a41`).
 - `gpu_source_profile_tests.py` drops the `json` import that ruff F401 flagged on develop (`f7df03ece`).
+- The runtime smoke refuses a shared `libllguidance*` in the GenAI install: `check_genai_llguidance_absent` (`check-ort-runtime.sh`) runs after the run-path check, and `test-genai-llguidance-absent.sh` covers it. A chain build proves the shipped install (CON328).
+
+- CON265: GenAI's llguidance crates take the Windows x64 Rust floor (`-C target-cpu=x86-64-v3` through the target-scoped `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`), as gst-plugins-rs does. Not built.
+- CON265: LiteRT-LM's Rust crates take the amd64 floor through rules_rust's `--@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3` in the target configuration (owner decision 2026-12-09). Not built.
+- CON229: the gst-plugins-rs cargo build takes the cache wrapper (`RUSTC_WRAPPER`, `CARGO_INCREMENTAL=0`) with the real clang-cl in CC and CXX, as the other Rust builds do (owner decision 2026-12-09). The cdylibs stay uncached. Not built.
 - `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
 - The validation rule: checks run in the family image or on this host before a GitHub runner is
   awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
@@ -1113,3 +1124,17 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
   twins. The apply had moved only the pyproject copy of `ty`, and `python-static` refused the
   split pair. `test-renovate-annotations.sh` fails any quality dependency that is gated on one
   side only.
+
+## 2026-12-06 — One FuzzTest setup for the C++ consumers
+
+- `cmake/KataglyphisFuzzTest.cmake`: AccelerANTgine and BeschleunigerBallett build FuzzTest, its
+  options (`KATAGLYPHIS_FUZZING_MODE`, `KATAGLYPHIS_RELEASE_TESTS`) and one ctest-registered fuzz
+  suite the same way. Neither abseil workaround (A's header overlay, BB's force-include) is needed at
+  FuzzTest `main` + abseil `20260817.0`; the tree's ASan now goes onto abseil and FuzzTest. Consumers
+  track FuzzTest `main`: `release_2026-06-29` reads an empty `std::vector<uint8_t>` corpus entry past its
+  buffer in fuzzing mode (fixed upstream in `39e5d58`).
+- `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the
+  coverage-guided tree from a kept, minimised corpus (from AccelerANTgine's `ci-fuzz.sh`).
+- `cmake/GTestDiscovery.cmake`: the clang-cl `add_test` fallback set `ENVIRONMENT "PATH=a;b"`, which
+  CMake split at its semicolons, so only the first directory reached the test; it uses
+  `ENVIRONMENT_MODIFICATION` now.

@@ -138,6 +138,38 @@ check_ort_run_paths() {
   echo ""
 }
 
+# GenAI links llguidance in statically, so no libllguidance* may ship in its install.
+_GENAI_INSTALL_ROOT=/usr/local/lib/onnxruntime-genai
+genai_llguidance_probe() {
+  cat <<'SH'
+for root in "$@"; do
+  [ -d "${root}" ] || continue
+  echo "LLGUIDANCE-ROOT ${root}"
+  find "${root}" -name 'libllguidance*' -printf 'LLGUIDANCE-SHARED %p\n' 2>/dev/null
+done
+echo "LLGUIDANCE-PROBE DONE"
+SH
+}
+
+# An image without a GenAI install is a SKIP, as check_genai_binding's is.
+check_genai_llguidance_absent() {
+  # shellcheck disable=SC2034  # _rt_run reads image_tag and target_arch by dynamic scope.
+  local image_tag="$1" target_arch="$2" out shared
+  echo "--- Functional: GenAI install ships no shared llguidance (${target_arch}) ---"
+  out="$(_rt_run bash -lc "$(genai_llguidance_probe)" llguidance-absent "${_GENAI_INSTALL_ROOT}" 2>&1)" || true
+  shared="$(sed -n 's/^LLGUIDANCE-SHARED //p' <<< "${out}")"
+  if ! grep -q '^LLGUIDANCE-PROBE DONE$' <<< "${out}"; then
+    fail "llguidance probe printed no DONE line (${target_arch}): ${out:0:400}"
+  elif [ -n "${shared}" ]; then
+    fail "GenAI install ships an unused llguidance shared library (${target_arch}): ${shared//$'\n'/ }"
+  elif grep -q '^LLGUIDANCE-ROOT ' <<< "${out}"; then
+    pass "GenAI install ships no shared llguidance (${target_arch})"
+  else
+    echo "  SKIP: no GenAI install in this image (${target_arch})"
+  fi
+  echo ""
+}
+
 check_webgpu_factory_phase() {
   # shellcheck disable=SC2034  # _rt_run reads image_tag and target_arch by dynamic scope.
   local image_tag="$1" target_arch="$2" phase="$3" output status expected sentinels
