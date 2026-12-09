@@ -478,9 +478,10 @@ These are paths, not versions, so they are outside the advertised-version-key ga
 
 ## Run it locally first
 
-Owner rule (2026-12-06): every family repository runs its checks in the family
-image on a local host first. GitHub runners queue; they are the fallback. Pulling
-the current `:latest` is always worth it.
+Every check runs in the family image or on this host before a GitHub runner is awaited.
+A runner is the fallback for what neither can run. Pulling the current `:latest` is always
+worth it. Do not wait on a runner before the next local step. The owner decision is in
+[decisions.md](decisions.md).
 
 ```bash
 nerdctl pull --platform linux/amd64 ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest
@@ -495,6 +496,14 @@ nerdctl run --rm --user root -v "$PWD":/workspace -w /workspace \
   `:winamd64` needs a Windows host. Every tag: [Published images](overview.md#published-images-and-tag-hints).
 - Only when GitHub alone has what the check needs (a GPU or OS this host lacks, a
   secret, a Pages deploy) does the GitHub run come first.
+- The local image is only as current as its last pull. Compare `clang --version` in the image
+  with `LLVM_RELEASE` in `versions.env`; a stale image proves a stale toolchain.
+- The preflight and the mutation gate run on this host with the CI job's setup: `pytest` and
+  PyYAML (the image has no pytest), and the packages in the job's `apt-get install` step.
+- The image carries `sccache` at `/usr/local/bin/sccache`; this host has none, so a suite that
+  needs it runs in the image.
+- A local pass is not a runner pass. Name in the report which proof ran here and which is
+  still open on a runner.
 - Under rootless nerdctl, pass `--user root`: the image runs as uid 1001, which cannot
   write a bind-mounted checkout there.
 - For Flutter, set `TAR_OPTIONS=--no-same-owner`; Flutter's SDK unpacks fail on
