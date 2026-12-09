@@ -478,7 +478,7 @@ def flet_release_date(flet_version: str) -> str:
         raise RuntimeError(f"flet-cli {flet_version} has {len(wheels)} py3-none-any wheels, not one")
     with zipfile.ZipFile(io.BytesIO(bv.http_bytes(wheels[0]))) as wheel:
         text = wheel.read("flet_cli/utils/python_versions.py").decode("utf-8")
-    m = re.search(r'^PYTHON_BUILD_RELEASE_DATE = "(\d{8})"$', text, re.M)
+    m = re.search(r'^PYTHON_BUILD_RELEASE_DATE = "(\d{8})"$', text, re.MULTILINE)
     if not m:
         raise RuntimeError(f"flet-cli {flet_version} names no PYTHON_BUILD_RELEASE_DATE")
     return m.group(1)

@@ -169,10 +169,10 @@ def spec_ort_webgpu_dawn(cur: str) -> SpecResult:
 def spec_ort_dnnl(cur: str) -> SpecResult:
     """The oneDNN tag ORT's cmake/external/dnnl.cmake clones at ONNXRUNTIME_VERSION; that tag's commit moves with it (CON305)."""
     text = bv.http_text(ORT_RAW.format(tag=bv.read_env()["ONNXRUNTIME_VERSION"]) + "cmake/external/dnnl.cmake")
-    clone = re.search(r"^set\(DNNL_URL (\S+)\)$", text, re.M)
+    clone = re.search(r"^set\(DNNL_URL (\S+)\)$", text, re.MULTILINE)
     if not clone or clone.group(1) != "https://github.com/oneapi-src/onednn.git":
         raise RuntimeError("ORT's cmake/external/dnnl.cmake does not clone https://github.com/oneapi-src/onednn.git")
-    tag = re.search(r"^set\(DNNL_TAG (\S+)\)$", text, re.M)
+    tag = re.search(r"^set\(DNNL_TAG (\S+)\)$", text, re.MULTILINE)
     if not tag:
         raise RuntimeError("ORT's cmake/external/dnnl.cmake names no DNNL_TAG")
     extras = {}

@@ -34,8 +34,10 @@ _run() {
   python3 -I - "${_repo}/docs/scripts" "${env}" "${lock}" "${uv}" "$@" <<'PY'
 import sys
 from pathlib import Path
+
 sys.path.insert(0, sys.argv[1])
 import flet_lock as fl
+
 fl.VERSIONS_ENV = Path(sys.argv[2])
 fl.LOCK = Path(sys.argv[3])
 sys.exit(fl.main(["--uv", sys.argv[4]] + sys.argv[5:]))

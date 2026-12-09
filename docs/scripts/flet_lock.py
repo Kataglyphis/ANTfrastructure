@@ -22,14 +22,14 @@ HASH_LINE = re.compile(r"^    --hash=sha256:[0-9a-f]{64}( \\)?$")
 
 
 def read_pin(key: str, text: str) -> str:
-    m = re.search(rf"^{re.escape(key)}=(\S+)$", text, re.M)
+    m = re.search(rf"^{re.escape(key)}=(\S+)$", text, re.MULTILINE)
     if not m:
         raise SystemExit(f"flet_lock: {VERSIONS_ENV.name} has no {key}")
     return m.group(1)
 
 
 def locked_flet_cli(text: str) -> str | None:
-    m = re.search(r"^flet-cli==(\S+) \\$", text, re.M)
+    m = re.search(r"^flet-cli==(\S+) \\$", text, re.MULTILINE)
     return m.group(1) if m else None
 
 
