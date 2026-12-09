@@ -41251,7 +41251,7 @@
  {
   "id": "ort-census.webgpu-delivery-mount-symbols",
   "target": "linux/Dockerfile.media",
-  "find": "    --mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly \\\n",
+  "find": "--mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly ",
   "replace": "",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
   "why": "Every required canonical companion must reach the media rewrite RUN."

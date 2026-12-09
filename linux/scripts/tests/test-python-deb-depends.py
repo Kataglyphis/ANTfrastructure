@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Mutation tests for the actual ELF and linker cache dependency evidence."""
-import importlib.util
 import json
 import os
 import re
@@ -8,92 +7,18 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-SUBJECT = Path(__file__).resolve().parents[1] / "06-packaging/python-app-deb-depends.py"
-spec = importlib.util.spec_from_file_location("deb_depends", SUBJECT)
-assert spec is not None and spec.loader is not None
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-# ld.so.conf lists /opt/gcc-16.2.0 first, so these tests pin the dpkg-owned Debian copies (the scanner fails closed otherwise).
-DEBIAN_RUNTIME = ("libstdc++.so.6", "libgcc_s.so.1")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from deb_depends_fixture import SUBJECT, DebianFixture, module
+
+sys.path.insert(0, str(SUBJECT.parent))
+import python_app_deb_elf as deb_elf
 
 
-def debian_runtime(cache: dict[str, str]) -> dict[str, str]:
-    """The ldconfig cache with the Debian copies of DEBIAN_RUNTIME as their first match, where they exist."""
-    pinned = dict(cache)
-    for soname in DEBIAN_RUNTIME:
-        path = f"/usr/lib/x86_64-linux-gnu/{soname}"
-        if Path(path).is_file():
-            pinned[soname] = path
-    return pinned
-
-
-class DebianDependencies(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory(prefix="deb-depends-")
-        self.root = Path(self.temp.name)
-        self.bundle = self.root / "bundle"
-        self.bundle.mkdir()
-        self.app = self.bundle / "app"
-        source = self.root / "app.c"
-        source.write_text('#include <stdio.h>\nint main(void) { puts("test"); return 0; }\n')
-        subprocess.run(["cc", str(source), "-o", str(self.app)], check=True)
-        (self.bundle / "bundle.json").write_text(json.dumps({"glibc": False}))
-        self.fake = self.root / "fake"
-        self.fake.mkdir()
-        original = module.ldconfig_cache
-        patcher = patch.object(module, "ldconfig_cache", lambda: debian_runtime(original()))
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def pin_debian_runtime_for_subprocesses(self) -> None:
-        """A fake ldconfig for the scanner subprocess, which lists the Debian runtime first as the in-process pin does."""
-        real = shutil.which("ldconfig")
-        assert real is not None
-        script = self.fake / "ldconfig"
-        script.write_text(
-            f"#!{sys.executable}\n"
-            "import subprocess, sys\n"
-            f"REAL = {real!r}\n"
-            f"DEBIAN = {DEBIAN_RUNTIME!r}\n"
-            "if sys.argv[1:] != ['-p']:\n"
-            "    sys.exit(subprocess.call([REAL, *sys.argv[1:]]))\n"
-            "lines = subprocess.run([REAL, '-p'], capture_output=True, text=True, check=True).stdout.splitlines()\n"
-            "first = [line for line in lines[1:] if any(f'=> /usr/lib/x86_64-linux-gnu/{name}' in line for name in DEBIAN)]\n"
-            "print('\\n'.join([lines[0], *first, *[line for line in lines[1:] if line not in first]]))\n"
-        )
-        script.chmod(0o755)
-
-    def tearDown(self) -> None:
-        self.temp.cleanup()
-
-    def run_subject(self) -> subprocess.CompletedProcess[str]:
-        env = dict(os.environ, PATH=str(self.fake) + os.pathsep + os.environ["PATH"])
-        return subprocess.run(["python3", str(SUBJECT), str(self.bundle)], env=env, text=True, capture_output=True, check=False)
-
-    def assert_depends_on(self, owner: str, expected: bool, message: str | None = None) -> None:
-        result = self.run_subject()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        (self.assertIn if expected else self.assertNotIn)(owner, result.stdout, message)
-
-    def fake_tool(self, name: str, script: str) -> None:
-        path = self.fake / name
-        path.write_text("#!/bin/sh\n" + script + "\n")
-        path.chmod(0o755)
-
-    def make_gpu_wrapper(self, directory: Path) -> Path:
-        runtime_app = self.bundle / "runtime/bin/python3"
-        runtime_app.parent.mkdir(parents=True)
-        self.app.rename(runtime_app)
-        loader_script = SUBJECT.with_name("bundle-loader.sh")
-        subprocess.run(["bash", str(loader_script), "--beside", "--external-library-path", str(self.bundle),
-                        str(directory), "runtime/bin/python3"], check=True, stdout=subprocess.DEVNULL)
-        return runtime_app
-
+class DebianDependencies(DebianFixture):
     def test_real_dynamic_elf_and_bundled_glibc(self) -> None:
         output = subprocess.run(["readelf", "-VW", str(self.app)], text=True, capture_output=True, check=True).stdout
         expected = {(int(major), int(minor)) for major, minor in re.findall(r"Name: GLIBC_(\d+)\.(\d+)", output)}
@@ -160,7 +85,7 @@ esac''')
         original = self.app.read_bytes()
         self.assertIn(b"GLIBC_ABI_DT_RELR\0", original)
         elf = module.ElfSections(self.app)
-        section = next(item for item in elf.sections if item[0] == module.SECTION_DYNAMIC)
+        section = next(item for item in elf.sections if item[0] == deb_elf.SECTION_DYNAMIC)
         fmt = elf.endian + ("qQ" if elf.bits == 2 else "iI")
         size = struct.calcsize(fmt)
         data = bytearray(original)
@@ -186,7 +111,7 @@ esac''')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("libc6 (>= 2.36)", result.stdout)
         elf = module.ElfSections(self.app)
-        section = next(item for item in elf.sections if item[0] == module.SECTION_DYNAMIC)
+        section = next(item for item in elf.sections if item[0] == deb_elf.SECTION_DYNAMIC)
         fmt = elf.endian + ("qQ" if elf.bits == 2 else "iI")
         size = struct.calcsize(fmt)
         data = bytearray(original)
@@ -228,7 +153,7 @@ esac''')
 
     def test_dynamic_strings_must_match_the_load_segments(self) -> None:
         elf = module.ElfSections(self.app)
-        section = next(item for item in elf.sections if item[0] == module.SECTION_DYNAMIC)
+        section = next(item for item in elf.sections if item[0] == deb_elf.SECTION_DYNAMIC)
         strings = elf.sections[section[3]]
         data = elf.data(strings)
         entries, _ = module.dynamic_entries(elf)
@@ -260,7 +185,7 @@ esac''')
 
     def test_dynamic_entries_must_match_the_load_segments(self) -> None:
         elf = module.ElfSections(self.app)
-        section = next(item for item in elf.sections if item[0] == module.SECTION_DYNAMIC)
+        section = next(item for item in elf.sections if item[0] == deb_elf.SECTION_DYNAMIC)
         address = elf.section_address(elf.sections.index(section))
         field = elf.section_table + elf.sections.index(section) * elf.section_size + (16 if elf.bits == 2 else 12)
         encoding = elf.endian + ("Q" if elf.bits == 2 else "I")
@@ -274,7 +199,7 @@ esac''')
 
     def test_version_needs_must_match_the_load_segments(self) -> None:
         elf = module.ElfSections(self.app)
-        section = next(item for item in elf.sections if item[0] == module.SECTION_NEED)
+        section = next(item for item in elf.sections if item[0] == deb_elf.SECTION_NEED)
         data = elf.data(section)
         strings = elf.data(elf.sections[section[3]])
         _, count, _, auxiliary, _ = elf.unpack("HHIII", data)
@@ -756,7 +681,7 @@ exec "$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "fixture"; 
 
     def test_elf_version_table_mismatch_and_truncation_rejected(self) -> None:
         elf = module.ElfSections(self.app)
-        section = next(item for item in elf.sections if item[0] == module.SECTION_NEED)
+        section = next(item for item in elf.sections if item[0] == deb_elf.SECTION_NEED)
         elf.stream.close()
         original = self.app.read_bytes()
         with self.app.open("r+b") as stream:
@@ -786,131 +711,6 @@ exec "$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "fixture"; 
         result = self.run_subject()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "libc6 (>= 2.17)")
-
-    def cxx_app(self) -> dict[str, set[str]]:
-        source = self.root / "app.cc"
-        source.write_text('#include <iostream>\nint main() { std::cout << "ok"; return 0; }\n')
-        subprocess.run(["c++", str(source), "-o", str(self.app)], check=True)
-        return module.version_needs(self.app)
-
-    def symbols_bound(self, table: str) -> str:
-        """Depends with the host's symbols files replaced by `libstdc++6.symbols` holding `table`."""
-        info = self.root / "info"
-        info.mkdir(exist_ok=True)
-        (info / "libstdc++6.symbols").write_text(table)
-        with patch.object(module.deb_symbols, "INFO_DIR", info):
-            return module.dependencies(self.bundle)
-
-    def node_lines(self, version: str) -> str:
-        nodes = sorted(self.cxx_app()["libstdc++.so.6"])
-        return "libstdc++.so.6 libstdc++6 #MINVER#\n" + "".join(f" {node}@{node} {version}\n" for node in nodes)
-
-    def test_version_node_sets_the_package_minimum(self) -> None:
-        table = self.node_lines("3.4")
-        first = table.splitlines()[1].split()[0]
-        self.assertIn("libstdc++6 (>= 3.4)", self.symbols_bound(table))
-        self.assertIn("libstdc++6 (>= 15)", self.symbols_bound(table.replace(f"{first} 3.4", f"{first} 15")))
-
-    def test_comparison_is_dpkgs_not_the_strings(self) -> None:
-        table = self.node_lines("9")
-        first = table.splitlines()[1].split()[0]
-        self.assertIn("libstdc++6 (>= 13.1)", self.symbols_bound(table.replace(f"{first} 9", f"{first} 13.1")))
-        self.assertIn("libstdc++6 (>= 1:2)", self.symbols_bound(table.replace(f"{first} 9", f"{first} 1:2")))
-
-    def test_a_node_takes_its_first_version_from_real_symbols(self) -> None:
-        table = self.node_lines("1.0")
-        first = table.splitlines()[1].split()[0].partition("@")[0]
-        extra = f' (c++)"foo(int)@{first}" 2.0 1\n later@{first} 99\n'
-        self.assertIn("libstdc++6 (>= 2.0)", self.symbols_bound(table.replace(f" {first}@{first} 1.0\n", extra)))
-
-    def test_version_zero_sets_no_minimum(self) -> None:
-        depends = self.symbols_bound(self.node_lines("0"))
-        self.assertIn("libstdc++6", depends)
-        self.assertNotIn("libstdc++6 (", depends)
-
-    def test_metadata_gaps_fail_or_stay_unversioned_visibly(self) -> None:
-        table = self.node_lines("3.4")
-        node = table.splitlines()[1]
-        with self.assertRaisesRegex(ValueError, "lists no version node"):
-            self.symbols_bound(table.replace(node + "\n", ""))
-        with self.assertRaisesRegex(ValueError, "malformed symbols line"):
-            self.symbols_bound(table + " broken\n")
-        with self.assertRaisesRegex(ValueError, "malformed symbols header"):
-            self.symbols_bound(table + "header-alone\n")
-        for changed in (table.replace("#MINVER#", "(>= 1)"), table.replace("libstdc++.so.6 ", "libother.so.1 ")):
-            with self.subTest(changed=changed.splitlines()[0]), patch("sys.stderr") as stderr:
-                self.assertNotIn("libstdc++6 (", self.symbols_bound(changed))
-                self.assertIn("stays unversioned", "".join(str(c.args[0]) for c in stderr.write.call_args_list))
-
-    def test_no_symbols_file_stays_unversioned_visibly(self) -> None:
-        self.cxx_app()
-        with patch.object(module.deb_symbols, "INFO_DIR", self.root / "nothing"), patch("sys.stderr") as stderr:
-            self.assertNotIn("libstdc++6 (", module.dependencies(self.bundle))
-            self.assertIn("installs no symbols file", "".join(str(c.args[0]) for c in stderr.write.call_args_list))
-
-    def test_a_bundled_import_sets_no_host_minimum(self) -> None:
-        source = self.root / "app.cc"
-        source.write_text('#include <iostream>\nint main() { std::cout << "ok"; return 0; }\n')
-        library = subprocess.run(["c++", "-print-file-name=libstdc++.so.6"], capture_output=True, text=True, check=True).stdout.strip()
-        lib_dir = self.bundle / "lib"
-        lib_dir.mkdir()
-        shutil.copy(library, lib_dir / "libstdc++.so.6")
-        subprocess.run(["c++", str(source), "-Wl,--disable-new-dtags,-rpath,$ORIGIN/lib", "-o", str(self.app)], check=True)
-        needs = module.version_needs(self.app)
-        self.assertIn("libstdc++.so.6", needs)
-        self.assertNotIn("libstdc++6", module.dependencies(self.bundle))
-
-    def test_only_host_bound_importers_raise_the_minimum(self) -> None:
-        table = self.node_lines("1.0")
-        source = self.root / "newer.cc"
-        source.write_text('#include <print>\nint main() { std::println("ok"); return 0; }\n')
-        library = subprocess.run(["c++", "-print-file-name=libstdc++.so.6"], capture_output=True, text=True, check=True).stdout.strip()
-        lib_dir = self.bundle / "lib"
-        lib_dir.mkdir()
-        shutil.copy(library, lib_dir / "libstdc++.so.6")
-        built = subprocess.run(["c++", "-std=c++23", str(source), "-Wl,--disable-new-dtags,-rpath,$ORIGIN/lib",
-                                "-o", str(self.bundle / "newer")], check=False, capture_output=True, text=True)
-        if built.returncode:
-            self.skipTest("this compiler has no std::println: " + built.stderr[:200])
-        extra = module.version_needs(self.bundle / "newer")["libstdc++.so.6"] - module.version_needs(self.app)["libstdc++.so.6"]
-        self.assertTrue(extra, "the bundled importer must need a node the host-bound one does not")
-        self.assertIn("libstdc++6 (>= 1.0)", self.symbols_bound(table))
-
-    def test_a_failed_comparison_fails_the_scan(self) -> None:
-        with patch.object(module.deb_symbols.subprocess, "run") as run:
-            run.return_value = subprocess.CompletedProcess([], 2, stdout=b"", stderr=b"")
-            with self.assertRaisesRegex(ValueError, "cannot compare"):
-                module.deb_symbols.newest({"1", "2"})
-
-    def test_an_unowned_libstdcxx_copy_fails_the_scan(self) -> None:
-        """An ld.so cache's first match that no package owns (the image's /opt GCC) fails the scan; it never gets a Debian owner."""
-        self.cxx_app()
-        copy_dir = self.root / "unowned"
-        copy_dir.mkdir()
-        copy = copy_dir / "libstdc++.so.6"
-        shutil.copyfile(module.ldconfig_cache()["libstdc++.so.6"], copy)
-        pinned = {**module.ldconfig_cache(), "libstdc++.so.6": str(copy)}
-        with patch.object(module, "ldconfig_cache", return_value=pinned), self.assertRaisesRegex(
-            ValueError, r"no installed package provides libstdc\+\+\.so\.6"):
-            module.dependencies(self.bundle)
-
-    def test_host_metadata_end_to_end(self) -> None:
-        self.cxx_app()
-        real = module.deb_symbols.symbols_file("libstdc++6")
-        if real is None:
-            self.skipTest("this host has no libstdc++6 symbols file")
-        self.pin_debian_runtime_for_subprocesses()
-        result = self.run_subject()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertRegex(result.stdout, r"libstdc\+\+6 \(>= [0-9]")
-
-    def test_parse_accepts_debian_forms(self) -> None:
-        table = module.deb_symbols.parse_symbols(
-            'libx.so.1 libx1 #MINVER#\n| libx1-alt\n* Build-Depends-Package: libx-dev\n# note\n'
-            ' (c++)"f(int)@V1" 1.0\n (arch=amd64)g@V2 2.0 3\n h@Base 1\n', "fixture")
-        self.assertEqual({"V1": {"1.0"}, "V2": {"2.0"}}, table["libx.so.1"].nodes)
-        self.assertEqual({("g", "V2"): "2.0", ("h", "Base"): "1"}, table["libx.so.1"].symbols)
-        self.assertTrue(table["libx.so.1"].patterns, "a c++ name is a pattern, not a literal")
 
 
 if __name__ == "__main__":

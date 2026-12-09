@@ -145,6 +145,22 @@ def _dynamic_tags(elf: Any) -> dict[int, int]:
     return tags
 
 
+def _gnu_chain_hit(elf: Any, name: str, value: int, index: int, chains: tuple[int, ...], symoffset: int,
+                   count: int, names: list[str]) -> bool:
+    if index and not symoffset <= index < count:
+        raise ValueError(f"ELF GNU hash bucket outside the dynamic symbols: {elf.path}")
+    while index:
+        if index >= count:
+            raise ValueError(f"ELF GNU hash chain runs past the dynamic symbols: {elf.path}")
+        chain = chains[index - symoffset]
+        if (chain | 1) == (value | 1) and names[index - 1] == name:
+            return True
+        if chain & 1:
+            return False
+        index += 1
+    return False
+
+
 def _gnu_lookup(elf: Any, data: bytes, count: int, names: list[str]) -> set[str]:
     """Names glibc's GNU hash lookup reaches: the bloom filter, the bucket, then the chain, as ld.so walks them."""
     nbuckets, symoffset, bloom_size, bloom_shift = elf.unpack("IIII", data, 0)
@@ -164,19 +180,8 @@ def _gnu_lookup(elf: Any, data: bytes, count: int, names: list[str]) -> set[str]
         mask = (1 << (value % bits)) | (1 << ((value >> bloom_shift) % bits))
         if blooms[(value // bits) % bloom_size] & mask != mask:
             continue
-        index = buckets[value % nbuckets]
-        if index and not symoffset <= index < count:
-            raise ValueError(f"ELF GNU hash bucket outside the dynamic symbols: {elf.path}")
-        while index:
-            if index >= count:
-                raise ValueError(f"ELF GNU hash chain runs past the dynamic symbols: {elf.path}")
-            chain = chains[index - symoffset]
-            if (chain | 1) == (value | 1) and names[index - 1] == name:
-                reachable.add(name)
-                break
-            if chain & 1:
-                break
-            index += 1
+        if _gnu_chain_hit(elf, name, value, buckets[value % nbuckets], chains, symoffset, count, names):
+            reachable.add(name)
     return reachable
 
 
