@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# test-bump-versions.sh's Windows host and base pin cases: each function is one t_case, called in place.
+
+bv_case_nsis() {
+t_case "spec_nsis: v<major><minor> tags become NSIS_VERSION, and the zip's SHA256 waits for SourceForge's SHA1 (offline)"
+_out="$(_bv_offline <<'PY'
+import hashlib
+zip_bytes = b"PK-nsis-3.14"
+good_sha1 = hashlib.sha1(zip_bytes).hexdigest()
+page = {"sha1": good_sha1}
+bv.ls_remote_tags = lambda repo: ["v3061", "v313", "v314", "v2051", "list", "v40"]
+bv.http_text = lambda url: '"nsis-3.14.zip" ... "sha1":"%s"' % page["sha1"] if "/3.14/" in url else ""
+fetched = []
+def http_bytes(url):
+    fetched.append(url)
+    return zip_bytes
+bv.http_bytes = http_bytes
+print("tag", bv.nsis_version_from_tag("v309"), bv.nsis_version_from_tag("v3061"), bv.nsis_version_from_tag("v40"))
+bv.WRITE_MODE = False
+print("report", bv.spec_nsis("3.13"), fetched)
+bv.WRITE_MODE = True
+print("bump", bv.spec_nsis("3.13"))
+print("url", fetched[-1])
+print("same", bv.spec_nsis("3.14"))
+page["sha1"] = "0" * 40
+try:
+    bv.spec_nsis("3.13")
+except RuntimeError as e:
+    print("raised", e)
+bv.ls_remote_tags = lambda repo: ["v3061", "list"]
+try:
+    bv.spec_nsis("3.13")
+except RuntimeError as e:
+    print("raised", e)
+PY
+)"
+_nsis_sha="$(printf 'PK-nsis-3.14' | sha256sum | cut -d' ' -f1)"
+t_assert_contains "${_out}" "tag 3.09 None None" "v309 is 3.09; four-digit and one-digit tags are not releases"
+t_assert_contains "${_out}" "report ('3.14', {}) []" "a report run downloads nothing"
+t_assert_contains "${_out}" "bump ('3.14', {'NSIS_WINDOWS_ZIP_SHA256': '${_nsis_sha}'})" "--write moves NSIS_WINDOWS_ZIP_SHA256 with the version"
+t_assert_contains "${_out}" "url https://downloads.sourceforge.net/project/nsis/NSIS%203/3.14/nsis-3.14.zip" "the zip comes from SourceForge's release folder"
+t_assert_contains "${_out}" "same ('3.14', {})" "an up-to-date pin drags no SHA"
+t_assert_contains "${_out}" "raised nsis-3.14.zip does not match SourceForge's SHA1" "a zip that differs from SourceForge's SHA1 raises instead of pinning its hash"
+t_assert_contains "${_out}" "raised nsis-dev/nsis has no v<major><minor> release tag" "no release tag raises"
+}
+
+bv_case_scoop() {
+t_case "spec_scoop: the bucket manifest's version, and each download's SHA256 once its published hash matches (offline)"
+_out="$(_bv_offline <<'PY'
+import hashlib
+zip_bytes, dll_bytes = b"PK-gawk", b"xz-libgcc"
+manifest = {"version": "5.5.0", "architecture": {"64bit": {
+    "url": ["https://example.invalid/gawk.zip#/dl.zip", "https://example.invalid/libgcc.tar.xz"],
+    "hash": ["sha1:" + hashlib.sha1(zip_bytes).hexdigest(), hashlib.sha256(dll_bytes).hexdigest()]}}}
+asked = []
+bv.http_json = lambda url: asked.append(url) or manifest
+bv.http_bytes = lambda url: asked.append(url) or (zip_bytes if url.endswith("gawk.zip") else dll_bytes)
+spec = bv.spec_scoop("GAWK_WINDOWS_VERSION")
+print("report", spec("5.4.2"), asked)
+bv.WRITE_MODE = True
+print("bump", spec("5.4.2"))
+print("same", spec("5.5.0"))
+manifest["architecture"]["64bit"]["hash"][1] = "0" * 64
+try:
+    spec("5.4.2")
+except RuntimeError as e:
+    print("raised", e)
+manifest["architecture"]["64bit"] = {"url": "https://example.invalid/gawk.zip", "hash": "0" * 64}
+try:
+    spec("5.4.2")
+except RuntimeError as e:
+    print("raised", e)
+keys = {key for key, _, _ in bv.SAFE}
+print("unregistered", sorted(p["version"] for p in bv.scoop_pins() if p["version"] not in keys))
+PY
+)"
+_gawk_zip="$(printf 'PK-gawk' | sha256sum | cut -d' ' -f1)"
+_gawk_dll="$(printf 'xz-libgcc' | sha256sum | cut -d' ' -f1)"
+t_assert_contains "${_out}" "report ('5.5.0', {}) ['https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/gawk.json']" \
+  "a report run reads the Main bucket's manifest and downloads nothing"
+t_assert_contains "${_out}" "bump ('5.5.0', {'GAWK_WINDOWS_ZIP_SHA256': '${_gawk_zip}', 'GAWK_WINDOWS_LIBGCC_SHA256': '${_gawk_dll}'})" \
+  "--write moves every SHA256 key, in the manifest's url order, after a sha1 or sha256 check"
+t_assert_contains "${_out}" "same ('5.5.0', {})" "an up-to-date pin drags no SHA"
+t_assert_contains "${_out}" "raised https://example.invalid/libgcc.tar.xz does not match the scoop manifest's sha256" \
+  "a download that differs from the manifest's hash raises instead of pinning it"
+t_assert_contains "${_out}" "raised scoop gawk 5.5.0 downloads 1 file(s); scoop-pins.json names 2" "a changed download count raises"
+t_assert_contains "${_out}" "unregistered []" "every scoop pin's version has a spec, so its SHA256 keys move with it"
+}
+
+bv_case_openssl() {
+t_case "OPENSSL_WINDOWS_VERSION takes slproweb's newest full x64 installer and both SHA256 (offline)"
+_out="$(_bv_offline <<'PY'
+row = lambda arch, v, sha, **kw: {"arch": arch, "bits": 64, "light": False, "installer": "exe", "subver": "", "basever": v, "sha256": sha, **kw}
+files = {"Win64OpenSSL-4_1_1.exe": row("INTEL", "4.1.1", "1" * 64), "Win64ARMOpenSSL-4_1_1.exe": row("ARM", "4.1.1", "2" * 64),
+         "Win64OpenSSL_Light-4_2_0.exe": row("INTEL", "4.2.0", "3" * 64, light=True), "Win64OpenSSL-4_0_4.exe": row("INTEL", "4.0.4", "4" * 64)}
+bv.http_json = lambda url: {"files": files}
+print("bump", bv.spec_openssl_windows("4.0.4"))
+print("same", bv.spec_openssl_windows("4.1.1"))
+files["Win64ARMOpenSSL-4_1_1.exe"]["sha256"] = "md5-only"
+try:
+    bv.spec_openssl_windows("4.0.4")
+except RuntimeError as e:
+    print("raised", e)
+PY
+)"
+t_assert_contains "${_out}" "bump ('4.1.1', {'OPENSSL_WINDOWS_X64_EXE_SHA256': '$(printf '1%.0s' {1..64})', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256': '$(printf '2%.0s' {1..64})'})" \
+  "the newest full installer moves with both architectures' published SHA256; a newer Light build does not count"
+t_assert_contains "${_out}" "same ('4.1.1', {})" "an unmoved version drags no hash"
+t_assert_contains "${_out}" "raised slproweb's hash list has no sha256 for Win64ARMOpenSSL-4_1_1.exe" "a missing arm64 SHA256 refuses the bump"
+}
+
+bv_case_windows_ltsc() {
+t_case "WINDOWS_LTSC reports MCR's newest ltsc<year> tag and moves only with --approve, with WINDOWS_BASE_DIGEST (offline)"
+_out="$(_bv_offline <<'PY'
+bv.http_json = lambda url: {"tags": ["ltsc2019", "ltsc2022-KB5005039", "ltsc2028", "ltsc2028-amd64", "ltsc2025"]}
+bv.mcr_manifest_digest = lambda repo, tag: f"sha256:{repo}:{tag}"
+print("held", bv.spec_windows_ltsc("2025"))
+bv.approved = lambda key: key == "WINDOWS_LTSC"
+print("approved", bv.spec_windows_ltsc("2025"))
+PY
+)"
+t_assert_contains "${_out}" "note: MCR serves ltsc2028; --approve WINDOWS_LTSC moves it" "the report names the newer LTSC"
+t_assert_contains "${_out}" "held ('2025', {})" "without --approve the pin stays, so --write-all cannot move it"
+t_assert_contains "${_out}" "approved ('2028', {'WINDOWS_BASE_DIGEST': 'sha256:windows/servercore:ltsc2028'})" "--approve moves it with the new tag's digest"
+}

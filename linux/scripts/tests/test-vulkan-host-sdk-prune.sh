@@ -148,8 +148,9 @@ _fixture aarch64
 mkdir -p "${ROOT}/1.4.357.0/aarch64/bin"
 cp /bin/true "${ROOT}/1.4.357.0/aarch64/bin/vkprofiles"
 cp /bin/true "${ROOT}/1.4.357.0/aarch64/bin/vulkaninfo"
-# e_machine at offset 18: 0xB7 is EM_AARCH64, so readelf reads a target binary without one existing here.
+# e_machine at offset 18 pins each fixture's arch (0xB7 the target's, 0x3E the builder's), so the host's own /bin/true does not decide.
 printf '\xb7\x00' | dd of="${ROOT}/1.4.357.0/aarch64/bin/vulkaninfo" bs=1 seek=18 conv=notrunc status=none
+printf '\x3e\x00' | dd of="${ROOT}/1.4.357.0/aarch64/bin/vkprofiles" bs=1 seek=18 conv=notrunc status=none
 printf '#!/bin/sh\n' > "${ROOT}/1.4.357.0/aarch64/bin/setup-tool.sh"
 _out="$(_run arm64)"
 t_assert_fails test -e "${ROOT}/1.4.357.0/aarch64/bin/vkprofiles"

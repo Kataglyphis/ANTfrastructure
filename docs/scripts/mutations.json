@@ -14565,7 +14565,7 @@
  },
  {
   "id": "renovate.lock-maintenance-once-per-lock",
-  "target": "linux/scripts/renovate-local.sh",
+  "target": "linux/scripts/renovate-lockmaint.sh",
   "find": "  rl_has \"$4\" ${MAINT_SEEN[@]+\"${MAINT_SEEN[@]}\"} && return 0",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
@@ -22494,8 +22494,8 @@
  {
   "id": "lib.bump-offline-fixture-module",
   "target": "linux/scripts/tests/bump-versions-fixture.sh",
-  "find": "import bump_versions as bv\\n'; cat;",
-  "replace": "import bump_versions as absent_module\\n'; cat;",
+  "find": "import bump_versions as bv",
+  "replace": "import bump_versions as absent_module",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "Shared offline snippets must execute the real bump module with every fixture argument while preserving all pin and error assertions."
  },
@@ -34577,6 +34577,30 @@
   "why": "an ET_DYN position-independent executable cannot be loaded as a shared library"
  },
  {
+  "id": "packaging.python-deb-startup-soname-binds-host",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "            host = host | {soname for soname in bundled if soname in startup and soname in cache and",
+  "replace": "            host = host | {soname for soname in bundled if False and soname in startup and soname in cache and",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a plugin's bundled copy must not hide the host zlib that the program mapped at startup"
+ },
+ {
+  "id": "lib.deb-dynsym-unreachable-export-kept",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if unreachable:\n        raise ValueError",
+  "replace": "    if False and unreachable:\n        raise ValueError",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a host export the loader's hash lookup cannot reach must not count as one"
+ },
+ {
+  "id": "lib.deb-dynsym-gnu-chain-count-ignored",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if len(chains) != count - symoffset:",
+  "replace": "    if False and len(chains) != count - symoffset:",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "why": "a GNU hash chain that disagrees with the dynamic symbols must fail the scan"
+ },
+ {
   "id": "python-ci.gpu-attempt-package-name",
   "target": ".github/workflows/python-ci-linux.yml",
   "find": "unverified-gpu-{0}-packages-linux-{1}-attempt-{2}",
@@ -37091,8 +37115,8 @@
  {
   "id": "renovate.pin-sweep-rides-the-report",
   "target": "linux/scripts/renovate-local.sh",
-  "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_pin_coverage ;;\n",
-  "replace": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_coverage ;;\n",
+  "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;\n",
+  "replace": "  report) run_report; report_default_submodules; report_lock_maintenance; report_flet_lock; report_pin_coverage ;;\n",
   "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
   "why": "a report that skips the sweep calls a stale vendor pin current"
  },
@@ -37627,8 +37651,8 @@
  {
   "id": "lib.deb-symbols-host-scope-lost",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                if soname in host:\n                    nodes.setdefault(soname, set()).update(wanted)\n",
-  "replace": "                nodes.setdefault(soname, set()).update(wanted)\n",
+  "find": "            if soname in host:\n                nodes.setdefault(soname, set()).update(wanted)\n",
+  "replace": "            nodes.setdefault(soname, set()).update(wanted)\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "an ELF that gets the soname from the bundle must not raise the host package's minimum"
  },
@@ -41219,7 +41243,7 @@
  {
   "id": "ort-census.webgpu-delivery-mount-symbols",
   "target": "linux/Dockerfile.media",
-  "find": "    --mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly \\\n",
+  "find": "--mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly ",
   "replace": "",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
   "why": "Every required canonical companion must reach the media rewrite RUN."
@@ -69033,7 +69057,7 @@
  },
  {
   "id": "lib.bump-nsis-sha1-gate",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "    if hashlib.sha1(data).hexdigest() != m.group(1):",
   "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
@@ -69041,7 +69065,7 @@
  },
  {
   "id": "lib.bump-nsis-tag-shape",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "    m = re.fullmatch(r\"v(\\d)(\\d{2})\", tag)",
   "replace": "    m = re.fullmatch(r\"v(\\d)(\\d+)\", tag)",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
@@ -69090,8 +69114,8 @@
  {
   "id": "lib.renovate-apply-coverage-summary",
   "target": "linux/scripts/renovate-local.sh",
-  "find": "run_apply; apply_pin_sweep; report_pin_coverage ;;",
-  "replace": "run_apply; apply_pin_sweep ;;",
+  "find": "run_apply; apply_pin_sweep; apply_flet_lock; report_pin_coverage ;;",
+  "replace": "run_apply; apply_pin_sweep; apply_flet_lock ;;",
   "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
   "why": "An apply run must name the pins it did not move."
  },
@@ -72737,7 +72761,7 @@
  },
  {
   "id": "version-bump.vulkan-rt-both-zips",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "        missing = [arch for arch in (\"X64\", \"ARM64\") if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]\n",
   "replace": "        missing = [arch for arch in (\"X64\",) if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]\n",
   "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
@@ -72745,7 +72769,7 @@
  },
  {
   "id": "version-bump.vulkan-rt-ceiling",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": " if bv._vkey(str(x)) <= ceiling),",
   "replace": "),",
   "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
@@ -72753,7 +72777,7 @@
  },
  {
   "id": "version-bump.vulkan-rt-digest-version",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "bv.vulkan_rt_windows_zip_sha256(rt, arch=\"ARM64\")",
   "replace": "bv.vulkan_rt_windows_zip_sha256(v, arch=\"ARM64\")",
   "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
@@ -74049,7 +74073,7 @@
  },
  {
   "id": "lib.bump-scoop-published-hash",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "if hashlib.new(algo, data).hexdigest() != want.lower():",
   "replace": "if False:",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
@@ -74314,8 +74338,8 @@
  {
   "id": "lib.deb-depends-refs-unwired",
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
-  "find": "                refs.setdefault(soname, set()).update(pairs)\n",
-  "replace": "                pass\n",
+  "find": "            refs.setdefault(soname, set()).update(pairs)\n",
+  "replace": "            pass\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "the scanner must hand each importer's symbol references to the bound"
  },
@@ -75073,7 +75097,7 @@
  },
  {
   "id": "version-bump.approve-lifts-wix",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "same_major_as=\"\" if bv.approved(key) else cur",
   "replace": "same_major_as=cur",
   "test": "bash linux/scripts/tests/test-bump-approve.sh",
