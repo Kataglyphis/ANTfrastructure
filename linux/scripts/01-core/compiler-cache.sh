@@ -153,7 +153,10 @@ setup_sccache() {
   _cc_info "sccache enabled: SCCACHE_DIR=${SCCACHE_DIR}, CACHE_SIZE=${SCCACHE_CACHE_SIZE} [server=${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}]"
   _cc_info "RUSTC_WRAPPER=${RUSTC_WRAPPER}"
 
-  sccache_start_server || sccache --start-server 2>/dev/null || true
+  # SCCACHE_DISABLE=1 bypasses the server, so none starts here either.
+  if [ "${SCCACHE_DISABLE:-0}" != 1 ]; then
+    sccache_start_server || sccache --start-server 2>/dev/null || true
+  fi
 }
 
 setup_lld_linker() {

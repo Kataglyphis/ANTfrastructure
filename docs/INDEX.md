@@ -42,6 +42,9 @@ The two halves of one topic often split:
 | Looking for | Read |
 |---|---|
 | **An error message** — symptom → cause → fix, both lanes | [`failure-modes.md`](failure-modes.md) |
+| Linux and cross-lane failures: the sessions, lanes and image builds that fail on Linux | [`linux-cross-failures.md`](linux-cross-failures.md) |
+| Windows failures: the layer store, networking, buildkitd, Stevedore and the Windows build | [`windows-failures.md`](windows-failures.md) |
+| Other failures: GPU, toolchain, CI and cache | [`other-failures.md`](other-failures.md) |
 | **Wiring a new project to this repo** | [`adopting-in-a-new-project.md`](adopting-in-a-new-project.md) |
 | **The family's repositories** — what each is and who vendors it, how one is laid out, **the README rule**, contributing, licence and contact | [`repository-family.md`](repository-family.md) |
 | Writing docs: where text goes, the style rules with a before and after each, and templates for a topic page, a failure entry and an `AGENTS.md` "Common tasks" block | [`writing-docs.md`](writing-docs.md) |
@@ -127,6 +130,7 @@ The two halves of one topic often split:
 | **`:latest-slim`** — the toolchain-free subset of `:latest` for docs and pure-Python lanes: what it holds, how it is built from the published index, its smoke contract | [`slim-image.md`](slim-image.md) |
 | **`:latest-esp`** and the other feature add-ons — built FROM the published `:latest` by digest: how they are built, the ESP firmware add-on | [`addon-images.md`](addon-images.md) |
 | **What `:latest` promises a consuming repo** — the cache/rustup/ANDROID_HOME/`/opt/flutter`-ownership contract, its acceptance check, and the per-arch exemption table | [`consumer-image-contract.md`](consumer-image-contract.md) |
+| Whether the secret-scan gate runs with networking off on each image arch, and why riscv64 has no scan | [`gitleaks-offline-evaluation.md`](gitleaks-offline-evaluation.md) |
 | **onnxruntime-genai on riscv64** (GEN1) — the self-built lane, its upstream patch, the `GENAI_ALLOW_RISCV64` escape hatch, the four-tier smoke, and the 2026-09-03 measurement that closed it | [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md) |
 | **QNN / QAIRT on Linux** — the arm64-only opt-in lane: staging the login-gated SDK, the `QAIRT_HEADERS_DIR` trap that must name the dir *holding* `Qnn*.h`, upstream's unhashed 1.5 GB download, and which framework switches are real | [`qnn-linux.md`](qnn-linux.md) |
 | **riscv64 venv parity** — the `/opt/venv` package set measured on the shipped images, and what riscv64 carries that the other arches do not | [`riscv64-venv-parity.md`](riscv64-venv-parity.md) |
@@ -245,7 +249,7 @@ owning page above.
 |---|---|---|
 | Open refactor work, Linux side | [`refactoring-backlog.md`](refactoring-backlog.md) |
 | Every open gap in the published images | [`BACKLOG.md`](../BACKLOG.md) | What a consumer lane hits or works around in `:latest`, `:winamd64` and the `:winarm64` bundle, each with its evidence and what closes it, plus what a 2026-09-25 re-measurement closed and what is deliberate. |
-| What the images deliberately leave out, and gaps checked closed | [`image-decisions.md`](image-decisions.md) | The decided non-gaps (CPython 3.14 only, the CUDA arch set, riscv64 omissions …) and the 2026-09-25 checks that closed stale consumer notes; not a task list |
+| What the images deliberately leave out, and gaps checked closed | [`image-decisions.md`](image-decisions.md) | The decided non-gaps (CPython 3.15 only, the CUDA arch set, riscv64 omissions …) and the 2026-09-25 checks that closed stale consumer notes; not a task list |
 | What to read in a running chain's log | [`build-watch-list.md`](build-watch-list.md) | The 2026-09-05 wave's closure changes, grouped by stage: the log line that proves each one worked and the line that means it failed, plus the read-only probes to run on the shipped bytes afterwards. Why: eleven backlog entries closed on static proof, and a first rebuild attempt still found two build-killing bugs. |
 | Open refactor work, Windows chain | [`windows-refactor-backlog.md`](windows-refactor-backlog.md) |
 | What changed and why, current wave | [`../CHANGELOG.md`](../CHANGELOG.md) |

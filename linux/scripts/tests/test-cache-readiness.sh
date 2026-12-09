@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stubbed cache functions cover startup policy, health verdicts and launcher bytes, not real daemons, compilers or networks.
+# Stubbed cache functions cover startup policy, health verdicts and launcher bytes; the RUN-form cases run the real probe on a fake sccache, so real daemons, compilers and S3 networks are not covered.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -95,4 +95,50 @@ for caller in common standalone probe; do
     done
   done
 done
+
+RUN_WORK="$(t_mktemp -d)"
+OK_STATS='{"stats":{"compile_requests":1,"multi_level":[{"name":"L0 (disk)","hits":0,"misses":1,"writes":1,"write_failures":0},{"name":"L1 (s3)","hits":0,"misses":1,"writes":1,"write_failures":0}]}}'
+DEAD_STATS='{"stats":{"compile_requests":1,"multi_level":[{"name":"L0 (disk)","hits":0,"misses":1,"writes":1,"write_failures":0},{"name":"L1 (webdav)","hits":0,"misses":1,"writes":1,"write_failures":0}]}}'
+
+# _probe_run_form <dir> <PROBE_STRICT> <stats-json> [absent|""] [endpoint]: the real probe with a fake sccache and a secret at its path; the endpoint defaults to one nothing listens on; prints its output and rc=<status>.
+_probe_run_form() {
+  local dir="$1" strict="$2" stats="$3" out rc endpoint="${5:-http://127.0.0.1:1}"
+  mkdir -p "${dir}/tmp"
+  if [ "${4:-}" != absent ]; then
+    printf '%s\n' 'SCCACHE_BUCKET=sccache' "SCCACHE_ENDPOINT=${endpoint}" 'SCCACHE_REGION=garage' \
+      'AWS_ACCESS_KEY_ID=GKtest' 'AWS_SECRET_ACCESS_KEY=s3cret' > "${dir}/secret"
+  fi
+  t_fake_sccache "${dir}" "${stats}"
+  # A socket in the case's own dir: a socket at the host's /tmp path makes the start look already running.
+  local -a socket=(SCCACHE_SERVER_UDS="${dir}/sccache.sock")
+  if [ "${4:-}" = absent ]; then socket=(); fi
+  out="$(env -u SCCACHE_SERVER_UDS -u SCCACHE_SERVER_PORT "${socket[@]}" PATH="${dir}/bin:${PATH}" TMPDIR="${dir}/tmp" PROBE_STRICT="${strict}" \
+    SCCACHE_S3_PROBE_TRIES=1 SCCACHE_S3_SECRET_FILE="${dir}/secret" SCCACHE_ERROR_LOG="${dir}/probe.log" bash "${PROBE}" gcc 2>&1)"
+  rc=$?
+  printf '%s\nrc=%s\n' "${out}" "${rc}"
+}
+
+t_case 'RUN form: the server starts through the S3-aware path, and an ok verdict passes PROBE_STRICT=1'
+t_listen_tcp
+run="$(_probe_run_form "${RUN_WORK}/ok" 1 "${OK_STATS}" "" "http://127.0.0.1:${T_PORT}")"
+kill "${T_LISTENER}" 2>/dev/null; wait "${T_LISTENER}" 2>/dev/null
+t_assert_contains "${run}" "S3 level: ok L1 (s3): 0 hit(s), 1 miss(es), 1 written, 0 failed"
+t_assert_contains "${run}" "sccache levels: disk" "the S3-aware start never ran"
+t_assert_contains "${run}" "rc=0"
+t_assert_contains "$(cat "${RUN_WORK}/ok/calls")" "start uds=${RUN_WORK}/ok/sccache.sock key=GKtest chain=disk,s3"
+
+t_case 'RUN form: a level that serves no compile fails PROBE_STRICT=1, and only reports without it'
+run="$(_probe_run_form "${RUN_WORK}/dead" 1 "${DEAD_STATS}")"
+t_assert_contains "${run}" "S3 level: fail the server runs without the S3 level (levels: L0 (disk), L1 (webdav))"
+t_assert_contains "${run}" "takes no TCP connection within 2 s"
+t_assert_contains "${run}" "the S3 level did not serve these compiles and PROBE_STRICT=1"
+t_assert_contains "${run}" "rc=1"
+t_assert_contains "$(_probe_run_form "${RUN_WORK}/dead-report" 0 "${DEAD_STATS}")" "rc=0"
+
+t_case 'without the secret the probe keeps its direct start and prints no S3 verdict'
+run="$(_probe_run_form "${RUN_WORK}/none" 1 "${OK_STATS}" absent)"
+t_assert_eq "" "$(grep -e 'S3 level' <<<"${run}" || true)" "a probe with no secret printed an S3 verdict"
+t_assert_contains "${run}" "rc=0"
+t_assert_eq "" "$(grep -e 'uds=' "${RUN_WORK}/none/calls" || true)" "the direct start set a server socket"
+t_assert_contains "$(cat "${RUN_WORK}/none/calls")" "start key=none"
 t_summary
