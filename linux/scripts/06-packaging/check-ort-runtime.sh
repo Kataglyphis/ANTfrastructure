@@ -63,17 +63,23 @@ check_genai_binding() {
 # Globs the probe expands inside the image, so the host never matches them against its own files.
 _ORT_RUN_PATH_ROOTS=('/usr/local/lib/onnxruntime-*' '/opt/venv/lib/python3*/site-packages/onnxruntime*')
 
+# Library paths per root, NUL-separated: roots in argument order, each directory in C order.
+ort_run_path_libs() {
+  local root dir
+  for root in "$@"; do
+    for dir in ${root}; do
+      find "${dir}" -type f \( -name '*.so' -o -name '*.so.*' \) -print0 2>/dev/null | LC_ALL=C sort -z -u
+    done
+  done
+}
+
 # The in-image program: a RUNPATH-ENTRY row per run path of each library under its root arguments, then how many it read.
 ort_run_path_probe() {
+  declare -f ort_run_path_libs
   cat <<'SH'
 command -v readelf >/dev/null 2>&1 || { echo "RUNPATH-PROBE NO-READELF"; exit 0; }
-shopt -s nullglob
 libs=()
-for root in "$@"; do
-  for dir in ${root}; do
-    while IFS= read -r -d '' lib; do libs+=("${lib}"); done < <(find "${dir}" -type f \( -name '*.so' -o -name '*.so.*' \) -print0 2>/dev/null)
-  done
-done
+while IFS= read -r -d '' lib; do libs+=("${lib}"); done < <(ort_run_path_libs "$@")
 [ "${#libs[@]}" -gt 0 ] || { echo "RUNPATH-PROBE DONE 0"; exit 0; }
 # One readelf for every library, not one per file (minutes under qemu); it heads each readable ELF with "File:" only when given several.
 LC_ALL=C readelf -dW "${libs[@]}" 2>/dev/null | awk -v one="${libs[0]}" -v total="${#libs[@]}" '
@@ -102,6 +108,15 @@ ort_run_path_findings() {
   done
 }
 
+# Findings for the RUNPATH-ENTRY lines of probe output on stdin, one per line.
+ort_run_path_scan() {
+  local tag lib kind value
+  while IFS=$'\t' read -r tag lib kind value; do
+    [ "${tag}" = RUNPATH-ENTRY ] || continue
+    ort_run_path_findings "${lib}" "${kind}" "${value}"
+  done
+}
+
 # A relative or empty run path entry makes ld.so search the working directory, so only absolute or $ORIGIN ones may ship.
 check_ort_run_paths() {
   # shellcheck disable=SC2034  # _rt_run reads image_tag and target_arch by dynamic scope.
@@ -109,13 +124,10 @@ check_ort_run_paths() {
   echo "--- Functional: ORT and GenAI run paths are absolute (${target_arch}) ---"
   out="$(_rt_run bash -lc "$(ort_run_path_probe)" ort-run-path "${_ORT_RUN_PATH_ROOTS[@]}" 2>&1)" || true
   libs="$(sed -n 's/^RUNPATH-PROBE DONE \([0-9][0-9]*\)$/\1/p' <<< "${out}")"
-  while IFS=$'\t' read -r tag lib kind value; do
-    [ "${tag}" = RUNPATH-ENTRY ] || continue
-    while IFS= read -r finding; do
-      fail "ORT run path (${target_arch}): ${finding}"
-      bad=$((bad + 1))
-    done < <(ort_run_path_findings "${lib}" "${kind}" "${value}")
-  done <<< "${out}"
+  while IFS= read -r finding; do
+    fail "ORT run path (${target_arch}): ${finding}"
+    bad=$((bad + 1))
+  done < <(ort_run_path_scan <<< "${out}")
   if [ -z "${libs}" ]; then
     fail "ORT run-path probe printed no RUNPATH-PROBE DONE line (${target_arch}): ${out:0:400}"
   elif [ "${libs}" -eq 0 ]; then
