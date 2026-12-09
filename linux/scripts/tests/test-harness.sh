@@ -248,6 +248,30 @@ STUB
   chmod +x "$1/curl"
 }
 
+# t_fake_sccache <dir> <stats-json> [fail-with-s3]: an sccache stand-in in <dir>/bin that logs starts, stops and compiles to <dir>/calls.
+t_fake_sccache() {
+  mkdir -p "$1/bin"
+  printf '%s' "$2" > "$1/stats.json"
+  : > "$1/calls"
+  {
+    printf '#!/bin/bash\nDIR=%q\nFAIL_MODE=%q\n' "$1" "${3:-ok}"
+    cat <<'STUB'
+case "$1" in
+  --version) echo "sccache 0.18.0" ;;
+  --start-server)
+    echo "start${SCCACHE_SERVER_UDS:+ uds=${SCCACHE_SERVER_UDS}} key=${AWS_ACCESS_KEY_ID:-none} chain=${SCCACHE_MULTILEVEL_CHAIN:-none}" >> "${DIR}/calls"
+    if [ "${FAIL_MODE}" = fail-with-s3 ] && [ -n "${AWS_ACCESS_KEY_ID:-}" ]; then
+      echo "sccache: error: Server startup failed: AccessDenied" >&2; exit 2
+    fi ;;
+  --stop-server) echo stop >> "${DIR}/calls" ;;
+  --show-stats) if [ "${2:-}" = --stats-format ]; then cat "${DIR}/stats.json"; else echo "Compile requests executed       1"; fi ;;
+  *) echo "compile $*" >> "${DIR}/calls" ;;
+esac
+STUB
+  } > "$1/bin/sccache"
+  chmod +x "$1/bin/sccache"
+}
+
 # t_fn_src <file> <function>: one top-level function's source; 1 when gone, so callers add `|| exit 1`.
 t_fn_src() {
   local _src

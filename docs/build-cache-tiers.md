@@ -1983,10 +1983,13 @@ layer:
   `~/.config/kataglyphis/sccache-s3.env` as `--secret id=sccache_s3,src=…` when it is mode 600,
   names the bucket, the endpoint and both key halves, and the endpoint takes a TCP connection
   within 2 s on one of `SCCACHE_S3_PROBE_TRIES` (3) tries, a second apart; one try lost a whole
-  stage's level to a WireGuard re-handshake on 2026-10-28. Otherwise it warns, names why, and
-  the stage builds on disk alone. Each stage's
-  log says `sccache levels: disk -> s3 <endpoint>`. `KATAGLYPHIS_SCCACHE_S3=off` turns it off
-  for a run, and `KATAGLYPHIS_SCCACHE_S3_FILE` names another file. The runtime lane's wrapper
+  stage's level to a WireGuard re-handshake on 2026-10-28. An endpoint that still takes no
+  connection is polled every 5 s for `SCCACHE_S3_HOST_WAIT` seconds (120 by default). Then the
+  build stops and names the endpoint's host:port, the wait and the opt-out. A file that is
+  readable by others or lacks a name stops the build too, and names the fix. With no host file
+  (CI, other hosts) the stage builds on disk alone. Each stage's log says
+  `sccache levels: disk -> s3 <host:port>`. `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out, for
+  a run, and `KATAGLYPHIS_SCCACHE_S3_FILE` names another file. The runtime lane's wrapper
   build (`_runtime_build_wrapper`, `runtime-build-fns.sh`) calls it too, since 2026-10-21: before,
   `Dockerfile.torch`'s HailoRT RUN had only its cachemount, which a `buildctl prune` between runs
   empties, and arm64 recompiled HailoRT under QEMU with 0 hits, about 32 minutes a run.
@@ -1997,6 +2000,9 @@ layer:
   and `.torch`) carries `--mount=type=secret,id=sccache_s3,required=false`. A build without
   the secret (CI, a host without the file) runs exactly as before. `Dockerfile.base`'s cache
   RUN compiles nothing and has no mount.
+- In a RUN with the secret at its path, the probe (`probe-sccache.sh`) starts its server through
+  `sccache_start_server`, as the build does, so a dead level shows in its S3 verdict. Under
+  `PROBE_STRICT=1` the probe fails unless that verdict starts with `ok`.
 - **The key never enters the build's environment.** `sccache_start_server`
   (`01-core/sccache-s3-level.sh`, called by `ensure_sccache_env` and `compiler-cache.sh`)
   reads the secret file and hands the six whitelisted names (`SCCACHE_BUCKET`,
@@ -2099,9 +2105,10 @@ cannot be asked; its start state alone fails the RUN.
 
 | Situation | Effect |
 |---|---|
-| No host file, or `KATAGLYPHIS_SCCACHE_S3=off` | No secret; disk alone, as before 2026-10-17 |
-| The file is readable by others, or lacks a name | The driver warns and passes no secret |
-| The endpoint takes no TCP connection from the host | The driver warns and passes no secret |
+| No host file (CI, other hosts) | No secret; disk alone, as before 2026-10-17 |
+| `KATAGLYPHIS_SCCACHE_S3=off` | The only opt-out: no secret and no wait, so disk alone by decision |
+| The file is readable by others, or lacks a name | The driver stops the build and names the fix: `chmod 600`, or re-run `linux/host-config/set-sccache-s3-level.sh` |
+| The endpoint takes no TCP connection from the host | The driver polls every 5 s for `SCCACHE_S3_HOST_WAIT` (120 s), then stops the build, naming the host:port, the wait and `KATAGLYPHIS_SCCACHE_S3=off` |
 | Inside a RUN: the endpoint unreachable | `sccache_s3_env` names it; the server starts on disk alone, and the check notes it |
 | A wrong key, or a startup check that stalls | One level that fails its check stops the whole server, so `sccache_start_server` stops it and starts it again on disk alone, with the reason (`AccessDenied`, `Timed out waiting for server startup`) in the log; a compiling RUN then fails the S3 check |
 | sccache older than 0.18, or the TCP server address | The level is not tried, and a compiling RUN fails the S3 check: the chain was checked against 0.18 only, and without a socket a running server cannot be told from none |

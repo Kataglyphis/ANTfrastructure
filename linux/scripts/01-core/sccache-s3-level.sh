@@ -8,13 +8,22 @@ _sccache_s3_log() {
   printf '[CACHE] %s\n' "$*" >&2
 }
 
-# <url>: 0 when its host:port takes a TCP connection within 2 s on one of SCCACHE_S3_PROBE_TRIES tries (a WireGuard re-handshake dropped a whole stage's level on 2026-10-28).
-sccache_s3_endpoint_reachable() {
-  local rest="${1#*://}" host port try
+# <url>: host:port with no scheme or path, so a message can name the level without printing its URL.
+sccache_s3_host_port() {
+  local rest="${1#*://}" host port
   rest="${rest%%/*}"
   host="${rest%:*}"
   port="${rest##*:}"
   [ "${host}" != "${rest}" ] || port=80
+  printf '%s:%s\n' "${host}" "${port}"
+}
+
+# <url>: 0 when its host:port takes a TCP connection within 2 s on one of SCCACHE_S3_PROBE_TRIES tries (a WireGuard re-handshake dropped a whole stage's level on 2026-10-28).
+sccache_s3_endpoint_reachable() {
+  local hp host port try
+  hp="$(sccache_s3_host_port "$1")"
+  host="${hp%:*}"
+  port="${hp##*:}"
   [ -n "${host}" ] && [ -n "${port}" ] || return 1
   for try in $(seq 1 "${SCCACHE_S3_PROBE_TRIES:-3}"); do
     # shellcheck disable=SC2016 # expanded by the inner bash, from its arguments

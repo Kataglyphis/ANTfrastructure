@@ -405,7 +405,7 @@ Freeze the base and toolchain closure between runs that should hit the cache, an
 `buildkitd.toml`'s GC budget. Restart buildkitd only between runs. One resolver,
 `compiler_cache_launcher()`, decides the compiler cache: never name a cache tool at a call site,
 never copy the decision, and keep both cache mounts on every RUN that compiles. Never edit a
-running orchestrator's main script. Windows caches on other mechanisms. The five rules:
+running orchestrator's main script. Windows caches on other mechanisms. A host with the S3 file fails its build when the level is unreachable, and `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out. The five rules:
 [`build-cache-tiers.md` § Caching discipline](docs/build-cache-tiers.md#caching-discipline);
 tiers and failure classes: [`build-cache-tiers.md`](docs/build-cache-tiers.md).
 
@@ -596,9 +596,7 @@ apply half, and what a stale lockfile does: [`dependency-updates.md`](docs/depen
 
 Every failure this repository diagnosed twice is written up once, with the symptom that
 identifies it and the fix that worked: [`failure-modes.md`](docs/failure-modes.md). Read it before
-theorising: the expensive ones here all looked like something else first (a cache miss that was a
-GC floor, a stale image that was a push-not-content check, an `fchmod` error that was a host
-mount).
+theorising: the expensive ones here all looked like something else first.
 
 ## Version Bumping
 

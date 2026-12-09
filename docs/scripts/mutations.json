@@ -22878,8 +22878,8 @@
  {
   "id": "lib.cache-readiness-probe-direct",
   "target": "linux/scripts/02-toolchain/probe-sccache.sh",
-  "find": "if ! compiler_cache_sccache_ready direct; then",
-  "replace": "if ! compiler_cache_sccache_ready hook; then",
+  "find": "_probe_start=direct",
+  "replace": "_probe_start=hook",
   "test": "bash linux/scripts/tests/test-cache-readiness.sh",
   "why": "The standalone diagnostic must retain direct startup rather than invoke the build S3 hook."
  },
@@ -31387,8 +31387,8 @@
  {
   "id": "lib.asset-mirror-secret-private-file",
   "target": "linux/scripts/01-core/build-helpers.sh",
-  "find": "  if [ -n \"$(find \"${file}\" -perm /077 2>/dev/null)\" ]; then\n    printf '[WARN] %s: %s is readable",
-  "replace": "  if false; then\n    printf '[WARN] %s: %s is readable",
+  "find": "  if [ -n \"$(find \"${file}\" -perm /077 2>/dev/null)\" ]; then\n    printf 'is readable by others",
+  "replace": "  if false; then\n    printf 'is readable by others",
   "test": "bash linux/scripts/tests/test-asset-mirror.sh",
   "why": "a host secret file others can read is never handed to a build"
  },
@@ -72854,6 +72854,86 @@
   "replace": "[ -n \"${value}\" ] || value=\"$(true -n",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a BuildKit RUN sees no host environment, so the secret is the only way the opt-out reaches it"
+ },
+ {
+  "id": "lib.sccache-host-unreachable-warns",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "die \"sccache S3: ${hp} takes no TCP connection from this host",
+  "replace": "warn \"sccache S3: ${hp} takes no TCP connection from this host -- building without the S3 level\"; return 0; die \"sccache S3: ${hp} takes no TCP connection from this host",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the warn-and-continue path this rule ends: a host with its file would build on disk alone, silently"
+ },
+ {
+  "id": "lib.sccache-host-wait-no-poll",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "if [ $(( $(date +%s) - start )) -ge \"${wait_s}\" ]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "one missed connect must not stop a host whose level comes back within the wait"
+ },
+ {
+  "id": "lib.sccache-host-wait-ignores-knob",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "wait_s=\"${SCCACHE_S3_HOST_WAIT:-120}\"",
+  "replace": "wait_s=0",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "SCCACHE_S3_HOST_WAIT must set the wait; a fixed zero stops a host at its first missed connect"
+ },
+ {
+  "id": "lib.sccache-host-missing-file-dies",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "[ -f \"${file}\" ] || return 0",
+  "replace": "[ -f \"${file}\" ] || die \"no host S3 file\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "CI and other hosts have no host file and must keep building on disk alone"
+ },
+ {
+  "id": "lib.sccache-host-optout-ignored",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "0|off|false|no) return 0 ;; esac",
+  "replace": "0|false|no) return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "KATAGLYPHIS_SCCACHE_S3=off is the only opt-out, so it must still skip the host file on a host that has one"
+ },
+ {
+  "id": "lib.sccache-host-wrong-mode-warns",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "die \"sccache S3: ${file} ${problem}; re-run",
+  "replace": "warn \"sccache S3: ${file} ${problem}\"; return 0; die \"sccache S3: ${file} ${problem}; re-run",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a file readable by others is a fault to fix, not a reason to build without the level silently"
+ },
+ {
+  "id": "lib.sccache-host-prints-full-endpoint",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "die \"sccache S3: ${hp} takes no TCP connection from this host after",
+  "replace": "die \"sccache S3: ${endpoint} takes no TCP connection from this host after",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the message names host:port only, so a log that is shared never carries the full endpoint"
+ },
+ {
+  "id": "lib.probe-s3-secret-gates-the-run-form",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "if [ -e \"${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "a RUN with the secret mounted must start its server with the S3 level, or the verdict never sees a dead one"
+ },
+ {
+  "id": "lib.probe-s3-start-direct",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "  _probe_start=hook",
+  "replace": "  _probe_start=direct",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "the RUN form starts the server through sccache_start_server, the same S3-aware start the build uses"
+ },
+ {
+  "id": "lib.probe-s3-verdict-not-strict",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "  if [ \"${STRICT}\" = \"1\" ] && [ \"${verdict%% *}\" != ok ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "PROBE_STRICT=1 must fail a RUN whose S3 verdict is not ok; a note alone is the silent pass this gate exists to end"
  },
  {
   "id": "sccache.s3-check-throws",

@@ -3,11 +3,11 @@
 .github/actions/README.md | long-share | 21.9
 .github/actions/README.md | ids-per-k | 2.4
 .github/actions/README.md | bold-per-k | 3.5
-AGENTS.md | avg-sentence | 15.3
-AGENTS.md | long-share | 5.6
+AGENTS.md | avg-sentence | 15.2
+AGENTS.md | long-share | 5.2
 AGENTS.md | ids-per-k | 0.2
 AGENTS.md | bold-per-k | 0.6
-AGENTS.md | words | 5110
+AGENTS.md | words | 5106
 README.md | avg-sentence | 13.5
 README.md | long-share | 0.0
 README.md | ids-per-k | 0.0
