@@ -61,6 +61,9 @@ t_assert_no_grep "${ACTION}" 'echo "mode=[$]\('
 t_case "the fast floor defaults to 100 GB: at 90 the x86-64-v3 image left build jobs out of disk"
 t_assert_eq "    default: '100'" "$(awk '/^  fast-floor-gb:/ { f = 1; next } f && /^    default:/ { print; exit }' "${ACTION}" | tr -d '\r')"
 
+t_case "the refusal floor (min-free-gb) defaults to 110 GB"
+t_assert_eq "    default: '110'" "$(awk '/^  min-free-gb:/ { f = 1; next } f && /^    default:/ { print; exit }' "${ACTION}" | tr -d '\r')"
+
 t_case "the free disk is reported after both pull steps, by a step that cannot fail the job"
 _steps="$(grep -n -E -e '- name: ' "${ACTION}" | tail -3)"
 t_assert_contains "$(sed -n 1p <<< "${_steps}")" "Pull the container image"

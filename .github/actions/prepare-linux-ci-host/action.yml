@@ -88,7 +88,7 @@ inputs:
       cannot fit the image after any cleanup. Its annotation lets retry-disk-refusal draw another
       runner. '0' turns it off, for a small image.
     required: false
-    default: '45'
+    default: '110'
   pull-first:
     description: >-
       'true' (the default) logs in and starts the pull in the background before the

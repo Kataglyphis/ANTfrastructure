@@ -147,6 +147,9 @@ Common development targets:
    glossary
    decisions
    failure-modes
+   linux-cross-failures
+   windows-failures
+   other-failures
    adopting-in-a-new-project
    data-repositories
    language-ai
@@ -162,6 +165,7 @@ Common development targets:
    artifact-copy-completeness
    vulkan-foreign-arch-sdk
    consumer-image-contract
+   gitleaks-offline-evaluation
    slim-image
    addon-images
    image-decisions
@@ -220,6 +224,9 @@ Common development targets:
    fleet-health
    consumer-inventory
    dependency-updates
+   dependency-rewrite-driver
+   dependency-pins-and-lockfiles
+   dependency-fleet-and-sources
    renovate-scheduled-report
    shared-script-libraries
    slang-shader-compilation

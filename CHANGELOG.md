@@ -20,21 +20,92 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — The DL3022 ignore for the engine store COPY (develop red, preflight)
+
+- `linux/Dockerfile.package` puts `# hadolint ignore=DL3022` above the `FLUTTER_ENGINE_FROM` COPY: the stage is an ARG, which hadolint cannot resolve (its default, `flutter-engine-none`, is defined above). A comment only, so the build is unchanged; `dockerfile-lint` passes.
+- The reviewed-bytes pin for `linux/Dockerfile.package` in `linux/scripts/local-proof/gpu_source_profile.py` follows the change; the owner approved the new value on 2026-12-09.
+
+## 2026-12-09 — The reviewed hash of `Dockerfile.package` follows the Android add-on (CON342)
+
+- `Dockerfile.package` lost its Android block when the stack moved to `:latest-android`. The reviewed-bytes table in
+  `gpu_source_profile.py` takes the new hash, so `test-gpu-source-profile.sh` is green on develop again.
+
+## 2026-12-09 — The preflight and mutation jobs run under the pinned Python (follow-up to #651)
+
+- `linux-x64.yml` sets up the `versions.env` Python with `actions/setup-python` in its preflight and mutation jobs, as `mutation-gates.yml` does. `preflight.sh` accepts only that minor, and the runner image has none on `PATH`, so after #651 merged every mutation shard and the preflight step stopped with "no working Python found".
+
+## 2026-12-09 — CON256 (k): the AMD module's empty RUNPATH entry is fixed in the plugin build
+
+- `35-build-migraphx-plugin-ep.sh` configures the MIGraphX plugin with `CMAKE_BUILD_WITH_INSTALL_RPATH=ON` and `CMAKE_INSTALL_RPATH_USE_LINK_PATH=ON`. CMake no longer pads the build-tree RUNPATH with an empty entry, which glibc reads as the current directory; the same directories stay.
+- Proved on a fixture through the script's real `mgxep_compile` in the family image, with CMake 4.4.5 (the image) and 4.5.1 (the pin): the unmodified step ends its RUNPATH with `:`, the fixed step does not. `test-migraphx-plugin-ep.sh` asserts the flags and the RUNPATH and goes red on the old script.
+- Not proved: a ROCm build and the chain. The next `:latest-rocm` module's RUNPATH is the proof, and CON256 stays open for it.
+
+## 2026-12-09 — libsecret-1.so.0 ships with the Flet client (CON104)
+
+- `python-app-bundle.sh` copies the image's `libsecret-1.so.0` into `runtime/lib` before the ELF closure, beside the GTK libraries. No bundled ELF NEEDs it, so the closure would never copy it. The closure adds what it needs: `libgcrypt.so.20` and `libgpg-error.so.0`. Its copies row joins `closure-copies.tsv` after the closure, so `gtk-runtime.py` stages its LGPL-2.1 text, as for GTK. The launchers set no library path for it.
+- `test-python-app-flet-client.sh` (71 assertions, was 61): the staging runs before the closure and its row after it, before the GTK runtime stage. The function copies a fixture byte for byte and refuses a directory without the library. `test-gtk-runtime.sh` (54, was 48): a libsecret row gets its LGPL-2.1 text, and a bundle without the row gets none.
+- Checked on this host with the real `elf-closure.sh --copies`, `gtk-runtime.py` stage and verify: 13 libraries beside libsecret, notice rows for libsecret-1-0, libgcrypt20 and libgpg-error0, verify passes. `readelf` and `ldd` resolve libsecret's non-base libraries from the bundle.
+- Not proven: the closure inside a built image, the deb's `Depends`, and a launch of the Flet client with libsecret present.
+
+## 2026-12-09 — A RUN with an unreachable S3 level fails
+
+- A RUN whose secret configures the S3 level now fails at its drain when the endpoint takes no TCP connection. It used to build on disk alone. The owner chose the failure, the same rule the host already follows.
+- The `off` state is gone; the server start records `degraded <reason>`. `KATAGLYPHIS_SCCACHE_S3=off` on the host stays the only opt-out.
+- The readiness case that expected a disk-only start now runs against a listening endpoint. The S3-level suite proves the failed drain, and the mutant `lib.sccache-s3-unreachable-fails-the-run` replaces the old decision mutant.
+
 ## 2026-12-09 — CON198: the Linux GStreamer tensor-inference assessment
 
 - `docs/gstreamer-tensor-inference.md` records which inference elements the Linux images carry, what the CPU smoke proves, the GPU route, what is missing and the options. Nothing is installed and no image changed.
 - Upstream NNStreamer's ONNX Runtime `tensor_filter` backend is CPU-only. The pinned GStreamer 1.29.2 has no GPU provider on `onnxinference`: the `hip`, `migraphx` and `dml` values exist only on GStreamer main.
 - Choosing an integration stays open with the consumer and the owner.
 
+## 2026-12-09 — The ACL commit pin, the beeware digests, the Python-pin mutants, and the closure rule
+
+- The Arm Compute Library checkout is pinned to the commit behind its tag. `ACL_COMMIT` sits beside `ACL_VERSION`, the build refuses any other commit, and the `acl-pin` gate checks the wiring.
+- The fifteen beeware source-dep assets for our Android CPython are pinned by digest (`CPYTHON_ANDROID_DEP_*`). Five licences join the table, and 0BSD gets an empty obligation set, as `blessing` has.
+- Three mutants guard the Python pins: the WebDAV type gate, the static Python gate and the report's uv count. Each one turns its suite red.
+- The consumer contract calls Flet's 3.14.10 a transition, not an exception: it moves to the `versions.env` Python with our own build.
+- Every whole-directory bind mount is named per entry in `build-cache-tiers.md` § 1, and a new one needs a row there.
+- The S3 check has one opt-out on both lanes, `KATAGLYPHIS_SCCACHE_S3=off` on the host. `KATAGLYPHIS_SCCACHE_S3_ENFORCE` is retired: a failed S3 level fails the RUN on Linux and Windows alike, and Windows gains the off switch it lacked.
+- The retired name leaves the Windows RUN secrets and its mount from 16 Dockerfile RUNs, so the next Windows build re-keys those RUNs once.
+- The opt-out guards are retargeted to the code that replaces it, and the guards of the removed code are retired. `lib.sccache-s3-check-no-former-opt-out` and `sccache.s3-no-enforce-secret` are new.
+- The sha256 rule in `AGENTS.md` names a second exception: a git source pinned by its full commit, as `ACL_COMMIT` is. The riscv64 Flutter engine stays the other.
+
 ## 2026-12-09 — The GPU pins, the header-discovery locale, the CON263 load limit, and a lint fix
 
+- CON307: `normalize-ort-run-paths.sh` is the packaging pass that drops the empty run path entries of ORT's libraries once, as the last RUN of `Dockerfile.torch`'s final stage (owner decision of 2026-12-09). Local proof on copies of the amd64 `:latest`: the run-path gate fails 2 (the GenAI copies) instead of 6. The chain proof and the G1 stamp decision stay open (BACKLOG CON307).
+
+- The gate scripts take the Python minor from `versions.env` (`PYTHON_VERSION`) and name no other: `preflight.sh` refuses an older interpreter instead of falling back to it, and the quality environment syncs to the pin.
+- The pin change had left two preflight suites red: `test-python-ci-defaults.sh` extracted the old block, and `cross-build-verification.md` cited its old lines. Both follow the new block now (`preflight.sh:30-51`).
+- The repair pins for `Dockerfile.amd` and `Dockerfile.package` follow the CON256 change, as the owner approved. The gpu-source-profile suites and their 17 mutants pass.
+- The type-check gates take their Python minor from versions.env: the quality report, the WebDAV gate and the python-static fixtures. The WebDAV suite proves the flag comes from the file.
+- The type-check gate is clean on the 3.15 target: the flet mirror's handler and entry point are annotated, the engine-pin resolver narrows before it calls `_var`, and the WebGPU runtime test casts its loaders, since the 3.15 stubs drop `load_module`. The gate had been red since CON70's commits.
+- The cap of the shared S3 level (`CAP_GB`) goes from 100 to 300 GiB, with the bucket quota at 310 GiB and the layout capacity above it. The VPS has about 130 GB free, so the free-space floor (`MIN_FREE_GB` 25) bounds the bucket before the cap does. Owner step on the VPS: [README § 4](linux/sccache-s3/README.md#4-the-size-cap).
+- The ORT Web probe asks `requestAdapter()` a second time when the first call finds no adapter. A fresh page's first call answers `null`, which sent the host to the CPU. `test-ort-web-loader-chrome.sh` went from 6 of 29 assertions failing to 29 of 29 on the host.
 - `test-header-discovery.sh` pins `LC_ALL=C` (C collation), so its golden receipts hold under any locale (`1d6fd7ebb`).
+- The secret scan without network, per image arch: [`docs/gitleaks-offline-evaluation.md`](docs/gitleaks-offline-evaluation.md) (CON222). riscv64 has no gitleaks and no pinned asset, so `lint-secrets.sh` refuses to run there; the contract line that said it bootstraps online is corrected.
 - The five backend repair pins in `gpu_source_profile.py` match the live bytes, and their production-hash test binds each pin to its file (`c137bb9c6`).
 - `bench-torch-cpu.py` refuses a 1-minute load above 1.0; it was 0.5. Its guard test asserts the ceiling (`2b7c04a41`).
 - `gpu_source_profile_tests.py` drops the `json` import that ruff F401 flagged on develop (`f7df03ece`).
+- The runtime smoke refuses a shared `libllguidance*` in the GenAI install: `check_genai_llguidance_absent` (`check-ort-runtime.sh`) runs after the run-path check, and `test-genai-llguidance-absent.sh` covers it. A chain build proves the shipped install (CON328).
+
+- CON265: GenAI's llguidance crates take the Windows x64 Rust floor (`-C target-cpu=x86-64-v3` through the target-scoped `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`), as gst-plugins-rs does. Not built.
+- CON265: LiteRT-LM's Rust crates take the amd64 floor through rules_rust's `--@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3` in the target configuration (owner decision 2026-12-09). Not built.
+- CON229: the gst-plugins-rs cargo build takes the cache wrapper (`RUSTC_WRAPPER`, `CARGO_INCREMENTAL=0`) with the real clang-cl in CC and CXX, as the other Rust builds do (owner decision 2026-12-09). The cdylibs stay uncached. Not built.
 - `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
 - The validation rule: checks run in the family image or on this host before a GitHub runner is
   awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
+- CON194, local proof in the family images, no source change: the two CON194 suites pass in `:latest`, and
+  `python-relocate.py scrub` on a copy of a real uv-managed python-build-standalone 3.15.2 tree drops
+  `/tools/deps/lib` from both TCL libraries. The fresh-bundle proof waits for the next image rebuild.
+
+- CON187: the shared resolver starts no sccache server under `SCCACHE_DISABLE=1`: `compiler_cache_sccache_ready` and
+  `setup_sccache` return before `--start-server`. `test-compiler-cache-launcher.sh` pins both, and two of its cases fail
+  with the guards removed. The launcher, resolver, drain and capture suites pass as root and uid 1001 in the family
+  image. The GPU-digest proof stays open for the next chain.
+- A host with the shared S3 file builds only with its S3 level. The build polls the endpoint every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` (120 s by default), then stops and names the host:port and the opt-out `KATAGLYPHIS_SCCACHE_S3=off`; a file with a bad mode or a missing name stops it too. A probe in a RUN starts its server through the S3-aware start, and `PROBE_STRICT=1` fails unless its S3 verdict is ok.
+- The `LD_LIBRARY_PATH` lines in `Dockerfile.amd`, `Dockerfile.nvidia` and `Dockerfile.package` add their separating colon only when the inherited value is set. An empty entry means the working directory to `ld.so`, so it must never appear (CON256).
+- `build_python.sh` restores the compiler in the CPython sysconfig after `make altinstall`, and fails the native build when a cache launcher name survives there (`sysconfig-scrub.sh`). A host build with `CC='sccache gcc'` had named the launcher in the sysconfig module, its JSON twin and the config Makefile.
 
 ## 2026-12-08 — Four closed backlog items: LAI-H2, CON281, CON308, SSH access for the live checkout
 
@@ -100,6 +171,18 @@
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
 
+## 2026-12-08 — `prepare-linux-ci-host` refuses a runner below 110 GB free
+
+- `min-free-gb` defaults to 110, was 45 (owner decision). A runner that starts below it stops before the pull with the
+  `runner-disk-refusal` title, and `retry-disk-refusal` draws another runner. Every caller that does not pass its own
+  value takes the new floor.
+- The decision is a new row in `docs/decisions.md`; the 2026-11-03 row stays. The Windows performance page names the
+  new default. `test-select-disk-cleanup.sh` pins it, as it already does for `fast-floor-gb`.
+- Suites green: `test-select-disk-cleanup`, `test-prepare-linux-pull`, `test-retry-disk-refusal`. The mutation gate
+  bites `actions.disk-refusal-stops-before-pull`. Gates green: doc prose, doc links, doc dupes, workflow lint.
+- Not proven: a runner that starts between 45 and 110 GB free is now refused and redrawn. The 145 GB runner that the
+  Windows performance page measured at 88 GB free is one of them.
+
 ## 2026-12-08 — Live-site mutants run only the section that kills them
 
 - `test-check-live-site.sh` is 34 `_section_<name>` functions, picked with `-k <name>`. The unfiltered run is
@@ -121,6 +204,34 @@
 - `test-default-handoff.sh` asserts the default Media export parent on amd64, arm64 and riscv64, which is what the
   `default-handoff-sdk-parent` mutant changes.
 - Not proven: no engine build and no chain run. The riscv64 default Media no longer waits for a flutter parent proof.
+
+## 2026-12-08 — `check_flutter` probes the riscv64 SDK (CON70)
+
+- The riscv64 arm of `check_flutter` no longer returns early. It requires `/opt/flutter/bin/flutter`, runs it offline as the image user, and matches the `frameworkRevision` it reports to `FLUTTER_RISCV64_MAIN_COMMIT`. The Dart SDK must be RISC-V, and `bin/cache` and `.dart_tool` must be writable and not foreign-owned.
+- `FLUTTER_VERSION` does not apply on riscv64: it pins the 3.50.2 release for amd64 and arm64, while riscv64 builds the main commit (`versions.env`). There is no version exception.
+- The probe calls the SDK by path, because riscv64 gets no `/etc/profile.d/flutter.sh`.
+- Regression: `runtime-boot-cases.sh` stubs the riscv64 probe. Mutation rows `smoke.check-flutter-riscv64-early-return` and `smoke.check-flutter-riscv64-pin-any-commit` bite.
+- **Unproven:** no riscv64 image exists here. Only a chain run proves that `flutter --version --machine` reports the commit on that SDK, and that the probe passes.
+
+## 2026-12-08 — The riscv64 flutter stage hands over the SDK; the engine DEPS gate (CON70, step 3)
+
+- `flutter-owner`: the riscv64 flutter stage runs `chown -R` on `/opt/flutter` in the RUN that builds it. The image was wrong, not the row.
+- `dart-tool`: the riscv64 exemption is gone. The chain edge ships an SDK, so the STALE rule would fail the arm. The stage creates `packages/flutter_tools/.dart_tool`, owned by the runtime uid, so the probe passes.
+- `linux/scripts/verify_engine_deps_pins.py` reads the one exception row in `linux/scripts/engine-deps.allow` and checks a byte-exact snapshot of the engine DEPS: 82 git dependencies pinned by commit, 28 of 37 CIPD packages pinned by tag. It is not in preflight. Nine CIPD entries are not tags (four bare `0.19.5` esbuild versions, five digest-shaped IDs), so wiring it would turn preflight red.
+- The mutation test ran on scratch copies. An empty row, `@main` and `latest` each go red, and each restores green.
+- The network-fetch gate that the decision names is not in this repo, so the row's reader is this gate.
+- The full Python ruleset was red on develop from this lane: an unused name and a heredoc import order. Both are fixed.
+- Open: `check_flutter`'s riscv64 arm asserts that flutter is absent. `/etc/profile.d/flutter.sh` puts it on PATH, so by reading, the next chain run fails it. `docs/decisions.md` says DEPS names commits and CIPD tags, which is false for the nine entries.
+- Not run: the engine build, a chain build, a QEMU run.
+
+## 2026-12-08 — riscv64 Flet is no longer exempt; the engine fetch exception is decided (CON70, step 2)
+
+- The installer builds riscv64's client on the pinned engine. The package stage copies the engine store from the flutter stage. `flet-engine-mirror.py` serves that store on loopback as the flutter tool's storage mirror, for that one build. The SDK comes from `artifact-source`, which riscv64's media stage builds on. It records `.flet-client-off` only when the image has no Flutter tool or no pinned engine in the store.
+- The consumer contract no longer exempts `riscv64:flet-client`, so a riscv64 image with no client fails that row. The frontend exemption stays; its reason is now the app's pyproject.
+- **Unproven:** that riscv64 Flet works. No riscv64 client has been built. The first chain run decides it.
+- **Unproven:** `flutter-owner` on riscv64. The engine stage leaves `/opt/flutter` root-owned. The `dart-tool` exemption assumes no riscv64 SDK, so a chain run may read it STALE.
+- Decision `CON70` in `docs/decisions.md`: the engine's fetch is the one exception to the sha256 rule. Git dependencies stay pinned by commit hash and CIPD packages by tag. The exception row is not in a gate yet, because the network-fetch gate that decision names is not in this repo. No row was added.
+- Full script-test run at `df4288148`: 9 suites red, 6 known and 3 new. The new three are fixed here. The graph validator is split into three helpers under the complexity limit. The riscv64 launch test expects the refusal. Two figures on the code-quality page follow the census: 1214 definitions and 484 masked.
 
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 
@@ -166,6 +277,21 @@
 - The owner's answer in the prompts governs: WebKit is out, Firefox stays. This reverses the WebKit part of PR #608.
 - The installer, its test, `PLAYWRIGHT_WEBKIT_*` in `tool-pins.env`, the `playwright` contract probe and `flutter_capture_console_errors.py --engine webkit` drop WebKit. A caller that passes `--engine webkit` now fails at argument parsing.
 - Not proved in an image yet: the next chain's `OK playwright` on amd64 and arm64.
+
+## 2026-12-08 — The Android gates leave `:latest` (CON342)
+
+- `smoke-runtime-image.sh` no longer runs the Android ABI gate, and `_RT_TREE_ARCH_EXEMPT` is empty. The ABI gate, its table and its probe are `android_abi_gate` in `smoke-android-image.sh`, which runs in `:latest-android`.
+- `runtime-consumer-contract.sh` skips the Android rows on `:latest`: `android-payload-off` reads `yes` where `/opt/android` is absent. Its flet probe no longer reads `/opt/android`; the flet prerequisites are checked in `smoke-android-image.sh`.
+- The consumer contract, `linux-cross-builds.md` and `artifact-copy-completeness.md` name the add-on for the Android SDK, emulator and flet rows.
+- `runtime-artifacts.manifest` lists no Android tree, since the package stage copies none. The tests pinning the old gates now pin the add-on's.
+
+## 2026-12-08 — The Android stack moves to the add-on `:latest-android` (CON342)
+
+- `Dockerfile.package` no longer copies `/opt/android-sdk` or `/opt/android`, and no longer runs the Android emulator or flet's Android build. `Dockerfile.android-addon` installs them FROM the published `:latest`, amd64 only.
+- `build-addon-image.sh --addon android` pins the chain's `cross-android-amd64` artifact and gates it with `smoke-android-image.sh` as uid 1001. `CROSS_ANDROID_IMAGE=1` builds it in the chain, opt-in. `test-addon-image.sh` passes 12 assertions.
+- The lanes that read the Android stack from `:latest`, and the switch to `:latest-android`, are listed in [docs/addon-images.md](docs/addon-images.md#migration-the-lanes-that-read-the-android-stack-from-latest).
+- Not proved in an image yet: the chain run that publishes `:latest-android`, and the chain's smoke gates that still read `/opt/android` from `:latest`.
+- `prune-host-payload.sh` writes no payload-off marker on arm64 or riscv64 (owner decision, CON342). amd64 still writes it.
 
 ## 2026-12-08 — The ESP toolchains move to the add-on `:latest-esp` (CON309)
 
@@ -998,3 +1124,17 @@ In source, unproved in an image; the next Linux chain's runtime smoke proves it.
   twins. The apply had moved only the pyproject copy of `ty`, and `python-static` refused the
   split pair. `test-renovate-annotations.sh` fails any quality dependency that is gated on one
   side only.
+
+## 2026-12-06 — One FuzzTest setup for the C++ consumers
+
+- `cmake/KataglyphisFuzzTest.cmake`: AccelerANTgine and BeschleunigerBallett build FuzzTest, its
+  options (`KATAGLYPHIS_FUZZING_MODE`, `KATAGLYPHIS_RELEASE_TESTS`) and one ctest-registered fuzz
+  suite the same way. Neither abseil workaround (A's header overlay, BB's force-include) is needed at
+  FuzzTest `main` + abseil `20260817.0`; the tree's ASan now goes onto abseil and FuzzTest. Consumers
+  track FuzzTest `main`: `release_2026-06-29` reads an empty `std::vector<uint8_t>` corpus entry past its
+  buffer in fuzzing mode (fixed upstream in `39e5d58`).
+- `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the
+  coverage-guided tree from a kept, minimised corpus (from AccelerANTgine's `ci-fuzz.sh`).
+- `cmake/GTestDiscovery.cmake`: the clang-cl `add_test` fallback set `ENVIRONMENT "PATH=a;b"`, which
+  CMake split at its semicolons, so only the first directory reached the test; it uses
+  `ENVIRONMENT_MODIFICATION` now.

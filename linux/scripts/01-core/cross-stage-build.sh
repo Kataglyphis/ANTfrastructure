@@ -168,16 +168,26 @@ _cross_build_append_cache_args() {
 # The host's S3 level as one BuildKit secret, so neither the key nor the endpoint re-keys a RUN: docs/build-cache-tiers.md#the-shared-s3-level
 _cross_build_append_sccache_s3_secret() {
   local -n _s3_cmd="$1"
-  local file="${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env}" endpoint
+  local file="${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env}" endpoint hp problem wait_s start
   case "${KATAGLYPHIS_SCCACHE_S3:-on}" in 0|off|false|no) return 0 ;; esac
-  host_secret_file_ready "${file}" "sccache S3" "linux/host-config/set-sccache-s3-level.sh writes it" \
-    SCCACHE_BUCKET SCCACHE_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY || return 0
-  endpoint="$(sed -n 's/^SCCACHE_ENDPOINT=//p' "${file}" | tail -n 1)"
-  if ! sccache_s3_endpoint_reachable "${endpoint}"; then
-    warn "sccache S3: ${endpoint} takes no TCP connection from this host within 2 s on ${SCCACHE_S3_PROBE_TRIES:-3} tries -- building without the S3 level"
-    return 0
+  # No host file means CI and every other host: disk only, as it always was.
+  [ -f "${file}" ] || return 0
+  if ! problem="$(host_secret_file_problem "${file}" SCCACHE_BUCKET SCCACHE_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY)"; then
+    die "sccache S3: ${file} ${problem}; re-run linux/host-config/set-sccache-s3-level.sh to rewrite it. KATAGLYPHIS_SCCACHE_S3=off builds on disk alone."
   fi
-  info "sccache levels: disk -> s3 ${endpoint} (BuildKit secret sccache_s3 from ${file})"
+  endpoint="$(sed -n 's/^SCCACHE_ENDPOINT=//p' "${file}" | tail -n 1)"
+  hp="$(sccache_s3_host_port "${endpoint}")"
+  wait_s="${KATAGLYPHIS_SCCACHE_S3_HOST_WAIT:-120}"
+  case "${wait_s}" in ''|*[!0-9]*) die "KATAGLYPHIS_SCCACHE_S3_HOST_WAIT must be whole seconds, not '${wait_s}'" ;; esac
+  # A level can be briefly down (a WireGuard re-handshake), so wait for it rather than fail on one missed connect.
+  start="$(date +%s)"
+  until sccache_s3_endpoint_reachable "${endpoint}"; do
+    if [ $(( $(date +%s) - start )) -ge "${wait_s}" ]; then
+      die "sccache S3: ${hp} takes no TCP connection from this host after ${wait_s} s (KATAGLYPHIS_SCCACHE_S3_HOST_WAIT). KATAGLYPHIS_SCCACHE_S3=off builds on disk alone."
+    fi
+    sleep 5
+  done
+  info "sccache levels: disk -> s3 ${hp} (BuildKit secret sccache_s3 from ${file})"
   _s3_cmd+=(--secret "id=sccache_s3,src=${file}")
 }
 

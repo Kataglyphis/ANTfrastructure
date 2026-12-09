@@ -893,7 +893,7 @@ Its actions are cached on the host's dufs
     `litert_workspace.bzl`.
 - **No floating fetch.** `@litert_prebuilts`, upstream's `latest` zip, is overridden with a local
   repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is a prebuilt binary from the
-  pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`), checked against
+  pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`, a cp314 wheel: an open exception to the 3.15 pin), checked against
   `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256`. `OPENVINO_NATIVE_DIR` names an empty directory, so
   the unhashed OpenVINO nightly is never downloaded (744 MB, probe P5b). Patch `001` drops the two
   OpenVINO plugins, which the wheel cannot ship. Every other external comes from upstream's
@@ -1300,7 +1300,7 @@ stage.
 through `subprojects/vpx.wrap`'s `[provide]`. Wrap provisioning deletes each git wrap it extracts, so `auto`
 skipped the plugin silently. `Install-GstVpxWrap` replaces the wrap with a hash-pinned wrap-file
 (`LIBVPX_MESON_COMMIT`, `LIBVPX_MESON_SHA256` in `tool-pins.env`; the bump sweep moves both when
-`GSTREAMER_VERSION` moves: [what one call does not move](dependency-updates.md#what-one-call-does-not-move)), and
+`GSTREAMER_VERSION` moves: [what one call does not move](dependency-pins-and-lockfiles.md#what-one-call-does-not-move)), and
 `-Dvpx:default_library=static` answers the port's refusal of a shared build off ELF and Darwin.
 `002-libvpx-clangcl-simd-flags.patch` keeps the per-file SIMD flags under clang-cl; without it SSSE3 and SSE4.1 files fail with
 `always_inline function ... requires target feature`.
@@ -1423,13 +1423,13 @@ own `.pc` files. The cdylibs are the plugin DLLs, so no `cargo-c` is involved.
 `PKG_CONFIG_ALLOW_CROSS=1`, `lld-link` as the target linker and `clang-cl --target=…` for the C
 that `ring` compiles.
 
-**cargo does not go through sccache, on measurement (2026-10-16).** With `RUSTC_WRAPPER`, the step
-took 125 s bare (2026-10-14), 153 s on the first fill, and 131 s warm at 99 % Rust hits (230 of
-250). Its time is the two plugin crates, which are cdylibs that sccache cannot cache (57
-`crate-type` calls). The wrapper also has a trap: cc-rs wraps whatever `CC` names in it, and phase 3
-leaves meson's sccache shim in `CC`. ring's build script then ran `sccache <shim>`, which sccache
-refused (`Compiler not supported: ""`). The real `clang-cl` in `CC` fixed that, but the time did not
-move, so the wrapper was taken out. The crates' C compiles still go through the shim.
+**cargo takes the cache wrapper again (owner decision 2026-12-09).** On the 2026-10-16 measurement the
+wrapper saved no time: 125 s bare (2026-10-14), 131 s warm at 99 % Rust hits (230 of 250), because the
+two plugin crates are cdylibs, which sccache cannot cache (57 `crate-type` calls). The owner wants the Rust
+builds behind the wrapper alike, so `Get-GstRustCargoPlan` sets `RUSTC_WRAPPER`, `CARGO_INCREMENTAL=0`
+and CC and CXX to the real `clang-cl` (`-RustcWrapper`, `-ClangCl`). The trap stays: cc-rs wraps whatever
+`CC` names in the wrapper, and phase 3 leaves meson's sccache shim in `CC`, which sccache refuses
+(`Compiler not supported: ""`). ring's C compiles now reach `sccache clang-cl` directly, not the shim.
 
 - **Default features**, as on Linux: `janus`, `whip`, `web_server`, `whep`, `pixelstreaming`. TLS
   is rustls with `ring`; no AWS or LiveKit SDK, so no aws-lc and no OpenSSL in the crate graph.
@@ -1796,7 +1796,7 @@ image builds FROM:
     and `cv2` + `tvm_ffi` + the sitecustomize shim are staged from base site-packages into the venv.
   - The install ends with the census `--check`: every ORT distribution byte-identical to a wheel in
     `C:\runtime\wheels` and `onnxruntime` owned once, or the stage fails
-    ([failure-modes](failure-modes.md#the-torch-stage-fails-with-ort-census-fail)).
+    ([failure-modes](linux-cross-failures.md#the-torch-stage-fails-with-ort-census-fail)).
 - **`ai-edge-litert`** was installed from the app lock on every lane from 2026-09-26 (BACKLOG CON28)
   until the Python 3.15 pin: no release has a cp315 `win_amd64` wheel. `Get-TorchAppLitertSyncArg`
   now leaves it out of `uv sync` when the chain's store holds an `ai_edge_litert` wheel (built from

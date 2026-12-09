@@ -8,10 +8,13 @@ ARG BUILD_MEM_DIVISOR
 ARG TARGET_ARCH
 ARG TARGETARCH
 ARG FLUTTER_RISCV64_MAIN_COMMIT
+# Must equal Dockerfile.torch's RUNTIME_UID: docs/artifact-copy-completeness.md#the-runtime-uid-is-a-contract
+ARG RUNTIME_UID=1001
 
 # Bind mounts; parallelism.sh is COPYed because copy-coverage does not model sdk inheritance.
 COPY --chmod=755 linux/scripts/01-core/parallelism.sh /opt/scripts/core/parallelism.sh
 LABEL kataglyphis.step=riscv64-flutter-engine
+# The consumer writes under /opt/flutter from a read-only layer: this RUN hands the SDK, and the .dart_tool its probe needs, to the runtime uid.
 RUN --mount=type=bind,source=linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh,target=/opt/scripts/frameworks/flutter/riscv64-engine-lib.sh,ro \
     --mount=type=bind,source=linux/scripts/05-frameworks/flutter/build-riscv64-engine.sh,target=/opt/scripts/frameworks/flutter/build-riscv64-engine.sh,ro \
     --mount=type=bind,source=linux/scripts/05-frameworks/flutter/smoke-riscv64-flutter.sh,target=/opt/scripts/frameworks/flutter/smoke-riscv64-flutter.sh,ro \
@@ -20,7 +23,9 @@ RUN --mount=type=bind,source=linux/scripts/05-frameworks/flutter/riscv64-engine-
     set -euo pipefail; \
     if [ "${TARGET_ARCH:-${TARGETARCH:-amd64}}" = "riscv64" ]; then \
       bash /opt/scripts/frameworks/flutter/build-riscv64-engine.sh --commit "${FLUTTER_RISCV64_MAIN_COMMIT}" --work /var/cache/flutter-riscv64 && \
-      bash /opt/scripts/frameworks/flutter/smoke-riscv64-flutter.sh --commit "${FLUTTER_RISCV64_MAIN_COMMIT}"; \
+      bash /opt/scripts/frameworks/flutter/smoke-riscv64-flutter.sh --commit "${FLUTTER_RISCV64_MAIN_COMMIT}" && \
+      mkdir -p /opt/flutter/packages/flutter_tools/.dart_tool && \
+      chown -R "${RUNTIME_UID}:${RUNTIME_UID}" /opt/flutter; \
     else \
       echo "Flutter engine pass-through on ${TARGET_ARCH:-${TARGETARCH:-amd64}}: the SDK is Dockerfile.sdk's"; \
     fi

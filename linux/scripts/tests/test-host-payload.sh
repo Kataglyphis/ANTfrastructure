@@ -54,9 +54,22 @@ t_case "cargo keeps its registry, as ensure_native_rust_toolchain does"
 t_assert_ok test -f "${ROOT}/usr/local/cargo/registry/cache/crate.crate"
 t_assert_fails test -e "${ROOT}/usr/local/cargo/bin"
 
-t_case "the dropped Android payload is recorded where every reader looks"
+t_case "off on arm64 and riscv64 writes no payload-off marker and creates no /opt/android"
+_fixture
+_run arm64 off >/dev/null
+t_assert_eq "" "$(ls -A "${ROOT}/opt/android")" "the payload is emptied, and nothing is written in its place"
+t_assert_fails test -e "${ROOT}/opt/android/${MARKER}"
+_fixture
+rm -rf "${ROOT}/opt/android"
+_run riscv64 off >/dev/null
+# A riscv64 prune creates no /opt/android.
+t_assert_fails test -e "${ROOT}/opt/android"
+
+t_case "off on amd64 still records the dropped payload where every reader looks"
+_fixture
+_run amd64 off >/dev/null
 t_assert_eq "${MARKER}" "$(ls -A "${ROOT}/opt/android")" "the marker and nothing else"
-t_assert_contains "$(cat "${ROOT}/opt/android/${MARKER}")" "target_arch=arm64"
+t_assert_contains "$(cat "${ROOT}/opt/android/${MARKER}")" "target_arch=amd64"
 t_assert_contains "$(cat "${ROOT}/opt/android/${MARKER}")" "skipped=sdk,ndk"
 for _reader in 06-packaging/smoke-android.sh 06-packaging/install-android-emulator.sh 06-packaging/smoke-runtime-image.sh; do
   t_assert_contains "$(cat "${SCRIPTS}/${_reader}")" "${MARKER}" "${_reader} must read the file the prune writes"
@@ -89,7 +102,7 @@ t_case "running twice changes nothing and still exits 0"
 _fixture
 _run arm64 off >/dev/null
 t_assert_eq 0 "$(t_rc env HOST_PAYLOAD=off bash "${PRUNE}" arm64 "${ROOT}")"
-t_assert_eq "${MARKER}" "$(ls -A "${ROOT}/opt/android")"
+t_assert_eq "" "$(ls -A "${ROOT}/opt/android")"
 
 t_case "an unknown mode or arch is a hard error, never a guess"
 _fixture
@@ -105,21 +118,17 @@ t_case "Dockerfile.package runs it in artifact-source, ahead of every COPY it pr
 _RUN_LINE="$(grep -n -e 'prune-host-payload.sh "${TARGET_ARCH' "${DF}" | cut -d: -f1)"
 t_assert_ok test -n "${_RUN_LINE}"
 t_assert_contains "$(sed -n "1,${_RUN_LINE}p" "${DF}" | grep -E '^FROM ' | tail -1)" "AS artifact-source"
-for _src in /opt/android-sdk /opt/android /usr/local/rustup /usr/local/cargo; do
+for _src in /usr/local/rustup /usr/local/cargo; do
   _copy="$(grep -n -e "--from=artifact-source ${_src} ${_src}\$" "${DF}" | cut -d: -f1)"
   t_assert_ok test -n "${_copy}"
   t_assert_ok test "${_RUN_LINE}" -lt "${_copy:-0}"
 done
 t_assert_ok grep -qx 'ARG HOST_PAYLOAD=on' "${DF}"
 
-t_case "the package stage's Android variables are empty where the payload is pruned"
-_PKG="$(sed -n '/^FROM \${PACKAGE_BASE_STAGE} AS package$/,/^FROM /p' "${DF}")"
-t_assert_contains "${_PKG}" 'ARG ANDROID_PAYLOAD_ON=${HOST_PAYLOAD/off/}'
-for _var in ANDROID_HOME ANDROID_SDK_ROOT GSTREAMER_ROOT_ANDROID ONNXRUNTIME_ROOT_ANDROID LITERT_ROOT_ANDROID \
-            OPENCV_ROOT_ANDROID IREE_ROOT_ANDROID OPENCV_ANDROID_JNI_DIR; do
-  t_assert_ok grep -qE "^(ENV | +)${_var}=\\$\\{ANDROID_PAYLOAD_ON:\\+/opt/android" <<<"${_PKG}"
-done
-t_assert_contains "${_PKG}" 'ENV PATH="${PATH}${ANDROID_HOME:+:' "no /cmdline-tools/latest/bin entry from an empty ANDROID_HOME"
+# CON342: the Android payload left :latest. The add-on copies it from the chain's amd64 artifact, unconditionally.
+t_case "the package stage copies no Android tree and names no Android variable"
+t_assert_no_grep "${DF}" '^COPY .*--from=artifact-source /opt/android'
+t_assert_fails grep -q 'ANDROID_' "${DF}"
 
 # The resolver as the runtime lane runs it, with the real platform helpers.
 _RES="$(t_fn_src "${RBF}" runtime_host_payload_arches)
@@ -161,5 +170,9 @@ t_case "the package build passes it, and every orchestrator checks the knob befo
 t_assert_contains "$(t_fn_src "${RBF}" append_package_build_args)" '--build-arg "HOST_PAYLOAD=${_apba_payload}"'
 t_assert_ok grep -q '^  runtime_host_payload_arches >/dev/null || exit 2$' "${SCRIPTS}/build-cross-chain.sh"
 runtime_test_preparation_step "${SCRIPTS}" 'hailo_validate_knobs || exit 2' '  runtime_host_payload_arches >/dev/null || exit 2'
+
+t_case "riscv64's package build takes its engine store from its flutter stage; no SDK arg (CON70)"
+t_assert_contains "$(t_fn_src "${RBF}" append_package_build_args)" 'FLUTTER_ENGINE_FROM=$(cross_flutter_tag "${arch}")'
+t_assert_eq 0 "$(t_fn_src "${RBF}" append_package_build_args | grep -c FLUTTER_SDK_FROM)" "the SDK comes from artifact-source, which riscv64's media builds on"
 
 t_summary
