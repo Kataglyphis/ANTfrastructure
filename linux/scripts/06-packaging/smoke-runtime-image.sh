@@ -2266,7 +2266,6 @@ main() {
   fi
 
   printf '=== Runtime Image Smoke Test ===\nImage: %s\nArch: %s\n\n' "${image_tag}" "${target_arch}"
-
   check_image_availability "${image_tag}" "${target_arch}"
   check_trivial_command "${image_tag}" "${target_arch}"
   check_entrypoint "${image_tag}" "${target_arch}"
