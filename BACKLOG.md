@@ -851,6 +851,13 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       (`03-media/build/onnxruntime/android/build-android.sh`, `Dockerfile.android:125`). Since 2026-12-07 the
       android-onnx stage builds GenAI with llguidance against it (`build-genai-android.sh`). Left: a chain that builds
       it, and OxidANT's decode on the emulator (OxidANT TP-W2.4).
+- [ ] **LAI-F4 — speech to text with Whisper base, CPU proof of concept first** [L, ★★★]. Owner 2026-12-09:
+      the engine is candle (pure Rust, one codebase for native and WASM). The core is a crate in OxidANT; the app
+      integration is in OmniAccelerANT, with the Flutter package `record` for the microphone. Targets in order:
+      Linux (proof of concept on this host, CPU), Windows, Web, Android. Done when the owner's dictated sentence is
+      transcribed correctly on Linux, then on each further target. Left: the owner's recording; the Windows, Web
+      and Android runs.
+
 
 - [ ] **CON301 — ship GenieX in the ANTfrastructure ARM64 runtime images** [L, ★★]. Owner request
       2026-11-22. Install the [Qualcomm GenieX CLI](https://github.com/qualcomm/GenieX) in the existing
@@ -1907,7 +1914,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       OpenCV FindCUDA cache repair: its bounded SBSA replay records twelve forced-repeat hits and no misses;
       the complete stage, non-x86 Torch wrapper policy and consumer Rust cache wiring remain follow-ups
       ([cache scope](docs/build-cache-tiers.md#nvcc--hipcc)).
-      Windows is this hub's Windows session. DirectML has no plugin and stays. The evidence, with links to every
+      Windows is this hub's Windows session. DirectML has no plugin and stays. The WASM JSEP web build of WebGPU
+      has no plugin, never ships and stays in-tree (exception recorded 2026-12-08). The evidence, with links to every
       plugin: the 2026-11-08 deep research.
       **ORT Web for OmniAccelerANT's browser port, 2026-11-27:** `linux/scripts/lib/stage-ort-web.py` stages
       JSPI, Asyncify and CPU (JSEP on request) under `ort/<version>-<build hash>/` with a manifest; it takes the

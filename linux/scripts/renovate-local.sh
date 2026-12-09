@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read docs/dependency-updates.md#before-you-change-the-script before changing this driver.
 
-# Callers branch on exit status; see docs/dependency-updates.md#what-a-caller-branches-on.
+# Callers branch on exit status; see docs/dependency-rewrite-driver.md#what-a-caller-branches-on.
 set -uo pipefail
 
 _renovate_usage() {
@@ -28,7 +28,7 @@ _renovate_usage() {
 #      update was NOT applied; a human applies those
 #   130/143/129/141  SIGINT / SIGTERM / SIGHUP / SIGPIPE, undone first (on_signal)
 # What each code promises about the tree:
-# docs/dependency-updates.md#what-a-caller-branches-on
+# docs/dependency-rewrite-driver.md#what-a-caller-branches-on
 HELP
 }
 
@@ -456,7 +456,7 @@ pin_sweep_tool() {
   printf '%s\n' "${TARGET}/docs/scripts/bump_versions.py"
 }
 
-# An approval names versions.env pins, so a run without the sweep would drop it silently. docs/dependency-updates.md#owner-decided-pins
+# An approval names versions.env pins, so a run without the sweep would drop it silently. docs/dependency-pins-and-lockfiles.md#owner-decided-pins
 check_approve_target() {
   [ -n "${APPROVE}" ] || return 0
   pin_sweep_tool >/dev/null || err "--approve ${APPROVE}: only the versions.env sweep moves an approved pin, and this run has none (--no-bump, or no docs/scripts/bump_versions.py)"
@@ -470,7 +470,7 @@ report_pin_sweep() {
   "${PY_BIN}" "${tool}" --check ${APPROVE:+--approve "${APPROVE}"} || err "the versions.env sweep could not check every key (above); nothing is reported as current"
 }
 
-# Names what this call cannot move, so a hand-moved pin beside a Renovate-moved one is seen. docs/dependency-updates.md#what-one-call-does-not-move
+# Names what this call cannot move, so a hand-moved pin beside a Renovate-moved one is seen. docs/dependency-pins-and-lockfiles.md#what-one-call-does-not-move
 report_pin_coverage() {
   local tool
   tool="$(pin_sweep_tool)" || return 0
