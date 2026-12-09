@@ -1622,10 +1622,10 @@ cause. The image now sets:
 
 | variable | value | true on |
 | --- | --- | --- |
-| `ANDROID_HOME` | `/opt/android-sdk` | amd64; empty on arm64 and riscv64 since 2026-10-13 |
-| `ANDROID_SDK_ROOT` | `/opt/android-sdk` | amd64; empty on arm64 and riscv64 since 2026-10-13 |
+| `ANDROID_HOME` | `/opt/android-sdk` | `:latest-android`, amd64; unset in `:latest` since CON342 |
+| `ANDROID_SDK_ROOT` | `/opt/android-sdk` | `:latest-android`, amd64; unset in `:latest` since CON342 |
 
-`PATH` gains `${ANDROID_HOME}/cmdline-tools/latest/bin` and
+In `:latest-android`, `PATH` gains `${ANDROID_HOME}/cmdline-tools/latest/bin` and
 `${ANDROID_HOME}/platform-tools`, **appended**, where `Dockerfile.android`
 prepends. Appending is the whole non-shadowing argument: `platform-tools` ships
 its own `mke2fs`, `make_f2fs` and `sqlite3`, and fronting `PATH` with it would
@@ -1647,8 +1647,8 @@ toolchain is `linux-x86_64`, so on arm64/riscv64 they are data, not programs
 shape, not a packaging defect, and it is why `/opt/android-sdk` is already an
 `_RT_TREE_ARCH_EXEMPT` tree —
 [`artifact-copy-completeness.md`](artifact-copy-completeness.md#what-is-exempt-and-why-the-arm-names-the-tree).
-Build Android artifacts from the amd64 image. Since 2026-10-13 the arm64 and riscv64
-images ship the SDK directories empty and the variables above empty, so `PATH` gains
+Build Android artifacts from the amd64 image. Since CON342 `:latest` ships no SDK and none of the variables above, and the arm64 and
+riscv64 images never did, so `PATH` gains
 nothing there ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)).
 
 ### Non-amd64 build hosts
@@ -1677,7 +1677,7 @@ answer rather than asking the arch again.
 | `android-build-preamble.sh` (5 lib stages) | builds | exits 0 via the same predicate |
 | `Dockerfile.android` | populated `/opt/android/*` | the same directories, empty (they are `mkdir`'d after the script returns) |
 | `smoke-android.sh` | runs all seven checks | reads the marker, prints `SKIP` per check, exits 0 |
-| `runtime_host_payload` (runtime lane) | `HOST_PAYLOAD` per `HOST_PAYLOAD_ARCHES` | `off` for every arch: its `ARTIFACT_PLATFORM` is not `linux/amd64`, so the artifact has no SDK, and `Dockerfile.package` leaves `ANDROID_HOME` empty |
+| `runtime_host_payload` (runtime lane) | `HOST_PAYLOAD` per `HOST_PAYLOAD_ARCHES` | `off` for every arch: its `ARTIFACT_PLATFORM` is not `linux/amd64`, so the artifact has no SDK, and `Dockerfile.package` no longer sets `ANDROID_HOME` |
 | `swap-native-gcc.sh` | swaps in the Canadian cross GCC | target == build host, so the host GCC already IS native |
 | `cross_android_tag` | `:cross-android-<arch>` | `:cross-android-host<host>-<arch>` |
 
@@ -1768,9 +1768,9 @@ no packages at all, so the compiler stage builds LLVM/Clang from source there
 The image used to carry the SDK and no Java at all:
 [`consumer-image-contract.md` § The Android lane needs a JDK](consumer-image-contract.md#the-android-lane-needs-a-jdk).
 
-The built image is asserted by `smoke-runtime-image.sh`'s `android-home` and
-`jdk` consumer-contract rows; that the Dockerfile ever sets `ANDROID_HOME`, and
-appends rather than fronts, is asserted by `tests/test-dockerfile-env-order.sh`.
+The JDK is asserted by `smoke-runtime-image.sh`'s `jdk` consumer-contract row. The SDK is
+asserted by `smoke-android-image.sh` in `:latest-android`, and `Dockerfile.android-addon`
+sets `ANDROID_HOME` and appends rather than fronts, as `tests/test-dockerfile-env-order.sh` asserts.
 
 ### Cross Python wheels (setuptools knobs)
 
@@ -2051,7 +2051,7 @@ CROSS_VARIANT=nvidia PUSH_MAX_ATTEMPTS=8 \
 
 ## The Android ABI is a target, not the build host
 
-`/opt/android` holds five prebuilt Android SDKs — GStreamer, ONNX Runtime,
+`/opt/android`, in `:latest-android`, holds five prebuilt Android SDKs — GStreamer, ONNX Runtime,
 LiteRT, OpenCV, IREE. Each is compiled for exactly one Android ABI, and until
 2026-09-05 that ABI was derived from `arch_oci`: the architecture of the machine
 doing the build. Every cross stage builds on `linux/amd64`, so the answer was

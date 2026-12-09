@@ -262,6 +262,21 @@
 - The installer, its test, `PLAYWRIGHT_WEBKIT_*` in `tool-pins.env`, the `playwright` contract probe and `flutter_capture_console_errors.py --engine webkit` drop WebKit. A caller that passes `--engine webkit` now fails at argument parsing.
 - Not proved in an image yet: the next chain's `OK playwright` on amd64 and arm64.
 
+## 2026-12-08 — The Android gates leave `:latest` (CON342)
+
+- `smoke-runtime-image.sh` no longer runs the Android ABI gate, and `_RT_TREE_ARCH_EXEMPT` is empty. The ABI gate, its table and its probe are `android_abi_gate` in `smoke-android-image.sh`, which runs in `:latest-android`.
+- `runtime-consumer-contract.sh` skips the Android rows on `:latest`: `android-payload-off` reads `yes` where `/opt/android` is absent. Its flet probe no longer reads `/opt/android`; the flet prerequisites are checked in `smoke-android-image.sh`.
+- The consumer contract, `linux-cross-builds.md` and `artifact-copy-completeness.md` name the add-on for the Android SDK, emulator and flet rows.
+- `runtime-artifacts.manifest` lists no Android tree, since the package stage copies none. The tests pinning the old gates now pin the add-on's.
+
+## 2026-12-08 — The Android stack moves to the add-on `:latest-android` (CON342)
+
+- `Dockerfile.package` no longer copies `/opt/android-sdk` or `/opt/android`, and no longer runs the Android emulator or flet's Android build. `Dockerfile.android-addon` installs them FROM the published `:latest`, amd64 only.
+- `build-addon-image.sh --addon android` pins the chain's `cross-android-amd64` artifact and gates it with `smoke-android-image.sh` as uid 1001. `CROSS_ANDROID_IMAGE=1` builds it in the chain, opt-in. `test-addon-image.sh` passes 12 assertions.
+- The lanes that read the Android stack from `:latest`, and the switch to `:latest-android`, are listed in [docs/addon-images.md](docs/addon-images.md#migration-the-lanes-that-read-the-android-stack-from-latest).
+- Not proved in an image yet: the chain run that publishes `:latest-android`, and the chain's smoke gates that still read `/opt/android` from `:latest`.
+- `prune-host-payload.sh` writes no payload-off marker on arm64 or riscv64 (owner decision, CON342). amd64 still writes it.
+
 ## 2026-12-08 — The ESP toolchains move to the add-on `:latest-esp` (CON309)
 
 - `Dockerfile.package` no longer installs espup, Xtensa Rust, espflash or ESP-IDF. `Dockerfile.esp` installs them, FROM the published `:latest`.

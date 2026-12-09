@@ -20,12 +20,6 @@ ARG OPENCV_OUTPUT_DIR=/opt/opencv5
 ARG ONNXRUNTIME_OUTPUT_DIR=/usr/local/lib/onnxruntime-cpu
 ARG ONNXRUNTIME_GENAI_OUTPUT_DIR=/usr/local/lib/onnxruntime-genai
 ARG GSTREAMER_PREFIX=/opt/gstreamer
-ARG ANDROID_SDK_VERSION=17093898
-ARG ANDROID_NDK_VERSION=30.0.16248370
-ARG ANDROID_COMPILE_SDK=36
-ARG ANDROID_BUILD_TOOLS=36.0.0
-ARG ANDROID_CMAKE_VERSION=4.1.2
-ARG ANDROID_API_LEVEL=34
 ARG GCC_VERSION=16.2.0
 ARG LLVM_RELEASE=23.1.7
 ARG PYTHON_VERSION=3.15.2
@@ -60,7 +54,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     set -euo pipefail; \
     bash /tmp/prune-vulkan-host-sdk.sh "${TARGET_ARCH:-${TARGETARCH}}"
 
-# Before the Android and Rust COPYs, so the pruned bytes never become a layer.
+# Before the Rust COPYs, so the pruned bytes never become a layer.
 ARG HOST_PAYLOAD
 LABEL kataglyphis.step=prune-host-payload
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/prune-host-payload.sh,target=/tmp/prune-host-payload.sh,ro \
@@ -125,8 +119,6 @@ COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/fl
 COPY --link --from=${FLUTTER_ENGINE_FROM} /opt/flutter-engine /opt/flutter-engine
 # /opt/wheels is deliberately not baked here: Dockerfile.torch bind-mounts it into the one RUN that reads it.
 COPY --link --from=artifact-source /opt/vulkan /opt/vulkan
-COPY --link --from=artifact-source /opt/android-sdk /opt/android-sdk
-COPY --link --from=artifact-source /opt/android /opt/android
 COPY --link --from=artifact-source /opt/gcc-${GCC_VERSION} /opt/gcc-${GCC_VERSION}
 # The toolchain's --disable-gil build for this arch; a native artifact stages its own arch there too. docs/consumer-image-contract.md#the-free-threaded-python
 COPY --link --from=artifact-source /opt/python-cross-ft/${TARGET_ARCH:-${TARGETARCH}}/opt/python-freethreaded /opt/python-freethreaded
@@ -157,7 +149,6 @@ ARG BUILD_MODE TARGET_ARCH TARGETARCH TARGETPLATFORM RUNTIME_UID
 ARG FFMPEG_PREFIX=/opt/ffmpeg
 ARG LIBCAMERA_PREFIX=/opt/libcamera
 ARG GSTREAMER_VERSION OPENCV_OUTPUT_DIR ONNXRUNTIME_OUTPUT_DIR ONNXRUNTIME_GENAI_OUTPUT_DIR GSTREAMER_PREFIX
-ARG ANDROID_SDK_VERSION ANDROID_NDK_VERSION ANDROID_COMPILE_SDK ANDROID_BUILD_TOOLS ANDROID_CMAKE_VERSION ANDROID_API_LEVEL
 ARG ENABLE_NVIDIA ENABLE_AMD ENABLE_DEEPSTREAM ENABLE_TENSORRT
 ARG GCC_VERSION LLVM_RELEASE PYTHON_VERSION PYTHON_MAJOR_MINOR
 ARG JDK_PACKAGE=openjdk-21-jdk-headless
@@ -256,23 +247,6 @@ ENV ORT_PREFER_DYNAMIC_LINK=1
 ENV ORT_SKIP_DOWNLOAD=1
 ENV ORT_DYLIB_PATH=${ONNXRUNTIME_OUTPUT_DIR}/lib/libonnxruntime.so
 
-ARG HOST_PAYLOAD
-# Empty where the payload is pruned, so no arch advertises an SDK it lacks.
-ARG ANDROID_PAYLOAD_ON=${HOST_PAYLOAD/off/}
-# Unadvertised, flutter reports no Android SDK: docs/linux-cross-builds.md#android-sdk-environment-in-the-runtime-image
-ENV ANDROID_HOME=${ANDROID_PAYLOAD_ON:+/opt/android-sdk} \
-    ANDROID_SDK_ROOT=${ANDROID_PAYLOAD_ON:+/opt/android-sdk}
-
-# Never a bare OpenCV_DIR, which would hijack Linux find_package(OpenCV): docs/consumer-image-contract.md#the-android-sdk-roots-are-advertised
-ENV GSTREAMER_ROOT_ANDROID=${ANDROID_PAYLOAD_ON:+/opt/android/gstreamer}
-ENV ONNXRUNTIME_ROOT_ANDROID=${ANDROID_PAYLOAD_ON:+/opt/android/onnxruntime}
-ENV LITERT_ROOT_ANDROID=${ANDROID_PAYLOAD_ON:+/opt/android/litert}
-ENV OPENCV_ROOT_ANDROID=${ANDROID_PAYLOAD_ON:+/opt/android/opencv}
-ENV IREE_ROOT_ANDROID=${ANDROID_PAYLOAD_ON:+/opt/android/iree}
-ENV OPENCV_ANDROID_JNI_DIR=${ANDROID_PAYLOAD_ON:+/opt/android/opencv/sdk/native/jni}
-ARG ANDROID_TARGET_ABI=arm64-v8a
-ENV ANDROID_TARGET_ABI=${ANDROID_TARGET_ABI}
-
 # A symlink setup-package-image.sh resolves from javac, so a JDK bump needs no edit here. docs/consumer-image-contract.md#the-android-lane-needs-a-jdk
 ENV JAVA_HOME=/usr/lib/jvm/default-java
 
@@ -280,9 +254,6 @@ ENV JAVA_HOME=/usr/lib/jvm/default-java
 ARG CHROME_ARCH=${TARGET_ARCH:-${TARGETARCH}}
 ARG CHROME_ON=${CHROME_ARCH/riscv64/}
 ENV CHROME_EXECUTABLE=${CHROME_ON:+/usr/local/bin/chrome}
-
-# Appended: platform-tools' own mke2fs would otherwise shadow /usr/sbin/mke2fs.
-ENV PATH="${PATH}${ANDROID_HOME:+:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools}"
 
 # The roots HIP's tools read, empty outside the rocm variant: docs/linux-accelerator-images.md#running-it-on-an-amd-gpu
 ARG ROCM_ON=${ENABLE_AMD/false/}
@@ -334,10 +305,6 @@ COPY --chmod=644 linux/scripts/06-packaging/python-app-deb-depends.py linux/scri
 COPY --chmod=644 linux/scripts/06-packaging/python_app_deb_dynsym.py /opt/scripts/06-packaging/
 # The final install-deps.sh sources media_load_arch_flags from here.
 COPY --chmod=755 linux/scripts/03-media/core/ /opt/scripts/03-media/core/
-COPY --chmod=755 linux/scripts/03-media/build/gstreamer/android/ /opt/scripts/03-media/gstreamer/android/
-COPY --chmod=755 linux/scripts/03-media/build/litert/android/ /opt/scripts/03-media/litert/android/
-COPY --chmod=755 linux/scripts/03-media/build/onnxruntime/android/ /opt/scripts/03-media/onnxruntime/android/
-COPY --chmod=755 linux/scripts/03-media/build/opencv/android/ /opt/scripts/03-media/opencv/android/
 COPY --chmod=755 linux/scripts/05-frameworks/tvm.sh /opt/scripts/frameworks/tvm.sh
 COPY --chmod=755 linux/scripts/05-frameworks/deepstream-verify.sh /opt/scripts/frameworks/deepstream-verify.sh
 COPY --chmod=755 linux/scripts/02-toolchain/python/build_python.sh /opt/scripts/python/build_python.sh
@@ -431,23 +398,6 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
         bash /opt/scripts/05-frameworks/deepstream.sh assert-absent; \
     fi
 
-# Every arch, so no ENV names a missing tree; uid 1001 writes all three. docs/consumer-image-contract.md#flet-builds-android-apks-offline
-ENV FLET_CACHE_DIR=/opt/flet/cache \
-    GRADLE_USER_HOME=/opt/gradle \
-    PUB_CACHE=/opt/pub-cache
-LABEL kataglyphis.step=flet-build
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-build.sh,target=/tmp/fb/install-flet-build.sh,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-toolchain.py,target=/tmp/fb/flet-build-toolchain.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-shim.py,target=/tmp/fb/flet-build-shim.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-build.requirements.txt,target=/tmp/fb/flet-build.requirements.txt,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-android-wheels.requirements.txt,target=/tmp/fb/flet-build-android-wheels.requirements.txt,ro \
-    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
-    --mount=type=tmpfs,target=/tmp/fb-work \
-    set -euo pipefail; \
-    TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
-      bash /tmp/fb/install-flet-build.sh
-
 # Both trees on every arch; an arch that records .flet-client-off leaves them empty. docs/consumer-image-contract.md#flets-desktop-and-web-client
 ENV FLET_VIEW_PATH=/opt/flet-client/linux
 ENV FLET_WEB_PATH=/opt/flet-client/web
@@ -475,12 +425,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 ENV SLANGC=/opt/slang/bin/slangc
 ENV GOOGLETEST_SOURCE_DIR=/opt/googletest/src
 
-# Last, emulator first: a Chrome bump then re-runs one small layer. docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm
-LABEL kataglyphis.step=android-emulator
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-android-emulator.sh,target=/tmp/tr/install-android-emulator.sh,ro \
-    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
-    set -euo pipefail; \
-    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-android-emulator.sh
+# Last: a Chrome bump re-runs one small layer. docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing
 LABEL kataglyphis.step=chrome-for-testing
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-chrome-for-testing.sh,target=/tmp/tr/install-chrome-for-testing.sh,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \
