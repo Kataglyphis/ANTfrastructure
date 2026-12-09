@@ -44,7 +44,7 @@ _cov="$(_audit_expr "bump_coverage.audit_coverage(brief=True)" versions.env NEWL
 t_assert_contains "${_cov}" "rc 1" "--audit-coverage fails on the same pin, so the Renovate run refuses"
 t_assert_contains "${_cov}" "  NEWLIB_COMMIT" "and names it"
 
-t_case "a stale FOLLOWS row fails, and drift needs a set pin and a one-call owner (offline)"
+t_case "a stale FOLLOWS row fails, drift needs a set pin and a one-call owner, and a held pin says so (offline)"
 _out="$(_bv_offline <<'PY'
 import bump_coverage as cov
 cov.FOLLOWS.update(NOPE_COMMIT="LLVM_RELEASE", FLUTTER_COMMIT="FLUTTER_VERSION")
@@ -54,6 +54,8 @@ classes = dict(A_COMMIT=("hand", "with A_VERSION"), A_VERSION=("renovate", ""),
 cov.FOLLOWS = dict(A_COMMIT="A_VERSION", B_COMMIT="B_VERSION")
 print("drift", cov.drift(dict(A_COMMIT="abc", B_COMMIT="def", A_VERSION="1", B_VERSION="2"), classes))
 print("empty", cov.drift(dict(A_COMMIT="", A_VERSION="1"), classes))
+cov.bv.read_holds = lambda: {"A_COMMIT"}
+cov._print_report(dict(A_COMMIT="abc", A_VERSION="1"), classes, True)
 PY
 )"
 t_assert_contains "${_out}" "rc 1" "a stale row fails the audit"
@@ -61,5 +63,6 @@ t_assert_contains "${_out}" "FOLLOWS NOPE_COMMIT -> LLVM_RELEASE: no such pin" "
 t_assert_contains "${_out}" "FOLLOWS FLUTTER_COMMIT: already bump extra, delete the row" "a row another class covers is reported"
 t_assert_contains "${_out}" "drift [('A_COMMIT', 'A_VERSION', 'renovate')]" "only a set pin whose owner one call moves is drift"
 t_assert_contains "${_out}" "empty []" "an empty pin follows its tag"
+t_assert_contains "${_out}" "with A_VERSION (renovate), held" "a held drift pin says so (stubbed holds)"
 
 t_summary
