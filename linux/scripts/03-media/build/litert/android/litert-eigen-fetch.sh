@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Under android/ because Dockerfile.android COPYs only that dir; see docs/failure-modes.md#litert-configure-fatal-expected-flush-after-ref-listing
+# Under android/ because Dockerfile.android COPYs only that dir; see docs/linux-cross-failures.md#litert-configure-fatal-expected-flush-after-ref-listing
 
 # Array form, for the call sites that build a cmake argv.
 LITERT_EIGEN_FETCH_FLAGS=(

@@ -346,6 +346,8 @@ mgxep_compile() {
     "-DPython3_EXECUTABLE=${python}" "-DPython_EXECUTABLE=${python}"
     -Dprotobuf_FORCE_FETCH_DEPENDENCIES=ON -Dprotobuf_WITH_ZLIB=OFF
     -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DCMAKE_POLICY_DEFAULT_CMP0170=NEW -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    # CMake pads a build RUNPATH with an empty entry (read as cwd) for an install rewrite that this copy-only step never runs.
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON
   )
   append_cmake_cache_linker_args cmake_args
   info ">>> MIGraphX plugin EP ${MGXEP_COMMIT:0:12}: ${#MGXEP_DEFINES[@]} pinned seeds, ${JOBS} jobs, MIGraphX at ${mgx}"

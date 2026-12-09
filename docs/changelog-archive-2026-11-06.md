@@ -74,7 +74,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   loader. The tree-arch scanner skips those dirs and names machine 164 `QDSP6` (`tree-arch.hexagon-skels-are-dsp-payload`,
   `tree-arch.hexagon-filter-is-narrow`). The five `libgstnv*.so` plugins that need the driver's `libcuda.so.1` are
   recorded per arch in `_PARITY_GST_KNOWN_BROKEN` (`runtime-smoke.nvidia-gst-plugins-recorded`,
-  [failure-modes.md](failure-modes.md#tree-arch-usrlocallibonnxruntime-cpu-ships-107-em164-objects-on-arm64)).
+  [failure-modes.md](linux-cross-failures.md#tree-arch-usrlocallibonnxruntime-cpu-ships-107-em164-objects-on-arm64)).
 
 ## 2026-11-06 — A required `rustup … add` is retried under qemu-user
 
@@ -82,7 +82,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   mid-download, a step the three runs before had passed. `rustup_required` in `install-rust.sh` runs each of the
   four required adds up to three times and fails the installer after the third (`rust.rustup-required-retries`,
   `rust.rustup-required-propagates`,
-  [failure-modes.md](failure-modes.md#rustup-component-add-aborts-under-qemu-user)).
+  [failure-modes.md](linux-cross-failures.md#rustup-component-add-aborts-under-qemu-user)).
 
 ## 2026-11-06 — The SBSA RUNPATH starts with `$ORIGIN`, and the CUDA SONAMEs come from the host toolkit too
 
@@ -92,7 +92,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   because the staged arm64 runtime holds only cudart's dev link. `ds_sbsa_runpaths` now writes
   `RUNPATH=$ORIGIN:…/lib`, as the amd64 Makefiles do, and `ds_sbsa_cuda_soname` reads the SONAME from the target
   view or the host toolkit of the same version (`deepstream.sbsa-origin-runpath`, `deepstream.sbsa-host-cuda-sonames`,
-  [failure-modes.md](failure-modes.md#broken-libgst-pluginslibgstnvvideoconvertso---libnvbufsurfaceso100-on-the-arm64-package-stage)).
+  [failure-modes.md](linux-cross-failures.md#broken-libgst-pluginslibgstnvvideoconvertso---libnvbufsurfaceso100-on-the-arm64-package-stage)).
 
 ## 2026-11-06 — The SBSA bufferpool is staged under its SONAME, and every bare CUDA NEEDED is rewritten
 
@@ -103,7 +103,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   files. `ds_stage_sbsa_libs` copies the bufferpool under its SONAME with the bare link, `ds_sbsa_runpaths`
   rewrites every bare NEEDED to the target CUDA dev link's SONAME, and the amd64-only excuses are gated per arch
   (`deepstream.sbsa-bufferpool-soname`, `deepstream.sbsa-bare-cuda-needs`, `deepstream.sbsa-amd64-excuses`,
-  [failure-modes.md](failure-modes.md#broken-libgst-pluginslibgstnvvideoconvertso---libnvbufsurfaceso100-on-the-arm64-package-stage)).
+  [failure-modes.md](linux-cross-failures.md#broken-libgst-pluginslibgstnvvideoconvertso---libnvbufsurfaceso100-on-the-arm64-package-stage)).
 
 ## 2026-11-06 — The SBSA DeepStream files get RUNPATHs and link TensorRT 10
 
@@ -113,7 +113,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   rewrites that NEEDED to `libcufft.so.12`, as the amd64 `.deb` carries. The TensorRT 10 SDK's `-L` precedes the
   sysroot flags on the cross compiler word, and the three VPI consumers are excused on arm64 only
   (`deepstream.sbsa-trt-sdk-before-sysflags`, `deepstream.sbsa-runpaths-set`, `deepstream.sbsa-vpi-excused`,
-  [failure-modes.md](failure-modes.md#broken-libgst-pluginslibgstnvvideoconvertso---libnvbufsurfaceso100-on-the-arm64-package-stage)).
+  [failure-modes.md](linux-cross-failures.md#broken-libgst-pluginslibgstnvvideoconvertso---libnvbufsurfaceso100-on-the-arm64-package-stage)).
 
 ## 2026-11-05 — The arm64 package stage links DeepStream into the multiarch plugin dir
 
@@ -122,7 +122,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   triplet, but the cross-built GStreamer installs into `lib/` with no triplet directory. The link now lands in
   `lib/multiarch/gstreamer-1.0`, the directory `GST_PLUGIN_PATH` names on every arch
   (`deepstream.plugin-dir-multiarch-link`,
-  [failure-modes.md](failure-modes.md#no-gstreamer-plugin-directory-at-optgstreamerlibaarch64-linux-gnugstreamer-10)).
+  [failure-modes.md](linux-cross-failures.md#no-gstreamer-plugin-directory-at-optgstreamerlibaarch64-linux-gnugstreamer-10)).
 
 ## 2026-11-05 — Cerbero's curl gets a stall timeout
 
@@ -130,7 +130,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   cerbero's curl, which has a connect timeout but no stall timeout, waited on the open socket. The fetch retry now
   arms `speed-time = 60` / `speed-limit = 1024` through a `.curlrc` under `CERBERO_HOME` (`CURL_HOME`), so a stalled
   transfer fails and cerbero's retry and mirror take over (`lib.cerbero-curl-stall-timeout`,
-  [failure-modes.md](failure-modes.md#cerbero-a-fetch-hangs-for-hours-on-a-stalled-mirror)).
+  [failure-modes.md](linux-cross-failures.md#cerbero-a-fetch-hangs-for-hours-on-a-stalled-mirror)).
 
 ## 2026-11-05 — The DeepStream build hits sccache
 
@@ -154,7 +154,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   100 GiB for the first time, and the bucket kept growing on the disk it shares with Nextcloud. `awk` now reads to the
   end. The live server carries the fix and cut the bucket from 104.0 to 90.1 GiB. `test-sccache-evict.sh` runs the
   script's real text against stubs, and `lib.sccache-evict-reads-whole-list` proves it
-  ([failure-modes.md](failure-modes.md#sccache-evictservice-fails-with-sort-write-failed-standard-output-broken-pipe)).
+  ([failure-modes.md](linux-cross-failures.md#sccache-evictservice-fails-with-sort-write-failed-standard-output-broken-pipe)).
 
 ## 2026-11-05 — The SBSA DeepStream build finds the target's multiarch headers
 
@@ -170,7 +170,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   (`deepstream.dsexample-literal-gcc-patched`), `libgstnvdsseimeta.so.1.0.0` is the fourth staged SBSA copy
   (nvmultistream2 links it; no arm64 `.deb` ships it; the SBSA container's Tegra dir does), and
   `deepstream.cross-multiarch-headers` proves the include pair
-  ([failure-modes.md](failure-modes.md#zconfh-no-such-file-or-directory-in-civetweb-under-the-sbsa-deepstream-build)).
+  ([failure-modes.md](linux-cross-failures.md#zconfh-no-such-file-or-directory-in-civetweb-under-the-sbsa-deepstream-build)).
 
 ## 2026-11-05 — The ARM SDK pins move with the Renovate call; QNN on arm64 needs no staged zip
 
@@ -204,7 +204,7 @@ earlier entries remain in the older archives listed by [the current changelog](.
   BuildKit's cache key ignores a cache mount's id (the re-keyed repo RUN stayed `CACHED`, the new mount was
   empty), `install-cuda-stack.sh` refreshes the lists before its first install. `test-cuda-cross-sbsa.sh`
   refuses both regressions; `cuda-stack.apt-lists-keyed-by-target` and `cuda-stack.installer-refreshes-apt-lists` prove it
-  ([failure-modes.md](failure-modes.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install)).
+  ([failure-modes.md](linux-cross-failures.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install)).
   The default chain (three arches) and the rocm chain passed in the same sequence.
 - The push before it (8dcc7d6f) left `develop` red (issue 227): `GENAI_TINY_MODEL_PY` is registered as the
   in-container name of the tiny-model source, not an operator knob; the two in-container command generators

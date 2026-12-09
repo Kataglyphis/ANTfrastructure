@@ -419,6 +419,11 @@ Do not regress any of these:
   every amd64 lane, with no lane condition above them.
 - **`WindowsOnnx.Common` refuses NuGet ORT**, and the WebGPU EP is the static plugin in the chain
   onnxruntime.dll, never installed as a plugin wheel.
+- **ORT provider DLLs stay in `ONNX_ROOT\bin` beside `onnxruntime.dll`**, where the core loads
+  them from. `Move-OrtProviderBesideCore` moves each `onnxruntime_providers_*` out of `lib` after
+  the install, and the image smoke (`Test-Container.ps1`) fails any left there. Import libraries
+  stay in `lib`. Consumer layout:
+  [consumer-image-contract.md](consumer-image-contract.md#native-dll-provenance).
 - **Renaming a gate function** means updating `F11_GATE_CALLS` in
   `linux/scripts/verify-critical-fixes.sh` in the same change. fix11 also greps this
   heading verbatim, so do not reword it.
@@ -657,9 +662,9 @@ extraction tree. Other container-profile scratch remains best-effort.
 
 **A Windows container layer that deletes or moves away a file or directory a lower layer holds, then creates the same name again, stores the new entry lowercased.** Measured 2026-10-07 in buildctl solves on servercore ltsc2025 (BuildKit v0.33.0, containerd v2.4): `Diff.py` came back as `diff.py`, and a moved-away `DirUp` as `dirup`. An in-place overwrite keeps the name. So do a rename, a delete and recreate of a file the same layer created, and a delete and a create in two different layers. BuildKit's `COPY` replaces every file it overwrites, so a `COPY` lowercases each file that already exists at its destination. Directories it merges into keep their names.
 
-NTFS opens either spelling, so nothing notices, until CPython's import, which compares the directory listing exactly. The fan-in's two site-packages COPYs shipped `Cython\shadow.py`, and `import Cython` failed in the published image ([failure mode](failure-modes.md#a-python-module-imports-nowhere-though-its-distribution-is-installed)). Rules:
+NTFS opens either spelling, so nothing notices, until CPython's import, which compares the directory listing exactly. The fan-in's two site-packages COPYs shipped `Cython\shadow.py`, and `import Cython` failed in the published image ([failure mode](windows-failures.md#a-python-module-imports-nowhere-though-its-distribution-is-installed)). Rules:
 
-- **Never fan two trees that share files into one path with `COPY`.** Merge them in one `RUN` from bind mounts with an in-place copy, as the media fan-in does with `Merge-SitePackageTree`. Bind a stage with one `RUN` layer over the branch image, not the image itself ([failure mode](failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
+- **Never fan two trees that share files into one path with `COPY`.** Merge them in one `RUN` from bind mounts with an in-place copy, as the media fan-in does with `Merge-SitePackageTree`. Bind a stage with one `RUN` layer over the branch image, not the image itself ([failure mode](windows-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
 - **Install a Python distribution once, in the layer that needs it.** A `pip install --force-reinstall`, or an upgrade over a lower layer's install, moves the old package away and creates it again, so its top-level names come back lowercased.
 - **The RECORD check is the gate.** `Find-RecordCaseMismatch` runs at the end of the merge and in the smoke gate's section 2 over the base interpreter.
 
