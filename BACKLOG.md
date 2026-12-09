@@ -1069,6 +1069,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       does. The chain ORT wheels (the DNNL CPU wheel and the CUDA GPU wheel in the NVIDIA stage image) and the ROCm
       MIGraphX plugin carry no DT_RPATH, so the protected-file refusal does not fire on them. Their dead DT_RUNPATH
       entries stay as shipped.
+      **Owner decision 2026-12-09:** the proof counts run paths in the libraries only, not plain-text mentions of `/tools/deps` (PBS sysconfigdata, terminfo).
       **Left, for the next image rebuild:** fresh CPU and GPU bundles in both glibc modes on native arches, showing no
       `/tools/deps/lib` run path and a green closure, and proof that no external build-directory RPATH remains. The GPU
       bundle needs the rebuilt GPU image; arm64 needs an arm64 host. The check counts run paths (`readelf -d`); plain-text
