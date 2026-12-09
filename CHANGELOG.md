@@ -95,6 +95,8 @@
 - `test-python-types.sh` keeps its own persistent `UV_CACHE_DIR`. The mutation runner gives each run an empty `XDG_CACHE_HOME`, so every run re-downloaded the locked quality environment from PyPI (a port wait), and the shared `~/.cache/uv` lock held by other uv users stalled runs on a loaded host (CON347).
 - The validation rule: checks run in the family image or on this host before a GitHub runner is
   awaited. AGENTS.md § Validation states it; docs/consumer-image-contract.md § Run it locally first gives the mechanism.
+- TVM's cross sysconfig export uses the wheelhouse's copy-and-synthesise helper, `cross_target_sysconfig_export`, in its own dir under `tvm_dir`; the staged stdlib no longer shadows the pinned interpreter's on `PYTHONPATH` (CON146).
+
 - CON194, local proof in the family images, no source change: the two CON194 suites pass in `:latest`, and
   `python-relocate.py scrub` on a copy of a real uv-managed python-build-standalone 3.15.2 tree drops
   `/tools/deps/lib` from both TCL libraries. The fresh-bundle proof waits for the next image rebuild.
@@ -170,6 +172,17 @@
 - CON345: the pre-commit mutation sample is chosen by the staged changed lines, not by target file. A mutant is sampled when its `find` lies on a changed line; the cap (16) and the newest-first order are unchanged. Six hook mutants added.
 - CON344, closed by owner decision: the `esp`/`package` row in `code-dupes.allow` stays. It is the test-runtimes cache mount, repeated in six RUN units. `esp`/`slim` has no row and measures 9 shingles, under the threshold of 10.
 - The Saturday 2026-12-05 drift check and NAS backup: the owner checked both on 2026-12-08, and both are green and complete.
+
+## 2026-12-08 — flet-build.requirements.txt re-locked with uv 0.13.7 (owner exception, CON305)
+
+- The owner allowed one re-lock of `linux/scripts/06-packaging/flet-build.requirements.txt` outside the rule in
+  `docs/dependency-updates.md`. `uv pip compile --generate-hashes --universal --python-version 3.14
+  --no-header --no-annotate` on `flet-cli==1.1.4` gives 39 entries; the file had 37.
+- Changed: `idna` 3.20 to 3.21, `python-slugify` 9.2.0 to 9.2.1, `colorama` 0.4.6 and `typing-extensions` 4.16.0 added.
+- The sweep's lock step (`docs/scripts/flet_lock.py`, run by `renovate-local.sh` after the versions.env sweep) re-locks
+  this file when FLET_BUILD_VERSION names another flet-cli. It uses the uv that `FLET_LOCK_UV_VERSION` pins (0.13.7);
+  any other uv is refused, and a lock with comment lines or unhashed entries is not written.
+- Gates: `test-flet-build.sh` (75 assertions), `test-flet-lock.sh` (20), the bump suites and the doc gates.
 
 ## 2026-12-08 — `prepare-linux-ci-host` refuses a runner below 110 GB free
 
