@@ -11982,8 +11982,8 @@
  {
   "id": "mutations.ci-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      - name: Mutation gate,",
-  "replace": "      - name: Mutation gate,",
+  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
+  "replace": "      # Pinned by hash:",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "without pytest and PyYAML the baselines fail unmutated and every entry under them reads vacuous (2026-09-07)"
  },
@@ -76098,7 +76098,7 @@
  {
   "id": "python.report-uv-literal-minor",
   "target": "linux/scripts/quality_report_tree.py",
-  "find": "return re.search(r\"^PYTHON_VERSION=(\\d+\\.\\d+)\\.\", f.read(), re.M).group(1)",
+  "find": "return pin.group(1)",
   "replace": "return \"3.14\"",
   "test": "bash linux/scripts/tests/test-python-types.sh",
   "why": "the report's uv count reads the versions.env minor, not a literal"
