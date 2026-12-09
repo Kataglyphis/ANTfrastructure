@@ -32,6 +32,7 @@
 
 - CON102: `windows/scripts/build/Install-FletClient.ps1` builds Flet's `client/` on the image's Flutter, the Windows twin of `install-flet-client.sh`: the pinned source, the shared core-only trim and lock, `flutter build windows` and `web`, and a PE check of `flet.exe`. The final RUN of `windows/Dockerfile` runs it for amd64 and sets `FLET_VIEW_PATH` and `FLET_WEB_PATH`; it shares the NSIS RUN, so the image gains no layer.
 - `FletClient.Install.Tests.ps1` covers the builder's helpers offline: the target and host check, the pins, the pinned source, the build over fakes with its PE check, the publish step and the RUN's wiring. Removing the PE guard fails it. The Windows build itself is unproven here: the dev host has no Visual Studio and no image was built.
+- `Save-PinnedTarball.ps1` is the one download, pin check and tar unpack of `Build-TargetSdistWheel.ps1` and `Install-FletClient.ps1`. The sdist keeps its tar extraction.
 - Open: the windows-11-arm client, and its path into `:winarm64`; the riscv64 client waits on the riscv64 engine (CON70).
 
 ## 2026-12-08 — Stager runtime receipts, the onnxinference smoke, GenieX, and two closures

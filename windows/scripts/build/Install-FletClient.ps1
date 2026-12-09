@@ -15,6 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '../modules/WindowsScripts.Shared.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot '../modules/WindowsTargetArch.Common.psm1') -Force
+. (Join-Path $PSScriptRoot 'Save-PinnedTarball.ps1')
 
 function Get-FletHostArchitecture {
     return [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
@@ -64,15 +65,11 @@ function Invoke-FletTrim {
     if ($LASTEXITCODE -ne 0) { throw "flet-client-trim.py refused $ClientDir (exit $LASTEXITCODE)" }
 }
 
-# The archive is checked against its pin before it is unpacked; its names are all valid on Windows.
+# The release's top folder goes; client/ and packages/ are what the build reads.
 function Get-FletClientSource {
     param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Sha256, [Parameter(Mandatory)][string]$WorkDir)
-    if ($Sha256 -notmatch '^[0-9A-Fa-f]{64}$') { throw 'FLET_CLIENT_SOURCE_SHA256 is not a 64-hex SHA256: refusing to fetch the source unverified' }
-    $archive = Join-Path $WorkDir 'flet.tar.gz'
-    Invoke-DownloadWithRetry -Url "https://github.com/flet-dev/flet/archive/refs/tags/v$Version.tar.gz" `
-        -DestinationPath $archive -Description "flet $Version source" -ExpectedSha256 $Sha256
-    Invoke-SystemTarExtract -Archive $archive -Destination $WorkDir -StripComponents 1
-    Remove-Item -LiteralPath $archive -Force
+    Save-PinnedTarball -Url "https://github.com/flet-dev/flet/archive/refs/tags/v$Version.tar.gz" -Sha256 $Sha256 `
+        -Destination $WorkDir -StripComponents 1 -Description "flet $Version source"
 }
 
 # Trims, locks and builds both clients; returns the Release folder that holds flet.exe.

@@ -23,6 +23,8 @@ $ProgressPreference = 'SilentlyContinue'
 $modules = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { Join-Path $PSScriptRoot 'modules' } else { Join-Path $PSScriptRoot '..\modules' }
 Import-Module (Join-Path $modules 'WindowsSourceBuild.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $modules 'WindowsTargetArch.Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $modules 'WindowsScripts.Shared.psm1') -DisableNameChecking
+. (Join-Path $PSScriptRoot 'Save-PinnedTarball.ps1')
 
 # Each distribution to build, and the versions.env prefix of its <PREFIX>_VERSION and <PREFIX>_SDIST_SHA256.
 function Get-TargetSdistTable {
@@ -69,11 +71,8 @@ try {
     foreach ($name in $table.Keys) {
         $version, $sha = foreach ($key in "$($table[$name])_VERSION", "$($table[$name])_SDIST_SHA256") { "$([Environment]::GetEnvironmentVariable($key))".Trim() }
         if (-not $version -or $sha -notmatch '^[0-9a-f]{64}$') { throw "$name needs $($table[$name])_VERSION and a 64-hex $($table[$name])_SDIST_SHA256, got '$version' and '$sha'" }
-        $archive = Join-Path $work "$name-$version.tar.gz"
-        Invoke-DownloadWithRetry -Url "https://files.pythonhosted.org/packages/source/$($name[0])/$name/$name-$version.tar.gz" `
-            -DestinationPath $archive -Description "$name $version sdist" -ExpectedSha256 $sha
-        & "$env:SystemRoot\System32\tar.exe" -x -f $archive -C $work
-        if ($LASTEXITCODE -ne 0) { throw "tar could not unpack $archive (exit $LASTEXITCODE)" }
+        Save-PinnedTarball -Url "https://files.pythonhosted.org/packages/source/$($name[0])/$name/$name-$version.tar.gz" `
+            -Sha256 $sha -Destination $work -Description "$name $version sdist"
         # Bare setuptools takes the GIL build interpreter's pinned version, not the sdist's open range.
         $build = Join-Path $work "build-$name"
         $null = New-Item -ItemType Directory -Force -Path $build

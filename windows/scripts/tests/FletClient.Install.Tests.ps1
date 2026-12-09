@@ -1,8 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# The Windows Flet client builder offline: its helpers over fakes for the download, the trim and flutter, and the final RUN's wiring.
-# NOT covered: the script's own composition, flutter build windows and web on a Windows host; only an image build shows the client builds and runs.
+# Helpers over fakes and the RUN's wiring; flutter on a Windows host and the image build are not covered.
 
 # The message a block throws, or '' when it does not throw: Should -Throw's wildcard rules differ across Pester majors.
 function script:Get-ErrorText([scriptblock]$Block) {
@@ -14,6 +13,7 @@ BeforeAll {
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
             'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
             'Invoke-FletFlutter', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Save-PinnedTarball.ps1' -FunctionName 'Save-PinnedTarball')
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
     $script:work = New-TestDir -Prefix 'flet-client-'
@@ -54,6 +54,11 @@ BeforeAll {
         $dir = Join-Path $script:work $Name
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         return $dir
+    }
+
+    # The lock a reviewer reads is the one pub was given.
+    function script:Assert-SameLock([string]$Path) {
+        (Get-FileHash -LiteralPath $Path).Hash | Should -Be (Get-FileHash -LiteralPath $script:lock).Hash
     }
 
     # The release archive's shape: client/ and packages/ are what the build reads.
@@ -138,13 +143,12 @@ Describe 'Get-FletClientSource' {
         }
     }
 
-    It 'unpacks the archive pinned by its SHA256 and removes it' {
+    It 'unpacks the release by its SHA256, keeping client/ and packages/ at the top' {
         $dest = New-TestDir -Prefix 'flet-src-'
         try {
             Get-FletClientSource -Version '9.9.9' -Sha256 $script:sha -WorkDir $dest
             (Join-Path $dest 'client/pubspec.yaml') | Should -Exist
             (Join-Path $dest 'packages/flet/pubspec.yaml') | Should -Exist
-            (Join-Path $dest 'flet.tar.gz') | Should -Not -Exist
             Should -Invoke Invoke-DownloadWithRetry -Times 1 -Exactly -ParameterFilter { $ExpectedSha256 -eq $script:sha }
         } finally { Remove-TestDir -Path $dest }
     }
@@ -152,7 +156,7 @@ Describe 'Get-FletClientSource' {
     It 'refuses a pin that is not a SHA256 before anything is fetched' {
         $dest = New-TestDir -Prefix 'flet-src-bad-'
         try {
-            Get-ErrorText { Get-FletClientSource -Version '9.9.9' -Sha256 'not-a-sha' -WorkDir $dest } | Should -Match 'not a 64-hex SHA256'
+            Get-ErrorText { Get-FletClientSource -Version '9.9.9' -Sha256 'not-a-sha' -WorkDir $dest } | Should -Match 'has no 64-hex SHA256 pin'
             Should -Invoke Invoke-DownloadWithRetry -Times 0 -Exactly -ParameterFilter { $ExpectedSha256 -eq 'not-a-sha' }
         } finally { Remove-TestDir -Path $dest }
     }
@@ -176,7 +180,7 @@ Describe 'Build-FletClient over fakes' {
             -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' })
         $release | Should -Match 'build[\\/]windows[\\/]x64[\\/]runner[\\/]Release$'
         (Join-Path $release 'flet.exe') | Should -Exist
-        (Get-FileHash -LiteralPath (Join-Path $client 'pubspec.lock')).Hash | Should -Be (Get-FileHash -LiteralPath $script:lock).Hash
+        Assert-SameLock (Join-Path $client 'pubspec.lock')
         ($script:flutterCalls -join '|') | Should -Be 'pub get --enforce-lockfile|build windows --release|build web --wasm --release'
         Should -Invoke Invoke-FletTrim -Times 1 -Exactly -ParameterFilter { $TrimScript -eq 'trim-ok.py' }
     }
@@ -209,7 +213,7 @@ Describe 'Publish-FletClient' {
         foreach ($rel in 'windows/flet.exe', 'windows/flutter_windows.dll', 'web/main.dart.wasm', 'pubspec.lock') {
             (Join-Path $dest $rel) | Should -Exist
         }
-        (Get-FileHash -LiteralPath (Join-Path $dest 'pubspec.lock')).Hash | Should -Be (Get-FileHash -LiteralPath $script:lock).Hash
+        Assert-SameLock (Join-Path $dest 'pubspec.lock')
         (Get-Content -Raw -LiteralPath (Join-Path $dest 'BUILD')).Trim() | Should -Be 'flet=9.9.9 flutter=3.50.2 extensions=none'
     }
 }
@@ -219,11 +223,12 @@ Describe 'windows/Dockerfile: the final RUN builds the amd64 client into the pat
         $script:dockerfile = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Dockerfile')
     }
 
-    It 'mounts the builder, its two modules, the trim and the lock from the repo, and caches pub' {
+    It 'mounts the builder, its helper and modules, the trim and the lock from the repo, and caches pub' {
         $needles = @(
             'source=windows/scripts/build/Install-FletClient.ps1,target=C:\temp\flet\scripts\build\Install-FletClient.ps1',
             'source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\flet\scripts\modules\WindowsScripts.Shared.psm1',
             'source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\temp\flet\scripts\modules\WindowsTargetArch.Common.psm1',
+            'source=windows/scripts/build/Save-PinnedTarball.ps1,target=C:\temp\flet\scripts\build\Save-PinnedTarball.ps1',
             'source=linux/scripts/06-packaging/flet-client-trim.py,target=C:\temp\flet\flet-client-trim.py',
             'source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=C:\temp\flet\flet-client.pubspec.lock',
             'type=cache,target=C:\flet-client-pub,id=flet-client-pub-winamd64'

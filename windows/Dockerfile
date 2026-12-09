@@ -50,6 +50,7 @@ RUN --mount=type=bind,source=windows/scripts/host/Install-Nsis.ps1,target=C:\tem
     --mount=type=bind,source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\googletest\modules\WindowsScripts.Shared.psm1 `
     --mount=type=bind,source=linux/scripts/01-core/tool-pins.env,target=C:\temp\googletest\tool-pins.env `
     --mount=type=bind,source=windows/scripts/build/Install-FletClient.ps1,target=C:\temp\flet\scripts\build\Install-FletClient.ps1 `
+    --mount=type=bind,source=windows/scripts/build/Save-PinnedTarball.ps1,target=C:\temp\flet\scripts\build\Save-PinnedTarball.ps1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\flet\scripts\modules\WindowsScripts.Shared.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\temp\flet\scripts\modules\WindowsTargetArch.Common.psm1 `
     --mount=type=bind,source=linux/scripts/06-packaging/flet-client-trim.py,target=C:\temp\flet\flet-client-trim.py `
