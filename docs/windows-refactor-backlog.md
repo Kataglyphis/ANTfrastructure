@@ -141,8 +141,8 @@ this repo's cp314 pin).
   the swept chains. The next full chain proves it on GStreamer. Still open: meson setup takes
   422 to 557 s and downloads 48 to 51 wrap sources live (the prefetch covers about 9), ninja
   then regenerates the build files once more (79 s, 161 s), and gst-plugins-rs (135 to 151 s)
-  runs without `RUSTC_WRAPPER`. Put meson's packagecache on a cache mount or prefetch every
-  wrap, find the regenerate trigger with `ninja -d explain`, and set `RUSTC_WRAPPER`.
+  runs without `RUSTC_WRAPPER` until 2026-12-09. Put meson's packagecache on a cache mount or prefetch
+  every wrap, and find the regenerate trigger with `ninja -d explain`.
 - **#183 — vendored code compiles under clang-cl's `/Wall`: 1.36 M warning lines in one arm64
   merge vertex (opened 2026-10-12, #153; `BACKLOG.md` CON89's VVL item). VVL and x265 are
   FIXED IN SOURCE the same day:** both builds run with `CL=/w`, which clang-cl reads before its
