@@ -401,13 +401,12 @@ policy. Every rule, and how a new host gets them:
 
 ## Caching discipline (do not regress)
 
-Freeze the base and toolchain closure between runs that should hit the cache, and keep
-`buildkitd.toml`'s GC budget. Restart buildkitd only between runs. One resolver,
+Freeze the closure between cache-hitting runs, and keep `buildkitd.toml`'s GC budget. Mount
+files, not directories: the named exceptions are in [§ 1](docs/build-cache-tiers.md#14-whole-directory-mounts-the-named-exceptions). Restart buildkitd only between runs. One resolver,
 `compiler_cache_launcher()`, decides the compiler cache: never name a cache tool at a call site,
 never copy the decision, and keep both cache mounts on every RUN that compiles. Never edit a
 running orchestrator's main script. Windows caches on other mechanisms. A host with the S3 file fails its build when the level is unreachable, and `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out. The five rules:
-[`build-cache-tiers.md` § Caching discipline](docs/build-cache-tiers.md#caching-discipline);
-tiers and failure classes: [`build-cache-tiers.md`](docs/build-cache-tiers.md).
+[`build-cache-tiers.md` § Caching discipline](docs/build-cache-tiers.md#caching-discipline).
 
 ## Code Organization (key shared utilities)
 

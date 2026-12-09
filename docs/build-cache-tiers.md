@@ -264,6 +264,41 @@ pinned version through an `ARG` declared in the same stage above the RUN (an
 out-of-scope variable expands to nothing and collapses every version onto one
 store), and still serves a frozen tip whenever the ref is a branch.
 
+### 1.4 Whole-directory mounts: the named exceptions
+
+The default is one named file per mount. A directory mount re-keys its RUN on any file inside it, so each one is named here by Dockerfile, stage and source, and a new one needs a row before it merges. A mounted file lands where `source_module` (`01-core/modules.sh`) resolves it, in the repo and under `/opt/scripts`, so the closure follows that resolver's layout. `from` names the stage a mount reads, and `/` is that stage's whole root. A source from another stage counts as a directory unless its last part has a dot.
+
+| Dockerfile | Stage | Directories mounted whole |
+|---|---|---|
+| `Dockerfile.amd` | `${BASE_IMAGE}` | `linux/scripts/01-core`; `/${HUB_SCRIPTS_KEY}/files` from `hub-scripts` |
+| `Dockerfile.android` | `android-gstreamer` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.android` | `android-onnx` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.android` | `android-litert` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.android` | `android-opencv` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.android` | `android-iree` | `linux/scripts/patches`; `/` of `android-genai-inputs` |
+| `Dockerfile.base` | `ubuntu:${UBUNTU_VERSION}@${UBUNTU_DIGEST}` | `linux/vulkan` |
+| `Dockerfile.media` | `onnxruntime` | `linux/scripts/01-core`; `linux/scripts/03-media/build/onnxruntime/build/lib`; `linux/scripts/03-media/build/onnxruntime`; `linux/scripts/patches/onnxruntime`; `linux/qnn-sdk`; `linux/scripts/patches/onnxruntime-genai`; `shared/upstream/llguidance` |
+| `Dockerfile.media` | `litert` | `linux/scripts/03-media/build/litert`; `linux/scripts/01-core`; `linux/scripts/patches/litert`; `linux/qnn-sdk` |
+| `Dockerfile.media` | `tvm` | `linux/scripts/01-core`; `linux/qnn-sdk` |
+| `Dockerfile.media` | `opencv` | `linux/scripts/03-media/build/opencv`; `linux/scripts/01-core`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime` |
+| `Dockerfile.media` | `app-wheelhouse` | `linux/scripts/05-frameworks/torch`; `linux/scripts/01-core`; `linux/scripts/patches/torchvision`; `linux/qnn-sdk` |
+| `Dockerfile.media` | `torch-rocm-wheelhouse` | `/opt/scripts/core` from `torch-rocm-core` |
+| `Dockerfile.media` | `armnn` | `linux/scripts/03-media/build/armnn`; `linux/scripts/01-core` |
+| `Dockerfile.media` | `openvino` | `linux/scripts/01-core` |
+| `Dockerfile.media` | `onnxruntime-ep-openvino` | `linux/scripts/01-core`; `linux/scripts/03-media/build/onnxruntime`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime` |
+| `Dockerfile.media` | `ffmpeg` | `linux/scripts/03-media/build/ffmpeg`; `linux/scripts/01-core`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
+| `Dockerfile.media` | `pyav` | `linux/scripts/01-core`; `linux/scripts/03-media/build/pyav`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
+| `Dockerfile.media` | `gstreamer` | `linux/scripts/03-media/build/gstreamer`; `linux/scripts/01-core`; `linux/scripts/patches/gstreamer` |
+| `Dockerfile.media` | `libcamera` | `linux/scripts/03-media/build/libcamera`; `linux/scripts/01-core`; `linux/scripts/patches/libcamera`; `linux/scripts/patches/libyuv` |
+| `Dockerfile.media` | `opencv-gst` | `linux/scripts/03-media/build/opencv`; `linux/scripts/01-core` |
+| `Dockerfile.media` | `deepstream` | `linux/scripts/01-core`; `linux/deepstream-sbsa` |
+| `Dockerfile.media` | `final` | `linux/scripts/03-media/runtime`; `linux/scripts/01-core` |
+| `Dockerfile.nvidia` | `${BASE_IMAGE}` | `linux/scripts/01-core` |
+| `Dockerfile.package` | `package-image` | `/` from `artifact-source` |
+| `Dockerfile.package` | `package` | `/opt/web-lane-tools` from `web-lane-tools-src`; `/opt/python-cross/${TARGET_ARCH:-${TARGETARCH}}` from `artifact-source`; `linux/scripts/05-frameworks`; `/opt/slang-source` from `slang-source-src` |
+| `Dockerfile.toolchain` | `${BASE_IMAGE}` | `linux/scripts/01-core`; `linux/scripts/02-toolchain` |
+| `Dockerfile.torch` | `torch` | `/opt/wheels` from `wheels-source` |
+
 ---
 
 ## 2. The blind spot: what `type=inline` cannot carry
@@ -1303,11 +1338,11 @@ the server: [`linux/sccache-s3/README.md`](../linux/sccache-s3/README.md)).
 The rules:
 
 1. Freeze the closure. A touched file inside it re-keys the compiler image, and everything
-   downstream of that image recompiles. `Dockerfile.base` mounts named files rather than
-   directories, so most edits are free; but a file a base RUN newly needs (what it execs, not only
-   what it sources) has to join those lists. Batch such edits into one commit at a planned
-   rebuild boundary. Lists, costs and the one layer that still mounts whole directories:
-   [§ 1](#1-the-tiers).
+   downstream of that image recompiles. A RUN mounts named files, not directories, so most edits
+   are free. Each directory mount is a named exception, listed in
+   [§ 1](#14-whole-directory-mounts-the-named-exceptions). A file a base RUN newly needs (what it
+   execs, not only what it sources) has to join those lists. Batch such edits into one commit at a
+   planned rebuild boundary.
 2. `~/.config/buildkit/buildkitd.toml` pins the GC budget (`gckeepstorage`) so the multi-hour
    layers survive between runs. Do not delete it; restart buildkitd only between runs
    (`systemctl --user restart buildkit`), never while a build solves.
