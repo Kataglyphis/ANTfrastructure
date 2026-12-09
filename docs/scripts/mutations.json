@@ -37790,7 +37790,7 @@
   "find": "if [ \"${free_gb}\" -lt \"${min_free}\" ]; then",
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
-  "why": "a runner that cannot fit the image must stop before the pull; does not prove 45 still fits the image"
+  "why": "a runner that cannot fit the image must stop before the pull; does not prove 110 still fits the image"
  },
  {
   "id": "actions.disk-refusal-names-free-and-floor",
@@ -48348,6 +48348,14 @@
   "replace": "\"-DCMAKE_PREFIX_PATH=${mgx}\"",
   "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
   "why": "The controlled plugin fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "onnx-ep-amdgpu.build-tree-rpath-options",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON\n",
+  "replace": "",
+  "why": "without the build-tree options CMake pads the module's RUNPATH with an empty entry, which glibc reads as the current directory",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
  },
  {
   "id": "lib.mgx-stack-pins-before-network",

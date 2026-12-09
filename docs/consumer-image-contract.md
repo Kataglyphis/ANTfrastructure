@@ -335,7 +335,7 @@ RVV flags (`-C target-feature=+v,+zvl128b`; a test pins the copy); the native ke
 carries none, as the old build never set any. Both force vendored static bzip2,
 xz and zstd, because under `PKG_CONFIG_ALLOW_CROSS` those `-sys` crates link the
 build host's library
-([failure-modes.md](failure-modes.md#a-cross-built-rust-tool-links-the-build-hosts-libbz2)).
+([failure-modes.md](linux-cross-failures.md#a-cross-built-rust-tool-links-the-build-hosts-libbz2)).
 `legacy` has no key: it caches nothing.
 
 **The gate** (`wlt_assert_binary`) reads the staged bytes before anything is
@@ -431,13 +431,13 @@ lane runs on the next `:latest`.
 | A window on arm64/riscv64 Vulkan (CON41) | the loader lists no `VK_KHR_{xcb,xlib,wayland}_surface`, so a windowed test aborts and only amd64 renders under `xvfb-run` | all three arches list them; the image smoke fails an arch that does not ([why](vulkan-foreign-arch-sdk.md#the-loader-carries-the-window-systems)) |
 | clang-tidy on a compile database naming `/usr/bin/clang++` (CON39) | selects the distro GCC 16; BeschleunigerBallett passes `--extra-arg=--gcc-toolchain=${GCC_PREFIX}` | `/usr/bin` carries the cfg pair too, so it selects `${GCC_PREFIX}` ([`linux-cross-builds.md` § Clang cross wrappers](linux-cross-builds.md#clang-cross-wrappers)) |
 | An atheris source build (CON38) | `Failed to find libFuzzer`: its `find_libfuzzer.sh` probes only `lib/linux/libclang_rt.fuzzer_no_main-<arch>.a` | the fuzzer, asan and ubsan archives are linked under that name as well; riscv64 still needs `LIBFUZZER_LIB`, since atheris' probe knows no riscv64 |
-| lavapipe on arm64/riscv64 (CON44) | 4-lane subgroups: a draw that builds an acceleration structure SEGVs; BeschleunigerBallett exports `LP_NATIVE_VECTOR_WIDTH=256` itself | the image sets `LP_NATIVE_VECTOR_WIDTH=256` on every arch, and the smoke fails a lavapipe whose `subgroupSize` is not 8 ([why](failure-modes.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64)) |
-| A C host that loads GStreamer or libcamera first | `libunwind.so.8` from `libgstreamer-1.0`/`libcamera-base` turns a C++ exception through `std::call_once` into a SIGSEGV | both build without libunwind ([why](failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind)) |
-| `gst-inspect-1.0 -b` on amd64 (CON47) | lists `libgstvalidatessim.so` | lists nothing; the SSIM plugin still works under `gst-validate-1.0` ([why](failure-modes.md#the-core-registry-blacklists-libgstvalidatessimso)) |
+| lavapipe on arm64/riscv64 (CON44) | 4-lane subgroups: a draw that builds an acceleration structure SEGVs; BeschleunigerBallett exports `LP_NATIVE_VECTOR_WIDTH=256` itself | the image sets `LP_NATIVE_VECTOR_WIDTH=256` on every arch, and the smoke fails a lavapipe whose `subgroupSize` is not 8 ([why](linux-cross-failures.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64)) |
+| A C host that loads GStreamer or libcamera first | `libunwind.so.8` from `libgstreamer-1.0`/`libcamera-base` turns a C++ exception through `std::call_once` into a SIGSEGV | both build without libunwind ([why](linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind)) |
+| `gst-inspect-1.0 -b` on amd64 (CON47) | lists `libgstvalidatessim.so` | lists nothing; the SSIM plugin still works under `gst-validate-1.0` ([why](linux-cross-failures.md#the-core-registry-blacklists-libgstvalidatessimso)) |
 | A browser for `flutter test --platform chrome` (CON50) | none; `flutter doctor` reports *"Cannot find Chrome executable"* | Chrome for Testing and its chromedriver on amd64 and arm64, `CHROME_EXECUTABLE` set ([how](#browser-tests-run-in-chrome-for-testing)) |
 | An Android device on amd64 (CON50) | none; Android tests ran on the x64 VM only | the emulator and an x86_64 system image with ARM translation, booted by `android-avd.sh` on `/dev/kvm` ([how](#the-android-emulator-runs-on-amd64-with-kvm)) |
 | The Android SDK on arm64 and riscv64 (CON96) | `/opt/android-sdk`, `/opt/android` and the builder's x86_64 rustup ship in both, 3.41 GB of layers no arm64 or riscv64 host can run; `ANDROID_HOME` points at x86_64 tools | both trees empty, with `/opt/android/.android-payload-off`; `ANDROID_HOME`, `ANDROID_SDK_ROOT` and the six Android roots empty, nothing Android on `PATH`. Build Android from the amd64 image, as before. `HOST_PAYLOAD_ARCHES=amd64,arm64,riscv64` builds the old shape ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)) |
-| `VULKAN_SDK` and the variables `setup-env.sh` derives from it, after the entrypoint (CON48) | `/opt/vulkan/<version>/<arch>`; a riscv64 lane under QEMU in the amd64 image overrides `VULKAN_SDK` and `VK_ADD_LAYER_PATH` (`riscv64_cross_env`) | `/opt/vulkan/active` on every arch; the boot smoke fails an arch dir ([why](failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir)) |
+| `VULKAN_SDK` and the variables `setup-env.sh` derives from it, after the entrypoint (CON48) | `/opt/vulkan/<version>/<arch>`; a riscv64 lane under QEMU in the amd64 image overrides `VULKAN_SDK` and `VK_ADD_LAYER_PATH` (`riscv64_cross_env`) | `/opt/vulkan/active` on every arch; the boot smoke fails an arch dir ([why](linux-cross-failures.md#vulkan-env-names-an-arch-specific-sdk-dir)) |
 
 ## amd64 needs an x86-64-v3 CPU
 
@@ -1271,7 +1271,7 @@ Windows images before this fix failed every session with a garbled path, whateve
 The Windows FFmpeg is GPLv3: it is configured with `--enable-gpl --enable-version3` and links x264 and x265 (and the
 BSD dav1d and MIT libvpl) statically. Its build ships what a package needs to carry it (owner decision):
 
-- `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d,libvpl}\`: the licence texts from the top of each exact source tree.
+- `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d,libvpl}\`: the licence texts from the top of each exact source tree; libvpl's folder also holds its `third-party-programs.txt`.
 - `%FFMPEG_ROOT%\share\sources\ffmpeg\`: the exact archive each was built from, `build\` with the two build
   scripts and the FFmpeg patches, `sources.json` (name, version, revision, URL, file, SHA-256) and
   `SOURCE-OFFER.txt`, the same list for a reader.
@@ -1395,7 +1395,7 @@ requires.
 
 `MIGraphXExecutionProvider` no longer exists in the image: the built-in provider was unmaintained
 upstream and bound a strided partition output onto ORT's dense buffer on MIGraphX ≤ 2.18
-([failure-modes](failure-modes.md#a-linux-amd-package-returns-fewer-drifting-detections-on-migraphx)); the plugin
+([failure-modes](linux-cross-failures.md#a-linux-amd-package-returns-fewer-drifting-detections-on-migraphx)); the plugin
 refuses that case loudly and supports every op MIGraphX parses. The rocm image's ORT is the CPU build
 (`onnxruntime`, not `onnxruntime-migraphx`). Do not use `get_available_providers()` to discover an
 unregistered plugin; register its module and select a matching device. The reported available list

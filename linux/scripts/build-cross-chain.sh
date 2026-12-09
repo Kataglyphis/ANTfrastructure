@@ -478,7 +478,7 @@ _chain_stage_disk_guard() {
   local bc_dir="${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}"
   local protected="" victim free_gb
 
-  # Aim at what the next stage needs, not a fixed floor. docs/failure-modes.md#the-disk-guard-aims-at-the-wrong-number
+  # Aim at what the next stage needs, not a fixed floor. docs/linux-cross-failures.md#the-disk-guard-aims-at-the-wrong-number
   if _chain_runtime_lane_is_next "${completed_stage}"; then
     _rt_need="$(_chain_runtime_lane_need_gb 2>/dev/null || true)"
     case "${_rt_need}" in

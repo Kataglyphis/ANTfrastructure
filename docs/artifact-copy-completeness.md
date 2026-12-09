@@ -334,7 +334,7 @@ arm64 child's 10.11 GB and of riscv64's 8.51 GB. None of it runs on those arches
 |---|---|
 | `/opt/android-sdk` (1 816 MB) | `adb`, `aapt2` and the NDK's only prebuilt toolchain are linux-x86_64 ([why](linux-cross-builds.md#android-sdk-environment-in-the-runtime-image)) |
 | `/opt/android` (850 MB) | arm64-v8a libraries for an Android app, which only that NDK links |
-| `/usr/local/rustup` (745 MB) | the cross builder's x86_64 toolchain, deleted again one layer later by `ensure_native_rust_toolchain` ([why](failure-modes.md#the-copied-rust-toolchain-is-the-builders-arch)) |
+| `/usr/local/rustup` (745 MB) | the cross builder's x86_64 toolchain, deleted again one layer later by `ensure_native_rust_toolchain` ([why](linux-cross-failures.md#the-copied-rust-toolchain-is-the-builders-arch)) |
 
 `prune-host-payload.sh` runs in `Dockerfile.package`'s `artifact-source` stage, ahead of
 the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
