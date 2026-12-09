@@ -1047,7 +1047,7 @@ locked environment are checked in their real workflow or build environments:
 app, and `litert-wheel-smoke.py`. The common Linux and Windows reports scan the
 remaining files whose imports resolve in the locked environment.
 `quality/pyproject.toml` and the committed `quality/uv.lock` supply pytest,
-PyYAML, markdown-it-py and Playwright to a Python 3.14 environment; the gate
+PyYAML, markdown-it-py and Playwright to the pinned Python environment; the gate
 syncs it with `uv sync --project quality --locked` and passes that interpreter
 to ty. The Linux and Windows strict results have separate ignored reports. The local FINAL
 acceptance companion belongs to both strict ty and ANN001/ANN201 scopes; the isolated
@@ -3559,7 +3559,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1215 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1216 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by

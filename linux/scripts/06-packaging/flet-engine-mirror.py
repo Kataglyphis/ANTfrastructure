@@ -8,11 +8,11 @@ import threading
 
 
 class _Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *_args):
+    def log_message(self, format: str, *args: object) -> None:
         return
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     port, store = int(argv[0]), argv[1]
     cmd = argv[argv.index("--") + 1 :]
     handler = functools.partial(_Quiet, directory=store)

@@ -70,7 +70,7 @@ def _eval(node: ast.expr, env: dict[str, ast.expr], stack: tuple[str, ...]) -> A
         return [_eval(item, env, stack) for item in node.elts]
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         return _join(node, env, stack)
-    if _is_var(node):
+    if isinstance(node, ast.Call) and _is_var(node):
         return _var(node, env, stack)
     raise DepsError(f"line {node.lineno}: {type(node).__name__} is not a literal, '+' or Var()")
 
