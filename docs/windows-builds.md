@@ -893,7 +893,7 @@ Its actions are cached on the host's dufs
     `litert_workspace.bzl`.
 - **No floating fetch.** `@litert_prebuilts`, upstream's `latest` zip, is overridden with a local
   repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is a prebuilt binary from the
-  pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`), checked against
+  pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`, a cp314 wheel: an open exception to the 3.15 pin), checked against
   `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256`. `OPENVINO_NATIVE_DIR` names an empty directory, so
   the unhashed OpenVINO nightly is never downloaded (744 MB, probe P5b). Patch `001` drops the two
   OpenVINO plugins, which the wheel cannot ship. Every other external comes from upstream's
@@ -1796,7 +1796,7 @@ image builds FROM:
     and `cv2` + `tvm_ffi` + the sitecustomize shim are staged from base site-packages into the venv.
   - The install ends with the census `--check`: every ORT distribution byte-identical to a wheel in
     `C:\runtime\wheels` and `onnxruntime` owned once, or the stage fails
-    ([failure-modes](failure-modes.md#the-torch-stage-fails-with-ort-census-fail)).
+    ([failure-modes](linux-cross-failures.md#the-torch-stage-fails-with-ort-census-fail)).
 - **`ai-edge-litert`** was installed from the app lock on every lane from 2026-09-26 (BACKLOG CON28)
   until the Python 3.15 pin: no release has a cp315 `win_amd64` wheel. `Get-TorchAppLitertSyncArg`
   now leaves it out of `uv sync` when the chain's store holds an `ai_edge_litert` wheel (built from

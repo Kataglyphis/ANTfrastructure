@@ -8,7 +8,7 @@ FB="${SCRIPTS}/06-packaging/install-flet-build.sh"
 TOOL="${SCRIPTS}/06-packaging/flet-build-toolchain.py"
 SHIM="${SCRIPTS}/06-packaging/flet-build-shim.py"
 VENV="${SCRIPTS}/01-core/versions.env"
-PKGF="${SCRIPTS}/../Dockerfile.package"
+ADDONF="${SCRIPTS}/../Dockerfile.android-addon"
 PY="${PREFLIGHT_PYTHON:-python3}"
 
 _W="$(t_mktemp -d)"
@@ -250,17 +250,17 @@ t_assert_contains "$(_fb_run amd64 .android-payload-off)" "no Flet Android build
 t_assert_contains "$(cat "${_W}/root/android/.flet-build-off")" ".android-payload-off"
 
 # --- image wiring ---
-_PKG_STAGE="$(sed -n '/^FROM \${PACKAGE_BASE_STAGE} AS package$/,/^FROM /p' "${PKGF}")"
+_ADDON_STAGE="$(sed -n '/^FROM \${SOURCE_IMAGE} AS android$/,/^FROM /p' "${ADDONF}")"
 
-t_case "the package stage runs the installer before the emulator, with every file it reads bound in"
-_FB_AT="$(grep -n 'install-flet-build.sh,target' <<< "${_PKG_STAGE}" | head -1 | cut -d: -f1)"
-_EMU_AT="$(grep -n 'install-android-emulator.sh,target' <<< "${_PKG_STAGE}" | head -1 | cut -d: -f1)"
+t_case "the add-on runs the installer before the emulator, with every file it reads bound in"
+_FB_AT="$(grep -n 'install-flet-build.sh,target' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
+_EMU_AT="$(grep -n 'install-android-emulator.sh,target' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
 t_assert_ok test "${_FB_AT:-99999}" -lt "${_EMU_AT:-0}"
 for _f in flet-build-toolchain.py flet-build-shim.py flet-build.requirements.txt flet-build-android-wheels.requirements.txt; do
-  t_assert_contains "${_PKG_STAGE}" "source=linux/scripts/06-packaging/${_f},target=/tmp/fb/${_f},ro"
+  t_assert_contains "${_ADDON_STAGE}" "source=linux/scripts/06-packaging/${_f},target=/tmp/fb/${_f},ro"
 done
 
 t_case "the image names the caches the warm build filled"
-t_assert_contains "${_PKG_STAGE}" $'ENV FLET_CACHE_DIR=/opt/flet/cache \\\n    GRADLE_USER_HOME=/opt/gradle \\\n    PUB_CACHE=/opt/pub-cache'
+t_assert_contains "${_ADDON_STAGE}" $'ENV FLET_CACHE_DIR=/opt/flet/cache \\\n    GRADLE_USER_HOME=/opt/gradle \\\n    PUB_CACHE=/opt/pub-cache'
 
 t_summary

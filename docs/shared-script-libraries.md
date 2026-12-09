@@ -356,7 +356,7 @@ a wrong verdict once, and none announces itself:
 - `grep` on this host is ugrep. A pattern beginning `--` parses as an option and silently
   matches nothing, so a fault-injection arm that never fires looks like a clean run. Always
   `grep -e "$pat"`. Symptom entry:
-  [`failure-modes.md`](failure-modes.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
+  [`failure-modes.md`](linux-cross-failures.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
 - `comm` needs `LC_ALL=C sort` on both inputs. Any other collation reports a wrong set
   difference that still looks like an answer. It turned "0 shared" into "36 shared" in one day's
   audits, and had made a preflight assertion pass vacuously.
@@ -878,7 +878,7 @@ environment, `vulkan_env_default_cpu_driver` (`01-core/vulkan-env.sh`) exports
 `/dev/dxg` exists and a `lvp_icd*.json` sits in `/usr/share`, `/usr/local/share` or
 `/etc` `vulkan/icd.d`. Mesa's other ICDs then neither print their per-instance warnings
 (PowerVR's `Failed to enumerate drm devices`) nor leak under ASan
-([failure-modes.md](failure-modes.md#every-asan-gpu-test-leaks-under-setup_loader_term_phys_devs-on-a-new-runner-image)).
+([failure-modes.md](linux-cross-failures.md#every-asan-gpu-test-leaks-under-setup_loader_term_phys_devs-on-a-new-runner-image)).
 A caller that sets `VK_LOADER_DRIVERS_SELECT`, `VK_DRIVER_FILES` or `VK_ICD_FILENAMES`
 keeps its own choice, and a host with a GPU node keeps the loader's. `cargo_test.sh` applies the same default.
 
@@ -2972,6 +2972,7 @@ The helper to use for each recurring job in the build scripts, instead of a loca
 | Architecture list resolution | `artifact-common.sh` → `resolve_arch_list()`. Normalizes `TARGET_ARCHES` from the canonical name + aliases with fallback; use it instead of 4-level fallback chains. |
 | Dry-run guard | `build-helpers.sh` → `is_dry_run()`, `_bool_truthy()`, instead of `[ "${DRY_RUN:-0}" -eq 1 ]`. |
 | Module loading | `modules.sh` → `source_modules_framework()`, the bootstrap for sourcing 01-core. |
+| Pinned Python | `01-core/pinned-python.sh` → `resolve_pinned_python <versions.env>` returns the interpreter at the `PYTHON_VERSION` minor, never an older one; `pinned_python_major_minor` reads the pin. |
 | Media bootstrap | `03-media/core/common.sh` → `media_common_init <script_dir>`: the one entry that sources the 01-core module framework; every media build script sources it instead of copying a preamble block. (The old `media_build_preamble_init` alias is gone: zero callers, no definition.) |
 | Media file selection | `03-media/core/common.sh` → `_media_first_existing_file <caller-slot> <argc> <argv...> <candidates...>`; callers keep their own `source` command so dynamic bindings stay visible. |
 | CC validation | `validate-compilers.sh` → `_validate_cc_target()` (dumpmachine/ELF/cc1/link smoke). |
