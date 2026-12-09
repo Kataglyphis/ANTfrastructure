@@ -118,8 +118,8 @@ happen:
   flutter's own output if that fails, prints the version line, and
   `assert_elf_arch`s `bin/cache/dart-sdk/bin/dart` against
   `dpkg --print-architecture`. Under QEMU on arm64 this costs about 3 minutes
-  (measured 2026-09-03: Dart SDK download + snapshot compile); amd64 ~30 s;
-  riscv64 has no `flutter` and the function is a no-op.
+  (measured 2026-09-03: Dart SDK download + snapshot compile); amd64 ~30 s.
+  On riscv64 the sdk stage has no `flutter` and the function is a no-op. `linux/Dockerfile.flutter` builds that SDK.
 * **The runtime user must own the tree — all of it.** `Dockerfile.torch` runs the
   image as `kataglyphis` (uid 1001) and `flutter` writes into `$FLUTTER_ROOT`
   on every call. With a root-owned SDK the runtime user got
@@ -525,7 +525,7 @@ the image user, with `--network none`**: on amd64/arm64 `flutter --version`
 must report `FLUTTER_VERSION` from `versions.env`, and the cached
 `dart-sdk/bin/dart` must have the target arch's ELF machine (an x86-64 dart in
 the arm64 image would execute natively on this host and pass a run-only
-check); on riscv64 flutter must be honestly absent. The static gate proves the
+check). On riscv64, flutter must be the `FLUTTER_RISCV64_MAIN_COMMIT` checkout, with a RISC-V dart. The static gate proves the
 COPY is wired; the smoke proves the result actually runs in the image,
 offline. Both are needed — the gate cannot execute the binary, and the smoke
 needs a built image.

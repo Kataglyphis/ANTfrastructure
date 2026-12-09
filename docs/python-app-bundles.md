@@ -363,7 +363,7 @@ directory on `PATH`. Then it rewrites the loader config:
 | bundle | `LOADER_DIR\bin`, with the closure copied there (54 DLLs), then `..\onnxruntime\capi` | the bundle must not name image paths, and must carry one chain ORT |
 | CI venv (`-ReferenceImage`) | the image dirs the closure came from: OpenCV's `bin`, `onnxruntime-source\bin`, `ffmpeg\bin` | nothing to copy; the venv lives inside the image |
 
-`config-3.14.py` points at the copied `.pyd` through `LOADER_DIR` in both cases. Linux keeps
+`config-3.15.py` points at the copied `.pyd` through `LOADER_DIR` in both cases. Linux keeps
 PyPI's opencv-python, which works there.
 
 In a bundle the walk searches the bundle's own `onnxruntime\capi` first (`-SharedDirectory`).

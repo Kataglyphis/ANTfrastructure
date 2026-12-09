@@ -2,7 +2,7 @@
 # Size cap for the sccache bucket: sccache never deletes, so the least recently used objects go until 90% of CAP_GB.
 # Once a day, objects unused for MAX_AGE_DAYS go too (0 turns that off).
 set -euo pipefail
-CAP=$(( ${CAP_GB:-60} * 1024**3 )); TARGET=$(( CAP * 9 / 10 ))
+CAP=$(( ${CAP_GB:-300} * 1024**3 )); TARGET=$(( CAP * 9 / 10 ))
 KEYFILE=/etc/garage/evict-key.txt
 STATE=${STATE_DIR:-/var/lib/sccache-evict}
 mkdir -p "$STATE"; touch "$STATE/reads"
@@ -82,7 +82,7 @@ mv "$WORK/reads" "$STATE/reads"
 [ -s "$WORK/cmds" ] || exit 0
 NEWEST=$(cat "$WORK/newest"); STAMP=${NEWEST//\//-}
 if SECS=$(date -u -d "${STAMP/T/ }" +%s); then AGE_H=$(( ( $(date -u +%s) - SECS ) / 3600 )); else AGE_H='?'; fi
-logger -t sccache-evict "garage: deleted $(wc -l < "$WORK/cmds") objects, was $USED bytes (cap ${CAP_GB:-60}G, ${SHORT} bytes short of free space, unused since ${CUTOFF:-no age pass}); kept every object used since ${NEWEST} (${AGE_H} h); ${READ_RECORDS} read records"
+logger -t sccache-evict "garage: deleted $(wc -l < "$WORK/cmds") objects, was $USED bytes (cap ${CAP_GB:-300}G, ${SHORT} bytes short of free space, unused since ${CUTOFF:-no age pass}); kept every object used since ${NEWEST} (${AGE_H} h); ${READ_RECORDS} read records"
 if [ "$READ_RECORDS" -eq 0 ]; then
   logger -p user.warning -t sccache-evict "garage: no reads recorded from Garage's request log; eviction went by upload order (is RUST_LOG at info?)"
 fi
