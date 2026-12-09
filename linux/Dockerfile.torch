@@ -265,7 +265,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 
 # CON307: one run-path pass over the gate's ORT roots, after the venv and the package copies exist.
 LABEL kataglyphis.step=ort-run-paths
-RUN --mount=type=bind,source=linux/scripts/06-packaging/normalize-ort-run-paths.sh,target=/tmp/ort-run-paths/normalize-ort-run-paths.sh,ro \
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/normalize-ort-run-paths.sh,target=/tmp/ort-run-paths/normalize-ort-run-paths.sh,ro \
     --mount=type=bind,source=linux/scripts/06-packaging/check-ort-runtime.sh,target=/tmp/ort-run-paths/check-ort-runtime.sh,ro \
     set -euo pipefail; \
     bash /tmp/ort-run-paths/normalize-ort-run-paths.sh
