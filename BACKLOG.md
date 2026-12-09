@@ -3459,3 +3459,16 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **Renovate dependency dashboards in 11 repos** [S]. Kept open on the owner's decision of 2026-12-03. Renovate recreates them when they are closed.
 
 **Done 2026-12-02 and 03:** the NAS copies retry three times, a minute apart (#520). The probes of the Caddy pages check Caddy's root (#521; live, all five pages verify). The Prometheus and Loki copies join the weekly backup (#498). The arm64 gate fixture no longer depends on the host's loader (#523). The duplicate sccache test helper is gone (#509).
+
+## Flet Android runtime on Python 3.15 (owner choice, 2026-12-09)
+
+Upstream python-build has no 3.15 row yet, neither in release 20261027 nor on main, so no date is known. The owner chose an own stack over waiting. Nothing here is built yet: container builds wait for the open batch task.
+
+- [ ] **Own CPython 3.15.2 Android runtime, three ABIs** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins. Recipe: python-build `android/build.sh`, `package-for-dart.sh` and the two mobile-forge scripts; output `python-android-dart-3.15.2-<abi>.tar.gz`. NDK: try our pin first; CPython's tooling pins 27.3.13750724, so fall back to it only if the build fails.
+- [ ] **Pins for the beeware dependency tarballs** [S]. Fifteen files (bzip2, libffi, sqlite, xz, openssl; three hosts) come from `beeware/cpython-android-source-deps`, which publishes no digests. Pin the digests we compute, with the release URL as provenance.
+- [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `88a09156741509583bfdce5b155329aa90b88c7b` (tag v1.11.0). serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
+- [ ] **Version table** [S]. A local manifest with a 3.15 row, fed to `serious_python:gen_version_tables --manifest` and to flet-cli through `FLET_PYTHON_BUILD_MANIFEST`. The pyodide fields are placeholders: only web builds read them.
+- [ ] **Gradle runtime download** [S]. `downloadDistArchive_<abi>` always requests the upstream URL, so a cached 3.15 tarball would fail on a 404. Patch the cached copy so an existing tarball skips the request. Verify this in the first APK build.
+- [ ] **Build and check** [M]. Static checks on the APK: the 3.15 libpython, and the bridge's DT_NEEDED naming it.
+- [ ] **Runtime test** [owner]. The Android image has no emulator or device support. Until a device or emulator runs the APK, the stack is verified only statically.
+- [ ] **Pins, licenses and docs** [M]. After the build passes: versions.env keys for the own artifacts, the Flet row in `docs/third-party-licenses.md`, and the Flet section of `docs/consumer-image-contract.md`.
