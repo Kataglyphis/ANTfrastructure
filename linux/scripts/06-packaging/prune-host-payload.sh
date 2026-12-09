@@ -50,15 +50,20 @@ prune_foreign_rust() {
 prune_android_payload() {
   local sdk="$1" payload="$2" target_arch="$3"
   echo "host-payload: emptying ${sdk} and ${payload} (HOST_PAYLOAD=off for ${target_arch})"
-  _empty_dir "${sdk}"
+    _empty_dir "${sdk}"
+  # CON342: arm64 and riscv64 keep no /opt/android; the readers take a missing directory as payload-off.
+  case "${target_arch}" in
+    arm64|riscv64)
+      _empty_dir "${payload}"
+      if [ -d "${payload}" ]; then rmdir "${payload}"; fi
+      return 0 ;;
+  esac
   if [ -f "${payload}/${ANDROID_PAYLOAD_OFF_MARKER}" ]; then
     _empty_dir "${payload}" "${ANDROID_PAYLOAD_OFF_MARKER}"
     echo "host-payload: keeping the existing ${payload}/${ANDROID_PAYLOAD_OFF_MARKER}"
     return 0
   fi
   _empty_dir "${payload}"
-  # CON342: arm64 and riscv64 record no marker, since their :latest carries no /opt/android.
-  case "${target_arch}" in arm64|riscv64) return 0 ;; esac
   mkdir -p "${payload}"
   {
     printf 'reason=the x86_64-host Android SDK and its payloads stay out of the %s image (HOST_PAYLOAD=off)\n' "${target_arch}"

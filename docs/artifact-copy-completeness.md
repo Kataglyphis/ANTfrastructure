@@ -341,8 +341,7 @@ the four COPYs, like the Vulkan prune above. With `HOST_PAYLOAD=off` it:
 
 * empties `/opt/android-sdk` and `/opt/android`, and on amd64 writes
   `/opt/android/.android-payload-off`, the marker `smoke-android.sh`, the emulator
-  installer and the contract gate already read. arm64 and riscv64 write none. A marker the android stage wrote on a
-  non-amd64 build host is kept as it is.
+  installer and the contract gate already read. On arm64 and riscv64 the directory goes, marker included, so the image ships no Android payload there.
 * empties `/usr/local/rustup`, and `/usr/local/cargo` but its `registry`, when the
   toolchain is not the target's. That is `ensure_native_rust_toolchain`'s own rule, one
   stage earlier, so no shipped file changes: the package stage installs the native
