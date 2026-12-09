@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Common failure modes — symptom lookup
 
-Each section below moved to a topic page. Its heading stays here as a pointer, so every link to it still resolves.
+The sections below moved to topic pages. Each heading stays here as a pointer, so links still resolve.
 
 ## Forgejo mirror refuses a history: `gitmodulesUrl: disallowed submodule url`
 

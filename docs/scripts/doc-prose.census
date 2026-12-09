@@ -92,7 +92,7 @@ docs/docs-sites.md | avg-sentence | 14.7
 docs/docs-sites.md | long-share | 6.1
 docs/docs-sites.md | ids-per-k | 1.6
 docs/docs-sites.md | bold-per-k | 1.6
-docs/failure-modes.md | avg-sentence | 8.7
+docs/failure-modes.md | avg-sentence | 8.6
 docs/failure-modes.md | long-share | 1.0
 docs/failure-modes.md | ids-per-k | 1.7
 docs/failure-modes.md | bold-per-k | 6.3
