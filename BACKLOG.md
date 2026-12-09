@@ -384,7 +384,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       Windows and arm64 are out of scope until the owner says otherwise. The win-arm64 bundle stays on 2.14.1,
       because upstream's torchvision 0.29.2 has no win_arm64 wheel.
       **In source 2026-12-08:** the harness `linux/scripts/local-proof/bench-torch-cpu.py` (unit tests in
-      `linux/scripts/tests/bench_torch_cpu_guards_tests.py`) refuses a 1-minute load above 0.5, unpinned cores,
+      `linux/scripts/tests/bench_torch_cpu_guards_tests.py`) refuses a 1-minute load above 1.0 (owner 2026-12-09, was 0.5), unpinned cores,
       a thread count that is not the core count, and a torch that is not the pin; `--allow-busy-host` marks the
       record. Left: (a) the reference run on an idle host with torch 2.15.0, (b) the chain-torch run under its
       own label, (c) the compare step with the 90 % and 5 % thresholds.
