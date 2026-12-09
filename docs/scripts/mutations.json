@@ -72888,12 +72888,12 @@
   "why": "the RUN's /tmp lands in its layer, so a state the drain leaves behind would judge the next RUN"
  },
  {
-  "id": "lib.sccache-s3-check-unreachable-is-a-decision",
+  "id": "lib.sccache-s3-unreachable-fails-the-run",
   "target": "linux/scripts/01-core/sccache-s3-level.sh",
-  "find": "    off\\ *)",
-  "replace": "    never-off\\ *)",
+  "find": "_s3_why=\"degraded ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN\"",
+  "replace": "_s3_why=\"off ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN\"",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
-  "why": "an endpoint the RUN cannot reach leaves the level out by decision, which must keep passing with a note"
+  "why": "a RUN whose configured S3 level it cannot reach must fail at its drain; a state the drain does not count as a failure passes a disk-only RUN as green"
  },
  {
   "id": "lib.sccache-host-unreachable-warns",

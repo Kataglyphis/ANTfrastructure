@@ -35,7 +35,7 @@ t_assert_contains "${out}" "SCCACHE_MULTILEVEL_CHAIN=disk,s3"
 t_assert_contains "${out}" "AWS_SECRET_ACCESS_KEY=s3cret"
 t_assert_eq "" "$(printf '%s\n' "${out}" | grep -E '^(PATH|LD_PRELOAD)=' || true)" "a name off the whitelist reached the server"
 
-t_case "no secret, a partial one, or a dead endpoint means no S3 level, each with its reason"
+t_case "no secret or a partial one means no S3 level; a dead endpoint names its reason"
 t_assert_eq "" "$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" _env_of 0)" "a RUN without the secret must stay silent"
 _secret SCCACHE_BUCKET=sccache SCCACHE_ENDPOINT=http://127.0.0.1:1
 t_assert_contains "$(SCCACHE_S3_SECRET_FILE="${WORK}/secret" _env_of 0)" "has no AWS_ACCESS_KEY_ID -- no S3 level"
@@ -49,13 +49,16 @@ t_assert_contains "$(t_fn_src "${LIB}" sccache_s3_endpoint_reachable)" 'for try 
   "one 2 s connect lost a stage's level during a WireGuard re-handshake (2026-10-28)"
 
 t_case "the TCP probe tells a listening port from a closed one"
-port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
-python3 -c 'import socket,sys,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",int(sys.argv[1]))); s.listen(4); time.sleep(20)' "${port}" &
-listener=$!
-for _ in 1 2 3 4 5 6 7 8 9 10; do bash -c ': >"/dev/tcp/127.0.0.1/$1"' _ "${port}" 2>/dev/null && break; sleep 0.2; done
+t_listen_tcp
+port="${T_PORT}"
 t_assert_ok bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0.0.1:$2/"' _ "${LIB}" "${port}"
-kill "${listener}" 2>/dev/null; wait "${listener}" 2>/dev/null
+kill "${T_LISTENER}" 2>/dev/null; wait "${T_LISTENER}" 2>/dev/null
 t_assert_fails bash -c 'source "$1"; sccache_s3_endpoint_reachable "http://127.0.0.1:$2"' _ "${LIB}" "${port}"
+
+# _drain_out <socket>: the real drain on this case's state, with its output and rc=<status>.
+_drain_out() {
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="$1" bash "${LIB}" drain 2>&1; echo "rc=$?"
+}
 
 # _start <fake mode>: runs sccache_start_server with a reachable level; prints the log, then the build shell's key.
 _start() {
@@ -79,9 +82,12 @@ t_assert_eq "start uds=${WORK}/no.sock key=GKtest chain=disk,s3|stop|start uds=$
 t_assert_eq "degraded the server did not start with it (sccache: error: Server startup failed: AccessDenied)" "$(cat "${STATE}" 2>/dev/null)" \
   "the drain learns why the server runs without its configured S3 level"
 
-t_case "an endpoint this RUN cannot reach leaves the level out as a decision, not a degradation"
+t_case "an endpoint this RUN cannot reach degrades the level, and the drain fails the RUN with its reason"
 _start ok 1 >/dev/null
-t_assert_eq "off http://127.0.0.1:1 takes no TCP connection from this RUN" "$(cat "${STATE}" 2>/dev/null)"
+t_assert_eq "degraded http://127.0.0.1:1 takes no TCP connection from this RUN" "$(cat "${STATE}" 2>/dev/null)"
+out="$(_drain_out "${WORK}/no.sock")"
+t_assert_contains "${out}" "FAIL: the server runs without the S3 level: http://127.0.0.1:1 takes no TCP connection from this RUN"
+t_assert_contains "${out}" "rc=1" "a RUN whose configured S3 level it cannot reach passed its drain"
 
 t_case "without a socket (sccache < 0.14's TCP mode) the S3 level is never tried, and the drain learns it was left out"
 _fake_sccache ok '{}'
@@ -152,17 +158,17 @@ t_assert_contains "${out}" "FAIL: the server runs without the S3 level: the serv
 t_assert_contains "${out}" "rc=1"
 rm -f "${WORK}/s.sock"
 printf '%s\n' 'degraded this server cannot chain levels' > "${STATE}"
-out="$(PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="${WORK}/s.sock" bash "${LIB}" drain 2>&1; echo "rc=$?")"
+out="$(_drain_out "${WORK}/s.sock")"
 t_assert_contains "${out}" "FAIL: the server runs without the S3 level: this server cannot chain levels (the server cannot be asked)"
 t_assert_contains "${out}" "rc=1" "a server off the socket still fails the RUN the start left without its level"
 
-t_case "S3 check: no compiles, an unreachable endpoint or no secret pass with a note"
+t_case "S3 check: no compiles or no secret pass with a note; a degraded level fails"
 out="$(_check '{"stats":{"compile_requests":0,"multi_level":null}}')"
 t_assert_contains "${out}" "sccache-s3-check| no compiles in this RUN; nothing to check"
 t_assert_contains "${out}" "rc=0"
-out="$(_check '{"stats":{"compile_requests":9,"multi_level":null}}' 'off http://x:1 takes no TCP connection from this RUN')"
-t_assert_contains "${out}" "sccache-s3-check| no S3 level in this RUN (http://x:1 takes no TCP connection from this RUN); disk only"
-t_assert_contains "${out}" "rc=0"
+out="$(_check '{"stats":{"compile_requests":9,"multi_level":null}}' 'degraded http://x:1 takes no TCP connection from this RUN')"
+t_assert_contains "${out}" "FAIL: the server runs without the S3 level: http://x:1 takes no TCP connection from this RUN"
+t_assert_contains "${out}" "rc=1"
 out="$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" _drain '{"stats":{"compile_requests":9,"multi_level":null}}'; echo "rc=$?")"
 t_assert_contains "${out}" "sccache-s3-check| no S3 level configured for this RUN; disk only"
 t_assert_contains "${out}" "rc=0"

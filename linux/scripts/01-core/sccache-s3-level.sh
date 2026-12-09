@@ -63,7 +63,7 @@ _sccache_s3_secret_complete() {
   _sccache_s3_secret_read _s3_seen quiet
 }
 
-# <array-name> [<why-name>]: fills the array with NAME=value pairs for the server, or leaves it empty and says why; <why-name> gets "off <reason>" for a dead endpoint, "degraded <reason>" for a secret this uid cannot read.
+# <array-name> [<why-name>]: fills the array with NAME=value pairs for the server, or leaves it empty and says why; <why-name> gets "degraded <reason>" for a dead endpoint or an unreadable secret; the drain fails that RUN.
 sccache_s3_env() {
   local -n _s3_out="$1"
   local _s3_why_sink="" name rc=0
@@ -77,15 +77,15 @@ sccache_s3_env() {
   fi
   [ "${rc}" -eq 0 ] || return 0
   if ! sccache_s3_endpoint_reachable "${_s3_secret[SCCACHE_ENDPOINT]}"; then
-    _sccache_s3_log "sccache: the S3 level (${_s3_secret[SCCACHE_ENDPOINT]}) takes no TCP connection within 2 s on ${SCCACHE_S3_PROBE_TRIES:-3} tries -- this RUN caches on disk alone"
-    _s3_why="off ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN"
+    _sccache_s3_log "sccache: the S3 level (${_s3_secret[SCCACHE_ENDPOINT]}) takes no TCP connection within 2 s on ${SCCACHE_S3_PROBE_TRIES:-3} tries -- this RUN fails at its drain, since its S3 level is configured"
+    _s3_why="degraded ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN"
     return 0
   fi
   for name in "${!_s3_secret[@]}"; do _s3_out+=("${name}=${_s3_secret[${name}]}"); done
   _s3_out+=("SCCACHE_MULTILEVEL_CHAIN=disk,s3")
 }
 
-# The server starts in another process than the drain, so its S3 outcome travels in a file: "s3", "off <reason>" or "degraded <reason>".
+# The server starts in another process than the drain, so its S3 outcome travels in a file: "s3" or "degraded <reason>".
 _sccache_s3_state_file() {
   printf '%s/sccache-s3-%s.state\n' "${TMPDIR:-/tmp}" "$(id -u)"
 }
@@ -367,9 +367,6 @@ print("ok %s: %d hit(s), %d miss(es), %d written, %d failed" % (l1.get("name"), 
 sccache_s3_check() {
   local state="$1" server="$2" left="$3" verdict="" problem=""
   case "${state}" in
-    off\ *)
-      [ "${server}" = 0 ] || printf 'sccache-s3-check| no S3 level in this RUN (%s); disk only\n' "${state#off }" >&2
-      return 0 ;;
     s3|degraded\ *) ;;
     *)
       if ! _sccache_s3_secret_complete; then

@@ -100,12 +100,12 @@ RUN_WORK="$(t_mktemp -d)"
 OK_STATS='{"stats":{"compile_requests":1,"multi_level":[{"name":"L0 (disk)","hits":0,"misses":1,"writes":1,"write_failures":0},{"name":"L1 (s3)","hits":0,"misses":1,"writes":1,"write_failures":0}]}}'
 DEAD_STATS='{"stats":{"compile_requests":1,"multi_level":[{"name":"L0 (disk)","hits":0,"misses":1,"writes":1,"write_failures":0},{"name":"L1 (webdav)","hits":0,"misses":1,"writes":1,"write_failures":0}]}}'
 
-# _probe_run_form <dir> <PROBE_STRICT> <stats-json> [absent]: the real probe with a fake sccache, a secret at its path and an endpoint nothing listens on; prints its output and rc=<status>.
+# _probe_run_form <dir> <PROBE_STRICT> <stats-json> [absent|""] [endpoint]: the real probe with a fake sccache and a secret at its path; the endpoint defaults to one nothing listens on; prints its output and rc=<status>.
 _probe_run_form() {
-  local dir="$1" strict="$2" stats="$3" out rc
+  local dir="$1" strict="$2" stats="$3" out rc endpoint="${5:-http://127.0.0.1:1}"
   mkdir -p "${dir}/tmp"
   if [ "${4:-}" != absent ]; then
-    printf '%s\n' 'SCCACHE_BUCKET=sccache' 'SCCACHE_ENDPOINT=http://127.0.0.1:1' 'SCCACHE_REGION=garage' \
+    printf '%s\n' 'SCCACHE_BUCKET=sccache' "SCCACHE_ENDPOINT=${endpoint}" 'SCCACHE_REGION=garage' \
       'AWS_ACCESS_KEY_ID=GKtest' 'AWS_SECRET_ACCESS_KEY=s3cret' > "${dir}/secret"
   fi
   t_fake_sccache "${dir}" "${stats}"
@@ -119,15 +119,18 @@ _probe_run_form() {
 }
 
 t_case 'RUN form: the server starts through the S3-aware path, and an ok verdict passes PROBE_STRICT=1'
-run="$(_probe_run_form "${RUN_WORK}/ok" 1 "${OK_STATS}")"
+t_listen_tcp
+run="$(_probe_run_form "${RUN_WORK}/ok" 1 "${OK_STATS}" "" "http://127.0.0.1:${T_PORT}")"
+kill "${T_LISTENER}" 2>/dev/null; wait "${T_LISTENER}" 2>/dev/null
 t_assert_contains "${run}" "S3 level: ok L1 (s3): 0 hit(s), 1 miss(es), 1 written, 0 failed"
-t_assert_contains "${run}" "this RUN caches on disk alone" "the S3-aware start never ran"
+t_assert_contains "${run}" "sccache levels: disk" "the S3-aware start never ran"
 t_assert_contains "${run}" "rc=0"
-t_assert_contains "$(cat "${RUN_WORK}/ok/calls")" "start uds=${RUN_WORK}/ok/sccache.sock key=none"
+t_assert_contains "$(cat "${RUN_WORK}/ok/calls")" "start uds=${RUN_WORK}/ok/sccache.sock key=GKtest chain=disk,s3"
 
 t_case 'RUN form: a level that serves no compile fails PROBE_STRICT=1, and only reports without it'
 run="$(_probe_run_form "${RUN_WORK}/dead" 1 "${DEAD_STATS}")"
 t_assert_contains "${run}" "S3 level: fail the server runs without the S3 level (levels: L0 (disk), L1 (webdav))"
+t_assert_contains "${run}" "takes no TCP connection within 2 s"
 t_assert_contains "${run}" "the S3 level did not serve these compiles and PROBE_STRICT=1"
 t_assert_contains "${run}" "rc=1"
 t_assert_contains "$(_probe_run_form "${RUN_WORK}/dead-report" 0 "${DEAD_STATS}")" "rc=0"
