@@ -1796,8 +1796,12 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is
-      not under the named paths. A package may not patch the module, so the fix belongs in the plugin build
-      (`35-build-migraphx-plugin-ep.sh`). Owner to decide; not changed here.
+      not under the named paths. **Owner decision 2026-12-09: fix it in the plugin build.** A package may not patch
+      the module. **Fixed in source 2026-12-09:** `35-build-migraphx-plugin-ep.sh` configures the build tree with
+      `CMAKE_BUILD_WITH_INSTALL_RPATH=ON` and `CMAKE_INSTALL_RPATH_USE_LINK_PATH=ON`, which keeps the same directories
+      without CMake's install padding; proved on fixtures through the real `mgxep_compile` with CMake 4.4.5 and 4.5.1,
+      and by `test-migraphx-plugin-ep.sh`, with no ROCm build. **Open, the chain proof only:** the next
+      `:latest-rocm` module's RUNPATH (`readelf -d`) has no empty entry.
       First step: (a), in the rocm image on a machine without a card: register the module from Python and write
       the result into `docs/failure-modes.md`, then make the two pages agree and settle the gate. Done when each
       letter is fixed or decided and one consumer's AMD package passes parity with `MIGraphX` nodes in its profile.
