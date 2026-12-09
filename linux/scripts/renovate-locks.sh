@@ -11,7 +11,7 @@ LOCK_JOBS=(); LOCK_MISSING=(); LOCK_PLANNED=(); LOCK_DONE=()
 # The dep of a lock file maintenance job: every entry moves (renovate_planner.py LOCK_ALL).
 LOCK_ALL='*'
 
-# The job for_each_lock is on, for a callback that must keep it (renovate-local.sh maint_plan_one).
+# The job for_each_lock is on, for a callback that must keep it (renovate-lockmaint.sh maint_plan_one).
 LOCK_JOB_NOW=""
 LOCK_AMBIGUOUS=(); LOCK_FAILED=""
 BACKUP_DIR=""; BACKUP_PATHS=(); RESTORE_FAILED=()
@@ -251,7 +251,7 @@ for_each_lock() {
       continue
     fi
     IFS=' ' read -r lock tool dir <<<"${found}"
-    # shellcheck disable=SC2034  # read by the callback, renovate-local.sh maint_plan_one
+    # shellcheck disable=SC2034  # read by the callback, renovate-lockmaint.sh maint_plan_one
     LOCK_JOB_NOW="${job}"
     "${fn}" "${tool}" "${dep}" "${dir}" "$(lock_label "${dir}" "${lock}")" "${cur}"
   done

@@ -14565,7 +14565,7 @@
  },
  {
   "id": "renovate.lock-maintenance-once-per-lock",
-  "target": "linux/scripts/renovate-local.sh",
+  "target": "linux/scripts/renovate-lockmaint.sh",
   "find": "  rl_has \"$4\" ${MAINT_SEEN[@]+\"${MAINT_SEEN[@]}\"} && return 0",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
@@ -15109,8 +15109,8 @@
  },
  {
   "id": "wheels.staged-sysconfigdata-wins",
-  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
-  "find": "    dir=\"$(cross_target_sysconfigdata_dir \"${target_triplet}\" \"${stage_root}\" || true)\"\n",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  dir=\"$(cross_target_sysconfigdata_dir \"${target_triplet}\" \"${stage_root}\" || true)\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-wheelhouse-sysconfig-env.sh",
   "why": "the staged target's own sysconfigdata must win over the one synthesised from the pinned interpreter (CON114)"
@@ -22494,8 +22494,8 @@
  {
   "id": "lib.bump-offline-fixture-module",
   "target": "linux/scripts/tests/bump-versions-fixture.sh",
-  "find": "import bump_versions as bv\\n'; cat;",
-  "replace": "import bump_versions as absent_module\\n'; cat;",
+  "find": "import bump_versions as bv",
+  "replace": "import bump_versions as absent_module",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "Shared offline snippets must execute the real bump module with every fixture argument while preserving all pin and error assertions."
  },
@@ -37115,8 +37115,8 @@
  {
   "id": "renovate.pin-sweep-rides-the-report",
   "target": "linux/scripts/renovate-local.sh",
-  "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_pin_coverage ;;\n",
-  "replace": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_coverage ;;\n",
+  "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;\n",
+  "replace": "  report) run_report; report_default_submodules; report_lock_maintenance; report_flet_lock; report_pin_coverage ;;\n",
   "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
   "why": "a report that skips the sweep calls a stale vendor pin current"
  },
@@ -69073,7 +69073,7 @@
  },
  {
   "id": "lib.bump-nsis-sha1-gate",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "    if hashlib.sha1(data).hexdigest() != m.group(1):",
   "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
@@ -69081,7 +69081,7 @@
  },
  {
   "id": "lib.bump-nsis-tag-shape",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "    m = re.fullmatch(r\"v(\\d)(\\d{2})\", tag)",
   "replace": "    m = re.fullmatch(r\"v(\\d)(\\d+)\", tag)",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
@@ -69130,8 +69130,8 @@
  {
   "id": "lib.renovate-apply-coverage-summary",
   "target": "linux/scripts/renovate-local.sh",
-  "find": "run_apply; apply_pin_sweep; report_pin_coverage ;;",
-  "replace": "run_apply; apply_pin_sweep ;;",
+  "find": "run_apply; apply_pin_sweep; apply_flet_lock; report_pin_coverage ;;",
+  "replace": "run_apply; apply_pin_sweep; apply_flet_lock ;;",
   "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
   "why": "An apply run must name the pins it did not move."
  },
@@ -72793,7 +72793,7 @@
  },
  {
   "id": "version-bump.vulkan-rt-both-zips",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "        missing = [arch for arch in (\"X64\", \"ARM64\") if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]\n",
   "replace": "        missing = [arch for arch in (\"X64\",) if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]\n",
   "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
@@ -72801,7 +72801,7 @@
  },
  {
   "id": "version-bump.vulkan-rt-ceiling",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": " if bv._vkey(str(x)) <= ceiling),",
   "replace": "),",
   "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
@@ -72809,7 +72809,7 @@
  },
  {
   "id": "version-bump.vulkan-rt-digest-version",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "bv.vulkan_rt_windows_zip_sha256(rt, arch=\"ARM64\")",
   "replace": "bv.vulkan_rt_windows_zip_sha256(v, arch=\"ARM64\")",
   "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
@@ -74105,7 +74105,7 @@
  },
  {
   "id": "lib.bump-scoop-published-hash",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "if hashlib.new(algo, data).hexdigest() != want.lower():",
   "replace": "if False:",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
@@ -75129,7 +75129,7 @@
  },
  {
   "id": "version-bump.approve-lifts-wix",
-  "target": "docs/scripts/bump_tools.py",
+  "target": "docs/scripts/bump_specs_windows.py",
   "find": "same_major_as=\"\" if bv.approved(key) else cur",
   "replace": "same_major_as=cur",
   "test": "bash linux/scripts/tests/test-bump-approve.sh",

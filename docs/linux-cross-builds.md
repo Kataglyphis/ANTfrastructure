@@ -1233,6 +1233,7 @@ unimportable package. `USE_LLVM=ON` works cross without a foreign llvm-config:
 fallback to the `libLLVM` dylib now only reaches the private-LLVM gate below. `apache-tvm-ffi` builds its Cython core `WITH_SOABI`, so
 it has the IREE/LiteRT host-SOABI problem, and `tvm-python.sh` withdraws staged
 wheels that do not carry the target suffix.
+Its sysconfig export comes from the same helper as the wheelhouse's (`cross_target_sysconfig_export`).
 
 The wheels reach `/opt/venv` only through `Dockerfile.torch`'s `/opt/wheels`
 mount, but the native `libtvm*.so` that `Dockerfile.media` copies to
