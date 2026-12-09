@@ -28,8 +28,8 @@ docs/agentic-loop-build-matrix.md | avg-sentence | 19.7
 docs/agentic-loop-build-matrix.md | long-share | 14.3
 docs/agentic-loop-build-matrix.md | ids-per-k | 0.0
 docs/agentic-loop-build-matrix.md | bold-per-k | 8.2
-docs/amd64-x86-64-v3-baseline.md | avg-sentence | 15.8
-docs/amd64-x86-64-v3-baseline.md | long-share | 9.1
+docs/amd64-x86-64-v3-baseline.md | avg-sentence | 15.6
+docs/amd64-x86-64-v3-baseline.md | long-share | 8.8
 docs/amd64-x86-64-v3-baseline.md | ids-per-k | 3.0
 docs/amd64-x86-64-v3-baseline.md | bold-per-k | 13.0
 docs/artifact-copy-completeness.md | avg-sentence | 24.1
