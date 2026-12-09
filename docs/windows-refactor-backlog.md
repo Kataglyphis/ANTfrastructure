@@ -70,7 +70,7 @@ to run the aarch64 payload on an x64 host.
 (genuinely x64-only — NVIDIA's support matrix has no ARM64 row), and the `torch` app stage (`uv
 sync` must **execute** the target interpreter — uv can cross-RESOLVE into a directory, but the
 synced venv is the stage's contract — and PyTorch builds no `win_arm64` wheel for **Python 3.14**,
-this repo's cp314 pin).
+this repo's former cp314 pin).
 
 ---
 

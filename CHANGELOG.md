@@ -20,14 +20,39 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — A RUN with an unreachable S3 level fails
+
+- A RUN whose secret configures the S3 level now fails at its drain when the endpoint takes no TCP connection. It used to build on disk alone. The owner chose the failure, the same rule the host already follows.
+- The `off` state is gone; the server start records `degraded <reason>`. `KATAGLYPHIS_SCCACHE_S3=off` on the host stays the only opt-out.
+- The readiness case that expected a disk-only start now runs against a listening endpoint. The S3-level suite proves the failed drain, and the mutant `lib.sccache-s3-unreachable-fails-the-run` replaces the old decision mutant.
+
 ## 2026-12-09 — CON198: the Linux GStreamer tensor-inference assessment
 
 - `docs/gstreamer-tensor-inference.md` records which inference elements the Linux images carry, what the CPU smoke proves, the GPU route, what is missing and the options. Nothing is installed and no image changed.
 - Upstream NNStreamer's ONNX Runtime `tensor_filter` backend is CPU-only. The pinned GStreamer 1.29.2 has no GPU provider on `onnxinference`: the `hip`, `migraphx` and `dml` values exist only on GStreamer main.
 - Choosing an integration stays open with the consumer and the owner.
 
+## 2026-12-09 — The ACL commit pin, the beeware digests, the Python-pin mutants, and the closure rule
+
+- The Arm Compute Library checkout is pinned to the commit behind its tag. `ACL_COMMIT` sits beside `ACL_VERSION`, the build refuses any other commit, and the `acl-pin` gate checks the wiring.
+- The fifteen beeware source-dep assets for our Android CPython are pinned by digest (`CPYTHON_ANDROID_DEP_*`). Five licences join the table, and 0BSD gets an empty obligation set, as `blessing` has.
+- Three mutants guard the Python pins: the WebDAV type gate, the static Python gate and the report's uv count. Each one turns its suite red.
+- The consumer contract calls Flet's 3.14.10 a transition, not an exception: it moves to the `versions.env` Python with our own build.
+- Every whole-directory bind mount is named per entry in `build-cache-tiers.md` § 1, and a new one needs a row there.
+- The S3 check has one opt-out on both lanes, `KATAGLYPHIS_SCCACHE_S3=off` on the host. `KATAGLYPHIS_SCCACHE_S3_ENFORCE` is retired: a failed S3 level fails the RUN on Linux and Windows alike, and Windows gains the off switch it lacked.
+- The retired name leaves the Windows RUN secrets and its mount from 16 Dockerfile RUNs, so the next Windows build re-keys those RUNs once.
+- The opt-out guards are retargeted to the code that replaces it, and the guards of the removed code are retired. `lib.sccache-s3-check-no-former-opt-out` and `sccache.s3-no-enforce-secret` are new.
+- The sha256 rule in `AGENTS.md` names a second exception: a git source pinned by its full commit, as `ACL_COMMIT` is. The riscv64 Flutter engine stays the other.
+
 ## 2026-12-09 — The GPU pins, the header-discovery locale, the CON263 load limit, and a lint fix
 
+- The gate scripts take the Python minor from `versions.env` (`PYTHON_VERSION`) and name no other: `preflight.sh` refuses an older interpreter instead of falling back to it, and the quality environment syncs to the pin.
+- The pin change had left two preflight suites red: `test-python-ci-defaults.sh` extracted the old block, and `cross-build-verification.md` cited its old lines. Both follow the new block now (`preflight.sh:30-51`).
+- The repair pins for `Dockerfile.amd` and `Dockerfile.package` follow the CON256 change, as the owner approved. The gpu-source-profile suites and their 17 mutants pass.
+- The type-check gates take their Python minor from versions.env: the quality report, the WebDAV gate and the python-static fixtures. The WebDAV suite proves the flag comes from the file.
+- The type-check gate is clean on the 3.15 target: the flet mirror's handler and entry point are annotated, the engine-pin resolver narrows before it calls `_var`, and the WebGPU runtime test casts its loaders, since the 3.15 stubs drop `load_module`. The gate had been red since CON70's commits.
+- The cap of the shared S3 level (`CAP_GB`) goes from 100 to 300 GiB, with the bucket quota at 310 GiB and the layout capacity above it. The VPS has about 130 GB free, so the free-space floor (`MIN_FREE_GB` 25) bounds the bucket before the cap does. Owner step on the VPS: [README § 4](linux/sccache-s3/README.md#4-the-size-cap).
+- The ORT Web probe asks `requestAdapter()` a second time when the first call finds no adapter. A fresh page's first call answers `null`, which sent the host to the CPU. `test-ort-web-loader-chrome.sh` went from 6 of 29 assertions failing to 29 of 29 on the host.
 - `test-header-discovery.sh` pins `LC_ALL=C` (C collation), so its golden receipts hold under any locale (`1d6fd7ebb`).
 - The five backend repair pins in `gpu_source_profile.py` match the live bytes, and their production-hash test binds each pin to its file (`c137bb9c6`).
 - `bench-torch-cpu.py` refuses a 1-minute load above 1.0; it was 0.5. Its guard test asserts the ceiling (`2b7c04a41`).
@@ -39,6 +64,9 @@
   `setup_sccache` return before `--start-server`. `test-compiler-cache-launcher.sh` pins both, and two of its cases fail
   with the guards removed. The launcher, resolver, drain and capture suites pass as root and uid 1001 in the family
   image. The GPU-digest proof stays open for the next chain.
+- A host with the shared S3 file builds only with its S3 level. The build polls the endpoint every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` (120 s by default), then stops and names the host:port and the opt-out `KATAGLYPHIS_SCCACHE_S3=off`; a file with a bad mode or a missing name stops it too. A probe in a RUN starts its server through the S3-aware start, and `PROBE_STRICT=1` fails unless its S3 verdict is ok.
+- The `LD_LIBRARY_PATH` lines in `Dockerfile.amd`, `Dockerfile.nvidia` and `Dockerfile.package` add their separating colon only when the inherited value is set. An empty entry means the working directory to `ld.so`, so it must never appear (CON256).
+- `build_python.sh` restores the compiler in the CPython sysconfig after `make altinstall`, and fails the native build when a cache launcher name survives there (`sysconfig-scrub.sh`). A host build with `CC='sccache gcc'` had named the launcher in the sysconfig module, its JSON twin and the config Makefile.
 
 ## 2026-12-08 — Four closed backlog items: LAI-H2, CON281, CON308, SSH access for the live checkout
 
@@ -125,6 +153,34 @@
 - `test-default-handoff.sh` asserts the default Media export parent on amd64, arm64 and riscv64, which is what the
   `default-handoff-sdk-parent` mutant changes.
 - Not proven: no engine build and no chain run. The riscv64 default Media no longer waits for a flutter parent proof.
+
+## 2026-12-08 — `check_flutter` probes the riscv64 SDK (CON70)
+
+- The riscv64 arm of `check_flutter` no longer returns early. It requires `/opt/flutter/bin/flutter`, runs it offline as the image user, and matches the `frameworkRevision` it reports to `FLUTTER_RISCV64_MAIN_COMMIT`. The Dart SDK must be RISC-V, and `bin/cache` and `.dart_tool` must be writable and not foreign-owned.
+- `FLUTTER_VERSION` does not apply on riscv64: it pins the 3.50.2 release for amd64 and arm64, while riscv64 builds the main commit (`versions.env`). There is no version exception.
+- The probe calls the SDK by path, because riscv64 gets no `/etc/profile.d/flutter.sh`.
+- Regression: `runtime-boot-cases.sh` stubs the riscv64 probe. Mutation rows `smoke.check-flutter-riscv64-early-return` and `smoke.check-flutter-riscv64-pin-any-commit` bite.
+- **Unproven:** no riscv64 image exists here. Only a chain run proves that `flutter --version --machine` reports the commit on that SDK, and that the probe passes.
+
+## 2026-12-08 — The riscv64 flutter stage hands over the SDK; the engine DEPS gate (CON70, step 3)
+
+- `flutter-owner`: the riscv64 flutter stage runs `chown -R` on `/opt/flutter` in the RUN that builds it. The image was wrong, not the row.
+- `dart-tool`: the riscv64 exemption is gone. The chain edge ships an SDK, so the STALE rule would fail the arm. The stage creates `packages/flutter_tools/.dart_tool`, owned by the runtime uid, so the probe passes.
+- `linux/scripts/verify_engine_deps_pins.py` reads the one exception row in `linux/scripts/engine-deps.allow` and checks a byte-exact snapshot of the engine DEPS: 82 git dependencies pinned by commit, 28 of 37 CIPD packages pinned by tag. It is not in preflight. Nine CIPD entries are not tags (four bare `0.19.5` esbuild versions, five digest-shaped IDs), so wiring it would turn preflight red.
+- The mutation test ran on scratch copies. An empty row, `@main` and `latest` each go red, and each restores green.
+- The network-fetch gate that the decision names is not in this repo, so the row's reader is this gate.
+- The full Python ruleset was red on develop from this lane: an unused name and a heredoc import order. Both are fixed.
+- Open: `check_flutter`'s riscv64 arm asserts that flutter is absent. `/etc/profile.d/flutter.sh` puts it on PATH, so by reading, the next chain run fails it. `docs/decisions.md` says DEPS names commits and CIPD tags, which is false for the nine entries.
+- Not run: the engine build, a chain build, a QEMU run.
+
+## 2026-12-08 — riscv64 Flet is no longer exempt; the engine fetch exception is decided (CON70, step 2)
+
+- The installer builds riscv64's client on the pinned engine. The package stage copies the engine store from the flutter stage. `flet-engine-mirror.py` serves that store on loopback as the flutter tool's storage mirror, for that one build. The SDK comes from `artifact-source`, which riscv64's media stage builds on. It records `.flet-client-off` only when the image has no Flutter tool or no pinned engine in the store.
+- The consumer contract no longer exempts `riscv64:flet-client`, so a riscv64 image with no client fails that row. The frontend exemption stays; its reason is now the app's pyproject.
+- **Unproven:** that riscv64 Flet works. No riscv64 client has been built. The first chain run decides it.
+- **Unproven:** `flutter-owner` on riscv64. The engine stage leaves `/opt/flutter` root-owned. The `dart-tool` exemption assumes no riscv64 SDK, so a chain run may read it STALE.
+- Decision `CON70` in `docs/decisions.md`: the engine's fetch is the one exception to the sha256 rule. Git dependencies stay pinned by commit hash and CIPD packages by tag. The exception row is not in a gate yet, because the network-fetch gate that decision names is not in this repo. No row was added.
+- Full script-test run at `df4288148`: 9 suites red, 6 known and 3 new. The new three are fixed here. The graph validator is split into three helpers under the complexity limit. The riscv64 launch test expects the refusal. Two figures on the code-quality page follow the census: 1214 definitions and 484 masked.
 
 ## 2026-12-08 — The riscv64 chain edge: media builds FROM flutter (CON70, step 1)
 

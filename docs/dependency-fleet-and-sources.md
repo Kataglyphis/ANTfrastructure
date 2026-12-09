@@ -751,7 +751,9 @@ too).
 `GIT_TAG main`, a commit SHA and `${VAR}` are skipped. A branch is not
 reproducible and a SHA has no order to follow, so reporting either would propose
 a bogus update. A commit archive (`archive/<sha>.zip`) is skipped for the same
-reason. Pin such a dependency to a tag first.
+reason. Pin such a dependency to a tag first. Where the build must compile one exact commit, add a
+`<NAME>_COMMIT` key beside the tag: the build fails when the tag moves off it. ACL is the example:
+`ACL_VERSION` keeps Renovate on the tag, `ACL_COMMIT` names the commit that is compiled.
 
 ### The annotation convention
 

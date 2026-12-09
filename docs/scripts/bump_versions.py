@@ -410,6 +410,11 @@ REPORT: list[tuple[str, Spec]] = [
 
 
 MANUAL = [
+    # beeware's CPython Android deps: each tag moves by hand, with its ABI digests (bump:hold).
+    "CPYTHON_ANDROID_DEP_BZIP2_TAG", "CPYTHON_ANDROID_DEP_LIBFFI_TAG", "CPYTHON_ANDROID_DEP_OPENSSL_TAG",
+    "CPYTHON_ANDROID_DEP_SQLITE_TAG", "CPYTHON_ANDROID_DEP_XZ_TAG",
+    # Moves with ACL_VERSION by hand; the build refuses any other commit.
+    "ACL_COMMIT",
     # The hub's sccache build, no longer installed (shared/upstream/sccache); the download base moves by hand.
     "SCCACHE_SOURCE_REPO", "SCCACHE_SOURCE_REV", "SCCACHE_BUILD_ID", "SCCACHE_DOWNLOAD_BASE",
     # Garage's release host; the installer checks each download against the pinned digest.
