@@ -147,14 +147,14 @@ t_assert_contains "$(_rust "rustc 1.98.0 (88d9e12ae 2026-08-18)
 1.98.0-x86_64-unknown-linux-gnu (default)
 /usr/local/cargo/bin/cargo-cbuild")" "PASS rustc 1.98.0 runs natively as x86_64-unknown-linux-gnu" "what a correct image prints"
 
-# _flutter <flutter --version and readelf Machine output> [arch]: prints the gate's output, then the nerdctl options it used.
+# _flutter <flutter --version and readelf Machine output> [arch] [riscv64 pin]: prints the gate's output, then the nerdctl options it used.
 _flutter() {
   local opts; opts="$(mktemp)"
-  FLUTTER_OUT="$1" OPTS="${opts}" bash -c '
+  FLUTTER_OUT="$1" OPTS="${opts}" RV_PIN="${3-0123456789abcdef0123456789abcdef01234567}" bash -c '
     '"${_STUBS}"'
     _rt_run() { printf "opts=%s\n" "$*" > "${OPTS}"; printf "%s\n" "${FLUTTER_OUT}"; }
-    smoke_elf_machine_grep() { case "$1" in amd64) printf "X86-64";; arm64) printf "AArch64";; esac; }
-    _rt_versions_env_pin() { printf "3.47.1"; }
+    '"$(_extract smoke_elf_machine_grep "${TESTS_DIR}/../06-packaging/smoke-common.sh")"'
+    _rt_versions_env_pin() { case "$1" in FLUTTER_RISCV64_MAIN_COMMIT) printf "%s" "${RV_PIN}";; *) printf "3.47.1";; esac; }
     '"$(_extract _rt_run_optional)"'
     '"$(_extract _smoke_runtime_pin_matches)"'
     '"$(_extract check_flutter)"'
@@ -182,6 +182,59 @@ t_case "the bootstrapped shape passes"
 _flut_ok="$(_flutter "Flutter 3.47.1 • channel stable
   Machine:                           AArch64")"
 t_assert_contains "${_flut_ok}" "PASS flutter 3.47.1 runs offline as the image user on a AArch64 Dart SDK, whole SDK owned and writable by that user (arm64)" "what a correct arm64 image prints"
+
+# Stubbed output only: no riscv64 image exists here, so only a chain run proves the riscv64 probe.
+_FLUTTER_RV_COMMIT=0123456789abcdef0123456789abcdef01234567
+_FLUTTER_RV_OK="Flutter 3.99.0-0.0.pre • channel master
+  \"frameworkRevision\": \"${_FLUTTER_RV_COMMIT}\",
+  Machine:                           RISC-V"
+_FLUTTER_RV_OTHER="Flutter 3.99.0-0.0.pre • channel master
+  \"frameworkRevision\": \"ffffffffffffffffffffffffffffffffffffffff\",
+  Machine:                           RISC-V"
+_FLUTTER_RV_X86="Flutter 3.99.0-0.0.pre • channel master
+  \"frameworkRevision\": \"${_FLUTTER_RV_COMMIT}\",
+  Machine:                           X86-64"
+
+t_case "a riscv64 image without flutter fails: an absent SDK is not a pass"
+t_assert_contains "$(_flutter "MISSING /opt/flutter/bin/flutter" riscv64)" \
+  "FAIL flutter is missing from /opt/flutter on riscv64" "the image must ship the SDK"
+
+t_case "a riscv64 SDK at the pinned commit passes"
+t_assert_contains "$(_flutter "${_FLUTTER_RV_OK}" riscv64)" \
+  "PASS flutter 0123456789abcdef0123456789abcdef01234567 runs offline as the image user on a RISC-V Dart SDK, whole SDK owned and writable by that user (riscv64)" \
+  "what a correct riscv64 image prints"
+
+t_case "a riscv64 SDK at another commit fails"
+t_assert_contains "$(_flutter "${_FLUTTER_RV_OTHER}" riscv64)" \
+  "is not FLUTTER_RISCV64_MAIN_COMMIT=${_FLUTTER_RV_COMMIT}" "the commit is the contract"
+
+t_case "a riscv64 release version is no pin: only the commit passes"
+t_assert_contains "$(_flutter "Flutter 3.50.2 • channel stable
+  Machine:                           RISC-V" riscv64)" \
+  "is not FLUTTER_RISCV64_MAIN_COMMIT=${_FLUTTER_RV_COMMIT}" "FLUTTER_VERSION is the amd64 and arm64 pin"
+
+t_case "an empty riscv64 pin fails instead of matching any output"
+t_assert_contains "$(_flutter "${_FLUTTER_RV_OK}" riscv64 "")" \
+  "is not FLUTTER_RISCV64_MAIN_COMMIT=?" "an empty grep pattern matches every line"
+
+t_case "a riscv64 Dart SDK of another arch fails"
+t_assert_contains "$(_flutter "${_FLUTTER_RV_X86}" riscv64)" \
+  "the cached Dart SDK is not RISC-V on riscv64" "an x86-64 dart runs natively on this host"
+
+t_case "an unwritable riscv64 SDK fails"
+t_assert_contains "$(_flutter "${_FLUTTER_RV_OK}
+UNWRITABLE /opt/flutter/bin/cache" riscv64)" \
+  "the shipped SDK is not writable by the image user (riscv64)" "flutter pub get dies on a read-only .dart_tool"
+
+t_case "a riscv64 SDK the image user does not own fails"
+t_assert_contains "$(_flutter "${_FLUTTER_RV_OK}
+FOREIGN /opt/flutter/bin/cache/dart-sdk" riscv64)" \
+  "still holds paths the image user does not own (riscv64)" "a root-run flutter wrote into the SDK"
+
+t_case "the riscv64 probe runs offline and calls the SDK by path"
+_flut_rv="$(_flutter "${_FLUTTER_RV_OK}" riscv64)"
+t_assert_contains "${_flut_rv}" "opts=--network none bash" "a cache that downloads at runtime must not pass"
+t_assert_contains "${_flut_rv}" "/opt/flutter/bin/flutter --suppress-analytics --version --machine" "riscv64 has no profile.d PATH entry"
 
 t_case "the gate asks whether the SDK is USABLE, not merely runnable"
 t_assert_contains "${_flut_ok}" '[ -w "$d" ] || printf "UNWRITABLE' "flutter --version ran green for a whole ship while pub get could not write .dart_tool"

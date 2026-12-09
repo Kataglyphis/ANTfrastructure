@@ -16,15 +16,24 @@ meh()  { printf '  \033[0;33mNOCACHE\033[0m %s\n' "$*"; }
 command -v sccache >/dev/null 2>&1 || { say "sccache not found — nothing to probe"; exit 0; }
 say "sccache: $(sccache --version 2>/dev/null || echo unknown)"
 
-_probe_cache_utils="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/compiler-cache-utils.sh"
-[ -f "${_probe_cache_utils}" ] || _probe_cache_utils=/opt/scripts/core/compiler-cache-utils.sh
+_probe_core="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core"
+[ -f "${_probe_core}/compiler-cache-utils.sh" ] || _probe_core=/opt/scripts/core
 # shellcheck source=linux/scripts/01-core/compiler-cache-utils.sh
-source "${_probe_cache_utils}" || exit 1
-unset _probe_cache_utils
+source "${_probe_core}/compiler-cache-utils.sh" || exit 1
 
 export SCCACHE_IDLE_TIMEOUT="${SCCACHE_IDLE_TIMEOUT:-0}"
 export SCCACHE_ERROR_LOG="${SCCACHE_ERROR_LOG:-/tmp/sccache-probe.log}"
-if ! compiler_cache_sccache_ready direct; then
+# The RUN form (the S3 secret at its path) starts the server as the build does, so a dead level shows in the verdict.
+_probe_start=direct
+if [ -e "${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" ]; then
+  # shellcheck source=linux/scripts/01-core/sccache-server-address.sh
+  source "${_probe_core}/sccache-server-address.sh" || exit 1
+  # shellcheck source=linux/scripts/01-core/sccache-s3-level.sh
+  source "${_probe_core}/sccache-s3-level.sh" || exit 1
+  sccache_configure_server_address || exit 1
+  _probe_start=hook
+fi
+if ! compiler_cache_sccache_ready "${_probe_start}"; then
   say "sccache server does not answer — this alone would break every compile"
   exit 1
 fi
@@ -69,6 +78,19 @@ probe_one() {
   return 0
 }
 
+# The RUN form's S3 verdict; PROBE_STRICT=1 fails unless it starts with ok.
+_probe_s3_gate() {
+  local verdict
+  [ "${_probe_start}" = hook ] || return 0
+  verdict="$(_sccache_s3_verdict)"
+  say "S3 level: ${verdict}"
+  if [ "${STRICT}" = "1" ] && [ "${verdict%% *}" != ok ]; then
+    say "the S3 level did not serve these compiles and PROBE_STRICT=1 — do not launch a full rebuild on this"
+    exit 1
+  fi
+  return 0
+}
+
 # Compilers to probe
 declare -a CCS=()
 if [ "$#" -gt 0 ]; then
@@ -85,7 +107,7 @@ else
   done
 fi
 
-[ "${#CCS[@]}" -gt 0 ] || { say "no compilers found to probe"; exit 0; }
+[ "${#CCS[@]}" -gt 0 ] || { say "no compilers found to probe"; _probe_s3_gate; exit 0; }
 
 say "probing ${#CCS[@]} compiler(s)"
 for cc in "${CCS[@]}"; do
@@ -102,6 +124,7 @@ done
 
 say "result: ${pass} cached, ${nocache} compiled-but-uncached, ${fail} failed"
 sccache --show-stats 2>/dev/null | grep -E '^(Compile requests|Cache hits|Cache misses|Non-cacheable|Unsupported|Errors)' || true
+_probe_s3_gate
 
 if [ "${fail}" -gt 0 ] && [ "${STRICT}" = "1" ]; then
   say "FAILURES present and PROBE_STRICT=1 — do not launch a full rebuild on this"
