@@ -20,6 +20,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — `prepare-linux-ci-host` cleans up before its free-disk check and the pull
+
+- Owner decision (option A): the disk cleanup runs first, then the `min-free-gb` check, then the background
+  pull, which now overlaps only the checkout. The 110 GB default is unchanged.
+- The refusal left `select-disk-cleanup.sh`, which only picks the mode now. `check-disk-floor.sh` refuses after
+  the cleanup, in every `free-disk-space` mode, with the same `runner-disk-refusal` title and exit 3, so
+  `retry-disk-refusal` reads it unchanged. Both share `disk-floor-lib.sh`. On the public runner the refusal
+  fired at 87 GB free, before the cleanup that could lift it.
+- The full cleanup takes `docker-images: true`, which runs `docker image prune --all` before the pull. The fast
+  cleanup keeps its settings.
+- Suites green in the family image: `test-select-disk-cleanup` (29), `test-check-disk-floor` (10, new),
+  `test-retry-disk-refusal` (16), `test-prepare-linux-pull` (11). Not proven: the GitHub runner's behaviour, and
+  how much later a job starts, until a CI run measures it. The mutation gate bites the 13 entries this change
+  adds or moves. Gates green: doc prose, doc links, doc dupes, code dupes, readme length, gate registry. Not
+  run here: workflow lint, because actionlint is not in the family image.
 ## 2026-12-09 — The DL3022 ignore for the engine store COPY (develop red, preflight)
 
 - `linux/Dockerfile.package` puts `# hadolint ignore=DL3022` above the `FLUTTER_ENGINE_FROM` COPY: the stage is an ARG, which hadolint cannot resolve (its default, `flutter-engine-none`, is defined above). A comment only, so the build is unchanged; `dockerfile-lint` passes.

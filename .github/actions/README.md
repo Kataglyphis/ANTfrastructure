@@ -19,7 +19,7 @@ branch that lags it, and its `versions.env` still names the retired
 
 A job cannot re-roll its own runner, and GitHub has no job-level retry. So this is a true re-run,
 started from outside the run once it has ended. `prepare-linux-ci-host` stops below `min-free-gb`
-before the pull, with the annotation title `runner-disk-refusal`. A repository's own
+after its cleanup and before the pull, with the annotation title `runner-disk-refusal`. A repository's own
 `retry-disk-refusal.yml`, triggered by `workflow_run`, reads the finished attempt's failed jobs and
 re-runs one that carries exactly that title, through the one-job endpoint; each following attempt's
 completion handles the next refused job, up to `max-attempts` (default 4). Any other failure stays
@@ -36,7 +36,7 @@ may be small again; past `max-attempts` the run stays red with a warning.
 `disk-refusal-selftest.yml` with `prove` on shows it on a real run. Dispatch it from a throwaway
 branch: on `develop` the input is ignored, since the develop-red watch reads a dispatch there as red. Run 41745244593: attempt 2 drew a new runner for the refused job and
 kept the genuine failure's attempt 1 runner and timestamps. Suites: `test-select-disk-cleanup.sh`,
-`test-retry-disk-refusal.sh`.
+`test-check-disk-floor.sh`, `test-retry-disk-refusal.sh`.
 
 ### `cleanup-disk-space`
 Aggressively frees space on **Windows** runners so large container images (e.g.
@@ -321,9 +321,10 @@ Windows lanes additionally pin `runs-on: windows-2025` rather than
 the one that can move under a green build with no commit to blame.
 
 ### `prepare-linux-ci-host`
-The prologue every containerised Linux job repeats: free runner disk, check
-out (submodules recursive, full history by default), log in to the registry
-and `docker pull` the image with retries and a per-attempt timeout.
+The prologue every containerised Linux job repeats: free runner disk, refuse a
+runner still below `min-free-gb`, check out (submodules recursive, full history
+by default), log in to the registry and `docker pull` the image with retries and
+a per-attempt timeout.
 Inputs: `image` ([shared defaults](#the-two-images-and-the-one-place-they-are-named)),
 `registry`, `registry-username`,
 `registry-password` (login is skipped when empty, so fork PRs without secrets
@@ -333,17 +334,23 @@ still pull public images), `fetch-depth`, `submodules`, `checkout`,
 parallel layer downloads; a number is merged into `daemon.json` and the daemon restarted before
 the pull, a measurement since 2026-10-17). Outputs: `pull-seconds`, `cleanup-seconds`.
 
-`pull-first` (default `'true'`) logs in and starts the pull in the background
-before the cleanup and the checkout, and waits for it after them. The pull
-is mostly a serial unpack, so the cleanup no longer sits in front of it.
+The order is cleanup, then the free-disk check (`min-free-gb`,
+default 110), then the pull. `pull-first` (default `'true'`) logs in and starts
+the pull in the background after that check, and waits for it after the
+checkout, so the checkout overlaps the unpack. The cleanup does not overlap it:
+the check needs the space the cleanup frees, and `docker-images` (`docker image
+prune --all`) would run beside a pull in progress. So a job starts later by the
+cleanup's own time: 2-3 min for the full set on x64 under the old order.
+`pull-first: 'false'` runs the steps one after another.
 `free-disk-space` defaults to `fast`, the quick part of the cleanup (.NET,
 Haskell, swap); `'true'` is the full set for a lane that needs the extra ~20 GB.
-A runner with less than `fast-floor-gb` (default 100) free before the pull gets the full set.
+A runner with less than `fast-floor-gb` (default 100) free before the cleanup gets the full set.
 The first x86-64-v3 amd64 `:latest` measured 12.5 GB compressed and 38.4 GB unpacked.
 The last step prints `df -BG /`, the free disk after the pull, and never fails the job.
 Together they took the x64 prologue from 444 to 311 s and the arm64 one from 323
 to 229 s, measured beside the Windows prologue in the page
-`prepare-windows-container-host` links above.
+`prepare-windows-container-host` links above. Those runs used the older order, with
+the pull overlapping the cleanup; the current order is not measured yet.
 
 Written for **fan-out**: a pipeline that splits its builds across parallel
 jobs pays this prologue once per job, so the four steps stop being
