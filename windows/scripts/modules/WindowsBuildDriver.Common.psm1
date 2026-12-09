@@ -361,7 +361,7 @@ function Assert-SccacheEndpoint {
 
 # The RUN-side variables the driver hands over as secrets; each one's id is its name in lower case.
 $script:BkSccacheSecretNames = @('SCCACHE_WEBDAV_ENDPOINT', 'SCCACHE_MULTILEVEL_CHAIN', 'SCCACHE_ENDPOINT', 'SCCACHE_BUCKET',
-    'SCCACHE_REGION', 'SCCACHE_S3_USE_SSL', 'KATAGLYPHIS_SCCACHE_S3_ENFORCE')
+    'SCCACHE_REGION', 'SCCACHE_S3_USE_SSL')
 
 function Get-BkSccacheConfig {
     <#
@@ -380,7 +380,6 @@ function Get-BkSccacheConfig {
         [string]$S3Endpoint = '',
         [string]$S3Bucket = '',
         [string]$S3Region = '',
-        [string]$S3Enforce = '',
         [string]$KeyIdVariable = 'KATAGLYPHIS_SCCACHE_S3_ACCESS_KEY_ID',
         [string]$SecretVariable = 'KATAGLYPHIS_SCCACHE_S3_SECRET_ACCESS_KEY'
     )
@@ -394,8 +393,6 @@ function Get-BkSccacheConfig {
         -KeyIdVariable $KeyIdVariable -SecretVariable $SecretVariable
     $config.Note = $s3.Note
     foreach ($name in $s3.Settings.Keys) { $settings[$name] = $s3.Settings[$name] }
-    # The opt-out rides with the level it relaxes; a secret is no cache key, so flipping it re-keys nothing.
-    if ($s3.Settings.Count -gt 0 -and $S3Enforce) { $settings['KATAGLYPHIS_SCCACHE_S3_ENFORCE'] = $S3Enforce }
     foreach ($name in $script:BkSccacheSecretNames) {
         $variable = "KATAGLYPHIS_BK_$name"
         $config.SecretEnv[$variable] = $settings[$name]

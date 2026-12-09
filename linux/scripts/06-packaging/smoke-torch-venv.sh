@@ -149,7 +149,7 @@ EXEMPT = {
     ("iree-base-compiler", "riscv64"):
         "riscv64 builds IREE runtime-only (compiler=OFF, upstream-consistent)",
 }
-EXEMPT.update({(dist, "riscv64"): "app pyproject gates the frontend extra off riscv64; Flet publishes no riscv64 client"
+EXEMPT.update({(dist, "riscv64"): "app pyproject gates the frontend extra off riscv64"
                for dist, extra in REQUIRED if extra == "frontend"})
 
 fails, exempted, stale = [], [], []

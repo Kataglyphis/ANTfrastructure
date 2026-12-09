@@ -230,6 +230,12 @@ def complex_functions(root: str, rels: list[str], limit: int) -> Iterator[Item]:
                 yield Item(rel, first, cc, f"{name} cc={cc}")
 
 
+def _pinned_python_minor(root: str) -> str:
+    # The pin, not a literal, so the count is taken with the interpreter the image runs.
+    with open(os.path.join(root, "linux/scripts/01-core/versions.env"), encoding="utf-8") as f:
+        return re.search(r"^PYTHON_VERSION=(\d+\.\d+)\.", f.read(), re.M).group(1)
+
+
 def python_static(ctx: Context) -> list[Metric]:
     """Ruff and ty counts exactly as python-static.sh grades them, with its locked tools."""
     source = (f"VIRTUAL_ENV=<empty venv> bash {ctx.hub_display('linux/scripts/python-static.sh')} "
@@ -241,7 +247,9 @@ def python_static(ctx: Context) -> list[Metric]:
                 for name, unit, klass in names]
     log = os.path.join(ctx.work, "python-static.log")
     empty = os.path.join(ctx.work, "ty-env")
-    rc, reason = run(["uv", "venv", "--clear", "--quiet", "--no-project", "--python", "3.14", empty],
+    # The hub's pin: the hub's python-static.sh runs, and a checkout may carry no versions.env.
+    py_minor = _pinned_python_minor(ctx.tools)
+    rc, reason = run(["uv", "venv", "--clear", "--quiet", "--no-project", "--python", py_minor, empty],
                      ctx.root, log)
     if rc == 0:
         # ty resolves imports through VIRTUAL_ENV; an empty one keeps host packages out of the count.

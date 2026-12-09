@@ -171,4 +171,8 @@ t_assert_contains "$(t_fn_src "${RBF}" append_package_build_args)" '--build-arg 
 t_assert_ok grep -q '^  runtime_host_payload_arches >/dev/null || exit 2$' "${SCRIPTS}/build-cross-chain.sh"
 runtime_test_preparation_step "${SCRIPTS}" 'hailo_validate_knobs || exit 2' '  runtime_host_payload_arches >/dev/null || exit 2'
 
+t_case "riscv64's package build takes its engine store from its flutter stage; no SDK arg (CON70)"
+t_assert_contains "$(t_fn_src "${RBF}" append_package_build_args)" 'FLUTTER_ENGINE_FROM=$(cross_flutter_tag "${arch}")'
+t_assert_eq 0 "$(t_fn_src "${RBF}" append_package_build_args | grep -c FLUTTER_SDK_FROM)" "the SDK comes from artifact-source, which riscv64's media builds on"
+
 t_summary
