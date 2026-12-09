@@ -200,6 +200,7 @@ Common development targets:
    windows-container-build-performance
    windows-reference
    upstream-windows-patches
+   gpl-windows-installers
 
 .. toctree::
    :maxdepth: 1
@@ -250,6 +251,7 @@ Common development targets:
 
    project-info
    third-party-licenses
+   licence-staging
    sbom
    vulnerability-scanning
    upstream-libstdcxx-c++23-nostdinc++
@@ -263,6 +265,7 @@ Common development targets:
    refactoring-backlog
    build-watch-list
    windows-refactor-backlog
+   changelog-archive-2026-12-06
    changelog-archive-2026-11-17
    changelog-archive-2026-11-14
    changelog-archive-2026-11-12

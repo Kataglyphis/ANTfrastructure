@@ -70,8 +70,8 @@ docs/code-quality-tooling.md | ids-per-k | 2.0
 docs/code-quality-tooling.md | bold-per-k | 1.0
 docs/consumer-image-contract.md | avg-sentence | 18.7
 docs/consumer-image-contract.md | long-share | 12.7
-docs/consumer-image-contract.md | ids-per-k | 5.8
-docs/consumer-image-contract.md | bold-per-k | 6.0
+docs/consumer-image-contract.md | ids-per-k | 5.7
+docs/consumer-image-contract.md | bold-per-k | 5.9
 docs/consumer-inventory.md | avg-sentence | 17.3
 docs/consumer-inventory.md | long-share | 2.7
 docs/consumer-inventory.md | ids-per-k | 0.0

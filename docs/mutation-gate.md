@@ -294,6 +294,8 @@ artefacts without its absolute path, so two mirrors on one target directory over
 and a mutant runs the other mirror's unmutated binary. OxidANT's text recipes survived that way in CI while they
 bit with `--jobs 1`. `test-mutation-shards.sh` holds two jobs to two names; recipe `mutations.mirror-name-unset`.
 
+Each test run also starts with an empty `XDG_CACHE_HOME`, so a suite that runs `uv` pins `UV_CACHE_DIR` to a persistent cache of its own: a cold cache downloads from PyPI on every run, and the shared `~/.cache/uv` lock is held by other uv users (`test-python-types.sh`).
+
 ### The shard plan
 
 Until 2026-10-31 the jobs proved `entries[K::N]`, so a command whose entries

@@ -26,19 +26,14 @@ HOST_BASE_CHANGES = {
 REPAIR_CHANGES = {HIP, 'linux/scripts/local-proof/launch-normal-gpu.py',
                   'linux/scripts/local-proof/gpu_source_profile.py', 'linux/scripts/local-proof/inventory.json'}
 BACKEND_REPAIR_HASHES = {
-    'linux/scripts/local-proof/proof_profiles.py': '6dad8cde51f997a3a62f88834c863ec2efeeb1e82046398abee3f233b658a9dc',
-    'linux/scripts/03-media/build/migraphx/stage-backend-install.py': '715cea6765ab1fdb9c0ed5a941a8e6b793fd62d2d42ee1305ec557970eef4889',
-    'linux/scripts/06-packaging/media-payloads.sh': '1dc5842a269e70474b859473bb91fe5bc963b2bb1f4e87ad99aae6683d7ee784',
-    'linux/Dockerfile.amd': '5a5f296d4a7dd30cd85d5624029a8c192b056d7d1ad7322a80feddd2502ea8a8',
-    'linux/Dockerfile.package': '71d038133f2c97c6a3d364d28e945dcac03089d2bafd8f57633f6d27813bbe25',
-}
-RUNTIME_REPAIR_HASHES = {
-    **BACKEND_REPAIR_HASHES,
-    'linux/Dockerfile.package': '1c49a143e0660063d964e364fa005e6c62fcd4f04d7bf1956baac04376b5cd45',
-    'linux/Dockerfile.amd': 'e07e08044eaa484cb9b78de4f9c1f2e19194737cf42d9bf1fdbc0190756d6fc2',
     'linux/scripts/local-proof/proof_profiles.py': 'd1887350ebff052ff8cae43be5d8dced431424279739f3ee643bfcaf6c4e6b5d',
     'linux/scripts/03-media/build/migraphx/stage-backend-install.py': 'fe1e27fdd1ae4e5679c9ec79f63d516d18fde2070063aa9725137cd70131e012',
     'linux/scripts/06-packaging/media-payloads.sh': '70950e1c7457e20216d38efcf4dd52f3fe95a9aafcd221d310917c53d4dd6c0a',
+    'linux/Dockerfile.amd': 'e07e08044eaa484cb9b78de4f9c1f2e19194737cf42d9bf1fdbc0190756d6fc2',
+    'linux/Dockerfile.package': '1c49a143e0660063d964e364fa005e6c62fcd4f04d7bf1956baac04376b5cd45',
+}
+RUNTIME_REPAIR_HASHES = {
+    **BACKEND_REPAIR_HASHES,
     'linux/scripts/03-media/build/migraphx/build-image.sh': '63041115561be9f5e7c6276f339fc4ba9c6db564638ff30b696f13578c583955',
 }
 METADATA = {'AGENTS.md', 'README.md', 'CHANGELOG.md', 'BACKLOG.md', 'docs/code-quality-tooling.md', 'docs/failure-modes.md',
