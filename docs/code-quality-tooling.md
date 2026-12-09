@@ -244,3 +244,7 @@ Moved to [The mutation gate](mutation-gate.md#mutation-namespace-repairs).
 ## Test harness and lint invariants
 
 Moved to [Gate operations](gate-operations.md#test-harness-and-lint-invariants).
+
+### ENV instruction ordering (`dockerfile-lint`)
+
+Moved to [Shell and container gates](shell-and-container-gates.md#env-instruction-ordering-dockerfile-lint).

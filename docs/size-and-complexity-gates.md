@@ -523,68 +523,67 @@ rather than trying to resolve what a call site sees.
 
 ### `--census`: the per-file pass, and why it is advisory
 
-`python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking defeats:
-a definition whose **own file** never names it again. It cannot be a gate on this tree,
-and the numbers say why. Nearly all of the 1234 definitions that qualify are alive. They
-are library helpers called by whoever sources the file, stubs a suite defines for the
-code under test, and `"check_${name}"` dispatch. Filter to files that are
-self-contained: they source nothing, and no other corpus file names them by basename.
-**0** rows remain. A gate on the unfiltered set would be a false-positive machine. A
-gate on the filtered set would be inert.
+`python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
+defeats: a definition whose **own file** never names it again. It cannot be a gate
+on this tree, and the numbers say why. 1234 definitions qualify, and nearly all are
+alive: library helpers called by whoever sources the file, stubs a suite defines
+for the code under test, `"check_${name}"` dispatch. Filter to files that are
+self-contained — they source nothing, and no other corpus file names them by
+basename — and **0** rows remain. A gate on the unfiltered set would be a
+false-positive machine; a gate on the filtered set would be inert.
 
-**So there is a second tier, and it is the one that pays.** It is keyed on
-`(file, name)` rather than on the file's reachability. A candidate qualifies when a
-**second file also defines** its name. That is exactly the surface where the gate's
-live/dead verdict comes from a name it does not own. That is the same-name masking under
-"The limitation: same-name masking". This tier reports **487** rows today, where the
-reachability tier reports 0. The header also carries the slice of that list the
-unlinked-definer arm can decide. The arm reaches **0** of them today, and the arm, not
-the census, is what fails it. `--census` prints all four counts, lists both sets, and
-always exits 0.
+**So there is a second tier, added 2026-09-04, and it is the one that pays.** It
+is keyed on `(file, name)` rather than on the file's reachability: a candidate
+whose name a **second file also defines**. That is exactly the surface where the
+gate's live/dead verdict comes from a name it does not own — the same-name masking
+under "The limitation: same-name masking" — and it reports **487** rows today where the reachability
+tier reports 0. The header also carries the slice of that list the unlinked-definer
+arm can decide: the arm reaches **0** of them today, and the arm, not the census, is
+what fails it. `--census` prints all four counts, lists both sets, and always exits 0.
 
-Reading it: a row in either list is a deletion candidate. The masked list is the
-stronger one, because the gate is provably blind there. The "never names again" count is
-context, not a queue. The sourcing guard on the first tier is not decoration. A library
-a file sources can call back into that file's own functions, which is precisely the
-`command_not_found_handle` and `check_${name}` shape.
+Reading it: a row in either list is a deletion candidate, the masked list more
+strongly than the other because the gate is provably blind there; the "never names
+again" count is context, not a queue. The sourcing guard on the first tier is not
+decoration — a library a file sources can call back into that file's own functions,
+which is precisely the `command_not_found_handle` and `check_${name}` shape.
 
 **The four numbers in this section are DERIVED, not re-typed.** They moved by 11
-functions and 8 rows between two groomings before anyone noticed. So
+functions and 8 rows between two groomings before anyone noticed, so
 `tests/test-doc-numbers.sh` now runs `--census` and compares its header against the
-prose here. The compared counts are the considered count, the reachability tier, the
-masked tier and the unlinked-definer count. `--update` rewrites the digits. Nothing else
-in the repo may quote them.
+prose here — the considered count, the reachability tier, the masked tier and the
+unlinked-definer count — and `--update` rewrites the digits. Nothing else in the repo
+may quote them.
 
-**What closing the masking hole actually costs.** The census is a watch list, not a fix.
-It says *where* the verdict is untrustworthy, and never whether a given definition is
-dead. A verdict needs scope. Here, scope means resolving, for each call site, which
-definition of that name is in scope at that point. That is a call graph over a
-`source`/`source_module` topology this repo builds at RUNTIME. Concretely, it needs the
-sourcing graph (`source_module <name>` resolved through `SCRIPTS_ROOT`, plus the
-container-vs-repo dual layout `media_load_arch_flags` already switches on). It also
-needs the Dockerfile stage graph, because a `RUN` inherits only what its stage COPYed.
-And it needs a rule for the ~40 helper names two files define on purpose. That is a
-second tool the size of the gate. It would still guess at `bash -c` strings, and the
-20-row measurement in the arm's section above is what that guessing costs. What shipped
-instead is the corner of the problem that needs no graph. The unlinked-definer arm
-decides the cases where the definers can never meet. The census keeps reporting the rest
-of the masked list as a watch list, to delete from by hand, with the ffmpeg `cleanup()`
-precedent. The absence is pinned in `tests/test-dead-functions.sh`, since a masked
-function the arm does NOT reach can never hold an allow row. It would read STALE the
-moment it was written.
+**What closing the masking hole actually costs.** The census is a watch list, not a
+fix: it says *where* the verdict is untrustworthy, never whether a given definition
+is dead. A verdict needs scope, and scope here means resolving, for each call site,
+which definition of that name is in scope at that point — which is a call graph
+over a `source`/`source_module` topology this repo builds at RUNTIME. Concretely it
+needs: the sourcing graph (`source_module <name>` resolved through
+`SCRIPTS_ROOT`, plus the container-vs-repo dual layout `media_load_arch_flags`
+already switches on), the Dockerfile stage graph, because a `RUN` inherits only
+what its stage COPYed, and a rule for the ~40 helper names two files define on
+purpose. That is a second tool the size of the gate, and it would still guess at
+`bash -c` strings — the 20-row measurement in the arm's section above is what that
+guessing costs. What shipped instead is the corner of the problem that needs no
+graph: the unlinked-definer arm decides the cases where the definers can never meet,
+and the census keeps reporting the rest of the masked list as a watch list to delete from by
+hand with the ffmpeg `cleanup()` precedent — pinning the absence in
+`tests/test-dead-functions.sh`, since a masked function the arm does NOT reach can
+never hold an allow row (it would read STALE the moment it was written).
 
-**The quoted `' #'` trap.** Comment stripping removes from a `#` preceded by whitespace
-to end of line. `$#` and `${#arr[@]}` are safe, because there is no whitespace before
-the `#`, and both are tested. But a call sitting after a quoted `' #'` earlier on the
-same line is not seen. That direction is a false *negative*. It can hide a use, but it
-can never invent one.
+**The quoted `' #'` trap.** Comment stripping removes from a `#` preceded by
+whitespace to end of line. `$#` and `${#arr[@]}` are safe (no whitespace before the
+`#`) and both are tested, but a call sitting after a quoted `' #'` earlier on the
+same line is not seen. That direction is a false *negative*: it can hide a use,
+never invent one.
 
-`shared/` is out of the corpus for the same reason `windows/` is. It is a template lane
-shipped to consumer repos, not a caller in this tree. The cost is visible. Two
-`lib/agentic-loop.sh` rows (`init_agentic_loop`, `complete_agentic_loop`) are frozen
-with `shared/agentic-loop/templates/Run-AgenticLoop.sh` named in their reason instead of
-being seen. Adding `shared` to `CORPUS` would send those two rows STALE. That is the
-deliberate trade, not an oversight.
+`shared/` is out of the corpus for the same reason `windows/` is — it is a template
+lane shipped to consumer repos, not a caller in this tree. The cost is visible:
+two `lib/agentic-loop.sh` rows (`init_agentic_loop`, `complete_agentic_loop`) are
+frozen with `shared/agentic-loop/templates/Run-AgenticLoop.sh` named in their reason
+instead of being seen. Adding `shared` to `CORPUS` would send those two rows STALE;
+that is the deliberate trade, not an oversight.
 
 ### Coverage
 
