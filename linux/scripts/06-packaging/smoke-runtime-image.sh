@@ -118,7 +118,7 @@ _boot_verdict() {
     # VK_ADD_LAYER_PATH, not VULKAN_SDK: the image ENV sets VULKAN_SDK, only setup-env.sh sets this one.
     fail "the entrypoint did not source the Vulkan SDK's setup-env.sh (${target_arch}): ${out} -- VK_ADD_LAYER_PATH is unset"
   elif ! grep -q "vkarch=neutral" <<<"${out}"; then
-    fail "the entrypoint left a Vulkan variable on an arch-specific SDK dir (${target_arch}): ${out} -- a foreign-arch process (riscv64 under QEMU in the amd64 image) then loads this arch's layers; docs/failure-modes.md#vulkan-env-names-an-arch-specific-sdk-dir"
+    fail "the entrypoint left a Vulkan variable on an arch-specific SDK dir (${target_arch}): ${out} -- a foreign-arch process (riscv64 under QEMU in the amd64 image) then loads this arch's layers; docs/linux-cross-failures.md#vulkan-env-names-an-arch-specific-sdk-dir"
   else
     pass "default ENTRYPOINT+CMD boot: ${out} (exit status propagated)"
   fi
@@ -402,7 +402,7 @@ check_flutter() {
   echo ""
 }
 
-# Runs rustc for its host triple; the ADV/HAVE table only SKIPs an unreadable one. docs/failure-modes.md#the-copied-rust-toolchain-is-the-builders-arch
+# Runs rustc for its host triple; the ADV/HAVE table only SKIPs an unreadable one. docs/linux-cross-failures.md#the-copied-rust-toolchain-is-the-builders-arch
 check_rust_toolchain() {
   local image_tag="$1"
   local target_arch="$2"
@@ -1688,7 +1688,7 @@ _gst_blacklist_documented() {
   case " ${_GST_BLACKLIST_DOCUMENTED} " in *" $1:$2 "*) return 0 ;; *) return 1 ;; esac
 }
 
-# The registry blacklists a plugin whose dlopen or plugin_init failed, with no scanner line; docs/failure-modes.md#the-core-registry-blacklists-libgstvalidatessimso
+# The registry blacklists a plugin whose dlopen or plugin_init failed, with no scanner line; docs/linux-cross-failures.md#the-core-registry-blacklists-libgstvalidatessimso
 _gst_check_blacklist() {
   local target_arch="$1" out p undocumented=""
   out="$(_rt_run bash -lc 'gi="$(command -v gst-inspect-1.0 || echo /opt/gstreamer/bin/gst-inspect-1.0)"
@@ -1750,7 +1750,7 @@ echo "SSIM_FRAMES $(find "${d}" -name "*.png" | wc -l)"' 2>/dev/null)" || true
     echo ""
 }
 
-# libunwind.so.8 ahead of libgcc_s turns an exception through std::call_once into a segfault: docs/failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind
+# libunwind.so.8 ahead of libgcc_s turns an exception through std::call_once into a segfault: docs/linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind
 check_no_libunwind_closure() {
   local image_tag="$1"
   local target_arch="$2"
@@ -1777,7 +1777,7 @@ echo "UNWIND_SCAN_DONE"' 2>/dev/null)" || true
     echo ""
 }
 
-# Mesa 26.0's lavapipe BVH sort needs 8-lane subgroups: docs/failure-modes.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64
+# Mesa 26.0's lavapipe BVH sort needs 8-lane subgroups: docs/linux-cross-failures.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64
 check_lavapipe_subgroup() {
   local image_tag="$1"
   local target_arch="$2"

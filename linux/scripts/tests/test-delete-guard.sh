@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guard-destructive-deletes.py, the pwsh-free port of the delete guard; see docs/failure-modes.md#the-delete-guard-denies-its-own-legitimate-work
+# guard-destructive-deletes.py, the pwsh-free port of the delete guard; see docs/linux-cross-failures.md#the-delete-guard-denies-its-own-legitimate-work
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -75,7 +75,7 @@ for _c in "cd /usr && rm -rf *" "cd /opt/libcamera && rm -rf lib"; do
 done
 
 t_case "a quoted span is not cut into segments"
-# `|` and newlines inside quotes do not end a segment; see docs/failure-modes.md#the-delete-guard-denies-its-own-legitimate-work
+# `|` and newlines inside quotes do not end a segment; see docs/linux-cross-failures.md#the-delete-guard-denies-its-own-legitimate-work
 _MIX="nerdctl rm abc123 | sed 's/x/y/'
 echo \"  after rm+rmi: \$(df -h / | tail -1)\""
 t_assert_eq "allow" "$(_decide "${_MIX}")" "prose naming rm beside df -h / must not deny"
