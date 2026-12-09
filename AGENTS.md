@@ -533,11 +533,11 @@ index, and a published image's environment names nothing outside the container. 
 
 ## Validation
 
-Check locally before GitHub runners: [run it locally first](docs/consumer-image-contract.md#run-it-locally-first).
+Run checks here first, not on a runner: in the family image or on this host ([mechanism](docs/consumer-image-contract.md#run-it-locally-first)).
 
-Four places run the gates, each its own set: the commit hook, the push hook,
+Four places run the gates: the commit hook, the push hook,
 `make preflight` by hand and CI on every push. Install the hooks once with `make hooks`. What each
-runs and what it costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
+costs: [code-quality-tooling.md § The pre-commit hook's cost budget](docs/code-quality-tooling.md#the-pre-commit-hooks-cost-budget)
 and [§ The pre-push hook](docs/code-quality-tooling.md#the-pre-push-hook).
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report. After

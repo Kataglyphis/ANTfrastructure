@@ -1148,7 +1148,7 @@ script guessed `tensorrt-<ver>.Windows10.x86_64.cuda-<x.y>.zip`, which 404s for 
 nvidia image until then shipped without TensorRT while the log read "Continuing WITHOUT TensorRT".
 
 A zip staged in `windows/downloads/` still wins and saves the ~1.9 GB download on a cold
-`trt-extract` layer. To stage or bump one:
+`trt-extract` layer. Staging is optional: a GPU run fetches the zip itself. To stage or bump one:
 
 1. Take the newest release (owner directive: never lower the pin to match a zip,
    [`../AGENTS.md`](../AGENTS.md) § TensorRT Setup).

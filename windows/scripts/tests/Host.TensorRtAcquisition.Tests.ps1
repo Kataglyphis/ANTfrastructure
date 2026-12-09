@@ -104,4 +104,17 @@ Describe 'Install-Tensorrt archive acquisition' {
         $smoke = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/scripts/build/Test-Container.ps1')
         Assert-Match ([regex]::Escape("if (`$ExpectGpu) { Assert-Test -Name 'TensorRT runtime staged (-ExpectGpu)' -Condition { `$script:tensorRtStaged }")) $smoke
     }
+
+    # Wording only: the download, its SHA pin and a real Windows -Gpu run are not exercised here.
+    It 'asks for no hand-staged zip: the pin says the lane downloads it, and no message asks for a re-stage' {
+        $pin = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'linux/scripts/01-core/versions.env'))
+        Assert-True ($pin.Contains('downloads the pinned zip itself')) 'the pin says the lane downloads the zip'
+        $messages = foreach ($rel in 'windows/scripts/build/Set-TensorrtTree.ps1', 'windows/scripts/build/Copy-TensorrtRuntime.ps1') {
+            [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $rel))
+        }
+        $all = $pin + ($messages -join "`n")
+        foreach ($stale in 'fails without it', 'Re-stage the zip', 'no zip staged') {
+            Assert-False ($all.Contains($stale)) "'$stale' asks for a hand-staged zip"
+        }
+    }
 }
