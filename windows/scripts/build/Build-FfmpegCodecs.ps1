@@ -138,9 +138,9 @@ function Get-CodecTarball([string]$Name, [string]$Url, [string]$Sha256) {
 }
 
 # What FFmpeg's source offer ships for one codec: its exact archive and the tree whose licence texts it carries.
-function New-CodecComponent([string]$Name, [string]$Version, [string]$Url, [string]$Archive, [string]$NoticeDir, [string]$Revision = '') {
+function New-CodecComponent([string]$Name, [string]$Version, [string]$Url, [string]$Archive, [string]$NoticeDir, [string]$Revision = '', [string[]]$ExtraNotice = @()) {
     return @{ Name = $Name; Version = $Version; Revision = $Revision; Url = $Url; Archive = $Archive
-        ArchiveName = [IO.Path]::GetFileName($Archive); NoticeDir = $NoticeDir }
+        ArchiveName = [IO.Path]::GetFileName($Archive); NoticeDir = $NoticeDir; ExtraNotice = $ExtraNotice }
 }
 
 # What --enable-libvpl must turn on at n9.1: configure's libvpl probe enables qsv, and qsv the QSV codecs and filter.
@@ -213,5 +213,5 @@ return [pscustomobject]@{
         (New-CodecComponent -Name 'dav1d' -Version $dav1dVersion -Url $dav1dUrl -Archive (Join-Path $WorkDir ([IO.Path]::GetFileName($dav1dUrl))) -NoticeDir $dav1dSrc),
         (New-CodecComponent -Name 'x264' -Version $x264Branch -Revision $x264Commit -Url 'https://gitlab.freedesktop.org/gstreamer/meson-ports/x264.git' -Archive $x264Archive -NoticeDir $x264Src),
         (New-CodecComponent -Name 'x265' -Version $x265Version -Url $x265Url -Archive (Join-Path $WorkDir ([IO.Path]::GetFileName($x265Url))) -NoticeDir $x265Root),
-        (New-CodecComponent -Name 'libvpl' -Version $vplVersion -Url $vplUrl -Archive (Join-Path $WorkDir ([IO.Path]::GetFileName($vplUrl))) -NoticeDir $vplRoot))
+        (New-CodecComponent -Name 'libvpl' -Version $vplVersion -Url $vplUrl -Archive (Join-Path $WorkDir ([IO.Path]::GetFileName($vplUrl))) -NoticeDir $vplRoot -ExtraNotice 'third-party-programs.txt'))
 }

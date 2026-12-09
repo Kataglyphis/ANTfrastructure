@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# CON307 packaging pass on compiled fixtures: empty run path entries of ORT's libraries go once, RPATH stays RPATH, GenAI and clean libraries keep their bytes.
-# Not covered: a real image (the family image run is the proof) and an ld.so load of the rewritten libraries.
+# CON307 pass on compiled fixtures: empty run paths go once, RPATH stays, GenAI and clean libraries keep their bytes; not covered: a real image, an ld.so load.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=linux/scripts/tests/test-harness.sh
 source "${TESTS_DIR}/test-harness.sh"
+# shellcheck source=linux/scripts/tests/ort-run-path-fixture.sh
+source "${TESTS_DIR}/ort-run-path-fixture.sh"
 t_private_tmpdir
 PASS="${TESTS_DIR}/../06-packaging/normalize-ort-run-paths.sh"
 # shellcheck source=linux/scripts/06-packaging/normalize-ort-run-paths.sh
@@ -18,14 +20,6 @@ printf 'int fixture(void) { return 0; }\n' > "${WORK}/fixture.c"
 EMPTY='$ORIGIN:/opt/onnxruntime/build_native_cpu/Release/dnnl/install/lib:'
 CLEAN='$ORIGIN:/opt/onnxruntime/build_native_cpu/Release/dnnl/install/lib'
 
-# <out> [run path] [RPATH]: a shared library with that run path, as DT_RUNPATH unless the third word says RPATH.
-_lib() {
-  local out="$1" dtags=--enable-new-dtags
-  mkdir -p "$(dirname "${out}")"
-  if [ "$#" -lt 2 ]; then cc -shared -fPIC -o "${out}" "${WORK}/fixture.c"; return; fi
-  [ "${3:-}" != RPATH ] || dtags=--disable-new-dtags
-  cc -shared -fPIC "-Wl,${dtags}" "-Wl,-rpath,$2" -o "${out}" "${WORK}/fixture.c"
-}
 
 # <file>: its run path as readelf prints it, read the way the gate reads it.
 _runpath() { LC_ALL=C readelf -dW "$1" | sed -n 's/^.*(\(RUNPATH\|RPATH\)).*: \[\(.*\)\]$/\1 \2/p'; }
@@ -50,21 +44,12 @@ _tree() {
 # <tree>: the pass over the tree's two gate roots, quoted so that the pass itself expands them.
 _pass() {
   local tree="$1"
-  bash "${PASS}" "${tree}/usr/local/lib/onnxruntime-*" "${tree}/opt/venv/lib/python3*/site-packages/onnxruntime*" 2>&1
+  _with_roots "${tree}" bash "${PASS}" 2>&1
 }
 
-# The gate's own probe and findings over the roots given, written once for the suite.
-cat > "${WORK}/gate-findings.sh" <<'GATEEOF'
-#!/usr/bin/env bash
-source "$1" || exit 1
-shift
-out="$(bash -c "$(ort_run_path_probe)" ort-run-path "$@")"
-while IFS=$'\t' read -r tag lib kind value; do
-  [ "${tag}" = RUNPATH-ENTRY ] || continue
-  ort_run_path_findings "${lib}" "${kind}" "${value}"
-done <<< "${out}"
-GATEEOF
-_gate() { bash "${WORK}/gate-findings.sh" "${GATE}" "$@"; }
+# The gate's probe and findings over the roots given, scanned in a subshell so the suite keeps its options.
+# shellcheck source=linux/scripts/06-packaging/check-ort-runtime.sh
+_gate() { ( source "${GATE}"; ort_run_path_scan <<< "$(bash -c "$(ort_run_path_probe)" ort-run-path "$@")" ); }
 
 t_case "clean: the pass drops every empty entry and keeps the rest in order"
 t_assert_eq "${CLEAN}" "$(ort_run_path_clean "${EMPTY}")"
@@ -106,7 +91,7 @@ t_assert_eq "$(printf '%s\n' "${BEFORE}" | grep -e genai -e pybind11 -e provider
   "$(_sums | grep -e genai -e pybind11 -e providers_shared -e libscript)"
 
 t_case "gate: after the pass the gate's own probe finds only the two GenAI copies, not one ORT library"
-_findings="$(_gate "${TREE}/usr/local/lib/onnxruntime-*" "${TREE}/opt/venv/lib/python3*/site-packages/onnxruntime*")"
+_findings="$(_with_roots "${TREE}" _gate)"
 t_assert_eq 2 "$(printf '%s\n' "${_findings}" | grep -c 'has an empty entry')"
 t_assert_eq "" "$(printf '%s\n' "${_findings}" | grep -v genai || true)"
 

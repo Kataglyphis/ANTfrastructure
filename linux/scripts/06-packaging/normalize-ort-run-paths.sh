@@ -48,16 +48,9 @@ ort_run_path_fix() {
 
 # <root>...: every ORT ELF library under the roots, GenAI's left to its own producer; each with an empty entry is fixed.
 ort_run_path_pass() {
-  local root dir file n=0 fixed=0
+  local file n=0 fixed=0
   local -a files=()
-  shopt -s nullglob
-  for root in "$@"; do
-    for dir in ${root}; do
-      while IFS= read -r -d '' file; do files+=("${file}"); done \
-        < <(find "${dir}" -type f \( -name '*.so' -o -name '*.so.*' \) -print0 2>/dev/null | sort -z -u)
-    done
-  done
-  shopt -u nullglob
+  while IFS= read -r -d '' file; do files+=("${file}"); done < <(ort_run_path_libs "$@")
   for file in ${files[@]+"${files[@]}"}; do
     case "${file}" in *genai* | *GenAI*) continue ;; esac
     [ "$(head -c 4 "${file}" 2>/dev/null | tail -c 3)" = ELF ] || continue

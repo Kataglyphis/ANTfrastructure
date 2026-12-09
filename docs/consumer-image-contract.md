@@ -134,7 +134,7 @@ than argued from the build graph, the next three on the CON50 proof images of 20
 
 | arm | rot fact | what the image reports |
 |---|---|---|
-| `dart-tool` | `flutter-sdk` | `/opt/flutter` exists and is **empty**, so `packages/flutter_tools/.dart_tool` is absent and the row would read as unwritable. Upstream publishes no riscv64 SDK; `check_flutter` asserts that absence instead |
+| `dart-tool` | `flutter-sdk` | `packages/flutter_tools/.dart_tool` must exist and be writable. The riscv64 flutter stage creates it, owned by the runtime uid, so riscv64 is checked, not exempt |
 | `appimagetool` | `appimagetool-readable` | no `appimagetool` on `PATH` at all — `packaging-deps.sh`'s asset table covers x86_64/aarch64/armhf/i686 and refuses the rest |
 | `flatpak-runtimes` | `flutter-sdk` | no refs: Flathub builds the freedesktop runtimes for x86_64 and aarch64 only, and the installer skips every other arch |
 | `appimage-runtime` | `flutter-sdk` | no runtime: it is carved out of `appimagetool`, which riscv64 does not have |
@@ -154,7 +154,7 @@ runtime would still read `EXEMPT`, which is the rot the next paragraph describes
 
 `flutter-owner` was an arm too and is gone. The same probe measures
 `find /opt/flutter ! -uid 1001` as **0** on riscv64, which is the row *passing*,
-not a row to skip: an empty tree owned by the runtime uid satisfies the promise.
+not a row to skip: the riscv64 SDK is handed to the runtime uid.
 Exempting it also hid the defect the row exists for — a root-written SDK would
 have read as a documented exception on that arch. Until 2026-09-05 the
 `appimagetool` arm was re-checked with `FACT flutter-sdk`, i.e. by another row's
@@ -620,7 +620,7 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 | `appimage-runtime` | `appimagetool` refetches `runtime-<arch>` from GitHub, so packaging hangs on GitHub being reachable |
 | `web-lane-tools` | `wasm-pack` (258 crates) and `flutter_rust_bridge_codegen` (174) are `cargo install`ed from source in every run |
 | `cargo-qa-tools` | `cargo-audit`, `cargo-deny` and `cargo-tarpaulin` are `cargo install`ed from crates.io before every OxidANT security and coverage step |
-| `free-threaded-python` | every `3.14t` leg has uv download a free-threaded CPython first, its patch version unpinned |
+| `free-threaded-python` | every `3.15t` leg has uv download a free-threaded CPython first, its patch version unpinned |
 | `lint-tools` | `shellcheck` and `hadolint` are not on `PATH`, so OrchestrANT's coding bench grades every bash and Dockerfile answer with `[shellcheck SKIPPED: not on PATH]` |
 | `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job |
 | `gnu-time` | `/usr/bin/time` is missing, so a lane that measures peak RSS wraps its command in a Python `getrusage(RUSAGE_CHILDREN)` script ([why](#gnu-time-measures-peak-rss)) |
@@ -734,7 +734,7 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE built by `x86_64-w64-mingw32-gcc`, and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
 | `flet-build` | Flet's Android build prerequisites: libpython and the PyO3 config per ABI, the Rust Android targets, writable caches, the template | `FLET_BUILD_VERSION` | amd64 |
-| `flet-client` | Flet's desktop and web client built on the image's Flutter, its libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64 |
+| `flet-client` | Flet's desktop and web client built on the image's Flutter, its libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64; riscv64 unproven (CON70) |
 | `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` built for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | amd64, arm64 |
 
 The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
@@ -836,7 +836,7 @@ page and the benchmark viewer: flet, flet-desktop, flet-web, FastAPI (held below
 flet-web 1.0.4) and uvicorn, all wheels on cp315 amd64 and arm64. The Windows torch stage syncs
 the same extra; its markers leave flet-web and FastAPI off Windows. Each verify of that venv fails
 without flet and flet-desktop. **riscv64 has none of it**:
-every `frontend` requirement is marked off riscv64, since Flet publishes no riscv64 client, so
+every `frontend` requirement is marked off riscv64 by the app's pyproject, so
 APP-PARITY records the absences and VENV-SET leaves the extra out of riscv64's contract.
 
 The clients come from the image too: `FLET_VIEW_PATH` and `FLET_WEB_PATH` name the ones built
@@ -946,9 +946,9 @@ ships no hadolint.
 - **How it is proved.** At build, a fresh copy syncs the same lock into a fresh venv per
   interpreter, and the stage fails when uv prints a `Built` line or adds a wheel under `sdists-v*/`.
   `seed-record.txt` names the arch, the app commit, the extras, uv, both Pythons, every
-  built wheel by its ABI tag (`built numpy 2.5.1 cp314t`), and one proof per Python.
+  built wheel by its ABI tag (`built numpy 2.5.1 cp315t`), and one proof per Python.
   `uv-cache-seed.sh verify` checks that record, both passes and their proofs, and that
-  every listed wheel is in the cache under its own ABI tag (`cp314` and `cp314t` share the
+  every listed wheel is in the cache under its own ABI tag (`cp315` and `cp315t` share the
   python tag); the `uv-cache-seed` contract row runs it. On
   riscv64 it wants `seeded for riscv64`, elsewhere a `not seeded` record.
 - **What it costs.** Measured 2026-10-09 in `:latest`'s riscv64 child under QEMU on the
@@ -974,8 +974,8 @@ it as a movable tree instead of downloading python-build-standalone. Keep it
 
 ### The free-threaded Python
 
-The image ships the free-threaded twin of `PYTHON_VERSION` (`3.14.8t` today) on every
-arch, riscv64 included (CON66), so a `3.14t` leg downloads no interpreter. Since 2026-10-11 the hub's
+The image ships the free-threaded twin of `PYTHON_VERSION` (`3.15.2t` today) on every
+arch, riscv64 included (CON66), so a `3.15t` leg downloads no interpreter. Since 2026-10-11 the hub's
 Python legs refuse to: a missing one fails the leg ([`python-ci.md` § Free-threaded and GIL legs](python-ci.md#free-threaded-and-gil-legs-in-one-container)).
 
 - **It is built from source in the toolchain stage**, from the same SHA256-pinned
@@ -988,27 +988,27 @@ Python legs refuse to: a missing one fails the leg ([`python-ci.md` § Free-thre
   2026-10-07: 6.5 minutes natively, 4.7 of them the PGO profile run, and under 2 minutes
   per cross arch. The shipped trees are 138 MB (amd64), 120 MB (arm64) and 233 MB
   (riscv64).
-- **It lives in `/opt/python-freethreaded`**, with `/usr/local/bin/python3.14t` linked
+- **It lives in `/opt/python-freethreaded`**, with `/usr/local/bin/python3.15t` linked
   to it, so it never shadows the GIL `/usr/local`: `python3`, `pip3` and `python3.pc`
-  stay the GIL build's. A `3.14t` request finds it on `PATH`. A plain `3.14` request
+  stay the GIL build's. A `3.15t` request finds it on `PATH`. A plain `3.15` request
   never takes it ([`python-ci.md` § Free-threaded and GIL legs](python-ci.md#free-threaded-and-gil-legs-in-one-container)).
-  The binary finds `libpython3.14t.so` through its own RUNPATH, set with `LDFLAGS_NODIST`
+  The binary finds `libpython3.15t.so` through its own RUNPATH, set with `LDFLAGS_NODIST`
   so that it stays out of sysconfig: a `cp3XYt` wheel built against it inherits none.
 - **Every artifact stages one tree per arch**, at
   `/opt/python-cross-ft/<arch>/opt/python-freethreaded`, the build arch's included and in
   either build mode, so `Dockerfile.package` takes the target arch's with one COPY.
-  - A cross arch's tree is a real `make altinstall`, with its bytecode, `python3.14t-config`
+  - A cross arch's tree is a real `make altinstall`, with its bytecode, `python3.15t-config`
     and config dir. The GIL cross trees are copies of the build tree.
   - It keeps `_ctypes`, which the GIL cross trees build without (`ac_cv_header_ffi_h=no`),
     because it ships as the runtime interpreter.
-  - No tree carries the static `libpython3.14t.a` (`--without-static-libpython`): its fat
+  - No tree carries the static `libpython3.15t.a` (`--without-static-libpython`): its fat
     LTO objects were 155 MB on amd64 and 435 MB on riscv64, and nothing links them.
   - No staged tree carries the test suite. The cross trees are built `--disable-test-modules`,
-    and the build arch's stage drops `lib/python3.14t/test` to match.
+    and the build arch's stage drops `lib/python3.15t/test` to match.
   - `pip` is in the build arch's tree only; the cross builds run `--without-ensurepip`.
 - **The build stages keep it too**, for the `cp3XYt` wheel builds: toolchain, media and
   android carry the build arch's interpreter at `/opt/python-freethreaded` and
-  `/usr/local/bin/python3.14t`, and each `CROSS_TARGETS` arch's tree under
+  `/usr/local/bin/python3.15t`, and each `CROSS_TARGETS` arch's tree under
   `/opt/python-cross-ft/`. The media stage builds its twins with it
   ([§ The free-threaded wheels](#the-free-threaded-wheels)).
 - **Each stage checks it.**
@@ -1062,7 +1062,7 @@ The rules for the twins:
   | `iree-base-compiler` | twin | MLIR's `nanobind_add_module(... FREE_THREADED ...)` |
   | `torch` | twin while `FT_TORCH_TWIN=1` | `torch/csrc/Module.cpp`: `PyUnstable_Module_SetGIL(module, Py_MOD_GIL_NOT_USED)`; the chain builds torch on riscv64 and for the amd64 rocm image |
   | `numpy` | twin while `FT_TORCH_TWIN=1` | `multiarraymodule.c`: `{Py_mod_gil, Py_MOD_GIL_NOT_USED}`; no chain build ships a numpy wheel, so the row only classifies one |
-  | `apache-tvm` | none needed | `wheel.py-api = "py3"`: its one `py3` wheel installs on `3.14t` |
+  | `apache-tvm` | none needed | `wheel.py-api = "py3"`: its one `py3` wheel installs on `3.15t` |
   | `torchvision` | none needed | `setup.py`: `bdist_wheel` tags `py3-none` and both extensions build with `py_limited_api=True`, one wheel for every CPython |
   | `onnxruntime-genai`, `ai-edge-litert`, `hailort` | GIL only | no free-threading marker |
   | libcamera's pycamera, OpenCV's `cv2` | GIL only | no marker, and they ship in the tree, not as wheels |
@@ -1072,7 +1072,7 @@ The rules for the twins:
   app-wheelhouse RUN, which builds the twin, and in the final RUN, whose store check expects
   it. On Windows only the rocm image has one. It ships the torch twin in its free-threaded store while the knob is on
   (an owner decision, [windows-rocm.md](windows-rocm.md#the-free-threaded-torch-twin)).
-- **How a twin is built.** Each build runs a second pass on a `3.14t` venv whose build
+- **How a twin is built.** Each build runs a second pass on a `3.15t` venv whose build
   executors are pinned to the GIL build venv's own versions, in the GIL pass's tree, so
   only what sees Python rebuilds. Measured in `:latest` on 32 cores (2026-10-07):
 
@@ -1088,7 +1088,7 @@ The rules for the twins:
   The GPU rows are chain runs, not the 32-core measurement: nvidia 20261010-125556 (first) and
   20261010-202726 (warm), rocm 20261009-152508. Each GPU build hands the pass its own
   `BUILD_ARGS` and build dir, and the pass appends only `Python_EXECUTABLE`, as the last define. No GPU script passes a Python include dir, so FindPython
-  re-resolves the `3.14t` headers, NumPy include and SOABI in the warm cache (CMake 4.4.4, checked
+  re-resolves the `3.15t` headers, NumPy include and SOABI in the warm cache (CMake 4.4.4, checked
   on a scratch project). A carried GIL `Python_INCLUDE_DIR` would survive that reconfigure, which
   is the riscv64 torch twin's bug below. `test-free-threaded-wheels.sh` holds both GPU flavours
   to that.
@@ -1109,18 +1109,18 @@ The rules for the twins:
     the twin), plus `WHEEL` and `RECORD`. Everything else is byte-identical, including
     `libIREECompiler.so` and the ten runtime tools.
 
-- **How a cross twin is built.** The amd64 build host's own `3.14t` (`/opt/python-freethreaded`)
+- **How a cross twin is built.** The amd64 build host's own `3.15t` (`/opt/python-freethreaded`)
   runs the build tooling, and `ft_target_resolve` reads the target's tree, which the toolchain
   stages at `/opt/python-cross-ft/<arch>` (CON66). That gives the target's headers, its
-  `libpython3.14t.so`, its `EXT_SUFFIX` (`.cpython-314t-riscv64-linux-gnu.so`, read from the
+  `libpython3.15t.so`, its `EXT_SUFFIX` (`.cpython-315t-riscv64-linux-gnu.so`, read from the
   tree's `_sysconfigdata_t_*.py` without running it) and the wheel platform (`linux_riscv64`).
   `ft_target_env` then points the build's sysconfig at a private copy of that file, the way the
   GIL cross pass points it at the target's GIL one:
   - PyAV compiles against the target headers with that suffix.
   - tvm-ffi's scikit-build-core reruns in the cross pass's build dir.
-  - IREE reconfigures its runtime tree with the target `3.14t` include dir and library.
+  - IREE reconfigures its runtime tree with the target `3.15t` include dir and library.
   - ORT passes `Python_INCLUDE_DIR` to `build.sh`.
-  - The riscv64 torch reruns its warm scikit-build tree with the target `3.14t` on the
+  - The riscv64 torch reruns its warm scikit-build tree with the target `3.15t` on the
     command line, where the toolchain file's cache entries cannot reach. Its `CMAKE_ARGS` are
     built afresh rather than appended to the GIL pass's: that pass's `-DPYTHON_INCLUDE_DIR` heads
     `torch_python`'s include path, so a twin that kept it compiled against the GIL `pyconfig.h`.
@@ -1132,9 +1132,9 @@ The rules for the twins:
 - **How a twin is proved.** Before it is stored, `ft_soabi_gate` wants a `cp3XY-cp3XYt` name
   whose platform tag names the suffix's machine, and the free-threaded SOABI on every
   version-tagged module. A cross build gates against the target's suffix. Natively, a fresh
-  `3.14t` venv takes the wheel alone, where `free-threaded-wheel.py prove` loads every compiled
+  `3.15t` venv takes the wheel alone, where `free-threaded-wheel.py prove` loads every compiled
   module and fails when the GIL comes back on. A cross twin is unpacked instead and proved by
-  the target's own `3.14t` under qemu-user (`ft_prove_wheel_on_target`): `-L` names the root
+  the target's own `3.15t` under qemu-user (`ft_prove_wheel_on_target`): `-L` names the root
   holding the target's loader, and the target tree's `lib` leads `LD_LIBRARY_PATH`. A bare `.so` counts as a module only when it exports
   `PyInit_<name>`, so ORT's bundled `libonnxruntime_providers_shared.so` is not loaded as one.
   Before a module loads, its enclosing package is imported. A package whose body cannot run in a
@@ -1167,7 +1167,7 @@ The rules for the twins:
   on every arch.
   On every arch, native or cross-built, the store holds exactly the twin families of
   `/opt/venv` that the record wants, the installed ORT flavour's own twin included. Each twin
-  loads every compiled module on `/usr/local/bin/python3.14t` with the GIL off, under QEMU on
+  loads every compiled module on `/usr/local/bin/python3.15t` with the GIL off, under QEMU on
   a foreign arch. A `/opt/venv` package whose family the record does not want gets an `OK`
   line naming it: PyPI's torch on amd64 and arm64, and PyPI's IREE compiler on a cross arch,
   whose chain builds the IREE runtime only.
@@ -1270,7 +1270,7 @@ Windows images before this fix failed every session with a garbled path, whateve
 The Windows FFmpeg is GPLv3: it is configured with `--enable-gpl --enable-version3` and links x264 and x265 (and the
 BSD dav1d and MIT libvpl) statically. Its build ships what a package needs to carry it (owner decision):
 
-- `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d,libvpl}\`: the licence texts from the top of each exact source tree.
+- `%FFMPEG_ROOT%\licenses\{ffmpeg,x264,x265,dav1d,libvpl}\`: the licence texts from the top of each exact source tree; libvpl's folder also holds its `third-party-programs.txt`.
 - `%FFMPEG_ROOT%\share\sources\ffmpeg\`: the exact archive each was built from, `build\` with the two build
   scripts and the FFmpeg patches, `sources.json` (name, version, revision, URL, file, SHA-256) and
   `SOURCE-OFFER.txt`, the same list for a reader.
@@ -1282,7 +1282,7 @@ check. The prebuilt BtbN fallback (`FFMPEG_ALLOW_PREBUILT=1`) writes no offer, s
 FFmpeg's archive is pinned on both lanes. Each hashes the tag's GitHub archive by its decompressed stream against
 `FFMPEG_SHA256`, because GitHub may re-gzip the same tar. Linux's git fallback must land on `FFMPEG_TAG_COMMIT`.
 Renovate moves the tag and `spec_ffmpeg_tag_commit` the other two
-([what one call moves](dependency-updates.md#what-one-call-does-not-move)).
+([what one call moves](dependency-pins-and-lockfiles.md#what-one-call-does-not-move)).
 Whether GPL parts may sit beside the MSVC runtime is still open.
 
 A package that carries the DLLs carries the texts and the offer, and its release the archives.
@@ -1873,10 +1873,13 @@ it up in the package stage:
 | what | where | pin |
 | --- | --- | --- |
 | `flet-build`, flet-cli in its own venv | `/usr/local/bin`, `/opt/flet/venv` | `FLET_BUILD_VERSION`, `flet-build.requirements.txt` |
-| the patched build template, Flet's CPython and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
+| the patched build template, Flet's CPython (3.14.10 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
 | flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt` |
 | warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
 | `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |
+
+Our own CPython for Android builds against beeware's source deps (`CPYTHON_ANDROID_DEP_*`). GitHub publishes no
+digests for those assets, so the pins are the digests of the release assets, and no build step reads them yet.
 
 ```bash
 flet-build build apk --yes --arch arm64-v8a x86_64
@@ -1935,10 +1938,10 @@ and arm64:
   `flet-client.pubspec.lock`, which carries a sha256 per package, and `pub get --enforce-lockfile`
   refuses anything else. When `FLET_BUILD_VERSION` or `FLUTTER_VERSION` moves, regenerate the lock
   in the image and review it: `bash install-flet-client.sh relock <out>`.
-- riscv64 builds nothing yet: both directories stay empty beside `.flet-client-off`, and the row
-  is exempt there. Flutter stable ships no riscv64 engine. Its main branch can cross-build one
-  from x64 (flutter/flutter#178712, config `ci/linux_release_riscv64`), but Google hosts no
-  artifacts, so riscv64 needs its own engine build (CON70).
+- riscv64 builds its client on the pinned engine. The package stage copies the engine store from
+  the flutter stage. `flet-engine-mirror.py` serves that store on loopback as the flutter tool's
+  mirror, for one build. Without the store, both directories stay empty beside `.flet-client-off`,
+  and the row fails. Nothing here shows riscv64 Flet works; a chain run does.
 - **Main until stable, riscv64 only** (owner decision). riscv64's Flutter is the main commit
   `FLUTTER_RISCV64_MAIN_COMMIT`, never a branch name; every other arch stays on `FLUTTER_VERSION`.
   The pin is `bump:hold`. `bump_versions.py`'s report row compares `FLUTTER_RISCV64_SUPPORT_COMMIT`
@@ -1965,6 +1968,14 @@ Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes th
 - `smoke-riscv64-flutter.sh` checks the layout only. It checks the pin, each zip and the riscv64
   ELF of the Dart SDK's `bin/dart`. It runs no riscv64 binary.
 - The chain builds it on riscv64 only, beside `media` on `sdk`: riscv64 media keeps `sdk` as its parent, as amd64 and arm64 do. The local default handoff does not refuse riscv64 Media and checks no flutter parent proof. No chain run has built it. See BACKLOG CON70. No engine build has run.
+- The engine's fetch is the one exception to the sha256 rule (see [decisions](decisions.md)): git dependencies
+  stay pinned by commit hash and CIPD packages by tag. `linux/scripts/verify_engine_deps_pins.py` reads
+  its row, `linux/scripts/engine-deps.allow`; it is not in preflight yet (see the CHANGELOG).
+- One CIPD package is internal, so no tag can be read from outside. `linux/scripts/engine-cipd-digest.allow` lists
+  it by instance digest; the gate accepts a digest only for the package its row names, and fails a row the
+  DEPS no longer pins.
+- The stage hands `/opt/flutter` to the runtime uid in its own RUN, so `flutter-owner` (asserted on riscv64) is unproven
+  until a chain run. The riscv64 `dart-tool` row is checked, not exempt: the stage creates `.dart_tool`.
 
 ## DeepStream in `:latest-nvidia`
 
