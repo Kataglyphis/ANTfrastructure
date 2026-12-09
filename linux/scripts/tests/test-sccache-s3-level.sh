@@ -304,13 +304,13 @@ printf '%s\n' "${FULL[@]}" > "${WORK}/host.env"; chmod 600 "${WORK}/host.env"
 
 t_case "a host file whose endpoint answers hands its secret to the build, also when the answer comes on a later poll"
 t_assert_contains "$(_drv 1)" "argv=build --secret id=sccache_s3,src=${WORK}/host.env polls=1"
-t_assert_contains "$(SCCACHE_S3_HOST_WAIT=120 _drv 2)" "argv=build --secret id=sccache_s3,src=${WORK}/host.env polls=2" \
+t_assert_contains "$(KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=120 _drv 2)" "argv=build --secret id=sccache_s3,src=${WORK}/host.env polls=2" \
   "a level that answers on poll 2 must still get the secret"
 
 t_case "a host file whose endpoint never answers stops the build: host:port, the wait, the opt-out, no build call, no key or URL"
-out="$(SCCACHE_S3_HOST_WAIT=0 _drv 0; echo "rc=$?")"
+out="$(KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=0 _drv 0; echo "rc=$?")"
 t_assert_contains "${out}" "rc=1"
-t_assert_contains "${out}" "[ERROR] sccache S3: 127.0.0.1:1 takes no TCP connection from this host after 0 s (SCCACHE_S3_HOST_WAIT). KATAGLYPHIS_SCCACHE_S3=off builds on disk alone."
+t_assert_contains "${out}" "[ERROR] sccache S3: 127.0.0.1:1 takes no TCP connection from this host after 0 s (KATAGLYPHIS_SCCACHE_S3_HOST_WAIT). KATAGLYPHIS_SCCACHE_S3=off builds on disk alone."
 t_assert_eq "" "$(grep -e 'argv=' <<<"${out}" || true)" "the build was called although its level never answered"
 t_assert_eq "" "$(grep -e 'GKtest' -e 's3cret' -e 'http://' <<<"${out}" || true)" "a key or the full endpoint reached the output"
 
@@ -331,7 +331,7 @@ t_assert_contains "${out}" "has no AWS_ACCESS_KEY_ID; re-run linux/host-config/s
 
 t_case "KATAGLYPHIS_SCCACHE_S3=off is the only opt-out: no secret, no wait, no failure, even with an endpoint that never answers"
 printf '%s\n' "${FULL[@]}" > "${WORK}/host.env"; chmod 600 "${WORK}/host.env"
-out="$(KATAGLYPHIS_SCCACHE_S3=off SCCACHE_S3_HOST_WAIT=0 _drv 0; echo "rc=$?")"
+out="$(KATAGLYPHIS_SCCACHE_S3=off KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=0 _drv 0; echo "rc=$?")"
 t_assert_contains "${out}" "argv=build polls=0"
 t_assert_contains "${out}" "rc=0"
 

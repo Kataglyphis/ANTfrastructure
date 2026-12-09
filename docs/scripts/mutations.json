@@ -72874,10 +72874,10 @@
  {
   "id": "lib.sccache-host-wait-ignores-knob",
   "target": "linux/scripts/01-core/cross-stage-build.sh",
-  "find": "wait_s=\"${SCCACHE_S3_HOST_WAIT:-120}\"",
+  "find": "wait_s=\"${KATAGLYPHIS_SCCACHE_S3_HOST_WAIT:-120}\"",
   "replace": "wait_s=0",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
-  "why": "SCCACHE_S3_HOST_WAIT must set the wait; a fixed zero stops a host at its first missed connect"
+  "why": "KATAGLYPHIS_SCCACHE_S3_HOST_WAIT must set the wait; a fixed zero stops a host at its first missed connect"
  },
  {
   "id": "lib.sccache-host-missing-file-dies",

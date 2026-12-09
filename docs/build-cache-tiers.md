@@ -1984,7 +1984,7 @@ layer:
   names the bucket, the endpoint and both key halves, and the endpoint takes a TCP connection
   within 2 s on one of `SCCACHE_S3_PROBE_TRIES` (3) tries, a second apart; one try lost a whole
   stage's level to a WireGuard re-handshake on 2026-10-28. An endpoint that still takes no
-  connection is polled every 5 s for `SCCACHE_S3_HOST_WAIT` seconds (120 by default). Then the
+  connection is polled every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` seconds (120 by default). Then the
   build stops and names the endpoint's host:port, the wait and the opt-out. A file that is
   readable by others or lacks a name stops the build too, and names the fix. With no host file
   (CI, other hosts) the stage builds on disk alone. Each stage's log says
@@ -2108,7 +2108,7 @@ cannot be asked; its start state alone fails the RUN.
 | No host file (CI, other hosts) | No secret; disk alone, as before 2026-10-17 |
 | `KATAGLYPHIS_SCCACHE_S3=off` | The only opt-out: no secret and no wait, so disk alone by decision |
 | The file is readable by others, or lacks a name | The driver stops the build and names the fix: `chmod 600`, or re-run `linux/host-config/set-sccache-s3-level.sh` |
-| The endpoint takes no TCP connection from the host | The driver polls every 5 s for `SCCACHE_S3_HOST_WAIT` (120 s), then stops the build, naming the host:port, the wait and `KATAGLYPHIS_SCCACHE_S3=off` |
+| The endpoint takes no TCP connection from the host | The driver polls every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` (120 s), then stops the build, naming the host:port, the wait and `KATAGLYPHIS_SCCACHE_S3=off` |
 | Inside a RUN: the endpoint unreachable | `sccache_s3_env` names it; the server starts on disk alone, and the check notes it |
 | A wrong key, or a startup check that stalls | One level that fails its check stops the whole server, so `sccache_start_server` stops it and starts it again on disk alone, with the reason (`AccessDenied`, `Timed out waiting for server startup`) in the log; a compiling RUN then fails the S3 check |
 | sccache older than 0.18, or the TCP server address | The level is not tried, and a compiling RUN fails the S3 check: the chain was checked against 0.18 only, and without a socket a running server cannot be told from none |

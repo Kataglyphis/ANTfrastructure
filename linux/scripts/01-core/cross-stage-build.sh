@@ -177,13 +177,13 @@ _cross_build_append_sccache_s3_secret() {
   fi
   endpoint="$(sed -n 's/^SCCACHE_ENDPOINT=//p' "${file}" | tail -n 1)"
   hp="$(sccache_s3_host_port "${endpoint}")"
-  wait_s="${SCCACHE_S3_HOST_WAIT:-120}"
-  case "${wait_s}" in ''|*[!0-9]*) die "SCCACHE_S3_HOST_WAIT must be whole seconds, not '${wait_s}'" ;; esac
+  wait_s="${KATAGLYPHIS_SCCACHE_S3_HOST_WAIT:-120}"
+  case "${wait_s}" in ''|*[!0-9]*) die "KATAGLYPHIS_SCCACHE_S3_HOST_WAIT must be whole seconds, not '${wait_s}'" ;; esac
   # A level can be briefly down (a WireGuard re-handshake), so wait for it rather than fail on one missed connect.
   start="$(date +%s)"
   until sccache_s3_endpoint_reachable "${endpoint}"; do
     if [ $(( $(date +%s) - start )) -ge "${wait_s}" ]; then
-      die "sccache S3: ${hp} takes no TCP connection from this host after ${wait_s} s (SCCACHE_S3_HOST_WAIT). KATAGLYPHIS_SCCACHE_S3=off builds on disk alone."
+      die "sccache S3: ${hp} takes no TCP connection from this host after ${wait_s} s (KATAGLYPHIS_SCCACHE_S3_HOST_WAIT). KATAGLYPHIS_SCCACHE_S3=off builds on disk alone."
     fi
     sleep 5
   done
