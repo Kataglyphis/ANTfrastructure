@@ -28,6 +28,7 @@
 - `linux/host-config/install-sccache.sh` installs the pinned release per user (`~/.local/bin`, or `SCCACHE_INSTALL_DIR`) through `install_sccache_pinned`. That function now downloads into a private `mktemp -d` directory, not fixed `/tmp` names.
 - `linux/host-config/init-sccache.sh` runs the host setup in one command: the pinned binary, `SCCACHE_DIR`, the key (asked for without echo), and the probe, which must report `S3 level: ok`.
 - `linux/scripts/02-toolchain/probe-sccache.sh` logs its server to `${XDG_STATE_HOME:-$HOME/.local/state}/kataglyphis/sccache-probe.log`, not the fixed `/tmp/sccache-probe.log`. With no such directory it names no log.
+- The probe's summary line says `compiled through sccache` and `not seen by sccache`, not `cached` and `compiled-but-uncached`. sccache's stats count a miss as a compile, so `cached` claimed a stored entry the probe never checked. The S3 verdict stays the storage proof.
 - `sccache_start_server` checks its socket by connecting, not with `sccache --show-stats`. A stopped server leaves its socket file behind, and the old check took that for a running server, so the start skipped the S3 level. The check predates this PR; the probe's restart made it visible.
 - `docs/sccache-standard.md` is the per-host checklist. Not covered: Windows on Arm, and a live bucket check from every host but the build host. The GCC build ran in the BB image, since the build host has no GCC.
 

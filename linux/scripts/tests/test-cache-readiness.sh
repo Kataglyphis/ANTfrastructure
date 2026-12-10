@@ -175,4 +175,10 @@ t_case 'a named error log is still the one the server starts with'
 _d="${RUN_WORK}/log-named"
 t_assert_eq "${_d}/named.log" "$(_probe_log_of "${_d}" SCCACHE_ERROR_LOG="${_d}/named.log")"
 
+t_case 'the summary says what sccache saw: a compile it did not store is "not seen", never "cached"'
+run="$(_probe_run_form "${RUN_WORK}/summary" 0 "${OK_STATS}" absent)"
+t_assert_contains "${run}" "result: 0 compiled through sccache, "
+t_assert_contains "${run}" "not seen by sccache, 0 failed"
+t_assert_eq "" "$(grep -E '[0-9] cached' <<<"${run}" || true)" "the summary still calls a compile that stored nothing cached"
+
 t_summary

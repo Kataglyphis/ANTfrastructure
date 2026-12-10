@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sccache fails on a compiler it cannot identify, so check each compiles and caches; PROBE_STRICT=1 exits 1.
+# sccache fails on a compiler it cannot identify, so check each compiles through sccache; PROBE_STRICT=1 exits 1.
 set -uo pipefail
 
 STRICT="${PROBE_STRICT:-0}"
@@ -133,7 +133,8 @@ for bdir in /opt/gcc-*/bin /usr/local/llvm-target/bin /usr/local/gcc-*/bin; do
   fi
 done
 
-say "result: ${pass} cached, ${nocache} compiled-but-uncached, ${fail} failed"
+# "Compile requests executed" also counts a miss: this names what sccache saw, not what it stored; the S3 verdict below is the storage proof.
+say "result: ${pass} compiled through sccache, ${nocache} not seen by sccache, ${fail} failed"
 sccache --show-stats 2>/dev/null | grep -E '^(Compile requests|Cache hits|Cache misses|Non-cacheable|Unsupported|Errors)' || true
 _probe_s3_gate
 
