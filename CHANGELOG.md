@@ -21,6 +21,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-10 — The static lane resolves Sphinx in a caller's `conf.py`
+
+The quality env pins Sphinx at the docs lock's version, so ty resolves `import sphinx.builders.linkcheck` in a consumer's `conf.py`, and a consumer can import Sphinx at the top level again. Before the change the strict lane failed that import with `import-not-found` (exit 2); after it, the same check passes (exit 0). A pin test keeps the quality and docs versions equal.
+
 ## 2026-12-10 — renovate-npm pins css-what 8.1.0 (Dependabot #24–#26)
 
 - The three moderate `css-what` alerts sit in `renovate-npm`'s lock: `node-html-parser` 9.0.7 → `css-select` 5.2.2 → `css-what` 6.2.2. An override takes `css-what` to 8.1.0.

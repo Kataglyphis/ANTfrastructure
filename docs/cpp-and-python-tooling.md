@@ -483,12 +483,13 @@ The pinned actionlint reuses the hub's runner-label config when the caller has n
 submodules but keeps this hub outside its Git tree; the pin suite still grades
 the caller root.
 
-The reusable `python-static.yml` runs the hub's uv-locked Ruff 0.17.0 and ty 0.0.91
-against tracked Python in the caller checkout. It installs no caller dependencies.
+The reusable `python-static.yml` runs the hub's uv-locked Ruff and ty (versions in
+`tool-pins.env`) against tracked Python in the caller checkout. It installs no caller dependencies.
 ty keeps its own environment discovery and gets two extra search paths: the locked
 quality environment's site-packages, so test-only imports such as `pytest` resolve,
 and the hub's pinned `sphinx-kataglyphis-theme`, so a caller's `docs/conf.py` resolves
-`sphinx_kataglyphis`. The lane, and `code-quality-report.yml`'s quality-report step,
+`sphinx_kataglyphis`. That environment also holds Sphinx at the docs lock's version, so a
+caller's `conf.py` resolves `sphinx` imports without a late import. The lane, and `code-quality-report.yml`'s quality-report step,
 fetch the hub's `third_party/DocumANTation` for that, since the caller checkout does not
 recurse into the hub. Search paths only add
 resolution; a caller dependency outside both stays an unresolved import.
