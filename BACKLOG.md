@@ -776,9 +776,8 @@ owner carries the breakage that costs.
       contract row `flet-client` checks it. Run by hand on `:latest` amd64 (Flutter 3.50.1): both builds,
       a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. Left:
       1. A chain: row `flet-client` OK on amd64 and arm64, and the time arm64's two builds take under QEMU.
-      2. Windows x64 in `:winamd64`, Windows arm64 natively on `windows-11-arm` (Flutter cannot
-         cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same).
-         Never run yet: the dev host has no Visual Studio.
+      2. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. Not built into the image or run yet.
+         Windows arm64 natively on `windows-11-arm` (Flutter cannot cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same). Never run yet: the dev host has no Visual Studio.
       3. riscv64 waits on CON70's engine, built from the pinned Flutter main commit.
 - [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. The Linux side can start: CON102's
       Linux client is in source (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client, riscv64
@@ -2979,8 +2978,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
         Next: a wording pass over the invariant lists, whose items still use the old terse terms
         ("retain", "carry"); and the Companion files table as a data file that
         `verify_script_copy_coverage.py` reads (a larger change).
-      - Split `code-quality-tooling.md`, `failure-modes.md`, `windows-builds.md` and `dependency-updates.md` into
-        pages under about 800 lines.
+      - Split `code-quality-tooling.md`, `failure-modes.md`, `windows-builds.md` and `dependency-updates.md` into pages under about 800 lines.
+        Done 2026-12-09: all four (PRs #621, #625, #627, #628).
       - Bring each consumer's `AGENTS.md` toward 3000 words, with a "Common tasks" block at the top, and seed its
         census (`verify_doc_prose.py --root . --seed`) and its README census (`verify_readme_length.py --root .
         --seed`).
@@ -2990,8 +2989,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       - Done 2026-12-07: `doc-dupes` also compares passages within one page. The 19 same-page pairs were
         resolved to one owner each first, so the check went on with no allowlist row.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
-      2026-12-08: the code-quality-tooling page is split into topic pages (PR #621). The failure-modes, windows-builds
-      and dependency-updates splits are PRs #625, #627 and #628 (open). The next docs phases follow their merge.
+      2026-12-08: the code-quality-tooling page is split into topic pages (PR #621). The failure-modes, windows-builds and dependency-updates splits are PRs #625, #627 and #628 (merged 2026-12-09). The next docs phases follow their merge.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
       --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On
@@ -3175,11 +3173,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       host ([python-app-bundles.md § Packages](docs/python-app-bundles.md#packages)).
 
 - [ ] **CON146 — TVM's cross sysconfig export lags the wheelhouse's** [S, ★]. Found 2026-10-21 with
-      CON114: `_tvm_target_python_sysconfig_export` (`tvm-python.sh`) still takes its triplet from
-      `cross_target_triplet` and puts the module's own dir on `PYTHONPATH`, the two things ab61b9e0 and
-      fc5386eb took out of the wheelhouse's export (a host-shaped tag; the target stdlib shadowing the
-      pinned interpreter's when the module sits in `lib/python3.X/`, not `lib-dynload/`). Check the
-      tvm-ffi wheels of the next arm64 and riscv64 media chain for a target tag; if one comes out
+      CON114: `_tvm_target_python_sysconfig_export` (`tvm-python.sh`) took its triplet from `cross_target_triplet` and put the module's own dir on `PYTHONPATH`, the two things ab61b9e0 and fc5386eb took out of the wheelhouse's export. PR #656 (2026-12-09) ports those fixes; the sysconfig suite passes 25/25. (a host-shaped tag; the target stdlib shadowing the
+      pinned interpreter's when the module sits in `lib/python3.X/`, not `lib-dynload/`). Left: check the tvm-ffi wheels of the next arm64 and riscv64 media chain for a target tag; if one comes out
       host-tagged or withdrawn, give TVM the wheelhouse's copy-and-synthesise export.
 
 - [ ] **CON142 — the resource monitor names every runtime-lane phase** [S, ★]. In source: `runtime_step_phase`
@@ -3251,8 +3246,8 @@ in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#miles
 no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
 
 - [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`. In source 2026-12-08: `linux/Dockerfile.esp`, `build-addon-image.sh --addon esp`, `smoke-esp-image.sh`, `CROSS_ESP_IMAGE=1` (`docs/addon-images.md`). Left: the chain proof, the same as CON309.
-- [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. Not started: sequenced after the lean tag's chain proof (owner decision 2026-12-08).
-  Owner 2026-12-08: code preparation now, proof with the chain build. Status: not started.
+- [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. In source 2026-12-09. The chain proof waits for the lean tag's (owner decision 2026-12-08).
+  Owner 2026-12-08: code preparation now, proof with the chain build. Status: in source 2026-12-09 (PR #650, reviewed hash PR #677). Open: the chain build, and the owner decision on `/opt/android/.android-payload-off` in the arm64 and riscv64 `:latest` (`prune-host-payload.sh`).
 
 - [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 (draft) ships
       `Kataglyphis FuzzTest` as one CMake setup, its gate family and its changelog entry, from the hub branch
