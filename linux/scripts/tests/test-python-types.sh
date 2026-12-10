@@ -54,7 +54,8 @@ _assert_clean_quality() {
 }
 
 t_case "uv keeps the suite cache under an empty XDG cache, so no mutation run re-fetches the quality env"
-t_assert_eq "${UV_CACHE_DIR:-}" "$(XDG_CACHE_HOME="${ROOT}/xdg" uv cache dir)" "the pinned cache wins over XDG_CACHE_HOME"
+_pin="$(sed -n '/^export UV_CACHE_DIR=/p' "${BASH_SOURCE[0]}")"
+t_assert_eq "${ROOT}/home/.cache/kataglyphis/python-types-uv" "$(env -u UV_CACHE_DIR HOME="${ROOT}/home" bash -c "${_pin}; XDG_CACHE_HOME='${ROOT}/xdg' uv cache dir")" "the pinned cache wins over an empty XDG cache"
 
 t_case "the pinned ty checks tracked quality scripts and writes all reports under logs"
 _set_answer "${ROOT}/docs/scripts/subject.py" 42
