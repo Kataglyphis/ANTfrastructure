@@ -112,7 +112,7 @@ The preceding history is in [the 2026-11-18 … 2026-12-06 archive](changelog-ar
   verdicts: all 27 bite. Shard 0 of 9, predicted serial load: 4136.5 s before, 3975.9 s after. The old table costed
   the 27 as one 1635 s command on that shard; now they spread over six shards.
 - `mutation-costs.json` drops the whole-suite row and adds 19 measured rows (median of three runs). Refresh them from
-  a green CI log ([the shard plan](code-quality-tooling.md#the-shard-plan)).
+  a green CI log ([the shard plan](mutation-gate.md#the-shard-plan)).
 
 ## 2026-12-08 — The riscv64 default refusal is withdrawn; media keeps sdk (CON70, owner decision)
 
@@ -550,7 +550,7 @@ Owner decisions of 2026-12-07.
   2.20 → 1.12 s, same bytes).
 - CON305 (4): `bump_versions.py --approve KEY[,KEY]` and `renovate-local.sh --approve` lift an owner-decided lock
   (Node, CPython minor, JDK, WiX majors) or write one report-tier key in the same call
-  ([owner-decided pins](dependency-updates.md#owner-decided-pins)), from new `bump_approve.py`.
+  ([owner-decided pins](dependency-pins-and-lockfiles.md#owner-decided-pins)), from new `bump_approve.py`.
 
 ## 2026-12-07 — The amd64 CPU image builds its torch on OpenMP OpenBLAS (CON263, source only)
 
