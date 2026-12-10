@@ -242,6 +242,7 @@ Cache read errors                     0
 Cache write errors                   63
 Errors                                0
 Cache location                  Local disk: "/var/cache/sccache"
+Cache size                          1.2 GiB
 Max cache size                      2 GiB
 OUT
 STATS
@@ -261,6 +262,15 @@ t_assert_contains "${_out}" 'Cache location                  Local disk: "/var/c
 _out="$(_dump 0)"
 t_assert_contains "${_out}" "WARN sccache: 559 compile requests, 0 cache hits" \
   "a DEAD cache still warns, with the requests count read off the right line"
+
+t_case "the job-end dump prints the cache's size beside its cap, and counts the bypasses once"
+_bypass_dir="$(mktemp -d)"
+printf 'a\nb\n' > "${_bypass_dir}/sccache-fallbacks.log"
+_out="$(export TMPDIR="${_bypass_dir}"; _dump 318)"
+t_assert_contains "${_out}" "1.2 GiB" "the size the cap is read against"
+t_assert_contains "${_out}" "sccache-launcher: 2 compile(s) ran without the cache since the last report" "the bypasses are counted"
+t_assert_fails test -e "${_bypass_dir}/sccache-fallbacks.log"
+rm -rf "${_bypass_dir}"
 rm -rf "${_SC_BIN}"
 
 _address_case() {

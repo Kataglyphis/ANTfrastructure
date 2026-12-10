@@ -1501,6 +1501,14 @@ its production-path scan pass without observations. Its fake subshell-loss
 control injects then clears inherited socket/port values only in its own child;
 the real parent cache address and statistics remain available.
 
+**A bypass shows up in the logs.** The first bypass of a build prints a `::warning`
+annotation that names the server. Each bypass also appends a line to
+`${TMPDIR:-/tmp}/sccache-fallbacks.log`. `cmake_build_main` clears that file before
+its build. It calls `dump_compiler_cache_stats` at the job end, also when the build
+fails. The dump counts the lines and clears them, so a job that ran uncached says how
+many compiles did. It also prints `Cache size` beside `Max cache size`. Read the two
+against each other before changing `SCCACHE_CACHE_SIZE`.
+
 **The launcher is a bash script (2026-10-21).** dash drops every variable whose
 name is not a shell identifier before it runs a child, so under `#!/bin/sh` cargo's
 `CARGO_BIN_EXE_burn-demos` never reached rustc and a hyphenated binary's
