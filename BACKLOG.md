@@ -2308,6 +2308,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       their intended runners, including cleanup and cache behavior. Establish a supported
       runner/storage configuration; retain measured image digests and do not claim a hosted lane
       works until it has completed. The early space check exists: `prepare-linux-ci-host`'s `min-free-gb`.
+      Probe 2026-12-09 (OrchestrANT run 48414256444): no disk peak measured. The run stopped at
+      Python static analysis, before tests and packaging, because `torch==2.14.1` has no `cp315`
+      wheel for Python 3.15. After the runner's disk cleanup 24 GB of 145 GB were in use (17 %).
+      Open until the Python 3.15 wheel decision is made.
       On 2026-10-30 the pinned NVIDIA arm64 child
       `sha256:6cc1a6744b88cb0e4e031c79e1a0e8bcf9d7e0277f8fac63686b5a59368f5d11`
       reported 36.12 GB image size and 17.22 GB compressed blobs in nerdctl. This is not a
