@@ -21,6 +21,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-10 — The global tar override is 8.1.0, the release Renovate declares
+
+- `tar` in `renovate-npm/package.json` moves from 8.0.3 to 8.1.0, the version Renovate 45.25.3 declares itself. The lock changes only the tar entry. `npm ci` under the pinned Node 24.23.0 installs it, and `npm audit --package-lock-only` reports the same seven moderate findings before and after.
+
 ## 2026-12-10 — The Renovate CLI pin moves to 45.25.3
 
 - `RENOVATE_VERSION`, `renovate-npm/package.json` and its lock move together, to the release npm reports as latest. The lock is regenerated under the pinned Node 24.23.0 with `npm install --package-lock-only --ignore-scripts`. `npm audit` reports the same four advisories before and after. Every override stays; `dependency-pins-and-lockfiles.md` says what each still does.
