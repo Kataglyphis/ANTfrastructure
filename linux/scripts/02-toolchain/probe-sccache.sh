@@ -22,7 +22,13 @@ _probe_core="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core"
 source "${_probe_core}/compiler-cache-utils.sh" || exit 1
 
 export SCCACHE_IDLE_TIMEOUT="${SCCACHE_IDLE_TIMEOUT:-0}"
-export SCCACHE_ERROR_LOG="${SCCACHE_ERROR_LOG:-/tmp/sccache-probe.log}"
+# The server's log goes in the user's state directory: a fixed /tmp name lets another uid pre-create it. No such directory, no named log.
+if [ -z "${SCCACHE_ERROR_LOG:-}" ] && { [ -n "${XDG_STATE_HOME:-}" ] || [ -n "${HOME:-}" ]; }; then
+  _probe_state="${XDG_STATE_HOME:-${HOME}/.local/state}/kataglyphis"
+  if mkdir -p "${_probe_state}" 2>/dev/null && [ -w "${_probe_state}" ]; then
+    export SCCACHE_ERROR_LOG="${_probe_state}/sccache-probe.log"
+  fi
+fi
 # The S3 secret's file (a RUN's mount or the host's file) starts the server as the build does; without the helpers the probe stays direct.
 _probe_start=direct
 if [ -f "${_probe_core}/sccache-s3-level.sh" ] && [ -f "${_probe_core}/sccache-server-address.sh" ]; then

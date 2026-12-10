@@ -142,4 +142,37 @@ t_assert_contains "${run}" "S3 level: not configured, disk only" "a probe with n
 t_assert_contains "${run}" "rc=0"
 t_assert_eq "" "$(grep -e 'uds=' "${RUN_WORK}/none/calls" || true)" "the direct start set a server socket"
 t_assert_contains "$(cat "${RUN_WORK}/none/calls")" "start key=none"
+
+# _probe_log_of <dir> [VAR=value...]: the SCCACHE_ERROR_LOG the probe's server start receives, with a fresh HOME and a fake sccache.
+_probe_log_of() {
+  local d="$1" rec
+  shift
+  rec="${d}/started-with.log"
+  mkdir -p "${d}/home" "${d}/wrap"
+  t_fake_sccache "${d}" "${OK_STATS}"
+  cat > "${d}/wrap/sccache" <<WRAP
+#!/bin/bash
+[ "\$1" = --start-server ] && printf '%s\n' "\${SCCACHE_ERROR_LOG-UNSET}" >> "${rec}"
+exec "${d}/bin/sccache" "\$@"
+WRAP
+  chmod +x "${d}/wrap/sccache"
+  env -u SCCACHE_ERROR_LOG -u XDG_STATE_HOME -u SCCACHE_S3_SECRET_FILE -u SCCACHE_SERVER_UDS -u SCCACHE_SERVER_PORT \
+    HOME="${d}/home" PATH="${d}/wrap:${PATH}" PROBE_STRICT=0 "$@" bash "${PROBE}" gcc >/dev/null 2>&1
+  cat "${rec}" 2>/dev/null || echo "no start"
+}
+
+t_case 'the probe starts its server with a log in the user state directory, never the fixed /tmp name'
+_d="${RUN_WORK}/log-default"
+t_assert_eq "${_d}/home/.local/state/kataglyphis/sccache-probe.log" "$(_probe_log_of "${_d}")"
+t_assert_ok test -d "${_d}/home/.local/state/kataglyphis"
+
+t_case 'a state directory that cannot be made leaves the server with no named log, not /tmp'
+_d="${RUN_WORK}/log-blocked"
+mkdir -p "${_d}" && printf 'a file, not a directory\n' > "${_d}/blocked"
+t_assert_eq "UNSET" "$(_probe_log_of "${_d}" XDG_STATE_HOME="${_d}/blocked")"
+
+t_case 'a named error log is still the one the server starts with'
+_d="${RUN_WORK}/log-named"
+t_assert_eq "${_d}/named.log" "$(_probe_log_of "${_d}" SCCACHE_ERROR_LOG="${_d}/named.log")"
+
 t_summary
