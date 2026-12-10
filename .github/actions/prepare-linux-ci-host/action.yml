@@ -68,14 +68,14 @@ inputs:
     default: 'true'
   free-disk-space:
     description: >-
-      Reclaim runner disk. 'fast' (the default) runs the quick part of the jlumbroso
-      set (.NET, Haskell, swap), which left 54 GB free on x64 and 93 GB on arm64
-      once the smaller pre-x86-64-v3 image was in; below fast-floor-gb free before the cleanup it runs the full set instead.
-      'true' runs the full set (tool cache, Android, large apt packages too: 75 and
-      99 GB free, 2-3 min before the pull on x64), for a lane whose build trees
-      outgrow that. 'false' runs none.
+      Reclaim runner disk. 'true' (the default) runs the full set (tool cache, Android,
+      large apt packages too: 75 and 99 GB free, 2-3 min before the pull on x64), so every
+      lane has the room its build trees need. 'fast' runs only the quick part of the
+      jlumbroso set (.NET, Haskell, swap), which left 54 GB free on x64 and 93 GB on arm64
+      once the smaller pre-x86-64-v3 image was in; a 'fast' caller below fast-floor-gb free
+      before the cleanup gets the full set instead. 'false' runs none.
     required: false
-    default: 'fast'
+    default: 'true'
   fast-floor-gb:
     description: >-
       Free GB under which 'fast' becomes the full cleanup: the amd64 image measured

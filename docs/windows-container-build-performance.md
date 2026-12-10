@@ -458,8 +458,7 @@ full jlumbroso cleanup before a pull whose unpack is serial and disk-bound,
 although the runner starts with 91 GB (x64) or 112 GB (arm64) free against an image
 that needs about 49 GB. Since 2026-10-13 it logs in, starts the pull in the
 background, runs the cleanup and the checkout beside it and waits for the pull last
-(`pull-first`), and the cleanup keeps only its quick part (`free-disk-space: fast`:
-.NET, Haskell, swap). The cleanup now runs before the free-disk check and the pull, so the
+(`pull-first`), and the cleanup runs the full set (`free-disk-space` defaults to `'true'`; `fast` keeps only its quick part: .NET, Haskell, swap). The cleanup now runs before the free-disk check and the pull, so the
 pull overlaps only the checkout (the action's README has the trade-off; CHANGELOG.md has the change).
 The table is measured under the overlapped order. Run 38425248553:
 
@@ -476,8 +475,7 @@ layers held 13.0 GB compressed, as gzip, and 36.6 GB unpacked, half of that.
 The first x86-64-v3 `:latest`, with Flutter 3.50, holds 12.5 GB compressed and 38.4 GB unpacked
 on amd64: 11.7 and 35.8 in the binary G that `df -BG` prints. The first figure sums the layer sizes
 in the registry manifest. The second counts each layer's tar stream after zstd. Under the fast
-cleanup it left OxidANT's and OmniAccelerANT's Linux build jobs out of disk. So a runner that starts
-below `fast-floor-gb` (default 100, was 90) free takes the full cleanup. The floor is a checked
+cleanup it left OxidANT's and OmniAccelerANT's Linux build jobs out of disk. So every lane takes the full cleanup by default, and a `fast` caller below `fast-floor-gb` (default 100, was 90) free takes it too. The floor is a checked
 estimate and says nothing about what a job's own build trees need. The action's last step prints
 `df -BG /` after the pull, the figure the next floor is sized from.
 
@@ -489,11 +487,7 @@ So `min-free-gb` (default 110) stops such a job after the cleanup and before the
 more at that point, and that size's cleanup cannot lift 19 GB to the image's 72 GB. GitHub offers no
 job-level retry: see [`retry-disk-refusal`](../.github/actions/README.md#retry-disk-refusal).
 
-The full cleanup left 78.4 (x64) and 90.6 GB (arm64) free after the pull in the run above. A lane
-whose build trees need more than the fast tier leaves passes
-`free-disk-space: 'true'`, as the riscv64 lanes do while they pull the riscv64 child as
-a second image (`container-ci-riscv64.yml` with `sysroot-mode: export`, the riscv64 row
-of `python-ci-linux.yml`). `pull-first: 'false'` runs the steps one after another.
+The full cleanup left 78.4 (x64) and 90.6 GB (arm64) free after the pull in the run above. Every lane takes `free-disk-space: 'true'` by default. A probe that measures the quick tier passes `'fast'`, as `ci-host-speed-probe.yml` does. `pull-first: 'false'` runs the steps one after another.
 
 `.github/workflows/ci-host-speed-probe.yml` times every combination side by side on
 the hosted runners and prints one `TIMING` line per job, with the lowest free space

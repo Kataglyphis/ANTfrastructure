@@ -20,6 +20,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-09 — The host cleanup is the full set on every lane
+
+- Owner decision ("immer voll"): `prepare-linux-ci-host` defaults `free-disk-space` to `'true'`, was `'fast'`.
+  `'fast'` stays for a probe that measures the quick tier; `ci-host-speed-probe.yml` keeps it. The
+  `fast-floor-gb` escalation still applies to a `'fast'` caller.
+- `python-ci-linux.yml` passed `'fast'` on every row but riscv64 and GPU hosts. `container-ci-riscv64.yml` and
+  `riscv64-sysroot-probe.yml` passed it outside export mode. All three now pass `'true'`.
+- x64 runners already took the full set, since they start below the 100 GB floor. The change is for arm64: 99.1 GB
+  free after the pull against 93.3 GB under the fast tier (run 41715667182).
+
 ## 2026-12-09 — `prepare-linux-ci-host` cleans up before its free-disk check and the pull
 
 - Owner decision (option A): the disk cleanup runs first, then the `min-free-gb` check, then the background
@@ -215,8 +225,7 @@
   new default. `test-select-disk-cleanup.sh` pins it, as it already does for `fast-floor-gb`.
 - Suites green: `test-select-disk-cleanup`, `test-prepare-linux-pull`, `test-retry-disk-refusal`. The mutation gate
   bites `actions.disk-refusal-stops-before-pull`. Gates green: doc prose, doc links, doc dupes, workflow lint.
-- Not proven: a runner that starts between 45 and 110 GB free is now refused and redrawn. The 145 GB runner that the
-  Windows performance page measured at 88 GB free is one of them.
+- Not proven: a runner still below 110 GB free after the cleanup is refused and redrawn. The check runs after the cleanup, so the 145 GB runner that the Windows performance page measured at 88 GB free passes if the cleanup frees more than 22 GB.
 
 ## 2026-12-08 — Live-site mutants run only the section that kills them
 
