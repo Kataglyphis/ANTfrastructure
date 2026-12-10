@@ -1,4 +1,4 @@
-# Backlog archive — dated notes from the top of BACKLOG.md (2026-09-17 to 2026-12-02)
+# Backlog archive — dated notes from the top of BACKLOG.md (2026-10-23 to 2026-12-02)
 
 These notes stood above the first section of BACKLOG.md until 2026-12-10 and are kept unchanged.
 
@@ -21,12 +21,6 @@ These notes stood above the first section of BACKLOG.md until 2026-12-10 and are
 
 **Windows CPack mutation targets, 2026-11-18:** the dfbe full native run exposed four recipes targeting a Pester suite, which Linux mutation shards do not install. The cases move to the portable harness with a real export check; all other CMake Pester cases remain. The strict no-Pester registry guard is unchanged. Complete final-source qualification and G1-G5 acceptance remain required; CON228 stays OPEN/DRAFT.
 
-Every known gap in the images this hub publishes (`:latest`, `:winamd64`, the
-`:winarm64` bundle) that a consumer lane hits or works around. The refactoring
-registers stay in [`docs/refactoring-backlog.md`](refactoring-backlog.md).
-The CON1–CON6 prefix history is in
-[`…-archive-2026-09-17.md`](refactoring-backlog-archive-2026-09-17.md).
-
 **Groomed 2026-10-23 against the merged source and recorded checks; re-checked 2026-10-27.** The immutable Linux index
 published on 2026-10-27 is
 `sha256:7d4d4129472cbb854217d6dd444f1813a90371f1a5f9c839247051d814207282`
@@ -34,9 +28,6 @@ published on 2026-10-27 is
 with amd64, arm64 and riscv64 children; its consumer acceptance passed for six consumers.
 The recorded consumer runs on this index use Python 3.15 and chain ORT 1.31.0. This replaces the earlier default-image baseline of Python 3.14/ORT 1.30;
 it is not a fresh assertion about a mutable tag or either GPU variant.
-Earlier Windows and GPU measurements remain dated evidence in their individual entries.
-Decisions and checked closures live in [`docs/image-decisions.md`](image-decisions.md).
-**Re-derive before acting; source completion, image publication and device execution are separate.**
 
 **Windows GenAI source transport, 2026-11-18:** the full bd6 NVIDIA producer exported ONNX, FFmpeg, OpenCV and Hailo, then failed the original GenAI clone. A real CodeLinaro fetch verifies the original 0.19.0 commit/tree; the shared recovery path still requires complete final-source quality, producer, CUDA-repeat and hardware/CI acceptance. CON228 remains OPEN/DRAFT.
 
