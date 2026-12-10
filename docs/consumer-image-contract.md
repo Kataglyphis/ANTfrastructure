@@ -1969,7 +1969,8 @@ Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes th
   `riscv64-engine-lib.sh`. It runs gn with upstream's riscv64 arguments, then ninja on the targets
   that produce the archives.
 - Its gn arguments are upstream's riscv64 set without `--rbe`, since a local build has no RBE.
-- The debug build also names the patched SDK and web SDK archive targets, which the store layout needs.
+- The debug build also names the patched SDK and web SDK archive targets, which the store layout needs. Only gn's `--full-dart-sdk` puts the web SDK target in the graph, and upstream allows it only where an SDK is made, so the debug step alone passes it.
+- A warm cache's checkout runs the engine's githooks, which need `vpython3`; `re_checkout` turns them off for that one checkout ([failure](linux-cross-failures.md#env-vpython3-no-such-file-or-directory-in-the-riscv64-engine-checkout)).
 - The archives go to `/opt/flutter-engine/flutter_infra_release/flutter/<commit>/`, the layout the
   flutter tool reads. The SDK goes to `/opt/flutter`, with its `.git`.
 - `smoke-riscv64-flutter.sh` checks the layout only. It checks the pin, each zip and the riscv64
