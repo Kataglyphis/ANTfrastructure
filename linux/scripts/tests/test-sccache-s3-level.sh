@@ -9,6 +9,8 @@ LINUX_DIR="${TESTS_DIR}/../.."
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 mkdir -p "${WORK}/tmp"
+# A developer's own host key file must not reach a case that expects none.
+export KATAGLYPHIS_SCCACHE_S3_FILE="${WORK}/host-none.env"
 STATE="${WORK}/tmp/sccache-s3-$(id -u).state"
 
 # _fake_sccache <start: ok|fail-with-s3> <json>: records each start with whether it carried a key.
@@ -43,6 +45,19 @@ _secret "${FULL[@]}"
 out="$(SCCACHE_S3_SECRET_FILE="${WORK}/secret" _env_of 1)"
 t_assert_contains "${out}" "takes no TCP connection within 2 s"
 t_assert_eq "" "$(printf '%s\n' "${out}" | grep '=' || true)" "an unreachable level still produced variables"
+
+t_case "with no mount, a host reads its own key file; an explicit SCCACHE_S3_SECRET_FILE still wins"
+HOSTF="${WORK}/host/sccache-s3.env"
+mkdir -p "$(dirname "${HOSTF}")"
+_secret "${FULL[@]}"
+cp "${WORK}/secret" "${HOSTF}"
+if [ -e /run/secrets/sccache_s3 ]; then
+  printf '  SKIP [%s] /run/secrets/sccache_s3 exists here, so no host file is read\n' "$(basename "$0")"
+else
+  t_assert_contains "$(SCCACHE_S3_SECRET_FILE='' KATAGLYPHIS_SCCACHE_S3_FILE="${HOSTF}" _env_of 0)" "AWS_SECRET_ACCESS_KEY=s3cret" "a host's key file did not reach its server"
+  t_assert_eq "" "$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" KATAGLYPHIS_SCCACHE_S3_FILE="${HOSTF}" _env_of 0)" "the host file overrode an explicit SCCACHE_S3_SECRET_FILE"
+  t_assert_eq "" "$(SCCACHE_S3_SECRET_FILE='' KATAGLYPHIS_SCCACHE_S3_FILE="${WORK}/none.env" _env_of 0)" "a host without a key file produced S3 variables"
+fi
 
 t_case "the TCP probe retries before a stage loses its S3 level"
 t_assert_contains "$(t_fn_src "${LIB}" sccache_s3_endpoint_reachable)" 'for try in $(seq 1 "${SCCACHE_S3_PROBE_TRIES:-3}")' \

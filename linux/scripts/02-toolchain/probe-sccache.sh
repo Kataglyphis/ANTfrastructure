@@ -23,15 +23,17 @@ source "${_probe_core}/compiler-cache-utils.sh" || exit 1
 
 export SCCACHE_IDLE_TIMEOUT="${SCCACHE_IDLE_TIMEOUT:-0}"
 export SCCACHE_ERROR_LOG="${SCCACHE_ERROR_LOG:-/tmp/sccache-probe.log}"
-# The RUN form (the S3 secret at its path) starts the server as the build does, so a dead level shows in the verdict.
+# The S3 secret's file (a RUN's mount or the host's file) starts the server as the build does; without the helpers the probe stays direct.
 _probe_start=direct
-if [ -e "${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" ]; then
+if [ -f "${_probe_core}/sccache-s3-level.sh" ] && [ -f "${_probe_core}/sccache-server-address.sh" ]; then
   # shellcheck source=linux/scripts/01-core/sccache-server-address.sh
   source "${_probe_core}/sccache-server-address.sh" || exit 1
   # shellcheck source=linux/scripts/01-core/sccache-s3-level.sh
   source "${_probe_core}/sccache-s3-level.sh" || exit 1
-  sccache_configure_server_address || exit 1
-  _probe_start=hook
+  if [ -e "$(_sccache_s3_secret_file)" ]; then
+    sccache_configure_server_address || exit 1
+    _probe_start=hook
+  fi
 fi
 if ! compiler_cache_sccache_ready "${_probe_start}"; then
   say "sccache server does not answer — this alone would break every compile"
@@ -81,7 +83,10 @@ probe_one() {
 # The RUN form's S3 verdict; PROBE_STRICT=1 fails unless it starts with ok.
 _probe_s3_gate() {
   local verdict
-  [ "${_probe_start}" = hook ] || return 0
+  if [ "${_probe_start}" != hook ]; then
+    say "S3 level: not configured, disk only (the standard has both levels: docs/sccache-standard.md)"
+    return 0
+  fi
   verdict="$(_sccache_s3_verdict)"
   say "S3 level: ${verdict}"
   if [ "${STRICT}" = "1" ] && [ "${verdict%% *}" != ok ]; then

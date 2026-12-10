@@ -135,9 +135,10 @@ t_assert_contains "${run}" "the S3 level did not serve these compiles and PROBE_
 t_assert_contains "${run}" "rc=1"
 t_assert_contains "$(_probe_run_form "${RUN_WORK}/dead-report" 0 "${DEAD_STATS}")" "rc=0"
 
-t_case 'without the secret the probe keeps its direct start and prints no S3 verdict'
+t_case 'without the secret the probe keeps its direct start, prints no S3 verdict and says the level is not configured'
 run="$(_probe_run_form "${RUN_WORK}/none" 1 "${OK_STATS}" absent)"
-t_assert_eq "" "$(grep -e 'S3 level' <<<"${run}" || true)" "a probe with no secret printed an S3 verdict"
+t_assert_eq "" "$(grep -E 'S3 level: (ok|fail)' <<<"${run}" || true)" "a probe with no secret printed an S3 verdict"
+t_assert_contains "${run}" "S3 level: not configured, disk only" "a probe with no secret did not say the S3 level is missing"
 t_assert_contains "${run}" "rc=0"
 t_assert_eq "" "$(grep -e 'uds=' "${RUN_WORK}/none/calls" || true)" "the direct start set a server socket"
 t_assert_contains "$(cat "${RUN_WORK}/none/calls")" "start key=none"
