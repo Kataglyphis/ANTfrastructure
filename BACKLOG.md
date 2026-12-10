@@ -2478,7 +2478,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
          and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
       Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge stay;
       riscv64 media is built FROM flutter. PR #622 (open, not merged) would withdraw both, so it does not
-      carry this decision. The flutter engine itself has not been built.
+      carry this decision. The flutter engine itself has not been built. **2026-12-10:** the debug gn step passes `--full-dart-sdk`, and a warm checkout skips the engine's hooks. On the cache, gn and every debug target are proven; the compile and the chain are not.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`

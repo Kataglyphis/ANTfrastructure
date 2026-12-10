@@ -104,11 +104,30 @@ t_assert_contains "${debug_args}" "ci/linux_debug_riscv64" "debug target dir"
 t_assert_contains "${debug_args}" "--linux-cpu=riscv64" "riscv64 cpu"
 t_assert_contains "${debug_args}" "--no-prebuilt-dart-sdk" "Dart SDK built from source"
 t_assert_contains "${debug_args}" "--no-lto" "debug has no LTO"
+t_assert_contains "${debug_args}" "--full-dart-sdk" "debug step makes the web SDK archive"
 t_assert_eq "no" "$(case "${debug_args}" in *--rbe*) echo yes ;; *) echo no ;; esac)" "no RBE in debug"
 release_args="$(re_lib re_gn_args linux_release_riscv64 release --thin-lto)"
 t_assert_contains "${release_args}" "--thin-lto" "release uses thin LTO"
+t_assert_eq "no" "$(case "${release_args}" in *--full-dart-sdk*) echo yes ;; *) echo no ;; esac)" "release skips the full SDK"
 t_assert_eq "no" "$(case "${release_args}" in *--rbe*) echo yes ;; *) echo no ;; esac)" "no RBE in release"
 t_assert_fails re_lib re_gn_args linux_debug_riscv64 debug --rbe
+
+t_case "re_checkout lands on the commit when a cached checkout carries a hooksPath"
+hook_src="$(t_mktemp -d)/src"
+hook_root="$(t_mktemp -d)/flutter"
+hook_dir="$(t_mktemp -d)"
+git init -q "${hook_src}"
+git -C "${hook_src}" -c core.hooksPath=/dev/null -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m base
+git -C "${hook_src}" config uploadpack.allowAnySHA1InWant true
+hook_commit="$(git -C "${hook_src}" rev-parse HEAD)"
+printf '#!/usr/bin/env vpython3-not-installed\n' > "${hook_dir}/post-checkout"
+chmod +x "${hook_dir}/post-checkout"
+git init -q "${hook_root}"
+git -C "${hook_root}" config core.hooksPath "${hook_dir}"
+# Entry points run set -e, so a failing checkout must abort here too.
+checkout_with_upstream() { bash -c 'set -euo pipefail; source "$1"; RE_UPSTREAM="$2"; re_checkout "$3" "$4"' _ "${LIB}" "file://$1" "$2" "$3"; }
+t_assert_ok checkout_with_upstream "${hook_src}" "${hook_commit}" "${hook_root}"
+t_assert_eq "${hook_commit}" "$(git -C "${hook_root}" rev-parse HEAD)" "checkout is the commit"
 
 t_case "re_ninja_targets lists the upstream targets for each config and refuses an unknown one"
 t_assert_eq "flutter/build/archives:artifacts flutter/build/archives:dart_sdk_archive flutter/tools/font_subset flutter/shell/platform/linux:flutter_gtk flutter/impeller/toolkit/interop:sdk flutter/build/archives:embedder flutter/build/archives:flutter_patched_sdk flutter/web_sdk:flutter_web_sdk_archive" \

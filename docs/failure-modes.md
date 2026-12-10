@@ -188,6 +188,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [`exec format error` on a foreign-arch build](linux-cross-failures.md#exec-format-error-on-a-foreign-arch-build)
 - [`no space left on device`](linux-cross-failures.md#no-space-left-on-device)
 - [`No space left on device` in a Windows RUN while the host has space](linux-cross-failures.md#no-space-left-on-device-in-a-windows-run-while-the-host-has-space)
+- [`env: 'vpython3': No such file or directory` in the riscv64 engine checkout](linux-cross-failures.md#env-vpython3-no-such-file-or-directory-in-the-riscv64-engine-checkout)
 - [Stale downstream images](linux-cross-failures.md#stale-downstream-images)
 - [`no active session` / `grpc: the client connection is closing` mid-chain](linux-cross-failures.md#no-active-session--grpc-the-client-connection-is-closing-mid-chain)
 - [`registry_pin_ref` fails on a fresh push](linux-cross-failures.md#registry_pin_ref-fails-on-a-fresh-push)
