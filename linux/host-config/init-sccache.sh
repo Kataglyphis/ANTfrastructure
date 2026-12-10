@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Sets up a Linux host's sccache in one run: the pinned binary, SCCACHE_DIR, the S3 key, then the probe (docs/sccache-standard.md#set-up-a-linux-host).
-# The secret is never an argument: set-sccache-s3-level.sh reads it from the terminal without echo.
+# The S3 secret is never an argument (the process list would show it): set-sccache-s3-level.sh reads it from the terminal without echo.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
