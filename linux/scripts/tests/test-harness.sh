@@ -640,6 +640,16 @@ t_run_fixture_worker() {
   bash "${worker}" "${BASH_SOURCE[0]}" "$@"
 }
 
+# t_run_clean <script> <env-array> [args...]: the script in a cleared environment with the array's VAR=value pairs; OUT and RC hold its output and status.
+t_run_clean() {
+  local script="$1"
+  local -n _trc_pairs="$2"
+  shift 2
+  RC=0
+  # shellcheck disable=SC2034 # RC and OUT are read by the caller
+  OUT="$(env -i "${_trc_pairs[@]}" bash "${script}" "$@" 2>&1)" || RC=$?
+}
+
 # Captured failures stay observable as data for the caller's assertions.
 t_capture_command() {
   local -n _tcc_output="$1" _tcc_status="$2"

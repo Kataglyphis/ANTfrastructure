@@ -764,7 +764,7 @@ so `:latest` is live again as the default multi-arch index.)
 
 ### B9. The shared S3 level for sccache
 
-Optional: compile hits from the other build hosts, and a cache that survives a
+Standard on every Linux host, see [the sccache standard](sccache-standard.md). It gives compile hits from the other build hosts, and a cache that survives a
 `nerdctl system prune`
 ([`build-cache-tiers.md` § The shared S3 level](build-cache-tiers.md#the-shared-s3-level)).
 It needs a route to the bucket's server (its runbook:

@@ -490,20 +490,25 @@ install_sccache_pinned() {
     return 0
   fi
   local url="${SCCACHE_DOWNLOAD_BASE}${ver}/sccache-v${ver}-${target}.tar.gz"
-  local tmp="/tmp/sccache-${ver}.tar.gz"
-  local dir="/tmp/sccache-${ver}"
-  if ! download_verified_file "${url}" "${sha}" "${tmp}"; then
-    warn "pinned sccache ${ver} could not be fetched/verified -- keeping the apt sccache"
+  # Hosts without root set SCCACHE_INSTALL_DIR; images keep /usr/local/bin.
+  local dest="${SCCACHE_INSTALL_DIR:-/usr/local/bin}"
+  # A private directory: a fixed /tmp name could be pre-created, or the archive swapped after its digest check.
+  local work
+  if ! work="$(mktemp -d)"; then
+    warn "no private work directory for sccache ${ver} -- keeping the apt sccache"
     return 0
   fi
-  mkdir -p "${dir}"
-  if tar -xf "${tmp}" -C "${dir}" --strip-components=1 \
-     && install -m 0755 "${dir}/sccache" /usr/local/bin/sccache; then
-    log "sccache pinned: $(/usr/local/bin/sccache --version 2>/dev/null || echo unknown)"
+  local tmp="${work}/sccache.tar.gz" dir="${work}/unpacked"
+  if ! download_verified_file "${url}" "${sha}" "${tmp}"; then
+    warn "pinned sccache ${ver} could not be fetched/verified -- keeping the apt sccache"
+  elif mkdir -p "${dir}" && tar -xf "${tmp}" -C "${dir}" --strip-components=1 \
+     && install -m 0755 "${dir}/sccache" "${dest}/sccache"; then
+    log "sccache pinned: $("${dest}/sccache" --version 2>/dev/null || echo unknown)"
   else
     warn "pinned sccache ${ver} failed to unpack -- keeping the apt sccache"
   fi
-  rm -rf "${tmp}" "${dir}"
+  rm -rf -- "${work}"
+  return 0
 }
 
 init_compiler_caches() {
