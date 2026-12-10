@@ -2310,11 +2310,12 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       works until it has completed. The early space check exists: `prepare-linux-ci-host`'s `min-free-gb`.
       Probe 2026-12-09 (OrchestrANT run 48414256444, branch `probe/disk-peak-orchestrant`,
       commit 6690ac016): no disk peak measured. The x64 job failed at `Python static analysis`,
-      before tests and packaging: uv found no `cp315` wheel for `torch==2.14.1`, which the
-      OrchestrANT extras still pin; the hub's `PYTORCH_VERSION` is v2.15.0. The runner's disk
-      cleanup went from 58 GB used to 24 GB, of 145 GB.
-      Open: the extras pin `torchvision` 0.29.1; the hub pins 0.29.2, which has no Linux `cp315` wheel
-      on PyPI or on the pytorch CPU and cu130 indexes. torch 2.15.0 is not on the cu130 index.
+      before tests and packaging: uv found no `cp315` wheel for `torch==2.14.1`. That branch
+      predates develop's pin fix (b7c6b4a36, on develop via OrchestrANT PR #52 on 2026-12-10),
+      which moved torch and torchvision to the hub's `PYTORCH_VERSION` and `TORCHVISION_VERSION`.
+      The runner's disk cleanup went from 58 GB used to 24 GB, of 145 GB.
+      Open: develop pins `torchvision` 0.29.2, which has no Linux `cp315` wheel on PyPI, the
+      pytorch CPU, cu130, cu132, cu134 or rocm7.14 indexes. The probe cannot pass until one exists.
       On 2026-10-30 the pinned NVIDIA arm64 child
       `sha256:6cc1a6744b88cb0e4e031c79e1a0e8bcf9d7e0277f8fac63686b5a59368f5d11`
       reported 36.12 GB image size and 17.22 GB compressed blobs in nerdctl. This is not a
