@@ -26,6 +26,8 @@ Windows on Arm is not covered by this page yet.
 
 ## Set up a Linux host
 
+One command runs steps 1 to 5 and stops at the first failure: `bash linux/host-config/init-sccache.sh --endpoint <url> --access-key-id <id>`. Without a key file yet it needs both flags; with one it needs neither. `--dry-run` prints the plan first. The steps below are what it runs.
+
 1. Install the pinned sccache with `linux/host-config/install-sccache.sh`. It verifies the release against the SHA256 in `linux/scripts/01-core/versions.env`.
 2. Point `SCCACHE_DIR` at persistent storage. A cache under `/tmp` is lost at the next reboot.
 3. Store the key with `linux/host-config/set-sccache-s3-level.sh --endpoint <url> --access-key-id <id>`. The script asks for the secret without echo. It checks the key against the bucket and writes `~/.config/kataglyphis/sccache-s3.env` with mode 600.
