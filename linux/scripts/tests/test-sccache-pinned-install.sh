@@ -6,14 +6,21 @@ source "${TESTS_DIR}/test-harness.sh"
 
 FN="$(t_fn_src "${TESTS_DIR}/../01-core/base-image.sh" install_sccache_pinned)" || exit 1
 
+# _install_probe <machine> <stubs> [VAR=value...]: install_sccache_pinned for that machine, its downloads and installs replaced by the <stubs> definitions; the first output line.
+_install_probe() {
+  local machine="$1" stubs="$2"
+  shift 2
+  env "$@" bash -c 'eval "$1"; _stub_machine="$2"
+    uname() { printf "%s\n" "${_stub_machine}"; }
+    '"${stubs}"'
+    install_sccache_pinned' _ "${FN}" "${machine}" 2>&1 | head -n 1
+}
+
 # _url <machine> [VAR=value...]: the URL the installer asks for, or what it logged instead.
 _url() {
   local machine="$1"; shift
-  env "$@" bash -c 'eval "$1"; _stub_machine="$2"
-    uname() { printf "%s\n" "${_stub_machine}"; }
-    log() { echo "LOG $*"; }; warn() { echo "WARN $*"; }
-    download_verified_file() { echo "URL $1 SHA $2"; return 1; }
-    install_sccache_pinned' _ "${FN}" "${machine}" 2>&1 | head -n 1
+  _install_probe "${machine}" 'log() { echo "LOG $*"; }; warn() { echo "WARN $*"; }
+    download_verified_file() { echo "URL $1 SHA $2"; return 1; }' "$@"
 }
 
 PINS=(SCCACHE_LINUX_VERSION=0.18.0-1bd7432-pr2809 SCCACHE_LINUX_X86_64_SHA256=aa
@@ -58,13 +65,9 @@ t_assert_eq "3" "$(for k in SCCACHE_LINUX_X86_64_SHA256 SCCACHE_LINUX_AARCH64_SH
 # _dest <machine> [VAR=value...]: the path the owner's install writes to, with the download, tar and install stubbed so nothing is written.
 _dest() {
   local machine="$1"; shift
-  env "$@" bash -c 'eval "$1"; _stub_machine="$2"
-    uname() { printf "%s\n" "${_stub_machine}"; }
-    log() { :; }; warn() { :; }
-    download_verified_file() { return 0; }
-    tar() { return 0; }
-    install() { printf "%s\n" "${@: -1}"; }
-    install_sccache_pinned' _ "${FN}" "${machine}" 2>&1 | head -n 1
+  _install_probe "${machine}" 'log() { :; }; warn() { :; }
+    download_verified_file() { return 0; }; tar() { return 0; }
+    install() { printf "%s\n" "${@: -1}"; }' "$@"
 }
 
 t_case "an image installs to /usr/local/bin, and SCCACHE_INSTALL_DIR moves the install"

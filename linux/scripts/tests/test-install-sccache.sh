@@ -52,9 +52,18 @@ SH
 _run_installer() {
   local dir="$1"
   shift
+  # shellcheck disable=SC2034 # passed by name to t_run_clean
+  local -a env_pairs=(PATH="${dir}/stubs:${PATH}" HOME="${dir}/home" SCCACHE_INSTALL_DIR="${dir}/bin" DOWNLOAD_RETRY_DELAY=0)
+  t_run_clean "${INSTALLER}" env_pairs "$@"
+}
+
+# _load_pins_from <pin-file>: load_pins from that file; RC and OUT hold its status and output, then the shipped pins load again.
+_load_pins_from() {
+  PIN_FILE="$1"
   RC=0
-  OUT="$(env -i PATH="${dir}/stubs:${PATH}" HOME="${dir}/home" SCCACHE_INSTALL_DIR="${dir}/bin" DOWNLOAD_RETRY_DELAY=0 \
-    bash "${INSTALLER}" "$@" 2>&1)" || RC=$?
+  OUT="$(load_pins 2>&1)" || RC=$?
+  PIN_FILE="${REAL_PIN_FILE}"
+  load_pins
 }
 
 t_case "the destination is ~/.local/bin unless root, and SCCACHE_INSTALL_DIR overrides it"
@@ -73,22 +82,14 @@ load_pins
 t_assert_eq "$(sed -n 's/^SCCACHE_LINUX_X86_64_SHA256=//p' "${REAL_PIN_FILE}" | head -n 1)" "${SCCACHE_LINUX_X86_64_SHA256}" "the file's x86_64 digest wins over the export"
 CASE_DIR="$(t_mktemp -d)"
 sed 's/^SCCACHE_LINUX_RISCV64_SHA256=.*/SCCACHE_LINUX_RISCV64_SHA256=not-a-digest/' "${REAL_PIN_FILE}" > "${CASE_DIR}/versions.env"
-PIN_FILE="${CASE_DIR}/versions.env"
-RC=0
-OUT="$(load_pins 2>&1)" || RC=$?
-PIN_FILE="${REAL_PIN_FILE}"
-load_pins
+_load_pins_from "${CASE_DIR}/versions.env"
 t_assert_eq 1 "${RC}" "a malformed pin is refused"
 t_assert_contains "${OUT}" "SCCACHE_LINUX_RISCV64_SHA256='not-a-digest' is not a sha256" "the refusal names the pin"
 
 t_case "a pin written twice is refused, even when both lines agree"
 CASE_DIR="$(t_mktemp -d)"
 { cat "${REAL_PIN_FILE}"; grep '^SCCACHE_LINUX_VERSION=' "${REAL_PIN_FILE}"; } > "${CASE_DIR}/versions.env"
-PIN_FILE="${CASE_DIR}/versions.env"
-RC=0
-OUT="$(load_pins 2>&1)" || RC=$?
-PIN_FILE="${REAL_PIN_FILE}"
-load_pins
+_load_pins_from "${CASE_DIR}/versions.env"
 t_assert_eq 1 "${RC}" "the duplicate is refused"
 t_assert_contains "${OUT}" "SCCACHE_LINUX_VERSION='" "the refusal names the pin"
 t_assert_contains "${OUT}" "is not a dotted version" "the refusal says why"
@@ -118,14 +119,19 @@ CASE_DIR="$(t_mktemp -d)"
 _run_installer "${CASE_DIR}" --bogus
 t_assert_eq 2 "${RC}" "the refusal exits 2"
 
+# _install_into <dir>: install_pinned_into into that directory with the download stub the case defined; RC and OUT hold its status and output, and the stub goes away.
+_install_into() {
+  RC=0
+  OUT="$(install_pinned_into "$1" 2>&1)" || RC=$?
+  unset -f download_verified_file
+}
+
 t_case "install_pinned_into installs through the owner's function and reads the result back against the pin"
 CASE_DIR="$(t_mktemp -d)"
 FIXTURE="$(_release_tarball "${CASE_DIR}")"
 # shellcheck disable=SC2329  # install_sccache_pinned calls this; the installer evals it from base-image.sh
 download_verified_file() { cp -- "${FIXTURE}" "$3"; }
-RC=0
-OUT="$(install_pinned_into "${CASE_DIR}/bin" 2>&1)" || RC=$?
-unset -f download_verified_file
+_install_into "${CASE_DIR}/bin"
 t_assert_eq 0 "${RC}" "the installed binary reads back as the pin"
 t_assert_eq "sccache ${SCCACHE_LINUX_VERSION}" "$("${CASE_DIR}/bin/sccache" --version)" "the binary lands in the destination"
 t_assert_eq sccache "$(ls -A "${CASE_DIR}/bin")" "nothing else lands there"
@@ -134,9 +140,7 @@ t_case "install_pinned_into refuses when the owner keeps the apt sccache, instea
 CASE_DIR="$(t_mktemp -d)"
 # shellcheck disable=SC2329  # install_sccache_pinned calls this; the installer evals it from base-image.sh
 download_verified_file() { return 1; }
-RC=0
-OUT="$(install_pinned_into "${CASE_DIR}/bin" 2>&1)" || RC=$?
-unset -f download_verified_file
+_install_into "${CASE_DIR}/bin"
 t_assert_eq 1 "${RC}" "the result reads back as a failure"
 t_assert_contains "${OUT}" "could not be fetched/verified" "the owner's warning is shown"
 t_assert_eq absent "$([ -e "${CASE_DIR}/bin/sccache" ] && echo present || echo absent)" "nothing is installed"

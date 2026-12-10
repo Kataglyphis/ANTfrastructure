@@ -17,9 +17,9 @@ for _t in sccache ccache; do
   chmod +x "${_w}/bin/${_t}"
 done
 
-# _launcher <COMPILER_CACHE>: the CXX launcher a compiler-less project ends up with.
+# _launcher <COMPILER_CACHE> [preamble]: the CXX launcher a project ends up with; the preamble is CMake that runs before Cache.cmake.
 _launcher() {
-  PATH="${_w}/bin:${PATH}" cmake_fixture_output "include(\"${HUB_CMAKE}/Cache.cmake\")
+  PATH="${_w}/bin:${PATH}" cmake_fixture_output "${2:-}include(\"${HUB_CMAKE}/Cache.cmake\")
 myproject_enable_cache()
 message(STATUS \"LAUNCHER=[\${CMAKE_CXX_COMPILER_LAUNCHER}]\")" -DCOMPILER_CACHE="$1" | sed -n 's/^-- LAUNCHER=\[\(.*\)\]$/\1/p'
 }
@@ -38,10 +38,7 @@ t_assert_eq "" "$(_launcher "")"
 
 # _launcher_gnu <COMPILER_CACHE>: the same launcher for a project whose compiler CMake reports as GNU.
 _launcher_gnu() {
-  PATH="${_w}/bin:${PATH}" cmake_fixture_output "set(CMAKE_CXX_COMPILER_ID GNU)
-include(\"${HUB_CMAKE}/Cache.cmake\")
-myproject_enable_cache()
-message(STATUS \"LAUNCHER=[\${CMAKE_CXX_COMPILER_LAUNCHER}]\")" -DCOMPILER_CACHE="$1" | sed -n 's/^-- LAUNCHER=\[\(.*\)\]$/\1/p'
+  _launcher "$1" 'set(CMAKE_CXX_COMPILER_ID GNU)'$'\n'
 }
 
 t_case "GNU compilers keep sccache, through the guarded launcher"

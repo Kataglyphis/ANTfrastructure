@@ -75,12 +75,17 @@ _drain_out() {
   PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="$1" bash "${LIB}" drain 2>&1; echo "rc=$?"
 }
 
-# _start <fake mode>: runs sccache_start_server with a reachable level; prints the log, then the build shell's key.
-_start() {
-  _fake_sccache "$1" '{}'
+# _start_at <socket> <fake mode> [rc]: sccache_start_server on that socket, the endpoint reachable (rc 0, the default) or not; prints the log, then the build shell's key.
+_start_at() {
+  _fake_sccache "$2" '{}'
   _secret "${FULL[@]}"
-  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="${WORK}/no.sock" env -u SCCACHE_MULTILEVEL_CHAIN bash -c \
-    'source "$1"; _rc="$2"; sccache_s3_endpoint_reachable() { return "${_rc}"; }; sccache_start_server; echo "shell key=${AWS_ACCESS_KEY_ID:-none}"' _ "${LIB}" "${2:-0}" 2>&1
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="$1" env -u SCCACHE_MULTILEVEL_CHAIN bash -c \
+    'source "$1"; _rc="$2"; sccache_s3_endpoint_reachable() { return "${_rc}"; }; sccache_start_server; echo "shell key=${AWS_ACCESS_KEY_ID:-none}"' _ "${LIB}" "${3:-0}" 2>&1
+}
+
+# _start <fake mode> [rc]: _start_at on a socket that does not exist yet, so the server starts fresh.
+_start() {
+  _start_at "${WORK}/no.sock" "$1" "${2:-0}"
 }
 
 t_case "the server gets the key; the build shell never does"
@@ -355,14 +360,6 @@ printf '%s\n' "${FULL[@]}" > "${WORK}/host.env"; chmod 600 "${WORK}/host.env"
 out="$(KATAGLYPHIS_SCCACHE_S3=off KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=0 _drv 0; echo "rc=$?")"
 t_assert_contains "${out}" "argv=build polls=0"
 t_assert_contains "${out}" "rc=0"
-
-# _start_at <socket> <fake mode>: sccache_start_server on that socket, with a reachable level; prints the log.
-_start_at() {
-  _fake_sccache "$2" '{}'
-  _secret "${FULL[@]}"
-  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="$1" env -u SCCACHE_MULTILEVEL_CHAIN bash -c \
-    'source "$1"; _rc="$2"; sccache_s3_endpoint_reachable() { return "${_rc}"; }; sccache_start_server' _ "${LIB}" 0 2>&1
-}
 
 t_case "a socket file with no server behind it still gets the S3 level"
 python3 -c 'import socket, sys
