@@ -39,12 +39,13 @@ t_assert_ok test -f "${ROOT}/opt/android/onnxruntime/lib/libonnxruntime.so"
 t_assert_fails test -e "${ROOT}/opt/android/${MARKER}"
 t_assert_contains "${_out}" "HOST_PAYLOAD=on for arm64"
 
-t_case "off on arm64 empties the x86_64 toolchain, the SDK and its payloads, but keeps every directory"
+t_case "off on arm64 empties the x86_64 toolchain and the SDK, and removes /opt/android"
 _fixture
 _out="$(_run arm64 off)"
-for _d in usr/local/rustup usr/local/cargo opt/android-sdk opt/android; do
+for _d in usr/local/rustup usr/local/cargo opt/android-sdk; do
   t_assert_ok test -d "${ROOT}/${_d}"
 done
+t_assert_fails test -e "${ROOT}/opt/android"
 t_assert_eq 0 "$(_n "${ROOT}/usr/local/rustup")" "the toolchain the package stage would delete anyway"
 t_assert_eq 0 "$(_n "${ROOT}/opt/android-sdk")" "dotfiles too"
 t_assert_contains "${_out}" "arm64 runs aarch64-unknown-linux-gnu" \
@@ -54,15 +55,12 @@ t_case "cargo keeps its registry, as ensure_native_rust_toolchain does"
 t_assert_ok test -f "${ROOT}/usr/local/cargo/registry/cache/crate.crate"
 t_assert_fails test -e "${ROOT}/usr/local/cargo/bin"
 
-t_case "off on arm64 and riscv64 writes no payload-off marker and creates no /opt/android"
+t_case "off on arm64 and riscv64 removes /opt/android and writes no payload-off marker"
 _fixture
 _run arm64 off >/dev/null
-t_assert_eq "" "$(ls -A "${ROOT}/opt/android")" "the payload is emptied, and nothing is written in its place"
-t_assert_fails test -e "${ROOT}/opt/android/${MARKER}"
+t_assert_fails test -e "${ROOT}/opt/android"
 _fixture
-rm -rf "${ROOT}/opt/android"
 _run riscv64 off >/dev/null
-# A riscv64 prune creates no /opt/android.
 t_assert_fails test -e "${ROOT}/opt/android"
 
 t_case "off on amd64 still records the dropped payload where every reader looks"
@@ -91,18 +89,24 @@ _fixture
 t_assert_contains "$(_run riscv64 off)" "riscv64 runs riscv64gc-unknown-linux-gnu"
 t_assert_eq 0 "$(_n "${ROOT}/usr/local/rustup")"
 
-t_case "a marker the android stage already wrote is kept, not overwritten"
+t_case "on amd64 a marker the android stage already wrote is kept, not overwritten"
+_fixture
+printf 'reason=Android NDK ships as prebuilt/linux-x86_64 only\nbuild_host=arm64\n' > "${ROOT}/opt/android/${MARKER}"
+_run amd64 off >/dev/null
+t_assert_contains "$(cat "${ROOT}/opt/android/${MARKER}")" "build_host=arm64"
+t_assert_eq "${MARKER}" "$(ls -A "${ROOT}/opt/android")"
+
+t_case "on arm64 a marker the android stage wrote goes with the directory"
 _fixture
 printf 'reason=Android NDK ships as prebuilt/linux-x86_64 only\nbuild_host=arm64\n' > "${ROOT}/opt/android/${MARKER}"
 _run arm64 off >/dev/null
-t_assert_contains "$(cat "${ROOT}/opt/android/${MARKER}")" "build_host=arm64"
-t_assert_eq "${MARKER}" "$(ls -A "${ROOT}/opt/android")"
+t_assert_fails test -e "${ROOT}/opt/android"
 
 t_case "running twice changes nothing and still exits 0"
 _fixture
 _run arm64 off >/dev/null
 t_assert_eq 0 "$(t_rc env HOST_PAYLOAD=off bash "${PRUNE}" arm64 "${ROOT}")"
-t_assert_eq "" "$(ls -A "${ROOT}/opt/android")"
+t_assert_fails test -e "${ROOT}/opt/android"
 
 t_case "an unknown mode or arch is a hard error, never a guess"
 _fixture
