@@ -384,12 +384,12 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       1. A chain that builds it, with its cold time.
       2. The benchmark above and a convolution check against the index torch.
       3. Consumer locks outside the wrapper still take download.pytorch.org's torch.
-      4. CON264's after numbers would mix the new baseline with the new BLAS; measure them apart.
+      4. Measure the new BLAS apart from the x86-64-v3 baseline; CON264 closed without its own numbers.
 
       **2026-12-08, owner:** measure torch 2.15.0 only, the version `versions.env` pins (`PYTORCH_VERSION`); the 2.14.1
       reference is dropped. Thresholds: matmul at least 90 % of numpy's OpenBLAS on the same host, in float32 and
       float64; convolutions within 5 % of the lock's torch, with matching outputs. The OpenBLAS switch is image-wide
-      and is accepted once TVM and LiteRT pass a runtime check on it. The cold amd64 chain run is approved in principle; it runs after the benchmark script and the 2.15.0 reference. Feature set: upstream CPU defaults. Free-threaded twin: kept. Order: CON264 first, then this item.
+      and is accepted once TVM and LiteRT pass a runtime check on it. The cold amd64 chain run is approved in principle; it runs after the benchmark script and the 2.15.0 reference. Feature set: upstream CPU defaults. Free-threaded twin: kept. Order: CON264 went first (closed 2026-12-10), then this item.
       Windows and arm64 are out of scope until the owner says otherwise. The win-arm64 bundle stays on 2.14.1,
       because upstream's torchvision 0.29.2 has no win_arm64 wheel.
       **In source 2026-12-08:** the harness `linux/scripts/local-proof/bench-torch-cpu.py` (unit tests in
@@ -397,43 +397,21 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       a thread count that is not the core count, and a torch that is not the pin; `--allow-busy-host` marks the
       record. Left: (a) the reference run on an idle host with torch 2.15.0, (b) the chain-torch run under its
       own label, (c) the compare step with the 90 % and 5 % thresholds.
-- [ ] **CON264 — the amd64 baseline is `x86-64-v3`: prepared, not built** [S, ★]. Owner 2026-11-12: raise
-      it, tune `generic`, and build nothing until he says go. In the tree: the GCC default on the native,
-      cross and Canadian paths, OpenCV's `CPU_BASELINE=AVX2` with its configure check, the smoke's
-      `check_amd64_isa`, the entrypoint's CPU check, the critical-fix pin and their mutation recipes
-      (`docs/amd64-x86-64-v3-baseline.md`). Before the switch the hot libraries already dispatched at run
-      time and took AVX-512 on the 9950X; only code without dispatch was SSE2. Open:
-      1. The "before" numbers on the published `:latest`, on an idle host.
-      2. A fresh chain from the compiler stage on the owner's go. Expect the compile caches of all three
-         arches to miss once: the host GCC builds the cross compilers too.
-      3. The "after" numbers, both recorded in `docs/image-decisions.md`.
-      4. Not covered: clang's default, Rust, and Windows (CON265).
-
-      **2026-11-27:** item 2 is done. The runtime smoke of `:latest` `abb3030d…` and `:latest-rocm` `4de019ad…`
-      passes `x86-64-v3: 4 baseline fact(s) agree`. Left: items 1 and 3. The "before" image is no longer
-      `:latest`, only `7d4d4129…` by digest.
-      Done when `check_amd64_isa` passes on a published amd64 image and both measurements are recorded.
-      **Owner 2026-11-17:** not yet. First the "before" numbers on the published `:latest` on an idle host; the chain waits for his go after them.
-      **Owner 2026-11-20:** he takes them with each consumer's `quality-report.sh --perf-host --update-baseline` on a fresh
-      clone, the `:latest` digest noted; the "after" run is the compare mode on the same commits once the chain published.
-      **Owner 2026-12-07: go** for x86-64-v3 on both lanes, Linux and Windows (CON265). The docs say so. Left: the
-      before and after numbers, which the next chain gives.
-      **Owner 2026-12-08:** CON264 goes before CON263 (the owner's order).
 
 - [ ] **CON265 — Windows x64: the source builds that get no CPU flag** [M, ★]. Read 2026-11-12, source only:
       the amd64 `SimdFlags` of `WindowsTargetArch.Common.psm1` (AVX2, FMA, SSE4.2) reach ONNX Runtime,
       OpenCV and LiteRT only; the scripts give FFmpeg, GStreamer, LLVM, CPython, IREE, TVM and the Rust
       crates no CPU flag, and the list lacks BMI, LZCNT and MOVBE. `TargetArch.Common.Tests.ps1` pins the
       string byte for byte, and ORT's ninja patch strips `/arch:`, so a raise is spelled
-      `/clang:-march=x86-64-v3`. Done when the owner decides whether Windows follows CON264, and a raise
+      `/clang:-march=x86-64-v3`. Done when the owner decides whether Windows follows the x86-64-v3 baseline (CON264, closed), and a raise
       is measured.
-      **Owner decision 2026-11-17:** Windows follows CON264 (`/clang:-march=x86-64-v3` for every source build), prepared in source and built with CON264's chain only on his go.
+      **Owner decision 2026-11-17:** Windows follows the x86-64-v3 baseline (`/clang:-march=x86-64-v3` for every source build), prepared in source and built with the x86-64-v3 chain only on his go.
       **In source 2026-11-17:** `SimdFlags` amd64 is `/clang:-march=x86-64-v3`, `RustFlags` `-C target-cpu=x86-64-v3`;
       `Invoke-CmakeConfigure` passes it as `_FLAGS_INIT` to every clang-cl configure, and ORT, OpenCV, GenAI, TVM,
       LLVM, GStreamer, gst-plugins-rs, FFmpeg and its codecs, CPython, LiteRT and LiteRT-LM name
       it ([`amd64-x86-64-v3-baseline.md` § Windows x64](docs/amd64-x86-64-v3-baseline.md#windows-x64)). Not
       covered: the ROCm lane (PyTorch, llama.cpp HIP, MIGraphX) and OxidANT's MSIX cargo build. Left: build and
-      measure with CON264's chain; the owner gave the go on 2026-12-07.
+      measure with the x86-64-v3 chain; the owner gave the go on 2026-12-07.
       **2026-11-18 compatibility fix:** the first NVIDIA attempt failed in CPython zlib-ng because
       global v3 suppressed per-file AVX512. Late per-item v3/v4 selection preserves dispatch;
       native MSBuild/ClangCL controls reproduce the old failure and compile all four corrected cases.
@@ -3257,11 +3235,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. In source 2026-12-09. The chain proof waits for the lean tag's (owner decision 2026-12-08).
   Owner 2026-12-08: code preparation now, proof with the chain build. Owner 2026-12-09: the directory goes on arm64 and riscv64 too, so `:latest` keeps no `/opt/android` on any arch. `prune-host-payload.sh` removes it there, and the readers take a missing directory as payload-off. Status: in source 2026-12-10. Open: the chain build, and `:latest` checked on arm64 and riscv64.
 
-- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 (draft) ships
+- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 shipped
       `Kataglyphis FuzzTest` as one CMake setup, its gate family and its changelog entry, from the hub branch
       `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
-      pin hub commit `50f493435` from that branch and wait for #620; they conflict with develop until it merges.
-      Done when #620 is merged and both consumer PRs merge on develop.
+      still pin hub commit `50f493435` from that branch; they re-pin to `c348c5c08` or a later develop commit before they merge.
+      It merged as `792288542`. Done when both consumer PRs merge on develop.
 - [ ] **CON346 — the live-site cost rows come from one host, not from CI** [S, ★]. `docs/scripts/mutation-costs.json` has the rows for `test-check-live-site.sh` as local measurements from one machine (PR #631). Done when a green CI round supplies them.
 - [ ] **CON309 — espup and ESP-IDF in `:latest-esp`, for a firmware lane (TP-W1.7)** [M, ★★]. OmniAccelerANT builds
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
