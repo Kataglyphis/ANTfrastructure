@@ -32,6 +32,12 @@
 - `sccache_start_server` checks its socket by connecting, not with `sccache --show-stats`. A stopped server leaves its socket file behind, and the old check took that for a running server, so the start skipped the S3 level. The check predates this PR; the probe's restart made it visible.
 - `docs/sccache-standard.md` is the per-host checklist. Not covered: Windows on Arm, and a live bucket check from every host but the build host. The GCC build ran in the BB image, since the build host has no GCC.
 
+## 2026-12-10 — The riscv64 Flutter debug build names the web SDK; a warm checkout skips the engine hooks
+
+- The debug gn step passes `--full-dart-sdk`. Without it, `flutter/web_sdk:flutter_web_sdk_archive` is not in the ninja graph and the stage fails on the first build. Profile and release do not take it.
+- `re_checkout` runs `git checkout` with `core.hooksPath=/dev/null`. The first gclient sync leaves that path in the cached checkout, and its `post-checkout` needs `vpython3` before depot_tools is on `PATH`, so every rebuild on a warm cache failed at checkout.
+- Proven on the warm engine cache with the final library: checkout, gclient sync, debug gn with the full SDK, and every debug ninja target known. Not proven: the compile and the chain.
+
 ## 2026-12-10 — The static lane resolves Sphinx in a caller's `conf.py`
 
 The quality env pins Sphinx at the docs lock's version, so ty resolves `import sphinx.builders.linkcheck` in a consumer's `conf.py`, and a consumer can import Sphinx at the top level again. Before the change the strict lane failed that import with `import-not-found` (exit 2); after it, the same check passes (exit 0). A pin test keeps the quality and docs versions equal.
