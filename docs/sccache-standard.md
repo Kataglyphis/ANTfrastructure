@@ -57,12 +57,13 @@ One command runs steps 1 to 5 and stops at the first failure: `bash linux/host-c
 | `S3 level: not configured, disk only` | There is no key file and no mount. | Store the key, as in step 3 above. |
 | `GNU GCC is used, using ccache instead of sccache.` | The repo's pin of ANTfrastructure predates the rule that GNU compilers use sccache too. | Bump the `third_party/ANTfrastructure` pin in that repo. |
 | A server that started before the key was stored | It keeps running without level 1. | Run `sccache --stop-server`. |
+| `S3 level: fail` with no level 1, right after `sccache --stop-server`, while the bucket answers | The socket file the stopped server left behind looked like a running server, so the start skipped level 1. This PR fixes it in `sccache-s3-level.sh`. | Use the fixed hub, stop the server, and run the probe again. |
 
 ## Known gaps
 
 - Windows on Arm has no entry in this page yet.
 - An image built before the pin was raised carries an older sccache. Rebuild the image to get the pinned release.
-- The probe was checked against a dead endpoint and a missing key file. A live check from every host is still open.
+- The probe was checked against the live bucket on the build host only. A live check from every other host is still open.
 
 ## Where each mechanism is documented
 

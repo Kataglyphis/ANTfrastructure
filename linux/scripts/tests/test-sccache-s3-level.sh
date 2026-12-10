@@ -356,4 +356,34 @@ out="$(KATAGLYPHIS_SCCACHE_S3=off KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=0 _drv 0; ech
 t_assert_contains "${out}" "argv=build polls=0"
 t_assert_contains "${out}" "rc=0"
 
+# _start_at <socket> <fake mode>: sccache_start_server on that socket, with a reachable level; prints the log.
+_start_at() {
+  _fake_sccache "$2" '{}'
+  _secret "${FULL[@]}"
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="$1" env -u SCCACHE_MULTILEVEL_CHAIN bash -c \
+    'source "$1"; _rc="$2"; sccache_s3_endpoint_reachable() { return "${_rc}"; }; sccache_start_server' _ "${LIB}" 0 2>&1
+}
+
+t_case "a socket file with no server behind it still gets the S3 level"
+python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.close()' "${WORK}/stale.sock"
+out="$(_start_at "${WORK}/stale.sock" ok)"
+t_assert_contains "${out}" "sccache levels: disk"
+t_assert_eq "start uds=${WORK}/stale.sock key=GKtest chain=disk,s3" "$(cat "${WORK}/calls")"
+
+t_case "a server that accepts on its socket is left alone"
+python3 -c 'import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.listen(1)
+open(sys.argv[2], "w").close()
+time.sleep(30)' "${WORK}/live.sock" "${WORK}/live.ready" &
+_live=$!
+for _ in $(seq 1 50); do [ -e "${WORK}/live.ready" ] && break; sleep 0.1; done
+_start_at "${WORK}/live.sock" ok >/dev/null
+kill "${_live}" 2>/dev/null; wait "${_live}" 2>/dev/null
+t_assert_eq "" "$(cat "${WORK}/calls")" "a live server got a second start"
+
 t_summary

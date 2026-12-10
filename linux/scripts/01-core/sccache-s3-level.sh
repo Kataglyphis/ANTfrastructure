@@ -114,6 +114,20 @@ _sccache_s3_version_ok() {
   return 1
 }
 
+# 0 when a server accepts on the socket: a plain connect, since `sccache --show-stats` exits 0 behind a stale socket and skipped the S3 start.
+_sccache_server_listening() {
+  [ -S "$1" ] || return 1
+  # Without python3 a live server cannot be told from a stale socket, so the server is left alone.
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(2)
+try:
+    s.connect(sys.argv[1])
+except OSError:
+    sys.exit(1)' "$1" 2>/dev/null
+}
+
 # Starts the server, with the S3 level when the RUN has its secret; the key stays out of the build's own environment.
 sccache_start_server() {
   local -a s3=()
@@ -128,7 +142,7 @@ sccache_start_server() {
     sccache --start-server >/dev/null 2>&1 || true
     return 0
   fi
-  if [ -S "${SCCACHE_SERVER_UDS}" ] && sccache --show-stats >/dev/null 2>&1; then
+  if _sccache_server_listening "${SCCACHE_SERVER_UDS}"; then
     return 0
   fi
   sccache_s3_env s3 why
