@@ -27,6 +27,10 @@
 - `re_checkout` runs `git checkout` with `core.hooksPath=/dev/null`. The first gclient sync leaves that path in the cached checkout, and its `post-checkout` needs `vpython3` before depot_tools is on `PATH`, so every rebuild on a warm cache failed at checkout.
 - Proven on the warm engine cache with the final library: checkout, gclient sync, debug gn with the full SDK, and every debug ninja target known. Not proven: the compile and the chain.
 
+## 2026-12-10 — The static lane resolves Sphinx in a caller's `conf.py`
+
+The quality env pins Sphinx at the docs lock's version, so ty resolves `import sphinx.builders.linkcheck` in a consumer's `conf.py`, and a consumer can import Sphinx at the top level again. Before the change the strict lane failed that import with `import-not-found` (exit 2); after it, the same check passes (exit 0). A pin test keeps the quality and docs versions equal.
+
 ## 2026-12-10 — The GL dispatch libraries install retries a partial apt index
 
 `linux/scripts/install-gl-dispatch-libs.sh` installs `libegl1 libgl1 libglx0 libopengl0` and runs `apt-get update` and the install up to three times, 15 s apart. The mutation shard of PR #694 failed the bare pair on a runner with a partial index: `E: Unable to locate package libegl1`. `linux-x64.yml` (two steps) and `python-refactor.yml` call the script; `test-install-gl-dispatch-libs.sh` stubs `sudo` and `apt-get`.
