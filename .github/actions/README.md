@@ -342,9 +342,7 @@ the check needs the space the cleanup frees, and `docker-images` (`docker image
 prune --all`) would run beside a pull in progress. So a job starts later by the
 cleanup's own time: 2-3 min for the full set on x64 under the old order.
 `pull-first: 'false'` runs the steps one after another.
-`free-disk-space` defaults to `fast`, the quick part of the cleanup (.NET,
-Haskell, swap); `'true'` is the full set for a lane that needs the extra ~20 GB.
-A runner with less than `fast-floor-gb` (default 100) free before the cleanup gets the full set.
+`free-disk-space` defaults to `'true'`, the full set, so every lane has the room its build trees need. `fast` is the quick part of the cleanup (.NET, Haskell, swap); a `fast` caller with less than `fast-floor-gb` (default 100) free before the cleanup gets the full set.
 The first x86-64-v3 amd64 `:latest` measured 12.5 GB compressed and 38.4 GB unpacked.
 The last step prints `df -BG /`, the free disk after the pull, and never fails the job.
 Together they took the x64 prologue from 444 to 311 s and the arm64 one from 323
