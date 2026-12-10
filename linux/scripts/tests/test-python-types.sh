@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Explicit sibling imports expose omitted roots; runtime imports remain separate checks.
+# Explicit sibling imports expose omitted roots; runtime imports remain separate checks; not covered: a cold python-types-uv cache, whose first run downloads the locked quality env from PyPI.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
