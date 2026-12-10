@@ -21,6 +21,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-10 — CON78 closes on its proofs; the entry moves here from BACKLOG
+
+Owner decision 2026-12-10. The TheRock 10.1 images are proved on both lanes:
+
+- **Windows, steps 4–6:** `:winamd64-rocm` published on 2026-10-09 from hub `c0969e22` (`07a67a43e`).
+- **Linux, steps 0–3:** read in the published `:latest-rocm` on 2026-10-12 (`56b37bc99`).
+- **The HIP/MSVC `<cmath>` overlay is retired** (`c5466f587`): TheRock's clang ships as AMD builds it.
+
+The full entry text, steps 0–6, stays in git: `BACKLOG.md` at `67f0c0f34`.
+
 ## 2026-12-10 — renovate-npm pins css-what 8.1.0 (Dependabot #24–#26)
 
 - The three moderate `css-what` alerts sit in `renovate-npm`'s lock: `node-html-parser` 9.0.7 → `css-select` 5.2.2 → `css-what` 6.2.2. An override takes `css-what` to 8.1.0.
