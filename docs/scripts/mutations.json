@@ -76259,5 +76259,13 @@
   "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
   "why": "A caller that sets its own reproducer directory must find the finding there.",
   "timeout": 45
+ },
+ {
+  "id": "python-types.persistent-uv-cache",
+  "target": "linux/scripts/tests/test-python-types.sh",
+  "find": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${HOME:-/tmp}/.cache/kataglyphis/python-types-uv}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The suite keeps its own persistent uv cache, so a mutation run with an empty XDG cache does not re-download the quality environment."
  }
 ]
