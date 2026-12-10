@@ -699,10 +699,10 @@ dependencies without making report or dry-run modes mutate this baseline.
 `overrides` in that `package.json`, when present, holds security pins only: a dependency Renovate pins exactly
 at a vulnerable version (markdown-it 15.0.2 → 15.0.3, GHSA-gfr2-rv44-r23c and GHSA-vfgh-jcmw-g37q). Drop an entry once a Renovate bump depends on the fixed version itself.
 The current tracked Renovate release pins fixed markdown-it directly, so its former override is gone.
-Renovate 45.19.0 pins glob 14.0.7 itself but minimatch 11.0.9, so minimatch is overridden for its own dependency only
-(GHSA-3924-r96c-gp9w). `cacache` takes glob 14.0.7 and `gaxios` rimraf 6.1.4, which lift their glob and minimatch
+Renovate 45.25.3 pins glob 14.0.7 and minimatch 11.0.10 itself, the fixed version, so the minimatch override now only
+lifts `mv`'s `2 || 3` copy under Renovate's subtree (GHSA-3924-r96c-gp9w). `cacache` takes glob 14.0.7 and `gaxios` rimraf 6.1.4, which lift their glob and minimatch
 past GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g and GHSA-g3hv-75wg-m249; `cross-spawn` 7.1.1 (GHSA-w3gc-668g-rf8f) and
-`tar` 8.0.3 are global. Two stay: deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4), and bunyan's optional
+`tar` 8.0.3 are global, and that pin also overrides the tar 8.1.0 Renovate 45.25.3 declares. Two stay: deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4), and bunyan's optional
 `mv → rimraf 2 → glob 6` serves only its rotating-file stream, which Renovate's logger refuses, and rimraf 6 would
 silently drop mv's callback.
 

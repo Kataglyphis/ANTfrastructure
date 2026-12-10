@@ -3,7 +3,7 @@
   "private": true,
   "description": "The Renovate CLI renovate-local.sh runs, installed with npm ci from package-lock.json.",
   "dependencies": {
-    "renovate": "45.19.0"
+    "renovate": "45.25.3"
   },
   "overrides": {
     "renovate": {
