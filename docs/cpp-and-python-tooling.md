@@ -590,8 +590,7 @@ scoped file needs a matching fixture before the fixed production census can pass
 There is no allowlist or raised diagnostic threshold. `tests/test-python-types.sh` plants
 incorrect types and missing annotations in existing and newly discovered Linux and Windows
 files, requiring each gate to fail. Mutation cases remove the verdict, path selections,
-dynamic report failures, the theme search path and the private uv cache pin; the suite
-must catch each.
+dynamic report failures and the theme search path; the suite must catch each.
 
 Ty uses declared and inferred types. It does **not** add annotations or require every
 function to have one. Ruff's eight annotation rules (ANN001-003, ANN201, ANN202, ANN204-206) fail on
