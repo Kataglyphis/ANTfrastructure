@@ -14348,6 +14348,14 @@
   "why": "a bare sccache launcher fails every compile once its server is gone (BeschleunigerBallett run 37509585546)"
  },
  {
+  "id": "sccache.cmake-gnu-keeps-sccache",
+  "target": "cmake/Cache.cmake",
+  "find": "  # 2. Determine allowed backends\n",
+  "replace": "  if(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\")\n    set(COMPILER_CACHE \"ccache\" CACHE STRING \"\" FORCE)\n  endif()\n\n  # 2. Determine allowed backends\n",
+  "test": "bash linux/scripts/tests/test-cmake-cache-launcher.sh",
+  "why": "GNU compilers use sccache too (owner decision 2026-12-10); a ccache override for GNU must fail the GNU case"
+ },
+ {
   "id": "stage-graph.deepstream-default-on",
   "target": "linux/scripts/01-core/stage-defs.sh",
   "find": ": \"${ENABLE_TENSORRT:=true}\" \"${ENABLE_DEEPSTREAM:=true}\" ;;",
