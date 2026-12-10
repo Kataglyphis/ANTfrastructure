@@ -59872,8 +59872,8 @@
  {
   "id": "compiler-llvm-tools.media-lane-fake-uds-chain",
   "target": "linux/scripts/tests/test-sccache-s3-level.sh",
-  "find": "SCCACHE_SERVER_UDS=\"${WORK}/no.sock\" env -u SCCACHE_MULTILEVEL_CHAIN bash -c",
-  "replace": "SCCACHE_SERVER_UDS=\"${WORK}/no.sock\" bash -c",
+  "find": "SCCACHE_SERVER_UDS=\"$1\" env -u SCCACHE_MULTILEVEL_CHAIN bash -c",
+  "replace": "SCCACHE_SERVER_UDS=\"$1\" bash -c",
   "test": "bash linux/scripts/tests/test-sccache-s3-level-environment.sh",
   "why": "The original fake startup/fallback assertions must pass under an explicitly inherited cache chain. This does not configure a real compiler server or prove S3 uploads."
  },
