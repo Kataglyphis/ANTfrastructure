@@ -57,7 +57,8 @@ One command runs steps 1 to 5 and stops at the first failure: `bash linux/host-c
 | `S3 level: not configured, disk only` | There is no key file and no mount. | Store the key, as in step 3 above. |
 | `GNU GCC is used, using ccache instead of sccache.` | The repo's pin of ANTfrastructure predates the rule that GNU compilers use sccache too. | Bump the `third_party/ANTfrastructure` pin in that repo. |
 | A server that started before the key was stored | It keeps running without level 1. | Run `sccache --stop-server`. |
-| `S3 level: fail` with no level 1, right after `sccache --stop-server`, while the bucket answers | The socket file the stopped server left behind looked like a running server, so the start skipped level 1. This PR fixes it in `sccache-s3-level.sh`. | Use the fixed hub, stop the server, and run the probe again. |
+| `S3 level: fail` with no level 1, right after `sccache --stop-server`, while the bucket answers | The socket file the stopped server left behind looked like a running server, so the start skipped level 1. Fixed in `sccache-s3-level.sh` by hub #703. | Use the fixed hub, stop the server, and run the probe again. |
+| `this server cannot chain levels (no SCCACHE_SERVER_UDS)` in the log, or a build that talks to the default TCP port 4226 | `SCCACHE_SERVER_UDS` was exported inside a `$(...)` subshell, which cannot export to the build's shell. | Call `compiler_cache_launcher_env` in the shell that runs the compiles, before any `$(compiler_cache_launcher)`. The mechanism: [build-cache-tiers](build-cache-tiers.md#the-server-address-must-be-exported-where-the-compiles-run). |
 
 ## Known gaps
 
