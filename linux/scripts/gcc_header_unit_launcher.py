@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CMAKE_CXX_COMPILER_LAUNCHER that imports listed headers as prebuilt GCC header units; see docs/gcc-header-units.md § What it is."""
+"""CMAKE_CXX_COMPILER_LAUNCHER that imports listed headers as prebuilt GCC header units; see docs/gcc-header-units.md#what-it-is."""
 
 import argparse
 import contextlib
