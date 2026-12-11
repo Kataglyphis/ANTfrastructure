@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Generator, Iterable, Mapping
 
 COMPILER = re.compile(r"^(g\+\+|gcc|c\+\+|cc)(-[0-9.]+)?$")
 KINDS = ("c++-system-header", "c++-user-header")
@@ -27,7 +28,7 @@ class LauncherError(Exception):
     """A bad map, root or header unit; main prints it and exits 1."""
 
 
-def split_command(command):
+def split_command(command: list[str]) -> tuple[list[str], str, list[str]] | None:
     """Return (launcher prefix, compiler, compiler args), or None when no token is a GCC driver."""
     for index, token in enumerate(command):
         if COMPILER.match(os.path.basename(token)):
@@ -35,7 +36,7 @@ def split_command(command):
     return None
 
 
-def is_module_compile(args):
+def is_module_compile(args: list[str]) -> bool:
     """True for a module compile: -fmodules-ts, a file mapper and -c."""
     # No -fdeps test: CMake's module compile carries -fdeps-format as well.
     has_mapper = any(arg.startswith("-fmodule-mapper=") for arg in args)
@@ -43,8 +44,12 @@ def is_module_compile(args):
 
 
 def header_unit_flags(
-    args, drop_define_prefixes=(), drop_flag_prefixes=(), drop_include_prefixes=(), canonical_flags=None
-):
+    args: list[str],
+    drop_define_prefixes: Iterable[str] = (),
+    drop_flag_prefixes: Iterable[str] = (),
+    drop_include_prefixes: Iterable[str] = (),
+    canonical_flags: Mapping[str, str] | None = None,
+) -> list[str]:
     """Flags for a header unit: no outputs, mapper, deps, sources, dropped macros, flags or include dirs."""
     # Only the header units take the canonical flags: the module compile keeps its own.
     canonical = canonical_flags or {}
@@ -73,12 +78,12 @@ def header_unit_flags(
     return flags
 
 
-def flags_key(flags):
+def flags_key(flags: list[str]) -> str:
     """Sixteen hex digits naming one header-unit set."""
     return hashlib.sha256("\0".join(flags).encode("utf-8", "surrogateescape")).hexdigest()[:16]
 
 
-def check_entry(entry):
+def check_entry(entry: object) -> tuple[str, str, str]:
     """Validate one header map entry and return its (name, path, kind)."""
     if not isinstance(entry, dict) or set(entry) != {"name", "path", "kind"}:
         raise LauncherError(f"header map entry needs exactly name, path and kind: {entry!r}")
@@ -96,7 +101,7 @@ def check_entry(entry):
     return name, header, kind
 
 
-def load_header_map(path):
+def load_header_map(path: str) -> list[tuple[str, str, str]]:
     """Check the header map and return (name, path, kind) tuples in build order."""
     try:
         with open(path, encoding="utf-8") as handle:
@@ -115,12 +120,12 @@ def load_header_map(path):
     return headers
 
 
-def unit_lines(units):
+def unit_lines(units: Mapping[str, str]) -> str:
     """One `<header> <gcm>` line per unit, the format of a module mapper."""
     return "".join(f"{header} {gcm}\n" for header, gcm in units.items())
 
 
-def patched_mapper_text(original, units):
+def patched_mapper_text(original: str, units: Mapping[str, str]) -> str:
     """The module mapper with the units appended."""
     # A mapper without a final newline would join its last line to the first unit.
     if original and not original.endswith("\n"):
@@ -128,7 +133,9 @@ def patched_mapper_text(original, units):
     return original + unit_lines(units)
 
 
-def header_unit_command(prefix, compiler, flags, mapper, obj, kind, name):
+def header_unit_command(
+    prefix: list[str], compiler: str, flags: list[str], mapper: str, obj: str, kind: str, name: str
+) -> list[str]:
     """One header-unit compile. -w: the project's -Werror must not fail on SDK headers."""
     return [
         *prefix,
@@ -146,12 +153,12 @@ def header_unit_command(prefix, compiler, flags, mapper, obj, kind, name):
     ]
 
 
-def read_listing(path):
+def read_listing(path: str) -> dict[str, str]:
     with open(path, encoding="utf-8") as handle:
         return dict(line.split(" ", 1) for line in handle.read().splitlines() if line)
 
 
-def write_listing(path, units):
+def write_listing(path: str, units: Mapping[str, str]) -> None:
     # Written under a temporary name, so a cut-short write never reads as a finished set.
     temp = f"{path}.tmp"
     with open(temp, "w", encoding="utf-8") as handle:
@@ -160,7 +167,7 @@ def write_listing(path, units):
 
 
 @contextlib.contextmanager
-def locked(path):
+def locked(path: str) -> Generator[None]:
     """Hold an exclusive flock on path; give up after LOCK_DEADLINE_S."""
     with open(path, "a", encoding="utf-8") as handle:
         deadline = time.monotonic() + LOCK_DEADLINE_S
@@ -175,7 +182,9 @@ def locked(path):
         yield
 
 
-def header_units(root, prefix, compiler, flags, headers):
+def header_units(
+    root: str, prefix: list[str], compiler: str, flags: list[str], headers: list[tuple[str, str, str]]
+) -> dict[str, str]:
     """Build this flag set's header units once; return {header path: gcm path}."""
     unit_dir = os.path.join(root, flags_key(flags))
     os.makedirs(unit_dir, exist_ok=True)
@@ -205,12 +214,12 @@ def header_units(root, prefix, compiler, flags, headers):
         return built
 
 
-def exit_code(code):
+def exit_code(code: int) -> int:
     """The compiler's status; a death by signal counts as 1."""
     return code if code >= 0 else 1
 
 
-def run_measured(command):
+def run_measured(command: list[str]) -> tuple[int, int]:
     """Run the command; return (exit code, peak resident set in KB from wait4)."""
     proc = subprocess.Popen(command)
     _, status, usage = os.wait4(proc.pid, 0)
@@ -219,13 +228,13 @@ def run_measured(command):
     return proc.returncode, usage.ru_maxrss
 
 
-def log_peak(root, args, peak_kb, code):
+def log_peak(root: str, args: list[str], peak_kb: int, code: int) -> None:
     source = next((arg for arg in args if arg.endswith(SOURCE_SUFFIXES)), "?")
     with open(os.path.join(root, "rss.log"), "a", encoding="utf-8") as log:
         log.write(f"{peak_kb / 1024:.0f} MB rc={code} {os.path.basename(source)}\n")
 
 
-def compile_module(opts, prefix, compiler, args):
+def compile_module(opts: argparse.Namespace, prefix: list[str], compiler: str, args: list[str]) -> int:
     root = os.path.abspath(opts.root)
     if any(char.isspace() for char in root):
         raise LauncherError(f"--root must not contain whitespace: {root}")
@@ -254,7 +263,7 @@ def compile_module(opts, prefix, compiler, args):
     return code
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="gcc_header_unit_launcher.py")
     parser.add_argument("--root", required=True, help="directory for header units and rss.log")
     parser.add_argument("--map", required=True, dest="map_path", help="header map JSON")
