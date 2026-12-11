@@ -403,53 +403,6 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
 
 ## Open — getting fixes to consumers
 
-- [ ] **CON78 — prove the TheRock 10.1 images (`:latest-rocm`, `:winamd64-rocm`)** [M, ★★]. The bump
-      (CHANGELOG 2026-10-07, CON73) was proved in throwaway `:latest` and `:winamd64` containers only.
-      **Linux**, a rocm chain run (`CROSS_VARIANT=rocm`):
-      0. *2026-10-09, run `20261009-131840`:* the media stage's ORT **CPU** step died on `ort.fbs.h`'s
-         `(25 == 23)`. ROCm 10.1's hipDNN flatbuffers 25 config (`/opt/rocm/lib/cmake/flatbuffers`) is
-         reachable through `/opt/rocm/bin` on `PATH`. Fixed in source (CHANGELOG 2026-10-09):
-         `CMAKE_DISABLE_FIND_PACKAGE_flatbuffers` in every native ORT build, `CMAKE_IGNORE_PREFIX_PATH=/opt/rocm`
-         in the CPU one. Proved in that run's gpu-stage image: the CPU `libonnxruntime.so` and
-         `libonnxruntime_providers_migraphx.so` both build; the next chain run must take the media stage past it.
-      1. `Dockerfile.amd` as a gpu stage over `:cross-sdk-amd64`, and the media stage's ORT gpu step under the
-         chain's toolchain and caches (`verify-media-artifacts.sh onnxruntime-gpu`).
-      2. The runtime copy: `copy_rocm_payload` carrying `/opt/rocm/extras-10` and remaking the `core-10` and
-         `rocm-*` alternatives links; `publish_rocm_ld_path` writing `extras-10/lib`; the ORT G6 census.
-      3. The wrapper smoke: `torch.version.hip` with the rocm7.14 wheels over a 10.1 system tree, and
-         `MIGraphXExecutionProvider` listed. Then the image size (21.7 GB of ROCm before the runtime copy).
-      **Linux 0–3 are proved** by the `:latest-rocm` published 2026-10-09 (run 20261009-152508, index `a5d68fbe…`):
-      the media stage built ORT CPU and MIGraphX (`migraphx_home = /opt/rocm/extras-10`); the runtime smoke passed
-      15/15, the ORT census and `FT-STORE`, with torch 2.14.1+rocm7.14 (HIP build 7.14.60850) and
-      `MIGraphXExecutionProvider` available. Read in that image on 2026-10-12: `/opt/rocm/extras-10/lib` holds
-      `libmigraphx_c.so.3`; no absolute and no dangling link is left under `/opt/rocm`, and `core-10` → `core-10.1` is
-      relative; `000-rocm.conf` lists `core-10.1/lib`, `extras-10/lib` and `lib`, so `ldconfig -p` resolves
-      `libmigraphx_c.so.3` and `libamdhip64.so.7`; ORT's `libonnxruntime_providers_migraphx.so` loads without a GPU.
-      The image is 29 GB compressed.
-      **Windows**, a `Build-Buildkit.ps1 -Variant rocm` run:
-      4. The whole rocm chain on the 10.1 sdk layer, then `Test-RocmImage.ps1` with every rocm-check clean;
-         MIGraphX 2.18.0 and the EP inside BuildKit (`prefuse_ops.cpp` is the stage's critical path).
-      5. torch v2.14.1 / torchvision v0.29.1 against the 10.1 SDK, and rocm-1 installing the 10.1.0 wheels:
-         `rocm-checks\Torch.ps1` reports `+rocm10.1.0` and HIP 7.16.
-      6. The llama stage in BuildKit (`ggml-hip` through the WebDAV sccache, the `llamamods` closure, cleanup,
-         `LlamaCpp.ps1` at the smoke gate). Then drop the `hip-msvc-cmath` overlay if 4–6 build without it.
-
-      Windows 4–6 are proved: the `:winamd64-rocm` published 2026-10-09 (hub c0969e22, `32c7cc51…`)
-      built MIGraphX 2.18.0, the EP and `ggml-hip` in BuildKit. Its smoke gate passed 265 assertions, 1
-      skipped, with eleven rocm-checks and `torch 2.14.1+rocm10.1.0`, HIP 7.16.26385. **The overlay is gone and
-      proved** (CHANGELOG 2026-10-12). Hub c5466f58's rocm chain built every stage without it: MIGraphX with the
-      EP, `ggml-hip` (gfx1201 and gfx1200), and torch 2.14.1+rocm10.1.0 with HIP 7.16.26385. Smoke: 265 passed,
-      0 failed, 1 skipped, and all eleven rocm-checks passed (`kernel compiled for gfx1201`). Only the GPU
-      runs below are left on Windows for that historical source generation.
-      The subsequent [zero-pad MaxPool source correction](docs/windows-rocm.md#explicit-zero-padding-before-maxpool)
-      has a real seven-case upstream C++ proof and local Windows patch/wiring tests.
-      A corrected Windows producer and AMD inference are still pending; the Linux
-      packaged dependency needs a coordinated source-build correction too.
-      **Both, on a real GPU (RX 9070 XT, gfx1201):** a MIGraphX EP session, torch HIP, and a small model on
-      ggml-hip against its CPU result. With no bundled runtime a bare Windows host's loader takes Adrenalin's
-      System32 `amdhip64_7.dll` before TheRock's (llama.cpp#26929): prove it serves TheRock 10.1's hipBLAS, or
-      re-bundle TheRock's three runtime DLLs and the byte-identity check that went with them.
-
 - [ ] **CON79 — the cp315t chain twins reach the published images, and phase 2** [L, ★★]. Linux native
       **riscv64 torch twin, 2026-11-27:** proved in the published `:latest` `abb3030d…`: the cp315t torch wheel loads
       its `_C` with the GIL off under qemu-riscv64, and FT-STORE passed on all three arches. It had shipped without

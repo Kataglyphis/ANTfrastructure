@@ -50,6 +50,16 @@ The quality env pins Sphinx at the docs lock's version, so ty resolves `import s
 
 `linux/scripts/install-gl-dispatch-libs.sh` installs `libegl1 libgl1 libglx0 libopengl0` and runs `apt-get update` and the install up to three times, 15 s apart. The mutation shard of PR #694 failed the bare pair on a runner with a partial index: `E: Unable to locate package libegl1`. `linux-x64.yml` (two steps) and `python-refactor.yml` call the script; `test-install-gl-dispatch-libs.sh` stubs `sudo` and `apt-get`.
 
+## 2026-12-10 — CON78 closes on its proofs; the entry moves here from BACKLOG
+
+Owner decision 2026-12-10. The TheRock 10.1 images are proved on both lanes:
+
+- **Windows, steps 4–6:** `:winamd64-rocm` published on 2026-10-09 from hub `c0969e22` (`07a67a43e`).
+- **Linux, steps 0–3:** read in the published `:latest-rocm` on 2026-10-12 (`56b37bc99`).
+- **The HIP/MSVC `<cmath>` overlay is retired** (`c5466f587`): TheRock's clang ships as AMD builds it.
+
+The full entry text, steps 0–6, stays in git: `BACKLOG.md` at `67f0c0f34`.
+
 ## 2026-12-10 — The self-test fetches a PR's merge ref only while the PR is open
 
 - Runs 48400165498 and 48408456946 (PR #621) failed in `clone-into-short-path (exclusion logic)`: `refs/pull/621/merge` is removed once a PR closes or merges, so the by-name fetch exited 128. A `pull request state` step now reads the PR. The by-name clone and its shape check run only while the PR is `open`; otherwise a notice says they were skipped.
