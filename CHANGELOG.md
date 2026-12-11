@@ -21,6 +21,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-10 — sccache bypasses are annotated and counted, and the cmake job ends with its cache stats
+
+The launcher annotates the first bypass of a build and logs each one in `${TMPDIR:-/tmp}/sccache-fallbacks.log`. `dump_compiler_cache_stats` now prints `Cache size` beside `Max cache size` and the bypass count, then clears the count. `cmake_build_main` clears the bypass count before its build, calls the dump at the job end (also when the build fails), and still returns the build's status. Consumers get it with their next submodule pin. The cache cap is unchanged: the `Cache size` line is the measurement a cap change needs.
+
 ## 2026-12-10 — sccache is the standard on every host: both levels, a pinned installer, GCC included
 
 - `cmake/Cache.cmake`: GNU compilers keep sccache, through the guarded launcher. The GNU-to-ccache rule is gone; an explicit `COMPILER_CACHE=ccache` still wins.

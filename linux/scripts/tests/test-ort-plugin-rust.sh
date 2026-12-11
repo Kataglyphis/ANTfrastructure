@@ -6,6 +6,8 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-workspace-fixture.sh"
 declare ROOT work
 t_fixture_workspace_init work ROOT
+# A bypassed compile logs to TMPDIR; a private tree keeps that log from leaking into the run.
+t_private_tmpdir || exit 1
 rustc --edition=2021 --deny warnings --test "${ROOT}/shared/rust/tests/ort_plugin_eps_test.rs" -o "${work}/policy"
 ORT_PLUGIN_TEST_ROOT="${work}" "${work}/policy" --nocapture >"${work}/normal.log" 2>&1
 cat "${work}/normal.log"

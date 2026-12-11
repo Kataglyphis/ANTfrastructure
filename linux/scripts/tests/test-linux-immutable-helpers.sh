@@ -3,6 +3,8 @@
 set -u
 # shellcheck source=test-harness.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
+# A bypassed compile logs to TMPDIR; a private tree keeps that log from leaking into the run.
+t_private_tmpdir || exit 1
 ROOT="${_T_SCRIPTS%/linux/scripts}"
 t_skip_unless 'Linux ELF packaging' test "$(uname -s)" = Linux
 for tool in cmake cpack c++ patchelf readelf sha256sum dpkg-deb; do t_skip_unless "${tool}" command -v "${tool}"; done
