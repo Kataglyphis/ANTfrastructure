@@ -60,6 +60,11 @@ Owner decision 2026-12-10. The TheRock 10.1 images are proved on both lanes:
 
 The full entry text, steps 0–6, stays in git: `BACKLOG.md` at `67f0c0f34`.
 
+## 2026-12-10 — The self-test fetches a PR's merge ref only while the PR is open
+
+- Runs 48400165498 and 48408456946 (PR #621) failed in `clone-into-short-path (exclusion logic)`: `refs/pull/621/merge` is removed once a PR closes or merges, so the by-name fetch exited 128. A `pull request state` step now reads the PR. The by-name clone and its shape check run only while the PR is `open`; otherwise a notice says they were skipped.
+- `linux-clone` takes `pull-requests: read`; the top-level block stays `contents: read`. `.github/actions/README.md` says when the by-name fetch runs. `docs/scripts/doc-prose.census` is lowered to match (`verify_doc_prose.py --write`).
+
 ## 2026-12-10 — renovate-npm pins css-what 8.1.0 (Dependabot #24–#26)
 
 - The three moderate `css-what` alerts sit in `renovate-npm`'s lock: `node-html-parser` 9.0.7 → `css-select` 5.2.2 → `css-what` 6.2.2. An override takes `css-what` to 8.1.0.
