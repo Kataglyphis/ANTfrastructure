@@ -364,6 +364,11 @@ _apt_install_would_remove() {
 
 install_host_packages() {
   [ "$#" -gt 0 ] || return 0
+  # Installed foreign copies only: a host install must not pull the target's libc in.
+  if command -v cross_build_enabled >/dev/null 2>&1 && cross_build_enabled; then
+    cross_pin_foreign_libgcc \
+      || { echo "install_host_packages: foreign libgcc-s1 pin failed; this host install would break it" >&2; return 1; }
+  fi
   if apt-get install -y --no-install-recommends "$@"; then
     return 0
   fi
@@ -444,17 +449,30 @@ _cross_retry_target_packages() {
   return 1
 }
 
-# Multi-Arch: same needs one libgcc-s1 version per arch; ports can publish a newer build first.
+# Multi-Arch: foreign libgcc-s1 must match the host copy, which the next host install may move to its candidate.
 cross_pin_foreign_libgcc() {
-  local target_arch="$1" host_arch host_ver base
+  local target_arch="${1:-}" host_arch host_ver host_cand base arch
   local -a specs=()
+  local -A seen=()
   host_arch="$(dpkg --print-architecture)"
-  if [ "${target_arch}" = "${host_arch}" ]; then return 0; fi
   host_ver="$(dpkg-query -W -f='${Version}' "libgcc-s1:${host_arch}" 2>/dev/null)" || return 0
   if [ -z "${host_ver}" ]; then return 0; fi
+  host_cand="$(apt-cache policy "libgcc-s1:${host_arch}" 2>/dev/null | awk '/^[[:space:]]*Candidate:/ { print $2; exit }')"
+  if [ -n "${host_cand}" ] && [ "${host_cand}" != "(none)" ] && dpkg --compare-versions "${host_cand}" gt "${host_ver}"; then
+    host_ver="${host_cand}"
+  fi
   base="$(dpkg-query -W -f='${Depends}' "libgcc-s1:${host_arch}" 2>/dev/null | sed -n 's/.*\(gcc-[0-9]*-base\) (= [^)]*).*/\1/p' | head -n 1)"
-  specs+=("libgcc-s1:${target_arch}=${host_ver}")
-  if [ -n "${base}" ]; then specs+=("${base}:${target_arch}=${host_ver}"); fi
+  for arch in $(dpkg --print-foreign-architectures) "${target_arch}"; do
+    if [ -z "${arch}" ] || [ "${arch}" = "${host_arch}" ] || [ -n "${seen[${arch}]:-}" ]; then continue; fi
+    seen["${arch}"]=1
+    if [ "${arch}" != "${target_arch}" ] \
+      && ! grep -q 'install ok installed' <<<"$(dpkg-query -W -f='${Status}' "libgcc-s1:${arch}" 2>/dev/null)"; then
+      continue
+    fi
+    specs+=("libgcc-s1:${arch}=${host_ver}")
+    if [ -n "${base}" ]; then specs+=("${base}:${arch}=${host_ver}"); fi
+  done
+  if [ "${#specs[@]}" -eq 0 ]; then return 0; fi
   apt-get install -y --no-install-recommends "${specs[@]}"
 }
 

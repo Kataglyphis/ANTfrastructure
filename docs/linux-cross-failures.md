@@ -114,7 +114,15 @@ until its 90- or 300-second limit.
 
 **Cause.** The arm64 `resolute-security` index publishes `libgcc-s1` `16-20260322-1ubuntu1.1`. The amd64 index does not, and the host keeps `16-20260322-1ubuntu1`. `Multi-Arch: same` requires equal versions, so apt cannot install the arm64 copy next to the amd64 one.
 
-**Fix.** `cross_pin_foreign_libgcc` in `linux/scripts/01-core/cross-apt.sh` runs before each target install. It pins `libgcc-s1:<arch>` and its `gcc-N-base` to the build host's `libgcc-s1` version, read at run time. A clean container with `apt-get -s` resolves the arm64 set that way, and `libc6` needs no pin. The arm64 target stays on the host's libgcc build until both sides publish the newer one.
+**Fix.** `cross_pin_foreign_libgcc` in `linux/scripts/01-core/cross-apt.sh` pins each installed foreign `libgcc-s1`, and the target's, with its `gcc-N-base`, to the newer of the host's installed and candidate `libgcc-s1`. It runs before each target install, and `install_host_packages` runs it before each host install in a cross build. A pin whose version the foreign index lacks stops the stage with that message. A clean container with `apt-get -s` resolves the arm64 set that way, and `libc6` needs no pin.
+
+### `Breaks: libgcc-s1 (!= …)` in the riscv64 media stage
+
+**Symptom.** The riscv64 media stage stops in the onnxruntime `--step cpu` step with `E: Unable to satisfy dependencies`. The solver reports `libgcc-s1:riscv64 : Breaks: libgcc-s1 (!= 16-20260322-1ubuntu1) but 16-20260322-1ubuntu1.1 is to be installed`. The TVM and host-package steps earlier in the stage print the same conflict.
+
+**Cause.** The media stage's apt update gave the amd64 host `libgcc-s1` `16-20260322-1ubuntu1.1`. The riscv64 copy, installed earlier, stays at `16-20260322-1ubuntu1`, because the riscv64 `resolute-security` index has no `libgcc-s1` yet. `Multi-Arch: same` forbids the pair, so no host install that needs 1.1 can run.
+
+**Fix.** Wait for the riscv64 index to publish the host's version. Check it with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. Once `16-20260322-1ubuntu1.1` shows, the pin above brings the riscv64 copy up before the host install. Until then the pin stops the stage; no script change makes the pair match.
 
 ### `exec format error` on a foreign-arch build
 

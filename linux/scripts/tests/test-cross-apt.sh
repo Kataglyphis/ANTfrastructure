@@ -64,6 +64,7 @@ cat > "${FAKE_BIN}/dpkg" <<'FAKE'
 #!/usr/bin/env bash
 case "${1:-}" in
   --print-foreign-architectures) printf '%s\n' ${FAKE_FOREIGN_ARCHS:-arm64 riscv64 i386} ;;
+  --compare-versions) command -p dpkg "$@"; exit $? ;;
 esac
 exit 0
 FAKE
@@ -459,53 +460,85 @@ t_assert_contains "$(cat "${_ENSURE_DIR}/ubuntu-archive-amd64.sources")" "archiv
 # Multi-Arch: same ties libgcc-s1 across arches; the real pin body runs in a subshell with shadowed tools.
 _PIN_SRC="$(sed -n '/^cross_pin_foreign_libgcc() {/,/^}/p' "${TESTS_DIR}/../01-core/cross-apt.sh")"
 
-# _pin_case HOST_ARCH HOST_VER HOST_DEPENDS TARGET APT_RC: runs the pin, leaves the apt argv in _PIN_LOG and the rc in _PIN_RC.
+# _pin_case TARGET APT_RC: the _H_* env vars describe the host; argv to _PIN_LOG, rc to _PIN_RC.
 _pin_case() {
   _PIN_LOG="${FAKE_DIR}/pin-apt.log"; : > "${_PIN_LOG}"
   _PIN_RC=0
   (
-    _H_ARCH="$1" _H_VER="$2" _H_DEPS="$3" _APT_RC="$5"
-    dpkg() { printf '%s\n' "${_H_ARCH}"; }
+    _APT_RC="$2"
+    _H_VER="${_H_VER-}" _H_CAND="${_H_CAND-}" _H_DEPS="${_H_DEPS-}" _H_FOREIGN="${_H_FOREIGN-}" _H_INSTALLED="${_H_INSTALLED-}"
+    dpkg() {
+      case "$1" in
+        --print-architecture) printf '%s\n' "${_H_ARCH}" ;;
+        --print-foreign-architectures) tr ' ' '\n' <<<"${_H_FOREIGN}" ;;
+        *) command -p dpkg "$@" ;;
+      esac
+    }
     dpkg-query() {
+      local _spec="${!#}"
       case "$*" in
         *Version*) if [ -n "${_H_VER}" ]; then printf '%s' "${_H_VER}"; else return 1; fi ;;
         *Depends*) printf '%s' "${_H_DEPS}" ;;
+        *Status*)
+          case " ${_H_INSTALLED} " in *" ${_spec#libgcc-s1:} "*) printf 'install ok installed' ;; esac ;;
       esac
     }
+    apt-cache() { printf '  Candidate: %s\n' "${_H_CAND:-(none)}"; }
     apt-get() { printf '%s\n' "$*" >> "${_PIN_LOG}"; return "${_APT_RC}"; }
     eval "${_PIN_SRC}"
-    cross_pin_foreign_libgcc "$4"
+    cross_pin_foreign_libgcc "$1"
   ) || _PIN_RC=$?
 }
 
 _GCC_HOST_DEPS="gcc-16-base (= 16-20260322-1ubuntu1), libc6 (>= 2.35)"
 
-t_case "a host-arch target pins nothing"
-_pin_case amd64 16-20260322-1ubuntu1 "${_GCC_HOST_DEPS}" amd64 0
+# The standard host (amd64, libgcc-s1 1ubuntu1 installed and offered); each case overrides only what it tests.
+_std_host() {
+  _H_ARCH=amd64 _H_VER=16-20260322-1ubuntu1 _H_CAND=16-20260322-1ubuntu1 _H_DEPS="${_GCC_HOST_DEPS}" _H_FOREIGN=arm64 _H_INSTALLED=""
+}
+
+t_case "a host-only build with no foreign copy pins nothing"
+_std_host; _H_FOREIGN=amd64 _pin_case amd64 0
 t_assert_eq "" "$(cat "${_PIN_LOG}")" "the build host's own libgcc-s1 needs no pin"
 t_assert_eq "0" "${_PIN_RC}"
 
-t_case "a foreign arch pins libgcc-s1 and its gcc base to the host's version"
-_pin_case amd64 16-20260322-1ubuntu1 "${_GCC_HOST_DEPS}" arm64 0
+t_case "a foreign target pins libgcc-s1 and its gcc base to the host's version"
+_std_host; _pin_case arm64 0
 t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1 gcc-16-base:arm64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
 t_assert_eq "0" "${_PIN_RC}"
 
 t_case "the gcc base name comes from the host's Depends, not from a literal"
-_pin_case amd64 17.0-1ubuntu1 "gcc-17-base (= 17.0-1ubuntu1), libc6 (>= 2.35)" arm64 0
+_std_host; _H_VER=17.0-1ubuntu1 _H_CAND=17.0-1ubuntu1 _H_DEPS="gcc-17-base (= 17.0-1ubuntu1), libc6 (>= 2.35)" _pin_case arm64 0
 t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=17.0-1ubuntu1 gcc-17-base:arm64=17.0-1ubuntu1" "$(cat "${_PIN_LOG}")"
 
 t_case "without a parsable gcc base only libgcc-s1 is pinned"
-_pin_case amd64 16-20260322-1ubuntu1 "libc6 (>= 2.35)" arm64 0
+_std_host; _H_DEPS="libc6 (>= 2.35)" _pin_case arm64 0
 t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
 
 t_case "no host libgcc-s1 means nothing to pin"
-_pin_case amd64 "" "${_GCC_HOST_DEPS}" arm64 0
+_std_host; _H_VER="" _H_CAND="" _pin_case arm64 0
 t_assert_eq "" "$(cat "${_PIN_LOG}")"
 t_assert_eq "0" "${_PIN_RC}"
 
 t_case "a failing pin install fails the pin, so the caller can stop"
-_pin_case amd64 16-20260322-1ubuntu1 "${_GCC_HOST_DEPS}" arm64 100
+_std_host; _pin_case arm64 100
 t_assert_eq "100" "${_PIN_RC}"
+
+t_case "the pin targets the host CANDIDATE when it is newer than the installed copy"
+_std_host; _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN=riscv64 _pin_case riscv64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:riscv64=16-20260322-1ubuntu1.1 gcc-16-base:riscv64=16-20260322-1ubuntu1.1" "$(cat "${_PIN_LOG}")"
+
+t_case "an installed host copy newer than its candidate is never pinned below it"
+_std_host; _H_VER=16-20260322-1ubuntu1.1 _H_CAND=16-20260322-1ubuntu1 _pin_case arm64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1.1 gcc-16-base:arm64=16-20260322-1ubuntu1.1" "$(cat "${_PIN_LOG}")"
+
+t_case "every installed foreign copy follows the host, not only the target"
+_std_host; _H_FOREIGN="arm64 riscv64" _H_INSTALLED=arm64 _pin_case riscv64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1 gcc-16-base:arm64=16-20260322-1ubuntu1 libgcc-s1:riscv64=16-20260322-1ubuntu1 gcc-16-base:riscv64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
+
+t_case "with no target an uninstalled foreign arch is left alone"
+_std_host; _H_FOREIGN="arm64 riscv64" _H_INSTALLED=arm64 _pin_case "" 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1 gcc-16-base:arm64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
 
 t_case "install_target_packages pins the libgcc copy before the batch install"
 _ITP_BODY="$(sed -n '/^install_target_packages() {/,/^}/p' "${TESTS_DIR}/../01-core/cross-apt.sh")"
@@ -513,5 +546,27 @@ _PIN_AT="$(printf '%s\n' "${_ITP_BODY}" | grep -n 'cross_pin_foreign_libgcc' | h
 _BATCH_AT="$(printf '%s\n' "${_ITP_BODY}" | grep -n '_cross_install_target_batch "${pkgs' | head -n 1 | cut -d: -f1)"
 t_assert_ok test -n "${_PIN_AT}"
 t_assert_ok test "${_PIN_AT:-0}" -lt "${_BATCH_AT:-0}"
+
+t_case "install_host_packages pins the installed foreign copies before its host install"
+_IHP_BODY="$(sed -n '/^install_host_packages() {/,/^}/p' "${TESTS_DIR}/../01-core/cross-apt.sh")"
+_PIN_AT="$(printf '%s\n' "${_IHP_BODY}" | grep -n 'cross_pin_foreign_libgcc' | head -n 1 | cut -d: -f1)"
+_HOST_AT="$(printf '%s\n' "${_IHP_BODY}" | grep -n 'apt-get install -y --no-install-recommends "\$@"' | head -n 1 | cut -d: -f1)"
+t_assert_ok test -n "${_PIN_AT}"
+t_assert_ok test "${_PIN_AT:-0}" -lt "${_HOST_AT:-0}"
+
+t_case "a failing pin stops install_host_packages before any host install"
+: > "${FAKE_LOG_DIR}/apt-get.log"
+rc=0
+out="$( (cross_pin_foreign_libgcc() { return 1; }; install_host_packages libfoo-dev) 2>&1 )" || rc=$?
+t_assert_eq "1" "${rc}" "a failed pin must fail the host install"
+t_assert_contains "${out}" "foreign libgcc-s1 pin failed" "the failure must be named"
+t_assert_eq "0" "$(grep -c '^install' "${FAKE_LOG_DIR}/apt-get.log" || true)" "no apt-get install may run after a failed pin"
+
+t_case "a passing pin lets install_host_packages run its host install"
+: > "${FAKE_LOG_DIR}/apt-get.log"
+rc=0
+(cross_pin_foreign_libgcc() { return 0; }; install_host_packages libfoo-dev) >/dev/null 2>&1 || rc=$?
+t_assert_eq "0" "${rc}" "a clean pin must not block the host install"
+t_assert_eq "1" "$(grep -cx 'install -y --no-install-recommends libfoo-dev' "${FAKE_LOG_DIR}/apt-get.log" || true)" "the host install runs exactly once"
 
 t_summary

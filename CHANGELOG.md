@@ -21,6 +21,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-11 — The libgcc pin follows the host candidate, and host installs pin first
+
+- Chain run `20261211-203211-d3031fad` passed base, compiler, sdk and flutter for riscv64, then failed in the media stage. In the onnxruntime `--step cpu` step an apt install conflicted: the amd64 host had `libgcc-s1` `16-20260322-1ubuntu1.1` from the media stage's apt update, and the riscv64 copy stayed at `16-20260322-1ubuntu1`. `Multi-Arch: same` forbids that pair.
+- The pin read only the host's installed version, so a later host install that moved the host copy broke the foreign copies again. It now pins to the newer of installed and candidate, covers every installed foreign copy as well as the target, and `install_host_packages` pins before each host install in a cross build.
+- The riscv64 ports index has no `libgcc-s1` `1.1` yet; arm64 has it. A riscv64 pin therefore fails until ports publishes it, and the stage stops with that message instead of an apt conflict. The riscv64 chain cannot pass before then.
+- Proven here: `test-cross-apt.sh` (122 assertions, with the candidate, foreign-copy and host-install cases). Six pin mutants went red: ignore the candidate, candidate always, target only, pin uninstalled, no host pin, swallowed pin failure.
+- Not proven: a riscv64 media stage after ports publishes the copy, and an arm64 chain under the new pin. Both need a chain run, and a run needs the owner's yes for the disk guard.
+
 ## 2026-12-11 — The cross LLVM configure pins the target's libxml2
 
 - Chain run `20261211-192652-4c60416a` failed at the arm64 `lib/liblldb.so` link: `ld.bfd` refused the build host's x86-64 `libxml2.so`. The real cause was earlier. The arm64 `libxml2-dev` install had failed in apt, so no arm64 copy existed, and `FindLibXml2` fell back to the host's.
