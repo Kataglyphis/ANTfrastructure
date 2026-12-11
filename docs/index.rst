@@ -161,6 +161,7 @@ Common development targets:
    :caption: Linux:
 
    linux-build-basics
+   gcc-header-units
    linux-cross-builds
    artifact-copy-completeness
    vulkan-foreign-arch-sdk
