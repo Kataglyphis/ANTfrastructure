@@ -189,6 +189,18 @@ if cross_build_is_active; then
   # In a meson cross build env CXXFLAGS reach only the build machine, so GCC 16's false -Warray-bounds needs this.
   MESON_SETUP_ARGS+=(-Dwerror=false)
 
+  # Meson's python3 dependency links the build host's native libpython; the target build config fixes that.
+  if command -v cross_target_python_dev_ready >/dev/null 2>&1 && cross_target_python_dev_ready; then
+    libcamera_python_config="/tmp/meson-python-build-config-${cross_triplet}.json"
+    if ! "${UV_RUN_PREFIX[@]}" python3 /opt/scripts/03-media/build/gstreamer/common/gst-python-build-config.py \
+        "${libcamera_python_config}" "${cross_triplet}" \
+        "$(cross_target_python_include_dir)" "$(cross_target_python_library)" "$(cross_target_python_pkgconfig_dir)"; then
+      echo "libcamera: could not write the target Python build config" >&2
+      exit 1
+    fi
+    MESON_SETUP_ARGS+=("-Dpython.build_config=${libcamera_python_config}")
+  fi
+
   # The cross compiler does not reliably search both /usr/include and the multiarch include dir.
   if [ -d /usr/include ]; then
     append_flag_if_missing CPPFLAGS "-idirafter /usr/include"

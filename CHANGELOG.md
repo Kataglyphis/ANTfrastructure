@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-11 — The riscv64 libcamera Python binding links the target libpython
+
+- Chain run `20261211-080637-4483be89` failed in the media stage: meson's `python3` dependency read the build host's sysconfig, so `_libcamera.so` linked `/usr/local/lib/libpython3.15.so`, which is not riscv64 (`ld.lld: incompatible with elf64-littleriscv`).
+- `build-libcamera.sh` passes `-Dpython.build_config` in cross builds, the target config gstreamer already uses (`gst-python-build-config.py`); `Dockerfile.media` mounts that one helper into the libcamera step.
+- Not proved: the libcamera step itself, which only a full chain run reaches.
+
 ## 2026-12-11 — Android SDK installs through the Android CLI
 
 - The pinned cmdline-tools build (`17093898`) runs `sdkmanager` as a launcher for the `android` CLI. `sdkmanager --licenses` now exits zero with a notice that the option is no longer needed, so the old `All SDK package licenses accepted` gate failed all six attempts although the tool had exited zero.
