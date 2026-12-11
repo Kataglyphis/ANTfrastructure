@@ -78,6 +78,24 @@ def flags_key(flags):
     return hashlib.sha256("\0".join(flags).encode("utf-8", "surrogateescape")).hexdigest()[:16]
 
 
+def check_entry(entry):
+    """Validate one header map entry and return its (name, path, kind)."""
+    if not isinstance(entry, dict) or set(entry) != {"name", "path", "kind"}:
+        raise LauncherError(f"header map entry needs exactly name, path and kind: {entry!r}")
+    name, header, kind = entry["name"], entry["path"], entry["kind"]
+    if not isinstance(name, str) or not name:
+        raise LauncherError(f"header map name must be a non-empty string: {name!r}")
+    if kind not in KINDS:
+        raise LauncherError(f"header map kind for {name} must be one of {KINDS}: {kind!r}")
+    if not isinstance(header, str) or not os.path.isabs(header):
+        raise LauncherError(f"header map path for {name} must be absolute: {header!r}")
+    if not os.path.isfile(header):
+        raise LauncherError(f"header map path for {name} does not exist: {header}")
+    if any(char.isspace() for char in header):
+        raise LauncherError(f"header map path for {name} has whitespace: {header}")
+    return name, header, kind
+
+
 def load_header_map(path):
     """Check the header map and return (name, path, kind) tuples in build order."""
     try:
@@ -89,19 +107,7 @@ def load_header_map(path):
         raise LauncherError(f"header map {path} must be a non-empty JSON list")
     headers, seen = [], set()
     for entry in entries:
-        if not isinstance(entry, dict) or set(entry) != {"name", "path", "kind"}:
-            raise LauncherError(f"header map entry needs exactly name, path and kind: {entry!r}")
-        name, header, kind = entry["name"], entry["path"], entry["kind"]
-        if not isinstance(name, str) or not name:
-            raise LauncherError(f"header map name must be a non-empty string: {name!r}")
-        if kind not in KINDS:
-            raise LauncherError(f"header map kind for {name} must be one of {KINDS}: {kind!r}")
-        if not isinstance(header, str) or not os.path.isabs(header):
-            raise LauncherError(f"header map path for {name} must be absolute: {header!r}")
-        if not os.path.isfile(header):
-            raise LauncherError(f"header map path for {name} does not exist: {header}")
-        if any(char.isspace() for char in header):
-            raise LauncherError(f"header map path for {name} has whitespace: {header}")
+        name, header, kind = check_entry(entry)
         if header in seen:
             raise LauncherError(f"header map lists {header} twice")
         seen.add(header)
