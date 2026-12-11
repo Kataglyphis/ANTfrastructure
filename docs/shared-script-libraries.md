@@ -2102,6 +2102,15 @@ also run against the previous implementation and cover candidate ordering,
 forwarding, missing metadata and resolver failures. They do not execute a
 target interpreter or establish target ABI compatibility.
 
+A cross build accepts a libpython only when its ELF machine is the target's.
+The check runs `readelf -h` against `arch_elf_machine_grep_for`.
+
+Cross builds also skip `host:` candidates in `_resolve_first_path`. These are
+the build host's include, libdir and pkg-config paths. Native builds keep them.
+
+`test-cross-python-library-arch.sh` pins both guards. It does not cover a
+libcamera build or a real riscv64 libpython.
+
 ### Windows test fixture companions
 
 `WindowsArchGate.Fixture.psm1` shares architecture-suite binary constructors,

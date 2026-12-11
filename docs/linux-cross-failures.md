@@ -92,6 +92,14 @@ group disappearance instead; `test-run-tests-reaping.sh` bounds its own joins an
 names the stuck case. Under a single CPU this previously held a mutation baseline
 until its 90- or 300-second limit.
 
+### `ld.lld: ... /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`
+
+**Symptom.** The libcamera `_libcamera.so` link names the build host's x86-64 libpython.
+
+**Cause.** The target Python root did not resolve, so the cross helper took the build host's `libpython` as the target library.
+
+**Fix.** The libcamera step pins `PYTHON_CROSS_ACTIVE_ROOT` to `/opt/python-cross/<arch>`, and the helper now rejects a library whose ELF machine is not the target's. A missing target Python fails the step with `libcamera: no target Python under ...` before Meson runs. The mechanism is in [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
+
 ### `exec format error` on a foreign-arch build
 
 **Symptom.** `exec format error`

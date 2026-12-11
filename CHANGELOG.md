@@ -25,7 +25,9 @@
 
 - Chain run `20261211-080637-4483be89` failed in the media stage: meson's `python3` dependency read the build host's sysconfig, so `_libcamera.so` linked `/usr/local/lib/libpython3.15.so`, which is not riscv64 (`ld.lld: incompatible with elf64-littleriscv`).
 - `build-libcamera.sh` passes `-Dpython.build_config` in cross builds, the target config gstreamer already uses (`gst-python-build-config.py`); `Dockerfile.media` mounts that one helper into the libcamera step.
-- Not proved: the libcamera step itself, which only a full chain run reaches.
+- The helper's host fallback let the build host's `libpython` through when the target root did not resolve. `cross_target_python_library` now accepts only a library whose ELF machine is the target's, and cross builds take no include, libdir or pkg-config path from the build host.
+- The libcamera step pins `PYTHON_CROSS_ACTIVE_ROOT` to the target stage and fails before Meson when no target Python is ready. The old exit-0 skip of the Python wheel is a failure now.
+- Proven here: `test-cross-python-library-arch.sh` (six assertions, each guard mutation-checked). Not proven: the libcamera step itself, which only a full chain run reaches. The failing run's empty target root is not reproduced in isolation; the new log line `libcamera: target libpython …` shows the path the next run uses.
 
 ## 2026-12-11 — Android SDK installs through the Android CLI
 

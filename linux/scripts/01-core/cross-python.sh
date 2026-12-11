@@ -124,17 +124,30 @@ cross_target_python_major_minor() {
   host_python_major_minor
 }
 
-# _resolve_first_path <-d|-f> <path>...: prints the first that passes the test.
+# _resolve_first_path <-d|-f> <path>...: prints the first that passes the test; host:<path> counts only outside cross builds.
 _resolve_first_path() {
   local test_flag="${1:--d}"
   shift
   local candidate
   for candidate in "$@"; do
+    case "${candidate}" in
+      host:*) cross_build_is_active && continue; candidate="${candidate#host:}" ;;
+    esac
     [ -n "${candidate}" ] || continue
     # The linter cannot parse a dynamic test operator; it is valid at runtime.
     # shellcheck disable=SC1072,SC1073
     [ "${test_flag}" "${candidate}" ] && { printf '%s' "${candidate}"; return 0; }
   done
+  return 1
+}
+
+# A cross build's libpython must be the target's ELF machine; the build host's x86-64 copy cannot link riscv64.
+_cross_target_python_lib_matches() {
+  local want got
+  cross_build_is_active || return 0
+  want="$(arch_elf_machine_grep_for "$(cross_target_arch)")" || return 1
+  got="$(readelf -h "$1" 2>/dev/null | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p')"
+  if [ -n "${got}" ] && [ "${got}" = "${want}" ]; then return 0; fi
   return 1
 }
 
@@ -144,8 +157,8 @@ cross_target_python_include_dir() {
   python_root="$(cross_target_python_root "$@" 2>/dev/null || true)"
   _resolve_first_path -d \
     "${python_root:+${python_root}/include/python${python_mm}}" \
-    "/usr/local/include/python${python_mm}" \
-    "/usr/include/python${python_mm}"
+    "host:/usr/local/include/python${python_mm}" \
+    "host:/usr/include/python${python_mm}"
 }
 
 # The caller owns these locals so nested path probes cannot overwrite its parent scope.
@@ -161,10 +174,10 @@ cross_target_python_arch_include_dir() {
   _resolve_first_path -d \
     "${python_root:+${python_root}/include/${triplet}/python${python_mm}}" \
     "${python_root:+${python_root}/include/python${python_mm}}" \
-    "/usr/local/include/${triplet}/python${python_mm}" \
+    "host:/usr/local/include/${triplet}/python${python_mm}" \
     "/usr/include/${triplet}/python${python_mm}" \
-    "/usr/local/include/python${python_mm}" \
-    "/usr/include/python${python_mm}"
+    "host:/usr/local/include/python${python_mm}" \
+    "host:/usr/include/python${python_mm}"
 }
 
 _cross_target_python_lib_subdir() {
@@ -175,17 +188,17 @@ _cross_target_python_lib_subdir() {
   triplet="$(cross_target_triplet 2>/dev/null || true)"
   _resolve_first_path -d \
     "${python_root:+${python_root}/lib${suffix}}" \
-    "/usr/local/lib${suffix}" \
+    "host:/usr/local/lib${suffix}" \
     "/usr/lib/${triplet}${suffix}" \
-    "/usr/lib${suffix}"
+    "host:/usr/lib${suffix}"
 }
 
 cross_target_python_libdir() { _cross_target_python_lib_subdir '' "$@"; }
 
 cross_target_python_library() {
-  local python_mm triplet python_root
+  local python_mm triplet python_root candidate
   _cross_target_python_build_context "$@" || return 1
-  _resolve_first_path -f \
+  for candidate in \
     "${python_root:+${python_root}/lib/libpython${python_mm}.so}" \
     "${python_root:+${python_root}/lib/libpython${python_mm}.so.1.0}" \
     "/usr/local/lib/libpython${python_mm}.so" \
@@ -193,7 +206,13 @@ cross_target_python_library() {
     "/usr/lib/${triplet}/libpython${python_mm}.so" \
     "/usr/lib/${triplet}/libpython${python_mm}.so.1.0" \
     "/usr/lib/libpython${python_mm}.so" \
-    "/usr/lib/libpython${python_mm}.so.1.0"
+    "/usr/lib/libpython${python_mm}.so.1.0"; do
+    [ -n "${candidate}" ] && [ -f "${candidate}" ] || continue
+    _cross_target_python_lib_matches "${candidate}" || continue
+    printf '%s' "${candidate}"
+    return 0
+  done
+  return 1
 }
 
 cross_target_python_pkgconfig_dir() { _cross_target_python_lib_subdir /pkgconfig "$@"; }
