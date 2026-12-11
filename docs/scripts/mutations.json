@@ -74210,8 +74210,8 @@
  {
   "id": "runtime-smoke.soname-multiarch-read-once",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": " /opt/acl/lib | sort -u); do",
-  "replace": " /opt/acl/lib); do",
+  "find": "done | sort -u); do",
+  "replace": "done); do",
   "test": "bash linux/scripts/tests/test-soname-precedence.sh",
   "why": "where multiarch is lib itself, the same sonames would be counted twice"
  },

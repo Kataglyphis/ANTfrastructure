@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-11 — Our GCC runtime wins the loader on arm64 (000-gcc.conf)
+
+- `configure-runtime.sh` wrote `gcc.conf`. On arm64 that sorts after the distro's `aarch64-linux-gnu.conf`, so the distro's `libgcc_s` and `libstdc++` could win the ld.so lookup. It now writes `000-gcc.conf`. A stale `gcc.conf` left in an older image only repeats the same dirs, and it sorts behind the 000 file. On amd64 the distro's `x86_64-linux-gnu.conf` already sorts after it.
+- The SONAME probe (SHIPPED-TRUTH D) read no GCC dir. It also walked its trees in one `readlink -f` call, and this host's `readlink` (uutils coreutils 0.10.0) stops at the first missing path, so every tree after an absent one went unread. Each path now gets its own call. Whether the image's `readlink` behaves the same was not checked.
+- Proven: `test-soname-precedence.sh` gives a sandboxed distro `libstdc++` winner a BAD verdict, with an absent tree before the GCC dir. The `000-` test lists `gcc`. Mutants that revert the name, drop the probe dirs or go back to one `readlink` call each go red.
+- Not proven: an arm64 or riscv64 image with the new conf and probe. No image was built.
+
 ## 2026-12-11 — The libgcc pin follows the host candidate, and host installs pin first
 
 - Chain run `20261211-203211-d3031fad` passed base, compiler, sdk and flutter for riscv64, then failed in the media stage. In the onnxruntime `--step cpu` step an apt install conflicted: the amd64 host had `libgcc-s1` `16-20260322-1ubuntu1.1` from the media stage's apt update, and the riscv64 copy stayed at `16-20260322-1ubuntu1`. `Multi-Arch: same` forbids that pair.
