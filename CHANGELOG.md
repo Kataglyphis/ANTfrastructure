@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-11 — The cross LLVM configure pins the target's libxml2
+
+- Chain run `20261211-192652-4c60416a` failed in the compiler stage. The arm64 `lib/liblldb.so` link named the build host's x86-64 `libxml2.so`, and `ld.bfd` refused it. The install that followed failed on `libLLVMTableGen.a`, a downstream effect.
+- `_llvm_cross_libxml2_cmake_args` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy, and dies when that copy is missing. The cross setup passes it into the superset argv.
+- Not explained: an earlier run of the same target linked without an error. Its successful link commands are not in the log, because ninja prints a command only on failure. Its configure logs show the same x86-64 copy.
+- Proven here: `test-llvm-cross-stanza.sh` (69 assertions; the four libxml2 mutants went red). Not proven: the arm64 link, which the next chain run reaches.
+
 ## 2026-12-11 — The riscv64 libcamera Python binding links the target libpython
 
 - Chain run `20261211-080637-4483be89` failed in the media stage: `_libcamera.so` linked `/usr/local/lib/libpython3.15.so`, which is not riscv64 (`ld.lld: incompatible with elf64-littleriscv`).

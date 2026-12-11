@@ -199,6 +199,15 @@ _llvm_cross_superset_cmake_args() {
   )
 }
 
+# FindLibXml2 can pick the build host's x86-64 copy, which lldb then fails to link; pin the target's.
+_llvm_cross_libxml2_cmake_args() {
+  local -n _lx_args="$1"
+  local triplet="$2" root="${CMAKE_SYSROOT:-/}" lib
+  lib="${root%/}/usr/lib/${triplet}/libxml2.so"
+  [ -f "${lib}" ] || die "no target libxml2 at ${lib}; the cross LLVM build needs libxml2-dev for ${triplet}"
+  _lx_args+=("-DLIBXML2_LIBRARY=${lib}" "-DLIBXML2_INCLUDE_DIR=${root%/}/usr/include/libxml2")
+}
+
 # ${!envvar:-}, not ${!envvar}: an unset var is a legitimate state here.
 _llvm_cross_resolve_tool() {
   local -n _rt1="$1"
@@ -388,6 +397,7 @@ _llvm_cross_setup_and_build() {
     local -a superset_args=()
     _llvm_cross_superset_cmake_args superset_args \
       "${build_cc}" "${build_cxx}" "${_xc_launcher}" "${native_tool_dir}"
+    _llvm_cross_libxml2_cmake_args superset_args "${triplet}"
 
     _llvm_cross_cmake_configure "${state_name}" "${clang_triple}" \
       extra_cmake_args linker_flag_args superset_args

@@ -100,6 +100,14 @@ until its 90- or 300-second limit.
 
 **Fix.** The libcamera step puts the target Python's pkg-config dir first in that list. It also pins `PYTHON_CROSS_ACTIVE_ROOT` and fails before Meson when no target Python is ready. The mechanism is in [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
 
+### `libxml2.so: error adding symbols: file in wrong format` in the arm64 LLVM link
+
+**Symptom.** The arm64 cross LLVM build fails at `lib/liblldb.so`. The install step then reports `file INSTALL cannot find` for `libLLVMTableGen.a`, and the stage ends with `Target LLVM CMake package missing after install for arm64`.
+
+**Cause.** The arm64 link line names the build host's x86-64 `libxml2.so`, which `FindLibXml2` had picked.
+
+**Fix.** `_llvm_cross_libxml2_cmake_args` in `linux/scripts/02-toolchain/llvm-cross.sh` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy. CMake keeps a pre-set `LIBXML2_LIBRARY` and skips its search. A missing target copy stops the build.
+
 ### `exec format error` on a foreign-arch build
 
 **Symptom.** `exec format error`
