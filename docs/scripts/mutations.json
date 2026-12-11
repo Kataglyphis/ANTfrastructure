@@ -14348,6 +14348,14 @@
   "why": "a bare sccache launcher fails every compile once its server is gone (BeschleunigerBallett run 37509585546)"
  },
  {
+  "id": "sccache.cmake-gnu-keeps-sccache",
+  "target": "cmake/Cache.cmake",
+  "find": "  # 2. Determine allowed backends\n",
+  "replace": "  if(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\")\n    set(COMPILER_CACHE \"ccache\" CACHE STRING \"\" FORCE)\n  endif()\n\n  # 2. Determine allowed backends\n",
+  "test": "bash linux/scripts/tests/test-cmake-cache-launcher.sh",
+  "why": "GNU compilers use sccache too (owner decision 2026-12-10); a ccache override for GNU must fail the GNU case"
+ },
+ {
   "id": "stage-graph.deepstream-default-on",
   "target": "linux/scripts/01-core/stage-defs.sh",
   "find": ": \"${ENABLE_TENSORRT:=true}\" \"${ENABLE_DEEPSTREAM:=true}\" ;;",
@@ -59864,8 +59872,8 @@
  {
   "id": "compiler-llvm-tools.media-lane-fake-uds-chain",
   "target": "linux/scripts/tests/test-sccache-s3-level.sh",
-  "find": "SCCACHE_SERVER_UDS=\"${WORK}/no.sock\" env -u SCCACHE_MULTILEVEL_CHAIN bash -c",
-  "replace": "SCCACHE_SERVER_UDS=\"${WORK}/no.sock\" bash -c",
+  "find": "SCCACHE_SERVER_UDS=\"$1\" env -u SCCACHE_MULTILEVEL_CHAIN bash -c",
+  "replace": "SCCACHE_SERVER_UDS=\"$1\" bash -c",
   "test": "bash linux/scripts/tests/test-sccache-s3-level-environment.sh",
   "why": "The original fake startup/fallback assertions must pass under an explicitly inherited cache chain. This does not configure a real compiler server or prove S3 uploads."
  },
@@ -72961,8 +72969,8 @@
  },
  {
   "id": "lib.probe-s3-secret-gates-the-run-form",
-  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
-  "find": "if [ -e \"${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}\" ]; then",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "if [ -n \"${SCCACHE_S3_SECRET_FILE:-}\" ] || [ -e /run/secrets/sccache_s3 ] || [ ! -e \"${host}\" ]; then",
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-cache-readiness.sh",
   "why": "a RUN with the secret mounted must start its server with the S3 level, or the verdict never sees a dead one"
@@ -76259,5 +76267,13 @@
   "test": "bash linux/scripts/tests/test-fuzztest-run.sh",
   "why": "A caller that sets its own reproducer directory must find the finding there.",
   "timeout": 45
+ },
+ {
+  "id": "python-types.persistent-uv-cache",
+  "target": "linux/scripts/tests/test-python-types.sh",
+  "find": "export UV_CACHE_DIR=\"${UV_CACHE_DIR:-${HOME:-/tmp}/.cache/kataglyphis/python-types-uv}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The suite keeps its own persistent uv cache, so a mutation run with an empty XDG cache does not re-download the quality environment."
  }
 ]

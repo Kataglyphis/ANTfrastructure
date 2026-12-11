@@ -1,0 +1,74 @@
+# sccache standard
+
+Every host that compiles with sccache runs the same two levels. Use this page to set up a new host and to check an existing one. The mechanisms are documented on the pages listed at the end.
+
+## The two levels
+
+Level 0 is the host's own cache. On Linux it is a disk directory. On Windows it is the host's dufs WebDAV server.
+
+Level 1 is the shared S3 bucket that every host uses. A hit there is a compile another host already ran.
+
+A host with level 0 but no level 1 is not configured. The probe and the Windows host check both report it.
+
+Every compiler uses sccache, GCC included.
+
+## Per-host checklist
+
+| Host | Level 0 | Level 1 | Install | Verify |
+|---|---|---|---|---|
+| Linux amd64 | `SCCACHE_DIR`, default `/var/cache/sccache` | key file from `set-sccache-s3-level.sh` | `linux/host-config/install-sccache.sh` | `probe-sccache.sh` prints `S3 level: ok` |
+| Linux arm64 | as amd64 | as amd64 | as amd64; the aarch64 release is pinned too | as amd64 |
+| Linux riscv64 | as amd64 | as amd64 | as amd64; the riscv64 release is pinned too | as amd64 |
+| Windows amd64 | dufs WebDAV server, port 5000 | `Set-SccacheS3Level.ps1` | `Install-NewHost.ps1` | `Test-HostSetup.ps1` reports the level reachable |
+| Build containers | the cache mount | the host's key file, as a BuildKit secret | the image | the RUN log prints `sccache-s3-check| ok` |
+
+Windows on Arm is not covered by this page yet.
+
+## Set up a Linux host
+
+One command runs steps 1 to 5 and stops at the first failure: `bash linux/host-config/init-sccache.sh --endpoint <url> --access-key-id <id>`. Without a key file yet it needs both flags; with one it needs neither. `--dry-run` prints the plan first. The steps below are what it runs.
+
+1. Install the pinned sccache with `linux/host-config/install-sccache.sh`. It verifies the release against the SHA256 in `linux/scripts/01-core/versions.env`.
+2. Point `SCCACHE_DIR` at persistent storage. A cache under `/tmp` is lost at the next reboot.
+3. Store the key with `linux/host-config/set-sccache-s3-level.sh --endpoint <url> --access-key-id <id>`. The script asks for the secret without echo. It checks the key against the bucket and writes `~/.config/kataglyphis/sccache-s3.env` with mode 600.
+4. Stop a server that started before step 3 with `sccache --stop-server`. A running server keeps the levels it started with.
+5. Run `PROBE_STRICT=1 bash linux/scripts/02-toolchain/probe-sccache.sh`. It must print `S3 level: ok`.
+6. Build the same tree twice in the same build directory. The second pass must hit nearly every compile. Zero hits means the setup failed.
+
+## Set up a Windows host
+
+1. Run `windows\scripts\host\Install-NewHost.ps1`. It sets up the dufs server that serves level 0.
+2. Store the key with `windows\scripts\host\Set-SccacheS3Level.ps1 -Endpoint <url> -AccessKeyId <id>`. Use `-ReportOnly` to see what is stored and `-Clear` to remove it.
+3. Open a new shell, then run `windows\scripts\host\Test-HostSetup.ps1`. The S3 line must read PASS, not WARN.
+
+## Best practices
+
+- Keep the build directory the same between runs. The cache key includes the path, so a new path misses nearly every compile.
+- Keep the key out of the build's environment. The sccache server receives it when it starts. Scripts must not export it.
+- Drain before a RUN or a container exits, with `bash linux/scripts/01-core/sccache-s3-level.sh drain`. The drain waits for the uploads that the server still holds.
+- Store the key only with the two scripts above. They refuse a secret that holds whitespace and accept piped input.
+- Install the pinned release, not the distro package. The distro build lacks `SCCACHE_BASEDIRS`, so lanes stop sharing their cache.
+
+## Traps
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `S3 level: fail the server reports no per-level stats (no multi-level chain)` | The server started without level 1, because the bucket refused a connection at that moment. | Check the route to the bucket, stop the server, and run the probe again. |
+| `S3 level: not configured, disk only` | There is no key file and no mount. | Store the key, as in step 3 above. |
+| `GNU GCC is used, using ccache instead of sccache.` | The repo's pin of ANTfrastructure predates the rule that GNU compilers use sccache too. | Bump the `third_party/ANTfrastructure` pin in that repo. |
+| A server that started before the key was stored | It keeps running without level 1. | Run `sccache --stop-server`. |
+| `S3 level: fail` with no level 1, right after `sccache --stop-server`, while the bucket answers | The socket file the stopped server left behind looked like a running server, so the start skipped level 1. Fixed in `sccache-s3-level.sh` by hub #703. | Use the fixed hub, stop the server, and run the probe again. |
+| `this server cannot chain levels (no SCCACHE_SERVER_UDS)` in the log, or a build that talks to the default TCP port 4226 | `SCCACHE_SERVER_UDS` was exported inside a `$(...)` subshell, which cannot export to the build's shell. | Call `compiler_cache_launcher_env` in the shell that runs the compiles, before any `$(compiler_cache_launcher)`. The mechanism: [build-cache-tiers](build-cache-tiers.md#the-server-address-must-be-exported-where-the-compiles-run). |
+
+## Known gaps
+
+- Windows on Arm has no entry in this page yet.
+- An image built before the pin was raised carries an older sccache. Rebuild the image to get the pinned release.
+- The probe was checked against the live bucket on the build host only. A live check from every other host is still open.
+
+## Where each mechanism is documented
+
+- [`build-cache-tiers.md`](build-cache-tiers.md#the-shared-s3-level): how the Linux level reaches a build.
+- [`linux-host-setup.md`](linux-host-setup.md#b9-the-shared-s3-level-for-sccache): the Linux host steps in full.
+- [`windows-build-resources.md`](windows-build-resources.md#two-cache-levels): the Windows levels and the upload drain.
+- [`linux/sccache-s3/README.md`](../linux/sccache-s3/README.md): the runbook for the bucket's server.

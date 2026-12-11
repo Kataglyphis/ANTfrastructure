@@ -74,7 +74,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **9521 entries** over **1155 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **9523 entries** over **1155 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.

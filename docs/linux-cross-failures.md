@@ -2120,3 +2120,11 @@ The hub's `crlf-guard` gate fails a tracked shell script whose working-tree byte
 ### Emoji draw as empty boxes on a self-hosted Flutter web app
 
 **Symptom.** Emoji and symbols draw as boxes; the console says `Connecting to 'https://fonts.gstatic.com/s/notocoloremoji/...' violates ... "connect-src 'self' blob:"`. **Cause.** `--no-web-resources-cdn` does not cover the engine's fallback fonts, which it fetches from fonts.gstatic.com. **Fix.** Serve them from the site ([`linux/webserver/README.md`](../linux/webserver/README.md#fallback-fonts-from-the-site)).
+
+### `env: 'vpython3': No such file or directory` in the riscv64 engine checkout
+
+**Symptom.** The riscv64 flutter stage fails in `re_checkout` on a rebuild, after an earlier run got as far as gn.
+
+**Cause.** The first gclient sync sets `core.hooksPath` to `engine/src/flutter/tools/githooks` in the cached checkout. Its `post-checkout` runs `vpython3` before `re_depot_tools` puts depot_tools on `PATH`.
+
+**Fix.** `re_checkout` runs its checkout with `core.hooksPath=/dev/null`. The regression case is `re_checkout lands on the commit when a cached checkout carries a hooksPath` in `linux/scripts/tests/test-riscv64-flutter-engine.sh`.

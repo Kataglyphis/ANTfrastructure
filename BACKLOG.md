@@ -1,6 +1,16 @@
 # Backlog — image gaps
 
-Earlier dated notes (2026-09-17 to 2026-12-02) are archived in [docs/backlog-archive-2026-12-02.md](docs/backlog-archive-2026-12-02.md).
+Earlier dated notes (2026-10-23 to 2026-12-02) are archived in [docs/backlog-archive-2026-12-02.md](docs/backlog-archive-2026-12-02.md).
+
+Every known gap in the images this hub publishes (`:latest`, `:winamd64`, the
+`:winarm64` bundle) that a consumer lane hits or works around. The refactoring
+registers stay in [`docs/refactoring-backlog.md`](docs/refactoring-backlog.md).
+The CON1–CON6 prefix history is in
+[`…-archive-2026-09-17.md`](docs/refactoring-backlog-archive-2026-09-17.md).
+
+Earlier Windows and GPU measurements remain dated evidence in their individual entries.
+Decisions and checked closures live in [`docs/image-decisions.md`](docs/image-decisions.md).
+**Re-derive before acting; source completion, image publication and device execution are separate.**
 
 ## Protocol
 
@@ -460,6 +470,8 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       `dc8ba245`, 2026-10-18). Left: AccelerANTgine's `kataglyphis_inference` wheels, the
       same closure through auditwheel.
 
+      Done when those wheels install and import on the Pi's Debian 13 and in the clean-host job.
+
 - [ ] **CON101 — the dartdoc guide renderer's parser comes from the image** [S, ★★]. Since
       2026-10-19 `dartdoc_build_prepare_python_env` (`linux/scripts/lib/dartdoc-build.sh`) uses
       `python3` when it imports `markdown-it-py` at the version `dartdoc-guides.requirements.txt`
@@ -492,8 +504,6 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       the constants (`do_constant_folding=True`) to other bits. Next: record the image digest and `lscpu` in the release
       log, then export twice on one digest on two CPUs.
 
-      Done when those wheels install and import on the Pi's Debian 13 and in the clean-host job.
-
 - [ ] **CON126 — every hub pipeline runs at the host's parallelism, never one step at a time** [L, ★★★].
       Owner directive 2026-10-20: "alles innerhalb von ANTfrastructure massiv parallel (soviel wie
       möglich)". Measured on that day's 3-arch `:latest` rebuild: the cross stages already run two
@@ -511,6 +521,77 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       arm64 1150–1265 s) runs before the wrapper build although neither reads the other, so the two
       can overlap and the push wait for both.
 
+      **Survey 2026-10-21** (serial spot → cost → fix, in payoff order; the serial path stays behind
+      a switch in each):
+      1. Runtime lane: each wrapper push blocks its arch (~1.2 h/arch, above) → a FIFO background
+         pusher; the index waits for it (`RUNTIME_ASYNC_PUSH`, 0 = inline).
+      2. Runtime lane: content gates and smokes run one arch at a time, after every push (two 30 GB
+         rootfs exports per content gate, ~100 container runs per smoke, mostly under QEMU;
+         unmeasured) → all arches at once while the pushes stream (`RUNTIME_GATE_JOBS`, 1 = in turn).
+      3. `run-tests.sh`: 227 suites in turn, 25+ min in `:latest` on 32 cores → N at a time,
+         output printed per suite in order (`RUN_TESTS_JOBS`, 1 = in turn). Feeds preflight and CI.
+      4. `lint-shell.sh`: one shellcheck per file, two passes over 545 files (~105 s) → `xargs -P`.
+      5. `preflight.sh`: 39 slugs in turn (secret scan ~170 s alone) → read-only slugs side by side,
+         tree-writing ones (cmake-format's venv) first and alone (`PREFLIGHT_JOBS`, 1 = in turn).
+      6. Mutation gate: mirrors copied one at a time before any shard starts, entries dealt
+         round-robin, pre-push at `--jobs 4` → copies in parallel, a shared work queue, the gate's
+         default in the hook.
+      7. Windows tests: `Invoke-Tests.ps1` runs 179 files in turn (305-404 s in CI);
+         `Invoke-Lint.ps1` analyses 379 files in turn (68-134 s) → process shards with summed
+         results (the 797-test floor holds), `ForEach-Object -Parallel` for the analyzer.
+      8. Windows chain: variants run one after another, each ending in `final-push` (amd64
+         2700-4950 s; four push-only runs on 2026-10-17 took ~2.6 h in turn) → the push leaves the
+         next variant's critical path. `-ConcurrentAux` (litert ‖ tvm, ~960 s/chain) exists but
+         never ran; litert and tvm need nothing from media-core, hailo and genai nothing from
+         ffmpeg/opencv (Dockerfile work, re-keys the media phase).
+      9. Runtime lane builds in turn: after 1 the lane's floor is the first build plus the summed
+         upload, so parallel wrapper builds pay only where builds outlast uploads; they need a
+         `BUILD_MEM_DIVISOR` in the package/torch compile steps (hailo) and a disk gate that sizes
+         the concurrency (120 GB each) instead of refusing.
+      10. Cross stages join every arch between stages, so a fast arch idles until the slowest one
+          has pushed (PAR5: hours at media) → CON169.
+      11. Docs: Sphinx without `-j`, the sidebar check one page × viewport at a time, the site link
+          gate and the dartdoc nav rewrite one page at a time; `run-lint-gates.sh` runs gitleaks per
+          top-level entry in turn.
+
+      **Status 2026-10-21** (each knob `1`/`0` restores the serial path):
+      1. Done, 31887ce1: a FIFO background pusher per lane (`RUNTIME_ASYNC_PUSH`); the manifest
+         waits for it. Proved against a throwaway local registry, both paths and a failing push.
+      2. Done, 31887ce1: content gates and smokes run every arch at once (`RUNTIME_GATE_JOBS`),
+         beside the pushes. 93cf530c: the wrapper-smoke gate runs beside the wrapper build
+         (`RUNTIME_SMOKE_OVERLAP`); the push waits for both.
+      3.–5. Done, 84b4870a: `run-tests.sh` 754 → ~106 s, `preflight.sh` without mutations
+         1125 → 123 s, `lint-shell.sh` 77 → 14 s in `:latest` on 32 cores (`RUN_TESTS_JOBS`,
+         `PREFLIGHT_JOBS`, `LINT_SHELL_JOBS`). 2ffd3f2c: the suites prove overlap by a rendezvous
+         (`tests/meet.sh`); wall-time comparisons and a queue race went red in 5 of 13 side-by-side
+         runs, the new ones in none of 5. Once, unexplained: `test-smoke-arch-parity.sh`
+         (`FAILURES=1`, not reproduced in 10 runs or 32 copies at once).
+      6. Done, f73b8335: one work queue, mirrors copied inside the pool, default every CPU capped by
+         temp space; the hook takes it.
+      7. Done, 14867ace: one `pwsh` per test file (317 → 65 s, 2097 tests) and child processes for
+         PSScriptAnalyzer, which is not runspace-safe (50 → 32 s).
+      11. Sidebar check done, b8b4b376 (`CHECK_DOCS_SIDEBARS_JOBS`, 4 Chromes: 66 → 18 s). 2026-11-03: the
+          site link gate parses in a process pool (`SITE_LINK_JOBS`) and `run-lint-gates.sh` runs gitleaks per
+          entry side by side (`LINT_GATES_SECRET_JOBS`, 27 entries: 27 → 5 s). 2026-12-07: Sphinx `-j auto` in both
+          docs builds (hub 67.6 → 58.3 s; Exhale and Breathe declare themselves parallel safe, `-W` fails one that
+          does not) and the dartdoc nav rewrite in forked processes (`DARTDOC_GUIDES_JOBS`, 6002 pages 2.20 → 1.12 s).
+          Open: the first AccelerANTgine or BeschleunigerBallett docs run with Exhale under `-j auto`.
+      Open: 8 (in source, opt-in: `Invoke-BkVariantChain.ps1 -ConcurrentPush`, proved with fake builds only; the next multi-variant chain must show `final` and its gates as
+      cache hits in the push child's log, and `-ConcurrentAux` still never ran),
+      9 (in source 2026-12-07, opt-in: `RUNTIME_BUILD_JOBS=N`; the runtime disk gate sizes it, one more
+      `CROSS_DISK_GUARD_GB` per build past the first, and wrapper builds get `BUILD_MEM_DIVISOR`. Open: a 3-arch run
+      with `RUNTIME_BUILD_JOBS=3` that logs `wrapper build(s) at once` above 1, two arches' `RUN` lines interleaved,
+      no OOM in hailort, and a wall clock that says whether builds outlast uploads enough to make it the default). 10 is in source, opt-in: CON169. **Shown by the 3-arch runtime run of
+      2026-11-06** (default, run 20261106-180139): `[runtime-push] arch=amd64 start` at 18:35 UTC before arm64's
+      `step=base` and the `[smoke arm64]` lines, `[runtime-push] arch=amd64 done` after them (two attempts, the
+      first lost its connection after 33 min), `queue drained: 3 push(es), waited 511s`, and both gates
+      `3 arch(es), 3 at a time`. The proof asked for: `[runtime-push] arch=amd64
+      start` before arm64's `step=base` and `RUN` lines, `[runtime-push] arch=amd64 done` after
+      them, `[runtime-push] queue drained: 3 push(es), waited N s` (the residual upload),
+      `[runtime-gates] … 3 arch(es), 3 at a time`, `[smoke <arch>]` lines among the wrapper
+      build's and `step=smoke-wait`, and a wall clock down by about the summed upload plus
+      min(smoke, wrapper) per arch. Tick 1–2 on that run.
+
 - [ ] **CON139 — a failed arch re-runs alone; prove it on the build host** [M, ★★★].
       In source since 2026-10-26 ([`linux-cross-builds.md` § A failed arch re-runs alone](docs/linux-cross-builds.md#a-failed-arch-re-runs-alone)):
       each wrapper carries `org.kataglyphis.build-key`, and a published child whose key matches joins the
@@ -519,22 +600,6 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       follow-up `--target-arches riscv64 --from-stage runtime` logs `[runtime-reuse] amd64: reusing …` and
       the same for arm64, builds riscv64 only, gates all three, and publishes a 3-child `:latest` that
       passes freshness.
-
-      Windows 4–6 are proved: the `:winamd64-rocm` published 2026-10-09 (hub c0969e22, `32c7cc51…`)
-      built MIGraphX 2.18.0, the EP and `ggml-hip` in BuildKit. Its smoke gate passed 265 assertions, 1
-      skipped, with eleven rocm-checks and `torch 2.14.1+rocm10.1.0`, HIP 7.16.26385. **The overlay is gone and
-      proved** (CHANGELOG 2026-10-12). Hub c5466f58's rocm chain built every stage without it: MIGraphX with the
-      EP, `ggml-hip` (gfx1201 and gfx1200), and torch 2.14.1+rocm10.1.0 with HIP 7.16.26385. Smoke: 265 passed,
-      0 failed, 1 skipped, and all eleven rocm-checks passed (`kernel compiled for gfx1201`). Only the GPU
-      runs below are left on Windows for that historical source generation.
-      The subsequent [zero-pad MaxPool source correction](docs/windows-rocm.md#explicit-zero-padding-before-maxpool)
-      has a real seven-case upstream C++ proof and local Windows patch/wiring tests.
-      A corrected Windows producer and AMD inference are still pending; the Linux
-      packaged dependency needs a coordinated source-build correction too.
-      **Both, on a real GPU (RX 9070 XT, gfx1201):** a MIGraphX EP session, torch HIP, and a small model on
-      ggml-hip against its CPU result. With no bundled runtime a bare Windows host's loader takes Adrenalin's
-      System32 `amdhip64_7.dll` before TheRock's (llama.cpp#26929): prove it serves TheRock 10.1's hipBLAS, or
-      re-bundle TheRock's three runtime DLLs and the byte-identity check that went with them.
 
 - [ ] **CON150 — the uncaught `postMessage` TypeError on jonasheinle.de's landingPage and error404** [S, ★★].
       Found 2026-10-21, when jotrockenmitlocken 1.4.1 went to main: the live check saw one
@@ -1255,157 +1320,6 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       row `auditwheel` checks both versions and runs both CLIs. Left: the next chain's `OK auditwheel`, then an
       OrchestrANT bundle build that repairs its wheel (platform tag and grafted libraries).
 
-      **Isolated-worker clock follow-up 2026-11-20:** the shared C supervisor preserves clock errors
-      before launch and during supervision, including `EIO` when failure leaves errno zero. Five real
-      clock/timeout cases pass under GCC 16.2 `-O3 -Werror`; all seven new guard mutations are caught.
-      Consumer mirror updates, complete source qualification and helper-bearing finished packages remain open.
-      The shared release driver also prepares separate optional workspace and CLI JSON streams, retaining
-      both original builds and alias boundaries. Strict helper staging, the actual new release and consumer
-      integration remain open; protocol fixtures are not a finished-package or Root-FFI proof.
-
-
-**Step 2 landed on every consumer's develop 2026-11-25** (owner: hub helper first, ask before each consumer
-      commit). The hub helpers gained `reuse_existing` (Rust d65f00cb, Python fbf3f6d0). OxidANT 02f7c97 and
-      AccelerANTgine 783eff5 pass detector parity on an RX 9070 XT; OrchestrANT ca227f1 (+ ruff fix bd78587)
-      runs MIGraphX operators and matches the CPU tensors within 9.3e-4, detector parity still open (CON224).
-      OmniAccelerANT 74e3fde registers through OxidANT 02f7c97 and needed hub 35f6c889/ccc834c4
-      (`bundle-loader.sh --gcc-unwinder`): Flutter's exported `_Unwind_*` ended ROCm's internal
-      `filesystem_error` in `std::terminate`. A release bundle then passed `profile-gpu-candidate.sh` on the card.
-      Still open: Omni's packaged TAR/DEB/AppImage on the card (local packaging lacked libwayland inventory rows).
-      Omni's docs job no longer waits on Flutter: `:latest` runs 3.50.1 since 2026-11-27.
-
-**Native packaging source follow-up 2026-11-11:** AccelerANTgine's prepared CPack source selects the CPU core
-      and separate image plugin, preserves its full license tree and requires the shared plugin-safe AppImage
-      patcher. The actual install/proof blocks pass fixture and mutation checks. The prepared finished-package
-      verifier now checks the plugin, full license tree and executable HIP companions in all three formats;
-      source fixtures do not establish an actual DEB/TAR/AppImage or packaged detector proof.
-      Prepared native profile checks now require the shared `migraphx-plugin` choice and actual `MIGraphX`
-      operators in both complete runs; old helper refusal precedes evidence/extraction. A real source CPU
-      DEIM repeat passed, but the GPU attempt timed out with empty results. Its surviving container was
-      stopped and retained. Shared owned-container cleanup now passes real killed-starter controls for
-      removal and retained/PID0 state, plus raw success/failure checks; actual packaged GPU parity remains open.
-      **Rust source follow-up:** the exact shared Rust policy and prepared OxidANT V2 adapter replace the
-      legacy provider/options. The pinned crate sources match both Cargo.lock checksums. Fake policy
-      tests and an API24 typecheck of the actual adapter/provider modules pass; this is not the
-      complete locked consumer graph. The actual locked inference crate now builds, compiles its test
-      targets, passes Clippy with warnings denied and executes all 65 CPU tests without ignored or
-      filtered cases. The prepared Linux Cargo integration now replaces the in-process HIP child with
-      the shared C/Rust transport and an OUT_DIR-built native executable. A separate exact-source run
-      executes79 library and6 build-output cases;14 integration cases pass with the pinned model required,
-      including real ORT/tract CPU inference and XNNPACK. Its earlier model-free green skipped bodies
-      and is not runtime acceptance. All 14 workspace members and 3 vendored path dependencies build;
-      all-target Clippy and formatting pass. The preserved 11 November complete canonical workspace replay
-      passes 912 cases across 64 summaries, with zero failed, ignored or filtered cases. It includes
-      40 headless and 43 root ABI/compiler cases, required CPU models, GenAI, GTK, GStreamer, lavapipe
-      and post-test ORT/tract/XNNPACK photograph parity. Its raw log hash, cleanup and independent
-      container-absence proof are rechecked. The newer 955-file prepared package snapshot matches the
-      recorded 953-file inventory's declared Rust/Cargo/native/shader hashes; 17 docs/script/test paths
-      differ. Seven historic docs/test files no longer match the old inventory, so retain that root as
-      evidence and do not silently reuse it as an unchanged current source. Recorded Hub-pin integration,
-      fresh-image workspace checks, finished helper/package profiles and actual finished GPU acceptance
-      remain required. Local C/C++ cache hits are measured;
-      the existing Rust wrapper opt-out remains explicit.
-      The prepared isolated worker transport now passes12 real process cases and an actual Dart FFI
-      matrix:64 retained worker statuses despite25 external supervisor reaps; the original runner loses64.
-      These are source-only transport checks. Native HIP, Cargo/consumer wiring, package delivery and
-      mutation-registry checks remain open; no installed-bridge or finished-package proof follows.
-      Nine native executable/fake-HIP checks now prove expected cleanup/error exits and a17-byte
-      LSan negative control through the real worker wait, with all controls inside the live Dart scope.
-      This proves no real HIP/GPU. The actual default-seccomp VM probe passes, and the report-gate
-      mutation bites against a green suite. Shared pinned Dart/cache preparation is now wired to
-      both source-CI jobs and isolated bootstrap; existing PE tools already supply Rust/Cargo.
-      Fresh provisioning/hosted-CI proof is still required before claiming the complete CI closure.
-      **Rust packaging replay 2026-11-11:** prepared shared plugin/license and Cargo-helper proofs,
-      original plus loader-renamed helper protection and explicit launcher-path G6 now produce actual
-      TAR, DEB and AppImage in accepted ROCm index `4e76aa2a75e1…`. Finished verification remains red:
-      native core `0083593fe853…` matches that image's CPU wheel only after target stripping, while
-      GPU packages require the wheel's original bytes. No stripped-core exception or GPU result is
-      claimed for that initial attempt. The follow-up replay restores uniquely matched original wheel
-      bytes (`4178745408d1…`) and passes the unchanged strict checks for actual TAR, DEB and AppImage:
-      original core/notices, image-identical plugin/full license tree, exact Cargo helper and locked model.
-      The finished TAR's CPU zero-image smoke passes; this is not cats/GPU parity, clean-host installation
-      or an image-acceptance receipt. Those checks and default-tip integration remain open.
-      The complete older `eb3ca33d` source replay also remains red: 4844 of 5020 mutations bite,
-      176 unmutated baselines and 11 script suites fail; focused follow-ups do not replace a full replay.
-      **Tensor diagnosis 2026-11-12:** the prepared Rust CLI records each actual model input and
-      first output before detection postprocessing. On the RX9070XT all four CPU/MIGraphX inputs
-      are byte-identical (`1x3x640x640`, SHA256 `a7a7689f3ab4bd52ef0169387a3ac97a8d757d9bda9d252f149c490724ffacad`);
-      both providers repeat their raw output bytes, and each GPU run has a MIGraphX operator.
-      CPU/GPU output already differs before postprocessing, and the unchanged strict detector
-      comparator stays red. The reusable tensor summary validates evidence/input identity and
-      grants no numerical or provider acceptance. This diagnostic replaces only the executable
-      in a preserved package closure; internal operator cause, finished-package and full consumer
-      acceptance remain open. Direct array errors include row reordering and are not box displacement.
-      Direct native C-API replay now consumes that saved input without Rust or detector postprocessing.
-      Old and new explicit core/plugin pairs produce identical CPU outputs and identical GPU outputs
-      under the same new-package loader/library closure and host ROCm. Each pair completes two runs
-      per provider with per-run operators; class-15 score delta remains `0.06410074234008789`, above
-      the unchanged `0.05`. This does not replay an entire old image, identify an internal operator
-      or grant parity. The preserved native builder shares SDK lifetime/cache/toolchain helpers;
-      SDK-free transport tests and tiny-model controls do not replace actual finished consumers.
-      Intermediate-tensor preparation now inventories the original model and can expose one known
-      float output in a separately hashed diagnostic copy, retaining original outputs and exact node
-      and initializer bytes. Schema-double tests do not prove ONNX parsing or inference. Exposed
-      outputs can alter fusion; actual intermediate probes do not replace original-model parity,
-      and an internal operator cause remains unproved.
-      A reusable host tensor-pair driver now replaces inline CPU/GPU/profile/summary loops,
-      retaining explicit loader arguments, raw failures and per-run profiles. Protocol fixtures
-      prove transport only; they do not establish numerical or finished-consumer acceptance.
-      **Padding diagnosis:** an independent negative-input zero-Pad/MaxPool case with the Pad also
-      exposed gives correct CPU values but incorrect default MIGraphX border values; disabling only
-      eliminate_pad restores the GPU result. The same explicit diagnostic control restores the
-      original model's failing raw confidence near the CPU value, with operators in both GPU runs.
-      The narrow MaxPool guard compiles against the real SDK: the original numerical case fails,
-      and all six patched upstream tests pass. Selectively loading that compiled source on the
-      actual GPU restores the tiny result and the unchanged original model's failing raw score
-      (delta 0.00003954768180847168), with repeated bytes and per-run operators. This explicit
-      preload is a diagnosis, not the shipped backend. The normal Linux GPU producer now retains
-      the apt SDK and invokes the complete corrected source stack with selected Python/pybind11,
-      fresh narrow imports, compiler/source caches and shared source-first runtime publication.
-      A real producer rebuild, selected-byte loader proof, complete binary licence review and
-      all ordinary finished-consumer/image receipts remain open.
-      Full source-backend preparation now verifies the upstream-required rocm-cmake pin,
-      selects the source-built LLVM explicitly and keeps every GPU feature enabled.
-      An early SDK development-package check now preserves CK host/rocMLIR version requirements
-      and fails on missing selected package metadata; this is not binary ABI or inference proof.
-      Its normal producer wiring and real full backend compilation remain open.
-      A preserved Linux parser-dependency builder now plans pinned static/PIC Abseil then Protobuf,
-      with source/compiler/cache and original-notice controls. Its genuine isolated build/install and
-      byte-identical warm replay now pass; backend configuration/normal producer wiring
-      and all ordinary finished-consumer/final-image receipts remain open.
-      Actual preparation now installs the required CMake tools and msgpack exports,
-      selects source LLVM and HIP, then refuses missing Protobuf development files.
-      No full backend configuration, backend installation or image acceptance has passed.
-      **Step 3 (in source 2026-11-08, owner: "sofort komplett, inklusive Entfernen"):**
-      `30-build-native-amd.sh`, `--use_migraphx`, the `onnxruntime-migraphx` wheel and the two MIGraphX patches are
-      gone; the rocm variant has no ORT GPU build, the plugin builds over the CPU prefix, the wrapper's app venv
-      takes the CPU `onnxruntime` wheel, and the runtime smoke fails an image with `libonnxruntime_providers_migraphx.so`.
-      AMD Python bundles carry the plugin beside the chain core (`capi/libmigraphx-ep.so`, proved against the image's
-      module) and require `MIGraphX` in the self-test's `registered_plugin_eps`
-      ([python-app-bundles.md](docs/python-app-bundles.md#linux-gpu-bundles)). **Proof attempt 2026-11-08:**
-      `rebuild-sequence-36`, run `20261108-161535-562db2ce`, passed media and android, then failed the wrapper
-      at its stale in-tree `MIGraphXExecutionProvider` assertion. The app-venv probe now loads the selected plugin
-      and checks both factory exports; registration and inference are separate hardware checks. **Removal proved
-      2026-11-09:** runtime run `20261109-081137-973f29cc`, clean hub
-      `7f97f31c122241a6eea8ba62229bbbc56c00444c`, built amd64 wrapper
-      `sha256:e9fc824e6129670a06a4e81980676e4d7a1effb3013726f844cd12d5d097c55f`.
-      Its index `sha256:4e76aa2a75e104570794be965034bcc3276bb5ba78c98ab863659ed6630ca8de`
-      passed all six default consumers (`linux/amd64`), receipt
-      `logs/image-acceptance/20261109-081137-973f29cc/receipt.json`; all log hashes match and an independent
-      post-run engine query found none of its acceptance containers. The exact index is now `:latest-rocm`,
-      with its amd64 platform retained. This fresh proof supersedes the older plugin-plus-in-tree wrapper
-      for the removal; it does not prove new hardware inference. Done when the four AMD packages pass
-      parity on the plugin (step 2).
-
-**Owner follow-up, queued for after normal rebuilt-backend and finished-app parity validation:**
-Check current upstream for existing fixes, then prepare a focused ROCm/AMDMIGraphX PR for
-`001-preserve-zero-pad-maxpool.patch` with a minimal reproducer, expected/actual results and
-regression test. Prepare separate onnxruntime/onnxruntime-ep-amdgpu PRs for the node-compute-info
-and kernel-registry lifetime fixes, each with its relevant evidence. The Python-selection patch
-needs a general upstream design; project build/cache/pinning scripts stay local. Remove local
-patches only after verified upstream fixes reach the selected version. This queued work does not
-interrupt active builds, replace CON231/CON233, or change publication approvals and holds.
-
 - [ ] **CON191 — ship the matching oneDNN runtime and its license in the Linux image** [S, ★★]. Owner decision
       2026-11-03. Chain work. The chain ORT lists `DnnlExecutionProvider` on amd64, but `libonnxruntime_providers_dnnl.so`
       needs `libdnnl.so.3`, and no path in `:latest` holds it (`3c558d88…`, read 2026-10-30). An explicit DNNL session
@@ -1462,132 +1376,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       do not prove requested consumer linking, chain runtime selection or GPU execution.
       **2026-11-02:** the consumers choose it themselves until then: AccelerANTgine's
       `scripts/linux/ci-gpu-candidate.sh` and the `ORT_LIB_LOCATION` in OmniAccelerANT's `linux-gpu-candidates.yml`.
-
-
-      **Owner decision 2026-11-08, superseding the triggers below:** every EP that has a plugin moves, at its newest
-      version, and the in-tree paths go. Second decision the same day ("sofort komplett, inklusive Entfernen", both
-      lanes): no consumer-first order; the removals land now and consumers lose their GPU EP until they register.
-      **Linux in source 2026-11-08:** the ORT GPU build adds `onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON` and asserts the
-      module's exports; the TensorRT EP is the plugin (`37-build-tensorrt-plugin-ep.sh`, `ORT_TENSORRT_EP_ROOT`, four
-      seeded git dependencies, G2 + census + runtime verdicts; built in the nvidia android image in 97 s); the in-tree
-      TensorRT and MIGraphX EPs are gone (CON231 step 3). The Python packaging lane drops the venv TensorRT provider
-      ([accelerator page](docs/linux-accelerator-images.md#the-cuda-plugin-ep),
-      [contract](docs/consumer-image-contract.md#nvidias-plugin-tensorrt-ep)). **Open on Linux:** the WebGPU EP as
-      `onnxruntime_WEBGPU_STATIC_PLUGIN` (re-keys every CPU ORT build, so every media stage on three arches: its own
-      chain), and detector parity on `TensorRTPluginExecutionProvider` on a card.
-      **Source preparation 2026-11-10:** native CPU/NVIDIA and their free-threaded wheels select the pinned
-      `--use_webgpu static_plugin` mode with external Dawn and require the actual configured flags. Asyncify
-      and JSPI select the same plugin ABI with Emscripten's integrated Dawn, check their configured modes
-      and use shared artifact cache epoch `-wgpu4`. These are source/fixture gates; actual builds and runtime
-      registration for native and Python linker products, all affected default/ROCm/NVIDIA media stages
-      and new acceptance are still open. Native/GIL and FT build boundaries now preserve separate
-      configured-mode/product hashes in `ort-webgpu-build.json`; canonical wheel repair adds checked delivery
-      mappings while preserving compiled code/data and dynamic symbol identity. These are source/fixture
-      proofs. A preserved Python gate now checks the imported GIL/FT extension against a completed delivery
-      and probes factory unregistration with its precise negative control; the image smoke and actual FT-store
-      interpreter invoke it. The native C API probe is now compiled per CPU/NVIDIA prefix with the core's
-      configured target compiler and shared cache helpers; its runtime phase checks each core directly,
-      rejects legacy WebGPU and retains registration/negative/cleanup controls. Fixtures use stub Python
-      bindings and a fake C ABI; actual native/Python factory registration in the image matrix and image
-      delivery remain open. A prepared reusable media replay selects collected wheels through completed
-      receipts, keeps isolated native/GIL/FT processes and retained raw logs, and refuses incomplete verdicts;
-      its synthetic controls are separate from actual image execution. The 2026-11-12 local default-amd64
-      media replay (index `b6b654b62f92`) passes native/GIL/FT factory and precise negative controls,
-      including disabled-GIL checks; other products and final consumer acceptance remain open.
-      An actual FT-store replay exposed a missing NumPy dependency and default discovery selecting an
-      unbuilt GPU tree. Runtime discovery now shares the strict delivery predicate; FT dependency
-      provisioning now has a prepared separate pinned offline NumPy pool; source-build/target execution
-      and full final-image replay remain open, with both failed controls preserved.
-      WASM source now prepares per-flavor configured/product receipts, checked shared-cache source/configuration,
-      direct-recipe and full-payload identities, and strict failure propagation through ORT_WEB_REQUIRED=1.
-      A linked-core mode now reuses the native C API controls in each actual WASM target, with a deferred
-      CMake hook, strict Node driver, source/product/loader-bound factory receipts and a fresh two-flavor
-      replay command. Cache epoch `-wgpu4` preserves the older pool. Host fake-ABI/loader fixtures prove
-      refusal and transport policies only. Source commit `031569f5` passes 280 Python methods, all 131
-      affected actual mutations (39 new), 26 normal quality groups and the unchanged normal hook's 16
-      actual samples. The clean source's full 42-group/5824-mutation preflight now passes600suites
-      and32176assertions, with successful terminal and independent cleanup sealed. Actual instrumented builds remain open. Native and WASM probe products also retain
-      the Hub's exact original MIT notice, with missing/altered/linked destinations rejected.
-      The historical ROCm amd64 Media build at `8c4e13b0` rebuilt both Wasm flavors and passes all five factory
-      phases against one ORT revision. The retained default-amd64 Media digest passes the combined offline
-      gate using the same Wasm and loader bytes. The [digest-specific evidence](docs/linux-accelerator-images.md#combined-media-factory-acceptance)
-      leaves the new six-lane build and runtime matrix and hardware acceptance open. Before that rebuild, preserve the
-      OpenCV FindCUDA cache repair: its bounded SBSA replay records twelve forced-repeat hits and no misses;
-      the complete stage, non-x86 Torch wrapper policy and consumer Rust cache wiring remain follow-ups
-      ([cache scope](docs/build-cache-tiers.md#nvcc--hipcc)).
-      Windows is this hub's Windows session. DirectML has no plugin and stays. The WASM JSEP web build of WebGPU
-      has no plugin, never ships and stays in-tree (exception recorded 2026-12-08). The evidence, with links to every
-      plugin: the 2026-11-08 deep research.
-      **ORT Web for OmniAccelerANT's browser port, 2026-11-27:** `linux/scripts/lib/stage-ort-web.py` stages
-      JSPI, Asyncify and CPU (JSEP on request) under `ort/<version>-<build hash>/` with a manifest; it takes the
-      WebGPU builds' hashes from `ort-webgpu-wasm.json` and refuses a mismatch
-      ([docs-sites.md](docs/docs-sites.md#staging-ort-web-for-an-app)). In source for the next media build: the
-      collector drops the loaders' `*.mjs.bak`, and ORT's `LICENSE` and `ThirdPartyNotices.txt` go beside the
-      wasm. The CPU and JSEP receipts are in source (CON306). The real staging with the `ort.*.mjs` bundles runs in an amd64
-      job; the Pi run had none (`--no-js-bundles`).
-      **Original handoff:** `rebuild-sequence-37` passed amd64 media/android, then exited 1 on
-      arm64 at 2026-11-09T08:04:35Z; the repaired recovery below supersedes that failed run.
-      **Linux proof 2026-11-10 (hub `9f4e6bd2`):** the complete isolated preflight and all
-      required exact-source CI passed; source and cleanup evidence is retained in
-      `logs/test-results/plugin-proof-nvidia-arm64-media-2/source-proof.json`.
-      Corrected ARM64 media/android recovery `20261109-194812-1056be49` completed both
-      stages with actual publication at 2026-11-10T01:16:07Z. Both CUDA Python modes,
-      QNN's module/export/HTP checks and the TensorRT plugin checks passed; the compiled
-      free-threaded module also loaded under QEMU with the GIL disabled.
-      Both local runtime wrappers, shipped-content gates and runtime-image smokes passed
-      in `20261110-013045-b0a6f8cb`. The accepted index, now `:latest-nvidia`, is
-      `sha256:d2df9e170fadc7f2abbc22e004b615a7f8a4f41ee9c810c4f06ad7229ecace70`;
-      its remote wrappers are amd64
-      `sha256:3b9cf1c6a211d5b6b9e317da4081e3510b963fd1fb94cd33326716b307b73268`
-      and arm64 `sha256:33b92fa2e4e1f926fbdbd09e446ed4449f51b41376daf9ad2cf815c036565af7`.
-      All six amd64 consumers passed in `logs/image-acceptance/20261110-013045-b0a6f8cb/receipt.json`;
-      log/lock hashes, checked cleanup and exact remote children were independently verified.
-      The unchanged ARM check compiled its first consumer, then failed GoogleTest discovery
-      at 05:58Z with LeakSanitizer's fatal QEMU error; no consumer tests ran. Its failed receipt
-      is `logs/image-acceptance/20261110-013045-b0a6f8cb-arm64/receipt.json`.
-      **Native ARM proof:** [run 42781812889, attempt 1](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/42781812889/job/129713397881) passed all six consumers
-      on `ubuntu-26.04-arm` using the same immutable image, producer hub and complete original plan.
-      The preserved original receipt is
-      `logs/image-acceptance/20261110-013045-b0a6f8cb-arm64-native-42781812889-1/receipt.json`
-      (SHA-256 `273d04ddb2ad00c0aeada936a969682cb85c14dcaaa002be5b520a08b6469359`). Artifact 13747964666
-      matches `sha256:065c3aee5798015d690ff29cbe69215515a585c0af45ca690484bf90dc6ecf1d`; source snapshots, log/lock hashes,
-      all twelve checked cleanup records and the final empty remote engine query were audited.
-      Actual logs prove 215 C++ tests with no skips, 875 Rust tests with none ignored/filtered,
-      all three Flutter consumers and the WebDavClient contract. Canonical promotion and
-      independent public readback at 2026-11-10T09:09:51Z preserve amd64 and arm64.
-      The failed QEMU receipt remains diagnostic evidence; [diagnosis](docs/failure-modes.md#arm64-ctest-discovery-ends-with-leaksanitizer-has-encountered-a-fatal-error).
-      No physical GPU inference is established. The earlier failures and compiler/cache
-      regression controls remain in CHANGELOG and `logs/test-results/plugin-proof-nvidia-arm64-media-1/`.
-      **Windows, owner 2026-11-08 ("Windows sofort komplett"): steps 2 and 4 landed in source together.** CUDA is the
-      plugin build, the in-tree TensorRT EP is gone, and `Build-OrtTensorRtEpFromSource.ps1` builds the TensorRT plugin
-      with SHA256-pinned seeds ([windows-cross-builds.md](docs/windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
-      **Windows evidence 2026-11-11:** the complete default NVIDIA chain at `a4d31ea5` passes all normal stages,
-      publish gates and 319 smoke assertions without image publication. Fresh checks of that exact private image
-      prove five correct runs each through CPU, CUDA and the TensorRT plugin, with matching provider profiles,
-      CPU fallback disabled for GPU checks and unchanged runtime hashes. DirectML separately passes five runs
-      on the independently checked NVIDIA adapter, with matching image-wheel/DLL provenance before and after.
-      This supersedes the failed `6737933a` TensorRT attempt; its comment-preserving repair and negative controls
-      remain in source. **Open on Windows:** consumer adoption through the step-3 helpers and each consumer's
-      own model/device acceptance. The host probe covers its numerical fixture and exported runtime, not every
-      model or supported GPU ([host and runtime limits](docs/windows-build-resources.md#gpu-acceleration-in-containers-directml-on-the-host-gpu)).
-      The precedent is complete for TensorRT RTX: NVIDIA's plugin
-      ([NVIDIA/TensorRT-RTX-EP-ABI](https://github.com/NVIDIA/TensorRT-RTX-EP-ABI), since ORT 1.23), the ORT docs
-      deprecate the built-in EP, and microsoft/onnxruntime#32276 (merged 2026-10-28) removed it from `main`; eight
-      releases from plugin to deletion. We never built TRT RTX (GenAI `USE_TRT_RTX=OFF`), so nothing to do there. The
-      classic TensorRT EP we build in-tree (`30-build-native-nvidia.sh --use_cuda --use_tensorrt`, Windows
-      `Build-OnnxFromSource.ps1 -Donnxruntime_USE_TENSORRT=ON`) is NOT deprecated as of 2026-11-08: `--use_tensorrt`
-      carries no warning in `build.py`, the 1.30/1.31 notes mention TensorRT only in fixes, and the plugin
-      ([onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt), "migrated from
-      the in-tree EP", ORT >= 1.23, TensorRT 10/11, Linux and Windows) has no release and lives in the ONNX Runtime
-      org, not NVIDIA's. CUDA stays in-tree with a parallel "CUDA Plugin EP" release from the same tree (v0.3.0 with
-      1.31). **Start when** one of: the TensorRT plugin publishes a release or moves into NVIDIA's organization;
-      `--use_tensorrt` or `--use_cuda` gets a deprecation warning or a release note deprecates the in-tree EP; the
-      CUDA plugin EP becomes the only CUDA provider shipped. **Do:** as CON231 (pinned source build with seeds, G2
-      gate, census entry, `ORT_TENSORRT_EP_ROOT`), against the image's TensorRT 11 runtime files only
-      ([TensorRT 11](docs/linux-accelerator-images.md#tensorrt-11)), on the five `CUDA_ARCHITECTURES`; prove with the
-      detector parity on `TensorrtExecutionProvider` on a card of each supported major; then drop `--use_tensorrt`
-      and, if the CUDA plugin is the only CUDA provider by then, `--use_cuda`. Consumers already register plugins
-      after CON231 step 2.
 
 - [ ] **CON197 — provide cargo-expand for Flutter Rust Bridge code generation in Linux images** [S, ★★].
       On 2026-10-31, an isolated OmniAccelerANT/OxidANT code-generation check in the Linux
@@ -2080,6 +1868,157 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       passes G2 and ASan/LSan on CPU plus two real plugin GPU tiny-model sessions. Full consumer builds,
       finished packages and their detector parity/operator profiles remain open; this is not image promotion.
 
+      **Isolated-worker clock follow-up 2026-11-20:** the shared C supervisor preserves clock errors
+      before launch and during supervision, including `EIO` when failure leaves errno zero. Five real
+      clock/timeout cases pass under GCC 16.2 `-O3 -Werror`; all seven new guard mutations are caught.
+      Consumer mirror updates, complete source qualification and helper-bearing finished packages remain open.
+      The shared release driver also prepares separate optional workspace and CLI JSON streams, retaining
+      both original builds and alias boundaries. Strict helper staging, the actual new release and consumer
+      integration remain open; protocol fixtures are not a finished-package or Root-FFI proof.
+
+
+**Step 2 landed on every consumer's develop 2026-11-25** (owner: hub helper first, ask before each consumer
+      commit). The hub helpers gained `reuse_existing` (Rust d65f00cb, Python fbf3f6d0). OxidANT 02f7c97 and
+      AccelerANTgine 783eff5 pass detector parity on an RX 9070 XT; OrchestrANT ca227f1 (+ ruff fix bd78587)
+      runs MIGraphX operators and matches the CPU tensors within 9.3e-4, detector parity still open (CON224).
+      OmniAccelerANT 74e3fde registers through OxidANT 02f7c97 and needed hub 35f6c889/ccc834c4
+      (`bundle-loader.sh --gcc-unwinder`): Flutter's exported `_Unwind_*` ended ROCm's internal
+      `filesystem_error` in `std::terminate`. A release bundle then passed `profile-gpu-candidate.sh` on the card.
+      Still open: Omni's packaged TAR/DEB/AppImage on the card (local packaging lacked libwayland inventory rows).
+      Omni's docs job no longer waits on Flutter: `:latest` runs 3.50.1 since 2026-11-27.
+
+**Native packaging source follow-up 2026-11-11:** AccelerANTgine's prepared CPack source selects the CPU core
+      and separate image plugin, preserves its full license tree and requires the shared plugin-safe AppImage
+      patcher. The actual install/proof blocks pass fixture and mutation checks. The prepared finished-package
+      verifier now checks the plugin, full license tree and executable HIP companions in all three formats;
+      source fixtures do not establish an actual DEB/TAR/AppImage or packaged detector proof.
+      Prepared native profile checks now require the shared `migraphx-plugin` choice and actual `MIGraphX`
+      operators in both complete runs; old helper refusal precedes evidence/extraction. A real source CPU
+      DEIM repeat passed, but the GPU attempt timed out with empty results. Its surviving container was
+      stopped and retained. Shared owned-container cleanup now passes real killed-starter controls for
+      removal and retained/PID0 state, plus raw success/failure checks; actual packaged GPU parity remains open.
+      **Rust source follow-up:** the exact shared Rust policy and prepared OxidANT V2 adapter replace the
+      legacy provider/options. The pinned crate sources match both Cargo.lock checksums. Fake policy
+      tests and an API24 typecheck of the actual adapter/provider modules pass; this is not the
+      complete locked consumer graph. The actual locked inference crate now builds, compiles its test
+      targets, passes Clippy with warnings denied and executes all 65 CPU tests without ignored or
+      filtered cases. The prepared Linux Cargo integration now replaces the in-process HIP child with
+      the shared C/Rust transport and an OUT_DIR-built native executable. A separate exact-source run
+      executes79 library and6 build-output cases;14 integration cases pass with the pinned model required,
+      including real ORT/tract CPU inference and XNNPACK. Its earlier model-free green skipped bodies
+      and is not runtime acceptance. All 14 workspace members and 3 vendored path dependencies build;
+      all-target Clippy and formatting pass. The preserved 11 November complete canonical workspace replay
+      passes 912 cases across 64 summaries, with zero failed, ignored or filtered cases. It includes
+      40 headless and 43 root ABI/compiler cases, required CPU models, GenAI, GTK, GStreamer, lavapipe
+      and post-test ORT/tract/XNNPACK photograph parity. Its raw log hash, cleanup and independent
+      container-absence proof are rechecked. The newer 955-file prepared package snapshot matches the
+      recorded 953-file inventory's declared Rust/Cargo/native/shader hashes; 17 docs/script/test paths
+      differ. Seven historic docs/test files no longer match the old inventory, so retain that root as
+      evidence and do not silently reuse it as an unchanged current source. Recorded Hub-pin integration,
+      fresh-image workspace checks, finished helper/package profiles and actual finished GPU acceptance
+      remain required. Local C/C++ cache hits are measured;
+      the existing Rust wrapper opt-out remains explicit.
+      The prepared isolated worker transport now passes12 real process cases and an actual Dart FFI
+      matrix:64 retained worker statuses despite25 external supervisor reaps; the original runner loses64.
+      These are source-only transport checks. Native HIP, Cargo/consumer wiring, package delivery and
+      mutation-registry checks remain open; no installed-bridge or finished-package proof follows.
+      Nine native executable/fake-HIP checks now prove expected cleanup/error exits and a17-byte
+      LSan negative control through the real worker wait, with all controls inside the live Dart scope.
+      This proves no real HIP/GPU. The actual default-seccomp VM probe passes, and the report-gate
+      mutation bites against a green suite. Shared pinned Dart/cache preparation is now wired to
+      both source-CI jobs and isolated bootstrap; existing PE tools already supply Rust/Cargo.
+      Fresh provisioning/hosted-CI proof is still required before claiming the complete CI closure.
+      **Rust packaging replay 2026-11-11:** prepared shared plugin/license and Cargo-helper proofs,
+      original plus loader-renamed helper protection and explicit launcher-path G6 now produce actual
+      TAR, DEB and AppImage in accepted ROCm index `4e76aa2a75e1…`. Finished verification remains red:
+      native core `0083593fe853…` matches that image's CPU wheel only after target stripping, while
+      GPU packages require the wheel's original bytes. No stripped-core exception or GPU result is
+      claimed for that initial attempt. The follow-up replay restores uniquely matched original wheel
+      bytes (`4178745408d1…`) and passes the unchanged strict checks for actual TAR, DEB and AppImage:
+      original core/notices, image-identical plugin/full license tree, exact Cargo helper and locked model.
+      The finished TAR's CPU zero-image smoke passes; this is not cats/GPU parity, clean-host installation
+      or an image-acceptance receipt. Those checks and default-tip integration remain open.
+      The complete older `eb3ca33d` source replay also remains red: 4844 of 5020 mutations bite,
+      176 unmutated baselines and 11 script suites fail; focused follow-ups do not replace a full replay.
+      **Tensor diagnosis 2026-11-12:** the prepared Rust CLI records each actual model input and
+      first output before detection postprocessing. On the RX9070XT all four CPU/MIGraphX inputs
+      are byte-identical (`1x3x640x640`, SHA256 `a7a7689f3ab4bd52ef0169387a3ac97a8d757d9bda9d252f149c490724ffacad`);
+      both providers repeat their raw output bytes, and each GPU run has a MIGraphX operator.
+      CPU/GPU output already differs before postprocessing, and the unchanged strict detector
+      comparator stays red. The reusable tensor summary validates evidence/input identity and
+      grants no numerical or provider acceptance. This diagnostic replaces only the executable
+      in a preserved package closure; internal operator cause, finished-package and full consumer
+      acceptance remain open. Direct array errors include row reordering and are not box displacement.
+      Direct native C-API replay now consumes that saved input without Rust or detector postprocessing.
+      Old and new explicit core/plugin pairs produce identical CPU outputs and identical GPU outputs
+      under the same new-package loader/library closure and host ROCm. Each pair completes two runs
+      per provider with per-run operators; class-15 score delta remains `0.06410074234008789`, above
+      the unchanged `0.05`. This does not replay an entire old image, identify an internal operator
+      or grant parity. The preserved native builder shares SDK lifetime/cache/toolchain helpers;
+      SDK-free transport tests and tiny-model controls do not replace actual finished consumers.
+      Intermediate-tensor preparation now inventories the original model and can expose one known
+      float output in a separately hashed diagnostic copy, retaining original outputs and exact node
+      and initializer bytes. Schema-double tests do not prove ONNX parsing or inference. Exposed
+      outputs can alter fusion; actual intermediate probes do not replace original-model parity,
+      and an internal operator cause remains unproved.
+      A reusable host tensor-pair driver now replaces inline CPU/GPU/profile/summary loops,
+      retaining explicit loader arguments, raw failures and per-run profiles. Protocol fixtures
+      prove transport only; they do not establish numerical or finished-consumer acceptance.
+      **Padding diagnosis:** an independent negative-input zero-Pad/MaxPool case with the Pad also
+      exposed gives correct CPU values but incorrect default MIGraphX border values; disabling only
+      eliminate_pad restores the GPU result. The same explicit diagnostic control restores the
+      original model's failing raw confidence near the CPU value, with operators in both GPU runs.
+      The narrow MaxPool guard compiles against the real SDK: the original numerical case fails,
+      and all six patched upstream tests pass. Selectively loading that compiled source on the
+      actual GPU restores the tiny result and the unchanged original model's failing raw score
+      (delta 0.00003954768180847168), with repeated bytes and per-run operators. This explicit
+      preload is a diagnosis, not the shipped backend. The normal Linux GPU producer now retains
+      the apt SDK and invokes the complete corrected source stack with selected Python/pybind11,
+      fresh narrow imports, compiler/source caches and shared source-first runtime publication.
+      A real producer rebuild, selected-byte loader proof, complete binary licence review and
+      all ordinary finished-consumer/image receipts remain open.
+      Full source-backend preparation now verifies the upstream-required rocm-cmake pin,
+      selects the source-built LLVM explicitly and keeps every GPU feature enabled.
+      An early SDK development-package check now preserves CK host/rocMLIR version requirements
+      and fails on missing selected package metadata; this is not binary ABI or inference proof.
+      Its normal producer wiring and real full backend compilation remain open.
+      A preserved Linux parser-dependency builder now plans pinned static/PIC Abseil then Protobuf,
+      with source/compiler/cache and original-notice controls. Its genuine isolated build/install and
+      byte-identical warm replay now pass; backend configuration/normal producer wiring
+      and all ordinary finished-consumer/final-image receipts remain open.
+      Actual preparation now installs the required CMake tools and msgpack exports,
+      selects source LLVM and HIP, then refuses missing Protobuf development files.
+      No full backend configuration, backend installation or image acceptance has passed.
+      **Step 3 (in source 2026-11-08, owner: "sofort komplett, inklusive Entfernen"):**
+      `30-build-native-amd.sh`, `--use_migraphx`, the `onnxruntime-migraphx` wheel and the two MIGraphX patches are
+      gone; the rocm variant has no ORT GPU build, the plugin builds over the CPU prefix, the wrapper's app venv
+      takes the CPU `onnxruntime` wheel, and the runtime smoke fails an image with `libonnxruntime_providers_migraphx.so`.
+      AMD Python bundles carry the plugin beside the chain core (`capi/libmigraphx-ep.so`, proved against the image's
+      module) and require `MIGraphX` in the self-test's `registered_plugin_eps`
+      ([python-app-bundles.md](docs/python-app-bundles.md#linux-gpu-bundles)). **Proof attempt 2026-11-08:**
+      `rebuild-sequence-36`, run `20261108-161535-562db2ce`, passed media and android, then failed the wrapper
+      at its stale in-tree `MIGraphXExecutionProvider` assertion. The app-venv probe now loads the selected plugin
+      and checks both factory exports; registration and inference are separate hardware checks. **Removal proved
+      2026-11-09:** runtime run `20261109-081137-973f29cc`, clean hub
+      `7f97f31c122241a6eea8ba62229bbbc56c00444c`, built amd64 wrapper
+      `sha256:e9fc824e6129670a06a4e81980676e4d7a1effb3013726f844cd12d5d097c55f`.
+      Its index `sha256:4e76aa2a75e104570794be965034bcc3276bb5ba78c98ab863659ed6630ca8de`
+      passed all six default consumers (`linux/amd64`), receipt
+      `logs/image-acceptance/20261109-081137-973f29cc/receipt.json`; all log hashes match and an independent
+      post-run engine query found none of its acceptance containers. The exact index is now `:latest-rocm`,
+      with its amd64 platform retained. This fresh proof supersedes the older plugin-plus-in-tree wrapper
+      for the removal; it does not prove new hardware inference. Done when the four AMD packages pass
+      parity on the plugin (step 2).
+
+**Owner follow-up, queued for after normal rebuilt-backend and finished-app parity validation:**
+Check current upstream for existing fixes, then prepare a focused ROCm/AMDMIGraphX PR for
+`001-preserve-zero-pad-maxpool.patch` with a minimal reproducer, expected/actual results and
+regression test. Prepare separate onnxruntime/onnxruntime-ep-amdgpu PRs for the node-compute-info
+and kernel-registry lifetime fixes, each with its relevant evidence. The Python-selection patch
+needs a general upstream design; project build/cache/pinning scripts stay local. Remove local
+patches only after verified upstream fixes reach the selected version. This queued work does not
+interrupt active builds, replace CON231/CON233, or change publication approvals and holds.
+
 - [ ] **CON232 — move the QNN EP to Qualcomm's plugin EP (`onnxruntime-qnn`)** [M, ★★]. Owner decision
       2026-11-08: now, both lanes. **Linux in source 2026-11-08:** arm64 builds the fork at v2.7.0 from its pinned
       tarball with `--ort_home` over the chain prefix, ships `/usr/local/lib/onnxruntime-ep-qnn` (module, QAIRT
@@ -2130,6 +2069,132 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
   - Linux Python discovery now selects the pinned interpreter/config/headers and extension ABI rather than stopping at 3.14; the plugin resolves HIP independently of the source prefix. Original-selection refusal and a real tiny 3.15.2 binding are proved separately; full backend, production wiring and ordinary GPU/image acceptance remain open.
   - Genuine rocmlirTriton cold/warm builds complete offline with vendored LLVM/MLIR/LLD/Triton; 44 original source texts match policy and source. Selected-target binary licence review, normal source-backend integration and final consumer/image acceptance remain open.
   - An external CK CMake target now links and its real GetHeaders API returns the exact selected original header. Normal SDK integration, rocmlirTriton/full backend and ordinary finished-consumer/final-image evidence remain open.
+
+
+      **Owner decision 2026-11-08, superseding the triggers below:** every EP that has a plugin moves, at its newest
+      version, and the in-tree paths go. Second decision the same day ("sofort komplett, inklusive Entfernen", both
+      lanes): no consumer-first order; the removals land now and consumers lose their GPU EP until they register.
+      **Linux in source 2026-11-08:** the ORT GPU build adds `onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON` and asserts the
+      module's exports; the TensorRT EP is the plugin (`37-build-tensorrt-plugin-ep.sh`, `ORT_TENSORRT_EP_ROOT`, four
+      seeded git dependencies, G2 + census + runtime verdicts; built in the nvidia android image in 97 s); the in-tree
+      TensorRT and MIGraphX EPs are gone (CON231 step 3). The Python packaging lane drops the venv TensorRT provider
+      ([accelerator page](docs/linux-accelerator-images.md#the-cuda-plugin-ep),
+      [contract](docs/consumer-image-contract.md#nvidias-plugin-tensorrt-ep)). **Open on Linux:** the WebGPU EP as
+      `onnxruntime_WEBGPU_STATIC_PLUGIN` (re-keys every CPU ORT build, so every media stage on three arches: its own
+      chain), and detector parity on `TensorRTPluginExecutionProvider` on a card.
+      **Source preparation 2026-11-10:** native CPU/NVIDIA and their free-threaded wheels select the pinned
+      `--use_webgpu static_plugin` mode with external Dawn and require the actual configured flags. Asyncify
+      and JSPI select the same plugin ABI with Emscripten's integrated Dawn, check their configured modes
+      and use shared artifact cache epoch `-wgpu4`. These are source/fixture gates; actual builds and runtime
+      registration for native and Python linker products, all affected default/ROCm/NVIDIA media stages
+      and new acceptance are still open. Native/GIL and FT build boundaries now preserve separate
+      configured-mode/product hashes in `ort-webgpu-build.json`; canonical wheel repair adds checked delivery
+      mappings while preserving compiled code/data and dynamic symbol identity. These are source/fixture
+      proofs. A preserved Python gate now checks the imported GIL/FT extension against a completed delivery
+      and probes factory unregistration with its precise negative control; the image smoke and actual FT-store
+      interpreter invoke it. The native C API probe is now compiled per CPU/NVIDIA prefix with the core's
+      configured target compiler and shared cache helpers; its runtime phase checks each core directly,
+      rejects legacy WebGPU and retains registration/negative/cleanup controls. Fixtures use stub Python
+      bindings and a fake C ABI; actual native/Python factory registration in the image matrix and image
+      delivery remain open. A prepared reusable media replay selects collected wheels through completed
+      receipts, keeps isolated native/GIL/FT processes and retained raw logs, and refuses incomplete verdicts;
+      its synthetic controls are separate from actual image execution. The 2026-11-12 local default-amd64
+      media replay (index `b6b654b62f92`) passes native/GIL/FT factory and precise negative controls,
+      including disabled-GIL checks; other products and final consumer acceptance remain open.
+      An actual FT-store replay exposed a missing NumPy dependency and default discovery selecting an
+      unbuilt GPU tree. Runtime discovery now shares the strict delivery predicate; FT dependency
+      provisioning now has a prepared separate pinned offline NumPy pool; source-build/target execution
+      and full final-image replay remain open, with both failed controls preserved.
+      WASM source now prepares per-flavor configured/product receipts, checked shared-cache source/configuration,
+      direct-recipe and full-payload identities, and strict failure propagation through ORT_WEB_REQUIRED=1.
+      A linked-core mode now reuses the native C API controls in each actual WASM target, with a deferred
+      CMake hook, strict Node driver, source/product/loader-bound factory receipts and a fresh two-flavor
+      replay command. Cache epoch `-wgpu4` preserves the older pool. Host fake-ABI/loader fixtures prove
+      refusal and transport policies only. Source commit `031569f5` passes 280 Python methods, all 131
+      affected actual mutations (39 new), 26 normal quality groups and the unchanged normal hook's 16
+      actual samples. The clean source's full 42-group/5824-mutation preflight now passes600suites
+      and32176assertions, with successful terminal and independent cleanup sealed. Actual instrumented builds remain open. Native and WASM probe products also retain
+      the Hub's exact original MIT notice, with missing/altered/linked destinations rejected.
+      The historical ROCm amd64 Media build at `8c4e13b0` rebuilt both Wasm flavors and passes all five factory
+      phases against one ORT revision. The retained default-amd64 Media digest passes the combined offline
+      gate using the same Wasm and loader bytes. The [digest-specific evidence](docs/linux-accelerator-images.md#combined-media-factory-acceptance)
+      leaves the new six-lane build and runtime matrix and hardware acceptance open. Before that rebuild, preserve the
+      OpenCV FindCUDA cache repair: its bounded SBSA replay records twelve forced-repeat hits and no misses;
+      the complete stage, non-x86 Torch wrapper policy and consumer Rust cache wiring remain follow-ups
+      ([cache scope](docs/build-cache-tiers.md#nvcc--hipcc)).
+      Windows is this hub's Windows session. DirectML has no plugin and stays. The WASM JSEP web build of WebGPU
+      has no plugin, never ships and stays in-tree (exception recorded 2026-12-08). The evidence, with links to every
+      plugin: the 2026-11-08 deep research.
+      **ORT Web for OmniAccelerANT's browser port, 2026-11-27:** `linux/scripts/lib/stage-ort-web.py` stages
+      JSPI, Asyncify and CPU (JSEP on request) under `ort/<version>-<build hash>/` with a manifest; it takes the
+      WebGPU builds' hashes from `ort-webgpu-wasm.json` and refuses a mismatch
+      ([docs-sites.md](docs/docs-sites.md#staging-ort-web-for-an-app)). In source for the next media build: the
+      collector drops the loaders' `*.mjs.bak`, and ORT's `LICENSE` and `ThirdPartyNotices.txt` go beside the
+      wasm. The CPU and JSEP receipts are in source (CON306). The real staging with the `ort.*.mjs` bundles runs in an amd64
+      job; the Pi run had none (`--no-js-bundles`).
+      **Original handoff:** `rebuild-sequence-37` passed amd64 media/android, then exited 1 on
+      arm64 at 2026-11-09T08:04:35Z; the repaired recovery below supersedes that failed run.
+      **Linux proof 2026-11-10 (hub `9f4e6bd2`):** the complete isolated preflight and all
+      required exact-source CI passed; source and cleanup evidence is retained in
+      `logs/test-results/plugin-proof-nvidia-arm64-media-2/source-proof.json`.
+      Corrected ARM64 media/android recovery `20261109-194812-1056be49` completed both
+      stages with actual publication at 2026-11-10T01:16:07Z. Both CUDA Python modes,
+      QNN's module/export/HTP checks and the TensorRT plugin checks passed; the compiled
+      free-threaded module also loaded under QEMU with the GIL disabled.
+      Both local runtime wrappers, shipped-content gates and runtime-image smokes passed
+      in `20261110-013045-b0a6f8cb`. The accepted index, now `:latest-nvidia`, is
+      `sha256:d2df9e170fadc7f2abbc22e004b615a7f8a4f41ee9c810c4f06ad7229ecace70`;
+      its remote wrappers are amd64
+      `sha256:3b9cf1c6a211d5b6b9e317da4081e3510b963fd1fb94cd33326716b307b73268`
+      and arm64 `sha256:33b92fa2e4e1f926fbdbd09e446ed4449f51b41376daf9ad2cf815c036565af7`.
+      All six amd64 consumers passed in `logs/image-acceptance/20261110-013045-b0a6f8cb/receipt.json`;
+      log/lock hashes, checked cleanup and exact remote children were independently verified.
+      The unchanged ARM check compiled its first consumer, then failed GoogleTest discovery
+      at 05:58Z with LeakSanitizer's fatal QEMU error; no consumer tests ran. Its failed receipt
+      is `logs/image-acceptance/20261110-013045-b0a6f8cb-arm64/receipt.json`.
+      **Native ARM proof:** [run 42781812889, attempt 1](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/42781812889/job/129713397881) passed all six consumers
+      on `ubuntu-26.04-arm` using the same immutable image, producer hub and complete original plan.
+      The preserved original receipt is
+      `logs/image-acceptance/20261110-013045-b0a6f8cb-arm64-native-42781812889-1/receipt.json`
+      (SHA-256 `273d04ddb2ad00c0aeada936a969682cb85c14dcaaa002be5b520a08b6469359`). Artifact 13747964666
+      matches `sha256:065c3aee5798015d690ff29cbe69215515a585c0af45ca690484bf90dc6ecf1d`; source snapshots, log/lock hashes,
+      all twelve checked cleanup records and the final empty remote engine query were audited.
+      Actual logs prove 215 C++ tests with no skips, 875 Rust tests with none ignored/filtered,
+      all three Flutter consumers and the WebDavClient contract. Canonical promotion and
+      independent public readback at 2026-11-10T09:09:51Z preserve amd64 and arm64.
+      The failed QEMU receipt remains diagnostic evidence; [diagnosis](docs/failure-modes.md#arm64-ctest-discovery-ends-with-leaksanitizer-has-encountered-a-fatal-error).
+      No physical GPU inference is established. The earlier failures and compiler/cache
+      regression controls remain in CHANGELOG and `logs/test-results/plugin-proof-nvidia-arm64-media-1/`.
+      **Windows, owner 2026-11-08 ("Windows sofort komplett"): steps 2 and 4 landed in source together.** CUDA is the
+      plugin build, the in-tree TensorRT EP is gone, and `Build-OrtTensorRtEpFromSource.ps1` builds the TensorRT plugin
+      with SHA256-pinned seeds ([windows-cross-builds.md](docs/windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
+      **Windows evidence 2026-11-11:** the complete default NVIDIA chain at `a4d31ea5` passes all normal stages,
+      publish gates and 319 smoke assertions without image publication. Fresh checks of that exact private image
+      prove five correct runs each through CPU, CUDA and the TensorRT plugin, with matching provider profiles,
+      CPU fallback disabled for GPU checks and unchanged runtime hashes. DirectML separately passes five runs
+      on the independently checked NVIDIA adapter, with matching image-wheel/DLL provenance before and after.
+      This supersedes the failed `6737933a` TensorRT attempt; its comment-preserving repair and negative controls
+      remain in source. **Open on Windows:** consumer adoption through the step-3 helpers and each consumer's
+      own model/device acceptance. The host probe covers its numerical fixture and exported runtime, not every
+      model or supported GPU ([host and runtime limits](docs/windows-build-resources.md#gpu-acceleration-in-containers-directml-on-the-host-gpu)).
+      The precedent is complete for TensorRT RTX: NVIDIA's plugin
+      ([NVIDIA/TensorRT-RTX-EP-ABI](https://github.com/NVIDIA/TensorRT-RTX-EP-ABI), since ORT 1.23), the ORT docs
+      deprecate the built-in EP, and microsoft/onnxruntime#32276 (merged 2026-10-28) removed it from `main`; eight
+      releases from plugin to deletion. We never built TRT RTX (GenAI `USE_TRT_RTX=OFF`), so nothing to do there. The
+      classic TensorRT EP we build in-tree (`30-build-native-nvidia.sh --use_cuda --use_tensorrt`, Windows
+      `Build-OnnxFromSource.ps1 -Donnxruntime_USE_TENSORRT=ON`) is NOT deprecated as of 2026-11-08: `--use_tensorrt`
+      carries no warning in `build.py`, the 1.30/1.31 notes mention TensorRT only in fixes, and the plugin
+      ([onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt), "migrated from
+      the in-tree EP", ORT >= 1.23, TensorRT 10/11, Linux and Windows) has no release and lives in the ONNX Runtime
+      org, not NVIDIA's. CUDA stays in-tree with a parallel "CUDA Plugin EP" release from the same tree (v0.3.0 with
+      1.31). **Start when** one of: the TensorRT plugin publishes a release or moves into NVIDIA's organization;
+      `--use_tensorrt` or `--use_cuda` gets a deprecation warning or a release note deprecates the in-tree EP; the
+      CUDA plugin EP becomes the only CUDA provider shipped. **Do:** as CON231 (pinned source build with seeds, G2
+      gate, census entry, `ORT_TENSORRT_EP_ROOT`), against the image's TensorRT 11 runtime files only
+      ([TensorRT 11](docs/linux-accelerator-images.md#tensorrt-11)), on the five `CUDA_ARCHITECTURES`; prove with the
+      detector parity on `TensorrtExecutionProvider` on a card of each supported major; then drop `--use_tensorrt`
+      and, if the CUDA plugin is the only CUDA provider by then, `--use_cuda`. Consumers already register plugins
+      after CON231 step 2.
 
 - [ ] **CON239 — mingw and the `x86_64-pc-windows-gnu` target in `:latest`, for a Windows type check on a push** [S, ★].
       `gcc-mingw-w64-x86-64` was declined on 2026-11-03, as about 600 MB in every image
@@ -2366,7 +2431,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
          and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
       Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge stay;
       riscv64 media is built FROM flutter. PR #622 (open, not merged) would withdraw both, so it does not
-      carry this decision. The flutter engine itself has not been built.
+      carry this decision. The flutter engine itself has not been built. **2026-12-10:** the debug gn step passes `--full-dart-sdk`, and a warm checkout skips the engine's hooks. On the cache, gn and every debug target are proven; the compile and the chain are not.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`
@@ -2425,9 +2490,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       with the missing member visible. Repro: litertlm-harness runs 1-19, Oct 4 2026.
       Still blocked 2026-12-07: upstream `main`'s `cmake/packages/litert/litert.cmake` still defines
       `litert_external` unconditionally and has no installed-LiteRT switch.
-
-      ORT configure still builds onnx from source: v1.31.0 fails on a found ONNX package with a different protobuf.
-      Blocked 2026-12-08: needs a real consumer session on the AMD device.
 - [b] **CON86 — find why a bind of a branch image opens none of its files** [M, ★]. Since
       2026-10-09 the media fan-in binds `media-core-view` and `media-tvm-view`, which add one
       empty `RUN` layer over each branch image ([failure mode](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
@@ -2472,6 +2534,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       history; OrchestrANT run 41491524238 installed its MIGraphX wheel, census PASS). Left:
       A real consumer session on the right device: the GPU core and provider on an AMD GPU, not the CPU twin's
       version. Nothing in source is left; the consumer API update landed in OxidANT f76b7f9.
+
+      ORT configure still builds onnx from source: v1.31.0 fails on a found ONNX package with a different protobuf.
+      Blocked 2026-12-08: needs a real consumer session on the AMD device.
 - [ ] **CON96 — the arm64 and riscv64 children without the x86_64 host payload** [S, ★★]. Owner request
       2026-10-13 (CI prologue measures, item 5). `prune-host-payload.sh` empties `/opt/android-sdk`, `/opt/android` and
       the builder's rustup in `artifact-source` for every arch outside `HOST_PAYLOAD_ARCHES` (default `amd64`). Index
@@ -2552,6 +2617,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
         the GPU, a `hipcc`-built program running, the Add graph through MIGraphX, and torch `cuda.is_available()` with a
         tensor op; without `--group-add`, the entrypoint's warning.
       - The arm64 child's contents and device execution: CON173.
+
+      Sources: `docs/linux-accelerator-images.md` and `docs/windows-rocm.md`.
 - [b] **CON42 — DeepStream in `:latest-nvidia`: what is left after the publish** [M, ★]. **Done:** DeepStream 9.1
       ships in every amd64 nvidia build (owner 2026-10-07, full TensorRT 10), published 2026-10-11 (`:latest-nvidia`
       index `810f36b3…`, amd64 `23e3cc9e…`). **The GPU run on the published image passed on 2026-10-12** (RTX 2080,
@@ -2612,8 +2679,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       - Done (owner decision 2026-11-24): `ghcr-cleanup.yml` also prunes `-stages`, with `MIN_TAGS=3`. A local dry run
         planned 30 of 36 versions for deletion and kept the 6 tagged ones.
   Owner 2026-12-08: automatisch, keine Datei von Hand. The pinned zip is public: anonymous HEAD returns 200 on `developer.download.nvidia.com` (checked 2026-12-08). `Install-Tensorrt.ps1` downloads it when none is staged, so the 'fails without it' line in `versions.env` is stale. Left: a real Windows `-Gpu` run without a staged zip.
-
-      Sources: `docs/linux-accelerator-images.md` and `docs/windows-rocm.md`.
 - [ ] **CON173 — reconcile and prove the GPU image architecture matrix** [L, ★★★]. A live
       registry manifest check on 2026-10-30 found `:latest-nvidia` has Linux amd64 and arm64
       entries; `:latest-rocm` has amd64 only, and `:latest-rocm-arm64`, `:winarm64-nvidia`
@@ -2703,8 +2768,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       **In source 2026-12-07, unproved in an image:** `squashfs-tools` on every arch, `appimage-inspect`
       (`linux/scripts/06-packaging/appimage-inspect.sh`, on `PATH`) with `test-appimage-inspect.sh` crafting good and hostile
       images, and contract row `appimage-inspect`. Left: the next chain's `OK appimage-inspect` on three arches.
-
-  Owner 2026-12-08: the owner wants the check done by the agent. Status: not started; the list of GPL parts that ship in the Windows installers comes next.
 - [ ] **CON222 — evaluate offline gitleaks availability in consumer images** [S, ★★].
       On 2026-11-01, the cached Linux amd64 CPU image at registry digest
       `sha256:3c558d8828553ea2e3feedb97c99e15bb89a0820c6a056813876da4cd968d92c`
@@ -2720,25 +2783,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       found its planted token), the smoke's `FACT lint-tools` and the contract row carry it. The published `:latest`
       `abb3030d…` (revision `8634dbd6`) is built from it. Left: the secret-scan gate with networking off on amd64 and
       arm64.
-
-      | Stage | Step | Uncached share | Reason | Possible fix |
-      |---|---|---|---|---|
-      | merge (GStreamer) | meson setup probes | 382-385 s amd64, 1028 s arm64 | compile-and-link probes (`/Fe`) | not sccache's: fewer probes or a cached meson configure |
-      | toolchain | host CPython, GIL and free-threaded | 237 s | MSBuild `build.bat`, and the RUN has no sccache mounts | mounts plus an sccache `cl` for MSBuild (`CLToolExe`), untested |
-      | media-core (arm64) | target CPython | 204 s | same as host CPython | same |
-      | merge (GStreamer) | gst-plugins-rs cargo | 177-190 s | cdylibs, which sccache cannot cache (documented) | a cargo target-dir cache mount or a version-keyed stage |
-      | torch (rocm) | torchvision | 44 s, 0 requests | `BuildExtension` calls the compilers directly | an sccache shim on PATH, untested |
-      | merge (arm64) | psutil sdist | 24 s | no sccache mounts; the shim copies clang-cl | sccache shim plus mounts |
-      | base | `cargo install` tools, vcpkg zlib | not measured (cache hits) | sccache is not installed yet in that stage | low value |
-
-      Not sccache, but cached: LiteRT-LM and the LiteRT wheel use Bazel's own remote cache (WebDAV only, no S3 level).
-      In source 2026-12-07, proven by `SourceBuild.CompileCacheRouting.Tests.ps1` and its mutations, not yet by a chain:
-      GenAI's `.cu` files (`GENAI_CUDA_LAUNCHER`), llguidance's cargo (`RUSTC_WRAPPER`; its own cdylib stays uncached),
-      dav1d and x264 (the meson shim), PyAV and its twin (a `cl.exe` shim under `DISTUTILS_USE_SDK`), apache-tvm-ffi and
-      its twin (Ninja plus the launchers), and the arm64 Vulkan validation layers' session, counters and drain. HailoRT
-      and the OpenCV GStreamer plugin already start, report and drain in source. The next Windows chain must show each
-      of these with requests and hits in its counters; until then they stay here.
-      Open questions: the 569 "non-cacheable" nvcc runs in ORT's nvidia stats, and the rocm ORT run that lost its S3 level to a 10 s server-start timeout.
 - [ ] **CON223 — a smaller Linux image for lanes that need no toolchain** [L, ★★]. Chain work. `:latest` is 38 GB unpacked
       (12.5 GB of layers, measured 2026-11-27), and a pull takes about twice that on disk, so a 72 GB `ubuntu-26.04` runner cannot hold it and a job: WebDavClient run 41731774668 and
       OmniAccelerANT's docs run 41731757638 ran out of disk. Done when docs and pure-Python lanes pull an image that
@@ -2792,6 +2836,25 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       The audited full NVIDIA continuation reaches the final image; its disk-stopped parent
       still has raw exit 1. These counters do not close the per-stage uncached gaps below.
       What still compiles outside sccache, from the chain logs of 2026-11-05/06 (rocm, nvidia, arm64), longest first:
+
+      | Stage | Step | Uncached share | Reason | Possible fix |
+      |---|---|---|---|---|
+      | merge (GStreamer) | meson setup probes | 382-385 s amd64, 1028 s arm64 | compile-and-link probes (`/Fe`) | not sccache's: fewer probes or a cached meson configure |
+      | toolchain | host CPython, GIL and free-threaded | 237 s | MSBuild `build.bat`, and the RUN has no sccache mounts | mounts plus an sccache `cl` for MSBuild (`CLToolExe`), untested |
+      | media-core (arm64) | target CPython | 204 s | same as host CPython | same |
+      | merge (GStreamer) | gst-plugins-rs cargo | 177-190 s | cdylibs, which sccache cannot cache (documented) | a cargo target-dir cache mount or a version-keyed stage |
+      | torch (rocm) | torchvision | 44 s, 0 requests | `BuildExtension` calls the compilers directly | an sccache shim on PATH, untested |
+      | merge (arm64) | psutil sdist | 24 s | no sccache mounts; the shim copies clang-cl | sccache shim plus mounts |
+      | base | `cargo install` tools, vcpkg zlib | not measured (cache hits) | sccache is not installed yet in that stage | low value |
+
+      Not sccache, but cached: LiteRT-LM and the LiteRT wheel use Bazel's own remote cache (WebDAV only, no S3 level).
+      In source 2026-12-07, proven by `SourceBuild.CompileCacheRouting.Tests.ps1` and its mutations, not yet by a chain:
+      GenAI's `.cu` files (`GENAI_CUDA_LAUNCHER`), llguidance's cargo (`RUSTC_WRAPPER`; its own cdylib stays uncached),
+      dav1d and x264 (the meson shim), PyAV and its twin (a `cl.exe` shim under `DISTUTILS_USE_SDK`), apache-tvm-ffi and
+      its twin (Ninja plus the launchers), and the arm64 Vulkan validation layers' session, counters and drain. HailoRT
+      and the OpenCV GStreamer plugin already start, report and drain in source. The next Windows chain must show each
+      of these with requests and hits in its counters; until then they stay here.
+      Open questions: the 569 "non-cacheable" nvcc runs in ORT's nvidia stats, and the rocm ORT run that lost its S3 level to a 10 s server-start timeout.
 - [ ] **CON230 — Windows arm64 TensorRT** [S, ★]. Owner decision 2026-12-07: the plugin EP in the arm64 bundle,
       as on amd64. In source the same day: `Install-Tensorrt.ps1` fetches the 11.5.0.63 `Windows-arm64` zip, pinned by
       `TENSORRT_WINDOWS_ARM64_ZIP_SHA256` (measured from NVIDIA's download, every DLL `0xAA64` and self-contained).
@@ -3069,6 +3132,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       suite passed in 357 s before that change. Left: find the stall (the suite's own time on an idle host, and whether
       a child waits on a file or a port). Done when a one-line edit to `lint-python-types.sh` passes the hook on a loaded
       host. The AGENTS.md rule applies: fix the suite, never raise its timeout.
+
+  Owner 2026-12-08: the owner wants the check done by the agent. Status: not started; the list of GPL parts that ship in the Windows installers comes next.
 
 ## Open — OmniAccelerANT target parity (owner plan 2026-11-30)
 

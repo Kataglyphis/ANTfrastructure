@@ -6,6 +6,8 @@ source "${TESTS_DIR}/test-workspace-fixture.sh"
 declare ROOT work cache_output cache_status cache_case_output
 _CACHE_FIXTURE_CASE=0
 t_fixture_workspace_init work ROOT || exit 1
+# A bypassed compile logs to TMPDIR; a private tree keeps that log from leaking into the run.
+t_private_tmpdir || exit 1
 mkdir "${work}/bin"
 export IH_REAL_CC IH_REAL_CXX
 IH_REAL_CC="$(command -v cc)"
