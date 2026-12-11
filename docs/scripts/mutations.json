@@ -11582,10 +11582,106 @@
  {
   "id": "rust.web-lane-key-rustc",
   "target": "linux/scripts/06-packaging/web-lane-tools.sh",
-  "find": "\"${WLT_KEY_SCHEMA}\" \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"${WLT_C_ENV_KEY}\"",
-  "replace": "\"${WLT_KEY_SCHEMA}\" \"$1\" \"$2\" \"$3\" \"\" \"$5\" \"${WLT_C_ENV_KEY}\"",
+  "find": "\"${WLT_KEY_SCHEMA}\" \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"${WLT_C_ENV_KEY}\"",
+  "replace": "\"${WLT_KEY_SCHEMA}\" \"$1\" \"$2\" \"$3\" \"\" \"$5\" \"$6\" \"${WLT_C_ENV_KEY}\"",
   "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
   "why": "without the rustc release in the key, a toolchain bump reuses binaries built by the old one, and pin skew goes unseen"
+ },
+ {
+  "id": "rust.web-lane-key-wrapper",
+  "target": "linux/scripts/06-packaging/web-lane-tools.sh",
+  "find": "\"$6\" \"${WLT_C_ENV_KEY}\"",
+  "replace": "\"\" \"${WLT_C_ENV_KEY}\"",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a build through sccache and one without must not share a key: the wrapper is part of the recipe"
+ },
+ {
+  "id": "rust.web-lane-sccache-refusal",
+  "target": "linux/scripts/06-packaging/web-lane-tools.sh",
+  "find": "    *) _WLT_WHY=\"no sccache wrapper: setup_sccache exported no RUSTC_WRAPPER\"; return 1 ;;",
+  "replace": "    *) ;;",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "an unwrapped artifact keyed as sccache would pass for one that was cached through sccache"
+ },
+ {
+  "id": "rust.web-lane-sccache-wired",
+  "target": "linux/scripts/06-packaging/web-lane-tools.sh",
+  "find": "  setup_sccache || { _WLT_WHY=\"setup_sccache failed\"; return 1; }",
+  "replace": "  export RUSTC_WRAPPER=\"\"",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "the producer compiles through the same Rust decision as every stage, never an empty wrapper"
+ },
+ {
+  "id": "rust.web-lane-stats-dumped",
+  "target": "linux/scripts/06-packaging/web-lane-tools.sh",
+  "find": "  dump_compiler_cache_stats\n  return 0",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a clipped step log keeps only what the producer prints; the stats are the measurement"
+ },
+ {
+  "id": "rust.web-lane-manifest-key-lines",
+  "target": "linux/scripts/06-packaging/web-lane-tools.sh",
+  "find": "_wlt_manifest_key_text() { sed -n '1,9p' \"$1\" 2>/dev/null || true; }",
+  "replace": "_wlt_manifest_key_text() { sed -n '1,8p' \"$1\" 2>/dev/null || true; }",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a manifest read one line short never matches the key it was written with"
+ },
+ {
+  "id": "rust.web-lane-producer-sccache-mount",
+  "target": "linux/Dockerfile.android",
+  "find": "    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/web-lane-tools,id=web-lane-tools-cross-${TARGET_ARCH}",
+  "replace": "    --mount=type=cache,target=/root/.cache/web-lane-tools,id=web-lane-tools-cross-${TARGET_ARCH}",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "without the mount, every run starts with an empty compile cache"
+ },
+ {
+  "id": "rust.web-lane-producer-drain",
+  "target": "linux/Dockerfile.android",
+  "find": "; \\\n    bash /tmp/wlt/01-core/sccache-s3-level.sh drain",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a compile not uploaded before the RUN ends is lost; the drain is the last step"
+ },
+ {
+  "id": "rust.web-lane-producer-closure-common",
+  "target": "linux/Dockerfile.android",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/tmp/wlt/01-core/common.sh,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "common.sh is the one resolver; a RUN without it decides the cache on its own"
+ },
+ {
+  "id": "rust.web-lane-producer-closure-versions-env",
+  "target": "linux/Dockerfile.android",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/tmp/wlt/01-core/versions.env,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "common.sh loads versions.env from its own directory, and an absent pin file fails the load"
+ },
+ {
+  "id": "rust.web-lane-cc-launcher-prefix",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "  export CC=\"${_etv[cc]}\" CXX=\"${_etv[cxx]}\"",
+  "replace": "  export CC=\"sccache ${_etv[cc]}\" CXX=\"${_etv[cxx]}\"",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a launcher in CC makes every cc-crate compile a prefixed command, which the producer never asks for"
+ },
+ {
+  "id": "rust.web-lane-cc-shim",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "  export CC=\"${_etv[cc]}\" CXX=\"${_etv[cxx]}\"",
+  "replace": "  export CC=\"$(make_host_compiler_wrapper \"${TMPDIR:-/tmp}/cc-shim/gcc\" \"${_etv[cc]}\")\" CXX=\"${_etv[cxx]}\"",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a generated shim in CC hides the toolchain behind a script, and the ELF check must refuse it"
+ },
+ {
+  "id": "rust.web-lane-setup-sccache-exports-cc",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  export RUSTC_WRAPPER=\"${_sc_launcher}\"",
+  "replace": "  export RUSTC_WRAPPER=\"${_sc_launcher}\"\n  export CC=\"${_sc_launcher} ${CC:-}\"",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "the cache layer takes the cargo wrapper only, and never the compiler slot"
  },
  {
   "id": "rust.web-lane-sha",
@@ -11678,8 +11774,8 @@
  {
   "id": "rust.web-lane-producer-vendored-c",
   "target": "linux/scripts/06-packaging/web-lane-tools.sh",
-  "find": "  export CARGO_TARGET_DIR RUSTC_WRAPPER=\"\" CARGO_NET_RETRY=5\n  wlt_c_env",
-  "replace": "  export CARGO_TARGET_DIR RUSTC_WRAPPER=\"\" CARGO_NET_RETRY=5",
+  "find": "  export CARGO_TARGET_DIR CARGO_NET_RETRY=5\n  wlt_c_env",
+  "replace": "  export CARGO_TARGET_DIR CARGO_NET_RETRY=5",
   "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
   "why": "under PKG_CONFIG_ALLOW_CROSS bzip2-sys/lzma-sys link the build host's .so; the vendored static C is what keeps the cross link target-only"
  },
@@ -19170,6 +19266,14 @@
   "replace": "    _oj_launch \"${i}\"; _oj_join \"${i}\"\n    launched=$((launched + 1))",
   "test": "bash linux/scripts/tests/test-run-tests.sh",
   "why": "the suites run side by side; one at a time cost 754 s in :latest on 2026-10-21"
+ },
+ {
+  "id": "ordered-jobs.stall-guard",
+  "target": "linux/scripts/lib-ordered-jobs.sh",
+  "find": "_oj_stall_guard() {",
+  "replace": "_oj_stall_guard() {\n  return 0",
+  "test": "bash linux/scripts/tests/test-ordered-jobs-stall.sh",
+  "why": "a SIGSTOPped supervisor hangs the run: the wait loops spin on an rc that never comes, and nothing fails the job"
  },
  {
   "id": "ordered-jobs.cap-holds",
@@ -76026,8 +76130,8 @@
  {
   "id": "python.sysconfig-call-site-drops-the-scrub",
   "target": "linux/scripts/02-toolchain/python/build_python.sh",
-  "find": "python_scrub_sysconfig_cache ",
-  "replace": ": ",
+  "find": "python_scrub_sysconfig_cache \"${PY_PREFIX}/lib/python${PY_LDVERSION}\"",
+  "replace": ": \"${PY_PREFIX}/lib/python${PY_LDVERSION}\"",
   "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
   "why": "the native install must scrub before it gates; a build that skips the scrub ships the launcher"
  },

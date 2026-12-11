@@ -21,6 +21,22 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-10 — A stalled supervisor fails its job instead of hanging the run
+
+- `lib-ordered-jobs.sh` fails a job whose supervisor stops making progress past `OJ_TIMEOUT` plus a 60 s grace, with rc 124 and `made no progress`, instead of spinning forever. `test-ordered-jobs-stall.sh` stops one supervisor and asserts the run ends; without the guard it fails after 60 s. The mutant is `ordered-jobs.stall-guard`; the mechanism is in `docs/gate-operations.md`.
+- Not reproduced: an earlier full run stalled while reaping, and its trigger is not confirmed. The guard bounds that wait; the reaping suite passed (23 assertions) in the 32-job run.
+
+## 2026-12-10 — Cross compiles go through the compiler-cache resolver
+
+- The engine's gn step asks `compiler_cache_launcher`, the resolver every other stage uses. Sccache gets its path written into the engine's `BUILD.gn`, and ccache keeps upstream's prefix. An unknown answer fails the build.
+- `linux/Dockerfile.flutter`'s riscv64 RUN binds each core file its builder sources, plus `versions.env`, both cache directories and the S3 secret, and drains the S3 level after the build. A loader test sources that closure under `nounset`; the whole-directory bind is gone.
+- The CPython cross configures take the same launcher in `build_python.sh`. The native build stays bare. Each cross variant's stage ends with the sysconfig scrub and verify.
+- Proven: the Flutter suite with a stubbed resolver, the new CPython suite (36 assertions), and their mutants went red. Not proven: any compile through the launcher on a chain. The last chain's flutter stage was a BuildKit cache hit, so the next run from this tree rebuilds the RUN. Windows is untouched; CON229 stays open.
+- Gate fixes on the CPython and Flutter cross paths: the launcher-env calls in `build_python.sh` and `riscv64-engine-lib.sh` return the resolver's status (`|| return $?`) and keep its stderr; the riscv64 Flutter RUN ends with the S3 drain; the cross sysconfig check shares the one cache rule with the native verifier.
+- The CPython cross RUN binds `sudo-policy.sh` beside `common.sh`, so the closure tests count three toolchain closures and twelve in all (were two and eleven).
+- Copied RUN blocks, allowlisted with the owner's OK: the riscv64 engine and the CPython cross RUN share 142 shingles, the web-lane producer and the engine 18, and the android and toolchain pair went from 43 to 49 for the CPython RUN's new binds. All bind the compiler-cache resolver's closure file by file, the same mount idiom. One shared stage would remove the copies; not done.
+- Web-lane tools (android stage): the cross producer compiles through `setup_sccache`; its cache key records the wrapper `setup_sccache` exports, and the stage binds the S3 and server-address helpers, mounts the shared ccache and sccache caches and the S3 secret, and drains before the RUN ends. Proven: the web-lane suite passes. Not proven: an android chain build.
+
 ## 2026-12-10 — The riscv64 Flutter debug build names the web SDK; a warm checkout skips the engine hooks
 
 - The debug gn step passes `--full-dart-sdk`. Without it, `flutter/web_sdk:flutter_web_sdk_archive` is not in the ninja graph and the stage fails on the first build. Profile and release do not take it.

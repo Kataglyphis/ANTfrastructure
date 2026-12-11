@@ -5,8 +5,10 @@
 : "${WLT_CACHE_DIR:=/root/.cache/web-lane-tools}"
 : "${WLT_PROVENANCE:=/usr/local/share/web-lane-tools/provenance}"
 : "${WLT_CORE_DIR:=}"
-WLT_KEY_SCHEMA=1
+WLT_KEY_SCHEMA=2
 WLT_C_ENV_KEY='BZIP2_NO_PKG_CONFIG=1 LZMA_API_STATIC=1 -ZSTD_SYS_USE_PKG_CONFIG'
+# The consumer cannot see the producer's RUSTC_WRAPPER, so the key carries the wrapper's name.
+WLT_RUSTC_WRAPPER_KEY=sccache
 WLT_CARGO_ARGS='--locked'
 WLT_NEEDED_OK='libc.so.6 libm.so.6 libgcc_s.so.1 libdl.so.2 libpthread.so.0 librt.so.1 libutil.so.1'
 _WLT_WHY=""
@@ -37,10 +39,10 @@ wlt_loader() {
   return 0
 }
 
-# <tool> <version> <triple> <rustc-release> <rustflags>; who built it goes in the manifest, never the key.
+# <tool> <version> <triple> <rustc-release> <rustflags> <rustc-wrapper>; who built it goes in the manifest, never the key.
 wlt_key_text() {
-  printf 'schema=%s\ntool=%s\nversion=%s\ntarget=%s\nrustc=%s\nrustflags=%s\nc_env=%s\ncargo_args=%s\n' \
-    "${WLT_KEY_SCHEMA}" "$1" "$2" "$3" "$4" "$5" "${WLT_C_ENV_KEY}" "${WLT_CARGO_ARGS}"
+  printf 'schema=%s\ntool=%s\nversion=%s\ntarget=%s\nrustc=%s\nrustflags=%s\nrustc_wrapper=%s\nc_env=%s\ncargo_args=%s\n' \
+    "${WLT_KEY_SCHEMA}" "$1" "$2" "$3" "$4" "$5" "$6" "${WLT_C_ENV_KEY}" "${WLT_CARGO_ARGS}"
 }
 
 wlt_key() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
@@ -73,8 +75,8 @@ wlt_manifest_write() {
   } > "${file}"
 }
 
-# The key text a manifest opens with (its first eight lines).
-_wlt_manifest_key_text() { sed -n '1,8p' "$1" 2>/dev/null || true; }
+# The key text a manifest opens with (its first nine lines).
+_wlt_manifest_key_text() { sed -n '1,9p' "$1" 2>/dev/null || true; }
 
 wlt_rustc_release() {
   local v
@@ -320,7 +322,7 @@ wlt_crate() {
 # The native build: rv64gc Rust and vendored C, into a scratch root so the gate sees it first.
 _wlt_cargo_native() {  # <tool> <version> <root>
   (
-    unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
+    unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS RUSTC_WRAPPER   # the native key names no wrapper
     wlt_c_env
     "${CARGO_HOME:-/usr/local/cargo}/bin/cargo" install --locked "$(wlt_crate "$1")" --version "$2" --root "$3"
   )
@@ -389,12 +391,12 @@ wlt_install_from_source() {
   work="$(mktemp -d)" || return 1
   if [ "${mode}" != native ]; then
     rc=0
-    _wlt_from_artifact "${mode}" "$(wlt_key_text "${tool}" "${version}" "${triple}" "${rustc}" "$(wlt_rustflags "${arch}")")" \
+    _wlt_from_artifact "${mode}" "$(wlt_key_text "${tool}" "${version}" "${triple}" "${rustc}" "$(wlt_rustflags "${arch}")" "${WLT_RUSTC_WRAPPER_KEY}")" \
       "${arch}" "${ceiling}" "${work}" || rc=$?
   fi
   if [ "${rc}" -eq 2 ]; then
     rc=0
-    _wlt_native "$(wlt_key_text "${tool}" "${version}" "${triple}" "${rustc}" "")" "${arch}" "${ceiling}" "${work}" || rc=$?
+    _wlt_native "$(wlt_key_text "${tool}" "${version}" "${triple}" "${rustc}" "" "")" "${arch}" "${ceiling}" "${work}" || rc=$?
   fi
   rm -rf "${work}"
   return "${rc}"
@@ -450,8 +452,14 @@ _wlt_cross_env() {  # <target>
   want="$(wlt_rustflags "$1")"
   [ "${RUSTFLAGS:-}" = "${want}" ] || { _wlt_why "RUSTFLAGS drift" "${RUSTFLAGS:-}" "${want}"; return 1; }
   CARGO_TARGET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/wlt-target.XXXXXX")" || return 1
-  export CARGO_TARGET_DIR RUSTC_WRAPPER="" CARGO_NET_RETRY=5
+  export CARGO_TARGET_DIR CARGO_NET_RETRY=5
   wlt_c_env
+  # The key pins setup_sccache's wrapper, so an empty one is a refusal, never a build.
+  setup_sccache || { _WLT_WHY="setup_sccache failed"; return 1; }
+  case "${RUSTC_WRAPPER:-}" in
+    *sccache*) ;;
+    *) _WLT_WHY="no sccache wrapper: setup_sccache exported no RUSTC_WRAPPER"; return 1 ;;
+  esac
   return 0
 }
 
@@ -485,7 +493,7 @@ _wlt_produce_one() {  # <tool> <version> <dir> <target> <build>
   triple="$(rust_target_triple_for_arch "${target}")"
   rustc="$(wlt_rustc_release)"
   [ -n "${rustc}" ] || { _WLT_WHY="no rustc release under ${CARGO_HOME:-/usr/local/cargo}"; return 1; }
-  keytext="$(wlt_key_text "${tool}" "${version}" "${triple}" "${rustc}" "${RUSTFLAGS:-}")"
+  keytext="$(wlt_key_text "${tool}" "${version}" "${triple}" "${rustc}" "${RUSTFLAGS:-}" "${WLT_RUSTC_WRAPPER_KEY}")"
   entry="$(wlt_cache_entry "${keytext}")"
   ceiling="$(_wlt_sysroot_glibc "${target}")"
   work="$(mktemp -d "${TMPDIR:-/tmp}/wlt-work.XXXXXX")" || return 1
@@ -502,8 +510,8 @@ _wlt_produce_one() {  # <tool> <version> <dir> <target> <build>
   return 0
 }
 
-# cross-env.sh's closure, mounted file by file by Dockerfile.android; test-web-lane-tools.sh pins the lists.
-WLT_CORE_FILES='cross-env.sh platform.sh ubuntu-mirror.sh cross-gcc.sh cross-python.sh cross-apt.sh cross-meson.sh'
+# cross-env.sh's closure and the cache resolver's, mounted file by file by Dockerfile.android; the test pins the lists.
+WLT_CORE_FILES='cross-env.sh platform.sh ubuntu-mirror.sh cross-gcc.sh cross-python.sh cross-apt.sh cross-meson.sh common.sh load-versions-env.sh compiler-cache.sh compiler-cache-utils.sh cross-active-fallback.sh sccache-launcher.sh sccache-s3-level.sh sccache-server-address.sh versions.env'
 
 # By explicit path, never source_module: android-sdk's /opt/scripts/core is an older copy.
 _wlt_load_core() {  # <core-dir>
@@ -515,6 +523,11 @@ _wlt_load_core() {  # <core-dir>
   done
   # shellcheck source=linux/scripts/01-core/cross-env.sh
   source "$1/cross-env.sh" || return 1
+  # common.sh holds the one resolver; loading it keeps this stage on the same cache decision.
+  # shellcheck source=linux/scripts/01-core/common.sh
+  source "$1/common.sh" || return 1
+  # shellcheck source=linux/scripts/01-core/compiler-cache.sh
+  source "$1/compiler-cache.sh" || return 1
   return 0
 }
 
@@ -549,6 +562,7 @@ wlt_produce() {
   done
   if [ -n "${reason}" ]; then echo "NOTE: web-lane producer: ${target} ${status}: ${reason}"; fi
   echo "OK: web-lane producer: manifests for ${target} in ${out}/${triple}"
+  dump_compiler_cache_stats
   return 0
 }
 
