@@ -52,6 +52,14 @@ t_mktemp() {
   printf '%s\n' "${path}"
 }
 
+# t_suite_init [repo]: prints the suite's repo root (default: the checkout it sits in), then a private temp dir.
+t_suite_init() {
+  local suite_dir
+  suite_dir="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
+  printf '%s\n' "${1:-$(cd "${suite_dir}/../../.." && pwd)}"
+  t_mktemp -d
+}
+
 # t_count_lines <file> [missing-text]: the file's line count, or missing-text (empty by default) when it is absent.
 t_count_lines() { if [ -f "$1" ]; then wc -l < "$1" | tr -d ' '; else printf '%s\n' "${2:-}"; fi; }
 
