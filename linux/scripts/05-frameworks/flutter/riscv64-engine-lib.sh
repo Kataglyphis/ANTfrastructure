@@ -23,7 +23,8 @@ re_checkout() {
     git -C "${root}" remote add origin "${RE_UPSTREAM}"
   fi
   git -C "${root}" fetch -q --depth 1 origin "${commit}"
-  git -C "${root}" checkout -q -f --detach FETCH_HEAD
+  # A cached checkout's hooksPath runs vpython3 on checkout, before depot_tools is on PATH.
+  git -C "${root}" -c core.hooksPath=/dev/null checkout -q -f --detach FETCH_HEAD
   if [ "$(git -C "${root}" rev-parse HEAD)" != "${commit}" ]; then
     re_die "checkout is not ${commit}"
   fi
@@ -126,8 +127,11 @@ re_gn_args() {
     --no-lto|--thin-lto) ;;
     *) return 1 ;;
   esac
+  local -a full_sdk=()
+  # The web SDK archive needs --full-dart-sdk, which upstream allows only on steps that make an SDK.
+  if [ "$2" = debug ]; then full_sdk=(--full-dart-sdk); fi
   printf '%s\n' --target-dir "ci/$1" --runtime-mode "$2" --target-os=linux --linux-cpu=riscv64 \
-    --enable-fontconfig --no-prebuilt-dart-sdk "$3"
+    --enable-fontconfig --no-prebuilt-dart-sdk "$3" "${full_sdk[@]}"
 }
 
 # <config>: the ninja targets upstream builds for that config; each one feeds an archive re_publish copies.

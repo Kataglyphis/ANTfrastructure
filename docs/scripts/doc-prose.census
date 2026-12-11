@@ -40,8 +40,8 @@ docs/branch-and-release-strategy.md | avg-sentence | 18.8
 docs/branch-and-release-strategy.md | long-share | 14.7
 docs/branch-and-release-strategy.md | ids-per-k | 3.2
 docs/branch-and-release-strategy.md | bold-per-k | 14.2
-docs/build-cache-tiers.md | avg-sentence | 21.1
-docs/build-cache-tiers.md | long-share | 20.2
+docs/build-cache-tiers.md | avg-sentence | 21.0
+docs/build-cache-tiers.md | long-share | 20.0
 docs/build-cache-tiers.md | ids-per-k | 5.7
 docs/build-cache-tiers.md | bold-per-k | 8.5
 docs/build-parallelism-memory-tuning.md | avg-sentence | 19.1
