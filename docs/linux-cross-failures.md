@@ -96,9 +96,9 @@ until its 90- or 300-second limit.
 
 **Symptom.** The libcamera `_libcamera.so` link names the build host's x86-64 libpython.
 
-**Cause.** The target Python root did not resolve, so the cross helper took the build host's `libpython` as the target library.
+**Cause.** Meson takes `python-3.15-embed.pc` from the cross file's `pkg_config_libdir`. That list starts with the build host's `/usr/local/lib/pkgconfig`, so the amd64 copy wins over the target's.
 
-**Fix.** The libcamera step pins `PYTHON_CROSS_ACTIVE_ROOT` to `/opt/python-cross/<arch>`, and the helper now rejects a library whose ELF machine is not the target's. A missing target Python fails the step with `libcamera: no target Python under ...` before Meson runs. The mechanism is in [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
+**Fix.** The libcamera step puts the target Python's pkg-config dir first in that list. It also pins `PYTHON_CROSS_ACTIVE_ROOT` and fails before Meson when no target Python is ready. The mechanism is in [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
 
 ### `exec format error` on a foreign-arch build
 

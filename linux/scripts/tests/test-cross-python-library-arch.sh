@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pins cross-python.sh's arch guard and host-path gating; no libcamera build, and the no-root case bites only where the host has a libpython.
+# Pins cross-python.sh's arch guard, host-path gating and the target pkg-config order; no libcamera build, and not what meson links.
 set -euo pipefail
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -43,5 +43,13 @@ t_assert_eq "${work}/host-include" "$(export BUILD_MODE=native; _resolve_first_p
 
 t_case "native: a staged libpython is taken without the arch check"
 t_assert_eq "${stage}/amd64/usr/local/lib/libpython3.15.so" "$(export BUILD_MODE=native TARGET_ARCH=amd64 TARGETARCH=amd64; cross_target_python_library)"
+
+mkdir -p "${stage}/riscv64/usr/local/lib/pkgconfig"
+meson_libdir="$(cross_meson_pkg_config_libdir_python_first riscv64-linux-gnu 2>/dev/null || true)"
+t_case "cross: the target Python's pkg-config dir leads the meson pkg-config list"
+t_assert_eq "${stage}/riscv64/usr/local/lib/pkgconfig" "${meson_libdir%%:*}"
+
+t_case "cross: the build host's pkg-config dir stays in the list behind the target one"
+t_assert_eq "/usr/local/lib/pkgconfig" "$(printf '%s\n' "${meson_libdir//:/$'\n'}" | grep -x -F '/usr/local/lib/pkgconfig')"
 
 t_summary

@@ -23,11 +23,11 @@
 
 ## 2026-12-11 — The riscv64 libcamera Python binding links the target libpython
 
-- Chain run `20261211-080637-4483be89` failed in the media stage: meson's `python3` dependency read the build host's sysconfig, so `_libcamera.so` linked `/usr/local/lib/libpython3.15.so`, which is not riscv64 (`ld.lld: incompatible with elf64-littleriscv`).
+- Chain run `20261211-080637-4483be89` failed in the media stage: `_libcamera.so` linked `/usr/local/lib/libpython3.15.so`, which is not riscv64 (`ld.lld: incompatible with elf64-littleriscv`).
 - `build-libcamera.sh` passes `-Dpython.build_config` in cross builds, the target config gstreamer already uses (`gst-python-build-config.py`); `Dockerfile.media` mounts that one helper into the libcamera step.
-- The helper's host fallback let the build host's `libpython` through when the target root did not resolve. `cross_target_python_library` now accepts only a library whose ELF machine is the target's, and cross builds take no include, libdir or pkg-config path from the build host.
+- The first note blamed a sysconfig read; that was a guess. Meson takes `python-3.15-embed.pc` from the cross file's `pkg_config_libdir`, and that list starts with the build host's `/usr/local/lib/pkgconfig`. The libcamera step now puts the target Python's pkg-config dir first (`cross_meson_pkg_config_libdir_python_first`, used through `_meson_cross_pkg_config_libdir`). `cross_target_python_library` accepts only a target-machine library, and `_resolve_first_path` skips build-host candidates in cross builds; `cross_pkg_config_libdir` still lists the host dirs for host tools.
 - The libcamera step pins `PYTHON_CROSS_ACTIVE_ROOT` to the target stage and fails before Meson when no target Python is ready. The old exit-0 skip of the Python wheel is a failure now.
-- Proven here: `test-cross-python-library-arch.sh` (six assertions, each guard mutation-checked). Not proven: the libcamera step itself, which only a full chain run reaches. The failing run's empty target root is not reproduced in isolation; the new log line `libcamera: target libpython …` shows the path the next run uses.
+- Proven here: `test-cross-python-library-arch.sh` (eight assertions; both pkg-config order mutants went red). Not proven: the libcamera link itself, which only a full chain run reaches.
 
 ## 2026-12-11 — Android SDK installs through the Android CLI
 

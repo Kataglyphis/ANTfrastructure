@@ -217,6 +217,13 @@ cross_target_python_library() {
 
 cross_target_python_pkgconfig_dir() { _cross_target_python_lib_subdir /pkgconfig "$@"; }
 
+# Meson reads python-embed from this list; the target copy must win over the build host's /usr/local one.
+cross_meson_pkg_config_libdir_python_first() {
+  local python_dir
+  python_dir="$(cross_target_python_pkgconfig_dir)" || return 1
+  printf '%s' "${python_dir}:$(cross_pkg_config_libdir "$@")"
+}
+
 _cross_target_python_pc_path() {
   local suffix="$1" python_mm pkgconfig_dir
   python_mm="$(cross_target_python_major_minor)" || return 1

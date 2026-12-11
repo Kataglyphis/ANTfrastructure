@@ -192,7 +192,7 @@ if cross_build_is_active; then
   # Pinned here so this step never depends on the base stage's /opt/python-target link.
   PYTHON_CROSS_ACTIVE_ROOT="${PYTHON_CROSS_STAGE_ROOT:-/opt/python-cross}/$(cross_target_arch)"
   export PYTHON_CROSS_ACTIVE_ROOT
-  # Meson's python3 dependency links the build host's native libpython; the target build config fixes that.
+  # The build config alone does not steer Meson's python lookup; the pkg-config order below does.
   if ! cross_target_python_dev_ready; then
     echo "libcamera: no target Python under ${PYTHON_CROSS_ACTIVE_ROOT}; refusing the build host's Python" >&2
     exit 1
@@ -206,6 +206,8 @@ if cross_build_is_active; then
   fi
   echo "libcamera: target libpython $(cross_target_python_library)"
   MESON_SETUP_ARGS+=("-Dpython.build_config=${libcamera_python_config}")
+  # Meson takes python-embed from pkg-config; the build host's copy in /usr/local links amd64 libpython.
+  _meson_cross_pkg_config_libdir() { cross_meson_pkg_config_libdir_python_first "$@"; }
 
   # The cross compiler does not reliably search both /usr/include and the multiarch include dir.
   if [ -d /usr/include ]; then
