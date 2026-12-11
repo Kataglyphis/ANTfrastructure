@@ -21,6 +21,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-11 — Android SDK installs through the Android CLI
+
+- The pinned cmdline-tools build (`17093898`) runs `sdkmanager` as a launcher for the `android` CLI. `sdkmanager --licenses` now exits zero with a notice that the option is no longer needed, so the old `All SDK package licenses accepted` gate failed all six attempts although the tool had exited zero.
+- `android-sdk.sh` installs with `android --no-metrics --sdk=… sdk install`, an empty stdin, and a scratch `HOME` removed after each install. `verify_sdk_license` requires `licenses/android-sdk-license` to exist and be non-empty.
+- The CLI exits zero for an unknown package, so the retry loop does not see that failure. The component check at the end of the stage fails it.
+- Owner-authorized exception to the sha256 rule: the CLI fetches its latest build from `dl.google.com` on its first run, unpinned. Named in AGENTS.md; mechanism in [the install policy](docs/linux-cross-builds.md#android-sdk-install-policy).
+- Proven here: the stubbed-CLI suite `test-android-sdk-retry.sh`, and the CLI installing `platform-tools` on the host with the script's flags, with the license record and `adb` present. Not proven: an android stage built in a container, and the first-run fetch from an empty `HOME`.
+
 ## 2026-12-10 — A stalled supervisor fails its job instead of hanging the run
 
 - `lib-ordered-jobs.sh` fails a job whose supervisor stops making progress past `OJ_TIMEOUT` plus a 60 s grace, with rc 124 and `made no progress`, instead of spinning forever. `test-ordered-jobs-stall.sh` stops one supervisor and asserts the run ends; without the guard it fails after 60 s. The mutant is `ordered-jobs.stall-guard`; the mechanism is in `docs/gate-operations.md`.

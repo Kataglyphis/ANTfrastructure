@@ -20070,18 +20070,18 @@
  {
   "id": "android-env.sdk-install-exit-status",
   "target": "linux/scripts/02-toolchain/android-sdk.sh",
-  "find": "out=\"$(\"${sdkmanager_bin}\" --sdk_root=\"${ANDROID_HOME}\" \"$@\" 2>&1)\" || status=$?",
-  "replace": "out=\"$(\"${sdkmanager_bin}\" --sdk_root=\"${ANDROID_HOME}\" \"$@\" 2>&1)\" || true",
+  "find": "out=\"$(HOME=\"${cli_home}\" \"${android_cli}\" --no-metrics --sdk=\"${ANDROID_HOME}\" sdk install \"$@\" </dev/null 2>&1)\" || status=$?",
+  "replace": "out=\"$(HOME=\"${cli_home}\" \"${android_cli}\" --no-metrics --sdk=\"${ANDROID_HOME}\" sdk install \"$@\" </dev/null 2>&1)\" || true",
   "test": "bash linux/scripts/tests/test-android-sdk-retry.sh",
   "why": "a per-package Done message must never mask a failed installation"
  },
  {
   "id": "android-env.sdk-license-confirmation",
   "target": "linux/scripts/02-toolchain/android-sdk.sh",
-  "find": "grep -q \"All SDK package licenses accepted\"",
-  "replace": "grep -q \"Done.\"",
+  "find": "if [ -s \"${ANDROID_HOME}/licenses/android-sdk-license\" ]; then",
+  "replace": "if [ -e \"${ANDROID_HOME}/licenses/android-sdk-license\" ]; then",
   "test": "bash linux/scripts/tests/test-android-sdk-retry.sh",
-  "why": "a successful exit without license confirmation must exhaust the license retries"
+  "why": "an empty license file is no record of acceptance, so the check must read non-empty"
  },
  {
   "id": "android-env.sdk-install-retry-bound",
@@ -20090,6 +20090,14 @@
   "replace": "max_attempts=1; sleep_sec=5",
   "test": "bash linux/scripts/tests/test-android-sdk-retry.sh",
   "why": "transient install failures retain four attempts and five-second waits"
+ },
+{
+  "id": "android-env.sdk-cli-home-cleanup",
+  "target": "linux/scripts/02-toolchain/android-sdk.sh",
+  "find": "      rm -rf \"${cli_home}\"\n      echo \"android sdk install succeeded\"",
+  "replace": "      echo \"android sdk install succeeded\"",
+  "test": "bash linux/scripts/tests/test-android-sdk-retry.sh",
+  "why": "the android CLI's first-run state is unpinned and about 280 MB; it must not survive into the image"
  },
  {
   "id": "probe.gstreamer-shared-helper-required",
