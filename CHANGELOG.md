@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-11 — run-in-ci-image.sh mounts the sccache key file and drains the S3 level
+
+- `--secret-file FILE` mounts the host's sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must exist and be mode 600; the runner refuses anything else before it calls the engine.
+- With the option, the command runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so uploads still queued in the server reach the bucket. A failed drain fails the run. Without the option the run is unchanged.
+- `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
+
 ## 2026-12-10 — sccache bypasses are annotated and counted, and the cmake job ends with its cache stats
 
 The launcher annotates the first bypass of a build and logs each one in `${TMPDIR:-/tmp}/sccache-fallbacks.log`. `dump_compiler_cache_stats` now prints `Cache size` beside `Max cache size` and the bypass count, then clears the count. `cmake_build_main` clears the bypass count before its build, calls the dump at the job end (also when the build fails), and still returns the build's status. Consumers get it with their next submodule pin. The cache cap is unchanged: the `Cache size` line is the measurement a cap change needs.

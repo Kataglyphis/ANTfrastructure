@@ -1422,12 +1422,14 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . -- bash scri
 
 `<repo-root> [--engine docker|nerdctl] [--image REF] [--platform ...] [--workdir ...]
 [--mount-hub-scripts] [--name N] [--user U[:G]] [--keep] [--volume NAME:/PATH]... [--env NAME=VALUE]...
-[--privileged] [--memory SIZE] [--cpus N] -- <command...>`.
+[--privileged] [--secret-file FILE] [--memory SIZE] [--cpus N] -- <command...>`.
 
 It replaces the hand-typed `docker run` that had drifted across consumer READMEs. The image comes
 from `ci-image-ref.sh`. The checkout is mounted at `/workspace`, and every directory is a git
 `safe.directory`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
 `--security-opt apparmor=unconfined`. `--image REF` replays an explicit image; record proof with a digest.
+
+`--secret-file FILE` mounts the sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must be mode 600. The command then runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so the uploads the server still queues reach the bucket before the container exits; a failed drain fails the run. Without the option the run carries neither the mount nor the drain. `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
 
 `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` are exported by the script rather
 than documented for the reader: from Git Bash, MSYS rewrites anything that looks
