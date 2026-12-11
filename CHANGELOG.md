@@ -23,10 +23,13 @@
 
 ## 2026-12-11 — The cross LLVM configure pins the target's libxml2
 
-- Chain run `20261211-192652-4c60416a` failed in the compiler stage. The arm64 `lib/liblldb.so` link named the build host's x86-64 `libxml2.so`, and `ld.bfd` refused it. The install that followed failed on `libLLVMTableGen.a`, a downstream effect.
-- `_llvm_cross_libxml2_cmake_args` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy, and dies when that copy is missing. The cross setup passes it into the superset argv.
-- Not explained: an earlier run of the same target linked without an error. Its successful link commands are not in the log, because ninja prints a command only on failure. Its configure logs show the same x86-64 copy.
-- Proven here: `test-llvm-cross-stanza.sh` (69 assertions; the four libxml2 mutants went red). Not proven: the arm64 link, which the next chain run reaches.
+- Chain run `20261211-192652-4c60416a` failed at the arm64 `lib/liblldb.so` link: `ld.bfd` refused the build host's x86-64 `libxml2.so`. The real cause was earlier. The arm64 `libxml2-dev` install had failed in apt, so no arm64 copy existed, and `FindLibXml2` fell back to the host's.
+- The apt cause: the arm64 `resolute-security` index publishes `libgcc-s1` `16-20260322-1ubuntu1.1`. amd64 and riscv64 still have `16-20260322-1ubuntu1`, and `Multi-Arch: same` forbids the mismatch. Run `20261211-201627-7974a8b0` failed the same way.
+- An earlier run (`20261211-133811-af5cbe0a`) installed the arm64 libxml2 without an apt error and linked it. That fits this cause.
+- `_llvm_cross_libxml2_cmake_args` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy and dies when that copy is missing. The cross setup passes it into the superset argv. The pin does not fix apt; it turns the silent host fallback into a stop.
+- Verified in a throwaway container with `apt-get -s` (nothing installed): the arm64 set fails as the chain does. With `libgcc-s1:arm64` and `gcc-16-base:arm64` pinned to `16-20260322-1ubuntu1`, it resolves. Pinning `libc6` is not needed.
+- Open: the owner decides between that pin and waiting for amd64 to publish the same build.
+- Proven here: `test-llvm-cross-stanza.sh` (69 assertions; the four libxml2 mutants went red). Not proven: the arm64 link, which needs the apt set installed first.
 
 ## 2026-12-11 — The riscv64 libcamera Python binding links the target libpython
 

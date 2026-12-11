@@ -102,11 +102,19 @@ until its 90- or 300-second limit.
 
 ### `libxml2.so: error adding symbols: file in wrong format` in the arm64 LLVM link
 
-**Symptom.** The arm64 cross LLVM build fails at `lib/liblldb.so`. The install step then reports `file INSTALL cannot find` for `libLLVMTableGen.a`, and the stage ends with `Target LLVM CMake package missing after install for arm64`.
+**Symptom.** Without the pin: the arm64 cross LLVM build fails at `lib/liblldb.so`, and the install step then reports `file INSTALL cannot find` for `libLLVMTableGen.a`. With the pin: `no target libxml2 at /usr/lib/aarch64-linux-gnu/libxml2.so`, when the arm64 `libxml2-dev` install failed.
 
-**Cause.** The arm64 link line names the build host's x86-64 `libxml2.so`, which `FindLibXml2` had picked.
+**Cause.** The arm64 `libxml2-dev` install failed, so no arm64 `libxml2.so` existed. `FindLibXml2` then fell back to the build host's x86-64 copy, and the link line named it. The apt cause has its own entry below.
 
 **Fix.** `_llvm_cross_libxml2_cmake_args` in `linux/scripts/02-toolchain/llvm-cross.sh` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy. CMake keeps a pre-set `LIBXML2_LIBRARY` and skips its search. A missing target copy stops the build.
+
+### `libxml2-dev:arm64 : Depends: liblzma-dev:arm64 but it is not going to be installed`
+
+**Symptom.** `install_target_packages` reports `zlib1g-dev:arm64`, `libzstd-dev:arm64` and `libxml2-dev:arm64` as missing. apt lists `libgcc-s1:arm64` as available only in `16-20260322-1ubuntu1.1` and `16-20260322-1ubuntu1`.
+
+**Cause.** The arm64 `resolute-security` index publishes `libgcc-s1` `16-20260322-1ubuntu1.1`. The amd64 index does not, and the host keeps `16-20260322-1ubuntu1`. `Multi-Arch: same` requires equal versions, so apt cannot install the arm64 copy next to the amd64 one.
+
+**Fix.** Either wait until amd64 publishes the same build, or pin `libgcc-s1:arm64` and `gcc-16-base:arm64` to the amd64 version. A throwaway container with `apt-get -s` resolves the arm64 set with that pin. `libc6` needs no pin. The pin is temporary: it stops applying once the versions match.
 
 ### `exec format error` on a foreign-arch build
 
