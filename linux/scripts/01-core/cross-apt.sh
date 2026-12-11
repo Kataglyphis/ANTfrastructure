@@ -444,6 +444,20 @@ _cross_retry_target_packages() {
   return 1
 }
 
+# Multi-Arch: same needs one libgcc-s1 version per arch; ports can publish a newer build first.
+cross_pin_foreign_libgcc() {
+  local target_arch="$1" host_arch host_ver base
+  local -a specs=()
+  host_arch="$(dpkg --print-architecture)"
+  if [ "${target_arch}" = "${host_arch}" ]; then return 0; fi
+  host_ver="$(dpkg-query -W -f='${Version}' "libgcc-s1:${host_arch}" 2>/dev/null)" || return 0
+  if [ -z "${host_ver}" ]; then return 0; fi
+  base="$(dpkg-query -W -f='${Depends}' "libgcc-s1:${host_arch}" 2>/dev/null | sed -n 's/.*\(gcc-[0-9]*-base\) (= [^)]*).*/\1/p' | head -n 1)"
+  specs+=("libgcc-s1:${target_arch}=${host_ver}")
+  if [ -n "${base}" ]; then specs+=("${base}:${target_arch}=${host_ver}"); fi
+  apt-get install -y --no-install-recommends "${specs[@]}"
+}
+
 install_target_packages() {
   local pkg resolved
   local apt_rc=0
@@ -467,6 +481,8 @@ install_target_packages() {
   [ "${#pkgs[@]}" -gt 0 ] || return 0
 
   if cross_build_enabled; then
+    cross_pin_foreign_libgcc "$(cross_target_arch)" \
+      || { echo "install_target_packages: libgcc-s1 pin for $(cross_target_arch) failed" >&2; return 1; }
     _cross_install_target_batch "${pkgs[@]}" || apt_rc=$?
 
     [ "${apt_rc}" -eq 0 ] && return 0

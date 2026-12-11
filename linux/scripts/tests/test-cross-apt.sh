@@ -11,6 +11,7 @@ source "${TESTS_DIR}/../01-core/platform.sh"
 cross_build_enabled() { return 0; }
 cross_prepare_foreign_arch() { :; }
 cross_resolve_target_package() { printf '%s' "$1"; }
+cross_pin_foreign_libgcc() { return 0; }   # the real pin is tested below, in its own subshells
 _CROSS_ENV_APT_UPDATED=1   # normally initialized by cross-env.sh
 
 # --- fake tool sandbox ------------------------------------------------------
@@ -454,5 +455,63 @@ rm -f "${_ENSURE_DIR:?}"/*
 t_assert_ok test -f "${_ENSURE_DIR}/ubuntu-archive-amd64.sources"
 t_assert_contains "$(cat "${_ENSURE_DIR}/ubuntu-archive-amd64.sources")" "Architectures: amd64"
 t_assert_contains "$(cat "${_ENSURE_DIR}/ubuntu-archive-amd64.sources")" "archive.ubuntu.com"
+
+# Multi-Arch: same ties libgcc-s1 across arches; the real pin body runs in a subshell with shadowed tools.
+_PIN_SRC="$(sed -n '/^cross_pin_foreign_libgcc() {/,/^}/p' "${TESTS_DIR}/../01-core/cross-apt.sh")"
+
+# _pin_case HOST_ARCH HOST_VER HOST_DEPENDS TARGET APT_RC: runs the pin, leaves the apt argv in _PIN_LOG and the rc in _PIN_RC.
+_pin_case() {
+  _PIN_LOG="${FAKE_DIR}/pin-apt.log"; : > "${_PIN_LOG}"
+  _PIN_RC=0
+  (
+    _H_ARCH="$1" _H_VER="$2" _H_DEPS="$3" _APT_RC="$5"
+    dpkg() { printf '%s\n' "${_H_ARCH}"; }
+    dpkg-query() {
+      case "$*" in
+        *Version*) if [ -n "${_H_VER}" ]; then printf '%s' "${_H_VER}"; else return 1; fi ;;
+        *Depends*) printf '%s' "${_H_DEPS}" ;;
+      esac
+    }
+    apt-get() { printf '%s\n' "$*" >> "${_PIN_LOG}"; return "${_APT_RC}"; }
+    eval "${_PIN_SRC}"
+    cross_pin_foreign_libgcc "$4"
+  ) || _PIN_RC=$?
+}
+
+_GCC_HOST_DEPS="gcc-16-base (= 16-20260322-1ubuntu1), libc6 (>= 2.35)"
+
+t_case "a host-arch target pins nothing"
+_pin_case amd64 16-20260322-1ubuntu1 "${_GCC_HOST_DEPS}" amd64 0
+t_assert_eq "" "$(cat "${_PIN_LOG}")" "the build host's own libgcc-s1 needs no pin"
+t_assert_eq "0" "${_PIN_RC}"
+
+t_case "a foreign arch pins libgcc-s1 and its gcc base to the host's version"
+_pin_case amd64 16-20260322-1ubuntu1 "${_GCC_HOST_DEPS}" arm64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1 gcc-16-base:arm64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
+t_assert_eq "0" "${_PIN_RC}"
+
+t_case "the gcc base name comes from the host's Depends, not from a literal"
+_pin_case amd64 17.0-1ubuntu1 "gcc-17-base (= 17.0-1ubuntu1), libc6 (>= 2.35)" arm64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=17.0-1ubuntu1 gcc-17-base:arm64=17.0-1ubuntu1" "$(cat "${_PIN_LOG}")"
+
+t_case "without a parsable gcc base only libgcc-s1 is pinned"
+_pin_case amd64 16-20260322-1ubuntu1 "libc6 (>= 2.35)" arm64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
+
+t_case "no host libgcc-s1 means nothing to pin"
+_pin_case amd64 "" "${_GCC_HOST_DEPS}" arm64 0
+t_assert_eq "" "$(cat "${_PIN_LOG}")"
+t_assert_eq "0" "${_PIN_RC}"
+
+t_case "a failing pin install fails the pin, so the caller can stop"
+_pin_case amd64 16-20260322-1ubuntu1 "${_GCC_HOST_DEPS}" arm64 100
+t_assert_eq "100" "${_PIN_RC}"
+
+t_case "install_target_packages pins the libgcc copy before the batch install"
+_ITP_BODY="$(sed -n '/^install_target_packages() {/,/^}/p' "${TESTS_DIR}/../01-core/cross-apt.sh")"
+_PIN_AT="$(printf '%s\n' "${_ITP_BODY}" | grep -n 'cross_pin_foreign_libgcc' | head -n 1 | cut -d: -f1)"
+_BATCH_AT="$(printf '%s\n' "${_ITP_BODY}" | grep -n '_cross_install_target_batch "${pkgs' | head -n 1 | cut -d: -f1)"
+t_assert_ok test -n "${_PIN_AT}"
+t_assert_ok test "${_PIN_AT:-0}" -lt "${_BATCH_AT:-0}"
 
 t_summary

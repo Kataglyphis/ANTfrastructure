@@ -114,7 +114,7 @@ until its 90- or 300-second limit.
 
 **Cause.** The arm64 `resolute-security` index publishes `libgcc-s1` `16-20260322-1ubuntu1.1`. The amd64 index does not, and the host keeps `16-20260322-1ubuntu1`. `Multi-Arch: same` requires equal versions, so apt cannot install the arm64 copy next to the amd64 one.
 
-**Fix.** Either wait until amd64 publishes the same build, or pin `libgcc-s1:arm64` and `gcc-16-base:arm64` to the amd64 version. A throwaway container with `apt-get -s` resolves the arm64 set with that pin. `libc6` needs no pin. The pin is temporary: it stops applying once the versions match.
+**Fix.** `cross_pin_foreign_libgcc` in `linux/scripts/01-core/cross-apt.sh` runs before each target install. It pins `libgcc-s1:<arch>` and its `gcc-N-base` to the build host's `libgcc-s1` version, read at run time. A clean container with `apt-get -s` resolves the arm64 set that way, and `libc6` needs no pin. The arm64 target stays on the host's libgcc build until both sides publish the newer one.
 
 ### `exec format error` on a foreign-arch build
 

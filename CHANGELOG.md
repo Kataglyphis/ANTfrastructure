@@ -28,8 +28,8 @@
 - An earlier run (`20261211-133811-af5cbe0a`) installed the arm64 libxml2 without an apt error and linked it. That fits this cause.
 - `_llvm_cross_libxml2_cmake_args` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy and dies when that copy is missing. The cross setup passes it into the superset argv. The pin does not fix apt; it turns the silent host fallback into a stop.
 - Verified in a throwaway container with `apt-get -s` (nothing installed): the arm64 set fails as the chain does. With `libgcc-s1:arm64` and `gcc-16-base:arm64` pinned to `16-20260322-1ubuntu1`, it resolves. Pinning `libc6` is not needed.
-- Open: the owner decides between that pin and waiting for amd64 to publish the same build.
-- Proven here: `test-llvm-cross-stanza.sh` (69 assertions; the four libxml2 mutants went red). Not proven: the arm64 link, which needs the apt set installed first.
+- Decided by the owner: the pin. `cross_pin_foreign_libgcc` (`01-core/cross-apt.sh`) runs after the apt update in `install_target_packages`, before the batch. It pins `libgcc-s1` and its gcc base to the build host's version, read at run time, so no version literal enters the script.
+- Proven here: `test-llvm-cross-stanza.sh` (69 assertions) and `test-cross-apt.sh` (111 assertions, including the pin's cases and its call-site order). Four libxml2 mutants and four pin mutants went red. Not proven: the arm64 link and the libcamera link; the next chain run reaches them.
 
 ## 2026-12-11 — The riscv64 libcamera Python binding links the target libpython
 
