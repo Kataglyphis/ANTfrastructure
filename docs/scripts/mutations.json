@@ -20900,6 +20900,22 @@
   "why": "Shared context assignments must remain in caller-owned locals."
  },
  {
+  "id": "cross-build.python-library-candidate-order",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "    \"${python_root:+${python_root}/lib/libpython${python_mm}.so}\" \\\n    \"${python_root:+${python_root}/lib/libpython${python_mm}.so.1.0}\" \\",
+  "replace": "    \"${python_root:+${python_root}/lib/libpython${python_mm}.so.1.0}\" \\\n    \"${python_root:+${python_root}/lib/libpython${python_mm}.so}\" \\",
+  "test": "bash linux/scripts/tests/test-cross-python-paths.sh",
+  "why": "The unversioned staged libpython is tried before the versioned name."
+ },
+ {
+  "id": "cross-build.python-library-elf-gate",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  _cross_target_python_lib_matches \"$1\"",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-cross-python-library-arch.sh",
+  "why": "A libpython without the target's ELF machine must never be picked for a cross build."
+ },
+ {
   "id": "cross-build.python-pc-suffix",
   "target": "linux/scripts/01-core/cross-python.sh",
   "find": "cross_target_python_embed_pc() { _cross_target_python_pc_path -embed; }",

@@ -207,12 +207,17 @@ cross_target_python_library() {
     "/usr/lib/${triplet}/libpython${python_mm}.so.1.0" \
     "/usr/lib/libpython${python_mm}.so" \
     "/usr/lib/libpython${python_mm}.so.1.0"; do
-    [ -n "${candidate}" ] && [ -f "${candidate}" ] || continue
-    _cross_target_python_lib_matches "${candidate}" || continue
+    _cross_target_python_lib_candidate_ok "${candidate}" || continue
     printf '%s' "${candidate}"
     return 0
   done
   return 1
+}
+
+# A candidate is a file with the target's ELF machine: the build host's libpython cannot link the target.
+_cross_target_python_lib_candidate_ok() {
+  [ -n "$1" ] && [ -f "$1" ] || return 1
+  _cross_target_python_lib_matches "$1"
 }
 
 cross_target_python_pkgconfig_dir() { _cross_target_python_lib_subdir /pkgconfig "$@"; }

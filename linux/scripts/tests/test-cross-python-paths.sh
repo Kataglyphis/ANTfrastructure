@@ -75,11 +75,15 @@ expected=$(printf '%s\n' -d "$_root/include/fixture-linux-gnu/python3.99" "$_roo
   host:/usr/local/include/fixture-linux-gnu/python3.99 /usr/include/fixture-linux-gnu/python3.99 \
   host:/usr/local/include/python3.99 host:/usr/include/python3.99)
 t_assert_eq "$expected" "$(cross_target_python_arch_include_dir arm64)"
-t_case 'cross_target_python_library fails when no staged or host library matches'
-rm -f "$_root/lib/libpython3.99.so" "$_root/lib/libpython3.99.so.1.0"
+_cross_target_python_lib_candidate_ok() { printf '%s\n' "$1" >> "$_work/lib-candidates"; return 1; }
+t_case 'shared-library candidates retain unversioned and versioned order at each location'
+: > "$_work/lib-candidates"
 t_assert_eq 1 "$(t_rc cross_target_python_library arm64)"
-printf library > "$_root/lib/libpython3.99.so"
-printf library > "$_root/lib/libpython3.99.so.1.0"
+expected=$(printf '%s\n' "$_root/lib/libpython3.99.so" "$_root/lib/libpython3.99.so.1.0" \
+  /usr/local/lib/libpython3.99.so /usr/local/lib/libpython3.99.so.1.0 \
+  /usr/lib/fixture-linux-gnu/libpython3.99.so /usr/lib/fixture-linux-gnu/libpython3.99.so.1.0 \
+  /usr/lib/libpython3.99.so /usr/lib/libpython3.99.so.1.0)
+t_assert_eq "$expected" "$(cat "$_work/lib-candidates")"
 
 for fn in cross_target_python_arch_include_dir cross_target_python_library; do
   t_case "$fn retains context order, argument forwarding and local scope"
