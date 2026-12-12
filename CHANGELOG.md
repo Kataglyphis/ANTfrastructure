@@ -27,6 +27,11 @@
 - `test-smoke-arch-parity.sh` has a case for the OFF build. The mutant that restores the skip goes red on it (`smoke-tvm-codegen.no-llvm-fails`).
 - Not proven: which shipped arch builds TVM without LLVM today. The riscv64 run of 2026-12-11 stopped in apt before TVM, so its log shows nothing either way.
 
+## 2026-12-11 — run-in-ci-image.sh mounts the sccache key file and drains the S3 level
+
+- `--secret-file FILE` mounts the host's sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must exist and be mode 600; the runner refuses anything else before it calls the engine.
+- With the option, the command runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so uploads still queued in the server reach the bucket. A failed drain fails the run. Without the option the run is unchanged.
+- `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
 ## 2026-12-11 — Our GCC runtime wins the loader on arm64 (000-gcc.conf)
 
 - `configure-runtime.sh` wrote `gcc.conf`. On arm64 that sorts after the distro's `aarch64-linux-gnu.conf`, so the distro's `libgcc_s` and `libstdc++` could win the ld.so lookup. It now writes `000-gcc.conf`. A stale `gcc.conf` left in an older image only repeats the same dirs, and it sorts behind the 000 file. On amd64 the distro's `x86_64-linux-gnu.conf` already sorts after it.
