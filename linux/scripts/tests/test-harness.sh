@@ -417,6 +417,11 @@ t_stop_children() {
   done
 }
 
+# t_kill_recorded_groups <file>...: SIGKILL the process group each non-empty file names; a dead group is a no-op.
+t_kill_recorded_groups() {
+  local f
+  for f in "$@"; do [ ! -s "${f}" ] || kill -KILL -- "-$(cat "${f}")" 2>/dev/null || true; done
+}
 # t_logged <file> <command...>: run it with its output in <file>, which a subshell (t_assert_rc's) cannot lose.
 t_logged() { local file="$1"; shift; "$@" > "${file}" 2>&1; }
 

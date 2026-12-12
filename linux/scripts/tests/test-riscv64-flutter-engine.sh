@@ -228,7 +228,76 @@ smoke_refuses 243 corrupt "FAIL store has a valid linux-riscv64/artifacts.zip" "
 DF="${TESTS_DIR}/../../Dockerfile.flutter"
 t_case "the riscv64 stage hands /opt/flutter to the runtime uid in its own RUN"
 t_assert_grep "${DF}" '^ARG RUNTIME_UID=1001$'
-t_assert_grep "${DF}" 'chown -R .*RUNTIME_UID.* /opt/flutter;'
+t_assert_grep "${DF}" 'chown -R .*RUNTIME_UID.* /opt/flutter'
 t_assert_grep "${DF}" 'mkdir -p /opt/flutter/packages/flutter_tools/.dart_tool'
+
+BUILDER="${FLUTTER_DIR}/build-riscv64-engine.sh"
+t_case "the riscv64 engine RUN binds each core file it sources, both compiler caches, and the builder asks the resolver"
+t_assert_eq 0 "$(grep -c -F -e 'source=linux/scripts/01-core,target=/opt/scripts/core,ro' "${DF}")" "no whole-directory core bind"
+for core_file in common.sh compiler-cache-utils.sh compiler-cache.sh cross-active-fallback.sh load-versions-env.sh platform.sh sccache-launcher.sh sccache-server-address.sh sccache-s3-level.sh versions.env; do
+  t_assert_eq 1 "$(grep -c -F -e "source=linux/scripts/01-core/${core_file},target=/opt/scripts/core/${core_file},ro" "${DF}")" "${core_file} is bound on its own"
+done
+t_assert_grep "${DF}" 'target=/var/cache/sccache,id=sccache-'
+t_assert_grep "${DF}" 'id=sccache_s3,required=false'
+t_assert_grep "${DF}" 'sccache-s3-level.sh drain'
+t_assert_eq 1 "$(grep -c -F -e 'if re_compile_cache "${root}"; then cached=1; fi' "${BUILDER}")" "the builder asks the resolver once"
+t_assert_eq 1 "$(grep -c -F -e 'linux_debug_riscv64 debug --no-lto "${jobs}" "${cached}"' "${BUILDER}")" "the debug build passes the cache flag"
+
+CORE_SRC="${TESTS_DIR}/../01-core"
+t_case "the flutter core closure loads under nounset from its bound files alone"
+closure_dir="$(t_mktemp -d)/core"
+mkdir -p "${closure_dir}"
+for core_file in common.sh compiler-cache-utils.sh compiler-cache.sh cross-active-fallback.sh load-versions-env.sh platform.sh sccache-launcher.sh sccache-server-address.sh sccache-s3-level.sh versions.env; do
+  cp "${CORE_SRC}/${core_file}" "${closure_dir}/${core_file}"
+done
+t_assert_ok bash -c 'set -euo pipefail; . "$1/common.sh"; . "$1/compiler-cache.sh"; declare -F compiler_cache_launcher >/dev/null' _ "${closure_dir}"
+
+gn_fixture() {
+  local f
+  f="$(t_mktemp -d)/BUILD.gn"
+  printf '%s\n' '  if (use_ccache) {' '    compiler_prefix = "ccache "' '  }' > "${f}"
+  printf '%s' "${f}"
+}
+t_case "the compile prefix takes the launcher once and refuses drifted or unsafe input"
+gn_file="$(gn_fixture)"
+t_assert_ok re_lib re_point_compile_prefix "${gn_file}" /opt/scripts/core/sccache-launcher.sh
+t_assert_contains "$(cat "${gn_file}")" 'compiler_prefix = "/opt/scripts/core/sccache-launcher.sh "' "the launcher replaces ccache"
+gn_file="$(gn_fixture)"
+t_assert_fails re_lib re_point_compile_prefix "${gn_file}" "/opt/x y"
+t_assert_contains "$(cat "${gn_file}")" 'compiler_prefix = "ccache "' "a launcher with a space leaves the file alone"
+t_assert_fails re_lib re_point_compile_prefix "${gn_file}" ccache
+t_assert_contains "$(cat "${gn_file}")" 'compiler_prefix = "ccache "' "a relative launcher name leaves the file alone"
+drift_file="$(t_mktemp -d)/BUILD.gn"
+printf '%s\n' '  link_prefix = ""' > "${drift_file}"
+t_assert_fails re_lib re_point_compile_prefix "${drift_file}" /opt/scripts/core/sccache-launcher.sh
+twice_file="$(t_mktemp -d)/BUILD.gn"
+printf '%s\n' '  compiler_prefix = "ccache "' '  compiler_prefix = "ccache "' > "${twice_file}"
+t_assert_fails re_lib re_point_compile_prefix "${twice_file}" /opt/scripts/core/sccache-launcher.sh
+
+cache_root() {
+  local r
+  r="$(t_mktemp -d)"
+  mkdir -p "${r}/engine/src/build/toolchain/linux"
+  printf '%s\n' '  compiler_prefix = "ccache "' > "${r}/engine/src/build/toolchain/linux/BUILD.gn"
+  printf '%s' "${r}"
+}
+resolver_stub='compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { printf "%s" "${STUB_LAUNCHER}"; }'
+t_case "the engine build takes its compile cache from the resolver; an empty answer builds uncached"
+root="$(cache_root)"
+t_assert_rc 0 env STUB_LAUNCHER=/opt/scripts/core/sccache-launcher.sh bash -c "source \"${LIB}\"; ${resolver_stub}; re_compile_cache \"${root}\""
+t_assert_contains "$(cat "${root}/engine/src/build/toolchain/linux/BUILD.gn")" 'compiler_prefix = "/opt/scripts/core/sccache-launcher.sh "' "the resolver's launcher is patched in"
+root="$(cache_root)"
+t_assert_rc 1 env STUB_LAUNCHER= bash -c "source \"${LIB}\"; ${resolver_stub}; re_compile_cache \"${root}\""
+t_assert_contains "$(cat "${root}/engine/src/build/toolchain/linux/BUILD.gn")" 'compiler_prefix = "ccache "' "no launcher leaves the file untouched"
+root="$(cache_root)"
+t_assert_rc 0 env STUB_LAUNCHER=ccache bash -c "source \"${LIB}\"; ${resolver_stub}; re_compile_cache \"${root}\""
+t_assert_contains "$(cat "${root}/engine/src/build/toolchain/linux/BUILD.gn")" 'compiler_prefix = "ccache "' "a ccache answer keeps upstream's prefix"
+
+build_args() {
+  bash -c 'source "$1"; re_run_logged() { printf "%s\n" "$@"; }; re_build /r linux_debug_riscv64 debug --no-lto 4 "$2"' _ "${LIB}" "$1"
+}
+t_case "gn gets --ccache only for a cached build"
+t_assert_contains "$(build_args 1)" "--ccache" "a cached build passes --ccache"
+t_assert_eq 0 "$(build_args 0 | grep -c -e '^--ccache$')" "an uncached build passes no --ccache"
 
 t_summary

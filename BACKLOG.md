@@ -2401,6 +2401,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 
 ## Open — Linux arm64 and riscv64
 
+- [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
+
 - [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
       **Local state 2026-12-08:** hold `f61227dac` sits on the local stack, nothing is pushed. The push waits for a green `develop` and the chain proof. The chain run starts when the BACKLOG's code items are done (owner rule, 2026-12-08). The installer keeps the peer's design with its own mirror, `flet-engine-mirror.py`, and `FLUTTER_SDK_FROM` is replaced by an artifact-source copy (owner decision, 2026-12-08).
       Owner decision 2026-12-07 lifts the block: Flutter main cross-builds a riscv64 Linux engine from
@@ -3338,6 +3340,8 @@ Upstream python-build has no 3.15 row yet, neither in release 20261027 nor on ma
 ## Directory mounts (closure rule, 2026-12-09)
 
 - [ ] **Decide each named directory mount** [owner]. `docs/build-cache-tiers.md` § 1 names every directory a RUN mounts whole. For each one, keep it as a named exception or split it into per-file lists. A split re-keys its layer, so it waits for a planned rebuild boundary.
+
+- [ ] **Share the compiler-cache closure instead of one mount list per RUN** [owner]. The flutter, toolchain and android stages bind the same resolver files in every RUN that compiles. The three rows in `docs/scripts/code-dupes.allow` (18, 142 and 43 → 49) are the owner-approved exceptions for it. A shared place re-keys every compiling layer, so it waits for a planned rebuild boundary and for riscv64 to build again.
 
 ## Optional and later
 

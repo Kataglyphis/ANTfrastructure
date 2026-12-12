@@ -217,6 +217,8 @@ Three T1 ids hold the from-source `wasm-pack` and `flutter_rust_bridge_codegen`
 | --- | --- | --- |
 | `web-lane-tools-cross-<target>` | android, `web-lane-tools` | cross-built binaries, one entry per key |
 | `cargo-registry-web-lane-tools-<target>` | android, `web-lane-tools` | crate sources for that producer only, `sharing=locked`: cargo's `.package-cache` lock sits outside the mount, as for the media lanes above |
+| `ccache-<arch>`, `sccache-<arch>` | android, `web-lane-tools` | the shared compile caches: cargo's rustc compiles go through sccache, on the store the other stages use |
+| `sccache_s3` (secret) | android, `web-lane-tools` | the S3 level, drained before the RUN ends |
 | `web-lane-tools-bin-<arch>` | package, the setup RUN | native builds, so a pin reaches QEMU once per key |
 
 An entry is `<tool>-<version>_rust-<rustc>_<triple>_<key12>/` holding the binary
@@ -2186,3 +2188,5 @@ Rules for the compiler-cache launchers, probes and fixtures. Each item is one ru
 ## The CPython sysconfig names no launcher
 
 `build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. The gate then fails the native build if a name survives there, because downstream C builds read these values.
+
+A cross configure is the only build that takes the launcher, in its `CC` and `CXX`; the native build stays bare. Each cross variant's stage ends with `python_cross_finish_sysconfig`. It runs the same scrub on the target prefix, removes the launcher's exact text from the same files, and fails the stage if a cache name survives.

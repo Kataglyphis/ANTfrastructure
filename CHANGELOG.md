@@ -21,9 +21,72 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-12 — A TVM built without LLVM fails the codegen smoke
+
+- `smoke-torch-venv.sh` printed `TVM-CODEGEN SKIP` for a TVM built with `USE_LLVM=OFF`, and the gate stayed green. That case now fails. A missing import and a runtime-only build still skip.
+- `test-smoke-arch-parity.sh` has a case for the OFF build. The mutant that restores the skip goes red on it (`smoke-tvm-codegen.no-llvm-fails`).
+- Not proven: which shipped arch builds TVM without LLVM today. The riscv64 run of 2026-12-11 stopped in apt before TVM, so its log shows nothing either way.
+
+## 2026-12-11 — Our GCC runtime wins the loader on arm64 (000-gcc.conf)
+
+- `configure-runtime.sh` wrote `gcc.conf`. On arm64 that sorts after the distro's `aarch64-linux-gnu.conf`, so the distro's `libgcc_s` and `libstdc++` could win the ld.so lookup. It now writes `000-gcc.conf`. A stale `gcc.conf` left in an older image only repeats the same dirs, and it sorts behind the 000 file. On amd64 the distro's `x86_64-linux-gnu.conf` already sorts after it.
+- The SONAME probe (SHIPPED-TRUTH D) read no GCC dir. It also walked its trees in one `readlink -f` call, and this host's `readlink` (uutils coreutils 0.10.0) stops at the first missing path, so every tree after an absent one went unread. Each path now gets its own call. Whether the image's `readlink` behaves the same was not checked.
+- Proven: `test-soname-precedence.sh` gives a sandboxed distro `libstdc++` winner a BAD verdict, with an absent tree before the GCC dir. The `000-` test lists `gcc`. Mutants that revert the name, drop the probe dirs or go back to one `readlink` call each go red.
+- Not proven: an arm64 or riscv64 image with the new conf and probe. No image was built.
+
+## 2026-12-11 — The libgcc pin follows the host candidate, and host installs pin first
+
+- Chain run `20261211-203211-d3031fad` passed base, compiler, sdk and flutter for riscv64, then failed in the media stage. In the onnxruntime `--step cpu` step an apt install conflicted: the amd64 host had `libgcc-s1` `16-20260322-1ubuntu1.1` from the media stage's apt update, and the riscv64 copy stayed at `16-20260322-1ubuntu1`. `Multi-Arch: same` forbids that pair.
+- The pin read only the host's installed version, so a later host install that moved the host copy broke the foreign copies again. It now pins to the newer of installed and candidate, covers every installed foreign copy as well as the target, and `install_host_packages` pins before each host install in a cross build.
+- The riscv64 ports index has no `libgcc-s1` `1.1` yet; arm64 has it. A riscv64 pin therefore fails until ports publishes it, and the stage stops with that message instead of an apt conflict. The riscv64 chain cannot pass before then.
+- Proven here: `test-cross-apt.sh` (122 assertions, with the candidate, foreign-copy and host-install cases). Six pin mutants went red: ignore the candidate, candidate always, target only, pin uninstalled, no host pin, swallowed pin failure.
+- Not proven: a riscv64 media stage after ports publishes the copy, and an arm64 chain under the new pin. Both need a chain run, and a run needs the owner's yes for the disk guard.
+
+## 2026-12-11 — The cross LLVM configure pins the target's libxml2
+
+- Chain run `20261211-192652-4c60416a` failed at the arm64 `lib/liblldb.so` link: `ld.bfd` refused the build host's x86-64 `libxml2.so`. The real cause was earlier. The arm64 `libxml2-dev` install had failed in apt, so no arm64 copy existed, and `FindLibXml2` fell back to the host's.
+- The apt cause: the arm64 `resolute-security` index publishes `libgcc-s1` `16-20260322-1ubuntu1.1`. amd64 and riscv64 still have `16-20260322-1ubuntu1`, and `Multi-Arch: same` forbids the mismatch. Run `20261211-201627-7974a8b0` failed the same way.
+- An earlier run (`20261211-133811-af5cbe0a`) installed the arm64 libxml2 without an apt error and linked it. That fits this cause.
+- `_llvm_cross_libxml2_cmake_args` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy and dies when that copy is missing. The cross setup passes it into the superset argv. The pin does not fix apt; it turns the silent host fallback into a stop.
+- Verified in a throwaway container with `apt-get -s` (nothing installed): the arm64 set fails as the chain does. With `libgcc-s1:arm64` and `gcc-16-base:arm64` pinned to `16-20260322-1ubuntu1`, it resolves. Pinning `libc6` is not needed.
+- Decided by the owner: the pin. `cross_pin_foreign_libgcc` (`01-core/cross-apt.sh`) runs after the apt update in `install_target_packages`, before the batch. It pins `libgcc-s1` and its gcc base to the build host's version, read at run time, so no version literal enters the script.
+- Proven here: `test-llvm-cross-stanza.sh` (69 assertions) and `test-cross-apt.sh` (111 assertions, including the pin's cases and its call-site order). Four libxml2 mutants and four pin mutants went red. Not proven: the arm64 link and the libcamera link; the next chain run reaches them.
+
+## 2026-12-11 — The riscv64 libcamera Python binding links the target libpython
+
+- Chain run `20261211-080637-4483be89` failed in the media stage: `_libcamera.so` linked `/usr/local/lib/libpython3.15.so`, which is not riscv64 (`ld.lld: incompatible with elf64-littleriscv`).
+- `build-libcamera.sh` passes `-Dpython.build_config` in cross builds, the target config gstreamer already uses (`gst-python-build-config.py`); `Dockerfile.media` mounts that one helper into the libcamera step.
+- The first note blamed a sysconfig read; that was a guess. Meson takes `python-3.15-embed.pc` from the cross file's `pkg_config_libdir`, and that list starts with the build host's `/usr/local/lib/pkgconfig`. The libcamera step now puts the target Python's pkg-config dir first (`cross_meson_pkg_config_libdir_python_first`, used through `_meson_cross_pkg_config_libdir`). `cross_target_python_library` accepts only a target-machine library, and `_resolve_first_path` skips build-host candidates in cross builds; `cross_pkg_config_libdir` still lists the host dirs for host tools.
+- The libcamera step pins `PYTHON_CROSS_ACTIVE_ROOT` to the target stage and fails before Meson when no target Python is ready. The old exit-0 skip of the Python wheel is a failure now.
+- Proven here: `test-cross-python-library-arch.sh` (eight assertions; both pkg-config order mutants went red). Not proven: the libcamera link itself, which only a full chain run reaches.
+
+## 2026-12-11 — Android SDK installs through the Android CLI
+
+- The pinned cmdline-tools build (`17093898`) runs `sdkmanager` as a launcher for the `android` CLI. `sdkmanager --licenses` now exits zero with a notice that the option is no longer needed, so the old `All SDK package licenses accepted` gate failed all six attempts although the tool had exited zero.
+- `android-sdk.sh` installs with `android --no-metrics --sdk=… sdk install`, an empty stdin, and a scratch `HOME` removed after each install. `verify_sdk_license` requires `licenses/android-sdk-license` to exist and be non-empty.
+- The CLI exits zero for an unknown package, so the retry loop does not see that failure. The component check at the end of the stage fails it.
+- Owner-authorized exception to the sha256 rule: the CLI fetches its latest build from `dl.google.com` on its first run, unpinned. Named in AGENTS.md; mechanism in [the install policy](docs/linux-cross-builds.md#android-sdk-install-policy).
+- Proven here: the stubbed-CLI suite `test-android-sdk-retry.sh`, and the CLI installing `platform-tools` on the host with the script's flags, with the license record and `adb` present. Not proven: an android stage built in a container, and the first-run fetch from an empty `HOME`.
+
 ## 2026-12-11 — GCC module compiles can import their big headers as header units
 
 `linux/scripts/gcc_header_unit_launcher.py` runs as the compiler launcher of a GNU build. For each module compile it builds the headers of a JSON map once per flag set, and gives the compile a copy of its module mapper that names them, so the textual includes become imports. `cmake/GccHeaderUnits.cmake` (`kataglyphis_enable_gcc_header_units`) routes the compiles through it. Flags that differ only per target, googletest include directories and `-fPIE` are left out of the key. Calling the function before `enable_language(CXX)` now stops the configure instead of skipping the launcher. `docs/gcc-header-units.md` has the map format and the traps. The suite is `linux/scripts/tests/gcc_header_unit_launcher_tests.py`, run by `test-gcc-header-unit-launcher.sh`.
+
+## 2026-12-10 — A stalled supervisor fails its job instead of hanging the run
+
+- `lib-ordered-jobs.sh` fails a job whose supervisor stops making progress past `OJ_TIMEOUT` plus a 60 s grace, with rc 124 and `made no progress`, instead of spinning forever. `test-ordered-jobs-stall.sh` stops one supervisor and asserts the run ends; without the guard it fails after 60 s. The mutant is `ordered-jobs.stall-guard`; the mechanism is in `docs/gate-operations.md`.
+- Not reproduced: an earlier full run stalled while reaping, and its trigger is not confirmed. The guard bounds that wait; the reaping suite passed (23 assertions) in the 32-job run.
+
+## 2026-12-10 — Cross compiles go through the compiler-cache resolver
+
+- The engine's gn step asks `compiler_cache_launcher`, the resolver every other stage uses. Sccache gets its path written into the engine's `BUILD.gn`, and ccache keeps upstream's prefix. An unknown answer fails the build.
+- `linux/Dockerfile.flutter`'s riscv64 RUN binds each core file its builder sources, plus `versions.env`, both cache directories and the S3 secret, and drains the S3 level after the build. A loader test sources that closure under `nounset`; the whole-directory bind is gone.
+- The CPython cross configures take the same launcher in `build_python.sh`. The native build stays bare. Each cross variant's stage ends with the sysconfig scrub and verify.
+- Proven: the Flutter suite with a stubbed resolver, the new CPython suite (36 assertions), and their mutants went red. Not proven: any compile through the launcher on a chain. The last chain's flutter stage was a BuildKit cache hit, so the next run from this tree rebuilds the RUN. Windows is untouched; CON229 stays open.
+- Gate fixes on the CPython and Flutter cross paths: the launcher-env calls in `build_python.sh` and `riscv64-engine-lib.sh` return the resolver's status (`|| return $?`) and keep its stderr; the riscv64 Flutter RUN ends with the S3 drain; the cross sysconfig check shares the one cache rule with the native verifier.
+- The CPython cross RUN binds `sudo-policy.sh` beside `common.sh`, so the closure tests count three toolchain closures and twelve in all (were two and eleven).
+- Copied RUN blocks, allowlisted with the owner's OK: the riscv64 engine and the CPython cross RUN share 142 shingles, the web-lane producer and the engine 18, and the android and toolchain pair went from 43 to 49 for the CPython RUN's new binds. All bind the compiler-cache resolver's closure file by file, the same mount idiom. One shared stage would remove the copies; not done.
+- Web-lane tools (android stage): the cross producer compiles through `setup_sccache`; its cache key records the wrapper `setup_sccache` exports, and the stage binds the S3 and server-address helpers, mounts the shared ccache and sccache caches and the S3 secret, and drains before the RUN ends. Proven: the web-lane suite passes. Not proven: an android chain build.
 
 ## 2026-12-10 — sccache bypasses are annotated and counted, and the cmake job ends with its cache stats
 
@@ -39,6 +102,7 @@ The launcher annotates the first bypass of a build and logs each one in `${TMPDI
 - The probe's summary line says `compiled through sccache` and `not seen by sccache`, not `cached` and `compiled-but-uncached`. sccache's stats count a miss as a compile, so `cached` claimed a stored entry the probe never checked. The S3 verdict stays the storage proof.
 - `sccache_start_server` checks its socket by connecting, not with `sccache --show-stats`. A stopped server leaves its socket file behind, and the old check took that for a running server, so the start skipped the S3 level. The check predates this PR; the probe's restart made it visible.
 - `docs/sccache-standard.md` is the per-host checklist. Not covered: Windows on Arm, and a live bucket check from every host but the build host. The GCC build ran in the BB image, since the build host has no GCC.
+
 
 ## 2026-12-10 — The riscv64 Flutter debug build names the web SDK; a warm checkout skips the engine hooks
 

@@ -101,25 +101,32 @@ wlt_fx_artifact() {
   local tool="$1" version="$2" arch="$3" dir keytext
   shift 3
   dir="${WLT_ARTIFACT_DIR}/$(rust_target_triple_for_arch "${arch}")"
-  keytext="$(wlt_key_text "${tool}" "${version}" "${dir##*/}" "${FAKE_RUSTC-1.98.1}" "$(wlt_rustflags "${arch}")")"
+  keytext="$(wlt_key_text "${tool}" "${version}" "${dir##*/}" "${FAKE_RUSTC-1.98.1}" "$(wlt_rustflags "${arch}")" "${WLT_RUSTC_WRAPPER_KEY}")"
   wlt_fx_bin "${dir}/bin/${tool}" "${tool}" "${version}" "arch=${arch}" "$@"
   wlt_manifest_write "${dir}/${tool}.manifest" "${keytext}" "key=$(wlt_key "${keytext}")" \
     "sha256=$(wlt_sha256 "${dir}/bin/${tool}")" status=ok built_by=cross:amd64
 }
 
-# wlt_fx_core <dir>: the real platform.sh plus a stub cross-env.sh driven by FAKE_CROSS_RUSTFLAGS/FAKE_CROSS_ENV_RC.
+# wlt_fx_core <dir>: the real platform.sh, stubs for the rest, driven by FAKE_CROSS_* and FAKE_SCCACHE_* knobs.
 wlt_fx_core() {
   local f
   mkdir -p "$1"
-  for f in ubuntu-mirror.sh cross-gcc.sh cross-python.sh cross-apt.sh cross-meson.sh; do : > "$1/${f}"; done
+  for f in ${WLT_CORE_FILES}; do : > "$1/${f}"; done
   cp "$(dirname "${_WLT_FX_SELF}")/../01-core/platform.sh" "$1/platform.sh"
   cat > "$1/cross-env.sh" <<'CROSSENV'
 source "$(dirname "${BASH_SOURCE[0]}")/platform.sh"
 setup_linux_cross_env() {
   [ "${FAKE_CROSS_ENV_RC-0}" = 0 ] || return "${FAKE_CROSS_ENV_RC}"
   export RUSTFLAGS="${FAKE_CROSS_RUSTFLAGS--C target-feature=+v,+zvl128b}"
-  export CARGO_TARGET_DIR=/opt/cargo-target/riscv64 RUSTC_WRAPPER=/usr/bin/sccache
+  export CARGO_TARGET_DIR=/opt/cargo-target/riscv64
   export CROSS_ENV_FROM=fixture
 }
 CROSSENV
+  cat > "$1/compiler-cache.sh" <<'SCCACHE'
+setup_sccache() {
+  [ "${FAKE_SCCACHE_RC-0}" = 0 ] || return "${FAKE_SCCACHE_RC}"
+  export RUSTC_WRAPPER="${FAKE_SCCACHE_WRAPPER-/usr/bin/sccache}"
+}
+dump_compiler_cache_stats() { echo "STATS-DUMPED"; }
+SCCACHE
 }
