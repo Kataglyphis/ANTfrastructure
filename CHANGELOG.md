@@ -77,6 +77,13 @@
 
 `linux/scripts/gcc_header_unit_launcher.py` runs as the compiler launcher of a GNU build. For each module compile it builds the headers of a JSON map once per flag set, and gives the compile a copy of its module mapper that names them, so the textual includes become imports. `cmake/GccHeaderUnits.cmake` (`kataglyphis_enable_gcc_header_units`) routes the compiles through it. Flags that differ only per target, googletest include directories and `-fPIE` are left out of the key. Calling the function before `enable_language(CXX)` now stops the configure instead of skipping the launcher. `docs/gcc-header-units.md` has the map format and the traps. The suite is `linux/scripts/tests/gcc_header_unit_launcher_tests.py`, run by `test-gcc-header-unit-launcher.sh`.
 
+## 2026-12-10 — The global tar override is 8.1.0, the release Renovate declares
+
+- `tar` in `renovate-npm/package.json` moves from 8.0.3 to 8.1.0, the version Renovate 45.25.3 declares itself. The lock changes only the tar entry. `npm ci` under the pinned Node 24.23.0 installs it, and `npm audit --package-lock-only` reports the same seven moderate findings before and after.
+
+## 2026-12-10 — The Renovate CLI pin moves to 45.25.3
+
+- `RENOVATE_VERSION`, `renovate-npm/package.json` and its lock move together, to the release npm reports as latest. The lock is regenerated under the pinned Node 24.23.0 with `npm install --package-lock-only --ignore-scripts`. `npm audit` reports the same four advisories before and after. Every override stays; `dependency-pins-and-lockfiles.md` says what each still does.
 ## 2026-12-10 — A stalled supervisor fails its job instead of hanging the run
 
 - `lib-ordered-jobs.sh` fails a job whose supervisor stops making progress past `OJ_TIMEOUT` plus a 60 s grace, with rc 124 and `made no progress`, instead of spinning forever. `test-ordered-jobs-stall.sh` stops one supervisor and asserts the run ends; without the guard it fails after 60 s. The mutant is `ordered-jobs.stall-guard`; the mechanism is in `docs/gate-operations.md`.
@@ -146,7 +153,7 @@ The full entry text, steps 0–6, stays in git: `BACKLOG.md` at `67f0c0f34`.
 ## 2026-12-10 — CON264 closes on the x86-64-v3 state, without its before and after numbers
 
 Owner decision 2026-12-10: the item closes on the state it has. The chain built the baseline on 2026-11-27, and the runtime smoke of `:latest` passes its x86-64-v3 facts. The before and after numbers are not taken. Not covered: clang's default and Rust; Windows is CON265.
-
+>
 ## 2026-12-10 — `:latest` keeps no `/opt/android` on arm64 or riscv64 (CON342)
 
 Owner decision 2026-12-09: the directory goes on arm64 and riscv64 too. `prune-host-payload.sh` removes `/opt/android` there, where it used to keep the marker. The readers already take a missing directory as payload-off (`smoke-runtime-image.sh`, `runtime-consumer-contract.sh`). amd64 is unchanged. Proof: the next arm64 and riscv64 chain, with `:latest` checked for no `/opt/android`.
