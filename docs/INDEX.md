@@ -171,6 +171,7 @@ Wiring a new project: [Start here](#start-here).
 
 | Looking for | Read |
 |---|---|
+| **The sccache standard**: a disk level and the shared S3 level on every host, the per-host checklist, best practices | [`sccache-standard.md`](sccache-standard.md) |
 | **What is cached where**, and which tier a miss came from | [`build-cache-tiers.md`](build-cache-tiers.md) |
 | **Turning sccache off** with `SCCACHE_DISABLE=1`, and the per-user log a uid gets when it cannot open `SCCACHE_ERROR_LOG` | [`build-cache-tiers.md` § Disabled caching and the error log](build-cache-tiers.md#disabled-caching-and-the-error-log) |
 | **A Linux package that runs outside the image** — `kataglyphis_install_linux_closure`, the ELF closure walker `elf-closure.sh`, an `$ORIGIN` RUNPATH per ELF, the glibc launcher, GStreamer from the package alone, and the `clean-host-package-check` action on `ubuntu-26.04` | [`linux-build-basics.md`](linux-build-basics.md#linux-packages-that-run-outside-the-image) |
@@ -202,6 +203,7 @@ Wiring a new project: [Start here](#start-here).
 | Compiling a Slang shader tree to SPIR-V and WGSL | [`slang-shader-compilation.md`](slang-shader-compilation.md) |
 | The sourceable cores in `linux/scripts/lib/` — cmake-build, ctest-run, docs-build, app-packaging, compiler-llvm-tools, linker-select (`KATAGLYPHIS_LINKER`, lld or mold) and the rest — and the consumer entry points beside them (`run-lint-gates.sh`, `run-in-ci-image.sh`, `ci-image-ref.sh`) | [`shared-script-libraries.md`](shared-script-libraries.md) |
 | Job counts, per-job memory, why a build got OOM-killed | [`build-parallelism-memory-tuning.md`](build-parallelism-memory-tuning.md) |
+| **GCC module compiles that merge a large header into every module** (memory, `has CRC mismatch`): header units from a JSON map, enabled by one CMake call | [`gcc-header-units.md`](gcc-header-units.md) |
 | Watching resource use during a build | [`build-resource-monitoring.md`](build-resource-monitoring.md) |
 | **Giving a build a credential** without baking it into a layer | [`build-secrets.md`](build-secrets.md) |
 | Finding the real error in a large build log | [`build-resource-monitoring.md`](build-resource-monitoring.md#mining-a-build-log-for-the-actual-failure) |
@@ -265,6 +267,7 @@ owning page above.
 | Open refactor work, Windows chain | [`windows-refactor-backlog.md`](windows-refactor-backlog.md) |
 | What changed and why, current wave | [`../CHANGELOG.md`](../CHANGELOG.md) |
 | Changelog entries 2026-12-06 … 2026-12-08 | [`changelog-archive-2026-12-08.md`](changelog-archive-2026-12-08.md) | Linux and Windows build, packaging, GPU, pin, gate and CI history. |
+| Backlog notes 2026-09-17 … 2026-12-02 | [`backlog-archive-2026-12-02.md`](backlog-archive-2026-12-02.md) | Dated notes that stood above the first section of BACKLOG.md |
 | Changelog entries 2026-11-18 … 2026-12-06 | [`changelog-archive-2026-12-06.md`](changelog-archive-2026-12-06.md) | Linux and Windows build, packaging, CI-host, Semaphore and consumer-hook history. |
 | Changelog entries 2026-11-15 … 2026-11-17 | [`changelog-archive-2026-11-17.md`](changelog-archive-2026-11-17.md) | Preserved Linux and Windows source, workflow and acceptance history. |
 | Changelog entries 2026-11-13 … 2026-11-14 | [`changelog-archive-2026-11-14.md`](changelog-archive-2026-11-14.md) | Preserved Linux and Windows build, test and acceptance history. |

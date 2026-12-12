@@ -6,6 +6,8 @@ _ORDERED_JOBS_SH_LOADED=1
 OJ_CMDS=()
 OJ_DIR=""
 OJ_NEXT=0
+# Grace past OJ_TIMEOUT before a run with no finished command is declared wedged; tests shorten it.
+: "${_OJ_STALL_GRACE:=60}"
 
 # <var>: the job count that variable asks for, default one per CPU; rc 2 on anything but a positive integer.
 oj_count() {
@@ -273,12 +275,32 @@ _oj_ended() {
   for f in "${OJ_DIR}"/*.rc; do [ -e "${f}" ] && n=$((n + 1)); done
   printf '%s' "${n}"
 }
+# A stopped supervisor never writes its rc; past the timeout and grace with no progress, its job fails.
+_oj_stall_guard() {
+  local index ended
+  if [ -z "${OJ_TIMEOUT:-}" ] || [ "${OJ_GROUPS}" -eq 0 ]; then return 0; fi
+  ended="$(_oj_ended)"
+  if [ "${ended}" != "${_OJ_SEEN_ENDED}" ]; then
+    _OJ_SEEN_ENDED="${ended}"
+    _OJ_SEEN_AT="${SECONDS}"
+    return 0
+  fi
+  if [ $((SECONDS - _OJ_SEEN_AT)) -lt $((OJ_TIMEOUT + _OJ_STALL_GRACE)) ]; then return 0; fi
+  for index in "${!OJ_WORKERS[@]}"; do
+    [ ! -f "${OJ_DIR}/${index}.rc" ] || continue
+    printf 'ERROR: ordered job made no progress for %s s; its supervisor is stopped or wedged\n' "$((SECONDS - _OJ_SEEN_AT))" >> "${OJ_DIR}/${index}.out"
+    printf '124\n' > "${OJ_DIR}/${index}.rc"
+    _oj_stop_owned "$(cat "${OJ_DIR}/${index}.watch" 2>/dev/null)" || true
+    _oj_stop_owned "$(cat "${OJ_DIR}/${index}.pgid" 2>/dev/null)" || true
+    kill -KILL "${OJ_WORKERS[${index}]}" 2>/dev/null || true
+  done
+}
 
 # <jobs> <report-fn> [first] [last]: every recorded command; first and last are index lists run alone, before and after the rest.
 oj_run() {
   local jobs="$1" report="$2" first=" ${3:-} " last=" ${4:-} " i launched=0 old_term old_int active_term active_int
   old_term="$(trap -p TERM)"; old_int="$(trap -p INT)"
-  OJ_SIGNAL=0; OJ_LAUNCHING=0; OJ_WORKERS=()
+  OJ_SIGNAL=0; OJ_LAUNCHING=0; OJ_WORKERS=(); _OJ_SEEN_ENDED=""
   [ "${#OJ_CMDS[@]}" -gt 0 ] || return 0
   OJ_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ordered-jobs.XXXXXX")" || return 1
   OJ_PARENT_SIGNALS=1
@@ -295,6 +317,7 @@ oj_run() {
     # Counted by rc files, never by wait: a caller's own background jobs are children of this shell too.
     while [ $((launched - $(_oj_ended))) -ge "${jobs}" ]; do
       _oj_collect_worker_failures
+      _oj_stall_guard
       sleep 0.2
       _oj_flush "${report}"
     done
@@ -303,6 +326,7 @@ oj_run() {
   done
   while [ "$(_oj_ended)" -lt "${launched}" ]; do
     _oj_collect_worker_failures
+    _oj_stall_guard
     sleep 0.2
     _oj_flush "${report}"
   done

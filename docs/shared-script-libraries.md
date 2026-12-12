@@ -2102,6 +2102,19 @@ also run against the previous implementation and cover candidate ordering,
 forwarding, missing metadata and resolver failures. They do not execute a
 target interpreter or establish target ABI compatibility.
 
+A cross build accepts a libpython only when its ELF machine is the target's.
+The check runs `readelf -h` against `arch_elf_machine_grep_for`.
+
+Cross builds also skip `host:` candidates in `_resolve_first_path`. These are
+the build host's include, libdir and pkg-config paths. Native builds keep them.
+
+The meson cross file writes `pkg_config_libdir` for the target machine, from
+`_meson_cross_pkg_config_libdir`. The libcamera step redefines that hook so the
+target Python's pkg-config dir comes first.
+
+`test-cross-python-library-arch.sh` pins both guards and that order. It does not
+cover a libcamera build, a real riscv64 libpython or what Meson links.
+
 ### Windows test fixture companions
 
 `WindowsArchGate.Fixture.psm1` shares architecture-suite binary constructors,
@@ -2942,7 +2955,7 @@ Rules for the shared shell helpers and the callers that use them. Each item is o
 - `verify-cross-chain.sh` help carries `runtime-build-fns.sh`. Ordinary forwarding must not load build helpers.
 - Repository refresh shares best-effort fetches. Callers retain checkout failure policy. Linux parser destination maps preserve raw values and consumed-argument counts.
 - Object smokes share compile/cleanup lifecycle while retaining caller ELF policies. Allocation or cleanup failure cannot pass.
-- Host probing preserves target/build precedence and failed/empty probe behavior. Shared runtime transports retain Python guards and caller sentinel verdicts. TVM codegen skips only a missing import. Unexpected initialization errors fail the smoke.
+- Host probing preserves target/build precedence and failed/empty probe behavior. Shared runtime transports retain Python guards and caller sentinel verdicts. TVM codegen skips only a missing import or a runtime-only build. An unexpected initialization error, or a build without LLVM, fails the smoke.
 - Flutter browser smokes record Playwright failures and let unexpected Python errors propagate, so an implementation bug cannot report a green run.
 - Logging prefixes share severity formatting. Preserve ANSI bytes, streams and NO_COLOR precedence.
 - Standalone fallback registration keeps caller lookup policy. Copied Abseil and payload entry points carry the logging bootstrap in its documented layout.

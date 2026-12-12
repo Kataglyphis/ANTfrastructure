@@ -73,7 +73,7 @@ Orientation. [Container architecture](#container-architecture) ·
    variables, reformat copies or add suppressions to evade a duplication finding.
 
 The one-line invariants under each priority live on the page that owns their topic:
-[INDEX.md § Invariants by topic](docs/INDEX.md#invariants-by-topic) lists those sections.
+[INDEX.md § Invariants by topic](docs/INDEX.md#invariants-by-topic).
 
 ## Container Architecture
 
@@ -417,8 +417,7 @@ grades this repo's own surface against them.
 
 Use the shared helper for arch resolution, dry runs, tags, the stage graph, ancestry, version
 forwarding and the nerdctl build, never a local copy:
-[`shared-script-libraries.md` § Key shared utilities](docs/shared-script-libraries.md#key-shared-utilities)
-names each one.
+[`shared-script-libraries.md` § Key shared utilities](docs/shared-script-libraries.md#key-shared-utilities).
 
 ### Module Loading Order
 
@@ -457,7 +456,7 @@ Rules link their pages.
 
 - Build with `nerdctl`, and keep both the QEMU multi-platform lane and the cross-build lane
   working ([§ Rules for the Linux lane](docs/linux-cross-builds.md#rules-for-the-linux-lane)).
-  The other rules without a link of their own are explained there too.
+  Unlinked rules are explained there too.
 - Never remove LLVM or Clang features to make a foreign-arch build pass, and never swap the
   source-built clang or GCC for the distro copy.
 - Never trim `build-gcc.sh`'s target list back to libgcc, libstdc++ and libatomic: the native GCC
@@ -467,6 +466,7 @@ Rules link their pages.
   and never `curl | sh`. Two named exceptions: a git source pinned by its full commit (`<NAME>_COMMIT`,
   checked after checkout, [rule](docs/dependency-updates.md#version-bumping-as-agentsmd-carried-it)), and the
   riscv64 Flutter engine ([rule](docs/consumer-image-contract.md#the-riscv64-flutter-engine)).
+  A third, owner-authorized exception: the android CLI's first-run build ([rule](docs/linux-cross-builds.md#android-sdk-install-policy)).
 - Never drop the optional runtime payloads or the LLVM normalization from `Dockerfile.package`, except Android, which ships as the `:latest-android` add-on ([tag naming](docs/overview.md#tag-naming)).
 - Read the call site before you escalate a miss from `install_target_packages`: a guarded miss is
   information, an unguarded one a missing library.

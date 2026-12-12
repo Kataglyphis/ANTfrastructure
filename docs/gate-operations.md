@@ -373,6 +373,8 @@ baseline timeout and names the case reached when a regression stalls.
 An ignored INT is also retained by the supervisor, watchdog and scheduled command
 when a signal reaches their process groups; otherwise an interrupted wait can report 130
 despite its caller ignoring INT.
+A stopped supervisor (Ctrl-Z, a job-control stop, or SIGSTOP) never writes its return code, and the wait loops would spin on it forever. Past `OJ_TIMEOUT` plus a 60 s grace with no command ending, the stall guard kills each unfinished job's supervisor and command group and reports it with rc 124 and `made no progress`. `test-ordered-jobs-stall.sh` stops one supervisor and asserts the run ends; without the guard it fails after 60 s.
+
 The lifecycle fixtures use bounded local processes; deliberately detached sessions
 and kernel signal-delivery failures are outside their coverage.
 
@@ -820,7 +822,7 @@ Rules for the test harnesses, the lint lanes and the mutation tooling. Each item
 - The strict-type fixture carries every explicitly selected native helper and proves both incorrect returns and missing annotations. Production scope counts remain enforced.
 - The hub's full Ruff scan, all-file annotations and compatible Linux/Windows type checks fail on findings. Keep the tracked-file coverage and pinned tools intact. Run dependency-specific checks in the workflow or build that provides their imports. See [Python type analysis](cpp-and-python-tooling.md#python-type-analysis) for the current scopes and test requirements. Ty checks inferred types but does not require annotations.
 - `python-static.sh` adds the quality site-packages and the pinned docs theme to ty as extra search paths. Do not replace ty's own environment discovery with `--python`, which unresolves imports it found before.
-- Dependency-specific checks run in their owning workflow or image build. Keep checker tools out of shipped images. The version probe catches only expected import, metadata, lock-parse and OpenCV failures. Malformed present locks and unexpected runtime exceptions must fail.
+- Dependency-specific checks run in their owning workflow or image build. The one docs library the static lane pins is Sphinx, so ty resolves a caller's `conf.py` ([static lane](cpp-and-python-tooling.md)). Keep checker tools out of shipped images. The version probe catches only expected import, metadata, lock-parse and OpenCV failures. Malformed present locks and unexpected runtime exceptions must fail.
 - Ruff B012 and B023 are fatal for tracked Python and extracted shell heredocs. The default hub preflight sweep makes the full Ruff default ruleset fatal, including F401, F841, RUF059, FURB167, ISC004, UP032 and B009. Python shebangs require executable file modes, so keep Ruff EXE001 in that sweep. Targeted and named-root lint calls keep their consumer adoption tier advisory. Preserve the selector, full-sweep and extraction mutation proofs.
 - Consumer Python lint maps tracked shell heredocs back to source lines across Windows path separators and forces UTF-8 when it prints remapped findings. Extraction failure is fatal, and a valid no-block scan is green.
 - Stable Python CI test legs require fresh JUnit and measured, covered package lines. A configured coverage floor must reach every leg.

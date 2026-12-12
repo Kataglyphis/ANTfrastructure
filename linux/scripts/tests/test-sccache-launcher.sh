@@ -142,6 +142,14 @@ rm -f "${_SLC_DIR}/flaky.seen" "${_SLC_DIR}/compiler.calls"
 _msg="$(SCCACHE_SERVER_UDS=/tmp/sccache-test.sock _launcher_stderr flaky)"
 t_assert_contains "${_msg}" "retry succeeded (cache kept) [server=/tmp/sccache-test.sock]"
 
+t_case "the first bypass of a build is a GitHub warning; later ones only count, and the log keeps each one"
+rm -f "${TMPDIR}/sccache-fallbacks.log" "${_SLC_DIR}/compiler.calls"
+_first="$(_launcher_stderr enoent)"
+t_assert_contains "${_first}" "::warning title=sccache bypassed::" "the first bypass must reach the job's annotations"
+_launcher_stderr enoent >/dev/null
+t_assert_fails grep -q '::warning' "${_SLC_DIR}/stderr.txt"
+t_assert_eq "2" "$(t_count_lines "${TMPDIR}/sccache-fallbacks.log")" "every bypass is counted for the job-end report"
+
 # Only a /bin/sh that drops such names (dash) tells a bash launcher from an sh one.
 _sh_drops_hyphens() {
   if env 'A-B=1' /bin/sh -c env 2>/dev/null | grep -q '^A-B=1$'; then return 1; fi

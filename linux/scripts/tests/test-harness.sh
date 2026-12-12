@@ -52,6 +52,14 @@ t_mktemp() {
   printf '%s\n' "${path}"
 }
 
+# t_suite_init [repo]: prints the suite's repo root (default: the checkout it sits in), then a private temp dir.
+t_suite_init() {
+  local suite_dir
+  suite_dir="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
+  printf '%s\n' "${1:-$(cd "${suite_dir}/../../.." && pwd)}"
+  t_mktemp -d
+}
+
 # t_count_lines <file> [missing-text]: the file's line count, or missing-text (empty by default) when it is absent.
 t_count_lines() { if [ -f "$1" ]; then wc -l < "$1" | tr -d ' '; else printf '%s\n' "${2:-}"; fi; }
 
@@ -409,6 +417,11 @@ t_stop_children() {
   done
 }
 
+# t_kill_recorded_groups <file>...: SIGKILL the process group each non-empty file names; a dead group is a no-op.
+t_kill_recorded_groups() {
+  local f
+  for f in "$@"; do [ ! -s "${f}" ] || kill -KILL -- "-$(cat "${f}")" 2>/dev/null || true; done
+}
 # t_logged <file> <command...>: run it with its output in <file>, which a subshell (t_assert_rc's) cannot lose.
 t_logged() { local file="$1"; shift; "$@" > "${file}" 2>&1; }
 
@@ -638,6 +651,16 @@ t_run_fixture_worker() {
   local worker="$1"
   shift
   bash "${worker}" "${BASH_SOURCE[0]}" "$@"
+}
+
+# t_run_clean <script> <env-array> [args...]: the script in a cleared environment with the array's VAR=value pairs; OUT and RC hold its output and status.
+t_run_clean() {
+  local script="$1"
+  local -n _trc_pairs="$2"
+  shift 2
+  RC=0
+  # shellcheck disable=SC2034 # RC and OUT are read by the caller
+  OUT="$(env -i "${_trc_pairs[@]}" bash "${script}" "$@" 2>&1)" || RC=$?
 }
 
 # Captured failures stay observable as data for the caller's assertions.
