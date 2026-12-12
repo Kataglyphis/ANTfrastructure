@@ -68,6 +68,10 @@
 - Owner-authorized exception to the sha256 rule: the CLI fetches its latest build from `dl.google.com` on its first run, unpinned. Named in AGENTS.md; mechanism in [the install policy](docs/linux-cross-builds.md#android-sdk-install-policy).
 - Proven here: the stubbed-CLI suite `test-android-sdk-retry.sh`, and the CLI installing `platform-tools` on the host with the script's flags, with the license record and `adb` present. Not proven: an android stage built in a container, and the first-run fetch from an empty `HOME`.
 
+## 2026-12-11 — GCC module compiles can import their big headers as header units
+
+`linux/scripts/gcc_header_unit_launcher.py` runs as the compiler launcher of a GNU build. For each module compile it builds the headers of a JSON map once per flag set, and gives the compile a copy of its module mapper that names them, so the textual includes become imports. `cmake/GccHeaderUnits.cmake` (`kataglyphis_enable_gcc_header_units`) routes the compiles through it. Flags that differ only per target, googletest include directories and `-fPIE` are left out of the key. Calling the function before `enable_language(CXX)` now stops the configure instead of skipping the launcher. `docs/gcc-header-units.md` has the map format and the traps. The suite is `linux/scripts/tests/gcc_header_unit_launcher_tests.py`, run by `test-gcc-header-unit-launcher.sh`.
+
 ## 2026-12-10 — A stalled supervisor fails its job instead of hanging the run
 
 - `lib-ordered-jobs.sh` fails a job whose supervisor stops making progress past `OJ_TIMEOUT` plus a 60 s grace, with rc 124 and `made no progress`, instead of spinning forever. `test-ordered-jobs-stall.sh` stops one supervisor and asserts the run ends; without the guard it fails after 60 s. The mutant is `ordered-jobs.stall-guard`; the mechanism is in `docs/gate-operations.md`.
@@ -84,6 +88,22 @@
 - Copied RUN blocks, allowlisted with the owner's OK: the riscv64 engine and the CPython cross RUN share 142 shingles, the web-lane producer and the engine 18, and the android and toolchain pair went from 43 to 49 for the CPython RUN's new binds. All bind the compiler-cache resolver's closure file by file, the same mount idiom. One shared stage would remove the copies; not done.
 - Web-lane tools (android stage): the cross producer compiles through `setup_sccache`; its cache key records the wrapper `setup_sccache` exports, and the stage binds the S3 and server-address helpers, mounts the shared ccache and sccache caches and the S3 secret, and drains before the RUN ends. Proven: the web-lane suite passes. Not proven: an android chain build.
 
+## 2026-12-10 — sccache bypasses are annotated and counted, and the cmake job ends with its cache stats
+
+The launcher annotates the first bypass of a build and logs each one in `${TMPDIR:-/tmp}/sccache-fallbacks.log`. `dump_compiler_cache_stats` now prints `Cache size` beside `Max cache size` and the bypass count, then clears the count. `cmake_build_main` clears the bypass count before its build, calls the dump at the job end (also when the build fails), and still returns the build's status. Consumers get it with their next submodule pin. The cache cap is unchanged: the `Cache size` line is the measurement a cap change needs.
+
+## 2026-12-10 — sccache is the standard on every host: both levels, a pinned installer, GCC included
+
+- `cmake/Cache.cmake`: GNU compilers keep sccache, through the guarded launcher. The GNU-to-ccache rule is gone; an explicit `COMPILER_CACHE=ccache` still wins.
+- `linux/scripts/01-core/sccache-s3-level.sh` reads the host's key file (`~/.config/kataglyphis/sccache-s3.env`) when no mount or `SCCACHE_S3_SECRET_FILE` is set. Host builds did not read that file before.
+- `linux/host-config/install-sccache.sh` installs the pinned release per user (`~/.local/bin`, or `SCCACHE_INSTALL_DIR`) through `install_sccache_pinned`. That function now downloads into a private `mktemp -d` directory, not fixed `/tmp` names.
+- `linux/host-config/init-sccache.sh` runs the host setup in one command: the pinned binary, `SCCACHE_DIR`, the key (asked for without echo), and the probe, which must report `S3 level: ok`.
+- `linux/scripts/02-toolchain/probe-sccache.sh` logs its server to `${XDG_STATE_HOME:-$HOME/.local/state}/kataglyphis/sccache-probe.log`, not the fixed `/tmp/sccache-probe.log`. With no such directory it names no log.
+- The probe's summary line says `compiled through sccache` and `not seen by sccache`, not `cached` and `compiled-but-uncached`. sccache's stats count a miss as a compile, so `cached` claimed a stored entry the probe never checked. The S3 verdict stays the storage proof.
+- `sccache_start_server` checks its socket by connecting, not with `sccache --show-stats`. A stopped server leaves its socket file behind, and the old check took that for a running server, so the start skipped the S3 level. The check predates this PR; the probe's restart made it visible.
+- `docs/sccache-standard.md` is the per-host checklist. Not covered: Windows on Arm, and a live bucket check from every host but the build host. The GCC build ran in the BB image, since the build host has no GCC.
+
+
 ## 2026-12-10 — The riscv64 Flutter debug build names the web SDK; a warm checkout skips the engine hooks
 
 - The debug gn step passes `--full-dart-sdk`. Without it, `flutter/web_sdk:flutter_web_sdk_archive` is not in the ninja graph and the stage fails on the first build. Profile and release do not take it.
@@ -97,6 +117,21 @@ The quality env pins Sphinx at the docs lock's version, so ty resolves `import s
 ## 2026-12-10 — The GL dispatch libraries install retries a partial apt index
 
 `linux/scripts/install-gl-dispatch-libs.sh` installs `libegl1 libgl1 libglx0 libopengl0` and runs `apt-get update` and the install up to three times, 15 s apart. The mutation shard of PR #694 failed the bare pair on a runner with a partial index: `E: Unable to locate package libegl1`. `linux-x64.yml` (two steps) and `python-refactor.yml` call the script; `test-install-gl-dispatch-libs.sh` stubs `sudo` and `apt-get`.
+
+## 2026-12-10 — CON78 closes on its proofs; the entry moves here from BACKLOG
+
+Owner decision 2026-12-10. The TheRock 10.1 images are proved on both lanes:
+
+- **Windows, steps 4–6:** `:winamd64-rocm` published on 2026-10-09 from hub `c0969e22` (`07a67a43e`).
+- **Linux, steps 0–3:** read in the published `:latest-rocm` on 2026-10-12 (`56b37bc99`).
+- **The HIP/MSVC `<cmath>` overlay is retired** (`c5466f587`): TheRock's clang ships as AMD builds it.
+
+The full entry text, steps 0–6, stays in git: `BACKLOG.md` at `67f0c0f34`.
+
+## 2026-12-10 — The self-test fetches a PR's merge ref only while the PR is open
+
+- Runs 48400165498 and 48408456946 (PR #621) failed in `clone-into-short-path (exclusion logic)`: `refs/pull/621/merge` is removed once a PR closes or merges, so the by-name fetch exited 128. A `pull request state` step now reads the PR. The by-name clone and its shape check run only while the PR is `open`; otherwise a notice says they were skipped.
+- `linux-clone` takes `pull-requests: read`; the top-level block stays `contents: read`. `.github/actions/README.md` says when the by-name fetch runs. `docs/scripts/doc-prose.census` is lowered to match (`verify_doc_prose.py --write`).
 
 ## 2026-12-10 — renovate-npm pins css-what 8.1.0 (Dependabot #24–#26)
 

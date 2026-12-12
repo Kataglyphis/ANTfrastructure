@@ -263,9 +263,24 @@ cmake_build_run() {
   "${build_cmd[@]}"
 }
 
-# Full pipeline: parse args, prepare the environment, configure and build.
+# Full pipeline: parse args, prepare the environment, configure and build, then report the cache.
 cmake_build_main() {
   cmake_build_parse_args "$@"
   cmake_build_prepare_env || return $?
-  cmake_build_run
+  local _build_rc=0
+  # This build's bypasses only: an earlier build that died before its report left a count behind.
+  rm -f "${TMPDIR:-/tmp}/sccache-fallbacks.log"
+  cmake_build_run || _build_rc=$?
+  cmake_build_report_cache || true
+  return "${_build_rc}"
+}
+
+# Job-end cache stats; only the 03-media chain loads compiler-cache.sh, so this sources it on demand.
+cmake_build_report_cache() {
+  if ! declare -F dump_compiler_cache_stats >/dev/null; then
+    [[ -f "${_CMAKE_BUILD_CORE_DIR}/compiler-cache.sh" ]] || return 0
+    # shellcheck source=linux/scripts/01-core/compiler-cache.sh
+    source "${_CMAKE_BUILD_CORE_DIR}/compiler-cache.sh" || return 0
+  fi
+  dump_compiler_cache_stats
 }

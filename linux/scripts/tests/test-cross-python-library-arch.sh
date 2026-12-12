@@ -3,7 +3,7 @@
 set -euo pipefail
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-{ read -r repo; read -r work; } < <(t_suite_init "$@")
+work="$(t_mktemp -d)"
 t_needs readelf
 
 # A complete 64-byte ELF64 header (readelf -h needs all of it); $1 is e_machine's low byte in octal (363 = RISC-V, 076 = x86-64).
@@ -20,7 +20,7 @@ elf_with_machine 076 > "${stage}/amd64/usr/local/lib/libpython3.15.so"
 export BUILD_MODE=cross TARGET_ARCH=riscv64 TARGETARCH=riscv64 BUILDARCH=amd64 PYTHON_MAJOR_MINOR=3.15
 export PYTHON_CROSS_STAGE_ROOT="${stage}" PYTHON_CROSS_ACTIVE_ROOT="${work}/no-active"
 # shellcheck disable=SC1091
-source "${repo}/linux/scripts/01-core/cross-env.sh"
+source "${TESTS_DIR}/../01-core/cross-env.sh"
 
 t_case "cross: the target libpython under the target stage is found"
 t_assert_eq "${stage}/riscv64/usr/local/lib/libpython3.15.so" "$(cross_target_python_library)"
