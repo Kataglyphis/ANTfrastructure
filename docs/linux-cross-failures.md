@@ -92,6 +92,38 @@ group disappearance instead; `test-run-tests-reaping.sh` bounds its own joins an
 names the stuck case. Under a single CPU this previously held a mutation baseline
 until its 90- or 300-second limit.
 
+### `ld.lld: ... /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`
+
+**Symptom.** The libcamera `_libcamera.so` link names the build host's x86-64 libpython.
+
+**Cause.** Meson takes `python-3.15-embed.pc` from the cross file's `pkg_config_libdir`. That list starts with the build host's `/usr/local/lib/pkgconfig`, so the amd64 copy wins over the target's.
+
+**Fix.** The libcamera step puts the target Python's pkg-config dir first in that list. It also pins `PYTHON_CROSS_ACTIVE_ROOT` and fails before Meson when no target Python is ready. The mechanism is in [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
+
+### `libxml2.so: error adding symbols: file in wrong format` in the arm64 LLVM link
+
+**Symptom.** Without the pin: the arm64 cross LLVM build fails at `lib/liblldb.so`, and the install step then reports `file INSTALL cannot find` for `libLLVMTableGen.a`. With the pin: `no target libxml2 at /usr/lib/aarch64-linux-gnu/libxml2.so`, when the arm64 `libxml2-dev` install failed.
+
+**Cause.** The arm64 `libxml2-dev` install failed, so no arm64 `libxml2.so` existed. `FindLibXml2` then fell back to the build host's x86-64 copy, and the link line named it. The apt cause has its own entry below.
+
+**Fix.** `_llvm_cross_libxml2_cmake_args` in `linux/scripts/02-toolchain/llvm-cross.sh` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy. CMake keeps a pre-set `LIBXML2_LIBRARY` and skips its search. A missing target copy stops the build.
+
+### `libxml2-dev:arm64 : Depends: liblzma-dev:arm64 but it is not going to be installed`
+
+**Symptom.** `install_target_packages` reports `zlib1g-dev:arm64`, `libzstd-dev:arm64` and `libxml2-dev:arm64` as missing. apt lists `libgcc-s1:arm64` as available only in `16-20260322-1ubuntu1.1` and `16-20260322-1ubuntu1`.
+
+**Cause.** The arm64 `resolute-security` index publishes `libgcc-s1` `16-20260322-1ubuntu1.1`. The amd64 index does not, and the host keeps `16-20260322-1ubuntu1`. `Multi-Arch: same` requires equal versions, so apt cannot install the arm64 copy next to the amd64 one.
+
+**Fix.** `cross_pin_foreign_libgcc` in `linux/scripts/01-core/cross-apt.sh` pins each installed foreign `libgcc-s1`, and the target's, with its `gcc-N-base`, to the newer of the host's installed and candidate `libgcc-s1`. It runs before each target install, and `install_host_packages` runs it before each host install in a cross build. A pin whose version the foreign index lacks stops the stage with that message. A clean container with `apt-get -s` resolves the arm64 set that way, and `libc6` needs no pin.
+
+### `Breaks: libgcc-s1 (!= …)` in the riscv64 media stage
+
+**Symptom.** The riscv64 media stage stops in the onnxruntime `--step cpu` step with `E: Unable to satisfy dependencies`. The solver reports `libgcc-s1:riscv64 : Breaks: libgcc-s1 (!= 16-20260322-1ubuntu1) but 16-20260322-1ubuntu1.1 is to be installed`. The TVM and host-package steps earlier in the stage print the same conflict.
+
+**Cause.** The media stage's apt update gave the amd64 host `libgcc-s1` `16-20260322-1ubuntu1.1`. The riscv64 copy, installed earlier, stays at `16-20260322-1ubuntu1`, because the riscv64 `resolute-security` index has no `libgcc-s1` yet. `Multi-Arch: same` forbids the pair, so no host install that needs 1.1 can run.
+
+**Fix.** Wait for the riscv64 index to publish the host's version. Check it with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. Once `16-20260322-1ubuntu1.1` shows, the pin above brings the riscv64 copy up before the host install. Until then the pin stops the stage; no script change makes the pair match.
+
 ### `exec format error` on a foreign-arch build
 
 **Symptom.** `exec format error`
@@ -2120,3 +2152,11 @@ The hub's `crlf-guard` gate fails a tracked shell script whose working-tree byte
 ### Emoji draw as empty boxes on a self-hosted Flutter web app
 
 **Symptom.** Emoji and symbols draw as boxes; the console says `Connecting to 'https://fonts.gstatic.com/s/notocoloremoji/...' violates ... "connect-src 'self' blob:"`. **Cause.** `--no-web-resources-cdn` does not cover the engine's fallback fonts, which it fetches from fonts.gstatic.com. **Fix.** Serve them from the site ([`linux/webserver/README.md`](../linux/webserver/README.md#fallback-fonts-from-the-site)).
+
+### `env: 'vpython3': No such file or directory` in the riscv64 engine checkout
+
+**Symptom.** The riscv64 flutter stage fails in `re_checkout` on a rebuild, after an earlier run got as far as gn.
+
+**Cause.** The first gclient sync sets `core.hooksPath` to `engine/src/flutter/tools/githooks` in the cached checkout. Its `post-checkout` runs `vpython3` before `re_depot_tools` puts depot_tools on `PATH`.
+
+**Fix.** `re_checkout` runs its checkout with `core.hooksPath=/dev/null`. The regression case is `re_checkout lands on the commit when a cached checkout carries a hooksPath` in `linux/scripts/tests/test-riscv64-flutter-engine.sh`.

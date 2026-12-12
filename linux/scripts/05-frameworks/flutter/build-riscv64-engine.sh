@@ -7,6 +7,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 . "${HERE}/riscv64-engine-lib.sh"
 
 RE_PARALLELISM_SH="${RE_PARALLELISM_SH:-/opt/scripts/core/parallelism.sh}"
+RE_CORE_DIR="${RE_CORE_DIR:-/opt/scripts/core}"
 
 main() {
   local commit="" work="" sdk="/opt/flutter" engine_dir="/opt/flutter-engine" profile="/etc/profile.d" jobs=""
@@ -29,10 +30,18 @@ main() {
   re_checkout "${commit}" "${root}"
   re_depot_tools "${root}" "${work}"
   re_gclient_sync "${root}" "${jobs}"
+  # The resolver decides the compile cache; its exports must reach gn and ninja, so the helpers load in this shell.
+  . "${RE_CORE_DIR}/common.sh"
+  . "${RE_CORE_DIR}/compiler-cache.sh"
+  local cached=0
+  if re_compile_cache "${root}"; then cached=1; fi
   # Debug carries the tool's artifacts, the web SDK and the patched SDK; profile and release add their GTK embedder.
-  re_build "${root}" linux_debug_riscv64 debug --no-lto "${jobs}"
-  re_build "${root}" linux_profile_riscv64 profile --thin-lto "${jobs}"
-  re_build "${root}" linux_release_riscv64 release --thin-lto "${jobs}"
+  re_build "${root}" linux_debug_riscv64 debug --no-lto "${jobs}" "${cached}"
+  re_build "${root}" linux_profile_riscv64 profile --thin-lto "${jobs}" "${cached}"
+  re_build "${root}" linux_release_riscv64 release --thin-lto "${jobs}" "${cached}"
+  if [ "${cached}" = 1 ]; then
+    dump_compiler_cache_stats
+  fi
   re_publish "${root}" "${engine_dir}/flutter_infra_release/flutter/${commit}"
   re_install "${root}" "${sdk}" "${profile}" "${commit}"
   re_log "engine ${commit} staged: SDK ${sdk}, store ${engine_dir}"

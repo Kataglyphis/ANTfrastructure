@@ -28,6 +28,9 @@ source_module cross-env.sh || true
 source_module logging.sh || true
 source_module parallelism.sh || true
 source_module downloads.sh
+# The cross configure's compiler-cache resolver and the stage's cache stats.
+source_module common.sh
+source_module compiler-cache.sh
 # The CPython dev-package table package-lists.sh and smoke-toolchain.sh also read.
 source_module cpython-dev-packages.sh
 
@@ -252,6 +255,20 @@ _python_cross_stage_target_dev_pkgs() {
   fi
 }
 
+# Cross configure only: the resolver's launcher prefixes the target CC and CXX; the native PGO build stays bare.
+python_cross_cache_wrap() {
+  local launcher
+  compiler_cache_launcher_env || return $?
+  launcher="$(compiler_cache_launcher || true)"
+  # The scrub strips the launcher by its exact text, so a name outside this charset would survive it.
+  case "${launcher}" in
+    '') ;;
+    *[!A-Za-z0-9._/-]*) err "compiler cache launcher '${launcher}' has characters the sysconfig scrub cannot strip" ;;
+    *) CC="${launcher} ${CC}"; CXX="${launcher} ${CXX}"; export CC CXX ;;
+  esac
+  PY_CROSS_CACHE_LAUNCHER="${launcher}"
+}
+
 _python_cross_configure() {
   local source_dir="$1"
   local target_arch="$2"
@@ -282,6 +299,7 @@ _python_cross_configure() {
   export CPPFLAGS="${CPPFLAGS:-} -idirafter /usr/include -idirafter /usr/include/${target_triplet}"
   export LDFLAGS="-L/usr/lib/${target_triplet} ${LDFLAGS:-}"
   export LIBRARY_PATH="/usr/lib/${target_triplet}:${LIBRARY_PATH:-}"
+  python_cross_cache_wrap
   # The free-threaded tree ships as the image's runtime interpreter, so it keeps _ctypes.
   local ffi_header_line='ac_cv_header_ffi_h=no'
   [ "${PY_VARIANT}" = gil ] || ffi_header_line=''
@@ -472,6 +490,43 @@ _python_cross_altinstall_staging() {
   python_stage_finalize "${target_arch}" "${stage_root}" "${PY_LDVERSION}" "${target_triplet}"
 }
 
+# The module sits in lib-dynload for the GIL tree and in lib for the free-threaded altinstall.
+python_cross_sysconfig_dir() {
+  find "$1/lib" -maxdepth 4 -name "_sysconfigdata_*_linux_$2.py" -printf '%h\n' -quit 2>/dev/null || true
+}
+
+# The bare-word scrub misses a launcher path, so the launcher's exact text goes too.
+python_cross_scrub_sysconfig() {
+  local dir="$1" launcher="$2" f
+  python_scrub_sysconfig_cache "${dir}"
+  [ -n "${launcher}" ] || return 0
+  while IFS= read -r f; do
+    sed -i -e "s#${launcher} ##g" "${f}"
+  done < <(python_sysconfig_text_files "${dir}")
+}
+
+# A cross sysconfig that still names the cache fails the stage: the bare word, or the launcher's exact text.
+python_cross_verify_sysconfig() {
+  local dir="$1" launcher="$2" f rc=0
+  while IFS= read -r f; do
+    if [ -n "${launcher}" ] && grep -F -q -e "${launcher}" "${f}"; then
+      printf 'ERROR: %s names the compiler cache launcher %s\n' "${f}" "${launcher}" >&2
+      rc=1
+    fi
+    python_sysconfig_names_cache "${f}" || rc=1
+  done < <(python_sysconfig_text_files "${dir}")
+  [ "${rc}" -eq 0 ] || err "cross sysconfig under ${dir} still names the compiler cache"
+}
+
+# The module is the target's sysconfig: the consumers read it, so a stage without it fails here.
+python_cross_finish_sysconfig() {
+  local target_arch="$1" target_triplet="$2" dir
+  dir="$(python_cross_sysconfig_dir "$(python_cross_stage_prefix_for_arch "${target_arch}")" "${target_triplet}")"
+  [ -n "${dir}" ] || err "cross stage for ${target_arch} ships no _sysconfigdata_*_linux_${target_triplet}.py"
+  python_cross_scrub_sysconfig "${dir}" "${PY_CROSS_CACHE_LAUNCHER:-}"
+  python_cross_verify_sysconfig "${dir}" "${PY_CROSS_CACHE_LAUNCHER:-}"
+}
+
 build_cross_target_python_payload() {
   local source_dir="$1"
   local target_arch="$2"
@@ -502,6 +557,7 @@ build_cross_target_python_payload() {
   if [ "${PY_VARIANT}" = freethreaded ]; then
     _python_cross_altinstall_staging \
       "${cross_build_dir}" "${stage_root}" "${target_arch}" "${target_triplet}"
+    python_cross_finish_sysconfig "${target_arch}" "${target_triplet}"
     return 0
   fi
 
@@ -514,6 +570,7 @@ build_cross_target_python_payload() {
   _python_cross_stage_into_compiler \
     "${cross_build_dir}" "${stage_root}" "${python_mm}" \
     "${target_arch}" "${target_triplet}"
+  python_cross_finish_sysconfig "${target_arch}" "${target_triplet}"
 }
 
 stage_requested_cross_python_payloads() {
@@ -553,6 +610,7 @@ stage_requested_cross_python_payloads() {
         stage_host_python_payload "${target_arch}"
       else
         build_cross_target_python_payload "${PY_SOURCE_DIR}" "${target_arch}"
+        if [ -n "${PY_CROSS_CACHE_LAUNCHER:-}" ]; then dump_compiler_cache_stats; fi
       fi
     )
   done

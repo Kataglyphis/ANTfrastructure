@@ -161,6 +161,7 @@ Common development targets:
    :caption: Linux:
 
    linux-build-basics
+   gcc-header-units
    linux-cross-builds
    artifact-copy-completeness
    vulkan-foreign-arch-sdk
@@ -181,6 +182,7 @@ Common development targets:
    linux-accelerator-images
    hailo-support
    linux-host-setup
+   sccache-standard
    runtime-services
    gstreamer-tensor-inference
    rancher-desktop-linux-containers
@@ -277,6 +279,7 @@ Common development targets:
    build-watch-list
    windows-refactor-backlog
    changelog-archive-2026-12-08
+   backlog-archive-2026-12-02
    changelog-archive-2026-12-06
    changelog-archive-2026-11-17
    changelog-archive-2026-11-14
