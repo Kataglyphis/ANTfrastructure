@@ -12620,6 +12620,14 @@
   "why": "whatever else sits in the staging directory (a closure log) ships in every package"
  },
  {
+  "id": "runtime-smoke.tvm-codegen-no-llvm-fails",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    print(f\"TVM-CODEGEN FAIL: built without LLVM (USE_LLVM={llvm}), so nothing compiles\")\n    sys.exit(1)",
+  "replace": "    print(f\"TVM-CODEGEN SKIP: built without LLVM (USE_LLVM={llvm})\")\n    sys.exit(3)",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a TVM built without LLVM proves no codegen, so the smoke must fail rather than skip green"
+ },
+ {
   "id": "tvm-llvm.native-takes-shipped-package",
   "target": "linux/scripts/05-frameworks/tvm.sh",
   "find": "    [ -n \"$llvm_dir\" ] || llvm_dir=\"$(detect_native_llvm_cmake_dir)\"\n",

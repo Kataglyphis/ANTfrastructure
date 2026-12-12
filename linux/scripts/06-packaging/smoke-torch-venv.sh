@@ -224,8 +224,8 @@ if tvm.base._RUNTIME_ONLY:
     sys.exit(1)
 llvm = str(tvm.support.libinfo().get("USE_LLVM", "OFF"))
 if llvm.upper() in ("", "OFF", "0", "FALSE"):
-    print(f"TVM-CODEGEN SKIP: built without LLVM (USE_LLVM={llvm})")
-    sys.exit(3)
+    print(f"TVM-CODEGEN FAIL: built without LLVM (USE_LLVM={llvm}), so nothing compiles")
+    sys.exit(1)
 from tvm import te
 
 a = te.placeholder((8,), name="a")

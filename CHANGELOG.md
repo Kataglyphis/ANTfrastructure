@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-12 — A TVM built without LLVM fails the codegen smoke
+
+- `smoke-torch-venv.sh` printed `TVM-CODEGEN SKIP` for a TVM built with `USE_LLVM=OFF`, and the gate stayed green. That case now fails. A missing import and a runtime-only build still skip.
+- `test-smoke-arch-parity.sh` has a case for the OFF build. The mutant that restores the skip goes red on it (`smoke-tvm-codegen.no-llvm-fails`).
+- Not proven: which shipped arch builds TVM without LLVM today. The riscv64 run of 2026-12-11 stopped in apt before TVM, so its log shows nothing either way.
+
 ## 2026-12-11 — Our GCC runtime wins the loader on arm64 (000-gcc.conf)
 
 - `configure-runtime.sh` wrote `gcc.conf`. On arm64 that sorts after the distro's `aarch64-linux-gnu.conf`, so the distro's `libgcc_s` and `libstdc++` could win the ld.so lookup. It now writes `000-gcc.conf`. A stale `gcc.conf` left in an older image only repeats the same dirs, and it sorts behind the 000 file. On amd64 the distro's `x86_64-linux-gnu.conf` already sorts after it.
