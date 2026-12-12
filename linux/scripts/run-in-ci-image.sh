@@ -217,8 +217,7 @@ WRAP_OPEN=""
 WRAP_CLOSE=""
 if [ -n "${SECRET_FILE}" ]; then
   ARGS+=(--mount "type=bind,source=${SECRET_FILE},target=/run/secrets/sccache_s3,readonly")
-  # The command runs in a subshell, so an exit inside it still reaches the drain, which sends the uploads the S3 server
-  # still queues. A failed drain fails the run.
+  # The subshell keeps an exit from skipping the S3 drain; a failed drain fails the run.
   # shellcheck disable=SC2016 # expands in the container's bash, not here.
   WRAP_OPEN='( '
   # shellcheck disable=SC2016 # expands in the container's bash, not here.

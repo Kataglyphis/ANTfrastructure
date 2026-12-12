@@ -617,6 +617,8 @@ no network. Check this before debugging a mirror or a DNS resolver.
 
 ### B7. Reclaiming disk without losing the compile caches
 
+To find the biggest users, run `bash linux/host-config/disk-hogs.sh`. It lists the largest folders under `$HOME`, `/var`, `/opt` and `/usr`. Each line names the tool that governs its kind. It only reads. `--classify=PATH` explains one path.
+
 The versioned [authorized cleanup controller](local-proof-workflows.md#authorized-cleanup) preserves runtime snapshots, exact image/cachemount identities and independent post-cleanup checks. It retains the supplied standing authorization, skips when the reserve already passes and creates no recurring schedule. For an already live ordinary runtime, the [bounded storage guardian](local-proof-workflows.md#bounded-runtime-storage-observation) checks pressure between one-second waits and calls that same worker without agent intervention; it keeps the 100-GB live-build minimum and cannot grant build acceptance.
 
 Moved here from `AGENTS.md` on 2026-09-15: the rule lives there, the

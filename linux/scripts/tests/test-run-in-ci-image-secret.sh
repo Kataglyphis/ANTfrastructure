@@ -3,20 +3,12 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/run-in-ci-image-fixture.sh"
 RUNNER="${TESTS_DIR}/../run-in-ci-image.sh"
 
 w="$(mktemp -d)"
 trap 'rm -rf "${w}"' EXIT
-mkdir -p "${w}/bin" "${w}/repo"
-# The runner refuses an empty /workspace, so the runs mount a checkout with one file.
-: > "${w}/repo/.keep"
-# The fake nerdctl answers every query with nothing and records the run's arguments.
-cat > "${w}/bin/nerdctl" <<EOF
-#!/usr/bin/env bash
-[ "\$1" = run ] || exit 0
-printf '%s\n' "\$*" > "${w}/run.args"
-EOF
-chmod +x "${w}/bin/nerdctl"
+ci_fake_engine "${w}"
 # A key file in the shape the S3 level reads. The values are dummies: the test never reaches a bucket.
 printf 'SCCACHE_BUCKET=test-bucket\nAWS_ACCESS_KEY_ID=dummy\n' > "${w}/sccache-s3.env"
 chmod 600 "${w}/sccache-s3.env"

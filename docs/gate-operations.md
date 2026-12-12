@@ -373,6 +373,8 @@ baseline timeout and names the case reached when a regression stalls.
 An ignored INT is also retained by the supervisor, watchdog and scheduled command
 when a signal reaches their process groups; otherwise an interrupted wait can report 130
 despite its caller ignoring INT.
+A stopped supervisor (Ctrl-Z, a job-control stop, or SIGSTOP) never writes its return code, and the wait loops would spin on it forever. Past `OJ_TIMEOUT` plus a 60 s grace with no command ending, the stall guard kills each unfinished job's supervisor and command group and reports it with rc 124 and `made no progress`. `test-ordered-jobs-stall.sh` stops one supervisor and asserts the run ends; without the guard it fails after 60 s.
+
 The lifecycle fixtures use bounded local processes; deliberately detached sessions
 and kernel signal-delivery failures are outside their coverage.
 
