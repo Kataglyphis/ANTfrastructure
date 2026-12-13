@@ -543,6 +543,15 @@ def startup_seeds(records: list[Record], bundle: Path, preloads: set[str]) -> se
     return seeds
 
 
+def startup_is_host_copy(soname: str, cache: dict[str, str], bundle: Path, preloads: set[str]) -> bool:
+    """Whether a startup copy of a bundled soname is a host package the .deb must declare."""
+    owner = package_owner(cache[soname])
+    if owner == "libc6":
+        return False
+    # A proven preload maps the bundle's own copy first, so an unowned copy has no package to declare.
+    return bool(owner) or soname not in preloads or not preload_startup_ready(bundle)
+
+
 def dependencies(bundle: Path) -> str:
     bundle = bundle.resolve(strict=True)
     manifest = json.loads((bundle / "bundle.json").read_text(encoding="utf-8"))
@@ -558,7 +567,7 @@ def dependencies(bundle: Path) -> str:
     for path, direct, host, bundled, entry in records:
         if not entry:
             host = host | {soname for soname in bundled if soname in startup and soname in cache and
-                           package_owner(cache[soname]) != "libc6"}
+                           startup_is_host_copy(soname, cache, bundle, preloads)}
         imports.update(host)
         for soname, wanted in version_needs(path).items():
             if soname in host:

@@ -21,6 +21,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — An unowned preloaded copy is the bundle's own
+
+- The Debian dependency step no longer declares a package for a startup copy that no package owns, when the bundle preloads that soname and the preload startup is proven. Other unowned copies still fail closed. The x64 lane on hub `ba7b6235` failed on `libgcc_s.so.1, libstdc++.so.6`, which the ld cache maps to our `/opt` toolchain.
+
 ## 2026-12-12 — A TVM built without LLVM fails the codegen smoke
 
 - `smoke-torch-venv.sh` printed `TVM-CODEGEN SKIP` for a TVM built with `USE_LLVM=OFF`, and the gate stayed green. That case now fails. A missing import and a runtime-only build still skip.
