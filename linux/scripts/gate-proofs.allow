@@ -236,3 +236,5 @@ mutation-family:intel-gpu
 mutation-family:dispatch-lanes
 mutation-family:recipe-pytest
 mutation-family:slim
+# The C++ consumers' base presets (cmake/presets/) and their reader (WindowsCMakePresets.Common.psm1), which no slug owns; proof: WindowsCMakePresets.Resolver.Tests.ps1 and test-cmake-presets-base.sh.
+mutation-family:cmake-presets

@@ -20107,7 +20107,7 @@
   "test": "bash linux/scripts/tests/test-android-sdk-retry.sh",
   "why": "transient install failures retain four attempts and five-second waits"
  },
-{
+ {
   "id": "android-env.sdk-cli-home-cleanup",
   "target": "linux/scripts/02-toolchain/android-sdk.sh",
   "find": "      rm -rf \"${cli_home}\"\n      echo \"android sdk install succeeded\"",
@@ -76411,5 +76411,213 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-python-types.sh",
   "why": "The suite keeps its own persistent uv cache, so a mutation run with an empty XDG cache does not re-download the quality environment."
+ },
+ {
+  "id": "cmake-presets.include-relative-to-including-file",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (-not [IO.Path]::IsPathRooted($text)) { $text = Join-Path $FileDir $text }",
+  "replace": "  if (-not [IO.Path]::IsPathRooted($text)) { $text = Join-Path $Graph.SourceDir $text }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake resolves a relative include against the file that names it, so a nested include must not resolve against the root file; does not cover the include macros, which the Pester suite grades"
+ },
+ {
+  "id": "cmake-presets.missing-include-named",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw \"File not found: $Path\" }",
+  "replace": "  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a missing include is CMake's own load refusal, so the reader must refuse it by name rather than grade a smaller graph"
+ },
+ {
+  "id": "cmake-presets.duplicate-name-refused",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "      if ($null -ne $known) {",
+  "replace": "      if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a consumer preset named like a hub base preset is a CMake load error, so the reader must refuse it instead of keeping the later one"
+ },
+ {
+  "id": "cmake-presets.earlier-parent-wins",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  foreach ($parent in @(Get-PresetParentName -Preset $entry.Preset)) {",
+  "replace": "  $parents = @(Get-PresetParentName -Preset $entry.Preset); [array]::Reverse($parents)\n  foreach ($parent in $parents) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake takes a field from the first parent that sets it, so the census must not change with a reversed parent walk; does not cover a cycle, which the Pester suite grades"
+ },
+ {
+  "id": "cmake-presets.map-null-blocks-later-parent",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if (-not $Child.Contains($Key)) { $Child[$Key] = $Parent }",
+  "replace": "    if ($null -eq $Child[$Key]) { $Child[$Key] = $Parent }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a cache variable an earlier parent sets to null stays unset, as CMake's map insert never overwrites; a null-check would let a later parent fill it"
+ },
+ {
+  "id": "cmake-presets.census-drops-null-cache-variable",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    } elseif ($Mode -eq 'map' -and ($KeepNull -or $null -ne $sub)) {",
+  "replace": "    } elseif ($Mode -eq 'map') {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake drops a null cache variable, so the census must not print one and a refactor that only unsets a value must still diff"
+ },
+ {
+  "id": "cmake-presets.description-not-inherited",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  name = 'own'; hidden = 'own'; inherits = 'own'; description = 'own'; displayName = 'own'; vendor = 'own'",
+  "replace": "  name = 'own'; hidden = 'own'; inherits = 'own'; description = 'scalar'; displayName = 'own'; vendor = 'own'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "description is never inherited in CMake, so a hub base description must not reach a consumer preset's census"
+ },
+ {
+  "id": "cmake-presets.test-execution-merged-per-field",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "overwriteConfigurationFile = 'scalar'; output = 'object'; execution = 'object'; filter = 'filter'",
+  "replace": "overwriteConfigurationFile = 'scalar'; output = 'object'; execution = 'scalar'; filter = 'filter'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a test preset that sets one execution field keeps the base's other execution fields, as CMake merges that object field by field"
+ },
+ {
+  "id": "cmake-presets.unreachable-parent-refused",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (-not (Test-PresetFileReach $Graph $file $parentEntry.File)) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake resolves a parent only in files the preset's own file includes, so a parent from a sibling include must be reported"
+ },
+ {
+  "id": "cmake-presets.order-conflict-reported",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "      if ($first[$field][1] -cne $json) {",
+  "replace": "      if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "two parents giving one field different values leave the result to their order, which a later reorder changes silently"
+ },
+ {
+  "id": "cmake-presets.hidden-reference-reported",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (Test-PresetHidden $target.Preset) { return 'which is hidden' }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a visible build, test or package preset, or a psd1 row, naming a hidden configure preset fails only when CMake runs it"
+ },
+ {
+  "id": "cmake-presets.workflow-first-step-configure",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (($Index -eq 0) -ne ($type -ceq 'configure')) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake runs a workflow only with exactly one configure step, the first, so a build-first or second configure step must be reported"
+ },
+ {
+  "id": "cmake-presets.workflow-one-configure-preset",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if ($target -cne $Configure) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "every later workflow step must build, test or package the workflow's own configure preset, which CMake checks only at run time"
+ },
+ {
+  "id": "cmake-presets.windows-condition-inherited",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if (Test-PresetWindowsCondition $resolved['condition']) { $name }",
+  "replace": "    if (Test-PresetWindowsCondition $Graph.Presets['configure'][$name].Preset['condition']) { $name }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "consumer Windows presets take their condition from the hub base, so the Windows checks must read the resolved condition, not the preset's own"
+ },
+ {
+  "id": "cmake-presets.windows-dir-case-and-separator",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  return ($Dir -replace '\\\\', '/').TrimEnd('/').ToLowerInvariant()",
+  "replace": "  return $Dir",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "Windows paths ignore case and a trailing separator, so two spellings of one binaryDir must still collide"
+ },
+ {
+  "id": "cmake-presets.psd1-missing-rule",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if ($windows.Count -gt 0) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "visible Windows presets without Build-Windows.config.psd1 rows leave the hub's Windows build nothing to build; a repo without Windows presets needs no psd1"
+ },
+ {
+  "id": "cmake-presets.psd1-nonvacuity-guard",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (-not (Test-PresetWindowsCondition $resolved['condition'])) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a row naming a preset the Windows checks cannot see would make those checks grade nothing"
+ },
+ {
+  "id": "cmake-presets.psd1-builddir",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if ((ConvertTo-PresetDirKey ([string]$resolved['binaryDir'])) -cne (ConvertTo-PresetDirKey $expected)) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "the Windows build streams artifacts back from the row's BuildDir, so it must be the binaryDir its preset resolves to"
+ },
+ {
+  "id": "cmake-presets.psd1-duplicate",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if ($byDir.Contains($key)) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "two rows building into one directory overwrite each other's artifacts"
+ },
+ {
+  "id": "cmake-presets.base-sccache",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"COMPILER_CACHE\": \"sccache\"",
+  "replace": "\"COMPILER_CACHE\": \"ccache\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "every consumer configure preset caches through sccache from the base; the golden census pins it"
+ },
+ {
+  "id": "cmake-presets.base-tsan-asan-off",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"myproject_ENABLE_SANITIZER_THREAD\": \"ON\",\n        \"myproject_ENABLE_SANITIZER_ADDRESS\": \"OFF\"",
+  "replace": "\"myproject_ENABLE_SANITIZER_THREAD\": \"ON\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "Sanitizers.cmake drops TSan beside ASan, so the TSan base must switch ASan off or the TSan presets build without TSan"
+ },
+ {
+  "id": "cmake-presets.base-fuzz-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-fuzz/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build/\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "the fuzz preset keeps its own build directory, so a fuzz configure never reuses the debug tree"
+ },
+ {
+  "id": "cmake-presets.base-coverage-block",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"myproject_ENABLE_COVERAGE\": \"ON\"",
+  "replace": "\"myproject_ENABLE_COVERAGE\": \"OFF\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "coverage is off unless a preset inherits kataglyphis-coverage, so that block alone must switch it on"
+ },
+ {
+  "id": "cmake-presets.base-gnu-compiler-configured",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"CMAKE_C_COMPILER\": \"gcc\"",
+  "replace": "\"CMAKE_C_COMPILER\": \"cc\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-base.sh",
+  "why": "a real CMake configure through a consumer include must see the GNU base's compiler; does not cover a build"
+ },
+ {
+  "id": "lib.repo-hygiene-consumer-root-missing-refused",
+  "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
+  "find": "    if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { throw \"${Label}: repo root '$candidate' does not exist.\" }",
+  "replace": "    if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
+  "why": "a named repo root that does not exist must fail the shared suite, not let it grade the next candidate"
+ },
+ {
+  "id": "lib.repo-hygiene-consumer-root-cwd-fallback",
+  "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
+  "find": "  $cwd = (Get-Location -PSProvider FileSystem).ProviderPath",
+  "replace": "  $cwd = $PSScriptRoot",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
+  "why": "inside a consumer the suite's own directory is the hub submodule, so the fallback must be the cwd's work tree"
  }
 ]
