@@ -51,7 +51,7 @@ rather than an uninitialised checkout.
 | `Hardening.cmake` | `myproject_enable_hardening`; under `MSVC` (which clang-cl sets) it leaves `/CETCOMPAT` off an ARM64 target, whose link refuses it; with GCC or Clang on Linux it turns on PIE and links with `-z relro -z now` (CON294), which `06-packaging/verify-elf-hardening.sh` checks in the package |
 | `InterproceduralOptimization.cmake` | `myproject_enable_ipo` — IPO on when `check_ipo_supported` passes |
 | `KataglyphisAppImage.cmake` | `kataglyphis_provision_appimagetool`, `kataglyphis_appimagetool_pin` — appimagetool from the immutable release tag pinned in `linux/scripts/01-core/versions.env`, checksum-verified, **fatal** on mismatch or download failure |
-| `KataglyphisFuzzTest.cmake` | FuzzTest for a consumer: `kataglyphis_fuzztest_setup_flags` (coverage-guided mode under `KATAGLYPHIS_FUZZING_MODE`, at `-O1` in Debug, where `-O0` sends the trace-cmp hook into recursion), `kataglyphis_fuzztest_enabled` (clang or clang-cl, Debug or a `KATAGLYPHIS_RELEASE_TESTS` Release tree, never TSan), `kataglyphis_add_fuzztest` (FuzzTest and its ANTLR/RE2 fetches out of the default and install graphs, the tree's ASan on abseil and FuzzTest so their container layouts agree) and `kataglyphis_add_fuzz_suite` (one ctest-registered suite). `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the coverage-guided tree from a kept corpus — [§ Fuzzing](#fuzzing) |
+| `KataglyphisFuzzTest.cmake` | FuzzTest for a consumer: `kataglyphis_fuzztest_setup_flags` (coverage-guided mode under `KATAGLYPHIS_FUZZING_MODE`, at `-O1` in Debug, where `-O0` sends the trace-cmp hook into recursion), `kataglyphis_fuzztest_enabled` (clang or clang-cl, Debug or a `KATAGLYPHIS_RELEASE_TESTS` Release tree, never TSan), `kataglyphis_add_fuzztest` (FuzzTest and its ANTLR/RE2 fetches out of the default and install graphs, the tree's ASan on abseil and FuzzTest so their container layouts agree, a configure error below FuzzTest's Abseil, `NOMINMAX` on its Windows targets) and `kataglyphis_add_fuzz_suite` (one ctest-registered suite). `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the coverage-guided tree from a kept corpus — [§ Fuzzing](#fuzzing) |
 | `KataglyphisFetchData.cmake` | `kataglyphis_fetch_data` — the files or scenes a data lock pins, through the hub's `fetch-data-lock.py`, at configure or in `cmake -P` — [`data-repositories.md`](../docs/data-repositories.md#the-hubs-fetcher) |
 | `KataglyphisFlutterUnwinder.cmake` | `kataglyphis_flutter_unwinder_first(<runner>)` — on Linux, links `gcc_s` with `--no-as-needed` ahead of `flutter`, so `libgcc_s.so.1` leads a Flutter runner's NEEDED list and its `_Unwind_*` win over the 3.50 engine's. Call it before the runner links `flutter`: a later call fails the configure. Windows and macOS runners are left alone. The gate for the built runner: [`code-quality-tooling.md`](../docs/code-quality-tooling.md#the-flutter-linux-unwinder-order) |
 | `KataglyphisCMakeHelpers.cmake` | `kataglyphis_collect_module_interfaces` — globs C++20 module interface units; plus `kataglyphis_set_module_scan`, `kataglyphis_join_list`, `kataglyphis_append_prefixed_files`, `kataglyphis_add_source_group` and `kataglyphis_apply_runtime_compile_definitions` |
@@ -134,9 +134,13 @@ kataglyphis_add_fuzz_suite(fuzzTestSuite SOURCES ${sources} LINK myproject_optio
 ```
 
 Consumers track FuzzTest's `main`. Its `release_2026-06-29` reads an empty byte-vector corpus entry
-past its buffer; `39e5d58` fixed that. FuzzTest from `main` needs no header overlay or force-include
-with abseil `20260817.0`. That holds in unit mode, under ASan and in fuzzing mode. Keep the abseil tag at
-or above the `absl_TAG` in FuzzTest's `cmake/BuildDependencies.cmake`: the first declaration wins.
+past its buffer; a later `main` fixed that. FuzzTest from `main` needs no header overlay or force-include
+with abseil `20260817.0`. That holds in unit mode, under ASan and in fuzzing mode.
+
+The first `abseil-cpp` declaration wins over FuzzTest's own. So `kataglyphis_add_fuzztest` fails the configure
+when that Abseil is not an LTS release, or is older than the `absl_TAG` in FuzzTest's
+`cmake/BuildDependencies.cmake`. On Windows it defines `NOMINMAX` on FuzzTest's own targets, so a consumer
+needs no global define.
 
 ## What does NOT belong here
 
