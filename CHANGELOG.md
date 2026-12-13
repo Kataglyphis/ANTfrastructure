@@ -32,6 +32,12 @@
 - Fixed: `Get-BuildWorkspaceConfig` joined every environment value into the workspace path when neither `WORKSPACE_ROOT_ENV` nor `Build.WorkspaceRootEnv` named a variable. Callers that set one were not affected.
 - Tests: `CmakeProductBuild.Tests.ps1`, `CrossBundle.StagedTree.Tests.ps1` and `StagedTests.DebugCrt.Tests.ps1` run on Linux, with new cases in the WindowsConfig and WindowsWebDav suites, and 30 mutation recipes. Not yet proven: the Windows lane of this change, and either consumer's lanes on the driver.
 
+## 2026-12-13 — The gcc pin restores the indexes of installed arches
+
+- The amd64 chain on develop after #720 still stopped in the compiler stage. The toolchain step builds arm64 first, then riscv64, and the switch to riscv64 pruned the arm64 sources while `libgcc-s1:arm64` stayed installed. With no arm64 index, no version was common to every arch, so the pin fell back to `1ubuntu1.1`, which riscv64 lacks.
+- `cross_pin_foreign_libgcc` now restores the sources of every installed arch it compares, through `cross_ensure_installed_foreign_arch_sources`, and runs `apt-get update` before it reads the versions.
+- Reproduced in a container of the base image (arm64, then riscv64); two new cases in `test-cross-apt.sh`.
+
 ## 2026-12-13 — Cross builds hold gcc at the version every arch has
 
 - Every chain run stopped in the compiler stage: amd64 offers `libgcc-s1` `16-20260322-1ubuntu1.1`, and the riscv64 index does not, because the riscv64 build of that security upload failed on Launchpad. The update fixes CVE-2026-102010 in libstdc++'s pb_ds headers; `libgcc-s1` only gets a new version.

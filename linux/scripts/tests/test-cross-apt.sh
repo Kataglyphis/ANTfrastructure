@@ -460,11 +460,23 @@ t_assert_contains "$(cat "${_ENSURE_DIR}/ubuntu-archive-amd64.sources")" "archiv
 # Multi-Arch: same ties libgcc-s1 across arches; the real pin body runs in a subshell with shadowed tools.
 _PIN_SRC="$(sed -n '/^cross_pin_foreign_libgcc() {/,/^}/p' "${TESTS_DIR}/../01-core/cross-apt.sh")"
 
+# A source per foreign arch, minus those _H_PRUNED names, as a target switch leaves them.
+_pin_sources() {
+  local _a
+  _PIN_SOURCES="${FAKE_DIR}/pin-sources"
+  rm -rf "${_PIN_SOURCES}"; mkdir -p "${_PIN_SOURCES}"
+  for _a in arm64 riscv64; do
+    case " ${_H_PRUNED-} " in *" ${_a} "*) ;; *) : > "${_PIN_SOURCES}/ubuntu-ports-${_a}.sources" ;; esac
+  done
+}
+
 # _pin_case TARGET APT_RC: the _H_* env vars describe the host; argv to _PIN_LOG, rc to _PIN_RC.
 _pin_case() {
   _PIN_LOG="${FAKE_DIR}/pin-apt.log"; : > "${_PIN_LOG}"
   _PIN_RC=0
+  _pin_sources
   (
+    _CROSS_APT_SOURCES_DIR="${_PIN_SOURCES}"
     _APT_RC="$2"
     _H_VER="${_H_VER-}" _H_CAND="${_H_CAND-}" _H_DEPS="${_H_DEPS-}" _H_FOREIGN="${_H_FOREIGN-}" _H_INSTALLED="${_H_INSTALLED-}"
     _CROSS_APT_PREFERENCES_DIR="${FAKE_DIR}/preferences.d"
@@ -568,6 +580,20 @@ t_case "one lagging arch holds every foreign copy at the common version"
 _std_host; _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN="arm64 riscv64" _H_INSTALLED=arm64 \
   _H_OFFERED="amd64=16-20260322-1ubuntu1 amd64=16-20260322-1ubuntu1.1 arm64=16-20260322-1ubuntu1 arm64=16-20260322-1ubuntu1.1 riscv64=16-20260322-1ubuntu1" _pin_case riscv64 0
 t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1 gcc-16-base:arm64=16-20260322-1ubuntu1 libgcc-s1:riscv64=16-20260322-1ubuntu1 gcc-16-base:riscv64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
+rm -f "${_PREF}"
+
+t_case "an installed arch whose source a target switch pruned gets its index back before the pin reads it"
+_std_host; _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN="arm64 riscv64" _H_INSTALLED=arm64 _H_PRUNED=arm64 \
+  _H_OFFERED="amd64=16-20260322-1ubuntu1 amd64=16-20260322-1ubuntu1.1 arm64=16-20260322-1ubuntu1 arm64=16-20260322-1ubuntu1.1 riscv64=16-20260322-1ubuntu1" _pin_case riscv64 0
+t_assert_eq "update -qq" "$(head -n 1 "${_PIN_LOG}")" "the index is refreshed before the versions are compared"
+t_assert_contains "$(cat "${_PIN_SOURCES}/ubuntu-ports-arm64.sources" 2>/dev/null)" "Architectures: arm64"
+t_assert_contains "$(tail -n 1 "${_PIN_LOG}")" "libgcc-s1:arm64=16-20260322-1ubuntu1 "
+rm -f "${_PREF}"
+
+t_case "every source present means no extra apt update"
+_std_host; _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN="arm64 riscv64" _H_INSTALLED=arm64 \
+  _H_OFFERED="amd64=16-20260322-1ubuntu1 amd64=16-20260322-1ubuntu1.1 arm64=16-20260322-1ubuntu1 arm64=16-20260322-1ubuntu1.1 riscv64=16-20260322-1ubuntu1" _pin_case riscv64 0
+t_assert_eq 0 "$(grep -c '^update' "${_PIN_LOG}" || true)"
 rm -f "${_PREF}"
 
 t_case "a host already on the newer version is downgraded with every package of its gcc source"
