@@ -276,6 +276,12 @@
       "needle": "path",
       "alias": "cmake-include",
       "why": "CMake modules. A consumer puts the hub's cmake/ on CMAKE_MODULE_PATH and then writes include(Sanitizers), so the path alone would report every one of them dead."
+    },
+    {
+      "kind": "cmake-presets",
+      "glob": "cmake/presets/*.json",
+      "needle": "path",
+      "why": "Hidden base presets. A C++ consumer's CMakePresets.json names the file by its hub path in include, so the path is the call."
     }
   ]
 }

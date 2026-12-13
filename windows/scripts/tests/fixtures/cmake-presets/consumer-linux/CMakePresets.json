@@ -1,0 +1,16 @@
+{
+  "version": 10,
+  "include": ["third_party/ANTfrastructure/cmake/presets/KataglyphisPresets.json"],
+  "configurePresets": [
+    {"name": "linux-debug-clang", "inherits": "kataglyphis-linux-debug-clang"}
+  ],
+  "buildPresets": [
+    {"name": "linux-debug-clang", "configurePreset": "linux-debug-clang"}
+  ],
+  "testPresets": [
+    {"name": "linux-debug-clang", "inherits": "kataglyphis-test", "configurePreset": "linux-debug-clang"}
+  ],
+  "workflowPresets": [
+    {"name": "linux-debug-clang", "steps": [{"type": "configure", "name": "linux-debug-clang"}, {"type": "build", "name": "linux-debug-clang"}, {"type": "test", "name": "linux-debug-clang"}]}
+  ]
+}

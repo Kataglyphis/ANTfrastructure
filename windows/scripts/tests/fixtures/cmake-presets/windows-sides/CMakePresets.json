@@ -1,0 +1,12 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "w", "hidden": true, "condition": {"type": "equals", "lhs": "Windows", "rhs": "${hostSystemName}"}},
+    {"name": "a", "inherits": "w", "binaryDir": "${sourceDir}/out"},
+    {"name": "b", "inherits": "w", "binaryDir": "${sourceDir}/OUT/"},
+    {"name": "nodir", "inherits": "w"},
+    {"name": "nodir2", "inherits": "w"},
+    {"name": "ne", "binaryDir": "${sourceDir}/out", "condition": {"type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows"}},
+    {"name": "none", "binaryDir": "${sourceDir}/out"}
+  ]
+}
