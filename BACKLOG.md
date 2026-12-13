@@ -2721,6 +2721,18 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
       override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
       `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
+- [ ] **CON348 — the C++ consumers adopt what the hub already has** [S, ★]. **In the hub since 2026-12-13:** the
+      `vulkan-loader` input of `container-ci-windows.yml` installs the hub's pinned arm64 Vulkan loader in the run
+      job (`Install-LavapipeHost.ps1 -LoaderOnly`; `test-container-ci-windows-vulkan-loader.sh`,
+      `Lavapipe.HostLoaderOnly.Tests.ps1`, nine recipes), and four docs now say what the consumers adopt: root
+      selection, the workspace config, the `CrashDump` include and the bash harness. Left: BeschleunigerBallett sets
+      `vulkan-loader: true` and drops its own VulkanRT-ARM64 download; both consumers move their pins and take the
+      rest of the move (their BACKLOGs). Follow-ups, none in source yet: (a) `CrashDump.cmake` takes the handler path
+      inside `kataglyphis_add_crash_dump` from `CMAKE_CURRENT_FUNCTION_LIST_DIR`, or fails when it is empty, with a
+      sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug `compileTestSuite` silently
+      lost the handler this way. (b) `Get-BuildWorkspaceConfig` falls back to the repo root when no workspace variable
+      is named, instead of reading the whole `Env:` drive, with a case in `WindowsConfig.Common.Tests.ps1`. (c) A skip
+      mode in `verify-test-reports.py` for pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
 
 ## Open — hub tooling and the dev host
 

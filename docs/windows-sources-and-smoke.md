@@ -605,8 +605,11 @@ image builds FROM:
 `Get-BuildWorkspaceConfig` in `WindowsConfig.Common` reads the selected
 `BUILD_WINDOWS_CONFIG` file and resolves the `WORKSPACE_ROOT_ENV` override from
 that file or the environment. It returns the config, its path and the raw
-workspace root; Ballett and OxidANT still call `Resolve-WorkspacePath` and keep
-their own build-specific settings. Its fixture checks missing and malformed
+workspace root; Ballett, OxidANT and AccelerANTgine call `Resolve-WorkspacePath` and keep
+their own build-specific settings. A consumer config names that variable in
+`Build.WorkspaceRootEnv`; the consumers name `WORKSPACE_PATH`. Without that key and
+without `WORKSPACE_ROOT_ENV`, the function reads the whole `Env:` drive and returns every
+variable's value as the workspace root. Its fixture checks missing and malformed
 files, override precedence, an empty value and a removed-override mutant.
 
 `Resolve-BuildValue` owns raw explicit, ordered environment and default selection.
