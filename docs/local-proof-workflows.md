@@ -51,6 +51,7 @@ For an already closed direct owned-wrapper run, use `python3 linux/scripts/local
 | Snapshot rootless runtime identities and verify canonical cleanup | `linux/host-config/nerdctl-full-state.py`, `autonomous-safe-prune.py`, `verify-safe-prune.py` |
 | Install or upgrade rootless nerdctl-full | `linux/host-config/install-nerdctl-full.sh` |
 | Preview or remove explicitly reviewed unused QA environments | `linux/host-config/cleanup-qa-venvs.py`, `qa_venv_cleanup.py`, `qa_venv_usage.py`; reuse `relocate-quality-venv.py` validation |
+| Measure the pinned torch's CPU matmul and conv2d on an idle, pinned host | `linux/scripts/local-proof/bench-torch-cpu.py --label NAME --cores LIST`; it refuses a busy host, unpinned cores, a thread count off the core count, and a torch that is not the `versions.env` pin |
 
 `local-proof/` in this table means `linux/scripts/local-proof/`. Every launcher has explicit
 inputs and `--help`. `capture-compiler-cache-log.py` is an image-side worker: its sole positional
@@ -1034,7 +1035,7 @@ directory, unit and authorization arguments. This creates no timer or recurring 
 
 These checks record supplied facts; they do not authenticate an authorization file, prove GPU
 inference or replace final runtime/consumer acceptance. See [host setup](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches)
-and [quality tooling](code-quality-tooling.md#preserved-local-proof-workflows).
+and [quality tooling](gate-operations.md#preserved-local-proof-workflows).
 
 #Independent consumer source preservation uses the helper in the table above. It waits
 for the consumer log, which opens after source preparation, and copies committed Git
@@ -1193,7 +1194,7 @@ Rules for the local stage launches, their handoffs and the operational toolkit. 
 - Current compiler plans with `source_proofs` require `image_qualification_profile=compiler-cross-cpu`. Retain both shell modes, all six wrappers and the OCI parent refusals.
 - Its subject and OCI modules stay in strict ty and ANN001/ANN201 scopes. Retain their sibling module search roots.
 - Direct-suite failures retain raw failed status and assertion logs. A missing mutator log cannot become passing mutation evidence.
-- The permanent isolated preflight, unit watcher and native plugin probe are documented in [quality tooling](code-quality-tooling.md#preserved-local-proof-workflows).
+- The permanent isolated preflight, unit watcher and native plugin probe are documented in [quality tooling](gate-operations.md#preserved-local-proof-workflows).
 - Isolated preflight keeps the mounted worker transcript separately from engine attach output. A missing or linked transcript cannot pass, and complete source acceptance still requires every normal group and mutation.
 - Complete-preflight cleanup readers accept joined and separated systemd property arguments, require exactly one ExecStopPost, and retain the original argv and all cleanup/owner checks.
 - Isolated preflight requires the engine init to reap orphaned test children. Group-disappearance checks stay strict.

@@ -199,6 +199,15 @@ class TinyGenaiModel(unittest.TestCase):
             self.assertEqual(0, run.returncode, run.stderr)
             self.assertIn("TINY-GENAI OK: 'abc' -> 'defg'", run.stdout)
 
+    def test_a_host_without_genai_refuses_the_check(self) -> None:
+        # The child blocks the import itself, so this branch runs wherever GenAI is installed, too.
+        block = ("import sys; sys.modules['onnxruntime_genai'] = None; "
+                 "sys.argv = sys.argv[1:]; import runpy; runpy.run_path(sys.argv[0], run_name='__main__')")
+        run = subprocess.run([sys.executable, "-I", "-c", block, str(GENERATOR), "--out", str(self.out), "--check"],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(2, run.returncode, run.stderr)
+        self.assertIn("TINY-GENAI NO-GENAI", run.stderr)
+
 
 class FakeGenerator:
     """Just enough of GenAI's generator for the check mode: the successor rule and chosen hidden rows."""

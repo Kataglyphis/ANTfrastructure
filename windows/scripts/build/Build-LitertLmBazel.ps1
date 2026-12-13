@@ -54,8 +54,8 @@ function Get-LitertLmBazelArg {
         $targets += @('@directx_shader_compiler//:dxc_dlls', '//runtime/components:libLiteRtTopKWebGpuSampler',
             '@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator')
     }
-    # x64 only (bazel's windows-x86_64 build); the amd64 floor (CON265).
-    return @('build') + $targets + @('--config=windows', '--repo_env=ANDROID_NDK_VERSION=', '--copt=/clang:-march=x86-64-v3')
+    # x64 only (bazel's windows-x86_64 build); the amd64 floor (CON265): --copt for C++, rules_rust's flag for the Rust crates.
+    return @('build') + $targets + @('--config=windows', '--repo_env=ANDROID_NDK_VERSION=', '--copt=/clang:-march=x86-64-v3', '--@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3')
 }
 
 function Assert-LitertLmDxcPin {

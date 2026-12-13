@@ -146,7 +146,7 @@ rewording: relative links are re-based on this directory.
   (`COMMENT_SIZE_LIMIT`). Heredocs, here-strings and multi-line strings are data; licence headers,
   tool directives and `///` / `//!` / `/** */` API docs are exempt. The 32 blocks it still finds
   (the guard hooks, CMake function docs, help texts, scripts inside strings) are frozen in
-  `comment-size.allow` ([`code-quality-tooling.md`](code-quality-tooling.md#comment-size-comment-size)).
+  `comment-size.allow` ([`code-quality-tooling.md`](size-and-complexity-gates.md#comment-size-comment-size)).
 - **What leaned on comments.** `test-cuda-cross-sbsa.sh` sliced the script at a comment and now
   slices at `cuda_cross_packages()`. The gate registry credits a mutation by the target naming
   its gate, so `lint-root.sh`, `lint-workflows.sh` and `linux-x64.yml` keep one line naming
@@ -413,7 +413,7 @@ force-installs `PYTORCH_VERSION` and `TORCHVISION_VERSION` over the app lock, so
 - **Rollout:** a consumer's `lint-gates.yml` runs this from `develop`, so a lagging consumer goes
   red on its next push. OrchestrANT moved first (`eae460c`: torch 2.14.0 / torchvision 0.29.0),
   so its lane stays green.
-  [`code-quality-tooling.md`](code-quality-tooling.md#the-two-that-stay-frozen-with-better-reasons).
+  [`code-quality-tooling.md`](gate-history.md#the-two-that-stay-frozen-with-better-reasons).
 - **OrchestrANT's ROCm extra is now `pytorch-rocm10`** (the `rocm7.14` wheel line, as
   `PYTORCH_ROCM_INDEX`). The ROCm wrapper keeps passing `pytorch-rocm71`, which the pinned
   `APP_REF=v0.0.28` defines; the change that moves `APP_REF` must switch
@@ -1865,7 +1865,7 @@ killed job printed nothing the gate had found, because the report was buffered.
   `smoke-runtime-image.sh` now sources (39 assertions read empty). The 20 entries of the
   first two suites had been vacuous.
 
-Docs: [`code-quality-tooling.md` § The mutation gate in CI, sharded](code-quality-tooling.md#the-mutation-gate-in-ci-sharded),
+Docs: [`code-quality-tooling.md` § The mutation gate in CI, sharded](mutation-gate.md#the-mutation-gate-in-ci-sharded),
 [`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass).
 Unverified until CI runs: the per-shard wall time on the runner (projected at about 10-16 of
 its 30 minutes, slice 1 up to 4 more, scaled from `2943b70d`'s measured CI gate time) and the
@@ -2410,7 +2410,7 @@ branches and the index stayed untouched.
   none reaches a gate. Mutation `mutations.push-clears-git-env` turns the `unset` into a
   no-op, and the test goes red.
 - Recovery and the symptom text:
-  [`docs/failure-modes.md`](failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense).
+  [`docs/failure-modes.md`](linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense).
 
 **The shellcheck warning ratchet never graded a file on a Windows host.** Two bugs:
 - A bare `bash` in `subprocess` resolves to System32's WSL launcher before PATH. That
@@ -2452,7 +2452,7 @@ that `setup-rocm-repo.sh` installs on Linux. The driver does not build it yet.
 - `Rocm.Install.Tests.ps1` covers the URL guard, the amd64 refusal, the layout gate
   (each required file removed in turn must fail it) and the PATH rules.
 - Why, the measured hashes and sizes, and the licence inventory:
-  [`docs/windows-builds.md` § ROCm layer](windows-builds.md#rocm-layer-dockerfilerocm).
+  [`docs/windows-builds.md` § ROCm layer](windows-build-matrix.md#rocm-layer-dockerfilerocm).
 
 
 ## 2026-09-22 - ROCm ASAN is optional and OFF; the plan for the first `:latest-rocm` run

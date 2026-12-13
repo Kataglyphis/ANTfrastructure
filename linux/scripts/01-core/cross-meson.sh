@@ -148,6 +148,9 @@ endian = 'little'
 EOF
 }
 
+# A caller may redefine this to reorder the target pkg-config dirs for one meson build.
+_meson_cross_pkg_config_libdir() { cross_pkg_config_libdir "$@"; }
+
 ensure_meson_cross_file() {
   local path; path="${1:-${TMPDIR:-/tmp}/meson-cross-$(cross_target_arch).ini}"
   local triplet pkg_config_libdir exe_wrapper exe_wrapper_line wrapper_candidate
@@ -157,7 +160,7 @@ ensure_meson_cross_file() {
   setup_linux_cross_env
 
   triplet="$(cross_target_triplet)"
-  pkg_config_libdir="$(cross_pkg_config_libdir "${triplet}")"
+  pkg_config_libdir="$(_meson_cross_pkg_config_libdir "${triplet}")"
   rust_target="$(cross_target_rust_triple)"
   rustc_bin="$(command -v rustc 2>/dev/null || true)"
   [ -n "${rustc_bin}" ] || rustc_bin="rustc"

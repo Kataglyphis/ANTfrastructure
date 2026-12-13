@@ -43,7 +43,7 @@ def url_paired_sha_keys(env: dict[str, str]) -> set[str]:
     return out
 
 
-SPEC_MODULES = ("bump_fetch", "bump_tools", "bump_images", "bump_specs_esp")
+SPEC_MODULES = ("bump_fetch", "bump_tools", "bump_images", "bump_specs_esp", "bump_specs_windows")
 
 
 def _spec_sources() -> str:

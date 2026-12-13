@@ -242,8 +242,15 @@ class ImageWiringTests(unittest.TestCase):
         for expected in ('MIGRAPHX_HOME="/opt/rocm/migraphx"', 'PATH="/opt/rocm/migraphx/bin:',
                          'PKG_CONFIG_PATH="/opt/rocm/migraphx/lib/pkgconfig:/opt/rocm/migraphx/lib64/pkgconfig:',
                          'PYTHONPATH="/opt/rocm/migraphx/lib:', 'CMAKE_PREFIX_PATH="/opt/rocm/migraphx:',
-                         'LD_LIBRARY_PATH="/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64:'):
+                         'LD_LIBRARY_PATH="/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64${LD_LIBRARY_PATH:+:}'):
             self.assertIn(expected, text)
+        # An empty LD_LIBRARY_PATH must not leave a trailing colon: an empty entry is the current directory.
+        joined = next(v for v in re.findall(r'LD_LIBRARY_PATH="([^"]+)"', text) if v.startswith("/opt/rocm/migraphx/lib:"))
+        libs = "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64"
+        for start, want in (("", libs), ("/original/lib", libs + ":/original/lib")):
+            code = f'LD_LIBRARY_PATH="{start}"\nLD_LIBRARY_PATH="{joined}"\nprintf "%s\\n" "$LD_LIBRARY_PATH"\n'
+            result = subprocess.run(["bash", "-c", code], capture_output=True, text=True, check=False, timeout=10)
+            self.assertEqual((result.returncode, result.stdout.strip("\n")), (0, want))
 
     def test_gpu_path_keeps_inherited_compilers_before_distro_and_rocm_tools(self) -> None:
         text = (ROOT / "linux/Dockerfile.amd").read_text()
@@ -288,7 +295,7 @@ class ImageWiringTests(unittest.TestCase):
             "PKG_CONFIG_PATH": "${ROCM_ON:+/opt/rocm/migraphx/lib/pkgconfig:/opt/rocm/migraphx/lib64/pkgconfig:}${PKG_CONFIG_PATH}",
             "PYTHONPATH": "${ROCM_ON:+/opt/rocm/migraphx/lib:}${PYTHONPATH:-}",
             "CMAKE_PREFIX_PATH": "${ROCM_ON:+/opt/rocm/migraphx:}${CMAKE_PREFIX_PATH:-}",
-            "LD_LIBRARY_PATH": "${ROCM_ON:+/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64:}${LD_LIBRARY_PATH:-}",
+            "LD_LIBRARY_PATH": "${ROCM_ON:+/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64}${ROCM_ON:+${LD_LIBRARY_PATH:+:}}${LD_LIBRARY_PATH:-}",
         }
         for name, value in expected.items():
             self.assertRegex(text, re.escape(name) + r'="?' + re.escape(value) + r'(?:"|\s)')
@@ -304,6 +311,12 @@ class ImageWiringTests(unittest.TestCase):
             for value, original in zip(values[1:], ("/original/bin", "/original/pkg", "/original/py", "/original/cmake", "/original/lib"), strict=True):
                 self.assertIn(original, value)
                 self.assertEqual(value.startswith("/opt/rocm/migraphx"), bool(enabled))
+        # An empty LD_LIBRARY_PATH must not leave a trailing colon: an empty entry is the current directory.
+        libs = "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64"
+        for enabled in ("", "true"):
+            code = f'ROCM_ON="{enabled}"\nLD_LIBRARY_PATH=""\nLD_LIBRARY_PATH="{expected["LD_LIBRARY_PATH"]}"\nprintf "%s\\n" "$LD_LIBRARY_PATH"\n'
+            result = subprocess.run(["bash", "-c", code], capture_output=True, text=True, check=False, timeout=10)
+            self.assertEqual((result.returncode, result.stdout.strip("\n")), (0, libs if enabled else ""))
 
     def test_publisher_is_shared_without_reintroducing_a_private_copy(self) -> None:
         shared = (ROOT / "linux/scripts/06-packaging/media-payloads.sh").read_text()

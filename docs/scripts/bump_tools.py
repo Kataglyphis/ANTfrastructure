@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
+import zipfile
 from collections.abc import Callable
-from pathlib import Path
 
 import bump_versions as bv  # tests patch names on bump_versions; every call reads them through it
 
@@ -454,6 +455,99 @@ def spec_slang_commit(cur: str) -> SpecResult:
     return bv.ls_remote_tag_commit("shader-slang/slang", f"v{bv.read_env()['SLANG_VERSION']}"), {}
 
 
+def spec_onnxruntime_windows_commit(cur: str) -> SpecResult:
+    """ONNXRUNTIME_VERSION's peeled tag on microsoft/onnxruntime, the commit the Windows source build checks out (CON305)."""
+    return bv.ls_remote_tag_commit("microsoft/onnxruntime", bv.read_env()["ONNXRUNTIME_VERSION"]), {}
+
+
+def spec_onnxruntime_genai_windows_commit(cur: str) -> SpecResult:
+    """ONNXRUNTIME_GENAI_VERSION's peeled tag on microsoft/onnxruntime-genai, the commit the Windows source build checks out (CON305)."""
+    return bv.ls_remote_tag_commit("microsoft/onnxruntime-genai", bv.read_env()["ONNXRUNTIME_GENAI_VERSION"]), {}
+
+
+# Flet's build pins follow one flet-cli release: its wheel names a python-build date, whose manifest names the rest (CON305).
+PLAYWRIGHT_FIREFOX_CDN = "https://cdn.playwright.dev/builds/firefox/{revision}/{zip}"
+
+
+def flet_release_date(flet_version: str) -> str:
+    """PYTHON_BUILD_RELEASE_DATE in flet-cli's wheel at that version (flet_cli/utils/python_versions.py)."""
+    meta = bv.http_json(f"https://pypi.org/pypi/flet-cli/{flet_version}/json")
+    wheels = [u["url"] for u in meta["urls"] if u["filename"].endswith("-py3-none-any.whl")]
+    if len(wheels) != 1:
+        raise RuntimeError(f"flet-cli {flet_version} has {len(wheels)} py3-none-any wheels, not one")
+    with zipfile.ZipFile(io.BytesIO(bv.http_bytes(wheels[0]))) as wheel:
+        text = wheel.read("flet_cli/utils/python_versions.py").decode("utf-8")
+    m = re.search(r'^PYTHON_BUILD_RELEASE_DATE = "(\d{8})"$', text, re.MULTILINE)
+    if not m:
+        raise RuntimeError(f"flet-cli {flet_version} names no PYTHON_BUILD_RELEASE_DATE")
+    return m.group(1)
+
+
+def flet_manifest_extras(date: str) -> dict[str, str]:
+    """What one python-build release date pins: its manifest, the Python and dart bridge it names, the host CPython and the Android digests."""
+    android_keys = {  # the ABIs python-build publishes, and the versions.env key each digest pins
+        "arm64-v8a": "FLET_PYTHON_ANDROID_ARM64_V8A_SHA256",
+        "x86_64": "FLET_PYTHON_ANDROID_X86_64_SHA256",
+        "armeabi-v7a": "FLET_PYTHON_ANDROID_ARMEABI_V7A_SHA256",
+    }
+    bridge_keys = {
+        "arm64-v8a": "FLET_DART_BRIDGE_ARM64_V8A_SHA256",
+        "x86_64": "FLET_DART_BRIDGE_X86_64_SHA256",
+        "armeabi-v7a": "FLET_DART_BRIDGE_ARMEABI_V7A_SHA256",
+    }
+    raw = bv.http_bytes(f"https://github.com/flet-dev/python-build/releases/download/{date}/manifest.json")
+    manifest = json.loads(raw)
+    minor = manifest["default_python_version"]
+    py = manifest["pythons"][minor]
+    full, host_date, bridge = py["full_version"], py["standalone_release_date"], manifest["dart_bridge_version"]
+    missing = sorted(set(android_keys) - set(py["android_abis"]))
+    if missing:
+        raise RuntimeError(f"python-build {date} lists no Android ABI {missing} for Python {minor}")
+    extras = {
+        "FLET_PYTHON_BUILD_MANIFEST_SHA256": hashlib.sha256(raw).hexdigest(),
+        "FLET_PYTHON_VERSION": full,
+        "FLET_DART_BRIDGE_VERSION": bridge,
+        "FLET_HOST_PYTHON_BUILD_DATE": host_date,
+        "FLET_HOST_PYTHON_SHA256": bv.gh_asset_digest(
+            "astral-sh/python-build-standalone", host_date,
+            f"cpython-{full}+{host_date}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"),
+    }
+    for abi, key in android_keys.items():
+        extras[key] = bv.gh_asset_digest("flet-dev/python-build", date, f"python-android-dart-{full}-{abi}.tar.gz")
+    for abi, key in bridge_keys.items():
+        extras[key] = bv.gh_asset_digest("flet-dev/dart-bridge", f"v{bridge}", f"libdart_bridge-android-{abi}-py{minor}.so")
+    return extras
+
+
+def spec_flet_python_build(cur: str) -> SpecResult:
+    """flet-cli's PYTHON_BUILD_RELEASE_DATE at FLET_BUILD_VERSION; that release's manifest sets the Python, dart bridge and host CPython (CON305)."""
+    date = flet_release_date(bv.read_env()["FLET_BUILD_VERSION"])
+    return date, (flet_manifest_extras(date) if date != cur and bv.WRITE_MODE else {})
+
+
+def playwright_firefox_revision(playwright_version: str) -> str:
+    """Firefox's revision in the playwright wheel's driver/package/browsers.json, the list the installer checks the pin against."""
+    meta = bv.http_json(f"https://pypi.org/pypi/playwright/{playwright_version}/json")
+    wheels = [u["url"] for u in meta["urls"] if u["filename"].endswith("-py3-none-manylinux1_x86_64.whl")]
+    if len(wheels) != 1:
+        raise RuntimeError(f"playwright {playwright_version} has {len(wheels)} manylinux1 x86_64 wheels, not one")
+    with zipfile.ZipFile(io.BytesIO(bv.http_bytes(wheels[0]))) as wheel:
+        browsers = json.loads(wheel.read("playwright/driver/package/browsers.json"))
+    return str(next(b["revision"] for b in browsers["browsers"] if b["name"] == "firefox"))
+
+
+def spec_playwright_firefox(cur: str) -> SpecResult:
+    """Firefox's revision for PY_PLAYWRIGHT_VERSION; both Linux zips the installer fetches ride along, hashed from the CDN (CON305)."""
+    revision = playwright_firefox_revision(bv.read_env()["PY_PLAYWRIGHT_VERSION"])
+    extras = {}
+    if revision != cur and bv.WRITE_MODE:
+        extras["PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256"] = bv.sha256_of_url(
+            PLAYWRIGHT_FIREFOX_CDN.format(revision=revision, zip="firefox-ubuntu-24.04.zip"))
+        extras["PLAYWRIGHT_FIREFOX_LINUX_ARM64_SHA256"] = bv.sha256_of_url(
+            PLAYWRIGHT_FIREFOX_CDN.format(revision=revision, zip="firefox-ubuntu-24.04-arm64.zip"))
+    return revision, extras
+
+
 def spec_flutter(cur: str) -> SpecResult:
     # GitHub's "latest release" is stale; flutter_infra_release is the authoritative stable pointer.
     data = bv.http_json("https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json")
@@ -469,102 +563,6 @@ def spec_flutter(cur: str) -> SpecResult:
     return v, extras
 
 
-def _wix_latest(pkg: str, key: str, cur: str) -> str:
-    """Same major only unless approved: a WiX major changes the CLI, the authoring model and the licence."""
-    return bv._nuget_pkg_latest(pkg, same_major_as="" if bv.approved(key) else cur)
-
-
-def spec_wix(cur: str) -> SpecResult:
-    return _wix_latest("wix", "WIX_VERSION", cur), {}
-
-
-def spec_wix_ui(cur: str) -> SpecResult:
-    return _wix_latest("WixToolset.UI.wixext", "WIX_UI_EXT_VERSION", cur), {}
-
-
-def spec_wix_firewall(cur: str) -> SpecResult:
-    return _wix_latest("WixToolset.Firewall.wixext", "WIX_FIREWALL_EXT_VERSION", cur), {}
-
-
-def nsis_version_from_tag(tag: str) -> str | None:
-    """The release a nsis-dev/nsis tag names (v313 -> '3.13', v309 -> '3.09'); None for any other tag shape."""
-    m = re.fullmatch(r"v(\d)(\d{2})", tag)
-    return f"{m.group(1)}.{m.group(2)}" if m else None
-
-
-def nsis_zip_url(v: str) -> str:
-    return f"https://downloads.sourceforge.net/project/nsis/NSIS%20{v.split('.')[0]}/{v}/nsis-{v}.zip"
-
-
-def nsis_zip_sha256(v: str) -> str:
-    """SHA256 of the release zip, after its SHA1 matches the one SourceForge publishes for it."""
-    page = bv.http_text(f"https://sourceforge.net/projects/nsis/files/NSIS%20{v.split('.')[0]}/{v}/")
-    m = re.search(rf'"nsis-{re.escape(v)}\.zip".{{0,400}}?"sha1": ?"([0-9a-f]{{40}})"', page, re.DOTALL)
-    if not m:
-        raise RuntimeError(f"SourceForge publishes no SHA1 for nsis-{v}.zip")
-    data = bv.http_bytes(nsis_zip_url(v))
-    # SHA1 is the only digest upstream publishes; the pinned SHA256 stays the build's gate.
-    if hashlib.sha1(data).hexdigest() != m.group(1):
-        raise RuntimeError(f"nsis-{v}.zip does not match SourceForge's SHA1 {m.group(1)}")
-    return hashlib.sha256(data).hexdigest()
-
-
-def spec_nsis(cur: str) -> SpecResult:
-    versions = [v for v in (nsis_version_from_tag(t) for t in bv.ls_remote_tags("nsis-dev/nsis")) if v]
-    if not versions:
-        raise RuntimeError("nsis-dev/nsis has no v<major><minor> release tag")
-    v = max(versions, key=bv._vkey)
-    extras = {"NSIS_WINDOWS_ZIP_SHA256": nsis_zip_sha256(v)} if v != cur and bv.WRITE_MODE else {}
-    return v, extras
-
-
-SCOOP_PINS_PATH = Path(__file__).resolve().parents[2] / "windows" / "scripts" / "host" / "scoop-pins.json"
-
-
-def scoop_pins() -> list[dict]:
-    """windows/scripts/host/scoop-pins.json: each scoop package, its version key and its SHA256 keys in url order."""
-    return json.loads(SCOOP_PINS_PATH.read_text(encoding="utf-8"))
-
-
-def scoop_manifest_assets(manifest: dict) -> list[tuple[str, str]]:
-    """The 64-bit (url, published hash) pairs of a scoop manifest, url fragments dropped, in manifest order."""
-    arch = manifest.get("architecture", {}).get("64bit", {})
-    urls, hashes = arch.get("url", manifest.get("url")), arch.get("hash", manifest.get("hash"))
-    urls, hashes = ([urls], [hashes]) if isinstance(urls, str) else (urls or [], hashes or [])
-    if len(urls) != len(hashes):
-        raise RuntimeError(f"scoop manifest {manifest.get('version')}: {len(urls)} url(s) but {len(hashes)} hash(es)")
-    return [(u.split("#")[0], h) for u, h in zip(urls, hashes, strict=True)]
-
-
-def scoop_asset_sha256(url: str, published: str) -> str:
-    """SHA256 of one download, after it matches the hash scoop's manifest publishes (sha256 unless prefixed)."""
-    algo, want = published.split(":", 1) if ":" in published else ("sha256", published)
-    data = bv.http_bytes(url)
-    if hashlib.new(algo, data).hexdigest() != want.lower():
-        raise RuntimeError(f"{url} does not match the scoop manifest's {algo} {want}")
-    return hashlib.sha256(data).hexdigest()
-
-
-def spec_scoop(version_key: str) -> Callable[[str], SpecResult]:
-    """The current scoop bucket manifest's version, and each download's SHA256 as the pin's extras."""
-    pin = next(p for p in scoop_pins() if p["version"] == version_key)
-    bucket, app = pin["package"].split("/")
-
-    def fn(cur: str) -> SpecResult:
-        manifest = bv.http_json(
-            f"https://raw.githubusercontent.com/ScoopInstaller/{bucket.capitalize()}/master/bucket/{app}.json"
-        )
-        v = manifest["version"]
-        if v == cur or not bv.WRITE_MODE:
-            return v, {}
-        assets = scoop_manifest_assets(manifest)
-        if len(assets) != len(pin["sha256"]):
-            raise RuntimeError(f"scoop {app} {v} downloads {len(assets)} file(s); scoop-pins.json names {len(pin['sha256'])}")
-        return v, {key: scoop_asset_sha256(url, h) for key, (url, h) in zip(pin["sha256"], assets, strict=True)}
-
-    return fn
-
-
 def spec_python(cur: str) -> SpecResult:
     # Patches only, unless the owner approves a new minor for this call.
     minor = r"\d+\.\d+" if bv.approved("PYTHON_VERSION") else re.escape(".".join(cur.split(".")[:2]))
@@ -576,72 +574,6 @@ def spec_python(cur: str) -> SpecResult:
         if sha != bv.read_env().get("PYTHON_TGZ_SHA256"):
             extras["PYTHON_TGZ_SHA256"] = sha
     return v, extras
-
-
-def spec_vulkan(cur: str) -> SpecResult:
-    # One key feeds the linux and windows lanes and LunarG versions per platform, so take the oldest of the two.
-    latest = json.loads(bv.http_text("https://vulkan.lunarg.com/sdk/latest.json"))
-    consumed = {p: str(latest[p]).strip() for p in ("linux", "windows") if latest.get(p)}
-    if not consumed:
-        raise RuntimeError("vulkan: latest.json carried neither a linux nor a windows version")
-
-    def _key(s: str) -> tuple[int, ...]:
-        return tuple(int(x) for x in re.findall(r"\d+", s))
-
-    v = min(consumed.values(), key=_key)
-    if len(set(consumed.values())) > 1:
-        print(
-            f"  note: vulkan platforms disagree ({', '.join(f'{p}={x}' for p, x in sorted(consumed.items()))})"
-            f" -- pinning the oldest ({v}), since VULKAN_VERSION feeds both lanes"
-        )
-    extras = {}
-    if not bv.WRITE_MODE:
-        return v, extras
-    # Stream-hash the tarball; LunarG's sdk/sha/<v>/linux/<tarball>.txt is the second source to compare by hand.
-    if v != cur:
-        url = f"https://sdk.lunarg.com/sdk/download/{v}/linux/vulkansdk-linux-x86_64-{v}.tar.xz"
-        extras["VULKAN_SDK_SHA256"] = bv.sha256_of_url(url)
-    rt = bv.vulkan_rt_windows_version(v)
-    if v != cur or rt != bv.read_env().get("VULKAN_RT_WINDOWS_VERSION"):
-        extras["VULKAN_RT_WINDOWS_VERSION"] = rt
-        extras["VULKAN_RT_WINDOWS_ZIP_SHA256"] = bv.vulkan_rt_windows_zip_sha256(rt)
-        extras["VULKAN_RT_WINDOWS_ARM64_ZIP_SHA256"] = bv.vulkan_rt_windows_zip_sha256(rt, arch="ARM64")
-    return v, extras
-
-
-_VULKAN_WINDOWS_VERSIONS = "https://vulkan.lunarg.com/sdk/versions/windows.json"
-
-
-def vulkan_rt_zip_url(v: str, arch: str = "X64") -> str:
-    """LunarG's Runtime Components zip: x64 under windows/, ARM64 under warm/."""
-    return f"https://sdk.lunarg.com/sdk/download/{v}/{'windows' if arch == 'X64' else 'warm'}/VulkanRT-{arch}-{v}-Components.zip"
-
-
-def vulkan_rt_windows_version(sdk_version: str) -> str:
-    """The newest Windows release <= sdk_version that serves both Runtime Components zips; point releases since 1.4.341.1 ship none."""
-    ceiling = bv._vkey(sdk_version)
-    versions = sorted((str(x) for x in bv.http_json(bv._VULKAN_WINDOWS_VERSIONS) if bv._vkey(str(x)) <= ceiling),
-                      key=bv._vkey, reverse=True)
-    tried = []
-    for v in versions:
-        missing = [arch for arch in ("X64", "ARM64") if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]
-        if not missing:
-            return v
-        tried.append(f"{v} (404: {'/'.join(missing)})")
-    raise RuntimeError(f"no LunarG Windows release <= {sdk_version} in {bv._VULKAN_WINDOWS_VERSIONS} "
-                       f"serves both VulkanRT Components zips; tried {'; '.join(tried) or 'nothing'}")
-
-
-def vulkan_rt_windows_zip_sha256(v: str, arch: str = "X64") -> str:
-    """A Windows loader zip (x64 under windows/, ARM64 under warm/): LunarG's published digest, else a stream-hash."""
-    platform = "windows" if arch == "X64" else "warm"
-    name = f"VulkanRT-{arch}-{v}-Components.zip"
-    try:
-        text = bv.http_text(f"https://sdk.lunarg.com/sdk/sha/{v}/{platform}/{name}.txt")
-    except Exception:  # noqa: BLE001 — fall back to hashing the zip itself
-        text = ""
-    m = re.search(rf"^([0-9a-fA-F]{{64}})\s+{re.escape(name)}\s*$", text, re.MULTILINE)
-    return m.group(1).lower() if m else bv.sha256_of_url(bv.vulkan_rt_zip_url(v, arch))
 
 
 def spec_abseil(cur: str) -> SpecResult:

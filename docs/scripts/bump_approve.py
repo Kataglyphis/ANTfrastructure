@@ -1,4 +1,4 @@
-"""The owner's --approve for bump_versions.py: locks a spec keeps until one call lifts them. See docs/dependency-updates.md#owner-decided-pins"""
+"""The owner's --approve for bump_versions.py: locks a spec keeps until one call lifts them. See docs/dependency-pins-and-lockfiles.md#owner-decided-pins"""
 from __future__ import annotations
 
 import argparse

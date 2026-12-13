@@ -273,7 +273,7 @@ failed this twice on 2026-08-31 before it passed:
    a success case. The pattern started with `--` and was passed positionally to
    `grep`, which here is **ugrep** and read it as an option. `grep -qE -e "$pat"`
    is the portable spelling; the symptom entry is in
-   [`failure-modes.md`](failure-modes.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
+   [`failure-modes.md`](linux-cross-failures.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
 2. With injection working, `rc == 1` STILL did not discriminate. Deleting
    `|| return 1` from a build-stage call site let execution fall through into
    `_iree_package_wheels`, which bailed at its own missing-project-directory
@@ -296,7 +296,7 @@ header):
 | `test-tvm-cmake-args.sh` | `05-frameworks/tvm-config.sh` `append_tvm_cmake_args` (15 positionals → named options) | Golden argv captured from the pre-refactor implementation byte for byte, including `-D` ORDER (a later flag overrides an earlier one) and the exact `${CMAKE_*:+ …}` suffix handling; the Vulkan / cross-linker / `LLVM_DIR` / `CMAKE_IGNORE_PATH` / CUDA-OpenCL normalisation arms; `resolve_qnn_sdk` exporting `TVM_QNN_HOME` non-locally, which `tvm.sh`'s post-install staging depends on; and that an unknown, missing or value-less option is a HARD error rather than a silently wrong feature set. |
 | `test-vulkan-target-decomposition.sh` | `02-toolchain/vulkan.sh` `_build_vulkan_targets` + `_vulkan_target_*` | A golden trace of the cmake argv per component, the headers→loader→SPIRV-Tools→glslang order, the attempted/ok counter wording, the env-shaped all-failed verdict and its `VULKAN_CROSS_STRICT=1` promotion to fatal, the `source/glslang-main` checkout fallback, the `/usr/local/bin` alias plumbing (recorded through a stub `SUDO`, never run) — and that `_vulkan_target_link_glslang_aliases` keeps its explicit `return 0`, since the helpers are called as plain statements and its final false `[ -e ]` test would otherwise trip errexit and kill the SDK stage. Also `_vulkan_prune_sdk_sources`: the 3.9 GB `./vulkansdk` build tree goes in the SAME RUN that made it, AFTER the cross targets consumed it, and a tree without one is a no-op rather than an errexit abort. |
 | `test-vulkan-host-sdk-prune.sh` | `06-packaging/prune-vulkan-host-sdk.sh` + its wiring in `Dockerfile.package` | The builder-arch prefix goes only where the image runs its own: amd64 keeps `x86_64` because that IS its prefix; a foreign arch drops it only behind a REAL (non-symlink) `<arch>/lib/libvulkan.so.1`, so the `setup-vulkan-symlinks.sh` fallback link is not mistaken for a cross build and a lane whose loader failed keeps the tree and says so; an arch `platform.sh` cannot map is a hard error, not a guess; and the prune runs in `artifact-source` AHEAD of the `/opt/vulkan` COPY, where it is still worth bytes. |
-| `test-host-payload.sh` | `06-packaging/prune-host-payload.sh`, `runtime_host_payload` and their wiring | `HOST_PAYLOAD=on` touches nothing; `off` empties the Android SDK, `/opt/android` and a Rust toolchain that is not the target's, keeps every directory, the cargo registry and an existing payload-off marker, and writes the marker otherwise. The prune runs in `artifact-source` ahead of all four COPYs, and the package stage's eight Android variables follow it. The resolver puts amd64 alone on by default, honours `HOST_PAYLOAD_ARCHES`, turns off every artifact no amd64 host built, and refuses a bad list in all three orchestrators. |
+| `test-host-payload.sh` | `06-packaging/prune-host-payload.sh`, `runtime_host_payload` and their wiring | `HOST_PAYLOAD=on` touches nothing; `off` empties the Android SDK, `/opt/android` and a Rust toolchain that is not the target's, keeps every directory, the cargo registry and an existing payload-off marker, and writes the marker on amd64 only. The prune runs in `artifact-source` ahead of the Rust COPYs. The resolver puts amd64 alone on by default, honours `HOST_PAYLOAD_ARCHES`, turns off every artifact no amd64 host built, and refuses a bad list in all three orchestrators. |
 | `test-llvm-cross-stanza.sh` | `02-toolchain/llvm-cross.sh` helpers split out of `_llvm_cross_setup_and_build` | One `-Wl,-rpath-link` per EXISTING directory in order, an out-array reset rather than appended to, a failing resolver tolerated; both compiler launchers or neither; the superset shape (projects/runtimes, `LLVM_USE_HOST_TOOLS`, `CLANG_TABLEGEN`) not regressing to the core-only one that leaves `libLLVMSupportLSP.a` unbuilt; the nested `CROSS_TOOLCHAIN_FLAGS_NATIVE` string with and without a launcher; the three injected arg groups landing at their original insertion points in the configure argv; and exactly four build/install calls — including the explicit `--target llvm-config` (TVM reads it out of `/opt/llvm-cross`) and `--strip` on both installs. |
 | `test-iree-wheelhouse-stages.sh` | `05-frameworks/torch/build-app-wheelhouse.sh` `_iree_*` stages | The dynamic-scope couplings a refactor can silently sever — `ccache_cmake_args` / `_iree_launcher` reaching BOTH build steps, the `CCACHE_*`/`SCCACHE_*` exports surviving the helper boundary, `wheel_platform` reaching the retag, `iree_wheel_projects` reaching packaging so the cross lane ships the runtime wheel only, the target-python sysconfig export surviving into wheel-packing — plus the native and cross flag sets, the QNN arm, the five mutation-covered `|| return 1` call sites described above, and the CON81 settle: each target tree configures twice before its build (a failed second configure stops it before packaging), the host tree once. |
 | `test-base-image-parse-options.sh` | `01-core/base-image.sh` `parse_options` (116-line nest → data table) | The asymmetries a "harmonising" rewrite would eat: `--archive-url` rejects an empty value while `--ports-url` accepts one verbatim; both also flip `USE_FAST_UBUNTU_MIRROR=true` while `--rewrite-security` does not and validates through `parse_bool_flag`; `install-vulkan-runtime-files` is the ONLY command taking positionals (stopping at `--` or the first non-flag, remainder into `REMAINING_ARGS`, and it alone sets that variable); a repeated flag keeps the LAST value; and the per-command, no-arg and catch-all arms each die with their own message verbatim. |
@@ -327,7 +327,8 @@ deliberately reduced image, never to "get the build green":
 | ELF architecture of shipped binaries | `validate-media-runtime.sh` — runs on EVERY scan since 2026-08-08 (a clean dependency scan used to `exit 0` before it) | `MEDIA_ELF_MISMATCH_FATAL=0` downgrades to warning |
 | litert / genai / opencv-core produce real artifacts | `verify-media-artifacts.sh` | none — these verify stage-specific files now; genai mirrors its producer's legitimate cross-build skip, which since GEN1 (2026-08-31) covers only NON-arm64/riscv64 cross targets and a riscv64 lane switched off with `GENAI_ALLOW_RISCV64` |
 | `onnxruntime_genai`'s native binding really works — version == the versions.env pin, the loaded pybind `.so` is TARGET-arch ELF (read from its own `e_machine`), and native code RUNS (`og.Tensor` numpy round-trip, the capability predicates, `og.Config` rejecting a non-model path from C++) | `smoke-runtime-image.sh` `check_genai_binding` (payload: `smoke-common.sh` `smoke_genai_py`) | none — but an absent wheel is a SKIP, not a failure (presence is the ARCH-PARITY table's assertion). The fourth tier calls `generate()` on the tiny test model `check_genai_binding` hands in as `GENAI_TINY_MODEL_PY` and asserts the exact tokens; `GENAI_MODEL_DIR` arms a real model instead |
-| Every shipped ORT and GenAI library names only absolute or `$ORIGIN` directories in its `RUNPATH` or `RPATH`, under `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages | `smoke-runtime-image.sh` `check_ort_run_paths` (`check-ort-runtime.sh`) | none. A relative or empty entry makes ld.so search the working directory. The probe must read at least one library and print its `RUNPATH-PROBE DONE` line |
+| Every shipped ORT and GenAI library names only absolute or `$ORIGIN` directories in its `RUNPATH` or `RPATH`, under `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages | `smoke-runtime-image.sh` `check_ort_run_paths` (`check-ort-runtime.sh`); the packaging pass `normalize-ort-run-paths.sh` (the last RUN of `Dockerfile.torch`) drops ORT's empty entries before this gate runs | none. A relative or empty entry makes ld.so search the working directory. The probe must read at least one library and print its `RUNPATH-PROBE DONE` line |
+| No shared `libllguidance*` in the GenAI install: GenAI links llguidance statically | `smoke-runtime-image.sh` `check_genai_llguidance_absent` (`check-ort-runtime.sh`) | none. An image without a GenAI install is a SKIP |
 | Every artifact tree in `runtime-artifacts.manifest` carries THIS image's ELF machine — `artifact-source` is the builder's image, so a tree installed on the host (rustup, Flutter) ships x86-64 into a foreign one | `smoke-runtime-image.sh` `check_manifest_tree_arch` | none. Exemptions name the TREE (`/opt/android`, `/opt/android-sdk`), never an arch, so a new host-installed tree fails by default — docs/artifact-copy-completeness.md#the-shipped-trees-must-carry-the-images-own-arch |
 | Vulkan cross-components (loader / SPIRV-Tools / glslang) — all three failing at once is an env-shaped toolchain cause | `vulkan.sh` | default is advisory (WARN); `VULKAN_CROSS_STRICT=1` is the OPT-IN promotion to fatal |
 | Vendored-wheel SOABI vs target triple — a native `.cpython-*.so` carrying a SOABI for a different arch than the target triple is a host-SOABI leak that only fails at `import` | `verify-wheels.sh` (triple derived from `TARGET_ARCH`, **not** the running interpreter) | default is advisory (WARN); `WHEEL_SOABI_STRICT=1` is the OPT-IN promotion to fatal |
@@ -404,7 +405,7 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in one place — the `KNOWN_SLUGS` array
-(`preflight.sh:38-59`, 44 slugs), which is also the vocabulary
+(`preflight.sh:30-51`, 45 slugs), which is also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array is the authority for
 both membership and run order** — the table below groups them by kind and will
 drift if a slug is added without touching it.
@@ -436,6 +437,7 @@ drift if a slug is added without touching it.
 | `secret-scan` | `lint-secrets.sh` | gitleaks over the working tree (`detect --no-git`), ENFORCING — triaged false positives are value-pinned allowlist entries in `.gitleaks.toml`, each carrying a written justification (`.gitleaksignore` is a superseded, deliberately empty stub: its `file:rule:line` fingerprints stopped matching on the first unrelated edit) |
 | `android-parity` | `01-core/verify-android-stage-parity.sh` | the five parallel Android library stages diverging beyond `ANDROID_LIB` |
 | `script-tests` | `linux/scripts/tests/run-tests.sh` | unit-test regressions in the tag/build-arg/disk-guard logic; prints the assertion aggregate above |
+| `acl-pin` | `linux/scripts/tests/test-acl-commit-pin.sh` | the Arm Compute Library checkout is the commit behind its tag: `ACL_COMMIT` sits beside `ACL_VERSION`, and the build refuses any other commit |
 | `stage-graph` | inline `cross_stage_validate_graph` | bad parent refs, missing dockerfiles, unresolvable tags, cycles |
 | `stdout-returns` | `verify_stdout_returns.py` | a function whose stdout is captured by `$(...)` logging to stdout, poisoning its return value |
 | `code-dupes` | `docs/scripts/verify_code_dupes.py` | token-normalised duplication across shell, Dockerfiles and non-`docs/` Markdown — it sees *renamed* clones |
@@ -460,12 +462,12 @@ Every check with a script is runnable standalone (same command); `crlf-guard`
 and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
 whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 22 fast slugs in
-`_FAST_SLUGS` (`:107-110`), 6.4 s combined — and then three blocks scoped to the
+`_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:121-138`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`:169-186`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
-target is staged — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
+find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
 it prints `SAMPLED n of m` whenever it cut, because a green hook must not imply
 coverage it did not pay for. Measured end to end 2026-09-04: **8.0 s** for a
 one-file commit (no sampling — all 5 matched entries ran) and **27.2 s** for the
@@ -473,7 +475,7 @@ one-file commit (no sampling — all 5 matched entries ran) and **27.2 s** for t
 commit before the cap; those 132 entries uncapped are **322 s** on their own.
 `make preflight` and CI still run every entry.
 Why it samples rather than running `--changed` whole:
-[`code-quality-tooling.md`](code-quality-tooling.md#the-pre-commit-hooks-cost-budget).
+[`code-quality-tooling.md`](mutation-gate.md#the-pre-commit-hooks-cost-budget).
 `shellcheck-warnings` is deliberately NOT a fast slug: whole-tree it was 22 s
 against 0.2 s per staged file (measured 2026-09-04).
 
@@ -503,6 +505,12 @@ These validate a built/pulled image and also run during the build to fail fast:
   numpy/torch/torchvision/PIL/cv2/contourpy (+ torch↔numpy ABI bridge) from
   `/opt/venv` (class 5). Wired into the `wrapper-smoke` target's smoke set (`validate-compilers.sh`, `smoke-media.sh`, `smoke-torch-venv.sh`, `smoke-cross-all-arches.sh`); skips cleanly if no venv.
   Run standalone: `VENV=/opt/venv smoke-torch-venv.sh`.
+- **GStreamer `onnxinference` frames** — `06-packaging/smoke-onnxinference.sh`.
+  It checks that the `onnx` plugin loads and the element registers.
+  Then real frames run through a CPU pipeline over a tiny model.
+  No build stage runs it yet. Run it against an image:
+  `nerdctl run --rm --pull never -v <repo>/linux/scripts/06-packaging:/smoke:ro <image> bash /smoke/smoke-onnxinference.sh`.
+  It does not cover GPU execution providers or a consumer's own model.
 - **Runtime-image boot + functional smoke** — `06-packaging/smoke-runtime-image.sh
   <image> <arch>`, run per-arch by `build-runtime-manifest.sh` against the freshly
   built wrapper. Boots the actual published image and, under **binfmt/qemu for the
@@ -938,7 +946,7 @@ unverified path:
 | Source | Site | Now |
 |--------|------|------|
 | Flutter SDK tarball | `flutter/setup-flutter.sh` | `FLUTTER_SDK_SHA256` |
-| Android cmdline-tools zip | `android-sdk.sh` | `ANDROID_CMDLINE_TOOLS_SHA256`; NDK/build-tools are sdkmanager-verified |
+| Android cmdline-tools zip | `android-sdk.sh` | `ANDROID_CMDLINE_TOOLS_SHA256`; NDK/build-tools are checked by the SDK install tool (not re-verified after the CLI switch) |
 | freetype source | `opencv/install-deps.sh` | **still open.** apt's `libfreetype-dev` comes first (`\|\| true`); the source fallback, `cross_compile_cmake_lib_from_source` (`01-core/cross-env.sh`, also used for harfbuzz and libpng), fetches a tag tarball or a shallow `git+` clone with no checksum, and never hard-fails |
 | GStreamer-Android universal | `android/build-gstreamer.sh` | `GSTREAMER_ANDROID_UNIVERSAL_SHA256` (the prebuilt fallback path) |
 | `rustup-init` / NodeSource | `install-rust.sh`, `onnxruntime/build/10-deps.sh` | `rustup-init` is downloaded to a file and checked against `RUSTUP_INIT_SHA256`, never piped into `sh`; the NodeSource fallback is refused in favour of the base image's pinned Node |
@@ -1026,7 +1034,7 @@ zstd layers alone, so a restart converts to the same manifest digest and the
 already-pushed check below still holds. A failed conversion pushes nothing.
 The second tag is load-bearing: nerdctl 2.4's in-place convert loses the source
 manifest of a wrapper built from an OCI layout
-([failure-modes.md](failure-modes.md#content-digest-sha256-not-found-when-the-runtime-lane-pushes-a-wrapper)).
+([failure-modes.md](windows-failures.md#content-digest-sha256-not-found-when-the-runtime-lane-pushes-a-wrapper)).
 
 A **permanent** failure is not retried. An unpushable `not found` — the build
 never created the tag — once burned all four attempts and buried the real cause
@@ -1784,7 +1792,7 @@ and it is just as load-bearing here: uv honours UV_PYTHON OVER the activated
 venv. The CI images export UV_PYTHON=/opt/venv/bin/python and run as the
 non-root user `kataglyphis`, so `--active` alone still resolves to that
 root-owned system venv and the sync dies with
-error: failed to remove file `/opt/venv/lib/python3.14/site-packages/...`:
+error: failed to remove file `/opt/venv/lib/python3.15/site-packages/...`:
 Permission denied (os error 13)
 Observed on both arches in OrchestrANT's lane on 2026-08-11, right after
 the extras fix let the resolve get this far. --python forces the writable
@@ -1901,10 +1909,14 @@ unchanged without them. arm64 and riscv64 cross-build GStreamer without GTK, so 
 
 `configure-runtime.sh` therefore writes `000-gstreamer.conf`,
 `000-ffmpeg.conf`, `000-opencv.conf`, `000-libcamera.conf`, `000-armnn.conf` and
-`000-onnxruntime.conf`, the same convention `000-llvm-target.conf` already used.
+`000-onnxruntime.conf` and `000-gcc.conf`, the same convention `000-llvm-target.conf`
+already used. `000-gcc.conf` names the native GCC's lib dirs, where `libgcc_s` and
+`libstdc++` sit. Its unprefixed predecessor sorted after arm64's
+`aarch64-linux-gnu.conf`; amd64's `x86_64-linux-gnu.conf` sorts after it.
 The runtime smoke's SHIPPED-TRUTH D reads each of those trees, and also
 `/opt/gstreamer/lib/multiarch`, where amd64's GTK 4 sits. A tree it reaches twice
-through that link counts once.
+through that link counts once. It resolves each tree on its own, so an absent tree
+does not hide the ones after it.
 
 ONNX Runtime needed one more step. OpenCV's dnn install rule (opencv 5.0.0
 `modules/dnn/CMakeLists.txt:363-377`) copies the ORT it linked into

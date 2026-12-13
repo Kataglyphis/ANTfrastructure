@@ -182,7 +182,7 @@ vulkan_env_source() {
   return 0
 }
 
-# vulkan_env_default_cpu_driver [dev_root] [icd_dirs]: without a GPU node only lavapipe can work; see docs/failure-modes.md#every-asan-gpu-test-leaks-under-setup_loader_term_phys_devs-on-a-new-runner-image
+# vulkan_env_default_cpu_driver [dev_root] [icd_dirs]: without a GPU node only lavapipe can work; see docs/linux-cross-failures.md#every-asan-gpu-test-leaks-under-setup_loader_term_phys_devs-on-a-new-runner-image
 vulkan_env_default_cpu_driver() {
   local dev="${1:-/dev}" icd_dirs="${2:-/usr/share/vulkan/icd.d:/usr/local/share/vulkan/icd.d:/etc/vulkan/icd.d}"
   local dir found=0

@@ -225,8 +225,8 @@ t_assert_eq "${IMAGE_PY}" "$(_hpmm -u PYTHON_VERSION)" "versions.env beside it, 
 t_assert_eq "9.87" "$(_hpmm PYTHON_VERSION=9.87.6)" "the image's PYTHON_VERSION first"
 
 t_case "preflight.sh tries the pinned X.Y before python3, and a host without it still finds python3"
-_pf_src="$(sed -n '/^# The pinned X.Y first/,/^export PREFLIGHT_PYTHON$/p' "${SCRIPTS}/preflight.sh")"
-mkdir -p "${_work}/pfroot/linux/scripts/01-core"; cp "${SCRIPTS}/01-core/versions.env" "${_work}/pfroot/linux/scripts/01-core/"
+_pf_src="$(sed -n '/^\. linux\/scripts\/01-core\/pinned-python\.sh$/,/^export PREFLIGHT_PYTHON$/p' "${SCRIPTS}/preflight.sh")"
+mkdir -p "${_work}/pfroot/linux/scripts/01-core"; cp "${SCRIPTS}/01-core/versions.env" "${SCRIPTS}/01-core/pinned-python.sh" "${_work}/pfroot/linux/scripts/01-core/"
 _pf() { (cd "${_work}/pfroot" && env -u PREFLIGHT_PYTHON HOME="${_work}/pfhome" PATH="${_work}/pf:${_SED_DIR}" "${BASH}" -c "${_pf_src}"$'\nprintf %s "${PREFLIGHT_PYTHON}"'); }
 _stubs "${_work}/pf" "python${IMAGE_PY}=0" python3=0
 t_assert_eq "python${IMAGE_PY}" "$(_pf)"

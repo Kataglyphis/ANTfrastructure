@@ -325,7 +325,7 @@ With nothing runnable on the build host, verification is layered:
 | `Test-Toolchain.ps1` arm64 section | base image | clang-cl emits aarch64 objects; MSVC/SDK/Vulkan arm64 libraries present |
 | `Test-TargetArch.ps1` | any staged tree | every shipped `.dll`/`.exe` (optionally `.lib`) has PE machine `0xAA64`, with a **minimum inspected floor**; with `-ImportWalk` every wheel's native members too, and every module of a `cp3XYt` wheel imports `python3XYt.dll` and no GIL runtime |
 | `TargetArch.Common.Tests.ps1` | `Invoke-Tests.ps1` | the arch table, the amd64 byte-identity guarantee, and the MLAS pattern behaviour |
-| `Test-Arm64Bundle.ps1` | an arm64 device, or the hub's `windows-arm64.yml` | the bundle's tools and Python **execute** (HailoRT, a GStreamer pipeline, IREE, the offline wheel install, the ORT providers, an ORT session over the smoke suite's 63-byte Identity model on the CPU EP, with DirectML's outcome printed only), the shipped aarch64 ASan and OpenMP runtimes are real ARM64 PEs, the cp313 torch stack is in the wheel store, the pinned cpXY pytest stack installs offline from it, `python-freethreaded\python3XYt.exe` imports its stdlib extensions with `sys._is_gil_enabled()` False, every `cp3XYt` twin in `wheels-free-threaded` (`wheels-cp314t` in a bundle exported before CON91) installs alone, offline, into a venv of that interpreter and loads with the GIL off (`free-threaded-wheel.py prove`), `vulkaninfo --summary` lists the bundle's lavapipe (llvmpipe), the validation layer loads, and a `webrtcsink` -> `webrtcsrc` loopback decodes 60 frames over DTLS-SRTP (CON63) |
+| `Test-Arm64Bundle.ps1` | an arm64 device, or the hub's `windows-arm64.yml` | the bundle's tools and Python **execute** (HailoRT, a GStreamer pipeline, IREE, the offline wheel install, the ORT providers, an ORT session over the smoke suite's 63-byte Identity model on the CPU EP, with DirectML's outcome printed only), the shipped aarch64 ASan and OpenMP runtimes are real ARM64 PEs, the cp313 torch stack (an exception to the pin) is in the wheel store, the pinned cpXY pytest stack installs offline from it, `python-freethreaded\python3XYt.exe` imports its stdlib extensions with `sys._is_gil_enabled()` False, every `cp3XYt` twin in `wheels-free-threaded` (`wheels-cp314t` in a bundle exported before CON91) installs alone, offline, into a venv of that interpreter and loads with the GIL off (`free-threaded-wheel.py prove`), `vulkaninfo --summary` lists the bundle's lavapipe (llvmpipe), the validation layer loads, and a `webrtcsink` -> `webrtcsrc` loopback decodes 60 frames over DTLS-SRTP (CON63) |
 
 This repo's own lane has no native execution gate, so `Test-Arm64Bundle.ps1` is the device half:
 every step is exit-code-checked and the run must pass `-MinPassed`, so a device that ran nothing
@@ -744,7 +744,7 @@ OpenCV 5.1.0 retired the two MLAS rows this list carried, the `WIN32` skip (patc
 
 ### `softfloat.cpp` typedef → macro (OpenCV)
 
-The postcondition uses `Assert-SourceFileContent`; see [source patch policy](windows-builds.md#source-patch-policy) for its predicate contract.
+The postcondition uses `Assert-SourceFileContent`; see [source patch policy](windows-sources-and-smoke.md#source-patch-policy) for its predicate contract.
 
 **Genuine upstream bug**, see below.
 
@@ -766,7 +766,7 @@ Every wheel links the **target** CPython (`C:\runtime\python`, #120 step 1) whil
 
 ### `-mllvm -aarch64-enable-compress-jump-tables=false` (OpenCV)
 
-An **LLVM AArch64 codegen limitation**, not a bug in any of the affected libraries. Switch-heavy TUs overflow a one-byte compressed jump-table entry. **REPLACED on LLVM 23.1.0 (2026-08-26)** by `-Xclang -target-feature -Xclang +force-32bit-jump-tables`, the subtarget feature the pass itself consults. It **disables the compression pass exactly as this flag does** — byte-identical output, verified 2026-08-27 — and was preferred only because a target feature is a supported spelling where `-mllvm` is a debug knob. The separate branch-range failure in `median_blur.dispatch.cpp` was handled per-TU with `/Ob1` and by no jump-table setting at all. **Both workarounds were REMOVED on 2026-08-29**, when the patched toolchain below became the default (`Build-OpencvFromSource.ps1` carries neither). Heading kept as a live anchor target; see below and `failure-modes.md` § AArch64 cross compile aborts. **ROOT CAUSE, corrected 2026-08-28 — the two failures are ONE defect, not two.** An earlier version of this paragraph claimed they were unrelated and that a toolchain move to LLVM `main` would retire `/Ob1`; **both halves were wrong**, and the correction is recorded rather than deleted because the wrong story was acted on. `AsmPrinter` emits a NOP after an `EH_LABEL` under async EH (`/EHa`, which OpenCV passes) while `getInstSizeInBytes` reports `EH_LABEL` as a zero-size meta-instruction, so every MIR-level block-size estimate is 4 bytes short per label. The two consumers of that estimate then each pick an encoding the assembler rejects: `AArch64CompressJumpTables` (`value evaluated as <N>`) and `BranchRelaxation` (`fixup value out of range`). That is the under-counted instruction this paragraph used to say was unidentified. Fixed by `windows/scripts/patches/llvm/001-aarch64-ehlabel-size.patch` (+ `002` for SEH pseudos) on the **pinned LLVM** (23.1.0 then, 23.1.1 since 2026-09-18; both patches still apply), filed upstream as [llvm#219275](https://github.com/llvm/llvm-project/pull/219275) (merged 2026-09-16, but not in `llvmorg-23.1.1`) and [llvm#219276](https://github.com/llvm/llvm-project/pull/219276) (still open). **Claimed but unlogged:** a `NINJA_KEEP_GOING=1` census is recorded as having built all **1,869** objects green with BOTH `OPENCV_NO_JUMPTABLE_WORKAROUND=1` and `OPENCV_NO_OB1_WORKAROUND=1` on a compiler containing no llvm#202716 — but it ran by hand in the container and left no log, and no file in `out/windows-build-logs/` mentions either knob. Both knobs went with the workarounds, so it can no longer be re-run as it was. #202716 remains a real upstream defect either way; the evidence that it is not this lane's cause is the patch set that DID fix the lane, not this census. **There is no stock-toolchain fallback any more**: `Dockerfile.toolchain-builder` ships `ARG BUILD_PATCHED_LLVM=1` (patched is the DEFAULT since #135), and `-StockLlvm` builds with the stock scoop clang-cl, which still has the bug and is for patch debugging only ([`failure-modes.md` § AArch64 cross compile aborts](failure-modes.md)). Full evidence: [`windows-refactor-backlog.md`](windows-refactor-backlog.md), backlog item #135.
+An **LLVM AArch64 codegen limitation**, not a bug in any of the affected libraries. Switch-heavy TUs overflow a one-byte compressed jump-table entry. **REPLACED on LLVM 23.1.0 (2026-08-26)** by `-Xclang -target-feature -Xclang +force-32bit-jump-tables`, the subtarget feature the pass itself consults. It **disables the compression pass exactly as this flag does** — byte-identical output, verified 2026-08-27 — and was preferred only because a target feature is a supported spelling where `-mllvm` is a debug knob. The separate branch-range failure in `median_blur.dispatch.cpp` was handled per-TU with `/Ob1` and by no jump-table setting at all. **Both workarounds were REMOVED on 2026-08-29**, when the patched toolchain below became the default (`Build-OpencvFromSource.ps1` carries neither). Heading kept as a live anchor target; see below and `windows-failures.md` § AArch64 cross compile aborts. **ROOT CAUSE, corrected 2026-08-28 — the two failures are ONE defect, not two.** An earlier version of this paragraph claimed they were unrelated and that a toolchain move to LLVM `main` would retire `/Ob1`; **both halves were wrong**, and the correction is recorded rather than deleted because the wrong story was acted on. `AsmPrinter` emits a NOP after an `EH_LABEL` under async EH (`/EHa`, which OpenCV passes) while `getInstSizeInBytes` reports `EH_LABEL` as a zero-size meta-instruction, so every MIR-level block-size estimate is 4 bytes short per label. The two consumers of that estimate then each pick an encoding the assembler rejects: `AArch64CompressJumpTables` (`value evaluated as <N>`) and `BranchRelaxation` (`fixup value out of range`). That is the under-counted instruction this paragraph used to say was unidentified. Fixed by `windows/scripts/patches/llvm/001-aarch64-ehlabel-size.patch` (+ `002` for SEH pseudos) on the **pinned LLVM** (23.1.0 then, 23.1.1 since 2026-09-18; both patches still apply), filed upstream as [llvm#219275](https://github.com/llvm/llvm-project/pull/219275) (merged 2026-09-16, but not in `llvmorg-23.1.1`) and [llvm#219276](https://github.com/llvm/llvm-project/pull/219276) (still open). **Claimed but unlogged:** a `NINJA_KEEP_GOING=1` census is recorded as having built all **1,869** objects green with BOTH `OPENCV_NO_JUMPTABLE_WORKAROUND=1` and `OPENCV_NO_OB1_WORKAROUND=1` on a compiler containing no llvm#202716 — but it ran by hand in the container and left no log, and no file in `out/windows-build-logs/` mentions either knob. Both knobs went with the workarounds, so it can no longer be re-run as it was. #202716 remains a real upstream defect either way; the evidence that it is not this lane's cause is the patch set that DID fix the lane, not this census. **There is no stock-toolchain fallback any more**: `Dockerfile.toolchain-builder` ships `ARG BUILD_PATCHED_LLVM=1` (patched is the DEFAULT since #135), and `-StockLlvm` builds with the stock scoop clang-cl, which still has the bug and is for patch debugging only ([`windows-failures.md` § AArch64 cross compile aborts](failure-modes.md)). Full evidence: [`windows-refactor-backlog.md`](windows-refactor-backlog.md), backlog item #135.
 
 ### `have_sse`/`have_sse2` gated on `cpu_family` (gst-plugins-base)
 
@@ -861,7 +861,7 @@ tables are larger, not slower:
 > the feature and the `-mllvm` flag differ in what they leave enabled, and that the difference
 > explained a second failure in OpenCV's largest dispatch TUs. It did not — that failure is a
 > branch-range defect with no jump table in it, fixed per-TU with `/Ob1`.
-> **`failure-modes.md` § AArch64 cross compile aborts owns the whole account**: both diagnostics,
+> **`windows-failures.md` § AArch64 cross compile aborts owns the whole account**: both diagnostics,
 > what each flag actually does to the pass, the four "do NOT"s and the local-reproduction recipe.
 > Read it there rather than trusting a summary here.
 
@@ -944,9 +944,9 @@ evening as step 2.
 
 **A free-threaded twin since 2026-10-07 (CON74).** The same stage builds the checkout again with
 `--disable-gil` and stages it into `C:\runtime\python-freethreaded` through the same staging
-function: [`windows-builds.md` § The free-threaded CPython](windows-builds.md#the-free-threaded-cpython).
+function: [`windows-build-matrix.md` § The free-threaded CPython](windows-build-matrix.md#the-free-threaded-cpython).
 Its `python3XYt.lib` links the `cp3XYt` twins of the chain wheels in `C:\runtime\wheels-free-threaded`
-(CON79): [`windows-builds.md` § The arm64 cross twins](windows-builds.md#the-arm64-cross-twins).
+(CON79): [`windows-build-matrix.md` § The arm64 cross twins](windows-build-matrix.md#the-arm64-cross-twins).
 
 **From 3.15 the free-threaded build also writes a `python.exe` and a `pythonw.exe`.** CPython's
 `CopyFreethreadedBinary` target then duplicates each to its `X.Yt` name. The staging drops the plain
@@ -965,7 +965,7 @@ that can run here is x64.
 
 **The split that makes it correct.** One interpreter *runs* the builds (host, x64 — pybind11 and
 numpy probes execute it, `bdist_wheel` zips with it); a different one is *linked* (target —
-`python314.lib` from `PCbuild\arm64`). `Get-TargetBuildPython` encodes that as `.Exe` (host),
+`python315.lib` from `PCbuild\arm64`). `Get-TargetBuildPython` encodes that as `.Exe` (host),
 `.Include` (arch-neutral headers), `.Lib`/`.LibDir` (target) with an `.Available` guard, and every
 consumer passes exactly those. On amd64 the accessor collapses to the host values, so the native
 lane is byte-identical.
@@ -1536,7 +1536,7 @@ load-bearing:
 - Pin it, and keep the copy. slproweb deletes an installer once its successor ships: a
   literal `Win64ARMOpenSSL-4_0_2.exe` answered 404 on 2026-09-30. Both installers are pinned in
   `versions.env` and fetched from the asset mirror first
-  ([windows-builds.md § The asset mirror on Windows](windows-builds.md#the-asset-mirror-on-windows)).
+  ([linux-cross-builds.md § The asset mirror on Windows](windows-build-matrix.md#the-asset-mirror-on-windows)).
 - **Take it from the LAN, not slproweb.** slproweb throttles each connection to ~20 KB/s. The
   x64 installer (251 MB) ran 3.6 h as one stream and then failed. `Build-Buildkit.ps1` downloads
   both installers host-side in 32 parallel ranges (`Save-ParallelRangeDownload`, about 1 MB/s
@@ -1615,7 +1615,7 @@ it finds one, without weakening the short-circuit for genuine errors.
 Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading and the relative links. The RULES stayed there; this is the reference behind them.
 
 The `-Gpu` lane **downloads TensorRT itself** since 2026-11-06 (CON230); a staged zip wins.
-[`docs/windows-builds.md`](windows-builds.md) § TensorRT setup owns the
+[`docs/windows-build-matrix.md`](windows-build-matrix.md) § TensorRT setup owns the
 staging procedure, the `current/` rationale and the reasoning behind each rule
 below. The rules themselves:
 

@@ -179,7 +179,7 @@ def ps_units(path: Path) -> list[tuple[int, str]]:
     text = PS_BLOCK_COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"),
                                 path.read_text(encoding="utf-8", errors="replace"))
     structure = mask_ps_brackets_in_literals(text)
-    # Functions that take the same inputs declare the same parameters: docs/code-quality-tooling.md#powershell-param-blocks-are-idiom
+    # Functions that take the same inputs declare the same parameters: docs/duplication-and-knob-contracts.md#powershell-param-blocks-are-idiom
     marked = mark_spans(text, ps_param_spans(structure))
     return _brace_units(marked.split("\n"), PS_FUNC, structure.split("\n"))
 

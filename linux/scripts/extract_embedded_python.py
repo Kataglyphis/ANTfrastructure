@@ -14,7 +14,7 @@ RUNS_IT = re.compile(
     r"(python3?|\$\{?[A-Za-z_]*PY(?:THON)?[A-Za-z_0-9]*\}?)[^|]*(-|\s)$|python3? -",
     re.IGNORECASE)
 CATS_IT = re.compile(r"\bcat\b")
-# A comment cannot open a heredoc. docs/code-quality-tooling.md#comment-openers
+# A comment cannot open a heredoc. docs/cpp-and-python-tooling.md#comment-openers
 COMMENT_OPENER = re.compile(r"[ \t]*#")
 # The family ends at PY, so unrelated programs in one file (ONNX_PY, GENAI_PY_*) never splice.
 FAMILY = re.compile(r"(PY(?:EOF|THON)?).*$")

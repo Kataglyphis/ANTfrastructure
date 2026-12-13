@@ -154,6 +154,10 @@ append_package_build_args() {
     --build-arg "TARGET_ARCH=${arch}"
     --build-arg "HOST_PAYLOAD=${_apba_payload}"
   )
+  # riscv64's flutter stage supplies the engine store (CON70); other arches keep the empty default.
+  if [ "${arch}" = riscv64 ]; then
+    _apba_out+=(--build-arg "FLUTTER_ENGINE_FROM=$(cross_flutter_tag "${arch}")")
+  fi
 }
 
 append_wrapper_build_args() {

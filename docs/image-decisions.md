@@ -136,8 +136,8 @@ These are recorded so nobody files them as gaps:
 - riscv64's GStreamer runs on Ubuntu's GLib: `yield_older_prefix_glib` drops the prefix's GLib when it is
   older than the distro's (2.86.3 vs 2.88.0), which GTK 4 4.22.4 and PyGObject need, as amd64 and arm64
   already do (owner, 2026-10-20: not a rebuilt GLib; CON129).
-- riscv64 has no IREE compiler, no `ml-ai` extra, no Flutter, appimagetool,
-  Flatpak runtimes or Hailo, because upstream ships none for it.
+- riscv64 has no IREE compiler, no `ml-ai` extra, appimagetool, Flatpak runtimes or Hailo,
+  because upstream ships none for it. Its Flutter is our own engine build (`linux/Dockerfile.flutter`).
 - riscv64 has no hadolint: upstream ships no riscv64 binary, and its QEMU source build cost about two
   hours a chain (owner, 2026-10-26: amd64 only for now; was CON151,
   [§ shellcheck and hadolint](consumer-image-contract.md#shellcheck-and-hadolint)).
@@ -194,7 +194,7 @@ These are recorded so nobody files them as gaps:
   OmniAccelerANT's WebRTC stream needs gst-plugins-rs's `webrtcsink`/`webrtcsrc` there too, so the image builds
   `rswebrtc` and `rsrtp` itself, with a plain `cargo build` whose cdylibs are the plugin DLLs; cargo-c
   makes C-ABI libraries and `.pc` files, which neither plugin needs
-  ([`windows-builds.md` § gst-plugins-rs on Windows](windows-builds.md#gst-plugins-rs-on-windows)); opus SIMD off on
+  ([`windows-build-matrix.md` § gst-plugins-rs on Windows](windows-build-matrix.md#gst-plugins-rs-on-windows)); opus SIMD off on
   both lanes, performance only (arm64's RTCD passes `-mfpu=neon` and `__emit`, which
   clang-cl rejects, and opus's meson gives clang-cl no per-file SSE4.1/AVX2 flags); no
   Windows pyhailort wheel or `hailonet` (no Windows consumer and no Hailo device); no

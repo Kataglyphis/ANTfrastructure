@@ -153,7 +153,10 @@ setup_sccache() {
   _cc_info "sccache enabled: SCCACHE_DIR=${SCCACHE_DIR}, CACHE_SIZE=${SCCACHE_CACHE_SIZE} [server=${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}]"
   _cc_info "RUSTC_WRAPPER=${RUSTC_WRAPPER}"
 
-  sccache_start_server || sccache --start-server 2>/dev/null || true
+  # SCCACHE_DISABLE=1 bypasses the server, so none starts here either.
+  if [ "${SCCACHE_DISABLE:-0}" != 1 ]; then
+    sccache_start_server || sccache --start-server 2>/dev/null || true
+  fi
 }
 
 setup_lld_linker() {
@@ -212,11 +215,18 @@ dump_compiler_cache_stats() {
     _hits="$(sccache --show-stats 2>/dev/null | awk '/^Cache hits[[:space:]]+[0-9]+[[:space:]]*$/ { print $NF; exit }')"
     case "${_req}" in ''|*[!0-9]*) _req=0 ;; esac
     case "${_hits}" in ''|*[!0-9]*) _hits=0 ;; esac
-    compiler_cache_stats_for_launcher sccache '^(Compile requests|Cache hits|Cache misses|Cache (read |write )?errors|Cache timeouts|Forced recaches|Non-cacheable|Unsupported|Errors|Cache location|Max cache size)' >&2
+    compiler_cache_stats_for_launcher sccache '^(Compile requests|Cache hits|Cache misses|Cache (read |write )?errors|Cache timeouts|Forced recaches|Non-cacheable|Unsupported|Errors|Cache location|Cache size|Max cache size)' >&2
     if [ "${_req}" -gt 0 ] && [ "${_hits}" -eq 0 ]; then
       _cc_warn "sccache: ${_req} compile requests, 0 cache hits — cache may be dead"
     fi
   elif command -v ccache >/dev/null 2>&1; then
     compiler_cache_stats_for_launcher ccache '' >&2
+  fi
+  # The launcher writes one line per bypassed compile here; this report counts and clears them.
+  local _bypass_log="${TMPDIR:-/tmp}/sccache-fallbacks.log" _bypassed
+  if [ -s "${_bypass_log}" ]; then
+    _bypassed="$(awk 'END { print NR }' "${_bypass_log}")"
+    printf 'sccache-launcher: %s compile(s) ran without the cache since the last report\n' "${_bypassed}" >&2
+    rm -f "${_bypass_log}"
   fi
 }

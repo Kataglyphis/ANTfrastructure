@@ -29,6 +29,14 @@ Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsOrtPayload.Common.psm1
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsTargetArch.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsPythonApp.Common.psm1') -Force -DisableNameChecking
 
+# Windows does not build the Flet client yet; refusing beats a bundle that silently lacks it.
+function Assert-PythonAppFletClient {
+    param($App)
+    if (-not $App.ContainsKey('flet_client')) { return }
+    if ($App['flet_client'] -isnot [bool]) { throw 'app.json flet_client must be true or false' }
+    if ($App['flet_client']) { throw 'app.json flet_client is Linux-only; the Windows bundle does not carry the Flet client, so set it to false' }
+}
+
 function Initialize-PythonAppBundleWorkspace {
     param($App, [string]$RepoRoot, [string]$Bundle)
     $license = Resolve-PackageLicense -Path (Get-PythonAppBundleInputPath -App $App -RepoRoot $RepoRoot -Name 'license_file' -Required)
@@ -90,6 +98,7 @@ $arch = Get-WindowsTargetArch -Arch $TargetArch
 $cross = Test-WindowsCrossTarget -Arch $arch
 $packageArch = Get-WindowsPackageArch -Arch $arch
 $app = Get-PythonAppConfig -Path (Resolve-PythonAppPath $RepoRoot $Config)
+Assert-PythonAppFletClient -App $app
 if (-not $OutDir) { $OutDir = "dist/windows-$packageArch/bundle" }
 $bundle = Resolve-PythonAppPath $RepoRoot $OutDir
 $WorkDir = New-PythonAppWorkDirectory -Path $WorkDir -DefaultName "python-app-$($app['id'])-$arch"

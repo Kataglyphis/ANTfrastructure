@@ -680,8 +680,9 @@ foreach ($keyVariable in 'KATAGLYPHIS_SCCACHE_S3_ACCESS_KEY_ID', 'KATAGLYPHIS_SC
         [Environment]::SetEnvironmentVariable($keyVariable, (Get-HostSettingValue $keyVariable))
     }
 }
-$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint -S3Endpoint $SccacheS3Endpoint -S3Bucket $SccacheS3Bucket -S3Region $SccacheS3Region `
-    -S3Enforce (Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3_ENFORCE')
+# The one opt-out, as on Linux: the host leaves the S3 level out of every RUN.
+if ((Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3') -in @('0', 'off', 'false', 'no')) { $SccacheS3Endpoint = '' }
+$sccacheConfig = Get-BkSccacheConfig -WebdavEndpoint $SccacheEndpoint -S3Endpoint $SccacheS3Endpoint -S3Bucket $SccacheS3Bucket -S3Region $SccacheS3Region
 if ($sccacheConfig.Note) { Write-Warning "sccache: $($sccacheConfig.Note)" }
 # Level 1 is an accelerator, so an unreachable bucket costs its hits, never the build.
 if ($sccacheConfig.Levels -contains 's3' -and -not (Test-UrlPortOpen $SccacheS3Endpoint)) {

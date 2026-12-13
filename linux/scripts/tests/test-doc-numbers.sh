@@ -18,9 +18,12 @@ import sys
 MANIFEST = "docs/scripts/mutations.json"
 HOOK = "linux/host-config/git-hooks/pre-commit"
 OWNER = "docs/code-quality-tooling.md"
+MUTATION_OWNER = "docs/mutation-gate.md"
+CENSUS_OWNER = "docs/size-and-complexity-gates.md"
+FAST_OWNER = "docs/gate-operations.md"
 MIRRORS = ("AGENTS.md", "docs/cross-build-verification.md")
 # The gate table moved from AGENTS.md to the owner page, so these two must state the count.
-FAST_PAGES = (OWNER, "docs/cross-build-verification.md")
+FAST_PAGES = (FAST_OWNER, "docs/cross-build-verification.md")
 TOTALS = re.compile(r"\*\*(\d+) entries\*\* over \*\*(\d+) distinct test commands\*\*")
 FAMILY = re.compile(r"(\d+)([^()\n\d]{0,60}?)\(`([a-z0-9][a-z0-9-]*)\.\*`\)")
 BARE = re.compile(r"all \d+ entries|still run all \d+")
@@ -81,17 +84,17 @@ def truth(root):
 
 
 def check_totals(root, t, out):
-    hits = TOTALS.findall(read(root, OWNER))
+    hits = TOTALS.findall(read(root, MUTATION_OWNER))
     if len(hits) != 1:
-        out.append(f"totals: {OWNER} must carry the authority line exactly once, found {len(hits)}")
+        out.append(f"totals: {MUTATION_OWNER} must carry the authority line exactly once, found {len(hits)}")
         return
     got = (int(hits[0][0]), int(hits[0][1]))
     if got != (t["total"], t["distinct"]):
-        out.append(f"totals: {OWNER} says {got}, mutations.json has ({t['total']}, {t['distinct']})")
+        out.append(f"totals: {MUTATION_OWNER} says {got}, mutations.json has ({t['total']}, {t['distinct']})")
 
 
 def check_family(root, t, out):
-    for rel in (OWNER,) + MIRRORS:
+    for rel in (MUTATION_OWNER,) + MIRRORS:
         for num, _mid, prefix in FAMILY.findall(read(root, rel)):
             have = t["fam"].get(prefix)
             if have is None:
@@ -103,11 +106,11 @@ def check_family(root, t, out):
 def check_bare(root, _t, out):
     for rel in MIRRORS:
         for hit in BARE.findall(read(root, rel)):
-            out.append(f"bare-total: {rel} re-quotes the manifest total ({hit!r}); {OWNER} owns it")
+            out.append(f"bare-total: {rel} re-quotes the manifest total ({hit!r}); {MUTATION_OWNER} owns it")
 
 
 def check_fast(root, t, out):
-    for rel in (OWNER,) + MIRRORS:
+    for rel in (FAST_OWNER,) + MIRRORS:
         hits = FAST.findall(read(root, rel))
         if not hits and rel in FAST_PAGES:
             out.append(f"fast-slugs: {rel} no longer states the hook's fast-slug count")
@@ -118,7 +121,7 @@ def check_fast(root, t, out):
 
 def check_span(root, t, out):
     seen = 0
-    for rel in (OWNER,) + MIRRORS:
+    for rel in (FAST_OWNER,) + MIRRORS:
         for first, last in SPAN.findall(read(root, rel)):
             seen += 1
             if (int(first), int(last)) != t["span"]:
@@ -128,13 +131,13 @@ def check_span(root, t, out):
 
 
 def check_census(root, t, out):
-    page = read(root, OWNER)
+    page = read(root, CENSUS_OWNER)
     for key, rx in CENSUS:
         hits = rx.findall(page)
         if len(hits) != 1:
-            out.append(f"census: {OWNER} must quote the {key} count exactly once, found {len(hits)}")
+            out.append(f"census: {CENSUS_OWNER} must quote the {key} count exactly once, found {len(hits)}")
         elif int(hits[0]) != t["census"][key]:
-            out.append(f"census: {OWNER} says {hits[0]} for {key}, --census reports {t['census'][key]}")
+            out.append(f"census: {CENSUS_OWNER} says {hits[0]} for {key}, --census reports {t['census'][key]}")
 
 
 CHECKS = (check_totals, check_family, check_bare, check_fast, check_span, check_census)
@@ -142,7 +145,7 @@ CHECKS = (check_totals, check_family, check_bare, check_fast, check_span, check_
 
 def rewrite(root, t):
     done = []
-    for rel in (OWNER,) + MIRRORS:
+    for rel in (MUTATION_OWNER, FAST_OWNER, CENSUS_OWNER) + MIRRORS:
         before = read(root, rel)
         after = TOTALS.sub(lambda _m: f"**{t['total']} entries** over **{t['distinct']} distinct test commands**",
                            before)

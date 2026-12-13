@@ -2737,7 +2737,7 @@ function Get-SccacheS3Check {
 }
 
 function Assert-SccacheS3Check {
-    # Fails the RUN on a failed check unless KATAGLYPHIS_SCCACHE_S3_ENFORCE turns it into a warning; a $null check (no sccache) passes.
+    # Fails the RUN on a failed check; a $null check (no sccache) passes.
     [CmdletBinding()]
     param([AllowNull()][hashtable]$Check)
     if ($null -eq $Check) { return }
@@ -2745,11 +2745,7 @@ function Assert-SccacheS3Check {
         [Console]::Error.WriteLine("sccache-s3-check| $(if ($Check.Status -eq 'ok') { 'ok: ' })$($Check.Message)")
         return
     }
-    if ("$env:KATAGLYPHIS_SCCACHE_S3_ENFORCE" -in @('0', 'off', 'false', 'no')) {
-        Write-Warning "sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): $($Check.Message)"
-        return
-    }
-    throw "sccache-s3-check| FAIL: $($Check.Message) (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)"
+    throw "sccache-s3-check| FAIL: $($Check.Message) (KATAGLYPHIS_SCCACHE_S3=off on the host leaves the S3 level out)"
 }
 
 function Complete-SccacheServerSession {

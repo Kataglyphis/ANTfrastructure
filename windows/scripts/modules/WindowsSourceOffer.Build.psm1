@@ -16,6 +16,12 @@ function Assert-SourceOfferComponent {
     if ($Component.ArchiveName -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$') { throw "source offer archive name is unsafe: $($Component.ArchiveName)" }
     if (-not (Test-Path -LiteralPath $Component.Archive -PathType Leaf)) { throw "source offer archive of $($Component.Name) is missing: $($Component.Archive)" }
     $notices = @(Get-NativeNoticeFile -Directory $Component.NoticeDir)
+    # Named notices the licence rule does not match, such as libvpl's third-party-programs.txt.
+    foreach ($name in @($Component['ExtraNotice'] | Where-Object { $_ })) {
+        $path = Join-Path $Component.NoticeDir $name
+        if ($name -match '[\\/]' -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "$($Component.Name) names no notice file $name at the top of $($Component.NoticeDir)" }
+        if (-not ($notices | Where-Object { $_.Name -ieq $name })) { $notices += Get-Item -LiteralPath $path }
+    }
     if ($notices.Count -eq 0) { throw "$($Component.Name) has no licence text at the top of $($Component.NoticeDir)" }
     return $notices
 }
@@ -43,7 +49,7 @@ function Copy-SourceOfferFile {
 .SYNOPSIS
     Copies each component's licence texts and source archive under Root, writes the offer and proves a manifest over File.
 .PARAMETER Component
-    Hashtables with Name, Version, Url, Archive (the exact archive built from), ArchiveName and NoticeDir; optionally Sha256 and Revision.
+    Hashtables with Name, Version, Url, Archive (the exact archive built from), ArchiveName and NoticeDir; optionally Sha256, Revision and ExtraNotice (named top-level notice files the licence rule does not match).
     The first one is the binaries' own source.
 .PARAMETER BuildFile
     The scripts and patches that built them, shipped under share\sources\<Owner>\build.

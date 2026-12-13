@@ -4,7 +4,7 @@
 The table maps a test command to its baseline seconds and seconds per entry, read from the gate's cost lines (--from-log).
 Does NOT cover runner speed (one table serves every runner), a suite that got slower since the table was written (it keeps
 its old weight), or a command the table lacks: those get the median cost and are counted in the plan line.
-See docs/code-quality-tooling.md#the-shard-plan
+See docs/mutation-gate.md#the-shard-plan
 """
 from __future__ import annotations
 

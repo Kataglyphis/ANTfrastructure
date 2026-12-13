@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail on NEW `local x="$(cmd)"`, whose declaration masks cmd's exit status (masked-assignments.allow).
 
-docs/failure-modes.md#a-declaration-that-masks-its-commands-exit-status
+docs/windows-failures.md#a-declaration-that-masks-its-commands-exit-status
 """
 import argparse
 import os

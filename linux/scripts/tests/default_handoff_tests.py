@@ -186,12 +186,9 @@ class DefaultHandoffTests(unittest.TestCase):
             self.seal_export(args, path, media, proof, self.fixture.proof_path, parent, 'Media')
         self.assertFalse(args.context.with_suffix('.proof-stopped.json').exists())
 
-    def test_riscv64_default_media_refuses_until_a_flutter_parent_proof_exists(self) -> None:
-        with self.assertRaisesRegex(ValueError, 'FROM flutter'):
-            self.selected_media('riscv64')
-        _path, media, sdk, parent = self.selected_media('arm64')
-        with self.assertRaisesRegex(AssertionError, 'FROM flutter'):
-            profile.validate_default_command(dict(media, target_arch='riscv64'), parent, dict(sdk, target_arch='riscv64'), 'media')
+    def test_riscv64_default_media_is_selected_without_a_flutter_parent_proof(self) -> None:
+        # CON70's refusal is withdrawn (owner decision, 2026-12-08): riscv64 default Media selects on the SDK parent like arm64.
+        self.selected_media('riscv64')
 
     def test_export_seals_same_target_and_reuses_all_sdk_layers(self) -> None:
         path, media, _, parent = self.selected_media('arm64')

@@ -268,16 +268,16 @@ _lt_out="$(_llvm_startable "ABSENT")"
 t_assert_contains "${_lt_out}" "WARN /usr/local/llvm-target/bin absent"
 t_assert_eq "0" "$(printf '%s\n' "${_lt_out}" | grep -c '^FAIL')"
 
-# Android SDK ABI; the ABI->machine table is read from the smoke so the suite cannot drift
-_ABI_TABLE="$(grep -E '^_ANDROID_ABI_MACHINE=' "${SMOKE}")"
+# Android ABI gate, in the add-on's smoke (CON342): the table and the functions are read from it, so the suite cannot drift
+ADDON_SMOKE="${TESTS_DIR}/../06-packaging/smoke-android-image.sh"
+_ABI_TABLE="$(grep -E '^_ANDROID_ABI_MACHINE=' "${ADDON_SMOKE}")"
 _abi_gate() {
   ABI_OUT="$1" bash -c '
     '"${_STUBS}"'
     '"${_ABI_TABLE}"'
-    _rt_run() { printf "%s\n" "${ABI_OUT}"; }
-    '"$(_extract _android_abi_want)"'
-    '"$(_extract check_android_abi)"'
-    check_android_abi img "${ABI_ARCH:-arm64}"' 2>&1
+    '"$(t_runtime_function "${ADDON_SMOKE}" _android_abi_want)"'
+    '"$(t_runtime_function "${ADDON_SMOKE}" android_abi_gate)"'
+    android_abi_gate "${ABI_OUT}"' 2>&1
 }
 
 # Machine 62 (x86-64) is the broken stage's output; 183 (AArch64) is the fixed one's.
@@ -318,25 +318,15 @@ t_case "an empty tree warns instead of passing silently"
 t_assert_contains "$(_abi_gate "ABI arm64-v8a")" \
   "no Android ELF objects" "nothing found is not the same as everything correct"
 
-t_case "a payload-off image skips the ABI, and fails if /opt/android still ships objects"
-t_assert_contains "$(_abi_gate "ABI arm64-v8a
-OFF")" "SKIP the Android payload is off" "an arm64 image without the payload has no ABI to judge"
-t_assert_contains "$(_abi_gate "ABI arm64-v8a
-OFF
-MACH 183 4 /opt/android/x.so")" "yet /opt/android carries 4 ELF object(s)" "a marker over a payload is a lie"
+t_case "the add-on refuses a payload-off marker: the Android stack is in that image, so a marker would lie"
+t_assert_contains "$(cat "${ADDON_SMOKE}")" 'test ! -e "${ANDROID_PAYLOAD_DIR}/.android-payload-off"' "the add-on's smoke refuses a marker"
 
-t_case "an amd64 image with the payload off fails: the Android lane builds there"
-t_assert_contains "$(ABI_ARCH=amd64 _abi_gate "ABI arm64-v8a
-OFF")" "the amd64 image carries no Android payload" "a HOST_PAYLOAD_ARCHES without amd64 must not publish green"
-
-# An exemption is only legitimate when another gate, here check_android_abi, takes the tree over.
-t_case "/opt/android is exempt from tree-arch and owned by the ABI gate instead"
-_EXEMPT="$(grep -E '^_RT_TREE_ARCH_EXEMPT=' "${SMOKE}")"
-t_assert_contains "${_EXEMPT}" "/opt/android" \
-  "on amd64 an arm64-v8a payload is legitimately AArch64; tree-arch asks the wrong question"
-t_assert_contains "$(_extract _android_abi_py)" "/opt/android" \
-  "the exemption is only honest while the ABI gate actually walks that tree"
-t_assert_contains "$(_extract check_android_abi)" "ANDROID_TARGET_ABI" \
+t_case "no tree is arch-exempt (CON342), and the add-on's ABI gate judges /opt/android against the advertised ABI"
+t_assert_contains "$(grep -E '^_RT_TREE_ARCH_EXEMPT=' "${SMOKE}")" '_RT_TREE_ARCH_EXEMPT=""' \
+  "the Android trees left :latest; a tree named here would narrow the tree-arch gate"
+t_assert_contains "$(t_runtime_function "${ADDON_SMOKE}" _android_abi_py)" "/opt/android" \
+  "the walker reads that tree inside the add-on"
+t_assert_contains "$(t_runtime_function "${ADDON_SMOKE}" android_abi_gate)" "ANDROID_TARGET_ABI" \
   "and judges it against the ABI the image advertises, not against the image arch"
 
 # check_consumer_contract's reader reports an unknown verb as a dropped row.

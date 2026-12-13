@@ -2,7 +2,7 @@
 """Distro package names in linux/scripts vs the live Ubuntu indices.
 
 Exit 0 = clean or SKIPped; 1 = a dead name at an unguarded call site; 2 = the extractor is broken.
-docs/failure-modes.md#a-renamed-or-dropped-distro-package-kills-a-stage-hours-in
+docs/linux-cross-failures.md#a-renamed-or-dropped-distro-package-kills-a-stage-hours-in
 """
 
 from __future__ import annotations

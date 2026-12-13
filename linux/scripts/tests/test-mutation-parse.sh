@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A mutant that no longer parses or builds bites for that alone; see docs/code-quality-tooling.md#mutants-must-parse
+# A mutant that no longer parses or builds bites for that alone; see docs/mutation-gate.md#mutants-must-parse
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh

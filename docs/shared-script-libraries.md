@@ -356,7 +356,7 @@ a wrong verdict once, and none announces itself:
 - `grep` on this host is ugrep. A pattern beginning `--` parses as an option and silently
   matches nothing, so a fault-injection arm that never fires looks like a clean run. Always
   `grep -e "$pat"`. Symptom entry:
-  [`failure-modes.md`](failure-modes.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
+  [`failure-modes.md`](linux-cross-failures.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep).
 - `comm` needs `LC_ALL=C sort` on both inputs. Any other collation reports a wrong set
   difference that still looks like an answer. It turned "0 shared" into "36 shared" in one day's
   audits, and had made a preflight assertion pass vacuously.
@@ -878,7 +878,7 @@ environment, `vulkan_env_default_cpu_driver` (`01-core/vulkan-env.sh`) exports
 `/dev/dxg` exists and a `lvp_icd*.json` sits in `/usr/share`, `/usr/local/share` or
 `/etc` `vulkan/icd.d`. Mesa's other ICDs then neither print their per-instance warnings
 (PowerVR's `Failed to enumerate drm devices`) nor leak under ASan
-([failure-modes.md](failure-modes.md#every-asan-gpu-test-leaks-under-setup_loader_term_phys_devs-on-a-new-runner-image)).
+([failure-modes.md](linux-cross-failures.md#every-asan-gpu-test-leaks-under-setup_loader_term_phys_devs-on-a-new-runner-image)).
 A caller that sets `VK_LOADER_DRIVERS_SELECT`, `VK_DRIVER_FILES` or `VK_ICD_FILENAMES`
 keeps its own choice, and a host with a GPU node keeps the loader's. `cargo_test.sh` applies the same default.
 
@@ -1422,12 +1422,14 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . -- bash scri
 
 `<repo-root> [--engine docker|nerdctl] [--image REF] [--platform ...] [--workdir ...]
 [--mount-hub-scripts] [--name N] [--user U[:G]] [--keep] [--volume NAME:/PATH]... [--env NAME=VALUE]...
-[--privileged] [--memory SIZE] [--cpus N] -- <command...>`.
+[--privileged] [--secret-file FILE] [--memory SIZE] [--cpus N] -- <command...>`.
 
 It replaces the hand-typed `docker run` that had drifted across consumer READMEs. The image comes
 from `ci-image-ref.sh`. The checkout is mounted at `/workspace`, and every directory is a git
 `safe.directory`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
 `--security-opt apparmor=unconfined`. `--image REF` replays an explicit image; record proof with a digest.
+
+`--secret-file FILE` mounts the sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must be mode 600. The command then runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so the uploads the server still queues reach the bucket before the container exits; a failed drain fails the run. Without the option the run carries neither the mount nor the drain. `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
 
 `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` are exported by the script rather
 than documented for the reader: from Git Bash, MSYS rewrites anything that looks
@@ -1555,10 +1557,10 @@ bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratche
 
 shellcheck, actionlint (+ the CI image-ref check), gitleaks, ruff (error tier),
 the shared-config drift check, the consumer pin-forwarding check, the
-[README length](code-quality-tooling.md#readme-length-readme-length), the
-[README badges](code-quality-tooling.md#readme-badges-readme-badges), the
-[consumer lanes](code-quality-tooling.md#consumer-lanes-consumer-lanes), the
-[doc prose](code-quality-tooling.md#doc-prose-doc-prose), the [pattern limits](code-quality-tooling.md#pattern-limits-pattern-limits) and mutation
+[README length](readme-and-docs-gates.md#readme-length-readme-length), the
+[README badges](readme-and-docs-gates.md#readme-badges-readme-badges), the
+[consumer lanes](shell-and-container-gates.md#consumer-lanes-consumer-lanes), the
+[doc prose](readme-and-docs-gates.md#doc-prose-doc-prose), the [pattern limits](shell-and-container-gates.md#pattern-limits-pattern-limits) and mutation
 staleness, in one command, every gate running even after one fails. Three consumers had grown their own copy
 — two of them as `run:` blocks inside a workflow, so the gate blocking their
 deploy could not be reproduced locally at all.
@@ -1590,7 +1592,7 @@ understand a scan root yet?") are gone by construction: this script ships in the
 same commit as the gates it calls.
 
 **Shell line endings** runs `verify-shell-eol.sh <consumer-root>`, the hub's own
-[`crlf-guard`](code-quality-tooling.md#crlf-guard-the-worked-example): no tracked shell script
+[`crlf-guard`](gate-reports.md#crlf-guard-the-worked-example): no tracked shell script
 (by `lint-shell.sh --list-files`, so a hook without a suffix counts) with `w/crlf`, `w/mixed` or
 `w/-text`. The staged checks run it with `--staged`, which reads the `i/` column of the staged
 scripts: the bytes the commit carries.
@@ -1626,7 +1628,7 @@ checkout and `CI` is not set: it names the config line of
 [the git hooks](adopting-in-a-new-project.md#the-git-hooks-by-reference).
 
 **`--agents-drift`** (opt-in) adds
-[`verify_agents_drift.py`](code-quality-tooling.md#agents-drift-agents-drift) over the consumer:
+[`verify_agents_drift.py`](readme-and-docs-gates.md#agents-drift-agents-drift) over the consumer:
 only a repo with the six-section `AGENTS.md` and a `quality-report.toml` passes it, so only the
 four AI consumers turn it on.
 
@@ -1634,7 +1636,7 @@ four AI consumers turn it on.
 `--root` — `verify_code_size`, `verify_code_complexity`, `verify_dead_functions`,
 `verify_comment_size`, `verify_stdout_returns`, `verify_masked_assignments`,
 `verify_trailing_conditional` and `verify_shellcheck_warnings` — over the
-consumer tree, exactly as [the scan-root contract](code-quality-tooling.md#the-scan-root-contract)
+consumer tree, exactly as [the scan-root contract](gate-operations.md#the-scan-root-contract)
 describes: the freeze files are read from `<consumer-root>/<gate>.allow`
 (`function-size.allow`, `file-size.allow`, `code-complexity.allow`,
 `dead-functions.allow`, `comment-size.allow`, `masked-assignments.allow`,
@@ -1652,7 +1654,7 @@ tracked shell files; the default still refuses an empty shell scope.
 The workflow's `workflow-conventions` input (default empty) sets
 `WORKFLOW_CONVENTIONS_GATE` for the run, so a consumer measured clean of a
 convention such as `sha-pin` arms it without changing any other caller's verdict
-([the conventions](code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint)).
+([the conventions](gate-history.md#six-fleet-workflow-conventions-workflow-lint)).
 
 The step also runs **`docs/scripts/verify_doc_links.py --root`** (2026-09-15),
 which is the ninth gate and the odd one out: it has no freeze file, so there is
@@ -1662,7 +1664,7 @@ own `README.md` into the cross-reference graph at all — and it runs even when
 the tree carries no shell, because a Dart or Python repo still has pages.
 **`verify_doc_dupes.py --against-hub --root`** (2026-10-19) runs beside it: a consumer
 page that restates a hub page fails, once the consumer seeds `doc-dupes-hub.allow`
-([how it decides](code-quality-tooling.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
+([how it decides](readme-and-docs-gates.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
 
 A consumer with **no tracked shell at all** — a pure Dart or Python repo — may
 still pass the flag: the step asks `gate_scope.assert_non_empty` once with
@@ -2101,6 +2103,19 @@ Path-context assignments stay in caller-owned locals. The local path fixtures
 also run against the previous implementation and cover candidate ordering,
 forwarding, missing metadata and resolver failures. They do not execute a
 target interpreter or establish target ABI compatibility.
+
+A cross build accepts a libpython only when its ELF machine is the target's.
+The check runs `readelf -h` against `arch_elf_machine_grep_for`.
+
+Cross builds also skip `host:` candidates in `_resolve_first_path`. These are
+the build host's include, libdir and pkg-config paths. Native builds keep them.
+
+The meson cross file writes `pkg_config_libdir` for the target machine, from
+`_meson_cross_pkg_config_libdir`. The libcamera step redefines that hook so the
+target Python's pkg-config dir comes first.
+
+`test-cross-python-library-arch.sh` pins both guards and that order. It does not
+cover a libcamera build, a real riscv64 libpython or what Meson links.
 
 ### Windows test fixture companions
 
@@ -2942,7 +2957,7 @@ Rules for the shared shell helpers and the callers that use them. Each item is o
 - `verify-cross-chain.sh` help carries `runtime-build-fns.sh`. Ordinary forwarding must not load build helpers.
 - Repository refresh shares best-effort fetches. Callers retain checkout failure policy. Linux parser destination maps preserve raw values and consumed-argument counts.
 - Object smokes share compile/cleanup lifecycle while retaining caller ELF policies. Allocation or cleanup failure cannot pass.
-- Host probing preserves target/build precedence and failed/empty probe behavior. Shared runtime transports retain Python guards and caller sentinel verdicts. TVM codegen skips only a missing import. Unexpected initialization errors fail the smoke.
+- Host probing preserves target/build precedence and failed/empty probe behavior. Shared runtime transports retain Python guards and caller sentinel verdicts. TVM codegen skips only a missing import or a runtime-only build. An unexpected initialization error, or a build without LLVM, fails the smoke.
 - Flutter browser smokes record Playwright failures and let unexpected Python errors propagate, so an implementation bug cannot report a green run.
 - Logging prefixes share severity formatting. Preserve ANSI bytes, streams and NO_COLOR precedence.
 - Standalone fallback registration keeps caller lookup policy. Copied Abseil and payload entry points carry the logging bootstrap in its documented layout.
@@ -2972,6 +2987,7 @@ The helper to use for each recurring job in the build scripts, instead of a loca
 | Architecture list resolution | `artifact-common.sh` → `resolve_arch_list()`. Normalizes `TARGET_ARCHES` from the canonical name + aliases with fallback; use it instead of 4-level fallback chains. |
 | Dry-run guard | `build-helpers.sh` → `is_dry_run()`, `_bool_truthy()`, instead of `[ "${DRY_RUN:-0}" -eq 1 ]`. |
 | Module loading | `modules.sh` → `source_modules_framework()`, the bootstrap for sourcing 01-core. |
+| Pinned Python | `01-core/pinned-python.sh` → `resolve_pinned_python <versions.env>` returns the interpreter at the `PYTHON_VERSION` minor, never an older one; `pinned_python_major_minor` reads the pin. |
 | Media bootstrap | `03-media/core/common.sh` → `media_common_init <script_dir>`: the one entry that sources the 01-core module framework; every media build script sources it instead of copying a preamble block. (The old `media_build_preamble_init` alias is gone: zero callers, no definition.) |
 | Media file selection | `03-media/core/common.sh` → `_media_first_existing_file <caller-slot> <argc> <argv...> <candidates...>`; callers keep their own `source` command so dynamic bindings stay visible. |
 | CC validation | `validate-compilers.sh` → `_validate_cc_target()` (dumpmachine/ELF/cc1/link smoke). |

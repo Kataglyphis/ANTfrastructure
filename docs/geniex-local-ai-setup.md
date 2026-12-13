@@ -159,6 +159,20 @@ No `sudo`; installs to `~/.local/share/geniex` with a launcher in
 `~/.local/bin`. Verify the installer's SHA256 sidecar is checked before use
 (it is — Qualcomm ships a `.sha256` and the installer verifies it).
 
+### In the Linux ARM64 image
+
+The arm64 wrapper image carries the CPU build at `/usr/local/lib/geniex`, started by `/usr/local/bin/geniex`.
+[`install-geniex-cli.sh`](../linux/scripts/06-packaging/install-geniex-cli.sh) installs it from the pinned release,
+and it refuses bytes that do not match `GENIEX_LINUX_ARM64_CPU_SHA256` in
+[`versions.env`](../linux/scripts/01-core/versions.env). amd64 gets no GenieX.
+
+- The CPU build needs only the image's base libraries. The NPU and GPU build needs the host's Qualcomm drivers,
+  which a plain container run does not provide.
+- The binary's RUNPATH does not name the prefix, and `libgeniex.so` opens its plugin by name from `llama_cpp/`.
+  The launcher puts both directories on `LD_LIBRARY_PATH`.
+- The build checks that every shared object resolves and that `geniex --version` names the pinned release.
+- It does not check the Compose endpoint or any NPU path. Those need the image built and the hardware.
+
 ## First-run chipset (headless)
 
 `geniex pull` fails on a fresh install with

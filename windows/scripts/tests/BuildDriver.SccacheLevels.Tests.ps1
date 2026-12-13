@@ -34,24 +34,18 @@ Describe 'Get-BkSccacheConfig' {
         }
     }
 
-    It 'hands the S3 opt-out to every RUN as a secret, with the level it relaxes' {
+    It 'hands no opt-out to any RUN: a failed S3 level stays in the RUN and fails it' {
         Invoke-WithEnv $script:keyEnv {
-            $c = Get-BkSccacheConfig -WebdavEndpoint 'http://h:5000' -S3Endpoint 'http://10.255.255.26:3900' -S3Bucket 'sccache' -S3Enforce '0'
-            Assert-Equal 'webdav,s3' ($c.Levels -join ',') 'the opt-out keeps the level, it only relaxes the check'
-            Assert-True ((Get-SecretId $c) -contains 'kataglyphis_sccache_s3_enforce')
-            Assert-Equal '0' $c.SecretEnv['KATAGLYPHIS_BK_KATAGLYPHIS_SCCACHE_S3_ENFORCE']
-            Assert-False (($c.Secrets -join ' ').Contains('=0')) 'no argument carries the value'
+            $c = Get-BkSccacheConfig -WebdavEndpoint 'http://h:5000' -S3Endpoint 'http://10.255.255.26:3900' -S3Bucket 'sccache'
+            Assert-Equal 'webdav,s3' ($c.Levels -join ',') 'the S3 level stays in the RUN'
+            Assert-False ((Get-SecretId $c) -contains 'kataglyphis_sccache_s3_enforce')
+            Assert-Null $c.SecretEnv['KATAGLYPHIS_BK_KATAGLYPHIS_SCCACHE_S3_ENFORCE']
+            Assert-False ((Get-Command Get-BkSccacheConfig).Parameters.ContainsKey('S3Enforce')) 'the parameter is gone'
         }
     }
 
-    It 'passes no opt-out without the S3 level, and none when the host sets none' {
-        Invoke-WithEnv $script:keyEnv {
-            $webdav = Get-BkSccacheConfig -WebdavEndpoint 'http://h:5000' -S3Enforce '0'
-            Assert-False ((Get-SecretId $webdav) -contains 'kataglyphis_sccache_s3_enforce')
-            $unset = Get-BkSccacheConfig -WebdavEndpoint 'http://h:5000' -S3Endpoint 'http://10.255.255.26:3900' -S3Bucket 'sccache'
-            Assert-False ((Get-SecretId $unset) -contains 'kataglyphis_sccache_s3_enforce')
-            Assert-Null $unset.SecretEnv['KATAGLYPHIS_BK_KATAGLYPHIS_SCCACHE_S3_ENFORCE'] 'a stale opt-out from an earlier run in the session is cleared'
-        }
+    It 'names no opt-out in the driver module' {
+        Assert-False ((Get-RepoText 'windows/scripts/modules/WindowsBuildDriver.Common.psm1').Contains('KATAGLYPHIS_SCCACHE_S3_ENFORCE')) 'the module names no opt-out'
     }
 
     It 'asks for TLS on an https endpoint' {

@@ -90,7 +90,7 @@ skip() {
   printf '  SKIP %s\n' "$*"
 }
 
-# The trap string carries its action (no dynamic scope). docs/failure-modes.md#loggingsh-line-nnn-action-unbound-variable-instead-of-the-real-error
+# The trap string carries its action (no dynamic scope). docs/linux-cross-failures.md#loggingsh-line-nnn-action-unbound-variable-instead-of-the-real-error
 _LOG_TRAP_ACTION="err"
 
 on_err() {

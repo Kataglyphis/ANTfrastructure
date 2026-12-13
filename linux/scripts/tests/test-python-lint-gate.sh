@@ -482,4 +482,28 @@ t_assert_eq "1" "$(t_rc bash "${S}/lint-python.sh" --root "${_work}/no-such-chec
 t_case "--root with no value is a usage error, not a silent default"
 t_assert_eq "1" "$(t_rc bash "${S}/lint-python.sh" --root)"
 
+# The gate's pin is read from versions.env, and an older interpreter is refused rather than used.
+source "${S}/01-core/pinned-python.sh"
+_pin_work="$(t_mktemp -d)"
+_pin_real="$(command -v python3)"
+_pin_minor="$("${_pin_real}" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+_pin_next="${_pin_minor%%.*}.$(( ${_pin_minor#*.} + 1 ))"
+printf 'PYTHON_VERSION=%s.9\n' "${_pin_minor}" > "${_pin_work}/pinned.env"
+printf 'PYTHON_VERSION=%s.0\n' "${_pin_next}" > "${_pin_work}/newer.env"
+printf 'NOT_A_PIN=1\n' > "${_pin_work}/none.env"
+mkdir -p "${_pin_work}/only-here"
+ln -s "${_pin_real}" "${_pin_work}/only-here/python3"
+_pin_path="${_pin_work}/only-here:/usr/bin:/bin"
+t_case "the pin's minor is read from versions.env, and a file without a pin reads empty"
+t_assert_eq "${_pin_minor}" "$(pinned_python_major_minor "${_pin_work}/pinned.env")" "the pin's minor is read"
+t_assert_eq "" "$(pinned_python_major_minor "${_pin_work}/none.env")" "a versions file without a pin reads empty"
+t_case "the pinned interpreter resolves, and an older python3 is refused for a newer pin"
+_pin_got="$(PATH="${_pin_path}" resolve_pinned_python "${_pin_work}/pinned.env")"; _pin_rc=$?
+t_assert_eq 0 "${_pin_rc}" "the pinned interpreter resolves"
+_pin_ver="$(PATH="${_pin_path}" "${_pin_got}" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"
+t_assert_eq "${_pin_minor}" "${_pin_ver}" "the resolved interpreter is the pinned minor"
+_pin_none="$(PATH="${_pin_path}" resolve_pinned_python "${_pin_work}/newer.env")"; _pin_rc2=$?
+t_assert_eq 1 "${_pin_rc2}" "an older python3 is refused for a newer pin"
+t_assert_eq "" "${_pin_none}" "a refused lookup prints nothing"
+
 t_summary

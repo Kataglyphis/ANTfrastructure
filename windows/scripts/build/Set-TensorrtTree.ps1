@@ -69,7 +69,7 @@ if (-not $alreadyStable -and -not $versionDir) {
         # Already named 'current' — skip the rename below, but DO reach the DLL gate.
         $alreadyStable = $true
     } else {
-        Write-Host "TensorRT: '$TensorRtRoot' holds no versioned tree -> EP skipped (supported: no zip staged)."
+        Write-Host "TensorRT: '$TensorRtRoot' holds no versioned tree -> EP skipped."
         return
     }
 }
@@ -77,10 +77,10 @@ if (-not $alreadyStable -and -not $versionDir) {
 $actual = if ($versionDir) { $versionDir.Name -replace '^TensorRT-', '' } else { 'flat' }
 # No zip was extracted on a re-run, so a drift warning there would be a false positive.
 if (-not $alreadyStable -and $ExpectedVersion -and $actual -ne $ExpectedVersion) {
-    # Not fatal: the staged zip is this image's truth, and the Linux lane's apt may legitimately differ.
-    Write-Warning ("TensorRT PIN DRIFT: versions.env says TENSORRT_VERSION=$ExpectedVersion but the staged zip " +
+    # Not fatal: the zip is this image's truth, and the Linux lane's apt may legitimately differ.
+    Write-Warning ("TensorRT PIN DRIFT: versions.env says TENSORRT_VERSION=$ExpectedVersion but the zip " +
                    "extracted TensorRT-$actual. This image ships $actual and is internally consistent — but the " +
-                   'pin no longer describes what ships. Re-stage the zip or correct the pin.')
+                   'pin no longer describes what ships. Correct the pin and its zip hash together.')
 }
 
 if (-not $alreadyStable) { Rename-Item -LiteralPath $versionDir.FullName -NewName 'current' }

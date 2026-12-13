@@ -252,7 +252,7 @@ Fix: apt install libc6-dev-${normalized_target}-cross linux-libc-dev-${normalize
   rm -f "${scratch_root}/_cc_linktest_${normalized_target}"
   log "Cross-compiler link test passed for ${normalized_target}"
 
-  # The caller's `if !` disables errexit here, so die explicitly. docs/failure-modes.md#a-callee-invoked-in-an-if--condition-runs-with-errexit-off
+  # The caller's `if !` disables errexit here, so die explicitly. docs/linux-cross-failures.md#a-callee-invoked-in-an-if--condition-runs-with-errexit-off
   CC="${cross_cc}" CXX="${cross_cxx}" \
     ac_cv_prog_cc_works=yes \
     ac_cv_prog_CC_works=yes \

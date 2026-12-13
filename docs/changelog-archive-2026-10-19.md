@@ -157,7 +157,7 @@ rewording: relative links are re-based on this directory.
   none errs naming the release. `code_quality_check_clang_format` and `_run_clang_format` run
   that binary. AccelerANTgine's and BeschleunigerBallett's `run-static-analysis-format.sh` and
   OmniAccelerANT's `check-plugin-cpp-format.sh` each grep `clang-format --version` themselves
-  ([`code-quality-tooling.md`](code-quality-tooling.md#the-pinned-clang-format)).
+  ([`code-quality-tooling.md`](cpp-and-python-tooling.md#the-pinned-clang-format)).
 - **`Invoke-ClangFormatCheck` refuses any release but `LLVM_WINDOWS_VERSION` by default** (the
   Windows image's LLVM; `-ExpectedVersion ''` skips), so BeschleunigerBallett need not read
   `versions.env` to pass it. Both pins are `23.1.3` today.
@@ -481,7 +481,7 @@ rewording: relative links are re-based on this directory.
 - **Badge and image lines are markup, not prose**, in both modes: every family README's badge
   row matched the hub's. The hub's own run scans one paragraph fewer and keeps every budget.
 - `tests/test-doc-dupes.sh` drives the mode against a fixture hub and the aggregator call; ten new
-  `doc-dupes.*` mutations prove it ([`code-quality-tooling.md`](code-quality-tooling.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
+  `doc-dupes.*` mutations prove it ([`code-quality-tooling.md`](readme-and-docs-gates.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
   No consumer is seeded yet; on 2026-10-19 nine of the twelve family repositories had a finding, 23 in all.
 
 ## 2026-10-19 — the hub stops restating its neighbours, and one wrong credit
@@ -567,7 +567,7 @@ Each was written out in one or more consumers; the hub now owns it and the consu
   and `run-lint-gates.sh` runs it over every consumer, so `lint-gates.yml` and the consumers'
   pre-commit hook enforce it. `tests/test-readme-length.sh` drives both halves; five
   `readme-length.*` mutations prove the limit, the unterminated last line, the missing file and
-  the consumer wiring ([`code-quality-tooling.md` § README length](code-quality-tooling.md#readme-length-readme-length)).
+  the consumer wiring ([`code-quality-tooling.md` § README length](readme-and-docs-gates.md#readme-length-readme-length)).
 - **The hub's README is 100 lines, down from 103**: the failure-modes pointer already in the
   documentation table left the quick start, and two paragraphs were rewrapped. Every consumer
   README was at most 89 lines when the gate went in.

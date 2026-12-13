@@ -147,6 +147,9 @@ Common development targets:
    glossary
    decisions
    failure-modes
+   linux-cross-failures
+   windows-failures
+   other-failures
    adopting-in-a-new-project
    data-repositories
    language-ai
@@ -158,10 +161,12 @@ Common development targets:
    :caption: Linux:
 
    linux-build-basics
+   gcc-header-units
    linux-cross-builds
    artifact-copy-completeness
    vulkan-foreign-arch-sdk
    consumer-image-contract
+   gitleaks-offline-evaluation
    slim-image
    addon-images
    image-decisions
@@ -177,7 +182,9 @@ Common development targets:
    linux-accelerator-images
    hailo-support
    linux-host-setup
+   sccache-standard
    runtime-services
+   gstreamer-tensor-inference
    rancher-desktop-linux-containers
    linux-reference
 
@@ -186,6 +193,9 @@ Common development targets:
    :caption: Windows:
 
    windows-builds
+   windows-build-matrix
+   windows-script-reference
+   windows-sources-and-smoke
    windows-rocm
    windows-nvidia-runtime-evidence-2026-10-30
    windows-build-lanes
@@ -194,12 +204,14 @@ Common development targets:
    windows-clang-cl-sanitizers
    windows-cross-builds
    windows-host-setup
+   windows-disk-usage
    windows-gpu-test-runs
    windows-on-arm-dev-host
    windows-stevedore-and-docker
    windows-container-build-performance
    windows-reference
    upstream-windows-patches
+   gpl-windows-installers
 
 .. toctree::
    :maxdepth: 1
@@ -212,12 +224,24 @@ Common development targets:
    cross-build-verification
    image-acceptance
    code-quality-tooling
+   gate-operations
+   gate-reports
+   mutation-gate
+   cpp-and-python-tooling
+   size-and-complexity-gates
+   readme-and-docs-gates
+   shell-and-container-gates
+   duplication-and-knob-contracts
+   gate-history
    consumer-workflow-refs
    local-proof-workflows
    code-quality-gates
    fleet-health
    consumer-inventory
    dependency-updates
+   dependency-rewrite-driver
+   dependency-pins-and-lockfiles
+   dependency-fleet-and-sources
    renovate-scheduled-report
    shared-script-libraries
    slang-shader-compilation
@@ -241,6 +265,7 @@ Common development targets:
 
    project-info
    third-party-licenses
+   licence-staging
    sbom
    vulnerability-scanning
    upstream-libstdcxx-c++23-nostdinc++
@@ -254,6 +279,9 @@ Common development targets:
    refactoring-backlog
    build-watch-list
    windows-refactor-backlog
+   changelog-archive-2026-12-08
+   backlog-archive-2026-12-02
+   changelog-archive-2026-12-06
    changelog-archive-2026-11-17
    changelog-archive-2026-11-14
    changelog-archive-2026-11-12

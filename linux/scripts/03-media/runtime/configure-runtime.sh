@@ -91,7 +91,7 @@ write_conf /etc/ld.so.conf.d/000-openvino.conf "/opt/openvino/runtime/lib/intel6
 rm -f /etc/ld.so.conf.d/onnxruntime.conf
 write_conf /etc/ld.so.conf.d/000-onnxruntime.conf "/usr/local/lib/onnxruntime-cpu/lib" "/usr/local/lib/onnxruntime-genai/lib"
 write_conf /etc/ld.so.conf.d/litert.conf "/usr/local/lib"
-write_conf /etc/ld.so.conf.d/gcc.conf "/opt/gcc-${GCC_VERSION:-16.2.0}/lib64" "/opt/gcc-${GCC_VERSION:-16.2.0}/lib"
+write_conf /etc/ld.so.conf.d/000-gcc.conf "/opt/gcc-${GCC_VERSION:-16.2.0}/lib64" "/opt/gcc-${GCC_VERSION:-16.2.0}/lib"
 
 if [ "${ENABLE_NVIDIA:-false}" = "true" ]; then
   write_conf /etc/ld.so.conf.d/cuda.conf "${CUDA_HOME:-/usr/local/cuda}/lib64"

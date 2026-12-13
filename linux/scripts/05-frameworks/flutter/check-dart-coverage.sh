@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-dart-coverage.sh --min PERCENT [--lcov FILE] [--repo-root DIR] [--exclude PREFIX]...: a Flutter app's own lib/ must stay covered. See docs/code-quality-tooling.md#the-dart-coverage-floor
+# check-dart-coverage.sh --min PERCENT [--lcov FILE] [--repo-root DIR] [--exclude PREFIX]...: a Flutter app's own lib/ must stay covered. See docs/cpp-and-python-tooling.md#the-dart-coverage-floor
 set -euo pipefail
 
 repo_root="$PWD"

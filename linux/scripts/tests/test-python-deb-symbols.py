@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Per-symbol Debian minimums on compiled fixtures: unversioned exports (GLib's shape), symbols inside a node, and the real host GLib."""
+import ctypes
 import importlib.util
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -117,6 +119,95 @@ class DebianSymbolMinimums(unittest.TestCase):
         assert found is not None
         module.deb_dynsym.exports.cache_clear()
         self.assertIn(f"{owner} (>= {found.group(1)})", module.dependencies(self.bundle))
+
+
+class LoaderLookup(unittest.TestCase):
+    """A host library's exports are the names the loader's own hash lookup reaches; a damaged table fails the scan."""
+
+    NAMES = ("fix_a", "fix_b", "fix_c")
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory(prefix="deb-loader-lookup-")
+        self.root = Path(self.temp.name)
+        self.source = self.root / "lib.c"
+        self.source.write_text("".join(f"int {name}(void) {{ return {index}; }}\n" for index, name in enumerate(self.NAMES, 1)))
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def build(self, name: str, *flags: str) -> Path:
+        out = self.root / name
+        subprocess.run(["cc", "-shared", "-fPIC", "-Wl,-soname,libfix.so.1", *flags, str(self.source), "-o", str(out)], check=True)
+        return out
+
+    def loader_reaches(self, path: Path) -> set[str]:
+        """The names dlsym() finds, through ctypes: the loader itself, not this scanner."""
+        library = ctypes.CDLL(str(path))
+        reached = set()
+        for name in self.NAMES:
+            try:
+                getattr(library, name)
+            except AttributeError:
+                continue
+            reached.add(name)
+        return reached
+
+    def exports(self, path: Path) -> dict[str, str]:
+        module.deb_dynsym.exports.cache_clear()
+        return module.deb_dynsym.exports(str(path), module.ElfSections)
+
+    def section_start(self, path: Path, kind: int) -> int:
+        elf = module.ElfSections(path)
+        try:
+            return next(item[1] for item in elf.sections if item[0] == kind)
+        finally:
+            elf.stream.close()
+
+    def write_at(self, source: Path, offset: int, data: bytes, name: str) -> Path:
+        content = bytearray(source.read_bytes())
+        content[offset:offset + len(data)] = data
+        out = self.root / name
+        out.write_bytes(content)
+        return out
+
+    def test_gnu_table_exports_are_the_names_the_loader_reaches(self) -> None:
+        path = self.build("gnu.so")
+        self.assertEqual(self.exports(path), {name: "" for name in self.NAMES})
+        self.assertEqual(self.loader_reaches(path), set(self.NAMES))
+
+    def test_sysv_table_exports_are_the_names_the_loader_reaches(self) -> None:
+        path = self.build("sysv.so", "-Wl,--hash-style=sysv")
+        self.assertEqual(self.exports(path), {name: "" for name in self.NAMES})
+        self.assertEqual(self.loader_reaches(path), set(self.NAMES))
+
+    def test_a_bloom_filter_that_hides_every_name_fails_the_scan(self) -> None:
+        path = self.build("gnu.so")
+        start = self.section_start(path, module.deb_dynsym.SECTION_GNU_HASH)
+        bloom_size = struct.unpack_from("<I", path.read_bytes(), start + 8)[0]
+        damaged = self.write_at(path, start + 16, bytes(bloom_size * 8), "bloom.so")
+        self.assertEqual(self.loader_reaches(damaged), set(), "the loader finds nothing through the zeroed filter")
+        with self.assertRaisesRegex(ValueError, "cannot look up"):
+            self.exports(damaged)
+
+    def test_a_sysv_count_that_disagrees_with_the_symbols_fails_the_scan(self) -> None:
+        path = self.build("sysv.so", "-Wl,--hash-style=sysv")
+        start = self.section_start(path, module.deb_dynsym.SECTION_HASH)
+        nchain = struct.unpack_from("<I", path.read_bytes(), start + 4)[0]
+        damaged = self.write_at(path, start + 4, struct.pack("<I", nchain + 1), "sysv-count.so")
+        with self.assertRaisesRegex(ValueError, "SysV hash count does not match"):
+            self.exports(damaged)
+
+    def test_a_gnu_chain_count_that_disagrees_with_the_symbols_fails_the_scan(self) -> None:
+        path = self.build("gnu.so")
+        start = self.section_start(path, module.deb_dynsym.SECTION_GNU_HASH)
+        symoffset = struct.unpack_from("<I", path.read_bytes(), start + 4)[0]
+        damaged = self.write_at(path, start + 4, struct.pack("<I", symoffset + 1), "gnu-offset.so")
+        with self.assertRaisesRegex(ValueError, "GNU hash chains do not match"):
+            self.exports(damaged)
+
+    def test_a_host_library_exports_what_its_hash_reaches(self) -> None:
+        exported = self.exports(Path(module.ldconfig_cache()["libz.so.1"]))
+        self.assertIn("zlibVersion", exported)
 
 
 if __name__ == "__main__":

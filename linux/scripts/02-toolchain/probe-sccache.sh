@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sccache fails on a compiler it cannot identify, so check each compiles and caches; PROBE_STRICT=1 exits 1.
+# sccache fails on a compiler it cannot identify, so check each compiles through sccache; PROBE_STRICT=1 exits 1.
 set -uo pipefail
 
 STRICT="${PROBE_STRICT:-0}"
@@ -16,15 +16,34 @@ meh()  { printf '  \033[0;33mNOCACHE\033[0m %s\n' "$*"; }
 command -v sccache >/dev/null 2>&1 || { say "sccache not found — nothing to probe"; exit 0; }
 say "sccache: $(sccache --version 2>/dev/null || echo unknown)"
 
-_probe_cache_utils="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/compiler-cache-utils.sh"
-[ -f "${_probe_cache_utils}" ] || _probe_cache_utils=/opt/scripts/core/compiler-cache-utils.sh
+_probe_core="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core"
+[ -f "${_probe_core}/compiler-cache-utils.sh" ] || _probe_core=/opt/scripts/core
 # shellcheck source=linux/scripts/01-core/compiler-cache-utils.sh
-source "${_probe_cache_utils}" || exit 1
-unset _probe_cache_utils
+source "${_probe_core}/compiler-cache-utils.sh" || exit 1
 
 export SCCACHE_IDLE_TIMEOUT="${SCCACHE_IDLE_TIMEOUT:-0}"
-export SCCACHE_ERROR_LOG="${SCCACHE_ERROR_LOG:-/tmp/sccache-probe.log}"
-if ! compiler_cache_sccache_ready direct; then
+# The server's log goes in the user's state directory: a fixed /tmp name lets another uid pre-create it. No such directory, no named log.
+if [ -z "${SCCACHE_ERROR_LOG:-}" ]; then
+  if [ -n "${XDG_STATE_HOME:-}" ] || [ -n "${HOME:-}" ]; then
+    _probe_state="${XDG_STATE_HOME:-${HOME}/.local/state}/kataglyphis"
+    if mkdir -p "${_probe_state}" 2>/dev/null && [ -w "${_probe_state}" ]; then
+      export SCCACHE_ERROR_LOG="${_probe_state}/sccache-probe.log"
+    fi
+  fi
+fi
+# The S3 secret's file (a RUN's mount or the host's file) starts the server as the build does; without the helpers the probe stays direct.
+_probe_start=direct
+if [ -f "${_probe_core}/sccache-s3-level.sh" ] && [ -f "${_probe_core}/sccache-server-address.sh" ]; then
+  # shellcheck source=linux/scripts/01-core/sccache-server-address.sh
+  source "${_probe_core}/sccache-server-address.sh" || exit 1
+  # shellcheck source=linux/scripts/01-core/sccache-s3-level.sh
+  source "${_probe_core}/sccache-s3-level.sh" || exit 1
+  if [ -e "$(_sccache_s3_secret_file)" ]; then
+    sccache_configure_server_address || exit 1
+    _probe_start=hook
+  fi
+fi
+if ! compiler_cache_sccache_ready "${_probe_start}"; then
   say "sccache server does not answer — this alone would break every compile"
   exit 1
 fi
@@ -69,6 +88,22 @@ probe_one() {
   return 0
 }
 
+# The RUN form's S3 verdict; PROBE_STRICT=1 fails unless it starts with ok.
+_probe_s3_gate() {
+  local verdict
+  if [ "${_probe_start}" != hook ]; then
+    say "S3 level: not configured, disk only (the standard has both levels: docs/sccache-standard.md)"
+    return 0
+  fi
+  verdict="$(_sccache_s3_verdict)"
+  say "S3 level: ${verdict}"
+  if [ "${STRICT}" = "1" ] && [ "${verdict%% *}" != ok ]; then
+    say "the S3 level did not serve these compiles and PROBE_STRICT=1 — do not launch a full rebuild on this"
+    exit 1
+  fi
+  return 0
+}
+
 # Compilers to probe
 declare -a CCS=()
 if [ "$#" -gt 0 ]; then
@@ -85,7 +120,7 @@ else
   done
 fi
 
-[ "${#CCS[@]}" -gt 0 ] || { say "no compilers found to probe"; exit 0; }
+[ "${#CCS[@]}" -gt 0 ] || { say "no compilers found to probe"; _probe_s3_gate; exit 0; }
 
 say "probing ${#CCS[@]} compiler(s)"
 for cc in "${CCS[@]}"; do
@@ -100,8 +135,10 @@ for bdir in /opt/gcc-*/bin /usr/local/llvm-target/bin /usr/local/gcc-*/bin; do
   fi
 done
 
-say "result: ${pass} cached, ${nocache} compiled-but-uncached, ${fail} failed"
+# "Compile requests executed" also counts a miss: this names what sccache saw, not what it stored; the S3 verdict below is the storage proof.
+say "result: ${pass} compiled through sccache, ${nocache} not seen by sccache, ${fail} failed"
 sccache --show-stats 2>/dev/null | grep -E '^(Compile requests|Cache hits|Cache misses|Non-cacheable|Unsupported|Errors)' || true
+_probe_s3_gate
 
 if [ "${fail}" -gt 0 ] && [ "${STRICT}" = "1" ]; then
   say "FAILURES present and PROBE_STRICT=1 — do not launch a full rebuild on this"

@@ -173,7 +173,7 @@ _lint_gates_shared_config() {
   bash "${sync}" --repo-root "${_LINT_GATES_ROOT}" --check
 }
 
-# Consumer pins: only a consumer lane sees hand-copied pins drift. See docs/code-quality-tooling.md#the-two-that-stay-frozen-with-better-reasons
+# Consumer pins: only a consumer lane sees hand-copied pins drift. See docs/gate-history.md#the-two-that-stay-frozen-with-better-reasons
 _lint_gates_consumer_pins() {
   _lint_gates_hub docs/scripts/sync_versions.py || return 1
   _lint_gates_interpreter || return 1

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sync_versions.py --check ORs nine sub-checks, so each gets its own fixture; see docs/code-quality-tooling.md#the-two-that-stay-frozen-with-better-reasons
+# sync_versions.py --check ORs nine sub-checks, so each gets its own fixture; see docs/gate-history.md#the-two-that-stay-frozen-with-better-reasons
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh

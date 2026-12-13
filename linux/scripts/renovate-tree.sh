@@ -26,7 +26,7 @@ MANIFEST_SHAS=()
 
 # Is the tree clean enough to write?
 
-# Dirty or just the wrong git; `dirty`, never `all`. See docs/dependency-updates.md#the-nested-submodule-that-no-end-of-line-option-can-reach
+# Dirty or just the wrong git; `dirty`, never `all`. See docs/dependency-pins-and-lockfiles.md#the-nested-submodule-that-no-end-of-line-option-can-reach
 classify_one() {
   local dir="$1" pth="$2" label="$3"
   local -a lim=()
@@ -83,7 +83,7 @@ select_git_for_tree() {
 
 # Collateral guard: anything moved beyond the rollback's reach (BACKUP_PATHS + APPLY_PATHS) and not ignored.
 
-# status -uall sees created files; no --ignore-submodules, unlike classify_one. See docs/dependency-updates.md#the-same-flag-two-questions
+# status -uall sees created files; no --ignore-submodules, unlike classify_one. See docs/dependency-fleet-and-sources.md#the-same-flag-two-questions
 tree_status() {
   "${GIT_BIN}" -C "${GIT_TARGET}" status --porcelain=v1 -uall 2>/dev/null
 }
@@ -142,7 +142,7 @@ tree_hash_rows() {
   done
 }
 
-# Hashes too: ` M` before and after hides what a tool did. See docs/dependency-updates.md#how-a-change-is-seen
+# Hashes too: ` M` before and after hides what a tool did. See docs/dependency-fleet-and-sources.md#how-a-change-is-seen
 tree_snapshot() {
   TREE_BEFORE="$(mktemp)" || err "mktemp failed"
   TREE_BEFORE_PATHS="$(mktemp)" || err "mktemp failed"
@@ -184,7 +184,7 @@ tree_owned() {
   rl_has "$1" ${APPLY_PATHS[@]+"${APPLY_PATHS[@]}"}
 }
 
-# Must exist in HEAD: `git diff HEAD` calls a created file unchanged. See docs/dependency-updates.md#a-rewrite-that-is-only-line-endings
+# Must exist in HEAD: `git diff HEAD` calls a created file unchanged. See docs/dependency-fleet-and-sources.md#a-rewrite-that-is-only-line-endings
 tree_eol_only() {
   "${GIT_BIN}" -C "${GIT_TARGET}" cat-file -e "HEAD:$1" 2>/dev/null || return 1
   "${GIT_BIN}" -C "${GIT_TARGET}" diff --quiet --ignore-cr-at-eol HEAD -- "$1" 2>/dev/null
@@ -296,7 +296,7 @@ tree_scope_note() {
   note "could undo anything it found there."
 }
 
-# `checkout HEAD --`, never `checkout --`, which restores staged tool output. See docs/dependency-updates.md#putting-it-back-and-the-one-case-where-this-tool-must-not
+# `checkout HEAD --`, never `checkout --`, which restores staged tool output. See docs/dependency-fleet-and-sources.md#putting-it-back-and-the-one-case-where-this-tool-must-not
 restore_collateral_one() {
   local row pth verb
   row="$1"
@@ -407,7 +407,7 @@ restore_eol_rewrites() {
   undo_run "${#TREE_STUCK[@]} line-ending rewrite(s) could not be put back"
 }
 
-# Lock tools may rewrite an audited manifest. See docs/dependency-updates.md#the-manifest-across-the-lock-tools
+# Lock tools may rewrite an audited manifest. See docs/dependency-fleet-and-sources.md#the-manifest-across-the-lock-tools
 manifest_record_shas() {
   MANIFEST_SHAS=()
   local rel sha

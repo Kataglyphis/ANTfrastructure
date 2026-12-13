@@ -1,1 +1,1 @@
-# No declaration masks a command substitution; see docs/failure-modes.md#a-declaration-that-masks-its-commands-exit-status.
+# No declaration masks a command substitution; see docs/windows-failures.md#a-declaration-that-masks-its-commands-exit-status.

@@ -61,26 +61,29 @@ for suffix in '' /pkgconfig; do
   if [[ -z "$suffix" ]]; then fn=cross_target_python_libdir; else fn=cross_target_python_pkgconfig_dir; fi
   : > "$_work/order"
   actual=$("$fn" arm64 'second argument')
-  expected=$(printf '%s\n' -d "$_root/lib$suffix" "/usr/local/lib$suffix" "/usr/lib/fixture-linux-gnu$suffix" "/usr/lib$suffix")
+  expected=$(printf '%s\n' -d "$_root/lib$suffix" "host:/usr/local/lib$suffix" "/usr/lib/fixture-linux-gnu$suffix" "host:/usr/lib$suffix")
   t_assert_eq "$expected" "$actual"
   t_assert_eq $'root:arm64 second argument\ntriplet' "$(cat "$_work/order")"
   _root_failure=1 _triplet_failure=1
-  expected=$(printf '%s\n' -d '' "/usr/local/lib$suffix" "/usr/lib/$suffix" "/usr/lib$suffix")
+  expected=$(printf '%s\n' -d '' "host:/usr/local/lib$suffix" "/usr/lib/$suffix" "host:/usr/lib$suffix")
   t_assert_eq "$expected" "$("$fn" arm64)"
   _root_failure=0 _triplet_failure=0
 done
 
 t_case 'architecture headers keep every staged and system fallback in order'
 expected=$(printf '%s\n' -d "$_root/include/fixture-linux-gnu/python3.99" "$_root/include/python3.99" \
-  /usr/local/include/fixture-linux-gnu/python3.99 /usr/include/fixture-linux-gnu/python3.99 \
-  /usr/local/include/python3.99 /usr/include/python3.99)
+  host:/usr/local/include/fixture-linux-gnu/python3.99 /usr/include/fixture-linux-gnu/python3.99 \
+  host:/usr/local/include/python3.99 host:/usr/include/python3.99)
 t_assert_eq "$expected" "$(cross_target_python_arch_include_dir arm64)"
+_cross_target_python_lib_candidate_ok() { printf '%s\n' "$1" >> "$_work/lib-candidates"; return 1; }
 t_case 'shared-library candidates retain unversioned and versioned order at each location'
-expected=$(printf '%s\n' -f "$_root/lib/libpython3.99.so" "$_root/lib/libpython3.99.so.1.0" \
+: > "$_work/lib-candidates"
+t_assert_eq 1 "$(t_rc cross_target_python_library arm64)"
+expected=$(printf '%s\n' "$_root/lib/libpython3.99.so" "$_root/lib/libpython3.99.so.1.0" \
   /usr/local/lib/libpython3.99.so /usr/local/lib/libpython3.99.so.1.0 \
   /usr/lib/fixture-linux-gnu/libpython3.99.so /usr/lib/fixture-linux-gnu/libpython3.99.so.1.0 \
   /usr/lib/libpython3.99.so /usr/lib/libpython3.99.so.1.0)
-t_assert_eq "$expected" "$(cross_target_python_library arm64)"
+t_assert_eq "$expected" "$(cat "$_work/lib-candidates")"
 
 for fn in cross_target_python_arch_include_dir cross_target_python_library; do
   t_case "$fn retains context order, argument forwarding and local scope"
@@ -97,7 +100,7 @@ for fn in cross_target_python_arch_include_dir cross_target_python_library; do
 done
 
 _resolver_failure=6
-for fn in cross_target_python_libdir cross_target_python_pkgconfig_dir cross_target_python_arch_include_dir cross_target_python_library; do
+for fn in cross_target_python_libdir cross_target_python_pkgconfig_dir cross_target_python_arch_include_dir; do
   t_case "$fn preserves resolver failure"
   t_assert_eq 6 "$(t_rc "$fn" arm64)"
 done

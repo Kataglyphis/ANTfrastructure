@@ -141,10 +141,8 @@ declare -A CROSS_STAGE_PIN_VARNAME_MAP=(
 declare -A CROSS_STAGE_ARCHES=(
   [flutter]="riscv64"
 )
-# Per-arch parent edges; riscv64 puts flutter under media, amd64 and arm64 keep sdk.
-declare -A CROSS_STAGE_PARENT_ARCH_MAP=(
-  [riscv64/media]="flutter"
-)
+# Per-arch parent edges: none. Every arch keeps sdk as media's parent; flutter stands beside media on riscv64.
+declare -A CROSS_STAGE_PARENT_ARCH_MAP=()
 # The variant's gpu stage: its Dockerfile, its edges, its pin.
 case "${CROSS_GPU_VARIANT}" in
   nvidia) CROSS_STAGE_DOCKERFILE[gpu]="linux/Dockerfile.nvidia" ;;

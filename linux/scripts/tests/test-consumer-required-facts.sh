@@ -88,7 +88,7 @@ jdk|first-duplicate|ENV java-home /jdk/my %s home\nFACT java-on-path no\nFACT ja
 jdk|empty-first-duplicate|ENV java-home /jdk/my %s home\nFACT java-on-path \nFACT java-on-path yes\nFACT javac yes|NOFACT @ROW@ no FACT java-on-path / FACT javac line|jdk
 android|missing-off|ENV android-home /sdk %s home\nDIR android-platform-tools yes\nFACT android-path yes|NOFACT @ROW@ no FACT android-payload-off line|off-missing
 android|empty-off-first|FACT android-payload-off \nFACT android-payload-off yes\nENV android-home /sdk %s home|NOFACT @ROW@ no FACT android-payload-off line|off-missing
-android|off-empty-env|FACT android-payload-off yes|SKIP @ROW@ the android payload is off for this image (/opt/android/.android-payload-off)|off-yes
+android|off-empty-env|FACT android-payload-off yes|SKIP @ROW@ the Android stack is not in this image: :latest-android carries it (CON342)|off-yes
 android|off-home|FACT android-payload-off yes\nENV android-home /sdk %s home|BAD @ROW@ ANDROID_HOME=/sdk %s home / ANDROID_SDK_ROOT=<unset> while /opt/android/.android-payload-off says the image ships no SDK|off-yes
 android|off-root|FACT android-payload-off yes\nENV android-sdk-root /sdk root|BAD @ROW@ ANDROID_HOME=<unset> / ANDROID_SDK_ROOT=/sdk root while /opt/android/.android-payload-off says the image ships no SDK|off-yes
 android|off-both|FACT android-payload-off yes\nENV android-home /sdk %s home\nENV android-sdk-root /sdk root|BAD @ROW@ ANDROID_HOME=/sdk %s home / ANDROID_SDK_ROOT=/sdk root while /opt/android/.android-payload-off says the image ships no SDK|off-yes

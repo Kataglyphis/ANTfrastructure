@@ -36,7 +36,7 @@ ENV BUILD_MODE=${BUILD_MODE} \
     BUILDPLATFORM=${BUILDPLATFORM} \
     VULKAN_VERSION=${VULKAN_VERSION} \
     LLVM_RELEASE=${LLVM_RELEASE}
-# Via profile.d, not ENV, so riscv64 (no Flutter) does not advertise a missing SDK.
+# Via profile.d, not ENV, so a stage with no SDK (riscv64's sdk stage) does not put a missing one on PATH.
 LABEL kataglyphis.step=flutter-path
 RUN if [ "${TARGET_ARCH:-${TARGETARCH:-amd64}}" != "riscv64" ]; then \
       echo 'export PATH="/opt/flutter/bin:${PATH}"' >> /etc/profile.d/flutter.sh && \

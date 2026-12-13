@@ -61,6 +61,44 @@ a path or a named file the checkout lacks fails the build. Linux runs the rows t
 `New-PythonAppBundle.ps1` (`PythonApp.BundleLockData.Tests.ps1`).
 An app that runs GStreamer adds a `gstreamer` block (Linux; [below](#gstreamer)).
 
+An app that opens a Flet window adds `"flet_client": true` (Linux). The builder copies the
+image's desktop client ([consumer contract](consumer-image-contract.md#flets-desktop-and-web-client))
+from `$FLET_VIEW_PATH` to `flet-client/linux/`. Every launcher sets `FLET_VIEW_PATH` to that copy,
+and overrides a caller's value.
+
+The bundle does not rely on flet_desktop's own lookup, which unpacks an archive into `~/.flet/client`.
+flet_desktop still checks `<cwd>/build/linux` before `FLET_VIEW_PATH`. The bundle does not change that.
+
+The loader wraps the client beside its `data/`. The ELF closure walks the client too, so the
+libraries it needs join `runtime/lib`.
+
+The value must be `true` or `false`. With `true`, an unset `FLET_VIEW_PATH`, one without a
+`flet` executable, or licence texts that do not verify fails before the bundle is reset.
+
+The client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
+Flutter's `NOTICES.Z` (the pub packages' and the engine's notices) and `notices.tsv`. The manifest
+holds each text's sha256. The image writes them. The builder checks each text against its row before
+the reset and again after the copy. See [third-party-licenses.md](third-party-licenses.md).
+
+Windows refuses `"flet_client": true` before the reset. Its bundle does not carry the client.
+
+GTK 3 is a NEEDED library of the client. The ELF closure copies it and the libraries it needs into
+`runtime/lib`. The walk copies no dlopen'd module, because no NEEDED entry names one.
+
+`gtk-runtime.py` adds two things. It stages the licence texts that each copied library's copyright names (LGPL,
+GPL, the GCC Runtime Library Exception) under `licenses/gtk-runtime/`. The build re-hashes the `notices.tsv` beside them. It compiles the four
+`org.gtk.Settings.*` schemas into `runtime/share/glib-2.0/schemas`. The launcher sets
+`GSETTINGS_SCHEMA_DIR` to that directory.
+
+libsecret-1.so.0 travels too, beside the GTK libraries. No bundled ELF NEEDs it, so the builder copies it before the ELF closure.
+The closure then adds what it needs: libgcrypt and libgpg-error. The builder adds its row to the copies list after the closure,
+so `gtk-runtime.py` stages its LGPL text. The launchers set no library path for it, as they set none for the GTK libraries.
+A program that loads it by name finds the copy only through the bundled loader.
+
+The gdk-pixbuf loaders are not bundled. gdk-pixbuf 2.44 decodes PNG and JPEG in glycin loaders at
+absolute paths. The build host has no `gdk-pixbuf-query-loaders`, so no `loaders.cache` can be
+generated. The client decodes images only through the target's own gdk-pixbuf.
+
 What the app itself must do:
 
 - **Find its data through `data_env`.** Each launcher sets that variable to `<bundle>/<data_dir>`,
@@ -330,7 +368,7 @@ directory on `PATH`. Then it rewrites the loader config:
 | bundle | `LOADER_DIR\bin`, with the closure copied there (54 DLLs), then `..\onnxruntime\capi` | the bundle must not name image paths, and must carry one chain ORT |
 | CI venv (`-ReferenceImage`) | the image dirs the closure came from: OpenCV's `bin`, `onnxruntime-source\bin`, `ffmpeg\bin` | nothing to copy; the venv lives inside the image |
 
-`config-3.14.py` points at the copied `.pyd` through `LOADER_DIR` in both cases. Linux keeps
+`config-3.15.py` points at the copied `.pyd` through `LOADER_DIR` in both cases. Linux keeps
 PyPI's opencv-python, which works there.
 
 In a bundle the walk searches the bundle's own `onnxruntime\capi` first (`-SharedDirectory`).
@@ -478,6 +516,10 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     the proof because they could hide startup files from the scan. Otherwise it conservatively
     discovers the host library's package, or fails if it has no owner. Passive `.pth` paths
     are accepted. For minimum package versions see below.
+  - An app launcher passes only in the shape that `entry_launcher` in `python-app-bundle.sh`
+    writes. After the data export come the GStreamer block and the Flet block. An absent block
+    is one blank line. `exec` comes last. `test-python-app-launchers.sh` checks every variant the
+    builder writes. A new launcher line then fails that test, not every bundle's proof.
   - GPU library-path assumptions also require generated external-path wrappers for all detected
     runnable ELF executables. An unwrapped standalone executable disables that assumption and
     the scanner retains host requirements or fails on unowned libraries. Wrapper coverage
@@ -486,6 +528,14 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     rather than assuming the candidate wins. A proven Python preload is already mapped; a proven
     GPU launcher path precedes RUNPATH, but an ELF's legacy RPATH precedes that environment path.
     This check does not resolve inherited RPATH or establish the owner of every external path.
+  - A host soname the process maps at startup also satisfies a later importer's copy of it. That is because the
+    loader matches a loaded SONAME whatever RUNPATH the importer searches (`test_loader_binds_a_plugin_to_the_copy_already_mapped`).
+    The startup set is the host needs of the bundle's executables and preloaded libraries, then each host
+    library's own needs. A non-executable bundled importer's copy of such a soname does not count, so its
+    host package is declared. The owner `libc6` is excluded because a bundled glibc is mapped first.
+    An unowned copy the bundle preloads is its own runtime, so no package is declared for it once the preload startup is proven.
+    This ignores load order, which can only retain a package the bundle does not need. It does not model
+    a host library that code loads by name with `dlopen`.
   - <a id="versioned-host-dependencies"></a>**Versioned host dependencies.** A host package gets
     `(>= N)` from the ELF version nodes that importers bound to the host need, such as
     `GLIBCXX_3.4.32` → `libstdc++6 (>= 13.1)`. `python_app_deb_symbols.py` reads N from the package's
@@ -502,6 +552,10 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     the soname. A versioned symbol with no line keeps its node's minimum. Weak references set no
     bound. A bundled library earlier in the loader's scope is not modelled, which can only raise a
     bound.
+    A host library's exports are only those its own hash table reaches. The GNU or SysV table must
+    cover exactly the dynamic symbols, and each defined export must be found by the loader's lookup
+    (bloom filter, bucket, chain). A damaged table fails the scan rather than adding an unreachable
+    export (`python_app_deb_dynsym.py`, `test-python-deb-symbols.py`).
   - `Maintainer` comes from `app.json`'s `maintainer`. Without one it is
     `<publisher> <noreply@invalid>`, which says plainly that no address was given.
 - **AppImage:** `AppRun` starts `gui_script`. Started through a symlink named after another
@@ -614,7 +668,7 @@ Rules for the app bundles, DEBs, AppImages and the licence texts they ship. Each
 - Optional AMD provenance paths stay outside the exact license tree and bind the original image text. Preserve old callers, refusal before overwrite and raw copy failures.
 - Its AMD plugin staging/proof APIs also require `ort-runtime-bundle.sh`. Preserve image-identical module bytes, full original license trees and in-tree-provider refusal.
 - Linux GPU app bundles require the image's provider in the self-test's available list and a relocatable ELF scan. Packaging retains that requirement, and a separate GPU-host test must require the active provider before distribution.
-- Python DEB dependency discovery must prove isolated launcher and sitecustomize startup before omitting preloaded site-package libraries. Executable `.pth` lines invalidate that proof.
+- Python DEB dependency discovery must prove isolated launcher and sitecustomize startup before omitting preloaded site-package libraries or an unowned preloaded runtime library. Executable `.pth` lines invalidate that proof.
 - GPU DEB library-path and Python preload assumptions require generated wrappers for detected runnable ELFs. The BACKLOG item on versioned DEB host-library dependencies records the remaining limits of these assumptions.
 - Python DEB ELF dynamic entries, strings and version-needs records must match the loader's file-backed segments, including split segments. Reject ambiguous mappings and section-only mutations.
 - Python DEB discovery must not treat a bundled dependency as resolved when its ELF class, byte order or machine differs from its importer. Host scope and ABI-version limits remain open in the BACKLOG item on versioned DEB host-library dependencies.

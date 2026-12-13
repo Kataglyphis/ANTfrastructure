@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read docs/dependency-updates.md#before-you-change-the-script before changing this driver.
 
-# Callers branch on exit status; see docs/dependency-updates.md#what-a-caller-branches-on.
+# Callers branch on exit status; see docs/dependency-rewrite-driver.md#what-a-caller-branches-on.
 set -uo pipefail
 
 _renovate_usage() {
@@ -28,7 +28,7 @@ _renovate_usage() {
 #      update was NOT applied; a human applies those
 #   130/143/129/141  SIGINT / SIGTERM / SIGHUP / SIGPIPE, undone first (on_signal)
 # What each code promises about the tree:
-# docs/dependency-updates.md#what-a-caller-branches-on
+# docs/dependency-rewrite-driver.md#what-a-caller-branches-on
 HELP
 }
 
@@ -186,6 +186,7 @@ bootstrap_cache_unlock() { exec {BOOTSTRAP_LOCK_FD}>&-; }
 
 # shellcheck source=renovate-node.sh
 . "$(dirname "${BASH_SOURCE[0]}")/renovate-node.sh" || err "cannot load renovate-node.sh beside me"
+. "$(dirname "${BASH_SOURCE[0]}")/renovate-lockmaint.sh" || err "cannot load renovate-lockmaint.sh beside me"
 
 install_renovate_stage() {
   local stage="$1"
@@ -456,7 +457,7 @@ pin_sweep_tool() {
   printf '%s\n' "${TARGET}/docs/scripts/bump_versions.py"
 }
 
-# An approval names versions.env pins, so a run without the sweep would drop it silently. docs/dependency-updates.md#owner-decided-pins
+# An approval names versions.env pins, so a run without the sweep would drop it silently. docs/dependency-pins-and-lockfiles.md#owner-decided-pins
 check_approve_target() {
   [ -n "${APPROVE}" ] || return 0
   pin_sweep_tool >/dev/null || err "--approve ${APPROVE}: only the versions.env sweep moves an approved pin, and this run has none (--no-bump, or no docs/scripts/bump_versions.py)"
@@ -470,7 +471,7 @@ report_pin_sweep() {
   "${PY_BIN}" "${tool}" --check ${APPROVE:+--approve "${APPROVE}"} || err "the versions.env sweep could not check every key (above); nothing is reported as current"
 }
 
-# Names what this call cannot move, so a hand-moved pin beside a Renovate-moved one is seen. docs/dependency-updates.md#what-one-call-does-not-move
+# Names what this call cannot move, so a hand-moved pin beside a Renovate-moved one is seen. docs/dependency-pins-and-lockfiles.md#what-one-call-does-not-move
 report_pin_coverage() {
   local tool
   tool="$(pin_sweep_tool)" || return 0
@@ -484,18 +485,52 @@ report_pin_coverage() {
 }
 
 # After run_apply, outside its rollback: a failed sweep leaves the Renovate half applied and exits 2, as a refused update does.
+flet_lock_tool() {
+  [ -f "${TARGET}/docs/scripts/flet_lock.py" ] || return 1
+  printf '%s\n' "${TARGET}/docs/scripts/flet_lock.py"
+}
+# The Flet lock follows FLET_BUILD_VERSION: report names a stale lock, apply re-locks it with the pinned uv (CON305).
+report_flet_lock() {
+  local tool
+  tool="$(flet_lock_tool)" || return 0
+  note ""
+  note "flet-build.requirements.txt against FLET_BUILD_VERSION (flet_lock.py --check):"
+  "${PY_BIN}" "${tool}" --check || note "the Flet lock is stale; apply re-locks it with the pinned uv"
+}
+# One skeleton for both sweeps, so their dry-run and refusal contract cannot drift apart.
+_apply_step() {
+  local dry="$1" header="$2" failed="$3"
+  shift 3
+  [ "${DRY_RUN}" = 0 ] || { note ""; note "${dry}"; return 0; }
+  note ""
+  note "${header}"
+  if "$@"; then
+    return 0
+  fi
+  note "${failed}"
+  EXIT_CODE=${EXIT_REFUSED}
+  return 0
+}
+_flet_lock_write() { "${PY_BIN}" "$1" --write --uv uv; }
+apply_flet_lock() {
+  local tool
+  tool="$(flet_lock_tool)" || return 0
+  _apply_step "dry run: flet_lock.py --write would follow" \
+    "flet-build.requirements.txt (flet_lock.py --write, uv pinned by FLET_LOCK_UV_VERSION):" \
+    "the Flet lock was not re-locked (above); Renovate's updates stay applied" \
+    _flet_lock_write "${tool}"
+}
+_pin_sweep_write() {
+  "${PY_BIN}" "$1" --write ${APPROVE:+--approve "${APPROVE}"} || return $?
+  "${PY_BIN}" "${TARGET}/docs/scripts/sync_versions.py" --write
+}
 apply_pin_sweep() {
   local tool
   tool="$(pin_sweep_tool)" || return 0
-  [ "${DRY_RUN}" = 0 ] || { note ""; note "dry run: bump_versions.py --write and sync_versions.py --write would follow"; return 0; }
-  note ""
-  note "versions.env sweep (bump_versions.py --write, then sync_versions.py --write):"
-  if "${PY_BIN}" "${tool}" --write ${APPROVE:+--approve "${APPROVE}"} && "${PY_BIN}" "${TARGET}/docs/scripts/sync_versions.py" --write; then
-    return 0
-  fi
-  note "the versions.env sweep did not complete (above); Renovate's updates stay applied"
-  EXIT_CODE=${EXIT_REFUSED}
-  return 0
+  _apply_step "dry run: bump_versions.py --write and sync_versions.py --write would follow" \
+    "versions.env sweep (bump_versions.py --write, then sync_versions.py --write):" \
+    "the versions.env sweep did not complete (above); Renovate's updates stay applied" \
+    _pin_sweep_write "${tool}"
 }
 
 # A skipped dep is never "behind", so without this list an unreadable pin (ROCm's 10.0 under semver) reads as up to date.
@@ -523,61 +558,6 @@ report_skipped() {
   if [ -n "${design}" ]; then note "skipped by design (nothing to look up): ${design}"; fi
   [ "${k}" -eq 0 ] || err "Renovate left ${k} dependency(ies) unchecked; refusing a complete-result verdict"
   return 0
-}
-
-# Renovate builds lockFileMaintenance and never reports it under --platform=local. See docs/dependency-updates.md#lock-file-maintenance
-MAINT_TSV=""; MAINT_JOBS=(); MAINT_ROWS=(); MAINT_SKIP=(); MAINT_SEEN=()
-plan_lock_maintenance() {
-  local mgr file amb
-  local -a saved=(${LOCK_JOBS[@]+"${LOCK_JOBS[@]}"})
-  # An injected report without a config (the offline report) has no setting to read.
-  [ -n "${INJECTED_CONFIG}" ] || [ -s "${RUN_LOG}" ] || return 0
-  resolve_repo_config
-  MAINT_TSV="$(mktemp)" || err "mktemp failed"
-  rl_py lockmaint "${REPORT_JSON}" "${REPO_CFG}" > "${MAINT_TSV}" \
-    || err "could not read lockFileMaintenance out of the resolved config (above)"
-  # The same walk as every lock job, over candidate jobs; run_apply appends the kept ones.
-  LOCK_JOBS=()
-  while IFS=$'\t' read -r mgr file; do
-    if [ -n "${file}" ]; then LOCK_JOBS+=("${mgr}|${file}|${LOCK_ALL}|${LOCK_ALL}"); fi
-  done < "${MAINT_TSV}"
-  for_each_lock maint_plan_one
-  for amb in ${LOCK_AMBIGUOUS[@]+"${LOCK_AMBIGUOUS[@]}"}; do
-    MAINT_SKIP+=("${amb}, so which tool owns it is not knowable")
-  done
-  LOCK_JOBS=(${saved[@]+"${saved[@]}"})
-}
-
-# The for_each_lock callback: one job per lock, since workspace members share the root lock.
-maint_plan_one() {
-  local cmd behind=""
-  rl_has "$4" ${MAINT_SEEN[@]+"${MAINT_SEEN[@]}"} && return 0
-  MAINT_SEEN+=("$4")
-  cmd="$(maint_argv "$1" | tr '\n' ' ')"
-  if [ -z "${cmd}" ]; then
-    MAINT_SKIP+=("$4  ($1: no lock file maintenance command known here; refresh it by hand)")
-    return 0
-  fi
-  MAINT_JOBS+=("${LOCK_JOB_NOW}")
-  # Report only: --apply runs the upgrade itself, and a dry run there would only slow it.
-  if [ "${MODE}" = report ]; then
-    behind="  ($(maint_behind "$1" "${TARGET}/$3" "${4##*/}"))"
-  fi
-  MAINT_ROWS+=("$(printf '%-34s %s%s' "$4" "${cmd% }" "${behind}")")
-}
-
-report_lock_maintenance() {
-  plan_lock_maintenance
-  if [ "${#MAINT_ROWS[@]}" -gt 0 ]; then
-    note ""
-    note "LOCK FILE MAINTENANCE - on in the resolved config. Renovate never reports"
-    note "it here, so no row above shows how far these locks are behind; the count"
-    note "is each tool's own dry run, which writes no lock. --apply moves every"
-    note "entry to the newest release its manifest allows:"
-    printf '  %s\n' "${MAINT_ROWS[@]}"
-  fi
-  note_listing "NOT CARRIED - under lock file maintenance, but with no command here:" \
-    -- ${MAINT_SKIP[@]+"${MAINT_SKIP[@]}"} || true
 }
 
 # Globals: bash cannot return a list, and a $() round-trip would re-run the classification.
@@ -776,8 +756,8 @@ detect_managers
 run_renovate
 scan_default_submodules
 case "${MODE}" in
-  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_pin_coverage ;;
-  apply)  run_report; report_default_submodules; report_lock_maintenance; run_apply; apply_pin_sweep; report_pin_coverage ;;
+  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;
+  apply)  run_report; report_default_submodules; report_lock_maintenance; run_apply; apply_pin_sweep; apply_flet_lock; report_pin_coverage ;;
   *)      err "unreachable mode ${MODE}" ;;
 esac
 # Explicit: the status of that case's last command is no contract.

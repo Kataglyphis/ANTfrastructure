@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exit codes too, so advisory and hard sections cannot swap. See docs/code-quality-tooling.md#version-arg-consistency-arg-consistency
+# Exit codes too, so advisory and hard sections cannot swap. See docs/gate-history.md#version-arg-consistency-arg-consistency
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

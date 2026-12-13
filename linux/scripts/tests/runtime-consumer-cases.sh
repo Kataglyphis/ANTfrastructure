@@ -204,32 +204,37 @@ t_case "the android row asserts exactly the two PATH entries Dockerfile.package 
 t_assert_contains "$(_cc_android yes yes)" "OK android-home" \
   "platform-tools + cmdline-tools/latest/bin is the whole claim -- build-tools and the NDK are deliberately off PATH"
 
-# The riscv64 /opt/flutter is empty: .dart_tool is absent (exempt) but ownership still holds.
-t_case "the riscv64 flutter rows: dart-tool is exempt, flutter-owner is ASSERTED"
+# The riscv64 flutter stage creates .dart_tool owned by the runtime uid, so the row is checked, not exempt.
+t_case "the riscv64 flutter rows: dart-tool is checked, flutter-owner is ASSERTED"
 _CC_RV="$(_cc_verdicts 'WRITE ccache-dir yes
 ENV ccache-dir /var/cache/ccache
-WRITE dart-tool no
+WRITE dart-tool yes
 ENV dart-tool /opt/flutter/packages/flutter_tools/.dart_tool
-FACT flutter-sdk no
+FACT flutter-sdk yes
 FACT flutter-foreign 0
 CCPROBE_DONE' riscv64)"
-t_assert_contains "${_CC_RV}" "EXEMPT dart-tool" "upstream ships no riscv64 Flutter SDK"
+t_assert_contains "${_CC_RV}" "OK dart-tool" "the stage's writable .dart_tool passes the row"
 t_assert_contains "${_CC_RV}" "OK flutter-owner" \
-  "an empty tree owned by the runtime uid is the row PASSING, not a row to skip"
-t_assert_eq 0 "$(printf '%s\n' "${_CC_RV}" | grep -c '^BAD dart-tool')" \
-  "the unwritable .dart_tool of an EMPTY riscv64 tree is not a defect"
+  "an SDK owned by the runtime uid is the row PASSING, not a row to skip"
+t_assert_eq 0 "$(printf '%s\n' "${_CC_RV}" | grep -c '^EXEMPT dart-tool')" \
+  "no riscv64 exemption hides the dart-tool row"
+t_assert_eq 1 "$(_cc_verdicts 'WRITE dart-tool no
+ENV dart-tool /opt/flutter/packages/flutter_tools/.dart_tool
+FACT flutter-sdk yes
+CCPROBE_DONE' riscv64 dart-tool | grep -c '^BAD dart-tool')" \
+  "an absent riscv64 .dart_tool is a defect: flutter pub get dies without it"
 
 t_case "a root-owned riscv64 /opt/flutter is now a DEFECT there too"
-# The dart-tool exemption must not hide root-owned paths.
+# A root-owned riscv64 SDK is a defect whatever the dart-tool row says.
 t_assert_contains "$(_cc_verdicts 'FACT flutter-sdk no
 FACT flutter-foreign 37
 FACT flutter-foreign-examples /opt/flutter/bin
 CCPROBE_DONE' riscv64 flutter-owner)" "BAD flutter-owner 37 path(s)" \
   "the ownership row must be able to go red on every arch"
 
-t_case "the exemption fails the day a riscv64 Flutter SDK appears"
-t_assert_contains "$(_cc_verdicts 'FACT flutter-sdk yes
-CCPROBE_DONE' riscv64 dart-tool)" "STALE dart-tool FACT flutter-sdk says it IS present on riscv64" \
+t_case "the exemption fails the day a riscv64 ESP32 toolchain appears"
+t_assert_contains "$(_cc_verdicts 'FACT esp32-present yes
+CCPROBE_DONE' riscv64 esp32)" "STALE esp32 FACT esp32-present says it IS present on riscv64" \
   "a table that cannot rot: the arm names itself for deletion"
 
 t_case "each exemption is re-checked by its OWN fact, not by another row's"
@@ -669,12 +674,14 @@ t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/hello=yes/hello=no}" amd64 esp32)"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/idf=5.5.6/idf=5.4.2}" amd64 esp32)" "BAD esp32" "ESP-IDF off its pin"
 t_assert_contains "$(_cc_tool 'FACT other yes' arm64 libsecret)" "NOFACT libsecret no FACT libsecret line"
 
-t_case "riscv64 exempts playwright, flet-client and esp32, arm64 and riscv64 exempt mingw and flet-build, each re-checked"
-for _c in riscv64:playwright riscv64:flet-client riscv64:esp32 arm64:mingw riscv64:mingw arm64:flet-build riscv64:flet-build; do
+t_case "riscv64 exempts playwright and esp32, arm64 and riscv64 exempt mingw and flet-build, each re-checked"
+for _c in riscv64:playwright riscv64:esp32 arm64:mingw riscv64:mingw arm64:flet-build riscv64:flet-build; do
   _row="${_c#*:}"
   t_assert_contains "$(_cc_tool "FACT ${_row}-present no" "${_c%%:*}" "${_row}")" "EXEMPT ${_row}" "${_c}"
   t_assert_contains "$(_cc_tool "FACT ${_row}-present yes" "${_c%%:*}" "${_row}")" "STALE ${_row}" "${_c}: present again"
 done
+t_case "riscv64 has no flet-client exemption: a missing client is read, not waived"
+t_assert_contains "$(_cc_tool "FACT flet-client none" riscv64 flet-client)" "BAD flet-client" "riscv64 reads its flet-client row"
 for _a in amd64 arm64 riscv64; do
   t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc-present yes/slangc-present no}" "${_a}" slangc)" "OK slangc" \
     "${_a} has no exemption: its row reads the slangc fact itself"

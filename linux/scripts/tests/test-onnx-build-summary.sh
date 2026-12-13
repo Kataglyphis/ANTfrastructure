@@ -100,7 +100,7 @@ for _s in 30-build-native.sh 30-build-native-nvidia.sh; do
 done
 
 
-# CUDA lanes keep the image's own GCC; see docs/failure-modes.md#nvcc-rejects-the-images-gcc-16
+# CUDA lanes keep the image's own GCC; see docs/linux-cross-failures.md#nvcc-rejects-the-images-gcc-16
 t_case "no CUDA lane pins a host compiler other than the image's own"
 _DF_MEDIA="${TESTS_DIR}/../../Dockerfile.media"
 t_assert_eq "0" "$(sed 's/#.*$//' "${_DF_MEDIA}" | grep -cE 'CUDAHOSTCXX|CUDAHOSTCC' || true)" \

@@ -67,7 +67,7 @@ class SudoPolicyClosureTests(unittest.TestCase):
 
     def test_toolchain_readonly_bindings(self: "SudoPolicyClosureTests") -> None:
         selected = runs("Dockerfile.toolchain", "linux/scripts/01-core/common.sh")
-        self.assertEqual(2, len(selected))
+        self.assertEqual(3, len(selected))
         for recipe in selected:
             self.assertIn(
                 "source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro ",

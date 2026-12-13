@@ -2,7 +2,7 @@
 # Two-way: a row whose file stops carrying that bare pointer -- because it gained an
 # anchor, or moved -- is STALE and the line goes. The key is <file>\t<page>, never a
 # line number.
-# docs/code-quality-tooling.md#header-pointers-must-name-a-section
+# docs/readme-and-docs-gates.md#header-pointers-must-name-a-section
 
 # The page IS the subject. Naming it names the section: these pages exist for exactly
 # the one file that points at them, so an anchor would add a second name for the same

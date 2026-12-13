@@ -16,7 +16,7 @@ The preceding history is in [the 2026-11-04 archive](changelog-archive-2026-11-0
   triplet, but the cross-built GStreamer installs into `lib/` with no triplet directory. The link now lands in
   `lib/multiarch/gstreamer-1.0`, the directory `GST_PLUGIN_PATH` names on every arch
   (`deepstream.plugin-dir-multiarch-link`,
-  [failure-modes.md](failure-modes.md#no-gstreamer-plugin-directory-at-optgstreamerlibaarch64-linux-gnugstreamer-10)).
+  [failure-modes.md](linux-cross-failures.md#no-gstreamer-plugin-directory-at-optgstreamerlibaarch64-linux-gnugstreamer-10)).
 
 ## 2026-11-05 — Cerbero's curl gets a stall timeout
 
@@ -24,7 +24,7 @@ The preceding history is in [the 2026-11-04 archive](changelog-archive-2026-11-0
   cerbero's curl, which has a connect timeout but no stall timeout, waited on the open socket. The fetch retry now
   arms `speed-time = 60` / `speed-limit = 1024` through a `.curlrc` under `CERBERO_HOME` (`CURL_HOME`), so a stalled
   transfer fails and cerbero's retry and mirror take over (`lib.cerbero-curl-stall-timeout`,
-  [failure-modes.md](failure-modes.md#cerbero-a-fetch-hangs-for-hours-on-a-stalled-mirror)).
+  [failure-modes.md](linux-cross-failures.md#cerbero-a-fetch-hangs-for-hours-on-a-stalled-mirror)).
 
 ## 2026-11-05 — The DeepStream build hits sccache
 
@@ -48,7 +48,7 @@ The preceding history is in [the 2026-11-04 archive](changelog-archive-2026-11-0
   100 GiB for the first time, and the bucket kept growing on the disk it shares with Nextcloud. `awk` now reads to the
   end. The live server carries the fix and cut the bucket from 104.0 to 90.1 GiB. `test-sccache-evict.sh` runs the
   script's real text against stubs, and `lib.sccache-evict-reads-whole-list` proves it
-  ([failure-modes.md](failure-modes.md#sccache-evictservice-fails-with-sort-write-failed-standard-output-broken-pipe)).
+  ([failure-modes.md](linux-cross-failures.md#sccache-evictservice-fails-with-sort-write-failed-standard-output-broken-pipe)).
 ## 2026-11-05 — The SBSA DeepStream build finds the target's multiarch headers
 
 - The first arm64 media builds of the nvidia chain (CON42 phase 7) died in civetweb on `zconf.h`: the cross GCC's
@@ -63,7 +63,7 @@ The preceding history is in [the 2026-11-04 archive](changelog-archive-2026-11-0
   (`deepstream.dsexample-literal-gcc-patched`), `libgstnvdsseimeta.so.1.0.0` is the fourth staged SBSA copy
   (nvmultistream2 links it; no arm64 `.deb` ships it; the SBSA container's Tegra dir does), and
   `deepstream.cross-multiarch-headers` proves the include pair
-  ([failure-modes.md](failure-modes.md#zconfh-no-such-file-or-directory-in-civetweb-under-the-sbsa-deepstream-build)).
+  ([failure-modes.md](linux-cross-failures.md#zconfh-no-such-file-or-directory-in-civetweb-under-the-sbsa-deepstream-build)).
 
 ## 2026-11-05 — The ARM SDK pins move with the Renovate call; QNN on arm64 needs no staged zip
 
@@ -97,7 +97,7 @@ The preceding history is in [the 2026-11-04 archive](changelog-archive-2026-11-0
   BuildKit's cache key ignores a cache mount's id (the re-keyed repo RUN stayed `CACHED`, the new mount was
   empty), `install-cuda-stack.sh` refreshes the lists before its first install. `test-cuda-cross-sbsa.sh`
   refuses both regressions; `cuda-stack.apt-lists-keyed-by-target` and `cuda-stack.installer-refreshes-apt-lists` prove it
-  ([failure-modes.md](failure-modes.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install)).
+  ([failure-modes.md](linux-cross-failures.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install)).
   The default chain (three arches) and the rocm chain passed in the same sequence.
 - The push before it (8dcc7d6f) left `develop` red (issue 227): `GENAI_TINY_MODEL_PY` is registered as the
   in-container name of the tiny-model source, not an operator knob; the two in-container command generators

@@ -43,13 +43,13 @@ printf '{ "name": "FixtureApp" }\n' > "${WS}/packaging/app.json"
 printf '#!/usr/bin/env bash\ncase "$1" in -m) printf "%%s\\n" "${FAKE_ARCH}";; *) : ;; esac\n' > "${BIN}/uname"
 printf '#!/usr/bin/env bash\n: \n' > "${BIN}/apt-get"
 printf '#!/usr/bin/env bash\ncase "$*" in show*) exit 2 ;; *) : ;; esac\n' > "${BIN}/auditwheel"
-printf '#!/usr/bin/env bash\nprintf "uv CC=%%s SUFFIX=%%s PLAT=%%s CFLAGS=%%s\\n" "${CC:-}" "${SETUPTOOLS_EXT_SUFFIX:-}" "${_PYTHON_HOST_PLATFORM:-}" "${CFLAGS:-}" >> "${CALLS}"\n: \n' > "${BIN}/uv"
+printf '#!/usr/bin/env bash\nprintf "uv CC=%%s SUFFIX=%%s PLAT=%%s CFLAGS=%%s CARGO=%%s\\n" "${CC:-}" "${SETUPTOOLS_EXT_SUFFIX:-}" "${_PYTHON_HOST_PLATFORM:-}" "${CFLAGS:-}" "${CARGO_BUILD_TARGET:-}" >> "${CALLS}"\n: \n' > "${BIN}/uv"
 printf '#!/usr/bin/env bash\n: \n' > "${BIN}/patchelf"
 chmod +x "${BIN}/uname" "${BIN}/apt-get" "${BIN}/auditwheel" "${BIN}/uv" "${BIN}/patchelf"
 # The cross path's wheel builder: the venv's python, with _PYTHON_HOST_PLATFORM set only on that command.
 for venv in .venv_packaging_sources .venv_packaging_binaries; do
   mkdir -p "${WS}/${venv}/bin"
-  printf '#!/usr/bin/env bash\nprintf "wheel CC=%%s SUFFIX=%%s PLAT=%%s CFLAGS=%%s LDSHARED=%%s\\n" "${CC:-}" "${SETUPTOOLS_EXT_SUFFIX:-}" "${_PYTHON_HOST_PLATFORM:-}" "${CFLAGS:-}" "${LDSHARED:-}" >> "${CALLS}"\n: \n' > "${WS}/${venv}/bin/python"
+  printf '#!/usr/bin/env bash\nprintf "wheel CC=%%s SUFFIX=%%s PLAT=%%s CFLAGS=%%s LDSHARED=%%s HOSTCC=%%s HOSTCFLAGS=%%s CARGO=%%s PYO3=%%s\\n" "${CC:-}" "${SETUPTOOLS_EXT_SUFFIX:-}" "${_PYTHON_HOST_PLATFORM:-}" "${CFLAGS:-}" "${LDSHARED:-}" "${HOST_CC:-}" "${HOST_CFLAGS:-}" "${CARGO_BUILD_TARGET:-}" "${PYO3_CROSS_PYTHON_VERSION:-}" >> "${CALLS}"\n: \n' > "${WS}/${venv}/bin/python"
   chmod +x "${WS}/${venv}/bin/python"
 done
 
@@ -112,9 +112,20 @@ t_assert_ok _run_cross
 t_assert_contains "$(cat "${CALLS}")" "CC=${BIN}/riscv64-linux-gnu-clang" "CC is the cross wrapper"
 t_assert_contains "$(cat "${CALLS}")" "SUFFIX=.cpython-314-riscv64-linux-gnu.so" "the target SOABI suffix"
 t_assert_contains "$(cat "${CALLS}")" "CFLAGS=-O2 -I${PYROOT}/include/python3.14" "the staged target Python's headers"
-t_assert_eq "2" "$(grep -c '^wheel .*PLAT=linux_riscv64' "${CALLS}")" "both wheels carry the target platform tag"
+t_assert_eq "2" "$(grep -c '^wheel .*PLAT=linux-riscv64' "${CALLS}")" "both wheels carry sysconfig's target platform"
+_plat="$(sed -n 's/^wheel .*PLAT=\([^ ]*\).*/\1/p' "${CALLS}" | head -n 1)"
+t_assert_eq "riscv64" "$(_PYTHON_HOST_PLATFORM="${_plat}" python3 -c 'import sysconfig; print(sysconfig.get_platform().rsplit("-", 1)[1])')" "setuptools_rust reads the arch after the last dash"
 t_assert_eq "2" "$(grep -cF -- "-shared -L${SYSROOT_DIR}/lib/riscv64-linux-gnu -L${SYSROOT_DIR}/usr/lib/riscv64-linux-gnu" "${CALLS}")" \
   "both wheel links search the sysroot's libc before the host LIBDIR setuptools appends"
+
+t_case "cross mode keeps the target compiler out of the host build scripts cargo compiles inside the wheel"
+t_assert_eq "2" "$(grep -c '^wheel .*HOSTCC=[^ ]' "${CALLS}")" "both wheels set HOST_CC, so cc-rs never falls back to the target CC"
+t_assert_eq "0" "$(grep -c "HOSTCC=${BIN}/riscv64" "${CALLS}")" "HOST_CC is not the riscv64 wrapper"
+t_assert_eq "0" "$(grep -c 'HOSTCFLAGS=.*-I' "${CALLS}")" "HOST_CFLAGS carries no target include path"
+
+t_case "cross mode builds the Rust extension for the target, not the host"
+t_assert_eq "2" "$(grep -c '^wheel .*CARGO=riscv64gc-unknown-linux-gnu PYO3=3.14$' "${CALLS}")" "both wheels name the riscv64 Cargo target and the PyO3 version"
+t_assert_eq "0" "$(grep -c '^uv .*CARGO=[^ ]' "${CALLS}")" "no uv call, so no host sdist build, sees the target"
 
 t_case "cross mode keeps the target toolchain out of both venv syncs, whose sdists build for the host"
 t_assert_eq "2" "$(grep -c '^sync-env ' "${CALLS}")" "both syncs ran"

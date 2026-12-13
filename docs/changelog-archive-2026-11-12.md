@@ -637,7 +637,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   outside the retry. The 100-assertion offline QNN suite and eight biting mutations prove transport,
   limits, logs and failure propagation; an actual corrected rebuild and acceptance remain pending.
   Its fake build driver is a tracked Bash fixture, carried into mutation mirrors and checked as shell.
-  [Failure and scope](failure-modes.md#qnn-configure-loses-a-completed-cuda-build-to-a-transient-protoc-download).
+  [Failure and scope](windows-failures.md#qnn-configure-loses-a-completed-cuda-build-to-a-transient-protoc-download).
 
 ## 2026-11-09 — keep perf transport and interrupted proof records accurate
 
@@ -863,7 +863,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   error. `Assert-GstOnnxInferenceRun` keeps it and bisects a failure (frames alone, `ORC_CODE=backup`,
   `GST_DEBUG=onnx*:6`), restoring the environment after each probe. The crash itself stays open until a device run.
 - `SourceBuild.IreeTwin.Tests.ps1` and `Gst.OnnxInferenceRun.Tests.ps1` gain the cases, with five new recipes
-  ([failure-modes.md](failure-modes.md#the-gil-was-re-enabled-first-by-iree_runtime_libs_runtime-on-an-arm64-device)).
+  ([failure-modes.md](windows-failures.md#the-gil-was-re-enabled-first-by-iree_runtime_libs_runtime-on-an-arm64-device)).
 
 ## 2026-11-08 — Windows builds the QNN plugin EP in the ORT RUN (CON232)
 
@@ -902,7 +902,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   Garage's request log (`GET`/`HEAD /sccache/<key>`, journal cursor, `/var/lib/sccache-evict/reads`), and an
   eviction ages an object by its newest read or upload. It logs the retention window
   (`kept every object used since …`) and warns when no read was recorded
-  ([failure-modes.md](failure-modes.md#sccache-evict-warns-no-reads-recorded-from-garages-request-log)).
+  ([failure-modes.md](linux-cross-failures.md#sccache-evict-warns-no-reads-recorded-from-garages-request-log)).
 - Under `MIN_FREE_GB` the script warns in the journal and POSTs to the optional `ALERT_URL`
   (`/etc/sccache-evict.env`), at most every `ALERT_EVERY_H` hours.
 - `garage.toml.example` drops the metadata snapshots (5.7 GB); the README's install step names Garage v2.5.0
@@ -919,7 +919,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   `Assert-Test -Finding` as `$null`, which `@()` counts as one finding. `Assert-Test` now treats a `$null`
   finding list as empty, and `Test-Container.ps1` wraps the gap in `@()`. A Smoke.FindingVerdict case and the
   `lib.smoke-finding-empty-if-result` mutation hold it
-  ([failure-modes.md](failure-modes.md#a-smoke-check-fails-and-names-no-finding)).
+  ([failure-modes.md](windows-failures.md#a-smoke-check-fails-and-names-no-finding)).
 
 ## 2026-11-07 — `:latest-rocm` ships AMD's plugin MIGraphX EP (CON231, step 1)
 
@@ -940,7 +940,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   module and its stamp, and `F11_GATE_CALLS` holds the call; and the gate then read the CPU-only DNNL provider
   linked into `/usr/local/lib` as foreign because it knew only the GPU prefix, so it takes both chain prefixes. The plugin step
   now runs on every chain and leaves an empty tree where it does not build, and the merge stage copies it
-  ([failure-modes.md](failure-modes.md#a-media-artifact-is-built-and-verified-and-the-merged-image-does-not-carry-it)).
+  ([failure-modes.md](linux-cross-failures.md#a-media-artifact-is-built-and-verified-and-the-merged-image-does-not-carry-it)).
 - Owner decision: the Linux rocm variant moves to AMD's out-of-tree plugin EP. The media stage builds
   `libmigraphx-ep.so` from the pinned `onnxruntime/onnxruntime-ep-amdgpu` commit (`35-build-migraphx-plugin-ep.sh`:
   every FetchContent seeded from a sha256-pinned archive, `FETCHCONTENT_FULLY_DISCONNECTED`, an imported
@@ -1003,7 +1003,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   OrchestrANT and OmniAccelerANT pass `compare_detector_parity.py` on MIGraphX. OmniAccelerANT's AppImage lane
   first hit its 180 s launch timeout: comgr keys its kernel cache on `TMPDIR`, which that lane randomizes, so
   every AppImage run compiles the detector's kernels again (370 s cold, 84 s warm). OmniAccelerANT 179d532 gives
-  the launch 900 s (`PROFILE_GPU_TIMEOUT`); [failure-modes.md](failure-modes.md#an-appimage-gpu-profile-times-out-while-the-deb-passes).
+  the launch 900 s (`PROFILE_GPU_TIMEOUT`); [failure-modes.md](linux-cross-failures.md#an-appimage-gpu-profile-times-out-while-the-deb-passes).
 - The build host's asset-mirror keys are installed (`set-asset-mirror.sh --check` green); CON153's proof comes
   with the next chain.
 

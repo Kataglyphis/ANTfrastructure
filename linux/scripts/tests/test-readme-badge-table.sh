@@ -209,8 +209,7 @@ _section_order() {
   _wf "${d}" linux-x64.yml "Linux x64 · build + test"
   _wf "${d}" b.yml "Chore b"
   _wf "${d}" a.yml "Chore a"
-  _json "${d}" '{"extra": [{"path": "dependency-graph/auto-submission", "label": "Dependency graph"},
-    {"path": "github-code-scanning/codeql", "label": "CodeQL"}]}'
+  _json "${d}" "$(t_records_json extra path label dependency-graph/auto-submission 'Dependency graph' github-code-scanning/codeql CodeQL)"
   _wf "${d}" renovate.yml "Renovate entrypoint"
   _wf "${d}" audit.yml "Security audit"
   out="$(_gen "${d}")"

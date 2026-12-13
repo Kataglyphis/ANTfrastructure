@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A wired restore is not a working one, so wiring and outcome each get a red; see docs/code-quality-tooling.md#ubuntu-mirror-consistency-mirror-consistency
+# A wired restore is not a working one, so wiring and outcome each get a red; see docs/gate-history.md#ubuntu-mirror-consistency-mirror-consistency
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

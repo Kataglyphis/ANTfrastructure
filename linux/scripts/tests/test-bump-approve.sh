@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bump_versions.py --approve: a report-tier key written in the same call, and each owner-decided lock lifted for the key it names only. See docs/dependency-updates.md#owner-decided-pins
+# bump_versions.py --approve: a report-tier key written in the same call, and each owner-decided lock lifted for the key it names only. See docs/dependency-pins-and-lockfiles.md#owner-decided-pins
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh

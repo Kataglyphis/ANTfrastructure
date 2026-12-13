@@ -3,7 +3,7 @@
 # the repository the gate resolved from its `origin` remote, because this one
 # file is shared by every consumer through the submodule; rows for other
 # repositories are read, checked for typos, and otherwise left alone.
-# docs/code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint
+# docs/gate-history.md#six-fleet-workflow-conventions-workflow-lint
 #
 # ---------------------------------------------------------------------------
 # 1. THE CENSUS RATCHET: CENSUS | <repo> | <check> | <count> | <reason>

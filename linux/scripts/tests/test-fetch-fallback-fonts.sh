@@ -33,6 +33,8 @@ line() {
 { printf '# sha256 file url\n'; line emoji/v1/e.0.woff2; line emoji/v1/e.1.woff2; line sym/v2/s.woff2; } > "${w}/fonts.lock"
 _engine "${w}/engine.dart" emoji/v1/e.0.woff2 emoji/v1/e.1.woff2 sym/v2/s.woff2 cjk/v3/c.woff2
 fetch() { "${PY}" -I "${FONTS}" --engine-data "${w}/engine.dart" --cache "${w}/cache" "$@"; }
+# offline <root> <store> <cache> <dest>: <root>'s engine list and lock, with every download refused.
+offline() { env HTTPS_PROXY=http://127.0.0.1:9 "${PY}" -I "${FONTS}" --engine-data "$1/engine.dart" --lock "$1/fonts.lock" --store "$2" --cache "$3" --dest "$4"; }
 
 t_case "every locked font lands at <dest>/<family>/<version>/<file>, readable by all, the engine's other families left out"
 t_assert_ok fetch --lock "${w}/fonts.lock" --dest "${w}/web/fallback-fonts"
@@ -68,7 +70,7 @@ t_case "a store holding every file places them with no download and no cache, ev
 mkdir -p "${w}/store/emoji/v1" "${w}/store/sym/v2"
 cp "${w}/e.0.woff2" "${w}/e.1.woff2" "${w}/store/emoji/v1/"
 cp "${w}/s.woff2" "${w}/store/sym/v2/"
-t_assert_ok env HTTPS_PROXY=http://127.0.0.1:9 "${PY}" -I "${FONTS}" --engine-data "${w}/engine.dart" --lock "${w}/fonts.lock" --store "${w}/store" --cache "${w}/nocache" --dest "${w}/from-store"
+t_assert_ok offline "${w}" "${w}/store" "${w}/nocache" "${w}/from-store"
 t_assert_eq "bytes of emoji/v1/e.1.woff2" "$(cat "${w}/from-store/emoji/v1/e.1.woff2" 2>&1)"
 t_assert_eq 3 "$(find "${w}/from-store" -type f | wc -l | tr -d ' ')"
 t_assert_ok test ! -e "${w}/nocache"
@@ -108,7 +110,7 @@ chmod 555 "${big}/ro"
 t_case "16 locked fonts, all in the store, place with no download and no cache, from a read-only cache parent"
 chmod -R a-w "${big}/store"
 rc=0
-out="$(env HTTPS_PROXY=http://127.0.0.1:9 "${PY}" -I "${FONTS}" --engine-data "${big}/engine.dart" --lock "${big}/fonts.lock" --store "${big}/store" --cache "${big}/ro/cache" --dest "${big}/web/fallback-fonts" 2>&1)" || rc=$?
+out="$(offline "${big}" "${big}/store" "${big}/ro/cache" "${big}/web/fallback-fonts" 2>&1)" || rc=$?
 t_assert_eq 0 "${rc}" "a fetch with every file stored, and every download refused, must succeed"
 t_assert_contains "${out}" "16 fallback fonts of 2 families in ${big}/web/fallback-fonts"
 t_assert_eq 16 "$(find "${big}/web/fallback-fonts" -type f | wc -l | tr -d ' ')"
@@ -121,7 +123,7 @@ printf 'corrupt store copy' > "${big}/store/sym/v25/s.3.woff2"
 mkdir -p "${big}/cache"
 right="$(printf 'bytes of sym/v25/s.3.woff2' | sha256sum | cut -d' ' -f1)"
 printf 'bytes of sym/v25/s.3.woff2' > "${big}/cache/${right}-s.3.woff2"
-t_assert_ok env HTTPS_PROXY=http://127.0.0.1:9 "${PY}" -I "${FONTS}" --engine-data "${big}/engine.dart" --lock "${big}/fonts.lock" --store "${big}/store" --cache "${big}/cache" --dest "${big}/mixed"
+t_assert_ok offline "${big}" "${big}/store" "${big}/cache" "${big}/mixed"
 t_assert_eq "bytes of sym/v25/s.3.woff2" "$(cat "${big}/mixed/sym/v25/s.3.woff2" 2>&1)"
 t_assert_eq 16 "$(find "${big}/mixed" -type f | wc -l | tr -d ' ')"
 chmod -R u+w "${big}/store" 2>/dev/null || true

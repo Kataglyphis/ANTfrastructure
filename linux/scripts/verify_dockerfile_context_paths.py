@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Every COPY/ADD source and bind-mount source in every Dockerfile resolves inside its build context.
 
-docs/code-quality-tooling.md#dockerfile-context-paths-context-paths
+docs/gate-history.md#dockerfile-context-paths-context-paths
 """
 from __future__ import annotations
 
