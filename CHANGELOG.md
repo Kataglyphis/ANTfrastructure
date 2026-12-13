@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — The markdown builder: a clean start page, family links and an API reference
+
+- The README start page keeps the title and the tagline as its hero. The header logo (the sidebar shows it) and the generated badge block (GitHub keeps it) are dropped.
+- A link into a family submodule, such as `third_party/ANTfrastructure/docs/INDEX.md`, lands on that page of the repository's own docs site when DocumANTation's `family.json` says the site publishes it, else on its GitHub URL on `develop`. Until the hub's DocumANTation pin carries `family.json`, every such link goes to GitHub.
+- `build-docs.yml` and `docs-pages.yml` take `api: rustdoc|dartdoc` with `builder: markdown`. The hub's driver builds the reference into the site's `api/`, the sidebar gets an "API reference" entry, and the link gate and the sidebar check cover it. `docs-site.sh plan` refuses `api` with another builder or value.
+- Suites: `stage_markdown_site_tests.py`, `test-docs-site.sh` and `test-docs-sidebars.sh -k callers`, with seventeen `docs-site.*` mutation recipes.
+
 ## 2026-12-13 — The gcc pin restores the indexes of installed arches
 
 - The amd64 chain on develop after #720 still stopped in the compiler stage. The toolchain step builds arm64 first, then riscv64, and the switch to riscv64 pruned the arm64 sources while `libgcc-s1:arm64` stayed installed. With no arm64 index, no version was common to every arch, so the pin fell back to `1ubuntu1.1`, which riscv64 lacks.

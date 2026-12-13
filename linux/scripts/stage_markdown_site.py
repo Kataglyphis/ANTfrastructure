@@ -5,12 +5,15 @@ See docs/docs-sites.md#the-markdown-builder. The README becomes index.md, every 
 tracked Markdown page keeps its path, and a hidden toctree lists them for the sidebar.
 Links keep working on the site: a link to a staged page stays relative, a link to any
 other tracked file or directory becomes its GitHub URL, and a GitHub URL of a staged
-page becomes relative. A link to nothing is left alone, so Sphinx's -W reports it.
+page becomes relative. A link into a family submodule lands on that repository's docs
+site when DocumANTation's family.json says the site publishes the page, else on GitHub.
+A link to nothing is left alone, so Sphinx's -W reports it.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import posixpath
 import re
 import shutil
@@ -27,6 +30,16 @@ REFERENCE_LINK = re.compile(r"^(\s{0,3}\[[^\]]+\]:\s*)(\S+)(.*)$")
 HTML_H1 = re.compile(r"<h1>(.*?)</h1>", re.DOTALL)
 MD_H1 = re.compile(r"^# \S", re.MULTILINE)
 HEADER = re.compile(r"\s*<div[^>]*>.*?</div>", re.DOTALL)
+TAGLINE = re.compile(r"<(h[2-6]|p)\b[^>]*>(.*?)</\1>", re.DOTALL)
+# GitHub shows the generated badge table; on the site the sidebar and the header carry that.
+BADGES = re.compile(r"<!-- readme-badges:start -->.*?<!-- readme-badges:end -->\n?", re.DOTALL)
+# The family's sites, from the theme the site is built with: the hub's DocumANTation submodule.
+FAMILY_JSON = (
+    Path(__file__).resolve().parents[2]
+    / "third_party/DocumANTation/sphinx-kataglyphis-theme/sphinx_kataglyphis/family.json"
+)
+GITHUB_REPO = re.compile(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$")
+API_PAGE = "api/index.md"
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
@@ -55,6 +68,48 @@ def pages_of(files: list[str]) -> list[str]:
     return ["README.md", *body, *(t for t in TAIL if t in pages)]
 
 
+def site_page(site: dict, inner: str) -> str:
+    """Where a repository's Markdown page lands on its own site; empty when the site lacks it."""
+    pages = site.get("pages")
+    if pages is None or not inner.endswith(".md") or not inner.startswith(pages):
+        return ""
+    page = inner[len(pages) :]
+    if pages == "" and page.startswith(SKIP_PREFIXES + (".",)):
+        return ""
+    return "index.html" if page in ("README.md", "index.md") else page[: -len(".md")] + ".html"
+
+
+def family_sites(path: Path) -> dict[str, dict]:
+    """The family's sites by GitHub repository, from family.json; empty without one."""
+    if not path.is_file():
+        return {}
+    return {site["repo"]: site for site in json.loads(path.read_text(encoding="utf-8"))["sites"]}
+
+
+def vendored_repos(root: Path) -> dict[str, str]:
+    """Each GitHub submodule's path and owner/name, from .gitmodules."""
+    if not (root / ".gitmodules").is_file():
+        return {}
+    out = subprocess.run(
+        ["git", "-C", str(root), "config", "-f", ".gitmodules", "--get-regexp", r"\.(path|url)$"],
+        # Exit 1 is "no match": a .gitmodules without a path or url entry.
+        check=False,
+        capture_output=True,
+        text=True,
+    ).stdout
+    fields: dict[str, dict[str, str]] = {}
+    for line in out.splitlines():
+        key, _, value = line.partition(" ")
+        name, _, field = key.rpartition(".")
+        fields.setdefault(name, {})[field] = value
+    found = {}
+    for entry in fields.values():
+        match = GITHUB_REPO.search(entry.get("url", ""))
+        if match and entry.get("path"):
+            found[entry["path"]] = match.group(1)
+    return found
+
+
 def site_path(page: str) -> str:
     """Where a page lands in the staged tree: the README is the root document."""
     return "index.md" if page == "README.md" else page
@@ -63,7 +118,16 @@ def site_path(page: str) -> str:
 class Linker:
     """Rewrites one page's link targets so they resolve on the site."""
 
-    def __init__(self, repo: str, branch: str, files: list[str], pages: list[str]) -> None:
+    def __init__(
+        self,
+        repo: str,
+        branch: str,
+        files: list[str],
+        pages: list[str],
+        vendored: dict[str, str] | None = None,
+        sites: dict[str, dict] | None = None,
+        root: Path | None = None,
+    ) -> None:
         self.blob = f"https://github.com/{repo}/blob/{branch}/"
         self.tree = f"https://github.com/{repo}/tree/{branch}/"
         self.prefixes = tuple(
@@ -76,6 +140,15 @@ class Linker:
             "/".join(f.split("/")[: i + 1]) for f in files for i in range(f.count("/"))
         }
         self.pages = set(pages)
+        owner = repo.split("/", 1)[0].lower()
+        # Only the family's own submodules: another project's docs layout is unknown.
+        self.vendored = {
+            path: other
+            for path, other in (vendored or {}).items()
+            if other.split("/", 1)[0].lower() == owner
+        }
+        self.sites = {k.lower(): v for k, v in (sites or {}).items()}
+        self.root = root
 
     def target(self, page: str, raw: str) -> str:
         """The rewritten target for a link written on page."""
@@ -95,7 +168,26 @@ class Linker:
         resolved = posixpath.normpath(posixpath.join(posixpath.dirname(page), path))
         if resolved == ".." or resolved.startswith("../"):
             return link
-        return self._local(page, resolved, frag) or link
+        return self._vendored(resolved, frag) or self._local(page, resolved, frag) or link
+
+    def _vendored(self, resolved: str, frag: str) -> str:
+        """A path inside a family submodule: its page on that repository's site, else its GitHub URL."""
+        sub = next((p for p in self.vendored if resolved == p or resolved.startswith(p + "/")), "")
+        if not sub:
+            return ""
+        repo, inner = self.vendored[sub], resolved[len(sub) + 1 :]
+        here = self.root / resolved if self.root else None
+        # A checked-out submodule without the file is a broken link: left for Sphinx to report.
+        if here and (self.root / sub / ".git").exists() and not here.exists():
+            return ""
+        anchor = f"#{frag}" if frag else ""
+        site = self.sites.get(repo.lower())
+        published = site_page(site, inner) if site else ""
+        if published:
+            return f"{site['url']}{published}{anchor}"
+        is_dir = here.is_dir() if here and here.exists() else not posixpath.splitext(inner)[1]
+        kind = "tree" if is_dir else "blob"
+        return f"https://github.com/{repo}/{kind}/develop/{inner}".rstrip("/") + anchor
 
     def _local(self, page: str, resolved: str, frag: str) -> str:
         """A repository path's site link or GitHub URL; empty when it names nothing tracked."""
@@ -119,24 +211,27 @@ class Linker:
 
 
 def titled(text: str, name: str) -> str:
-    """The README with a Markdown H1 first, which Sphinx takes as the page title.
+    """The README as the start page: its title, its tagline as the hero, no logo, no badges.
 
     The family README's title is an HTML <h1> in its centred header, which Sphinx cannot see,
-    so every ## section would become a page title. That <h1> moves out as the Markdown H1;
-    the logo and tagline stay centred below it.
+    so every ## section would become a page title. That <h1> becomes the Markdown H1 and the
+    header's tagline the hero line. The header's logo goes: the sidebar shows the same one.
     """
+    text = BADGES.sub("", text)
     if MD_H1.search(text):
         return text
-    match = HTML_H1.search(text)
+    header = HEADER.match(text)
+    block = header.group(0) if header else ""
+    match = HTML_H1.search(block) or HTML_H1.search(text)
     if not match:
         return f"# {name}\n\n{text}"
     title = re.sub(r"<[^>]+>", "", match.group(1)).strip() or name
-    text = text[: match.start()] + text[match.end() :]
-    # A blank line ends an HTML block, so the header's would split it into blocks with gaps between.
-    header = HEADER.match(text)
-    if header:
-        text = re.sub(r"\n[ \t]*(?=\n)", "", header.group(0)) + text[header.end() :]
-    return f"# {title}\n\n{text}"
+    if not (header and HTML_H1.search(block)):
+        return f"# {title}\n\n" + (text[: match.start()] + text[match.end() :]).lstrip("\n")
+    tagline = TAGLINE.search(HTML_H1.sub("", block))
+    hero = re.sub(r"<[^>]+>", "", tagline.group(2)).strip() if tagline else ""
+    rest = text[header.end() :].lstrip("\n")
+    return f"# {title}\n\n" + (f'<p class="hero-section">{hero}</p>\n\n' if hero else "") + rest
 
 
 def rewrite(text: str, page: str, linker: Linker) -> str:
@@ -162,6 +257,15 @@ def rewrite(text: str, page: str, linker: Linker) -> str:
             line = ref.group(1) + linker.target(page, ref.group(2)) + ref.group(3) + ending
         out.append(line)
     return "".join(out)
+
+
+def toc_entries(pages: list[str], api: bool) -> list[str]:
+    """The sidebar's entries: the pages, with the API reference before the tail."""
+    entries = [site_path(p)[: -len(".md")] for p in pages]
+    if api:
+        at = next((i for i, p in enumerate(pages) if p in TAIL), len(pages))
+        entries.insert(at, f"API reference <{API_PAGE[: -len('.md')]}>")
+    return entries
 
 
 CONF = '''"""Written by ANTfrastructure's stage_markdown_site.py; edit the repository's Markdown, not this."""
@@ -190,11 +294,23 @@ TOCTREE = """
 """
 
 
-def stage(root: Path, dest: Path, repo: str, branch: str) -> list[str]:
-    """Write the Sphinx source tree for root into dest; returns the staged pages."""
+def stage(
+    root: Path,
+    dest: Path,
+    repo: str,
+    branch: str,
+    family: Path = FAMILY_JSON,
+    api: bool = False,
+) -> list[str]:
+    """Write the Sphinx source tree for root into dest; returns the staged pages.
+
+    api adds an "API reference" entry whose stub page the hub's API driver later replaces.
+    """
     files = tracked(root)
     pages = pages_of(files)
-    linker = Linker(repo, branch, files, pages)
+    if api and any(p.startswith("api/") for p in pages):
+        raise SystemExit("stage_markdown_site: api/ is the API reference's; move the pages under it")
+    linker = Linker(repo, branch, files, pages, vendored_repos(root), family_sites(family), root)
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
@@ -202,7 +318,7 @@ def stage(root: Path, dest: Path, repo: str, branch: str) -> list[str]:
         text = rewrite((root / page).read_text(encoding="utf-8"), page, linker)
         if page == "README.md":
             text = titled(text, repo.rsplit("/", 1)[-1])
-            entries = "\n".join(site_path(p)[: -len(".md")] for p in pages[1:])
+            entries = "\n".join(toc_entries(pages[1:], api))
             text = text.rstrip("\n") + (TOCTREE.format(entries=entries) if entries else "\n")
         out = dest / site_path(page)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -211,6 +327,12 @@ def stage(root: Path, dest: Path, repo: str, branch: str) -> list[str]:
         if f.startswith("images/"):
             (dest / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(root / f, dest / f)
+    if api:
+        (dest / API_PAGE).parent.mkdir(parents=True, exist_ok=True)
+        (dest / API_PAGE).write_text(
+            "# API reference\n\nThe hub's API driver replaces this page with the reference.\n",
+            encoding="utf-8",
+        )
     logo = next(
         (f for f in ("images/logo.svg", "images/logo.png") if f in files), ""
     )
@@ -234,7 +356,7 @@ def repository_of(root: Path) -> str:
         capture_output=True,
         text=True,
     ).stdout.strip()
-    match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    match = GITHUB_REPO.search(url)
     if not match:
         raise SystemExit(f"stage_markdown_site: origin {url!r} is no GitHub repository; pass --repository")
     return match.group(1)
@@ -246,10 +368,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."), help="the repository (default .)")
     parser.add_argument("--repository", default="", help="owner/name (default: the origin remote)")
     parser.add_argument("--branch", default="develop", help="the branch GitHub links name")
+    parser.add_argument(
+        "--family", type=Path, default=FAMILY_JSON, help="family.json (default: the hub's theme)"
+    )
+    parser.add_argument("--api", action="store_true", help="add the API reference entry")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     repo = args.repository or repository_of(root)
-    pages = stage(root, args.dest.resolve(), repo, args.branch)
+    pages = stage(root, args.dest.resolve(), repo, args.branch, args.family, args.api)
     print(f"stage_markdown_site: {len(pages)} page(s) of {repo} into {args.dest}")
     return 0
 

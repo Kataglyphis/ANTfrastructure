@@ -10,7 +10,7 @@ trap 'rm -rf "${_tmp}"' EXIT
 
 # _plan [VAR=value...]: docs-site.sh plan with only the given inputs set.
 _plan() {
-  env -u DOCS_COMMAND -u DOCS_BUILDER -u DOCS_ARTIFACT -u DOCS_SITE_DIR -u DOCS_HUB -u DOCS_GUIDES "$@" \
+  env -u DOCS_COMMAND -u DOCS_BUILDER -u DOCS_API -u DOCS_ARTIFACT -u DOCS_SITE_DIR -u DOCS_HUB -u DOCS_GUIDES "$@" \
     bash "${SCRIPTS}/docs-site.sh" plan
 }
 
@@ -53,6 +53,13 @@ for bad in 'guides/a.md|a' 'guides/a.md||A' '../a.md|a|A' '/a.md|a|A' 'guides/a.
   t_assert_fails _plan DOCS_BUILDER=rustdoc DOCS_GUIDES="${bad}"
 done
 
+t_case "plan: api is the markdown builder's, rustdoc or dartdoc"
+t_assert_eq "site-dir=.docs-markdown/html" "$(_plan DOCS_BUILDER=markdown DOCS_API=rustdoc | head -n 1)"
+t_assert_eq "site-dir=.docs-markdown/html" "$(_plan DOCS_BUILDER=markdown DOCS_API=dartdoc | head -n 1)"
+t_assert_contains "$(t_out _plan DOCS_BUILDER=rustdoc DOCS_API=rustdoc)" "api adds an API reference to a markdown site"
+t_assert_fails _plan DOCS_COMMAND=x DOCS_SITE_DIR=site DOCS_API=rustdoc
+t_assert_contains "$(t_out _plan DOCS_BUILDER=markdown DOCS_API=doxygen)" "api must be rustdoc or dartdoc"
+
 # A copy of the hub's script beside stub drivers, so a builder's dispatch is visible without cargo, pip or dart.
 FAKE="${_tmp}/hub"
 mkdir -p "${FAKE}/linux/scripts/02-toolchain/rust" "${FAKE}/linux/scripts/02-toolchain/python" "${FAKE}/linux/scripts/lib"
@@ -67,7 +74,7 @@ printf 'dartdoc_build_stage_guides() { echo staged; }\ndartdoc_build_prepare_pyt
   >> "${FAKE}/linux/scripts/lib/dartdoc-build.sh"
 mkdir -p "${_tmp}/dart-plain" "${_tmp}/dart-images/images" "${_tmp}/rust-crate"
 printf '[package]\nname = "my-crate"\nversion = "0.1.0"\n' > "${_tmp}/rust-crate/Cargo.toml"
-_build() { env -u DOCS_COMMAND -u DOCS_BUILDER -u DOCS_GUIDES "$@" bash "${FAKE}/linux/scripts/docs-site.sh" build; }
+_build() { env -u DOCS_COMMAND -u DOCS_BUILDER -u DOCS_API -u DOCS_GUIDES "$@" bash "${FAKE}/linux/scripts/docs-site.sh" build; }
 
 t_case "build: a command runs at the working directory, a builder runs the hub's driver"
 (cd "${_tmp}" && _build DOCS_COMMAND='echo built > built.txt')
@@ -94,6 +101,31 @@ t_assert_eq 0 "$([ -e "${_tmp}/dart-plain/doc/api" ] && echo 1 || echo 0)" \
   "dart doc writes over doc/api, so the last build's staged .htaccess would fail stage"
 t_assert_fails _build DOCS_BUILDER=nope
 t_assert_fails _build DOCS_COMMAND='exit 3'
+
+# Stub drivers that write what the real ones do: the markdown site with its API stub page, cargo doc's crate pages, dart doc's index.
+API_HUB="${_tmp}/api-hub"
+cp -R "${FAKE}" "${API_HUB}"
+printf 'mkdir -p .docs-markdown/html/api && echo stub > .docs-markdown/html/api/index.html && echo "markdown-driver api=${DOCS_API:-}"\n' \
+  > "${API_HUB}/linux/scripts/build-markdown-site.sh"
+printf 'mkdir -p target/doc/my_crate target/doc/other && echo crate > target/doc/my_crate/index.html && echo crate > target/doc/other/index.html\necho '"'"'window.ALL_CRATES = ["other","my_crate"];'"'"' > target/doc/crates.js\n' \
+  > "${API_HUB}/linux/scripts/02-toolchain/rust/cargo_build_doc.sh"
+printf 'dartdoc_build_main() { mkdir -p doc/api/static-assets && echo dart > doc/api/index.html; }\n' > "${API_HUB}/linux/scripts/lib/dartdoc-build.sh"
+_api_build() { (cd "$1" && env -u DOCS_COMMAND -u DOCS_GUIDES DOCS_BUILDER=markdown DOCS_API="$2" bash "${API_HUB}/linux/scripts/docs-site.sh" build); }
+mkdir -p "${_tmp}/api-rust" "${_tmp}/api-workspace" "${_tmp}/api-dart"
+cp "${_tmp}/rust-crate/Cargo.toml" "${_tmp}/api-rust/"
+
+t_case "build: api builds the reference after the markdown site, into its api/ over the stub page"
+t_assert_contains "$(_api_build "${_tmp}/api-rust" rustdoc)" "markdown-driver api=rustdoc" "the stager is told to add the sidebar entry"
+t_assert_eq "crate" "$(cat "${_tmp}/api-rust/.docs-markdown/html/api/my_crate/index.html" 2>/dev/null)"
+t_assert_contains "$(cat "${_tmp}/api-rust/.docs-markdown/html/api/index.html")" 'url=my_crate/index.html' \
+  "cargo doc writes no index.html, so /api/ sends the reader to the root package's crate page"
+_api_build "${_tmp}/api-workspace" rustdoc >/dev/null
+t_assert_contains "$(cat "${_tmp}/api-workspace/.docs-markdown/html/api/index.html")" 'url=other/index.html' \
+  "without a root package, the first crate of crates.js"
+_api_build "${_tmp}/api-dart" dartdoc >/dev/null
+t_assert_eq "dart" "$(cat "${_tmp}/api-dart/.docs-markdown/html/api/index.html")" "dart doc's own index replaces the stub"
+printf 'true\n' > "${API_HUB}/linux/scripts/02-toolchain/rust/cargo_build_doc.sh"
+t_assert_fails _api_build "${_tmp}/api-dart" rustdoc
 
 # _site <name>: a built site whose links resolve.
 _site() {
@@ -241,7 +273,8 @@ t_assert_contains "${publish}" "&& needs.await-green.outputs.withheld != 'true'"
 
 t_case "build-docs.yml: the guides reach plan and the build container as an environment name"
 t_assert_contains "$(_job site)" 'DOCS_GUIDES: ${{ inputs.guides }}'
-t_assert_contains "$(_job site)" "extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES "
+t_assert_contains "$(_job site)" 'DOCS_API: ${{ inputs.api }}'
+t_assert_contains "$(_job site)" "extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES "
 
 t_case "build-docs.yml: isolated-apps reaches the stager as an environment name, one --isolated-app per path"
 # shellcheck disable=SC2016
