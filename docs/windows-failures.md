@@ -127,13 +127,13 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 **Fix.** Rule out the two other `0x20` entries first: an enabled RDNA4 GPU ([on an AMD Radeon host](#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)) and `--isolation process` on a `docker build` ([on commit](#activatelayer-0x20-file-used-by-another-process-on-commit)). Then exclude the container stores from Windows Defender: `windows\scripts\host\Sync-DefenderExclusions.ps1` (elevated) applies the full set, `C:\ProgramData\containerd` and `C:\ProgramData\nerdctl` among them.
 
-### A stage's fresh RUN layer cannot be bound in the same solve
+### A freshly committed layer cannot be bound for seconds
 
 **Symptom.** The first onnx attempt fails while computing its cache key: `ActivateLayer` on `snapshots\<n>` answers `0x20`, file in use. The retry passes, but the stage log keeps the `ERROR:` line.
 
-**Cause.** `<n>` is the layer `trt-sdk`'s `RUN` committed seconds earlier in the same solve. The onnx `RUN` binds it at once (`--mount=type=bind,from=trt-sdk`), while the fresh layer is still held. Each new toolchain digest re-runs that `RUN`, so every chain after a toolchain rebuild hit it. On the retry the stage is cached and the bind works. Defender exclusions were complete.
+**Cause.** `<n>` is the layer `trt-sdk`'s `RUN` committed seconds earlier. The onnx `RUN` binds it (`--mount=type=bind,from=trt-sdk`) while it is still locked. Each new toolchain digest re-runs that `RUN`. A separate warm solve 4 s before did not help (run `20261213-220353`): the layer came from the cache and was still locked. The retry 15 s later works. The Defender exclusions were complete.
 
-**Fix.** The driver warm-solves `trt-sdk` (`-NoOutput`, the same `TENSORRT_SDK_IMAGE`) before the onnx solve, so the bind always reads a cached layer. `BuildKit.SolveOrderParity` holds the order and the argument.
+**Fix.** `trt-sdk` has no `RUN`: it is the TensorRT SDK image on the nvidia lane and the toolchain on the others. The toolchain's last stage creates the empty `C:\tensorrt` and `C:\tensorrt-bundle`, so the bind reads an exported layer. `BuildKit.SolveOrderParity` refuses a layer in `trt-sdk` and checks both directories.
 
 ### `ActivateLayer 0x20 "file used by another process"` on commit
 
@@ -482,7 +482,7 @@ normal authenticated configuration. See the [local proof workflow](gate-operatio
 
 **Cause.** The failing objects sit in nested directories that ninja creates during the build. Objects directly in directories that configure made compile fine. The IREE tree is the `iree-build-winamd64` cache mount, and its names were populated by an earlier RUN. The mount loses writes into those names, as [the disk-level note](windows-build-resources.md) records. Not established: why only some nested directories fail.
 
-**Fix.** Each RUN writes its bulk into a fresh `r<8 hex>` directory on the mount (`$script:IreeBulkRun`). The junctions point there, never at the names an earlier RUN used. Tests: `SourceBuild.IreeScratch.Tests.ps1` checks the per-RUN name and the junction targets. Mutation entries: `lib.iree-bulk-run-dir-dropped` and `lib.iree-bulk-run-not-fresh`. Not covered: whether the loss stops. The next chain run past the IREE main build is the proof.
+**Fix.** IREE builds in the RUN scratch: the media-tvm RUN mounts no `iree-build` cache, and `Resolve-IreeBuildDir` takes the tree under the source checkout. The fresh `r<8 hex>` directory per RUN did not help: run `20261213-202641` failed in `…iree_hal_local_elf_arch.objects.dir\arch\`, a directory that RUN created. `Test-SccacheMountPersist.ps1` replays sccache's write (`Dockerfile.implib-probe`, `PROBE_SCRIPT`). Every directory an earlier RUN left on the mount refused `MoveFileExW` with error 3; directories made fresh in the probe's RUN, direct or through a junction, did not. Not established: why one directory breaks inside the RUN that made it. Not covered: whether IREE fits the 20 GB scratch. The next chain run is the proof; if it runs out of space, IREE splits into separate RUNs. Test: `SourceBuild.IreeScratch.Tests.ps1` refuses an IREE cache mount on the RUN; mutation entry `lib.iree-scratch-cache-mounted`.
 
 ### `flutter pub get` fails `Rename failed … os error 3` in the final RUN
 

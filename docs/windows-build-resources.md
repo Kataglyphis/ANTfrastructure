@@ -129,18 +129,18 @@ with `There is not enough space on the disk`). A BuildKit cache mount is a separ
 snapshot without that cap: the same probe wrote 25 GB into one.
 
 A step that outgrows the sandbox fails with `No space left on device` while the
-host still has tens of GB. IREE did, with LLVM in its tree: after the ninja build
-and install the compiler wheel found 0.3 GB. So its bulk lives on the media-tvm
-RUN's `iree-build-winamd64` cache mount at `C:\iree-build`.
-`Build-IreeFromSource.ps1` uses that mount whenever it exists. A checkout run without
-it keeps the tree under the source directory. The build root `C:\temp\iree-build` is
-scratch, and it holds the ninja logs. Those logs cannot be renamed on the mount. Its
-top-level build dirs are junctions into the mount. The script empties the mount
-before configure, so no earlier run's bulk reaches CMake. Each run also links into
-its own fresh `r<8 hex>` directory on the mount. Names an earlier run populated lose
-sccache's writes there. It clears the root and the mount after the wheels, so the
-host gets the space back. `SourceBuild.IreeScratch.Tests.ps1` holds the list, both
-resets and the per-run name.
+host still has tens of GB. IREE did once, with LLVM in its tree. After the ninja
+build and install, the compiler wheel found 0.3 GB. Its bulk then moved to a cache
+mount. But sccache's renames fail there
+([failure entry](windows-failures.md#sccache-fails-os-error-3-writing-irees-objects)).
+So IREE builds in the scratch again. The media-tvm RUN mounts no IREE cache. The
+build script keeps the tree under the source checkout. A local run without the
+mount always took that path. A full scratch stops the step with the error above.
+It never yields a smaller image. The mount code stays dormant until the scratch
+run is proven: the junctions and the per-run directory. If IREE outgrows the
+scratch, it splits into separate RUNs. One data point: the failed run's tree on
+the mount held 3.0 GB at step 6,810 of 9,000. LLVM was 2.6 GB of it. The links,
+the free-threaded twin and the wheels were still to come.
 
 ### Extracted QNN SDK scratch
 

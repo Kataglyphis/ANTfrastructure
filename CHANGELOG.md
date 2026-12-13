@@ -21,17 +21,25 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-13 — The onnx solve binds a warm `trt-sdk`, not one it just committed
+## 2026-12-13 — IREE builds in the RUN scratch again; sccache's renames fail on its cache mount
 
-**Symptom.** In two CPU chains in a row (`cpu-chain-console-20261213-182346.txt`, `-202641.txt`), the first onnx attempt failed while computing its cache key: `failed to activate layer …\snapshots\13988: hcsshim::ActivateLayer failed in Win32: … being used by another process. (0x20)` (`bk-20261213-202641-Dockerfile.media-builder-media-core-built-onnx.log` line 26). The retry passed, but the `ERROR:` line stays in the stage log, so neither run could pass acceptance.
+**Symptom.** Run `20261213-202641` stopped in `media-tvm-built`. sccache reported `failed to persist temporary file: The system cannot find the path specified. (os error 3)` for the 5 objects in `…iree_hal_local_elf_arch.objects.dir\arch\`, also on the `-j1` retry (`bk-20261213-202641-Dockerfile.media-builder-media-tvm-built.log` lines 23268–23306). The per-run `r<8 hex>` directory from 2026-12-11 did not stop it.
 
-**Cause.** Snapshot 13988 is the layer that `#6 [trt-sdk 2/2] RUN` committed 3.6 s earlier in the same solve (line 22). Step `#7` binds it through `--mount=type=bind,from=trt-sdk` while it is still held. A new toolchain digest re-runs that RUN every time. The Defender exclusions were complete (`logs/defender-exclusions-20261213.txt`).
+**Cause, in part.** `Test-SccacheMountPersist.ps1` replays sccache's write: a temp file, then `MoveFileEx` over the object. On the `iree-build` mount, every directory the failed RUN left behind refused the rename with error 3, the `arch` directory and all 34 sampled directories that had built objects (`sccache-mount-persist-probe2.log`). Fresh directories in the probe's own RUN accepted it, direct, through a junction, and after another process wrote into them. Not established: why one directory broke inside the RUN that made it. The Defender exclusions were complete.
 
-**Fix.** `Build-Buildkit.ps1` warm-solves `trt-sdk` (`-NoOutput`, with the same `TENSORRT_SDK_IMAGE`) before the onnx solve. [windows-failures.md](docs/windows-failures.md#a-stages-fresh-run-layer-cannot-be-bound-in-the-same-solve) has the entry.
+**Fix.** Owner decision: the media-tvm RUN mounts no IREE cache, so `Build-IreeFromSource.ps1` builds under the source checkout in the RUN scratch. The mount code stays dormant until a chain proves the scratch fits; if it does not, IREE splits into separate RUNs. `Dockerfile.implib-probe` takes a `PROBE_SCRIPT` argument for the new probe.
 
-**Tests.** `BuildKit.SolveOrderParity` checks the order, `-NoOutput` and the argument. `Driver.VariantWiring` counts the warm solve. 2 mutation entries bite.
+**Tests.** `SourceBuild.IreeScratch` refuses an IREE cache mount on the media-tvm RUN. Its mutation entry now adds the mount back and bites. Ten media-tvm mutation entries lost the mount line from their find text and still bite. `lib.iree-scratch-mount-path` is gone: with no mount, its path no longer matters.
 
-**Still open.** The same run then stopped in `media-tvm-built`: sccache failed `failed to persist temporary file … (os error 3)` for the 5 objects in `…iree_hal_local_elf_arch.objects.dir\arch\`, also at `-j1`. The per-run `r<8 hex>` directory did not stop it ([windows-failures.md](docs/windows-failures.md#sccache-fails-os-error-3-writing-irees-objects)).
+## 2026-12-13 — The onnx solve binds an exported TensorRT layer, never a fresh `trt-sdk` RUN
+
+**Symptom.** In three CPU chains in a row (`cpu-chain-console-20261213-182346.txt`, `-202641.txt`, `-220353.txt`), the first onnx attempt failed while computing its cache key: `failed to activate layer …\snapshots\<n>: hcsshim::ActivateLayer failed in Win32: … being used by another process. (0x20)` (`bk-20261213-202641-Dockerfile.media-builder-media-core-built-onnx.log` line 26). The retry passed, but the `ERROR:` line stays in the stage log, so no run could pass acceptance.
+
+**Cause.** The snapshot is the layer `trt-sdk`'s `RUN` committed seconds earlier (line 22, 3.6 s). Step `#7` binds it through `--mount=type=bind,from=trt-sdk` while it is still locked. The first fix, a separate warm solve, did not help: in `-220353` the layer was cached and still locked 4 s later. The Defender exclusions were complete (`logs/defender-exclusions-20261213.txt`).
+
+**Fix.** Owner decision: `trt-sdk` has no `RUN`. The toolchain's last stage creates the empty `C:\tensorrt` and `C:\tensorrt-bundle`, which the nvidia SDK image already has. The warm solve is gone again. [windows-failures.md](docs/windows-failures.md#a-freshly-committed-layer-cannot-be-bound-for-seconds) has the entry.
+
+**Tests.** `BuildKit.SolveOrderParity` refuses a layer in `trt-sdk` and checks both directories in the toolchain. 2 mutation entries bite; the 2 warm-solve entries are gone.
 
 ## 2026-12-13 — Delegated reclaim: all idle cache goes, and a leaked BuildKit hold no longer blocks it
 

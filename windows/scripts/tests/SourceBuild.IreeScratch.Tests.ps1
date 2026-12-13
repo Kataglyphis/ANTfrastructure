@@ -44,11 +44,12 @@ Describe 'IREE build root and the cache mount' {
         Assert-TestScriptCallChain -Ast (Get-TestScriptAst -ScriptPath $script:ireeScript) -TopLevel -Chain $Chain -Once $Once -Last $Last -Filter $Filter
     }
 
-    It 'names the cache mount the media-tvm RUN provides, and fails when either side moves (mutation)' {
+    It 'builds IREE in the RUN scratch: the media-tvm RUN mounts no IREE cache (mutation)' {
+        # See docs/windows-failures.md § sccache fails os error 3 writing IREE's objects.
         $literal = Get-IreeBuildMountLiteral
-        $mount = @(Get-TvmRunCacheTarget | Where-Object { $_.Target -eq $literal })
-        Assert-Equal 1 $mount.Count "the media-tvm RUN mounts $literal as a cache"
-        Assert-Match '^iree-build-' $mount[0].Id 'its own cache id, never the sccache one'
+        Assert-True (@(Get-TvmRunCacheTarget).Count -gt 0) 'the scan still finds the RUN''s other cache mounts'
+        $mount = @(Get-TvmRunCacheTarget | Where-Object { $_.Target -eq $literal -or $_.Id -like 'iree-build-*' })
+        Assert-Equal 0 $mount.Count "renames fail on a cache mount, so $literal must stay unmounted"
     }
 
     It 'gives each RUN a fresh bulk dir on the mount, never a name an earlier RUN populated (mutation)' {
