@@ -108,7 +108,8 @@ torch_fetch_source() {
         rm -f "${archive}"
         return 1
     fi
-    mkdir -p "${dest}" && tar -xzf "${archive}" -C "${dest}" --strip-components=1
+    # Root in a rootless build cannot chown to the tarball's unmapped uids.
+    mkdir -p "${dest}" && tar --no-same-owner -xzf "${archive}" -C "${dest}" --strip-components=1
     local rc=$?
     rm -f "${archive}"
     return "${rc}"

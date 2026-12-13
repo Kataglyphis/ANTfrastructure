@@ -27,6 +27,7 @@
 - The target part is now `_python_cross_target_apt_index`: it updates whenever the arch has no index in the lists dir, file or no file.
 - New suite `test-python-cross-apt-index.sh`, three mutants.
 - The media stage then failed in the torch wheel step: `libgfortran5` wanted `1ubuntu1.1` against the foreign `libgcc-s1` at `1ubuntu1`. Dockerfile.media's apt reset deleted all of `/etc/apt/preferences.d`, the gcc hold included. It now keeps `000-cross-gcc-multiarch.pref`; new suite `test-media-keeps-gcc-hold.sh`, two mutants.
+- The torch wheel step then failed to extract the pinned torch tarball: root in the rootless build cannot chown to its uid 454766. `torch_fetch_source` extracts with `--no-same-owner`; a case in `test-torch-wheelhouse.sh`, one mutant.
 
 ## 2026-12-13 — The gcc pin restores the indexes of installed arches
 

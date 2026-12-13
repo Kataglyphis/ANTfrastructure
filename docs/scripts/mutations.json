@@ -76579,5 +76579,13 @@
   "replace": " -name 000-cross-gcc-multiarch.pref -delete",
   "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
   "why": "inherited ROCm and LLVM pins cause the version conflicts the reset exists for"
+ },
+ {
+  "id": "wheels-source.torch-extracts-without-owners",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "tar --no-same-owner -xzf",
+  "replace": "tar -xzf",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "root in the rootless media build cannot chown to the torch tarball's uid 454766, so the fetch fails"
  }
 ]
