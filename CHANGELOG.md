@@ -34,6 +34,12 @@
 - `-LoaderOnly` (`Install-LavapipeHost.ps1`, `Install-LavapipeRuntime`) skips Mesa: no 7-Zip, no ICD, no driver variable and no HKLM registration, so the runner still has no Vulkan device. Without the switch nothing changes.
 - Tests: `test-container-ci-windows-vulkan-loader.sh` reads the input and the steps, `Lavapipe.HostLoaderOnly.Tests.ps1` runs the host script over stub modules, and `Lavapipe.Acquisition.Tests.ps1` has three loader-only cases. Twelve recipes back them. Not proven: a `windows-11-arm` run, since no caller sets the input yet.
 
+## 2026-12-13 — The gcc pin restores the indexes of installed arches
+
+- The amd64 chain on develop after #720 still stopped in the compiler stage. The toolchain step builds arm64 first, then riscv64, and the switch to riscv64 pruned the arm64 sources while `libgcc-s1:arm64` stayed installed. With no arm64 index, no version was common to every arch, so the pin fell back to `1ubuntu1.1`, which riscv64 lacks.
+- `cross_pin_foreign_libgcc` now restores the sources of every installed arch it compares, through `cross_ensure_installed_foreign_arch_sources`, and runs `apt-get update` before it reads the versions.
+- Reproduced in a container of the base image (arm64, then riscv64); two new cases in `test-cross-apt.sh`.
+
 ## 2026-12-13 — Cross builds hold gcc at the version every arch has
 
 - Every chain run stopped in the compiler stage: amd64 offers `libgcc-s1` `16-20260322-1ubuntu1.1`, and the riscv64 index does not, because the riscv64 build of that security upload failed on Launchpad. The update fixes CVE-2026-102010 in libstdc++'s pb_ds headers; `libgcc-s1` only gets a new version.
