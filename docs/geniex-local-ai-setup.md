@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 
 > The benchmark tools named on this page live in **OrchestrANT** (`benchmarks/`, plus the `orchestrant.benchmark` runner); their paths are relative to that repository.
 
-> New measurements are not recorded on this page. Results for GenieX v0.12.2 and later are written where they are taken, in the consumer repositories [OxidANT](https://github.com/Kataglyphis/OxidANT), [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT) and [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine). The v0.6.1 measurements moved there, and the Measurements section points to each. The v0.5.0 measurements were removed from this page.
+> New measurements are not recorded on this page. Results for GenieX v0.12.2 and later are written where they are taken, in the consumer repositories [OxidANT](https://github.com/Kataglyphis/OxidANT), [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT) and [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine). The v0.6.1 measurements are in [§ 1n](#1n-geniex-v061--what-the-update-changed), and only there. The v0.5.0 measurements were removed from this page.
 
 How to run Qualcomm GenieX — the on-device LLM/VLM runtime for Snapdragon —
 so an AI coding agent inside WSL2 talks to a local OpenAI-compatible API
@@ -29,27 +29,165 @@ It is the community version of Qualcomm GENIE — BSD-3-Clause.
 
 ## Measurements
 
-The v0.5.0 measurements were removed from this page on the owner's decision.
-
-The host runs **v0.6.1** (llama.cpp `0eadefe`). Its measurements are in the consumer
-repositories, one pointer for each:
+The host runs GenieX v0.6.1. Its measurements are in § 1n below, the only place they are kept.
+The v0.5.0 sections were removed. § 1n keeps their values only as the baseline each v0.6.1
+figure is set against.
 
 | Measurement | Where |
 |---|---|
-| Tool calls | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/develop/docs/geniex-measurements-v061.md#tool-calls) |
-| `max_tokens` | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/develop/docs/geniex-measurements-v061.md#max-tokens) |
-| `temperature: 0` | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/develop/docs/geniex-measurements-v061.md#temperature) |
-| Output ceiling | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/develop/docs/geniex-measurements-v061.md#cap-2048) |
-| Prefix cache | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/develop/docs/geniex-measurements-v061.md#prefix-cache) |
-| QAIRT context | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/develop/docs/geniex-measurements-v061.md#qairt-context) |
-| i-quants | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/develop/docs/geniex-measurements-v061.md#i-quants) |
-| Function calling | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#function-calling) |
-| Coding benchmark | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#coding-benchmark) |
-| Budget at 8000 tokens | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#budget-8000) |
-| 27-task set | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#task-set-27) |
-| End-to-end agent run | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#agent-benchmark) |
+| Tool calls | [§ 1n](#1n-geniex-v061--what-the-update-changed) |
+| `max_tokens` | [§ 1n](#1n-geniex-v061--what-the-update-changed) |
+| `temperature: 0` | [§ 1n](#1n-geniex-v061--what-the-update-changed) |
+| Output ceiling | [§ 1n](#1n-geniex-v061--what-the-update-changed) |
+| Prefix cache | [§ 1n](#1n-geniex-v061--what-the-update-changed) |
+| QAIRT context | [§ 1n](#1n-geniex-v061--what-the-update-changed) |
+| i-quants | [§ 1n, i-quants below 4 bits](#i-quants-below-4-bits) |
+| Function calling | [§ 1n](#1n-geniex-v061--what-the-update-changed) |
+| Coding benchmark | [§ 1n, the coding benchmark](#the-coding-benchmark-on-v061) |
+| Budget at 8000 tokens | [§ 1n, the budget at 8000 tokens](#the-budget-at-8000-tokens) |
+| 27-task set | [§ 1n, the 27-task set](#the-27-task-set-on-v061) |
+| End-to-end agent run | [§ 1n, the agent run](#the-end-to-end-agent-run-on-v061) |
 
-The grader changed after a panel review. Re-derive any figure before you compare it.
+The grader changed after these runs. Re-derive any figure before you compare it.
+
+### 1n. GenieX v0.6.1 — what the update changed
+
+The host ran v0.5.0 before it ran v0.6.1, which came through the CLI's own `geniex update`.
+Four constraints of v0.5.0 are gone. Four others remain, among them the two that carry the
+strongest conclusions. Each row was re-measured on this host after the update.
+
+| v0.5.0 | v0.6.1 | How it was checked |
+|---|---|---|
+| Returned Qwen's `<tool_call>` template as plain `content`, `tool_calls` empty | **Parses it** | `Qwen3.8-9B-Distill` on the CPU lane: populated `tool_calls`, `finish_reason: "tool_calls"`, 16 s |
+| Ignored `max_tokens` outright (3000 → 642, 500 → 1249) | **Honours it exactly** | 50 → 50 and 400 → 400 completion tokens, `finish_reason: "length"` |
+| Hard 2048-token output ceiling | **Gone** | `max_tokens: 3000` → 3000 completion tokens |
+| No prefix cache: every turn re-prefilled the whole conversation | **Incremental prefill** | identical ~4k-token request: 13.9 s cold → 0.1 s warm; same prefix with ~800 tokens appended: 0.9 s |
+| `temperature: 0` still sampled | unchanged | two identical requests, two different answers |
+| QAIRT bundles hard-capped at 4096 context | unchanged, but a clean error | ~2.3k tokens answers; ~5.7k and ~9.1k return HTTP 400 `context_length_exceeded` instead of a wrapped `SDKError(Input prompt too long)` |
+| Sub-4-bit i-quants produce garbage | unchanged | `IQ3_XXS` 0/3 on three trivial questions; `Q4_0`, `Q3_K_M` and `Q2_K` all 3/3 |
+| The 2B cannot do function calling | unchanged | same prompt, still markdown fences and no template |
+
+The QAIRT 4096 ceiling is compiled into the bundle. It is not a server setting, so no release
+moves it. opencode's preamble is 8,175 tokens and still does not fit. Only the diagnosis
+changed: the lane now says `context_length_exceeded`.
+
+The opencode provider points straight at the lane; the shim stays in OrchestrANT for older
+builds. The lab's tools followed the release. A cut is read from `finish_reason`, never a fixed
+2048. `--repeats` still earns its place because `temperature: 0` samples
+([OrchestrANT's benchmarks](https://github.com/Kataglyphis/OrchestrANT/blob/develop/benchmarks/README.md#which-model-writes-code-that-actually-runs-bench_codingpy)).
+
+#### i-quants below 4 bits
+
+The bug survived the llama.cpp bump in v0.6.1: same garbage, same clean K-quants beside it.
+Two runtimes show the same split, so it belongs to the i-quant kernels on this target.
+`inspect_gguf.py` still refuses these files, and should.
+
+The tensor type decides, not the bit width:
+
+| Tensor types in the file | Works? |
+|---|---|
+| none, or `IQ4_XS` and `IQ4_NL` with a handful of `IQ3_S` (`UD-Q4_K_M`) | yes |
+| plain K-quants down to 2 bits (`Q3_K_M`, `Q2_K`) | yes |
+| mostly `IQ3_S`, `IQ3_XXS`, `IQ2_*` or `IQ1_*` (`UD-Q3_K_XL`, `UD-IQ3_S`, `IQ3_XXS`) | no, on CPU and GPU |
+
+- Do not pull an `IQ1_*`, `IQ2_*` or `IQ3_*` GGUF for this setup, of any model.
+  `UD-Q2_K_XL` is i-quant-heavy too.
+- A plain `Q3_K_M` or `Q3_K_L` works. `IQ4_XS` is safe, so `UD-Q4_K_M`-class files are safe.
+- Re-test after a GenieX or llama.cpp runtime bump before trusting any i-quant.
+
+#### The coding benchmark on v0.6.1
+
+Six models on the classic set, same lanes, same tasks. The tool ranks by pass rate over
+measured attempts; cuts and transport errors are excluded.
+
+| Model | Lane | v0.5.0 | v0.6.1 | Wall v0.5.0 → v0.6.1 |
+|---|---|---|---|---|
+| QAIRT Qwen3-4B-Instruct W4A16 | NPU | 3/3, 0 cut | **3/3, 0 cut** | 30.2 s → **26.7 s** |
+| GGUF Qwen3.8-27B `Q4_0` | CPU | 3/3, 0 cut | 3/3, 0 cut | 128.7 s → 93.0 s |
+| GGUF Qwen3.8-9B-Distill `Q4_K_M` | CPU | 3/3, 0 cut | 3/3, 0 cut | 251.1 s → 358.2 s |
+| GGUF Qwen3-4B `Q4_0` | CPU | 2/3, 1 cut | 1/1, 2 cut | 227.2 s → 452.6 s |
+| QAIRT Qwen3-1.7B W4A16 | NPU | 1/3, 2 cut | 1/2, 1 cut | 173.8 s → 180.9 s |
+| GGUF Qwen3.8-2B-Distill `Q4_K_M` | CPU | 2/3, 0 cut | 1/3, 0 cut | 32.2 s → 32.3 s |
+
+The recommendation is unchanged. The QAIRT 4B-Instruct is still 3/3 and still three times
+faster than the next model.
+
+- The wall clock rose for the reasoning models because the cap is gone. On v0.5.0 the server
+  cut their thinking at 2048 tokens, which looked like speed. Given room, they think longer.
+  The models that do not think got faster.
+- The cuts now come from `max_tokens` (3000 by default), a parameter of the experiment.
+- The 2B's drop is not a regression. It samples, and its repeated rate on v0.5.0 was 4/9.
+  Both scores sit inside that. One run of a sampling model is one draw.
+- `Qwen3-4B Q4_0` scores 1/1 and ranks below three models at 3/3. The coverage guard in the
+  ranking key works as intended: one surviving attempt does not outrank three clean ones.
+
+#### The budget at 8000 tokens
+
+Without the 2048 ceiling, `--max-tokens` is the binding limit. The two cut models were re-run
+at 8000 instead of 3000:
+
+| Model | at 3000 | at 8000 |
+|---|---|---|
+| GGUF `Qwen3-4B:Q4_0` (CPU) | 1/1, 2 cut | `merge_sorted` PASS (1213 tok, 91 % think), `balanced` PASS (1527 tok, 94 %) |
+| QAIRT `Qwen3-1.7B:W4A16` (NPU) | 1/2, 1 cut | 1/2, still 1 cut |
+
+More budget rescues a GGUF model and cannot rescue a QAIRT one. The 1.7B was cut at 3961 output
+tokens with a 136-token prompt. That sum is 4097, the compiled context shared by input and output.
+For a QAIRT bundle, `--max-tokens` above `4096 - prompt` has no effect.
+
+The other edge cost an hour. `Qwen3-4B:Q4_0` on `parse_version` was cut at 128 s under 3000
+tokens. Given 8000, it generated for over an hour without finishing. The harness's timeout
+applied per socket read, so a stream that kept delivering never tripped it. `bench_coding.py`
+now bounds the whole attempt with `--deadline`
+([OrchestrANT](https://github.com/Kataglyphis/OrchestrANT/blob/develop/benchmarks/README.md#which-model-writes-code-that-actually-runs-bench_codingpy)).
+The result stays "did not finish within the hour".
+
+#### The 27-task set on v0.6.1
+
+16/26 in 624 s, against the earlier 17/27 in 631 s. Do not set the two side by side:
+
+1. The tasks are stricter now. Four validation and parsing tasks gained cases or a corrected
+   reference, and three "standard library only" prompts are now enforced.
+2. A cut no longer counts as a miss. Under today's accounting the old run reads 17/25.
+3. Setup lines and helper definitions no longer count as assertions, so the partial-credit
+   denominators changed.
+
+The shape is comparable, and it is unchanged. Nine of the eleven failures are near misses:
+19/20, 22/23, 13/15, 12/14, 11/12, 11/12. `rank_quants` (2/6) remains the one task the model
+does not understand.
+
+#### The end-to-end agent run on v0.6.1
+
+Same harness, same three tasks, same model and lane. Each scratch repository's own tests score
+the run. Only the GenieX version differs, and the shim is gone:
+
+| Task | v0.5.0 + shim | v0.6.1, no shim | Tool calls |
+|---|---:|---:|---:|
+| `fix_failing_test` | 655.8 s | **212.4 s** | 7 |
+| `add_function_and_test` | 841.1 s | **225.8 s** | 7 |
+| `multi_file_rename` | 621.2 s | **219.2 s** | 11 |
+| Total | 2118.1 s | **657.3 s** | — |
+
+3/3 both times, and 3.2 times faster overall. The gain is the prefix cache: the work per turn
+did not change, it stopped being paid again on every turn.
+
+Reproduce with OrchestrANT's `bench_agent.py` and the model
+`geniex-cpu/empero-ai/Qwen3.8-9B-Distill-GGUF:Q4_K_M`, `--self-test` first
+([the commands](https://github.com/Kataglyphis/OrchestrANT/blob/develop/benchmarks/README.md#does-the-whole-agent-loop-work-bench_agentpy)).
+`geniex-cpu` is the opencode provider key declared in Step 3. This run kept no `git diff` of its
+workspaces, so its passes cannot be re-audited.
+
+#### The grader changed after these runs
+
+A panel review found four defects in the grader after these runs
+([the review](https://github.com/Kataglyphis/OrchestrANT/blob/develop/benchmarks/docs/llm-benchmark-review-2026-09-05.md)).
+Each fix moved a published number without any model changing. The three cuts were not
+re-classified. Every wall figure includes attempts excluded from the score beside it. No control
+endpoint ran, so nothing is calibrated by one. `--task-set all` is 33 tasks now, not 27.
+
+Re-derive, do not compare. `bench_compare` refuses on its own: provenance carries a hash of the
+grader's source and reports `BENCHMARK SOURCE CHANGED` before any score
+([OrchestrANT](https://github.com/Kataglyphis/OrchestrANT/blob/develop/benchmarks/README.md#did-anything-regress-bench_comparepy)).
 
 ## The architecture that actually works
 
@@ -126,7 +264,7 @@ LlamaCPP Runtime Hash:  0eadefe
 Then **restart the lanes** (`windows/scripts/host/Start-GeniexServers.ps1`)
 and **re-check the assumptions your tooling encodes.** A minor release changed
 four of them: the output cap, `max_tokens`, tool-call parsing and the prefix cache
-(see the Measurements section). The model cache in `%USERPROFILE%\.cache\geniex\models`
+(see [§ 1n](#1n-geniex-v061--what-the-update-changed)). The model cache in `%USERPROFILE%\.cache\geniex\models`
 survives the update untouched — take `geniex list` before and after if you want
 that in writing.
 
@@ -375,7 +513,7 @@ OpenAI-compatible endpoint via `@ai-sdk/openai-compatible`. Edit
 ```
 
 *The CPU lane.* The agent measurements for the GGUF **CPU** lane on 18184 are in the consumer
-repositories (see the Measurements section), and their reproduce commands say
+repositories (see [§ 1n](#1n-geniex-v061--what-the-update-changed)), and their reproduce commands say
 `--model geniex-cpu/…`. That provider key has to exist in this file or opencode
 resolves nothing — it was used for weeks and never written down. It is a third
 block beside the two above, identical in shape:
@@ -552,7 +690,7 @@ Every row below was hit live on the host.
 | Agent feels slow even though `tok/s` looks fine | The GGUF Qwen3/Qwen3.8-Distill models are **reasoning** models — many `<think>` tokens before the answer. Decode rate is fine; token *count* is the cost | Switch to `qualcomm/Qwen3-4B-Instruct-2507:W4A16` (no thinking, 19.5 tok/s) — ~6x faster to a finished answer |
 | QAIRT bundle returns nothing on a long prompt, though `--nctx` is large | QAIRT bundles carry a **hard-compiled context** (4096 here). `--nctx` is llama.cpp-only and does not raise it | Keep QAIRT requests under 4096 tokens; use a GGUF lane for long context |
 | NPU lane dies mid-session (connection reset, process gone) | A GGUF was requested after a QAIRT bundle on the same lane — reproducible crash | Keep the NPU lane QAIRT-only; serve GGUFs from the CPU lane |
-| Model answers with whitespace, punctuation, or random multilingual tokens | The GGUF is **i-quant** based (`IQ3_*`, `IQ2_*`, `IQ1_*`) — broken in this GenieX build, on every model and both lanes. Not a quality issue | Use a non-i-quant file: `Q4_0`, `Q4_K_M`, or a plain `Q3_K_M`. Full analysis: § Debugged: i-quants below 4 bits |
+| Model answers with whitespace, punctuation, or random multilingual tokens | The GGUF is **i-quant** based (`IQ3_*`, `IQ2_*`, `IQ1_*`) — broken in this GenieX build, on every model and both lanes. Not a quality issue | Use a non-i-quant file: `Q4_0`, `Q4_K_M`, or a plain `Q3_K_M`. See [§ 1n, i-quants below 4 bits](#i-quants-below-4-bits) |
 | Every prompt after a short break stalls for a cold reload | `--keepalive` default 300 s unloaded the model | Start servers with `--keepalive 86400` (the launcher does) |
 | A long prompt never returns; server stops answering `/v1/models` too | Prompt exceeded `--nctx` (default 4096). It does not error, it crawls; and a busy server serves nothing else, because there is no batching | Start with `--nctx 16384`; keep agent context lean (prefill is ~190 tok/s) |
 | Second concurrent request waits for the whole first answer | One `geniex serve` has no batching — strictly one request at a time | Run a second lane (`--compute gpu` on 18182). NPU+GPU cost each other only a little |
