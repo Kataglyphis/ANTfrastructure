@@ -168,18 +168,19 @@ function Expand-PresetInclude {
 
 # CMake reads a string or a value and strategy object and inherits the two apart, so a string becomes the object.
 function ConvertTo-PresetArchToolset {
-  param($Value, [Parameter(Mandatory)][string]$Where)
+  param($Value, [string]$Where)
   if ($Value -is [string]) {
-    $object = New-PresetMap
-    $object['value'] = $Value
-    return $object
+    $wrapped = New-PresetMap
+    $wrapped.Add('value', $Value)
+    return $wrapped
   }
-  if ($Value -isnot [System.Collections.IDictionary]) { throw "$Where is neither a string nor a JSON object." }
-  foreach ($key in $Value.Keys) {
-    if ($key -cnotin 'value', 'strategy', '$comment') { throw "$Where has the unsupported field '$key'." }
+  $problem = if ($Value -isnot [System.Collections.IDictionary]) { 'is neither a string nor a JSON object' } else {
+    $extra = @($Value.Keys | Where-Object { $_ -cnotin 'value', 'strategy', '$comment' })
+    if ($extra.Count) { "has the unsupported field '$($extra[0])'" }
+    elseif ($Value.Contains('value') -and $Value['value'] -isnot [string]) { 'has a value that is not a string' }
+    elseif ($Value.Contains('strategy') -and $Value['strategy'] -cnotin 'set', 'external') { 'has a strategy other than set or external' }
   }
-  if ($Value.Contains('value') -and $Value['value'] -isnot [string]) { throw "$Where has a value that is not a string." }
-  if ($Value.Contains('strategy') -and $Value['strategy'] -cnotin 'set', 'external') { throw "$Where has a strategy other than set or external." }
+  if ($problem) { throw "$Where $problem." }
   return $Value
 }
 
