@@ -485,6 +485,8 @@ Describe 'Direct mutation inputs and required exceptions' {
     It 'shares direct source inputs, rejects mixed recipes and detects a lost exception' {
         Assert-Throws { Invoke-TestFunctionMutations -ScriptPath any -ModuleArguments @{ Text = 'function Get-A { 1 }' } -Find old -Replace new -Expected failure -Body {} } -MessagePattern 'cannot be mixed'
         Assert-Throws { Invoke-TestFunctionMutations -ModuleArguments @{ Text = 'function Get-A { 1 }' } -Case @() -Find old -Body {} } -MessagePattern 'cannot be mixed'
+        Assert-Throws { Invoke-TestFunctionMutations -ModuleArguments @{ Text = 'function Get-A { 1 }' } -Prelude 'function Get-B { 2 }' -Find '1' -Replace '3' -Expected x -Body {} } -MessagePattern 'go with ScriptPath'
+        Invoke-InTestDir { param($dir) Set-Content -LiteralPath (Join-Path $dir 'lift.ps1') -Value 'function Get-A { Get-B }'; Invoke-TestFunctionMutations -ScriptPath (Join-Path $dir 'lift.ps1') -FunctionName Get-A -Prelude 'function Get-B { $State.Value }' -FixtureState ([pscustomobject]@{ Value = 2 }) -IncludeControl -Find 'Get-B' -Replace '3' -Expected 'prelude' -Body { param($State) Assert-Equal 2 (Get-MutA) 'the prelude stub sees the fixture state' } }
         Invoke-TestFunctionMutations -ModuleArguments @{ Text = "function Invoke-RequiredFixture { throw 'required fixture error' }" } `
             -Find "throw 'required fixture error'" -Replace '$null' -Throws '^required fixture error$' -Body { Invoke-MutRequiredFixture }
     }

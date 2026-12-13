@@ -174,6 +174,21 @@ Invoke-BkStage -Target 'media-core-built-opencv' -BuildArgs ($branchBuildArgs + 
         Assert-NoParityFinding $missing 'modules in media-builder buildmods but MISSING from merge-builder: ' ', '
     }
 
+    It 'warm-solves trt-sdk with the onnx TensorRT argument before the onnx solve binds it' {
+        # See docs/windows-failures.md § A stage's fresh RUN layer cannot be bound in the same solve.
+        Assert-True ($dfText -match 'from=trt-sdk') 'the onnx stage no longer binds trt-sdk: retire this test with the warm solve'
+        $calls = @(Get-TestAstCommands -Ast (Get-TestScriptAst -ScriptPath 'windows/Build-Buildkit.ps1') -Name 'Invoke-BkStage' |
+                Sort-Object { $_.Extent.StartOffset } | ForEach-Object { [pscustomobject]@{ Ast = $_; Args = Get-TestCommandArguments -Command $_ -AsAst } })
+        $targetOf = { param($c) if ($c.Args.Target -is [Management.Automation.Language.StringConstantExpressionAst]) { $c.Args.Target.Value } }
+        $warm = @($calls | Where-Object { (& $targetOf $_) -eq 'trt-sdk' })
+        $onnx = @($calls | Where-Object { (& $targetOf $_) -eq 'media-core-built-onnx' })
+        Assert-Equal 1 $warm.Count 'one trt-sdk warm solve'
+        Assert-Equal 1 $onnx.Count 'one onnx solve'
+        Assert-True ($warm[0].Ast.Extent.StartOffset -lt $onnx[0].Ast.Extent.StartOffset) 'the warm solve runs before the onnx solve'
+        Assert-True ($warm[0].Args.ContainsKey('NoOutput')) 'the warm solve exports nothing'
+        Assert-True ($warm[0].Args.BuildArgs.Extent.Text -match '\$trtSdkArg') 'the warm solve keys trt-sdk like the onnx solve'
+    }
+
     It 'driver builds every parent BEFORE the stage that consumes it' {
         $bad = @()
         # MEDIA_CORE_X_IMAGE is produced by the driver call targeting media-core-built-x

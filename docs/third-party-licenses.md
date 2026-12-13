@@ -784,6 +784,7 @@ for each one, and the release publishes no checksum for them. Until then the ima
 | FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3) |
 | LiteRT (TensorFlow Lite) | v2.3.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
 | LiteRT-LM | 0.20.1 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
+| Highway (LiteRT-LM's SIMD library; the Windows bazel build pins this version over LiteRT-LM's WORKSPACE) | 1.4.0 | [github.com/google/highway](https://github.com/google/highway) | Apache 2.0 (dual-licensed with BSD 3-Clause; Apache 2.0 taken) |
 | Apache TVM | v0.27.0 | [tvm.apache.org](https://tvm.apache.org/) | Apache 2.0 |
 | AMD AMF SDK headers (FFmpeg --enable-amf; rocm variant only) | v1.5.3 | [github.com/GPUOpen-LibrariesAndSDKs/AMF](https://github.com/GPUOpen-LibrariesAndSDKs/AMF) | MIT |
 | Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Windows amd64) | 2.17.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |

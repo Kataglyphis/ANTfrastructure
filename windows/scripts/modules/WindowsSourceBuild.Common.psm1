@@ -2556,11 +2556,14 @@ function Resolve-SccacheServerPath {
 
 function Invoke-SccacheServerCommand {
     param([Parameter(Mandatory)][string]$SccachePath, [Parameter(Mandatory)][string[]]$ArgumentList,
-        [Parameter(Mandatory)][string]$LogPrefix)
-    $output = @(& $SccachePath @ArgumentList 2>&1 | ForEach-Object { Write-Host "  ${LogPrefix}| $_"; "$_" })
+        [Parameter(Mandatory)][string]$LogPrefix, [switch]$Quiet)
+    $output = @(& $SccachePath @ArgumentList 2>&1 | ForEach-Object { if (-not $Quiet) { Write-Host "  ${LogPrefix}| $_" }; "$_" })
     $code = $LASTEXITCODE
     [pscustomobject]@{ ExitCode = $code; Output = $output }
 }
+
+# Lets a second completion of the same session see that the first one stopped the server.
+$script:SccacheSessionCompleted = $false
 
 function Start-SccacheServerSession {
     # sccache reads SCCACHE_ERROR_LOG only at server start, so start a fresh server before the first compile.
@@ -2569,11 +2572,14 @@ function Start-SccacheServerSession {
         [string]$SccachePath = ''
     )
     $SccachePath = Resolve-SccacheServerPath -SccachePath $SccachePath
+    $script:SccacheSessionCompleted = $false
     if (-not $SccachePath) { return }
     Write-Host "Starting the sccache server from a STABLE working directory (backlog #99)..."
     try {
-        # Stop first so this start wins; "no connection could be made" is expected in a fresh container.
-        $null = Invoke-SccacheServerCommand -SccachePath $SccachePath -ArgumentList '--stop-server' -LogPrefix sccache-prologue
+        # Stop first so this start wins; a fresh container has no server, so its refusal is expected, not an error.
+        $stop = Invoke-SccacheServerCommand -SccachePath $SccachePath -ArgumentList '--stop-server' -LogPrefix sccache-prologue -Quiet
+        if ($stop.Output -match "couldn't connect to server") { Write-Host '  sccache-prologue| no server was running to stop (expected in a fresh container)' }
+        else { $stop.Output | ForEach-Object { Write-Host "  sccache-prologue| $_" } }
 
         # The sccache-logs mount is append-only, so without truncation the epilogue replays old failures.
         if ($env:SCCACHE_ERROR_LOG) {
@@ -2754,6 +2760,8 @@ function Complete-SccacheServerSession {
     param(
         [string]$SccachePath = ''
     )
+    # The failing phase completes here and again from its catch; a second pass would restart the stopped server.
+    if ($script:SccacheSessionCompleted) { $global:LASTEXITCODE = 0; return }
     $SccachePath = Resolve-SccacheServerPath -SccachePath $SccachePath
     $s3Check = $null
     if ($SccachePath) {
@@ -2766,6 +2774,8 @@ function Complete-SccacheServerSession {
         } catch {
             Write-Warning "sccache --stop-server failed (non-fatal): $($_.Exception.Message)"
         }
+        # Set after the stop: a failure before it leaves the catch's pass to stop the server.
+        $script:SccacheSessionCompleted = $true
     }
 
     # Dump the server log into this run's log: a later build's --no-cache empties the mount first.

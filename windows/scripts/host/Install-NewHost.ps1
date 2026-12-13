@@ -30,6 +30,8 @@ param(
     [switch]$SkipDufs,
     # Skip the host's TcpTimedWaitDelay.
     [switch]$SkipTcpTimeWait,
+    # Skip installing or upgrading the delegated build-storage maintenance tasks.
+    [switch]$SkipMaintenance,
     # Skip the live-build guard (you are SURE nothing is solving right now).
     [switch]$Force,
     # Only print what would change; sub-scripts run with their -ReportOnly.
@@ -233,9 +235,9 @@ function Sync-ShimForkCheckout {
     param([Parameter(Mandatory)][string]$Git, [Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Pin)
     $head = & $Git -C $Work rev-parse HEAD 2>$null
     if ($LASTEXITCODE -eq 0 -and $head -eq $Pin) { return $false }
-    & $Git -C $Work fetch --depth 1 origin $Pin | Out-Host
+    & $Git -C $Work fetch --depth 1 origin $Pin | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { throw "cannot fetch the pinned fork commit $Pin (branch moved?)" }
-    & $Git -C $Work checkout --detach $Pin | Out-Host
+    & $Git -C $Work checkout --detach $Pin | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { throw "cannot check out the pinned fork commit $Pin" }
     return $true
 }
@@ -416,6 +418,25 @@ function Invoke-StepTcpTimeWait {
     }
 }
 
+# ── Step 6: delegated build-storage maintenance ───────────────────────────────
+
+function Invoke-MaintenanceInstaller {
+    # A child pwsh keeps the installer's exit and strict mode out of this run.
+    param([string[]]$Arguments)
+    & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -File (Join-Path $scriptRoot 'Install-StevedoreMaintenance.ps1') @Arguments 2>&1 |
+        ForEach-Object { Write-HostMaintenanceMessage "maintenance: $_" }
+    return $LASTEXITCODE
+}
+
+function Invoke-StepMaintenance {
+    param([bool]$Preview, [bool]$Skip)
+    if ($Skip) { Write-HostMaintenanceMessage 'maintenance: skipped (-SkipMaintenance)'; return }
+    $arguments = @('-Replace') + @(if (-not $Preview) { '-Apply' })
+    Write-HostMaintenanceMessage ('maintenance: {0} the delegated build-storage tasks' -f $(if ($Preview) { 'previewing' } else { 'installing or upgrading' }))
+    $code = Invoke-MaintenanceInstaller -Arguments $arguments
+    if ($code -ne 0) { throw "maintenance: setup failed ($code); the installer output is above." }
+}
+
 # ── run ─────────────────────────────────────────────────────────────────────────
 Write-HostMaintenanceMessage ('setup-new-host {0}' -f $(if ($ReportOnly) { 'REPORT ONLY' } else { 'APPLY' }))
 $script:RebootNeeded = $false
@@ -441,6 +462,8 @@ if (-not $ReportOnly) {
         throw
     }
 }
+
+Invoke-StepMaintenance -Preview $ReportOnly.IsPresent -Skip $SkipMaintenance.IsPresent
 
 if ($script:RebootNeeded) { Write-HostMaintenanceMessage 'reboot     : needed for TcpTimedWaitDelay; Test-HostSetup.ps1 reads only the registry' 'Yellow' }
 $lan = Get-LanIpv4Address

@@ -68,7 +68,7 @@ $companions = @(
 Assert-RequiredPath -Path $companions -Reason 'the device gate runs it beside Test-Arm64Bundle.ps1'
 Copy-Item -LiteralPath $companions -Destination $OutDir
 # The gate's modules import their required siblings from beside themselves.
-foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsTargetArch.Common.psm1',
+foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsFolderList.Common.psm1', 'WindowsTargetArch.Common.psm1',
     'WindowsScripts.Shared.psm1', 'WindowsArm64Acceptance.Common.psm1', 'WindowsPythonWheel.Common.psm1', 'WindowsOrtDmlCheck.Common.psm1') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\modules\$module") -Destination $OutDir
 }

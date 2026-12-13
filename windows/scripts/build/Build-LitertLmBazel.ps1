@@ -54,8 +54,8 @@ function Get-LitertLmBazelArg {
         $targets += @('@directx_shader_compiler//:dxc_dlls', '//runtime/components:libLiteRtTopKWebGpuSampler',
             '@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator')
     }
-    # x64 only (bazel's windows-x86_64 build); the amd64 floor (CON265): --copt for C++, rules_rust's flag for the Rust crates.
-    return @('build') + $targets + @('--config=windows', '--repo_env=ANDROID_NDK_VERSION=', '--copt=/clang:-march=x86-64-v3', '--@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3')
+    # x64 only (bazel's windows-x86_64 build); the amd64 floor (CON265) goes to C++ and Rust, and Highway's AVX-512 targets are off: clang 23 cannot inline them.
+    return @('build') + $targets + @('--config=windows', '--repo_env=ANDROID_NDK_VERSION=', '--copt=/clang:-march=x86-64-v3', '--copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3)', '--@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3')
 }
 
 function Assert-LitertLmDxcPin {
@@ -80,6 +80,42 @@ function Set-LitertLmDawnSourcePin {
         ' && grep -q ''sha256 = \"{0}\"'' third_party/dawn/workspace.bzl",') -f $Expected
     $at = $anchor[0].Index + $anchor[0].Length
     return $Workspace.Substring(0, $at) + $cmd + "`n" + $Workspace.Substring($at)
+}
+
+function Assert-LitertLmPinFormat {
+    # A malformed pin must stop the build before it is written into a WORKSPACE rule.
+    param([Parameter(Mandatory)][string]$Name, [string]$Value, [Parameter(Mandatory)][string]$Format,
+        [Parameter(Mandatory)][string]$Kind, [Parameter(Mandatory)][string]$Refusal)
+    if ($Value -cnotmatch $Format) { throw "$Name is not $Kind ('$Value'): refusing $Refusal" }
+}
+
+function Get-LitertLmOnlyMatch {
+    # Any count but one means LiteRT-LM changed the shape an edit expects.
+    param([Parameter(Mandatory)][string]$Text, [Parameter(Mandatory)][string]$Pattern, [Parameter(Mandatory)][string]$Subject,
+        [Parameter(Mandatory)][string]$What, [Parameter(Mandatory)][string]$Consequence)
+    $found = @([regex]::Matches($Text, $Pattern))
+    if ($found.Count -ne 1) { throw "$Subject has $($found.Count) $What, not one: $Consequence" }
+    return $found[0]
+}
+
+function Set-LitertLmHighwayPin {
+    # Clang 22+ dropped evex512, so LiteRT-LM v0.20.1's Highway 1.3.0 fails on its AVX-512 headers (google/highway#2705).
+    param([Parameter(Mandatory)][string]$Workspace, [string]$Version, [string]$Sha256)
+    Assert-LitertLmPinFormat -Name 'LITERT_LM_HIGHWAY_VERSION' -Value $Version -Format '^\d+\.\d+\.\d+$' -Kind 'a release' -Refusal 'an unpinned Highway'
+    Assert-LitertLmPinFormat -Name 'LITERT_LM_HIGHWAY_SHA256' -Value $Sha256 -Format '^[0-9a-f]{64}$' -Kind 'a SHA256' -Refusal 'an unverified Highway archive'
+    $old = (Get-LitertLmOnlyMatch -Text $Workspace -Pattern '(?s)http_archive\(\r?\n\s*name = "highway",.*?\r?\n\)' -Subject 'LiteRT-LM WORKSPACE' `
+            -What 'highway http_archive blocks' -Consequence 'Highway cannot be pinned').Value
+    $new = $old
+    $edits = @(
+        @{ Find = 'sha256 = "[0-9a-fA-F]{64}"'; Put = "sha256 = `"$Sha256`"" }
+        @{ Find = 'strip_prefix = "highway-[^"]+"'; Put = "strip_prefix = `"highway-$Version`"" }
+        @{ Find = 'archive/refs/tags/[^"]+\.tar\.gz"'; Put = "archive/refs/tags/$Version.tar.gz`"" }
+    )
+    foreach ($edit in $edits) {
+        $null = Get-LitertLmOnlyMatch -Text $new -Pattern $edit.Find -Subject 'highway http_archive' -What "matches for '$($edit.Find)'" -Consequence 'its shape changed'
+        $new = [regex]::Replace($new, $edit.Find, $edit.Put)
+    }
+    return $Workspace.Replace($old, $new)
 }
 
 function Edit-LitertLmAndroidRepository {
@@ -163,6 +199,17 @@ function Install-LitertLmBazelTools {
     if ($gitLfs.Count -ne 1) { throw "the git-lfs zip holds $($gitLfs.Count) git-lfs.exe, not one" }
     $env:PATH = "$($gitLfs[0].DirectoryName);$env:PATH"
 
+}
+
+function Write-BazelPython3Shim {
+    param([string]$ToolDir = 'C:\bzl-tools', [Parameter(Mandatory)][string]$Python)
+
+    # Genrules run a bare `python3`, which no Windows image has; the shim sends it to the stage's CPython.
+    if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) { throw "Write-BazelPython3Shim: $Python is missing, so the genrules' python3 would have no interpreter" }
+    $posixPython = $Python -replace '\\', '/'
+    $shim = Join-Path $ToolDir 'python3'
+    [IO.File]::WriteAllText($shim, (@('#!/bin/sh', "exec `"$posixPython`" `"`$@`"") -join "`n") + "`n")
+    return $shim
 }
 
 function Copy-LitertLmBazelRuntimeDll {
@@ -251,6 +298,7 @@ try {
     if ($gpuType -eq 'rocm') { Assert-LitertLmDxcPin -Workspace $ws -Expected $env:LITERT_LM_DXC_ZIP_SHA256 }
     $ws = Edit-LitertLmAndroidRepository -Workspace $ws
     $ws = Set-LitertLmDawnSourcePin -Workspace $ws -Expected $env:LITERT_LM_DAWN_SOURCE_SHA256
+    $ws = Set-LitertLmHighwayPin -Workspace $ws -Version $env:LITERT_LM_HIGHWAY_VERSION -Sha256 $env:LITERT_LM_HIGHWAY_SHA256
     # zlib.net/fossils is flaky and @minizip re-fetches it every run; GitHub's release is the same tarball.
     $ws = $ws.Replace('https://zlib.net/fossils/zlib-1.3.1.tar.gz', 'https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz')
     Set-Content -Path C:\llm\WORKSPACE -Value $ws -NoNewline
@@ -283,6 +331,7 @@ try {
     $py = 'C:\temp\cpython\PCbuild\amd64'
     if (Test-Path "$py\python.exe") { $env:PATH = "$py;$env:PATH" }
     $env:PATH = "C:\bzl-tools;$env:JAVA_HOME\bin;$env:PATH"
+    Write-BazelPython3Shim -ToolDir 'C:\bzl-tools' -Python "$py\python.exe" | Out-Null
 
     Write-Host '=== [5/6] bazel build //runtime/engine:litert_lm_main --config=windows (clang-cl) ==='
     $bexit = Invoke-BazelLogged -Bazel C:\bzl-tools\bazel.exe -Argument (@($bazelArgs) + @($bazelCmd) + @($toolchainOpts)) -LogPath C:\bazel-build.log

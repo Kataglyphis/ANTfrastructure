@@ -124,7 +124,7 @@ The rules below stay here:
   stage; the other three orchestrators do not take the flag, so pipe them through `tee` yourself.
 - Never export the cache-prefixed compiler strings into package assembly
   ([python-ci.md](docs/python-ci.md)).
-- Keep a recurring operational script Git-tracked and reuse it; never regenerate a preflight,
+- Keep every host operation a Git-tracked script with tests; never regenerate a preflight,
   monitoring or probe driver in scratch space
   ([operational toolkit](docs/local-proof-workflows.md#run-artifacts-and-operational-scripts)).
 - Generated run artifacts belong under the ignored `logs/`; live `chain-status*.json` stays at the
@@ -281,10 +281,11 @@ provider-bridge CUDA EP: [the plugin EPs](docs/windows-cross-builds.md#the-cuda-
 
 ### QNN / Qualcomm AI Engine Direct Setup (Optional, #121)
 
-Windows stages the login-gated, EULA-bound zip by hand, never committed, only the README riding
-along: [`windows-cross-builds.md`](docs/windows-cross-builds.md). Linux arm64 fetches the public
-Community zip at `QNN_SDK_VERSION` through the asset mirror; a zip in `linux/qnn-sdk/` is the
-override and must match the pin: [`qnn-linux.md`](docs/qnn-linux.md).
+Windows and Linux arm64 fetch the public Community zip at `QNN_SDK_VERSION`, verified against
+`QNN_SDK_ZIP_SHA256`. A zip staged in
+`windows/qnn-sdk/` or `linux/qnn-sdk/` overrides it and must match the pin;
+`QNN_SDK_SOURCE=drop` restores the staged-only contract: [`windows-cross-builds.md`](docs/windows-cross-builds.md),
+[`qnn-linux.md`](docs/qnn-linux.md).
 
 ### Windows Build Notes
 

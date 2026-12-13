@@ -22,7 +22,8 @@ function Get-OrtWebGpuLicenseRowsByPin {
 }
 
 Describe 'rocm-checks\OrtWebGpu.ps1: the spike mode, the DXC DLLs and each interpreter' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:OrtWebGpuCheck -FunctionName 'Read-OrtWebGpuMarker', 'Get-OrtWebGpuDxcKey',
+    Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsRocmMarker.Common.psm1') -Force
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:OrtWebGpuCheck -FunctionName 'Get-OrtWebGpuDxcKey',
         'Get-OrtWebGpuRetiredDxcDll', 'Get-OrtWebGpuMarkerFinding', 'Test-OrtWebGpuOutcome', 'Get-OrtWebGpuProbeSource',
         'Get-OrtWebGpuDxcFinding', 'Get-OrtWebGpuGenaiFinding', 'Get-OrtWebGpuInterpreterFinding')
     function Set-OrtWebGpuFixtureFile([string]$Dir, [string]$RelativePath, [string]$Content) {
@@ -38,7 +39,7 @@ Describe 'rocm-checks\OrtWebGpu.ps1: the spike mode, the DXC DLLs and each inter
             $lines += "DXCOMPILER_SHA256=$((Get-FileHash (Join-Path $Dir 'bin\dxcompiler.dll')).Hash.ToLowerInvariant())"
         }
         [System.IO.File]::WriteAllLines((Join-Path $Dir 'ROCM-FEATURES.txt'), [string[]]$lines)
-        return Read-OrtWebGpuMarker -Path (Join-Path $Dir 'ROCM-FEATURES.txt')
+        return Read-RocmFeatureMarker -Path (Join-Path $Dir 'ROCM-FEATURES.txt')
     }
     function New-OrtWebGpuReport([hashtable]$Marker, [hashtable]$Override = @{}) {
         $r = @{ providers = @('WebGpuExecutionProvider', 'DmlExecutionProvider', 'CPUExecutionProvider'); capi = 'C:\v\Lib\site-packages\onnxruntime\capi'

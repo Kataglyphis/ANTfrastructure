@@ -14,13 +14,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 Import-Module (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'modules\WindowsNative.Common.psm1')
-
-# The marker's KEY=value lines; $null when the build never wrote it.
-function Read-OrtWebGpuMarker {
-    param([Parameter(Mandatory)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-    return ([System.IO.File]::ReadAllText($Path) | ConvertFrom-StringData)
-}
+Import-Module (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'modules\WindowsRocmMarker.Common.psm1')
 
 # DXC DLL -> the marker key holding the SHA256 the build staged.
 function Get-OrtWebGpuDxcKey {
@@ -189,7 +183,7 @@ if ($MyInvocation.InvocationName -eq '.') { return }
 
 $ortRoot = if ($env:ONNX_ROOT) { $env:ONNX_ROOT } else { 'C:\runtime\lib\onnxruntime-source' }
 $markerPath = Join-Path $ortRoot 'ROCM-FEATURES.txt'
-$marker = Read-OrtWebGpuMarker -Path $markerPath
+$marker = Read-RocmFeatureMarker -Path $markerPath
 $markerFindings = @(Get-OrtWebGpuMarkerFinding -Marker $marker -MarkerPath $markerPath -Expect "$env:EXPECT_ROCM_SPIKES" -OrtRoot $ortRoot)
 $markerFindings
 # Probe the interpreters only for a gradable mode the image actually carries.

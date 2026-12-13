@@ -122,6 +122,7 @@ Describe 'Install-Rocm: the rocm sdk builds FROM the plain base' {
 }
 
 Describe 'Test-RocmImage: rocm-checks aggregation' {
+    Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsFolderList.Common.psm1') -Force
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Test-RocmImage.ps1' -FunctionName 'Get-RocmCheckFinding')
     function New-FakeCheck([string]$Dir, [string]$Name, [string]$Body) {
         Set-Content -LiteralPath (Join-Path $Dir $Name) -Value "#requires -Version 7.0`n$Body" -Encoding utf8
@@ -155,7 +156,7 @@ Describe 'Test-RocmImage: rocm-checks aggregation' {
         Invoke-InTestDir { param($dir)
             $got = @(Get-RocmCheckFinding -ChecksDir $dir)
             Assert-Equal 1 $got.Count 'empty folder'
-            Assert-Match 'no \*\.ps1 checks' $got[0] 'empty folder message'
+            Assert-Match 'rocm-checks: no \*\.ps1 in' $got[0] 'empty folder message'
         }
     }
 

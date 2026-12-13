@@ -1,0 +1,226 @@
+diff --git a/net/rtp/src/vp8/depay/imp.rs b/net/rtp/src/vp8/depay/imp.rs
+index cd85e44..2efbae1 100644
+--- a/net/rtp/src/vp8/depay/imp.rs
++++ b/net/rtp/src/vp8/depay/imp.rs
+@@ -26,7 +26,14 @@
+  *
+  * Since: plugins-rs-0.13.0
+  */
+-use std::{io::Cursor, mem, sync::Mutex};
++use std::{
++    io::Cursor,
++    mem,
++    sync::{
++        Mutex,
++        atomic::{AtomicBool, Ordering},
++    },
++};
+ 
+ use atomic_refcell::AtomicRefCell;
+ use bitstream_io::{BigEndian, ByteRead as _, ByteReader};
+@@ -91,6 +98,8 @@ impl Default for State {
+ pub struct RtpVp8Depay {
+     state: AtomicRefCell<State>,
+     settings: Mutex<Settings>,
++    // Outlives reset(), which clears last_keyframe_frame_header: the wait is for stream start only.
++    seen_keyframe: AtomicBool,
+ }
+ 
+ static CAT: LazyLock<gst::DebugCategory> = LazyLock::new(|| {
+@@ -213,6 +222,7 @@ impl crate::basedepay::RtpBaseDepay2Impl for RtpVp8Depay {
+     fn start(&self) -> Result<(), gst::ErrorMessage> {
+         let mut state = self.state.borrow_mut();
+         self.reset(&mut state);
++        self.seen_keyframe.store(false, Ordering::Relaxed);
+ 
+         Ok(())
+     }
+@@ -220,6 +230,7 @@ impl crate::basedepay::RtpBaseDepay2Impl for RtpVp8Depay {
+     fn stop(&self) -> Result<(), gst::ErrorMessage> {
+         let mut state = self.state.borrow_mut();
+         self.reset(&mut state);
++        self.seen_keyframe.store(false, Ordering::Relaxed);
+ 
+         Ok(())
+     }
+@@ -301,6 +312,22 @@ impl crate::basedepay::RtpBaseDepay2Impl for RtpVp8Depay {
+                 }
+             };
+ 
++            // A late joiner gets no keyframe unasked (keyframe-mode=disabled): wait for one and request it.
++            if !frame_header.is_keyframe && !self.seen_keyframe.load(Ordering::Relaxed) {
++                gst::debug!(
++                    CAT,
++                    imp = self,
++                    "Waiting for the first keyframe, requesting it from upstream"
++                );
++                let event = gst_video::UpstreamForceKeyUnitEvent::builder()
++                    .all_headers(true)
++                    .build();
++                let _ = self.obj().sink_pad().push_event(event);
++                self.obj().drop_packet(packet);
++                self.reset(&mut state);
++                return Ok(gst::FlowSuccess::Ok);
++            }
++
+             // If necessary wait for a key frame if we never saw one so far and/or request one
+             // from upstream.
+             if !frame_header.is_keyframe && state.last_keyframe_frame_header.is_none() {
+@@ -321,7 +348,14 @@ impl crate::basedepay::RtpBaseDepay2Impl for RtpVp8Depay {
+                 }
+             }
+ 
+-            assert!(state.pending_frame.is_empty());
++            if !state.pending_frame.is_empty() {
++                gst::warning!(
++                    CAT,
++                    imp = self,
++                    "Dropping incomplete frame: a new frame started before it ended"
++                );
++                state.pending_frame.clear();
++            }
+             state.pending_frame_ext_seqnum = packet.ext_seqnum();
+             state.pending_frame_is_keyframe = frame_header.is_keyframe;
+             state.current_frame_payload_descriptor = Some(payload_descriptor.clone());
+@@ -389,6 +423,9 @@ impl crate::basedepay::RtpBaseDepay2Impl for RtpVp8Depay {
+             // TODO: Could add VP8 custom meta about scalability here
+         }
+ 
++        if state.pending_frame_is_keyframe {
++            self.seen_keyframe.store(true, Ordering::Relaxed);
++        }
+         state.current_frame_payload_descriptor = None;
+         state.pending_frame_is_keyframe = false;
+ 
+diff --git a/net/rtp/src/vp8/tests.rs b/net/rtp/src/vp8/tests.rs
+index 20744f2..b8be815 100644
+--- a/net/rtp/src/vp8/tests.rs
++++ b/net/rtp/src/vp8/tests.rs
+@@ -7,6 +7,13 @@
+ //
+ // SPDX-License-Identifier: MPL-2.0
+ 
++use std::sync::{
++    Arc,
++    atomic::{AtomicUsize, Ordering},
++};
++
++use gst::prelude::*;
++
+ use crate::tests::{ExpectedBuffer, ExpectedPacket, Source, run_test_pipeline};
+ 
+ fn init() {
+@@ -536,3 +543,113 @@ fn test_vp8_partitions() {
+ 
+     run_test_pipeline(Source::Bin(src), pay, depay, expected_pay, expected_depay);
+ }
++
++// Frame tag, start code and 320x240 size of a keyframe.
++const KEYFRAME_HEADER: [u8; 10] = [0x10, 0x00, 0x00, 0x9d, 0x01, 0x2a, 0x40, 0x01, 0xf0, 0x00];
++// Frame tag of an inter frame, padded to the keyframe header length.
++const INTER_HEADER: [u8; 10] = [0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
++
++/// A VP8 RTP payload: the payload descriptor, the frame header, then `body` bytes.
++fn vp8_payload(descriptor: u8, header: &[u8], body: usize) -> Vec<u8> {
++    let mut payload = vec![descriptor];
++    payload.extend_from_slice(header);
++    payload.resize(payload.len() + body, 0xaa);
++    payload
++}
++
++/// An RTP packet of payload type 96, with the PTS from the 90 kHz RTP timestamp.
++fn rtp_buffer(seqnum: u16, timestamp: u32, marker: bool, payload: &[u8]) -> gst::Buffer {
++    let mut packet = vec![0x80u8, if marker { 0x80 | 96 } else { 96 }];
++    packet.extend_from_slice(&seqnum.to_be_bytes());
++    packet.extend_from_slice(&timestamp.to_be_bytes());
++    packet.extend_from_slice(&0x1234_5678u32.to_be_bytes());
++    packet.extend_from_slice(payload);
++
++    let mut buffer = gst::Buffer::from_mut_slice(packet);
++    let pts = gst::ClockTime::from_mseconds(u64::from(timestamp) * 1000 / 90_000);
++    buffer.get_mut().unwrap().set_pts(Some(pts));
++    buffer
++}
++
++/// Returns (delta unit, size) per output frame and the keyframe requests sent upstream.
++fn run_depay(packets: Vec<gst::Buffer>) -> (Vec<(bool, usize)>, usize) {
++    init();
++
++    let caps = gst::Caps::builder("application/x-rtp")
++        .field("media", "video")
++        .field("clock-rate", 90_000i32)
++        .field("encoding-name", "VP8")
++        .field("payload", 96i32)
++        .build();
++    let src = gst_app::AppSrc::builder()
++        .format(gst::Format::Time)
++        .caps(&caps)
++        .build();
++    let depay = gst::ElementFactory::make("rtpvp8depay2").build().unwrap();
++    let sink = gst_app::AppSink::builder().sync(false).build();
++
++    let keyframe_requests = Arc::new(AtomicUsize::new(0));
++    let counter = keyframe_requests.clone();
++    src.static_pad("src")
++        .unwrap()
++        .add_probe(gst::PadProbeType::EVENT_UPSTREAM, move |_pad, info| {
++            if let Some(gst::PadProbeData::Event(ref ev)) = info.data {
++                if gst_video::UpstreamForceKeyUnitEvent::parse(ev).is_ok() {
++                    counter.fetch_add(1, Ordering::SeqCst);
++                }
++            }
++            gst::PadProbeReturn::Ok
++        })
++        .unwrap();
++
++    let pipeline = gst::Pipeline::new();
++    let src_el = src.upcast_ref::<gst::Element>();
++    let sink_el = sink.upcast_ref::<gst::Element>();
++    pipeline.add_many([src_el, &depay, sink_el]).unwrap();
++    src_el.link(&depay).unwrap();
++    depay.link(sink_el).unwrap();
++
++    pipeline.set_state(gst::State::Playing).unwrap();
++    for packet in packets {
++        src.push_buffer(packet).unwrap();
++    }
++    src.end_of_stream().unwrap();
++
++    let mut frames = Vec::new();
++    // A panicking element leaves the pipeline without EOS; a timeout ends the pull instead of hanging.
++    while let Some(sample) = sink.try_pull_sample(gst::ClockTime::from_seconds(5)) {
++        let buffer = sample.buffer().unwrap();
++        frames.push((
++            buffer.flags().contains(gst::BufferFlags::DELTA_UNIT),
++            buffer.size(),
++        ));
++    }
++    pipeline.set_state(gst::State::Null).unwrap();
++
++    (frames, keyframe_requests.load(Ordering::SeqCst))
++}
++
++#[test]
++fn test_vp8_waits_for_keyframe() {
++    // Joining mid-GOP: the inter frame before the keyframe is dropped and a keyframe requested.
++    let (frames, requests) = run_depay(vec![
++        rtp_buffer(0, 0, true, &vp8_payload(0x10, &INTER_HEADER, 40)),
++        rtp_buffer(1, 3_000, false, &vp8_payload(0x10, &KEYFRAME_HEADER, 30)),
++        rtp_buffer(2, 3_000, true, &vp8_payload(0x00, &[], 50)),
++        rtp_buffer(3, 6_000, true, &vp8_payload(0x10, &INTER_HEADER, 40)),
++    ]);
++
++    assert_eq!(frames, vec![(false, 90), (true, 50)]);
++    assert_eq!(requests, 1);
++}
++
++#[test]
++fn test_vp8_new_frame_start_drops_incomplete_frame() {
++    // The end of a frame (marker) never arrives; the next frame start must drop it, not panic.
++    let (frames, _) = run_depay(vec![
++        rtp_buffer(0, 0, false, &vp8_payload(0x10, &KEYFRAME_HEADER, 30)),
++        rtp_buffer(1, 3_000, true, &vp8_payload(0x10, &KEYFRAME_HEADER, 30)),
++    ]);
++
++    assert_eq!(frames, vec![(false, 40)]);
++}

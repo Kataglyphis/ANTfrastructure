@@ -878,7 +878,7 @@ function Invoke-TestFunctionMutations {
     param([Collections.IDictionary]$ModuleArguments, [scriptblock]$ModuleArgumentsFactory, [string]$ScriptPath, [string[]]$FunctionName = @(),
         [object[]]$BodyArgumentList = @(), [string]$Find, [AllowEmptyString()][string]$Replace, [string]$Expected, [string]$Throws,
         [AllowNull()][AllowEmptyCollection()][Collections.IDictionary[]]$Case, [switch]$IncludeControl,
-        [Parameter(Mandatory)][scriptblock]$Body)
+        [string]$Prelude, [object]$FixtureState, [Parameter(Mandatory)][scriptblock]$Body)
     $ErrorActionPreference = 'Stop'
     if ($PSBoundParameters.ContainsKey('ModuleArgumentsFactory')) {
         Invoke-TestMutationFactory -BoundArguments $PSBoundParameters -Factory $ModuleArgumentsFactory -Executor $MyInvocation.MyCommand
@@ -887,7 +887,9 @@ function Invoke-TestFunctionMutations {
     if ($ScriptPath) {
         if ($ModuleArguments) { throw 'ScriptPath and ModuleArguments cannot be mixed' }
         $ModuleArguments = @{ ScriptPath = $ScriptPath; FunctionName = $FunctionName; BodyArgumentList = $BodyArgumentList }
+        foreach ($key in @('Prelude', 'FixtureState')) { if ($PSBoundParameters.ContainsKey($key)) { $ModuleArguments[$key] = $PSBoundParameters[$key] } }
     }
+    elseif ($PSBoundParameters.ContainsKey('Prelude') -or $PSBoundParameters.ContainsKey('FixtureState')) { throw 'Prelude and FixtureState go with ScriptPath; module arguments carry their own' }
     if ($null -eq $ModuleArguments) { throw 'A source path or module arguments are required' }
     $Case = (Resolve-TestMutationCases -BoundArguments $PSBoundParameters -Case $Case -Find $Find -Replace $Replace -Expected $Expected -Throws $Throws).Cases
     foreach ($key in @('Body', 'Find', 'Replace')) {

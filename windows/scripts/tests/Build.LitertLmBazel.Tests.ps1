@@ -101,3 +101,30 @@ Describe 'Build-LitertLmBazel: bazel, the JDK and git-lfs are pinned and checked
         foreach ($floating in 'releases/latest', 'api.adoptium.net', 'scoop install', 'bazelisk') { Assert-False ($text.Contains($floating)) $floating }
     }
 }
+
+Describe 'Build-LitertLmBazel: genrules get a python3 (LiteRT''s BUILD runs a bare python3)' {
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-LitertLmBazel.ps1' -FunctionName 'Write-BazelPython3Shim')
+
+    It 'writes an extensionless sh shim that execs the stage CPython, with LF endings (mutation)' {
+        Invoke-InTestDir { param($d)
+            $python = Join-Path $d 'cpython\PCbuild\amd64\python.exe'
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path $python)
+            [IO.File]::WriteAllText($python, '')
+            $shim = Write-BazelPython3Shim -ToolDir $d -Python $python
+            Assert-Equal 'python3' (Split-Path $shim -Leaf) 'the name bash resolves'
+            $posix = $python -replace '\\', '/'
+            Assert-Equal "#!/bin/sh`nexec `"$posix`" `"`$@`"`n" ([IO.File]::ReadAllText($shim)) 'shebang, exec of the CPython, forwarded args, LF endings'
+        }
+    }
+
+    It 'refuses to write the shim when the CPython is missing' {
+        Invoke-InTestDir { param($d)
+            Assert-Throws { Write-BazelPython3Shim -ToolDir $d -Python (Join-Path $d 'absent\python.exe') } -MessagePattern 'is missing'
+        }
+    }
+
+    It 'writes the shim before bazel starts' {
+        $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\scripts\build\Build-LitertLmBazel.ps1'))
+        Assert-Match '(?s)Write-BazelPython3Shim -ToolDir ''C:\\bzl-tools'' -Python "\$py\\python\.exe".*Invoke-BazelLogged -Bazel C:\\bzl-tools\\bazel\.exe' $text 'the shim precedes the bazel call'
+    }
+}

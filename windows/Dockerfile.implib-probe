@@ -1,0 +1,14 @@
+# escape=`
+# Cache-mount twin of Dockerfile.probe: the IREE build tree's mount, where the nanobind import-library write failed (Test-ImplibMountWrite.ps1).
+ARG BASE_IMAGE=local/kataglyphis:bk-windows-toolchain
+FROM ${BASE_IMAGE} AS probe
+
+# Layer-cache buster (a CACHED run replays an old verdict).
+ARG PROBE_NONCE="0"
+
+# Same cache id as the media-tvm RUN, so the probe sees the mount the failing link saw.
+RUN --mount=type=bind,source=windows/scripts/diagnostics,target=C:\bkmnt\diagnostics `
+    --mount=type=cache,target=C:\iree-build,id=iree-build-winamd64,sharing=locked `
+    & 'C:\bkmnt\diagnostics\Test-ImplibMountWrite.ps1' -Nonce $env:PROBE_NONCE; `
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }; `
+    Write-Host ([string][char]10 + 'probe complete')

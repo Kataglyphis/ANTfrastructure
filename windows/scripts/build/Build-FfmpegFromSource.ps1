@@ -679,7 +679,15 @@ function Invoke-FfmpegMakeInstall {
         Write-Host 'Source build of FFmpeg did not produce ffmpeg.exe (link stage incomplete).'
     }
     Write-Host 'Attempting install from source if built...'
-    [void](Invoke-ShieldedNative -Optional -Label 'ffmpeg make install (verify below)' -CommandLine "`"$bashExe`" -c `"cd $cygSrc && make install`"")
+    # V=1 keeps the plain INSTALL_FILES: quiet make's per-file printf makes libavutil's header line ~11.9K chars, and the shell cut it.
+    $installCmd = "`"$bashExe`" -c `"cd $cygSrc && make install V=1`""
+    try {
+        [void](Invoke-ShieldedNative -Label 'ffmpeg make install' -CommandLine $installCmd)
+    } catch {
+        # make's own error line names no recipe, so the dry run shows which command the shell could not parse.
+        [void](Invoke-ShieldedNative -Optional -Label 'ffmpeg make -n install' -CommandLine "`"$bashExe`" -c `"cd $cygSrc && make -n install V=1`"")
+        throw
+    }
 
     # Per-stage stats: the chain-aggregate dump cannot attribute compile requests to this stage.
     if ($ffUseLauncher) { Write-SccacheStatsToStderr -Advanced -RequireRemote }

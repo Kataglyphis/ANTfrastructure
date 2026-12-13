@@ -111,4 +111,33 @@ Describe 'Bounded delegated maintenance tasks' {
             } -MessagePattern $recipe.Expected
         }
     }
+
+    It 'releases leaked BuildKit holds before an apply snapshot and never in a preview' {
+        $stubs = @"
+function Read-DelegatedMaintenanceManifest { param(`$Root) [pscustomobject]@{} }
+function Get-DelegatedMaintenanceLayout { [pscustomobject]@{ Folder = '\Fixture'; Task = 'ReclaimBuildStorage' } }
+function Open-ExclusiveFile { param(`$LiteralPath, `$Mode) [IO.MemoryStream]::new() }
+function Start-Transcript { [CmdletBinding()] param(`$LiteralPath) }
+function Stop-Transcript { [CmdletBinding()] param() }
+function Connect-DelegatedMaintenanceScheduler { }
+function Get-DelegatedMaintenanceCurrentInstance { param(`$Service, `$Task) '{fixture}' }
+function Invoke-DelegatedLeakRelease { param(`$Manifest, `$LogRoot) `$State.Calls.Add('release'); `$true }
+function Get-DelegatedStoreSnapshot { param(`$Manifest, `$LogRoot, `$Name, `$HuskSource, [switch]`$Tolerant) `$State.Calls.Add('snapshot:' + `$Name + ':' + `$Tolerant); [pscustomobject]@{} }
+function Get-DelegatedRetirementPlan { param(`$Snapshot) }
+"@
+        $record = [ordered]@{ 'Assert-DelegatedMaintenanceOverlap' = 'idle'; 'Complete-DelegatedMaintenancePreview' = 'preview'; 'Complete-DelegatedMaintenanceRun' = 'run' }
+        Invoke-DelegationCallFixture -Module Task -FunctionName 'Invoke-DelegatedMaintenanceWorker' -Record $record -Prelude $stubs -Body {
+            param($State)
+            Invoke-InTestDir {
+                param($dir)
+                $null = New-Item -ItemType Directory -Path (Join-Path $dir 'logs')
+                foreach ($case in @(@{ Preview = $false; Calls = 'idle|release|snapshot:before:False|run' }, @{ Preview = $true; Calls = 'idle|snapshot:before:True|preview' })) {
+                    $State.Calls.Clear()
+                    $result = Invoke-MutDelegatedMaintenanceWorker -Root $dir -ReportOnly:$case.Preview
+                    Assert-DelegationCalls $State $case.Calls "worker order, preview $($case.Preview)"
+                    Assert-Equal (-not $case.Preview) $result.buildkit_restarted "restart receipt, preview $($case.Preview)"
+                }
+            }
+        }
+    }
 }

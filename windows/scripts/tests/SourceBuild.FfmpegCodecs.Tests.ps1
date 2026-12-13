@@ -6,13 +6,9 @@
 Describe 'Add-CodecPcSystemLib (x265 4.2 static lib needs advapi32)' {
     BeforeAll {
         . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegCodecs.ps1' -FunctionName 'Get-CodecPcField', 'Add-CodecPcSystemLib')
+        Import-Module (Join-Path $PSScriptRoot 'WindowsSourceBuild.TextPatchFixture.psm1') -ErrorAction Stop
         function Invoke-OnPc([string]$Text, [int]$Times = 1) {
-            Invoke-InTestDir { param($root)
-                $pc = Join-Path $root 'x265.pc'
-                [System.IO.File]::WriteAllText($pc, $Text)
-                for ($n = 0; $n -lt $Times; $n++) { Add-CodecPcSystemLib -Pc $pc -Name 'advapi32' | Out-Null }
-                [System.IO.File]::ReadAllText($pc) -replace "`r`n", "`n"
-            }
+            (Invoke-TestTextFilePatch 'x265.pc' $Text { param($root, $pc) Add-CodecPcSystemLib -Pc $pc -Name 'advapi32' } -Times $Times) -replace "`r`n", "`n"
         }
     }
 

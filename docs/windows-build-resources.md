@@ -130,13 +130,17 @@ snapshot without that cap: the same probe wrote 25 GB into one.
 
 A step that outgrows the sandbox fails with `No space left on device` while the
 host still has tens of GB. IREE did, with LLVM in its tree: after the ninja build
-and install the compiler wheel found 0.3 GB. Its build tree therefore lives on the
-media-tvm RUN's `iree-build-winamd64` cache mount at `C:\iree-build`, which
-`Build-IreeFromSource.ps1` uses whenever it exists; a checkout run without it keeps
-the tree under the source directory. The script empties the mount before configure,
-so no earlier run's tree reaches CMake, and again after the wheels, so the host gets
-the space back. `SourceBuild.IreeScratch.Tests.ps1` holds the path on both sides and
-both resets.
+and install the compiler wheel found 0.3 GB. So its bulk lives on the media-tvm
+RUN's `iree-build-winamd64` cache mount at `C:\iree-build`.
+`Build-IreeFromSource.ps1` uses that mount whenever it exists. A checkout run without
+it keeps the tree under the source directory. The build root `C:\temp\iree-build` is
+scratch, and it holds the ninja logs. Those logs cannot be renamed on the mount. Its
+top-level build dirs are junctions into the mount. The script empties the mount
+before configure, so no earlier run's bulk reaches CMake. Each run also links into
+its own fresh `r<8 hex>` directory on the mount. Names an earlier run populated lose
+sccache's writes there. It clears the root and the mount after the wheels, so the
+host gets the space back. `SourceBuild.IreeScratch.Tests.ps1` holds the list, both
+resets and the per-run name.
 
 ### Extracted QNN SDK scratch
 

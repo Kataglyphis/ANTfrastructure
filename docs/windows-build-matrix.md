@@ -978,11 +978,10 @@ each of these is loaded by element name at run time, so only a load probe sees o
 - The gate finds each DLL by its exact name, `gst<name>.dll`; the `gst*<name>*.dll` wildcard it used
   before would hand `gstrswebrtc.dll` to the `webrtc` entry.
 - The smoke test's section 11 ends with a WebRTC loopback, the one assertion that would have caught
-  the two defects below. The loopback passes a consumer that exits 1 in one case only: it reached
-  EOS after the frames had flowed for `Frames/30` s, and its only error is webrtcsrc's own
-  signaller failing in teardown (`send failed because receiver is gone`). That race hit 1 run in 30
-  idle and 5 in 25 under load; the smoke test prints it as a `[WARN]`
-  (`Get-GstLoopbackTeardownError`, CON68).
+  the two defects below. It passes only a consumer that exits 0. A teardown error fails it too:
+  webrtcsrc's signaller lost its end-session message to `stop()` (`send failed because receiver
+  is gone`) in 1 run of 30 idle and 5 of 25 under load. `gst-plugins-rs/003-signaller-queue-before-stop.patch`
+  fixes that race in the signaller, so the gate no longer excuses it.
 - VP8 has its own two checks. A consumer's VP8 session decoded nothing while a plain
   `vp8enc ! vp8dec` passed. `Assert-GstVp8RealtimeRoundTrip` encodes 640x480 with `webrtcsink`'s
   own `vp8enc` and `rtpvp8pay` settings, payloads, decodes, and counts the frames `fakesink` took:

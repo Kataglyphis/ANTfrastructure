@@ -195,7 +195,8 @@ Add-CodecPcSystemLib -Pc (Join-Path $libDir 'pkgconfig\x265.pc') -Name 'advapi32
 $vplUrl = "https://github.com/intel/libvpl/archive/refs/tags/v$vplVersion.tar.gz"
 $vplRoot = Get-CodecTarball -Name "libvpl $vplVersion" -Sha256 $vplSha256 -Url $vplUrl
 $vplBuild = Join-Path $WorkDir 'libvpl-build'
-Invoke-CodecCmake -SourceDir $vplRoot -BuildDir $vplBuild -Options '-DBUILD_SHARED_LIBS=OFF', '-DUSE_MSVC_STATIC_RUNTIME=ON', '-DBUILD_TESTS=OFF', '-DINSTALL_EXAMPLES=OFF'
+# libvpl's cmake_policy(SET CMP0091 NEW) runs before project(), where MSVC is unset, so its /MT option is ignored without this default.
+Invoke-CodecCmake -SourceDir $vplRoot -BuildDir $vplBuild -Options '-DBUILD_SHARED_LIBS=OFF', '-DUSE_MSVC_STATIC_RUNTIME=ON', '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW', '-DBUILD_TESTS=OFF', '-DINSTALL_EXAMPLES=OFF'
 if (-not (Test-Path -LiteralPath (Join-Path $libDir 'vpl.lib') -PathType Leaf)) { throw "libvpl installed no $(Join-Path $libDir 'vpl.lib')" }
 $vplPc = Join-Path $libDir 'pkgconfig\vpl.pc'
 Set-CodecPcPrefix -Pc $vplPc -Prefix $Prefix

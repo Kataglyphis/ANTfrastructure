@@ -29,7 +29,7 @@ Describe 'libvpl: FFmpeg''s Intel QSV dispatcher' {
     It 'builds a static, static-CRT dispatcher from the pinned tag and asks FFmpeg for every QSV symbol (mutation)' {
         Assert-Match "foreach \(\`$key in 'LIBVPL_VERSION', 'LIBVPL_SHA256'\)" $script:CodecsText 'the version comes from versions.env, forwarded, with no default'
         Assert-Match 'Get-CodecTarball [^\n]*\$vplSha256' $script:CodecsText 'and the archive is checked against its pin'
-        foreach ($flag in '-DBUILD_SHARED_LIBS=OFF', '-DUSE_MSVC_STATIC_RUNTIME=ON') { Assert-Match ([regex]::Escape("'$flag'")) $script:CodecsText }
+        foreach ($flag in '-DBUILD_SHARED_LIBS=OFF', '-DUSE_MSVC_STATIC_RUNTIME=ON', '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW') { Assert-Match ([regex]::Escape("'$flag'")) $script:CodecsText }
         Assert-Match "Add-CodecPcSystemLib -Pc \`$vplPc -Name 'advapi32', 'ole32'" $script:CodecsText 'the dispatcher''s registry and COM imports'
         Assert-Match "'--enable-libvpl'" $script:CodecsText
         $symbols = @(Get-CodecQsvConfigSymbol)

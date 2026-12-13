@@ -224,7 +224,9 @@ Describe 'Get-StageDiskFloorGb / Assert-StageDiskHeadroom (shared by both lanes)
                      'merge floors must agree across lanes'
     }
 
-    It 'falls back to a sane default for an unknown label' {
+    It 'gives Dockerfile.base its cold-solve room and an unknown label the default' {
+        Assert-Equal 130 (Get-StageDiskFloorGb -Label 'Dockerfile.base') 'a cold base drains about 115 GB'
+        Assert-Equal 40 (Get-StageDiskFloorGb -Label 'Dockerfile.base-extra') 'the pattern names the base stage only'
         Assert-Equal 40 (Get-StageDiskFloorGb -Label 'something-new') 'unknown stages still get a floor'
         Assert-Equal 40 (Get-StageDiskFloorGb -Label '') 'an empty label must not throw'
     }

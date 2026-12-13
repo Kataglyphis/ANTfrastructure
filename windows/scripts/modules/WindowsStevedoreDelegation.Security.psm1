@@ -139,16 +139,38 @@ function Get-DelegatedMaintenancePayload {
         'Clear-DiskSpace.ps1', 'Invoke-StevedoreMaintenanceWorker.ps1',
         'modules\WindowsStevedoreDelegation.Security.psm1', 'modules\WindowsStevedoreDelegation.Policy.psm1',
         'modules\WindowsStevedoreDelegation.Inventory.psm1', 'modules\WindowsStevedoreDelegation.Task.psm1',
-        'modules\WindowsHostMaintenance.Common.psm1', 'modules\WindowsScripts.Shared.psm1'
+        'modules\WindowsHostMaintenance.Common.psm1', 'modules\WindowsHostMaintenance.TreeDelete.psm1', 'modules\WindowsScripts.Shared.psm1'
     )
 }
 
 function Assert-DelegatedMaintenancePolicy {
     param($Manifest)
-    if ($manifest.schema -ne 1 -or $manifest.keep_gib -ne 100 -or $manifest.namespace -cne 'buildkit') { throw 'Installed maintenance policy differs.' }
+    if ($manifest.schema -eq 1) { throw 'Installed maintenance is schema 1; reinstall it with Install-StevedoreMaintenance.ps1 -Apply -Replace.' }
+    if ($manifest.schema -ne 2 -or $manifest.keep_gib -ne 150 -or $manifest.namespace -cne 'buildkit') { throw 'Installed maintenance policy differs.' }
     if ($manifest.buildkit -cne 'npipe:////./pipe/buildkitd' -or $manifest.containerd -cne '\\.\pipe\containerd-containerd') { throw 'Installed daemon endpoints differ.' }
-    if ($manifest.files.Count -lt 9 -or $manifest.tools.Count -ne 2) { throw 'Installed closure is incomplete.' }
+    if ($manifest.files.Count -le @(Get-DelegatedMaintenancePayload).Count -or $manifest.tools.Count -ne 2) { throw 'Installed closure is incomplete.' }
     if ((@($manifest.tools | ForEach-Object name | Sort-Object) -join '|') -cne 'buildctl.exe|nerdctl.exe') { throw 'Installed tool names differ.' }
+}
+
+function Revoke-DelegatedMaintenance {
+    # Archives instead of deleting, so the receipts of every earlier run survive a reinstall.
+    param([switch]$Apply)
+    $layout = Get-DelegatedMaintenanceLayout
+    Assert-DelegatedMaintenanceAdministrator 'Revoking a SYSTEM task requires an actual Administrator PowerShell 7.'
+    Assert-DelegatedMaintenancePath $layout.Root -Trusted
+    $service = Connect-DelegatedMaintenanceScheduler
+    $folder = Get-DelegatedMaintenanceFolder $service $layout.Folder
+    $tasks = if ($null -ne $folder) { @($folder.GetTasks(1)) } else { @() }
+    if (@($tasks | Where-Object { $_.Name -cnotin @('InspectBuildStorage', $layout.Task) }).Count) { throw 'Unexpected tasks exist; no revocation performed.' }
+    foreach ($task in $tasks) { if (Test-DelegatedMaintenanceTaskActive $task) { throw 'Maintenance is active; nothing stopped or removed.' } }
+    $archive = $layout.Root + '.revoked-' + [datetime]::UtcNow.ToString('yyyyMMddTHHmmssfffffffZ')
+    if ((Split-Path $archive -Parent) -cne (Split-Path $layout.Root -Parent) -or (Test-Path -LiteralPath $archive)) { throw 'Revocation archive target differs.' }
+    if (-not $Apply) { return [ordered]@{ state = 'preview'; archive = $archive; logs_preserved = $true; no_deletion = $true } }
+    Set-DelegatedMaintenanceTasksEnabled $tasks $false
+    foreach ($task in $tasks) { if (Test-DelegatedMaintenanceTaskActive $task) { throw 'Maintenance started before disabling; task retained.' }; $folder.DeleteTask($task.Name, 0) }
+    if ($null -ne $folder) { $service.GetFolder('\').DeleteFolder($layout.Folder.TrimStart('\'), 0) }
+    Move-Item -LiteralPath $layout.Root -Destination $archive -ErrorAction Stop
+    return [ordered]@{ state = 'revoked-and-archived'; archive = $archive; logs_preserved = $true; files_deleted = 0 }
 }
 
 function Read-DelegatedMaintenanceManifest {
@@ -160,7 +182,7 @@ function Read-DelegatedMaintenanceManifest {
     $manifest = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -ErrorAction Stop
     Assert-DelegatedMaintenancePolicy $manifest
     $paths = @($manifest.files | ForEach-Object path)
-    if (@($paths | Sort-Object -Unique).Count -ne $paths.Count) { throw 'Installed closure contains duplicates.' }
+    Assert-HostDistinct $paths 'Installed closure contains duplicates.'
     foreach ($required in Get-DelegatedMaintenancePayload) {
         if ($required -cnotin $paths) { throw 'A required maintenance payload is missing.' }
     }

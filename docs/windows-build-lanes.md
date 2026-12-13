@@ -1543,7 +1543,9 @@ OmniAccelerANT inside the image):
   sandbox dirs. A **Dev Drive** source additionally needs the container filters
   allow-listed once, elevated:
   [`windows-container-build-performance.md` § Transport B](windows-container-build-performance.md#transport-b--bind-mount-dev-drive-needs-setup)
+- **Ninja's `-t recompact` on a cache mount.** CMake's FetchContent subbuild renames its ninja log, and on the cache mount that fails as `failed recompaction: No such file or directory`. Keep `FETCHCONTENT_BASE_DIR` off the mount: [the IREE regenerate](windows-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount).
   owns the command, the reboot and the "allowed vs attached" check.
+- **A binding DLL's import library in `_mlir_libs`.** LLD's write there fails on the IREE cache mount with a path-less `no such file or directory`. The `_mlir_libs` dirs are junctions to a local target: [the failure entry](windows-failures.md#lld-link-error-no-such-file-or-directory-on-a-binding-dlls-import-library).
 - **The bind-mount target must NOT already exist in the image** (verified
   2026-07-16): `--mount target=C:\workspace` (a baked image dir) fails at
   container creation with `hcs::CreateComputeSystem ... Die Anforderung wird
@@ -1600,9 +1602,21 @@ media-litert                          ~20 GB   OpenCV              56 → 53.5 G
 media-tvm incl. export                ~10 GB   FFmpeg / GenAI      lighter still
 merge fan-in                          ~ 8 GB
 sdk / CUDA                            ~36 GB
+base, cold solve incl. export        ~115 GB
 ```
 
 Both directions of error are real: an earlier 80 GB media floor refused a legitimate rebuild at 72 GB free, and lumping every `media-*` label at one floor refused the FFmpeg sub-stage by 1.5 GB — **a gate that blocks correct work is as useless as one that waves danger through.** The patterns are ordered most-specific first and still match the classic label shape (`media-core`) alongside the BK one (`Dockerfile.media-builder:media-core-built-onnx`) — nothing emits classic labels any more, but `BuildDriver.HostGates.Tests.ps1` still pins the two shapes to the same floor, and that is what stops a shape mismatch from silently dropping a stage to the 40 GB default.
+
+### The disk floor reclaims before it refuses
+
+A stage below its floor does not stop at once. `Assert-StageDiskHeadroom` first runs
+`Invoke-StevedoreMaintenance.ps1 -Apply` through `Invoke-StageDiskReclaim`. That needs no
+elevation: the installed task does the work as SYSTEM
+([the reclaim ladder](windows-stevedore-and-docker.md#the-reclaim-ladder)). The driver then reads
+the disk again and enters the stage only when the floor is met. Otherwise it refuses as before.
+The driver log records the reclaim's exit code and the free space after it. `-SkipHostChecks`
+never reclaims; it only warns. The reclaim takes all unused cache, so the next cold stage rebuilds
+from its parent image.
 
 **Parents this run did not build are graded before use (since 2026-09-24).** `Invoke-BkStage` runs the publish gate on any `BASE_IMAGE` the run neither built nor graded yet, so a stage image from before 2026-09-23 fails in seconds instead of at the final gate — [`windows-build-resources.md`](windows-build-resources.md#an-image-this-run-did-not-build).
 

@@ -69,13 +69,13 @@ Describe 'Portable delegated maintenance controls' {
     It 'refuses active or unknown accounting and unfinished history' {
         Import-Module (Join-Path $PSScriptRoot 'Stevedore.Delegation.Fixture.psm1') -ErrorAction Stop
         . (Get-DelegationFixtureFunctions Inventory)
-        $usage = [pscustomobject]@{ id = 'regular-one'; inUse = $false; recordType = 'regular'; shared = $false; size = 0 }
-        $history = '{"record":{"CreatedAt":{"seconds":1},"CompletedAt":{"seconds":2}}}'
+        $usage = New-DelegationFixtureUsageRow
+        $history = Get-DelegationFixtureHistory
         Assert-DelegatedStoreIdle @($usage) @($history)
         Assert-DelegationPropertyRefusals -Prototype $usage -Fault @(@{inUse=$true}, @{inUse='false'}, @{shared='false'}, @{size=-1}, @{recordType=''}) -MessagePattern 'active|unknown' -Body {
             param($changed)
             Assert-DelegatedStoreIdle @($changed) @($history)
         }
-        Assert-Throws { Assert-DelegatedStoreIdle @($usage) @('{"record":{"CreatedAt":{"seconds":1},"CompletedAt":null}}') } -MessagePattern 'unfinished'
+        Assert-Throws { Assert-DelegatedStoreIdle @($usage) @(Get-DelegationFixtureHistory -Open) } -MessagePattern 'unfinished'
     }
 }

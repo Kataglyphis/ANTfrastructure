@@ -6,7 +6,19 @@ the last section are one machine's snapshot and only illustrate the pattern.
 
 ## Procedure
 
-1. **Measure first, read-only.** Run the report as Administrator. It deletes nothing:
+1. **Read the container build storage first, without elevation.** On a host with the
+   [delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
+   installed, the preview reads BuildKit, the `buildkit` containerd namespace and the store husks
+   as SYSTEM. It prints a JSON receipt and deletes nothing:
+
+   ```powershell
+   pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1
+   ```
+
+   On a build host that is usually where the space is. Measure the rest of the drive only when the
+   receipt does not explain the used space.
+
+2. **Measure the whole drive, read-only.** Run the report as Administrator. It deletes nothing:
 
    ```powershell
    pwsh -File windows\scripts\diagnostics\Get-DiskUsageReport.ps1 -OutFile $env:USERPROFILE\Desktop\disk-usage.txt
@@ -17,7 +29,7 @@ the last section are one machine's snapshot and only illustrate the pattern.
    invisible, and the report says so. A large gap between "belegt" and the folders it lists is
    the signal to elevate, not to guess.
 
-2. **Find the owner of the bytes.** Work down the tree in this order, because the big
+3. **Find the owner of the bytes.** Work down the tree in this order, because the big
    consumers are almost always container and virtual-disk stores, not user files:
    - `C:\ProgramData\containerd\root\io.containerd.snapshotter.v1.windows`
    - `C:\ProgramData\docker`
@@ -25,17 +37,19 @@ the last section are one machine's snapshot and only illustrate the pattern.
    - `AppData\Local` and the user profile
    - `C:\Windows` (`Panther`, `LiveKernelReports`, WinSxS)
 
-3. **Ask the daemon first.** Daemon levers reclaim space through the store's own bookkeeping,
-   which stays consistent. Use them before any filesystem delete:
-   `docker image prune`, `buildctl prune --free-storage`, and the store-GC sequence in
-   [windows-build-lanes.md § Store GC](windows-build-lanes.md#store-gc).
+4. **Reclaim the build storage through the delegated tasks.** `Invoke-StevedoreMaintenance.ps1
+   -Apply` removes leftovers and all unused cache, then media branches only below 150 GiB free. It
+   needs no elevation and runs the sanctioned script below as SYSTEM. On a host without the
+   tasks, use the daemon levers: `docker image prune`, `buildctl prune --free-storage`, and the
+   store-GC sequence in [windows-build-lanes.md § Store GC](windows-build-lanes.md#store-gc).
 
-4. **Reclaim only through the sanctioned script.** `windows/scripts/host/Clear-DiskSpace.ps1`
+5. **Delete files only through the sanctioned script.** `windows/scripts/host/Clear-DiskSpace.ps1`
    is allow-listed and dry by default (`-Apply` deletes). It is the only filesystem reclaim path.
-   Read its header first. Its allowlist covers dead `*.bak-<stamp>` store husks (for example
-   `Docker.bak-*`), rotated host-tool logs, and age-gated temp files.
+   Read its header first. Its allowlist covers renamed `*.bak-<stamp>` store husks, rotated
+   host-tool logs, and age-gated temp files. A husk goes only after its recovery week, and the
+   delete never follows a link inside it.
 
-5. **Compact virtual disks after freeing space.** A VHDX keeps the space it once used. Shrink it
+6. **Compact virtual disks after freeing space.** A VHDX keeps the space it once used. Shrink it
    with `windows/scripts/host/Optimize-HostVhdx.ps1` (Administrator, WSL and Docker stopped).
    Deleting files inside a running distro does not give the bytes back to C:.
 
@@ -64,10 +78,11 @@ regenerable build output of one checkout and leaves the sources untouched.
   manual delete under `ProgramData\docker`.
 - **`vssadmin list shadowstorage` shows two numbers.** "Verwendet" is what is consumed; "Max." is
   the limit. Read the first one.
-- **Snapshotter data without metadata.** If `ctr -n moby snapshots ls` is empty but
-  `io.containerd.snapshotter.v1.windows` is huge, the layers are orphaned. Reclaim them through the
-  documented store reset, with the daemons stopped and the images that must survive pulled or
-  rebuilt first. Never remove the directory by hand.
+- **Snapshotter data in another namespace.** An empty `ctr -n moby snapshots ls` does not make a
+  huge `io.containerd.snapshotter.v1.windows` orphaned. On a BuildKit host the `buildkit`
+  namespace holds the build cache, and `buildctl du` accounts for it. List every namespace before
+  you call layers orphaned. Reclaim cache through the delegated tasks or `buildctl prune`, never
+  by removing the directory.
 - **Measurements from a non-elevated shell undercount.** A folder that reads 9 GB in a user shell
   can hold 1,100 GB once the protected subtree is visible. Compare with an elevated run before
   drawing conclusions.
@@ -78,8 +93,8 @@ Recorded to show the pattern, not as a target. Numbers come from the report abov
 
 | Location | Size | Finding |
 |---|---|---|
-| `ProgramData\containerd\root\...snapshotter.v1.windows` | 873 GB | No snapshots or images registered in the `moby` namespace; orphaned layers |
-| `ProgramData\containerd\root\...content.v1.content` | 70 GB | Blobs without referencing images |
+| `ProgramData\containerd\root\...snapshotter.v1.windows` | 873 GB | BuildKit's build cache in the `buildkit` namespace (`buildctl du`: about 812 GiB); not orphaned |
+| `ProgramData\containerd\root\...content.v1.content` | 70 GB | Content blobs; not yet checked against every namespace |
 | `ProgramData\docker` | 125 GB | Live Docker store, holds the two surviving images |
 | `ProgramData\Docker.bak-20260821-171434` | 17,8 GB | Dead husk from an earlier Docker store, allowlisted by `Clear-DiskSpace.ps1` |
 | `Users\jonas\AppData\Local\rancher-desktop\distro-data\ext4.vhdx` | 392 GB | Needs a compact after the store reset |
@@ -91,7 +106,7 @@ Recorded to show the pattern, not as a target. Numbers come from the report abov
 
 Lesson from this run: the largest single item was invisible until the report ran elevated, and
 the sum of the visible folders explained about half of the used space. Measure elevated before
-deciding anything.
+deciding anything. The delegated preview now reads that item without elevation.
 
 ## Related
 

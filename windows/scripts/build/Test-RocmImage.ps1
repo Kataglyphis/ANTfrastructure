@@ -23,6 +23,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsFolderList.Common.psm1') -ErrorAction Stop
 Set-StrictMode -Version Latest
 
 <#
@@ -93,9 +94,7 @@ function Get-RocmKernelCompileFinding {
 function Get-RocmCheckFinding {
     param([Parameter(Mandatory)][string]$ChecksDir)
     if (-not [System.IO.Directory]::Exists($ChecksDir)) { return "rocm-checks folder missing: $ChecksDir" }
-    $checks = @(Get-ChildItem -LiteralPath $ChecksDir -Filter '*.ps1' -File | Sort-Object Name)
-    # git keeps no empty folders, so no check at all means the feature checks never shipped.
-    if ($checks.Count -eq 0) { return "rocm-checks folder has no *.ps1 checks: $ChecksDir" }
+    try { $checks = Get-FolderListFile -Dir $ChecksDir -Filter '*.ps1' -Owner 'rocm-checks' } catch { return $_.Exception.Message }
     $findings = @()
     foreach ($check in $checks) {
         Write-Host "  rocm-check: $($check.Name)"

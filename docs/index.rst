@@ -202,6 +202,7 @@ Common development targets:
    windows-clang-cl-sanitizers
    windows-cross-builds
    windows-host-setup
+   windows-disk-usage
    windows-gpu-test-runs
    windows-on-arm-dev-host
    windows-stevedore-and-docker

@@ -33,11 +33,25 @@ function Invoke-SccacheLoggedSession {
         $null = New-Item -ItemType Directory -Force -Path (Split-Path $ErrorLog)
         Set-Content -LiteralPath $ErrorLog -Value $InitialLogLines -Encoding ASCII
     }
+    # Each call is a session of its own; the module's completion flag must not carry over from an earlier test.
+    & (Get-Module WindowsSourceBuild.Common) { $script:SccacheSessionCompleted = $false }
     $output = Invoke-WithEnv @{ WBT_SCC_LOG = $callLog; SCCACHE_ERROR_LOG = $ErrorLog; SCCACHE_BUCKET = $null; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null } {
         if ($Session -eq 'Start') { Start-SccacheServerSession -SccachePath $fake 6>$null }
         else { Complete-SccacheServerSession -SccachePath $fake 6>&1 | Out-String }
     }.GetNewClosure()
     [pscustomobject]@{ Calls = @(Get-Content -LiteralPath $callLog); Output = $output }
+}
+
+# Start-SccacheServerSession's console output when the fake's --stop-server fails with these stderr lines.
+function Invoke-SccacheStopRefusal {
+    param([Parameter(Mandatory)][string[]]$StderrLine)
+    $refusal = @('if "%1"=="--stop-server" goto refuse', 'exit /b 0', ':refuse') + @($StderrLine | ForEach-Object { "echo $_ 1>&2" })
+    Invoke-InTestDir { param($dir)
+        $fake = New-TestBatchTool -Directory $dir -Name 'sccache.cmd' -Line $refusal -ExitCode 1
+        Invoke-WithEnv @{ SCCACHE_ERROR_LOG = $null; SCCACHE_BUCKET = $null; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null } {
+            Start-SccacheServerSession -SccachePath $fake 6>&1 | Out-String
+        }.GetNewClosure()
+    }
 }
 
 Describe 'Start-SccacheServerSession' {
@@ -53,6 +67,20 @@ Describe 'Start-SccacheServerSession' {
             $left = (Get-Content -LiteralPath $errLog -Raw -ErrorAction SilentlyContinue)
             Assert-True ([string]::IsNullOrWhiteSpace($left)) 'stale error-log content was truncated (per-stage attribution)'
         }
+    }
+
+    It 'prints no error line for a stop with no server to stop, and says so once (mutation)' {
+        $out = Invoke-SccacheStopRefusal -StderrLine @(
+            "sccache: error: couldn't connect to server",
+            'sccache: caused by: No connection could be made because the target machine actively refused it. (os error 10061)'
+        )
+        Assert-False ($out -match 'sccache-prologue\| sccache: error') 'the expected refusal is not printed as an error line'
+        Assert-Match 'no server was running to stop' $out 'the expected refusal is still reported'
+    }
+
+    It 'still prints a stop failure that is not the no-server refusal' {
+        $out = Invoke-SccacheStopRefusal -StderrLine 'sccache: error: something else broke'
+        Assert-Match 'sccache-prologue\| sccache: error: something else broke' $out 'a real stop failure stays visible'
     }
 
     It 'creates a missing error-log parent directory' {
@@ -132,5 +160,20 @@ Describe 'Complete-SccacheServerSession' {
 
     It 'names an error log the server never opened' {
         Assert-Match 'never opened it' (& $completeOutput 'never-written.log') 'a missing log is reported, not silently skipped'
+    }
+
+    It 'a second completion in the same session neither stops nor probes the server again' {
+        Invoke-InTestDir { param($dir)
+            $fake = & $newFakeSccache $dir
+            $callLog = Join-Path $dir 'calls.log'
+            & (Get-Module WindowsSourceBuild.Common) { $script:SccacheSessionCompleted = $false }
+            $null = Invoke-WithEnv @{ WBT_SCC_LOG = $callLog; SCCACHE_ERROR_LOG = (Join-Path $dir 'err.log'); SCCACHE_BUCKET = $null; SCCACHE_MULTILEVEL_CHAIN = 'webdav,s3'; KATAGLYPHIS_SCCACHE_S3_DROPPED = $null } {
+                Complete-SccacheServerSession -SccachePath $fake 6>$null
+                Complete-SccacheServerSession -SccachePath $fake 6>$null
+            }.GetNewClosure()
+            $calls = Get-Content -LiteralPath $callLog -Raw
+            Assert-MatchCount 1 '--stop-server' $calls 'one stop per session'
+            Assert-MatchCount 1 '--show-stats' $calls 'only the first completion probes; a probe after the stop restarts the server'
+        }
     }
 }
