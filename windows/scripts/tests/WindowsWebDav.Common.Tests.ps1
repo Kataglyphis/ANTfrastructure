@@ -105,6 +105,41 @@ Describe 'WindowsWebDav.Common' {
     }
   }
 
+  Context 'Get-WebDavEnvironmentSettings' {
+    BeforeAll {
+      $script:webDavNames = @('WEBDAV_HOSTNAME', 'WEB_DAV_HOSTNAME', 'WEBDAV_USERNAME', 'WEB_DAV_USERNAME', 'WEBDAV_PASSWORD',
+        'WEB_DAV_PASSWORD', 'REMOTE_BASE_PATH', 'WEB_DAV_REMOTE_BASE_PATH', 'WEBDAV_LOCAL_BASE_PATH', 'WEB_DAV_LOCAL_BASE_PATH')
+      function Invoke-WebDavEnvironment {
+        param([hashtable]$Values, [scriptblock]$Body)
+        $vars = @{}
+        foreach ($name in $script:webDavNames) { $vars[$name] = $Values[$name] }
+        Invoke-WithEnv $vars $Body
+      }
+    }
+
+    It 'prefers each WEBDAV_* variable to its WEB_DAV_* spelling, and defaults the local folder to the workspace' {
+      Invoke-WebDavEnvironment @{ WEBDAV_HOSTNAME = 'h1'; WEB_DAV_HOSTNAME = 'h2'; WEBDAV_USERNAME = ' '; WEB_DAV_USERNAME = 'u2'
+        WEB_DAV_PASSWORD = 'p2'; REMOTE_BASE_PATH = 'r1'; WEB_DAV_REMOTE_BASE_PATH = 'r2' } {
+        $settings = Get-WebDavEnvironmentSettings -WorkspacePath 'C:\ws'
+        "$($settings.Host)|$($settings.User)|$($settings.Pass)|$($settings.Remote)|$($settings.Local)" | Should -Be 'h1|u2|p2|r1|C:\ws'
+      }
+      Invoke-WebDavEnvironment @{ WEB_DAV_HOSTNAME = 'h2'; WEBDAV_USERNAME = 'u1'; WEBDAV_PASSWORD = 'p1'; WEB_DAV_REMOTE_BASE_PATH = 'r2'
+        WEBDAV_LOCAL_BASE_PATH = 'D:\a'; WEB_DAV_LOCAL_BASE_PATH = 'D:\b' } {
+        $settings = Get-WebDavEnvironmentSettings -WorkspacePath 'C:\ws'
+        "$($settings.Host)|$($settings.User)|$($settings.Pass)|$($settings.Remote)|$($settings.Local)" | Should -Be 'h2|u1|p1|r2|D:\a'
+      }
+    }
+
+    It 'returns $null when the host, user, password or remote is blank' {
+      $full = @{ WEBDAV_HOSTNAME = 'h'; WEBDAV_USERNAME = 'u'; WEBDAV_PASSWORD = 'p'; REMOTE_BASE_PATH = 'r' }
+      foreach ($blank in 'WEBDAV_HOSTNAME', 'WEBDAV_USERNAME', 'WEBDAV_PASSWORD', 'REMOTE_BASE_PATH') {
+        $values = $full.Clone()
+        $values[$blank] = ' '
+        Invoke-WebDavEnvironment $values { Get-WebDavEnvironmentSettings -WorkspacePath 'C:\ws' | Should -BeNullOrEmpty -Because "$blank is blank" }
+      }
+    }
+  }
+
   Context 'Get-WebDavClientRequirement' {
     It 'installs the pinned commit from its source archive, never through git' {
       # A git requirement recurses into the client's old submodule chain and hits Git for Windows' gitdir limit.

@@ -110,11 +110,40 @@ function Get-BuildConfigurationRow {
   }
 }
 
+<#
+.SYNOPSIS
+  Throws for the first key of the -Config table that -Allowed lacks, naming the file and the key's full path.
+.DESCRIPTION
+  A missing table passes, so an absent section needs no check of its own; a value that is no table throws.
+#>
+function Assert-ConfigKeySet {
+  [CmdletBinding()]
+  param(
+    [AllowNull()]$Config,
+    [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Allowed,
+    # The table's own path, such as 'Build.Configurations.clangcl-debug'; empty for the file's top level.
+    [string]$Path = '',
+    [Parameter(Mandatory)][string]$Source,
+    # The script whose settings these are, named in the message.
+    [Parameter(Mandatory)][string]$Owner
+  )
+
+  if ($null -eq $Config) { return }
+  if ($Config -isnot [System.Collections.IDictionary]) { throw "$Source sets '$Path' to a value $Owner cannot read as a table" }
+  foreach ($key in @($Config.Keys)) {
+    if ($Allowed -notcontains $key) {
+      $name = if ($Path) { "$Path.$key" } else { "$key" }
+      throw "$Source sets '$name', which is not a setting of $Owner"
+    }
+  }
+}
+
 Export-ModuleMember -Function @(
   'Get-OrDefault',
   'Get-ConfigValue',
   'Get-BuildWorkspaceConfig',
   'Get-SelectedConfigurations',
   'Test-ConfigurationSelected',
-  'Get-BuildConfigurationRow'
+  'Get-BuildConfigurationRow',
+  'Assert-ConfigKeySet'
 )

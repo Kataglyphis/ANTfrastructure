@@ -76411,5 +76411,29 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-python-types.sh",
   "why": "The suite keeps its own persistent uv cache, so a mutation run with an empty XDG cache does not re-download the quality environment."
+ },
+ {
+  "id": "windows-lane.config-key-set-nested",
+  "target": "windows/scripts/modules/WindowsConfig.Common.psm1",
+  "find": "    if ($Allowed -notcontains $key) {",
+  "replace": "    if ($Allowed -notcontains $key -and -not $Path) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsConfig.Common.Tests.ps1 -ResultFile logs/code-quality/config-key-set-mutation.json",
+  "why": "a misspelt key inside a settings section would pass, so the setting its author meant never takes effect"
+ },
+ {
+  "id": "windows-lane.webdav-env-precedence",
+  "target": "windows/scripts/modules/WindowsWebDav.Common.psm1",
+  "find": "Host   = & $first 'WEBDAV_HOSTNAME', 'WEB_DAV_HOSTNAME'",
+  "replace": "Host   = & $first 'WEB_DAV_HOSTNAME', 'WEBDAV_HOSTNAME'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWebDav.Common.Tests.ps1 -ResultFile logs/code-quality/webdav-env-mutation.json",
+  "why": "a stale WEB_DAV_HOSTNAME would beat the WEBDAV_HOSTNAME CI sets"
+ },
+ {
+  "id": "windows-lane.webdav-env-needs-password",
+  "target": "windows/scripts/modules/WindowsWebDav.Common.psm1",
+  "find": "@('Host', 'User', 'Pass', 'Remote' |",
+  "replace": "@('Host', 'User', 'Remote' |",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWebDav.Common.Tests.ps1 -ResultFile logs/code-quality/webdav-env-mutation.json",
+  "why": "a run without the password would start a download that cannot authenticate"
  }
 ]

@@ -155,4 +155,23 @@ Describe 'WindowsConfig.Common' {
       }
     }
   }
+
+  Context 'Assert-ConfigKeySet' {
+    It 'passes a table of known keys and an absent table' {
+      Assert-ConfigKeySet -Config @{ Mode = 'check'; MODE2 = 1 } -Allowed @('Mode', 'Mode2') -Path 'Format' -Source 'x.psd1' -Owner 'Run.ps1'
+      Assert-ConfigKeySet -Config $null -Allowed @() -Path 'Format' -Source 'x.psd1' -Owner 'Run.ps1'
+    }
+
+    It 'names the file, the full path of an unknown key and the owner, and refuses a value that is no table' {
+      Assert-Throws -MessagePattern ([regex]::Escape("x.psd1 sets 'Build.Rows.debug.Tpyo', which is not a setting of Run.ps1")) -Body {
+        Assert-ConfigKeySet -Config @{ Tpyo = 1 } -Allowed @('BuildDir') -Path 'Build.Rows.debug' -Source 'x.psd1' -Owner 'Run.ps1'
+      }
+      Assert-Throws -MessagePattern ([regex]::Escape("x.psd1 sets 'Extra', which is not a setting of Run.ps1")) -Body {
+        Assert-ConfigKeySet -Config @{ Build = @{}; Extra = 1 } -Allowed @('Build') -Source 'x.psd1' -Owner 'Run.ps1'
+      }
+      Assert-Throws -MessagePattern ([regex]::Escape("x.psd1 sets 'Format' to a value Run.ps1 cannot read as a table")) -Body {
+        Assert-ConfigKeySet -Config 'check' -Allowed @('Mode') -Path 'Format' -Source 'x.psd1' -Owner 'Run.ps1'
+      }
+    }
+  }
 }

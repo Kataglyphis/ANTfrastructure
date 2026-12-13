@@ -90,6 +90,35 @@ function Invoke-EarlyWebDavDownload {
   Invoke-BuildExternal -Context $Context -File $uvCmd.Source -Parameters @('run', $earlyScript, $WebDavHost, $WebDavUser, $WebDavPass, $WebDavRemote, $WebDavLocal, '--extension', '.pfx') -IgnoreExitCode -RedactParameterValues @($WebDavPass)
 }
 
+function Get-WebDavEnvironmentSettings {
+  <#
+  .SYNOPSIS
+      Invoke-EarlyWebDavDownload's values from the environment CI passes; $null unless host, user, password and remote are set.
+  .DESCRIPTION
+      Each WEBDAV_* variable (REMOTE_BASE_PATH for the remote) beats its WEB_DAV_* spelling; the local folder falls back
+      to -WorkspacePath. The environment is the only source, so no secret travels as a plain-text parameter.
+  .OUTPUTS
+      [hashtable] Host, User, Pass, Remote and Local.
+  #>
+  param([Parameter(Mandatory)][string]$WorkspacePath)
+
+  $first = {
+    param([string[]]$Names)
+    $set = @($Names | ForEach-Object { [Environment]::GetEnvironmentVariable($_) } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($set.Count -gt 0) { $set[0] } else { '' }
+  }
+  $settings = @{
+    Host   = & $first 'WEBDAV_HOSTNAME', 'WEB_DAV_HOSTNAME'
+    User   = & $first 'WEBDAV_USERNAME', 'WEB_DAV_USERNAME'
+    Pass   = & $first 'WEBDAV_PASSWORD', 'WEB_DAV_PASSWORD'
+    Remote = & $first 'REMOTE_BASE_PATH', 'WEB_DAV_REMOTE_BASE_PATH'
+    Local  = & $first 'WEBDAV_LOCAL_BASE_PATH', 'WEB_DAV_LOCAL_BASE_PATH'
+  }
+  if (-not $settings.Local) { $settings.Local = $WorkspacePath }
+  if (@('Host', 'User', 'Pass', 'Remote' | Where-Object { -not $settings[$_] }).Count -gt 0) { return $null }
+  return $settings
+}
+
 function Get-WebDavClientRequirement {
   <#
   .SYNOPSIS
@@ -107,5 +136,6 @@ function Get-WebDavClientRequirement {
 
 Export-ModuleMember -Function @(
   'Get-WebDavClientRequirement',
+  'Get-WebDavEnvironmentSettings',
   'Invoke-EarlyWebDavDownload'
 )
