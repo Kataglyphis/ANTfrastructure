@@ -61,7 +61,9 @@ question is always "why does *that* suite count?".
 - **A `mutations.json` entry is credited to the gate its id prefix names.** Ids
   are `<slug>.<kebab>`. The entry is credited only when its `target` is one of
   that gate's own files. Those are its script, a module that script `import`s,
-  or a helper a `.sh` gate runs as a separate program. A call site also counts,
+  a helper a `.sh` gate runs as a separate program, or a subject it loads: a
+  PowerShell module it passes to `Import-Module`, or a `.json` it reads by default
+  (`${1:-path}`). A `.json` the gate only names is not its own. A call site also counts,
   meaning a file the gate does not own that names the gate's script, in an
   entry whose `test` runs one of the gate's own suites. The prefix is the claim
   and the target is the evidence. Both must agree, so no entry can prove two

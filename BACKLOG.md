@@ -2727,19 +2727,18 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       ([`cmake/README.md`](cmake/README.md#presets)). Coverage stays off unless a preset inherits
       `kataglyphis-coverage` (owner). `WindowsCMakePresets.Common.psm1` reads the include graph with CMake's
       inheritance rules and prints the census; the shared `CMakePresets.Integrity.Tests.ps1` grades a consumer's graph
-      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; 28
-      `cmake-presets.*` recipes. Left: each consumer includes the file, inherits per preset with an empty census diff,
-      replaces its own presets suite with the hub's and bumps its pin; the hub's Windows lane runs the new Pester
-      suites once, and `$minTests` in `Invoke-Tests.ps1` rises by the count that run reports.
-- [ ] **CON352 — one spelling for the C++ consumers' preset names and build directories** [S, ★; needs the owner].
-      CON349 kept every difference; each needs its own yes or no. (1) TSan with clang: AccelerANTgine's
-      `linux-debug-clang-tsan` in `build_tsan/`, BeschleunigerBallett's `linux-debug-tsan-clang` in
-      `build-tsan-clang/`; proposal: AccelerANTgine takes the second, which matches the base's name, and the base
-      carries the directory. (2) Linux clang Release: `build-release/` against `build/`; proposal: both `build/`, like
-      every other plain Linux preset. (3) clang-cl RelWithDebInfo: `build-clangcl-relwithdebinfo/` against
-      `build_release/`; proposal: both the first, the `build-clangcl-<config>` pattern. (4) Test presets: `default`
-      plus the configure preset's name against `test-<configure preset>`; proposal: the second. Presets only one
-      consumer has stay its own.
+      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; the
+      preflight slug `cmake-presets` owns the base and the reader; 35 `cmake-presets.*` recipes. The module's 95 %
+      coverage floor stays, and `$minTests` stays as it is (owner, 2026-12-13). Left: each consumer includes the file,
+      inherits per preset with an empty census diff, replaces its own presets suite with the hub's and bumps its pin;
+      the hub's Windows lane runs the new Pester suites once.
+- [ ] **CON352 — one spelling for the C++ consumers' preset names and build directories** [S, ★; owner].
+      **Decided 2026-12-13, the owner accepted all five:** (1) TSan with clang is `linux-debug-tsan-clang` in
+      `build-tsan-clang/`; (2) Linux clang Release builds in `build/`; (3) clang-cl RelWithDebInfo builds in
+      `build-clangcl-relwithdebinfo/`; (4) a test preset is named `test-<configure preset>`; (5) the GNU presets drop
+      their `COMPILER_CACHE=ccache` override, so the base's sccache applies. **In source since 2026-12-13:** the base
+      carries (1) to (3) as `binaryDir`, and `kataglyphis-test` and `cmake/README.md` name (4) and (5). Left: the
+      consumer adoption PRs carry the renames, each in its own repo.
 
 ## Open — hub tooling and the dev host
 

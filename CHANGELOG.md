@@ -21,6 +21,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — The base presets get a preflight slug and one spelling (CON349, CON352)
+
+- The owner accepted all five CON352 unifications. The base now gives `kataglyphis-linux-debug-tsan-clang` the directory `build-tsan-clang/`, `kataglyphis-linux-release-clang` `build/`, and `kataglyphis-windows-relwithdebinfo-clang-cl` `build-clangcl-relwithdebinfo/`. `kataglyphis-test` and `cmake/README.md` name the test presets `test-<configure preset>`, and a consumer no longer overrides `COMPILER_CACHE`, so the GNU presets cache through sccache too. The consumer adoption PRs carry the renames.
+- The new preflight slug `cmake-presets` runs `linux/scripts/verify-cmake-presets.sh`. The base must read as CMake reads it, hold only hidden `kataglyphis-*` presets, and break no graph rule of `WindowsCMakePresets.Common.psm1`. The gate needs `pwsh`, and without it the gate fails.
+- The gate registry now credits a gate with the subject it loads: a PowerShell module it passes to `Import-Module`, or the `.json` it reads by default. So the `cmake-presets.*` recipes credit that slug, and the `mutation-family:cmake-presets` row in `gate-proofs.allow` is gone. A `.json` a gate only names stays someone else's.
+- The module keeps its 95 % coverage floor in `Invoke-Tests.ps1`, and `$minTests` stays as develop has it (owner).
+- Proven in the CI image: `test-cmake-presets-gate.sh`, `test-cmake-presets-base.sh` (the TSan preset now configures into `build-tsan-clang/`), `test-gate-registry.sh` with a case for the new rule, and the resolver harness over the regenerated golden census. All 35 `cmake-presets.*` and the three new `gate-registry.*` recipes are caught. Not proven: the hub's Windows lane, and either consumer on the renamed presets.
+
 ## 2026-12-13 — Hidden CMake base presets for the C++ consumers (CON349)
 
 - `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets and the `kataglyphis-test` test preset. A C++ consumer includes it, keeps every visible preset and inherits per preset ([`cmake/README.md`](cmake/README.md#presets)). The two consumers had carried the same generator, compiler, cache and build-type blocks twice.
@@ -29,7 +37,7 @@
 - The shared suite `shared/windows/tests/CMakePresets.Integrity.Tests.ps1` grades a consumer's graph and its `Build-Windows.config.psd1` rows. Consumers run it from the submodule instead of keeping a copy. Its repo-root lookup is now `Resolve-ConsumerRepoRoot` in `WindowsRepoHygiene.Common`, which the pin and generated-artifacts suites use too.
 - The consumer inventory has a `cmake-presets` class, and the hub's Windows lane runs on a change under `cmake/presets/`.
 - Proven here, in the CI image: the Pester suite (14 tests, 98.9 % command coverage of the module), the harness twin, the shared-suite runner over passing, broken, Linux-only and psd1-less consumers, and `test-cmake-presets-base.sh` against real CMake. Under each of the 28 `cmake-presets.*` mutants and the two repo-root mutants, its suite goes red. PSScriptAnalyzer and the strict complexity report find nothing in the touched PowerShell. Both consumers' presets, rewritten onto the bases in a scratch copy, gave a census identical to their current one.
-- Not proven: the hub's Windows lane with the new suites, and either consumer's move, build or CI run on the bases. `$minTests` in `Invoke-Tests.ps1` stays until that lane reports the new count.
+- Not proven: the hub's Windows lane with the new suites, and either consumer's move, build or CI run on the bases. `$minTests` in `Invoke-Tests.ps1` stays as it is.
 
 ## 2026-12-13 — Cross builds hold gcc at the version every arch has
 

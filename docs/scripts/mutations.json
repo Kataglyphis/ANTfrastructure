@@ -4544,6 +4544,30 @@
   "why": "a gate a hook runs unconditionally at top level is not scoped to anything; calling it scoped tells the reader the push only checked what it changed"
  },
  {
+  "id": "gate-registry.loaded-files-owned",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "shelled_out(rel, text) + loaded(rel, text)",
+  "replace": "shelled_out(rel, text)",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a gate whose subject is a PowerShell module or a .json would own nothing it reads, so its recipes would credit no gate"
+ },
+ {
+  "id": "gate-registry.loaded-json-default-only",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "(?:Import-Module\\s+|:-)",
+  "replace": "(?:Import-Module\\s+|:-|: )",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a .json a gate only names is not its subject; owning it would credit recipes over files the gate never reads"
+ },
+ {
+  "id": "gate-registry.loaded-json-default",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "(?:Import-Module\\s+|:-)",
+  "replace": "(?:Import-Module\\s+)",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "the .json a gate reads by default is its subject, so recipes over it credit the gate"
+ },
+ {
   "id": "android-parity.divergence-fails",
   "target": "linux/scripts/01-core/verify-android-stage-parity.sh",
   "find": "if [ \"${FAIL}\" -ne 0 ]; then",
@@ -76739,6 +76763,62 @@
   "replace": "configFile = 'scalar'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
   "why": "CMake's package presets do not inherit configFile, so a parent's value must not appear in a child's census; does not cover cpack itself"
+ },
+ {
+  "id": "cmake-presets.base-tsan-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-tsan-clang/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build/\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-base.sh",
+  "why": "the TSan preset builds in its own build-tsan-clang tree, which both C++ consumers name; a real CMake configure must land there"
+ },
+ {
+  "id": "cmake-presets.base-clangcl-relwithdebinfo-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-clangcl-relwithdebinfo/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build-clangcl-release/\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "each Windows base keeps its own build-clangcl-<config> tree, so a RelWithDebInfo configure never reuses the Release one; the golden census pins it"
+ },
+ {
+  "id": "cmake-presets.gate-visible-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "$bad.Add(\"$line is visible; a base holds hidden presets only\")",
+  "replace": "$null = \"$line\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a visible preset in the base would appear in every consumer's preset list, so the gate must refuse it"
+ },
+ {
+  "id": "cmake-presets.gate-prefix-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "if (-not $name.StartsWith(\"kataglyphis-\", [StringComparison]::Ordinal))",
+  "replace": "if ($false)",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a base name outside kataglyphis- can collide with a consumer's own preset, which CMake refuses as a duplicate"
+ },
+ {
+  "id": "cmake-presets.gate-issues-reported",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "foreach ($issue in @(Get-CMakePresetIssue -Graph $graph))",
+  "replace": "foreach ($issue in @())",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a missing or cyclic parent in the base breaks every consumer preset that inherits it"
+ },
+ {
+  "id": "cmake-presets.gate-exit-code",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "if ($bad.Count -gt 0) { exit 1 }",
+  "replace": "if ($bad.Count -lt 0) { exit 1 }",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a finding printed but not turned into the exit code passes preflight"
+ },
+ {
+  "id": "cmake-presets.gate-no-pwsh-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "  exit 2\nfi\n[ -f",
+  "replace": "  exit 0\nfi\n[ -f",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "without pwsh the gate checks nothing, so it must fail rather than pass"
  },
  {
   "id": "lib.repo-hygiene-consumer-root-missing-refused",
