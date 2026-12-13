@@ -74488,6 +74488,46 @@
   "why": "the scanner must hand each importer's symbol references to the bound"
  },
  {
+  "id": "packaging.deb-entry-blank-stands-for-an-absent-block",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    if lines[start:start + 1] == [\"\"]:",
+  "replace": "    if lines[start:start + 1] == [\"#\"]:",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "the builder writes one blank line for an absent GStreamer or Flet block, so a launcher without either must still pass"
+ },
+ {
+  "id": "packaging.deb-entry-flet-block-accepted",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    (r'export FLET_VIEW_PATH=\"\\$root/[A-Za-z0-9_./-]+\"',",
+  "replace": "    (r'export FLET_VIEW_PATH=\"\\$root/flet\"',",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a flet_client bundle's launchers carry the two Flet exports and must pass"
+ },
+ {
+  "id": "packaging.deb-entry-gst-registry-per-copy",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "/gstreamer-\\$copy\\.bin\"',",
+  "replace": "/gstreamer\\.bin\"',",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a bundle with GStreamer plugins writes the per-copy registry export into every launcher, which must pass"
+ },
+ {
+  "id": "packaging.deb-entry-exec-is-the-last-line",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    return end == len(lines) - 1 and re.fullmatch(command, lines[-1]) is not None",
+  "replace": "    return re.fullmatch(command, lines[-1]) is not None",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a line between the blocks and exec, such as an LD_PRELOAD export, would pass unseen"
+ },
+ {
+  "id": "python.app-bundle.launcher-flet-line",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "${gst_env}\n${flet_env}\nexec",
+  "replace": "${gst_env}\nexec",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a builder line the entry check does not expect fails every bundle's preload proof, the drift this suite exists for"
+ },
+ {
   "id": "intel-gpu.dxgi-vendor-id",
   "target": "windows/scripts/diagnostics/verify-dxgi-adapter.py",
   "find": "\"intel\": 0x8086}",

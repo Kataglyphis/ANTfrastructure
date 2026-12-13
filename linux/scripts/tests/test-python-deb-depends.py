@@ -655,6 +655,7 @@ here=$(dirname "$(readlink -f "$0")")
 root=$(dirname "$here")
 export DATA_DIR="$root/share/fixture"
 
+
 exec "$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "fixture"; from fixture import main as _entry; sys.exit(_entry())' "$@"
 ''')
         (self.bundle / "bundle.json").write_text(json.dumps({"glibc": False, "scripts": ["fixture"]}))

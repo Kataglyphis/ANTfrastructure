@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — The deb proof accepts the launchers the builder writes
+
+- Since the Flet launcher line (`9cfe5d2ff`), every console-script launcher had more lines than `isolated_entry_ready` accepted. The preload startup proof then failed for every bundle. With #716 in, OrchestrANT's x64 `.deb` step still looked for a package that owns the `/opt/gcc` copies and failed: `no installed package provides libgcc_s.so.1, libstdc++.so.6` (OrchestrANT run 49109918876).
+- The launcher text is now one function, `entry_launcher`, with `gst_launcher_env` beside it; its output is byte for byte the old one. The check now reads the blocks in the writer's order. `test-python-app-launchers.sh` runs the check on all four variants the builder writes, and its five mutants are caught.
+- Proven on that run's own bundle: the three launchers pass, the proof holds on both glibc paths on this host, and the two preloads need no package. Not yet proven: an x64 lane run with this fix.
+
 ## 2026-12-13 — riscv64 wheels pass pip the sysconfig platform
 
 - The riscv64 packaging step set `_PYTHON_HOST_PLATFORM` to `linux_riscv64`. setuptools_rust split that on `-` and failed with `IndexError` (OrchestrANT run 49058482054). The pip build now gets `linux-riscv64`, and the wheel tag stays `linux_riscv64`. Not yet proven on a riscv64 lane run.
