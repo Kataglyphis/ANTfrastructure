@@ -65,10 +65,53 @@ rather than an uninitialised checkout.
 | `StandardProjectSettings.cmake` | build-type default (`RelWithDebInfo`), `compile_commands.json`, colour diagnostics |
 | `StaticAnalyzers.cmake` | `myproject_enable_clang_tidy` (optional 3rd arg: `--header-filter` regex; report-only, never `--fix`), `myproject_enable_cppcheck` (probes the binary, disables with a warning if unusable) |
 | `Tests.cmake` | `myproject_enable_coverage` — per-compiler coverage flags (GNU, clang, clang-cl incl. explicit `clang_rt.profile` linkage); every build type except Release |
+| `presets/KataglyphisPresets.json` | hidden `kataglyphis-*` configure presets and the `kataglyphis-test` test preset, which a consumer's `CMakePresets.json` includes and inherits — [§ Presets](#presets) |
 
 The `myproject_` prefix is the upstream cpp-best-practices convention these
 modules came from. It is kept deliberately: renaming would touch every call site
 in every consumer for no behavioural gain.
+
+## Presets
+
+`presets/KataglyphisPresets.json` holds hidden base presets only. A consumer includes it and keeps every
+visible preset, so no name a script or a workflow uses changes:
+
+```json
+{
+  "version": 10,
+  "include": ["third_party/ANTfrastructure/cmake/presets/KataglyphisPresets.json"],
+  "configurePresets": [
+    { "name": "linux-debug-clang", "inherits": ["kataglyphis-coverage", "kataglyphis-linux-debug-clang"] }
+  ]
+}
+```
+
+- CMake resolves an `include` relative to the file that names it. Inside the base, `${sourceDir}` is still the
+  consumer's root.
+- The bases come in layers. `kataglyphis-sccache` names the compiler cache. `kataglyphis-linux` and
+  `kataglyphis-windows-clang-cl` add the generator and the host condition. `kataglyphis-linux-clang`,
+  `kataglyphis-linux-gnu` and `kataglyphis-windows-clang-cl` name the compilers.
+- `kataglyphis-debug`, `-profile`, `-relwithdebinfo` and `-release` set the build type and `BUILD_TESTING`.
+  `kataglyphis-hardening`, `kataglyphis-coverage` and `kataglyphis-tsan` switch on one feature each.
+- A composed base joins one platform and one build type, such as `kataglyphis-windows-debug-clang-cl`. A visible
+  preset inherits one composed base plus feature blocks. The first parent wins, so the suite below fails a preset
+  whose parents disagree on a value it does not set itself.
+- Coverage stays off unless a preset inherits `kataglyphis-coverage`. No composed base does, and the fuzz and
+  riscv64 bases set it off.
+- A composed base sets `binaryDir` only where the consumers already agreed. The Windows debug, profile and
+  release bases each have their own. A `Build-Windows.config.psd1` row names it as `BuildDir`.
+- `kataglyphis-test` prints the output of a failed test, stops at the first failure and fails when no test runs.
+
+A move onto the bases keeps every resolved value. `Get-CMakePresetCensus` in
+`windows/scripts/modules/WindowsCMakePresets.Common.psm1` prints each visible preset's resolved fields, one per
+line. Its diff across the move, or across a pin bump, must be empty.
+
+The shared suite `shared/windows/tests/CMakePresets.Integrity.Tests.ps1` grades a consumer's graph. Every parent
+must exist and be reachable, and no value may depend on the order of a preset's parents. Build, test, package and
+workflow presets must name visible, reachable presets, and each Windows configure preset needs its own `binaryDir`.
+The suite also grades the rows of `scripts/windows/Build-Windows.config.psd1`. A consumer without that file
+passes only while it has no visible Windows configure preset. `-BuildConfigPath` or `BUILD_WINDOWS_CONFIG` names
+another file, which must then exist. Wiring: [`adopting-in-a-new-project.md` § 9](../docs/adopting-in-a-new-project.md#9-quality-gates).
 
 ## Sanitizers: what the modules actually do
 
@@ -118,7 +161,7 @@ One suite per consumer, in three kinds of tree:
 | --- | --- | --- |
 | Every clang or clang-cl Debug tree except TSan | the `FUZZ_TEST`s over their seeds (FuzzTest unit mode), under the tree's sanitizers | ctest, like any suite |
 | A `KATAGLYPHIS_RELEASE_TESTS` Release tree (the arm64 cross lane) | the same, without sanitizers | the staged-test runner |
-| `KATAGLYPHIS_FUZZING_MODE` (preset `linux-fuzz-clang`, Linux clang only) | coverage-guided fuzzing with FuzzTest's own ASan; the project's sanitizers must be off | `linux/scripts/fuzztest-run.sh`, from the reusable `fuzz.yml` |
+| `KATAGLYPHIS_FUZZING_MODE` (preset `linux-fuzz-clang` on the base `kataglyphis-linux-fuzz-clang`, Linux clang only) | coverage-guided fuzzing with FuzzTest's own ASan; the project's sanitizers must be off | `linux/scripts/fuzztest-run.sh`, from the reusable `fuzz.yml` |
 
 ```cmake
 # Top level, after the project's options and before third_party:
@@ -159,6 +202,10 @@ policy, whether C++ modules are mandatory, and the build-type gating all remain
 in the consumer.
 Those stay in the consumer's own `cmake/` — typically a `ProjectOptions.cmake`
 that includes the modules above and composes them.
+
+Presets follow the same line. A base in `presets/` carries only what every consumer sets alike: the generator,
+the compilers, the compiler cache, a build type or one feature switch. Which presets exist, their visible names,
+and every per-project value stay in the consumer's `CMakePresets.json`.
 
 The dividing question is the same one the repo-wide rule asks: *would another
 project want this verbatim?* A sanitizer-support probe, yes. "This project

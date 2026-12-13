@@ -21,6 +21,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — Hidden CMake base presets for the C++ consumers (CON349)
+
+- `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets and the `kataglyphis-test` test preset. A C++ consumer includes it, keeps every visible preset and inherits per preset ([`cmake/README.md`](cmake/README.md#presets)). The two consumers had carried the same generator, compiler, cache and build-type blocks twice.
+- Coverage stays off unless a preset inherits `kataglyphis-coverage`; no composed base turns it on (owner).
+- `WindowsCMakePresets.Common.psm1` reads a presets file with its includes, applies CMake's inheritance rules and prints the census, one line per resolved field of every visible preset. A move onto the bases must leave that census unchanged.
+- The shared suite `shared/windows/tests/CMakePresets.Integrity.Tests.ps1` grades a consumer's graph and its `Build-Windows.config.psd1` rows. Consumers run it from the submodule instead of keeping a copy. Its repo-root lookup is now `Resolve-ConsumerRepoRoot` in `WindowsRepoHygiene.Common`, which the pin and generated-artifacts suites use too.
+- The consumer inventory has a `cmake-presets` class, and the hub's Windows lane runs on a change under `cmake/presets/`.
+- Proven here, in the CI image: the Pester suite (14 tests, 99.6 % line coverage of the module), the harness twin, the shared-suite runner over passing, broken, Linux-only and psd1-less consumers, and `test-cmake-presets-base.sh` against real CMake. Under each of the 24 `cmake-presets.*` mutants and the two repo-root mutants, its suite goes red. PSScriptAnalyzer and the strict complexity report find nothing in the touched PowerShell. Both consumers' presets, rewritten onto the bases in a scratch copy, gave a census identical to their current one.
+- Not proven: the hub's Windows lane with the new suites, and either consumer's move, build or CI run on the bases. `$minTests` in `Invoke-Tests.ps1` stays until that lane reports the new count.
+
 ## 2026-12-13 — riscv64 wheels pass pip the sysconfig platform
 
 - The riscv64 packaging step set `_PYTHON_HOST_PLATFORM` to `linux_riscv64`. setuptools_rust split that on `-` and failed with `IndexError` (OrchestrANT run 49058482054). The pip build now gets `linux-riscv64`, and the wheel tag stays `linux_riscv64`. Not yet proven on a riscv64 lane run.

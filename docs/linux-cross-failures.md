@@ -2128,6 +2128,22 @@ from 4.1 on; the host's CMake is older (3.29 on the dev box).
 through the repository's `Build-Windows-Container.ps1`. The presets themselves can still be
 read from the file.
 
+### `cmake --preset`: `File not found` for `KataglyphisPresets.json`
+
+**Symptom.** Every preset command in a C++ consumer stops before it configures:
+
+```
+CMake Error: Could not read presets from /workspace:
+File not found: /workspace/third_party/ANTfrastructure/cmake/presets/KataglyphisPresets.json
+```
+
+**Cause.** The consumer's `CMakePresets.json` includes the hub's base presets. The hub
+submodule is not checked out, or its pin predates the base file.
+
+**Fix.** Run `git submodule update --init third_party/ANTfrastructure`. A pin older than the
+base file needs the bump that came with the consumer's move onto it
+([`cmake/README.md`](../cmake/README.md#presets)).
+
 ### `set: pipefail\r: invalid option name`
 
 **Symptom.** A script from a Windows checkout stops at its first line in the container, and
