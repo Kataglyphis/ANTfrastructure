@@ -2722,13 +2722,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
       `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
 - [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 shipped `KataglyphisFuzzTest.cmake`.
-      AccelerANTgine #20 is closed and BeschleunigerBallett #63 is superseded. In source 2026-12-13 on
-      `feat/fuzztest-abseil-floor`: `kataglyphis_add_fuzztest` fails the configure below FuzzTest's `absl_TAG`, defines
-      `NOMINMAX` on FuzzTest's Windows targets, and the IWYU runner reads compiler-rt's headers, so an ASan fuzz unit
-      stays readable (`test-cmake-fuzztest.sh`, the `lib.fuzztest-*` recipes). Left: one new AccelerANTgine PR and one
-      new BeschleunigerBallett PR adopt the module. Each pins the commit this branch merges as and FuzzTest `main`
-      `9a8a0332`, with `branch = main`; BeschleunigerBallett's `release.yml` waits on its `fuzz.yml`. A last hub PR then
-      updates the BeschleunigerBallett riscv64 row. Done when both consumer PRs merge on develop.
+      AccelerANTgine #20 is closed and BeschleunigerBallett #63 is superseded. In source 2026-12-13:
+      `kataglyphis_add_fuzztest` fails the configure below FuzzTest's `absl_TAG`, defines `NOMINMAX` on FuzzTest's
+      Windows targets, and the IWYU runner reads compiler-rt's headers, so an ASan fuzz unit stays readable
+      (`test-cmake-fuzztest.sh`, the `lib.fuzztest-*` recipes). Left: one new AccelerANTgine PR and one new
+      BeschleunigerBallett PR adopt the module. Each pins the hub develop commit that carries the Abseil floor and
+      FuzzTest `main` `9a8a0332`, with `branch = main`; BeschleunigerBallett's `release.yml` waits on its `fuzz.yml`. A
+      last hub PR then updates the BeschleunigerBallett riscv64 row. Done when both consumer PRs merge on develop.
 
 ## Open — hub tooling and the dev host
 
