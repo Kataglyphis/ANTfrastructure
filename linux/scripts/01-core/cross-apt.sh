@@ -500,6 +500,18 @@ _cross_libgcc_arches() {
   done
 }
 
+# <arch>...: the pin reads every arch's index, but a target switch prunes the other arches' sources; see docs/linux-cross-failures.md
+_cross_libgcc_indexes() {
+  local arch
+  for arch in "$@"; do
+    if [ -f "$(cross_apt_sources_file_for_arch "${arch}")" ]; then continue; fi
+    cross_ensure_installed_foreign_arch_sources
+    apt-get update -qq || return 1
+    return 0
+  done
+  return 0
+}
+
 # Multi-Arch: foreign libgcc-s1 must match the host copy, which the next host install may move to its candidate.
 cross_pin_foreign_libgcc() {
   local target_arch="${1:-}" host_arch host_ver host_cand newest version base arch
@@ -515,6 +527,7 @@ cross_pin_foreign_libgcc() {
   base="$(dpkg-query -W -f='${Depends}' "libgcc-s1:${host_arch}" 2>/dev/null | sed -n 's/.*\(gcc-[0-9]*-base\) (= [^)]*).*/\1/p' | head -n 1)"
   mapfile -t arches < <(_cross_libgcc_arches "${host_arch}" "${target_arch}")
   if [ "${#arches[@]}" -eq 0 ]; then return 0; fi
+  _cross_libgcc_indexes "${arches[@]}" || return 1
   version="$(_cross_libgcc_common_version "${newest}" "${host_arch}" "${arches[@]}")"
   _cross_libgcc_hold "${base}" "${version}" "${newest}" || return 1
   mapfile -t specs < <(_cross_libgcc_host_downgrades "${host_arch}" "${base}" "${version}")

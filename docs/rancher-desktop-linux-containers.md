@@ -272,6 +272,22 @@ uid-1001 write into the volume, ran from Git Bash on 2026-10-19.
 After the first build the registry and compiled dependencies are reused and
 subsequent runs are dramatically faster.
 
+## Persisting the compiler cache
+
+A fresh container starts with an empty sccache and ccache, because their directories live in the throwaway container. A named volume keeps them. The hub's runner mounts it and hands it to the image's user, so no separate chown run is needed:
+
+```bash
+bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . \
+  --volume myrepo-compiler-cache:/compiler-cache \
+  --env SCCACHE_DIR=/compiler-cache/sccache --env CCACHE_DIR=/compiler-cache/ccache -- \
+  bash scripts/linux/cmake-configure-build.sh --preset linux-debug-clang --build-dir /tmp/build
+```
+
+- The build driver uses `SCCACHE_DIR` and `CCACHE_DIR` only when the container can write to them. Otherwise it logs `not writable in this image; using /tmp/...` and the volume stays empty, so check that line after the first run.
+- `SCCACHE_CACHE_SIZE` caps the volume; pass it with `--env` when the disk is tight.
+- The volume is level 0 only. `--secret-file` adds the shared S3 level and drains its uploads before the container exits ([`sccache-standard.md`](sccache-standard.md), [the option](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
+- Keep the image's sccache. Releases up to 0.18 can hand back a stale object after a module interface edit (clang-cl; see [§ sccache on a C++23 modules build](windows-container-build-performance.md#sccache-on-a-c23-modules-build)).
+
 ## `-v name:/path` is a bind under Windows nerdctl
 
 **`-v name:/path` is not a named volume here.** Windows `nerdctl` reads it as a
