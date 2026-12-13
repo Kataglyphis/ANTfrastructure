@@ -32,7 +32,7 @@
 
 - `container-ci-windows.yml` takes `vulkan-loader`, off by default. Set, the run job fetches the hub's installer in a sparse checkout of `develop` and runs `Install-LavapipeHost.ps1 -Arch arm64 -LoaderOnly` before `run-command`. `GITHUB_PATH` hands the loader to `run-command`, the installed setup's command and `test-command`. The version and SHA256 come from `versions.env`, so no caller copies a LunarG URL or hash.
 - `-LoaderOnly` (`Install-LavapipeHost.ps1`, `Install-LavapipeRuntime`) skips Mesa: no 7-Zip, no ICD, no driver variable and no HKLM registration, so the runner still has no Vulkan device. Without the switch nothing changes.
-- Tests: `test-container-ci-windows-vulkan-loader.sh` reads the input and the steps, `Lavapipe.HostLoaderOnly.Tests.ps1` runs the host script over stub modules, and `Lavapipe.Acquisition.Tests.ps1` has three loader-only cases. Nine recipes back them. Not proven: a `windows-11-arm` run, since no caller sets the input yet.
+- Tests: `test-container-ci-windows-vulkan-loader.sh` reads the input and the steps, `Lavapipe.HostLoaderOnly.Tests.ps1` runs the host script over stub modules, and `Lavapipe.Acquisition.Tests.ps1` has three loader-only cases. Twelve recipes back them. Not proven: a `windows-11-arm` run, since no caller sets the input yet.
 
 ## 2026-12-13 — riscv64 wheels pass pip the sysconfig platform
 

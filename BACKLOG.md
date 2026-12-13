@@ -2724,7 +2724,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 - [ ] **CON348 — the C++ consumers adopt what the hub already has** [S, ★]. **In the hub since 2026-12-13:** the
       `vulkan-loader` input of `container-ci-windows.yml` installs the hub's pinned arm64 Vulkan loader in the run
       job (`Install-LavapipeHost.ps1 -LoaderOnly`; `test-container-ci-windows-vulkan-loader.sh`,
-      `Lavapipe.HostLoaderOnly.Tests.ps1`, nine recipes), and four docs now say what the consumers adopt: root
+      `Lavapipe.HostLoaderOnly.Tests.ps1`, twelve recipes), and four docs now say what the consumers adopt: root
       selection, the workspace config, the `CrashDump` include and the bash harness. Left: BeschleunigerBallett sets
       `vulkan-loader: true` and drops its own VulkanRT-ARM64 download; both consumers move their pins and take the
       rest of the move (their BACKLOGs). Follow-ups, none in source yet: (a) `CrashDump.cmake` takes the handler path

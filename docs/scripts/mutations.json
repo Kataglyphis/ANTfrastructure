@@ -76483,5 +76483,29 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
   "why": "the installer reads its pins from the hub's versions.env, so a sparse checkout without it throws before the download"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-install-gated",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "      - name: Install the Vulkan loader\n        if: ${{ inputs.vulkan-loader }}\n",
+  "replace": "      - name: Install the Vulkan loader\n        if: ${{ true }}\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "an ungated install puts the loader on PATH for every arm64 caller, so a product that must bring its own vulkan-1.dll passes on the runner's copy"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-checkout-gated",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "      - name: Get the Vulkan loader installer from the hub\n        if: ${{ inputs.vulkan-loader }}\n",
+  "replace": "      - name: Get the Vulkan loader installer from the hub\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "an ungated checkout clones the hub into every arm64 run job that never asked for the loader"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-modules-checked-out",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "            windows/scripts/modules\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the host installer imports the shared modules, so a sparse checkout without them fails before the download"
  }
 ]
