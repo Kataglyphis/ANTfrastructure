@@ -30009,6 +30009,54 @@
   "why": "The owner preserves a failed helper reset status even under a conditional source."
  },
  {
+  "id": "cross-build.apt-libgcc-common-version-every-index-offers",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "      _cross_libgcc_offered \"${arch}\" \"${version}\" || continue 2",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a version one foreign index lacks would be pinned, and the cross install stops"
+ },
+ {
+  "id": "cross-build.apt-libgcc-host-downgrade-allowed",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "  if [ \"${#specs[@]}\" -gt 0 ]; then flags+=(--allow-downgrades); fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a fresh base already carries the newer host gcc, which apt refuses to move down without the flag"
+ },
+ {
+  "id": "cross-build.apt-libgcc-downgrade-only-the-gcc-source",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "'$2 == src && $1 ~ (\":\" arch \"$\") && $3 != want",
+  "replace": "'$1 ~ (\":\" arch \"$\") && $3 != want",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "the downgrade must name only packages built from the gcc source, never unrelated host packages"
+ },
+ {
+  "id": "cross-build.apt-libgcc-hold-is-written",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "  printf 'Package: src:%s\\nPin: version %s\\nPin-Priority: 1001\\n' \"${1%-base}\" \"$2\" > \"${pref}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "without the hold the next host install moves gcc to the candidate and breaks the foreign Multi-Arch copy"
+ },
+ {
+  "id": "cross-build.apt-libgcc-hold-is-lifted",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "    rm -f \"${pref}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a stale hold keeps the host on the old gcc after every foreign index caught up"
+ },
+ {
+  "id": "cross-build.apt-libgcc-offered-matches-the-version",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "$2 == want { found = 1 }",
+  "replace": "{ found = 1 }",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "an index that lists any libgcc-s1 version would count as offering the candidate"
+ },
+ {
   "id": "lib.apt-update-marker-before-source",
   "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
   "find": "if ! IFS= read -r _gar_marker < \"${_gar_owner}\" || [ \"${_gar_marker}\" != '# ANT_APT_UPDATE_SOURCE_API=1' ]; then",

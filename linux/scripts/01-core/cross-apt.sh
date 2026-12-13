@@ -449,31 +449,81 @@ _cross_retry_target_packages() {
   return 1
 }
 
-# Multi-Arch: foreign libgcc-s1 must match the host copy, which the next host install may move to its candidate.
-cross_pin_foreign_libgcc() {
-  local target_arch="${1:-}" host_arch host_ver host_cand base arch
-  local -a specs=()
-  local -A seen=()
-  host_arch="$(dpkg --print-architecture)"
-  host_ver="$(dpkg-query -W -f='${Version}' "libgcc-s1:${host_arch}" 2>/dev/null)" || return 0
-  if [ -z "${host_ver}" ]; then return 0; fi
-  host_cand="$(apt-cache policy "libgcc-s1:${host_arch}" 2>/dev/null | awk '/^[[:space:]]*Candidate:/ { print $2; exit }')"
-  if [ -n "${host_cand}" ] && [ "${host_cand}" != "(none)" ] && dpkg --compare-versions "${host_cand}" gt "${host_ver}"; then
-    host_ver="${host_cand}"
+# <arch> <version>: 0 when that arch's index offers libgcc-s1 at the version.
+_cross_libgcc_offered() {
+  apt-cache madison "libgcc-s1:$1" 2>/dev/null | awk -F'|' -v want="$2" '{ gsub(/ /, "", $2) } $2 == want { found = 1 } END { exit !found }'
+}
+
+# <newest> <host arch> <arch>...: the newest version the host and every foreign index offer, else <newest> so the install fails loudly.
+_cross_libgcc_common_version() {
+  local newest="$1" host="$2" version arch best=""
+  shift 2
+  while read -r version; do
+    for arch in "$@"; do
+      _cross_libgcc_offered "${arch}" "${version}" || continue 2
+    done
+    if [ -z "${best}" ] || dpkg --compare-versions "${version}" gt "${best}"; then best="${version}"; fi
+  done < <({ printf '%s\n' "${newest}"; apt-cache madison "libgcc-s1:${host}" 2>/dev/null | awk -F'|' '{ gsub(/ /, "", $2); print $2 }'; } | sort -u)
+  printf '%s' "${best:-${newest}}"
+}
+
+# <gcc base> <version> <newest>: holds the gcc source at the common version while a foreign index lags; see docs/linux-cross-failures.md.
+_cross_libgcc_hold() {
+  local pref="${_CROSS_APT_PREFERENCES_DIR:-/etc/apt/preferences.d}/000-cross-gcc-multiarch.pref"
+  if [ "$2" = "$3" ] || [ -z "$1" ]; then
+    rm -f "${pref}"
+    return 0
   fi
-  base="$(dpkg-query -W -f='${Depends}' "libgcc-s1:${host_arch}" 2>/dev/null | sed -n 's/.*\(gcc-[0-9]*-base\) (= [^)]*).*/\1/p' | head -n 1)"
-  for arch in $(dpkg --print-foreign-architectures) "${target_arch}"; do
-    if [ -z "${arch}" ] || [ "${arch}" = "${host_arch}" ] || [ -n "${seen[${arch}]:-}" ]; then continue; fi
+  printf 'cross_pin_foreign_libgcc: holding %s at %s; a foreign index lacks %s\n' "${1%-base}" "$2" "$3" >&2
+  printf 'Package: src:%s\nPin: version %s\nPin-Priority: 1001\n' "${1%-base}" "$2" > "${pref}"
+}
+
+# <host arch> <gcc base> <version>: host packages of that gcc source above <version>, as name=version specs.
+_cross_libgcc_host_downgrades() {
+  [ -n "$2" ] || return 0
+  dpkg-query -W -f='${binary:Package} ${source:Package} ${Version}\n' 2>/dev/null \
+    | awk -v src="${2%-base}" -v arch="$1" -v want="$3" '$2 == src && $1 ~ (":" arch "$") && $3 != want { print $1 "=" want }'
+}
+
+# <host arch> <target arch>: the target and every foreign arch with libgcc-s1 installed, one per line.
+_cross_libgcc_arches() {
+  local arch
+  local -A seen=()
+  for arch in $(dpkg --print-foreign-architectures) "$2"; do
+    if [ -z "${arch}" ] || [ "${arch}" = "$1" ] || [ -n "${seen[${arch}]:-}" ]; then continue; fi
     seen["${arch}"]=1
-    if [ "${arch}" != "${target_arch}" ] \
+    if [ "${arch}" != "$2" ] \
       && ! grep -q 'install ok installed' <<<"$(dpkg-query -W -f='${Status}' "libgcc-s1:${arch}" 2>/dev/null)"; then
       continue
     fi
-    specs+=("libgcc-s1:${arch}=${host_ver}")
-    if [ -n "${base}" ]; then specs+=("${base}:${arch}=${host_ver}"); fi
+    printf '%s\n' "${arch}"
   done
-  if [ "${#specs[@]}" -eq 0 ]; then return 0; fi
-  apt-get install -y --no-install-recommends "${specs[@]}"
+}
+
+# Multi-Arch: foreign libgcc-s1 must match the host copy, which the next host install may move to its candidate.
+cross_pin_foreign_libgcc() {
+  local target_arch="${1:-}" host_arch host_ver host_cand newest version base arch
+  local -a specs=() arches=() flags=()
+  host_arch="$(dpkg --print-architecture)"
+  host_ver="$(dpkg-query -W -f='${Version}' "libgcc-s1:${host_arch}" 2>/dev/null)" || return 0
+  if [ -z "${host_ver}" ]; then return 0; fi
+  newest="${host_ver}"
+  host_cand="$(apt-cache policy "libgcc-s1:${host_arch}" 2>/dev/null | awk '/^[[:space:]]*Candidate:/ { print $2; exit }')"
+  if [ -n "${host_cand}" ] && [ "${host_cand}" != "(none)" ] && dpkg --compare-versions "${host_cand}" gt "${host_ver}"; then
+    newest="${host_cand}"
+  fi
+  base="$(dpkg-query -W -f='${Depends}' "libgcc-s1:${host_arch}" 2>/dev/null | sed -n 's/.*\(gcc-[0-9]*-base\) (= [^)]*).*/\1/p' | head -n 1)"
+  mapfile -t arches < <(_cross_libgcc_arches "${host_arch}" "${target_arch}")
+  if [ "${#arches[@]}" -eq 0 ]; then return 0; fi
+  version="$(_cross_libgcc_common_version "${newest}" "${host_arch}" "${arches[@]}")"
+  _cross_libgcc_hold "${base}" "${version}" "${newest}" || return 1
+  mapfile -t specs < <(_cross_libgcc_host_downgrades "${host_arch}" "${base}" "${version}")
+  if [ "${#specs[@]}" -gt 0 ]; then flags+=(--allow-downgrades); fi
+  for arch in "${arches[@]}"; do
+    specs+=("libgcc-s1:${arch}=${version}")
+    if [ -n "${base}" ]; then specs+=("${base}:${arch}=${version}"); fi
+  done
+  apt-get install -y --no-install-recommends "${flags[@]}" "${specs[@]}"
 }
 
 install_target_packages() {
