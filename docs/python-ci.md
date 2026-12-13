@@ -198,14 +198,23 @@ pins:
   `SETUPTOOLS_EXT_SUFFIX` the target SOABI suffix. Without a staged target Python the include
   dir is the sysroot's own path, the image's source-built `usr/local/include/python3.X` first and
   distro `usr/include/python3.X` second: `--sysroot` does not reroot a plain `-I`.
-- `_PYTHON_HOST_PLATFORM` is the target tag, on the wheel's `python -m pip wheel` command alone:
-  uv reads it while inspecting the interpreter and refuses the riscv64 tag at `uv venv` and
-  `uv build` alike (`Unknown operating system: linux_riscv64`). The sdist stays on
+- `_PYTHON_HOST_PLATFORM` is the target's sysconfig platform, `linux-riscv64`, on the wheel's
+  `python -m pip wheel` command alone: setuptools_rust splits it on `-`, so the underscore tag raised
+  `IndexError`. uv reads it while inspecting the interpreter and refuses the underscore tag at `uv venv`
+  and `uv build` alike (`Unknown operating system: linux_riscv64`). The sdist stays on
   `uv build --sdist`.
 - The knobs and the riscv64 cross environment reach that wheel build alone, in a subshell. The
   two packaging venvs sync for the host and build their own sdists there; exported before the
   syncs, line-profiler's C++ extension compiled for riscv64 and linked with the host `g++`
   (run 40613187784).
+- `HOST_CC` and `HOST_CFLAGS` keep the host side of that same wheel build on the host compiler.
+  Cargo compiles build scripts for the x86_64 host inside the `pip wheel` call, and the `cc` crate
+  takes its host compiler from these variables. Without them the riscv64 wrapper and its
+  `-mabi=lp64d` reached a host build script and failed.
+- `CARGO_BUILD_TARGET` is `riscv64gc-unknown-linux-gnu`, and `PYO3_CROSS_PYTHON_VERSION` is the
+  pinned Python. setuptools_rust reads its target from the first. Without it, cargo built the
+  PyO3 extension for amd64 under the riscv64 name. The riscv64 wheel smoke then could not load
+  it (OrchestrANT run 49109941948).
 
 The wheel link searches the sysroot's libraries first (`LDSHARED` carries
 `-L<sysroot>/lib/riscv64-linux-gnu -L<sysroot>/usr/lib/riscv64-linux-gnu`). setuptools appends the

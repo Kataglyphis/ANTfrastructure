@@ -122,6 +122,29 @@ flet_launcher_env() {
 flet_loader_exes() {
   if [ "$1" = true ]; then printf '%s\n' "${FLET_BUNDLE_DIR}/flet"; fi
 }
+# <app id> <true|false>: the variables every launcher sets when the bundle ships plugins (docs/python-app-bundles.md § GStreamer).
+gst_launcher_env() {
+  if [ "$2" = true ]; then
+    printf '%s\n' "export GST_PLUGIN_PATH=\"\$root/runtime/lib/gstreamer-1.0\" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no"
+    printf '%s\n' "copy=\$(printf %s \"\$root\" | cksum | cut -d' ' -f1)"
+    printf '%s\n' "export GST_REGISTRY=\"\${XDG_CACHE_HOME:-\${HOME:-/tmp}/.cache}/$1/gstreamer-\$copy.bin\""
+    printf '%s\n' "export PATH=\"\$root/runtime/libexec/gstreamer:\$PATH\""
+  fi
+}
+# <script> <module:function> <data env> <data dir> <gst exports> <flet exports>: isolated_entry_ready in python-app-deb-depends.py accepts exactly this shape.
+entry_launcher() {
+  local script="$1" target="$2" data_env="$3" data_dir="$4" gst_env="$5" flet_env="$6"
+  cat <<EOF
+#!/bin/sh
+# ${script}: runs ${target} on the bundle's own CPython; -I keeps PYTHON* variables and the user site out, -B leaves the install dir unwritten.
+here=\$(dirname "\$(readlink -f "\$0")")
+root=\$(dirname "\$here")
+export ${data_env}="\$root/${data_dir}"
+${gst_env}
+${flet_env}
+exec "\$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "${script}"; from ${target%%:*} import ${target##*:} as _entry; sys.exit(_entry())' "\$@"
+EOF
+}
 # <lib dir> <system lib dir>: copies the image's libsecret-1.so.0 beside the GTK libraries (CON104). No bundled ELF NEEDs it, so the ELF closure never copies it; the closure then adds the libraries it needs (libgcrypt, libgpg-error).
 flet_secret_stage() {
   local lib="$1" system="$2"
@@ -251,13 +274,9 @@ install_python_app_packages "${PY}" "${app_wheel}" "${ort_wheel}" "${WORK_DIR}" 
 "${PY}" -m compileall -q -j 0 -x '/(site-packages|test|tests|idlelib)/' "$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')"
 
 info "== launchers"
-gst_env=""
-if [ "${#GST_PLUGINS[@]}" -gt 0 ]; then
-  gst_env="export GST_PLUGIN_PATH=\"\$root/runtime/lib/gstreamer-1.0\" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no
-copy=\$(printf %s \"\$root\" | cksum | cut -d' ' -f1)
-export GST_REGISTRY=\"\${XDG_CACHE_HOME:-\${HOME:-/tmp}/.cache}/${APP_ID}/gstreamer-\$copy.bin\"
-export PATH=\"\$root/runtime/libexec/gstreamer:\$PATH\""
-fi
+gst_bundled=false
+if [ "${#GST_PLUGINS[@]}" -gt 0 ]; then gst_bundled=true; fi
+gst_env="$(gst_launcher_env "${APP_ID}" "${gst_bundled}")"
 flet_env="$(flet_launcher_env "${FLET_CLIENT}")"
 entry_points="$("${PY}" -I -c 'import sys
 from importlib.metadata import distribution
@@ -266,18 +285,7 @@ for ep in distribution(sys.argv[1]).entry_points.select(group="console_scripts")
 for script in "${SCRIPTS[@]}"; do
   target="$(printf '%s\n' "${entry_points}" | awk -v n="${script}" '$1 == n { print $2 }')"
   [[ "${target}" =~ ^[A-Za-z0-9_.]+:[A-Za-z0-9_]+$ ]] || err "${DISTRIBUTION} declares no console script '${script}' as module:function"
-  module="${target%%:*}"
-  func="${target##*:}"
-  cat > "${BUNDLE}/bin/${script}" <<EOF
-#!/bin/sh
-# ${script}: runs ${target} on the bundle's own CPython; -I keeps PYTHON* variables and the user site out, -B leaves the install dir unwritten.
-here=\$(dirname "\$(readlink -f "\$0")")
-root=\$(dirname "\$here")
-export ${DATA_ENV}="\$root/${DATA_DIR}"
-${gst_env}
-${flet_env}
-exec "\$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "${script}"; from ${module} import ${func} as _entry; sys.exit(_entry())' "\$@"
-EOF
+  entry_launcher "${script}" "${target}" "${DATA_ENV}" "${DATA_DIR}" "${gst_env}" "${flet_env}" > "${BUNDLE}/bin/${script}"
   chmod 0755 "${BUNDLE}/bin/${script}"
   info "  ${script} -> ${target}"
 done

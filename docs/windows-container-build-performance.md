@@ -17,7 +17,7 @@ host. Concrete script:
 | **Reusable container + tar-pipe** | ✅ **9.6 s** ninja / **44 s** wall, no-change |
 | Reusable container + bind mount | ✅ works; 32.7 s ninja / 159 s wall — slower *here* |
 | Streaming the build tree in and out | 🟡 ~230 s (worked, but moved ~17 GB per build) |
-| sccache with a persistent named volume | ❌ 0.00 % hit rate, 0 bytes stored |
+| sccache with a persistent named volume, 0.19 or newer | ✅ warm clean-tree rebuild 409.7 s → 187.1 s; the earlier 0 % most likely came from a failed volume write (see below) |
 | Named volume mounted as the build directory | ❌ CMake cannot configure inside it |
 | Fresh container per build (starting point) | 352–484 s |
 

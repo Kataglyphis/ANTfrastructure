@@ -1298,6 +1298,9 @@ Afterwards the `.bak-<stamp>` husks are exactly what
 
 ## Host disk reclaim
 
+Measure first, then reclaim: the procedure and the read-only report are in
+[windows-disk-usage.md](windows-disk-usage.md).
+
 HOST DISK RECLAIM IS ALLOW-LISTED AND DEFAULT-DRY —
 `windows/scripts/host/Clear-DiskSpace.ps1`, and NOTHING ad hoc (2026-08-21, the worst
 incident this repo has produced: a "let's free some space" command composed on the spot walked

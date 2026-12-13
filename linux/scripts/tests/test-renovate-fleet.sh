@@ -324,9 +324,9 @@ done
 _slow_git "${WORK}/slow-int" /intfam/ 3
 INT_LOG="${WORK}/int.log"
 : > "${INT_LOG}"
-# Without `set -m` the background job inherits SIGINT as ignored, and the fleet's INT trap never installs.
+# set -m gives the job its own group for the kill; env --default-signal restores the SIGINT that run-tests.sh's & ignores.
 set -m
-PATH="${WORK}/slow-int:${FLEET_PATH}" PREFLIGHT_PYTHON="${PY_ABS}" \
+env --default-signal=INT PATH="${WORK}/slow-int:${FLEET_PATH}" PREFLIGHT_PYTHON="${PY_ABS}" \
   RENOVATE_LOCAL_REPORT="${A_REPORT}" RENOVATE_LOCAL_CONFIG="${CONFIG}" \
   bash "${FLEET}" --managers pub --apply "${INTFAM}/r1" > "${INT_LOG}" 2>&1 &
 INT_JOB=$!

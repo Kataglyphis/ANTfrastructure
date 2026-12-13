@@ -23,7 +23,8 @@ re_checkout() {
     git -C "${root}" remote add origin "${RE_UPSTREAM}"
   fi
   git -C "${root}" fetch -q --depth 1 origin "${commit}"
-  git -C "${root}" checkout -q -f --detach FETCH_HEAD
+  # A cached checkout's hooksPath runs vpython3 on checkout, before depot_tools is on PATH.
+  git -C "${root}" -c core.hooksPath=/dev/null checkout -q -f --detach FETCH_HEAD
   if [ "$(git -C "${root}" rev-parse HEAD)" != "${commit}" ]; then
     re_die "checkout is not ${commit}"
   fi
@@ -126,8 +127,11 @@ re_gn_args() {
     --no-lto|--thin-lto) ;;
     *) return 1 ;;
   esac
+  local -a full_sdk=()
+  # The web SDK archive needs --full-dart-sdk, which upstream allows only on steps that make an SDK.
+  if [ "$2" = debug ]; then full_sdk=(--full-dart-sdk); fi
   printf '%s\n' --target-dir "ci/$1" --runtime-mode "$2" --target-os=linux --linux-cpu=riscv64 \
-    --enable-fontconfig --no-prebuilt-dart-sdk "$3"
+    --enable-fontconfig --no-prebuilt-dart-sdk "$3" "${full_sdk[@]}"
 }
 
 # <config>: the ninja targets upstream builds for that config; each one feeds an archive re_publish copies.
@@ -145,14 +149,59 @@ re_ninja_targets() {
   esac
 }
 
-# <root> <config> <runtime-mode> <lto-flag> <jobs>: gn, then ninja on that config's targets.
+# <BUILD.gn> <launcher>: upstream hard-codes "ccache " as the compile prefix; the launcher path replaces it, exactly once.
+re_point_compile_prefix() {
+  local gn="$1" launcher="$2" hits=0
+  if ! [[ "${launcher}" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+    re_log "compile cache launcher '${launcher}' is not a plain absolute path"
+    return 1
+  fi
+  if [ ! -r "${gn}" ]; then
+    re_log "no ${gn}"
+    return 1
+  fi
+  hits="$(grep -c -F 'compiler_prefix = "ccache "' "${gn}")" || hits=0
+  if [ "${hits}" -ne 1 ]; then
+    re_log "expected one compiler_prefix = \"ccache \" in ${gn}, found ${hits}"
+    return 1
+  fi
+  sed -i "s|compiler_prefix = \"ccache \"|compiler_prefix = \"${launcher} \"|" "${gn}"
+  hits="$(grep -c -F "compiler_prefix = \"${launcher} \"" "${gn}")" || hits=0
+  if [ "${hits}" -ne 1 ]; then
+    re_log "the compile prefix did not land in ${gn}"
+    return 1
+  fi
+}
+
+# <root>: the compile cache the resolver picks for this build; returns 1 when the build stays uncached.
+re_compile_cache() {
+  local root="$1" launcher=""
+  if ! declare -F compiler_cache_launcher >/dev/null; then
+    re_die "compiler_cache_launcher is not loaded; the engine would build uncached"
+  fi
+  compiler_cache_launcher_env || return $?
+  launcher="$(compiler_cache_launcher)" || launcher=""
+  case "${launcher}" in
+    '') re_log "no compile cache; the engine builds uncached"; return 1 ;;
+    ccache) return 0 ;;
+    /*)
+      re_point_compile_prefix "${root}/engine/src/build/toolchain/linux/BUILD.gn" "${launcher}" || re_die "compile prefix was not pointed at ${launcher}"
+      return 0 ;;
+    *) re_die "unexpected compile cache launcher '${launcher}'" ;;
+  esac
+}
+
+# <root> <config> <runtime-mode> <lto-flag> <jobs> [cached]: gn, then ninja on that config's targets; cached 1 adds gn's --ccache.
 re_build() {
-  local root="$1" config="$2" mode="$3" lto="$4" jobs="$5"
+  local root="$1" config="$2" mode="$3" lto="$4" jobs="$5" cached="${6:-0}"
   local -a gn_args targets
   mapfile -t gn_args < <(re_gn_args "${config}" "${mode}" "${lto}")
   mapfile -t targets < <(re_ninja_targets "${config}")
   if [ "${#gn_args[@]}" -eq 0 ] || [ "${#targets[@]}" -eq 0 ]; then
     re_die "no gn arguments or targets for ${config}; ninja with none would build everything"
+  fi
+  if [ "${cached}" = 1 ]; then
+    gn_args+=(--ccache)
   fi
   re_run_logged "${root}/engine/src" "${root}/gn-${config}.log" "gn for ${config}" python3 flutter/tools/gn "${gn_args[@]}"
   re_run_logged "${root}" "${root}/ninja-${config}.log" "ninja for ${config}" \

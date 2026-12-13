@@ -1274,8 +1274,8 @@ for _l in /opt/opencv5/lib/libopencv_core.so* /opt/ffmpeg/lib/libavcodec.so* \
   printf 'RVARCH %s %s\n' "${_l##*/}" \
     "$(readelf -A "${_l}" 2>/dev/null | grep -oE 'rv64[a-z0-9_]*' | head -1)"
 done
-# Our build must beat any distro copy of a soname (ldconfig -p lists the winner first); multiarch is where amd64's GTK 4 sits.
-for _d in $(readlink -f /opt/gstreamer/lib /opt/gstreamer/lib/multiarch /opt/ffmpeg/lib /opt/opencv5/lib /opt/libcamera/lib /opt/armnn/lib /opt/acl/lib | sort -u); do
+# Our build must beat any distro copy of a soname (ldconfig -p lists the winner first); multiarch is where amd64's GTK 4 sits; readlink -f stops at a missing path, so each tree gets its own call.
+for _d in $(for _p in /opt/gstreamer/lib /opt/gstreamer/lib/multiarch /opt/ffmpeg/lib /opt/opencv5/lib /opt/libcamera/lib /opt/armnn/lib /opt/acl/lib /opt/gcc-*/lib /opt/gcc-*/lib64; do readlink -f "${_p}" 2>/dev/null || true; done | sort -u); do
   [ -d "${_d}" ] || continue
   for _so in "${_d}"/*.so.*; do
     [ -e "${_so}" ] || continue

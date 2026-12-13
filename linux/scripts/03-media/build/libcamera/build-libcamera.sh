@@ -189,6 +189,26 @@ if cross_build_is_active; then
   # In a meson cross build env CXXFLAGS reach only the build machine, so GCC 16's false -Warray-bounds needs this.
   MESON_SETUP_ARGS+=(-Dwerror=false)
 
+  # Pinned here so this step never depends on the base stage's /opt/python-target link.
+  PYTHON_CROSS_ACTIVE_ROOT="${PYTHON_CROSS_STAGE_ROOT:-/opt/python-cross}/$(cross_target_arch)"
+  export PYTHON_CROSS_ACTIVE_ROOT
+  # The build config alone does not steer Meson's python lookup; the pkg-config order below does.
+  if ! cross_target_python_dev_ready; then
+    echo "libcamera: no target Python under ${PYTHON_CROSS_ACTIVE_ROOT}; refusing the build host's Python" >&2
+    exit 1
+  fi
+  libcamera_python_config="/tmp/meson-python-build-config-${cross_triplet}.json"
+  if ! "${UV_RUN_PREFIX[@]}" python3 /opt/scripts/03-media/build/gstreamer/common/gst-python-build-config.py \
+      "${libcamera_python_config}" "${cross_triplet}" \
+      "$(cross_target_python_include_dir)" "$(cross_target_python_library)" "$(cross_target_python_pkgconfig_dir)"; then
+    echo "libcamera: could not write the target Python build config" >&2
+    exit 1
+  fi
+  echo "libcamera: target libpython $(cross_target_python_library)"
+  MESON_SETUP_ARGS+=("-Dpython.build_config=${libcamera_python_config}")
+  # Meson takes python-embed from pkg-config; the build host's copy in /usr/local links amd64 libpython.
+  _meson_cross_pkg_config_libdir() { cross_meson_pkg_config_libdir_python_first "$@"; }
+
   # The cross compiler does not reliably search both /usr/include and the multiarch include dir.
   if [ -d /usr/include ]; then
     append_flag_if_missing CPPFLAGS "-idirafter /usr/include"
@@ -242,12 +262,9 @@ ${SUDO_WRAP} ldconfig || true
 
 echo "libcamera installed to ${LIBCAMERA_PREFIX} (or already present via pkg-config)."
 
-if cross_build_is_active; then
-  if ! command -v cross_target_python_dev_ready >/dev/null 2>&1 || ! cross_target_python_dev_ready; then
-    echo "Skipping libcamera Python wheel build in cross mode (target Python not ready)"
-    rm -rf "${LIBCAMERA_SRC}" || true
-    exit 0
-  fi
+if cross_build_is_active && ! cross_target_python_dev_ready; then
+  echo "libcamera: target Python not ready for the Python wheel; failing instead of skipping" >&2
+  exit 1
 fi
 
 echo "Attempting to create libcamera Python wheel"

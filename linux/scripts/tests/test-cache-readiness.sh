@@ -135,10 +135,50 @@ t_assert_contains "${run}" "the S3 level did not serve these compiles and PROBE_
 t_assert_contains "${run}" "rc=1"
 t_assert_contains "$(_probe_run_form "${RUN_WORK}/dead-report" 0 "${DEAD_STATS}")" "rc=0"
 
-t_case 'without the secret the probe keeps its direct start and prints no S3 verdict'
+t_case 'without the secret the probe keeps its direct start, prints no S3 verdict and says the level is not configured'
 run="$(_probe_run_form "${RUN_WORK}/none" 1 "${OK_STATS}" absent)"
-t_assert_eq "" "$(grep -e 'S3 level' <<<"${run}" || true)" "a probe with no secret printed an S3 verdict"
+t_assert_eq "" "$(grep -E 'S3 level: (ok|fail)' <<<"${run}" || true)" "a probe with no secret printed an S3 verdict"
+t_assert_contains "${run}" "S3 level: not configured, disk only" "a probe with no secret did not say the S3 level is missing"
 t_assert_contains "${run}" "rc=0"
 t_assert_eq "" "$(grep -e 'uds=' "${RUN_WORK}/none/calls" || true)" "the direct start set a server socket"
 t_assert_contains "$(cat "${RUN_WORK}/none/calls")" "start key=none"
+
+# _probe_log_of <dir> [VAR=value...]: the SCCACHE_ERROR_LOG the probe's server start receives, with a fresh HOME and a fake sccache.
+_probe_log_of() {
+  local d="$1" rec
+  shift
+  rec="${d}/started-with.log"
+  mkdir -p "${d}/home" "${d}/wrap"
+  t_fake_sccache "${d}" "${OK_STATS}"
+  cat > "${d}/wrap/sccache" <<WRAP
+#!/bin/bash
+[ "\$1" = --start-server ] && printf '%s\n' "\${SCCACHE_ERROR_LOG-UNSET}" >> "${rec}"
+exec "${d}/bin/sccache" "\$@"
+WRAP
+  chmod +x "${d}/wrap/sccache"
+  env -u SCCACHE_ERROR_LOG -u XDG_STATE_HOME -u SCCACHE_S3_SECRET_FILE -u SCCACHE_SERVER_UDS -u SCCACHE_SERVER_PORT \
+    HOME="${d}/home" PATH="${d}/wrap:${PATH}" PROBE_STRICT=0 "$@" bash "${PROBE}" gcc >/dev/null 2>&1
+  cat "${rec}" 2>/dev/null || echo "no start"
+}
+
+t_case 'the probe starts its server with a log in the user state directory, never the fixed /tmp name'
+_d="${RUN_WORK}/log-default"
+t_assert_eq "${_d}/home/.local/state/kataglyphis/sccache-probe.log" "$(_probe_log_of "${_d}")"
+t_assert_ok test -d "${_d}/home/.local/state/kataglyphis"
+
+t_case 'a state directory that cannot be made leaves the server with no named log, not /tmp'
+_d="${RUN_WORK}/log-blocked"
+mkdir -p "${_d}" && printf 'a file, not a directory\n' > "${_d}/blocked"
+t_assert_eq "UNSET" "$(_probe_log_of "${_d}" XDG_STATE_HOME="${_d}/blocked")"
+
+t_case 'a named error log is still the one the server starts with'
+_d="${RUN_WORK}/log-named"
+t_assert_eq "${_d}/named.log" "$(_probe_log_of "${_d}" SCCACHE_ERROR_LOG="${_d}/named.log")"
+
+t_case 'the summary says what sccache saw: a compile it did not store is "not seen", never "cached"'
+run="$(_probe_run_form "${RUN_WORK}/summary" 0 "${OK_STATS}" absent)"
+t_assert_contains "${run}" "result: 0 compiled through sccache, "
+t_assert_contains "${run}" "not seen by sccache, 0 failed"
+t_assert_eq "" "$(grep -E '[0-9] cached' <<<"${run}" || true)" "the summary still calls a compile that stored nothing cached"
+
 t_summary

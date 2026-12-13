@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Pins disk-hogs.sh's size order, the kind of a path and an unreadable folder; not the real disk or a running chain.
+set -euo pipefail
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${TESTS_DIR}/test-harness.sh"
+{ read -r repo; read -r work; } < <(t_suite_init "$@")
+script="${repo}/linux/host-config/disk-hogs.sh"
+
+t_case "the bigger folder is listed first"
+mkdir -p "${work}/big" "${work}/small"
+head -c 3000000 /dev/zero > "${work}/big/f"
+head -c 1000000 /dev/zero > "${work}/small/f"
+out="$(bash "${script}" --root="${work}" --depth=1 --top=10)"
+big_line="$(printf '%s\n' "${out}" | grep -n -F "${work}/big" | cut -d: -f1)"
+small_line="$(printf '%s\n' "${out}" | grep -n -F "${work}/small" | cut -d: -f1)"
+t_assert_eq 1 "$([ "${big_line}" -lt "${small_line}" ] && echo 1 || echo 0)" "big is listed before small"
+
+t_case "--top limits the listing"
+t_assert_eq 1 "$(bash "${script}" --root="${work}" --depth=1 --top=1 | grep -c '\[')" "one entry"
+
+t_case "a path is sorted into its kind by name"
+kind_of() { HOME=/h/u bash "${script}" --classify="$1" | cut -f1; }
+t_assert_eq chain "$(kind_of /h/u/.local/share/buildkit)" "the buildkit store belongs to a chain"
+t_assert_eq cache "$(kind_of /h/u/.cache/uv)" "the uv cache is a cache"
+t_assert_eq archive "$(kind_of /h/u/work/ai-fleet/archive-wp)" "an archive folder is the owner's call"
+t_assert_eq build "$(kind_of /h/u/.cache/kataglyphis/oxidant-target)" "a target folder is build output"
+t_assert_eq chain "$(kind_of /h/u/.cache/opencode/cross-stage-contexts)" "stage contexts belong to a running chain"
+t_assert_eq cache "$(kind_of /h/u/.cache/uv/archive-v0)" "uv archive cache is still a cache"
+t_assert_eq chain "$(kind_of /h/u/.cache/kata-buildcache/ghcr.io_x_cross-sdk-riscv64)" "chain cache exports belong to a chain"
+t_assert_eq mixed "$(kind_of /h/u/.cache/opencode)" "opencode holds chain contexts, so it is mixed"
+t_assert_eq project "$(kind_of /h/u/.cache/kataglyphis)" "the kataglyphis folder is project data"
+
+t_case "an unreadable folder does not stop the listing"
+mkdir -p "${work}/locked/inner" "${work}/open"
+head -c 1000000 /dev/zero > "${work}/open/f"
+chmod 000 "${work}/locked"
+rc=0
+out="$(bash "${script}" --root="${work}" --depth=2)" || rc=$?
+chmod 755 "${work}/locked"
+t_assert_eq 0 "${rc}" "exit status"
+t_assert_eq 1 "$(printf '%s\n' "${out}" | grep -c -F "${work}/open")" "the readable folder is listed"
+
+t_summary

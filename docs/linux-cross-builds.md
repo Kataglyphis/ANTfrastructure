@@ -2088,12 +2088,8 @@ To build the emulator ABI instead:
 ANDROID_TARGET_ABI=x86_64 bash linux/scripts/build-cross-chain.sh --only android
 ```
 
-### Android SDK retry policy
+### Android SDK install policy
 
-`android-sdk.sh` uses one retry loop for license acceptance and package installs.
-License acceptance allows six attempts with three seconds between failures and
-requires the `All SDK package licenses accepted` message, regardless of exit status.
-Installation allows four attempts with five seconds between failures and requires
-exit zero; a per-package `Done.` message is insufficient. The fixture suite
-`test-android-sdk-retry.sh` checks both policies with a stubbed sdkmanager and
-records waits without sleeping. It does not install an SDK or exercise the network.
+`android-sdk.sh` installs through the Android CLI (`cmdline-tools/latest/bin/android sdk install`), which replaced `sdkmanager`. The pinned cmdline-tools build keeps `sdkmanager` as a launcher for that CLI, and `sdkmanager --licenses` now exits zero with a deprecation notice. The installer therefore checks the license record the CLI leaves, `licenses/android-sdk-license`, and fails when it is missing or empty. Installation allows four attempts with five seconds between failures and requires exit zero. The CLI also exits zero for an unknown package, so the component check after the install is the backstop, not the retry loop.
+
+The CLI's first run fetches its latest build from `dl.google.com` without a pin. That is an owner-authorized exception to the sha256 rule in AGENTS.md. Each install therefore runs with `--no-metrics`, an empty stdin, and a scratch `HOME` that is removed afterwards, so the image carries none of that state. The fixture suite `test-android-sdk-retry.sh` checks these with a stubbed CLI and records waits without sleeping. It does not install an SDK or exercise the network.

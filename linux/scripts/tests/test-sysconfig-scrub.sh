@@ -59,9 +59,11 @@ t_assert_eq 0 "$(find "${L}/__pycache__" -name '*.pyc' | wc -l | tr -d ' ')" "st
 t_case "build_python.sh sources the helper and runs scrub, then gate, after make altinstall"
 BP="${TESTS_DIR}/../02-toolchain/python/build_python.sh"
 t_assert_eq 1 "$([ "$(grep -cF '${SCRIPT_DIR}/sysconfig-scrub.sh' "${BP}")" -ge 1 ] && echo 1 || echo 0)" "the helper is sourced from the repo layout too"
-alt="$(grep -nF 'make altinstall' "${BP}" | head -n 1 | cut -d: -f1)"
-scrub="$(grep -nF 'python_scrub_sysconfig_cache ' "${BP}" | head -n 1 | cut -d: -f1)"
-gate="$(grep -nF 'python_verify_sysconfig_clean ' "${BP}" | head -n 1 | cut -d: -f1)"
-t_assert_eq 1 "$([ -n "${alt}" ] && [ -n "${scrub}" ] && [ -n "${gate}" ] && [ "${alt}" -lt "${scrub}" ] && [ "${scrub}" -lt "${gate}" ] && echo 1 || echo 0)" "scrub and gate follow make altinstall in that order"
+# The native body only: the cross path and a comment name the same calls.
+NATIVE="$(sed -n '/^python_build_native_variant() {/,/^}/p' "${BP}")"
+alt="$(printf '%s\n' "${NATIVE}" | grep -nxF '  make altinstall' | head -n 1 | cut -d: -f1)"
+scrub="$(printf '%s\n' "${NATIVE}" | grep -nF 'python_scrub_sysconfig_cache "${PY_PREFIX}' | head -n 1 | cut -d: -f1)"
+gate="$(printf '%s\n' "${NATIVE}" | grep -nF 'python_verify_sysconfig_clean "${PY_PREFIX}' | head -n 1 | cut -d: -f1)"
+t_assert_eq 1 "$([ -n "${alt}" ] && [ -n "${scrub}" ] && [ -n "${gate}" ] && [ "${alt}" -lt "${scrub}" ] && [ "${scrub}" -lt "${gate}" ] && echo 1 || echo 0)" "scrub and gate follow make altinstall in the native body"
 
 t_summary

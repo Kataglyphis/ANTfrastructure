@@ -72,4 +72,15 @@ lc_expect 1 "Unknown argument: --frobnicate" "${LIB}" "${ENV}; cmake_build_main 
 lc_call out rc "${LIB}" "${ENV}; cmake_build_main --use-thread-sanitizer"
 t_assert_contains "${out}" "--use-thread-sanitizer does nothing (legacy plumbing)"
 
+t_case "the job-end cache stats print even when the build fails, and the build's status still comes back"
+lc_fail build 3
+lc_call out rc "${LIB}" "${ENV}; dump_compiler_cache_stats() { echo STATS-PRINTED; }; cmake_build_main --preset rel --parallel 1"
+t_assert_eq "3" "${rc}" "the build's own status is the exit status"
+t_assert_contains "${out}" "STATS-PRINTED" "the stats print at the job end, not only after a green build"
+lc_pass build
+
+t_case "a bypass count left by an earlier build is cleared before this build, so it cannot leak into the stats"
+lc_call out rc "${LIB}" "${ENV}; mkdir -p \"\${TMPDIR}\"; printf 'stale\n' > \"\${TMPDIR}/sccache-fallbacks.log\"; dump_compiler_cache_stats() { if [ -e \"\${TMPDIR}/sccache-fallbacks.log\" ]; then echo STALE-LEFT; else echo CLEAN; fi; }; cmake_build_main --preset rel --parallel 1"
+t_assert_contains "${out}" "CLEAN" "the stale count is gone before the build runs"
+
 t_summary

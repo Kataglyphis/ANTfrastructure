@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sccache's shared S3 level in a BuildKit RUN, sourced by common.sh and compiler-cache.sh, `drain` its last command: docs/build-cache-tiers.md#the-shared-s3-level
+# sccache's shared S3 level in a BuildKit RUN or on a host, sourced by common.sh, compiler-cache.sh and probe-sccache.sh, `drain` its last command: docs/build-cache-tiers.md#the-shared-s3-level
 
 # Only these names reach the server; anything else in the secret is ignored.
 _SCCACHE_S3_NAMES="SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_USE_SSL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY"
@@ -33,10 +33,21 @@ sccache_s3_endpoint_reachable() {
   return 1
 }
 
-# <assoc-name> [quiet]: the RUN's secret, whitelisted names only; 1 without one, 2 when it is unreadable, 3 when it lacks a name the level needs.
+# The secret's file: SCCACHE_S3_SECRET_FILE, else the RUN's mount, else the host file, which a host build reads (it has no mount).
+_sccache_s3_secret_file() {
+  local host="${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env}"
+  if [ -n "${SCCACHE_S3_SECRET_FILE:-}" ] || [ -e /run/secrets/sccache_s3 ] || [ ! -e "${host}" ]; then
+    printf '%s\n' "${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}"
+  else
+    printf '%s\n' "${host}"
+  fi
+}
+
+# <assoc-name> [quiet]: the secret from _sccache_s3_secret_file, whitelisted names only; 1 without one, 2 when it is unreadable, 3 when it lacks a name the level needs.
 _sccache_s3_secret_read() {
   local -n _s3_kv="$1"
-  local file="${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" quiet="${2:-}" line name value
+  local file quiet="${2:-}" line name value
+  file="$(_sccache_s3_secret_file)"
   [ -e "${file}" ] || return 1
   if [ ! -r "${file}" ]; then
     [ -n "${quiet}" ] || _sccache_s3_log "sccache: ${file} is not readable by uid $(id -u) -- no S3 level in this RUN"
@@ -103,6 +114,20 @@ _sccache_s3_version_ok() {
   return 1
 }
 
+# 0 when a server accepts on the socket: a plain connect, since `sccache --show-stats` exits 0 behind a stale socket and skipped the S3 start.
+_sccache_server_listening() {
+  [ -S "$1" ] || return 1
+  # Without python3 a live server cannot be told from a stale socket, so the server is left alone.
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(2)
+try:
+    s.connect(sys.argv[1])
+except OSError:
+    sys.exit(1)' "$1" 2>/dev/null
+}
+
 # Starts the server, with the S3 level when the RUN has its secret; the key stays out of the build's own environment.
 sccache_start_server() {
   local -a s3=()
@@ -117,7 +142,7 @@ sccache_start_server() {
     sccache --start-server >/dev/null 2>&1 || true
     return 0
   fi
-  if [ -S "${SCCACHE_SERVER_UDS}" ] && sccache --show-stats >/dev/null 2>&1; then
+  if _sccache_server_listening "${SCCACHE_SERVER_UDS}"; then
     return 0
   fi
   sccache_s3_env s3 why

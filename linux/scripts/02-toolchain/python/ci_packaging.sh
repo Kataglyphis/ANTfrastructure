@@ -82,12 +82,18 @@ packaging_cross_env() {
     plat_tag="$(arch_linux_platform_tag_for "${target}" || printf '%s' "linux_${target}")"
   fi
 
+  # cc-rs reads HOST_CC/HOST_CFLAGS for the build scripts cargo compiles for the host; keep the target toolchain out.
+  export HOST_CC="${HOST_CC:-${CC:-cc}}" HOST_CFLAGS="${HOST_CFLAGS:--O2}"
   export CC="${RISCV64_CROSS_BIN}/riscv64-linux-gnu-clang"
   # The sysroot's libc before the host LIBDIR setuptools adds, whose libc.so script forces elf64-x86-64 on lld (run 37329297990).
   export LDSHARED="${CC} -shared -L${RISCV64_SYSROOT}/lib/riscv64-linux-gnu -L${RISCV64_SYSROOT}/usr/lib/riscv64-linux-gnu"
-  # NOT _PYTHON_HOST_PLATFORM: uv reads it while inspecting the interpreter and refuses "Unknown operating system: linux_riscv64".
-  export PYTHON_HOST_PLATFORM_TARGET="${plat_tag}"
+  # sysconfig's hyphen form: setuptools_rust splits it on '-'. NOT _PYTHON_HOST_PLATFORM: uv refuses the underscore tag.
+  export PYTHON_HOST_PLATFORM_TARGET="${plat_tag/#linux_/linux-}"
   export SETUPTOOLS_EXT_SUFFIX=".cpython-${mm}-riscv64-linux-gnu.so"
+  # setuptools_rust takes its target from here; without it cargo builds a host .so under the riscv64 name.
+  export CARGO_BUILD_TARGET="riscv64gc-unknown-linux-gnu"
+  # PyO3 cannot ask a target interpreter, so it builds against this version's API.
+  export PYO3_CROSS_PYTHON_VERSION="${PYTHON_VERSION}"
   # CFLAGS REPLACES the sysconfig flags, so the target headers win over the host's and -O2 survives.
   export CFLAGS="-O2 ${include_flag}"
   info "cross packaging for ${target}: ${CC}, include ${include_flag}, platform ${plat_tag}"

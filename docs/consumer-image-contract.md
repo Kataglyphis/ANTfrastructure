@@ -273,6 +273,8 @@ one switch away, verbatim. Owner decision 2026-09-23: both options, cross the de
 | cache | the package stage's cachemount `web-lane-tools-bin-<arch>` | a native build whose exact key was built before |
 | legacy | the package stage, exactly as before 2026-09-23: `cargo install --locked <tool> --version <pin>` into `CARGO_HOME` | `WEB_LANE_TOOLS_SOURCE=legacy` only |
 
+The cross producer compiles through `setup_sccache`, and its key carries that wrapper as `rustc_wrapper=sccache`. An exported `RUSTC_WRAPPER=""` does not reach it, because `setup_sccache` sets the variable. `USE_SCCACHE=0` is the switch: the producer marks its artifact `failed`. `WEB_LANE_TOOLS_SOURCE=auto` then builds natively with a warning, and `cross` fails the RUN.
+
 **native is not the old build.** It compiles where the old build did, with the same
 rv64gc Rust, but four things differ: it forces vendored static bzip2, xz and zstd
 (the old build linked whatever pkg-config found in the stage); it installs a bare
@@ -988,6 +990,7 @@ Python legs refuse to: a missing one fails the leg ([`python-ci.md` § Free-thre
   2026-10-07: 6.5 minutes natively, 4.7 of them the PGO profile run, and under 2 minutes
   per cross arch. The shipped trees are 138 MB (amd64), 120 MB (arm64) and 233 MB
   (riscv64).
+- **Each cross configure compiles through the compiler-cache resolver.** The launcher goes into that configure's `CC` and `CXX` only; the native build stays bare. Each variant's stage then strips the launcher from the cross tree's sysconfig files and fails if a cache name is left there.
 - **It lives in `/opt/python-freethreaded`**, with `/usr/local/bin/python3.15t` linked
   to it, so it never shadows the GIL `/usr/local`: `python3`, `pip3` and `python3.pc`
   stay the GIL build's. A `3.15t` request finds it on `PATH`. A plain `3.15` request
@@ -1969,12 +1972,14 @@ Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes th
   `riscv64-engine-lib.sh`. It runs gn with upstream's riscv64 arguments, then ninja on the targets
   that produce the archives.
 - Its gn arguments are upstream's riscv64 set without `--rbe`, since a local build has no RBE.
-- The debug build also names the patched SDK and web SDK archive targets, which the store layout needs.
+- The compile goes through the compiler-cache resolver, as every other stage does. `re_compile_cache` takes the launcher from `compiler_cache_launcher`, passes gn `--ccache`, and points the engine's `build/toolchain/linux/BUILD.gn` at an sccache path, since upstream hard-codes `ccache`. A ccache answer keeps upstream's prefix. The RUN carries both cache mounts and the S3 secret.
+- The debug build also names the patched SDK and web SDK archive targets, which the store layout needs. Only gn's `--full-dart-sdk` puts the web SDK target in the graph, and upstream allows it only where an SDK is made, so the debug step alone passes it.
+- A warm cache's checkout runs the engine's githooks, which need `vpython3`; `re_checkout` turns them off for that one checkout ([failure](linux-cross-failures.md#env-vpython3-no-such-file-or-directory-in-the-riscv64-engine-checkout)).
 - The archives go to `/opt/flutter-engine/flutter_infra_release/flutter/<commit>/`, the layout the
   flutter tool reads. The SDK goes to `/opt/flutter`, with its `.git`.
 - `smoke-riscv64-flutter.sh` checks the layout only. It checks the pin, each zip and the riscv64
   ELF of the Dart SDK's `bin/dart`. It runs no riscv64 binary.
-- The chain builds it on riscv64 only, beside `media` on `sdk`: riscv64 media keeps `sdk` as its parent, as amd64 and arm64 do. The local default handoff does not refuse riscv64 Media and checks no flutter parent proof. No chain run has built it. See BACKLOG CON70. No engine build has run.
+- The chain builds it on riscv64 only, beside `media` on `sdk`: riscv64 media keeps `sdk` as its parent, as amd64 and arm64 do. The local default handoff does not refuse riscv64 Media and checks no flutter parent proof. The compile through the resolver has not run in a chain yet. See BACKLOG CON70.
 - The engine's fetch is the one exception to the sha256 rule (see [decisions](decisions.md)): git dependencies
   stay pinned by commit hash and CIPD packages by tag. `linux/scripts/verify_engine_deps_pins.py` reads
   its row, `linux/scripts/engine-deps.allow`; it is not in preflight yet (see the CHANGELOG).
