@@ -189,7 +189,7 @@ docs/python-app-bundles.md | long-share | 4.1
 docs/python-app-bundles.md | ids-per-k | 2.6
 docs/python-app-bundles.md | bold-per-k | 5.8
 docs/python-ci.md | avg-sentence | 19.3
-docs/python-ci.md | long-share | 12.8
+docs/python-ci.md | long-share | 12.7
 docs/python-ci.md | ids-per-k | 4.8
 docs/python-ci.md | bold-per-k | 9.2
 docs/qnn-linux.md | avg-sentence | 23.6
