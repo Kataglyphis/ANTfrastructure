@@ -529,6 +529,7 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     The startup set is the host needs of the bundle's executables and preloaded libraries, then each host
     library's own needs. A non-executable bundled importer's copy of such a soname does not count, so its
     host package is declared. The owner `libc6` is excluded because a bundled glibc is mapped first.
+    An unowned copy the bundle preloads is its own runtime, so no package is declared for it once the preload startup is proven.
     This ignores load order, which can only retain a package the bundle does not need. It does not model
     a host library that code loads by name with `dlopen`.
   - <a id="versioned-host-dependencies"></a>**Versioned host dependencies.** A host package gets
@@ -663,7 +664,7 @@ Rules for the app bundles, DEBs, AppImages and the licence texts they ship. Each
 - Optional AMD provenance paths stay outside the exact license tree and bind the original image text. Preserve old callers, refusal before overwrite and raw copy failures.
 - Its AMD plugin staging/proof APIs also require `ort-runtime-bundle.sh`. Preserve image-identical module bytes, full original license trees and in-tree-provider refusal.
 - Linux GPU app bundles require the image's provider in the self-test's available list and a relocatable ELF scan. Packaging retains that requirement, and a separate GPU-host test must require the active provider before distribution.
-- Python DEB dependency discovery must prove isolated launcher and sitecustomize startup before omitting preloaded site-package libraries. Executable `.pth` lines invalidate that proof.
+- Python DEB dependency discovery must prove isolated launcher and sitecustomize startup before omitting preloaded site-package libraries or an unowned preloaded runtime library. Executable `.pth` lines invalidate that proof.
 - GPU DEB library-path and Python preload assumptions require generated wrappers for detected runnable ELFs. The BACKLOG item on versioned DEB host-library dependencies records the remaining limits of these assumptions.
 - Python DEB ELF dynamic entries, strings and version-needs records must match the loader's file-backed segments, including split segments. Reject ambiguous mappings and section-only mutations.
 - Python DEB discovery must not treat a bundled dependency as resolved when its ELF class, byte order or machine differs from its importer. Host scope and ABI-version limits remain open in the BACKLOG item on versioned DEB host-library dependencies.
