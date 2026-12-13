@@ -20,7 +20,7 @@ walked from a clean clone every time the question is asked.
 
 Two files, one workflow.
 
-The declared inventory names all 22 active repositories owned by Kataglyphis: the hub,
+The declared inventory names all 22 active repositories owned by Kataglyphis. They are the hub,
 its original eleven family consumers, seven other active projects and forks, and the three
 onnxruntime source mirrors. Archived
 repositories are excluded because they cannot receive this live CI integration. ModelANT
