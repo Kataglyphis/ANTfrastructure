@@ -9,6 +9,8 @@ LINUX_DIR="${TESTS_DIR}/../.."
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 mkdir -p "${WORK}/tmp"
+# A developer's own host key file must not reach a case that expects none.
+export KATAGLYPHIS_SCCACHE_S3_FILE="${WORK}/host-none.env"
 STATE="${WORK}/tmp/sccache-s3-$(id -u).state"
 
 # _fake_sccache <start: ok|fail-with-s3> <json>: records each start with whether it carried a key.
@@ -44,6 +46,19 @@ out="$(SCCACHE_S3_SECRET_FILE="${WORK}/secret" _env_of 1)"
 t_assert_contains "${out}" "takes no TCP connection within 2 s"
 t_assert_eq "" "$(printf '%s\n' "${out}" | grep '=' || true)" "an unreachable level still produced variables"
 
+t_case "with no mount, a host reads its own key file; an explicit SCCACHE_S3_SECRET_FILE still wins"
+HOSTF="${WORK}/host/sccache-s3.env"
+mkdir -p "$(dirname "${HOSTF}")"
+_secret "${FULL[@]}"
+cp "${WORK}/secret" "${HOSTF}"
+if [ -e /run/secrets/sccache_s3 ]; then
+  printf '  SKIP [%s] /run/secrets/sccache_s3 exists here, so no host file is read\n' "$(basename "$0")"
+else
+  t_assert_contains "$(SCCACHE_S3_SECRET_FILE='' KATAGLYPHIS_SCCACHE_S3_FILE="${HOSTF}" _env_of 0)" "AWS_SECRET_ACCESS_KEY=s3cret" "a host's key file did not reach its server"
+  t_assert_eq "" "$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" KATAGLYPHIS_SCCACHE_S3_FILE="${HOSTF}" _env_of 0)" "the host file overrode an explicit SCCACHE_S3_SECRET_FILE"
+  t_assert_eq "" "$(SCCACHE_S3_SECRET_FILE='' KATAGLYPHIS_SCCACHE_S3_FILE="${WORK}/none.env" _env_of 0)" "a host without a key file produced S3 variables"
+fi
+
 t_case "the TCP probe retries before a stage loses its S3 level"
 t_assert_contains "$(t_fn_src "${LIB}" sccache_s3_endpoint_reachable)" 'for try in $(seq 1 "${SCCACHE_S3_PROBE_TRIES:-3}")' \
   "one 2 s connect lost a stage's level during a WireGuard re-handshake (2026-10-28)"
@@ -60,12 +75,17 @@ _drain_out() {
   PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="$1" bash "${LIB}" drain 2>&1; echo "rc=$?"
 }
 
-# _start <fake mode>: runs sccache_start_server with a reachable level; prints the log, then the build shell's key.
-_start() {
-  _fake_sccache "$1" '{}'
+# _start_at <socket> <fake mode> [rc]: sccache_start_server on that socket, the endpoint reachable (rc 0, the default) or not; prints the log, then the build shell's key.
+_start_at() {
+  _fake_sccache "$2" '{}'
   _secret "${FULL[@]}"
-  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="${WORK}/no.sock" env -u SCCACHE_MULTILEVEL_CHAIN bash -c \
-    'source "$1"; _rc="$2"; sccache_s3_endpoint_reachable() { return "${_rc}"; }; sccache_start_server; echo "shell key=${AWS_ACCESS_KEY_ID:-none}"' _ "${LIB}" "${2:-0}" 2>&1
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="$1" env -u SCCACHE_MULTILEVEL_CHAIN bash -c \
+    'source "$1"; _rc="$2"; sccache_s3_endpoint_reachable() { return "${_rc}"; }; sccache_start_server; echo "shell key=${AWS_ACCESS_KEY_ID:-none}"' _ "${LIB}" "${3:-0}" 2>&1
+}
+
+# _start <fake mode> [rc]: _start_at on a socket that does not exist yet, so the server starts fresh.
+_start() {
+  _start_at "${WORK}/no.sock" "$1" "${2:-0}"
 }
 
 t_case "the server gets the key; the build shell never does"
@@ -340,5 +360,27 @@ printf '%s\n' "${FULL[@]}" > "${WORK}/host.env"; chmod 600 "${WORK}/host.env"
 out="$(KATAGLYPHIS_SCCACHE_S3=off KATAGLYPHIS_SCCACHE_S3_HOST_WAIT=0 _drv 0; echo "rc=$?")"
 t_assert_contains "${out}" "argv=build polls=0"
 t_assert_contains "${out}" "rc=0"
+
+t_case "a socket file with no server behind it still gets the S3 level"
+python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.close()' "${WORK}/stale.sock"
+out="$(_start_at "${WORK}/stale.sock" ok)"
+t_assert_contains "${out}" "sccache levels: disk"
+t_assert_eq "start uds=${WORK}/stale.sock key=GKtest chain=disk,s3" "$(cat "${WORK}/calls")"
+
+t_case "a server that accepts on its socket is left alone"
+python3 -c 'import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.listen(1)
+open(sys.argv[2], "w").close()
+time.sleep(30)' "${WORK}/live.sock" "${WORK}/live.ready" &
+_live=$!
+for _ in $(seq 1 50); do [ -e "${WORK}/live.ready" ] && break; sleep 0.1; done
+_start_at "${WORK}/live.sock" ok >/dev/null
+kill "${_live}" 2>/dev/null; wait "${_live}" 2>/dev/null
+t_assert_eq "" "$(cat "${WORK}/calls")" "a live server got a second start"
 
 t_summary

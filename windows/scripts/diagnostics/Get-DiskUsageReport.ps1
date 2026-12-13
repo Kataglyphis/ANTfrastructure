@@ -32,6 +32,8 @@ param(
     [switch]$SkipDism
 )
 
+Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules\WindowsScripts.Shared.psm1') -Force -DisableNameChecking
+
 $ErrorActionPreference = 'Continue'
 $script:lines = [System.Collections.Generic.List[string]]::new()
 
@@ -58,7 +60,6 @@ function Show-Children([string]$path, [string]$title) {
     foreach ($r in $rows) { Add-Line ("  {0,9:N1} GB  {1}" -f $r.GB, $r.Path) }
 }
 
-Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsScripts.Shared.psm1') -ErrorAction Stop
 $elevated = Test-Elevated
 
 Add-Line "Speicherbericht $(Get-Date -Format s)  (Administrator: $elevated)"

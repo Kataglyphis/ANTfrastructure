@@ -31,6 +31,7 @@ MOUNT_HUB=0
 PRIVILEGED=0
 VOLUMES=()
 ENVS=()
+SECRET_FILE=""
 CMD=()
 
 [ "$#" -ge 1 ] || die "the repo root is required (got no arguments)"
@@ -64,6 +65,11 @@ while [ "$#" -gt 0 ]; do
     --env)
       [[ "${2-}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || die "--env needs NAME=value, got \"${2-}\""
       ENVS+=("$2"); shift 2 ;;
+    --secret-file)
+      # The sccache S3 key file, mounted read-only at /run/secrets/sccache_s3, where the image's compile launcher looks.
+      [ -f "${2-}" ] || die "--secret-file needs an existing file, got \"${2-}\""
+      [ "$(stat -c '%a' "$2")" = 600 ] || die "--secret-file $2 must be mode 600 (chmod 600 it)"
+      SECRET_FILE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --) shift; CMD=("$@"); break ;;
     *) die "unknown argument \"$1\" (did you forget the -- before the command?)" ;;
   esac
@@ -107,6 +113,7 @@ if [ -z "${ENGINE}" ] && [ "${HOST_KIND}" != linux ] && [ "${WSL_DISTRO_NAME:-}"
   WSL_ROOT="$(rancher_path "${REPO_ROOT}")"
   [ -n "${WSL_ROOT}" ] || die "${REPO_ROOT} is not on a Windows drive, so ${RUN_IN_CI_IMAGE_WSL_DISTRO} cannot mount it; move the checkout to C: or pass --engine"
   REPO_ROOT="${WSL_ROOT}"
+  [ -z "${SECRET_FILE}" ] || die "--secret-file is not passed through Rancher's distro; run from a native engine"
 fi
 if [ -z "${ENGINE}" ]; then
   if command -v nerdctl >/dev/null 2>&1; then ENGINE=nerdctl; else ENGINE=docker; fi
@@ -206,7 +213,17 @@ fi
 # shellcheck disable=SC2016 # it expands in the container's bash, not here.
 EMPTY_CHECK='[ -n "$(ls -A /workspace 2>/dev/null)" ] || { echo "run-in-ci-image.sh: /workspace is empty in the container: the engine mounted no checkout" >&2; exit 2; }'
 # Every directory: a Windows-drive mount is root-owned to uid 1001, submodules too; the config dies with the container.
-ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; git config --global --add safe.directory '*' >/dev/null 2>&1 || true; $(printf '%q ' "${CMD[@]}")")
+WRAP_OPEN=""
+WRAP_CLOSE=""
+if [ -n "${SECRET_FILE}" ]; then
+  ARGS+=(--mount "type=bind,source=${SECRET_FILE},target=/run/secrets/sccache_s3,readonly")
+  # The subshell keeps an exit from skipping the S3 drain; a failed drain fails the run.
+  # shellcheck disable=SC2016 # expands in the container's bash, not here.
+  WRAP_OPEN='( '
+  # shellcheck disable=SC2016 # expands in the container's bash, not here.
+  WRAP_CLOSE=' ); __run_rc=$?; bash /opt/scripts/core/sccache-s3-level.sh drain; __drain_rc=$?; [ "${__run_rc}" -eq 0 ] || exit "${__run_rc}"; exit "${__drain_rc}"'
+fi
+ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; git config --global --add safe.directory '*' >/dev/null 2>&1 || true; ${WRAP_OPEN}$(printf '%q ' "${CMD[@]}")${WRAP_CLOSE}")
 
 exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${ENGINE_CMD[@]}" "$@"; }
 exec_engine "${ARGS[@]}"

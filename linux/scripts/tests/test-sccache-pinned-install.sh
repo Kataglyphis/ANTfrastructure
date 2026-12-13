@@ -1,19 +1,26 @@
 #!/usr/bin/env bash
-# base-image.sh's install_sccache_pinned: the asset URL per arch and download base, and no download without a pin.
+# base-image.sh's install_sccache_pinned: the asset URL per arch, no download without a pin, and the install and work directories.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 
 FN="$(t_fn_src "${TESTS_DIR}/../01-core/base-image.sh" install_sccache_pinned)" || exit 1
 
+# _install_probe <machine> <stubs> [VAR=value...]: install_sccache_pinned for that machine, its downloads and installs replaced by the <stubs> definitions; the first output line.
+_install_probe() {
+  local machine="$1" stubs="$2"
+  shift 2
+  env "$@" bash -c 'eval "$1"; _stub_machine="$2"
+    uname() { printf "%s\n" "${_stub_machine}"; }
+    '"${stubs}"'
+    install_sccache_pinned' _ "${FN}" "${machine}" 2>&1 | head -n 1
+}
+
 # _url <machine> [VAR=value...]: the URL the installer asks for, or what it logged instead.
 _url() {
   local machine="$1"; shift
-  env "$@" bash -c 'eval "$1"; _stub_machine="$2"
-    uname() { printf "%s\n" "${_stub_machine}"; }
-    log() { echo "LOG $*"; }; warn() { echo "WARN $*"; }
-    download_verified_file() { echo "URL $1 SHA $2"; return 1; }
-    install_sccache_pinned' _ "${FN}" "${machine}" 2>&1 | head -n 1
+  _install_probe "${machine}" 'log() { echo "LOG $*"; }; warn() { echo "WARN $*"; }
+    download_verified_file() { echo "URL $1 SHA $2"; return 1; }' "$@"
 }
 
 PINS=(SCCACHE_LINUX_VERSION=0.18.0-1bd7432-pr2809 SCCACHE_LINUX_X86_64_SHA256=aa
@@ -54,5 +61,34 @@ t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v${VER}/sc
 t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v${VER}/sccache-v${VER}-riscv64gc-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_RISCV64_SHA256)" \
   "$(_url riscv64 "${SHIPPED[@]}")"
 t_assert_eq "3" "$(for k in SCCACHE_LINUX_X86_64_SHA256 SCCACHE_LINUX_AARCH64_SHA256 SCCACHE_LINUX_RISCV64_SHA256; do shipped "$k"; done | grep -cE '^[0-9a-f]{64}$')"
+
+# _dest <machine> [VAR=value...]: the path the owner's install writes to, with the download, tar and install stubbed so nothing is written.
+_dest() {
+  local machine="$1"; shift
+  _install_probe "${machine}" 'log() { :; }; warn() { :; }
+    download_verified_file() { return 0; }; tar() { return 0; }
+    install() { printf "%s\n" "${@: -1}"; }' "$@"
+}
+
+t_case "an image installs to /usr/local/bin, and SCCACHE_INSTALL_DIR moves the install"
+t_assert_eq "$(_dest x86_64 "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}")" /usr/local/bin/sccache "no SCCACHE_INSTALL_DIR keeps /usr/local/bin"
+t_assert_eq "$(_dest x86_64 "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}" SCCACHE_INSTALL_DIR=/opt/sccache-bin)" /opt/sccache-bin/sccache "SCCACHE_INSTALL_DIR is the destination"
+
+# _archive <VAR=value...>: the file the owner asks the download to write, for a download that fails, so nothing is unpacked or installed.
+_archive() {
+  env "$@" bash -c 'eval "$1"; uname() { echo x86_64; }
+    log() { :; }; warn() { :; }
+    download_verified_file() { printf "%s\n" "$3"; return 1; }
+    install_sccache_pinned' _ "${FN}" 2>&1 | head -n 1
+}
+
+t_case "each run gets a new private work directory under TMPDIR, and removes it"
+TMP_ROOT="$(t_mktemp -d)"
+ARCHIVE="$(_archive "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}" TMPDIR="${TMP_ROOT}")"
+ARCHIVE_AGAIN="$(_archive "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}" TMPDIR="${TMP_ROOT}")"
+t_assert_contains "${ARCHIVE}" "${TMP_ROOT}/" "the archive is written under TMPDIR"
+t_assert_eq different "$([ "${ARCHIVE}" != "${ARCHIVE_AGAIN}" ] && echo different || echo same)" "a second run gets another path, so no name is fixed"
+t_assert_eq absent "$([ -e "$(dirname "${ARCHIVE}")" ] && echo present || echo absent)" "its work directory is removed"
+t_assert_eq "" "$(ls -A "${TMP_ROOT}")" "nothing else is left under TMPDIR"
 
 t_summary

@@ -24,7 +24,7 @@ _alive() {
 }
 _kill_recorded() {
   local f
-  for f in "${_WORK}"/*.group; do [ ! -s "${f}" ] || kill -KILL -- "-$(cat "${f}")" 2>/dev/null; done
+  t_kill_recorded_groups "${_WORK}"/*.group
   for f in "${_WORK}"/*.pid; do [ ! -s "${f}" ] || kill -KILL "$(cat "${f}")" 2>/dev/null; done
 }
 _clear() { _kill_recorded; rm -f "${_WORK}"/tests/test-[a-z]*-*.sh "${_WORK}"/*.pid "${_WORK}"/*.group; }

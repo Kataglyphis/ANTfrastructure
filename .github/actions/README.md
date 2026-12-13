@@ -208,7 +208,7 @@ since a hosted runner has no SSH key. Inputs: `token` (required), `target`,
 with everything beneath them, one per line). A `ref` the plain clone lacks (a
 pull_request's merge commit, or `refs/pull/<n>/merge` by name) is fetched from
 origin first; output `fetched` says whether that happened, and the self-test
-asserts it on every pull_request touching the action.
+asserts it on every pull_request touching the action. The by-name fetch runs only while its PR is open.
 The `submodules` modes match `actions/checkout`: `true` updates direct entries,
 `recursive` updates nested entries as well, and `false` leaves them uninitialized.
 

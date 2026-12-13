@@ -3,23 +3,14 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/run-in-ci-image-fixture.sh"
 RUNNER="${TESTS_DIR}/../run-in-ci-image.sh"
 
 w="$(mktemp -d)"
 _real_name="ci-limits-$$"
 # A timed-out engine client can leave its container running, so the trap removes it by name.
 trap '[ -z "${_engine:-}" ] || "${_engine}" rm -f "${_real_name}-64m" "${_real_name}-1g" >/dev/null 2>&1; rm -rf "${w}"' EXIT
-mkdir -p "${w}/bin" "${w}/repo"
-# The runner refuses an empty /workspace, so the real runs mount a checkout with one file.
-: > "${w}/repo/.keep"
-# The fake nerdctl answers every query with nothing, records the run's arguments and exits FAKE_RUN_RC.
-cat > "${w}/bin/nerdctl" <<EOF
-#!/usr/bin/env bash
-[ "\$1" = run ] || exit 0
-printf '%s\n' "\$*" > "${w}/run.args"
-exit "\${FAKE_RUN_RC:-0}"
-EOF
-chmod +x "${w}/bin/nerdctl"
+ci_fake_engine "${w}"
 
 # _run [NAME=VALUE...] [runner options...]: one runner call over the fake engine, its stderr in ${w}/err.
 _run() {

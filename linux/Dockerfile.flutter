@@ -18,7 +18,20 @@ LABEL kataglyphis.step=riscv64-flutter-engine
 RUN --mount=type=bind,source=linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh,target=/opt/scripts/frameworks/flutter/riscv64-engine-lib.sh,ro \
     --mount=type=bind,source=linux/scripts/05-frameworks/flutter/build-riscv64-engine.sh,target=/opt/scripts/frameworks/flutter/build-riscv64-engine.sh,ro \
     --mount=type=bind,source=linux/scripts/05-frameworks/flutter/smoke-riscv64-flutter.sh,target=/opt/scripts/frameworks/flutter/smoke-riscv64-flutter.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/compiler-cache.sh,target=/opt/scripts/core/compiler-cache.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \
     --mount=type=cache,target=/var/cache/flutter-riscv64,id=flutter-riscv64-engine-${FLUTTER_RISCV64_MAIN_COMMIT} \
+    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
+    --mount=type=secret,id=sccache_s3,required=false \
     --mount=type=secret,id=asset_mirror,required=false \
     set -euo pipefail; \
     if [ "${TARGET_ARCH:-${TARGETARCH:-amd64}}" = "riscv64" ]; then \
@@ -28,4 +41,5 @@ RUN --mount=type=bind,source=linux/scripts/05-frameworks/flutter/riscv64-engine-
       chown -R "${RUNTIME_UID}:${RUNTIME_UID}" /opt/flutter; \
     else \
       echo "Flutter engine pass-through on ${TARGET_ARCH:-${TARGETARCH:-amd64}}: the SDK is Dockerfile.sdk's"; \
-    fi
+    fi && \
+    bash /opt/scripts/core/sccache-s3-level.sh drain

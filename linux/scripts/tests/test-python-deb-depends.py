@@ -283,6 +283,60 @@ esac''')
         subprocess.run(["cc", str(self.root / "app.c"), "-o", str(self.app)], check=True)
         self.assertNotIn("zlib1g", depends(), "without that load the bundled zlib is the only one a plugin binds")
 
+    def unowned_startup_copy(self, preloaded: bool, proven: bool) -> str:
+        """A host program maps libz through libfixhost at startup; the bundle ships a libz that no package owns."""
+        real = module.ldconfig_cache()
+        zlib = real["libz.so.1"]
+        unowned = self.root / "unowned"
+        unowned.mkdir()
+        shutil.copyfile(zlib, unowned / "libz.so.1")
+        host = self.root / "host"
+        host.mkdir()
+        fixhost = host / "libfixhost.so.1"
+        source = self.root / "fixhost.c"
+        source.write_text('#include <zlib.h>\nint fixhost(void) { return zlibVersion() == 0; }\n')
+        subprocess.run(["cc", "-shared", "-fPIC", "-Wl,-soname,libfixhost.so.1", str(source), zlib, "-o", str(fixhost)], check=True)
+        plugin_source = self.root / "plugin.c"
+        plugin_source.write_text("int plugin(void) { return 1; }\n")
+        plugins = self.bundle / "plugins"
+        plugins.mkdir()
+        subprocess.run(["cc", "-shared", "-fPIC", str(plugin_source), "-Wl,--no-as-needed", zlib,
+                        "-Wl,-rpath,$ORIGIN/../runtime/lib", "-o", str(plugins / "libplugin.so")], check=True)
+        runtime_lib = self.bundle / "runtime/lib"
+        runtime_lib.mkdir(parents=True)
+        shutil.copyfile(zlib, runtime_lib / "libz.so.1")
+        if preloaded:
+            (runtime_lib / "preload.list").write_text("libz.so.1\n")
+        info = self.root / "info"
+        info.mkdir()
+        (info / "libfixhost1.symbols").write_text("libfixhost.so.1 libfixhost1 #MINVER#\n fixhost@Base 1.0\n")
+        self.fake_tool("dpkg", f'[ "$1 $2" = "-S {fixhost}" ] && {{ echo "libfixhost1:amd64: {fixhost}"; exit 0; }}\n'
+                       f'exec "{shutil.which("dpkg")}" "$@"')
+        loaded_by_program = self.root / "loaded.c"
+        loaded_by_program.write_text("int fixhost(void); int main(void) { return fixhost(); }\n")
+        subprocess.run(["cc", str(loaded_by_program), str(fixhost), "-o", str(self.app)], check=True)
+        scanned = {"libfixhost.so.1": str(fixhost), "libz.so.1": str(unowned / "libz.so.1")}
+        # The proof is patched here; test_python_preload_requires_sitecustomize_and_bundle_library covers it.
+        with patch.object(module, "ldconfig_cache", return_value={**real, **scanned}), \
+                patch.object(module, "preload_startup_ready", return_value=proven), \
+                patch.object(module.deb_symbols, "INFO_DIR", info), \
+                patch.dict(os.environ, {"PATH": str(self.fake) + os.pathsep + os.environ["PATH"]}):
+            module.deb_dynsym.exports.cache_clear()
+            return module.dependencies(self.bundle)
+
+    def test_unowned_preloaded_startup_copy_is_the_bundles_own(self) -> None:
+        output = self.unowned_startup_copy(preloaded=True, proven=True)
+        self.assertIn("libfixhost1", output)
+        self.assertNotIn("zlib", output)
+
+    def test_unowned_startup_copy_without_a_preload_fails_closed(self) -> None:
+        with self.assertRaisesRegex(ValueError, "no installed package provides libz.so.1"):
+            self.unowned_startup_copy(preloaded=False, proven=True)
+
+    def test_unowned_preload_without_a_proven_startup_fails_closed(self) -> None:
+        with self.assertRaisesRegex(ValueError, "no installed package provides libz.so.1"):
+            self.unowned_startup_copy(preloaded=True, proven=False)
+
     def test_loader_binds_a_plugin_to_the_copy_already_mapped(self) -> None:
         """The premise of the startup rule, with the real loader: a plugin's libz.so.1 binds to the mapped host copy, not its RUNPATH's."""
         zlib = module.ldconfig_cache()["libz.so.1"]
@@ -600,6 +654,7 @@ esac''')
 here=$(dirname "$(readlink -f "$0")")
 root=$(dirname "$here")
 export DATA_DIR="$root/share/fixture"
+
 
 exec "$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "fixture"; from fixture import main as _entry; sys.exit(_entry())' "$@"
 ''')

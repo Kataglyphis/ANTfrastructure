@@ -509,7 +509,6 @@ PY
 _tvm_out="$(_tvm_codegen)"
 t_assert_contains "${_tvm_out}" "AssertionError: unexpected TVM initialization bug"
 t_assert_contains "${_tvm_out}" "FAILURES=1"
-
 # shellcheck source=linux/scripts/tests/llvm-elf-fixture.sh
 source "${TESTS_DIR}/llvm-elf-fixture.sh"
 t_case "a libtvm_compiler that needs a shared libLLVM fails the codegen smoke; another mapped LLVM does not"
@@ -522,7 +521,7 @@ import os
 import types
 
 base = types.SimpleNamespace(_RUNTIME_ONLY=False)
-support = types.SimpleNamespace(libinfo=lambda: {"USE_LLVM": "ON"})
+support = types.SimpleNamespace(libinfo=lambda: {"USE_LLVM": os.environ.get("STUB_USE_LLVM", "ON")})
 if os.environ.get("STUB_FOREIGN_LLVM"):
     ctypes.CDLL(os.environ["STUB_FOREIGN_LLVM"])
 
@@ -539,6 +538,10 @@ t_assert_contains "${_tvm_out}" "FAILURES=0"
 cp "${_STV}/shared.so" "${_STV}/stubs/tvm/lib/libtvm_compiler.so"
 _tvm_out="$(_tvm_codegen)"
 t_assert_contains "${_tvm_out}" "TVM-CODEGEN FAIL: libtvm_compiler.so needs a shared libLLVM, which another LLVM can interpose"
+t_assert_contains "${_tvm_out}" "FAILURES=1"
+t_case "TVM built without LLVM fails the codegen smoke; it does not skip green"
+_tvm_out="$(_tvm_codegen STUB_USE_LLVM=OFF)"
+t_assert_contains "${_tvm_out}" "tvm codegen (rc=1): TVM-CODEGEN FAIL: built without LLVM"
 t_assert_contains "${_tvm_out}" "FAILURES=1"
 rm -rf "${_STV}/stubs/tvm" "${_STV}/libLLVM.so.99" "${_STV}/private.so" "${_STV}/shared.so"
 

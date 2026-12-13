@@ -44,7 +44,7 @@ jobs:
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       # test-elf-closure and test-python-deb-depends read these GL dispatch libraries from the host.
       - name: Install the host GL dispatch libraries
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libglx0 libopengl0
+        run: bash linux/scripts/install-gl-dispatch-libs.sh
       - name: Prepare mandatory native worker tests
         uses: ./.github/actions/native-worker-test-tools
       # The runner image ships no pytest, and without it every mutation baseline fails unmutated.
@@ -107,7 +107,7 @@ jobs:
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       # The shard's ELF and deb tests read these GL dispatch libraries from the host.
       - name: Install the host GL dispatch libraries
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libglx0 libopengl0
+        run: bash linux/scripts/install-gl-dispatch-libs.sh
       - name: Prepare mandatory native worker tests
         uses: ./.github/actions/native-worker-test-tools
       - name: Install pytest (mutation-gate baselines)

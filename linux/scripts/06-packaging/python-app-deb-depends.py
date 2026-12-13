@@ -176,6 +176,27 @@ def gpu_launcher_ready(bundle: Path) -> bool:
             all_executables_wrapped(bundle, True))
 
 
+# python-app-bundle.sh's entry_launcher writes each block after the data export, or one blank line in its place.
+ENTRY_BLOCKS = (
+    (re.escape('export GST_PLUGIN_PATH="$root/runtime/lib/gstreamer-1.0" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no'),
+     re.escape('copy=$(printf %s "$root" | cksum | cut -d\' \' -f1)'),
+     r'export GST_REGISTRY="\$\{XDG_CACHE_HOME:-\$\{HOME:-/tmp\}/\.cache\}/[A-Za-z0-9_.-]+/gstreamer-\$copy\.bin"',
+     re.escape('export PATH="$root/runtime/libexec/gstreamer:$PATH"')),
+    (r'export FLET_VIEW_PATH="\$root/[A-Za-z0-9_./-]+"',
+     re.escape('export GSETTINGS_SCHEMA_DIR="$root/runtime/share/glib-2.0/schemas"')),
+)
+
+
+def entry_block_end(lines: list[str], start: int, patterns: tuple[str, ...]) -> int | None:
+    """The index after one launcher block at start: past its lines in order, past a blank line, or None."""
+    if lines[start:start + 1] == [""]:
+        return start + 1
+    block = lines[start:start + len(patterns)]
+    if len(block) == len(patterns) and all(re.fullmatch(pattern, line) for pattern, line in zip(patterns, block)):
+        return start + len(patterns)
+    return None
+
+
 def isolated_entry_ready(bundle: Path, name: str) -> bool:
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name):
         return False
@@ -183,24 +204,20 @@ def isolated_entry_ready(bundle: Path, name: str) -> bool:
     if not real_bundled_file(launcher, bundle):
         return False
     lines = launcher.read_text(encoding="utf-8").splitlines()
-    if len(lines) not in (7, 10) or lines[:1] != ["#!/bin/sh"] or not lines[1].startswith("# "):
+    if len(lines) < 8 or lines[0] != "#!/bin/sh" or not lines[1].startswith("# "):
         return False
     if lines[2:4] != ['here=$(dirname "$(readlink -f "$0")")', 'root=$(dirname "$here")']:
         return False
     if not re.fullmatch(r'export [A-Za-z_][A-Za-z0-9_]*="\$root/[A-Za-z0-9_./-]+"', lines[4]):
         return False
-    if len(lines) == 10:
-        gst = ['export GST_PLUGIN_PATH="$root/runtime/lib/gstreamer-1.0" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no',
-               'copy=$(printf %s "$root" | cksum | cut -d\' \' -f1)',
-               'export PATH="$root/runtime/libexec/gstreamer:$PATH"']
-        if lines[5:7] != gst[:2] or lines[8] != gst[2]:
+    end = 5
+    for patterns in ENTRY_BLOCKS:
+        block_end = entry_block_end(lines, end, patterns)
+        if block_end is None:
             return False
-        if not re.fullmatch(r'export GST_REGISTRY="\$\{XDG_CACHE_HOME:-\$\{HOME:-/tmp\}/\.cache\}/[A-Za-z0-9_.-]+/gstreamer-\$copy\.bin"', lines[7]):
-            return False
-    elif lines[5]:
-        return False
+        end = block_end
     command = rf'exec "\$root/runtime/bin/python3" -I -B -c \'import sys; sys\.argv\[0\] = "{re.escape(name)}"; from [A-Za-z0-9_.]+ import [A-Za-z0-9_]+ as _entry; sys\.exit\(_entry\(\)\)\' "\$@"'
-    return re.fullmatch(command, lines[-1]) is not None
+    return end == len(lines) - 1 and re.fullmatch(command, lines[-1]) is not None
 
 
 def interpreter_tail_ready(tail: list[str], name: str, external: bool, relative_lib: str = "../lib",
@@ -543,6 +560,15 @@ def startup_seeds(records: list[Record], bundle: Path, preloads: set[str]) -> se
     return seeds
 
 
+def startup_is_host_copy(soname: str, cache: dict[str, str], bundle: Path, preloads: set[str]) -> bool:
+    """Whether a startup copy of a bundled soname is a host package the .deb must declare."""
+    owner = package_owner(cache[soname])
+    if owner == "libc6":
+        return False
+    # A proven preload maps the bundle's own copy first, so an unowned copy has no package to declare.
+    return bool(owner) or soname not in preloads or not preload_startup_ready(bundle)
+
+
 def dependencies(bundle: Path) -> str:
     bundle = bundle.resolve(strict=True)
     manifest = json.loads((bundle / "bundle.json").read_text(encoding="utf-8"))
@@ -558,7 +584,7 @@ def dependencies(bundle: Path) -> str:
     for path, direct, host, bundled, entry in records:
         if not entry:
             host = host | {soname for soname in bundled if soname in startup and soname in cache and
-                           package_owner(cache[soname]) != "libc6"}
+                           startup_is_host_copy(soname, cache, bundle, preloads)}
         imports.update(host)
         for soname, wanted in version_needs(path).items():
             if soname in host:

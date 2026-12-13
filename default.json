@@ -10,6 +10,12 @@
   "dependencyDashboard": true,
   "schedule": ["every 3 days"],
   "labels": ["dependencies"],
+  "vulnerabilityAlerts": {
+    "description": [
+      "Dependabot security alerts stay on. Renovate's vulnerability PRs get the security label, so they can be told apart from routine bumps."
+    ],
+    "labels": ["security"]
+  },
   "git-submodules": {
     "description": [
       "Renovate DISABLES the git-submodules manager by default, which is why every Kataglyphis submodule gitlink - ANTfrastructure's own third_party/DocumANTation pin included - has been unwatched since the day it was added. Nothing else in this preset matters as much as this one line.",
