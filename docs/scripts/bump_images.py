@@ -294,8 +294,9 @@ def geniex_pins(v: str) -> dict[str, str]:
     setup = f"geniex-cli-setup-windows-arm64-{tag}.exe"
     pins["GENIEX_WINDOWS_ARM64_SETUP_SHA256"] = bv.asset_sha256("qualcomm/GenieX", tag, setup, sums=(f"{setup}.sha256",))
     # The release ships neither text, so both are hashed at the tag.
-    for name in ("LICENSE", "NOTICE"):
-        pins[f"GENIEX_{name}_SHA256"] = bv.sha256_of_url(f"https://raw.githubusercontent.com/qualcomm/GenieX/{tag}/{name}")
+    # Literal keys: audit_sha_pairs finds a spec's keys as quoted strings, never an f-string.
+    for key, name in (("GENIEX_LICENSE_SHA256", "LICENSE"), ("GENIEX_NOTICE_SHA256", "NOTICE")):
+        pins[key] = bv.sha256_of_url(f"https://raw.githubusercontent.com/qualcomm/GenieX/{tag}/{name}")
     return pins
 
 
