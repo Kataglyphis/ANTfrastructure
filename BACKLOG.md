@@ -2725,10 +2725,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       since 2026-12-13:** `Invoke-CmakeProductBuild.ps1` over `WindowsCMakeProduct.Common.psm1` runs a CMake product's
       configurations, gates, portable bundle, staged cross tests and MSIX from its `Build-Windows.config.psd1`, with
       named hook functions (`docs/cmake-product-build.md`). `New-StagedTestTree` stages the cross test tree, and
-      `Invoke-StagedTests.ps1` resolves the debug CRT for a `debug_crt` entry. Left: AccelerANTgine and
-      BeschleunigerBallett replace their `Build-Windows.ps1` bodies with the thin wrapper and move their pins, and the
-      AG rows of `gpl-windows-installers.md` follow; a Windows x64 and an arm64 cross run of each, diffed against its
-      develop baseline, proves parity.
+      `Invoke-StagedTests.ps1` resolves the debug CRT for a `debug_crt` entry. Left: the C++ consumers
+      replace their `Build-Windows.ps1` bodies with the thin wrapper, move their pins and follow the new step names
+      (CHANGELOG); a Windows x64 and an arm64 cross run of each, diffed against its develop baseline, proves parity.
+      Docs that land with those PRs, since the hub docs describe the consumers' own scripts until then: the C++
+      consumers' rows of `gpl-windows-installers.md` name the hook functions and the hub step; `windows-cross-builds.md`
+      says the consumers run the driver, names their `Bundle.RequireCompleteInstall` and their run jobs' `debug_crt`
+      entries in place of the debug CRT they put on PATH.
 
 ## Open — hub tooling and the dev host
 

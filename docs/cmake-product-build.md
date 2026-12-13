@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 
 `windows/scripts/build/Invoke-CmakeProductBuild.ps1` builds a CMake product on Windows from one settings file.
 It runs the product's configurations and gates, packs its portable bundle, stages its cross tests and signs its MSIX.
-The consumer keeps a thin `scripts\windows\Build-Windows.ps1` and a module of hook functions.
+A consumer that adopts it keeps a thin `scripts\windows\Build-Windows.ps1` and a module of hook functions.
 `WindowsCMakeProduct.Common.psm1` holds the logic, and the entry script only wires it.
 
 ## The wrapper
@@ -180,4 +180,4 @@ log context.
 
 `windows/scripts/tests/CmakeProductBuild.Tests.ps1` runs on Linux. It covers the settings checks, the
 state, the plan, the configure arguments, the suites, the MSIX names, the hooks and the exit codes. The
-step runners need the Windows image, so the consumers' lanes run them.
+step runners need the Windows image, so the Windows lane of a consumer that adopts the driver runs them.
