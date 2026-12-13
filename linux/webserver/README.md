@@ -68,7 +68,7 @@ Example:
 
 ```bash
 bash linux/webserver/scripts/flutter_integration_smoke_test.sh http://localhost:8080
-uv run --project quality --locked --python 3.14 python \
+uv run --project quality --locked --python 3.15 python \
   linux/webserver/scripts/flutter_capture_console_errors.py --build-dir /path/to/build/web
 ```
 

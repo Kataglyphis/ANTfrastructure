@@ -31,7 +31,7 @@ returns a nonzero exit code, so a partial inventory is not a complete report.
 Shared layers can remain pinned by image tags, while pruning build cache can
 make later builds slower. Cleanup targets use GiB; the canonical script rounds up
 to decimal MB for BuildKit. Its exit code alone does not prove enough space is free. Review the [store GC guidance](windows-build-lanes.md)
-and the [sanctioned cleanup tool](windows-builds.md#clear-diskspaceps1) before
+and the [sanctioned cleanup tool](windows-script-reference.md#clear-diskspaceps1) before
 removing anything.
 
 ## Delegated maintenance and new hosts
@@ -289,7 +289,7 @@ echo $CR_PAT | docker login ghcr.io -u USERNAME --password-stdin
 Two ways through. First, the credential helper is often the real culprit — open
 `$env:USERPROFILE\.docker\config.json` and clear `credsStore` (typically
 `wincred` or `desktop`), then retry an interactive `docker login`. See also
-[`error getting credentials - err: exit status 1`](failure-modes.md#error-getting-credentials---err-exit-status-1)
+[`error getting credentials - err: exit status 1`](windows-failures.md#error-getting-credentials---err-exit-status-1)
 in `failure-modes.md`, which is the same helper failing for dockerd-as-SYSTEM.
 
 If that is not an option, write the auth entry directly:

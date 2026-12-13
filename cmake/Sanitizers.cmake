@@ -192,6 +192,10 @@ function(
     else()
       target_compile_options(${project_name} INTERFACE "$<$<CONFIG:Debug>:-fsanitize=${LIST_OF_SANITIZERS}>")
       target_link_options(${project_name} INTERFACE "$<$<CONFIG:Debug>:-fsanitize=${LIST_OF_SANITIZERS}>")
+      if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND "undefined" IN_LIST SANITIZERS)
+        # See docs/failure-modes.md#ubsan-calls-_mm_loadl_epi64-misaligned-in-a-gcc-module-importer
+        target_compile_options(${project_name} INTERFACE "$<$<CONFIG:Debug>:-fno-sanitize=alignment>")
+      endif()
     endif()
   endif()
 

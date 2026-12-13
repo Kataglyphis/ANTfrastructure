@@ -1,0 +1,2 @@
+# The one exception to the sha256 rule: docs/consumer-image-contract.md#the-riscv64-flutter-engine
+riscv64-flutter-engine | linux/scripts/05-frameworks/flutter/riscv64-engine-DEPS | d2ed487e5b1552fb14459160f83229151411779a | commit+tag | the engine DEPS is pinned by commit and CIPD tag; no sha256 by owner decision

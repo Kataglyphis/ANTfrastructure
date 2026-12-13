@@ -5,7 +5,7 @@
 
 BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..' 'modules' 'WindowsGeniex.Common.psm1') -Force
-    $script:pinsPath = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' 'linux' 'scripts' '01-core' 'tool-pins.env')).Path
+    $script:pinsPath = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' 'linux' 'scripts' '01-core' 'versions.env')).Path
     $script:work = Join-Path ([IO.Path]::GetTempPath()) ('geniex-' + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $script:work | Out-Null
     # A pins file whose GenieX block is the real one, with one line replaced by $Replace (key=value).
@@ -26,7 +26,7 @@ AfterAll {
 }
 
 Describe 'the GenieX pins' {
-    It 'read a release tag and three SHA-256 digests from tool-pins.env' {
+    It 'read the release tag and three SHA-256 digests from versions.env' {
         $pins = Get-GeniexPins -PinsPath $script:pinsPath
         $pins.Version | Should -Match '^v\d+\.\d+\.\d+$'
         $pins.SetupSha256 | Should -Match '^[0-9a-f]{64}$'
@@ -35,7 +35,7 @@ Describe 'the GenieX pins' {
     }
 
     It '<Title>' -ForEach @(
-        @{ Title = 'refuses a release tag without its v prefix (mutation)'; Key = 'GENIEX_VERSION'; Value = '0.12.2'; Message = '*is not a release tag*' }
+        @{ Title = 'refuses a version with a leading v (mutation)'; Key = 'GENIEX_VERSION'; Value = 'v0.12.2'; Message = '*is not a plain X.Y.Z version*' }
         @{ Title = 'refuses a setup digest in upper case (mutation)'; Key = 'GENIEX_WINDOWS_ARM64_SETUP_SHA256'; Value = ('A' * 64); Message = '*is not a lowercase SHA-256 digest*' }
         @{ Title = 'refuses a notice digest that is too short (mutation)'; Key = 'GENIEX_NOTICE_SHA256'; Value = 'abc123'; Message = '*is not a lowercase SHA-256 digest*' }
     ) {

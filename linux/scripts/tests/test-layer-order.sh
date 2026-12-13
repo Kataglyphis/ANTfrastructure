@@ -97,7 +97,7 @@ t_assert_eq "" "${_perfile_mount_violations}" \
   "ubuntu-mirror.sh per-file mount without platform.sh makes is_truthy undefined and the knob a silent no-op: ${_perfile_mount_violations}"
 
 
-# See docs/failure-modes.md#apt-gpgv-exits-111-after-a-copy---link-into-tmp
+# See docs/linux-cross-failures.md#apt-gpgv-exits-111-after-a-copy---link-into-tmp
 t_case "a COPY --link into /tmp restores /tmp's 1777 mode"
 _tmp_link_offenders=""
 _check_tmp_link_permissions() {

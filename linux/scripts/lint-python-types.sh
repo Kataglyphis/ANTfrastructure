@@ -25,7 +25,8 @@ if [ "${1:-}" = --docs-conf ]; then
 fi
 
 quality_venv="${ROOT}/quality/.venv"
-UV_PROJECT_ENVIRONMENT="${quality_venv}" uv sync --project "${ROOT}/quality" --locked --python 3.14
+. linux/scripts/01-core/pinned-python.sh
+UV_PROJECT_ENVIRONMENT="${quality_venv}" uv sync --project "${ROOT}/quality" --locked --python "$(pinned_python_major_minor linux/scripts/01-core/versions.env)"
 quality_python="${quality_venv}/bin/python"
 if [ ! -f "${quality_python}" ]; then quality_python="${quality_venv}/Scripts/python.exe"; fi
 [ -f "${quality_python}" ] || { echo "The locked Python type environment has no interpreter" >&2; exit 2; }
@@ -253,7 +254,7 @@ for file in "${py_files[@]}"; do
   fi
 done
 
-ty=(uvx "ty@${TY_VERSION}" check --python "${quality_python}" --python-version 3.14 --output-format concise)
+ty=(uvx "ty@${TY_VERSION}" check --python "${quality_python}" --python-version "$(pinned_python_major_minor linux/scripts/01-core/versions.env)" --output-format concise)
 search=(--extra-search-path docs/scripts --extra-search-path linux/scripts --extra-search-path shared/python
   --extra-search-path shared/python/tests
   --extra-search-path linux/scripts/03-media/runtime

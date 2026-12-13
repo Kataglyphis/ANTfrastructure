@@ -6,6 +6,10 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1
 # shellcheck source=linux/scripts/tests/bump-versions-scenarios.sh
 source "${TESTS_DIR}/bump-versions-scenarios.sh" || exit 1
+# shellcheck source=linux/scripts/tests/bump-versions-host-cases.sh
+source "${TESTS_DIR}/bump-versions-host-cases.sh" || exit 1
+# shellcheck source=linux/scripts/tests/bump-versions-wheel-cases.sh
+source "${TESTS_DIR}/bump-versions-wheel-cases.sh" || exit 1
 
 
 t_case "digest fallbacks handle network failures but expose implementation errors"
@@ -623,87 +627,9 @@ t_assert_contains "${_out}" "raised LiteRT main's qairt workspace names no" "a w
 t_assert_contains "${_out}" "raised no stable ndk;* package" "an index without a stable NDK raises instead of reporting the current pin as newest"
 t_assert_contains "${_out}" "raised QAIRT 2.51.1.261002 is not served at ${_qurl}" "a version the software center does not serve raises"
 
-t_case "spec_nsis: v<major><minor> tags become NSIS_VERSION, and the zip's SHA256 waits for SourceForge's SHA1 (offline)"
-_out="$(_bv_offline <<'PY'
-import hashlib
-zip_bytes = b"PK-nsis-3.14"
-good_sha1 = hashlib.sha1(zip_bytes).hexdigest()
-page = {"sha1": good_sha1}
-bv.ls_remote_tags = lambda repo: ["v3061", "v313", "v314", "v2051", "list", "v40"]
-bv.http_text = lambda url: '"nsis-3.14.zip" ... "sha1":"%s"' % page["sha1"] if "/3.14/" in url else ""
-fetched = []
-def http_bytes(url):
-    fetched.append(url)
-    return zip_bytes
-bv.http_bytes = http_bytes
-print("tag", bv.nsis_version_from_tag("v309"), bv.nsis_version_from_tag("v3061"), bv.nsis_version_from_tag("v40"))
-bv.WRITE_MODE = False
-print("report", bv.spec_nsis("3.13"), fetched)
-bv.WRITE_MODE = True
-print("bump", bv.spec_nsis("3.13"))
-print("url", fetched[-1])
-print("same", bv.spec_nsis("3.14"))
-page["sha1"] = "0" * 40
-try:
-    bv.spec_nsis("3.13")
-except RuntimeError as e:
-    print("raised", e)
-bv.ls_remote_tags = lambda repo: ["v3061", "list"]
-try:
-    bv.spec_nsis("3.13")
-except RuntimeError as e:
-    print("raised", e)
-PY
-)"
-_nsis_sha="$(printf 'PK-nsis-3.14' | sha256sum | cut -d' ' -f1)"
-t_assert_contains "${_out}" "tag 3.09 None None" "v309 is 3.09; four-digit and one-digit tags are not releases"
-t_assert_contains "${_out}" "report ('3.14', {}) []" "a report run downloads nothing"
-t_assert_contains "${_out}" "bump ('3.14', {'NSIS_WINDOWS_ZIP_SHA256': '${_nsis_sha}'})" "--write moves NSIS_WINDOWS_ZIP_SHA256 with the version"
-t_assert_contains "${_out}" "url https://downloads.sourceforge.net/project/nsis/NSIS%203/3.14/nsis-3.14.zip" "the zip comes from SourceForge's release folder"
-t_assert_contains "${_out}" "same ('3.14', {})" "an up-to-date pin drags no SHA"
-t_assert_contains "${_out}" "raised nsis-3.14.zip does not match SourceForge's SHA1" "a zip that differs from SourceForge's SHA1 raises instead of pinning its hash"
-t_assert_contains "${_out}" "raised nsis-dev/nsis has no v<major><minor> release tag" "no release tag raises"
+bv_case_nsis
 
-t_case "spec_scoop: the bucket manifest's version, and each download's SHA256 once its published hash matches (offline)"
-_out="$(_bv_offline <<'PY'
-import hashlib
-zip_bytes, dll_bytes = b"PK-gawk", b"xz-libgcc"
-manifest = {"version": "5.5.0", "architecture": {"64bit": {
-    "url": ["https://example.invalid/gawk.zip#/dl.zip", "https://example.invalid/libgcc.tar.xz"],
-    "hash": ["sha1:" + hashlib.sha1(zip_bytes).hexdigest(), hashlib.sha256(dll_bytes).hexdigest()]}}}
-asked = []
-bv.http_json = lambda url: asked.append(url) or manifest
-bv.http_bytes = lambda url: asked.append(url) or (zip_bytes if url.endswith("gawk.zip") else dll_bytes)
-spec = bv.spec_scoop("GAWK_WINDOWS_VERSION")
-print("report", spec("5.4.2"), asked)
-bv.WRITE_MODE = True
-print("bump", spec("5.4.2"))
-print("same", spec("5.5.0"))
-manifest["architecture"]["64bit"]["hash"][1] = "0" * 64
-try:
-    spec("5.4.2")
-except RuntimeError as e:
-    print("raised", e)
-manifest["architecture"]["64bit"] = {"url": "https://example.invalid/gawk.zip", "hash": "0" * 64}
-try:
-    spec("5.4.2")
-except RuntimeError as e:
-    print("raised", e)
-keys = {key for key, _, _ in bv.SAFE}
-print("unregistered", sorted(p["version"] for p in bv.scoop_pins() if p["version"] not in keys))
-PY
-)"
-_gawk_zip="$(printf 'PK-gawk' | sha256sum | cut -d' ' -f1)"
-_gawk_dll="$(printf 'xz-libgcc' | sha256sum | cut -d' ' -f1)"
-t_assert_contains "${_out}" "report ('5.5.0', {}) ['https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/gawk.json']" \
-  "a report run reads the Main bucket's manifest and downloads nothing"
-t_assert_contains "${_out}" "bump ('5.5.0', {'GAWK_WINDOWS_ZIP_SHA256': '${_gawk_zip}', 'GAWK_WINDOWS_LIBGCC_SHA256': '${_gawk_dll}'})" \
-  "--write moves every SHA256 key, in the manifest's url order, after a sha1 or sha256 check"
-t_assert_contains "${_out}" "same ('5.5.0', {})" "an up-to-date pin drags no SHA"
-t_assert_contains "${_out}" "raised https://example.invalid/libgcc.tar.xz does not match the scoop manifest's sha256" \
-  "a download that differs from the manifest's hash raises instead of pinning it"
-t_assert_contains "${_out}" "raised scoop gawk 5.5.0 downloads 1 file(s); scoop-pins.json names 2" "a changed download count raises"
-t_assert_contains "${_out}" "unregistered []" "every scoop pin's version has a spec, so its SHA256 keys move with it"
+bv_case_scoop
 
 t_case "LLVM_COMMIT, TVM_COMMIT and FFMPEG_TAG_COMMIT follow the tags Renovate wrote earlier in the same call (offline)"
 _out="$(_bv_offline <<'PY'
@@ -759,37 +685,99 @@ t_assert_contains "${_out}" "moved ('${_d40}', {'LIBVPX_MESON_GSTREAMER_VERSION'
   "a new GStreamer version takes its wrap's branch head, records the version and hashes that archive"
 t_assert_contains "${_out}" "raised GStreamer 1.30.0's vpx.wrap moved libvpx to https://gitlab.example/libvpx.git" "a wrap naming another repository refuses"
 
-t_case "OPENSSL_WINDOWS_VERSION takes slproweb's newest full x64 installer and both SHA256 (offline)"
+t_case "the ORT source commits follow ONNXRUNTIME_VERSION and GENAI_VERSION, and the Dawn tag follows deps.txt, in the same call (offline, CON305)"
 _out="$(_bv_offline <<'PY'
-row = lambda arch, v, sha, **kw: {"arch": arch, "bits": 64, "light": False, "installer": "exe", "subver": "", "basever": v, "sha256": sha, **kw}
-files = {"Win64OpenSSL-4_1_1.exe": row("INTEL", "4.1.1", "1" * 64), "Win64ARMOpenSSL-4_1_1.exe": row("ARM", "4.1.1", "2" * 64),
-         "Win64OpenSSL_Light-4_2_0.exe": row("INTEL", "4.2.0", "3" * 64, light=True), "Win64OpenSSL-4_0_4.exe": row("INTEL", "4.0.4", "4" * 64)}
-bv.http_json = lambda url: {"files": files}
-print("bump", bv.spec_openssl_windows("4.0.4"))
-print("same", bv.spec_openssl_windows("4.1.1"))
-files["Win64ARMOpenSSL-4_1_1.exe"]["sha256"] = "md5-only"
+pins = {"ONNXRUNTIME_VERSION": "v1.31.2", "ONNXRUNTIME_GENAI_VERSION": "v0.19.1"}
+bv.read_env = lambda: pins
+pulled = []
+bv.ls_remote_tag_commit = lambda repo, tag: pulled.append((repo, tag)) or "e" * 40
+print("ort", bv.spec_onnxruntime_windows_commit("a" * 40))
+print("genai", bv.spec_onnxruntime_genai_windows_commit("b" * 40))
+fetched = []
+deps = "dawn;https://github.com/google/dawn/archive/refs/tags/v20260920.100000.zip;" + "5" * 40 + "\n"
+def get_text(url):
+    fetched.append(url)
+    return deps
+bv.http_text = get_text
+hashed = []
+bv.sha256_of_url_checked = lambda *args: hashed.append(args) or "6" * 64
+bv.WRITE_MODE = False
+print("dawn report", bv.spec_ort_webgpu_dawn("v20260916.214021"))
+bv.WRITE_MODE = True
+print("dawn bump", bv.spec_ort_webgpu_dawn("v20260916.214021"))
+print("dawn same", bv.spec_ort_webgpu_dawn("v20260920.100000"))
+print("hashed", hashed)
+print("fetched", fetched)
+print("pulled", pulled)
+deps = "dawn;https://example.invalid/dawn.zip;" + "5" * 40 + "\n"
 try:
-    bv.spec_openssl_windows("4.0.4")
+    bv.spec_ort_webgpu_dawn("v20260916.214021")
+except RuntimeError as e:
+    print("raised", e)
+deps = "onnx;x;y\n"
+try:
+    bv.spec_ort_webgpu_dawn("v20260916.214021")
 except RuntimeError as e:
     print("raised", e)
 PY
 )"
-t_assert_contains "${_out}" "bump ('4.1.1', {'OPENSSL_WINDOWS_X64_EXE_SHA256': '$(printf '1%.0s' {1..64})', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256': '$(printf '2%.0s' {1..64})'})" \
-  "the newest full installer moves with both architectures' published SHA256; a newer Light build does not count"
-t_assert_contains "${_out}" "same ('4.1.1', {})" "an unmoved version drags no hash"
-t_assert_contains "${_out}" "raised slproweb's hash list has no sha256 for Win64ARMOpenSSL-4_1_1.exe" "a missing arm64 SHA256 refuses the bump"
+_e40="$(printf 'e%.0s' {1..40})"; _5_40="$(printf '5%.0s' {1..40})"; _6_64="$(printf '6%.0s' {1..64})"
+t_assert_contains "${_out}" "ort ('${_e40}', {})" "the release's peeled tag is ONNXRUNTIME_WINDOWS_SOURCE_COMMIT"
+t_assert_contains "${_out}" "genai ('${_e40}', {})" "and the GenAI tag's peeled commit is ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT"
+t_assert_contains "${_out}" "pulled [('microsoft/onnxruntime', 'v1.31.2'), ('microsoft/onnxruntime-genai', 'v0.19.1')]" "each reads the tag the pin files name, after Renovate wrote it"
+t_assert_contains "${_out}" "dawn report ('v20260920.100000', {})" "a report run hashes no Dawn archive"
+t_assert_contains "${_out}" "dawn bump ('v20260920.100000', {'ORT_WEBGPU_WINDOWS_DAWN_SHA256': '${_6_64}'})" "--write pins the archive's SHA256 once its tag moves"
+t_assert_contains "${_out}" "dawn same ('v20260920.100000', {})" "an unmoved Dawn tag drags no hash"
+t_assert_contains "${_out}" "hashed [('https://github.com/google/dawn/archive/refs/tags/v20260920.100000.zip', 'sha1', '${_5_40}')]" "the archive is checked against deps.txt's SHA1"
+t_assert_contains "${_out}" "fetched ['https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.2/cmake/deps.txt'" "the dawn row is read from ORT's deps.txt at the release tag"
+t_assert_contains "${_out}" "raised ORT's deps.txt dawn row names https://example.invalid/dawn.zip, not a google/dawn tag archive" "a dawn row naming another archive refuses"
+t_assert_contains "${_out}" "raised ORT's cmake/deps.txt has 0 dawn row(s), not one name;url;sha1 row" "a deps.txt without a dawn row refuses"
 
-t_case "WINDOWS_LTSC reports MCR's newest ltsc<year> tag and moves only with --approve, with WINDOWS_BASE_DIGEST (offline)"
+t_case "ORT_DNNL_WINDOWS_VERSION is the DNNL_TAG of ORT's dnnl.cmake at the release tag, and its commit follows the tag (offline, CON305)"
 _out="$(_bv_offline <<'PY'
-bv.http_json = lambda url: {"tags": ["ltsc2019", "ltsc2022-KB5005039", "ltsc2028", "ltsc2028-amd64", "ltsc2025"]}
-bv.mcr_manifest_digest = lambda repo, tag: f"sha256:{repo}:{tag}"
-print("held", bv.spec_windows_ltsc("2025"))
-bv.approved = lambda key: key == "WINDOWS_LTSC"
-print("approved", bv.spec_windows_ltsc("2025"))
+bv.read_env = lambda: {"ONNXRUNTIME_VERSION": "v1.31.2"}
+urls = []
+cmake = 'set(DNNL_URL https://github.com/oneapi-src/onednn.git)\nset(DNNL_TAG v3.1.0)\n'
+def http_text(url):
+    urls.append(url)
+    return cmake
+bv.http_text = http_text
+asked = []
+bv.ls_remote_tag_commit = lambda repo, tag: asked.append((repo, tag)) or "f" * 40
+bv.WRITE_MODE = False
+print("dnnl report", bv.spec_ort_dnnl("v3.0.1"))
+bv.WRITE_MODE = True
+print("dnnl bump", bv.spec_ort_dnnl("v3.0.1"))
+print("dnnl same", bv.spec_ort_dnnl("v3.1.0"))
+print("urls", urls)
+print("asked", asked)
+cmake = 'set(DNNL_URL https://example.invalid/onednn.git)\nset(DNNL_TAG v3.1.0)\n'
+try:
+    bv.spec_ort_dnnl("v3.0.1")
+except RuntimeError as e:
+    print("raised", e)
+cmake = 'set(DNNL_URL https://github.com/oneapi-src/onednn.git)\n'
+try:
+    bv.spec_ort_dnnl("v3.0.1")
+except RuntimeError as e:
+    print("raised", e)
 PY
 )"
-t_assert_contains "${_out}" "note: MCR serves ltsc2028; --approve WINDOWS_LTSC moves it" "the report names the newer LTSC"
-t_assert_contains "${_out}" "held ('2025', {})" "without --approve the pin stays, so --write-all cannot move it"
-t_assert_contains "${_out}" "approved ('2028', {'WINDOWS_BASE_DIGEST': 'sha256:windows/servercore:ltsc2028'})" "--approve moves it with the new tag's digest"
+_f40="$(printf 'f%.0s' {1..40})"
+t_assert_contains "${_out}" "dnnl report ('v3.1.0', {})" "a report run names the tag and clones nothing"
+t_assert_contains "${_out}" "dnnl bump ('v3.1.0', {'ORT_DNNL_WINDOWS_COMMIT': '${_f40}'})" "--write takes the commit of the new DNNL_TAG from oneapi-src/onednn"
+t_assert_contains "${_out}" "dnnl same ('v3.1.0', {})" "an unmoved DNNL_TAG drags no commit"
+t_assert_contains "${_out}" "urls ['https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.2/cmake/external/dnnl.cmake'" "the tag is read from ORT's dnnl.cmake at the release tag"
+t_assert_contains "${_out}" "asked [('oneapi-src/onednn', 'v3.1.0')" "the commit is that tag's on the repository ORT clones"
+t_assert_contains "${_out}" "raised ORT's cmake/external/dnnl.cmake does not clone https://github.com/oneapi-src/onednn.git" "a DNNL_URL on another repository refuses"
+t_assert_contains "${_out}" "raised ORT's cmake/external/dnnl.cmake names no DNNL_TAG" "a dnnl.cmake without a DNNL_TAG refuses"
+
+bv_case_flet
+
+bv_case_playwright
+
+bv_case_openssl
+
+bv_case_windows_ltsc
 
 t_summary

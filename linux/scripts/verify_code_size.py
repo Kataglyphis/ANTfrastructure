@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Function and file sizes must match their frozen numbers in both directions; also owns the shell code_lines view.
 
-docs/code-quality-tooling.md#what-a-shell-functions-extent-is
+docs/size-and-complexity-gates.md#what-a-shell-functions-extent-is
 """
 import argparse
 import ast

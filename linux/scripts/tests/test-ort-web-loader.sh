@@ -43,19 +43,22 @@ function site({ bundles = ['min.mjs', 'mjs', 'bundle.min.mjs'], builds = Object.
   return { files, manifest };
 }
 
-function scope({ secure = true, isolated = true, jspi = true, gpu = 'adapter', subtle = true, cores = 8 } = {}) {
+// answers: what each successive requestAdapter() call gets ('null', 'adapter', 'throws', 'hangs'); the last one repeats.
+function scope({ secure = true, isolated = true, jspi = true, gpu = 'adapter', subtle = true, cores = 8, answers = null } = {}) {
   const calls = [];
+  const timers = [];
   const requestAdapter = async () => {
+    const answer = answers ? answers[Math.min(calls.length, answers.length - 1)] : gpu;
     calls.push('requestAdapter');
-    if (gpu === 'throws') throw new Error('device lost');
-    if (gpu === 'hangs') return new Promise(() => {});
-    return gpu === 'adapter' ? ADAPTER : null;
+    if (answer === 'throws') throw new Error('device lost');
+    if (answer === 'hangs') return new Promise(() => {});
+    return answer === 'adapter' ? ADAPTER : null;
   };
   const lines = [];
-  return { calls, lines, isSecureContext: secure, crossOriginIsolated: isolated,
+  return { calls, timers, lines, isSecureContext: secure, crossOriginIsolated: isolated,
     WebAssembly: jspi === true ? { Suspending: function () {}, promising: function () {} } : jspi === 'half' ? { Suspending: function () {} } : {},
     navigator: { hardwareConcurrency: cores, gpu: gpu === 'none' ? undefined : { requestAdapter } },
-    setTimeout: (f, ms) => setTimeout(f, gpu === 'hangs' ? 0 : ms), clearTimeout,
+    setTimeout: (f, ms) => { timers.push(ms); return setTimeout(f, gpu === 'hangs' ? 0 : ms); }, clearTimeout,
     crypto: subtle ? globalThis.crypto : {}, location: { href: 'https://example.test/app/index.html' },
     console: { log: (...a) => lines.push(['log', ...a]), info() {}, warn() {}, error: (...a) => lines.push(['error', ...a]), debug() {} } };
 }
@@ -112,7 +115,7 @@ const checks = {
     const sc = scope();
     const caps = await L.probeCapabilities({ scope: sc });
     assert.deepEqual(caps, { secure_context: true, cross_origin_isolated: true, jspi: true, webgpu: true, hardware_concurrency: 8,
-      adapter: { vendor: 'google', architecture: 'swiftshader', device: '', description: 'SwiftShader', is_fallback: false }, adapter_error: null });
+      adapter: { vendor: 'google', architecture: 'swiftshader', device: '', description: 'SwiftShader', is_fallback: false }, adapter_error: null, adapter_tries: 1 });
     const insecure = scope({ secure: false });
     assert.equal((await L.probeCapabilities({ scope: insecure })).adapter, null);
     assert.deepEqual(insecure.calls, [], 'an insecure page asks for no adapter');
@@ -121,6 +124,28 @@ const checks = {
     assert.equal((await L.probeCapabilities({ scope: scope({ gpu: 'null' }) })).adapter, null);
     assert.equal((await L.probeCapabilities({ scope: scope({ gpu: 'throws' }) })).adapter_error, 'device lost');
     assert.equal((await L.probeCapabilities({ scope: scope({ gpu: 'hangs' }) })).adapter_error, 'timeout');
+    // A fresh page's first call answers null; the retry gets the adapter, and the choice is JSPI.
+    const raced = scope({ answers: ['null', 'adapter'] });
+    const won = await L.probeCapabilities({ scope: raced, adapterTimeoutMs: 10 });
+    assert.deepEqual([won.adapter.description, won.adapter_error, won.adapter_tries, raced.calls.length], ['SwiftShader', null, 2, 2]);
+    assert.equal(L.chooseBuild(won).reason, 'jspi-webgpu');
+    // An answer on the first try costs no retry.
+    const quick = scope({ answers: ['adapter'] });
+    assert.deepEqual([(await L.probeCapabilities({ scope: quick, adapterTimeoutMs: 10 })).adapter_tries, quick.calls.length], [1, 1]);
+    // Two tries at most: a page with no adapter asks twice, then takes the CPU.
+    const none = scope({ answers: ['null'] });
+    const empty = await L.probeCapabilities({ scope: none, adapterTimeoutMs: 10 });
+    assert.deepEqual([empty.adapter, empty.adapter_error, empty.adapter_tries, none.calls.length], [null, null, 2, 2]);
+    assert.equal(L.chooseBuild(empty).reason, 'no-adapter');
+    // Each try waits its own bound, so the retry adds one bound at most; a throw is retried too.
+    const hung = scope({ answers: ['hangs'] });
+    const stuck = await L.probeCapabilities({ scope: hung, adapterTimeoutMs: 10 });
+    assert.deepEqual([stuck.adapter_error, stuck.adapter_tries, hung.timers], ['timeout', 2, [10, 10]]);
+    const late = scope({ answers: ['hangs', 'adapter'] });
+    const recovered = await L.probeCapabilities({ scope: late, adapterTimeoutMs: 10 });
+    assert.deepEqual([recovered.adapter !== null, recovered.adapter_tries, late.timers], [true, 2, [10, 10]]);
+    const thrown = scope({ answers: ['throws', 'adapter'] });
+    assert.deepEqual([(await L.probeCapabilities({ scope: thrown, adapterTimeoutMs: 10 })).adapter_tries, thrown.calls.length], [2, 2]);
   },
   async threads() {
     const caps = (o) => ({ cross_origin_isolated: true, hardware_concurrency: 8, ...o });

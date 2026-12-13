@@ -1011,7 +1011,7 @@ half of its mechanical fixes here; the consumer halves are one commit per repo.
   could previously make a writer-less tree read green. `test-script-copy-coverage`
   needed `ubuntu-mirror.sh` in `KNOWN_BASE_PROVIDED` for Dockerfile.android
   (inherited from the compiler base).
-* **Symptom entry:** [`docs/failure-modes.md`](failure-modes.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift).
+* **Symptom entry:** [`docs/failure-modes.md`](linux-cross-failures.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift).
 
 
 ## 2026-09-11 (night) - ASan runtime staging follows the link policy
@@ -1066,7 +1066,7 @@ half of its mechanical fixes here; the consumer halves are one commit per repo.
   pin, feeds no datasource can serve (MIGraphX, flatpak branch, JRE selector,
   the libffi wrap), platform matrices with no feed, checksums/raw SHAs,
   artifact-gated and dated pins —
-  [`docs/dependency-updates.md`](dependency-updates.md#what-is-still-not-annotated-and-why).
+  [`docs/dependency-updates.md`](dependency-fleet-and-sources.md#what-is-still-not-annotated-and-why).
 
 
 ## 2026-09-11 (later) — the local apply half can write versions.env
@@ -1099,7 +1099,7 @@ half of its mechanical fixes here; the consumer halves are one commit per repo.
   `23.1.1`, LiteRT-LM `0.17.0`, ComputeLibrary `v53.3.0`, openh264 `2.6.0`,
   flutter `3.47.3`, syft `v1.51.1`, among others. The remaining 41 tracked keys
   are documented exclusions in
-  [`docs/dependency-updates.md`](dependency-updates.md#what-is-still-not-annotated-and-why):
+  [`docs/dependency-updates.md`](dependency-fleet-and-sources.md#what-is-still-not-annotated-and-why):
   coupled `bump:hold` pairs, vendor indexes with no datasource, base/platform
   pins, untransformable tag shapes, deliberate same-major pins and checksums.
 * **Every datasource was tag-shape checked first** (`git ls-remote`), then

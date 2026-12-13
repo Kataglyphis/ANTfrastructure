@@ -124,6 +124,10 @@ jobs:
     name: clone-into-short-path (exclusion logic)
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    # The PR-state step reads its pull request, so this job alone takes pull-requests: read.
+    permissions:
+      contents: read
+      pull-requests: read
     defaults:
       run:
         shell: bash
@@ -196,10 +200,23 @@ jobs:
           fi
           echo "event=${EVENT} fetched=${FETCHED}"
 
+      # refs/pull/<n>/merge exists only while its PR is open: a run that starts after the PR merged or closed must not fetch it.
+      - name: pull request state
+        id: prstate
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .state)"
+          echo "PR #${PR_NUMBER} is ${state}"
+          echo "state=${state}" >> "${GITHUB_OUTPUT}"
+
       # The merge ref by NAME, as a consumer passing refs/pull/<n>/merge would: it lands only in FETCH_HEAD.
       - name: clone-into-short-path (refs/pull/<n>/merge by name)
         id: mergeref
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.prstate.outputs.state == 'open'
         uses: ./.github/actions/clone-into-short-path
         with:
           target: ${{ runner.temp }}/clone-mergeref
@@ -208,7 +225,7 @@ jobs:
           submodules: 'false'
 
       - name: The named merge ref is the PR head merged onto its base
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.prstate.outputs.state == 'open'
         env:
           FETCHED: ${{ steps.mergeref.outputs.fetched }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -228,6 +245,13 @@ jobs:
             exit 1
           fi
           echo "merge ref checked out at ${merge} (base ${p1}, PR head ${p2})"
+
+      - name: The by-name merge-ref check is skipped once its PR is no longer open
+        if: github.event_name == 'pull_request' && steps.prstate.outputs.state != 'open'
+        env:
+          PR_STATE: ${{ steps.prstate.outputs.state }}
+        run: |
+          echo "::notice::PR is ${PR_STATE}, so its merge ref is gone and the by-name clone and shape check are skipped"
 
       - name: clone-into-short-path (submodule excluded)
         uses: ./.github/actions/clone-into-short-path

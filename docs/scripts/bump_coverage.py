@@ -23,16 +23,6 @@ NONVERSION = re.compile(
 
 # Commit, asset and sub-dependency pins no spec writes, each with the pin it is moved with by hand.
 FOLLOWS: dict[str, str] = {
-    "ONNXRUNTIME_WINDOWS_SOURCE_COMMIT": "ONNXRUNTIME_VERSION",
-    "ORT_WEBGPU_WINDOWS_DAWN_VERSION": "ONNXRUNTIME_VERSION",
-    "ORT_DNNL_WINDOWS_VERSION": "ONNXRUNTIME_VERSION",
-    "ORT_DNNL_WINDOWS_COMMIT": "ONNXRUNTIME_VERSION",
-    "ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT": "ONNXRUNTIME_GENAI_VERSION",
-    "FLET_PYTHON_BUILD_DATE": "FLET_BUILD_VERSION",
-    "FLET_PYTHON_VERSION": "FLET_BUILD_VERSION",
-    "FLET_DART_BRIDGE_VERSION": "FLET_BUILD_VERSION",
-    "FLET_HOST_PYTHON_BUILD_DATE": "FLET_BUILD_VERSION",
-    "PLAYWRIGHT_FIREFOX_REVISION": "PY_PLAYWRIGHT_VERSION",
     "OPENCV_COMMIT": "OPENCV_VERSION",
     "OPENCV_CONTRIB_COMMIT": "OPENCV_VERSION",
     "FFMPEG_COMMIT": "FFMPEG_VERSION",
@@ -58,7 +48,6 @@ STANDALONE: dict[str, str] = {
     "ORT_OPENVINO_EP_VERSION": "the plugin's tag, coupled to OPENVINO_VERSION and the chain ORT",
     "INTEL_NPU_DRIVER_VERSION": "the release asset name carries a build id no feed reports",
     "ESP_WHO_COMMIT": "ESP-WHO tags no releases; the owner picks the commit",
-    "GENIEX_VERSION": "GenieX release tag; its four SHA256s (CPU tarball, Windows setup, LICENSE, NOTICE) move with it by hand",
 }
 
 ONE_CALL = ("renovate", "bump", "bump extra")

@@ -76,3 +76,11 @@ append_cmake_cache_linker_args() {
     _accla_args+=("-DCMAKE_ASM_COMPILER_LAUNCHER=")
   fi
 }
+
+# <src> <build> <log> [cmake args...]: configure and build, both outputs go to <log>.
+cmake_configure_build() {
+  local src="$1" build="$2" log="$3"
+  shift 3
+  if ! cmake -S "${src}" -B "${build}" "$@" > "${log}" 2>&1; then return 1; fi
+  cmake --build "${build}" >> "${log}" 2>&1
+}

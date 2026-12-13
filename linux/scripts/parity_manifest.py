@@ -4,7 +4,7 @@
 """A consumer's target x feature parity manifest, and the support matrix page rendered from it.
 
 Every cell names a test, an approved n/a or the backlog row that closes it; the page's block must be the rendering.
-docs/code-quality-tooling.md#parity-manifest-parity
+docs/readme-and-docs-gates.md#parity-manifest-parity
 """
 import argparse
 import os

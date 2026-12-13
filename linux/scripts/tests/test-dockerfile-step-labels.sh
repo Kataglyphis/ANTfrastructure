@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step-label gate: every chain RUN names its layer; see docs/code-quality-tooling.md#step-labels-dockerfile-lint
+# Step-label gate: every chain RUN names its layer; see docs/shell-and-container-gates.md#step-labels-dockerfile-lint
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh

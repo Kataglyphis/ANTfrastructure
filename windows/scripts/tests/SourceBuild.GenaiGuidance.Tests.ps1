@@ -78,6 +78,13 @@ Describe 'GenAI llguidance: wiring' {
         }
         Assert-TestScriptContains -ScriptPath $script:GenaiScript -Literal "CARGO_HOME = Join-Path `$SourceDir 'cargo-home'"
     }
+    It 'gives llguidance the lane''s Rust floor before configure, and restores the caller''s value (CON265)' {
+        $text = $ast.Extent.Text
+        Assert-Match '\$genaiRustFloor = Get-WindowsTargetRustFlags -Arch \$genaiTargetArch' $text 'the floor comes from the lane''s arch, never a literal'
+        Assert-Match 'if \(\$genaiRustFloor\) \{ \[Environment\]::SetEnvironmentVariable\(\$genaiRustFlagsVar, \$genaiRustFloor\) \}' $text 'the floor is written only when the lane has one'
+        Assert-True ($text.IndexOf('$genaiRustFloor = Get-WindowsTargetRustFlags') -lt $text.IndexOf('Invoke-CmakeConfigure -SourceDir $SourceDir -BuildDir $genaiBuildDir')) 'the floor is set before configure'
+        Assert-Match '\[Environment\]::SetEnvironmentVariable\(\$genaiRustFlagsVar, \$genaiRustFlagsBefore\)' $text 'the caller''s value comes back'
+    }
     It 'removes llguidance from the install before the gate reads it' {
         Assert-Match "-Filter 'llguidance\*' -File \| Remove-Item -Force" "$(Get-ScriptFunctionDefinition -ScriptPath $script:GenaiScript -FunctionName 'Install-GenaiBuiltArtifacts')"
     }

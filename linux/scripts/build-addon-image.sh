@@ -18,12 +18,12 @@ usage() {
   cat <<'USAGE'
 Usage: build-addon-image.sh [options]
 
-Builds linux/Dockerfile.<addon> for each arch from that arch's child of the published
+Builds the add-on's Dockerfile (linux/Dockerfile.<addon>, android: linux/Dockerfile.android-addon) for each arch from that arch's child of the published
 :latest index, pinned by digest, runs its <addon>-smoke gate, and tags :latest-<addon>-<arch>.
 
 Options:
-  --addon NAME      slim (default) or esp
-  --arches LIST     Comma-separated arches (default: CROSS_DEFAULT_ARCHES; amd64,arm64 for esp)
+  --addon NAME      slim (default), esp or android
+  --arches LIST     Comma-separated arches (default: CROSS_DEFAULT_ARCHES; amd64,arm64 for esp, amd64 for android)
   --source REF      The index to derive from (default: IMAGE_REGISTRY_PREFIX:latest)
   --push            Push every arch, then the :latest-<addon> index
   --dry-run         Print the plan only
@@ -31,11 +31,20 @@ Options:
 USAGE
 }
 
-# esp-rs publishes Linux builds for amd64 and arm64 only.
+# esp-rs publishes Linux builds for amd64 and arm64 only; the Android SDK and NDK run on linux-x86_64 only.
 addon_default_arches() {
   case "${ADDON_NAME}" in
     esp) printf 'amd64,arm64' ;;
+    android) printf 'amd64' ;;
     *) printf '%s' "${CROSS_DEFAULT_ARCHES}" ;;
+  esac
+}
+
+# linux/Dockerfile.android is the chain's Android stage (cross-android-<arch>), so the add-on is named apart.
+addon_dockerfile() {
+  case "${ADDON_NAME}" in
+    android) printf 'linux/Dockerfile.android-addon' ;;
+    *) printf 'linux/Dockerfile.%s' "${ADDON_NAME}" ;;
   esac
 }
 
@@ -51,13 +60,19 @@ for m in json.load(sys.stdin).get("manifests", []):
 }
 
 addon_build_arch() {
-  local index_pin="$1" arch="$2" child parent
+  local index_pin="$1" arch="$2" child parent artifact
   local -a args=()
   child="$(addon_child_ref "${index_pin}" "${arch}")"
   [ -n "${child}" ] || { warn "[${ADDON_NAME}] ${index_pin} has no linux/${arch} child"; return 1; }
   parent="${index_pin%@*}@${child}"
   append_common_build_args args "${arch}"
-  args+=(--platform "linux/${arch}" -f "linux/Dockerfile.${ADDON_NAME}" --build-arg "SOURCE_IMAGE=${parent}")
+  args+=(--platform "linux/${arch}" -f "$(addon_dockerfile)" --build-arg "SOURCE_IMAGE=${parent}")
+  if [ "${ADDON_NAME}" = android ]; then
+    # The chain's artifact carries the SDK and the prebuilt libraries; :latest no longer does. Pinned like the source.
+    artifact="$(registry_pin_ref "${NERDCTL_BIN}" "$(cross_android_tag "${arch}")")" \
+      || { warn "[android] cannot pin $(cross_android_tag "${arch}"): the chain's android stage must have pushed it"; return 1; }
+    args+=(--build-arg "ARTIFACT_IMAGE=${artifact}")
+  fi
   log "[${ADDON_NAME}] ${arch}: from ${parent}"
   run_nerdctl_build "${NERDCTL_BIN}" "${args[@]}" --target "${ADDON_NAME}-smoke" . || return 1
   ancestry_label_args args "${parent}" wrapper "${CROSS_RUN_ID}"
@@ -90,14 +105,14 @@ addon_publish() {
     run "${NERDCTL_BIN}" manifest push --purge "$(addon_image_tag "${ADDON_NAME}")"
 }
 
-# esp-rs builds for amd64 and arm64; another arch would fail inside the install step.
+# esp-rs builds for amd64 and arm64; another arch would fail inside the install step. The Android stack is amd64 alone.
 addon_check_arches() {
   local arch
-  [ "${ADDON_NAME}" = esp ] || return 0
   for arch in "${ADDON_ARCH_LIST[@]}"; do
-    case "${arch}" in
-      amd64|arm64) ;;
-      *) err "[esp] esp-rs publishes no Linux build for ${arch}" ;;
+    case "${ADDON_NAME}:${arch}" in
+      esp:amd64|esp:arm64|android:amd64) ;;
+      esp:*) err "[esp] esp-rs publishes no Linux build for ${arch}" ;;
+      android:*) err "[android] the Android SDK and NDK run on linux-x86_64 only, not ${arch}" ;;
     esac
   done
 }
@@ -115,8 +130,8 @@ addon_parse_args() {
     esac
   done
   case "${ADDON_NAME}" in
-    slim|esp) ;;
-    *) err "unknown add-on: ${ADDON_NAME} (slim or esp)" ;;
+    slim|esp|android) ;;
+    *) err "unknown add-on: ${ADDON_NAME} (slim, esp or android)" ;;
   esac
   ADDON_ARCHES="$(normalize_target_arches "${ADDON_ARCHES:-$(addon_default_arches)}")"
   IFS=',' read -r -a ADDON_ARCH_LIST <<< "${ADDON_ARCHES}"

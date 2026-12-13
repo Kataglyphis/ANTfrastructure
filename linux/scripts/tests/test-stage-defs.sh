@@ -156,14 +156,14 @@ _args=()
 ORT_WEB_REQUIRED=1 cross_stage_build_args _args compiler
 t_assert_rc 1 grep -F -q ORT_WEB_REQUIRED <<<"${_args[*]}"
 
-# riscv64 is the only arch the Flutter engine stage runs on; media on riscv64 sits on it.
+# riscv64 is the only arch the Flutter engine stage runs on; media on riscv64 sits on sdk, beside it.
 t_case "flutter is a riscv64-only stage: its tag resolves there and is refused on amd64 and arm64"
 t_assert_eq "example.io/repo:cross-flutter-riscv64" "$(cross_stage_tag flutter riscv64)"
 t_assert_fails cross_stage_tag flutter amd64
 t_assert_fails cross_stage_tag flutter arm64
 
-t_case "riscv64 media sits on flutter; amd64 and arm64 media keep sdk"
-t_assert_eq "sdk sdk flutter" "$(cross_stage_parent media amd64) $(cross_stage_parent media arm64) $(cross_stage_parent media riscv64)"
+t_case "media keeps sdk as its parent on every arch, riscv64 included"
+t_assert_eq "sdk sdk sdk" "$(cross_stage_parent media amd64) $(cross_stage_parent media arm64) $(cross_stage_parent media riscv64)"
 
 t_case "cross_stage_applicable_arches keeps riscv64 for flutter and every arch for sdk"
 t_assert_eq "riscv64" "$(cross_stage_applicable_arches flutter amd64,arm64,riscv64)"

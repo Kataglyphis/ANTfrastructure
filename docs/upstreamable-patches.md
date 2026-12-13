@@ -693,7 +693,7 @@ gst-validate is not initialized, so every plain GStreamer process blacklists the
 (`gst-inspect-1.0 -b`). The gapplication plugin returns TRUE in the same situation. Returning
 TRUE there too registers nothing in the core registry, and under gst-validate, which has its
 own registry, nothing changes: the override still writes its frames (measured both ways,
-[`failure-modes.md`](failure-modes.md#the-core-registry-blacklists-libgstvalidatessimso)).
+[`failure-modes.md`](linux-cross-failures.md#the-core-registry-blacklists-libgstvalidatessimso)).
 
 **Why it is a good contribution.** One line, every installed devtools build shows the
 blacklist entry, and it matches a sibling plugin.

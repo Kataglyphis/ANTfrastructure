@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cpython-dev-packages.sh: one module-to-package table, read by both consumers. See docs/failure-modes.md#a-from-source-cpython-silently-drops-an-extension-module
+# cpython-dev-packages.sh: one module-to-package table, read by both consumers. See docs/linux-cross-failures.md#a-from-source-cpython-silently-drops-an-extension-module
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

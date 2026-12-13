@@ -109,6 +109,23 @@ _llvm_cross_superset_cmake_args _ss /w/host-gcc /w/host-g++ "" /opt/native
 t_assert_contains "${_ss[*]}" \
   "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DCMAKE_C_COMPILER=/w/host-gcc;-DCMAKE_CXX_COMPILER=/w/host-g++;-DCMAKE_ASM_COMPILER=/w/host-gcc -DCLANG_TABLEGEN"
 
+# FindLibXml2 skips its search for a pre-set LIBXML2_LIBRARY, so the pin decides the lldb link.
+_LX_ROOT="${_FIX}/lxroot"
+mkdir -p "${_LX_ROOT}/usr/lib/aarch64-linux-gnu" "${_LX_ROOT}/usr/include/libxml2"
+: > "${_LX_ROOT}/usr/lib/aarch64-linux-gnu/libxml2.so"
+
+t_case "the libxml2 pin names the target triplet's library and headers"
+# Own subshell and die: a wrong path must read as a FAIL, not abort the suite.
+_lx_pin="$( die() { printf 'DIE\n'; exit 3; }; CMAKE_SYSROOT="${_LX_ROOT}"; _lx=(); _llvm_cross_libxml2_cmake_args _lx aarch64-linux-gnu && printf '%s\n' "${_lx[@]}" )" || true
+t_assert_eq "-DLIBXML2_LIBRARY=${_LX_ROOT}/usr/lib/aarch64-linux-gnu/libxml2.so
+-DLIBXML2_INCLUDE_DIR=${_LX_ROOT}/usr/include/libxml2" "${_lx_pin}"
+
+t_case "a missing target libxml2 refuses; it never falls back to the host copy"
+_lx_rc=0
+_lx_out="$( die() { printf 'DIE\n'; exit 3; }; _lx=(); CMAKE_SYSROOT="${_FIX}/empty"; _llvm_cross_libxml2_cmake_args _lx aarch64-linux-gnu; printf 'ARGS=%s\n' "${#_lx[@]}" )" || _lx_rc=$?
+t_assert_eq "3" "${_lx_rc}"
+t_assert_eq "DIE" "${_lx_out}"
+
 # The configure argv, captured by a stub cmake.
 _CMAKE_ARGV=""
 cmake() { _CMAKE_ARGV="$*"; }
@@ -264,5 +281,10 @@ for _fn in _llvm_cross_cmake_configure _llvm_cross_setup_and_build; do
 done
 t_assert_eq "" "${_unguarded}" \
   "each of these is a build cycle: the cross env exports nothing when the target IS the build host"
+
+t_case "the cross setup passes the libxml2 pin into the superset argv"
+_setup_body="$(_scan_fn _llvm_cross_setup_and_build)"
+t_assert_eq "1" "$(printf '%s\n' "${_setup_body}" | grep -c -F '_llvm_cross_libxml2_cmake_args superset_args')" \
+  "without this call an arm64 link can take the build host's x86-64 libxml2"
 
 t_summary

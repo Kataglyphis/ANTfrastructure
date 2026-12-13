@@ -4,8 +4,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../core/common.sh"
 media_common_init "${SCRIPT_DIR}"
+source "${SCRIPT_DIR}/acl-commit.sh"
 
 ACL_VERSION="${ACL_VERSION:?build-arm-compute-library.sh: ACL_VERSION unset}"
+ACL_COMMIT="${ACL_COMMIT:?build-arm-compute-library.sh: ACL_COMMIT unset}"
 ACL_REPO="${ACL_REPO:-https://github.com/ARM-software/ComputeLibrary.git}"
 ACL_SRC_DIR="${ACL_SRC_DIR:-/tmp/acl-src}"
 ACL_INSTALL_DIR="${ACL_INSTALL_DIR:-/opt/acl}"
@@ -14,7 +16,8 @@ ACL_BUILD_DIR="${ACL_BUILD_DIR:-${ACL_SRC_DIR}/build}"
 ARCH="${TARGET_ARCH:-${TARGETARCH:-$(uname -m)}}"
 
 clone_acl() {
-  retry 3 10 "ACL git clone" clone_or_update_repo "${ACL_REPO}" "${ACL_SRC_DIR}" "${ACL_VERSION}"
+  acl_clone_pinned "${ACL_REPO}" "${ACL_SRC_DIR}" "${ACL_VERSION}" "${ACL_COMMIT}" \
+    || die "ACL checkout failed or is not ACL_COMMIT ${ACL_COMMIT}: bump ACL_VERSION and ACL_COMMIT together"
 }
 
 _acl_install_artifacts() {

@@ -185,6 +185,7 @@ run_runtime_stage() {
   _chain_disk_watch_stop
   [ "${_rt_rc}" -ne 0 ] || _chain_slim_image || _rt_rc=$?
   [ "${_rt_rc}" -ne 0 ] || _chain_esp_image || _rt_rc=$?
+  [ "${_rt_rc}" -ne 0 ] || _chain_android_image || _rt_rc=$?
   return "${_rt_rc}"
 }
 
@@ -204,6 +205,7 @@ _chain_addon_image() {
 
 _chain_slim_image() { _chain_addon_image slim CROSS_SLIM_IMAGE --arches "${TARGET_ARCHES}"; }
 _chain_esp_image() { _chain_addon_image esp CROSS_ESP_IMAGE; }
+_chain_android_image() { _chain_addon_image android CROSS_ANDROID_IMAGE; }
 
 # Defined once: bash functions are global, so redefining one in the stage loop races live workers.
 _cross_per_arch_build() {
@@ -476,7 +478,7 @@ _chain_stage_disk_guard() {
   local bc_dir="${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}"
   local protected="" victim free_gb
 
-  # Aim at what the next stage needs, not a fixed floor. docs/failure-modes.md#the-disk-guard-aims-at-the-wrong-number
+  # Aim at what the next stage needs, not a fixed floor. docs/linux-cross-failures.md#the-disk-guard-aims-at-the-wrong-number
   if _chain_runtime_lane_is_next "${completed_stage}"; then
     _rt_need="$(_chain_runtime_lane_need_gb 2>/dev/null || true)"
     case "${_rt_need}" in

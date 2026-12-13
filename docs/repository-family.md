@@ -45,7 +45,7 @@ scenes live outside the code on purpose: [`data-repositories.md`](data-repositor
 Every repository but the profile page has all of them, data repositories included. Its `AGENTS.md`
 keeps the template's six numbered sections, and its lint lane runs `agents-drift`. The gate fails a
 missing or reordered section. It also fails a workflow or package the file does not name
-([§ Agents drift](code-quality-tooling.md#agents-drift-agents-drift)). The README's documentation
+([§ Agents drift](readme-and-docs-gates.md#agents-drift-agents-drift)). The README's documentation
 table links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md`. The profile page has a README and a short
 `AGENTS.md` only.
 
@@ -58,9 +58,9 @@ read on; everything else has a page of its own. In this order:
    `scripts/make_repo_logos.py`), the name, and the tagline in one line.
 2. **Badges:** the CI lanes first; dependency, social and donate badges after them, in the same block.
    Every workflow but a `workflow_call`-only one has its badge, which the opt-in `readme-badges` gate
-   checks ([`code-quality-tooling.md` § README badges](code-quality-tooling.md#readme-badges-readme-badges)).
+   checks ([`code-quality-tooling.md` § README badges](readme-and-docs-gates.md#readme-badges-readme-badges)).
    The block between the `readme-badges` markers is generated: run `readme_badge_table.py --root . --write`
-   ([§ README badge table](code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
+   ([§ README badge table](readme-and-docs-gates.md#readme-badge-table-readme_badge_tablepy)).
 3. **One paragraph:** what it does and for whom.
 4. **Highlights:** at most six bullets of one line each.
 5. **Quick start:** clone, then the one command that builds or runs it. A screen at most.
@@ -72,10 +72,10 @@ generated block between the `readme-badges` markers is one line. A
 line that is only a link is exempt from the words and the width. The `readme-length` gate checks all
 three, in the hub's preflight and in every consumer's lint gates. A README already over the words or
 the width has census rows that may only fall
-([`code-quality-tooling.md` § README length](code-quality-tooling.md#readme-length-readme-length)).
+([`code-quality-tooling.md` § README length](readme-and-docs-gates.md#readme-length-readme-length)).
 The same gate checks the shape: six highlights, one paragraph, the template's four sections. A
 repository over them has a row in the hub's `readme-structure.census` that may only fall
-([§ README length](code-quality-tooling.md#readme-length-readme-length)).
+([§ README length](readme-and-docs-gates.md#readme-length-readme-length)).
 [`README.md.template`](../shared/templates/README.md.template) is that shape, ready to copy.
 
 What leaves the README:

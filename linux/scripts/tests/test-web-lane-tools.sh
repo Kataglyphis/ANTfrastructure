@@ -43,27 +43,29 @@ _assert_native() {  # <out> <rc>: wasm-pack was compiled natively, into a scratc
 }
 
 # 1. The key
-t_case "the key is deterministic, and every one of its eight fields changes it"
+t_case "the key is deterministic, and every one of its nine fields changes it"
 _out="$(_wlt '
-  k() { wlt_key "$(wlt_key_text "${1:-wasm-pack}" "${2:-0.15.0}" "${3:-riscv64gc-unknown-linux-gnu}" "${4:-1.98.1}" "${5--C x}")"; }
+  k() { wlt_key "$(wlt_key_text "${1:-wasm-pack}" "${2:-0.15.0}" "${3:-riscv64gc-unknown-linux-gnu}" "${4:-1.98.1}" "${5--C x}" "${6-${WLT_RUSTC_WRAPPER_KEY}}")"; }
   base="$(k)"; [ "$(k)" = "${base}" ] && echo SAME
-  for v in "tool=frb" "version=0.14.0" "target=aarch64-unknown-linux-gnu" "rustc=1.98.0" "rustflags="; do
+  for v in "tool=frb" "version=0.14.0" "target=aarch64-unknown-linux-gnu" "rustc=1.98.0" "rustflags=" "rustc_wrapper="; do
     case "${v}" in
       tool=*) o="$(k frb)" ;; version=*) o="$(k "" 0.14.0)" ;; target=*) o="$(k "" "" aarch64-unknown-linux-gnu)" ;;
       rustc=*) o="$(k "" "" "" 1.98.0)" ;; rustflags=*) o="$(k "" "" "" "" "")" ;;
+      rustc_wrapper=*) o="$(k "" "" "" "" "-C x" "")" ;;
     esac
     [ "${o}" != "${base}" ] && echo "KEYED ${v%%=*}"
   done
-  [ "$(WLT_KEY_SCHEMA=2; k)" != "${base}" ] && echo "KEYED schema"
+  [ "$(WLT_KEY_SCHEMA=3; k)" != "${base}" ] && echo "KEYED schema"
   [ "$(WLT_C_ENV_KEY=x; k)" != "${base}" ] && echo "KEYED c_env"
+  [ "$(WLT_RUSTC_WRAPPER_KEY=x; k)" != "${base}" ] && echo "KEYED rustc_wrapper_const"
   [ "$(WLT_CARGO_ARGS=--frozen; k)" != "${base}" ] && echo "KEYED cargo_args"
-  printf "%s\n" "$(wlt_key_text a b c d e)" | wc -l | tr -d " "')"
+  printf "%s\n" "$(wlt_key_text a b c d e f)" | wc -l | tr -d " "')"
 t_assert_contains "${_out}" "SAME"
 
-for _f in tool version target rustc rustflags schema c_env cargo_args; do
+for _f in tool version target rustc rustflags rustc_wrapper rustc_wrapper_const schema c_env cargo_args; do
   t_assert_contains "${_out}" "KEYED ${_f}" "a field outside the key lets two different builds share one cache entry"
 done
-t_assert_contains "${_out}" $'\n8\nrc=0' "the manifest's first eight lines ARE the key text"
+t_assert_contains "${_out}" $'\n9\nrc=0' "the manifest's first nine lines ARE the key text"
 
 t_case "WLT_C_ENV_KEY is exactly what wlt_c_env does"
 _out="$(_wlt 'ZSTD_SYS_USE_PKG_CONFIG=1; export ZSTD_SYS_USE_PKG_CONFIG; wlt_c_env
@@ -124,7 +126,7 @@ else
 fi
 
 # 4. The cache, seeded as a previous native build stores a healthy wasm-pack entry
-_SEED='k="$(wlt_key_text wasm-pack 0.15.0 riscv64gc-unknown-linux-gnu 1.98.1 "")"
+_SEED='k="$(wlt_key_text wasm-pack 0.15.0 riscv64gc-unknown-linux-gnu 1.98.1 "" "")"
   e="$(wlt_cache_entry "${k}")"
   wlt_fx_bin "${SB}/seed" wasm-pack 0.15.0 >/dev/null
   wlt_cache_store wasm-pack "${e}" "${k}" "${SB}/seed" native:riscv64 >/dev/null'
@@ -341,14 +343,14 @@ _out="$(_produce 'export WEB_LANE_TOOLS_CROSS_ARCHES=riscv64,x86')"
 t_assert_contains "${_out}" "ERROR: WEB_LANE_TOOLS_CROSS_ARCHES="
 t_assert_contains "${_out}" "rc=1"
 
-t_case "the cross build: the pinned argv, a scratch target dir, no wrapper, vendored C, RVV"
+t_case "the cross build: the pinned argv, a scratch target dir, the sccache wrapper, vendored C, RVV"
 _out="$(_produce '')"
 t_assert_contains "${_out}" "--target riscv64gc-unknown-linux-gnu wasm-pack --version 0.15.0"
 t_assert_contains "${_out}" "CARGO install --locked --root "
 t_assert_contains "${_out}" "--target riscv64gc-unknown-linux-gnu flutter_rust_bridge_codegen --version 2.13.0"
 t_assert_eq 0 "$(_count "${_out}" 'target_dir=/opt/cargo-target')" "cross-env.sh's default would land ~390 MB in the stage"
 t_assert_eq 0 "$(_count "${_out}" 'target_dir=unset')"
-t_assert_contains "${_out}" "bzip2=1 lzma=1 zstd=unset wrapper=[] rustflags=[-C target-feature=+v,+zvl128b]"
+t_assert_contains "${_out}" "bzip2=1 lzma=1 zstd=unset wrapper=[/usr/bin/sccache] rustflags=[-C target-feature=+v,+zvl128b]"
 t_assert_eq 2 "$(_count "${_out}" '^status=ok')"
 t_assert_eq 2 "$(_count "${_out}" '^built_by=cross:amd64')"
 t_assert_eq 1 "$(_count "${_out}" '^wasm-pack$')" "the binary is emitted beside its manifest"
@@ -369,6 +371,11 @@ _out="$(_wlt 'wlt_fx_core "${SB}/core"; WLT_CORE_DIR="${SB}/core"; ( wlt_produce
 t_assert_contains "${_out}" "installed from the cross-built artifact"
 t_assert_contains "${_out}" "rc=0"
 
+t_case "the producer's key names the wrapper it compiled through, and its stats reach the step log"
+_out="$(_produce '')"
+t_assert_contains "${_out}" "rustc_wrapper=sccache" "the consumer computes the same constant, so the key must carry it"
+t_assert_contains "${_out}" "STATS-DUMPED" "stats go to the step log, which a clipped run keeps"
+
 t_case "the producer's own cache: a second run compiles nothing"
 _out="$(_produce '( wlt_produce "${SB}/out" ) >/dev/null; rm -rf "${SB}/out"')"
 t_assert_eq 2 "$(_count "${_out}" 'cache HIT')"
@@ -379,6 +386,8 @@ for _c in "FAKE_CARGO_RC=101|cargo install exited 101: error: could not compile 
           "FAKE_BUILD_FACTS=\"glibc=2.44\"|max GLIBC (2.44 vs <= 2.43)" \
           "FAKE_CROSS_ENV_RC=1|setup_linux_cross_env failed: no cross toolchain for riscv64" \
           "FAKE_CROSS_RUSTFLAGS=\"-C target-feature=+v\"|RUSTFLAGS drift (-C target-feature=+v vs -C target-feature=+v,+zvl128b)" \
+          "FAKE_SCCACHE_RC=1|setup_sccache failed" \
+          "FAKE_SCCACHE_WRAPPER=|no sccache wrapper: setup_sccache exported no RUSTC_WRAPPER" \
           "WASM_PACK_VERSION=|no wasm-pack version build-arg reached the android stage"; do
   t_case "the producer records status=failed, never fails android: ${_c%%|*}"
   _out="$(_produce "export ${_c%%|*}")"
@@ -415,23 +424,26 @@ done
 # 8. The closure: android mounts exactly what the producer loads
 _stage() { awk -v s="$2" '$0 ~ "^FROM .* AS " s "$" {p=1; next} p && /^FROM / {exit} p' "$1"; }
 _producer="$(_stage "${DF_ANDROID}" web-lane-tools)"
-_mounted="$(printf '%s\n' "${_producer}" | grep -o 'source=linux/scripts/01-core/[a-z-]*\.sh,target=/tmp/wlt/01-core/[a-z-]*\.sh' \
+_mounted="$(printf '%s\n' "${_producer}" | grep -o 'source=linux/scripts/01-core/[a-z0-9.-]*,target=/tmp/wlt/01-core/[a-z0-9.-]*' \
   | sed 's#.*/##' | LC_ALL=C sort | tr '\n' ' ')"
-_traced() {  # every file cross-env.sh reaches through its own-directory source lines
-  local -a todo=(cross-env.sh) seen=()
+_traced() {  # the unguarded source lines, transitively, from the files the producer loads by name
+  local -a todo=(cross-env.sh common.sh compiler-cache.sh) seen=()
   local f n
   while [ "${#todo[@]}" -gt 0 ]; do
     f="${todo[0]}"; todo=("${todo[@]:1}")
     case " ${seen[*]} " in *" ${f} "*) continue ;; esac
     seen+=("${f}")
-    for n in $(grep -oE '_DIR\}/[a-z-]+\.sh' "${SCRIPTS}/01-core/${f}" | sed 's#.*/##'); do todo+=("${n}"); done
+    for n in $(grep -oE '^source "\$\{_[A-Z_]*DIR\}/[a-z0-9.-]+"' "${SCRIPTS}/01-core/${f}" | sed 's#.*/##; s#"$##'); do todo+=("${n}"); done
   done
   printf '%s\n' "${seen[@]}" | LC_ALL=C sort | tr '\n' ' '
 }
 
-t_case "Dockerfile.android mounts exactly cross-env.sh's closure, which is WLT_CORE_FILES"
-t_assert_eq "$(_traced)" "${_mounted}" "a file cross-env.sh sources but android does not mount resolves to the stale copy"
-t_assert_eq "$(_traced)" "$(bash -c 'source "$1"; printf "%s\n" ${WLT_CORE_FILES}' _ "${LIB}" | LC_ALL=C sort | tr '\n' ' ')"
+_declared="$(bash -c 'source "$1"; printf "%s\n" ${WLT_CORE_FILES}' _ "${LIB}" | LC_ALL=C sort | tr '\n' ' ')"
+t_case "Dockerfile.android mounts exactly WLT_CORE_FILES"
+t_assert_eq "${_declared}" "${_mounted}" "a declared file android does not mount is missing from the producer's 01-core"
+t_case "every file the producer's source closure reaches is declared"
+_missing="$(comm -23 <(_traced | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort) <(printf '%s\n' "${_declared}" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort) | tr '\n' ' ')"
+t_assert_eq "" "${_missing}" "a sourced file missing from WLT_CORE_FILES resolves to android-sdk's stale copy or fails late"
 t_assert_contains "${_producer}" "target=/tmp/wlt/06-packaging/web-lane-tools.sh" "so ../01-core is the mounted copy"
 
 t_case "the producer runs before the GCC swap, and its output lands after it"
@@ -444,6 +456,12 @@ t_assert_eq "COPY --link --from=web-lane-tools /opt/web-lane-tools /opt/web-lane
 t_assert_eq 1 "$(grep -c 'bash /opt/scripts/packaging/swap-native-gcc.sh' "${DF_ANDROID}")" "the swap runs once"
 t_assert_contains "${_final}" "bash /opt/scripts/packaging/swap-native-gcc.sh" "and it runs in final"
 t_assert_contains "${_producer}" "id=cargo-registry-web-lane-tools-\${TARGET_ARCH},sharing=locked"
+t_case "the producer's RUN mounts the compile caches and the S3 secret, and drains before it ends"
+t_assert_contains "${_producer}" "--mount=type=cache,target=/var/cache/sccache,id=sccache-\${TARGETARCH}" "its cargo compiles go through sccache"
+t_assert_contains "${_producer}" "--mount=type=cache,target=/var/cache/ccache,id=ccache-\${TARGETARCH}" "AGENTS.md: a RUN that compiles carries both cache mounts"
+t_assert_contains "${_producer}" "--mount=type=secret,id=sccache_s3,required=false" "the S3 level arrives only through the secret"
+t_assert_contains "${_producer}" "bash /tmp/wlt/01-core/sccache-s3-level.sh drain" "a compile not yet uploaded is lost when the RUN ends"
+t_assert_contains "${_producer}" "ARG TARGETARCH" "the cache ids need the builder's arch"
 for _pin in WASM_PACK_VERSION FLUTTER_RUST_BRIDGE_VERSION; do
   t_assert_eq "$(grep -m1 -e "^ARG ${_pin}=" "${DF_PACKAGE}")" "$(printf '%s\n' "${_producer}" | grep -m1 -e "^ARG ${_pin}=")" \
     "a manual build's producer and consumer default to the same pin, or every key mismatches"
@@ -479,5 +497,50 @@ t_assert_ok test "$(printf '%s\n' "${_off}" | sed -n 's/^ARGS=//p')" -gt 100
 t_assert_eq 0 "$(_count "${_off}" WEB_LANE)" "unset, the Dockerfile default decides and no key moves"
 t_assert_eq 0 "$(grep -c '^WEB_LANE_TOOLS_' "${SCRIPTS}/01-core/versions.env")" \
   "once versions.env carries them, delete the lib-orchestrator.sh line"
+
+t_case "the cross env the Rust builds get is the real toolchain: real binaries in CC and CXX, the cache wrapper apart"
+# Not covered: the chain's /opt GCC, a cold compile through sccache, and cargo reading the variables.
+_wlt_cross_probe() {  # <sandbox>: the producer's loader and cross env on the real 01-core, with ELF stand-ins for GCC
+  local sb="$1" tool
+  mkdir -p "${sb}/gcc/bin" "${sb}/bin" "${sb}/home" "${sb}/tmp"
+  for tool in gcc g++ ar as ld nm ranlib strip objcopy; do cp /bin/true "${sb}/gcc/bin/riscv64-linux-gnu-${tool}"; done
+  cp /bin/true "${sb}/gcc/bin/gcc"; cp /bin/true "${sb}/gcc/bin/g++"
+  cat > "${sb}/bin/sccache" <<'STUB'
+#!/bin/sh
+echo "$*" >> "$SB/sccache-calls.log"
+exit 0
+STUB
+  chmod +x "${sb}/bin/sccache"
+  # The chain's GCC lives under /opt; the stand-ins take its place once the closure has loaded.
+  cat > "${sb}/probe.sh" <<'PROBE'
+set -euo pipefail
+source "${PLATFORM}"; source "${LIB}"
+_wlt_load_core "${CORE}" || exit 1
+gcc_toolchain_bindir() { printf '%s' "${SB}/gcc/bin"; }
+_wlt_cross_env riscv64 || { echo "CROSS-ENV-FAILED ${_WLT_WHY:-}"; exit 1; }
+echo "CROSS-ENV-OK"
+echo "WRAP ${RUSTC_WRAPPER:-}"
+env | sed -n 's/^\(CC\|CXX\|CC_[A-Za-z0-9_]*\|CXX_[A-Za-z0-9_]*\|HOST_CC\|HOST_CXX\|CARGO_TARGET_[A-Z0-9_]*_LINKER\)=/VAR \1 /p'
+PROBE
+  env -i PATH="${sb}/bin:/usr/bin:/bin" HOME="${sb}/home" TMPDIR="${sb}/tmp" SB="${sb}" \
+    SCCACHE_DISABLE=1 SCCACHE_SERVER_UDS="${sb}/sccache.sock" SCCACHE_DIR="${sb}/sccache" CCACHE_DIR="${sb}/ccache" \
+    BUILD_MODE=cross TARGET_ARCH=riscv64 GCC_VERSION=16.2.0 CROSS_BIN_DIR="${sb}/cross-bin" \
+    PLATFORM="${SCRIPTS}/01-core/platform.sh" LIB="${LIB}" CORE="${SCRIPTS}/01-core" \
+    bash "${sb}/probe.sh" 2>&1
+}
+_sb="$(mktemp -d "${_SB_ROOT}/cc.XXXXXX")"
+_probe="$(_wlt_cross_probe "${_sb}")"
+t_assert_contains "${_probe}" "CROSS-ENV-OK" "the producer's loader and cross env pass on the real closure"
+_vars="$(printf '%s\n' "${_probe}" | sed -n 's/^VAR //p')"
+t_assert_eq "${_sb}/gcc/bin/riscv64-linux-gnu-gcc" "$(printf '%s\n' "${_vars}" | sed -n 's/^CC //p')" "CC is the toolchain's gcc, not a shim or a prefixed command"
+t_assert_eq "${_sb}/gcc/bin/riscv64-linux-gnu-g++" "$(printf '%s\n' "${_vars}" | sed -n 's/^CXX //p')" "CXX is the toolchain's g++, not a shim or a prefixed command"
+t_assert_ok test "$(printf '%s\n' "${_vars}" | grep -c .)" -ge 5
+_bad=""
+while IFS= read -r _line; do
+  if [ ! -x "${_line#* }" ] || ! t_is_elf "${_line#* }"; then _bad="${_bad} ${_line%% *}"; fi
+done <<< "${_vars}"
+t_assert_eq "" "${_bad}" "every compiler variable names a real binary, not a script or a prefixed command"
+t_assert_contains "$(printf '%s\n' "${_probe}" | sed -n 's/^WRAP //p')" "sccache-launcher.sh" "the cache wrapper rides RUSTC_WRAPPER, the cargo side only"
+t_assert_eq 0 "$(cat "${_sb}/sccache-calls.log" 2>/dev/null | grep -c -e start-server || true)" "the probe starts no sccache server"
 
 t_summary

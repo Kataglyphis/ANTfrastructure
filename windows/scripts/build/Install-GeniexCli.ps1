@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # Fetches the pinned GenieX Windows ARM64 setup and its notices, checks each SHA-256, installs the CLI silently and copies LICENSE and NOTICE beside it (CON301). The setup is an arm64 binary: it runs on an arm64 Windows device, not in an amd64 container.
 param(
-    [string]$PinsPath = (Join-Path $PSScriptRoot '..\..\..\linux\scripts\01-core\tool-pins.env'),
+    [string]$PinsPath = (Join-Path $PSScriptRoot '..\..\..\linux\scripts\01-core\versions.env'),
     [string]$Destination = 'C:\geniex',
     [string]$TempDir = [IO.Path]::GetTempPath()
 )

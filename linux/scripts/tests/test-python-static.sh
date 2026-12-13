@@ -6,7 +6,7 @@ source "${TESTS_DIR}/test-harness.sh"
 source "${TESTS_DIR}/git-fixture-env.sh"
 SCRIPTS_DIR="$(cd "${TESTS_DIR}/.." && pwd)"
 WORK="$(mktemp -d)" || exit 1
-HUB="$(t_gate_tree python-static.sh 01-core/load-versions-env.sh 01-core/lint-root.sh)" || exit 1
+HUB="$(t_gate_tree python-static.sh 01-core/load-versions-env.sh 01-core/lint-root.sh 01-core/pinned-python.sh 01-core/versions.env)" || exit 1
 trap 'rm -rf -- "$WORK" "$HUB"' EXIT
 TARGET="$WORK/caller"
 STUBS="$WORK/stubs"
@@ -14,6 +14,8 @@ CALLS="$WORK/calls"
 # The stubs report the pinned versions, so a tool bump does not strand the fixture on a stale literal.
 PIN_RUFF="$(sed -n 's/^RUFF_VERSION=//p' "$SCRIPTS_DIR/01-core/tool-pins.env")"
 PIN_TY="$(sed -n 's/^TY_VERSION=//p' "$SCRIPTS_DIR/01-core/tool-pins.env")"
+PIN_PY="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' "$SCRIPTS_DIR/01-core/versions.env")"
+export PIN_PY
 
 new_fixture() {
   mkdir -p "$HUB/quality" "$TARGET/src" "$TARGET/other" "$STUBS" || return 1
@@ -31,7 +33,7 @@ new_fixture() {
 #!/usr/bin/env bash
 printf 'uv %s\n' "$*" >> "$STUB_CALLS"
 if [[ "${STUB_SETUP_FAIL:-}" == 1 ]]; then echo 'sync failed' >&2; exit 7; fi
-[[ "$1" == sync && "$2" == --project && "$4" == --locked && "$5" == --python && "$6" == 3.14 ]] || exit 8
+[[ "$1" == sync && "$2" == --project && "$4" == --locked && "$5" == --python && "$6" == "${PIN_PY:?}" ]] || exit 8
 mkdir -p "$UV_PROJECT_ENVIRONMENT/bin" || exit 9
 cp "$STUB_SCRIPTS/ruff" "$STUB_SCRIPTS/ty" "$STUB_SCRIPTS/python" "$UV_PROJECT_ENVIRONMENT/bin/" || exit 10
 chmod +x "$UV_PROJECT_ENVIRONMENT/bin/ruff" "$UV_PROJECT_ENVIRONMENT/bin/ty" "$UV_PROJECT_ENVIRONMENT/bin/python"
@@ -90,7 +92,7 @@ t_assert_contains "$OUT" 'mode=report-only path=src files=2'
 assert_scanner_result ruff 1 0 'F401 finding'
 assert_scanner_result ty 1 0 'invalid-assignment finding'
 t_assert_contains "$(cat "$CALLS")" 'uv sync --project'
-t_assert_contains "$(cat "$CALLS")" '--locked --python 3.14'
+t_assert_contains "$(cat "$CALLS")" "--locked --python ${PIN_PY}"
 t_assert_contains "$(cat "$CALLS")" '--exit-zero -- src/one.py src/two.py'
 t_assert_eq 0 "$(grep -c 'other/three.py' "$CALLS")"
 t_assert_ok git -C "$TARGET" check-ignore -q --no-index -- logs/code-quality/python-static/ruff.txt

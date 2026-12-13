@@ -1001,6 +1001,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://pub.dev/"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-GTK-3-libgtk-3-0t64-the-Flet-client-s-toolkit-b-f86a2890",
+      "name": "GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs)",
+      "versionInfo": "26.04",
+      "downloadLocation": "https://archive.ubuntu.com/ubuntu/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "LGPL-2.1-or-later",
+      "licenseConcluded": "LGPL-2.1-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink | Corresponding source required. Upstream: https://archive.ubuntu.com/ubuntu/"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab",
       "name": "Flet's CPython for Android (amd64 image)",
       "versionInfo": "3.14.10",
@@ -1009,6 +1022,71 @@
       "supplier": "NOASSERTION",
       "licenseDeclared": "PSF-2.0 AND MIT AND Apache-2.0",
       "licenseConcluded": "PSF-2.0 AND MIT AND Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-bzip2-CPython-for-Android-build-05e99410",
+      "name": "bzip2 (CPython for Android build)",
+      "versionInfo": "bzip2-1.0.8-2",
+      "downloadLocation": "https://sourceware.org/bzip2/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "bzip2-1.0.6",
+      "licenseConcluded": "bzip2-1.0.6",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-libffi-CPython-for-Android-build-5738a1e8",
+      "name": "libffi (CPython for Android build)",
+      "versionInfo": "libffi-3.4.4-3",
+      "downloadLocation": "https://sourceware.org/libffi/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-SQLite-CPython-for-Android-build-41211dba",
+      "name": "SQLite (CPython for Android build)",
+      "versionInfo": "sqlite-3.45.3-3",
+      "downloadLocation": "https://www.sqlite.org/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "blessing",
+      "licenseConcluded": "blessing",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: none"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-xz-liblzma-CPython-for-Android-build-f62bcf0c",
+      "name": "xz / liblzma (CPython for Android build)",
+      "versionInfo": "xz-5.4.6-1",
+      "downloadLocation": "https://tukaani.org/xz/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "0BSD",
+      "licenseConcluded": "0BSD",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: none"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-OpenSSL-CPython-for-Android-build-0a861177",
+      "name": "OpenSSL (CPython for Android build)",
+      "versionInfo": "openssl-3.0.15-4",
+      "downloadLocation": "https://www.openssl.org/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
@@ -1324,6 +1402,19 @@
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/playwright at 1.65.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-GenieX-CLI-Linux-arm64-CPU-build-75766066",
+      "name": "GenieX CLI (Linux arm64 CPU build)",
+      "versionInfo": "0.12.2",
+      "downloadLocation": "https://github.com/qualcomm/GenieX",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Ollama-229f7e80",
@@ -2628,7 +2719,7 @@
     {
       "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d56fdd5c",
       "name": "GenieX (on-device LLM/VLM runtime for Snapdragon; WSL2 client + Windows host server)",
-      "versionInfo": "host install (GenieX CLI v0.6.1); arm64 image CLI v0.12.2 (CON301)",
+      "versionInfo": "host install (GenieX CLI v0.6.1)",
       "downloadLocation": "https://github.com/qualcomm/GenieX",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -3135,7 +3226,37 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-GTK-3-libgtk-3-0t64-the-Flet-client-s-toolkit-b-f86a2890"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-bzip2-CPython-for-Android-build-05e99410"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-libffi-CPython-for-Android-build-5738a1e8"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-SQLite-CPython-for-Android-build-41211dba"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-xz-liblzma-CPython-for-Android-build-f62bcf0c"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-OpenSSL-CPython-for-Android-build-0a861177"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -3256,6 +3377,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Playwright-s-Firefox-build-opt-ms-playwright-am-039dae27"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-GenieX-CLI-Linux-arm64-CPU-build-75766066"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

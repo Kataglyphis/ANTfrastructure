@@ -2,7 +2,7 @@
 
 Does NOT cover a change that reaches a suite only through a file its command does not name, or a suite that needs a
 WebGPU adapter without the marker line: that suite runs here and fails the push on a host without one.
-See docs/code-quality-tooling.md#the-pre-push-hook
+See docs/mutation-gate.md#the-pre-push-hook
 """
 from __future__ import annotations
 

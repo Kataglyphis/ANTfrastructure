@@ -84,6 +84,8 @@ ds_load_pins() {
   # common.sh loads versions.env and downloads.sh, and owns the compiler-cache resolver.
   # shellcheck disable=SC1091
   source "${core}/common.sh"
+  # shellcheck disable=SC1091
+  source "${core}/cmake-cache-linker.sh"
   # The cross modules: compilers, target apt and the CUDA cross target for a media build whose image is another arch's.
   # shellcheck disable=SC1091
   source "${core}/modules.sh"
@@ -481,9 +483,9 @@ ds_cmake_install() {
   local srcdir="$1" b="$2"; shift 2
   local -a cross_args=()
   append_cmake_cross_args cross_args
-  if ! { cmake -S "${srcdir}" -B "${b}/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-           -DCMAKE_INSTALL_PREFIX="${b}/install" -DCMAKE_INSTALL_RPATH='$ORIGIN' -Wno-dev "${cross_args[@]}" "$@" >"${b}.log" 2>&1 \
-         && cmake --build "${b}/build" >>"${b}.log" 2>&1 && cmake --install "${b}/build" >>"${b}.log" 2>&1; }; then
+  if ! { cmake_configure_build "${srcdir}" "${b}/build" "${b}.log" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+           -DCMAKE_INSTALL_PREFIX="${b}/install" -DCMAKE_INSTALL_RPATH='$ORIGIN' -Wno-dev "${cross_args[@]}" "$@" \
+         && cmake --install "${b}/build" >>"${b}.log" 2>&1; }; then
     tail -n 40 "${b}.log" >&2
     ds_die "${srcdir##*/} failed to build"
   fi

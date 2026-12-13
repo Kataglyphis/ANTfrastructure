@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import importlib
-import json
 import subprocess
 import sys
 import tempfile
@@ -202,15 +201,15 @@ class GpuSourceProfileTests(unittest.TestCase):
              'linux/scripts/03-media/build/migraphx/build-image.sh','linux/scripts/06-packaging/media-payloads.sh',
              'linux/Dockerfile.amd','linux/Dockerfile.package','linux/scripts/local-proof/proof_profiles.py'))
 
-    def test_backend_production_file_hashes_preserve_the_earlier_profile(self) -> None:
+    def test_backend_production_file_hashes_bind_current_reviewed_bytes(self) -> None:
         expected = {
             'linux/scripts/03-media/build/migraphx/stage-backend-install.py', 'linux/scripts/06-packaging/media-payloads.sh',
             'linux/Dockerfile.amd', 'linux/Dockerfile.package',
             'linux/scripts/local-proof/proof_profiles.py',
         }
         self.assertEqual(set(PROFILE.BACKEND_REPAIR_HASHES),expected)
-        original = json.dumps(PROFILE.BACKEND_REPAIR_HASHES,sort_keys=True).encode()
-        self.assertEqual(hashlib.sha256(original).hexdigest(),'a0f24c3d70f3c9a1a3931b17224eb3180add3c0e402f809a982ddda140f4e3a4')
+        for relative, sha256 in PROFILE.BACKEND_REPAIR_HASHES.items():
+            self.assertEqual(hashlib.sha256((ROOT / relative).read_bytes()).hexdigest(),sha256,relative)
 
     def test_runtime_profile_rejects_added_or_missing_paths_before_reading_files(self) -> None:
         required = PROFILE.REPAIR_CHANGES | PROFILE.RUNTIME_REPAIR_HASHES.keys()

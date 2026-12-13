@@ -106,7 +106,7 @@ def array(data, dtype=None):
     return _Arr([[float(x) for x in row] for row in data])
 PY
 
-# Installed but unimportable is a FAIL; see docs/failure-modes.md#genai-bind-skip-reported-green-while-the-native-binding-is-broken
+# Installed but unimportable is a FAIL; see docs/linux-cross-failures.md#genai-bind-skip-reported-green-while-the-native-binding-is-broken
 BROKEN="${_WORK}/broken"
 mkdir -p "${BROKEN}/onnxruntime_genai" "${BROKEN}/onnxruntime_genai-0.15.2.dist-info"
 printf 'raise ImportError("libonnxruntime-genai.so: undefined symbol: Oga_stub")\n' \

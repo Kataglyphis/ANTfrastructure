@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lint-workflows.sh against the real actionlint; see docs/code-quality-tooling.md#workflow-lint-workflow-lint
+# lint-workflows.sh against the real actionlint; see docs/gate-history.md#workflow-lint-workflow-lint
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -133,7 +133,7 @@ d="$(_pin_tree "ACTIONLINT_VERSION=${PIN}")"
 t_assert_eq "1" "$(t_rc _no_tool "${d}")"
 t_assert_contains "$(t_out _no_tool "${d}")" "No pinned actionlint SHA256"
 
-# The shell half; see docs/code-quality-tooling.md#workflow-lint-workflow-lint
+# The shell half; see docs/gate-history.md#workflow-lint-workflow-lint
 
 t_case "a run: block defect only shellcheck can see FAILS the gate"
 shellonly="$(_root shellonly)"
@@ -194,7 +194,7 @@ t_assert_contains "${_out}" "did not report the planted SC1010"
 # The name check must pass here, or the self-test goes unproven.
 t_assert_fails grep -q -F -e 'does not resolve on PATH' <<<"${_out}"
 
-# The six fleet conventions; see docs/code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint
+# The six fleet conventions; see docs/gate-history.md#six-fleet-workflow-conventions-workflow-lint
 
 # _conv_root <name> <body>: `origin` names a declared repository, which is what keys the allow rows.
 _conv_root() {

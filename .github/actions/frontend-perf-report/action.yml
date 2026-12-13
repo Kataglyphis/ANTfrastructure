@@ -3,7 +3,7 @@ description: >-
   Compares a Flutter app's frame timings (integration_test/performance_test.dart under
   flutter drive --profile) with the median of the default branch's last runs through the
   bench-history action, writes the table into the step summary and fails when a gated time
-  doubles. In a private repository the calling job needs `actions: read`. See docs/code-quality-tooling.md#frontend-frame-timings.
+  doubles. In a private repository the calling job needs `actions: read`. See docs/cpp-and-python-tooling.md#frontend-frame-timings.
 
 inputs:
   key:

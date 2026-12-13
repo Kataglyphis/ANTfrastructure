@@ -3,6 +3,8 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# shellcheck source=linux/scripts/tests/ort-run-path-fixture.sh
+source "${TESTS_DIR}/ort-run-path-fixture.sh"
 t_private_tmpdir
 PRODUCER="${TESTS_DIR}/../03-media/build/onnxruntime/build/60-build-genai.sh"
 SMOKE="${TESTS_DIR}/../06-packaging/smoke-runtime-image.sh"
@@ -15,14 +17,6 @@ printf 'int fixture(void) { return 0; }\n' > "${WORK}/fixture.c"
 BROKEN='usr/local/lib/onnxruntime-cpu/lib:'
 FIXED='/usr/local/lib/onnxruntime-cpu/lib'
 
-# <out> [run path] [RPATH]: a shared library with exactly that run path, as DT_RUNPATH unless the third word says RPATH.
-_lib() {
-  local out="$1" dtags=--enable-new-dtags
-  mkdir -p "$(dirname "${out}")"
-  if [ "$#" -lt 2 ]; then cc -shared -fPIC -o "${out}" "${WORK}/fixture.c"; return; fi
-  [ "${3:-}" != RPATH ] || dtags=--disable-new-dtags
-  cc -shared -fPIC "-Wl,${dtags}" "-Wl,-rpath,$2" -o "${out}" "${WORK}/fixture.c"
-}
 
 # <tree> <GenAI run path>: an image-shaped tree with the chain core, a venv binding on $ORIGIN, a link and a linker script.
 _tree() {
@@ -73,7 +67,7 @@ BROKEN_TREE="$(_tree broken "${BROKEN}")"
 FIXED_TREE="$(_tree fixed "${FIXED}")"
 
 t_case "probe: real readelf rows for RUNPATH and RPATH, only ELF files counted, links skipped"
-_out="$(_probe "${BROKEN_TREE}/usr/local/lib/onnxruntime-*" "${BROKEN_TREE}/opt/venv/lib/python3*/site-packages/onnxruntime*")"
+_out="$(_with_roots "${BROKEN_TREE}" _probe)"
 t_assert_contains "${_out}" "$(printf 'RUNPATH-ENTRY\t%s\tRUNPATH\t%s' \
   "${BROKEN_TREE}/usr/local/lib/onnxruntime-genai/lib/libonnxruntime-genai.so" "${BROKEN}")"
 t_assert_contains "${_out}" "$(printf '\tRPATH\t$ORIGIN')"

@@ -11,6 +11,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import ModuleType
+from typing import Any, cast
 from unittest.mock import Mock, patch
 
 import ort_webgpu_build_proof_tests as fixture
@@ -20,6 +21,11 @@ spec = importlib.util.spec_from_file_location("runtime_proof", SUBJECT)
 assert spec is not None and spec.loader is not None
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
+
+
+def _spec_for(name: str, loader: object) -> importlib.machinery.ModuleSpec | None:
+    # The 3.15 stubs drop load_module from LoaderProtocol; spec_from_loader still takes these loaders.
+    return importlib.util.spec_from_loader(name, cast(Any, loader))
 
 
 class OrtFailure(Exception):
@@ -81,7 +87,7 @@ class RuntimeTests(unittest.TestCase):
         self.extension.write_bytes(fixture.ELF + phase.encode())
         loader = importlib.machinery.ExtensionFileLoader(self.binding.__name__, str(self.extension))
         self.binding.__file__ = str(self.extension)
-        self.binding.__spec__ = importlib.util.spec_from_loader(self.binding.__name__, loader)
+        self.binding.__spec__ = _spec_for(self.binding.__name__, loader)
         self.ft, self.gil = phase == "free-threaded", phase != "free-threaded"
 
     def prove(self, phase: str = "gil", prefixes: list[Path] | None = None) -> dict:
@@ -204,7 +210,7 @@ class RuntimeTests(unittest.TestCase):
         renamed = self.extension.with_name("foreign.so")
         self.extension.rename(renamed)
         self.binding.__file__ = str(renamed)
-        self.binding.__spec__ = importlib.util.spec_from_loader(self.binding.__name__,
+        self.binding.__spec__ = _spec_for(self.binding.__name__,
             importlib.machinery.ExtensionFileLoader(self.binding.__name__, str(renamed)))
         with self.assertRaisesRegex(ValueError, "member path"):
             self.prove()
@@ -215,7 +221,7 @@ class RuntimeTests(unittest.TestCase):
         self.binding.__spec__ = None
         with self.assertRaisesRegex(ValueError, "native extension"):
             self.prove()
-        self.binding.__spec__ = importlib.util.spec_from_loader(self.binding.__name__,
+        self.binding.__spec__ = _spec_for(self.binding.__name__,
             importlib.machinery.SourceFileLoader(self.binding.__name__, str(self.extension)))
         with self.assertRaisesRegex(ValueError, "native extension"):
             self.prove()

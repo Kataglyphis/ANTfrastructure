@@ -11,7 +11,7 @@ _FN_CACHE="$(mktemp -d)"
 trap 'rm -rf "${_FN_CACHE}"' EXIT
 # Cases call this inside $(...), so the cache lives in files: one Python extraction per function per run, not per case.
 _extract() {
-  [ -s "${_FN_CACHE}/$1" ] || t_runtime_function "${SMOKE}" "$1" > "${_FN_CACHE}/$1" || { rm -f "${_FN_CACHE}/$1"; return 1; }
+  [ -s "${_FN_CACHE}/$1" ] || t_runtime_function "${2:-${SMOKE}}" "$1" > "${_FN_CACHE}/$1" || { rm -f "${_FN_CACHE}/$1"; return 1; }
   cat "${_FN_CACHE}/$1"
 }
 

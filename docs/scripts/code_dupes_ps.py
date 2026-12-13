@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""PowerShell text verify_code_dupes.py reads: literal brackets masked, param blocks marked; see docs/code-quality-tooling.md#powershell-param-blocks-are-idiom"""
+"""PowerShell text verify_code_dupes.py reads: literal brackets masked, param blocks marked; see docs/duplication-and-knob-contracts.md#powershell-param-blocks-are-idiom"""
 
 from __future__ import annotations
 

@@ -1,20 +1,22 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# The pinned GenieX CLI for the Windows ARM64 bundle (CON301): the setup's SHA-256 is checked before it runs, and the notices are checked before they are copied beside it. The Linux twin is linux/scripts/06-packaging/install-geniex.sh.
+# The pinned GenieX CLI for the Windows ARM64 bundle (CON301): the setup's SHA-256 is checked before it runs, and the notices are checked before they are copied beside it. The Linux twin is linux/scripts/06-packaging/install-geniex-cli.sh.
 
 Import-Module (Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1') -Force
 
 function Get-GeniexPins {
     param([Parameter(Mandatory)][string]$PinsPath)
+    $plain = Get-ANTfrastructurePin -Name GENIEX_VERSION -VersionsEnvPath $PinsPath
+    if ($plain -notmatch '^\d+\.\d+\.\d+$') {
+        throw "GENIEX_VERSION '$plain' is not a plain X.Y.Z version such as 0.12.2"
+    }
+    # The release tag carries the v that versions.env leaves off for Renovate.
     $pins = [pscustomobject]@{
-        Version       = Get-ANTfrastructurePin -Name GENIEX_VERSION -VersionsEnvPath $PinsPath
+        Version       = "v$plain"
         SetupSha256   = Get-ANTfrastructurePin -Name GENIEX_WINDOWS_ARM64_SETUP_SHA256 -VersionsEnvPath $PinsPath
         LicenseSha256 = Get-ANTfrastructurePin -Name GENIEX_LICENSE_SHA256 -VersionsEnvPath $PinsPath
         NoticeSha256  = Get-ANTfrastructurePin -Name GENIEX_NOTICE_SHA256 -VersionsEnvPath $PinsPath
-    }
-    if ($pins.Version -notmatch '^v\d+\.\d+\.\d+$') {
-        throw "GENIEX_VERSION '$($pins.Version)' is not a release tag such as v0.12.2"
     }
     foreach ($key in 'GENIEX_WINDOWS_ARM64_SETUP_SHA256', 'GENIEX_LICENSE_SHA256', 'GENIEX_NOTICE_SHA256') {
         $field = @{ GENIEX_WINDOWS_ARM64_SETUP_SHA256 = 'SetupSha256'; GENIEX_LICENSE_SHA256 = 'LicenseSha256'; GENIEX_NOTICE_SHA256 = 'NoticeSha256' }[$key]

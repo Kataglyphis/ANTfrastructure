@@ -28,6 +28,7 @@ usage: elf-closure.sh --bundle DIR --lib-dir DIR [options]
   --protect GLOB             never patch such a file; its libraries are preloaded instead (preload.list)
   --allow-unresolved SONAME  a library that may stay missing
   --check                    copy and patch nothing; fail on what would be needed
+  --copies FILE              write "<soname><TAB><source>" for each library copied in
 USAGE
 }
 
@@ -46,6 +47,7 @@ DIRECT_ONLY=()
 REJECT_SOURCE_ROOTS=()
 EXTRA_SYSTEM=()
 LIBRARY_PATH=""
+COPIES_FILE=""
 declare -A ALLOWED_UNRESOLVED=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -63,6 +65,7 @@ while [ $# -gt 0 ]; do
     --no-default-system) DEFAULT_SYSTEM=false; shift ;;
     --relocatable) RELOCATABLE=true; shift ;;
     --library-path) LIBRARY_PATH="${2:?}"; shift 2 ;;
+    --copies) COPIES_FILE="$(realpath -m "${2:?}")"; shift 2 ;;
     --no-runpath) RUNPATH=false; shift ;;
     --check) CHECK_ONLY=true; shift ;;
     -h | --help) usage; exit 0 ;;
@@ -76,6 +79,7 @@ for rule in "${FROM[@]}"; do
   case "${rule}" in ?*=?*) ;; *) err "--from needs SONAME-GLOB=DIR: ${rule}" ;; esac
 done
 mkdir -p "${LIB_DIR}"
+[ -z "${COPIES_FILE}" ] || : > "${COPIES_FILE}"
 
 SYSTEM_SONAMES=()
 # glibc and the GL dispatch libraries the host's driver plugs into; a clean host lacks GLib and X11, so they travel. See docs/linux-build-basics.md#the-default-system-list
@@ -403,6 +407,7 @@ close_needed() {
   cp -L -- "${found}" "${LIB_DIR}/${soname}"
   chmod 0644 "${LIB_DIR}/${soname}"
   copied+=("${soname} <- ${found}")
+  [ -z "${COPIES_FILE}" ] || printf '%s\t%s\n' "${soname}" "${found}" >> "${COPIES_FILE}"
   queue+=("${LIB_DIR}/${soname}")
   if [ "${RUNPATH}" = true ]; then link_to_lib_dir "${file}" "${soname}"; fi
 }

@@ -31,7 +31,7 @@ function Install-PinnedGoogletestSource {
     New-Item -ItemType Directory -Path $src -Force | Out-Null
     Invoke-SystemTarExtract -Archive $Archive -Destination $src -StripComponents 1
     $cmake = Join-Path $src 'CMakeLists.txt'
-    $header = Join-Path $src 'googletest\include\gtest\gtest.h'
+    $header = Join-Path $src 'googletest/include/gtest/gtest.h'
     if (-not (Test-Path -LiteralPath $cmake) -or -not (Test-Path -LiteralPath $header)) {
         throw "googletest-$Version holds no CMake project with gtest/gtest.h"
     }

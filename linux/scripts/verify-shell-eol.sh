@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify-shell-eol.sh [<root>] [--staged]: a CR breaks bash in the container. See docs/code-quality-tooling.md#crlf-guard-the-worked-example
+# verify-shell-eol.sh [<root>] [--staged]: a CR breaks bash in the container. See docs/gate-reports.md#crlf-guard-the-worked-example
 set -uo pipefail
 
 _EOL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

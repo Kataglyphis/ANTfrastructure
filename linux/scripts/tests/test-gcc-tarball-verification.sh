@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The tarball comes from a mirror but its proofs only from gcc.gnu.org; see docs/failure-modes.md#a-checksum-probe-that-cannot-reach-the-server-reads-as-nothing-to-verify
+# The tarball comes from a mirror but its proofs only from gcc.gnu.org; see docs/linux-cross-failures.md#a-checksum-probe-that-cannot-reach-the-server-reads-as-nothing-to-verify
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

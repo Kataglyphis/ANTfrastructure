@@ -218,7 +218,7 @@ runtime_refresh_stage_context() {
   _export_container_rootfs "${NERDCTL_BIN:-nerdctl}" "${image_ref}" "${context_dir}"
 }
 
-# A directory, not a second OCI context: docs/failure-modes.md#a-no-push-wrapper-build-cannot-find-its-own-android-image
+# A directory, not a second OCI context: docs/linux-cross-failures.md#a-no-push-wrapper-build-cannot-find-its-own-android-image
 _export_cid_wheels() {
   "$1" export "$3" | tar -xpf - -C "$2" opt/wheels opt/wheels-free-threaded
 }

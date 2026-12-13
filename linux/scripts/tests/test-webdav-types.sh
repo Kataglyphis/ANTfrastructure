@@ -25,6 +25,8 @@ mkdir -p "${core}" "${client}/kataglyphis_webdavclient"
 cp "${S}/01-core/check-webdav-types.sh" "${core}/"
 cp "${S}/01-core/load-versions-env.sh" "${core}/"
 cp "${S}/01-core/load-ty-tool.sh" "${core}/"
+cp "${S}/01-core/pinned-python.sh" "${core}/"
+pin_line="$(sed -n '/^PYTHON_VERSION=/p' "${S}/01-core/versions.env")"
 cp "${S}/01-core/download-webdav-files.py" "${core}/"
 sed -n '/^TY_VERSION=/p' "${S}/01-core/tool-pins.env" > "${core}/tool-pins.env"
 : > "${client}/kataglyphis_webdavclient/__init__.py"
@@ -42,7 +44,7 @@ git -C "${client}" init -q
 git -C "${client}" add kataglyphis_webdavclient
 git -C "${client}" -c user.name=Fixture -c user.email=fixture@example.test commit -qm typed-client
 ref="$(git -C "${client}" rev-parse HEAD)"
-printf 'WEBDAVCLIENT_REF=%s\n' "${ref}" > "${core}/versions.env"
+printf 'WEBDAVCLIENT_REF=%s\n%s\n' "${ref}" "${pin_line}" > "${core}/versions.env"
 
 t_case 'bad arguments fail with a fresh ignored report before any tool setup'
 out="$(bash "${core}/check-webdav-types.sh" --unknown 2>&1)" && rc=0 || rc=$?
@@ -102,16 +104,27 @@ t_assert_contains "${out}" 'rc=1'
 t_assert_contains "$(cat "${ROOT}/hub/logs/code-quality/ty-webdav-gate.txt")" 'invalid-argument-type'
 cp "${S}/01-core/download-webdav-files.py" "${core}/"
 
+t_case 'the type gate passes ty the minor of the versions.env Python, read from the file'
+stub="${ROOT}/stub-bin"; mkdir -p "${stub}"
+cat > "${stub}/uvx" <<SH
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "${ROOT}/uvx.log"
+SH
+chmod +x "${stub}/uvx"
+printf 'WEBDAVCLIENT_REF=%s\nPYTHON_VERSION=3.99.1\n' "${ref}" > "${core}/versions.env"
+PATH="${stub}:${PATH}" bash "${core}/check-webdav-types.sh" --source-url "${client}" >/dev/null 2>&1 || true
+t_assert_contains "$(cat "${ROOT}/uvx.log" 2>/dev/null)" '--python-version 3.99 '
+
 t_case 'a missing pinned client file fails before a green checker verdict'
 git -C "${client}" rm -q kataglyphis_webdavclient/webdavclient.py
 git -C "${client}" -c user.name=Fixture -c user.email=fixture@example.test commit -qm missing-client
 ref="$(git -C "${client}" rev-parse HEAD)"
-printf 'WEBDAVCLIENT_REF=%s\n' "${ref}" > "${core}/versions.env"
+printf 'WEBDAVCLIENT_REF=%s\n%s\n' "${ref}" "${pin_line}" > "${core}/versions.env"
 out="$(_check)"
 _assert_result "${out}" 'Pinned WebDAV source has no webdavclient.py' 2 pinned
 
 t_case 'a valid-looking commit unavailable from the source fails the fetch'
-printf 'WEBDAVCLIENT_REF=%040d\n' 0 > "${core}/versions.env"
+printf 'WEBDAVCLIENT_REF=%040d\n%s\n' 0 "${pin_line}" > "${core}/versions.env"
 out="$(_check)"
 t_assert_contains "${out}" 'not our ref'
 t_assert_fails test "${out##*rc=}" -eq 0

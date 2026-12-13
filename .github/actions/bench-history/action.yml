@@ -4,7 +4,7 @@ description: >-
   with the median of up to 20 earlier default-branch results read through the Actions API,
   writes the table into the step summary, fails when a gated metric doubles or the result is
   missing, and stores the result as artifact bench-history-<key> for 90 days. In a private
-  repository the calling job needs `actions: read`. See docs/code-quality-tooling.md#benchmark-history.
+  repository the calling job needs `actions: read`. See docs/cpp-and-python-tooling.md#benchmark-history.
 
 inputs:
   key:

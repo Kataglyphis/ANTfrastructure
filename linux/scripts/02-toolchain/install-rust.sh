@@ -14,7 +14,7 @@ if ! declare -F load_raw_pin_if_empty >/dev/null 2>&1; then
   exit 1
 fi
 
-# Also rerun on foreign-arch runtime images. docs/failure-modes.md#the-copied-rust-toolchain-is-the-builders-arch
+# Also rerun on foreign-arch runtime images. docs/linux-cross-failures.md#the-copied-rust-toolchain-is-the-builders-arch
 
 if [ -f /opt/scripts/core/platform.sh ]; then
   # shellcheck disable=SC1091
@@ -75,7 +75,7 @@ try_rustup() {
   printf 'WARNING: optional rustup command failed: %s\n' "$*" >&2
 }
 
-# A required add runs three times before it fails: under qemu-user rustup's download aborted once with SIGABRT mid-component (docs/failure-modes.md#rustup-component-add-aborts-under-qemu-user).
+# A required add runs three times before it fails: under qemu-user rustup's download aborted once with SIGABRT mid-component (docs/linux-cross-failures.md#rustup-component-add-aborts-under-qemu-user).
 rustup_required() {
   local attempt
   for attempt in 1 2 3; do

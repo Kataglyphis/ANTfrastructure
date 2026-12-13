@@ -704,11 +704,58 @@
               }
             },
             {
+              "name": "GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs)",
+              "var": "UBUNTU_VERSION",
+              "url": "https://www.gtk.org/",
+              "license": "LGPLv2.1+",
+              "spdx": "LGPL-2.1-or-later",
+              "source": {
+                "kind": "distro-archive",
+                "url": "https://archive.ubuntu.com/ubuntu/",
+                "note": "Unmodified Ubuntu package libgtk-3-0t64. Source: `apt-get source libgtk-3-0t64` on the matching release. Bundles copy it with the licence texts its copyright names (docs/python-app-bundles.md)."
+              }
+            },
+            {
               "name": "Flet's CPython for Android (amd64 image)",
               "var": "FLET_PYTHON_VERSION",
               "url": "https://github.com/flet-dev/python-build",
               "license": "PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0",
               "spdx": "PSF-2.0 AND MIT AND Apache-2.0"
+            },
+            {
+              "name": "bzip2 (CPython for Android build)",
+              "var": "CPYTHON_ANDROID_DEP_BZIP2_TAG",
+              "url": "https://sourceware.org/bzip2/",
+              "license": "bzip2 license",
+              "spdx": "bzip2-1.0.6"
+            },
+            {
+              "name": "libffi (CPython for Android build)",
+              "var": "CPYTHON_ANDROID_DEP_LIBFFI_TAG",
+              "url": "https://sourceware.org/libffi/",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
+              "name": "SQLite (CPython for Android build)",
+              "var": "CPYTHON_ANDROID_DEP_SQLITE_TAG",
+              "url": "https://www.sqlite.org/",
+              "license": "Public domain (the SQLite blessing; no text to ship)",
+              "spdx": "blessing"
+            },
+            {
+              "name": "xz / liblzma (CPython for Android build)",
+              "var": "CPYTHON_ANDROID_DEP_XZ_TAG",
+              "url": "https://tukaani.org/xz/",
+              "license": "0BSD (liblzma; the xz tools are not built)",
+              "spdx": "0BSD"
+            },
+            {
+              "name": "OpenSSL (CPython for Android build)",
+              "var": "CPYTHON_ANDROID_DEP_OPENSSL_TAG",
+              "url": "https://www.openssl.org/",
+              "license": "Apache-2.0",
+              "spdx": "Apache-2.0"
             },
             {
               "name": "dart-bridge for Android (amd64 image)",
@@ -943,6 +990,13 @@
                 "ref_var": "PY_PLAYWRIGHT_VERSION",
                 "note": "browser_patches/firefox/UPSTREAM_CONFIG.sh at the release tag names the Firefox commit; the directory holds Playwright's patches on it."
               }
+            },
+            {
+              "name": "GenieX CLI (Linux arm64 CPU build)",
+              "var": "GENIEX_VERSION",
+              "url": "https://github.com/qualcomm/GenieX",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
             }
           ]
         },
@@ -1932,7 +1986,7 @@
             {
               "name": "GenieX (on-device LLM/VLM runtime for Snapdragon; WSL2 client + Windows host server)",
               "var": null,
-              "version_fixed": "host install (GenieX CLI v0.6.1); arm64 image CLI v0.12.2 (CON301)",
+              "version_fixed": "host install (GenieX CLI v0.6.1)",
               "url": "https://github.com/qualcomm/GenieX",
               "license": "BSD 3-Clause",
               "spdx": "BSD-3-Clause"

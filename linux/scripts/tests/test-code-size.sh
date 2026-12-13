@@ -132,7 +132,7 @@ t_case "a name defined twice is measured at its longest, not its last"
 _says  twice 100 "" "is 100 lines" "the short redefinition must not mask the long one"
 _exits twice 100 "linux/scripts/subject.sh | big | 100 | baseline" 0 "frozen at the real length"
 
-# ── extents: braces that are not code. See docs/code-quality-tooling.md#what-a-shell-functions-extent-is
+# ── extents: braces that are not code. See docs/size-and-complexity-gates.md#what-a-shell-functions-extent-is
 _measure() {
   local d out
   d="$(_tree)"

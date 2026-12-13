@@ -129,10 +129,13 @@ exec "${REAL_READELF}" "$@"
 TOOL
 # The module is a copy of the host's /bin/true, so the cache must name every soname it needs (on arm64 that includes the loader).
 _DEP_NEEDED="$(readelf -d "${_DEP_BUNDLE}/lib/module.so" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p')"
-{
-  printf '%s libs found in cache /fixture/ld.so.cache\n' "$(( $(printf '%s\n' libc.so.6 ${_DEP_NEEDED} | grep -c .) ))"
-  for _so in libc.so.6 ${_DEP_NEEDED}; do printf '\t%s (libc6) => /fixture/%s\n' "${_so}" "${_so}"; done
-} > "${_DEP_TOOLS}/ldconfig.out"
+_DEP_CACHE="${_DEP_TOOLS}/ldconfig.out"
+printf '%s libs found in cache /fixture/ld.so.cache\n' "$(( $(printf '%s\n' libc.so.6 ${_DEP_NEEDED} | grep -c .) ))" > "${_DEP_CACHE}"
+for _so in libc.so.6 ${_DEP_NEEDED}; do
+  _path="$(ldconfig -p | awk -v so="${_so}" '$1 == so && $NF !~ /x32|i386|lib32/ { print $NF; exit }')"
+  t_assert_contains "${_path}" "/" "the host ld cache lists ${_so} at a real path"
+  printf '\t%s (libc6) => %s\n' "${_so}" "${_path}" >> "${_DEP_CACHE}"
+done
 cat > "${_DEP_TOOLS}/ldconfig" <<'TOOL'
 #!/usr/bin/env bash
 [ "$#" -eq 1 ] && [ "$1" = -p ] || exit 2
@@ -140,7 +143,7 @@ cat "$(dirname "$0")/ldconfig.out"
 TOOL
 cat > "${_DEP_TOOLS}/dpkg" <<'TOOL'
 #!/usr/bin/env bash
-[ "$#" -eq 2 ] && [ "$1" = -S ] && [ "${2#/fixture/}" != "$2" ] || exit 2
+[ "$#" -eq 2 ] && [ "$1" = -S ] && grep -qF -- "$2" "$(dirname "$0")/ldconfig.out" || exit 2
 printf 'libc6: %s\n' "$2"
 TOOL
 chmod +x "${_DEP_TOOLS}/readelf" "${_DEP_TOOLS}/ldconfig" "${_DEP_TOOLS}/dpkg"

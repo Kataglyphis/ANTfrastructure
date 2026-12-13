@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sccache's shared S3 level in a BuildKit RUN, sourced by common.sh and compiler-cache.sh, `drain` its last command: docs/build-cache-tiers.md#the-shared-s3-level
+# sccache's shared S3 level in a BuildKit RUN or on a host, sourced by common.sh, compiler-cache.sh and probe-sccache.sh, `drain` its last command: docs/build-cache-tiers.md#the-shared-s3-level
 
 # Only these names reach the server; anything else in the secret is ignored.
 _SCCACHE_S3_NAMES="SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_USE_SSL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY"
@@ -8,13 +8,22 @@ _sccache_s3_log() {
   printf '[CACHE] %s\n' "$*" >&2
 }
 
-# <url>: 0 when its host:port takes a TCP connection within 2 s on one of SCCACHE_S3_PROBE_TRIES tries (a WireGuard re-handshake dropped a whole stage's level on 2026-10-28).
-sccache_s3_endpoint_reachable() {
-  local rest="${1#*://}" host port try
+# <url>: host:port with no scheme or path, so a message can name the level without printing its URL.
+sccache_s3_host_port() {
+  local rest="${1#*://}" host port
   rest="${rest%%/*}"
   host="${rest%:*}"
   port="${rest##*:}"
   [ "${host}" != "${rest}" ] || port=80
+  printf '%s:%s\n' "${host}" "${port}"
+}
+
+# <url>: 0 when its host:port takes a TCP connection within 2 s on one of SCCACHE_S3_PROBE_TRIES tries (a WireGuard re-handshake dropped a whole stage's level on 2026-10-28).
+sccache_s3_endpoint_reachable() {
+  local hp host port try
+  hp="$(sccache_s3_host_port "$1")"
+  host="${hp%:*}"
+  port="${hp##*:}"
   [ -n "${host}" ] && [ -n "${port}" ] || return 1
   for try in $(seq 1 "${SCCACHE_S3_PROBE_TRIES:-3}"); do
     # shellcheck disable=SC2016 # expanded by the inner bash, from its arguments
@@ -24,10 +33,21 @@ sccache_s3_endpoint_reachable() {
   return 1
 }
 
-# <assoc-name> [quiet]: the RUN's secret, whitelisted names only; 1 without one, 2 when it is unreadable, 3 when it lacks a name the level needs.
+# The secret's file: SCCACHE_S3_SECRET_FILE, else the RUN's mount, else the host file, which a host build reads (it has no mount).
+_sccache_s3_secret_file() {
+  local host="${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env}"
+  if [ -n "${SCCACHE_S3_SECRET_FILE:-}" ] || [ -e /run/secrets/sccache_s3 ] || [ ! -e "${host}" ]; then
+    printf '%s\n' "${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}"
+  else
+    printf '%s\n' "${host}"
+  fi
+}
+
+# <assoc-name> [quiet]: the secret from _sccache_s3_secret_file, whitelisted names only; 1 without one, 2 when it is unreadable, 3 when it lacks a name the level needs.
 _sccache_s3_secret_read() {
   local -n _s3_kv="$1"
-  local file="${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" quiet="${2:-}" line name value
+  local file quiet="${2:-}" line name value
+  file="$(_sccache_s3_secret_file)"
   [ -e "${file}" ] || return 1
   if [ ! -r "${file}" ]; then
     [ -n "${quiet}" ] || _sccache_s3_log "sccache: ${file} is not readable by uid $(id -u) -- no S3 level in this RUN"
@@ -54,7 +74,7 @@ _sccache_s3_secret_complete() {
   _sccache_s3_secret_read _s3_seen quiet
 }
 
-# <array-name> [<why-name>]: fills the array with NAME=value pairs for the server, or leaves it empty and says why; <why-name> gets "off <reason>" for a dead endpoint, "degraded <reason>" for a secret this uid cannot read.
+# <array-name> [<why-name>]: fills the array with NAME=value pairs for the server, or leaves it empty and says why; <why-name> gets "degraded <reason>" for a dead endpoint or an unreadable secret; the drain fails that RUN.
 sccache_s3_env() {
   local -n _s3_out="$1"
   local _s3_why_sink="" name rc=0
@@ -68,15 +88,15 @@ sccache_s3_env() {
   fi
   [ "${rc}" -eq 0 ] || return 0
   if ! sccache_s3_endpoint_reachable "${_s3_secret[SCCACHE_ENDPOINT]}"; then
-    _sccache_s3_log "sccache: the S3 level (${_s3_secret[SCCACHE_ENDPOINT]}) takes no TCP connection within 2 s on ${SCCACHE_S3_PROBE_TRIES:-3} tries -- this RUN caches on disk alone"
-    _s3_why="off ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN"
+    _sccache_s3_log "sccache: the S3 level (${_s3_secret[SCCACHE_ENDPOINT]}) takes no TCP connection within 2 s on ${SCCACHE_S3_PROBE_TRIES:-3} tries -- this RUN fails at its drain, since its S3 level is configured"
+    _s3_why="degraded ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN"
     return 0
   fi
   for name in "${!_s3_secret[@]}"; do _s3_out+=("${name}=${_s3_secret[${name}]}"); done
   _s3_out+=("SCCACHE_MULTILEVEL_CHAIN=disk,s3")
 }
 
-# The server starts in another process than the drain, so its S3 outcome travels in a file: "s3", "off <reason>" or "degraded <reason>".
+# The server starts in another process than the drain, so its S3 outcome travels in a file: "s3" or "degraded <reason>".
 _sccache_s3_state_file() {
   printf '%s/sccache-s3-%s.state\n' "${TMPDIR:-/tmp}" "$(id -u)"
 }
@@ -94,6 +114,20 @@ _sccache_s3_version_ok() {
   return 1
 }
 
+# 0 when a server accepts on the socket: a plain connect, since `sccache --show-stats` exits 0 behind a stale socket and skipped the S3 start.
+_sccache_server_listening() {
+  [ -S "$1" ] || return 1
+  # Without python3 a live server cannot be told from a stale socket, so the server is left alone.
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(2)
+try:
+    s.connect(sys.argv[1])
+except OSError:
+    sys.exit(1)' "$1" 2>/dev/null
+}
+
 # Starts the server, with the S3 level when the RUN has its secret; the key stays out of the build's own environment.
 sccache_start_server() {
   local -a s3=()
@@ -108,7 +142,7 @@ sccache_start_server() {
     sccache --start-server >/dev/null 2>&1 || true
     return 0
   fi
-  if [ -S "${SCCACHE_SERVER_UDS}" ] && sccache --show-stats >/dev/null 2>&1; then
+  if _sccache_server_listening "${SCCACHE_SERVER_UDS}"; then
     return 0
   fi
   sccache_s3_env s3 why
@@ -322,14 +356,6 @@ sccache_s3_drain() {
   sccache_s3_check "${state}" "${server}" "${left}"
 }
 
-# 0 unless KATAGLYPHIS_SCCACHE_S3_ENFORCE, from the RUN's environment or else a line of its secret, turns the S3 check into a warning.
-_sccache_s3_enforced() {
-  local value="${KATAGLYPHIS_SCCACHE_S3_ENFORCE:-}"
-  [ -n "${value}" ] || value="$(sed -n 's/^KATAGLYPHIS_SCCACHE_S3_ENFORCE=//p' "${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}" 2>/dev/null | tail -n 1)"
-  case "${value}" in 0|off|false|no) return 1 ;; esac
-  return 0
-}
-
 # Reads the server's raw JSON stats: "idle" without compiles, "ok <tally>", or "fail <reason>"; the same verdict as Windows' Get-SccacheS3Verdict.
 _sccache_s3_verdict() {
   local json
@@ -366,9 +392,6 @@ print("ok %s: %d hit(s), %d miss(es), %d written, %d failed" % (l1.get("name"), 
 sccache_s3_check() {
   local state="$1" server="$2" left="$3" verdict="" problem=""
   case "${state}" in
-    off\ *)
-      [ "${server}" = 0 ] || printf 'sccache-s3-check| no S3 level in this RUN (%s); disk only\n' "${state#off }" >&2
-      return 0 ;;
     s3|degraded\ *) ;;
     *)
       if ! _sccache_s3_secret_complete; then
@@ -395,12 +418,8 @@ sccache_s3_check() {
       fi
       problem="${left} write(s) to the S3 level failed and the re-upload did not recover them all" ;;
   esac
-  if _sccache_s3_enforced; then
-    printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0 turns this into a warning)\n' "${problem}" >&2
-    return 1
-  fi
-  printf 'sccache-s3-check| WARN (KATAGLYPHIS_SCCACHE_S3_ENFORCE=0): %s\n' "${problem}" >&2
-  return 0
+  printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3=off on the host leaves the S3 level out)\n' "${problem}" >&2
+  return 1
 }
 
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then

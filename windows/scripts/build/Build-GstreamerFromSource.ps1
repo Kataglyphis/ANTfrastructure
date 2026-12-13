@@ -88,6 +88,8 @@ $script:GstTargetArch = Get-WindowsTargetArch
 $script:GstCross      = Test-WindowsCrossTarget -Arch $script:GstTargetArch
 # Set in phase 3 when meson compiles through the sccache shim.
 $script:GstSccacheShim = $null
+# Set in phase 3 from the one sccache lookup; the cargo step (8b) reads it.
+$script:GstSccache = $null
 Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name 'WindowsSccacheShim.Build.psm1') -DisableNameChecking
 
 $InstallDir = Initialize-SourceBuildEnvironment -InstallDir $InstallDir
@@ -307,6 +309,7 @@ Switch-BuildPhase '3. clang-cl toolchain + sccache'
     # Outside Invoke-SourceBuildChain, so start the server here; remote backend only, a local cache dies with the layer.
     Start-SccacheServerSession
     $gstSccache = Get-SourceBuildSccache
+    $script:GstSccache = $gstSccache
     if ($gstSccache) {
         # 'sccache clang-cl' reached meson as a bare clang-cl: 16 sccache requests for 5,143 ninja steps (hub #182).
         $shim = New-SccacheCompilerShim -Sccache $gstSccache.Source -Compiler $clangCheck.Source -OutDir 'C:\temp\gst-sccache-shim'
@@ -1084,8 +1087,13 @@ Switch-BuildPhase '8b. gst-plugins-rs (cargo)'
     # The tag and plain cargo build the Linux lane uses; see docs/windows-builds.md § gst-plugins-rs on Windows.
     $rsSrcDir = Join-Path $resolvedSrcDir 'gst-plugins-rs'
     $rsPluginDir = Join-Path $resolvedInstallDir 'lib\gstreamer-1.0'
+    # The cache wrapper as the other Rust builds take it, with the real clang-cl in CC (owner 2026-12-09).
+    $rsSccache = $script:GstSccache
+    $rsWrapper = if ($rsSccache) { $rsSccache.Source } else { '' }
+    $rsClangCl = if ($rsSccache) { (Get-Command 'clang-cl' -ErrorAction Stop).Source } else { '' }
     $rsPlan = Get-GstRustCargoPlan -Plugin $requiredPlugins -Arch $script:GstTargetArch -Jobs $gstJobs `
-        -TargetDir (Join-Path $resolvedBuildDir 'gst-plugins-rs-target') -PkgConfigDir (Join-Path $resolvedInstallDir 'lib\pkgconfig')
+        -TargetDir (Join-Path $resolvedBuildDir 'gst-plugins-rs-target') -PkgConfigDir (Join-Path $resolvedInstallDir 'lib\pkgconfig') `
+        -RustcWrapper $rsWrapper -ClangCl $rsClangCl
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
     # Only caches this run creates, so the cleanup never whites out a lower layer's bytes.
     $rsCargoScratch = @(@('registry', 'git') | ForEach-Object { Join-Path $cargoHome $_ } | Where-Object { -not (Test-Path $_) })

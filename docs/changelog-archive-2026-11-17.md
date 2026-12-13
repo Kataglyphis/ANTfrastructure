@@ -1,7 +1,7 @@
 # Changelog archive: 2026-11-15 … 2026-11-17
 
 Preserved entries from the Linux and Windows integration. Later entries are in
-[the current changelog](../CHANGELOG.md); preceding entries are in
+[the 2026-11-18 … 2026-12-06 archive](changelog-archive-2026-12-06.md) and [the current changelog](../CHANGELOG.md); preceding entries are in
 [the 2026-11-13 … 2026-11-14 archive](changelog-archive-2026-11-14.md).
 
 ## 2026-11-17 — preserve readable module closures and resume completed media builds

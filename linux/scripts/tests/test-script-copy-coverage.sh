@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify_script_copy_coverage.py on throwaway roots, since it scans from its own path; see docs/code-quality-tooling.md#script-copy-coverage-copy-coverage
+# verify_script_copy_coverage.py on throwaway roots, since it scans from its own path; see docs/gate-history.md#script-copy-coverage-copy-coverage
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

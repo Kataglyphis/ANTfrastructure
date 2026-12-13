@@ -3,6 +3,7 @@
 set -euo pipefail
 
 core_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "${core_dir}/pinned-python.sh"
 root="$(cd "${core_dir}/../../.." && pwd)"
 report_dir="${root}/logs/code-quality"
 mkdir -p "${report_dir}"
@@ -70,7 +71,7 @@ git -C "${checkout}" checkout --quiet --detach "${ref}" >> "${report}" 2>&1 || r
   report_failure 2 'Pinned WebDAV source has no webdavclient.py'
 
 rc=0
-uvx "ty@${TY_VERSION}" check --python-version 3.14 --python-platform linux \
+uvx "ty@${TY_VERSION}" check --python-version "$(pinned_python_major_minor "${core_dir}/versions.env")" --python-platform linux \
   --extra-search-path "${checkout}" --output-format concise "${script}" >> "${report}" 2>&1 || rc=$?
 cat "${report}"
 [ "${rc}" -eq 0 ] || { echo "WebDAV type gate failed (exit ${rc})" >&2; exit "${rc}"; }

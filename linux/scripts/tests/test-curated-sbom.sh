@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# generate_sbom.py --check, the `sbom` slug; see docs/code-quality-tooling.md#curated-sbom-sbom
+# generate_sbom.py --check, the `sbom` slug; see docs/gate-history.md#curated-sbom-sbom
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

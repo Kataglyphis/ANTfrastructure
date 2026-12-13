@@ -37,12 +37,27 @@ command_not_found_handle() {
 # Trees t_mktemp made, in a file because callers run it inside $(...).
 _T_TMP_REGISTRY="${TMPDIR:-/tmp}/.t-harness-tmp.$$"
 
+# Built with json.dumps, so a fixture never hand-quotes its JSON.
+t_records_json() {
+  python3 -c 'import json, sys
+key, f1, f2, *vals = sys.argv[1:]
+sys.stdout.write(json.dumps({key: [{f1: vals[i], f2: vals[i + 1]} for i in range(0, len(vals), 2)]}))' "$@"
+}
+
 # t_mktemp [mktemp args]: mktemp, with the result removed at the suite's exit.
 t_mktemp() {
   local path
   path="$(mktemp "$@")" || return $?
   printf '%s\n' "${path}" >> "${_T_TMP_REGISTRY}"
   printf '%s\n' "${path}"
+}
+
+# t_suite_init [repo]: prints the suite's repo root (default: the checkout it sits in), then a private temp dir.
+t_suite_init() {
+  local suite_dir
+  suite_dir="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
+  printf '%s\n' "${1:-$(cd "${suite_dir}/../../.." && pwd)}"
+  t_mktemp -d
 }
 
 # t_count_lines <file> [missing-text]: the file's line count, or missing-text (empty by default) when it is absent.
@@ -161,6 +176,16 @@ _t_links() { if ln -s a "$2/b" 2>/dev/null && [ -L "$2/b" ]; then return 0; fi; 
 t_posix_modes() { _t_probe_file _t_modes; }
 _t_modes() { if chmod 711 "$1" && [ "$(stat -c %a "$1" 2>/dev/null)" = 711 ]; then return 0; fi; return 1; }
 
+# t_listen_tcp: a 127.0.0.1 listener that ends on its own after 20 s; sets T_PORT and T_LISTENER, which a case kills.
+t_listen_tcp() {
+  T_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
+  python3 -c 'import socket,sys,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",int(sys.argv[1]))); s.listen(4); time.sleep(20)' "${T_PORT}" &
+  # shellcheck disable=SC2034 # the suite that calls t_listen_tcp kills T_LISTENER
+  T_LISTENER=$!
+  local _try
+  for _try in 1 2 3 4 5 6 7 8 9 10; do bash -c ': >"/dev/tcp/127.0.0.1/$1"' _ "${T_PORT}" 2>/dev/null && break; sleep 0.2; done
+}
+
 # t_posix_python: true when python3 is a POSIX one; Windows' python sees drive-letter paths, not the shell's /tmp or /dev/fd.
 t_posix_python() { python3 -c 'import os, sys; sys.exit(os.sep != "/")'; }
 
@@ -246,6 +271,30 @@ if [ -n "${up}" ]; then mkdir -p "$(dirname "${file}")" && cp "${up}" "${file}";
 cp "${file}" "${out}"
 STUB
   chmod +x "$1/curl"
+}
+
+# t_fake_sccache <dir> <stats-json> [fail-with-s3]: an sccache stand-in in <dir>/bin that logs starts, stops and compiles to <dir>/calls.
+t_fake_sccache() {
+  mkdir -p "$1/bin"
+  printf '%s' "$2" > "$1/stats.json"
+  : > "$1/calls"
+  {
+    printf '#!/bin/bash\nDIR=%q\nFAIL_MODE=%q\n' "$1" "${3:-ok}"
+    cat <<'STUB'
+case "$1" in
+  --version) echo "sccache 0.18.0" ;;
+  --start-server)
+    echo "start${SCCACHE_SERVER_UDS:+ uds=${SCCACHE_SERVER_UDS}} key=${AWS_ACCESS_KEY_ID:-none} chain=${SCCACHE_MULTILEVEL_CHAIN:-none}" >> "${DIR}/calls"
+    if [ "${FAIL_MODE}" = fail-with-s3 ] && [ -n "${AWS_ACCESS_KEY_ID:-}" ]; then
+      echo "sccache: error: Server startup failed: AccessDenied" >&2; exit 2
+    fi ;;
+  --stop-server) echo stop >> "${DIR}/calls" ;;
+  --show-stats) if [ "${2:-}" = --stats-format ]; then cat "${DIR}/stats.json"; else echo "Compile requests executed       1"; fi ;;
+  *) echo "compile $*" >> "${DIR}/calls" ;;
+esac
+STUB
+  } > "$1/bin/sccache"
+  chmod +x "$1/bin/sccache"
 }
 
 # t_fn_src <file> <function>: one top-level function's source; 1 when gone, so callers add `|| exit 1`.
@@ -368,6 +417,11 @@ t_stop_children() {
   done
 }
 
+# t_kill_recorded_groups <file>...: SIGKILL the process group each non-empty file names; a dead group is a no-op.
+t_kill_recorded_groups() {
+  local f
+  for f in "$@"; do [ ! -s "${f}" ] || kill -KILL -- "-$(cat "${f}")" 2>/dev/null || true; done
+}
 # t_logged <file> <command...>: run it with its output in <file>, which a subshell (t_assert_rc's) cannot lose.
 t_logged() { local file="$1"; shift; "$@" > "${file}" 2>&1; }
 
@@ -597,6 +651,16 @@ t_run_fixture_worker() {
   local worker="$1"
   shift
   bash "${worker}" "${BASH_SOURCE[0]}" "$@"
+}
+
+# t_run_clean <script> <env-array> [args...]: the script in a cleared environment with the array's VAR=value pairs; OUT and RC hold its output and status.
+t_run_clean() {
+  local script="$1"
+  local -n _trc_pairs="$2"
+  shift 2
+  RC=0
+  # shellcheck disable=SC2034 # RC and OUT are read by the caller
+  OUT="$(env -i "${_trc_pairs[@]}" bash "${script}" "$@" 2>&1)" || RC=$?
 }
 
 # Captured failures stay observable as data for the caller's assertions.

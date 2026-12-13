@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Six fleet workflow conventions (runner-ban, job-timeout, permissions, artifact-error, sha-pin, run-filter), asserted.
 
-Usage: verify_workflow_conventions.py [<consumer root>]; see docs/code-quality-tooling.md#six-fleet-workflow-conventions-workflow-lint
+Usage: verify_workflow_conventions.py [<consumer root>]; see docs/gate-history.md#six-fleet-workflow-conventions-workflow-lint
 Not covered: what a pinned SHA contains, actions fetched inside run: blocks, and container image digests.
 """
 from __future__ import annotations

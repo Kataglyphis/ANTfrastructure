@@ -190,4 +190,4 @@ The `doc-prose` gate measures each page's average sentence length, its share of 
 words, its dates and decision ids per 1000 words and its bold per 1000 words. A page in the census
 may only get better. A page without census rows must stay within 22 words per sentence, 15 % long
 sentences and 2 dates or ids per 1000 words. `AGENTS.md` also has a word budget. The details:
-[code-quality-tooling.md § Doc prose](code-quality-tooling.md#doc-prose-doc-prose).
+[code-quality-tooling.md § Doc prose](readme-and-docs-gates.md#doc-prose-doc-prose).

@@ -46,7 +46,7 @@ Check before a heavy job: `free -g` shows at least 6 GB available, `systemctl is
 ## lavapipe on aarch64
 
 The CI image sets `LP_NATIVE_VECTOR_WIDTH=256`, which lavapipe's acceleration-structure builds need on arm64
-([`failure-modes.md`](failure-modes.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64)). LLVM's
+([`failure-modes.md`](linux-cross-failures.md#lavapipe-segfaults-building-an-acceleration-structure-on-arm64)). LLVM's
 AArch64 JIT aborted wgpu test runs at that width about one run in five, with
 `LLVM ERROR: Do not know how to split this operator's operand!`. Run wgpu suites with
 `LP_NATIVE_VECTOR_WIDTH=128` on this host, and keep 256 for Vulkan ray tracing.

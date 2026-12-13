@@ -453,7 +453,7 @@ echo "    Prefix: ${CERBERO_PREFIX}"
 # Proof-of-effect: the mirror line as WRITTEN into the .cbc, not the heredoc source.
 echo "    Extra mirrors: $(grep -m1 '^extra_mirrors = ' "${CONFIG_NAME}.cbc" || echo 'MISSING — FD-OUTAGE fallback NOT configured') (FD-OUTAGE)"
 
-# Cerbero's curl has a connect timeout but no stall timeout; a sourceforge mirror held one open for hours. See docs/failure-modes.md#cerbero-a-fetch-hangs-for-hours-on-a-stalled-mirror
+# Cerbero's curl has a connect timeout but no stall timeout; a sourceforge mirror held one open for hours. See docs/linux-cross-failures.md#cerbero-a-fetch-hangs-for-hours-on-a-stalled-mirror
 cerbero_curl_stall_guard() {
     CURL_HOME="${CERBERO_HOME}/curl-home"
     mkdir -p "${CURL_HOME}"
@@ -461,7 +461,7 @@ cerbero_curl_stall_guard() {
     export CURL_HOME
 }
 
-# A 200 error page fails the checksum, which cerbero does not retry or mirror: re-run the fetch alone. See docs/failure-modes.md#cerbero-a-checksum-fails-once
+# A 200 error page fails the checksum, which cerbero does not retry or mirror: re-run the fetch alone. See docs/linux-cross-failures.md#cerbero-a-checksum-fails-once
 cerbero_fetch_package_retry() {
     local attempt
     cerbero_curl_stall_guard

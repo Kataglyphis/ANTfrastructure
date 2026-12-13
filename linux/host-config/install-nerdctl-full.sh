@@ -484,7 +484,7 @@ if [ "${_ok}" != "1" ]; then
   exit 1
 fi
 
-# The restart dropped the QEMU binfmt registration with the rootlesskit namespace: docs/failure-modes.md#exec-format-error-on-a-foreign-arch-build
+# The restart dropped the QEMU binfmt registration with the rootlesskit namespace: docs/linux-cross-failures.md#exec-format-error-on-a-foreign-arch-build
 _binfmt_missing=""
 for _h in qemu-aarch64 qemu-riscv64; do
   if binfmt_handler_enabled "${_h}" "${_SETUPTOOL:-}" discover-if-empty; then continue; fi

@@ -80,6 +80,78 @@ DATA_ENV="$(cfg data_env)"
 DATA_DIR="$(cfg data_dir)"
 LICENSE_FILE="$(cfg license_file)"
 app_packaging_validate_project_license "${LICENSE_FILE}" || err "the Python app license is required"
+# app.json's optional flet_client: the image's Flet desktop client travels in the bundle (docs/python-app-bundles.md).
+FLET_CLIENT="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_client", False); print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
+case "${FLET_CLIENT}" in
+  true|false) ;;
+  *) err "app.json flet_client must be true or false" ;;
+esac
+# <dir>: the Flet client's texts, each matching its notices.tsv row, and the two the bundle must carry.
+flet_verify_licenses() {
+  local dir="$1" h s want
+  [ -f "${dir}/notices.tsv" ] || { echo "no Flet client notices at ${dir}/notices.tsv" >&2; return 1; }
+  [ -n "$(tail -n +2 "${dir}/notices.tsv")" ] || { echo "Flet client notices list no texts" >&2; return 1; }
+  while IFS=$'\t' read -r h _ _ s; do
+    if [ ! -s "${dir}/${s}" ] || [ "$(sha256sum < "${dir}/${s}" | cut -d' ' -f1)" != "${h}" ]; then
+      echo "Flet client notice ${s} does not match notices.tsv" >&2
+      return 1
+    fi
+  done < <(tail -n +2 "${dir}/notices.tsv")
+  for want in flet-LICENSE flutter-NOTICES.Z; do
+    if ! awk -F'\t' -v w="${want}" 'NR > 1 && $4 == w { found = 1 } END { exit !found }' "${dir}/notices.tsv"; then
+      echo "Flet client notices lack ${want}" >&2
+      return 1
+    fi
+  done
+}
+if [ "${FLET_CLIENT}" = true ]; then
+  [ -n "${FLET_VIEW_PATH:-}" ] || err "flet_client needs FLET_VIEW_PATH, the image's Flet client (install-flet-client.sh)"
+  [ -x "${FLET_VIEW_PATH}/flet" ] || err "no Flet client at ${FLET_VIEW_PATH}/flet"
+  flet_verify_licenses "${FLET_VIEW_PATH}/licenses" || err "the Flet client's licence texts do not verify"
+fi
+# One path for the bundled client: the copy, the launchers and the loader all name it.
+FLET_BUNDLE_DIR="flet-client/linux"
+# The launchers override a caller's FLET_VIEW_PATH with the bundle's client, as data_env does for data.
+flet_launcher_env() {
+  if [ "$1" = true ]; then
+    printf '%s\n' "export FLET_VIEW_PATH=\"\$root/${FLET_BUNDLE_DIR}\""
+    printf '%s\n' "export GSETTINGS_SCHEMA_DIR=\"\$root/runtime/share/glib-2.0/schemas\""
+  fi
+}
+# The Flutter client is the one executable the loader wraps in place.
+flet_loader_exes() {
+  if [ "$1" = true ]; then printf '%s\n' "${FLET_BUNDLE_DIR}/flet"; fi
+}
+# <app id> <true|false>: the variables every launcher sets when the bundle ships plugins (docs/python-app-bundles.md § GStreamer).
+gst_launcher_env() {
+  if [ "$2" = true ]; then
+    printf '%s\n' "export GST_PLUGIN_PATH=\"\$root/runtime/lib/gstreamer-1.0\" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no"
+    printf '%s\n' "copy=\$(printf %s \"\$root\" | cksum | cut -d' ' -f1)"
+    printf '%s\n' "export GST_REGISTRY=\"\${XDG_CACHE_HOME:-\${HOME:-/tmp}/.cache}/$1/gstreamer-\$copy.bin\""
+    printf '%s\n' "export PATH=\"\$root/runtime/libexec/gstreamer:\$PATH\""
+  fi
+}
+# <script> <module:function> <data env> <data dir> <gst exports> <flet exports>: isolated_entry_ready in python-app-deb-depends.py accepts exactly this shape.
+entry_launcher() {
+  local script="$1" target="$2" data_env="$3" data_dir="$4" gst_env="$5" flet_env="$6"
+  cat <<EOF
+#!/bin/sh
+# ${script}: runs ${target} on the bundle's own CPython; -I keeps PYTHON* variables and the user site out, -B leaves the install dir unwritten.
+here=\$(dirname "\$(readlink -f "\$0")")
+root=\$(dirname "\$here")
+export ${data_env}="\$root/${data_dir}"
+${gst_env}
+${flet_env}
+exec "\$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "${script}"; from ${target%%:*} import ${target##*:} as _entry; sys.exit(_entry())' "\$@"
+EOF
+}
+# <lib dir> <system lib dir>: copies the image's libsecret-1.so.0 beside the GTK libraries (CON104). No bundled ELF NEEDs it, so the ELF closure never copies it; the closure then adds the libraries it needs (libgcrypt, libgpg-error).
+flet_secret_stage() {
+  local lib="$1" system="$2"
+  [ -f "${system}/libsecret-1.so.0" ] || err "no libsecret-1.so.0 in ${system}: the image ships none (CON105)"
+  mkdir -p "${lib}" || err "could not create ${lib}"
+  cp -L "${system}/libsecret-1.so.0" "${lib}/libsecret-1.so.0" || err "could not copy libsecret-1.so.0 from ${system}"
+}
 mapfile -t EXTRAS < <(cfg extras)
 mapfile -t SCRIPTS < <(cfg scripts)
 mapfile -t SELF_TEST < <(cfg self_test)
@@ -95,6 +167,14 @@ RUNTIME="${BUNDLE}/runtime"
 rm -rf "${BUNDLE}"
 mkdir -p "${BUNDLE}/bin"
 app_packaging_stage_project_license "${LICENSE_FILE}" "${BUNDLE}" || err "could not stage the Python app license"
+if [ "${FLET_CLIENT}" = true ]; then
+  info "== Flet client: the image's desktop client, under ${FLET_BUNDLE_DIR}"
+  mkdir -p "${BUNDLE}/${FLET_BUNDLE_DIR}"
+  cp -a "${FLET_VIEW_PATH}/." "${BUNDLE}/${FLET_BUNDLE_DIR}/" || err "could not copy the Flet client from ${FLET_VIEW_PATH}"
+  flet_verify_licenses "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" || err "the copied Flet client's licence texts do not verify"
+  mkdir -p "${BUNDLE}/licenses" && mv "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" "${BUNDLE}/licenses/flet-client" || err "could not move the Flet client's licence texts to licenses/"
+  flet_secret_stage "${RUNTIME}/lib" "${FLET_SECRET_LIBDIR:-/usr/lib/${MULTIARCH}}"
+fi
 
 # select_app_wheel <dir> <dist key> <arch> <abi>: the binary wheel for the runtime's ABI (or abi3), else the pure one; another ABI's binaries alone are an error.
 select_app_wheel() {
@@ -194,13 +274,10 @@ install_python_app_packages "${PY}" "${app_wheel}" "${ort_wheel}" "${WORK_DIR}" 
 "${PY}" -m compileall -q -j 0 -x '/(site-packages|test|tests|idlelib)/' "$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')"
 
 info "== launchers"
-gst_env=""
-if [ "${#GST_PLUGINS[@]}" -gt 0 ]; then
-  gst_env="export GST_PLUGIN_PATH=\"\$root/runtime/lib/gstreamer-1.0\" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no
-copy=\$(printf %s \"\$root\" | cksum | cut -d' ' -f1)
-export GST_REGISTRY=\"\${XDG_CACHE_HOME:-\${HOME:-/tmp}/.cache}/${APP_ID}/gstreamer-\$copy.bin\"
-export PATH=\"\$root/runtime/libexec/gstreamer:\$PATH\""
-fi
+gst_bundled=false
+if [ "${#GST_PLUGINS[@]}" -gt 0 ]; then gst_bundled=true; fi
+gst_env="$(gst_launcher_env "${APP_ID}" "${gst_bundled}")"
+flet_env="$(flet_launcher_env "${FLET_CLIENT}")"
 entry_points="$("${PY}" -I -c 'import sys
 from importlib.metadata import distribution
 for ep in distribution(sys.argv[1]).entry_points.select(group="console_scripts"):
@@ -208,17 +285,7 @@ for ep in distribution(sys.argv[1]).entry_points.select(group="console_scripts")
 for script in "${SCRIPTS[@]}"; do
   target="$(printf '%s\n' "${entry_points}" | awk -v n="${script}" '$1 == n { print $2 }')"
   [[ "${target}" =~ ^[A-Za-z0-9_.]+:[A-Za-z0-9_]+$ ]] || err "${DISTRIBUTION} declares no console script '${script}' as module:function"
-  module="${target%%:*}"
-  func="${target##*:}"
-  cat > "${BUNDLE}/bin/${script}" <<EOF
-#!/bin/sh
-# ${script}: runs ${target} on the bundle's own CPython; -I keeps PYTHON* variables and the user site out, -B leaves the install dir unwritten.
-here=\$(dirname "\$(readlink -f "\$0")")
-root=\$(dirname "\$here")
-export ${DATA_ENV}="\$root/${DATA_DIR}"
-${gst_env}
-exec "\$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "${script}"; from ${module} import ${func} as _entry; sys.exit(_entry())' "\$@"
-EOF
+  entry_launcher "${script}" "${target}" "${DATA_ENV}" "${DATA_DIR}" "${gst_env}" "${flet_env}" > "${BUNDLE}/bin/${script}"
   chmod 0755 "${BUNDLE}/bin/${script}"
   info "  ${script} -> ${target}"
 done
@@ -245,7 +312,7 @@ info "== ELF closure"
 # G6 needs the chain ORT byte-identical, so it is protected and preloaded; the DNNL wheel carries its libdnnl.so.3 (CON191).
 ALLOWED_UNRESOLVED=()
 HOST_GPU_SONAMES=()
-closure_args=()
+closure_args=(--copies "${WORK_DIR}/closure-copies.tsv")
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
 # An image built before CON191 has a DNNL EP without libdnnl.so.3; it stays unloaded unless asked for.
 if [ -e "${site_packages}/onnxruntime/capi/libonnxruntime_providers_dnnl.so" ] && [ ! -e "${site_packages}/onnxruntime/capi/libdnnl.so.3" ]; then
@@ -301,6 +368,12 @@ if [ "${host_gpu_runtime}" = true ]; then
     printf 'Required direct host libraries: %s\n' "${HOST_GPU_SONAMES[*]}"
   } > "${BUNDLE}/REQUIRES-GPU-RUNTIME.txt"
 fi
+if [ "${FLET_CLIENT}" = true ]; then
+  # The closure truncates its copies list and never copied libsecret, which was staged before it: its row joins the list here.
+  printf 'libsecret-1.so.0\t%s\n' "/usr/lib/${MULTIARCH}/libsecret-1.so.0" >> "${WORK_DIR}/closure-copies.tsv"
+  info "== GTK runtime: LGPL texts for its closure, and the compiled GSettings schemas"
+  python3 -I "${SCRIPT_DIR}/gtk-runtime.py" stage --bundle "${BUNDLE}" --copies "${WORK_DIR}/closure-copies.tsv" || err "the GTK runtime's licence texts do not stage"
+fi
 cat > "${site_packages}/sitecustomize.py" <<'PY'
 # Written by python-app-bundle.sh: loads what the protected chain ORT needs from runtime/lib, so its sonames resolve.
 import ctypes
@@ -322,7 +395,9 @@ for tool in "${GST_TOOLS[@]}"; do gst_tools+=("runtime/libexec/gstreamer/${tool}
 loader_args=(--beside)
 if [ "${host_gpu_runtime}" = true ]; then loader_args+=(--external-library-path); fi
 if [ -n "${ort_library_path}" ]; then loader_args+=(--library-path "${ort_library_path}"); fi
-bash "${SCRIPT_DIR}/bundle-loader.sh" "${loader_args[@]}" "${BUNDLE}" "${RUNTIME}/lib" "runtime/bin/$(basename "$(readlink -f "${PY}")")" "${gst_tools[@]}"
+# A Flutter client finds its data/ beside the executable: the loader wraps it in place.
+mapfile -t FLET_LOADER < <(flet_loader_exes "${FLET_CLIENT}")
+bash "${SCRIPT_DIR}/bundle-loader.sh" "${loader_args[@]}" "${BUNDLE}" "${RUNTIME}/lib" "runtime/bin/$(basename "$(readlink -f "${PY}")")" "${gst_tools[@]}" "${FLET_LOADER[@]}"
 GLIBC_VERSION="$(getconf GNU_LIBC_VERSION | awk '{ print $2 }')"
 
 if [ "${#GST_ELEMENTS[@]}" -gt 0 ]; then

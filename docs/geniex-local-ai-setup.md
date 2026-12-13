@@ -36,18 +36,18 @@ repositories, one pointer for each:
 
 | Measurement | Where |
 |---|---|
-| Tool calls | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#tool-calls) |
-| `max_tokens` | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#max-tokens) |
-| `temperature: 0` | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#temperature) |
-| Output ceiling | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#cap-2048) |
-| Prefix cache | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#prefix-cache) |
-| QAIRT context | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#qairt-context) |
-| i-quants | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#i-quants) |
-| Function calling | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#function-calling) |
-| Coding benchmark | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#coding-benchmark) |
-| Budget at 8000 tokens | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#budget-8000) |
-| 27-task set | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#task-set-27) |
-| End-to-end agent run | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/feat/geniex-v061-measurements/docs/geniex-measurements-v061.md#agent-benchmark) |
+| Tool calls | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/develop/docs/geniex-measurements-v061.md#tool-calls) |
+| `max_tokens` | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/develop/docs/geniex-measurements-v061.md#max-tokens) |
+| `temperature: 0` | [OxidANT](https://github.com/Kataglyphis/OxidANT/blob/develop/docs/geniex-measurements-v061.md#temperature) |
+| Output ceiling | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/develop/docs/geniex-measurements-v061.md#cap-2048) |
+| Prefix cache | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/develop/docs/geniex-measurements-v061.md#prefix-cache) |
+| QAIRT context | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/develop/docs/geniex-measurements-v061.md#qairt-context) |
+| i-quants | [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine/blob/develop/docs/geniex-measurements-v061.md#i-quants) |
+| Function calling | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#function-calling) |
+| Coding benchmark | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#coding-benchmark) |
+| Budget at 8000 tokens | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#budget-8000) |
+| 27-task set | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#task-set-27) |
+| End-to-end agent run | [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/geniex-measurements-v061.md#agent-benchmark) |
 
 The grader changed after a panel review. Re-derive any figure before you compare it.
 
@@ -140,48 +140,31 @@ No `sudo`; installs to `~/.local/share/geniex` with a launcher in
 `~/.local/bin`. Verify the installer's SHA256 sidecar is checked before use
 (it is — Qualcomm ships a `.sha256` and the installer verifies it).
 
-### Shipped in the ARM64 images (CON301)
+### In the Linux ARM64 image
 
-The arm64 runtime image installs one pinned GenieX release, `GENIEX_VERSION` in
-`linux/scripts/01-core/tool-pins.env` (v0.12.2 at this writing). The Windows ARM64
-setup is pinned in the same block, and `windows/scripts/build/Install-GeniexCli.ps1` installs
-it on an arm64 device. Each artifact is checked against its pinned SHA256 before anything runs:
+The arm64 wrapper image carries the CPU build at `/usr/local/lib/geniex`, started by `/usr/local/bin/geniex`.
+[`install-geniex-cli.sh`](../linux/scripts/06-packaging/install-geniex-cli.sh) installs it from the pinned release,
+and it refuses bytes that do not match `GENIEX_LINUX_ARM64_CPU_SHA256` in
+[`versions.env`](../linux/scripts/01-core/versions.env). amd64 gets no GenieX.
 
-| Artifact | Installed as | SHA256 |
-| --- | --- | --- |
-| `geniex-cli-linux-arm64-cpu-v0.12.2.tar.gz` | `/opt/geniex/v0.12.2`, launcher `/usr/local/bin/geniex` (`linux/scripts/06-packaging/install-geniex.sh`) | `c23d337d3e32185d42f60e3973bed82a5bf61bfb07cf50339800463af6ceaa10` |
-| `geniex-cli-setup-windows-arm64-v0.12.2.exe` | silent Inno Setup run (`windows/scripts/build/Install-GeniexCli.ps1`) | `41828083238102bba9758352b262959d672e8d420d982e527df484c2a585c82a` |
+- The CPU build needs only the image's base libraries. The NPU and GPU build needs the host's Qualcomm drivers,
+  which a plain container run does not provide.
+- The binary's RUNPATH does not name the prefix, and `libgeniex.so` opens its plugin by name from `llama_cpp/`.
+  The launcher puts both directories on `LD_LIBRARY_PATH`.
+- The build checks that every shared object resolves and that `geniex --version` names the pinned release.
+- No release artifact carries GenieX's `LICENSE` or `NOTICE`. The installer fetches both at the tag, checks them
+  against `GENIEX_LICENSE_SHA256` and `GENIEX_NOTICE_SHA256`, and copies them beside the binary and into
+  `/usr/local/share/doc/geniex/`.
+- It does not check the Compose endpoint or any NPU path. Those need the image built and the hardware.
 
-This section records what ships and under which licence. Measurements of this release belong in the consumer repositories named at the top of this page.
+### On a Windows ARM64 device
 
-*Why the CPU build.* The full `geniex-cli-linux-arm64-v0.12.2.tar.gz` (123 MB) adds
-`qairt/` (the QAIRT runtime and the Hexagon HTP libraries) and the `libggml-htp-*.so`
-plugins. Qualcomm's terms for those binaries are not in the release and are not recorded
-here. Shipping them in an image is the owner's decision.
+[`Install-GeniexCli.ps1`](../windows/scripts/build/Install-GeniexCli.ps1) installs the Windows ARM64 setup on an
+arm64 device. It checks the setup against `GENIEX_WINDOWS_ARM64_SETUP_SHA256`, runs it silently into `C:\geniex`,
+copies the two texts beside `geniex.exe`, and fails unless `geniex.exe --version` names the pin. It has not run
+on a device yet, and the Windows bundle does not stage the setup.
 
-*Licence and notices.* The licence is BSD 3-Clause, `Copyright (c) 2024-2026, Qualcomm
-Technologies, Inc. and/or its subsidiaries`. The repository's `NOTICE` lists the third-party
-components, among them llama.cpp and ggml (MIT). Neither Linux release tarball carries a
-`LICENSE` or `NOTICE`. The image therefore copies both, pinned as `GENIEX_LICENSE_SHA256` and
-`GENIEX_NOTICE_SHA256` from the tag, into `/usr/local/share/doc/geniex/` and beside the
-binary. The BSD clause asks the distributor of the binary to reproduce the notice and the
-licence text. The Windows installer is Inno Setup 6.7.0. Its file list was not read here,
-because innoextract 1.9 cannot open that setup data version, so the notices it installs are
-unknown until a Windows host lists the installed tree.
-
-*Launcher.* The binary's RUNPATH has no `$ORIGIN` entry, so the launcher sets
-`LD_LIBRARY_PATH` to the install directory, as the release's own `install.sh` does. GenieX
-keeps its model cache under `$HOME/.cache/geniex`, so `HOME` must be set.
-
-*Bumping.* The version and its four digests move together, by hand: download each asset,
-run `sha256sum`, and compare the result with the digest the release lists. `bump_versions.py`
-lists `GENIEX_VERSION` as standalone, so no tool moves them for you.
-
-*Not proved yet.* No arm64 host has built the image or run `geniex --version`, so the arm64
-smoke is unverified. The Windows script has not run on a Windows ARM64 device, and the Windows
-bundle does not stage the setup yet: `windows/Dockerfile.media-merge-builder` and
-`Export-Arm64Bundle.ps1` are unchanged. The Compose endpoint in `linux/llm-stack` and the NPU path need the owner's
-stack and hardware. This change does not touch either.
+`bump_versions.py` moves the version and all four digests together.
 
 ## First-run chipset (headless)
 

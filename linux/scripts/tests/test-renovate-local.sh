@@ -582,7 +582,7 @@ t_assert_contains "$(cat "${ARGV_LOG}")" "cargo | update -p cxx@1.0 | gp" \
   "and the lockfile owner ran for the named dep, disambiguated by the range"
 t_assert_ok git -C "${GP}" diff --quiet HEAD
 
-# (H) Nested submodules: `--ignore-submodules=all` would pass H1/H2 and fail H3; see docs/dependency-updates.md#the-nested-submodule-that-no-end-of-line-option-can-reach
+# (H) Nested submodules: `--ignore-submodules=all` would pass H1/H2 and fail H3; see docs/dependency-pins-and-lockfiles.md#the-nested-submodule-that-no-end-of-line-option-can-reach
 H_REPORT="${WORK}/h.json"
 _report "${H_REPORT}" git-submodules .gitmodules sub main main
 

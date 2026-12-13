@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for verify-android-stage-parity.sh. See docs/code-quality-tooling.md#android-library-stage-parity-android-parity
+# Tests for verify-android-stage-parity.sh. See docs/gate-history.md#android-library-stage-parity-android-parity
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

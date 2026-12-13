@@ -129,6 +129,45 @@ t_assert_eq "$([ -e "${_probe_mark}" ] && echo probed || echo quiet)" "quiet" \
   "the switch is honoured before anything starts a server"
 rm -f "${_probe_mark}"
 
+# SCCACHE_DISABLE=1: the launcher execs the compiler alone, so no resolver path may start a server.
+_dis_calls="${WORK}/disabled.calls"
+_readiness_probe() (
+  sccache() { printf '%s\n' "$*" >> "${_dis_calls}"; return 0; }
+  sccache_start_server() { printf 'hook\n' >> "${_dis_calls}"; return 0; }
+  compiler_cache_sccache_ready hook
+)
+_setup_probe() (
+  sccache() { printf '%s\n' "$*" >> "${_dis_calls}"; return 0; }
+  sccache_start_server() { printf 'hook\n' >> "${_dis_calls}"; return 0; }
+  sccache_export_server_address() { return 0; }
+  _resolve_compiler_cache_launcher() { printf '%s' "${WORK}/launcher.sh"; }
+  _cc_info() { :; }
+  export USE_SCCACHE=1 SCCACHE_CACHE_SIZE=10G SCCACHE_DIR="${WORK}/cache"
+  setup_sccache
+)
+eval "$(t_fn_src "${TESTS_DIR}/../01-core/compiler-cache.sh" _sccache_available)"
+eval "$(t_fn_src "${TESTS_DIR}/../01-core/compiler-cache.sh" setup_sccache)"
+
+t_case "SCCACHE_DISABLE=1: the readiness probe starts no server"
+rm -f "${_dis_calls}"
+( export SCCACHE_DISABLE=1; _readiness_probe ) >/dev/null 2>&1
+t_assert_eq "$(cat "${_dis_calls}" 2>/dev/null)" "" "no --start-server and no --show-stats"
+
+t_case "SCCACHE_DISABLE=1: setup_sccache starts no server"
+rm -f "${_dis_calls}"
+( export SCCACHE_DISABLE=1; _setup_probe ) >/dev/null 2>&1
+t_assert_eq "$(cat "${_dis_calls}" 2>/dev/null)" "" "the launcher stays wired; nothing is started"
+
+t_case "SCCACHE_DISABLE unset: the readiness probe still starts the server"
+rm -f "${_dis_calls}"
+( unset SCCACHE_DISABLE; _readiness_probe ) >/dev/null 2>&1
+t_assert_eq "$(cat "${_dis_calls}" 2>/dev/null)" $'hook\n--show-stats' "the enabled path is unchanged"
+
+t_case "SCCACHE_DISABLE unset: setup_sccache still starts the server"
+rm -f "${_dis_calls}"
+( unset SCCACHE_DISABLE; _setup_probe ) >/dev/null 2>&1
+t_assert_eq "$(cat "${_dis_calls}" 2>/dev/null)" "hook" "the enabled path is unchanged"
+
 t_case "the env owner writes nothing to stdout"
 _env_quiet="$(
   _load_env_fn

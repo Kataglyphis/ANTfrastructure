@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A shard plan that drops or repeats an entry turns every hub round red or thin; see docs/code-quality-tooling.md#the-shard-plan
+# A shard plan that drops or repeats an entry turns every hub round red or thin; see docs/mutation-gate.md#the-shard-plan
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh

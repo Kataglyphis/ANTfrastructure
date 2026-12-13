@@ -91,6 +91,12 @@ if _sccache_own_failure "${_err}"; then
   fi
   if _sccache_own_failure "${_err}"; then
     # Report it before compiling directly: a silent bypass would hide a dead cache.
+    _bypass_log="${TMPDIR:-/tmp}/sccache-fallbacks.log"
+    if [ ! -s "${_bypass_log}" ]; then
+      printf '::warning title=sccache bypassed::a compile ran without the cache: sccache failed twice on its own account [server=%s]\n' \
+        "${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}" >&2
+    fi
+    command printf 'x\n' 2>/dev/null >>"${_bypass_log}"
     printf 'sccache-launcher: sccache failed twice on its own account [server=%s]; compiling directly.\n' \
       "${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}" >&2
     sed 's/^/sccache-launcher:   /' "${_err}" >&2

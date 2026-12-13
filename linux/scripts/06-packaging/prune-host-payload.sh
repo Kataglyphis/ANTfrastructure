@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Runs before the Android and Rust COPYs. See docs/artifact-copy-completeness.md § The host payload stays with the host that runs it
+# Runs before the Rust COPYs. See docs/artifact-copy-completeness.md § The host payload stays with the host that runs it
 
-# Read by smoke-android.sh, install-android-emulator.sh and the contract gate; android-sdk.sh writes the same file.
+# Read by smoke-android.sh, install-android-emulator.sh and the contract gate; written by android-sdk.sh and, on amd64, here.
 ANDROID_PAYLOAD_OFF_MARKER=".android-payload-off"
 
 # Beside the script in the Dockerfile's bind mount, in 01-core from a checkout.
@@ -50,7 +50,14 @@ prune_foreign_rust() {
 prune_android_payload() {
   local sdk="$1" payload="$2" target_arch="$3"
   echo "host-payload: emptying ${sdk} and ${payload} (HOST_PAYLOAD=off for ${target_arch})"
-  _empty_dir "${sdk}"
+    _empty_dir "${sdk}"
+  # CON342: arm64 and riscv64 keep no /opt/android; the readers take a missing directory as payload-off.
+  case "${target_arch}" in
+    arm64|riscv64)
+      _empty_dir "${payload}"
+      if [ -d "${payload}" ]; then rmdir "${payload}"; fi
+      return 0 ;;
+  esac
   if [ -f "${payload}/${ANDROID_PAYLOAD_OFF_MARKER}" ]; then
     _empty_dir "${payload}" "${ANDROID_PAYLOAD_OFF_MARKER}"
     echo "host-payload: keeping the existing ${payload}/${ANDROID_PAYLOAD_OFF_MARKER}"

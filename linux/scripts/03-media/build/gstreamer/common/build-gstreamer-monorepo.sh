@@ -187,7 +187,7 @@ _gst_monorepo_meson_base_flags() {
     "-Drtsp_server=enabled"
     "-Dpython=${python_feature}"
     "-Dintrospection=enabled"
-    # libunwind ahead of libgcc_s turns an exception through std::call_once into a segfault: docs/failure-modes.md#an-exception-through-stdcall_once-segfaults-in-libunwind
+    # libunwind ahead of libgcc_s turns an exception through std::call_once into a segfault: docs/linux-cross-failures.md#an-exception-through-stdcall_once-segfaults-in-libunwind
     "-Dgstreamer:libunwind=disabled"
   )
 
