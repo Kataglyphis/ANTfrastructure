@@ -30009,6 +30009,54 @@
   "why": "The owner preserves a failed helper reset status even under a conditional source."
  },
  {
+  "id": "cross-build.apt-libgcc-common-version-every-index-offers",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "      _cross_libgcc_offered \"${arch}\" \"${version}\" || continue 2",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a version one foreign index lacks would be pinned, and the cross install stops"
+ },
+ {
+  "id": "cross-build.apt-libgcc-host-downgrade-allowed",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "  if [ \"${#specs[@]}\" -gt 0 ]; then flags+=(--allow-downgrades); fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a fresh base already carries the newer host gcc, which apt refuses to move down without the flag"
+ },
+ {
+  "id": "cross-build.apt-libgcc-downgrade-only-the-gcc-source",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "'$2 == src && $1 ~ (\":\" arch \"$\") && $3 != want",
+  "replace": "'$1 ~ (\":\" arch \"$\") && $3 != want",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "the downgrade must name only packages built from the gcc source, never unrelated host packages"
+ },
+ {
+  "id": "cross-build.apt-libgcc-hold-is-written",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "  printf 'Package: src:%s\\nPin: version %s\\nPin-Priority: 1001\\n' \"${1%-base}\" \"$2\" > \"${pref}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "without the hold the next host install moves gcc to the candidate and breaks the foreign Multi-Arch copy"
+ },
+ {
+  "id": "cross-build.apt-libgcc-hold-is-lifted",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "    rm -f \"${pref}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a stale hold keeps the host on the old gcc after every foreign index caught up"
+ },
+ {
+  "id": "cross-build.apt-libgcc-offered-matches-the-version",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "$2 == want { found = 1 }",
+  "replace": "{ found = 1 }",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "an index that lists any libgcc-s1 version would count as offering the candidate"
+ },
+ {
   "id": "lib.apt-update-marker-before-source",
   "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
   "find": "if ! IFS= read -r _gar_marker < \"${_gar_owner}\" || [ \"${_gar_marker}\" != '# ANT_APT_UPDATE_SOURCE_API=1' ]; then",
@@ -58814,6 +58862,22 @@
   "why": "Every editable sync can compile and therefore receives the same cache scope."
  },
  {
+  "id": "python.packaging.cross-rust-builds-for-the-target",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  export CARGO_BUILD_TARGET=\"riscv64gc-unknown-linux-gnu\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "without a Cargo target setuptools_rust builds the PyO3 extension for amd64 and names it riscv64, which the riscv64 wheel smoke cannot load"
+ },
+ {
+  "id": "python.packaging.cross-pyo3-python-version",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  export PYO3_CROSS_PYTHON_VERSION=\"${PYTHON_VERSION}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "a cross PyO3 build without a version falls back to its oldest supported API instead of the pinned interpreter's"
+ },
+ {
   "id": "python.compile-cache.copied-helper",
   "target": "linux/scripts/tests/python-ci-fixture.sh",
   "find": "02-toolchain/python/ci-compiler-cache.sh \"${@:3}\"",
@@ -74502,6 +74566,46 @@
   "replace": "            pass\n",
   "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
   "why": "the scanner must hand each importer's symbol references to the bound"
+ },
+ {
+  "id": "packaging.deb-entry-blank-stands-for-an-absent-block",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    if lines[start:start + 1] == [\"\"]:",
+  "replace": "    if lines[start:start + 1] == [\"#\"]:",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "the builder writes one blank line for an absent GStreamer or Flet block, so a launcher without either must still pass"
+ },
+ {
+  "id": "packaging.deb-entry-flet-block-accepted",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    (r'export FLET_VIEW_PATH=\"\\$root/[A-Za-z0-9_./-]+\"',",
+  "replace": "    (r'export FLET_VIEW_PATH=\"\\$root/flet\"',",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a flet_client bundle's launchers carry the two Flet exports and must pass"
+ },
+ {
+  "id": "packaging.deb-entry-gst-registry-per-copy",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "/gstreamer-\\$copy\\.bin\"',",
+  "replace": "/gstreamer\\.bin\"',",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a bundle with GStreamer plugins writes the per-copy registry export into every launcher, which must pass"
+ },
+ {
+  "id": "packaging.deb-entry-exec-is-the-last-line",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    return end == len(lines) - 1 and re.fullmatch(command, lines[-1]) is not None",
+  "replace": "    return re.fullmatch(command, lines[-1]) is not None",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a line between the blocks and exec, such as an LD_PRELOAD export, would pass unseen"
+ },
+ {
+  "id": "python.app-bundle.launcher-flet-line",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "${gst_env}\n${flet_env}\nexec",
+  "replace": "${gst_env}\nexec",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a builder line the entry check does not expect fails every bundle's preload proof, the drift this suite exists for"
  },
  {
   "id": "intel-gpu.dxgi-vendor-id",
