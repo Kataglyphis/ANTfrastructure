@@ -49,7 +49,7 @@ chmod +x "${BIN}/uname" "${BIN}/apt-get" "${BIN}/auditwheel" "${BIN}/uv" "${BIN}
 # The cross path's wheel builder: the venv's python, with _PYTHON_HOST_PLATFORM set only on that command.
 for venv in .venv_packaging_sources .venv_packaging_binaries; do
   mkdir -p "${WS}/${venv}/bin"
-  printf '#!/usr/bin/env bash\nprintf "wheel CC=%%s SUFFIX=%%s PLAT=%%s CFLAGS=%%s LDSHARED=%%s\\n" "${CC:-}" "${SETUPTOOLS_EXT_SUFFIX:-}" "${_PYTHON_HOST_PLATFORM:-}" "${CFLAGS:-}" "${LDSHARED:-}" >> "${CALLS}"\n: \n' > "${WS}/${venv}/bin/python"
+  printf '#!/usr/bin/env bash\nprintf "wheel CC=%%s SUFFIX=%%s PLAT=%%s CFLAGS=%%s LDSHARED=%%s HOSTCC=%%s HOSTCFLAGS=%%s\\n" "${CC:-}" "${SETUPTOOLS_EXT_SUFFIX:-}" "${_PYTHON_HOST_PLATFORM:-}" "${CFLAGS:-}" "${LDSHARED:-}" "${HOST_CC:-}" "${HOST_CFLAGS:-}" >> "${CALLS}"\n: \n' > "${WS}/${venv}/bin/python"
   chmod +x "${WS}/${venv}/bin/python"
 done
 
@@ -115,6 +115,11 @@ t_assert_contains "$(cat "${CALLS}")" "CFLAGS=-O2 -I${PYROOT}/include/python3.14
 t_assert_eq "2" "$(grep -c '^wheel .*PLAT=linux_riscv64' "${CALLS}")" "both wheels carry the target platform tag"
 t_assert_eq "2" "$(grep -cF -- "-shared -L${SYSROOT_DIR}/lib/riscv64-linux-gnu -L${SYSROOT_DIR}/usr/lib/riscv64-linux-gnu" "${CALLS}")" \
   "both wheel links search the sysroot's libc before the host LIBDIR setuptools appends"
+
+t_case "cross mode keeps the target compiler out of the host build scripts cargo compiles inside the wheel"
+t_assert_eq "2" "$(grep -c '^wheel .*HOSTCC=[^ ]' "${CALLS}")" "both wheels set HOST_CC, so cc-rs never falls back to the target CC"
+t_assert_eq "0" "$(grep -c "HOSTCC=${BIN}/riscv64" "${CALLS}")" "HOST_CC is not the riscv64 wrapper"
+t_assert_eq "0" "$(grep -c 'HOSTCFLAGS=.*-I' "${CALLS}")" "HOST_CFLAGS carries no target include path"
 
 t_case "cross mode keeps the target toolchain out of both venv syncs, whose sdists build for the host"
 t_assert_eq "2" "$(grep -c '^sync-env ' "${CALLS}")" "both syncs ran"

@@ -206,6 +206,10 @@ pins:
   two packaging venvs sync for the host and build their own sdists there; exported before the
   syncs, line-profiler's C++ extension compiled for riscv64 and linked with the host `g++`
   (run 40613187784).
+- `HOST_CC` and `HOST_CFLAGS` keep the host side of that same wheel build on the host compiler.
+  Cargo compiles build scripts for the x86_64 host inside the `pip wheel` call, and the `cc` crate
+  takes its host compiler from these variables. Without them the riscv64 wrapper and its
+  `-mabi=lp64d` reached a host build script and failed.
 
 The wheel link searches the sysroot's libraries first (`LDSHARED` carries
 `-L<sysroot>/lib/riscv64-linux-gnu -L<sysroot>/usr/lib/riscv64-linux-gnu`). setuptools appends the

@@ -82,6 +82,8 @@ packaging_cross_env() {
     plat_tag="$(arch_linux_platform_tag_for "${target}" || printf '%s' "linux_${target}")"
   fi
 
+  # cc-rs reads HOST_CC/HOST_CFLAGS for the build scripts cargo compiles for the host; keep the target toolchain out.
+  export HOST_CC="${HOST_CC:-${CC:-cc}}" HOST_CFLAGS="${HOST_CFLAGS:--O2}"
   export CC="${RISCV64_CROSS_BIN}/riscv64-linux-gnu-clang"
   # The sysroot's libc before the host LIBDIR setuptools adds, whose libc.so script forces elf64-x86-64 on lld (run 37329297990).
   export LDSHARED="${CC} -shared -L${RISCV64_SYSROOT}/lib/riscv64-linux-gnu -L${RISCV64_SYSROOT}/usr/lib/riscv64-linux-gnu"
