@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — CPython cross staging refreshes a missing target index
+
+- With #724 the arm64 sources file survives into the Python step, but an earlier layer wiped `/var/lib/apt/lists`. `_python_cross_enable_multiarch_apt` ran `apt-get update` only when it wrote the file, so `libbz2-dev:arm64` and the other target dev packages were unknown and the compiler stage failed.
+- The target part is now `_python_cross_target_apt_index`: it updates whenever the arch has no index in the lists dir, file or no file.
+- New suite `test-python-cross-apt-index.sh`, three mutants.
+
 ## 2026-12-13 — The gcc pin restores the indexes of installed arches
 
 - The amd64 chain on develop after #720 still stopped in the compiler stage. The toolchain step builds arm64 first, then riscv64, and the switch to riscv64 pruned the arm64 sources while `libgcc-s1:arm64` stayed installed. With no arm64 index, no version was common to every arch, so the pin fell back to `1ubuntu1.1`, which riscv64 lacks.
