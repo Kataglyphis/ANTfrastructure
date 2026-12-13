@@ -139,8 +139,9 @@ with abseil `20260817.0`. That holds in unit mode, under ASan and in fuzzing mod
 
 The first `abseil-cpp` declaration wins over FuzzTest's own. So `kataglyphis_add_fuzztest` fails the configure
 when that Abseil is not an LTS release, or is older than the `absl_TAG` in FuzzTest's
-`cmake/BuildDependencies.cmake`. On Windows it defines `NOMINMAX` on FuzzTest's own targets, so a consumer
-needs no global define.
+`cmake/BuildDependencies.cmake`. It also stops when FuzzTest pins no `absl_TAG`. An Abseil from `find_package`
+stops it too, since the check reads a FetchContent `abseil-cpp`. On Windows it defines `NOMINMAX` on
+FuzzTest's own targets, so a consumer needs no global define.
 
 ## What does NOT belong here
 
