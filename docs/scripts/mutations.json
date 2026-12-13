@@ -76627,5 +76627,13 @@
   "replace": "$null = Invoke-CmakeProductHook -Product $product -Point 'Validate'\nAssert-CmakeProductSelection -Product $product\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "the consumer's Validate hook would run for a selection the driver then refuses"
+ },
+ {
+  "id": "windows-lane.cmake-product-no-hub-modules",
+  "target": "windows/scripts/build/Invoke-CmakeProductBuild.ps1",
+  "find": "-Path 'Hooks.HubModules' | Where-Object { \"$_\" })) {",
+  "replace": "-Path 'Hooks.HubModules')) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a settings file without Hooks.HubModules would import a module named '' and fail every build before the log opens"
  }
 ]

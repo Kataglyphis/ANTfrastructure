@@ -59,7 +59,7 @@ Initialize-CiEnvironment -ScriptRoot $PSScriptRoot -Modules @('WindowsScripts.Sh
 
 $settings = Read-CmakeProductSettings -RepoRoot $RepoRoot -Path $SettingsFile
 # The hub modules the consumer's hooks call, imported here: a forced import from inside a module would unload its callers' copies.
-foreach ($module in @(Get-ConfigValue -Config $settings.Config -Path 'Hooks.HubModules')) {
+foreach ($module in @(Get-ConfigValue -Config $settings.Config -Path 'Hooks.HubModules' | Where-Object { "$_" })) {
     Import-Module (Join-Path $PSScriptRoot '..' 'modules' "$module.psm1") -DisableNameChecking -ErrorAction Stop
 }
 $hooks = Import-CmakeProductHooks -Settings $settings

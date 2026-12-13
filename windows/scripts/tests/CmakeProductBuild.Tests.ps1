@@ -477,7 +477,7 @@ Describe 'Invoke-CmakeProductBuild.ps1' {
         Assert-Equal '' ($forced -join '; ') 'a forced import from a module unloads the copies its callers are bound to'
     }
 
-    It 'runs as a consumer wrapper calls it: the wrapper''s hook module, the settings, the cross refusal before the Validate hook, then the exit code' {
+    It 'runs as a consumer wrapper calls it: the wrapper''s hook module, the settings, the cross refusal before the Validate hook, the exit code, and no Hooks or HubModules' {
         Invoke-InTestDir { param($dir)
             $config = New-CmakeProductConfig
             foreach ($section in 'Format', 'ClangTidy', 'Tests', 'Bundle', 'WarningCensus', 'StageTests', 'Msix') { $config.Remove($section) }
@@ -510,6 +510,15 @@ Describe 'Invoke-CmakeProductBuild.ps1' {
             # The host wraps a long error line, so whitespace and its continuation bars are dropped before matching.
             Assert-Match ([regex]::Escape('-TargetArcharm64buildsprofilewith-SkipPerfTests,release,notdebug')) ($refused.Output -replace '[\s|]', '')
             Assert-False (Test-Path -LiteralPath $seen) 'the cross refusal comes before the Validate hook'
+            $config.Hooks.Remove('HubModules')
+            Write-CmakeProductSettings -Path (Join-Path $dir 'scripts' 'windows' 'Build-Windows.config.psd1') -Config $config
+            $bare = & $run @('-TargetArch', 'x64', '-SkipBuild')
+            Assert-Equal 0 $bare.Code $bare.Output
+            Assert-Equal 'amd64||True|False' ([IO.File]::ReadAllText($seen).Trim()) 'Hooks without HubModules imports no hub module'
+            $config.Remove('Hooks')
+            Write-CmakeProductSettings -Path (Join-Path $dir 'scripts' 'windows' 'Build-Windows.config.psd1') -Config $config
+            $plain = & $run @('-TargetArch', 'x64', '-SkipBuild')
+            Assert-Equal 0 $plain.Code $plain.Output
         }
     }
 }
