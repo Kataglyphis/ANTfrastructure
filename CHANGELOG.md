@@ -24,12 +24,12 @@
 ## 2026-12-13 — One Windows driver for the CMake products
 
 - `windows/scripts/build/Invoke-CmakeProductBuild.ps1` over `WindowsCMakeProduct.Common.psm1` builds a CMake product on Windows from its `scripts\windows\Build-Windows.config.psd1` (CON350). It runs the configurations, the gates, the portable bundle, PE hardening, the staged cross tests and the MSIX. The consumer keeps a thin `Build-Windows.ps1` and a module of named hook functions ([`docs/cmake-product-build.md`](docs/cmake-product-build.md)).
-- The settings are checked before the log opens: an unknown key, a configuration `Build.Order` does not list and a section without a key it needs each throw. `Assert-ConfigKeySet` (`WindowsConfig.Common`) names the file and the key's full path.
+- The settings are checked before the log opens: an unknown key, a configuration `Build.Order` does not list, a staged suite built after `Build.ProductRow`, `Msix` without `Bundle` or `Hooks.MsixStage` and a section without a key it needs each throw. `Assert-ConfigKeySet` (`WindowsConfig.Common`) names the file and the key's full path.
 - `Get-WebDavEnvironmentSettings` (`WindowsWebDav.Common`) reads the WebDAV values from the `WEBDAV_*` environment, so no driver takes them as plain-text parameters.
 - `New-StagedTestTree` and `Copy-StagedTestSources` (`WindowsCrossBundle.Common`) stage a cross test tree: the suites, their DLL closure, the runner and `tests.json`. `allowed_skips` is written whenever the row has the key, so an empty list still refuses every skip.
-- `Invoke-StagedTests.ps1` reads `debug_crt`: it resolves that arch's debug CRT and `ucrtbased.dll` on the runner before the first test, and puts them first on PATH only while that entry runs. `windows-cross-builds.md` no longer says the run job supplies them.
+- `Invoke-StagedTests.ps1` reads `debug_crt`: it resolves that arch's debug CRT and `ucrtbased.dll` on the runner before the first test, and puts them first on PATH only while that entry runs. A run job that supplies them itself keeps working.
 - Fixed: `Get-BuildWorkspaceConfig` joined every environment value into the workspace path when neither `WORKSPACE_ROOT_ENV` nor `Build.WorkspaceRootEnv` named a variable. Callers that set one were not affected.
-- Tests: `CmakeProductBuild.Tests.ps1`, `CrossBundle.StagedTree.Tests.ps1` and `StagedTests.DebugCrt.Tests.ps1` run on Linux, with new cases in the WindowsConfig and WindowsWebDav suites, and 27 mutation recipes. Not yet proven: the Windows lane of this change, and either consumer's lanes on the driver.
+- Tests: `CmakeProductBuild.Tests.ps1`, `CrossBundle.StagedTree.Tests.ps1` and `StagedTests.DebugCrt.Tests.ps1` run on Linux, with new cases in the WindowsConfig and WindowsWebDav suites, and 30 mutation recipes. Not yet proven: the Windows lane of this change, and either consumer's lanes on the driver.
 
 ## 2026-12-13 — riscv64 wheels pass pip the sysconfig platform
 
