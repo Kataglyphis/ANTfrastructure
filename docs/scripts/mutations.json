@@ -22912,7 +22912,7 @@
   "target": "windows/scripts/tests/TestHarness.psm1",
   "find": "    Assert-Equal ([Convert]::ToHexString([Text.Encoding]::ASCII.GetBytes($Expected))) ([Convert]::ToHexString([IO.File]::ReadAllBytes($Path)))",
   "replace": "    $null = $Path",
-  "test": "python3 -c \"import json,subprocess; subprocess.run(['pwsh','-NoProfile','-File','windows/scripts/tests/Invoke-Tests.ps1','-Only','Harness.Fixtures.Tests.ps1','-ResultFile','logs/code-quality/harness-batch-byte-verdict.json'],check=True); d=json.load(open('logs/code-quality/harness-batch-byte-verdict.json',encoding='utf-8-sig')); assert d['Total']==46 and d['Passed']==46 and not d['Failed'] and not d['PesterFailures'] and not d['Skipped']\"",
+  "test": "python3 -c \"import json,subprocess; subprocess.run(['pwsh','-NoProfile','-File','windows/scripts/tests/Invoke-Tests.ps1','-Only','Harness.Fixtures.Tests.ps1','-ResultFile','logs/code-quality/harness-batch-byte-verdict.json'],check=True); d=json.load(open('logs/code-quality/harness-batch-byte-verdict.json',encoding='utf-8-sig')); assert d['Total']==47 and d['Passed']==47 and not d['Failed'] and not d['PesterFailures'] and not d['Skipped']\"",
   "why": "The byte verdict must reject changed caller lines and requested exit codes rather than let writer mutants survive."
  },
  {
@@ -76521,7 +76521,7 @@
   "target": "windows/scripts/modules/WindowsConfig.Common.psm1",
   "find": "    if ($Allowed -notcontains $key) {",
   "replace": "    if ($Allowed -notcontains $key -and -not $Path) {",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsConfig.Common.Tests.ps1 -ResultFile logs/code-quality/config-key-set-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsConfig.KeySet.Tests.ps1",
   "why": "a misspelt key inside a settings section would pass, so the setting its author meant never takes effect"
  },
  {
@@ -76529,7 +76529,7 @@
   "target": "windows/scripts/modules/WindowsWebDav.Common.psm1",
   "find": "Host   = & $first 'WEBDAV_HOSTNAME', 'WEB_DAV_HOSTNAME'",
   "replace": "Host   = & $first 'WEB_DAV_HOSTNAME', 'WEBDAV_HOSTNAME'",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWebDav.Common.Tests.ps1 -ResultFile logs/code-quality/webdav-env-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsWebDav.Environment.Tests.ps1",
   "why": "a stale WEB_DAV_HOSTNAME would beat the WEBDAV_HOSTNAME CI sets"
  },
  {
@@ -76537,7 +76537,7 @@
   "target": "windows/scripts/modules/WindowsWebDav.Common.psm1",
   "find": "@('Host', 'User', 'Pass', 'Remote' |",
   "replace": "@('Host', 'User', 'Remote' |",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWebDav.Common.Tests.ps1 -ResultFile logs/code-quality/webdav-env-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsWebDav.Environment.Tests.ps1",
   "why": "a run without the password would start a download that cannot authenticate"
  },
  {
@@ -76681,7 +76681,7 @@
   "target": "windows/scripts/modules/WindowsConfig.Common.psm1",
   "find": "$workspaceEnvItem = if ($workspaceRootEnvVar) { Get-Item -Path \"Env:$workspaceRootEnvVar\" -ErrorAction SilentlyContinue }",
   "replace": "$workspaceEnvItem = Get-Item -Path \"Env:$workspaceRootEnvVar\" -ErrorAction SilentlyContinue",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsConfig.Common.Tests.ps1 -ResultFile logs/code-quality/workspace-root-env-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsConfig.KeySet.Tests.ps1",
   "why": "a settings file without Build.WorkspaceRootEnv would join every environment value into one bogus workspace path"
  },
  {

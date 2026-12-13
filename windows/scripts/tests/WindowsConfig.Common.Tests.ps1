@@ -59,14 +59,11 @@ Describe 'WindowsConfig.Common' {
       }
     }
 
-    It 'uses the repo root when the selected variable is empty, or the file names none' {
-      $files = @{ 'default.psd1' = "@{ Build = @{ WorkspaceRootEnv = 'ANT_CFG_ROOT_A' } }"; 'unnamed.psd1' = "@{ Build = @{ LogDir = 'logs' } }" }
-      Invoke-InTestDir -Files $files -Body { param($dir)
+    It 'uses the repo root when the selected variable is empty' {
+      Invoke-InTestDir -Files @{ 'default.psd1' = "@{ Build = @{ WorkspaceRootEnv = 'ANT_CFG_ROOT_A' } }" } -Body { param($dir)
         Invoke-WithEnv @{ BUILD_WINDOWS_CONFIG = $null; WORKSPACE_ROOT_ENV = '  '; ANT_CFG_ROOT_A = '  ' } {
-          foreach ($name in 'default.psd1', 'unnamed.psd1') {
-            $result = Get-BuildWorkspaceConfig -DefaultConfigPath (Join-Path $dir $name) -RepoRoot 'C:\fallback'
-            $result.WorkspaceRoot | Should -Be 'C:\fallback' -Because $name
-          }
+          $result = Get-BuildWorkspaceConfig -DefaultConfigPath (Join-Path $dir 'default.psd1') -RepoRoot 'C:\fallback'
+          $result.WorkspaceRoot | Should -Be 'C:\fallback'
         }
       }
     }
@@ -155,25 +152,6 @@ Describe 'WindowsConfig.Common' {
     It 'throws for a configuration the file does not define, naming the file' {
       Assert-Throws -MessagePattern ([regex]::Escape("Unknown build configuration 'nope' in C:\x\Build-Windows.config.psd1.")) -Body {
         Get-BuildConfigurationRow -Config $script:cfg -Name 'nope' -ConfigPath 'C:\x\Build-Windows.config.psd1'
-      }
-    }
-  }
-
-  Context 'Assert-ConfigKeySet' {
-    It 'passes a table of known keys and an absent table' {
-      Assert-ConfigKeySet -Config @{ Mode = 'check'; MODE2 = 1 } -Allowed @('Mode', 'Mode2') -Path 'Format' -Source 'x.psd1' -Owner 'Run.ps1'
-      Assert-ConfigKeySet -Config $null -Allowed @() -Path 'Format' -Source 'x.psd1' -Owner 'Run.ps1'
-    }
-
-    It 'names the file, the full path of an unknown key and the owner, and refuses a value that is no table' {
-      Assert-Throws -MessagePattern ([regex]::Escape("x.psd1 sets 'Build.Rows.debug.Tpyo', which is not a setting of Run.ps1")) -Body {
-        Assert-ConfigKeySet -Config @{ Tpyo = 1 } -Allowed @('BuildDir') -Path 'Build.Rows.debug' -Source 'x.psd1' -Owner 'Run.ps1'
-      }
-      Assert-Throws -MessagePattern ([regex]::Escape("x.psd1 sets 'Extra', which is not a setting of Run.ps1")) -Body {
-        Assert-ConfigKeySet -Config @{ Build = @{}; Extra = 1 } -Allowed @('Build') -Source 'x.psd1' -Owner 'Run.ps1'
-      }
-      Assert-Throws -MessagePattern ([regex]::Escape("x.psd1 sets 'Format' to a value Run.ps1 cannot read as a table")) -Body {
-        Assert-ConfigKeySet -Config 'check' -Allowed @('Mode') -Path 'Format' -Source 'x.psd1' -Owner 'Run.ps1'
       }
     }
   }

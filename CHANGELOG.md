@@ -30,7 +30,7 @@
 - `New-StagedTestTree` and `Copy-StagedTestSources` (`WindowsCrossBundle.Common`) stage a cross test tree: the suites, their DLL closure, the runner and `tests.json`. `allowed_skips` is written whenever the row has the key, so an empty list still refuses every skip.
 - `Invoke-StagedTests.ps1` reads `debug_crt`: it resolves that arch's debug CRT and `ucrtbased.dll` on the runner before the first test, and puts them first on PATH only while that entry runs. A run job that supplies them itself keeps working.
 - Fixed: `Get-BuildWorkspaceConfig` joined every environment value into the workspace path when neither `WORKSPACE_ROOT_ENV` nor `Build.WorkspaceRootEnv` named a variable. Callers that set one were not affected.
-- Tests: `CmakeProductBuild.Tests.ps1`, `CrossBundle.StagedTree.Tests.ps1` and `StagedTests.DebugCrt.Tests.ps1` run on Linux, with new cases in the WindowsConfig and WindowsWebDav suites, and 30 mutation recipes. Not yet proven: the Windows lane of this change, and either consumer's lanes on the driver.
+- Tests: `CmakeProductBuild.Tests.ps1`, `CrossBundle.StagedTree.Tests.ps1`, `StagedTests.DebugCrt.Tests.ps1` and the harness-style `WindowsConfig.KeySet.Tests.ps1` and `WindowsWebDav.Environment.Tests.ps1` run on Linux, so the Linux mutation shards, which carry no Pester, run all 30 mutation recipes. Not yet proven: the Windows lane of this change, and either consumer's lanes on the driver.
 
 ## 2026-12-13 — The gcc pin restores the indexes of installed arches
 
