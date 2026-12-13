@@ -467,6 +467,7 @@ _pin_case() {
   (
     _APT_RC="$2"
     _H_VER="${_H_VER-}" _H_CAND="${_H_CAND-}" _H_DEPS="${_H_DEPS-}" _H_FOREIGN="${_H_FOREIGN-}" _H_INSTALLED="${_H_INSTALLED-}"
+    _CROSS_APT_PREFERENCES_DIR="${FAKE_DIR}/preferences.d"
     dpkg() {
       case "$1" in
         --print-architecture) printf '%s\n' "${_H_ARCH}" ;;
@@ -477,13 +478,21 @@ _pin_case() {
     dpkg-query() {
       local _spec="${!#}"
       case "$*" in
+        *binary:Package*) tr '|' '\n' <<<"${_H_SRCPKGS-}" ;;
         *Version*) if [ -n "${_H_VER}" ]; then printf '%s' "${_H_VER}"; else return 1; fi ;;
         *Depends*) printf '%s' "${_H_DEPS}" ;;
         *Status*)
           case " ${_H_INSTALLED} " in *" ${_spec#libgcc-s1:} "*) printf 'install ok installed' ;; esac ;;
       esac
     }
-    apt-cache() { printf '  Candidate: %s\n' "${_H_CAND:-(none)}"; }
+    # madison: _H_OFFERED lists "arch=version" pairs; unset, every arch offers both host versions.
+    apt-cache() {
+      local _pair _arch="${2#libgcc-s1:}"
+      if [ "$1" != madison ]; then printf '  Candidate: %s\n' "${_H_CAND:-(none)}"; return 0; fi
+      for _pair in ${_H_OFFERED-"${_arch}=${_H_VER}" "${_arch}=${_H_CAND}"}; do
+        if [ "${_pair%%=*}" = "${_arch}" ]; then printf ' libgcc-s1 | %s | http://ports %s Packages\n' "${_pair#*=}" "${_arch}"; fi
+      done
+    }
     apt-get() { printf '%s\n' "$*" >> "${_PIN_LOG}"; return "${_APT_RC}"; }
     eval "${_PIN_SRC}"
     cross_pin_foreign_libgcc "$1"
@@ -539,6 +548,41 @@ t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubu
 t_case "with no target an uninstalled foreign arch is left alone"
 _std_host; _H_FOREIGN="arm64 riscv64" _H_INSTALLED=arm64 _pin_case "" 0
 t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1 gcc-16-base:arm64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
+
+_PREF="${FAKE_DIR}/preferences.d/000-cross-gcc-multiarch.pref"
+mkdir -p "${FAKE_DIR}/preferences.d"
+
+t_case "a foreign index without the host candidate gets the newest common version, and the gcc source is held there"
+rm -f "${_PREF}"
+_std_host; _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN=riscv64 _H_OFFERED="amd64=16-20260322-1ubuntu1 amd64=16-20260322-1ubuntu1.1 riscv64=16-20260322-1ubuntu1" _pin_case riscv64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:riscv64=16-20260322-1ubuntu1 gcc-16-base:riscv64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
+t_assert_eq "Package: src:gcc-16|Pin: version 16-20260322-1ubuntu1|Pin-Priority: 1001" "$(paste -sd'|' "${_PREF}" 2>/dev/null)" \
+  "the host cannot move to the candidate the foreign index lacks"
+
+t_case "once every foreign index offers the candidate the pin follows it and the hold is lifted"
+_std_host; _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN=riscv64 _H_OFFERED="amd64=16-20260322-1ubuntu1 amd64=16-20260322-1ubuntu1.1 riscv64=16-20260322-1ubuntu1 riscv64=16-20260322-1ubuntu1.1" _pin_case riscv64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:riscv64=16-20260322-1ubuntu1.1 gcc-16-base:riscv64=16-20260322-1ubuntu1.1" "$(cat "${_PIN_LOG}")"
+t_assert_fails test -e "${_PREF}"
+
+t_case "one lagging arch holds every foreign copy at the common version"
+_std_host; _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN="arm64 riscv64" _H_INSTALLED=arm64 \
+  _H_OFFERED="amd64=16-20260322-1ubuntu1 amd64=16-20260322-1ubuntu1.1 arm64=16-20260322-1ubuntu1 arm64=16-20260322-1ubuntu1.1 riscv64=16-20260322-1ubuntu1" _pin_case riscv64 0
+t_assert_eq "install -y --no-install-recommends libgcc-s1:arm64=16-20260322-1ubuntu1 gcc-16-base:arm64=16-20260322-1ubuntu1 libgcc-s1:riscv64=16-20260322-1ubuntu1 gcc-16-base:riscv64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")"
+rm -f "${_PREF}"
+
+t_case "a host already on the newer version is downgraded with every package of its gcc source"
+_std_host; _H_VER=16-20260322-1ubuntu1.1 _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN=riscv64 _H_OFFERED="amd64=16-20260322-1ubuntu1 amd64=16-20260322-1ubuntu1.1 riscv64=16-20260322-1ubuntu1" \
+  _H_SRCPKGS="libgcc-s1:amd64 gcc-16 16-20260322-1ubuntu1.1|gcc-16-base:amd64 gcc-16 16-20260322-1ubuntu1.1|libstdc++6:amd64 gcc-16 16-20260322-1ubuntu1.1|zlib1g:amd64 zlib 1:1.3|libgcc-s1:riscv64 gcc-16 16-20260322-1ubuntu1" _pin_case riscv64 0
+t_assert_eq "install -y --no-install-recommends --allow-downgrades libgcc-s1:amd64=16-20260322-1ubuntu1 gcc-16-base:amd64=16-20260322-1ubuntu1 libstdc++6:amd64=16-20260322-1ubuntu1 libgcc-s1:riscv64=16-20260322-1ubuntu1 gcc-16-base:riscv64=16-20260322-1ubuntu1" "$(cat "${_PIN_LOG}")" \
+  "only host packages of the gcc source move, and the foreign copies match them"
+t_assert_contains "$(cat "${_PREF}" 2>/dev/null)" "Pin: version 16-20260322-1ubuntu1"
+rm -f "${_PREF}"
+
+t_case "no common version keeps the newest, so the install fails loudly and nothing is held"
+_std_host; _H_CAND=16-20260322-1ubuntu1.1 _H_FOREIGN=riscv64 _H_OFFERED="amd64=16-20260322-1ubuntu1 amd64=16-20260322-1ubuntu1.1 riscv64=15.0-1" _pin_case riscv64 100
+t_assert_contains "$(cat "${_PIN_LOG}")" "libgcc-s1:riscv64=16-20260322-1ubuntu1.1"
+t_assert_eq "100" "${_PIN_RC}"
+t_assert_fails test -e "${_PREF}"
 
 t_case "install_target_packages pins the libgcc copy before the batch install"
 _ITP_BODY="$(sed -n '/^install_target_packages() {/,/^}/p' "${TESTS_DIR}/../01-core/cross-apt.sh")"

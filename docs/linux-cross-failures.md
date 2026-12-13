@@ -122,7 +122,7 @@ until its 90- or 300-second limit.
 
 **Cause.** The media stage's apt update gave the amd64 host `libgcc-s1` `16-20260322-1ubuntu1.1`. The riscv64 copy, installed earlier, stays at `16-20260322-1ubuntu1`, because the riscv64 `resolute-security` index has no `libgcc-s1` yet. `Multi-Arch: same` forbids the pair, so no host install that needs 1.1 can run.
 
-**Fix.** Wait for the riscv64 index to publish the host's version. Check it with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. Once `16-20260322-1ubuntu1.1` shows, the pin above brings the riscv64 copy up before the host install. Until then the pin stops the stage; no script change makes the pair match.
+**Fix.** `cross_pin_foreign_libgcc` takes the newest host version that every foreign index offers. While one lags, it moves the host's packages of the gcc source down to the newest version every index has and holds them there with `/etc/apt/preferences.d/000-cross-gcc-multiarch.pref` (`Package: src:gcc-16`) and says so on stderr. So no host install moves gcc past the foreign copies. Once every index offers the candidate, the next pin follows it and removes the file. The image then ships the held version until that run. The riscv64 build of `1ubuntu1.1` failed on Launchpad, and that update only touches libstdc++'s pb_ds headers. Check the index with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`.
 
 ### `exec format error` on a foreign-arch build
 

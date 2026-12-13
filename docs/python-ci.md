@@ -211,6 +211,10 @@ pins:
   Cargo compiles build scripts for the x86_64 host inside the `pip wheel` call, and the `cc` crate
   takes its host compiler from these variables. Without them the riscv64 wrapper and its
   `-mabi=lp64d` reached a host build script and failed.
+- `CARGO_BUILD_TARGET` is `riscv64gc-unknown-linux-gnu`, and `PYO3_CROSS_PYTHON_VERSION` is the
+  pinned Python. setuptools_rust reads its target from the first. Without it, cargo built the
+  PyO3 extension for amd64 under the riscv64 name. The riscv64 wheel smoke then could not load
+  it (OrchestrANT run 49109941948).
 
 The wheel link searches the sysroot's libraries first (`LDSHARED` carries
 `-L<sysroot>/lib/riscv64-linux-gnu -L<sysroot>/usr/lib/riscv64-linux-gnu`). setuptools appends the
