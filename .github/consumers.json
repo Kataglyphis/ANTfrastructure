@@ -163,6 +163,30 @@
       "self": false,
       "confirmed": true,
       "note": "Python annotation app; consumes shared quality reports and tooling as a submodule."
+    },
+    {
+      "name": "onnxruntime",
+      "clone_url": "https://github.com/Kataglyphis/onnxruntime.git",
+      "ref": "main",
+      "self": false,
+      "confirmed": true,
+      "note": "Source mirror of microsoft/onnxruntime; the hub's onnxruntime build falls back to it."
+    },
+    {
+      "name": "onnxruntime-extensions",
+      "clone_url": "https://github.com/Kataglyphis/onnxruntime-extensions.git",
+      "ref": "main",
+      "self": false,
+      "confirmed": true,
+      "note": "Source mirror of microsoft/onnxruntime-extensions; the hub's onnxruntime build falls back to it."
+    },
+    {
+      "name": "onnxruntime-genai",
+      "clone_url": "https://github.com/Kataglyphis/onnxruntime-genai.git",
+      "ref": "main",
+      "self": false,
+      "confirmed": true,
+      "note": "Source mirror of microsoft/onnxruntime-genai; the hub's onnxruntime build falls back to it."
     }
   ],
   "unconfirmed": [],
