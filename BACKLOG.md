@@ -2726,8 +2726,9 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       configurations, gates, portable bundle, staged cross tests and MSIX from its `Build-Windows.config.psd1`, with
       named hook functions (`docs/cmake-product-build.md`). `New-StagedTestTree` stages the cross test tree, and
       `Invoke-StagedTests.ps1` resolves the debug CRT for a `debug_crt` entry. Left: AccelerANTgine and
-      BeschleunigerBallett replace their `Build-Windows.ps1` bodies with the thin wrapper and move their pins; a
-      Windows x64 and an arm64 cross run of each, diffed against its develop baseline, proves parity.
+      BeschleunigerBallett replace their `Build-Windows.ps1` bodies with the thin wrapper and move their pins, and the
+      AG rows of `gpl-windows-installers.md` follow; a Windows x64 and an arm64 cross run of each, diffed against its
+      develop baseline, proves parity.
 
 ## Open — hub tooling and the dev host
 
