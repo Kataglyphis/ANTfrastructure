@@ -1264,8 +1264,8 @@ A consumer's bash suite sources `$(antfrastructure_path linux/scripts/lib/test-h
 the hub's own harness ([`cross-build-verification.md` § *The `linux/scripts/tests` suites*](cross-build-verification.md#the-linuxscriptstests-suites)).
 It brings `t_case`, `t_assert_eq`, `t_assert_contains`, `t_assert_ok`, `t_assert_fails`,
 `t_assert_rc`, `t_assert_grep`, `t_assert_no_grep`, `t_rc`, `t_out`, `t_skip_unless`, `t_needs` and
-`t_summary`. `t_suite_init` prints the repo root and a private temporary directory. It and `t_mktemp`
-register their paths, and `t_summary` removes them. `t_logged` writes a command's output to a file,
+`t_summary`. `t_suite_init` prints the repo root, then a `t_mktemp` directory.
+`t_summary` removes every `t_mktemp` path. `t_logged` writes a command's output to a file,
 and `t_fn_src` prints one function's source.
 A suite runs under `set -u`, or under `set -euo pipefail` when each command that may fail sits
 inside an assertion. Every assertion returns 0 and only counts a failure. `t_summary` sets the exit

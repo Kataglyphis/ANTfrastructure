@@ -548,8 +548,8 @@ this host's sccache remote tier
 and the shared S3 level per `docker exec`, by name only
 ([`windows-build-resources.md` § Two cache levels](windows-build-resources.md#two-cache-levels)).
 The BeschleunigerBallett driver named at the top of this page is built on it.
-That driver, OmniAccelerANT, OxidANT and AccelerANTgine leave root selection to
-`Invoke-RepoContainerBuild.ps1` through `-ExcludeRootEntries` and `-ExcludeRootPatterns`.
+OmniAccelerANT, OxidANT and AccelerANTgine leave root selection to
+`Invoke-RepoContainerBuild.ps1` through `-ExcludeRootEntries`, AccelerANTgine also through `-ExcludeRootPatterns`.
 `Get-ContainerInboundItems` in the shared module does the selection.
 `WindowsContainerInbound.Fixture.psm1` checks each consumer wrapper's call and rejects a
 private root enumerator.
