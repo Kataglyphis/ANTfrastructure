@@ -64,7 +64,11 @@ Describe 'WindowsCMakePresets.Common' {
                 @{ Body = '"nope": 1'; Message = "*Unsupported field 'nope' at the top of *" }
                 @{ Body = '"configurePresets": [{ "hidden": true }]'; Message = '*A configure preset in * has no name.' }
                 @{ Body = '"testPresets": ["t"]'; Message = '*A test preset in * has no name.' }
-                @{ Body = '"configurePresets": [{ "name": "c", "architecture": "x64" }]'; Message = "*Unsupported field 'architecture' in configure preset 'c'*" }
+                @{ Body = '"configurePresets": [{ "name": "c", "debugger": true }]'; Message = "*Unsupported field 'debugger' in configure preset 'c'*" }
+                @{ Body = '"configurePresets": [{ "name": "c", "architecture": null }]'; Message = "*Field 'architecture' in configure preset 'c' (*) is neither a string nor a JSON object." }
+                @{ Body = '"configurePresets": [{ "name": "c", "toolset": { "host": "x64" } }]'; Message = "*Field 'toolset' in configure preset 'c' (*) has the unsupported field 'host'." }
+                @{ Body = '"configurePresets": [{ "name": "c", "toolset": { "value": 1 } }]'; Message = "*Field 'toolset' in configure preset 'c' (*) has a value that is not a string." }
+                @{ Body = '"configurePresets": [{ "name": "c", "architecture": { "strategy": "auto" } }]'; Message = "*Field 'architecture' in configure preset 'c' (*) has a strategy other than set or external." }
                 @{ Body = '"workflowPresets": [{ "name": "w", "condition": null, "steps": [] }]'; Message = "*Unsupported field 'condition' in workflow preset 'w'*" }
                 @{ Body = '"configurePresets": [{ "name": "c", "cacheVariables": "K=ON" }]'; Message = "*Field 'cacheVariables' in configure preset 'c' (*) is not a JSON object." }
                 @{ Body = '"testPresets": [{ "name": "t", "filter": ["a"] }]'; Message = "*Field 'filter' in test preset 't' (*) is not a JSON object." }

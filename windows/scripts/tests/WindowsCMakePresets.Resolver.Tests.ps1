@@ -38,6 +38,13 @@ Describe 'WindowsCMakePresets.Common: CMake''s include and inheritance rules' {
         Assert-Equal $expected (Get-ResolverCensusOf 'inherit-fields' 'test vt')
     }
 
+    It 'inherits an architecture''s or toolset''s value and strategy apart, and neither cmakeExecutable nor package configFile' {
+        $expected = @('configure v', 'configure v architecture.strategy="external"', 'configure v architecture.value="arm64"',
+            'configure v toolset.strategy="set"', 'configure v toolset.value="v143"') -join "`n"
+        Assert-Equal $expected (Get-ResolverCensusOf 'arch-toolset' 'configure v')
+        Assert-Equal "package vp`npackage vp configurePreset=`"v`"`npackage vp generators=[`"TGZ`"]" (Get-ResolverCensusOf 'arch-toolset' 'package vp')
+    }
+
     It 'reports an unreachable parent, a parent order that decides a value, and a hidden configurePreset' {
         $text = Get-PresetsFixtureIssue 'graph-issues'
         Assert-Equal 'inherits,order,reference' ((($text -split "`n") | ForEach-Object { ($_ -split ':')[0] }) -join ',') $text

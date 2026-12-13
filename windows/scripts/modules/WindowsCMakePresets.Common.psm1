@@ -32,6 +32,7 @@ $script:KindFieldModes = @{
   configure = New-PresetFieldTable @{
     generator = 'scalar'; toolchainFile = 'scalar'; graphviz = 'scalar'; binaryDir = 'scalar'; installDir = 'scalar'
     cacheVariables = 'map'; warnings = 'object'; errors = 'object'; debug = 'object'; trace = 'object'
+    architecture = 'object'; toolset = 'object'; cmakeExecutable = 'own'
   }
   build     = New-PresetFieldTable @{
     configurePreset = 'scalar'; inheritConfigureEnvironment = 'scalar'; jobs = 'scalar'; targets = 'scalar'
@@ -45,7 +46,7 @@ $script:KindFieldModes = @{
   package   = New-PresetFieldTable @{
     configurePreset = 'scalar'; inheritConfigureEnvironment = 'scalar'; generators = 'scalar'; configurations = 'scalar'
     variables = 'map'; output = 'object'; packageName = 'scalar'; packageVersion = 'scalar'; packageDirectory = 'scalar'
-    vendorName = 'scalar'
+    vendorName = 'scalar'; configFile = 'own'
   }
   workflow  = New-PresetFieldTable @{ name = 'own'; description = 'own'; displayName = 'own'; vendor = 'own'; steps = 'own' }
 }
@@ -165,6 +166,23 @@ function Expand-PresetInclude {
   return [IO.Path]::GetFullPath($text)
 }
 
+# CMake reads a string or a value and strategy object and inherits the two apart, so a string becomes the object.
+function ConvertTo-PresetArchToolset {
+  param($Value, [Parameter(Mandatory)][string]$Where)
+  if ($Value -is [string]) {
+    $object = New-PresetMap
+    $object['value'] = $Value
+    return $object
+  }
+  if ($Value -isnot [System.Collections.IDictionary]) { throw "$Where is neither a string nor a JSON object." }
+  foreach ($key in $Value.Keys) {
+    if ($key -cnotin 'value', 'strategy', '$comment') { throw "$Where has the unsupported field '$key'." }
+  }
+  if ($Value.Contains('value') -and $Value['value'] -isnot [string]) { throw "$Where has a value that is not a string." }
+  if ($Value.Contains('strategy') -and $Value['strategy'] -cnotin 'set', 'external') { throw "$Where has a strategy other than set or external." }
+  return $Value
+}
+
 function ConvertTo-PresetEntry {
   param([Parameter(Mandatory)][string]$Kind, $Preset, [Parameter(Mandatory)][string]$Path)
   if ($Preset -isnot [System.Collections.IDictionary] -or $Preset['name'] -isnot [string] -or -not $Preset['name']) {
@@ -177,6 +195,9 @@ function ConvertTo-PresetEntry {
     $mode = Get-PresetFieldMode -Kind $Kind -Field $field
     if (-not $mode) { throw "Unsupported field '$field' in $Kind preset '$name' ($Path): this reader does not model how CMake inherits it." }
     $value = $Preset[$field]
+    if ($Kind -eq 'configure' -and $field -cin 'architecture', 'toolset') {
+      $value = ConvertTo-PresetArchToolset $value -Where "Field '$field' in $Kind preset '$name' ($Path)"
+    }
     if ($mode -in 'map', 'object', 'filter' -and $null -ne $value -and $value -isnot [System.Collections.IDictionary]) {
       throw "Field '$field' in $Kind preset '$name' ($Path) is not a JSON object."
     }
@@ -340,9 +361,10 @@ function Resolve-CMakePreset {
       One preset with its inherits applied as CMake applies them; values stay unexpanded, and a null cache variable stays the unset it is.
     .DESCRIPTION
       The preset's own fields win, then each parent in order. cacheVariables, environment and package variables merge per key;
-      configure warnings, errors, debug and trace, test output and execution, and package output merge per field; test
-      filter.include and filter.exclude merge per field one level deeper. name, hidden, inherits, description, displayName and
-      vendor are never inherited; condition is. Throws for a missing, unreachable or cyclic parent.
+      configure warnings, errors, debug, trace, architecture and toolset (a string is read as their value), test output and
+      execution, and package output merge per field; test filter.include and filter.exclude merge per field one level deeper.
+      name, hidden, inherits, description, displayName, vendor, cmakeExecutable and package configFile are never inherited;
+      condition is. Throws for a missing, unreachable or cyclic parent.
   #>
   param(
     [Parameter(Mandatory)]$Graph,

@@ -76605,6 +76605,38 @@
   "why": "a real CMake configure through a consumer include must see the GNU base's compiler; does not cover a build"
  },
  {
+  "id": "cmake-presets.arch-toolset-string-is-value",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if ($Kind -eq 'configure' -and $field -cin 'architecture', 'toolset') {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake takes architecture and toolset as a string or a value and strategy object, so a string must be read as the value rather than refused; does not cover a Visual Studio configure"
+ },
+ {
+  "id": "cmake-presets.arch-strategy-inherited-apart",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "architecture = 'object'; toolset",
+  "replace": "architecture = 'scalar'; toolset",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake inherits an architecture's value and strategy separately, so a child's string keeps the parent's external strategy; does not cover the toolset's host and version keys inside the value string"
+ },
+ {
+  "id": "cmake-presets.cmake-executable-not-inherited",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "cmakeExecutable = 'own'",
+  "replace": "cmakeExecutable = 'scalar'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake reads cmakeExecutable and discards it, so a parent's value must not appear in a child's census"
+ },
+ {
+  "id": "cmake-presets.package-config-file-not-inherited",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "configFile = 'own'",
+  "replace": "configFile = 'scalar'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake's package presets do not inherit configFile, so a parent's value must not appear in a child's census; does not cover cpack itself"
+ },
+ {
   "id": "lib.repo-hygiene-consumer-root-missing-refused",
   "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
   "find": "    if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { throw \"${Label}: repo root '$candidate' does not exist.\" }",
