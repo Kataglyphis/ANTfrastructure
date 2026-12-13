@@ -21,6 +21,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — riscv64 wheels pass pip the sysconfig platform
+
+- The riscv64 packaging step set `_PYTHON_HOST_PLATFORM` to `linux_riscv64`. setuptools_rust split that on `-` and failed with `IndexError` (OrchestrANT run 49058482054). The pip build now gets `linux-riscv64`, and the wheel tag stays `linux_riscv64`. Not yet proven on a riscv64 lane run.
+
 ## 2026-12-12 — A TVM built without LLVM fails the codegen smoke
 
 - `smoke-torch-venv.sh` printed `TVM-CODEGEN SKIP` for a TVM built with `USE_LLVM=OFF`, and the gate stayed green. That case now fails. A missing import and a runtime-only build still skip.

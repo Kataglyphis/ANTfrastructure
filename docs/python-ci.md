@@ -198,9 +198,10 @@ pins:
   `SETUPTOOLS_EXT_SUFFIX` the target SOABI suffix. Without a staged target Python the include
   dir is the sysroot's own path, the image's source-built `usr/local/include/python3.X` first and
   distro `usr/include/python3.X` second: `--sysroot` does not reroot a plain `-I`.
-- `_PYTHON_HOST_PLATFORM` is the target tag, on the wheel's `python -m pip wheel` command alone:
-  uv reads it while inspecting the interpreter and refuses the riscv64 tag at `uv venv` and
-  `uv build` alike (`Unknown operating system: linux_riscv64`). The sdist stays on
+- `_PYTHON_HOST_PLATFORM` is the target's sysconfig platform, `linux-riscv64`, on the wheel's
+  `python -m pip wheel` command alone: setuptools_rust splits it on `-`, so the underscore tag raised
+  `IndexError`. uv reads it while inspecting the interpreter and refuses the underscore tag at `uv venv`
+  and `uv build` alike (`Unknown operating system: linux_riscv64`). The sdist stays on
   `uv build --sdist`.
 - The knobs and the riscv64 cross environment reach that wheel build alone, in a subshell. The
   two packaging venvs sync for the host and build their own sdists there; exported before the
