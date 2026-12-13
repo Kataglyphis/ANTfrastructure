@@ -516,6 +516,10 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     the proof because they could hide startup files from the scan. Otherwise it conservatively
     discovers the host library's package, or fails if it has no owner. Passive `.pth` paths
     are accepted. For minimum package versions see below.
+  - An app launcher passes only in the shape that `entry_launcher` in `python-app-bundle.sh`
+    writes. After the data export come the GStreamer block and the Flet block. An absent block
+    is one blank line. `exec` comes last. `test-python-app-launchers.sh` checks every variant the
+    builder writes. A new launcher line then fails that test, not every bundle's proof.
   - GPU library-path assumptions also require generated external-path wrappers for all detected
     runnable ELF executables. An unwrapped standalone executable disables that assumption and
     the scanner retains host requirements or fails on unowned libraries. Wrapper coverage
