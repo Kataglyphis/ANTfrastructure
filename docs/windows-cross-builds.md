@@ -565,8 +565,9 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      glob against the test working directory, uploaded as `<artifact-name>-test-results`
      (OrchestrANT's arm64 pytest is the first consumer).
    - **`windows/scripts/build/Invoke-StagedTests.ps1` prints that line.** It is
-     self-contained, since the runner has no checkout. A consumer's build copies it and a
-     `tests.json` into the test directory. Each entry names one binary and how to count it:
+     self-contained, since the runner has no checkout. `New-StagedTestTree`
+     (`WindowsCrossBundle.Common`) copies it into the test directory and writes the `tests.json`
+     there. Each entry names one binary and how to count it:
      `gtest` from googletest's `[  PASSED  ]`/`[  FAILED  ]`/`[  SKIPPED ]` summary, `cargo`
      from libtest's `test result:` lines, `pytest` from pytest's final `== N passed … ==` line
      (errors count as failures, xfails as skips), `exitcode` as one test. A failing test is
@@ -584,7 +585,9 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      skip not on it, and a listed test that passed, failed or did not run, each count as a
      failure and are named, so a test that never runs on Windows cannot hide in the skip count.
      An empty list refuses every skip; the field on a `cargo`, `pytest` or `exitcode` entry is an
-     error.
+     error. An entry's `debug_crt` names the arch of a `/MDd` suite. The runner resolves that
+     arch's debug CRT and `ucrtbased.dll` before the first test, and puts them first on PATH only
+     while that entry runs. A runner without them fails before any test starts.
    - **A local run grades the same line.** `Invoke-StagedTests.ps1 -AssertVerdict` throws after
      printing it when a test failed or none passed; `Assert-StagedTestVerdict -Lines`
      (`WindowsTesting.Common`) reads it out of captured output with the same two rules and
@@ -643,9 +646,9 @@ on a closure DLL of the wrong machine. A DLL loaded by name at run time (ONNX Ru
 `load-dynamic`, a GStreamer plugin) is in neither import table, so the build passes it in as
 a seed. Names found in no search directory are left to the device, and the walk grades them.
 
-OxidANT, AccelerANTgine and BeschleunigerBallett take the search directories from
-`Get-ProductDllSearchPath` (each in its `scripts/windows/Build-Windows.ps1`, BeschleunigerBallett's
-checked 2026-10-19), so all three look in the same order:
+OxidANT's `scripts/windows/Build-Windows.ps1` takes the search directories from
+`Get-ProductDllSearchPath`, and so does the hub's `Invoke-CmakeProductBuild.ps1`, which
+AccelerANTgine and BeschleunigerBallett run. All three look in the same order:
 1. `$env:ONNX_ROOT\bin`, so an ORT-family import resolves to the chain build;
 2. `C:\runtime\bin`, the media stack;
 3. `VCToolsRedistDir\<x64|arm64>\Microsoft.VC*.CRT`, the VC++ runtime, app-local.
@@ -655,8 +658,8 @@ checked 2026-10-19), so all three look in the same order:
 added in that order, and the build dir's `.msi`, `.zip`, NSIS setups and an `.exe` named like one of
 them copied to `packages`. An NSIS setup is found by its first header at a 512-byte boundary
 (`Test-NsisSetup`), so a test `.exe` is never shipped and a setup of any name is. With `-RequireCompleteInstall` a DLL the closure has to add throws, because
-the installers pack the install tree and would all lack it; AccelerANTgine wants that, and
-BeschleunigerBallett does not set it yet. `-Runner` takes the build's logged cmake call.
+the installers pack the install tree and would all lack it. AccelerANTgine's settings set
+`Bundle.RequireCompleteInstall`, and BeschleunigerBallett's do not. `-Runner` takes the build's logged cmake call.
 
 `New-PortableBundle -ForbidBuildTimeFiles` refuses an install tree that ships headers, CMake or pkg-config packages or import and static libraries (`Assert-InstallTreeLayout`, with `-AllowBuildTimeFile` for an SDK's own); a bundle once carried 52 gtest and gmock files (CON299). `linux/scripts/06-packaging/check-install-tree.sh <root> [--allow <path>]` applies the same rule to a Linux package tree.
 
@@ -681,8 +684,8 @@ media stack and may lack the VC++ runtime too. A CMake consumer whose packages c
 fills the closure into a directory it names at configure time as
 `KATAGLYPHIS_PACKAGE_DLL_DIR`. `CPackCommon.cmake` installs that directory's DLLs beside the
 executables (`kataglyphis_install_package_dlls`), so the MSI, the ZIP, the NSIS installer and
-a `cmake --install` bundle all ship them. On 2026-09-25 AccelerANTgine sets it; BeschleunigerBallett's
-build does not yet.
+a `cmake --install` bundle all ship them. AccelerANTgine's `PreConfigure` hook sets it, and
+BeschleunigerBallett's build does not.
 
 **A CMake consumer names the target at configure time.** `Get-CrossConfigureArgs`
 (`WindowsCrossBundle.Common`) returns nothing on amd64, so an x64 configure line does not
@@ -708,11 +711,12 @@ installs the VC++ runtime without `vcruntime140_1.dll`: the arm64 redist folder 
 file as ARM64EC, an x64-machine PE that only x64 and ARM64EC code imports, and the arch gate
 refuses it (measured in AccelerANTgine's first cross build).
 
-A cross lane builds Release, Profile and - since 2026-10-03 - the Debug (ASan) configuration:
+A cross lane builds Release, Profile and the Debug (ASan) configuration:
 VS 2026's toolset carries the aarch64 runtime DLL and `lib/arm64` the import libs, and
 `Sanitizers.cmake` picks dir and lib names from `CMAKE_SYSTEM_PROCESSOR`. The Debug suite is a
-`/MDd` build, so the run job supplies the debug CRT and `ucrtbased.dll` from its own VS and
-Windows SDK - neither is redistributable. Anything that runs a test, a benchmark or a PGO
+`/MDd` build, and neither its debug CRT nor `ucrtbased.dll` is redistributable. Its `tests.json`
+entry carries `debug_crt`, so `Invoke-StagedTests.ps1` puts the runner's own on PATH for it, and
+the run job adds nothing. Anything that runs a test, a benchmark or a PGO
 training pass cannot run on the amd64 host: that is what the run job is for.
 
 ## Sequencing: rebuild base twice, on purpose

@@ -2721,6 +2721,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
       override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
       `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
+- [ ] **CON350 — one Windows driver for the CMake products** [M, ★★; owner decision 2026-12-13]. **In source
+      since 2026-12-13:** `Invoke-CmakeProductBuild.ps1` over `WindowsCMakeProduct.Common.psm1` runs a CMake product's
+      configurations, gates, portable bundle, staged cross tests and MSIX from its `Build-Windows.config.psd1`, with
+      named hook functions (`docs/cmake-product-build.md`). `New-StagedTestTree` stages the cross test tree, and
+      `Invoke-StagedTests.ps1` resolves the debug CRT for a `debug_crt` entry. Left: AccelerANTgine and
+      BeschleunigerBallett replace their `Build-Windows.ps1` bodies with the thin wrapper and move their pins; a
+      Windows x64 and an arm64 cross run of each, diffed against its develop baseline, proves parity.
 
 ## Open — hub tooling and the dev host
 

@@ -621,7 +621,9 @@ Import-BuildModule @('WindowsScripts.Shared', 'WindowsBuild.Common', ...)
 ```
 
 Run the app with a sibling `Start-Windows.ps1`. Project-specific modules go in
-`<scripts>/windows/modules/`, which the resolver checks after this repo.
+`<scripts>/windows/modules/`, which the resolver checks after this repo. A new CMake product's
+`Build-Windows.ps1` is a thin wrapper over the hub's `Invoke-CmakeProductBuild.ps1`
+([`cmake-product-build.md` § The wrapper](cmake-product-build.md#the-wrapper)).
 
 **The verb carries the meaning.** The family uses three of PowerShell's approved verbs in narrower
 senses than the approved-verb list gives them: `Start-` launches the built application, `Invoke-`
@@ -705,6 +707,7 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | What NSIS or WiX said when a `--target package` step failed (the tail of each `_CPack_Packages` log) | `Write-CPackGeneratorLog` | same file | a package step that ends at CPack's "Problem running NSIS command" |
 | `CI_COMPILER_CACHE` into container-local directories and back, and whether this sccache may keep a clang-cl module build's cache | `Restore-CiCompilerCache`, `Save-CiCompilerCache`, `Test-SccacheModuleSafe` | same file, [`build-cache-tiers.md`](build-cache-tiers.md) | a robocopy `/MOVE` pair in the build script |
 | A Python repo's Windows CI build: pytest legs, gating static analysis, packaging | `Invoke-PythonCiBuild.ps1` and a `scripts\windows\python-ci.psd1` | [`python-ci.md` § The Windows build driver](python-ci.md#the-windows-build-driver) | a `Build-Windows.ps1` with its own `Write-Log*`, `Invoke-Step` and uv shims |
+| A new CMake product's Windows build: configurations, gates, portable bundle, staged cross tests, MSIX | `Invoke-CmakeProductBuild.ps1`, a `scripts\windows\Build-Windows.config.psd1` and a module of hook functions | [`cmake-product-build.md`](cmake-product-build.md) | a new `Build-Windows.ps1` that runs its own configure, bundle, staging and MSIX steps |
 | Tool guards, workspace paths, a hub pin from `versions.env` | `Assert-Command`, `Resolve-WorkspacePath`, `Get-ANTfrastructurePin` | [`WindowsScripts.Shared.psm1`](../windows/scripts/modules/WindowsScripts.Shared.psm1) | a second implementation, or a `versions.env` regex |
 | Logging inside a container | `Start-ContainerLog`, `Write-ContainerLog`, `Invoke-ContainerLoggedCommand` | [`WindowsContainerLog.Common.psm1`](../windows/scripts/modules/WindowsContainerLog.Common.psm1) | a `Say`/`Run-Logged` pair per script |
 | CI version stamping (bash) | `version_util.sh --github-env`, `--resolve-ci`, `--normalize` | [`version_util.sh`](../linux/scripts/02-toolchain/rust/version_util.sh) | re-reading `VERSION.txt` or `Cargo.toml` yourself |
