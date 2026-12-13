@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — Cross builds hold gcc at the version every arch has
+
+- Every chain run stopped in the compiler stage: amd64 offers `libgcc-s1` `16-20260322-1ubuntu1.1`, and the riscv64 index does not, because the riscv64 build of that security upload failed on Launchpad. The update fixes CVE-2026-102010 in libstdc++'s pb_ds headers; `libgcc-s1` only gets a new version.
+- `cross_pin_foreign_libgcc` now takes the newest version the host and every foreign index offer. While one lags, it moves the host's `gcc-16` packages down to it, holds `src:gcc-16` there with an apt preference, and lifts the hold once all indexes catch up. Five new cases in `test-cross-apt.sh`, red on develop; six mutants are caught.
+- Proven in a container of the base image (amd64 `1ubuntu1.1`) in riscv64 cross mode: the target install passes, both arches hold `1ubuntu1`, a later host install and a `dist-upgrade` leave gcc-16 alone, and `dpkg --audit` is clean. Not yet proven: a chain run.
+
 ## 2026-12-13 — riscv64 wheels build their Rust extension for riscv64
 
 - With #717 in, OrchestrANT's riscv64 wheel built, but its smoke failed: `_oxidant.cpython-315-riscv64-linux-gnu.so` was an x86-64 ELF (run 49109941948). The cross packaging set no Cargo target, so setuptools_rust built for the host.
