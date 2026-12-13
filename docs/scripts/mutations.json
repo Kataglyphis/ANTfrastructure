@@ -76835,5 +76835,29 @@
   "replace": "  $cwd = $PSScriptRoot",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
   "why": "inside a consumer the suite's own directory is the hub submodule, so the fallback must be the cwd's work tree"
+ },
+ {
+  "id": "cross-build.apt-libgcc-restores-pruned-indexes",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "  _cross_libgcc_indexes \"${arches[@]}\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "after a target switch the earlier arch has no index, no version is common, and the pin asks riscv64 for a version it lacks"
+ },
+ {
+  "id": "cross-build.apt-libgcc-refreshes-restored-indexes",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "    apt-get update -qq || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a restored source without an update leaves apt blind to that arch's versions"
+ },
+ {
+  "id": "cross-build.apt-libgcc-skips-update-with-every-source",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "    if [ -f \"$(cross_apt_sources_file_for_arch \"${arch}\")\" ]; then continue; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "an apt update on every pin costs a full index fetch per target install"
  }
 ]

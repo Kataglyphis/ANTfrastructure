@@ -39,6 +39,12 @@
 - Proven here, in the CI image: the Pester suite (14 tests, 98.9 % command coverage of the module), the harness twin, the shared-suite runner over passing, broken, Linux-only and psd1-less consumers, and `test-cmake-presets-base.sh` against real CMake. Under each of the 28 `cmake-presets.*` mutants and the two repo-root mutants, its suite goes red. PSScriptAnalyzer and the strict complexity report find nothing in the touched PowerShell. Both consumers' presets, rewritten onto the bases in a scratch copy, gave a census identical to their current one.
 - Not proven: the hub's Windows lane with the new suites, and either consumer's move, build or CI run on the bases. `$minTests` in `Invoke-Tests.ps1` stays as it is.
 
+## 2026-12-13 — The gcc pin restores the indexes of installed arches
+
+- The amd64 chain on develop after #720 still stopped in the compiler stage. The toolchain step builds arm64 first, then riscv64, and the switch to riscv64 pruned the arm64 sources while `libgcc-s1:arm64` stayed installed. With no arm64 index, no version was common to every arch, so the pin fell back to `1ubuntu1.1`, which riscv64 lacks.
+- `cross_pin_foreign_libgcc` now restores the sources of every installed arch it compares, through `cross_ensure_installed_foreign_arch_sources`, and runs `apt-get update` before it reads the versions.
+- Reproduced in a container of the base image (arm64, then riscv64); two new cases in `test-cross-apt.sh`.
+
 ## 2026-12-13 — Cross builds hold gcc at the version every arch has
 
 - Every chain run stopped in the compiler stage: amd64 offers `libgcc-s1` `16-20260322-1ubuntu1.1`, and the riscv64 index does not, because the riscv64 build of that security upload failed on Launchpad. The update fixes CVE-2026-102010 in libstdc++'s pb_ds headers; `libgcc-s1` only gets a new version.
