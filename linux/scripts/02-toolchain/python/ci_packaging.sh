@@ -90,6 +90,10 @@ packaging_cross_env() {
   # sysconfig's hyphen form: setuptools_rust splits it on '-'. NOT _PYTHON_HOST_PLATFORM: uv refuses the underscore tag.
   export PYTHON_HOST_PLATFORM_TARGET="${plat_tag/#linux_/linux-}"
   export SETUPTOOLS_EXT_SUFFIX=".cpython-${mm}-riscv64-linux-gnu.so"
+  # setuptools_rust takes its target from here; without it cargo builds a host .so under the riscv64 name.
+  export CARGO_BUILD_TARGET="riscv64gc-unknown-linux-gnu"
+  # PyO3 cannot ask a target interpreter, so it builds against this version's API.
+  export PYO3_CROSS_PYTHON_VERSION="${PYTHON_VERSION}"
   # CFLAGS REPLACES the sysconfig flags, so the target headers win over the host's and -O2 survives.
   export CFLAGS="-O2 ${include_flag}"
   info "cross packaging for ${target}: ${CC}, include ${include_flag}, platform ${plat_tag}"

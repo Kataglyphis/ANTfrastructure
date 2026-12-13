@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — riscv64 wheels build their Rust extension for riscv64
+
+- With #717 in, OrchestrANT's riscv64 wheel built, but its smoke failed: `_oxidant.cpython-315-riscv64-linux-gnu.so` was an x86-64 ELF (run 49109941948). The cross packaging set no Cargo target, so setuptools_rust built for the host.
+- `packaging_cross_env` now exports `CARGO_BUILD_TARGET=riscv64gc-unknown-linux-gnu` and `PYO3_CROSS_PYTHON_VERSION`. `test-python-ci-packaging-arm.sh` asserts both on each wheel build and keeps them out of every uv call; two mutants are caught.
+- Proven locally on OrchestrANT #57's tree in the family image with a riscv64 sysroot: `_oxidant` is a RISC-V ELF, and the wheel smoke loads all 102 compiled modules under QEMU. Not yet proven: a riscv64 lane run with this fix.
+
 ## 2026-12-13 — The deb proof accepts the launchers the builder writes
 
 - Since the Flet launcher line (`9cfe5d2ff`), every console-script launcher had more lines than `isolated_entry_ready` accepted. The preload startup proof then failed for every bundle. With #716 in, OrchestrANT's x64 `.deb` step still looked for a package that owns the `/opt/gcc` copies and failed: `no installed package provides libgcc_s.so.1, libstdc++.so.6` (OrchestrANT run 49109918876).
