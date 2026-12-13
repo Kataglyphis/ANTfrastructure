@@ -112,7 +112,9 @@ t_assert_ok _run_cross
 t_assert_contains "$(cat "${CALLS}")" "CC=${BIN}/riscv64-linux-gnu-clang" "CC is the cross wrapper"
 t_assert_contains "$(cat "${CALLS}")" "SUFFIX=.cpython-314-riscv64-linux-gnu.so" "the target SOABI suffix"
 t_assert_contains "$(cat "${CALLS}")" "CFLAGS=-O2 -I${PYROOT}/include/python3.14" "the staged target Python's headers"
-t_assert_eq "2" "$(grep -c '^wheel .*PLAT=linux_riscv64' "${CALLS}")" "both wheels carry the target platform tag"
+t_assert_eq "2" "$(grep -c '^wheel .*PLAT=linux-riscv64' "${CALLS}")" "both wheels carry sysconfig's target platform"
+_plat="$(sed -n 's/^wheel .*PLAT=\([^ ]*\).*/\1/p' "${CALLS}" | head -n 1)"
+t_assert_eq "riscv64" "$(_PYTHON_HOST_PLATFORM="${_plat}" python3 -c 'import sysconfig; print(sysconfig.get_platform().rsplit("-", 1)[1])')" "setuptools_rust reads the arch after the last dash"
 t_assert_eq "2" "$(grep -cF -- "-shared -L${SYSROOT_DIR}/lib/riscv64-linux-gnu -L${SYSROOT_DIR}/usr/lib/riscv64-linux-gnu" "${CALLS}")" \
   "both wheel links search the sysroot's libc before the host LIBDIR setuptools appends"
 

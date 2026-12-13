@@ -87,8 +87,8 @@ packaging_cross_env() {
   export CC="${RISCV64_CROSS_BIN}/riscv64-linux-gnu-clang"
   # The sysroot's libc before the host LIBDIR setuptools adds, whose libc.so script forces elf64-x86-64 on lld (run 37329297990).
   export LDSHARED="${CC} -shared -L${RISCV64_SYSROOT}/lib/riscv64-linux-gnu -L${RISCV64_SYSROOT}/usr/lib/riscv64-linux-gnu"
-  # NOT _PYTHON_HOST_PLATFORM: uv reads it while inspecting the interpreter and refuses "Unknown operating system: linux_riscv64".
-  export PYTHON_HOST_PLATFORM_TARGET="${plat_tag}"
+  # sysconfig's hyphen form: setuptools_rust splits it on '-'. NOT _PYTHON_HOST_PLATFORM: uv refuses the underscore tag.
+  export PYTHON_HOST_PLATFORM_TARGET="${plat_tag/#linux_/linux-}"
   export SETUPTOOLS_EXT_SUFFIX=".cpython-${mm}-riscv64-linux-gnu.so"
   # CFLAGS REPLACES the sysconfig flags, so the target headers win over the host's and -O2 survives.
   export CFLAGS="-O2 ${include_flag}"
