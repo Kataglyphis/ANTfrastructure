@@ -42,7 +42,7 @@ services:
   # The fleet's metrics (../monitoring/README.md): their config is ../monitoring, written there by ../ansible/playbooks/monitoring-server.yml.
   prometheus:
     container_name: prometheus
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     restart: unless-stopped
     # Host network: it scrapes the fleet's exporters and itself at 127.0.0.1, as Grafana and Alertmanager reach it.
     network_mode: host
