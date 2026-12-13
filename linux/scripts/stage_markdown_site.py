@@ -176,12 +176,13 @@ class Linker:
         if not sub:
             return ""
         repo, inner = self.vendored[sub], resolved[len(sub) + 1 :]
-        here = self.root / resolved if self.root else None
+        root = self.root
+        here = root / resolved if root else None
         # A checked-out submodule without the file is a broken link: left for Sphinx to report.
-        if here and (self.root / sub / ".git").exists() and not here.exists():
+        if root and here and (root / sub / ".git").exists() and not here.exists():
             return ""
         anchor = f"#{frag}" if frag else ""
-        site = self.sites.get(repo.lower())
+        site = self.sites.get(repo.lower(), {})
         published = site_page(site, inner) if site else ""
         if published:
             return f"{site['url']}{published}{anchor}"
