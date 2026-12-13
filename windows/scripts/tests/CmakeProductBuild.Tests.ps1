@@ -128,7 +128,7 @@ Describe 'Read-CmakeProductSettings' {
         }
     }
 
-    It 'refuses a name Build.Order does not list, a value outside its choices and a section without a setting it needs' {
+    It 'refuses a name Build.Order does not list, a staged configuration built after the product, a value outside its choices and a section without a setting it needs' {
         Invoke-InTestDir { param($dir)
             Assert-CmakeProductRefusals -Dir $dir -Case @(
                 @{ Change = { param($c) $c.Build.Remove('Order') }; Pattern = 'sets no Build\.Order, the configurations in the order they build$' }
@@ -141,7 +141,15 @@ Describe 'Read-CmakeProductSettings' {
                 @{ Change = { param($c) $c.Build.Remove('BuildOutputLogDir') }; Pattern = 'sets WarningCensus without Build\.BuildOutputLogDir, which it needs$' }
                 @{ Change = { param($c) $c.Msix.Remove('FileName') }; Pattern = 'sets Msix without Msix\.FileName, which it needs$' }
                 @{ Change = { param($c) $c.StageTests.DebugSuite.Suite = 'other.exe' }; Pattern = "names 'other\.exe' in StageTests\.DebugSuite\.Suite, which no StageTests\.Suites entry stages as its Exe$" }
+                @{ Change = { param($c) $c.Build.Order = @('release', 'debug', 'profile') }; Pattern = "names 'debug' in StageTests\.Suites\[3\]\.Row, which Build\.Order builds after Build\.ProductRow 'release'$" }
+                @{ Change = { param($c) $c.StageTests.Suites = @($c.StageTests.Suites[0..2]); $c.Build.Order = @('release', 'debug', 'profile') }; Pattern = "names 'debug' in StageTests\.DebugSuite\.Row, which Build\.Order builds after Build\.ProductRow 'release'$" }
+                @{ Change = { param($c) $c.Remove('Bundle') }; Pattern = 'sets Msix without Bundle or Hooks\.MsixStage, one of which it needs$' }
             )
+            $config = New-CmakeProductConfig
+            $config.Remove('Bundle')
+            $config['Hooks'] = @{ MsixStage = 'Invoke-Nothing' }
+            Write-CmakeProductSettings -Path (Join-Path $dir 'settings.psd1') -Config $config
+            Assert-Equal 'Invoke-Nothing' (Read-CmakeProductSettings -RepoRoot $dir -Path (Join-Path $dir 'settings.psd1')).Config.Hooks.MsixStage 'a MsixStage hook stands in for the bundle'
         }
     }
 }

@@ -90,6 +90,14 @@ function Assert-CmakeProductReferences {
     }
 }
 
+# Staging runs in Build.ProductRow's steps, so a configuration built after it has no binaries yet.
+function Assert-CmakeProductStagedRow {
+    param([System.Collections.IDictionary]$Config, [string]$Source, [string[]]$Order, [string]$Row, [string]$Path)
+    $product = [string](Get-ConfigValue -Config $Config -Path 'Build.ProductRow')
+    if ($Order -notcontains $product) { return }
+    if ($Order.IndexOf($Row) -gt $Order.IndexOf($product)) { throw "$Source names '$Row' in $Path, which Build.Order builds after Build.ProductRow '$product'" }
+}
+
 function Assert-CmakeProductSuites {
     param([System.Collections.IDictionary]$Config, [string]$Source, [string[]]$Order)
     $stage = Get-ConfigValue -Config $Config -Path 'StageTests'
@@ -101,10 +109,12 @@ function Assert-CmakeProductSuites {
         Assert-CmakeProductEntry -Table $suites[$index] -Allowed $script:SuiteKeys -Key 'Row', 'Kind' -Path $path -Source $Source
         if ([bool]$suites[$index]['Exe'] -eq [bool]$suites[$index]['Glob']) { throw "$Source gives $path both or neither of Exe and Glob; it needs exactly one" }
         if ($Order -notcontains $suites[$index]['Row']) { throw "$Source names '$($suites[$index]['Row'])' in $path.Row, which Build.Order does not list" }
+        Assert-CmakeProductStagedRow -Config $Config -Source $Source -Order $Order -Row $suites[$index]['Row'] -Path "$path.Row"
     }
     $debug = $stage['DebugSuite']
     if ($null -eq $debug) { return }
     Assert-CmakeProductRequired -Table $debug -Key 'Row', 'Suite', 'Name' -Path 'StageTests.DebugSuite' -Source $Source
+    Assert-CmakeProductStagedRow -Config $Config -Source $Source -Order $Order -Row $debug['Row'] -Path 'StageTests.DebugSuite.Row'
     if (-not @($suites | Where-Object { $_['Exe'] -eq $debug['Suite'] })) {
         throw "$Source names '$($debug['Suite'])' in StageTests.DebugSuite.Suite, which no StageTests.Suites entry stages as its Exe"
     }
@@ -125,6 +135,10 @@ function Assert-CmakeProductValues {
     foreach ($need in $needs) {
         $section, $key = $need -split '\|'
         if ($null -ne $Config[$section] -and -not "$(Get-ConfigValue -Config $Config -Path $key)") { throw "$Source sets $section without $key, which it needs" }
+    }
+    # Without a MsixStage hook the package stages the portable bundle, which only the Bundle section makes.
+    if ($null -ne $Config['Msix'] -and $null -eq $Config['Bundle'] -and -not "$(Get-ConfigValue -Config $Config -Path 'Hooks.MsixStage')") {
+        throw "$Source sets Msix without Bundle or Hooks.MsixStage, one of which it needs"
     }
 }
 

@@ -136,6 +136,7 @@ Without one, `FallbackModuleImportPattern` picks the translation units to skip.
 entry carries `debug_crt`, so the runner supplies the debug CRT. `ConfigureArgs` reach the product's
 configure under `-StageTests`, and `CrossConfigureArgs` too on a cross build. `SearchBuildBin` searches the
 build's `bin` first for the DLL closure. `Directories` and `Files` are the sources the suites read.
+Staging runs in `ProductRow`'s steps, so `Build.Order` must not list a suite's `Row` after it.
 The run job and the runner: [`windows-cross-builds.md` § Consumer cross lanes](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml).
 
 ### Msix
@@ -152,6 +153,8 @@ The run job and the runner: [`windows-cross-builds.md` § Consumer cross lanes](
 `FileName`, `ExeRelPath` and `Tokens` take placeholders: `{Version}`, `{PackageArch}`, `{CpackArch}`,
 `{VariantSuffix}`, `{ExeRelPath}`, `{VersionText}` and each `Values` name. An unknown one throws, so a
 misspelt name never ships as text.
+
+The package stages the `Bundle` output unless `Hooks.MsixStage` stages it, so `Msix` needs one of the two.
 
 ### Hooks
 

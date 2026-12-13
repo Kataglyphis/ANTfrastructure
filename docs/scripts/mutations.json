@@ -76635,5 +76635,21 @@
   "replace": "-Path 'Hooks.HubModules')) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "a settings file without Hooks.HubModules would import a module named '' and fail every build before the log opens"
+ },
+ {
+  "id": "windows-lane.cmake-product-staged-row-order",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    if ($Order.IndexOf($Row) -gt $Order.IndexOf($product)) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a staged suite from a configuration built after the product would fail late, after every earlier configuration had built"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-stage-source",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($null -ne $Config['Msix'] -and $null -eq $Config['Bundle']",
+  "replace": "if ($false -and $null -eq $Config['Bundle']",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "MSIX packaging without a bundle or a MsixStage hook would copy a bundle nothing made, after the whole build"
  }
 ]
