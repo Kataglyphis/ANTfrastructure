@@ -76435,5 +76435,61 @@
   "replace": "@('Host', 'User', 'Remote' |",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWebDav.Common.Tests.ps1 -ResultFile logs/code-quality/webdav-env-mutation.json",
   "why": "a run without the password would start a download that cannot authenticate"
+ },
+ {
+  "id": "windows-lane.staged-tree-allowed-skips-presence",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "if ($Suite.Contains('AllowedSkips')) {",
+  "replace": "if ($Suite['AllowedSkips']) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CrossBundle.StagedTree.Tests.ps1",
+  "why": "an empty allowed_skips would vanish from tests.json, and the runner would stop grading that suite's skips"
+ },
+ {
+  "id": "windows-lane.staged-tree-debug-crt",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "    if ($Suite['DebugCrt']) { $entry['debug_crt'] = [string]$Suite['DebugCrt'] }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CrossBundle.StagedTree.Tests.ps1",
+  "why": "the arm64 runner would start the /MDd suite without its debug CRT, and it dies before its first test"
+ },
+ {
+  "id": "windows-lane.staged-tree-extra-hook",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "    if ($Extra) { $closure += @(& $Extra $Destination $SearchDirectory) }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CrossBundle.StagedTree.Tests.ps1",
+  "why": "the run-time files a consumer stages beside its suites, such as validation layers, would never reach the device"
+ },
+ {
+  "id": "windows-lane.staged-tree-kind-first",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "    if (-not $Suite['Kind']) { throw \"The staged suite $(Get-StagedTestName $Suite) names no Kind (gtest, cargo, pytest or exitcode)\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CrossBundle.StagedTree.Tests.ps1",
+  "why": "a row without a Kind would stage, and the arm64 run would fail on an unknown kind after the whole upload"
+ },
+ {
+  "id": "windows-lane.staged-tests-debug-crt-path",
+  "target": "windows/scripts/build/Invoke-StagedTests.ps1",
+  "find": "    $env:PATH = Get-StagedEntryPath -Entry $entry -CrtSet $debugCrt -Path $runnerPath\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.DebugCrt.Tests.ps1",
+  "why": "the /MDd suite would run without the runner's debug CRT on PATH and die with STATUS_DLL_NOT_FOUND"
+ },
+ {
+  "id": "windows-lane.staged-tests-debug-crt-restore",
+  "target": "windows/scripts/build/Invoke-StagedTests.ps1",
+  "find": "        Pop-Location\n        $env:PATH = $runnerPath\n",
+  "replace": "        Pop-Location\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.DebugCrt.Tests.ps1",
+  "why": "every later entry would inherit the debug CRT directories meant for one suite"
+ },
+ {
+  "id": "windows-lane.staged-tests-debug-crt-refusal",
+  "target": "windows/scripts/build/Invoke-StagedTests.ps1",
+  "find": "    if (-not $crt) { throw \"no $Arch debug CRT under the runner VS; the staged ASan suite is a /MDd build\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.DebugCrt.Tests.ps1",
+  "why": "a runner without the debug CRT would report a DLL crash instead of naming what it lacks"
  }
 ]
