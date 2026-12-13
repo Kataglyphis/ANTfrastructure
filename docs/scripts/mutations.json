@@ -76835,6 +76835,22 @@
   "why": "a stage below its floor must reclaim before it refuses"
  },
  {
+  "id": "windows-lane.trt-sdk-warm-solve",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "            Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target 'trt-sdk' -Label 'trt-sdk-warm' -NoOutput -BuildArgs ($branchBuildArgs + $trtSdkArg)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-warm-mutation.json",
+  "why": "the onnx solve must bind a cached trt-sdk layer, never one committed in the same solve"
+ },
+ {
+  "id": "windows-lane.trt-sdk-warm-solve-key",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "-Label 'trt-sdk-warm' -NoOutput -BuildArgs ($branchBuildArgs + $trtSdkArg)",
+  "replace": "-Label 'trt-sdk-warm' -NoOutput -BuildArgs $branchBuildArgs",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-warm-key-mutation.json",
+  "why": "on the nvidia lane a warm solve without TENSORRT_SDK_IMAGE warms a different trt-sdk"
+ },
+ {
   "id": "windows-lane.delegation-free-target",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
   "find": "    return 150",

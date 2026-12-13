@@ -179,7 +179,7 @@ Invoke-BkStage -Target 'media-core-built-opencv' -BuildArgs ($branchBuildArgs + 
         Assert-True ($dfText -match 'from=trt-sdk') 'the onnx stage no longer binds trt-sdk: retire this test with the warm solve'
         $calls = @(Get-TestAstCommands -Ast (Get-TestScriptAst -ScriptPath 'windows/Build-Buildkit.ps1') -Name 'Invoke-BkStage' |
                 Sort-Object { $_.Extent.StartOffset } | ForEach-Object { [pscustomobject]@{ Ast = $_; Args = Get-TestCommandArguments -Command $_ -AsAst } })
-        $targetOf = { param($c) if ($c.Args.Target -is [Management.Automation.Language.StringConstantExpressionAst]) { $c.Args.Target.Value } }
+        $targetOf = { param($c) if ($c.Args.ContainsKey('Target') -and $c.Args.Target -is [Management.Automation.Language.StringConstantExpressionAst]) { $c.Args.Target.Value } }
         $warm = @($calls | Where-Object { (& $targetOf $_) -eq 'trt-sdk' })
         $onnx = @($calls | Where-Object { (& $targetOf $_) -eq 'media-core-built-onnx' })
         Assert-Equal 1 $warm.Count 'one trt-sdk warm solve'

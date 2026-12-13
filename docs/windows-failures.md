@@ -129,7 +129,7 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 ### A stage's fresh RUN layer cannot be bound in the same solve
 
-**Symptom.** The first onnx attempt fails while computing its cache key: `failed to activate layer …\snapshots\<n>: hcsshim::ActivateLayer failed in Win32: The process cannot access the file because it is being used by another process. (0x20)`. The retry passes, but the stage log keeps the `ERROR:` line.
+**Symptom.** The first onnx attempt fails while computing its cache key: `ActivateLayer` on `snapshots\<n>` answers `0x20`, file in use. The retry passes, but the stage log keeps the `ERROR:` line.
 
 **Cause.** `<n>` is the layer `trt-sdk`'s `RUN` committed seconds earlier in the same solve. The onnx `RUN` binds it at once (`--mount=type=bind,from=trt-sdk`), while the fresh layer is still held. Each new toolchain digest re-runs that `RUN`, so every chain after a toolchain rebuild hit it. On the retry the stage is cached and the bind works. Defender exclusions were complete.
 

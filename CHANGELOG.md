@@ -21,6 +21,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — The onnx solve binds a warm `trt-sdk`, not one it just committed
+
+**Symptom.** In two CPU chains in a row (`cpu-chain-console-20261213-182346.txt`, `-202641.txt`), the first onnx attempt failed while computing its cache key: `failed to activate layer …\snapshots\13988: hcsshim::ActivateLayer failed in Win32: … being used by another process. (0x20)` (`bk-20261213-202641-Dockerfile.media-builder-media-core-built-onnx.log` line 26). The retry passed, but the `ERROR:` line stays in the stage log, so neither run could pass acceptance.
+
+**Cause.** Snapshot 13988 is the layer that `#6 [trt-sdk 2/2] RUN` committed 3.6 s earlier in the same solve (line 22). Step `#7` binds it through `--mount=type=bind,from=trt-sdk` while it is still held. A new toolchain digest re-runs that RUN every time. The Defender exclusions were complete (`logs/defender-exclusions-20261213.txt`).
+
+**Fix.** `Build-Buildkit.ps1` warm-solves `trt-sdk` (`-NoOutput`, with the same `TENSORRT_SDK_IMAGE`) before the onnx solve. [windows-failures.md](docs/windows-failures.md#a-stages-fresh-run-layer-cannot-be-bound-in-the-same-solve) has the entry.
+
+**Tests.** `BuildKit.SolveOrderParity` checks the order, `-NoOutput` and the argument. `Driver.VariantWiring` counts the warm solve. 2 mutation entries bite.
+
+**Still open.** The same run then stopped in `media-tvm-built`: sccache failed `failed to persist temporary file … (os error 3)` for the 5 objects in `…iree_hal_local_elf_arch.objects.dir\arch\`, also at `-j1`. The per-run `r<8 hex>` directory did not stop it ([windows-failures.md](docs/windows-failures.md#sccache-fails-os-error-3-writing-irees-objects)).
+
 ## 2026-12-13 — Delegated reclaim: all idle cache goes, and a leaked BuildKit hold no longer blocks it
 
 **Symptom.** Reclaim `apply5` pruned 79 GB of cache with `--free-storage` and left 445 GB of unused private cache. After the CPU chain `cpu-chain-console-20261213-182346.txt`, `Invoke-StevedoreMaintenance.ps1 -Apply` failed with `BuildKit is active or unknown.` (`stevedore-maintenance-apply6-20261213.txt`). No build was running; `buildctl debug histories` listed only `COMPLETE`.

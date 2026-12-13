@@ -353,13 +353,13 @@ function Invoke-BkStage {
         Assert-TestAstCommand -Command @(Get-TestAstCommands -Ast $ast -Name 'Invoke-BkMediaStages') -Text 'Invoke-BkMediaStages' -Unconditional
     }
 
-    It 'keeps all seven ordinary media solves and one merge when media is selected' {
+    It 'keeps the trt-sdk warm solve, all seven ordinary media solves and one merge when media is selected' {
         foreach ($selection in @(@{ Stages=@('media') }, @{ Stages=@('media', 'media-merge') })) {
             $state = New-DriverMediaFixture -Stages $selection.Stages
             Invoke-DriverMediaFixture -State $state
-            Assert-Equal 8 $state.Solves.Count
+            Assert-Equal 9 $state.Solves.Count
             Assert-Equal 0 $state.Gates.Count 'freshly built branches need no extra parent probes'
-            Assert-Equal 'media-core-built-onnx,media-core-built-ffmpeg,media-core-built-opencv,media-core-built-hailo,media-core-built,media-litert-built,media-tvm-built,built' `
+            Assert-Equal 'trt-sdk,media-core-built-onnx,media-core-built-ffmpeg,media-core-built-opencv,media-core-built-hailo,media-core-built,media-litert-built,media-tvm-built,built' `
                 (($state.Solves | ForEach-Object Target) -join ',')
         }
     }
@@ -400,7 +400,7 @@ function Invoke-BkStage {
         $edit = @{ Find='-Label $parentLabel'; Replace="-Label 'publish-gate'" }
         $control = New-DriverMediaFixture -Stages @('media')
         Invoke-DriverMediaFixture -State $control @edit
-        Assert-Equal 8 $control.Solves.Count 'the mutant still executes a healthy ordinary build'
+        Assert-Equal 9 $control.Solves.Count 'the mutant still executes a healthy ordinary build'
         Assert-Equal 0 $control.GateLabels.Count
         $state = New-DriverMediaFixture -Stages @('media-merge')
         Invoke-DriverMediaFixture -State $state @edit
@@ -466,14 +466,14 @@ function Invoke-BkStage {
     function Assert-DriverMediaMutantCases {
         $mutants = @(
             @{ Find=" -or `$Stages -contains 'media-merge'"; Replace=''; Solves=0; Gates=0 },
-            @{ Find="if (`$Stages -contains 'media') { Invoke-BkMediaBranches }"; Replace="if (`$Stages -contains 'media' -or `$Stages -contains 'media-merge') { Invoke-BkMediaBranches }"; Solves=8; Gates=3 },
+            @{ Find="if (`$Stages -contains 'media') { Invoke-BkMediaBranches }"; Replace="if (`$Stages -contains 'media' -or `$Stages -contains 'media-merge') { Invoke-BkMediaBranches }"; Solves=9; Gates=3 },
             @{ Find="if (`$Stages -notcontains 'media') {"; Replace='if ($false) {'; Solves=1; Gates=0 },
             @{ Find="@('media-merge', 'migraphx', 'llama', 'torch', 'final')"; Replace="@('migraphx', 'llama', 'torch', 'final')"; Solves=0; Gates=0; Branches=@('media-core', 'media-litert') }
         )
         foreach ($mutant in $mutants) {
             $control = New-DriverMediaFixture -Stages @('media')
             Invoke-DriverMediaFixture -State $control -Find $mutant.Find -Replace $mutant.Replace
-            Assert-Equal 8 $control.Solves.Count 'the edited function still executes the healthy ordinary build'
+            Assert-Equal 9 $control.Solves.Count 'the edited function still executes the healthy ordinary build'
             $branches = if ($mutant.ContainsKey('Branches')) { $mutant.Branches } else { @('media-core', 'media-litert', 'media-tvm') }
             $state = New-DriverMediaFixture -Stages @('media-merge') -Branches $branches
             Invoke-DriverMediaFixture -State $state -Find $mutant.Find -Replace $mutant.Replace
