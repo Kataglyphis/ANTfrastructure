@@ -1,57 +1,45 @@
 # Consumer templates
 
-Copy-and-edit starting points that are not language-specific. (The Windows
-PowerShell bootstrap lives in [`../windows/templates/`](../windows/templates/README.md),
-the bash bootstrap in [`../linux/templates/`](../linux/templates/README.md);
-the agentic-loop config and runners in [`../agentic-loop/templates/`](../agentic-loop/templates/README.md).)
+Copy-and-edit starting points that are not language-specific. Language bootstraps are elsewhere:
+[PowerShell](../windows/templates/README.md), [Bash](../linux/templates/README.md) and the
+[agentic loop](../agentic-loop/templates/README.md).
 
-Copy `AGENTS.md.template` to `<your-repo>/AGENTS.md`, then fill in sections 1,
-3, 4, 5 and 6. Leave section 2 as links.
+| Template | Copy to | Then |
+| --- | --- | --- |
+| `AGENTS.md.template` | `<repo>/AGENTS.md` | Fill in sections 1 and 3 to 6; leave section 2 as links. At most 1500 words. |
+| `README.md.template` | `<repo>/README.md` | Replace `PROJECT`, and fill the badge block with `readme_badge_table.py --root . --write`. |
+| `BACKLOG.md.template` | `<repo>/BACKLOG.md` | Replace `PROJECT`. Keep the file when nothing is open: "No open work." tells the loop's planner the queue is drained. |
+| `quality-report.toml.template` | `<repo>/quality-report.toml` | Name the docs build list, and optionally the `[agents]` pages. |
 
-Copy `README.md.template` to `<your-repo>/README.md` and replace `PROJECT`. The
-README stays an overview that links into `docs/`; what it holds and what leaves
-it is [`repository-family.md` § The README rule](../../docs/repository-family.md#the-readme-rule).
-Its logo is `images/logo.svg`: add the repository to DocumANTation's `scripts/make_repo_logos.py`,
-copy what it draws, and render `images/logo.png` (256 px) from it for the packages.
-Fill its badge block with `readme_badge_table.py --root . --write`
-([§ README badge table](../../docs/code-quality-tooling.md#readme-badge-table-readme_badge_tablepy)).
+## The README
 
-Copy `BACKLOG.md.template` to `<your-repo>/BACKLOG.md` and replace `PROJECT`. Keep the file when
-nothing is open. "No open work." tells the loop's planner the queue is drained.
+A README is an overview that links into `docs/`
+([the README rule](../../docs/repository-family.md#the-readme-rule)). Its logo is `images/logo.svg`.
+Add the repository to DocumANTation's `scripts/make_repo_logos.py` and copy what it draws. Render
+`images/logo.png` (256 px) from it for the packages.
 
-Copy `quality-report.toml.template` to `<your-repo>/quality-report.toml` and name the docs build
-list. Then set `agents-drift: true` in the `lint-gates.yml` call. Pass `--agents-drift` in the local
-lint wrapper too. The gate holds `AGENTS.md` to this template's six headings. It also checks that
-section 5 names every workflow and section 1 every package
-([§ Agents drift](../../docs/code-quality-tooling.md#agents-drift-agents-drift)).
+## The AGENTS.md
 
-## What the layout is for
+Each line passes one test: would it still be true in another project? If yes, the hub owns it, and
+the file links it. If no, the file states it.
 
-One rule decides where any piece of knowledge goes:
+| Section | Holds |
+| --- | --- |
+| 1. What this project is | The project in two or three sentences, the directory map, every unit |
+| 2. What ANTfrastructure owns | Links only, no procedures |
+| 3. Submodule pins | The pin rule every consumer shares, plus this repo's couplings |
+| 4. Pitfalls | This repo's own rules, one line each, linking their page |
+| 5. Build, run, test | The "Common tasks" table, every workflow and console script |
+| 6. Docs owned here | The repo's pages |
 
-> **Would this still be true in a different project?**
-> Yes → ANTfrastructure owns it; link to it. No → write it out in your repo.
+The family rules sit once, in the hub's
+[`AGENTS.md` § Rules for every family repository](../../AGENTS.md#rules-for-every-family-repository).
+The template links them in one line.
 
-The template's sections encode that split:
+Turn the gate on with `agents-drift: true` in the `lint-gates.yml` call. Pass `--agents-drift` to
+the local lint wrapper too. The gate holds the file to the six headings. It checks that sections 1
+and 5, or the pages `[agents]` names, list every unit, workflow and console script
+([§ Agents drift](../../docs/readme-and-docs-gates.md#agents-drift-agents-drift)).
 
-- **§1 what this project is** — yours
-- **§2 what ANTfrastructure owns** — *links only*, no procedures
-- **§3 critical invariant: submodule pins** — the one rule every consumer shares, plus your own version couplings
-- **§4 project-specific pitfalls** — yours, written out in full
-- **§5 build/run/test** — yours
-- **§6 docs owned here** — yours
-
-Section 2 being links-only is the load-bearing part. A procedure retyped into a
-consumer starts drifting immediately: on 2026-08-11 the Dev Drive filter command
-existed in three places and **all three were wrong the same way**, while the
-owning document had it right and even warned about that exact mistake. See
-[`../../docs/INDEX.md`](../../docs/INDEX.md).
-
-## The one thing not to automate
-
-Do not add a lint that fails a consumer doc for mentioning `wcifs`,
-`--isolation process` or similar. A keyword cannot distinguish *restating* an
-upstream procedure from *applying* it. OmniAccelerANT's
-AddressSanitizer notes discuss image-level runtimes legitimately, because which
-ASan runtime a Flutter/COM application survives is a property of that
-application. Reviewing this needs a person reading the paragraph.
+Do not add a lint that fails a consumer page for a term such as `wcifs` or `--isolation process`.
+A keyword cannot tell restating a hub procedure from applying it. A person reviews the split.

@@ -33,6 +33,14 @@
 - `packaging_cross_env` now exports `CARGO_BUILD_TARGET=riscv64gc-unknown-linux-gnu` and `PYO3_CROSS_PYTHON_VERSION`. `test-python-ci-packaging-arm.sh` asserts both on each wheel build and keeps them out of every uv call; two mutants are caught.
 - Proven locally on OrchestrANT #57's tree in the family image with a riscv64 sysroot: `_oxidant` is a RISC-V ELF, and the wheel smoke loads all 102 compiled modules under QEMU. Not yet proven: a riscv64 lane run with this fix.
 
+## 2026-12-13 — Docs hard cut, wave 1: the hub's gates, AGENTS.md and front pages
+
+- `doc-prose`: the `AGENTS.md` targets fall to 3000 words in the hub and 1500 in a consumer, and every graded page gets a `words` metric with a 3000-word ceiling. The census row `* | words | 3000` turns the ceiling on; a page over it has a row that may only fall. A consumer census without that row only reports its long pages, so a pin bump turns nothing red, until `--seed-words` records them. The hub census is seeded: 60 pages are over the ceiling.
+- `agents-drift`: `[agents] units` and `workflows` in `quality-report.toml` name the page that carries section 1's or section 5's list; the section must then link it. Without the table nothing changes.
+- 21 new mutation recipes prove the new checks. With the four recipes the change moved, all 26 run here are caught.
+- The hub `AGENTS.md` is rules and commands only, 5089 to 2988 words, with a "Common tasks" table and a new "Rules for every family repository" section for consumers to link. Mechanism details it still carried moved to `dependency-pins-and-lockfiles.md`, `gate-operations.md` and `consumer-workflow-refs.md`.
+- `docs/INDEX.md` lists one row per page, 6738 to 2019 words. `repository-family.md`, `writing-docs.md` (the budgets), `readme-and-docs-gates.md` and the consumer templates follow the cut; `decisions.md` records the owner's four decisions of this day, and CON348 and CON349 hold waves 2 and 3.
+
 ## 2026-12-13 — The deb proof accepts the launchers the builder writes
 
 - Since the Flet launcher line (`9cfe5d2ff`), every console-script launcher had more lines than `isolated_entry_ready` accepted. The preload startup proof then failed for every bundle. With #716 in, OrchestrANT's x64 `.deb` step still looked for a package that owns the `/opt/gcc` copies and failed: `no installed package provides libgcc_s.so.1, libstdc++.so.6` (OrchestrANT run 49109918876).

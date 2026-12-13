@@ -48,4 +48,4 @@ them PTX; the 2 ptxas verification passes ran uncached, as the patch intends. OR
 - `build-sccache.sh` and `sccache-release.yml`: the hub build, still buildable, installed by nothing.
 - `patches/`: #2809 as a patch, redundant with 0.20.x.
 
-Delete them when the consumer inventory names neither (AGENTS.md § Contributing reusable work here).
+Delete them when the consumer inventory names neither (AGENTS.md § Scripts and shared code).

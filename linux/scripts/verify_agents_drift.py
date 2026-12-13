@@ -30,6 +30,8 @@ BACKLOG = "BACKLOG.md"
 CONFIG = "quality-report.toml"
 TEMPLATE = "shared/templates/AGENTS.md.template"
 LANGUAGE_AI = "docs/language-ai.md"
+# quality-report.toml [agents] keys: the page that carries a section's list instead of the section.
+AGENTS_PAGES = {"units": "1", "workflows": "5"}
 DUPLICATE_MIN = 41
 LAI_LETTERS = {"AccelerANTgine": "A", "OxidANT": "O", "OrchestrANT": "P", "OmniAccelerANT": "F"}
 NUMBERED = re.compile(r"^## (\d+)\. ")
@@ -164,16 +166,52 @@ def console_scripts(root: str) -> list[str]:
     return sorted(found)
 
 
+def agents_pages(root: str) -> dict[str, str]:
+    """quality-report.toml's [agents] pages; an unknown key or a page that is not there stops the gate."""
+    if not os.path.isfile(os.path.join(root, CONFIG)):
+        return {}
+    table = toml_doc(root, CONFIG).get("agents", {})
+    for key, page in table.items():
+        if key not in AGENTS_PAGES:
+            raise gate_scope.ScopeError(f"{CONFIG}: [agents] takes units and workflows, not {key}")
+        if not isinstance(page, str) or not os.path.isfile(os.path.join(root, page)):
+            raise gate_scope.ScopeError(f"{CONFIG}: [agents] {key} names a page that does not exist: {page}")
+    return table
+
+
+def listing(root: str, key: str, body: str) -> tuple[str, str, str]:
+    """The text that must name the list, the name a finding gives it, and the file it points at."""
+    page = agents_pages(root).get(key)
+    if page is None:
+        return body, f"section {AGENTS_PAGES[key]}", AGENTS
+    return read_text(root, page), page, page
+
+
+def links(page: str, text: str) -> bool:
+    """An inline Markdown link to the page, with or without an anchor; a bare mention is no link."""
+    return re.search(rf"\]\(\s*(?:\./)?{re.escape(page)}(?:#[^)\s]*)?\s*\)", text) is not None
+
+
+def check_links(root: str, agents: str) -> Iterator[Finding]:
+    """A section whose list lives on an [agents] page must link that page."""
+    for key, number in AGENTS_PAGES.items():
+        page = agents_pages(root).get(key)
+        if page is not None and not links(page, sections(agents).get(number, "")):
+            yield Finding(f"section{number}-link", AGENTS, 1,
+                          f"section {number} does not link {page}, the page [agents] {key} names")
+
+
 def check_section5(root: str, agents: str) -> Iterator[Finding]:
-    """Workflows and console scripts section 5 (Build, run, test) does not name."""
+    """Workflows and console scripts section 5 (Build, run, test), or the page [agents] workflows names, does not name."""
     body = sections(agents).get("5", "")
+    body, where, path = listing(root, "workflows", body)
     for rel in tracked(root, [".github/workflows/*.yml"]):
         name = os.path.basename(rel)
         if not names(name, body):
-            yield Finding("section5-workflow", AGENTS, 1, f"section 5 does not name workflow {name}")
+            yield Finding("section5-workflow", path, 1, f"{where} does not name workflow {name}")
     for name in console_scripts(root):
         if not names(name, body):
-            yield Finding("section5-script", AGENTS, 1, f"section 5 does not name console script {name}")
+            yield Finding("section5-script", path, 1, f"{where} does not name console script {name}")
 
 
 def _python_packages(root: str) -> Iterator[tuple[str, ...]]:
@@ -205,13 +243,14 @@ def _src_modules(root: str) -> Iterator[tuple[str, ...]]:
 
 
 def check_section1(root: str, agents: str) -> Iterator[Finding]:
-    """Top-level packages, crates and Src modules section 1 names by neither path nor name."""
+    """Top-level packages, crates and Src modules section 1, or the page [agents] units names, names by neither path nor name."""
     body = sections(agents).get("1", "")
+    body, where, path = listing(root, "units", body)
     units = {*_python_packages(root), *_cargo_crates(root),
              *_dart_packages(root), *_src_modules(root)}
     for unit in sorted(units):
         if not any(names(name, body) for name in unit):
-            yield Finding("section1-unit", AGENTS, 1, f"section 1 does not name {unit[0]}")
+            yield Finding("section1-unit", path, 1, f"{where} does not name {unit[0]}")
 
 
 def check_headings(agents: str, hub: str) -> Iterator[Finding]:
@@ -347,6 +386,7 @@ def grade(root: str, hub: str, duplicates_only: bool) -> list[Finding]:
         return findings
     findings += check_section5(root, agents)
     findings += check_section1(root, agents)
+    findings += check_links(root, agents)
     findings += check_headings(agents, hub)
     findings += check_docs(root)
     findings += check_docs_to_tree(root, toml_doc(root, CONFIG).get("docs", {}).get("source", "docs/source"))

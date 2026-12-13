@@ -23,7 +23,7 @@ re-solve is the cache hit it should be, are read from the first chain's `final-p
 ## Component Build Matrix
 
 The **authoritative per-library build reference** for the Windows lane
-(AGENTS.md § Windows Build Notes points here; update THIS table, never a copy). Versions are pinned
+(update this table, never a copy). Versions are pinned
 in `linux/scripts/01-core/versions.env`.
 
 | Component | Generator | Compiler | Notes |
@@ -389,7 +389,7 @@ DirectML is **ON** as of backlog #113 ([`windows-cross-builds.md`](windows-cross
   arch TUs in build.ninja (`Get-WindowsTargetKernelSimdFlags -Arch`) and logs the tagged count. The
   old `Get-WindowsX86Avx512Flags` compat shim was deleted; the amd64 TU pattern was
   extended after under-matching broke the lane, and the tagged-count floor raised 4→8.
-  Don't "simplify" in either direction (AGENTS.md § Windows Build Invariants).
+  Don't "simplify" in either direction ([windows-build-invariants.md](windows-build-invariants.md)).
 - 1.28's `ScopedResource<INVALID_HANDLE_VALUE,...>` template arg (rejected by clang-cl) is bridged
   by an inline post-configure dep patch.
 - Needs ~4 GB RAM/job; media-core runs with `--memory ${MediaMemoryGb}g`.
@@ -763,9 +763,8 @@ in order and applies the tags:
 
 ### TensorRT setup (GPU lane)
 
-**The authoritative home of the TensorRT setup procedure and the `current/` rationale** (since
-2026-08-24; it previously lived in AGENTS.md § TensorRT Setup, which now keeps the operational rules
-and links here). Update THIS section, never a copy.
+**The authoritative home of the TensorRT setup procedure and the `current/` rationale.**
+`AGENTS.md` § Windows keeps the operational rules and links here. Update this section, never a copy.
 
 **The `-Gpu` lane downloads TensorRT itself** (since 2026-11-06, CON230). `Install-Tensorrt.ps1`
 fetches `https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/<x.y.z>/zip/TensorRT-Enterprise-<TENSORRT_VERSION>-Windows-amd64-cuda-<CUDA_VERSION_MAJOR_MINOR>-Release-external.zip`
@@ -780,7 +779,7 @@ A zip staged in `windows/downloads/` still wins and saves the ~1.9 GB download o
 `trt-extract` layer. Staging is optional: a GPU run fetches the zip itself. To stage or bump one:
 
 1. Take the newest release (owner directive: never lower the pin to match a zip,
-   [`../AGENTS.md`](../AGENTS.md) § TensorRT Setup).
+   [decisions.md](decisions.md)).
 2. Place the zip in `windows/downloads/` and **delete the superseded one**. The extract step
    version-sorts and takes the highest (a `[version]` cast, so `11.10.0.1` beats `11.2.1.2`; a
    plain string sort gets that backwards), but a stale ~2 GB zip still bloats the `COPY downloads`

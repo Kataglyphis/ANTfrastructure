@@ -21,10 +21,12 @@ _sentences() {
 # _repo: an empty consumer checkout; pages are written into it, then _commit stages them.
 _repo() { local d; d="$(mktemp -d "${_work}/repo.XXXXXX")"; git -C "${d}" init -q; printf '%s' "${d}"; }
 _commit() { t_git_commit "$1"; }
-# _graded <repo>: an empty census, so every page meets the fixed limits; then commit.
-_graded() { : > "$1/doc-prose.census"; _commit "$1"; }
+# _graded <repo>: a census with only the word limit, so every page meets the fixed limits; then commit.
+_graded() { printf '* | words | 3000\n' > "$1/doc-prose.census"; _commit "$1"; }
+# _older <repo>: an empty census from before the word limit, so a long page only reports; then commit.
+_older() { : > "$1/doc-prose.census"; _commit "$1"; }
 _gate() { "${PY}" "${GATE}" --root "$@"; }
-# _value <repo> <page> <column>: one figure of --report (2 avg, 3 long share, 4 ids per k, 5 bold per k).
+# _value <repo> <page> <column>: one figure of --report (2 avg, 3 long share, 4 ids per k, 5 bold per k, 6 words).
 _value() { _gate "$1" --report 2>/dev/null | awk -v p="$2" -v c="$3" '$1 == p { print $c }'; }
 
 _section_split() {
@@ -146,22 +148,103 @@ _section_limits() {
 
 _section_agents() {
   local d
-  t_case "a consumer AGENTS.md without a row may hold 3000 words, not 3001"
+  t_case "a consumer AGENTS.md without a row may hold 1500 words, not 1501"
   d="$(_repo)"
-  _sentences 300 10 > "${d}/AGENTS.md"
+  _sentences 150 10 > "${d}/AGENTS.md"
   _graded "${d}"
   t_assert_rc 0 _gate "${d}"
-  t_assert_contains "$(_gate "${d}")" "AGENTS.md: 3000 words, target 3000, within it"
+  t_assert_contains "$(_gate "${d}")" "AGENTS.md: 1500 words, target 1500, within it"
   printf 'Extra.\n' >> "${d}/AGENTS.md"
   t_assert_rc 1 _gate "${d}"
-  t_assert_contains "$(_gate "${d}" 2>&1)" "AGENTS.md: words is 3001, over the 3000"
+  t_assert_contains "$(_gate "${d}" 2>&1)" "AGENTS.md: words is 1501, over the 1500"
 
   t_case "a seeded AGENTS.md word count may only fall, and the distance is printed"
   rm "${d}/doc-prose.census"
   t_assert_rc 0 _gate "${d}" --seed
-  t_assert_contains "$(_gate "${d}")" "3001 words, target 3000, 1 to go"
+  t_assert_contains "$(_gate "${d}")" "1501 words, target 1500, 1 to go"
   printf 'More.\n' >> "${d}/AGENTS.md"
-  t_assert_contains "$(_gate "${d}" 2>&1)" "AGENTS.md: words grew from 3001 to 3002"
+  t_assert_contains "$(_gate "${d}" 2>&1)" "AGENTS.md: words grew from 1501 to 1502"
+
+  t_case "a words row within the limit only reports until --write deletes it"
+  printf '* | words | 3000\nAGENTS.md | words | 300\n' > "${d}/doc-prose.census"
+  local n
+  for n in 151 40; do
+    _sentences "${n}" 10 > "${d}/AGENTS.md"
+    case "${n}" in
+      151) t_assert_contains "$(_gate "${d}" 2>&1)" "AGENTS.md: words is 1510, over its 1500-word limit" ;;
+      *) t_assert_contains "$(_gate "${d}")" "its words row 300 is within the 1500-word limit; --write deletes it"
+         _gate "${d}" --write >/dev/null ;;
+    esac
+  done
+  t_assert_no_grep "${d}/doc-prose.census" '^AGENTS.md \| words'
+}
+
+# _page_words <repo> <page> <words>: a page of that many words in 20-word sentences, one short sentence for the rest.
+_page_words() {
+  local rest
+  rest=$(($3 % 20))
+  { _sentences $(($3 / 20)) 20; [ "${rest}" -eq 0 ] || _sentences 1 "${rest}"; } > "$1/$2"
+}
+
+_section_words() {
+  local d
+  t_case "a page may hold 3000 words, not 3001, once the census holds the limit"
+  d="$(_repo)"
+  _page_words "${d}" at.md 3000 && _page_words "${d}" over.md 3001 && _graded "${d}"
+  t_assert_eq "3000" "$(_value "${d}" at.md 6)" "every word counts, as wc -w counts them"
+  t_assert_eq "over.md: words is 3001, over the 3000 a page without a words row may have; cut or split it" \
+    "$(_gate "${d}" 2>&1 >/dev/null | sed -n 's/^FAIL: //p' | cut -d'(' -f1 | sed 's/ $//')" "only the page over the limit fails"
+}
+
+_section_seed_words() {
+  local d
+  t_case "an older census only reports a long page until --seed-words records it; no row changes"
+  d="$(_repo)"
+  _page_words "${d}" page.md 3001
+  _sentences 160 10 > "${d}/AGENTS.md"
+  _older "${d}"
+  printf 'AGENTS.md | words | 1600\n' > "${d}/doc-prose.census"
+  t_assert_contains "$(_gate "${d}")" "note: page.md: words is 3001, over the 3000"
+  _sentences 170 10 > "${d}/AGENTS.md"
+  t_assert_rc 1 _gate "${d}" --seed-words
+  local row
+  for row in '^\* \| words \| 3000$' '^page.md \| words \| 3001$' '^AGENTS.md \| words \| 1600$'; do
+    t_assert_grep "${d}/doc-prose.census" "${row}"
+  done
+  t_assert_rc 2 _gate "${d}" --seed-words
+  t_case "after --seed-words a new page over the limit fails"
+  _sentences 160 10 > "${d}/AGENTS.md" && _page_words "${d}" new.md 3001 && _commit "${d}"
+  t_assert_contains "$(_gate "${d}" 2>&1)" "new.md: words is 3001, over the 3000"
+}
+
+_section_words_row() {
+  local d
+  t_case "a words row may only fall, and --write deletes it once the page is within the limit"
+  d="$(_repo)"
+  _page_words "${d}" page.md 3002 && _commit "${d}"
+  printf '* | words | 3000\npage.md | words | 3001\n' > "${d}/doc-prose.census"
+  t_assert_contains "$(_gate "${d}" 2>&1)" "page.md: words grew from 3001 to 3002"
+  t_assert_rc 1 _gate "${d}" --write
+  t_assert_grep "${d}/doc-prose.census" '^page.md \| words \| 3001$'
+  _page_words "${d}" page.md 3000
+  t_assert_contains "$(_gate "${d}" 2>&1)" "page.md: words fell from 3001 to 3000; lower its row in this commit"
+  _gate "${d}" --write >/dev/null
+  t_assert_no_grep "${d}/doc-prose.census" '^page.md \| words'
+  t_assert_grep "${d}/doc-prose.census" '^\* \| words \| 3000$'
+}
+
+_section_star() {
+  local d
+  t_case "--seed writes the limit and a words row only for a page over it"
+  d="$(_repo)"
+  _page_words "${d}" long.md 3001 && _page_words "${d}" short.md 400 && _commit "${d}"
+  _gate "${d}" --seed >/dev/null
+  t_assert_eq "* | words | 3000|long.md | words | 3001" "$(grep ' | words | ' "${d}/doc-prose.census" | LC_ALL=C sort | paste -sd'|')" \
+    "the limit and the one long page"
+  t_case "no census raises the page limit"
+  sed -i 's/^\* | words | 3000$/* | words | 3001/' "${d}/doc-prose.census"
+  t_assert_rc 1 _gate "${d}"
+  t_assert_contains "$(_gate "${d}" 2>&1)" "the all-pages row is '* | words | <n>', with n at most 3000"
 }
 
 _section_consumer() {
@@ -176,19 +259,38 @@ _section_consumer() {
   t_assert_grep "${d}/doc-prose.census" '^README.md \| avg-sentence \| 40\.0$'
 }
 
-_section_hub() {
+# _hub: a fixture hub, a git repo holding the gate; _hub_gate <hub>: the gate run there.
+_hub() {
   local hub
-  t_case "the hub's own census is required, and its AGENTS.md target is 6000 words"
   hub="$(t_gate_tree verify_doc_prose.py gate_scope.py verify_comment_size.py quality_allow.py)"
   git -C "${hub}" init -q
-  _sentences 600 10 > "${hub}/AGENTS.md"
+  printf '%s' "${hub}"
+}
+_hub_gate() { "${PY}" "$1/linux/scripts/verify_doc_prose.py"; }
+
+_section_hub() {
+  local hub
+  t_case "the hub's own census is required, and its AGENTS.md target is 3000 words"
+  hub="$(_hub)"
+  _sentences 300 10 > "${hub}/AGENTS.md"
   _commit "${hub}"
-  t_assert_rc 2 "${PY}" "${hub}/linux/scripts/verify_doc_prose.py"
+  t_assert_rc 2 _hub_gate "${hub}"
   mkdir -p "${hub}/docs/scripts"
   : > "${hub}/docs/scripts/doc-prose.census"
-  t_assert_rc 0 "${PY}" "${hub}/linux/scripts/verify_doc_prose.py"
+  t_assert_rc 0 _hub_gate "${hub}"
   printf 'Extra.\n' >> "${hub}/AGENTS.md"
-  t_assert_contains "$("${PY}" "${hub}/linux/scripts/verify_doc_prose.py" 2>&1)" "AGENTS.md: words is 6001, over the 6000"
+  t_assert_contains "$(_hub_gate "${hub}" 2>&1)" "AGENTS.md: words is 3001, over the 3000"
+  rm -rf "${hub}"
+}
+
+_section_hub_words() {
+  local hub
+  t_case "the hub holds every page to 3000 words, with or without the all-pages row"
+  hub="$(_hub)"
+  mkdir -p "${hub}/docs/scripts" && : > "${hub}/docs/scripts/doc-prose.census"
+  _page_words "${hub}" page.md 3001 && _commit "${hub}"
+  t_assert_rc 1 _hub_gate "${hub}"
+  t_assert_contains "$(_hub_gate "${hub}" 2>&1)" "page.md: words is 3001, over the 3000"
   rm -rf "${hub}"
 }
 
@@ -207,6 +309,7 @@ _section_wiring() {
   t_assert_contains "$(cat "${SCRIPTS}/run-lint-gates.sh")" 'run_gate "doc prose" _lint_gates_doc_prose'
 }
 
-t_sections _section_split _section_records _section_ratchet _section_limits _section_agents _section_consumer \
-  _section_hub _section_wiring -- "$@"
+t_sections _section_split _section_records _section_ratchet _section_limits _section_agents _section_words \
+  _section_seed_words _section_words_row _section_star _section_consumer _section_hub _section_hub_words \
+  _section_wiring -- "$@"
 t_summary
