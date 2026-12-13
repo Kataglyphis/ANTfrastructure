@@ -18,6 +18,6 @@ Invoke-WebRequest -Uri $urls.Setup -OutFile $setup -UseBasicParsing
 Invoke-WebRequest -Uri $urls.License -OutFile $license -UseBasicParsing
 Invoke-WebRequest -Uri $urls.Notice -OutFile $notice -UseBasicParsing
 $exe = Install-GeniexCliSetup -Setup $setup -Sha256 $pins.SetupSha256 -Version $pins.Version -Destination $Destination
-Copy-GeniexNotices -Destination $Destination -License $license -LicenseSha256 $pins.LicenseSha256 -Notice $notice -NoticeSha256 $pins.NoticeSha256
+Copy-GeniexNotices -Destination $Destination -Texts @{ LICENSE = @($license, $pins.LicenseSha256); NOTICE = @($notice, $pins.NoticeSha256) }
 Remove-Item -LiteralPath $setup, $license, $notice -Force
 Write-Host "OK: GenieX CLI $($pins.Version) at $exe, notices in $Destination"

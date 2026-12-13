@@ -9,17 +9,17 @@ SPDX-License-Identifier: MIT
 
 > New measurements are not recorded on this page. Results for GenieX v0.12.2 and later are written where they are taken, in the consumer repositories [OxidANT](https://github.com/Kataglyphis/OxidANT), [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT) and [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine). The v0.6.1 measurements moved there, and the Measurements section points to each. The v0.5.0 measurements were removed from this page.
 
-How to run **Qualcomm GenieX** — the on-device LLM/VLM runtime for Snapdragon —
+How to run Qualcomm GenieX — the on-device LLM/VLM runtime for Snapdragon —
 so an AI coding agent inside WSL2 talks to a local OpenAI-compatible API
-backed by the Windows host's **Adreno GPU** (and, when the driver cooperates,
-the **Hexagon NPU**).
+backed by the Windows host's Adreno GPU (and, when the driver cooperates,
+the Hexagon NPU).
 
 GenieX runs GGUF models from Hugging Face (llama.cpp backend) or pre-compiled
-bundles from Qualcomm AI Hub (QAIRT backend) on **NPU, GPU or CPU**. One C SDK,
+bundles from Qualcomm AI Hub (QAIRT backend) on NPU, GPU or CPU. One C SDK,
 exposed through a CLI, Python bindings, Docker and an OpenAI-compatible server.
 It is the community version of Qualcomm GENIE — BSD-3-Clause.
 
-> **Why this page lives here.** The Kataglyphis coding agents are meant to be
+> Why this page lives here. The Kataglyphis coding agents are meant to be
 > runnable entirely on the hardware you own. This page is the Snapdragon half
 > of that: how to stand up a local OpenAI-compatible endpoint with Qualcomm's
 > GenieX and point an agent at it, with every failure mode recorded as symptom → cause → fix (including the NPU driver

@@ -35,44 +35,31 @@ function Get-GeniexUrls {
 }
 
 function Install-GeniexCliSetup {
-    param(
-        # geniex-cli-setup-windows-arm64-<version>.exe, already downloaded.
-        [Parameter(Mandatory)][string]$Setup,
-        [Parameter(Mandatory)][string]$Sha256,
-        [Parameter(Mandatory)][string]$Version,
-        [Parameter(Mandatory)][string]$Destination,
-        [string]$LogPath = (Join-Path ([IO.Path]::GetTempPath()) 'geniex-cli-setup.log')
-    )
-    if (-not (Test-FileSha256 -Path $Setup -Expected $Sha256)) {
-        $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Setup).Hash
-        throw "GenieX setup $Setup has SHA-256 $actual, the pin is $Sha256"
-    }
+    # $Setup is geniex-cli-setup-windows-arm64-<tag>.exe, already downloaded; nothing runs before its digest matches.
+    param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$Sha256, [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$Destination, [string]$LogPath = (Join-Path ([IO.Path]::GetTempPath()) 'geniex-cli-setup.log'))
+    Assert-FileSha256 -Path $Setup -Expected $Sha256 -Label 'GenieX setup' -PinName GENIEX_WINDOWS_ARM64_SETUP_SHA256
     # Inno Setup: no UI, no restart; /DIR pins the install folder instead of the per-user default under LOCALAPPDATA.
     $dirArg = if ($Destination -match '\s') { "/DIR=`"$Destination`"" } else { "/DIR=$Destination" }
-    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', $dirArg, "/LOG=$LogPath")
-    $process = Start-Process -FilePath $Setup -ArgumentList $arguments -Wait -PassThru
+    $process = Start-Process -FilePath $Setup -Wait -PassThru `
+        -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', $dirArg, "/LOG=$LogPath")
     if ($process.ExitCode -ne 0) { throw "GenieX setup exited $($process.ExitCode); its log is $LogPath" }
     $exe = Join-Path $Destination 'geniex.exe'
     if (-not (Test-Path -LiteralPath $exe)) { throw "GenieX setup installed no $exe" }
-    # The release's own check: the CLI, the QAIRT runtime and the llama.cpp hash print here. Only the pinned CLI version is required.
+    # The CLI also prints the QAIRT runtime and the llama.cpp hash; only the pinned CLI version is required.
     $report = (& $exe --version 2>&1) -join "`n"
     if ($report -notmatch [regex]::Escape($Version)) { throw "geniex.exe reports '$report', the pin is $Version" }
     return $exe
 }
 
 function Copy-GeniexNotices {
-    param(
-        [Parameter(Mandatory)][string]$Destination,
-        [Parameter(Mandatory)][string]$License,
-        [Parameter(Mandatory)][string]$LicenseSha256,
-        [Parameter(Mandatory)][string]$Notice,
-        [Parameter(Mandatory)][string]$NoticeSha256
-    )
-    if (-not (Test-FileSha256 -Path $License -Expected $LicenseSha256)) { throw "GenieX LICENSE $License is not the pinned file" }
-    if (-not (Test-FileSha256 -Path $Notice -Expected $NoticeSha256)) { throw "GenieX NOTICE $Notice is not the pinned file" }
+    # $Texts maps LICENSE and NOTICE to @(<downloaded file>, <pinned sha256>); all are checked before any is copied.
+    param([Parameter(Mandatory)][string]$Destination, [Parameter(Mandatory)][hashtable]$Texts)
+    foreach ($name in 'LICENSE', 'NOTICE') {
+        Assert-FileSha256 -Path $Texts[$name][0] -Expected $Texts[$name][1] -Label "GenieX $name" -PinName "GENIEX_${name}_SHA256"
+    }
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
-    Copy-Item -LiteralPath $License -Destination (Join-Path $Destination 'LICENSE') -Force
-    Copy-Item -LiteralPath $Notice -Destination (Join-Path $Destination 'NOTICE') -Force
+    foreach ($name in 'LICENSE', 'NOTICE') { Copy-Item -LiteralPath $Texts[$name][0] -Destination (Join-Path $Destination $name) -Force }
 }
 
 Export-ModuleMember -Function Get-GeniexPins, Get-GeniexUrls, Install-GeniexCliSetup, Copy-GeniexNotices

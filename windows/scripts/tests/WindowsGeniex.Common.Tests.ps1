@@ -4,25 +4,19 @@
 # The GenieX pins and the verified install steps, offline: no release is downloaded and no setup is run (CON301).
 
 BeforeAll {
+    # Pester's TestDrive is removed after the file, so no AfterAll cleanup is needed.
+    $script:work = $TestDrive
+    $script:pinsPath = Join-Path $PSScriptRoot '..' '..' '..' 'linux' 'scripts' '01-core' 'versions.env'
     Import-Module (Join-Path $PSScriptRoot '..' 'modules' 'WindowsGeniex.Common.psm1') -Force
-    $script:pinsPath = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' 'linux' 'scripts' '01-core' 'versions.env')).Path
-    $script:work = Join-Path ([IO.Path]::GetTempPath()) ('geniex-' + [guid]::NewGuid())
-    New-Item -ItemType Directory -Path $script:work | Out-Null
-    # A pins file whose GenieX block is the real one, with one line replaced by $Replace (key=value).
+    # The real versions.env with each key of $Replace set to its value.
     function script:New-PinsFile([string]$Name, [hashtable]$Replace) {
-        $lines = Get-Content -LiteralPath $script:pinsPath
-        $out = foreach ($line in $lines) {
-            $key = ($line -split '=', 2)[0]
-            if ($Replace.ContainsKey($key)) { "$key=$($Replace[$key])" } else { $line }
-        }
         $path = Join-Path $script:work "$Name.env"
-        Set-Content -LiteralPath $path -Value $out
+        Get-Content -LiteralPath $script:pinsPath | ForEach-Object {
+            $key = ($_ -split '=', 2)[0]
+            if ($Replace.ContainsKey($key)) { "$key=$($Replace[$key])" } else { $_ }
+        } | Set-Content -LiteralPath $path
         return $path
     }
-}
-
-AfterAll {
-    Remove-Item -LiteralPath $script:work -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Describe 'the GenieX pins' {
@@ -58,32 +52,33 @@ Describe 'Install-GeniexCliSetup' {
         $setup = Join-Path $script:work 'fake-setup.exe'
         Set-Content -LiteralPath $setup -Value 'not the installer'
         { Install-GeniexCliSetup -Setup $setup -Sha256 ('0' * 64) -Version 'v9.9.9' -Destination (Join-Path $script:work 'dest') } |
-            Should -Throw '*SHA-256*'
+            Should -Throw '*SHA256 mismatch*'
         Test-Path -LiteralPath (Join-Path $script:work 'dest') | Should -BeFalse
     }
 }
 
 Describe 'Copy-GeniexNotices' {
     BeforeAll {
-        $script:license = Join-Path $script:work 'LICENSE.fixture'
-        $script:notice = Join-Path $script:work 'NOTICE.fixture'
-        Set-Content -LiteralPath $script:license -Value 'licence text' -NoNewline
-        Set-Content -LiteralPath $script:notice -Value 'notice text' -NoNewline
-        $script:licenseSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $script:license).Hash.ToLowerInvariant()
-        $script:noticeSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $script:notice).Hash.ToLowerInvariant()
+        # Each fixture text with its real digest, as Install-GeniexCli.ps1 passes the downloads and their pins.
+        $script:texts = @{}
+        foreach ($name in 'LICENSE', 'NOTICE') {
+            $file = Join-Path $script:work "$name.fixture"
+            Set-Content -LiteralPath $file -Value "$name text" -NoNewline
+            $script:texts[$name] = @($file, (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant())
+        }
     }
 
     It 'copies LICENSE and NOTICE once both match their pins' {
         $dest = Join-Path $script:work 'notices-good'
-        Copy-GeniexNotices -Destination $dest -License $script:license -LicenseSha256 $script:licenseSha -Notice $script:notice -NoticeSha256 $script:noticeSha
-        Get-Content -LiteralPath (Join-Path $dest 'LICENSE') -Raw | Should -Be 'licence text'
-        Get-Content -LiteralPath (Join-Path $dest 'NOTICE') -Raw | Should -Be 'notice text'
+        Copy-GeniexNotices -Destination $dest -Texts $script:texts
+        Get-Content -LiteralPath (Join-Path $dest 'LICENSE') -Raw | Should -Be 'LICENSE text'
+        Get-Content -LiteralPath (Join-Path $dest 'NOTICE') -Raw | Should -Be 'NOTICE text'
     }
 
     It 'copies nothing when a notice is not the pinned file (mutation)' {
-        $dest = Join-Path $script:work 'notices-bad'
-        { Copy-GeniexNotices -Destination $dest -License $script:license -LicenseSha256 $script:licenseSha -Notice $script:notice -NoticeSha256 ('0' * 64) } |
-            Should -Throw '*NOTICE*'
-        Test-Path -LiteralPath $dest | Should -BeFalse
+        $bad = $script:texts.Clone()
+        $bad['NOTICE'] = @($script:texts['NOTICE'][0], ('0' * 64))
+        { Copy-GeniexNotices -Destination (Join-Path $script:work 'notices-bad') -Texts $bad } | Should -Throw '*NOTICE*'
+        Test-Path -LiteralPath (Join-Path $script:work 'notices-bad') | Should -BeFalse
     }
 }
