@@ -137,12 +137,16 @@
     {
       "name": "kataglyphis-linux-release-clang",
       "hidden": true,
-      "inherits": ["kataglyphis-linux-clang", "kataglyphis-release"]
+      "inherits": ["kataglyphis-linux-clang", "kataglyphis-release"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
     },
     {
       "name": "kataglyphis-linux-debug-tsan-clang",
       "hidden": true,
-      "inherits": ["kataglyphis-linux-clang", "kataglyphis-debug", "kataglyphis-tsan"]
+      "inherits": ["kataglyphis-linux-clang", "kataglyphis-debug", "kataglyphis-tsan"],
+      "binaryDir": "${sourceDir}/build-tsan-clang/",
+      "installDir": "${sourceDir}/build-tsan-clang/"
     },
     {
       "name": "kataglyphis-linux-fuzz-clang",
@@ -218,7 +222,9 @@
     {
       "name": "kataglyphis-windows-relwithdebinfo-clang-cl",
       "hidden": true,
-      "inherits": ["kataglyphis-windows-clang-cl", "kataglyphis-relwithdebinfo"]
+      "inherits": ["kataglyphis-windows-clang-cl", "kataglyphis-relwithdebinfo"],
+      "binaryDir": "${sourceDir}/build-clangcl-relwithdebinfo/",
+      "installDir": "${sourceDir}/build-clangcl-relwithdebinfo/"
     },
     {
       "name": "kataglyphis-windows-release-clang-cl",
@@ -232,6 +238,7 @@
     {
       "name": "kataglyphis-test",
       "hidden": true,
+      "$comment": "A consumer names each visible test preset test-<its configure preset>.",
       "output": {
         "outputOnFailure": true
       },

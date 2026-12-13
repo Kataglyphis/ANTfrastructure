@@ -98,9 +98,12 @@ visible preset, so no name a script or a workflow uses changes:
   whose parents disagree on a value it does not set itself.
 - Coverage stays off unless a preset inherits `kataglyphis-coverage`. No composed base does, and the fuzz and
   riscv64 bases set it off.
-- A composed base sets `binaryDir` only where the consumers already agreed. The Windows debug, profile and
-  release bases each have their own. A `Build-Windows.config.psd1` row names it as `BuildDir`.
+- Every composed base sets `binaryDir`. The plain Linux bases share `build/`; TSan, fuzz and riscv64 each have
+  their own, and each Windows base has `build-clangcl-<config>/`. A `Build-Windows.config.psd1` row names it as
+  `BuildDir`.
 - `kataglyphis-test` prints the output of a failed test, stops at the first failure and fails when no test runs.
+  A consumer names each visible test preset `test-<configure preset>`.
+- Every configure preset caches through `kataglyphis-sccache`; a consumer does not override `COMPILER_CACHE`.
 
 A move onto the bases keeps every resolved value. `Get-CMakePresetCensus` in
 `windows/scripts/modules/WindowsCMakePresets.Common.psm1` prints each visible preset's resolved fields, one per

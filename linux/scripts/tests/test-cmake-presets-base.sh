@@ -60,11 +60,11 @@ t_case "coverage comes only from the coverage block"
 t_assert_rc 0 _configure v-coverage
 t_assert_grep "${c}/build-coverage/CMakeCache.txt" '^myproject_ENABLE_COVERAGE:UNINITIALIZED=ON$'
 
-t_case "the TSan base turns ASan off beside it"
-t_assert_rc 0 _configure v-kataglyphis-linux-debug-tsan-clang -B "${c}/build-tsan"
-t_assert_grep "${c}/build-tsan/CMakeCache.txt" '^myproject_ENABLE_SANITIZER_THREAD:UNINITIALIZED=ON$'
-t_assert_grep "${c}/build-tsan/CMakeCache.txt" '^myproject_ENABLE_SANITIZER_ADDRESS:UNINITIALIZED=OFF$'
-t_assert_grep "${c}/build-tsan/CMakeCache.txt" '^CMAKE_C_COMPILER:UNINITIALIZED=clang$'
+t_case "the TSan base builds in build-tsan-clang and turns ASan off beside it"
+t_assert_rc 0 _configure v-kataglyphis-linux-debug-tsan-clang
+t_assert_grep "${c}/build-tsan-clang/CMakeCache.txt" '^myproject_ENABLE_SANITIZER_THREAD:UNINITIALIZED=ON$'
+t_assert_grep "${c}/build-tsan-clang/CMakeCache.txt" '^myproject_ENABLE_SANITIZER_ADDRESS:UNINITIALIZED=OFF$'
+t_assert_grep "${c}/build-tsan-clang/CMakeCache.txt" '^CMAKE_C_COMPILER:UNINITIALIZED=clang$'
 
 t_case "the riscv64 base takes its toolchain file from the environment, and the cargo target"
 t_assert_rc 0 _configure v-kataglyphis-linux-riscv64-cross

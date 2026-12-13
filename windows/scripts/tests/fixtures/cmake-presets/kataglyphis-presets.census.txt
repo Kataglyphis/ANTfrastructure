@@ -40,6 +40,7 @@ configure v-kataglyphis-linux-debug-gnu condition={"lhs":"${hostSystemName}","rh
 configure v-kataglyphis-linux-debug-gnu generator="Ninja"
 configure v-kataglyphis-linux-debug-gnu installDir="${sourceDir}/build/"
 configure v-kataglyphis-linux-debug-tsan-clang
+configure v-kataglyphis-linux-debug-tsan-clang binaryDir="${sourceDir}/build-tsan-clang/"
 configure v-kataglyphis-linux-debug-tsan-clang cacheVariables.BUILD_TESTING="TRUE"
 configure v-kataglyphis-linux-debug-tsan-clang cacheVariables.CMAKE_BUILD_TYPE="Debug"
 configure v-kataglyphis-linux-debug-tsan-clang cacheVariables.CMAKE_CXX_COMPILER="clang++"
@@ -50,6 +51,7 @@ configure v-kataglyphis-linux-debug-tsan-clang cacheVariables.myproject_ENABLE_S
 configure v-kataglyphis-linux-debug-tsan-clang cacheVariables.myproject_ENABLE_SANITIZER_THREAD="ON"
 configure v-kataglyphis-linux-debug-tsan-clang condition={"lhs":"${hostSystemName}","rhs":"Linux","type":"equals"}
 configure v-kataglyphis-linux-debug-tsan-clang generator="Ninja"
+configure v-kataglyphis-linux-debug-tsan-clang installDir="${sourceDir}/build-tsan-clang/"
 configure v-kataglyphis-linux-fuzz-clang
 configure v-kataglyphis-linux-fuzz-clang binaryDir="${sourceDir}/build-fuzz/"
 configure v-kataglyphis-linux-fuzz-clang cacheVariables.BUILD_TESTING="TRUE"
@@ -95,6 +97,7 @@ configure v-kataglyphis-linux-profile-gnu condition={"lhs":"${hostSystemName}","
 configure v-kataglyphis-linux-profile-gnu generator="Ninja"
 configure v-kataglyphis-linux-profile-gnu installDir="${sourceDir}/build/"
 configure v-kataglyphis-linux-release-clang
+configure v-kataglyphis-linux-release-clang binaryDir="${sourceDir}/build/"
 configure v-kataglyphis-linux-release-clang cacheVariables.BUILD_TESTING="FALSE"
 configure v-kataglyphis-linux-release-clang cacheVariables.CMAKE_BUILD_TYPE="Release"
 configure v-kataglyphis-linux-release-clang cacheVariables.CMAKE_CXX_COMPILER="clang++"
@@ -103,6 +106,7 @@ configure v-kataglyphis-linux-release-clang cacheVariables.CMAKE_VERBOSE_MAKEFIL
 configure v-kataglyphis-linux-release-clang cacheVariables.COMPILER_CACHE="sccache"
 configure v-kataglyphis-linux-release-clang condition={"lhs":"${hostSystemName}","rhs":"Linux","type":"equals"}
 configure v-kataglyphis-linux-release-clang generator="Ninja"
+configure v-kataglyphis-linux-release-clang installDir="${sourceDir}/build/"
 configure v-kataglyphis-linux-release-gnu
 configure v-kataglyphis-linux-release-gnu binaryDir="${sourceDir}/build/"
 configure v-kataglyphis-linux-release-gnu cacheVariables.BUILD_TESTING="FALSE"
@@ -205,6 +209,7 @@ configure v-kataglyphis-windows-release-clang-cl condition={"lhs":"${hostSystemN
 configure v-kataglyphis-windows-release-clang-cl generator="Ninja"
 configure v-kataglyphis-windows-release-clang-cl installDir="${sourceDir}/build-clangcl-release/"
 configure v-kataglyphis-windows-relwithdebinfo-clang-cl
+configure v-kataglyphis-windows-relwithdebinfo-clang-cl binaryDir="${sourceDir}/build-clangcl-relwithdebinfo/"
 configure v-kataglyphis-windows-relwithdebinfo-clang-cl cacheVariables.BUILD_TESTING="FALSE"
 configure v-kataglyphis-windows-relwithdebinfo-clang-cl cacheVariables.CMAKE_BUILD_TYPE="RelWithDebInfo"
 configure v-kataglyphis-windows-relwithdebinfo-clang-cl cacheVariables.CMAKE_CXX_COMPILER="clang-cl"
@@ -213,6 +218,7 @@ configure v-kataglyphis-windows-relwithdebinfo-clang-cl cacheVariables.CMAKE_VER
 configure v-kataglyphis-windows-relwithdebinfo-clang-cl cacheVariables.COMPILER_CACHE="sccache"
 configure v-kataglyphis-windows-relwithdebinfo-clang-cl condition={"lhs":"${hostSystemName}","rhs":"Windows","type":"equals"}
 configure v-kataglyphis-windows-relwithdebinfo-clang-cl generator="Ninja"
+configure v-kataglyphis-windows-relwithdebinfo-clang-cl installDir="${sourceDir}/build-clangcl-relwithdebinfo/"
 test v-test
 test v-test configurePreset="v-kataglyphis-linux-debug-clang"
 test v-test execution.noTestsAction="error"
