@@ -21,11 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-13 — CPython cross staging refreshes a missing target index
+## 2026-12-13 — CPython staging and the media apt reset keep the cross indexes and the gcc hold
 
 - With #724 the arm64 sources file survives into the Python step, but an earlier layer wiped `/var/lib/apt/lists`. `_python_cross_enable_multiarch_apt` ran `apt-get update` only when it wrote the file, so `libbz2-dev:arm64` and the other target dev packages were unknown and the compiler stage failed.
 - The target part is now `_python_cross_target_apt_index`: it updates whenever the arch has no index in the lists dir, file or no file.
 - New suite `test-python-cross-apt-index.sh`, three mutants.
+- The media stage then failed in the torch wheel step: `libgfortran5` wanted `1ubuntu1.1` against the foreign `libgcc-s1` at `1ubuntu1`. Dockerfile.media's apt reset deleted all of `/etc/apt/preferences.d`, the gcc hold included. It now keeps `000-cross-gcc-multiarch.pref`; new suite `test-media-keeps-gcc-hold.sh`, two mutants.
 
 ## 2026-12-13 — The gcc pin restores the indexes of installed arches
 

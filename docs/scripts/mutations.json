@@ -76563,5 +76563,21 @@
   "replace": "/*_binary-*_Packages*\"",
   "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
   "why": "the host arch's index is no index for the target, so it must not skip the update"
+ },
+ {
+  "id": "cross-build.media-reset-keeps-gcc-hold",
+  "target": "linux/Dockerfile.media",
+  "find": " ! -name 000-cross-gcc-multiarch.pref -delete",
+  "replace": " -delete",
+  "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
+  "why": "the media reset dropped the hold, so libgfortran5 took the newer gcc build and broke Multi-Arch against the foreign libgcc"
+ },
+ {
+  "id": "cross-build.media-reset-drops-other-pins",
+  "target": "linux/Dockerfile.media",
+  "find": " ! -name 000-cross-gcc-multiarch.pref -delete",
+  "replace": " -name 000-cross-gcc-multiarch.pref -delete",
+  "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
+  "why": "inherited ROCm and LLVM pins cause the version conflicts the reset exists for"
  }
 ]
