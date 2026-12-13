@@ -20,8 +20,8 @@ walked from a clean clone every time the question is asked.
 
 Two files, one workflow.
 
-The declared inventory names all 20 active repositories owned by Kataglyphis: the hub,
-its original eleven family consumers, and eight other active projects and forks. Archived
+The declared inventory names all 19 active repositories owned by Kataglyphis: the hub,
+its original eleven family consumers, and seven other active projects and forks. Archived
 repositories are excluded because they cannot receive this live CI integration. ModelANT
 and AssetANT remain named because their release/check workflows call hub actions.
 The large LLVM fork makes the weekly clean-clone check more expensive, so its job has a

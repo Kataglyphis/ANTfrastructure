@@ -117,14 +117,6 @@
       "note": "Beamer theme; consumes shared quality reports and tooling as a submodule."
     },
     {
-      "name": "flutter-permission-handler",
-      "clone_url": "https://github.com/Kataglyphis/flutter-permission-handler.git",
-      "ref": "main",
-      "self": false,
-      "confirmed": true,
-      "note": "Flutter plugin fork; consumes shared quality reports and tooling as a submodule."
-    },
-    {
       "name": "hcsshim",
       "clone_url": "https://github.com/Kataglyphis/hcsshim.git",
       "ref": "main",
