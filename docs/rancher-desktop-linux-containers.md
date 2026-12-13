@@ -274,25 +274,18 @@ subsequent runs are dramatically faster.
 
 ## Persisting the compiler cache
 
-A fresh container starts with an empty sccache and ccache, because their directories live in the throwaway container. A named volume keeps them, the same way the cargo cache above is kept:
+A fresh container starts with an empty sccache and ccache, because their directories live in the throwaway container. A named volume keeps them. The hub's runner mounts it and hands it to the image's user, so no separate chown run is needed:
 
 ```bash
-nerdctl volume create compiler-cache    # once
-MSYS_NO_PATHCONV=1 nerdctl run --rm --user root --entrypoint chown \
-  --mount type=volume,source=compiler-cache,target=/compiler-cache \
-  ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest -R 1001:1001 /compiler-cache
-
-MSYS_NO_PATHCONV=1 nerdctl run --rm \
-  --mount type=volume,source=compiler-cache,target=/compiler-cache \
-  -e SCCACHE_DIR=/compiler-cache/sccache -e CCACHE_DIR=/compiler-cache/ccache \
-  -v 'D:\path\to\repo:/workspace' -w /workspace \
-  ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest \
-  bash -c 'bash scripts/linux/cmake-configure-build.sh \
-     --preset linux-debug-clang --build-dir /tmp/build'
+bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . \
+  --volume myrepo-compiler-cache:/compiler-cache \
+  --env SCCACHE_DIR=/compiler-cache/sccache --env CCACHE_DIR=/compiler-cache/ccache -- \
+  bash scripts/linux/cmake-configure-build.sh --preset linux-debug-clang --build-dir /tmp/build
 ```
 
-- The build driver uses `SCCACHE_DIR` and `CCACHE_DIR` only when the container can write to them. Otherwise it logs `not writable in this image; using /tmp/...` and the volume stays empty, so check that line after the first run. The chown is what makes the volume writable for uid 1001.
-- `SCCACHE_CACHE_SIZE` caps the volume; set it with `-e` when the disk is tight.
+- The build driver uses `SCCACHE_DIR` and `CCACHE_DIR` only when the container can write to them. Otherwise it logs `not writable in this image; using /tmp/...` and the volume stays empty, so check that line after the first run.
+- `SCCACHE_CACHE_SIZE` caps the volume; pass it with `--env` when the disk is tight.
+- The volume is level 0 only. `--secret-file` adds the shared S3 level and drains its uploads before the container exits ([`sccache-standard.md`](sccache-standard.md), [the option](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
 - Keep the image's sccache. Releases up to 0.18 can hand back a stale object after a module interface edit (clang-cl; see [§ sccache on a C++23 modules build](windows-container-build-performance.md#sccache-on-a-c23-modules-build)).
 
 ## `-v name:/path` is a bind under Windows nerdctl
