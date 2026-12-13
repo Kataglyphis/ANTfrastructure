@@ -21,6 +21,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — FuzzTest: the Abseil floor fails the configure, NOMINMAX on FuzzTest's Windows targets, IWYU reads compiler-rt's headers
+
+- `kataglyphis_add_fuzztest` reads the `absl_TAG` in FuzzTest's `cmake/BuildDependencies.cmake` and the populated Abseil's `ABSL_LTS_RELEASE_VERSION` and `ABSL_LTS_RELEASE_PATCH_LEVEL`. It fails the configure when that Abseil is older or is not an LTS, when no `abseil-cpp` was populated, and when FuzzTest pins no LTS. Before, an older Abseil (the first declaration wins) failed only at generate, as a missing `absl::` target. The public functions, both options, the ASan match and the `-O1` macro are unchanged.
+- On Windows it defines `NOMINMAX` (PRIVATE) on every compiled target in FuzzTest's tree: a FuzzTest `main` source includes `windows.h` before `std::min`. A consumer no longer needs a global define.
+- `code_quality_run_iwyu` passes `-idirafter <clang++ -print-resource-dir>/include` after `--`, before `CODE_QUALITY_IWYU_ARGS`. The image's IWYU (clang 19) has no compiler-rt `sanitizer/*.h`, so an ASan fuzz unit stopped with a fatal error and turned a consumer's static analysis red. Without `clang++` on `PATH` nothing is added.
+- Proven: the new compiler-less `test-cmake-fuzztest.sh`, and two new cases in `test-code-quality-iwyu.sh`, the one without `clang++` in a private `PATH` sandbox. These mutants bite: `lib.fuzztest-abseil-floor-compare`, `lib.fuzztest-abseil-floor-unreadable`, `lib.fuzztest-abseil-floor-unpopulated`, `lib.fuzztest-abseil-floor-non-lts`, `lib.fuzztest-abseil-floor-wired`, `lib.fuzztest-windows-nominmax`, `lib.iwyu-reads-compiler-rt-headers` and `lib.iwyu-resource-include-needs-clang`.
+- Not proven: a real FuzzTest configure, a clang-cl build without the global `NOMINMAX`, and IWYU over a real ASan unit. The consumer PRs that adopt this commit prove them.
+
 ## 2026-12-13 — riscv64 wheels pass pip the sysconfig platform
 
 - The riscv64 packaging step set `_PYTHON_HOST_PLATFORM` to `linux_riscv64`. setuptools_rust split that on `-` and failed with `IndexError` (OrchestrANT run 49058482054). The pip build now gets `linux-riscv64`, and the wheel tag stays `linux_riscv64`. Not yet proven on a riscv64 lane run.

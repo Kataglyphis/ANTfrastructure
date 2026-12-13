@@ -2721,6 +2721,14 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
       override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
       `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
+- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 shipped `KataglyphisFuzzTest.cmake`.
+      AccelerANTgine #20 is closed and BeschleunigerBallett #63 is superseded. In source 2026-12-13 on
+      `feat/fuzztest-abseil-floor`: `kataglyphis_add_fuzztest` fails the configure below FuzzTest's `absl_TAG`, defines
+      `NOMINMAX` on FuzzTest's Windows targets, and the IWYU runner reads compiler-rt's headers, so an ASan fuzz unit
+      stays readable (`test-cmake-fuzztest.sh`, the `lib.fuzztest-*` recipes). Left: one new AccelerANTgine PR and one
+      new BeschleunigerBallett PR adopt the module. Each pins the commit this branch merges as and FuzzTest `main`
+      `9a8a0332`, with `branch = main`; BeschleunigerBallett's `release.yml` waits on its `fuzz.yml`. A last hub PR then
+      updates the BeschleunigerBallett riscv64 row. Done when both consumer PRs merge on develop.
 
 ## Open — hub tooling and the dev host
 
@@ -3310,11 +3318,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`. In source 2026-12-08: `linux/Dockerfile.esp`, `build-addon-image.sh --addon esp`, `smoke-esp-image.sh`, `CROSS_ESP_IMAGE=1` (`docs/addon-images.md`). Left: the chain proof, the same as CON309.
 - [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. In source 2026-12-09. The chain proof waits for the lean tag's (owner decision 2026-12-08).
   Owner 2026-12-08: code preparation now, proof with the chain build. Owner 2026-12-09: the directory goes on arm64 and riscv64 too, so `:latest` keeps no `/opt/android` on any arch. `prune-host-payload.sh` removes it there, and the readers take a missing directory as payload-off. Status: in source 2026-12-10. Open: the chain build, and `:latest` checked on arm64 and riscv64.
-- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 shipped
-      `Kataglyphis FuzzTest` as one CMake setup, its gate family and its changelog entry, from the hub branch
-      `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
-      still pin hub commit `50f493435` from that branch; they re-pin to `c348c5c08` or a later develop commit before they merge.
-      It merged as `792288542`. Done when both consumer PRs merge on develop.
 - [ ] **CON346 — the live-site cost rows come from one host, not from CI** [S, ★]. `docs/scripts/mutation-costs.json` has the rows for `test-check-live-site.sh` as local measurements from one machine (PR #631). Done when a green CI round supplies them.
 
 ## Monitoring, backups and the develop gates, 2026-12-02 and 03
