@@ -2727,7 +2727,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       ([`cmake/README.md`](cmake/README.md#presets)). Coverage stays off unless a preset inherits
       `kataglyphis-coverage` (owner). `WindowsCMakePresets.Common.psm1` reads the include graph with CMake's
       inheritance rules and prints the census; the shared `CMakePresets.Integrity.Tests.ps1` grades a consumer's graph
-      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; 26
+      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; 28
       `cmake-presets.*` recipes. Left: each consumer includes the file, inherits per preset with an empty census diff,
       replaces its own presets suite with the hub's and bumps its pin; the hub's Windows lane runs the new Pester
       suites once, and `$minTests` in `Invoke-Tests.ps1` rises by the count that run reports.
@@ -2738,9 +2738,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       carries the directory. (2) Linux clang Release: `build-release/` against `build/`; proposal: both `build/`, like
       every other plain Linux preset. (3) clang-cl RelWithDebInfo: `build-clangcl-relwithdebinfo/` against
       `build_release/`; proposal: both the first, the `build-clangcl-<config>` pattern. (4) Test presets: `default`
-      plus the configure preset's name against `test-<configure preset>`; proposal: the second. (5) GNU presets set
-      `COMPILER_CACHE` to `ccache` in both consumers until their GCC sccache items close; proposal: drop the override
-      then, so the base's sccache applies. Presets only one consumer has stay its own.
+      plus the configure preset's name against `test-<configure preset>`; proposal: the second. Presets only one
+      consumer has stay its own.
 
 ## Open — hub tooling and the dev host
 
