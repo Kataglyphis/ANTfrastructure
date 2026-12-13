@@ -38,7 +38,8 @@ function Get-BuildWorkspaceConfig {
   if (-not (Test-Path $configPath)) { throw "Build config not found: $configPath" }
   $config = Import-PowerShellDataFile -Path $configPath
   $workspaceRootEnvVar = Get-OrDefault $env:WORKSPACE_ROOT_ENV (Get-ConfigValue -Config $config -Path 'Build.WorkspaceRootEnv')
-  $workspaceEnvItem = Get-Item -Path "Env:$workspaceRootEnvVar" -ErrorAction SilentlyContinue
+  # Get-Item Env: without a name is the whole environment, whose values would join into one bogus path.
+  $workspaceEnvItem = if ($workspaceRootEnvVar) { Get-Item -Path "Env:$workspaceRootEnvVar" -ErrorAction SilentlyContinue }
   $workspaceRootFromEnv = if ($null -ne $workspaceEnvItem) { $workspaceEnvItem.Value } else { $null }
 
   return [pscustomobject]@{

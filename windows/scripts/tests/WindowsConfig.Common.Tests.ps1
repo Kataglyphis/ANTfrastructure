@@ -59,11 +59,14 @@ Describe 'WindowsConfig.Common' {
       }
     }
 
-    It 'uses the repo root when the selected variable is empty' {
-      Invoke-InTestDir -Files @{ 'default.psd1' = "@{ Build = @{ WorkspaceRootEnv = 'ANT_CFG_ROOT_A' } }" } -Body { param($dir)
+    It 'uses the repo root when the selected variable is empty, or the file names none' {
+      $files = @{ 'default.psd1' = "@{ Build = @{ WorkspaceRootEnv = 'ANT_CFG_ROOT_A' } }"; 'unnamed.psd1' = "@{ Build = @{ LogDir = 'logs' } }" }
+      Invoke-InTestDir -Files $files -Body { param($dir)
         Invoke-WithEnv @{ BUILD_WINDOWS_CONFIG = $null; WORKSPACE_ROOT_ENV = '  '; ANT_CFG_ROOT_A = '  ' } {
-          $result = Get-BuildWorkspaceConfig -DefaultConfigPath (Join-Path $dir 'default.psd1') -RepoRoot 'C:\fallback'
-          $result.WorkspaceRoot | Should -Be 'C:\fallback'
+          foreach ($name in 'default.psd1', 'unnamed.psd1') {
+            $result = Get-BuildWorkspaceConfig -DefaultConfigPath (Join-Path $dir $name) -RepoRoot 'C:\fallback'
+            $result.WorkspaceRoot | Should -Be 'C:\fallback' -Because $name
+          }
         }
       }
     }

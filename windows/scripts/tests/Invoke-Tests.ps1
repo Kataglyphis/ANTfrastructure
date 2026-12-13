@@ -23,7 +23,7 @@ $modDir = Join-Path (Split-Path $here -Parent) 'modules'
 $testFiles = @(Get-ChildItem -Path $here -Filter '*.Tests.ps1' | Sort-Object Name)
 if ($Only) { $testFiles = @($testFiles | Where-Object { $_.Name -eq $Only }) }
 # Keep discovery near the measured suite count so silent omissions fail.
-$minTests = 2715
+$minTests = 2734
 
 function New-TestTally {
     param([int]$Total, [int]$Passed, [int]$PesterFailures, [object[]]$Failed = @(), [string[]]$Skipped = @(),

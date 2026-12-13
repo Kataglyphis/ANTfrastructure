@@ -253,6 +253,7 @@ Wiring a new project: [Start here](#start-here).
 | How long the shared lanes keep package, report and hand-off artifacts (`artifact-retention-days`) | [`python-ci.md` § How long the artifacts live](python-ci.md#how-long-the-artifacts-live) |
 | One Linux arch per caller of the Python lane (`arches`) | [`python-ci.md` § One arch per caller](python-ci.md#one-arch-per-caller-the-arches-input) |
 | **A Python repo's Windows CI build** without a `Build-Windows.ps1` of its own: `Invoke-PythonCiBuild.ps1` and the repo's `scripts\windows\python-ci.psd1` | [`python-ci.md` § The Windows build driver](python-ci.md#the-windows-build-driver) |
+| **A CMake product's Windows build** (configurations, gates, bundle, staged tests, MSIX) with a thin `Build-Windows.ps1`: `Invoke-CmakeProductBuild.ps1` and the repo's `scripts\windows\Build-Windows.config.psd1` | [`cmake-product-build.md`](cmake-product-build.md) |
 
 ### Backlogs, history and archives
 
