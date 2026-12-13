@@ -64504,6 +64504,22 @@
   "replace": "errors=\"$(grep -cE ': (fatal )?error:' \"${log}\")\""
  },
  {
+  "id": "lib.iwyu-reads-compiler-rt-headers",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    resource_include=(-idirafter \"${resource_dir}/include\")",
+  "replace": "    resource_include=()",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "the distro IWYU lacks compiler-rt's sanitizer headers, so an ASan unit whose abseil includes them stops with a fatal error"
+ },
+ {
+  "id": "lib.iwyu-resource-include-needs-clang",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if resource_dir=\"$(clang++ -print-resource-dir 2>/dev/null)\"; then",
+  "replace": "  resource_dir=\"$(clang++ -print-resource-dir 2>/dev/null)\"\n  if true; then",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "a host without clang++ must not hand IWYU an include dir at the filesystem root"
+ },
+ {
   "id": "handoff.runtime-wheels-stage-context",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
   "find": "    _awia_out+=(--build-arg WHEELS_IMAGE=runtime_wheels --build-context \"runtime_wheels=${_wheels_ctx}\")",
