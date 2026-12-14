@@ -13,10 +13,10 @@ README.md | avg-sentence | 12.4
 README.md | long-share | 0.0
 README.md | ids-per-k | 0.0
 README.md | bold-per-k | 0.0
-cmake/README.md | avg-sentence | 16.6
-cmake/README.md | long-share | 9.4
-cmake/README.md | ids-per-k | 2.8
-cmake/README.md | bold-per-k | 5.6
+cmake/README.md | avg-sentence | 16.4
+cmake/README.md | long-share | 8.8
+cmake/README.md | ids-per-k | 2.6
+cmake/README.md | bold-per-k | 5.3
 docs/INDEX.md | avg-sentence | 13.2
 docs/INDEX.md | long-share | 0.0
 docs/INDEX.md | ids-per-k | 0.0
@@ -82,7 +82,7 @@ docs/consumer-inventory.md | avg-sentence | 17.3
 docs/consumer-inventory.md | long-share | 2.7
 docs/consumer-inventory.md | ids-per-k | 0.0
 docs/consumer-inventory.md | bold-per-k | 7.7
-docs/cpp-and-python-tooling.md | words | 5524
+docs/cpp-and-python-tooling.md | words | 5565
 docs/cross-build-verification.md | avg-sentence | 21.0
 docs/cross-build-verification.md | long-share | 17.6
 docs/cross-build-verification.md | ids-per-k | 2.7

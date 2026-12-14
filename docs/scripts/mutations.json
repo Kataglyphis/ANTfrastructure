@@ -64592,6 +64592,22 @@
   "replace": "errors=\"$(grep -cE ': (fatal )?error:' \"${log}\")\""
  },
  {
+  "id": "lib.iwyu-reads-compiler-rt-headers",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    resource_include=(-idirafter \"${resource_dir}/include\")",
+  "replace": "    resource_include=()",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "the distro IWYU lacks compiler-rt's sanitizer headers, so an ASan unit whose abseil includes them stops with a fatal error"
+ },
+ {
+  "id": "lib.iwyu-resource-include-needs-clang",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if resource_dir=\"$(clang++ -print-resource-dir 2>/dev/null)\"; then",
+  "replace": "  resource_dir=\"$(clang++ -print-resource-dir 2>/dev/null)\"\n  if true; then",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "a host without clang++ must not hand IWYU an include dir at the filesystem root"
+ },
+ {
   "id": "handoff.runtime-wheels-stage-context",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
   "find": "    _awia_out+=(--build-arg WHEELS_IMAGE=runtime_wheels --build-context \"runtime_wheels=${_wheels_ctx}\")",
@@ -76454,6 +76470,54 @@
   "replace": "USER root\nRUN bash /tmp/smoke/smoke-android-image.sh",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "The Android smoke must prove that uid 1001 can run the Android tools, as an Android lane runs them."
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-compare",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "if(_have VERSION_LESS _wanted)",
+  "replace": "if(_have VERSION_GREATER _wanted)",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "an Abseil older than FuzzTest's absl_TAG must stop the configure, and a newer one must pass"
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-unreadable",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "    message(FATAL_ERROR \"${_dependencies} sets no absl_TAG: FuzzTest no longer pins an Abseil LTS; \"\n                        \"check its Abseil before moving the pin\")",
+  "replace": "    return()",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "a FuzzTest that pins no Abseil LTS any more leaves nothing to compare, and a silent pass would hide that"
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-unpopulated",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "    message(FATAL_ERROR \"No populated FetchContent abseil-cpp (no ${_config}); \"\n                        \"declare and populate Abseil before kataglyphis_add_fuzztest\")",
+  "replace": "    return()",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "without a populated abseil-cpp the floor was never checked, and a green configure would claim it was"
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-non-lts",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "message(FATAL_ERROR \"Abseil at ${abseil_source_dir} is not an LTS release; FuzzTest pins ${_wanted}\")",
+  "replace": "return()",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "a non-LTS Abseil has no release number to compare, so the floor cannot vouch for it"
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-wired",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "  _kataglyphis_fuzztest_check_abseil_floor(\"${fuzztest_source_dir}\" \"${_abseil_source_dir}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "the check helps only if kataglyphis_add_fuzztest runs it, before generate fails on a missing absl:: target"
+ },
+ {
+  "id": "lib.fuzztest-windows-nominmax",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "  if(NOT WIN32)\n    return()",
+  "replace": "  if(WIN32)\n    return()",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "a FuzzTest source includes windows.h before std::min, so its Windows targets need NOMINMAX and Linux ones nothing"
  },
  {
   "id": "fuzztest-run.duration-pattern",

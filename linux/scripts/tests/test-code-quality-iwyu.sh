@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture sources and a stub iwyu_tool cover which units IWYU reads and the report's verdict, not IWYU itself.
+# Fixture sources and stub iwyu_tool and clang++ cover which units IWYU reads, its arguments and the verdict, not IWYU itself.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -73,5 +73,32 @@ t_assert_contains "$(run ./src/a.cpp)" "from 1 of 1 unit(s) read"
 t_case "no unit to read is green and runs no IWYU"
 stub 0 'src/a.cpp:1:1: error: must not run'
 t_assert_contains "$(run)" "no unit without modules to read"
+
+# args_stub <dir>: an iwyu_tool in <dir> that prints its arguments and grades src/a.cpp as correct.
+args_stub() {
+  mkdir -p "$1"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "ARGS $*"' "echo '(src/a.cpp has correct #includes/fwd-decls)'" > "$1/iwyu_tool"
+  chmod +x "$1/iwyu_tool"
+}
+# run_on <PATH>: one unit through code_quality_run_iwyu with that PATH.
+run_on() ( PATH="$1" code_quality_run_iwyu "${w}/db" "${w}/logs/iwyu.txt" src/a.cpp 2>&1 )
+CODE_QUALITY_IWYU_ARGS=(-Xiwyu --no_fwd_decls)
+
+t_case "IWYU reads compiler-rt's headers from clang++'s resource dir, after its own and before the caller's arguments"
+args_stub "${w}/clang"
+printf '%s\n' '#!/usr/bin/env bash' '[ "$1" = -print-resource-dir ] && echo /stub/rd' > "${w}/clang/clang++"
+chmod +x "${w}/clang/clang++"
+out="$(run_on "${w}/clang:${PATH}")"
+t_assert_eq 0 "$?" "the extra include must not change the verdict"
+t_assert_contains "${out}" "ARGS -p ${w}/db src/a.cpp -- -idirafter /stub/rd/include ${CODE_QUALITY_IWYU_ARGS[*]}"
+
+t_case "without clang++ on PATH, IWYU runs without the extra include"
+t_needs "POSIX symlinks for the PATH sandbox" t_posix_symlinks
+args_stub "${w}/sandbox"
+for tool in bash mkdir dirname grep sort wc sed cat; do ln -s "$(command -v "${tool}")" "${w}/sandbox/${tool}"; done
+t_assert_fails env PATH="${w}/sandbox" bash -c 'command -v clang++'
+out="$(run_on "${w}/sandbox")"
+t_assert_eq 0 "$?" "a host without clang++ still gets a report"
+t_assert_contains "${out}" "ARGS -p ${w}/db src/a.cpp -- ${CODE_QUALITY_IWYU_ARGS[*]}"
 
 t_summary
