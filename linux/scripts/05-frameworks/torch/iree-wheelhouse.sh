@@ -38,32 +38,31 @@ _iree_bindings_cmake_args() {
 }
 
 _iree_setup_compiler_cache() {
-    if command -v ccache >/dev/null 2>&1; then
-        export CCACHE_DIR="${CCACHE_DIR:-/var/cache/ccache}"
-        export CCACHE_MAXSIZE="${IREE_CCACHE_MAXSIZE:-64G}"
-        export CCACHE_COMPRESS=1
-        export CCACHE_SLOPPINESS="pch_defines,time_macros,include_file_mtime,include_file_ctime"
-        mkdir -p "${CCACHE_DIR}" 2>/dev/null || true
-        # Report the limit the cache really carries, so the log proves it.
-        ccache -M "${CCACHE_MAXSIZE}" 2>/dev/null || warn "could not set ccache max size to ${CCACHE_MAXSIZE}"
-        echo "[INFO] IREE ccache limit now: $(ccache -p 2>/dev/null | awk '/max_size/{print $2, $3}' || echo unknown)"
-        # sccache ignores `-M`: its cap comes from SCCACHE_CACHE_SIZE, which mirrors the override below.
-        compiler_cache_launcher_env 2>/dev/null || true
-        _iree_launcher="$(compiler_cache_launcher 2>/dev/null || echo ccache)"
-        case "${_iree_launcher}" in *sccache*)
+    compiler_cache_launcher_env || return $?
+    _iree_launcher="$(compiler_cache_launcher)" || _iree_launcher=""
+    case "${_iree_launcher}" in
+        '') warn "no compiler cache: IREE's bundled LLVM rebuilds from scratch every run"; return 0 ;;
+        ccache) _iree_ccache_env ;;
+        *sccache*)
             # Quiet by default; IREE_SCCACHE_LOG=sccache=info brings the client log back.
             export SCCACHE_LOG="${IREE_SCCACHE_LOG:-}"
-            export SCCACHE_ERROR_LOG="${SCCACHE_ERROR_LOG:-/tmp/sccache-iree.log}" ;;
-        esac
-        case "${_iree_launcher}" in *sccache*)
-            export SCCACHE_CACHE_SIZE="${IREE_CCACHE_MAXSIZE:-64G}"
-            echo "[INFO] IREE sccache cap: SCCACHE_CACHE_SIZE=${SCCACHE_CACHE_SIZE}" ;;
-        esac
-        ccache_cmake_args=("-DCMAKE_C_COMPILER_LAUNCHER=${_iree_launcher}" "-DCMAKE_CXX_COMPILER_LAUNCHER=${_iree_launcher}")
-        echo "[INFO] IREE ccache ON: CCACHE_DIR=${CCACHE_DIR} MAXSIZE=${CCACHE_MAXSIZE} (LLVM rebuild is one-time; reruns cache-hit)"
-    else
-        warn "ccache not found — IREE bundled LLVM will rebuild from scratch every run (no cross-run cache)"
-    fi
+            export SCCACHE_ERROR_LOG="${SCCACHE_ERROR_LOG:-/tmp/sccache-iree.log}"
+            # sccache ignores ccache's `-M`: its cap is SCCACHE_CACHE_SIZE, from the same override.
+            export SCCACHE_CACHE_SIZE="${IREE_CCACHE_MAXSIZE:-64G}" ;;
+    esac
+    ccache_cmake_args=("-DCMAKE_C_COMPILER_LAUNCHER=${_iree_launcher}" "-DCMAKE_CXX_COMPILER_LAUNCHER=${_iree_launcher}")
+    echo "[INFO] IREE compiles through ${_iree_launcher} (cap ${IREE_CCACHE_MAXSIZE:-64G}; LLVM rebuild is one-time, reruns hit)"
+}
+
+# The resolver picked ccache: its directory, size and sloppiness, and the limit the cache really carries.
+_iree_ccache_env() {
+    export CCACHE_DIR="${CCACHE_DIR:-/var/cache/ccache}"
+    export CCACHE_MAXSIZE="${IREE_CCACHE_MAXSIZE:-64G}"
+    export CCACHE_COMPRESS=1
+    export CCACHE_SLOPPINESS="pch_defines,time_macros,include_file_mtime,include_file_ctime"
+    mkdir -p "${CCACHE_DIR}"
+    ccache -M "${CCACHE_MAXSIZE}" >/dev/null || warn "could not set ccache max size to ${CCACHE_MAXSIZE}"
+    echo "[INFO] IREE ccache limit now: $(ccache --get-config max_size)"
 }
 
 # Fetch the pinned IREE tree into src_dir. Returns 1 on clone/submodule failure.
@@ -298,7 +297,7 @@ _iree_build_target_cross() {
     # LLVM's NATIVE tblgen sub-build defaults to the cross compilers; ';' is CMake's list separator.
     local native_flags="-DCMAKE_C_COMPILER=${host_cc};-DCMAKE_CXX_COMPILER=${host_cxx}"
     if [ "${#ccache_cmake_args[@]}" -gt 0 ]; then
-        native_flags="${native_flags};-DCMAKE_C_COMPILER_LAUNCHER=${_iree_launcher:-ccache};-DCMAKE_CXX_COMPILER_LAUNCHER=${_iree_launcher:-ccache}"
+        native_flags="${native_flags};-DCMAKE_C_COMPILER_LAUNCHER=${_iree_launcher};-DCMAKE_CXX_COMPILER_LAUNCHER=${_iree_launcher}"
     fi
 
     rm -rf "${target_build}"
@@ -430,7 +429,7 @@ build_iree_wheels() {
 
     # Declared here, not in the helper, or the build steps below can't see it.
     local -a ccache_cmake_args=()
-    _iree_setup_compiler_cache
+    _iree_setup_compiler_cache || return $?
 
     _iree_fetch_source || return 1
     _iree_patch_setup_py_abi3

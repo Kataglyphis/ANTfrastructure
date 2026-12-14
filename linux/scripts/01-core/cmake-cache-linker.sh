@@ -62,19 +62,25 @@ append_cmake_cache_linker_args() {
     fi
   fi
 
-  if command -v ccache >/dev/null 2>&1 && ! _flag_disabled "${USE_CCACHE:-true}"; then
-    if [ -z "${CMAKE_C_COMPILER_LAUNCHER:-}" ]; then
-      # sccache when usable, else ccache; hardcoding ccache would override the switch for every consumer.
-      compiler_cache_launcher_env 2>/dev/null || true
-      _accla_launcher="$(compiler_cache_launcher 2>/dev/null || echo ccache)"
-    else
-      _accla_launcher="${CMAKE_CXX_COMPILER_LAUNCHER:-${CMAKE_C_COMPILER_LAUNCHER}}"
-    fi
-    # shellcheck disable=SC2034  # read back by the caller's cmake_assert_compiler_cache_pin after its configure
-    CMAKE_COMPILER_CACHE_PIN="${_accla_launcher}"
-    append_cmake_compiler_cache_pin _accla_args "${_accla_launcher}"
-    _accla_args+=("-DCMAKE_ASM_COMPILER_LAUNCHER=")
+  _flag_disabled "${USE_CCACHE:-true}" && return 0
+  local _accla_launcher="${CMAKE_CXX_COMPILER_LAUNCHER:-${CMAKE_C_COMPILER_LAUNCHER:-}}"
+  if [ -z "${_accla_launcher}" ]; then
+    _accla_require_resolver || return 1
+    compiler_cache_launcher_env || return $?
+    _accla_launcher="$(compiler_cache_launcher)" || _accla_launcher=""
   fi
+  if [ -z "${_accla_launcher}" ]; then return 0; fi
+  # shellcheck disable=SC2034  # read back by the caller's cmake_assert_compiler_cache_pin after its configure
+  CMAKE_COMPILER_CACHE_PIN="${_accla_launcher}"
+  append_cmake_compiler_cache_pin _accla_args "${_accla_launcher}"
+  _accla_args+=("-DCMAKE_ASM_COMPILER_LAUNCHER=")
+}
+
+# A caller without the resolver used to get ccache by name here, so no warning ever showed the missing wiring.
+_accla_require_resolver() {
+  if declare -F compiler_cache_launcher >/dev/null && declare -F compiler_cache_launcher_env >/dev/null; then return 0; fi
+  printf 'ERROR: append_cmake_cache_linker_args needs 01-core/common.sh, the one compiler-cache resolver\n' >&2
+  return 1
 }
 
 # <src> <build> <log> [cmake args...]: configure and build, both outputs go to <log>.

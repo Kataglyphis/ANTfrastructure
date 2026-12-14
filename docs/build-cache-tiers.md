@@ -1356,7 +1356,9 @@ The rules:
 3. One resolver decides which compiler cache runs: `compiler_cache_launcher()` in
    `01-core/common.sh`, at runtime, per call. Hence:
    - Never spell a cache tool's name at a call site: a literal in the shared
-     `cmake-cache-linker.sh` decides for every consumer at once.
+     `cmake-cache-linker.sh` decides for every consumer at once. When the resolver finds no
+     cache, the call site pins no launcher and lets the resolver's warning stand; it never names
+     `ccache` as a fallback. `append_cmake_cache_linker_args` fails when `common.sh` is not loaded.
    - Send a new call site through the resolver; never copy the decision. Copies shipped inert
      twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
    - Keep both mounts on every heavy RUN: the fallback has to land somewhere.
