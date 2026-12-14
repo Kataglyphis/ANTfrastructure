@@ -16,7 +16,7 @@ function Assert-BkVariantChainRequest {
     $repeated = @($Variant | Group-Object | Where-Object Count -GT 1 | ForEach-Object Name)
     if ($repeated.Count -gt 0) { throw "variant named twice: $($repeated -join ', ')" }
     if ($TargetArch -ne 'amd64' -and $Variant -contains 'rocm') { throw "rocm is amd64-only; refused before any variant builds (-TargetArch $TargetArch)" }
-    if ($Stages -and $Stages -notcontains 'final') { throw "a chain pushes each variant's final image, but -Stages $($Stages -join ',') builds none" }
+    if (@($Stages | Where-Object { $_ }).Count -gt 0 -and 'final' -notin $Stages) { throw "a chain pushes each variant's final image, but -Stages $($Stages -join ',') builds none" }
     $unknown = @($BuildOption.Keys | Where-Object { $_ -notin $script:BuildOnlyOption })
     if ($unknown.Count -gt 0) { throw "-BuildOption $($unknown -join ', ') is not a build-only knob; allowed: $($script:BuildOnlyOption -join ', ')" }
     # pwsh -File delivers one string for an array: docs/windows-build-invariants.md § Never cross a pwsh process boundary with an array parameter.
