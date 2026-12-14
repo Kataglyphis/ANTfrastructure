@@ -27,10 +27,31 @@
 - `_disk_guard_build_procs` in `01-core/disk-guard.sh` keeps `pgrep -f` as a prefilter, then reads each match's argv from `/proc`: the program must be a build script (run directly or by `bash`/`env`), or `buildctl`/`nerdctl` with a build verb. A live chain pidfile counts; a stale or garbage one does not; a missing `chain-lifecycle.sh` counts as busy. `apply-host-config.sh` now uses it. `install-nerdctl-full.sh` keeps its text match, because the binfmt suite runs it as a lone copied file.
 - Proven: the new `test-build-guard-procs.sh` with real fixture processes, `test-reclaim-build-space.sh` against a real stub chain, and seven new `lib.build-guard-*` mutants that each turn the suite red. Not covered: processes of another user.
 
+## 2026-12-14 — The nightly gate: cheap gates on develop, a nightly round when develop moved, `Nightly verdict` for `main`
+
+- New reusable `nightly-gate.yml` and `linux/scripts/nightly-changed.sh`. The gate lists the caller's earlier completed runs on `develop` through the Actions API, leaves out this run and cancelled runs, and outputs `run`, `previous-sha` and `previous-conclusion`. `run` is `true` with no earlier run, with `force`, off `develop`, or when the newest earlier run graded another commit. A failed read fails the job.
+- New action `nightly-verdict` (`linux/scripts/nightly-verdict.sh`) for the `Nightly verdict` job: red on a failed or cancelled gate or lane and on a moved `develop` whose every lane was skipped, and an unmoved `develop` copies the earlier conclusion.
+- `compiler-cache-save` with `enabled: auto`, and `container-ci-windows.yml`'s cache save, also save on a scheduled run of the default branch.
+- `build-docs.yml` and `docs-pages.yml` take `publish-on-schedule` (default `false`). `await-green-runs.sh` takes `AWAIT_EVENT` (default `push`); `build-docs.yml` passes `schedule` in a scheduled run and `push` otherwise, so a dispatch still waits on the commit's push runs.
+- Additive: no caller changes, and no repository's triggers change here. `branch-and-release-strategy.md` describes the model (local verification before a merge into `develop`, the nightly run, the `main` ruleset), `adopting-in-a-new-project.md` holds the `nightly.yml` template, `ci-build-triggers.md` says no consumer runs it yet.
+- Proven: new suites `test-nightly-changed.sh`, `test-nightly-verdict.sh` and `test-compiler-cache-save.sh`, new cases in `test-await-green-runs.sh` and `test-docs-site.sh`; 22 new mutants bite (`release.nightly-*`, `actions.compiler-cache-save-schedule`, `windows-lane.compiler-cache-save-schedule`, `docs-site.await-green-event*`, `docs-site.build-docs-*-schedule`, `docs-site.docs-pages-publish-on-schedule`).
+- Not proven: a real scheduled run, the API's ordering of the runs list, and a ruleset holding against `git push <sha>:main`. The hub's own nightly run proves them.
+
+## 2026-12-14 — Renovate clones the hub's docs submodule
+
+- Lock maintenance #733 failed its artifact update: `docs/uv.lock` takes the Sphinx theme by path from `third_party/DocumANTation`, which Renovate did not clone.
+- `.github/renovate.json` sets `cloneSubmodules`; the shared preset does not, so consumers clone nothing extra.
+- New suite `test-renovate-submodule-locks.sh` ties a locked path source inside a submodule to that setting; two mutants.
+
 ## 2026-12-14 — The OpenVINO plugin EP moves to 1.9.0, which builds against ONNX Runtime 1.31
 
 - `ORT_OPENVINO_EP_VERSION` 1.8.1 → 1.9.0, with its archive sha256. The amd64 media build failed in `onnxruntime-ep-openvino`: 1.8.1's `ov_factory.cc` uses `Ort::Experimental::EpContextConfig`, which ONNX Runtime 1.31.1 names `Ort::EpContextConfig`; 1.9.0 uses the new name. Its `deps.cmake` pins (GSL, JSON, googletest) and the OpenVINO 2026.4 floor are unchanged. Its new protobuf and ONNX fetch (`cmake/onnx_proto.cmake`) only runs when `OVEP_PLUGIN_PRODUCTION_BUILD` is OFF; our build sets it ON.
 - Not proven: the plugin build itself; the next amd64 media run proves it.
+
+## 2026-12-14 — The target Cargo receipts no longer depend on the image's environment
+
+- `target_cargo_pipeline_tests.py` runs its bash captures without `TARGET_ARCH`, `TARGETARCH`, `CC`, `CXX`, `CHILD_STATE` and `BINDING` from the caller. The receipts freeze `declare -p`, and the current family image exports `TARGET_ARCH`, so all 1728 receipts read `declare -x` and the suite failed unmutated, taking its 43 mutation entries with it.
+- Proven: the suite passes in the image with `TARGET_ARCH` exported and with it unset; all 43 `lib.target-cargo-*` entries bite.
 
 ## 2026-12-14 — The QNN cache mount is shared, and no call site names ccache
 
