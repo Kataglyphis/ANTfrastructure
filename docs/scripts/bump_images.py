@@ -287,9 +287,16 @@ def spec_slang(cur: str) -> SpecResult:
 
 
 def geniex_pins(v: str) -> dict[str, str]:
-    asset = f"geniex-cli-linux-arm64-cpu-v{v}.tar.gz"
-    return bv._asset_pins("qualcomm/GenieX", f"v{v}", [("GENIEX_LINUX_ARM64_CPU_SHA256", asset)],
+    tag = f"v{v}"
+    asset = f"geniex-cli-linux-arm64-cpu-{tag}.tar.gz"
+    pins = bv._asset_pins("qualcomm/GenieX", tag, [("GENIEX_LINUX_ARM64_CPU_SHA256", asset)],
                           sums=(f"{asset}.sha256",))
+    setup = f"geniex-cli-setup-windows-arm64-{tag}.exe"
+    pins["GENIEX_WINDOWS_ARM64_SETUP_SHA256"] = bv.asset_sha256("qualcomm/GenieX", tag, setup, sums=(f"{setup}.sha256",))
+    # Hashed at the tag (no release asset); literal keys, as audit_sha_pairs matches quoted strings only.
+    for key, name in (("GENIEX_LICENSE_SHA256", "LICENSE"), ("GENIEX_NOTICE_SHA256", "NOTICE")):
+        pins[key] = bv.sha256_of_url(f"https://raw.githubusercontent.com/qualcomm/GenieX/{tag}/{name}")
+    return pins
 
 
 def spec_geniex(cur: str) -> SpecResult:

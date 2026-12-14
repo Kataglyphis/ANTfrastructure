@@ -25,6 +25,11 @@ the `qnn-sdk-<arch>` cache mount every QNN-resolving media RUN carries
 a layer. The Community zip carries every target (`aarch64-oe-linux-gcc11.2`, the Windows
 `aarch64-windows-msvc`, android, the hexagon skels), so one pin serves both lanes.
 
+The mount is `sharing=shared`. With `locked`, the onnxruntime steps waited about 30 minutes behind
+litert, tvm and the app wheelhouse, which hold it for their whole build, even on amd64, where
+QNN is off. So a fetch writes `qairt-<v>.zip.<pid>.part`, and only a verified download is renamed
+onto the zip. A failed fetch leaves nothing behind.
+
 The pin moves with `bump_versions.py` `spec_qnn_sdk` (the sweep `renovate-local.sh` runs):
 Qualcomm's software center lists no versions, so the pin follows the zip LiteRT main builds
 against (`third_party/qairt/workspace.bzl`), refuses one the center does not serve, and moves
