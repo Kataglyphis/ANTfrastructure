@@ -1,0 +1,183 @@
+<!--
+Copyright (c) 2026 Kataglyphis
+SPDX-License-Identifier: MIT
+-->
+
+# CMake product builds on Windows
+
+`windows/scripts/build/Invoke-CmakeProductBuild.ps1` builds a CMake product on Windows from one settings file.
+It runs the product's configurations and gates, packs its portable bundle, stages its cross tests and signs its MSIX.
+A consumer that adopts it keeps a thin `scripts\windows\Build-Windows.ps1` and a module of hook functions.
+`WindowsCMakeProduct.Common.psm1` holds the logic, and the entry script only wires it.
+
+## The wrapper
+
+The consumer's `Build-Windows.ps1` imports its hook module, finds the driver beside the hub's modules and
+forwards its own parameters:
+
+```powershell
+#requires -Version 7.0
+[CmdletBinding()]
+param([string[]]$Configurations = @('all'), [string]$TargetArch = '', [switch]$StageTests)
+. (Join-Path $PSScriptRoot 'Resolve-BuildModule.ps1')
+# At the top level, so the driver's Get-Command finds the hooks.
+Import-Module (Join-Path $PSScriptRoot 'modules' 'ProductHooks.Common.psm1') -DisableNameChecking
+$driver = Join-Path (Get-BuildModuleSearchRoot)[0] '..' 'build' 'Invoke-CmakeProductBuild.ps1'
+& $driver -RepoRoot (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) @PSBoundParameters
+exit $LASTEXITCODE
+```
+
+The hook module defines functions and imports no hub module. A forced import inside a module unloads the
+copies its callers are bound to. So a hub module that a hook calls goes into `Hooks.HubModules`, and the
+driver imports it at its own top level.
+
+## Parameters
+
+| Parameter | Effect |
+|---|---|
+| `-RepoRoot` | The consumer checkout; the current directory when empty |
+| `-SettingsFile` | Read instead of `scripts\windows\Build-Windows.config.psd1`, and ahead of `BUILD_WINDOWS_CONFIG` |
+| `-Configurations` (`-BuildTargets`) | Names from `Build.Order`, as a list or comma-separated, or `all` |
+| `-WorkspaceDir` | The workspace; the settings' workspace root when empty |
+| `-TargetArch` | `x64` or `arm64`; `WINDOWS_TARGET_ARCH`, then the `amd64` host, when empty |
+| `-Variant` | Adds `-<Variant>` to the build dirs, the fast subdirectory and the dist dir |
+| `-LogDir`, `-FastBuildDir`, `-LlvmBinPath` | Beat the `Build` keys of the same names; `BUILD_LOG_DIR` sits between the log dir pair |
+| `-SkipFormat`, `-SkipTidy` (`-SkipClangTidy`), `-SkipTests`, `-SkipPerfTests`, `-SkipMsix` | Leave that step out |
+| `-SkipBuild` | Builds no configuration, and leaves out the fast build cache and Environment Setup |
+| `-ApplyFormat` | Rewrites where `Format.Mode` only checks |
+| `-StageTests`, `-WarningCensus` | Run those steps; each needs its section |
+| `-VerboseBuild`, `-DisableSccache`, `-ParallelJobs` | Passed to `Invoke-CmakeConfigureAndBuild` |
+| `-HookArguments` | A table the hooks read as `$Product.Arguments` |
+
+Exit code 0 is green, and 1 is a failed step. A refusal before the log opens throws.
+
+## Steps and what stops the run
+
+The driver plans its steps first. Then it runs them under one log, `logs\build-windows-*.log`, with a
+summary JSON beside it.
+
+1. **Fast build cache**, with a fast directory only: `Initialize-BuildCacheEnvironment` on
+   `<FastBuildDir>\<Variant>`. An in-place build keeps its own sccache and cargo homes.
+2. **Early WebDAV .pfx download**, with `Build.EarlyWebDavDownload`. It reads the `WEBDAV_*` variables,
+   and a failed download fails nothing: the certificate only signs the MSIX.
+3. **Environment Setup**, with a LLVM directory only. It puts that directory and the Scoop shims at the
+   front of PATH. When the directory is missing, clang-cl's own directory goes instead.
+4. **Tool versions**, with `Build.Toolchain`.
+5. **Format**: a clang-format check, or a cmake-format and clang-format rewrite.
+6. For each selected configuration, in `Build.Order`:
+   - **Configure/Build**, plus the CPack `package` target for `Build.ProductRow`;
+   - **Warning census**, under `-WarningCensus`;
+   - **clang-tidy**, **Tests** and **Benchmarks**, each on its configuration; a cross build runs no tests
+     or benchmarks, since they run on the device;
+   - for `Build.ProductRow`: **Portable bundle**, **PE hardening** and **Stage tests**;
+   - **Sync**, with a fast directory: the build dir goes back to the workspace.
+7. **MSIX packaging** on `Build.ProductRow`, or a log line when that configuration was not selected.
+
+A failed step fails the run at its end, after the summary. These steps also stop it at once:
+- Environment Setup, and the producer steps: bundle, PE hardening, staged tests and MSIX;
+- each configuration's build, unless its row sets `Critical = $false`;
+- each gate that `Build.CriticalGates` lists: `Toolchain`, `Format`, `ClangTidy`, `Tests` or `Benchmarks`.
+
+A census never stops the run, so a red census still lets every later build and package run.
+
+## Paths
+
+A build dir is the row's `BuildDir`, plus `-<arch>` on a cross build, plus `-<Variant>`. With a fast
+directory it builds under `<FastBuildDir>\<Variant>` and syncs back. Without one it builds in place. The
+product lands in `dist\windows-<arch>` plus the variant suffix, and the staged tests in
+`dist\windows-<arch>-tests`.
+
+## The settings file
+
+The file is `scripts\windows\Build-Windows.config.psd1`, and every section but `Build` is optional. These
+throw before the log opens, naming the file:
+- a key the driver does not know, with its full path;
+- a configuration name that `Build.Order` does not list;
+- a section without a key it needs.
+
+### Build
+
+| Key | Meaning |
+|---|---|
+| `Order` (required) | The configuration names in build order, since a psd1 table keeps none |
+| `Configurations` (required) | Name → `BuildDir`, `Preset` and `Configuration` (required), and `BuildDirEnv`, `PresetEnv`, `CleanBuildRoot`, `ConfigureArgs`, `Critical` |
+| `ProductRow` | The configuration that packages; the bundle, the staged tests and the MSIX need it |
+| `CrossConfigurations` | What a cross build may select; anything else refuses the run |
+| `CrossConfigureArgs` | `Corrosion` and `Vulkan`, the switches of `Get-CrossConfigureArgs` |
+| `CriticalGates` | The gates whose failure stops the run |
+| `WorkspaceRootEnv`, `LogDir`, `FastBuildDir`, `LlvmBinPath` | The workspace variable and the three directories |
+| `BuildOutputLogDir` | One compiler-output log per build, which the census reads |
+| `Toolchain` | `Tools` and `Required`, for `Invoke-ToolchainChecks` |
+| `StopProcesses` | Stopped before the log opens: a running copy locks the files the build replaces |
+| `EarlyWebDavDownload` | Fetches the signing `.pfx` before the build |
+
+### The gate and bundle sections
+
+| Section | Keys |
+|---|---|
+| `Format` | `Mode`, `check` or `rewrite`; `CmakeExcludePattern` |
+| `ClangTidy` | `Row` (required), `Checks`, `Extension`, `PreferCompilerTidy`, `FallbackModuleImportPattern` |
+| `Tests` | `Row` (required), `AsanOptions` |
+| `Benchmarks` | `Row` and `Exe` (required), `Args` |
+| `Bundle` | `RequireCompleteInstall`, `ForbidBuildTimeFiles`, `PeHardening` |
+| `WarningCensus` | `Census` (required) |
+
+`PreferCompilerTidy` runs the clang-tidy beside the compiler, which reads the BMIs that compiler built.
+Without one, `FallbackModuleImportPattern` picks the translation units to skip.
+
+### StageTests
+
+`Suites` (required) lists the rows `New-StagedTestTree` stages:
+- `Row` and `Kind` (required), and exactly one of `Exe` and `Glob`;
+- `Args` and `AllowedSkips`, copied only when present, since an empty `AllowedSkips` still refuses every skip;
+- `Pdb`, `CrossOnly` and `MissingHint`.
+
+`DebugSuite` (`Row`, `Suite`, `Name`) stages the cross Debug build of one suite under its own name. Its
+entry carries `debug_crt`, so the runner supplies the debug CRT. `ConfigureArgs` reach the product's
+configure under `-StageTests`, and `CrossConfigureArgs` too on a cross build. `SearchBuildBin` searches the
+build's `bin` first for the DLL closure. `Directories` and `Files` are the sources the suites read.
+Staging runs in `ProductRow`'s steps, so `Build.Order` must not list a suite's `Row` after it.
+The run job and the runner: [`windows-cross-builds.md` § Consumer cross lanes](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml).
+
+### Msix
+
+| Key | Meaning |
+|---|---|
+| `ManifestTemplate`, `Logo` (required) | Paths in the workspace |
+| `FileName` (required) | The package's file name |
+| `ExeRelPath` | The executable's path in the staging tree |
+| `VersionFile` | Read for the package version, and as `{VersionText}` |
+| `Values`, `ValueEnv` | Named values, and the variables that override them when set and not blank |
+| `Tokens` | Manifest token → its text |
+
+`FileName`, `ExeRelPath` and `Tokens` take placeholders: `{Version}`, `{PackageArch}`, `{CpackArch}`,
+`{VariantSuffix}`, `{ExeRelPath}`, `{VersionText}` and each `Values` name. An unknown one throws, so a
+misspelt name never ships as text.
+
+The package stages the `Bundle` output unless `Hooks.MsixStage` stages it, so `Msix` needs one of the two.
+
+### Hooks
+
+Each hook names a function that the wrapper's module defines. The driver resolves them all before the log
+opens, and a missing one throws.
+
+| Hook | Called with | Runs | Returns |
+|---|---|---|---|
+| `Validate` | `-Product` | after the cross check, before the log opens; throws to refuse | nothing |
+| `PreConfigure` | `-Product -Row` | before a configuration's configure | `@{ ConfigureArgs }`, added after the row's own |
+| `PostBuild` | `-Product -Row` | after a configuration's build, before its package target | nothing |
+| `PostBundle` | `-Product -Bundle` | after `New-PortableBundle`, with its result | nothing |
+| `StageTests` | `-Product -TestsDir -SearchDirectory` | inside `New-StagedTestTree`, after the DLL closure | the files it added |
+| `MsixStage` | `-Product` | instead of the bundle copy the MSIX would pack | `@{ StagingDir; ExePath; ExtraFiles }` |
+| `MsixVerify` | `-Product -Msix` | after the package is signed | nothing |
+
+`PreConfigure` and `PostBuild` map a configuration to a function. `HubModules` lists hub modules, not a
+hook. A hook's result is the last table it writes, so the output of a hub call inside it is ignored.
+`$Product` carries the paths, the target, the selected configurations, the settings, the options and the
+log context.
+
+## Tests
+
+`windows/scripts/tests/CmakeProductBuild.Tests.ps1` runs on Linux. It covers the settings checks, the
+state, the plan, the configure arguments, the suites, the MSIX names, the hooks and the exit codes. The
+step runners need the Windows image, so the Windows lane of a consumer that adopts the driver runs them.
