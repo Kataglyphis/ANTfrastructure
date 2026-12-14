@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — Windows re-uploads failed S3 writes
+
+- Arm64 run `20261214-220443` failed in `media-merge` (GStreamer): `sccache-s3-check| FAIL: 37 write(s) to the S3 level failed, and this lane re-uploads none`. The server log shows `write close failed Unexpected (temporary)` and os error 10054 from Garage, all between 22:25:38 and 22:26:23 UTC, while the rocm image upload ran. It is the second such stop after CPU run `20261211-120539`.
+- The drain now does what the Linux lane has done since 2026-10-29: it reads the failed paths from the server log, fetches each object from the webdav level and PUTs it to S3 with a SigV4 request. The signer matches the Linux one on fixed inputs. The check passes only when every named object is back.
+- Tests in `SourceBuild.SccacheS3Check.Tests.ps1` and seven mutants, all caught.
+
 ## 2026-12-14 — PyAV builds with clang-cl
 
 - PyAV and its free-threaded twin were the one documented hole in the clang-cl rule: setuptools compiled them with MSVC's `cl.exe` and linked them with the first `link.exe` on `PATH`. They now get `cl`, `link` and `lib` shims for clang-cl, lld-link and llvm-lib, through sccache when a remote backend exists. On arm64 the target is a clang-cl argument, because sccache keys on the compiler's bytes and its arguments, and a target in the file name or in `CL` would let an arm64 compile hit an amd64 entry.

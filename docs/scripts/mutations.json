@@ -79505,5 +79505,61 @@
   "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "sccache.s3-reupload-all-or-fail",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($result.Named -gt 0 -and $result.Recovered -eq $result.Named) {",
+  "replace": "if ($result.Named -gt 0) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "an object that stayed on webdav alone would pass the check and drop out of S3 at the next prune."
+ },
+ {
+  "id": "sccache.s3-reupload-none-named",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($result.Named -gt 0 -and $result.Recovered",
+  "replace": "if ($result.Named -ge 0 -and $result.Recovered",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a log that names no failed write recovers nothing, so it must not pass."
+ },
+ {
+  "id": "sccache.s3-reupload-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    $s3Check = Resolve-SccacheS3WriteFailure -Check $s3Check -LogPath $errLog\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "without the call the RUN fails on every transient S3 reset again."
+ },
+ {
+  "id": "sccache.s3-sigv4-region",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "foreach ($part in $day, $region, 's3', 'aws4_request')",
+  "replace": "foreach ($part in $day, 's3', 'aws4_request')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a signature Garage rejects re-uploads nothing."
+ },
+ {
+  "id": "sccache.s3-sigv4-body-digest",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$digest = ConvertTo-LowerHex $sha::HashData($Body)",
+  "replace": "$digest = ConvertTo-LowerHex $sha::HashData([byte[]]@())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "the signed payload hash must be the object's, or S3 rejects the PUT."
+ },
+ {
+  "id": "sccache.s3-reupload-bytes",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "-Method Put -Headers $request.Headers -Body $body",
+  "replace": "-Method Put -Headers $request.Headers -Body ([byte[]]@())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "an empty object under the key is a poisoned cache entry."
+ },
+ {
+  "id": "sccache.s3-reupload-only-writes",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "-or -not $Check['WriteFailures']) { return $Check }",
+  "replace": ") { return $Check }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a missing level or unparsable stats must not be retried into a pass."
  }
 ]
