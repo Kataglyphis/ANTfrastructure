@@ -240,6 +240,15 @@ with one at each end, for `contains(needs.<job>.outputs.lanes, ' <lane> ')`. The
 it serves: [`docs/branch-and-release-strategy.md`](../../docs/branch-and-release-strategy.md);
 its cases: `linux/scripts/tests/test-requested-lanes.sh`.
 
+### `nightly-verdict`
+The `Nightly verdict` of a `nightly.yml` that starts with `nightly-gate.yml`. Call it in a job
+named `Nightly verdict` with `if: always()` that needs the gate and every lane. It fails when the
+gate or a lane failed or was cancelled; a lane its own `if:` left out passes. When `develop` did
+not move, it copies the earlier run's conclusion. Inputs: `needs` (required, the job's
+`toJSON(needs)`), `gate` (default `changed`, the gate's job id). The model it serves:
+[`docs/branch-and-release-strategy.md`](../../docs/branch-and-release-strategy.md#nightly); its
+cases: `linux/scripts/tests/test-nightly-verdict.sh`.
+
 ### `upload-codeql-sarif`
 Probes for CodeQL SARIF results with a *step* and uploads them, instead of
 gating on `hashFiles()`. Inputs: `workspace` (required - the absolute path of
@@ -436,7 +445,7 @@ Outputs: `docker-args`, `path`, `restored-key`.
 
 Save inputs:
 - `key`.
-- `enabled`: `auto`, the default, saves on pushes to the default branch only. Pull
+- `enabled`: `auto`, the default, saves on pushes and scheduled runs on the default branch only. Pull
   requests, dispatches and pushes to other branches (a release push to `main`) restore
   the default branch's entry without spending quota.
 - `path`: the directory to save; the default is what restore prepared.

@@ -1,0 +1,25 @@
+name: 'Nightly verdict'
+description: >-
+  The verdict of a nightly run that starts with nightly-gate.yml. Fails when the gate job or any
+  lane failed or was cancelled. When develop did not move, it copies the earlier run's conclusion,
+  so the skipped lanes never read as a pass. Call it in a job named `Nightly verdict` with
+  `if: always()` that needs the gate and every lane. See docs/branch-and-release-strategy.md#nightly.
+
+inputs:
+  needs:
+    description: 'The calling job''s `toJSON(needs)`.'
+    required: true
+  gate:
+    description: 'The job id of the nightly-gate.yml call among those needs.'
+    required: false
+    default: 'changed'
+
+runs:
+  using: composite
+  steps:
+    - name: Judge the lanes
+      shell: bash
+      env:
+        NEEDS: ${{ inputs.needs }}
+        GATE: ${{ inputs.gate }}
+      run: bash "${GITHUB_ACTION_PATH}/../../../linux/scripts/nightly-verdict.sh"
