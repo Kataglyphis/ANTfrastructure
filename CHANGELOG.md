@@ -29,6 +29,11 @@
 - Proven: the new compiler-less `test-cmake-fuzztest.sh`, and two new cases in `test-code-quality-iwyu.sh`, the one without `clang++` in a private `PATH` sandbox. These mutants bite: `lib.fuzztest-abseil-floor-compare`, `lib.fuzztest-abseil-floor-unreadable`, `lib.fuzztest-abseil-floor-unpopulated`, `lib.fuzztest-abseil-floor-non-lts`, `lib.fuzztest-abseil-floor-wired`, `lib.fuzztest-windows-nominmax`, `lib.iwyu-reads-compiler-rt-headers` and `lib.iwyu-resource-include-needs-clang`.
 - Not proven: a real FuzzTest configure, a clang-cl build without the global `NOMINMAX`, and IWYU over a real ASan unit. The consumer PRs that adopt this commit prove them.
 
+## 2026-12-13 — Fallback fonts from a read-only store, and the GCC 16.2 span crash reduced
+
+- `test-fetch-fallback-fonts.sh` covers a lock-sized store: 16 fonts of two families place with every download refused and no cache made under a read-only parent, and a store file with a wrong SHA-256 gives way to the verified cache copy. Three mutants (`fallback-fonts.store-first`, `store-verified`, `no-cache-when-stored`) are caught; the store cases share one offline fetch helper.
+- The GCC 16.2 `std::span` member entry in `linux-cross-failures.md` gains the reduced case inside the consumer tree, the flags it needs, and the standalone trigger: the span-taking `vertex` functions reached through `Mesh`.
+
 ## 2026-12-14 — The CPU torch's oneDNN check reads what torch built with
 
 - The amd64 chain's media stage built the CPU torch for 71 minutes, then failed its own check: `CMakeCache.txt lacks USE_MKLDNN:BOOL=ON`. Torch 2.15 configures through scikit-build-core and `cmake/EnvVarForwarding.cmake`, which stores a forwarded `USE_*` as a STRING (`USE_MKLDNN:STRING=1`); the cache keeps it even when a dependent option drops it.
