@@ -14,7 +14,11 @@ on:
   workflow_dispatch:
   workflow_call:
 
-# No workflow-level concurrency: cancelling a run would cancel a publish half-way. build-docs.yml groups its jobs itself.
+# A newer push to a pull request supersedes its run; every other run has its own group, so no publish is cancelled.
+concurrency:
+  group: docs-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   docs-types:
     name: Type-check Sphinx configuration
