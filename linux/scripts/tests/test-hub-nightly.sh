@@ -3,13 +3,15 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
 WF=".github/workflows"
 
 # _w <workflow file> <python expression over lane, on, jobs, V>: the expression's value.
 _w() {
-  (cd "${ROOT}" && "${PREFLIGHT_PYTHON:-python3}" -I - "$1" "$2" <<'PY'
-import importlib, pathlib, sys
+  (cd "${TESTS_DIR}/../../.." && "${PREFLIGHT_PYTHON:-python3}" -I - "$1" "$2" <<'PY'
+import importlib
+import pathlib
+import sys
+
 sys.path.insert(0, str(pathlib.Path("linux/scripts").resolve()))
 V = importlib.import_module("verify_workflow_conventions")
 lane = V.load_yaml(pathlib.Path(sys.argv[1]))
