@@ -75464,6 +75464,14 @@
   "why": "a plain chain run must not hand the driver an empty -BuildArg"
  },
  {
+  "id": "chain.rocm-only-stages-filtered",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "Stages = $own;",
+  "replace": "Stages = $Stages;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "the driver refuses migraphx and llama named on a non-rocm variant"
+ },
+ {
   "id": "rocm-stack.windows-torch-twin-table-mount",
   "target": "windows/Dockerfile.torch",
   "find": "    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\\bkmnt\\free-threaded-twins.txt `\n",

@@ -137,6 +137,8 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 **Open on the nvidia lane.** There `trt-sdk` is the exported `bk-windows-tensorrt-sdk-nvidia` image, and its top layer still answered `0x20` once, about 11 minutes after its unpack. No step in between touches it. The lock therefore is not only a fresh commit; the cause is unproven, and the retry still passes.
 
+**Open on the rocm lane.** `rocm-1` binds `torch-rocm-wheels` (`--mount=type=bind,from=torch-rocm-wheels`). Its layer answered `0x20` seconds after the torchvision `RUN` committed it, and the driver's retry built the stage. The strict verdict still fails such a run, so it is graded again with `-NoCacheStage smoke-gate`.
+
 ### `ActivateLayer 0x20 "file used by another process"` on commit
 
 **Symptom.** `hcsshim::ActivateLayer failed ... 0x20 "file used by another process"` on commit

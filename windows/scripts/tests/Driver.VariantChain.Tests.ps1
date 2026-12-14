@@ -69,6 +69,13 @@ Describe 'Get-BkVariantChainPlan' {
         }
     }
 
+    It 'gives the rocm-only stages to rocm alone, since the driver refuses them named on another variant' {
+        $plan = New-ChainPlan -Variant default, nvidia, rocm -Stages base, media, migraphx, llama, torch, final
+        Assert-Equal 'base,media,torch,final' ($plan[0].BuildParameters['Stages'] -join ',') 'default'
+        Assert-Equal 'base,media,torch,final' ($plan[1].BuildParameters['Stages'] -join ',') 'nvidia'
+        Assert-Equal 'base,media,migraphx,llama,torch,final' ($plan[2].BuildParameters['Stages'] -join ',') 'rocm keeps them'
+    }
+
     It 'forwards the one -BuildArg to the build and the push alike' {
         $step = (New-ChainPlan -Variant nvidia -BuildArg 'A=1' -ConcurrentPush)[0]
         Assert-Equal 'A=1' ($step.BuildParameters['BuildArg'] -join ',') 'build'

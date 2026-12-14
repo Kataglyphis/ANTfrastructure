@@ -28,7 +28,9 @@ function Get-BkVariantChainStep {
     $isDefault = $Name -eq 'default'
     $tag = (Get-WindowsTargetTagSuffix -Arch $TargetArch) + $(if ($isDefault) { '' } else { "-$Name" })
     $pushRef = "${Repository}:$tag"
-    $build = @{ TargetArch = $TargetArch; BuildDate = $BuildDate; Stages = $Stages; BuildArg = $BuildArg } + $BuildOption
+    # One stage list serves every variant, and the driver refuses its rocm-only stages named on another variant.
+    $own = @($Stages | Where-Object { $Name -eq 'rocm' -or $_ -notin 'migraphx', 'llama' })
+    $build = @{ TargetArch = $TargetArch; BuildDate = $BuildDate; Stages = $own; BuildArg = $BuildArg } + $BuildOption
     $pushArgs = @('-TargetArch', $TargetArch, '-BuildDate', $BuildDate, '-Stages', 'final', '-PushOnly', '-PushRef', $pushRef, '-ParentRunId', $ChainId, '-NoResourceLog')
     if (-not $isDefault) {
         $build['Variant'] = $Name
