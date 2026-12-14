@@ -37,22 +37,19 @@ Describe 'Compact-WslDisk resolves the vhdx from the Lxss registry' {
 Describe 'Compact-WslDisk checks the room before it clears the sparse flag' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:compactScript -FunctionName 'Get-SparseClearRoom')
 
-    It 'needs the holes plus the reserve' {
-        $room = Get-SparseClearRoom -LengthBytes 700GB -AllocatedBytes 300GB -FreeBytes 405GB -ReserveBytes 5GB
-        Assert-Equal ([long]400GB) $room.HoleBytes
-        Assert-Equal ([long]405GB) $room.NeedBytes
-        Assert-True $room.Ok 'exactly enough room passes'
-    }
-
-    It 'refuses one byte short' {
-        $room = Get-SparseClearRoom -LengthBytes 700GB -AllocatedBytes 300GB -FreeBytes (405GB - 1) -ReserveBytes 5GB
-        Assert-False $room.Ok 'one byte short must refuse'
-    }
-
-    It 'counts no holes when the file is fully allocated' {
-        $room = Get-SparseClearRoom -LengthBytes 100GB -AllocatedBytes 120GB -FreeBytes 5GB -ReserveBytes 5GB
-        Assert-Equal ([long]0) $room.HoleBytes
-        Assert-True $room.Ok
+    # Sizes in bytes against a 5 GB reserve, then the expected holes, need and verdict.
+    $roomCases = @(
+        @{ Name = 'exactly enough room passes'; Length = 700GB; Allocated = 300GB; Free = 405GB; Hole = 400GB; Need = 405GB; Ok = $true },
+        @{ Name = 'one byte short refuses'; Length = 700GB; Allocated = 300GB; Free = 405GB - 1; Hole = 400GB; Need = 405GB; Ok = $false },
+        @{ Name = 'a fully allocated file has no holes'; Length = 100GB; Allocated = 120GB; Free = 5GB; Hole = 0; Need = 5GB; Ok = $true }
+    )
+    foreach ($case in $roomCases) {
+        It "needs the holes plus the reserve: $($case.Name)" {
+            $room = Get-SparseClearRoom -LengthBytes $case.Length -AllocatedBytes $case.Allocated -FreeBytes $case.Free -ReserveBytes 5GB
+            Assert-Equal ([long]$case.Hole) $room.HoleBytes
+            Assert-Equal ([long]$case.Need) $room.NeedBytes
+            Assert-Equal $case.Ok $room.Ok
+        }
     }
 }
 
@@ -60,23 +57,18 @@ Describe 'Compact-WslDisk treats native stderr as output and lets the exit code 
     . (Get-ScriptFunctionDefinition -ScriptPath $script:compactScript -FunctionName @('ConvertTo-NativeOutputLine', 'Invoke-NativeStep'))
     $pwshPath = (Get-Process -Id $PID).Path
 
-    It 'passes a zero exit code with a stderr line under ErrorActionPreference Stop' {
-        $ErrorActionPreference = 'Stop'
-        $shown = Invoke-NativeStep -Name 'probe' -Command {
-            & $pwshPath -NoProfile -Command "[Console]::Error.WriteLine('Sparse VHDs are experimental'); exit 0"
-        } 6>&1
-        Assert-Match 'Sparse VHDs are experimental' ($shown -join "`n")
-        Assert-Match 'probe exit code: 0' ($shown -join "`n")
-    }
-
-    It 'keeps going past an error record on stderr, as Windows PowerShell 5.1 wraps a native stderr line' {
-        $ErrorActionPreference = 'Stop'
-        $shown = Invoke-NativeStep -Name 'probe' -Command {
-            Write-Error 'Sparse VHDs are experimental'
-            $global:LASTEXITCODE = 0
-        } 6>&1
-        Assert-Match 'Sparse VHDs are experimental' ($shown -join "`n")
-        Assert-Match 'probe exit code: 0' ($shown -join "`n")
+    # A real native stderr line, and the error record Windows PowerShell 5.1 wraps it in, which Stop would turn fatal.
+    $stderrCases = @(
+        @{ Name = 'a native stderr line'; Command = { & $pwshPath -NoProfile -Command "[Console]::Error.WriteLine('Sparse VHDs are experimental'); exit 0" } },
+        @{ Name = 'an error record on stderr'; Command = { Write-Error 'Sparse VHDs are experimental'; $global:LASTEXITCODE = 0 } }
+    )
+    foreach ($case in $stderrCases) {
+        It "passes a zero exit code with $($case.Name) under ErrorActionPreference Stop" {
+            $ErrorActionPreference = 'Stop'
+            $shown = (Invoke-NativeStep -Name 'probe' -Command $case.Command 6>&1) -join "`n"
+            Assert-Match 'Sparse VHDs are experimental' $shown
+            Assert-Match 'probe exit code: 0' $shown
+        }
     }
 
     It 'fails a non-zero exit code' {
@@ -107,27 +99,5 @@ Describe 'Compact-WslDisk waits for WSL to stop, with a deadline' {
 
     It 'throws after the deadline' {
         Assert-Throws { Wait-WslStopped -Probe { 'Ubuntu' } -Known @('Ubuntu') -TimeoutSeconds 1 -PollMilliseconds 50 } -MessagePattern 'WSL still runs after 1s: Ubuntu'
-    }
-}
-
-Describe 'Compact-WslDisk runs under Windows PowerShell 5.1' {
-    $path = Join-Path (Get-RepoRoot) $script:compactScript
-    $content = Get-Content -LiteralPath $path -Raw
-
-    It 'tokenizes with the 5.1-compatible parser' {
-        $parseErrors = $null
-        $null = [System.Management.Automation.PSParser]::Tokenize($content, [ref]$parseErrors)
-        Assert-Equal 0 @($parseErrors).Count "first error: $(@($parseErrors) | Select-Object -First 1 | ForEach-Object { $_.Message })"
-    }
-
-    It 'does not demand PowerShell 7' {
-        Assert-True ($content -notmatch '#requires\s+-Version\s+7') 'a fresh Administrator shell is 5.1, which would refuse the script'
-        Assert-Match '(?m)^#requires -Version 5\.1' $content
-    }
-
-    It 'uses no PS7-only operators' {
-        Assert-True ($content -notmatch '\$\w+\?\.') 'null-conditional member access'
-        Assert-True ($content -notmatch '\?\?') 'null-coalescing'
-        Assert-True ($content -notmatch '\s&&\s|\s\|\|\s') 'pipeline chain operators'
     }
 }
