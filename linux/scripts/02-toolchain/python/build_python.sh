@@ -204,7 +204,7 @@ stage_host_python_payload() {
 # The target arch gets its own apt source; ubuntu_arch_uses_ports picks archive or ports for both stanzas.
 _python_cross_enable_multiarch_apt() {
   local target_arch="$1"
-  local _codename _build_arch _host_url _target_url _target_file _dpkg_arches
+  local _codename _build_arch _host_url _dpkg_arches
   if ! { _dpkg_arches="$(dpkg --print-architecture 2>/dev/null)" && grep -qx "${target_arch}" <<<"${_dpkg_arches}"; } && \
      ! { _dpkg_arches="$(dpkg --print-foreign-architectures 2>/dev/null)" && grep -qx "${target_arch}" <<<"${_dpkg_arches}"; }; then
     dpkg --add-architecture "${target_arch}"
@@ -220,14 +220,25 @@ _python_cross_enable_multiarch_apt() {
     ubuntu_write_deb822_source /etc/apt/sources.list.d/ubuntu.sources \
       "${_host_url}" "${_codename}" "${_build_arch}" 1
   fi
+  _python_cross_target_apt_index "${target_arch}" "${_codename}"
+}
+
+_python_cross_has_apt_index() {
+  compgen -G "${2:-/var/lib/apt/lists}/*_binary-${1}_Packages*" >/dev/null
+}
+
+# A sources file outlives a layer that wiped the apt lists, so the index decides the update, not the file.
+_python_cross_target_apt_index() {
+  local target_arch="$1" codename="$2" _target_file _target_url
   _target_file="$(cross_apt_sources_file_for_arch "${target_arch}")"
   if [ ! -f "${_target_file}" ]; then
     _target_url="$(ubuntu_default_archive_mirror_url)"
     ubuntu_arch_uses_ports "${target_arch}" && _target_url="$(ubuntu_default_ports_mirror_url)"
     ubuntu_write_deb822_source "${_target_file}" \
-      "${_target_url}" "${_codename}" "${target_arch}" 1
-    apt-get update -qq 2>&1 || warn "apt-get update failed; multiarch repos may be unavailable"
+      "${_target_url}" "${codename}" "${target_arch}" 1
   fi
+  if _python_cross_has_apt_index "${target_arch}"; then return 0; fi
+  apt-get update -qq 2>&1 || warn "apt-get update failed; multiarch repos may be unavailable"
 }
 
 # Arch-qualified names: install_target_packages silently installs amd64 when TARGET_ARCH == BUILD_ARCH.

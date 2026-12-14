@@ -289,11 +289,13 @@ not `VULKAN_VERSION`, because some SDK point releases ship no runtime zip. The l
 prefix. Any download or extraction failure stops before later work and keeps its
 downloaded evidence. The image caller retains PE-machine and ICD checks plus amd64
 registration. The host caller retains its environment settings and elevated-only
-registration. The host entry imports `WindowsScripts.Shared.psm1` directly, without
+registration. With `-LoaderOnly` the host fetches the loader alone and names no ICD. It then
+sets no driver variable and registers nothing, which the
+[arm64 run job](#consumer-cross-lanes-container-ci-windowsyml) relies on. The host entry imports `WindowsScripts.Shared.psm1` directly, without
 `-Force`, so `Test-Elevated` is visible in its script scope. The image module's private
 import does not expose that command. Stubbed acquisition and host-visibility tests
 cover the shared pins, failure order and this scope boundary; the device gates above
-prove runtime behavior.
+prove runtime behavior. A stubbed host run covers `-LoaderOnly`.
 
 ## The Vulkan validation layer
 
@@ -631,8 +633,11 @@ All three lanes went green on their first CI runs, 2026-09-25:
 
 **The runner is a GPU-less Windows 11 client.** It has `opengl32.dll`, which Server Core lacks,
 but no Vulkan loader. BeschleunigerBallett's engine imports `vulkan-1.dll`, which a device gets
-from its GPU driver. Its run job therefore borrows the Khronos loader from LunarG's arm64
-runtime, pinned by SHA256, for that one run. The product never ships the loader.
+from its GPU driver. A caller that needs the loader sets `vulkan-loader: true`. The run job then
+checks out the hub's installer and runs `Install-LavapipeHost.ps1 -Arch arm64 -LoaderOnly`
+before `run-command`. That installs the Khronos loader alone, at the pins in `versions.env`, and
+puts its directory on `PATH` for every later step. No ICD comes with it, so Vulkan still finds
+no device. The product never ships the loader.
 
 **The product folder carries its own DLL closure.** A clean arm64 device has no VC++ redist
 and none of `C:\runtime`, so step 3's import walk fails any import the folder does not hold.

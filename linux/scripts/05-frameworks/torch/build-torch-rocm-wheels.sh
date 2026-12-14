@@ -91,9 +91,13 @@ _torch_run_setup_py() {
 # torch only reports what FindOpenBLAS saw; without libgomp in the OpenBLAS it linked, two thread pools share the cores.
 _torch_assert_openblas_omp() {
     local cache="${src_dir}/build/CMakeCache.txt" line
-    for line in 'BLAS:STRING=OpenBLAS' 'OPENBLAS_USES_LIBGOMP:BOOL=TRUE' 'USE_MKLDNN:BOOL=ON'; do
+    for line in 'BLAS:STRING=OpenBLAS' 'OPENBLAS_USES_LIBGOMP:BOOL=TRUE'; do
         grep -qx -e "${line}" "${cache}" 2>/dev/null || { warn "torch: ${cache} lacks ${line}"; return 1; }
     done
+    # The cache keeps a forwarded USE_ as a STRING, stale once its dependent option drops; torch records the value it built with.
+    grep -qix -E 'USE_MKLDNN=(ON|1|TRUE|YES|Y)' "${src_dir}/build/env_forwarded.txt" 2>/dev/null && return 0
+    warn "torch: ${src_dir}/build/env_forwarded.txt does not show oneDNN on"
+    return 1
 }
 
 _rocm_build_venv() {
