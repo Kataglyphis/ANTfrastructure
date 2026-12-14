@@ -1285,8 +1285,8 @@ Out of scope for this document. Note only that the mechanism is real and version
 ### 5.5 The one-line answer to "does sccache fight ccache?"
 
 No — but the *gates* still lie about who is on. The honest summary is: C/C++
-runs through the guarded sccache launcher everywhere, with ccache as the
-automatic fallback for a server that will not answer; Rust runs through that
+runs through the guarded sccache launcher everywhere, and a server that will
+not answer fails the stage; Rust runs through that
 same guarded launcher since 2026-08-27, which `ENABLE_SCCACHE_RUST=0` does not
 stop (§ 5.3 item 1). CUDA and HIP have their own enabled switches and measured
 limits (§ 5.4); launcher selection alone does not prove cache hits. Read actual
