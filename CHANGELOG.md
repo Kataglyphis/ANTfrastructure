@@ -21,6 +21,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — A chain run without -Stages finds its default stages
+
+- `Invoke-BkVariantChain.ps1 -Variant rocm` stopped at once: `Get-BkDriverDefaultStage` is not recognized. The chain module never exported it, so every run without `-Stages` failed before a build. It is exported now. A test asserts that every chain-module function the entry script calls is exported. Mutant caught.
+
 ## 2026-12-14 — The rocm torch twin fits its scratch
 
 - Rocm run `20261214-173456` built the GIL torch wheel with the cmake pin, then failed in `5. free-threaded twin` after 18 s: `failed to copy file ... MIOpen.dll to \\?\C:\b\venv-ft\...: There is not enough space on the disk. (os error 112)`. The host had about 225 GB free; the RUN's 20 GB scratch did not. uv had unpacked a second rocm trio and was copying it into the twin venv.

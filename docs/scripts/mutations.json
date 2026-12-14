@@ -75416,6 +75416,14 @@
   "why": "a chain without -Repository would have no package to push to"
  },
  {
+  "id": "chain.default-stage-exported",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "Export-ModuleMember -Function Get-BkVariantChainPlan, Invoke-BkVariantChain, Get-BkDriverDefaultStage",
+  "replace": "Export-ModuleMember -Function Get-BkVariantChainPlan, Invoke-BkVariantChain",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "a chain run without -Stages resolves its default stages through this export"
+ },
+ {
   "id": "rocm-stack.windows-torch-twin-table-mount",
   "target": "windows/Dockerfile.torch",
   "find": "    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\\bkmnt\\free-threaded-twins.txt `\n",

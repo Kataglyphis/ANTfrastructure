@@ -117,4 +117,4 @@ function Invoke-BkVariantChain {
     if ($failures.Count -gt 0) { throw "variant chain failed: $($failures -join '; ')" }
 }
 
-Export-ModuleMember -Function Get-BkVariantChainPlan, Invoke-BkVariantChain
+Export-ModuleMember -Function Get-BkVariantChainPlan, Invoke-BkVariantChain, Get-BkDriverDefaultStage

@@ -185,6 +185,14 @@ Describe 'Invoke-BkVariantChain.ps1: uploading beside the next build is the defa
         Assert-Match '(?m)^\$ConcurrentPush = -not \$SerialPush\s*$' $src 'the plan and the chain take the inverted switch'
     }
 
+    It 'every chain-module function the entry script calls is exported, so a run without -Stages resolves the default stages' {
+        $module = Get-Module WindowsBkVariantChain.Common
+        $defined = [regex]::Matches((Get-RepoText 'windows\scripts\modules\WindowsBkVariantChain.Common.psm1'), '(?m)^function ([\w-]+)') | ForEach-Object { $_.Groups[1].Value }
+        $called = @($defined | Where-Object { $src -match "(?m)^[^#\r\n]*\b$([regex]::Escape($_))\b" })
+        Assert-True ($called -contains 'Get-BkDriverDefaultStage') 'the script resolves its default stages through the module'
+        foreach ($fn in $called) { Assert-True $module.ExportedFunctions.ContainsKey($fn) "$fn is called by Invoke-BkVariantChain.ps1 but not exported" }
+    }
+
     It 'pushes to versions.env''s IMAGE_REGISTRY_PREFIX when no -Repository is named' {
         Assert-Match "(?m)^\s+\[string\]\`$Repository = '',\s*$" $src 'no repository needed, empty default'
         Assert-Match "\['IMAGE_REGISTRY_PREFIX'\]" $src 'the one source of the public package name'
