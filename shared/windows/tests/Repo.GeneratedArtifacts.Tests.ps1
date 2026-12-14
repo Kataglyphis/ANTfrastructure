@@ -25,15 +25,10 @@ Describe 'Repo generated artifacts' {
         # Each It rethrows a setup error: Pester 6.1 reports a throw from BeforeAll as an escaped 'break'.
         $script:ArtifactsSetupError = $null
         try {
+            # Relative to this file, never a stale vendored copy; -Global so the exports reach every It body.
+            Import-Module (Join-Path $PSScriptRoot '..\..\..\windows\scripts\modules\WindowsRepoHygiene.Common.psm1') -Force -Global -DisableNameChecking
             # Params are visible here under every Pester version, but not inside an It under Pester 5.
-            $root = $RepoRoot
-            if (-not $root) { $root = $env:GITHUB_WORKSPACE }
-            # The cwd, not $PSScriptRoot, whose top level inside a consumer is the submodule.
-            if (-not $root) { $root = "$(& git rev-parse --show-toplevel 2>$null | Select-Object -First 1)".Trim() }
-            if (-not $root -or -not (Test-Path -LiteralPath $root -PathType Container)) {
-                throw "Generated-artifact check: no repo root ('$root'). Pass -RepoRoot, set GITHUB_WORKSPACE, or run from inside the repository."
-            }
-            $root = (Resolve-Path -LiteralPath $root).Path
+            $root = Resolve-ConsumerRepoRoot -RepoRoot $RepoRoot -Label 'Generated-artifact check'
 
             $patterns = @($Pattern | Where-Object { $_ })
             if ($patterns.Count -eq 0) {
@@ -45,8 +40,6 @@ Describe 'Repo generated artifacts' {
                 if ($patterns.Count -eq 0) { throw "Generated-artifact check: $file names no pathspec, so the check would grade nothing." }
             }
 
-            # Relative to this file, never a stale vendored copy; -Global so the exports reach every It body.
-            Import-Module (Join-Path $PSScriptRoot '..\..\..\windows\scripts\modules\WindowsRepoHygiene.Common.psm1') -Force -Global -DisableNameChecking
             $script:ArtifactsRoot = $root
             $script:ArtifactsFound = @{
                 ignored   = @(Get-TrackedIgnoredFile -RepoRoot $root)

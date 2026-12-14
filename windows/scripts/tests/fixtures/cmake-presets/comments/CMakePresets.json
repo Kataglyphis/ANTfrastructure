@@ -1,0 +1,7 @@
+{
+  "version": 10,
+  "$comment": "top",
+  "configurePresets": [
+    {"name": "c", "$comment": ["a", "b"], "generator": "Ninja", "vendor": {"$comment": "dropped", "x": 1}, "environment": null, "warnings": {"$comment": "dropped", "dev": false}, "cacheVariables": {"$comment": "a cache variable", "UNSET": null, "K": "ON"}}
+  ]
+}
