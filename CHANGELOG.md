@@ -21,6 +21,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — run-in-ci-image.sh runs every local container with both sccache levels
+
+- The owner wants every local run in the container with sccache, disk level plus S3 level. The C++ consumers' wrappers passed no `--secret-file`, so their local runs had no S3 level, and their disk level died with the container unless the wrapper mounted a volume.
+- **S3 level by default.** Without `--secret-file`, the runner mounts the host's key file (`KATAGLYPHIS_SCCACHE_S3_FILE`, else `~/.config/kataglyphis/sccache-s3.env`) when it exists. A key file that is not mode 600 fails the run, as `--secret-file` does. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves it out. `--secret-file` together with `--no-s3-level` is refused. Through Rancher's distro the key file is skipped with a notice; an explicit `--secret-file` there is still refused.
+- With the level on, the container starts the sccache server with it before the command. Otherwise the first compile would autostart a server without it, and the drain would fail the run.
+- **Disk level by default.** With no caller volume at `SCCACHE_DIR` (default `/var/cache/sccache`), the runner mounts the named volume `<checkout directory, lowercased>-sccache` there. `--no-sccache-volume` leaves it out.
+- **`RUSTC_WRAPPER` by default.** Without a caller's `--env RUSTC_WRAPPER=…`, the container points it at the image's `/opt/scripts/core/sccache-launcher.sh`, else at the checkout's `third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh`. The images ship it empty. cc-rs wraps its C compiles only in a `RUSTC_WRAPPER` named `sccache`, so a build script's C stays uncached, not broken. `--env RUSTC_WRAPPER=` keeps it empty.
+- **`KATAGLYPHIS_IN_CONTAINER=1` by default**, which the consumers' host-run guards read; a caller's value wins.
+- Every run prints `run-in-ci-image.sh: sccache: disk level …, S3 level on|off (<reason>), RUSTC_WRAPPER …; KATAGLYPHIS_IN_CONTAINER=…` before the command.
+- `sccache_s3_host_key_file` in `sccache-s3-level.sh` owns the key file's path. `init-sccache.sh`, `set-sccache-s3-level.sh` and `cross-stage-build.sh` call it instead of repeating the literal.
+- New suite `test-run-in-ci-image-defaults.sh`. `test-run-in-ci-image-secret.sh` and `test-run-in-ci-image-wsl.sh` cover the auto mount, both opt-outs, the mode refusal, the Rancher skip and an explicit `--secret-file` that wins. The runner suites point `KATAGLYPHIS_SCCACHE_S3_FILE` at a path of their own, so a host key file does not leak into them. 18 new mutants.
+- Consumers need only the pin bump. A wrapper's own `--volume <repo>-sccache:/var/cache/sccache` and `--env KATAGLYPHIS_IN_CONTAINER=1` still work, and both can go.
+
 ## 2026-12-14 — Renovate clones the hub's docs submodule
 
 - Lock maintenance #733 failed its artifact update: `docs/uv.lock` takes the Sphinx theme by path from `third_party/DocumANTation`, which Renovate did not clone.

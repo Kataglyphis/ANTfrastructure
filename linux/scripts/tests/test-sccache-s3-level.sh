@@ -134,7 +134,7 @@ t_assert_contains "$(_drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 20
 t_assert_contains "$(_drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 20 0),$(level 'L1 (s3)' 5 0)]}}" 0)" \
   "15 upload(s) still pending after 0 s"
 t_assert_eq "sccache-stats| 0 requests, 0 hits, 0 misses, 0 errors, 0 not cacheable
-sccache-s3-check| no S3 level configured for this RUN; disk only" "$(_drain '{"stats":{"multi_level":null}}')" \
+sccache-s3-check| no S3 level configured for this RUN; disk only" "$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" _drain '{"stats":{"multi_level":null}}')" \
   "a server without a chain has nothing to drain, but still reports its totals and that no S3 level was configured"
 
 # _check <json> [state]: the drain against a RUN whose secret configures the S3 level; its stderr, then rc=<status>.

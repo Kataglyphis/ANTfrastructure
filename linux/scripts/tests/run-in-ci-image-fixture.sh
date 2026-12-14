@@ -14,4 +14,6 @@ printf '%s\n' "\$*" > "${w}/run.args"
 exit "\${FAKE_RUN_RC:-0}"
 EOF
   chmod +x "${w}/bin/nerdctl"
+  # The runner mounts the host's S3 key file on its own, so the suites point it at a path of their own.
+  export KATAGLYPHIS_SCCACHE_S3_FILE="${w}/host-key/sccache-s3.env"
 }

@@ -168,7 +168,8 @@ _cross_build_append_cache_args() {
 # The host's S3 level as one BuildKit secret, so neither the key nor the endpoint re-keys a RUN: docs/build-cache-tiers.md#the-shared-s3-level
 _cross_build_append_sccache_s3_secret() {
   local -n _s3_cmd="$1"
-  local file="${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env}" endpoint hp problem wait_s start
+  local file endpoint hp problem wait_s start
+  file="$(sccache_s3_host_key_file)"
   case "${KATAGLYPHIS_SCCACHE_S3:-on}" in 0|off|false|no) return 0 ;; esac
   # No host file means CI and every other host: disk only, as it always was.
   [ -f "${file}" ] || return 0

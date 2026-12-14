@@ -4,10 +4,11 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROBE="${HERE}/../scripts/02-toolchain/probe-sccache.sh"
-# The file the S3 level reads: KATAGLYPHIS_SCCACHE_S3_FILE, else the user's config.
-KEY_FILE="${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env}"
 # shellcheck source=linux/scripts/01-core/logging.sh
 source "${HERE}/../scripts/01-core/logging.sh"
+# shellcheck source=linux/scripts/01-core/sccache-s3-level.sh
+source "${HERE}/../scripts/01-core/sccache-s3-level.sh"
+KEY_FILE="$(sccache_s3_host_key_file)"
 
 usage() {
   cat >&2 <<'USAGE'
