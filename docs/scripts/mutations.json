@@ -25089,6 +25089,54 @@
   "why": "Raw command availability failures remain observable to direct helper callers."
  },
  {
+  "id": "lib.sccache-cap-bound-full-threshold",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "[ $(( _s * 10 )) -ge $(( _m * 9 )) ]",
+  "replace": "[ $(( _s * 10 )) -ge $(( _m * 8 )) ]",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a cache below 90 % of its cap keeps the dead-cache warning instead of blaming the cap"
+ },
+ {
+  "id": "lib.sccache-cap-bound-hit-ratio",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "[ $(( _h * 2 )) -lt \"${_r}\" ]",
+  "replace": "[ $(( _h * 2 )) -le \"${_r}\" ]",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a full cache that serves half its requests is not reported as thrashing"
+ },
+ {
+  "id": "lib.sccache-cap-bound-zero-cap",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  [ \"${_m}\" -gt 0 ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a zero or absent cap never reads as a full cache"
+ },
+ {
+  "id": "lib.sccache-cap-bound-wired",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "    if _sccache_cap_bound \"${_req}\" \"${_hits}\" \"${_size}\" \"${_max}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a full cache that misses names the cap, not a dead cache"
+ },
+ {
+  "id": "lib.sccache-cap-bound-size-field",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "sed -n 's/.*\"cache_size\":",
+  "replace": "sed -n 's/.*cache_size\":",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "the cache size is read from cache_size, never from max_cache_size, which shares the suffix"
+ },
+ {
+  "id": "lib.sccache-cap-bound-mib",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "$(( _size / 1048576 ))",
+  "replace": "$(( _size / 1000000 ))",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "the warning reports both sizes in MiB, as sccache and SCCACHE_CACHE_SIZE count them"
+ },
+ {
   "id": "lib.wheelhouse-sorted-manifest",
   "target": "linux/scripts/01-core/wheelhouse-manifest.sh",
   "find": "LC_ALL=C sort -z",
