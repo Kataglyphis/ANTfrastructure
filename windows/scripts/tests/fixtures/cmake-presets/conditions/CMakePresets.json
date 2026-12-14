@@ -1,0 +1,9 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "lin", "hidden": true, "description": "D", "displayName": "N", "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"}},
+    {"name": "taken", "inherits": "lin"},
+    {"name": "nulled", "inherits": "lin", "condition": null},
+    {"name": "own", "inherits": "lin", "condition": {"type": "const", "value": true}}
+  ]
+}

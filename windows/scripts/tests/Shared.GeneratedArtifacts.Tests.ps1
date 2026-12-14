@@ -7,6 +7,8 @@ Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.TextFixtures.psm1') -Disa
 
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -DisableNameChecking
 
+Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.SharedSuite.psm1') -DisableNameChecking
+
 $script:ArtifactsSuite = Join-Path (Get-RepoRoot) 'shared\windows\tests\Repo.GeneratedArtifacts.Tests.ps1'
 
 # A committed repo with -Files and, unless -NoPatternFile, scripts\windows\generated-artifacts.txt holding -Patterns.
@@ -21,24 +23,8 @@ function script:New-ArtifactsRepo([string]$Dir, [string[]]$Files, [string[]]$Pat
     Add-TestGitCommit -Path $Dir -Files $tree
 }
 
-# Runs the suite in a child pwsh under one Pester version; returns "<total>/<failed>" and the failure messages.
 function script:Invoke-ArtifactsSuite([string]$Dir, [string]$Version, [hashtable]$Data = @{}) {
-    $runner = Join-Path $Dir 'run-suite.ps1'
-    Set-Content -LiteralPath $runner -Value @(
-        'param($Suite, $Version, $DataJson)'
-        '$data = @{}; ($DataJson | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $data[$_.Name] = @($_.Value) }'
-        'Import-Module Pester -RequiredVersion $Version -DisableNameChecking 3>$null'
-        'if ($Version -like "3.*") { $r = Invoke-Pester -Script @{ Path = $Suite; Parameters = $data } -PassThru -Quiet; $msg = @($r.TestResult | Where-Object { -not $_.Passed } | ForEach-Object FailureMessage) }'
-        'else { $c = New-PesterConfiguration; $c.Run.Container = New-PesterContainer -Path $Suite -Data $data; $c.Run.PassThru = $true; $c.Output.Verbosity = "None"; $r = Invoke-Pester -Configuration $c; $msg = @(@($r.Failed) + @($r.FailedBlocks) | ForEach-Object { $_.ErrorRecord.Exception.Message }) }'
-        '"RESULT $($r.TotalCount)/$($r.FailedCount)"; $msg | ForEach-Object { "FAIL $_" }'
-    )
-    $out = Invoke-WithEnv @{ GITHUB_WORKSPACE = (Join-Path $Dir 'repo') } {
-        @(& pwsh -NoProfile -File $runner -Suite $script:ArtifactsSuite -Version $Version -DataJson ($Data | ConvertTo-Json -Compress) 2>&1 | ForEach-Object { "$_" })
-    }
-    return [pscustomobject]@{
-        Result = "$(@($out | Where-Object { $_ -like 'RESULT *' }) | Select-Object -Last 1)".Replace('RESULT ', '')
-        Text   = (@($out | Where-Object { $_ -like 'FAIL *' }) -join "`n")
-    }
+    return Invoke-SharedSuite -Suite $script:ArtifactsSuite -Dir $Dir -Version $Version -Data $Data
 }
 
 # A pattern file the suite cannot grade must fail it, naming why.
@@ -48,8 +34,7 @@ function script:Assert-ArtifactsSuiteFails([string]$Dir, [string]$Version, [stri
     Assert-Match $Message $r.Text
 }
 
-$script:PesterVersions = @(@(Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -eq [version]'3.4.0' -or $_.Version -ge [version]'5.0' } |
-            Sort-Object Version -Unique | ForEach-Object { "$($_.Version)" }) | Select-Object -First 1 -Last 1 | Sort-Object -Unique)
+$script:PesterVersions = @(Get-SharedSuitePesterVersion)
 
 Describe 'shared Repo.GeneratedArtifacts.Tests.ps1' {
 

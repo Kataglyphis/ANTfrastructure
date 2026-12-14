@@ -1,0 +1,6 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "from-b", "hidden": true, "inherits": "from-a"}
+  ]
+}

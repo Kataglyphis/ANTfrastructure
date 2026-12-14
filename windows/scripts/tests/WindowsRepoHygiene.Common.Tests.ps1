@@ -144,6 +144,26 @@ Describe 'WindowsRepoHygiene.Common' {
     }
   }
 
+  Context 'Resolve-ConsumerRepoRoot' {
+    It 'takes -RepoRoot first, then the first variable that is set, then the cwd''s work tree' {
+      Invoke-WithEnv @{ GITHUB_WORKSPACE = $script:parent; ROOT_FIRST = $null } {
+        Resolve-ConsumerRepoRoot -RepoRoot $script:child -Label 'T' | Should -Be (Resolve-Path -LiteralPath $script:child).Path
+        Resolve-ConsumerRepoRoot -Label 'T' -EnvName 'ROOT_FIRST', 'GITHUB_WORKSPACE' | Should -Be (Resolve-Path -LiteralPath $script:parent).Path
+      }
+      Invoke-WithEnv @{ GITHUB_WORKSPACE = $null } {
+        $found = Invoke-InTestLocation -Path (Join-Path $script:parent 'sub') -Body { Resolve-ConsumerRepoRoot -Label 'T' }
+        Split-Path -Leaf $found | Should -Be 'sub'
+      }
+    }
+
+    It 'refuses a named root that does not exist instead of trying the next one' {
+      Invoke-WithEnv @{ GITHUB_WORKSPACE = $script:parent } {
+        { Resolve-ConsumerRepoRoot -RepoRoot (Join-Path $script:sandbox 'missing') -Label 'T' } |
+          Should -Throw "T: repo root '*missing' does not exist."
+      }
+    }
+  }
+
   Context 'Test-SubmoduleCommitReachable' {
     It 'finds the pin via local remote-tracking refs in a full clone' {
       $clone = script:New-ChildClone -Name 'child-clone'

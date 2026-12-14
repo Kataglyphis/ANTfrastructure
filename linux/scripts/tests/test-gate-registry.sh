@@ -223,6 +223,27 @@ t_case "a .sh gate owns the helper it SHELLS OUT to, the way a .py gate owns its
 t_assert_contains "$(_row "${fix}" script-tests)" "| script-tests.helper |" \
   "a shell gate imports nothing, so its extractor or sub-gate would otherwise belong to no row at all"
 
+t_case "a gate owns the PowerShell module it imports and the .json it reads by default, not a .json it only names"
+fix2="$(_fixture "omega")"
+printf 'Import-Module ./linux/scripts/delta.psm1 -Force\nX="${1:-linux/scripts/delta-base.json}"\n: linux/scripts/named.json\n' \
+  > "${fix2}/linux/scripts/delta.sh"
+: > "${fix2}/linux/scripts/delta.psm1"; : > "${fix2}/linux/scripts/delta-base.json"; : > "${fix2}/linux/scripts/named.json"
+_add_delta_id() {
+  "${PY}" -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d.append({"id": sys.argv[2], "target": sys.argv[3],
+"find": "a", "replace": "b", "test": "t", "why": "w"}); json.dump(d, open(sys.argv[1], "w"))' \
+    "${fix2}/docs/scripts/mutations.json" "$1" "$2"
+}
+_add_delta_id delta.module linux/scripts/delta.psm1
+_add_delta_id delta.data linux/scripts/delta-base.json
+_run "${fix2}" --write >/dev/null
+t_assert_eq "0" "$(_rc "${fix2}")" "both ids are credited, so delta is proven and leaves the freeze list"
+t_assert_contains "$(_row "${fix2}" delta)" "| delta.module, delta.data |" "the module and the default subject are delta's"
+_add_delta_id delta.named linux/scripts/named.json
+t_assert_eq "1" "$(_rc "${fix2}")" "a .json the gate only names is not its subject"
+t_assert_contains "$(_run "${fix2}")" \
+  "mutation-id:delta.named  (delta does not own linux/scripts/named.json -- owned by no gate)"
+rm -rf "${fix2}"
+
 t_case "a mutation may pin the CALL SITE, in a file the gate does not own"
 # preflight.sh belongs to zeta, so by target alone alpha.callsite would credit nobody.
 t_assert_contains "$(_row "${fix}" alpha)" "| alpha.callsite |" \
