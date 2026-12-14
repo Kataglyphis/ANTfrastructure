@@ -6,6 +6,7 @@ set -euo pipefail
 : "${TR_CORE_DIR:=/opt/scripts/core}"
 GENIEX_PREFIX=/usr/local/lib/geniex
 GENIEX_BIN=/usr/local/bin/geniex
+GENIEX_DOC_DIR=/usr/local/share/doc/geniex
 
 # The binary's RUNPATH does not name the prefix, and libgeniex.so dlopens its plugin by name from llama_cpp/.
 geniex_write_launcher() {
@@ -41,6 +42,24 @@ geniex_install() {
   mv "${tmp}/extract" "${GENIEX_PREFIX}"
   rm -rf "${tmp}"
   geniex_write_launcher
+}
+
+# BSD-3-Clause asks the distributor to reproduce LICENSE and NOTICE, and no release artifact carries them.
+geniex_install_notices() {
+  local version="$1" license_sha="$2" notice_sha="$3" tmp name pin
+  tmp="$(mktemp -d)"
+  for name in LICENSE NOTICE; do
+    pin="${license_sha}"
+    [ "${name}" = NOTICE ] && pin="${notice_sha}"
+    if ! download_verified_file "https://raw.githubusercontent.com/qualcomm/GenieX/v${version}/${name}" "${pin}" "${tmp}/${name}"; then
+      rm -rf "${tmp}"
+      return 1
+    fi
+  done
+  install -d -m 0755 "${GENIEX_DOC_DIR}"
+  install -m 0644 "${tmp}/LICENSE" "${tmp}/NOTICE" "${GENIEX_DOC_DIR}/"
+  install -m 0644 "${tmp}/LICENSE" "${tmp}/NOTICE" "${GENIEX_PREFIX}/"
+  rm -rf "${tmp}"
 }
 
 # Every shared object resolves inside the prefix, and the CLI reports the pinned release.
@@ -79,7 +98,10 @@ main() {
   fi
   pin_format_ok GENIEX_VERSION '^[0-9]+\.[0-9]+\.[0-9]+$' 'a plain X.Y.Z version'
   pin_format_ok GENIEX_LINUX_ARM64_CPU_SHA256 '^[0-9a-f]{64}$' 'a lowercase sha256'
+  pin_format_ok GENIEX_LICENSE_SHA256 '^[0-9a-f]{64}$' 'a lowercase sha256'
+  pin_format_ok GENIEX_NOTICE_SHA256 '^[0-9a-f]{64}$' 'a lowercase sha256'
   geniex_install "${GENIEX_VERSION}" "${GENIEX_LINUX_ARM64_CPU_SHA256}"
+  geniex_install_notices "${GENIEX_VERSION}" "${GENIEX_LICENSE_SHA256}" "${GENIEX_NOTICE_SHA256}"
   geniex_verify "${GENIEX_VERSION}"
 }
 
