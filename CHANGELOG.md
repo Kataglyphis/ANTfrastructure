@@ -21,6 +21,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-13 — Four docs say what the C++ consumers adopt
+
+- `windows-container-build-performance.md`: OmniAccelerANT, OxidANT and AccelerANTgine leave root selection to `Invoke-RepoContainerBuild.ps1` through `-ExcludeRootEntries`, AccelerANTgine also through `-ExcludeRootPatterns`. The old sentence said that was all they passed; they also pass `-InboundExclude`, and OmniAccelerANT and OxidANT `-KeepDirs`.
+- `windows-sources-and-smoke.md`: a consumer config names its workspace variable in `Build.WorkspaceRootEnv`, as Ballett's and OxidANT's do. A config without it makes `Get-BuildWorkspaceConfig` read every environment variable as the root (CON348 follow-up b).
+- `cmake/README.md`: `include(CrashDump)` belongs in the top-level `CMakeLists.txt`. Included lower, it leaves a sibling directory's executables without the handler and says nothing (CON348 follow-up a).
+- `shared-script-libraries.md`: the harness list names `t_suite_init`, `t_mktemp`, `t_logged` and `t_fn_src`; `t_summary` removes every `t_mktemp` path. A suite may run under `set -euo pipefail`, as many hub suites do; the old text said suites never set `-e`.
+
+## 2026-12-13 — The arm64 run job can borrow the hub's Vulkan loader
+
+- `container-ci-windows.yml` takes `vulkan-loader`, off by default. Set, the run job fetches the hub's installer in a sparse checkout of `develop` and runs `Install-LavapipeHost.ps1 -Arch arm64 -LoaderOnly` before `run-command`. `GITHUB_PATH` hands the loader to `run-command`, the installed setup's command and `test-command`. The version and SHA256 come from `versions.env`, so no caller copies a LunarG URL or hash.
+- `-LoaderOnly` (`Install-LavapipeHost.ps1`, `Install-LavapipeRuntime`) skips Mesa: no 7-Zip, no ICD, no driver variable and no HKLM registration, so the runner still has no Vulkan device. Without the switch nothing changes.
+- Tests: `test-container-ci-windows-vulkan-loader.sh` reads the input and the steps, `Lavapipe.HostLoaderOnly.Tests.ps1` runs the host script over stub modules, and `Lavapipe.Acquisition.Tests.ps1` has three loader-only cases. Twelve recipes back them. Not proven: a `windows-11-arm` run, since no caller sets the input yet.
+
 ## 2026-12-13 — Build space is reclaimed automatically
 
 - The owner asked for an automatic reclaim of build space and chose its scope. The new `linux/host-config/reclaim-build-space.sh` runs from a daily timer at 04:00, and only when less than 300 GB is free. It removes, cheapest first: old handoff folders, untagged images, unused volumes, the BuildKit layer cache through `prune-safe.sh` (keep 120 GB), local images ghcr.io still serves, and cache exports nothing wrote to for 14 days. It stops at the floor.
