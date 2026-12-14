@@ -17,7 +17,7 @@ case "${1:-}" in
     echo "  LIBCAMERA_PREFIX  Install prefix (default: /opt/libcamera)"
     echo "  BUILD_MODE=cross   Enable cross-compile flags"
     echo "  TARGET_ARCH        Target architecture (amd64/arm64/riscv64)"
-    echo "  USE_CCACHE         Enable ccache (default: true)"
+    echo "  USE_CCACHE         Compile through sccache (default: true)"
     echo "  USE_LLD            Use lld linker (default: true)"
     exit 0
     ;;

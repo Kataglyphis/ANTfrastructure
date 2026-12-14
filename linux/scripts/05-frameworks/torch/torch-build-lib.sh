@@ -119,10 +119,9 @@ torch_fetch_source() {
 torch_append_compiler_cache_args() {
     local -n _tacc_ref="$1"
     local _tacc_launcher
-    compiler_cache_launcher_env 2>/dev/null || true
-    _tacc_launcher="$(compiler_cache_launcher 2>/dev/null || true)"
+    compiler_cache_launcher_env || return $?
+    _tacc_launcher="$(compiler_cache_launcher)" || return $?
     append_cmake_compiler_cache_pin _tacc_ref "${_tacc_launcher}"
-    return 0
 }
 
 git_clone_ref() {

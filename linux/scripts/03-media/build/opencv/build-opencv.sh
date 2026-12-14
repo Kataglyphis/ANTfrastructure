@@ -511,17 +511,17 @@ _opencv_cmake_cuda_opts() {
             | tr ';' '\n' | sed -E 's/^([0-9]+)([0-9])$/\1.\2/' | paste -sd';' -)"
         _ocmcd_out+=("-DCUDA_ARCH_BIN=${_ocv_arch_bin}")
         echo "OpenCV CUDA arches: CUDA_ARCH_BIN=${_ocv_arch_bin}"
-        # Only an sccache-class launcher can wrap nvcc; ccache cannot.
+        # Only an sccache-class launcher can wrap nvcc.
         if [ "${ENABLE_SCCACHE_CUDA:-0}" = "1" ]; then
-            compiler_cache_launcher_env 2>/dev/null || true
-            _cuda_launcher="$(compiler_cache_launcher 2>/dev/null || true)"
+            compiler_cache_launcher_env || return $?
+            _cuda_launcher="$(compiler_cache_launcher)" || return $?
             case "${_cuda_launcher}" in
                 *sccache*)
                     echo "sccache: wrapping classic FindCUDA nvcc (${_cuda_launcher})"
                     opencv_cuda_cache_args _ocmcd_out "${_cuda_launcher}" "${CUDA_HOME:-/usr/local/cuda}"
                     ;;
                 *)
-                    echo "WARN: sccache unavailable for CUDA caching — building uncached"
+                    echo "WARN: USE_SCCACHE is off: CUDA builds uncached"
                     ;;
             esac
         fi
@@ -589,7 +589,7 @@ configure_opencv() {
     _opencv_cmake_cross_opts cmake_opts \
         "${target_zlib_include}" "${target_zlib_library}" "${target_shared_include_fallback}"
 
-    append_cmake_cache_linker_args cmake_opts
+    append_cmake_cache_linker_args cmake_opts || return $?
 
     # Some platforms skip the tracking module by default even with contrib present.
     cmake_opts+=("-DBUILD_opencv_tracking=ON")

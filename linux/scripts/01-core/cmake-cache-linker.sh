@@ -67,7 +67,7 @@ append_cmake_cache_linker_args() {
   if [ -z "${_accla_launcher}" ]; then
     _accla_require_resolver || return 1
     compiler_cache_launcher_env || return $?
-    _accla_launcher="$(compiler_cache_launcher)" || _accla_launcher=""
+    _accla_launcher="$(compiler_cache_launcher)" || return $?
   fi
   if [ -z "${_accla_launcher}" ]; then return 0; fi
   # shellcheck disable=SC2034  # read back by the caller's cmake_assert_compiler_cache_pin after its configure
@@ -76,7 +76,7 @@ append_cmake_cache_linker_args() {
   _accla_args+=("-DCMAKE_ASM_COMPILER_LAUNCHER=")
 }
 
-# A caller without the resolver used to get ccache by name here, so no warning ever showed the missing wiring.
+# A caller without the resolver must fail, or it would compile uncached with no warning.
 _accla_require_resolver() {
   if declare -F compiler_cache_launcher >/dev/null && declare -F compiler_cache_launcher_env >/dev/null; then return 0; fi
   printf 'ERROR: append_cmake_cache_linker_args needs 01-core/common.sh, the one compiler-cache resolver\n' >&2

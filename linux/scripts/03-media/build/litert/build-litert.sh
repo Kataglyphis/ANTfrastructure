@@ -22,7 +22,7 @@ case "${1:-}" in
     echo "  LITERT_PREFIX   Install prefix (default: /usr/local)"
     echo "  BUILD_TYPE      Release | Debug (default: Release)"
     echo "  FORCE_REBUILD=1 Force rebuild even if already installed"
-    echo "  USE_CCACHE      Enable ccache (default: true)"
+    echo "  USE_CCACHE      Compile through sccache (default: true)"
     echo "  USE_LLD         Use lld linker (default: true)"
     exit 0
     ;;
@@ -109,7 +109,7 @@ append_litert_preferred_cmake_compiler_args() {
 }
 
 append_litert_cache_linker_args() {
-  append_cmake_cache_linker_args "$@"
+  append_cmake_cache_linker_args "$@" || return $?
 }
 
 # Shared with the android lane so neither loses eigen's fallback mirror.

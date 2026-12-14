@@ -513,7 +513,7 @@ install_sccache_pinned() {
 
 init_compiler_caches() {
   log "Initializing compiler cache settings"
-  # ccache stays as the fallback: sccache hard-fails on a compiler it cannot identify.
+  # ccache stays only for emcc, which sccache cannot cache, and for the image's consumers; no build falls back to it.
   ccache -M "${BASE_IMAGE_CCACHE_MAXSIZE}" || true
   install_sccache_pinned
   # sccache's cap comes from SCCACHE_CACHE_SIZE and Dockerfile.base's config file.

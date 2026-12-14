@@ -328,11 +328,11 @@ _vulkan_target_prune_nonsdk_dxc() {
 _vulkan_export_compiler_cache() {
   local launcher=""
   if ! declare -F compiler_cache_launcher >/dev/null; then
-    warn "compiler_cache_launcher is not loaded: the Vulkan SDK builds uncached"
-    return 0
+    err "compiler_cache_launcher is not loaded: the Vulkan SDK would build uncached"
+    return 1
   fi
-  compiler_cache_launcher_env 2>/dev/null || true
-  launcher="$(compiler_cache_launcher 2>/dev/null || true)"
+  compiler_cache_launcher_env || return $?
+  launcher="$(compiler_cache_launcher)" || return $?
   [ -n "${launcher}" ] || return 0
   export CMAKE_C_COMPILER_LAUNCHER="${launcher}" CMAKE_CXX_COMPILER_LAUNCHER="${launcher}"
   log "Vulkan SDK compiles through ${launcher}"
@@ -357,7 +357,7 @@ _build_vulkan_sdk_cross() {
 
     local sdk_components=()
     _vulkan_build_components "${arch_suffix}" sdk_components
-    _vulkan_export_compiler_cache
+    _vulkan_export_compiler_cache || return $?
     _vulkan_run_vulkansdk "${sdk_components[@]}"
 
     # ./vulkansdk built host tools only. See docs/vulkan-foreign-arch-sdk.md

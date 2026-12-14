@@ -61,8 +61,8 @@ _tvm_emit_llvm_args() {
 _tvm_emit_compiler_cache_args() {
   local -n _tvm_emit_compiler_cache_args_result="$1"
   local _tvm_launcher
-  compiler_cache_launcher_env 2>/dev/null || true
-  _tvm_launcher="$(compiler_cache_launcher 2>/dev/null || true)"
+  compiler_cache_launcher_env || return $?
+  _tvm_launcher="$(compiler_cache_launcher)" || return $?
   if [ -n "${_tvm_launcher}" ]; then
     _tvm_emit_compiler_cache_args_result+=(
       "-DCMAKE_C_COMPILER_LAUNCHER=${_tvm_launcher}"
@@ -221,7 +221,7 @@ append_tvm_cmake_args() {
     -DCMAKE_CXX_COMPILER="${_tvm_desired_cxx}"
   )
 
-  _tvm_emit_compiler_cache_args "${_tvm_out_name}"
+  _tvm_emit_compiler_cache_args "${_tvm_out_name}" || return $?
   _tvm_emit_vulkan_args "${_tvm_out_name}" "${_tvm_use_vulkan}" \
     "${_tvm_vulkan_library}" "${_tvm_vulkan_include}" "${_tvm_spirv_tools_lib}"
   _tvm_resolve_qnn_home

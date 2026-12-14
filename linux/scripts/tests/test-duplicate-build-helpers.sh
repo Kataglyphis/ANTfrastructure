@@ -36,7 +36,7 @@ compiler_cache_launcher_env() { :; }
 compiler_cache_launcher() { printf '%s' "${LAUNCHER:-/cache/sccache}"; }
 _cache_args() {
   local -a args=(existing)
-  append_onnx_gpu_cache_args args "$1"
+  append_onnx_gpu_cache_args args "$1" || return
   printf 'ARGS'; printf ' <%s>' "${args[@]}"; printf '\n'
 }
 for language in CUDA HIP; do
@@ -44,9 +44,12 @@ for language in CUDA HIP; do
   t_assert_eq 'ARGS <existing>' "$(ENABLE_SCCACHE_CUDA=0 ENABLE_SCCACHE_HIP=0 _cache_args "${language}")"
   t_case "${language}: sccache appends only its own compiler launcher"
   t_assert_contains "$(ENABLE_SCCACHE_CUDA=1 ENABLE_SCCACHE_HIP=1 _cache_args "${language}")" "ARGS <existing> <--cmake_extra_defines> <CMAKE_${language}_COMPILER_LAUNCHER=/cache/sccache>"
-  t_case "${language}: ccache remains excluded from GPU compiler wrapping"
-  _out="$(ENABLE_SCCACHE_CUDA=1 ENABLE_SCCACHE_HIP=1 LAUNCHER=/cache/ccache _cache_args "${language}")"
-  t_assert_contains "${_out}" "sccache unavailable for ${language} caching"
+  t_case "${language}: a dead sccache fails GPU wrapping instead of compiling uncached (mutation)"
+  _out="$(compiler_cache_launcher() { return 1; }; ENABLE_SCCACHE_CUDA=1 ENABLE_SCCACHE_HIP=1 _cache_args "${language}" || printf 'rc=%s\n' "$?")"
+  t_assert_contains "${_out}" 'rc=1'
+  t_case "${language}: the USE_SCCACHE opt-out leaves arguments unchanged and says so"
+  _out="$(compiler_cache_launcher() { :; }; ENABLE_SCCACHE_CUDA=1 ENABLE_SCCACHE_HIP=1 _cache_args "${language}")"
+  t_assert_contains "${_out}" "${language} builds uncached"
   t_assert_contains "${_out}" 'ARGS <existing>'
 done
 runtime_use_local_artifact_context() { [ "${LOCAL_CONTEXT:-0}" = 1 ] && return 0; return 1; }
@@ -70,15 +73,14 @@ for _site in '30-build-native.sh cpu' '30-build-native-nvidia.sh gpu'; do
   read -r _file _mode <<< "${_site}"
   t_assert_contains "$(cat "${ORT}/${_file}")" "install_onnx_native_dependencies ${_mode}"
 done
-t_case "cache resolution keeps the CPU fallback and GPU empty fallback distinct"
+t_case "a failed resolution fails the ONNX Runtime build and names no ccache (mutation)"
 compiler_cache_launcher() { return 1; }
 _resolved_launcher() {
-  local resolved
-  _onnx_compiler_cache_launcher resolved "${1:-}"
+  local resolved=''
+  _onnx_compiler_cache_launcher resolved || { printf 'rc=%s<%s>' "$?" "${resolved}"; return 0; }
   printf '%s' "${resolved}"
 }
-t_assert_eq ccache "$(_resolved_launcher ccache)"
-t_assert_eq '' "$(_resolved_launcher)"
+t_assert_eq 'rc=1<>' "$(_resolved_launcher)"
 t_case "cache setup exports survive resolution and diagnostics never enter the launcher path"
 _cache_environment() {
   (

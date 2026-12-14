@@ -420,8 +420,8 @@ ds_build_components() {
   DS_COMPAT_H="${logdir}/gcc16-compat.h"
   ds_write_compat_header "${DS_COMPAT_H}"
   DS_CUDA_VER="$(ds_cuda_ver)"
-  compiler_cache_launcher_env 2>/dev/null || true
-  DS_CACHE_LAUNCHER="$(compiler_cache_launcher)" || DS_CACHE_LAUNCHER=""
+  compiler_cache_launcher_env || return $?
+  DS_CACHE_LAUNCHER="$(compiler_cache_launcher)" || return $?
   [ -n "${DS_CUDA_VER}" ] || ds_die "cannot read the CUDA version from nvcc"
   if ds_cross_active; then
     DS_TARGET_DEVICE="$(ds_target_device)"

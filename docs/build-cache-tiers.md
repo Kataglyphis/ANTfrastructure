@@ -929,7 +929,8 @@ today.
 > nowhere but in git history, because a design doc that states a superseded
 > decision reads authoritative and gets followed.
 
-**sccache is the C/C++ compiler cache. ccache is the automatic fallback.**
+**sccache is the C/C++ compiler cache, and the only one.** A stage whose sccache is unusable fails;
+ccache remains only where it is the tool itself (emcc, cerbero).
 There is no per-language split any more, and every site resolves through ONE
 resolver: `compiler_cache_launcher()` (`01-core/common.sh:459-483`) direct
 from the 02-toolchain GCC/LLVM builds and the CMake/onnxruntime/wheelhouse
@@ -975,7 +976,7 @@ only after a detour through the config file:
   through untouched — retrying blindly would hide genuine failures. In the run
   that proved it, the guard fired 1451 times with ZERO build aborts.
 
-  ccache stays installed and mounted as the deeper fallback, and
+  ccache stays installed for emcc, cerbero and the image's consumers; no build falls back to it, and
   `probe-sccache.sh` checks each compiler shape and reports whether cache activity
   was recorded. Its sampler sums only aggregate integer executed-request,
   hit and write counters, including the older singular write label. Rates,
@@ -1076,7 +1077,7 @@ The precedence is explicit and correct:
   `CMAKE_C/CXX_COMPILER_LAUNCHER` to the **guarded launcher**
   (`01-core/sccache-launcher.sh`, resolved via `_resolve_compiler_cache_launcher`, `:85-106`) when `USE_SCCACHE` is
   not disabled, sccache is on `PATH`, and its server answers `--show-stats`;
-  otherwise it falls back to **ccache** and says why. (Before 2026-08-26 it set
+  otherwise it **fails** and says why. (Before 2026-08-26 it set
   ccache unconditionally. Its first cut at the switch hardcoded *bare*
   `sccache` here, which shipped inert; `verify-critical-fixes.sh:98-119` now
   fails any launcher in this file pointed at bare sccache.)
@@ -1089,11 +1090,11 @@ The precedence is explicit and correct:
   `ENABLE_SCCACHE_RUST=1`.
 
 So on the media lane there is exactly one C/C++ launcher, and it is the guarded
-sccache launcher; ccache is used only when sccache's server does not answer.
+sccache launcher; a stage whose sccache server does not answer fails.
 The LLVM cross build picks the same way round
 (`02-toolchain/llvm-cross.sh:394-399`, commented "preference INVERTED": it asks
-`compiler_cache_launcher` (`01-core/common.sh:459-483`), i.e. sccache first,
-ccache only as the fallback).
+`compiler_cache_launcher` (`01-core/common.sh:459-483`), i.e. sccache or a
+failed stage).
 
 The cache **mounts** do not collide either: `/var/cache/ccache` and
 `/var/cache/sccache` are separate ids. Their `${TARGETARCH}` (not
@@ -1146,7 +1147,7 @@ are outside this change's scope):
 | **rustc** (gst-plugins-rs, the monorepo's Rust) | none any more — `ENABLE_SCCACHE_RUST=1` only reaches `media_common_init` (§ 5.3 item 1) | **ON by default since 2026-08-27**, through the guarded launcher (`compiler-cache.sh:172-210`, `build-gstreamer-monorepo.sh:649-659`) | [details](#rustc-gst-plugins-rs-the-monorepos-rust) |
 | **nvcc** | `ENABLE_SCCACHE_CUDA` (`build-opencv.sh`, `30-build-native-nvidia.sh`) | **ON by default since 2026-10-17**; ORT interception proved, OpenCV classic FindCUDA bypass described below | [details](#nvcc--hipcc) |
 | **hipcc** | `ENABLE_SCCACHE_HIP`, decided once by `compiler_cache_gpu_launcher` (`01-core/common.sh`) for ORT's `30-build-native-amd.sh` and the ROCm torch (`build-torch-rocm-wheels.sh`) | **ON by default since 2026-10-17**; torchvision's HIP kernels stay uncached, as `cpp_extension` drops any launcher for a HIP torch | [details](#nvcc--hipcc) |
-| **C/C++** | — | shared media resolver prefers sccache, then ccache; non-x86 Torch wrapper exception below | leave the owner-directed default since 2026-08-26 (§ 5.1); both launcher resolvers pick sccache first (§ 5.2). |
+| **C/C++** | — | sccache only; a stage whose sccache is unusable fails; non-x86 Torch wrapper exception below | sccache is mandatory since 2026-12-14; both launcher resolvers pick only sccache (§ 5.2). |
 | **cross-machine tier** (`SCCACHE_MULTILEVEL_CHAIN`, webdav L2) | — | Windows lane only | [details](#cross-machine-tier-sccache_multilevel_chain-webdav-l2) |
 
 ### Per-target detail
@@ -1361,9 +1362,11 @@ The rules:
      `ccache` as a fallback. `append_cmake_cache_linker_args` fails when `common.sh` is not loaded.
    - Send a new call site through the resolver; never copy the decision. Copies shipped inert
      twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
-   - Keep both mounts on every heavy RUN: the fallback has to land somewhere.
-   - Degrade, never disable: prefer `01-core/sccache-launcher.sh`, accept bare `sccache`, and
-     treat "uncached" as a bug. `RUSTC_WRAPPER=""` is the one documented opt-out.
+   - Keep the sccache mount on every heavy RUN. A ccache mount stays only where ccache is the
+     tool itself: emcc in the ONNX Runtime web build and cerbero in the Android GStreamer build.
+   - sccache is mandatory: prefer `01-core/sccache-launcher.sh`, accept bare `sccache`, and fail
+     the stage when neither answers. Nothing falls back to ccache. `USE_SCCACHE=0` and
+     `RUSTC_WRAPPER=""` are the documented opt-outs; they build uncached on purpose.
    - A build that runs its own compiles under `env -i` is out of the resolver's reach. HailoRT's
      nested protobuf build is the known case: `hailo-build-lib.sh` carries the cache into it, and
      a gate fails a build the cache did not reach.
@@ -1407,7 +1410,7 @@ The rules: [§ Caching discipline](#caching-discipline). Their evidence:
 - `Dockerfile.base` mounts a traced per-file closure (A1, 52cd2d2). The verify layer of
   `Dockerfile.toolchain` still binds `01-core` and `02-toolchain` whole, so an edit there re-runs
   that layer and the ones after it: minutes, not hours.
-- sccache first, ccache as the fallback (owner, 2026-08-26, 851b48e). `compiler-cache.sh` routes
+- sccache only, no ccache fallback (owner, 2026-12-14; it was sccache first, ccache as the fallback, since 2026-08-26). `compiler-cache.sh` routes
   through the same resolver since 2026-08-30; `tests/test-compiler-cache.sh` pins the agreement.
 - Rust is cached again since 2026-08-27 (32668ed, 9cc5d72). The earlier server deaths were the
   fixed-TCP-port bug, which `SCCACHE_SERVER_UDS` cured.
@@ -1697,10 +1700,10 @@ onnxruntime (lib + AMD + NVIDIA), tvm, `cmake-cache-linker` and the wheelhouse's
 two. It is a one-line wrapper on purpose:
 it is where the RULE is named, it is what a mutation can pin, and it keeps the
 `>&2` discipline that the 2026-08-26 `CC="[INFO] …sccache gcc"` disaster taught in
-one place rather than twelve. It is TOTAL (`|| true`) because it runs in the
-caller's shell ahead of the substitution, where a host with no usable sccache must
-not kill a build that would compile uncached perfectly well, and it honours
-`USE_SCCACHE=0` before anything starts a server. `test-compiler-cache-launcher.sh`
+one place rather than twelve. It never fails itself; it runs in the caller's shell
+ahead of the substitution, and the resolver after it is what stops a stage without a
+usable sccache. Every call site carries `|| return $?` (or `|| exit $?`) on both. It
+honours `USE_SCCACHE=0` before anything starts a server. `test-compiler-cache-launcher.sh`
 pins the parent-shell propagation, the totality, the switch, the empty stdout, AND
 that every resolution site in the closure is preceded by the call — that last one is
 a drift pin, because one owner is worth nothing if a site forgets it.

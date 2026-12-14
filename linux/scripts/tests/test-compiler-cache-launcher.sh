@@ -19,13 +19,13 @@ _load_launcher() {
   eval "$(t_fn_src "${TESTS_DIR}/../01-core/common.sh" compiler_cache_launcher)"
 }
 
+# <status> <server message> [err file] [launcher dir]: the resolver's stdout, with a ccache on PATH that must never be picked.
 _launcher_stdout() (
-  local status="$1" sccache_message="$2" ccache_message="$3"
+  local status="$1" sccache_message="$2"
   _load_launcher "${4:-}"
   ensure_sccache_env() { info "$sccache_message"; return "$status"; }
-  ensure_ccache_env() { info "$ccache_message"; return 0; }
   command() { if [ "${2:-}" = ccache ]; then return 0; fi; builtin command "$@"; }
-  compiler_cache_launcher 2>/dev/null
+  compiler_cache_launcher 2>"${3:-/dev/null}"
 )
 
 t_case "the extracted helper keeps the image fallback inside the fixture"
@@ -35,12 +35,22 @@ t_assert_contains "$(declare -f compiler_cache_guarded_launcher)" "${WORK}/empty
 
 # ── the leak that actually happened ──────────────────────────────────────────
 t_case "sccache branch: stdout carries ONLY the launcher name"
-_out="$(_launcher_stdout 0 'Using sccache with SCCACHE_DIR=/var/cache/sccache (cap 30G)' 'Using ccache' 2>/dev/null)"
+_out="$(_launcher_stdout 0 'Using sccache with SCCACHE_DIR=/var/cache/sccache (cap 30G)' '' 2>/dev/null)"
 t_assert_eq "${_out}" "sccache"
 
-t_case "ccache fallback: stdout carries ONLY the launcher name"
-_out2="$(_launcher_stdout 1 'sccache unavailable' 'Using ccache with CCACHE_DIR=/var/cache/ccache' 2>/dev/null)"
-t_assert_eq "${_out2}" "ccache"
+t_case "a dead sccache: empty stdout, an ERROR on stderr and rc 1, never ccache (mutation)"
+_rc=0; _out2="$(USE_SCCACHE=1 _launcher_stdout 1 'sccache server did not answer' "${WORK}/dead.err")" || _rc=$?
+t_assert_eq "" "${_out2}" "a ccache on PATH is never the answer"
+t_assert_eq 1 "${_rc}"
+t_assert_contains "$(cat "${WORK}/dead.err")" "ERROR: sccache is unusable in this stage and no other compiler cache is allowed"
+
+t_case "the USE_SCCACHE opt-out: empty stdout, rc 0, a warning, and no server is asked (mutation)"
+for _off in 0 false off; do
+  _rc=0; _out2="$( _load_launcher; ensure_sccache_env() { echo ASKED; return 0; }; USE_SCCACHE="${_off}" compiler_cache_launcher 2>"${WORK}/off.err" )" || _rc=$?
+  t_assert_eq "" "${_out2}" "USE_SCCACHE=${_off} prints no launcher and never starts a server"
+  t_assert_eq 0 "${_rc}"
+  t_assert_contains "$(cat "${WORK}/off.err")" "builds uncached, by choice"
+done
 
 # ── the preference the whole migration rests on ──────────────────────────────
 t_case "guarded launcher WINS over bare sccache when it is reachable"
@@ -181,25 +191,26 @@ _cache_env_guarded() {
   local call
   call="$(printf '%s' "$1" | tr -d ' \t')"
   case "$call" in
-    'compiler_cache_launcher_env2>/dev/null||true'|'compiler_cache_launcher_env||return$?') return 0 ;;
+    'compiler_cache_launcher_env||return$?'|'compiler_cache_launcher_env||exit$?') return 0 ;;
     *) return 1 ;;
   esac
 }
 
 # ── drift pins: the owner has to be AT the sites, and the guard has to be mounted
-t_case "every launcher resolution in the closure is preceded by the env owner"
+t_case "every launcher resolution in the closure follows the env owner and fails its caller when sccache is unusable (mutation)"
 _SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
-_unpaired=""
-while IFS=: read -r _f _n _; do
-  case "${_f}" in
-    */tests/*|*/01-core/common.sh|*/01-core/compiler-cache.sh) continue ;;
+_unpaired="" _soft=""
+while IFS=: read -r _f _n _line; do
+  case "${_f}" in */tests/*|'') continue ;; esac
+  case "$(printf '%s' "${_line}" | tr -d ' ')" in
+    *'"||return'*|*'"||exit'*|*'"||re_die'*) ;;
+    *) _soft="${_soft} ${_f#"${_SCRIPTS}/"}:${_n}" ;;
   esac
-  [ -n "${_n}" ] || continue
-  if ! _cache_env_guarded "$(sed -n "$((_n - 1))p" "${_f}")"; then
-    _unpaired="${_unpaired} ${_f}:${_n}"
-  fi
+  case "${_f}" in */01-core/common.sh|*/01-core/compiler-cache.sh) continue ;; esac
+  _cache_env_guarded "$(sed -n "$((_n - 1))p" "${_f}")" || _unpaired="${_unpaired} ${_f}:${_n}"
 done < <(grep -rn --include='*.sh' -F '$(compiler_cache_launcher' "${_SCRIPTS}" 2>/dev/null)
 t_assert_eq "${_unpaired}" "" "a site that resolves the launcher without establishing the address addresses TCP 4226"
+t_assert_eq "" "${_soft}" "a '|| true' or '|| x=\"\"' resolution compiles on uncached, the silent fallback sccache-only forbids"
 
 t_case "the toolchain stages mount the guarded launcher beside common.sh"
 _DF="${TESTS_DIR}/../../Dockerfile.toolchain"
@@ -220,22 +231,24 @@ _cache_env_unguarded() {
   done <<< "${matches}"
 }
 
-t_case "production environment calls preserve an explicit required or optional failure policy"
+t_case "every production environment call is required: sccache is mandatory, so nothing swallows its failure"
 declare _unguarded _unguarded_status
 t_capture_command _unguarded _unguarded_status _cache_env_unguarded "${_SCRIPTS}"
 t_assert_eq 0 "${_unguarded_status}"
-t_assert_eq "" "${_unguarded}" "a required call retains its raw failure; an optional call retains its fallback"
+t_assert_eq "" "${_unguarded}" "an optional (|| true) call would let a stage without sccache compile on"
 
 t_case "a canonicalized scan root keeps bare production calls observable through tests/.."
 mkdir -p "${WORK}/closure/tests" "${WORK}/closure/lib"
-printf 'compiler_cache_launcher_env || return $?\ncompiler_cache_launcher_env 2>/dev/null || true\n' > "${WORK}/closure/lib/guarded.sh"
+printf 'compiler_cache_launcher_env || return $?\ncompiler_cache_launcher_env || exit $?\n' > "${WORK}/closure/lib/guarded.sh"
 t_capture_command _unguarded _unguarded_status _cache_env_unguarded "${WORK}/closure/tests/.."
 t_assert_eq 0 "${_unguarded_status}"
 t_assert_eq '' "${_unguarded}"
-printf 'compiler_cache_launcher_env\n' > "${WORK}/closure/lib/bare.sh"
+printf 'compiler_cache_launcher_env\ncompiler_cache_launcher_env 2>/dev/null || true\n' > "${WORK}/closure/lib/bare.sh"
 t_capture_command _unguarded _unguarded_status _cache_env_unguarded "${WORK}/closure/tests/.."
 t_assert_eq 0 "${_unguarded_status}"
 t_assert_contains "${_unguarded}" 'lib/bare.sh:1:compiler_cache_launcher_env'
+t_assert_contains "${_unguarded}" 'lib/bare.sh:2:compiler_cache_launcher_env 2>/dev/null || true'
+
 t_assert_fails _cache_env_unguarded "${WORK}/missing-root"
 
 # ── media half (F3): an out-variable, not $( ). See docs/cross-build-verification.md#the-media-compile-cache-launcher
@@ -251,7 +264,7 @@ _media_launcher() {
     source '${_MEDIA_COMMON}'
     ${1}
     _got=
-    media_compiler_launcher _got
+    media_compiler_launcher _got || { printf 'rc=%s' \"\$?\"; exit 0; }
     printf '[%s]' \"\${_got}\"" 2>&1
 }
 
@@ -272,21 +285,16 @@ _out="$(_media_launcher '
 t_assert_contains "${_out}" "addr=/tmp/probe.sock" \
   "a \$( ) resolver exports into a subshell and the compiles then run without the server address"
 
-t_case "a launcher that fails yields empty, never a partial command line"
-t_assert_eq "[]" "$(_media_launcher 'compiler_cache_launcher_env() { :; }
-  compiler_cache_launcher() { return 1; }')"
+t_case "a failing resolver stops the stage (mutation); the opt-out's empty pick is empty and rc 0"
+for _pick in 'return 1:rc=1' 'return 0:[]'; do
+  t_assert_eq "${_pick#*:}" "$(_media_launcher "compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { ${_pick%%:*}; }")"
+done
 
-t_case "without 01-core the ccache fallback still answers"
+t_case "without 01-core it fails loudly; a ccache on PATH is never the answer (mutation)"
 printf '#!/bin/sh\nexit 0\n' > "${_MW}/ccache"; chmod +x "${_MW}/ccache"
-t_assert_eq "[ccache]" "$(_media_launcher "PATH='${_MW}':\${PATH}")"
-
-t_case "USE_CCACHE=0 turns the fallback off"
-t_assert_eq "[]" "$(_media_launcher "PATH='${_MW}':\${PATH}; USE_CCACHE=0")"
-
-t_case "no launcher and no ccache is empty and rc 0 — never an aborted stage"
-t_assert_eq "[]" "$(_media_launcher "PATH='${_MW}/none'")"
-t_assert_ok bash -c "set -euo pipefail; source '${_MEDIA_COMMON}'
-  PATH='${_MW}/none'; x=seed; media_compiler_launcher x; [ -z \"\${x}\" ]"
+_out="$(_media_launcher "PATH='${_MW}':\${PATH}")"
+t_assert_contains "${_out}" "needs 01-core/common.sh, the one compiler-cache resolver"
+t_assert_contains "${_out}" "rc=1"
 
 t_case "the two media scripts call the owner and keep no copy of the guard"
 for _f in "${TESTS_DIR}/../03-media/build/ffmpeg/build-ffmpeg.sh" \
