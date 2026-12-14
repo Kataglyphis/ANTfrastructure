@@ -76178,10 +76178,18 @@
  {
   "id": "sccache.pyav-path-first",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "return @{ PATH = \"$(Split-Path -Parent $shim);$env:PATH\"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }",
-  "replace": "return @{ PATH = \"$env:PATH;$(Split-Path -Parent $shim)\"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }",
+  "find": "return @{ PATH = \"$(Split-Path -Parent $shim);$(Split-Path -Parent $cl);$env:PATH\"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }",
+  "replace": "return @{ PATH = \"$(Split-Path -Parent $cl);$env:PATH;$(Split-Path -Parent $shim)\"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
   "why": "The cl.exe shim must win setuptools' PATH lookup over the real cl.exe."
+ },
+ {
+  "id": "sccache.pyav-msvc-link-dir",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "PATH = \"$(Split-Path -Parent $shim);$(Split-Path -Parent $cl);$env:PATH\"",
+  "replace": "PATH = \"$(Split-Path -Parent $shim);$env:PATH\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "MSVC's link.exe must beat Git's coreutils link.exe in setuptools' PATH lookup."
  },
  {
   "id": "sccache.pyav-sdk-env",

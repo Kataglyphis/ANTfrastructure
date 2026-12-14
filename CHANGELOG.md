@@ -21,6 +21,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The arm64 PyAV wheel links with MSVC
+
+- Arm64 run `20261214-212137` failed in the FFmpeg branch at `6. pc gate + PyAV wheel`. setuptools ran `"C:\Program Files\Git\usr\bin\link.exe" /nologo ...`, and it answered `/usr/bin/link: extra operand '/LTCG'`. Under `DISTUTILS_USE_SDK` setuptools takes `link.exe` from the first PATH hit, and the FFmpeg script puts Git's `usr\bin` ahead of MSVC. Every amd64 PyAV link in the earlier chains took MSVC's `link.exe`; the arm64 lane is the first to meet Git's.
+- The PyAV environment now puts the real `cl.exe`'s directory, which holds MSVC's `link.exe`, right after the shim. A test and a mutant, caught.
+
 ## 2026-12-14 — The rocm torch twin passes its import gate
 
 - Rocm run `20261214-192100` fit the twin in its scratch (3.5 GB free at the start, 0.4 GB after the install), built it, and imported it with the GIL off. Then the gate failed: `no module of torch-2.15.0+rocm10.2.0-cp315-cp315t-win_amd64.whl imports python315t.dll`. The gate read only `.pyd` members, and torch's `_C.pyd` is a stub with no Python import. `torch_python.dll` carries it.

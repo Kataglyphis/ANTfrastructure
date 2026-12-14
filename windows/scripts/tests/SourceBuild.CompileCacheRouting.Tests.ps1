@@ -36,6 +36,7 @@ Describe 'CON229: every named Windows compile site routes through sccache' {
             $pyavEnv = Get-PyavCompilerEnvironment -Sccache $script:FakeSccache -ShimDir $shimDir
             Assert-TestSequence -Actual $seen.Calls[0] -Expected @('C:\s\sccache.exe', 'C:\tools\cl.exe', $shimDir, 'cl.exe', 'C:\tools\clang-cl.exe')
             Assert-Equal $shimDir ($pyavEnv.PATH -split ';')[0] 'the shim wins the PATH lookup'
+            Assert-Equal 'C:\tools' ($pyavEnv.PATH -split ';')[1] 'MSVC link.exe, beside the real cl.exe, beats Git usr\bin link.exe'
             Assert-Equal '1' $pyavEnv.DISTUTILS_USE_SDK 'setuptools takes cl.exe from PATH'
             Assert-Equal '1' $pyavEnv.MSSdk
             Assert-Equal 0 @((Get-PyavCompilerEnvironment -Sccache $null -ShimDir $shimDir).Keys).Count 'no remote backend: setuptools as before'

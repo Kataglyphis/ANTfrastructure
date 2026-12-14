@@ -838,9 +838,11 @@ Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name '
 function Get-PyavCompilerEnvironment {
     param($Sccache, [Parameter(Mandatory)][string]$ShimDir)
     if (-not $Sccache) { return @{} }
-    $shim = New-SccacheCompilerShim -Sccache $Sccache.Source -Compiler (Get-Command cl.exe -ErrorAction Stop).Source -OutDir $ShimDir `
+    $cl = (Get-Command cl.exe -ErrorAction Stop).Source
+    $shim = New-SccacheCompilerShim -Sccache $Sccache.Source -Compiler $cl -OutDir $ShimDir `
         -ExeName 'cl.exe' -Builder (Get-Command clang-cl.exe -ErrorAction Stop).Source
-    return @{ PATH = "$(Split-Path -Parent $shim);$env:PATH"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }
+    # setuptools takes link.exe from PATH too, and Git's coreutils link.exe sits ahead of MSVC's on the cross lane.
+    return @{ PATH = "$(Split-Path -Parent $shim);$(Split-Path -Parent $cl);$env:PATH"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }
 }
 
 function Invoke-FfmpegPyavWheel {
