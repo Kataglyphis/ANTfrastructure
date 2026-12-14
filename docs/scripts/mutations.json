@@ -67808,22 +67808,6 @@
   "why": "a drop not written down lets the next change grow back into the gap"
  },
  {
-  "id": "doc-prose.write-never-raises",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "    rows = {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()",
-  "replace": "    rows = {key: measured[key[0]][key[1]] for key, was in census.items()",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
-  "why": "--write that raises a row turns the ratchet into a recorder"
- },
- {
-  "id": "doc-prose.stale-rows-fail",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "    stale = sorted({page for page, metric in census if page != ALL_PAGES and metric not in measured.get(page, {})})",
-  "replace": "    stale: list[str] = []",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
-  "why": "rows of a page that is gone are cover for the next page of that name"
- },
- {
   "id": "doc-prose.malformed-row-refused",
   "target": "linux/scripts/verify_doc_prose.py",
   "find": "        if len(parts) != 3 or parts[1] not in spec.metrics or not re.fullmatch(r\"\\d+(\\.\\d)?\", parts[2]):",
@@ -67878,22 +67862,6 @@
   "replace": "sum(n >= LONG_SENTENCE for n in lengths)",
   "test": "bash linux/scripts/tests/test-doc-prose.sh -k limits",
   "why": "a 30-word sentence is not over 30"
- },
- {
-  "id": "doc-prose.agents-consumer-target",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "AGENTS_TARGET = {True: 3000, False: 1500}",
-  "replace": "AGENTS_TARGET = {True: 3000, False: 1501}",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k agents",
-  "why": "a consumer AGENTS.md targets 1500 words"
- },
- {
-  "id": "doc-prose.agents-hub-target",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "AGENTS_TARGET = {True: 3000, False: 1500}",
-  "replace": "AGENTS_TARGET = {True: 3001, False: 1500}",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub",
-  "why": "the hub AGENTS.md targets 3000 words"
  },
  {
   "id": "doc-prose.agents-words-counted",
@@ -76515,6 +76483,62 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-python-types.sh",
   "why": "The suite keeps its own persistent uv cache, so a mutation run with an empty XDG cache does not re-download the quality environment."
+ },
+ {
+  "id": "cross-build.apt-libgcc-restores-pruned-indexes",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "  _cross_libgcc_indexes \"${arches[@]}\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "after a target switch the earlier arch has no index, no version is common, and the pin asks riscv64 for a version it lacks"
+ },
+ {
+  "id": "cross-build.apt-libgcc-refreshes-restored-indexes",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "    apt-get update -qq || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "a restored source without an update leaves apt blind to that arch's versions"
+ },
+ {
+  "id": "cross-build.apt-libgcc-skips-update-with-every-source",
+  "target": "linux/scripts/01-core/cross-apt.sh",
+  "find": "    if [ -f \"$(cross_apt_sources_file_for_arch \"${arch}\")\" ]; then continue; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "an apt update on every pin costs a full index fetch per target install"
+ },
+ {
+  "id": "doc-prose.write-never-raises",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    rows = {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()",
+  "replace": "    rows = {key: measured[key[0]][key[1]] for key, was in census.items()",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
+  "why": "--write that raises a row turns the ratchet into a recorder"
+ },
+ {
+  "id": "doc-prose.stale-rows-fail",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    stale = sorted({page for page, metric in census if page != ALL_PAGES and metric not in measured.get(page, {})})",
+  "replace": "    stale: list[str] = []",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
+  "why": "rows of a page that is gone are cover for the next page of that name"
+ },
+ {
+  "id": "doc-prose.agents-consumer-target",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "AGENTS_TARGET = {True: 3000, False: 1500}",
+  "replace": "AGENTS_TARGET = {True: 3000, False: 1501}",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k agents",
+  "why": "a consumer AGENTS.md targets 1500 words"
+ },
+ {
+  "id": "doc-prose.agents-hub-target",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "AGENTS_TARGET = {True: 3000, False: 1500}",
+  "replace": "AGENTS_TARGET = {True: 3001, False: 1500}",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub",
+  "why": "the hub AGENTS.md targets 3000 words"
  },
  {
   "id": "doc-prose.page-words-counted",

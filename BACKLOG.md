@@ -3093,7 +3093,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       the ceiling, with their words when the ceiling went on:
       `docs/shared-script-libraries.md` 27556, `docs/linux-accelerator-images.md` 26053,
       `docs/cross-build-verification.md` 23125, `docs/build-cache-tiers.md` 21763,
-      `docs/consumer-image-contract.md` 20712, `docs/linux-cross-failures.md` 19524, `docs/linux-cross-builds.md`
+      `docs/consumer-image-contract.md` 20712, `docs/linux-cross-failures.md` 19556, `docs/linux-cross-builds.md`
       18541, `docs/windows-cross-builds.md` 18441, `docs/geniex-local-ai-setup.md` 18256, `docs/windows-rocm.md`
       16735, `docs/windows-build-lanes.md` 15676, `docs/windows-failures.md` 15017, `docs/local-proof-workflows.md`
       13568, `docs/windows-build-invariants.md` 13530, `docs/windows-build-resources.md` 12259,
@@ -3109,8 +3109,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       5722, `docs/cpp-and-python-tooling.md` 5524, `docs/readme-and-docs-gates.md` 5307, `docs/other-failures.md`
       5240, `docs/windows-container-build-performance.md` 5227, `linux/ansible/README.md` 5034,
       `docs/gpu-artifact-receipts.md` 4774, `.github/actions/README.md` 4751, `docs/gate-reports.md` 4461,
-      `docs/hailo-support.md` 4259, `docs/vulkan-foreign-arch-sdk.md` 4058, `docs/ftp-deploys.md` 3912,
-      `docs/rancher-desktop-linux-containers.md` 3867, `docs/overview.md` 3714,
+      `docs/hailo-support.md` 4259, `docs/vulkan-foreign-arch-sdk.md` 4058, `docs/rancher-desktop-linux-containers.md` 4041,
+      `docs/ftp-deploys.md` 3912, `docs/overview.md` 3714,
       `docs/build-parallelism-memory-tuning.md` 3694, `docs/duplication-and-knob-contracts.md` 3670,
       `docs/image-acceptance.md` 3658, `docs/windows-agentic-loop.md` 3555, `docs/language-ai.md` 3406,
       `linux/sccache-s3/README.md` 3347, `linux/monitoring/README.md` 3233, `linux/llm-stack/README.md` 3139,
