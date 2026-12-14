@@ -2,26 +2,91 @@
 
 **Owner rule for every repository of the family (2026-10-15).** It replaces the
 2026-09-24 rule that every platform lane runs on every push. Which repository follows it
-today: [`ci-build-triggers.md`](ci-build-triggers.md).
+today: [`ci-build-triggers.md`](ci-build-triggers.md). A repository moves to the nightly
+model below in its own change; until then its Linux x64 lane runs on every push and PR.
 
 ## The rule
 
 1. **`develop` is the default branch.** All work is committed there.
-2. **Every push to `develop` runs the Linux x64 lane** (`linux-x64.yml`: the lint
-   gates, the build, the tests, the docs), and so does every pull request. No other
-   platform lane starts on its own. Path-filtered helpers such as
-   `submodule-pins.yml` keep their filters.
-3. **Every other lane runs on request.** Linux arm64, Windows x64 and arm64,
+2. **A pull request into `develop`, and the push that merges it, run the cheap gates
+   only.** These are the lint gates, the PowerShell and Python static checks, the security
+   audit, the Renovate entry point and the path-filtered `submodule-pins.yml`. No build and
+   no test suite starts. Verify the change locally before the merge
+   ([below](#before-merging-into-develop-verify-locally)).
+3. **`develop` gets its full Linux round nightly, and only when it moved.** `nightly.yml`
+   runs the Linux x64 lane, the mutation gates and the docs, and the Windows x64 lane in the
+   C++ consumers. It ends in the `Nightly verdict` check ([Nightly](#nightly)).
+4. **Every other lane runs on request.** Linux arm64, Windows x64 and arm64,
    Android, web and whatever else a repository builds run when a commit message
    asks for them with `[ci <lane>]`, or when someone starts them by hand.
-4. **`main` is the release branch.** It moves only by a fast-forward to a
-   `develop` commit whose **full round**, every lane, is green.
-5. **Every push to `main` makes a release, if every lane is green.** `release.yml`
+5. **`main` is the release branch.** It moves only by a fast-forward to a `develop`
+   commit with a green `Nightly verdict`. A ruleset on `main` requires that check, with no
+   bypass ([The `main` ruleset](#the-main-ruleset)).
+6. **Every push to `main` makes a release, if every lane is green.** `release.yml`
    runs all lanes once more on that commit and publishes `v<version>` only if all pass.
 
 Every lane workflow has `workflow_dispatch`, and the hub's Linux x64 and Windows x64 quality
 workflows expose manual dispatch. Every push to `main` runs every lane again and releases
 `v<version>` only when all are green.
+
+## Before merging into `develop`: verify locally
+
+A merge into `develop` no longer starts a build, so the pull request's author runs the lane
+before the merge. Run it in the family's CI image, the way the lane does:
+
+- The Linux lane: the repository's container build and test script through
+  `linux/scripts/run-in-ci-image.sh`, or the consumer's `run-in-container.sh`.
+- The lint gates: `bash linux/scripts/run-lint-gates.sh "$PWD"`, in the same image.
+- A Windows-sensitive change in a C++ consumer: its Stevedore container build on an x64
+  Windows host.
+- A change the dev host cannot build, such as x64-only code on an arm64 host:
+  `gh workflow run linux-x64.yml --ref <branch>` before the merge.
+
+## Nightly
+
+`nightly.yml` runs on a schedule and on dispatch. Its first job calls the hub's
+[`nightly-gate.yml`](../.github/workflows/nightly-gate.yml), which decides whether the lanes
+run. `linux/scripts/nightly-changed.sh` lists the earlier completed runs of the same
+workflow file on `develop`, through the Actions API:
+
+- This run and every `cancelled` run are left out.
+- `run` is `true` when there is no earlier run, when `force` is set, when the ref is not
+  `develop`, or when the newest earlier run graded another commit.
+- `run` is `false` when the newest earlier run graded this commit. Its conclusion goes out
+  as `previous-conclusion`, its commit as `previous-sha`.
+- A failed API read fails the job. A gate that cannot read the history never skips the
+  lanes.
+
+The API needs no state of its own: no cache to evict and no marker file. A dispatch or a
+rerun of the same commit counts like a scheduled run.
+
+The last job is `Nightly verdict`. It runs with `if: always()`, needs the gate and every
+lane, and calls the hub's [`nightly-verdict`](../.github/actions/README.md#nightly-verdict)
+action. The action fails when the gate or a lane failed or was cancelled. A lane that its
+own `if:` left out passes, but a moved `develop` with every lane skipped is red. When develop did not move, the action copies the earlier
+conclusion, so a red night stays red until a new commit or a forced run.
+
+- `gh workflow run nightly.yml --ref develop -f force=true` grades the head at once, for
+  example a release candidate.
+- `build-docs.yml` and `docs-pages.yml` publish a scheduled run only with
+  `publish-on-schedule: true`. In the nightly run the docs job `needs:` the lanes instead
+  of `await-green`.
+- `compiler-cache-save` with `enabled: auto` and the Windows container lane save their
+  compiler caches on a scheduled run of the default branch too, so caches stay warm
+  without develop pushes.
+- Stagger the cron minute per repository, on an odd minute, so the nightly runs do not
+  queue for the same runners.
+
+## The `main` ruleset
+
+A ruleset on `main` lists `Nightly verdict` as a required status check, with no pull
+request requirement and no bypass. A required check also holds against a direct push, so
+`git push origin <sha>:main` succeeds only for a commit with a green `Nightly verdict`.
+
+- Require only `Nightly verdict`. A check name from a called workflow carries the calling
+  job's name as a prefix, and a skipped job counts as passed. The verdict job is never
+  skipped.
+- Add the ruleset after the repository's first nightly run, so the check name exists.
 
 ## Asking for a lane in a commit message
 
@@ -81,7 +146,9 @@ tells it in that turn to push; it then checks step 2 itself and pushes exactly t
    manifest and turn the CHANGELOG's `## Unreleased` into `## <version> — <date>`,
    with a new empty `## Unreleased` above it. Put `[ci all]` in that commit's message.
 2. **Wait for the full round on that commit.** Every run must be green, and the
-   `on-request.yml` run must have run every lane rather than skipped one:
+   `on-request.yml` run must have run every lane rather than skipped one. In a repository
+   with the nightly model, the commit also needs a green `Nightly verdict`; a forced nightly
+   dispatch gives it one:
 
    ```bash
    sha=$(git rev-parse develop)
@@ -249,7 +316,9 @@ jobs:
 
 | File | Triggers |
 | --- | --- |
-| `linux-x64.yml` | `push` to `develop`, `pull_request`, `workflow_dispatch`, `workflow_call` |
+| `linux-x64.yml` | `workflow_dispatch` and `workflow_call` under the nightly model; before it, also `push` to `develop` and `pull_request` |
+| `nightly.yml` | `schedule` and `workflow_dispatch` (input `force`): the gate, the nightly lanes, `Nightly verdict` ([template](adopting-in-a-new-project.md#the-nightly-workflow)) |
+| the cheap gates (`lint-gates.yml`, `security-audit.yml`, …) | `pull_request` and `push` to `develop` and `main` |
 | every other lane (`linux-arm64.yml`, `windows-x64.yml`, …) | `workflow_dispatch` and `workflow_call` only |
 | `on-request.yml` | `push` to `develop` and `workflow_dispatch` (input `lanes`): one job reads the tokens, one job per lane calls it |
 | `release.yml` | `push` to `main` and `workflow_dispatch`: the version check (on `main` only, so a dispatch elsewhere releases nothing), one job per lane, the release job; both calls of [`release-publish.yml`](#the-reusable-release-workflow) |
@@ -304,7 +373,7 @@ A calling job looks the same in both:
 
 ## Why this shape
 
-- **Linux x64 on every push, the rest on request.** Every push used to start every
+- **The Linux x64 lane first, the rest on request.** Every push used to start every
   lane, the Windows ones near an hour each, and the newest push cancelled the round
   in flight. On 2026-10-12 that cancelled 77 of OmniAccelerANT's 142 push runs. The
   Linux x64 lane catches most breakage, and the platform lanes run when a change is
@@ -317,9 +386,13 @@ A calling job looks the same in both:
   tagged commit in the same run, and "all green" holds by construction (`needs:`).
   The price is one more full round per release, on runners that are free for public
   repositories.
-- **No branch ruleset with required checks.** GitHub counts a job skipped by its `if:`
-  as passed for a required check, so a commit whose full round nobody asked for would
-  pass it.
+- **One required check, `Nightly verdict`, and only on `main`.** GitHub counts a job
+  skipped by its `if:` as passed for a required check, so a lane's own check could pass
+  a commit nobody built. The verdict job always runs and copies a red earlier verdict.
+- **The full round runs nightly, not per merge.** A per-merge build costs a full Linux
+  round for every pull request and every merge. A nightly run costs one round a day,
+  and none on a day `develop` did not move. A break shows up to a day later, and the run
+  summary names the range of commits since the last nightly run.
 - **The release workflow does not move `main` itself.** `GITHUB_TOKEN` cannot be given
   the `workflows` permission, and GitHub refuses its pushes that bring in changes under
   `.github/workflows/`, which nearly every release has.
