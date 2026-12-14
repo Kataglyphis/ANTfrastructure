@@ -1,0 +1,25 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "c"},
+    {"name": "c2"}
+  ],
+  "buildPresets": [
+    {"name": "b", "configurePreset": "c"},
+    {"name": "b2", "configurePreset": "c2"},
+    {"name": "bad", "inherits": "nope", "configurePreset": "c"}
+  ],
+  "testPresets": [
+    {"name": "t", "configurePreset": "c"}
+  ],
+  "workflowPresets": [
+    {"name": "ok", "steps": [{"type": "configure", "name": "c"}, {"type": "build", "name": "b"}, {"type": "test", "name": "t"}]},
+    {"name": "empty", "steps": []},
+    {"name": "typo", "steps": [{"type": "configure", "name": "c"}, {"type": "install", "name": "b"}]},
+    {"name": "late", "steps": [{"type": "build", "name": "b"}]},
+    {"name": "twice", "steps": [{"type": "configure", "name": "c"}, {"type": "configure", "name": "c2"}]},
+    {"name": "gone", "steps": [{"type": "configure", "name": "c"}, {"type": "build", "name": "nope"}]},
+    {"name": "other", "steps": [{"type": "configure", "name": "c"}, {"type": "build", "name": "b2"}]},
+    {"name": "broken", "steps": [{"type": "configure", "name": "c"}, {"type": "build", "name": "bad"}]}
+  ]
+}

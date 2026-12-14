@@ -117,14 +117,6 @@
       "note": "Beamer theme; consumes shared quality reports and tooling as a submodule."
     },
     {
-      "name": "flutter-permission-handler",
-      "clone_url": "https://github.com/Kataglyphis/flutter-permission-handler.git",
-      "ref": "main",
-      "self": false,
-      "confirmed": true,
-      "note": "Flutter plugin fork; consumes shared quality reports and tooling as a submodule."
-    },
-    {
       "name": "hcsshim",
       "clone_url": "https://github.com/Kataglyphis/hcsshim.git",
       "ref": "main",
@@ -171,6 +163,30 @@
       "self": false,
       "confirmed": true,
       "note": "Python annotation app; consumes shared quality reports and tooling as a submodule."
+    },
+    {
+      "name": "onnxruntime",
+      "clone_url": "https://github.com/Kataglyphis/onnxruntime.git",
+      "ref": "main",
+      "self": false,
+      "confirmed": true,
+      "note": "Source mirror of microsoft/onnxruntime; the hub's onnxruntime build falls back to it."
+    },
+    {
+      "name": "onnxruntime-extensions",
+      "clone_url": "https://github.com/Kataglyphis/onnxruntime-extensions.git",
+      "ref": "main",
+      "self": false,
+      "confirmed": true,
+      "note": "Source mirror of microsoft/onnxruntime-extensions; the hub's onnxruntime build falls back to it."
+    },
+    {
+      "name": "onnxruntime-genai",
+      "clone_url": "https://github.com/Kataglyphis/onnxruntime-genai.git",
+      "ref": "main",
+      "self": false,
+      "confirmed": true,
+      "note": "Source mirror of microsoft/onnxruntime-genai; the hub's onnxruntime build falls back to it."
     }
   ],
   "unconfirmed": [],
@@ -276,6 +292,12 @@
       "needle": "path",
       "alias": "cmake-include",
       "why": "CMake modules. A consumer puts the hub's cmake/ on CMAKE_MODULE_PATH and then writes include(Sanitizers), so the path alone would report every one of them dead."
+    },
+    {
+      "kind": "cmake-presets",
+      "glob": "cmake/presets/*.json",
+      "needle": "path",
+      "why": "Hidden base presets. A C++ consumer's CMakePresets.json names the file by its hub path in include, so the path is the call."
     }
   ]
 }

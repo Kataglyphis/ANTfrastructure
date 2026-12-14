@@ -50,6 +50,7 @@ Describe 'Invoke-Tests coverage gate' {
             'WindowsMsix.Signing.Tests.ps1=WindowsMsix.Signing.psm1:80'
             'WindowsContainerImage.Bootstrap.Coverage.Tests.ps1=WindowsContainerImage.Bootstrap.psm1:100'
             'WindowsVulkanValidation.Common.Tests.ps1=WindowsVulkanValidation.Common.psm1:80'
+            'WindowsCMakePresets.Common.Tests.ps1=WindowsCMakePresets.Common.psm1:95'
         ) | Sort-Object
         $targets = Get-CoverageTargets
         $actual = @($targets.Keys | ForEach-Object { "$_=$($targets[$_].Module):$($targets[$_].MinimumPercent)" } | Sort-Object)
@@ -64,6 +65,7 @@ Describe 'Invoke-Tests coverage gate' {
             @{ Suite = 'WindowsMsix.Signing.Tests.ps1'; Module = 'WindowsMsix.Signing.psm1'; Floor = 80 }
             @{ Suite = 'WindowsContainerImage.Bootstrap.Coverage.Tests.ps1'; Module = 'WindowsContainerImage.Bootstrap.psm1'; Floor = 100 }
             @{ Suite = 'WindowsVulkanValidation.Common.Tests.ps1'; Module = 'WindowsVulkanValidation.Common.psm1'; Floor = 80 }
+            @{ Suite = 'WindowsCMakePresets.Common.Tests.ps1'; Module = 'WindowsCMakePresets.Common.psm1'; Floor = 95 }
         )) {
             $row = "'$($target.Suite)' = @{ Module = '$($target.Module)'; MinimumPercent = $($target.Floor) }"
             Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/tests/Invoke-Tests.ps1' `

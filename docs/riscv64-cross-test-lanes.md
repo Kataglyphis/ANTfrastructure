@@ -36,7 +36,7 @@ library:
 antfrastructure_source linux/scripts/lib/riscv64-cross.sh
 riscv64_cross_env
 cargo test --workspace --locked --target riscv64gc-unknown-linux-gnu   # or:
-cmake --preset <one whose toolchainFile is $env{RISCV64_CMAKE_TOOLCHAIN_FILE}> && cmake --build ... && ctest
+cmake --preset <one inheriting kataglyphis-linux-riscv64-cross> && cmake --build ... && ctest
 ```
 
 A **Python** consumer skips the sysroot and the script: `python-ci-linux.yml`'s

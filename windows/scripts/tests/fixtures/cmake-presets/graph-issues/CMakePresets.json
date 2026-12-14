@@ -1,0 +1,17 @@
+{
+  "version": 10,
+  "include": ["a.json", "b.json"],
+  "configurePresets": [
+    {"name": "one", "hidden": true, "cacheVariables": {"K": "1"}},
+    {"name": "two", "hidden": true, "cacheVariables": {"K": "2"}},
+    {"name": "also-one", "hidden": true, "cacheVariables": {"K": "1"}},
+    {"name": "conflict", "inherits": ["one", "two"]},
+    {"name": "agree", "inherits": ["one", "also-one"]},
+    {"name": "settled", "inherits": ["one", "two"], "cacheVariables": {"K": "3"}},
+    {"name": "h", "hidden": true}
+  ],
+  "buildPresets": [
+    {"name": "to-hidden", "configurePreset": "h"},
+    {"name": "fine", "configurePreset": "agree"}
+  ]
+}
