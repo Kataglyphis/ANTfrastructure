@@ -79729,5 +79729,61 @@
   "replace": "            & {\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-mutation.json",
   "why": "a fresh scikit-build tree configures again and takes MSVC's cl."
+ },
+ {
+  "id": "cross-wheel.lld-gate",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        if ($LldLinked) { Assert-LldLinkedModule",
+  "replace": "        if ($false) { Assert-LldLinkedModule",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "a wheel setuptools linked with link.exe would pass."
+ },
+ {
+  "id": "cross-wheel.lld-gate-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    Assert-WheelTargetArch -WheelPath $wheel.FullName -LldLinked\n",
+  "replace": "    Assert-WheelTargetArch -WheelPath $wheel.FullName\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "every cross wheel must prove lld-link."
+ },
+ {
+  "id": "sdist-shim.target",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "$(if ($Target) { \"--target=$Target \" })",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
+  "why": "clang-cl without the target builds host objects for an arm64 wheel."
+ },
+ {
+  "id": "cross-ft.clang-shim",
+  "target": "windows/scripts/python/New-CrossFreeThreadedWheel.ps1",
+  "find": "    $null = Enable-ClangClCrossShim -WorkDir $work\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "setuptools then compiles with VS's cl and links with link.exe."
+ },
+ {
+  "id": "arm64-stage.clang-shim",
+  "target": "windows/scripts/python/New-Arm64PythonTestStage.ps1",
+  "find": "    $null = Enable-ClangClCrossShim -WorkDir $work\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonArm64Stage.Tests.ps1 -ResultFile logs/test-results/arm64-stage-mutation.json",
+  "why": "setuptools then compiles with VS's cl and links with link.exe."
+ },
+ {
+  "id": "target-sdist.clang-shim",
+  "target": "windows/scripts/build/Build-TargetSdistWheel.ps1",
+  "find": "$null = Enable-ClangClCrossShim -WorkDir $work -LlvmBin $LlvmBin\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.TargetSdistWheel.Tests.ps1 -ResultFile logs/test-results/target-sdist-mutation.json",
+  "why": "setuptools then compiles psutil with VS's cl."
+ },
+ {
+  "id": "sdist-shim.cross-needs-lib",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "    if (-not $env:LIB) { throw 'the cross clang-cl shim",
+  "replace": "    if ($false) { throw 'the cross clang-cl shim",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
+  "why": "without VsDevCmd's target LIB lld-link links the host's libraries or none."
  }
 ]

@@ -1568,7 +1568,7 @@ function Test-PythonExtensionHostTag {
 
 function Assert-WheelTargetArch {
     # A wheel tagged for the wrong platform installs fine and then fails at import.
-    param([Parameter(Mandatory)][string]$WheelPath)
+    param([Parameter(Mandatory)][string]$WheelPath, [switch]$LldLinked)
     $wantTag = Get-PythonWheelTag
     $wantMachine = Get-PeMachineType
     $name = Split-Path $WheelPath -Leaf
@@ -1592,6 +1592,7 @@ function Assert-WheelTargetArch {
                 throw ('wheel {0}: member {1} is machine 0x{2:X4}, expected 0x{3:X4} -- a host-arch binary inside a {4} wheel' -f $name, $f.Name, $m, $wantMachine, $wantTag)
             }
         }
+        if ($LldLinked) { Assert-LldLinkedModule -BuildDir $tmp -Label "wheel $name" -Include '*.pyd', '*.dll', '*.exe' }
         # Names, not just a count: consumers need to know what the wheel embeds.
         $names = @($pe | ForEach-Object { $_.FullName.Substring($tmp.Length).TrimStart('\', '/') } | Sort-Object)
         Write-Host ('Wheel arch check OK: {0} -- {1} native member(s), all 0x{2:X4}: {3}' -f $name, $pe.Count, $wantMachine, (($names | Select-Object -First 60) -join ', ') + $(if ($names.Count -gt 60) { ", ... (+$($names.Count - 60))" } else { '' }))
@@ -1748,7 +1749,8 @@ function Invoke-CrossWheelBuild {
     $findings = @(if ($AbiTag.EndsWith('t')) { Get-FreeThreadedWheelFinding -Path $wheel.FullName -PlatformTag $tag }) +
         @(Get-FreeThreadedWheelImportFinding -Path $wheel.FullName -AbiTag $AbiTag)
     if ($findings.Count -gt 0) { throw "$($wheel.Name) fails the $AbiTag gates:`n  $($findings -join "`n  ")" }
-    Assert-WheelTargetArch -WheelPath $wheel.FullName
+    # setuptools links with MSVC's link.exe unless the caller put Enable-ClangClSdistShim's link first on PATH.
+    Assert-WheelTargetArch -WheelPath $wheel.FullName -LldLinked
     return $wheel
 }
 

@@ -30,13 +30,32 @@ Describe 'the arm64 cross lane''s free-threaded wheel (CON75)' {
         Assert-Match 'uv build --wheel --no-build-isolation --python \$Python' $script:crossText 'the pinned venv runs the backend'
     }
 
+    It 'builds through the clang-cl shim, told the target (mutation)' {
+        Assert-TestTextOrder -Text $script:buildText -Order @('Enter-VsDevCmdEnvironment -Arch $arch', '$null = Enable-ClangClCrossShim -WorkDir $work', 'Invoke-CrossWheelBuild -Python')
+    }
+
+    It 'fails a wheel member MSVC''s linker wrote, only when asked to (mutation)' {
+        Invoke-InTestDir { param($d)
+            foreach ($rich in $false, $true) {
+                $tree = Join-Path $d "tree-$rich"
+                New-TestStubPeFile -Path (Join-Path $tree "pkg\m.cp315-$(Get-PythonWheelTag).pyd") -Rich:$rich -Machine (Get-PeMachineType)
+                $wheel = Join-Path $d "w$([int]$rich)\pkg-1-cp315-cp315-$(Get-PythonWheelTag).whl"
+                $null = New-Item -ItemType Directory -Force (Split-Path $wheel)
+                [IO.Compression.ZipFile]::CreateFromDirectory($tree, $wheel)
+                Assert-WheelTargetArch -WheelPath $wheel 6>$null
+                if ($rich) { Assert-Throws { Assert-WheelTargetArch -WheelPath $wheel -LldLinked 6>$null } -MessagePattern "MSVC's linker built m\.cp315" }
+                else { Assert-WheelTargetArch -WheelPath $wheel -LldLinked 6>$null }
+            }
+        }
+    }
+
     It 'gates the wheel before it packs the kit' {
         $build = $script:buildText.IndexOf('Invoke-CrossWheelBuild -Python')
         $pack = $script:buildText.IndexOf("Copy-Item -LiteralPath `$wheel.FullName -Destination `$OutDir")
         Assert-True ($build -gt 0 -and $pack -gt $build) 'nothing ungated reaches the device'
         Assert-Match 'Get-FreeThreadedWheelFinding -Path \$wheel\.FullName -PlatformTag \$tag' $script:crossText 'the tags'
         Assert-Match 'Get-FreeThreadedWheelImportFinding -Path \$wheel\.FullName -AbiTag \$AbiTag' $script:crossText 'the python3XYt.dll imports'
-        Assert-Match 'Assert-WheelTargetArch -WheelPath \$wheel\.FullName' $script:crossText 'every PE member the target''s'
+        Assert-Match 'Assert-WheelTargetArch -WheelPath \$wheel\.FullName -LldLinked' $script:crossText 'every PE member the target''s, and linked by lld-link'
         foreach ($file in 'free-threaded-wheel.py', 'WindowsPythonWheel.Common.psm1', 'Test-FreeThreadedWheel.ps1') {
             Assert-True $script:buildText.Contains($file) "the kit carries $file"
         }

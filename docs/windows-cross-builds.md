@@ -1421,6 +1421,7 @@ A build system that is not told otherwise picks MSVC's tool, so each one is told
 | FFmpeg import libraries `makedef` left out | `lib.exe /def` | `llvm-lib /def`, with a `LIBRARY` line, since llvm-lib has no `/name` | `SourceBuild.ClangToolchainRouting.Tests.ps1` |
 | vcpkg (zlib, both triplets) | `cl.exe`, `link.exe`, `lib.exe`, `rc.exe` | overlay triplets of the stock names from `Install-Vcpkg.ps1` | `Build.VcpkgClangTriplet.Tests.ps1` |
 | scikit-build-core (tvm-ffi, a fresh TVM wheel tree) | `cl.exe`, which Ninja finds first | `CC`/`CXX=clang-cl`; CMake then takes lld-link and llvm-lib | `SourceBuild.TvmFfiVersion.Tests.ps1` |
+| cross wheels (`Invoke-CrossWheelBuild`: consumer stages, the free-threaded twin, target sdists) | `cl.exe`, `link.exe` from VsDevCmd | `Enable-ClangClCrossShim`, which names the target; the wheel fails with a Rich header | `PythonWheel.CrossFreeThreaded.Tests.ps1` |
 | clang-cl linking on its own (launcher, smoke probes) | `link.exe` | `CLANG_DEFAULT_LINKER=lld` in the patched LLVM | `Build.LlvmFromSource.Tests.ps1` |
 
 lld-link writes no Rich header and MSVC's `link.exe` always does, so `Assert-LldLinkedModule` fails a

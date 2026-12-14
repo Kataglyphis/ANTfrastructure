@@ -73,7 +73,7 @@ Describe 'Get-ClangClSdistVsLib' {
 
 Describe 'Enable-ClangClSdistShim' {
 
-    It 'puts clang-cl, lld-link and llvm-lib first on PATH as cl, link and lib, and returns what it changed' {
+    It 'puts clang-cl, lld-link and llvm-lib first on PATH as cl, link and lib, and returns what it changed (mutation)' {
         Invoke-InTestDir { param($d)
             $llvm = New-FakeLlvm $d
             $resource = Get-Item -LiteralPath (Join-Path $d 'llvm\lib\clang\23')
@@ -95,6 +95,23 @@ Describe 'Enable-ClangClSdistShim' {
                 Assert-Null $env:DISTUTILS_USE_SDK 'an unset switch is unset again'
                 Assert-Equal '/DKEPT' $env:CL 'CL comes back'
                 Assert-False (Test-Path -LiteralPath $shim) 'the shim is gone'
+                $previous = Enable-ClangClSdistShim -ShimDir $shim -LlvmBin $llvm -Target aarch64-pc-windows-msvc
+                Assert-Match '^--target=aarch64-pc-windows-msvc /clang:-fcommon ' $env:CL 'a cross lane''s target leads CL, since setuptools passes clang-cl none'
+                Disable-ClangClSdistShim -Previous $previous -ShimDir $shim
+            }
+        }
+    }
+
+    It 'gives the cross shim the target and refuses it outside a VsDevCmd environment (mutation)' {
+        Invoke-InTestDir { param($d)
+            $llvm = New-FakeLlvm $d
+            Invoke-WithEnv @{ DISTUTILS_USE_SDK = $null; MSSdk = $null; PATH = $env:PATH; CL = $null; LIB = $null } {
+                Assert-Throws { Enable-ClangClCrossShim -WorkDir $d -LlvmBin $llvm } -MessagePattern 'needs the LIB of a VsDevCmd environment'
+                $env:LIB = 'C:\fixture\lib'
+                $previous = Enable-ClangClCrossShim -WorkDir $d -LlvmBin $llvm
+                Assert-Match "^--target=$([regex]::Escape((Get-WindowsTargetArchInfo).ClangTriple)) " $env:CL 'the target leads CL'
+                Assert-True (Test-Path -LiteralPath (Join-Path $d 'clang-cl-shim\cl.exe')) 'the shim sits in the work dir'
+                Disable-ClangClSdistShim -Previous $previous -ShimDir (Join-Path $d 'clang-cl-shim')
             }
         }
     }
