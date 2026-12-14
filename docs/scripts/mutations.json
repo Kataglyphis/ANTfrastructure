@@ -76693,6 +76693,102 @@
   "why": "a broken reclaim must be visible, not swallowed by the preflight that follows"
  },
  {
+  "id": "lib.lavapipe-loader-only-skips-mesa",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "    if (-not $LoaderOnly) {\n",
+  "replace": "    if ($true) {\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json",
+  "why": "a loader-only install that still fetches Mesa needs 7-Zip and unpacks an ICD nobody asked for"
+ },
+ {
+  "id": "lib.lavapipe-loader-only-needs-no-icd",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "    $requiredFiles = if ($LoaderOnly) { $RequiredFile } else { @($assets.IcdName) + $RequiredFile }\n",
+  "replace": "    $requiredFiles = @($assets.IcdName) + $RequiredFile\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json",
+  "why": "a loader-only install unpacks no Mesa, so demanding the ICD fails every such install"
+ },
+ {
+  "id": "lib.lavapipe-loader-only-names-no-icd",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "    if ($LoaderOnly) { return @{ MesaVersion = ''; VulkanVersion = $pins.VulkanVersion; IcdName = '' } }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json",
+  "why": "a loader-only caller must not get the name of an ICD that was never unpacked"
+ },
+ {
+  "id": "host.lavapipe-loader-only-forwarded",
+  "target": "windows/scripts/host/Install-LavapipeHost.ps1",
+  "find": " -LoaderOnly:$LoaderOnly\n",
+  "replace": "\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.HostLoaderOnly.Tests.ps1 -ResultFile logs/code-quality/lavapipe-host-loader-only-mutation.json",
+  "why": "without the forward the host fetches Mesa and registers lavapipe on a runner that asked for the loader alone"
+ },
+ {
+  "id": "host.lavapipe-loader-only-returns-early",
+  "target": "windows/scripts/host/Install-LavapipeHost.ps1",
+  "find": "    return @{ Icd = ''; LoaderDir = $lavapipeDir; VulkanInfo = $vulkanInfo }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.HostLoaderOnly.Tests.ps1 -ResultFile logs/code-quality/lavapipe-host-loader-only-mutation.json",
+  "why": "falling through sets VK_DRIVER_FILES and registers an ICD path the loader-only install never wrote"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-defaults-off",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "          it: Vulkan still finds no device.\n        required: false\n        type: boolean\n        default: false\n",
+  "replace": "          it: Vulkan still finds no device.\n        required: false\n        type: boolean\n        default: true\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "on by default, every arm64 caller downloads the loader, and a product that must bring its own vulkan-1.dll passes on the runner's copy"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-loader-only",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": " -Arch arm64 -LoaderOnly\n",
+  "replace": " -Arch arm64\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the full install registers lavapipe on the elevated runner, so test-command would find a device the caller never opted into"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-on-path",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "          Add-Content -LiteralPath $env:GITHUB_PATH -Value $loader.LoaderDir\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the loader lands in RUNNER_TEMP, and only GITHUB_PATH lets the later steps' binaries find vulkan-1.dll"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-pins-checked-out",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "            linux/scripts/01-core\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the installer reads its pins from the hub's versions.env, so a sparse checkout without it throws before the download"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-install-gated",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "      - name: Install the Vulkan loader\n        if: ${{ inputs.vulkan-loader }}\n",
+  "replace": "      - name: Install the Vulkan loader\n        if: ${{ true }}\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "an ungated install puts the loader on PATH for every arm64 caller, so a product that must bring its own vulkan-1.dll passes on the runner's copy"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-checkout-gated",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "      - name: Get the Vulkan loader installer from the hub\n        if: ${{ inputs.vulkan-loader }}\n",
+  "replace": "      - name: Get the Vulkan loader installer from the hub\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "an ungated checkout clones the hub into every arm64 run job that never asked for the loader"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-modules-checked-out",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "            windows/scripts/modules\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the host installer imports the shared modules, so a sparse checkout without them fails before the download"
+ },
+ {
   "id": "python.cross-apt-index-decides-the-update",
   "target": "linux/scripts/02-toolchain/python/build_python.sh",
   "find": "  if _python_cross_has_apt_index \"${target_arch}\"; then return 0; fi\n",

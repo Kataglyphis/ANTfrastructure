@@ -24,6 +24,7 @@ function Expand-VulkanRuntimeComponents {
     param($ZipPath, $Destination, $BinPrefix, $BinNames)
     $State.Calls.Add(@{ Kind = 'loader-expand'; Path = $ZipPath; Destination = $Destination; Prefix = $BinPrefix; Names = $BinNames })
     if ($State.Failure -eq 'loader-expand') { throw 'fixture loader-expand failed' }
+    New-Item -ItemType Directory -Path $Destination -Force | Out-Null
     foreach ($file in $BinNames) { Set-Content -LiteralPath (Join-Path $Destination $file) -Value x -Encoding ASCII }
 }
 '@
@@ -36,12 +37,17 @@ function Expand-VulkanRuntimeComponents {
     else { Invoke-WithFunctionModule @module -Body $Body }
 }
 
+# VULKAN_VERSION differs from VULKAN_RT_WINDOWS_VERSION, so a loader URL built from the wrong pin shows.
+function Get-LavapipeTestPinLookup {
+    $pins = @{ LAVAPIPE_VERSION = '2.3.4'; VULKAN_VERSION = '9.9.9.9'; VULKAN_RT_WINDOWS_VERSION = '1.2.3.4'; LAVAPIPE_WINDOWS_X64_SHA256 = ('a' * 64)
+        LAVAPIPE_WINDOWS_ARM64_SHA256 = ('b' * 64); VULKAN_RT_WINDOWS_ZIP_SHA256 = ('c' * 64); VULKAN_RT_WINDOWS_ARM64_ZIP_SHA256 = ('d' * 64) }
+    return { param($name) $pins[$name] }.GetNewClosure()
+}
+
 function Assert-LavapipeAcquisition {
     param($State)
     Invoke-InTestDir -Files @{ 'archives [pins]/.keep' = '' } -Body { param($dir)
-        $pins = @{ LAVAPIPE_VERSION = '2.3.4'; VULKAN_VERSION = '9.9.9.9'; VULKAN_RT_WINDOWS_VERSION = '1.2.3.4'; LAVAPIPE_WINDOWS_X64_SHA256 = ('a' * 64)
-            LAVAPIPE_WINDOWS_ARM64_SHA256 = ('b' * 64); VULKAN_RT_WINDOWS_ZIP_SHA256 = ('c' * 64); VULKAN_RT_WINDOWS_ARM64_ZIP_SHA256 = ('d' * 64) }
-        $lookup = { param($name) $pins[$name] }
+        $lookup = Get-LavapipeTestPinLookup
         $cache = Join-Path $dir 'archives [pins]'
         $destination = Join-Path $dir 'runtime tree'
         foreach ($case in @(
@@ -74,6 +80,14 @@ function Assert-LavapipeAcquisition {
                 Assert-False (Test-Path -LiteralPath $archive) 'successful archives must be removed literally'
             }
         }
+        # A fresh destination, so an ICD from the full installs above cannot satisfy the loader-only file check.
+        $State.Calls.Clear()
+        $loaderOnly = @(Install-MutLavapipeRuntime -Arch arm64 -Lookup $lookup -ArchiveDirectory $cache -Destination (Join-Path $dir 'loader only') `
+            -Operation 'Install-LavapipeHost' -RequiredFile @('vulkaninfo.exe', 'vulkan-1.dll') -LoaderOnly 6>$null)
+        Assert-Equal 'loader-fetch|loader-expand' ($State.Calls.Kind -join '|') 'loader-only fetches no Mesa'
+        Assert-Equal ('d' * 64) $State.Calls[0].Sha 'loader-only keeps the arm64 loader pin'
+        Assert-False (Test-Path -LiteralPath $State.Calls[0].Destination) 'loader-only removes its archive'
+        Assert-Equal '|1.2.3.4|' (($loaderOnly[0].MesaVersion, $loaderOnly[0].VulkanVersion, $loaderOnly[0].IcdName) -join '|') 'loader-only names no Mesa and no ICD'
         $State.Calls.Clear()
         Assert-Throws {
             Install-MutLavapipeRuntime -Arch amd64 -Lookup $lookup -ArchiveDirectory $cache -Destination $destination `
@@ -131,6 +145,20 @@ Describe 'Shared lavapipe acquisition' {
         Invoke-LavapipeAcquisitionFixture
         Invoke-LavapipeAcquisitionFixture -Find 'if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) {' -Replace 'if ($false) {' `
             -Expected 'expected an exception but none was thrown' -Body { param($state) Assert-LavapipeAcquisition $state }
+    }
+
+    It 'installs the loader alone with -LoaderOnly and detects a Mesa download' {
+        Invoke-LavapipeAcquisitionFixture -Find 'if (-not $LoaderOnly) {' -Replace 'if ($true) {' -Expected 'loader-only fetches no Mesa'
+    }
+
+    It 'requires no ICD with -LoaderOnly and detects the ICD check coming back' {
+        Invoke-LavapipeAcquisitionFixture -Find 'if ($LoaderOnly) { $RequiredFile } else { @($assets.IcdName) + $RequiredFile }' `
+            -Replace '@($assets.IcdName) + $RequiredFile' -Expected 'lvp_icd\.aarch64\.json is missing after the unpack'
+    }
+
+    It 'names no Mesa and no ICD with -LoaderOnly and detects the full descriptor' {
+        Invoke-LavapipeAcquisitionFixture -Find "if (`$LoaderOnly) { return @{ MesaVersion = ''; VulkanVersion = `$pins.VulkanVersion; IcdName = '' } }" `
+            -Replace '' -Expected 'loader-only names no Mesa and no ICD'
     }
 
     It 'rejects an absent or malformed pin before any download' {
