@@ -21,17 +21,24 @@ _runtime_local_digest() {
     | python3 -c 'import json,sys; d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d; print((d.get("ManifestDesc") or {}).get("digest",""))' 2>/dev/null
 }
 
-# The manifest digest ghcr.io holds for a tag, anonymously (CON158); empty for other registries or any failure.
-_runtime_registry_digest() {
-  local ref="$1" repo tag tok
-  case "${ref}" in ghcr.io/*) ;; *) return 0 ;; esac
-  repo="${ref#ghcr.io/}"; tag="${repo##*:}"; repo="${repo%:*}"
-  tok="$(curl -fsS "https://ghcr.io/token?service=ghcr.io&scope=repository:${repo}:pull" 2>/dev/null \
+# Headers of ghcr.io's manifest <reference> (tag or digest) in <repo>, read anonymously; empty when it is absent or unreachable.
+_runtime_registry_head() {
+  local repo="$1" reference="$2" tok
+  tok="$(curl -fsS --max-time 30 "https://ghcr.io/token?service=ghcr.io&scope=repository:${repo}:pull" 2>/dev/null \
     | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')" || return 0
   [ -n "${tok}" ] || return 0
-  curl -fsSI -H "Authorization: Bearer ${tok}" \
-    -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
-    "https://ghcr.io/v2/${repo}/manifests/${tag}" 2>/dev/null | tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: //p' | head -n 1
+  curl -fsSI --max-time 30 -H "Authorization: Bearer ${tok}" \
+    -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
+    "https://ghcr.io/v2/${repo}/manifests/${reference}" 2>/dev/null | tr -d '\r'
+  return 0
+}
+
+# The manifest digest ghcr.io holds for a tag, anonymously (CON158); empty for other registries or any failure.
+_runtime_registry_digest() {
+  local ref="$1" repo tag
+  case "${ref}" in ghcr.io/*) ;; *) return 0 ;; esac
+  repo="${ref#ghcr.io/}"; tag="${repo##*:}"; repo="${repo%:*}"
+  _runtime_registry_head "${repo}" "${tag}" | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: //p' | head -n 1
 }
 
 # nerdctl 2.4's in-place convert loses the source manifest when no other image holds it, so convert to a second tag: docs/failure-modes.md

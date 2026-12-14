@@ -45,6 +45,37 @@ _chain_collect_archived_runs() {
              -printf '%T@ %f\n' 2>/dev/null | sort -rn)
 }
 
+# <stage GB>: what the whole run needs; the runtime lane's transient cost counts, and _chain_runtime_lane_disk_gate enforces it.
+_chain_preflight_total_gb() {
+  if ! stage_enabled runtime; then printf '%s' "$1"; return 0; fi
+  # A run starting at the runtime stage has no earlier stage to pay for.
+  if [ "${FROM_STAGE}" = runtime ]; then printf '%s' "$(_chain_runtime_lane_need_gb)"; return 0; fi
+  printf '%s' "$(( $1 + $(_chain_runtime_lane_need_gb) ))"
+}
+
+_chain_preflight_lane_warning() {
+  local free="$1" need="$2" combined="$3"
+  if ! stage_enabled runtime || [ "${free}" -ge "${combined}" ]; then return 0; fi
+  warn "DISK PREFLIGHT: this run also enters the runtime lane, which needs ~$(_chain_runtime_lane_need_gb)G more on top of the ~${need}G of stage cost (~${combined}G total) — only ${free}G is free. The lane-entry gate refuses there instead of ENOSPC-ing hours in (CROSS_RUNTIME_LANE_GB)."
+}
+
+# 0 when the host's reclaim tool ran, so the caller measures again: docs/linux-host-setup.md#b7a-automatic-reclaim
+_chain_preflight_reclaim() {
+  local free="$1" want="$2" tool rc=0
+  tool="${_CHAIN_RECLAIM_TOOL:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../host-config" 2>/dev/null && pwd)/reclaim-build-space.sh}"
+  if [ "${CROSS_PREFLIGHT_RECLAIM:-1}" != 1 ] || [ "${FORCE_LOW_DISK:-0}" = 1 ] || [ ! -f "${tool}" ]; then return 1; fi
+  if is_dry_run; then
+    log "  [DRY RUN] would run reclaim-build-space.sh --min-free-gb=${want}; nothing removed."
+    return 1
+  fi
+  log "DISK PREFLIGHT: ${free}G free < ~${want}G for this run — reclaiming build space first (CROSS_PREFLIGHT_RECLAIM=0 skips)."
+  bash "${tool}" --min-free-gb="${want}" || rc=$?
+  if [ "${rc}" -ne 0 ] && [ "${rc}" -ne 3 ]; then
+    warn "reclaim-build-space.sh failed (rc=${rc}); the preflight judges the disk as it is"
+  fi
+  return 0
+}
+
 _chain_disk_preflight() {
   [ "${DISK_PREFLIGHT:-1}" = "1" ] || return 0
   # The runtime stage also fills RUNTIME_CONTEXT_ROOT, so measure that filesystem too.
@@ -63,17 +94,13 @@ _chain_disk_preflight() {
   # || true: du fails on a never-built host, and the size is only advisory.
   bc_gb="$(du -sBG "${bc_dir}" 2>/dev/null | cut -f1 | tr -dc '0-9' || true)"
 
-  # The runtime lane's transient cost: advisory here, _chain_runtime_lane_disk_gate enforces it.
-  local rt_lane_gb combined
-  if stage_enabled runtime; then
-    rt_lane_gb="$(_chain_runtime_lane_need_gb)"
-    # A run starting at the runtime stage has no earlier stage to pay for.
-    combined=$(( need_gb + rt_lane_gb ))
-    [ "${FROM_STAGE}" != runtime ] || combined="${rt_lane_gb}"
-    if [ "${free_gb}" -lt "${combined}" ]; then
-      warn "DISK PREFLIGHT: this run also enters the runtime lane, which needs ~${rt_lane_gb}G more on top of the ~${need_gb}G of stage cost (~${combined}G total) — only ${free_gb}G is free. The lane-entry gate refuses there instead of ENOSPC-ing hours in (CROSS_RUNTIME_LANE_GB)."
-    fi
+  local combined
+  combined="$(_chain_preflight_total_gb "${need_gb}")"
+  if [ "${free_gb}" -lt "${combined}" ] && _chain_preflight_reclaim "${free_gb}" "${combined}"; then
+    free_gb="$(_disk_guard_free_gb "${bc_dir}")"
+    free_gb="${free_gb:-0}"
   fi
+  _chain_preflight_lane_warning "${free_gb}" "${need_gb}" "${combined}"
 
   if [ "${free_gb}" -lt "${need_gb}" ]; then
     log "DISK PREFLIGHT: ${free_gb}G free < ~${need_gb}G recommended (${n_arch} arch(es), from-stage ${FROM_STAGE})."

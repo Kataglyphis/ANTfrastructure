@@ -349,6 +349,34 @@ _disk_guard_build_in_flight() {
 
 _disk_guard_buildkit_restart() { systemctl --user restart buildkit; }
 
+_DISK_GUARD_BUILD_PATTERN='build-cross-(chain|stage)\.sh|build-runtime-manifest\.sh|buildctl .*build|nerdctl (build|pull|push|save|load|run|compose|image convert)'
+
+# PIDs from this shell up to init, space-framed, so a chain that calls a reclaim does not count as a build in its way.
+_disk_guard_ancestors() {
+  local pid="$$" out=" "
+  while [ -n "${pid}" ] && [ "${pid}" -gt 1 ]; do
+    out+="${pid} "
+    pid="$(sed -n 's/.*) [A-Za-z] \([0-9]*\) .*/\1/p' "/proc/${pid}/stat" 2>/dev/null)"
+  done
+  printf '%s' "${out}"
+}
+
+# One line per running build process or container; a tool that cannot answer counts as busy.
+_disk_guard_busy_builds() {
+  local ancestors procs rc=0 line containers
+  ancestors="$(_disk_guard_ancestors)"
+  procs="$(pgrep -u "$(id -u)" -a -f "${_DISK_GUARD_BUILD_PATTERN}" 2>/dev/null)" || rc=$?
+  if [ "${rc}" -gt 1 ]; then printf 'processes: pgrep failed (%s)\n' "${rc}"; fi
+  while IFS= read -r line; do
+    [ -n "${line}" ] || continue
+    case "${ancestors}" in *" ${line%% *} "*) continue ;; esac
+    printf 'process %s\n' "${line:0:160}"
+  done <<< "${procs}"
+  if ! containers="$(_disk_guard_nerdctl ps -q 2>/dev/null)"; then printf 'containers: nerdctl ps failed\n'; return 0; fi
+  if [ -n "${containers}" ]; then printf '%s\n' "${containers}" | sed 's/^/container /'; fi
+  return 0
+}
+
 # See docs/build-cache-tiers.md#a-stopped-chain-leaves-records-in-use; call only with no stage in flight. Always returns 0.
 _disk_guard_release_stale_records() {
   local path="${1:-}" target_gb="${2:-}" in_use n_before n_after i
