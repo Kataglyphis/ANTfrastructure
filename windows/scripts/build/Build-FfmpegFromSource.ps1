@@ -772,6 +772,19 @@ function Assert-FfmpegPkgConfigStage {
     }
 }
 
+function New-FfmpegImportLib {
+    # llvm-lib has no /name, so the DLL comes from a LIBRARY line, which makedef leaves out.
+    param([Parameter(Mandatory)][string]$DefPath, [Parameter(Mandatory)][string]$LibPath, [Parameter(Mandatory)][string]$Machine)
+    $dll = [IO.Path]::GetFileNameWithoutExtension($DefPath) + '.dll'
+    $def = Join-Path ([IO.Path]::GetTempPath()) "ffmpeg-implib-$PID-$dll.def"
+    [IO.File]::WriteAllLines($def, [string[]](@("LIBRARY $dll") + @([IO.File]::ReadAllLines($DefPath) | Where-Object { $_ -notmatch '^\s*LIBRARY\b' })))
+    try {
+        [void](Invoke-ShieldedNative -Label "llvm-lib /def $dll" -CommandLine "llvm-lib.exe /nologo /machine:$Machine /def:`"$def`" /out:`"$LibPath`"")
+    } finally { Remove-Item -LiteralPath $def -ErrorAction SilentlyContinue }
+    $named = (Test-Path -LiteralPath $LibPath) -and [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($LibPath)).Contains($dll)
+    if (-not $named) { throw "llvm-lib wrote no import library for $dll at $LibPath" }
+}
+
 function Install-FfmpegImportLibs {
     param([string]$ffmpegDir, [string]$prefix, [string]$srcDir, [string]$ffTargetArch)
     # Import libs: harvest every .lib/.def into lib\ and regenerate missing ones, since upstream has moved this layout before.
@@ -799,8 +812,7 @@ function Install-FfmpegImportLibs {
             $libPath = Join-Path $ffLibDir $libName
             if (-not (Test-Path $libPath)) {
                 Write-Host "regenerating $libName from $($defFile.Name)"
-                # /name pins the DLL (makedef emits EXPORTS only); /machine follows the target.
-                [void](Invoke-ShieldedNative -Label "lib.exe /def $($defFile.Name)" -CommandLine "lib.exe /nologo /machine:$(Get-LibMachineArg -Arch $ffTargetArch) /def:`"$($defFile.FullName)`" /name:$($defFile.BaseName).dll /out:`"$libPath`"")
+                New-FfmpegImportLib -DefPath $defFile.FullName -LibPath $libPath -Machine (Get-LibMachineArg -Arch $ffTargetArch)
             }
         }
         # Fail here with data, not a bare LNK1181 inside setup.py; the BtbN fallback ships no import libs.

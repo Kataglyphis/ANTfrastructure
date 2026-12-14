@@ -79609,5 +79609,37 @@
   "replace": "(?i)^NEVER\\. \\(Join-Path",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Modules.ScriptCallClosure.Tests.ps1 -ResultFile logs/test-results/closure-mutation.json",
   "why": "a script that dot-sources a sibling builder gets its module imports from it."
+ },
+ {
+  "id": "ffmpeg.implib-llvm-lib",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "-CommandLine \"llvm-lib.exe /nologo /machine:$Machine",
+  "replace": "-CommandLine \"lib.exe /nologo /machine:$Machine",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "MSVC's lib.exe is the tool clang-cl everywhere removes."
+ },
+ {
+  "id": "ffmpeg.implib-library-line",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "[string[]](@(\"LIBRARY $dll\") + @(",
+  "replace": "[string[]](@(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "llvm-lib has no /name, so without the LIBRARY line the import library names no DLL."
+ },
+ {
+  "id": "ffmpeg.implib-named-check",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "    if (-not $named) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "an import library that names no DLL links and then fails to load."
+ },
+ {
+  "id": "ffmpeg.implib-wired",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "                New-FfmpegImportLib -DefPath $defFile.FullName -LibPath $libPath -Machine (Get-LibMachineArg -Arch $ffTargetArch)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "unwired, a missing import library stays missing."
  }
 ]

@@ -23,14 +23,15 @@
 
 ## 2026-12-14 — clang-cl everywhere: cargo, meson and torchvision
 
-- An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first five sites; the owner chose to close all of them.
+- An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first six sites; the owner chose to close all of them.
 - cargo linked every crate, build script and baked cargo tool with `link.exe`. `Dockerfile.base` now sets `CARGO_TARGET_<triple>_LINKER=lld-link` for both Windows targets, before the rust layer. `Test-RustLldLinker.ps1` proves it on the host: a bin, a cdylib and a build script link without a VS shell and carry no Rich header, and the `link.exe` control run fails.
 - meson linked arm64's `gst-ptp-helper` with the `link.exe` of a bare `cl` it found itself (`Rust linker for the host machine: link 14.52`). Every Windows meson machine file now names `rust_ld = 'lld-link'`.
 - meson tries `lib.exe` before `llvm-lib` for a clang-cl build, so amd64 GStreamer, dav1d and x264 archived with MSVC's `lib`. Both scripts now set `AR=llvm-lib`.
 - torchvision linked `_C` and `image` with `link.exe` (rocm torch log). It now gets the same link and lib shims as PyAV, for the image's lld-link and llvm-lib, and the same Rich-header gate. Both live in `WindowsSccacheShim.Build.psm1` as `New-LlvmLinkerShim` and `Assert-LldLinkedModule`.
 - clang-cl called `link.exe` whenever it linked on its own, as the app launcher and the smoke probes do. The patched LLVM now builds with `CLANG_DEFAULT_LINKER=lld`, and the build fails when its installed clang-cl links a test program with a Rich header.
+- FFmpeg made a missing import library with `lib.exe /def`. It now uses `llvm-lib /def`. llvm-lib has no `/name` and takes the DLL only from a `LIBRARY` line, which `makedef` leaves out, so the script writes one and fails when the library names no DLL. On the host, the arm64 and x64 libraries named `avformat-63.dll`; without the line they named none.
 - The call-closure test now follows a dot-sourced sibling builder's imports; torchvision gets its build helpers from the torch script.
-- Tests and sixteen new mutants, all caught; the PyAV mutants follow the code into the module.
+- Tests and twenty new mutants, all caught; the PyAV mutants follow the code into the module.
 
 ## 2026-12-14 — PyAV builds with clang-cl
 
