@@ -367,7 +367,12 @@ code_quality_run_iwyu() {
   mkdir -p "$(dirname "${log}")"
   # Its exit status counts suggestions in some releases, so the per-unit report decides.
   local status=0
-  iwyu_tool -p "${db_dir}" "$@" -- "${CODE_QUALITY_IWYU_ARGS[@]}" >"${log}" 2>&1 || status=$?
+  # The distro IWYU's resource dir lacks compiler-rt's sanitizer headers, which abseil includes in an ASan unit.
+  local resource_dir="" resource_include=()
+  if resource_dir="$(clang++ -print-resource-dir 2>/dev/null)"; then
+    resource_include=(-idirafter "${resource_dir}/include")
+  fi
+  iwyu_tool -p "${db_dir}" "$@" -- "${resource_include[@]}" "${CODE_QUALITY_IWYU_ARGS[@]}" >"${log}" 2>&1 || status=$?
   local errors changed units_read
   # A missing header is "fatal error:", and that unit was read no further than an "error:" one.
   errors="$(grep -cE ': (fatal )?error:' "${log}" || true)"
