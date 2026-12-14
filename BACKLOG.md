@@ -2721,6 +2721,18 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
       override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
       `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
+- [ ] **CON348 — the C++ consumers adopt what the hub already has** [S, ★]. **In the hub since 2026-12-13:** the
+      `vulkan-loader` input of `container-ci-windows.yml` installs the hub's pinned arm64 Vulkan loader in the run
+      job (`Install-LavapipeHost.ps1 -LoaderOnly`; `test-container-ci-windows-vulkan-loader.sh`,
+      `Lavapipe.HostLoaderOnly.Tests.ps1`, twelve recipes), and four docs now say what the consumers adopt: root
+      selection, the workspace config, the `CrashDump` include and the bash harness. Left: BeschleunigerBallett sets
+      `vulkan-loader: true` and drops its own VulkanRT-ARM64 download; both consumers move their pins and take the
+      rest of the move (their BACKLOGs). Follow-ups, none in source yet: (a) `CrashDump.cmake` takes the handler path
+      inside `kataglyphis_add_crash_dump` from `CMAKE_CURRENT_FUNCTION_LIST_DIR`, or fails when it is empty, with a
+      sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug `compileTestSuite` silently
+      lost the handler this way. (b) `Get-BuildWorkspaceConfig` falls back to the repo root when no workspace variable
+      is named, instead of reading the whole `Env:` drive, with a case in `WindowsConfig.Common.Tests.ps1`. (c) A skip
+      mode in `verify-test-reports.py` for pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
 
 ## Open — hub tooling and the dev host
 
@@ -3091,15 +3103,15 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       each consumer after its `--seed-words`. Split a page by topic or delete its history (git and the CHANGELOG keep
       it), lower its `words` row in the same commit, and delete the row once the page fits. The hub's pages over
       the ceiling, with their words when the ceiling went on:
-      `docs/shared-script-libraries.md` 27556, `docs/linux-accelerator-images.md` 26053,
-      `docs/cross-build-verification.md` 23125, `docs/build-cache-tiers.md` 21763,
-      `docs/consumer-image-contract.md` 20712, `docs/linux-cross-failures.md` 19556, `docs/linux-cross-builds.md`
-      18541, `docs/windows-cross-builds.md` 18441, `docs/geniex-local-ai-setup.md` 18256, `docs/windows-rocm.md`
+      `docs/shared-script-libraries.md` 27595, `docs/linux-accelerator-images.md` 26053,
+      `docs/cross-build-verification.md` 23125, `docs/build-cache-tiers.md` 21784,
+      `docs/consumer-image-contract.md` 20712, `docs/linux-cross-failures.md` 19817, `docs/linux-cross-builds.md`
+      18541, `docs/windows-cross-builds.md` 18514, `docs/geniex-local-ai-setup.md` 18256, `docs/windows-rocm.md`
       16735, `docs/windows-build-lanes.md` 15676, `docs/windows-failures.md` 15017, `docs/local-proof-workflows.md`
       13568, `docs/windows-build-invariants.md` 13530, `docs/windows-build-resources.md` 12259,
-      `docs/third-party-licenses.md` 11983, `docs/windows-build-matrix.md` 11932, `docs/linux-host-setup.md` 10619,
+      `docs/third-party-licenses.md` 11983, `docs/windows-build-matrix.md` 11932, `docs/linux-host-setup.md` 11073,
       `docs/windows-host-setup.md` 10366, `docs/onnxruntime-single-source.md` 10127,
-      `docs/windows-sources-and-smoke.md` 9964, `docs/docs-sites.md` 9856, `docs/python-ci.md` 9812,
+      `docs/windows-sources-and-smoke.md` 9998, `docs/docs-sites.md` 9856, `docs/python-ci.md` 9812,
       `docs/gate-operations.md` 9193, `docs/dependency-rewrite-driver.md` 8982,
       `docs/dependency-fleet-and-sources.md` 8441, `docs/dependency-pins-and-lockfiles.md` 8428,
       `docs/adopting-in-a-new-project.md` 8420, `docs/python-app-bundles.md` 7413, `docs/mutation-gate.md` 7253,
@@ -3107,7 +3119,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `docs/artifact-copy-completeness.md` 6117, `docs/linux-build-basics.md` 6076, `docs/gen1-riscv64-genai.md`
       5972, `docs/upstreamable-patches.md` 5953, `docs/gate-history.md` 5835, `docs/shell-and-container-gates.md`
       5722, `docs/cpp-and-python-tooling.md` 5524, `docs/readme-and-docs-gates.md` 5307, `docs/other-failures.md`
-      5240, `docs/windows-container-build-performance.md` 5227, `linux/ansible/README.md` 5034,
+      5240, `docs/windows-container-build-performance.md` 5230, `linux/ansible/README.md` 5034,
       `docs/gpu-artifact-receipts.md` 4774, `.github/actions/README.md` 4751, `docs/gate-reports.md` 4461,
       `docs/hailo-support.md` 4259, `docs/vulkan-foreign-arch-sdk.md` 4058, `docs/rancher-desktop-linux-containers.md` 4041,
       `docs/ftp-deploys.md` 3912, `docs/overview.md` 3714,

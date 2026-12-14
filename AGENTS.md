@@ -346,7 +346,7 @@ The commit hook, the push hook, `make preflight` and CI on every push run the ga
   ([ratchet](docs/code-quality-tooling.md#shellcheck-warning-ratchet-shellcheck-warnings)).
 - Reconcile Linux host drift through `linux/host-config/`, never by editing `~/.config` alone
   ([Phase B](docs/linux-host-setup.md#phase-b--container-runtime-host-config)).
-- Reclaim Linux disk only with `linux/host-config/prune-safe.sh`, never `nerdctl builder prune -f`
+- Reclaim disk with `reclaim-build-space.sh` or `prune-safe.sh`, never `nerdctl builder prune -f`
   ([B7](docs/linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches)).
 - Remove QA environments only with `cleanup-qa-venvs.py` and a reviewed list
   ([QA environments](docs/local-proof-workflows.md#unused-qa-environments)).

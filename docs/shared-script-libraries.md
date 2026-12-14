@@ -26,7 +26,7 @@ shell options, and wrappers are expected to run under `set -euo pipefail`
 themselves. Neither do the `01-core/` modules loaded through `source_module` (`logging.sh`,
 `common.sh`, `build-helpers.sh`, `platform.sh`, `verify.sh`, `downloads.sh`, …), with two
 exceptions documented at file scope: `01-core/python_uv.sh` (a consumer inherits strict mode from
-it) and the test suites, which run `set -u` without `-e` because the harness decides the exit code. Anything the wrapper does not provide is discovered from the
+it) and the test suites, which set their own options ([§ `lib/test-harness.sh`](#libtest-harnesssh)). Anything the wrapper does not provide is discovered from the
 environment — logging from `01-core/logging.sh` (or minimal fallbacks), job
 computation from `01-core/parallelism.sh`, tool presence and the Vulkan
 environment from the caller's own `has_tool`/`require_tools`/`source_vulkan_env`
@@ -1261,11 +1261,15 @@ none. The model, and what the stdlib suite cannot prove:
 ### `lib/test-harness.sh`
 
 A consumer's bash suite sources `$(antfrastructure_path linux/scripts/lib/test-harness.sh)` and gets
-the hub's own harness: `t_case`, `t_assert_eq`, `t_assert_contains`, `t_assert_ok`, `t_assert_fails`,
+the hub's own harness ([`cross-build-verification.md` § *The `linux/scripts/tests` suites*](cross-build-verification.md#the-linuxscriptstests-suites)).
+It brings `t_case`, `t_assert_eq`, `t_assert_contains`, `t_assert_ok`, `t_assert_fails`,
 `t_assert_rc`, `t_assert_grep`, `t_assert_no_grep`, `t_rc`, `t_out`, `t_skip_unless`, `t_needs` and
-`t_summary` ([`cross-build-verification.md` § *The `linux/scripts/tests` suites*](cross-build-verification.md#the-linuxscriptstests-suites)).
-The suite runs under `set -u`, not `-e`: the harness counts every failed assertion and `t_summary`
-sets the exit code, `0` only when at least one assertion ran and none failed. It prints the same
+`t_summary`. `t_suite_init` prints the repo root, then a `t_mktemp` directory.
+`t_summary` removes every `t_mktemp` path. `t_logged` writes a command's output to a file,
+and `t_fn_src` prints one function's source.
+A suite runs under `set -u`, or under `set -euo pipefail` when each command that may fail sits
+inside an assertion. Every assertion returns 0 and only counts a failure. `t_summary` sets the exit
+code, `0` only when at least one assertion ran and none failed. It prints the same
 `N assertion(s) passed` line the consumers' own `passed` counters did. Like every `lib/` module it
 loads `01-core/logging.sh` through `log-bootstrap.sh`, so `info`, `warn` and `err` are there too.
 
