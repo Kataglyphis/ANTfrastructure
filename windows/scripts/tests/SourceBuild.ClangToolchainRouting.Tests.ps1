@@ -46,3 +46,26 @@ Describe 'FFmpeg regenerates a missing import library with llvm-lib' {
         }
     }
 }
+
+Describe 'CPython builds with the image''s LLVM, not VS''s' {
+
+    It 'hands MSBuild the clang-cl on PATH as LLVMInstallDir and LLVMToolsVersion for the build only (mutation)' {
+        Invoke-InTestDir { param($d)
+            $null = New-Item -ItemType Directory -Path "$d\llvm\lib\clang\23"
+            $null = New-Item -ItemType File -Force -Path "$d\llvm\bin\clang-cl.exe"
+            $seen = [System.Collections.Generic.List[string]]::new()
+            $prelude = 'param($Seen); function Get-CpythonPcbuildArguments { param($SourceDir, $Platform) @(''-p'', $Platform) }; ' +
+                'function cmd { $Seen.Add("$env:LLVMInstallDir|$env:LLVMToolsVersion|$args"); $global:LASTEXITCODE = 0 }'
+            Invoke-WithProcessEnvironment -Environment @{ LLVMInstallDir = 'prior'; PATH = "$d\llvm\bin;$env:PATH" } -ScriptBlock {
+                Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsSourceBuild.Common.psm1' -FunctionName Invoke-CpythonPcbuild, Get-CpythonLlvmEnvironment `
+                    -Prelude $prelude -ArgumentList @(, $seen) -BodyArgumentList @($seen, $d) -Body { param($log, $root)
+                    Invoke-MutCpythonPcbuild -SourceDir "$root\src" -Platform ARM64 6>$null
+                    Assert-Equal "$root\llvm|23|/c cd /d $root\src && PCbuild\build.bat -p ARM64" $log[0] 'build.bat sees the image LLVM'
+                    Assert-Equal 'prior' $env:LLVMInstallDir 'the caller''s value is back'
+                    $null = New-Item -ItemType Directory -Path "$root\llvm\lib\clang\22"
+                    Assert-Throws { Invoke-MutCpythonPcbuild -SourceDir "$root\src" 6>$null } -MessagePattern 'one resource directory under .*found 2'
+                }
+            }
+        }
+    }
+}

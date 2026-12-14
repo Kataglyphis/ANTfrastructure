@@ -79785,5 +79785,21 @@
   "replace": "    if ($false) { throw 'the cross clang-cl shim",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
   "why": "without VsDevCmd's target LIB lld-link links the host's libraries or none."
+ },
+ {
+  "id": "cpython.image-llvm",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Invoke-WithProcessEnvironment -Environment $llvm -ScriptBlock { & cmd /c",
+  "replace": "& { & cmd /c",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "the ClangCL toolset then compiles and links with VS's own LLVM."
+ },
+ {
+  "id": "cpython.one-llvm-version",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    if ($versions.Count -ne 1) { throw \"CPython: $ClangCl needs one resource directory",
+  "replace": "    if ($versions.Count -lt 1) { throw \"CPython: $ClangCl needs one resource directory",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "two resource directories leave the toolset's header version a guess."
  }
 ]

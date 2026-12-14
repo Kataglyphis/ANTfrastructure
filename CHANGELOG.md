@@ -23,7 +23,7 @@
 
 ## 2026-12-14 — clang-cl everywhere: cargo, meson and torchvision
 
-- An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first nine sites; the owner chose to close all of them.
+- An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first ten sites; the owner chose to close all of them.
 - cargo linked every crate, build script and baked cargo tool with `link.exe`. `Dockerfile.base` now sets `CARGO_TARGET_<triple>_LINKER=lld-link` for both Windows targets, before the rust layer. `Test-RustLldLinker.ps1` proves it on the host: a bin, a cdylib and a build script link without a VS shell and carry no Rich header, and the `link.exe` control run fails.
 - meson linked arm64's `gst-ptp-helper` with the `link.exe` of a bare `cl` it found itself (`Rust linker for the host machine: link 14.52`). Every Windows meson machine file now names `rust_ld = 'lld-link'`.
 - meson tries `lib.exe` before `llvm-lib` for a clang-cl build, so amd64 GStreamer, dav1d and x264 archived with MSVC's `lib`. Both scripts now set `AR=llvm-lib`.
@@ -33,9 +33,10 @@
 - vcpkg built zlib with its stock triplets: `cl.exe`, `link.exe` and `lib.exe`. `Install-Vcpkg.ps1` now writes overlay triplets of the same names, so `installed\<triplet>` does not move. They pass clang-cl, lld-link, llvm-lib and llvm-rc by path, because vcpkg rebuilds `PATH` from vcvars. vcpkg's `/c65001` RC flag is dropped: CMake hands RC flags to clang-cl's preprocessor, which failed on it. On the host, x64 zlib built and its DLLs had no Rich header. arm64 is proven only by the next chain, since the host has no ARM64 MSVC libraries. `Test-Toolchain.ps1` fails a vcpkg DLL with a Rich header. Each install removes the port first: classic mode keeps an installed port whatever its triplet now says.
 - scikit-build-core configured tvm-ffi, and a fresh TVM wheel tree, with Ninja and no compiler, so CMake took MSVC's `cl`. Both now get `CC`/`CXX=clang-cl`, and CMake picks lld-link and llvm-lib for clang-cl.
 - The consumers' arm64 wheel stage and cross free-threaded twin built with VS's `cl` and `link.exe`; only the target sdists had a shim, a hand copy. All three now use `Enable-ClangClCrossShim`, which gives the shared shim the clang target, and `Invoke-CrossWheelBuild` fails a wheel member with a Rich header.
+- CPython's ClangCL toolset compiled and linked with VS's bundled LLVM, not the image's. `Invoke-CpythonPcbuild` now hands MSBuild `LLVMInstallDir` and `LLVMToolsVersion` for the `clang-cl` on `PATH`. On the host, a ClangCL project then ran `clang-cl` and `lld-link` from the directory it was given.
 - `Assert-LldLinkedModule` moved to `WindowsTargetArch.Common.psm1`, beside `Test-PeRichHeader`. The harness's `New-TestStubPeFile` gives its tests real PE bytes.
 - The call-closure test now follows a dot-sourced sibling builder's imports; torchvision gets its build helpers from the torch script.
-- Tests and thirty-eight new mutants, all caught; the PyAV mutants follow the code into the module.
+- Tests and forty new mutants, all caught; the PyAV mutants follow the code into the module.
 
 ## 2026-12-14 — PyAV builds with clang-cl
 
