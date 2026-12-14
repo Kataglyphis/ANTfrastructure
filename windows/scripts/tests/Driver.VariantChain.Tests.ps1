@@ -69,6 +69,15 @@ Describe 'Get-BkVariantChainPlan' {
         }
     }
 
+    It 'leaves -Stages unbound when none are named, so the driver drops what each variant and arch cannot build' {
+        foreach ($arch in 'amd64', 'arm64') {
+            $request = @{ Variant = @('default', 'nvidia'); Repository = 'ghcr.io/o/r'; BuildArg = @(); BuildOption = @{}; Stages = $null; TargetArch = $arch; ChainId = '20261104-120000'; BuildDate = 'x' }
+            $plan = @(Get-BkVariantChainPlan -Request $request)
+            foreach ($step in $plan) { Assert-False $step.BuildParameters.ContainsKey('Stages') "$($step.Name) on $arch" }
+            Assert-Match '-Stages final -PushOnly' ($plan[0].PushArguments -join ' ') 'the push still names final alone'
+        }
+    }
+
     It 'gives the rocm-only stages to rocm alone, since the driver refuses them named on another variant' {
         $plan = New-ChainPlan -Variant default, nvidia, rocm -Stages base, media, migraphx, llama, torch, final
         Assert-Equal 'base,media,torch,final' ($plan[0].BuildParameters['Stages'] -join ',') 'default'
@@ -200,11 +209,11 @@ Describe 'Invoke-BkVariantChain.ps1: uploading beside the next build is the defa
         Assert-Match '(?m)^\$ConcurrentPush = -not \$SerialPush\s*$' $src 'the plan and the chain take the inverted switch'
     }
 
-    It 'every chain-module function the entry script calls is exported, so a run without -Stages resolves the default stages' {
+    It 'every chain-module function the entry script calls is exported, so the entry script never calls a private one' {
         $module = Get-Module WindowsBkVariantChain.Common
         $defined = [regex]::Matches((Get-RepoText 'windows\scripts\modules\WindowsBkVariantChain.Common.psm1'), '(?m)^function ([\w-]+)') | ForEach-Object { $_.Groups[1].Value }
         $called = @($defined | Where-Object { $src -match "(?m)^[^#\r\n]*\b$([regex]::Escape($_))\b" })
-        Assert-True ($called -contains 'Get-BkDriverDefaultStage') 'the script resolves its default stages through the module'
+        Assert-True ($called -contains 'Get-BkVariantChainPlan') 'the script plans through the module'
         foreach ($fn in $called) { Assert-True $module.ExportedFunctions.ContainsKey($fn) "$fn is called by Invoke-BkVariantChain.ps1 but not exported" }
     }
 

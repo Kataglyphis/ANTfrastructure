@@ -75448,14 +75448,6 @@
   "why": "a chain without -Repository would have no package to push to"
  },
  {
-  "id": "chain.default-stage-exported",
-  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
-  "find": "Export-ModuleMember -Function Get-BkVariantChainPlan, Invoke-BkVariantChain, Get-BkDriverDefaultStage",
-  "replace": "Export-ModuleMember -Function Get-BkVariantChainPlan, Invoke-BkVariantChain",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
-  "why": "a chain run without -Stages resolves its default stages through this export"
- },
- {
   "id": "chain.unbound-build-arg-dropped",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "BuildArg = [string[]]@($Request.BuildArg | Where-Object { $_ });",
@@ -75466,10 +75458,26 @@
  {
   "id": "chain.rocm-only-stages-filtered",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
-  "find": "Stages = $own;",
-  "replace": "Stages = $Stages;",
+  "find": "($Name -eq 'rocm' -or $_ -notin 'migraphx', 'llama')",
+  "replace": "$true",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
   "why": "the driver refuses migraphx and llama named on a non-rocm variant"
+ },
+ {
+  "id": "chain.unnamed-stages-unbound",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "    if ($own.Count -gt 0) { $build['Stages'] = $own }\n",
+  "replace": "    $build['Stages'] = $own\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "a bound -Stages makes the driver refuse torch on arm64 and the rocm-only stages elsewhere"
+ },
+ {
+  "id": "chain.null-stages-unbound",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "Where-Object { $_ -and (",
+  "replace": "Where-Object { (",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "an unbound -Stages arrives as $null, which must not become one empty stage"
  },
  {
   "id": "rocm-stack.windows-torch-twin-table-mount",

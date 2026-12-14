@@ -43,7 +43,6 @@ $logDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'logs\windows-build-logs'
 $null = New-Item -ItemType Directory -Force -Path $logDir
 $now = Get-Date
 $chainId = $now.ToString('yyyyMMdd-HHmmss')
-if (-not $Stages) { $Stages = Get-BkDriverDefaultStage -DriverPath $driver }
 $request = @{
     Variant = $Variant; Repository = $Repository; TargetArch = $TargetArch; Stages = $Stages; BuildArg = @($BuildArg); BuildOption = $BuildOption
     ChainId = $chainId; BuildDate = $now.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')

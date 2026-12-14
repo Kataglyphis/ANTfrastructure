@@ -31,6 +31,7 @@
 - `Invoke-BkVariantChain.ps1 -Variant rocm` stopped at once: `Get-BkDriverDefaultStage` is not recognized. The chain module never exported it, so every run without `-Stages` failed before a build. It is exported now. A test asserts that every chain-module function the entry script calls is exported. Mutant caught.
 - The next start stopped at `-BuildArg '' is not in KEY=VALUE form`: an unbound `-BuildArg` reached the plan as `@($null)`. The plan drops empty entries now. Test and mutant, caught.
 - `-Variant default -TargetArch arm64` stopped at `-Stages migraphx,llama needs -Variant rocm`: the chain named the driver's rocm-only stages on every variant. Each non-rocm variant now gets the list without them. Test and mutant, caught.
+- The relaunch stopped at `-Stages torch is not available for -TargetArch arm64`: the same flaw, one stage further. The chain no longer fills in the driver's stage list. With no `-Stages`, the driver's own `-Stages` stays unbound, and it drops what a variant or arch cannot build. `Get-BkDriverDefaultStage` is gone. Tests and two mutants, caught.
 - The rocm `rocm-1` stage hit `ActivateLayer 0x20` on the `torch-rocm-wheels` layer seconds after its commit; the driver's retry built it. Recorded as open on the rocm lane in `windows-failures.md`. The strict verdict re-graded rocm with `-NoCacheStage smoke-gate`: exit 0, no failure line, 296 passed, 2 skipped.
 
 ## 2026-12-14 — The rocm torch twin fits its scratch
