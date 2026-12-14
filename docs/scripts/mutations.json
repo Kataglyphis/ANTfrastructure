@@ -16982,7 +16982,7 @@
  {
   "id": "docs-site.publish-push-only",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      && needs.await-green.outputs.superseded != 'true'\n      && needs.await-green.outputs.withheld != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))",
+  "find": "      && needs.await-green.outputs.superseded != 'true'\n      && needs.await-green.outputs.withheld != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch)\n      || (github.event_name == 'schedule' && inputs.publish-on-schedule))",
   "replace": "      && needs.await-green.outputs.superseded != 'true'\n      && needs.await-green.outputs.withheld != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name != 'schedule')",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a pull request, or an unasked dispatch, must never reach a live site"
@@ -71802,7 +71802,7 @@
  {
   "id": "docs-site.await-green-push-runs-only",
   "target": "linux/scripts/await-green-runs.sh",
-  "find": "&event=push",
+  "find": "&event=${event}",
   "replace": "",
   "test": "bash linux/scripts/tests/test-await-green-runs.sh",
   "why": "a workflow_run follow-up of the same commit is not one of its lanes"
