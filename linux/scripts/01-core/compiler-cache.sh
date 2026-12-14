@@ -213,7 +213,9 @@ _sccache_cap_bound() {
     case "${_v}" in ''|*[!0-9]*) return 1 ;; esac
   done
   [ "${_m}" -gt 0 ] || return 1
-  [ $(( _s * 10 )) -ge $(( _m * 9 )) ] && [ $(( _h * 2 )) -lt "${_r}" ]
+  [ $(( _s * 10 )) -ge $(( _m * 9 )) ] || return 1
+  [ $(( _h * 2 )) -lt "${_r}" ] || return 1
+  return 0
 }
 
 # Call after each media build step; stderr survives the 2 MiB step-log clip, and zero hits warns of a dead cache.
