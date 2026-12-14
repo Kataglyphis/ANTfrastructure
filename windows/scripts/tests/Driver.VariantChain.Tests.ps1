@@ -61,6 +61,14 @@ Describe 'Get-BkVariantChainPlan' {
         Assert-False ($plan[0].PushArguments -contains '-Variant') 'default push passes no -Variant'
     }
 
+    It 'drops the empty -BuildArg an unbound parameter leaves, so a plain run passes the driver''s KEY=VALUE check' {
+        foreach ($none in @(@($null), @(''), $null)) {
+            $step = (New-ChainPlan -Variant rocm -BuildArg $none -ConcurrentPush)[0]
+            Assert-Equal 0 @($step.BuildParameters['BuildArg']).Count 'build'
+            Assert-False (($step.PushArguments -join ' ') -match '-BuildArg') 'push'
+        }
+    }
+
     It 'forwards the one -BuildArg to the build and the push alike' {
         $step = (New-ChainPlan -Variant nvidia -BuildArg 'A=1' -ConcurrentPush)[0]
         Assert-Equal 'A=1' ($step.BuildParameters['BuildArg'] -join ',') 'build'

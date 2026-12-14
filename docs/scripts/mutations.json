@@ -75424,6 +75424,14 @@
   "why": "a chain run without -Stages resolves its default stages through this export"
  },
  {
+  "id": "chain.unbound-build-arg-dropped",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "BuildArg = [string[]]@($Request.BuildArg | Where-Object { $_ });",
+  "replace": "BuildArg = $Request.BuildArg;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "a plain chain run must not hand the driver an empty -BuildArg"
+ },
+ {
   "id": "rocm-stack.windows-torch-twin-table-mount",
   "target": "windows/Dockerfile.torch",
   "find": "    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\\bkmnt\\free-threaded-twins.txt `\n",

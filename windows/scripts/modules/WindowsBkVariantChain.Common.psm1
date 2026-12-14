@@ -55,7 +55,8 @@ function Get-BkVariantChainPlan {
     # Request: Variant, Repository, TargetArch, Stages, BuildArg, BuildOption, ChainId, BuildDate.
     param([Parameter(Mandatory)][hashtable]$Request, [switch]$ConcurrentPush)
     if ($Request.ChainId -notmatch '^\d{8}-\d{6}$') { throw "chain id '$($Request.ChainId)' is not yyyyMMdd-HHmmss" }
-    $shared = @{ TargetArch = $Request.TargetArch; Stages = $Request.Stages; BuildArg = $Request.BuildArg; BuildOption = $Request.BuildOption }
+    # An unbound -BuildArg arrives as @($null), which the driver refuses as an empty KEY=VALUE.
+    $shared = @{ TargetArch = $Request.TargetArch; Stages = $Request.Stages; BuildArg = [string[]]@($Request.BuildArg | Where-Object { $_ }); BuildOption = $Request.BuildOption }
     Assert-BkVariantChainRequest -Variant $Request.Variant -ConcurrentPush ([bool]$ConcurrentPush) @shared
     foreach ($name in $Request.Variant) {
         Get-BkVariantChainStep -Name $name -Repository $Request.Repository -ChainId $Request.ChainId -BuildDate $Request.BuildDate @shared

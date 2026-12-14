@@ -24,6 +24,7 @@
 ## 2026-12-14 — A chain run without -Stages finds its default stages
 
 - `Invoke-BkVariantChain.ps1 -Variant rocm` stopped at once: `Get-BkDriverDefaultStage` is not recognized. The chain module never exported it, so every run without `-Stages` failed before a build. It is exported now. A test asserts that every chain-module function the entry script calls is exported. Mutant caught.
+- The next start stopped at `-BuildArg '' is not in KEY=VALUE form`: an unbound `-BuildArg` reached the plan as `@($null)`. The plan drops empty entries now. Test and mutant, caught.
 
 ## 2026-12-14 — The rocm torch twin fits its scratch
 
