@@ -248,6 +248,13 @@ function Save-TorchRocmRuntimeWheel {
     }
 }
 
+function Get-TorchRocmBuildDepsCommand {
+    # torch's build requirements with cmake held at its pin; see docs/windows-rocm.md § The build venv's cmake.
+    param([Parameter(Mandatory)][string]$VenvPython, [string]$CmakeVersion)
+    if ("$CmakeVersion".Trim() -notmatch '^\d+\.\d+\.\d+$') { throw "TORCH_ROCM_WINDOWS_CMAKE_VERSION is '$CmakeVersion', not x.y.z: the build venv's cmake must be pinned" }
+    return "uv pip install --python ""$VenvPython"" -r requirements.txt -r requirements-build.txt build cmake==$("$CmakeVersion".Trim())"
+}
+
 function New-TorchRocmBuildVenv {
     # A uv venv with torch's build requirements on the system ninja; stops unless it reports win-amd64, and the GIL off for the twin.
     param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Venv, [Parameter(Mandatory)][string]$TorchSrc,
@@ -262,7 +269,8 @@ function New-TorchRocmBuildVenv {
     $want = if ($FreeThreaded) { 'win-amd64 1' } else { 'win-amd64' }
     $got = "$(& $venvPy -c "import sysconfig; print($probe)")".Trim()
     if ($got -ne $want) { throw "build venv $Venv reports platform '$got', not $want" }
-    Invoke-TorchRocmLogged -CommandLine "uv pip install --python ""$venvPy"" -r requirements.txt -r requirements-build.txt build" -WorkingDir $TorchSrc -LogName "$LogPrefix-deps.log"
+    Invoke-TorchRocmLogged -CommandLine (Get-TorchRocmBuildDepsCommand -VenvPython $venvPy -CmakeVersion "$env:TORCH_ROCM_WINDOWS_CMAKE_VERSION") `
+        -WorkingDir $TorchSrc -LogName "$LogPrefix-deps.log"
     # The system ninja (>= 1.13.1): PyPI's hangs (1.11.1) or breaks link.exe response files (1.13.0).
     [void](Invoke-ShieldedNative -Label "uv pip uninstall ninja ($LogPrefix)" -Optional -CommandLine "uv pip uninstall --python ""$venvPy"" ninja")
     return $venvPy

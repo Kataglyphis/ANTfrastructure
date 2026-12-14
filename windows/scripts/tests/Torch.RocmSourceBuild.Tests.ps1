@@ -212,3 +212,21 @@ Describe 'Build-TorchRocmFromSource: libomp, the venv shim and the runtime pins'
         Assert-Throws { @(Get-TorchRocmRuntimePin -Pins $bad) } 'bad hash' -MessagePattern 'ROCM_SHA256'
     }
 }
+
+Describe 'Build-TorchRocmFromSource: the build venv''s cmake' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:TorchRocmBuilder -FunctionName 'Get-TorchRocmBuildDepsCommand')
+
+    It 'installs torch''s build requirements with cmake held at the pin, and refuses an unpinned venv' {
+        $cmd = Get-TorchRocmBuildDepsCommand -VenvPython 'C:\b\venv\Scripts\python.exe' -CmakeVersion ' 4.4.5 '
+        Assert-True ($cmd -match '-r requirements-build\.txt build cmake==4\.4\.5$') "the pin ends the install: $cmd"
+        foreach ($bad in @('', '4.4', 'latest')) {
+            Assert-Throws { Get-TorchRocmBuildDepsCommand -VenvPython 'p' -CmakeVersion $bad } "cmake '$bad'" -MessagePattern 'must be pinned'
+        }
+    }
+
+    It 'versions.env holds that cmake below 4.5, whose re-include check refuses torch 2.15''s GNU-frontend HIP beside clang-cl' {
+        $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
+        $v = [version]$pins['TORCH_ROCM_WINDOWS_CMAKE_VERSION']
+        Assert-True ($v -lt [version]'4.5.0') "TORCH_ROCM_WINDOWS_CMAKE_VERSION=$v reaches CMake 4.5"
+    }
+}

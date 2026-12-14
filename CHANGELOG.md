@@ -21,6 +21,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The rocm torch build venv holds cmake below 4.5
+
+- The rocm rerun passed `2. build venv`, then failed in `3. torch (HIPIFY + wheel)`: `CMake Error at .../cmake-4.5/Modules/Platform/Windows-Clang.cmake:194 ... mixed frontend variants`. The venv had taken cmake 4.5.1 unpinned. CMake 4.5 checks the frontend again on each `enable_language()`, and torch 2.15 deliberately puts GNU-frontend HIP beside clang-cl.
+- New pin `TORCH_ROCM_WINDOWS_CMAKE_VERSION=4.4.5`, installed with torch's build requirements. A Renovate rule caps it below 4.5, and `bump_versions.py` skips it. Two tests: the install line carries the pin, and versions.env holds it below 4.5. Two mutants, both caught.
+
 ## 2026-12-14 — The rocm torch build venv keeps one path
 
 - The rocm chain failed in `Dockerfile.torch`, phase `2. build venv`: `Cannot process argument transformation on parameter 'Python'`. `Invoke-TorchRocmLogged` tee'd the build stream into the pipeline, so `New-TorchRocmBuildVenv` returned uv's output lines along with the venv path.

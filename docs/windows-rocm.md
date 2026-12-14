@@ -824,6 +824,17 @@ The installer resolves its modules from `-ModuleRoot`, which defaults to the che
 
 It never calls `torch.cuda`, and `torch.cuda.is_available()` is False in the container by design.
 
+### The build venv's cmake
+
+The build venv installs cmake at `TORCH_ROCM_WINDOWS_CMAKE_VERSION`, not the newest one torch's `requirements-build.txt` allows.
+
+- C and C++ compile with clang-cl (MSVC frontend). HIP must compile with clang++ (GNU frontend), because clang-cl has no AMDGPU offload.
+- Torch 2.15's `cmake/public/LoadHIP.cmake` forces that mix: it skips HIP compiler detection and sets the HIP frontend to `GNU`.
+- CMake 4.5 added a frontend check to the include guard of `Modules/Platform/Windows-Clang.cmake`. It runs on every later `enable_language()`, so `enable_language(HIP)` stops with `mixed frontend variants ... This is not supported`. CMake 4.4 runs the check once, before HIP exists.
+- So the pin stays below 4.5. A test in `Torch.RocmSourceBuild.Tests.ps1` holds it there, a Renovate rule offers only 4.4.x, and `bump_versions.py` leaves it alone.
+
+Lift the cap only after a torch pin whose `LoadHIP.cmake` configures under the newer CMake.
+
 ### The LiteRT extra
 
 `ai-edge-litert` is LiteRT's Python package with its prebuilt WebGPU accelerator `libLiteRtWebGpuAccelerator.dll` (Dawn statically linked), so it works on any vendor's D3D12 GPU; it is on the rocm lane by owner decision, and `rocm-checks\Torch.ps1` requires it.

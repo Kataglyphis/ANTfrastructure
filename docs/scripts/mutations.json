@@ -75336,6 +75336,22 @@
   "why": "a build stream in the pipeline turned the venv path into an array and failed the rocm torch build venv phase"
  },
  {
+  "id": "torch-rocm.build-venv-cmake-unpinned",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "-r requirements-build.txt build cmake==$(\"$CmakeVersion\".Trim())\"",
+  "replace": "-r requirements-build.txt build\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmSourceBuild.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "an unpinned build venv took CMake 4.5.1, which refuses torch 2.15's GNU-frontend HIP beside clang-cl"
+ },
+ {
+  "id": "torch-rocm.build-venv-cmake-reaches-4-5",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "TORCH_ROCM_WINDOWS_CMAKE_VERSION=4.4.5",
+  "replace": "TORCH_ROCM_WINDOWS_CMAKE_VERSION=4.5.1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmSourceBuild.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "CMake 4.5's re-include frontend check fails the rocm torch configure at enable_language(HIP)"
+ },
+ {
   "id": "rocm-stack.windows-torch-twin-table-mount",
   "target": "windows/Dockerfile.torch",
   "find": "    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\\bkmnt\\free-threaded-twins.txt `\n",
