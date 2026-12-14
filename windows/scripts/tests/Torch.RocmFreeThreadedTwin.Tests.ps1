@@ -91,9 +91,35 @@ Describe 'Build-TorchRocmFromSource: the warm tree''s second configure' {
 Describe 'Build-TorchRocmFromSource: the twin''s wiring' {
     It 'runs after the GIL wheel is staged and before the runtime wheels go, gated by the table row (mutation)' {
         $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $script:TwinBuilder))
-        Assert-Match "(?s)Assert-TorchRocmStagedWheel -OutputDir \`$OutputDir.*Switch-BuildPhase '5\. free-threaded twin'.*Get-FreeThreadedTwinRow -Distribution 'torch'.*if \(\`$twinPlan\.Build\) \{\s*\`$twin = Invoke-TorchRocmFreeThreadedTwin .*Remove-Item -LiteralPath \(Join-Path \`$WorkDir 'rocm-runtime'\)" $text 'order'
+        Assert-Match "(?s)Assert-TorchRocmStagedWheel -OutputDir \`$OutputDir.*Switch-BuildPhase '5\. free-threaded twin'.*Get-FreeThreadedTwinRow -Distribution 'torch'.*if \(\`$twinPlan\.Build\) \{\s*Clear-TorchRocmTwinRoom -BuiltWheel \`$torchWheel -StagedDir \`$OutputDir\s*\`$twin = Invoke-TorchRocmHardlinked \{\s*Invoke-TorchRocmFreeThreadedTwin .*-RuntimeDir \`$runtimeDir .*if \(Test-Path -LiteralPath \`$runtimeDir\) \{ Remove-Item -LiteralPath \`$runtimeDir" $text 'order'
+        Assert-Match "(?s)Install-TorchRocmRuntimeRequirement -Python \`$venvPy -Requirement \`$RuntimeRequirement [^\r\n]*\s*Remove-Item -LiteralPath \`$RuntimeDir -Recurse -Force" $text 'the twin drops the downloads once its trio is in'
         Assert-Match "Get-TorchRocmTwinWheelFinding -Wheel \`$wheel -AbiTag ""\`$\{pyTag\}t""" $text 'the static gates run on the twin'
         Assert-Match 'assert not sys\._is_gil_enabled\(\)' $text 'the import proof keeps the GIL off'
+    }
+
+    It 'frees the GIL wheel''s build copy only when its staged copy matches, and hardlinks only inside the twin (mutation)' {
+        foreach ($fn in 'Clear-TorchRocmTwinRoom', 'Invoke-TorchRocmHardlinked') { . (Get-ScriptFunctionDefinition -ScriptPath $script:TwinBuilder -FunctionName $fn) }
+        $root = Join-Path ([IO.Path]::GetTempPath()) "twin-room-$PID"
+        $dist = Join-Path $root 'dist'; $out = Join-Path $root 'out'
+        New-Item -ItemType Directory -Force -Path $dist, $out | Out-Null
+        try {
+            $built = Join-Path $dist 't.whl'
+            [IO.File]::WriteAllText($built, 'wheel'); [IO.File]::WriteAllText((Join-Path $out 't.whl'), 'whee')
+            Assert-Throws { Clear-TorchRocmTwinRoom -BuiltWheel $built -StagedDir $out } 'a staged copy of another size'
+            Assert-True (Test-Path -LiteralPath $built) 'the build copy stays when the staged one differs'
+            [IO.File]::WriteAllText((Join-Path $out 't.whl'), 'wheel')
+            Clear-TorchRocmTwinRoom -BuiltWheel $built -StagedDir $out
+            Assert-False (Test-Path -LiteralPath $built) 'the matching build copy goes'
+            Assert-True (Test-Path -LiteralPath (Join-Path $out 't.whl')) 'the staged copy stays'
+        } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+        $saved = $env:UV_LINK_MODE
+        try {
+            $env:UV_LINK_MODE = 'copy'
+            Assert-Equal 'hardlink' (Invoke-TorchRocmHardlinked { $env:UV_LINK_MODE }) 'inside'
+            Assert-Equal 'copy' $env:UV_LINK_MODE 'restored after'
+            Assert-Throws { Invoke-TorchRocmHardlinked { throw 'boom' } } 'a failing twin'
+            Assert-Equal 'copy' $env:UV_LINK_MODE 'restored after a throw, so torchvision''s venv still copies'
+        } finally { $env:UV_LINK_MODE = $saved }
     }
 
     It 'Dockerfile.torch mounts the twin table beside the modules and passes the knob to the torch RUN only' {

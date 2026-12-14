@@ -21,6 +21,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The rocm torch twin fits its scratch
+
+- Rocm run `20261214-173456` built the GIL torch wheel with the cmake pin, then failed in `5. free-threaded twin` after 18 s: `failed to copy file ... MIOpen.dll to \\?\C:\b\venv-ft\...: There is not enough space on the disk. (os error 112)`. The host had about 225 GB free; the RUN's 20 GB scratch did not. uv had unpacked a second rocm trio and was copying it into the twin venv.
+- Before the twin, the GIL wheel's build copy goes once the staged copy matches. The twin's uv hardlinks instead of copying, and only inside the twin. The trio downloads go once the twin venv has them. Each step logs `scratch free`. Tests and three mutants, all caught.
+
 ## 2026-12-14 — A graded variant uploads while the next one builds
 
 - Owner standard: `Invoke-BkVariantChain.ps1` now pushes each graded variant through a `-PushOnly` child beside the next build by default; `-SerialPush` restores the in-build push. `-Repository` defaults to `IMAGE_REGISTRY_PREFIX`. A source test pins both, and two mutants are caught.

@@ -75328,6 +75328,30 @@
   "why": "an import that re-enabled the GIL only warns, so the proof must read the GIL state after it"
  },
  {
+  "id": "rocm-stack.windows-torch-twin-room-unchecked",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": " -or $staged.Length -ne $built.Length) {",
+  "replace": ") {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "the build copy of the GIL wheel may go only while a matching staged copy exists"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-hardlink-leaks",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "try { & $Action } finally { $env:UV_LINK_MODE = $was }",
+  "replace": "& $Action",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "hardlink mode must end with the twin, so the kept GIL venv's later installs still copy"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-downloads-kept",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    Remove-Item -LiteralPath $RuntimeDir -Recurse -Force\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "the runtime downloads must leave the scratch before the twin's wheel build"
+ },
+ {
   "id": "torch-rocm.logged-stream-not-returned",
   "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
   "find": "| Tee-Object -FilePath $log | Out-Host",

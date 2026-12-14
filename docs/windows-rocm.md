@@ -894,6 +894,12 @@ at `C:\bkmnt\free-threaded-twins.txt`.
   counts and the PyPI numpy does not. Each twin loads with the GIL off. The app venv's `_rocm_sdk_*\bin`
   is on the DLL path.
 
+- The room: the twin runs in the GIL pass's
+  [20 GB scratch](windows-build-resources.md#the-20-gb-run-scratch). A second rocm trio, copied out of uv's
+  unpack, filled it once. So the GIL wheel's build copy goes once its staged copy matches. The twin's uv
+  hardlinks instead of copying, and only inside the twin. The trio downloads go once the twin venv has them.
+  Each step logs `scratch free`.
+
 Tests: `Torch.RocmFreeThreadedTwin.Tests.ps1` configures the include in a CMake fixture, and
 `Torch.RocmFreeThreadedShip.Tests.ps1` covers the store step and the smoke's expected set. Only a rocm-lane
 `Dockerfile.torch` build proves the compile, the import, the copy and the cost.

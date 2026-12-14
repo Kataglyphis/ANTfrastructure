@@ -355,15 +355,42 @@ function Get-TorchRocmTwinWheelFinding {
     return @(@(Get-FreeThreadedWheelFinding -Path $Wheel -PlatformTag 'win_amd64') + @(Get-FreeThreadedWheelImportFinding -Path $Wheel -AbiTag $AbiTag))
 }
 
+function Write-TorchRocmScratchFree {
+    # The RUN's sandbox holds about 20 GB whatever the host has free; see docs/windows-build-resources.md § The 20 GB RUN scratch.
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Step)
+    $gb = [math]::Round([IO.DriveInfo]::new([IO.Path]::GetPathRoot($Path)).AvailableFreeSpace / 1GB, 1)
+    Write-Host "  scratch free: $gb GB ($Step)"
+}
+
+function Clear-TorchRocmTwinRoom {
+    # The twin needs a second rocm trio and wheel in the same scratch, so the GIL wheel's build copy goes once its staged copy matches.
+    param([Parameter(Mandatory)][string]$BuiltWheel, [Parameter(Mandatory)][string]$StagedDir)
+    $built = [IO.FileInfo]::new($BuiltWheel)
+    $staged = [IO.FileInfo]::new((Join-Path $StagedDir $built.Name))
+    if (-not $staged.Exists -or $staged.Length -ne $built.Length) { throw "free-threaded torch: the staged $($staged.FullName) does not match $BuiltWheel, so the build copy stays" }
+    $built.Delete()
+}
+
+function Invoke-TorchRocmHardlinked {
+    # The twin venv dies in this RUN, so uv hardlinks its unpack instead of copying it, which halves the twin's peak scratch.
+    param([Parameter(Mandatory)][scriptblock]$Action)
+    $was = $env:UV_LINK_MODE
+    $env:UV_LINK_MODE = 'hardlink'
+    try { & $Action } finally { $env:UV_LINK_MODE = $was }
+}
+
 function Invoke-TorchRocmFreeThreadedTwin {
     # The warm tree again on a venv of the free-threaded install, so only what includes Python.h rebuilds; returns the twin's path.
     param([Parameter(Mandatory)][string]$TorchSrc, [Parameter(Mandatory)][string]$WorkDir, [Parameter(Mandatory)][string]$RuntimeRequirement,
-        [Parameter(Mandatory)][string]$BuildVersion, [Parameter(Mandatory)][string]$OutputDir)
+        [Parameter(Mandatory)][string]$RuntimeDir, [Parameter(Mandatory)][string]$BuildVersion, [Parameter(Mandatory)][string]$OutputDir)
     $ft = Get-SourceBuildPython -FreeThreaded
     foreach ($need in @($ft.Exe, $ft.Lib)) { if (-not (Test-Path -LiteralPath $need -PathType Leaf)) { throw "free-threaded torch: this image has no $need to build the twin with" } }
     $venv = Join-Path $WorkDir 'venv-ft'
+    Write-TorchRocmScratchFree -Path $WorkDir -Step 'twin start'
     $venvPy = New-TorchRocmBuildVenv -Python $ft.Exe -Venv $venv -TorchSrc $TorchSrc -WorkDir $WorkDir -LogPrefix 'torch-rocm-ft' -FreeThreaded
     Install-TorchRocmRuntimeRequirement -Python $venvPy -Requirement $RuntimeRequirement -WorkDir $WorkDir -LogName 'torch-rocm-ft-runtime.log'
+    Remove-Item -LiteralPath $RuntimeDir -Recurse -Force
+    Write-TorchRocmScratchFree -Path $WorkDir -Step 'twin venv ready'
     $pyTag = Get-TorchRocmPythonTag -Python $venvPy
     $include = Join-Path $WorkDir 'torch-free-threaded.cmake'
     [IO.File]::WriteAllText($include, (Get-TorchRocmTwinProjectInclude) + "`n")
@@ -375,6 +402,7 @@ function Invoke-TorchRocmFreeThreadedTwin {
             -AbiTag "${pyTag}t" -LogPrefix 'torch-rocm-ft' `
             -ImportCode "import sys, torch; assert not sys._is_gil_enabled(), 'import torch enabled the GIL'; print(torch.__version__, torch.version.hip, 'GIL off')"
     } finally { Remove-Item -LiteralPath 'Env:\CMAKE_ARGS' -ErrorAction SilentlyContinue }
+    Write-TorchRocmScratchFree -Path $WorkDir -Step 'twin wheel installed'
     $lines = Assert-TorchRocmTwinBuildTree -BuildDir (Join-Path $TorchSrc 'build')
     Write-Host "free-threaded torch: Py_GIL_DISABLED=1 on $lines compile line(s)"
     $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag "${pyTag}t")
@@ -410,7 +438,8 @@ try {
     $pins = @{}
     foreach ($k in @([Environment]::GetEnvironmentVariables().Keys | Where-Object { "$_" -like 'TORCH_ROCM_WINDOWS_*' })) { $pins["$k"] = [Environment]::GetEnvironmentVariable("$k") }
     $req = Join-Path $WorkDir 'rocm-runtime.txt'
-    Set-Content -LiteralPath $req -Encoding utf8 -Value @(Save-TorchRocmRuntimeWheel -Dir (Join-Path $WorkDir 'rocm-runtime') -Pin @(Get-TorchRocmRuntimePin -Pins $pins))
+    $runtimeDir = Join-Path $WorkDir 'rocm-runtime'
+    Set-Content -LiteralPath $req -Encoding utf8 -Value @(Save-TorchRocmRuntimeWheel -Dir $runtimeDir -Pin @(Get-TorchRocmRuntimePin -Pins $pins))
     Set-TorchRocmBootstrapEnvironment -GpuTargets $build.GpuTargets
     Install-TorchRocmRuntimeRequirement -Python $venvPy -Requirement $req -WorkDir $WorkDir -LogName 'torch-rocm-runtime.log'
     $pyTag = Get-TorchRocmPythonTag -Python $venvPy
@@ -439,10 +468,14 @@ try {
     $twinPlan = Get-TorchRocmTwinPlan -Verdict $twinRow.Verdict -Evidence $twinRow.Evidence
     Write-Host $twinPlan.Reason
     if ($twinPlan.Build) {
-        $twin = Invoke-TorchRocmFreeThreadedTwin -TorchSrc $torchSrc -WorkDir $WorkDir -RuntimeRequirement $req -BuildVersion $torchVersion -OutputDir $FreeThreadedOutputDir
+        Clear-TorchRocmTwinRoom -BuiltWheel $torchWheel -StagedDir $OutputDir
+        $twin = Invoke-TorchRocmHardlinked {
+            Invoke-TorchRocmFreeThreadedTwin -TorchSrc $torchSrc -WorkDir $WorkDir -RuntimeRequirement $req -RuntimeDir $runtimeDir `
+                -BuildVersion $torchVersion -OutputDir $FreeThreadedOutputDir
+        }
         Write-Host "free-threaded: staged $twin"
     }
-    Remove-Item -LiteralPath (Join-Path $WorkDir 'rocm-runtime') -Recurse -Force
+    if (Test-Path -LiteralPath $runtimeDir) { Remove-Item -LiteralPath $runtimeDir -Recurse -Force }
     Complete-CurrentBuildPhase
 } catch {
     Complete-SourceBuildFailure -Label 'PyTorch ROCm' -ErrorRecord $_
