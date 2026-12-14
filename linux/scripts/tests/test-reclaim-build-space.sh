@@ -36,19 +36,13 @@ EOF
 cat > "${work}/bin/nerdctl" <<'EOF'
 #!/usr/bin/env bash
 printf 'nerdctl %s\n' "$*" >> "${FAKE_CALLS}"
-# LATE values answer every ps after the busy check: a container that started in between.
-late=0
-[ "$(grep -c '^nerdctl ps -q$' "${FAKE_CALLS}")" -le 1 ] || late=1
 case "$*" in
-  "ps -q")
-    [ "${FAKE_PS_FAIL}" != 1 ] || exit 1
-    if [ "${late}" = 1 ]; then [ "${FAKE_PS_FAIL_LATE}" != 1 ] || exit 1; printf '%s' "${FAKE_CONTAINERS_LATE}"; fi
-    printf '%s' "${FAKE_CONTAINERS}" ;;
-  "inspect --format "*) printf 'held-build\t%s/held-build\n\t/etc/hosts\n' "${FAKE_VOLROOT}" ;;
+  "ps -q") [ "${FAKE_PS_FAIL}" != 1 ] || exit 1; printf '%s' "${FAKE_CONTAINERS}" ;;
+  "inspect --format "*) printf '%s|%s\n|/etc/hosts\n' "${FAKE_MOUNT_NAME:-}" "${FAKE_MOUNT_SOURCE:-/srv/data}" ;;
   "volume ls -q") printf 'bb-build\nox-target\nheld-build\n' ;;
   "volume inspect --format {{.Mountpoint}} "*) printf '%s/%s' "${FAKE_VOLROOT}" "${*: -1}" ;;
   "images -q --filter dangling=true") printf 'aaa\n' ;;
-  "volume ls -q --filter dangling=true") printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\n' ;;
+  "volume ls -q --filter dangling=true") printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\nbb-build\nbb-sccache\nox-cargo-home\nbb-cargo\nrepo-uv-cache\n' ;;
   "volume inspect "*) case "${*: -1}" in llm_*) printf '{"com.docker.compose.project":"llm"}' ;; *) printf 'null' ;; esac ;;
   "images --format"*) printf 'ghcr.io/o/p:latest\tsha256:pub\nghcr.io/o/p:base\tsha256:local\ndocker.io/x:1\tsha256:pub\nghcr.io/o/p:<none>\tsha256:pub\n' ;;
 esac
@@ -100,11 +94,20 @@ t_assert_eq 0 "$(grep -c -v -e '^nerdctl ps -q$' "${calls}" || true)" "no store 
 t_assert_eq yes "$(exists "${work}/ctx/old")" "the old handoff stays"
 t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "the old build tree stays"
 
-t_case "a running container skips everything"
+t_case "a running container skips the floor-driven steps"
 run_reclaim 10 FAKE_CONTAINERS=c1
 t_assert_eq 0 "${rc}" "a skip is not a failure"
+t_assert_contains "${out}" "SKIPPED the floor-driven steps: a container is running"
 t_assert_contains "${out}" "container c1"
 t_assert_eq yes "$(exists "${work}/cache/old-slug")" "the old export stays"
+t_assert_eq yes "$(exists "${work}/ctx/old")" "the old handoff stays"
+t_assert_no_grep "${calls}" -e '^nerdctl (rmi|volume rm|image prune|images)'
+t_assert_no_grep "${calls}" '^prune-safe'
+
+t_case "an unrelated running container does not block the build-tree step"
+run_reclaim 500 FAKE_CONTAINERS=c1
+t_assert_eq no "$(exists "${vols}/bb-build/old-tree")" "the old tree goes"
+t_assert_eq no "$(exists "${vols}/held-build/old-tree")" "so does the other idle volume's"
 
 t_case "a check that cannot answer counts as busy"
 run_reclaim 10 FAKE_PGREP_RC=2
@@ -148,16 +151,19 @@ t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "an unnamed one is left"
 t_assert_no_grep "${calls}" '^nerdctl volume ls -q$'
 
 t_case "a volume a running container mounts keeps its trees"
-run_reclaim 500 FAKE_CONTAINERS_LATE=c9
+run_reclaim 500 FAKE_CONTAINERS=c9 FAKE_MOUNT_NAME=held-build
 t_assert_contains "${out}" "keeping volume held-build: a running container mounts it"
 t_assert_eq yes "$(exists "${vols}/held-build/old-tree")" "the mounted volume's old tree stays"
 t_assert_eq no "$(exists "${vols}/bb-build/old-tree")" "an unmounted volume is still reclaimed"
+run_reclaim 500 FAKE_CONTAINERS=c9 FAKE_MOUNT_SOURCE="${vols}/held-build/old-tree"
+t_assert_eq yes "$(exists "${vols}/held-build/old-tree")" "a bind mount of a path inside the volume holds it too"
 
 t_case "mounts that cannot be read keep every build tree"
-run_reclaim 500 FAKE_PS_FAIL_LATE=1
+run_reclaim 500 FAKE_PS_FAIL=1
 t_assert_eq 0 "${rc}" "exit status"
 t_assert_contains "${out}" "keeping every build tree"
 t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "the old tree stays"
+t_assert_eq yes "$(exists "${work}/ctx/old")" "the floor-driven steps stay skipped"
 
 t_case "below the floor every step runs and only the allowed items go"
 run_reclaim 10 FAKE_PUBLISHED=sha256:pub
@@ -168,6 +174,9 @@ t_assert_grep "${calls}" '^nerdctl volume rm anon1$'
 t_assert_grep "${calls}" '^nerdctl volume rm ox-target$'
 t_assert_no_grep "${calls}" 'volume rm lane-var-cache-sccache'
 t_assert_no_grep "${calls}" 'volume rm llm_open-webui-data'
+for kept in bb-build bb-sccache ox-cargo-home bb-cargo repo-uv-cache; do
+  t_assert_no_grep "${calls}" "volume rm ${kept}\$"
+done
 t_assert_grep "${calls}" '^prune-safe keep=120 dup=0 dry=$'
 t_assert_grep "${calls}" '^nerdctl rmi ghcr.io/o/p:latest$'
 t_assert_no_grep "${calls}" 'rmi ghcr.io/o/p:base'

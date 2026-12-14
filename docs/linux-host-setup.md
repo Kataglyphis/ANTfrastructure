@@ -721,11 +721,14 @@ bash linux/host-config/reclaim-build-space.sh --always --dry-run   # every step,
 ```
 
 It never runs beside a build: it skips, and changes nothing, while a chain,
-`nerdctl build`, `buildctl build`, a push, pull, save, load or run, or any
-container is running. A check that cannot answer counts as busy. The processes
+`nerdctl build`, `buildctl build`, a push, pull, save, load or run is running.
+A running container skips every step but `stale_build_trees`. That step
+checks each volume against the containers' mounts. A check that cannot answer counts
+as busy. The processes
 it descends from do not count, so a chain's own preflight can call it.
 
-The first step is age-based and runs at any free space:
+The first step is age-based and runs at any free space, beside unrelated
+containers:
 
 - `stale_build_trees`: a named volume whose name ends in `-build`, such as the
   `/build` volume of the C++ consumers' containers, holds one build tree per
@@ -744,8 +747,9 @@ and stops once the floor is met:
    chain leaves them behind.
 2. `dangling`: untagged images (`nerdctl image prune -f`, without `-a`).
 3. `volumes`: unused volumes. It keeps compose volumes, which hold a stack's
-   data such as models and chats, and every volume whose name marks a compile
-   cache (`sccache`, `ccache`, `cargo`, `uv-cache`).
+   data such as models and chats. It keeps every volume whose name marks a
+   compile cache (`sccache`, `ccache`, `cargo`, `uv-cache`, a `-uv` suffix).
+   It keeps every `-build` volume. A full disk never wipes them.
 4. `layers`: `prune-safe.sh` with `PRUNE_KEEP_GB=120`. The cachemounts survive,
    and the script proves it.
 5. `published`: a local `ghcr.io` tag whose digest ghcr.io still serves, so a

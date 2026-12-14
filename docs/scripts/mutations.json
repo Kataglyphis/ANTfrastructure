@@ -77903,8 +77903,8 @@
  {
   "id": "host.reclaim-build-trees-run-at-any-free-space",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "      *\" ${step} \"*) say \"step ${step#reclaim_} (age-based: runs at any free space)\"; \"${step}\"; continue ;;",
-  "replace": "      __never__) ;;",
+  "find": "    say \"step ${step#reclaim_} (age-based: runs at any free space)\"",
+  "replace": "    if floor_met; then break; fi",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "a timer that waits for a full disk lets finished build trees fill it first"
  },
@@ -77979,5 +77979,37 @@
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "an age of zero reclaims a tree a build is writing right now"
+ },
+ {
+  "id": "host.reclaim-build-trees-beside-unrelated-containers",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      \"container \"*|\"containers: \"*) ;;",
+  "replace": "      __never__) ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a long-running service container would block the step for good, and the trees fill the disk"
+ },
+ {
+  "id": "host.reclaim-build-process-stops-every-step",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      *) return 1 ;;\n    esac\n  done <<< \"$1\"",
+  "replace": "      *) ;;\n    esac\n  done <<< \"$1\"",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a running build may be writing the very tree the age check calls stale"
+ },
+ {
+  "id": "host.reclaim-container-skips-floor-steps",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ -n \"${busy}\" ]; then\n    say \"SKIPPED the floor-driven steps",
+  "replace": "  if false; then\n    say \"SKIPPED the floor-driven steps",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the floor-driven steps delete layers and images a running container may use"
+ },
+ {
+  "id": "host.reclaim-keeps-build-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  case \"$1\" in *-build) return 0 ;; esac",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a full disk must not wipe a whole build volume; its stale trees go by age instead"
  }
 ]
