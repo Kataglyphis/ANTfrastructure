@@ -39,15 +39,16 @@ The jobs:
   checked tree is uploaded as `docs-site-<site-name>`, hidden files included. A newer
   commit on the same ref cancels this job.
 - **`publish`** downloads that tree and runs `deploy-over-ftp`. It runs only on a **push to
-  `develop` or `main`**, or a dispatch there with `publish-on-dispatch: true`; never on a
-  pull request. Its concurrency group is `docs-publish-<site-name>`, one per repository
+  `develop` or `main`**, a dispatch there with `publish-on-dispatch: true`, or a scheduled
+  run there with `publish-on-schedule: true`; never on a pull request. Its concurrency group is `docs-publish-<site-name>`, one per repository
   and site, with `cancel-in-progress: false`: a newer run waits, an upload is never cut
   off. It holds the only FTP secrets; the build never sees them.
 - **`await-green`** runs between `site` and `publish` when `await-green: true`. The lanes
   run beside the docs workflow, so without it a red commit still goes live. Its script,
   `linux/scripts/await-green-runs.sh`, always comes from the hub's `develop`; only the hub
   itself (`hub-path: '.'`) runs its own commit's copy. The script polls the Actions API once
-  a minute. It waits for every other run that a `push` started at `github.sha`. It passes
+  a minute. It waits for every other run that a `push` started at `github.sha`; in a
+  scheduled run, every other scheduled run. It passes
   when each one ends `success`, `skipped` or `neutral`. Any other conclusion fails it and
   names the run. So does the timeout, and so do three failed reads in a row. A run re-run
   green later does not publish; the next push does. When the branch has moved on, the job
@@ -87,6 +88,7 @@ commit changes only docs. The hub's own caller is `.github/workflows/docs.yml`.
 | `live-url` | `''` | The published site's `https://` address. With `isolated-apps`, a `live-check` job after the publish runs `check-live-site.js --isolated` on each app at `<live-url>/<app>/`, against the files and models it published, and through [its inference hook](ftp-deploys.md#the-inference-hook) when it publishes `live-check.json`. A red job means the live app is broken now |
 | `publish` | `true` | `false` builds and checks only, and needs no secrets |
 | `publish-on-dispatch` | `false` | Also publish a `workflow_dispatch` run on `develop` or `main` |
+| `publish-on-schedule` | `false` | Also publish a scheduled run on `develop` or `main`, such as a [nightly run](branch-and-release-strategy.md#nightly) |
 | `await-green` | `false` | Publish only once the commit's other push runs are green. See `await-green` above |
 | `await-green-timeout-minutes` | `180` | How long `await-green` waits before it fails. A whole number from 1 to 350; its job stops at 360 |
 | `await-green-jobs` | `''` | With `await-green`: job names, one per line, that must pass. Without one, nothing publishes |
@@ -176,7 +178,8 @@ Keep `.docs-markdown/` in `.gitignore`.
 checked site to GitHub Pages, for a repository with no FTP site of its own. It takes `command` or
 `builder` and the build inputs `api`, `guides`, `site-dir`, `link-allow` and `submodules`; the hub's
 `.htaccess` and 404 page stay out, since Pages is no Apache. It deploys a push to `develop` or
-`main`, never a pull request.
+`main`, never a pull request. A dispatch or a scheduled run deploys with `publish-on-dispatch` or
+`publish-on-schedule`.
 
 ```yaml
 # .github/workflows/docs.yml in the repository

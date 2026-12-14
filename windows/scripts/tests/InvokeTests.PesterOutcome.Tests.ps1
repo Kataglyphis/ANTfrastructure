@@ -19,8 +19,11 @@ function New-PesterOutcomeRunner {
     }
     $runner = Join-Path $tests 'Invoke-Tests.ps1'
     $source = [IO.File]::ReadAllText($runner)
+    # Read from the runner, so a moved discovery floor never breaks this fixture.
+    $floor = [regex]::Match($source, '(?m)^\$minTests = \d+').Value
+    if (-not $floor) { throw 'Pester runner fixture: Invoke-Tests.ps1 sets no $minTests floor' }
     foreach ($change in @(
-            @{ Find = '$minTests = 2702'; Replace = '$minTests = 1' }
+            @{ Find = $floor; Replace = '$minTests = 1' }
             @{ Find = ' -SummaryFile $SummaryFile -RequireCoverageTargets)'; Replace = ' -SummaryFile $SummaryFile)' }
             @{ Find = ' -SummaryFile $SummaryFile -RequireCoverageTargets:(-not [bool]$Only))'; Replace = ' -SummaryFile $SummaryFile)' }
         )) {

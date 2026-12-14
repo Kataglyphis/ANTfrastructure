@@ -1940,7 +1940,7 @@ lanes, plus one entry being saved, fits inside the quota:
 - one key per preset that is worth it;
 - each capped with the `env` input (sccache keeps its most recent entries under the cap).
 
-`enabled: auto` saves on pushes to the default branch only (since 2026-09-29). The
+`enabled: auto` saves on pushes and scheduled runs on the default branch only (since 2026-09-29). The
 deletion works per branch, so a release push to `main` would otherwise have stored a
 second generation of every key: about 7.3 GB more in BeschleunigerBallett. Every other
 branch, and every pull request and dispatch, restores the default branch's entry, which
