@@ -4544,6 +4544,30 @@
   "why": "a gate a hook runs unconditionally at top level is not scoped to anything; calling it scoped tells the reader the push only checked what it changed"
  },
  {
+  "id": "gate-registry.loaded-files-owned",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "shelled_out(rel, text) + loaded(rel, text)",
+  "replace": "shelled_out(rel, text)",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a gate whose subject is a PowerShell module or a .json would own nothing it reads, so its recipes would credit no gate"
+ },
+ {
+  "id": "gate-registry.loaded-json-default-only",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "(?:Import-Module\\s+|:-)",
+  "replace": "(?:Import-Module\\s+|:-|: )",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a .json a gate only names is not its subject; owning it would credit recipes over files the gate never reads"
+ },
+ {
+  "id": "gate-registry.loaded-json-default",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "(?:Import-Module\\s+|:-)",
+  "replace": "(?:Import-Module\\s+)",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "the .json a gate reads by default is its subject, so recipes over it credit the gate"
+ },
+ {
   "id": "android-parity.divergence-fails",
   "target": "linux/scripts/01-core/verify-android-stage-parity.sh",
   "find": "if [ \"${FAIL}\" -ne 0 ]; then",
@@ -5770,8 +5794,8 @@
  {
   "id": "sccache.launcher-env-guarded",
   "target": "linux/scripts/01-core/cmake-cache-linker.sh",
-  "find": "      compiler_cache_launcher_env 2>/dev/null || true",
-  "replace": "      compiler_cache_launcher_env",
+  "find": "    compiler_cache_launcher_env || return $?\n    _accla_launcher",
+  "replace": "    compiler_cache_launcher_env\n    _accla_launcher",
   "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
   "why": "this file documents running WITHOUT 01-core and the next line falls back to ccache for exactly that reason; a bare call is rc 127 under set -e and aborts the stage instead of degrading"
  },
@@ -10934,16 +10958,16 @@
  {
   "id": "ort-chain.g2-genai-fetch-uv",
   "target": "linux/Dockerfile.media",
-  "find": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
-  "replace": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "find": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "replace": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
   "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
   "why": "GenAI's G2 RUN grades the uv cache the GenAI build RUN fetched into"
  },
  {
   "id": "ort-chain.g2-genai-fetch-pip",
   "target": "linux/Dockerfile.media",
-  "find": "    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
-  "replace": "    --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "find": "    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "replace": "    --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
   "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
   "why": "GenAI's G2 RUN grades the pip cache the GenAI build RUN fetched into"
  },
@@ -17934,10 +17958,18 @@
  {
   "id": "docs-site.workflow-guides-reach-container",
   "target": ".github/workflows/build-docs.yml",
-  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}",
-  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER ${{ inputs.container-args }}",
+  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API ${{ inputs.container-args }}",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "plan reads DOCS_GUIDES on the runner, but the build runs in the container, where a missing -e builds a site without its guides"
+ },
+ {
+  "id": "docs-site.workflow-api-reaches-container",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "plan reads DOCS_API on the runner, but the build runs in the container, where a missing -e builds a markdown site without its API reference"
  },
  {
   "id": "docs-site.sidebars-click-changes-state",
@@ -32107,8 +32139,8 @@
  {
   "id": "lib.cmake-linker-pins-env-launcher",
   "target": "linux/scripts/01-core/cmake-cache-linker.sh",
-  "find": "_accla_launcher=\"${CMAKE_CXX_COMPILER_LAUNCHER:-${CMAKE_C_COMPILER_LAUNCHER}}\"",
-  "replace": "_accla_launcher=\"\"",
+  "find": "local _accla_launcher=\"${CMAKE_CXX_COMPILER_LAUNCHER:-${CMAKE_C_COMPILER_LAUNCHER:-}}\"",
+  "replace": "local _accla_launcher=\"\"",
   "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
   "why": "a launcher that only travels in the environment loses to a FORCEd cache entry"
  },
@@ -76573,6 +76605,302 @@
   "why": "The suite keeps its own persistent uv cache, so a mutation run with an empty XDG cache does not re-download the quality environment."
  },
  {
+  "id": "cmake-presets.include-relative-to-including-file",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (-not [IO.Path]::IsPathRooted($text)) { $text = Join-Path $FileDir $text }",
+  "replace": "  if (-not [IO.Path]::IsPathRooted($text)) { $text = Join-Path $Graph.SourceDir $text }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake resolves a relative include against the file that names it, so a nested include must not resolve against the root file; does not cover the include macros, which the Pester suite grades"
+ },
+ {
+  "id": "cmake-presets.missing-include-named",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw \"File not found: $Path\" }",
+  "replace": "  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a missing include is CMake's own load refusal, so the reader must refuse it by name rather than grade a smaller graph"
+ },
+ {
+  "id": "cmake-presets.duplicate-name-refused",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "      if ($null -ne $known) {",
+  "replace": "      if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a consumer preset named like a hub base preset is a CMake load error, so the reader must refuse it instead of keeping the later one"
+ },
+ {
+  "id": "cmake-presets.earlier-parent-wins",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  foreach ($parent in @(Get-PresetParentName -Preset $entry.Preset)) {",
+  "replace": "  $parents = @(Get-PresetParentName -Preset $entry.Preset); [array]::Reverse($parents)\n  foreach ($parent in $parents) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake takes a field from the first parent that sets it, so the census must not change with a reversed parent walk; does not cover a cycle, which the Pester suite grades"
+ },
+ {
+  "id": "cmake-presets.map-null-blocks-later-parent",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if (-not $Child.Contains($Key)) { $Child[$Key] = $Parent }",
+  "replace": "    if ($null -eq $Child[$Key]) { $Child[$Key] = $Parent }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a cache variable an earlier parent sets to null stays unset, as CMake's map insert never overwrites; a null-check would let a later parent fill it"
+ },
+ {
+  "id": "cmake-presets.census-drops-null-cache-variable",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    } elseif ($Mode -eq 'map' -and ($KeepNull -or $null -ne $sub)) {",
+  "replace": "    } elseif ($Mode -eq 'map') {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake drops a null cache variable, so the census must not print one and a refactor that only unsets a value must still diff"
+ },
+ {
+  "id": "cmake-presets.description-not-inherited",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  name = 'own'; hidden = 'own'; inherits = 'own'; description = 'own'; displayName = 'own'; vendor = 'own'",
+  "replace": "  name = 'own'; hidden = 'own'; inherits = 'own'; description = 'scalar'; displayName = 'own'; vendor = 'own'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "description is never inherited in CMake, so a hub base description must not reach a consumer preset's census"
+ },
+ {
+  "id": "cmake-presets.test-execution-merged-per-field",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "overwriteConfigurationFile = 'scalar'; output = 'object'; execution = 'object'; filter = 'filter'",
+  "replace": "overwriteConfigurationFile = 'scalar'; output = 'object'; execution = 'scalar'; filter = 'filter'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a test preset that sets one execution field keeps the base's other execution fields, as CMake merges that object field by field"
+ },
+ {
+  "id": "cmake-presets.unreachable-parent-refused",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (-not (Test-PresetFileReach $Graph $file $parentEntry.File)) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake resolves a parent only in files the preset's own file includes, so a parent from a sibling include must be reported"
+ },
+ {
+  "id": "cmake-presets.order-conflict-reported",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "      if ($first[$field][1] -cne $json) {",
+  "replace": "      if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "two parents giving one field different values leave the result to their order, which a later reorder changes silently"
+ },
+ {
+  "id": "cmake-presets.hidden-reference-reported",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (Test-PresetHidden $target.Preset) { return 'which is hidden' }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a visible build, test or package preset, or a psd1 row, naming a hidden configure preset fails only when CMake runs it"
+ },
+ {
+  "id": "cmake-presets.workflow-first-step-configure",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (($Index -eq 0) -ne ($type -ceq 'configure')) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake runs a workflow only with exactly one configure step, the first, so a build-first or second configure step must be reported"
+ },
+ {
+  "id": "cmake-presets.workflow-one-configure-preset",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if ($target -cne $Configure) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "every later workflow step must build, test or package the workflow's own configure preset, which CMake checks only at run time"
+ },
+ {
+  "id": "cmake-presets.windows-condition-inherited",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if (Test-PresetWindowsCondition $resolved['condition']) { $name }",
+  "replace": "    if (Test-PresetWindowsCondition $Graph.Presets['configure'][$name].Preset['condition']) { $name }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "consumer Windows presets take their condition from the hub base, so the Windows checks must read the resolved condition, not the preset's own"
+ },
+ {
+  "id": "cmake-presets.windows-dir-case-and-separator",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  return ($Dir -replace '\\\\', '/').TrimEnd('/').ToLowerInvariant()",
+  "replace": "  return $Dir",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "Windows paths ignore case and a trailing separator, so two spellings of one binaryDir must still collide"
+ },
+ {
+  "id": "cmake-presets.psd1-missing-rule",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if ($windows.Count -gt 0) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "visible Windows presets without Build-Windows.config.psd1 rows leave the hub's Windows build nothing to build; a repo without Windows presets needs no psd1"
+ },
+ {
+  "id": "cmake-presets.psd1-nonvacuity-guard",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if (-not (Test-PresetWindowsCondition $resolved['condition'])) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "a row naming a preset the Windows checks cannot see would make those checks grade nothing"
+ },
+ {
+  "id": "cmake-presets.psd1-builddir",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "  if ((ConvertTo-PresetDirKey ([string]$resolved['binaryDir'])) -cne (ConvertTo-PresetDirKey $expected)) {",
+  "replace": "  if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "the Windows build streams artifacts back from the row's BuildDir, so it must be the binaryDir its preset resolves to"
+ },
+ {
+  "id": "cmake-presets.psd1-duplicate",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if ($byDir.Contains($key)) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "two rows building into one directory overwrite each other's artifacts"
+ },
+ {
+  "id": "cmake-presets.base-sccache",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"COMPILER_CACHE\": \"sccache\"",
+  "replace": "\"COMPILER_CACHE\": \"ccache\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "every consumer configure preset caches through sccache from the base; the golden census pins it"
+ },
+ {
+  "id": "cmake-presets.base-tsan-asan-off",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"myproject_ENABLE_SANITIZER_THREAD\": \"ON\",\n        \"myproject_ENABLE_SANITIZER_ADDRESS\": \"OFF\"",
+  "replace": "\"myproject_ENABLE_SANITIZER_THREAD\": \"ON\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "Sanitizers.cmake drops TSan beside ASan, so the TSan base must switch ASan off or the TSan presets build without TSan"
+ },
+ {
+  "id": "cmake-presets.base-fuzz-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-fuzz/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build/\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "the fuzz preset keeps its own build directory, so a fuzz configure never reuses the debug tree"
+ },
+ {
+  "id": "cmake-presets.base-coverage-block",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"myproject_ENABLE_COVERAGE\": \"ON\"",
+  "replace": "\"myproject_ENABLE_COVERAGE\": \"OFF\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "coverage is off unless a preset inherits kataglyphis-coverage, so that block alone must switch it on"
+ },
+ {
+  "id": "cmake-presets.base-gnu-compiler-configured",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"CMAKE_C_COMPILER\": \"gcc\"",
+  "replace": "\"CMAKE_C_COMPILER\": \"cc\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-base.sh",
+  "why": "a real CMake configure through a consumer include must see the GNU base's compiler; does not cover a build"
+ },
+ {
+  "id": "cmake-presets.arch-toolset-string-is-value",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "    if ($Kind -eq 'configure' -and $field -cin 'architecture', 'toolset') {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake takes architecture and toolset as a string or a value and strategy object, so a string must be read as the value rather than refused; does not cover a Visual Studio configure"
+ },
+ {
+  "id": "cmake-presets.arch-strategy-inherited-apart",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "architecture = 'object'; toolset",
+  "replace": "architecture = 'scalar'; toolset",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake inherits an architecture's value and strategy separately, so a child's string keeps the parent's external strategy; does not cover the toolset's host and version keys inside the value string"
+ },
+ {
+  "id": "cmake-presets.cmake-executable-not-inherited",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "cmakeExecutable = 'own'",
+  "replace": "cmakeExecutable = 'scalar'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake reads cmakeExecutable and discards it, so a parent's value must not appear in a child's census"
+ },
+ {
+  "id": "cmake-presets.package-config-file-not-inherited",
+  "target": "windows/scripts/modules/WindowsCMakePresets.Common.psm1",
+  "find": "configFile = 'own'",
+  "replace": "configFile = 'scalar'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "CMake's package presets do not inherit configFile, so a parent's value must not appear in a child's census; does not cover cpack itself"
+ },
+ {
+  "id": "cmake-presets.base-tsan-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-tsan-clang/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build/\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-base.sh",
+  "why": "the TSan preset builds in its own build-tsan-clang tree, which both C++ consumers name; a real CMake configure must land there"
+ },
+ {
+  "id": "cmake-presets.base-clangcl-relwithdebinfo-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-clangcl-relwithdebinfo/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build-clangcl-release/\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "each Windows base keeps its own build-clangcl-<config> tree, so a RelWithDebInfo configure never reuses the Release one; the golden census pins it"
+ },
+ {
+  "id": "cmake-presets.gate-visible-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "$bad.Add(\"$line is visible; a base holds hidden presets only\")",
+  "replace": "$null = \"$line\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a visible preset in the base would appear in every consumer's preset list, so the gate must refuse it"
+ },
+ {
+  "id": "cmake-presets.gate-prefix-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "if (-not $name.StartsWith(\"kataglyphis-\", [StringComparison]::Ordinal))",
+  "replace": "if ($false)",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a base name outside kataglyphis- can collide with a consumer's own preset, which CMake refuses as a duplicate"
+ },
+ {
+  "id": "cmake-presets.gate-issues-reported",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "foreach ($issue in @(Get-CMakePresetIssue -Graph $graph))",
+  "replace": "foreach ($issue in @())",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a missing or cyclic parent in the base breaks every consumer preset that inherits it"
+ },
+ {
+  "id": "cmake-presets.gate-exit-code",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "if ($bad.Count -gt 0) { exit 1 }",
+  "replace": "if ($bad.Count -lt 0) { exit 1 }",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a finding printed but not turned into the exit code passes preflight"
+ },
+ {
+  "id": "cmake-presets.gate-no-pwsh-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "  exit 2\nfi\n[ -f",
+  "replace": "  exit 0\nfi\n[ -f",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "without pwsh the gate checks nothing, so it must fail rather than pass"
+ },
+ {
+  "id": "lib.repo-hygiene-consumer-root-missing-refused",
+  "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
+  "find": "    if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { throw \"${Label}: repo root '$candidate' does not exist.\" }",
+  "replace": "    if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
+  "why": "a named repo root that does not exist must fail the shared suite, not let it grade the next candidate"
+ },
+ {
+  "id": "lib.repo-hygiene-consumer-root-cwd-fallback",
+  "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
+  "find": "  $cwd = (Get-Location -PSProvider FileSystem).ProviderPath",
+  "replace": "  $cwd = $PSScriptRoot",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
+  "why": "inside a consumer the suite's own directory is the hub submodule, so the fallback must be the cwd's work tree"
+ },
+ {
   "id": "cross-build.apt-libgcc-restores-pruned-indexes",
   "target": "linux/scripts/01-core/cross-apt.sh",
   "find": "  _cross_libgcc_indexes \"${arches[@]}\" || return 1\n",
@@ -76595,6 +76923,142 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-cross-apt.sh",
   "why": "an apt update on every pin costs a full index fetch per target install"
+ },
+ {
+  "id": "docs-site.markdown-badges-hidden",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    text = BADGES.sub(\"\", text)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the generated badge table renders as a wall of images under the title; GitHub keeps it, the site has the sidebar"
+ },
+ {
+  "id": "docs-site.markdown-logo-once",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    rest = text[header.end() :].lstrip(\"\\n\")",
+  "replace": "    rest = block + text[header.end() :]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the README header's logo repeats the one the sidebar already shows"
+ },
+ {
+  "id": "docs-site.markdown-hero",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "(f'<p class=\"hero-section\">{hero}</p>\\n\\n' if hero else \"\")",
+  "replace": "\"\"",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "without its tagline the start page opens on the first paragraph and says nowhere what the project is"
+ },
+ {
+  "id": "docs-site.markdown-family-site",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        if published:\n",
+  "replace": "        if False:\n",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a link into a family submodule must land on that repository's own docs site when it publishes the page"
+ },
+ {
+  "id": "docs-site.markdown-family-github",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        return f\"https://github.com/{repo}/{kind}/develop/{inner}\".rstrip(\"/\") + anchor",
+  "replace": "        return \"\"",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a submodule path is no page of this site, so without the GitHub URL the link fails the -W build"
+ },
+ {
+  "id": "docs-site.markdown-family-only",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            if other.split(\"/\", 1)[0].lower() == owner",
+  "replace": "            if other",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "another project's docs layout is unknown, so its links are left as written"
+ },
+ {
+  "id": "docs-site.markdown-api-entry",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        entries.insert(at, f\"API reference <{API_PAGE[: -len('.md')]}>\")",
+  "replace": "        pass",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the api input's reference is reachable only through this sidebar entry"
+ },
+ {
+  "id": "docs-site.markdown-api-reserved",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if api and any(p.startswith(\"api/\") for p in pages):",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the API reference is copied over api/, so a page there would vanish from the site"
+ },
+ {
+  "id": "docs-site.plan-api-markdown-only",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  [ \"${DOCS_BUILDER:-}\" = markdown ] || die \"api without the markdown builder\"",
+  "replace": "  true || die \"api without the markdown builder\"",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "api beside another builder would be silently ignored, and the caller would believe its reference published"
+ },
+ {
+  "id": "docs-site.plan-api-kind",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "    *) die \"bad api\"",
+  "replace": "    __never__) die \"bad api\"",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "an unknown api value would build no reference and leave a dead sidebar entry"
+ },
+ {
+  "id": "docs-site.build-api-runs",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "      [ -z \"${DOCS_API}\" ] || _docs_site_api \"${DOCS_API}\"",
+  "replace": "      true",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "the api input is a promise to build the reference with the hub's driver"
+ },
+ {
+  "id": "docs-site.build-api-copied",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  cp -R \"${src}/.\" \"${site}/api/\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "the driver writes its own directory; only the copy puts the reference into the published site"
+ },
+ {
+  "id": "docs-site.build-api-rustdoc-index",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  [ ! -e \"${site}/api/index.html\" ] || return 0\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "cargo doc writes no index.html, so the sidebar's API reference entry would be a dead link"
+ },
+ {
+  "id": "docs-site.build-api-first-crate",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "    crate=\"${first//\\\"/}\"",
+  "replace": "    crate=\"\"",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a workspace root has no package, so /api/ must send the reader to a crate crates.js lists"
+ },
+ {
+  "id": "docs-site.workflow-api-env",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      DOCS_API: ${{ inputs.api }}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "plan validates and the build reads the api input only as this environment name"
+ },
+ {
+  "id": "docs-site.workflow-api-container",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "-e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES",
+  "replace": "-e DOCS_BUILDER -e DOCS_GUIDES",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "the build runs in the image, which sees only the names passed with -e"
+ },
+ {
+  "id": "docs-site.check-api-reference",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "    node \"${DOCS_SITE_HUB}/linux/scripts/check-docs-sidebars.js\" \"${site}/api\"",
+  "replace": "    true",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k callers",
+  "why": "the API reference is rustdoc's or dartdoc's layout, which the check of the Sphinx root never opens"
  },
  {
   "id": "host.reclaim-skips-while-a-build-runs",
@@ -76907,6 +77371,70 @@
   "replace": "\"${src_dir}/build/CMakeCache.txt\" 2>/dev/null && return 0",
   "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
   "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
+ },
+ {
+  "id": "cross-build.cache-linker-takes-the-resolvers-pick",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "  _flag_disabled \"${USE_CCACHE:-true}\" && return 0\n",
+  "replace": "  _flag_disabled \"${USE_CCACHE:-true}\" && return 0\n  command -v ccache >/dev/null 2>&1 || return 0\n",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a stage with sccache but no ccache binary compiled uncached, its launcher never pinned"
+ },
+ {
+  "id": "cross-build.cache-linker-names-no-cache-tool",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "_accla_launcher=\"$(compiler_cache_launcher)\" || _accla_launcher=\"\"",
+  "replace": "_accla_launcher=\"$(compiler_cache_launcher)\" || _accla_launcher=ccache",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a fallback named at the call site overrides the one resolver for every consumer"
+ },
+ {
+  "id": "cross-build.cache-linker-needs-the-resolver",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "  _accla_require_resolver || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a caller that never loaded common.sh used to get ccache by name, with no warning of the missing wiring"
+ },
+ {
+  "id": "wheels-source.iree-takes-the-resolvers-pick",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "    _iree_launcher=\"$(compiler_cache_launcher)\" || _iree_launcher=\"\"\n",
+  "replace": "    _iree_launcher=\"$(compiler_cache_launcher)\" || _iree_launcher=ccache\n",
+  "test": "bash linux/scripts/tests/test-iree-compiler-cache.sh",
+  "why": "IREE's LLVM build fell back to ccache by name and said nothing when no cache was usable"
+ },
+ {
+  "id": "wheels-source.iree-ccache-knobs-only-for-ccache",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "        ccache) _iree_ccache_env ;;\n",
+  "replace": "        ccache) ;;\n",
+  "test": "bash linux/scripts/tests/test-iree-compiler-cache.sh",
+  "why": "a ccache fallback without its size and sloppiness evicts IREE's LLVM before the next run"
+ },
+ {
+  "id": "cross-build.qnn-fetch-renames-in-whole",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "        local part=\"${dest}.${BASHPID}.part\"\n",
+  "replace": "        local part=\"${dest}\"\n",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "the QNN cache mount is shared, so a stage could read the zip another stage is still writing"
+ },
+ {
+  "id": "cross-build.qnn-failed-fetch-leaves-nothing",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "            rm -f \"${part}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "a half-written download would sit in the shared cache mount for the next stage"
+ },
+ {
+  "id": "cross-build.qnn-cache-mount-shared",
+  "target": "linux/Dockerfile.media",
+  "find": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,",
+  "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
  },
  {
   "id": "doc-prose.write-never-raises",

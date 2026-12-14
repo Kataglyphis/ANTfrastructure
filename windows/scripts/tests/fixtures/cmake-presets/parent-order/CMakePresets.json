@@ -1,0 +1,9 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "n", "hidden": true, "cacheVariables": {"N": null}},
+    {"name": "a", "hidden": true, "generator": "A", "binaryDir": "a", "cacheVariables": {"K": "A", "N": "A"}},
+    {"name": "b", "hidden": true, "generator": "B", "toolchainFile": "b.cmake", "cacheVariables": {"K": "B", "M": "B", "N": "B"}},
+    {"name": "v", "inherits": ["n", "a", "b"], "binaryDir": "v", "cacheVariables": {"M": "V"}}
+  ]
+}

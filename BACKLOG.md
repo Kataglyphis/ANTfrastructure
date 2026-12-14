@@ -282,7 +282,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       ([linux-accelerator-images.md](docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin)):
       1. OpenVINO `OPENVINO_VERSION` 2026.5.0 at `OPENVINO_COMMIT`, from source into `/opt/openvino` in a
          new `openvino` media stage, with system TBB and every CMake download off; `000-openvino.conf`.
-      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.8.1 (`38-build-openvino-plugin-ep.sh`) over the
+      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.9.0 (`38-build-openvino-plugin-ep.sh`) over the
          chain CPU prefix, in its own stage, with seeded GSL, nlohmann_json and googletest, G2, the
          census contract, the verify stage and `accel_openvino_plugin_verdict`; `ORT_OPENVINO_EP_ROOT`.
       3. FFmpeg's `--enable-libopenvino` against `/opt/openvino` only, fatal on amd64.
@@ -2741,6 +2741,24 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       lost the handler this way. (b) `Get-BuildWorkspaceConfig` falls back to the repo root when no workspace variable
       is named, instead of reading the whole `Env:` drive, with a case in `WindowsConfig.Common.Tests.ps1`. (c) A skip
       mode in `verify-test-reports.py` for pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
+- [ ] **CON349 — hidden CMake base presets both C++ consumers inherit** [M, ★★; owner, reuse program]. **In source
+      since 2026-12-13:** `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets
+      and the `kataglyphis-test` test preset; a consumer includes it and keeps every visible name and resolved value
+      ([`cmake/README.md`](cmake/README.md#presets)). Coverage stays off unless a preset inherits
+      `kataglyphis-coverage` (owner). `WindowsCMakePresets.Common.psm1` reads the include graph with CMake's
+      inheritance rules and prints the census; the shared `CMakePresets.Integrity.Tests.ps1` grades a consumer's graph
+      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; the
+      preflight slug `cmake-presets` owns the base and the reader; 35 `cmake-presets.*` recipes. The module's 95 %
+      coverage floor stays, and `$minTests` stays as it is (owner, 2026-12-13). Left: each consumer includes the file,
+      inherits per preset with an empty census diff, replaces its own presets suite with the hub's and bumps its pin;
+      the hub's Windows lane runs the new Pester suites once.
+- [ ] **CON352 — one spelling for the C++ consumers' preset names and build directories** [S, ★; owner].
+      **Decided 2026-12-13, the owner accepted all five:** (1) TSan with clang is `linux-debug-tsan-clang` in
+      `build-tsan-clang/`; (2) Linux clang Release builds in `build/`; (3) clang-cl RelWithDebInfo builds in
+      `build-clangcl-relwithdebinfo/`; (4) a test preset is named `test-<configure preset>`; (5) the GNU presets drop
+      their `COMPILER_CACHE=ccache` override, so the base's sccache applies. **In source since 2026-12-13:** the base
+      carries (1) to (3) as `binaryDir`, and `kataglyphis-test` and `cmake/README.md` name (4) and (5). Left: the
+      consumer adoption PRs carry the renames, each in its own repo.
 
 ## Open — hub tooling and the dev host
 
@@ -3112,28 +3130,28 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       it), lower its `words` row in the same commit, and delete the row once the page fits. The hub's pages over
       the ceiling, with their words when the ceiling went on:
       `docs/shared-script-libraries.md` 27595, `docs/linux-accelerator-images.md` 26053,
-      `docs/cross-build-verification.md` 23125, `docs/build-cache-tiers.md` 21784,
-      `docs/consumer-image-contract.md` 20712, `docs/linux-cross-failures.md` 19817, `docs/linux-cross-builds.md`
+      `docs/cross-build-verification.md` 23158, `docs/build-cache-tiers.md` 21816,
+      `docs/consumer-image-contract.md` 20712, `docs/linux-cross-failures.md` 19900, `docs/linux-cross-builds.md`
       18541, `docs/windows-cross-builds.md` 18514, `docs/geniex-local-ai-setup.md` 5802, `docs/windows-rocm.md`
       16735, `docs/windows-build-lanes.md` 15676, `docs/windows-failures.md` 15017, `docs/local-proof-workflows.md`
-      13568, `docs/windows-build-invariants.md` 13530, `docs/windows-build-resources.md` 12259,
-      `docs/third-party-licenses.md` 11987, `docs/windows-build-matrix.md` 11932, `docs/linux-host-setup.md` 11073,
+      13568, `docs/windows-build-invariants.md` 13529, `docs/windows-build-resources.md` 12259,
+      `docs/third-party-licenses.md` 11987, `docs/windows-build-matrix.md` 11931, `docs/linux-host-setup.md` 11073,
       `docs/windows-host-setup.md` 10366, `docs/onnxruntime-single-source.md` 10127,
-      `docs/windows-sources-and-smoke.md` 9998, `docs/docs-sites.md` 9856, `docs/python-ci.md` 9812,
+      `docs/windows-sources-and-smoke.md` 9998, `docs/docs-sites.md` 9817, `docs/python-ci.md` 9812,
       `docs/gate-operations.md` 9193, `docs/dependency-rewrite-driver.md` 8982,
       `docs/dependency-fleet-and-sources.md` 8441, `docs/dependency-pins-and-lockfiles.md` 8428,
-      `docs/adopting-in-a-new-project.md` 8420, `docs/python-app-bundles.md` 7413, `docs/mutation-gate.md` 7253,
-      `docs/windows-script-reference.md` 7240, `docs/size-and-complexity-gates.md` 6159,
+      `docs/adopting-in-a-new-project.md` 8552, `docs/python-app-bundles.md` 7413, `docs/mutation-gate.md` 7253,
+      `docs/windows-script-reference.md` 7240, `docs/size-and-complexity-gates.md` 6165,
       `docs/artifact-copy-completeness.md` 6117, `docs/linux-build-basics.md` 6076, `docs/gen1-riscv64-genai.md`
       5972, `docs/upstreamable-patches.md` 5953, `docs/gate-history.md` 5835, `docs/shell-and-container-gates.md`
       5722, `docs/cpp-and-python-tooling.md` 5565, `docs/readme-and-docs-gates.md` 5307, `docs/other-failures.md`
       5240, `docs/windows-container-build-performance.md` 5230, `linux/ansible/README.md` 5034,
-      `docs/gpu-artifact-receipts.md` 4774, `.github/actions/README.md` 4751, `docs/gate-reports.md` 4461,
+      `docs/gpu-artifact-receipts.md` 4774, `.github/actions/README.md` 4751, `docs/gate-reports.md` 4490,
       `docs/hailo-support.md` 4259, `docs/vulkan-foreign-arch-sdk.md` 4058, `docs/rancher-desktop-linux-containers.md` 4041,
       `docs/ftp-deploys.md` 3912, `docs/overview.md` 3714,
       `docs/build-parallelism-memory-tuning.md` 3694, `docs/duplication-and-knob-contracts.md` 3670,
       `docs/image-acceptance.md` 3658, `docs/windows-agentic-loop.md` 3555, `docs/language-ai.md` 3406,
-      `linux/sccache-s3/README.md` 3347, `linux/monitoring/README.md` 3233, `linux/llm-stack/README.md` 3139,
+      `linux/sccache-s3/README.md` 3347, `linux/monitoring/README.md` 3233, `cmake/README.md` 3199, `linux/llm-stack/README.md` 3139,
       `shared/config/README.md` 3048.
       Done when `docs/scripts/doc-prose.census` holds no `words` row but the `*` row.
 

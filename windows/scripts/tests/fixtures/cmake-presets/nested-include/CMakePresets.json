@@ -1,0 +1,7 @@
+{
+  "version": 10,
+  "include": ["sub/a.json"],
+  "configurePresets": [
+    {"name": "v", "inherits": "hb"}
+  ]
+}

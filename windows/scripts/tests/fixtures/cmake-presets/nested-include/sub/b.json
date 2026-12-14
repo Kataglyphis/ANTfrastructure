@@ -1,0 +1,6 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "hb", "hidden": true, "generator": "Ninja"}
+  ]
+}
