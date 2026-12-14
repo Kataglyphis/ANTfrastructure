@@ -282,7 +282,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       ([linux-accelerator-images.md](docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin)):
       1. OpenVINO `OPENVINO_VERSION` 2026.5.0 at `OPENVINO_COMMIT`, from source into `/opt/openvino` in a
          new `openvino` media stage, with system TBB and every CMake download off; `000-openvino.conf`.
-      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.8.1 (`38-build-openvino-plugin-ep.sh`) over the
+      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.9.0 (`38-build-openvino-plugin-ep.sh`) over the
          chain CPU prefix, in its own stage, with seeded GSL, nlohmann_json and googletest, G2, the
          census contract, the verify stage and `accel_openvino_plugin_verdict`; `ORT_OPENVINO_EP_ROOT`.
       3. FFmpeg's `--enable-libopenvino` against `/opt/openvino` only, fatal on amd64.
@@ -2741,6 +2741,24 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       lost the handler this way. (b) `Get-BuildWorkspaceConfig` falls back to the repo root when no workspace variable
       is named, instead of reading the whole `Env:` drive, with a case in `WindowsConfig.Common.Tests.ps1`. (c) A skip
       mode in `verify-test-reports.py` for pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
+- [ ] **CON349 — hidden CMake base presets both C++ consumers inherit** [M, ★★; owner, reuse program]. **In source
+      since 2026-12-13:** `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets
+      and the `kataglyphis-test` test preset; a consumer includes it and keeps every visible name and resolved value
+      ([`cmake/README.md`](cmake/README.md#presets)). Coverage stays off unless a preset inherits
+      `kataglyphis-coverage` (owner). `WindowsCMakePresets.Common.psm1` reads the include graph with CMake's
+      inheritance rules and prints the census; the shared `CMakePresets.Integrity.Tests.ps1` grades a consumer's graph
+      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; the
+      preflight slug `cmake-presets` owns the base and the reader; 35 `cmake-presets.*` recipes. The module's 95 %
+      coverage floor stays, and `$minTests` stays as it is (owner, 2026-12-13). Left: each consumer includes the file,
+      inherits per preset with an empty census diff, replaces its own presets suite with the hub's and bumps its pin;
+      the hub's Windows lane runs the new Pester suites once.
+- [ ] **CON352 — one spelling for the C++ consumers' preset names and build directories** [S, ★; owner].
+      **Decided 2026-12-13, the owner accepted all five:** (1) TSan with clang is `linux-debug-tsan-clang` in
+      `build-tsan-clang/`; (2) Linux clang Release builds in `build/`; (3) clang-cl RelWithDebInfo builds in
+      `build-clangcl-relwithdebinfo/`; (4) a test preset is named `test-<configure preset>`; (5) the GNU presets drop
+      their `COMPILER_CACHE=ccache` override, so the base's sccache applies. **In source since 2026-12-13:** the base
+      carries (1) to (3) as `binaryDir`, and `kataglyphis-test` and `cmake/README.md` name (4) and (5). Left: the
+      consumer adoption PRs carry the renames, each in its own repo.
 
 ## Open — hub tooling and the dev host
 

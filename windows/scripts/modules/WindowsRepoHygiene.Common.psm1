@@ -155,5 +155,35 @@ function Test-SubmoduleCommitReachable {
   }
 }
 
+function Resolve-ConsumerRepoRoot {
+  <#
+    .SYNOPSIS
+      The repository a shared suite grades: -RepoRoot, else the first set variable of -EnvName, else the cwd's git top level.
+    .DESCRIPTION
+      The cwd, not the suite's own path, whose top level inside a consumer is the hub submodule.
+      A named root that does not exist throws rather than falling through to the next candidate.
+    .PARAMETER Label
+      The check's name, which starts every error so a consumer's log says which suite refused.
+  #>
+  param(
+    [string]$RepoRoot,
+    [string[]]$EnvName = @('GITHUB_WORKSPACE'),
+    [Parameter(Mandatory)] [string]$Label
+  )
+
+  $candidates = @($RepoRoot) + @($EnvName | ForEach-Object { [Environment]::GetEnvironmentVariable($_) })
+  foreach ($candidate in $candidates) {
+    if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+    if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { throw "${Label}: repo root '$candidate' does not exist." }
+    return (Resolve-Path -LiteralPath $candidate).Path
+  }
+  $cwd = (Get-Location -PSProvider FileSystem).ProviderPath
+  $top = "$(Invoke-GitIn -AllowFailure -Path $cwd -Arguments @('rev-parse', '--show-toplevel') | Select-Object -First 1)".Trim()
+  if (-not $top) {
+    throw "${Label}: no repo root. Pass -RepoRoot, set $($EnvName -join ' or '), or run from inside the repository."
+  }
+  return (Resolve-Path -LiteralPath $top).Path
+}
+
 Export-ModuleMember -Function Get-SubmodulePinDrift, Get-SubmoduleStatusLine,
-  Get-TrackedIgnoredFile, Get-TrackedGeneratedArtifact, Test-SubmoduleCommitReachable
+  Get-TrackedIgnoredFile, Get-TrackedGeneratedArtifact, Test-SubmoduleCommitReachable, Resolve-ConsumerRepoRoot

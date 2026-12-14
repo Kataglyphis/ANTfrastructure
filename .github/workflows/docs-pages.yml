@@ -16,6 +16,10 @@ on:
         description: As build-docs.yml's builder; markdown suits a repository whose docs are its Markdown.
         type: string
         default: ''
+      api:
+        description: As build-docs.yml's api.
+        type: string
+        default: ''
       guides:
         description: As build-docs.yml's guides.
         type: string
@@ -44,6 +48,7 @@ jobs:
     with:
       command: ${{ inputs.command }}
       builder: ${{ inputs.builder }}
+      api: ${{ inputs.api }}
       guides: ${{ inputs.guides }}
       site-dir: ${{ inputs.site-dir }}
       link-allow: ${{ inputs.link-allow }}

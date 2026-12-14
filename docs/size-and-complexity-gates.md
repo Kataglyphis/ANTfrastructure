@@ -132,7 +132,7 @@ missing Ubuntu packages only when asked. Missing PowerShell and failed installat
 remain fatal. This fixture does not run Windows executables.
 
 `pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1` measures command coverage
-for fifteen modules, each with a focused Pester suite:
+for each module below, each with a focused Pester suite:
 
 | Module | Minimum command coverage |
 |---|---:|
@@ -151,6 +151,7 @@ for fifteen modules, each with a focused Pester suite:
 | `WindowsMsix.Signing.psm1` | 80% |
 | `WindowsContainerImage.Bootstrap.psm1` | 100% |
 | `WindowsVulkanValidation.Common.psm1` | 80% |
+| `WindowsCMakePresets.Common.psm1` | 95% |
 
 The target-inventory test pins every suite/module pair and floor. Mutations prove that
 removing the ONNX, wasm-opt, WebDAV, MSIX signing, container-image bootstrap or Vulkan
