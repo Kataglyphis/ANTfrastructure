@@ -15,9 +15,10 @@ _chain_runtime_lane_need_gb() { printf '120'; }
 is_dry_run() { [ "${DRY_RUN:-0}" = 1 ] && return 0; return 1; }
 _disk_guard_free_gb() {
   : "${BEFORE:=20}"
-  if [ -f "${WORK}/trimmed" ]; then printf '%s' "${AFTER:-150}"; else printf '%s' "${BEFORE:-20}"; fi
+  if [ -f "${WORK}/trimmed" ] || [ -f "${WORK}/reclaimed" ]; then printf '%s' "${AFTER:-150}"; else printf '%s' "${BEFORE:-20}"; fi
 }
 _disk_guard_trim_cache_export() { touch "${WORK}/trimmed"; }
+_CHAIN_RECLAIM_TOOL="${WORK}/no-reclaim-tool"
 _preflight() {
   (
     export BUILDKIT_CACHE_DIR="${WORK}/cache"
@@ -57,6 +58,32 @@ rm -f "${WORK}/trimmed"
 t_case "insufficient space after trimming remains fatal"
 t_assert_eq 1 "$(AFTER=30 _preflight >/dev/null; echo $?)"
 rm -f "${WORK}/trimmed"
+t_case "a short disk runs the reclaim tool first, then measures again"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" > "%s/reclaimed"\nexit "${FAKE_RECLAIM_RC:-0}"\n' "${WORK}" > "${WORK}/reclaim-tool"
+_reclaim_out() { _CHAIN_RECLAIM_TOOL="${WORK}/reclaim-tool" _preflight; }
+out="$(_reclaim_out)"
+t_assert_eq "--min-free-gb=120" "$(cat "${WORK}/reclaimed")" "asked for what the run needs"
+t_assert_contains "${out}" 'disk preflight OK: 150G free'
+t_assert_eq no "$(test -e "${WORK}/trimmed" && echo yes || echo no)" "no trim once the reclaim was enough"
+rm -f "${WORK}/reclaimed" "${WORK}/trimmed"
+t_case "a failing reclaim warns and the preflight still judges the disk"
+t_assert_contains "$(FAKE_RECLAIM_RC=1 _reclaim_out)" 'reclaim-build-space.sh failed (rc=1)'
+rm -f "${WORK}/reclaimed" "${WORK}/trimmed"
+t_case "a reclaim still below the floor is no warning"
+t_assert_eq 0 "$(FAKE_RECLAIM_RC=3 _reclaim_out | grep -c 'failed (rc=' || true)"
+rm -f "${WORK}/reclaimed" "${WORK}/trimmed"
+t_case "the reclaim honours its switch, forced low disk and dry runs"
+CROSS_PREFLIGHT_RECLAIM=0 _reclaim_out > /dev/null || true
+t_assert_eq no "$(test -e "${WORK}/reclaimed" && echo yes || echo no)" "switched off"
+rm -f "${WORK}/trimmed"
+FORCE_LOW_DISK=1 _reclaim_out > /dev/null
+t_assert_eq no "$(test -e "${WORK}/reclaimed" && echo yes || echo no)" "forced low disk"
+t_assert_contains "$(DRY_RUN=1 _reclaim_out)" 'would run reclaim-build-space.sh --min-free-gb=120'
+t_assert_eq no "$(test -e "${WORK}/reclaimed" && echo yes || echo no)" "dry run"
+t_case "enough space never calls the reclaim"
+BEFORE=500 _reclaim_out > /dev/null
+t_assert_eq no "$(test -e "${WORK}/reclaimed" && echo yes || echo no)"
+rm -f "${WORK}/reclaimed" "${WORK}/trimmed"
 source "${TESTS_DIR}/../02-toolchain/vulkan-install.sh"
 install_vulkan_prereqs() { :; }
 arch_normalize() { printf '%s' "$1"; }
