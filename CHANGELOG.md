@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — PyAV builds with clang-cl
+
+- PyAV and its free-threaded twin were the one documented hole in the clang-cl rule: setuptools compiled them with MSVC's `cl.exe` and linked them with the first `link.exe` on `PATH`. They now get `cl`, `link` and `lib` shims for clang-cl, lld-link and llvm-lib, through sccache when a remote backend exists. On arm64 the target is a clang-cl argument, because sccache keys on the compiler's bytes and its arguments, and a target in the file name or in `CL` would let an arm64 compile hit an amd64 entry.
+- `New-ForwardShim` is the shim module's general forwarder; `New-SccacheCompilerShim` is built on it, so the GStreamer RUN rebuilds once.
+- `Assert-PyavClangLinked` fails the build when a PyAV module carries MSVC's Rich header, after the GIL wheel and after the twin. On the host it said no for an lld-linked module and yes for Python's own `_socket.pyd`.
+- `Test-PyavClangToolchain.ps1` runs the same functions on the host: amd64 builds, imports and passes the gate; arm64 compiles to `0xAA64`. The arm64 link is proven only by the next chain, since the host has no ARM64 MSVC libraries. Tests and ten mutants, all caught.
+
 ## 2026-12-14 — The arm64 PyAV wheel links with MSVC
 
 - Arm64 run `20261214-212137` failed in the FFmpeg branch at `6. pc gate + PyAV wheel`. setuptools ran `"C:\Program Files\Git\usr\bin\link.exe" /nologo ...`, and it answered `/usr/bin/link: extra operand '/LTCG'`. Under `DISTUTILS_USE_SDK` setuptools takes `link.exe` from the first PATH hit, and the FFmpeg script puts Git's `usr\bin` ahead of MSVC. Every amd64 PyAV link in the earlier chains took MSVC's `link.exe`; the arm64 lane is the first to meet Git's.

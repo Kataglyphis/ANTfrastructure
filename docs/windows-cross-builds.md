@@ -997,11 +997,12 @@ lane is byte-identical.
    before the run, and `Assert-WheelTargetArch` + the cv2 gate now check the name tag as well as the
    machine field.
 
-Two more facts worth keeping: PyAV is a setuptools extension, so it is compiled by **`cl.exe`** via
-setuptools' `x86_arm64` vcvars spec (`build_ext --plat-name win-arm64` selects it) — the documented
-PyAV-shaped hole in the clang-cl rule, on both lanes; and the `-CrossStage` staging path is the cross
-lane's replacement for `Install-StagedPythonWheel`/`Test-PythonImport`, which stay mandatory on amd64
-(the same switch takes that native path there).
+Two more facts worth keeping: PyAV is a setuptools extension, so it builds with whatever `cl`, `link`
+and `lib` come first on `PATH`. `Get-PyavCompilerEnvironment` puts shims there for clang-cl, lld-link
+and llvm-lib, with `--target=aarch64-pc-windows-msvc` on this lane, and `Assert-PyavClangLinked` fails a
+module that carries MSVC's Rich header. The `-CrossStage` staging path is the cross lane's replacement
+for `Install-StagedPythonWheel`/`Test-PythonImport`, which stay mandatory on amd64 (the same switch takes
+that native path there).
 
 ### A consumer's test runner, pinned (CON67, 2026-10-06)
 

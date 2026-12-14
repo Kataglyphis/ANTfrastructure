@@ -476,7 +476,7 @@ RUNs mount it, so no other media RUN rebuilds when it changes. Each site:
 | Site | How it reaches sccache |
 |---|---|
 | dav1d, x264 (meson) | the clang-cl shim as the C and C++ compiler, as GStreamer does |
-| PyAV and its twin (setuptools) | a cl shim first on the path, then the real cl.exe's directory, with setuptools told to take the compiler from it. setuptools takes `link.exe` from the path too, and Git's coreutils `link.exe` would win it |
+| PyAV and its twin (setuptools) | `cl`, `link` and `lib` shims first on the path, with setuptools told to take its tools from it: sccache and clang-cl, lld-link, llvm-lib. On arm64 the target is a clang-cl argument, so sccache keys the two arches apart |
 | apache-tvm-ffi and its twin (scikit-build-core) | the Ninja generator, as a Visual Studio one ignores a launcher, and the compiler launchers |
 | GenAI's CUDA files | `GENAI_CUDA_LAUNCHER`, mapped inside that RUN only, as OpenCV's is |
 | llguidance (cargo) | sccache as the rustc wrapper; the crates are cached, its own cdylib is not |

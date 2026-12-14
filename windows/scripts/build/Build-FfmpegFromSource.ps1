@@ -833,16 +833,33 @@ function Publish-FfmpegSourceOffer {
 }
 
 Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $scriptAssetRoot -Name 'WindowsSccacheShim.Build.psm1') -DisableNameChecking
+# Test-PeRichHeader is not among the source-build module's re-exports.
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsTargetArch.Common.psm1') -DisableNameChecking
 
-# setuptools runs cl.exe bare; under DISTUTILS_USE_SDK it takes the first cl.exe on PATH, here the sccache shim.
+# setuptools runs cl, link and lib bare from PATH under DISTUTILS_USE_SDK, so these shims make them clang-cl, lld-link and llvm-lib.
 function Get-PyavCompilerEnvironment {
-    param($Sccache, [Parameter(Mandatory)][string]$ShimDir)
-    if (-not $Sccache) { return @{} }
-    $cl = (Get-Command cl.exe -ErrorAction Stop).Source
-    $shim = New-SccacheCompilerShim -Sccache $Sccache.Source -Compiler $cl -OutDir $ShimDir `
-        -ExeName 'cl.exe' -Builder (Get-Command clang-cl.exe -ErrorAction Stop).Source
-    # setuptools takes link.exe from PATH too, and Git's coreutils link.exe sits ahead of MSVC's on the cross lane.
-    return @{ PATH = "$(Split-Path -Parent $shim);$(Split-Path -Parent $cl);$env:PATH"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }
+    param($Sccache, [Parameter(Mandatory)][string]$ShimDir, [string]$TargetTriple = '',
+        [string]$ClangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source)
+    $llvmBin = Split-Path -Parent $ClangCl
+    # The target is an argument, so sccache keys an arm64 object apart from the amd64 one of the same source.
+    $cl = @($(if ($Sccache) { $Sccache.Source }), $ClangCl, $(if ($TargetTriple) { "--target=$TargetTriple" })) | Where-Object { $_ }
+    $null = New-ForwardShim -Command $cl -OutDir $ShimDir -ExeName 'cl.exe' -Builder $ClangCl
+    foreach ($tool in ([ordered]@{ 'link.exe' = 'lld-link.exe'; 'lib.exe' = 'llvm-lib.exe' }).GetEnumerator()) {
+        $llvmTool = Join-Path $llvmBin $tool.Value
+        if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw "PyAV: no $($tool.Value) beside $ClangCl" }
+        $null = New-ForwardShim -Command @($llvmTool) -OutDir $ShimDir -ExeName $tool.Key -Builder $ClangCl
+    }
+    return @{ PATH = "$ShimDir;$env:PATH"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }
+}
+
+# lld-link writes no Rich header and MSVC's link.exe always does, so one in a PyAV module means the shims were bypassed.
+function Assert-PyavClangLinked {
+    param([Parameter(Mandatory)][string]$BuildDir)
+    $pyds = @(Get-ChildItem -LiteralPath $BuildDir -Recurse -File -Filter '*.pyd' -ErrorAction SilentlyContinue)
+    if ($pyds.Count -eq 0) { throw "PyAV: no .pyd under $BuildDir to check the linker of" }
+    $msvc = @($pyds | Where-Object { Test-PeRichHeader -Path $_.FullName } | ForEach-Object Name)
+    if ($msvc.Count) { throw "PyAV: MSVC's linker built $($msvc -join ', '), not lld-link" }
+    Write-Host "PyAV: $($pyds.Count) modules under $BuildDir linked by lld-link"
 }
 
 function Invoke-FfmpegPyavWheel {
@@ -889,12 +906,15 @@ function Invoke-FfmpegPyavWheel {
     } else {
         "setup.py --ffmpeg-dir=""$prefix"" bdist_wheel"
     }
-    $pyavCompilerEnv = Get-PyavCompilerEnvironment -Sccache (Get-SourceBuildSccache) -ShimDir (Join-Path $pyavSrcRoot 'sccache-shim')
+    $pyavTriple = if ($ffCross) { Get-ClangTargetTriple -Arch (Get-WindowsTargetArch) } else { '' }
+    $pyavCompilerEnv = Get-PyavCompilerEnvironment -Sccache (Get-SourceBuildSccache) -ShimDir (Join-Path $pyavSrcRoot 'clang-shim') -TargetTriple $pyavTriple
     Invoke-WithProcessEnvironment -Environment $pyavCompilerEnv -ScriptBlock {
         # -CrossStage stages and PE-checks on cross, installs and imports natively; --plat-name is already in the command.
         Invoke-PythonWheelBuild -Python $py -WorkingDir $pyavDir -Arguments $pyavBuildCmd -ModuleName 'av' -NoDeps -CrossStage | Out-Null
+        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')
         [void](Invoke-FreeThreadedTwinWheel -GilPython $py -Distribution 'av' -ModuleName 'av' -WorkingDir $pyavDir -Package cython, setuptools, wheel `
                 -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))
+        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')
     }
     Complete-CurrentBuildPhase
     Write-BuildPhaseSummary -Label 'ffmpeg'
