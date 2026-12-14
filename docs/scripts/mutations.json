@@ -79505,5 +79505,45 @@
   "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "rust.cargo-lld-link-amd64",
+  "target": "windows/Dockerfile.base",
+  "find": "ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link `\n    CARGO_TARGET_AARCH64",
+  "replace": "ENV CARGO_TARGET_AARCH64",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "without it rustc links every amd64 crate, build script and baked cargo tool with MSVC's link.exe."
+ },
+ {
+  "id": "rust.cargo-lld-link-arm64",
+  "target": "windows/Dockerfile.base",
+  "find": "    CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER=lld-link\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "the arm64 lane's crates would link with MSVC's link.exe, which its LIB does not suit."
+ },
+ {
+  "id": "meson.rust-ld-lld-link",
+  "target": "windows/scripts/modules/WindowsMeson.Common.psm1",
+  "find": " \"rust_ld = 'lld-link'\",",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SharedOperations.Tests.ps1 -ResultFile logs/test-results/shared-operations-mutation.json",
+  "why": "meson links gst-ptp-helper for an -msvc target with the link.exe of a bare cl it finds itself."
+ },
+ {
+  "id": "meson.gst-ar-llvm-lib",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "    $env:AR  = 'llvm-lib'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "meson tries lib.exe before llvm-lib, so amd64 GStreamer archives its static libraries with MSVC's lib."
+ },
+ {
+  "id": "meson.codec-ar-llvm-lib",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": " AR = 'llvm-lib';",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegCodecs.Tests.ps1 -ResultFile logs/test-results/ffmpeg-codecs-mutation.json",
+  "why": "dav1d and x264 would be archived by MSVC's lib.exe."
  }
 ]

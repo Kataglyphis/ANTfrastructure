@@ -47,6 +47,7 @@ function meson {
         CXX = [Environment]::GetEnvironmentVariable('CXX')
         CFLAGS = [Environment]::GetEnvironmentVariable('CFLAGS')
         CXXFLAGS = [Environment]::GetEnvironmentVariable('CXXFLAGS')
+        AR = [Environment]::GetEnvironmentVariable('AR')
     })
     `$global:LASTEXITCODE = `$State.Code
 }
@@ -73,6 +74,7 @@ function meson {
                 Assert-True $during.CCSet
                 Assert-Equal 'clang-cl' $during.CXX
                 Assert-True $during.CXXSet
+                Assert-Equal 'llvm-lib' $during.AR 'meson archives with llvm-lib, not lib.exe'
                 Assert-Equal '/clang:-march=x86-64-v3' $during.CFLAGS 'meson sees the amd64 floor (CON265)'
                 Assert-Equal '/clang:-march=x86-64-v3' $during.CXXFLAGS
             }
@@ -95,7 +97,7 @@ function meson {
             $mutationModule = @{ ScriptPath = 'windows\scripts\build\Build-FfmpegCodecs.ps1'; FunctionName = @('Invoke-CodecMeson'); FixtureState = $mutationState; Prelude = $script:MesonEnvironmentPrelude }
             Invoke-WithEnv @{ CC = $null; CXX = '' } {
                 Invoke-TestFunctionMutations -ModuleArguments $mutationModule `
-                    -Find 'Invoke-WithProcessEnvironment -Environment @{ CC = $Compiler; CXX = $Compiler; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {' -Replace '& {' `
+                    -Find 'Invoke-WithProcessEnvironment -Environment @{ CC = $Compiler; CXX = $Compiler; AR = ''llvm-lib''; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {' -Replace '& {' `
                     -Expected 'expected \[clang-cl\] but got' -Body $exercise
             }
         }
