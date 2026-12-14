@@ -26,6 +26,12 @@
 - `test-fetch-fallback-fonts.sh` covers a lock-sized store: 16 fonts of two families place with every download refused and no cache made under a read-only parent, and a store file with a wrong SHA-256 gives way to the verified cache copy. Three mutants (`fallback-fonts.store-first`, `store-verified`, `no-cache-when-stored`) are caught; the store cases share one offline fetch helper.
 - The GCC 16.2 `std::span` member entry in `linux-cross-failures.md` gains the reduced case inside the consumer tree, the flags it needs, and the standalone trigger: the span-taking `vertex` functions reached through `Mesh`.
 
+## 2026-12-14 — The CPU torch's oneDNN check reads what torch built with
+
+- The amd64 chain's media stage built the CPU torch for 71 minutes, then failed its own check: `CMakeCache.txt lacks USE_MKLDNN:BOOL=ON`. Torch 2.15 configures through scikit-build-core and `cmake/EnvVarForwarding.cmake`, which stores a forwarded `USE_*` as a STRING (`USE_MKLDNN:STRING=1`); the cache keeps it even when a dependent option drops it.
+- `_torch_assert_openblas_omp` now reads oneDNN from `build/env_forwarded.txt`, the effective values torch records at the end of configure. The BLAS and libgomp lines still come from the cache.
+- Cases in `test-torch-rocm-build.sh` for the 2.15 layout, a dropped option and a missing record; two mutants.
+
 ## 2026-12-13 — CPython staging and the media apt reset keep the cross indexes and the gcc hold
 
 - With #724 the arm64 sources file survives into the Python step, but an earlier layer wiped `/var/lib/apt/lists`. `_python_cross_enable_multiarch_apt` ran `apt-get update` only when it wrote the file, so `libbz2-dev:arm64` and the other target dev packages were unknown and the compiler stage failed.

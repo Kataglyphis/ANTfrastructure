@@ -76859,5 +76859,21 @@
   "replace": "tar -xzf",
   "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
   "why": "root in the rootless media build cannot chown to the torch tarball's uid 454766, so the fetch fails"
+ },
+ {
+  "id": "wheels.cpu-torch-onednn-needs-the-effective-value",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    grep -qix -E 'USE_MKLDNN=(ON|1|TRUE|YES|Y)' \"${src_dir}/build/env_forwarded.txt\" 2>/dev/null && return 0\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "a CPU torch whose dependent oneDNN option dropped would ship green without oneDNN"
+ },
+ {
+  "id": "wheels.cpu-torch-onednn-reads-the-build-record",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "\"${src_dir}/build/env_forwarded.txt\" 2>/dev/null && return 0",
+  "replace": "\"${src_dir}/build/CMakeCache.txt\" 2>/dev/null && return 0",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
  }
 ]
