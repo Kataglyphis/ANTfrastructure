@@ -608,8 +608,8 @@ that file or the environment. It returns the config, its path and the raw
 workspace root; Ballett and OxidANT call `Resolve-WorkspacePath` and keep
 their own build-specific settings. A consumer config names that variable in
 `Build.WorkspaceRootEnv`; Ballett and OxidANT name `WORKSPACE_PATH`. Without that key and
-without `WORKSPACE_ROOT_ENV`, the function reads the whole `Env:` drive and returns every
-variable's value as the workspace root. Its fixture checks missing and malformed
+without `WORKSPACE_ROOT_ENV`, the function names no variable and the workspace root falls
+back to the repo root. Its fixture checks missing and malformed
 files, override precedence, an empty value and a removed-override mutant.
 
 `Resolve-BuildValue` owns raw explicit, ordered environment and default selection.
