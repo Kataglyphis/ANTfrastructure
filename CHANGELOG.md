@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The build guard counts real build processes, not text in a command line
+
+- `reclaim-build-space.sh` skipped the amd64 chain's preflight reclaim because a shell whose `-c` string named `build-cross-chain.sh` matched `pgrep -f`. `apply-host-config.sh` refused on ShellCheck argument lists the same way.
+- `_disk_guard_build_procs` in `01-core/disk-guard.sh` keeps `pgrep -f` as a prefilter, then reads each match's argv from `/proc`: the program must be a build script (run directly or by `bash`/`env`), or `buildctl`/`nerdctl` with a build verb. A live chain pidfile counts; a stale or garbage one does not; a missing `chain-lifecycle.sh` counts as busy. `apply-host-config.sh` now uses it. `install-nerdctl-full.sh` keeps its text match, because the binfmt suite runs it as a lone copied file.
+- Proven: the new `test-build-guard-procs.sh` with real fixture processes, `test-reclaim-build-space.sh` against a real stub chain, and seven new `lib.build-guard-*` mutants that each turn the suite red. Not covered: processes of another user.
+
 ## 2026-12-14 — The OpenVINO plugin EP moves to 1.9.0, which builds against ONNX Runtime 1.31
 
 - `ORT_OPENVINO_EP_VERSION` 1.8.1 → 1.9.0, with its archive sha256. The amd64 media build failed in `onnxruntime-ep-openvino`: 1.8.1's `ov_factory.cc` uses `Ort::Experimental::EpContextConfig`, which ONNX Runtime 1.31.1 names `Ort::EpContextConfig`; 1.9.0 uses the new name. Its `deps.cmake` pins (GSL, JSON, googletest) and the OpenVINO 2026.4 floor are unchanged. Its new protobuf and ONNX fetch (`cmake/onnx_proto.cmake`) only runs when `OVEP_PLUGIN_PRODUCTION_BUILD` is OFF; our build sets it ON.

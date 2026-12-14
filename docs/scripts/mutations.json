@@ -77191,7 +77191,7 @@
  {
   "id": "disk-guard.busy-builds-spare-the-caller",
   "target": "linux/scripts/01-core/disk-guard.sh",
-  "find": "    case \"${ancestors}\" in *\" ${line%% *} \"*) continue ;; esac",
+  "find": "    case \"${ancestors} ${chain} \" in *\" ${pid} \"*) continue ;; esac",
   "replace": "    :",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "without it the chain's own preflight would always see itself and never reclaim"
@@ -77467,5 +77467,61 @@
   "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "lib.build-guard-program-not-any-argument",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]]; return ;;",
+  "replace": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]] && return 0; shift ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a build script named after the program, as in a shellcheck argument list, is not a running build"
+ },
+ {
+  "id": "lib.build-guard-whole-name-not-text",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]]; return ;;",
+  "replace": "      *) [[ \"$1\" == *build-cross-* ]]; return ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a -c string that only mentions the chain blocked the reclaim the chain itself asked for"
+ },
+ {
+  "id": "lib.build-guard-buildctl-needs-build",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    buildctl*) _disk_guard_has_word build \"$@\"; return ;;",
+  "replace": "    buildctl*) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a buildctl du or prune is not a build in the way"
+ },
+ {
+  "id": "lib.build-guard-pidfile-must-be-live",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "[ \"${pid}\" -gt 1 ] && kill -0 \"${pid}\" 2>/dev/null; then",
+  "replace": "[ \"${pid}\" -gt 1 ]; then",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a stale pidfile left by a killed chain would block every reclaim"
+ },
+ {
+  "id": "lib.build-guard-live-pidfile-counts",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ -n \"${chain}\" ] && [[ \"${ancestors}\" != *\" ${chain} \"* ]]; then printf 'process %s (live chain pidfile)\\n' \"${chain}\"; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "the chain's pidfile names it even when its argv does not"
+ },
+ {
+  "id": "lib.build-guard-chain-listed-once",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    case \"${ancestors} ${chain} \" in",
+  "replace": "    case \"${ancestors} \" in",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "the pidfile and the process scan must not report one chain twice"
+ },
+ {
+  "id": "lib.build-guard-missing-lifecycle-is-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "|| printf 'pidfile: chain-lifecycle.sh not found beside disk-guard.sh\\n'",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a guard that cannot read the pidfile must refuse, not pass"
  }
 ]

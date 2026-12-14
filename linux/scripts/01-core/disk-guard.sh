@@ -2,6 +2,7 @@
 # Disk-guard helpers for build-cross-chain.sh, split out because that script runs main on load and cannot be sourced.
 [ -n "${_DISK_GUARD_SH_LOADED:-}" ] && return 0
 _DISK_GUARD_SH_LOADED=1
+_DISK_GUARD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Free GiB on <path>'s own fs (not its parent's, which differs at a mountpoint); empty means unknown.
 _disk_guard_free_gb() {
@@ -349,7 +350,8 @@ _disk_guard_build_in_flight() {
 
 _disk_guard_buildkit_restart() { systemctl --user restart buildkit; }
 
-_DISK_GUARD_BUILD_PATTERN='build-cross-(chain|stage)\.sh|build-runtime-manifest\.sh|buildctl .*build|nerdctl (build|pull|push|save|load|run|compose|image convert)'
+# A loose prefilter only; _disk_guard_build_argv decides on each match's real argv.
+_DISK_GUARD_BUILD_PATTERN='build-cross-(chain|stage)\.sh|build-runtime-manifest\.sh|buildctl[^ ]* .*build|nerdctl[^ ]* .*(build|pull|push|save|load|run|compose|convert)'
 
 # PIDs from this shell up to init, space-framed, so a chain that calls a reclaim does not count as a build in its way.
 _disk_guard_ancestors() {
@@ -361,17 +363,83 @@ _disk_guard_ancestors() {
   printf '%s' "${out}"
 }
 
+_DISK_GUARD_BUILD_SCRIPTS=' build-cross-chain.sh build-cross-stage.sh build-runtime-manifest.sh '
+
+# 0 when an argument after $1 equals one of the space-separated words in $1.
+_disk_guard_has_word() {
+  local words=" $1 " arg
+  shift
+  for arg in "$@"; do
+    case "${words}" in *" ${arg} "*) return 0 ;; esac
+  done
+  return 1
+}
+
+# 0 when argv ($@) runs a build as its program; a build named in a `-c` string or a later argument never counts.
+_disk_guard_build_argv() {
+  local exe="${1##*/}"
+  shift || return 1
+  case "${exe}" in
+    buildctl*) _disk_guard_has_word build "$@"; return ;;
+    nerdctl*) _disk_guard_has_word 'build pull push save load run compose convert' "$@"; return ;;
+    bash|sh|dash|env) ;;
+    *) [[ "${_DISK_GUARD_BUILD_SCRIPTS}" == *" ${exe} "* ]]; return ;;
+  esac
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -o|+o) shift 2 || return 1 ;;
+      --*|[A-Za-z_]*=*) shift ;;
+      -*|bash|sh|dash|env|*/bash|*/sh|*/dash|*/env) shift ;;
+      *) [[ "${_DISK_GUARD_BUILD_SCRIPTS}" == *" ${1##*/} "* ]]; return ;;
+    esac
+  done
+  return 1
+}
+
+# 0 when the pid's real argv, read NUL-split from /proc, runs a build.
+_disk_guard_pid_is_build() {
+  local -a argv=()
+  mapfile -d '' -t argv 2>/dev/null < "/proc/$1/cmdline" || return 1
+  [ "${#argv[@]}" -gt 0 ] || return 1
+  _disk_guard_build_argv "${argv[@]}"
+}
+
+# The live pid in chain-lifecycle.sh's pidfile, or nothing; a garbage file must not become `kill -0 0`.
+_disk_guard_chain_pidfile_pid() {
+  local file pid
+  if ! declare -F cross_chain_pidfile_path >/dev/null; then
+    # shellcheck source=chain-lifecycle.sh
+    source "${_DISK_GUARD_DIR}/chain-lifecycle.sh" 2>/dev/null || return 2
+  fi
+  file="$(cross_chain_pidfile_path)"
+  [ -f "${file}" ] || return 0
+  pid="$(tr -dc '0-9' < "${file}" 2>/dev/null || true)"
+  if [ -n "${pid}" ] && [ "${pid}" -gt 1 ] && kill -0 "${pid}" 2>/dev/null; then printf '%s' "${pid}"; fi
+  return 0
+}
+
+# One line per running build process, never this shell or its callers; a check that cannot answer counts as busy.
+_disk_guard_build_procs() {
+  local ancestors chain pids pid rc=0
+  ancestors="$(_disk_guard_ancestors)"
+  chain="$(_disk_guard_chain_pidfile_pid)" || printf 'pidfile: chain-lifecycle.sh not found beside disk-guard.sh\n'
+  if [ -n "${chain}" ] && [[ "${ancestors}" != *" ${chain} "* ]]; then printf 'process %s (live chain pidfile)\n' "${chain}"; fi
+  pids="$(pgrep -u "$(id -u)" -f "${_DISK_GUARD_BUILD_PATTERN}" 2>/dev/null)" || rc=$?
+  if [ "${rc}" -gt 1 ]; then printf 'processes: pgrep failed (%s)\n' "${rc}"; fi
+  while IFS= read -r pid; do
+    pid="${pid%% *}"
+    [ -n "${pid}" ] || continue
+    case "${ancestors} ${chain} " in *" ${pid} "*) continue ;; esac
+    _disk_guard_pid_is_build "${pid}" || continue
+    printf 'process %s %s\n' "${pid}" "$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null | cut -c1-160)"
+  done <<< "${pids}"
+  return 0
+}
+
 # One line per running build process or container; a tool that cannot answer counts as busy.
 _disk_guard_busy_builds() {
-  local ancestors procs rc=0 line containers
-  ancestors="$(_disk_guard_ancestors)"
-  procs="$(pgrep -u "$(id -u)" -a -f "${_DISK_GUARD_BUILD_PATTERN}" 2>/dev/null)" || rc=$?
-  if [ "${rc}" -gt 1 ]; then printf 'processes: pgrep failed (%s)\n' "${rc}"; fi
-  while IFS= read -r line; do
-    [ -n "${line}" ] || continue
-    case "${ancestors}" in *" ${line%% *} "*) continue ;; esac
-    printf 'process %s\n' "${line:0:160}"
-  done <<< "${procs}"
+  local containers
+  _disk_guard_build_procs
   if ! containers="$(_disk_guard_nerdctl ps -q 2>/dev/null)"; then printf 'containers: nerdctl ps failed\n'; return 0; fi
   if [ -n "${containers}" ]; then printf '%s\n' "${containers}" | sed 's/^/container /'; fi
   return 0
