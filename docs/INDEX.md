@@ -132,6 +132,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The shared Bash libraries, shell safety, `run-lint-gates.sh`, `run-in-ci-image.sh`, the API generator | [`shared-script-libraries.md`](shared-script-libraries.md) |
 | Python CI lanes, the `uv` traps, the Windows build driver, artifact retention | [`python-ci.md`](python-ci.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
+| A C++ consumer's CMake presets: the hidden `kataglyphis-*` bases in `cmake/presets/`, the move census, `CMakePresets.Integrity.Tests.ps1` | [`../cmake/README.md`](../cmake/README.md#presets) |
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |
 | Where the gates run, the allowlist contract, proving a gate can go red | [`gate-operations.md`](gate-operations.md) |

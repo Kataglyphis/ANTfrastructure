@@ -1,0 +1,22 @@
+{
+  "version": 10,
+  "include": ["a.json"],
+  "configurePresets": [
+    {"name": "c"},
+    {"name": "h", "hidden": true},
+    {"name": "base", "hidden": true, "inherits": "nope"},
+    {"name": "v1", "inherits": "base"},
+    {"name": "v2", "inherits": "base"}
+  ],
+  "buildPresets": [
+    {"name": "none"},
+    {"name": "quiet", "hidden": true},
+    {"name": "fine", "configurePreset": "c"}
+  ],
+  "testPresets": [
+    {"name": "gone", "configurePreset": "nope"}
+  ],
+  "packagePresets": [
+    {"name": "to-hidden", "configurePreset": "h"}
+  ]
+}

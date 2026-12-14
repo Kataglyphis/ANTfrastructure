@@ -10,7 +10,8 @@ t_skip_unless "cmake" command -v cmake
 
 _w="$(mktemp -d)"
 trap 'rm -rf "${_w}"' EXIT
-mkdir -p "${_w}/bin"
+mkdir -p "${_w}/bin" "${_w}/nobin"
+ln -s "$(command -v dirname)" "${_w}/nobin/dirname"
 printf '#!/bin/sh\nexec "$@"\n' > "${_w}/bin/ccache"
 chmod +x "${_w}/bin/ccache"
 LAUNCHER=/opt/scripts/core/sccache-launcher.sh
@@ -74,6 +75,29 @@ args="$(PATH="${_w}/bin:${PATH}" CMAKE_C_COMPILER_LAUNCHER="${LAUNCHER}" CMAKE_C
   bash -c 'source "$1"; a=(); append_cmake_cache_linker_args a; printf "%s\n" "${a[@]}"; printf "PIN=%s\n" "${CMAKE_COMPILER_CACHE_PIN}"' _ "${LIB}")"
 t_assert_contains "${args}" "-DCCACHE_BINARY=${LAUNCHER}"
 t_assert_contains "${args}" "PIN=${LAUNCHER}"
+
+t_case "append_cmake_cache_linker_args takes the resolver's pick, even where no ccache binary exists (mutation)"
+_linker() {
+  env -u CMAKE_C_COMPILER_LAUNCHER -u CMAKE_CXX_COMPILER_LAUNCHER USE_LLD=false PATH="${_w}/nobin" "${BASH}" -c 'source "$1"; eval "$2"
+    a=(); append_cmake_cache_linker_args a || { echo "RC=$?"; exit 0; }
+    printf "%s\n" "${a[@]}"; printf "PIN=%s\n" "${CMAKE_COMPILER_CACHE_PIN:-}"' _ "${LIB}" "$1" 2>&1
+}
+_sc='compiler_cache_launcher_env() { echo ENV-SET >&2; }; compiler_cache_launcher() { printf %s /opt/scripts/core/sccache-launcher.sh; }'
+args="$(_linker "${_sc}")"
+t_assert_contains "${args}" "-DCCACHE_BINARY=${LAUNCHER}" "sccache is pinned although ccache is not on PATH"
+t_assert_contains "${args}" "PIN=${LAUNCHER}"
+t_assert_contains "${args}" "ENV-SET" "the server address is set in the compiling shell"
+
+t_case "no usable cache pins nothing, and the resolver's warning reaches the log (mutation)"
+args="$(_linker 'compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { echo "WARN no usable compiler cache" >&2; return 1; }')"
+t_assert_contains "${args}" "WARN no usable compiler cache"
+t_assert_eq "0" "$(printf '%s\n' "${args}" | grep -c -e LAUNCHER -e CCACHE_BINARY || true)" "no launcher is named, ccache least of all"
+t_assert_contains "${args}" "PIN="
+
+t_case "a caller without the resolver fails loudly instead of getting ccache by name (mutation)"
+args="$(_linker '')"
+t_assert_contains "${args}" "needs 01-core/common.sh, the one compiler-cache resolver"
+t_assert_contains "${args}" "RC=1"
 
 t_case "ONNX Runtime's native build stops when a subproject replaced its launcher"
 ORT_LIB="${TESTS_DIR}/../03-media/build/onnxruntime/build/lib/common.sh"

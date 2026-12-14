@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The QNN cache mount is shared, and no call site names ccache
+
+- The five QNN-resolving RUNs of `Dockerfile.media` mount `qnn-sdk-<arch>` with `sharing=shared`. With `locked`, the amd64 chain's `onnxruntime-gpu` and `onnxruntime-genai-verify` steps waited 14 to 16 minutes each behind litert, tvm and the app wheelhouse, which hold the mount for their whole build, though QNN is off on amd64. `qnn_pinned_community_zip` now fetches into `qairt-<v>.zip.<pid>.part` and renames only a verified download onto the zip; a failed fetch leaves no file.
+- `append_cmake_cache_linker_args` takes the resolver's pick even where no `ccache` binary exists, pins nothing when the resolver finds no cache, and no longer hides the resolver's warning or falls back to `ccache` by name. A caller without `common.sh` fails loudly.
+- IREE's wheelhouse does the same: no `ccache` fallback, ccache's size and sloppiness only when the resolver picked ccache, and the log names the real launcher instead of "IREE ccache ON". A failed cache setup stops the build. ccache's limit is read with `ccache --get-config max_size`; the old `awk` never matched `ccache -p`.
+- Proven: `test-iree-compiler-cache.sh` (new), new cases in `test-cmake-compiler-cache-pin.sh` and `test-qnn-community-zip.sh`, and eight mutants that each turn their suite red. Not proven: a chain run with the shared mount; the next amd64 media run should show both onnxruntime steps finishing in seconds.
+
 ## 2026-12-13 — FuzzTest: the Abseil floor fails the configure, NOMINMAX on FuzzTest's Windows targets, IWYU reads compiler-rt's headers
 
 - `kataglyphis_add_fuzztest` reads the `absl_TAG` in FuzzTest's `cmake/BuildDependencies.cmake` and the populated Abseil's `ABSL_LTS_RELEASE_VERSION` and `ABSL_LTS_RELEASE_PATCH_LEVEL`. It fails the configure when that Abseil is older or is not an LTS, when no `abseil-cpp` was populated, and when FuzzTest pins no LTS. Before, an older Abseil (the first declaration wins) failed only at generate, as a missing `absl::` target. The public functions, both options, the ASan match and the `-O1` macro are unchanged.
@@ -70,6 +77,25 @@
 - `apply-host-config.sh` installs the timer, and `verify-host-config.sh` reports it when it is missing.
 - The ghcr manifest query is now one function, `_runtime_registry_head`, shared by the runtime push and the reclaim.
 - New suite `test-reclaim-build-space.sh`, and preflight cases in `test-storage-sdk-refactors.sh`. 19 mutants, all caught. A dry run on this host kept the chain's local `:base` and `:cross-compiler-amd64`, which ghcr.io does not serve, and would remove the published `:latest`.
+
+## 2026-12-13 — The base presets get a preflight slug and one spelling (CON349, CON352)
+
+- The owner accepted all five CON352 unifications. The base now gives `kataglyphis-linux-debug-tsan-clang` the directory `build-tsan-clang/`, `kataglyphis-linux-release-clang` `build/`, and `kataglyphis-windows-relwithdebinfo-clang-cl` `build-clangcl-relwithdebinfo/`. `kataglyphis-test` and `cmake/README.md` name the test presets `test-<configure preset>`, and a consumer no longer overrides `COMPILER_CACHE`, so the GNU presets cache through sccache too. The consumer adoption PRs carry the renames.
+- The new preflight slug `cmake-presets` runs `linux/scripts/verify-cmake-presets.sh`. The base must read as CMake reads it, hold only hidden `kataglyphis-*` presets, and break no graph rule of `WindowsCMakePresets.Common.psm1`. The gate needs `pwsh`, and without it the gate fails.
+- The gate registry now credits a gate with the subject it loads: a PowerShell module it passes to `Import-Module`, or the `.json` it reads by default. So the `cmake-presets.*` recipes credit that slug, and the `mutation-family:cmake-presets` row in `gate-proofs.allow` is gone. A `.json` a gate only names stays someone else's.
+- The consumer inventory drops `flutter-permission-handler`: the repository no longer exists, so every run failed at its clone before grading anyone. It declares the three onnxruntime source mirrors, which the fleet reuse scan counts as active owned repositories. The declared list now names 22 repositories.
+- The module keeps its 95 % coverage floor in `Invoke-Tests.ps1`, and `$minTests` stays as develop has it (owner).
+- Proven in the CI image: `test-cmake-presets-gate.sh`, `test-cmake-presets-base.sh` (the TSan preset now configures into `build-tsan-clang/`), `test-gate-registry.sh` with a case for the new rule, and the resolver harness over the regenerated golden census. All 35 `cmake-presets.*` and the three new `gate-registry.*` recipes are caught. Not proven: the hub's Windows lane, and either consumer on the renamed presets.
+
+## 2026-12-13 — Hidden CMake base presets for the C++ consumers (CON349)
+
+- `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets and the `kataglyphis-test` test preset. A C++ consumer includes it, keeps every visible preset and inherits per preset ([`cmake/README.md`](cmake/README.md#presets)). The two consumers had carried the same generator, compiler, cache and build-type blocks twice.
+- Coverage stays off unless a preset inherits `kataglyphis-coverage`; no composed base turns it on (owner).
+- `WindowsCMakePresets.Common.psm1` reads a presets file with its includes, applies CMake's inheritance rules and prints the census, one line per resolved field of every visible preset. A move onto the bases must leave that census unchanged. It reads every field of presets version 10. A string `architecture` or `toolset` counts as the value, and CMake inherits the value and the strategy apart. `cmakeExecutable` and the package `configFile` are not inherited, as in CMake 4.4.
+- The shared suite `shared/windows/tests/CMakePresets.Integrity.Tests.ps1` grades a consumer's graph and its `Build-Windows.config.psd1` rows. Consumers run it from the submodule instead of keeping a copy. Its repo-root lookup is now `Resolve-ConsumerRepoRoot` in `WindowsRepoHygiene.Common`, which the pin and generated-artifacts suites use too.
+- The consumer inventory has a `cmake-presets` class, and the hub's Windows lane runs on a change under `cmake/presets/`.
+- Proven here, in the CI image: the Pester suite (14 tests, 98.9 % command coverage of the module), the harness twin, the shared-suite runner over passing, broken, Linux-only and psd1-less consumers, and `test-cmake-presets-base.sh` against real CMake. Under each of the 28 `cmake-presets.*` mutants and the two repo-root mutants, its suite goes red. PSScriptAnalyzer and the strict complexity report find nothing in the touched PowerShell. Both consumers' presets, rewritten onto the bases in a scratch copy, gave a census identical to their current one.
+- Not proven: the hub's Windows lane with the new suites, and either consumer's move, build or CI run on the bases. `$minTests` in `Invoke-Tests.ps1` stays as it is.
 
 ## 2026-12-13 — The gcc pin restores the indexes of installed arches
 

@@ -1,0 +1,9 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "win", "hidden": true, "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"}},
+    {"name": "w-debug", "inherits": "win", "binaryDir": "${sourceDir}/build-debug/"},
+    {"name": "w-rel", "inherits": "win", "binaryDir": "${sourceDir}/build-rel/"},
+    {"name": "lin", "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"}, "binaryDir": "${sourceDir}/build-lin/"}
+  ]
+}
