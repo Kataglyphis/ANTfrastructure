@@ -132,7 +132,7 @@ missing Ubuntu packages only when asked. Missing PowerShell and failed installat
 remain fatal. This fixture does not run Windows executables.
 
 `pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1` measures command coverage
-for each module below, each with a focused Pester suite:
+per module, each with its own Pester suite:
 
 | Module | Minimum command coverage |
 |---|---:|
@@ -157,8 +157,8 @@ The target-inventory test pins every suite/module pair and floor. Mutations prov
 removing the ONNX, wasm-opt, WebDAV, MSIX signing, container-image bootstrap or Vulkan
 target, or lowering its floor, fails the test. The hub runner requires at least one
 passing test per Pester file. The reusable `run-pester-suite` action requires at least
-one pass across its selected path, which may be a file or a directory. Individual
-skipped tests remain allowed alongside a pass. The runner rejects a missing, empty,
+one pass across its selected path, which may be a file or a directory. Skipped tests
+beside a pass are fine. The runner rejects a missing, empty,
 malformed or wrong-module Cobertura XML report. It also rejects zero measured files or
 commands, inconsistent counts, a missing or duplicate target, or a score below its
 floor. Parallel child suites pass their results to the parent, which writes the verdict

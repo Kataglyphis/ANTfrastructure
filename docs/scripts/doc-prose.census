@@ -268,7 +268,7 @@ docs/shared-script-libraries.md | ids-per-k | 1.7
 docs/shared-script-libraries.md | bold-per-k | 2.8
 docs/shared-script-libraries.md | words | 27595
 docs/shell-and-container-gates.md | words | 5722
-docs/size-and-complexity-gates.md | words | 6165
+docs/size-and-complexity-gates.md | words | 6162
 docs/slang-shader-compilation.md | avg-sentence | 17.6
 docs/slang-shader-compilation.md | long-share | 7.5
 docs/slang-shader-compilation.md | ids-per-k | 0.0

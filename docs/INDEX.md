@@ -132,6 +132,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The shared Bash libraries, shell safety, `run-lint-gates.sh`, `run-in-ci-image.sh`, the API generator | [`shared-script-libraries.md`](shared-script-libraries.md) |
 | Python CI lanes, the `uv` traps, the Windows build driver, artifact retention | [`python-ci.md`](python-ci.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
+| A C++ consumer's CMake presets: the hidden `kataglyphis-*` bases in `cmake/presets/`, the move census, `CMakePresets.Integrity.Tests.ps1` | [`../cmake/README.md`](../cmake/README.md#presets) |
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |
 | Where the gates run, the allowlist contract, proving a gate can go red | [`gate-operations.md`](gate-operations.md) |
@@ -163,7 +164,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Canonical tool configs: clang-format, clang-tidy, cmake-format, gcovr, pre-commit, Dart analysis | [`../shared/config/README.md`](../shared/config/README.md) |
 | Consumer templates: `AGENTS.md`, README, BACKLOG, `quality-report.toml` | [`../shared/templates/README.md`](../shared/templates/README.md) |
 | Bootstrap templates and consumer git hooks | [`../shared/windows/templates/`](../shared/windows/templates/README.md), [`../shared/linux/templates/`](../shared/linux/templates/README.md) |
-| CMake modules, sanitizers, and the hidden base presets every C++ consumer inherits | [`../cmake/README.md`](../cmake/README.md), [presets](../cmake/README.md#presets) |
+| CMake modules and sanitizers | [`../cmake/README.md`](../cmake/README.md) |
 | The Flutter web shell | [`../shared/web/README.md`](../shared/web/README.md) |
 | PowerShell modules, resolved through `Resolve-BuildModule.ps1` | `windows/scripts/modules/` |
 | Bash libraries and Python CI drivers | `linux/scripts/lib/`, `linux/scripts/01-core/`, `linux/scripts/02-toolchain/python/` |
