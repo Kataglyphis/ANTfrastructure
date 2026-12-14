@@ -24,7 +24,7 @@
 ## 2026-12-14 — The rocm torch build venv holds cmake below 4.5
 
 - The rocm rerun passed `2. build venv`, then failed in `3. torch (HIPIFY + wheel)`: `CMake Error at .../cmake-4.5/Modules/Platform/Windows-Clang.cmake:194 ... mixed frontend variants`. The venv had taken cmake 4.5.1 unpinned. CMake 4.5 checks the frontend again on each `enable_language()`, and torch 2.15 deliberately puts GNU-frontend HIP beside clang-cl.
-- New pin `TORCH_ROCM_WINDOWS_CMAKE_VERSION=4.4.5`, installed with torch's build requirements. A Renovate rule caps it below 4.5, and `bump_versions.py` skips it. Two tests: the install line carries the pin, and versions.env holds it below 4.5. Two mutants, both caught.
+- New pin `TORCH_ROCM_CMAKE_VERSION=4.4.5` in `tool-pins.env`, installed with torch's build requirements. The driver sends it to the rocm torch stage alone; in `versions.env` it re-keyed the whole Windows chain from base up. A Renovate rule caps it below 4.5, and `bump_versions.py` skips it. Tests: the install line carries the pin, `tool-pins.env` holds it below 4.5, and only the rocm torch stage gets it. Mutants for each, all caught.
 
 ## 2026-12-14 — The rocm torch build venv keeps one path
 

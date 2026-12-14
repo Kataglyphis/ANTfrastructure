@@ -85,7 +85,7 @@
       "allowedVersions": "<82.0.0"
     },
     {
-      "description": "TORCH_ROCM_WINDOWS_CMAKE_VERSION is held below 4.5 for torch 2.15's mixed HIP frontend (docs/windows-rocm.md). Scoped by currentValue so PY_CMAKE_VERSION keeps seeing the newest release.",
+      "description": "TORCH_ROCM_CMAKE_VERSION (tool-pins.env) is held below 4.5 for torch 2.15's mixed HIP frontend (docs/windows-rocm.md). Scoped by currentValue so PY_CMAKE_VERSION keeps seeing the newest release.",
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["cmake"],
       "matchCurrentValue": ["/^4\\.4\\./"],

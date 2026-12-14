@@ -75345,11 +75345,27 @@
  },
  {
   "id": "torch-rocm.build-venv-cmake-reaches-4-5",
-  "target": "linux/scripts/01-core/versions.env",
-  "find": "TORCH_ROCM_WINDOWS_CMAKE_VERSION=4.4.5",
-  "replace": "TORCH_ROCM_WINDOWS_CMAKE_VERSION=4.5.1",
+  "target": "linux/scripts/01-core/tool-pins.env",
+  "find": "TORCH_ROCM_CMAKE_VERSION=4.4.5",
+  "replace": "TORCH_ROCM_CMAKE_VERSION=4.5.1",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmSourceBuild.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
   "why": "CMake 4.5's re-include frontend check fails the rocm torch configure at enable_language(HIP)"
+ },
+ {
+  "id": "driver.rocm-torch-cmake-pin-not-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "            if ($ToolPinTable.ContainsKey('TORCH_ROCM_CMAKE_VERSION')) { $torchArgs['TORCH_ROCM_CMAKE_VERSION'] = $ToolPinTable['TORCH_ROCM_CMAKE_VERSION'] }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.Rocm.Dockerfile.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "the rocm torch stage would fall back to the ARG default and never see a tool-pins.env bump"
+ },
+ {
+  "id": "driver.rocm-torch-cmake-pin-not-read",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": " -ToolPinTable (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'TORCH_ROCM_CMAKE_VERSION')))",
+  "replace": "))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantWiring.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "the torch solve would carry no cmake pin from tool-pins.env"
  },
  {
   "id": "rocm-stack.windows-torch-twin-table-mount",

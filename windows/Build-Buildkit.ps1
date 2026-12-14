@@ -272,7 +272,9 @@ function Get-BkRocmStageArg {
         [Parameter(Mandatory)][string]$Stage,
         [bool]$NoRocmSpikes,
         # torch also takes every TORCH_ROCM_WINDOWS_* pin from it (Dockerfile.torch's rocm-1 stage).
-        [hashtable]$VersionTable = @{}
+        [hashtable]$VersionTable = @{},
+        # torch's tool-pins.env keys, which stay out of the baked versions.env so no other stage re-keys.
+        [hashtable]$ToolPinTable = @{}
     )
     if ($Variant -ne 'rocm') { return @{} }
     switch ($Stage) {
@@ -290,6 +292,7 @@ function Get-BkRocmStageArg {
             foreach ($k in 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_GFX_TARGETS') {
                 if ($VersionTable.ContainsKey($k)) { $torchArgs[$k] = $VersionTable[$k] }
             }
+            if ($ToolPinTable.ContainsKey('TORCH_ROCM_CMAKE_VERSION')) { $torchArgs['TORCH_ROCM_CMAKE_VERSION'] = $ToolPinTable['TORCH_ROCM_CMAKE_VERSION'] }
             return $torchArgs
         }
         default     { return @{} }
@@ -1164,7 +1167,7 @@ if ($Stages -contains 'torch') {
         APP_REF    = Resolve-TorchAppRef -VersionTable $versions -LatestApp:$LatestApp
         # Without it a -Gpu chain ships CPU torch; rocm keeps the cpu extra and TORCH_ROCM swaps torch later.
         PYTORCH_EXTRA = $(if ($isNvidia) { "pytorch-$(Get-Ver 'PYTORCH_CUDA_INDEX')" } else { 'pytorch-cpu' })
-    } + (Get-BkRocmStageArg -Variant $Variant -Stage 'torch' -VersionTable $versions))
+    } + (Get-BkRocmStageArg -Variant $Variant -Stage 'torch' -VersionTable $versions -ToolPinTable (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'TORCH_ROCM_CMAKE_VERSION')))
 }
 
 }

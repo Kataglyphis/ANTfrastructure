@@ -224,9 +224,11 @@ Describe 'Build-TorchRocmFromSource: the build venv''s cmake' {
         }
     }
 
-    It 'versions.env holds that cmake below 4.5, whose re-include check refuses torch 2.15''s GNU-frontend HIP beside clang-cl' {
-        $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
-        $v = [version]$pins['TORCH_ROCM_WINDOWS_CMAKE_VERSION']
-        Assert-True ($v -lt [version]'4.5.0') "TORCH_ROCM_WINDOWS_CMAKE_VERSION=$v reaches CMake 4.5"
+    It 'tool-pins.env holds that cmake below 4.5, whose re-include check refuses torch 2.15''s GNU-frontend HIP beside clang-cl' {
+        $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\tool-pins.env')
+        $v = [version]$pins['TORCH_ROCM_CMAKE_VERSION']
+        Assert-True ($v -lt [version]'4.5.0') "TORCH_ROCM_CMAKE_VERSION=$v reaches CMake 4.5"
+        $baked = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
+        Assert-False $baked.Contains('TORCH_ROCM_CMAKE_VERSION') 'a versions.env copy would be baked into every Windows stage'
     }
 }
