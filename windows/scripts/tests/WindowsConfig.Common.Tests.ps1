@@ -111,16 +111,13 @@ Describe 'WindowsConfig.Common' {
       { Assert-ConfigKeySet -Config $null -Allowed @() -Source 'c.psd1' -Owner 'Driver.ps1' } | Should -Not -Throw
     }
 
-    It 'names the full path of an unknown key, or the bare key at the top level' {
-      { Assert-ConfigKeySet -Config @{ Prest = 'x' } -Allowed @('Preset') -Path 'Build.Configurations.rel' -Source 'c.psd1' -Owner 'Driver.ps1' } |
-        Should -Throw -ExpectedMessage "c.psd1 sets 'Build.Configurations.rel.Prest', which is not a setting of Driver.ps1"
-      { Assert-ConfigKeySet -Config @{ Hooks = @{}; Stray = 1 } -Allowed @('Hooks') -Source 'c.psd1' -Owner 'Driver.ps1' } |
-        Should -Throw -ExpectedMessage "c.psd1 sets 'Stray', which is not a setting of Driver.ps1"
-    }
-
-    It 'refuses a value that is no table' {
-      { Assert-ConfigKeySet -Config @('a') -Allowed @('a') -Path 'Bundle' -Source 'c.psd1' -Owner 'Driver.ps1' } |
-        Should -Throw -ExpectedMessage "c.psd1 sets 'Bundle' to a value Driver.ps1 cannot read as a table"
+    It 'refuses <Case>' -TestCases @(
+      @{ Case = 'an unknown nested key by its full path'; Config = @{ Prest = 'x' }; Allowed = @('Preset'); Path = 'Build.Configurations.rel'; Message = "c.psd1 sets 'Build.Configurations.rel.Prest', which is not a setting of Driver.ps1" }
+      @{ Case = 'an unknown top-level key by its bare name'; Config = @{ Hooks = @{}; Stray = 1 }; Allowed = @('Hooks'); Path = ''; Message = "c.psd1 sets 'Stray', which is not a setting of Driver.ps1" }
+      @{ Case = 'a value that is no table'; Config = @('a'); Allowed = @('a'); Path = 'Bundle'; Message = "c.psd1 sets 'Bundle' to a value Driver.ps1 cannot read as a table" }
+    ) {
+      param($Config, $Allowed, $Path, $Message)
+      { Assert-ConfigKeySet -Config $Config -Allowed $Allowed -Path $Path -Source 'c.psd1' -Owner 'Driver.ps1' } | Should -Throw -ExpectedMessage $Message
     }
   }
 
