@@ -3,8 +3,10 @@
 mozilla's v0.21.0 refuses every emcc compile: emcc passes `-Xclang -iwithsysroot/include/fakesdl`,
 and sccache's clang parser does not know `-iwithsysroot`, so the call is non-cacheable. This build
 is v0.21.0 plus the one-line fix in [`patches/`](patches/), proposed upstream to mozilla/sccache. The
-images move to it once `sccache-release.yml` has published it and `versions.env` points at the
-release; they go back to mozilla's release when one carries the fix (BACKLOG).
+Linux images and hosts install it from the hub release (`SCCACHE_LINUX_DOWNLOAD_BASE`,
+`SCCACHE_LINUX_VERSION` = `SCCACHE_BUILD_ID`); Windows keeps mozilla's zip. Linux goes back to
+mozilla's release when one carries the fix (BACKLOG). Until then Renovate watches only the Windows pin,
+and the Linux pins are in `bump_versions.py`'s `MANUAL` list.
 
 `SCCACHE_SOURCE_REV` is the `v0.21.0` tag's commit, and `SCCACHE_BUILD_ID` names the release
 (`sccache-v<id>`). `sccache --version` prints `0.21.0+3d067ce.iwithsysroot`.
@@ -23,7 +25,7 @@ x86_64, aarch64 and riscv64gc musl, in the musl cross containers upstream's own 
 pinned by digest, and for `x86_64-pc-windows-msvc`. It publishes the archives and a
 `SHA256SUMS`, never as the hub's latest release. The asset names and layout are upstream's
 (`sccache-v<id>-<target>.tar.gz` holding `sccache-v<id>-<target>/sccache`). The installers
-therefore only change their download base and version.
+therefore change only their download base and version.
 
 ## Verified
 

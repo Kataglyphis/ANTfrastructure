@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The hub's sccache build: its id names the pinned source rev, each patch is a git am patch, and -iwithsysroot reaches the cache key as an include path.
+# The hub's sccache build: its id names the pinned source rev, each patch is a git am patch, -iwithsysroot reaches the cache key, and Linux installs this build.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -32,5 +32,10 @@ t_assert_contains "${IWS}" "iwithsysroot"
 t_assert_contains "$(grep -e '^+ *take_arg!("-iwithsysroot"' "${IWS}")" "PathBuf, CanBeSeparated, PreprocessorArgumentPath"
 t_assert_contains "$(grep -e '^+++ ' "${IWS}")" "src/compiler/clang.rs"
 t_assert_contains "$(grep -e '^+ *fn test_iwithsysroot' "${IWS}")" "test_iwithsysroot"
+
+t_case "the Linux images install exactly this build: the hub's release base, at SCCACHE_BUILD_ID"
+t_assert_eq "https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v" "${SCCACHE_LINUX_DOWNLOAD_BASE:-}" "the Linux base is the hub's releases"
+t_assert_eq "${SCCACHE_BUILD_ID:-}" "${SCCACHE_LINUX_VERSION:-}" "the installed release is the one this rev builds"
+t_assert_eq "https://github.com/mozilla/sccache/releases/download/v" "${SCCACHE_DOWNLOAD_BASE:-}" "Windows keeps mozilla's release"
 
 t_summary

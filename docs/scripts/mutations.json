@@ -77507,5 +77507,53 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "build-sccache.sh applies patches with git am, which refuses a plain diff"
+ },
+ {
+  "id": "sccache.linux-installs-the-hub-build",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "replace": "SCCACHE_LINUX_VERSION=0.21.0",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
+ },
+ {
+  "id": "sccache.linux-base-is-its-own-key",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "local url=\"${SCCACHE_LINUX_DOWNLOAD_BASE}${ver}",
+  "replace": "local url=\"${SCCACHE_DOWNLOAD_BASE}${ver}",
+  "test": "bash linux/scripts/tests/test-sccache-pinned-install.sh",
+  "why": "the shared base is Windows' mozilla release, where no hub-id asset exists"
+ },
+ {
+  "id": "sccache.host-accepts-the-hub-id",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}-[a-z0-9]+)?$'",
+  "replace": "'^[0-9]+\\.[0-9]+\\.[0-9]+$'",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the host installer would refuse the pin every Linux image installs"
+ },
+ {
+  "id": "sccache.host-readback-folds-separators",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "| head -n 1 | tr '+-' '..' || true)",
+  "replace": "| head -n 1 || true)",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the hub build prints 0.21.0+3d067ce.x, so the read-back would call a good install a failure"
+ },
+ {
+  "id": "lib.onnx-wasm-emcc-through-the-resolver",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  export EM_COMPILER_WRAPPER\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "an unexported wrapper never reaches emcc, and the wasm RUN compiles thousands of objects uncached"
+ },
+ {
+  "id": "lib.onnx-wasm-launcher-env-in-this-shell",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "compiler_cache_launcher_env\nif EM_COMPILER_WRAPPER",
+  "replace": "if EM_COMPILER_WRAPPER",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the server address set inside the launcher's command substitution never reaches the compiles"
  }
 ]

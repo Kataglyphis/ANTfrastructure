@@ -2082,17 +2082,13 @@ whose compiles never reached sccache shows a request count far below its compile
 level-1 write failed, it prints the last level, S3 or write lines of `SCCACHE_ERROR_LOG`, or says
 the log names no reason; the 2026-10-26 chain logged `3 written, 9 failed of 12` and nothing else.
 
-**The wasm build's ccache rides the level as an archive** (2026-10-29). sccache cannot cache
-emscripten at all: its clang parser refuses `-Xclang -iwithsysroot/include/fakesdl`, which emcc
-passes on every compile. The onnxruntime-web RUN therefore uses ccache (`EM_COMPILER_WRAPPER`) in
-its own dir `/var/cache/ccache/onnxruntime-web`; `40-build-wasm.sh` restores that dir from
-`ccache/onnxruntime-web-<ORT_VERSION>.tar.gz` in the bucket when the mount is empty
-(`sccache_s3_fetch`) and stores it back when the build added objects (`sccache_s3_store`), both
-SigV4 requests from the standard library with the RUN's secret. One archive per ORT version, a few
-hundred MB; the log lines are `ccache-s3| restored …`, `ccache-s3| stored …`, `ccache-stats| …`.
-The hub's sccache build adds `-iwithsysroot` to that parser
-([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)). Once the images install it,
-emcc goes through sccache and this archive goes away.
+**emcc goes through sccache like every other compiler.** emcc passes
+`-Xclang -iwithsysroot/include/fakesdl` on every compile, and mozilla's sccache refuses that
+argument, so each call was non-cacheable. The images install the hub's build, which parses it
+([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)). `40-build-wasm.sh` sets
+`EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer, so the objects go to the disk level and
+the shared S3 level, and the drain's `sccache-stats|` line measures the RUN. The earlier ccache
+archive in the bucket (`ccache/onnxruntime-web-<ORT_VERSION>.tar.gz`) is no longer read.
 
 **A failed write is re-put from the disk level** (2026-10-29). sccache does not retry a level-1
 write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close failed Unexpected

@@ -21,6 +21,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — Linux installs the hub's sccache, and emcc compiles through it
+
+- `sccache-release.yml` published `sccache-v0.21.0-3d067ce-iwithsysroot`; its `SHA256SUMS` matches all four archives here. Linux now installs it: new key `SCCACHE_LINUX_DOWNLOAD_BASE` (the hub's releases), `SCCACHE_LINUX_VERSION` = `SCCACHE_BUILD_ID`, and the three Linux sha256 pins. Windows keeps mozilla's 0.21.0 zip through `SCCACHE_DOWNLOAD_BASE`: its banner check would reject the hub id, and emcc does not run there.
+- Renovate now watches only `SCCACHE_WINDOWS_VERSION`; `spec_sccache` moves the Windows zip alone, and the Linux pins are in `bump_versions.py`'s `MANUAL` list until mozilla ships the fix (BACKLOG).
+- `install-sccache.sh` takes a hub build id and a `/sccache-v` base, and its read-back folds `0.21.0+3d067ce.iwithsysroot` to the pin.
+- `40-build-wasm.sh` sets `EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer. The ccache dir, its S3 archive and `sccache_s3_fetch` / `sccache_s3_store` are gone; the archive `ccache/onnxruntime-web-<ORT_VERSION>.tar.gz` stays in the bucket, unread.
+- Tests: new cases in `test-install-sccache.sh`, `test-sccache-hub-build.sh` and `test-onnx-wasm-passes.sh`; six mutants.
+- Proven here: the released x86_64 binary prints `0.21.0+3d067ce.iwithsysroot`. emsdk 4.0.23's emcc through `sccache-launcher.sh` and that binary gave byte-identical objects and archives, a hit on the second compile, and no non-cacheable call. Not proven: a real ORT web build in the image. The next media RUN's `sccache-stats|` line proves it.
+
 ## 2026-12-14 — The hub's sccache build becomes v0.21.0 with -iwithsysroot
 
 - mozilla's v0.21.0 marks every emcc compile non-cacheable: its clang parser does not know `-iwithsysroot`, which emcc passes behind `-Xclang`. `shared/upstream/sccache/patches/` now holds a one-line fix (a `take_arg!` preprocessor path argument plus a parser test), also proposed upstream.

@@ -29,36 +29,36 @@ HUB=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v
 
 t_case "the hub's release, by the same asset names as upstream's, for all three arches"
 t_assert_eq "URL ${HUB}0.18.0-1bd7432-pr2809/sccache-v0.18.0-1bd7432-pr2809-x86_64-unknown-linux-musl.tar.gz SHA aa" \
-  "$(_url x86_64 "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}")"
+  "$(_url x86_64 "${PINS[@]}" SCCACHE_LINUX_DOWNLOAD_BASE="${HUB}")"
 t_assert_eq "URL ${HUB}0.18.0-1bd7432-pr2809/sccache-v0.18.0-1bd7432-pr2809-aarch64-unknown-linux-musl.tar.gz SHA bb" \
-  "$(_url aarch64 "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}")"
+  "$(_url aarch64 "${PINS[@]}" SCCACHE_LINUX_DOWNLOAD_BASE="${HUB}")"
 t_assert_eq "URL ${HUB}0.18.0-1bd7432-pr2809/sccache-v0.18.0-1bd7432-pr2809-riscv64gc-unknown-linux-musl.tar.gz SHA cc" \
-  "$(_url riscv64 "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}")"
+  "$(_url riscv64 "${PINS[@]}" SCCACHE_LINUX_DOWNLOAD_BASE="${HUB}")"
 
 t_case "mozilla's release is one pin away, and without a download base nothing is downloaded"
 t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v0.19.0/sccache-v0.19.0-x86_64-unknown-linux-musl.tar.gz SHA aa" \
-  "$(_url x86_64 SCCACHE_LINUX_VERSION=0.19.0 SCCACHE_LINUX_X86_64_SHA256=aa SCCACHE_DOWNLOAD_BASE=https://github.com/mozilla/sccache/releases/download/v)"
-t_assert_contains "$(_url x86_64 "${PINS[@]}")" "WARN SCCACHE_DOWNLOAD_BASE unset"
+  "$(_url x86_64 SCCACHE_LINUX_VERSION=0.19.0 SCCACHE_LINUX_X86_64_SHA256=aa SCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/mozilla/sccache/releases/download/v)"
+t_assert_contains "$(_url x86_64 "${PINS[@]}")" "WARN SCCACHE_LINUX_DOWNLOAD_BASE unset"
 
 t_case "no pinned SHA or no asset for the arch: nothing is downloaded"
 t_assert_contains "$(_url riscv64 SCCACHE_LINUX_VERSION=0.18.0)" "WARN no SHA256 pinned for sccache/riscv64gc-unknown-linux-musl"
 t_assert_contains "$(_url s390x "${PINS[@]}")" "LOG No pinned sccache asset for s390x"
 
-# The host is a literal so a revert to the hub's base fails here; the version is read, so a bump needs no edit.
+# The host is a literal so a revert to mozilla's base fails here; the version is read, so a bump needs no edit.
 PIN_FILE="${VERSIONS_ENV:-${TESTS_DIR}/../01-core/versions.env}"
 shipped() { sed -n "s/^$1=//p" "${PIN_FILE}" | head -n 1; }
 VER="$(shipped SCCACHE_LINUX_VERSION)"
-SHIPPED=(SCCACHE_LINUX_VERSION="${VER}" SCCACHE_DOWNLOAD_BASE="$(shipped SCCACHE_DOWNLOAD_BASE)"
+SHIPPED=(SCCACHE_LINUX_VERSION="${VER}" SCCACHE_LINUX_DOWNLOAD_BASE="$(shipped SCCACHE_LINUX_DOWNLOAD_BASE)"
   SCCACHE_LINUX_X86_64_SHA256="$(shipped SCCACHE_LINUX_X86_64_SHA256)"
   SCCACHE_LINUX_AARCH64_SHA256="$(shipped SCCACHE_LINUX_AARCH64_SHA256)"
   SCCACHE_LINUX_RISCV64_SHA256="$(shipped SCCACHE_LINUX_RISCV64_SHA256)")
 
-t_case "the shipped pins install mozilla's release asset for each arch, at its pinned digest"
-t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v${VER}/sccache-v${VER}-x86_64-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_X86_64_SHA256)" \
+t_case "the shipped pins install the hub release's asset for each arch, at its pinned digest"
+t_assert_eq "URL ${HUB}${VER}/sccache-v${VER}-x86_64-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_X86_64_SHA256)" \
   "$(_url x86_64 "${SHIPPED[@]}")"
-t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v${VER}/sccache-v${VER}-aarch64-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_AARCH64_SHA256)" \
+t_assert_eq "URL ${HUB}${VER}/sccache-v${VER}-aarch64-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_AARCH64_SHA256)" \
   "$(_url aarch64 "${SHIPPED[@]}")"
-t_assert_eq "URL https://github.com/mozilla/sccache/releases/download/v${VER}/sccache-v${VER}-riscv64gc-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_RISCV64_SHA256)" \
+t_assert_eq "URL ${HUB}${VER}/sccache-v${VER}-riscv64gc-unknown-linux-musl.tar.gz SHA $(shipped SCCACHE_LINUX_RISCV64_SHA256)" \
   "$(_url riscv64 "${SHIPPED[@]}")"
 t_assert_eq "3" "$(for k in SCCACHE_LINUX_X86_64_SHA256 SCCACHE_LINUX_AARCH64_SHA256 SCCACHE_LINUX_RISCV64_SHA256; do shipped "$k"; done | grep -cE '^[0-9a-f]{64}$')"
 
@@ -71,8 +71,8 @@ _dest() {
 }
 
 t_case "an image installs to /usr/local/bin, and SCCACHE_INSTALL_DIR moves the install"
-t_assert_eq "$(_dest x86_64 "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}")" /usr/local/bin/sccache "no SCCACHE_INSTALL_DIR keeps /usr/local/bin"
-t_assert_eq "$(_dest x86_64 "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}" SCCACHE_INSTALL_DIR=/opt/sccache-bin)" /opt/sccache-bin/sccache "SCCACHE_INSTALL_DIR is the destination"
+t_assert_eq "$(_dest x86_64 "${PINS[@]}" SCCACHE_LINUX_DOWNLOAD_BASE="${HUB}")" /usr/local/bin/sccache "no SCCACHE_INSTALL_DIR keeps /usr/local/bin"
+t_assert_eq "$(_dest x86_64 "${PINS[@]}" SCCACHE_LINUX_DOWNLOAD_BASE="${HUB}" SCCACHE_INSTALL_DIR=/opt/sccache-bin)" /opt/sccache-bin/sccache "SCCACHE_INSTALL_DIR is the destination"
 
 # _archive <VAR=value...>: the file the owner asks the download to write, for a download that fails, so nothing is unpacked or installed.
 _archive() {
@@ -84,8 +84,8 @@ _archive() {
 
 t_case "each run gets a new private work directory under TMPDIR, and removes it"
 TMP_ROOT="$(t_mktemp -d)"
-ARCHIVE="$(_archive "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}" TMPDIR="${TMP_ROOT}")"
-ARCHIVE_AGAIN="$(_archive "${PINS[@]}" SCCACHE_DOWNLOAD_BASE="${HUB}" TMPDIR="${TMP_ROOT}")"
+ARCHIVE="$(_archive "${PINS[@]}" SCCACHE_LINUX_DOWNLOAD_BASE="${HUB}" TMPDIR="${TMP_ROOT}")"
+ARCHIVE_AGAIN="$(_archive "${PINS[@]}" SCCACHE_LINUX_DOWNLOAD_BASE="${HUB}" TMPDIR="${TMP_ROOT}")"
 t_assert_contains "${ARCHIVE}" "${TMP_ROOT}/" "the archive is written under TMPDIR"
 t_assert_eq different "$([ "${ARCHIVE}" != "${ARCHIVE_AGAIN}" ] && echo different || echo same)" "a second run gets another path, so no name is fixed"
 t_assert_eq absent "$([ -e "$(dirname "${ARCHIVE}")" ] && echo present || echo absent)" "its work directory is removed"
