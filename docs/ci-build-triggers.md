@@ -22,6 +22,11 @@ The file names are one per platform and arch since 2026-09-24
 jotrockenmitlocken builds and deploys its site on every push (`web.yml`), and ANThology
 and DocumANTation run only their docs; none of the three has a platform lane to request.
 
+No consumer runs a `nightly.yml` yet. A repository that adopts the
+[nightly model](branch-and-release-strategy.md#nightly) runs only the cheap gates on a pull
+request and a push to `develop`. Its Linux x64 lane, mutation gates and docs then run in the
+nightly run, which skips them when `develop` did not move.
+
 What else decides whether a lane runs:
 
 - **Path filters.** BeschleunigerBallett's Linux x64 lane ignores a push that
@@ -73,7 +78,8 @@ The `workflow_call` ones run when a caller runs:
 
 | Workflow | Shown as | What it runs |
 |---|---|---|
-| `build-docs.yml` | Docs · build + publish (reusable) | builds a docs site in the image, adds the hub's `.htaccess`, checks its links, and publishes it on a push to `develop` or `main` ([`docs-sites.md`](docs-sites.md#the-reusable-workflow)) |
+| `build-docs.yml` | Docs · build + publish (reusable) | builds a docs site in the image, adds the hub's `.htaccess`, checks its links, and publishes it on a push to `develop` or `main`, and on a dispatch or a scheduled run when asked ([`docs-sites.md`](docs-sites.md#the-reusable-workflow)) |
+| `nightly-gate.yml` | Nightly · gate (reusable) | whether a nightly run of `develop` has work: `nightly-changed.sh` compares the head with the caller's earlier completed runs ([Nightly](branch-and-release-strategy.md#nightly)) |
 | `python-ci-linux.yml` | Python CI · Linux (reusable) | Python lint and tests on Linux, for consumer repos; never triggers here. `arches` picks the rows (default `x64 arm64`) |
 | `python-ci-windows.yml` | Python CI · Windows (reusable) | the same for Windows |
 | `lint-gates.yml` | Lint gates (reusable) | `run-lint-gates.sh` over a consumer tree, with duplication reporting by default and a separate strict input |

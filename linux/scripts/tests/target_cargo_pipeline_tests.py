@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -128,6 +129,14 @@ def definitions() -> Parts:
     return rust, helpers, gst, rice[start:end] + "\nbuiltin printf 'SOURCE_TAIL\\n'\n"
 
 
+# The receipts freeze `declare -p`, whose -x flag an image that exports one of these would otherwise flip.
+SNAPSHOT_ENV = {
+    key: value
+    for key, value in os.environ.items()
+    if key not in {"TARGET_ARCH", "TARGETARCH", "CC", "CXX", "CHILD_STATE", "BINDING"}
+}
+
+
 def capture(
     parts: Parts,
     row: Case,
@@ -155,6 +164,7 @@ def capture(
             ["bash", "-c", body, "_", directory, *row],
             capture_output=True,
             check=False,
+            env=SNAPSHOT_ENV,
             timeout=5,
         )
 

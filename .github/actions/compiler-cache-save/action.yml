@@ -12,8 +12,8 @@ inputs:
     required: true
   enabled:
     description: >-
-      `auto` saves on pushes to the default branch only. Pull requests,
-      dispatches and pushes to other branches (a release push to `main`)
+      `auto` saves on pushes and scheduled runs on the default branch only.
+      Pull requests, dispatches and pushes to other branches (a release push to `main`)
       restore the default branch's entry without spending cache quota: the
       deletion before a save works per branch, so a second branch would hold
       a second generation of every key. `true` always saves, `false` never.
@@ -54,7 +54,7 @@ runs:
       run: |
         set -euo pipefail
         on_default=false
-        if [[ "${EVENT_NAME}" == push && -n "${DEFAULT_BRANCH}" && "${GITHUB_REF}" == "refs/heads/${DEFAULT_BRANCH}" ]]; then
+        if [[ ( "${EVENT_NAME}" == push || "${EVENT_NAME}" == schedule ) && -n "${DEFAULT_BRANCH}" && "${GITHUB_REF}" == "refs/heads/${DEFAULT_BRANCH}" ]]; then
           on_default=true
         fi
         case "${SAVE_ENABLED}" in

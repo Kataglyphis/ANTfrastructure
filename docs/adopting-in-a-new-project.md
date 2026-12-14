@@ -450,6 +450,96 @@ The lanes below are reusable workflows, each called with
   `CONTAINER_SECRET_ENV` secret, one `KEY=value` per line, which reaches docker as an
   `--env-file`.
 
+### The nightly workflow
+
+A repository on the [nightly model](branch-and-release-strategy.md#nightly) copies this
+`nightly.yml` and names its own lanes. Each lane workflow needs `workflow_call`. The C++
+consumers add their Windows x64 lane; the others leave it out.
+
+```yaml
+name: Nightly · develop when it moved
+
+on:
+  schedule:
+    - cron: '37 1 * * *'   # an odd minute of its own per repository
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Run the lanes even when develop did not move.
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One nightly run per ref at a time; a new one waits instead of cancelling a round.
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changed:
+    permissions:
+      contents: read
+      actions: read
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/nightly-gate.yml@develop
+    with:
+      force: ${{ inputs.force == true }}
+
+  # Each lane: the union of what its own jobs ask for.
+  linux-x64:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux-x64.yml
+    secrets: inherit
+
+  mutations:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mutation-gates.yml
+    secrets: inherit
+
+  # The lanes gate the publish through needs:, so await-green stays off here.
+  docs:
+    needs: [changed, linux-x64]
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs.yml   # passes publish-on-schedule: true to build-docs.yml
+    secrets: inherit
+
+  windows-x64:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-x64.yml
+    secrets: inherit
+
+  # Never skipped: a skipped required check counts as passed.
+  verdict:
+    name: Nightly verdict
+    needs: [changed, linux-x64, mutations, docs, windows-x64]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: Kataglyphis/ANTfrastructure/.github/actions/nightly-verdict@develop
+        with:
+          needs: ${{ toJSON(needs) }}
+```
+
+- Grant each lane the union of what its jobs ask for, such as `actions: write` for a cache
+  save. A called workflow gets at most the calling job's grant ([how a repository implements it](branch-and-release-strategy.md#how-a-repository-implements-it)).
+- `force: ${{ inputs.force == true }}`, not `${{ inputs.force }}`: a scheduled run has no
+  inputs, and the comparison hands the boolean input a boolean.
+- Add the nightly workflow's name to the repository's `retry-disk-refusal.yml`, and its
+  badge to the README.
+
 ### Workflow file names and display names
 
 Owner decision 2026-09-24, for every repository in the family, this one included.
