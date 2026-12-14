@@ -11,12 +11,15 @@
     in-image installer and this host provisioner cannot disagree. Registers the ICD in HKLM when elevated
     (the loader ignores VK_DRIVER_FILES there). LP_NATIVE_VECTOR_WIDTH stays unset: Mesa 26.3 deleted the
     BVH sort that needed 8-lane subgroups, so each arch runs its native width. Returns @{ Icd; LoaderDir; VulkanInfo }.
+    -LoaderOnly installs the loader alone and returns an empty Icd.
     See docs/windows-cross-builds.md - Vulkan on lavapipe.
 #>
 param(
     [string]$ToolDir = (Join-Path ($env:RUNNER_TEMP ?? [IO.Path]::GetTempPath()) 'lavapipe'),
     [ValidateSet('', 'amd64', 'arm64')][string]$Arch = '',
-    [string]$ModuleRoot = (Split-Path $PSScriptRoot -Parent)
+    [string]$ModuleRoot = (Split-Path $PSScriptRoot -Parent),
+    # No ICD and no driver variables, so a later step on the same runner still finds no Vulkan device.
+    [switch]$LoaderOnly
 )
 
 Set-StrictMode -Version Latest
@@ -48,10 +51,14 @@ $lavapipeDir = Join-Path $ToolDir 'lavapipe'
 New-Item -ItemType Directory -Force -Path $lavapipeDir | Out-Null
 $runtime = Install-LavapipeRuntime -Arch $Arch -Lookup { param([string]$name) $pins[$name] } `
     -ArchiveDirectory $ToolDir -Destination $lavapipeDir -Operation 'Install-LavapipeHost' `
-    -RequiredFile @('vulkaninfo.exe', 'vulkan-1.dll')
+    -RequiredFile @('vulkaninfo.exe', 'vulkan-1.dll') -LoaderOnly:$LoaderOnly
+$vulkanInfo = Join-Path $lavapipeDir 'vulkaninfo.exe'
+if ($LoaderOnly) {
+    Write-Host "Vulkan loader $($runtime.VulkanVersion) ($Arch) provisioned in $lavapipeDir, without lavapipe"
+    return @{ Icd = ''; LoaderDir = $lavapipeDir; VulkanInfo = $vulkanInfo }
+}
 $icdName = $runtime.IcdName
 $icd = Join-Path $lavapipeDir $icdName
-$vulkanInfo = Join-Path $lavapipeDir 'vulkaninfo.exe'
 $env:VK_DRIVER_FILES = $icd
 $env:VK_LOADER_DRIVERS_SELECT = '*lvp_icd*'
 if (Test-Elevated) {

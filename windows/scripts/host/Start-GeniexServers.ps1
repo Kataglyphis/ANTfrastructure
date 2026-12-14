@@ -6,7 +6,7 @@
     Start the GenieX server fleet in the measured-optimal topology for a coding agent.
 
 .DESCRIPTION
-    Fleet topology, measured numbers and flag rationale: docs/geniex-local-ai-setup.md.
+    Fleet topology and flag rationale: docs/geniex-local-ai-setup.md.
     Default is NPU + GPU; -WithCpu and -WithHybrid are opt-in and not recommended.
 
 .PARAMETER Models

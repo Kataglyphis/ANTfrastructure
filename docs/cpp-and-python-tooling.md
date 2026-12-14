@@ -150,6 +150,10 @@ report: suggestions stay green, and only a unit IWYU did not grade is red (owner
 driver's exit status cannot say which, so each requested unit must appear in the log with an include list or as
 correct; a missing driver, a driver that stopped early and a unit absent from the compile DB all fail that count.
 
+IWYU's own resource directory has no compiler-rt `sanitizer/*.h`, which abseil includes in an ASan unit. So the
+runner adds the `include` folder of `clang++ -print-resource-dir` with `-idirafter`, behind IWYU's own headers and
+before `CODE_QUALITY_IWYU_ARGS`. Without `clang++` on `PATH` it adds nothing.
+
 ### The failure mode to watch for
 
 A clang-format check that **reports** a deviating count without **failing** the

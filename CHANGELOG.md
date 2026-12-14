@@ -28,6 +28,56 @@
 - `build-docs.yml` and `docs-pages.yml` take `api: rustdoc|dartdoc` with `builder: markdown`. The hub's driver builds the reference into the site's `api/`, the sidebar gets an "API reference" entry, and the link gate and the sidebar check cover it. `docs-site.sh plan` refuses `api` with another builder or value.
 - Suites: `stage_markdown_site_tests.py`, `test-docs-site.sh` and `test-docs-sidebars.sh -k callers`, with eighteen `docs-site.*` mutation recipes.
 
+## 2026-12-13 — FuzzTest: the Abseil floor fails the configure, NOMINMAX on FuzzTest's Windows targets, IWYU reads compiler-rt's headers
+
+- `kataglyphis_add_fuzztest` reads the `absl_TAG` in FuzzTest's `cmake/BuildDependencies.cmake` and the populated Abseil's `ABSL_LTS_RELEASE_VERSION` and `ABSL_LTS_RELEASE_PATCH_LEVEL`. It fails the configure when that Abseil is older or is not an LTS, when no `abseil-cpp` was populated, and when FuzzTest pins no LTS. Before, an older Abseil (the first declaration wins) failed only at generate, as a missing `absl::` target. The public functions, both options, the ASan match and the `-O1` macro are unchanged.
+- On Windows it defines `NOMINMAX` (PRIVATE) on every compiled target in FuzzTest's tree: a FuzzTest `main` source includes `windows.h` before `std::min`. A consumer no longer needs a global define.
+- `code_quality_run_iwyu` passes `-idirafter <clang++ -print-resource-dir>/include` after `--`, before `CODE_QUALITY_IWYU_ARGS`. The image's IWYU (clang 19) has no compiler-rt `sanitizer/*.h`, so an ASan fuzz unit stopped with a fatal error and turned a consumer's static analysis red. Without `clang++` on `PATH` nothing is added.
+- Proven: the new compiler-less `test-cmake-fuzztest.sh`, and two new cases in `test-code-quality-iwyu.sh`, the one without `clang++` in a private `PATH` sandbox. These mutants bite: `lib.fuzztest-abseil-floor-compare`, `lib.fuzztest-abseil-floor-unreadable`, `lib.fuzztest-abseil-floor-unpopulated`, `lib.fuzztest-abseil-floor-non-lts`, `lib.fuzztest-abseil-floor-wired`, `lib.fuzztest-windows-nominmax`, `lib.iwyu-reads-compiler-rt-headers` and `lib.iwyu-resource-include-needs-clang`.
+- Not proven: a real FuzzTest configure, a clang-cl build without the global `NOMINMAX`, and IWYU over a real ASan unit. The consumer PRs that adopt this commit prove them.
+
+## 2026-12-13 — Fallback fonts from a read-only store, and the GCC 16.2 span crash reduced
+
+- `test-fetch-fallback-fonts.sh` covers a lock-sized store: 16 fonts of two families place with every download refused and no cache made under a read-only parent, and a store file with a wrong SHA-256 gives way to the verified cache copy. Three mutants (`fallback-fonts.store-first`, `store-verified`, `no-cache-when-stored`) are caught; the store cases share one offline fetch helper.
+- The GCC 16.2 `std::span` member entry in `linux-cross-failures.md` gains the reduced case inside the consumer tree, the flags it needs, and the standalone trigger: the span-taking `vertex` functions reached through `Mesh`.
+
+## 2026-12-14 — The CPU torch's oneDNN check reads what torch built with
+
+- The amd64 chain's media stage built the CPU torch for 71 minutes, then failed its own check: `CMakeCache.txt lacks USE_MKLDNN:BOOL=ON`. Torch 2.15 configures through scikit-build-core and `cmake/EnvVarForwarding.cmake`, which stores a forwarded `USE_*` as a STRING (`USE_MKLDNN:STRING=1`); the cache keeps it even when a dependent option drops it.
+- `_torch_assert_openblas_omp` now reads oneDNN from `build/env_forwarded.txt`, the effective values torch records at the end of configure. The BLAS and libgomp lines still come from the cache.
+- Cases in `test-torch-rocm-build.sh` for the 2.15 layout, a dropped option and a missing record; two mutants.
+
+## 2026-12-13 — CPython staging and the media apt reset keep the cross indexes and the gcc hold
+
+- With #724 the arm64 sources file survives into the Python step, but an earlier layer wiped `/var/lib/apt/lists`. `_python_cross_enable_multiarch_apt` ran `apt-get update` only when it wrote the file, so `libbz2-dev:arm64` and the other target dev packages were unknown and the compiler stage failed.
+- The target part is now `_python_cross_target_apt_index`: it updates whenever the arch has no index in the lists dir, file or no file.
+- New suite `test-python-cross-apt-index.sh`, three mutants.
+- The media stage then failed in the torch wheel step: `libgfortran5` wanted `1ubuntu1.1` against the foreign `libgcc-s1` at `1ubuntu1`. Dockerfile.media's apt reset deleted all of `/etc/apt/preferences.d`, the gcc hold included. It now keeps `000-cross-gcc-multiarch.pref`; new suite `test-media-keeps-gcc-hold.sh`, two mutants.
+- The torch wheel step then failed to extract the pinned torch tarball: root in the rootless build cannot chown to its uid 454766. `torch_fetch_source` extracts with `--no-same-owner`; a case in `test-torch-wheelhouse.sh`, one mutant.
+
+## 2026-12-13 — Four docs say what the C++ consumers adopt
+
+- `windows-container-build-performance.md`: OmniAccelerANT, OxidANT and AccelerANTgine leave root selection to `Invoke-RepoContainerBuild.ps1` through `-ExcludeRootEntries`, AccelerANTgine also through `-ExcludeRootPatterns`. The old sentence said that was all they passed; they also pass `-InboundExclude`, and OmniAccelerANT and OxidANT `-KeepDirs`.
+- `windows-sources-and-smoke.md`: a consumer config names its workspace variable in `Build.WorkspaceRootEnv`, as Ballett's and OxidANT's do. A config without it makes `Get-BuildWorkspaceConfig` read every environment variable as the root (CON348 follow-up b).
+- `cmake/README.md`: `include(CrashDump)` belongs in the top-level `CMakeLists.txt`. Included lower, it leaves a sibling directory's executables without the handler and says nothing (CON348 follow-up a).
+- `shared-script-libraries.md`: the harness list names `t_suite_init`, `t_mktemp`, `t_logged` and `t_fn_src`; `t_summary` removes every `t_mktemp` path. A suite may run under `set -euo pipefail`, as many hub suites do; the old text said suites never set `-e`.
+
+## 2026-12-13 — The arm64 run job can borrow the hub's Vulkan loader
+
+- `container-ci-windows.yml` takes `vulkan-loader`, off by default. Set, the run job fetches the hub's installer in a sparse checkout of `develop` and runs `Install-LavapipeHost.ps1 -Arch arm64 -LoaderOnly` before `run-command`. `GITHUB_PATH` hands the loader to `run-command`, the installed setup's command and `test-command`. The version and SHA256 come from `versions.env`, so no caller copies a LunarG URL or hash.
+- `-LoaderOnly` (`Install-LavapipeHost.ps1`, `Install-LavapipeRuntime`) skips Mesa: no 7-Zip, no ICD, no driver variable and no HKLM registration, so the runner still has no Vulkan device. Without the switch nothing changes.
+- Tests: `test-container-ci-windows-vulkan-loader.sh` reads the input and the steps, `Lavapipe.HostLoaderOnly.Tests.ps1` runs the host script over stub modules, and `Lavapipe.Acquisition.Tests.ps1` has three loader-only cases. Twelve recipes back them. Not proven: a `windows-11-arm` run, since no caller sets the input yet.
+
+## 2026-12-13 — Build space is reclaimed automatically
+
+- The owner asked for an automatic reclaim of build space and chose its scope. The new `linux/host-config/reclaim-build-space.sh` runs from a daily timer at 04:00, and only when less than 300 GB is free. It removes, cheapest first: old handoff folders, untagged images, unused volumes, the BuildKit layer cache through `prune-safe.sh` (keep 120 GB), local images ghcr.io still serves, and cache exports nothing wrote to for 14 days. It stops at the floor.
+- It keeps the cachemounts, compile-cache and compose volumes, and every image ghcr.io does not serve. While a build or container runs, it changes nothing.
+- The chain preflight calls it when the run, the runtime lane included, would not fit.
+- `disk-hogs.sh` reported "Chain running: no" beside a running chain, because it only looked for `kataglyphis-*` units. It now uses the same process check and says "Build running".
+- `apply-host-config.sh` installs the timer, and `verify-host-config.sh` reports it when it is missing.
+- The ghcr manifest query is now one function, `_runtime_registry_head`, shared by the runtime push and the reclaim.
+- New suite `test-reclaim-build-space.sh`, and preflight cases in `test-storage-sdk-refactors.sh`. 19 mutants, all caught. A dry run on this host kept the chain's local `:base` and `:cross-compiler-amd64`, which ghcr.io does not serve, and would remove the published `:latest`.
+
 ## 2026-12-13 — The gcc pin restores the indexes of installed arches
 
 - The amd64 chain on develop after #720 still stopped in the compiler stage. The toolchain step builds arm64 first, then riscv64, and the switch to riscv64 pruned the arm64 sources while `libgcc-s1:arm64` stayed installed. With no arm64 index, no version was common to every arch, so the pin fell back to `1ubuntu1.1`, which riscv64 lacks.

@@ -356,6 +356,9 @@ registry that is already timing out.
 Both landed 2026-08-31, after the r3 disk emergency forced a controlled chain
 stop at 19 G free.
 
+Before it trims, a preflight that is short of what the run needs calls `linux/host-config/reclaim-build-space.sh` and measures again
+([linux-host-setup.md § B7a](linux-host-setup.md#b7a-automatic-reclaim)).
+
 **Preflight trim.** `_chain_disk_preflight` used to *print* `rm -rf
 ${bc_dir}/*` and abort, leaving the reclaim to a human. It now calls
 `_disk_guard_trim_cache_export` (`01-core/disk-guard.sh`) first:

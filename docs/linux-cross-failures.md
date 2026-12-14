@@ -122,7 +122,7 @@ until its 90- or 300-second limit.
 
 **Cause.** The media stage's apt update gave the amd64 host `libgcc-s1` `16-20260322-1ubuntu1.1`. The riscv64 copy, installed earlier, stays at `16-20260322-1ubuntu1`, because the riscv64 `resolute-security` index has no `libgcc-s1` yet. `Multi-Arch: same` forbids the pair, so no host install that needs 1.1 can run.
 
-**Fix.** `cross_pin_foreign_libgcc` takes the newest host version that every foreign index offers. While one lags, it moves the host's packages of the gcc source down to the newest version every index has and holds them there with `/etc/apt/preferences.d/000-cross-gcc-multiarch.pref` (`Package: src:gcc-16`) and says so on stderr. So no host install moves gcc past the foreign copies. Once every index offers the candidate, the next pin follows it and removes the file. The image then ships the held version until that run. The riscv64 build of `1ubuntu1.1` failed on Launchpad, and that update only touches libstdc++'s pb_ds headers. Check the index with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. The pin reads the index of every installed arch. A target switch prunes the sources of the arch before it, so the pin first restores them with `cross_ensure_installed_foreign_arch_sources` and runs `apt-get update`.
+**Fix.** `cross_pin_foreign_libgcc` takes the newest host version that every foreign index offers. While one lags, it moves the host's packages of the gcc source down to the newest version every index has and holds them there with `/etc/apt/preferences.d/000-cross-gcc-multiarch.pref` (`Package: src:gcc-16`) and says so on stderr. So no host install moves gcc past the foreign copies. Once every index offers the candidate, the next pin follows it and removes the file. The image then ships the held version until that run. The riscv64 build of `1ubuntu1.1` failed on Launchpad, and that update only touches libstdc++'s pb_ds headers. Check the index with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. The pin reads the index of every installed arch. A target switch prunes the sources of the arch before it, so the pin first restores them with `cross_ensure_installed_foreign_arch_sources` and runs `apt-get update`. CPython cross staging has the same trap one layer later: the restored file outlives the wiped lists, so `_python_cross_target_apt_index` checks for the arch's index, not the file. A stage that resets apt must keep the hold file too: Dockerfile.media's reset deletes every other preference, but not `000-cross-gcc-multiarch.pref`.
 
 ### `exec format error` on a foreign-arch build
 
@@ -1139,13 +1139,48 @@ BeschleunigerBallett runs 44628923878 and 44634321158 stopped in `GltfLoader.cpp
 **Cause.** The exported class held two `std::span<const unsigned int>` data members, and the unit imported
 modules whose functions take that span type too. Bisected in the image with the one object under a 4 GB
 cgroup: vector members compiled, a `std::span<const Vertex>` member compiled, and the two
-`std::span<const unsigned int>` members alone brought the crash back. Smaller module graphs of the same shape
-compiled, so it is not reduced to a standalone case.
+`std::span<const unsigned int>` members alone brought the crash back. The reduced and standalone cases are
+below.
 
 **Fix.** Hold such a view as a pointer and a count and build the `std::span` in the getter (BeschleunigerBallett
 f7e9c7fc). To bisect on a small host, build one object with `ninja -j1 <object>` in a container started with
 `--memory 4g --memory-swap 4g`, so an overrun kills the container only; a `ulimit -v` cap is no signal, since a
 module unit that includes `vulkan.hpp` parses at about 3.3 GB.
+
+**Reproduced in the image, and reduced inside the tree.** The failing CI command for `GltfLoader.cpp` fails the same way under the image's `g++` at the commit before the fix. The fixed tree compiles with the same flags, so it is the control. The reduced case below keeps the real `device` and `model` modules. Its span members are the trigger: pointer members compile.
+
+```cpp
+// GltfLoader.ixx, after the module header
+import kataglyphis.vulkan.device;
+import kataglyphis.vulkan.model;
+export namespace Kataglyphis {
+class GltfLoader {
+  public:
+    GltfLoader(std::shared_ptr<VulkanDevice> device, vk::CommandPool command_pool);
+    GltfLoader() = default;
+    std::shared_ptr<Model> uploadParsed();
+  private:
+    std::shared_ptr<VulkanDevice> device;
+    vk::CommandPool command_pool;
+    std::span<const unsigned int> indices;
+    std::span<const unsigned int> materialIndex;
+};
+}
+```
+
+```cpp
+// GltfLoader.cpp
+module kataglyphis.vulkan.gltf_loader;
+import kataglyphis.vulkan.device;
+import kataglyphis.vulkan.model;
+namespace Kataglyphis {
+GltfLoader::GltfLoader(std::shared_ptr<VulkanDevice> device, vk::CommandPool command_pool)
+  : device(std::move(device)), command_pool(command_pool)
+{}
+}
+```
+
+Compile the interface, then the unit, each with the standard and Vulkan headers in its global module fragment, and with `-std=gnu++23 -O0 -g -fmodules-ts -fno-exceptions -D_GLIBCXX_ASSERTIONS -DSPDLOG_NO_EXCEPTIONS -DVULKAN_HPP_NO_EXCEPTIONS -DVULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1` and the Vulkan and spdlog include paths. The ICE stays with warnings suppressed, with or without `--coverage`, and without the optimisation and hardening flags. The `device` and `model` modules were built with the CI flags. Standalone: the trigger is the span-taking `vertex` functions, reached through `Mesh`. The real `Mesh`, `ObjectDescription` and `Model` class bodies, with stubs for the other modules, reproduce it. A pointer-typed `vertex` does not.
 
 ### UBSan calls `_mm_loadl_epi64` misaligned in a GCC module importer
 

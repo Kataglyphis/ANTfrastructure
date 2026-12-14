@@ -19828,6 +19828,30 @@
   "why": "the smoke test asks the site for <base><family>/<version>/<file>, so a full gstatic URL there 404s every font"
  },
  {
+  "id": "fallback-fonts.store-first",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "        if held is not None and lock.matches(held, sha):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a store the fetcher never reads sends every font through the download, so a web build with fonts.gstatic.com unreachable places none"
+ },
+ {
+  "id": "fallback-fonts.store-verified",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "        if held is not None and lock.matches(held, sha):",
+  "replace": "        if held is not None and held.is_file():",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a store file placed without its SHA-256 checked ships a damaged font under the lock's name"
+ },
+ {
+  "id": "fallback-fonts.no-cache-when-stored",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "    if not pending:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a build that places every file from the read-only store still makes the cache and takes its lock, which the image's read-only layer refuses"
+ },
+ {
   "id": "docs-site.sidebars-browsers-side-by-side",
   "target": "linux/scripts/check-docs-sidebars.js",
   "find": "for (let i = 0; i < Math.min(Number(askedJobs), jobs.length); i++)",
@@ -37763,7 +37787,7 @@
  {
   "id": "disk-guard.runtime-start-counts-the-lane-once",
   "target": "linux/scripts/01-core/chain-storage.sh",
-  "find": "    [ \"${FROM_STAGE}\" != runtime ] || combined=\"${rt_lane_gb}\"\n",
+  "find": "  if [ \"${FROM_STAGE}\" = runtime ]; then printf '%s' \"$(_chain_runtime_lane_need_gb)\"; return 0; fi\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
   "why": "a --from-stage runtime run warned of 535 GB for a 415 GB lane"
@@ -64576,6 +64600,22 @@
   "replace": "errors=\"$(grep -cE ': (fatal )?error:' \"${log}\")\""
  },
  {
+  "id": "lib.iwyu-reads-compiler-rt-headers",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    resource_include=(-idirafter \"${resource_dir}/include\")",
+  "replace": "    resource_include=()",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "the distro IWYU lacks compiler-rt's sanitizer headers, so an ASan unit whose abseil includes them stops with a fatal error"
+ },
+ {
+  "id": "lib.iwyu-resource-include-needs-clang",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if resource_dir=\"$(clang++ -print-resource-dir 2>/dev/null)\"; then",
+  "replace": "  resource_dir=\"$(clang++ -print-resource-dir 2>/dev/null)\"\n  if true; then",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "a host without clang++ must not hand IWYU an include dir at the filesystem root"
+ },
+ {
   "id": "handoff.runtime-wheels-stage-context",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
   "find": "    _awia_out+=(--build-arg WHEELS_IMAGE=runtime_wheels --build-context \"runtime_wheels=${_wheels_ctx}\")",
@@ -76472,6 +76512,54 @@
   "why": "The Android smoke must prove that uid 1001 can run the Android tools, as an Android lane runs them."
  },
  {
+  "id": "lib.fuzztest-abseil-floor-compare",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "if(_have VERSION_LESS _wanted)",
+  "replace": "if(_have VERSION_GREATER _wanted)",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "an Abseil older than FuzzTest's absl_TAG must stop the configure, and a newer one must pass"
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-unreadable",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "    message(FATAL_ERROR \"${_dependencies} sets no absl_TAG: FuzzTest no longer pins an Abseil LTS; \"\n                        \"check its Abseil before moving the pin\")",
+  "replace": "    return()",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "a FuzzTest that pins no Abseil LTS any more leaves nothing to compare, and a silent pass would hide that"
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-unpopulated",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "    message(FATAL_ERROR \"No populated FetchContent abseil-cpp (no ${_config}); \"\n                        \"declare and populate Abseil before kataglyphis_add_fuzztest\")",
+  "replace": "    return()",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "without a populated abseil-cpp the floor was never checked, and a green configure would claim it was"
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-non-lts",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "message(FATAL_ERROR \"Abseil at ${abseil_source_dir} is not an LTS release; FuzzTest pins ${_wanted}\")",
+  "replace": "return()",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "a non-LTS Abseil has no release number to compare, so the floor cannot vouch for it"
+ },
+ {
+  "id": "lib.fuzztest-abseil-floor-wired",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "  _kataglyphis_fuzztest_check_abseil_floor(\"${fuzztest_source_dir}\" \"${_abseil_source_dir}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "the check helps only if kataglyphis_add_fuzztest runs it, before generate fails on a missing absl:: target"
+ },
+ {
+  "id": "lib.fuzztest-windows-nominmax",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "  if(NOT WIN32)\n    return()",
+  "replace": "  if(WIN32)\n    return()",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "a FuzzTest source includes windows.h before std::min, so its Windows targets need NOMINMAX and Linux ones nothing"
+ },
+ {
   "id": "fuzztest-run.duration-pattern",
   "target": "linux/scripts/fuzztest-run.sh",
   "find": "[[ \"${duration}\" =~ ^[0-9]+[smh]$ ]]",
@@ -76683,5 +76771,317 @@
   "replace": "    true",
   "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k callers",
   "why": "the API reference is rustdoc's or dartdoc's layout, which the check of the Sphinx root never opens"
+ },
+ {
+  "id": "host.reclaim-skips-while-a-build-runs",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "busy=\"$(_disk_guard_busy_builds)\"",
+  "replace": "busy=\"\"",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a reclaim under a running build deletes layers and images the build is using"
+ },
+ {
+  "id": "host.reclaim-stops-at-the-floor",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if floor_met; then say \"floor met; stopping before ${step#reclaim_}\"; break; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "past the floor every later step costs a cold cache for no reason"
+ },
+ {
+  "id": "host.reclaim-still-below-fails-loudly",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    return 3",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a timer that cannot reach the floor must show as failed, not green"
+ },
+ {
+  "id": "host.reclaim-dry-run-acts-not",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ \"${DRY}\" = 1 ]; then\n    say \"would run: $*\"",
+  "replace": "  if false; then\n    say \"would run: $*\"",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a dry run that deletes is the one outcome a preview must rule out"
+ },
+ {
+  "id": "host.reclaim-keeps-fresh-handoffs",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": " -mmin +\"${HANDOFF_AGE_MIN}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a fresh handoff can belong to a chain that just started"
+ },
+ {
+  "id": "host.reclaim-dangling-images-only",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  nerdctl image prune -f",
+  "replace": "  nerdctl image prune -a -f",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "-a removes every unused tagged image, the chain's unpublished stage images included"
+ },
+ {
+  "id": "host.reclaim-keeps-compile-cache-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "*sccache*|*ccache*|*cargo*|*uv-cache*|*-uv) return 0 ;;",
+  "replace": "__never__) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the compile caches are the promise this tool must keep; losing them costs hours of cold builds"
+ },
+ {
+  "id": "host.reclaim-keeps-compose-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "*com.docker.compose.project*) return 0 ;;",
+  "replace": "__never__) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a compose volume holds a stack's data, such as models and chats, which no build regenerates"
+ },
+ {
+  "id": "host.reclaim-layer-prune-keeps-120",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "PRUNE_KEEP_GB=120 PRUNE_DUP_CACHEMOUNTS=0",
+  "replace": "PRUNE_KEEP_GB=0 PRUNE_DUP_CACHEMOUNTS=0",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a zero keep empties the layer cache, and the next chain rebuilds every stage"
+ },
+ {
+  "id": "host.reclaim-removes-only-published-images",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if ! registry_has \"${repo}\" \"${digest}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "an image ghcr does not serve, such as a --no-push chain's output, cannot be pulled back"
+ },
+ {
+  "id": "host.reclaim-images-from-ghcr-only",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "$1 ~ /^ghcr\\.io\\// && ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the registry check only knows ghcr.io, so another registry's image must never be a candidate"
+ },
+ {
+  "id": "host.reclaim-keeps-recent-exports",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if [ -n \"$(find \"${dir}\" -newermt \"${EXPORT_AGE_DAYS} days ago\" -print -quit 2>/dev/null)\" ]; then continue; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a recently written export is the warm cache of the next chain"
+ },
+ {
+  "id": "disk-guard.busy-builds-spare-the-caller",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    case \"${ancestors}\" in *\" ${line%% *} \"*) continue ;; esac",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "without it the chain's own preflight would always see itself and never reclaim"
+ },
+ {
+  "id": "disk-guard.busy-builds-unknown-containers-are-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "printf 'containers: nerdctl ps failed\\n'; return 0;",
+  "replace": "return 0;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "an unanswered container check would let a reclaim pull images out from under a running container"
+ },
+ {
+  "id": "disk-guard.busy-builds-unknown-processes-are-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${rc}\" -gt 1 ]; then printf 'processes: pgrep failed (%s)\\n' \"${rc}\"; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a failed pgrep reads as no build, the outcome a reclaim must never assume"
+ },
+ {
+  "id": "disk-guard.preflight-reclaims-when-short",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  if [ \"${free_gb}\" -lt \"${combined}\" ] && _chain_preflight_reclaim \"${free_gb}\" \"${combined}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a chain short of disk stops instead of freeing what it may"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-honours-forced-low-disk",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": " || [ \"${FORCE_LOW_DISK:-0}\" = 1 ]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "FORCE_LOW_DISK means continue on the warm caches, which a reclaim would cool"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-dry-run",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  if is_dry_run; then\n    log \"  [DRY RUN] would run reclaim-build-space.sh",
+  "replace": "  if false; then\n    log \"  [DRY RUN] would run reclaim-build-space.sh",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a dry-run chain must not delete anything"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-failure-warns",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "    warn \"reclaim-build-space.sh failed (rc=${rc}); the preflight judges the disk as it is\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a broken reclaim must be visible, not swallowed by the preflight that follows"
+ },
+ {
+  "id": "lib.lavapipe-loader-only-skips-mesa",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "    if (-not $LoaderOnly) {\n",
+  "replace": "    if ($true) {\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json",
+  "why": "a loader-only install that still fetches Mesa needs 7-Zip and unpacks an ICD nobody asked for"
+ },
+ {
+  "id": "lib.lavapipe-loader-only-needs-no-icd",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "    $requiredFiles = if ($LoaderOnly) { $RequiredFile } else { @($assets.IcdName) + $RequiredFile }\n",
+  "replace": "    $requiredFiles = @($assets.IcdName) + $RequiredFile\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json",
+  "why": "a loader-only install unpacks no Mesa, so demanding the ICD fails every such install"
+ },
+ {
+  "id": "lib.lavapipe-loader-only-names-no-icd",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "    if ($LoaderOnly) { return @{ MesaVersion = ''; VulkanVersion = $pins.VulkanVersion; IcdName = '' } }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.Acquisition.Tests.ps1 -ResultFile logs/code-quality/lavapipe-rt-mutation.json",
+  "why": "a loader-only caller must not get the name of an ICD that was never unpacked"
+ },
+ {
+  "id": "host.lavapipe-loader-only-forwarded",
+  "target": "windows/scripts/host/Install-LavapipeHost.ps1",
+  "find": " -LoaderOnly:$LoaderOnly\n",
+  "replace": "\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.HostLoaderOnly.Tests.ps1 -ResultFile logs/code-quality/lavapipe-host-loader-only-mutation.json",
+  "why": "without the forward the host fetches Mesa and registers lavapipe on a runner that asked for the loader alone"
+ },
+ {
+  "id": "host.lavapipe-loader-only-returns-early",
+  "target": "windows/scripts/host/Install-LavapipeHost.ps1",
+  "find": "    return @{ Icd = ''; LoaderDir = $lavapipeDir; VulkanInfo = $vulkanInfo }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.HostLoaderOnly.Tests.ps1 -ResultFile logs/code-quality/lavapipe-host-loader-only-mutation.json",
+  "why": "falling through sets VK_DRIVER_FILES and registers an ICD path the loader-only install never wrote"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-defaults-off",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "          it: Vulkan still finds no device.\n        required: false\n        type: boolean\n        default: false\n",
+  "replace": "          it: Vulkan still finds no device.\n        required: false\n        type: boolean\n        default: true\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "on by default, every arm64 caller downloads the loader, and a product that must bring its own vulkan-1.dll passes on the runner's copy"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-loader-only",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": " -Arch arm64 -LoaderOnly\n",
+  "replace": " -Arch arm64\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the full install registers lavapipe on the elevated runner, so test-command would find a device the caller never opted into"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-on-path",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "          Add-Content -LiteralPath $env:GITHUB_PATH -Value $loader.LoaderDir\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the loader lands in RUNNER_TEMP, and only GITHUB_PATH lets the later steps' binaries find vulkan-1.dll"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-pins-checked-out",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "            linux/scripts/01-core\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the installer reads its pins from the hub's versions.env, so a sparse checkout without it throws before the download"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-install-gated",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "      - name: Install the Vulkan loader\n        if: ${{ inputs.vulkan-loader }}\n",
+  "replace": "      - name: Install the Vulkan loader\n        if: ${{ true }}\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "an ungated install puts the loader on PATH for every arm64 caller, so a product that must bring its own vulkan-1.dll passes on the runner's copy"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-checkout-gated",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "      - name: Get the Vulkan loader installer from the hub\n        if: ${{ inputs.vulkan-loader }}\n",
+  "replace": "      - name: Get the Vulkan loader installer from the hub\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "an ungated checkout clones the hub into every arm64 run job that never asked for the loader"
+ },
+ {
+  "id": "windows-lane.vulkan-loader-modules-checked-out",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "            windows/scripts/modules\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
+  "why": "the host installer imports the shared modules, so a sparse checkout without them fails before the download"
+ },
+ {
+  "id": "python.cross-apt-index-decides-the-update",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  if _python_cross_has_apt_index \"${target_arch}\"; then return 0; fi\n",
+  "replace": "  if [ -n \"${_target_url:-}\" ] || [ -f \"${_target_file}\" ]; then return 0; fi\n",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "a sources file that outlived a wiped lists dir leaves every target package unknown, the compiler stage's failure"
+ },
+ {
+  "id": "python.cross-apt-index-present-skips-update",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  if _python_cross_has_apt_index \"${target_arch}\"; then return 0; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "an update per target costs a full index fetch when the index is already there"
+ },
+ {
+  "id": "python.cross-apt-index-matches-the-target-arch",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "/*_binary-${1}_Packages*\"",
+  "replace": "/*_binary-*_Packages*\"",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "the host arch's index is no index for the target, so it must not skip the update"
+ },
+ {
+  "id": "cross-build.media-reset-keeps-gcc-hold",
+  "target": "linux/Dockerfile.media",
+  "find": " ! -name 000-cross-gcc-multiarch.pref -delete",
+  "replace": " -delete",
+  "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
+  "why": "the media reset dropped the hold, so libgfortran5 took the newer gcc build and broke Multi-Arch against the foreign libgcc"
+ },
+ {
+  "id": "cross-build.media-reset-drops-other-pins",
+  "target": "linux/Dockerfile.media",
+  "find": " ! -name 000-cross-gcc-multiarch.pref -delete",
+  "replace": " -name 000-cross-gcc-multiarch.pref -delete",
+  "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
+  "why": "inherited ROCm and LLVM pins cause the version conflicts the reset exists for"
+ },
+ {
+  "id": "wheels-source.torch-extracts-without-owners",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "tar --no-same-owner -xzf",
+  "replace": "tar -xzf",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "root in the rootless media build cannot chown to the torch tarball's uid 454766, so the fetch fails"
+ },
+ {
+  "id": "wheels.cpu-torch-onednn-needs-the-effective-value",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    grep -qix -E 'USE_MKLDNN=(ON|1|TRUE|YES|Y)' \"${src_dir}/build/env_forwarded.txt\" 2>/dev/null && return 0\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "a CPU torch whose dependent oneDNN option dropped would ship green without oneDNN"
+ },
+ {
+  "id": "wheels.cpu-torch-onednn-reads-the-build-record",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "\"${src_dir}/build/env_forwarded.txt\" 2>/dev/null && return 0",
+  "replace": "\"${src_dir}/build/CMakeCache.txt\" 2>/dev/null && return 0",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
  }
 ]

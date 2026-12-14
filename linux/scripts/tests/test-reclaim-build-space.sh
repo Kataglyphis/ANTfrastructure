@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Fakes stand in for nerdctl, df, pgrep, curl and prune-safe.sh, so the host stores and ghcr are never touched; it pins the keep rules.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
+{ read -r repo; read -r work; } < <(t_suite_init "$@")
+
+box="${work}/box"
+mkdir -p "${box}/host-config" "${box}/scripts/01-core" "${work}/bin"
+cp "${repo}/linux/host-config/reclaim-build-space.sh" "${box}/host-config/"
+cp "${repo}/linux/scripts/01-core/disk-guard.sh" "${repo}/linux/scripts/01-core/runtime-push.sh" "${box}/scripts/01-core/"
+calls="${work}/calls"
+
+cat > "${box}/host-config/prune-safe.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'prune-safe keep=%s dup=%s dry=%s\n' "${PRUNE_KEEP_GB:-}" "${PRUNE_DUP_CACHEMOUNTS:-}" "${DRY_RUN:-}" >> "${FAKE_CALLS}"
+if [ -n "${FAKE_FREE_AFTER_PRUNE}" ]; then printf '%s' "${FAKE_FREE_AFTER_PRUNE}" > "${FAKE_FREE_FILE}"; fi
+EOF
+cat > "${work}/bin/df" <<'EOF'
+#!/usr/bin/env bash
+printf 'Avail\n%sG\n' "$(cat "${FAKE_FREE_FILE}")"
+EOF
+cat > "${work}/bin/pgrep" <<'EOF'
+#!/usr/bin/env bash
+[ -z "${FAKE_PGREP_RC}" ] || exit "${FAKE_PGREP_RC}"
+[ -n "${FAKE_BUSY_PID}" ] || exit 1
+printf '%s nerdctl build -t x .\n' "${FAKE_BUSY_PID}"
+EOF
+cat > "${work}/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+[ "${FAKE_REGISTRY_DOWN}" != 1 ] || exit 7
+case "$*" in
+  *ghcr.io/token*) printf '{"token":"t"}' ;;
+  *"/manifests/"*) url="${*: -1}"; case " ${FAKE_PUBLISHED} " in *" ${url##*/} "*) printf 'HTTP/2 200\n' ;; *) exit 22 ;; esac ;;
+esac
+EOF
+cat > "${work}/bin/nerdctl" <<'EOF'
+#!/usr/bin/env bash
+printf 'nerdctl %s\n' "$*" >> "${FAKE_CALLS}"
+case "$*" in
+  "ps -q") [ "${FAKE_PS_FAIL}" != 1 ] || exit 1; printf '%s' "${FAKE_CONTAINERS}" ;;
+  "images -q --filter dangling=true") printf 'aaa\n' ;;
+  "volume ls -q --filter dangling=true") printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\n' ;;
+  "volume inspect "*) case "${*: -1}" in llm_*) printf '{"com.docker.compose.project":"llm"}' ;; *) printf 'null' ;; esac ;;
+  "images --format"*) printf 'ghcr.io/o/p:latest\tsha256:pub\nghcr.io/o/p:base\tsha256:local\ndocker.io/x:1\tsha256:pub\nghcr.io/o/p:<none>\tsha256:pub\n' ;;
+esac
+exit 0
+EOF
+chmod +x "${box}/host-config/prune-safe.sh" "${work}/bin/"*
+
+# Fresh fixture: one old and one new handoff and cache export, the disk at <free> GB.
+fixture() {
+  rm -rf "${work}/cache" "${work}/ctx" "${calls}"
+  mkdir -p "${work}/ctx/old" "${work}/ctx/new" "${work}/cache/old-slug" "${work}/cache/new-slug"
+  touch "${work}/cache/old-slug/blob" "${work}/cache/new-slug/blob"
+  touch -d '2 days ago' "${work}/ctx/old"
+  touch -d '20 days ago' "${work}/cache/old-slug/blob" "${work}/cache/old-slug"
+  : > "${calls}"
+  printf '%s' "$1" > "${work}/free"
+}
+
+reclaim() {
+  env PATH="${work}/bin:${PATH}" FAKE_CALLS="${calls}" FAKE_FREE_FILE="${work}/free" XDG_RUNTIME_DIR="${work}" \
+    BUILDKIT_CACHE_DIR="${work}/cache" CROSS_CONTEXT_ROOT="${work}/ctx" RUNTIME_CONTEXT_ROOT="${work}/none" \
+    "$@" bash "${box}/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS:-}
+}
+
+exists() { if [ -e "$1" ]; then echo yes; else echo no; fi; }
+
+# run_reclaim <free GB> <env...>: a fresh fixture, then sets out and rc.
+run_reclaim() {
+  fixture "$1"
+  shift
+  rc=0
+  out="$(reclaim "$@")" || rc=$?
+}
+
+t_case "a running build skips everything"
+run_reclaim 10 FAKE_BUSY_PID=999999
+t_assert_eq 0 "${rc}" "a skip is not a failure"
+t_assert_contains "${out}" "SKIPPED: a build or container is running"
+t_assert_eq 0 "$(grep -c -v -e '^nerdctl ps -q$' "${calls}" || true)" "no store was touched"
+t_assert_eq yes "$(exists "${work}/ctx/old")" "the old handoff stays"
+
+t_case "a running container skips everything"
+run_reclaim 10 FAKE_CONTAINERS=c1
+t_assert_eq 0 "${rc}" "a skip is not a failure"
+t_assert_contains "${out}" "container c1"
+t_assert_eq yes "$(exists "${work}/cache/old-slug")" "the old export stays"
+
+t_case "a check that cannot answer counts as busy"
+run_reclaim 10 FAKE_PGREP_RC=2
+t_assert_contains "${out}" "processes: pgrep failed (2)"
+run_reclaim 10 FAKE_PS_FAIL=1
+t_assert_contains "${out}" "containers: nerdctl ps failed"
+t_assert_eq yes "$(exists "${work}/ctx/old")" "nothing was touched"
+
+t_case "the caller's own chain is not a build in its way"
+run_reclaim 500 FAKE_BUSY_PID=$$
+t_assert_contains "${out}" "floor met; stopping before handoffs"
+
+t_case "a met floor touches nothing"
+fixture 500
+reclaim > /dev/null
+t_assert_eq 1 "$(wc -l < "${calls}")" "only the container check ran"
+
+t_case "below the floor every step runs and only the allowed items go"
+run_reclaim 10 FAKE_PUBLISHED=sha256:pub
+t_assert_eq no "$(exists "${work}/ctx/old")" "an old handoff goes"
+t_assert_eq yes "$(exists "${work}/ctx/new")" "a fresh handoff stays"
+t_assert_grep "${calls}" '^nerdctl image prune -f$'
+t_assert_grep "${calls}" '^nerdctl volume rm anon1$'
+t_assert_grep "${calls}" '^nerdctl volume rm ox-target$'
+t_assert_no_grep "${calls}" 'volume rm lane-var-cache-sccache'
+t_assert_no_grep "${calls}" 'volume rm llm_open-webui-data'
+t_assert_grep "${calls}" '^prune-safe keep=120 dup=0 dry=$'
+t_assert_grep "${calls}" '^nerdctl rmi ghcr.io/o/p:latest$'
+t_assert_no_grep "${calls}" 'rmi ghcr.io/o/p:base'
+t_assert_no_grep "${calls}" 'rmi docker.io'
+t_assert_no_grep "${calls}" 'rmi .*<none>'
+t_assert_eq no "$(exists "${work}/cache/old-slug")" "an unwritten export goes"
+t_assert_eq yes "$(exists "${work}/cache/new-slug")" "a fresh export stays"
+t_assert_eq 3 "${rc}" "still below the floor fails loudly"
+t_assert_contains "${out}" "STILL BELOW the 300G floor"
+
+t_case "the steps stop once the floor is met"
+fixture 10
+rc=0; reclaim FAKE_FREE_AFTER_PRUNE=400 FAKE_PUBLISHED=sha256:pub > /dev/null || rc=$?
+t_assert_eq 0 "${rc}" "exit status"
+t_assert_no_grep "${calls}" '^nerdctl rmi'
+t_assert_eq yes "$(exists "${work}/cache/old-slug")" "exports are the last step and stay"
+
+t_case "an unreachable registry keeps every image"
+fixture 10
+reclaim FAKE_PUBLISHED=sha256:pub FAKE_REGISTRY_DOWN=1 > /dev/null || true
+t_assert_no_grep "${calls}" '^nerdctl rmi'
+
+t_case "--dry-run removes nothing and does not fail"
+RECLAIM_ARGS=--dry-run run_reclaim 10 FAKE_PUBLISHED=sha256:pub
+t_assert_eq 0 "${rc}" "exit status"
+t_assert_eq yes "$(exists "${work}/ctx/old")" "the old handoff stays"
+t_assert_eq yes "$(exists "${work}/cache/old-slug")" "the old export stays"
+t_assert_no_grep "${calls}" -e '^nerdctl (rmi|volume rm|image prune)'
+t_assert_grep "${calls}" '^prune-safe keep= dup= dry=1$'
+t_assert_contains "${out}" "would run: nerdctl rmi ghcr.io/o/p:latest"
+
+t_case "--always runs every step with room to spare"
+fixture 500
+RECLAIM_ARGS=--always reclaim FAKE_PUBLISHED=sha256:pub > /dev/null
+t_assert_grep "${calls}" '^nerdctl rmi ghcr.io/o/p:latest$'
+
+t_case "a bad argument is refused before anything runs"
+fixture 10
+rc=0; RECLAIM_ARGS=--min-free-gb=abc reclaim > /dev/null 2>&1 || rc=$?
+t_assert_eq 2 "${rc}" "exit status"
+t_assert_eq 0 "$(wc -l < "${calls}")" "nothing ran"
+
+t_case "the installed unit runs this checkout's script"
+unit="$(bash -c 'source "$1/linux/host-config/prefix-common.sh"; render_host_config "$1/linux/host-config/reclaim-build-space.service" /dev/stdout' _ "${repo}")"
+t_assert_contains "${unit}" "ExecStart=/usr/bin/env bash ${repo}/linux/host-config/reclaim-build-space.sh --min-free-gb=300"
+t_assert_eq 0 "$(printf '%s\n' "${unit}" | grep -c '@' || true)" "no placeholder is left"
+
+t_summary
