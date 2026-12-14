@@ -46,10 +46,18 @@ jobs:
     uses: ./.github/workflows/docs.yml
     secrets: inherit
 
+  # The PowerShell lint, Pester suites and patch drift on windows-2025.
+  windows-x64:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-x64.yml
+
   # Never skipped: a skipped required check counts as passed.
   verdict:
     name: Nightly verdict
-    needs: [changed, linux-x64, docs]
+    needs: [changed, linux-x64, docs, windows-x64]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5

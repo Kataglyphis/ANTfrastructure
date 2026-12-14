@@ -86,15 +86,16 @@ consumer's, since the consumers call the hub at `develop`. It differs from the
 
 - It calls `./.github/workflows/nightly-gate.yml` and `./.github/actions/nightly-verdict`
   from its own commit, not from `develop`.
-- Its lanes are `linux-x64.yml` (preflight, the nine mutation shards, `submodule-cycles`) and
-  `docs.yml` (the type check, the site and its publish). The hub has no Windows build lane:
-  `windows-x64.yml` runs PowerShell script tests on a push that touches them.
+- Its lanes are `linux-x64.yml` (preflight, the nine mutation shards, `submodule-cycles`),
+  `docs.yml` (the type check, the site and its publish) and `windows-x64.yml`. The Windows
+  lane builds nothing: it runs the PowerShell lint, the Pester suites and the patch drift.
 - `linux-x64.yml` and `docs.yml` keep `pull_request` for their cheap jobs. Preflight, the
   mutation shards and the site skip a pull request by a job-level `if:`, so the required
   checks on `develop` name only the cheap jobs.
 
-`linux-x64.yml` and `docs.yml` keep a push to `main`, which grades and publishes the
-release branch; they have no push to `develop` any more.
+Only `docs.yml` keeps a push to `main`, which publishes the release branch's site. The
+nightly run already graded the commit `main` moves to, so `linux-x64.yml` and
+`windows-x64.yml` have no push trigger. `windows-x64.yml` runs nightly and by hand only.
 
 ## The `main` ruleset
 

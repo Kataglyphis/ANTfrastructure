@@ -36,8 +36,8 @@ docs/artifact-copy-completeness.md | avg-sentence | 24.1
 docs/artifact-copy-completeness.md | long-share | 29.7
 docs/artifact-copy-completeness.md | ids-per-k | 4.5
 docs/artifact-copy-completeness.md | bold-per-k | 9.0
-docs/branch-and-release-strategy.md | avg-sentence | 18.1
-docs/branch-and-release-strategy.md | long-share | 12.0
+docs/branch-and-release-strategy.md | avg-sentence | 18.0
+docs/branch-and-release-strategy.md | long-share | 11.9
 docs/branch-and-release-strategy.md | ids-per-k | 2.3
 docs/branch-and-release-strategy.md | bold-per-k | 10.3
 docs/build-cache-tiers.md | avg-sentence | 21.0
@@ -60,8 +60,8 @@ docs/build-watch-list.md | avg-sentence | 17.6
 docs/build-watch-list.md | long-share | 7.9
 docs/build-watch-list.md | ids-per-k | 9.0
 docs/build-watch-list.md | bold-per-k | 17.0
-docs/ci-build-triggers.md | avg-sentence | 15.8
-docs/ci-build-triggers.md | long-share | 2.6
+docs/ci-build-triggers.md | avg-sentence | 15.5
+docs/ci-build-triggers.md | long-share | 2.5
 docs/ci-build-triggers.md | ids-per-k | 5.0
 docs/ci-build-triggers.md | bold-per-k | 3.0
 docs/code-quality-tooling.md | avg-sentence | 11.6
@@ -404,7 +404,7 @@ windows/scripts/certificates/README.md | avg-sentence | 15.2
 windows/scripts/certificates/README.md | long-share | 0.0
 windows/scripts/certificates/README.md | ids-per-k | 0.0
 windows/scripts/certificates/README.md | bold-per-k | 3.0
-windows/scripts/patches/README.md | avg-sentence | 19.2
+windows/scripts/patches/README.md | avg-sentence | 19.1
 windows/scripts/patches/README.md | long-share | 15.6
 windows/scripts/patches/README.md | ids-per-k | 2.0
 windows/scripts/patches/README.md | bold-per-k | 11.0

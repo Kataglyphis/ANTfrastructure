@@ -17,7 +17,7 @@
 
 Automated validation in this repository is the no-build gate suite; no workflow here builds an image:
 
-- `linux-x64.yml` runs `bash linux/scripts/preflight.sh` (the mutation gate as nine shards) in the nightly run of `develop` and on a push to `main`. A pull request runs only its `submodule-cycles` job. The version snapshot (`python3 docs/scripts/sync_versions.py --check`) is its `version-snapshot` slug. `windows-x64.yml` runs the PowerShell lint and the Pester suites when a push to `develop` or `main` changes `windows/`. Every trigger: [`ci-build-triggers.md` § This repository's lanes](ci-build-triggers.md#this-repositorys-lanes).
+- `linux-x64.yml` runs `bash linux/scripts/preflight.sh` (the mutation gate as nine shards) in the nightly run of `develop`. A pull request runs only its `submodule-cycles` job. The version snapshot (`python3 docs/scripts/sync_versions.py --check`) is its `version-snapshot` slug. `windows-x64.yml` runs the PowerShell lint, the Pester suites and the patch drift check in the same nightly run of `develop`, on a Windows runner. Every trigger: [`ci-build-triggers.md` § This repository's lanes](ci-build-triggers.md#this-repositorys-lanes).
 - Local container validation is currently documented as targeted smoke builds in `docs/linux-build-basics.md` and `docs/linux-cross-builds.md`.
 - The `wrapper-smoke` target in `Dockerfile.package` provides cheap packaging validation before publish.
 - `build-cross-chain.sh --verify-chain` performs a dry-run stale-check of the entire cross chain against registry digests without building anything.

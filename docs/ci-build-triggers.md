@@ -47,10 +47,10 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 
 | Workflow | Shown as | Trigger | What it runs |
 |---|---|---|---|
-| `nightly.yml` | Nightly · develop when it moved | 01:07 UTC daily, and dispatch (input `force`) | `nightly-gate.yml`, then `linux-x64.yml` and `docs.yml` when `develop` moved, then the `Nightly verdict` job ([Nightly](branch-and-release-strategy.md#nightly)) |
-| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a push to `main`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite and its mutation gate as nine sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs only that `submodule-cycles` job |
+| `nightly.yml` | Nightly · develop when it moved | 01:07 UTC daily, and dispatch (input `force`) | `nightly-gate.yml`, then `linux-x64.yml`, `docs.yml` and `windows-x64.yml` when `develop` moved, then the `Nightly verdict` job ([Nightly](branch-and-release-strategy.md#nightly)) |
+| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite and its mutation gate as nine sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs only that `submodule-cycles` job |
 | `docs.yml` | Docs · build + publish | `nightly.yml`, a push to `main`, a PR to `main`/`develop`, and dispatch | the Sphinx configuration type check, then the hub's site through `build-docs.yml`: `build-docs.sh`, the link gate, and on a push to `main` or a nightly run the upload. A PR runs only the type check |
-| `windows-x64.yml` | Windows x64 · script tests | a push to `main`/`develop` that touches `windows/**`, `shared/windows/**`, `.github/actions/**`, `versions.env`, `cmake/CrashDump.cmake`, `cmake/crash_dump/**` or the workflow itself, and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, and targeted Pester coverage reports |
+| `windows-x64.yml` | Windows x64 · script tests | `nightly.yml` and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, and targeted Pester coverage reports |
 | `python-refactor.yml` | Python refactor · patch preview | dispatch or `workflow_call`, with one tracked Python file path | pinned safe Ruff fixes and formatting, quality checks, then an uploaded patch and logs; read-only repository token |
 | `python-static.yml` | Python static analysis (reusable) | dispatch or `workflow_call` | uv-locked Ruff and ty over tracked Python; reports findings by default and gates them with `strict: true` |
 | `code-quality-report.yml` | Code quality measurements (reusable) | dispatch or `workflow_call` | rooted size, complexity, duplication and consumer-to-hub Bash/PowerShell reuse reports under ignored `logs/`; owned nonfork callers fail if their pinned Hub lacks the reuse scanner |
@@ -77,7 +77,7 @@ into `develop` runs only the cheap jobs:
 - the path-filtered `actions-selftest.yml`
 
 Preflight, the nine mutation shards and the site build skip there by a job-level `if:`.
-They run in `nightly.yml`, whose `Nightly verdict` grades the `develop` head.
+They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
 
 The Hub's `linux-x64.yml` uses one concurrency group per ref. On `develop`, a newer
 nightly or dispatched run leaves the running preflight and mutation shards alive. GitHub
