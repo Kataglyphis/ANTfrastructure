@@ -319,7 +319,7 @@ function Resolve-DockerExe {
 
 <#
 .SYNOPSIS
-  nerdctl for Linux containers: -Override, NERDCTL_EXE, PATH, then Rancher Desktop's copy; never Stevedore's.
+  nerdctl for Linux containers: -Override, NERDCTL_EXE, then PATH; never Stevedore's.
 .DESCRIPTION
   Stevedore's nerdctl.exe drives the Windows containerd, where a Linux image fails without naming the engine.
   -AllowMissing returns $null instead of throwing, for a guard that only asks whether a Linux container can be running.
@@ -335,15 +335,14 @@ function Resolve-NerdctlExe {
     $candidates = @(
         $Override,
         $env:NERDCTL_EXE,
-        $(if ($onPath.Count -gt 0) { $onPath[0] }),
-        $(if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'Rancher Desktop\resources\resources\win32\bin\nerdctl.exe' })
+        $(if ($onPath.Count -gt 0) { $onPath[0] })
     ) | Where-Object { $_ }
 
     foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate -PathType Leaf) { return (Resolve-Path -LiteralPath $candidate).Path }
     }
     if ($AllowMissing) { return $null }
-    throw 'nerdctl not found. Install Rancher Desktop, or put nerdctl on PATH.'
+    throw 'nerdctl not found: put it on PATH, or on Windows run Linux containers with wslc (docs/linux-containers-on-windows.md).'
 }
 
 <#

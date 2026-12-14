@@ -180,7 +180,7 @@ rewording: relative links are re-based on this directory.
 - **`Resolve-NerdctlExe`** (`WindowsContainerBuild.Reuse`, the twin of `Resolve-DockerExe`):
   `-Override`, `NERDCTL_EXE`, `PATH`, then Rancher Desktop's copy, never Stevedore's
   `nerdctl.exe`, which drives the Windows containerd; `-AllowMissing` returns `$null` for a guard
-  ([`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#use-nerdctl-not-docker)).
+  ([`linux-containers-on-windows.md`](linux-containers-on-windows.md#which-tool-drives-which-engine)).
   OmniAccelerANT resolved it three times: `Invoke-DartChecks.ps1`, `Invoke-Renovate.ps1` and
   `WindowsLaneGuard.Common`.
 - **`Invoke-InLinuxContainerBuild` chowns its named volumes with the image it runs**
@@ -286,7 +286,7 @@ rewording: relative links are re-based on this directory.
 
 ## 2026-10-19 — the cargo-cache recipe follows its own page
 
-- **`rancher-desktop-linux-containers.md` § *Persisting the cargo cache*** chowns the named
+- **`linux-containers-on-windows.md` § *Persisting the cargo cache*** chowns the named
   volume with the family image (`--user root --entrypoint chown`, once), not `alpine:3.20`, and
   then runs as the image's uid 1001 instead of `--user root`. It binds the repo by its Windows
   path through Windows `nerdctl`, not `rdctl shell nerdctl -v /mnt/d/...`, the form the same
@@ -518,7 +518,7 @@ Each was written out in one or more consumers; the hub now owns it and the consu
   STL 14.51 `unexpected size` `static_assert` under clang-cl (microsoft/STL#6294, fixed upstream by
   #6298 on 2026-10-18, not yet in the image's VC Tools).
 - **Local lanes**: KVM in Rancher's VM for the Android emulator
-  (`rancher-desktop-linux-containers.md`), a lane under a rootless engine on a Linux host runs as
+  (`linux-containers-on-windows.md`), a lane under a rootless engine on a Linux host runs as
   root with `TAR_OPTIONS=--no-same-owner` (`linux-build-basics.md`), and QEMU user mode on a
   16 KiB-page kernel (`riscv64-cross-test-lanes.md` § Traps).
 - **`cmake/README.md` § Sanitizers**: what the modules do on every compiler, checked against

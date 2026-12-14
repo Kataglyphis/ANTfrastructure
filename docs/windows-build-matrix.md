@@ -593,7 +593,7 @@ Source build from the pinned release tag (`FFMPEG_VERSION` in `versions.env`; a 
 ## Prerequisites
 
 Stevedore (`winget install stevedore` or `choco install stevedore`) provides nerdctl + containerd
-for Windows Containers; reboot after installing it. Docker Desktop or Rancher Desktop work too,
+for Windows Containers; reboot after installing it. Docker Desktop works too,
 with `docker` commands. nerdctl needs the CNI nat conf (`docs/windows-build-lanes.md` § Getting it
 going, step 2) and runs from admin shells only; Stevedore's `docker.exe` stays the publish/inspect
 tool. Run with `--isolation process` for the host's full CPU count (Hyper-V isolation is capped at

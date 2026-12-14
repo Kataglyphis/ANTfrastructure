@@ -4,7 +4,7 @@ The agentic loop cycles through a **build matrix** — a set of build
 configurations that each define a preset, a sanitizer, a build directory,
 and an optional test command. This ensures the loop doesn't only test one
 build type but regularly exercises ASAN, TSan, profile, and release builds
-across both Windows (Stevedore) and Linux (Rancher Desktop).
+across both Windows (Stevedore) and Linux (wslc or nerdctl).
 
 ## Configuration
 

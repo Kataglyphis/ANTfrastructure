@@ -144,10 +144,10 @@ set up a fresh machine with [`windows-host-setup.md`](docs/windows-host-setup.md
 [`windows-builds.md` § The Windows lane as AGENTS.md carried it](docs/windows-builds.md#the-windows-lane-as-agentsmd-carried-it)
 and [`windows-build-lanes.md`](docs/windows-build-lanes.md).
 
-### Running Linux containers (Rancher Desktop)
+### Running Linux containers (wslc on Windows)
 
-Use `nerdctl`, never `docker`, and check the image contract rather than assume a host tool is in
-the image: [`rancher-desktop-linux-containers.md`](docs/rancher-desktop-linux-containers.md).
+Windows uses `wslc`, Linux nerdctl-full's `nerdctl`; never `docker`. Check the
+image contract before assuming a host tool: [`linux-containers-on-windows.md`](docs/linux-containers-on-windows.md).
 WSL2 quality checks: [`windows-host-setup.md`](docs/windows-host-setup.md).
 
 ### LLM Stack (Ollama + Open WebUI)

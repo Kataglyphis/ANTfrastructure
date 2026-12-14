@@ -1437,17 +1437,14 @@ like a POSIX path into a Windows one, destroys every `-v`/`-w` argument, and
 fails with "expected an absolute path". A note nobody reads is how that keeps
 being rediscovered.
 
-**On a Windows host the Linux images run in Rancher's WSL distro.** From Git Bash or another WSL distro,
-without `--engine`, the helper asks `wsl.exe -d rancher-desktop -e nerdctl version`. When that answers, every
-engine call goes through it. The checkout is then mounted as `/mnt/<drive>/...`. Stevedore's `docker.exe` and
-`nerdctl` on the Windows PATH drive the Windows engine and hold no Linux images. Another distro's `/mnt/c/...` binds an empty directory
-([why](rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive)). The helper uses `-e`, not `--`:
-through the distro's shell, a `$( )` in the command would expand there.
-
-A checkout off the Windows drives is refused by name. `RUN_IN_CI_IMAGE_WSL_DISTRO` names another distro, and
-`--engine` skips the detection. With any engine, an empty `/workspace` stops the command with exit 2. Pull the
-image from that distro too (`wsl -d rancher-desktop -- nerdctl pull …`). Its logins live there; a Windows
-`credsStore: wincred` fails outside an interactive logon.
+**On a Windows host the Linux images run in WSL containers.** From Git Bash or a WSL distro, without
+`--engine`, the helper uses `wslc.exe` when `wslc.exe --version` answers. The checkout is then mounted by its
+Windows path (`C:/...`), which wslc shares with its VM. Stevedore's `docker.exe` and `nerdctl` drive the
+Windows engine and hold no Linux images. A checkout off the Windows drives is refused by name
+([why](linux-containers-on-windows.md#an-empty-mount-is-not-a-missing-drive)). So are `--platform`,
+`--privileged` and `--secret-file`, which wslc cannot pass. wslc prints the image's user and age as JSON.
+Its `--memory` already limits without swap. `--engine` skips the detection; a Linux host never asks wslc.
+With any engine, an empty `/workspace` stops the command with exit 2.
 
 Every directory is a git `safe.directory` in the container (`'*'`, in its throwaway global config). A
 Windows-drive checkout is root-owned to uid 1001, and so are its submodules. Trusting only `/workspace` made
@@ -1477,13 +1474,13 @@ is; the consumers' CI lanes run privileged, so a local run that should match the
 `TAR_OPTIONS=--no-same-owner`
 ([`linux-build-basics.md` § A lane under a rootless engine …](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root)
 has the two failures behind that). An explicit `--user` is kept, and so is a `TAR_OPTIONS` the caller
-passes with `--env`. Docker on a CI runner and Rancher Desktop on Windows are not rootless in this
-sense and keep the image's user.
+passes with `--env`. Docker on a CI runner and wslc on Windows are not rootless in this sense and
+keep the image's user.
 
 `--memory SIZE` (`12g`) and `--cpus N` (`6`, `2.5`) cap the container. Without them, `RUN_IN_CI_IMAGE_MEMORY`
 and `RUN_IN_CI_IMAGE_CPUS` from the environment do. The swap limit equals the memory limit, so a container at its cap
 is killed instead of swapping the VM full
-([`rancher-desktop-linux-containers.md` § Sizing the VM](rancher-desktop-linux-containers.md#sizing-the-vm-for-container-builds)).
+([`linux-containers-on-windows.md` § Sizing the VM](linux-containers-on-windows.md#sizing-the-vm-for-container-builds)).
 A malformed value is refused before any engine call. The stderr line names the caps.
 The runner exits with the engine's status, so a run killed at its cap exits 137.
 

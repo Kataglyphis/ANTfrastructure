@@ -39691,7 +39691,7 @@
  {
   "id": "host.run-image-user-from-local-copy",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "  RUN_USER=\"$(engine_says image inspect --format '{{.Config.User}}' \"${IMAGE}\")\"",
+  "find": "  RUN_USER=\"$(image_field Config.User)\"",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "Without --user the image's own user runs, and a volume must be handed to that user."
@@ -39707,8 +39707,8 @@
  {
   "id": "host.run-image-memory-reaches-run",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "[ -z \"${MEMORY}\" ] || ARGS+=(--memory \"${MEMORY}\" --memory-swap \"${MEMORY}\")",
-  "replace": ":",
+  "find": "  ARGS+=(--memory \"${MEMORY}\")\n",
+  "replace": "  :\n",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-limits.sh",
   "why": "A build at the WSL VM's cap swapped the VM until the Windows host froze; the cap must reach the container."
  },
@@ -39745,20 +39745,196 @@
   "why": "An offline host must still build on its old copy; a failed refresh warns instead of stopping the run."
  },
  {
-  "id": "host.run-image-wsl-rancher-engine",
+  "id": "host.run-image-wslc-engine",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "  ENGINE_CMD=(wsl.exe -d \"${RUN_IN_CI_IMAGE_WSL_DISTRO}\" -e nerdctl)",
-  "replace": "  ENGINE_CMD=(nerdctl)",
-  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
-  "why": "On a Windows host the nerdctl on PATH holds no Linux images; they run in Rancher's WSL distro."
+  "find": "  ENGINE=wslc.exe\n",
+  "replace": "  ENGINE=nerdctl\n",
+  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a Windows host must run Linux images in wslc, not the host's own engine"
  },
  {
-  "id": "host.run-image-wsl-drive-lowercase",
+  "id": "host.run-image-wslc-windows-path",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "\"${drive,,}\" \"${path#?:}\"",
-  "replace": "\"${drive}\" \"${path#?:}\"",
-  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
-  "why": "WSL mounts drive C: at /mnt/c; /mnt/C binds an empty directory."
+  "find": "  REPO_ROOT=\"${WIN_ROOT}\"\n",
+  "replace": "  :\n",
+  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc binds C:/... paths; a /c/... path mounts nothing"
+ },
+ {
+  "id": "host.run-image-wslc-refuses-platform",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ -z \"${PLATFORM}\" ] || die \"wslc has no --platform; run ${PLATFORM} on a Linux host\"\n",
+  "replace": "  :\n",
+  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a dropped --platform would run another arch than asked"
+ },
+ {
+  "id": "host.run-image-wslc-refuses-privileged",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"${PRIVILEGED}\" -eq 0 ] || die \"wslc has no --privileged; run this lane on a Linux host\"\n",
+  "replace": "  :\n",
+  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc rejects --privileged, so the run would fail late and unclear"
+ },
+ {
+  "id": "host.run-image-wslc-no-memory-swap",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"${WSLC}\" -eq 1 ] || ARGS+=(--memory-swap \"${MEMORY}\")\n",
+  "replace": "  ARGS+=(--memory-swap \"${MEMORY}\")\n",
+  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc rejects --memory-swap, so a capped run would not start"
+ },
+ {
+  "id": "host.run-image-wslc-json-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "grep -o \"\\\"${1#Config.}\\\":",
+  "replace": "grep -o \"\\\"${1}\\\":",
+  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc prints JSON only, so the image's user must come from its Config.User key"
+ },
+ {
+  "id": "host.sweep-wslc-refuses-platform",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if ($Platform -and $Platform -ne $native) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "wslc has no --platform; running the host arch silently instead of the one asked is another container"
+ },
+ {
+  "id": "host.sweep-wslc-refuses-privileged",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if ($Privileged) { throw 'wslc",
+  "replace": "if ($false) { throw 'wslc",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "wslc has no --privileged; the step would run unprivileged and fail somewhere less clear"
+ },
+ {
+  "id": "host.sweep-wslc-refuses-device",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if (@($Device).Count -gt 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "wslc has no --device; a camera or /dev/dri step would run without the device"
+ },
+ {
+  "id": "host.sweep-wslc-engine-detected",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "[IO.Path]::GetFileNameWithoutExtension($Exe) -eq 'wslc'",
+  "replace": "[IO.Path]::GetFileNameWithoutExtension($Exe) -eq 'never'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "an undetected wslc gets --platform and refuses the run"
+ },
+ {
+  "id": "host.sweep-wslc-probe-no-platform",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "@(if (-not (Test-WslcEngine -Exe $DockerExe))",
+  "replace": "@(if ((Test-WslcEngine -Exe $DockerExe))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "the Linux-support probe must not pass --platform to wslc, or a working host reads as unsupported"
+ },
+ {
+  "id": "host.sweep-wslc-empty-splat",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "$platformArgs = @(Get-LinuxRunPlatformArgs",
+  "replace": "$platformArgs = (Get-LinuxRunPlatformArgs",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "an empty result unrolls to $null, which splats as one empty argument into the engine call"
+ },
+ {
+  "id": "host.reuse-nerdctl-no-rancher",
+  "target": "windows/scripts/modules/WindowsContainerBuild.Reuse.psm1",
+  "find": "        $(if ($onPath.Count -gt 0) { $onPath[0] })\n    ) | Where-Object { $_ }",
+  "replace": "        $(if ($onPath.Count -gt 0) { $onPath[0] }),\n        $(Join-Path $env:ProgramFiles 'Rancher Desktop\\resources\\resources\\win32\\bin\\nerdctl.exe')\n    ) | Where-Object { $_ }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsContainerBuild.Reuse.Tests.ps1 -ResultFile logs/code-quality/reuse-nerdctl-mutation.json",
+  "why": "Rancher Desktop is retired on Windows; its nerdctl must not be picked up behind PATH"
+ },
+ {
+  "id": "host.wslc-version-banner-only",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "if ($line -match '\\bwslc\\s+v?(\\d+",
+  "replace": "if ($line -match '(\\d+",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "WSL's own version line is not wslc's; reading it would pass a host whose wslc is older"
+ },
+ {
+  "id": "host.wslc-floor-must-be-pinned",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "if (-not $pins.Contains('WSLC_MIN_VERSION')) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a floor that silently reads empty lets any wslc pass"
+ },
+ {
+  "id": "host.wslc-install-dir-fallback",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "    return (Join-ExistingPath -Root $ProgramFiles -Child 'WSL\\wslc.exe' -PathType Leaf)",
+  "replace": "    return $null",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "right after 'wsl --update' this shell's PATH has no wslc, and the installer would call the update failed"
+ },
+ {
+  "id": "host.wslc-failing-exe-no-version",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { return $null }\n    ConvertFrom-WslcVersionText",
+  "replace": "    ConvertFrom-WslcVersionText",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a wslc that errors is not a working engine, whatever it printed"
+ },
+ {
+  "id": "host.wslc-rancher-distros",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "$_ -like 'rancher-desktop*'",
+  "replace": "$_ -like 'never*'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "Rancher's distros hold its disk; a host check that cannot see them reports a clean host"
+ },
+ {
+  "id": "host.wslc-rancher-folder",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "if ($data) { $found +=",
+  "replace": "if ($false) { $found +=",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "the data folder outlives the distros and held 392 GB here"
+ },
+ {
+  "id": "host.wslc-current-at-floor",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "Current    = [bool]($version -and $version -ge $MinVersion)",
+  "replace": "Current    = [bool]($version)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a wslc below the floor lacks what the drivers are proven on"
+ },
+ {
+  "id": "host.install-wslc-reportonly",
+  "target": "windows/scripts/host/Install-Wslc.ps1",
+  "find": "    if ($ReportOnly) { Write-Step \"wslc       : $have",
+  "replace": "    if ($false) { Write-Step \"wslc       : $have",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "-ReportOnly must change nothing, not even WSL"
+ },
+ {
+  "id": "host.install-wslc-recheck",
+  "target": "windows/scripts/host/Install-Wslc.ps1",
+  "find": "    if (-not $after.Current) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "an update that did not reach the floor must fail, not report success"
+ },
+ {
+  "id": "host.host-setup-wslc-warns",
+  "target": "windows/scripts/host/Test-HostSetup.ps1",
+  "find": "    foreach ($item in $State.Leftover) {\n        Write-Check WARN",
+  "replace": "    foreach ($item in @()) {\n        Write-Check WARN",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a Rancher leftover the host check does not name stays on disk unnoticed"
+ },
+ {
+  "id": "host.host-setup-wslc-never-fails",
+  "target": "windows/scripts/host/Test-HostSetup.ps1",
+  "find": "    elseif ($State.Version) { Write-Check WARN",
+  "replace": "    elseif ($State.Version) { Write-Check FAIL",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "the Windows image build needs no Linux containers, so an old wslc must not fail the host"
  },
  {
   "id": "host.run-image-empty-workspace",

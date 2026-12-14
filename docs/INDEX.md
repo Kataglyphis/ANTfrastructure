@@ -116,16 +116,14 @@ The two halves of one topic often split:
 | Looking for | Read |
 |---|---|
 | Building in the Linux image, presets, the basics | [`linux-build-basics.md`](linux-build-basics.md) |
-| Running Linux containers on a Windows host | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md) |
-| **A bind mount that resolves but is empty** — containerd's own mount namespace, Windows vs WSL path form, and why the obvious `/mnt` probe misleads | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive) |
-| **Setting up WSL2 itself**: store-less install, `wsl.conf` interop, VHD reclaim, `usbipd` passthrough | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#setting-up-wsl2-itself) |
-| **Sizing WSL2 for container builds** — the shared VM cap, `.wslconfig`, earlyoom, a cap per container, a lean editor: why a build froze the Windows host | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#sizing-the-vm-for-container-builds) |
+| Running Linux containers on a Windows host: WSL containers (`wslc`), set up with `Install-Wslc.ps1`, and what they cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
+| **A bind mount that resolves but is empty** — the Windows path form wslc shares, and the checkout off every Windows drive | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#an-empty-mount-is-not-a-missing-drive) |
+| **Setting up WSL2 itself**: store-less install, `wsl.conf` interop, VHD reclaim, `usbipd` passthrough | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#setting-up-wsl2-itself) |
+| **Sizing WSL2 for container builds** — the shared VM cap, `.wslconfig`, earlyoom, a cap per container, a lean editor: why a build froze the Windows host | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#sizing-the-vm-for-container-builds) |
 | **A Windows-on-Arm laptop as a development host** — unified memory, sizing on 32 GB and 8 cores, what to run locally and what to leave to CI, lavapipe's vector width, after a freeze | [`windows-on-arm-dev-host.md`](windows-on-arm-dev-host.md) |
-| **A named volume that is silently a directory** — `-v name:/path` is a bind under Windows nerdctl; use the long `--mount type=volume` form | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#-v-namepath-is-a-bind-under-windows-nerdctl) |
-| **Running an arm64 container locally** — Rancher's VM ships no emulators, so `binfmt` must be registered once per VM boot | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#registering-arm64-emulation-in-ranchers-vm-per-vm-boot) |
-| **The Android emulator in Rancher's VM** — load the KVM module and open `/dev/kvm`, once per VM boot | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#kvm-in-ranchers-vm-for-the-android-emulator-per-vm-boot) |
+| **Lanes a Windows host cannot run** — wslc has no `--privileged`, `--platform` or `--device`, so emulated arm64, the native and web lanes, cameras and the Android emulator's `/dev/kvm` run on a Linux host | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#what-wslc-cannot-run) |
 | **A lane under a rootless engine on a Linux host** — `--user 0:0` for the bind-mounted checkout, `TAR_OPTIONS=--no-same-owner` with it | [`linux-build-basics.md`](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root) |
-| **flatpak/AppImage fail on emulated arm64** — bubblewrap's user namespace and static-PIE loading, neither of which `qemu-user` carries | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#emulated-arm64-cannot-run-bubblewrap-or-static-pie) |
+| **flatpak/AppImage fail on emulated arm64** — bubblewrap's user namespace and static-PIE loading, neither of which `qemu-user` carries | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#emulated-arm64-cannot-run-bubblewrap-or-static-pie) |
 | Cross-compilation chain and its stages | [`linux-cross-builds.md`](linux-cross-builds.md) |
 | **Vulkan SDK on foreign arches** — LunarG ships x86_64 only, so arm64/riscv64 are cross-built; what the target prefix contains, why it used to hold two binaries, and how the cross set grew to the vendor's own 24 components (VK2, VK4) | [`vulkan-foreign-arch-sdk.md`](vulkan-foreign-arch-sdk.md) |
 | **Artifact-copy completeness** — why a built component can vanish between the build stage and `:latest` (Flutter, ArmNN), and the gate + manifest + smoke that prevent it | [`artifact-copy-completeness.md`](artifact-copy-completeness.md) |
@@ -158,7 +156,7 @@ The two halves of one topic often split:
 | Raw `gst-launch-1.0` pipelines, and building GStreamer from source on a device | [`runtime-services.md`](runtime-services.md#raw-gst-launch-10-pipelines-debugging-below-the-app) |
 | **GStreamer tensor inference on Linux** — the inference elements the images carry, the CPU and GPU routes, and what is still unproved | [`gstreamer-tensor-inference.md`](gstreamer-tensor-inference.md) |
 | Removing a stale GStreamer source install; Android GStreamer (built with cerbero; the prebuilt tarball is the fallback) | [`runtime-services.md`](runtime-services.md#removing-a-previous-source-install) |
-| Detached containers, tmux, and bind-mount file ownership | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#long-running-work-detached-containers--tmux) |
+| Detached containers, tmux, and bind-mount file ownership | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#long-running-work-detached-containers--tmux) |
 | Slow `apt update`, unattended-upgrade policy, excluding Docker from auto-upgrades | [`linux-host-setup.md`](linux-host-setup.md#phase-e--package-sources-and-automatic-updates) |
 | **Remote access to a Linux host with RustDesk** — the `unattended-wayland` .deb that captures DRM/KMS (works with the session locked and on Wayland), the service that accepts connections before login, and the `ipc_service` signature | [`linux-host-setup.md`](linux-host-setup.md#phase-f--remote-access-rustdesk) |
 | What filled the disk, and `/tmp` exhaustion during a build | [`linux-host-setup.md`](linux-host-setup.md#finding-what-filled-the-disk) |

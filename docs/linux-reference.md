@@ -110,7 +110,7 @@ journalctl -u <unit> -e
 
 Long-running work that must survive a disconnect — `nohup`, `tmux`, and doing it
 inside a container — is in
-[Rancher Desktop § Long-running work](rancher-desktop-linux-containers.md#long-running-work-detached-containers--tmux).
+[Linux containers on Windows § Long-running work](linux-containers-on-windows.md#long-running-work-detached-containers--tmux).
 
 ## Users and permissions
 

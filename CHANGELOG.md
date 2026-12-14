@@ -21,6 +21,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — Linux containers on Windows run in wslc, not Rancher Desktop
+
+- Owner decision: a Windows host runs Linux images with WSL containers (`wslc.exe`); a Linux host keeps rootless nerdctl from the nerdctl-full bundle. Rancher Desktop's 392 GB disk was the largest item in the disk report.
+- `run-in-ci-image.sh` picks `wslc.exe` from Git Bash or a WSL distro, binds the checkout by its `C:/` path, reads the image's user and age from wslc's JSON, and sets no `--memory-swap`. It refuses `--platform`, `--privileged` and `--secret-file` by name, since wslc cannot pass them. The Rancher distro probe and `RUN_IN_CI_IMAGE_WSL_DISTRO` are gone, and so is the `WSL_DISTRO_NAME` env-knob allowlist entry.
+- `Invoke-InLinuxContainerBuild -Engine wslc` runs without `--platform` on the host's arch and refuses `-Privileged`, `-Device` and a foreign platform before any engine call. `Resolve-NerdctlExe` no longer falls back to Rancher Desktop's copy.
+- `docs/rancher-desktop-linux-containers.md` is now `docs/linux-containers-on-windows.md`. OxidANT, OrchestrANT, WebDavClient and OmniAccelerANT still link the old name.
+- New hosts: `windows/scripts/host/Install-Wslc.ps1` (non-admin, `-ReportOnly`, `-PullImage`) updates WSL to `WSLC_MIN_VERSION` in `tool-pins.env`, proves a Linux container runs and names what Rancher Desktop left behind. `Test-HostSetup.ps1` reports the same as warnings, `Install-NewHost.ps1` points at it, and `docs/windows-host-setup.md` § B8 is its prose. The helpers live in the new `WindowsWslc.Common.psm1`, with 13 tests and 11 mutants, all caught. Linux hosts keep `linux/host-config/install-nerdctl-full.sh`, whose pin (2.4.3) is the newest release.
+- Tests: the wsl suite is rewritten for wslc (29 cases from Git Bash, 28 in WSL), three new cases in `WindowsBuildSweep.Common.Tests.ps1`, and the Reuse suite asserts no Rancher fallback. Thirteen new mutants, all caught.
+
 ## 2026-12-14 — IREE builds in its own RUN, out of TVM's scratch
 
 - The third rocm run failed in `media-tvm-built` after all 9,360 IREE steps: its install hit `No space left on device` while the host had 80 GB free. CPython, TVM and IREE shared one 20 GB RUN scratch, and on rocm IREE also builds the HIP driver and the rocm backend.

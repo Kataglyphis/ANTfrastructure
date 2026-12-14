@@ -67,7 +67,7 @@ function Test-LinuxContainerSupport {
     .SYNOPSIS
       Returns $true when this host can actually run a Linux container.
     .DESCRIPTION
-      Runs a trivial Linux image: every static check misjudges some Rancher/Docker Desktop mode.
+      Runs a trivial Linux image: every static check misjudges some engine mode.
     .PARAMETER Image
       Probe image. Must be tiny and must exist for linux/amd64.
   #>
@@ -78,11 +78,30 @@ function Test-LinuxContainerSupport {
 
   try {
     $token = 'linux-ok'
-    $output = & $DockerExe run --rm --platform linux/amd64 $Image echo $token 2>$null
+    # wslc has no --platform and runs only the host's own arch.
+    $platformArgs = @(if (-not (Test-WslcEngine -Exe $DockerExe)) { '--platform', 'linux/amd64' })
+    $output = & $DockerExe run --rm @platformArgs $Image echo $token 2>$null
     return (@($output) -contains $token)
   } catch {
     return $false
   }
+}
+
+function Test-WslcEngine {
+  # wslc.exe is the WSL containers CLI; it rejects --platform, --privileged and --device.
+  param([Parameter(Mandatory)][string]$Exe)
+  [IO.Path]::GetFileNameWithoutExtension($Exe) -eq 'wslc'
+}
+
+function Get-LinuxRunPlatformArgs {
+  # A flag wslc lacks fails here by name; dropping it would run another container than asked.
+  param([Parameter(Mandatory)][string]$Exe, [string]$Platform, [switch]$Privileged, [string[]]$Device = @())
+  if (-not (Test-WslcEngine -Exe $Exe)) { return $(if ($Platform) { @('--platform', $Platform) } else { @() }) }
+  $native = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'linux/arm64' } else { 'linux/amd64' }
+  if ($Platform -and $Platform -ne $native) { throw "wslc has no --platform and runs only $native; run $Platform on a Linux host" }
+  if ($Privileged) { throw 'wslc has no --privileged; run this step on a Linux host' }
+  if (@($Device).Count -gt 0) { throw 'wslc has no --device; run this step on a Linux host' }
+  @()
 }
 
 function Invoke-InLinuxContainerBuild {
@@ -96,9 +115,9 @@ function Invoke-InLinuxContainerBuild {
     .PARAMETER Command
       Bash command run with `set -e` prepended, so a failing line fails the step.
     .PARAMETER Engine
-      docker (default) or nerdctl, which Resolve-NerdctlExe finds; an explicit -DockerExe still wins.
+      docker (default), nerdctl (Resolve-NerdctlExe) or wslc, a Windows host's engine; an explicit -DockerExe still wins.
     .PARAMETER Platform
-      Overrides linux/amd64; arm64 needs binfmt per VM boot (docs/rancher-desktop-linux-containers.md).
+      Overrides linux/amd64; wslc runs only the host's arch, see docs/linux-containers-on-windows.md.
     .PARAMETER Name / -KeepContainer
       Name the container and keep it after exit, so a failed run can be inspected.
     .PARAMETER NamedVolumes
@@ -118,7 +137,7 @@ function Invoke-InLinuxContainerBuild {
     [Parameter(Mandatory)] [string]$Command,
     [string]$WorkDir = '/workspace',
     [string]$DockerExe = 'docker',
-    [ValidateSet('docker', 'nerdctl')] [string]$Engine = 'docker',
+    [ValidateSet('docker', 'nerdctl', 'wslc')] [string]$Engine = 'docker',
     [string]$Platform = 'linux/amd64',
     [string]$Name = '',
     [switch]$KeepContainer,
@@ -130,13 +149,13 @@ function Invoke-InLinuxContainerBuild {
     [switch]$Privileged
   )
 
-  $exe = if ($PSBoundParameters.ContainsKey('DockerExe')) { $DockerExe } elseif ($Engine -eq 'nerdctl') { Resolve-NerdctlExe } else { 'docker' }
-  $platformArgs = if ($Platform) { @('--platform', $Platform) } else { @() }
+  $exe = if ($PSBoundParameters.ContainsKey('DockerExe')) { $DockerExe } elseif ($Engine -eq 'nerdctl') { Resolve-NerdctlExe } elseif ($Engine -eq 'wslc') { 'wslc' } else { 'docker' }
+  $platformArgs = @(Get-LinuxRunPlatformArgs -Exe $exe -Platform $Platform -Privileged:$Privileged -Device $Device)
 
   foreach ($spec in $NamedVolumes) {
     $volume = $spec.Split(':')[0]
     # Both steps are safe to repeat, so no exists-check to get wrong.
-    & $exe volume create $volume | Out-Null
+    & $exe volume create $volume 2>$null | Out-Null
     & $exe run --rm --user root --mount "type=volume,source=$volume,target=/v" @platformArgs `
       --entrypoint chown $Image -R 1001:1001 /v | Out-Null
   }

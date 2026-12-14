@@ -33,7 +33,7 @@ the last section are one machine's snapshot and only illustrate the pattern.
    consumers are almost always container and virtual-disk stores, not user files:
    - `C:\ProgramData\containerd\root\io.containerd.snapshotter.v1.windows`
    - `C:\ProgramData\docker`
-   - VHDX files under `AppData\Local\wsl`, `wslc`, `rancher-desktop`
+   - VHDX files under `AppData\Local\wsl` and `wslc`, and what an uninstalled Rancher Desktop left
    - `AppData\Local` and the user profile
    - `C:\Windows` (`Panther`, `LiveKernelReports`, WinSxS)
 
@@ -97,7 +97,7 @@ Recorded to show the pattern, not as a target. Numbers come from the report abov
 | `ProgramData\containerd\root\...content.v1.content` | 70 GB | Content blobs; not yet checked against every namespace |
 | `ProgramData\docker` | 125 GB | Live Docker store, holds the two surviving images |
 | `ProgramData\Docker.bak-20260821-171434` | 17,8 GB | Dead husk from an earlier Docker store, allowlisted by `Clear-DiskSpace.ps1` |
-| `Users\jonas\AppData\Local\rancher-desktop\distro-data\ext4.vhdx` | 392 GB | Needs a compact after the store reset |
+| `Users\jonas\AppData\Local\rancher-desktop\distro-data\ext4.vhdx` | 392 GB | Rancher Desktop is retired for wslc; goes with its uninstall |
 | `Users\jonas\AppData\Local\wslc\sessions\*\storage.vhdx` | 73 GB | Unclear whether still used; check before touching |
 | `Windows\Panther` | 47,7 GB | Setup logs; user decision |
 | `Windows\LiveKernelReports` | 21,4 GB | Kernel crash reports; user decision |

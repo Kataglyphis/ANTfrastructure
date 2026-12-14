@@ -1025,7 +1025,7 @@ rewording: relative links are re-based on this directory.
 - `test-linker-select.sh`: 22 assertions, and nine mutations that each red it.
 - WSL 3's `wslc` was evaluated beside it, against Rancher Desktop. It has faster bind
   mounts and a fixed credential pull. It has no `--privileged`, `--platform` or `--device`,
-  so no lane moves (`docs/rancher-desktop-linux-containers.md` § *WSL containers*).
+  so no lane moves (`docs/linux-containers-on-windows.md` § *WSL containers*).
 
 
 ## 2026-10-05 — ripgrep is the family's search tool

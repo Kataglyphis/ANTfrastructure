@@ -48,7 +48,7 @@ path through it, not a replacement.
 Phases:
 
 - **A** — one-time host provisioning **[admin]**
-- **B** — repo checkout + gate tooling **[non-admin]**
+- **B** — repo checkout + gate tooling, Linux containers through wslc **[non-admin]**
 - **C** — build-service tuning **[admin]** (debug flags, log limit, GC policy, Defender, sccache/dufs, TIME_WAIT)
 - **D** — per-boot / per-run checks
 - **E** — first build + verification
@@ -572,6 +572,26 @@ wsl -d Ubuntu-26.04 -u root -- bash /mnt/c/<checkout>/linux/scripts/01-core/base
 ```
 
 Verify: `setup` ends with `Locked Python quality environment is ready.`
+
+### B8. Linux containers: WSL containers (`wslc`)
+
+Linux images run in `wslc` on this host, never in Rancher Desktop
+([why](linux-containers-on-windows.md)). Run it from a non-admin shell: wslc keeps its images per
+user, so the elevated `Install-NewHost.ps1` cannot set it up for you.
+
+```pwsh
+pwsh -File windows\scripts\host\Install-Wslc.ps1 -ReportOnly   # plan
+pwsh -File windows\scripts\host\Install-Wslc.ps1               # update WSL to the floor, run a Linux container
+pwsh -File windows\scripts\host\Install-Wslc.ps1 -PullImage    # also pull the CI image, about 30 GB on C:
+```
+
+The floor is `WSLC_MIN_VERSION` in `tool-pins.env`. Below it the script runs `wsl --update`, which
+asks for elevation itself, and fails if the update did not reach the floor. It names what Rancher
+Desktop left behind (its WSL distros and data folder) and removes nothing; take Rancher Desktop
+off through Settings → Apps.
+
+Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers`. A missing
+wslc or a Rancher leftover only warns there, since the Windows image build needs neither.
 
 ---
 

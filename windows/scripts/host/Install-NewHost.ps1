@@ -469,3 +469,5 @@ if ($script:RebootNeeded) { Write-HostMaintenanceMessage 'reboot     : needed fo
 $lan = Get-LanIpv4Address
 Write-HostMaintenanceMessage ('DONE ({0}). Verify with:  pwsh -File windows\scripts\host\Test-HostSetup.ps1 -SccacheEndpoint http://{1}:{2}' -f
     $(if ($ReportOnly) { 'nothing changed' } else { 'applied' }), $lan, $SccachePort) 'Cyan'
+# wslc is per user, so this elevated run cannot set it up for the build user.
+Write-HostMaintenanceMessage 'Linux containers: from a NON-admin shell run  pwsh -File windows\scripts\host\Install-Wslc.ps1' 'Cyan'

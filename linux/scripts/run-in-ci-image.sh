@@ -21,8 +21,6 @@ USER_SPEC=""
 : "${RUN_IN_CI_IMAGE_CPUS:=}"
 # A local copy older than this many days is pulled again before the run; 0 keeps any local copy.
 : "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS:=7}"
-# Owned at the reader, not in lint-env-knobs.allow: the WSL distro whose nerdctl runs Linux images for a Windows host.
-: "${RUN_IN_CI_IMAGE_WSL_DISTRO:=rancher-desktop}"
 # A cap turns a runaway build into one killed container instead of a host that swaps until it freezes.
 MEMORY="${RUN_IN_CI_IMAGE_MEMORY:-}"
 CPUS="${RUN_IN_CI_IMAGE_CPUS:-}"
@@ -91,29 +89,33 @@ host_kind() {
   esac
 }
 
-# rancher_path <path>: the path Rancher's distro sees for a host path, /mnt/<drive>/...; empty when it sees none.
-rancher_path() {
+# win_path <path>: the C:/... form wslc binds for a host path; empty when the path is on no Windows drive.
+win_path() {
   local path="$1"
-  if [ "${HOST_KIND}" = windows ]; then path="$(cygpath -m "${path}")"; fi
-  case "${path}" in
-    [A-Za-z]:/*) local drive="${path%%:*}"; printf '/mnt/%s%s\n' "${drive,,}" "${path#?:}" ;;
-    /mnt/[a-z]/*) printf '%s\n' "${path}" ;;
+  case "${HOST_KIND}" in
+    windows) path="$(cygpath -m "${path}")" ;;
+    wsl) path="$(wslpath -m "${path}" 2>/dev/null)" || return 0 ;;
   esac
+  case "${path}" in [A-Za-z]:/*) printf '%s\n' "${path}" ;; esac
 }
 
 HOST_KIND="$(host_kind)"
 ENGINE_CMD=()
-# Linux images on a Windows host run in Rancher's distro: Windows nerdctl/docker hold none, another distro's /mnt binds empty.
-if [ -z "${ENGINE}" ] && [ "${HOST_KIND}" != linux ] && [ "${WSL_DISTRO_NAME:-}" != "${RUN_IN_CI_IMAGE_WSL_DISTRO}" ] \
-  && command -v wsl.exe >/dev/null 2>&1 \
-  && MSYS_NO_PATHCONV=1 wsl.exe -d "${RUN_IN_CI_IMAGE_WSL_DISTRO}" -e nerdctl version >/dev/null 2>&1; then
-  ENGINE=nerdctl
-  # -e, not --: through the distro's shell, a $( ) in the command would expand there, outside the container.
-  ENGINE_CMD=(wsl.exe -d "${RUN_IN_CI_IMAGE_WSL_DISTRO}" -e nerdctl)
-  WSL_ROOT="$(rancher_path "${REPO_ROOT}")"
-  [ -n "${WSL_ROOT}" ] || die "${REPO_ROOT} is not on a Windows drive, so ${RUN_IN_CI_IMAGE_WSL_DISTRO} cannot mount it; move the checkout to C: or pass --engine"
-  REPO_ROOT="${WSL_ROOT}"
-  [ -z "${SECRET_FILE}" ] || die "--secret-file is not passed through Rancher's distro; run from a native engine"
+# A Windows host runs Linux images in WSL containers; see docs/linux-containers-on-windows.md.
+if [ -z "${ENGINE}" ] && [ "${HOST_KIND}" != linux ] && command -v wslc.exe >/dev/null 2>&1 \
+  && MSYS_NO_PATHCONV=1 wslc.exe --version >/dev/null 2>&1; then
+  ENGINE=wslc.exe
+fi
+WSLC=0
+case "${ENGINE##*/}" in wslc|wslc.exe) WSLC=1 ;; esac
+if [ "${WSLC}" -eq 1 ]; then
+  WIN_ROOT="$(win_path "${REPO_ROOT}")"
+  [ -n "${WIN_ROOT}" ] || die "${REPO_ROOT} is not on a Windows drive, so wslc cannot mount it; move the checkout to C: or pass --engine"
+  REPO_ROOT="${WIN_ROOT}"
+  # wslc rejects these flags, and dropping one would run another container than the one asked for.
+  [ -z "${PLATFORM}" ] || die "wslc has no --platform; run ${PLATFORM} on a Linux host"
+  [ "${PRIVILEGED}" -eq 0 ] || die "wslc has no --privileged; run this lane on a Linux host"
+  [ -z "${SECRET_FILE}" ] || die "--secret-file is not passed through wslc; run from a Linux host"
 fi
 if [ -z "${ENGINE}" ]; then
   if command -v nerdctl >/dev/null 2>&1; then ENGINE=nerdctl; else ENGINE=docker; fi
@@ -131,6 +133,13 @@ fi
 
 # engine_says <args...>: the first line of an engine query; empty when the engine cannot answer.
 engine_says() { engine "$@" 2>/dev/null | head -n 1 || true; }
+
+# image_field <Created|Config.User>: one field of the local image; empty without a local copy.
+image_field() {
+  if [ "${WSLC}" -eq 0 ]; then engine_says image inspect --format "{{.$1}}" "${IMAGE}"; return; fi
+  # wslc prints JSON only; its image JSON names User once, inside Config.
+  engine image inspect --format json "${IMAGE}" 2>/dev/null | grep -o "\"${1#Config.}\":\"[^\"]*\"" | head -n 1 | cut -d'"' -f4 || true
+}
 
 # A rootless engine on Linux maps the host user to the container's root; any other user cannot write the checkout.
 if [ -z "${USER_SPEC}" ] && [ "$(uname -s)" = Linux ] \
@@ -151,7 +160,7 @@ image_age_days() {
 }
 
 # A month-old local copy reads as broken code, so every run says how old the image is.
-CREATED="$(engine_says image inspect --format '{{.Created}}' "${IMAGE}")"
+CREATED="$(image_field Created)"
 AGE_DAYS=""
 [ -z "${CREATED}" ] || AGE_DAYS="$(image_age_days "${CREATED}")"
 # A three-week-old local :latest once graded a branch with another toolchain than CI's, so a stale copy is pulled.
@@ -159,7 +168,7 @@ if [ -n "${AGE_DAYS}" ] && [ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" -gt 0 ] && [ "${A
   printf 'run-in-ci-image.sh: the local copy of %s is %s days old (over %s); pulling the current one\n' \
     "${IMAGE}" "${AGE_DAYS}" "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" >&2
   if engine pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2; then
-    CREATED="$(engine_says image inspect --format '{{.Created}}' "${IMAGE}")"
+    CREATED="$(image_field Created)"
   else
     printf 'run-in-ci-image.sh: WARNING: could not pull %s; running the %s-day-old local copy\n' "${IMAGE}" "${AGE_DAYS}" >&2
   fi
@@ -185,7 +194,7 @@ RUN_USER="${USER_SPEC}"
 if [ "${#VOLUMES[@]}" -gt 0 ] && [ -z "${RUN_USER}" ]; then
   # The image's own user is known only from a local copy.
   [ -n "${CREATED}" ] || engine pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2 || die "could not pull ${IMAGE}"
-  RUN_USER="$(engine_says image inspect --format '{{.Config.User}}' "${IMAGE}")"
+  RUN_USER="$(image_field Config.User)"
 fi
 case "${RUN_USER}" in
   ''|0|0:*|root|root:*) ;;
@@ -198,15 +207,18 @@ ARGS+=("${COMMON[@]}")
 [ -z "${NAME}" ] || ARGS+=(--name "${NAME}")
 [ -z "${USER_SPEC}" ] || ARGS+=(--user "${USER_SPEC}")
 [ "${PRIVILEGED}" -eq 0 ] || ARGS+=(--privileged)
-# The swap limit equals the memory limit, so the container is killed at the cap rather than swapping past it.
-[ -z "${MEMORY}" ] || ARGS+=(--memory "${MEMORY}" --memory-swap "${MEMORY}")
+# Swap equals memory, so the cap kills rather than swaps; wslc has no --memory-swap and sets no swap.
+if [ -n "${MEMORY}" ]; then
+  ARGS+=(--memory "${MEMORY}")
+  [ "${WSLC}" -eq 1 ] || ARGS+=(--memory-swap "${MEMORY}")
+fi
 [ -z "${CPUS}" ] || ARGS+=(--cpus "${CPUS}")
 for volume in "${VOLUMES[@]}"; do ARGS+=(--mount "type=volume,source=${volume%%:*},target=${volume#*:}"); done
 for pair in "${ENVS[@]}"; do ARGS+=(-e "${pair}"); done
 ARGS+=(-v "${REPO_ROOT}:/workspace" -w "${WORKDIR}")
 if [ "${MOUNT_HUB}" -eq 1 ]; then
   HUB_ROOT="$(cd "${_SCRIPT_DIR}/../.." && pwd)"
-  [ "${ENGINE_CMD[0]}" != wsl.exe ] || HUB_ROOT="$(rancher_path "${HUB_ROOT}")"
+  [ "${WSLC}" -eq 0 ] || HUB_ROOT="$(win_path "${HUB_ROOT}")"
   ARGS+=(-v "${HUB_ROOT}:/opt/kataglyphis-scripts:ro")
 fi
 # An engine that cannot see the checkout binds an empty directory without an error; stop there instead of testing nothing.

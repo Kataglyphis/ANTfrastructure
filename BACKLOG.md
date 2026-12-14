@@ -2721,14 +2721,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 
 ## Open — hub tooling and the dev host
 
-- [b] **CON62 — WSL containers (`wslc`) as the local Linux engine** [M, ★★]. Blocked
-      upstream. Evaluated 2026-10-05 against WSL 3.0.1
-      (`docs/rancher-desktop-linux-containers.md` § *WSL containers*): faster bind
-      mounts and no credential trap, but no `--privileged`, `--platform` or `--device`,
-      which the lanes pass. Re-evaluate when microsoft/WSL#41545 (privileged/cap-add)
-      and #41123 (multi-platform) land. The Dart-only pilot is in: OmniAccelerANT
-      953d6f6, `Invoke-DartChecks.ps1 -Engine wslc`, analyze 146 s against nerdctl's
-      371 s, format + test 23 s against 32 s (2026-10-06).
+- [b] **CON62 — the privileged lanes under `wslc` on a Windows host** [M, ★★]. Blocked
+      upstream. The owner retired Rancher Desktop for `wslc` on Windows on 2026-12-14
+      (Linux hosts keep nerdctl-full). wslc has no `--privileged`, `--platform` or `--device`, so
+      the native and web lanes, emulated arm64, cameras and `/dev/kvm` run only on a Linux host
+      ([`docs/linux-containers-on-windows.md` § What wslc cannot run](docs/linux-containers-on-windows.md#what-wslc-cannot-run)).
+      Re-evaluate when microsoft/WSL#41545 (privileged/cap-add), #41123 (multi-platform) and #40988
+      (devices) land, and pass `--secret-file` through wslc then.
 
 - [ ] **CON142 — the resource monitor names every runtime-lane phase** [S, ★]. In source: `runtime_step_phase`
       and per-arch gate markers name every phase after the arch loop
