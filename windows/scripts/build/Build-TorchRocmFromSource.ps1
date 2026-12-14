@@ -407,7 +407,8 @@ function Invoke-TorchRocmFreeThreadedTwin {
     Write-Host "free-threaded torch: Py_GIL_DISABLED=1 on $lines compile line(s)"
     $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag "${pyTag}t")
     if ($findings.Count -gt 0) { throw "free-threaded torch: $(Split-Path $wheel -Leaf) fails the cp3XYt gates:`n  $($findings -join "`n  ")" }
-    Copy-Item -LiteralPath $wheel -Destination $OutputDir -Force
+    # A move is a rename on the one scratch volume; a copy needs a wheel's room the twin no longer has.
+    Move-Item -LiteralPath $wheel -Destination $OutputDir -Force
     Assert-TorchRocmStagedWheel -OutputDir $OutputDir -Name (Split-Path $wheel -Leaf)
     Remove-Item -LiteralPath $venv -Recurse -Force
     return (Join-Path $OutputDir (Split-Path $wheel -Leaf))

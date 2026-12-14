@@ -92,6 +92,7 @@ Describe 'Build-TorchRocmFromSource: the twin''s wiring' {
     It 'runs after the GIL wheel is staged and before the runtime wheels go, gated by the table row (mutation)' {
         $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $script:TwinBuilder))
         Assert-Match "(?s)Assert-TorchRocmStagedWheel -OutputDir \`$OutputDir.*Switch-BuildPhase '5\. free-threaded twin'.*Get-FreeThreadedTwinRow -Distribution 'torch'.*if \(\`$twinPlan\.Build\) \{\s*Clear-TorchRocmTwinRoom -BuiltWheel \`$torchWheel -StagedDir \`$OutputDir\s*\`$twin = Invoke-TorchRocmHardlinked \{\s*Invoke-TorchRocmFreeThreadedTwin .*-RuntimeDir \`$runtimeDir .*if \(Test-Path -LiteralPath \`$runtimeDir\) \{ Remove-Item -LiteralPath \`$runtimeDir" $text 'order'
+        Assert-Match "Move-Item -LiteralPath \`$wheel -Destination \`$OutputDir -Force" $text 'the twin moves its wheel, which needs no free scratch'
         Assert-Match "(?s)Install-TorchRocmRuntimeRequirement -Python \`$venvPy -Requirement \`$RuntimeRequirement [^\r\n]*\s*Remove-Item -LiteralPath \`$RuntimeDir -Recurse -Force" $text 'the twin drops the downloads once its trio is in'
         Assert-Match "Get-TorchRocmTwinWheelFinding -Wheel \`$wheel -AbiTag ""\`$\{pyTag\}t""" $text 'the static gates run on the twin'
         Assert-Match 'assert not sys\._is_gil_enabled\(\)' $text 'the import proof keeps the GIL off'

@@ -883,7 +883,7 @@ at `C:\bkmnt\free-threaded-twins.txt`.
 - The second configure: `CMAKE_ARGS` drops the GIL pass's cached Python results. It names the free-threaded
   headers and library with forward slashes, since scikit-build-core splits it the POSIX way.
 - The gates: `BUILD_PYTHON:BOOL=ON` and the define on `build.ninja` lines. The wheel is `cpXY-cpXYt`, and its
-  modules import `python3XYt.dll` alone. `import torch` must leave the GIL off.
+  modules import `python3XYt.dll` alone. `_C.pyd` is a stub with no Python import. `torch_python.dll` carries it, so a DLL counts as the importer. `import torch` must leave the GIL off.
 - Where it goes: `C:\torch-rocm-wheels-free-threaded` in the `torch-rocm-wheels` stage, then the image's
   free-threaded store. Owner decision 2026-12-07: ship it, as Linux does. `rocm-1` mounts the directory.
   `Install-TorchRocm.ps1` copies the twin into `PYTHON_WHEELS_FREE_THREADED`. It must be the one
@@ -898,7 +898,7 @@ at `C:\bkmnt\free-threaded-twins.txt`.
   [20 GB scratch](windows-build-resources.md#the-20-gb-run-scratch). A second rocm trio, copied out of uv's
   unpack, filled it once. So the GIL wheel's build copy goes once its staged copy matches. The twin's uv
   hardlinks instead of copying, and only inside the twin. The trio downloads go once the twin venv has them.
-  Each step logs `scratch free`.
+  The twin wheel moves to its store instead of being copied, since 0.4 GB is left. Each step logs `scratch free`.
 
 Tests: `Torch.RocmFreeThreadedTwin.Tests.ps1` configures the include in a CMake fixture, and
 `Torch.RocmFreeThreadedShip.Tests.ps1` covers the store step and the smoke's expected set. Only a rocm-lane
