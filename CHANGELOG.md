@@ -31,6 +31,12 @@
 - Proven: new suites `test-nightly-changed.sh`, `test-nightly-verdict.sh` and `test-compiler-cache-save.sh`, new cases in `test-await-green-runs.sh` and `test-docs-site.sh`; 22 new mutants bite (`release.nightly-*`, `actions.compiler-cache-save-schedule`, `windows-lane.compiler-cache-save-schedule`, `docs-site.await-green-event*`, `docs-site.build-docs-*-schedule`, `docs-site.docs-pages-publish-on-schedule`).
 - Not proven: a real scheduled run, the API's ordering of the runs list, and a ruleset holding against `git push <sha>:main`. The hub's own nightly run proves them.
 
+## 2026-12-14 — Renovate clones the hub's docs submodule
+
+- Lock maintenance #733 failed its artifact update: `docs/uv.lock` takes the Sphinx theme by path from `third_party/DocumANTation`, which Renovate did not clone.
+- `.github/renovate.json` sets `cloneSubmodules`; the shared preset does not, so consumers clone nothing extra.
+- New suite `test-renovate-submodule-locks.sh` ties a locked path source inside a submodule to that setting; two mutants.
+
 ## 2026-12-14 — The OpenVINO plugin EP moves to 1.9.0, which builds against ONNX Runtime 1.31
 
 - `ORT_OPENVINO_EP_VERSION` 1.8.1 → 1.9.0, with its archive sha256. The amd64 media build failed in `onnxruntime-ep-openvino`: 1.8.1's `ov_factory.cc` uses `Ort::Experimental::EpContextConfig`, which ONNX Runtime 1.31.1 names `Ort::EpContextConfig`; 1.9.0 uses the new name. Its `deps.cmake` pins (GSL, JSON, googletest) and the OpenVINO 2026.4 floor are unchanged. Its new protobuf and ONNX fetch (`cmake/onnx_proto.cmake`) only runs when `OVEP_PLUGIN_PRODUCTION_BUILD` is OFF; our build sets it ON.
