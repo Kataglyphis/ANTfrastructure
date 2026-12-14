@@ -21,6 +21,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — `Compact-WslDisk.ps1` returns a WSL distro's freed space to Windows
+
+- A host's C: fell to 4 GB free while its distro's `ext4.vhdx` held 766 GB. Removing about 400 GB of stale build trees freed the space inside WSL only: the file was not sparse, because `.wslconfig`'s `sparseVhd=true` applies only to new distros. Setting the flag and running `fstrim` returned about 6 GB, since blocks the guest had already discarded are never released again. A one-time compact took the file from 702 GB to 274 GB allocated.
+- New `windows/scripts/host/Compact-WslDisk.ps1` does that compact. It resolves the distro's vhdx from the `Lxss` registry key (`-Distro`, default: the default distro), shuts WSL down and waits with a deadline, checks the free space, then clears the sparse flag, runs `diskpart compact vdisk` and sets the file sparse again. It logs to `-LogDir`, prints the allocated size and free space at each step, and takes `-WhatIf`. It treats a native tool's stderr as output, so wsl's "Sparse VHDs are experimental" note no longer stops Windows PowerShell 5.1.
+- It runs under Windows PowerShell 5.1, so it omits `#requires -Version 7.0`, the third file to do so (`repository-family.md`).
+- `rancher-desktop-linux-containers.md` § Getting disk space back from WSL replaces "The virtual disk only grows": find the space, free it in the guest, return it to Windows. `INDEX.md` and `windows-disk-usage.md` point there.
+- Proven: new suite `Host.WslDiskCompact.Tests.ps1` (registry resolution, the free-space guard, stderr and exit codes, the wait deadline, 5.1 parsing); a `-WhatIf` run and a parse under Windows PowerShell 5.1.
+- Not proven: a compact by the script itself; the procedure it automates was run by hand.
+
 ## 2026-12-14 — The build-space reclaim removes stale build trees from `-build` volumes
 
 - Finished one-off build trees in the C++ consumers' `/build` volume had filled a host's disk, and no step reached them: the `volumes` step removes only a whole unused volume, and only below the floor.
