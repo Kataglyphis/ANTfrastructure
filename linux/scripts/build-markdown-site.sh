@@ -7,5 +7,7 @@ HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT=.docs-markdown
 
 rm -rf "${OUT}"
-python3 "${HUB}/linux/scripts/stage_markdown_site.py" "${OUT}/source" ${MARKDOWN_SITE_REPOSITORY:+--repository "${MARKDOWN_SITE_REPOSITORY}"}
+# DOCS_API (build-docs.yml's api input) adds the API reference entry; docs-site.sh builds the reference after this.
+python3 "${HUB}/linux/scripts/stage_markdown_site.py" "${OUT}/source" ${MARKDOWN_SITE_REPOSITORY:+--repository "${MARKDOWN_SITE_REPOSITORY}"} \
+  ${DOCS_API:+--api}
 DOCS_SOURCE_DIR="$(pwd)/${OUT}/source" DOCS_HTML_DIR="$(pwd)/${OUT}/html" bash "${HUB}/linux/scripts/build-docs.sh"

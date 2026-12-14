@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# Waits for every other push-started run of REPO at HEAD_SHA; fails unless each is success, skipped or neutral; jq filters untested.
+# Waits for every other AWAIT_EVENT-started run (default push) of REPO at HEAD_SHA; fails unless each is success, skipped or neutral; jq filters untested.
 set -euo pipefail
 
 : "${REPO:?}" "${HEAD_SHA:?}" "${RUN_ID:?}" "${BRANCH:?}" "${TIMEOUT_MINUTES:?}"
 poll_seconds="${POLL_SECONDS:-60}"
+# A scheduled run waits on the commit's other scheduled runs; push and dispatch callers keep push.
+event="${AWAIT_EVENT:-push}"
 # Job names, one per line, each of which must have succeeded in one of those runs, or the publish is withheld.
 require_jobs="${REQUIRE_JOBS:-}"
 # Three failed API reads in a row end the wait: a longer outage leaves the docs unpublished, never published red.
 max_api_failures=3
+
+# The event goes into the query string, so only a GitHub event name is taken.
+if ! [[ "${event}" =~ ^[a-z_]+$ ]]; then
+  printf '::error title=await-green: bad event::AWAIT_EVENT must be a GitHub event name, got %s\n' "${event}"
+  exit 2
+fi
 
 # A fraction breaks the arithmetic, and over 350 the job's 360-minute limit kills it unnamed.
 if ! [[ "${TIMEOUT_MINUTES}" =~ ^[0-9]+$ ]] || [ "${TIMEOUT_MINUTES}" -lt 1 ] || [ "${TIMEOUT_MINUTES}" -gt 350 ]; then
@@ -17,7 +25,7 @@ fi
 
 # The other runs as <id> TAB <status> TAB <conclusion> TAB <name> TAB <url> lines.
 read_runs() {
-  gh api --paginate "repos/${REPO}/actions/runs?head_sha=${HEAD_SHA}&event=push&per_page=100" \
+  gh api --paginate "repos/${REPO}/actions/runs?head_sha=${HEAD_SHA}&event=${event}&per_page=100" \
     --jq '.workflow_runs[] | [.id, .status, (.conclusion // "none"), .name, .html_url] | @tsv'
 }
 
@@ -47,7 +55,7 @@ judge_runs() {
 verdict() {
   local line
   if [ "${#red[@]}" -eq 0 ]; then
-    printf 'every other push run of %s passed (%s)\n' "${HEAD_SHA}" "${green}"
+    printf 'every other %s run of %s passed (%s)\n' "${event}" "${HEAD_SHA}" "${green}"
     return 0
   fi
   for line in "${red[@]}"; do printf '::error title=await-green: red run::%s\n' "${line}"; done
