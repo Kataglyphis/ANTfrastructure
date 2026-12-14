@@ -3139,7 +3139,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `docs/windows-host-setup.md` 10366, `docs/onnxruntime-single-source.md` 10127,
       `docs/windows-sources-and-smoke.md` 9998, `docs/docs-sites.md` 9817, `docs/python-ci.md` 9812,
       `docs/gate-operations.md` 9193, `docs/dependency-rewrite-driver.md` 8982,
-      `docs/dependency-fleet-and-sources.md` 8441, `docs/dependency-pins-and-lockfiles.md` 8428,
+      `docs/dependency-fleet-and-sources.md` 8441, `docs/dependency-pins-and-lockfiles.md` 8473,
       `docs/adopting-in-a-new-project.md` 8552, `docs/python-app-bundles.md` 7413, `docs/mutation-gate.md` 7253,
       `docs/windows-script-reference.md` 7240, `docs/size-and-complexity-gates.md` 6165,
       `docs/artifact-copy-completeness.md` 6117, `docs/linux-build-basics.md` 6076, `docs/gen1-riscv64-genai.md`

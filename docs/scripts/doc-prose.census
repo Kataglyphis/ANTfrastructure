@@ -94,7 +94,7 @@ docs/data-repositories.md | long-share | 10.5
 docs/data-repositories.md | ids-per-k | 7.4
 docs/data-repositories.md | bold-per-k | 13.9
 docs/dependency-fleet-and-sources.md | words | 8441
-docs/dependency-pins-and-lockfiles.md | words | 8428
+docs/dependency-pins-and-lockfiles.md | words | 8473
 docs/dependency-rewrite-driver.md | words | 8982
 docs/dependency-updates.md | avg-sentence | 12.2
 docs/dependency-updates.md | long-share | 6.6
