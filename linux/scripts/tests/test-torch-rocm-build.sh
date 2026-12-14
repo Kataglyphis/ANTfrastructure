@@ -44,12 +44,23 @@ t_assert_eq 0 "$(grep -c -e '^USE_KINETO=' -e '^USE_FLASH_ATTENTION=' -e '^PYTOR
 
 t_case "CON263: the configure must have seen BLAS=OpenBLAS, an OpenBLAS on libgomp and oneDNN"
 _cache() { mkdir -p "${W}/build"; printf '%s\n' "$@" > "${W}/build/CMakeCache.txt"; }
-_cache 'BLAS:STRING=OpenBLAS' 'OPENBLAS_USES_LIBGOMP:BOOL=TRUE' 'USE_MKLDNN:BOOL=ON'
+_fwd() { printf '%s\n' USE_DISTRIBUTED=1 "$@" > "${W}/build/env_forwarded.txt"; }
+_cache 'BLAS:STRING=OpenBLAS' 'OPENBLAS_USES_LIBGOMP:BOOL=TRUE' 'USE_MKLDNN:STRING=1'
+_fwd USE_MKLDNN=1
 t_assert_ok _torch_assert_openblas_omp
-_cache 'BLAS:STRING=OpenBLAS' 'OPENBLAS_USES_LIBGOMP:BOOL=FALSE' 'USE_MKLDNN:BOOL=ON'
+_cache 'BLAS:STRING=OpenBLAS' 'OPENBLAS_USES_LIBGOMP:BOOL=FALSE' 'USE_MKLDNN:STRING=1'
 t_assert_contains "$(_torch_assert_openblas_omp; echo "rc=$?")" "lacks OPENBLAS_USES_LIBGOMP:BOOL=TRUE"
-_cache 'BLAS:STRING=MKL' 'OPENBLAS_USES_LIBGOMP:BOOL=TRUE' 'USE_MKLDNN:BOOL=ON'
+_cache 'BLAS:STRING=MKL' 'OPENBLAS_USES_LIBGOMP:BOOL=TRUE' 'USE_MKLDNN:STRING=1'
 t_assert_contains "$(_torch_assert_openblas_omp; echo "rc=$?")" "rc=1"
+
+t_case "oneDNN is graded on the value torch built with, not the cache's forwarded string (mutation)"
+_cache 'BLAS:STRING=OpenBLAS' 'OPENBLAS_USES_LIBGOMP:BOOL=TRUE' 'USE_MKLDNN:STRING=1'
+_fwd USE_MKLDNN=OFF
+t_assert_contains "$(_torch_assert_openblas_omp; echo "rc=$?")" "does not show oneDNN on"$'\n'"rc=1" "a dropped dependent option stays 1 in the cache"
+_fwd USE_MKLDNN=ON
+t_assert_ok _torch_assert_openblas_omp
+rm -f "${W}/build/env_forwarded.txt"
+t_assert_contains "$(_torch_assert_openblas_omp; echo "rc=$?")" "rc=1" "no record of the build is no proof"
 
 t_case "CON263: the flavor follows the image: rocm, CPU on amd64 without a GPU stack, nothing elsewhere"
 _fl() { TARGET_ARCH="$1" ENABLE_AMD="$2" ENABLE_NVIDIA="$3" torch_source_flavor; }
