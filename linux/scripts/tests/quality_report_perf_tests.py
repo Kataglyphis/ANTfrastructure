@@ -39,8 +39,7 @@ name = "text"
 run = "cat logs/v/text/$QUALITY_PERF_RUN.json"
 metrics = [{ key = "decode_tok_s", unit = "tok/s", better = "higher" }]
 """
-# Maps the image paths onto their bind sources and runs the command here with the -e pairs, as the real engine would there;
-# a --mount (the sccache volume) has no host source to map.
+# Maps the image paths onto their bind sources and runs the command here with the -e pairs, as the real engine would there.
 ENGINE = r"""#!/usr/bin/env bash
 [ "$1" = run ] || exit 3
 shift
@@ -49,7 +48,8 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --rm) shift ;;
     --user) printf '%s\n' "$2" >> "${FIXTURE_USERS}"; shift 2 ;;
-    --name|--platform|--security-opt|--mount) shift 2 ;;
+    --name|--platform|--security-opt) shift 2 ;;
+    --mount) shift 2 ;;
     -e) envs+=("$2"); shift 2 ;;
     -v) maps+=("$2"); shift 2 ;;
     -w) workdir="$2"; shift 2 ;;
