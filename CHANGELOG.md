@@ -25,6 +25,7 @@
 
 - `ORT_OPENVINO_EP_VERSION` 1.8.1 → 1.9.0, with its archive sha256. The amd64 media build failed in `onnxruntime-ep-openvino`: 1.8.1's `ov_factory.cc` uses `Ort::Experimental::EpContextConfig`, which ONNX Runtime 1.31.1 names `Ort::EpContextConfig`; 1.9.0 uses the new name. Its `deps.cmake` pins (GSL, JSON, googletest) and the OpenVINO 2026.4 floor are unchanged. Its new protobuf and ONNX fetch (`cmake/onnx_proto.cmake`) only runs when `OVEP_PLUGIN_PRODUCTION_BUILD` is OFF; our build sets it ON.
 - Not proven: the plugin build itself; the next amd64 media run proves it.
+
 ## 2026-12-14 — The target Cargo receipts no longer depend on the image's environment
 
 - `target_cargo_pipeline_tests.py` runs its bash captures without `TARGET_ARCH`, `TARGETARCH`, `CC`, `CXX`, `CHILD_STATE` and `BINDING` from the caller. The receipts freeze `declare -p`, and the current family image exports `TARGET_ARCH`, so all 1728 receipts read `declare -x` and the suite failed unmutated, taking its 43 mutation entries with it.
