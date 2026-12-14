@@ -263,8 +263,8 @@ _media_launcher() {
     source '${TESTS_DIR}/../01-core/platform.sh'
     source '${_MEDIA_COMMON}'
     ${1}
-    _got=
-    media_compiler_launcher _got || { printf 'rc=%s' \"\$?\"; exit 0; }
+    _got=\"\${_STALE:-}\"
+    media_compiler_launcher _got || { printf 'rc=%s<%s>' \"\$?\" \"\${_got}\"; exit 0; }
     printf '[%s]' \"\${_got}\"" 2>&1
 }
 
@@ -286,7 +286,7 @@ t_assert_contains "${_out}" "addr=/tmp/probe.sock" \
   "a \$( ) resolver exports into a subshell and the compiles then run without the server address"
 
 t_case "a failing resolver stops the stage (mutation); the opt-out's empty pick is empty and rc 0"
-for _pick in 'return 1:rc=1' 'return 0:[]'; do
+for _pick in 'return 1:rc=1<>' 'return 0:[]'; do
   t_assert_eq "${_pick#*:}" "$(_media_launcher "compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { ${_pick%%:*}; }")"
 done
 
@@ -294,7 +294,9 @@ t_case "without 01-core it fails loudly; a ccache on PATH is never the answer (m
 printf '#!/bin/sh\nexit 0\n' > "${_MW}/ccache"; chmod +x "${_MW}/ccache"
 _out="$(_media_launcher "PATH='${_MW}':\${PATH}")"
 t_assert_contains "${_out}" "needs 01-core/common.sh, the one compiler-cache resolver"
-t_assert_contains "${_out}" "rc=1"
+t_assert_contains "${_out}" "rc=1<>"
+t_case "a failed call leaves no stale caller value in the out-variable (mutation)"
+t_assert_contains "$(_STALE=stale-ccache _media_launcher "PATH='${_MW}':\${PATH}")" "rc=1<>" "a stale value would become the compiler prefix"
 
 t_case "the two media scripts call the owner and keep no copy of the guard"
 for _f in "${TESTS_DIR}/../03-media/build/ffmpeg/build-ffmpeg.sh" \

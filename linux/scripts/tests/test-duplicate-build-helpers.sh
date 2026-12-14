@@ -47,6 +47,8 @@ for language in CUDA HIP; do
   t_case "${language}: a dead sccache fails GPU wrapping instead of compiling uncached (mutation)"
   _out="$(compiler_cache_launcher() { return 1; }; ENABLE_SCCACHE_CUDA=1 ENABLE_SCCACHE_HIP=1 _cache_args "${language}" || printf 'rc=%s\n' "$?")"
   t_assert_contains "${_out}" 'rc=1'
+  t_case "${language}: a non-sccache pick is never a GPU launcher; nvcc and hipcc cannot run under ccache (mutation)"
+  t_assert_eq 'ARGS <existing>' "$(ENABLE_SCCACHE_CUDA=1 ENABLE_SCCACHE_HIP=1 LAUNCHER=/cache/ccache _cache_args "${language}" 2>/dev/null | grep '^ARGS')"
   t_case "${language}: the USE_SCCACHE opt-out leaves arguments unchanged and says so"
   _out="$(compiler_cache_launcher() { :; }; ENABLE_SCCACHE_CUDA=1 ENABLE_SCCACHE_HIP=1 _cache_args "${language}")"
   t_assert_contains "${_out}" "${language} builds uncached"
