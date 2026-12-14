@@ -826,7 +826,7 @@ It never calls `torch.cuda`, and `torch.cuda.is_available()` is False in the con
 
 ### The build venv's cmake
 
-The build venv installs cmake at `TORCH_ROCM_CMAKE_VERSION`, not the newest one torch's `requirements-build.txt` allows. The pin lives in `tool-pins.env`, and the driver sends it to the rocm torch stage alone: a `WINDOWS` key in `versions.env` goes into the baked `windows\generated\versions.env` and re-keys every stage from base up.
+The build venv installs cmake at `TORCH_ROCM_CMAKE_VERSION`, not the newest one torch's `requirements-build.txt` allows. The pin lives in `tool-pins.env`. The driver sends it to the rocm torch stage alone. In `versions.env` it would be baked into `windows\generated\versions.env`, which re-keys every stage from base up.
 
 - C and C++ compile with clang-cl (MSVC frontend). HIP must compile with clang++ (GNU frontend), because clang-cl has no AMDGPU offload.
 - Torch 2.15's `cmake/public/LoadHIP.cmake` forces that mix: it skips HIP compiler detection and sets the HIP frontend to `GNU`.

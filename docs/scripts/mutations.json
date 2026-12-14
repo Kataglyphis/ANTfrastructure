@@ -75368,6 +75368,14 @@
   "why": "the torch solve would carry no cmake pin from tool-pins.env"
  },
  {
+  "id": "host.bk-image-label-refusal-fails",
+  "target": "windows/scripts/host/Get-BkImageLabel.ps1",
+  "find": "$code = if (@($records | Where-Object { $_.PSObject.Properties['error'] }).Count) { 1 } else { 0 }",
+  "replace": "$code = 0",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.BkImageLabel.Tests.ps1 -ResultFile logs/code-quality/label-mutation.json",
+  "why": "a tag missing from the inspect case would end green with no stamp"
+ },
+ {
   "id": "rocm-stack.windows-torch-twin-table-mount",
   "target": "windows/Dockerfile.torch",
   "find": "    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\\bkmnt\\free-threaded-twins.txt `\n",

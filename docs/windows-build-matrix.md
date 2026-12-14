@@ -17,6 +17,8 @@ call does. With it, each build ends at its gates and a `-PushOnly` child uploads
 - `-ConcurrentPush` takes one `-BuildArg` at most, because an array cannot cross `pwsh -File`. `-BuildOption` takes
   only knobs that cannot change the final solve.
 
+A build that ran without `-BuildDate` keeps its stamp only in the image's `org.opencontainers.image.created` label. `windows\scripts\host\Get-BkImageLabel.ps1 -Tag bk-winamd64,bk-winamd64-nvidia` reads it without admin: it starts the delegated `InspectBuildStorage` task ([Delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)) and takes the label from that run's raw `image inspect` logs. It writes one JSON line per tag to `logs\bk-image-labels.txt` and ends with a `=== DONE exit N ===` line. Pass that value as the push child's `-BuildDate`; any other stamp rebuilds torch and final.
+
 Not covered by its suite: a real upload beside a real build. BuildKit's behaviour under that load, and whether the
 re-solve is the cache hit it should be, are read from the first chain's `final-push` log.
 
