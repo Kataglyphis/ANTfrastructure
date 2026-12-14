@@ -1,8 +1,8 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-.github/actions/README.md | avg-sentence | 21.9
-.github/actions/README.md | long-share | 21.4
+.github/actions/README.md | avg-sentence | 21.6
+.github/actions/README.md | long-share | 20.6
 .github/actions/README.md | ids-per-k | 2.3
-.github/actions/README.md | bold-per-k | 3.4
+.github/actions/README.md | bold-per-k | 3.3
 AGENTS.md | avg-sentence | 15.2
 AGENTS.md | long-share | 4.9
 AGENTS.md | ids-per-k | 0.2
@@ -21,9 +21,9 @@ docs/INDEX.md | long-share | 9.5
 docs/INDEX.md | ids-per-k | 8.0
 docs/INDEX.md | bold-per-k | 15.0
 docs/adopting-in-a-new-project.md | avg-sentence | 18.2
-docs/adopting-in-a-new-project.md | long-share | 11.8
-docs/adopting-in-a-new-project.md | ids-per-k | 3.1
-docs/adopting-in-a-new-project.md | bold-per-k | 10.3
+docs/adopting-in-a-new-project.md | long-share | 11.5
+docs/adopting-in-a-new-project.md | ids-per-k | 3.0
+docs/adopting-in-a-new-project.md | bold-per-k | 10.1
 docs/agentic-loop-build-matrix.md | avg-sentence | 19.7
 docs/agentic-loop-build-matrix.md | long-share | 14.3
 docs/agentic-loop-build-matrix.md | ids-per-k | 0.0
@@ -36,10 +36,10 @@ docs/artifact-copy-completeness.md | avg-sentence | 24.1
 docs/artifact-copy-completeness.md | long-share | 29.7
 docs/artifact-copy-completeness.md | ids-per-k | 4.5
 docs/artifact-copy-completeness.md | bold-per-k | 9.0
-docs/branch-and-release-strategy.md | avg-sentence | 18.8
-docs/branch-and-release-strategy.md | long-share | 14.7
-docs/branch-and-release-strategy.md | ids-per-k | 3.2
-docs/branch-and-release-strategy.md | bold-per-k | 14.2
+docs/branch-and-release-strategy.md | avg-sentence | 18.1
+docs/branch-and-release-strategy.md | long-share | 12.0
+docs/branch-and-release-strategy.md | ids-per-k | 2.4
+docs/branch-and-release-strategy.md | bold-per-k | 10.8
 docs/build-cache-tiers.md | avg-sentence | 21.0
 docs/build-cache-tiers.md | long-share | 19.9
 docs/build-cache-tiers.md | ids-per-k | 5.7
@@ -60,8 +60,8 @@ docs/build-watch-list.md | avg-sentence | 17.6
 docs/build-watch-list.md | long-share | 7.9
 docs/build-watch-list.md | ids-per-k | 9.0
 docs/build-watch-list.md | bold-per-k | 17.0
-docs/ci-build-triggers.md | avg-sentence | 18.9
-docs/ci-build-triggers.md | long-share | 7.4
+docs/ci-build-triggers.md | avg-sentence | 18.7
+docs/ci-build-triggers.md | long-share | 6.7
 docs/ci-build-triggers.md | ids-per-k | 5.0
 docs/ci-build-triggers.md | bold-per-k | 3.0
 docs/code-quality-tooling.md | avg-sentence | 11.6
