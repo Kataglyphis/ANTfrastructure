@@ -266,17 +266,6 @@ Describe 'Free-threaded cross twins (arm64): static gates, the venv pin and the 
         }
     }
 
-    It 'torch''s layout passes: _C.pyd is a stub, and torch_python.dll is the module that imports python3XYt.dll (mutation)' {
-        Invoke-InTestDir { param($d)
-            $stub = 'torch\_C.cp314t-win_amd64.pyd'
-            $lib = 'torch\lib\torch_python.dll'
-            $ft = New-PeTestWheel -Path "$d\ft\torch-1.0-cp314-cp314t-win_amd64.whl" -Member @{ $stub = @('torch_python.dll'); $lib = @('python314t.dll', 'torch_cpu.dll') }
-            Assert-Equal '' "$(Get-FreeThreadedWheelImportFinding -Path $ft -AbiTag 'cp314t')" 'the DLL carries the free-threaded import'
-            $onGil = New-PeTestWheel -Path "$d\gil\torch-1.0-cp314-cp314t-win_amd64.whl" -Member @{ $stub = @('torch_python.dll'); $lib = @('python314.dll') }
-            Assert-Match 'imports python314t\.dll$' "$(Get-FreeThreadedWheelImportFinding -Path $onGil -AbiTag 'cp314t')" 'a DLL on the GIL runtime is no hit'
-        }
-    }
-
     It 'Save-FreeThreadedWheel stores a cross twin on tags, imports and PE machine, with no proof here; any one of them stops it (mutation)' {
         Invoke-InTestDir { param($d)
             Invoke-WithEnv @{ WINDOWS_TARGET_ARCH = 'arm64'; PYTHON_VERSION = '3.14.8'; PYTHON_FREETHREADED_BIN = "$d\absent" } {

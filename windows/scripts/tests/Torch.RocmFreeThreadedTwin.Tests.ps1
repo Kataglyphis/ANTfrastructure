@@ -123,6 +123,24 @@ Describe 'Build-TorchRocmFromSource: the twin''s wiring' {
         } finally { $env:UV_LINK_MODE = $saved }
     }
 
+    It 'the import gate takes torch_python.dll as the importer, since _C.pyd is a stub, and keeps every other finding (mutation)' {
+        . (Get-ScriptFunctionDefinition -ScriptPath $script:TwinBuilder -FunctionName 'Get-TorchRocmTwinWheelFinding')
+        function Get-FreeThreadedWheelFinding { param($Path, $PlatformTag) @() }
+        function Get-FreeThreadedWheelImportFinding { param($Path, $AbiTag) @($script:ImportFinding) }
+        function Get-PeImportNames { param($Path, [switch]$IncludeDelayLoad) @($script:DllImports) }
+        $gate = { Get-TorchRocmTwinWheelFinding -Wheel 'C:\d\torch-1.0-cp314-cp314t-win_amd64.whl' -AbiTag 'cp314t' -TorchPythonDll 'C:\v\torch_python.dll' }
+        $none = 'no module of torch-1.0-cp314-cp314t-win_amd64.whl imports python314t.dll'
+        $script:ImportFinding = $none
+        $script:DllImports = @('python314t.dll', 'KERNEL32.dll')
+        Assert-Equal 0 @(& $gate).Count 'torch_python.dll carries python3XYt.dll'
+        $script:DllImports = @('python314.dll')
+        Assert-Equal $none "$(& $gate)" 'a DLL on the GIL runtime is no importer'
+        $script:DllImports = @('python314t.dll')
+        $pyd = 'torch/_C.pyd imports python314.dll, not python314t.dll'
+        $script:ImportFinding = @($pyd, $none)
+        Assert-Equal $pyd "$(& $gate)" 'the DLL clears the none finding alone; a .pyd on the GIL runtime still fails'
+    }
+
     It 'Dockerfile.torch mounts the twin table beside the modules and passes the knob to the torch RUN only' {
         $docker = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\Dockerfile.torch')).Replace("`r", '')
         Assert-Match '(?m)^ARG FT_TORCH_TWIN=1$' $docker 'the knob, as versions.env sets it'

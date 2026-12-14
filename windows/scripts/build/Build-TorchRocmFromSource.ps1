@@ -351,8 +351,13 @@ function Assert-TorchRocmTwinBuildTree {
 
 function Get-TorchRocmTwinWheelFinding {
     # The static gates a cp3XYt wheel passes before any store takes it: its tags, and every module importing python3XYt.dll alone.
-    param([Parameter(Mandatory)][string]$Wheel, [Parameter(Mandatory)][string]$AbiTag)
-    return @(@(Get-FreeThreadedWheelFinding -Path $Wheel -PlatformTag 'win_amd64') + @(Get-FreeThreadedWheelImportFinding -Path $Wheel -AbiTag $AbiTag))
+    param([Parameter(Mandatory)][string]$Wheel, [Parameter(Mandatory)][string]$AbiTag, [Parameter(Mandatory)][string]$TorchPythonDll)
+    $want = "python$($AbiTag -replace '^cp', '').dll"
+    $none = "no module of $(Split-Path $Wheel -Leaf) imports $want"
+    $imports = @(Get-FreeThreadedWheelImportFinding -Path $Wheel -AbiTag $AbiTag)
+    # _C.pyd is a stub that calls no Python API, so the installed torch_python.dll is the module that imports the runtime.
+    if ($imports -contains $none -and @(Get-PeImportNames -Path $TorchPythonDll -IncludeDelayLoad) -contains $want) { $imports = @($imports | Where-Object { $_ -ne $none }) }
+    return @(@(Get-FreeThreadedWheelFinding -Path $Wheel -PlatformTag 'win_amd64') + $imports)
 }
 
 function Write-TorchRocmScratchFree {
@@ -405,7 +410,7 @@ function Invoke-TorchRocmFreeThreadedTwin {
     Write-TorchRocmScratchFree -Path $WorkDir -Step 'twin wheel installed'
     $lines = Assert-TorchRocmTwinBuildTree -BuildDir (Join-Path $TorchSrc 'build')
     Write-Host "free-threaded torch: Py_GIL_DISABLED=1 on $lines compile line(s)"
-    $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag "${pyTag}t")
+    $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag "${pyTag}t" -TorchPythonDll (Join-Path $venv 'Lib\site-packages\torch\lib\torch_python.dll'))
     if ($findings.Count -gt 0) { throw "free-threaded torch: $(Split-Path $wheel -Leaf) fails the cp3XYt gates:`n  $($findings -join "`n  ")" }
     # A move is a rename on the one scratch volume; a copy needs a wheel's room the twin no longer has.
     Move-Item -LiteralPath $wheel -Destination $OutputDir -Force

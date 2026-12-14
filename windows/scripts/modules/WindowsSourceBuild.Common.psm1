@@ -1786,7 +1786,7 @@ function Invoke-FreeThreadedTwinWheel {
 function Get-FreeThreadedWheelImportFinding {
     <#
     .SYNOPSIS
-        Why -Path's modules are no cp3XYt build: a .pyd importing another Python runtime than python3XYt.dll, or no .pyd or .dll importing it; none = it passes.
+        Why -Path's modules are no cp3XYt build: a .pyd importing another Python runtime than python3XYt.dll, or none importing it; none = it passes.
     .DESCRIPTION
         The static half of the proof, for a cross wheel this host cannot load: a module built against the GIL ABI imports pythonXY.dll or python3.dll.
     #>
@@ -1799,14 +1799,12 @@ function Get-FreeThreadedWheelImportFinding {
     $hits = 0
     $zip = [System.IO.Compression.ZipFile]::OpenRead($Path)
     try {
-        foreach ($entry in @($zip.Entries | Where-Object { $_.Name -like '*.pyd' -or $_.Name -like '*.dll' })) {
+        foreach ($entry in @($zip.Entries | Where-Object { $_.Name -like '*.pyd' })) {
             $file = Join-Path $tmp ([guid]::NewGuid().ToString('N') + '.pyd')
             $null = New-Item -ItemType Directory -Force -Path $tmp
             [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $file)
             $runtimes = @(Get-PeImportNames -Path $file -IncludeDelayLoad | Where-Object { $_ -match '^python\d+t?(_d)?\.dll$' })
             if ($runtimes -contains $want) { $hits++ }
-            # torch's _C.pyd is a stub that calls no Python API; torch_python.dll carries the runtime import.
-            if ($entry.Name -notlike '*.pyd') { continue }
             foreach ($other in @($runtimes | Where-Object { $_ -ne $want })) { "$($entry.FullName) imports $other, not $want" }
         }
     } finally {

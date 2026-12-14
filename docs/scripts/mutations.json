@@ -75314,7 +75314,7 @@
  {
   "id": "rocm-stack.windows-torch-twin-static-gates",
   "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
-  "find": "    $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag \"${pyTag}t\")",
+  "find": "    $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag \"${pyTag}t\" -TorchPythonDll (Join-Path $venv 'Lib\\site-packages\\torch\\lib\\torch_python.dll'))",
   "replace": "    $findings = @()",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
   "why": "a twin whose module imports python3XY.dll is a GIL build under a cp3XYt name"
@@ -75352,20 +75352,28 @@
   "why": "the runtime downloads must leave the scratch before the twin's wheel build"
  },
  {
-  "id": "lib.free-threaded-import-dll-hit",
-  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
-  "find": "Where-Object { $_.Name -like '*.pyd' -or $_.Name -like '*.dll' })",
-  "replace": "Where-Object { $_.Name -like '*.pyd' })",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/sourcebuild-ft-twin.json",
-  "why": "torch's _C.pyd is a stub; its torch_python.dll is the module that imports python3XYt.dll"
+  "id": "rocm-stack.windows-torch-twin-dll-importer",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    if ($imports -contains $none -and @(Get-PeImportNames -Path $TorchPythonDll -IncludeDelayLoad) -contains $want) { $imports = @($imports | Where-Object { $_ -ne $none }) }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "torch's _C.pyd is a stub; torch_python.dll is the module that imports python3XYt.dll"
  },
  {
-  "id": "lib.free-threaded-import-dll-not-judged",
-  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
-  "find": "            if ($entry.Name -notlike '*.pyd') { continue }\n",
-  "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/sourcebuild-ft-twin.json",
-  "why": "a bundled DLL's runtime import stays out of the wrong-runtime findings, as before"
+  "id": "rocm-stack.windows-torch-twin-dll-any-runtime",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "-IncludeDelayLoad) -contains $want)",
+  "replace": "-IncludeDelayLoad) -match '^python')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "only the free-threaded runtime makes torch_python.dll the importer"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-dll-other-findings-dropped",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "$imports = @($imports | Where-Object { $_ -ne $none })",
+  "replace": "$imports = @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "the DLL rule may clear only the none-imports finding, never a .pyd on the GIL runtime"
  },
  {
   "id": "rocm-stack.windows-torch-twin-wheel-copied",
