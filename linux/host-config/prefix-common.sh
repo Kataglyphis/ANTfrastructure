@@ -12,7 +12,9 @@ nerdctl_host_prefix() {
   printf '%s\n' "${NERDCTL_PREFIX:-/usr/local}"
 }
 
-# render_host_config <repo-file> <out-file>
+# render_host_config <repo-file> <out-file>; @HUB_ROOT@ is the checkout the installer ran from, which the reclaim unit runs.
 render_host_config() {
-  sed "s|@NERDCTL_PREFIX@|$(nerdctl_host_prefix)|g" "$1" > "$2"
+  local hub
+  hub="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  sed -e "s|@NERDCTL_PREFIX@|$(nerdctl_host_prefix)|g" -e "s|@HUB_ROOT@|${hub}|g" "$1" > "$2"
 }
