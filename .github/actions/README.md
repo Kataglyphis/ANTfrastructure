@@ -246,9 +246,9 @@ named `Nightly verdict` with `if: always()` that needs the gate and every lane. 
 gate or a lane failed or was cancelled. A lane its own `if:` left out passes. A moved `develop`
 with no lane run is red. When `develop` did
 not move, it copies the earlier run's conclusion. Inputs: `needs` (required, the job's
-`toJSON(needs)`), `gate` (default `changed`, the gate's job id). The model it serves:
-[`docs/branch-and-release-strategy.md`](../../docs/branch-and-release-strategy.md#nightly); its
-cases: `linux/scripts/tests/test-nightly-verdict.sh`.
+`toJSON(needs)`), `gate` (default `changed`, the gate's job id).
+[Nightly](../../docs/branch-and-release-strategy.md#nightly) explains why `main` requires
+it, and `test-nightly-verdict.sh` under `linux/scripts/tests/` holds the cases.
 
 ### `upload-codeql-sarif`
 Probes for CodeQL SARIF results with a *step* and uploads them, instead of
