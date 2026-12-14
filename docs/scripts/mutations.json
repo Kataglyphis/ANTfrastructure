@@ -77405,6 +77405,22 @@
   "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
  },
  {
+  "id": "renovate.hub-clones-the-docs-submodule",
+  "target": ".github/renovate.json",
+  "find": "  \"cloneSubmodules\": true,\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-locks.sh",
+  "why": "lock maintenance cannot lock docs/uv.lock without the DocumANTation theme it reads by path"
+ },
+ {
+  "id": "renovate.submodule-lock-detector-matches-inside-only",
+  "target": "linux/scripts/tests/test-renovate-submodule-locks.sh",
+  "find": "case \"${src}/\" in \"${sub}/\"*)",
+  "replace": "case \"${src}/\" in \"${sub}\"*)",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-locks.sh",
+  "why": "a sibling path that only shares the submodule's prefix must not count"
+ },
+ {
   "id": "cross-build.cache-linker-takes-the-resolvers-pick",
   "target": "linux/scripts/01-core/cmake-cache-linker.sh",
   "find": "  _flag_disabled \"${USE_CCACHE:-true}\" && return 0\n",

@@ -2,9 +2,11 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "ANTfrastructure's own Renovate config. Everything that is not specific to THIS repo now lives in the shared preset at the repository root (default.json), so the consumers get the same rules by extending one line - most importantly the git-submodules manager, which Renovate disables by default and which is why this repo's own third_party/DocumANTation pin went unwatched.",
+    "cloneSubmodules: docs/pyproject.toml takes the Sphinx theme by path from third_party/DocumANTation, so lock maintenance cannot lock docs/uv.lock without the submodule. Here only, not in the shared preset: a consumer would clone its large submodules for nothing.",
     "Renovate resolves `github>Kataglyphis/ANTfrastructure` from the DEFAULT BRANCH even for this repository, so a default.json change is not exercised by the PR that makes it; it takes effect after merge."
   ],
   "extends": ["github>Kataglyphis/ANTfrastructure"],
+  "cloneSubmodules": true,
   "packageRules": [
     {
       "description": "The requirements files are generated from the cmake-format and dartdoc uv locks for existing consumers; update their PEP 621 projects and locks instead.",
