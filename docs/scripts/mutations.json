@@ -77551,7 +77551,7 @@
  {
   "id": "lib.onnx-wasm-launcher-env-in-this-shell",
   "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
-  "find": "compiler_cache_launcher_env\nif EM_COMPILER_WRAPPER",
+  "find": "compiler_cache_launcher_env 2>/dev/null || true\nif EM_COMPILER_WRAPPER",
   "replace": "if EM_COMPILER_WRAPPER",
   "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
   "why": "the server address set inside the launcher's command substitution never reaches the compiles"
