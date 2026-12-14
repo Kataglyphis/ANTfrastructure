@@ -38,7 +38,7 @@ cat > "${work}/bin/nerdctl" <<'EOF'
 printf 'nerdctl %s\n' "$*" >> "${FAKE_CALLS}"
 case "$*" in
   "ps -q") [ "${FAKE_PS_FAIL}" != 1 ] || exit 1; printf '%s' "${FAKE_CONTAINERS}" ;;
-  "inspect --format "*) printf '%s|%s\n|/etc/hosts\n' "${FAKE_MOUNT_NAME:-}" "${FAKE_MOUNT_SOURCE:-/srv/data}" ;;
+  "inspect --format "*) printf '%s|%s\n|/etc/hosts\n' "${FAKE_MOUNT_NAME}" "${FAKE_MOUNT_SOURCE}" ;;
   "volume ls -q") printf 'bb-build\nox-target\nheld-build\n' ;;
   "volume inspect --format {{.Mountpoint}} "*) printf '%s/%s' "${FAKE_VOLROOT}" "${*: -1}" ;;
   "images -q --filter dangling=true") printf 'aaa\n' ;;
@@ -73,7 +73,7 @@ fixture() {
 reclaim() {
   env PATH="${work}/bin:${PATH}" FAKE_CALLS="${calls}" FAKE_FREE_FILE="${work}/free" XDG_RUNTIME_DIR="${work}" \
     BUILDKIT_CACHE_DIR="${work}/cache" FAKE_VOLROOT="${vols}" CROSS_CONTEXT_ROOT="${work}/ctx" RUNTIME_CONTEXT_ROOT="${work}/none" \
-    "$@" bash "${box}/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS:-}
+    FAKE_MOUNT_NAME= FAKE_MOUNT_SOURCE=/srv/data "$@" bash "${box}/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS:-}
 }
 
 exists() { if [ -e "$1" ]; then echo yes; else echo no; fi; }
