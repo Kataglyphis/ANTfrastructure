@@ -21,6 +21,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The target Cargo receipts no longer depend on the image's environment
+
+- `target_cargo_pipeline_tests.py` runs its bash captures without `TARGET_ARCH`, `TARGETARCH`, `CC`, `CXX`, `CHILD_STATE` and `BINDING` from the caller. The receipts freeze `declare -p`, and the current family image exports `TARGET_ARCH`, so all 1728 receipts read `declare -x` and the suite failed unmutated, taking its 43 mutation entries with it.
+- Proven: the suite passes in the image with `TARGET_ARCH` exported and with it unset; all 43 `lib.target-cargo-*` entries bite.
+
 ## 2026-12-14 — The QNN cache mount is shared, and no call site names ccache
 
 - The five QNN-resolving RUNs of `Dockerfile.media` mount `qnn-sdk-<arch>` with `sharing=shared`. With `locked`, the amd64 chain's `onnxruntime-gpu` and `onnxruntime-genai-verify` steps waited 14 to 16 minutes each behind litert, tvm and the app wheelhouse, which hold the mount for their whole build, though QNN is off on amd64. `qnn_pinned_community_zip` now fetches into `qairt-<v>.zip.<pid>.part` and renames only a verified download onto the zip; a failed fetch leaves no file.
