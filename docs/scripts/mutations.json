@@ -76811,5 +76811,53 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-container-ci-windows-vulkan-loader.sh",
   "why": "the host installer imports the shared modules, so a sparse checkout without them fails before the download"
+ },
+ {
+  "id": "python.cross-apt-index-decides-the-update",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  if _python_cross_has_apt_index \"${target_arch}\"; then return 0; fi\n",
+  "replace": "  if [ -n \"${_target_url:-}\" ] || [ -f \"${_target_file}\" ]; then return 0; fi\n",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "a sources file that outlived a wiped lists dir leaves every target package unknown, the compiler stage's failure"
+ },
+ {
+  "id": "python.cross-apt-index-present-skips-update",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  if _python_cross_has_apt_index \"${target_arch}\"; then return 0; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "an update per target costs a full index fetch when the index is already there"
+ },
+ {
+  "id": "python.cross-apt-index-matches-the-target-arch",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "/*_binary-${1}_Packages*\"",
+  "replace": "/*_binary-*_Packages*\"",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "the host arch's index is no index for the target, so it must not skip the update"
+ },
+ {
+  "id": "cross-build.media-reset-keeps-gcc-hold",
+  "target": "linux/Dockerfile.media",
+  "find": " ! -name 000-cross-gcc-multiarch.pref -delete",
+  "replace": " -delete",
+  "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
+  "why": "the media reset dropped the hold, so libgfortran5 took the newer gcc build and broke Multi-Arch against the foreign libgcc"
+ },
+ {
+  "id": "cross-build.media-reset-drops-other-pins",
+  "target": "linux/Dockerfile.media",
+  "find": " ! -name 000-cross-gcc-multiarch.pref -delete",
+  "replace": " -name 000-cross-gcc-multiarch.pref -delete",
+  "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
+  "why": "inherited ROCm and LLVM pins cause the version conflicts the reset exists for"
+ },
+ {
+  "id": "wheels-source.torch-extracts-without-owners",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "tar --no-same-owner -xzf",
+  "replace": "tar -xzf",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "root in the rootless media build cannot chown to the torch tarball's uid 454766, so the fetch fails"
  }
 ]
