@@ -77899,5 +77899,85 @@
   "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "host.reclaim-build-trees-run-at-any-free-space",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      *\" ${step} \"*) say \"step ${step#reclaim_} (age-based: runs at any free space)\"; \"${step}\"; continue ;;",
+  "replace": "      __never__) ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a timer that waits for a full disk lets finished build trees fill it first"
+ },
+ {
+  "id": "host.reclaim-build-trees-age-the-whole-tree",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "find \"${tree}\" -newermt",
+  "replace": "find \"${tree}\" -maxdepth 0 -newermt",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a build writes deep inside its tree, so the top folder's own mtime calls a live tree stale"
+ },
+ {
+  "id": "host.reclaim-build-trees-keep-fresh",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      [ -z \"${newest}\" ] || continue",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a fresh tree can belong to a build that pauses between steps"
+ },
+ {
+  "id": "host.reclaim-build-trees-default-age-3-days",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "BUILD_TREE_AGE_DAYS=3",
+  "replace": "BUILD_TREE_AGE_DAYS=30",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a month of one-off build trees filled the disk before"
+ },
+ {
+  "id": "host.reclaim-build-trees-skip-mounted-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if volume_in_use \"${volume}\" \"${dir}\" \"${mounts}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a container that started after the busy check may be writing into the volume"
+ },
+ {
+  "id": "host.reclaim-build-trees-unreadable-mounts-keep",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if ! mounts=\"$(running_mounts)\"; then",
+  "replace": "  if ! mounts=\"$(running_mounts || true)\"; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "mounts that cannot be read may hide a container using the volume"
+ },
+ {
+  "id": "host.reclaim-build-trees-only-build-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "grep -e '-build$' || true",
+  "replace": "cat",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "other volumes hold caches and data that are not one tree per build"
+ },
+ {
+  "id": "host.reclaim-build-trees-named-volumes-replace-the-match",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ \"${#BUILD_VOLUMES[@]}\" -gt 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "--build-volume must limit the step to the volumes the caller names"
+ },
+ {
+  "id": "host.reclaim-build-trees-dry-run-removes-nothing",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      if [ \"${DRY}\" = 1 ]; then\n        say \"would remove stale build tree",
+  "replace": "      if false; then\n        say \"would remove stale build tree",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a dry run that deletes is the one outcome a preview must rule out"
+ },
+ {
+  "id": "host.reclaim-build-trees-age-must-be-positive",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  _disk_guard_positive_integer \"${BUILD_TREE_AGE_DAYS}\" || usage",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "an age of zero reclaims a tree a build is writing right now"
  }
 ]

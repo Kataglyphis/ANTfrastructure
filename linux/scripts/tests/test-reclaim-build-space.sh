@@ -36,8 +36,17 @@ EOF
 cat > "${work}/bin/nerdctl" <<'EOF'
 #!/usr/bin/env bash
 printf 'nerdctl %s\n' "$*" >> "${FAKE_CALLS}"
+# LATE values answer every ps after the busy check: a container that started in between.
+late=0
+[ "$(grep -c '^nerdctl ps -q$' "${FAKE_CALLS}")" -le 1 ] || late=1
 case "$*" in
-  "ps -q") [ "${FAKE_PS_FAIL}" != 1 ] || exit 1; printf '%s' "${FAKE_CONTAINERS}" ;;
+  "ps -q")
+    [ "${FAKE_PS_FAIL}" != 1 ] || exit 1
+    if [ "${late}" = 1 ]; then [ "${FAKE_PS_FAIL_LATE}" != 1 ] || exit 1; printf '%s' "${FAKE_CONTAINERS_LATE}"; fi
+    printf '%s' "${FAKE_CONTAINERS}" ;;
+  "inspect --format "*) printf 'held-build\t%s/held-build\n\t/etc/hosts\n' "${FAKE_VOLROOT}" ;;
+  "volume ls -q") printf 'bb-build\nox-target\nheld-build\n' ;;
+  "volume inspect --format {{.Mountpoint}} "*) printf '%s/%s' "${FAKE_VOLROOT}" "${*: -1}" ;;
   "images -q --filter dangling=true") printf 'aaa\n' ;;
   "volume ls -q --filter dangling=true") printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\n' ;;
   "volume inspect "*) case "${*: -1}" in llm_*) printf '{"com.docker.compose.project":"llm"}' ;; *) printf 'null' ;; esac ;;
@@ -47,20 +56,29 @@ exit 0
 EOF
 chmod +x "${box}/host-config/prune-safe.sh" "${work}/bin/"*
 
-# Fresh fixture: one old and one new handoff and cache export, the disk at <free> GB.
+vols="${work}/vols"
+
+# Fresh fixture: one old and one new handoff and cache export, build volumes with old, fresh and deep-fresh trees, the disk at <free> GB.
 fixture() {
-  rm -rf "${work}/cache" "${work}/ctx" "${calls}"
+  rm -rf "${work}/cache" "${work}/ctx" "${vols}" "${calls}"
   mkdir -p "${work}/ctx/old" "${work}/ctx/new" "${work}/cache/old-slug" "${work}/cache/new-slug"
   touch "${work}/cache/old-slug/blob" "${work}/cache/new-slug/blob"
   touch -d '2 days ago' "${work}/ctx/old"
   touch -d '20 days ago' "${work}/cache/old-slug/blob" "${work}/cache/old-slug"
+  mkdir -p "${vols}/bb-build/old-tree/sub" "${vols}/bb-build/new-tree" "${vols}/bb-build/deep-tree/a/b" \
+    "${vols}/ox-target/old-tree" "${vols}/held-build/old-tree"
+  touch "${vols}/bb-build/old-tree/sub/obj" "${vols}/bb-build/new-tree/obj" "${vols}/bb-build/deep-tree/a/b/fresh" \
+    "${vols}/ox-target/old-tree/obj" "${vols}/held-build/old-tree/obj"
+  touch -d '5 days ago' "${vols}/bb-build/old-tree/sub/obj" "${vols}/bb-build/old-tree/sub" "${vols}/bb-build/old-tree" \
+    "${vols}/bb-build/deep-tree/a/b" "${vols}/bb-build/deep-tree/a" "${vols}/bb-build/deep-tree" \
+    "${vols}/ox-target/old-tree/obj" "${vols}/ox-target/old-tree" "${vols}/held-build/old-tree/obj" "${vols}/held-build/old-tree"
   : > "${calls}"
   printf '%s' "$1" > "${work}/free"
 }
 
 reclaim() {
   env PATH="${work}/bin:${PATH}" FAKE_CALLS="${calls}" FAKE_FREE_FILE="${work}/free" XDG_RUNTIME_DIR="${work}" \
-    BUILDKIT_CACHE_DIR="${work}/cache" CROSS_CONTEXT_ROOT="${work}/ctx" RUNTIME_CONTEXT_ROOT="${work}/none" \
+    BUILDKIT_CACHE_DIR="${work}/cache" FAKE_VOLROOT="${vols}" CROSS_CONTEXT_ROOT="${work}/ctx" RUNTIME_CONTEXT_ROOT="${work}/none" \
     "$@" bash "${box}/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS:-}
 }
 
@@ -80,6 +98,7 @@ t_assert_eq 0 "${rc}" "a skip is not a failure"
 t_assert_contains "${out}" "SKIPPED: a build or container is running"
 t_assert_eq 0 "$(grep -c -v -e '^nerdctl ps -q$' "${calls}" || true)" "no store was touched"
 t_assert_eq yes "$(exists "${work}/ctx/old")" "the old handoff stays"
+t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "the old build tree stays"
 
 t_case "a running container skips everything"
 run_reclaim 10 FAKE_CONTAINERS=c1
@@ -98,10 +117,47 @@ t_case "the caller's own chain is not a build in its way"
 run_reclaim 500 FAKE_BUSY_PID=$$
 t_assert_contains "${out}" "floor met; stopping before handoffs"
 
-t_case "a met floor touches nothing"
-fixture 500
-reclaim > /dev/null
-t_assert_eq 1 "$(wc -l < "${calls}")" "only the container check ran"
+t_case "a met floor touches nothing but stale build trees"
+run_reclaim 500
+t_assert_eq 0 "${rc}" "exit status"
+t_assert_contains "${out}" "step stale_build_trees (age-based: runs at any free space)"
+t_assert_contains "${out}" "floor met; stopping before handoffs"
+t_assert_eq no "$(exists "${vols}/bb-build/old-tree")" "a stale build tree goes at any free space"
+t_assert_eq 0 "$(grep -c -v -E '^nerdctl (ps -q|volume ls -q|volume inspect --format \{\{\.Mountpoint\}\} .*)$' "${calls}" || true)" \
+  "no floor-driven step ran"
+t_assert_eq yes "$(exists "${work}/ctx/old")" "the old handoff stays"
+
+t_case "a stale build tree goes; a fresh one, a deep fresh file and other volumes keep theirs"
+run_reclaim 500
+t_assert_eq no "$(exists "${vols}/bb-build/old-tree")" "the old tree goes"
+t_assert_contains "${out}" "removing stale build tree ("
+t_assert_contains "${out}" "unwritten for 3+ days): bb-build:old-tree"
+t_assert_eq yes "$(exists "${vols}/bb-build/new-tree")" "a fresh tree stays"
+t_assert_eq yes "$(exists "${vols}/bb-build/deep-tree/a/b/fresh")" "one fresh file deep inside keeps the tree"
+t_assert_eq yes "$(exists "${vols}/ox-target/old-tree")" "a volume not named *-build is not a build volume"
+t_assert_eq no "$(exists "${vols}/held-build/old-tree")" "an idle *-build volume is one"
+
+t_case "--build-tree-age-days moves the limit"
+RECLAIM_ARGS=--build-tree-age-days=10 run_reclaim 500
+t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "five days is fresh under a ten-day limit"
+
+t_case "--build-volume names the volumes, replacing the *-build match"
+RECLAIM_ARGS="--build-volume=ox-target --build-volume=held-build" run_reclaim 500
+t_assert_eq no "$(exists "${vols}/ox-target/old-tree")" "a named volume is reclaimed"
+t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "an unnamed one is left"
+t_assert_no_grep "${calls}" '^nerdctl volume ls -q$'
+
+t_case "a volume a running container mounts keeps its trees"
+run_reclaim 500 FAKE_CONTAINERS_LATE=c9
+t_assert_contains "${out}" "keeping volume held-build: a running container mounts it"
+t_assert_eq yes "$(exists "${vols}/held-build/old-tree")" "the mounted volume's old tree stays"
+t_assert_eq no "$(exists "${vols}/bb-build/old-tree")" "an unmounted volume is still reclaimed"
+
+t_case "mounts that cannot be read keep every build tree"
+run_reclaim 500 FAKE_PS_FAIL_LATE=1
+t_assert_eq 0 "${rc}" "exit status"
+t_assert_contains "${out}" "keeping every build tree"
+t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "the old tree stays"
 
 t_case "below the floor every step runs and only the allowed items go"
 run_reclaim 10 FAKE_PUBLISHED=sha256:pub
@@ -142,6 +198,8 @@ t_assert_eq yes "$(exists "${work}/cache/old-slug")" "the old export stays"
 t_assert_no_grep "${calls}" -e '^nerdctl (rmi|volume rm|image prune)'
 t_assert_grep "${calls}" '^prune-safe keep= dup= dry=1$'
 t_assert_contains "${out}" "would run: nerdctl rmi ghcr.io/o/p:latest"
+t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "the old build tree stays"
+t_assert_contains "${out}" "would remove stale build tree ("
 
 t_case "--always runs every step with room to spare"
 fixture 500
@@ -153,6 +211,11 @@ fixture 10
 rc=0; RECLAIM_ARGS=--min-free-gb=abc reclaim > /dev/null 2>&1 || rc=$?
 t_assert_eq 2 "${rc}" "exit status"
 t_assert_eq 0 "$(wc -l < "${calls}")" "nothing ran"
+for bad in --build-tree-age-days=0 --build-volume=; do
+  rc=0; RECLAIM_ARGS="${bad}" reclaim > /dev/null 2>&1 || rc=$?
+  t_assert_eq 2 "${rc}" "${bad} is refused"
+done
+t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "no build tree went"
 
 t_case "the installed unit runs this checkout's script"
 unit="$(bash -c 'source "$1/linux/host-config/prefix-common.sh"; render_host_config "$1/linux/host-config/reclaim-build-space.service" /dev/stdout' _ "${repo}")"

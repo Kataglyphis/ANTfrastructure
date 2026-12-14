@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The build-space reclaim removes stale build trees from `-build` volumes
+
+- Finished one-off build trees in the C++ consumers' `/build` volume had filled a host's disk, and no step reached them: the `volumes` step removes only a whole unused volume, and only below the floor.
+- `reclaim-build-space.sh` runs a new first step, `stale_build_trees`, at any free space. In every named volume whose name ends in `-build` (or each `--build-volume=NAME`), it removes a top-level entry when nothing anywhere under it was written for `--build-tree-age-days` (default 3), and logs each removal with its size. A volume a running container mounts keeps its trees, and every tree stays when the mounts cannot be read. `--dry-run` prints `would remove`. The floor-driven steps are unchanged.
+- Proven: new cases in `test-reclaim-build-space.sh` (old, fresh and deep-fresh trees, a mounted volume, unreadable mounts, a non-`-build` volume, `--build-volume`, the age flag, dry run, a met floor); 10 new mutants bite (`host.reclaim-build-trees-*`).
+- Not proven: a run against a real nerdctl store; this change enables no timer.
+
 ## 2026-12-14 — The nightly gate: cheap gates on develop, a nightly round when develop moved, `Nightly verdict` for `main`
 
 - New reusable `nightly-gate.yml` and `linux/scripts/nightly-changed.sh`. The gate lists the caller's earlier completed runs on `develop` through the Actions API, leaves out this run and cancelled runs, and outputs `run`, `previous-sha` and `previous-conclusion`. `run` is `true` with no earlier run, with `force`, off `develop`, or when the newest earlier run graded another commit. A failed read fails the job.
