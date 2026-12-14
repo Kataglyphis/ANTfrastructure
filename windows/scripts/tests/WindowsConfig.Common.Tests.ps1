@@ -94,6 +94,34 @@ Describe 'WindowsConfig.Common' {
         }
       }
     }
+    It 'falls back to the repo root when no workspace variable is named, never the whole environment' {
+      Invoke-InTestDir -Files @{ 'unnamed.psd1' = "@{ Build = @{ LogDir = 'logs' }; Marker = 'unnamed' }" } -Body { param($dir)
+        Invoke-WithEnv @{ BUILD_WINDOWS_CONFIG = $null; WORKSPACE_ROOT_ENV = $null; ANT_CFG_ROOT_STRAY = 'C:\stray' } {
+          $path = Join-Path $dir 'unnamed.psd1'
+          Assert-WorkspaceConfig -DefaultConfigPath $path -ExpectedConfigPath $path -Marker 'unnamed' -WorkspaceRoot 'C:\fallback'
+        }
+      }
+    }
+  }
+
+  Context 'Assert-ConfigKeySet' {
+    It 'accepts known keys case-insensitively and an absent table' {
+      { Assert-ConfigKeySet -Config @{ Preset = 'x'; buildDIR = 'b' } -Allowed @('Preset', 'BuildDir') -Path 'Build' -Source 'c.psd1' -Owner 'Driver.ps1' } |
+        Should -Not -Throw
+      { Assert-ConfigKeySet -Config $null -Allowed @() -Source 'c.psd1' -Owner 'Driver.ps1' } | Should -Not -Throw
+    }
+
+    It 'names the full path of an unknown key, or the bare key at the top level' {
+      { Assert-ConfigKeySet -Config @{ Prest = 'x' } -Allowed @('Preset') -Path 'Build.Configurations.rel' -Source 'c.psd1' -Owner 'Driver.ps1' } |
+        Should -Throw -ExpectedMessage "c.psd1 sets 'Build.Configurations.rel.Prest', which is not a setting of Driver.ps1"
+      { Assert-ConfigKeySet -Config @{ Hooks = @{}; Stray = 1 } -Allowed @('Hooks') -Source 'c.psd1' -Owner 'Driver.ps1' } |
+        Should -Throw -ExpectedMessage "c.psd1 sets 'Stray', which is not a setting of Driver.ps1"
+    }
+
+    It 'refuses a value that is no table' {
+      { Assert-ConfigKeySet -Config @('a') -Allowed @('a') -Path 'Bundle' -Source 'c.psd1' -Owner 'Driver.ps1' } |
+        Should -Throw -ExpectedMessage "c.psd1 sets 'Bundle' to a value Driver.ps1 cannot read as a table"
+    }
   }
 
   Context 'Get-SelectedConfigurations' {
