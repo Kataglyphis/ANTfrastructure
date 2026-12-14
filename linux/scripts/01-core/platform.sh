@@ -201,6 +201,17 @@ openblas_select_openmp() {
   }
 }
 
+# <wheel dir>...: the chain's +openblas torch is never auditwheel-repaired, so any image that loads it needs the OpenMP OpenBLAS selected.
+openblas_torch_runtime_install() {
+  local dir found=0
+  for dir in "$@"; do
+    compgen -G "${dir}/torch-*+openblas-*.whl" >/dev/null && found=1
+  done
+  [ "${found}" -eq 1 ] || return 0
+  apt-get install -y --no-install-recommends libopenblas0-openmp || return 1
+  openblas_select_openmp || { echo "ERROR: the +openblas torch would load the pthread OpenBLAS" >&2; return 1; }
+}
+
 # readelf "Machine:" substring per arch; unlike gcc -dumpmachine it tells a native compiler from a cross one.
 arch_elf_machine_grep_for() {
   case "$(arch_normalize "$1")" in
