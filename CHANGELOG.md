@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The hub's sccache build becomes v0.21.0 with -iwithsysroot
+
+- mozilla's v0.21.0 marks every emcc compile non-cacheable: its clang parser does not know `-iwithsysroot`, which emcc passes behind `-Xclang`. `shared/upstream/sccache/patches/` now holds a one-line fix (a `take_arg!` preprocessor path argument plus a parser test), also proposed upstream.
+- `SCCACHE_SOURCE_REV` moves to the `v0.21.0` tag's commit and `SCCACHE_BUILD_ID` to `0.21.0-3d067ce-iwithsysroot`. The #2809 ptxas patch left `patches/`; mozilla ships it since 0.20, and it no longer applies.
+- New suite `test-sccache-hub-build.sh` and three mutants: the id names the rev, each patch is a `git am` patch, and the flag reaches the cache key.
+- Proven: the patched build compiles with `build-sccache.sh` here, and emsdk 4.0.23's emcc through it gave a byte-identical object, a hit on the second compile and a CMake configure with no non-cacheable call. Not proven: the published release, and a real ORT web build through it. The images still install mozilla's release until `sccache-release.yml` has run and `versions.env` points at it.
+
 ## 2026-12-14 — Renovate clones the hub's docs submodule
 
 - Lock maintenance #733 failed its artifact update: `docs/uv.lock` takes the Sphinx theme by path from `third_party/DocumANTation`, which Renovate did not clone.

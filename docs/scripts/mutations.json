@@ -77483,5 +77483,29 @@
   "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "sccache.hub-build-id-names-the-rev",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a release named for one rev but built from another hides which sccache the images run"
+ },
+ {
+  "id": "sccache.hub-iwithsysroot-in-the-key",
+  "target": "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch",
+  "find": "take_arg!(\"-iwithsysroot\", PathBuf, CanBeSeparated, PreprocessorArgumentPath),",
+  "replace": "take_arg!(\"-iwithsysroot\", PathBuf, CanBeSeparated, PassThrough),",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "an include path outside the preprocessor arguments would hand an emcc build another sysroot's object"
+ },
+ {
+  "id": "sccache.hub-patches-are-git-am",
+  "target": "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch",
+  "find": "From 1d21bf3fda8529bf484f745abc43ee0e8d8a9b3c Mon Sep 17 00:00:00 2001\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "build-sccache.sh applies patches with git am, which refuses a plain diff"
  }
 ]

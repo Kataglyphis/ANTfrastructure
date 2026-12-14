@@ -2090,6 +2090,9 @@ its own dir `/var/cache/ccache/onnxruntime-web`; `40-build-wasm.sh` restores tha
 (`sccache_s3_fetch`) and stores it back when the build added objects (`sccache_s3_store`), both
 SigV4 requests from the standard library with the RUN's secret. One archive per ORT version, a few
 hundred MB; the log lines are `ccache-s3| restored …`, `ccache-s3| stored …`, `ccache-stats| …`.
+The hub's sccache build adds `-iwithsysroot` to that parser
+([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)). Once the images install it,
+emcc goes through sccache and this archive goes away.
 
 **A failed write is re-put from the disk level** (2026-10-29). sccache does not retry a level-1
 write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close failed Unexpected
