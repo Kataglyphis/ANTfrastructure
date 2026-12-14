@@ -13,11 +13,8 @@ ci_fake_engine "${w}"
 printf 'SCCACHE_BUCKET=test-bucket\nAWS_ACCESS_KEY_ID=dummy\n' > "${w}/sccache-s3.env"
 chmod 600 "${w}/sccache-s3.env"
 
-# _run [runner options...]: one runner call over the fake engine, its stderr in ${w}/err; the host's opt-out stays out.
-_run() {
-  rm -f "${w}/run.args"
-  env -u KATAGLYPHIS_SCCACHE_S3 bash "${RUNNER}" "${w}/repo" --engine "${w}/bin/nerdctl" --image example/ci:latest "$@" -- true 2>"${w}/err"
-}
+# _run [runner options...]: one runner call on ${w}/repo over the fake engine, its stderr in ${w}/err.
+_run() { ci_fake_run "${w}" "${w}/repo" "$@"; }
 
 t_case "a mode-600 key file is mounted read-only where the image's compile launcher looks"
 _run --secret-file "${w}/sccache-s3.env"

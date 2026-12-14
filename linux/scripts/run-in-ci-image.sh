@@ -84,8 +84,8 @@ done
 
 [ "${#CMD[@]}" -gt 0 ] || die "no command given; everything after -- is the command"
 [ -z "${SECRET_FILE}" ] || [ "${NO_S3_LEVEL}" -eq 0 ] || die "--secret-file and --no-s3-level contradict each other; pass one"
-# has_env <NAME>: 0 when the caller passed NAME with --env, whose value then wins over a default.
-has_env() { [[ " ${ENVS[*]%%=*} " == *" $1 "* ]]; }
+# has_env <NAME>: 0 when the caller passed NAME with --env, whose value then wins over a default; 1 is an answer, not a failure.
+has_env() { [[ " ${ENVS[*]%%=*} " == *" $1 "* ]] || return 1; }
 # The consumers' build scripts refuse a host run and look for this to know they are in the container.
 has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)
 [ -z "${MEMORY}" ] || [[ "${MEMORY}" =~ ^[1-9][0-9]*[kmgKMG]?$ ]] || die "--memory needs a size like 12g, got \"${MEMORY}\""

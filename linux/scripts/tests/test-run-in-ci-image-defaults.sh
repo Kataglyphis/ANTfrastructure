@@ -4,7 +4,6 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 source "${TESTS_DIR}/run-in-ci-image-fixture.sh"
-RUNNER="${TESTS_DIR}/../run-in-ci-image.sh"
 
 w="$(mktemp -d)"
 trap 'rm -rf "${w}"' EXIT
@@ -14,12 +13,7 @@ mkdir -p "${w}/My Repo"
 : > "${w}/My Repo/.keep"
 
 # _run <repo> [runner options...]: one runner call over the fake engine, its stderr in ${w}/err.
-_run() {
-  local repo="$1"
-  shift
-  rm -f "${w}/run.args"
-  env -u KATAGLYPHIS_SCCACHE_S3 bash "${RUNNER}" "${repo}" --engine "${w}/bin/nerdctl" --image example/ci:latest "$@" -- true 2>"${w}/err"
-}
+_run() { ci_fake_run "${w}" "$@"; }
 
 t_case "with no volume at the sccache directory the run mounts <repo>-sccache there and says so"
 _run "${w}/repo"
