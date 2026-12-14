@@ -282,7 +282,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       ([linux-accelerator-images.md](docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin)):
       1. OpenVINO `OPENVINO_VERSION` 2026.5.0 at `OPENVINO_COMMIT`, from source into `/opt/openvino` in a
          new `openvino` media stage, with system TBB and every CMake download off; `000-openvino.conf`.
-      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.8.1 (`38-build-openvino-plugin-ep.sh`) over the
+      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.9.0 (`38-build-openvino-plugin-ep.sh`) over the
          chain CPU prefix, in its own stage, with seeded GSL, nlohmann_json and googletest, G2, the
          census contract, the verify stage and `accel_openvino_plugin_verdict`; `ORT_OPENVINO_EP_ROOT`.
       3. FFmpeg's `--enable-libopenvino` against `/opt/openvino` only, fatal on amd64.
