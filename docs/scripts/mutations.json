@@ -37755,7 +37755,7 @@
  {
   "id": "disk-guard.runtime-start-counts-the-lane-once",
   "target": "linux/scripts/01-core/chain-storage.sh",
-  "find": "    [ \"${FROM_STAGE}\" != runtime ] || combined=\"${rt_lane_gb}\"\n",
+  "find": "  if [ \"${FROM_STAGE}\" = runtime ]; then printf '%s' \"$(_chain_runtime_lane_need_gb)\"; return 0; fi\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
   "why": "a --from-stage runtime run warned of 535 GB for a 415 GB lane"
@@ -76539,6 +76539,158 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-cross-apt.sh",
   "why": "an apt update on every pin costs a full index fetch per target install"
+ },
+ {
+  "id": "host.reclaim-skips-while-a-build-runs",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "busy=\"$(_disk_guard_busy_builds)\"",
+  "replace": "busy=\"\"",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a reclaim under a running build deletes layers and images the build is using"
+ },
+ {
+  "id": "host.reclaim-stops-at-the-floor",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if floor_met; then say \"floor met; stopping before ${step#reclaim_}\"; break; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "past the floor every later step costs a cold cache for no reason"
+ },
+ {
+  "id": "host.reclaim-still-below-fails-loudly",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    return 3",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a timer that cannot reach the floor must show as failed, not green"
+ },
+ {
+  "id": "host.reclaim-dry-run-acts-not",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ \"${DRY}\" = 1 ]; then\n    say \"would run: $*\"",
+  "replace": "  if false; then\n    say \"would run: $*\"",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a dry run that deletes is the one outcome a preview must rule out"
+ },
+ {
+  "id": "host.reclaim-keeps-fresh-handoffs",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": " -mmin +\"${HANDOFF_AGE_MIN}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a fresh handoff can belong to a chain that just started"
+ },
+ {
+  "id": "host.reclaim-dangling-images-only",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  nerdctl image prune -f",
+  "replace": "  nerdctl image prune -a -f",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "-a removes every unused tagged image, the chain's unpublished stage images included"
+ },
+ {
+  "id": "host.reclaim-keeps-compile-cache-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "*sccache*|*ccache*|*cargo*|*uv-cache*|*-uv) return 0 ;;",
+  "replace": "__never__) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the compile caches are the promise this tool must keep; losing them costs hours of cold builds"
+ },
+ {
+  "id": "host.reclaim-keeps-compose-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "*com.docker.compose.project*) return 0 ;;",
+  "replace": "__never__) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a compose volume holds a stack's data, such as models and chats, which no build regenerates"
+ },
+ {
+  "id": "host.reclaim-layer-prune-keeps-120",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "PRUNE_KEEP_GB=120 PRUNE_DUP_CACHEMOUNTS=0",
+  "replace": "PRUNE_KEEP_GB=0 PRUNE_DUP_CACHEMOUNTS=0",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a zero keep empties the layer cache, and the next chain rebuilds every stage"
+ },
+ {
+  "id": "host.reclaim-removes-only-published-images",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if ! registry_has \"${repo}\" \"${digest}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "an image ghcr does not serve, such as a --no-push chain's output, cannot be pulled back"
+ },
+ {
+  "id": "host.reclaim-images-from-ghcr-only",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "$1 ~ /^ghcr\\.io\\// && ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the registry check only knows ghcr.io, so another registry's image must never be a candidate"
+ },
+ {
+  "id": "host.reclaim-keeps-recent-exports",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if [ -n \"$(find \"${dir}\" -newermt \"${EXPORT_AGE_DAYS} days ago\" -print -quit 2>/dev/null)\" ]; then continue; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a recently written export is the warm cache of the next chain"
+ },
+ {
+  "id": "disk-guard.busy-builds-spare-the-caller",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    case \"${ancestors}\" in *\" ${line%% *} \"*) continue ;; esac",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "without it the chain's own preflight would always see itself and never reclaim"
+ },
+ {
+  "id": "disk-guard.busy-builds-unknown-containers-are-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "printf 'containers: nerdctl ps failed\\n'; return 0;",
+  "replace": "return 0;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "an unanswered container check would let a reclaim pull images out from under a running container"
+ },
+ {
+  "id": "disk-guard.busy-builds-unknown-processes-are-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${rc}\" -gt 1 ]; then printf 'processes: pgrep failed (%s)\\n' \"${rc}\"; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a failed pgrep reads as no build, the outcome a reclaim must never assume"
+ },
+ {
+  "id": "disk-guard.preflight-reclaims-when-short",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  if [ \"${free_gb}\" -lt \"${combined}\" ] && _chain_preflight_reclaim \"${free_gb}\" \"${combined}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a chain short of disk stops instead of freeing what it may"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-honours-forced-low-disk",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": " || [ \"${FORCE_LOW_DISK:-0}\" = 1 ]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "FORCE_LOW_DISK means continue on the warm caches, which a reclaim would cool"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-dry-run",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  if is_dry_run; then\n    log \"  [DRY RUN] would run reclaim-build-space.sh",
+  "replace": "  if false; then\n    log \"  [DRY RUN] would run reclaim-build-space.sh",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a dry-run chain must not delete anything"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-failure-warns",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "    warn \"reclaim-build-space.sh failed (rc=${rc}); the preflight judges the disk as it is\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a broken reclaim must be visible, not swallowed by the preflight that follows"
  },
  {
   "id": "lib.lavapipe-loader-only-skips-mesa",

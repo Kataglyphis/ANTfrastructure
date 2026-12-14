@@ -5,6 +5,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIVE_TOML="${HOME}/.config/buildkit/buildkitd.toml"
 LIVE_DROPIN="${HOME}/.config/systemd/user/buildkit.service.d/override.conf"
+LIVE_UNITS="${HOME}/.config/systemd/user"
 
 err() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -20,7 +21,10 @@ _render_dir="$(mktemp -d)"
 trap 'rm -rf "${_render_dir}"' EXIT
 
 _changed=0
-for pair in "buildkitd.toml:${LIVE_TOML}" "buildkit.service-override.conf:${LIVE_DROPIN}"; do
+_reclaim_changed=0
+for pair in "buildkitd.toml:${LIVE_TOML}" "buildkit.service-override.conf:${LIVE_DROPIN}" \
+            "reclaim-build-space.service:${LIVE_UNITS}/reclaim-build-space.service" \
+            "reclaim-build-space.timer:${LIVE_UNITS}/reclaim-build-space.timer"; do
   src="${HERE}/${pair%%:*}"; dst="${pair#*:}"
   render_host_config "${src}" "${_render_dir}/${pair%%:*}"
   src="${_render_dir}/${pair%%:*}"
@@ -28,7 +32,7 @@ for pair in "buildkitd.toml:${LIVE_TOML}" "buildkit.service-override.conf:${LIVE
     echo "in sync: ${dst}"
     continue
   fi
-  _changed=1
+  case "${pair}" in reclaim-*) _reclaim_changed=1 ;; *) _changed=1 ;; esac
   if [ "${1:-}" != "--force" ]; then
     printf 'Install %s -> %s ? [y/N] ' "${src##*/}" "${dst}"
     read -r _ans; [ "${_ans}" = "y" ] || { echo "skipped ${dst}"; continue; }
@@ -46,4 +50,13 @@ Config installed. To activate (operator step, NOT run by this script):
   systemctl --user restart buildkit.service
   # then verify:  bash linux/host-config/verify-host-config.sh
 EOF
+fi
+
+if [ "${_reclaim_changed}" = "1" ]; then
+  cat <<'UNITS'
+
+Reclaim timer installed. To activate (no build is affected; the unit skips while one runs):
+  systemctl --user daemon-reload
+  systemctl --user enable --now reclaim-build-space.timer
+UNITS
 fi

@@ -96,9 +96,12 @@ classify_path() {
   printf 'unknown\tlook, then decide\n'
 }
 
-# A chain is a user unit named kataglyphis-*; without systemd there is no chain.
-chain_running() {
-  systemctl --user list-units --state=running --no-legend 'kataglyphis-*' 2>/dev/null | awk '/kataglyphis-/ { found = 1 } END { exit !found }'
+# The shared check sees a chain by its processes, whatever unit or shell started it.
+build_running() {
+  # shellcheck source=../scripts/01-core/disk-guard.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../scripts/01-core/disk-guard.sh"
+  if [ -n "$(_disk_guard_busy_builds)" ]; then return 0; fi
+  return 1
 }
 
 # Turns KiB into a short size with K, M, G or T.
@@ -118,7 +121,7 @@ scan_roots() {
 report() {
   local kib path kind hint
   echo "Free space on /: $(df -h / | awk 'NR == 2 { print $4 " free, " $5 " used" }')"
-  if chain_running; then echo "Chain running: yes"; else echo "Chain running: no"; fi
+  if build_running; then echo "Build running: yes"; else echo "Build running: no"; fi
   echo "Roots: ${ROOTS[*]}, depth ${DEPTH}"
   while IFS=$'\t' read -r kib path; do
     IFS=$'\t' read -r kind hint < <(classify_path "${path}")
