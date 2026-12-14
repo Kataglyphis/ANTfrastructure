@@ -4,6 +4,7 @@ name: LLM stack · serving
 
 on:
   push:
+    branches: [develop, main]
     paths:
       - "linux/llm-stack/**"
       - ".github/workflows/llm-stack-serving.yml"

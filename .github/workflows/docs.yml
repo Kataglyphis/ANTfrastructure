@@ -5,12 +5,14 @@ name: Docs · build + publish
 permissions:
   contents: read
 
+# develop builds and publishes the site in nightly.yml: docs/branch-and-release-strategy.md#nightly
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
+  workflow_call:
 
 # No workflow-level concurrency: cancelling a run would cancel a publish half-way. build-docs.yml groups its jobs itself.
 jobs:
@@ -33,8 +35,10 @@ jobs:
           name: ty-docs-conf-report
           path: logs/code-quality/ty-docs-conf-gate.txt
           if-no-files-found: error
+  # The site build pulls the family image; a pull request keeps only the type check.
   docs:
     needs: docs-types
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/build-docs.yml
     with:
       command: bash linux/scripts/build-docs.sh
@@ -42,6 +46,8 @@ jobs:
       hub-path: .
       # Non-recursive, as DocumANTation references this repo; an expression, since actionlint reads a bare 'true' as a bool.
       submodules: ${{ 'true' }}
+      # Without develop pushes, the nightly run is what publishes develop's site.
+      publish-on-schedule: true
     secrets:
       FTP_SERVER: ${{ secrets.SERVER }}
       FTP_USERNAME: ${{ secrets.USERNAME }}

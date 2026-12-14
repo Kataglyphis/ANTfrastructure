@@ -5,12 +5,14 @@ name: Linux x64 · preflight + mutation gate
 permissions:
   contents: read
 
+# develop runs the heavy jobs in nightly.yml: docs/branch-and-release-strategy.md#nightly
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
+  workflow_call:
 
 # Preserve active develop proofs while newer pending pushes replace older pending pushes.
 concurrency:
@@ -21,6 +23,8 @@ jobs:
 
   # No-build gate for failure classes that otherwise surface hours into a build; the local pre-commit twin is opt-in.
   preflight:
+    # The nightly run grades it; a pull request keeps only the cheap gates.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
@@ -78,6 +82,8 @@ jobs:
 
   # The mutations slug (docs/scripts/verify_mutations.py) in nine shards. See docs/mutation-gate.md#the-mutation-gate-in-ci-sharded
   mutations:
+    # The nightly run grades it; a pull request keeps only the cheap gates.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
