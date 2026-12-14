@@ -557,10 +557,8 @@ function Get-IreePythonCmakeArgs {
 
 Write-Host "=== IREE source build ($IreeVersion, Ninja+clang-cl) ==="
 
-# A git clone, as the tarball lacks the submodules; not Invoke-GitClone, whose -Recursive has no --shallow-submodules.
-Reset-SourceBuildDirectory -Path $SourceDir
-$env:GIT_TERMINAL_PROMPT = '0'
-[void](Invoke-ShieldedNative -Label "IREE clone $IreeVersion" -CommandLine "git clone --depth 1 --branch $IreeVersion --shallow-submodules --recurse-submodules --jobs 4 https://github.com/iree-org/iree.git `"$SourceDir`"")
+# Top level only, as IREE documents: torch-mlir's nested LLVM costs 2.9 GB of the 20 GB scratch; see docs/windows-build-resources.md.
+[void](Invoke-GitClone -RepoUrl 'https://github.com/iree-org/iree.git' -Tag $IreeVersion -SourceDir $SourceDir -TopLevelSubmodules)
 if (-not (Test-Path (Join-Path $SourceDir 'third_party\llvm-project\llvm\CMakeLists.txt'))) {
     throw 'IREE submodules incomplete: third_party/llvm-project missing after clone'
 }

@@ -6,8 +6,8 @@
 .SYNOPSIS
     rocm image: the chain ORT carries the WebGPU static plugin exactly when the spike ran, in the base python and the app venv.
 .DESCRIPTION
-    GPU-less: providers, a WebGPU session and a GenAI model that may fail only for want of an adapter, DXC bytes and loads.
-    NOT covered: a WebGPU kernel running. Built by Build-OnnxFromSource.ps1; docs/windows-rocm.md § ONNX Runtime WebGPU EP.
+    GPU-less: the plugin's registration, a WebGPU session and a GenAI model that may fail only for want of an adapter or
+    device, DXC bytes and loads. NOT covered: a WebGPU kernel running, or a device the plugin should list but does not. Built by Build-OnnxFromSource.ps1; docs/windows-rocm.md § ONNX Runtime WebGPU EP.
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -56,15 +56,16 @@ function Get-OrtWebGpuMarkerFinding {
     }
 }
 
-# A session outcome a GPU-less container may show: WebGPU in use, or ORT's no-adapter error (webgpu_context.cc).
+# GPU-less outcomes: ORT's no-adapter error, or with no device the plugin's and GenAI's; see docs/windows-rocm.md.
 function Test-OrtWebGpuOutcome {
-    param([AllowEmptyString()][string]$Outcome)
+    param([AllowEmptyString()][string]$Outcome, [switch]$Deviceless)
+    if ($Deviceless -and ($Outcome -ceq 'no WebGPU device' -or $Outcome.Contains('WebGPU execution provider is not supported in this build'))) { return $true }
     return ($Outcome -in @('webgpu', 'created')) -or $Outcome.Contains('Failed to get a WebGPU adapter')
 }
 
 # InferenceSession falls back to CPU and only prints the EP error, so the probe captures stdout around it.
 function Get-OrtWebGpuProbeSource {
-    return @'
+    return (Get-OrtPluginRegistrationPython) + "`n" + @'
 import contextlib, ctypes, hashlib, io, json, os, re, sys, tempfile
 IDENTITY = bytes.fromhex("08083a370a100a017812017922084964656e746974791201675a0f0a0178120a0a08080112040a020801620f0a0179120a0a08080112040a0208014202100d")
 sink = io.StringIO()
@@ -77,13 +78,20 @@ try:
 except Exception as exc:
     r["error"] = "%s: %s" % (type(exc).__name__, exc)
 r["dlls"] = {}
-if "providers" in r and sys.argv[1:] == ["webgpu"] and "WebGpuExecutionProvider" in r["providers"]:
+if "providers" in r and sys.argv[1:] == ["webgpu"]:
     printed = io.StringIO()
     try:
-        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(sink):
-            used = ort.InferenceSession(IDENTITY, providers=["WebGpuExecutionProvider"]).get_providers()
-        m = re.search(r"(?m)^EP Error (.+?) when using", printed.getvalue(), re.S)
-        r["session"] = "webgpu" if "WebGpuExecutionProvider" in used else "fell back to %s: %s" % (used, m.group(1).strip() if m else printed.getvalue()[-400:])
+        devices = [d for d in ort.get_ep_devices() if d.ep_name == "WebGpuExecutionProvider"]
+        r["devices"] = len(devices)
+        if devices:
+            so = ort.SessionOptions()
+            so.add_provider_for_devices(devices[:1], {})
+            with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(sink):
+                used = ort.InferenceSession(IDENTITY, sess_options=so).get_providers()
+            m = re.search(r"(?m)^EP Error (.+?) when using", printed.getvalue(), re.S)
+            r["session"] = "webgpu" if "WebGpuExecutionProvider" in used else "fell back to %s: %s" % (used, m.group(1).strip() if m else printed.getvalue()[-400:])
+        else:
+            r["session"] = "no WebGPU device"
     except Exception as exc:
         r["session"] = "%s: %s" % (type(exc).__name__, exc)
     try:
@@ -120,6 +128,11 @@ if "capi" in r:
             except OSError:
                 entry = False
             r["dlls"][name] = {"sha256": digest, "entry": entry}
+if "providers" in r:
+    try:
+        r["registered"] = ort_plugin_registered("WebGpuExecutionProvider")
+    except Exception as exc:
+        r["registered"] = "%s: %s" % (type(exc).__name__, exc)
 r["stderr"] = sink.getvalue()[-1500:]
 print(json.dumps(r))
 '@
@@ -150,13 +163,13 @@ function Get-OrtWebGpuDxcFinding {
 }
 
 function Get-OrtWebGpuGenaiFinding {
-    param([string]$Tag, [hashtable]$Report)
+    param([string]$Tag, [hashtable]$Report, [switch]$Deviceless)
 
     if ($Report['genai_error']) { return "${Tag}: import onnxruntime_genai failed: $($Report['genai_error'])" }
     $capiOrt = [System.IO.Path]::GetFullPath((Join-Path "$($Report['capi'])" 'onnxruntime.dll'))
     $genaiOrt = if ($Report['genai_ort']) { [System.IO.Path]::GetFullPath("$($Report['genai_ort'])") } else { '' }
     if (-not [string]::Equals($genaiOrt, $capiOrt, [StringComparison]::OrdinalIgnoreCase)) { "${Tag}: GenAI runs on '$genaiOrt', not this interpreter's WebGPU ORT '$capiOrt'" }
-    if (-not (Test-OrtWebGpuOutcome "$($Report['genai_session'])")) { "${Tag}: GenAI's WebGPU model failed, and not for want of an adapter: $($Report['genai_session'])" }
+    if (-not (Test-OrtWebGpuOutcome "$($Report['genai_session'])" -Deviceless:$Deviceless)) { "${Tag}: GenAI's WebGPU model failed, and not for want of an adapter: $($Report['genai_session'])" }
 }
 
 # One interpreter's report ($Report: hashtable, or the probe's failure string) against the marker.
@@ -165,17 +178,18 @@ function Get-OrtWebGpuInterpreterFinding {
     $tag = "OrtWebGpu [$Label]"
     if ($Report -isnot [System.Collections.IDictionary]) { return "${tag}: $(if ($Report) { $Report } else { 'no report' })" }
     if ($Report['error']) { return "${tag}: import onnxruntime failed: $($Report['error'])" }
-    $listed = @($Report['providers']) -contains 'WebGpuExecutionProvider'
+    $reg = Get-OrtPluginRegistrationFinding -Report $Report -Expected $WebGpu
     $dlls = if ($Report['dlls'] -is [System.Collections.IDictionary]) { $Report['dlls'] } else { @{} }
     if (-not $WebGpu) {
-        if ($listed) { "${tag}: onnxruntime lists WebGpuExecutionProvider although the marker says ORT_WEBGPU=0" }
+        if ($reg) { "${tag}: $reg (ORT_WEBGPU=0)" }
         foreach ($dll in @($dlls.Keys | Sort-Object)) { "${tag}: onnxruntime\capi carries $dll without the WebGPU EP" }
         return
     }
-    if (-not $listed) { return "${tag}: onnxruntime lists [$(@($Report['providers']) -join ', ')], no WebGpuExecutionProvider" }
-    if (-not (Test-OrtWebGpuOutcome "$($Report['session'])")) { "${tag}: a WebGpuExecutionProvider session failed, and not for want of an adapter: $($Report['session'])" }
+    if ($reg) { return "${tag}: $reg" }
+    $deviceless = "$($Report['devices'])" -ceq '0'
+    if (-not (Test-OrtWebGpuOutcome "$($Report['session'])" -Deviceless:$deviceless)) { "${tag}: a WebGpuExecutionProvider session failed, and not for want of an adapter: $($Report['session'])" }
     Get-OrtWebGpuDxcFinding -Tag $tag -Dlls $dlls -Marker $Marker
-    Get-OrtWebGpuGenaiFinding -Tag $tag -Report $Report
+    Get-OrtWebGpuGenaiFinding -Tag $tag -Report $Report -Deviceless:$deviceless
 }
 
 # Dot-sourced = definitions only; Test-RocmImage.ps1 runs it with &.

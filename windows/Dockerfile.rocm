@@ -18,7 +18,9 @@ SHELL ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorAc
 # Narrow COPY: only the script this stage runs. Modules come from the base stage.
 COPY windows\scripts\host\Install-Rocm.ps1 C:\temp\scripts\
 
-RUN & 'C:\temp\scripts\Install-Rocm.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\TheRock\build'
+# The tarball stays on a cache mount: beside its tree it overflows the 20 GB RUN scratch; see docs/windows-build-resources.md.
+RUN --mount=type=cache,target=C:\rocm-tarball-cache,id=rocm-tarball-winamd64,sharing=locked `
+    & 'C:\temp\scripts\Install-Rocm.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\TheRock\build' -TarballCacheDir 'C:\rocm-tarball-cache'
 
 # Loader into System32 because FFmpeg's dlopen and Python never read PATH; after the ROCm RUN so a Vulkan bump keeps that layer.
 ARG VULKAN_RT_WINDOWS_VERSION=1.4.363.0

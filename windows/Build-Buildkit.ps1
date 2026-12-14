@@ -1052,8 +1052,6 @@ function Invoke-BkMediaBranches {
         if ($branch -eq 'media-core') {
             # Without it the trt-sdk stage mounts the toolchain's (absent) C:\tensorrt and ORT builds no TensorRT EP.
             $trtSdkArg = if ($isNvidia) { @{ TENSORRT_SDK_IMAGE = Get-BkTag 'windows-tensorrt-sdk' } } else { @{} }
-            # A trt-sdk layer committed inside the onnx solve is still held when its RUN binds it (0x20); see docs/windows-failures.md.
-            Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target 'trt-sdk' -Label 'trt-sdk-warm' -NoOutput -BuildArgs ($branchBuildArgs + $trtSdkArg)
             # Direct solves rely on the patched runhcs shim (see docs/windows-build-lanes.md § Traps); one solve per library for caching.
             Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target 'media-core-built-onnx' -Tag (Get-BkTag 'windows-media-core-onnx') -BuildArgs ($branchBuildArgs + $trtSdkArg + (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'))
             $onnxArg   = @{ MEDIA_CORE_ONNX_IMAGE = Get-BkTag 'windows-media-core-onnx' }

@@ -268,10 +268,10 @@ docs/windows-build-lanes.md | avg-sentence | 26.4
 docs/windows-build-lanes.md | long-share | 32.3
 docs/windows-build-lanes.md | ids-per-k | 7.9
 docs/windows-build-lanes.md | bold-per-k | 15.5
-docs/windows-build-resources.md | avg-sentence | 20.3
-docs/windows-build-resources.md | long-share | 17.6
+docs/windows-build-resources.md | avg-sentence | 20.2
+docs/windows-build-resources.md | long-share | 17.4
 docs/windows-build-resources.md | ids-per-k | 9.0
-docs/windows-build-resources.md | bold-per-k | 11.9
+docs/windows-build-resources.md | bold-per-k | 11.8
 docs/windows-builds.md | avg-sentence | 10.1
 docs/windows-builds.md | long-share | 0.0
 docs/windows-builds.md | ids-per-k | 1.0
@@ -301,7 +301,7 @@ docs/windows-reference.md | long-share | 4.9
 docs/windows-reference.md | ids-per-k | 1.0
 docs/windows-reference.md | bold-per-k | 7.0
 docs/windows-rocm.md | avg-sentence | 15.1
-docs/windows-rocm.md | long-share | 5.3
+docs/windows-rocm.md | long-share | 5.2
 docs/windows-rocm.md | ids-per-k | 4.1
 docs/windows-rocm.md | bold-per-k | 12.1
 docs/windows-stevedore-and-docker.md | avg-sentence | 13.0

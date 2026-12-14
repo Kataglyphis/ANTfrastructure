@@ -384,8 +384,16 @@ plugin was ORT code built by Microsoft, which the ORT single-source rule forbids
 **Why the static plugin (`onnxruntime_WEBGPU_STATIC_PLUGIN=ON`) and not the separate plugin DLL.**
 - Since 2026-11-08 the EP is the plugin code (`onnxruntime_USE_EP_API_ADAPTERS=ON`), the
   plugin EP system's form, linked into `onnxruntime.dll` (new in ORT 1.31.0). ORT registers it
-  at environment creation, so `get_available_providers()` lists `WebGpuExecutionProvider` in
-  every interpreter and GenAI sees it with no extra call, as with the in-tree EP before it.
+  at environment creation, in every interpreter, with no extra call.
+- It is a plugin, so `get_available_providers()` never lists it: ORT 1.31.1 reports
+  `WebGpuExecutionProvider` there only without the adapters switch. A session binds it through
+  `get_ep_devices()` and `add_provider_for_devices()`. GenAI 0.19 does the same for its
+  `webgpu` provider. With no device it falls back to ORT's legacy append, which answers
+  `WebGPU execution provider is not supported in this build`.
+- Both gates prove the registration as the Linux lane does. The first unregister succeeds, and
+  the second fails with ORT's exact "was not registered" text (`Get-OrtPluginRegistrationPython`).
+  The wheel gate needs that proof. The rocm-check also accepts the device-less outcomes above,
+  but only beside the proof and with zero WebGPU devices.
 - The separate plugin DLL (`--use_webgpu shared_lib`) would need a
   `register_execution_provider_library` call in each consumer and in GenAI. The configure gate
   (`Get-OrtWebGpuConfigureFinding`) fails a build without both switches.

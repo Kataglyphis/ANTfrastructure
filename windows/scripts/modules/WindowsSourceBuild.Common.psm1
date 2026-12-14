@@ -83,7 +83,7 @@ function Reset-SourceBuildDirectory {
 }
 
 function Get-GitCloneAttemptResult {
-    param([string]$RepoUrl, [string]$SourceDir, [string]$Ref, [bool]$IsCommitHash, [switch]$Recursive, [int]$Depth)
+    param([string]$RepoUrl, [string]$SourceDir, [string]$Ref, [bool]$IsCommitHash, [switch]$Recursive, [switch]$TopLevelSubmodules, [int]$Depth)
         if ($isCommitHash) {
             # Full clone: the commit may not be reachable from a shallow default-branch tip.
             $cloneArgs = @('clone')
@@ -122,6 +122,10 @@ function Get-GitCloneAttemptResult {
             $cloneOut = @(& git @gitArgs 2>&1)
             $cloneExit = $LASTEXITCODE
         }
+        if ($TopLevelSubmodules -and $cloneExit -eq 0) {
+            $cloneOut += @(& git -C $SourceDir submodule update --init --depth 1 --jobs 4 2>&1)
+            $cloneExit = $LASTEXITCODE
+        }
 
     return [pscustomobject]@{ ExitCode = $cloneExit; Output = $cloneOut }
 }
@@ -135,6 +139,8 @@ function Invoke-GitClone {
         [string]$Branch = '',
         [string]$Tag = '',
         [switch]$Recursive,
+        # Shallow, non-nested submodules: -Recursive pulls every nested submodule at full depth.
+        [switch]$TopLevelSubmodules,
         [switch]$SkipOnFailure,
         [int]$Depth = 1,
         # The driver does not retry script failures, so the clone retries itself.
@@ -157,7 +163,7 @@ function Invoke-GitClone {
         $ErrorActionPreference = 'Continue'
         $env:GIT_TERMINAL_PROMPT = '0'
 
-        $result = Get-GitCloneAttemptResult -RepoUrl $RepoUrl -SourceDir $SourceDir -Ref $ref -IsCommitHash $isCommitHash -Recursive:$Recursive -Depth $Depth
+        $result = Get-GitCloneAttemptResult -RepoUrl $RepoUrl -SourceDir $SourceDir -Ref $ref -IsCommitHash $isCommitHash -Recursive:$Recursive -TopLevelSubmodules:$TopLevelSubmodules -Depth $Depth
         $cloneOut = $result.Output
         $cloneExit = $result.ExitCode
         $ErrorActionPreference = $oldEAP
@@ -3089,6 +3095,8 @@ Export-ModuleMember -Function @(
     'Clear-BuildScratch',
     'Disable-ContainerWindowsUpdate',
     'Invoke-ShieldedNative',
+    'Get-OrtPluginRegistrationPython',
+    'Get-OrtPluginRegistrationFinding',
     'Invoke-GitClone',
     'Invoke-OrtSourceClone',
     'Get-OrtSourceFallbackRepoUrl',

@@ -142,6 +142,10 @@ scratch, it splits into separate RUNs. One data point: the failed run's tree on
 the mount held 3.0 GB at step 6,810 of 9,000. LLVM was 2.6 GB of it. The links,
 the free-threaded twin and the wheels were still to come.
 
+A downloaded archive fills the scratch too. The ROCm tarball is 5.2 GB. Its tree
+is 15.2 GB. Both did not fit. So the tarball goes to a cache mount
+([failure entry](windows-failures.md#the-rocm-tarball-fails-to-extract-no-space-left-on-device)).
+
 ### Extracted QNN SDK scratch
 
 `Resolve-QnnSdk` verifies the SDK archive, extracts it under

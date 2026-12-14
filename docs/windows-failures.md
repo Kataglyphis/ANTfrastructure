@@ -135,6 +135,8 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 **Fix.** `trt-sdk` has no `RUN`: it is the TensorRT SDK image on the nvidia lane and the toolchain on the others. The toolchain's last stage creates the empty `C:\tensorrt` and `C:\tensorrt-bundle`, so the bind reads an exported layer. `BuildKit.SolveOrderParity` refuses a layer in `trt-sdk` and checks both directories.
 
+**Open on the nvidia lane.** There `trt-sdk` is the exported `bk-windows-tensorrt-sdk-nvidia` image, and its top layer still answered `0x20` once, about 11 minutes after its unpack. No step in between touches it. The lock therefore is not only a fresh commit; the cause is unproven, and the retry still passes.
+
 ### `ActivateLayer 0x20 "file used by another process"` on commit
 
 **Symptom.** `hcsshim::ActivateLayer failed ... 0x20 "file used by another process"` on commit
@@ -427,6 +429,38 @@ normal authenticated configuration. See the [local proof workflow](gate-operatio
 ---
 
 ## Windows: build content and toolchain
+
+### The CUDA network installer exits 0xE0E00019
+
+**Symptom.** The nvidia sdk layer fails 1.4 s into `Install-Cuda.ps1`: `CUDA installation failed with exit code: -522190823`. The installer writes no log.
+
+**Cause.** The installer refuses an unknown `-s` subpackage name. 13.5 dropped `occupancy_calculator`, and `thrust` became an empty placeholder package. The CCCL headers now ship in `cccl`. Each `<nvi name=...>` in the unpacked installer (`7z x`) is a valid name.
+
+**Fix.** The pinned list names `cccl` and neither of the other two. `Host.CudnnInstallation.Tests.ps1` holds the list, and the `cub.cuh` check after the install still catches a missing CCCL. Recheck the list against the unpacked installer on every CUDA bump.
+
+### The ROCm tarball fails to extract: `No space left on device`
+
+**Symptom.** The rocm sdk layer fails in `Install-Rocm.ps1` with `tar exited 1 extracting C:\temp\therock-dist-windows-multiarch-10.2.0.tar.gz` and a wall of `Write failed: No space left on device`, while the host still has over 100 GB free.
+
+**Cause.** The multiarch tarball is 5.2 GB and its tree is 15.2 GB. Both sat in the RUN's 20 GB scratch at once ([§ The 20 GB RUN scratch](windows-build-resources.md#the-20-gb-run-scratch)).
+
+**Fix.** The RUN mounts a cache at `C:\rocm-tarball-cache`, and `Install-Rocm.ps1 -TarballCacheDir` downloads there. Only the tree fills the scratch. A cached copy that matches the pin is reused, and another release's tarball is removed. `Rocm.TarballCache.Tests.ps1` holds the mount and the reuse.
+
+### The WebGPU wheel check finds no `WebGpuExecutionProvider`
+
+**Symptom.** The rocm onnx stage fails in phase 6: `WebGPU EP: the wheel lists [DnnlExecutionProvider, DmlExecutionProvider, XnnpackExecutionProvider, CPUExecutionProvider], no WebGpuExecutionProvider`, after the WebGPU EP compiled and linked.
+
+**Cause.** The EP is ORT's static plugin. ORT 1.31.1's `get_execution_providers.cc` lists it only under `USE_WEBGPU && !ORT_USE_EP_API_ADAPTERS`, so `get_available_providers()` can never show a plugin.
+
+**Fix.** The gates prove the plugin's registration with an unregister and a negative control, and the rocm-check binds its session through `get_ep_devices()` ([§ ONNX Runtime WebGPU EP](windows-rocm.md#onnx-runtime-webgpu-ep-rocm-lane-spike)). `Rocm.OrtWebGpu.Tests.ps1` and `Rocm.OrtWebGpu.Check.Tests.ps1` hold both.
+
+### cl.exe rejects /Wcast-function-type-strict
+
+**Symptom.** The nvidia opencv stage fails on its first CUDA object: `cl : Befehlszeile error D8021 : Ungültiges numerisches Argument /Wcast-function-type-strict`.
+
+**Cause.** OpenCV 5.1's `ocv_add_modules_compiler_options` adds `-Wcast-function-type-strict` and `-Wimplicit-fallthrough` with `add_compile_options` when the compiler is clang. That reaches CUDA sources too, and nvcc's `-forward-unknown-to-host-compiler` hands both to its MSVC host compiler.
+
+**Fix.** `001-cmake-clang-cl-compat.patch` wraps both in `$<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:...>`. `SourceBuild.OpencvCudaFlags.Tests.ps1` holds it.
 
 ### ONNX GenAI: `no matching member function for call to 'emplace'` at `config.cpp`
 

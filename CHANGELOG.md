@@ -21,6 +21,46 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The WebGPU gates prove the static plugin's registration, not a provider list
+
+**Symptom.** The rocm chain `20261214-063653` passed the ROCm layer, then stopped in `media-core-built-onnx`, phase 6: `WebGPU EP: the wheel lists [DnnlExecutionProvider, DmlExecutionProvider, XnnpackExecutionProvider, CPUExecutionProvider], no WebGpuExecutionProvider`. `onnxruntime_providers_webgpu.lib` had compiled and linked.
+
+**Cause.** The rocm lane builds the WebGPU EP as ORT's static plugin. ORT v1.31.1's `get_execution_providers.cc` reports `kWebGpuExecutionProvider` as available only under `USE_WEBGPU && !ORT_USE_EP_API_ADAPTERS`, and its `provider_registration.cc` refuses the legacy `WebGPU` append the same way. Both gates and `docs/windows-rocm.md` assumed the list shows a plugin. The rocm-check's `InferenceSession(providers=[...])` would also have fallen back to CPU. No Windows rocm run had reached this gate since the plugin switch.
+
+**Fix.** `Get-OrtPluginRegistrationPython` (`WindowsNative.Common`) proves registration as the Linux lane does: one unregister succeeds, a second fails with ORT's exact text. The wheel gate and the rocm-check require it. The rocm-check binds its session through `get_ep_devices()` and `add_provider_for_devices()`. It accepts "no WebGPU device" and GenAI 0.19's legacy-append refusal only beside the proof and with zero WebGPU devices. Six `rocm-stack.windows-ort-*` mutations bite. Still open: `Rocm.OrtWebGpu.Tests.ps1` fails four Dawn-fetch tests under `Invoke-HarnessSuite.ps1` (`Reset-SourceBuildDirectory` not found), already at `17c90362d`. Its mutations run through `Invoke-Tests.ps1 -ResultFile`.
+
+## 2026-12-14 — The ROCm tarball downloads onto a cache mount, out of the RUN scratch
+
+**Symptom.** The rocm chain `20261214-054840` stopped in `Dockerfile.rocm`: `tar exited 1 extracting C:\temp\therock-dist-windows-multiarch-10.2.0.tar.gz`, after `Write failed: No space left on device` (`bk-20261214-054840-Dockerfile.rocm.log`). The host had 128 GB free. The nvidia chain `20261214-035610` before it passed: exit 0, clean stage logs, smoke 328 passed and 2 skipped.
+
+**Cause.** The multiarch tarball that `531402cac` pinned is 5.2 GB, and its tree is 15.2 GB (measured from the pinned file). Together they overflow the 20 GB RUN scratch.
+
+**Fix.** `Dockerfile.rocm` mounts a cache at `C:\rocm-tarball-cache`, and `Install-Rocm.ps1 -TarballCacheDir` downloads there and reuses a copy that matches the pin. `Rocm.TarballCache.Tests.ps1` and three `rocm-stack.windows-tarball-*` mutations hold it. The `Install-Rocm`/`Install-VulkanLoader` dupes budget fell from 22 to 12. `Rocm.GfxCoverage.Tests.ps1` lost a vacuous order check: it looked for an extraction line the script no longer had. Still open: `Rocm.Install.Tests.ps1` fails its six Vulkan-loader tests under `Invoke-HarnessSuite.ps1` (`Resolve-BuildValue` is not found), already at `17c90362d`, so the mutations that run that suite cannot bite.
+
+## 2026-12-14 — OpenCV's clang warning flags no longer reach nvcc
+
+**Symptom.** The nvidia chain `20261214-012412` stopped in `media-core-built-opencv`: `cl : Befehlszeile error D8021 : Ungültiges numerisches Argument /Wcast-function-type-strict` on `gpu_mat.cu` (`bk-20261214-012412-Dockerfile.media-builder-media-core-built-opencv.log` line 11470). The same run's onnx stage passed only on its retry after `ActivateLayer` `0x20` on snapshot 14254, the top layer of `bk-windows-tensorrt-sdk-nvidia`.
+
+**Cause.** OpenCV 5.1 adds both warning flags for every language once the compiler is clang; nvcc forwards them to `cl.exe`. The `0x20` hit an image unpacked 11 minutes earlier, so the fresh-commit cause covers only part of it; still open.
+
+**Fix.** The OpenCV patch keeps both flags off CUDA sources. `SourceBuild.OpencvCudaFlags.Tests.ps1` and the mutation `lib.opencv-warning-flags-not-cuda` hold it; `Test-PatchesApplyClean.ps1` passes, and the patch applies to the 5.1.0 sources.
+
+## 2026-12-14 — CUDA 13.5's network installer takes `cccl`, not `thrust` or `occupancy_calculator`
+
+**Symptom.** The nvidia chain `20261214-011932` stopped in `Dockerfile.nvidia`: `CUDA installation failed with exit code: -522190823` (`0xE0E00019`), 1.4 s after start (`bk-20261214-011932-Dockerfile.nvidia.log`).
+
+**Cause.** The `176dd5c20` bump to 13.5 kept the 13.4 subpackage list. The unpacked 13.5 installer (`a03530c4…`, the pinned hash) has no `occupancy_calculator`, and its `thrust` copies no file; CCCL moved to `cccl`.
+
+**Fix.** `Install-Cuda.ps1` asks for `cccl` and drops the other two. A test in `Host.CudnnInstallation.Tests.ps1` holds the list; the mutations `lib.cuda-network-pkgs-no-occupancy` and `lib.cuda-network-pkgs-cccl` bite. The CPU chain `20261213-233027` passed before it: smoke 298 passed, 2 skipped.
+
+## 2026-12-13 — IREE clones its top-level submodules only, to fit the RUN scratch
+
+**Symptom.** Run `20261213-220353` got past the `arch\` objects, then IREE's main build hit `No space left on device` at step 8968 of 9000 (`bk-20261213-220353-Dockerfile.media-builder-media-tvm-built.log` line 31409).
+
+**Cause.** The clone pulled every nested submodule. `Measure-IreeCloneSize.ps1`, run through `Dockerfile.probe`, measured 5.89 GB recursive against 3.01 GB top level; torch-mlir's `externals/llvm-project` alone is 2.3 GB, and IREE never builds it.
+
+**Fix.** `Invoke-GitClone` gains `-TopLevelSubmodules`: a shallow `submodule update --init --depth 1`, retried with the clone. IREE uses it in place of its own two `git` calls, which also clears the `Build-IreeFromSource.ps1` ↔ `Export-LitertLmBridge.ps1` pair from `code-dupes.allow`. Tests in `SourceBuild.IreeScratch` and `SourceBuild.GitCloneRetry`; mutations `lib.iree-clone-recursive` and `lib.iree-submodules-recursive` bite.
+
 ## 2026-12-13 — IREE builds in the RUN scratch again; sccache's renames fail on its cache mount
 
 **Symptom.** Run `20261213-202641` stopped in `media-tvm-built`. sccache reported `failed to persist temporary file: The system cannot find the path specified. (os error 3)` for the 5 objects in `…iree_hal_local_elf_arch.objects.dir\arch\`, also on the `-j1` retry (`bk-20261213-202641-Dockerfile.media-builder-media-tvm-built.log` lines 23268–23306). The per-run `r<8 hex>` directory from 2026-12-11 did not stop it.

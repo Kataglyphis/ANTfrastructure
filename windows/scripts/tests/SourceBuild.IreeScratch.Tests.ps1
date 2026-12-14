@@ -44,6 +44,13 @@ Describe 'IREE build root and the cache mount' {
         Assert-TestScriptCallChain -Ast (Get-TestScriptAst -ScriptPath $script:ireeScript) -TopLevel -Chain $Chain -Once $Once -Last $Last -Filter $Filter
     }
 
+    It 'clones IREE with its top-level submodules only, never the nested ones (mutation)' {
+        $clones = @(Get-TestAstCommands -Ast (Get-TestScriptAst -ScriptPath $script:ireeScript) -Name 'Invoke-GitClone' | ForEach-Object { Get-TestCommandArguments -Command $_ })
+        Assert-Equal 1 $clones.Count 'one IREE clone'
+        Assert-True $clones[0].ContainsKey('TopLevelSubmodules') 'the submodules are fetched shallow, top level only'
+        Assert-False $clones[0].ContainsKey('Recursive') 'torch-mlir''s nested LLVM would cost 2.9 GB of scratch'
+    }
+
     It 'builds IREE in the RUN scratch: the media-tvm RUN mounts no IREE cache (mutation)' {
         # See docs/windows-failures.md § sccache fails os error 3 writing IREE's objects.
         $literal = Get-IreeBuildMountLiteral

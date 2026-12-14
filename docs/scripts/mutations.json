@@ -34201,6 +34201,30 @@
   "why": "the CUDA layer's bootstrap mount left a directory at the module path, and final's COPY windows\\scripts\\modules failed on it"
  },
  {
+  "id": "lib.cuda-network-pkgs-no-occupancy",
+  "target": "windows/scripts/host/Install-Cuda.ps1",
+  "find": "'nvtx', 'nvvm', 'opencl',",
+  "replace": "'nvtx', 'nvvm', 'occupancy_calculator', 'opencl',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.CudnnInstallation.Tests.ps1 -ResultFile logs/code-quality/cuda-pkgs-mutation.json",
+  "why": "the 13.5 network installer ships no occupancy_calculator and exits 0xE0E00019 on the unknown name"
+ },
+ {
+  "id": "lib.cuda-network-pkgs-cccl",
+  "target": "windows/scripts/host/Install-Cuda.ps1",
+  "find": "'sanitizer', 'cccl', 'tileiras'",
+  "replace": "'sanitizer', 'thrust', 'tileiras'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.CudnnInstallation.Tests.ps1 -ResultFile logs/code-quality/cuda-pkgs-mutation.json",
+  "why": "since 13.5 thrust is an empty stub and the CCCL headers ship in cccl"
+ },
+ {
+  "id": "lib.opencv-warning-flags-not-cuda",
+  "target": "windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch",
+  "find": "+    add_compile_options($<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:-Wimplicit-fallthrough>)",
+  "replace": "+    add_compile_options(-Wimplicit-fallthrough)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OpencvCudaFlags.Tests.ps1 -ResultFile logs/code-quality/opencv-cuda-flags-mutation.json",
+  "why": "nvcc forwards an unguarded clang warning flag to cl.exe, which fails every CUDA object with D8021"
+ },
+ {
   "id": "release.collect-lone-upload",
   "target": "linux/scripts/06-packaging/collect-release-assets.sh",
   "find": "  if [ -n \"$LONE\" ] && [ ! -d \"${artifacts}/${LONE}\" ]; then",
@@ -34255,6 +34279,22 @@
   "replace": "    --mount=type=cache,target=C:\\sccache-logs,id=sccache-logs-winamd64,sharing=shared `\n    --mount=type=cache,target=C:\\iree-build,id=iree-build-winamd64,sharing=locked `\n    --mount=type=bind,source=windows/scripts/build/Build-MediaTvmAll.ps1",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
   "why": "sccache renames fail on the IREE cache mount, so IREE builds in scratch"
+ },
+ {
+  "id": "lib.iree-clone-recursive",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "-SourceDir $SourceDir -TopLevelSubmodules)",
+  "replace": "-SourceDir $SourceDir -Recursive)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "torch-mlir's nested LLVM costs 2.9 GB of the 20 GB RUN scratch"
+ },
+ {
+  "id": "lib.iree-submodules-recursive",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "submodule update --init --depth 1 --jobs 4",
+  "replace": "submodule update --init --recursive --depth 1 --jobs 4",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GitCloneRetry.Tests.ps1 -ResultFile logs/code-quality/git-clone-mutation.json",
+  "why": "a recursive update pulls the nested LLVM the IREE build never reads"
  },
  {
   "id": "lib.iree-scratch-mount-preferred",
@@ -74056,6 +74096,86 @@
   "why": "a family whose rocBLAS misses a ROCM_GFX_TARGETS GPU would download and ship"
  },
  {
+  "id": "rocm-stack.windows-tarball-in-scratch",
+  "target": "windows/Dockerfile.rocm",
+  "find": "-InstallDir 'C:\\TheRock\\build' -TarballCacheDir 'C:\\rocm-tarball-cache'",
+  "replace": "-InstallDir 'C:\\TheRock\\build'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.TarballCache.Tests.ps1",
+  "why": "the 5.2 GB tarball beside its 15.2 GB tree overflows the 20 GB RUN scratch"
+ },
+ {
+  "id": "rocm-stack.windows-tarball-cache-no-reuse",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "(Get-FileHash -Algorithm SHA256 -LiteralPath $tarball).Hash -eq $Sha256",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.TarballCache.Tests.ps1",
+  "why": "every rebuild of the rocm layer downloads 5.2 GB again"
+ },
+ {
+  "id": "rocm-stack.windows-tarball-cache-trusts-any-copy",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "(Get-FileHash -Algorithm SHA256 -LiteralPath $tarball).Hash -eq $Sha256",
+  "replace": "$true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.TarballCache.Tests.ps1",
+  "why": "a cached tarball that no longer matches the pin would be extracted unverified"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-wheel-registration-unchecked",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    Get-OrtPluginRegistrationFinding -Report $Report | ForEach-Object { \"WebGPU EP: $_\" }",
+  "replace": "    @() | ForEach-Object { \"WebGPU EP: $_\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.OrtWebGpu.Tests.ps1 -ResultFile logs/code-quality/ort-webgpu-mutation.json",
+  "why": "a wheel without the WebGPU plugin would ship from the rocm lane"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-wheel-registration-unprobed",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    report[\"registered\"] = ort_plugin_registered(\"WebGpuExecutionProvider\")",
+  "replace": "    report[\"registered\"] = True",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.OrtWebGpu.Tests.ps1 -ResultFile logs/code-quality/ort-webgpu-mutation.json",
+  "why": "the wheel gate would pass without asking the wheel's ORT"
+ },
+ {
+  "id": "rocm-stack.windows-ort-plugin-registration-no-negative-control",
+  "target": "windows/scripts/modules/WindowsNative.Common.psm1",
+  "find": "{\"ok,missing\": True, \"missing,missing\": False}",
+  "replace": "{\"ok,missing\": True, \"ok,ok\": True, \"missing,missing\": False}",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "an unregister that never refuses would prove a plugin registered"
+ },
+ {
+  "id": "rocm-stack.windows-ort-plugin-registration-finding-agrees-always",
+  "target": "windows/scripts/modules/WindowsNative.Common.psm1",
+  "find": "    if ($Registered -eq $Expected) { return }",
+  "replace": "    return",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "a missing or stray plugin would grade as agreeing with the build"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-check-registration-unchecked",
+  "target": "windows/scripts/build/rocm-checks/OrtWebGpu.ps1",
+  "find": "    if ($reg) { return \"${tag}: $reg\" }",
+  "replace": "    if ($false) { return \"${tag}: $reg\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "the smoke gate would pass a rocm image whose ORT lacks the WebGPU plugin"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-deviceless-anywhere",
+  "target": "windows/scripts/build/rocm-checks/OrtWebGpu.ps1",
+  "find": "    $deviceless = \"$($Report['devices'])\" -ceq '0'",
+  "replace": "    $deviceless = $true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "a session that found a device but failed would pass as device-less"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-deviceless-genai-any",
+  "target": "windows/scripts/build/rocm-checks/OrtWebGpu.ps1",
+  "find": "$Outcome.Contains('WebGPU execution provider is not supported in this build')",
+  "replace": "$Outcome.Contains('execution provider is not supported in this build')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "another EP's refusal would pass as the WebGPU device-less fallback"
+ },
+ {
   "id": "rocm-stack.windows-gfx-family-check-unwired",
   "target": "windows/scripts/host/Install-Rocm.ps1",
   "find": "Assert-RocmWindowsFamilyCoverage -GfxFamily $GfxFamily -Targets $GfxTargets\n",
@@ -77075,20 +77195,20 @@
   "why": "a stage below its floor must reclaim before it refuses"
  },
  {
-  "id": "windows-lane.trt-sdk-warm-solve",
-  "target": "windows/Build-Buildkit.ps1",
-  "find": "            Invoke-BkStage -Dockerfile 'windows/Dockerfile.media-builder' -Target 'trt-sdk' -Label 'trt-sdk-warm' -NoOutput -BuildArgs ($branchBuildArgs + $trtSdkArg)\n",
-  "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-warm-mutation.json",
-  "why": "the onnx solve must bind a cached trt-sdk layer, never one committed in the same solve"
+  "id": "windows-lane.trt-sdk-own-run",
+  "target": "windows/Dockerfile.media-builder",
+  "find": "FROM ${TENSORRT_SDK_IMAGE} AS trt-sdk\n",
+  "replace": "FROM ${TENSORRT_SDK_IMAGE} AS trt-sdk\nRUN $null = New-Item -ItemType Directory -Force -Path 'C:\\tensorrt'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-layer-mutation.json",
+  "why": "a RUN in trt-sdk commits a layer the onnx RUN binds while it is still locked (0x20)"
  },
  {
-  "id": "windows-lane.trt-sdk-warm-solve-key",
-  "target": "windows/Build-Buildkit.ps1",
-  "find": "-Label 'trt-sdk-warm' -NoOutput -BuildArgs ($branchBuildArgs + $trtSdkArg)",
-  "replace": "-Label 'trt-sdk-warm' -NoOutput -BuildArgs $branchBuildArgs",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-warm-key-mutation.json",
-  "why": "on the nvidia lane a warm solve without TENSORRT_SDK_IMAGE warms a different trt-sdk"
+  "id": "windows-lane.toolchain-tensorrt-dirs",
+  "target": "windows/Dockerfile.toolchain-builder",
+  "find": "-Path 'C:\\tensorrt', 'C:\\tensorrt-bundle'\n",
+  "replace": "-Path 'C:\\tensorrt'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-layer-mutation.json",
+  "why": "without the bundle dir in the toolchain, the CPU lane's trt-sdk bind has no source"
  },
  {
   "id": "windows-lane.delegation-free-target",

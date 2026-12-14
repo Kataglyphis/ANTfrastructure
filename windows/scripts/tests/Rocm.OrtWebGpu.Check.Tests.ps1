@@ -42,7 +42,7 @@ Describe 'rocm-checks\OrtWebGpu.ps1: the spike mode, the DXC DLLs and each inter
         return Read-RocmFeatureMarker -Path (Join-Path $Dir 'ROCM-FEATURES.txt')
     }
     function New-OrtWebGpuReport([hashtable]$Marker, [hashtable]$Override = @{}) {
-        $r = @{ providers = @('WebGpuExecutionProvider', 'DmlExecutionProvider', 'CPUExecutionProvider'); capi = 'C:\v\Lib\site-packages\onnxruntime\capi'
+        $r = @{ providers = @('DmlExecutionProvider', 'CPUExecutionProvider'); registered = $true; devices = 1; capi = 'C:\v\Lib\site-packages\onnxruntime\capi'
             session = 'fell back to [''CPUExecutionProvider'']: webgpu_context.cc:69 Failed to get a WebGPU adapter: No supported adapters'
             dlls = @{ 'dxcompiler.dll' = @{ sha256 = $Marker['DXCOMPILER_SHA256']; entry = $true } }
             genai_ort = 'c:\V\lib\site-packages\onnxruntime\capi\onnxruntime.dll'; genai_session = 'RuntimeError: Failed to get a WebGPU adapter: No supported adapters' }
@@ -90,8 +90,17 @@ Describe 'rocm-checks\OrtWebGpu.ps1: the spike mode, the DXC DLLs and each inter
             Assert-True (Test-OrtWebGpuOutcome $ok) "accepted: $ok"
         }
         foreach ($bad in '', 'fell back to [''CPUExecutionProvider'']: LoadLibrary failed with error 126 "dxcompiler.dll"', 'RuntimeError: WebGPU execution provider is not supported in this build',
-            'Failed to get a WebGPU device.', 'failed to get a webgpu adapter') {
+            'Failed to get a WebGPU device.', 'failed to get a webgpu adapter', 'no WebGPU device') {
             Assert-False (Test-OrtWebGpuOutcome $bad) "refused: $bad"
+        }
+    }
+
+    It 'with no WebGPU device, the session''s and GenAI''s device-less outcomes pass too, and nothing looser (mutation)' {
+        foreach ($ok in 'no WebGPU device', 'RuntimeError: WebGPU execution provider is not supported in this build. ', 'webgpu') {
+            Assert-True (Test-OrtWebGpuOutcome $ok -Deviceless) "accepted device-less: $ok"
+        }
+        foreach ($bad in 'no webgpu device', 'RuntimeError: D3D12CreateDevice failed', 'DML execution provider is not supported in this build') {
+            Assert-False (Test-OrtWebGpuOutcome $bad -Deviceless) "refused device-less: $bad"
         }
     }
 
@@ -100,8 +109,12 @@ Describe 'rocm-checks\OrtWebGpu.ps1: the spike mode, the DXC DLLs and each inter
         Assert-Equal 0 @(Get-OrtWebGpuInterpreterFinding -Label 'venv' -Report (New-OrtWebGpuReport $m) -WebGpu $true -Marker $m).Count 'healthy (paths compared case-insensitively)'
         $dll = { param($Name, $Sha, $Entry) $d = (New-OrtWebGpuReport $m).dlls; $d[$Name] = @{ sha256 = $Sha; entry = $Entry }; $d }
         Assert-TestSingleFindingCases -Cases @(
-                @{ O = @{ providers = @('DmlExecutionProvider', 'CPUExecutionProvider') }; P = 'no WebGpuExecutionProvider' }
+                @{ O = @{ registered = $false }; P = 'no WebGpuExecutionProvider plugin is registered \(onnxruntime lists \[DmlExecutionProvider, CPUExecutionProvider\]\)' }
+                @{ O = @{ registered = 'unregister answered [''missing'', ''ok'']' }; P = 'registration probe answered ''unregister answered' }
+                @{ O = @{ registered = $null }; P = 'registration probe answered ''''' }
                 @{ O = @{ session = 'RuntimeError: D3D12CreateDevice failed' }; P = 'session failed, and not for want of an adapter: RuntimeError: D3D12' }
+                @{ O = @{ session = 'no WebGPU device' }; P = 'session failed, and not for want of an adapter: no WebGPU device' }
+                @{ O = @{ devices = 0; session = 'no WebGPU device'; genai_session = 'RuntimeError: D3D12CreateDevice failed' }; P = 'GenAI''s WebGPU model failed' }
                 @{ O = @{ dlls = (& $dll 'dxcompiler.dll' ('e' * 64) $true) }; P = 'capi\\dxcompiler\.dll is e{64}, the build staged c{64}' }
                 @{ O = @{ dlls = (& $dll 'dxcompiler.dll' ('c' * 64) $false) }; P = 'capi\\dxcompiler\.dll does not load' }
                 @{ O = @{ dlls = @{} }; P = 'capi has no dxcompiler\.dll' }
@@ -112,18 +125,20 @@ Describe 'rocm-checks\OrtWebGpu.ps1: the spike mode, the DXC DLLs and each inter
             param($case)
             Get-OrtWebGpuInterpreterFinding -Label 'venv' -Report (New-OrtWebGpuReport $m $case.O) -WebGpu $true -Marker $m
         } -Message 'interpreter'
+        $refused = 'RuntimeError: WebGPU execution provider is not supported in this build. '
+        Assert-Null (Get-OrtWebGpuInterpreterFinding -Label 'venv' -Report (New-OrtWebGpuReport $m @{ devices = 0; session = 'no WebGPU device'; genai_session = $refused }) -WebGpu $true -Marker $m) 'a registered plugin with no device passes'
         Assert-Match 'import onnxruntime failed' (Get-OrtWebGpuInterpreterFinding -Label 'base' -Report @{ error = 'x' } -WebGpu $true -Marker $m) 'no ORT'
         Assert-Match 'the probe exited 1' (Get-OrtWebGpuInterpreterFinding -Label 'base' -Report 'the probe exited 1 without a report' -WebGpu $true -Marker $m) 'probe failure'
         Assert-Match 'no report' (Get-OrtWebGpuInterpreterFinding -Label 'base' -Report $null -WebGpu $true -Marker $m) 'null report'
     }
 
-    It 'without the spike, a listed WebGPU EP or a DXC dll in capi is a finding' {
+    It 'without the spike, a registered WebGPU plugin or a DXC dll in capi is a finding' {
         $m = @{ ORT_WEBGPU = '0' }
-        $plain = @{ providers = @('DmlExecutionProvider', 'CPUExecutionProvider'); capi = 'C:\v'; dlls = @{} }
+        $plain = @{ providers = @('DmlExecutionProvider', 'CPUExecutionProvider'); registered = $false; capi = 'C:\v'; dlls = @{} }
         Assert-Equal 0 @(Get-OrtWebGpuInterpreterFinding -Label 'venv' -Report $plain -WebGpu $false -Marker $m).Count 'healthy'
-        $plain.providers = @('WebGpuExecutionProvider', 'CPUExecutionProvider'); $plain.dlls = @{ 'dxil.dll' = @{ sha256 = 'x'; entry = $true } }
+        $plain.registered = $true; $plain.dlls = @{ 'dxil.dll' = @{ sha256 = 'x'; entry = $true } }
         $f = @(Get-OrtWebGpuInterpreterFinding -Label 'venv' -Report $plain -WebGpu $false -Marker $m) -join "`n"
-        Assert-Match 'lists WebGpuExecutionProvider although the marker says ORT_WEBGPU=0' $f 'listed'
+        Assert-Match 'a WebGpuExecutionProvider plugin is registered although none was built \(ORT_WEBGPU=0\)' $f 'registered'
         Assert-Match 'capi carries dxil\.dll without the WebGPU EP' $f 'leftover'
     }
 
@@ -133,7 +148,9 @@ Describe 'rocm-checks\OrtWebGpu.ps1: the spike mode, the DXC DLLs and each inter
         Assert-Match 'contextlib\.redirect_stdout\(printed\)' $src 'the fallback''s printed EP error is captured'
         Assert-True ($src.IndexOf('"dxcompiler.dll", "dxil.dll"') -gt $src.IndexOf('og.Model(og.Config(model_dir))')) 'DXC loads last, dxcompiler first (the one Dawn loads; dxil.dll only to catch a leftover)'
         Assert-Match '"provider_options": \[\{"webgpu": \{\}\}\]' $src 'GenAI asks for its webgpu provider'
-        Assert-False ($src -match 'ALLOW_SOFTWARE|forceFallback|dawnBackendType|register_execution_provider_library') 'no adapter forcing, no plugin EP'
+        Assert-False ($src -match 'ALLOW_SOFTWARE|forceFallback|dawnBackendType|(?<!un)register_execution_provider_library') 'no adapter forcing, no plugin DLL loaded'
+        Assert-Match '(?s)get_ep_devices\(\) if d\.ep_name == "WebGpuExecutionProvider"\].+so\.add_provider_for_devices\(devices\[:1\], \{\}\).+InferenceSession\(IDENTITY, sess_options=so\)' $src 'the session binds the plugin through its device'
+        Assert-True ($src.IndexOf('r["registered"] = ort_plugin_registered("WebGpuExecutionProvider")') -gt $src.IndexOf('og.Model(og.Config(model_dir))')) 'the registration proof unregisters, so it runs after every session'
         $ast = (Get-TestScriptAst -ScriptPath $script:OrtWebGpuCheck)
         Assert-Null $ast.ParamBlock 'rocm-checks scripts take no parameters (Test-RocmImage.ps1 runs them bare)'
     }
@@ -209,6 +226,23 @@ Describe 'rocm-checks\OrtWebGpu.ps1: shared Python JSON transport' {
                 ProbePattern = '^probe failed:'; FindingPattern = '^OrtWebGpu \[venv\]: probe failed:'
                 ProbeMessage = 'malformed JSON remains a failed probe'; FindingMessage = 'the check runner can aggregate it'
             }
+        }
+    }
+}
+
+Describe 'Get-OrtPluginRegistrationPython: a plugin EP proven registered without a device' {
+    It 'answers True for a registered plugin, False for a missing one, and ORT''s words for anything else (mutation)' {
+        Invoke-InTestDir { param($dir)
+            $capi = Join-Path $dir 'onnxruntime\capi'
+            [void](New-Item -ItemType Directory -Force -Path $capi)
+            [IO.File]::WriteAllText((Join-Path $dir 'onnxruntime\__init__.py'), '')
+            $source = (Get-OrtPluginRegistrationPython) + "`nimport json, sys`nprint(json.dumps({'r': ort_plugin_registered(sys.argv[1])}))`n"
+            $ask = { param($Name) (Invoke-WithEnv @{ PYTHONPATH = $dir } { Invoke-PythonJsonProbe -Python (Get-OrtWebGpuTestPython) -Source $source -Prefix 'ort-plugin-reg' -ArgumentList @($Name) }).r }
+            New-OrtWebGpuTestBinding -CapiDir $capi -Registered @('WebGpuExecutionProvider')
+            Assert-Equal $true (& $ask 'WebGpuExecutionProvider') 'registered'
+            Assert-Equal $false (& $ask 'QnnExecutionProvider') 'missing'
+            [IO.File]::AppendAllText((Join-Path $capi 'onnxruntime_pybind11_state.py'), "`ndef unregister_execution_provider_library(name):`n    return None`n")
+            Assert-Match "unregister answered \['ok', 'ok'\]" "$(& $ask 'WebGpuExecutionProvider')" 'an unregister that never refuses proves nothing'
         }
     }
 }

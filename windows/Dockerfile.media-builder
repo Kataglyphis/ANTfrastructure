@@ -51,9 +51,6 @@ RUN cmd /c exit 0
 
 # Owner 2026-10-21: the ORT build compiles against the TensorRT SDK through a mount, so no layer the image inherits holds it.
 FROM ${TENSORRT_SDK_IMAGE} AS trt-sdk
-ARG WINDOWS_TARGET_ARCH=amd64
-SHELL ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop';"]
-RUN foreach ($d in 'C:\tensorrt', 'C:\tensorrt-bundle') { if (-not (Test-Path $d)) { $null = New-Item -ItemType Directory -Path $d } }
 
 # TVM-private closure, so a TVM edit never re-keys ONNX; mount it from media-tvm-built only (ModuleClosure tests enforce it).
 FROM buildmods AS tvmmods
