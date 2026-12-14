@@ -1008,8 +1008,9 @@ lane is byte-identical.
 
 Two more facts worth keeping: PyAV is a setuptools extension, so it builds with whatever `cl`, `link`
 and `lib` come first on `PATH`. `Get-PyavCompilerEnvironment` puts shims there for clang-cl, lld-link
-and llvm-lib, with `--target=aarch64-pc-windows-msvc` on this lane, and `Assert-PyavClangLinked` fails a
-module that carries MSVC's Rich header. The `-CrossStage` staging path is the cross lane's replacement
+and llvm-lib, with `--target=aarch64-pc-windows-msvc` on this lane. The link and lib shims come from
+`New-LlvmLinkerShim`, and `Assert-LldLinkedModule` fails a module that carries MSVC's Rich header; both
+live in `WindowsSccacheShim.Build.psm1`, which the torchvision build uses too. The `-CrossStage` staging path is the cross lane's replacement
 for `Install-StagedPythonWheel`/`Test-PythonImport`, which stay mandatory on amd64 (the same switch takes
 that native path there).
 
@@ -1404,6 +1405,25 @@ Both would have produced a **green** result:
    Dockerfile default of 10 is far below what a complete bundle contains, and could not detect losing a
    whole component): 100 on the cross lane at first, today 580 on arm64 and 650 on amd64 (`Build-Buildkit.ps1`,
    measured counts minus headroom).
+
+## clang-cl everywhere
+
+Everything this repository compiles for Windows uses clang-cl, links with lld-link and archives with
+llvm-lib, on both lanes. MSVC stays in the image for its headers, libraries and SDK, not as a tool.
+A build system that is not told otherwise picks MSVC's tool, so each one is told:
+
+| Build | MSVC default it had | What names the LLVM tool | Test |
+|---|---|---|---|
+| cargo (every crate, build script and baked tool) | `link.exe` | `CARGO_TARGET_<triple>_LINKER=lld-link` in `Dockerfile.base` | `Build.BaseRustArgs.Tests.ps1` |
+| meson Rust (`gst-ptp-helper`) | the `link.exe` of a bare `cl` | `rust_ld = 'lld-link'` in every machine file | `SourceBuild.SharedOperations.Tests.ps1` |
+| meson archiver (GStreamer, dav1d, x264) | `lib.exe` | `AR=llvm-lib` | `SourceBuild.ClangToolchainRouting.Tests.ps1`, `SourceBuild.FfmpegCodecs.Tests.ps1` |
+| setuptools (PyAV, torchvision) | `cl.exe`, `link.exe`, `lib.exe` from `PATH` | shims from `New-LlvmLinkerShim` first on `PATH` | `Build.GstreamerSccacheShim.Tests.ps1` |
+| clang-cl linking on its own (launcher, smoke probes) | `link.exe` | `CLANG_DEFAULT_LINKER=lld` in the patched LLVM | `Build.LlvmFromSource.Tests.ps1` |
+
+lld-link writes no Rich header and MSVC's `link.exe` always does, so `Assert-LldLinkedModule` fails a
+setuptools module that carries one. `Assert-ClangDefaultLinker` checks the patched LLVM the same
+way. Its clang-cl links a test program, and the build fails if the result has the header. `Test-RustLldLinker.ps1` and `Test-PyavClangToolchain.ps1` prove
+the cargo and setuptools rows on the host.
 
 ## aarch64 compiler-rt is a base prerequisite
 

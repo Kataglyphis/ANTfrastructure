@@ -45,6 +45,35 @@ exit 0
         }
     }
 
+    It 'builds link and lib shims for lld-link and llvm-lib beside the named clang-cl, and refuses a half LLVM (mutation)' {
+        Invoke-InTestDir { param($d)
+            $llvm = New-Item -ItemType Directory -Path "$d\llvm"
+            Set-Content -LiteralPath "$llvm\builder.ps1" -Value '[IO.File]::WriteAllText(("$args" -replace ''.*/Fe(\S+).*'', ''$1''), ''exe''); exit 0'
+            $null = New-Item -ItemType File -Path "$llvm\lld-link.exe", "$llvm\llvm-lib.exe"
+            New-LlvmLinkerShim -ClangCl "$llvm\builder.ps1" -OutDir "$d\shim" 6>$null
+            Assert-True ([IO.File]::ReadAllText("$d\shim\link-shim.c").Contains('command[] = L"\"' + ("$llvm\lld-link.exe" -replace '\\', '\\') + '\""')) 'link.exe runs lld-link'
+            Assert-True ([IO.File]::ReadAllText("$d\shim\lib-shim.c").Contains('command[] = L"\"' + ("$llvm\llvm-lib.exe" -replace '\\', '\\') + '\""')) 'lib.exe runs llvm-lib'
+            Assert-True ((Test-Path "$d\shim\link.exe") -and (Test-Path "$d\shim\lib.exe")) 'both shims built'
+            Remove-Item -LiteralPath "$llvm\llvm-lib.exe"
+            Assert-Throws -MessagePattern 'no llvm-lib\.exe beside' { New-LlvmLinkerShim -ClangCl "$llvm\builder.ps1" -OutDir "$d\shim2" 6>$null }
+        }
+    }
+
+    It 'fails a module MSVC''s linker wrote, and a build with no module (mutation)' {
+        Invoke-InTestDir { param($d)
+            $lib = (New-Item -ItemType Directory -Path "$d\build\lib\pkg").FullName
+            Assert-Throws -MessagePattern 'X: no \*\.pyd under' { Assert-LldLinkedModule -BuildDir "$d\build" -Label X }
+            Set-Content -LiteralPath "$lib\a.pyd" -Value 'lld'
+            Set-Content -LiteralPath "$lib\b.pyd" -Value 'msvc'
+            function global:Test-PeRichHeader { param($Path) (Get-Content -LiteralPath $Path -Raw).Trim() -eq 'msvc' }
+            try {
+                Assert-Throws -MessagePattern "X: MSVC's linker built b\.pyd" { Assert-LldLinkedModule -BuildDir "$d\build" -Label X 6>$null }
+                Remove-Item -LiteralPath "$lib\b.pyd"
+                Assert-LldLinkedModule -BuildDir "$d\build" -Label X 6>$null
+            } finally { Remove-Item Function:\global:Test-PeRichHeader }
+        }
+    }
+
     It 'imports the shim from its leaf module, which the merge RUN mounts per file' {
         Assert-Match "Resolve-SourceBuildLeafModule -AssetRoot \`$scriptAssetRoot -Name 'WindowsSccacheShim\.Build\.psm1'" $script:GstText 'the GStreamer build loads the shared shim'
         Assert-False ($script:GstText -match 'function New-SccacheCompilerShim') 'one shim, shared with the FFmpeg codecs and PyAV'

@@ -69,4 +69,33 @@ function New-SccacheCompilerShim {
     return New-ForwardShim -Command @($Sccache, $Compiler) -OutDir $OutDir -ExeName $ExeName -Builder $Builder
 }
 
-Export-ModuleMember -Function New-ForwardShim, New-SccacheCompilerShim
+function New-LlvmLinkerShim {
+    <#
+    .SYNOPSIS
+        Builds link.exe and lib.exe in -OutDir, which run lld-link and llvm-lib from -ClangCl's directory; setuptools takes both bare from PATH.
+    #>
+    param([Parameter(Mandatory)][string]$ClangCl, [Parameter(Mandatory)][string]$OutDir)
+    $llvmBin = Split-Path -Parent $ClangCl
+    foreach ($tool in ([ordered]@{ 'link.exe' = 'lld-link.exe'; 'lib.exe' = 'llvm-lib.exe' }).GetEnumerator()) {
+        $llvmTool = Join-Path $llvmBin $tool.Value
+        if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw "no $($tool.Value) beside $ClangCl" }
+        $null = New-ForwardShim -Command @($llvmTool) -OutDir $OutDir -ExeName $tool.Key -Builder $ClangCl
+    }
+}
+
+function Assert-LldLinkedModule {
+    <#
+    .SYNOPSIS
+        Throws when -BuildDir holds no module, or one carries MSVC's Rich header, which lld-link never writes.
+    .NOTES
+        Test-PeRichHeader is WindowsTargetArch.Common's; the caller imports it, as this module imports nothing.
+    #>
+    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$Label, [string[]]$Include = @('*.pyd'))
+    $modules = @(Get-ChildItem -LiteralPath $BuildDir -Recurse -File -Include $Include -ErrorAction SilentlyContinue)
+    if ($modules.Count -eq 0) { throw "${Label}: no $($Include -join ', ') under $BuildDir to check the linker of" }
+    $msvc = @($modules | Where-Object { Test-PeRichHeader -Path $_.FullName } | ForEach-Object Name)
+    if ($msvc.Count) { throw "${Label}: MSVC's linker built $($msvc -join ', '), not lld-link" }
+    Write-Host "${Label}: $($modules.Count) modules under $BuildDir linked by lld-link"
+}
+
+Export-ModuleMember -Function New-ForwardShim, New-SccacheCompilerShim, New-LlvmLinkerShim, Assert-LldLinkedModule

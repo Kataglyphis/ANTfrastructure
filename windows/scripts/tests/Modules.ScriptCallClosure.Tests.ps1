@@ -31,7 +31,9 @@ Describe 'build scripts can resolve every module function they call (cold import
         $bad = @()
         foreach ($s in $scripts) {
             $ast = Get-TestScriptAst -ScriptPath $s.FullName
-            $text = $ast.Extent.Text
+            # A dot-sourced sibling builder's imports are the script's imports too.
+            $text = (@($ast.Extent.Text) + @([regex]::Matches($ast.Extent.Text, "(?i)^\. \(Join-Path \`$PSScriptRoot '([A-Za-z0-9._-]+\.ps1)'\)", 'Multiline') |
+                ForEach-Object { Get-Content -Raw -LiteralPath (Join-Path $script:buildDir $_.Groups[1].Value) })) -join "`n"
 
             # The tree's two import idioms: a `modules\X.psm1` path or a bare 'X.psm1' in a foreach list.
             $wanted = @([regex]::Matches($text, '(?i)modules[\\/]([A-Za-z0-9._]+)\.psm1') | ForEach-Object { $_.Groups[1].Value })

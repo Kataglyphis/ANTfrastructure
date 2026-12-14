@@ -76265,26 +76265,26 @@
  },
  {
   "id": "sccache.pyav-lld-link",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
   "find": "'link.exe' = 'lld-link.exe'; ",
   "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "setuptools must find lld-link, not MSVC's or Git's link.exe."
  },
  {
   "id": "sccache.pyav-llvm-lib",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
   "find": "; 'lib.exe' = 'llvm-lib.exe'",
   "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "setuptools must find llvm-lib, not MSVC's lib.exe."
  },
  {
   "id": "sccache.pyav-llvm-tool-missing",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
   "find": "if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw",
   "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "A missing lld-link must stop the build, not fall back to MSVC."
  },
  {
@@ -76297,24 +76297,24 @@
  },
  {
   "id": "sccache.pyav-rich-gate",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
   "find": "if ($msvc.Count) { throw",
   "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "A PyAV module MSVC's linker wrote must fail the build."
  },
  {
   "id": "sccache.pyav-rich-gate-empty",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "if ($pyds.Count -eq 0) { throw",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
+  "find": "if ($modules.Count -eq 0) { throw",
   "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "A build with no module proves nothing and must fail."
  },
  {
   "id": "sccache.pyav-rich-gate-twin",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))\n        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')",
+  "find": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))\n        Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $pyavDir 'build')",
   "replace": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
   "why": "The free-threaded twin's modules must be graded too."
@@ -79545,5 +79545,69 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegCodecs.Tests.ps1 -ResultFile logs/test-results/ffmpeg-codecs-mutation.json",
   "why": "dav1d and x264 would be archived by MSVC's lib.exe."
+ },
+ {
+  "id": "torchvision.lld-link-shims",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    $env:PATH = \"$(New-TorchvisionLinkerShim -WorkDir $WorkDir);$env:PATH\"\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "setuptools would link torchvision's modules with MSVC's link.exe again."
+ },
+ {
+  "id": "torchvision.rich-gate",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    Assert-LldLinkedModule -Label 'torchvision' -BuildDir (Join-Path $visionSrc 'build')\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "a bypassed shim would ship an MSVC-linked module unseen."
+ },
+ {
+  "id": "torchvision.shim-module-mount",
+  "target": "windows/Dockerfile.torch",
+  "find": "    --mount=type=bind,source=windows/scripts/modules/WindowsSccacheShim.Build.psm1,target=C:\\bkmnt\\modules\\WindowsSccacheShim.Build.psm1 `\n    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
+  "replace": "    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "without the mount the RUN cannot import the shim module and fails at its first line."
+ },
+ {
+  "id": "llvm.clang-default-linker-lld",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    '-DCLANG_DEFAULT_LINKER=lld',\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "without it every clang-cl that links on its own calls MSVC's link.exe."
+ },
+ {
+  "id": "llvm.default-linker-gate-wired",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "Assert-ClangDefaultLinker -ClangCl $clangCl -WorkDir",
+  "replace": "$null = $clangCl -or",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "an unwired gate ships a clang-cl whose default linker nobody checked."
+ },
+ {
+  "id": "llvm.default-linker-rich",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    if (Test-PeRichHeader -Path $exe) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "the Rich header is the only proof of which linker ran."
+ },
+ {
+  "id": "llvm.default-linker-exit",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "a clang-cl that cannot link must fail the layer, not pass an absent exe."
+ },
+ {
+  "id": "closure.follows-dot-sourced-builder",
+  "target": "windows/scripts/tests/Modules.ScriptCallClosure.Tests.ps1",
+  "find": "(?i)^\\. \\(Join-Path",
+  "replace": "(?i)^NEVER\\. \\(Join-Path",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Modules.ScriptCallClosure.Tests.ps1 -ResultFile logs/test-results/closure-mutation.json",
+  "why": "a script that dot-sources a sibling builder gets its module imports from it."
  }
 ]

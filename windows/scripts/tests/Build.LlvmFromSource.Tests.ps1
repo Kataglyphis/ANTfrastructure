@@ -6,8 +6,9 @@
 Describe 'Build-LlvmFromSource: a reproducible clang-cl (hub #180)' {
 
     BeforeAll {
-        $script:scriptPath = Join-Path (Get-RepoRoot) 'windows\scripts\build\Build-LlvmFromSource.ps1'
-        . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-LlvmFromSource.ps1' -FunctionName 'Get-PeTimeDateStamp', 'Assert-ReproducibleLink')
+        $llvmScript = 'windows\scripts\build\Build-LlvmFromSource.ps1'
+        $script:scriptPath = Join-Path (Get-RepoRoot) $llvmScript
+        . (Get-ScriptFunctionDefinition -ScriptPath $llvmScript -FunctionName 'Get-PeTimeDateStamp', 'Assert-ReproducibleLink', 'Assert-ClangDefaultLinker')
         $script:scriptText = [IO.File]::ReadAllText($script:scriptPath)
         # The harness's minimal PE puts 'PE' at 0x40, so its six tag bytes end where the COFF stamp sits (0x48).
         function New-StampedPe([string]$Path, [uint32]$Stamp) {
@@ -44,5 +45,24 @@ Describe 'Build-LlvmFromSource: a reproducible clang-cl (hub #180)' {
         Assert-Match "`"-DCMAKE_C_COMPILER=\`$bootstrapClangCl`",\s*\r?\n\s*`"-DCMAKE_CXX_COMPILER=\`$bootstrapClangCl`"" $script:scriptText 'both languages'
         Assert-Match "Assert-ReproducibleLink -Path \`$clangCl" $script:scriptText 'the installed clang-cl is checked'
         Assert-False ($script:scriptText -match '-DLLVM_ENABLE_LTO') 'LLVM drops /Brepro under LTO'
+    }
+
+    It 'makes lld-link the linker clang-cl calls itself, and proves it on the installed clang-cl (mutation)' {
+        Assert-Match "'-DCLANG_DEFAULT_LINKER=lld'," $script:scriptText 'every clang-cl that links on its own'
+        Assert-TestTextOrder -Text $script:scriptText -Order @("`nInstall-TargetCompilerRt -Prefix", 'Assert-ClangDefaultLinker -ClangCl $clangCl', 'Remove-Item -LiteralPath $SourceRoot')
+    }
+
+    It 'fails a clang-cl that links with MSVC''s link.exe or cannot link at all (mutation)' {
+        Invoke-InTestDir { param($d)
+            Set-Content -LiteralPath "$d\cc.ps1" -Value 'foreach ($a in $args) { if ($a -like ''/Fe*'') { [IO.File]::WriteAllText($a.Substring(3), $env:FAKE_LINKER) } }; exit 0'
+            Set-Content -LiteralPath "$d\bad.ps1" -Value 'exit 3'
+            function Test-PeRichHeader { param($Path) [IO.File]::ReadAllText($Path) -eq 'link.exe' }
+            $env:FAKE_LINKER = 'lld-link'
+            Assert-ClangDefaultLinker -ClangCl "$d\cc.ps1" -WorkDir "$d\ok" 6>$null
+            $env:FAKE_LINKER = 'link.exe'
+            Assert-Throws { Assert-ClangDefaultLinker -ClangCl "$d\cc.ps1" -WorkDir "$d\msvc" 6>$null } -MessagePattern 'CLANG_DEFAULT_LINKER=lld did not take'
+            Assert-Throws { Assert-ClangDefaultLinker -ClangCl "$d\bad.ps1" -WorkDir "$d\bad" 6>$null } -MessagePattern 'could not link a test program'
+            Remove-Item Env:FAKE_LINKER
+        }
     }
 }

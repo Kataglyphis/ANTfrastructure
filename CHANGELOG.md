@@ -21,6 +21,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — clang-cl everywhere: cargo, meson and torchvision
+
+- An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first five sites; the owner chose to close all of them.
+- cargo linked every crate, build script and baked cargo tool with `link.exe`. `Dockerfile.base` now sets `CARGO_TARGET_<triple>_LINKER=lld-link` for both Windows targets, before the rust layer. `Test-RustLldLinker.ps1` proves it on the host: a bin, a cdylib and a build script link without a VS shell and carry no Rich header, and the `link.exe` control run fails.
+- meson linked arm64's `gst-ptp-helper` with the `link.exe` of a bare `cl` it found itself (`Rust linker for the host machine: link 14.52`). Every Windows meson machine file now names `rust_ld = 'lld-link'`.
+- meson tries `lib.exe` before `llvm-lib` for a clang-cl build, so amd64 GStreamer, dav1d and x264 archived with MSVC's `lib`. Both scripts now set `AR=llvm-lib`.
+- torchvision linked `_C` and `image` with `link.exe` (rocm torch log). It now gets the same link and lib shims as PyAV, for the image's lld-link and llvm-lib, and the same Rich-header gate. Both live in `WindowsSccacheShim.Build.psm1` as `New-LlvmLinkerShim` and `Assert-LldLinkedModule`.
+- clang-cl called `link.exe` whenever it linked on its own, as the app launcher and the smoke probes do. The patched LLVM now builds with `CLANG_DEFAULT_LINKER=lld`, and the build fails when its installed clang-cl links a test program with a Rich header.
+- The call-closure test now follows a dot-sourced sibling builder's imports; torchvision gets its build helpers from the torch script.
+- Tests and sixteen new mutants, all caught; the PyAV mutants follow the code into the module.
+
 ## 2026-12-14 — PyAV builds with clang-cl
 
 - PyAV and its free-threaded twin were the one documented hole in the clang-cl rule: setuptools compiled them with MSVC's `cl.exe` and linked them with the first `link.exe` on `PATH`. They now get `cl`, `link` and `lib` shims for clang-cl, lld-link and llvm-lib, through sccache when a remote backend exists. On arm64 the target is a clang-cl argument, because sccache keys on the compiler's bytes and its arguments, and a target in the file name or in `CL` would let an arm64 compile hit an amd64 entry.

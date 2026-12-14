@@ -1029,6 +1029,14 @@ function Assert-TestAstOrder {
     Assert-True ($Before.Extent.StartOffset -lt $After.Extent.StartOffset) "source order: $($Before.Extent.Text) before $($After.Extent.Text)"
 }
 
+function Assert-TestTextOrder {
+    # Every -Order snippet occurs in -Text, each after the one before it.
+    param([Parameter(Mandatory)][string]$Text, [Parameter(Mandatory)][string[]]$Order)
+    $at = @($Order | ForEach-Object { $Text.IndexOf($_) })
+    Assert-False ($at -contains -1) "every step is there: $($Order -join ', ')"
+    for ($i = 1; $i -lt $at.Count; $i++) { Assert-True ($at[$i] -gt $at[$i - 1]) "$($Order[$i - 1]) before $($Order[$i])" }
+}
+
 function Test-TestAstUnconditional {
     # A statement no function body, if or loop encloses.
     param([Parameter(Mandatory)][Management.Automation.Language.Ast]$Node)
@@ -1053,7 +1061,7 @@ function Assert-TestPathState {
 }
 
 Export-ModuleMember -Function Test-TestAstUnconditional, Get-TestRepoText, Assert-TestPathState
-Export-ModuleMember -Function Get-TestAstAncestor, Assert-TestAstCommand, Assert-TestAstOrder, ConvertTo-TestScriptParseResult
+Export-ModuleMember -Function Get-TestAstAncestor, Assert-TestAstCommand, Assert-TestAstOrder, Assert-TestTextOrder, ConvertTo-TestScriptParseResult
 
 function New-TestZipFile {
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][Collections.IDictionary]$Member,

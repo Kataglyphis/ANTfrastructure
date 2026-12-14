@@ -1,9 +1,9 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-    Runs the FFmpeg script's PyAV compiler environment on this host: a setuptools extension built with clang-cl and lld-link.
+    Runs the FFmpeg script's PyAV compiler environment and the shared lld-link gate on this host: a setuptools extension built with clang-cl and lld-link.
 .DESCRIPTION
-    amd64: builds, imports and passes Assert-PyavClangLinked. arm64: compiles an 0xAA64 object and, where the ARM64 MSVC libs
+    amd64: builds, imports and passes Assert-LldLinkedModule. arm64: compiles an 0xAA64 object and, where the ARM64 MSVC libs
     exist, links an 0xAA64 module that passes the same gate. Not covered: sccache, Cython output, FFmpeg's headers.
 #>
 [CmdletBinding()]
@@ -19,10 +19,8 @@ foreach ($m in 'WindowsSourceBuild.Common', 'WindowsTargetArch.Common', 'Windows
 }
 $ffmpeg = Join-Path $repo 'windows\scripts\build\Build-FfmpegFromSource.ps1'
 $ast = [Management.Automation.Language.Parser]::ParseFile($ffmpeg, [ref]$null, [ref]$null)
-foreach ($name in 'Get-PyavCompilerEnvironment', 'Assert-PyavClangLinked') {
-    $def = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
-    . ([scriptblock]::Create($def.Extent.Text))
-}
+$def = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-PyavCompilerEnvironment' }, $true)
+. ([scriptblock]::Create($def.Extent.Text))
 $env:PATH = "$LlvmBin;$env:PATH"
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
 $verdict = [ordered]@{}
@@ -45,7 +43,7 @@ Invoke-WithProcessEnvironment -Environment $amdEnv -ScriptBlock {
     Push-Location $ext
     try { & $Python setup.py build_ext 2>&1 | Out-Host; $verdict.amd64Build = $LASTEXITCODE -eq 0 } finally { Pop-Location }
 }
-$verdict.amd64Gate = $(try { Assert-PyavClangLinked -BuildDir (Join-Path $ext 'build'); $true } catch { Write-Host $_; $false })
+$verdict.amd64Gate = $(try { Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $ext 'build'); $true } catch { Write-Host $_; $false })
 $libDir = (Get-ChildItem -LiteralPath (Join-Path $ext 'build') -Directory -Filter 'lib.*' | Select-Object -First 1).FullName
 $out = & $Python -I -c "import sys; sys.path.insert(0, r'$libDir'); import probe; print(probe.answer())"
 $verdict.amd64Import = $LASTEXITCODE -eq 0 -and "$out".Trim() -eq '42'
@@ -66,7 +64,7 @@ Invoke-WithProcessEnvironment -Environment $armEnv -ScriptBlock {
         $libPaths = @($vcArm, (Join-Path $sdkLib 'ucrt\arm64'), (Join-Path $sdkLib 'um\arm64')) | ForEach-Object { "/LIBPATH:$_" }
         & link.exe /nologo /INCREMENTAL:NO /LTCG /DLL /MANIFEST:EMBED,ID=2 /MANIFESTUAC:NO @libPaths "$arm\a.obj" "/OUT:$arm\a.pyd" | Out-Host
         $verdict.arm64Link = if (Test-Path "$arm\a.pyd") { '0x{0:X4}' -f (Get-PeFileMachine -Path "$arm\a.pyd") } else { 'none' }
-        $verdict.arm64Gate = $(try { Assert-PyavClangLinked -BuildDir $arm; $true } catch { Write-Host $_; $false })
+        $verdict.arm64Gate = $(try { Assert-LldLinkedModule -Label 'PyAV' -BuildDir $arm; $true } catch { Write-Host $_; $false })
     }
 }
 

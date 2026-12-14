@@ -525,7 +525,7 @@ Replays the failing nanobind import-library link on the IREE cache mount: the re
 
 #### `Test-PyavClangToolchain.ps1`
 
-Runs the FFmpeg script's `Get-PyavCompilerEnvironment` and `Assert-PyavClangLinked` on the host, with the clang-cl that Visual Studio's Build Tools ship. A setuptools extension builds with clang-cl and lld-link, imports, and passes the gate; an arm64 object comes out as `0xAA64`. It links arm64 only where the ARM64 MSVC libraries exist, and says so when it skips that. It does not cover sccache, Cython output or FFmpeg's headers; the chain's PyAV step does. Run it with `pwsh -File windows/scripts/diagnostics/Test-PyavClangToolchain.ps1`; its `VERDICT` line is the result.
+Runs the FFmpeg script's `Get-PyavCompilerEnvironment` and the shim module's `Assert-LldLinkedModule` on the host, with the clang-cl that Visual Studio's Build Tools ship. A setuptools extension builds with clang-cl and lld-link, imports, and passes the gate; an arm64 object comes out as `0xAA64`. It links arm64 only where the ARM64 MSVC libraries exist, and says so when it skips that. It does not cover sccache, Cython output or FFmpeg's headers; the chain's PyAV step does. Run it with `pwsh -File windows/scripts/diagnostics/Test-PyavClangToolchain.ps1`; its `VERDICT` line is the result.
 
 #### `Test-RustLldLinker.ps1`
 

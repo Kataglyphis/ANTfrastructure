@@ -840,26 +840,11 @@ Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsTargetArch.Common.psm1
 function Get-PyavCompilerEnvironment {
     param($Sccache, [Parameter(Mandatory)][string]$ShimDir, [string]$TargetTriple = '',
         [string]$ClangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source)
-    $llvmBin = Split-Path -Parent $ClangCl
     # The target is an argument, so sccache keys an arm64 object apart from the amd64 one of the same source.
     $cl = @($(if ($Sccache) { $Sccache.Source }), $ClangCl, $(if ($TargetTriple) { "--target=$TargetTriple" })) | Where-Object { $_ }
     $null = New-ForwardShim -Command $cl -OutDir $ShimDir -ExeName 'cl.exe' -Builder $ClangCl
-    foreach ($tool in ([ordered]@{ 'link.exe' = 'lld-link.exe'; 'lib.exe' = 'llvm-lib.exe' }).GetEnumerator()) {
-        $llvmTool = Join-Path $llvmBin $tool.Value
-        if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw "PyAV: no $($tool.Value) beside $ClangCl" }
-        $null = New-ForwardShim -Command @($llvmTool) -OutDir $ShimDir -ExeName $tool.Key -Builder $ClangCl
-    }
+    New-LlvmLinkerShim -ClangCl $ClangCl -OutDir $ShimDir
     return @{ PATH = "$ShimDir;$env:PATH"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }
-}
-
-# lld-link writes no Rich header and MSVC's link.exe always does, so one in a PyAV module means the shims were bypassed.
-function Assert-PyavClangLinked {
-    param([Parameter(Mandatory)][string]$BuildDir)
-    $pyds = @(Get-ChildItem -LiteralPath $BuildDir -Recurse -File -Filter '*.pyd' -ErrorAction SilentlyContinue)
-    if ($pyds.Count -eq 0) { throw "PyAV: no .pyd under $BuildDir to check the linker of" }
-    $msvc = @($pyds | Where-Object { Test-PeRichHeader -Path $_.FullName } | ForEach-Object Name)
-    if ($msvc.Count) { throw "PyAV: MSVC's linker built $($msvc -join ', '), not lld-link" }
-    Write-Host "PyAV: $($pyds.Count) modules under $BuildDir linked by lld-link"
 }
 
 function Invoke-FfmpegPyavWheel {
@@ -911,10 +896,10 @@ function Invoke-FfmpegPyavWheel {
     Invoke-WithProcessEnvironment -Environment $pyavCompilerEnv -ScriptBlock {
         # -CrossStage stages and PE-checks on cross, installs and imports natively; --plat-name is already in the command.
         Invoke-PythonWheelBuild -Python $py -WorkingDir $pyavDir -Arguments $pyavBuildCmd -ModuleName 'av' -NoDeps -CrossStage | Out-Null
-        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')
+        Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $pyavDir 'build')
         [void](Invoke-FreeThreadedTwinWheel -GilPython $py -Distribution 'av' -ModuleName 'av' -WorkingDir $pyavDir -Package cython, setuptools, wheel `
                 -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))
-        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')
+        Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $pyavDir 'build')
     }
     Complete-CurrentBuildPhase
     Write-BuildPhaseSummary -Label 'ffmpeg'
